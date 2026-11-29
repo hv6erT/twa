@@ -11,10 +11,14 @@
 #include <utility>
 #include <variant>
 
+#include "tal/clock.hpp"
+#include "tal/document.hpp"
 #include "tal/key.hpp"
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "evidence.hpp"
+#include "itemforms.hpp"
 #include "folder.hpp"
 #include "forms.hpp"
 #include "photos.hpp"
@@ -597,8 +601,19 @@ std::vector<Property> properties_of(const std::vector<tal::fs::Entry>& entries, 
     return made;
 }
 
-// The properties of the entries shown, with those of their media read so far (`properties_of`).
-std::vector<Property> InfoCard::properties() const { return properties_of(entries_, described_, read_); }
+// The properties of the entries shown, with those of their media read so far (`properties_of`);
+// for an item of a library, its rows first (`item_properties`) and those of its file under them.
+std::vector<Property> InfoCard::properties() const {
+    std::vector<Property> made = item_properties();
+
+    if (!made.empty()) made.push_back(Property{Field::group, said::item::file(), {}, false, {}});
+
+    std::vector<Property> own = properties_of(entries_, described_, read_);
+
+    made.insert(made.end(), std::make_move_iterator(own.begin()), std::make_move_iterator(own.end()));
+
+    return made;
+}
 
 // Whether the media of the entries shown are still being read.
 bool InfoCard::reading() const { return read_ < files_shown(entries_); }
@@ -624,11 +639,24 @@ void InfoCard::pick(Field one) {
     told(made);
 }
 
-// Tells `PropertyAsked`: the program is to turn the attribute `one`, to give the property `one`
-// the value `text`, or to copy those picked. A photo turned counts as turned at once, until it is
-// read again, so that the next turn goes on from there.
-void InfoCard::ask(PropertyAsked::What what, Field one, std::string text) {
-    PropertyAsked made{what, one, std::move(text)};
+// Tells `PropertyAsked`: the program is to turn the attribute `one`, to give the property `one` the
+// value `text`, or to copy those picked; a field of the description of an item, or the title of its
+// episode `key`, the card writes itself (`describe`, `episode_named`). A photo turned counts as
+// turned at once, until it is read again, so that the next turn goes on from there.
+void InfoCard::ask(PropertyAsked::What what, Field one, std::string text, std::string key) {
+    if (what == PropertyAsked::What::set && item_ && one >= Field::nfo_title && one <= Field::nfo_plot) {
+        describe({{one, std::move(text)}});
+
+        return;
+    }
+
+    if (what == PropertyAsked::What::set && item_ && one == Field::episode) {
+        writes_.run(episode_named(std::move(key), std::move(text)));
+
+        return;
+    }
+
+    PropertyAsked made{what, one, std::move(text), std::move(key)};
 
     told(made);
 
@@ -640,8 +668,8 @@ void InfoCard::ask(PropertyAsked::What what, Field one, std::string text) {
 
 // Tells `PropertyRefused`: the program could not give the property `one` the value `text`, for
 // `why`; the views change it again from there.
-void InfoCard::refused(Field one, std::string text, std::string why) const {
-    PropertyRefused made{one, std::move(text), std::move(why)};
+void InfoCard::refused(Field one, std::string text, std::string why, std::string key) const {
+    PropertyRefused made{one, std::move(text), std::move(why), std::move(key)};
 
     told(made);
 }
@@ -704,7 +732,8 @@ tal::Task<void> InfoCard::looked(std::vector<tal::Path> where, std::uint64_t gen
 }
 
 // Holds `entries` as those shown: the title follows, and the views (`Moved`). What they are is read
-// anew (`read`); an entry shown before keeps what it was meanwhile, so that its rows stay put.
+// anew (`read`), and a single one as an item of a library (`itemized`); an entry shown before keeps
+// what it was meanwhile, so that its rows stay put.
 void InfoCard::held(std::vector<tal::fs::Entry> entries) {
     std::vector<std::optional<tal::meta::Description>> kept(entries.size());
 
@@ -712,12 +741,25 @@ void InfoCard::held(std::vector<tal::fs::Entry> entries) {
         for (std::size_t was = 0; was < entries_.size() && was < described_.size(); ++was)
             if (entries[at].where.same(entries_[was].where)) kept[at] = described_[was];
 
+    if (entries.size() != 1 || !item_ || !entries.front().where.same(item_->where)) {
+        item_.reset();
+        telecasts_.clear();
+        open_seasons_.clear();
+
+        if (!poster_picture_.empty()) {
+            poster_picture_.clear();
+            ++pictured_;
+        }
+    }
+
     entries_ = std::move(entries);
     described_ = std::move(kept);
     read_ = 0;
     ++generation_;
     retitled();
     looks_.run(read(generation_));
+
+    if (entries_.size() == 1) looks_.run(itemized(entries_.front(), generation_));
 
     Moved made;
 
@@ -801,10 +843,10 @@ public:
         return index < properties_.size() ? &properties_[index] : nullptr;
     }
 
-    // The row of the property `field`, or none.
-    [[nodiscard]] std::optional<std::size_t> row_of(Field field) const {
+    // The row of the property `field` (of the key `key`, where several share the field), or none.
+    [[nodiscard]] std::optional<std::size_t> row_of(Field field, const std::string& key = {}) const {
         for (std::size_t index = 0; index < properties_.size(); ++index)
-            if (properties_[index].field == field) return note_ && index > note_->under ? index + 1 : index;
+            if (properties_[index].field == field && (key.empty() || properties_[index].key == key)) return note_ && index > note_->under ? index + 1 : index;
 
         return std::nullopt;
     }
@@ -899,18 +941,18 @@ InfoView::InfoView(std::shared_ptr<InfoCard> card) : View(card), rows_(std::make
     tal::Column& column = children().add<tal::Column>();
 
     column.share(tal::Share{1, 0});
+    poster_ = &column.children().add<PosterPicture>();
     sheet_ = &column.children().add<Sheet>(rows_);
     sheet_->heading = false;
     sheet_->share(tal::Share{1, 3});
 
-    tal::Label& hint = column.children().add<tal::Label>(said::info::hint());
-
-    hint.add_class("hint");
-    hint.wrap = true;
+    hint_ = &column.children().add<tal::Label>(said::info::hint());
+    hint_->add_class("hint");
+    hint_->wrap = true;
 
     hooks_.add(card->on<Moved>([this](Moved&) { reshown(); }));
     hooks_.add(card->on<PropertyRefused>([this](PropertyRefused& what) {
-        const std::optional<std::size_t> row = rows_->row_of(what.field);
+        const std::optional<std::size_t> row = rows_->row_of(what.field, what.key);
         const Property* one = row ? rows_->at(*row) : nullptr;
 
         if (one != nullptr && one->editable) edit(*one, what.text, what.reason);
@@ -920,7 +962,11 @@ InfoView::InfoView(std::shared_ptr<InfoCard> card) : View(card), rows_(std::make
 
         const Property* one = rows_->at(what.row);
 
-        if (one == nullptr || !one->editable || editor_ != nullptr) return;
+        if (one == nullptr || editor_ != nullptr) return;
+
+        if (item_picked(*one)) return;
+
+        if (!one->editable) return;
 
         if (one->field == Field::readonly || one->field == Field::hidden || one->field == Field::system) info().ask(PropertyAsked::What::toggle, one->field);
         else if (one->field == Field::orientation) info().ask(PropertyAsked::What::set, one->field, "right");
@@ -949,7 +995,14 @@ InfoView::InfoView(std::shared_ptr<InfoCard> card) : View(card), rows_(std::make
         const char32_t typed = what.key.mods() == tal::Mods{} ? what.key.letter() : 0;
         const tal::Code code = what.key.mods() == tal::Mods{} ? what.key.code() : tal::Code::none;
 
-        if (what.key == *tal::Key::from_string("Space")) {
+        if (typed == U'p' && info().item() && info().item()->kind != NfoKind::episode) {
+            what.take();
+            info().ask_item(ItemAsked::What::poster);
+        } else if (one != nullptr && one->field == Field::season && (code == tal::Code::left || code == tal::Code::right)) {
+            what.take();
+
+            if (one->label.starts_with("▾") == (code == tal::Code::left)) info().toggle_season(std::stoi(one->key));
+        } else if (what.key == *tal::Key::from_string("Space")) {
             what.take();
 
             if (mark) info().pick(one->field);
@@ -971,6 +1024,42 @@ InfoView::InfoView(std::shared_ptr<InfoCard> card) : View(card), rows_(std::make
 
 // The card shown.
 InfoCard& InfoView::info() const { return static_cast<InfoCard&>(card()); }
+
+// Enter on a row of an item that does something other than change in its row: a number opens the
+// page of the item at its source, a file opens, the poster asks for the posters of the source,
+// "fill from the source" asks for its description, a season opens or closes; whether it was such.
+bool InfoView::item_picked(const Property& one) {
+    switch (one.field) {
+        case Field::identity: {
+            const std::size_t colon = one.key.find(':');
+
+            if (colon == std::string::npos) return true;
+
+            const std::string kind = one.key.substr(0, colon);
+            const std::string id = one.key.substr(colon + 1);
+            const bool series = info().item() && info().item()->kind == NfoKind::tvshow;
+            std::string address;
+
+            if (kind == "tmdb") address = std::string{"https://www.themoviedb.org/"} + (series ? "tv/" : "movie/") + id;
+            else if (kind == "imdb") address = "https://www.imdb.com/title/" + id + "/";
+            else if (kind == "wikidata") address = "https://www.wikidata.org/wiki/" + id;
+            else if (kind == "tvmaze") address = "https://www.tvmaze.com/shows/" + id;
+            else if (kind == "anilist") address = "https://anilist.co/anime/" + id;
+
+            if (tal::Document* in = document(); in != nullptr && !address.empty()) in->follow(address);
+
+            return true;
+        }
+        case Field::companion: info().open(one.key); return true;
+        case Field::poster: info().ask_item(ItemAsked::What::poster); return true;
+        case Field::nfo_fill: info().ask_item(ItemAsked::What::fill); return true;
+        case Field::season: info().toggle_season(std::stoi(one.key)); return true;
+        case Field::item:
+        case Field::nfo_foreign:
+        case Field::missing: return true;
+        default: return false;
+    }
+}
 
 // The focus goes to the field of changing while there is one, else to the table.
 void InfoView::focus_in() {
@@ -1007,6 +1096,15 @@ void InfoView::reshown() {
     rows_->set(info().properties(), info().picked());
 
     if (rows_->rows() != 0) sheet_->current = std::min(at, rows_->rows() - 1);
+
+    hint_->text = info().item() ? said::item::hint() : said::info::hint();
+
+    if (info().pictured() == pictured_) return;
+
+    pictured_ = info().pictured();
+
+    if (info().poster_picture().empty()) poster_->clear();
+    else poster_->hold(info().poster_picture());
 }
 
 // Changes `one` in its row: a field over its value with `text` (its value as it stands without
@@ -1030,8 +1128,9 @@ void InfoView::edit(const Property& one, std::optional<std::string> text, std::s
 
     first_ = value;
     digits_.clear();
+    key_ = one.key;
 
-    const std::optional<std::size_t> row = rows_->row_of(one.field);
+    const std::optional<std::size_t> row = rows_->row_of(one.field, one.key);
 
     if (!row) return;
 
@@ -1173,7 +1272,7 @@ bool InfoView::given(bool replacing) {
 
     const std::string text = *editor_->text;
 
-    const bool clears = *field == Field::caption || *field == Field::keywords || *field == Field::author || *field == Field::copyright;
+    const bool clears = *field == Field::caption || *field == Field::keywords || *field == Field::author || *field == Field::copyright || (*field >= Field::nfo_title && *field <= Field::nfo_plot);
 
     if (text == first_ || (text.empty() && *field != Field::name && !clears)) {
         ended();
@@ -1186,6 +1285,10 @@ bool InfoView::given(bool replacing) {
     if (*field == Field::name) why = flaw(text);
     else if ((*field == Field::modified || *field == Field::taken) && !stamped(text)) why = said::forms::date_wrong();
     else if (*field == Field::rating && (text.size() != 1 || text[0] < '0' || text[0] > '5')) why = said::info::rating_wrong();
+    else if (*field == Field::nfo_year && !text.empty() && (text.size() != 4 || !std::all_of(text.begin(), text.end(), [](char one) { return one >= '0' && one <= '9'; }) || !plausible_year(std::stoi(text), this_year(tal::Port<tal::Clock>{}))))
+        why = said::item::year_wrong();
+    else if (*field == Field::nfo_runtime && !text.empty() && (text.size() > 4 || !std::all_of(text.begin(), text.end(), [](char one) { return one >= '0' && one <= '9'; }))) why = said::item::runtime_wrong();
+    else if (*field == Field::episode) why = flaw(text);
 
     if (why) {
         editor_->add_class("wrong");
@@ -1197,8 +1300,10 @@ bool InfoView::given(bool replacing) {
     const std::string asked = *field == Field::rights ? octal_of(text) : text;
     const bool adding = *field == Field::keywords && info().entries().size() > 1 && !replacing;
 
+    const std::string key = key_;
+
     ended();
-    info().ask(adding ? PropertyAsked::What::add : PropertyAsked::What::set, *field, asked);
+    info().ask(adding ? PropertyAsked::What::add : PropertyAsked::What::set, *field, asked, key);
 
     return true;
 }

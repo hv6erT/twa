@@ -666,9 +666,9 @@ void RecordForm::chosen(ShortcutChosen::Way way) {
 // The window of the key of TMDB (in the class "keying"): what it takes, a field that hides what is
 // typed, where the key goes (`store`, the system's) and where a key is had for free; "Check and
 // save" (Enter) tells `KeyGiven` with it, to be checked with TMDB first, which may refuse it
-// (`refused`) or not be reached (`unreached`, which offers "Save without checking"); "Show" shows it
-// and hides it again; "Forget the key" tells `KeyForgotten`. twa holds the key only on its way to
-// the store.
+// (`refused`) or not be reached (`unreached`, which offers "Save without checking"); "Show" shows
+// it and hides it again; "Forget the key" tells `KeyForgotten`. twa holds the key only on its way
+// to the store.
 KeyForm::KeyForm(std::string_view store) : Form(said::sources::key_title()) {
     add_class("keying");
 

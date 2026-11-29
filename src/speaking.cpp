@@ -36,7 +36,8 @@ tal::Task<void> spoken(std::string wanted, std::shared_ptr<const Translations> f
     co_await std::move(making);
 
     for (const Translation& one : from->all()) {
-        tal::Task<void> writing = files->write(folder / (one.code + ".json"), tal::bytes(*from->text(one.code)));
+        const tal::Path file = folder / (one.code + ".json");
+        tal::Task<void> writing = files->write(file, tal::bytes(*from->text(one.code)));
 
         co_await std::move(writing);
     }

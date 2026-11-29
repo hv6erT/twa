@@ -497,3 +497,26 @@ TRIAL("Asking: the answers kept, asked once, asked again") {
     SAME(tal::text::of(tal::wait(loop, files->read(root / ".twa" / "sources"))), std::string{"a file in the way"});
     OUGHT(!before.empty());
 }
+
+// What is asked of sources that give no posters, no episodes or no details is not asked of them:
+// with none that gives them there are none, with no answer of one that gives them (TMDB without a
+// key) its trouble.
+TRIAL("Asking: what a source does not give is passed, a source that cannot answer is not") {
+    tal::Loop loop;
+    const auto files = std::make_shared<tal::fs::Memory>();
+    const auto secrets = std::make_shared<tal::MemorySecrets>();
+
+    tal::wait(loop, files->make(tal::Path{"/Filmy/.twa"}));
+
+    twa::Inquiry plain{tal::Port<tal::fs::Files>{files}, tal::Path{"/Filmy"}, {std::make_shared<twa::TvmazeSource>()}};
+    const std::vector<twa::Identity> known{{"tmdb", "78"}};
+
+    OUGHT(tal::wait(loop, plain.posters(Form::film, known)).empty());
+    OUGHT(!tal::wait(loop, plain.details(Form::film, known)).has_value());
+
+    twa::Inquiry keyless{tal::Port<tal::fs::Files>{files}, tal::Path{"/Filmy"}, {std::make_shared<twa::TmdbSource>(tal::Port<twa::Web>{}, tal::Port<tal::Secrets>{secrets}), std::make_shared<twa::TvmazeSource>()}};
+
+    THREW(tal::wait(loop, keyless.posters(Form::film, known)));
+    THREW(tal::wait(loop, keyless.details(Form::film, known)));
+}
+

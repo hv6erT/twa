@@ -1,0 +1,650 @@
+#include "incoming.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <set>
+#include <utility>
+
+#include "tal/bytes.hpp"
+#include "tal/meta.hpp"
+#include "tal/text.hpp"
+#include "tal/trouble.hpp"
+
+#include "evidence.hpp"
+#include "item.hpp"
+
+// What comes into a library against what is there already: the facts of a release of a film (its
+// picture, its sound, its subtitles, its length), whether two files hold the same bytes, and the
+// comparison of two releases from many factors at once, which proposes how to settle.
+namespace twa {
+
+namespace {
+
+// How much the factors weigh in the comparison: a tier of resolution most, then HDR and the
+// Polish sound and subtitles, then the rest.
+constexpr int tier_weight = 3;
+constexpr int hdr_weight = 2;
+constexpr int polish_weight = 2;
+constexpr int small_weight = 1;
+
+// How much more one bitrate must be than the other to count, in hundredths.
+constexpr std::uint64_t bitrate_margin = 125;
+
+// How good the codec `codec` is for its size: AV1, then HEVC, then AVC, then the rest; none for
+// one unknown.
+std::optional<int> codec_rank(std::string_view codec) {
+    if (codec.empty()) return std::nullopt;
+
+    const std::string lowered = tal::text::lowered(codec);
+    const auto has = [&lowered](std::string_view part) { return lowered.find(part) != std::string::npos; };
+
+    if (has("av1") || has("av01")) return 3;
+
+    if (has("hevc") || has("265")) return 2;
+
+    if (has("avc") || has("264")) return 1;
+
+    return 0;
+}
+
+// Whether `all` holds the language `language`.
+bool speaks(const std::vector<std::string>& all, std::string_view language) { return std::find(all.begin(), all.end(), language) != all.end(); }
+
+// Notes the factor `merit` weighing `weight` for the release coming (`difference` above nothing)
+// or for the one present (below).
+void weighed(Comparison& made, Merit merit, int difference, int weight) {
+    if (difference == 0) return;
+
+    made.score += difference > 0 ? weight : -weight;
+    (difference > 0 ? made.better : made.worse).push_back(merit);
+}
+
+// Whether `one` is a folder or a link to one.
+bool folder_like(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder); }
+
+// The parts of the path `relative` under a root, parted by "/".
+std::vector<std::string> parts_of(std::string_view relative) {
+    std::vector<std::string> made;
+    std::size_t from = 0;
+
+    while (from <= relative.size()) {
+        const std::size_t slash = relative.find('/', from);
+        const std::string_view one = relative.substr(from, slash == std::string_view::npos ? std::string_view::npos : slash - from);
+
+        if (!one.empty()) made.emplace_back(one);
+
+        if (slash == std::string_view::npos) break;
+
+        from = slash + 1;
+    }
+
+    return made;
+}
+
+// The path `relative` (parted by "/") under `root`.
+tal::Path joined_under(const tal::Path& root, std::string_view relative) {
+    tal::Path made = root;
+
+    for (const std::string& one : parts_of(relative)) made = made / one;
+
+    return made;
+}
+
+// Whether `where` is on `files`.
+tal::Task<bool> there(tal::Port<tal::fs::Files> files, tal::Path where) {
+    try {
+        (void)co_await files->look(where);
+    } catch (const tal::Trouble&) {
+        co_return false;
+    }
+
+    co_return true;
+}
+
+// What lies in `folder` of `files`; nothing for a folder that cannot be listed.
+tal::Task<std::vector<tal::fs::Entry>> listed_in(tal::Port<tal::fs::Files> files, tal::Path folder) {
+    std::vector<tal::fs::Entry> made;
+
+    try {
+        made = co_await files->list(folder);
+    } catch (const tal::Trouble&) {
+    }
+
+    co_return made;
+}
+
+// The largest film in `folder` of `files`, or none.
+tal::Task<std::optional<tal::Path>> largest_in(tal::Port<tal::fs::Files> files, tal::Path folder) {
+    const std::vector<tal::fs::Entry> inside = co_await listed_in(files, folder);
+    std::optional<tal::fs::Entry> largest;
+
+    for (const tal::fs::Entry& one : inside)
+        if (!folder_like(one) && video(one.where.name()) && (!largest || one.size > largest->size)) largest = one;
+
+    co_return largest ? std::optional<tal::Path>{largest->where} : std::nullopt;
+}
+
+// The subtitles that go with the film `video` (its own, by its name) on `files`.
+tal::Task<std::vector<tal::Path>> subtitles_of(tal::Port<tal::fs::Files> files, tal::Path video_file) {
+    const std::vector<tal::fs::Entry> beside = co_await listed_in(files, video_file.parent());
+    std::vector<tal::Path> made;
+
+    for (const Companion& one : companions(video_file, beside, false))
+        if (one.belonging == Belonging::subtitles) made.push_back(one.where);
+
+    co_return made;
+}
+
+// The name `name` of a file that goes with a film named `old_stem`, for the film named `new_stem`
+// ("Heat.1995.pl.srt" for "Heat (1995)": "Heat (1995).pl.srt"); as it is when it is not of that
+// name.
+std::string renamed_with(std::string_view name, std::string_view old_stem, std::string_view new_stem) {
+    if (name.size() <= old_stem.size() || name.substr(0, old_stem.size()) != old_stem) return std::string{name};
+
+    const char after = name[old_stem.size()];
+
+    if (after != '.' && after != '-' && after != ' ') return std::string{name};
+
+    return std::string{new_stem} + std::string{name.substr(old_stem.size())};
+}
+
+// Notes the folders from `root` down to `folder` that are not on `files` as made, before the
+// rest, each once (`noted`).
+tal::Task<void> founded_down(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Operation::Trace>& before, std::set<std::string>& noted) {
+    std::vector<tal::Path> chain;
+
+    for (tal::Path at = folder; at.within(root) && !at.same(root); at = at.parent()) chain.push_back(at);
+
+    for (auto at = chain.rbegin(); at != chain.rend(); ++at) {
+        if (noted.contains(at->text())) continue;
+
+        const bool standing = co_await there(files, *at);
+
+        noted.insert(at->text());
+
+        if (!standing) before.push_back(Operation::Trace{Operation::Deed::made, {}, *at, {}, {}, {}});
+    }
+}
+
+// Notes `what` of the library at `root` as put aside into its trash, before the rest.
+tal::Task<void> put_aside_step(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path what, tal::Port<tal::Clock> clock, std::vector<Operation::Trace>& before, std::set<std::string>& noted) {
+    co_await founded_down(files, root, library_trash(root), before, noted);
+    before.push_back(Operation::Trace{Operation::Deed::moved, what, put_aside(root, what.name(), clock), {}, {}, {}});
+}
+
+// Notes the film `present` of the library at `root` put aside with the files of its name.
+tal::Task<void> film_aside(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path present, tal::Port<tal::Clock> clock, std::vector<Operation::Trace>& before, std::set<std::string>& noted) {
+    const std::vector<tal::fs::Entry> beside = co_await listed_in(files, present.parent());
+
+    for (const Companion& one : companions(present, beside, false)) co_await put_aside_step(files, root, one.where, clock, before, noted);
+}
+
+// The bytes `much` from `from` of the file `where` on `files`.
+tal::Task<tal::Bytes> sampled(tal::Port<tal::fs::Files> files, tal::Path where, std::uint64_t from, std::uint64_t much) {
+    const tal::fs::Range part{from, much};
+    tal::Bytes made = co_await files->read(where, part);
+
+    co_return made;
+}
+
+}
+
+// The language `said` names, as a code of two letters where twa knows it ("pol", "Polish", "pl-PL":
+// "pl"); else as it is, in small letters.
+std::string language_of(std::string_view said) {
+    const std::string lowered = tal::text::lowered(said);
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 12> known{{{"pl", "pl"}, {"pol", "pl"}, {"polish", "pl"}, {"polski", "pl"}, {"pl-pl", "pl"}, {"en", "en"},
+                                                                                   {"eng", "en"}, {"english", "en"}, {"en-us", "en"}, {"en-gb", "en"}, {"de", "de"}, {"ger", "de"}}};
+
+    for (const auto& [name, code] : known)
+        if (lowered == name) return std::string{code};
+
+    return lowered;
+}
+
+// The language of the subtitles `name` by the word before its extension ("Heat (1995).pl.srt":
+// "pl"); empty without one.
+std::string subtitle_language(std::string_view name) {
+    const std::size_t last = name.rfind('.');
+
+    if (last == std::string_view::npos || last == 0) return {};
+
+    const std::size_t before = name.rfind('.', last - 1);
+
+    if (before == std::string_view::npos) return {};
+
+    const std::string_view word = name.substr(before + 1, last - before - 1);
+
+    if (word.size() < 2 || word.size() > 7) return {};
+
+    return language_of(word);
+}
+
+// The tier of the picture of `one`: 3 for 2160p, 2 for 1080p, 1 for 720p, 0 below; -1 unknown. A
+// picture wider than high (Cinemascope, 1920×800) is of the tier of its width.
+int resolution_tier(const Release& one) {
+    if (one.wide == 0 || one.high == 0) return -1;
+
+    const int by_width = one.wide >= 3200 ? 3 : one.wide >= 1700 ? 2 : one.wide >= 1200 ? 1 : 0;
+    const int by_height = one.high >= 2000 ? 3 : one.high >= 1000 ? 2 : one.high >= 700 ? 1 : 0;
+
+    return std::max(by_width, by_height);
+}
+
+// The tier of the picture of `one` as people say it ("1080p"); empty unknown.
+std::string resolution_said(const Release& one) {
+    switch (resolution_tier(one)) {
+        case 3: return "2160p";
+        case 2: return "1080p";
+        case 1: return "720p";
+        case 0: return "SD";
+        default: return {};
+    }
+}
+
+// The release `coming` into a library against the one `present` there, each factor weighed: the
+// tier of the picture, HDR, the depth of colour, the codec and the bitrate at one tier, the Polish
+// sound and subtitles, the number of sounds. `same` bytes settle at once: the one coming goes to
+// the trash when it was moving, else it is skipped. A length apart by more than `version_gap` is
+// another version of the film (a director's cut): both stay. Otherwise the better one stays: the
+// one coming replaces a worse one, a worse one coming is skipped, and both stay when neither wins.
+Comparison compared(const Release& coming, const Release& present, bool same, bool moving) {
+    Comparison made;
+
+    if (same) {
+        made.same = true;
+        made.proposed = moving ? Settling::discard : Settling::skip;
+
+        return made;
+    }
+
+    const int tier = resolution_tier(coming);
+    const int tier_there = resolution_tier(present);
+
+    if (tier >= 0 && tier_there >= 0 && tier != tier_there) weighed(made, Merit::resolution, tier - tier_there, tier_weight * std::abs(tier - tier_there));
+
+    weighed(made, Merit::hdr, static_cast<int>(coming.hdr) - static_cast<int>(present.hdr), hdr_weight);
+
+    if (coming.depth > 0 && present.depth > 0) weighed(made, Merit::depth, static_cast<int>(coming.depth >= 10) - static_cast<int>(present.depth >= 10), small_weight);
+
+    const std::optional<int> rank = codec_rank(coming.codec);
+    const std::optional<int> rank_there = codec_rank(present.codec);
+
+    if (tier == tier_there && rank && rank_there) {
+        weighed(made, Merit::codec, *rank - *rank_there, small_weight);
+
+        if (*rank == *rank_there && coming.bitrate > 0 && present.bitrate > 0) {
+            const std::uint64_t ours = std::uint64_t{coming.bitrate} * 100;
+            const std::uint64_t theirs = std::uint64_t{present.bitrate} * 100;
+            const int difference = ours >= std::uint64_t{present.bitrate} * bitrate_margin ? 1 : theirs >= std::uint64_t{coming.bitrate} * bitrate_margin ? -1 : 0;
+
+            weighed(made, Merit::bitrate, difference, small_weight);
+        }
+    }
+
+    weighed(made, Merit::polish_sound, static_cast<int>(speaks(coming.sounds, "pl")) - static_cast<int>(speaks(present.sounds, "pl")), polish_weight);
+    weighed(made, Merit::polish_subtitles, static_cast<int>(speaks(coming.subtitles, "pl")) - static_cast<int>(speaks(present.subtitles, "pl")), polish_weight);
+
+    if (!coming.sounds.empty() && !present.sounds.empty())
+        weighed(made, Merit::sounds, static_cast<int>(coming.sounds.size()) - static_cast<int>(present.sounds.size()), small_weight);
+
+    if (coming.length && present.length) {
+        const std::chrono::seconds apart = *coming.length > *present.length ? *coming.length - *present.length : *present.length - *coming.length;
+
+        made.version = apart > version_gap;
+    }
+
+    made.proposed = made.version ? Settling::both : made.score > 0 ? Settling::replace : made.score < 0 ? Settling::skip : Settling::both;
+
+    return made;
+}
+
+// The release that the film `video` on `files` is: its size and last change, its picture (the
+// first stream of video), its sounds and subtitles by language, its length; the subtitles `beside`
+// it count by the languages of their names. What cannot be read stays unknown.
+tal::Task<Release> release_of(tal::Port<tal::fs::Files> files, tal::Path video, std::vector<tal::Path> beside) {
+    Release made;
+
+    made.where = video;
+
+    try {
+        const tal::fs::Entry entry = co_await files->look(video);
+
+        made.size = entry.size;
+        made.modified = entry.modified;
+    } catch (const tal::Trouble&) {
+    }
+
+    std::optional<tal::meta::Description> told;
+
+    try {
+        told = co_await tal::meta::described(video, files);
+    } catch (const tal::Trouble&) {
+    }
+
+    if (told) {
+        bool pictured = false;
+
+        for (const tal::meta::Stream& one : told->streams) {
+            switch (one.kind) {
+                case tal::meta::Stream::Kind::video:
+                    if (pictured) break;
+
+                    pictured = true;
+                    made.wide = one.width.value_or(0);
+                    made.high = one.height.value_or(0);
+                    made.depth = one.depth.value_or(0);
+                    made.hdr = one.transfer && *one.transfer != tal::meta::Transfer::standard;
+                    made.codec = one.codec;
+                    made.bitrate = one.bitrate.value_or(0);
+
+                    break;
+                case tal::meta::Stream::Kind::audio: made.sounds.push_back(language_of(one.language)); break;
+                case tal::meta::Stream::Kind::subtitle: made.subtitles.push_back(language_of(one.language)); break;
+            }
+        }
+
+        if (made.bitrate == 0) made.bitrate = told->properties.bitrate.value_or(0);
+
+        if (told->properties.duration) made.length = std::chrono::duration_cast<std::chrono::seconds>(*told->properties.duration);
+    }
+
+    for (const tal::Path& one : beside)
+        if (std::string language = subtitle_language(one.name()); !language.empty()) made.subtitles.push_back(std::move(language));
+
+    co_return made;
+}
+
+// Whether the files `one` and `other` on `files` hold the same bytes, by their size and then by
+// samples of `sample_bytes` from their start, their middle and their end (the whole of a file too
+// small for three). What cannot be read is not the same.
+tal::Task<bool> same_bytes(tal::Port<tal::fs::Files> files, tal::Path one, tal::Path other) {
+    std::uint64_t size = 0;
+
+    try {
+        const tal::fs::Entry first = co_await files->look(one);
+        const tal::fs::Entry second = co_await files->look(other);
+
+        if (first.size != second.size) co_return false;
+
+        size = first.size;
+    } catch (const tal::Trouble&) {
+        co_return false;
+    }
+
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> pieces;
+
+    if (size <= 3 * sample_bytes) pieces.emplace_back(0, size);
+    else pieces = {{0, sample_bytes}, {size / 2 - sample_bytes / 2, sample_bytes}, {size - sample_bytes, sample_bytes}};
+
+    try {
+        for (const auto& [from, much] : pieces) {
+            const tal::Bytes mine = co_await sampled(files, one, from, much);
+            const tal::Bytes theirs = co_await sampled(files, other, from, much);
+
+            if (mine != theirs) co_return false;
+        }
+    } catch (const tal::Trouble&) {
+        co_return false;
+    }
+
+    co_return true;
+}
+
+// The words that tell a second version of a film from the first, for its name ("Solaris (1972) -
+// 1080p"): what the name `stem` of the one coming says after its last " - ", else the tier of its
+// picture where that differs from the one there, else "2".
+std::string version_label(const Clash& clash, std::string_view stem) {
+    if (const std::size_t dash = stem.rfind(" - "); dash != std::string_view::npos && dash + 3 < stem.size()) return std::string{stem.substr(dash + 3)};
+
+    const std::string coming = resolution_said(clash.coming);
+
+    if (!coming.empty() && coming != resolution_said(clash.there)) return coming;
+
+    return "2";
+}
+
+// Whether `entry` coming into the library at `root` (`known` as it was recognized, `moving` or
+// copied) meets what is there already: for a series, its folder there, with the episodes there,
+// coming and in both counted (both stay, the missing ones added); for a film, the file of its
+// target, else the film in the folder of its target, else a film of the same title and year in
+// the root, compared (`compared`, the bytes `same_bytes`), settled as the comparison proposes.
+// None where nothing is there, and for what is not recognized.
+tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, Recognized known, bool moving, int now) {
+    if (known.standing == Standing::unknown || known.standing == Standing::waiting || known.target.empty()) co_return std::nullopt;
+
+    const std::vector<std::string> parts = parts_of(known.target);
+    const bool folder = folder_like(entry);
+
+    if (parts.empty()) co_return std::nullopt;
+
+    if (known.episodes > 0) {
+        const tal::Path series = root / parts.front();
+        const bool standing = co_await there(files, series);
+
+        if (!standing) co_return std::nullopt;
+
+        Clash made;
+
+        made.present = series;
+        made.series = true;
+
+        const std::vector<DiskEpisode> present = co_await episodes_of(files, series, now);
+        const std::vector<DiskEpisode> coming = co_await episodes_of(files, entry.where, now);
+
+        made.episodes_there = present.size();
+        made.episodes_coming = coming.size();
+
+        for (const DiskEpisode& one : coming)
+            if (std::any_of(present.begin(), present.end(), [&one](const DiskEpisode& other) { return other.season == one.season && other.number == one.number; })) ++made.episodes_both;
+
+        co_return made;
+    }
+
+    std::optional<tal::Path> film{entry.where};
+
+    if (folder) film = co_await largest_in(files, entry.where);
+
+    if (!film) co_return std::nullopt;
+
+    const tal::Path target = joined_under(root, known.target);
+    const bool taken = co_await there(files, target);
+    std::optional<tal::Path> present;
+
+    if (taken) present = target;
+    else if (parts.size() > 1) present = co_await largest_in(files, target.parent());
+
+    if (!present) {
+        const std::vector<tal::fs::Entry> all = co_await listed_in(files, root);
+        const std::string title = tal::text::lowered(known.name.title);
+
+        for (const tal::fs::Entry& one : all) {
+            if (one.where.name() == den || one.where.name() == aside || one.where.same(entry.where)) continue;
+
+            const bool inner = folder_like(one);
+
+            if (!inner && !video(one.where.name())) continue;
+
+            const Named name = named(inner ? root / (std::string{one.where.name()} + ".mkv") : one.where, now);
+
+            if (tal::text::lowered(name.title) != title || name.year != known.name.year) continue;
+
+            present = one.where;
+
+            if (inner) present = co_await largest_in(files, one.where);
+
+            if (present) break;
+        }
+    }
+
+    if (!present || present->same(*film)) co_return std::nullopt;
+
+    Clash made;
+
+    made.present = *present;
+
+    std::vector<tal::Path> own = co_await subtitles_of(files, *film);
+    std::vector<tal::Path> theirs = co_await subtitles_of(files, *present);
+
+    made.coming = co_await release_of(files, *film, std::move(own));
+    made.there = co_await release_of(files, *present, std::move(theirs));
+
+    const bool same = co_await same_bytes(files, *film, *present);
+
+    made.comparison = compared(made.coming, made.there, same, moving);
+    made.settling = made.comparison.proposed;
+
+    co_return made;
+}
+
+// The steps that carry `arrivals` into the library at `root` (of `library`), copied or moved
+// (`kind`), as the queue takes them (`Operation::Shelving`): the folders of the targets made; a
+// film the one coming replaces put aside into the library's trash with the files of its name; one
+// that is the same thrown into the trash; each film placed under its target with the files of its
+// name named after it and the rest of its folder beside it, a second version under its name with
+// the words that tell it apart (`version_label`); for a series each episode in its season, those
+// there already passed over unless they are replaced; what is not recognized into the root under
+// its own name. A move takes away the folders it leaves empty. The year `now` bounds the years of
+// names, `clock` stamps what is put aside.
+tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, int now,
+                                           tal::Port<tal::Clock> clock) {
+    Operation::Shelving made;
+    std::set<std::string> noted;
+    const bool moving = kind == Operation::Kind::move;
+
+    made.library = std::string{root.name()};
+
+    for (const Arrival& one : arrivals) {
+        const Settling settling = one.clash ? one.clash->settling : Settling::both;
+        const bool folder = folder_like(one.entry);
+
+        if (one.clash && settling == Settling::skip) continue;
+
+        if (one.clash && settling == Settling::discard) {
+            if (moving) made.before.push_back(Operation::Trace{Operation::Deed::trashed, one.entry.where, {}, {}, {}, {}});
+
+            continue;
+        }
+
+        if (one.known.target.empty() || one.known.standing == Standing::unknown) {
+            made.placings.push_back(Operation::Placing{one.entry, root / one.entry.where.name()});
+
+            continue;
+        }
+
+        if (one.known.episodes > 0 && folder) {
+            const tal::Path series = root / parts_of(one.known.target).front();
+            const std::vector<DiskEpisode> coming = co_await episodes_of(files, one.entry.where, now);
+            std::vector<DiskEpisode> present;
+
+            if (one.clash) present = co_await episodes_of(files, series, now);
+            std::vector<tal::Path> seasons;
+
+            for (const DiskEpisode& episode : coming) {
+                const auto standing = std::find_if(present.begin(), present.end(), [&episode](const DiskEpisode& other) { return other.season == episode.season && other.number == episode.number; });
+
+                if (standing != present.end()) {
+                    if (settling != Settling::replace) continue;
+
+                    co_await film_aside(files, root, standing->where, clock, made.before, noted);
+                }
+
+                const tal::Path to = joined_under(root, placed(named(episode.where, now), library.server, episode.where.extension()));
+                const std::vector<tal::fs::Entry> beside = co_await listed_in(files, episode.where.parent());
+
+                co_await founded_down(files, root, to.parent(), made.before, noted);
+
+                for (const Companion& file : companions(episode.where, beside, false)) {
+                    tal::fs::Entry entry;
+
+                    entry.where = file.where;
+                    entry.type = tal::fs::Type::file;
+
+                    for (const tal::fs::Entry& listed : beside)
+                        if (listed.where.same(file.where)) entry = listed;
+
+                    made.placings.push_back(Operation::Placing{entry, to.parent() / renamed_with(file.where.name(), episode.where.stem(), to.stem())});
+                }
+
+                if (std::find_if(seasons.begin(), seasons.end(), [&episode](const tal::Path& held) { return held.same(episode.where.parent()); }) == seasons.end()) seasons.push_back(episode.where.parent());
+            }
+
+            co_await founded_down(files, root, series, made.before, noted);
+
+            const std::vector<tal::fs::Entry> loose = co_await listed_in(files, one.entry.where);
+
+            for (const tal::fs::Entry& file : loose) {
+                if (folder_like(file)) continue;
+
+                const tal::Path to = series / file.where.name();
+                const bool standing = co_await there(files, to);
+
+                if (!standing) made.placings.push_back(Operation::Placing{file, to});
+            }
+
+            if (moving) {
+                made.emptied.insert(made.emptied.end(), seasons.begin(), seasons.end());
+                made.emptied.push_back(one.entry.where);
+            }
+
+            continue;
+        }
+
+        std::optional<tal::Path> film{one.entry.where};
+
+        if (folder) film = co_await largest_in(files, one.entry.where);
+
+        if (!film) {
+            made.placings.push_back(Operation::Placing{one.entry, root / one.entry.where.name()});
+
+            continue;
+        }
+
+        tal::Path target = joined_under(root, one.known.target);
+
+        if (one.clash && settling == Settling::replace) {
+            const tal::Path present_folder = one.clash->present.parent();
+            const bool apart = !present_folder.same(root) && !present_folder.same(target.parent());
+
+            if (apart) co_await put_aside_step(files, root, present_folder, clock, made.before, noted);
+            else co_await film_aside(files, root, one.clash->present, clock, made.before, noted);
+        }
+
+        if (one.clash && settling == Settling::both) {
+            const std::string extension{target.extension()};
+
+            target = target.parent() / (std::string{target.stem()} + " - " + version_label(*one.clash, film->stem()) + (extension.empty() ? std::string{} : "." + extension));
+        }
+
+        co_await founded_down(files, root, target.parent(), made.before, noted);
+
+        const std::string old_stem{film->stem()};
+        const std::string new_stem{target.stem()};
+        const std::vector<tal::fs::Entry> beside = co_await listed_in(files, folder ? one.entry.where : film->parent());
+
+        for (const tal::fs::Entry& file : beside) {
+            const std::string name{file.where.name()};
+            const std::string renamed = renamed_with(name, old_stem, new_stem);
+            const bool own = file.where.same(*film) || renamed != name;
+
+            if (!folder && !own) continue;
+
+            const tal::Path to = file.where.same(*film) ? target : target.parent() / renamed;
+
+            if (!own) {
+                const bool standing = co_await there(files, to);
+
+                if (standing) continue;
+            }
+
+            made.placings.push_back(Operation::Placing{file, to});
+        }
+
+        if (folder && moving) made.emptied.push_back(one.entry.where);
+    }
+
+    co_return made;
+}
+
+}

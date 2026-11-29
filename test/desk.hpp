@@ -25,7 +25,7 @@
 
 #include "web.hpp"
 
-#define QUIETED(loop) UNTIL((loop), !(loop).turn())
+#define QUIETED(loop) UNTIL((loop), ::tal::pool().idle() && ::tal::io().idle() && !(loop).turn())
 
 namespace twa::trial {
 

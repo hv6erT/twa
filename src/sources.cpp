@@ -36,9 +36,6 @@ constexpr std::int64_t release_in_cinemas = 3;
 constexpr int most_waits = 3;
 constexpr std::chrono::milliseconds usual_wait{2000};
 
-// How twa names itself to the sources (Wikidata asks every program to).
-constexpr std::string_view agent = "twa/0.2 (https://github.com/hv6erT/twa)";
-
 // What Wikidata says a film or a series is (P31): films, short films, films for television; series,
 // miniseries, series of anime.
 constexpr std::array<std::string_view, 4> film_classes{"Q11424", "Q24862", "Q506240", "Q20650540"};
@@ -90,7 +87,7 @@ tal::net::Request request_to(std::string address, std::string method = "GET") {
 
     made.method = std::move(method);
     made.url = *url;
-    made.headers.push_back(tal::net::Header{"User-Agent", std::string{agent}});
+    made.headers.push_back(tal::net::Header{"User-Agent", std::string{user_agent}});
     made.headers.push_back(tal::net::Header{"Accept", "application/json"});
 
     return made;
@@ -205,6 +202,27 @@ tal::Task<Value> Source::answered(Web& web, Pacer& pace, tal::net::Request one) 
 // none for a source that is not asked by numbers.
 tal::Task<std::vector<Candidate>> Source::identified(Form, Identity) { co_return std::vector<Candidate>{}; }
 
+// The details of the film or the series the source knows by `known`: unsupported by a source that
+// gives no details.
+tal::Task<std::vector<Details>> Source::described(Form, Identity) {
+    throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no details"};
+    co_return std::vector<Details>{};
+}
+
+// The episodes of the series the source knows by `known`: unsupported by a source that knows no
+// series.
+tal::Task<std::vector<Telecast>> Source::telecasts(Identity) {
+    throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no episodes"};
+    co_return std::vector<Telecast>{};
+}
+
+// The posters of the film or the series the source knows by `known`: unsupported by a source
+// without pictures.
+tal::Task<std::vector<Poster>> Source::posters(Form, Identity) {
+    throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no posters"};
+    co_return std::vector<Poster>{};
+}
+
 // TMDB through `web`, with the key the system keeps in `secrets`: up to 40 requests a second, four
 // at once.
 TmdbSource::TmdbSource(tal::Port<Web> web, tal::Port<tal::Secrets> secrets) : web_(std::move(web)), secrets_(std::move(secrets)), pace_(4, 40, std::chrono::milliseconds{1000}) {}
@@ -317,6 +335,142 @@ Candidate TmdbSource::found_in(const Value& one, Form form) {
     if (const std::string poster = text_at(one, "poster_path"); !poster.empty()) made.thumbnail = "https://image.tmdb.org/t/p/w92" + poster;
 
     return made;
+}
+
+// The number at TMDB of the film or the series (`form`) known by `known`: its own, or found by
+// its number of IMDb with `key`; empty for another kind of number or one TMDB does not know.
+tal::Task<std::string> TmdbSource::numbered(std::string key, Form form, Identity known) {
+    const Wiping forgotten{key};
+
+    if (known.kind == "tmdb") co_return known.id;
+
+    if (known.kind != "imdb" || known.id.empty()) co_return std::string{};
+
+    const Value found = co_await answered(*web_, pace_, request(key, "/find/" + query_encoded(known.id) + "?external_source=imdb_id"));
+    const Value* results = array_at(found, form == Form::series ? "tv_results" : "movie_results");
+
+    if (results == nullptr || results->size() == 0) co_return std::string{};
+
+    const std::optional<std::int64_t> number = number_at(results->at(0), "id");
+
+    co_return number ? std::to_string(*number) : std::string{};
+}
+
+// What TMDB says of the film or the series known by `known`, in Polish: its titles, years and
+// runtime (`detailed`), who directed it (the crew's directors; for a series who created it), its
+// genres, what it is about and its numbers at IMDb and Wikidata. Refused without a key.
+tal::Task<std::vector<Details>> TmdbSource::described(Form form, Identity known) {
+    std::optional<std::string> key = co_await secrets_->read(std::string{tmdb_secret});
+
+    if (!key || key->empty()) throw tal::Trouble{tal::Kind::refused, "tmdb: no key"};
+
+    const Wiping forgotten{*key};
+    const std::string id = co_await numbered(*key, form, known);
+    std::vector<Details> made;
+
+    if (id.empty()) co_return made;
+
+    const bool series = form == Form::series;
+    const Value got = co_await answered(*web_, pace_, request(*key, std::string{series ? "/tv/" : "/movie/"} + id + "?append_to_response=credits,external_ids"));
+    Details one;
+
+    one.film = found_in(got, form);
+    one.film.runtime = series ? std::nullopt : runtime_of(number_at(got, "runtime"));
+    one.plot = text_at(got, "overview");
+
+    if (const Value* genres = array_at(got, "genres"))
+        for (std::size_t at = 0; at < genres->size(); ++at)
+            if (std::string name = text_at(genres->at(at), "name"); !name.empty()) one.genres.push_back(std::move(name));
+
+    if (series) {
+        if (const Value* creators = array_at(got, "created_by"))
+            for (std::size_t at = 0; at < creators->size(); ++at)
+                if (std::string name = text_at(creators->at(at), "name"); !name.empty()) one.directors.push_back(std::move(name));
+    } else if (const Value* credits = got.find("credits"); credits != nullptr) {
+        if (const Value* crew = array_at(*credits, "crew"))
+            for (std::size_t at = 0; at < crew->size(); ++at)
+                if (text_at(crew->at(at), "job") == "Director")
+                    if (std::string name = text_at(crew->at(at), "name"); !name.empty() && std::find(one.directors.begin(), one.directors.end(), name) == one.directors.end())
+                        one.directors.push_back(std::move(name));
+    }
+
+    one.known.push_back(Identity{"tmdb", one.film.id.empty() ? id : one.film.id});
+
+    if (const Value* external = got.find("external_ids"); external != nullptr) {
+        if (std::string imdb = text_at(*external, "imdb_id"); !imdb.empty()) one.known.push_back(Identity{"imdb", std::move(imdb)});
+
+        if (std::string wikidata = text_at(*external, "wikidata_id"); !wikidata.empty()) one.known.push_back(Identity{"wikidata", std::move(wikidata)});
+    }
+
+    made.push_back(std::move(one));
+
+    co_return made;
+}
+
+// The episodes of the series known by `known`, as TMDB gives them season by season (the specials
+// as season 0). Refused without a key.
+tal::Task<std::vector<Telecast>> TmdbSource::telecasts(Identity known) {
+    std::optional<std::string> key = co_await secrets_->read(std::string{tmdb_secret});
+
+    if (!key || key->empty()) throw tal::Trouble{tal::Kind::refused, "tmdb: no key"};
+
+    const Wiping forgotten{*key};
+    const std::string id = co_await numbered(*key, Form::series, known);
+    std::vector<Telecast> made;
+
+    if (id.empty()) co_return made;
+
+    const Value show = co_await answered(*web_, pace_, request(*key, "/tv/" + id));
+    std::vector<std::int64_t> seasons;
+
+    if (const Value* all = array_at(show, "seasons"))
+        for (std::size_t at = 0; at < all->size(); ++at)
+            if (const std::optional<std::int64_t> number = number_at(all->at(at), "season_number")) seasons.push_back(*number);
+
+    for (const std::int64_t season : seasons) {
+        const Value got = co_await answered(*web_, pace_, request(*key, "/tv/" + id + "/season/" + std::to_string(season)));
+
+        if (const Value* episodes = array_at(got, "episodes"))
+            for (std::size_t at = 0; at < episodes->size(); ++at)
+                if (const std::optional<std::int64_t> number = number_at(episodes->at(at), "episode_number"))
+                    made.push_back(Telecast{static_cast<int>(season), static_cast<int>(*number), text_at(episodes->at(at), "name")});
+    }
+
+    co_return made;
+}
+
+// The posters TMDB has of the film or the series known by `known`: those in Polish first, then
+// those without words, then those in English, each kind in TMDB's own order; each small for
+// choosing and large for keeping. Refused without a key.
+tal::Task<std::vector<Poster>> TmdbSource::posters(Form form, Identity known) {
+    std::optional<std::string> key = co_await secrets_->read(std::string{tmdb_secret});
+
+    if (!key || key->empty()) throw tal::Trouble{tal::Kind::refused, "tmdb: no key"};
+
+    const Wiping forgotten{*key};
+    const std::string id = co_await numbered(*key, form, known);
+    std::vector<Poster> made;
+
+    if (id.empty()) co_return made;
+
+    const Value got = co_await answered(*web_, pace_, request(*key, std::string{form == Form::series ? "/tv/" : "/movie/"} + id + "/images?include_image_language=pl,null,en"));
+
+    if (const Value* all = array_at(got, "posters"))
+        for (std::size_t at = 0; at < all->size(); ++at) {
+            const Value& one = all->at(at);
+            const std::string path = text_at(one, "file_path");
+
+            if (path.empty()) continue;
+
+            made.push_back(Poster{"https://image.tmdb.org/t/p/w185" + path, "https://image.tmdb.org/t/p/w780" + path, text_at(one, "iso_639_1"), static_cast<int>(number_at(one, "width").value_or(0)),
+                                  static_cast<int>(number_at(one, "height").value_or(0))});
+        }
+
+    const auto rank = [](const Poster& one) { return one.language == "pl" ? 0 : one.language.empty() ? 1 : one.language == "en" ? 2 : 3; };
+
+    std::stable_sort(made.begin(), made.end(), [&rank](const Poster& one, const Poster& other) { return rank(one) < rank(other); });
+
+    co_return made;
 }
 
 // `one` with what TMDB says of it in detail: the runtime (of an episode, for a series), the dates
@@ -546,6 +700,42 @@ tal::Task<std::vector<Candidate>> TvmazeSource::sought(Query asked) {
 
         made.push_back(std::move(candidate));
     }
+
+    co_return made;
+}
+
+// The episodes of the series TVmaze knows by `known`: its own number, or one of IMDb looked up;
+// the specials as season 0 numbered in their order.
+tal::Task<std::vector<Telecast>> TvmazeSource::telecasts(Identity known) {
+    std::string id;
+
+    if (known.kind == "tvmaze") {
+        id = known.id;
+    } else if (known.kind == "imdb" && !known.id.empty()) {
+        const Value show = co_await answered(*web_, pace_, request_to("https://api.tvmaze.com/lookup/shows?imdb=" + query_encoded(known.id)));
+
+        if (const std::optional<std::int64_t> number = number_at(show, "id")) id = std::to_string(*number);
+    }
+
+    std::vector<Telecast> made;
+
+    if (id.empty()) co_return made;
+
+    const Value got = co_await answered(*web_, pace_, request_to("https://api.tvmaze.com/shows/" + query_encoded(id) + "/episodes?specials=1"));
+    int special = 0;
+
+    if (got.kind() == Kind::array)
+        for (std::size_t at = 0; at < got.size(); ++at) {
+            const Value& one = got.at(at);
+            const std::optional<std::int64_t> season = number_at(one, "season");
+            const std::optional<std::int64_t> number = number_at(one, "number");
+            const bool extra = text_at(one, "type") == "significant_special" || text_at(one, "type") == "insignificant_special" || !number;
+
+            if (!season) continue;
+
+            if (extra) made.push_back(Telecast{0, ++special, text_at(one, "name")});
+            else made.push_back(Telecast{static_cast<int>(*season), static_cast<int>(*number), text_at(one, "name")});
+        }
 
     co_return made;
 }

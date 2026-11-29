@@ -9,13 +9,14 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "library.hpp"
 #include "said.hpp"
 
 namespace twa {
 
 namespace {
 
-constexpr std::array<std::string_view, 8> act_names{"copy", "move", "trash", "erase", "rename", "make", "alter", "place"};
+constexpr std::array<std::string_view, 10> act_names{"copy", "move", "trash", "erase", "rename", "make", "alter", "place", "rewrite", "shelve"};
 
 constexpr std::array<std::string_view, 6> deed_names{"copied", "moved", "trashed", "erased", "made", "altered"};
 
@@ -303,9 +304,9 @@ std::shared_ptr<Operation> Journal::undo(tal::Port<tal::fs::Files> files) {
 }
 
 // Redoes the oldest record that has undone steps, was not dropped by a change made since and is not
-// being replayed: an operation of the queue on its undone steps, through `files`; a place kept again
-// is forgotten again at once (`PlaceTurned`) with no operation. None when there is no operation to
-// redo or no queue.
+// being replayed: an operation of the queue on its undone steps, through `files`; a place kept
+// again is forgotten again at once (`PlaceTurned`) with no operation. None when there is no
+// operation to redo or no queue.
 std::shared_ptr<Operation> Journal::redo(tal::Port<tal::fs::Files> files) {
     if (queue_ == nullptr) return nullptr;
 
@@ -482,7 +483,7 @@ void Journal::heard() {
             continue;
         }
 
-        const std::optional<Act> act = act_of(one->kind());
+        const std::optional<Act> act = one->shelving() ? std::optional<Act>{Act::shelve} : act_of(one->kind());
 
         if (!act || one->traces().empty()) continue;
 
@@ -584,7 +585,8 @@ tal::Task<void> Journal::saved() {
 
         try {
             try {
-                tal::Task<void> making = (**files_).make(file_.parent());
+                const tal::Path folder = file_.parent();
+                tal::Task<void> making = (**files_).make(folder);
 
                 co_await std::move(making);
             } catch (const tal::Trouble&) {
@@ -614,7 +616,8 @@ bool Journal::running(std::uint64_t id) const {
 
 // What `one` did, as the journal says it: the name of a single entry, the count of several, and
 // where they went; a rename by both names, a new folder by its path, a place forgotten by its
-// address, properties altered by the name or the count.
+// address, a file written anew (a description, a poster) by its name, properties altered by the
+// name or the count.
 std::string described(const Journal::Record& one) {
     const auto first = [&one](std::initializer_list<Operation::Deed> deeds) -> const Operation::Trace* {
         for (const Journal::Step& step : one.steps)
@@ -676,6 +679,20 @@ std::string described(const Journal::Record& one) {
             return many == 1 ? said::journal::alter_named(std::string{trace->from.name()}) : said::journal::alter(many, std::to_string(many));
         }
         case Journal::Act::place: return said::journal::place(one.place);
+        case Journal::Act::rewrite: return one.steps.empty() ? std::string{} : said::journal::rewrite(std::string{one.steps.back().trace.to.name()});
+        case Journal::Act::shelve: {
+            std::vector<const Operation::Trace*> films;
+
+            for (const Journal::Step& step : one.steps)
+                if ((step.trace.deed == Operation::Deed::copied || step.trace.deed == Operation::Deed::moved) && video(step.trace.to.name()) && step.trace.to.text().find(den) == std::string::npos)
+                    films.push_back(&step.trace);
+
+            if (films.empty()) return {};
+
+            const std::string name{films.front()->to.name()};
+
+            return films.size() == 1 ? said::journal::shelve_named(name) : said::journal::shelve(films.size(), std::to_string(films.size()));
+        }
     }
 
     return {};

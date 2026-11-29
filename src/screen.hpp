@@ -32,6 +32,7 @@
 #include "tidying.hpp"
 #include "gallery.hpp"
 #include "info.hpp"
+#include "itemforms.hpp"
 #include "journal.hpp"
 #include "mainmenu.hpp"
 #include "opening.hpp"
@@ -192,6 +193,32 @@ private:
     void reworded();
 
     void asked_option(const OptionAsked& what);
+
+    void item_asked(const ItemAsked& what);
+
+    [[nodiscard]] tal::Task<void> arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
+
+    void clashing(TidyCard& card, std::size_t item);
+
+    void plainly(TidyCard& card);
+
+    [[nodiscard]] tal::Task<void> plainly_later(std::weak_ptr<TidyCard> card);
+
+    void postering();
+
+    [[nodiscard]] tal::Task<void> postering_from(std::weak_ptr<FolderCard> card, tal::fs::Entry entry);
+
+    void posters_shown(tal::Port<tal::fs::Files> files, Item item, std::shared_ptr<Inquiry> inquiry, std::vector<Identity> known);
+
+    [[nodiscard]] tal::Task<void> postered(std::weak_ptr<PosterForm> form, std::shared_ptr<Inquiry> inquiry, Form kind, std::vector<Identity> known);
+
+    [[nodiscard]] tal::Task<void> thumbed(std::weak_ptr<PosterForm> form, std::size_t first);
+
+    [[nodiscard]] tal::Task<void> poster_taken(std::weak_ptr<PosterForm> form, tal::Port<tal::fs::Files> files, Item item, std::string address);
+
+    void filling(InfoCard& info);
+
+    [[nodiscard]] tal::Task<void> filled(std::weak_ptr<FillForm> form, std::weak_ptr<InfoCard> info, std::shared_ptr<Inquiry> inquiry);
 
     void propertied(const PropertyAsked& what);
 

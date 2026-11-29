@@ -256,9 +256,9 @@ tal::Task<std::optional<std::pair<tal::Path, Shelf>>> shelf_of(tal::Port<tal::fs
 }
 
 // Founds the library `library` at `root` of `files`: `.twa` with the markers that keep the media
-// servers out of it, hidden as `.git` is on Windows, and library.json last, since that is what
-// makes the folder a library, so that founding cut short leaves no library behind. Founding again
-// writes what is given. Throws `Trouble` exists for a root within another library.
+// servers out of it, hidden on Windows as the folder of Git is, and library.json last, since that
+// is what makes the folder a library, so that founding cut short leaves no library behind. Founding
+// again writes what is given. Throws `Trouble` exists for a root within another library.
 tal::Task<void> founded(tal::Port<tal::fs::Files> files, tal::Path root, Library library) {
     if (!root.root() && !root.parent().same(root)) {
         tal::Task<std::optional<std::pair<tal::Path, Shelf>>> looking = shelf_of(files, root.parent());
@@ -278,7 +278,8 @@ tal::Task<void> founded(tal::Port<tal::fs::Files> files, tal::Path root, Library
     }
 
     for (const auto& [name, text] : markers) {
-        tal::Task<void> writing = files->write(folder / name, tal::bytes(text));
+        const tal::Path marker = folder / name;
+        tal::Task<void> writing = files->write(marker, tal::bytes(text));
 
         co_await std::move(writing);
     }
@@ -302,7 +303,8 @@ tal::Task<void> founded(tal::Port<tal::fs::Files> files, tal::Path root, Library
 
 // Writes library.json of `library` at `root` of `files`, whole or not at all.
 tal::Task<void> rewritten(tal::Port<tal::fs::Files> files, tal::Path root, Library library) {
-    tal::Task<void> writing = files->write(root / den / described_in, tal::bytes(written(library)));
+    const tal::Path described = root / den / described_in;
+    tal::Task<void> writing = files->write(described, tal::bytes(written(library)));
 
     co_await std::move(writing);
 }
@@ -315,7 +317,8 @@ tal::Task<tal::Path> set_aside(tal::Port<tal::fs::Files> files, tal::Path root) 
         bool taken = false;
 
         try {
-            tal::Task<void> moving = files->move(root / den, to, tal::fs::Conflict::fail);
+            const tal::Path kept = root / den;
+            tal::Task<void> moving = files->move(kept, to, tal::fs::Conflict::fail);
 
             co_await std::move(moving);
         } catch (const tal::Trouble& why) {

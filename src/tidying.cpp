@@ -13,6 +13,7 @@
 #include "forms.hpp"
 #include "options.hpp"
 #include "said.hpp"
+#include "web.hpp"
 
 namespace twa {
 
@@ -20,6 +21,9 @@ namespace {
 
 // How many candidates of the sources a decision offers, each picked by its digit.
 constexpr std::size_t most_offered = 9;
+
+// Whether `one` is a folder or a link to one.
+bool folder_entry(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder); }
 
 // The share of the certainty from which a candidate is the sources' own choice, not one picked by
 // hand among several (the threshold of `judged`).
@@ -416,20 +420,189 @@ tal::Task<void> taken_back(tal::Port<tal::fs::Files> files, tal::Path root, std:
     }
 }
 
-// The tidying of the library at `root` of `files`, which holds as `library` says, for the films
-// and folders `items` recognized there: those to be moved are chosen, those to be decided and
-// unknown wait for a title or for one of the candidates the sources gave (`pick`), those in place
-// are only counted; the sources of `inquiry` can be asked again of what is not certain. Running carries out the steps of the
-// chosen ones (`planned`) through a log in the library (`carried_out`), then tells `Tidied` with
-// their traces, for the journal, and shows what was done; a step that fails stops it, and "Undo"
-// takes back what was done.
+// The tidying of the library at `root` of `files`, which holds as `library` says, for the films and
+// folders `items` recognized there: those to be moved are chosen, those to be decided and unknown
+// wait for a title or for one of the candidates the sources gave (`pick`), those in place are only
+// counted; the sources of `inquiry` can be asked again of what is not certain. Running carries out
+// the steps of the chosen ones (`planned`) through a log in the library (`carried_out`), then tells
+// `Tidied` with their traces, for the journal, and shows what was done; a step that fails stops it,
+// and "Undo" takes back what was done.
 TidyCard::TidyCard(tal::Port<tal::fs::Files> files, tal::Path root, Library library, std::vector<Item> items, std::shared_ptr<Inquiry> inquiry)
     : files_(std::move(files)), root_(std::move(root)), library_(library), items_(std::move(items)), inquiry_(std::move(inquiry)) {
     for (Item& one : items_) one.chosen = one.known.standing == Standing::moving;
 }
 
-// "Tidying: Films".
-std::string TidyCard::title() const { return said::tidy::title(root_.name().empty() ? root_.text() : std::string{root_.name()}); }
+// The entries `incoming` coming into the library at `root` of `files` (as `library` says), as
+// `recognition` recognizes them in the background: the plan of their coming in. What is certain is
+// chosen; once all is recognized, each is compared with what is there already (`clashed`). Running
+// tells `ShelveAsked` with the steps of the chosen ones (`shelving_of`) for the queue.
+TidyCard::TidyCard(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Incoming incoming, std::shared_ptr<Recognition> recognition)
+    : files_(std::move(files)), root_(std::move(root)), library_(library), inquiry_(recognition != nullptr ? recognition->inquiry() : nullptr), incoming_(std::move(incoming)),
+      recognition_(std::move(recognition)) {
+    if (recognition_ != nullptr) heard_ = recognition_->on<Recognizing>([this](Recognizing&) { arrived(); });
+
+    arrived();
+}
+
+// "Tidying: Films", or "Coming in: Films".
+std::string TidyCard::title() const {
+    const std::string name = root_.name().empty() ? root_.text() : std::string{root_.name()};
+
+    return incoming_ ? said::incoming::title(name) : said::tidy::title(name);
+}
+
+// Whether the entries coming in are still recognized or compared with what is there.
+bool TidyCard::recognizing() const { return clashing_ > 0 || (recognition_ != nullptr && (recognition_->running() || recognition_->asking())); }
+
+// The items as the recognition has them now: those changed by hand stay as they were; one newly
+// recognized to be moved is chosen. Once all is recognized, those to be moved are compared with
+// what is there (`clashed`), once.
+void TidyCard::arrived() {
+    if (recognition_ == nullptr || !incoming_ || stage_ != Stage::planning) return;
+
+    std::vector<Item> made;
+
+    for (const auto& [name, known] : recognition_->all()) {
+        const auto was = std::find_if(items_.begin(), items_.end(), [&name](const Item& one) { return one.name == name; });
+
+        if (was != items_.end() && touched_.contains(name)) {
+            made.push_back(*was);
+
+            continue;
+        }
+
+        Item one;
+
+        one.name = name;
+        one.where = recognition_->folder() / name;
+        one.known = known;
+        one.entry.where = one.where;
+
+        for (const tal::fs::Entry& entry : incoming_->entries)
+            if (entry.where.same(one.where)) one.entry = entry;
+
+        one.foldered = folder_entry(one.entry);
+        one.chosen = known.standing == Standing::moving;
+
+        if (was != items_.end() && was->known == known) {
+            one.clash = was->clash;
+            one.chosen = was->chosen;
+        }
+
+        made.push_back(std::move(one));
+    }
+
+    items_ = std::move(made);
+
+    if (!clashes_asked_ && !recognition_->running() && !recognition_->asking()) {
+        std::vector<std::size_t> which;
+
+        clashes_asked_ = true;
+
+        for (std::size_t at = 0; at < items_.size(); ++at)
+            if (items_[at].known.standing == Standing::moving) which.push_back(at);
+
+        if (!which.empty()) {
+            ++clashing_;
+            works_.run(clashed(std::move(which)));
+        }
+    }
+
+    restated();
+}
+
+// Compares the items `which` with what is there in the library (`clash_of`), one after another;
+// one that clashes is chosen unless it is to be skipped. An item that changed meanwhile is left.
+tal::Task<void> TidyCard::clashed(std::vector<std::size_t> which) {
+    const int now = this_year(tal::Port<tal::Clock>{});
+    const bool moving = incoming_ && incoming_->kind == Operation::Kind::move;
+
+    for (const std::size_t at : which) {
+        if (at >= items_.size()) continue;
+
+        const Item before = items_[at];
+        std::optional<Clash> found;
+
+        try {
+            found = co_await clash_of(files_, root_, before.entry, before.known, moving, now);
+        } catch (const tal::Trouble&) {
+        }
+
+        if (at >= items_.size() || items_[at].name != before.name || !(items_[at].known == before.known)) continue;
+
+        items_[at].clash = std::move(found);
+
+        if (items_[at].clash) items_[at].chosen = items_[at].clash->settling != Settling::skip;
+
+        restated();
+    }
+
+    --clashing_;
+    restated();
+}
+
+// The item `item` changed by hand coming in: compared anew with what is there (`clashed`).
+void TidyCard::reclashed(std::size_t item) {
+    if (!incoming_ || item >= items_.size()) return;
+
+    items_[item].clash.reset();
+
+    std::vector<std::size_t> which{item};
+
+    ++clashing_;
+    works_.run(clashed(std::move(which)));
+}
+
+// How the item `item` that meets what is there is to be settled, chosen in its window: chosen
+// unless it is skipped.
+void TidyCard::settle(std::size_t item, Settling how) {
+    if (stage_ != Stage::planning || item >= items_.size() || !items_[item].clash) return;
+
+    items_[item].clash->settling = how;
+    items_[item].chosen = how != Settling::skip;
+    touched_.insert(items_[item].name);
+    restated();
+}
+
+// "Plain copy": the entries coming in go as a plain copy or move would take them (`PlainAsked`).
+void TidyCard::plain() {
+    if (!incoming_ || stage_ != Stage::planning) return;
+
+    PlainAsked asked{*this};
+
+    told(asked);
+}
+
+// The steps that carry the chosen items into the library (`shelving_of`), told for the queue
+// (`ShelveAsked`); the card says then that they wait there.
+tal::Task<void> TidyCard::shelved() {
+    std::vector<Arrival> arrivals;
+
+    for (const Item& one : items_)
+        if (one.chosen) arrivals.push_back(Arrival{one.entry, one.known, one.clash});
+
+    Operation::Shelving made;
+    bool went = true;
+
+    try {
+        made = co_await shelving_of(files_, root_, library_, incoming_->kind, std::move(arrivals), this_year(tal::Port<tal::Clock>{}));
+    } catch (const tal::Trouble&) {
+        went = false;
+    }
+
+    if (!went) {
+        stage_ = Stage::planning;
+        restated();
+
+        co_return;
+    }
+
+    ShelveAsked asked{incoming_->kind, files_, std::move(made)};
+
+    told(asked);
+    stage_ = Stage::queued;
+    restated();
+}
 
 // A view of the card for a pane.
 std::shared_ptr<View> TidyCard::viewed() { return std::make_shared<TidyView>(std::static_pointer_cast<TidyCard>(shared_from_this())); }
@@ -437,20 +610,35 @@ std::shared_ptr<View> TidyCard::viewed() { return std::make_shared<TidyView>(std
 // How many items are chosen to be tidied.
 std::size_t TidyCard::chosen() const { return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) { return one.chosen; })); }
 
-// Space on the item `item`: one to be moved is chosen or not; any other stays as it is.
+// Space on the item `item`: one to be moved (coming in, also one unknown) is chosen or not; any
+// other stays as it is.
 void TidyCard::toggle(std::size_t item) {
-    if (stage_ != Stage::planning || item >= items_.size() || items_[item].known.standing != Standing::moving) return;
+    if (stage_ != Stage::planning || item >= items_.size()) return;
+
+    const Standing standing = items_[item].known.standing;
+
+    if (standing != Standing::moving && !(incoming_ && standing == Standing::unknown)) return;
 
     items_[item].chosen = !items_[item].chosen;
+    touched_.insert(items_[item].name);
 
     Restated made;
 
     told(made);
 }
 
-// Enter on the item `item` to be decided or unknown: asks for its title and year (`TitleAsked`).
+// Enter on the item `item` to be decided or unknown: asks for its title and year (`TitleAsked`);
+// on one coming in that meets what is there, how to settle it (`ClashAsked`).
 void TidyCard::ask(std::size_t item) {
     if (stage_ != Stage::planning || item >= items_.size()) return;
+
+    if (incoming_ && items_[item].clash) {
+        ClashAsked asked{*this, item};
+
+        told(asked);
+
+        return;
+    }
 
     const Standing standing = items_[item].known.standing;
 
@@ -486,15 +674,17 @@ void TidyCard::name(const std::string& item, const std::string& given) {
     found->known.target = placed(made, library_.server, extension.empty() ? ".mkv" : extension);
     found->known.standing = found->known.now == found->known.target ? Standing::placed : Standing::moving;
     found->chosen = found->known.standing == Standing::moving;
+    touched_.insert(found->name);
+    reclashed(static_cast<std::size_t>(found - items_.begin()));
 
     Restated told_on;
 
     told(told_on);
 }
 
-// The candidate `candidate` of what the sources answered of the item `item`, picked by hand: the item
-// named by it (`settled`), to be moved and chosen, or in place; nothing for a candidate there is
-// not.
+// The candidate `candidate` of what the sources answered of the item `item`, picked by hand: the
+// item named by it (`settled`), to be moved and chosen, or in place; nothing for a candidate there
+// is not.
 void TidyCard::pick(std::size_t item, std::size_t candidate) {
     if (stage_ != Stage::planning || item >= items_.size()) return;
 
@@ -514,11 +704,13 @@ void TidyCard::pick(std::size_t item, std::size_t candidate) {
 
     one.known = made;
     one.chosen = made.standing == Standing::moving;
+    touched_.insert(one.name);
+    reclashed(item);
     restated();
 }
 
-// "Ask the sources again": what is to be decided or not certain asked anew of every source, past the
-// answers kept, in the background.
+// "Ask the sources again": what is to be decided or not certain asked anew of every source, past
+// the answers kept, in the background.
 void TidyCard::ask_again() {
     if (!askable()) return;
 
@@ -566,9 +758,20 @@ void TidyCard::restated() {
     told(made);
 }
 
-// Carries out the tidying of the chosen items.
+// Carries out the tidying of the chosen items; coming in, once all is recognized, puts their steps
+// into the queue (`shelved`).
 void TidyCard::run() {
     if (stage_ != Stage::planning || chosen() == 0) return;
+
+    if (incoming_) {
+        if (recognizing()) return;
+
+        stage_ = Stage::running;
+        restated();
+        works_.run(shelved());
+
+        return;
+    }
 
     log_ = std::make_shared<TidyLog>();
     log_->when = std::chrono::system_clock::now();
@@ -635,6 +838,32 @@ tal::Task<void> TidyCard::undoing() {
     told(made);
 }
 
+// The lines of the item `at` of `card` to be decided (`line`): its name, why it is not settled,
+// then each candidate of the sources, the most certain first, with its digit, its number and
+// share, and what speaks for it; `thumbnail` is that of the candidate of each line.
+template <typename L>
+void decided_lines(const TidyCard& card, std::size_t at, const L& line, std::string& thumbnail) {
+    const Recognized& known = card.items()[at].known;
+    const std::vector<std::size_t> offered = known.consulted ? ranked(*known.consulted) : std::vector<std::size_t>{};
+
+    thumbnail = offered.empty() ? std::string{} : known.consulted->candidates[offered.front()].thumbnail;
+    line("[ ] " + card.items()[at].name, {}, at);
+    line("    " + undecided_said(known.consulted), "hint", at);
+
+    for (std::size_t place = 0; place < offered.size(); ++place) {
+        const std::size_t which = offered[place];
+        const Candidate& candidate = known.consulted->candidates[which];
+        const Judged& judged = known.consulted->judged;
+        const double share = which < judged.certainties.size() ? judged.certainties[which] : 0.0;
+
+        thumbnail = candidate.thumbnail;
+        line("    " + said::tidy::candidate(std::to_string(place + 1), titled(candidate), source_named(candidate.source) + " " + candidate.id, percent(share)), {}, at);
+
+        if (which < judged.weighings.size())
+            if (const std::string why = evidence_said(known.clues(), candidate, judged.weighings[which]); !why.empty()) line("       " + why, "hint", at);
+    }
+}
+
 // The lines of the card, given whole: a group or an item, its note under it.
 class TidyView::Lines : public tal::Model {
 public:
@@ -663,9 +892,13 @@ TidyView::TidyView(std::shared_ptr<TidyCard> card) : View(card), lines_(std::mak
 
     tal::Column& column = children().add<tal::Column>();
 
-    table_ = &column.children().add<tal::Table>(lines_, std::vector<tal::Heading>{{std::string{}, tal::Share{1, 30}, tal::Edge::start}});
+    tal::Row& sides = column.children().add<tal::Row>(1);
+
+    sides.share(tal::Share{1, 0});
+    table_ = &sides.children().add<tal::Table>(lines_, std::vector<tal::Heading>{{std::string{}, tal::Share{1, 30}, tal::Edge::start}});
     table_->heading = false;
     table_->share(tal::Share{1, 0});
+    picture_ = &sides.children().add<PosterPicture>();
     hint_ = &column.children().add<tal::Label>();
     hint_->add_class("hint");
     hint_->wrap = true;
@@ -673,16 +906,21 @@ TidyView::TidyView(std::shared_ptr<TidyCard> card) : View(card), lines_(std::mak
     run_ = std::make_shared<tal::Action>(said::tidy::run("0"));
     undo_ = std::make_shared<tal::Action>(said::tidy::undo());
     again_ = std::make_shared<tal::Action>(said::tidy::ask_again());
+    plain_ = std::make_shared<tal::Action>(said::incoming::plain());
 
     hooks_.add(run_->on<tal::Run>([this](tal::Run&) { tidy().run(); }));
     hooks_.add(undo_->on<tal::Run>([this](tal::Run&) { tidy().undo(); }));
     hooks_.add(again_->on<tal::Run>([this](tal::Run&) { tidy().ask_again(); }));
+    hooks_.add(plain_->on<tal::Run>([this](tal::Run&) { tidy().plain(); }));
     hooks_.add(card->on<Restated>([this](Restated&) { shown(); }));
     hooks_.add(on<tal::Arranged>([this](tal::Arranged&) { retired_.clear(); }));
     hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
 
         if (what.row < items_of_.size() && items_of_[what.row]) tidy().ask(*items_of_[what.row]);
+    }));
+    hooks_.add(table_->on<tal::Changed>([this](tal::Changed& what) {
+        if (what.of(table_->current)) pictured();
     }));
     hooks_.add(table_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         const std::size_t row = *table_->current;
@@ -704,6 +942,13 @@ TidyView::TidyView(std::shared_ptr<TidyCard> card) : View(card), lines_(std::mak
             return;
         }
 
+        if (tidy().incoming() && (letter == U'k' || letter == U'K') && !what.key.mods().ctrl && !what.key.mods().alt) {
+            what.take();
+            tidy().plain();
+
+            return;
+        }
+
         if (what.key != *tal::Key::from_string("Space")) return;
 
         what.take();
@@ -721,12 +966,21 @@ TidyCard& TidyView::tidy() const { return static_cast<TidyCard&>(card()); }
 
 // Shows the lines, the hint and the answers as the card stands.
 void TidyView::shown() {
+    if (tidy().incoming()) {
+        shown_incoming();
+
+        return;
+    }
+
     const TidyCard& card = tidy();
     std::vector<tal::Entry> made;
     std::vector<std::optional<std::size_t>> items;
-    const auto line = [&made, &items](std::string text, std::string part = {}, std::optional<std::size_t> item = std::nullopt) {
+    std::vector<std::string> thumbnails;
+    std::string thumbnail;
+    const auto line = [&made, &items, &thumbnails, &thumbnail](std::string text, std::string part = {}, std::optional<std::size_t> item = std::nullopt) {
         made.push_back(tal::Entry{std::move(text), std::move(part), {}, tal::Elide::end, false});
         items.push_back(item);
+        thumbnails.push_back(item ? thumbnail : std::string{});
     };
     const auto group = [&card](Standing one) {
         std::vector<std::size_t> made_of;
@@ -776,39 +1030,22 @@ void TidyView::shown() {
 
         if (!deciding.empty()) line(said::tidy::deciding(std::to_string(deciding.size())), "group");
 
-        for (const std::size_t at : deciding) {
-            const Recognized& known = card.items()[at].known;
-
-            line("[ ] " + card.items()[at].name, {}, at);
-            line("    " + undecided_said(known.consulted), "hint", at);
-
-            if (!known.consulted) continue;
-
-            const std::vector<std::size_t> offered = ranked(*known.consulted);
-
-            for (std::size_t place = 0; place < offered.size(); ++place) {
-                const std::size_t which = offered[place];
-                const Candidate& candidate = known.consulted->candidates[which];
-                const Judged& judged = known.consulted->judged;
-                const double share = which < judged.certainties.size() ? judged.certainties[which] : 0.0;
-
-                line("    " + said::tidy::candidate(std::to_string(place + 1), titled(candidate), source_named(candidate.source) + " " + candidate.id, percent(share)), {}, at);
-
-                if (which < judged.weighings.size())
-                    if (const std::string why = evidence_said(known.clues(), candidate, judged.weighings[which]); !why.empty()) line("       " + why, "hint", at);
-            }
-        }
+        for (const std::size_t at : deciding) decided_lines(card, at, line, thumbnail);
 
         if (!moving.empty()) line(said::tidy::ready(std::to_string(moving.size())), "group");
 
         for (const std::size_t at : moving) {
             const TidyCard::Item& one = card.items()[at];
+            const Candidate* best = one.known.consulted ? one.known.consulted->best() : nullptr;
 
+            thumbnail = best != nullptr ? best->thumbnail : std::string{};
             line(std::string{one.chosen ? "[x] " : "[ ] "} + said::tidy::going(one.name, titled(one.known.name)), {}, at);
             line("    " + ready_said(one.known), "hint", at);
         }
 
         if (!unknown.empty()) line(said::tidy::unknown(std::to_string(unknown.size())), "group");
+
+        thumbnail.clear();
 
         for (const std::size_t at : unknown) {
             line("    " + card.items()[at].name, {}, at);
@@ -824,7 +1061,149 @@ void TidyView::shown() {
     }
 
     items_of_ = std::move(items);
+    thumbnails_of_ = std::move(thumbnails);
     lines_->set(std::move(made));
+    pictured();
+}
+
+// The lines of entries coming into the library: the heading with how many, how far the
+// recognition is, then those that meet what is there (with how they settle), those coming in, those
+// to be decided (with the candidates of the sources) and those not recognized; once queued, that
+// they wait in the queue. The hint says where they come from and whether they move.
+void TidyView::shown_incoming() {
+    const TidyCard& card = tidy();
+    const TidyCard::Incoming& incoming = *card.incoming();
+    std::vector<tal::Entry> made;
+    std::vector<std::optional<std::size_t>> items;
+    std::vector<std::string> thumbnails;
+    std::string thumbnail;
+    const auto line = [&made, &items, &thumbnails, &thumbnail](std::string text, std::string part = {}, std::optional<std::size_t> item = std::nullopt) {
+        made.push_back(tal::Entry{std::move(text), std::move(part), {}, tal::Elide::end, false});
+        items.push_back(item);
+        thumbnails.push_back(item ? thumbnail : std::string{});
+    };
+    const std::string library = card.root().name().empty() ? card.root().text() : std::string{card.root().name()};
+
+    while (!answers_->children().empty()) retired_.push_back(answers_->children().remove(*answers_->children().begin()));
+
+    if (card.stage() == TidyCard::Stage::queued || card.stage() == TidyCard::Stage::running) {
+        line(said::incoming::queued(std::to_string(card.chosen()), library), "group");
+
+        for (const TidyCard::Item& one : card.items())
+            if (one.chosen) line("  " + one.name, {});
+
+        hint_->text = said::incoming::queued_hint();
+        items_of_ = std::move(items);
+        thumbnails_of_ = std::move(thumbnails);
+        lines_->set(std::move(made));
+        pictured();
+
+        return;
+    }
+
+    std::vector<std::size_t> clashes;
+    std::vector<std::size_t> coming;
+    std::vector<std::size_t> deciding;
+    std::vector<std::size_t> unknown;
+
+    for (std::size_t at = 0; at < card.items().size(); ++at) {
+        const TidyCard::Item& one = card.items()[at];
+
+        if (one.clash) clashes.push_back(at);
+        else if (one.known.standing == Standing::moving || one.known.standing == Standing::placed) coming.push_back(at);
+        else if (one.known.standing == Standing::deciding) deciding.push_back(at);
+        else if (one.known.standing == Standing::unknown) unknown.push_back(at);
+    }
+
+    line(said::incoming::heading(library, std::to_string(card.items().size())), "group");
+
+    if (card.recognizing()) line("  " + said::incoming::recognizing(), "hint");
+
+    if (!clashes.empty()) line(said::incoming::clashes(std::to_string(clashes.size())), "group");
+
+    for (const std::size_t at : clashes) {
+        const TidyCard::Item& one = card.items()[at];
+        const Candidate* best = one.known.consulted ? one.known.consulted->best() : nullptr;
+
+        thumbnail = best != nullptr ? best->thumbnail : std::string{};
+        line(std::string{one.chosen ? "[x] " : "[ ] "} + said::tidy::going(one.name, titled(one.known.name)), {}, at);
+        line("    " + clash_said(*one.clash), "hint", at);
+    }
+
+    if (!coming.empty()) line(said::incoming::coming(std::to_string(coming.size())), "group");
+
+    for (const std::size_t at : coming) {
+        const TidyCard::Item& one = card.items()[at];
+        const Candidate* best = one.known.consulted ? one.known.consulted->best() : nullptr;
+
+        thumbnail = best != nullptr ? best->thumbnail : std::string{};
+        line(std::string{one.chosen ? "[x] " : "[ ] "} + said::tidy::going(one.name, titled(one.known.name)), {}, at);
+        line("    " + ready_said(one.known), "hint", at);
+    }
+
+    if (!deciding.empty()) line(said::tidy::deciding(std::to_string(deciding.size())), "group");
+
+    for (const std::size_t at : deciding) decided_lines(card, at, line, thumbnail);
+
+    thumbnail.clear();
+
+    if (!unknown.empty()) line(said::incoming::unknown(std::to_string(unknown.size())), "group");
+
+    for (const std::size_t at : unknown) {
+        const TidyCard::Item& one = card.items()[at];
+
+        line(std::string{one.chosen ? "[x] " : "[ ] "} + one.name, {}, at);
+        line("    " + said::incoming::unknown_hint(), "hint", at);
+    }
+
+    const std::string from = incoming.from.text();
+
+    hint_->text = (incoming.kind == Operation::Kind::move ? said::incoming::from_moving(from) : said::incoming::from_copying(from)) + " · " + said::incoming::hint();
+    run_->text(said::incoming::run(std::to_string(card.chosen())));
+    (void)answers_->children().add<tal::Button>(run_);
+    (void)answers_->children().add<tal::Button>(plain_);
+    items_of_ = std::move(items);
+    thumbnails_of_ = std::move(thumbnails);
+    lines_->set(std::move(made));
+    pictured();
+}
+
+// Beside the lines, the thumbnail at the source of the candidate of the line under the cursor (of
+// an item, its best candidate): fetched here only, once, as the cursor comes to it
+// (`thumbnail_fetched`); nothing for a line without one.
+void TidyView::pictured() {
+    const std::size_t row = *table_->current;
+    const std::string address = row < thumbnails_of_.size() ? thumbnails_of_[row] : std::string{};
+
+    if (address == showing_) return;
+
+    showing_ = address;
+
+    const auto held = thumbnails_.find(address);
+
+    if (address.empty() || held == thumbnails_.end() || held->second.empty()) picture_->clear();
+    else picture_->hold(held->second);
+
+    if (!address.empty() && held == thumbnails_.end()) {
+        thumbnails_.emplace(address, tal::Bytes{});
+        fetches_.run(thumbnail_fetched(address));
+    }
+}
+
+// The thumbnail at `address` fetched and kept; shown when its line is still under the cursor. One
+// that fails stays blank.
+tal::Task<void> TidyView::thumbnail_fetched(std::string address) {
+    tal::Bytes picture;
+
+    try {
+        picture = co_await picture_from(tal::Port<Web>{}, address);
+    } catch (const tal::Trouble&) {
+        co_return;
+    }
+
+    thumbnails_[address] = picture;
+
+    if (address == showing_) picture_->hold(std::move(picture));
 }
 
 // The window asking the title and year of `name` (in the class "titling"), a field and a note of
@@ -857,5 +1236,151 @@ void TitleForm::refused(std::string why) { note_->text = std::move(why); }
 
 // The focus goes to the field once the window is shown.
 void TitleForm::focused() { standing_ = standing(*this, *field_); }
+
+// How the comparison of a clash says the factors `merits`: "resolution, Polish subtitles".
+std::string merits_said(const std::vector<Merit>& merits) {
+    std::string made;
+
+    for (const Merit one : merits) {
+        std::string word;
+
+        switch (one) {
+            case Merit::resolution: word = said::incoming::resolution(); break;
+            case Merit::hdr: word = said::incoming::hdr(); break;
+            case Merit::depth: word = said::incoming::depth(); break;
+            case Merit::codec: word = said::incoming::codec(); break;
+            case Merit::bitrate: word = said::incoming::bitrate(); break;
+            case Merit::polish_sound: word = said::incoming::polish_sound(); break;
+            case Merit::polish_subtitles: word = said::incoming::polish_subtitles(); break;
+            case Merit::sounds: word = said::incoming::sounds(); break;
+        }
+
+        made += (made.empty() ? "" : ", ") + word;
+    }
+
+    return made;
+}
+
+// What the comparison of `clash` found, in words: the same bytes, another version, what the one
+// coming has better and worse, or that they are even.
+std::string compared_said(const Clash& clash) {
+    const Comparison& one = clash.comparison;
+
+    if (one.same) return said::incoming::same();
+
+    std::string made;
+
+    if (one.version) made = said::incoming::version();
+
+    if (!one.better.empty()) made += (made.empty() ? "" : " · ") + said::incoming::better(merits_said(one.better));
+
+    if (!one.worse.empty()) made += (made.empty() ? "" : " · ") + said::incoming::worse(merits_said(one.worse));
+
+    return made.empty() ? said::incoming::even() : made;
+}
+
+// How `how` settles a clash, in words, for a film or a `series`.
+std::string settling_said(Settling how, bool series) {
+    switch (how) {
+        case Settling::replace: return series ? said::incoming::settle_replace_series() : said::incoming::settle_replace();
+        case Settling::both: return series ? said::incoming::settle_add() : said::incoming::settle_both();
+        case Settling::discard: return said::incoming::settle_discard();
+        case Settling::skip: return said::incoming::settle_skip();
+    }
+
+    return {};
+}
+
+// The note of an item coming in that meets what is there: what is there and how it compares, how
+// it settles, and that Enter settles it otherwise.
+std::string clash_said(const Clash& clash) {
+    if (clash.series)
+        return said::incoming::clash_series(std::to_string(clash.episodes_there), std::to_string(clash.episodes_coming), std::to_string(clash.episodes_both), settling_said(clash.settling, true));
+
+    return said::incoming::clash_film(std::string{clash.present.name()}, compared_said(clash), settling_said(clash.settling, false));
+}
+
+// What a release is in short: its size, the tier of its picture and its length, those known.
+std::string release_said(const Release& one) {
+    std::string made = tal::text::size(one.size);
+
+    if (one.wide > 0 && one.high > 0) made += " · " + std::to_string(one.wide) + "×" + std::to_string(one.high);
+
+    if (one.length) made += " · " + clock_of(*one.length);
+
+    return made;
+}
+
+// The window of an item `name` coming into the library that meets what is there (`clash`), in the
+// class "clash": for a film the two side by side (the one coming and the one there: their names,
+// folders, sizes, pictures, lengths and days), what the comparison found and what each answer
+// does; for a series, the episodes there, coming and in both. The answers: Replace, Keep both,
+// To the trash (only for a move of a film), Skip, the one proposed first and on Enter; each tells
+// `ClashSettled`.
+ClashForm::ClashForm(std::string name, const Clash& clash, bool moving) : Form(clash.series ? said::incoming::clash_series_title() : said::incoming::clash_title()) {
+    add_class("clash");
+
+    if (clash.series) {
+        tal::Label& counts = body().children().add<tal::Label>(said::incoming::series_counts(std::to_string(clash.episodes_there), std::to_string(clash.episodes_coming), std::to_string(clash.episodes_both)));
+
+        counts.wrap = true;
+        offered_ = {Settling::both, Settling::replace, Settling::skip};
+    } else {
+        tal::Row& sides = body().children().add<tal::Row>(4);
+        tal::Column& coming = sides.children().add<tal::Column>();
+        tal::Column& there = sides.children().add<tal::Column>();
+        const auto column = [](tal::Column& into, std::string heading, const Release& one, std::string shown_name, std::string when) {
+            into.share(tal::Share{1, 30});
+            into.children().add<tal::Label>(std::move(heading)).add_class("hint");
+            into.children().add<tal::Label>(std::move(shown_name)).elide = tal::Elide::middle;
+            into.children().add<tal::Label>(one.where.parent().text()).elide = tal::Elide::middle;
+            into.children().add<tal::Label>(release_said(one));
+            into.children().add<tal::Label>(std::move(when));
+        };
+
+        column(coming, said::incoming::coming_column(), clash.coming, std::move(name), said::incoming::changed(tal::text::date(clash.coming.modified, tal::text::Style::date)));
+        column(there, said::incoming::there_column(), clash.there, std::string{clash.present.name()}, said::incoming::changed(tal::text::date(clash.there.modified, tal::text::Style::date)));
+
+        tal::Label& found = body().children().add<tal::Label>(compared_said(clash));
+
+        found.wrap = true;
+        offered_ = {Settling::replace, Settling::both};
+
+        if (moving) offered_.push_back(Settling::discard);
+
+        offered_.push_back(Settling::skip);
+        body().children().add<tal::Label>(said::incoming::note_replace()).add_class("hint");
+        body().children().add<tal::Label>(said::incoming::note_both()).add_class("hint");
+    }
+
+    const auto proposed = std::find(offered_.begin(), offered_.end(), clash.settling);
+
+    if (proposed != offered_.end()) std::rotate(offered_.begin(), proposed, proposed + 1);
+
+    for (const Settling one : offered_) {
+        std::string text;
+
+        switch (one) {
+            case Settling::replace: text = clash.series ? said::incoming::answer_replace_series() : said::incoming::answer_replace(); break;
+            case Settling::both: text = clash.series ? said::incoming::answer_add() : said::incoming::answer_both(); break;
+            case Settling::discard: text = said::incoming::answer_discard(); break;
+            case Settling::skip: text = said::incoming::answer_skip(); break;
+        }
+
+        auto made = std::make_shared<tal::Action>(std::move(text), std::nullopt, answers_.empty() ? std::optional<tal::Key>{tal::Key{tal::Code::enter}} : std::nullopt);
+
+        heard_.add(made->on<tal::Run>([this, one](tal::Run&) {
+            ClashSettled settled_as{one};
+
+            notified(settled_as);
+        }));
+        answer(made);
+        answers_.push_back(std::move(made));
+    }
+
+    cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
+    answer(cancel_);
+    heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
+}
 
 }

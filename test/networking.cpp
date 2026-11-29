@@ -135,9 +135,10 @@ void networked(Desk& desk) {
 
 // This computer shows the drives, then the network: the shares connected and remembered, said so,
 // and the row that adds a place. Enter on a share connected goes into it; on one that wants a
-// login, the system's window is asked (as the options choose it) (the card saying so meanwhile) and the share gone into, kept
-// among the places with the state. A login the system refuses says why, with "Try again",
-// "Another login" (the window asked anew) and "Back", which leaves the card where it was.
+// login, the system's window is asked (as the options choose it) (the card saying so meanwhile) and
+// the share gone into, kept among the places with the state. A login the system refuses says why,
+// with "Try again", "Another login" (the window asked anew) and "Back", which leaves the card where
+// it was.
 TRIAL("Networking: the shares of this computer, reached with the login held or asked for") {
     Desk desk;
     Scene scene{{.screen = {120, 34}}};

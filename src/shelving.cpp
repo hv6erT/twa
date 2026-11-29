@@ -1,7 +1,6 @@
 #include "shelving.hpp"
 
 #include <algorithm>
-#include <regex>
 #include <utility>
 
 #include "tal/bytes.hpp"
@@ -169,28 +168,6 @@ std::optional<int> year_of(std::string_view nfo, int now) {
     }
 
     return std::nullopt;
-}
-
-// The numbers of the film that a description (.nfo) gives, of TMDB and of IMDb, each once: those of
-// Kodi (<uniqueid type="tmdb">, <tmdbid>, <imdbid>, <id>tt…</id>) and the addresses of their pages
-// that the descriptions of releases carry (imdb.com/title/tt…, themoviedb.org/movie/…).
-std::vector<Identity> identities_of(std::string_view nfo) {
-    const std::string text{nfo};
-    std::vector<Identity> made;
-    const auto add = [&made](std::string kind, std::string id) {
-        Identity one{std::move(kind), std::move(id)};
-
-        if (!one.id.empty() && std::find(made.begin(), made.end(), one) == made.end()) made.push_back(std::move(one));
-    };
-    const std::regex tmdb{R"(<uniqueid[^>]*type\s*=\s*"tmdb"[^>]*>\s*(\d{1,9})\s*<|<tmdbid>\s*(\d{1,9})\s*<|themoviedb\.org/(?:movie|tv)/(\d{1,9}))", std::regex::icase};
-    const std::regex imdb{R"(<uniqueid[^>]*type\s*=\s*"imdb"[^>]*>\s*(tt\d{7,9})\s*<|<imdbid>\s*(tt\d{7,9})\s*<|<id>\s*(tt\d{7,9})\s*<|imdb\.com/title/(tt\d{7,9}))", std::regex::icase};
-
-    for (const auto& [pattern, kind] : {std::pair{&tmdb, "tmdb"}, std::pair{&imdb, "imdb"}})
-        for (auto at = std::sregex_iterator{text.begin(), text.end(), *pattern}; at != std::sregex_iterator{}; ++at)
-            for (std::size_t group = 1; group < at->size(); ++group)
-                if ((*at)[group].matched) add(kind, tal::text::lowered((*at)[group].str()));
-
-    return made;
 }
 
 // `length` as hours and minutes, the seconds rounded: "2:49".

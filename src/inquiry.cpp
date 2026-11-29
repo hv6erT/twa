@@ -131,6 +131,52 @@ std::optional<Candidate> candidate_read(const Value& record) {
     return made;
 }
 
+// `one` as the file of the answers keeps it: the film, who directed it, its genres, what it is
+// about and its numbers.
+Value details_saved(const Details& one) {
+    Value made = Value::object();
+    Value known = Value::array();
+
+    for (const Identity& number : one.known) {
+        Value each = Value::object();
+
+        each.put("kind", number.kind);
+        each.put("id", number.id);
+        known.push(std::move(each));
+    }
+
+    made.put("film", candidate_saved(one.film));
+    made.put("directors", strings(one.directors));
+    made.put("genres", strings(one.genres));
+    made.put("plot", one.plot);
+    made.put("known", std::move(known));
+
+    return made;
+}
+
+// The details in `record` (`details_saved`), or none for what is not such.
+std::optional<Details> details_read(const Value& record) {
+    if (record.kind() != Kind::object) return std::nullopt;
+
+    const Value* film = record.find("film");
+    std::optional<Candidate> candidate = film != nullptr ? candidate_read(*film) : std::nullopt;
+
+    if (!candidate) return std::nullopt;
+
+    Details made;
+
+    made.film = std::move(*candidate);
+    made.directors = strings_at(record, "directors");
+    made.genres = strings_at(record, "genres");
+    made.plot = text_at(record, "plot");
+
+    if (const Value* known = record.find("known"); known != nullptr && known->kind() == Kind::array)
+        for (std::size_t at = 0; at < known->size(); ++at)
+            if (std::string id = text_at(known->at(at), "id"); !id.empty()) made.known.push_back(Identity{text_at(known->at(at), "kind"), std::move(id)});
+
+    return made;
+}
+
 // What `source` answered for the library at `root` of `files`, kept in its `.twa`
 // (`replies_file`): each question with the candidates it got and the day it was asked.
 Replies::Replies(tal::Port<tal::fs::Files> files, tal::Path root, std::string source) : files_(std::move(files)), root_(std::move(root)), source_(std::move(source)) {}
@@ -166,6 +212,8 @@ tal::Task<void> Replies::read() {
         if (candidates == nullptr || candidates->kind() != Kind::array) continue;
 
         answer.asked = text_at(one, "asked");
+
+        if (const Value* value = one.find("value")) answer.value = *value;
 
         for (std::size_t at = 0; at < candidates->size(); ++at)
             if (std::optional<Candidate> candidate = candidate_read(candidates->at(at))) answer.candidates.push_back(std::move(*candidate));
@@ -203,6 +251,8 @@ tal::Task<void> Replies::write() {
 
         one.put("asked", answer.asked);
         one.put("candidates", std::move(candidates));
+
+        if (answer.value.kind() != Kind::null) one.put("value", answer.value);
         asked.put(key, std::move(one));
     }
 
@@ -352,6 +402,127 @@ tal::Task<Consulted> Inquiry::consulted(Clues clues, Form form, std::vector<Iden
     co_return made;
 }
 
+// What the sources say in detail of the film or the series (`form`) known by `known`: the first
+// source, in their order, that knows one of its numbers; kept with the answers. None when none
+// knows it; a source that fails or gives no details is passed; when every one asked failed, the
+// last trouble is thrown.
+tal::Task<std::optional<Details>> Inquiry::details(Form form, std::vector<Identity> known) {
+    co_await opened();
+
+    std::optional<tal::Trouble> failed;
+    bool answered = false;
+
+    for (const Identity& number : known)
+        for (std::size_t at = 0; at < sources_.size(); ++at) {
+            std::optional<Value> got;
+
+            try {
+                got = co_await valued(at, asked_key(form, number) + "#details", Asking::details, form, number);
+            } catch (const tal::Trouble& why) {
+                if (why.kind() != tal::Kind::unsupported) failed = why;
+
+                continue;
+            }
+
+            answered = true;
+
+            if (!got || got->kind() != Kind::array || got->size() == 0) continue;
+
+            if (std::optional<Details> made = details_read(got->at(0))) co_return made;
+        }
+
+    if (!answered && failed) throw *failed;
+
+    co_return std::nullopt;
+}
+
+// The episodes of the series known by `known`, from the first source that has them, kept with the
+// answers; none when none has them; the last trouble when every source failed.
+tal::Task<std::vector<Telecast>> Inquiry::telecasts(std::vector<Identity> known) {
+    co_await opened();
+
+    std::optional<tal::Trouble> failed;
+    bool answered = false;
+
+    for (const Identity& number : known)
+        for (std::size_t at = 0; at < sources_.size(); ++at) {
+            std::optional<Value> got;
+
+            try {
+                got = co_await valued(at, asked_key(Form::series, number) + "#episodes", Asking::telecasts, Form::series, number);
+            } catch (const tal::Trouble& why) {
+                if (why.kind() != tal::Kind::unsupported) failed = why;
+
+                continue;
+            }
+
+            answered = true;
+
+            if (!got || got->kind() != Kind::array || got->size() == 0) continue;
+
+            std::vector<Telecast> made;
+
+            for (std::size_t one = 0; one < got->size(); ++one) {
+                const Value& each = got->at(one);
+                const Value* season = each.find("season");
+                const Value* episode = each.find("number");
+
+                if (season == nullptr || episode == nullptr || season->kind() != Kind::integer || episode->kind() != Kind::integer) continue;
+
+                made.push_back(Telecast{static_cast<int>(season->integer()), static_cast<int>(episode->integer()), text_at(each, "title")});
+            }
+
+            co_return made;
+        }
+
+    if (!answered && failed) throw *failed;
+
+    co_return std::vector<Telecast>{};
+}
+
+// The posters of the film or the series (`form`) known by `known`, from the first source that has
+// any, kept with the answers; none when none has them; the last trouble when every source failed.
+tal::Task<std::vector<Poster>> Inquiry::posters(Form form, std::vector<Identity> known) {
+    co_await opened();
+
+    std::optional<tal::Trouble> failed;
+    bool answered = false;
+
+    for (const Identity& number : known)
+        for (std::size_t at = 0; at < sources_.size(); ++at) {
+            std::optional<Value> got;
+
+            try {
+                got = co_await valued(at, asked_key(form, number) + "#posters", Asking::posters, form, number);
+            } catch (const tal::Trouble& why) {
+                if (why.kind() != tal::Kind::unsupported) failed = why;
+
+                continue;
+            }
+
+            answered = true;
+
+            if (!got || got->kind() != Kind::array || got->size() == 0) continue;
+
+            std::vector<Poster> made;
+
+            for (std::size_t one = 0; one < got->size(); ++one) {
+                const Value& each = got->at(one);
+                const Value* wide = each.find("wide");
+                const Value* high = each.find("high");
+
+                made.push_back(Poster{text_at(each, "small"), text_at(each, "large"), text_at(each, "language"), wide != nullptr && wide->kind() == Kind::integer ? static_cast<int>(wide->integer()) : 0,
+                                      high != nullptr && high->kind() == Kind::integer ? static_cast<int>(high->integer()) : 0});
+            }
+
+            co_return made;
+        }
+
+    if (!answered && failed) throw *failed;
+
+    co_return std::vector<Poster>{};
+}
+
 // Writes what the sources answered anew to the files of the library; a file that cannot be written
 // is passed (the answers are asked again another time).
 tal::Task<void> Inquiry::kept() {
@@ -399,6 +570,52 @@ tal::Task<std::vector<Candidate>> Inquiry::answer_of(std::size_t source, std::st
     ++asked_[source];
 
     co_return found;
+}
+
+// What the source at `source` answers to the question `key` of what `what` asks (the details, the
+// episodes or the posters) of `known` (a film or a series, `form`), as JSON: the answer kept when
+// there is one, else asked and kept with the day. Its trouble passes on, and nothing is kept then.
+tal::Task<std::optional<Value>> Inquiry::valued(std::size_t source, std::string key, Asking what, Form form, Identity known) {
+    if (const Reply* kept_before = replies_[source]->of(key)) co_return std::optional<Value>{kept_before->value};
+
+    Value made = Value::array();
+
+    if (what == Asking::details) {
+        tal::Task<std::vector<Details>> asking = sources_[source]->described(form, known);
+        const std::vector<Details> got = co_await std::move(asking);
+
+        for (const Details& one : got) made.push(details_saved(one));
+    } else if (what == Asking::telecasts) {
+        tal::Task<std::vector<Telecast>> asking = sources_[source]->telecasts(known);
+        const std::vector<Telecast> got = co_await std::move(asking);
+
+        for (const Telecast& one : got) {
+            Value each = Value::object();
+
+            each.put("season", one.season);
+            each.put("number", one.number);
+            each.put("title", one.title);
+            made.push(std::move(each));
+        }
+    } else {
+        tal::Task<std::vector<Poster>> asking = sources_[source]->posters(form, known);
+        const std::vector<Poster> got = co_await std::move(asking);
+
+        for (const Poster& one : got) {
+            Value each = Value::object();
+
+            each.put("small", one.small);
+            each.put("large", one.large);
+            each.put("language", one.language);
+            each.put("wide", one.wide);
+            each.put("high", one.high);
+            made.push(std::move(each));
+        }
+    }
+
+    replies_[source]->keep(key, Reply{{}, today(), made});
+
+    co_return std::optional<Value>{std::move(made)};
 }
 
 // The day of the clock, as "2026-11-28".

@@ -1,0 +1,100 @@
+#pragma once
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "tal/clock.hpp"
+#include "tal/fs.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/task.hpp"
+
+#include "library.hpp"
+#include "operations.hpp"
+#include "shelving.hpp"
+
+namespace twa {
+
+struct Release {
+    tal::Path where{};
+    std::uint64_t size = 0;
+    std::chrono::system_clock::time_point modified{};
+    std::uint32_t wide = 0;
+    std::uint32_t high = 0;
+    std::uint16_t depth = 0;
+    bool hdr = false;
+    std::string codec{};
+    std::uint32_t bitrate = 0;
+    std::vector<std::string> sounds{};
+    std::vector<std::string> subtitles{};
+    std::optional<std::chrono::seconds> length{};
+
+    friend bool operator==(const Release&, const Release&) = default;
+};
+
+enum class Settling { replace, both, discard, skip };
+
+enum class Merit { resolution, hdr, depth, codec, bitrate, polish_sound, polish_subtitles, sounds };
+
+struct Comparison {
+    bool same = false;
+    bool version = false;
+    int score = 0;
+    std::vector<Merit> better{};
+    std::vector<Merit> worse{};
+    Settling proposed = Settling::both;
+
+    friend bool operator==(const Comparison&, const Comparison&) = default;
+};
+
+inline constexpr std::uint64_t sample_bytes = std::uint64_t{1} << 20;
+
+inline constexpr std::chrono::seconds version_gap{180};
+
+[[nodiscard]] std::string language_of(std::string_view said);
+
+[[nodiscard]] std::string subtitle_language(std::string_view name);
+
+[[nodiscard]] int resolution_tier(const Release& one);
+
+[[nodiscard]] std::string resolution_said(const Release& one);
+
+[[nodiscard]] Comparison compared(const Release& coming, const Release& present, bool same, bool moving);
+
+[[nodiscard]] tal::Task<Release> release_of(tal::Port<tal::fs::Files> files, tal::Path video, std::vector<tal::Path> beside = {});
+
+[[nodiscard]] tal::Task<bool> same_bytes(tal::Port<tal::fs::Files> files, tal::Path one, tal::Path other);
+
+struct Clash {
+    tal::Path present{};
+    bool series = false;
+    Release coming{};
+    Release there{};
+    Comparison comparison{};
+    Settling settling = Settling::both;
+    std::size_t episodes_there = 0;
+    std::size_t episodes_coming = 0;
+    std::size_t episodes_both = 0;
+
+    friend bool operator==(const Clash&, const Clash&) = default;
+};
+
+struct Arrival {
+    tal::fs::Entry entry{};
+    Recognized known{};
+    std::optional<Clash> clash{};
+};
+
+[[nodiscard]] std::string version_label(const Clash& clash, std::string_view stem);
+
+[[nodiscard]] tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, Recognized known, bool moving, int now);
+
+[[nodiscard]] tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, int now,
+                                                         tal::Port<tal::Clock> clock = {});
+
+}

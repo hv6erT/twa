@@ -498,6 +498,13 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<Tidied>([this](Tidied& what) {
         if (!what.traces.empty()) journal_->noted(Journal::Act::move, what.traces);
     }));
+    hooks_.add(workspace_->on<Journaled>([this](Journaled& what) {
+        if (!what.traces.empty()) journal_->noted(what.act, what.traces);
+    }));
+    hooks_.add(workspace_->on<ItemAsked>([this](ItemAsked& what) { item_asked(what); }));
+    hooks_.add(workspace_->on<ShelveAsked>([this](ShelveAsked& what) { (void)operations_->shelve(what.kind, what.files, what.shelving); }));
+    hooks_.add(workspace_->on<ClashAsked>([this](ClashAsked& what) { clashing(what.card, what.item); }));
+    hooks_.add(workspace_->on<PlainAsked>([this](PlainAsked& what) { plainly(what.card); }));
     hooks_.add(workspace_->on<TitleAsked>([this](TitleAsked& what) { titling(what.name); }));
     hooks_.add(workspace_->on<PlaceAsked>([this](PlaceAsked& what) {
         if (!what.server) {
@@ -635,6 +642,7 @@ void Screen::commanded() {
         if (shelved()) optioned(OptionsPart::library);
     });
     added("library-tidy", [=] { return said::commands::library_tidy(); }, [this] { tidying(); });
+    added("library-poster", [=] { return said::commands::library_poster(); }, [this] { postering(); });
     added("card-close", [=] { return said::commands::card_close(); }, [this] {
         if (Pane* pane = workspace_->active(); pane != nullptr && pane->card() != nullptr) (void)workspace_->close(*pane->card());
     });
@@ -1767,8 +1775,8 @@ void Screen::keying() {
 
 // Keeps `key` as the key of TMDB in the system's store, `checked` with TMDB first (the
 // authentication of its API), or forgets it without one; the window `form` closes once that went,
-// or says why it did not: TMDB refusing the key (nothing kept), or not reached (the key may be saved
-// without checking).
+// or says why it did not: TMDB refusing the key (nothing kept), or not reached (the key may be
+// saved without checking).
 tal::Task<void> Screen::keyed(std::weak_ptr<KeyForm> form, std::optional<std::string> key, bool checked) {
     std::string trouble;
 
@@ -1958,7 +1966,8 @@ tal::Task<void> Screen::completed(tal::Path folder, std::string code) {
     }
 
     try {
-        tal::Task<void> writing = files_->write(folder / name, tal::bytes(*text));
+        const tal::Path file = folder / name;
+        tal::Task<void> writing = files_->write(file, tal::bytes(*text));
 
         co_await std::move(writing);
     } catch (const tal::Trouble& why) {
@@ -2076,6 +2085,7 @@ void Screen::refreshed() {
     enable("card-close", active != nullptr && active->card() != nullptr);
     enable("library-options", shelved());
     enable("library-tidy", tidiable());
+    enable("library-poster", shelved() || (dynamic_cast<const InfoCard*>(active != nullptr ? active->card() : nullptr) != nullptr && dynamic_cast<const InfoCard*>(active->card())->item().has_value()));
     menu_->check("hidden", options_->listing().hidden);
 
     for (const auto& [id, by] : {std::pair{"sort-name", Order::name}, std::pair{"sort-size", Order::size}, std::pair{"sort-modified", Order::modified}}) {
@@ -2276,7 +2286,7 @@ tal::Task<void> Screen::aimed(Operation::Kind kind, tal::Port<tal::fs::Files> fi
     const auto queued_now = [this, kind, files, entries, to] {
         std::erase(targets_, to.text());
         targets_.push_back(to.text());
-        (void)operations_->add(kind, files, entries, to);
+        works_.run(arriving(kind, files, entries, to));
     };
 
     if (there) {
@@ -2336,10 +2346,10 @@ void Screen::forgetting(const tal::fs::Share& share) {
     (void)shown(asking);
 }
 
-// A login asked for by `card` for `share`: twa's window (`LoginForm`), whose login the card connects
-// with (`FolderCard::log_in`), the window closing once it went or saying why it was refused, and
-// giving up the share when it closes otherwise; a system with no window of its own (`system`)
-// lets gio ask in a console card instead (`gio_login`).
+// A login asked for by `card` for `share`: twa's window (`LoginForm`), whose login the card
+// connects with (`FolderCard::log_in`), the window closing once it went or saying why it was
+// refused, and giving up the share when it closes otherwise; a system with no window of its own
+// (`system`) lets gio ask in a console card instead (`gio_login`).
 void Screen::logging_in(FolderCard& card, const tal::fs::Share& share, bool system) {
     if (system) {
         gio_login(card, share);
@@ -3146,7 +3156,7 @@ tal::Task<void> Screen::pasting(tal::Port<tal::fs::Files> files, tal::Path to) {
 
     if (entries.empty()) co_return;
 
-    (void)operations_->add(cut ? Operation::Kind::move : Operation::Kind::copy, files, std::move(entries), to);
+    works_.run(arriving(cut ? Operation::Kind::move : Operation::Kind::copy, files, std::move(entries), to));
 
     if (!cut) co_return;
 
@@ -3168,7 +3178,7 @@ void Screen::delivered(const Delivered& what) {
     const auto choice = [&popup, this, files, entries, folder](std::string text, char32_t letter, Operation::Kind kind) {
         auto made = std::make_shared<tal::Action>(std::move(text), letter);
 
-        popup->add(made, made->on<tal::Run>([this, files, entries, folder, kind](tal::Run&) { (void)operations_->add(kind, files, entries, folder); }));
+        popup->add(made, made->on<tal::Run>([this, files, entries, folder, kind](tal::Run&) { works_.run(arriving(kind, files, entries, folder)); }));
     };
 
     choice(said::forms::here_copy::text(), said::forms::here_copy::key(), Operation::Kind::copy);

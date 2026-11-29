@@ -80,6 +80,21 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
 Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<Trace> steps, std::string label)
     : queue_(&queue), kind_(kind), files_(std::move(files)), sizes_(steps.size(), 0), steps_(std::move(steps)), label_(std::move(label)) {}
 
+// An operation of `queue` that carries entries into a library (`shelving`), copying or moving
+// them (`kind`) through `files`: first the steps before (the folders made, what was there put
+// aside, what came in thrown away), then each entry placed under its own name in the library, and
+// for a move the folders the entries came from taken away once empty. It waits until the queue
+// starts it.
+Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, Shelving shelving)
+    : queue_(&queue), kind_(kind), files_(std::move(files)), emptied_(std::move(shelving.emptied)), shelving_(true), steps_(std::move(shelving.before)), label_(std::move(shelving.library)) {
+    for (Placing& one : shelving.placings) {
+        sources_.push_back(std::move(one.source));
+        aims_.push_back(std::move(one.to));
+    }
+
+    sizes_.assign(sources_.size(), 0);
+}
+
 // Whether the operation came to an end: done, failed or cancelled.
 bool Operation::finished() const { return stage_ == Stage::done || stage_ == Stage::failed || stage_ == Stage::cancelled; }
 
@@ -142,6 +157,8 @@ tal::Task<void> Operation::claimed() {
 
     if (target_) places.push_back(*target_);
 
+    for (const tal::Path& one : aims_) places.push_back(one.parent());
+
     for (const Trace& one : steps_)
         for (const tal::Path& place : {one.from, one.to, one.kept})
             if (!place.empty()) places.push_back(place);
@@ -182,13 +199,18 @@ tal::Task<void> Operation::ran() {
             current_ = std::string{(steps_[step].to.empty() ? steps_[step].from : steps_[step].to).name()};
             changed();
 
+            const std::size_t replayed_before = replayed_.size();
             tal::Task<void> replaying = replay(step);
 
             co_await std::move(replaying);
-            ++done_;
+
+            if (!shelving_) ++done_;
+            else if (replayed_.size() > replayed_before) traces_.push_back(steps_[step]);
         }
 
-        for (const tal::fs::Entry& one : sources_) {
+        for (std::size_t at = 0; at < sources_.size(); ++at) {
+            const tal::fs::Entry& one = sources_[at];
+
             current_ = std::string{one.where.name()};
             partial_ = 0;
             changed();
@@ -197,6 +219,10 @@ tal::Task<void> Operation::ran() {
                 tal::Task<void> throwing = thrown(one);
 
                 co_await std::move(throwing);
+            } else if (shelving_) {
+                tal::Task<void> placing = placed_as(one, aims_[at]);
+
+                co_await std::move(placing);
             } else {
                 tal::Task<void> placing = placed(one, *target_);
 
@@ -207,6 +233,12 @@ tal::Task<void> Operation::ran() {
             partial_ = 0;
             progress_.reset();
             ++done_;
+        }
+
+        if (shelving_ && kind_ == Kind::move) {
+            tal::Task<void> clearing = emptied();
+
+            co_await std::move(clearing);
         }
 
         ended(Stage::done);
@@ -230,7 +262,8 @@ tal::Task<void> Operation::counted() {
             try {
                 tal::Task<tal::fs::Volume> from = files_->volume(one.where);
                 const tal::fs::Volume source = co_await std::move(from);
-                tal::Task<tal::fs::Volume> to = files_->volume(*target_);
+                const tal::Path aim = shelving_ ? aims_[at].parent() : *target_;
+                tal::Task<tal::fs::Volume> to = files_->volume(aim);
                 const tal::fs::Volume target = co_await std::move(to);
 
                 renamed = source.where == target.where;
@@ -264,6 +297,14 @@ tal::Task<void> Operation::counted() {
 // knows it), or it is skipped.
 tal::Task<void> Operation::placed(tal::fs::Entry source, tal::Path into) {
     tal::Path to = into / source.where.name();
+    tal::Task<void> placing = placed_as(std::move(source), std::move(to));
+
+    co_await std::move(placing);
+}
+
+// Copies or moves `source` to `to`, its name there (`placed`).
+tal::Task<void> Operation::placed_as(tal::fs::Entry source, tal::Path to) {
+    const tal::Path into = to.parent();
     const bool inside = folder(source) && into.within(source.where);
 
     if (inside || (kind_ == Kind::move && to.same(source.where))) {
@@ -318,6 +359,20 @@ tal::Task<void> Operation::placed(tal::fs::Entry source, tal::Path into) {
     tal::Task<void> carrying = carried(source, to, how);
 
     co_await std::move(carrying);
+}
+
+// The folders the entries of a move into a library came from, taken away when they are left
+// empty (one that is not, or that will not go, stays); the journal makes them again when the move
+// is undone.
+tal::Task<void> Operation::emptied() {
+    for (const tal::Path& one : emptied_) {
+        try {
+            tal::Task<void> removing = files_->remove(one, tal::fs::Removing{false, false});
+
+            co_await std::move(removing);
+        } catch (const tal::Trouble&) {
+        }
+    }
 }
 
 // Merges the folder `source` into the folder `to` that stands already: every entry of it goes in
@@ -552,7 +607,8 @@ tal::Task<void> Operation::undone(Trace& step, bool& erasing) {
             break;
         }
         case Deed::moved: {
-            tal::Task<void> founding = files_->make(step.from.parent());
+            const tal::Path folder = step.from.parent();
+            tal::Task<void> founding = files_->make(folder);
 
             co_await std::move(founding);
 
@@ -563,7 +619,8 @@ tal::Task<void> Operation::undone(Trace& step, bool& erasing) {
             break;
         }
         case Deed::trashed: {
-            tal::Task<void> founding = files_->make(step.from.parent());
+            const tal::Path folder = step.from.parent();
+            tal::Task<void> founding = files_->make(folder);
 
             co_await std::move(founding);
 
@@ -613,7 +670,8 @@ tal::Task<void> Operation::redone(Trace& step) {
             break;
         }
         case Deed::moved: {
-            tal::Task<void> founding = files_->make(step.to.parent());
+            const tal::Path folder = step.to.parent();
+            tal::Task<void> founding = files_->make(folder);
 
             co_await std::move(founding);
 
@@ -769,6 +827,19 @@ Operations::~Operations() {
 // the folder `target` for a copy and a move. It starts once no earlier one holds its volumes.
 std::shared_ptr<Operation> Operations::add(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::optional<tal::Path> target) {
     auto made = std::make_shared<Operation>(*this, kind, std::move(files), std::move(sources), std::move(target));
+
+    held_.push_back(made);
+    told(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    made->scope_.run(made->claimed());
+
+    return made;
+}
+
+// Puts at the end of the queue an operation that carries entries into a library (`shelving`),
+// copying or moving them (`kind`) through `files`. It starts once no earlier one holds its
+// volumes.
+std::shared_ptr<Operation> Operations::shelve(Operation::Kind kind, tal::Port<tal::fs::Files> files, Operation::Shelving shelving) {
+    auto made = std::make_shared<Operation>(*this, kind, std::move(files), std::move(shelving));
 
     held_.push_back(made);
     told(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});

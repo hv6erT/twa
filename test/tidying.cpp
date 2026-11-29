@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <memory>
 #include <optional>
@@ -9,6 +10,7 @@
 #include "tal/desktop.hpp"
 #include "tal/document.hpp"
 #include "tal/fs.hpp"
+#include "tal/http.hpp"
 #include "tal/json.hpp"
 #include "tal/key.hpp"
 #include "tal/path.hpp"
@@ -26,6 +28,7 @@
 #include "journal.hpp"
 #include "library.hpp"
 #include "options.hpp"
+#include "pictures.hpp"
 #include "said.hpp"
 #include "screen.hpp"
 #include "shelving.hpp"
@@ -413,8 +416,9 @@ TRIAL("Tidying: the evidence in words, the candidates in order") {
 }
 
 // The candidates the sources gave for a film without a year, each with what speaks for it, the
-// most certain first: a digit picks one, which names the film and chooses it. Asked again, what is
-// not certain is asked anew and named by the sources once they are certain.
+// most certain first, the thumbnail of the one under the cursor beside them, fetched there only and
+// once: a digit picks one, which names the film and chooses it. Asked again, what is not certain
+// is asked anew and named by the sources once they are certain.
 TRIAL("Tidying: the candidates of the sources picked by a digit, asked again") {
     Desk desk;
     Scene scene{{.screen = {140, 40}}};
@@ -422,9 +426,14 @@ TRIAL("Tidying: the candidates of the sources picked by a digit, asked again") {
     shelved(desk);
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     desk.web->script = {
-        {"query=Heat", 200, R"({"results": [{"id": 949, "title": "Heat", "release_date": "1995-12-15"}, {"id": 10652, "title": "Heat", "release_date": "1986-03-14"}]})"},
+        {"query=Heat", 200,
+         R"({"results": [{"id": 949, "title": "Heat", "release_date": "1995-12-15", "poster_path": "/heat.jpg"}, {"id": 10652, "title": "Heat", "release_date": "1986-03-14", "poster_path": "/heat86.jpg"}]})"},
         {"/movie/949?", 200, R"({"runtime": 170})"},
-        {"/movie/10652?", 200, R"({"runtime": 101})"}};
+        {"/movie/10652?", 200, R"({"runtime": 101})"},
+        {"/t/p/w92/", 200, std::string{twa::pictures::tmdb}}};
+    const auto thumbnails = [&desk] {
+        return std::count_if(desk.web->asked.begin(), desk.web->asked.end(), [](const tal::net::Request& one) { return one.url.text().find("/t/p/w92/") != std::string::npos; });
+    };
 
     Shown shown{desk, scene};
 
@@ -451,7 +460,23 @@ TRIAL("Tidying: the candidates of the sources picked by a digit, asked again") {
         return row;
     };
 
+    SAME(thumbnails(), std::ptrdiff_t{0});
+
     view.table().current = line_of("Heat [1080p].mkv");
+    QUIETED(desk.loop);
+
+    SAME(thumbnails(), std::ptrdiff_t{1});
+
+    for (std::size_t row = line_of("Heat [1080p].mkv"); row < view.lines().size() && view.lines()[row] == view.lines()[line_of("Heat [1080p].mkv")]; ++row) {
+        view.table().current = row;
+        QUIETED(desk.loop);
+    }
+
+    view.table().current = line_of("Heat [1080p].mkv");
+    QUIETED(desk.loop);
+
+    SAME(thumbnails(), std::ptrdiff_t{2});
+
     scene.press(tal::Key{U'7'});
     scene.wait(0ms);
 

@@ -2,6 +2,8 @@
 
 #include <utility>
 
+#include "tal/trouble.hpp"
+
 namespace twa {
 
 namespace {
@@ -23,5 +25,25 @@ private:
 
 // The web twa reaches the sources of the data of films through, as the system gives it.
 std::shared_ptr<Web> Web::builtin() { return std::make_shared<Http>(); }
+
+// The picture at `address` (a poster, a thumbnail) through `web`, as its bytes; an answer other
+// than 2xx is broken, an address that does not parse malformed.
+tal::Task<tal::Bytes> picture_from(tal::Port<Web> web, std::string address) {
+    const std::optional<tal::net::Url> url = tal::net::Url::parsed(address);
+
+    if (!url) throw tal::Trouble{tal::Kind::malformed, "Not an address: " + address};
+
+    tal::net::Request one;
+
+    one.url = *url;
+    one.headers.push_back(tal::net::Header{"User-Agent", std::string{user_agent}});
+    one.headers.push_back(tal::net::Header{"Accept", "image/*"});
+
+    tal::net::Response got = co_await web->fetched(std::move(one));
+
+    if (got.status < 200 || got.status >= 300) throw tal::Trouble{tal::Kind::broken, "HTTP " + std::to_string(got.status), url->host, got.status};
+
+    co_return std::move(got.body);
+}
 
 }

@@ -1943,8 +1943,8 @@ private:
         int to = 0;
     };
 
-    // What the row under the counts says of `known`: how far the disk is read, or how far the sources
-    // are asked and how many each answered, or that they are silent; nothing else.
+    // What the row under the counts says of `known`: how far the disk is read, or how far the
+    // sources are asked and how many each answered, or that they are silent; nothing else.
     [[nodiscard]] static std::string under(const Recognition& known) {
         if (known.running()) return said::shelf::recognizing(std::to_string(known.done()), std::to_string(known.total()));
 

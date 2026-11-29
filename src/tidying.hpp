@@ -3,8 +3,10 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -21,6 +23,8 @@
 #include "tal/window.hpp"
 
 #include "card.hpp"
+#include "incoming.hpp"
+#include "itemforms.hpp"
 #include "library.hpp"
 #include "operations.hpp"
 #include "shelving.hpp"
@@ -80,9 +84,32 @@ struct TitleAsked : tal::Event {
 
 [[nodiscard]] tal::Task<void> taken_back(tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log);
 
+class TidyCard;
+
+struct ShelveAsked : tal::Event {
+    ShelveAsked(Operation::Kind how, tal::Port<tal::fs::Files> through, Operation::Shelving made) : kind(how), files(std::move(through)), shelving(std::move(made)) {}
+
+    Operation::Kind kind;
+    tal::Port<tal::fs::Files> files;
+    Operation::Shelving shelving;
+};
+
+struct ClashAsked : tal::Event {
+    ClashAsked(TidyCard& from, std::size_t which) : card(from), item(which) {}
+
+    TidyCard& card;
+    std::size_t item;
+};
+
+struct PlainAsked : tal::Event {
+    explicit PlainAsked(TidyCard& from) : card(from) {}
+
+    TidyCard& card;
+};
+
 class TidyCard : public Card {
 public:
-    enum class Stage { planning, running, done, broken };
+    enum class Stage { planning, running, done, broken, queued };
 
     struct Item {
         std::string name;
@@ -90,9 +117,32 @@ public:
         bool foldered = false;
         Recognized known;
         bool chosen = false;
+        tal::fs::Entry entry{};
+        std::optional<Clash> clash{};
+    };
+
+    struct Incoming {
+        Operation::Kind kind = Operation::Kind::copy;
+        tal::Path from{};
+        tal::Path to{};
+        std::vector<tal::fs::Entry> entries{};
     };
 
     TidyCard(tal::Port<tal::fs::Files> files, tal::Path root, Library library, std::vector<Item> items, std::shared_ptr<Inquiry> inquiry = nullptr);
+
+    TidyCard(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Incoming incoming, std::shared_ptr<Recognition> recognition);
+
+    [[nodiscard]] const std::optional<Incoming>& incoming() const { return incoming_; }
+
+    [[nodiscard]] const tal::Port<tal::fs::Files>& files() const { return files_; }
+
+    [[nodiscard]] const tal::Path& root() const { return root_; }
+
+    [[nodiscard]] bool recognizing() const;
+
+    void settle(std::size_t item, Settling how);
+
+    void plain();
 
     [[nodiscard]] std::string kind() const override { return "tidy"; }
 
@@ -102,7 +152,7 @@ public:
 
     [[nodiscard]] bool lasting() const override { return false; }
 
-    [[nodiscard]] bool busy() const override { return stage_ == Stage::running || asking_; }
+    [[nodiscard]] bool busy() const override { return stage_ == Stage::running || asking_ || recognizing(); }
 
     [[nodiscard]] tal::json::Value saved() const override { return recorded(); }
 
@@ -141,6 +191,14 @@ private:
 
     [[nodiscard]] tal::Task<void> asking_again();
 
+    [[nodiscard]] tal::Task<void> clashed(std::vector<std::size_t> which);
+
+    [[nodiscard]] tal::Task<void> shelved();
+
+    void arrived();
+
+    void reclashed(std::size_t item);
+
     void restated();
 
     tal::Port<tal::fs::Files> files_;
@@ -151,6 +209,12 @@ private:
     bool asking_ = false;
     Stage stage_ = Stage::planning;
     std::shared_ptr<TidyLog> log_;
+    std::optional<Incoming> incoming_;
+    std::shared_ptr<Recognition> recognition_;
+    std::set<std::string> touched_;
+    std::size_t clashing_ = 0;
+    bool clashes_asked_ = false;
+    tal::Hook heard_;
     tal::Scope works_;
 };
 
@@ -171,17 +235,52 @@ private:
 
     void shown();
 
+    void shown_incoming();
+
+    void pictured();
+
+    [[nodiscard]] tal::Task<void> thumbnail_fetched(std::string address);
+
     std::shared_ptr<Lines> lines_;
     std::vector<std::optional<std::size_t>> items_of_;
+    std::vector<std::string> thumbnails_of_;
+    std::map<std::string, tal::Bytes> thumbnails_;
+    std::string showing_;
     tal::Table* table_ = nullptr;
+    tal::Image* picture_ = nullptr;
     tal::Label* hint_ = nullptr;
     tal::Row* answers_ = nullptr;
     std::shared_ptr<tal::Action> run_;
     std::shared_ptr<tal::Action> undo_;
     std::shared_ptr<tal::Action> again_;
+    std::shared_ptr<tal::Action> plain_;
     std::vector<std::shared_ptr<tal::Node>> retired_;
+    tal::Scope fetches_;
     tal::Hooks hooks_;
 };
+
+struct ClashSettled : tal::Event {
+    explicit ClashSettled(Settling chosen) : how(chosen) {}
+
+    Settling how;
+};
+
+class ClashForm : public tal::Form {
+public:
+    ClashForm(std::string name, const Clash& clash, bool moving);
+
+    [[nodiscard]] const std::vector<Settling>& offered() const { return offered_; }
+
+private:
+    std::vector<Settling> offered_;
+    std::vector<std::shared_ptr<tal::Action>> answers_;
+    std::shared_ptr<tal::Action> cancel_;
+    tal::Hooks heard_;
+};
+
+[[nodiscard]] std::string clash_said(const Clash& clash);
+
+[[nodiscard]] std::string settling_said(Settling how, bool series);
 
 struct TitleGiven : tal::Event {
     explicit TitleGiven(std::string typed) : text(std::move(typed)) {}

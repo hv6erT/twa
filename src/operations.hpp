@@ -70,6 +70,20 @@ public:
 
     Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<Trace> steps, std::string label);
 
+    struct Placing {
+        tal::fs::Entry source;
+        tal::Path to;
+    };
+
+    struct Shelving {
+        std::vector<Trace> before{};
+        std::vector<Placing> placings{};
+        std::vector<tal::Path> emptied{};
+        std::string library{};
+    };
+
+    Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, Shelving shelving);
+
     Operation(const Operation&) = delete;
     Operation& operator=(const Operation&) = delete;
 
@@ -98,6 +112,8 @@ public:
     [[nodiscard]] const std::vector<std::size_t>& replayed() const { return replayed_; }
 
     [[nodiscard]] const std::string& label() const { return label_; }
+
+    [[nodiscard]] bool shelving() const { return shelving_; }
 
     [[nodiscard]] const std::string& current() const { return current_; }
 
@@ -134,6 +150,10 @@ private:
 
     tal::Task<void> placed(tal::fs::Entry source, tal::Path folder);
 
+    tal::Task<void> placed_as(tal::fs::Entry source, tal::Path to);
+
+    tal::Task<void> emptied();
+
     tal::Task<void> merged(tal::fs::Entry source, tal::Path folder);
 
     tal::Task<void> carried(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how);
@@ -169,6 +189,9 @@ private:
     tal::Port<tal::fs::Files> files_;
     std::vector<tal::fs::Entry> sources_;
     std::optional<tal::Path> target_;
+    std::vector<tal::Path> aims_;
+    std::vector<tal::Path> emptied_;
+    bool shelving_ = false;
     Stage stage_ = Stage::waiting;
     std::vector<std::string> claims_;
     bool claimed_ = false;
@@ -198,6 +221,8 @@ public:
     ~Operations() override;
 
     std::shared_ptr<Operation> add(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::optional<tal::Path> target = std::nullopt);
+
+    std::shared_ptr<Operation> shelve(Operation::Kind kind, tal::Port<tal::fs::Files> files, Operation::Shelving shelving);
 
     std::shared_ptr<Operation> replay(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<Operation::Trace> steps, std::string label);
 

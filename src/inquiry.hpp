@@ -23,6 +23,7 @@ namespace twa {
 struct Reply {
     std::vector<Candidate> candidates{};
     std::string asked{};
+    tal::json::Value value{};
 
     friend bool operator==(const Reply&, const Reply&) = default;
 };
@@ -36,6 +37,10 @@ struct Reply {
 [[nodiscard]] tal::json::Value candidate_saved(const Candidate& one);
 
 [[nodiscard]] std::optional<Candidate> candidate_read(const tal::json::Value& record);
+
+[[nodiscard]] tal::json::Value details_saved(const Details& one);
+
+[[nodiscard]] std::optional<Details> details_read(const tal::json::Value& record);
 
 class Replies {
 public:
@@ -95,12 +100,22 @@ public:
 
     [[nodiscard]] tal::Task<Consulted> consulted(Clues clues, Form form, std::vector<Identity> known, bool again);
 
+    [[nodiscard]] tal::Task<std::optional<Details>> details(Form form, std::vector<Identity> known);
+
+    [[nodiscard]] tal::Task<std::vector<Telecast>> telecasts(std::vector<Identity> known);
+
+    [[nodiscard]] tal::Task<std::vector<Poster>> posters(Form form, std::vector<Identity> known);
+
     [[nodiscard]] tal::Task<void> kept();
 
 private:
+    enum class Asking { details, telecasts, posters };
+
     [[nodiscard]] tal::Task<void> opened();
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> answer_of(std::size_t source, std::string key, Form form, std::optional<Query> query, std::optional<Identity> known, bool again);
+
+    [[nodiscard]] tal::Task<std::optional<tal::json::Value>> valued(std::size_t source, std::string key, Asking what, Form form, Identity known);
 
     [[nodiscard]] std::string today() const;
 

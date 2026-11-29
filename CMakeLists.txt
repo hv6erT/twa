@@ -51,6 +51,8 @@ add_library(twa-core STATIC
   src/folder.cpp
   src/evidence.cpp
   src/inquiry.cpp
+  src/nfo.cpp
+  src/item.cpp
   src/sources.cpp
   src/web.cpp
   src/following.cpp
@@ -62,6 +64,10 @@ add_library(twa-core STATIC
   src/tidying.cpp
   src/gallery.cpp
   src/info.cpp
+  src/iteminfo.cpp
+  src/itemforms.cpp
+  src/itemscreen.cpp
+  src/incoming.cpp
   src/journal.cpp
   src/layouts.cpp
   src/library.cpp

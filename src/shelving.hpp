@@ -19,6 +19,7 @@
 
 #include "inquiry.hpp"
 #include "library.hpp"
+#include "nfo.hpp"
 
 namespace twa {
 
@@ -60,8 +61,6 @@ struct Recognizing : tal::Event {};
 [[nodiscard]] std::optional<std::chrono::minutes> minutes_of(std::string_view nfo);
 
 [[nodiscard]] std::optional<int> year_of(std::string_view nfo, int now);
-
-[[nodiscard]] std::vector<Identity> identities_of(std::string_view nfo);
 
 [[nodiscard]] std::string clock_of(std::chrono::seconds length);
 

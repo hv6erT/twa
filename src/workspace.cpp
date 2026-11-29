@@ -650,7 +650,8 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 // asked for, and "Open a card" (told on as `FileOpenAsked`, `Filtered`, `OptionAsked`,
 // `PropertyAsked`, `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `CardAsked`
 // and `OpenAsked` of the workspace), and tidyings done, titles, logins and places forgotten asked
-// for (`Tidied`, `TitleAsked`, `LoginAsked`, `PlaceForgetAsked`).
+// for, what items ask for and what goes to the journal (`Tidied`, `TitleAsked`, `LoginAsked`,
+// `PlaceForgetAsked`, `ItemAsked`, `Journaled`, `ShelveAsked`, `ClashAsked`, `PlainAsked`).
 void Workspace::heard(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -717,6 +718,31 @@ void Workspace::heard(Pane& pane) {
     }));
     hooks.add(pane.on<PlaceForgetAsked>([this](PlaceForgetAsked& what) {
         PlaceForgetAsked told_on{what.share};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<ItemAsked>([this](ItemAsked& what) {
+        ItemAsked told_on{what.card, what.what};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<Journaled>([this](Journaled& what) {
+        Journaled told_on{what.act, what.traces};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<ShelveAsked>([this](ShelveAsked& what) {
+        ShelveAsked told_on{what.kind, what.files, what.shelving};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<ClashAsked>([this](ClashAsked& what) {
+        ClashAsked told_on{what.card, what.item};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<PlainAsked>([this](PlainAsked& what) {
+        PlainAsked told_on{what.card};
 
         notified(told_on);
     }));

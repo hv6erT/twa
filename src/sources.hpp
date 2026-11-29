@@ -34,6 +34,34 @@ struct Identity {
     friend bool operator==(const Identity&, const Identity&) = default;
 };
 
+struct Details {
+    Candidate film{};
+    std::vector<std::string> directors{};
+    std::vector<std::string> genres{};
+    std::string plot{};
+    std::vector<Identity> known{};
+
+    friend bool operator==(const Details&, const Details&) = default;
+};
+
+struct Telecast {
+    int season = 0;
+    int number = 0;
+    std::string title{};
+
+    friend bool operator==(const Telecast&, const Telecast&) = default;
+};
+
+struct Poster {
+    std::string small{};
+    std::string large{};
+    std::string language{};
+    int wide = 0;
+    int high = 0;
+
+    friend bool operator==(const Poster&, const Poster&) = default;
+};
+
 class Pacer {
 public:
     Pacer(std::size_t most, std::size_t per, std::chrono::milliseconds window);
@@ -66,6 +94,12 @@ public:
 
     [[nodiscard]] virtual tal::Task<std::vector<Candidate>> identified(Form form, Identity known);
 
+    [[nodiscard]] virtual tal::Task<std::vector<Details>> described(Form form, Identity known);
+
+    [[nodiscard]] virtual tal::Task<std::vector<Telecast>> telecasts(Identity known);
+
+    [[nodiscard]] virtual tal::Task<std::vector<Poster>> posters(Form form, Identity known);
+
 protected:
     [[nodiscard]] tal::Task<tal::json::Value> answered(Web& web, Pacer& pace, tal::net::Request one) const;
 };
@@ -80,10 +114,18 @@ public:
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> identified(Form form, Identity known) override;
 
+    [[nodiscard]] tal::Task<std::vector<Details>> described(Form form, Identity known) override;
+
+    [[nodiscard]] tal::Task<std::vector<Telecast>> telecasts(Identity known) override;
+
+    [[nodiscard]] tal::Task<std::vector<Poster>> posters(Form form, Identity known) override;
+
     [[nodiscard]] static tal::net::Request checking(std::string_view key);
 
 private:
     [[nodiscard]] tal::net::Request request(std::string_view key, std::string target) const;
+
+    [[nodiscard]] tal::Task<std::string> numbered(std::string key, Form form, Identity known);
 
     [[nodiscard]] static Candidate found_in(const tal::json::Value& one, Form form);
 
@@ -118,6 +160,8 @@ public:
     [[nodiscard]] std::string_view id() const override { return "tvmaze"; }
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
+
+    [[nodiscard]] tal::Task<std::vector<Telecast>> telecasts(Identity known) override;
 
 private:
     tal::Port<Web> web_;
