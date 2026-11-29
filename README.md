@@ -1,93 +1,86 @@
 # twa — Twilight Archivist
 
-A file manager for the terminal, written anew on [tal](https://github.com/hv6erT/talcite). The
-screen is yours to divide: split any pane to any side, keep tabs in every pane, and open a folder,
-a file or its preview where you want it, not in "the other panel".
+[Polski](README.pl.md) · [Guide](docs/GUIDE.md)
 
-This is version 0.2 in the making; 0.1.0-alpha, the first twa, stays on `main` until this one
-takes its place.
+A file manager for the terminal that keeps libraries of films and music in order, written on
+[tal](https://github.com/hv6erT/talcite). The screen is yours to divide: panes on any side, cards
+(tabs) in every pane, and a folder, a preview or a card of an item opened where you want it.
 
-## What works now
+## What it does
 
-- Panes split to the left, right, up or down, as many as fit; the borders between them dragged with
-  the mouse. Every pane has tabs; a pane goes with its last tab.
-- A folder in a tab: its entries in columns (name, size, date), folders first, sorted by a click on a
-  column's title; marks by keys and clicks; the way back and forward; a slow folder read with a
-  spinner and a button to stop it; the folder read again when it changes on disk.
-- Every command in the palette (Ctrl+P), found by a few of its letters.
-- "Open in…" a folder or a file here, in a new tab, in another pane or in a new pane on any side;
-  a preview of texts and images and the Info of an entry, which follow the cursor of a folder; the
-  menu of the right button; the history of a tab in a menu.
-- Tabs carried with the mouse to another pane or to a pane's edge (a new pane there); entries
-  carried to a pane's edge or names open there.
-- Copying and moving (to a folder chosen in a short window, or by carrying entries to the middle
-  of a folder), the trash, deleting for good, renaming and new folders. The operations wait in a
-  queue, one at a time on a volume and side by side on different ones; a name met twice asks
-  (replace, keep both, merge two folders, skip) in a short window, and the answer may hold for the
-  rest. The queue has a view of its own and a line at the foot of the screen; quitting while
-  operations go on asks first.
-- The layout (panes, tabs, folders, the active pane) kept when twa ends and brought back the next
-  time.
-- English and Polish, after the language of the system.
+- **Files.** Panes and cards, folders in columns, marks, filters (masks and regular
+  expressions), the preview of texts, images and PDF, the properties of an entry. Copying,
+  moving, the trash and deleting for good go through a queue of operations (Alt+J); a name met
+  twice asks what to do. Every change goes to the journal (Alt+Z), and Ctrl+Z and Ctrl+Y take it
+  back and do it again.
+- **Network.** Shares of Windows and Samba in "This computer", reached with the login the system
+  keeps or one asked for in a window; a share that stops answering is said, not waited for.
+- **Libraries of films.** A folder founded as a library (Alt+B) says of every film and series
+  whether it is in place, to be moved, to be decided or not recognized, from the names on the
+  disk, the NFO files and, when asked, the sources (TMDB, Wikidata, TVmaze, AniList). The tidying
+  (Alt+U) shows a plan, carries it out step by step through a log and takes it back whole. Films
+  pasted into a library come in under their right names, compared with what is there. The card
+  of an item (Alt+I), posters (Alt+K), the history of a library (Alt+L), its trash, the prints of
+  films (twins, duplicates, files moved outside twa).
+- **Libraries of music.** Albums recognized by their tags, MusicBrainz and the Cover Art Archive,
+  tidied file by file; the card of an album writes the tags.
+- **Large folders.** A folder comes in portions; a library of ten thousand films is recognized in
+  seconds and, opened again, reads only what changed.
+- English and Polish, skins, keys of your own, the layout kept between runs.
 
-## Keys
+## Getting it
 
-| Keys | Command |
-|---|---|
-| Ctrl+P | the palette of commands |
-| Tab, Shift+Tab | the next and the previous pane |
-| Alt+1 … Alt+9 | the pane of that number |
-| Alt+D, then an arrow | split the pane to that side |
-| Ctrl+T, Ctrl+W | a new tab, close the tab |
-| Ctrl+PgDn, Ctrl+PgUp | the next and the previous tab |
-| Enter, Backspace | into a folder, up a folder |
-| Alt+Left, Alt+Right | back and forward |
-| letters | the cursor to a name starting with them |
-| Space, Shift+Up, Shift+Down, Ctrl+A | mark |
-| Ctrl+R | read the folder again |
-| Alt+O | open in… |
-| Alt+V, Alt+I | a preview, the Info, following the folder |
-| Alt+H | the history of the tab |
-| Alt+C, Alt+M | copy to…, move to… |
-| Del, Shift+Del | into the trash, delete for good |
-| F2, Ctrl+N | rename, a new folder |
-| Alt+J | the operations |
-| Ctrl+Q | quit |
+The packages of a release (on the page of the releases) are:
 
-The mouse does the same: a click makes a pane active, Ctrl and Shift with a click mark, a double
-click opens, the right button opens the menu of an entry, the middle button on a tab's name closes
-it, a pane's edge drags, and tabs and entries are carried to other panes.
+- `twa-<version>-windows-x86_64-setup.exe`: an installer for one person, without the rights of an
+  administrator (into `%LOCALAPPDATA%\Programs\twa`, with an entry in Start and its uninstaller);
+- `twa-<version>-windows-x86_64.zip`: the same files to unpack anywhere;
+- `twa-<version>-linux-x86_64.tar.gz`: `bin`, `share` and the documents, to unpack into `~/.local`
+  or `/usr/local`;
+- `twa-<version>-x86_64.AppImage`: one file to run on Linux (it uses the OpenSSL 3 of the system);
+- `SHA256SUMS`: `sha256sum -c SHA256SUMS` checks them.
+
+The packages of Linux need of the system its C library (glibc 2.38 or later) and OpenSSL 3, as
+Ubuntu 24.04, Debian 13 and Fedora 39 and later have them; the C++ library goes inside.
+
+twa runs in a terminal (Windows Terminal or the console on Windows, a terminal of your choice
+elsewhere): start it with `twa`. It opens where it was left, or in the folder the options name.
+
+## Security
+
+- twa keeps no passwords. Those of shares and the key of TMDB go to the store of the system
+  (Credential Manager, Keychain, Secret Service), or are not kept at all.
+- What would weaken that (digests of its own, a file of secrets, logins remembered by Windows)
+  exists in tal only behind switches that are off; a release is refused with any of them on.
+- twa changes nothing in a library without a plan you see first, and every plan can be undone.
 
 ## Building
 
 twa builds with CMake 3.21 or later and a C++20 compiler (MSVC 2022, GCC 13, Clang 17). talcite
-comes with it as a git submodule (`external/talcite`), pinned to the commit twa was tried with.
-The scripts in `scripts/` do the whole of it:
+comes as a git submodule (`external/talcite`), pinned to the commit twa was tried with.
 
 ```
 git clone --recursive https://github.com/hv6erT/twa
 cd twa
-scripts/build.sh --tests --package          # Linux: build, run the trials, dist/twa-….tar.gz
-scripts/build.sh --windows --package        # twa.exe for Windows from Linux (MinGW-w64)
-scripts\build.cmd tests package             # Windows: MSVC or MinGW-w64, dist\twa-….zip
+scripts/build.sh --tests                     # Linux: build and run the trials
+scripts/build.sh --package --pdfium          # Linux: the tarball (and --appimage TOOL RUNTIME)
+scripts/build.sh --windows --package --pdfium  # Windows from Linux: zip and installer
+scripts\build.cmd tests package pdfium       # Windows itself
 ```
 
-`scripts/build.sh --help` and `scripts\build.cmd help` say every option: a debug build, the
-warnings as errors, another checkout of talcite, the version twa says. Without the scripts:
+`scripts/build.sh --help` and `scripts\build.cmd help` say every option. The installer needs
+makensis (NSIS 3), the AppImage appimagetool and the runtime of AppImage (`runtime-x86_64` of
+AppImage/type2-runtime), given to the script so that nothing is fetched while it builds. The version
+twa says is the project's on its tag (`1.0.0` on `v1.0.0`), else with the commit it was built from
+(`1.0.0+1f1d6dc`). [docs/RELEASE.md](docs/RELEASE.md) is the list of what a release goes through.
 
-```
-cmake -S twa -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target twa
-```
+## Licence
 
-A clone made without `--recursive` gets talcite with `git submodule update --init` (the scripts do
-it themselves). `TWA_TAL` gives another checkout of talcite, for working on both at once.
-`twa-test` runs the trials from the folder of the sources; `TWA_FUZZ` builds the fuzzer of layouts
-with Clang. The version twa says is the project's with the commit of git it was built from
-(`0.2.0+1f1d6dc`), or `TWA_VERSION_TEXT`.
+twa: the GNU General Public License, version 3 or later (`LICENSE`). tal, PDFium and what PDFium
+holds come with their own licences (`licences/`), shown whole under Help → About.
 
-## License
-
-GNU General Public License, version 3 or later (see `LICENSE`).
+Data of films: TMDB (this product uses the TMDB API but is not endorsed or certified by TMDB),
+Wikidata (CC0), TVmaze (CC BY-SA 4.0), AniList. Data of music: MusicBrainz (CC0), the Cover Art
+Archive.
 
 Co-written by Claude AI (made by Anthropic).

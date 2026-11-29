@@ -72,7 +72,7 @@ tal::Task<void> Slow::gated() {
 
 // The listing of a folder of a slow disk in portions of `portion`: the folder listed whole first
 // (`Slow::list`), then given a portion at a time, each after `late`; with `rest_held`, the portions
-// after the first once released.
+// after the first once released; with `rest_broken`, none after the first, the server gone.
 class Parted : public tal::fs::Listed {
 public:
     Parted(Slow& slow, tal::Path folder) : slow_(slow), folder_(std::move(folder)) {}
@@ -87,6 +87,8 @@ public:
         }
 
         if (slow_.late.count() > 0) co_await tal::after(slow_.late);
+
+        if (given_ > 0 && slow_.rest_broken) throw tal::Trouble{tal::Kind::broken, "The server does not answer.", folder_.text()};
 
         if (given_ > 0 && slow_.rest_held && given_ < all_.size()) {
             tal::Task<void> waited = slow_.gated();

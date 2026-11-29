@@ -1,0 +1,151 @@
+# twa: a short guide
+
+[Polski](PRZEWODNIK.md) · [README](../README.md)
+
+The keys here are those twa starts with; Options → Keys (F9) changes any of them. Every command
+is also in the palette (Ctrl+P), found by a few of its letters, and most are in the menu (F10).
+
+## Panes and cards
+
+The screen is divided into panes, and every pane holds cards: a folder, a preview, the properties
+of an entry, a console, the card of a library item, the queue, the journal. Tab and Shift+Tab go
+to the next and the previous pane, Alt+1 … Alt+9 to the pane of that number, Ctrl+PgDn and
+Ctrl+PgUp to the next and the previous card. Alt+T opens a new card, Alt+W closes it. F8 chooses a
+layout (one pane, two columns, a grid of four and others); a border between panes drags with the
+mouse, and a card carried to the edge of a pane makes a new pane there.
+
+A preview (Alt+V) and the properties (Alt+I) follow the cursor of the folder they were opened
+from; "Stop following" cuts them loose. Alt+O opens an entry in another pane or a new one.
+
+## Folders
+
+| Keys | What |
+|---|---|
+| Enter, Backspace | into a folder or open a file, up a folder |
+| Alt+Left, Alt+Right | back and forward |
+| Ctrl+L | go to a path |
+| letters | the cursor to the next name that starts with them |
+| Space, Shift+Up, Shift+Down, Ctrl+A | mark |
+| Ctrl+F | the filter: a mask (`*.mkv`) or an expression, Alt+M and Alt+R switch, Alt+C the case |
+| Alt+. | hidden files |
+| Ctrl+R | read the folder again |
+| Ctrl+N, F2 | a new folder, rename |
+| Shift+Enter | open with a program of your choice, "always" for the extension |
+| Alt+D | the tree of folders |
+| Alt+H | the history of the card |
+
+A folder comes in portions: the first rows show at once, the row of state says how many have come,
+and "Stop" leaves what came with a word that the list is short. A folder that changes on the disk
+is read again by itself.
+
+## Operations and the journal
+
+Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste; Alt+C and Alt+M copy and move to a folder you
+choose; entries carried with the mouse to a folder go there. Del throws into the trash, Shift+Del
+deletes for good (both ask first, as Options → Trash and erasing say). The operations wait in a
+queue (Alt+J), one at a time on a volume, side by side on different ones; a name met twice asks:
+replace, keep both, merge two folders, skip, and the answer may hold for the rest.
+
+Every change goes to the journal (Alt+Z). Ctrl+Z takes back the last one, Ctrl+Y does it again; an
+entry of the journal is taken back whole.
+
+## Network
+
+"This computer" (Backspace from the root of a disk) lists the disks and the places of the network.
+A share (`\\server\share`, `smb://server/share`) is reached with the login the system keeps, or
+one asked for: in twa's window or in the system's, as Options → Network says. twa keeps no
+password; the system does, when you ask it to remember one. A share that stops answering shows as
+unavailable, and Ctrl+R tries it again.
+
+Ctrl+O opens a console in the folder of the card, with the shell Options → Console names.
+
+## A library of films
+
+Alt+B on a folder founds a library there: what it holds (films and series), the server whose
+layout of names it follows (Jellyfin, Plex, Kodi), whether to write NFO files, how long its trash
+keeps things. Founding writes only `.twa/library.json`; no file moves.
+
+A folder of a library shows the state of every entry:
+
+| Sign | State |
+|---|---|
+| ✔ | in place, named as the server wants |
+| → | to be moved: twa knows where it belongs |
+| ? | to be decided: the name says too little |
+| · | not recognized |
+| ⧉ | the same bytes as another file of the library |
+
+The recognition goes in the background from the names, the NFO files and the lengths on the disk;
+Esc stops it. What it found is kept in `.twa/seen.json`, so a folder opened again reads only the
+entries that changed (Ctrl+R reads them all). The sources (Options → Library: TMDB, Wikidata,
+TVmaze, AniList, in the order of their precedence) are asked of what the disk does not settle;
+their answers stay in `.twa`. TMDB wants a key of your own (themoviedb.org → Settings → API),
+which goes to the store of the system.
+
+Alt+U tidies the folder: a card with the entries to decide, the ready ones and those in place,
+each with why (the name, the year, the length against the source). Space leaves one out, a digit
+picks a candidate, Enter types a title and a year. "Carry out" moves the files step by step,
+every step written to a log first: a tidying cut short (a lost network, a power cut) is finished
+or taken back from the card of the folder, and the whole of it is one entry of the journal.
+
+Films pasted or moved into a library come in the same way: recognized, compared with what is
+there (the same bytes, or which is better: resolution, HDR, depth, codec, bitrate, Polish sound
+and subtitles), each clash settled in its window (replace, keep both, to the trash, skip).
+"Plain copy" (K) copies without a plan.
+
+| Keys | What |
+|---|---|
+| Alt+I | the card of an item: its state, description (NFO), "Fill from the source", files, poster; a series counts its episodes |
+| Alt+K | a poster from the source |
+| Alt+L | the history of the library: every change twa made there, an entry taken back whole |
+| Library → Find duplicates | the files of the same bytes |
+| Library → Print of the whole file | the print of all the bytes of the films marked |
+
+twa keeps the print of every film it puts in a library (its size and three samples of 1 MiB) in
+`.twa/prints.json`: a film moved or renamed outside twa is recognized by it, as the place it had
+names it.
+
+The trash of the library (`.twa/trash`) keeps what tidying and coming in replaced. What lies there
+longer than the library's days is offered for erasing in a banner, and goes only with your
+consent; "Later" spares it while twa runs.
+
+Options → Disk reading says how many entries the recognition reads at once: 4 on this computer and
+8 on the network at first. On a share every operation waits on the server, so more at once waits
+less.
+
+## A library of music
+
+A library of music recognizes an album by the tags of its tracks (Various Artists when no artist
+holds most of them), its discs in folders of their own, an artist by the folders of its albums.
+Its tidying places file by file; an album coming in keeps the files there already.
+
+Alt+I on an album opens its card: the tracks with their tags, the releases of MusicBrainz weighed
+against it (the count and lengths of the tracks, the titles, the artist, the year), its cover
+from the Cover Art Archive. A change of a tag in the card (an empty field takes it away) is
+written into the files, and Ctrl+Z writes back what was there.
+
+## Options
+
+F9 opens the options: the look (skins), the language, the layouts, panes and cards, the trash and
+erasing, the library, the network, the keys, opening, the journal, the console and disk reading.
+Every change works at once and is kept in `settings.json` in twa's folder of settings
+(`%APPDATA%\twa` on Windows, `~/.config/twa` elsewhere).
+
+## Keys
+
+| Keys | Command |
+|---|---|
+| F10, Ctrl+P, F9 | the menu, the palette, the options |
+| Tab, Shift+Tab, Alt+1 … Alt+9 | panes |
+| Alt+T, Alt+W, Ctrl+PgDn, Ctrl+PgUp | cards |
+| F8 | the layout |
+| Enter, Backspace, Alt+Left, Alt+Right, Ctrl+L | moving about |
+| Space, Shift+Up, Shift+Down, Ctrl+A | marking |
+| Ctrl+F, Alt+., Ctrl+R | the filter, hidden files, refresh |
+| Ctrl+C, Ctrl+X, Ctrl+V, Alt+C, Alt+M | copy, cut, paste, copy to, move to |
+| Del, Shift+Del, F2, Ctrl+N | trash, erase, rename, new folder |
+| Alt+J, Alt+Z, Ctrl+Z, Ctrl+Y | the queue, the journal, undo, redo |
+| Alt+V, Alt+I, Alt+O, Shift+Enter, Alt+H | preview, properties, open in, open with, history |
+| Alt+D, Ctrl+O | the tree, a console |
+| Alt+B, Alt+U, Alt+K, Alt+L | a new library, tidying, a poster, the history of a library |
+| Ctrl+Q | quit |

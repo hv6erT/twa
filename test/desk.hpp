@@ -54,6 +54,8 @@ public:
 
     bool rest_held = false;
 
+    bool rest_broken = false;
+
     bool remote = false;
 
     bool rightless = false;

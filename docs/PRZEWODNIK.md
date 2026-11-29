@@ -1,0 +1,151 @@
+# twa: krótki przewodnik
+
+[English](GUIDE.md) · [README](../README.pl.md)
+
+Podane klawisze to te, z którymi twa startuje; każdy zmienisz w Opcje → Klawisze (F9). Każde
+polecenie jest też na palecie (Ctrl+P), gdzie znajdziesz je po kilku literach, a większość w menu
+(F10).
+
+## Panele i karty
+
+Ekran dzieli się na panele, a każdy panel trzyma karty: folder, podgląd, właściwości pozycji,
+konsolę, kartę pozycji biblioteki, kolejkę zadań, dziennik. Tab i Shift+Tab przechodzą do
+następnego i poprzedniego panelu, Alt+1 … Alt+9 do panelu o tym numerze, Ctrl+PgDn i Ctrl+PgUp do
+następnej i poprzedniej karty. Alt+T otwiera nową kartę, Alt+W ją zamyka. F8 wybiera układ (jeden
+panel, dwie kolumny, siatka czterech i inne). Granicę między panelami przeciągasz myszą, a karta
+przeniesiona na krawędź panelu tworzy tam nowy panel.
+
+Podgląd (Alt+V) i właściwości (Alt+I) podążają za kursorem folderu, z którego je otwarto;
+„Odłącz” je od niego uwalnia. Alt+O otwiera pozycję w innym panelu albo w nowym.
+
+## Foldery
+
+| Klawisze | Co |
+|---|---|
+| Enter, Backspace | do folderu albo otwarcie pliku, folder wyżej |
+| Alt+Left, Alt+Right | wstecz i naprzód |
+| Ctrl+L | przejście do ścieżki |
+| litery | kursor do następnej nazwy na te litery |
+| Space, Shift+Up, Shift+Down, Ctrl+A | zaznaczanie |
+| Ctrl+F | filtr: maska (`*.mkv`) albo wyrażenie, Alt+M i Alt+R przełączają, Alt+C wielkość liter |
+| Alt+. | pliki ukryte |
+| Ctrl+R | ponowne wczytanie folderu |
+| Ctrl+N, F2 | nowy folder, zmiana nazwy |
+| Shift+Enter | otwarcie wybranym programem, „zawsze” dla rozszerzenia |
+| Alt+D | drzewo folderów |
+| Alt+H | historia karty |
+
+Folder wczytuje się partiami: pierwsze wiersze widać od razu, wiersz stanu mówi, ile już
+przyszło, a „Przerwij” zostawia to, co przyszło, z informacją, że lista jest niepełna. Folder,
+który zmienia się na dysku, wczytuje się sam na nowo.
+
+## Zadania i dziennik
+
+Ctrl+C, Ctrl+X i Ctrl+V kopiują, wycinają i wklejają; Alt+C i Alt+M kopiują i przenoszą do
+wybranego folderu; pozycje przeciągnięte myszą do folderu idą do niego. Del wyrzuca do kosza,
+Shift+Del usuwa trwale (oba najpierw pytają, jak ustawiono w Opcje → Kosz i usuwanie). Zadania
+czekają w kolejce (Alt+J): na jednym woluminie po kolei, na różnych obok siebie. Powtórzona nazwa
+pyta: zastąp, zachowaj oba, scal dwa foldery, pomiń, a odpowiedź może obowiązywać dla reszty.
+
+Każda zmiana trafia do dziennika (Alt+Z). Ctrl+Z cofa ostatnią, Ctrl+Y ją ponawia; wpis dziennika
+cofa się w całości.
+
+## Sieć
+
+„Ten komputer” (Backspace z katalogu głównego dysku) pokazuje dyski i miejsca w sieci. Udział
+(`\\serwer\udział`, `smb://serwer/udział`) twa osiąga z loginem, który trzyma system, albo z
+podanym: w okienku twa albo systemu, jak ustawiono w Opcje → Sieć. twa nie przechowuje haseł;
+robi to system, gdy poprosisz go o zapamiętanie. Udział, który przestaje odpowiadać, jest
+oznaczony jako niedostępny, a Ctrl+R próbuje ponownie.
+
+Ctrl+O otwiera konsolę w folderze karty, z powłoką wskazaną w Opcje → Konsola.
+
+## Biblioteka filmów
+
+Alt+B na folderze zakłada w nim bibliotekę: co trzyma (filmy i seriale), serwer, którego układ
+nazw stosuje (Jellyfin, Plex, Kodi), czy zapisywać pliki NFO, jak długo jej kosz trzyma pliki.
+Założenie zapisuje tylko `.twa/library.json`; żaden plik się nie przesuwa.
+
+Folder biblioteki pokazuje stan każdej pozycji:
+
+| Znak | Stan |
+|---|---|
+| ✔ | na miejscu, nazwana tak, jak chce serwer |
+| → | do przeniesienia: twa wie, gdzie powinna być |
+| ? | do decyzji: nazwa mówi za mało |
+| · | nierozpoznana |
+| ⧉ | te same bajty co inny plik biblioteki |
+
+Rozpoznanie idzie w tle, z nazw, plików NFO i długości na dysku; Esc je zatrzymuje. To, co
+ustaliło, zostaje w `.twa/seen.json`, więc przy kolejnym otwarciu folderu twa czyta tylko
+pozycje, które się zmieniły (Ctrl+R czyta wszystkie). Źródła (Opcje → Biblioteka: TMDB, Wikidata,
+TVmaze, AniList, w kolejności pierwszeństwa) są pytane o to, czego dysk nie rozstrzyga; ich
+odpowiedzi zostają w `.twa`. TMDB wymaga własnego klucza (themoviedb.org → Settings → API), który
+trafia do magazynu systemu.
+
+Alt+U porządkuje folder: karta z pozycjami do decyzji, gotowymi i tymi na miejscu, każda z
+uzasadnieniem (nazwa, rok, długość wobec źródła). Spacja pomija pozycję, cyfra wybiera kandydata,
+Enter pozwala wpisać tytuł i rok. „Wykonaj” przenosi pliki krok po kroku, a każdy krok najpierw
+trafia do logu: przerwane porządkowanie (utrata sieci, brak prądu) dokończysz albo cofniesz z
+karty folderu, a całość jest jednym wpisem dziennika.
+
+Filmy wklejone albo przeniesione do biblioteki wchodzą tak samo: rozpoznane, porównane z tym, co
+już jest (te same bajty albo który lepszy: rozdzielczość, HDR, głębia, kodek, przepływność, polski
+dźwięk i napisy), a każdy konflikt rozstrzygasz w jego okienku (zastąp, zachowaj oba, do kosza,
+pomiń). „Zwykła kopia” (K) kopiuje bez planu.
+
+| Klawisze | Co |
+|---|---|
+| Alt+I | karta pozycji: stan, opis (NFO), „Uzupełnij ze źródła”, pliki, plakat; serial liczy odcinki |
+| Alt+K | plakat ze źródła |
+| Alt+L | historia biblioteki: każda zmiana, którą twa w niej zrobiła; wpis cofa się w całości |
+| Biblioteka → Szukaj duplikatów | pliki o tych samych bajtach |
+| Biblioteka → Odcisk całego pliku | odcisk wszystkich bajtów zaznaczonych filmów |
+
+twa zapisuje w `.twa/prints.json` odcisk każdego filmu, który umieszcza w bibliotece (jego
+rozmiar i trzy próbki po 1 MiB). Film przeniesiony albo przemianowany poza twa zostaje po nim
+rozpoznany tak, jak nazywało go dawne miejsce.
+
+Kosz biblioteki (`.twa/trash`) trzyma to, co zastąpiło porządkowanie i wrzucanie. To, co leży
+tam dłużej niż dni biblioteki, baner proponuje usunąć, a znika tylko za Twoją zgodą; „Później”
+oszczędza je do końca działania twa.
+
+Opcje → Czytanie dysku mówią, ile pozycji rozpoznanie czyta naraz: na początek 4 na tym
+komputerze i 8 w sieci. Na udziale każda operacja czeka na serwer, więc więcej naraz skraca
+czekanie.
+
+## Biblioteka muzyki
+
+Biblioteka muzyki rozpoznaje album po tagach jego utworów (Various Artists, gdy żaden wykonawca
+nie ma większości), płyty w osobnych folderach, a wykonawcę po folderach jego albumów.
+Porządkowanie umieszcza plik po pliku; przychodzący album zostawia pliki, które już są.
+
+Alt+I na albumie otwiera jego kartę: utwory z tagami, wydania z MusicBrainz porównane z nim
+(liczba i długości utworów, tytuły, wykonawca, rok), okładkę z Cover Art Archive. Zmiana tagu w
+karcie (puste pole go usuwa) jest zapisywana w plikach, a Ctrl+Z przywraca to, co było.
+
+## Opcje
+
+F9 otwiera opcje: wygląd (skórki), język, układy, panele i karty, kosz i usuwanie, bibliotekę,
+sieć, klawisze, otwieranie, dziennik, konsolę i czytanie dysku. Każda zmiana działa od razu i jest
+zapisywana w `settings.json` w folderze ustawień twa (`%APPDATA%\twa` na Windows, `~/.config/twa`
+gdzie indziej).
+
+## Klawisze
+
+| Klawisze | Polecenie |
+|---|---|
+| F10, Ctrl+P, F9 | menu, paleta, opcje |
+| Tab, Shift+Tab, Alt+1 … Alt+9 | panele |
+| Alt+T, Alt+W, Ctrl+PgDn, Ctrl+PgUp | karty |
+| F8 | układ |
+| Enter, Backspace, Alt+Left, Alt+Right, Ctrl+L | poruszanie się |
+| Space, Shift+Up, Shift+Down, Ctrl+A | zaznaczanie |
+| Ctrl+F, Alt+., Ctrl+R | filtr, pliki ukryte, odświeżenie |
+| Ctrl+C, Ctrl+X, Ctrl+V, Alt+C, Alt+M | kopiuj, wytnij, wklej, kopiuj do, przenieś do |
+| Del, Shift+Del, F2, Ctrl+N | kosz, usuwanie trwałe, zmiana nazwy, nowy folder |
+| Alt+J, Alt+Z, Ctrl+Z, Ctrl+Y | kolejka, dziennik, cofnij, ponów |
+| Alt+V, Alt+I, Alt+O, Shift+Enter, Alt+H | podgląd, właściwości, otwórz w, otwórz za pomocą, historia |
+| Alt+D, Ctrl+O | drzewo, konsola |
+| Alt+B, Alt+U, Alt+K, Alt+L | nowa biblioteka, porządkowanie, plakat, historia biblioteki |
+| Ctrl+Q | wyjście |

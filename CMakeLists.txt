@@ -1,9 +1,9 @@
-# twa 0.2, written anew on tal. tal comes from talcite, a git submodule in external/talcite pinned to
+# twa 1.0, written anew on tal. tal comes from talcite, a git submodule in external/talcite pinned to
 # the commit twa was tried with (or another checkout, TWA_TAL), built as a subdirectory without its
 # trials and demos.
 cmake_minimum_required(VERSION 3.21)
 
-project(twa VERSION 0.2.0 LANGUAGES CXX)
+project(twa VERSION 1.0.0 LANGUAGES CXX)
 
 if(WIN32)
   enable_language(RC)
@@ -30,6 +30,29 @@ endif()
 set(TALCITE_TESTS OFF CACHE BOOL "" FORCE)
 set(TALCITE_DEMOS OFF CACHE BOOL "" FORCE)
 add_subdirectory("${TWA_TAL}" talcite EXCLUDE_FROM_ALL)
+
+# A release (TWA_RELEASE, which the scripts of building set for a package) is built for use: with
+# none of the switches of tal that weaken security or keep secrets anew (each off unless the
+# programmer turns it on), as an option of tal or as a definition among the flags of the compiler.
+option(TWA_RELEASE "A build of a release, refusing what weakens security" OFF)
+
+if(TWA_RELEASE)
+  set(twa_unsafe "")
+
+  foreach(one TAL_OWN_SUMS TAL_WEAK_SUMS TAL_OWN_CURVE TAL_REMEMBER_LOGINS TAL_SECRETS_FILE)
+    if(${one} OR "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_RELEASE} ${CMAKE_CXX_FLAGS_DEBUG}" MATCHES "-D${one}([ =]|$)")
+      list(APPEND twa_unsafe ${one})
+    endif()
+  endforeach()
+
+  if(twa_unsafe)
+    message(FATAL_ERROR "A release is not built with ${twa_unsafe}: they weaken security; turn them off, or build without TWA_RELEASE.")
+  endif()
+
+  if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+    message(FATAL_ERROR "A release is built as Release, not ${CMAKE_BUILD_TYPE}.")
+  endif()
+endif()
 
 # The warnings asked of twa's own code (not of tal's): all the usual ones, as errors with
 # TWA_WERROR.
@@ -126,10 +149,10 @@ tal_embedded(twa-core twa::licences "${CMAKE_CURRENT_BINARY_DIR}/licences/twa.tx
 # The pictures twa carries (twa::pictures): the logo of TMDB the card "About" shows beside the words
 # TMDB asks for, drawn from TMDB's own SVG at 240 pixels across.
 tal_embedded(twa-core twa::pictures images/tmdb.png)
-# The version twa says: TWA_VERSION_TEXT when given (a script of a release gives it), else the
-# version of the project with the commit of git it was built from ("0.2.0+1f1d6dc", "-dirty" with
-# changes not committed), else the version of the project alone.
-set(TWA_VERSION_TEXT "" CACHE STRING "The version twa says; empty for the project's with the commit of git")
+# The version twa says: TWA_VERSION_TEXT when given, else the version of the project alone when it
+# is built from a clean tree on its tag ("1.0.0" on v1.0.0), else with the commit of git it was
+# built from ("1.0.0+1f1d6dc", "-dirty" with changes not committed), else the version alone.
+set(TWA_VERSION_TEXT "" CACHE STRING "The version twa says; empty for the project's, with the commit of git off its tag")
 
 if(TWA_VERSION_TEXT)
   set(twa_version "${TWA_VERSION_TEXT}")
@@ -140,20 +163,35 @@ else()
   if(GIT_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
     execute_process(COMMAND "${GIT_EXECUTABLE}" describe --always --dirty --abbrev=7 --exclude=*
                     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" OUTPUT_VARIABLE twa_commit OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    execute_process(COMMAND "${GIT_EXECUTABLE}" describe --tags --exact-match --dirty --match "v${PROJECT_VERSION}"
+                    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" OUTPUT_VARIABLE twa_tag OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 
-    if(twa_commit)
+    if(twa_tag STREQUAL "v${PROJECT_VERSION}")
+      set(twa_version "${PROJECT_VERSION}")
+    elseif(twa_commit)
       set(twa_version "${PROJECT_VERSION}+${twa_commit}")
     endif()
   endif()
 endif()
 
 message(STATUS "twa ${twa_version}")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/version.txt" "${twa_version}")
 target_compile_definitions(twa-core PUBLIC TWA_VERSION="${twa_version}")
 target_include_directories(twa-core PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/tal-embedded/twa-core")
 
 add_executable(twa src/main.cpp)
 target_link_libraries(twa PRIVATE twa-core)
 twa_warned(twa)
+
+# A release for Linux carries the C++ library of GCC inside (as the one of Windows does), so that it
+# needs of the system only its C library (glibc 2.38 or later) and OpenSSL 3.
+if(TWA_RELEASE AND NOT WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  target_link_options(twa PRIVATE -static-libstdc++ -static-libgcc)
+
+  if(TARGET tal-render-pdfium)
+    target_link_options(tal-render-pdfium PRIVATE -static-libstdc++ -static-libgcc)
+  endif()
+endif()
 
 # On Windows the program carries its icon (images/twa.ico) and its version where Explorer shows
 # them (src/twa.rc.in).
@@ -166,29 +204,44 @@ if(WIN32)
   target_sources(twa PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/twa.rc")
 endif()
 
-# What a package holds (cpack): the program, its licence and its README, elsewhere than on Windows
-# also its entry for the menus of the desktop and its icon; a zip on Windows, a tarball elsewhere,
-# named after the version and the system.
+# What a package holds (cpack): the program, its licence, the licence of tal and, with PDFium, the
+# licences of PDFium and of what it holds; the READMEs and the guides in English and Polish;
+# elsewhere than on Windows also its entry for the menus of the desktop and its icon. A zip on
+# Windows, a tarball elsewhere, named after the version and the system (scripts/build.sh adds the
+# sums, the installer of Windows and the AppImage).
 include(GNUInstallDirs)
 
+set(twa_documents README.md README.pl.md docs/GUIDE.md docs/PRZEWODNIK.md)
+
+if(WIN32)
+  set(twa_bin .)
+  set(twa_doc .)
+else()
+  set(twa_bin "${CMAKE_INSTALL_BINDIR}")
+  set(twa_doc "${CMAKE_INSTALL_DOCDIR}")
+endif()
+
+install(TARGETS twa RUNTIME DESTINATION "${twa_bin}")
+install(FILES LICENSE ${twa_documents} DESTINATION "${twa_doc}")
+install(FILES "${TWA_TAL}/LICENSE" DESTINATION "${twa_doc}/licences" RENAME tal.txt)
+
 # The renderer of PDF (tal-render-pdfium, with TAL_PDFIUM) goes beside the program, which looks for
-# it there; on Windows it carries PDFium inside, elsewhere the library lies beside it.
+# it there; on Windows it carries PDFium inside, elsewhere the library lies beside it. The
+# licences of PDFium go as one text, as tal joined them.
 if(TARGET tal-render-pdfium)
-  if(WIN32)
-    install(TARGETS tal-render-pdfium RUNTIME DESTINATION .)
-  else()
-    install(TARGETS tal-render-pdfium RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+  get_target_property(twa_tal_built tal-render-pdfium BINARY_DIR)
+  install(TARGETS tal-render-pdfium RUNTIME DESTINATION "${twa_bin}")
+  install(FILES "${twa_tal_built}/pdfium-licenses/licenses.txt" DESTINATION "${twa_doc}/licences" RENAME pdfium.txt)
+
+  if(NOT WIN32)
     install(FILES "$<TARGET_FILE_DIR:tal-render-pdfium>/libpdfium.so" DESTINATION "${CMAKE_INSTALL_BINDIR}" OPTIONAL)
   endif()
 endif()
 
 if(WIN32)
-  install(TARGETS twa RUNTIME DESTINATION .)
-  install(FILES LICENSE README.md DESTINATION .)
+  install(FILES images/twa.ico DESTINATION .)
   set(CPACK_GENERATOR ZIP)
 else()
-  install(TARGETS twa RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
-  install(FILES LICENSE README.md DESTINATION "${CMAKE_INSTALL_DOCDIR}")
   install(FILES packaging/twa.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
   install(FILES images/twa.png DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps")
   install(FILES images/twa.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")

@@ -7,7 +7,9 @@ rem   scripts\build.cmd [debug] [tests] [package] [strict] [pdfium [<archive>]] 
 rem
 rem   debug     a build for debugging (else a release)
 rem   tests     builds twa-test as well and runs it from the sources
-rem   package   makes the zip in dist\
+rem   package   makes the packages of a release in dist\ (refusing the switches of tal that
+rem             weaken security): the zip, the installer when makensis (NSIS 3) is on the PATH,
+rem             and SHA256SUMS
 rem   strict    the warnings of twa's own code as errors (TWA_WERROR)
 rem   pdfium    PDF previews through PDFium (tal-render-pdfium beside twa.exe): fetched by CMake, or
 rem             from the archive given after it (pdfium-win-x64.tgz of bblanchon/pdfium-binaries)
@@ -77,6 +79,7 @@ if "%pdfium%"=="ON" set "options=%options% -DTAL_PDFIUM=ON"
 if defined archive set "options=%options% -DTAL_PDFIUM_ARCHIVE="%archive%""
 if defined version set "options=%options% -DTWA_VERSION_TEXT="%version%""
 if /i "%compiler%"=="g++" set "options=%options% -DCMAKE_EXE_LINKER_FLAGS=-static"
+if "%package%%type%"=="1Release" (set "options=%options% -DTWA_RELEASE=ON") else (set "options=%options% -DTWA_RELEASE=OFF")
 
 echo configure: %build% (%type%, %compiler%)
 cmake -S "%here%" -B "%build%" -G Ninja %options% || exit /b 1
@@ -107,6 +110,7 @@ if "%package%"=="1" (
   cpack -C %type% -B "%here%\dist" >nul || (popd & exit /b 1)
   popd
   if exist "%here%\dist\_CPack_Packages" rmdir /s /q "%here%\dist\_CPack_Packages"
+  cmake -DBUILD="%build%" -DDIST="%here%\dist" -DSOURCE="%here%" -P "%here%\cmake\package.cmake" || exit /b 1
   dir /b "%here%\dist"
 )
 

@@ -76,7 +76,7 @@ std::string system_named() {
 
 // The card of the program: who and what twa is, its licence, what it is built of, this copy (its
 // version, system and settings), which Ctrl+C copies to be put into a report of a fault, and where
-// the data of films comes from.
+// the data of films and of music comes from.
 AboutCard::AboutCard(tal::Port<tal::Clipboard> clipboard, tal::Path settings) : clipboard_(std::move(clipboard)) {
     lines_ = {
         Line{said::about_card::licence(), {}, true},
@@ -93,6 +93,9 @@ AboutCard::AboutCard(tal::Port<tal::Clipboard> clipboard, tal::Path settings) : 
         Line{said::about_card::wikidata()},
         Line{said::about_card::tvmaze()},
         Line{said::about_card::anilist()},
+        Line{said::about_card::music(), {}, true},
+        Line{said::about_card::musicbrainz()},
+        Line{said::about_card::coverart()},
     };
 }
 

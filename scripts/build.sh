@@ -7,7 +7,12 @@
 #   --debug          a build for debugging (else a release, optimized and stripped in the package)
 #   --windows        twa.exe for 64-bit Windows, with cmake/mingw-w64.cmake
 #   --tests          builds twa-test as well and runs it from the sources (not with --windows)
-#   --package        makes the package in dist/: a tarball, or a zip for Windows
+#   --package        makes the packages of a release in dist/ (refusing the switches of tal that
+#                    weaken security): a tarball, or a zip and, with makensis, an installer for
+#                    Windows; SHA256SUMS beside them
+#   --appimage TOOL RUNTIME
+#                    with --package on Linux, the AppImage too, made by appimagetool at TOOL with
+#                    the runtime of AppImage at RUNTIME (runtime-x86_64 of AppImage/type2-runtime)
 #   --strict         the warnings of twa's own code as errors (TWA_WERROR)
 #   --pdfium [FILE]  PDF previews through PDFium (tal-render-pdfium beside twa): fetched by CMake,
 #                    or from the archive FILE (pdfium-<system>.tgz of bblanchon/pdfium-binaries)
@@ -31,6 +36,8 @@ pdfium=0
 archive=
 tal=
 version=
+appimage=
+runtime=
 jobs=
 build=
 
@@ -49,9 +56,14 @@ while [ $# -gt 0 ]; do
       if [ $# -ge 2 ] && [ -f "$2" ]; then archive=$(cd "$(dirname "$2")" && pwd)/$(basename "$2"); shift; fi ;;
     --tal) [ $# -ge 2 ] || fail "--tal wants a folder"; tal=$2; shift ;;
     --version) [ $# -ge 2 ] || fail "--version wants a text"; version=$2; shift ;;
+    --appimage)
+      [ $# -ge 3 ] && [ -x "$2" ] && [ -f "$3" ] || fail "--appimage wants the paths of appimagetool and of the runtime"
+      appimage=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
+      runtime=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
+      shift 2 ;;
     --jobs) [ $# -ge 2 ] || fail "--jobs wants a number"; jobs=$2; shift ;;
     --build) [ $# -ge 2 ] || fail "--build wants a folder"; build=$2; shift ;;
-    --help|-h) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --help|-h) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) fail "unknown option $1 (--help says them)" ;;
   esac
   shift
@@ -103,6 +115,7 @@ if [ -n "$archive" ]; then set -- "$@" -DTAL_PDFIUM_ARCHIVE="$archive"; fi
 if [ "$tests" = 1 ]; then set -- "$@" -DTWA_TESTS=ON; else set -- "$@" -DTWA_TESTS=OFF; fi
 if [ -n "$tal" ]; then set -- "$@" -DTWA_TAL="$talcite"; fi
 if [ -n "$version" ]; then set -- "$@" -DTWA_VERSION_TEXT="$version"; fi
+if [ "$package" = 1 ] && [ "$type" = Release ]; then set -- "$@" -DTWA_RELEASE=ON; else set -- "$@" -DTWA_RELEASE=OFF; fi
 
 say "configure: $build ($type, $system)"
 cmake "$@"
@@ -126,6 +139,9 @@ if [ "$package" = 1 ]; then
   say "package: dist/"
   (cd "$build" && cpack -C "$type" -B "$here/dist" > /dev/null)
   rm -rf "$here/dist/_CPack_Packages"
+  set -- -DBUILD="$build" -DDIST="$here/dist" -DSOURCE="$here"
+  if [ -n "$appimage" ]; then set -- "$@" -DAPPIMAGETOOL="$appimage" -DAPPIMAGERUNTIME="$runtime"; fi
+  cmake "$@" -P "$here/cmake/package.cmake"
   ls -1 "$here/dist"
 fi
 

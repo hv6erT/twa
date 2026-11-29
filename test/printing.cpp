@@ -117,7 +117,8 @@ private:
 
 }
 
-// The print of a small file is of all of it, that of a large one of its three samples; two files
+// The print of a file of up to three samples is of all of it, that of a larger one of its three
+// samples; two files
 // apart in a byte outside the samples have one print, until their wholes are printed; a size apart
 // is another print.
 TRIAL("Prints: of the samples, of all the bytes on demand") {
@@ -152,6 +153,12 @@ TRIAL("Prints: of the samples, of all the bytes on demand") {
     OUGHT(!b_whole.whole.empty());
     OUGHT(!twa::same_print(b_whole, c_whole));
     OUGHT(twa::same_print(b_whole, c));
+
+    desk.file("/e.mkv", film(static_cast<std::size_t>(5 * twa::sample_bytes / 2), 'e'));
+
+    const Print up_to_three = tal::wait(desk.loop, twa::print_of(files, Path{"/e.mkv"}, true));
+
+    SAME(up_to_three.samples, up_to_three.whole);
 }
 
 // Prints kept by two twa at once, each reading before the other wrote, are all in the file once
@@ -189,8 +196,9 @@ TRIAL("Prints: kept and merged by two twa") {
     OUGHT(read.of(Print{20, "bb", {}}) == nullptr);
 }
 
-// A film the journal notes as put in a library of films is printed there, with the title, the
-// year and the episode its place names; one put outside every library is not.
+// A film the journal notes as put in a library of films, moved or copied, is printed there, with
+// the title, the year and the episode its place names; one put outside every library, or into one
+// of music, is not.
 TRIAL("Prints: films put in a library printed with what their place says") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
@@ -199,7 +207,11 @@ TRIAL("Prints: films put in a library printed with what their place says") {
     desk.file("/Filmy/Heat (1995)/Heat (1995).mkv", film(4096, 'h'));
     desk.folder("/Inne");
     desk.file("/Inne/x.mkv", "x");
+    desk.file("/Filmy/Alien (1979).mkv", "x");
+    desk.folder("/Muzyka");
+    desk.file("/Muzyka/x.mkv", "x");
     tal::wait(desk.loop, twa::founded(files, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::founded(files, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 
     const auto journal = std::make_shared<twa::Journal>();
     twa::Printer printer{files};
@@ -207,23 +219,33 @@ TRIAL("Prints: films put in a library printed with what their place says") {
     printer.follow(journal);
     journal->noted(twa::Journal::Act::move, {twa::Operation::Trace{twa::Operation::Deed::moved, Path{"/Inne/Heat.1995.mkv"}, Path{"/Filmy/Heat (1995)/Heat (1995).mkv"}, {}, {}, {}}});
     journal->noted(twa::Journal::Act::move, {twa::Operation::Trace{twa::Operation::Deed::moved, Path{"/Inne/y.mkv"}, Path{"/Inne/x.mkv"}, {}, {}, {}}});
+    journal->noted(twa::Journal::Act::copy, {twa::Operation::Trace{twa::Operation::Deed::copied, Path{"/Inne/x.mkv"}, Path{"/Filmy/Alien (1979).mkv"}, {}, {}, {}}});
+    journal->noted(twa::Journal::Act::copy, {twa::Operation::Trace{twa::Operation::Deed::copied, Path{"/Inne/x.mkv"}, Path{"/Muzyka/x.mkv"}, {}, {}, {}}});
     QUIETED(desk.loop);
 
     twa::Prints prints{files, Path{"/Filmy"}};
 
     tal::wait(desk.loop, prints.read());
 
-    SAME(prints.all().size(), std::size_t{1});
-    SAME(prints.all().front().place, std::string{"Heat (1995)/Heat (1995).mkv"});
-    SAME(prints.all().front().title, std::string{"Heat"});
-    SAME(prints.all().front().year, std::optional<int>{1995});
-    SAME(prints.all().front().print.size, std::uint64_t{4096});
+    SAME(prints.all().size(), std::size_t{2});
+    OUGHT(prints.at("Heat (1995)/Heat (1995).mkv") != nullptr);
+    SAME(prints.at("Heat (1995)/Heat (1995).mkv")->title, std::string{"Heat"});
+    SAME(prints.at("Heat (1995)/Heat (1995).mkv")->year, std::optional<int>{1995});
+    SAME(prints.at("Heat (1995)/Heat (1995).mkv")->print.size, std::uint64_t{4096});
+    OUGHT(prints.at("Alien (1979).mkv") != nullptr);
+
+    twa::Prints music{files, Path{"/Muzyka"}};
+
+    tal::wait(desk.loop, music.read());
+
+    OUGHT(music.all().empty());
 }
 
 // A film moved and renamed outside twa is recognized by its print as the place it had names it (to
 // be moved back there); a film whose print is that of another file still in the library is its
-// twin; the samples of a film are read only when some print has its size; a film coming in tells
-// the same bytes by the print of the one there, which is not read again.
+// twin; a film in place stays so, whatever place its print had; the samples of a film are read
+// only when some print of another place has its size; a film coming in tells the same bytes by
+// the print of the one there, which is not read again.
 TRIAL("Prints: a film moved outside twa, a twin, the samples read only by size") {
     Desk desk;
     const auto counting = std::make_shared<Counting>();
@@ -234,6 +256,7 @@ TRIAL("Prints: a film moved outside twa, a twin, the samples read only by size")
     put(desk, files, "/Filmy/Alien (1979)/Alien (1979).mkv", film(large + 7, 'a'));
     put(desk, files, "/Filmy/kopia.mkv", film(large + 7, 'a'));
     put(desk, files, "/Filmy/inne.mkv", film(large + 99, 'i'));
+    put(desk, files, "/Filmy/Diuna (2021)/Diuna (2021).mkv", film(large + 55, 'd'));
     tal::wait(desk.loop, twa::founded(files, Path{"/Filmy"}, twa::Library{}));
 
     twa::Prints prints{files, Path{"/Filmy"}};
@@ -241,6 +264,7 @@ TRIAL("Prints: a film moved outside twa, a twin, the samples read only by size")
     tal::wait(desk.loop, prints.read());
     prints.keep(kept(tal::wait(desk.loop, twa::print_of(files, Path{"/Filmy/stare/zzz.mkv"})), "Heat (1995)/Heat (1995).mkv", "Heat", 1995));
     prints.keep(kept(tal::wait(desk.loop, twa::print_of(files, Path{"/Filmy/Alien (1979)/Alien (1979).mkv"})), "Alien (1979)/Alien (1979).mkv", "Alien", 1979));
+    prints.keep(kept(tal::wait(desk.loop, twa::print_of(files, Path{"/Filmy/Diuna (2021)/Diuna (2021).mkv"})), "Pobrane/diuna.mkv", "Diuna", 2021));
     tal::wait(desk.loop, prints.write());
     counting->sampled.clear();
 
@@ -262,6 +286,9 @@ TRIAL("Prints: a film moved outside twa, a twin, the samples read only by size")
     OUGHT(known.of("Alien (1979)")->twin.empty());
     SAME(counting->sampled.count("/Filmy/inne.mkv"), std::size_t{0});
     SAME(counting->sampled["/Filmy/kopia.mkv"], 1);
+    SAME(counting->sampled.count("/Filmy/Alien (1979)/Alien (1979).mkv"), std::size_t{0});
+    SAME(known.of("Diuna (2021)")->standing, twa::Standing::placed);
+    OUGHT(known.of("Diuna (2021)")->printed.empty());
 
     counting->sampled.clear();
     put(desk, files, "/Oczekujące/Alien.1979.mkv", film(large + 7, 'a'));
@@ -272,8 +299,9 @@ TRIAL("Prints: a film moved outside twa, a twin, the samples read only by size")
 }
 
 // The duplicates of a whole library: the films of one size printed, those of the same bytes in a
-// group, the largest group first, the library's own `.twa` left out; "Print of the whole file"
-// prints all the bytes of the film under the cursor and keeps it with what the library knew.
+// group, the largest group first, the library's own `.twa` left out, the samples read only of sizes
+// two films have; a twin marked in the folder card; "Print of the whole file" prints all the bytes
+// of the film under the cursor and keeps it with what the library knew of it.
 TRIAL("Prints: the duplicates of a library, the whole print on demand") {
     Desk desk;
     Scene scene{{.screen = {140, 40}}};
@@ -292,6 +320,18 @@ TRIAL("Prints: the duplicates of a library, the whole print on demand") {
     const std::vector<twa::Twins> found = tal::wait(desk.loop, twa::twins_in(files, Path{"/Filmy"}));
 
     SAME(found.size(), std::size_t{2});
+
+    const auto counting = std::make_shared<Counting>();
+    const tal::Port<tal::fs::Files> counted{counting};
+    const std::size_t large = static_cast<std::size_t>(4 * twa::sample_bytes);
+
+    put(desk, counted, "/Inna/jeden.mkv", film(large, 'j'));
+    put(desk, counted, "/Inna/dwa.mkv", film(large + 1, 'k'));
+    put(desk, counted, "/Inna/trzy.mkv", film(large + 1, 'k'));
+
+    SAME(tal::wait(desk.loop, twa::twins_in(counted, Path{"/Inna"})).size(), std::size_t{1});
+    SAME(counting->sampled.count("/Inna/jeden.mkv"), std::size_t{0});
+    SAME(counting->sampled["/Inna/dwa.mkv"], 1);
     SAME(found[0].size, std::uint64_t{5000});
     SAME(found[0].files.size(), std::size_t{2});
     SAME(found[1].files.size(), std::size_t{2});
@@ -299,9 +339,22 @@ TRIAL("Prints: the duplicates of a library, the whole print on demand") {
     Shown shown{desk, scene};
     auto& folder = dynamic_cast<twa::FolderCard&>(*shown.screen->workspace().panes()[0]->card());
 
-    folder.point("heat-kopia.mkv");
-    scene.press(Key{Code::down});
+    twa::Prints known{files, Path{"/Filmy"}};
+
+    tal::wait(desk.loop, known.read());
+    known.keep(kept(tal::wait(desk.loop, twa::print_of(files, Path{"/Filmy/inny.mkv"})), "inny.mkv", "Inny", 2000));
+    known.keep(kept(tal::wait(desk.loop, twa::print_of(files, Path{"/Filmy/Heat (1995)/Heat (1995).mkv"})), "Heat (1995)/Heat (1995).mkv", "Heat", 1995));
+    tal::wait(desk.loop, known.write());
+    folder.reread();
+    shown.settled();
+
+    OUGHT(folder.recognition() != nullptr && folder.recognition()->of("heat-kopia.mkv") != nullptr);
+    SAME(folder.recognition()->of("heat-kopia.mkv")->twin, std::string{"Heat (1995)/Heat (1995).mkv"});
+    OUGHT(scene.where(std::string{twa::twin_sign}).has_value());
+
+    folder.point("inny.mkv");
     scene.press(Key{Code::up});
+    scene.press(Key{Code::down});
     shown.settled();
     shown.screen->commands().find("library-print")->run();
     shown.settled();
@@ -310,7 +363,9 @@ TRIAL("Prints: the duplicates of a library, the whole print on demand") {
 
     tal::wait(desk.loop, prints.read());
 
-    OUGHT(prints.at("heat-kopia.mkv") != nullptr && !prints.at("heat-kopia.mkv")->print.whole.empty());
+    OUGHT(prints.at("inny.mkv") != nullptr && !prints.at("inny.mkv")->print.whole.empty());
+    SAME(prints.at("inny.mkv")->title, std::string{"Inny"});
+    SAME(prints.at("inny.mkv")->year, std::optional<int>{2000});
 
     shown.screen->commands().find("library-duplicates")->run();
     shown.settled();

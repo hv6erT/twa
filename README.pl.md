@@ -1,0 +1,89 @@
+# twa — Twilight Archivist
+
+[English](README.md) · [Przewodnik](docs/PRZEWODNIK.md)
+
+Menedżer plików dla terminala, który utrzymuje w porządku biblioteki filmów i muzyki. Napisany na
+[tal](https://github.com/hv6erT/talcite). Ekran dzielisz po swojemu: panele z każdej strony, karty
+w każdym panelu, a folder, podgląd czy kartę pozycji otwierasz tam, gdzie chcesz.
+
+## Co umie
+
+- **Pliki.** Panele i karty, foldery w kolumnach, zaznaczanie, filtry (maski i wyrażenia
+  regularne), podgląd tekstów, obrazów i PDF, właściwości pozycji. Kopiowanie, przenoszenie, kosz
+  i usuwanie trwałe idą przez kolejkę zadań (Alt+J); powtórzona nazwa pyta, co zrobić. Każda zmiana
+  trafia do dziennika (Alt+Z), a Ctrl+Z i Ctrl+Y ją cofają i ponawiają.
+- **Sieć.** Udziały Windows i Samby w „Ten komputer”, osiągane z loginem, który trzyma system, albo
+  z podanym w okienku. Udział, który przestaje odpowiadać, jest pokazany jako niedostępny, bez
+  czekania.
+- **Biblioteki filmów.** Folder założony jako biblioteka (Alt+B) mówi o każdym filmie i serialu,
+  czy jest na miejscu, do przeniesienia, do decyzji czy nierozpoznany. Bierze to z nazw na dysku,
+  plików NFO i, na życzenie, ze źródeł (TMDB, Wikidata, TVmaze, AniList). Porządkowanie (Alt+U)
+  pokazuje plan, wykonuje go krok po kroku przez log i cofa w całości. Filmy wklejone do biblioteki
+  wchodzą pod właściwymi nazwami, porównane z tym, co już jest. Karta pozycji (Alt+I), plakaty
+  (Alt+K), historia biblioteki (Alt+L), jej kosz, odciski filmów (bliźniaki, duplikaty, pliki
+  przeniesione poza twa).
+- **Biblioteki muzyki.** Albumy rozpoznawane po tagach, MusicBrainz i Cover Art Archive,
+  porządkowanie plik po pliku; karta albumu zapisuje tagi.
+- **Duże foldery.** Folder wczytuje się partiami; bibliotekę dziesięciu tysięcy filmów twa
+  rozpoznaje w kilka sekund, a przy kolejnym otwarciu czyta tylko to, co się zmieniło.
+- Polski i angielski, skórki, własne skróty, układ zapamiętany między uruchomieniami.
+
+## Skąd wziąć
+
+Paczki wydania (na stronie wydań):
+
+- `twa-<wersja>-windows-x86_64-setup.exe`: instalator dla jednej osoby, bez praw administratora
+  (do `%LOCALAPPDATA%\Programs\twa`, z wpisem w menu Start i deinstalatorem);
+- `twa-<wersja>-windows-x86_64.zip`: te same pliki do rozpakowania w dowolnym miejscu;
+- `twa-<wersja>-linux-x86_64.tar.gz`: `bin`, `share` i dokumenty, do rozpakowania w `~/.local`
+  albo `/usr/local`;
+- `twa-<wersja>-x86_64.AppImage`: jeden plik do uruchomienia na Linuksie (korzysta z systemowego
+  OpenSSL 3);
+- `SHA256SUMS`: `sha256sum -c SHA256SUMS` je sprawdza.
+
+Paczki dla Linuksa potrzebują od systemu jego biblioteki C (glibc 2.38 lub nowszej) i OpenSSL 3,
+które mają Ubuntu 24.04, Debian 13 i Fedora 39 oraz nowsze; biblioteka C++ jest w środku.
+
+twa działa w terminalu (na Windows w Windows Terminal albo w konsoli, gdzie indziej w dowolnym
+terminalu): uruchamiasz go poleceniem `twa`. Otwiera się tam, gdzie go zostawiono, albo w folderze,
+który wskazują opcje.
+
+## Bezpieczeństwo
+
+- twa nie przechowuje haseł. Hasła udziałów i klucz TMDB trafiają do magazynu systemu (Menedżer
+  poświadczeń, Pęk kluczy, Secret Service) albo nie są zapamiętywane wcale.
+- To, co by tę ochronę osłabiało (własne skróty kryptograficzne, plik sekretów, loginy zapamiętane
+  przez Windows), istnieje w tal tylko za przełącznikami, które są wyłączone; wydania z którymkolwiek
+  włączonym nie da się zbudować.
+- twa niczego nie zmienia w bibliotece bez planu, który najpierw widzisz, a każdy plan można cofnąć.
+
+## Budowa
+
+twa buduje się CMake 3.21 lub nowszym i kompilatorem C++20 (MSVC 2022, GCC 13, Clang 17). talcite
+jest podmodułem gita (`external/talcite`), przypiętym do commitu, z którym twa sprawdzono.
+
+```
+git clone --recursive https://github.com/hv6erT/twa
+cd twa
+scripts/build.sh --tests                       # Linux: budowa i próby
+scripts/build.sh --package --pdfium            # Linux: tarball (i --appimage NARZĘDZIE RUNTIME)
+scripts/build.sh --windows --package --pdfium  # Windows z Linuksa: zip i instalator
+scripts\build.cmd tests package pdfium         # na samym Windows
+```
+
+`scripts/build.sh --help` i `scripts\build.cmd help` opisują wszystkie opcje. Instalator wymaga
+makensis (NSIS 3), AppImage — appimagetool i runtime AppImage (`runtime-x86_64` z
+AppImage/type2-runtime), podane skryptowi, żeby podczas budowy nic nie było pobierane. Wersja, którą
+podaje twa, to wersja projektu na jego tagu (`1.0.0` na `v1.0.0`), a poza nim z commitem, z którego
+zbudowano (`1.0.0+1f1d6dc`). Lista kroków wydania jest w [docs/RELEASE.md](docs/RELEASE.md).
+
+## Licencja
+
+twa: GNU General Public License w wersji 3 lub późniejszej (`LICENSE`). tal, PDFium i to, z czego
+PDFium się składa, mają własne licencje (`licences/`), w całości w Pomoc → O programie.
+
+Dane o filmach: TMDB (ten program korzysta z API TMDB, ale nie jest przez TMDB popierany ani
+certyfikowany), Wikidata (CC0), TVmaze (CC BY-SA 4.0), AniList. Dane o muzyce: MusicBrainz (CC0),
+Cover Art Archive.
+
+Współtworzone przez Claude AI (Anthropic).

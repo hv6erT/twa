@@ -77,9 +77,10 @@ std::size_t row_of(const AboutCard& card, const std::string& text) {
 
 // Help → About opens the card in the active pane, the focus in its lines: the name and version, the
 // licence, what twa is built of, the sources of the data of films with the logo of TMDB and the
-// words it asks for, and this copy. Enter on a licence opens its whole text in a card of its own,
-// twa's and tal's; Ctrl+C puts this copy on the clipboard (its version, system and settings) and
-// says so, or says that it did not go. About again picks the card there is.
+// words it asks for, those of the data of music, and this copy. Enter on a licence opens its whole
+// text in a card of its own, twa's and tal's; Ctrl+C puts this copy on the clipboard (its version,
+// system and settings) and says so, or says that it did not go. About again picks the card there
+// is.
 TRIAL("About: a card of the program, its licences whole, this copy copied") {
     Desk desk;
     Scene scene{{.screen = {120, 34}}};
@@ -96,6 +97,10 @@ TRIAL("About: a card of the program, its licences whole, this copy copied") {
     OUGHT(scene.where(twa::said::about_card::version(TWA_VERSION)).has_value());
     OUGHT(scene.where(twa::said::about_card::tmdb_notice()).has_value());
     OUGHT(scene.where(twa::said::about_card::hint()).has_value());
+    OUGHT(row_of(*card, twa::said::about_card::music()) < card->lines().size());
+    OUGHT(row_of(*card, twa::said::about_card::musicbrainz()) == row_of(*card, twa::said::about_card::music()) + 1);
+    OUGHT(row_of(*card, twa::said::about_card::coverart()) < card->lines().size());
+    OUGHT(row_of(*card, twa::said::about_card::coverart()) == row_of(*card, twa::said::about_card::music()) + 2);
 
     const auto view = [&shown]() -> twa::AboutView& { return dynamic_cast<twa::AboutView&>(*shown.screen->workspace().active()->view()); };
 

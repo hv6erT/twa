@@ -135,6 +135,7 @@ TRIAL("Scaling: ten thousand films, the first rows before the rest, seen once") 
     desk.slow->rest_held = false;
     desk.slow->release();
     UNTIL(desk.loop, !card->listing_more() && card->count() == std::size_t{many + 1});
+    SAME(card->names().size(), std::size_t{many + 2});
     recognized(desk, *card);
     QUIETED(desk.loop);
 
@@ -196,8 +197,10 @@ TRIAL("Scaling: ten thousand films, the first rows before the rest, seen once") 
 }
 
 // A folder listed in portions held after the first, stopped there: the first entries stay shown,
-// the row of state says the list is short, and nothing is recognized of a list known to be short.
-TRIAL("Scaling: a listing stopped past its first portion says the list is short") {
+// the row of state says the list is short, and nothing is recognized of a list known to be short;
+// nor of one the server broke off past its first portion, which says why. Portions coming faster
+// than they are shown are shown at the end, all of them.
+TRIAL("Scaling: a listing stopped or broken past its first portion says the list is short") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
     tal::Document document{scene.time()};
@@ -224,6 +227,29 @@ TRIAL("Scaling: a listing stopped past its first portion says the list is short"
     QUIETED(desk.loop);
 
     SAME(card->count(), std::size_t{10});
+    OUGHT(card->recognition() == nullptr);
+
+    desk.folder("/Inne");
+
+    for (int at = 0; at < 30; ++at) desk.file("/Inne/" + std::to_string(at) + ".txt", "t");
+
+    tal::Document whole{scene.time()};
+    const auto quick = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{files}, Path{"/Inne"});
+
+    (void)whole.children().add(quick->viewed());
+    scene.show(whole);
+    UNTIL(desk.loop, !quick->reading() && !quick->listing_more());
+    settled(desk, scene);
+
+    SAME(quick->names().size(), std::size_t{31});
+
+    desk.slow->rest_broken = true;
+    card->refresh();
+    UNTIL(desk.loop, !card->reading() && !card->listing_more());
+    settled(desk, scene);
+
+    SAME(card->count(), std::size_t{10});
+    OUGHT(card->trouble().find("/Filmy") != std::string::npos && card->trouble() != twa::said::folder::short_list("/Filmy"));
     OUGHT(card->recognition() == nullptr);
 }
 
@@ -263,7 +289,8 @@ TRIAL("Scaling: as many read at once as the options say, more on the network") {
     SAME(second->recognition()->all(), card->recognition()->all());
 }
 
-// What the disk said of an entry, kept and read back whole; seen.json of another kind of library
+// What the disk said of an entry, kept and read back whole, good only while the entry has the same
+// time of change and size; seen.json of another kind of library
 // or another server, or not one at all, gives nothing; two twa writing it keep each other's.
 TRIAL("Scaling: what is seen is kept whole, merged, and of its own library only") {
     Desk desk;
@@ -311,6 +338,12 @@ TRIAL("Scaling: what is seen is kept whole, merged, and of its own library only"
     later.modified = 43;
 
     OUGHT(three.of(later) == nullptr);
+
+    twa::Glimpse bigger = glimpse;
+
+    bigger.size = 1;
+
+    OUGHT(three.of(bigger) == nullptr);
 
     twa::Library plex;
 

@@ -8,5 +8,5 @@ Comment[pl]=Pliki i biblioteki multimediów w terminalu
 Exec=twa %F
 Icon=twa
 Terminal=true
-Categories=Utility;FileManager;ConsoleOnly;
+Categories=Utility;System;FileTools;FileManager;ConsoleOnly;
 Keywords=files;library;films;music;
