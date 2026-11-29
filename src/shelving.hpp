@@ -19,6 +19,7 @@
 
 #include "inquiry.hpp"
 #include "library.hpp"
+#include "music.hpp"
 #include "nfo.hpp"
 
 namespace twa {
@@ -40,6 +41,10 @@ struct Recognized {
     bool edition = false;
     std::vector<Identity> known{};
     std::optional<Consulted> consulted{};
+    std::vector<std::pair<std::string, std::string>> inside{};
+    std::size_t albums = 0;
+    std::string artist{};
+    std::string format{};
 
     [[nodiscard]] bool askable() const;
 
@@ -65,6 +70,10 @@ struct Recognizing : tal::Event {};
 [[nodiscard]] std::string clock_of(std::chrono::seconds length);
 
 [[nodiscard]] Recognized settled(Recognized one, Consulted said, Server server);
+
+[[nodiscard]] tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal::Path folder, int now);
+
+[[nodiscard]] tal::Task<Recognized> album_recognized(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Track> tracks, int now);
 
 class Recognition {
 public:
@@ -120,6 +129,8 @@ private:
     [[nodiscard]] tal::Task<Recognized> examined(tal::fs::Entry one);
 
     [[nodiscard]] tal::Task<Recognized> foldered(tal::Path folder);
+
+    [[nodiscard]] tal::Task<Recognized> sounded(tal::fs::Entry one);
 
     [[nodiscard]] tal::Task<void> described(Recognized& one, tal::Path video, std::vector<tal::Path> parts);
 

@@ -14,6 +14,7 @@
 #include "tal/secrets.hpp"
 #include "tal/task.hpp"
 
+#include "albums.hpp"
 #include "evidence.hpp"
 #include "web.hpp"
 
@@ -90,6 +91,8 @@ public:
 
     [[nodiscard]] virtual std::string_view id() const = 0;
 
+    [[nodiscard]] virtual bool music() const { return false; }
+
     [[nodiscard]] virtual tal::Task<std::vector<Candidate>> sought(Query asked) = 0;
 
     [[nodiscard]] virtual tal::Task<std::vector<Candidate>> identified(Form form, Identity known);
@@ -99,6 +102,10 @@ public:
     [[nodiscard]] virtual tal::Task<std::vector<Telecast>> telecasts(Identity known);
 
     [[nodiscard]] virtual tal::Task<std::vector<Poster>> posters(Form form, Identity known);
+
+    [[nodiscard]] virtual tal::Task<std::vector<AlbumRelease>> releases(AlbumAsked asked);
+
+    [[nodiscard]] virtual tal::Task<std::vector<Poster>> covers(Identity known);
 
 protected:
     [[nodiscard]] tal::Task<tal::json::Value> answered(Web& web, Pacer& pace, tal::net::Request one) const;
@@ -175,6 +182,44 @@ public:
     [[nodiscard]] std::string_view id() const override { return "anilist"; }
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
+
+private:
+    tal::Port<Web> web_;
+    Pacer pace_;
+};
+
+class MusicBrainzSource : public Source {
+public:
+    explicit MusicBrainzSource(tal::Port<Web> web = {});
+
+    [[nodiscard]] std::string_view id() const override { return "musicbrainz"; }
+
+    [[nodiscard]] bool music() const override { return true; }
+
+    [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
+
+    [[nodiscard]] tal::Task<std::vector<AlbumRelease>> releases(AlbumAsked asked) override;
+
+    [[nodiscard]] static std::string searched(const AlbumAsked& asked);
+
+private:
+    [[nodiscard]] tal::Task<std::optional<AlbumRelease>> looked_up(std::string id);
+
+    tal::Port<Web> web_;
+    Pacer pace_;
+};
+
+class CoverArtSource : public Source {
+public:
+    explicit CoverArtSource(tal::Port<Web> web = {});
+
+    [[nodiscard]] std::string_view id() const override { return "coverart"; }
+
+    [[nodiscard]] bool music() const override { return true; }
+
+    [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
+
+    [[nodiscard]] tal::Task<std::vector<Poster>> covers(Identity known) override;
 
 private:
     tal::Port<Web> web_;

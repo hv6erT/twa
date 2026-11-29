@@ -28,40 +28,16 @@
 #include "library.hpp"
 #include "operations.hpp"
 #include "shelving.hpp"
+#include "stepping.hpp"
 #include "view.hpp"
 
 namespace twa {
 
-struct TidyStep {
-    enum class Deed { make, move };
-
-    Deed deed = Deed::move;
-    tal::Path from{};
-    tal::Path to{};
-    bool doing = false;
-    bool done = false;
-
-    friend bool operator==(const TidyStep&, const TidyStep&) = default;
-};
-
-struct TidyLog {
-    std::chrono::system_clock::time_point when{};
-    std::vector<TidyStep> steps{};
-    std::string trouble{};
-
-    [[nodiscard]] std::size_t done() const;
-
-    [[nodiscard]] tal::json::Value saved() const;
-
-    [[nodiscard]] static std::optional<TidyLog> read(const tal::json::Value& record);
-
-    friend bool operator==(const TidyLog&, const TidyLog&) = default;
-};
-
 struct Tidied : tal::Event {
-    explicit Tidied(std::vector<Operation::Trace> made) : traces(std::move(made)) {}
+    explicit Tidied(std::vector<Operation::Trace> made, bool coming = false) : traces(std::move(made)), shelving(coming) {}
 
     std::vector<Operation::Trace> traces;
+    bool shelving;
 };
 
 struct TitleAsked : tal::Event {
@@ -70,19 +46,11 @@ struct TitleAsked : tal::Event {
     std::string name;
 };
 
-[[nodiscard]] tal::Path tidy_log(const tal::Path& root);
-
 [[nodiscard]] std::vector<TidyStep> planned(const tal::Path& root, const tal::Path& where, bool foldered, const Recognized& known);
 
 [[nodiscard]] std::vector<std::size_t> ranked(const Consulted& said);
 
 [[nodiscard]] std::string evidence_said(const Clues& clues, const Candidate& candidate, const Weighing& weighing);
-
-[[nodiscard]] tal::Task<std::optional<TidyLog>> pending_tidy(tal::Port<tal::fs::Files> files, tal::Path root);
-
-[[nodiscard]] tal::Task<std::vector<Operation::Trace>> carried_out(tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log);
-
-[[nodiscard]] tal::Task<void> taken_back(tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log);
 
 class TidyCard;
 
@@ -138,6 +106,8 @@ public:
 
     [[nodiscard]] const tal::Path& root() const { return root_; }
 
+    [[nodiscard]] const Library& library() const { return library_; }
+
     [[nodiscard]] bool recognizing() const;
 
     void settle(std::size_t item, Settling how);
@@ -185,6 +155,7 @@ public:
     void undo();
 
 private:
+    void renamed_album(Item& item, const std::string& given);
     [[nodiscard]] tal::Task<void> running();
 
     [[nodiscard]] tal::Task<void> undoing();

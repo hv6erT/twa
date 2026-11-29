@@ -69,6 +69,8 @@ struct Judged {
 
 [[nodiscard]] std::string normalized(std::string_view title);
 
+[[nodiscard]] double likeness(std::string_view one, std::string_view other);
+
 [[nodiscard]] std::optional<int> part_of(std::string_view normalized_title);
 
 [[nodiscard]] int this_year(const tal::Port<tal::Clock>& clock);

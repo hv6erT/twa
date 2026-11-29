@@ -424,4 +424,21 @@ tal::Task<std::vector<std::string>> Slow::shares(tal::fs::Share server) {
     co_return made;
 }
 
+// An MP3 of an ID3v2.4 tag holding the text `frames` (UTF-8), each size in seven bits a byte, then
+// bytes standing for the sound.
+std::string mp3(const std::vector<std::pair<std::string, std::string>>& frames) {
+    const auto synchsafe = [](std::size_t size) {
+        std::string made(4, '\0');
+
+        for (std::size_t at = 0; at < 4; ++at) made[3 - at] = static_cast<char>((size >> (7 * at)) & 0x7F);
+
+        return made;
+    };
+    std::string body;
+
+    for (const auto& [id, text] : frames) body += id + synchsafe(text.size() + 1) + std::string(2, '\0') + '\x03' + text;
+
+    return std::string{"ID3\x04\x00\x00", 6} + synchsafe(body.size()) + body + std::string(64, 'm');
+}
+
 }

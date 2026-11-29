@@ -94,6 +94,12 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
 
     if (certain_) lines_.push_back(Line{Pick::certain, said::library::certain(), said::library::certain_hint()});
 
+    lines_.push_back(Line{std::nullopt, said::library::trash(), said::library::trash_hint()});
+    lines_.push_back(Line{Pick::trash7, said::library::days("7"), {}, true});
+    lines_.push_back(Line{Pick::trash30, said::library::days("30"), {}, true});
+    lines_.push_back(Line{Pick::trash90, said::library::days("90"), {}, true});
+    lines_.push_back(Line{Pick::trash_never, said::library::trash_never(), {}, true});
+
     std::vector<std::vector<tal::Entry>> made;
 
     for (const Line& one : lines_) {
@@ -126,6 +132,10 @@ bool LibraryChoices::picked(Pick one) const {
         case Pick::kodi: return library_.server == Server::kodi;
         case Pick::nfo: return library_.nfo;
         case Pick::certain: return library_.certain;
+        case Pick::trash7: return library_.trash_days == 7;
+        case Pick::trash30: return library_.trash_days == 30;
+        case Pick::trash90: return library_.trash_days == 90;
+        case Pick::trash_never: return library_.trash_days == 0;
     }
 
     return false;
@@ -145,6 +155,10 @@ void LibraryChoices::chosen(std::size_t row) {
         case Pick::kodi: made.server = Server::kodi; break;
         case Pick::nfo: made.nfo = !made.nfo; break;
         case Pick::certain: made.certain = !made.certain; break;
+        case Pick::trash7: made.trash_days = 7; break;
+        case Pick::trash30: made.trash_days = 30; break;
+        case Pick::trash90: made.trash_days = 90; break;
+        case Pick::trash_never: made.trash_days = 0; break;
     }
 
     show(made, holding_why_, server_why_);

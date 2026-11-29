@@ -9,7 +9,9 @@
 
 #include "tal/trouble.hpp"
 
+#include "album.hpp"
 #include "folder.hpp"
+#include "historycard.hpp"
 #include "journal.hpp"
 #include "layouts.hpp"
 #include "info.hpp"
@@ -48,6 +50,10 @@ std::shared_ptr<Card> card_of(const tal::json::Value& record, tal::Port<tal::fs:
     if (kind->string() == "preview") return PreviewCard::restored(std::move(files), record);
 
     if (kind->string() == "info") return InfoCard::restored(std::move(files), record);
+
+    if (kind->string() == "album") return AlbumCard::restored(std::move(files), record);
+
+    if (kind->string() == "history") return HistoryCard::restored(std::move(files), record);
 
     if (kind->string() == "queue") return QueueCard::restored(record);
 

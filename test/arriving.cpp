@@ -209,6 +209,7 @@ TRIAL("Arriving: releases compared from many factors") {
     SAME(twa::resolution_tier(release(720, 576, "mpeg2")), 0);
     SAME(twa::resolution_tier(Release{}), -1);
     SAME(twa::resolution_said(release(1280, 536, "h264")), std::string{"720p"});
+    SAME(twa::resolution_said(release(1800, 750, "h264")), std::string{"1080p"});
 
     const Comparison sharper = twa::compared(release(1920, 800, "h264"), release(1280, 536, "h264"), false, true);
 
@@ -232,6 +233,15 @@ TRIAL("Arriving: releases compared from many factors") {
 
     SAME(twa::compared(release(1920, 1080, "hevc"), release(1920, 1080, "h264"), false, false).better, std::vector<Merit>{Merit::codec});
     SAME(twa::compared(release(1920, 1080, "hevc"), release(1280, 720, "av1"), false, false).better, std::vector<Merit>{Merit::resolution});
+
+    const Comparison wider = twa::compared(release(1920, 1080, "hevc"), release(3840, 2160, "h264"), false, false);
+
+    SAME(wider.better, std::vector<Merit>{});
+    SAME(wider.worse, std::vector<Merit>{Merit::resolution});
+
+    const Comparison unmeasured = twa::compared(release(1920, 1080, "h264"), release(0, 0, "h264"), false, false);
+
+    OUGHT(std::find(unmeasured.better.begin(), unmeasured.better.end(), Merit::resolution) == unmeasured.better.end());
 
     Release richer = release(1920, 1080, "h264");
     Release poorer = release(1920, 1080, "h264");
@@ -276,8 +286,8 @@ TRIAL("Arriving: releases compared from many factors") {
 }
 
 // Two files hold the same bytes when their sizes and their samples (start, middle, end) agree; a
-// byte apart in a sample, another size or a file that is not there is not the same; a small file is
-// compared whole.
+// byte apart in a sample, another size (even of samples alike) or a file that is not there is not
+// the same; a small file is compared whole.
 TRIAL("Arriving: the same bytes told by samples") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
@@ -307,6 +317,33 @@ TRIAL("Arriving: the same bytes told by samples") {
     OUGHT(tal::wait(desk.loop, twa::same_bytes(files, Path{"/e.mkv"}, Path{"/g.mkv"})));
     OUGHT(!tal::wait(desk.loop, twa::same_bytes(files, Path{"/e.mkv"}, Path{"/a.mkv"})));
     OUGHT(!tal::wait(desk.loop, twa::same_bytes(files, Path{"/e.mkv"}, Path{"/none.mkv"})));
+
+    desk.file("/h.mkv", std::string(static_cast<std::size_t>(3 * twa::sample_bytes), 'x'));
+    desk.file("/i.mkv", std::string(static_cast<std::size_t>(5 * twa::sample_bytes), 'x'));
+
+    OUGHT(!tal::wait(desk.loop, twa::same_bytes(files, Path{"/h.mkv"}, Path{"/i.mkv"})));
+}
+
+// A film coming whose title is in the root of the library under another year is another film: no
+// clash; under its own year it is the one there.
+TRIAL("Arriving: a film of the same title and another year is no clash") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+
+    furnished(desk);
+    desk.file("/Filmy/Heat (1986).mkv", "old heat");
+
+    tal::fs::Entry coming = tal::wait(desk.loop, desk.memory->look(Path{"/Oczekujące/Heat [1080p].mkv"}));
+    twa::Recognized known{Standing::moving, {}, "Heat [1080p].mkv", "Heat (1995)/Heat (1995).mkv"};
+
+    known.name.title = "Heat";
+    known.name.year = 1995;
+
+    OUGHT(!tal::wait(desk.loop, twa::clash_of(files, Path{"/Filmy"}, coming, known, false, 2026)).has_value());
+
+    desk.file("/Filmy/Heat (1995).mkv", "heat");
+
+    OUGHT(tal::wait(desk.loop, twa::clash_of(files, Path{"/Filmy"}, coming, known, false, 2026)).has_value());
 }
 
 // Films cut and pasted into the library: a plan of their coming in instead of a move, the certain
@@ -431,12 +468,32 @@ TRIAL("Arriving: copied in, a title given, a plain copy one key away") {
 
     SAME(shown.screen->workspace().cards().size(), cards);
     OUGHT(on_disk(desk, "/Filmy/Alien (1979)/Solaris.1972.DVD/Solaris.1972.DVD.mkv"));
+
+    desk.file("/Oczekujące/VID_2024_wesele.mp4", "v");
+    shown.screen->workspace().activate(*shown.screen->workspace().panes()[0]);
+    shown.settled();
+    shown.pasted({"VID_2024_wesele.mp4"}, false);
+
+    TidyCard* snapshot = shown.plan();
+
+    OUGHT(snapshot != nullptr);
+
+    if (snapshot == nullptr) return;
+
+    const bool before = shown.item("VID_2024_wesele.mp4").chosen;
+
+    SAME(shown.item("VID_2024_wesele.mp4").known.standing, Standing::unknown);
+
+    snapshot->toggle(shown.index("VID_2024_wesele.mp4"));
+
+    SAME(shown.item("VID_2024_wesele.mp4").chosen, !before);
 }
 
 // A film coming in where it is already: compared, settled as proposed (two releases that cannot be
 // told apart both stay) or as chosen in its window; Replace puts the one there into the library's
-// trash and Ctrl+Z brings it back; Keep both names the second version; the same bytes moved in go
-// to the trash. A series there already gets only the episodes it misses.
+// trash and Ctrl+Z brings it back; Keep both names the second version; the same bytes copied in are
+// skipped, and not chosen, moved in they go to the trash. A series there already gets only the
+// episodes it misses.
 TRIAL("Arriving: a film or a series already there, settled in its window") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
@@ -506,6 +563,11 @@ TRIAL("Arriving: a film or a series already there, settled in its window") {
     SAME(text_at(desk, "/Filmy/Solaris (1972)/Solaris (1972).mkv"), std::string{"old"});
 
     desk.file("/Oczekujące/Alien.1979.mkv", "a");
+    shown.pasted({"Alien.1979.mkv"}, false);
+
+    SAME(shown.item("Alien.1979.mkv").clash->settling, Settling::skip);
+    OUGHT(!shown.item("Alien.1979.mkv").chosen);
+
     shown.pasted({"Alien.1979.mkv"}, true);
 
     OUGHT(shown.item("Alien.1979.mkv").clash.has_value() && shown.item("Alien.1979.mkv").clash->comparison.same);
@@ -543,8 +605,9 @@ TRIAL("Arriving: a film or a series already there, settled in its window") {
     OUGHT(on_disk(desk, "/Oczekujące/Poirot (1989)/Season 01/Poirot (1989) S01E01 - The Adventure of the Clapham Cook.mkv"));
 }
 
-// A coming in stopped half way, while the disk holds a move: what was done stays and is in the
-// journal, and Ctrl+Z takes back that much.
+// A coming in stopped half way, while the disk holds a step (the disk let on a step at a time
+// until the first film is in): what was done stays and is in the journal, and Ctrl+Z takes back
+// that much.
 TRIAL("Arriving: stopped half way, what was done is in the journal") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
@@ -563,9 +626,11 @@ TRIAL("Arriving: stopped half way, what was done is in the journal") {
 
     OUGHT(desk.slow->stalled() > 0);
 
-    desk.slow->thaw();
-    desk.slow->freeze();
-    shown.settled();
+    for (int turns = 0; turns < 40 && !on_disk(desk, "/Filmy/Diuna (2021)/Diuna (2021).mkv"); ++turns) {
+        desk.slow->thaw();
+        desk.slow->freeze();
+        shown.settled();
+    }
 
     const std::shared_ptr<twa::Operation> going = shown.screen->operations().all().back();
 
@@ -584,4 +649,110 @@ TRIAL("Arriving: stopped half way, what was done is in the journal") {
 
     OUGHT(on_disk(desk, "/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv"));
     OUGHT(!on_disk(desk, "/Filmy/Diuna (2021)"));
+}
+
+namespace {
+
+// A coming in of Diuna into /Filmy of `desk`, moved, through `files`: its folder made, the film
+// and its subtitles placed under their names.
+twa::Operation::Shelving diuna_coming(Desk& desk, const tal::Port<tal::fs::Files>& files) {
+    twa::Operation::Shelving made;
+
+    made.before.push_back(twa::Operation::Trace{twa::Operation::Deed::made, {}, Path{"/Filmy/Diuna (2021)"}, {}, {}, {}});
+    made.placings.push_back(twa::Operation::Placing{tal::wait(desk.loop, files->look(Path{"/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv"})), Path{"/Filmy/Diuna (2021)/Diuna (2021).mkv"}});
+    made.placings.push_back(twa::Operation::Placing{tal::wait(desk.loop, files->look(Path{"/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt"})), Path{"/Filmy/Diuna (2021)/Diuna (2021).pl.srt"}});
+    made.library = "Filmy";
+    made.root = Path{"/Filmy"};
+
+    return made;
+}
+
+// Starts the coming in of Diuna on a queue over the slow disk of `desk` and cuts it short, as a
+// power cut would, once the film is in: the disk let on a step at a time, then the queue gone with
+// the subtitles still to come.
+void cut_short(Desk& desk) {
+    const tal::Port<tal::fs::Files> files{desk.slow};
+    auto queue = std::make_shared<twa::Operations>();
+
+    desk.slow->freeze();
+    (void)queue->shelve(twa::Operation::Kind::move, files, diuna_coming(desk, files));
+
+    for (int turns = 0; turns < 40 && !on_disk(desk, "/Filmy/Diuna (2021)/Diuna (2021).mkv"); ++turns) {
+        desk.slow->thaw();
+        desk.slow->freeze();
+        QUIETED(desk.loop);
+    }
+
+    queue.reset();
+    desk.slow->thaw();
+    QUIETED(desk.loop);
+}
+
+}
+
+// A coming in into a library keeps a log of its steps there: cut short, the log says how far it
+// went; the folder card of the library says it stopped, "Finish" carries in the rest and the
+// journal gets it, the log gone; cut short again, "Undo" takes back what was done. A coming in
+// that ends leaves no log.
+TRIAL("Arriving: cut short, finished or taken back from the library") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+    const tal::Port<tal::fs::Files> files{desk.memory};
+
+    furnished(desk);
+    cut_short(desk);
+
+    const std::optional<twa::TidyLog> log = tal::wait(desk.loop, twa::pending_tidy(files, Path{"/Filmy"}));
+
+    OUGHT(log.has_value() && log->shelving);
+
+    if (!log) return;
+
+    SAME(log->steps.size(), std::size_t{3});
+    OUGHT(log->steps[1].done || log->steps[1].doing);
+    OUGHT(!log->steps[2].done);
+
+    Shown shown{desk, scene, files};
+
+    OUGHT(shown.folder(2).interrupted() != nullptr && shown.folder(2).interrupted()->shelving);
+    OUGHT(scene.where(twa::said::incoming::interrupted(tal::text::date(log->when, tal::text::Style::stamp), std::to_string(log->done()), "3", log->trouble).substr(0, 24)).has_value());
+    OUGHT(scene.where(twa::said::tidy::finish(std::to_string(3 - log->done()))).has_value());
+
+    scene.click(*scene.where(twa::said::tidy::finish(std::to_string(3 - log->done()))));
+    shown.settled();
+
+    OUGHT(on_disk(desk, "/Filmy/Diuna (2021)/Diuna (2021).pl.srt"));
+    OUGHT(!on_disk(desk, "/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt"));
+    OUGHT(!tal::wait(desk.loop, twa::pending_tidy(files, Path{"/Filmy"})).has_value());
+    SAME(std::string{twa::act_name(shown.screen->journal().records().back().act)}, std::string{"shelve"});
+
+    tal::wait(desk.loop, files->move(Path{"/Filmy/Diuna (2021)/Diuna (2021).mkv"}, Path{"/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv"}));
+    tal::wait(desk.loop, files->move(Path{"/Filmy/Diuna (2021)/Diuna (2021).pl.srt"}, Path{"/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt"}));
+    desk.gone("/Filmy/Diuna (2021)");
+    cut_short(desk);
+    shown.folder(2).refresh();
+    shown.settled();
+    scene.wait(1s);
+
+    const std::optional<twa::TidyLog> again = tal::wait(desk.loop, twa::pending_tidy(files, Path{"/Filmy"}));
+
+    OUGHT(again.has_value());
+
+    if (!again) return;
+
+    scene.click(*scene.where(twa::said::tidy::take_back(std::to_string(again->done()))));
+    shown.settled();
+
+    OUGHT(on_disk(desk, "/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv"));
+    OUGHT(!on_disk(desk, "/Filmy/Diuna (2021)"));
+    OUGHT(!tal::wait(desk.loop, twa::pending_tidy(files, Path{"/Filmy"})).has_value());
+
+    const tal::Port<tal::fs::Files> through{desk.memory};
+    auto queue = std::make_shared<twa::Operations>();
+
+    (void)queue->shelve(twa::Operation::Kind::move, through, diuna_coming(desk, through));
+    QUIETED(desk.loop);
+
+    OUGHT(on_disk(desk, "/Filmy/Diuna (2021)/Diuna (2021).pl.srt"));
+    OUGHT(!tal::wait(desk.loop, twa::pending_tidy(files, Path{"/Filmy"})).has_value());
 }

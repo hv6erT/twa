@@ -11,6 +11,8 @@
 #include "tal/document.hpp"
 #include "tal/layout.hpp"
 
+#include "album.hpp"
+#include "historycard.hpp"
 #include "arrangement.hpp"
 #include "folder.hpp"
 #include "following.hpp"
@@ -351,7 +353,12 @@ void Workspace::lay(std::string_view layout, std::optional<std::size_t> chosen) 
 
     if (!stays && taking != nullptr && showing != nullptr) taking->show(*showing);
 
-    activate(stays || taking == nullptr ? *was : *taking);
+    Pane* lit = stays || taking == nullptr ? was : taking;
+
+    if (lit == nullptr && !panes().empty()) lit = panes().front();
+
+    if (lit != nullptr) activate(*lit);
+
     arrowed();
 }
 
@@ -651,7 +658,8 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 // `PropertyAsked`, `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `CardAsked`
 // and `OpenAsked` of the workspace), and tidyings done, titles, logins and places forgotten asked
 // for, what items ask for and what goes to the journal (`Tidied`, `TitleAsked`, `LoginAsked`,
-// `PlaceForgetAsked`, `ItemAsked`, `Journaled`, `ShelveAsked`, `ClashAsked`, `PlainAsked`).
+// `PlaceForgetAsked`, `ItemAsked`, `Journaled`, `ShelveAsked`, `ClashAsked`, `PlainAsked`,
+// `CoverAsked`, `RevertAsked`).
 void Workspace::heard(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -746,8 +754,18 @@ void Workspace::heard(Pane& pane) {
 
         notified(told_on);
     }));
+    hooks.add(pane.on<CoverAsked>([this](CoverAsked& what) {
+        CoverAsked told_on{what.card};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<RevertAsked>([this](RevertAsked& what) {
+        RevertAsked told_on{what.card, what.numbers};
+
+        notified(told_on);
+    }));
     hooks.add(pane.on<Tidied>([this](Tidied& what) {
-        Tidied told_on{what.traces};
+        Tidied told_on{what.traces, what.shelving};
 
         notified(told_on);
     }));

@@ -93,8 +93,59 @@ PhotoMeta photo_of(const tal::json::Value& one) {
     return made;
 }
 
+// The names the journal keeps the tags of sound by, with their place in an edit: the texts, then
+// the numbers.
+constexpr std::array<std::pair<std::string_view, std::optional<std::string> tal::meta::Edit::*>, 10> tag_texts{{
+    {"title", &tal::meta::Edit::title},
+    {"artist", &tal::meta::Edit::artist},
+    {"album_artist", &tal::meta::Edit::album_artist},
+    {"album", &tal::meta::Edit::album},
+    {"date", &tal::meta::Edit::date},
+    {"genre", &tal::meta::Edit::genre},
+    {"recording_id", &tal::meta::Edit::recording_id},
+    {"release_id", &tal::meta::Edit::release_id},
+    {"release_group_id", &tal::meta::Edit::release_group_id},
+    {"album_artist_id", &tal::meta::Edit::album_artist_id},
+}};
+constexpr std::array<std::pair<std::string_view, std::optional<std::uint32_t> tal::meta::Edit::*>, 4> tag_numbers{{
+    {"track", &tal::meta::Edit::track},
+    {"tracks", &tal::meta::Edit::tracks},
+    {"disc", &tal::meta::Edit::disc},
+    {"discs", &tal::meta::Edit::discs},
+}};
+
+// The tags of sound of `one` as the file keeps them, each one held by its name (`tag_texts`,
+// `tag_numbers`), an empty text or a nought for one taken away.
+tal::json::Value written_tags(const tal::meta::Edit& one) {
+    tal::json::Value made = tal::json::Value::object();
+
+    for (const auto& [name, field] : tag_texts)
+        if (one.*field) made.put(std::string{name}, *(one.*field));
+
+    for (const auto& [name, field] : tag_numbers)
+        if (one.*field) made.put(std::string{name}, static_cast<std::int64_t>(*(one.*field)));
+
+    return made;
+}
+
+// The tags of sound read from their form in the file; what is missing or of another kind is not
+// held.
+tal::meta::Edit tags_of(const tal::json::Value& one) {
+    tal::meta::Edit made;
+
+    for (const auto& [name, field] : tag_texts)
+        if (const tal::json::Value* found = one.find(name); found != nullptr && found->kind() == tal::json::Kind::string) made.*field = found->string();
+
+    for (const auto& [name, field] : tag_numbers)
+        if (const tal::json::Value* found = one.find(name); found != nullptr && found->kind() == tal::json::Kind::integer && found->integer() >= 0 && found->integer() <= 0xFFFFFFFF)
+            made.*field = static_cast<std::uint32_t>(found->integer());
+
+    return made;
+}
+
 // Properties as the file keeps them: the attributes, the day of change in nanoseconds (so that an
-// undo gives it back whole), the rights and the fields of a photo, each only when it is held.
+// undo gives it back whole), the rights, the fields of a photo and the tags of sound, each only
+// when it is held.
 tal::json::Value written_alteration(const Alteration& one) {
     tal::json::Value made = tal::json::Value::object();
 
@@ -113,6 +164,8 @@ tal::json::Value written_alteration(const Alteration& one) {
     if (one.rights) made.put("rights", static_cast<std::int64_t>(*one.rights));
 
     if (one.photo) made.put("photo", written_photo(*one.photo));
+
+    if (one.tags) made.put("tags", written_tags(*one.tags));
 
     return made;
 }
@@ -140,6 +193,8 @@ Alteration alteration_of(const tal::json::Value* one) {
         made.rights = static_cast<std::uint16_t>(rights->integer());
 
     if (const tal::json::Value* photo = one->find("photo"); photo != nullptr && photo->kind() == tal::json::Kind::object) made.photo = photo_of(*photo);
+
+    if (const tal::json::Value* tags = one->find("tags"); tags != nullptr && tags->kind() == tal::json::Kind::object) made.tags = tags_of(*tags);
 
     return made;
 }
@@ -235,6 +290,32 @@ std::vector<Operation::Trace> traces_at(const std::vector<Journal::Step>& steps,
 }
 
 }
+
+// The name of `act` as the files keep it.
+std::string_view act_name(Journal::Act act) { return act_names[static_cast<std::size_t>(act)]; }
+
+// The act of the name `name`, or none.
+std::optional<Journal::Act> act_named(std::string_view name) {
+    const std::optional<std::size_t> at = place_of(act_names, name);
+
+    return at ? std::optional<Journal::Act>{static_cast<Journal::Act>(*at)} : std::nullopt;
+}
+
+// The name of `deed` as the files keep it.
+std::string_view deed_name(Operation::Deed deed) { return deed_names[static_cast<std::size_t>(deed)]; }
+
+// The deed of the name `name`, or none.
+std::optional<Operation::Deed> deed_named(std::string_view name) {
+    const std::optional<std::size_t> at = place_of(deed_names, name);
+
+    return at ? std::optional<Operation::Deed>{static_cast<Operation::Deed>(*at)} : std::nullopt;
+}
+
+// Properties altered as the files keep them (`written_alteration`).
+tal::json::Value alteration_saved(const Alteration& one) { return written_alteration(one); }
+
+// Properties altered read from their form in the files (`alteration_of`).
+Alteration alteration_read(const tal::json::Value* one) { return alteration_of(one); }
 
 // An empty journal of at most `most` records, the oldest going first. It tells `Changes` whenever
 // its records change.
@@ -498,13 +579,14 @@ void Journal::heard() {
 }
 
 // The undo or redo `one` ended: the steps it replayed are undone, or done again (a step thrown into
-// the trash again keeps where the trash keeps it now).
+// the trash again keeps where the trash keeps it now); `Replayed` tells which.
 void Journal::settled(const Operation& one, const Running& running) {
     Record* record = found(running.id);
 
     if (record == nullptr) return;
 
     const bool undoing = one.kind() == Operation::Kind::undo;
+    std::vector<Operation::Trace> traces;
 
     for (const std::size_t replayed : one.replayed()) {
         Step& step = record->steps.at(running.at.at(replayed));
@@ -512,9 +594,18 @@ void Journal::settled(const Operation& one, const Running& running) {
         step.undone = undoing;
 
         if (!undoing) step.trace.kept = one.steps().at(replayed).kept;
+
+        traces.push_back(step.trace);
     }
 
     changed();
+
+    if (traces.empty()) return;
+
+    const Record told_of = *record;
+    Replayed made{told_of, undoing, std::move(traces)};
+
+    bell_.ring(made);
 }
 
 // Whether anything of the record was undone: a step, or the place it forgot, kept again.
@@ -535,7 +626,7 @@ void Journal::forgot(std::string address) {
 }
 
 // Adds `made` as the newest record, now: what was undone before it can no longer be redone
-// (`dropped`), and the oldest records go past the most kept.
+// (`dropped`), and the oldest records go past the most kept; then tells `Noted`.
 void Journal::added(Record made) {
     for (Record& one : records_)
         if (one.undone_any()) one.dropped = true;
@@ -544,9 +635,15 @@ void Journal::added(Record made) {
     made.when = std::chrono::system_clock::now();
     records_.push_back(std::move(made));
 
+    const Record told_of = records_.back();
+
     if (records_.size() > most_) records_.erase(records_.begin(), records_.end() - static_cast<std::ptrdiff_t>(most_));
 
     changed();
+
+    Noted noted{told_of};
+
+    bell_.ring(noted);
 }
 
 // Keeps at most `many` records (at least one) from now on; the oldest beyond go at once.

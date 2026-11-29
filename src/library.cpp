@@ -160,6 +160,7 @@ std::string written(const Library& one) {
     made.put("server", tal::json::Value{std::string{server_word(one.server)}});
     made.put("nfo", tal::json::Value{one.nfo});
     made.put("certain", tal::json::Value{one.certain});
+    made.put("trash_days", tal::json::Value{static_cast<std::int64_t>(one.trash_days)});
 
     return tal::json::written(made, true) + "\n";
 }
@@ -216,6 +217,12 @@ Shelf read_shelf(std::string_view text) {
     if (certain == nullptr) return wrong("certain", document.find("certain"));
 
     made.library = Library{holding->first, served->first, nfo->boolean(), certain->boolean()};
+
+    if (const tal::json::Value* days = document.find("trash_days")) {
+        if (days->kind() != tal::json::Kind::integer || days->integer() < 0 || days->integer() > 3650) return wrong("trash_days", days);
+
+        made.library.trash_days = static_cast<int>(days->integer());
+    }
 
     return made;
 }
@@ -407,12 +414,47 @@ Named named(const tal::Path& file, int now) {
     return made;
 }
 
+// `text` as a part of a name of a file on every system and share: a colon after a word as " -"
+// ("Mission: Impossible" as "Mission - Impossible"), the other colons and the slashes as "-",
+// what Windows refuses (? * " < > | and control characters) left out, the spaces and the dots at
+// the ends taken away.
+std::string file_safe(std::string_view text) {
+    std::string made;
+
+    for (std::size_t at = 0; at < text.size(); ++at) {
+        const char one = text[at];
+        const auto code = static_cast<unsigned char>(one);
+
+        if (one == ':' && at + 1 < text.size() && text[at + 1] == ' ' && !made.empty() && made.back() != ' ') made += " -";
+        else if (one == ':' || one == '/' || one == '\\') made += '-';
+        else if (code < 32 || std::string_view{"?*\"<>|"}.find(one) != std::string_view::npos) continue;
+        else made += one;
+    }
+
+    std::string squeezed;
+
+    for (const char one : made)
+        if (!(one == ' ' && !squeezed.empty() && squeezed.back() == ' ')) squeezed += one;
+
+    while (!squeezed.empty() && (squeezed.back() == ' ' || squeezed.back() == '.')) squeezed.pop_back();
+
+    while (!squeezed.empty() && squeezed.front() == ' ') squeezed.erase(squeezed.begin());
+
+    return squeezed;
+}
+
 // Where the film or episode `name` goes under the root of a library for `server`, with the ending
 // `extension`: "Title (Year)/Title (Year).mkv" for a film on every server; an episode in its series
 // folder (the years it ran on Jellyfin, the year it began elsewhere), its season folder ("Season
 // 01", season 0 "Specials" on Kodi and "Season 00" elsewhere), as "Title S01E05 - Episode.mkv"; a
-// part after the name as " - part1", which every server stacks.
-std::string placed(const Named& name, Server server, std::string_view extension) {
+// part after the name as " - part1", which every server stacks. The titles are made safe for
+// every system first (`file_safe`): a title of a source may hold a colon or a slash.
+std::string placed(const Named& given, Server server, std::string_view extension) {
+    Named name = given;
+
+    name.title = file_safe(name.title);
+    name.episode_title = file_safe(name.episode_title);
+
     const std::string ending = (name.part ? " - part" + std::to_string(*name.part) : std::string{}) + (extension.empty() ? std::string{} : "." + std::string{extension});
 
     if (!name.season || !name.episode) {

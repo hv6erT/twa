@@ -410,9 +410,10 @@ std::string version_label(const Clash& clash, std::string_view stem) {
 // coming and in both counted (both stay, the missing ones added); for a film, the file of its
 // target, else the film in the folder of its target, else a film of the same title and year in
 // the root, compared (`compared`, the bytes `same_bytes`), settled as the comparison proposes.
-// None where nothing is there, and for what is not recognized.
+// None where nothing is there, for what is not recognized, and for music, whose files there
+// already stay (`album_shelved`).
 tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, Recognized known, bool moving, int now) {
-    if (known.standing == Standing::unknown || known.standing == Standing::waiting || known.target.empty()) co_return std::nullopt;
+    if (known.standing == Standing::unknown || known.standing == Standing::waiting || known.target.empty() || !known.inside.empty()) co_return std::nullopt;
 
     const std::vector<std::string> parts = parts_of(known.target);
     const bool folder = folder_like(entry);
@@ -498,6 +499,51 @@ tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::P
     co_return made;
 }
 
+// The steps in `made` that carry `one`, an album (or the albums of an artist) coming, file by file
+// into the library at `root` where its pairs (`inside`) want it: the folders made, every file not
+// there already placed (an album meeting itself only adds what is missing), the folders it leaves
+// taken away after a move, the deepest first. The pairs are under the folder the entry was
+// recognized in, which its place `now` there tells, or whole paths for an entry outside it.
+tal::Task<void> album_shelved(tal::Port<tal::fs::Files> files, tal::Path root, const Arrival& one, bool moving, Operation::Shelving& made, std::set<std::string>& noted) {
+    tal::Path from_root = one.entry.where;
+
+    for (std::size_t at = 0; at < parts_of(one.known.now).size(); ++at) from_root = from_root.parent();
+
+    std::vector<tal::Path> left;
+
+    for (const auto& [from, to] : one.known.inside) {
+        const tal::Path whole{from};
+        const tal::Path source = whole.absolute() ? whole : joined_under(from_root, from);
+        const tal::Path target = joined_under(root, to);
+        const bool standing = co_await there(files, target);
+
+        if (standing) continue;
+
+        co_await founded_down(files, root, target.parent(), made.before, noted);
+
+        tal::fs::Entry entry;
+
+        entry.where = source;
+        entry.type = tal::fs::Type::file;
+
+        try {
+            entry = co_await files->look(source);
+        } catch (const tal::Trouble&) {
+        }
+
+        made.placings.push_back(Operation::Placing{entry, target});
+
+        for (tal::Path up = source.parent(); moving && (up.same(one.entry.where) || up.within(one.entry.where)); up = up.parent()) {
+            if (std::find_if(left.begin(), left.end(), [&up](const tal::Path& held) { return held.same(up); }) == left.end()) left.push_back(up);
+
+            if (up.same(one.entry.where)) break;
+        }
+    }
+
+    std::sort(left.begin(), left.end(), [](const tal::Path& a, const tal::Path& b) { return a.text().size() > b.text().size(); });
+    made.emptied.insert(made.emptied.end(), left.begin(), left.end());
+}
+
 // The steps that carry `arrivals` into the library at `root` (of `library`), copied or moved
 // (`kind`), as the queue takes them (`Operation::Shelving`): the folders of the targets made; a
 // film the one coming replaces put aside into the library's trash with the files of its name; one
@@ -514,6 +560,7 @@ tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal:
     const bool moving = kind == Operation::Kind::move;
 
     made.library = std::string{root.name()};
+    made.root = root;
 
     for (const Arrival& one : arrivals) {
         const Settling settling = one.clash ? one.clash->settling : Settling::both;
@@ -529,6 +576,12 @@ tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal:
 
         if (one.known.target.empty() || one.known.standing == Standing::unknown) {
             made.placings.push_back(Operation::Placing{one.entry, root / one.entry.where.name()});
+
+            continue;
+        }
+
+        if (!one.known.inside.empty()) {
+            co_await album_shelved(files, root, one, moving, made, noted);
 
             continue;
         }

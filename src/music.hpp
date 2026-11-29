@@ -1,0 +1,49 @@
+#pragma once
+
+#include <chrono>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "tal/meta.hpp"
+#include "tal/path.hpp"
+
+#include "library.hpp"
+
+namespace twa {
+
+struct Track {
+    tal::Path where{};
+    std::string title{};
+    std::string artist{};
+    std::string album_artist{};
+    std::string album{};
+    std::optional<int> year{};
+    std::string date{};
+    std::optional<int> number{};
+    std::optional<int> numbers{};
+    std::optional<int> disc{};
+    std::optional<int> discs{};
+    std::optional<std::chrono::seconds> length{};
+    std::string release_id{};
+    std::string recording_id{};
+
+    [[nodiscard]] std::string credited() const { return album_artist.empty() ? artist : album_artist; }
+
+    friend bool operator==(const Track&, const Track&) = default;
+};
+
+inline constexpr std::string_view various_artists = "Various Artists";
+
+[[nodiscard]] Track track_of(const tal::Path& where, const tal::meta::Description& told, int now);
+
+[[nodiscard]] std::optional<int> year_said(std::string_view date, int now);
+
+[[nodiscard]] std::pair<std::optional<int>, std::optional<int>> numbers_said(std::string_view text);
+
+[[nodiscard]] std::string album_folder(const std::string& artist, const std::string& album, std::optional<int> year);
+
+[[nodiscard]] std::string track_placed(const Track& track, bool many_discs, std::string_view extension);
+
+}

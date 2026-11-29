@@ -1,6 +1,8 @@
 #include "shelving.hpp"
 
 #include <algorithm>
+#include <map>
+#include <set>
 #include <utility>
 
 #include "tal/bytes.hpp"
@@ -21,13 +23,96 @@ constexpr std::size_t kept_every = 25;
 // Whether `one` is a folder or a link to one.
 bool folder_like(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder); }
 
-// Whether `one` is recognized at all: a folder, or a film, but not the folders of twa itself.
-bool recognizable(const tal::fs::Entry& one) {
+// Whether `one` is recognized at all in a library holding `holding`: a folder, or a film (sound in
+// a library of music), but not the folders of twa itself.
+bool recognizable(const tal::fs::Entry& one, Holding holding) {
     const std::string_view name = one.where.name();
 
     if (name == den || name == aside) return false;
 
-    return folder_like(one) || video(name);
+    return folder_like(one) || (holding == Holding::music ? sound(name) : video(name));
+}
+
+// The number of the disc a folder of an album names ("Disc 2", "CD2", "Disk 1"); none for another.
+std::optional<int> disc_named(std::string_view name) {
+    const std::string lowered = tal::text::lowered(name);
+
+    for (const std::string_view word : {std::string_view{"disc"}, std::string_view{"disk"}, std::string_view{"cd"}}) {
+        if (lowered.size() <= word.size() || lowered.compare(0, word.size(), word) != 0) continue;
+
+        std::size_t at = word.size();
+
+        while (at < lowered.size() && lowered[at] == ' ') ++at;
+
+        if (at == lowered.size()) return std::nullopt;
+
+        int made = 0;
+
+        for (; at < lowered.size(); ++at) {
+            if (lowered[at] < '0' || lowered[at] > '9') return std::nullopt;
+
+            made = made * 10 + (lowered[at] - '0');
+        }
+
+        return made > 0 ? std::optional<int>{made} : std::nullopt;
+    }
+
+    return std::nullopt;
+}
+
+// The formats `one` and `other` ("FLAC", "FLAC+MP3") together, each once, in the order met.
+std::string joined_formats(const std::string& one, const std::string& other) {
+    std::vector<std::string> made;
+
+    for (const std::string& formats : {one, other}) {
+        std::size_t at = 0;
+
+        while (at < formats.size()) {
+            const std::size_t plus = std::min(formats.find('+', at), formats.size());
+            std::string format = formats.substr(at, plus - at);
+
+            if (!format.empty() && std::find(made.begin(), made.end(), format) == made.end()) made.push_back(std::move(format));
+
+            at = plus + 1;
+        }
+    }
+
+    std::string text;
+
+    for (const std::string& format : made) text += (text.empty() ? "" : "+") + format;
+
+    return text;
+}
+
+// The formats of `tracks` by their endings, upper-case, each once ("FLAC", "MP3+M4A").
+std::string formats_of(const std::vector<Track>& tracks) {
+    std::string made;
+
+    for (const Track& one : tracks) {
+        std::string format{one.where.extension()};
+
+        for (char& letter : format)
+            if (letter >= 'a' && letter <= 'z') letter = static_cast<char>(letter - 'a' + 'A');
+
+        made = joined_formats(made, format);
+    }
+
+    return made;
+}
+
+// The most common of `values` with how many hold it; empty values are passed.
+std::pair<std::string, std::size_t> commonest(const std::vector<std::string>& values) {
+    std::map<std::string, std::size_t> counted;
+
+    for (const std::string& one : values)
+        if (!one.empty()) ++counted[one];
+
+    std::pair<std::string, std::size_t> made;
+
+    for (const auto& [value, many] : counted)
+        if (many > made.second) made = {value, many};
+
+    return made;
 }
 
 // The film or the episode `name` that lies at `now` under the root, where the layout of `server`
@@ -233,6 +318,168 @@ Recognized settled(Recognized one, Consulted said, Server server) {
     return one;
 }
 
+// The tracks in the folder `folder` of `files` and in the folders of its discs ("Disc 2", "CD2"),
+// as their tags say them (`now` the year), the disc of a folder taken where the tags say none; in
+// order of their paths. What cannot be read is a track of its name alone.
+tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal::Path folder, int now) {
+    std::vector<Track> made;
+    std::vector<std::pair<tal::Path, std::optional<int>>> sounds;
+    std::vector<tal::fs::Entry> inside;
+
+    try {
+        inside = co_await files->list(folder);
+    } catch (const tal::Trouble&) {
+        co_return made;
+    }
+
+    for (const tal::fs::Entry& one : inside) {
+        if (!folder_like(one)) {
+            if (sound(one.where.name())) sounds.emplace_back(one.where, std::nullopt);
+
+            continue;
+        }
+
+        const std::optional<int> disc = disc_named(one.where.name());
+
+        if (!disc) continue;
+
+        std::vector<tal::fs::Entry> disc_inside;
+
+        try {
+            disc_inside = co_await files->list(one.where);
+        } catch (const tal::Trouble&) {
+            continue;
+        }
+
+        for (const tal::fs::Entry& track : disc_inside)
+            if (!folder_like(track) && sound(track.where.name())) sounds.emplace_back(track.where, disc);
+    }
+
+    std::sort(sounds.begin(), sounds.end(), [](const auto& one, const auto& other) { return one.first.text() < other.first.text(); });
+
+    for (const auto& [where, disc] : sounds) {
+        Track one;
+
+        one.where = where;
+
+        try {
+            const tal::meta::Description told = co_await tal::meta::described(where, files);
+
+            one = track_of(where, told, now);
+        } catch (const tal::Trouble&) {
+        }
+
+        if (!one.disc && disc) one.disc = disc;
+
+        made.push_back(std::move(one));
+    }
+
+    co_return made;
+}
+
+// The album in `folder` of `tracks`, under the root `root` of `files` (`now` the year), as the
+// layout of the servers wants it: its artist, title and year the commonest of its tracks' (Various
+// Artists when no artist holds three in five of them; else what the name of its folder says:
+// "Artist - Album (Year)", or "Album (Year)" in the folder of its artist), every file of it with
+// its place under that one artist (the tracks named by their numbers and titles, in folders of
+// discs when it has many; the rest of the folder beside them). In place when nothing moves; to be
+// decided when its tracks disagree on the album or two of its files would come to one name (any
+// case); unknown without an album.
+tal::Task<Recognized> album_recognized(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Track> tracks, int now) {
+    std::vector<std::string> artists;
+    std::vector<std::string> albums;
+    std::vector<std::string> years;
+    bool many_discs = false;
+
+    for (const Track& one : tracks) {
+        artists.push_back(one.credited());
+        albums.push_back(one.album);
+        years.push_back(one.year ? std::to_string(*one.year) : std::string{});
+        many_discs = many_discs || one.disc.value_or(1) > 1 || one.discs.value_or(1) > 1;
+    }
+
+    auto [album, agreeing] = commonest(albums);
+    auto [artist, credited] = commonest(artists);
+
+    if (credited > 0 && credited * 10 < tracks.size() * 6) artist = std::string{various_artists};
+    const std::string year_text = commonest(years).first;
+    std::optional<int> year = year_text.empty() ? std::nullopt : year_said(year_text, now);
+
+    if (album.empty()) {
+        Named name = named(tal::Path{std::string{folder.name()} + ".flac"}, now);
+        const std::string title = name.title;
+        const std::size_t dash = title.find(" - ");
+
+        if (dash != std::string::npos) {
+            artist = artist.empty() ? title.substr(0, dash) : artist;
+            album = title.substr(dash + 3);
+        } else {
+            album = title;
+
+            if (artist.empty() && !folder.parent().same(root)) artist = std::string{folder.parent().name()};
+        }
+
+        if (!year) year = name.year;
+
+        agreeing = tracks.size();
+    }
+
+    if (album.empty()) co_return Recognized{Standing::unknown};
+
+    Recognized made;
+    const std::string target = album_folder(artist, album, year);
+    bool still = under(root, folder) == target;
+
+    made.name.title = album;
+    made.name.year = year;
+    made.artist = artist.empty() ? std::string{various_artists} : artist;
+    made.format = formats_of(tracks);
+    made.now = under(root, folder);
+    made.target = target;
+    made.length = said::shelf::tracks(tracks.size(), std::to_string(tracks.size()));
+
+    for (Track one : tracks) {
+        one.album = album;
+        one.year = year;
+
+        one.album_artist = artist;
+
+        const std::string from = under(root, one.where);
+        const std::string to = track_placed(one, many_discs, one.where.extension());
+
+        still = still && from == to;
+        made.inside.emplace_back(from, to);
+    }
+
+    std::vector<tal::fs::Entry> rest;
+
+    try {
+        rest = co_await files->list(folder);
+    } catch (const tal::Trouble&) {
+    }
+
+    for (const tal::fs::Entry& one : rest) {
+        if (sound(one.where.name()) || (folder_like(one) && disc_named(one.where.name()))) continue;
+
+        const std::string from = under(root, one.where);
+        const std::string to = target + "/" + std::string{one.where.name()};
+
+        still = still && from == to;
+        made.inside.emplace_back(from, to);
+    }
+
+    std::set<std::string> aims;
+    bool clashing = false;
+
+    for (const auto& pair : made.inside) clashing = !aims.insert(tal::text::lowered(pair.second)).second || clashing;
+
+    if (still) made.standing = Standing::placed;
+    else if (clashing || agreeing * 10 < tracks.size() * 6) made.standing = Standing::deciding;
+    else made.standing = Standing::moving;
+
+    co_return made;
+}
+
 // The recognition of the entries of folders of the library at `root` of `files`, which holds as
 // `library` says, from what the disk says: each film or folder of one by its name, where the layout
 // of its server puts it, and its length from its description or the file; the year of `clock`
@@ -254,7 +501,7 @@ void Recognition::start(const tal::Path& folder, const std::vector<tal::fs::Entr
     std::vector<tal::fs::Entry> waiting;
 
     for (const tal::fs::Entry& one : entries) {
-        if (!recognizable(one)) continue;
+        if (!recognizable(one, library_.holding)) continue;
 
         const std::string name{one.where.name()};
         const auto found = results_.find(name);
@@ -444,8 +691,11 @@ tal::Task<void> Recognition::consulting(std::uint64_t generation, bool again) {
     rang();
 }
 
-// What the disk says of `one`: a folder by the film or the series in it, a film by its name.
+// What the disk says of `one`: in a library of music its album or artist (`sounded`); else a folder
+// by the film or the series in it, a film by its name.
 tal::Task<Recognized> Recognition::examined(tal::fs::Entry one) {
+    if (library_.holding == Holding::music) co_return co_await sounded(std::move(one));
+
     if (folder_like(one)) co_return co_await foldered(one.where);
 
     Recognized made = standing_of(named(one.where, now_), under(root_, one.where), one.where, library_.server);
@@ -576,6 +826,90 @@ tal::Task<void> Recognition::described(Recognized& one, tal::Path video, std::ve
 
     if (one.runtime) one.length = clock_of(*one.runtime);
     else if (one.duration) one.length = clock_of(*one.duration);
+}
+
+
+
+// What the disk says of `one` in a library of music: a folder of tracks is an album
+// (`album_recognized`); a folder of folders of albums is their artist, in place when every album is
+// and to be moved with them all; a track alone, by the album its tags name, its own item; the rest
+// unknown.
+tal::Task<Recognized> Recognition::sounded(tal::fs::Entry one) {
+    if (!folder_like(one)) {
+        if (!sound(one.where.name())) co_return Recognized{Standing::unknown};
+
+        std::vector<Track> alone;
+        Track track;
+
+        track.where = one.where;
+
+        try {
+            const tal::meta::Description told = co_await tal::meta::described(one.where, files_);
+
+            track = track_of(one.where, told, now_);
+        } catch (const tal::Trouble&) {
+        }
+
+        if (track.album.empty()) co_return Recognized{Standing::unknown};
+
+        alone.push_back(std::move(track));
+
+        Recognized made = co_await album_recognized(files_, root_, one.where.parent(), std::move(alone), now_);
+        const std::string now = under(root_, one.where);
+
+        std::erase_if(made.inside, [&now](const auto& pair) { return pair.first != now; });
+
+        made.now = now;
+
+        if (made.inside.empty() || made.inside.front().first == made.inside.front().second) made.standing = Standing::placed;
+        else if (made.standing == Standing::placed) made.standing = Standing::moving;
+
+        co_return made;
+    }
+
+    std::vector<Track> tracks = co_await album_tracks(files_, one.where, now_);
+
+    if (!tracks.empty()) co_return co_await album_recognized(files_, root_, one.where, std::move(tracks), now_);
+
+    std::vector<tal::fs::Entry> inside;
+
+    try {
+        inside = co_await files_->list(one.where);
+    } catch (const tal::Trouble&) {
+        co_return Recognized{Standing::unknown};
+    }
+
+    Recognized made;
+    bool all_placed = true;
+
+    made.name.title = std::string{one.where.name()};
+    made.artist = made.name.title;
+    made.now = under(root_, one.where);
+
+    for (const tal::fs::Entry& sub : inside) {
+        if (!folder_like(sub)) continue;
+
+        std::vector<Track> album = co_await album_tracks(files_, sub.where, now_);
+
+        if (album.empty()) continue;
+
+        const Recognized known = co_await album_recognized(files_, root_, sub.where, std::move(album), now_);
+
+        if (known.standing == Standing::unknown) continue;
+
+        ++made.albums;
+        made.format = joined_formats(made.format, known.format);
+        all_placed = all_placed && known.standing == Standing::placed;
+
+        if (known.standing != Standing::placed) made.inside.insert(made.inside.end(), known.inside.begin(), known.inside.end());
+    }
+
+    if (made.albums == 0) co_return Recognized{Standing::unknown};
+
+    made.standing = all_placed ? Standing::placed : Standing::moving;
+    made.length = said::shelf::albums(made.albums, std::to_string(made.albums));
+
+    co_return made;
 }
 
 // Tells `Recognizing`.

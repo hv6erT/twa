@@ -103,32 +103,6 @@ std::vector<std::string> words_of(std::string_view text) {
     return made;
 }
 
-// The likeness of `one` and `other` as the Sørensen–Dice coefficient of their pairs of letters: 1
-// for the same text, 0 for texts with no pair in common.
-double likeness(std::string_view one, std::string_view other) {
-    if (one == other) return 1.0;
-
-    const auto pairs = [](std::string_view text) {
-        std::vector<std::string_view> made;
-
-        for (std::size_t at = 0; at + 1 < text.size(); ++at)
-            if (text[at] != ' ' && text[at + 1] != ' ') made.push_back(text.substr(at, 2));
-
-        std::sort(made.begin(), made.end());
-
-        return made;
-    };
-    const std::vector<std::string_view> mine = pairs(one);
-    const std::vector<std::string_view> theirs = pairs(other);
-
-    if (mine.empty() || theirs.empty()) return 0.0;
-
-    std::vector<std::string_view> common;
-
-    std::set_intersection(mine.begin(), mine.end(), theirs.begin(), theirs.end(), std::back_inserter(common));
-
-    return 2.0 * static_cast<double>(common.size()) / static_cast<double>(mine.size() + theirs.size());
-}
 
 // The main title of `given`, normalized: what stands before its subtitle, after a colon or " - ";
 // none without a subtitle.
@@ -242,6 +216,33 @@ std::pair<LengthFit, double> length_against(std::chrono::seconds length, std::ch
     return {fit, weight};
 }
 
+}
+
+// The likeness of `one` and `other` as the Sørensen–Dice coefficient of their pairs of letters: 1
+// for the same text, 0 for texts with no pair in common.
+double likeness(std::string_view one, std::string_view other) {
+    if (one == other) return 1.0;
+
+    const auto pairs = [](std::string_view text) {
+        std::vector<std::string_view> made;
+
+        for (std::size_t at = 0; at + 1 < text.size(); ++at)
+            if (text[at] != ' ' && text[at + 1] != ' ') made.push_back(text.substr(at, 2));
+
+        std::sort(made.begin(), made.end());
+
+        return made;
+    };
+    const std::vector<std::string_view> mine = pairs(one);
+    const std::vector<std::string_view> theirs = pairs(other);
+
+    if (mine.empty() || theirs.empty()) return 0.0;
+
+    std::vector<std::string_view> common;
+
+    std::set_intersection(mine.begin(), mine.end(), theirs.begin(), theirs.end(), std::back_inserter(common));
+
+    return 2.0 * static_cast<double>(common.size()) / static_cast<double>(mine.size() + theirs.size());
 }
 
 // `title` as titles are compared: its marks and strokes gone ("Gorączka" as "goraczka"), in small

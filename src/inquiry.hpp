@@ -40,6 +40,10 @@ struct Reply {
 
 [[nodiscard]] tal::json::Value details_saved(const Details& one);
 
+[[nodiscard]] tal::json::Value release_saved(const AlbumRelease& one);
+
+[[nodiscard]] std::optional<AlbumRelease> release_read(const tal::json::Value& record);
+
 [[nodiscard]] std::optional<Details> details_read(const tal::json::Value& record);
 
 class Replies {
@@ -106,10 +110,14 @@ public:
 
     [[nodiscard]] tal::Task<std::vector<Poster>> posters(Form form, std::vector<Identity> known);
 
+    [[nodiscard]] tal::Task<std::vector<AlbumRelease>> releases(AlbumAsked asked, bool again);
+
+    [[nodiscard]] tal::Task<std::vector<Poster>> covers(std::vector<Identity> known);
+
     [[nodiscard]] tal::Task<void> kept();
 
 private:
-    enum class Asking { details, telecasts, posters };
+    enum class Asking { details, telecasts, posters, covers };
 
     [[nodiscard]] tal::Task<void> opened();
 

@@ -177,6 +177,87 @@ std::optional<Details> details_read(const Value& record) {
     return made;
 }
 
+// `one` as the file of the answers keeps it: its numbers, names, years, country, medium and discs,
+// and its tracks each with its disc, number, title, artist, length in seconds and recording.
+Value release_saved(const AlbumRelease& one) {
+    Value made = Value::object();
+    Value tracks = Value::array();
+
+    for (const Released& track : one.tracks) {
+        Value each = Value::object();
+
+        each.put("disc", track.disc);
+        each.put("number", track.number);
+        each.put("title", track.title);
+        each.put("artist", track.artist);
+
+        if (track.length) each.put("length", static_cast<std::int64_t>(track.length->count()));
+
+        each.put("recording", track.recording_id);
+        tracks.push(std::move(each));
+    }
+
+    made.put("source", one.source);
+    made.put("id", one.id);
+    made.put("group", one.group_id);
+    made.put("title", one.title);
+    made.put("artist", one.artist);
+    made.put("artist_id", one.artist_id);
+
+    if (one.year) made.put("year", *one.year);
+
+    if (one.first_year) made.put("first_year", *one.first_year);
+
+    made.put("country", one.country);
+    made.put("medium", one.medium);
+    made.put("discs", one.discs);
+    made.put("tracks", std::move(tracks));
+
+    return made;
+}
+
+// The release `record` holds (`release_saved`), or none for what is not one.
+std::optional<AlbumRelease> release_read(const Value& record) {
+    if (record.kind() != Kind::object || text_at(record, "id").empty()) return std::nullopt;
+
+    const auto whole = [](const Value& one, std::string_view name) {
+        const Value* found = one.find(name);
+
+        return found != nullptr && found->kind() == Kind::integer ? std::optional<int>{static_cast<int>(found->integer())} : std::nullopt;
+    };
+    AlbumRelease made;
+
+    made.source = text_at(record, "source");
+    made.id = text_at(record, "id");
+    made.group_id = text_at(record, "group");
+    made.title = text_at(record, "title");
+    made.artist = text_at(record, "artist");
+    made.artist_id = text_at(record, "artist_id");
+    made.year = whole(record, "year");
+    made.first_year = whole(record, "first_year");
+    made.country = text_at(record, "country");
+    made.medium = text_at(record, "medium");
+    made.discs = whole(record, "discs").value_or(1);
+
+    if (const Value* tracks = record.find("tracks"); tracks != nullptr && tracks->kind() == Kind::array)
+        for (std::size_t at = 0; at < tracks->size(); ++at) {
+            const Value& each = tracks->at(at);
+            Released track;
+
+            track.disc = whole(each, "disc").value_or(1);
+            track.number = whole(each, "number").value_or(0);
+            track.title = text_at(each, "title");
+            track.artist = text_at(each, "artist");
+
+            if (const std::optional<int> length = whole(each, "length")) track.length = std::chrono::seconds{*length};
+
+            track.recording_id = text_at(each, "recording");
+            made.tracks.push_back(std::move(track));
+        }
+
+    return made;
+}
+
 // What `source` answered for the library at `root` of `files`, kept in its `.twa`
 // (`replies_file`): each question with the candidates it got and the day it was asked.
 Replies::Replies(tal::Port<tal::fs::Files> files, tal::Path root, std::string source) : files_(std::move(files)), root_(std::move(root)), source_(std::move(source)) {}
@@ -523,6 +604,91 @@ tal::Task<std::vector<Poster>> Inquiry::posters(Form form, std::vector<Identity>
     co_return std::vector<Poster>{};
 }
 
+// The releases of the album `asked` (its artist and title) from the first source that knows
+// albums, the answer kept with the others unless asked `again`; none when it has none; the last
+// trouble when every source that knows albums failed.
+tal::Task<std::vector<AlbumRelease>> Inquiry::releases(AlbumAsked asked, bool again) {
+    co_await opened();
+
+    const std::string key = "album:" + normalized(asked.artist) + "/" + normalized(asked.album);
+    std::optional<tal::Trouble> failed;
+
+    for (std::size_t at = 0; at < sources_.size(); ++at) {
+        const Reply* kept_before = again ? nullptr : replies_[at]->of(key);
+        Value got = kept_before != nullptr ? kept_before->value : Value{};
+
+        if (kept_before == nullptr) {
+            std::vector<AlbumRelease> found;
+
+            try {
+                tal::Task<std::vector<AlbumRelease>> asking = sources_[at]->releases(asked);
+
+                found = co_await std::move(asking);
+            } catch (const tal::Trouble& why) {
+                if (why.kind() != tal::Kind::unsupported) failed = why;
+
+                continue;
+            }
+
+            got = Value::array();
+
+            for (const AlbumRelease& one : found) got.push(release_saved(one));
+
+            replies_[at]->keep(key, Reply{{}, today(), got});
+        }
+
+        ++asked_[at];
+
+        std::vector<AlbumRelease> made;
+
+        for (std::size_t one = 0; got.kind() == Kind::array && one < got.size(); ++one)
+            if (std::optional<AlbumRelease> release = release_read(got.at(one))) made.push_back(std::move(*release));
+
+        co_return made;
+    }
+
+    if (failed) throw *failed;
+
+    co_return std::vector<AlbumRelease>{};
+}
+
+// The front covers of the album known by `known` (its release, then its group of releases), from
+// the first source that has any, kept with the answers; none when none has them; the last trouble
+// when every source failed.
+tal::Task<std::vector<Poster>> Inquiry::covers(std::vector<Identity> known) {
+    co_await opened();
+
+    std::optional<tal::Trouble> failed;
+    bool answered = false;
+
+    for (const Identity& number : known)
+        for (std::size_t at = 0; at < sources_.size(); ++at) {
+            std::optional<Value> got;
+
+            try {
+                got = co_await valued(at, "cover#" + number.kind + ":" + number.id, Asking::covers, Form::film, number);
+            } catch (const tal::Trouble& why) {
+                if (why.kind() != tal::Kind::unsupported) failed = why;
+
+                continue;
+            }
+
+            answered = true;
+
+            if (!got || got->kind() != Kind::array || got->size() == 0) continue;
+
+            std::vector<Poster> made;
+
+            for (std::size_t one = 0; one < got->size(); ++one) made.push_back(Poster{text_at(got->at(one), "small"), text_at(got->at(one), "large"), {}, 0, 0});
+
+            co_return made;
+        }
+
+    if (!answered && failed) throw *failed;
+
+    co_return std::vector<Poster>{};
+}
+
 // Writes what the sources answered anew to the files of the library; a file that cannot be written
 // is passed (the answers are asked again another time).
 tal::Task<void> Inquiry::kept() {
@@ -573,8 +739,9 @@ tal::Task<std::vector<Candidate>> Inquiry::answer_of(std::size_t source, std::st
 }
 
 // What the source at `source` answers to the question `key` of what `what` asks (the details, the
-// episodes or the posters) of `known` (a film or a series, `form`), as JSON: the answer kept when
-// there is one, else asked and kept with the day. Its trouble passes on, and nothing is kept then.
+// episodes, the posters or the covers) of `known` (a film or a series, `form`; an album), as JSON:
+// the answer kept when there is one, else asked and kept with the day. Its trouble passes on, and
+// nothing is kept then.
 tal::Task<std::optional<Value>> Inquiry::valued(std::size_t source, std::string key, Asking what, Form form, Identity known) {
     if (const Reply* kept_before = replies_[source]->of(key)) co_return std::optional<Value>{kept_before->value};
 
@@ -598,8 +765,17 @@ tal::Task<std::optional<Value>> Inquiry::valued(std::size_t source, std::string 
             made.push(std::move(each));
         }
     } else {
-        tal::Task<std::vector<Poster>> asking = sources_[source]->posters(form, known);
-        const std::vector<Poster> got = co_await std::move(asking);
+        std::vector<Poster> got;
+
+        if (what == Asking::covers) {
+            tal::Task<std::vector<Poster>> asking = sources_[source]->covers(known);
+
+            got = co_await std::move(asking);
+        } else {
+            tal::Task<std::vector<Poster>> asking = sources_[source]->posters(form, known);
+
+            got = co_await std::move(asking);
+        }
 
         for (const Poster& one : got) {
             Value each = Value::object();

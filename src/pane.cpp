@@ -11,6 +11,8 @@
 #include "tal/surface.hpp"
 #include "tal/text.hpp"
 
+#include "album.hpp"
+#include "historycard.hpp"
 #include "carried.hpp"
 #include "filter.hpp"
 #include "info.hpp"
@@ -274,7 +276,7 @@ void Pane::holding(const Card* one) {
 void Pane::aim(std::optional<Aim> one) {
     if (one == aim_) return;
 
-    aim_ = std::move(one);
+    aim_ = one;
     repaint();
 }
 
@@ -556,7 +558,7 @@ void Pane::viewed() {
 // item asks for and what goes to the journal (`EntriesLanded`, `CloseAsked`, `FileOpenAsked`,
 // `Filtered`, `OptionAsked`, `PropertyAsked`, `TreeOpened`, `TreePinned`, `LicenceAsked`,
 // `PlaceAsked`, `GoAsked`, `Tidied`, `TitleAsked`, `LoginAsked`, `PlaceForgetAsked`, `ItemAsked`,
-// `Journaled`, `ShelveAsked`, `ClashAsked`, `PlainAsked`).
+// `Journaled`, `ShelveAsked`, `ClashAsked`, `PlainAsked`, `CoverAsked`, `RevertAsked`).
 void Pane::heard() {
     heard_.clear();
 
@@ -585,6 +587,8 @@ void Pane::heard() {
         heard_.push_back(one->on<ShelveAsked>([this](ShelveAsked& what) { notified(what); }));
         heard_.push_back(one->on<ClashAsked>([this](ClashAsked& what) { notified(what); }));
         heard_.push_back(one->on<PlainAsked>([this](PlainAsked& what) { notified(what); }));
+        heard_.push_back(one->on<CoverAsked>([this](CoverAsked& what) { notified(what); }));
+        heard_.push_back(one->on<RevertAsked>([this](RevertAsked& what) { notified(what); }));
     }
 }
 

@@ -61,17 +61,30 @@ it, a pane's edge drags, and tabs and entries are carried to other panes.
 ## Building
 
 twa builds with CMake 3.21 or later and a C++20 compiler (MSVC 2022, GCC 13, Clang 17). talcite
-comes with it as a git submodule (`external/talcite`), pinned to the commit twa was tried with:
+comes with it as a git submodule (`external/talcite`), pinned to the commit twa was tried with.
+The scripts in `scripts/` do the whole of it:
 
 ```
 git clone --recursive https://github.com/hv6erT/twa
+cd twa
+scripts/build.sh --tests --package          # Linux: build, run the trials, dist/twa-….tar.gz
+scripts/build.sh --windows --package        # twa.exe for Windows from Linux (MinGW-w64)
+scripts\build.cmd tests package             # Windows: MSVC or MinGW-w64, dist\twa-….zip
+```
+
+`scripts/build.sh --help` and `scripts\build.cmd help` say every option: a debug build, the
+warnings as errors, another checkout of talcite, the version twa says. Without the scripts:
+
+```
 cmake -S twa -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target twa
 ```
 
-A clone made without `--recursive` gets talcite with `git submodule update --init`. `TWA_TAL`
-gives another checkout of talcite, for working on both at once. `twa-test` runs the trials; `TWA_FUZZ` builds the fuzzer
-of layouts with Clang.
+A clone made without `--recursive` gets talcite with `git submodule update --init` (the scripts do
+it themselves). `TWA_TAL` gives another checkout of talcite, for working on both at once.
+`twa-test` runs the trials from the folder of the sources; `TWA_FUZZ` builds the fuzzer of layouts
+with Clang. The version twa says is the project's with the commit of git it was built from
+(`0.2.0+1f1d6dc`), or `TWA_VERSION_TEXT`.
 
 ## License
 

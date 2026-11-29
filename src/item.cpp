@@ -96,6 +96,87 @@ tal::Path library_trash(const tal::Path& root) { return root / den / trash_folde
 // moment of `clock`: "<stamp>-was-<name>".
 tal::Path put_aside(const tal::Path& root, std::string_view name, const tal::Port<tal::Clock>& clock) { return library_trash(root) / (stamp_of(clock) + "-was-" + std::string{name}); }
 
+// The day the name `name` of a thing in a library's trash says it went there ("20261129-…-was-…",
+// `put_aside`), or none for a name of another shape.
+std::optional<std::chrono::sys_days> stamped_day(std::string_view name) {
+    if (name.size() < 9 || name[8] != '-') return std::nullopt;
+
+    int year = 0;
+    unsigned month = 0;
+    unsigned day = 0;
+
+    for (std::size_t at = 0; at < 8; ++at)
+        if (name[at] < '0' || name[at] > '9') return std::nullopt;
+
+    year = (name[0] - '0') * 1000 + (name[1] - '0') * 100 + (name[2] - '0') * 10 + (name[3] - '0');
+    month = static_cast<unsigned>((name[4] - '0') * 10 + (name[5] - '0'));
+    day = static_cast<unsigned>((name[6] - '0') * 10 + (name[7] - '0'));
+
+    const std::chrono::year_month_day made{std::chrono::year{year}, std::chrono::month{month}, std::chrono::day{day}};
+
+    if (!made.ok()) return std::nullopt;
+
+    return std::chrono::sys_days{made};
+}
+
+// What lies in the trash of the library at `root` of `files` longer than `days` days by the clock
+// `clock` (by the day in its name, `stamped_day`), with the bytes of all of it (a folder by what is
+// in it) and those days; nothing for `days` nought (never asked) or without a trash.
+tal::Task<Aged> aged_in_trash(tal::Port<tal::fs::Files> files, tal::Path root, int days, tal::Port<tal::Clock> clock) {
+    Aged made;
+
+    made.days = days;
+
+    if (days <= 0) co_return made;
+
+    std::vector<tal::fs::Entry> inside;
+
+    try {
+        inside = co_await files->list(library_trash(root));
+    } catch (const tal::Trouble&) {
+        co_return made;
+    }
+
+    const auto today = std::chrono::floor<std::chrono::days>(clock->calendar());
+
+    for (const tal::fs::Entry& one : inside) {
+        const std::optional<std::chrono::sys_days> day = stamped_day(one.where.name());
+
+        if (!day || today - *day <= std::chrono::days{days}) continue;
+
+        if (folder_like(one)) {
+            try {
+                const std::vector<tal::fs::Entry> all = co_await files->walk(one.where);
+
+                for (const tal::fs::Entry& part : all) made.bytes += folder_like(part) ? 0 : part.size;
+            } catch (const tal::Trouble&) {
+            }
+        } else {
+            made.bytes += one.size;
+        }
+
+        made.entries.push_back(one);
+    }
+
+    co_return made;
+}
+
+// Erases for good what `aged` holds (`aged_in_trash`), one by one, what cannot be erased passed;
+// how many went.
+tal::Task<std::size_t> trash_emptied(tal::Port<tal::fs::Files> files, Aged aged) {
+    std::size_t made = 0;
+
+    for (const tal::fs::Entry& one : aged.entries) {
+        try {
+            co_await files->remove(one.where, tal::fs::Removing{false, true});
+            ++made;
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    co_return made;
+}
+
 // The episodes of the series in the folder `folder` of `files`: those of the folders in it (its
 // seasons), in the order of their seasons and numbers. The year `now` bounds the years of names.
 tal::Task<std::vector<DiskEpisode>> episodes_of(tal::Port<tal::fs::Files> files, tal::Path folder, int now) {

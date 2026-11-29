@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "tal/fs.hpp"
+#include "tal/meta.hpp"
 #include "tal/model.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
@@ -39,6 +40,7 @@ struct Alteration {
     std::optional<std::chrono::system_clock::time_point> modified;
     std::optional<std::uint16_t> rights;
     std::optional<PhotoMeta> photo{};
+    std::optional<tal::meta::Edit> tags{};
 
     friend bool operator==(const Alteration&, const Alteration&) = default;
 };
@@ -48,6 +50,8 @@ struct Alteration {
 [[nodiscard]] bool changes_entry(const Alteration& one);
 
 class Operations;
+
+struct TidyLog;
 
 class Operation : public std::enable_shared_from_this<Operation> {
 public:
@@ -80,6 +84,7 @@ public:
         std::vector<Placing> placings{};
         std::vector<tal::Path> emptied{};
         std::string library{};
+        tal::Path root{};
     };
 
     Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, Shelving shelving);
@@ -146,6 +151,8 @@ private:
 
     tal::Task<void> ran();
 
+    tal::Task<void> logged(std::size_t step, bool doing);
+
     tal::Task<void> counted();
 
     tal::Task<void> placed(tal::fs::Entry source, tal::Path folder);
@@ -192,6 +199,8 @@ private:
     std::vector<tal::Path> aims_;
     std::vector<tal::Path> emptied_;
     bool shelving_ = false;
+    tal::Path root_;
+    std::shared_ptr<TidyLog> log_;
     Stage stage_ = Stage::waiting;
     std::vector<std::string> claims_;
     bool claimed_ = false;

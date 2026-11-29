@@ -1,5 +1,8 @@
 #pragma once
 
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -56,6 +59,20 @@ struct Item {
 [[nodiscard]] tal::Path library_trash(const tal::Path& root);
 
 [[nodiscard]] tal::Path put_aside(const tal::Path& root, std::string_view name, const tal::Port<tal::Clock>& clock = {});
+
+struct Aged {
+    std::vector<tal::fs::Entry> entries{};
+    std::uint64_t bytes = 0;
+    int days = 0;
+
+    friend bool operator==(const Aged&, const Aged&) = default;
+};
+
+[[nodiscard]] std::optional<std::chrono::sys_days> stamped_day(std::string_view name);
+
+[[nodiscard]] tal::Task<Aged> aged_in_trash(tal::Port<tal::fs::Files> files, tal::Path root, int days, tal::Port<tal::Clock> clock = {});
+
+[[nodiscard]] tal::Task<std::size_t> trash_emptied(tal::Port<tal::fs::Files> files, Aged aged);
 
 [[nodiscard]] tal::Task<std::vector<DiskEpisode>> episodes_of(tal::Port<tal::fs::Files> files, tal::Path folder, int now);
 

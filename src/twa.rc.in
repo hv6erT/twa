@@ -1,0 +1,32 @@
+// The icon of twa and its version where Windows shows them (Explorer, the properties of the
+// file), made by CMake from the version of the project.
+#include <winver.h>
+
+1 ICON "@TWA_ICON@"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION @TWA_VERSION_COMMAS@
+PRODUCTVERSION @TWA_VERSION_COMMAS@
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "FileDescription", "twa, a file manager for the terminal"
+      VALUE "FileVersion", "@TWA_VERSION_SAID@"
+      VALUE "ProductName", "twa"
+      VALUE "ProductVersion", "@TWA_VERSION_SAID@"
+      VALUE "OriginalFilename", "twa.exe"
+      VALUE "LegalCopyright", "GNU GPL 3 or later"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

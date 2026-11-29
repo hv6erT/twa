@@ -284,11 +284,15 @@ std::string source_named(std::string_view id) {
 
     if (id == "imdb") return said::sources::imdb();
 
+    if (id == "musicbrainz") return said::sources::musicbrainz();
+
+    if (id == "coverart") return said::sources::coverart();
+
     return std::string{id};
 }
 
-// The sources of the data of films in the order they come first (`sources.order`, the ids twa
-// knows, each once, those left out after them in twa's order), each on unless it is off
+// The sources of the data of films and music in the order they come first (`sources.order`, the ids
+// twa knows, each once, those left out after them in twa's order), each on unless it is off
 // (`sources.off`).
 std::vector<SourceOption> Options::sources() const {
     const std::vector<std::string> off = settings_->get(preset::sources::off);
@@ -1766,6 +1770,8 @@ private:
             else if (one.id == "wikidata") gives = said::sources::gives_wikidata();
             else if (one.id == "tvmaze") gives = said::sources::gives_tvmaze();
             else if (one.id == "anilist") gives = said::sources::gives_anilist();
+            else if (one.id == "musicbrainz") gives = said::sources::gives_musicbrainz();
+            else if (one.id == "coverart") gives = said::sources::gives_coverart();
             else gives = said::sources::gives_imdb();
 
             std::string state = one.on ? said::sources::on() : said::sources::off();

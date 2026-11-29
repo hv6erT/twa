@@ -5,6 +5,10 @@ cmake_minimum_required(VERSION 3.21)
 
 project(twa VERSION 0.2.0 LANGUAGES CXX)
 
+if(WIN32)
+  enable_language(RC)
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -62,12 +66,18 @@ add_library(twa-core STATIC
   src/going.cpp
   src/shelving.cpp
   src/tidying.cpp
+  src/stepping.cpp
   src/gallery.cpp
   src/info.cpp
   src/iteminfo.cpp
   src/itemforms.cpp
   src/itemscreen.cpp
   src/incoming.cpp
+  src/music.cpp
+  src/albums.cpp
+  src/album.cpp
+  src/history.cpp
+  src/historycard.cpp
   src/journal.cpp
   src/layouts.cpp
   src/library.cpp
@@ -112,12 +122,83 @@ tal_embedded(twa-core twa::licences "${CMAKE_CURRENT_BINARY_DIR}/licences/twa.tx
 # The pictures twa carries (twa::pictures): the logo of TMDB the card "About" shows beside the words
 # TMDB asks for, drawn from TMDB's own SVG at 240 pixels across.
 tal_embedded(twa-core twa::pictures images/tmdb.png)
-target_compile_definitions(twa-core PUBLIC TWA_VERSION="${PROJECT_VERSION}")
+# The version twa says: TWA_VERSION_TEXT when given (a script of a release gives it), else the
+# version of the project with the commit of git it was built from ("0.2.0+1f1d6dc", "-dirty" with
+# changes not committed), else the version of the project alone.
+set(TWA_VERSION_TEXT "" CACHE STRING "The version twa says; empty for the project's with the commit of git")
+
+if(TWA_VERSION_TEXT)
+  set(twa_version "${TWA_VERSION_TEXT}")
+else()
+  set(twa_version "${PROJECT_VERSION}")
+  find_package(Git QUIET)
+
+  if(GIT_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
+    execute_process(COMMAND "${GIT_EXECUTABLE}" describe --always --dirty --abbrev=7 --exclude=*
+                    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" OUTPUT_VARIABLE twa_commit OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+
+    if(twa_commit)
+      set(twa_version "${PROJECT_VERSION}+${twa_commit}")
+    endif()
+  endif()
+endif()
+
+message(STATUS "twa ${twa_version}")
+target_compile_definitions(twa-core PUBLIC TWA_VERSION="${twa_version}")
 target_include_directories(twa-core PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/tal-embedded/twa-core")
 
 add_executable(twa src/main.cpp)
 target_link_libraries(twa PRIVATE twa-core)
 twa_warned(twa)
+
+# On Windows the program carries its icon (images/twa.ico) and its version where Explorer shows
+# them (src/twa.rc.in).
+if(WIN32)
+  set(TWA_ICON "${CMAKE_CURRENT_SOURCE_DIR}/images/twa.ico")
+  string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" twa_numbers "${PROJECT_VERSION}")
+  string(REPLACE "." "," TWA_VERSION_COMMAS "${twa_numbers},0")
+  set(TWA_VERSION_SAID "${twa_version}")
+  configure_file(src/twa.rc.in "${CMAKE_CURRENT_BINARY_DIR}/twa.rc" @ONLY)
+  target_sources(twa PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/twa.rc")
+endif()
+
+# What a package holds (cpack): the program, its licence and its README, elsewhere than on Windows
+# also its entry for the menus of the desktop and its icon; a zip on Windows, a tarball elsewhere,
+# named after the version and the system.
+include(GNUInstallDirs)
+
+# The renderer of PDF (tal-render-pdfium, with TAL_PDFIUM) goes beside the program, which looks for
+# it there; on Windows it carries PDFium inside, elsewhere the library lies beside it.
+if(TARGET tal-render-pdfium)
+  if(WIN32)
+    install(TARGETS tal-render-pdfium RUNTIME DESTINATION .)
+  else()
+    install(TARGETS tal-render-pdfium RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    install(FILES "$<TARGET_FILE_DIR:tal-render-pdfium>/libpdfium.so" DESTINATION "${CMAKE_INSTALL_BINDIR}" OPTIONAL)
+  endif()
+endif()
+
+if(WIN32)
+  install(TARGETS twa RUNTIME DESTINATION .)
+  install(FILES LICENSE README.md DESTINATION .)
+  set(CPACK_GENERATOR ZIP)
+else()
+  install(TARGETS twa RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+  install(FILES LICENSE README.md DESTINATION "${CMAKE_INSTALL_DOCDIR}")
+  install(FILES packaging/twa.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+  install(FILES images/twa.png DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps")
+  install(FILES images/twa.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
+  set(CPACK_GENERATOR TGZ)
+endif()
+
+string(TOLOWER "${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}" twa_system)
+set(CPACK_PACKAGE_NAME twa)
+set(CPACK_PACKAGE_VERSION "${twa_version}")
+set(CPACK_PACKAGE_FILE_NAME "twa-${twa_version}-${twa_system}")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "A file manager and a keeper of media libraries for the terminal")
+set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+set(CPACK_STRIP_FILES ON)
+include(CPack)
 
 # The probe of the keys a terminal lets through (tools/keys.cpp), a tool for development only.
 add_executable(twa-keys tools/keys.cpp)

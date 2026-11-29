@@ -228,7 +228,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
                std::shared_ptr<const Translations> translations)
     : files_(std::move(files)), clipboard_(std::move(clipboard)), processes_(std::move(processes)), desktop_(std::move(desktop)), home_(std::move(home)),
       options_(settings != nullptr ? std::make_shared<Options>(std::move(settings)) : std::make_shared<Options>()),
-      every_source_{std::make_shared<TmdbSource>(), std::make_shared<WikidataSource>(), std::make_shared<TvmazeSource>(), std::make_shared<AnilistSource>()} {
+      every_source_{std::make_shared<TmdbSource>(), std::make_shared<WikidataSource>(), std::make_shared<TvmazeSource>(), std::make_shared<AnilistSource>(), std::make_shared<MusicBrainzSource>(), std::make_shared<CoverArtSource>()} {
     add_class("screen");
     full = true;
 
@@ -466,6 +466,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     }, tal::Phase::capture));
 
     journal_->follow(operations_);
+    chronicle_ = std::make_unique<Chronicle>(files_);
+    chronicle_->follow(journal_);
     hooks_.add(journal_->on<PlaceTurned>([this](PlaceTurned& what) {
         const std::optional<tal::fs::Share> share = tal::fs::addressed(what.address);
 
@@ -496,7 +498,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<LoginAsked>([this](LoginAsked& what) { logging_in(what.card, what.share, what.system); }));
     hooks_.add(workspace_->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { forgetting(what.share); }));
     hooks_.add(workspace_->on<Tidied>([this](Tidied& what) {
-        if (!what.traces.empty()) journal_->noted(Journal::Act::move, what.traces);
+        if (!what.traces.empty()) journal_->noted(what.shelving ? Journal::Act::shelve : Journal::Act::move, what.traces);
     }));
     hooks_.add(workspace_->on<Journaled>([this](Journaled& what) {
         if (!what.traces.empty()) journal_->noted(what.act, what.traces);
@@ -505,6 +507,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<ShelveAsked>([this](ShelveAsked& what) { (void)operations_->shelve(what.kind, what.files, what.shelving); }));
     hooks_.add(workspace_->on<ClashAsked>([this](ClashAsked& what) { clashing(what.card, what.item); }));
     hooks_.add(workspace_->on<PlainAsked>([this](PlainAsked& what) { plainly(what.card); }));
+    hooks_.add(workspace_->on<CoverAsked>([this](CoverAsked& what) { covers_shown(what.card); }));
+    hooks_.add(workspace_->on<RevertAsked>([this](RevertAsked& what) { works_.run(reverting(std::static_pointer_cast<HistoryCard>(what.card.shared_from_this()), what.numbers)); }));
     hooks_.add(workspace_->on<TitleAsked>([this](TitleAsked& what) { titling(what.name); }));
     hooks_.add(workspace_->on<PlaceAsked>([this](PlaceAsked& what) {
         if (!what.server) {
@@ -643,6 +647,7 @@ void Screen::commanded() {
     });
     added("library-tidy", [=] { return said::commands::library_tidy(); }, [this] { tidying(); });
     added("library-poster", [=] { return said::commands::library_poster(); }, [this] { postering(); });
+    added("library-history", [=] { return said::commands::library_history(); }, [this] { historied(); });
     added("card-close", [=] { return said::commands::card_close(); }, [this] {
         if (Pane* pane = workspace_->active(); pane != nullptr && pane->card() != nullptr) (void)workspace_->close(*pane->card());
     });
@@ -1124,22 +1129,24 @@ void Screen::travelled() {
     popped(popup, std::nullopt);
 }
 
-// A preview (or, with `info`, the properties) following the active folder card, in a pane other
-// than the active one: the one there is, shown in its pane when that is another, else moved to the
-// pane active before (in a second pane, from one); or a new one there. The active pane stays
-// active.
+// A preview (or, with `info`, the properties; in a library of music, the album card) following the
+// active folder card, in a pane other than the active one: the one there is, shown in its pane when
+// that is another, else moved to the pane active before (in a second pane, from one); or a new one
+// there. The active pane stays active.
 void Screen::followed(bool info) {
     FolderCard* card = folder_card();
     Pane* from = workspace_->active();
 
     if (card == nullptr || from == nullptr) return;
 
+    const bool music = card->recognition() != nullptr && card->recognition()->library().holding == Holding::music;
+    const std::string wanted = !info ? "preview" : music ? "album" : "info";
     Card* found = nullptr;
 
     for (Card* one : workspace_->cards()) {
         const auto* following = dynamic_cast<const Following*>(one);
 
-        if (following != nullptr && following->source() == card && (dynamic_cast<const InfoCard*>(one) != nullptr) == info) found = one;
+        if (following != nullptr && following->source() == card && one->kind() == wanted) found = one;
     }
 
     if (found != nullptr)
@@ -1159,7 +1166,9 @@ void Screen::followed(bool info) {
     } else {
         std::shared_ptr<Following> made;
 
-        if (info) {
+        if (wanted == "album") {
+            made = std::make_shared<AlbumCard>(card->files(), consulted(true));
+        } else if (info) {
             made = std::make_shared<InfoCard>(card->files());
         } else {
             made = std::make_shared<PreviewCard>(card->files());
@@ -1315,7 +1324,7 @@ bool Screen::tidiable() const {
 
 // Alt+U: the tidying of the folder of the library the active folder card shows (`TidyCard`), in a
 // pane other than the active one when there is one, which becomes active; its items are what the
-// card has recognized there. Nothing for a card outside a library of films, or one that has not
+// card has recognized there. Nothing for a card outside a library, or one that has not
 // recognized everything yet.
 void Screen::tidying() {
     if (!tidiable()) return;
@@ -1345,8 +1354,91 @@ void Screen::tidying() {
     workspace_->activate(*into);
 }
 
+// The history of the library the active folder card shows (`HistoryCard`), in a pane other than
+// the active one when there is one, which becomes active; nothing outside a library.
+void Screen::historied() {
+    const FolderCard* card = folder_card();
+    const Recognition* known = card != nullptr ? card->recognition() : nullptr;
+
+    if (known == nullptr) return;
+
+    Pane* into = workspace_->active();
+
+    for (Pane* one : workspace_->panes())
+        if (one != into) {
+            into = one;
+
+            break;
+        }
+
+    (void)workspace_->add(std::make_shared<HistoryCard>(files_, known->root()), *into);
+    workspace_->activate(*into);
+}
+
+// Takes back the entries `numbers` of the history `card` shows, one after another: each checked
+// first (`unreversible`), then replayed backwards by the queue, and once all of it came back noted
+// in the history as reverted (`chronicled`). The first that cannot be taken back, or does
+// not come back whole, stops the rest; the card hears how it ended.
+tal::Task<void> Screen::reverting(std::weak_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers) {
+    tal::Port<tal::fs::Files> files;
+    tal::Path root;
+
+    if (const std::shared_ptr<HistoryCard> one = card.lock()) {
+        files = one->files();
+        root = one->root();
+    } else {
+        co_return;
+    }
+
+    const std::vector<HistoryEntry> entries = co_await chronicle_of(files, root);
+    std::string why;
+
+    for (const std::uint64_t number : numbers) {
+        const auto found = std::find_if(entries.begin(), entries.end(), [number](const HistoryEntry& one) { return one.number == number; });
+
+        if (found == entries.end()) continue;
+
+        why = co_await unreversible(files, *found);
+
+        if (!why.empty()) break;
+
+        Journal::Record record;
+
+        record.act = found->act;
+
+        for (const Operation::Trace& step : found->steps) record.steps.push_back(Journal::Step{step, false});
+
+        const std::shared_ptr<Operation> made = operations_->replay(Operation::Kind::undo, files, found->steps, twa::described(record));
+        tal::Pending<void> ended;
+        const tal::Hook heard = operations_->on<tal::Changes>([made, ended](tal::Changes&) mutable {
+            if (made->finished() && !ended.settled()) ended.settle();
+        });
+
+        if (!made->finished()) co_await ended.task();
+
+        if (made->replayed().size() != found->steps.size()) {
+            why = made->troubles().empty() ? said::chronicle::partly(std::to_string(made->replayed().size()), std::to_string(found->steps.size())) : made->troubles().back();
+
+            break;
+        }
+
+        HistoryEntry back{0, std::chrono::system_clock::now(), found->act, found->steps, number};
+
+        try {
+            (void)co_await chronicled(files, root, std::move(back));
+        } catch (const tal::Trouble& trouble) {
+            why = trouble.what();
+        }
+
+        if (!why.empty()) break;
+    }
+
+    if (const std::shared_ptr<HistoryCard> one = card.lock()) one->reverted(why);
+}
+
 // A title asked for the item `item` of the tidying in the active pane: the window of its title
-// and year, which sets it there, or says that it wants a year and stays.
+// and year, which sets it there, or says that it wants a year and stays (an album wants none:
+// "Artist - Album", the year when it is known).
 void Screen::titling(const std::string& item) {
     auto form = std::make_shared<TitleForm>(item);
     const std::weak_ptr<TitleForm> held = form;
@@ -1360,7 +1452,7 @@ void Screen::titling(const std::string& item) {
 
         const Named given = twa::named(tal::Path{what.text + ".mkv"}, this_year(tal::Port<tal::Clock>{}));
 
-        if (given.title.empty() || !given.year) {
+        if (given.title.empty() || (!given.year && card->library().holding == Holding::films)) {
             window->refused(said::tidy::unparsed());
 
             return;
@@ -1638,19 +1730,23 @@ void Screen::applied() {
 // they turn on, in their order (`consulted`), and asks for logins in the window they choose.
 void Screen::showed() {
     const Listing how = options_->listing();
-    const std::vector<std::shared_ptr<Source>> sources = consulted();
+    const std::vector<std::shared_ptr<Source>> sources = consulted(false);
+    const std::vector<std::shared_ptr<Source>> music = consulted(true);
 
     for (Card* one : workspace_->cards())
         if (auto* folder = dynamic_cast<FolderCard*>(one)) {
             folder->listing(how);
             folder->consult(sources);
             folder->login(options_->login());
+            folder->spare(spared_);
+        } else if (auto* album = dynamic_cast<AlbumCard*>(one)) {
+            album->consult(music);
         }
 }
 
-// The sources the options turn on, in their order, the first the most trusted; a source twa cannot
-// ask (IMDb gives files, not answers) is passed.
-std::vector<std::shared_ptr<Source>> Screen::consulted() const {
+// The sources of films (or of `music`) the options turn on, in their order, the first the most
+// trusted; a source twa cannot ask (IMDb gives files, not answers) is passed.
+std::vector<std::shared_ptr<Source>> Screen::consulted(bool music) const {
     std::vector<std::shared_ptr<Source>> made;
 
     for (const SourceOption& one : options_->sources()) {
@@ -1658,7 +1754,7 @@ std::vector<std::shared_ptr<Source>> Screen::consulted() const {
 
         const auto found = std::find_if(every_source_.begin(), every_source_.end(), [&one](const std::shared_ptr<Source>& source) { return source->id() == one.id; });
 
-        if (found != every_source_.end()) made.push_back(*found);
+        if (found != every_source_.end() && (*found)->music() == music) made.push_back(*found);
     }
 
     return made;
@@ -2085,7 +2181,11 @@ void Screen::refreshed() {
     enable("card-close", active != nullptr && active->card() != nullptr);
     enable("library-options", shelved());
     enable("library-tidy", tidiable());
-    enable("library-poster", shelved() || (dynamic_cast<const InfoCard*>(active != nullptr ? active->card() : nullptr) != nullptr && dynamic_cast<const InfoCard*>(active->card())->item().has_value()));
+    enable("library-history", shelved());
+    const auto* info_active = dynamic_cast<const InfoCard*>(active != nullptr ? active->card() : nullptr);
+    const auto* album_active = dynamic_cast<const AlbumCard*>(active != nullptr ? active->card() : nullptr);
+
+    enable("library-poster", shelved() || (info_active != nullptr && info_active->item().has_value()) || (album_active != nullptr && album_active->folder().has_value()));
     menu_->check("hidden", options_->listing().hidden);
 
     for (const auto& [id, by] : {std::pair{"sort-name", Order::name}, std::pair{"sort-size", Order::size}, std::pair{"sort-modified", Order::modified}}) {

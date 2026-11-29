@@ -7,6 +7,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "tal/bytes.hpp"
@@ -193,6 +194,8 @@ struct Desk {
 };
 
 [[nodiscard]] std::shared_ptr<tal::Settings> settings_of(Desk& desk, std::optional<std::string_view> text = std::nullopt);
+
+[[nodiscard]] std::string mp3(const std::vector<std::pair<std::string, std::string>>& frames);
 
 [[nodiscard]] std::string kept(Desk& desk, const tal::Settings& settings);
 

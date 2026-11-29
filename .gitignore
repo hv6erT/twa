@@ -2,6 +2,9 @@
 /out/
 /build*/
 
+# Packages made by scripts/build.sh and scripts/build.cmd.
+/dist/
+
 # Editor and tool state. CMakeUserPresets.json is personal by design.
 .vs/
 .vscode/

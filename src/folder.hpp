@@ -28,6 +28,7 @@
 
 #include "card.hpp"
 #include "filter.hpp"
+#include "item.hpp"
 #include "shelving.hpp"
 #include "tidying.hpp"
 #include "view.hpp"
@@ -252,6 +253,16 @@ public:
 
     void postpone();
 
+    [[nodiscard]] const std::optional<Aged>& aged() const { return aged_; }
+
+    [[nodiscard]] bool erasing() const { return erasing_; }
+
+    void erase_aged();
+
+    void spare_aged();
+
+    void spare(std::shared_ptr<std::set<std::string>> roots);
+
     [[nodiscard]] const tal::Port<tal::fs::Files>& files() const { return files_; }
 
     [[nodiscard]] std::shared_ptr<tal::Model> rows() const;
@@ -354,6 +365,8 @@ private:
 
     [[nodiscard]] tal::Task<void> resumed(bool forward);
 
+    [[nodiscard]] tal::Task<void> erased_aged(Aged aged);
+
     [[nodiscard]] tal::Task<void> measured(std::uint64_t generation);
 
     void shown(std::vector<tal::fs::Entry> entries, std::optional<std::string> cursor, bool keep);
@@ -400,6 +413,9 @@ private:
     std::shared_ptr<TidyLog> interrupted_;
     bool resuming_ = false;
     bool postponed_ = false;
+    std::optional<Aged> aged_;
+    bool erasing_ = false;
+    std::shared_ptr<std::set<std::string>> spared_ = std::make_shared<std::set<std::string>>();
     std::optional<Standing> sift_;
     tal::Hook recognizing_;
     tal::Scope reads_;
@@ -493,6 +509,9 @@ private:
     void noticed();
 
     void bannered();
+
+    template <typename L>
+    void aged_bannered(const L& line);
 
     void retired(std::vector<std::shared_ptr<tal::Action>> answers, std::vector<std::shared_ptr<tal::Node>> nodes);
 

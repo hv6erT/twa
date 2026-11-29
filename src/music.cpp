@@ -1,0 +1,152 @@
+#include "music.hpp"
+
+#include <charconv>
+#include <cstdio>
+#include <utility>
+#include <variant>
+
+#include "tal/text.hpp"
+
+// The music of a library: a track as its tags say it (whatever scheme holds them: ID3, Vorbis,
+// iTunes, APE, ID3v1), and where the layout of the servers puts it: the artist of the album, the
+// album with its year, the discs of an album of many, the number and the title of the track.
+namespace twa {
+
+namespace {
+
+// The value of `field` as a text: a number written out.
+std::string text_of(const tal::meta::Field& field) {
+    if (const auto* said = std::get_if<std::string>(&field.value)) return *said;
+
+    return std::to_string(std::get<std::int64_t>(field.value));
+}
+
+// Whether the key `key` of a field is one of `names`, in any case of letters.
+bool named_as(std::string_view key, std::initializer_list<std::string_view> names) {
+    const std::string lowered = tal::text::lowered(key);
+
+    for (const std::string_view one : names)
+        if (lowered == tal::text::lowered(one)) return true;
+
+    return false;
+}
+
+// A whole number at the start of `text` (after spaces); none without one.
+std::optional<int> leading(std::string_view text) {
+    while (!text.empty() && text.front() == ' ') text.remove_prefix(1);
+
+    int made = 0;
+    const auto [end, trouble] = std::from_chars(text.data(), text.data() + text.size(), made);
+
+    if (trouble != std::errc{} || end == text.data()) return std::nullopt;
+
+    return made;
+}
+
+}
+
+// The year a date of tags says ("1996", "1996-05-01", "1996/05"): its first four digits when they
+// make a year between 1860 and `now`; none else.
+std::optional<int> year_said(std::string_view date, int now) {
+    if (date.size() < 4) return std::nullopt;
+
+    int made = 0;
+    const auto [end, trouble] = std::from_chars(date.data(), date.data() + 4, made);
+
+    if (trouble != std::errc{} || end != date.data() + 4 || made < 1860 || made > now) return std::nullopt;
+
+    return made;
+}
+
+// The number and the count of a track or a disc as tags write them ("5/12", "5", "05 of 12").
+std::pair<std::optional<int>, std::optional<int>> numbers_said(std::string_view text) {
+    const std::optional<int> first = leading(text);
+    const std::size_t slash = text.find_first_of("/");
+    const std::optional<int> second = slash == std::string_view::npos ? std::nullopt : leading(text.substr(slash + 1));
+
+    return {first && *first > 0 ? first : std::nullopt, second && *second > 0 ? second : std::nullopt};
+}
+
+// The track at `where` as the tags of `told` say it: the first value of each field in the order of
+// the schemes the file holds (ID3v2, Vorbis, iTunes, APE before ID3v1), its length from the file;
+// the year bounded by `now`, the date kept as the tag writes it.
+Track track_of(const tal::Path& where, const tal::meta::Description& told, int now) {
+    Track made;
+
+    made.where = where;
+
+    if (told.properties.duration) made.length = std::chrono::duration_cast<std::chrono::seconds>(*told.properties.duration);
+
+    const auto first = [](std::string& into, const std::string& value) {
+        if (into.empty() && !value.empty()) into = value;
+    };
+
+    for (const tal::meta::Field& one : told.fields) {
+        const std::string value = text_of(one);
+        const std::string_view key = one.key;
+
+        if (named_as(key, {"TIT2", "TITLE", "\xC2\xA9nam", "title"})) first(made.title, value);
+        else if (named_as(key, {"TPE1", "ARTIST", "\xC2\xA9" "ART", "artist"})) first(made.artist, value);
+        else if (named_as(key, {"TPE2", "ALBUMARTIST", "ALBUM ARTIST", "aART"})) first(made.album_artist, value);
+        else if (named_as(key, {"TALB", "ALBUM", "\xC2\xA9" "alb", "album"})) first(made.album, value);
+        else if (named_as(key, {"TDRC", "TYER", "DATE", "YEAR", "\xC2\xA9" "day", "year"})) {
+            if (!made.year) made.year = year_said(value, now);
+
+            first(made.date, value);
+        } else if (named_as(key, {"TRCK", "TRACKNUMBER", "trkn", "TRACK", "track"})) {
+            const auto [number, numbers] = numbers_said(value);
+
+            if (!made.number) made.number = number;
+            if (!made.numbers) made.numbers = numbers;
+        } else if (named_as(key, {"TPOS", "DISCNUMBER", "disk", "DISC"})) {
+            const auto [disc, discs] = numbers_said(value);
+
+            if (!made.disc) made.disc = disc;
+            if (!made.discs) made.discs = discs;
+        } else if (named_as(key, {"TRACKTOTAL", "TOTALTRACKS"})) {
+            if (!made.numbers) made.numbers = leading(value);
+        } else if (named_as(key, {"DISCTOTAL", "TOTALDISCS"})) {
+            if (!made.discs) made.discs = leading(value);
+        } else if (named_as(key, {"TXXX:MusicBrainz Album Id", "MUSICBRAINZ_ALBUMID", "----:com.apple.iTunes:MusicBrainz Album Id"})) {
+            first(made.release_id, value);
+        } else if (named_as(key, {"UFID:http://musicbrainz.org", "MUSICBRAINZ_TRACKID", "----:com.apple.iTunes:MusicBrainz Track Id"})) {
+            first(made.recording_id, value);
+        }
+    }
+
+    return made;
+}
+
+// The folder of an album under the root: "Artist/Album (Year)", each part made safe for every
+// system (`file_safe`); "Various Artists" for an album without an artist.
+std::string album_folder(const std::string& artist, const std::string& album, std::optional<int> year) {
+    const std::string who = file_safe(artist.empty() ? std::string{various_artists} : artist);
+    const std::string what = file_safe(album) + (year ? " (" + std::to_string(*year) + ")" : std::string{});
+
+    return who + "/" + what;
+}
+
+// Where `track` goes under the root, as every server reads it: the folder of its album
+// (`album_folder`, by the artist of the album, else of the track), a folder "Disc N" for an album
+// of `many_discs`, then "NN - Title" with the ending `extension`; the number two digits wide (three
+// past 99), none when the tags give none.
+std::string track_placed(const Track& track, bool many_discs, std::string_view extension) {
+    std::string made = album_folder(track.credited(), track.album, track.year) + "/";
+
+    if (many_discs) made += "Disc " + std::to_string(track.disc.value_or(1)) + "/";
+
+    if (track.number) {
+        char number[16];
+
+        (void)std::snprintf(number, sizeof number, "%02d", *track.number);
+        made += std::string{number} + " - ";
+    }
+
+    made += file_safe(track.title.empty() ? std::string{track.where.stem()} : track.title);
+
+    if (!extension.empty()) made += "." + std::string{extension};
+
+    return made;
+}
+
+}

@@ -325,7 +325,7 @@ TRIAL("Library: films and sound by their endings, what a folder holds guessed") 
 // file has none, a part at the end; episodes as S01E05 or 1x05 with their titles after " - ", the
 // series from the folder above "Season 01" or from their own. Where each server puts them: films
 // alike, the series with the years it ran on Jellyfin and the year it began elsewhere, season 0 as
-// Specials on Kodi.
+// Specials on Kodi. A title with a colon, a slash or what Windows refuses is made safe first.
 TRIAL("Library: the names of films and episodes, laid out for each server") {
     SAME(twa::named(Path{"/F/x/Heat.1995.1080p.BluRay.x264.mkv"}, 2026), (Named{"Heat", 1995, {}, {}, {}, {}, {}}));
     SAME(twa::named(Path{"/F/x/1917.2019.2160p.mkv"}, 2026), (Named{"1917", 2019, {}, {}, {}, {}, {}}));
@@ -369,6 +369,13 @@ TRIAL("Library: the names of films and episodes, laid out for each server") {
     SAME(twa::placed(special, Server::kodi, "mkv"), std::string{"Poirot (1989)/Specials/Poirot S00E01.mkv"});
     SAME(twa::placed(special, Server::jellyfin, "mkv"), std::string{"Poirot (1989)/Season 00/Poirot S00E01.mkv"});
     SAME(twa::placed(Named{"Poirot", {}, {}, 12, 105, {}, {}}, Server::plex, ""), std::string{"Poirot/Season 12/Poirot S12E105"});
+
+    SAME(twa::file_safe("Mission: Impossible"), std::string{"Mission - Impossible"});
+    SAME(twa::file_safe("Face/Off"), std::string{"Face-Off"});
+    SAME(twa::file_safe("Who? \"Me\" <*> |x|..."), std::string{"Who Me x"});
+    SAME(twa::file_safe("10:30 PM"), std::string{"10-30 PM"});
+    SAME(twa::placed(Named{"2001: A Space Odyssey", 1968, {}, {}, {}, {}, {}}, Server::jellyfin, "mkv"), std::string{"2001 - A Space Odyssey (1968)/2001 - A Space Odyssey (1968).mkv"});
+    SAME(twa::placed(Named{"Poirot", 1989, {}, 1, 2, "Murder in the Mews?", {}}, Server::plex, "mkv"), std::string{"Poirot (1989)/Season 01/Poirot S01E02 - Murder in the Mews.mkv"});
 }
 
 // Alt+B on a folder founds a library on it: the card counts what lies under it, `.twa` and hidden
@@ -422,7 +429,8 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
     SAME(examples[0].first, std::string{"Heat (1995)/Heat.1995.1080p.BluRay.x264.mkv"});
     SAME(choice(view.choices(), 1), "  (•) " + twa::said::library::films());
     SAME(choice(view.choices(), 2), "  ( ) " + twa::said::library::music());
-    SAME(view.choices().list().model().rows(), std::size_t{9});
+    SAME(view.choices().list().model().rows(), std::size_t{14});
+    SAME(choice(view.choices(), 11), "  (•) " + twa::said::library::days("30"));
 
     scene.press(Key{Code::down});
     scene.press(*tal::Key::from_string("Space"));
@@ -454,6 +462,7 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
 
     OUGHT(!card->library().nfo);
 
+    view.choices().list().current = std::size_t{13};
     scene.press(Key{Code::down});
     settled(desk, scene);
 
@@ -648,7 +657,7 @@ TRIAL("Library: the options of the library of the active folder") {
     OUGHT(dynamic_cast<twa::OptionsCard&>(*shown.card()).part() == twa::OptionsPart::library);
     OUGHT(scene.where(twa::said::library::options_heading("/home/Filmy")).has_value());
     OUGHT(view.list() != nullptr);
-    SAME(view.list()->model().rows(), std::size_t{10});
+    SAME(view.list()->model().rows(), std::size_t{15});
     SAME(view.list()->model().entry(9, 0).text, "  [ ] " + twa::said::library::certain());
 
     view.list()->focus();
@@ -663,6 +672,12 @@ TRIAL("Library: the options of the library of the active folder") {
     settled(desk, scene);
 
     OUGHT(shelf_in(desk, "/home/Filmy").library == (Library{Holding::films, Server::plex, true, true}));
+
+    view.list()->current = std::size_t{14};
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(shelf_in(desk, "/home/Filmy").library.trash_days, 0);
 
     shown.screen->commands().find("card-previous")->run();
     settled(desk, scene);

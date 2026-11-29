@@ -32,13 +32,20 @@ void Screen::item_asked(const ItemAsked& what) {
     }
 }
 
-// "Poster from the source": the window of the posters of the item the Info card active shows, or
-// of the one under the cursor of the folder card active (`postering_from`).
+// "Poster from the source": the window of the posters of the item the Info card active shows, of
+// the covers of the album the album card active shows (`AlbumCard::ask_cover`), or of the posters
+// of the item under the cursor of the folder card active (`postering_from`).
 void Screen::postering() {
     Pane* pane = workspace_->active();
 
     if (auto* info = pane != nullptr ? dynamic_cast<InfoCard*>(pane->card()) : nullptr) {
         if (info->item()) posters_shown(info->files(), *info->item(), info->inquiry(), info->identities());
+
+        return;
+    }
+
+    if (auto* album = pane != nullptr ? dynamic_cast<AlbumCard*>(pane->card()) : nullptr) {
+        album->ask_cover();
 
         return;
     }
@@ -192,6 +199,119 @@ tal::Task<void> Screen::poster_taken(std::weak_ptr<PosterForm> form, tal::Port<t
     if (window != nullptr) window->close();
 }
 
+// The window of the covers of the album `card` shows, from the Cover Art Archive: asked of its
+// inquiry by the release chosen and its group in the background (`covered`), the thumbnails of a
+// page fetched as it is shown (`thumbed`), the cover chosen fetched in full and kept as cover.jpg
+// of the album (`cover_taken`). Without an inquiry, or a release to ask by, the sources are
+// silent.
+void Screen::covers_shown(AlbumCard& card) {
+    tal::Layers* above = layers();
+
+    if (above == nullptr || !card.folder()) return;
+
+    auto form = std::make_shared<PosterForm>(std::string{card.folder()->name()}, said::album::cover_source(), "cover.jpg", true);
+    const std::weak_ptr<PosterForm> held = form;
+    const std::weak_ptr<AlbumCard> album = std::static_pointer_cast<AlbumCard>(card.shared_from_this());
+    std::vector<Identity> known = card.identities();
+
+    hooks_.add(form->on<PostersPaged>([this, held](PostersPaged& what) { works_.run(thumbed(held, what.first)); }));
+    hooks_.add(form->on<PosterChosen>([this, held, album](PosterChosen& what) {
+        const std::shared_ptr<PosterForm> window = held.lock();
+
+        if (window == nullptr || what.chosen >= window->posters().size()) return;
+
+        works_.run(cover_taken(held, album, window->posters()[what.chosen].large));
+    }));
+
+    (void)above->open(form);
+
+    if (card.inquiry() == nullptr || known.empty()) form->silent();
+    else works_.run(covered(held, card.inquiry(), std::move(known)));
+}
+
+// The covers of the album known by `known` asked of `inquiry` for the window `form`: shown with
+// the thumbnails of the first page (`thumbed`), or none, or the sources silent; the answers kept.
+tal::Task<void> Screen::covered(std::weak_ptr<PosterForm> form, std::shared_ptr<Inquiry> inquiry, std::vector<Identity> known) {
+    std::vector<Poster> got;
+    bool silent = false;
+
+    try {
+        got = co_await inquiry->covers(std::move(known));
+    } catch (const tal::Trouble&) {
+        silent = true;
+    }
+
+    try {
+        co_await inquiry->kept();
+    } catch (const tal::Trouble&) {
+    }
+
+    const std::shared_ptr<PosterForm> window = form.lock();
+
+    if (window == nullptr) co_return;
+
+    if (silent) {
+        window->silent();
+
+        co_return;
+    }
+
+    if (got.empty()) {
+        window->none();
+
+        co_return;
+    }
+
+    window->offered(std::move(got));
+    co_await thumbed(form, 0);
+}
+
+// The cover at `address` fetched in full and kept as cover.jpg of the album `card` shows, the one
+// there was put aside so that the journal takes it back (`replaced`); the card and the folder
+// cards there look again and the window `form` closes, or says why the cover was not kept.
+tal::Task<void> Screen::cover_taken(std::weak_ptr<PosterForm> form, std::weak_ptr<AlbumCard> card, std::string address) {
+    std::vector<Operation::Trace> traces;
+    std::string why;
+    tal::Port<tal::fs::Files> files;
+    tal::Path root;
+    tal::Path folder;
+
+    if (const std::shared_ptr<AlbumCard> one = card.lock(); one != nullptr && one->folder()) {
+        files = one->files();
+        root = one->root();
+        folder = *one->folder();
+    } else {
+        co_return;
+    }
+
+    try {
+        tal::Bytes picture = co_await picture_from(tal::Port<Web>{}, std::move(address));
+        const tal::Path cover = folder / "cover.jpg";
+
+        traces = co_await replaced(files, root, cover, std::move(picture));
+    } catch (const tal::Trouble& trouble) {
+        why = trouble.what();
+    }
+
+    const std::shared_ptr<PosterForm> window = form.lock();
+
+    if (!why.empty()) {
+        if (window != nullptr) window->refused(why);
+
+        co_return;
+    }
+
+    journal_->noted(Journal::Act::rewrite, std::move(traces));
+
+    for (Card* one : workspace_->cards()) {
+        if (auto* album = dynamic_cast<AlbumCard*>(one); album != nullptr && album->folder() && album->folder()->same(folder)) album->relook();
+
+        if (auto* listing = dynamic_cast<FolderCard*>(one); listing != nullptr && listing->folder().same(folder)) listing->refresh();
+    }
+
+    if (window != nullptr) window->close();
+}
+
 // The window of the description of the item `info` shows from the sources: the details asked in
 // the background (`filled`); "Write NFO" writes the fields that change, with the numbers of the
 // sources, and closes it. Without an inquiry (no source on) the sources are silent.
@@ -311,9 +431,9 @@ tal::Task<void> Screen::filled(std::weak_ptr<FillForm> form, std::weak_ptr<InfoC
 }
 
 // Entries `entries` copied or moved (`kind`) through `files` into the folder `to`: into a library
-// of films, from one folder outside it, the plan of their coming in (a card of the tidying that
-// recognizes them, `TidyCard::Incoming`), beside the active pane; anything else straight into the
-// queue as before.
+// (of films, asking the sources; of music, by the tags), from one folder outside it, the plan of
+// their coming in (a card of the tidying that recognizes them, `TidyCard::Incoming`), beside the
+// active pane; anything else straight into the queue as before.
 tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
     std::optional<std::pair<tal::Path, Shelf>> found;
 
@@ -322,9 +442,10 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
     } catch (const tal::Trouble&) {
     }
 
-    const bool films = found && found->second.found == Found::library && found->second.library.holding == Holding::films;
+    const bool library = found && found->second.found == Found::library;
+    const bool music = library && found->second.library.holding == Holding::music;
     const tal::Path from = entries.empty() ? tal::Path{} : entries.front().where.parent();
-    bool coming = films && !entries.empty();
+    bool coming = library && !entries.empty();
     bool recognizable = false;
 
     for (const tal::fs::Entry& one : entries) {
@@ -334,7 +455,7 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
 
         const bool folder = one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder);
 
-        if (folder || video(one.where.name())) recognizable = true;
+        if (folder || (music ? sound(one.where.name()) : video(one.where.name()))) recognizable = true;
     }
 
     if (!coming || !recognizable) {
@@ -345,7 +466,8 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
 
     auto recognition = std::make_shared<Recognition>(files, found->first, found->second.library);
 
-    recognition->consult(consulted());
+    if (!music) recognition->consult(consulted(false));
+
     recognition->start(from, entries);
 
     TidyCard::Incoming incoming{kind, from, to, std::move(entries)};
@@ -366,7 +488,8 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
 }
 
 // The window of the item `item` of the entries coming in on `card` that meets what is there
-// (`ClashForm`); its answer settles the item and closes it.
+// (`ClashForm`); its answer settles the item of that name (the items may have been recognized anew
+// meanwhile) and closes it.
 void Screen::clashing(TidyCard& card, std::size_t item) {
     if (!card.incoming() || item >= card.items().size() || !card.items()[item].clash) return;
 
@@ -375,8 +498,13 @@ void Screen::clashing(TidyCard& card, std::size_t item) {
     const std::weak_ptr<TidyCard> held = std::static_pointer_cast<TidyCard>(card.shared_from_this());
     const std::weak_ptr<ClashForm> window = form;
 
-    hooks_.add(form->on<ClashSettled>([held, window, item](ClashSettled& what) {
-        if (const std::shared_ptr<TidyCard> asking = held.lock()) asking->settle(item, what.how);
+    const std::string name = one.name;
+
+    hooks_.add(form->on<ClashSettled>([held, window, name](ClashSettled& what) {
+        if (const std::shared_ptr<TidyCard> asking = held.lock())
+            for (std::size_t at = 0; at < asking->items().size(); ++at)
+                if (asking->items()[at].name == name) asking->settle(at, what.how);
+
 
         if (const std::shared_ptr<ClashForm> shown = window.lock()) shown->close();
     }));

@@ -137,6 +137,32 @@ private:
 
 [[nodiscard]] std::string described(const Journal::Record& one);
 
+[[nodiscard]] std::string_view act_name(Journal::Act act);
+
+[[nodiscard]] std::optional<Journal::Act> act_named(std::string_view name);
+
+[[nodiscard]] std::string_view deed_name(Operation::Deed deed);
+
+[[nodiscard]] std::optional<Operation::Deed> deed_named(std::string_view name);
+
+[[nodiscard]] tal::json::Value alteration_saved(const Alteration& one);
+
+[[nodiscard]] Alteration alteration_read(const tal::json::Value* one);
+
+struct Noted : tal::Event {
+    explicit Noted(const Journal::Record& made) : record(made) {}
+
+    const Journal::Record& record;
+};
+
+struct Replayed : tal::Event {
+    Replayed(const Journal::Record& of, bool back, std::vector<Operation::Trace> made) : record(of), undoing(back), traces(std::move(made)) {}
+
+    const Journal::Record& record;
+    bool undoing;
+    std::vector<Operation::Trace> traces;
+};
+
 class JournalCard : public Card {
 public:
     explicit JournalCard(std::shared_ptr<Journal> journal = nullptr);

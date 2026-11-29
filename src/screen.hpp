@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -23,6 +24,9 @@
 #include "tal/window.hpp"
 
 #include "about.hpp"
+#include "history.hpp"
+#include "historycard.hpp"
+#include "album.hpp"
 #include "browse.hpp"
 #include "commands.hpp"
 #include "console.hpp"
@@ -90,6 +94,10 @@ public:
     void going(std::string start, bool adding);
 
     void tidying();
+
+    void historied();
+
+    [[nodiscard]] tal::Task<void> reverting(std::weak_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
 
     [[nodiscard]] bool shelved() const;
 
@@ -174,7 +182,7 @@ private:
 
     void placed_anew();
 
-    [[nodiscard]] std::vector<std::shared_ptr<Source>> consulted() const;
+    [[nodiscard]] std::vector<std::shared_ptr<Source>> consulted(bool music) const;
 
     void skinned();
 
@@ -215,6 +223,12 @@ private:
     [[nodiscard]] tal::Task<void> thumbed(std::weak_ptr<PosterForm> form, std::size_t first);
 
     [[nodiscard]] tal::Task<void> poster_taken(std::weak_ptr<PosterForm> form, tal::Port<tal::fs::Files> files, Item item, std::string address);
+
+    void covers_shown(AlbumCard& card);
+
+    [[nodiscard]] tal::Task<void> covered(std::weak_ptr<PosterForm> form, std::shared_ptr<Inquiry> inquiry, std::vector<Identity> known);
+
+    [[nodiscard]] tal::Task<void> cover_taken(std::weak_ptr<PosterForm> form, std::weak_ptr<AlbumCard> card, std::string address);
 
     void filling(InfoCard& info);
 
@@ -337,6 +351,8 @@ private:
     tal::Label* summary_ = nullptr;
     std::shared_ptr<Operations> operations_ = std::make_shared<Operations>();
     std::shared_ptr<Journal> journal_ = std::make_shared<Journal>();
+    std::unique_ptr<Chronicle> chronicle_;
+    std::shared_ptr<std::set<std::string>> spared_ = std::make_shared<std::set<std::string>>();
     std::weak_ptr<QuestionForm> asking_;
     std::weak_ptr<Operation> waived_;
     std::vector<std::string> targets_;

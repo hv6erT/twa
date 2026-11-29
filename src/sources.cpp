@@ -1,5 +1,6 @@
 #include "sources.hpp"
 
+#include <cmath>
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -13,6 +14,7 @@
 #include "tal/json.hpp"
 #include "tal/trouble.hpp"
 
+#include "music.hpp"
 #include "options.hpp"
 
 namespace twa {
@@ -151,8 +153,9 @@ void Pacer::done() {
 void Pacer::hold(std::chrono::milliseconds much) { held_until_ = std::max(held_until_, std::chrono::steady_clock::now() + much); }
 
 // What `one` to the source gives through `web` at the pace `pace`, read as JSON: an answer "too
-// many" (429) waited out as long as the source says (Retry-After, in seconds) up to `most_waits`
-// times; 401 and 403 refused, another failure broken, an answer that is no JSON malformed.
+// many" (429, or 503 as MusicBrainz says it) waited out as long as the source says (Retry-After, in
+// seconds) up to `most_waits` times; 401 and 403 refused, another failure broken, an answer that is
+// no JSON malformed.
 tal::Task<Value> Source::answered(Web& web, Pacer& pace, tal::net::Request one) const {
     for (int waits = 0;; ++waits) {
         co_await pace.turn();
@@ -170,7 +173,7 @@ tal::Task<Value> Source::answered(Web& web, Pacer& pace, tal::net::Request one) 
 
         if (failed) std::rethrow_exception(failed);
 
-        if (got.status == 429 && waits < most_waits) {
+        if ((got.status == 429 || got.status == 503) && waits < most_waits) {
             std::chrono::milliseconds wait = usual_wait;
 
             if (const std::string* after = got.header("Retry-After")) {
@@ -220,6 +223,20 @@ tal::Task<std::vector<Telecast>> Source::telecasts(Identity) {
 // without pictures.
 tal::Task<std::vector<Poster>> Source::posters(Form, Identity) {
     throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no posters"};
+    co_return std::vector<Poster>{};
+}
+
+// The releases of an album the source finds by its artist and title (`asked`): unsupported by a
+// source of films.
+tal::Task<std::vector<AlbumRelease>> Source::releases(AlbumAsked) {
+    throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no albums"};
+    co_return std::vector<AlbumRelease>{};
+}
+
+// The covers of the release or the group of releases the source knows by `known`: unsupported by
+// a source without covers.
+tal::Task<std::vector<Poster>> Source::covers(Identity) {
+    throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no covers"};
     co_return std::vector<Poster>{};
 }
 
@@ -657,7 +674,7 @@ tal::Task<std::vector<Candidate>> WikidataSource::entities(std::vector<std::stri
                 const std::string amount = text_at(*value, "amount");
                 double minutes = 0;
 
-                if (std::sscanf(amount.c_str(), "%lf", &minutes) == 1) candidate.runtime = runtime_of(static_cast<std::int64_t>(minutes + 0.5));
+                if (std::sscanf(amount.c_str(), "%lf", &minutes) == 1) candidate.runtime = runtime_of(static_cast<std::int64_t>(std::llround(minutes)));
             }
 
         if (!candidate.title.empty()) made.push_back(std::move(candidate));
@@ -799,6 +816,194 @@ tal::Task<std::vector<Candidate>> AnilistSource::sought(Query asked) {
         if (const Value* cover = one.find("coverImage"); cover != nullptr) candidate.thumbnail = text_at(*cover, "medium");
 
         if (!candidate.title.empty()) made.push_back(std::move(candidate));
+    }
+
+    co_return made;
+}
+
+// MusicBrainz through `web`: one request a second, as it asks of every program, one at a time.
+MusicBrainzSource::MusicBrainzSource(tal::Port<Web> web) : web_(std::move(web)), pace_(1, 1, std::chrono::milliseconds{1000}) {}
+
+// MusicBrainz knows no films: unsupported.
+tal::Task<std::vector<Candidate>> MusicBrainzSource::sought(Query) {
+    throw tal::Trouble{tal::Kind::unsupported, "musicbrainz: no films"};
+    co_return std::vector<Candidate>{};
+}
+
+// The search of MusicBrainz for the album `asked`, in its Lucene syntax: the title as a phrase, and
+// the artist as one where there is an artist that is not Various Artists; quotes and backslashes
+// escaped.
+std::string MusicBrainzSource::searched(const AlbumAsked& asked) {
+    const auto phrase = [](const std::string& text) {
+        std::string made = "\"";
+
+        for (const char one : text) {
+            if (one == '"' || one == '\\') made += '\\';
+
+            made += one;
+        }
+
+        return made + "\"";
+    };
+    std::string made = "release:" + phrase(asked.album);
+
+    if (!asked.artist.empty() && asked.artist != various_artists) made += " AND artist:" + phrase(asked.artist);
+
+    return made;
+}
+
+// The releases MusicBrainz finds for the album `asked` (`searched`), the first few of them looked
+// up for their tracks (`looked_up`), in the order of its score; one that cannot be looked up is
+// passed.
+tal::Task<std::vector<AlbumRelease>> MusicBrainzSource::releases(AlbumAsked asked) {
+    const std::string address = "https://musicbrainz.org/ws/2/release/?fmt=json&limit=" + std::to_string(kept_found) + "&query=" + query_encoded(searched(asked));
+    const Value found = co_await answered(*web_, pace_, request_to(address));
+    const Value* list = array_at(found, "releases");
+    std::vector<AlbumRelease> made;
+
+    if (list == nullptr) co_return made;
+
+    for (std::size_t at = 0; at < list->size() && made.size() < detailed_found; ++at) {
+        const std::string id = text_at(list->at(at), "id");
+
+        if (id.empty()) continue;
+
+        std::optional<AlbumRelease> one;
+
+        try {
+            one = co_await looked_up(id);
+        } catch (const tal::Trouble& why) {
+            if (why.kind() == tal::Kind::refused) throw;
+        }
+
+        if (one) made.push_back(std::move(*one));
+    }
+
+    co_return made;
+}
+
+// The release `id` of MusicBrainz with its group, its artists and every track of every medium: the
+// title, the artist (credited as MusicBrainz joins the names), the year of the release and the
+// first of its group, the country, the format of the first medium, the discs, and each track with
+// its disc, number, title, artist, length and recording. None for an answer that is no release.
+tal::Task<std::optional<AlbumRelease>> MusicBrainzSource::looked_up(std::string id) {
+    const Value got = co_await answered(*web_, pace_, request_to("https://musicbrainz.org/ws/2/release/" + query_encoded(id) + "?fmt=json&inc=recordings+artist-credits+release-groups"));
+    const auto credited = [](const Value& one) {
+        std::string made;
+        const Value* credit = array_at(one, "artist-credit");
+
+        for (std::size_t at = 0; credit != nullptr && at < credit->size(); ++at) made += text_at(credit->at(at), "name") + text_at(credit->at(at), "joinphrase");
+
+        return made;
+    };
+    const auto year_of_date = [](const std::string& date) {
+        const std::vector<int> years = years_in({date});
+
+        return years.empty() ? std::nullopt : std::optional<int>{years.front()};
+    };
+
+    if (text_at(got, "id").empty()) co_return std::nullopt;
+
+    AlbumRelease made;
+
+    made.source = "musicbrainz";
+    made.id = text_at(got, "id");
+    made.title = text_at(got, "title");
+    made.artist = credited(got);
+    made.year = year_of_date(text_at(got, "date"));
+    made.country = text_at(got, "country");
+
+    if (const Value* credit = array_at(got, "artist-credit"); credit != nullptr && credit->size() > 0)
+        if (const Value* artist = credit->at(0).find("artist")) made.artist_id = text_at(*artist, "id");
+
+    if (const Value* group = got.find("release-group"); group != nullptr && group->kind() == Kind::object) {
+        made.group_id = text_at(*group, "id");
+        made.first_year = year_of_date(text_at(*group, "first-release-date"));
+    }
+
+    const Value* media = array_at(got, "media");
+    int disc = 0;
+
+    for (std::size_t at = 0; media != nullptr && at < media->size(); ++at) {
+        const Value& medium = media->at(at);
+        const Value* tracks = array_at(medium, "tracks");
+
+        disc = static_cast<int>(number_at(medium, "position").value_or(disc + 1));
+
+        if (made.medium.empty()) made.medium = text_at(medium, "format");
+
+        for (std::size_t track = 0; tracks != nullptr && track < tracks->size(); ++track) {
+            const Value& one = tracks->at(track);
+            Released released;
+            const Value* recording = one.find("recording");
+
+            released.disc = disc;
+            released.number = static_cast<int>(number_at(one, "position").value_or(static_cast<std::int64_t>(track + 1)));
+            released.title = text_at(one, "title");
+            released.artist = credited(one);
+
+            if (const std::optional<std::int64_t> length = number_at(one, "length"); length && *length > 0) released.length = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::milliseconds{*length} + std::chrono::milliseconds{500});
+
+            if (recording != nullptr && recording->kind() == Kind::object) released.recording_id = text_at(*recording, "id");
+
+            made.tracks.push_back(std::move(released));
+        }
+    }
+
+    made.discs = std::max(disc, 1);
+
+    co_return std::optional<AlbumRelease>{std::move(made)};
+}
+
+// The Cover Art Archive through `web`: ten requests a second, two at once.
+CoverArtSource::CoverArtSource(tal::Port<Web> web) : web_(std::move(web)), pace_(2, 10, std::chrono::milliseconds{1000}) {}
+
+// The Cover Art Archive knows no films: unsupported.
+tal::Task<std::vector<Candidate>> CoverArtSource::sought(Query) {
+    throw tal::Trouble{tal::Kind::unsupported, "coverart: no films"};
+    co_return std::vector<Candidate>{};
+}
+
+// The front covers of the release (`known` of MusicBrainz) or of its group ("musicbrainz-group"):
+// each with its thumbnail of 250 and the picture of 1200, else the picture itself; none where the
+// archive has none (404). Unsupported for a number of another source.
+tal::Task<std::vector<Poster>> CoverArtSource::covers(Identity known) {
+    std::string kind;
+
+    if (known.kind == "musicbrainz") kind = "release";
+    else if (known.kind == "musicbrainz-group") kind = "release-group";
+    else throw tal::Trouble{tal::Kind::unsupported, "coverart: not of MusicBrainz"};
+
+    Value got;
+    bool none = false;
+
+    try {
+        got = co_await answered(*web_, pace_, request_to("https://coverartarchive.org/" + kind + "/" + query_encoded(known.id)));
+    } catch (const tal::Trouble& why) {
+        if (why.kind() != tal::Kind::broken || why.code() != 404) throw;
+
+        none = true;
+    }
+
+    std::vector<Poster> made;
+    const Value* images = none ? nullptr : array_at(got, "images");
+
+    for (std::size_t at = 0; images != nullptr && at < images->size(); ++at) {
+        const Value& one = images->at(at);
+        const Value* front = one.find("front");
+        const Value* thumbnails = one.find("thumbnails");
+
+        if (front == nullptr || front->kind() != Kind::boolean || !front->boolean()) continue;
+
+        Poster cover;
+        const std::string large = thumbnails != nullptr ? text_at(*thumbnails, "1200") : std::string{};
+
+        cover.small = thumbnails != nullptr ? text_at(*thumbnails, "250") : std::string{};
+        cover.large = large.empty() ? text_at(one, "image") : large;
+
+        if (cover.small.empty()) cover.small = cover.large;
+
+        if (!cover.large.empty()) made.push_back(std::move(cover));
     }
 
     co_return made;

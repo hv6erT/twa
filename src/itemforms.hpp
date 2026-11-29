@@ -41,7 +41,7 @@ class PosterForm : public tal::Form {
 public:
     static constexpr std::size_t on_page = 4;
 
-    PosterForm(std::string item, std::string source, std::string kept_as);
+    PosterForm(std::string item, std::string source, std::string kept_as, bool cover = false);
 
     [[nodiscard]] const std::vector<Poster>& posters() const { return posters_; }
 
@@ -67,6 +67,7 @@ private:
     void shown();
 
     std::string source_;
+    bool cover_ = false;
     std::vector<Poster> posters_;
     std::vector<tal::Bytes> pictures_;
     std::size_t chosen_ = 0;

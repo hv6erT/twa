@@ -312,7 +312,8 @@ private:
     }
 
     // The title, the year and the length the recognition gives `one` in the column `column` of a
-    // library; a title to be decided with "?".
+    // library; a title to be decided with "?". In a library of music the title of an album is its
+    // artist and title, the length its tracks (an artist's, its albums), and the formats follow.
     [[nodiscard]] tal::Entry shelved(const Row& one, std::size_t column) const {
         const Recognized* known = one.up ? nullptr : recognition_->of(one.entry.where.name());
 
@@ -321,9 +322,13 @@ private:
         const Named& name = known->name;
         std::string text;
 
-        if (column == 2) text = known->standing == Standing::deciding ? said::shelf::undecided(name.title) : name.title;
+        const bool music = recognition_->library().holding == Holding::music;
+        const std::string title = music && known->albums == 0 && !known->artist.empty() ? known->artist + " – " + name.title : name.title;
+
+        if (column == 2) text = known->standing == Standing::deciding ? said::shelf::undecided(title) : title;
         else if (column == 3 && name.year) text = std::to_string(*name.year) + (name.last_year ? "–" + std::to_string(*name.last_year) : std::string{});
         else if (column == 4) text = known->length;
+        else if (column == 5) text = known->format;
 
         return tal::Entry{std::move(text), column == 2 ? "" : "hint", {}, column == 2 ? tal::Elide::end : tal::Elide::none, false};
     }
@@ -1343,11 +1348,11 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     if (!offline) shelves_.run(shelved(folder_, generation_));
 }
 
-// Finds whether `folder` lies in a library (what was found kept, `shelf`) and, when it is one of
-// films, recognizes its entries in
-// the background (`Recognition`, the one there was for the same library going on), the card
-// showing the columns of a library and telling `Tallied` as the recognition goes; else shows plain
-// entries again. Nothing once another read began (`generation`).
+// Finds whether `folder` lies in a library (what was found kept, `shelf`) and, when it does,
+// recognizes its entries in the background (`Recognition`, the one there was for the same library
+// going on; the sources asked in a library of films only), the card showing the columns of a
+// library and telling `Tallied` as the recognition goes; else shows plain entries again. Nothing
+// once another read began (`generation`).
 tal::Task<void> FolderCard::shelved(tal::Path folder, std::uint64_t generation) {
     std::optional<std::pair<tal::Path, Shelf>> found;
 
@@ -1362,9 +1367,9 @@ tal::Task<void> FolderCard::shelved(tal::Path folder, std::uint64_t generation) 
 
     shelf_ = found ? found->second.found : Found::none;
 
-    const bool films = found && found->second.found == Found::library && found->second.library.holding == Holding::films;
+    const bool library = found && found->second.found == Found::library;
 
-    if (!films) {
+    if (!library) {
         if (recognition_ == nullptr) co_return;
 
         recognition_.reset();
@@ -1381,7 +1386,8 @@ tal::Task<void> FolderCard::shelved(tal::Path folder, std::uint64_t generation) 
         recognition_ = std::make_shared<Recognition>(files_, found->first, found->second.library);
         recognizing_ = recognition_->on<Recognizing>([this](Recognizing&) { recognized(); });
         sift_.reset();
-        recognition_->consult(sources_);
+
+        if (found->second.library.holding == Holding::films) recognition_->consult(sources_);
     }
 
     recognition_->start(folder_, entries_);
@@ -1396,6 +1402,58 @@ tal::Task<void> FolderCard::shelved(tal::Path folder, std::uint64_t generation) 
     if (generation != generation_ || recognition_ == nullptr || !recognition_->root().same(root)) co_return;
 
     interrupted_ = log ? std::make_shared<TidyLog>(std::move(*log)) : nullptr;
+    restated();
+
+    const int days = found->second.library.trash_days;
+
+    if (interrupted_ != nullptr || spared_->contains(root.text()) || days <= 0) {
+        if (aged_) {
+            aged_.reset();
+            restated();
+        }
+
+        co_return;
+    }
+
+    Aged aged = co_await aged_in_trash(files_, root, days);
+
+    if (generation != generation_ || recognition_ == nullptr || !recognition_->root().same(root)) co_return;
+
+    aged_ = aged.entries.empty() ? std::nullopt : std::optional<Aged>{std::move(aged)};
+    restated();
+}
+
+// "Erase for good": what lay in the library's trash past its days goes for good (`erased_aged`).
+void FolderCard::erase_aged() {
+    if (!aged_ || erasing_) return;
+
+    erasing_ = true;
+    restated();
+    resumes_.run(erased_aged(*aged_));
+}
+
+// "Later": the card no longer says what lies in the library's trash, and no card asks again of
+// this library until twa starts anew.
+void FolderCard::spare_aged() {
+    if (!aged_ || erasing_ || recognition_ == nullptr) return;
+
+    spared_->insert(recognition_->root().text());
+    aged_.reset();
+    restated();
+}
+
+// The libraries whose trash no card asks about any more in this run, `roots`, shared with the other
+// cards.
+void FolderCard::spare(std::shared_ptr<std::set<std::string>> roots) {
+    if (roots != nullptr) spared_ = std::move(roots);
+}
+
+// Erases `aged` for good (`trash_emptied`), then the card says nothing more of it.
+tal::Task<void> FolderCard::erased_aged(Aged aged) {
+    (void)co_await trash_emptied(files_, std::move(aged));
+
+    erasing_ = false;
+    aged_.reset();
     restated();
 }
 
@@ -1448,7 +1506,7 @@ tal::Task<void> FolderCard::resumed(bool forward) {
         interrupted_.reset();
 
         if (forward) {
-            Tidied tidied{std::move(traces)};
+            Tidied tidied{std::move(traces), log->shelving};
 
             told(tidied);
         }
@@ -2528,17 +2586,46 @@ void FolderView::retired(std::vector<std::shared_ptr<tal::Action>> answers, std:
     for (std::shared_ptr<tal::Node>& one : nodes) retired_.nodes.push_back(std::move(one));
 }
 
-// Over the table, while a tidying of the library stopped short (`FolderCard::interrupted`): when
-// and after how many steps, why, that the files are whole, and "Finish N", "Undo N" and "Later";
-// while it is being finished or taken back, that alone. Nothing otherwise.
+// Over the table, while things lie in the library's trash past its days (`FolderCard::aged`): how
+// many, how long and how large, that what goes cannot come back, and "Erase for good" and
+// "Later"; while they are erased, that alone. Nothing otherwise.
+template <typename L>
+void FolderView::aged_bannered(const L& line) {
+    const std::optional<Aged>& aged = folder().aged();
+
+    if (!aged) return;
+
+    if (folder().erasing()) {
+        line(said::aged::erasing(), "hint");
+
+        return;
+    }
+
+    const std::size_t many = aged->entries.size();
+    line("!  " + said::aged::said(said::aged::count(many, std::to_string(many)), std::to_string(aged->days), tal::text::size(aged->bytes)), "heading");
+    line("   " + said::aged::hint());
+
+    offers_ = {std::make_shared<tal::Action>(said::aged::erase()), std::make_shared<tal::Action>(said::aged::later())};
+    banner_hooks_.add(offers_[0]->on<tal::Run>([this](tal::Run&) { folder().erase_aged(); }));
+    banner_hooks_.add(offers_[1]->on<tal::Run>([this](tal::Run&) { folder().spare_aged(); }));
+
+    tal::Row& row = banner_->children().add<tal::Row>(4);
+
+    (void)row.children().add<tal::Node>().share(tal::Share{1, 0});
+
+    for (const std::shared_ptr<tal::Action>& one : offers_) (void)row.children().add<tal::Button>(one);
+}
+
+// Over the table, while a tidying of the library, or a coming in, stopped short
+// (`FolderCard::interrupted`): when and after how many steps, why, that the files are whole, and
+// "Finish N", "Undo N" and "Later"; while it is being finished or taken back, that alone. Nothing
+// otherwise.
 void FolderView::bannered() {
     const TidyLog* log = folder().interrupted();
 
     banner_hooks_ = tal::Hooks{};
     retired(std::move(offers_), emptied(*banner_));
     offers_.clear();
-
-    if (log == nullptr) return;
 
     const auto line = [this](std::string text, std::string_view part = {}) {
         tal::Label& made = banner_->children().add<tal::Label>(std::move(text));
@@ -2548,8 +2635,14 @@ void FolderView::bannered() {
         if (!part.empty()) made.add_class(std::string{part});
     };
 
+    if (log == nullptr) {
+        aged_bannered(line);
+
+        return;
+    }
+
     if (folder().resuming()) {
-        line(said::tidy::resuming(), "hint");
+        line(log->shelving ? said::incoming::resuming() : said::tidy::resuming(), "hint");
 
         return;
     }
@@ -2557,7 +2650,11 @@ void FolderView::bannered() {
     const std::size_t done = log->done();
     const std::size_t rest = log->steps.size() - done;
 
-    line("!  " + said::tidy::interrupted(tal::text::date(log->when, tal::text::Style::stamp), std::to_string(done), std::to_string(log->steps.size()), log->trouble), "heading");
+    const std::string when = tal::text::date(log->when, tal::text::Style::stamp);
+    const std::string all = std::to_string(log->steps.size());
+
+    if (log->shelving) line("!  " + said::incoming::interrupted(when, std::to_string(done), all, log->trouble), "heading");
+    else line("!  " + said::tidy::interrupted(when, std::to_string(done), all, log->trouble), "heading");
     line("   " + said::tidy::whole());
 
     offers_ = {std::make_shared<tal::Action>(said::tidy::finish(std::to_string(rest))), std::make_shared<tal::Action>(said::tidy::take_back(std::to_string(done))),
@@ -2637,6 +2734,19 @@ void FolderView::headed() {
     const Sorting sorting = folder().sorting();
     const Columns shown = folder().columns();
     const auto titled = [sorting](std::string title, Order by) { return sorting.by == by ? title + (sorting.down ? " ↓" : " ↑") : title; };
+
+    if (folder().recognition() != nullptr && folder().recognition()->library().holding == Holding::music) {
+        table_->columns = std::vector<tal::Heading>{
+            tal::Heading{said::shelf::state(), tal::Share{0, 2}, tal::Edge::start},
+            tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start},
+            tal::Heading{said::shelf::album(), tal::Share{1, 20, 1}, tal::Edge::start},
+            tal::Heading{said::shelf::year(), tal::Share{0, 6, 2}, tal::Edge::start},
+            tal::Heading{said::shelf::count(), tal::Share{0, 11, 3}, tal::Edge::end},
+            tal::Heading{said::shelf::format(), tal::Share{0, 9, 4}, tal::Edge::start},
+        };
+
+        return;
+    }
 
     if (folder().recognition() != nullptr) {
         table_->columns = std::vector<tal::Heading>{

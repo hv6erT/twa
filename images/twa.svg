@@ -1,0 +1,10 @@
+<svg viewBox="0 0 256 256" width="256" height="256" xmlns="http://www.w3.org/2000/svg">
+  <title>twa</title>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="#1b1f27"/>
+  <rect x="44" y="200" width="168" height="12" rx="6" fill="#5c6576"/>
+  <rect x="52" y="84" width="30" height="112" rx="8" fill="#e6e9ef"/>
+  <rect x="90" y="64" width="30" height="132" rx="8" fill="#a9b0bc"/>
+  <rect x="128" y="96" width="30" height="100" rx="8" fill="#e6e9ef"/>
+  <g transform="rotate(-18 186 120)"><rect x="170" y="62" width="30" height="120" rx="8" fill="#e8c26e"/></g>
+  <path d="M196 40 l0 22 m-10 -10 l10 10 l10 -10" stroke="#e8c26e" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

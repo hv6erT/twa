@@ -23,6 +23,7 @@ struct Library {
     Server server = Server::jellyfin;
     bool nfo = true;
     bool certain = false;
+    int trash_days = 30;
 
     friend bool operator==(const Library&, const Library&) = default;
 };
@@ -92,6 +93,8 @@ struct Named {
 };
 
 [[nodiscard]] Named named(const tal::Path& file, int now);
+
+[[nodiscard]] std::string file_safe(std::string_view text);
 
 [[nodiscard]] std::string placed(const Named& name, Server server, std::string_view extension);
 

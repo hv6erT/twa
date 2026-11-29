@@ -1,5 +1,6 @@
 #include "layouts.hpp"
 
+#include <cmath>
 #include <numeric>
 #include <stdexcept>
 #include <utility>
@@ -58,7 +59,7 @@ void laid(const Shape& shape, tal::Area room, std::vector<tal::Area>& into) {
     for (std::size_t one = 0; one < shape.kids.size(); ++one) {
         sum += shape.parts[one];
 
-        const int end = static_cast<int>(length * sum / whole + 0.5);
+        const int end = static_cast<int>(std::lround(length * sum / whole));
         const tal::Area part = across ? tal::Area{{room.at.x + at, room.at.y}, {end - at, room.size.high}} : tal::Area{{room.at.x, room.at.y + at}, {room.size.wide, end - at}};
 
         laid(shape.kids[one], part, into);

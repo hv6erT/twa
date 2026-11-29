@@ -118,7 +118,7 @@ PhotoMeta photo_before(const tal::meta::Description& one, const PhotoMeta& after
     }
 
     if (wanted.rating || asked(PhotoField::rating)) {
-        if (const std::optional<std::int64_t> rating = photo_rating(one)) made.set.rating = *rating;
+        if (const std::optional<std::int64_t> rating = photo_rating(one)) made.set.rating = rating;
         else made.cleared.push_back(PhotoField::rating);
     }
 

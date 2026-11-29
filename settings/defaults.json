@@ -5,7 +5,7 @@
     "hidden": []
   },
   "sources": {
-    "order": ["tmdb", "wikidata", "tvmaze", "anilist", "imdb"],
+    "order": ["tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "coverart"],
     "off": ["imdb"]
   },
   "network": {
@@ -85,6 +85,7 @@
     "library-options": "",
     "library-tidy": "Alt+U",
     "library-poster": "Alt+K",
+    "library-history": "Alt+L",
     "tree": "Alt+D",
     "card-next": "Ctrl+PgDn",
     "card-previous": "Ctrl+PgUp",

@@ -1,0 +1,291 @@
+#include <algorithm>
+#include <chrono>
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "tal/bytes.hpp"
+#include "tal/clipboard.hpp"
+#include "tal/desktop.hpp"
+#include "tal/document.hpp"
+#include "tal/fs.hpp"
+#include "tal/key.hpp"
+#include "tal/meta.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/process.hpp"
+#include "tal/scene.hpp"
+#include "tal/text.hpp"
+#include "tal/window.hpp"
+
+#include "tal/testing.hpp"
+
+#include "album.hpp"
+#include "desk.hpp"
+#include "folder.hpp"
+#include "itemforms.hpp"
+#include "journal.hpp"
+#include "library.hpp"
+#include "music.hpp"
+#include "pictures.hpp"
+#include "said.hpp"
+#include "screen.hpp"
+
+// The card of an album of a library of music: how it lies, its releases from MusicBrainz weighed
+// and chosen by a digit, its tracks now and after the tags, a title changed in its row, the tags
+// written at once and taken back by the journal; the covers of the Cover Art Archive chosen, kept
+// as cover.jpg and taken back.
+
+namespace {
+
+using namespace std::chrono_literals;
+using tal::Code;
+using tal::Key;
+using tal::Mods;
+using tal::Path;
+using tal::testing::Scene;
+using twa::AlbumCard;
+using twa::Journal;
+using twa::trial::Desk;
+using twa::trial::mp3;
+using Line = twa::trial::ScriptedWeb::Line;
+
+// The text of the file `where` on the disk of `desk`.
+std::string text_at(Desk& desk, const std::string& where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where}))); }
+
+// The track at `where` on the disk of `desk` as its tags say it.
+twa::Track track_at(Desk& desk, const std::string& where) {
+    const tal::meta::Description told = tal::wait(desk.loop, tal::meta::described(Path{where}, tal::Port<tal::fs::Files>{desk.memory}));
+
+    return twa::track_of(Path{where}, told, 2026);
+}
+
+// The library of music /Muzyka: the nocturnes of Chopin in their folder, two tracks named only by
+// their numbers, with a cover.
+void stocked(Desk& desk) {
+    desk.folder("/Muzyka/Chopin/Nokturny (1996)");
+    desk.file("/Muzyka/Chopin/Nokturny (1996)/01 - Track 1.mp3", mp3({{"TPE2", "Chopin"}, {"TALB", "Nokturny"}, {"TIT2", "Track 1"}, {"TRCK", "1"}, {"TDRC", "1996-03-01"}}));
+    desk.file("/Muzyka/Chopin/Nokturny (1996)/02 - Track 2.mp3", mp3({{"TPE2", "Chopin"}, {"TALB", "Nokturny"}, {"TIT2", "Track 2"}, {"TRCK", "2"}, {"TDRC", "1996-03-01"}}));
+    desk.file("/Muzyka/Chopin/Nokturny (1996)/cover.jpg", "old cover");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+}
+
+// MusicBrainz and the Cover Art Archive as the script of the network gives them: one release of
+// the nocturnes with the titles of the tracks, its front cover.
+void scripted(Desk& desk) {
+    desk.web->script = {
+        Line{"/ws/2/release/?", 200, R"({"releases": [{"id": "r-1"}]})"},
+        Line{"/ws/2/release/r-1?", 200,
+             R"({"id": "r-1", "title": "Nokturny", "date": "1996", "country": "DE", "artist-credit": [{"name": "Chopin"}], "release-group": {"id": "g-1", "first-release-date": "1996"},
+                 "media": [{"position": 1, "format": "CD", "tracks": [{"position": 1, "title": "Nokturn b-moll", "recording": {"id": "rec-1"}}, {"position": 2, "title": "Nokturn Es-dur", "recording": {"id": "rec-2"}}]}]})"},
+        Line{"coverartarchive.org/release/r-1", 200, R"({"images": [{"front": true, "image": "https://c/front.jpg", "thumbnails": {"250": "https://c/front-250.jpg", "1200": "https://c/front-1200.jpg"}}]})"},
+        Line{"https://c/front-250.jpg", 200, std::string{twa::pictures::tmdb}},
+        Line{"https://c/front-1200.jpg", 200, "new cover"},
+    };
+}
+
+// A screen over the disk of `desk`, home at /Muzyka/Chopin, in two columns, shown on `scene`.
+struct Shown {
+    Shown(Desk& desk, Scene& scene) : document(scene.time()), desk_(desk), scene_(scene) {
+        layers = &document.children().add<tal::Layers>();
+        screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
+                                               tal::Port<tal::Desktop>{desk.desktop}, Path{"/Muzyka/Chopin"}, std::nullopt, twa::trial::settings_of(desk));
+        (void)layers->open(screen);
+        scene.show(document);
+        screen->begun();
+        settled();
+        screen->workspace().lay("cols2");
+        settled();
+    }
+
+    // Settles the loop of the desk and then the scene, twice.
+    void settled() const {
+        QUIETED(desk_.loop);
+        scene_.wait(0ms);
+        QUIETED(desk_.loop);
+        scene_.wait(0ms);
+    }
+
+    // Points the folder card at `name` and opens the card beside it with Alt+I, which becomes
+    // active; an album card once the sources answered it (one question a second).
+    void opened(std::string_view name) const {
+        screen->workspace().activate(*screen->workspace().panes()[0]);
+        folder().point(name);
+        settled();
+        scene_.press(Key{U'i', Mods{.alt = true}});
+        settled();
+        screen->workspace().activate(*screen->workspace().panes()[1]);
+        settled();
+
+        if (AlbumCard* card = album()) UNTIL(desk_.loop, card->stage() == AlbumCard::Stage::ready && !card->asking());
+
+        settled();
+    }
+
+    // The folder card of the first pane.
+    [[nodiscard]] twa::FolderCard& folder() const { return dynamic_cast<twa::FolderCard&>(*screen->workspace().panes()[0]->card()); }
+
+    // The card of the second pane, an album card or none.
+    [[nodiscard]] AlbumCard* album() const { return dynamic_cast<AlbumCard*>(screen->workspace().panes()[1]->card()); }
+
+    // The view of the album card of the second pane.
+    [[nodiscard]] twa::AlbumView& view() const { return dynamic_cast<twa::AlbumView&>(*screen->workspace().panes()[1]->view()); }
+
+    // The line of the view that holds `text`, or none.
+    [[nodiscard]] std::optional<std::size_t> line_with(const std::string& text) const {
+        const std::vector<std::string> lines = view().lines();
+
+        for (std::size_t at = 0; at < lines.size(); ++at)
+            if (lines[at].find(text) != std::string::npos) return at;
+
+        return std::nullopt;
+    }
+
+    // The window on top of the screen, of the type `W`, or none.
+    template <typename W>
+    [[nodiscard]] W* top() const {
+        return dynamic_cast<W*>(layers->top());
+    }
+
+    tal::Document document;
+    tal::Layers* layers = nullptr;
+    std::shared_ptr<twa::Screen> screen;
+
+private:
+    Desk& desk_;
+    Scene& scene_;
+};
+
+}
+
+// Alt+I on an album in a library of music: the album card, its state and the release MusicBrainz
+// gives, chosen as close; the tracks now and after the tags. Enter on a track changes its title in
+// its row; the digit leaves the release and takes it again; Ctrl+S writes the tags of both tracks
+// at once, the date of the file kept where the year stays, one record of the journal that Ctrl+Z
+// takes back and Ctrl+Y does again.
+TRIAL("Album: the card of an album, its tags written and taken back") {
+    Desk desk;
+    Scene scene{{.screen = {150, 44}}};
+
+    stocked(desk);
+    scripted(desk);
+
+    Shown shown{desk, scene};
+
+    shown.opened("Nokturny (1996)");
+
+    AlbumCard* card = shown.album();
+
+    OUGHT(card != nullptr);
+
+    if (card == nullptr) return;
+
+    SAME(card->tracks().size(), std::size_t{2});
+    SAME(card->releases().size(), std::size_t{1});
+    SAME(card->picked(), std::optional<std::size_t>{0});
+    SAME(card->cover(), tal::bytes("old cover"));
+    OUGHT(card->cover_there());
+    OUGHT(shown.line_with("Track 1  → Nokturn b-moll").has_value());
+    OUGHT(shown.line_with(twa::said::album::releases(1, "1")).has_value());
+    OUGHT(shown.line_with(twa::said::album::in_place()).has_value());
+    SAME(card->changes(), std::size_t{2});
+
+    const std::optional<std::size_t> second = shown.line_with("Track 2  → Nokturn Es-dur");
+
+    OUGHT(second.has_value());
+
+    shown.view().table().current = second.value_or(0);
+    scene.press(Key{Code::enter});
+    scene.wait(0ms);
+
+    OUGHT(shown.view().editor() != nullptr);
+
+    if (shown.view().editor() != nullptr) shown.view().editor()->text = "Nokturn Es-dur op. 9 nr 2";
+
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    OUGHT(shown.view().editor() == nullptr);
+    OUGHT(shown.line_with("Track 2  → Nokturn Es-dur op. 9 nr 2").has_value());
+
+    scene.press(Key{U'1'});
+    shown.settled();
+
+    SAME(card->picked(), std::optional<std::size_t>{});
+    SAME(card->changes(), std::size_t{1});
+
+    scene.press(Key{U'1'});
+    scene.press(Key{U's', Mods{.ctrl = true}});
+    shown.settled();
+
+    const twa::Track first = track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/01 - Track 1.mp3");
+    const twa::Track other = track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/02 - Track 2.mp3");
+
+    SAME(first.title, std::string{"Nokturn b-moll"});
+    SAME(first.recording_id, std::string{"rec-1"});
+    SAME(first.numbers, std::optional<int>{2});
+    SAME(first.date, std::string{"1996-03-01"});
+    SAME(other.title, std::string{"Nokturn Es-dur op. 9 nr 2"});
+    SAME(shown.screen->journal().records().size(), std::size_t{1});
+    OUGHT(shown.screen->journal().records()[0].act == Journal::Act::alter);
+    OUGHT(shown.line_with(twa::said::album::written("2")).has_value());
+    SAME(card->changes(), std::size_t{0});
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
+
+    SAME(track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/01 - Track 1.mp3").title, std::string{"Track 1"});
+    SAME(track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/01 - Track 1.mp3").recording_id, std::string{});
+    SAME(track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/02 - Track 2.mp3").title, std::string{"Track 2"});
+
+    scene.press(Key{U'y', Mods{.ctrl = true}});
+    shown.settled();
+
+    SAME(track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/02 - Track 2.mp3").title, std::string{"Nokturn Es-dur op. 9 nr 2"});
+}
+
+// Alt+K on the album card: the window of the covers of the release from the Cover Art Archive,
+// its thumbnail fetched; Enter keeps the cover of 1200 as cover.jpg, the one there was in the
+// library's trash, and the card shows it; Ctrl+Z gives the old one back. Outside a library of
+// music Alt+I opens the Info as before.
+TRIAL("Album: the cover of the source chosen, kept and taken back") {
+    Desk desk;
+    Scene scene{{.screen = {150, 50}}};
+
+    stocked(desk);
+    scripted(desk);
+
+    Shown shown{desk, scene};
+
+    shown.opened("Nokturny (1996)");
+
+    OUGHT(shown.album() != nullptr);
+
+    scene.press(Key{U'k', Mods{.alt = true}});
+    shown.settled();
+
+    twa::PosterForm* form = shown.top<twa::PosterForm>();
+
+    OUGHT(form != nullptr);
+
+    if (form == nullptr) return;
+
+    SAME(form->posters().size(), std::size_t{1});
+    SAME(form->posters()[0].large, std::string{"https://c/front-1200.jpg"});
+
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    OUGHT(shown.top<twa::PosterForm>() == nullptr);
+    SAME(text_at(desk, "/Muzyka/Chopin/Nokturny (1996)/cover.jpg"), std::string{"new cover"});
+    SAME(shown.album()->cover(), tal::bytes("new cover"));
+    SAME(shown.screen->journal().records().size(), std::size_t{1});
+    OUGHT(shown.screen->journal().records()[0].act == Journal::Act::rewrite);
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
+
+    SAME(text_at(desk, "/Muzyka/Chopin/Nokturny (1996)/cover.jpg"), std::string{"old cover"});
+}

@@ -1,0 +1,9 @@
+<svg viewBox="0 0 32 32" width="32" height="32" xmlns="http://www.w3.org/2000/svg">
+  <title>twa</title>
+  <rect x="0" y="0" width="32" height="32" rx="7" fill="#1b1f27"/>
+  <rect x="4" y="26" width="24" height="2" fill="#5c6576"/>
+  <rect x="5" y="10" width="5" height="16" fill="#e6e9ef"/>
+  <rect x="11" y="7" width="5" height="19" fill="#a9b0bc"/>
+  <rect x="17" y="12" width="5" height="14" fill="#e6e9ef"/>
+  <g transform="rotate(-18 25 17)"><rect x="22.5" y="9" width="5" height="17" fill="#e8c26e"/></g>
+</svg>

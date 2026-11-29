@@ -1,6 +1,9 @@
 #include "tidying.hpp"
 
+#include <cmath>
 #include <algorithm>
+#include <array>
+#include <set>
 #include <utility>
 
 #include "tal/bytes.hpp"
@@ -52,36 +55,6 @@ tal::Path joined(tal::Path root, const std::string& relative) {
     return root;
 }
 
-// Whether `where` is there on `files`.
-tal::Task<bool> there(tal::Port<tal::fs::Files> files, tal::Path where) {
-    try {
-        (void)co_await files->look(where);
-    } catch (const tal::Trouble&) {
-        co_return false;
-    }
-
-    co_return true;
-}
-
-// Writes `log` to its file under `root`.
-tal::Task<void> kept(tal::Port<tal::fs::Files> files, tal::Path root, const TidyLog& log) {
-    co_await files->write(tidy_log(root), tal::bytes(tal::json::written(log.saved(), true)));
-}
-
-// The traces of the steps of `log` that were done and changed something, as the journal keeps them.
-std::vector<Operation::Trace> traced(const TidyLog& log) {
-    std::vector<Operation::Trace> made;
-
-    for (const TidyStep& one : log.steps) {
-        if (!one.done || one.doing) continue;
-
-        if (one.deed == TidyStep::Deed::move) made.push_back(Operation::Trace{Operation::Deed::moved, one.from, one.to, {}, {}, {}});
-        else made.push_back(Operation::Trace{Operation::Deed::made, {}, one.to, {}, {}, {}});
-    }
-
-    return made;
-}
-
 // "Title (Year)" of `name`, or the title alone.
 std::string titled(const Named& name) { return name.title + (name.year ? " (" + std::to_string(*name.year) + ")" : std::string{}); }
 
@@ -89,7 +62,7 @@ std::string titled(const Named& name) { return name.title + (name.year ? " (" + 
 std::string titled(const Candidate& one) { return one.title + (one.years.empty() ? std::string{} : " (" + std::to_string(one.years.front()) + ")"); }
 
 // `share` of a whole as a percent: "42%".
-std::string percent(double share) { return std::to_string(static_cast<int>(share * 100.0 + 0.5)) + "%"; }
+std::string percent(double share) { return std::to_string(std::lround(share * 100.0)) + "%"; }
 
 // What the line under an item says of what the sources answered of it (`said`), for one to be
 // decided: the candidates close to each other, the sources unsure, knowing no such name, or silent;
@@ -124,67 +97,6 @@ std::string ready_said(const Recognized& known) {
     return judged.certainty >= certain_share ? said::tidy::certain(source, why) : said::tidy::picked(source, why);
 }
 
-}
-
-// How many steps are done.
-std::size_t TidyLog::done() const { return static_cast<std::size_t>(std::count_if(steps.begin(), steps.end(), [](const TidyStep& one) { return one.done; })); }
-
-// The log as its file keeps it: when it began, why it stopped, and every step with whether it was
-// begun and done. A folder there was already is a step done that made nothing ("doing" stays on).
-tal::json::Value TidyLog::saved() const {
-    tal::json::Value made = tal::json::Value::object();
-    tal::json::Value list = tal::json::Value::array();
-
-    for (const TidyStep& one : steps) {
-        tal::json::Value step = tal::json::Value::object();
-
-        step.put("deed", std::string{one.deed == TidyStep::Deed::make ? "make" : "move"});
-        step.put("from", std::string{one.from.stored()});
-        step.put("to", std::string{one.to.stored()});
-        step.put("doing", one.doing);
-        step.put("done", one.done);
-        list.push(std::move(step));
-    }
-
-    made.put("when", static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::seconds>(when.time_since_epoch()).count()));
-    made.put("trouble", trouble);
-    made.put("steps", std::move(list));
-
-    return made;
-}
-
-// The log in `record` (`saved`), or none for what is not one.
-std::optional<TidyLog> TidyLog::read(const tal::json::Value& record) {
-    if (record.kind() != tal::json::Kind::object) return std::nullopt;
-
-    const tal::json::Value* steps = record.find("steps");
-
-    if (steps == nullptr || steps->kind() != tal::json::Kind::array) return std::nullopt;
-
-    TidyLog made;
-
-    if (const tal::json::Value* at = record.find("when"); at != nullptr && at->kind() == tal::json::Kind::integer) made.when = std::chrono::system_clock::time_point{std::chrono::seconds{at->integer()}};
-
-    if (const tal::json::Value* why = record.find("trouble"); why != nullptr && why->kind() == tal::json::Kind::string) made.trouble = why->string();
-
-    for (std::size_t at = 0; at < steps->size(); ++at) {
-        const tal::json::Value& one = steps->at(at);
-        const tal::json::Value* deed = one.kind() == tal::json::Kind::object ? one.find("deed") : nullptr;
-        const tal::json::Value* from = deed != nullptr ? one.find("from") : nullptr;
-        const tal::json::Value* to = deed != nullptr ? one.find("to") : nullptr;
-
-        if (deed == nullptr || from == nullptr || to == nullptr || deed->kind() != tal::json::Kind::string || from->kind() != tal::json::Kind::string || to->kind() != tal::json::Kind::string) return std::nullopt;
-
-        TidyStep step{deed->string() == "make" ? TidyStep::Deed::make : TidyStep::Deed::move, tal::Path::restored(from->string()), tal::Path::restored(to->string())};
-
-        if (const tal::json::Value* doing = one.find("doing"); doing != nullptr && doing->kind() == tal::json::Kind::boolean) step.doing = doing->boolean();
-
-        if (const tal::json::Value* done = one.find("done"); done != nullptr && done->kind() == tal::json::Kind::boolean) step.done = done->boolean();
-
-        made.steps.push_back(std::move(step));
-    }
-
-    return made;
 }
 
 // The candidates of `said` as the decision offers them, the one the most speaks for first, nine at
@@ -255,14 +167,69 @@ std::string evidence_said(const Clues& clues, const Candidate& candidate, const 
     return made;
 }
 
-// The file of the log of the tidying of the library at `root`, in its `.twa`.
-tal::Path tidy_log(const tal::Path& root) { return root / den / "tidy.json"; }
+namespace {
+
+// The steps that put every file of `known` (an album, or the albums of an artist) lying at `where`
+// under `root` where its pairs (`inside`) want it: the folders of the targets made first, the
+// parents before their folders; then the files moved one by one; then the folders of `where`
+// (itself, when `foldered`) the moves left, the deepest first, cleared when nothing stayed in
+// them, but never a folder a target lies in.
+std::vector<TidyStep> placed_inside(const tal::Path& root, const tal::Path& where, bool foldered, const Recognized& known) {
+    std::vector<TidyStep> made;
+    std::set<std::string> folders;
+    std::set<std::string> left;
+    const std::string base = foldered ? under(root, where) : std::string{};
+
+    for (const auto& [from, to] : known.inside) {
+        if (from == to) continue;
+
+        const std::vector<std::string> names = names_of(to);
+        std::string folder;
+
+        for (std::size_t at = 0; at + 1 < names.size(); ++at) {
+            folder += (folder.empty() ? "" : "/") + names[at];
+            folders.insert(folder);
+        }
+
+        if (!foldered) continue;
+
+        const std::vector<std::string> source = names_of(from);
+        std::string up;
+
+        for (std::size_t at = 0; at + 1 < source.size(); ++at) {
+            up += (up.empty() ? "" : "/") + source[at];
+
+            if (up.size() >= base.size()) left.insert(up);
+        }
+    }
+
+    for (const std::string& one : folders) made.push_back(TidyStep{TidyStep::Deed::make, {}, joined(root, one)});
+
+    for (const auto& [from, to] : known.inside)
+        if (from != to) made.push_back(TidyStep{TidyStep::Deed::move, joined(root, from), joined(root, to)});
+
+    std::vector<std::string> clearing;
+
+    for (const std::string& one : left)
+        if (!folders.contains(one)) clearing.push_back(one);
+
+    std::sort(clearing.begin(), clearing.end(), [](const std::string& one, const std::string& other) { return names_of(one).size() > names_of(other).size(); });
+
+    for (const std::string& one : clearing) made.push_back(TidyStep{TidyStep::Deed::clear, {}, joined(root, one)});
+
+    return made;
+}
+
+}
 
 // The steps that put the film `known` lying at `where` under `root` (a folder of it, `foldered`)
 // where its layout wants it: a file goes into the folder of its target, made first; a folder is
 // moved to the name of the target's folder and its film then renamed, except a series, whose
-// episodes keep their names. Nothing for what is in place or has no target.
+// episodes keep their names. Music goes file by file (`placed_inside`). Nothing for what is in
+// place or has no target.
 std::vector<TidyStep> planned(const tal::Path& root, const tal::Path& where, bool foldered, const Recognized& known) {
+    if (!known.inside.empty()) return placed_inside(root, where, foldered, known);
+
     std::vector<TidyStep> made;
     const std::vector<std::string> target = names_of(known.target);
 
@@ -309,115 +276,6 @@ std::vector<TidyStep> planned(const tal::Path& root, const tal::Path& where, boo
     if (!film.same(to)) made.push_back(TidyStep{TidyStep::Deed::move, film, to});
 
     return made;
-}
-
-// The log of a tidying of the library at `root` that did not end, or none.
-tal::Task<std::optional<TidyLog>> pending_tidy(tal::Port<tal::fs::Files> files, tal::Path root) {
-    std::string text;
-
-    try {
-        const tal::Bytes bytes = co_await files->read(tidy_log(root));
-
-        text = tal::text::of(bytes);
-    } catch (const tal::Trouble&) {
-        co_return std::nullopt;
-    }
-
-    try {
-        co_return TidyLog::read(tal::json::parsed(text));
-    } catch (const tal::Trouble&) {
-    }
-
-    co_return std::nullopt;
-}
-
-// Carries out the steps of `log` not done, in order, the log written before each step and after
-// it, so that a step cut short is known: one begun whose result is there and whose source is gone
-// counts as done. A folder there already is done without making it. Once all are done, the log
-// goes and the traces of the whole tidying come back, for the journal; a step that fails stops it,
-// the log keeping why, and throws its trouble.
-tal::Task<std::vector<Operation::Trace>> carried_out(tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log) {
-    for (TidyStep& step : log->steps) {
-        if (step.done) continue;
-
-        const bool reached = co_await there(files, step.to);
-        bool left = true;
-
-        if (step.deed == TidyStep::Deed::move) left = !co_await there(files, step.from);
-
-        if (step.doing && reached && left) {
-            step.done = true;
-            step.doing = false;
-            co_await kept(files, root, *log);
-
-            continue;
-        }
-
-        if (step.deed == TidyStep::Deed::make && reached) {
-            step.done = true;
-            step.doing = true;
-            co_await kept(files, root, *log);
-
-            continue;
-        }
-
-        step.doing = true;
-        co_await kept(files, root, *log);
-
-        std::optional<tal::Trouble> failed;
-
-        try {
-            if (step.deed == TidyStep::Deed::make) co_await files->make(step.to);
-            else co_await files->move(step.from, step.to, tal::fs::Conflict::fail);
-        } catch (const tal::Trouble& why) {
-            failed = why;
-        }
-
-        if (failed) {
-            step.doing = false;
-            log->trouble = failed->what();
-            co_await kept(files, root, *log);
-
-            throw *failed;
-        }
-
-        step.doing = false;
-        step.done = true;
-        co_await kept(files, root, *log);
-    }
-
-    std::vector<Operation::Trace> made = traced(*log);
-
-    try {
-        co_await files->remove(tidy_log(root));
-    } catch (const tal::Trouble&) {
-    }
-
-    co_return made;
-}
-
-// Takes back the steps of `log` that were done, the last first: what was moved goes back, a folder
-// made goes when it is empty; then the log goes.
-tal::Task<void> taken_back(tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log) {
-    for (auto step = log->steps.rbegin(); step != log->steps.rend(); ++step) {
-        if (!step->done && !step->doing) continue;
-
-        const bool reached = co_await there(files, step->to);
-
-        try {
-            if (step->deed == TidyStep::Deed::move && reached) co_await files->move(step->to, step->from, tal::fs::Conflict::fail);
-            else if (step->deed == TidyStep::Deed::make && !step->doing && reached) co_await files->remove(step->to);
-        } catch (const tal::Trouble&) {
-        }
-
-        step->done = false;
-        step->doing = false;
-    }
-
-    try {
-        co_await files->remove(tidy_log(root));
-    } catch (const tal::Trouble&) {
-    }
 }
 
 // The tidying of the library at `root` of `files`, which holds as `library` says, for the films and
@@ -656,8 +514,15 @@ void TidyCard::name(const std::string& item, const std::string& given) {
 
     if (found == items_.end()) return;
 
+    if (library_.holding == Holding::music) {
+        renamed_album(*found, given);
+
+        return;
+    }
+
     const std::string extension{found->foldered ? tal::Path{found->known.now}.extension() : found->where.extension()};
-    Named made = named(tal::Path{given + (extension.empty() ? ".mkv" : extension)}, this_year(tal::Port<tal::Clock>{}));
+    const std::string ending = extension.empty() ? std::string{"mkv"} : extension;
+    Named made = named(tal::Path{given + "." + ending}, this_year(tal::Port<tal::Clock>{}));
 
     if (made.title.empty() || !made.year) return;
 
@@ -671,11 +536,52 @@ void TidyCard::name(const std::string& item, const std::string& given) {
 
     found->known.name = made;
     found->known.now = now;
-    found->known.target = placed(made, library_.server, extension.empty() ? ".mkv" : extension);
+    found->known.target = placed(made, library_.server, ending);
     found->known.standing = found->known.now == found->known.target ? Standing::placed : Standing::moving;
     found->chosen = found->known.standing == Standing::moving;
     touched_.insert(found->name);
     reclashed(static_cast<std::size_t>(found - items_.begin()));
+
+    Restated told_on;
+
+    told(told_on);
+}
+
+// The album `item` named by hand as `given` ("Artist - Album (Year)", or "Album (Year)" by the
+// artist it had; the year may be left out): every file of it goes under the folder of that album
+// in place of the one it was to have, and it is to be moved and chosen, or in place. Nothing for
+// the albums of an artist, or for a name without an album.
+void TidyCard::renamed_album(Item& item, const std::string& given) {
+    if (item.known.albums > 0 || item.known.inside.empty() || item.known.target.empty()) return;
+
+    const Named made = named(tal::Path{given + ".flac"}, this_year(tal::Port<tal::Clock>{}));
+    const std::size_t dash = made.title.find(" - ");
+    const std::string was = item.known.target;
+    std::string artist = was.substr(0, was.find('/'));
+    std::string album = made.title;
+
+    if (dash != std::string::npos) {
+        artist = made.title.substr(0, dash);
+        album = made.title.substr(dash + 3);
+    }
+
+    if (album.empty() || artist.empty()) return;
+
+    const std::string target = album_folder(artist, album, made.year);
+    bool still = item.known.now == target;
+
+    for (auto& [from, to] : item.known.inside) {
+        if (to.compare(0, was.size(), was) == 0 && (to.size() == was.size() || to[was.size()] == '/')) to = target + to.substr(was.size());
+
+        still = still && from == to;
+    }
+
+    item.known.name.title = album;
+    item.known.name.year = made.year;
+    item.known.target = target;
+    item.known.standing = still ? Standing::placed : Standing::moving;
+    item.chosen = item.known.standing == Standing::moving;
+    touched_.insert(item.name);
 
     Restated told_on;
 
@@ -838,9 +744,10 @@ tal::Task<void> TidyCard::undoing() {
     told(made);
 }
 
-// The lines of the item `at` of `card` to be decided (`line`): its name, why it is not settled,
-// then each candidate of the sources, the most certain first, with its digit, its number and
-// share, and what speaks for it; `thumbnail` is that of the candidate of each line.
+// The lines of the item `at` of `card` to be decided (`line`): its name, why it is not settled (an
+// album: its tracks disagree, or two would come to one name), then each candidate of the sources,
+// the most certain first, with its digit, its number and share, and what speaks for it; `thumbnail`
+// is that of the candidate of each line.
 template <typename L>
 void decided_lines(const TidyCard& card, std::size_t at, const L& line, std::string& thumbnail) {
     const Recognized& known = card.items()[at].known;
@@ -848,7 +755,7 @@ void decided_lines(const TidyCard& card, std::size_t at, const L& line, std::str
 
     thumbnail = offered.empty() ? std::string{} : known.consulted->candidates[offered.front()].thumbnail;
     line("[ ] " + card.items()[at].name, {}, at);
-    line("    " + undecided_said(known.consulted), "hint", at);
+    line("    " + (known.inside.empty() ? undecided_said(known.consulted) : said::tidy::album_undecided()), "hint", at);
 
     for (std::size_t place = 0; place < offered.size(); ++place) {
         const std::size_t which = offered[place];
@@ -924,20 +831,21 @@ TidyView::TidyView(std::shared_ptr<TidyCard> card) : View(card), lines_(std::mak
     }));
     hooks_.add(table_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         const std::size_t row = *table_->current;
-        const std::optional<std::size_t> item = row < items_of_.size() ? items_of_[row] : std::nullopt;
+        const bool held = row < items_of_.size() && items_of_[row].has_value();
+        const std::size_t item = held ? items_of_[row].value_or(0) : 0;
         const char32_t letter = what.key.letter();
 
         if (letter >= U'1' && letter <= U'9' && what.key.mods() == tal::Mods{}) {
             what.take();
 
-            const TidyCard::Item* one = item ? &tidy().items()[*item] : nullptr;
+            const TidyCard::Item* one = held ? &tidy().items()[item] : nullptr;
 
             if (one == nullptr || !one->known.consulted) return;
 
             const std::vector<std::size_t> offered = ranked(*one->known.consulted);
             const std::size_t digit = static_cast<std::size_t>(letter - U'1');
 
-            if (digit < offered.size()) tidy().pick(*item, offered[digit]);
+            if (digit < offered.size()) tidy().pick(item, offered[digit]);
 
             return;
         }
@@ -953,7 +861,7 @@ TidyView::TidyView(std::shared_ptr<TidyCard> card) : View(card), lines_(std::mak
 
         what.take();
 
-        if (item) tidy().toggle(*item);
+        if (held) tidy().toggle(item);
     }));
     shown();
 }

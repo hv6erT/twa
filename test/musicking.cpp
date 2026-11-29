@@ -1,0 +1,483 @@
+#include <chrono>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "tal/document.hpp"
+#include "tal/fs.hpp"
+#include "tal/meta.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/scene.hpp"
+
+#include "tal/testing.hpp"
+
+#include "albums.hpp"
+#include "desk.hpp"
+#include "folder.hpp"
+#include "incoming.hpp"
+#include "inquiry.hpp"
+#include "library.hpp"
+#include "music.hpp"
+#include "said.hpp"
+#include "shelving.hpp"
+#include "sources.hpp"
+#include "tidying.hpp"
+
+// The music of a library: a track as its tags say it, whatever scheme holds them, and where every
+// server wants it: the artist of the album, the album with its year, the discs, the number and the
+// title.
+
+namespace {
+
+using tal::Path;
+using tal::meta::Field;
+using tal::meta::Scheme;
+using namespace std::chrono_literals;
+using twa::Recognized;
+using twa::Standing;
+using twa::TidyStep;
+using twa::Track;
+using twa::trial::Desk;
+using twa::trial::mp3;
+
+// A description holding `fields`, `seconds` long.
+tal::meta::Description told(std::vector<Field> fields, int seconds = 0) {
+    tal::meta::Description made;
+
+    made.fields = std::move(fields);
+
+    if (seconds > 0) made.properties.duration = std::chrono::seconds{seconds};
+
+    return made;
+}
+
+// A track of `album` by `artist` (the artist of the album), numbered `number`, of `year`.
+std::string tagged(const std::string& artist, const std::string& album, const std::string& title, const std::string& number, const std::string& year = "1981") {
+    return mp3({{"TPE2", artist}, {"TALB", album}, {"TIT2", title}, {"TRCK", number}, {"TDRC", year}});
+}
+
+// The library of music /Muzyka of the disk of `desk`: an album named by its tags, one only by its
+// folder, an artist with an album in place, an album of two discs, a folder of tracks of three
+// albums, a track alone with tags and one without, a note.
+void stocked(Desk& desk) {
+    desk.folder("/Muzyka/Gould - Goldberg");
+    desk.file("/Muzyka/Gould - Goldberg/01 aria.mp3", tagged("Bach", "Goldberg-Variationen", "Aria", "1/2"));
+    desk.file("/Muzyka/Gould - Goldberg/02.mp3", tagged("Bach", "Goldberg-Variationen", "Variatio 1", "2/2"));
+    desk.file("/Muzyka/Gould - Goldberg/cover.jpg", "c");
+    desk.folder("/Muzyka/Kult - Spokojnie (1988)");
+    desk.file("/Muzyka/Kult - Spokojnie (1988)/01 Spokojnie.mp3", "bez tagów");
+    desk.folder("/Muzyka/Chopin/Nokturny (1996)");
+    desk.file("/Muzyka/Chopin/Nokturny (1996)/01 - Nokturn.mp3", tagged("Chopin", "Nokturny", "Nokturn", "1", "1996"));
+    desk.folder("/Muzyka/The Wall/CD1");
+    desk.folder("/Muzyka/The Wall/CD2");
+    desk.file("/Muzyka/The Wall/CD1/01.mp3", mp3({{"TPE1", "Pink Floyd"}, {"TALB", "The Wall"}, {"TIT2", "In the Flesh?"}, {"TRCK", "1"}, {"TPOS", "1/2"}, {"TDRC", "1979"}}));
+    desk.file("/Muzyka/The Wall/CD2/01.mp3", mp3({{"TPE1", "Pink Floyd"}, {"TALB", "The Wall"}, {"TIT2", "Hey You"}, {"TRCK", "1"}, {"TDRC", "1979"}}));
+    desk.folder("/Muzyka/Mix");
+    desk.file("/Muzyka/Mix/a.mp3", tagged("A", "Jeden", "a", "1"));
+    desk.file("/Muzyka/Mix/b.mp3", tagged("B", "Dwa", "b", "1"));
+    desk.file("/Muzyka/Mix/c.mp3", tagged("C", "Trzy", "c", "1"));
+    desk.file("/Muzyka/luzem.mp3", tagged("Kult", "Tata 2", "Arahja", "3", "1996"));
+    desk.file("/Muzyka/szum.mp3", "bez tagów");
+    desk.file("/Muzyka/notatki.txt", "n");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+}
+
+// A release of "Album" by "Band" of the year `year` (its group's first `first`), its three tracks
+// of the lengths `lengths` in seconds.
+twa::AlbumRelease release(std::string id, std::optional<int> year, std::optional<int> first, std::vector<int> lengths, std::string country = "GB") {
+    twa::AlbumRelease made;
+    const std::vector<std::string> titles{"One", "Two", "Three"};
+
+    made.source = "musicbrainz";
+    made.id = std::move(id);
+    made.group_id = "g";
+    made.title = "Album";
+    made.artist = "Band";
+    made.year = year;
+    made.first_year = first;
+    made.country = std::move(country);
+    made.medium = "CD";
+
+    for (std::size_t at = 0; at < lengths.size(); ++at) made.tracks.push_back(twa::Released{1, static_cast<int>(at + 1), titles[at % 3], {}, std::chrono::seconds{lengths[at]}, "r" + std::to_string(at)});
+
+    return made;
+}
+
+// The album on the disk: "Album" by "Band" of `year`, its tracks of the lengths `lengths`.
+twa::AlbumClues album_clues(std::optional<int> year, std::vector<int> lengths) {
+    twa::AlbumClues made{"Band", "Album", year, {}};
+    const std::vector<std::string> titles{"One", "Two", "Three"};
+
+    for (std::size_t at = 0; at < lengths.size(); ++at) {
+        Track one;
+
+        one.title = titles[at % 3];
+        one.number = static_cast<int>(at + 1);
+        one.length = std::chrono::seconds{lengths[at]};
+        made.tracks.push_back(std::move(one));
+    }
+
+    return made;
+}
+
+// Whether `where` is on the disk of `desk`.
+bool on_disk(Desk& desk, const std::string& where) {
+    try {
+        (void)tal::wait(desk.loop, desk.memory->look(Path{where}));
+    } catch (const tal::Trouble&) {
+        return false;
+    }
+
+    return true;
+}
+
+}
+
+// Dates, numbers of tracks and discs as tags write them; a track from ID3v2, from Vorbis comments,
+// from iTunes, each field taken from the first scheme that holds it (ID3v2 before ID3v1).
+TRIAL("Music: a track as its tags say it") {
+    SAME(twa::year_said("1996-05-01", 2026), std::optional<int>{1996});
+    SAME(twa::year_said("1996", 2026), std::optional<int>{1996});
+    SAME(twa::year_said("2049", 2026), std::optional<int>{});
+    SAME(twa::year_said("96", 2026), std::optional<int>{});
+    SAME(twa::numbers_said("5/12"), (std::pair<std::optional<int>, std::optional<int>>{5, 12}));
+    SAME(twa::numbers_said("05"), (std::pair<std::optional<int>, std::optional<int>>{5, std::nullopt}));
+    SAME(twa::numbers_said("0/0"), (std::pair<std::optional<int>, std::optional<int>>{}));
+
+    const Track mp3 = twa::track_of(Path{"/M/a.mp3"},
+                                    told({{Scheme::id3v2, "TIT2", std::string{"Nokturn b-moll"}}, {Scheme::id3v2, "TPE1", std::string{"Maria João Pires"}},
+                                          {Scheme::id3v2, "TALB", std::string{"Nokturny"}}, {Scheme::id3v2, "TDRC", std::string{"1996-03"}},
+                                          {Scheme::id3v2, "TRCK", std::string{"1/21"}}, {Scheme::id3v2, "TPOS", std::string{"1/2"}},
+                                          {Scheme::id3v2, "TXXX:MusicBrainz Album Id", std::string{"r-1"}}, {Scheme::id3v1, "title", std::string{"Nokturn b-mo"}}},
+                                         347),
+                                    2026);
+
+    SAME(mp3.title, std::string{"Nokturn b-moll"});
+    SAME(mp3.credited(), std::string{"Maria João Pires"});
+    SAME(mp3.year, std::optional<int>{1996});
+    SAME(mp3.number, std::optional<int>{1});
+    SAME(mp3.numbers, std::optional<int>{21});
+    SAME(mp3.disc, std::optional<int>{1});
+    SAME(mp3.discs, std::optional<int>{2});
+    SAME(mp3.release_id, std::string{"r-1"});
+    SAME(mp3.length, std::optional<std::chrono::seconds>{347});
+
+    const Track flac = twa::track_of(Path{"/M/b.flac"},
+                                     told({{Scheme::vorbis, "TITLE", std::string{"Aria"}}, {Scheme::vorbis, "ARTIST", std::string{"Glenn Gould"}},
+                                           {Scheme::vorbis, "ALBUMARTIST", std::string{"Bach"}}, {Scheme::vorbis, "TRACKNUMBER", std::string{"1"}},
+                                           {Scheme::vorbis, "TRACKTOTAL", std::string{"32"}}, {Scheme::vorbis, "DATE", std::string{"1981"}}}),
+                                     2026);
+
+    SAME(flac.credited(), std::string{"Bach"});
+    SAME(flac.numbers, std::optional<int>{32});
+
+    const Track m4a = twa::track_of(Path{"/M/c.m4a"}, told({{Scheme::itunes, "\xC2\xA9nam", std::string{"Track"}}, {Scheme::itunes, "trkn", std::string{"5/12"}}}), 2026);
+
+    SAME(m4a.title, std::string{"Track"});
+    SAME(m4a.number, std::optional<int>{5});
+}
+
+// Where tracks go: "Artist/Album (Year)/NN - Title.ext" on every server, the discs of an album of
+// many in "Disc N", the names made safe, an album without an artist under Various Artists, a track
+// without tags by its own name.
+TRIAL("Music: where the servers want a track") {
+    Track one;
+
+    one.where = Path{"/M/x/01 aria.flac"};
+    one.title = "Aria: da capo";
+    one.artist = "Glenn Gould";
+    one.album_artist = "Bach, Johann Sebastian";
+    one.album = "Goldberg-Variationen";
+    one.year = 1981;
+    one.number = 1;
+    one.disc = 2;
+
+    SAME(twa::track_placed(one, false, "flac"), std::string{"Bach, Johann Sebastian/Goldberg-Variationen (1981)/01 - Aria - da capo.flac"});
+    SAME(twa::track_placed(one, true, "flac"), std::string{"Bach, Johann Sebastian/Goldberg-Variationen (1981)/Disc 2/01 - Aria - da capo.flac"});
+
+    Track bare;
+
+    bare.where = Path{"/M/x/nagranie.mp3"};
+    bare.album = "Składanka";
+
+    SAME(twa::track_placed(bare, false, "mp3"), std::string{"Various Artists/Składanka/nagranie.mp3"});
+    SAME(twa::album_folder("AC/DC", "Back in Black", 1980), std::string{"AC-DC/Back in Black (1980)"});
+}
+
+// A library of music recognized from the disk: an album by the commonest of its tags, its files
+// with their places (the rest of the folder beside the tracks); an album without tags by the name
+// of its folder; an artist of albums in place; the discs from their folders and tags; a folder
+// whose tracks disagree on the album to be decided; a track alone by its tags, or unknown.
+TRIAL("Music: albums recognized from tags and names") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+
+    stocked(desk);
+
+    twa::Recognition known{files, Path{"/Muzyka"}, twa::Library{twa::Holding::music}};
+
+    known.start(Path{"/Muzyka"}, tal::wait(desk.loop, desk.memory->list(Path{"/Muzyka"})));
+    QUIETED(desk.loop);
+
+    const Recognized* goldberg = known.of("Gould - Goldberg");
+
+    OUGHT(goldberg != nullptr);
+    SAME(goldberg->standing, Standing::moving);
+    SAME(goldberg->target, std::string{"Bach/Goldberg-Variationen (1981)"});
+    SAME(goldberg->name.title, std::string{"Goldberg-Variationen"});
+    SAME(goldberg->inside, (std::vector<std::pair<std::string, std::string>>{{"Gould - Goldberg/01 aria.mp3", "Bach/Goldberg-Variationen (1981)/01 - Aria.mp3"},
+                                                                             {"Gould - Goldberg/02.mp3", "Bach/Goldberg-Variationen (1981)/02 - Variatio 1.mp3"},
+                                                                             {"Gould - Goldberg/cover.jpg", "Bach/Goldberg-Variationen (1981)/cover.jpg"}}));
+    SAME(goldberg->length, twa::said::shelf::tracks(2, "2"));
+
+    const Recognized* kult = known.of("Kult - Spokojnie (1988)");
+
+    OUGHT(kult != nullptr);
+    SAME(kult->standing, Standing::moving);
+    SAME(kult->target, std::string{"Kult/Spokojnie (1988)"});
+
+    const Recognized* chopin = known.of("Chopin");
+
+    OUGHT(chopin != nullptr);
+    SAME(chopin->standing, Standing::placed);
+    SAME(chopin->albums, std::size_t{1});
+
+    const Recognized* wall = known.of("The Wall");
+
+    OUGHT(wall != nullptr);
+    SAME(wall->inside, (std::vector<std::pair<std::string, std::string>>{{"The Wall/CD1/01.mp3", "Pink Floyd/The Wall (1979)/Disc 1/01 - In the Flesh.mp3"},
+                                                                         {"The Wall/CD2/01.mp3", "Pink Floyd/The Wall (1979)/Disc 2/01 - Hey You.mp3"}}));
+
+    SAME(known.of("Mix")->standing, Standing::deciding);
+    SAME(known.of("luzem.mp3")->standing, Standing::moving);
+    SAME(known.of("luzem.mp3")->inside, (std::vector<std::pair<std::string, std::string>>{{"luzem.mp3", "Kult/Tata 2 (1996)/03 - Arahja.mp3"}}));
+    SAME(known.of("szum.mp3")->standing, Standing::unknown);
+    OUGHT(known.of("notatki.txt") == nullptr);
+}
+
+// An album put in place file by file through the log: the folders of its target made, its tracks
+// and cover moved, the folder it left cleared; the log read back with the clearing; taken back,
+// all of it goes back, the folder cleared made again.
+TRIAL("Music: an album put in place and taken back") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    const Path root{"/Muzyka"};
+
+    stocked(desk);
+
+    Recognized album{Standing::moving, {}, "Gould - Goldberg", "Bach/Goldberg-Variationen (1981)"};
+
+    album.inside = {{"Gould - Goldberg/01 aria.mp3", "Bach/Goldberg-Variationen (1981)/01 - Aria.mp3"}, {"Gould - Goldberg/cover.jpg", "Bach/Goldberg-Variationen (1981)/cover.jpg"}};
+
+    const std::vector<TidyStep> steps = twa::planned(root, root / "Gould - Goldberg", true, album);
+
+    SAME(steps, (std::vector<TidyStep>{{TidyStep::Deed::make, {}, root / "Bach"},
+                                       {TidyStep::Deed::make, {}, root / "Bach" / "Goldberg-Variationen (1981)"},
+                                       {TidyStep::Deed::move, root / "Gould - Goldberg" / "01 aria.mp3", root / "Bach" / "Goldberg-Variationen (1981)" / "01 - Aria.mp3"},
+                                       {TidyStep::Deed::move, root / "Gould - Goldberg" / "cover.jpg", root / "Bach" / "Goldberg-Variationen (1981)" / "cover.jpg"},
+                                       {TidyStep::Deed::clear, {}, root / "Gould - Goldberg"}}));
+
+    twa::TidyLog written{{}, steps, {}};
+
+    SAME(twa::TidyLog::read(written.saved()), std::optional<twa::TidyLog>{written});
+
+    auto log = std::make_shared<twa::TidyLog>();
+
+    log->steps = steps;
+    (void)tal::wait(desk.loop, twa::carried_out(files, root, log));
+
+    OUGHT(on_disk(desk, "/Muzyka/Bach/Goldberg-Variationen (1981)/01 - Aria.mp3"));
+    OUGHT(on_disk(desk, "/Muzyka/Gould - Goldberg"));
+
+    desk.gone("/Muzyka/Gould - Goldberg/02.mp3");
+
+    auto again = std::make_shared<twa::TidyLog>();
+
+    again->steps = steps;
+    tal::wait(desk.loop, twa::taken_back(files, root, log));
+
+    OUGHT(on_disk(desk, "/Muzyka/Gould - Goldberg/01 aria.mp3"));
+    OUGHT(!on_disk(desk, "/Muzyka/Bach"));
+
+    (void)tal::wait(desk.loop, twa::carried_out(files, root, again));
+
+    OUGHT(!on_disk(desk, "/Muzyka/Gould - Goldberg"));
+    SAME(again->steps.back().done, true);
+    SAME(again->steps.back().doing, false);
+
+    tal::wait(desk.loop, twa::taken_back(files, root, again));
+
+    OUGHT(on_disk(desk, "/Muzyka/Gould - Goldberg/cover.jpg"));
+    OUGHT(!on_disk(desk, "/Muzyka/Bach/Goldberg-Variationen (1981)"));
+}
+
+// The card of a folder of a library of music: the album as its artist and title, its year, its
+// tracks and their format; an artist by its albums.
+TRIAL("Music: the folder card of a library of music") {
+    Desk desk;
+    tal::testing::Scene scene{{.screen = {140, 20}}};
+    tal::Document document{scene.time()};
+
+    stocked(desk);
+
+    const auto card = std::make_shared<twa::FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"});
+
+    (void)document.children().add(card->viewed());
+    scene.show(document);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(card->recognition() != nullptr && !card->recognition()->running());
+    OUGHT(scene.where(twa::said::shelf::album()).has_value());
+    OUGHT(scene.where(twa::said::shelf::format()).has_value());
+    OUGHT(scene.where("Bach – Goldberg-Variationen").has_value());
+    OUGHT(scene.where(twa::said::shelf::tracks(2, "2")).has_value());
+    OUGHT(scene.where(twa::said::shelf::albums(1, "1")).has_value());
+    OUGHT(scene.where("MP3").has_value());
+    OUGHT(scene.where("1979").has_value());
+}
+
+// An album coming into a library of music: recognized where it lies (outside the library, as
+// the paste of it is), its files placed one by one
+// under its album, the folders made; a file there already stays and is not placed again; moved,
+// the folders it leaves go, its disc before the album.
+TRIAL("Music: an album coming into the library") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    const twa::Library music{twa::Holding::music};
+
+    stocked(desk);
+    desk.folder("/Pobrane/Spokojnie/CD1");
+    desk.file("/Pobrane/Spokojnie/CD1/01.mp3", mp3({{"TPE1", "Kult"}, {"TALB", "Spokojnie"}, {"TIT2", "Spokojnie"}, {"TRCK", "1"}, {"TPOS", "1/2"}, {"TDRC", "1988"}}));
+    desk.folder("/Pobrane/Spokojnie/CD2");
+    desk.file("/Pobrane/Spokojnie/CD2/01.mp3", mp3({{"TPE1", "Kult"}, {"TALB", "Spokojnie"}, {"TIT2", "Wódka"}, {"TRCK", "1"}, {"TPOS", "2/2"}, {"TDRC", "1988"}}));
+    desk.folder("/Muzyka/Kult/Spokojnie (1988)/Disc 2");
+    desk.file("/Muzyka/Kult/Spokojnie (1988)/Disc 2/01 - Wódka.mp3", "w");
+
+    twa::Recognition known{files, Path{"/Muzyka"}, music};
+
+    known.start(Path{"/Pobrane"}, tal::wait(desk.loop, desk.memory->list(Path{"/Pobrane"})));
+    QUIETED(desk.loop);
+
+    const Recognized* album = known.of("Spokojnie");
+
+    OUGHT(album != nullptr);
+    SAME(album->standing, Standing::moving);
+
+    twa::Arrival coming;
+
+    coming.entry = tal::wait(desk.loop, desk.memory->look(Path{"/Pobrane/Spokojnie"}));
+    coming.known = *album;
+    OUGHT(!tal::wait(desk.loop, twa::clash_of(files, Path{"/Muzyka"}, coming.entry, coming.known, true, 2026)).has_value());
+
+    const twa::Operation::Shelving made = tal::wait(desk.loop, twa::shelving_of(files, Path{"/Muzyka"}, music, twa::Operation::Kind::move, {coming}, 2026));
+
+    SAME(made.placings.size(), std::size_t{1});
+    SAME(made.placings.front().source.where, Path{"/Pobrane/Spokojnie/CD1/01.mp3"});
+    SAME(made.placings.front().to, Path{"/Muzyka/Kult/Spokojnie (1988)/Disc 1/01 - Spokojnie.mp3"});
+    SAME(made.before.size(), std::size_t{1});
+    SAME(made.before.front().to, Path{"/Muzyka/Kult/Spokojnie (1988)/Disc 1"});
+    SAME(made.emptied, (std::vector<Path>{Path{"/Pobrane/Spokojnie/CD1"}, Path{"/Pobrane/Spokojnie"}}));
+}
+
+// The releases of an album weighed: two of one group told apart by the lengths of their tracks;
+// a reissue by the year its group first came out; a year one off as evidence against; a track
+// missing, or one the release does not have; of releases weighed the same, the CD of the first
+// country. The tags the chosen release would give.
+TRIAL("Music: the releases of an album weighed") {
+    const twa::AlbumClues disk = album_clues(1979, {201, 179, 241});
+    const twa::AlbumRelease uk = release("uk", 1979, 1979, {200, 180, 240});
+    const twa::AlbumRelease us = release("us", 1979, 1979, {210, 170, 250});
+    const twa::AlbumJudged judged = twa::albums_judged(disk, {us, uk});
+
+    SAME(judged.best, std::size_t{1});
+    SAME(judged.verdict, twa::Verdict::certain);
+    SAME(judged.weighings[1].near, std::size_t{3});
+    SAME(judged.weighings[0].near, std::size_t{0});
+
+    const twa::AlbumWeighing reissue = twa::album_weighed(disk, release("re", 2011, 1979, {200, 180, 240}));
+    const twa::AlbumWeighing later = twa::album_weighed(disk, release("later", 1980, 1980, {200, 180, 240}));
+
+    SAME(reissue.year_fit, twa::ReleaseYearFit::first);
+    SAME(later.year_fit, twa::ReleaseYearFit::other);
+    OUGHT(reissue.score() > later.score() * 10.0);
+    OUGHT(twa::album_weighed(disk, uk).score() > reissue.score());
+
+    SAME(twa::album_weighed(album_clues(1979, {201, 179}), uk).count_fit, twa::CountFit::fewer);
+    SAME(twa::album_weighed(album_clues(1979, {201, 179, 241, 100}), uk).count_fit, twa::CountFit::more);
+    OUGHT(twa::album_weighed(album_clues(1979, {201, 179}), uk).score() < twa::album_weighed(disk, uk).score());
+
+    const twa::AlbumJudged tied = twa::albums_judged(disk, {release("us", 1979, 1979, {200, 180, 240}, "US"), release("de", 1979, 1979, {200, 180, 240}, "DE")});
+
+    SAME(tied.best, std::size_t{1});
+    OUGHT(tied.verdict != twa::Verdict::certain);
+    SAME(twa::albums_judged(disk, {}).verdict, twa::Verdict::none);
+
+    const std::vector<Track> tagged_as = twa::retagged(disk.tracks, uk);
+
+    SAME(tagged_as[2].album, std::string{"Album"});
+    SAME(tagged_as[2].album_artist, std::string{"Band"});
+    SAME(tagged_as[2].numbers, std::optional<int>{3});
+    SAME(tagged_as[2].recording_id, std::string{"r2"});
+    SAME(tagged_as[2].release_id, std::string{"uk"});
+    SAME(tagged_as[2].year, std::optional<int>{1979});
+}
+
+// MusicBrainz on a script of the network: the search by title and artist with our User-Agent,
+// the first releases looked up for their tracks, groups and years, at one request a second; the
+// answer kept, so the same album is not asked again. The Cover Art Archive gives the front covers
+// of a release, of its group when the release has none (404).
+TRIAL("Music: MusicBrainz and the Cover Art Archive") {
+    Desk desk;
+    using Line = twa::trial::ScriptedWeb::Line;
+
+    desk.folder("/Muzyka");
+    desk.web->script = {
+        Line{"/ws/2/release/?", 200, R"({"releases": [{"id": "r-1", "score": 100}, {"id": "r-2", "score": 90}]})"},
+        Line{"/ws/2/release/r-1?", 200,
+             R"({"id": "r-1", "title": "Album", "date": "2011-05-02", "country": "GB", "artist-credit": [{"name": "Band", "joinphrase": " & ", "artist": {"id": "a-1"}}, {"name": "Friends"}],
+                 "release-group": {"id": "g-1", "first-release-date": "1979-11-30"},
+                 "media": [{"position": 1, "format": "CD", "tracks": [{"position": 1, "title": "One", "length": 200400, "recording": {"id": "rec-1"}}]},
+                           {"position": 2, "format": "CD", "tracks": [{"position": 1, "title": "Two", "length": 179600, "artist-credit": [{"name": "Guest"}], "recording": {"id": "rec-2"}}]}]})"},
+        Line{"/ws/2/release/r-2?", 503, "{}", {tal::net::Header{"Retry-After", "0"}}, 1},
+        Line{"/ws/2/release/r-2?", 200, R"({"id": "r-2", "title": "Album", "date": "1979", "media": []})"},
+        Line{"coverartarchive.org/release/r-1", 404, "{}"},
+        Line{"coverartarchive.org/release-group/g-1", 200,
+             R"({"images": [{"front": false, "image": "https://c/back.jpg"}, {"front": true, "image": "https://c/front.jpg", "thumbnails": {"250": "https://c/front-250.jpg", "1200": "https://c/front-1200.jpg"}}]})"},
+    };
+
+    SAME(twa::MusicBrainzSource::searched(twa::AlbumAsked{"AC/DC", "Back \"in\" Black"}), std::string{R"(release:"Back \"in\" Black" AND artist:"AC/DC")"});
+    SAME(twa::MusicBrainzSource::searched(twa::AlbumAsked{std::string{twa::various_artists}, "Bravo Hits"}), std::string{R"(release:"Bravo Hits")"});
+
+    const std::vector<std::shared_ptr<twa::Source>> sources{std::make_shared<twa::MusicBrainzSource>(), std::make_shared<twa::CoverArtSource>()};
+    twa::Inquiry inquiry{tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, sources};
+    const auto started = std::chrono::steady_clock::now();
+    const std::vector<twa::AlbumRelease> found = tal::wait(desk.loop, inquiry.releases(twa::AlbumAsked{"Band", "Album"}, false));
+
+    OUGHT(std::chrono::steady_clock::now() - started >= 1900ms);
+    SAME(found.size(), std::size_t{2});
+    SAME(found[0].artist, std::string{"Band & Friends"});
+    SAME(found[0].artist_id, std::string{"a-1"});
+    SAME(found[0].year, std::optional<int>{2011});
+    SAME(found[0].first_year, std::optional<int>{1979});
+    SAME(found[0].discs, 2);
+    SAME(found[0].medium, std::string{"CD"});
+    SAME(found[0].tracks, (std::vector<twa::Released>{{1, 1, "One", "", std::chrono::seconds{200}, "rec-1"}, {2, 1, "Two", "Guest", std::chrono::seconds{180}, "rec-2"}}));
+    SAME(found[1].year, std::optional<int>{1979});
+
+    const tal::net::Request& searched = desk.web->asked.front();
+
+    OUGHT(searched.url.text().find("query=release%3A%22Album%22%20AND%20artist%3A%22Band%22") != std::string::npos);
+    OUGHT(std::any_of(searched.headers.begin(), searched.headers.end(), [](const tal::net::Header& one) { return one.name == "User-Agent" && one.value == twa::user_agent; }));
+
+    const std::size_t asked = desk.web->asked.size();
+
+    SAME(tal::wait(desk.loop, inquiry.releases(twa::AlbumAsked{"band", "ALBUM"}, false)), found);
+    SAME(desk.web->asked.size(), asked);
+
+    const std::vector<twa::Poster> covers = tal::wait(desk.loop, inquiry.covers({twa::Identity{"musicbrainz", "r-1"}, twa::Identity{"musicbrainz-group", "g-1"}}));
+
+    SAME(covers, (std::vector<twa::Poster>{{"https://c/front-250.jpg", "https://c/front-1200.jpg", {}, 0, 0}}));
+}

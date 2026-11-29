@@ -33,12 +33,14 @@ private:
 
 // The window of the posters of `item` from `source` (in the class "posters"): what it is asking at
 // first, then four thumbnails a page, each with its language and size, the one chosen marked, and
-// where the poster chosen goes (`kept_as`). ← → choose (paging when the choice leaves the page,
-// `PostersPaged`), PgDn and PgUp page on and back, Enter or "Keep" tells `PosterChosen`.
-PosterForm::PosterForm(std::string item, std::string source, std::string kept_as) : Form(said::item::posters_title(item)), source_(std::move(source)) {
+// where the poster chosen goes (`kept_as`); the same for the covers of an album (`cover`). ← →
+// choose (paging when the choice leaves the page, `PostersPaged`), PgDn and PgUp page on and back,
+// Enter or "Keep" tells `PosterChosen`.
+PosterForm::PosterForm(std::string item, std::string source, std::string kept_as, bool cover)
+    : Form(cover ? said::item::covers_title(item) : said::item::posters_title(item)), source_(std::move(source)), cover_(cover) {
     add_class("posters");
 
-    hint_ = &body().children().add<tal::Label>(said::item::posters_asking(source_));
+    hint_ = &body().children().add<tal::Label>(cover_ ? said::item::covers_asking(source_) : said::item::posters_asking(source_));
     hint_->add_class("hint");
 
     tal::Row& row = body().children().add<tal::Row>(2);
@@ -50,7 +52,7 @@ PosterForm::PosterForm(std::string item, std::string source, std::string kept_as
         captions_.push_back(&slot.children().add<tal::Label>());
     }
 
-    note_ = &body().children().add<tal::Label>(said::item::posters_where(kept_as));
+    note_ = &body().children().add<tal::Label>(cover_ ? said::item::covers_where(kept_as) : said::item::posters_where(kept_as));
     note_->wrap = true;
     keep_ = std::make_shared<tal::Action>(said::item::posters_keep(), std::nullopt, tal::Key{tal::Code::enter});
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
@@ -80,11 +82,11 @@ PosterForm::PosterForm(std::string item, std::string source, std::string kept_as
     }));
 }
 
-// The sources are silent: no network, or no key.
-void PosterForm::silent() { hint_->text = said::item::posters_silent(); }
+// The sources are silent: no network, or no key (for covers: the source off).
+void PosterForm::silent() { hint_->text = cover_ ? said::item::covers_silent() : said::item::posters_silent(); }
 
-// The source has no posters of the item.
-void PosterForm::none() { hint_->text = said::item::posters_none(source_); }
+// The source has no posters of the item, or no covers of the album.
+void PosterForm::none() { hint_->text = cover_ ? said::item::covers_none(source_) : said::item::posters_none(source_); }
 
 // Shows `posters`, the first chosen; their thumbnails come later (`pictured`).
 void PosterForm::offered(std::vector<Poster> posters) {
