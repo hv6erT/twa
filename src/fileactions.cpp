@@ -134,13 +134,11 @@ std::vector<tal::fs::Entry> FileActions::chosen() const {
     return made;
 }
 
-// Del in this computer on a place of the network (a share or a server): the screen forgets it,
-// after a short question, when it is kept (`PlaceForgetAsked`). Only the entry goes: the share, its
-// files and the system's connection stay. A place the system lists by itself is not kept and is
-// not forgotten.
-void FileActions::forgetting(const FolderCard& card) {
-    const std::optional<Place> place = card.place(card.cursor());
-
+// Del on a place of the network (a share or a server), in this computer or a tree: the screen
+// forgets it, after a short question, when it is kept (`PlaceForgetAsked`). Only the entry goes:
+// the share, its files and the system's connection stay. A place the system lists by itself is not
+// kept and is not forgotten.
+void FileActions::forgetting(const std::optional<Place>& place) {
     if (!place || (place->kind != Place::Kind::share && place->kind != Place::Kind::server)) return;
 
     PlaceForgetAsked forget{place->share};
@@ -157,7 +155,13 @@ void FileActions::discarded(bool erase) {
     const TreeCard* tree = tree_card();
 
     if (card != nullptr && card->computer()) {
-        forgetting(*card);
+        forgetting(card->place(card->cursor()));
+
+        return;
+    }
+
+    if (tree != nullptr && tree->network_place()) {
+        forgetting(tree->network_place());
 
         return;
     }

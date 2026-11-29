@@ -525,15 +525,7 @@ void FolderView::noticed() {
             break;
         case Reaching::Stage::failed: {
             line(said::network::unconnected(where), "heading");
-
-            switch (now.kind) {
-                case tal::Kind::denied: line(said::network::denied()); break;
-                case tal::Kind::missing: line(said::network::missing()); break;
-                case tal::Kind::broken: line(said::network::broken()); break;
-                case tal::Kind::refused: line(said::network::refused()); break;
-                case tal::Kind::unsupported: line(said::network::unsupported()); break;
-                default: line(now.why); break;
-            }
+            line(trouble_of(now));
 
             offered = {answer(said::network::retry()), answer(said::network::relogin()), answer(said::network::back())};
             notice_hooks_.add(offered[0]->on<tal::Run>([this](tal::Run&) { folder().retry(); }));

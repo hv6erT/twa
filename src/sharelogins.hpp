@@ -9,6 +9,7 @@
 #include "tal/task.hpp"
 
 #include "console.hpp"
+#include "folderreach.hpp"
 #include "journal.hpp"
 #include "screenpart.hpp"
 
@@ -20,14 +21,14 @@ public:
 
     void forgetting(const tal::fs::Share& share);
 
-    void logging_in(FolderCard& card, const tal::fs::Share& share, bool system);
+    void logging_in(const LoginAsked& asked);
 
     void placed_anew();
 
 private:
-    void gio_login(FolderCard& card, const tal::fs::Share& share);
+    void gio_login(const LoginAsked& asked);
 
-    [[nodiscard]] tal::Task<void> gio_ended(std::weak_ptr<ConsoleCard> console, std::weak_ptr<FolderCard> asking, tal::fs::Share share);
+    [[nodiscard]] tal::Task<void> gio_ended(std::weak_ptr<ConsoleCard> console, std::weak_ptr<FolderReach> reach, std::weak_ptr<Card> card, tal::fs::Share share);
 
     std::shared_ptr<Journal> journal_;
     tal::Port<tal::Processes> processes_;

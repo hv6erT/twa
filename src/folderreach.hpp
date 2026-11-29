@@ -16,34 +16,11 @@
 #include "tal/task.hpp"
 #include "tal/trouble.hpp"
 
+#include "computer.hpp"
+
 namespace twa {
 
-class Places {
-public:
-    [[nodiscard]] const std::vector<tal::fs::Share>& all() const { return kept_; }
-
-    bool add(tal::fs::Share one);
-
-    bool remove(const tal::fs::Share& one);
-
-    [[nodiscard]] bool holds(const tal::fs::Share& one) const;
-
-    [[nodiscard]] tal::json::Value saved() const;
-
-    void read(const tal::json::Value& record);
-
-private:
-    std::vector<tal::fs::Share> kept_;
-};
-
-struct Place {
-    enum class Kind { heading, share, server, adding };
-
-    Kind kind = Kind::heading;
-    std::string text;
-    tal::fs::Share share{};
-    bool connected = false;
-};
+class Card;
 
 enum class Login { twa, system };
 
@@ -56,6 +33,8 @@ struct Reaching {
     tal::Kind kind = tal::Kind::other;
     std::string why{};
 };
+
+[[nodiscard]] std::string trouble_of(const Reaching& failed);
 
 struct LoginAnswered : tal::Event {
     explicit LoginAnswered(std::string why = {}) : refused(std::move(why)) {}
@@ -70,10 +49,24 @@ struct LoginWanted : tal::Event {
     bool system;
 };
 
+struct ReachBegun : tal::Event {};
+
 struct Reached : tal::Event {
     explicit Reached(tal::Path into) : path(std::move(into)) {}
 
     tal::Path path;
+};
+
+class FolderReach;
+
+struct LoginAsked : tal::Event {
+    LoginAsked(std::weak_ptr<FolderReach> by, std::weak_ptr<Card> from, tal::fs::Share wanted, bool system_one)
+        : reach(std::move(by)), card(std::move(from)), share(std::move(wanted)), system(system_one) {}
+
+    std::weak_ptr<FolderReach> reach;
+    std::weak_ptr<Card> card;
+    tal::fs::Share share;
+    bool system;
 };
 
 class FolderReach {
@@ -95,7 +88,7 @@ public:
 
     void places(std::shared_ptr<Places> kept) { kept_ = std::move(kept); }
 
-    [[nodiscard]] std::vector<Place> networked(const std::vector<tal::fs::Connection>& connections) const;
+    [[nodiscard]] const std::shared_ptr<Places>& places() const { return kept_; }
 
     void reach(tal::fs::Share one);
 

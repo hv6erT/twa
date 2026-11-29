@@ -57,7 +57,7 @@ public:
     void pasted();
 
 private:
-    void forgetting(const FolderCard& card);
+    void forgetting(const std::optional<Place>& place);
 
     void carried_none();
 

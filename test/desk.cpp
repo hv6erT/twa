@@ -492,8 +492,11 @@ tal::Task<tal::Path> Slow::connect(tal::fs::Share one, std::string user, std::st
     co_return co_await std::move(reaching);
 }
 
-// The names of the shares of the server of `server` (`shared`), sorted.
+// The names of the shares of the server of `server` (`shared`), sorted; a server `silent` does not
+// answer (broken).
 tal::Task<std::vector<std::string>> Slow::shares(tal::fs::Share server) {
+    if (silent.contains(tal::text::lowered(server.server))) throw tal::Trouble{tal::Kind::broken, "The server does not answer.", server.server};
+
     const std::string start = tal::text::lowered(server.server) + "/";
     std::vector<std::string> made;
 

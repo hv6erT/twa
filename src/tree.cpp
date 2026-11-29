@@ -130,13 +130,20 @@ std::optional<std::size_t> PlacesTree::jumped(std::size_t from, std::string_view
     return std::nullopt;
 }
 
-// A card of the places of `files`: the favourites `favourites`, then this computer, its volumes and
-// folders, hidden ones as `hidden` says. The folder of the row under the cursor is shown by the
-// folder card it leads (`lead`); Enter asks to open it (`TreeOpened`), Ctrl+D to pin it among the
-// favourites or take it off (`TreePinned`), Alt+S weighs the folders shown.
+// A card of the places of `files`: the favourites `favourites`, then this computer, its volumes,
+// folders and network, hidden ones as `hidden` says. The folder of the row under the cursor is
+// shown by the folder card it leads (`lead`); Enter asks to open it (`TreeOpened`), or opens a
+// place of the network not reached, Ctrl+D to pin it among the favourites or take it off
+// (`TreePinned`), Alt+S weighs the folders shown. A share that wants a login asks for it
+// (`LoginAsked`, with the tree's `FolderReach`).
 TreeCard::TreeCard(tal::Port<tal::fs::Files> files, std::vector<tal::Path> favourites, bool hidden)
     : files_(files), folders_(std::make_shared<FolderTree>(files, std::vector<PaneFolder>{}, Browsing::folder, hidden)),
       places_(std::make_shared<PlacesTree>(folders_, std::move(favourites))) {
+    asking_ = folders_->reach()->on<LoginWanted>([this](LoginWanted& what) {
+        LoginAsked asked{folders_->reach(), weak_from_this(), what.share, what.system};
+
+        told(asked);
+    });
     reads_.run(folders_->read());
     reads_.run(knew());
 }
@@ -195,6 +202,14 @@ void TreeCard::current(std::size_t row) {
 // The folder under the cursor, or none.
 std::optional<tal::Path> TreeCard::place() const { return places_->place(current_); }
 
+// The place of the network under the cursor (the network itself, a server or a share, reached or
+// not), or none.
+std::optional<Place> TreeCard::network_place() const {
+    if (current_ < places_->first() || current_ >= places_->rows()) return std::nullopt;
+
+    return folders_->line(current_ - places_->first()).place;
+}
+
 // Holds `given` as the favourites, the cursor kept on its folder among the folders (or on the
 // favourite it stood on, when that one stays), the views told (`Restated`).
 void TreeCard::favourites(std::vector<tal::Path> given) {
@@ -236,13 +251,22 @@ FolderCard* TreeCard::follower() const { return dynamic_cast<FolderCard*>(follow
 // Opens the folders down to `folder`, whose row becomes current.
 void TreeCard::reveal(tal::Path folder) { reads_.run(revealed(std::move(folder))); }
 
-// Enter: asks to open the folder under the cursor (`TreeOpened`).
+// Enter: asks to open the folder under the cursor (`TreeOpened`); a place of the network not
+// reached opens or closes instead.
 void TreeCard::open() {
     if (const std::optional<tal::Path> where = place()) {
         TreeOpened made{*where};
 
         told(made);
+
+        return;
     }
+
+    if (current_ < places_->first() || current_ >= places_->rows()) return;
+
+    const FolderTree::Line& one = folders_->line(current_ - places_->first());
+
+    if (one.place && one.where.empty() && one.branch != tal::Branch::leaf) places_->open(current_, one.branch == tal::Branch::closed);
 }
 
 // Ctrl+D: asks to pin the folder under the cursor among the favourites, or take it off

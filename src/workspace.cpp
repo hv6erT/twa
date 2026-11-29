@@ -212,10 +212,12 @@ Card& Workspace::add(std::shared_ptr<Card> card, Pane& into) {
 
 // Gives every folder card the habits of the folders (`habits`: the orders and the columns chosen by
 // hand in them), which it takes on as it shows a folder and keeps its own in, and the places of the
-// network kept (`places`), which this computer shows and a share gone into joins.
+// network kept (`places`), which this computer shows and a share gone into joins; every tree gets
+// those places too, for its network.
 void Workspace::remembered() {
     for (Card* one : cards())
         if (auto* folder = dynamic_cast<FolderCard*>(one)) folder->remember(habits_, places_);
+        else if (auto* tree = dynamic_cast<TreeCard*>(one)) tree->network(places_);
 }
 
 // Closes `card`: its pane shows the card before it (after it, for the first), or nothing when it
@@ -720,7 +722,7 @@ void Workspace::heard(Pane& pane) {
         notified(told_on);
     }));
     hooks.add(pane.on<LoginAsked>([this](LoginAsked& what) {
-        LoginAsked told_on{what.card, what.share, what.system};
+        LoginAsked told_on{what.reach, what.card, what.share, what.system};
 
         notified(told_on);
     }));

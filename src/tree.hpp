@@ -111,6 +111,12 @@ public:
 
     [[nodiscard]] std::optional<tal::Path> place() const;
 
+    [[nodiscard]] std::optional<Place> network_place() const;
+
+    void network(std::shared_ptr<Places> kept) { folders_->network(std::move(kept)); }
+
+    void renetworked() { folders_->renetworked(); }
+
     [[nodiscard]] std::optional<tal::fs::Entry> entry() const { return entry_; }
 
     void favourites(std::vector<tal::Path> given);
@@ -158,6 +164,7 @@ private:
     tal::Scope reads_;
     tal::Scope looks_;
     tal::Scope weighs_;
+    tal::Hook asking_;
 };
 
 class PlacesView : public tal::Tree {

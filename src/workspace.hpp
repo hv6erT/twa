@@ -100,6 +100,8 @@ public:
 
     [[nodiscard]] Places& places() const { return *places_; }
 
+    [[nodiscard]] const std::shared_ptr<Places>& places_held() const { return places_; }
+
     void choose(Choice one);
 
     [[nodiscard]] bool choosing() const { return choice_.has_value(); }

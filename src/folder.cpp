@@ -58,7 +58,7 @@ tal::Path reached(const tal::fs::Entry& one) {
 // shows another folder, `Filtered` when it is given a filter. It shows only what its filter admits
 // (`filter`); the filter's text goes when the card shows another folder.
 FolderCard::FolderCard(tal::Port<tal::fs::Files> files, tal::Path folder, Sorting sorting, std::optional<std::string> cursor)
-    : files_(std::move(files)), folder_(folder), wanted_(folder), sorting_(sorting), rows_(std::make_shared<Rows>()), reach_(files_), shelf_(files_, entries_) {
+    : files_(std::move(files)), folder_(folder), wanted_(folder), sorting_(sorting), rows_(std::make_shared<Rows>()), reach_(std::make_shared<FolderReach>(files_)), shelf_(files_, entries_) {
     parted();
     started(std::move(folder), std::move(cursor), Way::stay, false);
 }
@@ -103,7 +103,7 @@ std::shared_ptr<FolderCard> FolderCard::restored(tal::Port<tal::fs::Files> files
 // This computer shows the places of the network kept in `places` too.
 void FolderCard::remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places) {
     habits_ = std::move(kept);
-    reach_.places(std::move(places));
+    reach_->places(std::move(places));
 }
 
 // The name of the folder shown, the whole path of a root, or "This computer".
@@ -497,13 +497,7 @@ std::optional<Place> FolderCard::place(std::size_t row) const { return row < row
 // it, through the system's window asking for one (`Reaching::Stage::connecting` meanwhile); a
 // share that does not go shows why (`failed`), the card staying where it was. The place is kept
 // among those of this computer once it went.
-void FolderCard::reach(tal::fs::Share one) {
-    ++generation_;
-    reads_.cancel();
-    shelf_.left();
-    reading_ = false;
-    reach_.reach(std::move(one));
-}
+void FolderCard::reach(tal::fs::Share one) { reach_->reach(std::move(one)); }
 
 // Asks for the window "Go to" (`GoAsked`).
 void FolderCard::going() {
@@ -527,17 +521,17 @@ void FolderCard::retry() {
 
 // Connects to the share that failed with another login: asked in twa's window, or the system's,
 // as the options say (`login`).
-void FolderCard::relogin() { reach_.relogin(); }
+void FolderCard::relogin() { reach_->relogin(); }
 
 // The login typed in twa's window for the share asked about: `user` (with its domain, as
 // "DOMAIN\user") and `password`, remembered by the system when `remember`; twa connects with it
 // and forgets the password at once, then goes into the share, or tells why it was refused
 // (`LoginAnswered`), asking still.
-void FolderCard::log_in(std::string user, std::string password, bool remember) { reach_.log_in(std::move(user), std::move(password), remember); }
+void FolderCard::log_in(std::string user, std::string password, bool remember) { reach_->log_in(std::move(user), std::move(password), remember); }
 
 // Gives up a share being connected to, asked a login for, or one that failed: the card shows what
 // it showed.
-void FolderCard::unreached() { reach_.unreached(); }
+void FolderCard::unreached() { reach_->unreached(); }
 
 // The entries cut to the clipboard, `paths`: their rows show so (the part "cut") in whatever
 // folder the card shows.
@@ -595,7 +589,7 @@ void FolderCard::started(tal::Path to, std::optional<std::string> cursor, Way wa
     ++generation_;
     reads_.cancel();
     shelf_.left();
-    reach_.left();
+    reach_->left();
     wanted_ = to;
     reading_ = true;
     listing_more_ = false;
@@ -651,8 +645,16 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
 
     const bool was_offline = reaching().stage == Reaching::Stage::offline;
 
-    reach_.stand(offline ? Reaching{Reaching::Stage::offline, to.text(), {}, kind, failed} : Reaching{});
-    places_ = to.empty() ? reach_.networked(connections) : std::vector<Place>{};
+    reach_->stand(offline ? Reaching{Reaching::Stage::offline, to.text(), {}, kind, failed} : Reaching{});
+    places_.clear();
+
+    if (to.empty()) {
+        places_.push_back(Place{Place::Kind::heading, said::folder::network()});
+
+        for (Place& one : networked(connections, reach_->places().get())) places_.push_back(std::move(one));
+
+        places_.push_back(Place{Place::Kind::adding, said::folder::place_add()});
+    }
 
     const bool moved_away = !to.same(folder_);
     const std::optional<tal::fs::Entry> was = current();
@@ -812,14 +814,20 @@ void FolderCard::parted() {
     parts_.add(shelf_.on<Restated>([this](Restated& one) { told(one); }));
     parts_.add(shelf_.on<Tallied>([this](Tallied& one) { told(one); }));
     parts_.add(shelf_.on<Tidied>([this](Tidied& one) { told(one); }));
-    parts_.add(reach_.on<Restated>([this](Restated& one) { told(one); }));
-    parts_.add(reach_.on<LoginAnswered>([this](LoginAnswered& one) { told(one); }));
-    parts_.add(reach_.on<LoginWanted>([this](LoginWanted& one) {
-        LoginAsked asked{*this, one.share, one.system};
+    parts_.add(reach_->on<ReachBegun>([this](ReachBegun&) {
+        ++generation_;
+        reads_.cancel();
+        shelf_.left();
+        reading_ = false;
+    }));
+    parts_.add(reach_->on<Restated>([this](Restated& one) { told(one); }));
+    parts_.add(reach_->on<LoginAnswered>([this](LoginAnswered& one) { told(one); }));
+    parts_.add(reach_->on<LoginWanted>([this](LoginWanted& one) {
+        LoginAsked asked{reach_, weak_from_this(), one.share, one.system};
 
         told(asked);
     }));
-    parts_.add(reach_.on<Reached>([this](Reached& one) { started(one.path, std::nullopt, Way::go, false); }));
+    parts_.add(reach_->on<Reached>([this](Reached& one) { started(one.path, std::nullopt, Way::go, false); }));
 }
 
 // Reads the folder again whenever it changes, while it is the one watched (`generation`).

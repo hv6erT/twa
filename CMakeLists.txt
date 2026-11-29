@@ -84,6 +84,7 @@ add_library(twa-core STATIC
   src/console.cpp
   src/folder.cpp
   src/folderparts.cpp
+  src/computer.cpp
   src/folderreach.cpp
   src/folderrows.cpp
   src/foldershelf.cpp

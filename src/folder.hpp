@@ -38,16 +38,6 @@
 
 namespace twa {
 
-class FolderCard;
-
-struct LoginAsked : tal::Event {
-    LoginAsked(FolderCard& from, tal::fs::Share wanted, bool system_one) : card(from), share(std::move(wanted)), system(system_one) {}
-
-    FolderCard& card;
-    tal::fs::Share share;
-    bool system;
-};
-
 struct PlaceForgetAsked : tal::Event {
     explicit PlaceForgetAsked(tal::fs::Share one) : share(std::move(one)) {}
 
@@ -108,7 +98,7 @@ public:
 
     [[nodiscard]] const std::string& trouble() const { return trouble_; }
 
-    [[nodiscard]] const Reaching& reaching() const { return reach_.reaching(); }
+    [[nodiscard]] const Reaching& reaching() const { return reach_->reaching(); }
 
     [[nodiscard]] std::optional<Place> place(std::size_t row) const;
 
@@ -122,9 +112,9 @@ public:
 
     void unreached();
 
-    [[nodiscard]] Login login() const { return reach_.login(); }
+    [[nodiscard]] Login login() const { return reach_->login(); }
 
-    void login(Login how) { reach_.login(how); }
+    void login(Login how) { reach_->login(how); }
 
     void close();
 
@@ -299,7 +289,7 @@ private:
     tal::Scope reads_;
     tal::Scope measures_;
     tal::Scope watches_;
-    FolderReach reach_;
+    std::shared_ptr<FolderReach> reach_;
     FolderShelf shelf_;
     tal::Hooks parts_;
 };

@@ -1122,14 +1122,14 @@ TRIAL("Screen: the bar over the panes, an empty pane and the window that opens a
     scene.press(Key{Code::left});
     scene.wait(0ms);
 
-    SAME(folders->folders().rows(), std::size_t{3});
+    SAME(folders->folders().rows(), std::size_t{4});
 
     scene.press(Key{Code::right});
     scene.press(Key{Code::left});
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    SAME(folders->folders().rows(), std::size_t{3});
+    SAME(folders->folders().rows(), std::size_t{4});
 
     scene.press(Key{Code::right});
     QUIETED(desk.loop);
@@ -1138,7 +1138,7 @@ TRIAL("Screen: the bar over the panes, an empty pane and the window that opens a
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    SAME(folders->folders().rows(), std::size_t{5});
+    SAME(folders->folders().rows(), std::size_t{6});
     SAME(folders->folders().line(*folders->tree().current).where, Path{"/home/A"});
     OUGHT(folders->folders().branch(*folders->tree().current) == tal::Branch::leaf);
 
@@ -1152,7 +1152,7 @@ TRIAL("Screen: the bar over the panes, an empty pane and the window that opens a
     scene.wait(0ms);
 
     SAME(shown.layers->top(), static_cast<tal::Window*>(folders));
-    SAME(folders->folders().rows(), std::size_t{3});
+    SAME(folders->folders().rows(), std::size_t{4});
     SAME(folders->folders().line(*folders->tree().current).where, Path{"/home"});
 
     scene.wait(1s);
@@ -1161,7 +1161,7 @@ TRIAL("Screen: the bar over the panes, an empty pane and the window that opens a
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    SAME(folders->folders().rows(), std::size_t{5});
+    SAME(folders->folders().rows(), std::size_t{6});
 
     scene.press(Key{Code::down});
     scene.press(Key{Code::enter});
@@ -1280,8 +1280,11 @@ TRIAL("FolderTree: this computer over the volumes, the inner volume leading") {
 
     tal::wait(desk.loop, tree->read());
 
-    SAME(tree->rows(), std::size_t{3});
+    SAME(tree->rows(), std::size_t{4});
     OUGHT(tree->line(1).where == Path{"/media/stick"});
+    OUGHT(tree->line(3).place.has_value() && tree->line(3).place->kind == twa::Place::Kind::heading);
+    SAME(tree->entry(3, 0).text, twa::said::folder::network());
+    OUGHT(tree->panes_at(3).empty());
     SAME(tree->panes_at(0), std::vector<std::size_t>{2});
     OUGHT(tree->panes_at(1).empty());
 

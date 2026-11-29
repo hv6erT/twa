@@ -398,7 +398,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<TreeOpened>([this](TreeOpened& what) { tree_opened(what.where); }));
     hooks_.add(workspace_->on<LicenceAsked>([this](LicenceAsked& what) { licenced(what.licence); }));
     hooks_.add(workspace_->on<GoAsked>([this](GoAsked&) { commands_.find("folder-go")->run(); }));
-    hooks_.add(workspace_->on<LoginAsked>([this](LoginAsked& what) { logins_->logging_in(what.card, what.share, what.system); }));
+    hooks_.add(workspace_->on<LoginAsked>([this](LoginAsked& what) { logins_->logging_in(what); }));
     hooks_.add(workspace_->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { logins_->forgetting(what.share); }));
     hooks_.add(workspace_->on<Tidied>([this](Tidied& what) {
         if (!what.traces.empty()) journal_->noted(what.shelving ? Journal::Act::shelve : Journal::Act::move, what.traces);
@@ -745,9 +745,13 @@ tal::Task<void> Screen::gone(std::weak_ptr<GoForm> form, std::string typed) {
 
 // The window of the folders of `files`, open down to `from` (this computer, when `from` is empty),
 // which may choose this computer itself when `computer` says so, hidden folders shown as the
-// options show hidden entries in cards; the folder chosen goes to `chosen`.
+// options show hidden entries in cards, the network with the places kept, whose logins the screen
+// asks for; the folder chosen goes to `chosen`.
 void Screen::browsing(tal::Port<tal::fs::Files> files, const tal::Path& from, bool computer, std::function<void(tal::Path)> chosen, Browsing choosing) {
     auto browse = std::make_shared<BrowseForm>(std::move(files), from, pane_folders(), computer, std::move(chosen), choosing, options_->listing().hidden);
+
+    browse->network(workspace_->places_held());
+    hooks_.add(browse->on<LoginAsked>([this](LoginAsked& what) { logins_->logging_in(what); }));
 
     if (shown(browse) != nullptr) browse->focused();
 }

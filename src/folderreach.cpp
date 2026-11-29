@@ -9,77 +9,11 @@
 
 namespace twa {
 
-namespace {
-
-// Whether `one` and `other` are the same share of the same server, in any case of letters.
-bool same_share(const tal::fs::Share& one, const tal::fs::Share& other) {
-    const auto lowered = [](std::string text) {
-        for (char& letter : text)
-            if (letter >= 'A' && letter <= 'Z') letter = static_cast<char>(letter - 'A' + 'a');
-
-        return text;
-    };
-
-    return lowered(one.server) == lowered(other.server) && lowered(one.name) == lowered(other.name);
-}
-
-}
-
-// Keeps the place of the network `one` (a share, or a server alone), without the rest of its
-// path, unless the same server and share are kept already, in any case of letters; whether it was
-// kept.
-bool Places::add(tal::fs::Share one) {
-    one.rest.clear();
-
-    if (std::any_of(kept_.begin(), kept_.end(), [&one](const tal::fs::Share& kept) { return same_share(kept, one); })) return false;
-
-    kept_.push_back(std::move(one));
-
-    return true;
-}
-
-// Forgets the place `one`; whether it was kept.
-bool Places::remove(const tal::fs::Share& one) {
-    const auto found = std::find_if(kept_.begin(), kept_.end(), [&one](const tal::fs::Share& kept) { return same_share(kept, one); });
-
-    if (found == kept_.end()) return false;
-
-    kept_.erase(found);
-
-    return true;
-}
-
-// Whether the place `one` is kept.
-bool Places::holds(const tal::fs::Share& one) const {
-    return std::any_of(kept_.begin(), kept_.end(), [&one](const tal::fs::Share& kept) { return same_share(kept, one); });
-}
-
-// The places as they are kept with the state: their addresses, as the system writes them.
-tal::json::Value Places::saved() const {
-    tal::json::Value made = tal::json::Value::array();
-
-    for (const tal::fs::Share& one : kept_) made.push(tal::fs::written(one));
-
-    return made;
-}
-
-// Takes the places kept from `record` (`saved`), in place of those there were; what is not the
-// address of a share or a server is passed over.
-void Places::read(const tal::json::Value& record) {
-    kept_.clear();
-
-    if (record.kind() != tal::json::Kind::array) return;
-
-    for (std::size_t at = 0; at < record.size(); ++at)
-        if (record.at(at).kind() == tal::json::Kind::string)
-            if (std::optional<tal::fs::Share> one = tal::fs::addressed(record.at(at).string())) (void)add(std::move(*one));
-}
-
-// The shares of the network a folder card goes into, through `files`: the login the system holds
-// or one asked for, the stage of the share being reached (`Reaching`) and the places kept. It tells
-// `Restated` when the stage changes, `LoginWanted` when a login is to be asked for,
-// `LoginAnswered` when one typed went or was refused and `Reached` with the folder of a share
-// gone into.
+// The shares of the network a folder card or a tree goes into, through `files`: the login the
+// system holds or one asked for, the stage of the share being reached (`Reaching`) and the places
+// kept. It tells `ReachBegun` when it begins to reach one, `Restated` when the stage changes,
+// `LoginWanted` when a login is to be asked for, `LoginAnswered` when one typed went or was refused
+// and `Reached` with the folder of a share gone into.
 FolderReach::FolderReach(tal::Port<tal::fs::Files> files) : files_(std::move(files)) {}
 
 // The card reads another folder: a share being reached is given up, and so is the stage, unless
@@ -93,8 +27,12 @@ void FolderReach::left() {
 // Goes into the share `one`, reached with the login the system holds or, when the server refuses
 // it, through the system's window asking for one (`Reaching::Stage::connecting` meanwhile); a
 // share that does not go shows why (`failed`), the card staying where it was. The place is kept
-// among those of this computer once it went.
+// among those of this computer once it went. Those that show what is reached hear first that it
+// begins (`ReachBegun`).
 void FolderReach::reach(tal::fs::Share one) {
+    ReachBegun begun;
+
+    bell_.ring(begun);
     ++generation_;
     reaches_.cancel();
     reaching_ = Reaching{Reaching::Stage::none, tal::fs::written(one), one};
@@ -267,30 +205,17 @@ tal::Task<void> FolderReach::logging_in(tal::fs::Share one, std::string user, st
     bell_.ring(into);
 }
 
-// The places of the network of this computer under the heading "Network": the shares the system is
-// connected to or remembers (`connections`), then those kept and the servers kept, not among them,
-// then the row that adds a place.
-std::vector<Place> FolderReach::networked(const std::vector<tal::fs::Connection>& connections) const {
-    std::vector<Place> made{Place{Place::Kind::heading, said::folder::network()}};
-    std::vector<tal::fs::Share> listed;
-
-    for (const tal::fs::Connection& one : connections) {
-        made.push_back(Place{Place::Kind::share, tal::fs::written(one.share), one.share, one.connected});
-        listed.push_back(one.share);
+// Why the share of `failed` did not go, as a sentence: by the kind of its trouble, or as the
+// system said it.
+std::string trouble_of(const Reaching& failed) {
+    switch (failed.kind) {
+        case tal::Kind::denied: return said::network::denied();
+        case tal::Kind::missing: return said::network::missing();
+        case tal::Kind::broken: return said::network::broken();
+        case tal::Kind::refused: return said::network::refused();
+        case tal::Kind::unsupported: return said::network::unsupported();
+        default: return failed.why;
     }
-
-    if (kept_ != nullptr)
-        for (const tal::fs::Share& one : kept_->all()) {
-            if (std::any_of(listed.begin(), listed.end(), [&one](const tal::fs::Share& there) { return same_share(there, one); })) continue;
-
-            const bool server = one.name.empty();
-
-            made.push_back(Place{server ? Place::Kind::server : Place::Kind::share, server ? one.server : tal::fs::written(one), one, false});
-        }
-
-    made.push_back(Place{Place::Kind::adding, said::folder::place_add()});
-
-    return made;
 }
 
 // Tells `Restated`.

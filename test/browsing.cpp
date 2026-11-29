@@ -85,15 +85,16 @@ TRIAL("Browse: the lines of the branches, hidden folders, letters that jump") {
 
     SAME(shown.current(), Path{"/home"});
     OUGHT(*shown.form->tree().branches);
-    OUGHT(scene.where("└─▾ /").has_value());
-    OUGHT(scene.where("  └─▸ home").has_value());
+    OUGHT(scene.where("├─▾ /").has_value());
+    OUGHT(scene.where("│ └─▸ home").has_value());
+    OUGHT(scene.where("└─▸ " + twa::said::folder::network()).has_value());
 
     scene.press(Key{Code::right});
     Shown::settled(desk, scene);
 
-    OUGHT(scene.where("  └─▾ home").has_value());
-    OUGHT(scene.where("    ├─▸ Dokumenty").has_value());
-    OUGHT(scene.where("    └─▸ Filmy").has_value());
+    OUGHT(scene.where("│ └─▾ home").has_value());
+    OUGHT(scene.where("│   ├─▸ Dokumenty").has_value());
+    OUGHT(scene.where("│   └─▸ Filmy").has_value());
     OUGHT(!shown.form->folders().row_of(Path{"/home/.config"}));
 
     scene.press(Key{U'.', Mods{.alt = true}});

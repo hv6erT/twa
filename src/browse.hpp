@@ -19,6 +19,9 @@
 #include "tal/views.hpp"
 #include "tal/window.hpp"
 
+#include "computer.hpp"
+#include "folderreach.hpp"
+
 namespace twa {
 
 enum class Browsing { folder, program };
@@ -37,6 +40,8 @@ public:
         bool filled = false;
         std::optional<tal::fs::Volume> volume;
         bool file = false;
+        std::optional<Place> place{};
+        std::string note{};
     };
 
     FolderTree(tal::Port<tal::fs::Files> files, std::vector<PaneFolder> panes, Browsing choosing = Browsing::folder, bool hidden = false);
@@ -65,6 +70,14 @@ public:
 
     [[nodiscard]] std::optional<std::size_t> row_of(const tal::Path& folder) const;
 
+    [[nodiscard]] std::optional<std::size_t> row_of(const Place& one) const;
+
+    [[nodiscard]] const std::shared_ptr<FolderReach>& reach() const { return reach_; }
+
+    void network(std::shared_ptr<Places> kept);
+
+    void renetworked();
+
     [[nodiscard]] bool hidden() const { return hidden_; }
 
     void hidden(bool shown);
@@ -73,6 +86,18 @@ public:
 
 private:
     tal::Task<void> listed(tal::Path folder);
+
+    tal::Task<void> placed(Place under);
+
+    void filled(std::size_t row, std::vector<Line> found);
+
+    void reaching(std::size_t row);
+
+    [[nodiscard]] std::optional<std::size_t> reaching_row() const;
+
+    void restated();
+
+    void reached(const tal::Path& path);
 
     tal::Task<std::vector<Line>> children(tal::Path folder);
 
@@ -90,7 +115,11 @@ private:
     bool hidden_ = false;
     std::vector<Line> lines_;
     std::map<std::string, std::unique_ptr<tal::Scope>> watches_;
+    std::shared_ptr<FolderReach> reach_;
+    std::shared_ptr<const Places> kept_;
+    std::optional<tal::fs::Share> reaching_;
     tal::Scope reads_;
+    tal::Hooks heard_;
 };
 
 class FolderTreeView : public tal::Tree {
@@ -119,6 +148,8 @@ public:
     [[nodiscard]] tal::Label& jump() const { return *jump_; }
 
     void focused();
+
+    void network(std::shared_ptr<Places> kept) { folders_->network(std::move(kept)); }
 
 protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override;

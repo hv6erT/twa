@@ -78,6 +78,8 @@ public:
 
     std::set<std::string> offline;
 
+    std::set<std::string> silent;
+
     std::set<std::string> held_folders;
 
     bool admits = true;

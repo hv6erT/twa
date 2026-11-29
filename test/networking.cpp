@@ -30,6 +30,7 @@
 #include "journal.hpp"
 #include "said.hpp"
 #include "screen.hpp"
+#include "tree.hpp"
 
 // The network in this computer: the shares the system is connected to or remembers and the places
 // kept, a share reached with the login held or through the system's window, why one did not go
@@ -677,4 +678,330 @@ TRIAL("Networking: the options of the network, the window and the places") {
 
     OUGHT(!shown.screen->workspace().places().holds(nas));
     OUGHT(scene.where(twa::said::options::network_none()).has_value());
+}
+
+namespace {
+
+// The row of `folders` whose place of the network is written `address` (the network itself for an
+// empty one), or the number of its rows.
+std::size_t place_row(const twa::FolderTree& folders, const std::string& address) {
+    std::size_t row = 0;
+
+    while (row < folders.rows()) {
+        const std::optional<twa::Place>& one = folders.line(row).place;
+
+        if (one && (address.empty() ? one->kind == twa::Place::Kind::heading : one->kind != twa::Place::Kind::heading && one->text == address)) break;
+
+        ++row;
+    }
+
+    return row;
+}
+
+// A tree card over the slow disk of `desk` in the active pane of `shown`, read.
+twa::TreeCard& treed(Desk& desk, Scene& scene, Shown& shown) {
+    auto made = std::make_shared<twa::TreeCard>(tal::Port<tal::fs::Files>{desk.slow}, std::vector<Path>{});
+
+    (void)shown.screen->workspace().add(made, *shown.screen->workspace().active());
+    settled(desk, scene);
+
+    return *made;
+}
+
+}
+
+// The tree has the network under this computer, after the drives, holding what this computer of a
+// folder card holds (the shares connected and remembered, the places kept, without the row that
+// adds one). A share connected opens on its folders; a server opens on its shares; a share that
+// is not there closes again, saying why in its row, and so does a server that does not answer;
+// "connecting…" stands in the row of a share being reached. One that wants a login asks in twa's
+// window and closes when the window is closed, or when its row is closed (the share given up), or
+// when another share is opened, or opens on what it holds once the login went. The network stays
+// open as the tree is read again; Enter in the tree opens it. Del on a place kept forgets it, the
+// network of the tree read anew.
+TRIAL("Networking: the network in the tree, as in this computer") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+
+    networked(desk);
+    desk.slow->login = "WORKGROUP\\hubert:dobre";
+
+    Shown shown{desk, scene};
+    const Share server{"teka", "", "", ""};
+    const Share gone{"teka", "Brak", "", ""};
+    const Share silent{"nikt", "", "", ""};
+
+    desk.slow->silent = {"nikt"};
+    (void)shown.screen->workspace().places().add(server);
+    (void)shown.screen->workspace().places().add(gone);
+    (void)shown.screen->workspace().places().add(silent);
+
+    twa::TreeCard& tree = treed(desk, scene, shown);
+    twa::FolderTree& folders = tree.places().folders();
+    const std::size_t network = place_row(folders, "");
+
+    OUGHT(network < folders.rows());
+    SAME(folders.depth(network), 1);
+    SAME(folders.entry(network, 0).text, twa::said::folder::network());
+    OUGHT(folders.line(network - 1).volume.has_value());
+
+    folders.open(network, true);
+    settled(desk, scene);
+
+    const std::vector<twa::Place> card = twa::networked(desk.slow->connected, &shown.screen->workspace().places());
+    std::vector<std::string> shown_texts;
+    std::vector<std::string> card_texts;
+
+    for (std::size_t row = network + 1; row < folders.rows() && folders.depth(row) > 1; ++row) shown_texts.push_back(folders.line(row).place->text);
+
+    for (const twa::Place& one : card) card_texts.push_back(one.text);
+
+    SAME(shown_texts, card_texts);
+    SAME(shown_texts.size(), std::size_t{5});
+
+    const std::string biblioteka = tal::fs::written(Share{"teka", "Biblioteka", "", ""});
+    const std::string waiting = tal::fs::written(Share{"teka", "Oczekujace", "", ""});
+
+    folders.open(place_row(folders, biblioteka), true);
+
+    OUGHT(folders.entry(place_row(folders, biblioteka), 0).text.ends_with(twa::said::tree::reaching()));
+
+    settled(desk, scene);
+
+    OUGHT(folders.line(place_row(folders, biblioteka)).where.same(Path{"/net/teka/Biblioteka"}));
+    OUGHT(folders.row_of(Path{"/net/teka/Biblioteka/Filmy"}).has_value());
+    SAME(folders.entry(place_row(folders, biblioteka), 0).text, biblioteka);
+
+    folders.open(place_row(folders, biblioteka), false);
+    folders.open(place_row(folders, biblioteka), true);
+    settled(desk, scene);
+
+    OUGHT(folders.row_of(Path{"/net/teka/Biblioteka/Filmy"}).has_value());
+
+    tree.hide(true);
+    settled(desk, scene);
+
+    SAME(folders.branch(place_row(folders, "")), tal::Branch::open);
+    OUGHT(place_row(folders, biblioteka) < folders.rows());
+
+    folders.open(place_row(folders, "nikt"), true);
+    settled(desk, scene);
+
+    SAME(folders.branch(place_row(folders, "nikt")), tal::Branch::closed);
+    OUGHT(folders.entry(place_row(folders, "nikt"), 0).text.ends_with("The server does not answer."));
+
+    folders.open(place_row(folders, tal::fs::written(gone)), true);
+    settled(desk, scene);
+
+    SAME(folders.branch(place_row(folders, tal::fs::written(gone))), tal::Branch::closed);
+    OUGHT(folders.entry(place_row(folders, tal::fs::written(gone)), 0).text.ends_with(twa::said::network::missing()));
+
+    folders.open(place_row(folders, "teka"), true);
+    settled(desk, scene);
+
+    const std::size_t at = place_row(folders, "teka");
+
+    SAME(folders.line(at + 1).place->share.name, std::string{"biblioteka"});
+    SAME(folders.line(at + 2).place->share.name, std::string{"oczekujace"});
+    SAME(folders.depth(at + 1), 3);
+
+    folders.open(place_row(folders, waiting), true);
+    settled(desk, scene);
+
+    OUGHT(login_of(*shown.layers) != nullptr);
+    OUGHT(folders.entry(place_row(folders, waiting), 0).text.ends_with(twa::said::tree::reaching()));
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    OUGHT(login_of(*shown.layers) == nullptr);
+    SAME(folders.branch(place_row(folders, waiting)), tal::Branch::closed);
+    SAME(folders.entry(place_row(folders, waiting), 0).text, waiting);
+
+    folders.open(place_row(folders, waiting), true);
+    settled(desk, scene);
+    folders.open(place_row(folders, waiting), false);
+
+    SAME(folders.reach()->reaching().stage, Reaching::Stage::none);
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+    folders.open(place_row(folders, waiting), true);
+    settled(desk, scene);
+    folders.open(place_row(folders, tal::fs::written(gone)), true);
+    settled(desk, scene);
+
+    SAME(folders.branch(place_row(folders, waiting)), tal::Branch::closed);
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    folders.open(place_row(folders, waiting), true);
+    settled(desk, scene);
+
+    twa::LoginForm* form = login_of(*shown.layers);
+
+    OUGHT(form != nullptr);
+
+    form->user().text = "hubert";
+    form->domain().text = "WORKGROUP";
+    form->password().text = "dobre";
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(login_of(*shown.layers) == nullptr);
+    OUGHT(folders.line(place_row(folders, waiting)).where.same(Path{"/net/teka/Oczekujace"}));
+    SAME(folders.branch(place_row(folders, waiting)), tal::Branch::leaf);
+
+    folders.open(place_row(folders, ""), false);
+    tree.current(place_row(folders, "") + tree.places().first());
+    tree.open();
+    settled(desk, scene);
+
+    SAME(folders.branch(place_row(folders, "")), tal::Branch::open);
+
+    tree.current(place_row(folders, tal::fs::written(gone)) + tree.places().first());
+    scene.press(Key{Code::remove});
+    settled(desk, scene);
+
+    OUGHT(scene.where(twa::said::network::forget_title(tal::fs::written(gone))).has_value());
+
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(!shown.screen->workspace().places().holds(gone));
+    SAME(place_row(folders, tal::fs::written(gone)), folders.rows());
+    OUGHT(place_row(folders, biblioteka) < folders.rows());
+}
+
+// The window that chooses a folder has the network too, with the places kept: "Choose" does
+// nothing on a place not reached, Enter opens it, a share reached, and Enter on a folder of it
+// chooses that folder (here the place to copy to); a share that wants a login asks in twa's window.
+TRIAL("Networking: a folder of a share chosen in the window of the folders") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+
+    networked(desk);
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.card();
+    const Share kept{"nas", "Filmy", "", ""};
+
+    (void)shown.screen->workspace().places().add(kept);
+    card.go(Path{"/home"});
+    settled(desk, scene);
+    card.cursor(row_of(card, "A"));
+    scene.press(Key{U'c', tal::Mods{.alt = true}});
+    settled(desk, scene);
+
+    auto* copying = dynamic_cast<twa::DestinationForm*>(shown.layers->top());
+
+    OUGHT(copying != nullptr);
+
+    const std::optional<tal::Spot> browse = scene.where(twa::said::forms::browse());
+
+    OUGHT(browse.has_value());
+
+    scene.wait(1s);
+    scene.click({browse->x + 1, browse->y});
+    settled(desk, scene);
+
+    auto* form = dynamic_cast<twa::BrowseForm*>(shown.layers->top());
+
+    OUGHT(form != nullptr);
+
+    twa::FolderTree& folders = form->folders();
+
+    form->tree().current = place_row(folders, "");
+    settled(desk, scene);
+
+    const std::optional<tal::Spot> pick = scene.where("[ " + twa::said::browse::pick() + " ]");
+
+    OUGHT(pick.has_value());
+
+    scene.wait(1s);
+    scene.click({pick->x + 1, pick->y});
+    settled(desk, scene);
+
+    SAME(folders.branch(place_row(folders, "")), tal::Branch::closed);
+
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(place_row(folders, tal::fs::written(kept)) < folders.rows());
+
+    SAME(shown.layers->top(), static_cast<tal::Node*>(form));
+    SAME(folders.branch(place_row(folders, "")), tal::Branch::open);
+
+    form->tree().current = place_row(folders, tal::fs::written(Share{"teka", "Biblioteka", "", ""}));
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    const std::optional<std::size_t> filmy = folders.row_of(Path{"/net/teka/Biblioteka/Filmy"});
+
+    OUGHT(filmy.has_value());
+    SAME(shown.layers->top(), static_cast<tal::Node*>(form));
+
+    form->tree().current = place_row(folders, tal::fs::written(Share{"teka", "Oczekujace", "", ""}));
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(login_of(*shown.layers) != nullptr);
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    SAME(shown.layers->top(), static_cast<tal::Node*>(form));
+
+    form->tree().current = *filmy;
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(shown.layers->top(), static_cast<tal::Node*>(copying));
+    SAME(*copying->field().text, Path{"/net/teka/Biblioteka/Filmy"}.text());
+}
+
+// A share gone into while the card still reads another folder: the read is given up, the card
+// showing the share once that read would have come, or, for a share that does not go, staying
+// where it was and saying why.
+TRIAL("Networking: a share reached while a folder is read, the read given up") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+
+    networked(desk);
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.card();
+
+    desk.slow->held_folders = {"/home/A"};
+    card.go(Path{"/home/A"});
+    settled(desk, scene);
+    card.reach(Share{"teka", "Biblioteka", "", ""});
+    settled(desk, scene);
+
+    OUGHT(card.folder().same(Path{"/net/teka/Biblioteka"}));
+
+    desk.slow->held_folders.clear();
+    desk.slow->release();
+    settled(desk, scene);
+
+    OUGHT(card.folder().same(Path{"/net/teka/Biblioteka"}));
+    OUGHT(std::find(card.names().begin(), card.names().end(), "Filmy") != card.names().end());
+
+    card.go(Path{});
+    settled(desk, scene);
+    desk.slow->held_folders = {"/home/A"};
+    card.go(Path{"/home/A"});
+    settled(desk, scene);
+    card.reach(Share{"teka", "Brak", "", ""});
+    settled(desk, scene);
+
+    SAME(card.reaching().stage, Reaching::Stage::failed);
+
+    desk.slow->held_folders.clear();
+    desk.slow->release();
+    settled(desk, scene);
+
+    OUGHT(card.computer());
+    SAME(card.reaching().stage, Reaching::Stage::failed);
 }
