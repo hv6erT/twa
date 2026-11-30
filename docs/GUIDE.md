@@ -17,6 +17,15 @@ mouse, and a card carried to the edge of a pane makes a new pane there.
 A preview (Alt+V) and the properties (Alt+I) follow the cursor of the folder they were opened
 from; "Stop following" cuts them loose. Alt+O opens an entry in another pane or a new one.
 
+Media properties (File menu, or the palette) follow the cursor the same way and tell what a film
+holds: its container, each picture, sound and subtitles with their names, languages and flags,
+the chapters, the attachments, an item's description and numbers, the file. Ctrl+F filters the
+rows: words (all of them, in a row or in its section), text in quotes, -word to leave rows out,
+name=value. The switches by the filter show only what can be changed (Alt+E), only what was
+changed, rows with a value; ⊕ (Alt+S) pins the filter, so that it stays from file to file. Tab
+goes from section to section, Ctrl+C copies the rows in sight, Esc clears the filter and then
+goes back to the list.
+
 ## Folders
 
 | Keys | What |

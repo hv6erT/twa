@@ -35,6 +35,11 @@
     "hidden": "Hidden files",
     "preview": "Preview",
     "info": "Properties",
+    "properties": "Media properties",
+    "properties-editable": "Properties: only editable",
+    "properties-changed": "Properties: only changed",
+    "properties-filled": "Properties: without empty",
+    "properties-pin": "Properties: pin the filter",
     "carry": "Carry properties",
     "unfollow": "Stop following",
     "history": "History…",
@@ -1311,5 +1316,58 @@
     "album-hint": "Enter in the results chooses · Ctrl+Enter chooses and opens the next · Enter in a field searches · Tab field/list · Esc closes",
     "pick-next": "Choose and next",
     "hint": "Enter in the results chooses · → ← open, close a series · Ctrl+Enter chooses and opens the next · Enter in a field searches · Tab field/list · Ctrl+F kind · Esc closes"
+  },
+  "sheet": {
+    "title": "Media properties",
+    "reading": "Reading…",
+    "nothing": "Nothing fits the filter. Esc clears it.",
+    "shown": "showing {} of {}",
+    "hint": "↑↓ row · Tab sections · Ctrl+F filter · ✎ only editable · ● only changed · ∅ without empty · ⊕ pinned filter · Ctrl+C copies the rows in sight · Esc clears the filter, then goes back to the list",
+    "seconds": "{} s",
+    "bytes": "{} B",
+    "overall": "overall",
+    "aspect": "picture {}",
+    "milliseconds": "{} ms",
+    "after-picture": "after the picture",
+    "directed": "dir. {}",
+    "subtitles-chip": "subtitles {}",
+    "described": "description (NFO)",
+    "chapters-note": {
+      "one": "{} chapter",
+      "other": "{} chapters"
+    },
+    "sections": {
+      "general": "General",
+      "video": "Video",
+      "audio": "Audio",
+      "subtitles": "Subtitles",
+      "chapters": "Chapters",
+      "attachments": "Attachments",
+      "nfo": "Description (NFO)",
+      "identity": "Identity",
+      "file": "File"
+    },
+    "groups": {
+      "container": "Container",
+      "chapters": "Chapters · {}",
+      "attachments": "Attachments · {}",
+      "nfo": "Description · {}",
+      "numbers": "Numbers at the sources",
+      "file": "File on the disk"
+    },
+    "names": {
+      "by-default": "Default",
+      "forced": "Forced",
+      "hearing": "Hearing impaired",
+      "commentary": "Commentary",
+      "track-name": "Track name",
+      "language": "Language",
+      "codec": "Codec",
+      "resolution": "Resolution",
+      "depth": "Depth and sampling",
+      "delay": "Delay",
+      "format": "Format",
+      "id": "Identifier"
+    }
   }
 }

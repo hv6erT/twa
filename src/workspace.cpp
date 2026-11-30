@@ -18,6 +18,7 @@
 #include "following.hpp"
 #include "info.hpp"
 #include "layouts.hpp"
+#include "properties.hpp"
 #include "said.hpp"
 #include "about.hpp"
 #include "tidying.hpp"
@@ -661,7 +662,7 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 // and `OpenAsked` of the workspace), and tidyings done, titles, logins and places forgotten asked
 // for, what items ask for and what goes to the journal (`Tidied`, `SearchAsked`, `LoginAsked`,
 // `PlaceForgetAsked`, `ItemAsked`, `Journaled`, `ShelveAsked`, `ClashAsked`, `PlainAsked`,
-// `CoverAsked`, `AlbumSearchAsked`, `RevertAsked`).
+// `CoverAsked`, `AlbumSearchAsked`, `RevertAsked`, `ReturnAsked`).
 void Workspace::heard(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -733,6 +734,11 @@ void Workspace::heard(Pane& pane) {
     }));
     hooks.add(pane.on<ItemAsked>([this](ItemAsked& what) {
         ItemAsked told_on{what.card, what.what};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<ReturnAsked>([this](ReturnAsked& what) {
+        ReturnAsked told_on{what.card};
 
         notified(told_on);
     }));

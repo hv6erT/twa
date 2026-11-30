@@ -17,6 +17,7 @@
 #include "layouts.hpp"
 #include "info.hpp"
 #include "preview.hpp"
+#include "properties.hpp"
 #include "queue.hpp"
 #include "tree.hpp"
 
@@ -51,6 +52,8 @@ std::shared_ptr<Card> card_of(const tal::json::Value& record, tal::Port<tal::fs:
     if (kind->string() == "preview") return PreviewCard::restored(std::move(files), record);
 
     if (kind->string() == "info") return InfoCard::restored(std::move(files), record);
+
+    if (kind->string() == "properties") return PropertiesCard::restored(std::move(files), record);
 
     if (kind->string() == "album") return AlbumCard::restored(std::move(files), record);
 

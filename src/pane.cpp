@@ -16,6 +16,7 @@
 #include "carried.hpp"
 #include "filter.hpp"
 #include "info.hpp"
+#include "properties.hpp"
 #include "said.hpp"
 #include "about.hpp"
 #include "tidying.hpp"
@@ -559,7 +560,7 @@ void Pane::viewed() {
 // `Filtered`, `OptionAsked`, `PropertyAsked`, `TreeOpened`, `TreePinned`, `LicenceAsked`,
 // `PlaceAsked`, `GoAsked`, `Tidied`, `SearchAsked`, `LoginAsked`, `PlaceForgetAsked`, `ItemAsked`,
 // `Journaled`, `ShelveAsked`, `ClashAsked`, `PlainAsked`, `CoverAsked`, `AlbumSearchAsked`,
-// `RevertAsked`).
+// `RevertAsked`, `ReturnAsked`).
 void Pane::heard() {
     heard_.clear();
 
@@ -584,6 +585,7 @@ void Pane::heard() {
         heard_.push_back(one->on<LoginAsked>([this](LoginAsked& what) { notified(what); }));
         heard_.push_back(one->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { notified(what); }));
         heard_.push_back(one->on<ItemAsked>([this](ItemAsked& what) { notified(what); }));
+        heard_.push_back(one->on<ReturnAsked>([this](ReturnAsked& what) { notified(what); }));
         heard_.push_back(one->on<Journaled>([this](Journaled& what) { notified(what); }));
         heard_.push_back(one->on<ShelveAsked>([this](ShelveAsked& what) { notified(what); }));
         heard_.push_back(one->on<ClashAsked>([this](ClashAsked& what) { notified(what); }));

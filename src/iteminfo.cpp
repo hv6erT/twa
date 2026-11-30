@@ -172,29 +172,41 @@ void InfoCard::ask_item(ItemAsked::What what) {
 // `known` in it, in the background (`described_anew`).
 void InfoCard::describe(std::vector<std::pair<Field, std::string>> fields, std::vector<Identity> known) { writes_.run(described_anew(std::move(fields), std::move(known))); }
 
-// The item of `entry` read in the background (`item_of`) with its poster's picture (none past
-// `poster_bytes`), as long as nothing else is shown meanwhile (`generation`); for a series, then
-// its episodes as the sources give them. The views hear `Moved` after each.
+// The item of `entry` (`item_of`), with the picture of its poster when it has one that weighs no
+// more than `poster_bytes`; a poster that cannot be read is none.
+tal::Task<Itemized> item_read(tal::Port<tal::fs::Files> files, tal::fs::Entry entry) {
+    Itemized made;
+    tal::Task<std::optional<Item>> finding = item_of(files, std::move(entry), this_year(tal::Port<tal::Clock>{}));
+
+    made.item = co_await std::move(finding);
+
+    if (!made.item || !made.item->poster_there) co_return made;
+
+    try {
+        tal::Task<tal::Bytes> drawing = files->read(made.item->poster);
+
+        made.poster = co_await std::move(drawing);
+    } catch (const tal::Trouble&) {
+    }
+
+    if (made.poster.size() > poster_bytes) made.poster.clear();
+
+    co_return made;
+}
+
+// The item of `entry` read in the background with its poster's picture (`item_read`), as long as
+// nothing else is shown meanwhile (`generation`); for a series, then its episodes as the sources
+// give them. The views hear `Moved` after each.
 tal::Task<void> InfoCard::itemized(tal::fs::Entry entry, std::uint64_t generation) {
-    std::optional<Item> found = co_await item_of(files_, entry, this_year(tal::Port<tal::Clock>{}));
+    tal::Task<Itemized> reading = item_read(files_, std::move(entry));
+    Itemized found = co_await std::move(reading);
 
     if (generation != generation_) co_return;
 
-    item_ = std::move(found);
+    item_ = std::move(found.item);
     telecasts_.clear();
 
-    tal::Bytes picture;
-
-    if (item_ && item_->poster_there) {
-        try {
-            picture = co_await files_->read(item_->poster);
-        } catch (const tal::Trouble&) {
-        }
-
-        if (generation != generation_) co_return;
-
-        if (picture.size() > poster_bytes) picture.clear();
-    }
+    tal::Bytes picture = std::move(found.poster);
 
     if (picture != poster_picture_) {
         poster_picture_ = std::move(picture);
@@ -361,13 +373,21 @@ void InfoCard::journaled(Journal::Act act, std::vector<Operation::Trace> traces)
     told(made);
 }
 
-// The state of the item as the recognition of the folder card followed has it: its sign and what
-// it means, with its name as the layout gives it; its own name without one.
+// The state of the item shown as the recognition of the folder card followed has it
+// (`item_standing`); nothing without an item.
 std::string InfoCard::standing_said() const {
+    if (!item_) return {};
+
     const FolderCard* from = source();
-    const Recognition* known = from != nullptr ? from->recognition() : nullptr;
-    const Recognized* one = known != nullptr && item_ && known->folder().same(item_->where.parent()) ? known->of(item_->where.name()) : nullptr;
-    const std::string own{item_ ? item_->where.name() : std::string_view{}};
+
+    return item_standing(*item_, from != nullptr ? from->recognition() : nullptr);
+}
+
+// The state of `item` as the recognition `known` (of the folder card it was seen in) has it: its
+// sign and what it means, with its name as the layout gives it; its own name without one.
+std::string item_standing(const Item& item, const Recognition* known) {
+    const Recognized* one = known != nullptr && known->folder().same(item.where.parent()) ? known->of(item.where.name()) : nullptr;
+    const std::string own{item.where.name()};
 
     if (one == nullptr || one->standing == Standing::waiting) return own;
 

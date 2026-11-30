@@ -18,6 +18,14 @@ przeniesiona na krawędź panelu tworzy tam nowy panel.
 Podgląd (Alt+V) i właściwości (Alt+I) podążają za kursorem folderu, z którego je otwarto;
 „Odłącz” je od niego uwalnia. Alt+O otwiera pozycję w innym panelu albo w nowym.
 
+Właściwości mediów (menu Plik albo paleta) podążają za kursorem tak samo i mówią, co zawiera
+film: kontener, każdy obraz, dźwięk i napisy z nazwami, językami i flagami, rozdziały, załączniki,
+opis i identyfikatory pozycji, plik. Ctrl+F filtruje wiersze: słowa (wszystkie, w wierszu albo w
+jego sekcji), tekst w cudzysłowie, -słowo wyklucza, nazwa=wartość. Przełączniki przy filtrze
+pokazują tylko to, co można zmienić (Alt+E), tylko zmienione, wiersze z wartością; ⊕ (Alt+S)
+przypina filtr, żeby został od pliku do pliku. Tab przechodzi między sekcjami, Ctrl+C kopiuje
+widoczne wiersze, Esc czyści filtr, a potem wraca do listy.
+
 ## Foldery
 
 | Klawisze | Co |

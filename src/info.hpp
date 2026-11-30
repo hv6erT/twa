@@ -27,6 +27,7 @@
 #include "inquiry.hpp"
 #include "item.hpp"
 #include "journal.hpp"
+#include "mediasaid.hpp"
 #include "view.hpp"
 
 namespace twa {
@@ -56,12 +57,6 @@ struct Property {
 [[nodiscard]] std::vector<Property> media_properties(const std::vector<std::optional<tal::meta::Description>>& described, std::size_t read, std::size_t files);
 
 [[nodiscard]] std::optional<std::string> taken_stamp(std::string_view taken);
-
-[[nodiscard]] std::string primaries_named(std::uint8_t code);
-
-[[nodiscard]] std::string transfer_named(std::uint8_t code);
-
-[[nodiscard]] std::string matrix_named(std::uint8_t code);
 
 [[nodiscard]] std::vector<Property> properties_of(const std::vector<tal::fs::Entry>& entries, const std::vector<std::optional<tal::meta::Description>>& described, std::size_t read);
 
@@ -112,6 +107,15 @@ struct Journaled : tal::Event {
 [[nodiscard]] std::string nfo_value(const Nfo& nfo, Field one);
 
 [[nodiscard]] std::vector<Identity> item_identities(const Item& item, const Recognition* known);
+
+[[nodiscard]] std::string item_standing(const Item& item, const Recognition* known);
+
+struct Itemized {
+    std::optional<Item> item;
+    tal::Bytes poster;
+};
+
+[[nodiscard]] tal::Task<Itemized> item_read(tal::Port<tal::fs::Files> files, tal::fs::Entry entry);
 
 class InfoCard : public Following {
 public:

@@ -56,6 +56,8 @@
 
 namespace twa {
 
+class PropertiesCard;
+
 struct Quit : tal::Event {};
 
 class Screen : public tal::Window {
@@ -116,7 +118,11 @@ public:
 
     void travelled();
 
-    void followed(bool info);
+    void followed(std::string_view wanted);
+
+    [[nodiscard]] PropertiesCard* properties_card() const;
+
+    [[nodiscard]] bool properties_copied();
 
     [[nodiscard]] Operations& operations() const { return *operations_; }
 

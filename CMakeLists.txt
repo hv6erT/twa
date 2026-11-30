@@ -108,6 +108,10 @@ add_library(twa-core STATIC
   src/gallery.cpp
   src/info.cpp
   src/iteminfo.cpp
+  src/mediasaid.cpp
+  src/properties.cpp
+  src/sheet.cpp
+  src/sieve.cpp
   src/itemforms.cpp
   src/itemscreen.cpp
   src/incoming.cpp

@@ -26,6 +26,7 @@
 #include "opening.hpp"
 #include "info.hpp"
 #include "preview.hpp"
+#include "properties.hpp"
 #include "queue.hpp"
 #include "said.hpp"
 #include "shortcut.hpp"
@@ -407,6 +408,12 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         if (!what.traces.empty()) journal_->noted(what.act, what.traces);
     }));
     hooks_.add(workspace_->on<ItemAsked>([this](ItemAsked& what) { item_asked(what); }));
+    hooks_.add(workspace_->on<ReturnAsked>([this](ReturnAsked& what) {
+        const auto* following = dynamic_cast<const Following*>(&what.card);
+        FolderCard* source = following != nullptr ? following->source() : nullptr;
+
+        if (Pane* there = source != nullptr ? workspace_->pane_of(*source) : nullptr) workspace_->activate(*there);
+    }));
     hooks_.add(workspace_->on<ShelveAsked>([this](ShelveAsked& what) { (void)operations_->shelve(what.kind, what.files, what.shelving); }));
     hooks_.add(workspace_->on<ClashAsked>([this](ClashAsked& what) { clashing(what.card, what.item); }));
     hooks_.add(workspace_->on<PlainAsked>([this](PlainAsked& what) { plainly(what.card); }));
@@ -581,8 +588,27 @@ void Screen::commanded() {
         how.hidden = !how.hidden;
         options_->listing(how);
     });
-    added("preview", [=] { return said::commands::preview(); }, [this] { followed(false); });
-    added("info", [=] { return said::commands::info(); }, [this] { followed(true); });
+    added("preview", [=] { return said::commands::preview(); }, [this] { followed("preview"); });
+    added("info", [=] { return said::commands::info(); }, [this] { followed("info"); });
+    added("properties", [=] { return said::commands::properties(); }, [this] { followed("properties"); });
+
+    const auto sieved_by = [this](auto change) {
+        return [this, change] {
+            if (PropertiesCard* card = properties_card()) {
+                Sieving how = card->sieving();
+
+                change(how);
+                card->sieving(how);
+            }
+        };
+    };
+
+    added("properties-editable", [=] { return said::commands::properties_editable(); }, sieved_by([](Sieving& how) { how.editable = !how.editable; }));
+    added("properties-changed", [=] { return said::commands::properties_changed(); }, sieved_by([](Sieving& how) { how.changed = !how.changed; }));
+    added("properties-filled", [=] { return said::commands::properties_filled(); }, sieved_by([](Sieving& how) { how.filled = !how.filled; }));
+    added("properties-pin", [=] { return said::commands::properties_pin(); }, [this] {
+        if (PropertiesCard* card = properties_card()) card->pin(!card->pinned());
+    });
     added("carry", [=] { return said::commands::carry(); }, [this] { actions_->carried_over(); });
     added("unfollow", [=] { return said::commands::unfollow(); }, [this] {
         Pane* pane = workspace_->active();
@@ -594,7 +620,9 @@ void Screen::commanded() {
     });
     added("history", [=] { return said::commands::history(); }, [this] { travelled(); });
 
-    added("copy", [=] { return said::commands::copy(); }, [this] { actions_->handed(tal::Handing::copy); });
+    added("copy", [=] { return said::commands::copy(); }, [this] {
+        if (!properties_copied()) actions_->handed(tal::Handing::copy);
+    });
     added("cut", [=] { return said::commands::cut(); }, [this] { actions_->handed(tal::Handing::cut); });
     added("paste", [=] { return said::commands::paste(); }, [this] { actions_->pasted(); });
     added("copy-to", [=] { return said::commands::copy_to(); }, [this] { destined(Operation::Kind::copy); });
@@ -872,8 +900,8 @@ void Screen::contexted(tal::Spot at) {
     }
 
     choice(said::menu::open_in::text(), said::menu::open_in::key(), [this] { opened_in(); });
-    choice(said::menu::preview::text(), said::menu::preview::key(), [this] { followed(false); });
-    choice(said::menu::info::text(), said::menu::info::key(), [this] { followed(true); });
+    choice(said::menu::preview::text(), said::menu::preview::key(), [this] { followed("preview"); });
+    choice(said::menu::info::text(), said::menu::info::key(), [this] { followed("info"); });
     popup->separator();
     choice(said::menu::copy::text(), said::menu::copy::key(), [this] { actions_->handed(tal::Handing::copy); });
     choice(said::menu::cut::text(), said::menu::cut::key(), [this] { actions_->handed(tal::Handing::cut); });
@@ -1015,18 +1043,18 @@ void Screen::travelled() {
     popped(popup, std::nullopt);
 }
 
-// A preview (or, with `info`, the properties; in a library of music, the album card) following the
-// active folder card, in a pane other than the active one: the one there is, shown in its pane when
-// that is another, else moved to the pane active before (in a second pane, from one); or a new one
-// there. The active pane stays active.
-void Screen::followed(bool info) {
+// A card of the kind `wanted` following the active folder card ("preview", "info" — in a library
+// of music the album card in its place — or "properties"), in a pane other than the active one:
+// the one there is, shown in its pane when that is another, else moved to the pane active before
+// (in a second pane, from one); or a new one there. The active pane stays active.
+void Screen::followed(std::string_view asked) {
     FolderCard* card = folder_card();
     Pane* from = workspace_->active();
 
     if (card == nullptr || from == nullptr) return;
 
     const bool music = card->recognition() != nullptr && card->recognition()->library().holding == Holding::music;
-    const std::string wanted = !info ? "preview" : music ? "album" : "info";
+    const std::string wanted = asked == "info" && music ? std::string{"album"} : std::string{asked};
     Card* found = nullptr;
 
     for (Card* one : workspace_->cards()) {
@@ -1054,8 +1082,10 @@ void Screen::followed(bool info) {
 
         if (wanted == "album") {
             made = std::make_shared<AlbumCard>(card->files(), consulted(true));
-        } else if (info) {
+        } else if (wanted == "info") {
             made = std::make_shared<InfoCard>(card->files());
+        } else if (wanted == "properties") {
+            made = std::make_shared<PropertiesCard>(card->files());
         } else {
             made = std::make_shared<PreviewCard>(card->files());
         }
@@ -1327,9 +1357,16 @@ void Screen::refused(const tal::Path& file, const std::string& why) {
 }
 
 // Ctrl+F: the line of the filter in the view of the active folder card (not this computer), with
-// the options of the filter used last (`FolderView::filtering`).
+// the options of the filter used last (`FolderView::filtering`); in a card of media properties,
+// its field of the filter (`PropertiesView::filtering`).
 void Screen::filtered() {
     Pane* pane = workspace_->active();
+
+    if (auto* properties = pane != nullptr ? dynamic_cast<PropertiesView*>(pane->view()) : nullptr) {
+        properties->filtering();
+
+        return;
+    }
     auto* view = pane != nullptr ? dynamic_cast<FolderView*>(pane->view()) : nullptr;
 
     if (view == nullptr || view->folder().computer()) return;
@@ -1368,6 +1405,10 @@ void Screen::refreshed() {
     const auto* info_active = dynamic_cast<const InfoCard*>(active != nullptr ? active->card() : nullptr);
     const auto* album_active = dynamic_cast<const AlbumCard*>(active != nullptr ? active->card() : nullptr);
 
+    enable("properties", card != nullptr);
+
+    for (const std::string_view id : {"properties-editable", "properties-changed", "properties-filled", "properties-pin"}) enable(id, properties_card() != nullptr);
+
     enable("library-poster", library_->shelved() || (info_active != nullptr && info_active->item().has_value()) || (album_active != nullptr && album_active->folder().has_value()));
     menu_->check("hidden", options_->listing().hidden);
 
@@ -1385,6 +1426,33 @@ void Screen::refreshed() {
         enable(id, number <= panes.size());
         menu_->check(id, number <= panes.size() && panes[number - 1] == active);
     }
+}
+
+// The card of media properties in the active pane, or none.
+PropertiesCard* Screen::properties_card() const {
+    Pane* pane = workspace_->active();
+
+    return pane != nullptr ? dynamic_cast<PropertiesCard*>(pane->card()) : nullptr;
+}
+
+// Ctrl+C in a card of media properties: the rows in sight copied to the clipboard as lines of
+// "name: value" under the titles of their groups; whether the active card was one.
+bool Screen::properties_copied() {
+    const PropertiesCard* card = properties_card();
+
+    if (card == nullptr) return false;
+
+    std::string text;
+
+    for (const std::string& line : card->lines()) text += (text.empty() ? "" : "\n") + line;
+
+    works_.run([](tal::Port<tal::Clipboard> board, std::string copied) -> tal::Task<void> {
+        tal::Task<bool> copying = board->copy(std::move(copied));
+
+        (void)co_await std::move(copying);
+    }(clipboard_, std::move(text)));
+
+    return true;
 }
 
 // Shift+Enter ("Open with…") on the entry under the cursor of the active folder card, when it is

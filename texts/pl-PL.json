@@ -35,6 +35,11 @@
     "hidden": "Pliki ukryte",
     "preview": "Podgląd",
     "info": "Właściwości",
+    "properties": "Właściwości mediów",
+    "properties-editable": "Właściwości: tylko edytowalne",
+    "properties-changed": "Właściwości: tylko zmienione",
+    "properties-filled": "Właściwości: bez pustych",
+    "properties-pin": "Właściwości: przypnij filtr",
     "carry": "Przenieś parametry",
     "unfollow": "Odłącz",
     "history": "Historia…",
@@ -1339,5 +1344,59 @@
     "album-hint": "Enter w wynikach wybiera · Ctrl+Enter wybiera i otwiera następny · Enter w polu szuka · Tab pole/lista · Esc zamyka",
     "pick-next": "Wybierz i następny",
     "hint": "Enter w wynikach wybiera · → ← rozwija, zwija serial · Ctrl+Enter wybiera i otwiera następny · Enter w polu szuka · Tab pole/lista · Ctrl+F rodzaj · Esc zamyka"
+  },
+  "sheet": {
+    "title": "Właściwości mediów",
+    "reading": "Czytam…",
+    "nothing": "Nic nie pasuje do filtra. Esc czyści filtr.",
+    "shown": "pokazuje {} z {}",
+    "hint": "↑↓ wiersz · Tab sekcje · Ctrl+F filtr · ✎ tylko edytowalne · ● tylko zmienione · ∅ bez pustych · ⊕ przypięty filtr · Ctrl+C kopiuje widoczne wiersze · Esc czyści filtr, potem wraca do listy",
+    "seconds": "{} s",
+    "bytes": "{} B",
+    "overall": "całkowita",
+    "aspect": "obraz {}",
+    "milliseconds": "{} ms",
+    "after-picture": "względem obrazu",
+    "directed": "reż. {}",
+    "subtitles-chip": "napisy {}",
+    "described": "opis (NFO)",
+    "chapters-note": {
+      "one": "{} rozdział",
+      "few": "{} rozdziały",
+      "many": "{} rozdziałów"
+    },
+    "sections": {
+      "general": "Ogólne",
+      "video": "Wideo",
+      "audio": "Audio",
+      "subtitles": "Napisy",
+      "chapters": "Rozdziały",
+      "attachments": "Załączniki",
+      "nfo": "Opis (NFO)",
+      "identity": "Tożsamość",
+      "file": "Plik"
+    },
+    "groups": {
+      "container": "Kontener",
+      "chapters": "Rozdziały · {}",
+      "attachments": "Załączniki · {}",
+      "nfo": "Opis · {}",
+      "numbers": "Numery w źródłach",
+      "file": "Plik na dysku"
+    },
+    "names": {
+      "by-default": "Domyślna",
+      "forced": "Wymuszona",
+      "hearing": "Dla niesłyszących",
+      "commentary": "Komentarz",
+      "track-name": "Nazwa ścieżki",
+      "language": "Język",
+      "codec": "Kodek",
+      "resolution": "Rozdzielczość",
+      "depth": "Głębia i próbkowanie",
+      "delay": "Przesunięcie",
+      "format": "Format",
+      "id": "Identyfikator"
+    }
   }
 }
