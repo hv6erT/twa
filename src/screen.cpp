@@ -168,6 +168,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
 
     tal::Row& bar = column.children().add<tal::Row>(2);
 
+    bar_ = &bar;
     bar.add_class("bar");
     bar.share(tal::Share{0, 0, 1});
     commanded();
@@ -199,6 +200,9 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     summary_->elide = tal::Elide::end;
     summary_->justify = tal::Edge::end;
     summary_->share(tal::Share{1, 0});
+    told_keys_ = std::make_shared<tal::Label>();
+    told_keys_->elide = tal::Elide::end;
+    told_keys_->share(tal::Share{1, 0});
     parted();
     (void)bar.children().add<Shortcut>(commands_.find("options"));
 
@@ -1665,14 +1669,7 @@ void Screen::parted() {
     logins_ = std::make_unique<ShareLogins>(*workspace_, journal_, processes_, clipboard_);
     actions_ = std::make_unique<FileActions>(*workspace_, operations_, journal_, options_, clipboard_, *summary_);
 
-    const auto over = [this](WindowWanted& what) {
-        tal::Layers* above = layers();
-
-        if (above == nullptr) return;
-
-        (void)above->open(what.window);
-        what.opened = true;
-    };
+    const auto over = [this](WindowWanted& what) { what.opened = shown(what.window) != nullptr; };
 
     hooks_.add(library_->on<WindowWanted>(over));
     hooks_.add(logins_->on<WindowWanted>(over));
@@ -1735,15 +1732,49 @@ void Screen::delivered(const Delivered& what) {
     popped(popup, what.at);
 }
 
-// Opens `window` over the screen and gives it back; none when the screen lies in no layers.
+// Opens `window` over the screen and gives it back; none when the screen lies in no layers. The
+// keys it tells (`KeysTold`) stand at the foot while it is open (`footed`).
 std::shared_ptr<tal::Window> Screen::shown(std::shared_ptr<tal::Window> window) {
     tal::Layers* above = layers();
 
     if (above == nullptr) return nullptr;
 
+    const tal::Window* one = window.get();
+
+    hooks_.add(window->on<KeysTold>([this, one](KeysTold& what) { footed(one, what.keys); }));
+    hooks_.add(window->on<tal::Closed>([this, one](tal::Closed&) { footed(one, {}); }));
     (void)above->open(window);
 
     return window;
+}
+
+// The keys `keys` the window `by` tells, none once it closed: the foot shows those of the window
+// that told last of those open, in place of all it holds (the commands, the hint, the summary,
+// the options), and holds those again once no open window tells any.
+void Screen::footed(const tal::Window* by, std::string keys) {
+    std::erase_if(told_, [by](const std::pair<const tal::Window*, std::string>& one) { return one.first == by; });
+
+    if (!keys.empty()) told_.emplace_back(by, std::move(keys));
+
+    const bool telling = !told_.empty();
+
+    if (telling) told_keys_->text = told_.back().second;
+
+    if (telling == !bar_kept_.empty()) return;
+
+    if (telling) {
+        while (!bar_->children().empty()) bar_kept_.push_back(bar_->children().remove(*bar_->children().begin()));
+
+        (void)bar_->children().insert(0, told_keys_);
+
+        return;
+    }
+
+    (void)bar_->children().remove(*told_keys_);
+
+    for (std::shared_ptr<tal::Node>& one : bar_kept_) (void)bar_->children().insert(bar_->children().size(), std::move(one));
+
+    bar_kept_.clear();
 }
 
 // Opens `popup` at `at` on the screen, or in the middle.

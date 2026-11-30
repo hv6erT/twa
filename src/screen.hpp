@@ -271,6 +271,8 @@ private:
 
     std::shared_ptr<tal::Window> shown(std::shared_ptr<tal::Window> window);
 
+    void footed(const tal::Window* by, std::string keys);
+
     tal::Task<void> aimed(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
 
     void browsing(tal::Port<tal::fs::Files> files, const tal::Path& from, bool computer, std::function<void(tal::Path)> chosen, Browsing choosing = Browsing::folder);
@@ -304,6 +306,10 @@ private:
     std::string choosing_;
     tal::Label* hint_ = nullptr;
     tal::Label* summary_ = nullptr;
+    tal::Row* bar_ = nullptr;
+    std::shared_ptr<tal::Label> told_keys_;
+    std::vector<std::shared_ptr<tal::Node>> bar_kept_;
+    std::vector<std::pair<const tal::Window*, std::string>> told_;
     std::shared_ptr<Operations> operations_ = std::make_shared<Operations>();
     std::shared_ptr<Journal> journal_ = std::make_shared<Journal>();
     std::unique_ptr<Chronicle> chronicle_;

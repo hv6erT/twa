@@ -438,9 +438,9 @@ tal::Task<void> Screen::filled(std::weak_ptr<FillForm> form, std::weak_ptr<InfoC
 void Screen::album_searching(AlbumCard& album) {
     if (album.inquiry() == nullptr) return;
 
-    const std::string title = album.known().name.title.empty() && !album.tracks().empty() ? album.tracks().front().album : album.known().name.title;
-    const std::string name = album.folder() ? std::string{album.folder()->name()} : title;
-    auto form = std::make_shared<AlbumSearchForm>(name, AlbumClues{album.known().artist, title, album.known().name.year, album.tracks()}, album.inquiry());
+    const std::string album_title = album.known().name.title.empty() && !album.tracks().empty() ? album.tracks().front().album : album.known().name.title;
+    const std::string name = album.folder() ? std::string{album.folder()->name()} : album_title;
+    auto form = std::make_shared<AlbumSearchForm>(name, AlbumClues{album.known().artist, album_title, album.known().name.year, album.tracks()}, album.inquiry());
     const std::weak_ptr<AlbumSearchForm> held = form;
     const std::weak_ptr<AlbumCard> card = std::static_pointer_cast<AlbumCard>(album.shared_from_this());
 
@@ -473,10 +473,10 @@ void Screen::identifying(InfoCard& info) {
     known.episodes = item->kind == NfoKind::tvshow ? std::max<std::size_t>(item->episodes.size(), 1) : 0;
 
     if (item->described) {
-        const std::string title = nfo_value(*item->described, Field::nfo_title);
+        const std::string described_title = nfo_value(*item->described, Field::nfo_title);
         const std::string year = nfo_value(*item->described, Field::nfo_year);
 
-        if (!title.empty()) known.name.title = title;
+        if (!described_title.empty()) known.name.title = described_title;
 
         if (year.size() == 4 && std::all_of(year.begin(), year.end(), [](char one) { return one >= '0' && one <= '9'; })) known.name.year = std::stoi(year);
     }

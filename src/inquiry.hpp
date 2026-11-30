@@ -104,6 +104,10 @@ public:
 
     [[nodiscard]] tal::Task<Consulted> consulted(Clues clues, Form form, std::vector<Identity> known, bool again);
 
+    [[nodiscard]] tal::Task<std::vector<Candidate>> heard(std::size_t source, Clues clues, Form form, bool again);
+
+    void joined(Consulted& made, std::size_t source, const std::vector<Candidate>& found, const Clues& clues) const;
+
     [[nodiscard]] tal::Task<std::optional<Details>> details(Form form, std::vector<Identity> known);
 
     [[nodiscard]] tal::Task<std::vector<Telecast>> telecasts(std::vector<Identity> known);

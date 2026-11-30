@@ -41,7 +41,7 @@ public:
 
     void consult(std::vector<std::shared_ptr<Source>> music) { music_ = std::move(music); }
 
-    void titling(const std::string& item);
+    void titling(const std::string& item, std::string typed = {}, std::weak_ptr<tal::Window> over = {});
 
     void revert(std::shared_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
 

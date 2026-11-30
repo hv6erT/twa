@@ -43,6 +43,12 @@ inline constexpr bool windows_names = false;
 
 [[nodiscard]] tal::Path folder_of(std::string_view typed);
 
+struct KeysTold : tal::Event {
+    explicit KeysTold(std::string said) : keys(std::move(said)) {}
+
+    std::string keys;
+};
+
 struct Offer {
     std::string mark;
     std::string path;

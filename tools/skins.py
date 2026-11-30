@@ -36,7 +36,7 @@ ROLES = {
     "#3a4150": "keycap", "#ffd27a": "hit", "#0b0d10": "input", "#232832": "switch",
     "#a8925a": "markcut", "#c8b27a": "markcutfocus", "#f0c070": "asking", "#4b505c": "shadeink",
     "#08090b": "shade", "#5f6878": "guess", "#5f6676": "menudim", "#e8a0a6": "close",
-    "#c0444f": "closehot",
+    "#c0444f": "closehot", "#7fc99a": "ok",
 }
 
 
@@ -44,9 +44,9 @@ def family(select):
     """The family of the selector `select`: its palette may give its roles colors of their own."""
     if select.startswith(("menu", "top")) or select in ("label.menukey", "dialog.popup"):
         return "menu"
-    if select.startswith(("dialog", "button", "tick", "input")):
+    if select.startswith(("dialog", "button", "tick", "input", "search")):
         return "dialog"
-    if select.startswith(("bar", "shortcut")):
+    if select.startswith(("bar", "shortcut")) or select.endswith("label.bar"):
         return "bar"
     return "core"
 
@@ -139,7 +139,7 @@ PAPIER = {
         "markcut": "#b58a5a", "markcutfocus": "#ffe2b0", "asking": "#a5520a", "shadeink": "#a3a6ac",
         "shade": "#c9c4b8", "guess": "#9a9da3", "menudim": "#a3a6ac", "close": "#8a2a2a",
         "closehot": "#b8322e", "on:closehot": "#ffffff", "on:mark": "#ffffff", "on:raised": "#111111",
-        "on:ground": "#111111", "on:chip": "#2b2f36", "on:wrong": "#a8481a",
+        "on:ground": "#111111", "on:chip": "#2b2f36", "on:wrong": "#a8481a", "ok": "#2e7d4f",
     },
 }
 
@@ -219,9 +219,12 @@ def mc_pair(skin, section, key, under):
     return (ink or under[0], paper or under[1])
 
 
-def mc_palette(skin):
+def mc_palette(skin, wide):
     """The palette of a skin of Midnight Commander: its elements give the roles they are, and the
-    roles it has no element for take the nearest one of them."""
+    roles it has no element for take the nearest one of them; "ok", which none gives, is a green
+    that reads on the ground (in a window, on the window), of the 256 colors when the skin is
+    `wide`; in a window the lines, the marks of the search and what is being asked read on it. The text of the foot is
+    that of the labels of its button bar where it reads on the bar, else that of its numbers."""
     core = mc_pair(skin, "core", "_default_", ("lightgray", "black"))
     selected = mc_pair(skin, "core", "selected", core)
     marked = mc_pair(skin, "core", "marked", core)
@@ -244,6 +247,7 @@ def mc_palette(skin):
     on_cursor, cursor = selected
     warn = readable([error[1], "brightred", error[0]], ground)
     dialog_warn = readable([error[1], "brightred", error[0]], dialog[1])
+    ok = readable((["color114", "rgb030"] if wide else ["brightgreen", "green"]), ground)
 
     return {
         "core": {
@@ -259,15 +263,19 @@ def mc_palette(skin):
             "input": entry[1], "on:input": entry[0], "switch": ground, "markcut": marked[0], "markcutfocus": both[0],
             "asking": marked[0], "shadeink": text, "shade": "black", "guess": text, "menudim": inactive[0], "close": error[0],
             "closehot": error[1], "on:closehot": error[0], "on:mark": on_cursor, "on:raised": title[0], "on:ground": header[0], "on:chip": label[0],
-            "on:wrong": readable([error[0], "brightred", "white"], error[1]),
+            "on:wrong": readable([error[0], "brightred", "white"], error[1]), "ok": ok,
         },
-        "dialog": {"lit": focus[1], "on:lit": focus[0], "hover": focus[1], "on:hover": focus[0], "dim": dialog[0], "warn": dialog_warn},
+        "dialog": {
+            "lit": focus[1], "on:lit": focus[0], "hover": focus[1], "on:hover": focus[0], "dim": dialog[0], "warn": dialog_warn, "line": dialog[0],
+            "ok": readable((["color22", "color28"] if wide else ["green", "black"]), dialog[1]), "asking": readable([marked[0], "brown", "black"], dialog[1]),
+            "sign": readable([header[0], "magenta", "blue"], dialog[1]),
+        },
         "menu": {
             "lit": menusel[1], "on:lit": menusel[0], "hover": menusel[1], "on:hover": menusel[0], "wintext": menu[0], "text": menu[0],
             "bar": menu[1], "menu": menu[1], "key": menuhot[0], "accent": menuhot[0], "frame": menu[0], "bartext": menu[0],
             "chip": label[1], "on:chip": label[0],
         },
-        "bar": {"wintext": label[0], "accent": number[0], "hover": label[1], "on:hover": label[0]},
+        "bar": {"wintext": label[0], "accent": number[0], "hover": label[1], "on:hover": label[0], "bartext": readable([label[0], number[0]], number[1])},
     }
 
 
@@ -313,7 +321,7 @@ def main():
             skin.optionxform = str
             skin.read(folder / f"{name}.ini", encoding="utf-8")
             about = f"Midnight Commander's skin {name} ({name}.ini of mc-data, GPL-3+), carried over to twa's elements."
-            written(HERE / f"{name}.json", {"from": "MC", "sheet": made(rules, mc_palette(skin), about)})
+            written(HERE / f"{name}.json", {"from": "MC", "sheet": made(rules, mc_palette(skin, name.endswith("256")), about)})
 
 
 if __name__ == "__main__":

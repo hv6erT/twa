@@ -173,6 +173,9 @@ tal_embedded(twa-core twa::licences "${CMAKE_CURRENT_BINARY_DIR}/licences/twa.tx
 # The pictures twa carries (twa::pictures): the logo of TMDB the card "About" shows beside the words
 # TMDB asks for, drawn from TMDB's own SVG at 240 pixels across.
 tal_embedded(twa-core twa::pictures images/tmdb.png)
+# The tables twa reads its knowledge from (twa::tables): the tails services add to the names of
+# the recordings they give (tables/tails.json), which a title read from a file name goes without.
+tal_embedded(twa-core twa::tables tables/tails.json)
 # The version twa says: TWA_VERSION_TEXT when given, else the version of the project alone when it
 # is built from a clean tree on its tag ("1.0.0" on v1.0.0), else with the commit of git it was
 # built from ("1.0.0+1f1d6dc", "-dirty" with changes not committed), else the version alone.

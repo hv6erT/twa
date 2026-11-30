@@ -682,3 +682,24 @@ TRIAL("Item: with no source on the windows of the source say so at once") {
     SAME(desk.web->asked.size(), std::size_t{0});
 }
 
+
+// A season TMDB does not give: its row says the source gave no episodes, beside those on the disk,
+// and the season that came is counted as before.
+TRIAL("Item: a season the source did not give") {
+    Desk desk;
+    Scene scene{{.screen = {140, 50}}};
+
+    shelved(desk);
+    desk.secrets->held[std::string{twa::tmdb_secret}] = std::string{trial_key};
+    desk.web->script = {{"/find/tt0096555?external_source=imdb_id", 200, R"({"tv_results": [{"id": 790}]})"},
+                        {"/tv/790/season/1?", 200, R"({"episodes": [{"episode_number": 1, "name": "A"}, {"episode_number": 2, "name": "B"}, {"episode_number": 3, "name": "C"}]})"},
+                        {"/tv/790/season/2?", 500, ""},
+                        {"/tv/790?", 200, R"({"seasons": [{"season_number": 1}, {"season_number": 2}]})"}};
+
+    Shown shown{desk, scene};
+
+    shown.opened("Poirot (1989)");
+
+    SAME(shown.property(Field::season, "1").value, twa::said::item::counted("2", "3") + " · " + twa::said::item::missing_in("S01E03"));
+    SAME(shown.property(Field::season, "2").value, std::string{"1"} + " · " + twa::said::item::unlisted());
+}

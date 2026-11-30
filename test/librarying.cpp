@@ -378,6 +378,46 @@ TRIAL("Library: the names of films and episodes, laid out for each server") {
     SAME(twa::placed(Named{"Poirot", 1989, {}, 1, 2, "Murder in the Mews?", {}}, Server::plex, "mkv"), std::string{"Poirot (1989)/Season 01/Poirot S01E02 - Murder in the Mews.mkv"});
 }
 
+// A recording of a service goes without what the service adds to its name: the tail with the
+// phrase of the table, from the last " - " before it, and the date of the recording at the end,
+// with or without its time; the name says what went. A name without either stays as it was, its
+// dashes too.
+TRIAL("Library: the tail of a service and the date of a recording left out of a name") {
+    const Named tvp = twa::named(Path{"/F/Obsesja - filmy fabularne, Oglądaj na TVP VOD_2026-11-26_18-56-24.mp4"}, 2026);
+
+    SAME(tvp.title, std::string{"Obsesja"});
+    SAME(tvp.tail, std::string{"filmy fabularne, Oglądaj na TVP VOD"});
+    OUGHT(tvp.dated);
+    SAME(tvp.year, std::optional<int>{});
+
+    const Named bare = twa::named(Path{"/F/Oglądaj na TVP VOD Rejs 2026-01-02.mp4"}, 2026);
+
+    SAME(bare.title, std::string{"Rejs"});
+    SAME(bare.tail, std::string{"Oglądaj na TVP VOD"});
+    OUGHT(bare.dated);
+
+    const Named day = twa::named(Path{"/F/nagranie_z_konferencji_2026-03-14.mp4"}, 2026);
+
+    SAME(day.title, std::string{"nagranie z konferencji"});
+    SAME(day.tail, std::string{});
+    OUGHT(day.dated);
+
+    const Named plain = twa::named(Path{"/F/Mission - Impossible (1996).mkv"}, 2026);
+
+    SAME(plain.title, std::string{"Mission - Impossible"});
+    SAME(plain.year, std::optional<int>{1996});
+    OUGHT(!plain.dated);
+    SAME(plain.tail, std::string{});
+    SAME(twa::named(Path{"/F/Pan Kleks Jr..mkv"}, 2026).title, std::string{"Pan Kleks Jr."});
+
+    const Named episode = twa::named(Path{"/F/Ranczo S01E02 - Spadek - Oglądaj na TVP VOD_2026-11-26_18-56.mp4"}, 2026);
+
+    SAME(episode.title, std::string{"Ranczo"});
+    SAME(episode.episode_title, std::string{"Spadek"});
+    SAME(episode.tail, std::string{"Oglądaj na TVP VOD"});
+    OUGHT(episode.dated);
+}
+
 // Alt+B on a folder founds a library on it: the card counts what lies under it, `.twa` and hidden
 // files aside, and guesses films; the examples show where the names go, those that move first.
 // Music chosen by hand stays chosen and has no examples; Kodi changes where the series goes; Found

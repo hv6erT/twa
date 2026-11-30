@@ -101,6 +101,10 @@ Value candidate_saved(const Candidate& one) {
 
     if (!one.thumbnail.empty()) made.put("thumbnail", one.thumbnail);
 
+    if (one.episodes) made.put("episodes", *one.episodes);
+
+    if (!one.also_at.empty()) made.put("also_at", strings(one.also_at));
+
     return made;
 }
 
@@ -118,6 +122,10 @@ std::optional<Candidate> candidate_read(const Value& record) {
     made.original = text_at(record, "original");
     made.others = strings_at(record, "others");
     made.thumbnail = text_at(record, "thumbnail");
+    made.also_at = strings_at(record, "also_at");
+
+    if (const Value* episodes = record.find("episodes"); episodes != nullptr && episodes->kind() == Kind::integer && episodes->integer() > 0 && episodes->integer() < 100000)
+        made.episodes = static_cast<int>(episodes->integer());
 
     if (made.source.empty() || made.id.empty() || made.title.empty()) return std::nullopt;
 
@@ -373,7 +381,8 @@ bool same_film(const Candidate& one, const Candidate& other) {
 }
 
 // `one` with what `other` (the same film, of a source asked later) adds: the titles and years it
-// lacks, its runtime and its picture where it has none; its source and number stay its own.
+// lacks, its runtime, its picture and its count of episodes where it has none, and the sources
+// that know it besides its own (`also_at`); its source and number stay its own.
 Candidate merged(Candidate one, const Candidate& other) {
     std::vector<std::string> known = titles_of(one);
 
@@ -397,6 +406,15 @@ Candidate merged(Candidate one, const Candidate& other) {
     if (!one.runtime) one.runtime = other.runtime;
 
     if (one.thumbnail.empty()) one.thumbnail = other.thumbnail;
+
+    if (!one.episodes) one.episodes = other.episodes;
+
+    std::vector<std::string> theirs{other.source};
+
+    theirs.insert(theirs.end(), other.also_at.begin(), other.also_at.end());
+
+    for (const std::string& source : theirs)
+        if (source != one.source && std::find(one.also_at.begin(), one.also_at.end(), source) == one.also_at.end()) one.also_at.push_back(source);
 
     return one;
 }
@@ -453,34 +471,53 @@ tal::Task<Consulted> Inquiry::consulted(Clues clues, Form form, std::vector<Iden
 
     if (clues.title.empty()) co_return made;
 
-    const Query query{form, clues.title, clues.year};
-
     for (std::size_t at = 0; at < sources_.size(); ++at) {
         std::vector<Candidate> found;
 
         try {
-            found = co_await answer_of(at, asked_key(query), form, query, std::nullopt, again);
+            tal::Task<std::vector<Candidate>> asking = heard(at, clues, form, again);
+
+            found = co_await std::move(asking);
         } catch (const tal::Trouble&) {
             made.silent.push_back(std::string{sources_[at]->id()});
 
             continue;
         }
 
-        made.answered.push_back(std::string{sources_[at]->id()});
-
-        for (const Candidate& one : found) {
-            const auto same = std::find_if(made.candidates.begin(), made.candidates.end(), [&one](const Candidate& held) { return same_film(held, one); });
-
-            if (same != made.candidates.end()) *same = merged(std::move(*same), one);
-            else made.candidates.push_back(one);
-        }
-
-        made.judged = judged(clues, made.candidates, now_);
+        joined(made, at, found, clues);
 
         if (made.judged.verdict == Verdict::certain) break;
     }
 
     co_return made;
+}
+
+// What the source at `source` gives for the title and the year `clues` tell of, of the form
+// `form`: its answer kept when there is one and not `again`, else asked and kept. Its trouble
+// passes on (the source is silent then).
+tal::Task<std::vector<Candidate>> Inquiry::heard(std::size_t source, Clues clues, Form form, bool again) {
+    co_await opened();
+
+    const Query query{form, clues.title, clues.year};
+    tal::Task<std::vector<Candidate>> asking = answer_of(source, asked_key(query), form, query, std::nullopt, again);
+
+    co_return co_await std::move(asking);
+}
+
+// `made` with the answer `found` of the source at `source`: the source answered, its candidates
+// joined to those of the sources before (the same film of two sources counting once, `same_film`,
+// `merged`), all weighed anew against `clues` (`judged`).
+void Inquiry::joined(Consulted& made, std::size_t source, const std::vector<Candidate>& found, const Clues& clues) const {
+    made.answered.push_back(std::string{sources_[source]->id()});
+
+    for (const Candidate& one : found) {
+        const auto same = std::find_if(made.candidates.begin(), made.candidates.end(), [&one](const Candidate& held) { return same_film(held, one); });
+
+        if (same != made.candidates.end()) *same = merged(std::move(*same), one);
+        else made.candidates.push_back(one);
+    }
+
+    made.judged = judged(clues, made.candidates, now_);
 }
 
 // What the sources say in detail of the film or the series (`form`) known by `known`: the first
@@ -741,11 +778,13 @@ tal::Task<std::vector<Candidate>> Inquiry::answer_of(std::size_t source, std::st
 // What the source at `source` answers to the question `key` of what `what` asks (the details, the
 // episodes, the posters or the covers) of `known` (a film or a series, `form`; an album), as JSON:
 // the answer kept when there is one, else asked and kept with the day. Its trouble passes on, and
-// nothing is kept then.
+// nothing is kept then; nor are episodes with a season whose episodes are unknown (a telecast
+// numbered 0), so that it is asked again.
 tal::Task<std::optional<Value>> Inquiry::valued(std::size_t source, std::string key, Asking what, Form form, Identity known) {
     if (const Reply* kept_before = replies_[source]->of(key)) co_return std::optional<Value>{kept_before->value};
 
     Value made = Value::array();
+    bool whole = true;
 
     if (what == Asking::details) {
         tal::Task<std::vector<Details>> asking = sources_[source]->described(form, known);
@@ -758,6 +797,8 @@ tal::Task<std::optional<Value>> Inquiry::valued(std::size_t source, std::string 
 
         for (const Telecast& one : got) {
             Value each = Value::object();
+
+            if (one.number == 0) whole = false;
 
             each.put("season", one.season);
             each.put("number", one.number);
@@ -789,7 +830,7 @@ tal::Task<std::optional<Value>> Inquiry::valued(std::size_t source, std::string 
         }
     }
 
-    replies_[source]->keep(key, Reply{{}, today(), made});
+    if (whole) replies_[source]->keep(key, Reply{{}, today(), made});
 
     co_return std::optional<Value>{std::move(made)};
 }

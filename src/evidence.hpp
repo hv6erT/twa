@@ -31,6 +31,8 @@ struct Candidate {
     std::vector<int> years{};
     std::optional<std::chrono::minutes> runtime{};
     std::string thumbnail{};
+    std::optional<int> episodes{};
+    std::vector<std::string> also_at{};
 
     friend bool operator==(const Candidate&, const Candidate&) = default;
 };
@@ -68,6 +70,8 @@ struct Judged {
 };
 
 [[nodiscard]] std::string normalized(std::string_view title);
+
+[[nodiscard]] std::string_view main_part(std::string_view given);
 
 [[nodiscard]] double likeness(std::string_view one, std::string_view other);
 

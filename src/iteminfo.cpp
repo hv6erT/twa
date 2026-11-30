@@ -414,8 +414,9 @@ std::string item_standing(const Item& item, const Recognition* known) {
 // "fill from the source" where there are numbers to ask by, "identify" to search the sources for
 // it), or that its description is a
 // release's; its numbers at the sources; its files; its poster; for a series its seasons, each with
-// its episodes on the disk against those of the source and, open, the episodes (their titles
-// changing in their rows) and those missing.
+// its episodes on the disk against those of the source (saying so of a season whose episodes the
+// source did not give) and, open, the episodes (their titles changing in their rows) and those
+// missing.
 std::vector<Property> InfoCard::item_properties() const {
     std::vector<Property> made;
 
@@ -473,6 +474,7 @@ std::vector<Property> InfoCard::item_properties() const {
     std::map<int, std::vector<const DiskEpisode*>> disk;
     std::map<int, std::vector<const Telecast*>> listed_by_source;
     std::set<int> seasons;
+    std::set<int> unlisted;
 
     for (const DiskEpisode& episode : item.episodes) {
         disk[episode.season].push_back(&episode);
@@ -480,8 +482,10 @@ std::vector<Property> InfoCard::item_properties() const {
     }
 
     for (const Telecast& episode : telecasts_) {
-        listed_by_source[episode.season].push_back(&episode);
         seasons.insert(episode.season);
+
+        if (episode.number == 0) unlisted.insert(episode.season);
+        else listed_by_source[episode.season].push_back(&episode);
     }
 
     made.push_back(Property{Field::group, said::item::seasons(), {}, false, {}});
@@ -497,6 +501,8 @@ std::vector<Property> InfoCard::item_properties() const {
         const bool open_one = open_seasons_.contains(season);
         const std::string named_season = season == 0 ? said::item::specials() : "Season " + std::string(season < 10 ? "0" : "") + std::to_string(season);
         std::string value = listed_here.empty() ? std::to_string(have.size()) : said::item::counted(std::to_string(have.size()), std::to_string(listed_here.size()));
+
+        if (unlisted.contains(season)) value += " · " + said::item::unlisted();
 
         if (!missing.empty()) value += " · " + said::item::missing_in(episode_key(season, missing.front()->number)) + (missing.size() > 1 ? " +" + std::to_string(missing.size() - 1) : std::string{});
 

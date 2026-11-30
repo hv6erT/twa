@@ -21,6 +21,28 @@ namespace {
 // How many films are asked of the sources between two writings of what they answered.
 constexpr std::size_t kept_every = 25;
 
+// The title of an item named by the candidate `best`, the disk calling it `disk` and the two
+// fitting as `fit` says: the disk's title as one of the candidate's titles (its title, its
+// original one or another) spells it when the two differ only in the case of their letters, that
+// title's part before its subtitle when the disk has only that; the disk's own when they differ
+// in more (its marks kept where the source leaves them out); else the candidate's title.
+std::string spelled(const std::string& disk, const Candidate& best, NameFit fit) {
+    if (disk.empty() || (fit != NameFit::same && fit != NameFit::shortened)) return best.title;
+
+    const std::string wanted = tal::text::folded(disk);
+    std::vector<std::string_view> titles{best.title, best.original};
+
+    for (const std::string& other : best.others) titles.push_back(other);
+
+    for (const std::string_view title : titles) {
+        const std::string_view part = fit == NameFit::same ? title : main_part(title);
+
+        if (!part.empty() && tal::text::folded(part) == wanted) return std::string{part};
+    }
+
+    return disk;
+}
+
 // Whether `one` is a folder or a link to one.
 bool folder_like(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder); }
 
@@ -289,10 +311,10 @@ Clues Recognized::clues() const {
 }
 
 // `one` with what the sources said of it (`said`): kept for the decision, and when one film is
-// certain, named by it where the layout of `server` puts it. The title stays as the disk has it
-// when it is the source's (or the source's without its subtitle), else it is the source's; the
-// year stays when it is one of the source's years, else it is the first (the premiere). Its length
-// is the source's when the disk knows none.
+// certain, named by it where the layout of `server` puts it. The title stays the one the disk has
+// when it is one of the source's (or one without its subtitle), spelled as the source spells it
+// (`spelled`); else it is the source's. The year stays when it is one of the source's years, else
+// it is the first (the premiere). Its length is the source's when the disk knows none.
 Recognized settled(Recognized one, Consulted said, Server server) {
     one.consulted = std::move(said);
 
@@ -304,7 +326,7 @@ Recognized settled(Recognized one, Consulted said, Server server) {
     const Weighing& weighing = known.judged.weighings[known.judged.best];
     Named name = one.name;
 
-    if (name.title.empty() || (weighing.name_fit != NameFit::same && weighing.name_fit != NameFit::shortened)) name.title = best->title;
+    name.title = spelled(name.title, *best, weighing.name_fit);
 
     if (!(name.year && weighing.year_fit == YearFit::same) && !best->years.empty()) name.year = best->years.front();
 

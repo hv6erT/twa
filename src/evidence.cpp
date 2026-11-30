@@ -104,14 +104,11 @@ std::vector<std::string> words_of(std::string_view text) {
 }
 
 
-// The main title of `given`, normalized: what stands before its subtitle, after a colon or " - ";
-// none without a subtitle.
+// The main title of `given`, normalized (`main_part`); none without a subtitle.
 std::string main_title(std::string_view given) {
-    const std::size_t colon = given.find_first_of(":");
-    const std::size_t dash = given.find(" - ");
-    const std::size_t at = std::min(colon, dash);
+    const std::string_view main = main_part(given);
 
-    return at == std::string_view::npos ? std::string{} : normalized(given.substr(0, at));
+    return main.empty() ? std::string{} : normalized(main);
 }
 
 // Whether the normalized titles `one` and `other` are parts of one series numbered apart: both
@@ -267,6 +264,20 @@ std::string normalized(std::string_view title) {
     }
 
     return made;
+}
+
+// The title `given` as it stands before its subtitle, after a colon or " - ", without the spaces
+// before them; none without a subtitle.
+std::string_view main_part(std::string_view given) {
+    const std::size_t at = std::min(given.find(':'), given.find(" - "));
+
+    if (at == std::string_view::npos) return {};
+
+    std::string_view main = given.substr(0, at);
+
+    while (!main.empty() && main.back() == ' ') main.remove_suffix(1);
+
+    return main;
 }
 
 // The part a normalized title numbers at its end ("rocky 2"), from 1 to 20, with words before it;

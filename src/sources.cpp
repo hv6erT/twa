@@ -444,7 +444,8 @@ tal::Task<std::vector<Details>> TmdbSource::described(Form form, Identity known)
 }
 
 // The episodes of the series known by `known`, as TMDB gives them season by season (the specials
-// as season 0). Refused without a key.
+// as season 0); a season TMDB does not give stands as one telecast numbered 0, a season whose
+// episodes are unknown, so that the seasons that came are kept. Refused without a key.
 tal::Task<std::vector<Telecast>> TmdbSource::telecasts(Identity known) {
     std::optional<std::string> key = co_await secrets_->read(std::string{tmdb_secret});
 
@@ -464,7 +465,15 @@ tal::Task<std::vector<Telecast>> TmdbSource::telecasts(Identity known) {
             if (const std::optional<std::int64_t> number = number_at(all->at(at), "season_number")) seasons.push_back(*number);
 
     for (const std::int64_t season : seasons) {
-        const Value got = co_await answered(*web_, pace_, request(*key, "/tv/" + id + "/season/" + std::to_string(season)));
+        Value got;
+
+        try {
+            got = co_await answered(*web_, pace_, request(*key, "/tv/" + id + "/season/" + std::to_string(season)));
+        } catch (const tal::Trouble&) {
+            made.push_back(Telecast{static_cast<int>(season), 0, {}});
+
+            continue;
+        }
 
         if (const Value* episodes = array_at(got, "episodes"))
             for (std::size_t at = 0; at < episodes->size(); ++at)
@@ -509,10 +518,10 @@ tal::Task<std::vector<Poster>> TmdbSource::posters(Form form, Identity known) {
     co_return made;
 }
 
-// `one` with what TMDB says of it in detail: the runtime (of an episode, for a series), the dates
-// it came out in cinemas in every country (premieres and releases in cinemas; not those on discs,
-// on the web or on television, which come years later) and every other title; its titles, year and
-// poster too where `one` has none yet.
+// `one` with what TMDB says of it in detail: the runtime (of an episode, for a series, with the
+// count of its episodes), the dates it came out in cinemas in every country (premieres and
+// releases in cinemas; not those on discs, on the web or on television, which come years later)
+// and every other title; its titles, year and poster too where `one` has none yet.
 tal::Task<Candidate> TmdbSource::detailed(std::string key, Candidate one) {
     const Wiping forgotten{key};
     const bool series = one.form == Form::series;
@@ -530,6 +539,8 @@ tal::Task<Candidate> TmdbSource::detailed(std::string key, Candidate one) {
 
     if (series) {
         if (const Value* runs = array_at(got, "episode_run_time"); runs != nullptr && runs->size() > 0 && runs->at(0).kind() == Kind::integer) one.runtime = runtime_of(runs->at(0).integer());
+
+        if (const std::optional<std::int64_t> many = number_at(got, "number_of_episodes"); many && *many > 0 && *many < 100000) one.episodes = static_cast<int>(*many);
     } else {
         one.runtime = runtime_of(number_at(got, "runtime"));
     }

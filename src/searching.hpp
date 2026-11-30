@@ -41,7 +41,11 @@ struct Identified : tal::Event {
     bool next;
 };
 
-struct ManualAsked : tal::Event {};
+struct ManualAsked : tal::Event {
+    explicit ManualAsked(std::string given = {}) : typed(std::move(given)) {}
+
+    std::string typed;
+};
 
 struct AlbumIdentified : tal::Event {
     AlbumIdentified(AlbumRelease chosen, bool onward) : release(std::move(chosen)), next(onward) {}
@@ -131,6 +135,8 @@ private:
 
 class SearchForm : public tal::Form {
 public:
+    enum class Heard { waiting, asking, answered, silent };
+
     struct Line {
         std::size_t candidate = 0;
         std::optional<int> season{};
@@ -159,11 +165,31 @@ public:
 
     [[nodiscard]] std::size_t searches() const { return searches_made_; }
 
+    [[nodiscard]] const std::vector<Heard>& heard() const { return heard_from_; }
+
+    [[nodiscard]] const tal::Label& clues() const { return *clues_; }
+
     [[nodiscard]] const tal::Label& sources() const { return *sources_; }
+
+    [[nodiscard]] const std::vector<tal::Label*>& chips() const { return chips_; }
+
+    [[nodiscard]] const tal::Label& heading() const { return *heading_; }
+
+    [[nodiscard]] const tal::Label& facts() const { return *facts_; }
 
     [[nodiscard]] const tal::Label& about() const { return *about_; }
 
+    [[nodiscard]] const tal::Label& more() const { return *more_; }
+
+    [[nodiscard]] const tal::Label& evidence() const { return *evidence_; }
+
     [[nodiscard]] const tal::Label& target() const { return *target_; }
+
+    [[nodiscard]] const tal::Label& turning() const { return *turning_; }
+
+    [[nodiscard]] const std::string& keys() const { return keys_; }
+
+    [[nodiscard]] bool empty() const { return empty_shown_; }
 
     void seek(Seeking how);
 
@@ -195,9 +221,11 @@ private:
 
     [[nodiscard]] tal::Task<void> sought();
 
-    [[nodiscard]] tal::Task<Consulted> asked(Clues clues, Seeking how) const;
+    [[nodiscard]] tal::Task<Consulted> asked(Clues clues, Seeking how);
 
     void shown();
+
+    void sourced();
 
     void pointed();
 
@@ -210,6 +238,10 @@ private:
     [[nodiscard]] tal::Task<void> thumbnail_fetched(std::string address);
 
     void answered(bool empty);
+
+    void told();
+
+    void retired(tal::Node& holder);
 
     std::string name_;
     Recognized known_;
@@ -226,25 +258,34 @@ private:
     bool searching_ = false;
     bool wanted_ = false;
     bool typed_ = false;
+    bool empty_shown_ = false;
     std::size_t searches_made_ = 0;
+    std::vector<Heard> heard_from_;
+    std::vector<std::size_t> counted_;
     std::map<std::size_t, std::optional<Details>> details_;
     std::optional<std::size_t> detailing_;
     std::map<std::string, tal::Bytes> thumbnails_;
     std::string showing_;
+    std::string keys_;
     std::shared_ptr<Rows> rows_;
     tal::Field* title_ = nullptr;
     tal::Field* year_ = nullptr;
+    std::vector<tal::Label*> chips_;
     tal::Label* clues_ = nullptr;
     tal::Label* sources_ = nullptr;
+    tal::Column* middle_ = nullptr;
+    std::shared_ptr<tal::Node> sides_;
+    std::shared_ptr<tal::Node> nothing_;
     tal::Table* results_ = nullptr;
     tal::Image* picture_ = nullptr;
     tal::Label* heading_ = nullptr;
+    tal::Label* facts_ = nullptr;
     tal::Label* about_ = nullptr;
+    tal::Label* more_ = nullptr;
     tal::Label* evidence_ = nullptr;
     tal::Label* target_ = nullptr;
-    tal::Label* empty_ = nullptr;
-    tal::Row* ways_ = nullptr;
-    std::vector<std::shared_ptr<tal::Action>> kinds_;
+    tal::Label* turning_ = nullptr;
+    tal::Row* foot_ = nullptr;
     std::shared_ptr<tal::Action> pick_;
     std::shared_ptr<tal::Action> pick_next_;
     std::shared_ptr<tal::Action> manual_;
@@ -254,6 +295,7 @@ private:
     std::vector<std::shared_ptr<tal::Node>> retired_;
     tal::Hook standing_;
     tal::Hooks heard_;
+    tal::Hooks footing_;
     tal::Scope pauses_;
     tal::Scope searches_;
     tal::Scope details_pauses_;

@@ -1,0 +1,9 @@
+{
+  "tails": [
+    {"service": "TVP VOD", "phrase": "Oglądaj na TVP VOD"},
+    {"service": "TVP Info", "phrase": "Oglądaj na TVP Info"},
+    {"service": "TVP Kultura", "phrase": "Oglądaj na TVP Kultura"},
+    {"service": "Polsat Box Go", "phrase": "Oglądaj w Polsat Box Go"},
+    {"service": "Player", "phrase": "Oglądaj w Player.pl"}
+  ]
+}

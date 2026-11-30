@@ -1,14 +1,18 @@
 #include "searching.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <chrono>
 #include <cmath>
+#include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "tal/clock.hpp"
 #include "tal/key.hpp"
 #include "tal/layout.hpp"
+#include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
 #include "forms.hpp"
@@ -51,11 +55,21 @@ std::string episode_code(const Telecast& one) {
     return "S" + two(one.season) + "E" + two(one.number);
 }
 
-// The lines `said` holds between " · ", one under another.
-std::string lined(const std::string& said) {
-    std::string made = said;
+// The letter of the source `id` in the column of the sources: T for TMDB, V for TVmaze, W for
+// Wikidata, A for AniList, I for IMDb; else its first letter, capital.
+std::string source_letter(std::string_view id) {
+    if (id == "tvmaze") return "V";
 
-    for (std::size_t at = made.find(" · "); at != std::string::npos; at = made.find(" · ", at + 1)) made.replace(at, 3, "\n");
+    if (id.empty()) return {};
+
+    return std::string(1, static_cast<char>(std::toupper(static_cast<unsigned char>(id.front()))));
+}
+
+// The sources that know `one`, by their letters, its own first: "T W".
+std::string letters_of(const Candidate& one) {
+    std::string made = source_letter(one.source);
+
+    for (const std::string& other : one.also_at) made += " " + source_letter(other);
 
     return made;
 }
@@ -94,44 +108,47 @@ std::string fit_said(double certainty) {
     return made;
 }
 
-// The lines of the results as the table shows them, a row of texts each, their columns the fit,
-// the title, the year, the runtime, the kind and the source.
+// The lines of the results as the table shows them, a row of entries each, in the columns of the
+// kind sought (`SearchForm::laid`).
 class SearchForm::Rows : public tal::Model {
 public:
     [[nodiscard]] std::size_t rows() const override { return rows_.size(); }
 
     [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override {
-        const std::vector<std::string>& one = rows_.at(row);
+        const std::vector<tal::Entry>& one = rows_.at(row);
 
-        return column < one.size() ? tal::Entry{one[column], column == 0 ? "fit" : std::string{}, {}, tal::Elide::end, false} : tal::Entry{};
+        return column < one.size() ? one[column] : tal::Entry{};
     }
 
     // Holds `made` in place of the rows there were.
-    void set(std::vector<std::vector<std::string>> made) {
+    void set(std::vector<std::vector<tal::Entry>> made) {
         rows_ = std::move(made);
         told(tal::Changes{tal::Changes::Kind::reset});
     }
 
 private:
-    std::vector<std::vector<std::string>> rows_;
+    std::vector<std::vector<tal::Entry>> rows_;
 };
 
 // The window that searches the sources for the item `name` (in the class "search"), recognized as
 // `known`, its name once chosen laid out for `server` (and shown, when the choice is `renaming`
-// it), asked through `inquiry`. At the top the
-// title and the year from its name, and the kind sought (film, series or both, Ctrl+F turns it);
-// under them what the file says and how the sources answered. The results come in order of what
-// speaks for them (`Judged::certainties`); a series opens (→) on its seasons and a season on its
-// episodes (`Inquiry::telecasts`, asked as the series first opens), the season and the episode the
-// file names opened and marked; beside them the details of the one under the cursor
-// (asked in the background once the cursor rests), what speaks for it and the name it gives. The
-// sources are asked once the typing rests for 400 ms, or at once on Enter in a field; a search
+// it), asked through `inquiry`. At the top the title and the year from its name and the kind
+// sought (film, series or both: three chips, a click or Ctrl+F turns it); under them what the file
+// says (its length, what went from its name: `Named::tail`, `Named::dated`) and how each source
+// answered, as it answers. The results come in order of what speaks for them
+// (`Judged::certainties`), their sources by letters; a series opens (→) on its seasons and a
+// season on its episodes (`Inquiry::telecasts`, asked as the series first opens), the season and
+// the episode the file names opened and marked; beside them the details of the one under the
+// cursor (asked in the background once the cursor rests): its poster, title, director, genres and
+// three lines of what it is about, what speaks for it and the name it gives. The sources are asked
+// one after another once the typing rests for 400 ms, or at once on Enter in a field; a search
 // under way is not asked again before it ends, but once more after it with what is typed then.
 // What the sources said already of `known` is shown at once, unasked; else they are asked at once.
 // "Choose" (Enter in the results) tells `Identified` (of an episode, the item named by it; of a
-// series or a season, by the episode its name says), "Choose and next" (Ctrl+Enter) the same
-// with the next item wanted; Alt+R asks for the name by hand (`ManualAsked`). Found nothing, the
-// window says so, with "Search again", "Type it…" and "Leave unrecognized".
+// series or a season, by the episode its name says), "Choose and next" (Ctrl+Enter) the same with
+// the next item wanted; Alt+R asks for the name by hand (`ManualAsked`, with the title and the
+// year typed). Found nothing, the window says so in the middle, with "Search again", "Type it…"
+// (the default) and "Leave unrecognized" at the foot. The keys it takes now go out as `KeysTold`.
 SearchForm::SearchForm(std::string name, Recognized known, Server server, std::shared_ptr<Inquiry> inquiry, bool renaming)
     : Form(said::search::title(name)),
       name_(std::move(name)),
@@ -140,6 +157,8 @@ SearchForm::SearchForm(std::string name, Recognized known, Server server, std::s
       renaming_(renaming),
       inquiry_(std::move(inquiry)),
       seeking_(known_.form() == twa::Form::series ? Seeking::series : Seeking::films),
+      heard_from_(inquiry_->sources().size(), Heard::waiting),
+      counted_(inquiry_->sources().size(), 0),
       rows_(std::make_shared<Rows>()) {
     add_class("search");
 
@@ -148,51 +167,102 @@ SearchForm::SearchForm(std::string name, Recognized known, Server server, std::s
 
     (void)asking.children().add<tal::Label>(said::search::title_field()).add_class("hint");
     title_ = &asking.children().add<tal::Field>();
-    title_->share(tal::Share{1, 20});
+    title_->share(tal::Share{30, 20});
     title_->text = clues.title;
     (void)asking.children().add<tal::Label>(said::search::year_field()).add_class("hint");
     year_ = &asking.children().add<tal::Field>();
-    year_->share(tal::Share{0, 6});
+    year_->share(tal::Share{1, 8});
+    year_->hint = "—";
     year_->text = clues.year ? std::to_string(*clues.year) : std::string{};
 
     for (const Seeking one : {Seeking::films, Seeking::series, Seeking::all}) {
-        kinds_.push_back(std::make_shared<tal::Action>(std::string{}));
-        (void)asking.children().add<tal::Button>(kinds_.back());
-        heard_.add(kinds_.back()->on<tal::Run>([this, one](tal::Run&) { seek(one); }));
+        tal::Label& chip = asking.children().add<tal::Label>();
+
+        chips_.push_back(&chip);
+        heard_.add(chip.on<tal::MouseEvent>([this, one](tal::MouseEvent& what) {
+            if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
+
+            what.take();
+            seek(one);
+        }));
     }
 
-    clues_ = &body().children().add<tal::Label>(clues.length ? said::search::from_file(clock_of(*clues.length)) : std::string{});
+    std::vector<std::string> from;
+
+    if (clues.length) from.push_back(clock_of(*clues.length));
+
+    if (!known_.name.tail.empty())
+        from.push_back(known_.name.dated ? said::search::without_both(known_.name.tail) : said::search::without_tail(known_.name.tail));
+    else if (known_.name.dated)
+        from.push_back(said::search::without_date());
+
+    std::string file_said;
+
+    for (const std::string& one : from) file_said += (file_said.empty() ? "" : " · ") + one;
+
+    clues_ = &body().children().add<tal::Label>(file_said.empty() ? std::string{} : said::search::from_file(file_said));
     clues_->add_class("hint");
+    clues_->elide = tal::Elide::end;
     sources_ = &body().children().add<tal::Label>();
     sources_->elide = tal::Elide::end;
+    middle_ = &body().children().add<tal::Column>();
+    middle_->share(tal::Share{1, 0});
 
-    tal::Row& sides = body().children().add<tal::Row>(2);
+    auto sides = std::make_shared<tal::Row>(1);
 
-    sides.share(tal::Share{1, 0});
-    results_ = &sides.children().add<tal::Table>(rows_, std::vector<tal::Heading>{{said::search::column_fit(), tal::Share{0, 5}, tal::Edge::start},
-                                                                                  {said::search::column_title(), tal::Share{1, 20}, tal::Edge::start},
-                                                                                  {said::search::column_year(), tal::Share{0, 5}, tal::Edge::start},
-                                                                                  {said::search::column_runtime(), tal::Share{0, 8}, tal::Edge::start},
-                                                                                  {said::search::column_form(), tal::Share{0, 7}, tal::Edge::start},
-                                                                                  {said::search::column_source(), tal::Share{0, 9}, tal::Edge::start}});
-    results_->share(tal::Share{3, 30});
+    sides->share(tal::Share{1, 0});
 
-    tal::Column& side = sides.children().add<tal::Column>();
+    tal::Column& listing = sides->children().add<tal::Column>();
+
+    listing.share(tal::Share{3, 30});
+    (void)listing.children().add<tal::Rule>();
+    results_ = &listing.children().add<tal::Table>(rows_, std::vector<tal::Heading>{});
+    results_->share(tal::Share{1, 0});
+    (void)sides->children().add<tal::Rule>(tal::Axis::vertical);
+
+    tal::Column& side = sides->children().add<tal::Column>();
+    tal::Row& top = side.children().add<tal::Row>(1);
 
     side.share(tal::Share{2, 24});
-    picture_ = &side.children().add<PosterPicture>();
-    heading_ = &side.children().add<tal::Label>();
+    picture_ = &top.children().add<PosterPicture>();
+
+    tal::Column& words = top.children().add<tal::Column>();
+
+    words.share(tal::Share{1, 0});
+    heading_ = &words.children().add<tal::Label>();
+    heading_->add_class("heading");
     heading_->wrap = true;
+    facts_ = &words.children().add<tal::Label>();
+    facts_->wrap = true;
     about_ = &side.children().add<tal::Label>();
     about_->wrap = true;
+    about_->most_lines = 3;
+    more_ = &side.children().add<tal::Label>();
+    more_->add_class("hint");
+    (void)side.children().add<tal::Rule>();
     evidence_ = &side.children().add<tal::Label>();
     evidence_->wrap = true;
     target_ = &side.children().add<tal::Label>();
     target_->wrap = true;
-    empty_ = &body().children().add<tal::Label>();
-    empty_->wrap = true;
-    ways_ = &body().children().add<tal::Row>(2);
-    (void)body().children().add<tal::Label>(said::search::hint()).add_class("hint");
+    turning_ = &side.children().add<tal::Label>();
+    turning_->add_class("hint");
+    turning_->wrap = true;
+    sides_ = sides;
+
+    auto nothing = std::make_shared<tal::Align>(tal::Axis::vertical, tal::Edge::middle);
+    tal::Column& saying = nothing->children().add<tal::Column>();
+
+    nothing->share(tal::Share{1, 0});
+
+    tal::Label& none = saying.children().add<tal::Label>(said::search::none());
+    tal::Label& none_hint = saying.children().add<tal::Label>(said::search::none_hint());
+
+    none.justify = tal::Edge::middle;
+    none_hint.justify = tal::Edge::middle;
+    none_hint.add_class("hint");
+    nothing_ = nothing;
+    (void)body().children().add<tal::Rule>();
+    foot_ = &body().children().add<tal::Row>(1);
 
     pick_ = std::make_shared<tal::Action>(said::search::pick());
     pick_next_ = std::make_shared<tal::Action>(said::search::pick_next(), std::nullopt, *tal::Key::from_string("Ctrl+Enter"));
@@ -200,22 +270,30 @@ SearchForm::SearchForm(std::string name, Recognized known, Server server, std::s
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     again_ = std::make_shared<tal::Action>(said::search::again());
     leave_ = std::make_shared<tal::Action>(said::search::leave());
-    answer(pick_);
-    answer(pick_next_);
-    answer(cancel_);
-    answer(manual_);
+
+    for (const std::shared_ptr<tal::Action>& one : {pick_, pick_next_, cancel_, manual_}) bind(one);
 
     heard_.add(pick_->on<tal::Run>([this](tal::Run&) { choose(false); }));
     heard_.add(pick_next_->on<tal::Run>([this](tal::Run&) { choose(true); }));
     heard_.add(manual_->on<tal::Run>([this](tal::Run&) {
-        ManualAsked asked;
+        ManualAsked asked{*title_->text + (year_->text->empty() ? std::string{} : " (" + *year_->text + ")")};
 
         notified(asked);
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
     heard_.add(leave_->on<tal::Run>([this](tal::Run&) { close(); }));
     heard_.add(again_->on<tal::Run>([this](tal::Run&) { search(); }));
-    heard_.add(on<tal::Arranged>([this](tal::Arranged&) { retired_.clear(); }));
+    heard_.add(on<tal::Arranged>([this](tal::Arranged&) {
+        retired_.clear();
+        told();
+    }));
+    heard_.add(about_->on<tal::Arranged>([this](tal::Arranged&) {
+        const int wide = about_->area().size.wide;
+        const bool cut = wide > 0 && tal::text::wrapped(*about_->text, wide, rendering()).size() > static_cast<std::size_t>(*about_->most_lines);
+        const std::string wanted = cut ? said::search::more() : std::string{};
+
+        if (*more_->text != wanted) more_->text = wanted;
+    }));
 
     for (tal::Field* one : {title_, year_}) {
         heard_.add(one->on<tal::Changed>([this, one](tal::Changed& what) {
@@ -254,6 +332,16 @@ SearchForm::SearchForm(std::string name, Recognized known, Server server, std::s
 
     if (known_.consulted && !known_.consulted->candidates.empty()) {
         found_ = *known_.consulted;
+
+        for (std::size_t at = 0; at < heard_from_.size(); ++at) {
+            const std::string id{inquiry_->sources()[at]->id()};
+            const auto said_by = [&id](const std::vector<std::string>& ids) { return std::find(ids.begin(), ids.end(), id) != ids.end(); };
+
+            heard_from_[at] = said_by(found_.answered) ? Heard::answered : said_by(found_.silent) ? Heard::silent : Heard::waiting;
+            counted_[at] = static_cast<std::size_t>(std::count_if(found_.candidates.begin(), found_.candidates.end(),
+                                                                  [&id, &said_by](const Candidate& one) { return one.source == id || said_by(one.also_at); }));
+        }
+
         shown();
     } else {
         shown();
@@ -385,29 +473,58 @@ tal::Task<void> SearchForm::sought() {
     if (!typed_ && searches_made_ == 1) results_->focus();
 }
 
-// What the sources say of `clues` for the kind `how`: films or series as asked, or both, the
-// candidates of both together (a film and a series are never the same) and weighed together.
-tal::Task<Consulted> SearchForm::asked(Clues clues, Seeking how) const {
+// What the sources say of `clues` for the kind `how`: each source asked in turn
+// (`Inquiry::heard`), its answer joined to those before (`Inquiry::joined`) and the line of the
+// sources shown anew as it comes; once one is certain the sources after are not asked. Films or
+// series as asked, or both, the candidates of both together (a film and a series are never the
+// same) and weighed together.
+tal::Task<Consulted> SearchForm::asked(Clues clues, Seeking how) {
     const std::shared_ptr<Inquiry> asking = inquiry_;
+    const std::size_t many = asking->sources().size();
+    std::vector<twa::Form> forms;
+    Consulted made;
 
-    if (how != Seeking::all) {
-        tal::Task<Consulted> alone = asking->consulted(clues, how == Seeking::series ? twa::Form::series : twa::Form::film, {}, false);
+    if (how != Seeking::series) forms.push_back(twa::Form::film);
 
-        co_return co_await std::move(alone);
+    if (how != Seeking::films) forms.push_back(twa::Form::series);
+
+    heard_from_.assign(many, Heard::waiting);
+    counted_.assign(many, 0);
+
+    for (const twa::Form form : forms) {
+        Consulted one;
+
+        for (std::size_t at = 0; at < many; ++at) {
+            const Heard before = heard_from_[at];
+
+            heard_from_[at] = Heard::asking;
+            sourced();
+
+            try {
+                tal::Task<std::vector<Candidate>> hearing = asking->heard(at, clues, form, false);
+                const std::vector<Candidate> found = co_await std::move(hearing);
+
+                asking->joined(one, at, found, clues);
+                heard_from_[at] = Heard::answered;
+                counted_[at] += found.size();
+            } catch (const tal::Trouble&) {
+                one.silent.push_back(std::string{asking->sources()[at]->id()});
+                heard_from_[at] = before == Heard::answered ? Heard::answered : Heard::silent;
+            }
+
+            sourced();
+
+            if (one.judged.verdict == Verdict::certain) break;
+        }
+
+        made.candidates.insert(made.candidates.end(), one.candidates.begin(), one.candidates.end());
+
+        for (const std::string& id : one.answered)
+            if (std::find(made.answered.begin(), made.answered.end(), id) == made.answered.end()) made.answered.push_back(id);
+
+        for (const std::string& id : one.silent)
+            if (std::find(made.silent.begin(), made.silent.end(), id) == made.silent.end()) made.silent.push_back(id);
     }
-
-    tal::Task<Consulted> films = asking->consulted(clues, twa::Form::film, {}, false);
-    Consulted made = co_await std::move(films);
-    tal::Task<Consulted> asking_series = asking->consulted(clues, twa::Form::series, {}, false);
-    const Consulted series = co_await std::move(asking_series);
-
-    made.candidates.insert(made.candidates.end(), series.candidates.begin(), series.candidates.end());
-
-    for (const std::string& one : series.answered)
-        if (std::find(made.answered.begin(), made.answered.end(), one) == made.answered.end()) made.answered.push_back(one);
-
-    for (const std::string& one : series.silent)
-        if (std::find(made.silent.begin(), made.silent.end(), one) == made.silent.end()) made.silent.push_back(one);
 
     made.judged = judged(clues, made.candidates, this_year(tal::Port<tal::Clock>{}));
     made.identified = false;
@@ -415,20 +532,17 @@ tal::Task<Consulted> SearchForm::asked(Clues clues, Seeking how) const {
     co_return made;
 }
 
-// Shows the window as it stands: the kinds with the one sought marked, how the sources answered
-// (or that they are asked), the results in order, and, found nothing, why and what to do then.
+// Shows the window as it stands: the chip of the kind sought lit, how the sources answered, the
+// results in order, and, found nothing, why and what to do then.
 void SearchForm::shown() {
     const std::vector<std::string> kinds{said::search::films(), said::search::series(), said::search::all()};
 
-    for (std::size_t at = 0; at < kinds_.size(); ++at) kinds_[at]->text((static_cast<std::size_t>(seeking_) == at ? "● " : "○ ") + kinds[at]);
+    for (std::size_t at = 0; at < chips_.size(); ++at) {
+        chips_[at]->text = " " + kinds[at] + " ";
+        chips_[at]->classes(static_cast<std::size_t>(seeking_) == at ? std::vector<std::string>{"label", "chip", "lit"} : std::vector<std::string>{"label", "chip"});
+    }
 
-    std::string said_now;
-
-    for (const std::string& one : found_.answered) said_now += (said_now.empty() ? "" : "   ") + said::search::answered(source_named(one));
-
-    for (const std::string& one : found_.silent) said_now += (said_now.empty() ? "" : "   ") + said::search::silent(source_named(one));
-
-    sources_->text = searching_ ? said::search::searching() : said_now;
+    sourced();
     order_ = ordered(found_);
     laid();
     answered(order_.empty() && !searching_ && searches_made_ > 0);
@@ -437,11 +551,73 @@ void SearchForm::shown() {
     pointed();
 }
 
-// The lines of the results: each in order, the seasons of a series opened under it and the
-// episodes of a season opened under that, the episode the file names marked; the rows of the
-// table told anew.
+// The line of the sources, each as it stands (`heard_from_`): "✓ TMDB 6" with how many results it
+// gave, "⠸ TVmaze…" while it is asked, "✗ Wikidata without an answer", and, faint, one not asked
+// (the search ended before it, being certain).
+void SearchForm::sourced() {
+    const std::vector<std::shared_ptr<Source>>& all = inquiry_->sources();
+    std::string made;
+    std::vector<tal::Mark> marks;
+
+    for (std::size_t at = 0; at < all.size() && at < heard_from_.size(); ++at) {
+        const std::string named = source_named(all[at]->id());
+        std::string piece;
+        std::string part;
+        bool whole = false;
+
+        switch (heard_from_[at]) {
+            case Heard::answered:
+                piece = said::search::answered(named, std::to_string(counted_[at]));
+                part = "ok";
+                break;
+            case Heard::asking:
+                piece = said::search::asking(named);
+                part = "busy";
+                break;
+            case Heard::silent:
+                piece = said::search::silent(named);
+                part = "bad";
+                break;
+            case Heard::waiting:
+                piece = said::search::unasked(named);
+                part = "faint";
+                whole = true;
+                break;
+        }
+
+        if (!made.empty()) made += "   ";
+
+        const std::size_t from = made.size();
+        const std::size_t sign = piece.find(' ');
+
+        made += piece;
+        marks.push_back(tal::Mark{from, whole || sign == std::string::npos ? made.size() : from + sign, part, {}});
+    }
+
+    sources_->text = made;
+    sources_->marks = marks;
+}
+
+// The lines of the results, in the columns of the kind sought (the count of episodes in place of
+// the runtime and no kind for series): each result in order, its original title faint and its
+// sources by letter; the seasons of a series opened under it and the episodes of a season opened
+// under that, each episode across the row, the one the file names marked; a season whose episodes
+// the source did not give says so. The rows of the table told anew.
 void SearchForm::laid() {
-    std::vector<std::vector<std::string>> made;
+    const bool series_only = seeking_ == Seeking::series;
+    std::vector<tal::Heading> columns{{said::search::column_fit(), tal::Share{0, 5}, tal::Edge::start},
+                                      {said::search::column_title(), tal::Share{1, 20}, tal::Edge::start},
+                                      {said::search::column_year(), tal::Share{0, 5}, tal::Edge::start},
+                                      {series_only ? said::search::column_episodes() : said::search::column_runtime(), tal::Share{0, series_only ? 6 : 8}, tal::Edge::start}};
+
+    if (!series_only) columns.push_back({said::search::column_form(), tal::Share{0, 7}, tal::Edge::start});
+
+    columns.push_back({said::search::column_source(), tal::Share{0, 7}, tal::Edge::start});
+
+    if (*results_->columns != columns) results_->columns = columns;
+
+    const std::size_t width = columns.size();
+    std::vector<std::vector<tal::Entry>> made;
 
     lines_.clear();
 
@@ -450,13 +626,26 @@ void SearchForm::laid() {
         const bool series = one.form == twa::Form::series;
         const bool open = opened_.contains(at);
         const double share = at < found_.judged.certainties.size() ? found_.judged.certainties[at] : 0.0;
-        const std::string original = one.original.empty() || one.original == one.title ? std::string{} : " · " + one.original;
-        const std::string runtime = one.runtime ? said::search::minutes(std::to_string(one.runtime->count())) : std::string{"—"};
-        const std::string form = series ? said::search::form_series() : said::search::form_film();
         const std::string mark = series ? (open ? "▾ " : "▸ ") : "  ";
+        const std::string titled = mark + one.title;
+        const bool apart = !one.original.empty() && one.original != one.title;
+        tal::Entry title{titled + (apart ? " " + one.original : std::string{}), {}, {}, tal::Elide::end, false};
+        std::vector<tal::Entry> row(width);
 
+        if (apart) title.marks.push_back(tal::Mark{titled.size() + 1, title.text.size(), "original", {}});
+
+        row[0] = tal::Entry{fit_said(share), "fit", {}, tal::Elide::end, false};
+        row[1] = title;
+        row[2] = tal::Entry{year_of(one), {}, {}, tal::Elide::end, false};
+
+        if (series_only) row[3].text = one.episodes ? std::to_string(*one.episodes) : std::string{"—"};
+        else row[3].text = one.runtime ? said::search::minutes(std::to_string(one.runtime->count())) : std::string{"—"};
+
+        if (!series_only) row[4].text = series ? said::search::form_series() : said::search::form_film();
+
+        row[width - 1].text = letters_of(one);
         lines_.push_back(Line{at});
-        made.push_back({fit_said(share), mark + one.title + original, year_of(one), runtime, form, source_named(one.source)});
+        made.push_back(std::move(row));
 
         const auto held = telecasts_.find(at);
 
@@ -470,24 +659,38 @@ void SearchForm::laid() {
 
         for (const int season : seasons) {
             const bool season_open = seasons_.contains({at, season});
-            const auto many = std::count_if(episodes.begin(), episodes.end(), [season](const Telecast& each) { return each.season == season; });
+            const auto many = std::count_if(episodes.begin(), episodes.end(), [season](const Telecast& each) { return each.season == season && each.number > 0; });
+            const bool unlisted = std::any_of(episodes.begin(), episodes.end(), [season](const Telecast& each) { return each.season == season && each.number == 0; });
+            std::vector<tal::Entry> season_row(width);
 
+            season_row[1].text = "    " + std::string{season_open ? "▾ " : "▸ "} + said::search::season(std::to_string(season));
+            season_row[3].text = unlisted ? said::search::episodes_unknown() : said::search::episodes(std::to_string(many));
             lines_.push_back(Line{at, season});
-            made.push_back({std::string{}, "    " + std::string{season_open ? "▾ " : "▸ "} + said::search::season(std::to_string(season)), std::string{},
-                            said::search::episodes(std::to_string(many)), std::string{}, std::string{}});
+            made.push_back(std::move(season_row));
 
             if (!season_open) continue;
 
             for (std::size_t number = 0; number < episodes.size(); ++number) {
                 const Telecast& each = episodes[number];
 
-                if (each.season != season) continue;
+                if (each.season != season || each.number == 0) continue;
 
                 const bool named = known_.name.season == each.season && known_.name.episode == each.number;
+                std::vector<tal::Entry> episode_row(width);
+                tal::Entry& said = episode_row[1];
+
+                said.text = "        " + std::to_string(each.number) + "  " + each.title;
+                said.spans = true;
+                said.elide = tal::Elide::end;
+
+                if (named) {
+                    said.text += "  ";
+                    said.marks.push_back(tal::Mark{said.text.size(), said.text.size() + said::search::from_name().size(), "named", {}});
+                    said.text += said::search::from_name();
+                }
 
                 lines_.push_back(Line{at, season, number});
-                made.push_back({std::string{}, "        " + std::to_string(each.number) + "  " + each.title + (named ? "  " + said::search::from_name() : std::string{}),
-                                std::string{}, std::string{}, std::string{}, std::string{}});
+                made.push_back(std::move(episode_row));
             }
         }
     }
@@ -569,7 +772,7 @@ tal::Task<void> SearchForm::telecasts_asked(std::size_t candidate) {
     std::optional<std::size_t> named;
 
     for (std::size_t at = 0; at < got.size(); ++at)
-        if (known_.name.season == got[at].season && known_.name.episode == got[at].number) named = at;
+        if (got[at].number > 0 && known_.name.season == got[at].season && known_.name.episode == got[at].number) named = at;
 
     if (named) seasons_.insert({candidate, got[*named].season});
 
@@ -582,31 +785,69 @@ tal::Task<void> SearchForm::telecasts_asked(std::size_t candidate) {
         if (lines_[at].candidate == candidate && (named ? lines_[at].episode == named : !lines_[at].season)) results_->current = at;
 }
 
-// Found nothing (`empty`): the window says so, with the ways on; else neither shows.
+// Found nothing (`empty`) or not: the middle of the window says so, or shows the results and the
+// details; the foot holds "Search again", "Type it…" (the default) and "Leave unrecognized", or
+// "Choose" (the default), "Choose and next" and "Cancel" with "Alt+R Type it…" faint at the right,
+// which a click runs. The focus leaves the results before they go.
 void SearchForm::answered(bool empty) {
-    while (!ways_->children().empty()) retired_.push_back(ways_->children().remove(*ways_->children().begin()));
+    if (empty == empty_shown_ && !foot_->children().empty()) return;
 
-    empty_->text = empty ? said::search::none() + "\n" + said::search::none_hint() : std::string{};
+    empty_shown_ = empty;
 
-    if (!empty) return;
+    if (empty && results_->states().has(tal::State::focus)) title_->focus();
 
-    (void)ways_->children().add<tal::Button>(again_);
-    (void)ways_->children().add<tal::Button>(manual_);
-    (void)ways_->children().add<tal::Button>(leave_);
+    retired(*middle_);
+    (void)middle_->children().insert(0, empty ? nothing_ : sides_);
+    retired(*foot_);
+    footing_ = tal::Hooks{};
+
+    if (empty) {
+        (void)foot_->children().add<tal::Button>(again_);
+        foot_->children().add<tal::Button>(manual_).add_class("default");
+        (void)foot_->children().add<tal::Button>(leave_);
+
+        return;
+    }
+
+    foot_->children().add<tal::Button>(pick_).add_class("default");
+    (void)foot_->children().add<tal::Button>(pick_next_);
+    (void)foot_->children().add<tal::Button>(cancel_);
+    foot_->children().add<tal::Label>().share(tal::Share{1, 0});
+
+    tal::Label& typing = foot_->children().add<tal::Label>(tal::to_string(*manual_->key()) + " " + said::search::manual());
+
+    typing.add_class("hint");
+    footing_.add(typing.on<tal::MouseEvent>([this](tal::MouseEvent& what) {
+        if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
+
+        what.take();
+        manual_->run();
+    }));
 }
 
-// The details of the result under the cursor: its title and year, what the sources say of it in
-// detail (once asked, `detailed`), what speaks for it and the name it gives; nothing without one.
+// Takes the children of `holder` away, kept until the window is laid out again (a button may be
+// taking the click that took it away).
+void SearchForm::retired(tal::Node& holder) {
+    while (!holder.children().empty()) retired_.push_back(holder.children().remove(*holder.children().begin()));
+}
+
+// The details of the result under the cursor: its poster, its title and year (with the code of an
+// episode), its original title faint or the episode's title, who directed it and its genres faint
+// (once asked, `detailed`), three lines of what it is about, what speaks for it a line each (✓ for
+// what fits, ✗ for what does not, · for the rest) and the name it gives, and for a series or a
+// season how → and ← go; nothing without one. The keys go out anew (`told`).
 void SearchForm::pointed() {
     const std::size_t row = *results_->current;
 
     if (row >= lines_.size()) {
-        heading_->text = std::string{};
-        about_->text = std::string{};
-        evidence_->text = std::string{};
-        target_->text = std::string{};
+        for (tal::Label* one : {heading_, facts_, about_, evidence_, target_, turning_}) {
+            one->text = std::string{};
+            one->marks = std::vector<tal::Mark>{};
+        }
+
         picture_->clear();
         showing_.clear();
+        told();
 
         return;
     }
@@ -614,32 +855,87 @@ void SearchForm::pointed() {
     const std::size_t at = lines_[row].candidate;
     const Candidate& one = found_.candidates[at];
     const Judged& judged = found_.judged;
-    const std::string original = one.original.empty() || one.original == one.title ? std::string{} : "\n" + one.original;
     const Telecast* episode = nullptr;
 
     if (lines_[row].episode)
         if (const auto held = telecasts_.find(at); held != telecasts_.end() && held->second) episode = &held->second->at(*lines_[row].episode);
 
-    heading_->text = one.title + " (" + year_of(one) + ")" + original + (episode == nullptr ? std::string{} : "\n" + said::search::episode(episode_code(*episode), episode->title));
+    heading_->text = one.title + " (" + year_of(one) + ")" + (episode == nullptr ? std::string{} : " · " + episode_code(*episode));
+
+    std::string facts;
+    std::vector<tal::Mark> faint;
+    const auto line = [&facts, &faint](const std::string& said, bool dim) {
+        if (said.empty()) return;
+
+        if (!facts.empty()) facts += "\n";
+
+        if (dim) faint.push_back(tal::Mark{facts.size(), facts.size() + said.size(), "faint", {}});
+
+        facts += said;
+    };
+
+    if (episode != nullptr) line(episode->title, false);
+    else if (!one.original.empty() && one.original != one.title) line(one.original, true);
 
     std::string about;
 
     if (const auto held = details_.find(at); held != details_.end() && held->second) {
         const Details& told = *held->second;
+        std::string genres;
 
-        if (!told.directors.empty()) about += said::search::directed(joined(told.directors)) + "\n";
+        for (const std::string& genre : told.genres) genres += (genres.empty() ? "" : " · ") + genre;
 
-        if (!told.genres.empty()) about += joined(told.genres) + "\n";
+        if (!told.directors.empty()) line(said::search::directed(joined(told.directors)), false);
 
-        about += told.plot;
+        line(genres, true);
+        about = told.plot;
     }
 
+    facts_->text = facts;
+    facts_->marks = faint;
     about_->text = about;
 
     const std::string why = at < judged.weighings.size() ? evidence_said(clues_now(), one, judged.weighings[at]) : std::string{};
+    std::string evidence;
+    std::vector<tal::Mark> signs;
 
-    evidence_->text = why.empty() ? std::string{} : said::search::evidence() + "\n" + lined(why);
-    target_->text = renaming_ ? said::search::target(chosen(at, episode).target) : std::string{};
+    if (!why.empty()) {
+        evidence = said::search::evidence();
+        signs.push_back(tal::Mark{0, evidence.size(), "faint", {}});
+
+        for (std::size_t from = 0; from <= why.size();) {
+            const std::size_t upto = std::min(why.find(" · ", from), why.size());
+            std::string part = why.substr(from, upto - from);
+            std::string sign = "·";
+            std::string look = "faint";
+
+            for (const auto& [said, glyph, kind] : {std::tuple{std::string{" ✔"}, std::string{"✓"}, std::string{"ok"}}, std::tuple{std::string{" ✘"}, std::string{"✗"}, std::string{"bad"}}})
+                if (part.ends_with(said)) {
+                    part.resize(part.size() - said.size());
+                    sign = glyph;
+                    look = kind;
+                }
+
+            evidence += "\n";
+            signs.push_back(tal::Mark{evidence.size(), evidence.size() + sign.size(), look, {}});
+            evidence += sign + " " + part;
+            from = upto + 3;
+        }
+    }
+
+    evidence_->text = evidence;
+    evidence_->marks = signs;
+
+    if (renaming_) {
+        const std::string label = said::search::target();
+
+        target_->text = label + " " + chosen(at, episode).target;
+        target_->marks = std::vector<tal::Mark>{tal::Mark{0, label.size(), "faint", {}}};
+    } else {
+        target_->text = std::string{};
+    }
+
+    turning_->text = one.form == twa::Form::series && !lines_[row].episode ? said::search::turning() : std::string{};
 
     if (one.thumbnail != showing_) {
         showing_ = one.thumbnail;
@@ -656,6 +952,26 @@ void SearchForm::pointed() {
     }
 
     detailed();
+    told();
+}
+
+// Tells the keys the window takes now (`KeysTold`), when they changed and the window is shown:
+// found nothing, how to search again or name it by hand; on a series or a season, how → and ← go
+// as well; else how to choose.
+void SearchForm::told() {
+    if (document() == nullptr) return;
+
+    const std::size_t row = *results_->current;
+    const bool turning = row < lines_.size() && !lines_[row].episode && found_.candidates[lines_[row].candidate].form == twa::Form::series;
+    const std::string said = empty_shown_ ? said::search::keys_none() : turning ? said::search::keys_series() : said::search::keys();
+
+    if (said == keys_) return;
+
+    keys_ = said;
+
+    KeysTold made{keys_};
+
+    notified(made);
 }
 
 // The details of the result under the cursor are asked once the cursor rests on it, unless they

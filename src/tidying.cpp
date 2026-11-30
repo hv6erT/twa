@@ -1144,18 +1144,20 @@ tal::Task<void> TidyView::thumbnail_fetched(std::string address) {
     if (address == showing_) picture_->hold(std::move(picture));
 }
 
-// The window asking the title and year of `name` (in the class "titling"), a field and a note of
-// what it wants; Enter or "OK" tells `TitleGiven` with the text, which may be refused
-// (`refused`), the window staying open.
-TitleForm::TitleForm(std::string name) : Form(said::tidy::ask(name)), name_(std::move(name)) {
+// The window asking the title and year of `name` (in the class "titling"), a field holding `typed`
+// and a note of what it wants; Enter or "OK" tells `TitleGiven` with the text, which may be
+// refused (`refused`), the window staying open. Opened over the search (`returning`), it goes
+// back to it in place of cancelling.
+TitleForm::TitleForm(std::string name, std::string typed, bool returning) : Form(said::tidy::ask(name)), name_(std::move(name)) {
     add_class("titling");
 
     field_ = &body().children().add<tal::Row>().children().add<tal::Field>();
     field_->share(tal::Share{1, 40});
+    field_->text = std::move(typed);
     note_ = &body().children().add<tal::Label>(said::tidy::example());
     note_->add_class("hint");
     go_ = std::make_shared<tal::Action>(said::tidy::set(), std::nullopt, tal::Key{tal::Code::enter});
-    cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
+    cancel_ = std::make_shared<tal::Action>(returning ? said::tidy::back() : said::forms::cancel());
     answer(go_);
     answer(cancel_);
 

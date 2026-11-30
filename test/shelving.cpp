@@ -415,3 +415,32 @@ TRIAL("Shelving: a source silent beside one answering is not silence") {
     SAME(heat.consulted->silent, std::vector<std::string>{"wikidata"});
     OUGHT(!card->recognition()->silent());
 }
+
+// An item named by a source that is certain of it takes the title the disk has as the source
+// spells it when the two differ only in the case of their letters, whichever of the source's
+// titles it is (the original or another one) and the main title alone when the disk has only
+// that; marks the disk has and the source leaves out stay.
+TRIAL("Shelving: the title the disk has, spelled as the source spells it") {
+    const auto named_by = [](const std::string& disk, const twa::Candidate& one) {
+        twa::Recognized known;
+
+        known.now = disk + " (1995).mkv";
+        known.name = twa::named(Path{known.now}, 2026);
+
+        twa::Consulted said;
+
+        said.candidates = {one};
+        said.judged = twa::judged(known.clues(), said.candidates, 2026);
+
+        return twa::settled(known, said, twa::Server::jellyfin);
+    };
+    const twa::Candidate heat{"tmdb", "949", twa::Form::film, "Heat", "Heat", {"Goraczka", "Gorączka Miasta"}, {1995}};
+    const twa::Candidate alien{"tmdb", "348", twa::Form::film, "Alien: Ósmy pasażer Nostromo", {}, {}, {1995}};
+    const twa::Candidate french{"tmdb", "348", twa::Form::film, "Alien : le huitième passager", {}, {}, {1995}};
+
+    SAME(named_by("heat", heat).target, std::string{"Heat (1995)/Heat (1995).mkv"});
+    SAME(named_by("gorączka miasta", heat).name.title, std::string{"Gorączka Miasta"});
+    SAME(named_by("Gorączka", heat).name.title, std::string{"Gorączka"});
+    SAME(named_by("alien", alien).name.title, std::string{"Alien"});
+    SAME(named_by("alien", french).name.title, std::string{"Alien"});
+}

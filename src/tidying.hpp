@@ -268,7 +268,7 @@ struct TitleGiven : tal::Event {
 
 class TitleForm : public tal::Form {
 public:
-    explicit TitleForm(std::string name);
+    explicit TitleForm(std::string name, std::string typed = {}, bool returning = false);
 
     [[nodiscard]] tal::Field& field() const { return *field_; }
 

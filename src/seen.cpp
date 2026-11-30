@@ -119,6 +119,10 @@ tal::json::Value recognized_saved(const Recognized& one) {
     put_some(name, "episode", one.name.episode);
     put_text(name, "episode_title", one.name.episode_title);
     put_some(name, "part", one.name.part);
+    put_text(name, "tail", one.name.tail);
+
+    if (one.name.dated) name.put("dated", true);
+
     made.put("name", std::move(name));
     put_text(made, "now", one.now);
     put_text(made, "target", one.target);
@@ -188,6 +192,8 @@ std::optional<Recognized> recognized_read(const tal::json::Value& record) {
     made.name.episode = small_at(*name, "episode");
     made.name.episode_title = text_at(*name, "episode_title");
     made.name.part = small_at(*name, "part");
+    made.name.tail = text_at(*name, "tail");
+    made.name.dated = yes_at(*name, "dated");
     made.now = text_at(record, "now");
     made.target = text_at(record, "target");
     made.length = text_at(record, "length");

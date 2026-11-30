@@ -382,6 +382,14 @@ TRIAL("Asking: the same film of two sources counts once") {
     SAME(both.years, (std::vector<int>{1995, 1996}));
     SAME(both.runtime, std::optional<std::chrono::minutes>{170min});
     OUGHT(both.others.empty());
+    SAME(both.also_at, std::vector<std::string>{"wikidata"});
+
+    Candidate third = film_of("anilist", "7", "Heat", {1995});
+
+    third.also_at = {"wikidata", "tvmaze"};
+
+    SAME(twa::merged(both, third).also_at, (std::vector<std::string>{"wikidata", "anilist", "tvmaze"}));
+    SAME(twa::merged(both, both).also_at, std::vector<std::string>{"wikidata"});
 }
 
 // The sources asked in their order: the first certain, the rest not asked; the first silent (no

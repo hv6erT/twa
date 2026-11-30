@@ -254,10 +254,10 @@ void LibraryDesk::searching(const std::string& item) {
 // The window that searches the sources for the item `item` of the tidying `card`, what they said
 // of it already shown at once: the result chosen names the item (`TidyCard::identify`), and with
 // "Choose and next" the window opens for the next item still to be decided or unrecognized, once
-// this one closed (`searched_next`); "Type it…" closes it and asks for the title by hand
-// (`titling`). An album is searched for as an album (`album_searched`, of the sources of music the
-// screen gives, `consult`); without a source, or for the albums of an artist, the title is asked
-// by hand at once.
+// this one closed (`searched_next`); "Type it…" asks for the title by hand over it, from what is
+// typed in it (`titling`). An album is searched for as an album (`album_searched`, of the sources
+// of music the screen gives, `consult`); without a source, or for the albums of an artist, the
+// title is asked by hand at once.
 void LibraryDesk::searched(TidyCard& card, const std::string& item) {
     const auto found = std::find_if(card.items().begin(), card.items().end(), [&item](const TidyCard::Item& one) { return one.name == item; });
 
@@ -292,11 +292,7 @@ void LibraryDesk::searched(TidyCard& card, const std::string& item) {
 
         if (const std::optional<std::string> next = one->next_open(item)) works_.run(searched_next(asking, *next));
     }));
-    hooks_.add(form->on<ManualAsked>([this, held, item](ManualAsked&) {
-        if (const std::shared_ptr<SearchForm> window = held.lock()) window->close();
-
-        titling(item);
-    }));
+    hooks_.add(form->on<ManualAsked>([this, held, item](ManualAsked& what) { titling(item, what.typed, held); }));
 
     if (shown(form)) form->focused();
 }
@@ -342,13 +338,14 @@ tal::Task<void> LibraryDesk::searched_next(std::weak_ptr<TidyCard> card, std::st
 }
 
 // A title asked for the item `item` of the tidying in the active pane: the window of its title
-// and year, which sets it there, or says that it wants a year and stays (an album wants none:
-// "Artist - Album", the year when it is known).
-void LibraryDesk::titling(const std::string& item) {
-    auto form = std::make_shared<TitleForm>(item);
+// and year, holding `typed`, which sets it there, or says that it wants a year and stays (an album
+// wants none: "Artist - Album", the year when it is known). Asked over the window `over` (the
+// search), it goes back to it in place of cancelling, and setting the title closes that too.
+void LibraryDesk::titling(const std::string& item, std::string typed, std::weak_ptr<tal::Window> over) {
+    auto form = std::make_shared<TitleForm>(item, std::move(typed), !over.expired());
     const std::weak_ptr<TitleForm> held = form;
 
-    hooks_.add(form->on<TitleGiven>([this, held](TitleGiven& what) {
+    hooks_.add(form->on<TitleGiven>([this, held, over](TitleGiven& what) {
         const std::shared_ptr<TitleForm> window = held.lock();
         Pane* pane = workspace_.active();
         auto* card = pane != nullptr ? dynamic_cast<TidyCard*>(pane->card()) : nullptr;
@@ -364,6 +361,9 @@ void LibraryDesk::titling(const std::string& item) {
         }
 
         window->close();
+
+        if (const std::shared_ptr<tal::Window> searching = over.lock()) searching->close();
+
         card->name(window->name(), what.text);
     }));
 

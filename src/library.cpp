@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <regex>
 #include <system_error>
+#include <vector>
 
 #include "tal/bytes.hpp"
 #include "tal/json.hpp"
@@ -15,6 +16,7 @@
 
 #include "evidence.hpp"
 #include "said.hpp"
+#include "tables.hpp"
 
 namespace twa {
 
@@ -65,6 +67,60 @@ std::optional<int> number_of(std::string_view text) {
     const auto [end, fault] = std::from_chars(text.data(), text.data() + text.size(), made);
 
     return fault == std::errc{} && end == text.data() + text.size() ? std::optional<int>{made} : std::nullopt;
+}
+
+// The phrases the services add to the names of the recordings they give, from the table of tails
+// (`tables::tails`), read once.
+const std::vector<std::string>& tail_phrases() {
+    static const std::vector<std::string> made = [] {
+        std::vector<std::string> phrases;
+        const tal::json::Value table = tal::json::parsed(tables::tails);
+
+        if (const tal::json::Value* tails = table.find("tails"); tails != nullptr && tails->kind() == tal::json::Kind::array)
+            for (std::size_t at = 0; at < tails->size(); ++at)
+                if (const tal::json::Value* phrase = tails->at(at).find("phrase"); phrase != nullptr && phrase->kind() == tal::json::Kind::string && !phrase->string().empty())
+                    phrases.push_back(phrase->string());
+
+        return phrases;
+    }();
+
+    return made;
+}
+
+// `stem` without what a service adds to the name of a recording: the tail with its phrase (one of
+// `tail_phrases`, cut from the last " - " before it, else from the phrase, to the phrase's end),
+// kept in `into.tail`, and the date of the recording at the end, with its time ("_2026-11-26",
+// "_2026-11-26_18-56-24"), `into.dated` saying so; what stands after the tail stays.
+std::string untailed(std::string stem, Named& into) {
+    for (const std::string& phrase : tail_phrases()) {
+        const std::size_t at = stem.find(phrase);
+
+        if (at == std::string::npos) continue;
+
+        const std::size_t dash = at == 0 ? std::string::npos : stem.rfind(" - ", at - 1);
+        const std::size_t from = dash == std::string::npos ? at : dash;
+        const std::size_t begins = dash == std::string::npos ? at : dash + 3;
+        const std::size_t upto = at + phrase.size();
+
+        into.tail = trimmed(std::string_view{stem}.substr(begins, upto - begins));
+        stem = stem.substr(0, from) + stem.substr(upto);
+
+        break;
+    }
+
+    static const std::regex stamped{R"((?:^|[\s._-])\d{4}-\d{2}-\d{2}(?:[\s._T-]\d{2}[-:.]\d{2}(?:[-:.]\d{2})?)?$)"};
+    std::smatch found;
+
+    if (std::regex_search(stem, found, stamped)) {
+        stem = found.prefix().str();
+        into.dated = true;
+    }
+
+    if (into.tail.empty() && !into.dated) return stem;
+
+    while (!stem.empty() && std::string_view{" ._-"}.find(stem.back()) != std::string_view::npos) stem.pop_back();
+
+    return stem;
 }
 
 // `stem` read as a name of a release in the year `now`: its dots and underscores as spaces when it
@@ -373,9 +429,10 @@ Holding guessed(const Census& census) { return census.sounds > census.videos ? H
 // name of the file, or from its folder where the file's own name has no year; an episode ("S01E05",
 // "1x05") with the title after " - " as the episode's, the series from the folder above "Season 01"
 // or from its own folder. A part at the end after a dash, a dot or an underscore ("- part1",
-// ".cd2") is kept apart.
+// ".cd2") is kept apart; what a service adds to the name of its recording goes first (`untailed`).
 Named named(const tal::Path& file, int now) {
-    std::string stem{file.stem()};
+    Named cut;
+    std::string stem = untailed(std::string{file.stem()}, cut);
     std::optional<int> part;
     std::smatch found;
     static const std::regex parted{R"((?:\s*-\s*|[._])(?:part|pt|cd|disc|disk)[\s._-]?(\d{1,2})$)", std::regex::icase};
@@ -403,6 +460,8 @@ Named named(const tal::Path& file, int now) {
         made.episode = number_of(found.str(lettered ? 2 : 4));
         made.episode_title = dash == std::string::npos ? std::string{} : trimmed(std::string_view{after}.substr(dash + 3));
         made.part = part;
+        made.tail = cut.tail;
+        made.dated = cut.dated;
 
         return made;
     }
@@ -416,6 +475,8 @@ Named named(const tal::Path& file, int now) {
     }
 
     made.part = part;
+    made.tail = cut.tail;
+    made.dated = cut.dated;
 
     return made;
 }

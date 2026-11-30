@@ -196,7 +196,7 @@ TRIAL("Searching: what the sources said shown at once, a result chosen") {
 
     waited(desk, scene, 400ms);
 
-    OUGHT(form->about().text->find("Michael Mann") != std::string::npos);
+    OUGHT(form->facts().text->find("Michael Mann") != std::string::npos);
     OUGHT(form->about().text->find("A thief and a detective.") != std::string::npos);
     OUGHT(scene.where(twa::said::search::directed("Michael Mann")).has_value());
 
@@ -549,4 +549,366 @@ TRIAL("Searching: what is typed while the sources are asked, asked after") {
 
     SAME(form->found().candidates.front().id, std::string{"4780"});
     OUGHT(form->about().text->find("Michael Mann") == std::string::npos);
+}
+
+namespace {
+
+// The button of the window `form` that runs an action said `said`, or none.
+const tal::Button* button_said(const tal::Node& form, const std::string& said) {
+    for (const tal::Node& one : form.children()) {
+        if (const auto* button = dynamic_cast<const tal::Button*>(&one); button != nullptr && button->action().text() == said) return button;
+
+        if (const tal::Button* inside = button_said(one, said)) return inside;
+    }
+
+    return nullptr;
+}
+
+}
+
+// A recording of a service: the window shows its title without the tail and the date, and says
+// so; the chip of films lit, the year empty with its hint; the line of the sources with how many
+// results each gave; the results with the original title apart and their sources by letter, the
+// columns of films; the details of the one under the cursor (its director, its genres faint,
+// three lines of what it is about and that the rest is in the card, what speaks for it a line
+// each, the name it gives); "Choose" the default at the foot. The keys of the window stand at the
+// foot of the screen while it is open, the commands again once it closed.
+TRIAL("Searching: the window as its design, its keys at the foot of the screen") {
+    Desk desk;
+    Scene scene{{.screen = {160, 44}}};
+    const std::string recording = "Obsesja - filmy fabularne, Oglądaj na TVP VOD_2026-11-26_18-56-24.mp4";
+
+    desk.folder("/Filmy");
+    desk.file("/Filmy/" + recording, "o");
+    shelved(desk);
+    desk.web->script.insert(desk.web->script.begin(),
+                            {{"/search/movie?include_adult=false&query=Obsesja", 200,
+                              R"({"results": [{"id": 4780, "title": "Obsesja", "original_title": "Obsession", "release_date": "1976-08-01"}]})"},
+                             {"/movie/4780?append_to_response=credits", 200,
+                              R"({"id": 4780, "title": "Obsesja", "overview": "Biznesmen traci żonę i córkę w nieudanym okupie, a po latach spotyka we Florencji kobietę łudząco podobną do zmarłej żony; zaczyna się gra, w której nikt nie jest tym, za kogo się podaje, i która kończy się dopiero na lotnisku.", "genres": [{"name": "Thriller"}, {"name": "Dramat"}], "credits": {"crew": [{"job": "Director", "name": "Brian De Palma"}]}})"},
+                             {"/movie/4780?", 200, R"({"runtime": 98})"}});
+
+    Shown shown{desk, scene};
+    SearchForm* form = shown.opened(desk, scene, recording);
+
+    OUGHT(form != nullptr);
+
+    if (form == nullptr) return;
+
+    UNTIL(desk.loop, !form->searching());
+    waited(desk, scene, 400ms);
+
+    SAME(*form->title().text, std::string{"Obsesja"});
+    OUGHT(form->clues().text->find(twa::said::search::without_both("filmy fabularne, Oglądaj na TVP VOD")) != std::string::npos);
+    SAME(*form->year().hint, std::string{"—"});
+    OUGHT(form->chips()[0]->has_class("lit"));
+    OUGHT(!form->chips()[1]->has_class("lit"));
+    OUGHT(form->sources().text->starts_with(twa::said::search::answered(twa::said::sources::tmdb(), "1")));
+    SAME(form->sources().marks->front().part, std::string{"ok"});
+    SAME(form->heard().front(), SearchForm::Heard::answered);
+    SAME(form->results().columns->size(), std::size_t{6});
+    SAME(form->results().columns->back().title, twa::said::search::column_source());
+
+    const tal::Entry title = form->results().model().entry(0, 1);
+
+    SAME(title.text, std::string{"  Obsesja Obsession"});
+    SAME(title.marks.size(), std::size_t{1});
+    SAME(title.marks.front().part, std::string{"original"});
+    SAME(form->results().model().entry(0, 5).text, std::string{"T"});
+    SAME(*form->heading().text, std::string{"Obsesja (1976)"});
+    OUGHT(form->facts().text->find("Brian De Palma") != std::string::npos);
+    OUGHT(std::any_of(form->facts().marks->begin(), form->facts().marks->end(), [](const tal::Mark& one) { return one.part == "faint"; }));
+    SAME(*form->about().most_lines, 3);
+    SAME(*form->more().text, twa::said::search::more());
+    OUGHT(form->evidence().text->starts_with(twa::said::search::evidence() + "\n"));
+    OUGHT(std::any_of(form->evidence().marks->begin(), form->evidence().marks->end(), [](const tal::Mark& one) { return one.part == "ok"; }));
+    OUGHT(form->target().text->starts_with(twa::said::search::target() + " Obsesja (1976)/Obsesja (1976).mp4"));
+    SAME(form->target().marks->front().part, std::string{"faint"});
+    OUGHT(scene.where("Obsesja (1976)/Obsesja (1976).mp4").has_value());
+    OUGHT(form->year().area().size.wide >= 8);
+
+    const tal::Button* pick = button_said(*form, twa::said::search::pick());
+
+    OUGHT(pick != nullptr && pick->has_class("default"));
+    SAME(form->keys(), twa::said::search::keys());
+    OUGHT(scene.row(43).starts_with(twa::said::search::keys().substr(0, 20)));
+    OUGHT(!scene.where(twa::said::commands::palette()).has_value());
+
+    scene.click(*form->chips()[1]);
+    UNTIL(desk.loop, !form->searching());
+    scene.wait(0ms);
+
+    SAME(form->seeking(), twa::Seeking::series);
+    OUGHT(form->chips()[1]->has_class("lit"));
+
+    scene.press(Key{tal::Code::escape});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(scene.where(twa::said::commands::palette()).has_value());
+}
+
+// Found nothing: the middle of the window says so with no results, the foot holds "Search again",
+// "Type it…" (the default) and "Leave unrecognized", and the keys say how to search again. Alt+R
+// asks for the title over the window, from what is typed in it; "Back to the search" goes back to
+// it, and the title set there names the item by hand and closes both.
+TRIAL("Searching: nothing found, the title typed by hand over the window") {
+    Desk desk;
+    Scene scene{{.screen = {160, 44}}};
+
+    shelved(desk);
+
+    Shown shown{desk, scene};
+    SearchForm* form = shown.opened(desk, scene, "Obsesja.mkv");
+
+    OUGHT(form != nullptr);
+
+    if (form == nullptr) return;
+
+    OUGHT(form->empty());
+    OUGHT(scene.where(twa::said::search::none()).has_value());
+    OUGHT(scene.where(twa::said::search::none())->x > form->area().at.x + 20);
+    OUGHT(!scene.where(twa::said::search::column_title()).has_value());
+    OUGHT(button_said(*form, twa::said::search::again()) != nullptr);
+    OUGHT(button_said(*form, twa::said::search::leave()) != nullptr);
+    OUGHT(button_said(*form, twa::said::search::manual())->has_class("default"));
+    OUGHT(button_said(*form, twa::said::search::pick()) == nullptr);
+    SAME(form->keys(), twa::said::search::keys_none());
+
+    scene.press(*Key::from_string("Alt+R"));
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    auto* titling = dynamic_cast<twa::TitleForm*>(shown.layers->top());
+
+    OUGHT(titling != nullptr);
+
+    if (titling == nullptr) return;
+
+    SAME(*titling->field().text, std::string{"Obsesja"});
+    OUGHT(scene.where(twa::said::tidy::back()).has_value());
+
+    scene.click(*scene.where(twa::said::tidy::back()));
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(shown.layers->top() == form);
+
+    scene.press(*Key::from_string("Alt+R"));
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+    titling = dynamic_cast<twa::TitleForm*>(shown.layers->top());
+
+    OUGHT(titling != nullptr);
+
+    if (titling == nullptr) return;
+
+    SAME(*titling->field().text, std::string{"Obsesja"});
+
+    scene.press(Key{tal::Code::escape});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(shown.layers->top() == form);
+
+    form->year().text = std::string{"1976"};
+    scene.press(*Key::from_string("Alt+R"));
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+    titling = dynamic_cast<twa::TitleForm*>(shown.layers->top());
+
+    OUGHT(titling != nullptr);
+
+    if (titling == nullptr) return;
+
+    SAME(*titling->field().text, std::string{"Obsesja (1976)"});
+
+    scene.press(Key{tal::Code::enter});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(shown.item("Obsesja.mkv").manual);
+    SAME(shown.item("Obsesja.mkv").known.target, std::string{"Obsesja (1976)/Obsesja (1976).mkv"});
+}
+
+// Series sought: the count of episodes in place of the runtime and no kind; an episode across its
+// row with the mark of the name; a season the source does not give says its episodes are unknown,
+// and is asked again the next time, the seasons that came kept; the name chosen is spelled as the
+// source spells it, though the file has it in small letters; on the series, how → and ← go.
+TRIAL("Searching: a series counted in episodes, a season the source did not give") {
+    Desk desk;
+    Scene scene{{.screen = {160, 44}}};
+
+    desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+    desk.web->script = {
+        {"/search/tv?include_adult=false&query=breaking", 200, R"({"results": [{"id": 1396, "name": "Breaking Bad", "first_air_date": "2008-01-20"}]})"},
+        {"/tv/1396?append_to_response=alternative_titles", 200, R"({"episode_run_time": [47], "number_of_episodes": 62})"},
+        {"/tv/1396/season/1?", 200, R"({"episodes": [{"episode_number": 1, "name": "Pilot"}, {"episode_number": 2, "name": "Cat's in the Bag..."}]})"},
+        {"/tv/1396/season/2?", 500, "", {}, 1},
+        {"/tv/1396/season/2?", 200, R"({"episodes": [{"episode_number": 1, "name": "Seven Thirty-Seven"}]})"},
+        {"/tv/1396?", 200, R"({"seasons": [{"season_number": 1}, {"season_number": 2}]})"}};
+
+    auto inquiry = std::make_shared<twa::Inquiry>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, std::vector<std::shared_ptr<twa::Source>>{std::make_shared<twa::TmdbSource>()});
+    twa::Recognized known;
+
+    known.standing = Standing::unknown;
+    known.now = "breaking.bad.S01E01.mkv";
+    known.name = twa::named(Path{known.now}, 2026);
+
+    tal::Document document{scene.time()};
+    tal::Layers& layers = document.children().add<tal::Layers>();
+    auto form = std::make_shared<SearchForm>(known.now, known, twa::Server::jellyfin, inquiry);
+
+    (void)layers.open(form);
+    scene.show(document);
+    form->focused();
+    UNTIL(desk.loop, !form->searching());
+    scene.wait(0ms);
+
+    SAME(form->results().columns->size(), std::size_t{5});
+    SAME((*form->results().columns)[3].title, twa::said::search::column_episodes());
+    SAME(form->results().model().entry(0, 3).text, std::string{"62"});
+    SAME(*form->turning().text, twa::said::search::turning());
+    SAME(form->keys(), twa::said::search::keys_series());
+
+    form->results().focus();
+    scene.press(Key{tal::Code::right});
+    UNTIL(desk.loop, form->lines().size() == std::size_t{5});
+    scene.wait(0ms);
+
+    SAME(form->results().model().entry(4, 3).text, twa::said::search::episodes_unknown());
+
+    const tal::Entry episode = form->results().model().entry(2, 1);
+
+    OUGHT(episode.spans);
+    OUGHT(episode.text.find("1  Pilot") != std::string::npos);
+    SAME(episode.marks.size(), std::size_t{1});
+    SAME(episode.marks.front().part, std::string{"named"});
+    SAME(*form->results().current, std::size_t{2});
+    OUGHT(form->target().text->find("Breaking Bad (2008)/Season 01/Breaking Bad S01E01") != std::string::npos);
+    SAME(*form->turning().text, std::string{});
+    SAME(asked(desk, "/tv/1396/season/1?"), std::ptrdiff_t{1});
+
+    auto again = std::make_shared<SearchForm>(known.now, known, twa::Server::jellyfin, inquiry);
+
+    form->close();
+    (void)layers.open(again);
+    scene.wait(0ms);
+    again->focused();
+    UNTIL(desk.loop, !again->searching());
+    again->results().focus();
+    scene.press(Key{tal::Code::right});
+    UNTIL(desk.loop, again->lines().size() == std::size_t{5});
+    scene.wait(0ms);
+
+    SAME(asked(desk, "/tv/1396/season/1?"), std::ptrdiff_t{2});
+    SAME(again->results().model().entry(4, 3).text, twa::said::search::episodes("1"));
+}
+
+// The sources are asked one after another: while one is asked the line says so, and the window
+// shows how many results it gave once it answered.
+TRIAL("Searching: the line of the sources as they answer") {
+    Desk desk;
+    Scene scene{{.screen = {160, 44}}};
+
+    desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+    desk.web->script = {{"/search/movie?include_adult=false&query=Heat", 200,
+                         R"({"results": [{"id": 949, "title": "Heat", "release_date": "1995-12-15"}, {"id": 10652, "title": "Heat", "release_date": "1986-03-14"}]})"},
+                        {"/search/movie?include_adult=false&query=Ronin", 200, R"({"results": [{"id": 8195, "title": "Ronin", "release_date": "1998-09-25"}]})"},
+                        {"/movie/949?", 200, R"({"runtime": 170})"},
+                        {"/movie/10652?", 200, R"({"runtime": 101})"},
+                        {"/movie/8195?", 200, R"({"runtime": 122})"}};
+
+    auto inquiry = std::make_shared<twa::Inquiry>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"},
+                                                  std::vector<std::shared_ptr<twa::Source>>{std::make_shared<twa::TmdbSource>(), std::make_shared<twa::WikidataSource>()});
+    twa::Recognized known;
+
+    known.standing = Standing::unknown;
+    known.now = "Heat.mkv";
+    known.name = twa::named(Path{known.now}, 2026);
+    desk.web->hold();
+
+    tal::Document document{scene.time()};
+    tal::Layers& layers = document.children().add<tal::Layers>();
+    auto form = std::make_shared<SearchForm>(known.now, known, twa::Server::jellyfin, inquiry);
+
+    (void)layers.open(form);
+    scene.show(document);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    SAME(form->heard().front(), SearchForm::Heard::asking);
+    SAME(form->heard().back(), SearchForm::Heard::waiting);
+    OUGHT(form->sources().text->starts_with(twa::said::search::asking(twa::said::sources::tmdb()) + "   "));
+    SAME(form->sources().marks->front().part, std::string{"busy"});
+
+    desk.web->release();
+    UNTIL(desk.loop, !form->searching());
+    scene.wait(0ms);
+
+    SAME(form->heard().front(), SearchForm::Heard::answered);
+    SAME(form->heard().back(), SearchForm::Heard::silent);
+    SAME(*form->sources().text, twa::said::search::answered(twa::said::sources::tmdb(), "2") + "   " + twa::said::search::silent(twa::said::sources::wikidata()));
+    SAME(form->sources().marks->back().part, std::string{"bad"});
+
+    form->title().text = std::string{"Ronin"};
+    form->year().text = std::string{"1998"};
+    form->title().focus();
+    scene.press(Key{tal::Code::enter});
+    UNTIL(desk.loop, !form->searching());
+    scene.wait(0ms);
+
+    SAME(form->found().judged.verdict, twa::Verdict::certain);
+    SAME(form->heard().back(), SearchForm::Heard::waiting);
+    OUGHT(form->sources().text->ends_with(twa::said::search::unasked(twa::said::sources::wikidata())));
+    SAME(form->sources().marks->back().upto, form->sources().text->size());
+
+    form->seek(twa::Seeking::all);
+    UNTIL(desk.loop, !form->searching());
+    scene.wait(0ms);
+
+    SAME(form->heard().front(), SearchForm::Heard::answered);
+}
+
+// What the sources said already shows at once: the sources that answered with how many results
+// each knows, and the results with every source that knows them by letter.
+TRIAL("Searching: what was said before, the sources of each result by letter") {
+    Desk desk;
+    Scene scene{{.screen = {160, 44}}};
+    auto inquiry = std::make_shared<twa::Inquiry>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"},
+                                                  std::vector<std::shared_ptr<twa::Source>>{std::make_shared<twa::TmdbSource>(), std::make_shared<twa::WikidataSource>(),
+                                                                                            std::make_shared<twa::TvmazeSource>()});
+    twa::Recognized known;
+    twa::Consulted said;
+
+    said.candidates = {twa::Candidate{"tmdb", "949", twa::Form::film, "Heat", {}, {}, {1995}, {}, {}, {}, {"wikidata"}},
+                       twa::Candidate{"tvmaze", "12", twa::Form::series, "Heat", {}, {}, {2004}, {}, {}, {}, {}}};
+    said.answered = {"tmdb", "wikidata", "tvmaze"};
+    said.judged = twa::judged(twa::Clues{"Heat", {}, false, {}}, said.candidates, 2026);
+    known.standing = Standing::deciding;
+    known.now = "Heat.mkv";
+    known.name = twa::named(Path{known.now}, 2026);
+    known.consulted = said;
+
+    tal::Document document{scene.time()};
+    tal::Layers& layers = document.children().add<tal::Layers>();
+    auto form = std::make_shared<SearchForm>(known.now, known, twa::Server::jellyfin, inquiry);
+
+    (void)layers.open(form);
+    scene.show(document);
+    scene.wait(0ms);
+
+    SAME(form->searches(), std::size_t{0});
+    SAME(*form->sources().text, twa::said::search::answered(twa::said::sources::tmdb(), "1") + "   " + twa::said::search::answered(twa::said::sources::wikidata(), "1") + "   " +
+                                    twa::said::search::answered(twa::said::sources::tvmaze(), "1"));
+
+    std::vector<std::string> letters;
+
+    for (std::size_t row = 0; row < form->results().model().rows(); ++row) letters.push_back(form->results().model().entry(row, 5).text);
+
+    std::sort(letters.begin(), letters.end());
+
+    SAME(letters, (std::vector<std::string>{"T W", "V"}));
 }
