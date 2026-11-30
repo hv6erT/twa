@@ -326,12 +326,21 @@ std::string frames_said(const tal::meta::Stream& stream) {
     return made;
 }
 
-// What a track adds to its description: its bitrate, its bytes and the flags it has set (on by
-// default, forced, for the hard of hearing, a commentary), each after " · ".
+// What a track adds to its description: its bitrate (with its peak), the mode of its bitrate,
+// whether it is lossless, its delay after the picture when there is one, its bytes and the flags
+// it has set (on by default, forced, for the hard of hearing, a commentary), each after " · ".
 std::string track_said(const tal::meta::Stream& stream) {
     std::string made;
 
     if (stream.bitrate) made += " · " + bitrate_said(*stream.bitrate);
+
+    if (stream.peak_bitrate) made += (stream.bitrate ? " (" : " · (") + said::info::peak(bitrate_said(*stream.peak_bitrate)) + ")";
+
+    if (stream.bitrate_mode) made += " · " + (*stream.bitrate_mode == tal::meta::BitrateMode::constant ? said::info::flow_constant() : said::info::flow_varying());
+
+    if (stream.lossless.value_or(false)) made += " · " + said::info::lossless();
+
+    if (stream.delay && stream.delay->count() != 0) made += " · " + said::info::delay(std::to_string(stream.delay->count()));
 
     if (stream.bytes) made += " · " + tal::text::size(*stream.bytes);
 
@@ -524,6 +533,18 @@ std::vector<Property> media_properties(const std::vector<std::optional<tal::meta
             row(Field::bitrate, said::info::names::bitrate(), each([](const tal::meta::Description& one) {
                 return one.properties.bitrate ? said::info::kilobits(tal::text::number(std::round(*one.properties.bitrate / 1000.0), 0)) : std::string{};
             }));
+            row(Field::bitrate_mode, said::info::names::bitrate_mode(), each([](const tal::meta::Description& one) {
+                if (one.streams.size() != 1 || !one.streams.front().bitrate_mode) return std::string{};
+
+                return *one.streams.front().bitrate_mode == tal::meta::BitrateMode::constant ? said::info::constant() : said::info::varying();
+            }));
+            row(Field::encoder, said::info::names::encoder(), each([](const tal::meta::Description& one) {
+                if (one.streams.size() != 1) return std::string{};
+
+                const tal::meta::Stream& sound = one.streams.front();
+
+                return sound.settings.empty() ? sound.encoder : sound.encoder + " · " + sound.settings;
+            }));
             row(Field::title, said::info::names::title(), each([](const tal::meta::Description& one) { return tagged(one, {"tit2", "title", "©nam"}); }));
             row(Field::artist, said::info::names::artist(), each([](const tal::meta::Description& one) { return tagged(one, {"tpe1", "artist", "©art"}); }));
             row(Field::album, said::info::names::album(), each([](const tal::meta::Description& one) { return tagged(one, {"talb", "album", "©alb"}); }));
@@ -574,6 +595,8 @@ std::vector<Property> media_properties(const std::vector<std::optional<tal::meta
                     if (stream.kind != wanted) continue;
 
                     std::string said_stream = stream.codec;
+
+                    if (wanted == tal::meta::Stream::Kind::audio) said_stream = stream.commercial.empty() ? stream.codec + (stream.profile.empty() ? "" : " " + stream.profile) : stream.commercial;
 
                     if (wanted == tal::meta::Stream::Kind::video) {
                         if (stream.width && stream.height) said_stream += " " + std::to_string(*stream.width) + "×" + std::to_string(*stream.height);

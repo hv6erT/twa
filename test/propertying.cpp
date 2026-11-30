@@ -908,6 +908,73 @@ TRIAL("Info: the rows of a film's container, picture and tracks") {
     OUGHT(twa::matrix_named(2).empty() && twa::primaries_named(2).empty() && twa::transfer_named(2).empty());
 }
 
+// What the frames tell of a film's sounds in their rows: the commercial name in place of the codec
+// (or the codec with its profile), the bitrate with its peak, the mode of the bitrate, lossless,
+// the delay after the picture when there is one; an MP3 by the mode of its bitrate and its encoder
+// with the settings.
+TRIAL("Info: the rows of sounds by their frames, and of an MP3 by its encoder") {
+    using tal::meta::Description;
+    using tal::meta::Stream;
+
+    Description film;
+    Stream atmos{Stream::Kind::audio, "truehd", "eng", "", std::nullopt, std::nullopt, std::nullopt, std::nullopt, 8};
+    Stream master{Stream::Kind::audio, "dts", "pol", "", std::nullopt, std::nullopt, std::nullopt, std::nullopt, 8};
+    Stream small{Stream::Kind::audio, "aac", "eng", "", std::nullopt, std::nullopt, std::nullopt, std::nullopt, 2};
+
+    atmos.commercial = "Dolby TrueHD with Dolby Atmos";
+    atmos.bitrate = 4'612'000;
+    atmos.peak_bitrate = 7'834'000;
+    atmos.bitrate_mode = tal::meta::BitrateMode::variable;
+    atmos.lossless = true;
+    atmos.delay = std::chrono::milliseconds{0};
+    master.commercial = "DTS-HD Master Audio";
+    master.peak_bitrate = 6'000'000;
+    master.lossless = true;
+    master.delay = std::chrono::milliseconds{-5};
+    small.profile = "HE-AAC";
+    small.bitrate_mode = tal::meta::BitrateMode::constant;
+    small.lossless = false;
+    film.type = "video/x-matroska";
+    film.streams = {Stream{Stream::Kind::video, "hevc"}, atmos, master, small};
+
+    const std::vector<Property> rows = twa::media_properties({film}, 1, 1);
+
+    SAME(value_of(rows, Field::audio), "Dolby TrueHD with Dolby Atmos 7.1 · eng · " + twa::said::info::kilobits(tal::text::number(4612, 0)) + " (" +
+                                           twa::said::info::peak(twa::said::info::kilobits(tal::text::number(7834, 0))) + ") · " + twa::said::info::flow_varying() + " · " +
+                                           twa::said::info::lossless() + "; DTS-HD Master Audio 7.1 · pol · (" + twa::said::info::peak(twa::said::info::kilobits(tal::text::number(6000, 0))) +
+                                           ") · " + twa::said::info::lossless() + " · " + twa::said::info::delay("-5") + "; aac HE-AAC " + twa::said::info::stereo() + " · eng · " +
+                                           twa::said::info::flow_constant());
+
+    Description song;
+    Stream lame{Stream::Kind::audio, "mp3"};
+
+    lame.bitrate_mode = tal::meta::BitrateMode::variable;
+    lame.encoder = "LAME3.100";
+    lame.settings = "-V 2 -q 2 -lowpass 19.5";
+    song.type = "audio/mpeg";
+    song.properties = tal::meta::Properties{std::chrono::milliseconds{200000}, 44100, 2, std::nullopt, 190000};
+    song.streams = {lame};
+
+    const std::vector<Property> sounds = twa::media_properties({song}, 1, 1);
+
+    SAME(value_of(sounds, Field::bitrate_mode), twa::said::info::varying());
+    SAME(value_of(sounds, Field::encoder), std::string{"LAME3.100 · -V 2 -q 2 -lowpass 19.5"});
+
+    song.streams.front().settings.clear();
+    song.streams.front().bitrate_mode = tal::meta::BitrateMode::constant;
+
+    const std::vector<Property> plain = twa::media_properties({song}, 1, 1);
+
+    SAME(value_of(plain, Field::bitrate_mode), twa::said::info::constant());
+    SAME(value_of(plain, Field::encoder), std::string{"LAME3.100"});
+
+    song.streams.push_back(Stream{Stream::Kind::audio, "mp3"});
+
+    const std::vector<Property> two = twa::media_properties({song}, 1, 1);
+
+    OUGHT(value_of(two, Field::encoder).empty() && value_of(two, Field::bitrate_mode).empty());
+}
+
 // A photo in the Info shows its fields once read, under the head of its group, which takes no mark;
 // in its row the caption changes, an empty one clears it, the digit of a rating gives it, ← and →
 // turn the photo; each change goes into the journal and Ctrl+Z gives the photo back as it was, its
