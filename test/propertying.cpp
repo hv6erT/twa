@@ -795,6 +795,119 @@ TRIAL("Info: the rows of a photo, a film, a sound and a PDF") {
     SAME(value_of(twa::media_properties({south}, 1, 1), Field::place), twa::said::info::spot(tal::text::number(33.8688, 4), "S", tal::text::number(18.6466, 4), "W"));
 }
 
+// The rows of a film's medium from what the container and the picture say: the container with
+// its version, the programs that wrote it and when, the picture's profile, frames (rate, whether
+// constant, count), aspect, chroma subsampling, HDR (transfer, mastering display, light levels)
+// and colours by the names of H.273; each track with its bitrate, bytes and flags set. An HDR10
+// film from mkvmerge, an SDR one from ffmpeg of a varying rate, and an HLG one graded on a display
+// of its own; the names of the codes of H.273.
+TRIAL("Info: the rows of a film's container, picture and tracks") {
+    using tal::meta::Description;
+    using tal::meta::Stream;
+    using namespace std::chrono;
+
+    Description hdr10;
+    Stream picture{Stream::Kind::video, "hevc", "", "", 3840, 1600, 10, tal::meta::Transfer::pq};
+    const tal::meta::Mastering display{.primaries = {{{0.708, 0.292}, {0.170, 0.797}, {0.131, 0.046}}}, .white = {0.3127, 0.329}, .darkest = 0.0001, .brightest = 1000};
+    const system_clock::time_point written = sys_days{year{2022} / 1 / 12} + hours{8} + minutes{14} + seconds{27};
+
+    picture.profile = "Main 10@L5.1@High";
+    picture.frame_rate = tal::meta::Ratio{24000, 1001};
+    picture.constant_rate = true;
+    picture.frames = 223000;
+    picture.aspect = tal::meta::Ratio{12, 5};
+    picture.chroma = "4:2:0";
+    picture.colour = tal::meta::Colour{.primaries = 9, .transfer = 16, .matrix = 9, .full_range = false, .brightest_content = 1003, .brightest_frame = 241, .mastering = display};
+    picture.bitrate = 47'300'000;
+    picture.bytes = 55'000'000'000;
+    picture.by_default = true;
+
+    Stream atmos{Stream::Kind::audio, "truehd", "eng", "", std::nullopt, std::nullopt, std::nullopt, std::nullopt, 8};
+    Stream lector{Stream::Kind::audio, "ac3", "pol", "", std::nullopt, std::nullopt, std::nullopt, std::nullopt, 6};
+    Stream words{Stream::Kind::subtitle, "srt", "pol"};
+
+    atmos.bitrate = 4'612'000;
+    atmos.by_default = true;
+    lector.bitrate = 640'000;
+    lector.by_default = false;
+    lector.commentary = true;
+    words.by_default = false;
+    words.forced = true;
+    hdr10.type = "video/x-matroska";
+    hdr10.streams = {picture, atmos, lector, words};
+    hdr10.container = tal::meta::Container{.format = "Matroska", .version = "4", .application = "mkvmerge v64.0.0 64-bit",
+                                           .library = "libebml v1.4.2 + libmatroska v1.6.4", .made = written};
+
+    const std::vector<Property> rows = twa::media_properties({hdr10}, 1, 1);
+
+    SAME(value_of(rows, Field::container), twa::said::info::versioned("Matroska", "4"));
+    SAME(value_of(rows, Field::application), std::string{"mkvmerge v64.0.0 64-bit · libebml v1.4.2 + libmatroska v1.6.4"});
+    SAME(value_of(rows, Field::encoded), tal::text::date(written, tal::text::Style::stamp));
+    SAME(value_of(rows, Field::profile), std::string{"Main 10@L5.1@High"});
+    SAME(value_of(rows, Field::frames), twa::said::info::frame_rate_exact(tal::text::number(23.976, 3), "24000/1001") + " · " + twa::said::info::constant() + " · " +
+                                            twa::said::info::frames_count(223000, tal::text::number(223000, 0)));
+    SAME(value_of(rows, Field::aspect), tal::text::number(2.4, 2) + ":1");
+    SAME(value_of(rows, Field::chroma), std::string{"4:2:0"});
+    SAME(value_of(rows, Field::hdr), "PQ · " + twa::said::info::display("BT.2020", tal::text::number(0.0001, 4), tal::text::number(1000, 0)) + " · " +
+                                         twa::said::info::light("1003", "241"));
+    SAME(value_of(rows, Field::colours), "BT.2020 · PQ · BT.2020 NCL · " + twa::said::info::range_limited());
+    SAME(value_of(rows, Field::video), "hevc 3840×1600 · " + twa::said::info::bits("10") + " · HDR10 · " + twa::said::info::megabits(tal::text::number(47.3, 1)) + " · " +
+                                           tal::text::size(55'000'000'000) + " · " + twa::said::info::flags::default_());
+    SAME(value_of(rows, Field::audio), "truehd 7.1 · eng · " + twa::said::info::kilobits(tal::text::number(4612, 0)) + " · " + twa::said::info::flags::default_() +
+                                           "; ac3 5.1 · pol · " + twa::said::info::kilobits(tal::text::number(640, 0)) + " · " + twa::said::info::flags::commentary());
+    SAME(value_of(rows, Field::subtitles), "pol · " + twa::said::info::flags::forced());
+
+    Description sdr;
+    Stream plain{Stream::Kind::video, "h264", "", "", 1920, 1080};
+
+    plain.profile = "High@L4.1";
+    plain.frame_rate = tal::meta::Ratio{25, 1};
+    plain.constant_rate = false;
+    plain.aspect = tal::meta::Ratio{16, 9};
+    plain.colour = tal::meta::Colour{.primaries = 200, .transfer = 2, .matrix = 1, .full_range = true};
+    sdr.type = "video/mp4";
+    sdr.streams = {plain};
+    sdr.container = tal::meta::Container{.format = "MPEG-4", .version = "isom", .application = "Lavf60.3.100"};
+
+    const std::vector<Property> simple = twa::media_properties({sdr}, 1, 1);
+
+    SAME(value_of(simple, Field::container), twa::said::info::versioned("MPEG-4", "isom"));
+    SAME(value_of(simple, Field::application), std::string{"Lavf60.3.100"});
+    OUGHT(value_of(simple, Field::encoded).empty());
+    SAME(value_of(simple, Field::frames), twa::said::info::frame_rate(tal::text::number(25, 0)) + " · " + twa::said::info::varying());
+    SAME(value_of(simple, Field::aspect), std::string{"16:9"});
+    OUGHT(value_of(simple, Field::hdr).empty());
+    OUGHT(value_of(simple, Field::chroma).empty());
+    SAME(value_of(simple, Field::colours), twa::said::info::code("200") + " · BT.709 · " + twa::said::info::range_full());
+    SAME(value_of(simple, Field::video), std::string{"h264 1920×1080"});
+
+    Description hlg;
+    Stream broadcast{Stream::Kind::video, "hevc", "", "", 1920, 1080, 10, tal::meta::Transfer::hlg};
+    const tal::meta::Mastering own{.primaries = {{{0.6, 0.3}, {0.2, 0.7}, {0.1, 0.1}}}, .white = {0.3127, 0.329}, .darkest = 0.005, .brightest = 4000};
+
+    broadcast.colour = tal::meta::Colour{.mastering = own};
+    hlg.type = "video/mp4";
+    hlg.streams = {broadcast};
+    hlg.container = tal::meta::Container{.format = "MPEG-4", .library = "Lavf60.3.100"};
+
+    const std::vector<Property> graded = twa::media_properties({hlg}, 1, 1);
+
+    SAME(value_of(graded, Field::container), std::string{"MPEG-4"});
+    SAME(value_of(graded, Field::application), std::string{"Lavf60.3.100"});
+    SAME(value_of(graded, Field::hdr), "HLG · " + twa::said::info::display_plain(tal::text::number(0.005, 4), tal::text::number(4000, 0)));
+    OUGHT(value_of(graded, Field::colours).empty());
+    OUGHT(value_of(graded, Field::profile).empty());
+
+    SAME(twa::primaries_named(12), std::string{"Display P3"});
+    SAME(twa::primaries_named(1), std::string{"BT.709"});
+    SAME(twa::transfer_named(8), twa::said::info::linear());
+    SAME(twa::transfer_named(18), std::string{"HLG"});
+    SAME(twa::transfer_named(99), twa::said::info::code("99"));
+    SAME(twa::matrix_named(0), std::string{"RGB"});
+    SAME(twa::matrix_named(10), std::string{"BT.2020 CL"});
+    OUGHT(twa::matrix_named(2).empty() && twa::primaries_named(2).empty() && twa::transfer_named(2).empty());
+}
+
 // A photo in the Info shows its fields once read, under the head of its group, which takes no mark;
 // in its row the caption changes, an empty one clears it, the digit of a rating gives it, ← and →
 // turn the photo; each change goes into the journal and Ctrl+Z gives the photo back as it was, its

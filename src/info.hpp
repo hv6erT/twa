@@ -36,7 +36,7 @@ enum class Field {
     group, reading, damaged,
     dimensions, camera, taken, place, orientation, rating, caption, keywords, author, copyright,
     duration, sampling, channels, bitrate, title, artist, album, year, genre, cover,
-    video, audio, subtitles, version, pages, page_size, text_pages, bookmarks, encrypted,
+    video, audio, subtitles, container, application, encoded, profile, frames, aspect, chroma, hdr, colours, version, pages, page_size, text_pages, bookmarks, encrypted,
     item, nfo_title, nfo_original, nfo_year, nfo_director, nfo_genre, nfo_runtime, nfo_plot, nfo_foreign, nfo_fill, nfo_identify,
     identity, companion, poster, season, episode, missing, twin
 };
@@ -56,6 +56,12 @@ struct Property {
 [[nodiscard]] std::vector<Property> media_properties(const std::vector<std::optional<tal::meta::Description>>& described, std::size_t read, std::size_t files);
 
 [[nodiscard]] std::optional<std::string> taken_stamp(std::string_view taken);
+
+[[nodiscard]] std::string primaries_named(std::uint8_t code);
+
+[[nodiscard]] std::string transfer_named(std::uint8_t code);
+
+[[nodiscard]] std::string matrix_named(std::uint8_t code);
 
 [[nodiscard]] std::vector<Property> properties_of(const std::vector<tal::fs::Entry>& entries, const std::vector<std::optional<tal::meta::Description>>& described, std::size_t read);
 

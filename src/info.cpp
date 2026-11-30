@@ -211,6 +211,148 @@ std::string starred(std::optional<std::int64_t> rating) {
     return made;
 }
 
+// A bitrate in kilobits a second, or in megabits from ten of them, as MediaInfo writes it.
+std::string bitrate_said(std::uint32_t bits) {
+    if (bits < 10'000'000) return said::info::kilobits(tal::text::number(std::round(bits / 1000.0), 0));
+
+    return said::info::megabits(tal::text::number(bits / 1e6, 1));
+}
+
+// A frame rate in frames a second, whole or to three places, with the fraction it is when it is
+// not whole (24000/1001).
+std::string rate_said(const tal::meta::Ratio& rate) {
+    const double frames = static_cast<double>(rate.numerator) / rate.denominator;
+
+    if (rate.denominator == 1) return said::info::frame_rate(tal::text::number(frames, 0));
+
+    return said::info::frame_rate_exact(tal::text::number(frames, 3), std::to_string(rate.numerator) + "/" + std::to_string(rate.denominator));
+}
+
+// A display aspect as MediaInfo writes it: the common ones as a ratio (16:9, 4:3), the others as
+// a number to one (2,40:1).
+std::string aspect_said(const tal::meta::Ratio& aspect) {
+    constexpr std::array<std::pair<std::uint32_t, std::uint32_t>, 5> common{{{1, 1}, {5, 4}, {4, 3}, {3, 2}, {16, 9}}};
+
+    for (const auto& [across, down] : common)
+        if (aspect.numerator == across && aspect.denominator == down) return std::to_string(across) + ":" + std::to_string(down);
+
+    return tal::text::number(static_cast<double>(aspect.numerator) / aspect.denominator, 2) + ":1";
+}
+
+// The name of the primaries of a mastering display, by the chromaticities of BT.2020, Display P3
+// and BT.709 (red, green, blue, to a thousandth); none for others.
+std::optional<std::string> display_named(const tal::meta::Mastering& display) {
+    using Primaries = std::array<double, 6>;
+    constexpr std::array<std::pair<std::string_view, Primaries>, 3> known{{{"BT.2020", {0.708, 0.292, 0.170, 0.797, 0.131, 0.046}},
+                                                                          {"Display P3", {0.680, 0.320, 0.265, 0.690, 0.150, 0.060}},
+                                                                          {"BT.709", {0.640, 0.330, 0.300, 0.600, 0.150, 0.060}}}};
+
+    for (const auto& [name, values] : known) {
+        bool same = true;
+
+        for (std::size_t at = 0; at < 3; ++at)
+            same = same && std::abs(display.primaries[at].x - values[2 * at]) < 0.001 && std::abs(display.primaries[at].y - values[2 * at + 1]) < 0.001;
+
+        if (same) return std::string{name};
+    }
+
+    return std::nullopt;
+}
+
+// The HDR of a picture: the transfer (PQ, HLG), the mastering display (its primaries when known,
+// its luminance) and the light levels; empty for a picture that says none of them.
+std::string hdr_said(const tal::meta::Stream& stream) {
+    std::vector<std::string> parts;
+
+    if (stream.transfer == tal::meta::Transfer::pq) parts.emplace_back("PQ");
+    else if (stream.transfer == tal::meta::Transfer::hlg) parts.emplace_back("HLG");
+
+    if (stream.colour && stream.colour->mastering) {
+        const tal::meta::Mastering& display = *stream.colour->mastering;
+        const std::string darkest = tal::text::number(display.darkest, display.darkest < 1 ? 4 : 0);
+        const std::string brightest = tal::text::number(display.brightest, 0);
+        const std::optional<std::string> name = display_named(display);
+
+        parts.push_back(name ? said::info::display(*name, darkest, brightest) : said::info::display_plain(darkest, brightest));
+    }
+
+    if (stream.colour && stream.colour->brightest_content && stream.colour->brightest_frame)
+        parts.push_back(said::info::light(std::to_string(*stream.colour->brightest_content), std::to_string(*stream.colour->brightest_frame)));
+
+    std::string made;
+
+    for (const std::string& part : parts) made += (made.empty() ? "" : " · ") + part;
+
+    return made;
+}
+
+// The colours of a picture by their names: the primaries, the transfer, the matrix and the range.
+std::string colours_said(const tal::meta::Stream& stream) {
+    if (!stream.colour) return {};
+
+    const tal::meta::Colour& colour = *stream.colour;
+    std::vector<std::string> parts;
+
+    if (colour.primaries) parts.push_back(primaries_named(*colour.primaries));
+
+    if (colour.transfer) parts.push_back(transfer_named(*colour.transfer));
+
+    if (colour.matrix) parts.push_back(matrix_named(*colour.matrix));
+
+    if (colour.full_range) parts.push_back(*colour.full_range ? said::info::range_full() : said::info::range_limited());
+
+    std::string made;
+
+    for (const std::string& part : parts)
+        if (!part.empty()) made += (made.empty() ? "" : " · ") + part;
+
+    return made;
+}
+
+// The frames of a picture: the rate, whether it is constant, and how many there are.
+std::string frames_said(const tal::meta::Stream& stream) {
+    std::vector<std::string> parts;
+
+    if (stream.frame_rate) parts.push_back(rate_said(*stream.frame_rate));
+
+    if (stream.constant_rate) parts.push_back(*stream.constant_rate ? said::info::constant() : said::info::varying());
+
+    if (stream.frames) parts.push_back(said::info::frames_count(*stream.frames, tal::text::number(static_cast<double>(*stream.frames), 0)));
+
+    std::string made;
+
+    for (const std::string& part : parts) made += (made.empty() ? "" : " · ") + part;
+
+    return made;
+}
+
+// What a track adds to its description: its bitrate, its bytes and the flags it has set (on by
+// default, forced, for the hard of hearing, a commentary), each after " · ".
+std::string track_said(const tal::meta::Stream& stream) {
+    std::string made;
+
+    if (stream.bitrate) made += " · " + bitrate_said(*stream.bitrate);
+
+    if (stream.bytes) made += " · " + tal::text::size(*stream.bytes);
+
+    if (stream.by_default.value_or(false)) made += " · " + said::info::flags::default_();
+
+    if (stream.forced.value_or(false)) made += " · " + said::info::flags::forced();
+
+    if (stream.hearing_impaired.value_or(false)) made += " · " + said::info::flags::hearing();
+
+    if (stream.commentary.value_or(false)) made += " · " + said::info::flags::commentary();
+
+    return made;
+}
+
+// The first picture of a description, none without one.
+const tal::meta::Stream* picture_of(const tal::meta::Description& one) {
+    const auto found = std::find_if(one.streams.begin(), one.streams.end(), [](const tal::meta::Stream& stream) { return stream.kind == tal::meta::Stream::Kind::video; });
+
+    return found == one.streams.end() ? nullptr : &*found;
+}
+
 // One value, or what several hold: theirs when they hold the same, else "different".
 std::string agreed(const std::vector<std::string>& values) {
     if (values.empty()) return {};
@@ -218,6 +360,67 @@ std::string agreed(const std::vector<std::string>& values) {
     return std::all_of(values.begin(), values.end(), [&values](const std::string& one) { return one == values.front(); }) ? values.front() : said::info::different();
 }
 
+}
+
+// The primaries of ITU-T H.273 by their code, by the names of their standards; "code N" for one
+// not named, nothing for "unspecified".
+std::string primaries_named(std::uint8_t code) {
+    switch (code) {
+        case 1: return "BT.709";
+        case 2: return {};
+        case 4: return "BT.470 M";
+        case 5: return "BT.601 PAL";
+        case 6: return "BT.601 NTSC";
+        case 7: return "SMPTE 240M";
+        case 8: return "Generic film";
+        case 9: return "BT.2020";
+        case 10: return "XYZ";
+        case 11: return "DCI P3";
+        case 12: return "Display P3";
+        case 22: return "EBU Tech 3213";
+        default: return said::info::code(std::to_string(code));
+    }
+}
+
+// The transfer of ITU-T H.273 by its code: the names of the standards, PQ and HLG, linear;
+// "code N" for one not named, nothing for "unspecified".
+std::string transfer_named(std::uint8_t code) {
+    switch (code) {
+        case 1: return "BT.709";
+        case 2: return {};
+        case 4: return "BT.470 M";
+        case 5: return "BT.470 BG";
+        case 6: return "BT.601";
+        case 7: return "SMPTE 240M";
+        case 8: return said::info::linear();
+        case 11: return "xvYCC";
+        case 13: return "sRGB";
+        case 14: return "BT.2020 (10 bit)";
+        case 15: return "BT.2020 (12 bit)";
+        case 16: return "PQ";
+        case 17: return "SMPTE ST 428-1";
+        case 18: return "HLG";
+        default: return said::info::code(std::to_string(code));
+    }
+}
+
+// The matrix of ITU-T H.273 by its code: RGB, the names of the standards (BT.2020 with constant
+// luminance or not), YCgCo, ICtCp; "code N" for one not named, nothing for "unspecified".
+std::string matrix_named(std::uint8_t code) {
+    switch (code) {
+        case 0: return "RGB";
+        case 1: return "BT.709";
+        case 2: return {};
+        case 4: return "FCC 73.682";
+        case 5: return "BT.470 BG";
+        case 6: return "BT.601";
+        case 7: return "SMPTE 240M";
+        case 8: return "YCgCo";
+        case 9: return "BT.2020 NCL";
+        case 10: return "BT.2020 CL";
+        case 14: return "ICtCp";
+        default: return said::info::code(std::to_string(code));
+    }
 }
 
 // The moment a photo was taken (ISO 8601, "2024-07-08T09:10:11" with an offset or without) as
@@ -332,6 +535,37 @@ std::vector<Property> media_properties(const std::vector<std::optional<tal::meta
         case Medium::video: {
             made.push_back(Property{Field::group, (all.size() > 1 ? said::info::groups::videos() : said::info::groups::video()), {}, false});
             row(Field::duration, said::info::names::duration(), summed());
+            row(Field::container, said::info::names::container(), each([](const tal::meta::Description& one) {
+                if (!one.container) return std::string{};
+
+                return one.container->version.empty() ? one.container->format : said::info::versioned(one.container->format, one.container->version);
+            }));
+            row(Field::application, said::info::names::application(), each([](const tal::meta::Description& one) {
+                if (!one.container) return std::string{};
+
+                const std::string& application = one.container->application;
+                const std::string& library = one.container->library;
+
+                return library.empty() || library == application ? application : application.empty() ? library : application + " · " + library;
+            }));
+            row(Field::encoded, said::info::names::encoded(), each([](const tal::meta::Description& one) {
+                return one.container && one.container->made ? tal::text::date(*one.container->made, tal::text::Style::stamp) : std::string{};
+            }));
+
+            const auto pictured = [](auto value) {
+                return [value](const tal::meta::Description& one) {
+                    const tal::meta::Stream* picture = picture_of(one);
+
+                    return picture == nullptr ? std::string{} : value(*picture);
+                };
+            };
+
+            row(Field::profile, said::info::names::profile(), each(pictured([](const tal::meta::Stream& one) { return one.profile; })));
+            row(Field::frames, said::info::names::frames(), each(pictured(frames_said)));
+            row(Field::aspect, said::info::names::aspect(), each(pictured([](const tal::meta::Stream& one) { return one.aspect ? aspect_said(*one.aspect) : std::string{}; })));
+            row(Field::chroma, said::info::names::chroma(), each(pictured([](const tal::meta::Stream& one) { return one.chroma; })));
+            row(Field::hdr, said::info::names::hdr(), each(pictured(hdr_said)));
+            row(Field::colours, said::info::names::colours(), each(pictured(colours_said)));
 
             const auto streams = [](const tal::meta::Description& one, tal::meta::Stream::Kind wanted) {
                 std::string made_text;
@@ -355,6 +589,8 @@ std::vector<Property> media_properties(const std::vector<std::optional<tal::meta
                     } else {
                         said_stream = stream.language.empty() ? stream.codec : stream.language;
                     }
+
+                    said_stream += track_said(stream);
 
                     made_text += (made_text.empty() ? "" : wanted == tal::meta::Stream::Kind::subtitle ? ", " : "; ") + said_stream;
                 }
