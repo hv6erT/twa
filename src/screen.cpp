@@ -411,8 +411,9 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<ClashAsked>([this](ClashAsked& what) { clashing(what.card, what.item); }));
     hooks_.add(workspace_->on<PlainAsked>([this](PlainAsked& what) { plainly(what.card); }));
     hooks_.add(workspace_->on<CoverAsked>([this](CoverAsked& what) { covers_shown(what.card); }));
+    hooks_.add(workspace_->on<AlbumSearchAsked>([this](AlbumSearchAsked& what) { album_searching(what.card); }));
     hooks_.add(workspace_->on<RevertAsked>([this](RevertAsked& what) { library_->revert(std::static_pointer_cast<HistoryCard>(what.card.shared_from_this()), what.numbers); }));
-    hooks_.add(workspace_->on<TitleAsked>([this](TitleAsked& what) { library_->titling(what.name); }));
+    hooks_.add(workspace_->on<SearchAsked>([this](SearchAsked& what) { library_->searching(what.name); }));
     hooks_.add(workspace_->on<PlaceAsked>([this](PlaceAsked& what) {
         if (!what.server) {
             going("", true);

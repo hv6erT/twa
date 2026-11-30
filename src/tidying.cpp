@@ -16,6 +16,7 @@
 #include "forms.hpp"
 #include "options.hpp"
 #include "said.hpp"
+#include "searching.hpp"
 #include "web.hpp"
 
 namespace twa {
@@ -487,8 +488,9 @@ void TidyCard::toggle(std::size_t item) {
     told(made);
 }
 
-// Enter on the item `item` to be decided or unknown: asks for its title and year (`TitleAsked`);
-// on one coming in that meets what is there, how to settle it (`ClashAsked`).
+// Enter on the item `item` to be decided or unknown: asks for the window that searches the sources
+// for it (`SearchAsked`); on one coming in that meets what is there, how to settle it
+// (`ClashAsked`).
 void TidyCard::ask(std::size_t item) {
     if (stage_ != Stage::planning || item >= items_.size()) return;
 
@@ -504,20 +506,28 @@ void TidyCard::ask(std::size_t item) {
 
     if (standing != Standing::deciding && standing != Standing::unknown) return;
 
-    TitleAsked asked{items_[item].name};
+    SearchAsked asked{items_[item].name};
 
     told(asked);
 }
 
-// The title and year `given` for the item named `item` ("Heat (1995)"): read as a name would be,
-// it is to be moved there and chosen; a title without a year leaves it to be decided.
-void TidyCard::name(const std::string& item, const std::string& given) {
+// The title and year `given` for the item named `item` ("Heat (1995)"; of an album "Artist -
+// Album (Year)"): read as a name would be, it is to be moved there and chosen, marked as named by
+// hand when typed so (`by_hand`); a title without a year leaves a film to be decided.
+void TidyCard::name(const std::string& item, const std::string& given, bool by_hand) {
     const auto found = std::find_if(items_.begin(), items_.end(), [&item](const Item& one) { return one.name == item; });
 
     if (found == items_.end()) return;
 
     if (library_.holding == Holding::music) {
+        const Recognized before = found->known;
+
         renamed_album(*found, given);
+
+        if (!(found->known == before)) {
+            found->manual = by_hand;
+            restated();
+        }
 
         return;
     }
@@ -541,6 +551,7 @@ void TidyCard::name(const std::string& item, const std::string& given) {
     found->known.target = placed(made, library_.server, ending);
     found->known.standing = found->known.now == found->known.target ? Standing::placed : Standing::moving;
     found->chosen = found->known.standing == Standing::moving;
+    found->manual = by_hand;
     touched_.insert(found->name);
     reclashed(static_cast<std::size_t>(found - items_.begin()));
 
@@ -600,21 +611,38 @@ void TidyCard::pick(std::size_t item, std::size_t candidate) {
 
     if (!one.known.consulted || candidate >= one.known.consulted->candidates.size()) return;
 
-    Consulted chosen = *one.known.consulted;
+    identify(one.name, settled(one.known, chosen_of(*one.known.consulted, candidate), library_.server));
+}
 
-    chosen.judged.best = candidate;
-    chosen.judged.verdict = Verdict::certain;
-    chosen.judged.certainty = candidate < chosen.judged.certainties.size() ? chosen.judged.certainties[candidate] : 0.0;
+// The item named `item` as the sources name it once one of their candidates was chosen (`made`):
+// to be moved there and chosen, or in place; nothing for one that the choice leaves unnamed.
+void TidyCard::identify(const std::string& item, Recognized made) {
+    const auto found = std::find_if(items_.begin(), items_.end(), [&item](const Item& one) { return one.name == item; });
 
-    const Recognized made = settled(one.known, std::move(chosen), library_.server);
+    if (stage_ != Stage::planning || found == items_.end() || (made.standing != Standing::moving && made.standing != Standing::placed)) return;
 
-    if (made.standing != Standing::moving && made.standing != Standing::placed) return;
-
-    one.known = made;
-    one.chosen = made.standing == Standing::moving;
-    touched_.insert(one.name);
-    reclashed(item);
+    found->known = std::move(made);
+    found->chosen = found->known.standing == Standing::moving;
+    found->manual = false;
+    touched_.insert(found->name);
+    reclashed(static_cast<std::size_t>(found - items_.begin()));
     restated();
+}
+
+// The item after the one named `after` that is still to be decided or unrecognized, in the order
+// of the card and from its start again; none when no other one is.
+std::optional<std::string> TidyCard::next_open(const std::string& after) const {
+    const auto from = std::find_if(items_.begin(), items_.end(), [&after](const Item& one) { return one.name == after; });
+    const std::size_t start = from == items_.end() ? 0 : static_cast<std::size_t>(from - items_.begin()) + 1;
+
+    for (std::size_t step = 0; step < items_.size(); ++step) {
+        const Item& one = items_[(start + step) % items_.size()];
+        const Standing standing = one.known.standing;
+
+        if (one.name != after && (standing == Standing::deciding || standing == Standing::unknown)) return one.name;
+    }
+
+    return std::nullopt;
 }
 
 // "Ask the sources again": what is to be decided or not certain asked anew of every source, past
@@ -949,7 +977,7 @@ void TidyView::shown() {
             const Candidate* best = one.known.consulted ? one.known.consulted->best() : nullptr;
 
             thumbnail = best != nullptr ? best->thumbnail : std::string{};
-            line(std::string{one.chosen ? "[x] " : "[ ] "} + said::tidy::going(one.name, titled(one.known.name)), {}, at);
+            line(std::string{one.chosen ? "[x] " : "[ ] "} + (one.manual ? "✎ " : "") + said::tidy::going(one.name, titled(one.known.name)), {}, at);
             line("    " + ready_said(one.known), "hint", at);
         }
 

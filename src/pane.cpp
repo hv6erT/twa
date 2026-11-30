@@ -557,8 +557,9 @@ void Pane::viewed() {
 // told on, and so are a tidying done, a title, a login and a place forgotten asked for, what an
 // item asks for and what goes to the journal (`EntriesLanded`, `CloseAsked`, `FileOpenAsked`,
 // `Filtered`, `OptionAsked`, `PropertyAsked`, `TreeOpened`, `TreePinned`, `LicenceAsked`,
-// `PlaceAsked`, `GoAsked`, `Tidied`, `TitleAsked`, `LoginAsked`, `PlaceForgetAsked`, `ItemAsked`,
-// `Journaled`, `ShelveAsked`, `ClashAsked`, `PlainAsked`, `CoverAsked`, `RevertAsked`).
+// `PlaceAsked`, `GoAsked`, `Tidied`, `SearchAsked`, `LoginAsked`, `PlaceForgetAsked`, `ItemAsked`,
+// `Journaled`, `ShelveAsked`, `ClashAsked`, `PlainAsked`, `CoverAsked`, `AlbumSearchAsked`,
+// `RevertAsked`).
 void Pane::heard() {
     heard_.clear();
 
@@ -579,7 +580,7 @@ void Pane::heard() {
         heard_.push_back(one->on<PlaceAsked>([this](PlaceAsked& what) { notified(what); }));
         heard_.push_back(one->on<GoAsked>([this](GoAsked& what) { notified(what); }));
         heard_.push_back(one->on<Tidied>([this](Tidied& what) { notified(what); }));
-        heard_.push_back(one->on<TitleAsked>([this](TitleAsked& what) { notified(what); }));
+        heard_.push_back(one->on<SearchAsked>([this](SearchAsked& what) { notified(what); }));
         heard_.push_back(one->on<LoginAsked>([this](LoginAsked& what) { notified(what); }));
         heard_.push_back(one->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { notified(what); }));
         heard_.push_back(one->on<ItemAsked>([this](ItemAsked& what) { notified(what); }));
@@ -588,6 +589,7 @@ void Pane::heard() {
         heard_.push_back(one->on<ClashAsked>([this](ClashAsked& what) { notified(what); }));
         heard_.push_back(one->on<PlainAsked>([this](PlainAsked& what) { notified(what); }));
         heard_.push_back(one->on<CoverAsked>([this](CoverAsked& what) { notified(what); }));
+        heard_.push_back(one->on<AlbumSearchAsked>([this](AlbumSearchAsked& what) { notified(what); }));
         heard_.push_back(one->on<RevertAsked>([this](RevertAsked& what) { notified(what); }));
     }
 }

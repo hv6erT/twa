@@ -33,6 +33,7 @@
 #include "pictures.hpp"
 #include "said.hpp"
 #include "screen.hpp"
+#include "searching.hpp"
 #include "sources.hpp"
 
 // The card of an item of a library of films: its description changed in its rows, written at once
@@ -409,6 +410,72 @@ TRIAL("Item: the description filled from the source once its changes were seen")
     OUGHT(shown.top<twa::FillForm>() != nullptr);
     SAME(desk.web->asked.size(), asked);
     OUGHT(scene.where(twa::said::item::fill_same()).has_value());
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+}
+
+// "Identify…" opens the window that searches the sources for the film, named as its file says,
+// with no name to give; the result chosen gives it its numbers and the description of the source
+// (the fields it fills), written at once, and the file keeps its name. A film with a description
+// is sought by the title and the year it gives.
+TRIAL("Item: identified through the search of the sources") {
+    Desk desk;
+    Scene scene{{.screen = {160, 44}}};
+
+    shelved(desk);
+    desk.secrets->held[std::string{twa::tmdb_secret}] = std::string{trial_key};
+    desk.web->script = {{"/search/movie?include_adult=false&query=Heat", 200, R"({"results": [{"id": 949, "title": "Heat", "release_date": "1995-12-15"}]})"},
+                        {"/movie/949?append_to_response=credits", 200,
+                         R"json({"id": 949, "title": "Gorączka", "original_title": "Heat", "release_date": "1995-12-15", "runtime": 170,
+                                 "credits": {"crew": [{"job": "Director", "name": "Michael Mann"}]}, "external_ids": {"imdb_id": "tt0113277"}})json"},
+                        {"/movie/949?", 200, R"({"runtime": 170})"}};
+
+    Shown shown{desk, scene};
+
+    shown.opened("Heat (1995).mkv");
+    shown.picked(Field::nfo_identify);
+    UNTIL(desk.loop, shown.top<twa::SearchForm>() == nullptr || !shown.top<twa::SearchForm>()->searching());
+    shown.settled();
+
+    twa::SearchForm* form = shown.top<twa::SearchForm>();
+
+    OUGHT(form != nullptr);
+
+    if (form == nullptr) return;
+
+    SAME(*form->title().text, std::string{"Heat"});
+    SAME(*form->year().text, std::string{"1995"});
+    SAME(form->order().size(), std::size_t{1});
+    OUGHT(form->target().text->empty());
+
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    OUGHT(shown.top<twa::SearchForm>() == nullptr);
+    OUGHT(on_disk(desk, "/Filmy/Heat (1995).mkv"));
+
+    const std::optional<twa::Nfo> made = twa::Nfo::read(text_at(desk, "/Filmy/Heat (1995).nfo"));
+
+    OUGHT(made.has_value());
+
+    if (!made) return;
+
+    SAME(made->value("title"), std::string{"Gorączka"});
+    SAME(made->value("director"), std::string{"Michael Mann"});
+    SAME(made->identities(), (std::vector<twa::Identity>{{"tmdb", "949"}, {"imdb", "tt0113277"}}));
+
+    shown.opened("Blade Runner (1982)");
+    shown.picked(Field::nfo_identify);
+
+    form = shown.top<twa::SearchForm>();
+
+    OUGHT(form != nullptr);
+
+    if (form == nullptr) return;
+
+    SAME(*form->title().text, std::string{"Łowca androidów"});
+    SAME(*form->year().text, std::string{"1982"});
 
     scene.press(Key{Code::escape});
     shown.settled();

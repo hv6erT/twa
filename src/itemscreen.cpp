@@ -14,12 +14,13 @@
 #include "item.hpp"
 #include "nfo.hpp"
 #include "said.hpp"
+#include "searching.hpp"
 #include "web.hpp"
 
 namespace twa {
 
-// What the card of an item asks of the screen: the window of its posters, or of its description
-// from the sources.
+// What the card of an item asks of the screen: the window of its posters, of its description
+// from the sources, or of the search that identifies it.
 void Screen::item_asked(const ItemAsked& what) {
     InfoCard& info = what.card;
 
@@ -29,6 +30,7 @@ void Screen::item_asked(const ItemAsked& what) {
 
             break;
         case ItemAsked::What::fill: filling(info); break;
+        case ItemAsked::What::identify: identifying(info); break;
     }
 }
 
@@ -428,6 +430,115 @@ tal::Task<void> Screen::filled(std::weak_ptr<FillForm> form, std::weak_ptr<InfoC
 
         if (const std::shared_ptr<FillForm> shown = form.lock()) shown->close();
     }));
+}
+
+// "Search…" in the card `album`: the window that searches the sources of music for
+// it, by its artist, its title and its tracks; the release chosen goes to the card for the tags
+// (`AlbumCard::take`), and "Type it…" only closes the window, as the tags are typed in the card.
+void Screen::album_searching(AlbumCard& album) {
+    if (album.inquiry() == nullptr) return;
+
+    const std::string title = album.known().name.title.empty() && !album.tracks().empty() ? album.tracks().front().album : album.known().name.title;
+    const std::string name = album.folder() ? std::string{album.folder()->name()} : title;
+    auto form = std::make_shared<AlbumSearchForm>(name, AlbumClues{album.known().artist, title, album.known().name.year, album.tracks()}, album.inquiry());
+    const std::weak_ptr<AlbumSearchForm> held = form;
+    const std::weak_ptr<AlbumCard> card = std::static_pointer_cast<AlbumCard>(album.shared_from_this());
+
+    hooks_.add(form->on<AlbumIdentified>([card](AlbumIdentified& what) {
+        if (const std::shared_ptr<AlbumCard> one = card.lock()) one->take(std::move(what.release));
+    }));
+    hooks_.add(form->on<ManualAsked>([held](ManualAsked&) {
+        if (const std::shared_ptr<AlbumSearchForm> window = held.lock()) window->close();
+    }));
+
+    if (shown(form)) form->focused();
+}
+
+// "Identify…" in the card `info`: the window that searches the sources for its item, named as its
+// file and its description say, a series sought for a series; nothing is renamed. The result
+// chosen gives the item its numbers and description (`identified`); "Type it…" only closes the
+// window, as the description is typed in the card itself. Without an inquiry nothing opens.
+void Screen::identifying(InfoCard& info) {
+    const std::optional<Item>& item = info.item();
+    const std::shared_ptr<Inquiry> inquiry = info.inquiry();
+
+    if (!item || inquiry == nullptr) return;
+
+    Recognized known;
+    const tal::Path file = item->video.empty() ? item->where : item->video;
+
+    known.standing = Standing::unknown;
+    known.now = std::string{file.name()};
+    known.name = named(file, this_year(tal::Port<tal::Clock>{}));
+    known.episodes = item->kind == NfoKind::tvshow ? std::max<std::size_t>(item->episodes.size(), 1) : 0;
+
+    if (item->described) {
+        const std::string title = nfo_value(*item->described, Field::nfo_title);
+        const std::string year = nfo_value(*item->described, Field::nfo_year);
+
+        if (!title.empty()) known.name.title = title;
+
+        if (year.size() == 4 && std::all_of(year.begin(), year.end(), [](char one) { return one >= '0' && one <= '9'; })) known.name.year = std::stoi(year);
+    }
+
+    auto form = std::make_shared<SearchForm>(std::string{item->where.name()}, known, item->library.server, inquiry, false);
+    const std::weak_ptr<SearchForm> held = form;
+    const std::weak_ptr<InfoCard> card = std::static_pointer_cast<InfoCard>(info.shared_from_this());
+
+    hooks_.add(form->on<Identified>([this, card, inquiry](Identified& what) { works_.run(identified(card, inquiry, std::move(what.known))); }));
+    hooks_.add(form->on<ManualAsked>([held](ManualAsked&) {
+        if (const std::shared_ptr<SearchForm> window = held.lock()) window->close();
+    }));
+
+    if (shown(form)) form->focused();
+}
+
+// The item of `info` identified as `made` says (its candidate chosen): the details of that
+// candidate asked of `inquiry`, the fields of its description they fill or change, and its numbers
+// at the sources (the candidate's alone when the sources give no details), given to the card
+// (`InfoCard::describe`).
+tal::Task<void> Screen::identified(std::weak_ptr<InfoCard> info, std::shared_ptr<Inquiry> inquiry, Recognized made) {
+    const Candidate* best = made.consulted ? made.consulted->best() : nullptr;
+
+    if (best == nullptr) co_return;
+
+    const Identity number{best->source, best->id};
+    std::optional<Details> got;
+
+    try {
+        tal::Task<std::optional<Details>> asking = inquiry->details(best->form, {number});
+
+        got = co_await std::move(asking);
+    } catch (const tal::Trouble&) {
+    }
+
+    try {
+        tal::Task<void> keeping = inquiry->kept();
+
+        co_await std::move(keeping);
+    } catch (const tal::Trouble&) {
+    }
+
+    const std::shared_ptr<InfoCard> card = info.lock();
+
+    if (card == nullptr || !card->item()) co_return;
+
+    const Item& item = *card->item();
+    std::vector<std::pair<Field, std::string>> fields;
+
+    if (got)
+        for (const Field one : nfo_fields(item.kind)) {
+            const std::string now = item.described ? nfo_value(*item.described, one) : std::string{};
+            const std::string offered = detail_of(*got, one);
+
+            if (!offered.empty() && offered != now) fields.emplace_back(one, offered);
+        }
+
+    std::vector<Identity> numbers = got ? got->known : std::vector<Identity>{};
+
+    if (std::none_of(numbers.begin(), numbers.end(), [&number](const Identity& one) { return one == number; })) numbers.insert(numbers.begin(), number);
+
+    card->describe(std::move(fields), std::move(numbers));
 }
 
 // Entries `entries` copied or moved (`kind`) through `files` into the folder `to`: into a library

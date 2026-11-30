@@ -659,9 +659,9 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 // asked for, and "Open a card" (told on as `FileOpenAsked`, `Filtered`, `OptionAsked`,
 // `PropertyAsked`, `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `CardAsked`
 // and `OpenAsked` of the workspace), and tidyings done, titles, logins and places forgotten asked
-// for, what items ask for and what goes to the journal (`Tidied`, `TitleAsked`, `LoginAsked`,
+// for, what items ask for and what goes to the journal (`Tidied`, `SearchAsked`, `LoginAsked`,
 // `PlaceForgetAsked`, `ItemAsked`, `Journaled`, `ShelveAsked`, `ClashAsked`, `PlainAsked`,
-// `CoverAsked`, `RevertAsked`).
+// `CoverAsked`, `AlbumSearchAsked`, `RevertAsked`).
 void Workspace::heard(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -761,6 +761,11 @@ void Workspace::heard(Pane& pane) {
 
         notified(told_on);
     }));
+    hooks.add(pane.on<AlbumSearchAsked>([this](AlbumSearchAsked& what) {
+        AlbumSearchAsked told_on{what.card};
+
+        notified(told_on);
+    }));
     hooks.add(pane.on<RevertAsked>([this](RevertAsked& what) {
         RevertAsked told_on{what.card, what.numbers};
 
@@ -771,8 +776,8 @@ void Workspace::heard(Pane& pane) {
 
         notified(told_on);
     }));
-    hooks.add(pane.on<TitleAsked>([this](TitleAsked& what) {
-        TitleAsked told_on{what.name};
+    hooks.add(pane.on<SearchAsked>([this](SearchAsked& what) {
+        SearchAsked told_on{what.name};
 
         notified(told_on);
     }));

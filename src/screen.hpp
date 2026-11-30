@@ -201,6 +201,12 @@ private:
 
     void filling(InfoCard& info);
 
+    void identifying(InfoCard& info);
+
+    void album_searching(AlbumCard& album);
+
+    [[nodiscard]] tal::Task<void> identified(std::weak_ptr<InfoCard> info, std::shared_ptr<Inquiry> inquiry, Recognized made);
+
     [[nodiscard]] tal::Task<void> filled(std::weak_ptr<FillForm> form, std::weak_ptr<InfoCard> info, std::shared_ptr<Inquiry> inquiry);
 
     void recording(const std::string& id);

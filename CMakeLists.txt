@@ -136,6 +136,7 @@ add_library(twa-core STATIC
   src/documents.cpp
   src/queue.cpp
   src/screen.cpp
+  src/searching.cpp
   src/screenoptions.cpp
   src/screenpart.cpp
   src/sharelogins.cpp

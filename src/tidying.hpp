@@ -40,8 +40,8 @@ struct Tidied : tal::Event {
     bool shelving;
 };
 
-struct TitleAsked : tal::Event {
-    explicit TitleAsked(std::string given) : name(std::move(given)) {}
+struct SearchAsked : tal::Event {
+    explicit SearchAsked(std::string given) : name(std::move(given)) {}
 
     std::string name;
 };
@@ -87,6 +87,7 @@ public:
         bool chosen = false;
         tal::fs::Entry entry{};
         std::optional<Clash> clash{};
+        bool manual = false;
     };
 
     struct Incoming {
@@ -140,9 +141,15 @@ public:
 
     void ask(std::size_t item);
 
-    void name(const std::string& item, const std::string& given);
+    void name(const std::string& item, const std::string& given, bool by_hand = true);
 
     void pick(std::size_t item, std::size_t candidate);
+
+    void identify(const std::string& item, Recognized made);
+
+    [[nodiscard]] std::optional<std::string> next_open(const std::string& after) const;
+
+    [[nodiscard]] const std::shared_ptr<Inquiry>& inquiry() const { return inquiry_; }
 
     [[nodiscard]] bool askable() const { return inquiry_ != nullptr && stage_ == Stage::planning && !asking_; }
 

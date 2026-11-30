@@ -334,9 +334,20 @@ tal::Task<void> Slow::restore(const tal::fs::Trashed& one, tal::fs::Conflict how
 }
 
 // The answer of the script to `one`: the first line whose piece the address holds, a line used up
-// after its times; the requests kept. An address no line has is a network that is not there.
+// after its times; the requests kept, held while the web is held (`hold`) until released. An
+// address no line has is a network that is not there.
 tal::Task<tal::net::Response> ScriptedWeb::fetched(tal::net::Request one) {
     asked.push_back(one);
+
+    if (held_) {
+        tal::Pending<void> gate;
+
+        gates_.push_back(gate);
+
+        tal::Task<void> waited = gate.task();
+
+        co_await std::move(waited);
+    }
 
     const std::string address = one.url.text();
 
@@ -356,6 +367,17 @@ tal::Task<tal::net::Response> ScriptedWeb::fetched(tal::net::Request one) {
     }
 
     throw tal::Trouble{tal::Kind::broken, "no network", one.url.host};
+}
+
+// Lets every question held so far go on, and stops holding the next ones.
+void ScriptedWeb::release() {
+    held_ = false;
+
+    std::vector<tal::Pending<void>> open = std::move(gates_);
+
+    gates_.clear();
+
+    for (tal::Pending<void>& one : open) one.settle();
 }
 
 // A disk in memory with the folders a home has, its files reached through `slow` or `memory`, the

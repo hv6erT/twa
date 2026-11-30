@@ -1053,6 +1053,7 @@ bool InfoView::item_picked(const Property& one) {
         case Field::companion: info().open(one.key); return true;
         case Field::poster: info().ask_item(ItemAsked::What::poster); return true;
         case Field::nfo_fill: info().ask_item(ItemAsked::What::fill); return true;
+        case Field::nfo_identify: info().ask_item(ItemAsked::What::identify); return true;
         case Field::season: info().toggle_season(std::stoi(one.key)); return true;
         case Field::item:
         case Field::nfo_foreign:

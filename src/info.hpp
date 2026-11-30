@@ -37,7 +37,7 @@ enum class Field {
     dimensions, camera, taken, place, orientation, rating, caption, keywords, author, copyright,
     duration, sampling, channels, bitrate, title, artist, album, year, genre, cover,
     video, audio, subtitles, version, pages, page_size, text_pages, bookmarks, encrypted,
-    item, nfo_title, nfo_original, nfo_year, nfo_director, nfo_genre, nfo_runtime, nfo_plot, nfo_foreign, nfo_fill,
+    item, nfo_title, nfo_original, nfo_year, nfo_director, nfo_genre, nfo_runtime, nfo_plot, nfo_foreign, nfo_fill, nfo_identify,
     identity, companion, poster, season, episode, missing, twin
 };
 
@@ -84,7 +84,7 @@ class InfoCard;
 class Recognition;
 
 struct ItemAsked : tal::Event {
-    enum class What { poster, fill };
+    enum class What { poster, fill, identify };
 
     ItemAsked(InfoCard& from, What given) : card(from), what(given) {}
 

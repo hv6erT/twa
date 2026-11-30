@@ -152,6 +152,23 @@ void Pacer::done() {
 // The source asked to wait `much` before the next request.
 void Pacer::hold(std::chrono::milliseconds much) { held_until_ = std::max(held_until_, std::chrono::steady_clock::now() + much); }
 
+namespace {
+
+// A request counted as going at its pace while this lives: it ends (`Pacer::done`) however the
+// request ends, given up with its work too.
+struct Going {
+    explicit Going(Pacer& on) : pace(on) {}
+
+    Going(const Going&) = delete;
+    Going& operator=(const Going&) = delete;
+
+    ~Going() { pace.done(); }
+
+    Pacer& pace;
+};
+
+}
+
 // What `one` to the source gives through `web` at the pace `pace`, read as JSON: an answer "too
 // many" (429, or 503 as MusicBrainz says it) waited out as long as the source says (Retry-After, in
 // seconds) up to `most_waits` times; 401 and 403 refused, another failure broken, an answer that is
@@ -163,13 +180,15 @@ tal::Task<Value> Source::answered(Web& web, Pacer& pace, tal::net::Request one) 
         tal::net::Response got;
         std::exception_ptr failed;
 
-        try {
-            got = co_await web.fetched(one);
-        } catch (...) {
-            failed = std::current_exception();
-        }
+        {
+            const Going going{pace};
 
-        pace.done();
+            try {
+                got = co_await web.fetched(one);
+            } catch (...) {
+                failed = std::current_exception();
+            }
+        }
 
         if (failed) std::rethrow_exception(failed);
 

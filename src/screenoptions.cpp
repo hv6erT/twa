@@ -156,11 +156,14 @@ void Screen::applied() {
 }
 
 // Every folder card shows its entries as the options say (`FolderCard::listing`), asks the sources
-// they turn on, in their order (`consulted`), and asks for logins in the window they choose.
+// they turn on, in their order (`consulted`), and asks for logins in the window they choose; the
+// tidying of music asks the sources of music.
 void Screen::showed() {
     const Listing how = options_->listing();
     const std::vector<std::shared_ptr<Source>> sources = consulted(false);
     const std::vector<std::shared_ptr<Source>> music = consulted(true);
+
+    library_->consult(music);
 
     for (Card* one : workspace_->cards())
         if (auto* folder = dynamic_cast<FolderCard*>(one)) {

@@ -33,6 +33,7 @@
 #include "said.hpp"
 #include "screen.hpp"
 #include "shelving.hpp"
+#include "searching.hpp"
 #include "tidying.hpp"
 
 // Tidying a library: the steps that put films where the layout of the server wants them, carried
@@ -226,9 +227,11 @@ TRIAL("Tidying: carried out through a log, stopped, finished and taken back") {
 }
 
 // Alt+U on a folder of a library opens the tidying beside it: to be decided "Heat", ready the two
-// to be moved, chosen, and the count of those in place. Space leaves one out; Enter on "Heat" asks
-// for its title and year in a field of one line (the window no higher than it needs), a title
-// without a year is refused, "Heat (1995)" makes it ready and chosen. Carried out, the films are
+// to be moved, chosen, and the count of those in place. Space leaves one out; Enter on "Heat" opens
+// the search, where the sources (silent here) find nothing and say so, with the ways on; Alt+R
+// asks for its title and year in a field of one line (the window no higher than it needs), a
+// title without a year is refused, "Heat (1995)" makes it ready and chosen, marked as named by
+// hand (✎). Carried out, the films are
 // moved and the card says so; the journal has it as one entry, and Ctrl+Z takes it all back.
 TRIAL("Tidying: the card, its choices and titles, carried out and taken back") {
     Desk desk;
@@ -272,6 +275,17 @@ TRIAL("Tidying: the card, its choices and titles, carried out and taken back") {
     scene.press(*tal::Key::from_string("Space"));
     view.table().current = line_of("Heat [1080p].mkv");
     scene.press(tal::Key{tal::Code::enter});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    auto* search = dynamic_cast<twa::SearchForm*>(shown.layers->top());
+
+    OUGHT(search != nullptr);
+    OUGHT(search->found().candidates.empty());
+    OUGHT(scene.where(twa::said::search::none()).has_value());
+    OUGHT(scene.where(twa::said::search::leave()).has_value());
+
+    scene.press(*tal::Key::from_string("Alt+R"));
     scene.wait(0ms);
 
     auto* form = dynamic_cast<twa::TitleForm*>(shown.layers->top());
@@ -293,6 +307,7 @@ TRIAL("Tidying: the card, its choices and titles, carried out and taken back") {
 
     OUGHT(shown.layers->top() == shown.screen.get());
     SAME(card->chosen(), std::size_t{3});
+    OUGHT(scene.where("[x] ✎ " + twa::said::tidy::going("Heat [1080p].mkv", "Heat (1995)")).has_value());
 
     card->name("Diuna.2021.2160p.WEB-DL.mkv", "Diuna");
 

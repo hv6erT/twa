@@ -36,6 +36,12 @@ struct CoverAsked : tal::Event {
     AlbumCard& card;
 };
 
+struct AlbumSearchAsked : tal::Event {
+    explicit AlbumSearchAsked(AlbumCard& from) : card(from) {}
+
+    AlbumCard& card;
+};
+
 [[nodiscard]] tal::meta::Edit tags_edit(const Track& now, const Track& after);
 
 [[nodiscard]] tal::meta::Edit tags_before(const Track& now, const tal::meta::Edit& after);
@@ -112,6 +118,10 @@ public:
 
     void ask_cover();
 
+    void ask_search();
+
+    void take(AlbumRelease chosen);
+
     void relook();
 
 protected:
@@ -183,6 +193,7 @@ private:
     std::shared_ptr<tal::Action> save_;
     std::shared_ptr<tal::Action> cover_;
     std::shared_ptr<tal::Action> again_;
+    std::shared_ptr<tal::Action> search_;
     std::vector<std::optional<std::size_t>> tracks_of_;
     std::vector<std::shared_ptr<tal::Node>> retired_;
     tal::Field* editor_ = nullptr;

@@ -180,8 +180,18 @@ public:
 
     [[nodiscard]] tal::Task<tal::net::Response> fetched(tal::net::Request one) override;
 
+    void hold() { held_ = true; }
+
+    void pass() { held_ = false; }
+
+    void release();
+
     std::vector<Line> script;
     std::vector<tal::net::Request> asked;
+
+private:
+    bool held_ = false;
+    std::vector<tal::Pending<void>> gates_;
 };
 
 struct Desk {

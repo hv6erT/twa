@@ -383,7 +383,8 @@ std::string InfoCard::standing_said() const {
 
 // The rows of the item: its state (and the file it is the twin of, or the place its print says it
 // had); its description, each field changing in its row where a description can be written (and
-// "fill from the source" where there are numbers to ask by), or that its description is a
+// "fill from the source" where there are numbers to ask by, "identify" to search the sources for
+// it), or that its description is a
 // release's; its numbers at the sources; its files; its poster; for a series its seasons, each with
 // its episodes on the disk against those of the source and, open, the episodes (their titles
 // changing in their rows) and those missing.
@@ -421,6 +422,8 @@ std::vector<Property> InfoCard::item_properties() const {
     }
 
     if (writable && !numbers.empty()) made.push_back(Property{Field::nfo_fill, {}, said::item::fill(), false, {}});
+
+    if (writable) made.push_back(Property{Field::nfo_identify, {}, said::item::identify(), false, {}});
 
     made.push_back(Property{Field::group, said::item::numbers(), {}, false, {}});
 

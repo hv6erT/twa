@@ -14,6 +14,8 @@
 #include "historycard.hpp"
 #include "operations.hpp"
 #include "screenpart.hpp"
+#include "sources.hpp"
+#include "tidying.hpp"
 
 namespace twa {
 
@@ -35,11 +37,21 @@ public:
 
     void founding();
 
+    void searching(const std::string& item);
+
+    void consult(std::vector<std::shared_ptr<Source>> music) { music_ = std::move(music); }
+
     void titling(const std::string& item);
 
     void revert(std::shared_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
 
 private:
+    void searched(TidyCard& card, const std::string& item);
+
+    void album_searched(TidyCard& card, const TidyCard::Item& item);
+
+    [[nodiscard]] tal::Task<void> searched_next(std::weak_ptr<TidyCard> card, std::string item);
+
     [[nodiscard]] tal::Task<void> printed_whole(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<tal::Path> films);
 
     [[nodiscard]] tal::Task<void> reverting(std::weak_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
@@ -47,6 +59,7 @@ private:
     tal::Port<tal::fs::Files> files_;
     std::shared_ptr<Operations> operations_;
     tal::Label& summary_;
+    std::vector<std::shared_ptr<Source>> music_;
 };
 
 }

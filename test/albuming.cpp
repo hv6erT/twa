@@ -32,6 +32,7 @@
 #include "pictures.hpp"
 #include "said.hpp"
 #include "screen.hpp"
+#include "searching.hpp"
 
 // The card of an album of a library of music: how it lies, its releases from MusicBrainz weighed
 // and chosen by a digit, its tracks now and after the tags, a title changed in its row, the tags
@@ -244,6 +245,75 @@ TRIAL("Album: the card of an album, its tags written and taken back") {
     shown.settled();
 
     SAME(track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/02 - Track 2.mp3").title, std::string{"Nokturn Es-dur op. 9 nr 2"});
+}
+
+// "Search…" opens the window that searches MusicBrainz for it, by its artist and
+// title from the tags, asked at once: the release it knows. Another title typed is asked once the
+// typing rests and gives another release, with its tracks beside it; chosen, it joins the releases
+// of the card, picked for the tags, the titles of its tracks after the arrows.
+TRIAL("Album: another release found by a search") {
+    Desk desk;
+    Scene scene{{.screen = {150, 44}}};
+
+    stocked(desk);
+    scripted(desk);
+    desk.web->script.insert(desk.web->script.begin(), Line{"Nocturnes", 200, R"({"releases": [{"id": "r-2"}]})"});
+    desk.web->script.insert(desk.web->script.begin(),
+                            Line{"/ws/2/release/r-2?", 200,
+                                 R"({"id": "r-2", "title": "Nocturnes", "date": "2001", "country": "PL", "artist-credit": [{"name": "Chopin"}], "release-group": {"id": "g-2", "first-release-date": "2001"},
+                                     "media": [{"position": 1, "format": "CD", "tracks": [{"position": 1, "title": "Nocturne in B-flat minor", "recording": {"id": "rec-3"}}, {"position": 2, "title": "Nocturne in E-flat major", "recording": {"id": "rec-4"}}]}]})"});
+
+    Shown shown{desk, scene};
+
+    shown.opened("Nokturny (1996)");
+
+    AlbumCard* card = shown.album();
+
+    OUGHT(card != nullptr);
+
+    if (card == nullptr) return;
+
+    const std::optional<tal::Spot> search = scene.where(twa::said::album::search());
+
+    OUGHT(search.has_value());
+
+    if (!search) return;
+
+    scene.click(*search);
+    shown.settled();
+
+    auto* form = shown.top<twa::AlbumSearchForm>();
+
+    OUGHT(form != nullptr);
+
+    if (form == nullptr) return;
+
+    UNTIL(desk.loop, !form->searching());
+    shown.settled();
+
+    SAME(*form->artist().text, std::string{"Chopin"});
+    SAME(*form->album().text, std::string{"Nokturny"});
+    SAME(form->found().size(), std::size_t{1});
+
+    form->album().text = std::string{"Nocturnes"};
+    shown.settled();
+
+    SAME(form->found().front().id, std::string{"r-1"});
+
+    UNTIL(desk.loop, form->found().size() == std::size_t{1} && form->found().front().id == "r-2" && !form->searching());
+    shown.settled();
+
+    OUGHT(form->about().text->find("1. Nocturne in B-flat minor") != std::string::npos);
+    SAME(form->judged().certainties.size(), std::size_t{1});
+
+    form->results().focus();
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    OUGHT(shown.top<twa::AlbumSearchForm>() == nullptr);
+    SAME(card->releases().size(), std::size_t{2});
+    SAME(card->picked(), std::optional<std::size_t>{1});
+    OUGHT(shown.line_with("Track 1  → Nocturne in B-flat minor").has_value());
 }
 
 // A track that cannot be written stops the writing there: its trouble said, the tracks after it
