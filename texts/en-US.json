@@ -386,6 +386,9 @@
       "video": "Picture",
       "audio": "Sound",
       "subtitles": "Subtitles",
+      "settings": "Encoder settings",
+      "chapters": "Chapters",
+      "attachments": "Attachments",
       "bitrate-mode": "Bit rate mode",
       "encoder": "Encoder",
       "container": "Container",
@@ -447,6 +450,11 @@
     "sampled": "{} · {}-bit",
     "kilobits": "{} kb/s",
     "bits": "{}-bit",
+    "compatible": "{} compatible",
+    "entries": {
+      "one": "{} entry",
+      "other": "{} entries"
+    },
     "peak": "peak {}",
     "lossless": "lossless",
     "flow-constant": "constant bit rate",

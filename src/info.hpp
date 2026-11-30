@@ -36,7 +36,7 @@ enum class Field {
     group, reading, damaged,
     dimensions, camera, taken, place, orientation, rating, caption, keywords, author, copyright,
     duration, sampling, channels, bitrate, title, artist, album, year, genre, cover,
-    video, audio, subtitles, container, application, encoded, profile, frames, aspect, chroma, hdr, colours, bitrate_mode, encoder, version, pages, page_size, text_pages, bookmarks, encrypted,
+    video, audio, subtitles, container, application, encoded, profile, frames, aspect, chroma, hdr, colours, bitrate_mode, encoder, settings, chapters, attachments, version, pages, page_size, text_pages, bookmarks, encrypted,
     item, nfo_title, nfo_original, nfo_year, nfo_director, nfo_genre, nfo_runtime, nfo_plot, nfo_foreign, nfo_fill, nfo_identify,
     identity, companion, poster, season, episode, missing, twin
 };

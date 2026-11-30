@@ -211,6 +211,9 @@ std::string starred(std::optional<std::int64_t> rating) {
     return made;
 }
 
+// The names of attachments the card lists; the count tells of the rest.
+constexpr std::size_t most_named = 5;
+
 // A bitrate in kilobits a second, or in megabits from ten of them, as MediaInfo writes it.
 std::string bitrate_said(std::uint32_t bits) {
     if (bits < 10'000'000) return said::info::kilobits(tal::text::number(std::round(bits / 1000.0), 0));
@@ -259,10 +262,33 @@ std::optional<std::string> display_named(const tal::meta::Mastering& display) {
     return std::nullopt;
 }
 
-// The HDR of a picture: the transfer (PQ, HLG), the mastering display (its primaries when known,
-// its luminance) and the light levels; empty for a picture that says none of them.
+// Dolby Vision as MediaInfo names it: the profile with the compatibility of the base layer's
+// signal ("8.1"), the layers there (BL, EL, RPU) and what the base layer is compatible with (1
+// HDR10, 2 SDR, 4 HLG, 6 Blu-ray).
+std::string vision_said(const tal::meta::DolbyVision& vision) {
+    std::string made = "Dolby Vision " + std::to_string(vision.profile) + (vision.compatibility != 0 ? "." + std::to_string(vision.compatibility) : std::string{});
+    std::string layers;
+
+    for (const auto& [present, name] : {std::pair{vision.bl, "BL"}, std::pair{vision.el, "EL"}, std::pair{vision.rpu, "RPU"}})
+        if (present) layers += (layers.empty() ? "" : "+") + std::string{name};
+
+    if (!layers.empty()) made += " · " + layers;
+
+    constexpr std::array<std::pair<std::uint8_t, std::string_view>, 4> compatible{{{1, "HDR10"}, {2, "SDR"}, {4, "HLG"}, {6, "Blu-ray"}}};
+
+    for (const auto& [code, name] : compatible)
+        if (vision.compatibility == code) made += " · " + said::info::compatible(std::string{name});
+
+    return made;
+}
+
+// The HDR of a picture: Dolby Vision (`vision_said`), the transfer (PQ, HLG), the mastering display
+// (its primaries when known, its luminance) and the light levels; empty for a picture that says
+// none of them.
 std::string hdr_said(const tal::meta::Stream& stream) {
     std::vector<std::string> parts;
+
+    if (stream.dolby_vision) parts.push_back(vision_said(*stream.dolby_vision));
 
     if (stream.transfer == tal::meta::Transfer::pq) parts.emplace_back("PQ");
     else if (stream.transfer == tal::meta::Transfer::hlg) parts.emplace_back("HLG");
@@ -587,6 +613,20 @@ std::vector<Property> media_properties(const std::vector<std::optional<tal::meta
             row(Field::chroma, said::info::names::chroma(), each(pictured([](const tal::meta::Stream& one) { return one.chroma; })));
             row(Field::hdr, said::info::names::hdr(), each(pictured(hdr_said)));
             row(Field::colours, said::info::names::colours(), each(pictured(colours_said)));
+            row(Field::encoder, said::info::names::encoder(), each(pictured([](const tal::meta::Stream& one) { return one.encoder; })));
+            row(Field::settings, said::info::names::settings(), each(pictured([](const tal::meta::Stream& one) { return one.settings; })));
+            row(Field::chapters, said::info::names::chapters(), each([](const tal::meta::Description& one) {
+                return one.chapters.empty() ? std::string{} : std::to_string(one.chapters.size());
+            }));
+            row(Field::attachments, said::info::names::attachments(), each([](const tal::meta::Description& one) {
+                if (one.attachments.empty()) return std::string{};
+
+                std::string names;
+
+                for (std::size_t at = 0; at < one.attachments.size() && at < most_named; ++at) names += (at == 0 ? "" : ", ") + one.attachments[at].name;
+
+                return std::to_string(one.attachments.size()) + " · " + names + (one.attachments.size() > most_named ? ", …" : "");
+            }));
 
             const auto streams = [](const tal::meta::Description& one, tal::meta::Stream::Kind wanted) {
                 std::string made_text;
@@ -611,6 +651,8 @@ std::vector<Property> media_properties(const std::vector<std::optional<tal::meta
                         if (!stream.language.empty()) said_stream += " · " + stream.language;
                     } else {
                         said_stream = stream.language.empty() ? stream.codec : stream.language;
+
+                        if (stream.frames) said_stream += " · " + said::info::entries(*stream.frames, tal::text::number(static_cast<double>(*stream.frames), 0));
                     }
 
                     said_stream += track_said(stream);

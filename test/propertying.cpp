@@ -975,6 +975,54 @@ TRIAL("Info: the rows of sounds by their frames, and of an MP3 by its encoder") 
     OUGHT(value_of(two, Field::encoder).empty() && value_of(two, Field::bitrate_mode).empty());
 }
 
+// The rows of a film from its encoder, Dolby Vision, chapters and attachments: HDR with Dolby
+// Vision first (the profile with the compatibility, the layers, what the base layer is compatible
+// with), the encoder and its settings, the count of the chapters, the count of the attachments
+// with at most five names; the subtitles with the count of their entries.
+TRIAL("Info: the rows of a film's encoder, Dolby Vision, chapters and attachments") {
+    using tal::meta::Description;
+    using tal::meta::Stream;
+
+    Description film;
+    Stream picture{Stream::Kind::video, "hevc", "", "", 3840, 2160, 10, tal::meta::Transfer::pq};
+    Stream words{Stream::Kind::subtitle, "srt", "pol"};
+
+    picture.dolby_vision = tal::meta::DolbyVision{.version_major = 1, .profile = 8, .level = 6, .rpu = true, .bl = true, .compatibility = 1};
+    picture.encoder = "x265 3.5+1";
+    picture.settings = "cpuid=1111039 / frame-threads=4";
+    words.frames = 1834;
+    film.type = "video/x-matroska";
+    film.streams = {picture, words};
+    film.chapters = {{std::chrono::milliseconds{0}, std::nullopt, "Początek", ""}, {std::chrono::milliseconds{40}, std::nullopt, "Koniec", ""}};
+
+    for (const std::string_view name : {"cover.jpg", "small_cover.jpg", "a.ttf", "b.ttf", "c.ttf", "d.ttf"})
+        film.attachments.push_back(tal::meta::Attachment{std::string{name}, "font/ttf", 10, ""});
+
+    const std::vector<Property> rows = twa::media_properties({film}, 1, 1);
+
+    SAME(value_of(rows, Field::hdr), "Dolby Vision 8.1 · BL+RPU · " + twa::said::info::compatible("HDR10") + " · PQ");
+    SAME(value_of(rows, Field::encoder), std::string{"x265 3.5+1"});
+    SAME(value_of(rows, Field::settings), std::string{"cpuid=1111039 / frame-threads=4"});
+    SAME(value_of(rows, Field::chapters), std::string{"2"});
+    SAME(value_of(rows, Field::attachments), std::string{"6 · cover.jpg, small_cover.jpg, a.ttf, b.ttf, c.ttf, …"});
+    SAME(value_of(rows, Field::subtitles), "pol · " + twa::said::info::entries(1834, tal::text::number(1834, 0)));
+
+    film.streams.front().dolby_vision = tal::meta::DolbyVision{.profile = 7, .rpu = true, .el = true, .bl = true, .compatibility = 6};
+    film.streams.front().transfer.reset();
+    film.attachments.resize(1);
+    film.chapters.clear();
+
+    const std::vector<Property> second = twa::media_properties({film}, 1, 1);
+
+    SAME(value_of(second, Field::hdr), "Dolby Vision 7.6 · BL+EL+RPU · " + twa::said::info::compatible("Blu-ray"));
+    SAME(value_of(second, Field::attachments), std::string{"1 · cover.jpg"});
+    OUGHT(value_of(second, Field::chapters).empty());
+
+    film.streams.front().dolby_vision = tal::meta::DolbyVision{.profile = 5, .rpu = true, .bl = true};
+
+    SAME(value_of(twa::media_properties({film}, 1, 1), Field::hdr), std::string{"Dolby Vision 5 · BL+RPU"});
+}
+
 // A photo in the Info shows its fields once read, under the head of its group, which takes no mark;
 // in its row the caption changes, an empty one clears it, the digit of a rating gives it, ← and →
 // turn the photo; each change goes into the journal and Ctrl+Z gives the photo back as it was, its

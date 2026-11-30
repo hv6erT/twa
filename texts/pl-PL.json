@@ -390,6 +390,9 @@
       "video": "Obraz",
       "audio": "Dźwięk",
       "subtitles": "Napisy",
+      "settings": "Ustawienia kodera",
+      "chapters": "Rozdziały",
+      "attachments": "Załączniki",
       "bitrate-mode": "Tryb przepływności",
       "encoder": "Koder",
       "container": "Kontener",
@@ -452,6 +455,12 @@
     "sampled": "{} · {} bit",
     "kilobits": "{} kb/s",
     "bits": "{} bit",
+    "compatible": "zgodny z {}",
+    "entries": {
+      "one": "{} wpis",
+      "few": "{} wpisy",
+      "many": "{} wpisów"
+    },
     "peak": "szczyt {}",
     "lossless": "bezstratny",
     "flow-constant": "stała przepływność",
