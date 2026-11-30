@@ -19,6 +19,40 @@ namespace twa {
 
 namespace {
 
+// A codec of the meta streams: its short name, as tal::meta gives it; how people name it in a word
+// or two; how MediaInfo names it in full; whether it is a picture of text (subtitles drawn).
+struct Codec {
+    std::string_view id;
+    std::string_view short_name;
+    std::string_view full_name;
+    bool drawn = false;
+};
+
+// The codecs twa names.
+constexpr Codec codecs[] = {
+    {"hevc", "HEVC", "HEVC (H.265)"}, {"h264", "AVC", "AVC (H.264)"}, {"av1", "AV1", "AV1"}, {"vp9", "VP9", "VP9"},
+    {"vp8", "VP8", "VP8"}, {"mpeg1", "MPEG-1", "MPEG-1 Video"}, {"mpeg2", "MPEG-2", "MPEG-2 Video"},
+    {"mpeg4", "MPEG-4", "MPEG-4 Visual"}, {"vc1", "VC-1", "VC-1"}, {"ffv1", "FFV1", "FFV1"}, {"theora", "Theora", "Theora"},
+    {"mjpeg", "MJPEG", "Motion JPEG"}, {"prores", "ProRes", "Apple ProRes"},
+    {"truehd", "TrueHD", "Dolby TrueHD"}, {"ac3", "AC-3", "Dolby Digital (AC-3)"}, {"eac3", "E-AC-3", "Dolby Digital Plus (E-AC-3)"},
+    {"dts", "DTS", "DTS"}, {"aac", "AAC", "AAC"}, {"flac", "FLAC", "FLAC"}, {"alac", "ALAC", "Apple Lossless (ALAC)"},
+    {"opus", "Opus", "Opus"}, {"vorbis", "Vorbis", "Vorbis"}, {"mp3", "MP3", "MPEG Audio Layer 3 (MP3)"},
+    {"mp2", "MP2", "MPEG Audio Layer 2 (MP2)"}, {"mp1", "MP1", "MPEG Audio Layer 1 (MP1)"}, {"pcm", "PCM", "PCM"},
+    {"wavpack", "WavPack", "WavPack"},
+    {"srt", "SRT", "SubRip (UTF-8)"}, {"ass", "ASS", "Advanced SubStation Alpha (ASS)"}, {"ssa", "SSA", "SubStation Alpha (SSA)"},
+    {"webvtt", "WebVTT", "WebVTT"}, {"mov_text", "Timed Text", "Timed Text (tx3g)"}, {"ttml", "TTML", "TTML"},
+    {"cea608", "CEA-608", "CEA-608"}, {"pgs", "PGS", "PGS", true}, {"vobsub", "VobSub", "VobSub", true}, {"dvb", "DVB", "DVB", true}};
+
+// The codec named `codec`, or none when twa does not know it.
+const Codec* codec_of(std::string_view codec) {
+    for (const Codec& one : codecs)
+        if (one.id == codec) return &one;
+
+    return nullptr;
+}
+
+}
+
 // The name of the primaries of a mastering display, by the chromaticities of BT.2020, Display P3
 // and BT.709 (red, green, blue, to a thousandth); none for others.
 std::optional<std::string> display_named(const tal::meta::Mastering& display) {
@@ -39,6 +73,22 @@ std::optional<std::string> display_named(const tal::meta::Mastering& display) {
     return std::nullopt;
 }
 
+// A codec as MediaInfo names it in full: HEVC (H.265), Dolby Digital (AC-3), SubRip (UTF-8);
+// subtitles drawn as pictures say so; a codec twa does not know keeps the name it has.
+std::string codec_named(std::string_view codec) {
+    const Codec* one = codec_of(codec);
+
+    if (one == nullptr) return std::string{codec};
+
+    return one->drawn ? said::sheet::drawn(std::string{one->full_name}) : std::string{one->full_name};
+}
+
+// A codec in a word or two, as the head of a card shows it: HEVC, AC-3, TrueHD; a codec twa does
+// not know keeps the name it has.
+std::string codec_short(std::string_view codec) {
+    const Codec* one = codec_of(codec);
+
+    return one == nullptr ? std::string{codec} : std::string{one->short_name};
 }
 
 // A length of time as h:mm:ss, or m:ss under an hour.

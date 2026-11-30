@@ -110,6 +110,8 @@ struct Journaled : tal::Event {
 
 [[nodiscard]] std::string item_standing(const Item& item, const Recognition* known);
 
+[[nodiscard]] bool item_placed(const Item& item, const Recognition* known);
+
 struct Itemized {
     std::optional<Item> item;
     tal::Bytes poster;

@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdint>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -11,6 +12,10 @@
 namespace twa {
 
 [[nodiscard]] std::string clocked(std::chrono::milliseconds length);
+
+[[nodiscard]] std::string codec_named(std::string_view codec);
+
+[[nodiscard]] std::string codec_short(std::string_view codec);
 
 [[nodiscard]] std::string channelled(std::uint16_t many);
 
@@ -21,6 +26,8 @@ namespace twa {
 [[nodiscard]] std::string rate_said(const tal::meta::Ratio& rate);
 
 [[nodiscard]] std::string aspect_said(const tal::meta::Ratio& aspect);
+
+[[nodiscard]] std::optional<std::string> display_named(const tal::meta::Mastering& display);
 
 [[nodiscard]] std::string vision_said(const tal::meta::DolbyVision& vision);
 

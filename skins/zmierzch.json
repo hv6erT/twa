@@ -165,7 +165,17 @@
       {"select": "shortcut::key", "style": {"ink": "#5cb8e0", "paper": "#1c1f26", "bold": true}},
       {"select": "shortcut:hover", "style": {"ink": "#ffffff", "paper": "#3d4656"}},
       {"select": "bar label", "style": {"ink": "#aab1bd", "paper": "#1c1f26"}},
-      {"select": "bar label.summary", "style": {"ink": "#5cb8e0", "paper": "#1c1f26"}}
+      {"select": "bar label.summary", "style": {"ink": "#5cb8e0", "paper": "#1c1f26"}},
+      {"select": "input::hint", "style": {"ink": "#5f6878", "paper": "#151820", "faint": false}},
+      {"select": "properties-view label.title", "style": {"ink": "#8fb8ff", "bold": true}},
+      {"select": "properties-view label.hint", "style": {"ink": "#6f7684"}},
+      {"select": "properties-view label.chip", "style": {"ink": "#ffffff", "paper": "#0b0d10"}},
+      {"select": "properties-view label.chip.lit", "style": {"ink": "#0d1117", "paper": "#e8c26e", "bold": true}},
+      {"select": "properties-view label::ok", "style": {"ink": "#7fc99a", "bold": true}},
+      {"select": "properties-view label.bar", "style": {"ink": "#aab1bd", "paper": "#1c1f26"}},
+      {"select": "properties-view table.parts:current", "style": {"ink": "#ffffff", "paper": "#264a66", "bold": true}},
+      {"select": "table::sign", "style": {"ink": "#5cb8e0"}},
+      {"select": "table:focus::sign", "style": {"ink": "#ffe08a", "paper": "#264a66"}}
     ],
     "glyphs": {}
   }

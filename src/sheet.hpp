@@ -38,10 +38,17 @@ struct SheetSection {
     friend bool operator==(const SheetSection&, const SheetSection&) = default;
 };
 
+struct SheetChip {
+    std::string text;
+    bool lit = false;
+
+    friend bool operator==(const SheetChip&, const SheetChip&) = default;
+};
+
 struct SheetHead {
     std::string title;
     std::string line;
-    std::vector<std::string> chips;
+    std::vector<SheetChip> chips;
     std::string standing;
 
     friend bool operator==(const SheetHead&, const SheetHead&) = default;
@@ -60,6 +67,7 @@ struct SheetSource {
     const Item* item = nullptr;
     std::vector<Identity> identities;
     std::string standing;
+    bool placed = false;
 };
 
 [[nodiscard]] PropertySheet sheet_of(const SheetSource& source);

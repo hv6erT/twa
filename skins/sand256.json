@@ -166,7 +166,17 @@
       {"select": "shortcut::key", "style": {"ink": "black", "paper": "rgb554", "bold": true}},
       {"select": "shortcut:hover", "style": {"ink": "black", "paper": "rgb452"}},
       {"select": "bar label", "style": {"ink": "black", "paper": "rgb554"}},
-      {"select": "bar label.summary", "style": {"ink": "black", "paper": "rgb554"}}
+      {"select": "bar label.summary", "style": {"ink": "black", "paper": "rgb554"}},
+      {"select": "input::hint", "style": {"ink": "black", "paper": "rgb452", "faint": false}},
+      {"select": "properties-view label.title", "style": {"ink": "black", "bold": true}},
+      {"select": "properties-view label.hint", "style": {"ink": "black"}},
+      {"select": "properties-view label.chip", "style": {"ink": "black", "paper": "rgb452"}},
+      {"select": "properties-view label.chip.lit", "style": {"ink": "black", "paper": "rgb400", "bold": true}},
+      {"select": "properties-view label::ok", "style": {"ink": "rgb030", "bold": true}},
+      {"select": "properties-view label.bar", "style": {"ink": "black", "paper": "rgb554"}},
+      {"select": "properties-view table.parts:current", "style": {"ink": "black", "paper": "rgb452", "bold": true}},
+      {"select": "table::sign", "style": {"ink": "red"}},
+      {"select": "table:focus::sign", "style": {"ink": "rgb400", "paper": "rgb452"}}
     ],
     "glyphs": {}
   }

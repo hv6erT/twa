@@ -383,6 +383,14 @@ std::string InfoCard::standing_said() const {
     return item_standing(*item_, from != nullptr ? from->recognition() : nullptr);
 }
 
+// Whether `item` stands where its library wants it, as the recognition `known` (of the folder
+// card it was seen in) has it.
+bool item_placed(const Item& item, const Recognition* known) {
+    const Recognized* one = known != nullptr && known->folder().same(item.where.parent()) ? known->of(item.where.name()) : nullptr;
+
+    return one != nullptr && one->standing == Standing::placed;
+}
+
 // The state of `item` as the recognition `known` (of the folder card it was seen in) has it: its
 // sign and what it means, with its name as the layout gives it; its own name without one.
 std::string item_standing(const Item& item, const Recognition* known) {

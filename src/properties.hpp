@@ -113,6 +113,25 @@ private:
     tal::Scope looks_;
 };
 
+class ChipFlow : public tal::Node {
+public:
+    ChipFlow();
+
+    void set(const std::vector<SheetChip>& chips);
+
+    [[nodiscard]] std::vector<std::string> texts() const;
+
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override;
+
+    void arrange(tal::Area inside) override;
+
+private:
+    [[nodiscard]] std::vector<tal::Area> spread(int wide) const;
+
+    std::vector<std::shared_ptr<tal::Node>> gone_;
+};
+
 class PropertiesView : public View {
 public:
     explicit PropertiesView(std::shared_ptr<PropertiesCard> card);
@@ -131,6 +150,12 @@ public:
 
     [[nodiscard]] const std::vector<FilterSwitch*>& switches() const { return switches_; }
 
+    [[nodiscard]] const ChipFlow& chips() const { return *chips_; }
+
+    [[nodiscard]] const tal::Label& standing() const { return *standing_; }
+
+    [[nodiscard]] std::size_t section() const { return section_; }
+
     [[nodiscard]] std::string count() const;
 
     [[nodiscard]] std::vector<std::string> head() const;
@@ -143,15 +168,17 @@ private:
 
     void reshown();
 
-    void headed(tal::Label& one, std::shared_ptr<tal::Node>& kept, std::size_t at, bool on);
+    void standing_shown(const std::string& said);
 
     void switched(std::size_t which);
 
     void stepped(bool forward);
 
-    void reached(std::size_t section);
+    void reached(std::size_t section, bool focusing);
 
     void keyed(tal::KeyEvent& what);
+
+    [[nodiscard]] bool narrowed() const;
 
     std::shared_ptr<Rows> rows_;
     std::shared_ptr<Parts> parts_;
@@ -160,17 +187,17 @@ private:
     tal::Image* poster_ = nullptr;
     tal::Label* title_ = nullptr;
     tal::Label* line_ = nullptr;
-    tal::Label* chips_ = nullptr;
+    ChipFlow* chips_ = nullptr;
     tal::Label* standing_ = nullptr;
     tal::Column* head_ = nullptr;
-    std::shared_ptr<tal::Node> line_kept_;
     std::shared_ptr<tal::Node> standing_kept_;
     tal::Field* field_ = nullptr;
     tal::Label* count_ = nullptr;
     std::vector<FilterSwitch*> switches_;
+    std::size_t section_ = 0;
     std::uint64_t pictured_ = 0;
     bool focusing_ = false;
+    bool reshowing_ = false;
     tal::Hooks hooks_;
 };
-
 }

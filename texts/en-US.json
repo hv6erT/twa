@@ -1322,11 +1322,9 @@
     "reading": "Reading…",
     "nothing": "Nothing fits the filter. Esc clears it.",
     "shown": "showing {} of {}",
-    "hint": "↑↓ row · Tab sections · Ctrl+F filter · ✎ only editable · ● only changed · ∅ without empty · ⊕ pinned filter · Ctrl+C copies the rows in sight · Esc clears the filter, then goes back to the list",
     "seconds": "{} s",
     "bytes": "{} B",
     "overall": "overall",
-    "aspect": "picture {}",
     "milliseconds": "{} ms",
     "after-picture": "after the picture",
     "directed": "dir. {}",
@@ -1367,7 +1365,36 @@
       "depth": "Depth and sampling",
       "delay": "Delay",
       "format": "Format",
-      "id": "Identifier"
+      "id": "Identifier",
+      "mastering": "Mastering display",
+      "light": "MaxCLL / MaxFALL"
+    },
+    "drawn": "{} (picture)",
+    "filter": "Filter",
+    "filter-hint": "name or value: hdr, pl, 5.1…",
+    "folded": "Folded, no hits: {}",
+    "folded-group": "{} (0 of {})",
+    "keys": "↑↓ row · Tab sections · Ctrl+F filter · Ctrl+C copies the rows in sight · Esc clears the filter, then goes back to the list",
+    "light": "{} / {} cd/m²",
+    "luminance": "{}–{} cd/m²",
+    "matrix": "matrix {}",
+    "parameters": {
+      "one": "{} parameter",
+      "other": "{} parameters"
+    },
+    "section": "section {}",
+    "share": "{}% of the file",
+    "channels": {
+      "one": "{} channel",
+      "other": "{} channels"
+    },
+    "aspects": "picture {} · pixel {}",
+    "bar": "✎ text · ⇄ yes/no: values that can be changed · the rest is read from the file",
+    "switches": {
+      "editable": "✎ editable",
+      "changed": "● changed",
+      "filled": "hide empty",
+      "pinned": "⊕ pin the filter"
     }
   }
 }

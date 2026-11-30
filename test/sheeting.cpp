@@ -23,6 +23,7 @@
 #include "desk.hpp"
 #include "folder.hpp"
 #include "info.hpp"
+#include "library.hpp"
 #include "nfo.hpp"
 #include "options.hpp"
 #include "properties.hpp"
@@ -129,8 +130,9 @@ std::string lump(std::string_view hex) {
     return made;
 }
 
-// A film as mkvmerge writes one: HEVC in HDR10 with its encoder, TrueHD Atmos in English (the
-// default), AC-3 in Polish named "Lektor", SubRip in Polish (forced), two chapters and a cover.
+// A film as mkvmerge writes one: HEVC in HDR10 (BT.2020, a mastering display and light levels)
+// with its encoder, TrueHD Atmos in English (the default), AC-3 in Polish named "Lektor", SubRip in
+// Polish (forced), two chapters and a cover.
 tal::meta::Description film() {
     using tal::meta::Stream;
 
@@ -145,6 +147,10 @@ tal::meta::Description film() {
     picture.aspect = tal::meta::Ratio{12, 5};
     picture.chroma = "4:2:0";
     picture.encoder = "x265 3.5+1";
+    picture.codec_id = "V_MPEGH/ISO/HEVC";
+    picture.bytes = 55'200'000'000;
+    picture.colour = tal::meta::Colour{.primaries = 9, .transfer = 16, .matrix = 9, .full_range = false, .brightest_content = 1003, .brightest_frame = 241,
+                                       .mastering = tal::meta::Mastering{.primaries = {{{0.708, 0.292}, {0.170, 0.797}, {0.131, 0.046}}}, .white = {0.3127, 0.329}, .darkest = 0.0001, .brightest = 1000}};
     picture.settings = "crf=16";
     picture.by_default = true;
     atmos.commercial = "Dolby TrueHD with Dolby Atmos";
@@ -152,10 +158,13 @@ tal::meta::Description film() {
     atmos.depth = 24;
     atmos.bitrate = 4'612'000;
     atmos.by_default = true;
+    atmos.codec_id = "A_TRUEHD";
+    atmos.lossless = true;
     lector.bitrate = 640'000;
     lector.delay = std::chrono::milliseconds{-5};
     words.forced = true;
     words.frames = 41;
+    words.codec_id = "S_TEXT/UTF8";
     made.type = "video/x-matroska";
     made.properties.duration = std::chrono::milliseconds{9'329'856};
     made.streams = {picture, atmos, lector, words};
@@ -278,8 +287,9 @@ TRIAL("Properties: the sheet of a film, section by section") {
 
     OUGHT(ids_of(sheet) == (std::vector<std::string>{"general", "video", "audio", "subtitles", "chapters", "attachments", "file"}));
     SAME(sheet.sections[2].groups.size(), std::size_t{2});
-    SAME(sheet.sections[1].groups[0].title, said::sheet::sections::video() + " #1 · hevc · HDR10");
-    SAME(sheet.sections[2].groups[1].title, said::sheet::sections::audio() + " #2 · pol · ac3 5.1");
+    SAME(sheet.sections[1].groups[0].title, said::sheet::sections::video() + " #1 · HEVC · HDR10");
+    SAME(sheet.sections[2].groups[0].title, said::sheet::sections::audio() + " #1 · eng · TrueHD Atmos 7.1");
+    SAME(sheet.sections[2].groups[1].title, said::sheet::sections::audio() + " #2 · pol · AC-3 5.1");
 
     const SheetRow duration = row_of(sheet, "general.duration");
 
@@ -295,14 +305,30 @@ TRIAL("Properties: the sheet of a film, section by section") {
     OUGHT(row_of(sheet, "general.size").kind == RowKind::read);
 
     SAME(row_of(sheet, "video1.size").value, said::info::pixels("3840", "1600"));
-    SAME(row_of(sheet, "video1.size").aside, said::sheet::aspect(tal::text::number(2.4, 2) + ":1"));
+    SAME(row_of(sheet, "video1.size").aside, said::sheet::aspects(tal::text::number(2.4, 2) + ":1", "1:1"));
+    SAME(row_of(sheet, "video1.codec").value, std::string{"HEVC (H.265)"});
+    SAME(row_of(sheet, "video1.codec").aside, std::string{"V_MPEGH/ISO/HEVC"});
+    SAME(row_of(sheet, "video1.profile").value, std::string{"Main 10 @ L5.1 @ High"});
+    SAME(row_of(sheet, "video1.frames").value, said::info::frame_rate(tal::text::number(23.976, 3)));
+    SAME(row_of(sheet, "video1.frames").aside, std::string{"24000/1001"});
     SAME(row_of(sheet, "video1.depth").value, said::info::bits("10") + " · 4:2:0");
+    SAME(row_of(sheet, "video1.depth").aside, std::string{"YUV"});
+    SAME(row_of(sheet, "video1.hdr").value, std::string{"HDR10"});
+    SAME(row_of(sheet, "video1.hdr").aside, std::string{"SMPTE ST 2084 (PQ)"});
+    SAME(row_of(sheet, "video1.colours").value, "BT.2020 · " + said::info::range_limited());
+    SAME(row_of(sheet, "video1.colours").aside, said::sheet::matrix("BT.2020 NCL"));
+    SAME(row_of(sheet, "video1.mastering").value, "BT.2020 · " + said::sheet::luminance(tal::text::number(0.0001, 4), tal::text::number(1000, 0)));
+    SAME(row_of(sheet, "video1.mastering").aside, std::string{"SMPTE ST 2086"});
+    SAME(row_of(sheet, "video1.light").value, said::sheet::light("1003", "241"));
+    SAME(row_of(sheet, "video1.light").aside, std::string{"CTA-861.3"});
+    SAME(row_of(sheet, "video1.bitrate").aside, tal::text::size(55'200'000'000) + " · " + said::sheet::share(tal::text::number(90, 0)));
     SAME(row_of(sheet, "video1.encoder").aside, std::string{"crf=16"});
     OUGHT(row_of(sheet, "video1.default").kind == RowKind::flag);
     SAME(row_of(sheet, "video1.default").value, said::info::yes());
 
     SAME(row_of(sheet, "audio1.codec").value, std::string{"Dolby TrueHD with Dolby Atmos"});
-    SAME(row_of(sheet, "audio1.channels").value, std::string{"7.1"});
+    SAME(row_of(sheet, "audio1.codec").aside, "A_TRUEHD · " + said::info::lossless());
+    SAME(row_of(sheet, "audio1.channels").value, "7.1 · " + said::sheet::channels(8, "8"));
     SAME(row_of(sheet, "audio1.sampling").value, said::info::kilohertz(tal::text::number(48, 0)) + " · " + said::info::bits("24"));
     SAME(row_of(sheet, "audio2.name").value, std::string{"Lektor"});
     OUGHT(row_of(sheet, "audio2.name").kind == RowKind::text);
@@ -313,7 +339,8 @@ TRIAL("Properties: the sheet of a film, section by section") {
     SAME(row_of(sheet, "subtitles1.language").value, std::string{"pl-PL"});
     SAME(row_of(sheet, "subtitles1.language").aside, std::string{"BCP 47"});
     SAME(row_of(sheet, "subtitles1.forced").value, said::info::yes());
-    SAME(row_of(sheet, "subtitles1.format").aside, said::info::entries(41, tal::text::number(41, 0)));
+    SAME(row_of(sheet, "subtitles1.format").value, std::string{"SubRip (UTF-8)"});
+    SAME(row_of(sheet, "subtitles1.format").aside, "S_TEXT/UTF8 · " + said::info::entries(41, tal::text::number(41, 0)));
 
     SAME(row_of(sheet, "chapter1").label, std::string{"01 · 0:00.000"});
     SAME(row_of(sheet, "chapter2").label, std::string{"02 · 6:12.581"});
@@ -330,6 +357,43 @@ TRIAL("Properties: the sheet of a film, section by section") {
     SAME(row_of(tagged, "subtitles1.language").aside, std::string{"BCP 47"});
     SAME(row_of(tagged, "subtitles2.language").value, std::string{"und"});
     SAME(row_of(tagged, "subtitles2.language").aside, std::string{"ISO 639-2"});
+
+    tal::meta::Description plain;
+    tal::meta::Stream picture{tal::meta::Stream::Kind::video, "h264", "", "", 1920, 1080};
+
+    picture.aspect = tal::meta::Ratio{16, 9};
+    picture.colour = tal::meta::Colour{.primaries = 1, .transfer = 1, .matrix = 0, .full_range = true};
+    picture.frame_rate = tal::meta::Ratio{25, 1};
+    picture.constant_rate = true;
+    plain.streams = {picture};
+
+    const PropertySheet sdr = twa::sheet_of({entry, &plain, nullptr, {}, {}});
+
+    OUGHT(std::none_of(sdr.sections[1].groups[0].rows.begin(), sdr.sections[1].groups[0].rows.end(), [](const SheetRow& one) { return one.key == "video1.mastering"; }));
+    SAME(row_of(sdr, "video1.colours").aside, "BT.709 · " + said::sheet::matrix("RGB"));
+    SAME(row_of(sdr, "video1.depth").aside, std::string{"RGB"});
+    SAME(row_of(sdr, "video1.frames").value, said::info::frame_rate("25"));
+    SAME(row_of(sdr, "video1.frames").aside, said::info::constant());
+
+    picture.width = 720;
+    picture.height = 576;
+    plain.streams = {picture};
+    SAME(row_of(twa::sheet_of({entry, &plain, nullptr, {}, {}}), "video1.size").aside, said::sheet::aspects("16:9", "64:45"));
+
+    tal::meta::Stream vision{tal::meta::Stream::Kind::video, "hevc", "", "", 3840, 2160, 10, tal::meta::Transfer::pq};
+
+    vision.dolby_vision = tal::meta::DolbyVision{.version_major = 1, .profile = 8, .level = 6, .rpu = true, .bl = true, .compatibility = 1};
+    plain.streams = {vision};
+
+    const PropertySheet dolby = twa::sheet_of({entry, &plain, nullptr, {}, {}});
+
+    SAME(row_of(dolby, "video1.hdr").value, std::string{"Dolby Vision 8.1 · HDR10"});
+    SAME(row_of(dolby, "video1.hdr").aside, "BL+RPU · " + said::info::compatible("HDR10") + " · SMPTE ST 2084 (PQ)");
+    SAME(dolby.sections[1].groups[0].title, said::sheet::sections::video() + " #1 · HEVC · Dolby Vision 8.1");
+
+    SAME(twa::codec_named("pgs"), said::sheet::drawn("PGS"));
+    SAME(twa::codec_short("eac3"), std::string{"E-AC-3"});
+    SAME(twa::codec_named("xyz"), std::string{"xyz"});
 }
 
 // The head of a file: its own title, the chips of the picture, length, sounds, subtitles and size;
@@ -343,10 +407,10 @@ TRIAL("Properties: the head and the sections of an item of a library") {
 
     SAME(plain.head.title, std::string{"Dune: Part One"});
     OUGHT(plain.head.line.empty());
-    OUGHT(plain.head.chips == (std::vector<std::string>{"3840×1600", "hevc Main 10", "HDR10", said::info::frame_rate(tal::text::number(23.976, 3)), "2:35:29",
-                                                        "Dolby TrueHD with Dolby Atmos 7.1 · ENG", "ac3 5.1 · POL",
-                                                        said::sheet::subtitles_chip("PL-PL " + said::info::flags::forced()),
-                                                        tal::text::size(61'400'000'000) + " · " + said::info::megabits(tal::text::number(52.6, 1))}));
+    OUGHT(plain.head.chips == (std::vector<twa::SheetChip>{{"3840×1600"}, {"HEVC Main 10"}, {"HDR10", true}, {said::info::frame_rate(tal::text::number(23.976, 3))}, {"2:35:29"},
+                                                           {"TrueHD Atmos 7.1 · ENG"}, {"AC-3 5.1 · POL"},
+                                                           {said::sheet::subtitles_chip("PL-PL " + said::info::flags::forced())},
+                                                           {tal::text::size(61'400'000'000) + " · " + said::info::megabits(tal::text::number(52.6, 1))}}));
 
     twa::Item item;
 
@@ -356,11 +420,11 @@ TRIAL("Properties: the head and the sections of an item of a library") {
     item.described = twa::Nfo::read("<movie><title>Diuna</title><originaltitle>Dune: Part One</originaltitle><year>2021</year><director>Denis Villeneuve</director></movie>");
 
     const std::vector<twa::Identity> numbers{{"tmdb", "438631"}, {"imdb", "tt1160419"}};
-    const PropertySheet held = twa::sheet_of({entry, &one, &item, numbers, "Diuna (2021) · " + said::item::placed()});
+    const PropertySheet held = twa::sheet_of({entry, &one, &item, numbers, "Diuna (2021) · " + said::item::placed(), true});
 
     SAME(held.head.title, std::string{"Diuna"});
     SAME(held.head.line, "(2021) · Dune: Part One · " + said::sheet::directed("Denis Villeneuve"));
-    SAME(held.head.standing, "Diuna (2021) · " + said::item::placed() + " · " + said::sheet::described() + " · " + twa::source_named("tmdb") + " 438631 · " +
+    SAME(held.head.standing, "✓ Diuna (2021) · " + said::item::placed() + " · ✓ " + said::sheet::described() + " · " + twa::source_named("tmdb") + " 438631 · " +
                                  twa::source_named("imdb") + " tt1160419 · " + said::sheet::chapters_note(2, "2"));
     OUGHT(ids_of(held) == (std::vector<std::string>{"general", "video", "audio", "subtitles", "chapters", "attachments", "nfo", "identity", "file"}));
     SAME(held.sections[6].groups[0].title, said::sheet::groups::nfo("Diuna.nfo"));
@@ -433,7 +497,7 @@ TRIAL("Properties: the filter, rule by rule") {
     for (const twa::SievedSection& section : lone.sections) {
         if (section.id == "video") {
             SAME(section.hits, std::size_t{1});
-            SAME(section.total, std::size_t{12});
+            SAME(section.total, std::size_t{14});
         } else {
             SAME(section.hits, std::size_t{0});
             OUGHT(section.groups.empty());
@@ -464,9 +528,12 @@ TRIAL("Properties: the switches narrow the rows") {
 }
 
 // The card over the film of ffmpeg: its sections as tal::meta reads the file, the title and the
-// chips in the head; the filter typed after Ctrl+F narrows the rows and counts them, Esc clears it
-// and then goes back to the list; Tab goes from section to section; a click on a switch turns it,
-// and so does its command; Ctrl+C copies the rows in sight.
+// chips in the head, one section in sight (General first) with its count, the hint in the empty
+// field; the filter typed after Ctrl+F shows the rows of every section, each group under
+// "Section › Group", the groups without hits named last, and counts them; Esc clears it and then
+// goes back to the list; Tab shows the next section, Shift+Tab the one before; a click on a
+// section, or ↑ ↓ in the list, shows it, and Enter there goes to its rows; a click on a switch
+// turns it, and so does its command; Ctrl+C copies the rows in sight.
 TRIAL("Properties: the card over a film, its filter, switches and keys") {
     Desk desk;
     Scene scene{{.screen = {120, 40}}};
@@ -478,8 +545,21 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
 
     OUGHT(ids_of(shown.card().sheet()) == (std::vector<std::string>{"general", "video", "audio", "subtitles", "chapters", "file"}));
     SAME(view.head().front(), std::string{"Stary"});
-    OUGHT(view.head()[2].find("│  " + said::info::frame_rate(tal::text::number(1, 0)) + "  │") != std::string::npos);
+    OUGHT(view.head()[2].find(" │ " + said::info::frame_rate(tal::text::number(1, 0)) + " │ ") != std::string::npos);
     SAME(view.sections().model().rows(), std::size_t{6});
+    SAME(view.section(), std::size_t{0});
+    SAME(view.lines().front(), said::sheet::groups::container());
+    SAME(*view.table().current, std::size_t{1});
+
+    const std::optional<tal::Spot> titled = scene.where("Stary ✎");
+
+    OUGHT(titled.has_value());
+
+    if (titled) OUGHT(scene.at({titled->x + 6, titled->y}).look.ink != scene.at(*titled).look.ink);
+
+    SAME(view.count(), said::sheet::section(said::sheet::sections::general()) + " · " + said::sheet::parameters(8, "8"));
+    SAME(*view.field().hint, said::sheet::filter_hint());
+    OUGHT(scene.where(said::sheet::filter_hint().substr(0, 10)).has_value());
 
     shown.active(2);
     shown.screen->commands().find("filter")->run();
@@ -494,7 +574,11 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
 
     SAME(view.count(), said::sheet::shown(std::to_string(narrowed.shown), std::to_string(narrowed.total)));
     OUGHT(narrowed.shown < narrowed.total);
-    SAME(view.lines().front(), "── " + said::sheet::sections::audio() + " ──");
+    SAME(*view.sections().current, std::size_t{2});
+    OUGHT(view.lines().front().starts_with(said::sheet::sections::audio() + " › " + said::sheet::sections::audio() + " #1 · pol"));
+    OUGHT(view.lines().back().starts_with(said::sheet::folded("").substr(0, 8)));
+    OUGHT(view.lines().back().find(said::sheet::folded_group(said::sheet::sections::audio() + " #2 · eng · FLAC 1 (mono)", "12")) != std::string::npos);
+    OUGHT(!scene.where(said::sheet::filter_hint().substr(0, 10)).has_value());
 
     scene.press(Key{Code::enter});
     Shown::settled(desk, scene);
@@ -516,25 +600,48 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
     OUGHT(shown.card().filter().empty());
     SAME(*view.field().text, std::string{});
 
-    view.table().current = 0;
     scene.press(Key{Code::tab});
     Shown::settled(desk, scene);
+    SAME(view.section(), std::size_t{1});
     SAME(*view.sections().current, std::size_t{1});
+    OUGHT(view.lines().front().starts_with(said::sheet::sections::video() + " #1 · FFV1"));
+    SAME(view.count(), said::sheet::section(said::sheet::sections::video()) + " · " + said::sheet::parameters(12, "12"));
     scene.press(Key{Code::tab, Mods{.shift = true}});
     Shown::settled(desk, scene);
-    SAME(*view.sections().current, std::size_t{0});
+    SAME(view.section(), std::size_t{0});
+    scene.press(Key{Code::tab, Mods{.shift = true}});
+    Shown::settled(desk, scene);
+    SAME(view.section(), std::size_t{5});
+
+    const std::optional<tal::Spot> chapters = scene.where(said::sheet::sections::chapters());
+
+    OUGHT(chapters.has_value());
+
+    if (chapters) scene.click(*chapters);
+
+    Shown::settled(desk, scene);
+    SAME(view.section(), std::size_t{4});
+    OUGHT(view.sections().focused());
+    scene.press(Key{Code::up});
+    Shown::settled(desk, scene);
+    SAME(view.section(), std::size_t{3});
+    scene.press(Key{Code::enter});
+    Shown::settled(desk, scene);
+    OUGHT(view.table().focused());
 
     SAME(view.switches().size(), std::size_t{4});
-    scene.click(*view.switches()[2]);
+    scene.click(*view.switches()[0]);
+    Shown::settled(desk, scene);
+    OUGHT(shown.card().sieving().editable);
+    OUGHT(view.switches()[0]->has_class("on"));
+    shown.screen->commands().find("properties-editable")->run();
+    Shown::settled(desk, scene);
+    OUGHT(!shown.card().sieving().editable);
+    OUGHT(!view.switches()[0]->has_class("on"));
+    shown.screen->commands().find("properties-filled")->run();
     Shown::settled(desk, scene);
     OUGHT(shown.card().sieving().filled);
     OUGHT(view.switches()[2]->has_class("on"));
-    shown.screen->commands().find("properties-filled")->run();
-    Shown::settled(desk, scene);
-    OUGHT(!shown.card().sieving().filled);
-    shown.screen->commands().find("properties-editable")->run();
-    Shown::settled(desk, scene);
-    OUGHT(shown.card().sieving().editable);
 
     scene.press(Key{Code::escape});
     Shown::settled(desk, scene);
@@ -575,4 +682,73 @@ TRIAL("Properties: the pinned filter, and the card kept in a layout") {
     OUGHT(back->pinned());
     OUGHT(back->sieving() == (Sieving{.filled = true}));
     OUGHT(back->entry() && back->entry()->where.same(Path{"/home/note.txt"}));
+}
+
+// Chips go side by side a cell apart; one that does not fit goes whole to the next line; one that
+// stands out has the class "lit".
+TRIAL("Properties: the chips of the head, whole on their lines") {
+    Scene scene{{.screen = {12, 4}}};
+    tal::Document document{scene.time()};
+    twa::ChipFlow& flow = document.children().add<twa::ChipFlow>();
+
+    flow.set({{"abcd"}, {"HDR", true}, {"xy"}});
+    scene.show(document);
+    scene.wait(0ms);
+
+    SAME(scene.row(0), std::string{" abcd   HDR "});
+    SAME(scene.row(1), std::string{" xy         "});
+    OUGHT(flow.texts() == (std::vector<std::string>{"abcd", "HDR", "xy"}));
+
+    std::vector<bool> lit;
+
+    for (const tal::Node& one : flow.children()) lit.push_back(one.has_class("lit"));
+
+    OUGHT(lit == (std::vector<bool>{false, true, false}));
+}
+
+// The card over a film of a library, a folder with its description and poster: the poster in
+// the head, the title of the description, its state with a ✓ (in the part "ok") before what it
+// holds, and the section of the description.
+TRIAL("Properties: the card of an item of a library") {
+    Desk desk;
+    Scene scene{{.screen = {140, 40}}};
+
+    desk.folder("/Filmy/Blade Runner (1982)");
+    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).mkv", lump(ffmpeg_film));
+    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo", "<movie><title>Łowca androidów</title><year>1982</year></movie>");
+    desk.file("/Filmy/Blade Runner (1982)/poster.jpg", "poster");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+
+    tal::Document document{scene.time()};
+    tal::Layers* layers = &document.children().add<tal::Layers>();
+    auto screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
+                                                tal::Port<tal::Desktop>{desk.desktop}, Path{"/Filmy"});
+
+    (void)layers->open(screen);
+    scene.show(document);
+    screen->begun();
+    Shown::settled(desk, scene);
+    dynamic_cast<twa::FolderCard&>(*screen->workspace().panes()[0]->card()).point("Blade Runner (1982)");
+    screen->commands().find("properties")->run();
+    Shown::settled(desk, scene);
+    Shown::settled(desk, scene);
+
+    auto& card = dynamic_cast<twa::PropertiesCard&>(*screen->workspace().panes()[1]->card());
+    auto& view = dynamic_cast<twa::PropertiesView&>(*screen->workspace().panes()[1]->view());
+
+    OUGHT(card.item().has_value());
+    OUGHT(!card.poster_picture().empty());
+    SAME(view.head().front(), std::string{"Łowca androidów"});
+    SAME(view.head()[1], std::string{"(1982)"});
+    OUGHT(ids_of(card.sheet()) == (std::vector<std::string>{"nfo", "file"}));
+
+    const std::string standing = *view.standing().text;
+
+    OUGHT(standing.find("✓ " + said::sheet::described()) != std::string::npos);
+    OUGHT(!view.standing().marks->empty());
+
+    for (const tal::Mark& one : *view.standing().marks) {
+        SAME(standing.substr(one.from, one.upto - one.from), std::string{"✓"});
+        SAME(one.part, std::string{"ok"});
+    }
 }

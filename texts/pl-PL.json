@@ -1350,11 +1350,9 @@
     "reading": "Czytam…",
     "nothing": "Nic nie pasuje do filtra. Esc czyści filtr.",
     "shown": "pokazuje {} z {}",
-    "hint": "↑↓ wiersz · Tab sekcje · Ctrl+F filtr · ✎ tylko edytowalne · ● tylko zmienione · ∅ bez pustych · ⊕ przypięty filtr · Ctrl+C kopiuje widoczne wiersze · Esc czyści filtr, potem wraca do listy",
     "seconds": "{} s",
     "bytes": "{} B",
     "overall": "całkowita",
-    "aspect": "obraz {}",
     "milliseconds": "{} ms",
     "after-picture": "względem obrazu",
     "directed": "reż. {}",
@@ -1396,7 +1394,38 @@
       "depth": "Głębia i próbkowanie",
       "delay": "Przesunięcie",
       "format": "Format",
-      "id": "Identyfikator"
+      "id": "Identyfikator",
+      "mastering": "Wyświetlacz wzorcowy",
+      "light": "MaxCLL / MaxFALL"
+    },
+    "drawn": "{} (obraz)",
+    "filter": "Filtr",
+    "filter-hint": "nazwa albo wartość: hdr, pl, 5.1…",
+    "folded": "Zwinięte, bez trafień: {}",
+    "folded-group": "{} (0 z {})",
+    "keys": "↑↓ wiersz · Tab sekcje · Ctrl+F filtr · Ctrl+C kopiuje widoczne · Esc czyści filtr, potem wraca do listy",
+    "light": "{} / {} cd/m²",
+    "luminance": "{}–{} cd/m²",
+    "matrix": "macierz {}",
+    "parameters": {
+      "one": "{} parametr",
+      "few": "{} parametry",
+      "many": "{} parametrów"
+    },
+    "section": "sekcja {}",
+    "share": "{}% pliku",
+    "channels": {
+      "one": "{} kanał",
+      "few": "{} kanały",
+      "many": "{} kanałów"
+    },
+    "aspects": "obraz {} · piksel {}",
+    "bar": "✎ tekst · ⇄ tak/nie: wartości, które da się zmienić · reszta to odczyt z pliku",
+    "switches": {
+      "editable": "✎ edytowalne",
+      "changed": "● zmienione",
+      "filled": "ukryj puste",
+      "pinned": "⊕ przypnij filtr"
     }
   }
 }

@@ -59,10 +59,16 @@ struct SievedGroup {
     std::vector<SievedRow> rows;
 };
 
+struct FoldedGroup {
+    std::string title;
+    std::size_t total = 0;
+};
+
 struct SievedSection {
     std::string id;
     std::string name;
     std::vector<SievedGroup> groups;
+    std::vector<FoldedGroup> folded;
     std::size_t hits = 0;
     std::size_t total = 0;
 };
