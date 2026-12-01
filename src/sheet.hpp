@@ -36,6 +36,7 @@ struct SheetRow {
     std::string locked{};
     std::vector<std::string> values{};
     bool own = false;
+    int better = 0;
 
     friend bool operator==(const SheetRow&, const SheetRow&) = default;
 };
@@ -108,5 +109,7 @@ struct SheetSource {
 [[nodiscard]] std::string episode_key(int season, int number);
 
 [[nodiscard]] std::string differing(const std::vector<std::string>& values);
+
+[[nodiscard]] bool differs(const SheetRow& row);
 
 }

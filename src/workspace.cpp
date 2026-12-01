@@ -657,15 +657,16 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 // landing cards and asking for the menu of one (told on as `CardMenuAsked`), entries carried from
 // it landing, files asked to be opened, filters given, options asked to be changed, changes of
 // properties asked to be saved and saved, their files asked to be checked, their checks looked up,
-// their releases and their reports asked for, their values asked for, places of a tree opened and
-// pinned, licences and places of the network and the window "Go to" asked for, and "Open a card"
-// (told on as `FileOpenAsked`, `Filtered`, `OptionAsked`, `SaveAsked`, `SaveEnded`, `CheckAsked`,
-// `ChecksAsked`, `ReleasesAsked`, `ReportAsked`, `ValuesAsked`, `TreeOpened`, `TreePinned`,
-// `LicenceAsked`, `PlaceAsked`, `GoAsked`, `CardAsked` and `OpenAsked` of the workspace), and
-// tidyings done, titles, logins and places forgotten asked for, what items ask for and what goes to
-// the journal (`Tidied`, `SearchAsked`, `LoginAsked`, `PlaceForgetAsked`, `ItemAsked`, `Journaled`,
-// `ShelveAsked`, `ClashAsked`, `PlainAsked`, `CoverAsked`, `AlbumSearchAsked`, `RevertAsked`,
-// `ReturnAsked`).
+// their releases and their reports asked for, the card or the trash of a side of a comparison asked
+// for, their values asked for, places of a tree opened and pinned, licences and places of the
+// network and the window "Go to" asked for, and "Open a card" (told on as `FileOpenAsked`,
+// `Filtered`, `OptionAsked`, `SaveAsked`, `SaveEnded`, `CheckAsked`, `ChecksAsked`,
+// `ReleasesAsked`, `ReportAsked`, `SideShowAsked`, `SideTrashAsked`, `ValuesAsked`, `TreeOpened`,
+// `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `CardAsked` and `OpenAsked` of the
+// workspace), and tidyings done, titles, logins and places forgotten asked for, what items ask for
+// and what goes to the journal (`Tidied`, `SearchAsked`, `LoginAsked`, `PlaceForgetAsked`,
+// `ItemAsked`, `Journaled`, `ShelveAsked`, `ClashAsked`, `PlainAsked`, `CoverAsked`,
+// `AlbumSearchAsked`, `RevertAsked`, `ReturnAsked`).
 void Workspace::heard(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -722,6 +723,16 @@ void Workspace::heard(Pane& pane) {
     }));
     hooks.add(pane.on<ReportAsked>([this](ReportAsked& what) {
         ReportAsked told_on{what.card};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<SideShowAsked>([this](SideShowAsked& what) {
+        SideShowAsked told_on{what.card, what.entry};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<SideTrashAsked>([this](SideTrashAsked& what) {
+        SideTrashAsked told_on{what.card, what.entry};
 
         notified(told_on);
     }));

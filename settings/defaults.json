@@ -116,6 +116,8 @@
     "properties-editable": "Alt+E",
     "properties-changed": "",
     "properties-filled": "",
+    "properties-differing": "",
+    "properties-compare": "Ctrl+D",
     "properties-pin": "Alt+S",
     "properties-check": "Alt+Y",
     "properties-musicbrainz": "Ctrl+B",

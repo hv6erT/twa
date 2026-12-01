@@ -573,7 +573,7 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
     Shown::settled(desk, scene);
     OUGHT(view.table().focused());
 
-    SAME(view.switches().size(), std::size_t{4});
+    SAME(view.switches().size(), std::size_t{5});
     scene.click(*view.switches()[0]);
     Shown::settled(desk, scene);
     OUGHT(shown.card().sieving().editable);

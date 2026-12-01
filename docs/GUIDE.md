@@ -62,6 +62,14 @@ heading of its section), Space picks them, Ctrl+C copies those picked or all, Ct
 report beside the file (its name with .txt or .json after it, mediainfo.txt for several) and asks
 before it writes over one; Esc goes back to the card.
 
+Two files marked are compared: A and B side by side in columns named by their files, at first only
+the rows that differ in sight ("≠ differing"). For two films the rules of coming in stand first
+(resolution, HDR, depth, codec, bitrate, Polish sound and subtitles, the number of sound tracks, the
+length), ▲ beside the better side, and what they make of them: which stays, even, another version or
+the same bytes (checked in the background for two of one size). Sounds and photos are compared
+without the rules. ←/→ chooses a side, Enter shows the card of its file (Esc goes back) and Del asks
+and sends its file to the trash. Ctrl+D switches to both at once, to change them together, and back.
+
 ## Folders
 
 | Keys | What |
@@ -194,6 +202,7 @@ Every change works at once and is kept in `settings.json` in twa's folder of set
 | Alt+Y | check the files whole: checksums, damage, loudness |
 | Ctrl+B | in the card of properties: take what MusicBrainz says |
 | Ctrl+E | in the card of properties: the full report (MediaInfo, JSON) |
+| Ctrl+D | in the card of two files: the comparison or both at once |
 | Alt+D, Ctrl+O | the tree, a console |
 | Alt+B, Alt+U, Alt+K, Alt+L | a new library, tidying, a poster, the history of a library |
 | Ctrl+Q | quit |

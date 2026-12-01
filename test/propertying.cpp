@@ -29,6 +29,7 @@
 #include "info.hpp"
 #include "journal.hpp"
 #include "languagenames.hpp"
+#include "media.hpp"
 #include "mediasaid.hpp"
 #include "music.hpp"
 #include "photos.hpp"
@@ -54,7 +55,8 @@
 // album too), the new fields of tags and the other fields by their keys. W4c: what MusicBrainz says
 // of sound tagged with its release, beside the tags, taken by Ctrl+B, one file or several; the
 // release asked for once and kept; MusicBrainz off, a release it does not know, the network
-// unreachable and Ctrl+R asking again. W5a: the full report, its forms, filter, copy and save.
+// unreachable and Ctrl+R asking again. W5a: the full report, its forms, filter, copy and save. W5b:
+// two files compared, side by side, by the rules of coming in.
 
 namespace {
 
@@ -170,6 +172,13 @@ struct Shown {
 
     // The row of `key` of the card; the trial fails without one.
     [[nodiscard]] SheetRow row(const std::string& key) const { return row_of(card().sheet(), key); }
+
+    // Two files marked shown both at once rather than compared (Ctrl+D), so that both change.
+    void together() const {
+        OUGHT(card().comparing());
+        OUGHT(card().toggle_comparison());
+        settled();
+    }
 
     // Makes the pane numbered `number` (from 1) active.
     void active(std::size_t number) const {
@@ -654,6 +663,7 @@ TRIAL("Properties: attributes of several entries marked, turned on and off") {
     shown.folder().point("c.txt");
     shown.folder().toggle();
     shown.settled();
+    shown.together();
 
     SAME(shown.card().entries().size(), std::size_t{2});
     SAME(shown.card().sheet().head.title, said::sheet::many(2, "2"));
@@ -1097,6 +1107,7 @@ TRIAL("Properties: the fields of photos changed in their rows, saved, undone") {
     shown.folder().point("q.png");
     shown.folder().toggle();
     shown.settled();
+    shown.together();
 
     SAME(shown.row("photo.keywords").value, twa::differing({"lato", ""}));
 
@@ -1213,6 +1224,7 @@ TRIAL("Properties: the tags of sounds, their values entry by entry and numbered"
     shown.folder().point("m2.mp3");
     shown.folder().toggle();
     shown.settled();
+    shown.together();
 
     SAME(shown.row("tags.album").aside, said::sheet::same_in("2"));
     SAME(shown.row("tags.date").value, twa::differing({"1996", "1997"}));
@@ -1730,6 +1742,7 @@ TRIAL("Properties: an album checked together, its loudness measured into the tag
     shown.folder().point("2.flac");
     shown.folder().toggle();
     shown.settled();
+    shown.together();
     OUGHT(shown.card().sheet().head.standing.find(said::sheet::many_checks::unchecked(2, "2")) == std::string::npos);
 
     shown.active(2);
@@ -1772,6 +1785,7 @@ TRIAL("Properties: an album checked together, its loudness measured into the tag
     shown.folder().point("3.flac");
     shown.folder().toggle();
     shown.settled();
+    shown.together();
 
     OUGHT(!twa::row_in(shown.card().sheet(), "loud.album"));
 
@@ -1780,6 +1794,7 @@ TRIAL("Properties: an album checked together, its loudness measured into the tag
     shown.folder().point("2.flac");
     shown.folder().toggle();
     shown.settled();
+    shown.together();
 
     OUGHT(twa::row_in(shown.card().sheet(), "loud.album"));
 
@@ -1950,6 +1965,7 @@ TRIAL("Properties: tracks of one release asked for once, Ctrl+B giving each its 
     shown.folder().point("2.flac");
     shown.folder().toggle();
     shown.settled();
+    shown.together();
     UNTIL(desk.loop, shown.card().brainz().size() == 2 && shown.card().brainz()[1].state == State::found);
     shown.settled();
 
@@ -2180,3 +2196,174 @@ TRIAL("Properties: the full report, its forms, filter, copy and save") {
     OUGHT(dynamic_cast<PropertiesCard*>(workspace.panes()[1]->card()) != nullptr);
 }
 
+// Two files marked are compared: A and B side by side in columns headed by their names, the rules
+// of coming in first with ▲ on the better side and the cursor on them, only the rows that differ in
+// sight. ← and → choose the side; Enter shows the card of its file alone in the pane, Esc goes
+// back; Ctrl+D shows both at once, all their rows in sight, and back; Del asks before the file of
+// the side goes to the trash (Enter on Cancel keeps it), then one file is left marked and the card
+// follows the cursor of the panel. A switch shows all rows. The better B has ▲ beside it; two
+// copies are the same bytes; two sounds have no rules, and while a change of both at once waits
+// they stay so; a folder with a file, or three files, are shown as many.
+TRIAL("Properties: two files compared side by side, their sides, cards, trash and both at once") {
+    namespace compare = said::sheet::compare;
+    Desk desk;
+    Scene scene{{.screen = {160, 44}}};
+
+    furnished(desk);
+    desk.file("/home/a.mkv", std::string{twa::media::matroska});
+    desk.file("/home/b.mp4", std::string{twa::media::mpeg4});
+    desk.file("/home/c.mkv", std::string{twa::media::matroska});
+    desk.file("/home/d.mkv", std::string{twa::media::matroska});
+    desk.file("/home/n.flac", std::string{twa::sounds::stereo});
+    desk.file("/home/t.flac", std::string{twa::sounds::tone});
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    twa::Workspace& workspace = shown.screen->workspace();
+    const auto toggled = [&shown](std::initializer_list<const char*> names) {
+        shown.active(1);
+
+        for (const char* name : names) {
+            shown.folder().point(name);
+            shown.folder().toggle();
+        }
+
+        shown.settled();
+    };
+    const auto heading = [&shown](std::size_t column) { return (*shown.view().table().columns)[column].title; };
+
+    toggled({"a.mkv", "b.mp4"});
+
+    PropertiesCard& comparison = shown.card();
+
+    OUGHT(comparison.comparing());
+    SAME(comparison.sheet().head.title, compare::title());
+    SAME(comparison.sheet().sections.front().id, std::string{"rules"});
+    OUGHT(comparison.sieving().differing && shown.view().switches()[3]->has_class("on"));
+    OUGHT(*shown.view().table().heading);
+    SAME(*shown.view().table().current, std::size_t{1});
+    SAME(shown.view().lines().front(), compare::rules() + " › " + compare::rules_group());
+    SAME(heading(2), "▸ " + compare::side("A", "a.mkv"));
+    SAME(heading(3), "  " + compare::side("B", "b.mp4"));
+
+    const std::vector<std::string> lines = shown.view().lines();
+    const twa::SievedSheet sifted = comparison.sifted();
+    std::size_t marked = 0;
+
+    for (const twa::SheetRow& row : comparison.sheet().sections.front().groups.front().rows) {
+        if (row.better == 0) continue;
+
+        const std::string line = row.label + " | " + row.value + (row.better > 0 ? " ▲" : "") + " | " + row.aside + (row.better < 0 ? " ▲" : "");
+
+        OUGHT(std::ranges::find(lines, line) != lines.end());
+        ++marked;
+    }
+
+    OUGHT(marked > 0);
+    SAME(shown.view().count(), said::sheet::shown(std::to_string(sifted.shown), std::to_string(sifted.total)));
+    OUGHT(comparison.lines().size() > 1 && comparison.lines()[1].find(" | ") != std::string::npos);
+
+    shown.active(2);
+    scene.press(Key{Code::right});
+    scene.wait(0ms);
+
+    SAME(comparison.side(), std::size_t{1});
+    SAME(heading(3), "▸ " + compare::side("B", "b.mp4"));
+    SAME(*shown.view().bar().text, said::sheet::bars::compare());
+
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    OUGHT(&shown.card() != &comparison && shown.card().entries().size() == 1 && shown.card().entries().front().where.name() == "b.mp4" && !shown.card().lasting());
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+
+    OUGHT(&shown.card() == &comparison && workspace.panes()[1]->card() == &comparison);
+
+    scene.press(Key{U'd', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(!comparison.comparing() && !comparison.sieving().differing && !*shown.view().table().heading);
+    SAME(comparison.sheet().head.title, said::sheet::many(2, "2"));
+
+    scene.press(Key{U'd', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(comparison.comparing() && comparison.sieving().differing);
+
+    scene.click(*shown.view().switches()[3]);
+    shown.settled();
+
+    OUGHT(!comparison.sieving().differing && !shown.view().switches()[3]->has_class("on"));
+
+    scene.press(Key{Code::left});
+    scene.press(Key{Code::remove});
+    scene.wait(0ms);
+
+    OUGHT(scene.where(said::forms::trash_title()).has_value());
+
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    OUGHT(desk.memory->trashed().empty());
+
+    scene.press(Key{Code::remove});
+    scene.wait(0ms);
+    scene.press(Key{Code::tab, Mods{.shift = true}});
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    SAME(desk.memory->trashed(), std::vector<Path>{Path{"/home/a.mkv"}});
+    SAME(shown.folder().marked().size(), std::size_t{1});
+    OUGHT(shown.folder().current() && shown.card().entries().size() == 1 && shown.card().entries().front().where.same(shown.folder().current()->where));
+    OUGHT(!shown.card().comparing());
+
+    toggled({"c.mkv"});
+
+    const std::vector<std::string> turned = shown.view().lines();
+    std::size_t bettered = 0;
+
+    for (const twa::SheetRow& row : shown.card().sheet().sections.front().groups.front().rows)
+        if (row.better < 0) {
+            OUGHT(std::ranges::find(turned, row.label + " | " + row.value + " | " + row.aside + " ▲") != turned.end());
+            ++bettered;
+        }
+
+    OUGHT(bettered > 0);
+
+    toggled({"b.mp4", "d.mkv"});
+
+    OUGHT(shown.card().comparing());
+    SAME(shown.card().entries().size(), std::size_t{2});
+    UNTIL(desk.loop, shown.card().sheet().head.standing.starts_with(compare::same() + " · "));
+
+    toggled({"c.mkv", "d.mkv", "n.flac", "t.flac"});
+
+    OUGHT(shown.card().comparing());
+    OUGHT(twa::row_in(shown.card().sheet(), "rules.resolution") == nullptr);
+    OUGHT(shown.card().sheet().head.standing.find(compare::keeps_a()) == std::string::npos);
+
+    shown.active(2);
+    scene.press(Key{U'd', Mods{.ctrl = true}});
+    shown.settled();
+    shown.changed("tags.album", "Nokturny");
+    scene.press(Key{U'd', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(!shown.card().comparing() && shown.card().pending().size() == 1);
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+    scene.press(Key{U'd', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(shown.card().comparing() && shown.card().pending().empty());
+
+    toggled({"t.flac", "A"});
+
+    OUGHT(shown.card().entries().size() == 2 && !shown.card().comparing());
+
+    toggled({"A", "b.txt", "c.txt"});
+
+    OUGHT(shown.card().entries().size() == 3 && !shown.card().comparing());
+}

@@ -16,6 +16,7 @@ struct Sieving {
     bool editable = false;
     bool changed = false;
     bool filled = false;
+    bool differing = false;
 
     friend bool operator==(const Sieving&, const Sieving&) = default;
 };

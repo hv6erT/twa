@@ -75,7 +75,9 @@
     "keys": "Keyboard shortcuts",
     "properties-check": "Properties: check (reads the files whole)",
     "properties-musicbrainz": "Properties: take what MusicBrainz says",
-    "properties-report": "Properties: full report (MediaInfo, JSON)"
+    "properties-report": "Properties: full report (MediaInfo, JSON)",
+    "properties-differing": "Properties: only what differs",
+    "properties-compare": "Properties: comparison ⇄ both at once (two files)"
   },
   "palette": "Commands",
   "filter": {
@@ -1487,7 +1489,8 @@
       "editable": "✎ editable",
       "changed": "● changed",
       "filled": "hide empty",
-      "pinned": "⊕ pin the filter"
+      "pinned": "⊕ pin the filter",
+      "differing": "≠ differing"
     },
     "all": "all {}",
     "changed-on": "changed {}",
@@ -1535,7 +1538,8 @@
       "waiting": {
         "one": "● {} change waits (files: {}) · Ctrl+Z takes back the last · Ctrl+S saves · Esc discards",
         "other": "● {} changes wait (files: {}) · Ctrl+Z takes back the last · Ctrl+S saves · Esc discards"
-      }
+      },
+      "compare": "←/→ chooses A or B · Enter: the card of its file · Del: to the trash · Ctrl+D: both at once, to change them"
     },
     "locked": {
       "format": "this container does not change in place (only MKV and WebM)",
@@ -1709,7 +1713,35 @@
       },
       "said": "MusicBrainz: {}"
     },
-    "report": "≡ Full report… (Ctrl+E)"
+    "report": "≡ Full report… (Ctrl+E)",
+    "compare": {
+      "title": "Comparison",
+      "line": "A · {} · B · {}",
+      "side": "{} · {}",
+      "rules": "Rules",
+      "rules-group": "▲ better by the rules of coming in",
+      "resolution": "Resolution",
+      "hdr": "HDR",
+      "depth": "Colour depth",
+      "codec": "Codec",
+      "bitrate": "Bitrate",
+      "polish-sound": "Polish sound",
+      "polish-subtitles": "Polish subtitles",
+      "sounds": "Sound tracks",
+      "length": "Length",
+      "bits": {
+        "one": "{} bit",
+        "other": "{} bits"
+      },
+      "tally": "A better in {}, B in {}",
+      "keeps-a": "A stays",
+      "keeps-b": "B stays",
+      "even": "even · both stay",
+      "version": "another version (length) · both stay",
+      "same": "the same bytes",
+      "sampling": "comparing the bytes…",
+      "counted": "differing: {} · the same: {}"
+    }
   },
   "report": {
     "names": {

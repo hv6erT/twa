@@ -10,6 +10,7 @@
 
 #include "tal/clock.hpp"
 #include "tal/fs.hpp"
+#include "tal/meta.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/task.hpp"
@@ -65,6 +66,8 @@ inline constexpr std::chrono::seconds version_gap{180};
 [[nodiscard]] std::string resolution_said(const Release& one);
 
 [[nodiscard]] Comparison compared(const Release& coming, const Release& present, bool same, bool moving);
+
+[[nodiscard]] Release release_from(const tal::fs::Entry& entry, const std::optional<tal::meta::Description>& told);
 
 [[nodiscard]] tal::Task<Release> release_of(tal::Port<tal::fs::Files> files, tal::Path video, std::vector<tal::Path> beside = {});
 

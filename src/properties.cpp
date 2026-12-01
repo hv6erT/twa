@@ -15,9 +15,11 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "compare.hpp"
 #include "evidence.hpp"
 #include "folder.hpp"
 #include "forms.hpp"
+#include "incoming.hpp"
 #include "itemforms.hpp"
 #include "languagenames.hpp"
 #include "music.hpp"
@@ -40,7 +42,9 @@ namespace {
 
 // The switches of the line of the filter, as they are said: only what changes, only what was
 // changed, no empty values, the filter pinned.
-std::array<std::string, 4> switch_texts() { return {said::sheet::switches::editable(), said::sheet::switches::changed(), said::sheet::switches::filled(), said::sheet::switches::pinned()}; }
+std::array<std::string, 5> switch_texts() {
+    return {said::sheet::switches::editable(), said::sheet::switches::changed(), said::sheet::switches::filled(), said::sheet::switches::differing(), said::sheet::switches::pinned()};
+}
 
 // Where the sign `sign` stands in `text`, as marks of the part `part`.
 std::vector<tal::Mark> signed_marks(const std::string& text, std::string_view sign, std::string_view part) {
@@ -186,8 +190,8 @@ void PropertiesCard::pin(bool on) {
     told(made);
 }
 
-// The rows in sight as lines of text, "name: value", each group under its title; that nothing is
-// shown without any.
+// The rows in sight as lines of text, "name: value" (`row_said`), each group under its title; that
+// nothing is shown without any.
 std::vector<std::string> PropertiesCard::lines() const {
     std::vector<std::string> made;
 
@@ -195,7 +199,7 @@ std::vector<std::string> PropertiesCard::lines() const {
         for (const SievedGroup& group : section.groups) {
             made.push_back(group.title);
 
-            for (const SievedRow& one : group.rows) made.push_back(one.row.label + ": " + one.row.value);
+            for (const SievedRow& one : group.rows) made.push_back(one.row.label + ": " + row_said(one.row));
         }
 
     if (made.empty()) made.push_back(said::preview::nothing());
@@ -203,12 +207,27 @@ std::vector<std::string> PropertiesCard::lines() const {
     return made;
 }
 
-// Asks to go back to the list the card follows (`ReturnAsked`).
+// Asks to go back to the list the card follows (`ReturnAsked`); a card of one side of a comparison
+// (`passing`) asks to close, so that the comparison shows again.
 void PropertiesCard::back() {
+    if (passing_) {
+        CloseAsked made{*this};
+
+        told(made);
+
+        return;
+    }
+
     ReturnAsked made{*this};
 
     told(made);
 }
+
+// The card shows one side of a comparison: it does not last in the layout, and Esc closes it.
+void PropertiesCard::passing() { passing_ = true; }
+
+// The value of `row` as a line says it: of a comparison, the value of A and of B, "A | B".
+std::string PropertiesCard::row_said(const SheetRow& row) const { return comparing() ? row.value + " | " + row.aside : row.value; }
 
 // The inquiry of the sources of the library of the folder card followed, or none.
 std::shared_ptr<Inquiry> PropertiesCard::inquiry() const {
@@ -293,8 +312,8 @@ void PropertiesCard::pick(const std::string& key) {
     told(made);
 }
 
-// What Ctrl+C copies: the rows picked, a value alone or several as "name: value" lines; without
-// any picked, the rows in sight under the titles of their groups (`lines`).
+// What Ctrl+C copies: the rows picked, a value alone or several as "name: value" lines
+// (`row_said`); without any picked, the rows in sight under the titles of their groups (`lines`).
 std::string PropertiesCard::copied() const {
     std::vector<const SheetRow*> chosen;
 
@@ -308,7 +327,7 @@ std::string PropertiesCard::copied() const {
     if (chosen.empty())
         for (const std::string& line : lines()) text += (text.empty() ? "" : "\n") + line;
 
-    for (const SheetRow* one : chosen) text += (text.empty() ? "" : "\n") + (chosen.size() == 1 ? one->value : one->label + ": " + one->value);
+    for (const SheetRow* one : chosen) text += (text.empty() ? "" : "\n") + (chosen.size() == 1 ? row_said(*one) : one->label + ": " + row_said(*one));
 
     return text;
 }
@@ -836,7 +855,9 @@ tal::Task<void> PropertiesCard::looked(std::vector<tal::Path> where, std::uint64
 
 // Holds `entries` as those shown: the filter goes unless it is pinned (for others), the title
 // follows, and what they are is read anew (`read`), a single one also as an item of a library
-// (`itemized`); an entry shown before keeps what it was meanwhile, so that its rows stay put.
+// (`itemized`); an entry shown before keeps what it was meanwhile, so that its rows stay put. Two
+// files other than before are compared, only their different rows in sight, side A chosen, and when
+// they are of one size, whether their bytes are the same is found (`sampled`).
 void PropertiesCard::held(std::vector<tal::fs::Entry> entries) {
     std::vector<std::optional<tal::meta::Description>> kept(entries.size());
     const bool same = entries.size() == entries_.size() && std::equal(entries.begin(), entries.end(), entries_.begin(), [](const tal::fs::Entry& left, const tal::fs::Entry& right) { return left.where.same(right.where); });
@@ -866,6 +887,9 @@ void PropertiesCard::held(std::vector<tal::fs::Entry> entries) {
         compared_.clear();
         others_open_ = false;
         brainz_.clear();
+        merged_ = false;
+        side_ = 0;
+        same_bytes_.reset();
     }
 
     entries_ = std::move(entries);
@@ -876,11 +900,16 @@ void PropertiesCard::held(std::vector<tal::fs::Entry> entries) {
     album_whole_ = false;
     brainz_.resize(entries_.size());
     ++generation_;
+
+    if (!same) sieving_.differing = comparing();
+
     retitled();
     sheeted();
     looks_.run(read(generation_));
 
     if (entries_.size() == 1) looks_.run(itemized(entries_.front(), generation_));
+
+    if (comparing() && !same_bytes_ && entries_[0].size == entries_[1].size) looks_.run(sampled(generation_));
 }
 
 // Reads what the files shown are (`tal::meta::described`), one after another, as long as nothing
@@ -956,6 +985,62 @@ tal::Task<void> PropertiesCard::itemized(tal::fs::Entry entry, std::uint64_t gen
     sheeted();
 }
 
+// Whether the two files shown hold the same bytes (`same_bytes`), as long as nothing else is shown
+// meanwhile (`generation`); the sheet follows.
+tal::Task<void> PropertiesCard::sampled(std::uint64_t generation) {
+    tal::Task<bool> sampling = same_bytes(files_, entries_[0].where, entries_[1].where);
+    const bool same = co_await std::move(sampling);
+
+    if (generation != generation_) co_return;
+
+    same_bytes_ = same;
+    sheeted();
+}
+
+// Whether the card compares the two files it shows: exactly two, none a folder, not shown as many
+// (`toggle_comparison`).
+bool PropertiesCard::comparing() const { return !merged_ && entries_.size() == 2 && std::none_of(entries_.begin(), entries_.end(), [](const tal::fs::Entry& one) { return foldered(one); }); }
+
+// Ctrl+D with two files shown: compared, only their different rows in sight, or shown as many so
+// that both change at once, all their rows in sight; nothing while changes wait or for other
+// entries. Whether it switched.
+bool PropertiesCard::toggle_comparison() {
+    if (entries_.size() != 2 || std::any_of(entries_.begin(), entries_.end(), [](const tal::fs::Entry& one) { return foldered(one); }) || !pending_.empty()) return false;
+
+    merged_ = !merged_;
+    sieving_.differing = !merged_;
+    sheeted();
+
+    return true;
+}
+
+// Chooses the side `side` of a comparison, A (0) or B (1) (`Moved`).
+void PropertiesCard::choose(std::size_t side) {
+    side_ = std::min<std::size_t>(side, 1);
+
+    Moved made;
+
+    told(made);
+}
+
+// Enter in a comparison: asks for the card of the file of the side chosen (`SideShowAsked`).
+void PropertiesCard::show_side() {
+    if (!comparing()) return;
+
+    SideShowAsked made{*this, entries_[side_]};
+
+    told(made);
+}
+
+// Del in a comparison: asks for the file of the side chosen to go to the trash (`SideTrashAsked`).
+void PropertiesCard::discard_side() {
+    if (!comparing()) return;
+
+    SideTrashAsked made{*this, entries_[side_]};
+
+    told(made);
+}
+
 // The paths of the entries shown.
 std::vector<tal::Path> PropertiesCard::paths() const {
     std::vector<tal::Path> made;
@@ -965,9 +1050,10 @@ std::vector<tal::Path> PropertiesCard::paths() const {
     return made;
 }
 
-// Makes the sheet anew from what is known of the entries (`sheet_of`), with the numbers of an item
-// and its state as the recognition of the folder card followed has them; then the changes waiting
-// put into it: each row changed says its new value, and what it was beside it (`Moved`).
+// Makes the sheet anew from what is known of the entries (`sheet_of`; of two compared,
+// `comparison_of`, with what is known of their bytes), with the numbers of an item and its state as
+// the recognition of the folder card followed has them; then the changes waiting put into it: each
+// row changed says its new value, and what it was beside it (`Moved`).
 void PropertiesCard::sheeted() {
     const FolderCard* from = source();
     const Recognition* known = from != nullptr ? from->recognition() : nullptr;
@@ -1004,7 +1090,7 @@ void PropertiesCard::sheeted() {
         sources.push_back(std::move(one));
     }
 
-    base_ = sheet_of(sources);
+    base_ = comparing() ? comparison_of(sources[0], sources[1], same_bytes_) : sheet_of(sources);
     sheet_ = base_;
     changed_.clear();
 
@@ -1065,7 +1151,8 @@ void PropertiesCard::sheeted() {
 // is the whole value) and its aside, with where the filter found its terms; a line says so when
 // nothing fits the filter. Under the row being changed come the lines that help: a note (the part
 // "hint", or "warn" for why a value is refused) and the choices of a list, the one chosen in the
-// part "own".
+// part "own". In a comparison the aside is the value of B, as plain as that of A, and ▲ after a
+// value (in the part "ok") marks the better side.
 class PropertiesView::Rows : public tal::Model {
 public:
     enum class Kind { group, row, folded, nothing, note, choice };
@@ -1082,9 +1169,11 @@ public:
     };
 
     // Shows what of `sheet` is in sight: when `narrowed`, every section; else the section numbered
-    // `section`; each row in its state and picked as `card` has it.
+    // `section`; each row in its state and picked as `card` has it, of a comparison when it
+    // compares.
     void set(const SievedSheet& sheet, bool narrowed, std::size_t section, const PropertiesCard& card) {
         base_.clear();
+        comparing_ = card.comparing();
 
         std::string folded;
 
@@ -1174,10 +1263,28 @@ public:
                     text += " " + std::string{sign};
                 }
 
+                if (comparing_ && shown.row.better > 0) bettered(text, marks);
+
                 return tal::Entry{std::move(text), one->state == RowState::read || one->state == RowState::editable ? std::string{} : part, std::move(marks), tal::Elide::end, false};
             }
-            default: return tal::Entry{shown.row.aside, "hint", shown.aside_marks, tal::Elide::end, false};
+            default: {
+                if (!comparing_) return tal::Entry{shown.row.aside, "hint", shown.aside_marks, tal::Elide::end, false};
+
+                std::string text = shown.row.aside;
+                std::vector<tal::Mark> marks = shown.aside_marks;
+
+                if (shown.row.better < 0) bettered(text, marks);
+
+                return tal::Entry{std::move(text), {}, std::move(marks), tal::Elide::end, false};
+            }
         }
+    }
+
+    // The value `text` of the better side of a comparison: ▲ after it, in the part "ok", among
+    // `marks`.
+    static void bettered(std::string& text, std::vector<tal::Mark>& marks) {
+        marks.push_back(tal::Mark{text.size() + 1, text.size() + 1 + std::string_view{"▲"}.size(), "ok", {}});
+        text += " ▲";
     }
 
     // The part of a row in the state `one`; none for one read or to be changed.
@@ -1222,6 +1329,7 @@ public:
 private:
     std::vector<Line> base_;
     std::vector<Line> lines_;
+    bool comparing_ = false;
 };
 
 // The list of the sections of a view: each by its name, with how many rows it has (how many of
@@ -1257,12 +1365,25 @@ private:
 // over the value and the aside of the row changed.
 class PropertiesView::Sheet : public tal::Table {
 public:
-    // The columns of the rows: the state, the name, the value, the aside.
-    explicit Sheet(std::shared_ptr<Rows> rows)
-        : tal::Table(std::move(rows), std::vector<tal::Heading>{{std::string{}, tal::Share{0, state_wide}, tal::Edge::start},
-                                                               {std::string{}, tal::Share{0, label_wide}, tal::Edge::start},
-                                                               {std::string{}, tal::Share{4, 14}, tal::Edge::start},
-                                                               {std::string{}, tal::Share{2, 8, 1}, tal::Edge::start}}) {}
+    // The columns of the rows (`plain`).
+    explicit Sheet(std::shared_ptr<Rows> rows) : tal::Table(std::move(rows), plain()) {}
+
+    // The columns of the rows of a card: the state, the name, the value, the aside.
+    [[nodiscard]] static std::vector<tal::Heading> plain() {
+        return {{std::string{}, tal::Share{0, state_wide}, tal::Edge::start},
+                {std::string{}, tal::Share{0, label_wide}, tal::Edge::start},
+                {std::string{}, tal::Share{4, 14}, tal::Edge::start},
+                {std::string{}, tal::Share{2, 8, 1}, tal::Edge::start}};
+    }
+
+    // The columns of a comparison: the state, the name, A and B as wide as each other, headed by
+    // `one` and `other`.
+    [[nodiscard]] static std::vector<tal::Heading> paired(std::string one, std::string other) {
+        return {{std::string{}, tal::Share{0, state_wide}, tal::Edge::start},
+                {std::string{}, tal::Share{0, label_wide}, tal::Edge::start},
+                {std::move(one), tal::Share{3, 12}, tal::Edge::start},
+                {std::move(other), tal::Share{3, 12}, tal::Edge::start}};
+    }
 
     // The row whose value the field covers, or none.
     std::optional<std::size_t> covered;
@@ -1394,8 +1515,9 @@ std::vector<tal::Area> ChipFlow::spread(int wide) const {
 // saves what waits, Ctrl+Z takes back the last change waiting (with none, the journal undoes), Esc
 // throws away what waits (with nothing waiting, clears the filter, and with none asks to go back to
 // the list followed); a digit rates a photo, ← and → turn it or close and open a season, P asks for
-// posters; Tab and Shift+Tab go from section to section. A click on a switch turns it, on a section
-// shows it.
+// posters; Tab and Shift+Tab go from section to section. In a comparison of two files ← and →
+// choose the side, A or B, Enter shows the card of its file and Del sends it to the trash. A click
+// on a switch turns it, on a section shows it.
 PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card) : View(card), rows_(std::make_shared<Rows>()), parts_(std::make_shared<Parts>()) {
     add_class("properties-view");
 
@@ -1430,7 +1552,7 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card) : View(card
     field_->hint = said::sheet::filter_hint();
     field_->share(tal::Share{1, 16});
 
-    const std::array<std::string, 4> texts = switch_texts();
+    const std::array<std::string, 5> texts = switch_texts();
 
     for (std::size_t which = 0; which < texts.size(); ++which) {
         FilterSwitch& made = filter.children().add<FilterSwitch>(texts[which]);
@@ -1635,7 +1757,7 @@ void PropertiesView::go_to(const std::string& key) {
 bool PropertiesView::narrowed() const {
     const Sieving& how = properties().sieving();
 
-    return !properties().filter().empty() || how.editable || how.changed || how.filled;
+    return !properties().filter().empty() || how.editable || how.changed || how.filled || how.differing;
 }
 
 // Ctrl+B: what MusicBrainz says for the row under the cursor, taken as changes that wait
@@ -1653,12 +1775,13 @@ const SheetRow* PropertiesView::row_under() const {
     return one != nullptr && one->kind == Rows::Kind::row ? &one->row.row : nullptr;
 }
 
-// Shows the card anew: the head (the poster when it changed), the field (when the card's filter
-// is another), the switches lit as the card's are, what is in sight, the sections and the rows; the
+// Shows the card anew: the head (the poster when it changed), the field (when the card's filter is
+// another), the switches lit as the card's are, what is in sight, the sections and the rows; the
 // cursor stays on the row it stood on when that is still in sight, else where it stood (on the
-// first row of a group rather than on its title), and the list marks the section of that row. The
-// section shown stays while the sheet has it. A change going on in a row stays when its row is
-// still there and can change, else it is dropped.
+// first row of a group rather than on its title; at the top for two files compared anew, or once
+// their first section is another, as when what they hold is read), and the list marks the section
+// of that row. The section shown stays while the sheet has it. A change going on in a row stays
+// when its row is still there and can change, else it is dropped.
 void PropertiesView::reshown() {
     reshowing_ = true;
 
@@ -1667,9 +1790,26 @@ void PropertiesView::reshown() {
     const SievedSheet sifted = card.sifted();
     const Sieving& how = card.sieving();
     const bool narrow = narrowed();
+    std::vector<std::string> pair;
+
+    if (card.comparing()) {
+        for (const tal::fs::Entry& one : card.entries()) pair.push_back(one.where.text());
+
+        pair.push_back(sheet.sections.empty() ? std::string{} : sheet.sections.front().id);
+    }
+
+    const bool anew = !pair.empty() && pair != paired_;
+
+    paired_ = std::move(pair);
+
+    if (anew) {
+        section_ = 0;
+        table_->current = 0;
+    }
+
     const std::size_t at = editor_ != nullptr && table_->covered ? *table_->covered : *table_->current;
     const Rows::Line* before = rows_->at(at);
-    const std::string key = editor_ != nullptr ? key_ : before != nullptr && before->kind == Rows::Kind::row ? before->row.row.key : std::string{};
+    const std::string key = editor_ != nullptr ? key_ : before != nullptr && before->kind == Rows::Kind::row && !anew ? before->row.row.key : std::string{};
 
     if (section_ >= sheet.sections.size()) section_ = 0;
 
@@ -1680,7 +1820,7 @@ void PropertiesView::reshown() {
 
     if (*field_->text != card.filter().text()) field_->text = card.filter().text();
 
-    const std::array<bool, 4> on{how.editable, how.changed, how.filled, card.pinned()};
+    const std::array<bool, 5> on{how.editable, how.changed, how.filled, how.differing, card.pinned()};
 
     for (std::size_t which = 0; which < switches_.size(); ++which) {
         if (on[which]) switches_[which]->add_class("on");
@@ -1699,6 +1839,7 @@ void PropertiesView::reshown() {
 
     parts_->set(sifted, narrow);
     rows_->set(sifted, narrow, section_, card);
+    sided();
 
     if (rows_->rows() != 0) {
         const std::optional<std::size_t> kept = key.empty() ? std::nullopt : rows_->row_of(key);
@@ -1738,6 +1879,28 @@ void PropertiesView::reshown() {
     else poster_->hold(card.poster_picture());
 }
 
+// The columns of the rows as the card is: of a comparison, A and B headed by the names of their
+// files, the side chosen with ▸ before it; else those of a card, without a heading.
+void PropertiesView::sided() {
+    const PropertiesCard& card = properties();
+
+    if (!card.comparing()) {
+        if (*table_->heading) {
+            table_->heading = false;
+            table_->columns = Sheet::plain();
+        }
+
+        return;
+    }
+
+    const auto headed = [&card](std::size_t side) {
+        return (card.side() == side ? "▸ " : "  ") + said::sheet::compare::side(side == 0 ? "A" : "B", std::string{card.entries()[side].where.name()});
+    };
+
+    table_->heading = true;
+    table_->columns = Sheet::paired(headed(0), headed(1));
+}
+
 // The state under the chips: `said`, each ✓ in it in the part "ok"; with nothing to say, no line at
 // all (kept in `standing_kept_` meanwhile).
 void PropertiesView::standing_shown(const std::string& said) {
@@ -1755,7 +1918,8 @@ void PropertiesView::standing_shown(const std::string& said) {
 // The line at the bottom, in the colour of the state of the row under the cursor and saying what
 // the keys do there: while a row changes, how (or why its value is refused); while the card saves;
 // after a save that failed, why; after one that went, how many were saved; on a row locked, why; on
-// another, how many changes wait; with none, what the signs mean.
+// another, how many changes wait; with none, in a comparison what its keys do, else what the signs
+// mean.
 void PropertiesView::barred() {
     const PropertiesCard& card = properties();
     const SheetRow* row = row_under();
@@ -1785,6 +1949,8 @@ void PropertiesView::barred() {
     } else if (!wait.empty()) {
         text = wait;
         state = "changed";
+    } else if (card.comparing()) {
+        text = said::sheet::bars::compare();
     } else {
         text = said::sheet::bar();
     }
@@ -1806,6 +1972,7 @@ void PropertiesView::switched(std::size_t which) {
         case 0: how.editable = !how.editable; break;
         case 1: how.changed = !how.changed; break;
         case 2: how.filled = !how.filled; break;
+        case 3: how.differing = !how.differing; break;
         default: card.pin(!card.pinned()); return;
     }
 
@@ -1872,6 +2039,12 @@ void PropertiesView::keyed(tal::KeyEvent& what) {
     if (code == tal::Code::tab && (plain || what.key.mods() == tal::Mods{.shift = true})) {
         what.take();
         stepped(plain);
+    } else if (card.comparing() && plain && (code == tal::Code::left || code == tal::Code::right)) {
+        what.take();
+        card.choose(code == tal::Code::left ? 0 : 1);
+    } else if (card.comparing() && plain && code == tal::Code::remove) {
+        what.take();
+        card.discard_side();
     } else if (plain && code == tal::Code::f2) {
         what.take();
         entered();
@@ -1910,10 +2083,17 @@ void PropertiesView::keyed(tal::KeyEvent& what) {
     }
 }
 
-// Enter or F2 on the row under the cursor: an action is taken (`acted`); a flag turns at once; a
-// value of several that differ and is each one's own opens the table of their values; any other
-// value that changes opens its field (`edit`). A row locked does nothing (the bar says why).
+// Enter or F2 on the row under the cursor: in a comparison, the card of the side chosen; else an
+// action is taken (`acted`); a flag turns at once; a value of several that differ and is each one's
+// own opens the table of their values; any other value that changes opens its field (`edit`). A
+// row locked does nothing (the bar says why).
 void PropertiesView::entered() {
+    if (properties().comparing()) {
+        properties().show_side();
+
+        return;
+    }
+
     const SheetRow* row = row_under();
 
     if (row == nullptr || acted(*row)) return;

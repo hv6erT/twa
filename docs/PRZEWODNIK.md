@@ -62,6 +62,14 @@ sekcji), spacja je zaznacza, Ctrl+C kopiuje zaznaczone albo wszystkie, Ctrl+S za
 pliku (jego nazwa z .txt albo .json na końcu, przy kilku mediainfo.txt) i pyta, zanim zastąpi
 istniejący; Esc wraca do karty.
 
+Dwa zaznaczone pliki karta porównuje: A i B stoją obok siebie w kolumnach z nazwami plików, a na
+starcie widać tylko wiersze, które się różnią („≠ różne”). Przy dwóch filmach na górze stoją zasady
+przybywania (rozdzielczość, HDR, głębia, kodek, przepływność, dźwięk i napisy PL, liczba ścieżek,
+czas), ▲ przy lepszej stronie i to, co z nich wynika: który zostaje, remis, inna wersja albo te same
+bajty (sprawdzane w tle przy równych rozmiarach). Muzyka i zdjęcia porównują się bez zasad. ←/→
+wybiera stronę, Enter pokazuje kartę jej pliku (Esc wraca), a Del pyta i wyrzuca jej plik do kosza.
+Ctrl+D przełącza na oba naraz, żeby zmienić je razem, i z powrotem.
+
 ## Foldery
 
 | Klawisze | Co |
@@ -193,6 +201,7 @@ gdzie indziej).
 | Alt+Y | sprawdź pliki w całości: sumy, uszkodzenia, głośność |
 | Ctrl+B | w karcie właściwości: weź wartość z MusicBrainz |
 | Ctrl+E | w karcie właściwości: pełny raport (MediaInfo, JSON) |
+| Ctrl+D | w karcie dwóch plików: porównanie albo oba naraz |
 | Alt+D, Ctrl+O | drzewo, konsola |
 | Alt+B, Alt+U, Alt+K, Alt+L | nowa biblioteka, porządkowanie, plakat, historia biblioteki |
 | Ctrl+Q | wyjście |

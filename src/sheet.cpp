@@ -1665,6 +1665,9 @@ std::vector<SheetSection> media_sections(const SheetSource& source) {
 // What several values that differ are, as a row says them (`differing_values`).
 std::string differing(const std::vector<std::string>& values) { return differing_values(values); }
 
+// Whether the entries of `row` hold it otherwise: its values are not all one.
+bool differs(const SheetRow& row) { return std::any_of(row.values.begin(), row.values.end(), [&row](const std::string& one) { return one != row.values.front(); }); }
+
 // The key of the episode `number` of the season `season`, as its rows name it: "S01E02".
 std::string episode_key(int season, int number) {
     char made[16];

@@ -158,10 +158,10 @@ std::vector<tal::Mark> PropertyFilter::found(std::string_view text) const {
 }
 
 // What of `sheet` stays in sight: the rows that `how` keeps (only those that change, only those
-// changed, as `changed` names them by their keys, only those with a value), of them those the
-// filter admits, each with where the filter found its terms. A group with no row left goes to the
-// folded ones, with how many rows it had; a section stays, with how many of its rows are left and
-// how many it had.
+// changed, as `changed` names them by their keys, only those with a value, only those whose entries
+// differ), of them those the filter admits, each with where the filter found its terms. A group
+// with no row left goes to the folded ones, with how many rows it had; a section stays, with how
+// many of its rows are left and how many it had.
 SievedSheet sieved(const PropertySheet& sheet, const PropertyFilter& filter, const Sieving& how, const std::set<std::string>& changed) {
     SievedSheet made;
 
@@ -179,6 +179,8 @@ SievedSheet sieved(const PropertySheet& sheet, const PropertyFilter& filter, con
                 if (how.changed && !changed.contains(row.key)) continue;
 
                 if (how.filled && row.value.empty()) continue;
+
+                if (how.differing && !differs(row)) continue;
 
                 if (!filter.admits({section.name, group.title}, row)) continue;
 

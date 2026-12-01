@@ -404,6 +404,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<CheckAsked>([this](CheckAsked& what) { actions_->checking(what.card); }));
     hooks_.add(workspace_->on<ChecksAsked>([this](ChecksAsked& what) { actions_->looked_up(what.card); }));
     hooks_.add(workspace_->on<ReportAsked>([this](ReportAsked& what) { reported(what.card); }));
+    hooks_.add(workspace_->on<SideShowAsked>([this](SideShowAsked& what) { side_shown(what.card, what.entry); }));
+    hooks_.add(workspace_->on<SideTrashAsked>([this](SideTrashAsked& what) { actions_->trashing(what.card.files(), {what.entry}, false, true); }));
     hooks_.add(workspace_->on<ReleasesAsked>([this](ReleasesAsked& what) {
         const std::vector<std::shared_ptr<Source>> music = consulted(true);
         const auto found = std::find_if(music.begin(), music.end(), [](const std::shared_ptr<Source>& one) { return one->id() == "musicbrainz"; });
@@ -623,6 +625,10 @@ void Screen::commanded() {
     added("properties-editable", [=] { return said::commands::properties_editable(); }, sieved_by([](Sieving& how) { how.editable = !how.editable; }));
     added("properties-changed", [=] { return said::commands::properties_changed(); }, sieved_by([](Sieving& how) { how.changed = !how.changed; }));
     added("properties-filled", [=] { return said::commands::properties_filled(); }, sieved_by([](Sieving& how) { how.filled = !how.filled; }));
+    added("properties-differing", [=] { return said::commands::properties_differing(); }, sieved_by([](Sieving& how) { how.differing = !how.differing; }));
+    added("properties-compare", [=] { return said::commands::properties_compare(); }, [this] {
+        if (PropertiesCard* card = properties_card()) (void)card->toggle_comparison();
+    });
     added("properties-pin", [=] { return said::commands::properties_pin(); }, [this] {
         if (PropertiesCard* card = properties_card()) card->pin(!card->pinned());
     });
@@ -1450,7 +1456,10 @@ void Screen::refreshed() {
 
     enable("properties", card != nullptr);
 
-    for (const std::string_view id : {"properties-editable", "properties-changed", "properties-filled", "properties-pin", "properties-musicbrainz", "properties-report"}) enable(id, properties_card() != nullptr);
+    for (const std::string_view id : {"properties-editable", "properties-changed", "properties-filled", "properties-differing", "properties-pin", "properties-musicbrainz", "properties-report"})
+        enable(id, properties_card() != nullptr);
+
+    enable("properties-compare", properties_card() != nullptr && properties_card()->entries().size() == 2);
 
     enable("library-poster", library_->shelved() || (info_active != nullptr && info_active->item().has_value()) || (album_active != nullptr && album_active->folder().has_value()));
     menu_->check("hidden", options_->listing().hidden);
@@ -1476,6 +1485,19 @@ PropertiesCard* Screen::properties_card() const {
     Pane* pane = workspace_->active();
 
     return pane != nullptr ? dynamic_cast<PropertiesCard*>(pane->card()) : nullptr;
+}
+
+// Enter in the comparison of `card`: the card of `entry` alone in the pane of the comparison, which
+// it covers until Esc closes it (`PropertiesCard::passing`).
+void Screen::side_shown(PropertiesCard& card, const tal::fs::Entry& entry) {
+    Pane* pane = workspace_->pane_of(card);
+
+    if (pane == nullptr) return;
+
+    auto made = std::make_shared<PropertiesCard>(card.files(), entry);
+
+    made->passing();
+    (void)workspace_->add(made, *pane);
 }
 
 // The full report of the entries `card` shows (`report_of`), in a card of the active pane.

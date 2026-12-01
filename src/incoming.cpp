@@ -300,19 +300,56 @@ Comparison compared(const Release& coming, const Release& present, bool same, bo
     return made;
 }
 
-// The release that the film `video` on `files` is: its size and last change, its picture (the
-// first stream of video), its sounds and subtitles by language, its length; the subtitles `beside`
-// it count by the languages of their names. What cannot be read stays unknown.
-tal::Task<Release> release_of(tal::Port<tal::fs::Files> files, tal::Path video, std::vector<tal::Path> beside) {
+// The release that the film `entry` is by what `told` says of it: its size and last change, its
+// picture (the first stream of video), its sounds and subtitles by language, its length. What is
+// not told stays unknown.
+Release release_from(const tal::fs::Entry& entry, const std::optional<tal::meta::Description>& told) {
     Release made;
 
-    made.where = video;
+    made.where = entry.where;
+    made.size = entry.size;
+    made.modified = entry.modified;
+
+    if (!told) return made;
+
+    bool pictured = false;
+
+    for (const tal::meta::Stream& one : told->streams) {
+        switch (one.kind) {
+            case tal::meta::Stream::Kind::video:
+                if (pictured) break;
+
+                pictured = true;
+                made.wide = one.width.value_or(0);
+                made.high = one.height.value_or(0);
+                made.depth = one.depth.value_or(0);
+                made.hdr = one.transfer && *one.transfer != tal::meta::Transfer::standard;
+                made.codec = one.codec;
+                made.bitrate = one.bitrate.value_or(0);
+
+                break;
+            case tal::meta::Stream::Kind::audio: made.sounds.push_back(language_of(one.language)); break;
+            case tal::meta::Stream::Kind::subtitle: made.subtitles.push_back(language_of(one.language)); break;
+        }
+    }
+
+    if (made.bitrate == 0) made.bitrate = told->properties.bitrate.value_or(0);
+
+    if (told->properties.duration) made.length = std::chrono::duration_cast<std::chrono::seconds>(*told->properties.duration);
+
+    return made;
+}
+
+// The release that the film `video` on `files` is (`release_from`), by its entry and what it holds
+// as they are read; the subtitles `beside` it count by the languages of their names. What cannot be
+// read stays unknown.
+tal::Task<Release> release_of(tal::Port<tal::fs::Files> files, tal::Path video, std::vector<tal::Path> beside) {
+    tal::fs::Entry entry;
+
+    entry.where = video;
 
     try {
-        const tal::fs::Entry entry = co_await files->look(video);
-
-        made.size = entry.size;
-        made.modified = entry.modified;
+        entry = co_await files->look(video);
     } catch (const tal::Trouble&) {
     }
 
@@ -323,32 +360,7 @@ tal::Task<Release> release_of(tal::Port<tal::fs::Files> files, tal::Path video, 
     } catch (const tal::Trouble&) {
     }
 
-    if (told) {
-        bool pictured = false;
-
-        for (const tal::meta::Stream& one : told->streams) {
-            switch (one.kind) {
-                case tal::meta::Stream::Kind::video:
-                    if (pictured) break;
-
-                    pictured = true;
-                    made.wide = one.width.value_or(0);
-                    made.high = one.height.value_or(0);
-                    made.depth = one.depth.value_or(0);
-                    made.hdr = one.transfer && *one.transfer != tal::meta::Transfer::standard;
-                    made.codec = one.codec;
-                    made.bitrate = one.bitrate.value_or(0);
-
-                    break;
-                case tal::meta::Stream::Kind::audio: made.sounds.push_back(language_of(one.language)); break;
-                case tal::meta::Stream::Kind::subtitle: made.subtitles.push_back(language_of(one.language)); break;
-            }
-        }
-
-        if (made.bitrate == 0) made.bitrate = told->properties.bitrate.value_or(0);
-
-        if (told->properties.duration) made.length = std::chrono::duration_cast<std::chrono::seconds>(*told->properties.duration);
-    }
+    Release made = release_from(entry, told);
 
     for (const tal::Path& one : beside)
         if (std::string language = subtitle_language(one.name()); !language.empty()) made.subtitles.push_back(std::move(language));

@@ -116,6 +116,7 @@ add_library(twa-core STATIC
   src/properties.cpp
   src/sheet.cpp
   src/sieve.cpp
+  src/compare.cpp
   src/itemforms.cpp
   src/itemscreen.cpp
   src/incoming.cpp

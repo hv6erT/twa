@@ -1,10 +1,12 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "tal/action.hpp"
@@ -90,6 +92,20 @@ struct ReportAsked : tal::Event {
     PropertiesCard& card;
 };
 
+struct SideShowAsked : tal::Event {
+    SideShowAsked(PropertiesCard& from, tal::fs::Entry side) : card(from), entry(std::move(side)) {}
+
+    PropertiesCard& card;
+    tal::fs::Entry entry;
+};
+
+struct SideTrashAsked : tal::Event {
+    SideTrashAsked(PropertiesCard& from, tal::fs::Entry side) : card(from), entry(std::move(side)) {}
+
+    PropertiesCard& card;
+    tal::fs::Entry entry;
+};
+
 struct ReleasesAsked : tal::Event {
     ReleasesAsked(PropertiesCard& from, bool anew) : card(from), again(anew) {}
 
@@ -116,6 +132,10 @@ public:
     [[nodiscard]] std::shared_ptr<View> viewed() override;
 
     [[nodiscard]] bool busy() const override { return !pending_.empty() || saving_; }
+
+    [[nodiscard]] bool lasting() const override { return !passing_; }
+
+    void passing();
 
     [[nodiscard]] const tal::Port<tal::fs::Files>& files() const { return files_; }
 
@@ -239,6 +259,18 @@ public:
 
     void report();
 
+    [[nodiscard]] bool comparing() const;
+
+    [[nodiscard]] bool toggle_comparison();
+
+    [[nodiscard]] std::size_t side() const { return side_; }
+
+    void choose(std::size_t side);
+
+    void show_side();
+
+    void discard_side();
+
 protected:
     void shown(std::optional<tal::fs::Entry> entry) override;
 
@@ -254,6 +286,10 @@ private:
     [[nodiscard]] tal::Task<void> read(std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> itemized(tal::fs::Entry entry, std::uint64_t generation);
+
+    [[nodiscard]] tal::Task<void> sampled(std::uint64_t generation);
+
+    [[nodiscard]] std::string row_said(const SheetRow& row) const;
 
     [[nodiscard]] tal::Task<void> carried(tal::fs::Entry from, std::vector<tal::fs::Entry> onto, std::vector<std::string> keys);
 
@@ -295,6 +331,10 @@ private:
     bool album_whole_ = false;
     std::vector<Brainz> brainz_;
     bool refreshing_ = false;
+    bool merged_ = false;
+    std::size_t side_ = 0;
+    std::optional<bool> same_bytes_;
+    bool passing_ = false;
     tal::Scope looks_;
 };
 
@@ -368,6 +408,8 @@ private:
 
     void reshown();
 
+    void sided();
+
     void standing_shown(const std::string& said);
 
     void barred();
@@ -419,6 +461,7 @@ private:
     std::uint64_t pictured_ = 0;
     bool focusing_ = false;
     bool reshowing_ = false;
+    std::vector<std::string> paired_;
     tal::Field* editor_ = nullptr;
     std::shared_ptr<tal::Node> gone_;
     std::string key_;

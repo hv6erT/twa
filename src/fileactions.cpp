@@ -68,10 +68,8 @@ void FileActions::forgetting(const std::optional<Place>& place) {
     told(forget);
 }
 
-// Del (or, with `erase`, Shift+Del) for the entries chosen: into the trash, or for good, at once
-// or, as the options say, after a confirmation that says what and how much (for good in the class
-// "error"), Cancel standing first. Where there is no trash, the operation skips or erases unasked
-// when the options say so.
+// Del (or, with `erase`, Shift+Del) for the entries chosen (`trashing`); in the computer, or on a
+// place of the network in a tree, the place is forgotten instead.
 void FileActions::discarded(bool erase) {
     FolderCard* card = folder_card();
     const TreeCard* tree = tree_card();
@@ -92,7 +90,16 @@ void FileActions::discarded(bool erase) {
 
     if ((card == nullptr && tree == nullptr) || entries.empty()) return;
 
-    const tal::Port<tal::fs::Files> files = card != nullptr ? card->files() : tree->files();
+    trashing(card != nullptr ? card->files() : tree->files(), std::move(entries), erase, false);
+}
+
+// The entries `entries` on `files` into the trash, or for good (`erase`), at once or, as the
+// options say or always when `asking`, after a confirmation that says what and how much (for good
+// in the class "error"), Cancel standing first. Where there is no trash, the operation skips or
+// erases unasked when the options say so.
+void FileActions::trashing(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking) {
+    if (entries.empty()) return;
+
     const Trashless trashless = options_->trashless();
     const auto discarding = [this, files, erase, trashless](std::vector<tal::fs::Entry> which) {
         const std::shared_ptr<Operation> made = operations_->add(erase ? Operation::Kind::erase : Operation::Kind::trash, files, std::move(which));
@@ -100,7 +107,7 @@ void FileActions::discarded(bool erase) {
         if (trashless != Trashless::ask) made->answered(Question::Concern::trashless, trashless == Trashless::skip ? Answer::skip : Answer::erase);
     };
 
-    if (!(erase ? options_->erase_asks() : options_->trash_asks())) {
+    if (!asking && !(erase ? options_->erase_asks() : options_->trash_asks())) {
         discarding(std::move(entries));
 
         return;
@@ -109,14 +116,14 @@ void FileActions::discarded(bool erase) {
     auto remove = std::make_shared<tal::Action>(erase ? said::forms::remove() : said::forms::trash());
     auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
     const std::string text = erase ? chosen_said(entries) + "\n" + said::forms::erase_said() : chosen_said(entries);
-    auto asking = std::make_shared<tal::Message>(erase ? said::forms::erase_title() : said::forms::trash_title(), text, std::vector<std::shared_ptr<tal::Action>>{remove, cancel});
+    auto question = std::make_shared<tal::Message>(erase ? said::forms::erase_title() : said::forms::trash_title(), text, std::vector<std::shared_ptr<tal::Action>>{remove, cancel});
 
-    if (erase) asking->add_class("error");
+    if (erase) question->add_class("error");
 
     hooks_.add(remove->on<tal::Run>([discarding, entries](tal::Run&) { discarding(entries); }));
 
-    if (shown(asking))
-        if (tal::Button* kept = button_of(*asking, *cancel)) hooks_.add(standing(*asking, *kept));
+    if (shown(question))
+        if (tal::Button* kept = button_of(*question, *cancel)) hooks_.add(standing(*question, *kept));
 }
 
 // F2: the window naming the entry under the cursor (of a folder card, or the folder of a tree)

@@ -34,6 +34,8 @@ public:
 
     void discarded(bool erase);
 
+    void trashing(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
+
     void renamed();
 
     void created();

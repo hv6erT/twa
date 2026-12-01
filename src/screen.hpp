@@ -158,6 +158,8 @@ private:
 
     void reported(PropertiesCard& card);
 
+    void side_shown(PropertiesCard& card, const tal::fs::Entry& entry);
+
     void catalogued();
 
     void applied();

@@ -75,7 +75,9 @@
     "keys": "Skróty klawiszowe",
     "properties-check": "Właściwości: sprawdź (czyta całe pliki)",
     "properties-musicbrainz": "Właściwości: weź wartość z MusicBrainz",
-    "properties-report": "Właściwości: pełny raport (MediaInfo, JSON)"
+    "properties-report": "Właściwości: pełny raport (MediaInfo, JSON)",
+    "properties-differing": "Właściwości: tylko różne",
+    "properties-compare": "Właściwości: porównanie ⇄ oba naraz (dwa pliki)"
   },
   "palette": "Polecenia",
   "filter": {
@@ -1522,7 +1524,8 @@
       "editable": "✎ edytowalne",
       "changed": "● zmienione",
       "filled": "ukryj puste",
-      "pinned": "⊕ przypnij filtr"
+      "pinned": "⊕ przypnij filtr",
+      "differing": "≠ różne"
     },
     "all": "wszystkie {}",
     "changed-on": "zmieniony {}",
@@ -1578,7 +1581,8 @@
         "one": "● {} zmiana czeka (pliki: {}) · Ctrl+Z cofa ostatnią · Ctrl+S zapisze · Esc porzuci",
         "few": "● {} zmiany czekają (pliki: {}) · Ctrl+Z cofa ostatnią · Ctrl+S zapisze · Esc porzuci",
         "many": "● {} zmian czeka (pliki: {}) · Ctrl+Z cofa ostatnią · Ctrl+S zapisze · Esc porzuci"
-      }
+      },
+      "compare": "←/→ wybiera A albo B · Enter: karta jego pliku · Del: do kosza · Ctrl+D: oba naraz, do zmian"
     },
     "locked": {
       "format": "ten kontener nie zmienia się w miejscu (tylko MKV i WebM)",
@@ -1766,7 +1770,36 @@
       },
       "said": "MusicBrainz: {}"
     },
-    "report": "≡ Pełny raport… (Ctrl+E)"
+    "report": "≡ Pełny raport… (Ctrl+E)",
+    "compare": {
+      "title": "Porównanie",
+      "line": "A · {} · B · {}",
+      "side": "{} · {}",
+      "rules": "Zasady",
+      "rules-group": "▲ lepsze według zasad przybywania",
+      "resolution": "Rozdzielczość",
+      "hdr": "HDR",
+      "depth": "Głębia koloru",
+      "codec": "Kodek",
+      "bitrate": "Przepływność",
+      "polish-sound": "Dźwięk PL",
+      "polish-subtitles": "Napisy PL",
+      "sounds": "Ścieżki dźwięku",
+      "length": "Czas",
+      "bits": {
+        "one": "{} bit",
+        "few": "{} bity",
+        "many": "{} bitów"
+      },
+      "tally": "A lepszy w {}, B w {}",
+      "keeps-a": "zostaje A",
+      "keeps-b": "zostaje B",
+      "even": "remis · zostają oba",
+      "version": "inna wersja (czas) · zostają oba",
+      "same": "te same bajty",
+      "sampling": "porównuję bajty…",
+      "counted": "różne: {} · takie same: {}"
+    }
   },
   "report": {
     "names": {
