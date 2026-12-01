@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "tal/checksums.hpp"
 #include "tal/document.hpp"
 #include "tal/fs.hpp"
 #include "tal/key.hpp"
@@ -34,6 +35,8 @@
 #include "said.hpp"
 #include "screen.hpp"
 #include "sheet.hpp"
+#include "soundtags.hpp"
+#include "sounds.hpp"
 #include "workspace.hpp"
 
 // W3c: the card of properties of any entry, alone or several marked together, with every value
@@ -43,7 +46,9 @@
 // change now says why. The sheets of a file, a photo, a sound, a PDF and several together; the
 // fields of photos and the tags of sounds changed, the values of several entry by entry and the
 // tracks numbered; rows picked copied and carried; a save that fails half way; closing and
-// quitting with changes waiting; the languages of tracks.
+// quitting with changes waiting; the languages of tracks. W4b: files checked whole (Alt+Y), their
+// sums compared, the files of sums beside them, the loudness measured written into the tags (of an
+// album too), the new fields of tags and the other fields by their keys.
 
 namespace {
 
@@ -238,9 +243,10 @@ tal::meta::Description described_at(Desk& desk, const char* where) { return tal:
 }
 
 // A file shows its name, folder, kind, size, last change, birth and rights, a folder no size, a
-// link its target; without rights from the system, read-only, hidden and system come instead as
-// flags. The name changes as a text, the last change as a date, the rights as a number (three octal
-// digits, with their letters); days are read in the ways people write them.
+// link its target, and the sums a check counts; without rights from the system, read-only, hidden
+// and system come instead as flags. The name changes as a text, the last change as a date, the
+// rights as a number (three octal digits, with their letters); days are read in the ways people
+// write them.
 TRIAL("Properties: the rows of a file, a folder and a link, with rights or attributes") {
     Desk desk;
 
@@ -248,7 +254,8 @@ TRIAL("Properties: the rows of a file, a folder and a link, with rights or attri
 
     const PropertySheet file = sheet_of(entry_of(desk, "/home/b.txt"));
 
-    OUGHT(keys_of(file) == (std::vector<std::string>{"file.name", "file.where", "file.kind", "file.size", "file.modified", "file.created", "file.rights"}));
+    OUGHT(keys_of(file) == (std::vector<std::string>{"file.name", "file.where", "file.kind", "file.size", "file.modified", "file.created", "file.rights", "sums.crc32", "sums.md5", "sums.sha1",
+                                                     "sums.sha256", "sums.sha512", "sums.compare"}));
     OUGHT(row_of(file, "file.name").kind == RowKind::text);
     OUGHT(row_of(file, "file.modified").kind == RowKind::date);
     OUGHT(row_of(file, "file.rights").kind == RowKind::number);
@@ -256,7 +263,7 @@ TRIAL("Properties: the rows of a file, a folder and a link, with rights or attri
     SAME(row_of(file, "file.rights").value, said::info::rights_value("rw-r--r--", "644"));
     SAME(row_of(file, "file.rights").raw, std::string{"644"});
     SAME(row_of(file, "file.kind").value, said::info::file());
-    SAME(file.sections.front().groups.size(), std::size_t{3});
+    SAME(file.sections.front().groups.size(), std::size_t{4});
     SAME(file.head.title, std::string{"b.txt"});
     SAME(file.head.line, std::string{"/home"});
 
@@ -845,7 +852,7 @@ TRIAL("Properties: the sheets of a photo, a sound, a PDF and several together") 
 
     for (const twa::SheetSection& one : songs.sections) ids.push_back(one.id);
 
-    OUGHT(ids == (std::vector<std::string>{"tags", "sound", "covers", "file"}));
+    OUGHT(ids == (std::vector<std::string>{"tags", "sound", "loudness", "covers", "file"}));
     SAME(row_of(songs, "tags.title").value, std::string{"Nokturny"});
     SAME(row_of(songs, "tags.artist").value, std::string{"Pires"});
     SAME(row_of(songs, "tags.date").value, std::string{"1996"});
@@ -858,6 +865,17 @@ TRIAL("Properties: the sheets of a photo, a sound, a PDF and several together") 
     SAME(row_of(songs, "cover1").label, said::info::held_picture("image/jpeg"));
     SAME(songs.head.title, std::string{"Nokturny"});
     SAME(songs.head.line, "Pires · " + said::sheet::tracked("3/21"));
+
+    tal::meta::Stream pcm;
+
+    pcm.kind = tal::meta::Stream::Kind::audio;
+    pcm.codec = "flac";
+    pcm.lossless = true;
+    song.streams = {pcm};
+    OUGHT(row_of(sheet_of(entry, &song), "sound.bitrate").aside.find("63%") != std::string::npos);
+    song.streams.front().lossless = false;
+    OUGHT(row_of(sheet_of(entry, &song), "sound.bitrate").aside.find('%') == std::string::npos);
+    song.streams.clear();
 
     song.type = "audio/x-wavpack";
     SAME(row_of(sheet_of(entry, &song), "tags.title").locked, said::sheet::locked::tags());
@@ -1466,4 +1484,299 @@ TRIAL("Properties: the plan of a save, step by step") {
 
     OUGHT(tal::wait(desk.loop, twa::planned(files, same, {}, show, 2026)).steps.empty());
     SAME(tal::wait(desk.loop, twa::planned(files, other, {}, show, 2026)).steps.size(), std::size_t{1});
+}
+
+namespace {
+
+// The MD5 and SHA-1 of `text` in hexadecimal.
+std::pair<std::string, std::string> md5_sha1(std::string_view text) {
+    const std::array<tal::checksums::Kind, 2> kinds{tal::checksums::Kind::md5, tal::checksums::Kind::sha1};
+    tal::checksums::Checksums sums{kinds};
+    std::vector<std::string> made;
+
+    sums.feed(tal::bytes(std::string{text}));
+
+    for (const tal::Bytes& one : sums.done()) {
+        std::string hex;
+
+        for (const std::byte part : one) {
+            hex += "0123456789abcdef"[std::to_integer<unsigned>(part) >> 4];
+            hex += "0123456789abcdef"[std::to_integer<unsigned>(part) & 15u];
+        }
+
+        made.push_back(hex);
+    }
+
+    return {made[0], made[1]};
+}
+
+}
+
+// Alt+Y in the card of a FLAC file: before, the rows say what a check would tell; the check runs as
+// an operation of the queue, and then the sound is whole by its MD5, the head says so, the five
+// sums stand, a sum pasted finds its kind (or none), a file of sums beside it agrees. The check is
+// kept: shown again, the file has it at once.
+TRIAL("Properties: Alt+Y checks a FLAC file whole, its sums compared and those beside it") {
+    Desk desk;
+    Scene scene{{.screen = {150, 44}}};
+    const auto [md5, sha1] = md5_sha1(twa::sounds::stereo);
+
+    furnished(desk);
+    desk.file("/home/n.flac", std::string{twa::sounds::stereo});
+    desk.file("/home/album.md5", md5 + " *n.flac\n");
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.folder().point("n.flac");
+    shown.settled();
+
+    SAME(shown.row("sound.integrity").value, std::string{"—"});
+    SAME(shown.row("sound.integrity").aside, said::sheet::check::press());
+    SAME(shown.row("sums.md5").value, std::string{"—"});
+    SAME(shown.row("sums.beside1").label, std::string{"album.md5"});
+    SAME(shown.row("sums.beside1").value, said::sheet::sums::beside_waiting("MD5"));
+    SAME(shown.row("loud.measured").aside, said::sheet::loud::press());
+    SAME(shown.row("sound.blocks").value, said::sheet::samples(4608, "4608"));
+
+    scene.press(Key{U'y', Mods{.alt = true}});
+    shown.settled();
+
+    SAME(shown.row("sound.integrity").value, said::sheet::check::whole(5, "5"));
+    SAME(shown.row("sums.md5").value, md5);
+    SAME(shown.row("sums.sha1").value, sha1);
+    SAME(shown.row("sums.beside1").value, said::sheet::sums::beside_agrees("MD5"));
+    OUGHT(shown.row("sound.md5").value.ends_with(said::sheet::check::md5_agrees()));
+    OUGHT(shown.card().sheet().head.standing.find(said::sheet::head::md5()) != std::string::npos);
+    OUGHT(shown.row("loud.measured").kind == RowKind::action);
+    SAME(shown.screen->checks().size(), std::size_t{1});
+    OUGHT(shown.screen->operations().all().back()->kind() == twa::Operation::Kind::check);
+
+    shown.changed("sums.compare", sha1);
+
+    SAME(shown.row("sums.compare").aside, said::sheet::sums::agrees("SHA-1"));
+    SAME(shown.row("sums.sha1").aside, said::sheet::sums::matched());
+    OUGHT(shown.card().pending().empty());
+
+    shown.changed("sums.compare", "ffff");
+
+    SAME(shown.row("sums.compare").aside, said::sheet::sums::fits_none());
+
+    shown.folder().point("b.txt");
+    shown.settled();
+    shown.folder().point("n.flac");
+    shown.settled();
+
+    SAME(shown.row("sound.integrity").value, said::sheet::check::whole(5, "5"));
+    OUGHT(shown.row("sums.compare").value.empty());
+
+    // A sum or a measure is the file's own: Alt+P carries none of it.
+    shown.folder().point("b.txt");
+    shown.folder().toggle();
+    shown.folder().point("n.flac");
+    shown.settled();
+    shown.changed("sums.compare", sha1);
+    shown.card().pick("sums.compare");
+    shown.card().pick("sums.md5");
+    shown.card().pick("loud.measured");
+    shown.active(1);
+    scene.press(Key{U'p', Mods{.alt = true}});
+    shown.settled();
+
+    OUGHT(shown.top<tal::Message>() != nullptr && scene.where(said::forms::carry_none().substr(0, 20)).has_value());
+    OUGHT(shown.card().pending().empty());
+}
+
+// A damaged FLAC file: the check finds the damaged frame, says where, and the head says it is
+// damaged. A pasted sum before any check starts one.
+TRIAL("Properties: a damaged FLAC found so, a sum pasted before the check starting it") {
+    Desk desk;
+    Scene scene{{.screen = {150, 44}}};
+    std::string spoiled{twa::sounds::stereo};
+
+    spoiled[23816] = static_cast<char>(spoiled[23816] ^ 0x10);
+    furnished(desk);
+    desk.file("/home/x.flac", spoiled);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.folder().point("x.flac");
+    shown.settled();
+    shown.changed("sums.compare", md5_sha1(spoiled).first);
+    shown.settled();
+
+    SAME(shown.row("sums.compare").aside, said::sheet::sums::agrees("MD5"));
+    OUGHT(shown.row("sound.integrity").value.starts_with("✗"));
+    OUGHT(shown.row("sound.integrity").value.find("20") != std::string::npos);
+    OUGHT(shown.card().sheet().head.standing.find(said::sheet::head::damaged()) != std::string::npos);
+}
+
+// The loudness measured goes into the tags: Enter on it makes the gain and the peak of the track
+// wait, Ctrl+S writes them; the check of the sound stays with the file after its tags were
+// written. The new fields of tags change like the others, an ISRC out of its form is refused, the
+// other fields fold out and change by their keys, and Ctrl+Z takes it all back.
+TRIAL("Properties: the loudness measured written into the tags, composer, ISRC and the other fields") {
+    Desk desk;
+    Scene scene{{.screen = {150, 50}}};
+
+    furnished(desk);
+    desk.file("/home/t.flac", std::string{twa::sounds::tone});
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    const auto fields = [&desk] { return described_at(desk, "/home/t.flac").fields; };
+    const auto holding = [&](const std::string& key, const std::string& value) {
+        const std::vector<tal::meta::Field> now = fields();
+
+        return std::any_of(now.begin(), now.end(), [&](const tal::meta::Field& one) { return one.key == key && one.value == tal::meta::Value{value}; });
+    };
+    const auto keyed = [&](const std::string& key) {
+        const std::vector<tal::meta::Field> now = fields();
+
+        return std::any_of(now.begin(), now.end(), [&](const tal::meta::Field& one) { return one.key == key; });
+    };
+
+    shown.folder().point("t.flac");
+    shown.settled();
+    shown.active(2);
+    scene.press(Key{U'y', Mods{.alt = true}});
+    shown.settled();
+
+    OUGHT(shown.row("loud.measured").value.starts_with(said::sheet::loud::lufs(tal::text::number(-23.0, 1))));
+
+    shown.opened("loud.measured");
+    shown.settled();
+
+    const std::string gain = twa::gain_written(-18.0 - shown.card().checks().front()->loudness.value_or(0));
+
+    SAME(shown.row("tags.track_gain").value, gain);
+    SAME(shown.card().pending().size(), std::size_t{2});
+
+    shown.changed("tags.composer", "Chopin");
+    shown.changed("tags.album_gain", "\xE2\x88\x92" "3,5");
+    shown.changed("tags.isrc", "PL-A01-12-34567");
+    shown.opened("tags.isrc");
+    shown.view().editor()->text = std::string{"PL-A0"};
+    scene.press(Key{Code::enter});
+    scene.wait(0ms);
+
+    SAME(shown.view().note(), "✗ " + said::sheet::wrong::isrc());
+
+    scene.press(Key{Code::escape});
+    shown.saved();
+
+    OUGHT(holding("REPLAYGAIN_TRACK_GAIN", gain));
+    OUGHT(holding("COMPOSER", "Chopin"));
+    OUGHT(holding("REPLAYGAIN_ALBUM_GAIN", "-3.50 dB"));
+    OUGHT(holding("ISRC", "PLA011234567"));
+    OUGHT(keyed("REPLAYGAIN_TRACK_PEAK"));
+    SAME(shown.row("sound.integrity").value, said::sheet::check::whole(21, "21"));
+
+    shown.opened("tags.others");
+    shown.settled();
+
+    SAME(shown.row("tags.raw:vorbis:ENCODER").value.substr(0, 4), std::string{"Lavf"});
+
+    shown.changed("tags.raw:vorbis:ENCODER", "twa");
+    shown.saved();
+
+    OUGHT(holding("ENCODER", "twa"));
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(!holding("ENCODER", "twa"));
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(!holding("COMPOSER", "Chopin"));
+    OUGHT(!keyed("REPLAYGAIN_TRACK_GAIN"));
+}
+
+// Two FLAC files of one album, marked, nothing else of it in their folder: checked together, the
+// head counts what agrees; the album measured gives each its track and both the album; a third of
+// the album left out of the marks makes them no whole album.
+TRIAL("Properties: an album checked together, its loudness measured into the tags of all") {
+    Desk desk;
+    Scene scene{{.screen = {150, 50}}};
+    tal::meta::Edit album;
+
+    album.album = "Nokturny";
+    album.album_artist = "Pires";
+    furnished(desk);
+    desk.folder("/home/al");
+
+    for (const char* where : {"/home/al/1.flac", "/home/al/2.flac"}) {
+        desk.file(where, std::string{twa::sounds::stereo});
+        tal::wait(desk.loop, tal::meta::written(Path{where}, album, {}, tal::Port<tal::fs::Files>{desk.memory}));
+    }
+
+    desk.file("/home/al/3.flac", std::string{twa::sounds::tone});
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.folder().go(Path{"/home/al"});
+    shown.settled();
+    shown.folder().point("1.flac");
+    shown.folder().toggle();
+    shown.folder().point("2.flac");
+    shown.folder().toggle();
+    shown.settled();
+    OUGHT(shown.card().sheet().head.standing.find(said::sheet::many_checks::unchecked(2, "2")) == std::string::npos);
+
+    shown.active(2);
+    scene.press(Key{U'y', Mods{.alt = true}});
+    shown.settled();
+
+    OUGHT(shown.card().sheet().head.standing.find(said::sheet::many_checks::sound(2, "2")) != std::string::npos);
+    OUGHT(shown.row("loud.album").kind == RowKind::action);
+
+    std::vector<tal::meta::Loudness> parts;
+
+    for (const std::optional<twa::Checked>& one : shown.card().checks()) parts.push_back(twa::loudness_of(*one));
+
+    const tal::meta::Loudness whole = tal::meta::together(parts);
+    const std::string gain = said::sheet::loud::db(tal::text::number(-18.0 - whole.integrated.value_or(0), 2));
+
+    SAME(shown.row("loud.album").aside, said::sheet::loud::album_aside(gain, tal::text::number(whole.peak, 6)));
+
+    shown.opened("loud.album");
+    shown.settled();
+
+    SAME(shown.card().pending().size(), std::size_t{6});
+
+    shown.saved();
+
+    for (const char* where : {"/home/al/1.flac", "/home/al/2.flac"}) {
+        const std::vector<tal::meta::Field> now = described_at(desk, where).fields;
+
+        OUGHT(std::any_of(now.begin(), now.end(), [](const tal::meta::Field& one) { return one.key == "REPLAYGAIN_ALBUM_GAIN"; }));
+        SAME(twa::tag_text(described_at(desk, where), "album_peak"), twa::peak_written(whole.peak));
+    }
+
+    // Marked with a track of another album, they are no album.
+    tal::meta::Edit other = album;
+
+    other.album = "Inne";
+    tal::wait(desk.loop, tal::meta::written(Path{"/home/al/3.flac"}, other, {}, tal::Port<tal::fs::Files>{desk.memory}));
+    shown.folder().point("2.flac");
+    shown.folder().toggle();
+    shown.folder().point("3.flac");
+    shown.folder().toggle();
+    shown.settled();
+
+    OUGHT(!twa::row_in(shown.card().sheet(), "loud.album"));
+
+    shown.folder().point("3.flac");
+    shown.folder().toggle();
+    shown.folder().point("2.flac");
+    shown.folder().toggle();
+    shown.settled();
+
+    OUGHT(twa::row_in(shown.card().sheet(), "loud.album"));
+
+    tal::wait(desk.loop, tal::meta::written(Path{"/home/al/3.flac"}, album, {}, tal::Port<tal::fs::Files>{desk.memory}));
+    shown.card().relook();
+    shown.settled();
+
+    OUGHT(!twa::row_in(shown.card().sheet(), "loud.album"));
 }

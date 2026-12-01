@@ -129,6 +129,8 @@ public:
 
     [[nodiscard]] Journal& journal() const { return *journal_; }
 
+    [[nodiscard]] Checks& checks() const { return *checks_; }
+
     void destined(Operation::Kind kind);
 
     void undone();
@@ -319,6 +321,7 @@ private:
     std::vector<std::pair<const tal::Window*, std::string>> told_;
     std::shared_ptr<Operations> operations_ = std::make_shared<Operations>();
     std::shared_ptr<Journal> journal_ = std::make_shared<Journal>();
+    std::shared_ptr<Checks> checks_ = std::make_shared<Checks>();
     std::unique_ptr<Chronicle> chronicle_;
     std::unique_ptr<Printer> printer_;
     std::shared_ptr<std::set<std::string>> spared_ = std::make_shared<std::set<std::string>>();

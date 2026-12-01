@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <utility>
+#include <variant>
+#include <vector>
 
 #include "tal/bytes.hpp"
 #include "tal/layout.hpp"
@@ -95,7 +97,7 @@ PhotoMeta photo_of(const tal::json::Value& one) {
 
 // The names the journal keeps the tags of sound by, with their place in an edit: the texts, then
 // the numbers.
-constexpr std::array<std::pair<std::string_view, std::optional<std::string> tal::meta::Edit::*>, 10> tag_texts{{
+constexpr std::array<std::pair<std::string_view, std::optional<std::string> tal::meta::Edit::*>, 18> tag_texts{{
     {"title", &tal::meta::Edit::title},
     {"artist", &tal::meta::Edit::artist},
     {"album_artist", &tal::meta::Edit::album_artist},
@@ -106,6 +108,22 @@ constexpr std::array<std::pair<std::string_view, std::optional<std::string> tal:
     {"release_id", &tal::meta::Edit::release_id},
     {"release_group_id", &tal::meta::Edit::release_group_id},
     {"album_artist_id", &tal::meta::Edit::album_artist_id},
+    {"composer", &tal::meta::Edit::composer},
+    {"label", &tal::meta::Edit::label},
+    {"catalog", &tal::meta::Edit::catalog},
+    {"isrc", &tal::meta::Edit::isrc},
+    {"track_gain", &tal::meta::Edit::track_gain},
+    {"track_peak", &tal::meta::Edit::track_peak},
+    {"album_gain", &tal::meta::Edit::album_gain},
+    {"album_peak", &tal::meta::Edit::album_peak},
+}};
+
+// The names of the schemes of tags of sound that fields are written into by their keys, as the file
+// keeps them.
+constexpr std::array<std::pair<std::string_view, tal::meta::Scheme>, 3> field_schemes{{
+    {"vorbis", tal::meta::Scheme::vorbis},
+    {"id3v2", tal::meta::Scheme::id3v2},
+    {"itunes", tal::meta::Scheme::itunes},
 }};
 constexpr std::array<std::pair<std::string_view, std::optional<std::uint32_t> tal::meta::Edit::*>, 4> tag_numbers{{
     {"track", &tal::meta::Edit::track},
@@ -139,6 +157,64 @@ tal::meta::Edit tags_of(const tal::json::Value& one) {
     for (const auto& [name, field] : tag_numbers)
         if (const tal::json::Value* found = one.find(name); found != nullptr && found->kind() == tal::json::Kind::integer && found->integer() >= 0 && found->integer() <= 0xFFFFFFFF)
             made.*field = static_cast<std::uint32_t>(found->integer());
+
+    return made;
+}
+
+// Fields of tags of sound written by their keys as the file keeps them: each its scheme, its key
+// and its values (none for one taken away).
+tal::json::Value written_fields(const std::vector<tal::meta::Change>& fields) {
+    tal::json::Value made = tal::json::Value::array();
+
+    for (const tal::meta::Change& one : fields) {
+        const auto scheme = std::find_if(field_schemes.begin(), field_schemes.end(), [&one](const auto& held) { return held.second == one.scheme; });
+
+        if (scheme == field_schemes.end()) continue;
+
+        tal::json::Value held = tal::json::Value::object();
+        tal::json::Value values = tal::json::Value::array();
+
+        for (const tal::meta::Value& value : one.values) values.push(std::holds_alternative<std::string>(value) ? tal::json::Value{std::get<std::string>(value)} : tal::json::Value{std::get<std::int64_t>(value)});
+
+        held.put("scheme", std::string{scheme->first});
+        held.put("key", one.key);
+        held.put("values", std::move(values));
+        made.push(std::move(held));
+    }
+
+    return made;
+}
+
+// Fields of tags of sound read from their form in the file; one of another form is passed.
+std::vector<tal::meta::Change> fields_of(const tal::json::Value& one) {
+    std::vector<tal::meta::Change> made;
+
+    for (std::size_t at = 0; at < one.size(); ++at) {
+        const tal::json::Value& held = one.at(at);
+
+        if (held.kind() != tal::json::Kind::object) continue;
+
+        const tal::json::Value* scheme = held.find("scheme");
+        const tal::json::Value* key = held.find("key");
+        const tal::json::Value* values = held.find("values");
+
+        if (scheme == nullptr || key == nullptr || values == nullptr || scheme->kind() != tal::json::Kind::string || key->kind() != tal::json::Kind::string || values->kind() != tal::json::Kind::array) continue;
+
+        const auto named = std::find_if(field_schemes.begin(), field_schemes.end(), [scheme](const auto& known) { return known.first == scheme->string(); });
+
+        if (named == field_schemes.end()) continue;
+
+        tal::meta::Change change{named->second, key->string(), {}};
+
+        for (std::size_t value = 0; value < values->size(); ++value) {
+            const tal::json::Value& given = values->at(value);
+
+            if (given.kind() == tal::json::Kind::string) change.values.emplace_back(given.string());
+            else if (given.kind() == tal::json::Kind::integer) change.values.emplace_back(given.integer());
+        }
+
+        made.push_back(std::move(change));
+    }
 
     return made;
 }
@@ -248,6 +324,8 @@ tal::json::Value written_alteration(const Alteration& one) {
 
     if (one.tags) made.put("tags", written_tags(*one.tags));
 
+    if (one.fields) made.put("fields", written_fields(*one.fields));
+
     if (one.revision) made.put("revision", written_revision(*one.revision));
 
     if (one.content) made.put("content", *one.content ? tal::json::Value{**one.content} : tal::json::Value{});
@@ -281,6 +359,8 @@ Alteration alteration_of(const tal::json::Value* one) {
 
     if (const tal::json::Value* tags = one->find("tags"); tags != nullptr && tags->kind() == tal::json::Kind::object) made.tags = tags_of(*tags);
 
+    if (const tal::json::Value* fields = one->find("fields"); fields != nullptr && fields->kind() == tal::json::Kind::array) made.fields = fields_of(*fields);
+
     if (const tal::json::Value* revision = one->find("revision"); revision != nullptr && revision->kind() == tal::json::Kind::object) made.revision = revision_of(*revision);
 
     if (const tal::json::Value* content = one->find("content"); content != nullptr && content->kind() == tal::json::Kind::string) made.content = std::optional<std::string>{content->string()};
@@ -298,7 +378,7 @@ std::optional<std::size_t> place_of(const std::array<std::string_view, N>& names
 }
 
 // What the journal calls an operation of the kind `kind`; none for an undo or a redo, which leave
-// no record of their own.
+// no record of their own, nor for a check, which changes nothing.
 std::optional<Journal::Act> act_of(Operation::Kind kind) {
     switch (kind) {
         case Operation::Kind::copy: return Journal::Act::copy;
@@ -307,7 +387,8 @@ std::optional<Journal::Act> act_of(Operation::Kind kind) {
         case Operation::Kind::erase: return Journal::Act::erase;
         case Operation::Kind::alter: return Journal::Act::alter;
         case Operation::Kind::undo:
-        case Operation::Kind::redo: break;
+        case Operation::Kind::redo:
+        case Operation::Kind::check: break;
     }
 
     return std::nullopt;

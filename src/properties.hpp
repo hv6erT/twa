@@ -70,6 +70,18 @@ struct ValuesAsked : tal::Event {
     std::string key;
 };
 
+struct CheckAsked : tal::Event {
+    explicit CheckAsked(PropertiesCard& from) : card(from) {}
+
+    PropertiesCard& card;
+};
+
+struct ChecksAsked : tal::Event {
+    explicit ChecksAsked(PropertiesCard& from) : card(from) {}
+
+    PropertiesCard& card;
+};
+
 enum class RowState { read, editable, changed, saving, saved, locked };
 
 class PropertiesCard : public Following {
@@ -184,6 +196,22 @@ public:
 
     void look(tal::Path where);
 
+    void check();
+
+    [[nodiscard]] std::vector<bool> sounds() const;
+
+    void checked_in(std::vector<std::optional<Checked>> found, std::vector<std::vector<Beside>> beside, bool album_whole);
+
+    void checking(std::optional<int> percent);
+
+    [[nodiscard]] const std::vector<std::optional<Checked>>& checks() const { return checked_; }
+
+    [[nodiscard]] const std::string& compared() const { return compared_; }
+
+    void toggle_others();
+
+    [[nodiscard]] bool measured_taken(bool album);
+
 protected:
     void shown(std::optional<tal::fs::Entry> entry) override;
 
@@ -232,6 +260,12 @@ private:
     tal::Bytes poster_picture_;
     std::uint64_t pictured_ = 0;
     std::uint64_t generation_ = 0;
+    std::vector<std::optional<Checked>> checked_;
+    std::vector<std::vector<Beside>> beside_;
+    std::optional<int> checking_;
+    std::string compared_;
+    bool others_open_ = false;
+    bool album_whole_ = false;
     tal::Scope looks_;
 };
 

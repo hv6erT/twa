@@ -15,6 +15,7 @@
 #include "tal/task.hpp"
 
 #include "forms.hpp"
+#include "checks.hpp"
 #include "edits.hpp"
 #include "properties.hpp"
 #include "journal.hpp"
@@ -26,8 +27,8 @@ namespace twa {
 
 class FileActions : public ScreenPart {
 public:
-    FileActions(Workspace& workspace, std::shared_ptr<Operations> operations, std::shared_ptr<Journal> journal, std::shared_ptr<Options> options, tal::Port<tal::Clipboard> clipboard,
-                tal::Label& summary);
+    FileActions(Workspace& workspace, std::shared_ptr<Operations> operations, std::shared_ptr<Journal> journal, std::shared_ptr<Checks> checks, std::shared_ptr<Options> options,
+                tal::Port<tal::Clipboard> clipboard, tal::Label& summary);
 
     [[nodiscard]] std::vector<tal::fs::Entry> chosen() const;
 
@@ -40,6 +41,10 @@ public:
     void carried_over();
 
     void saving(PropertiesCard& card, std::vector<Change> changes);
+
+    void checking(PropertiesCard& card);
+
+    void looked_up(PropertiesCard& card);
 
     void journaled();
 
@@ -70,8 +75,13 @@ private:
 
     [[nodiscard]] tal::Task<void> pasting(tal::Port<tal::fs::Files> files, tal::Path to);
 
+    [[nodiscard]] tal::Task<void> checked(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, std::vector<bool> sounds);
+
+    [[nodiscard]] tal::Task<void> found(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, std::vector<std::optional<tal::meta::Description>> described);
+
     std::shared_ptr<Operations> operations_;
     std::shared_ptr<Journal> journal_;
+    std::shared_ptr<Checks> checks_;
     std::shared_ptr<Options> options_;
     tal::Port<tal::Clipboard> clipboard_;
     tal::Label& summary_;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -8,6 +9,7 @@
 #include "tal/fs.hpp"
 #include "tal/meta.hpp"
 
+#include "checks.hpp"
 #include "item.hpp"
 #include "sources.hpp"
 
@@ -87,6 +89,12 @@ struct SheetSource {
     std::string sign{};
     std::string twin{};
     std::string printed{};
+    const Checked* checked = nullptr;
+    std::optional<int> checking{};
+    const std::vector<Beside>* beside = nullptr;
+    std::string compared{};
+    bool others_open = false;
+    bool album_whole = false;
 };
 
 [[nodiscard]] PropertySheet sheet_of(const SheetSource& source);

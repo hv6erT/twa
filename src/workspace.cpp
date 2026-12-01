@@ -656,9 +656,10 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 // Listens to `pane`: what is dropped on it, its strip picking, closing, asking for, lifting and
 // landing cards and asking for the menu of one (told on as `CardMenuAsked`), entries carried from
 // it landing, files asked to be opened, filters given, options asked to be changed, changes of
-// properties asked to be saved and saved, their values asked for, places of a tree opened and
-// pinned, licences and places of the network and the window "Go to" asked for, and "Open a card"
-// (told on as `FileOpenAsked`, `Filtered`, `OptionAsked`, `SaveAsked`, `SaveEnded`, `ValuesAsked`,
+// properties asked to be saved and saved, their files asked to be checked and their checks looked
+// up, their values asked for, places of a tree opened and pinned, licences and places of the
+// network and the window "Go to" asked for, and "Open a card" (told on as `FileOpenAsked`,
+// `Filtered`, `OptionAsked`, `SaveAsked`, `SaveEnded`, `CheckAsked`, `ChecksAsked`, `ValuesAsked`,
 // `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `CardAsked` and `OpenAsked`
 // of the workspace), and tidyings done, titles, logins and places forgotten asked for, what items
 // ask for and what goes to the journal (`Tidied`, `SearchAsked`, `LoginAsked`, `PlaceForgetAsked`,
@@ -700,6 +701,16 @@ void Workspace::heard(Pane& pane) {
     }));
     hooks.add(pane.on<SaveEnded>([this](SaveEnded& what) {
         SaveEnded told_on{what.card, what.done};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<CheckAsked>([this](CheckAsked& what) {
+        CheckAsked told_on{what.card};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<ChecksAsked>([this](ChecksAsked& what) {
+        ChecksAsked told_on{what.card};
 
         notified(told_on);
     }));

@@ -8,7 +8,9 @@
 #include <map>
 #include <numeric>
 #include <optional>
+#include <span>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "tal/text.hpp"
@@ -22,6 +24,7 @@
 #include "photos.hpp"
 #include "said.hpp"
 #include "shelving.hpp"
+#include "soundtags.hpp"
 
 // The sheet of the card of properties: what an entry and its media are, in sections (General,
 // Video, Audio, Subtitles, Chapters, Attachments of a film; Tags and Sound of a sound; Photo;
@@ -540,13 +543,225 @@ SheetSection photo_section(const tal::meta::Description& one) {
     return SheetSection{"photo", said::sheet::sections::photo(), {std::move(group)}};
 }
 
-// The sections of a sound at `where`: Tags (texts, the track and the disc numbers with their
-// counts; read as music reads them, `track_of`), Sound (its codec, sampling, channels, length,
-// bitrate and encoder) and Covers (each picture it holds).
-std::vector<SheetSection> sound_sections(const tal::Path& where, const tal::meta::Description& one) {
+// `sum` cut in the middle when long: "a3f1…9c0e".
+std::string sum_short(const std::string& sum) { return sum.size() > 12 ? sum.substr(0, 4) + "…" + sum.substr(sum.size() - 4) : sum; }
+
+// `bytes` in lower-case hexadecimal.
+std::string hex_of(std::span<const std::byte> bytes) {
+    std::string made;
+
+    for (const std::byte one : bytes) {
+        made += "0123456789abcdef"[std::to_integer<unsigned>(one) >> 4];
+        made += "0123456789abcdef"[std::to_integer<unsigned>(one) & 15u];
+    }
+
+    return made;
+}
+
+// A number of decibels as a row says it: "−7,92 dB".
+std::string decibels(double value) { return said::sheet::loud::db(tal::text::number(value, 2)); }
+
+// The row of the loudness measured by the check (Zmierzona): the integrated loudness in LUFS and
+// as R128 says it (to -23 LUFS), with the gain of ReplayGain 2.0 (to -18 LUFS) and the sample
+// peak; an action that Enter takes into the tags. Before the check, what it would measure: FLAC
+// is measured, other sound is not.
+SheetRow measured_row(const SheetSource& source) {
+    const tal::meta::Description& one = *source.described;
+    const bool flac = std::any_of(one.streams.begin(), one.streams.end(), [](const Stream& stream) { return stream.codec == "flac"; });
+    const Checked* checked = source.checked;
+
+    if (checked == nullptr || !checked->sound || (!checked->loudness && checked->histogram.empty()))
+        return SheetRow{"loud.measured", said::sheet::names::measured(), "—", flac ? said::sheet::loud::press() : said::sheet::loud::unmeasurable(), RowKind::read};
+
+    if (!checked->loudness) return SheetRow{"loud.measured", said::sheet::names::measured(), said::sheet::loud::silent(), {}, RowKind::read};
+
+    const double lufs = *checked->loudness;
+    const std::string value = dotted({said::sheet::loud::lufs(tal::text::number(lufs, 1)), said::sheet::loud::r128(tal::text::number(-23.0 - lufs, 1))});
+
+    return SheetRow{"loud.measured", said::sheet::names::measured(), value, said::sheet::loud::aside(decibels(-18.0 - lufs), tal::text::number(checked->peak.value_or(0), 6)), RowKind::action};
+}
+
+// The group of the sums of the file of `source` (Sumy): CRC-32, MD5, SHA-1, SHA-256 and SHA-512
+// once checked (how far while checking), the row to compare a sum given with them, and a row for
+// each file of sums beside it that names it.
+SheetGroup sums_group(const SheetSource& source) {
+    SheetGroup made{said::sheet::groups::sums(), {}};
+    const Checked* checked = source.checked;
+    const std::optional<std::string> matched = checked != nullptr && !source.compared.empty() ? compared(source.compared, *checked) : std::nullopt;
+
+    using tal::checksums::Kind;
+
+    for (const auto& [kind, name, which] : {std::tuple{"crc32", "CRC-32", Kind::crc32}, {"md5", "MD5", Kind::md5}, {"sha1", "SHA-1", Kind::sha1}, {"sha256", "SHA-256", Kind::sha256}, {"sha512", "SHA-512", Kind::sha512}}) {
+        const std::string* sum = checked != nullptr ? &sum_of(*checked, which) : nullptr;
+        std::string value = "—";
+        std::string aside = said::sheet::sums::press();
+
+        if (source.checking) {
+            value = said::sheet::check::counting(std::to_string(*source.checking));
+            aside = {};
+        } else if (sum != nullptr && !sum->empty()) {
+            value = *sum;
+            aside = matched == std::string{kind} ? said::sheet::sums::matched() : std::string{};
+        }
+
+        made.rows.push_back(SheetRow{"sums." + std::string{kind}, name, value, aside, RowKind::read});
+    }
+
+    std::string aside = said::sheet::sums::paste();
+
+    if (!source.compared.empty()) {
+        static const std::map<std::string, std::string, std::less<>> names{{"crc32", "CRC-32"}, {"md5", "MD5"}, {"sha1", "SHA-1"}, {"sha256", "SHA-256"}, {"sha512", "SHA-512"}, {"ffp", said::sheet::names::sound_md5()}};
+
+        if (checked == nullptr) aside = said::sheet::sums::waiting();
+        else if (matched) aside = said::sheet::sums::agrees(names.at(*matched));
+        else aside = said::sheet::sums::fits_none();
+    }
+
+    made.rows.push_back(SheetRow{"sums.compare", said::sheet::names::compare(), source.compared, aside, RowKind::text, source.compared});
+
+    if (source.beside != nullptr) {
+        for (std::size_t at = 0; at < source.beside->size(); ++at) {
+            const Beside& one = (*source.beside)[at];
+            const std::optional<bool> agrees = checked != nullptr ? agreeing(one, *checked) : std::nullopt;
+            const std::string kind = one.kind == "ffp" ? said::sheet::names::sound_md5() : one.kind == "crc32" ? std::string{"CRC-32"} : one.kind == "sha1" ? std::string{"SHA-1"} : capitals(one.kind);
+            const std::string value = !agrees ? said::sheet::sums::beside_waiting(kind) : *agrees ? said::sheet::sums::beside_agrees(kind) : said::sheet::sums::beside_differs(kind);
+
+            made.rows.push_back(SheetRow{"sums.beside" + std::to_string(at + 1), one.file, value, sum_short(one.sum), RowKind::read});
+        }
+    }
+
+    return made;
+}
+
+// A number of bytes with spaces between thousands, as the language writes numbers.
+std::string counted_bytes(std::uint64_t bytes) { return tal::text::number(static_cast<double>(bytes), 0); }
+
+// The share of the bitrate of lossless sound in what PCM of its rate, depth and channels takes:
+// "59% of 4 608 kb/s PCM"; empty when one of them is unknown.
+std::string pcm_share(const tal::meta::Properties& is, const Stream* stream) {
+    if (stream == nullptr || !stream->lossless.value_or(false) || !is.bitrate || !is.rate || !is.depth || !is.channels) return {};
+
+    const std::uint64_t pcm = std::uint64_t{*is.rate} * *is.depth * *is.channels;
+
+    if (pcm == 0) return {};
+
+    return said::sheet::pcm(std::to_string(*is.bitrate * 100 / pcm), bitrate_said(static_cast<std::uint32_t>(std::min<std::uint64_t>(pcm, 4'000'000'000))));
+}
+
+// The mode of the channels of MPEG audio in words.
+std::string mode_said(tal::meta::Mpeg::Mode mode) {
+    switch (mode) {
+        case tal::meta::Mpeg::Mode::stereo: return said::sheet::modes::stereo();
+        case tal::meta::Mpeg::Mode::joint: return said::sheet::modes::joint();
+        case tal::meta::Mpeg::Mode::dual: return said::sheet::modes::dual();
+        case tal::meta::Mpeg::Mode::mono: return said::sheet::modes::mono();
+    }
+
+    return {};
+}
+
+// The version and layer of MPEG audio, as MediaInfo writes them: "MPEG-1 Layer III".
+std::string mpeg_said(const tal::meta::Mpeg& one) {
+    const std::string version = one.version == tal::meta::Mpeg::Version::one ? "MPEG-1" : one.version == tal::meta::Mpeg::Version::two ? "MPEG-2" : "MPEG-2.5";
+
+    return version + " Layer " + (one.layer == 1 ? "I" : one.layer == 2 ? "II" : "III");
+}
+
+// The flags of MPEG audio: CRC of the frames, the original, copyright, the emphasis.
+std::string mpeg_flags(const tal::meta::Mpeg& one) {
+    const std::string emphasis = one.emphasis == 1 ? said::sheet::mpeg::emphasis("50/15 µs") : one.emphasis == 3 ? said::sheet::mpeg::emphasis("CCITT J.17") : std::string{};
+
+    return dotted({one.guarded ? said::sheet::mpeg::crc() : std::string{}, one.original ? said::sheet::mpeg::original() : std::string{}, one.copyrighted ? said::sheet::mpeg::copyrighted() : std::string{}, emphasis});
+}
+
+// The scheme of the tags of `one` that twa writes into, in words; empty without any.
+std::string scheme_named(const tal::meta::Description& one) {
+    for (const tal::meta::Field& field : one.fields) {
+        switch (field.scheme) {
+            case tal::meta::Scheme::vorbis: return "Vorbis comment";
+            case tal::meta::Scheme::id3v2: return "ID3v2";
+            case tal::meta::Scheme::itunes: return "MP4 (iTunes)";
+            default: break;
+        }
+    }
+
+    return {};
+}
+
+// What the check of the sound says in a row: while it reads, how far; after it, the frames whole,
+// the damage and where it starts, or that there is nothing to compare with; before it, nothing.
+std::pair<std::string, std::string> integrity_said(const SheetSource& source) {
+    if (source.checking) return {said::sheet::check::counting(std::to_string(*source.checking)), {}};
+
+    if (source.checked == nullptr || !source.checked->sound) return {"—", said::sheet::check::press()};
+
+    const Checked& one = *source.checked;
+    const std::string frames = std::to_string(one.frames);
+    const std::string when = said::sheet::check::when(stamp(one.when));
+
+    switch (one.verdict) {
+        case tal::meta::Check::Verdict::sound: return {said::sheet::check::whole(one.frames, frames), when};
+        case tal::meta::Check::Verdict::unproven: return {said::sheet::check::unproven(one.frames, frames), when};
+        case tal::meta::Check::Verdict::damaged:
+            if (one.damaged_at)
+                return {said::sheet::check::damaged(one.damaged, std::to_string(one.damaged), clocked(one.damaged_when.value_or(std::chrono::milliseconds{0})), counted_bytes(*one.damaged_at)), when};
+
+            return {said::sheet::check::differs(), when};
+        case tal::meta::Check::Verdict::unsupported: break;
+    }
+
+    return {"—", {}};
+}
+
+// The rows of the fields of `one` beyond those the rows of tags name ("Inne pola"): a row that
+// counts them and folds them out (`open`), then a row for each, a text when tal writes it by its
+// key, read only with why when it does not.
+std::vector<SheetRow> other_rows(const tal::meta::Description& one, bool open) {
+    std::vector<std::pair<tal::meta::Scheme, std::string>> keys;
+
+    for (const tal::meta::Field& field : one.fields) {
+        if (!sound_scheme(field.scheme) || vocabulary_key(field.key)) continue;
+
+        if (std::none_of(keys.begin(), keys.end(), [&field](const auto& held) { return held.first == field.scheme && held.second == field.key; })) keys.emplace_back(field.scheme, field.key);
+    }
+
+    std::vector<SheetRow> made;
+
+    if (keys.empty()) return made;
+
+    std::string listed;
+
+    for (const auto& [scheme, key] : keys) listed += (listed.empty() ? "" : ", ") + key;
+
+    made.push_back(SheetRow{"tags.others", said::sheet::names::others(), said::sheet::others(std::to_string(keys.size()), listed), open ? said::sheet::others_open() : said::sheet::others_closed(), RowKind::action});
+
+    if (!open) return made;
+
+    for (const auto& [scheme, key] : keys) {
+        std::string value;
+
+        for (const std::string& one_value : raw_values(one, scheme, key)) value += (value.empty() ? "" : "; ") + one_value;
+
+        const bool writable = key_writable(scheme, key);
+
+        made.push_back(SheetRow{raw_row_key(scheme, key), key, value, {}, writable ? RowKind::text : RowKind::read, value, {}, writable ? std::string{} : said::sheet::locked::field()});
+    }
+
+    return made;
+}
+
+// The sections of the sound of `source`: Tags (texts, the track and the disc numbers with their
+// counts, composer, label, catalogue number, ISRC, the other fields), Sound (its codec, sampling,
+// channels, length with its samples, bitrate with its share of PCM, encoder, the blocks and the MD5
+// of FLAC, the version and the gapless numbers of MP3, what the check found), Loudness (ReplayGain
+// from the tags or from LAME, and what was measured) and Covers (each picture it holds).
+std::vector<SheetSection> sound_sections(const SheetSource& source) {
+    const tal::Path& where = source.entry.where;
+    const tal::meta::Description& one = *source.described;
     const Track track = track_of(where, one, 0);
     SheetGroup tags{said::sheet::groups::tags(), {}};
     SheetGroup sound{said::sheet::groups::sound(), {}};
+    SheetGroup loudness{said::sheet::groups::loudness(), {}};
     const tal::meta::Properties& is = one.properties;
     const tal::meta::Stream* stream = one.streams.size() == 1 ? &one.streams.front() : nullptr;
     const auto text = [&tags](std::string key, std::string label, const std::string& value) { tags.rows.push_back(SheetRow{std::move(key), std::move(label), value, {}, RowKind::text, value}); };
@@ -554,26 +769,90 @@ std::vector<SheetSection> sound_sections(const tal::Path& where, const tal::meta
 
     text("tags.title", said::info::names::title(), track.title);
     text("tags.artist", said::info::names::artist(), track.artist);
+    text("tags.composer", said::sheet::names::composer(), tag_text(one, "composer"));
     text("tags.album", said::info::names::album(), track.album);
     text("tags.album_artist", said::sheet::names::album_artist(), track.album_artist);
     tags.rows.push_back(SheetRow{"tags.track", said::sheet::names::track(), counted(track.number, track.numbers), {}, RowKind::number, counted(track.number, track.numbers)});
     tags.rows.push_back(SheetRow{"tags.disc", said::sheet::names::disc(), counted(track.disc, track.discs), {}, RowKind::number, counted(track.disc, track.discs)});
     text("tags.date", said::sheet::names::date(), track.date.empty() && track.year ? std::to_string(*track.year) : track.date);
     text("tags.genre", said::info::names::genre(), tagged(one, {"tcon", "genre", "©gen"}));
+    text("tags.label", said::sheet::names::label(), tag_text(one, "label"));
+    text("tags.catalog", said::sheet::names::catalog(), tag_text(one, "catalog"));
+    text("tags.isrc", said::sheet::names::isrc(), tag_text(one, "isrc"));
+
+    for (SheetRow& row : other_rows(one, source.others_open)) tags.rows.push_back(std::move(row));
 
     if (is.rate) sampling = said::info::kilohertz(tal::text::number(*is.rate / 1000.0, *is.rate % 1000 == 0 ? 0 : 1));
 
     if (is.depth) sampling = dotted({sampling, said::info::bits(std::to_string(*is.depth))});
 
-    sound.rows.push_back(SheetRow{"sound.format", said::sheet::names::format(), stream != nullptr ? sound_named(*stream) : std::string{}, dotted({one.type, stream != nullptr && stream->lossless.value_or(false) ? said::info::lossless() : std::string{}}), RowKind::read});
+    const std::string samples = stream != nullptr && stream->samples ? said::sheet::samples(*stream->samples, counted_bytes(*stream->samples)) : std::string{};
+    const std::string mode = stream != nullptr && stream->bitrate_mode ? (*stream->bitrate_mode == tal::meta::BitrateMode::constant ? said::info::constant() : said::info::varying()) : std::string{};
+
+    sound.rows.push_back(SheetRow{"sound.format", said::sheet::names::format(), dotted({stream != nullptr ? sound_named(*stream) : std::string{}, stream != nullptr && stream->lossless.value_or(false) ? said::info::lossless() : std::string{}}), one.type, RowKind::read});
     sound.rows.push_back(SheetRow{"sound.sampling", said::info::names::sampling(), sampling, {}, RowKind::read});
     sound.rows.push_back(SheetRow{"sound.channels", said::info::names::channels(), is.channels ? channelled(*is.channels) : std::string{}, stream != nullptr ? stream->layout : std::string{}, RowKind::read});
-    sound.rows.push_back(SheetRow{"sound.duration", said::info::names::duration(), is.duration ? clocked_exactly(*is.duration) : std::string{}, {}, RowKind::read, is.duration ? std::to_string(is.duration->count()) : std::string{}});
-    sound.rows.push_back(SheetRow{"sound.bitrate", said::info::names::bitrate(), is.bitrate ? bitrate_said(*is.bitrate) : std::string{},
-                                  stream != nullptr && stream->bitrate_mode ? (*stream->bitrate_mode == tal::meta::BitrateMode::constant ? said::info::constant() : said::info::varying()) : std::string{}, RowKind::read});
+    sound.rows.push_back(SheetRow{"sound.duration", said::info::names::duration(), is.duration ? clocked_exactly(*is.duration) : std::string{}, samples, RowKind::read, is.duration ? std::to_string(is.duration->count()) : std::string{}});
+    sound.rows.push_back(SheetRow{"sound.bitrate", said::info::names::bitrate(), is.bitrate ? bitrate_said(*is.bitrate) : std::string{}, dotted({mode, pcm_share(is, stream)}), RowKind::read});
     sound.rows.push_back(SheetRow{"sound.encoder", said::info::names::encoder(), stream != nullptr ? stream->encoder : std::string{}, stream != nullptr ? stream->settings : std::string{}, RowKind::read});
 
-    std::vector<SheetSection> made{SheetSection{"tags", said::sheet::sections::tags(), {std::move(tags)}}, SheetSection{"sound", said::sheet::sections::sound(), {std::move(sound)}}};
+    if (stream != nullptr && stream->blocking && stream->blocking->longest > 0) {
+        const tal::meta::Blocking& blocking = *stream->blocking;
+        const std::string blocks = blocking.shortest == blocking.longest || blocking.shortest == 0 ? std::to_string(blocking.longest) : std::to_string(blocking.shortest) + "–" + std::to_string(blocking.longest);
+        const std::string frames = blocking.largest > 0 ? said::sheet::frames(tal::text::size(blocking.smallest), tal::text::size(blocking.largest)) : std::string{};
+
+        sound.rows.push_back(SheetRow{"sound.blocks", said::sheet::names::blocks(), said::sheet::samples(blocking.longest, blocks), frames, RowKind::read});
+    }
+
+    if (stream != nullptr && (stream->md5 || stream->codec == "flac")) {
+        std::string value = stream->md5 ? sum_short(hex_of(*stream->md5)) : said::sheet::check::md5_none();
+        std::string aside = said::sheet::check::press();
+
+        if (source.checked != nullptr && source.checked->sound) {
+            const bool agrees = source.checked->verdict != tal::meta::Check::Verdict::damaged;
+
+            if (stream->md5) value += " " + (agrees ? said::sheet::check::md5_agrees() : said::sheet::check::md5_differs());
+
+            aside = said::sheet::check::when(stamp(source.checked->when));
+        }
+
+        sound.rows.push_back(SheetRow{"sound.md5", said::sheet::names::sound_md5(), value, aside, RowKind::read});
+    }
+
+    if (stream != nullptr && stream->mpeg) {
+        const tal::meta::Mpeg& mpeg = *stream->mpeg;
+
+        sound.rows.push_back(SheetRow{"sound.mpeg", said::sheet::names::mpeg(), dotted({mpeg_said(mpeg), mode_said(mpeg.mode)}), mpeg_flags(mpeg), RowKind::read});
+
+        if (mpeg.delay || mpeg.padding)
+            sound.rows.push_back(SheetRow{"sound.gapless", said::sheet::names::gapless(), said::sheet::gapless(std::to_string(mpeg.delay.value_or(0)), std::to_string(mpeg.padding.value_or(0))), {}, RowKind::read});
+    }
+
+    const auto [integrity, integrity_aside] = integrity_said(source);
+
+    sound.rows.push_back(SheetRow{"sound.integrity", said::sheet::names::integrity(), integrity, integrity_aside, RowKind::read});
+
+    const tal::meta::Mpeg* lame = stream != nullptr && stream->mpeg ? &*stream->mpeg : nullptr;
+    const auto gain = [&](std::string key, std::string label, std::string_view field, const std::optional<double>* from_lame, bool peak) {
+        std::string value = tag_text(one, field);
+        std::string aside;
+
+        if (value.empty() && from_lame != nullptr && *from_lame) {
+            aside = said::sheet::loud::lame();
+            value = peak ? peak_written(**from_lame) : gain_written(**from_lame);
+        }
+
+        loudness.rows.push_back(SheetRow{std::move(key), std::move(label), value, aside, RowKind::text, tag_text(one, field)});
+    };
+
+    gain("tags.track_gain", said::sheet::names::track_gain(), "track_gain", lame != nullptr ? &lame->track_gain : nullptr, false);
+    gain("tags.album_gain", said::sheet::names::album_gain(), "album_gain", lame != nullptr ? &lame->album_gain : nullptr, false);
+    gain("tags.track_peak", said::sheet::names::track_peak(), "track_peak", lame != nullptr ? &lame->peak : nullptr, true);
+    gain("tags.album_peak", said::sheet::names::album_peak(), "album_peak", nullptr, true);
+    loudness.rows.push_back(measured_row(source));
+
+    std::vector<SheetSection> made{SheetSection{"tags", said::sheet::sections::tags(), {std::move(tags)}}, SheetSection{"sound", said::sheet::sections::sound(), {std::move(sound)}},
+                                   SheetSection{"loudness", said::sheet::sections::loudness(), {std::move(loudness)}}};
 
     if (!one.pictures.empty()) {
         SheetGroup covers{said::sheet::groups::covers(std::to_string(one.pictures.size())), {}};
@@ -587,7 +866,10 @@ std::vector<SheetSection> sound_sections(const tal::Path& where, const tal::meta
         made.push_back(SheetSection{"covers", said::sheet::sections::covers(), {std::move(covers)}});
     }
 
-    if (!tags_written(one)) locked_all(made.front(), said::sheet::locked::tags());
+    if (!tags_written(one)) {
+        locked_all(made[0], said::sheet::locked::tags());
+        locked_all(made[2], said::sheet::locked::tags());
+    }
 
     return made;
 }
@@ -798,13 +1080,34 @@ void film_chips(SheetHead& made, const tal::meta::Description& one) {
     }
 }
 
+// What the check of the sound of `one` found, as the head says it: ✓ with what agreed (the MD5 of
+// the sound of FLAC, the CRC of the music of MP3, the pages of Ogg), ✗ damaged, or ? nothing to
+// compare with.
+std::string verdict_said(const Checked& checked, const tal::meta::Description& one) {
+    switch (checked.verdict) {
+        case tal::meta::Check::Verdict::damaged: return said::sheet::head::damaged();
+        case tal::meta::Check::Verdict::unproven: return said::sheet::head::unproven();
+        case tal::meta::Check::Verdict::unsupported: return {};
+        case tal::meta::Check::Verdict::sound: break;
+    }
+
+    const std::string codec = one.streams.size() == 1 ? one.streams.front().codec : std::string{};
+
+    if (codec == "flac") return said::sheet::head::md5();
+
+    if (codec == "mp3" || codec == "mp2" || codec == "mp1") return said::sheet::head::music();
+
+    return said::sheet::head::pages();
+}
+
 // The head of one entry, by what it is. A film: the title (the item's, else the file's own, else
 // its name), a line of the year, the original title and the director, its chips (`film_chips`).
 // A sound: its title, a line of the artist, the album with its year and the track; chips of its
-// codec, sampling, channels, length and bitrate. A photo: its size and camera, the moment it was
-// taken. A PDF: its version, pages with their size. Any other: its kind. Each ends with the size
-// (with the bitrate of a film), then the rights and the last change of what is no media. The state:
-// that of the item (✓ when in its place) with what it holds, the numbers and the chapters.
+// codec, sampling, channels, length, bitrate with its share of PCM and ReplayGain. A photo: its
+// size and camera, the moment it was taken. A PDF: its version, pages with their size. Any other:
+// its kind. Each ends with the size (with the bitrate of a film), then the rights and the last
+// change of what is no media. The state: that of the item (✓ when in its place) with what it
+// holds, the numbers and the chapters; of a sound what its check found and its tags.
 SheetHead head_of(const SheetSource& source) {
     SheetHead made;
     const tal::meta::Description* one = source.described;
@@ -852,7 +1155,14 @@ SheetHead head_of(const SheetSource& source) {
 
             if (is.duration) made.chips.push_back({clocked(*is.duration)});
 
-            if (is.bitrate) made.chips.push_back({bitrate_said(*is.bitrate)});
+            if (is.bitrate) {
+                const std::string share = pcm_share(is, one->streams.size() == 1 ? &one->streams.front() : nullptr);
+                const std::size_t percent = share.find('%');
+
+                made.chips.push_back({dotted({bitrate_said(*is.bitrate), percent == std::string::npos ? std::string{} : said::sheet::pcm_chip(share.substr(0, percent))})});
+            }
+
+            if (const std::optional<double> gain = gain_of(tag_text(*one, "track_gain"))) made.chips.push_back({said::sheet::loud::chip(decibels(*gain))});
 
             made.chips.push_back({tal::text::size(source.entry.size)});
             break;
@@ -904,6 +1214,10 @@ SheetHead head_of(const SheetSource& source) {
     if (one != nullptr && !one->chapters.empty()) notes.push_back(said::sheet::chapters_note(one->chapters.size(), std::to_string(one->chapters.size())));
 
     if (one != nullptr && one->damaged) notes.push_back(said::info::damaged());
+
+    if (source.checked != nullptr && source.checked->sound) notes.push_back(verdict_said(*source.checked, *one));
+
+    if (one != nullptr && medium == Medium::sound && !scheme_named(*one).empty()) notes.push_back(said::sheet::head::tags(scheme_named(*one)));
 
     made.standing = dotted(notes);
 
@@ -1044,6 +1358,65 @@ std::vector<SheetChip> tallied(const std::vector<PropertySheet>& sheets, const s
     return made;
 }
 
+// What the checks of several sounds found, counted: "✓ 11 agree · ✗ 1 damaged · ? 2 with nothing to
+// compare · 3 unchecked", then those damaged by name; empty when none of them is a checked sound.
+std::string verdicts_counted(const std::vector<SheetSource>& sources) {
+    std::size_t sound = 0;
+    std::size_t damaged = 0;
+    std::size_t unproven = 0;
+    std::size_t unchecked = 0;
+    std::string names;
+
+    for (const SheetSource& one : sources) {
+        if (one.described == nullptr || medium_of(*one.described) != Medium::sound) continue;
+
+        if (one.checked == nullptr || !one.checked->sound) {
+            ++unchecked;
+
+            continue;
+        }
+
+        if (one.checked->verdict == tal::meta::Check::Verdict::sound) ++sound;
+        else if (one.checked->verdict == tal::meta::Check::Verdict::unproven) ++unproven;
+        else if (one.checked->verdict == tal::meta::Check::Verdict::damaged) {
+            ++damaged;
+            names += (names.empty() ? "" : ", ") + std::string{one.entry.where.name()};
+        }
+    }
+
+    if (sound + damaged + unproven == 0) return {};
+
+    return dotted({sound > 0 ? said::sheet::many_checks::sound(sound, std::to_string(sound)) : std::string{}, damaged > 0 ? said::sheet::many_checks::damaged(damaged, std::to_string(damaged)) : std::string{},
+                   unproven > 0 ? said::sheet::many_checks::unproven(unproven, std::to_string(unproven)) : std::string{},
+                   unchecked > 0 ? said::sheet::many_checks::unchecked(unchecked, std::to_string(unchecked)) : std::string{}, names.empty() ? std::string{} : said::sheet::many_checks::names(names)});
+}
+
+// The row of the loudness of several sounds that are one whole album (`album_whole`): what each
+// measured gated together (`tal::meta::together`), with the gain and the peak of the album, an
+// action that Enter takes into the tags of all; how many lack a measure while some do. None when
+// they are not one album.
+std::optional<SheetRow> album_row(const std::vector<SheetSource>& sources) {
+    if (sources.empty() || std::any_of(sources.begin(), sources.end(), [](const SheetSource& one) { return !one.album_whole; })) return std::nullopt;
+
+    std::vector<tal::meta::Loudness> parts;
+    std::size_t missing = 0;
+
+    for (const SheetSource& one : sources) {
+        if (one.checked == nullptr || !one.checked->sound || one.checked->histogram.empty()) ++missing;
+        else parts.push_back(loudness_of(*one.checked));
+    }
+
+    if (missing > 0) return SheetRow{"loud.album", said::sheet::names::album_measured(), said::sheet::loud::missing(missing, std::to_string(missing)), said::sheet::loud::press(), RowKind::read};
+
+    const tal::meta::Loudness album = tal::meta::together(parts);
+
+    if (!album.integrated) return SheetRow{"loud.album", said::sheet::names::album_measured(), said::sheet::loud::silent(), {}, RowKind::read};
+
+    const std::string value = dotted({said::sheet::loud::lufs(tal::text::number(*album.integrated, 1)), said::sheet::loud::r128(tal::text::number(-23.0 - *album.integrated, 1))});
+
+    return SheetRow{"loud.album", said::sheet::names::album_measured(), value, said::sheet::loud::album_aside(decibels(-18.0 - *album.integrated), tal::text::number(album.peak, 6)), RowKind::action};
+}
+
 // The head of several entries: how many, their size and length together and what they all are
 // (when one kind); chips of their kinds counted (`tallied`); a warning naming those that stand out.
 SheetHead head_of(const std::vector<SheetSource>& sources, const std::vector<PropertySheet>& sheets) {
@@ -1082,6 +1455,8 @@ SheetHead head_of(const std::vector<SheetSource>& sources, const std::vector<Pro
         made.standing = said::sheet::odd(odd.size(), std::to_string(odd.size()), reasons, names);
     }
 
+    if (std::string verdicts = verdicts_counted(sources); !verdicts.empty()) made.standing = dotted({verdicts, made.standing});
+
     return made;
 }
 
@@ -1109,7 +1484,7 @@ std::vector<SheetSection> media_sections(const SheetSource& source) {
 
             break;
         }
-        case Medium::sound: made = sound_sections(source.entry.where, one); break;
+        case Medium::sound: made = sound_sections(source); break;
         case Medium::photo: made.push_back(photo_section(one)); break;
         case Medium::pdf: made.push_back(document_section(one)); break;
         case Medium::none: break;
@@ -1174,6 +1549,8 @@ PropertySheet sheet_of(const SheetSource& source) {
     }
 
     made.sections.push_back(file_section(source.entry, source.described));
+
+    if (!foldered(source.entry)) made.sections.back().groups.push_back(sums_group(source));
 
     return made;
 }
@@ -1261,6 +1638,11 @@ PropertySheet sheet_of(const std::vector<SheetSource>& sources) {
     }
 
     std::erase_if(made.sections, [](const SheetSection& one) { return one.groups.empty(); });
+
+    if (std::optional<SheetRow> album = album_row(sources))
+        for (SheetSection& section : made.sections)
+            if (section.id == "loudness" && !section.groups.empty()) section.groups.front().rows.push_back(std::move(*album));
+
     made.head = head_of(sources, sheets);
 
     return made;

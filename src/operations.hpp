@@ -17,6 +17,7 @@
 #include "tal/progress.hpp"
 #include "tal/task.hpp"
 
+#include "checks.hpp"
 #include "photos.hpp"
 
 namespace twa {
@@ -41,6 +42,7 @@ struct Alteration {
     std::optional<std::uint16_t> rights;
     std::optional<PhotoMeta> photo{};
     std::optional<tal::meta::Edit> tags{};
+    std::optional<std::vector<tal::meta::Change>> fields{};
     std::optional<tal::meta::Revision> revision{};
     std::optional<std::optional<std::string>> content{};
 
@@ -57,7 +59,7 @@ struct TidyLog;
 
 class Operation : public std::enable_shared_from_this<Operation> {
 public:
-    enum class Kind { copy, move, trash, erase, undo, redo, alter };
+    enum class Kind { copy, move, trash, erase, undo, redo, alter, check };
 
     enum class Deed { copied, moved, trashed, erased, made, altered };
 
@@ -134,6 +136,8 @@ public:
 
     [[nodiscard]] const std::vector<std::string>& claims() const { return claims_; }
 
+    [[nodiscard]] const std::vector<std::pair<tal::fs::Entry, Checked>>& checks() const { return checks_; }
+
     void answer(Answer chosen, bool always = false);
 
     void answered(Question::Concern concern, Answer chosen);
@@ -178,6 +182,8 @@ private:
     tal::Task<void> redone(Trace& step);
 
     tal::Task<void> altered(tal::Path where, Alteration one);
+
+    tal::Task<void> checked(std::size_t at);
 
     tal::Task<Answer> asked(Question one);
 
@@ -224,6 +230,8 @@ private:
     std::optional<Question> question_;
     std::optional<tal::Pending<Answer>> answering_;
     std::vector<std::pair<int, Answer>> always_;
+    std::vector<bool> sounds_;
+    std::vector<std::pair<tal::fs::Entry, Checked>> checks_;
     tal::Scope scope_;
 };
 
@@ -238,6 +246,8 @@ public:
     std::shared_ptr<Operation> shelve(Operation::Kind kind, tal::Port<tal::fs::Files> files, Operation::Shelving shelving);
 
     std::shared_ptr<Operation> replay(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<Operation::Trace> steps, std::string label);
+
+    std::shared_ptr<Operation> check(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::vector<bool> sounds);
 
     [[nodiscard]] const std::vector<std::shared_ptr<Operation>>& all() const { return held_; }
 

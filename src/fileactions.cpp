@@ -8,8 +8,10 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <set>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 #include "tal/clock.hpp"
 #include "tal/meta.hpp"
@@ -17,7 +19,10 @@
 #include "tal/trouble.hpp"
 
 #include "evidence.hpp"
+#include "folderrows.hpp"
 #include "forms.hpp"
+#include "info.hpp"
+#include "music.hpp"
 #include "queue.hpp"
 #include "said.hpp"
 
@@ -28,9 +33,10 @@ namespace twa {
 // the queue shown, the questions of the operations of `operations` asked, what went to the
 // clipboard (through `clipboard`) and what is pasted from it, the line under the panes (`summary`)
 // saying how the queue goes; the changes noted in `journal`, as the options `options` say.
-FileActions::FileActions(Workspace& workspace, std::shared_ptr<Operations> operations, std::shared_ptr<Journal> journal, std::shared_ptr<Options> options, tal::Port<tal::Clipboard> clipboard,
-                         tal::Label& summary)
-    : ScreenPart(workspace), operations_(std::move(operations)), journal_(std::move(journal)), options_(std::move(options)), clipboard_(std::move(clipboard)), summary_(summary) {}
+FileActions::FileActions(Workspace& workspace, std::shared_ptr<Operations> operations, std::shared_ptr<Journal> journal, std::shared_ptr<Checks> checks, std::shared_ptr<Options> options,
+                         tal::Port<tal::Clipboard> clipboard, tal::Label& summary)
+    : ScreenPart(workspace), operations_(std::move(operations)), journal_(std::move(journal)), checks_(std::move(checks)), options_(std::move(options)), clipboard_(std::move(clipboard)),
+      summary_(summary) {}
 
 // The entries the commands on files take from the active folder card: the marked ones, or else the
 // one under the cursor (never the way up); from a tree, the folder under its cursor; none without
@@ -248,9 +254,13 @@ void FileActions::saving(PropertiesCard& card, std::vector<Change> changes) {
 // first step that fails ending it; the journal notes what it did as one record. The folder card
 // the card `card` follows keeps its cursor on the entry under it renamed. The card, while it
 // lives, hears which changes were written and why the rest were not (`PropertiesCard::saved_as`).
+// The checks of files whose tags were written pass to them as they are now (`Checks::carry`).
 tal::Task<void> FileActions::saved(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<Change> changes, std::vector<Edited> targets, std::optional<Item> item) {
     Plan plan;
     std::string why;
+    std::vector<tal::fs::Entry> targets_before;
+
+    for (const Edited& one : targets) targets_before.push_back(one.entry);
 
     try {
         tal::Task<Plan> planning = planned(files, changes, std::move(targets), std::move(item), this_year(tal::Port<tal::Clock>{}));
@@ -299,11 +309,179 @@ tal::Task<void> FileActions::saved(std::weak_ptr<PropertiesCard> card, tal::Port
 
         for (const std::size_t one : made->replayed())
             if (const Operation::Trace& step = plan.steps[one]; current && step.deed == Operation::Deed::moved && step.from.same(current->where)) folder->refresh(std::string{step.to.name()});
+
+        // Tags written leave the sound as it was: its check passes to the file as it is now.
+        for (const std::size_t one : made->replayed()) {
+            const Operation::Trace& step = plan.steps[one];
+
+            if (step.deed != Operation::Deed::altered || (!step.after.tags && !step.after.fields)) continue;
+
+            const auto before = std::find_if(targets_before.begin(), targets_before.end(), [&step](const tal::fs::Entry& entry) { return entry.where.same(step.from); });
+
+            if (before == targets_before.end()) continue;
+
+            try {
+                tal::Task<tal::fs::Entry> looking = files->look(step.from);
+                const tal::fs::Entry after = co_await std::move(looking);
+
+                checks_->carry(*before, after);
+            } catch (const tal::Trouble&) {
+            }
+        }
     } else if (why.empty()) {
         for (std::size_t change = 0; change < changes.size(); ++change) done.push_back(change);
     }
 
     if (const std::shared_ptr<PropertiesCard> held = card.lock()) held->saved_as(std::move(done), changes.size(), std::move(why));
+}
+
+// Alt+Y in a card of properties (`CheckAsked`): its files checked whole, as one operation of the
+// queue (`checked`).
+void FileActions::checking(PropertiesCard& card) {
+    std::vector<tal::fs::Entry> entries;
+    std::vector<bool> sounds;
+    const std::vector<bool> sounding = card.sounds();
+
+    for (std::size_t at = 0; at < card.entries().size(); ++at) {
+        if (foldered(card.entries()[at])) continue;
+
+        entries.push_back(card.entries()[at]);
+        sounds.push_back(at < sounding.size() && sounding[at]);
+    }
+
+    if (entries.empty()) return;
+
+    works_.run(checked(std::static_pointer_cast<PropertiesCard>(card.shared_from_this()), card.files(), std::move(entries), std::move(sounds)));
+}
+
+// A card of properties read its entries (`ChecksAsked`): their checks kept, then in the background
+// the sums beside them and whether they are one whole album (`found`).
+void FileActions::looked_up(PropertiesCard& card) {
+    std::vector<std::optional<Checked>> kept;
+
+    for (const tal::fs::Entry& one : card.entries()) kept.push_back(foldered(one) ? std::nullopt : checks_->find(one));
+
+    card.checked_in(kept, {}, false);
+    works_.run(found(std::static_pointer_cast<PropertiesCard>(card.shared_from_this()), card.files(), card.entries(), card.described()));
+}
+
+// Checks `entries` (`sounds` tells which are sound) through `files` as one operation of the queue,
+// the card `card`, while it lives, told how far it is; the checks are kept, and every card of
+// properties that shows any of them looks them up anew.
+tal::Task<void> FileActions::checked(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, std::vector<bool> sounds) {
+    const std::shared_ptr<Operation> made = operations_->check(std::move(files), entries, std::move(sounds));
+    tal::Pending<void> ended;
+
+    if (const std::shared_ptr<PropertiesCard> held = card.lock()) held->checking(0);
+
+    const tal::Hook heard = operations_->on<tal::Changes>([made, ended, card](tal::Changes&) mutable {
+        if (const std::shared_ptr<PropertiesCard> held = card.lock(); held != nullptr && !made->finished())
+            held->checking(made->size() > 0 ? static_cast<int>(made->bytes() * 100 / made->size()) : 0);
+
+        if (made->finished() && !ended.settled()) ended.settle();
+    });
+
+    if (!made->finished()) co_await ended.task();
+
+    for (const auto& [entry, one] : made->checks()) checks_->put(entry, one);
+
+    if (const std::shared_ptr<PropertiesCard> held = card.lock()) held->checking(std::nullopt);
+
+    for (Card* one : workspace_.cards()) {
+        auto* shown = dynamic_cast<PropertiesCard*>(one);
+
+        if (shown == nullptr) continue;
+
+        const bool touched = std::any_of(shown->entries().begin(), shown->entries().end(), [&entries](const tal::fs::Entry& entry) {
+            return std::any_of(entries.begin(), entries.end(), [&entry](const tal::fs::Entry& checked) { return checked.where.same(entry.where); });
+        });
+
+        if (touched) looked_up(*shown);
+    }
+}
+
+// What a card of properties shows beyond the checks kept: for one file, the sums beside it in its
+// folder; for several sounds that share their album, whether no other file of their folders is of
+// it (one whole album). The card hears it while it lives.
+tal::Task<void> FileActions::found(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, std::vector<std::optional<tal::meta::Description>> described) {
+    std::vector<std::vector<Beside>> beside(entries.size());
+    bool whole = false;
+
+    if (entries.size() == 1 && !foldered(entries.front())) {
+        tal::Task<std::vector<Beside>> looking = sums_beside(files, entries.front());
+
+        beside.front() = co_await std::move(looking);
+    } else if (entries.size() > 1 && described.size() == entries.size()) {
+        std::optional<std::pair<std::string, std::string>> album;
+        bool alike = true;
+
+        for (std::size_t at = 0; at < entries.size() && alike; ++at) {
+            if (!described[at] || medium_of(*described[at]) != Medium::sound) {
+                alike = false;
+
+                break;
+            }
+
+            const Track track = track_of(entries[at].where, *described[at], 0);
+            const std::pair<std::string, std::string> own{track.album, track.album_artist};
+
+            if (track.album.empty() || (album && *album != own)) alike = false;
+
+            album = own;
+        }
+
+        whole = alike;
+
+        std::vector<tal::Path> folders;
+
+        for (const tal::fs::Entry& one : entries)
+            if (std::none_of(folders.begin(), folders.end(), [&one](const tal::Path& held) { return held.same(one.where.parent()); })) folders.push_back(one.where.parent());
+
+        for (const tal::Path& folder : folders) {
+            if (!whole) break;
+
+            std::vector<tal::fs::Entry> listed;
+
+            try {
+                tal::Task<std::vector<tal::fs::Entry>> listing = files->list(folder);
+
+                listed = co_await std::move(listing);
+            } catch (const tal::Trouble&) {
+                whole = false;
+            }
+
+            for (const tal::fs::Entry& other : listed) {
+                if (!whole) break;
+
+                if (other.type != tal::fs::Type::file || std::any_of(entries.begin(), entries.end(), [&other](const tal::fs::Entry& one) { return one.where.same(other.where); })) continue;
+
+                try {
+                    tal::Task<tal::meta::Description> describing = tal::meta::described(other.where, files);
+                    const tal::meta::Description told = co_await std::move(describing);
+
+                    if (medium_of(told) != Medium::sound) continue;
+
+                    const Track track = track_of(other.where, told, 0);
+
+                    if (album && track.album == album->first && track.album_artist == album->second) whole = false;
+                } catch (const tal::Trouble&) {
+                }
+            }
+        }
+    }
+
+    const std::shared_ptr<PropertiesCard> held = card.lock();
+
+    if (held == nullptr || held->entries().size() != entries.size()) co_return;
+
+    for (std::size_t at = 0; at < entries.size(); ++at)
+        if (!held->entries()[at].where.same(entries[at].where)) co_return;
+
+    std::vector<std::optional<Checked>> kept;
+
+    for (const tal::fs::Entry& one : held->entries()) kept.push_back(foldered(one) ? std::nullopt : checks_->find(one));
+
+    held->checked_in(std::move(kept), std::move(beside), whole);
 }
 
 // Alt+Z: the card of the journal of changes, shown in its pane, which becomes active; a new card in

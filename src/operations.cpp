@@ -256,6 +256,10 @@ tal::Task<void> Operation::ran() {
                 tal::Task<void> throwing = thrown(one);
 
                 co_await std::move(throwing);
+            } else if (kind_ == Kind::check) {
+                tal::Task<void> checking = checked(at);
+
+                co_await std::move(checking);
             } else if (shelving_) {
                 tal::Task<void> beginning = logged(steps_.size() + at, true);
 
@@ -351,11 +355,29 @@ tal::Task<void> Operation::logged(std::size_t step, bool doing) {
     }
 }
 
+// Checks the source `at` whole (`checked_whole`): its sums, and its sound when it is sound; the
+// check is kept for the queue to give on. A file that cannot be read is skipped with why.
+tal::Task<void> Operation::checked(std::size_t at) {
+    const tal::fs::Entry& one = sources_[at];
+
+    progress_ = std::make_shared<tal::Progress>();
+
+    try {
+        tal::Task<Checked> checking = checked_whole(files_, one, at < sounds_.size() && sounds_[at], *progress_);
+        Checked made = co_await std::move(checking);
+
+        checks_.emplace_back(one, std::move(made));
+    } catch (const tal::Trouble& trouble) {
+        troubles_.push_back(trouble.what());
+        skipped_.push_back(one.where);
+    }
+}
+
 // The bytes of every source, for the progress: the files of a folder summed, a file by its size.
 // Only a copy and a move between volumes count; a move on one volume is a rename. What cannot be
 // read counts as nothing.
 tal::Task<void> Operation::counted() {
-    if (kind_ != Kind::copy && kind_ != Kind::move) co_return;
+    if (kind_ != Kind::copy && kind_ != Kind::move && kind_ != Kind::check) co_return;
 
     for (std::size_t at = 0; at < sources_.size(); ++at) {
         const tal::fs::Entry& one = sources_[at];
@@ -724,8 +746,8 @@ tal::Task<void> Operation::altered(tal::Path where, Alteration one) {
         co_await std::move(writing);
     }
 
-    if (one.tags) {
-        tal::Task<void> tagging = tal::meta::written(where, *one.tags, {}, files_);
+    if (one.tags || one.fields) {
+        tal::Task<void> tagging = tal::meta::written(where, one.tags.value_or(tal::meta::Edit{}), one.fields.value_or(std::vector<tal::meta::Change>{}), files_);
 
         co_await std::move(tagging);
     }
@@ -970,6 +992,19 @@ std::shared_ptr<Operation> Operations::add(Operation::Kind kind, tal::Port<tal::
     return made;
 }
 
+// Puts at the end of the queue an operation that checks the files `sources` whole through `files`
+// (`sounds` tells which of them are sound). It starts once no earlier one holds their volumes.
+std::shared_ptr<Operation> Operations::check(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::vector<bool> sounds) {
+    auto made = std::make_shared<Operation>(*this, Operation::Kind::check, std::move(files), std::move(sources), std::nullopt);
+
+    made->sounds_ = std::move(sounds);
+    held_.push_back(made);
+    told(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    made->scope_.run(made->claimed());
+
+    return made;
+}
+
 // Puts at the end of the queue an operation that carries entries into a library (`shelving`),
 // copying or moving them (`kind`) through `files`. It starts once no earlier one holds its
 // volumes.
@@ -1094,6 +1129,7 @@ std::string described(const Operation& one) {
         case Operation::Kind::undo: return said::operations::undo(one.label());
         case Operation::Kind::redo: return said::operations::redo(one.label());
         case Operation::Kind::alter: return said::operations::alter(one.label());
+        case Operation::Kind::check: return many == 1 ? said::operations::check_named(name) : said::operations::check(many, counted);
     }
 
     return {};

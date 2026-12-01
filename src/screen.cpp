@@ -401,6 +401,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<OptionAsked>([this](OptionAsked& what) { asked_option(what); }));
     hooks_.add(workspace_->on<SaveAsked>([this](SaveAsked& what) { actions_->saving(what.card, what.changes); }));
     hooks_.add(workspace_->on<SaveEnded>([this](SaveEnded& what) { save_ended(what.card); }));
+    hooks_.add(workspace_->on<CheckAsked>([this](CheckAsked& what) { actions_->checking(what.card); }));
+    hooks_.add(workspace_->on<ChecksAsked>([this](ChecksAsked& what) { actions_->looked_up(what.card); }));
     hooks_.add(workspace_->on<ValuesAsked>([this](ValuesAsked& what) { valued(what); }));
     hooks_.add(workspace_->on<TreeOpened>([this](TreeOpened& what) { tree_opened(what.where); }));
     hooks_.add(workspace_->on<LicenceAsked>([this](LicenceAsked& what) { licenced(what.licence); }));
@@ -613,6 +615,19 @@ void Screen::commanded() {
     added("properties-filled", [=] { return said::commands::properties_filled(); }, sieved_by([](Sieving& how) { how.filled = !how.filled; }));
     added("properties-pin", [=] { return said::commands::properties_pin(); }, [this] {
         if (PropertiesCard* card = properties_card()) card->pin(!card->pinned());
+    });
+    added("properties-check", [=] { return said::commands::properties_check(); }, [this] {
+        if (PropertiesCard* card = properties_card()) {
+            card->check();
+
+            return;
+        }
+
+        const Pane* pane = workspace_->active();
+        const auto* folder = pane != nullptr ? dynamic_cast<const FolderCard*>(pane->card()) : nullptr;
+
+        for (Card* one : workspace_->cards())
+            if (auto* card = dynamic_cast<PropertiesCard*>(one); card != nullptr && folder != nullptr && card->source() == folder) card->check();
     });
     added("carry", [=] { return said::commands::carry(); }, [this] { actions_->carried_over(); });
     added("unfollow", [=] { return said::commands::unfollow(); }, [this] {
@@ -1792,7 +1807,7 @@ void Screen::queued() { actions_->queued(); }
 void Screen::parted() {
     library_ = std::make_unique<LibraryDesk>(files_, *workspace_, operations_, *summary_);
     logins_ = std::make_unique<ShareLogins>(*workspace_, journal_, processes_, clipboard_);
-    actions_ = std::make_unique<FileActions>(*workspace_, operations_, journal_, options_, clipboard_, *summary_);
+    actions_ = std::make_unique<FileActions>(*workspace_, operations_, journal_, checks_, options_, clipboard_, *summary_);
 
     const auto over = [this](WindowWanted& what) { what.opened = shown(what.window) != nullptr; };
 

@@ -80,6 +80,7 @@ add_library(twa-core STATIC
   src/browse.cpp
   src/card.cpp
   src/carried.cpp
+  src/checks.cpp
   src/commands.cpp
   src/console.cpp
   src/folder.cpp
@@ -94,6 +95,7 @@ add_library(twa-core STATIC
   src/inquiry.cpp
   src/nfo.cpp
   src/item.cpp
+  src/soundtags.cpp
   src/sources.cpp
   src/web.cpp
   src/following.cpp
@@ -302,6 +304,8 @@ if(TWA_TESTS)
   add_executable(twa-test ${TWA_TEST_SOURCES})
   target_link_libraries(twa-test PRIVATE twa-core tal-testing tal-scene)
   twa_warned(twa-test)
+  # Sounds that ffmpeg made, from the trials of tal, for checking files whole.
+  tal_embedded(twa-test twa::sounds "${TWA_TAL}/tal/test/sounds/stereo.flac" "${TWA_TAL}/tal/test/sounds/tone.flac" "${TWA_TAL}/tal/test/sounds/vbr.mp3")
 endif()
 
 # The fuzzer of the reading of a layout (fuzz/arrangement.cpp), with libFuzzer.

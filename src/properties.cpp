@@ -5,8 +5,10 @@
 #include <charconv>
 #include <chrono>
 #include <ctime>
+#include <optional>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "tal/clock.hpp"
 #include "tal/document.hpp"
@@ -22,6 +24,7 @@
 #include "photos.hpp"
 #include "said.hpp"
 #include "shelving.hpp"
+#include "soundtags.hpp"
 
 // The card of properties: what any entry is, alone or with others marked beside it, and what its
 // media are, as a sheet of sections (`sheet_of`), with a filter and switches that narrow what is in
@@ -351,6 +354,15 @@ RowState PropertiesCard::state_of(const SheetRow& row) const {
 // (`refusal`). A moment is written as the language writes it. The value they all hold already is
 // no change: what waited for the row goes.
 std::optional<std::string> PropertiesCard::give(const SheetRow& row, std::string raw) {
+    if (row.key == "sums.compare") {
+        compared_ = std::move(raw);
+        sheeted();
+
+        if (!compared_.empty() && (checked_.empty() || !checked_.front())) check();
+
+        return std::nullopt;
+    }
+
     if (const std::string why = locked_of(row); !why.empty()) return why;
 
     if (std::optional<std::string> why = refusal(row, raw, this_year(tal::Port<tal::Clock>{}))) return why;
@@ -534,6 +546,86 @@ void PropertiesCard::relook() {
 // Shows the entry at `where`, looked up, in the place of those shown.
 void PropertiesCard::look(tal::Path where) { looks_.run(looked({std::move(where)}, ++generation_)); }
 
+// Alt+Y (Sprawdź): asks that the files shown be read whole (`CheckAsked`), for their sums and the
+// check of their sound; nothing while they are checked or when only folders are shown.
+void PropertiesCard::check() {
+    if (checking_ || std::all_of(entries_.begin(), entries_.end(), [](const tal::fs::Entry& one) { return foldered(one); })) return;
+
+    CheckAsked made{*this};
+
+    told(made);
+}
+
+// Which of the entries shown are sound, by what they were read to be.
+std::vector<bool> PropertiesCard::sounds() const {
+    std::vector<bool> made;
+
+    for (std::size_t at = 0; at < entries_.size(); ++at) made.push_back(at < described_.size() && described_[at] && medium_of(*described_[at]) == Medium::sound);
+
+    return made;
+}
+
+// The checks kept of the entries shown (`found`, one for each, in their order), the sums beside
+// them and whether they are one whole album; the sheet follows.
+void PropertiesCard::checked_in(std::vector<std::optional<Checked>> found, std::vector<std::vector<Beside>> beside, bool album_whole) {
+    checked_ = std::move(found);
+    beside_ = std::move(beside);
+    album_whole_ = album_whole;
+    checked_.resize(entries_.size());
+    beside_.resize(entries_.size());
+    sheeted();
+}
+
+// How far the check of the entries shown is, in percent; none once it ended. The sheet follows.
+void PropertiesCard::checking(std::optional<int> percent) {
+    if (checking_ == percent) return;
+
+    checking_ = percent;
+    sheeted();
+}
+
+// Folds the other fields of the tags out, or back (Inne pola).
+void PropertiesCard::toggle_others() {
+    others_open_ = !others_open_;
+    sheeted();
+}
+
+// Enter on the loudness measured (`album` for the album's): the gain and the peak of each track as
+// changes that wait, and those of the album shared by all; false when nothing was measured.
+bool PropertiesCard::measured_taken(bool album) {
+    const SheetRow* gain_row = row_in(sheet_, "tags.track_gain");
+    const SheetRow* peak_row = row_in(sheet_, "tags.track_peak");
+    std::vector<Change> made;
+    std::vector<tal::meta::Loudness> parts;
+
+    for (std::size_t at = 0; at < entries_.size() && at < checked_.size(); ++at) {
+        const std::optional<Checked>& one = checked_[at];
+
+        if (!one || !one->loudness) continue;
+
+        made.push_back(Change{"tags.track_gain", gain_row != nullptr ? gain_row->label : std::string{}, gain_written(-18.0 - *one->loudness), {}, {entries_[at].where}, 0});
+        made.push_back(Change{"tags.track_peak", peak_row != nullptr ? peak_row->label : std::string{}, peak_written(one->peak.value_or(0)), {}, {entries_[at].where}, 0});
+        parts.push_back(loudness_of(*one));
+    }
+
+    if (made.empty()) return false;
+
+    if (album) {
+        const tal::meta::Loudness together = tal::meta::together(parts);
+        const SheetRow* album_gain = row_in(sheet_, "tags.album_gain");
+        const SheetRow* album_peak = row_in(sheet_, "tags.album_peak");
+
+        if (!together.integrated) return false;
+
+        made.push_back(Change{"tags.album_gain", album_gain != nullptr ? album_gain->label : std::string{}, gain_written(-18.0 - *together.integrated), {}, paths(), 0});
+        made.push_back(Change{"tags.album_peak", album_peak != nullptr ? album_peak->label : std::string{}, peak_written(together.peak), {}, paths(), 0});
+    }
+
+    pended(std::move(made));
+
+    return true;
+}
+
 // Alt+P: the rows picked that change, as the entry under the cursor of the folder card followed has
 // them, carried onto the others marked there, as changes that wait (`carried`); false when there is
 // nothing to carry or nothing to take it.
@@ -549,7 +641,7 @@ bool PropertiesCard::carry() {
     std::vector<std::string> keys;
 
     for (const std::string& key : picked_)
-        if (key != "file.name" && !key.starts_with("nfo.") && !key.starts_with("episode.")) keys.push_back(key);
+        if (key != "file.name" && !key.starts_with("nfo.") && !key.starts_with("episode.") && !key.starts_with("sums.") && !key.starts_with("loud.")) keys.push_back(key);
 
     if (keys.empty() || onto.empty() || saving_) return false;
 
@@ -705,9 +797,17 @@ void PropertiesCard::held(std::vector<tal::fs::Entry> entries) {
         if (!pinned_) filter_ = PropertyFilter{};
     }
 
+    if (!same) {
+        compared_.clear();
+        others_open_ = false;
+    }
+
     entries_ = std::move(entries);
     described_ = std::move(kept);
     read_ = 0;
+    checked_.assign(entries_.size(), std::nullopt);
+    beside_.assign(entries_.size(), {});
+    album_whole_ = false;
     ++generation_;
     retitled();
     sheeted();
@@ -742,6 +842,10 @@ tal::Task<void> PropertiesCard::read(std::uint64_t generation) {
 
         if (read_ == 1 || read_ % 25 == 0 || !reading()) sheeted();
     }
+
+    ChecksAsked made{*this};
+
+    told(made);
 }
 
 // The item of `entry` read in the background with its poster's picture (`item_read`), as long as
@@ -799,6 +903,13 @@ void PropertiesCard::sheeted() {
 
     for (std::size_t at = 0; at < entries_.size(); ++at) {
         SheetSource one{entries_[at], at < described_.size() && described_[at] ? &*described_[at] : nullptr, nullptr, {}, {}};
+
+        one.checked = at < checked_.size() && checked_[at] ? &*checked_[at] : nullptr;
+        one.checking = checking_;
+        one.beside = at < beside_.size() ? &beside_[at] : nullptr;
+        one.compared = compared_;
+        one.others_open = others_open_;
+        one.album_whole = album_whole_;
 
         if (entries_.size() == 1 && item_) {
             const Recognized* seen = known != nullptr && known->folder().same(item_->where.parent()) ? known->of(item_->where.name()) : nullptr;
@@ -1743,10 +1854,11 @@ void PropertiesView::entered() {
     edit(*row);
 }
 
-// Enter on a row of an item that does something other than change: a number opens the page of the
-// item at its source, a file opens, the poster asks for the posters of the source, "fill from the
-// source" asks for its description, "identify" searches for it, a season opens or closes; whether
-// it was such.
+// Enter on a row that does something other than change: a number opens the page of the item at
+// its source, a file opens, the poster asks for the posters of the source, "fill from the source"
+// asks for its description, "identify" searches for it, a season opens or closes, the other fields
+// of the tags fold out or back, the loudness measured goes into the tags (of the album too);
+// whether it was such.
 bool PropertiesView::acted(const SheetRow& row) {
     PropertiesCard& card = properties();
 
@@ -1776,6 +1888,10 @@ bool PropertiesView::acted(const SheetRow& row) {
         card.ask_item(ItemAsked::What::identify);
     } else if (row.key.starts_with("season.")) {
         card.toggle_season(std::stoi(row.raw));
+    } else if (row.key == "tags.others") {
+        card.toggle_others();
+    } else if (row.key == "loud.measured" || row.key == "loud.album") {
+        (void)card.measured_taken(row.key == "loud.album");
     }
 
     return true;

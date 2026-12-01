@@ -7,7 +7,9 @@
 #include <map>
 #include <string_view>
 #include <system_error>
+#include <tuple>
 #include <utility>
+#include <vector>
 
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
@@ -23,6 +25,7 @@
 #include "nfo.hpp"
 #include "photos.hpp"
 #include "said.hpp"
+#include "soundtags.hpp"
 
 // The changes of the card of properties waiting to be saved: whether a text may be the value of a
 // row, how the row says a value, and the plan of saving them: the steps an operation of the queue
@@ -248,8 +251,9 @@ struct Steps {
 // Why `text` cannot be the value of `row`, or none when it can: a name or a title of an episode
 // that cannot be a name, a moment that is not one, rights that are not three octal digits, a rating
 // out of 0 to 5, a track or a disc that is not "1" or "1/21", a date of a tag that is no year or
-// day, a year or a length of a description out of its form, a choice that is not on the list, a
-// flag other than on or off. `now` is this year.
+// day, an ISRC out of its form, a gain or a peak of ReplayGain that is no number, a year or a
+// length of a description out of its form, a choice that is not on the list, a flag other than on
+// or off. `now` is this year.
 std::optional<std::string> refusal(const SheetRow& row, const std::string& text, int now) {
     const std::string_view key = row.key;
 
@@ -268,6 +272,12 @@ std::optional<std::string> refusal(const SheetRow& row, const std::string& text,
     if (key == "tags.track" || key == "tags.disc") return text.empty() || numbered(text) ? std::nullopt : std::optional<std::string>{said::sheet::wrong::track()};
 
     if (key == "tags.date") return text.empty() || tag_dated(text, now) ? std::nullopt : std::optional<std::string>{said::sheet::wrong::date()};
+
+    if (key == "tags.isrc") return text.empty() || isrc_valid(text) ? std::nullopt : std::optional<std::string>{said::sheet::wrong::isrc()};
+
+    if (key == "tags.track_gain" || key == "tags.album_gain") return text.empty() || gain_of(text) ? std::nullopt : std::optional<std::string>{said::sheet::wrong::gain()};
+
+    if (key == "tags.track_peak" || key == "tags.album_peak") return text.empty() || peak_of(text) ? std::nullopt : std::optional<std::string>{said::sheet::wrong::peak()};
 
     if (key == "nfo.year") {
         const std::optional<int> year = whole(text);
@@ -331,6 +341,8 @@ tal::Task<Plan> planned(tal::Port<tal::fs::Files> files, std::vector<Change> cha
         tal::meta::Revision before;
         std::vector<std::size_t> revising;
         tal::meta::Edit tags;
+        std::vector<tal::meta::Change> fields;
+        std::vector<tal::meta::Change> fields_before;
         std::vector<std::size_t> tagging;
         PhotoMeta photo;
         std::vector<std::size_t> photographing;
@@ -362,6 +374,17 @@ tal::Task<Plan> planned(tal::Port<tal::fs::Files> files, std::vector<Change> cha
                 }
 
                 revising.push_back(at);
+            } else if (const auto raw_field = raw_of_row(change.key)) {
+                const auto& [scheme, key] = *raw_field;
+
+                fields.push_back(tal::meta::Change{scheme, key, raw.empty() ? std::vector<tal::meta::Value>{} : std::vector<tal::meta::Value>{raw}});
+
+                tal::meta::Change was{scheme, key, {}};
+
+                for (const std::string& value : raw_values(*one, scheme, key)) was.values.emplace_back(value);
+
+                fields_before.push_back(std::move(was));
+                tagging.push_back(at);
             } else if (change.key.starts_with("tags.")) {
                 const std::string_view field = std::string_view{change.key}.substr(5);
 
@@ -371,6 +394,12 @@ tal::Task<Plan> planned(tal::Port<tal::fs::Files> files, std::vector<Change> cha
                 else if (field == "album_artist") tags.album_artist = raw;
                 else if (field == "date") tags.date = raw;
                 else if (field == "genre") tags.genre = raw;
+                else if (field == "composer") tags.composer = raw;
+                else if (field == "label") tags.label = raw;
+                else if (field == "catalog") tags.catalog = raw;
+                else if (field == "isrc") tags.isrc = isrc_plain(raw);
+                else if (field == "track_gain" || field == "album_gain") (field == "track_gain" ? tags.track_gain : tags.album_gain) = raw.empty() ? raw : gain_written(gain_of(raw).value_or(0));
+                else if (field == "track_peak" || field == "album_peak") (field == "track_peak" ? tags.track_peak : tags.album_peak) = raw.empty() ? raw : peak_written(peak_of(raw).value_or(0));
                 else if (field == "track" || field == "disc") {
                     const auto given = numbered(raw);
                     const std::uint32_t number = given ? static_cast<std::uint32_t>(given->first) : 0U;
@@ -418,9 +447,20 @@ tal::Task<Plan> planned(tal::Port<tal::fs::Files> files, std::vector<Change> cha
 
             if (tags.genre) was.genre = tagged(*one, {"tcon", "genre", "©gen"});
 
+            for (const auto& [field, given, kept] :
+                 {std::tuple{"composer", &tags.composer, &was.composer}, {"label", &tags.label, &was.label}, {"catalog", &tags.catalog, &was.catalog}, {"isrc", &tags.isrc, &was.isrc},
+                  {"track_gain", &tags.track_gain, &was.track_gain}, {"track_peak", &tags.track_peak, &was.track_peak}, {"album_gain", &tags.album_gain, &was.album_gain},
+                  {"album_peak", &tags.album_peak, &was.album_peak}})
+                if (*given) *kept = tag_text(*one, field);
+
             trace.before.tags = std::move(was);
             trace.before.modified = target.entry.modified;
             trace.after.tags = tags;
+
+            if (!fields.empty()) {
+                trace.before.fields = std::move(fields_before);
+                trace.after.fields = std::move(fields);
+            }
             made.add(std::move(trace), tagging);
         }
 

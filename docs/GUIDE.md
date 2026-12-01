@@ -34,6 +34,17 @@ changed, rows with a value; ⊕ (Alt+S) pins the filter, so that it stays from f
 goes from section to section, Space picks rows and Ctrl+C copies them (or the rows in sight),
 Alt+P carries those picked onto the entries marked.
 
+Alt+Y (File, "Properties: check") reads the files of the card whole, once, and tells: their CRC-32,
+MD5, SHA-1, SHA-256 and SHA-512 (Checksums, in the File section of one file); of a FLAC the MD5 of
+its sound against the one in the file and every frame by its CRC, of an MP3 or Ogg the CRCs of
+frames, pages and the LAME tag, with the place of the first damage; and of a FLAC its loudness (EBU
+R128). On "Compare with…" Ctrl+V pastes a sum from a page and ✓ marks the one that agrees; sums
+files beside the file (.md5, .sha1, .sha256, .sha512, .sfv, .ffp) are found by themselves and Alt+Y
+checks the file against them. Loudness shows ReplayGain from the tags and the one measured; Enter on
+"Measured" writes it into the tags, and for an album whose tracks are all marked into all of them.
+In Tags, "Other fields" unfold with Enter and change by their keys, even ones twa does not know.
+What was read is kept in checks.json, until the file changes.
+
 ## Folders
 
 | Keys | What |
@@ -163,6 +174,7 @@ Every change works at once and is kept in `settings.json` in twa's folder of set
 | Del, Shift+Del, F2, Ctrl+N | trash, erase, rename, new folder |
 | Alt+J, Alt+Z, Ctrl+Z, Ctrl+Y | the queue, the journal, undo, redo |
 | Alt+V, Alt+I, Alt+O, Shift+Enter, Alt+H | preview, properties, open in, open with, history |
+| Alt+Y | check the files whole: checksums, damage, loudness |
 | Alt+D, Ctrl+O | the tree, a console |
 | Alt+B, Alt+U, Alt+K, Alt+L | a new library, tidying, a poster, the history of a library |
 | Ctrl+Q | quit |

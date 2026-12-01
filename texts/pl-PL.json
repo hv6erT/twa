@@ -72,7 +72,8 @@
     "card-next": "Następna karta",
     "card-previous": "Poprzednia karta",
     "options": "Opcje",
-    "keys": "Skróty klawiszowe"
+    "keys": "Skróty klawiszowe",
+    "properties-check": "Właściwości: sprawdź (czyta całe pliki)"
   },
   "palette": "Polecenia",
   "filter": {
@@ -556,7 +557,13 @@
     "what": "Zadanie",
     "progress": "Postęp",
     "keys": "Del przerywa · Enter otwiera pytanie",
-    "alter": "Właściwości: {}"
+    "alter": "Właściwości: {}",
+    "check": {
+      "one": "Sprawdzanie {} pliku",
+      "few": "Sprawdzanie {} plików",
+      "many": "Sprawdzanie {} plików"
+    },
+    "check-named": "Sprawdzanie: {}"
   },
   "clipboard": {
     "copied": "Schowek: {} (kopiuj)",
@@ -649,7 +656,8 @@
       "erase": "Nie da się usunąć",
       "undo": "Nie da się cofnąć",
       "redo": "Nie da się ponowić",
-      "alter": "Nie da się zmienić właściwości"
+      "alter": "Nie da się zmienić właściwości",
+      "check": "Nie da się sprawdzić"
     },
     "trashless": "Brak kosza",
     "trashless-said": "Ten nośnik nie ma kosza; usunięcia nie da się cofnąć.",
@@ -1415,7 +1423,8 @@
       "files": "Pliki",
       "poster": "Plakat",
       "seasons": "Sezony",
-      "twins": "Bliźniaki"
+      "twins": "Bliźniaki",
+      "loudness": "Głośność"
     },
     "groups": {
       "container": "Kontener",
@@ -1437,7 +1446,9 @@
       "seasons": "Sezony",
       "twins": "Bliźniaki",
       "shared": "{} wspólne",
-      "each": "{} każdego z osobna"
+      "each": "{} każdego z osobna",
+      "loudness": "Głośność",
+      "sums": "Sumy"
     },
     "names": {
       "by-default": "Domyślna",
@@ -1457,7 +1468,24 @@
       "album-artist": "Wykonawca albumu",
       "track": "Utwór",
       "disc": "Płyta",
-      "date": "Data"
+      "date": "Data",
+      "composer": "Kompozytor",
+      "label": "Wydawca",
+      "catalog": "Nr katalogowy",
+      "isrc": "ISRC",
+      "others": "Inne pola",
+      "blocks": "Bloki",
+      "sound-md5": "MD5 dźwięku",
+      "mpeg": "MPEG",
+      "gapless": "Gapless",
+      "integrity": "Spójność",
+      "track-gain": "ReplayGain utworu",
+      "album-gain": "ReplayGain albumu",
+      "track-peak": "Szczyt utworu",
+      "album-peak": "Szczyt albumu",
+      "measured": "Zmierzona",
+      "album-measured": "Zmierzony album",
+      "compare": "Porównaj z…"
     },
     "drawn": "{} (obraz)",
     "filter": "Filtr",
@@ -1551,7 +1579,8 @@
       "foreign": "opis należy do wydania, nie jest opisem Kodi",
       "off": "biblioteka nie trzyma opisów",
       "saving": "karta zapisuje",
-      "some": "nie każdy z plików ma to pole"
+      "some": "nie każdy z plików ma to pole",
+      "field": "twa zapisuje po kluczu tylko pola tekstowe"
     },
     "notes": {
       "text": "Enter zatwierdza · Esc cofa · Tab następne pole",
@@ -1574,7 +1603,117 @@
       "track": "Numer to liczba albo „numer/ile”, np. 1/21.",
       "date": "Data to rok, rok-miesiąc albo rok-miesiąc-dzień, np. 1996-03-01.",
       "choice": "Tej wartości nie ma na liście.",
-      "track-gone": "Pliku nie ma już takiej ścieżki albo rozdziału; czytam go od nowa."
+      "track-gone": "Pliku nie ma już takiej ścieżki albo rozdziału; czytam go od nowa.",
+      "isrc": "ISRC ma 12 znaków: CC-XXX-YY-NNNNN.",
+      "gain": "Wzmocnienie to liczba decybeli, np. -7.92 dB.",
+      "peak": "Szczyt to liczba od 0, np. 0,988525."
+    },
+    "others": "{} · {}",
+    "others-open": "Enter zwija",
+    "others-closed": "Enter rozwija; pole nieznane też da się zmienić",
+    "samples": {
+      "one": "{} próbka",
+      "few": "{} próbki",
+      "many": "{} próbek"
+    },
+    "pcm": "{}% z {} PCM",
+    "pcm-chip": "{}% PCM",
+    "frames": "ramki {}–{}",
+    "modes": {
+      "stereo": "stereo",
+      "joint": "joint stereo",
+      "dual": "dwa kanały",
+      "mono": "mono"
+    },
+    "mpeg": {
+      "crc": "CRC ramek",
+      "original": "oryginał",
+      "copyrighted": "prawa autorskie",
+      "emphasis": "emfaza {}"
+    },
+    "gapless": "opóźnienie {} · dopełnienie {} próbek",
+    "check": {
+      "counting": "liczę… {}%",
+      "press": "Alt+Y sprawdza (czyta cały plik)",
+      "when": "sprawdzono {}",
+      "whole": {
+        "one": "✓ {} ramka cała",
+        "few": "✓ {} ramki całe",
+        "many": "✓ {} ramek całych"
+      },
+      "unproven": {
+        "one": "? {} ramka, bez wzorca",
+        "few": "? {} ramki, bez wzorca",
+        "many": "? {} ramek, bez wzorca"
+      },
+      "damaged": {
+        "one": "✗ {} uszkodzona, pierwsza w {} (bajt {})",
+        "few": "✗ {} uszkodzone, pierwsza w {} (bajt {})",
+        "many": "✗ {} uszkodzonych, pierwsza w {} (bajt {})"
+      },
+      "differs": "✗ uszkodzony: suma nie zgadza się z zapisaną, ramki całe",
+      "md5-none": "brak w pliku",
+      "md5-agrees": "✓ zgodne",
+      "md5-differs": "✗ niezgodne"
+    },
+    "head": {
+      "damaged": "✗ uszkodzony",
+      "unproven": "? bez wzorca",
+      "md5": "✓ MD5 dźwięku zgodne",
+      "music": "✓ CRC muzyki zgodne",
+      "pages": "✓ strony całe",
+      "tags": "tagi: {}"
+    },
+    "many-checks": {
+      "sound": {
+        "one": "✓ {} zgodny",
+        "few": "✓ {} zgodne",
+        "many": "✓ {} zgodnych"
+      },
+      "damaged": {
+        "one": "✗ {} uszkodzony",
+        "few": "✗ {} uszkodzone",
+        "many": "✗ {} uszkodzonych"
+      },
+      "unproven": {
+        "one": "? {} bez wzorca",
+        "few": "? {} bez wzorca",
+        "many": "? {} bez wzorca"
+      },
+      "unchecked": {
+        "one": "{} niesprawdzony",
+        "few": "{} niesprawdzone",
+        "many": "{} niesprawdzonych"
+      },
+      "names": "⚠ uszkodzone: {}"
+    },
+    "loud": {
+      "db": "{} dB",
+      "lufs": "{} LUFS",
+      "r128": "R128 {} LU",
+      "aside": "ReplayGain {} · szczyt {} · Enter wpisze do tagów",
+      "album-aside": "ReplayGain albumu {} · szczyt {} · Enter wpisze do wszystkich",
+      "press": "Alt+Y zmierzy",
+      "unmeasurable": "mierzona tylko w FLAC",
+      "silent": "cisza",
+      "lame": "z LAME",
+      "chip": "ReplayGain {}",
+      "missing": {
+        "one": "brak pomiaru {} pliku",
+        "few": "brak pomiaru {} plików",
+        "many": "brak pomiaru {} plików"
+      }
+    },
+    "sums": {
+      "press": "Alt+Y liczy",
+      "matched": "✓ = wklejona",
+      "paste": "Ctrl+V wkleja sumę ze strony",
+      "waiting": "policzy przy Alt+Y",
+      "agrees": "✓ zgodna z {}",
+      "fits-none": "✗ nie pasuje do żadnej",
+      "beside-waiting": "{} · Alt+Y sprawdzi",
+      "beside-agrees": "{} ✓ zgodna",
+      "beside-differs": "{} ✗ niezgodna"
     }
   }
 }

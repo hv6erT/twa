@@ -72,7 +72,8 @@
     "card-next": "Next card",
     "card-previous": "Previous card",
     "options": "Options",
-    "keys": "Keyboard shortcuts"
+    "keys": "Keyboard shortcuts",
+    "properties-check": "Properties: check (reads the files whole)"
   },
   "palette": "Commands",
   "filter": {
@@ -544,7 +545,12 @@
     "what": "Operation",
     "progress": "Progress",
     "keys": "Del stops · Enter shows the question",
-    "alter": "Properties: {}"
+    "alter": "Properties: {}",
+    "check": {
+      "one": "Checking {} file",
+      "other": "Checking {} files"
+    },
+    "check-named": "Checking: {}"
   },
   "clipboard": {
     "copied": "Clipboard: {} (copy)",
@@ -629,7 +635,8 @@
       "erase": "Cannot delete",
       "undo": "Cannot undo",
       "redo": "Cannot redo",
-      "alter": "The properties cannot be changed"
+      "alter": "The properties cannot be changed",
+      "check": "Cannot be checked"
     },
     "trashless": "No trash",
     "trashless-said": "This medium has no trash; deleting cannot be undone.",
@@ -1383,7 +1390,8 @@
       "files": "Files",
       "poster": "Poster",
       "seasons": "Seasons",
-      "twins": "Twins"
+      "twins": "Twins",
+      "loudness": "Loudness"
     },
     "groups": {
       "container": "Container",
@@ -1405,7 +1413,9 @@
       "seasons": "Seasons",
       "twins": "Twins",
       "shared": "{} shared",
-      "each": "{} of each one"
+      "each": "{} of each one",
+      "loudness": "Loudness",
+      "sums": "Checksums"
     },
     "names": {
       "by-default": "Default",
@@ -1425,7 +1435,24 @@
       "album-artist": "Album artist",
       "track": "Track",
       "disc": "Disc",
-      "date": "Date"
+      "date": "Date",
+      "composer": "Composer",
+      "label": "Label",
+      "catalog": "Catalogue number",
+      "isrc": "ISRC",
+      "others": "Other fields",
+      "blocks": "Blocks",
+      "sound-md5": "MD5 of the sound",
+      "mpeg": "MPEG",
+      "gapless": "Gapless",
+      "integrity": "Integrity",
+      "track-gain": "ReplayGain of the track",
+      "album-gain": "ReplayGain of the album",
+      "track-peak": "Peak of the track",
+      "album-peak": "Peak of the album",
+      "measured": "Measured",
+      "album-measured": "Measured album",
+      "compare": "Compare with…"
     },
     "drawn": "{} (picture)",
     "filter": "Filter",
@@ -1509,7 +1536,8 @@
       "foreign": "the description is a release's, not one of Kodi",
       "off": "the library keeps no descriptions",
       "saving": "the card is saving",
-      "some": "not every file has this field"
+      "some": "not every file has this field",
+      "field": "twa writes by its key only a field of text"
     },
     "notes": {
       "text": "Enter takes it · Esc goes back · Tab the next field",
@@ -1532,7 +1560,108 @@
       "track": "A number, or “number/count”, as 1/21.",
       "date": "A date is a year, year-month or year-month-day, as 1996-03-01.",
       "choice": "This value is not on the list.",
-      "track-gone": "The file has no such track or chapter any more; reading it anew."
+      "track-gone": "The file has no such track or chapter any more; reading it anew.",
+      "isrc": "An ISRC is 12 characters: CC-XXX-YY-NNNNN.",
+      "gain": "A gain is a number of decibels, as -7.92 dB.",
+      "peak": "A peak is a number from 0, as 0.988525."
+    },
+    "others": "{} · {}",
+    "others-open": "Enter folds them",
+    "others-closed": "Enter unfolds them; an unknown field changes too",
+    "samples": {
+      "one": "{} sample",
+      "other": "{} samples"
+    },
+    "pcm": "{}% of {} PCM",
+    "pcm-chip": "{}% PCM",
+    "frames": "frames {}–{}",
+    "modes": {
+      "stereo": "stereo",
+      "joint": "joint stereo",
+      "dual": "dual channel",
+      "mono": "mono"
+    },
+    "mpeg": {
+      "crc": "CRC of frames",
+      "original": "original",
+      "copyrighted": "copyright",
+      "emphasis": "emphasis {}"
+    },
+    "gapless": "delay {} · padding {} samples",
+    "check": {
+      "counting": "counting… {}%",
+      "press": "Alt+Y checks (reads the whole file)",
+      "when": "checked {}",
+      "whole": {
+        "one": "✓ {} frame whole",
+        "other": "✓ {} frames whole"
+      },
+      "unproven": {
+        "one": "? {} frame, nothing to compare with",
+        "other": "? {} frames, nothing to compare with"
+      },
+      "damaged": {
+        "one": "✗ {} damaged, the first at {} (byte {})",
+        "other": "✗ {} damaged, the first at {} (byte {})"
+      },
+      "differs": "✗ damaged: the sum differs from the one kept, the frames are whole",
+      "md5-none": "none in the file",
+      "md5-agrees": "✓ agrees",
+      "md5-differs": "✗ differs"
+    },
+    "head": {
+      "damaged": "✗ damaged",
+      "unproven": "? nothing to compare with",
+      "md5": "✓ the MD5 of the sound agrees",
+      "music": "✓ the CRC of the music agrees",
+      "pages": "✓ every page whole",
+      "tags": "tags: {}"
+    },
+    "many-checks": {
+      "sound": {
+        "one": "✓ {} agrees",
+        "other": "✓ {} agree"
+      },
+      "damaged": {
+        "one": "✗ {} damaged",
+        "other": "✗ {} damaged"
+      },
+      "unproven": {
+        "one": "? {} with nothing to compare",
+        "other": "? {} with nothing to compare"
+      },
+      "unchecked": {
+        "one": "{} unchecked",
+        "other": "{} unchecked"
+      },
+      "names": "⚠ damaged: {}"
+    },
+    "loud": {
+      "db": "{} dB",
+      "lufs": "{} LUFS",
+      "r128": "R128 {} LU",
+      "aside": "ReplayGain {} · peak {} · Enter writes it into the tags",
+      "album-aside": "ReplayGain of the album {} · peak {} · Enter writes it into all",
+      "press": "Alt+Y measures it",
+      "unmeasurable": "measured in FLAC only",
+      "silent": "silence",
+      "lame": "from LAME",
+      "chip": "ReplayGain {}",
+      "missing": {
+        "one": "no measure of {} file",
+        "other": "no measure of {} files"
+      }
+    },
+    "sums": {
+      "press": "Alt+Y counts it",
+      "matched": "✓ = the one pasted",
+      "paste": "Ctrl+V pastes a sum from a page",
+      "waiting": "counted at Alt+Y",
+      "agrees": "✓ agrees with {}",
+      "fits-none": "✗ fits none of them",
+      "beside-waiting": "{} · Alt+Y checks it",
+      "beside-agrees": "{} ✓ agrees",
+      "beside-differs": "{} ✗ differs"
     }
   }
 }

@@ -34,6 +34,17 @@ zmienione, wiersze z wartością; ⊕ (Alt+S) przypina filtr, żeby został od p
 przechodzi między sekcjami, spacja zaznacza wiersze, a Ctrl+C je kopiuje (albo widoczne), Alt+P
 przenosi zaznaczone na pozycje zaznaczone w panelu.
 
+Alt+Y (Plik, „Właściwości: sprawdź”) czyta pliki karty w całości, raz, i mówi: ich CRC-32, MD5,
+SHA-1, SHA-256 i SHA-512 (Sumy, w sekcji Plik jednego pliku); we FLAC MD5 dźwięku wobec zapisanego w
+pliku i każdą ramkę według jej CRC, w MP3 i Ogg sumy CRC ramek, stron i tagu LAME, z miejscem
+pierwszego uszkodzenia; a we FLAC jego głośność (EBU R128). Na „Porównaj z…” Ctrl+V wkleja sumę ze
+strony, a ✓ wskazuje tę, która się zgadza; pliki sum obok pliku (.md5, .sha1, .sha256, .sha512,
+.sfv, .ffp) znajdują się same, a Alt+Y sprawdza z nimi plik. Głośność pokazuje ReplayGain z tagów i
+głośność zmierzoną; Enter na „Zmierzona” wpisuje jej ReplayGain do tagów, a dla albumu, którego
+wszystkie utwory są zaznaczone, do wszystkich. W Tagach „Inne pola” rozwija Enter, a zmieniają się
+według kluczy, także nieznanych twa. To, co przeczytano, zostaje w checks.json, dopóki plik się nie
+zmieni.
+
 ## Foldery
 
 | Klawisze | Co |
@@ -162,6 +173,7 @@ gdzie indziej).
 | Del, Shift+Del, F2, Ctrl+N | kosz, usuwanie trwałe, zmiana nazwy, nowy folder |
 | Alt+J, Alt+Z, Ctrl+Z, Ctrl+Y | kolejka, dziennik, cofnij, ponów |
 | Alt+V, Alt+I, Alt+O, Shift+Enter, Alt+H | podgląd, właściwości, otwórz w, otwórz za pomocą, historia |
+| Alt+Y | sprawdź pliki w całości: sumy, uszkodzenia, głośność |
 | Alt+D, Ctrl+O | drzewo, konsola |
 | Alt+B, Alt+U, Alt+K, Alt+L | nowa biblioteka, porządkowanie, plakat, historia biblioteki |
 | Ctrl+Q | wyjście |

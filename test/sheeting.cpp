@@ -456,7 +456,7 @@ TRIAL("Properties: the switches narrow the rows") {
 
     for (const std::string& key : keys_of(editable))
         OUGHT(key.ends_with(".name") || key.ends_with(".language") || key.ends_with(".default") || key.ends_with(".forced") || key.ends_with(".hearing") ||
-              key.ends_with(".commentary") || key.starts_with("chapter") || key == "general.title" || key.starts_with("file."));
+              key.ends_with(".commentary") || key.starts_with("chapter") || key == "general.title" || key.starts_with("file.") || key == "sums.compare");
 
     const std::vector<std::string> changing = keys_of(editable);
 
