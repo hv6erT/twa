@@ -252,6 +252,12 @@ tal::Task<std::vector<AlbumRelease>> Source::releases(AlbumAsked) {
     co_return std::vector<AlbumRelease>{};
 }
 
+// The release of the source's own number `id`: unsupported by a source of films.
+tal::Task<std::optional<AlbumRelease>> Source::released(std::string) {
+    throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no albums"};
+    co_return std::nullopt;
+}
+
 // The covers of the release or the group of releases the source knows by `known`: unsupported by
 // a source without covers.
 tal::Task<std::vector<Poster>> Source::covers(Identity) {
@@ -883,7 +889,7 @@ std::string MusicBrainzSource::searched(const AlbumAsked& asked) {
 }
 
 // The releases MusicBrainz finds for the album `asked` (`searched`), the first few of them looked
-// up for their tracks (`looked_up`), in the order of its score; one that cannot be looked up is
+// up for their tracks (`released`), in the order of its score; one that cannot be looked up is
 // passed.
 tal::Task<std::vector<AlbumRelease>> MusicBrainzSource::releases(AlbumAsked asked) {
     const std::string address = "https://musicbrainz.org/ws/2/release/?fmt=json&limit=" + std::to_string(kept_found) + "&query=" + query_encoded(searched(asked));
@@ -901,7 +907,7 @@ tal::Task<std::vector<AlbumRelease>> MusicBrainzSource::releases(AlbumAsked aske
         std::optional<AlbumRelease> one;
 
         try {
-            one = co_await looked_up(id);
+            one = co_await released(id);
         } catch (const tal::Trouble& why) {
             if (why.kind() == tal::Kind::refused) throw;
         }
@@ -912,12 +918,13 @@ tal::Task<std::vector<AlbumRelease>> MusicBrainzSource::releases(AlbumAsked aske
     co_return made;
 }
 
-// The release `id` of MusicBrainz with its group, its artists and every track of every medium: the
-// title, the artist (credited as MusicBrainz joins the names), the year of the release and the
-// first of its group, the country, the format of the first medium, the discs, and each track with
-// its disc, number, title, artist, length and recording. None for an answer that is no release.
-tal::Task<std::optional<AlbumRelease>> MusicBrainzSource::looked_up(std::string id) {
-    const Value got = co_await answered(*web_, pace_, request_to("https://musicbrainz.org/ws/2/release/" + query_encoded(id) + "?fmt=json&inc=recordings+artist-credits+release-groups"));
+// The release `id` of MusicBrainz with its group, its artists, its labels and every track of every
+// medium: the title, the artist (credited as MusicBrainz joins the names), the date and year of the
+// release and the year of the first of its group, the first label with its catalogue number, the
+// country, the format of the first medium, the discs, and each track with its disc, number, title,
+// artist, length, recording and the ISRCs of the recording. None for an answer that is no release.
+tal::Task<std::optional<AlbumRelease>> MusicBrainzSource::released(std::string id) {
+    const Value got = co_await answered(*web_, pace_, request_to("https://musicbrainz.org/ws/2/release/" + query_encoded(id) + "?fmt=json&inc=recordings+artist-credits+release-groups+labels+isrcs"));
     const auto credited = [](const Value& one) {
         std::string made;
         const Value* credit = array_at(one, "artist-credit");
@@ -940,8 +947,15 @@ tal::Task<std::optional<AlbumRelease>> MusicBrainzSource::looked_up(std::string 
     made.id = text_at(got, "id");
     made.title = text_at(got, "title");
     made.artist = credited(got);
-    made.year = year_of_date(text_at(got, "date"));
+    made.date = text_at(got, "date");
+    made.year = year_of_date(made.date);
     made.country = text_at(got, "country");
+
+    if (const Value* labels = array_at(got, "label-info"); labels != nullptr && labels->size() > 0) {
+        made.catalog = text_at(labels->at(0), "catalog-number");
+
+        if (const Value* label = labels->at(0).find("label"); label != nullptr && label->kind() == Kind::object) made.label = text_at(*label, "name");
+    }
 
     if (const Value* credit = array_at(got, "artist-credit"); credit != nullptr && credit->size() > 0)
         if (const Value* artist = credit->at(0).find("artist")) made.artist_id = text_at(*artist, "id");
@@ -974,7 +988,13 @@ tal::Task<std::optional<AlbumRelease>> MusicBrainzSource::looked_up(std::string 
 
             if (const std::optional<std::int64_t> length = number_at(one, "length"); length && *length > 0) released.length = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::milliseconds{*length} + std::chrono::milliseconds{500});
 
-            if (recording != nullptr && recording->kind() == Kind::object) released.recording_id = text_at(*recording, "id");
+            if (recording != nullptr && recording->kind() == Kind::object) {
+                released.recording_id = text_at(*recording, "id");
+
+                if (const Value* isrcs = array_at(*recording, "isrcs"))
+                    for (std::size_t code = 0; code < isrcs->size(); ++code)
+                        if (isrcs->at(code).kind() == Kind::string) released.isrcs.push_back(isrcs->at(code).string());
+            }
 
             made.tracks.push_back(std::move(released));
         }

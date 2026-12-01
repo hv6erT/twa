@@ -13,6 +13,7 @@
 #include "tal/key.hpp"
 #include "tal/meta.hpp"
 #include "tal/pixels.hpp"
+#include "tal/process.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/scene.hpp"
@@ -48,7 +49,10 @@
 // tracks numbered; rows picked copied and carried; a save that fails half way; closing and
 // quitting with changes waiting; the languages of tracks. W4b: files checked whole (Alt+Y), their
 // sums compared, the files of sums beside them, the loudness measured written into the tags (of an
-// album too), the new fields of tags and the other fields by their keys.
+// album too), the new fields of tags and the other fields by their keys. W4c: what MusicBrainz says
+// of sound tagged with its release, beside the tags, taken by Ctrl+B, one file or several; the
+// release asked for once and kept; MusicBrainz off, a release it does not know, the network
+// unreachable and Ctrl+R asking again.
 
 namespace {
 
@@ -118,12 +122,15 @@ SheetRow row_of(const PropertySheet& sheet, const std::string& key) {
 // The sheet of `entry`, with `described` when given.
 PropertySheet sheet_of(const tal::fs::Entry& entry, const tal::meta::Description* described = nullptr) { return twa::sheet_of(SheetSource{entry, described, nullptr, {}, {}}); }
 
-// A screen over `files`, home at /home, shown on `scene`, with the card of properties following
-// the folder card of the first pane in a second pane (Alt+I on b.txt).
+// A screen over `files`, home at /home, shown on `scene` (its settings `settings` when given, the
+// pages it opens started on the desk), with the card of properties following the folder card of
+// the first pane in a second pane (Alt+I on b.txt).
 struct Shown {
-    Shown(Desk& desk, Scene& scene, tal::Port<tal::fs::Files> given) : document(scene.time()), files(std::move(given)), desk_(desk), scene_(scene) {
+    Shown(Desk& desk, Scene& scene, tal::Port<tal::fs::Files> given, std::shared_ptr<tal::Settings> settings = nullptr)
+        : document(scene.time(), tal::Port<tal::Processes>{desk.processes}), files(std::move(given)), desk_(desk), scene_(scene) {
         layers = &document.children().add<tal::Layers>();
-        screen = std::make_shared<Screen>(files, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes}, tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"});
+        screen = std::make_shared<Screen>(files, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes}, tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"},
+                                          std::nullopt, std::move(settings));
         (void)layers->open(screen);
         scene.show(document);
         screen->begun();
@@ -1780,3 +1787,256 @@ TRIAL("Properties: an album checked together, its loudness measured into the tag
 
     OUGHT(!twa::row_in(shown.card().sheet(), "loud.album"));
 }
+
+namespace {
+
+using Line = twa::trial::ScriptedWeb::Line;
+using State = twa::Brainz::State;
+
+// The release r-1 as MusicBrainz gives it: the nocturnes, two tracks of one disc, with the label,
+// the catalogue number and the ISRC of the first recording.
+constexpr std::string_view nocturnes = R"({"id": "r-1", "title": "Nokturny", "date": "1996-03-01", "country": "DE",
+    "artist-credit": [{"name": "Fryderyk Chopin", "artist": {"id": "a-1"}}], "release-group": {"id": "g-1", "first-release-date": "1990"},
+    "label-info": [{"catalog-number": "447 096-2", "label": {"name": "Deutsche Grammophon"}}],
+    "media": [{"position": 1, "format": "CD", "tracks": [
+        {"position": 1, "title": "Nokturn b-moll", "length": 312400, "artist-credit": [{"name": "Maria João Pires"}], "recording": {"id": "rec-1", "isrcs": ["DEF069612345"]}},
+        {"position": 2, "title": "Nokturn Es-dur", "length": 270000, "artist-credit": [{"name": "Maria João Pires"}], "recording": {"id": "rec-2"}}]}]})";
+
+// The tags of the track `number` of r-1 as MusicBrainz says them but the title `title`, the date
+// only its year, and the release and the recording by their numbers (`release`, `recording`).
+tal::meta::Edit nocturne(std::uint32_t number, std::string title, std::string release, std::string recording) {
+    tal::meta::Edit made;
+
+    made.title = std::move(title);
+    made.artist = "Maria João Pires";
+    made.album = "Nokturny";
+    made.album_artist = "Fryderyk Chopin";
+    made.track = number;
+    made.tracks = 2;
+    made.date = "1996";
+    made.label = "Deutsche Grammophon";
+    made.catalog = "447 096-2";
+    made.release_id = std::move(release);
+    made.recording_id = std::move(recording);
+
+    if (number == 1) made.isrc = "DEF069612345";
+
+    return made;
+}
+
+// A FLAC file at `where` tagged with `tags`.
+void tagged_flac(Desk& desk, const char* where, const tal::meta::Edit& tags) {
+    desk.file(where, std::string{twa::sounds::stereo});
+    tal::wait(desk.loop, tal::meta::written(Path{where}, tags, {}, tal::Port<tal::fs::Files>{desk.memory}));
+}
+
+// The loop of `desk` turned for a second and a half: longer than MusicBrainz is waited for between
+// two questions, so that one asked twice would be asked by then.
+void lingered(Desk& desk) {
+    const auto until = std::chrono::steady_clock::now() + 1500ms;
+
+    while (std::chrono::steady_clock::now() < until) (void)desk.loop.turn(std::chrono::steady_clock::now() + 10ms);
+}
+
+}
+
+// A FLAC of the release r-1: MusicBrainz asked once, its section with the pages of the recording,
+// release, group and artist (Enter opens one); the title and the date differ, each with what
+// MusicBrainz says beside it, and the head counts them. Ctrl+B takes what it says on a row that
+// differs, not on one that agrees; saved, all agrees, from the release kept; Ctrl+R asks again.
+TRIAL("Properties: MusicBrainz asked for a sound of its release, the tags compared, Ctrl+B taking what it says") {
+    Desk desk;
+    Scene scene{{.screen = {150, 50}}};
+
+    furnished(desk);
+    tagged_flac(desk, "/home/n.flac", nocturne(1, "Nokturn B-moll", "r-1", "rec-1"));
+    desk.web->script = {Line{"/ws/2/release/r-1?", 200, std::string{nocturnes}}};
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    desk.web->hold();
+    shown.folder().point("n.flac");
+    shown.settled();
+    shown.card().relook();
+    shown.settled();
+
+    OUGHT(shown.card().brainz().front().state == State::asking);
+
+    desk.web->release();
+    UNTIL(desk.loop, shown.card().brainz().front().state == State::found);
+    lingered(desk);
+    shown.settled();
+
+    SAME(desk.web->asked.size(), std::size_t{1});
+    OUGHT(shown.row("mb.recording").value.starts_with("Nokturn b-moll"));
+    SAME(shown.row("mb.recording").aside, twa::brainz_address("recording", "rec-1"));
+    OUGHT(shown.row("mb.recording").kind == RowKind::action);
+    OUGHT(shown.row("mb.release").value.find("1996-03-01") != std::string::npos);
+    SAME(shown.row("mb.group").value, said::sheet::brainz::first("1990"));
+    SAME(shown.row("mb.artist").raw, twa::brainz_address("artist", "a-1"));
+    SAME(shown.row("tags.title").aside, said::sheet::brainz::differs("Nokturn b-moll"));
+    SAME(shown.row("tags.date").aside, said::sheet::brainz::differs("1996-03-01"));
+    OUGHT(shown.row("tags.album").aside.empty() && shown.row("tags.isrc").aside.empty() && shown.row("tags.disc").aside.empty());
+    OUGHT(shown.card().sheet().head.standing.find(said::sheet::head::brainz_differs(2, "2")) != std::string::npos);
+
+    shown.active(2);
+    shown.view().go_to("mb.release");
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    OUGHT(!desk.processes->started().empty() && desk.processes->started().back().arguments == std::vector<std::string>{twa::brainz_address("release", "r-1")});
+
+    shown.view().go_to("tags.album");
+    scene.press(Key{U'b', Mods{.ctrl = true}});
+    scene.wait(0ms);
+
+    OUGHT(shown.card().pending().empty());
+
+    shown.view().go_to("tags.title");
+    scene.press(Key{U'b', Mods{.ctrl = true}});
+    shown.view().go_to("tags.date");
+    scene.press(Key{U'b', Mods{.ctrl = true}});
+    scene.wait(0ms);
+
+    SAME(shown.card().pending().size(), std::size_t{2});
+    SAME(shown.card().pending().front().raw, std::string{"Nokturn b-moll"});
+
+    shown.saved();
+
+    SAME(twa::tag_text(described_at(desk, "/home/n.flac"), "title"), std::string{"Nokturn b-moll"});
+    SAME(twa::tag_text(described_at(desk, "/home/n.flac"), "date"), std::string{"1996-03-01"});
+    OUGHT(shown.card().sheet().head.standing.find(said::sheet::head::brainz_agrees()) != std::string::npos);
+    SAME(desk.web->asked.size(), std::size_t{1});
+
+    shown.active(2);
+    scene.press(Key{U'r', Mods{.ctrl = true}});
+    shown.settled();
+    UNTIL(desk.loop, desk.web->asked.size() == 2 && shown.card().brainz().front().state == State::found);
+
+    shown.card().relook();
+    shown.settled();
+    lingered(desk);
+
+    SAME(desk.web->asked.size(), std::size_t{2});
+}
+
+// Two tracks of r-1 marked, the title of one as MusicBrainz says it: the release asked for once;
+// beside the title, in how many of them it agrees, and Ctrl+B gives the other its title, and each
+// its own date. Then, one at a time, a release MusicBrainz does not
+// know (kept, so not asked again), one it cannot be reached for until Ctrl+R asks again, and a
+// track not on its release.
+TRIAL("Properties: tracks of one release asked for once, Ctrl+B giving each its own; a release unknown, unreachable, a track not on it") {
+    Desk desk;
+    Scene scene{{.screen = {150, 50}}};
+
+    furnished(desk);
+    desk.folder("/home/al");
+    tagged_flac(desk, "/home/al/1.flac", nocturne(1, "Track 1", "r-1", "rec-1"));
+    tagged_flac(desk, "/home/al/2.flac", nocturne(2, "Nokturn Es-dur", "r-1", "rec-2"));
+    tagged_flac(desk, "/home/al/3.flac", nocturne(3, "Track 3", "r-1", "rec-3"));
+    tagged_flac(desk, "/home/al/x.flac", nocturne(1, "X", "r-404", "rec-1"));
+    tagged_flac(desk, "/home/al/y.flac", nocturne(1, "Y", "r-500", "rec-1"));
+    desk.web->script = {Line{"/ws/2/release/r-1?", 200, std::string{nocturnes}}, Line{"/ws/2/release/r-404?", 404, "{}"}, Line{"/ws/2/release/r-500?", 500, "{}", {}, 1},
+                        Line{"/ws/2/release/r-500?", 200, R"({"id": "r-500", "title": "Y", "media": []})"}};
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.folder().go(Path{"/home/al"});
+    shown.settled();
+    shown.folder().point("1.flac");
+    shown.folder().toggle();
+    shown.folder().point("2.flac");
+    shown.folder().toggle();
+    shown.settled();
+    UNTIL(desk.loop, shown.card().brainz().size() == 2 && shown.card().brainz()[1].state == State::found);
+    shown.settled();
+
+    SAME(desk.web->asked.size(), std::size_t{1});
+    SAME(shown.row("tags.title").aside, said::sheet::brainz::agree("1", "2"));
+    OUGHT(shown.row("tags.album").aside != said::sheet::brainz::agree("2", "2"));
+    OUGHT(shown.card().sheet().head.standing.find(said::sheet::many_brainz::said(said::sheet::many_brainz::differ(2, "2"))) != std::string::npos);
+
+    shown.active(2);
+    shown.view().go_to("tags.title");
+    scene.press(Key{U'b', Mods{.ctrl = true}});
+    scene.wait(0ms);
+
+    SAME(shown.card().pending().size(), std::size_t{1});
+    SAME(shown.card().pending()[0].raw, std::string{"Nokturn b-moll"});
+    OUGHT(shown.card().pending()[0].paths.size() == 1 && shown.card().pending()[0].paths.front().same(Path{"/home/al/1.flac"}));
+
+    shown.view().go_to("tags.date");
+    scene.press(Key{U'b', Mods{.ctrl = true}});
+    scene.wait(0ms);
+
+    SAME(shown.card().pending().size(), std::size_t{3});
+    SAME(shown.card().pending()[2].raw, std::string{"1996-03-01"});
+    OUGHT(shown.card().pending()[2].paths.front().same(Path{"/home/al/2.flac"}));
+
+    shown.card().discard();
+    shown.folder().point("1.flac");
+    shown.folder().toggle();
+    shown.folder().point("2.flac");
+    shown.folder().toggle();
+    shown.folder().point("3.flac");
+    shown.settled();
+
+    SAME(shown.row("mb.recording").value, said::sheet::brainz::unmatched());
+    OUGHT(shown.card().sheet().head.standing.find(said::sheet::head::brainz_unmatched()) != std::string::npos);
+
+    shown.folder().point("x.flac");
+    shown.settled();
+    UNTIL(desk.loop, shown.card().brainz().front().state == State::missing);
+    shown.settled();
+
+    SAME(shown.row("mb.state").value, said::sheet::brainz::missing());
+
+    shown.folder().point("y.flac");
+    shown.settled();
+    UNTIL(desk.loop, shown.card().brainz().front().state == State::offline);
+    shown.settled();
+
+    SAME(shown.row("mb.state").value, said::sheet::brainz::offline());
+    OUGHT(shown.card().sheet().head.standing.find(said::sheet::head::brainz_offline()) != std::string::npos);
+
+    shown.folder().point("x.flac");
+    shown.settled();
+
+    SAME(desk.web->asked.size(), std::size_t{3});
+
+    shown.folder().point("y.flac");
+    shown.settled();
+
+    OUGHT(shown.card().brainz().front().state == State::offline);
+
+    shown.active(2);
+    scene.press(Key{U'r', Mods{.ctrl = true}});
+    shown.settled();
+    UNTIL(desk.loop, shown.card().brainz().front().state == State::unmatched);
+}
+
+// MusicBrainz turned off in the options: the section says so, and nothing is asked; a sound that
+// names no release has no section.
+TRIAL("Properties: MusicBrainz turned off, nothing asked") {
+    Desk desk;
+    Scene scene{{.screen = {150, 50}}};
+
+    furnished(desk);
+    tagged_flac(desk, "/home/n.flac", nocturne(1, "N", "r-1", "rec-1"));
+    desk.file("/home/plain.flac", std::string{twa::sounds::stereo});
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}, twa::trial::settings_of(desk, R"({"sources": {"off": ["imdb", "musicbrainz"]}})")};
+
+    shown.folder().point("n.flac");
+    shown.settled();
+
+    SAME(shown.row("mb.state").value, said::sheet::brainz::off());
+    OUGHT(shown.card().sheet().head.standing.find("MusicBrainz") == std::string::npos);
+    OUGHT(desk.web->asked.empty());
+
+    shown.folder().point("plain.flac");
+    shown.settled();
+
+    OUGHT(!twa::row_in(shown.card().sheet(), "mb.state") && !twa::row_in(shown.card().sheet(), "mb.recording"));
+}
+

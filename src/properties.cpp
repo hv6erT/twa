@@ -20,6 +20,7 @@
 #include "forms.hpp"
 #include "itemforms.hpp"
 #include "languagenames.hpp"
+#include "music.hpp"
 #include "options.hpp"
 #include "photos.hpp"
 #include "said.hpp"
@@ -626,6 +627,60 @@ bool PropertiesCard::measured_taken(bool album) {
     return true;
 }
 
+// The track of each entry shown that is sound tagged with a release of MusicBrainz, as its tags
+// say it (`track_of`); none for another entry.
+std::vector<std::optional<Track>> PropertiesCard::released_tracks() const {
+    std::vector<std::optional<Track>> made(entries_.size());
+
+    for (std::size_t at = 0; at < entries_.size() && at < described_.size(); ++at) {
+        if (!described_[at] || medium_of(*described_[at]) != Medium::sound) continue;
+
+        Track track = track_of(entries_[at].where, *described_[at], 0);
+
+        if (!track.release_id.empty()) made[at] = std::move(track);
+    }
+
+    return made;
+}
+
+// What MusicBrainz says of each entry shown (`ReleaseLookups`); the sheet follows.
+void PropertiesCard::brainzed_in(std::vector<Brainz> found) {
+    brainz_ = std::move(found);
+    brainz_.resize(entries_.size());
+    sheeted();
+}
+
+// Ctrl+B on the row of `key`: the value MusicBrainz says, each entry its own, as changes that wait
+// for the entries whose tag differs; false when there is none, or the row cannot change now.
+bool PropertiesCard::brainz_taken(const std::string& key) {
+    const SheetRow* row = row_in(sheet_, key);
+
+    if (row == nullptr || saving_ || !locked_of(*row).empty() || std::find(brainz_keys.begin(), brainz_keys.end(), key) == brainz_keys.end()) return false;
+
+    std::vector<Change> made;
+
+    for (std::size_t at = 0; at < entries_.size() && at < brainz_.size(); ++at) {
+        const std::string said = brainz_value(brainz_[at], key);
+        const std::string& held = entries_.size() == 1 ? row->raw : at < row->values.size() ? row->values[at] : row->raw;
+
+        if (said.empty() || brainz_agrees(brainz_[at], key, held)) continue;
+
+        made.push_back(Change{key, row->label, said, {}, {entries_[at].where}, 0});
+    }
+
+    if (made.empty()) return false;
+
+    pended(std::move(made));
+
+    return true;
+}
+
+// Ctrl+R: the entries shown read again, and MusicBrainz asked again for their releases.
+void PropertiesCard::refresh() {
+    refreshing_ = true;
+    relook();
+}
+
 // Alt+P: the rows picked that change, as the entry under the cursor of the folder card followed has
 // them, carried onto the others marked there, as changes that wait (`carried`); false when there is
 // nothing to carry or nothing to take it.
@@ -800,6 +855,7 @@ void PropertiesCard::held(std::vector<tal::fs::Entry> entries) {
     if (!same) {
         compared_.clear();
         others_open_ = false;
+        brainz_.clear();
     }
 
     entries_ = std::move(entries);
@@ -808,6 +864,7 @@ void PropertiesCard::held(std::vector<tal::fs::Entry> entries) {
     checked_.assign(entries_.size(), std::nullopt);
     beside_.assign(entries_.size(), {});
     album_whole_ = false;
+    brainz_.resize(entries_.size());
     ++generation_;
     retitled();
     sheeted();
@@ -846,6 +903,11 @@ tal::Task<void> PropertiesCard::read(std::uint64_t generation) {
     ChecksAsked made{*this};
 
     told(made);
+
+    ReleasesAsked asked{*this, refreshing_};
+
+    refreshing_ = false;
+    told(asked);
 }
 
 // The item of `entry` read in the background with its poster's picture (`item_read`), as long as
@@ -910,6 +972,7 @@ void PropertiesCard::sheeted() {
         one.compared = compared_;
         one.others_open = others_open_;
         one.album_whole = album_whole_;
+        one.brainz = at < brainz_.size() && brainz_[at].state != Brainz::State::none ? &brainz_[at] : nullptr;
 
         if (entries_.size() == 1 && item_) {
             const Recognized* seen = known != nullptr && known->folder().same(item_->where.parent()) ? known->of(item_->where.name()) : nullptr;
@@ -1561,6 +1624,14 @@ bool PropertiesView::narrowed() const {
     return !properties().filter().empty() || how.editable || how.changed || how.filled;
 }
 
+// Ctrl+B: what MusicBrainz says for the row under the cursor, taken as changes that wait
+// (`PropertiesCard::brainz_taken`); whether there was any.
+bool PropertiesView::brainz_taken() {
+    const SheetRow* row = row_under();
+
+    return row != nullptr && properties().brainz_taken(row->key);
+}
+
 // The row under the cursor, or none on another line.
 const SheetRow* PropertiesView::row_under() const {
     const Rows::Line* one = rows_->at(*table_->current);
@@ -1857,8 +1928,8 @@ void PropertiesView::entered() {
 // Enter on a row that does something other than change: a number opens the page of the item at
 // its source, a file opens, the poster asks for the posters of the source, "fill from the source"
 // asks for its description, "identify" searches for it, a season opens or closes, the other fields
-// of the tags fold out or back, the loudness measured goes into the tags (of the album too);
-// whether it was such.
+// of the tags fold out or back, the loudness measured goes into the tags (of the album too), a row
+// of MusicBrainz opens its page; whether it was such.
 bool PropertiesView::acted(const SheetRow& row) {
     PropertiesCard& card = properties();
 
@@ -1892,6 +1963,8 @@ bool PropertiesView::acted(const SheetRow& row) {
         card.toggle_others();
     } else if (row.key == "loud.measured" || row.key == "loud.album") {
         (void)card.measured_taken(row.key == "loud.album");
+    } else if (row.key.starts_with("mb.") && !row.raw.empty()) {
+        if (tal::Document* in = document()) in->follow(row.raw);
     }
 
     return true;

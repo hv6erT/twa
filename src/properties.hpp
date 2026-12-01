@@ -21,6 +21,7 @@
 #include "tal/views.hpp"
 #include "tal/window.hpp"
 
+#include "brainz.hpp"
 #include "edits.hpp"
 #include "folder.hpp"
 #include "following.hpp"
@@ -80,6 +81,13 @@ struct ChecksAsked : tal::Event {
     explicit ChecksAsked(PropertiesCard& from) : card(from) {}
 
     PropertiesCard& card;
+};
+
+struct ReleasesAsked : tal::Event {
+    ReleasesAsked(PropertiesCard& from, bool anew) : card(from), again(anew) {}
+
+    PropertiesCard& card;
+    bool again;
 };
 
 enum class RowState { read, editable, changed, saving, saved, locked };
@@ -212,6 +220,16 @@ public:
 
     [[nodiscard]] bool measured_taken(bool album);
 
+    [[nodiscard]] std::vector<std::optional<Track>> released_tracks() const;
+
+    void brainzed_in(std::vector<Brainz> found);
+
+    [[nodiscard]] const std::vector<Brainz>& brainz() const { return brainz_; }
+
+    [[nodiscard]] bool brainz_taken(const std::string& key);
+
+    void refresh();
+
 protected:
     void shown(std::optional<tal::fs::Entry> entry) override;
 
@@ -266,6 +284,8 @@ private:
     std::string compared_;
     bool others_open_ = false;
     bool album_whole_ = false;
+    std::vector<Brainz> brainz_;
+    bool refreshing_ = false;
     tal::Scope looks_;
 };
 
@@ -329,6 +349,8 @@ public:
     [[nodiscard]] bool wrong() const { return !wrong_.empty(); }
 
     void go_to(const std::string& key);
+
+    [[nodiscard]] bool brainz_taken();
 
 private:
     class Rows;

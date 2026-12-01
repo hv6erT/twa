@@ -105,6 +105,8 @@ public:
 
     [[nodiscard]] virtual tal::Task<std::vector<AlbumRelease>> releases(AlbumAsked asked);
 
+    [[nodiscard]] virtual tal::Task<std::optional<AlbumRelease>> released(std::string id);
+
     [[nodiscard]] virtual tal::Task<std::vector<Poster>> covers(Identity known);
 
 protected:
@@ -200,11 +202,11 @@ public:
 
     [[nodiscard]] tal::Task<std::vector<AlbumRelease>> releases(AlbumAsked asked) override;
 
+    [[nodiscard]] tal::Task<std::optional<AlbumRelease>> released(std::string id) override;
+
     [[nodiscard]] static std::string searched(const AlbumAsked& asked);
 
 private:
-    [[nodiscard]] tal::Task<std::optional<AlbumRelease>> looked_up(std::string id);
-
     tal::Port<Web> web_;
     Pacer pace_;
 };

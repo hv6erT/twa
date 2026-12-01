@@ -185,8 +185,9 @@ std::optional<Details> details_read(const Value& record) {
     return made;
 }
 
-// `one` as the file of the answers keeps it: its numbers, names, years, country, medium and discs,
-// and its tracks each with its disc, number, title, artist, length in seconds and recording.
+// `one` as the file of the answers keeps it: its numbers, names, years, date, label, catalogue
+// number, country, medium and discs, and its tracks each with its disc, number, title, artist,
+// length in seconds, recording and ISRCs.
 Value release_saved(const AlbumRelease& one) {
     Value made = Value::object();
     Value tracks = Value::array();
@@ -202,6 +203,15 @@ Value release_saved(const AlbumRelease& one) {
         if (track.length) each.put("length", static_cast<std::int64_t>(track.length->count()));
 
         each.put("recording", track.recording_id);
+
+        if (!track.isrcs.empty()) {
+            Value codes = Value::array();
+
+            for (const std::string& code : track.isrcs) codes.push(code);
+
+            each.put("isrcs", std::move(codes));
+        }
+
         tracks.push(std::move(each));
     }
 
@@ -216,6 +226,9 @@ Value release_saved(const AlbumRelease& one) {
 
     if (one.first_year) made.put("first_year", *one.first_year);
 
+    made.put("date", one.date);
+    made.put("label", one.label);
+    made.put("catalog", one.catalog);
     made.put("country", one.country);
     made.put("medium", one.medium);
     made.put("discs", one.discs);
@@ -243,6 +256,9 @@ std::optional<AlbumRelease> release_read(const Value& record) {
     made.artist_id = text_at(record, "artist_id");
     made.year = whole(record, "year");
     made.first_year = whole(record, "first_year");
+    made.date = text_at(record, "date");
+    made.label = text_at(record, "label");
+    made.catalog = text_at(record, "catalog");
     made.country = text_at(record, "country");
     made.medium = text_at(record, "medium");
     made.discs = whole(record, "discs").value_or(1);
@@ -260,6 +276,11 @@ std::optional<AlbumRelease> release_read(const Value& record) {
             if (const std::optional<int> length = whole(each, "length")) track.length = std::chrono::seconds{*length};
 
             track.recording_id = text_at(each, "recording");
+
+            if (const Value* codes = each.find("isrcs"); codes != nullptr && codes->kind() == Kind::array)
+                for (std::size_t code = 0; code < codes->size(); ++code)
+                    if (codes->at(code).kind() == Kind::string) track.isrcs.push_back(codes->at(code).string());
+
             made.tracks.push_back(std::move(track));
         }
 

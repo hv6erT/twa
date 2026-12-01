@@ -57,12 +57,12 @@ tal::Task<void> kept(tal::Port<tal::fs::Files> files, tal::Path file, std::strin
 // speaks, unless they name one), twa's languages and the person's from the folder "texts" of twa's
 // folder of settings, twa's skins and the person's from its folder "skins", the state saved last
 // time (state.json, or layout.json of a twa before it), the journal of changes kept there (and
-// written there after every change), the checks of files read whole (checks.json, the same), the
-// screen shown until the command Quit or the end of the
-// terminal (`tal::Ended`: the window closed, the system ending twa), which stops the operations
-// under way first, and the state and the settings kept for the next time in twa's folder of
-// settings. Built with TAL_SECRETS_FILE, the
-// keys go to secrets.json there, readable by its owner alone, where the system has no store.
+// written there after every change), the checks of files read whole (checks.json, the same) and the
+// releases of MusicBrainz (musicbrainz.json, the same), the screen shown until the command Quit or
+// the end of the terminal (`tal::Ended`: the window closed, the system ending twa), which stops the
+// operations under way first, and the state and the settings kept for the next time in twa's folder
+// of settings. Built with TAL_SECRETS_FILE, the keys go to secrets.json there, readable by its
+// owner alone, where the system has no store.
 int main() {
     tal::App app;
     tal::Document document;
@@ -112,6 +112,12 @@ int main() {
         if (const std::optional<std::string> text = tal::wait(app.loop(), text_of(files, checked))) (void)screen->checks().read(*text);
 
         screen->checks().keep(files, checked);
+
+        const tal::Path released = *settings / "twa" / "musicbrainz.json";
+
+        if (const std::optional<std::string> text = tal::wait(app.loop(), text_of(files, released))) (void)screen->releases().read(*text);
+
+        screen->releases().keep(files, released);
     }
 
     (void)layers.open(screen);

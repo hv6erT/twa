@@ -403,6 +403,12 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<SaveEnded>([this](SaveEnded& what) { save_ended(what.card); }));
     hooks_.add(workspace_->on<CheckAsked>([this](CheckAsked& what) { actions_->checking(what.card); }));
     hooks_.add(workspace_->on<ChecksAsked>([this](ChecksAsked& what) { actions_->looked_up(what.card); }));
+    hooks_.add(workspace_->on<ReleasesAsked>([this](ReleasesAsked& what) {
+        const std::vector<std::shared_ptr<Source>> music = consulted(true);
+        const auto found = std::find_if(music.begin(), music.end(), [](const std::shared_ptr<Source>& one) { return one->id() == "musicbrainz"; });
+
+        lookups_->asked(what.card, found != music.end() ? *found : nullptr, what.again);
+    }));
     hooks_.add(workspace_->on<ValuesAsked>([this](ValuesAsked& what) { valued(what); }));
     hooks_.add(workspace_->on<TreeOpened>([this](TreeOpened& what) { tree_opened(what.where); }));
     hooks_.add(workspace_->on<LicenceAsked>([this](LicenceAsked& what) { licenced(what.licence); }));
@@ -579,7 +585,10 @@ void Screen::commanded() {
     added("folder-go", [=] { return said::commands::folder_go(); }, with_folder([this](FolderCard& card) { going(card.computer() ? std::string{} : card.folder().text(), false); }));
     added("folder-back", [=] { return said::commands::folder_back(); }, with_folder([](FolderCard& card) { card.back(); }));
     added("folder-forward", [=] { return said::commands::folder_forward(); }, with_folder([](FolderCard& card) { card.forward(); }));
-    added("folder-refresh", [=] { return said::commands::folder_refresh(); }, with_folder([](FolderCard& card) { card.reread(); }));
+    added("folder-refresh", [=] { return said::commands::folder_refresh(); }, [this] {
+        if (PropertiesCard* properties = properties_card()) properties->refresh();
+        else if (FolderCard* folder = folder_card()) folder->reread();
+    });
     added("select-toggle", [=] { return said::commands::select_toggle(); }, with_folder([](FolderCard& card) { card.toggle(); }));
     added("select-up", [=] { return said::commands::select_up(); }, with_folder([](FolderCard& card) { card.stepped(true); }));
     added("select-down", [=] { return said::commands::select_down(); }, with_folder([](FolderCard& card) { card.stepped(false); }));
@@ -628,6 +637,11 @@ void Screen::commanded() {
 
         for (Card* one : workspace_->cards())
             if (auto* card = dynamic_cast<PropertiesCard*>(one); card != nullptr && folder != nullptr && card->source() == folder) card->check();
+    });
+    added("properties-musicbrainz", [=] { return said::commands::properties_musicbrainz(); }, [this] {
+        Pane* pane = workspace_->active();
+
+        if (auto* view = pane != nullptr ? dynamic_cast<PropertiesView*>(pane->view()) : nullptr) (void)view->brainz_taken();
     });
     added("carry", [=] { return said::commands::carry(); }, [this] { actions_->carried_over(); });
     added("unfollow", [=] { return said::commands::unfollow(); }, [this] {
@@ -1425,7 +1439,7 @@ void Screen::refreshed() {
 
     enable("properties", card != nullptr);
 
-    for (const std::string_view id : {"properties-editable", "properties-changed", "properties-filled", "properties-pin"}) enable(id, properties_card() != nullptr);
+    for (const std::string_view id : {"properties-editable", "properties-changed", "properties-filled", "properties-pin", "properties-musicbrainz"}) enable(id, properties_card() != nullptr);
 
     enable("library-poster", library_->shelved() || (info_active != nullptr && info_active->item().has_value()) || (album_active != nullptr && album_active->folder().has_value()));
     menu_->check("hidden", options_->listing().hidden);
@@ -1800,14 +1814,16 @@ void Screen::undone() { (void)journal_->undo(files_); }
 void Screen::queued() { actions_->queued(); }
 
 // The parts of the screen, made once the line under the panes is there: the library of the active
-// folder card (`LibraryDesk`), the places of the network (`ShareLogins`) and the commands on files
-// (`FileActions`). A window any of them wants opens over the screen (`WindowWanted`); a copy or
+// folder card (`LibraryDesk`), the places of the network (`ShareLogins`), the commands on files
+// (`FileActions`) and the releases of MusicBrainz the cards of properties ask for
+// (`ReleaseLookups`). A window any of them wants opens over the screen (`WindowWanted`); a copy or
 // move the commands on files ask for goes into the queue as it comes into a library (`arriving`),
 // and a place they ask to forget is forgotten by the places of the network.
 void Screen::parted() {
     library_ = std::make_unique<LibraryDesk>(files_, *workspace_, operations_, *summary_);
     logins_ = std::make_unique<ShareLogins>(*workspace_, journal_, processes_, clipboard_);
     actions_ = std::make_unique<FileActions>(*workspace_, operations_, journal_, checks_, options_, clipboard_, *summary_);
+    lookups_ = std::make_unique<ReleaseLookups>(*workspace_, releases_);
 
     const auto over = [this](WindowWanted& what) { what.opened = shown(what.window) != nullptr; };
 

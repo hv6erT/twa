@@ -45,6 +45,14 @@ wszystkie utwory są zaznaczone, do wszystkich. W Tagach „Inne pola” rozwija
 według kluczy, także nieznanych twa. To, co przeczytano, zostaje w checks.json, dopóki plik się nie
 zmieni.
 
+Dźwięk otagowany wydaniem z MusicBrainz (tak taguje Picard) ma sekcję MusicBrainz: nagranie,
+wydanie, grupę wydań i wykonawcę albumu, a Enter otwiera stronę każdego z nich. MusicBrainz pytamy
+raz o całe wydanie, a odpowiedź zostaje na 30 dni w musicbrainz.json; Ctrl+R czyta kartę ponownie i
+pyta od nowa. Przy każdym tagu, który MusicBrainz podaje inaczej (tytuł, wykonawca, album, wykonawca
+albumu, utwór i płyta, data, wydawca, numer katalogowy, ISRC), stoi to, co mówi MusicBrainz, a głowa
+karty liczy takie tagi. Ctrl+B bierze tę wartość jako zmianę czekającą, przy kilku zaznaczonych
+każdemu jego. MusicBrainz wyłączonego w Opcjach nie pytamy.
+
 ## Foldery
 
 | Klawisze | Co |
@@ -56,7 +64,7 @@ zmieni.
 | Space, Shift+Up, Shift+Down, Ctrl+A | zaznaczanie |
 | Ctrl+F | filtr: maska (`*.mkv`) albo wyrażenie, Alt+M i Alt+R przełączają, Alt+C wielkość liter |
 | Alt+. | pliki ukryte |
-| Ctrl+R | ponowne wczytanie folderu |
+| Ctrl+R | ponowne wczytanie folderu (w karcie właściwości: jej pozycji i MusicBrainz od nowa) |
 | Ctrl+N, F2 | nowy folder, zmiana nazwy |
 | Shift+Enter | otwarcie wybranym programem, „zawsze” dla rozszerzenia |
 | Alt+D | drzewo folderów |
@@ -174,6 +182,7 @@ gdzie indziej).
 | Alt+J, Alt+Z, Ctrl+Z, Ctrl+Y | kolejka, dziennik, cofnij, ponów |
 | Alt+V, Alt+I, Alt+O, Shift+Enter, Alt+H | podgląd, właściwości, otwórz w, otwórz za pomocą, historia |
 | Alt+Y | sprawdź pliki w całości: sumy, uszkodzenia, głośność |
+| Ctrl+B | w karcie właściwości: weź wartość z MusicBrainz |
 | Alt+D, Ctrl+O | drzewo, konsola |
 | Alt+B, Alt+U, Alt+K, Alt+L | nowa biblioteka, porządkowanie, plakat, historia biblioteki |
 | Ctrl+Q | wyjście |

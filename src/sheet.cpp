@@ -750,11 +750,108 @@ std::vector<SheetRow> other_rows(const tal::meta::Description& one, bool open) {
     return made;
 }
 
+// The value of the tag `key` (one of `brainz_keys`) of the sound `one`, read as `track`, as its row
+// holds it: the track and the disc with their counts, the date or else the year.
+std::string tag_raw(const Track& track, const tal::meta::Description& one, std::string_view key) {
+    if (key == "tags.title") return track.title;
+    if (key == "tags.artist") return track.artist;
+    if (key == "tags.album") return track.album;
+    if (key == "tags.album_artist") return track.album_artist;
+    if (key == "tags.track") return counted(track.number, track.numbers);
+    if (key == "tags.disc") return counted(track.disc, track.discs);
+    if (key == "tags.date") return track.date.empty() && track.year ? std::to_string(*track.year) : track.date;
+    if (key == "tags.label") return tag_text(one, "label");
+    if (key == "tags.catalog") return tag_text(one, "catalog");
+    if (key == "tags.isrc") return tag_text(one, "isrc");
+
+    return {};
+}
+
+// How many tags of the sound `source` differ from what MusicBrainz says (`brainz_agrees`).
+std::size_t brainz_differing(const SheetSource& source) {
+    if (source.brainz == nullptr || source.described == nullptr) return 0;
+
+    const Track track = track_of(source.entry.where, *source.described, 0);
+
+    return static_cast<std::size_t>(std::count_if(brainz_keys.begin(), brainz_keys.end(), [&](std::string_view key) { return !brainz_agrees(*source.brainz, key, tag_raw(track, *source.described, key)); }));
+}
+
+// The note of the head on what MusicBrainz says of the sound `source`: all agrees, so many fields
+// differ, the recording is not on its release, there is no such release, MusicBrainz cannot be
+// reached or is being asked; nothing when it is off or not asked.
+std::string brainz_note(const SheetSource& source) {
+    if (source.brainz == nullptr) return {};
+
+    switch (source.brainz->state) {
+        case Brainz::State::found: {
+            const std::size_t differing = brainz_differing(source);
+
+            return differing == 0 ? said::sheet::head::brainz_agrees() : said::sheet::head::brainz_differs(differing, std::to_string(differing));
+        }
+        case Brainz::State::unmatched: return said::sheet::head::brainz_unmatched();
+        case Brainz::State::missing: return said::sheet::head::brainz_missing();
+        case Brainz::State::offline: return said::sheet::head::brainz_offline();
+        case Brainz::State::asking: return said::sheet::head::brainz_asking();
+        case Brainz::State::none:
+        case Brainz::State::off: break;
+    }
+
+    return {};
+}
+
+// The section of what MusicBrainz says of a sound (`one`): its recording with its length, its
+// release with its country, date and medium, the group of the release with the year it first came
+// out, the artist of the release; each with the page of MusicBrainz beside it, which Enter opens.
+// Before that, a row of how the asking stands.
+SheetSection brainz_section(const Brainz& one) {
+    SheetGroup group{said::sheet::groups::musicbrainz(), {}};
+    const auto paged = [&group](std::string key, std::string label, std::string value, std::string_view kind, const std::string& id) {
+        const std::string address = id.empty() ? std::string{} : brainz_address(kind, id);
+
+        group.rows.push_back(SheetRow{std::move(key), std::move(label), std::move(value), address, address.empty() ? RowKind::read : RowKind::action, address});
+    };
+
+    if (one.release == nullptr) {
+        std::string state;
+
+        switch (one.state) {
+            case Brainz::State::off: state = said::sheet::brainz::off(); break;
+            case Brainz::State::asking: state = said::sheet::brainz::asking(); break;
+            case Brainz::State::missing: state = said::sheet::brainz::missing(); break;
+            case Brainz::State::offline: state = said::sheet::brainz::offline(); break;
+            case Brainz::State::none:
+            case Brainz::State::found:
+            case Brainz::State::unmatched: break;
+        }
+
+        group.rows.push_back(SheetRow{"mb.state", said::sheet::names::brainz_state(), state, {}, RowKind::read});
+
+        return SheetSection{"musicbrainz", said::sheet::sections::musicbrainz(), {std::move(group)}};
+    }
+
+    const AlbumRelease& release = *one.release;
+
+    if (one.track && *one.track < release.tracks.size()) {
+        const Released& track = release.tracks[*one.track];
+
+        paged("mb.recording", said::sheet::names::recording(), dotted({track.title, track.length ? clocked(*track.length) : std::string{}}), "recording", track.recording_id);
+    } else {
+        group.rows.push_back(SheetRow{"mb.recording", said::sheet::names::recording(), said::sheet::brainz::unmatched(), {}, RowKind::read});
+    }
+
+    paged("mb.release", said::sheet::names::release(), dotted({release.title, release.country, release.date, release.medium}), "release", release.id);
+    paged("mb.group", said::sheet::names::release_group(), release.first_year ? said::sheet::brainz::first(std::to_string(*release.first_year)) : std::string{}, "release-group", release.group_id);
+    paged("mb.artist", said::sheet::names::album_artist(), release.artist, "artist", release.artist_id);
+
+    return SheetSection{"musicbrainz", said::sheet::sections::musicbrainz(), {std::move(group)}};
+}
+
 // The sections of the sound of `source`: Tags (texts, the track and the disc numbers with their
-// counts, composer, label, catalogue number, ISRC, the other fields), Sound (its codec, sampling,
-// channels, length with its samples, bitrate with its share of PCM, encoder, the blocks and the MD5
-// of FLAC, the version and the gapless numbers of MP3, what the check found), Loudness (ReplayGain
-// from the tags or from LAME, and what was measured) and Covers (each picture it holds).
+// counts, composer, label, catalogue number, ISRC, the other fields, each that MusicBrainz says
+// otherwise with what it says beside it), Sound (its codec, sampling, channels, length with its
+// samples, bitrate with its share of PCM, encoder, the blocks and the MD5 of FLAC, the version and
+// the gapless numbers of MP3, what the check found), Loudness (ReplayGain from the tags or from
+// LAME, and what was measured), Covers (each picture it holds) and MusicBrainz (`brainz_section`).
 std::vector<SheetSection> sound_sections(const SheetSource& source) {
     const tal::Path& where = source.entry.where;
     const tal::meta::Description& one = *source.described;
@@ -767,18 +864,23 @@ std::vector<SheetSection> sound_sections(const SheetSource& source) {
     const auto text = [&tags](std::string key, std::string label, const std::string& value) { tags.rows.push_back(SheetRow{std::move(key), std::move(label), value, {}, RowKind::text, value}); };
     std::string sampling;
 
-    text("tags.title", said::info::names::title(), track.title);
-    text("tags.artist", said::info::names::artist(), track.artist);
+    text("tags.title", said::info::names::title(), tag_raw(track, one, "tags.title"));
+    text("tags.artist", said::info::names::artist(), tag_raw(track, one, "tags.artist"));
     text("tags.composer", said::sheet::names::composer(), tag_text(one, "composer"));
-    text("tags.album", said::info::names::album(), track.album);
-    text("tags.album_artist", said::sheet::names::album_artist(), track.album_artist);
-    tags.rows.push_back(SheetRow{"tags.track", said::sheet::names::track(), counted(track.number, track.numbers), {}, RowKind::number, counted(track.number, track.numbers)});
-    tags.rows.push_back(SheetRow{"tags.disc", said::sheet::names::disc(), counted(track.disc, track.discs), {}, RowKind::number, counted(track.disc, track.discs)});
-    text("tags.date", said::sheet::names::date(), track.date.empty() && track.year ? std::to_string(*track.year) : track.date);
+    text("tags.album", said::info::names::album(), tag_raw(track, one, "tags.album"));
+    text("tags.album_artist", said::sheet::names::album_artist(), tag_raw(track, one, "tags.album_artist"));
+    tags.rows.push_back(SheetRow{"tags.track", said::sheet::names::track(), tag_raw(track, one, "tags.track"), {}, RowKind::number, tag_raw(track, one, "tags.track")});
+    tags.rows.push_back(SheetRow{"tags.disc", said::sheet::names::disc(), tag_raw(track, one, "tags.disc"), {}, RowKind::number, tag_raw(track, one, "tags.disc")});
+    text("tags.date", said::sheet::names::date(), tag_raw(track, one, "tags.date"));
     text("tags.genre", said::info::names::genre(), tagged(one, {"tcon", "genre", "©gen"}));
-    text("tags.label", said::sheet::names::label(), tag_text(one, "label"));
-    text("tags.catalog", said::sheet::names::catalog(), tag_text(one, "catalog"));
-    text("tags.isrc", said::sheet::names::isrc(), tag_text(one, "isrc"));
+    text("tags.label", said::sheet::names::label(), tag_raw(track, one, "tags.label"));
+    text("tags.catalog", said::sheet::names::catalog(), tag_raw(track, one, "tags.catalog"));
+    text("tags.isrc", said::sheet::names::isrc(), tag_raw(track, one, "tags.isrc"));
+
+    if (source.brainz != nullptr)
+        for (SheetRow& row : tags.rows)
+            if (std::find(brainz_keys.begin(), brainz_keys.end(), row.key) != brainz_keys.end() && !brainz_agrees(*source.brainz, row.key, row.raw))
+                row.aside = said::sheet::brainz::differs(brainz_value(*source.brainz, row.key));
 
     for (SheetRow& row : other_rows(one, source.others_open)) tags.rows.push_back(std::move(row));
 
@@ -865,6 +967,8 @@ std::vector<SheetSection> sound_sections(const SheetSource& source) {
 
         made.push_back(SheetSection{"covers", said::sheet::sections::covers(), {std::move(covers)}});
     }
+
+    if (source.brainz != nullptr) made.push_back(brainz_section(*source.brainz));
 
     if (!tags_written(one)) {
         locked_all(made[0], said::sheet::locked::tags());
@@ -1107,7 +1211,8 @@ std::string verdict_said(const Checked& checked, const tal::meta::Description& o
 // size and camera, the moment it was taken. A PDF: its version, pages with their size. Any other:
 // its kind. Each ends with the size (with the bitrate of a film), then the rights and the last
 // change of what is no media. The state: that of the item (✓ when in its place) with what it
-// holds, the numbers and the chapters; of a sound what its check found and its tags.
+// holds, the numbers and the chapters; of a sound what its check found, what MusicBrainz says and
+// its tags.
 SheetHead head_of(const SheetSource& source) {
     SheetHead made;
     const tal::meta::Description* one = source.described;
@@ -1216,6 +1321,8 @@ SheetHead head_of(const SheetSource& source) {
     if (one != nullptr && one->damaged) notes.push_back(said::info::damaged());
 
     if (source.checked != nullptr && source.checked->sound) notes.push_back(verdict_said(*source.checked, *one));
+
+    notes.push_back(brainz_note(source));
 
     if (one != nullptr && medium == Medium::sound && !scheme_named(*one).empty()) notes.push_back(said::sheet::head::tags(scheme_named(*one)));
 
@@ -1358,6 +1465,61 @@ std::vector<SheetChip> tallied(const std::vector<PropertySheet>& sheets, const s
     return made;
 }
 
+// What MusicBrainz says of several sounds, counted: "MusicBrainz: ✓ 10 agree · ≠ 2 differ · ✗ 1 not
+// found · 3 waiting"; empty when none of them has a release that MusicBrainz was asked for.
+std::string brainz_counted(const std::vector<SheetSource>& sources) {
+    std::size_t agree = 0;
+    std::size_t differ = 0;
+    std::size_t lost = 0;
+    std::size_t waiting = 0;
+
+    for (const SheetSource& one : sources) {
+        if (one.brainz == nullptr) continue;
+
+        switch (one.brainz->state) {
+            case Brainz::State::found: (brainz_differing(one) == 0 ? agree : differ) += 1; break;
+            case Brainz::State::unmatched:
+            case Brainz::State::missing: ++lost; break;
+            case Brainz::State::asking:
+            case Brainz::State::offline: ++waiting; break;
+            case Brainz::State::none:
+            case Brainz::State::off: break;
+        }
+    }
+
+    if (agree + differ + lost + waiting == 0) return {};
+
+    return said::sheet::many_brainz::said(dotted({agree > 0 ? said::sheet::many_brainz::agree(agree, std::to_string(agree)) : std::string{},
+                                                  differ > 0 ? said::sheet::many_brainz::differ(differ, std::to_string(differ)) : std::string{},
+                                                  lost > 0 ? said::sheet::many_brainz::lost(lost, std::to_string(lost)) : std::string{},
+                                                  waiting > 0 ? said::sheet::many_brainz::waiting(waiting, std::to_string(waiting)) : std::string{}}));
+}
+
+// The rows of tags of several sounds that MusicBrainz says otherwise for some of them: beside each,
+// in how many of those it knows the tag agrees (`brainz_agrees`), the rows of `sheets` of each.
+void brainz_compared(const std::vector<SheetSource>& sources, const std::vector<PropertySheet>& sheets, PropertySheet& made) {
+    for (SheetSection& section : made.sections)
+        for (SheetGroup& group : section.groups)
+            for (SheetRow& row : group.rows) {
+                if (std::find(brainz_keys.begin(), brainz_keys.end(), row.key) == brainz_keys.end()) continue;
+
+                std::size_t known = 0;
+                std::size_t agreeing = 0;
+
+                for (std::size_t at = 0; at < sources.size() && at < sheets.size(); ++at) {
+                    const SheetRow* own = row_in(sheets[at], row.key);
+
+                    if (sources[at].brainz == nullptr || own == nullptr || brainz_value(*sources[at].brainz, row.key).empty()) continue;
+
+                    ++known;
+
+                    if (brainz_agrees(*sources[at].brainz, row.key, own->raw)) ++agreeing;
+                }
+
+                if (agreeing < known) row.aside = said::sheet::brainz::agree(std::to_string(agreeing), std::to_string(known));
+            }
+}
+
 // What the checks of several sounds found, counted: "✓ 11 agree · ✗ 1 damaged · ? 2 with nothing to
 // compare · 3 unchecked", then those damaged by name; empty when none of them is a checked sound.
 std::string verdicts_counted(const std::vector<SheetSource>& sources) {
@@ -1456,6 +1618,8 @@ SheetHead head_of(const std::vector<SheetSource>& sources, const std::vector<Pro
     }
 
     if (std::string verdicts = verdicts_counted(sources); !verdicts.empty()) made.standing = dotted({verdicts, made.standing});
+
+    if (std::string brainz = brainz_counted(sources); !brainz.empty()) made.standing = dotted({made.standing, brainz});
 
     return made;
 }
@@ -1643,6 +1807,7 @@ PropertySheet sheet_of(const std::vector<SheetSource>& sources) {
         for (SheetSection& section : made.sections)
             if (section.id == "loudness" && !section.groups.empty()) section.groups.front().rows.push_back(std::move(*album));
 
+    brainz_compared(sources, sheets, made);
     made.head = head_of(sources, sheets);
 
     return made;

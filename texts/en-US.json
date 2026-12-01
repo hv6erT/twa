@@ -73,7 +73,8 @@
     "card-previous": "Previous card",
     "options": "Options",
     "keys": "Keyboard shortcuts",
-    "properties-check": "Properties: check (reads the files whole)"
+    "properties-check": "Properties: check (reads the files whole)",
+    "properties-musicbrainz": "Properties: take what MusicBrainz says"
   },
   "palette": "Commands",
   "filter": {
@@ -1391,7 +1392,8 @@
       "poster": "Poster",
       "seasons": "Seasons",
       "twins": "Twins",
-      "loudness": "Loudness"
+      "loudness": "Loudness",
+      "musicbrainz": "MusicBrainz"
     },
     "groups": {
       "container": "Container",
@@ -1415,7 +1417,8 @@
       "shared": "{} shared",
       "each": "{} of each one",
       "loudness": "Loudness",
-      "sums": "Checksums"
+      "sums": "Checksums",
+      "musicbrainz": "MusicBrainz"
     },
     "names": {
       "by-default": "Default",
@@ -1452,7 +1455,11 @@
       "album-peak": "Peak of the album",
       "measured": "Measured",
       "album-measured": "Measured album",
-      "compare": "Compare with…"
+      "compare": "Compare with…",
+      "recording": "Recording",
+      "release": "Release",
+      "release-group": "Release group",
+      "brainz-state": "MusicBrainz"
     },
     "drawn": "{} (picture)",
     "filter": "Filter",
@@ -1615,7 +1622,16 @@
       "md5": "✓ the MD5 of the sound agrees",
       "music": "✓ the CRC of the music agrees",
       "pages": "✓ every page whole",
-      "tags": "tags: {}"
+      "tags": "tags: {}",
+      "brainz-agrees": "✓ MusicBrainz: recording and release",
+      "brainz-differs": {
+        "one": "≠ MusicBrainz: {} field differs",
+        "other": "≠ MusicBrainz: {} fields differ"
+      },
+      "brainz-unmatched": "✗ MusicBrainz: the recording is not on the release",
+      "brainz-missing": "✗ MusicBrainz: no such release",
+      "brainz-offline": "MusicBrainz: unreachable",
+      "brainz-asking": "MusicBrainz: asking…"
     },
     "many-checks": {
       "sound": {
@@ -1662,6 +1678,35 @@
       "beside-waiting": "{} · Alt+Y checks it",
       "beside-agrees": "{} ✓ agrees",
       "beside-differs": "{} ✗ differs"
+    },
+    "brainz": {
+      "differs": "MusicBrainz: {} · Ctrl+B takes it",
+      "agree": "MusicBrainz agrees in {} of {} · Ctrl+B takes each its own",
+      "first": "first released {}",
+      "unmatched": "not on this release",
+      "off": "turned off in the options",
+      "asking": "asking…",
+      "missing": "MusicBrainz knows no such release",
+      "offline": "unreachable · Ctrl+R asks again"
+    },
+    "many-brainz": {
+      "agree": {
+        "one": "✓ {} agrees",
+        "other": "✓ {} agree"
+      },
+      "differ": {
+        "one": "≠ {} differs",
+        "other": "≠ {} differ"
+      },
+      "lost": {
+        "one": "✗ {} not found",
+        "other": "✗ {} not found"
+      },
+      "waiting": {
+        "one": "{} waiting",
+        "other": "{} waiting"
+      },
+      "said": "MusicBrainz: {}"
     }
   }
 }

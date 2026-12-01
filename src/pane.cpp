@@ -558,10 +558,11 @@ void Pane::viewed() {
 // tree opened or pinned, a licence, a place of the network and the window "Go to" asked for are
 // told on, and so are a tidying done, a title, a login and a place forgotten asked for, what an
 // item asks for and what goes to the journal (`EntriesLanded`, `CloseAsked`, `FileOpenAsked`,
-// `Filtered`, `OptionAsked`, `SaveAsked`, `CheckAsked`, `ChecksAsked`, `SaveEnded`, `ValuesAsked`,
-// `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `Tidied`, `SearchAsked`,
-// `LoginAsked`, `PlaceForgetAsked`, `ItemAsked`, `Journaled`, `ShelveAsked`, `ClashAsked`,
-// `PlainAsked`, `CoverAsked`, `AlbumSearchAsked`, `RevertAsked`, `ReturnAsked`).
+// `Filtered`, `OptionAsked`, `SaveAsked`, `CheckAsked`, `ChecksAsked`, `ReleasesAsked`,
+// `SaveEnded`, `ValuesAsked`, `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`,
+// `Tidied`, `SearchAsked`, `LoginAsked`, `PlaceForgetAsked`, `ItemAsked`, `Journaled`,
+// `ShelveAsked`, `ClashAsked`, `PlainAsked`, `CoverAsked`, `AlbumSearchAsked`, `RevertAsked`,
+// `ReturnAsked`).
 void Pane::heard() {
     heard_.clear();
 
@@ -578,6 +579,7 @@ void Pane::heard() {
         heard_.push_back(one->on<SaveAsked>([this](SaveAsked& what) { notified(what); }));
         heard_.push_back(one->on<CheckAsked>([this](CheckAsked& what) { notified(what); }));
         heard_.push_back(one->on<ChecksAsked>([this](ChecksAsked& what) { notified(what); }));
+        heard_.push_back(one->on<ReleasesAsked>([this](ReleasesAsked& what) { notified(what); }));
         heard_.push_back(one->on<SaveEnded>([this](SaveEnded& what) { notified(what); }));
         heard_.push_back(one->on<ValuesAsked>([this](ValuesAsked& what) { notified(what); }));
         heard_.push_back(one->on<TreeOpened>([this](TreeOpened& what) { notified(what); }));

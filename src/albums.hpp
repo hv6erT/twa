@@ -18,6 +18,7 @@ struct Released {
     std::string artist{};
     std::optional<std::chrono::seconds> length{};
     std::string recording_id{};
+    std::vector<std::string> isrcs{};
 
     friend bool operator==(const Released&, const Released&) = default;
 };
@@ -31,6 +32,9 @@ struct AlbumRelease {
     std::string artist_id{};
     std::optional<int> year{};
     std::optional<int> first_year{};
+    std::string date{};
+    std::string label{};
+    std::string catalog{};
     std::string country{};
     std::string medium{};
     int discs = 1;

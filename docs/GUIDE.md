@@ -45,6 +45,14 @@ checks the file against them. Loudness shows ReplayGain from the tags and the on
 In Tags, "Other fields" unfold with Enter and change by their keys, even ones twa does not know.
 What was read is kept in checks.json, until the file changes.
 
+A sound tagged with its release in MusicBrainz (as Picard tags it) has a MusicBrainz section: its
+recording, release, release group and album artist, Enter opening the page of each. MusicBrainz is
+asked once for the whole release, and the answer is kept 30 days in musicbrainz.json; Ctrl+R reads
+the card again and asks anew. Each tag MusicBrainz says otherwise (title, artist, album, album
+artist, track and disc, date, label, catalogue number, ISRC) has what it says beside it, and the
+head counts them; Ctrl+B takes what it says as a change that waits, for several marked each its own.
+MusicBrainz turned off in the options is never asked.
+
 ## Folders
 
 | Keys | What |
@@ -56,7 +64,7 @@ What was read is kept in checks.json, until the file changes.
 | Space, Shift+Up, Shift+Down, Ctrl+A | mark |
 | Ctrl+F | the filter: a mask (`*.mkv`) or an expression, Alt+M and Alt+R switch, Alt+C the case |
 | Alt+. | hidden files |
-| Ctrl+R | read the folder again |
+| Ctrl+R | read the folder again (in the card of properties: its entries, and MusicBrainz anew) |
 | Ctrl+N, F2 | a new folder, rename |
 | Shift+Enter | open with a program of your choice, "always" for the extension |
 | Alt+D | the tree of folders |
@@ -175,6 +183,7 @@ Every change works at once and is kept in `settings.json` in twa's folder of set
 | Alt+J, Alt+Z, Ctrl+Z, Ctrl+Y | the queue, the journal, undo, redo |
 | Alt+V, Alt+I, Alt+O, Shift+Enter, Alt+H | preview, properties, open in, open with, history |
 | Alt+Y | check the files whole: checksums, damage, loudness |
+| Ctrl+B | in the card of properties: take what MusicBrainz says |
 | Alt+D, Ctrl+O | the tree, a console |
 | Alt+B, Alt+U, Alt+K, Alt+L | a new library, tidying, a poster, the history of a library |
 | Ctrl+Q | quit |

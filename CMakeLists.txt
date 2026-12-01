@@ -77,6 +77,7 @@ endfunction()
 add_library(twa-core STATIC
   src/about.cpp
   src/arrangement.cpp
+  src/brainz.cpp
   src/browse.cpp
   src/card.cpp
   src/carried.cpp
@@ -130,6 +131,7 @@ add_library(twa-core STATIC
   src/journal.cpp
   src/librarydesk.cpp
   src/layouts.cpp
+  src/lookups.cpp
   src/library.cpp
   src/mainmenu.cpp
   src/skins.cpp

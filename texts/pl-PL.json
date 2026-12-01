@@ -73,7 +73,8 @@
     "card-previous": "Poprzednia karta",
     "options": "Opcje",
     "keys": "Skróty klawiszowe",
-    "properties-check": "Właściwości: sprawdź (czyta całe pliki)"
+    "properties-check": "Właściwości: sprawdź (czyta całe pliki)",
+    "properties-musicbrainz": "Właściwości: weź wartość z MusicBrainz"
   },
   "palette": "Polecenia",
   "filter": {
@@ -1424,7 +1425,8 @@
       "poster": "Plakat",
       "seasons": "Sezony",
       "twins": "Bliźniaki",
-      "loudness": "Głośność"
+      "loudness": "Głośność",
+      "musicbrainz": "MusicBrainz"
     },
     "groups": {
       "container": "Kontener",
@@ -1448,7 +1450,8 @@
       "shared": "{} wspólne",
       "each": "{} każdego z osobna",
       "loudness": "Głośność",
-      "sums": "Sumy"
+      "sums": "Sumy",
+      "musicbrainz": "MusicBrainz"
     },
     "names": {
       "by-default": "Domyślna",
@@ -1485,7 +1488,11 @@
       "album-peak": "Szczyt albumu",
       "measured": "Zmierzona",
       "album-measured": "Zmierzony album",
-      "compare": "Porównaj z…"
+      "compare": "Porównaj z…",
+      "recording": "Nagranie",
+      "release": "Wydanie",
+      "release-group": "Grupa wydań",
+      "brainz-state": "MusicBrainz"
     },
     "drawn": "{} (obraz)",
     "filter": "Filtr",
@@ -1662,7 +1669,17 @@
       "md5": "✓ MD5 dźwięku zgodne",
       "music": "✓ CRC muzyki zgodne",
       "pages": "✓ strony całe",
-      "tags": "tagi: {}"
+      "tags": "tagi: {}",
+      "brainz-agrees": "✓ MusicBrainz: nagranie i wydanie",
+      "brainz-differs": {
+        "one": "≠ MusicBrainz: {} pole inaczej",
+        "few": "≠ MusicBrainz: {} pola inaczej",
+        "many": "≠ MusicBrainz: {} pól inaczej"
+      },
+      "brainz-unmatched": "✗ MusicBrainz: nagrania nie ma na wydaniu",
+      "brainz-missing": "✗ MusicBrainz: nie ma takiego wydania",
+      "brainz-offline": "MusicBrainz: bez sieci",
+      "brainz-asking": "MusicBrainz: pytam…"
     },
     "many-checks": {
       "sound": {
@@ -1714,6 +1731,39 @@
       "beside-waiting": "{} · Alt+Y sprawdzi",
       "beside-agrees": "{} ✓ zgodna",
       "beside-differs": "{} ✗ niezgodna"
+    },
+    "brainz": {
+      "differs": "MusicBrainz: {} · Ctrl+B bierze",
+      "agree": "MusicBrainz zgodny w {} z {} · Ctrl+B bierze każdemu jego",
+      "first": "pierwsze wydanie {}",
+      "unmatched": "nie ma go na tym wydaniu",
+      "off": "wyłączony w Opcjach",
+      "asking": "pytam…",
+      "missing": "MusicBrainz nie zna takiego wydania",
+      "offline": "bez sieci · Ctrl+R pyta ponownie"
+    },
+    "many-brainz": {
+      "agree": {
+        "one": "✓ {} zgodny",
+        "few": "✓ {} zgodne",
+        "many": "✓ {} zgodnych"
+      },
+      "differ": {
+        "one": "≠ {} inny",
+        "few": "≠ {} inne",
+        "many": "≠ {} innych"
+      },
+      "lost": {
+        "one": "✗ {} nieznaleziony",
+        "few": "✗ {} nieznalezione",
+        "many": "✗ {} nieznalezionych"
+      },
+      "waiting": {
+        "one": "{} czeka",
+        "few": "{} czekają",
+        "many": "{} czeka"
+      },
+      "said": "MusicBrainz: {}"
     }
   }
 }

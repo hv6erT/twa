@@ -9,6 +9,7 @@
 #include "tal/fs.hpp"
 #include "tal/meta.hpp"
 
+#include "brainz.hpp"
 #include "checks.hpp"
 #include "item.hpp"
 #include "sources.hpp"
@@ -95,6 +96,7 @@ struct SheetSource {
     std::string compared{};
     bool others_open = false;
     bool album_whole = false;
+    const Brainz* brainz = nullptr;
 };
 
 [[nodiscard]] PropertySheet sheet_of(const SheetSource& source);

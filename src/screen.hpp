@@ -42,6 +42,7 @@
 #include "itemforms.hpp"
 #include "journal.hpp"
 #include "librarydesk.hpp"
+#include "lookups.hpp"
 #include "properties.hpp"
 #include "mainmenu.hpp"
 #include "opening.hpp"
@@ -130,6 +131,8 @@ public:
     [[nodiscard]] Journal& journal() const { return *journal_; }
 
     [[nodiscard]] Checks& checks() const { return *checks_; }
+
+    [[nodiscard]] Releases& releases() const { return *releases_; }
 
     void destined(Operation::Kind kind);
 
@@ -322,6 +325,7 @@ private:
     std::shared_ptr<Operations> operations_ = std::make_shared<Operations>();
     std::shared_ptr<Journal> journal_ = std::make_shared<Journal>();
     std::shared_ptr<Checks> checks_ = std::make_shared<Checks>();
+    std::shared_ptr<Releases> releases_ = std::make_shared<Releases>();
     std::unique_ptr<Chronicle> chronicle_;
     std::unique_ptr<Printer> printer_;
     std::shared_ptr<std::set<std::string>> spared_ = std::make_shared<std::set<std::string>>();
@@ -333,6 +337,7 @@ private:
     std::unique_ptr<LibraryDesk> library_;
     std::unique_ptr<ShareLogins> logins_;
     std::unique_ptr<FileActions> actions_;
+    std::unique_ptr<ReleaseLookups> lookups_;
     tal::Scope works_;
     std::string broken_;
     std::string first_;
