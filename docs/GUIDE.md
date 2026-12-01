@@ -53,6 +53,15 @@ artist, track and disc, date, label, catalogue number, ISRC) has what it says be
 head counts them; Ctrl+B takes what it says as a change that waits, for several marked each its own.
 MusicBrainz turned off in the options is never asked.
 
+Ctrl+E (or "≡ Full report…" under the sections) shows the full report of the entries in the form
+MediaInfo writes it: General, Video, Audio, Text, Image and Menu, each field by MediaInfo's name,
+padded to 41 columns, with its value as MediaInfo writes it, so the text can go where someone asks
+for "mediainfo"; only what twa reads is there. Tab switches to the JSON of `mediainfo
+--Output=JSON`, Shift+Tab to the names in twa's language. Ctrl+F filters the lines (each under the
+heading of its section), Space picks them, Ctrl+C copies those picked or all, Ctrl+S saves the
+report beside the file (its name with .txt or .json after it, mediainfo.txt for several) and asks
+before it writes over one; Esc goes back to the card.
+
 ## Folders
 
 | Keys | What |
@@ -184,6 +193,7 @@ Every change works at once and is kept in `settings.json` in twa's folder of set
 | Alt+V, Alt+I, Alt+O, Shift+Enter, Alt+H | preview, properties, open in, open with, history |
 | Alt+Y | check the files whole: checksums, damage, loudness |
 | Ctrl+B | in the card of properties: take what MusicBrainz says |
+| Ctrl+E | in the card of properties: the full report (MediaInfo, JSON) |
 | Alt+D, Ctrl+O | the tree, a console |
 | Alt+B, Alt+U, Alt+K, Alt+L | a new library, tidying, a poster, the history of a library |
 | Ctrl+Q | quit |

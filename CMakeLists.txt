@@ -144,6 +144,8 @@ add_library(twa-core STATIC
   src/preview.cpp
   src/documents.cpp
   src/queue.cpp
+  src/report.cpp
+  src/reportcard.cpp
   src/screen.cpp
   src/searching.cpp
   src/screenoptions.cpp
@@ -308,6 +310,12 @@ if(TWA_TESTS)
   twa_warned(twa-test)
   # Sounds that ffmpeg made, from the trials of tal, for checking files whole.
   tal_embedded(twa-test twa::sounds "${TWA_TAL}/tal/test/sounds/stereo.flac" "${TWA_TAL}/tal/test/sounds/tone.flac" "${TWA_TAL}/tal/test/sounds/vbr.mp3")
+  # Media that ffmpeg made (the Dolby Vision configuration put in by hand), and what MediaInfo 24.01
+  # says of them, for the full report.
+  tal_embedded(twa-test twa::media test/media/matroska.mkv test/media/mpeg4.mp4 test/media/jpeg.jpg test/media/flac.flac test/media/mpeg_audio.mp3 test/media/dolby_vision.mp4)
+  tal_embedded(twa-test twa::mediainfo test/mediainfo/matroska_text.txt test/mediainfo/matroska_json.json test/mediainfo/mpeg4_text.txt test/mediainfo/mpeg4_json.json
+               test/mediainfo/jpeg_text.txt test/mediainfo/jpeg_json.json test/mediainfo/flac_text.txt test/mediainfo/flac_json.json test/mediainfo/mpeg_audio_text.txt
+               test/mediainfo/mpeg_audio_json.json test/mediainfo/dolby_vision_text.txt test/mediainfo/dolby_vision_json.json)
 endif()
 
 # The fuzzer of the reading of a layout (fuzz/arrangement.cpp), with libFuzzer.

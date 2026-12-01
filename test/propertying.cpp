@@ -33,6 +33,8 @@
 #include "music.hpp"
 #include "photos.hpp"
 #include "properties.hpp"
+#include "report.hpp"
+#include "reportcard.hpp"
 #include "said.hpp"
 #include "screen.hpp"
 #include "sheet.hpp"
@@ -52,7 +54,7 @@
 // album too), the new fields of tags and the other fields by their keys. W4c: what MusicBrainz says
 // of sound tagged with its release, beside the tags, taken by Ctrl+B, one file or several; the
 // release asked for once and kept; MusicBrainz off, a release it does not know, the network
-// unreachable and Ctrl+R asking again.
+// unreachable and Ctrl+R asking again. W5a: the full report, its forms, filter, copy and save.
 
 namespace {
 
@@ -2038,5 +2040,143 @@ TRIAL("Properties: MusicBrainz turned off, nothing asked") {
     shown.settled();
 
     OUGHT(!twa::row_in(shown.card().sheet(), "mb.state") && !twa::row_in(shown.card().sheet(), "mb.recording"));
+}
+
+// Ctrl+E in the card of a FLAC file: its full report in its pane, as MediaInfo writes it; Tab the
+// JSON, Shift+Tab the names of twa; the filter keeps the lines that hold its words, under their
+// headings in the text; Space picks, Ctrl+C copies the lines picked or all; Esc lets go of the
+// picks, then of the filter; Ctrl+S saves beside the file, asking before it writes over one there;
+// Esc goes back to the card. A folder has no report.
+TRIAL("Properties: the full report, its forms, filter, copy and save") {
+    Desk desk;
+    Scene scene{{.screen = {150, 50}}};
+
+    furnished(desk);
+    desk.file("/home/n.flac", std::string{twa::sounds::stereo});
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    twa::Workspace& workspace = shown.screen->workspace();
+
+    shown.folder().point("A");
+    shown.settled();
+    shown.active(2);
+    scene.press(Key{U'e', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(dynamic_cast<PropertiesCard*>(workspace.panes()[1]->card()) != nullptr);
+
+    shown.folder().point("n.flac");
+    shown.settled();
+    shown.active(2);
+    scene.press(Key{U'e', Mods{.ctrl = true}});
+    shown.settled();
+
+    auto* report = dynamic_cast<twa::ReportCard*>(workspace.panes()[1]->card());
+    auto* view = dynamic_cast<twa::ReportView*>(workspace.panes()[1]->view());
+
+    if (report == nullptr || view == nullptr) {
+        OUGHT(false);
+
+        return;
+    }
+
+    const auto texts = [&report] {
+        std::vector<std::string> made;
+
+        for (const twa::ReportLine& line : report->lines()) made.push_back(line.text);
+
+        return made;
+    };
+
+    SAME(report->title(), said::report::title("n.flac"));
+    SAME(report->lines().front().text, std::string{"General"});
+    const std::vector<std::string> first = texts();
+
+    OUGHT(std::find(first.begin(), first.end(), twa::report_line("Format", "FLAC")) != first.end());
+
+    scene.press(Key{Code::tab});
+    scene.wait(0ms);
+
+    OUGHT(report->json());
+    SAME(report->lines().front().text, std::string{"{"});
+
+    scene.press(Key{Code::tab, Mods{.shift = true}});
+    scene.press(Key{Code::tab});
+    scene.press(Key{Code::tab, Mods{.shift = true}});
+    scene.wait(0ms);
+
+    OUGHT(!report->json() && report->own());
+    SAME(report->lines().front().text, said::report::sections::general());
+
+    scene.press(Key{Code::tab, Mods{.shift = true}});
+    shown.screen->filtered();
+    shown.settled();
+    view->field().text = std::string{"BIT rate"};
+    scene.wait(0ms);
+
+    SAME(texts(), (std::vector<std::string>{"General", twa::report_line("Overall bit rate mode", "Variable"), twa::report_line("Overall bit rate", "612 kb/s"), "", "Audio",
+                                            twa::report_line("Bit rate mode", "Variable"), twa::report_line("Bit rate", "480 kb/s")}));
+
+    report->json(true);
+
+    const std::vector<std::string> keys = texts();
+
+    SAME(keys.size(), std::size_t{4});
+    OUGHT(std::all_of(keys.begin(), keys.end(), [](const std::string& line) { return line.find("BitRate") != std::string::npos; }));
+
+    report->json(false);
+    view->table().focus();
+    view->table().current = std::size_t{2};
+    scene.press(Key{U' '});
+    view->table().current = std::size_t{0};
+    scene.press(Key{U' '});
+    scene.press(Key{U'c', Mods{.ctrl = true}});
+    shown.settled();
+
+    SAME(report->picked().size(), std::size_t{1});
+    SAME(desk.clipboard->copied.back(), twa::report_line("Overall bit rate", "612 kb/s"));
+    OUGHT(report->outcome() == twa::ReportCard::Outcome::copied);
+
+    scene.press(Key{Code::escape});
+    scene.press(Key{U'c', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(report->picked().empty() && !report->filter().empty());
+    SAME(desk.clipboard->copied.back(), report->copied());
+    OUGHT(report->copied().starts_with("General\n") && report->copied().ends_with(twa::report_line("Bit rate", "480 kb/s")));
+
+    scene.press(Key{Code::escape});
+    scene.press(Key{U's', Mods{.ctrl = true}});
+    shown.settled();
+
+    const std::string saved = tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/home/n.flac.txt"})));
+
+    OUGHT(report->filter().empty() && report->outcome() == twa::ReportCard::Outcome::saved);
+    OUGHT(saved.starts_with("General\n") && saved.find(twa::report_line("Format", "FLAC") + "\n") != std::string::npos);
+
+    tal::wait(desk.loop, desk.memory->write(Path{"/home/n.flac.txt"}, tal::bytes("old")));
+    scene.press(Key{U's', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(report->outcome() == twa::ReportCard::Outcome::asking);
+    SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/home/n.flac.txt"}))), std::string{"old"});
+    SAME(*view->hint().text, said::report::overwrite("n.flac.txt"));
+
+    scene.press(Key{Code::escape});
+    scene.press(Key{U's', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(report->outcome() == twa::ReportCard::Outcome::asking);
+    SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/home/n.flac.txt"}))), std::string{"old"});
+
+    scene.press(Key{U's', Mods{.ctrl = true}});
+    shown.settled();
+
+    SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/home/n.flac.txt"}))), saved);
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+
+    OUGHT(dynamic_cast<PropertiesCard*>(workspace.panes()[1]->card()) != nullptr);
 }
 

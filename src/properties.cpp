@@ -675,6 +675,16 @@ bool PropertiesCard::brainz_taken(const std::string& key) {
     return true;
 }
 
+// Ctrl+E or "Full report…": asks for the full report of the entries shown (`ReportAsked`); nothing
+// while they are read or when only folders are shown.
+void PropertiesCard::report() {
+    if (reading() || std::none_of(described_.begin(), described_.end(), [](const std::optional<tal::meta::Description>& one) { return one.has_value(); })) return;
+
+    ReportAsked made{*this};
+
+    told(made);
+}
+
 // Ctrl+R: the entries shown read again, and MusicBrainz asked again for their releases.
 void PropertiesCard::refresh() {
     refreshing_ = true;
@@ -1447,6 +1457,9 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card) : View(card
     sections_->heading = false;
     sections_->share(tal::Share{1, 3});
 
+    report_ = std::make_shared<tal::Action>(said::sheet::report());
+    (void)side.children().add<tal::Button>(report_);
+
     tal::Label& keys = side.children().add<tal::Label>(said::sheet::keys());
 
     keys.add_class("hint");
@@ -1483,6 +1496,7 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card) : View(card
         }
     }));
     hooks_.add(table_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { keyed(what); }));
+    hooks_.add(report_->on<tal::Run>([this](tal::Run&) { properties().report(); }));
     hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
 

@@ -580,6 +580,7 @@ void Pane::heard() {
         heard_.push_back(one->on<CheckAsked>([this](CheckAsked& what) { notified(what); }));
         heard_.push_back(one->on<ChecksAsked>([this](ChecksAsked& what) { notified(what); }));
         heard_.push_back(one->on<ReleasesAsked>([this](ReleasesAsked& what) { notified(what); }));
+        heard_.push_back(one->on<ReportAsked>([this](ReportAsked& what) { notified(what); }));
         heard_.push_back(one->on<SaveEnded>([this](SaveEnded& what) { notified(what); }));
         heard_.push_back(one->on<ValuesAsked>([this](ValuesAsked& what) { notified(what); }));
         heard_.push_back(one->on<TreeOpened>([this](TreeOpened& what) { notified(what); }));

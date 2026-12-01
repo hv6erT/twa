@@ -1,0 +1,39 @@
+General
+Complete name                            : flac.flac
+Format                                   : FLAC
+Format/Info                              : Free Lossless Audio Codec
+File size                                : 37.7 KiB
+Duration                                 : 500 ms
+Overall bit rate mode                    : Variable
+Overall bit rate                         : 618 kb/s
+Album                                    : Nokturny
+Album/Performer                          : Fryderyk Chopin
+Part                                     : 1/2
+Track name                               : Nokturn b-moll
+Track name/Position                      : 1/21
+Performer                                : Maria João Pires
+Composer                                 : Fryderyk Chopin
+Label                                    : DG
+Genre                                    : Klasyczna
+Recorded date                            : 1996-03-01
+Writing application                      : Lavf60.16.100
+ISRC                                     : DEF069612345
+CATALOGNUMBER                            : 447 096-2
+
+Audio
+Format                                   : FLAC
+Format/Info                              : Free Lossless Audio Codec
+Duration                                 : 500 ms
+Bit rate mode                            : Variable
+Bit rate                                 : 480 kb/s
+Channel(s)                               : 2 channels
+Channel layout                           : L R
+Sampling rate                            : 44.1 kHz
+Bit depth                                : 16 bits
+Compression mode                         : Lossless
+Replay gain                              : -7.92 dB
+Stream size                              : 29.3 KiB (78%)
+Writing library                          : Lavf60.16.100
+MD5 of the unencoded content             : E5918A5FF68E3C8BFEA5193CFA7486E8
+
+

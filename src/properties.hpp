@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "tal/action.hpp"
 #include "tal/bytes.hpp"
 #include "tal/controls.hpp"
 #include "tal/event.hpp"
@@ -79,6 +80,12 @@ struct CheckAsked : tal::Event {
 
 struct ChecksAsked : tal::Event {
     explicit ChecksAsked(PropertiesCard& from) : card(from) {}
+
+    PropertiesCard& card;
+};
+
+struct ReportAsked : tal::Event {
+    explicit ReportAsked(PropertiesCard& from) : card(from) {}
 
     PropertiesCard& card;
 };
@@ -229,6 +236,8 @@ public:
     [[nodiscard]] bool brainz_taken(const std::string& key);
 
     void refresh();
+
+    void report();
 
 protected:
     void shown(std::optional<tal::fs::Entry> entry) override;
@@ -416,6 +425,7 @@ private:
     std::string first_;
     std::string wrong_;
     std::size_t chosen_ = 0;
+    std::shared_ptr<tal::Action> report_;
     tal::Hooks hooks_;
     tal::Hooks editing_;
 };

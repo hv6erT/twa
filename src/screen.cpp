@@ -403,6 +403,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<SaveEnded>([this](SaveEnded& what) { save_ended(what.card); }));
     hooks_.add(workspace_->on<CheckAsked>([this](CheckAsked& what) { actions_->checking(what.card); }));
     hooks_.add(workspace_->on<ChecksAsked>([this](ChecksAsked& what) { actions_->looked_up(what.card); }));
+    hooks_.add(workspace_->on<ReportAsked>([this](ReportAsked& what) { reported(what.card); }));
     hooks_.add(workspace_->on<ReleasesAsked>([this](ReleasesAsked& what) {
         const std::vector<std::shared_ptr<Source>> music = consulted(true);
         const auto found = std::find_if(music.begin(), music.end(), [](const std::shared_ptr<Source>& one) { return one->id() == "musicbrainz"; });
@@ -637,6 +638,9 @@ void Screen::commanded() {
 
         for (Card* one : workspace_->cards())
             if (auto* card = dynamic_cast<PropertiesCard*>(one); card != nullptr && folder != nullptr && card->source() == folder) card->check();
+    });
+    added("properties-report", [=] { return said::commands::properties_report(); }, [this] {
+        if (PropertiesCard* card = properties_card()) card->report();
     });
     added("properties-musicbrainz", [=] { return said::commands::properties_musicbrainz(); }, [this] {
         Pane* pane = workspace_->active();
@@ -1389,8 +1393,8 @@ void Screen::refused(const tal::Path& file, const std::string& why) {
 }
 
 // Ctrl+F: the line of the filter in the view of the active folder card (not this computer), with
-// the options of the filter used last (`FolderView::filtering`); in a card of media properties,
-// its field of the filter (`PropertiesView::filtering`).
+// the options of the filter used last (`FolderView::filtering`); in a card of media properties or
+// of a full report, its field of the filter (`PropertiesView::filtering`, `ReportView::filtering`).
 void Screen::filtered() {
     Pane* pane = workspace_->active();
 
@@ -1399,6 +1403,13 @@ void Screen::filtered() {
 
         return;
     }
+
+    if (auto* report = pane != nullptr ? dynamic_cast<ReportView*>(pane->view()) : nullptr) {
+        report->filtering();
+
+        return;
+    }
+
     auto* view = pane != nullptr ? dynamic_cast<FolderView*>(pane->view()) : nullptr;
 
     if (view == nullptr || view->folder().computer()) return;
@@ -1439,7 +1450,7 @@ void Screen::refreshed() {
 
     enable("properties", card != nullptr);
 
-    for (const std::string_view id : {"properties-editable", "properties-changed", "properties-filled", "properties-pin", "properties-musicbrainz"}) enable(id, properties_card() != nullptr);
+    for (const std::string_view id : {"properties-editable", "properties-changed", "properties-filled", "properties-pin", "properties-musicbrainz", "properties-report"}) enable(id, properties_card() != nullptr);
 
     enable("library-poster", library_->shelved() || (info_active != nullptr && info_active->item().has_value()) || (album_active != nullptr && album_active->folder().has_value()));
     menu_->check("hidden", options_->listing().hidden);
@@ -1465,6 +1476,23 @@ PropertiesCard* Screen::properties_card() const {
     Pane* pane = workspace_->active();
 
     return pane != nullptr ? dynamic_cast<PropertiesCard*>(pane->card()) : nullptr;
+}
+
+// The full report of the entries `card` shows (`report_of`), in a card of the active pane.
+void Screen::reported(PropertiesCard& card) {
+    std::vector<Report> reports;
+    std::vector<tal::fs::Entry> entries;
+
+    for (std::size_t at = 0; at < card.entries().size() && at < card.described().size(); ++at) {
+        if (!card.described()[at]) continue;
+
+        reports.push_back(report_of(card.entries()[at], *card.described()[at]));
+        entries.push_back(card.entries()[at]);
+    }
+
+    Pane* pane = workspace_->active();
+
+    if (pane != nullptr && !reports.empty()) (void)workspace_->add(std::make_shared<ReportCard>(std::move(reports), std::move(entries), card.files(), clipboard_), *pane);
 }
 
 // Ctrl+C in a card of properties: the rows picked, or else those in sight, copied to the clipboard

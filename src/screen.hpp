@@ -44,6 +44,7 @@
 #include "librarydesk.hpp"
 #include "lookups.hpp"
 #include "properties.hpp"
+#include "reportcard.hpp"
 #include "mainmenu.hpp"
 #include "opening.hpp"
 #include "operations.hpp"
@@ -154,6 +155,8 @@ private:
     void about();
 
     void licenced(Licence which);
+
+    void reported(PropertiesCard& card);
 
     void catalogued();
 

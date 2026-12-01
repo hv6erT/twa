@@ -1,0 +1,18 @@
+{
+"creatingLibrary":{"name":"MediaInfoLib","version":"24.01","url":"https://mediaarea.net/MediaInfo"},
+"media":{"@ref":"jpeg.jpg","track":[{"@type":"General","ImageCount":"1",
+"FileExtension":"jpg",
+"Format":"JPEG",
+"FileSize":"1817",
+"StreamSize":"0",
+"File_Modified_Date":"2026-12-01 18:01:42 UTC",
+"File_Modified_Date_Local":"2026-12-01 18:01:42"},{"@type":"Image","Format":"JPEG",
+"Width":"64",
+"Height":"48",
+"ColorSpace":"YUV",
+"ChromaSubsampling":"4:2:0",
+"BitDepth":"8",
+"Compression_Mode":"Lossy",
+"StreamSize":"1817"}]}
+}
+

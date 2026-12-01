@@ -53,6 +53,15 @@ albumu, utwór i płyta, data, wydawca, numer katalogowy, ISRC), stoi to, co mó
 karty liczy takie tagi. Ctrl+B bierze tę wartość jako zmianę czekającą, przy kilku zaznaczonych
 każdemu jego. MusicBrainz wyłączonego w Opcjach nie pytamy.
 
+Ctrl+E (albo „≡ Pełny raport…” pod spisem sekcji) pokazuje pełny raport pozycji w postaci MediaInfo:
+General, Video, Audio, Text, Image i Menu, każde pole pod nazwą MediaInfo, wyrównaną do 41 znaków, z
+wartością zapisaną tak jak w MediaInfo, więc tekst da się wkleić tam, gdzie ktoś prosi o
+„mediainfo”; są w nim tylko pola, które twa czyta. Tab przełącza na JSON w kształcie `mediainfo
+--Output=JSON`, a Shift+Tab na polskie nazwy. Ctrl+F filtruje wiersze (każdy pod nagłówkiem swojej
+sekcji), spacja je zaznacza, Ctrl+C kopiuje zaznaczone albo wszystkie, Ctrl+S zapisuje raport obok
+pliku (jego nazwa z .txt albo .json na końcu, przy kilku mediainfo.txt) i pyta, zanim zastąpi
+istniejący; Esc wraca do karty.
+
 ## Foldery
 
 | Klawisze | Co |
@@ -183,6 +192,7 @@ gdzie indziej).
 | Alt+V, Alt+I, Alt+O, Shift+Enter, Alt+H | podgląd, właściwości, otwórz w, otwórz za pomocą, historia |
 | Alt+Y | sprawdź pliki w całości: sumy, uszkodzenia, głośność |
 | Ctrl+B | w karcie właściwości: weź wartość z MusicBrainz |
+| Ctrl+E | w karcie właściwości: pełny raport (MediaInfo, JSON) |
 | Alt+D, Ctrl+O | drzewo, konsola |
 | Alt+B, Alt+U, Alt+K, Alt+L | nowa biblioteka, porządkowanie, plakat, historia biblioteki |
 | Ctrl+Q | wyjście |
