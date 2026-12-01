@@ -36,7 +36,8 @@ ROLES = {
     "#3a4150": "keycap", "#ffd27a": "hit", "#0b0d10": "input", "#232832": "switch",
     "#a8925a": "markcut", "#c8b27a": "markcutfocus", "#f0c070": "asking", "#4b505c": "shadeink",
     "#08090b": "shade", "#5f6878": "guess", "#5f6676": "menudim", "#e8a0a6": "close",
-    "#c0444f": "closehot", "#7fc99a": "ok",
+    "#c0444f": "closehot", "#7fc99a": "ok", "#13293a": "changedground", "#14301f": "savedground",
+    "#3a2e10": "editground", "#fff3d6": "edittext",
 }
 
 
@@ -44,7 +45,7 @@ def family(select):
     """The family of the selector `select`: its palette may give its roles colors of their own."""
     if select.startswith(("menu", "top")) or select in ("label.menukey", "dialog.popup"):
         return "menu"
-    if select.startswith(("dialog", "button", "tick", "input", "search")):
+    if select.startswith(("dialog", "button", "tick", "input", "search", "values")):
         return "dialog"
     if select.startswith(("bar", "shortcut")) or select.endswith("label.bar"):
         return "bar"
@@ -140,6 +141,7 @@ PAPIER = {
         "shade": "#c9c4b8", "guess": "#9a9da3", "menudim": "#a3a6ac", "close": "#8a2a2a",
         "closehot": "#b8322e", "on:closehot": "#ffffff", "on:mark": "#ffffff", "on:raised": "#111111",
         "on:ground": "#111111", "on:chip": "#2b2f36", "on:wrong": "#a8481a", "ok": "#2e7d4f",
+        "changedground": "#dbe9f5", "savedground": "#dcefe1", "editground": "#fbeccb", "edittext": "#3d2a00",
     },
 }
 
@@ -264,6 +266,7 @@ def mc_palette(skin, wide):
             "asking": marked[0], "shadeink": text, "shade": "black", "guess": text, "menudim": inactive[0], "close": error[0],
             "closehot": error[1], "on:closehot": error[0], "on:mark": on_cursor, "on:raised": title[0], "on:ground": header[0], "on:chip": label[0],
             "on:wrong": readable([error[0], "brightred", "white"], error[1]), "ok": ok,
+            "changedground": ground, "savedground": ground, "editground": entry[1], "edittext": entry[0],
         },
         "dialog": {
             "lit": focus[1], "on:lit": focus[0], "hover": focus[1], "on:hover": focus[0], "dim": dialog[0], "warn": dialog_warn, "line": dialog[0],

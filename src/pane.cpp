@@ -553,14 +553,14 @@ void Pane::viewed() {
 
 // Hears the cards: a new title is laid out on the strip again, which scrolls to the shown card;
 // entries carried off a card landing, a card asking to be closed, a file asked to be opened, a
-// filter given, an option asked to be changed, a property asked to be changed or copied, a place of
-// a tree opened or pinned, a licence, a place of the network and the window "Go to" asked for are
-// told on, and so are a tidying done, a title, a login and a place forgotten asked for, what an
-// item asks for and what goes to the journal (`EntriesLanded`, `CloseAsked`, `FileOpenAsked`,
-// `Filtered`, `OptionAsked`, `PropertyAsked`, `TreeOpened`, `TreePinned`, `LicenceAsked`,
-// `PlaceAsked`, `GoAsked`, `Tidied`, `SearchAsked`, `LoginAsked`, `PlaceForgetAsked`, `ItemAsked`,
-// `Journaled`, `ShelveAsked`, `ClashAsked`, `PlainAsked`, `CoverAsked`, `AlbumSearchAsked`,
-// `RevertAsked`, `ReturnAsked`).
+// filter given, an option asked to be changed, changes of properties asked to be saved, saved,
+// their values asked for, a place of a tree opened or pinned, a licence, a place of the network and
+// the window "Go to" asked for are told on, and so are a tidying done, a title, a login and a place
+// forgotten asked for, what an item asks for and what goes to the journal (`EntriesLanded`,
+// `CloseAsked`, `FileOpenAsked`, `Filtered`, `OptionAsked`, `SaveAsked`, `SaveEnded`,
+// `ValuesAsked`, `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `Tidied`,
+// `SearchAsked`, `LoginAsked`, `PlaceForgetAsked`, `ItemAsked`, `Journaled`, `ShelveAsked`,
+// `ClashAsked`, `PlainAsked`, `CoverAsked`, `AlbumSearchAsked`, `RevertAsked`, `ReturnAsked`).
 void Pane::heard() {
     heard_.clear();
 
@@ -574,7 +574,9 @@ void Pane::heard() {
         heard_.push_back(one->on<FileOpenAsked>([this](FileOpenAsked& what) { notified(what); }));
         heard_.push_back(one->on<Filtered>([this](Filtered& what) { notified(what); }));
         heard_.push_back(one->on<OptionAsked>([this](OptionAsked& what) { notified(what); }));
-        heard_.push_back(one->on<PropertyAsked>([this](PropertyAsked& what) { notified(what); }));
+        heard_.push_back(one->on<SaveAsked>([this](SaveAsked& what) { notified(what); }));
+        heard_.push_back(one->on<SaveEnded>([this](SaveEnded& what) { notified(what); }));
+        heard_.push_back(one->on<ValuesAsked>([this](ValuesAsked& what) { notified(what); }));
         heard_.push_back(one->on<TreeOpened>([this](TreeOpened& what) { notified(what); }));
         heard_.push_back(one->on<TreePinned>([this](TreePinned& what) { notified(what); }));
         heard_.push_back(one->on<LicenceAsked>([this](LicenceAsked& what) { notified(what); }));

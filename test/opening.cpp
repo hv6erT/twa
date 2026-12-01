@@ -20,6 +20,7 @@
 #include "arrangement.hpp"
 #include "desk.hpp"
 #include "info.hpp"
+#include "properties.hpp"
 #include "preview.hpp"
 #include "said.hpp"
 #include "screen.hpp"
@@ -41,8 +42,8 @@ using tal::Spot;
 using tal::testing::Scene;
 using twa::FolderCard;
 using twa::FolderView;
-using twa::InfoCard;
-using twa::InfoView;
+using twa::PropertiesCard;
+using twa::PropertiesView;
 using twa::Pane;
 using twa::PreviewCard;
 using twa::PreviewView;
@@ -186,35 +187,41 @@ TRIAL("Preview: a text, an image, and notes for the rest") {
     OUGHT(shown(gone) == Showing::trouble);
 }
 
-// Info lists the name, folder, kind, size (not of a folder) and date of an entry, and what follows
-// "nothing" when there is none; its view shows the same lines.
-TRIAL("Info: the properties of an entry") {
+// The card of properties lists the name, folder, kind, size (not of a folder) and date of an entry
+// under the group of the file, and what follows "nothing" when there is none; its view shows the
+// same rows.
+TRIAL("Properties: the properties of an entry") {
     Desk desk;
     Document document;
 
     furnished(desk);
 
     const tal::Port<tal::fs::Files> files{desk.memory};
-    const auto file = std::make_shared<InfoCard>(files, entry_of(desk, "/home/b.txt"));
+    const auto file = std::make_shared<PropertiesCard>(files, entry_of(desk, "/home/b.txt"));
+
+    QUIETED(desk.loop);
+
     const std::vector<std::string> lines = file->lines();
 
     OUGHT(lines.size() >= 5);
-    SAME(lines[0], twa::said::info::names::name() + ": b.txt");
-    SAME(lines[1], twa::said::info::names::where() + ": /home");
-    SAME(lines[2], twa::said::info::names::kind() + ": " + twa::said::info::file());
-    SAME(lines[3], twa::said::info::names::size() + ": " + tal::text::size(23));
-    SAME(file->title(), twa::said::info::title() + ": b.txt");
+    SAME(lines[0], twa::said::sheet::groups::file());
+    SAME(lines[1], twa::said::info::names::name() + ": b.txt");
+    SAME(lines[2], twa::said::info::names::where() + ": /home");
+    SAME(lines[3], twa::said::info::names::kind() + ": " + twa::said::info::file());
+    SAME(lines[4], twa::said::info::names::size() + ": " + tal::text::size(23));
+    SAME(file->title(), twa::said::sheet::title() + ": b.txt");
 
-    InfoView& view = static_cast<InfoView&>(document.children().add(file->viewed()));
+    PropertiesView& view = static_cast<PropertiesView&>(document.children().add(file->viewed()));
 
-    SAME(view.lines(), lines);
+    SAME(view.lines()[1], twa::said::info::names::name() + " | b.txt ✎");
 
-    const auto folder = std::make_shared<InfoCard>(files, entry_of(desk, "/home/A"));
+    const auto folder = std::make_shared<PropertiesCard>(files, entry_of(desk, "/home/A"));
 
-    SAME(folder->lines()[2], twa::said::info::names::kind() + ": " + twa::said::info::folder());
-    OUGHT(folder->lines()[3].rfind(twa::said::info::names::size() + ": ", 0) != 0);
+    QUIETED(desk.loop);
+    SAME(folder->lines()[3], twa::said::info::names::kind() + ": " + twa::said::info::folder());
+    OUGHT(folder->lines()[4].rfind(twa::said::info::names::size() + ": ", 0) != 0);
 
-    SAME(std::make_shared<InfoCard>(files)->lines(), std::vector<std::string>{twa::said::preview::nothing()});
+    SAME(std::make_shared<PropertiesCard>(files)->lines(), std::vector<std::string>{twa::said::preview::nothing()});
 }
 
 // Alt+V with one pane lays out two and shows a preview following the active folder card in the
@@ -223,7 +230,7 @@ TRIAL("Info: the properties of an entry") {
 // used before, the preview waiting there under them; Alt+V and Alt+I show each again there. Their
 // titles point at the pane followed, and mark them as cards of the program. Stopping following
 // keeps what is shown; the layout keeps the links, which come back with it.
-TRIAL("Following: a preview and Info follow the cursor, and come back with the layout") {
+TRIAL("Following: a preview and the properties follow the cursor, and come back with the layout") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
@@ -267,14 +274,14 @@ TRIAL("Following: a preview and Info follow the cursor, and come back with the l
         SAME(space.panes().size(), std::size_t{2});
         SAME(space.cards().size(), std::size_t{3});
 
-        auto& info = dynamic_cast<InfoCard&>(*space.panes()[1]->card());
+        auto& info = dynamic_cast<PropertiesCard&>(*space.panes()[1]->card());
 
-        SAME(info.lines()[0], twa::said::info::names::name() + ": c.empty");
+        SAME(info.lines()[1], twa::said::info::names::name() + ": c.empty");
 
         scene.press(Key{Code::up});
         QUIETED(desk.loop);
 
-        SAME(info.lines()[0], twa::said::info::names::name() + ": b.txt");
+        SAME(info.lines()[1], twa::said::info::names::name() + ": b.txt");
 
         scene.press(Key{U'v', Mods{.alt = true}});
 
@@ -297,7 +304,7 @@ TRIAL("Following: a preview and Info follow the cursor, and come back with the l
         scene.press(Key{Code::down});
         QUIETED(desk.loop);
 
-        SAME(info.lines()[0], twa::said::info::names::name() + ": b.txt");
+        SAME(info.lines()[1], twa::said::info::names::name() + ": b.txt");
         OUGHT(!info.programmed());
         SAME(std::string{preview.entry()->where.name()}, std::string{"c.empty"});
     }
@@ -492,9 +499,10 @@ TRIAL("History: the menu of the folders behind and ahead") {
     SAME(view.behind().size(), std::size_t{2});
 }
 
-// Previews and Info are kept by the layout with their ids, files and links, and read back; a link
-// to a card that is not there is dropped. Ids given out later come after those read.
-TRIAL("Layout: previews and Info read back") {
+// Previews and cards of properties are kept by the layout with their ids, files and links, and read
+// back (one of the Info there was, "info", as a card of properties); a link to a card that is not
+// there is dropped. Ids given out later come after those read.
+TRIAL("Layout: previews and properties read back") {
     Desk desk;
 
     furnished(desk);
@@ -516,7 +524,8 @@ TRIAL("Layout: previews and Info read back") {
     SAME(cards[1]->id(), std::string{"v901"});
     SAME(dynamic_cast<twa::Following&>(*cards[1]).source_id(), std::string{"v900"});
     OUGHT(dynamic_cast<PreviewView&>(*space.panes()[1]->view()).showing() == Showing::text);
-    SAME(dynamic_cast<InfoCard&>(*cards[2]).lines()[0], twa::said::info::names::name() + ": A");
+    SAME(dynamic_cast<PropertiesCard&>(*cards[2]).kind(), std::string{"properties"});
+    SAME(dynamic_cast<PropertiesCard&>(*cards[2]).lines()[1], twa::said::info::names::name() + ": A");
 
     const auto fresh = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"});
 

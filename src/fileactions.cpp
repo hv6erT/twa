@@ -11,107 +11,23 @@
 #include <system_error>
 #include <utility>
 
+#include "tal/clock.hpp"
 #include "tal/meta.hpp"
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "evidence.hpp"
 #include "forms.hpp"
-#include "photos.hpp"
 #include "queue.hpp"
 #include "said.hpp"
 
 namespace twa {
 
-namespace {
-
-// The fields of a photo, which carry as a photo holds them.
-constexpr std::array<Field, 7> photo_fields{Field::taken, Field::caption, Field::keywords, Field::rating, Field::author, Field::copyright, Field::orientation};
-
-// The words of `text` between commas, without the spaces around them, none empty.
-std::vector<std::string> worded(std::string_view text) {
-    std::vector<std::string> made;
-    std::size_t from = 0;
-
-    while (from <= text.size()) {
-        const std::size_t comma = std::min(text.find(',', from), text.size());
-        const std::string word{tal::text::trimmed(text.substr(from, comma - from))};
-
-        if (!word.empty()) made.push_back(word);
-
-        from = comma + 1;
-    }
-
-    return made;
-}
-
-// The fields `what` asks of the photo `one` (a field set to its text, an empty one cleared, the
-// keywords added to its own or put in their place, the rating as a digit, the orientation turned
-// "left" or "right" from its own), or none for text that says no such value.
-std::optional<PhotoMeta> photo_asked(const PropertyAsked& what, const tal::meta::Description& one) {
-    PhotoMeta made;
-    const auto text = [&](PhotoField field, std::optional<std::string>& into) {
-        if (what.text.empty()) made.cleared.push_back(field);
-        else into = what.text;
-    };
-
-    switch (what.field) {
-        case Field::taken: {
-            const std::optional<std::chrono::system_clock::time_point> when = stamped(what.text);
-
-            if (!when) return std::nullopt;
-
-            const std::time_t moment = std::chrono::system_clock::to_time_t(*when);
-            std::tm local{};
-            char iso[32] = {};
-
-#ifdef _WIN32
-            (void)localtime_s(&local, &moment);
-#else
-            (void)localtime_r(&moment, &local);
-#endif
-            (void)std::strftime(iso, sizeof iso, "%Y-%m-%dT%H:%M:%S", &local);
-            made.set.taken = iso;
-            break;
-        }
-        case Field::caption: text(PhotoField::caption, made.set.description); break;
-        case Field::author: text(PhotoField::author, made.set.creator); break;
-        case Field::copyright: text(PhotoField::copyright, made.set.copyright); break;
-        case Field::keywords: {
-            std::vector<std::string> words = what.what == PropertyAsked::What::add ? photo_keywords(one) : std::vector<std::string>{};
-
-            for (std::string& word : worded(what.text))
-                if (std::find(words.begin(), words.end(), word) == words.end()) words.push_back(std::move(word));
-
-            if (words.empty()) made.cleared.push_back(PhotoField::keywords);
-            else made.set.keywords = std::move(words);
-
-            break;
-        }
-        case Field::rating: {
-            if (what.text.size() != 1 || what.text[0] < '0' || what.text[0] > '5') return std::nullopt;
-
-            made.set.rating = what.text[0] - '0';
-            break;
-        }
-        case Field::orientation: {
-            if (what.text != "left" && what.text != "right") return std::nullopt;
-
-            made.set.orientation = turned(one.photo ? one.photo->orientation : std::uint8_t{1}, what.text == "right");
-            break;
-        }
-        default: return std::nullopt;
-    }
-
-    return made;
-}
-
-}
-
 // The commands on files of the screen: the entries chosen in the active card trashed, erased,
-// renamed or a folder made, the properties of an Info card set or carried, the journal and the
-// queue shown, the questions of the operations of `operations` asked, what went to the clipboard
-// (through `clipboard`) and what is pasted from it, the line under the panes (`summary`) saying
-// how the queue goes; the changes noted in `journal`, as the options `options` say.
+// renamed or a folder made, the changes of a card of properties carried and saved, the journal and
+// the queue shown, the questions of the operations of `operations` asked, what went to the
+// clipboard (through `clipboard`) and what is pasted from it, the line under the panes (`summary`)
+// saying how the queue goes; the changes noted in `journal`, as the options `options` say.
 FileActions::FileActions(Workspace& workspace, std::shared_ptr<Operations> operations, std::shared_ptr<Journal> journal, std::shared_ptr<Options> options, tal::Port<tal::Clipboard> clipboard,
                          tal::Label& summary)
     : ScreenPart(workspace), operations_(std::move(operations)), journal_(std::move(journal)), options_(std::move(options)), clipboard_(std::move(clipboard)), summary_(summary) {}
@@ -302,347 +218,92 @@ tal::Task<std::string> FileActions::renaming(tal::Port<tal::fs::Files> files, st
     co_return std::string{};
 }
 
-// A property asked of the Info card in the active pane (`what`): the name, the day of the last
-// change or the rights given in its row set (a name taken, or one the disk refuses, goes back to
-// the card, `InfoCard::refused`), an attribute turned on for every entry shown, or off when every
-// one has it; or the properties picked (the one asked, without any) copied to the clipboard as
-// text: a value alone, or several as "name: value" lines.
-void FileActions::propertied(const PropertyAsked& what) {
-    Pane* pane = workspace_.active();
-    auto* info = pane != nullptr ? dynamic_cast<InfoCard*>(pane->card()) : nullptr;
-
-    if (info == nullptr || info->entries().empty()) return;
-
-    const std::vector<tal::fs::Entry> entries = info->entries();
-    const tal::Port<tal::fs::Files> files = info->files();
-    const std::weak_ptr<InfoCard> held = std::static_pointer_cast<InfoCard>(info->shared_from_this());
-
-    if (what.what == PropertyAsked::What::copy) {
-        std::vector<Property> chosen;
-
-        for (const Property& one : info->properties())
-            if (info->picked().contains(one.field) || (info->picked().empty() && one.field == what.field)) chosen.push_back(one);
-
-        std::string text;
-
-        for (const Property& one : chosen) text += (text.empty() ? "" : "\n") + (chosen.size() == 1 ? one.value : one.label + ": " + one.value);
-
-        if (text.empty()) return;
-
-        works_.run([](tal::Port<tal::Clipboard> board, std::string text_copied) -> tal::Task<void> {
-            tal::Task<bool> copying = board->copy(std::move(text_copied));
-
-            (void)co_await std::move(copying);
-        }(clipboard_, std::move(text)));
-
-        return;
-    }
-
-    switch (what.field) {
-        case Field::name: {
-            if (entries.size() != 1 || what.what != PropertyAsked::What::set) return;
-
-            FolderCard* source = info->source();
-            const std::weak_ptr<Card> seen = source != nullptr ? source->weak_from_this() : std::weak_ptr<Card>{};
-
-            works_.run([](FileActions& actions, tal::Port<tal::fs::Files> port, std::weak_ptr<Card> card, tal::Path was, std::string name, std::weak_ptr<InfoCard> asked) -> tal::Task<void> {
-                const tal::Path to = was.parent() / name;
-                tal::Task<std::string> naming = actions.renaming(std::move(port), std::move(card), was, to);
-                const std::string trouble = co_await std::move(naming);
-                const std::shared_ptr<InfoCard> shown = asked.lock();
-
-                if (shown == nullptr) co_return;
-
-                if (!trouble.empty()) shown->refused(Field::name, name, trouble);
-                else if (shown->source() == nullptr) shown->look(to);
-            }(*this, files, seen, entries.front().where, what.text, held));
-
-            return;
-        }
-        case Field::modified: {
-            const std::optional<std::chrono::system_clock::time_point> when = stamped(what.text);
-
-            if (what.what != PropertyAsked::What::set || !when) return;
-
-            std::vector<std::pair<tal::Path, Alteration>> changes;
-
-            for (const tal::fs::Entry& one : entries) changes.emplace_back(one.where, Alteration{std::nullopt, *when, std::nullopt});
-
-            works_.run(altered(held, files, std::move(changes)));
-
-            return;
-        }
-        case Field::rights: {
-            unsigned given = 0;
-            const auto [end, fault] = std::from_chars(what.text.data(), what.text.data() + what.text.size(), given, 8);
-
-            if (what.what != PropertyAsked::What::set || fault != std::errc{} || end != what.text.data() + what.text.size() || given > 0777U) return;
-
-            std::vector<std::pair<tal::Path, Alteration>> changes;
-
-            for (const tal::fs::Entry& one : entries)
-                changes.emplace_back(one.where, Alteration{std::nullopt, std::nullopt, static_cast<std::uint16_t>((one.rights.value_or(0) & ~0777U) | given)});
-
-            works_.run(altered(held, files, std::move(changes)));
-
-            return;
-        }
-        case Field::readonly:
-        case Field::hidden:
-        case Field::system: {
-            if (what.what != PropertyAsked::What::toggle) return;
-
-            const auto flag = [&what](tal::fs::Attributes& one) -> bool& { return what.field == Field::readonly ? one.readonly : what.field == Field::hidden ? one.hidden : one.system; };
-            const bool every = std::all_of(entries.begin(), entries.end(), [&flag](tal::fs::Entry one) { return flag(one.attributes); });
-            std::vector<std::pair<tal::Path, Alteration>> changes;
-
-            for (const tal::fs::Entry& one : entries) {
-                tal::fs::Attributes made = one.attributes;
-
-                flag(made) = !every;
-                changes.emplace_back(one.where, Alteration{made, std::nullopt, std::nullopt});
-            }
-
-            works_.run(altered(held, files, std::move(changes)));
-
-            return;
-        }
-        case Field::taken:
-        case Field::caption:
-        case Field::keywords:
-        case Field::rating:
-        case Field::author:
-        case Field::copyright:
-        case Field::orientation: {
-            const std::vector<std::optional<tal::meta::Description>>& described = info->described();
-            std::vector<std::pair<tal::Path, Alteration>> changes;
-
-            for (std::size_t at = 0; at < entries.size() && at < described.size(); ++at) {
-                if (!described[at] || !described[at]->photo) continue;
-
-                const std::optional<PhotoMeta> meta = photo_asked(what, *described[at]);
-
-                if (meta) changes.emplace_back(entries[at].where, Alteration{std::nullopt, std::nullopt, std::nullopt, *meta});
-            }
-
-            if (!changes.empty()) works_.run(altered(held, files, std::move(changes)));
-
-            return;
-        }
-        default: return;
-    }
-}
-
-// Alt+P, in an Info card following a folder card or in that folder card: the properties picked in
-// the Info that change (the last change, the attributes, the rights, the fields of a photo)
-// carried from the entry under the cursor of the folder card onto the others marked there
-// (`carrying`). With nothing picked, or nothing to take them, a window that says how it goes.
+// Alt+P, in a card of properties following a folder card or in that folder card: the rows picked
+// in the card that change carried from the entry under the cursor of the folder card onto the
+// others marked there, as changes that wait (`PropertiesCard::carry`). With nothing picked, or
+// nothing to take them, a window that says how it goes.
 void FileActions::carried_over() {
     Pane* pane = workspace_.active();
-    auto* info = pane != nullptr ? dynamic_cast<InfoCard*>(pane->card()) : nullptr;
+    auto* card = pane != nullptr ? dynamic_cast<PropertiesCard*>(pane->card()) : nullptr;
 
-    if (const FolderCard* card = folder_card(); info == nullptr && card != nullptr)
+    if (const FolderCard* folder = folder_card(); card == nullptr && folder != nullptr)
         for (Card* one : workspace_.cards())
-            if (auto* following = dynamic_cast<InfoCard*>(one); following != nullptr && following->source() == card) info = following;
+            if (auto* following = dynamic_cast<PropertiesCard*>(one); following != nullptr && following->source() == folder) card = following;
 
-    FolderCard* source = info != nullptr ? info->source() : nullptr;
-    const std::optional<tal::fs::Entry> from = source != nullptr ? source->current() : std::nullopt;
-    std::vector<tal::fs::Entry> onto;
-
-    if (source != nullptr && from)
-        for (tal::fs::Entry& one : source->marked())
-            if (!one.where.same(from->where)) onto.push_back(std::move(one));
-
-    std::vector<Field> fields;
-
-    if (info != nullptr && from) {
-        for (const Field one : {Field::modified, Field::readonly, Field::hidden, Field::system, Field::rights})
-            if (info->picked().contains(one) && (one != Field::rights || from->rights) && (one == Field::rights || one == Field::modified || !from->rights)) fields.push_back(one);
-
-        for (const Field one : photo_fields)
-            if (info->picked().contains(one)) fields.push_back(one);
-    }
-
-    if (fields.empty() || onto.empty()) {
-        carried_none();
-
-        return;
-    }
-
-    const std::size_t number = workspace_.pane_of(*source) != nullptr ? workspace_.pane_of(*source)->number() : 0;
-
-    works_.run(carrying(std::static_pointer_cast<InfoCard>(info->shared_from_this()), info->files(), *from, std::move(onto), std::move(fields), number));
-}
-
-// The window that says how carrying goes, when there is nothing to carry or nothing to take it.
-void FileActions::carried_none() {
-    auto ok = std::make_shared<tal::Action>("OK");
-
-    (void)shown(std::make_shared<tal::Message>(said::info::title(), said::forms::carry_none(), std::vector<std::shared_ptr<tal::Action>>{ok}));
-}
-
-// Carries `fields` of `from` onto the entries `onto`, marked in the pane numbered `pane`, after a
-// window that says what goes where, Carry and Cancel; one change in the journal. The fields of a
-// photo are read from `from` first and carried only when it is a photo: each as it holds it, one
-// it lacks cleared on the others.
-tal::Task<void> FileActions::carrying(std::weak_ptr<InfoCard> info, tal::Port<tal::fs::Files> files, tal::fs::Entry from, std::vector<tal::fs::Entry> onto, std::vector<Field> fields, std::size_t pane) {
-    const auto photographic = [](Field one) { return std::find(photo_fields.begin(), photo_fields.end(), one) != photo_fields.end(); };
-    std::optional<tal::meta::Description> model;
-
-    if (std::any_of(fields.begin(), fields.end(), photographic)) {
-        try {
-            tal::Task<tal::meta::Description> reading = tal::meta::described(from.where, files);
-
-            model = co_await std::move(reading);
-        } catch (const tal::Trouble&) {
-        }
-    }
-
-    if (!model || !model->photo) fields.erase(std::remove_if(fields.begin(), fields.end(), photographic), fields.end());
-
-    if (fields.empty()) {
-        carried_none();
-
-        co_return;
-    }
-
-    const auto has = [&fields](Field one) { return std::find(fields.begin(), fields.end(), one) != fields.end(); };
-    std::string text = said::forms::carry_said(onto.size(), std::to_string(onto.size()), std::to_string(pane)) + "\n";
-
-    for (const Property& one : properties_of({from}, {model}, model ? 1 : 0))
-        if (has(one.field)) text += "\n• " + one.label + ": " + one.value;
-
-    std::optional<PhotoMeta> photo;
-
-    if (model && model->photo) {
-        PhotoMeta made;
-        const auto text_of = [&](Field field, PhotoField which, std::optional<std::string>& into) {
-            if (!has(field)) return;
-
-            if (const std::optional<std::string> held = photo_text(*model, which)) into = *held;
-            else made.cleared.push_back(which);
-        };
-
-        text_of(Field::taken, PhotoField::taken, made.set.taken);
-        text_of(Field::caption, PhotoField::caption, made.set.description);
-        text_of(Field::author, PhotoField::author, made.set.creator);
-        text_of(Field::copyright, PhotoField::copyright, made.set.copyright);
-
-        if (has(Field::keywords)) {
-            if (std::vector<std::string> words = photo_keywords(*model); !words.empty()) made.set.keywords = std::move(words);
-            else made.cleared.push_back(PhotoField::keywords);
-        }
-
-        if (has(Field::rating)) {
-            if (const std::optional<std::int64_t> rating = photo_rating(*model)) made.set.rating = *rating;
-            else made.cleared.push_back(PhotoField::rating);
-        }
-
-        if (has(Field::orientation)) made.set.orientation = model->photo->orientation;
-
-        if (made.set != tal::meta::Edit{} || !made.cleared.empty()) photo = std::move(made);
-    }
-
-    auto carry = std::make_shared<tal::Action>(said::forms::carry());
-    auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
-    auto asking = std::make_shared<tal::Message>(said::forms::carry_title(shown_name(from.where)), text, std::vector<std::shared_ptr<tal::Action>>{carry, cancel});
-
-    hooks_.add(carry->on<tal::Run>([this, info, files, from, onto, fields, photo](tal::Run&) {
-        std::vector<std::pair<tal::Path, Alteration>> changes;
-        const auto chosen = [&fields](Field one) { return std::find(fields.begin(), fields.end(), one) != fields.end(); };
-
-        for (const tal::fs::Entry& one : onto) {
-            Alteration made;
-            tal::fs::Attributes attributes = one.attributes;
-
-            if (chosen(Field::modified)) made.modified = from.modified;
-
-            if (chosen(Field::rights)) made.rights = from.rights;
-
-            if (chosen(Field::readonly)) attributes.readonly = from.attributes.readonly;
-
-            if (chosen(Field::hidden)) attributes.hidden = from.attributes.hidden;
-
-            if (chosen(Field::system)) attributes.system = from.attributes.system;
-
-            if (chosen(Field::readonly) || chosen(Field::hidden) || chosen(Field::system)) made.attributes = attributes;
-
-            made.photo = photo;
-            changes.emplace_back(one.where, made);
-        }
-
-        works_.run(altered(info, files, std::move(changes)));
-    }));
-
-    (void)shown(asking);
-}
-
-// Changes the properties of every entry of `changes` through `files` as its alteration says (the
-// fields of a photo written into it first, and left out for an entry that is no photo), the ones it
-// had noted first (for a photo also its last change, which writing moves), so that the change goes
-// to the journal and can be undone; an entry left with nothing to change is passed over, one that
-// cannot be changed is said afterwards, the rest still changed. The Info card `info`, while it
-// lives, looks its entries up again.
-tal::Task<void> FileActions::altered(std::weak_ptr<InfoCard> info, tal::Port<tal::fs::Files> files, std::vector<std::pair<tal::Path, Alteration>> changes) {
-    std::vector<Operation::Trace> traces;
-    std::vector<std::string> troubles;
-
-    for (auto& [where, after] : changes) {
-        try {
-            tal::Task<tal::fs::Entry> looking = files->look(where);
-            const tal::fs::Entry before = co_await std::move(looking);
-            Alteration was;
-            std::optional<tal::meta::Description> held;
-
-            if (after.photo) {
-                tal::Task<tal::meta::Description> reading = tal::meta::described(where, files);
-
-                held = co_await std::move(reading);
-
-                if (!held->photo) after.photo.reset();
-            }
-
-            if (!after.photo && !changes_entry(after)) continue;
-
-            if (after.attributes) was.attributes = before.attributes;
-
-            if (after.modified) was.modified = before.modified;
-
-            if (after.rights) was.rights = before.rights;
-
-            if (after.photo) {
-                tal::Task<void> writing = photo_written(where, *after.photo, files);
-
-                was.photo = photo_before(*held, *after.photo);
-                was.modified = before.modified;
-                co_await std::move(writing);
-            }
-
-            if (changes_entry(after)) {
-                tal::Task<void> changing = files->change(where, changing_of(after));
-
-                co_await std::move(changing);
-            }
-
-            traces.push_back(Operation::Trace{Operation::Deed::altered, where, {}, {}, was, after});
-        } catch (const tal::Trouble& why) {
-            troubles.push_back(said::forms::alter_failed(shown_name(where), why.what()));
-        }
-    }
-
-    if (!traces.empty()) journal_->noted(Journal::Act::alter, std::move(traces));
-
-    if (const std::shared_ptr<InfoCard> card = info.lock()) card->relook();
-
-    if (troubles.empty()) co_return;
-
-    std::string text;
-
-    for (const std::string& one : troubles) text += (text.empty() ? "" : "\n") + one;
+    if (card != nullptr && card->carry()) return;
 
     auto ok = std::make_shared<tal::Action>("OK");
 
-    (void)shown(std::make_shared<tal::Message>(said::info::title(), text, std::vector<std::shared_ptr<tal::Action>>{ok}));
+    (void)shown(std::make_shared<tal::Message>(said::sheet::title(), said::forms::carry_none(), std::vector<std::shared_ptr<tal::Action>>{ok}));
+}
+
+// A card of properties asks to save `changes` (`SaveAsked`): planned (`planned`) and done as one
+// operation of the queue (`saved`).
+void FileActions::saving(PropertiesCard& card, std::vector<Change> changes) {
+    works_.run(saved(std::static_pointer_cast<PropertiesCard>(card.shared_from_this()), card.files(), std::move(changes), card.targets(), card.item()));
+}
+
+// Saves `changes` of the entries `targets` (and of `item`) through `files`: their plan
+// (`planned`, which may refuse), then an operation of the queue that alters them step by step, the
+// first step that fails ending it; the journal notes what it did as one record. The folder card
+// the card `card` follows keeps its cursor on the entry under it renamed. The card, while it
+// lives, hears which changes were written and why the rest were not (`PropertiesCard::saved_as`).
+tal::Task<void> FileActions::saved(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<Change> changes, std::vector<Edited> targets, std::optional<Item> item) {
+    Plan plan;
+    std::string why;
+
+    try {
+        tal::Task<Plan> planning = planned(files, changes, std::move(targets), std::move(item), this_year(tal::Port<tal::Clock>{}));
+
+        plan = co_await std::move(planning);
+    } catch (const tal::Trouble& trouble) {
+        why = trouble.what();
+    }
+
+    std::vector<std::size_t> done;
+
+    if (why.empty() && !plan.steps.empty()) {
+        std::vector<tal::Path> seen;
+
+        for (const Operation::Trace& step : plan.steps)
+            if (std::none_of(seen.begin(), seen.end(), [&step](const tal::Path& one) { return one.same(step.from); })) seen.push_back(step.from);
+
+        const std::string label = seen.size() == 1 ? std::string{seen.front().name()} : said::sheet::entries(seen.size(), std::to_string(seen.size()));
+
+        const std::shared_ptr<Operation> made = operations_->replay(Operation::Kind::alter, files, plan.steps, label);
+        tal::Pending<void> ended;
+        const tal::Hook heard = operations_->on<tal::Changes>([made, ended](tal::Changes&) mutable {
+            if (made->finished() && !ended.settled()) ended.settle();
+        });
+
+        if (!made->finished()) co_await ended.task();
+
+        std::vector<bool> stepped(plan.steps.size(), false);
+
+        for (const std::size_t one : made->replayed()) stepped[one] = true;
+
+        for (std::size_t change = 0; change < changes.size(); ++change) {
+            bool whole = true;
+
+            for (std::size_t step = 0; step < plan.steps.size(); ++step)
+                if (!stepped[step] && std::find(plan.by[step].begin(), plan.by[step].end(), change) != plan.by[step].end()) whole = false;
+
+            if (whole) done.push_back(change);
+        }
+
+        if (made->stage() != Stage::done) why = made->troubles().empty() ? said::operations::failed() : made->troubles().back();
+
+        const std::shared_ptr<PropertiesCard> held = card.lock();
+        FolderCard* folder = held != nullptr ? held->source() : nullptr;
+        const std::optional<tal::fs::Entry> current = folder != nullptr ? folder->current() : std::nullopt;
+
+        for (const std::size_t one : made->replayed())
+            if (const Operation::Trace& step = plan.steps[one]; current && step.deed == Operation::Deed::moved && step.from.same(current->where)) folder->refresh(std::string{step.to.name()});
+    } else if (why.empty()) {
+        for (std::size_t change = 0; change < changes.size(); ++change) done.push_back(change);
+    }
+
+    if (const std::shared_ptr<PropertiesCard> held = card.lock()) held->saved_as(std::move(done), changes.size(), std::move(why));
 }
 
 // Alt+Z: the card of the journal of changes, shown in its pane, which becomes active; a new card in

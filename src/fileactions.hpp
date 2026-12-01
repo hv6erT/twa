@@ -15,7 +15,8 @@
 #include "tal/task.hpp"
 
 #include "forms.hpp"
-#include "info.hpp"
+#include "edits.hpp"
+#include "properties.hpp"
 #include "journal.hpp"
 #include "operations.hpp"
 #include "options.hpp"
@@ -36,9 +37,9 @@ public:
 
     void created();
 
-    void propertied(const PropertyAsked& what);
-
     void carried_over();
+
+    void saving(PropertiesCard& card, std::vector<Change> changes);
 
     void journaled();
 
@@ -59,18 +60,13 @@ public:
 private:
     void forgetting(const std::optional<Place>& place);
 
-    void carried_none();
-
     void arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
 
     [[nodiscard]] tal::Task<void> named(std::weak_ptr<NameForm> form, tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to);
 
     [[nodiscard]] tal::Task<std::string> renaming(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to);
 
-    [[nodiscard]] tal::Task<void> carrying(std::weak_ptr<InfoCard> info, tal::Port<tal::fs::Files> files, tal::fs::Entry from, std::vector<tal::fs::Entry> onto, std::vector<Field> fields,
-                                           std::size_t pane);
-
-    [[nodiscard]] tal::Task<void> altered(std::weak_ptr<InfoCard> info, tal::Port<tal::fs::Files> files, std::vector<std::pair<tal::Path, Alteration>> changes);
+    [[nodiscard]] tal::Task<void> saved(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<Change> changes, std::vector<Edited> targets, std::optional<Item> item);
 
     [[nodiscard]] tal::Task<void> pasting(tal::Port<tal::fs::Files> files, tal::Path to);
 

@@ -655,14 +655,15 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 
 // Listens to `pane`: what is dropped on it, its strip picking, closing, asking for, lifting and
 // landing cards and asking for the menu of one (told on as `CardMenuAsked`), entries carried from
-// it landing, files asked to be opened, filters given, options and properties asked to be changed,
-// places of a tree opened and pinned, licences and places of the network and the window "Go to"
-// asked for, and "Open a card" (told on as `FileOpenAsked`, `Filtered`, `OptionAsked`,
-// `PropertyAsked`, `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `CardAsked`
-// and `OpenAsked` of the workspace), and tidyings done, titles, logins and places forgotten asked
-// for, what items ask for and what goes to the journal (`Tidied`, `SearchAsked`, `LoginAsked`,
-// `PlaceForgetAsked`, `ItemAsked`, `Journaled`, `ShelveAsked`, `ClashAsked`, `PlainAsked`,
-// `CoverAsked`, `AlbumSearchAsked`, `RevertAsked`, `ReturnAsked`).
+// it landing, files asked to be opened, filters given, options asked to be changed, changes of
+// properties asked to be saved and saved, their values asked for, places of a tree opened and
+// pinned, licences and places of the network and the window "Go to" asked for, and "Open a card"
+// (told on as `FileOpenAsked`, `Filtered`, `OptionAsked`, `SaveAsked`, `SaveEnded`, `ValuesAsked`,
+// `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `CardAsked` and `OpenAsked`
+// of the workspace), and tidyings done, titles, logins and places forgotten asked for, what items
+// ask for and what goes to the journal (`Tidied`, `SearchAsked`, `LoginAsked`, `PlaceForgetAsked`,
+// `ItemAsked`, `Journaled`, `ShelveAsked`, `ClashAsked`, `PlainAsked`, `CoverAsked`,
+// `AlbumSearchAsked`, `RevertAsked`, `ReturnAsked`).
 void Workspace::heard(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -692,8 +693,18 @@ void Workspace::heard(Pane& pane) {
 
         notified(told_on);
     }));
-    hooks.add(pane.on<PropertyAsked>([this](PropertyAsked& what) {
-        PropertyAsked told_on{what.what, what.field, what.text};
+    hooks.add(pane.on<SaveAsked>([this](SaveAsked& what) {
+        SaveAsked told_on{what.card, what.changes};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<SaveEnded>([this](SaveEnded& what) {
+        SaveEnded told_on{what.card, what.done};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<ValuesAsked>([this](ValuesAsked& what) {
+        ValuesAsked told_on{what.card, what.key};
 
         notified(told_on);
     }));

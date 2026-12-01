@@ -37,9 +37,10 @@ const tal::json::Value* member(const tal::json::Value& one, std::string_view nam
 
 }
 
-// A card out of its record in a layout, by its kind (the card of the options showing `options`). A
-// record that is not an object, or of a kind twa does not know, throws `Trouble` of kind
-// `malformed`, as the card's own reading does.
+// A card out of its record in a layout, by its kind (the card of the options showing `options`; the
+// Info there was, "info", as the card of properties that took its place). A record that is not an
+// object, or of a kind twa does not know, throws `Trouble` of kind `malformed`, as the card's own
+// reading does.
 std::shared_ptr<Card> card_of(const tal::json::Value& record, tal::Port<tal::fs::Files> files, const std::shared_ptr<Options>& options) {
     if (record.kind() != tal::json::Kind::object) throw tal::Trouble{tal::Kind::malformed, "The layout: a card that is not an object."};
 
@@ -51,9 +52,7 @@ std::shared_ptr<Card> card_of(const tal::json::Value& record, tal::Port<tal::fs:
 
     if (kind->string() == "preview") return PreviewCard::restored(std::move(files), record);
 
-    if (kind->string() == "info") return InfoCard::restored(std::move(files), record);
-
-    if (kind->string() == "properties") return PropertiesCard::restored(std::move(files), record);
+    if (kind->string() == "properties" || kind->string() == "info") return PropertiesCard::restored(std::move(files), record);
 
     if (kind->string() == "album") return AlbumCard::restored(std::move(files), record);
 

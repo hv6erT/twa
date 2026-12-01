@@ -34,8 +34,7 @@
     "filter": "Filter",
     "hidden": "Hidden files",
     "preview": "Preview",
-    "info": "Properties",
-    "properties": "Media properties",
+    "properties": "Properties",
     "properties-editable": "Properties: only editable",
     "properties-changed": "Properties: only changed",
     "properties-filled": "Properties: without empty",
@@ -544,7 +543,8 @@
     "stage": "Stage",
     "what": "Operation",
     "progress": "Progress",
-    "keys": "Del stops · Enter shows the question"
+    "keys": "Del stops · Enter shows the question",
+    "alter": "Properties: {}"
   },
   "clipboard": {
     "copied": "Clipboard: {} (copy)",
@@ -591,7 +591,10 @@
     "alter-named": "Properties: {}",
     "place": "Forgot the place {}",
     "rewrite": "Written anew: {}",
-    "shelve": {"one": "Carried into the library: {} film", "other": "Carried into the library: {} films"},
+    "shelve": {
+      "one": "Carried into the library: {} film",
+      "other": "Carried into the library: {} films"
+    },
     "shelve-named": "Carried into the library: {}"
   },
   "console": {
@@ -625,7 +628,8 @@
       "trash": "Cannot move to the trash",
       "erase": "Cannot delete",
       "undo": "Cannot undo",
-      "redo": "Cannot redo"
+      "redo": "Cannot redo",
+      "alter": "The properties cannot be changed"
     },
     "trashless": "No trash",
     "trashless-said": "This medium has no trash; deleting cannot be undone.",
@@ -728,7 +732,21 @@
     },
     "carry": "Carry",
     "carry-none": "Mark properties with Space in Properties that follow a pane, and the entries to take them in that pane.",
-    "alter-failed": "Cannot change {}: {}"
+    "alter-failed": "Cannot change {}: {}",
+    "unsaved": {
+      "title": "Changes wait to be saved",
+      "save": "Save",
+      "discard": "Discard",
+      "stay": "Stay",
+      "closing": {
+        "one": "{} change in {} waits to be saved.",
+        "other": "{} changes in {} wait to be saved."
+      },
+      "quitting": {
+        "one": "{} change of properties waits to be saved.",
+        "other": "{} changes of properties wait to be saved."
+      }
+    }
   },
   "zones": {
     "entries": "copy or move here"
@@ -1331,7 +1349,7 @@
     "keys-none": "Enter in a field searches · Alt+R types it · Ctrl+F kind · Esc closes"
   },
   "sheet": {
-    "title": "Media properties",
+    "title": "Properties",
     "reading": "Reading…",
     "nothing": "Nothing fits the filter. Esc clears it.",
     "shown": "showing {} of {}",
@@ -1356,7 +1374,16 @@
       "attachments": "Attachments",
       "nfo": "Description (NFO)",
       "identity": "Identity",
-      "file": "File"
+      "file": "File",
+      "tags": "Tags",
+      "sound": "Sound",
+      "covers": "Covers",
+      "photo": "Photo",
+      "document": "Document",
+      "files": "Files",
+      "poster": "Poster",
+      "seasons": "Seasons",
+      "twins": "Twins"
     },
     "groups": {
       "container": "Container",
@@ -1364,7 +1391,21 @@
       "attachments": "Attachments · {}",
       "nfo": "Description · {}",
       "numbers": "Numbers at the sources",
-      "file": "File on the disk"
+      "file": "File",
+      "dates": "Dates",
+      "rights": "Rights",
+      "attributes": "Attributes",
+      "tags": "Tags",
+      "sound": "Sound",
+      "covers": "Covers · {}",
+      "photo": "Photo",
+      "document": "Document",
+      "files": "Files · {}",
+      "poster": "Poster",
+      "seasons": "Seasons",
+      "twins": "Twins",
+      "shared": "{} shared",
+      "each": "{} of each one"
     },
     "names": {
       "by-default": "Default",
@@ -1380,14 +1421,18 @@
       "format": "Format",
       "id": "Identifier",
       "mastering": "Mastering display",
-      "light": "MaxCLL / MaxFALL"
+      "light": "MaxCLL / MaxFALL",
+      "album-artist": "Album artist",
+      "track": "Track",
+      "disc": "Disc",
+      "date": "Date"
     },
     "drawn": "{} (picture)",
     "filter": "Filter",
     "filter-hint": "name or value: hdr, pl, 5.1…",
     "folded": "Folded, no hits: {}",
     "folded-group": "{} (0 of {})",
-    "keys": "↑↓ row · Tab sections · Ctrl+F filter · Ctrl+C copies the rows in sight · Esc clears the filter, then goes back to the list",
+    "keys": "↑↓ row · Tab sections · Enter/F2 changes · Space picks · Ctrl+C copies the rows picked or in sight · Ctrl+S saves · Esc discards changes, clears the filter, goes back to the list",
     "light": "{} / {} cd/m²",
     "luminance": "{}–{} cd/m²",
     "matrix": "matrix {}",
@@ -1402,12 +1447,92 @@
       "other": "{} channels"
     },
     "aspects": "picture {} · pixel {}",
-    "bar": "✎ text · ⇄ yes/no: values that can be changed · the rest is read from the file",
+    "bar": "✎ text · ⇄ yes/no · ▾ choice · # number · ◷ date: values that change (Enter or F2) · the rest is read from the file",
     "switches": {
       "editable": "✎ editable",
       "changed": "● changed",
       "filled": "hide empty",
       "pinned": "⊕ pin the filter"
+    },
+    "all": "all {}",
+    "changed-on": "changed {}",
+    "changes": {
+      "one": "changes {} file",
+      "other": "changes {} files"
+    },
+    "different": "different: {}",
+    "times": "{} ×{}",
+    "same-in": "the same in {}",
+    "one-for-all": "Enter: one value for all",
+    "each-table": "Enter: a table of {} values",
+    "entries": {
+      "one": "{} entry",
+      "other": "{} entries"
+    },
+    "many": {
+      "one": "{} file",
+      "other": "{} files"
+    },
+    "odd": {
+      "one": "⚠ {} file stands out ({}): {}",
+      "other": "⚠ {} files stand out ({}): {}"
+    },
+    "pages": {
+      "one": "{} page",
+      "other": "{} pages"
+    },
+    "together": "{} together",
+    "tracked": "track {}",
+    "waiting": {
+      "one": "● {} change waits · Ctrl+S saves · Esc discards",
+      "other": "● {} changes wait · Ctrl+S saves · Esc discards"
+    },
+    "was": "was: {}",
+    "bars": {
+      "editing": "✎ editing: {} · Enter takes it, Esc goes back · Tab: the next field",
+      "wrong": "✗ {} · Enter changes nothing, Esc goes back",
+      "saving": "⠹ saving…",
+      "failed": "✗ the save stopped: {}",
+      "saved": {
+        "one": "✓ saved {} change · Ctrl+Z takes it all back",
+        "other": "✓ saved {} changes · Ctrl+Z takes it all back"
+      },
+      "waiting": {
+        "one": "● {} change waits (files: {}) · Ctrl+Z takes back the last · Ctrl+S saves · Esc discards",
+        "other": "● {} changes wait (files: {}) · Ctrl+Z takes back the last · Ctrl+S saves · Esc discards"
+      }
+    },
+    "locked": {
+      "format": "this container does not change in place (only MKV and WebM)",
+      "readonly": "the file is read only, or there is no right to write it",
+      "tags": "twa does not write the tags of this format",
+      "foreign": "the description is a release's, not one of Kodi",
+      "off": "the library keeps no descriptions",
+      "saving": "the card is saving",
+      "some": "not every file has this field"
+    },
+    "notes": {
+      "text": "Enter takes it · Esc goes back · Tab the next field",
+      "date": "yyyy-mm-dd hh:mm:ss · ↑↓ steps the part under the cursor · Ctrl+N now · Enter takes it · Esc goes back",
+      "number": "a number · Enter takes it · Esc goes back",
+      "rights": "{} · three octal digits · Enter takes it · Esc goes back",
+      "choice": "↑↓ choose · Enter takes · letters narrow ({})",
+      "no-choice": "nothing fits the letters",
+      "all": "goes to each of {}"
+    },
+    "values": {
+      "title": "Values: {}",
+      "file": "File",
+      "note": "↑↓ or Enter: the next file · the value in the field goes to the file under the cursor · Alt+N numbers · Ctrl+Enter takes them",
+      "number": "Number from 1",
+      "ok": "Take"
+    },
+    "wrong": {
+      "rights": "Rights are three octal digits, 000–777.",
+      "track": "A number, or “number/count”, as 1/21.",
+      "date": "A date is a year, year-month or year-month-day, as 1996-03-01.",
+      "choice": "This value is not on the list.",
+      "track-gone": "The file has no such track or chapter any more; reading it anew."
     }
   }
 }

@@ -18,13 +18,21 @@ przeniesiona na krawędź panelu tworzy tam nowy panel.
 Podgląd (Alt+V) i właściwości (Alt+I) podążają za kursorem folderu, z którego je otwarto;
 „Odłącz” je od niego uwalnia. Alt+O otwiera pozycję w innym panelu albo w nowym.
 
-Właściwości mediów (menu Plik albo paleta) podążają za kursorem tak samo i mówią, co zawiera
-film: kontener, każdy obraz, dźwięk i napisy z nazwami, językami i flagami, rozdziały, załączniki,
-opis i identyfikatory pozycji, plik. Ctrl+F filtruje wiersze: słowa (wszystkie, w wierszu albo w
-jego sekcji), tekst w cudzysłowie, -słowo wyklucza, nazwa=wartość. Przełączniki przy filtrze
-pokazują tylko to, co można zmienić (Alt+E), tylko zmienione, wiersze z wartością; ⊕ (Alt+S)
-przypina filtr, żeby został od pliku do pliku. Tab przechodzi między sekcjami, Ctrl+C kopiuje
-widoczne wiersze, Esc czyści filtr, a potem wraca do listy.
+Właściwości (Alt+I; w bibliotece muzyki karta albumu) mówią, co zawiera pozycja albo kilka
+zaznaczonych naraz: plik z datami, prawami albo atrybutami; kontener filmu, każdy obraz, dźwięk i
+napisy z nazwami, językami i flagami, rozdziały, załączniki; tagi dźwięku; pola zdjęcia; PDF;
+opis, identyfikatory, pliki, plakat i sezony pozycji. Kilka pozycji pokazuje, co mają wspólne, a
+co różne, z liczbą przy każdej wartości. Enter albo F2 zmienia wartość pod kursorem: ✎ tekst,
+⇄ tak/nie (od razu), ▾ wybór z listy zawężanej literami, # liczbę, ◷ datę (↑↓ zmienia część pod
+kursorem). Zmiana czeka (●, obok to, co było), a karta trzyma swoją pozycję; Ctrl+Z cofa
+ostatnią, Esc porzuca wszystkie, Ctrl+S zapisuje je jednym wpisem dziennika, który Ctrl+Z cofa
+w całości. Wartość własna każdej pozycji (tytuł, numer utworu) otwiera tabelę wartości, która
+umie numerować utwory od 1. ⊘ mówi, czemu wartości nie da się teraz zmienić. Ctrl+F filtruje
+wiersze: słowa (wszystkie, w wierszu albo w jego sekcji), tekst w cudzysłowie, -słowo wyklucza,
+nazwa=wartość. Przełączniki przy filtrze pokazują tylko to, co można zmienić (Alt+E), tylko
+zmienione, wiersze z wartością; ⊕ (Alt+S) przypina filtr, żeby został od pliku do pliku. Tab
+przechodzi między sekcjami, spacja zaznacza wiersze, a Ctrl+C je kopiuje (albo widoczne), Alt+P
+przenosi zaznaczone na pozycje zaznaczone w panelu.
 
 ## Foldery
 

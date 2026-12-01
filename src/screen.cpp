@@ -399,7 +399,9 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<CardMenuAsked>([this](CardMenuAsked& what) { carded(what.card, what.at); }));
     hooks_.add(workspace_->on<Filtered>([this](Filtered& what) { options_->filtering(what.how); }));
     hooks_.add(workspace_->on<OptionAsked>([this](OptionAsked& what) { asked_option(what); }));
-    hooks_.add(workspace_->on<PropertyAsked>([this](PropertyAsked& what) { actions_->propertied(what); }));
+    hooks_.add(workspace_->on<SaveAsked>([this](SaveAsked& what) { actions_->saving(what.card, what.changes); }));
+    hooks_.add(workspace_->on<SaveEnded>([this](SaveEnded& what) { save_ended(what.card); }));
+    hooks_.add(workspace_->on<ValuesAsked>([this](ValuesAsked& what) { valued(what); }));
     hooks_.add(workspace_->on<TreeOpened>([this](TreeOpened& what) { tree_opened(what.where); }));
     hooks_.add(workspace_->on<LicenceAsked>([this](LicenceAsked& what) { licenced(what.licence); }));
     hooks_.add(workspace_->on<GoAsked>([this](GoAsked&) { commands_.find("folder-go")->run(); }));
@@ -593,7 +595,6 @@ void Screen::commanded() {
         options_->listing(how);
     });
     added("preview", [=] { return said::commands::preview(); }, [this] { followed("preview"); });
-    added("info", [=] { return said::commands::info(); }, [this] { followed("info"); });
     added("properties", [=] { return said::commands::properties(); }, [this] { followed("properties"); });
 
     const auto sieved_by = [this](auto change) {
@@ -877,8 +878,8 @@ void Screen::layouted(std::shared_ptr<Card> carried) {
 }
 
 // The menu of the entry under the cursor of the active folder view at `at` on the screen: open it
-// (a folder), open it in another place, preview it, its Info; then the commands on files, Paste
-// among them (into the folder shown).
+// (a folder), open it in another place, preview it, its properties; then the commands on files,
+// Paste among them (into the folder shown).
 void Screen::contexted(tal::Spot at) {
     FolderCard* card = folder_card();
     const std::optional<tal::fs::Entry> entry = card != nullptr ? card->current() : std::nullopt;
@@ -905,7 +906,7 @@ void Screen::contexted(tal::Spot at) {
 
     choice(said::menu::open_in::text(), said::menu::open_in::key(), [this] { opened_in(); });
     choice(said::menu::preview::text(), said::menu::preview::key(), [this] { followed("preview"); });
-    choice(said::menu::info::text(), said::menu::info::key(), [this] { followed("info"); });
+    choice(said::menu::info::text(), said::menu::info::key(), [this] { followed("properties"); });
     popup->separator();
     choice(said::menu::copy::text(), said::menu::copy::key(), [this] { actions_->handed(tal::Handing::copy); });
     choice(said::menu::cut::text(), said::menu::cut::key(), [this] { actions_->handed(tal::Handing::cut); });
@@ -1047,8 +1048,8 @@ void Screen::travelled() {
     popped(popup, std::nullopt);
 }
 
-// A card of the kind `wanted` following the active folder card ("preview", "info" — in a library
-// of music the album card in its place — or "properties"), in a pane other than the active one:
+// A card of the kind `wanted` following the active folder card ("preview" or "properties" — in a
+// library of music the album card in its place), in a pane other than the active one:
 // the one there is, shown in its pane when that is another, else moved to the pane active before
 // (in a second pane, from one); or a new one there. The active pane stays active.
 void Screen::followed(std::string_view asked) {
@@ -1058,7 +1059,7 @@ void Screen::followed(std::string_view asked) {
     if (card == nullptr || from == nullptr) return;
 
     const bool music = card->recognition() != nullptr && card->recognition()->library().holding == Holding::music;
-    const std::string wanted = asked == "info" && music ? std::string{"album"} : std::string{asked};
+    const std::string wanted = asked == "properties" && music ? std::string{"album"} : std::string{asked};
     Card* found = nullptr;
 
     for (Card* one : workspace_->cards()) {
@@ -1086,8 +1087,6 @@ void Screen::followed(std::string_view asked) {
 
         if (wanted == "album") {
             made = std::make_shared<AlbumCard>(card->files(), consulted(true));
-        } else if (wanted == "info") {
-            made = std::make_shared<InfoCard>(card->files());
         } else if (wanted == "properties") {
             made = std::make_shared<PropertiesCard>(card->files());
         } else {
@@ -1406,7 +1405,7 @@ void Screen::refreshed() {
     enable("library-history", library_->shelved());
     enable("library-duplicates", library_->shelved());
     enable("library-print", library_->shelved());
-    const auto* info_active = dynamic_cast<const InfoCard*>(active != nullptr ? active->card() : nullptr);
+    const auto* info_active = dynamic_cast<const PropertiesCard*>(active != nullptr ? active->card() : nullptr);
     const auto* album_active = dynamic_cast<const AlbumCard*>(active != nullptr ? active->card() : nullptr);
 
     enable("properties", card != nullptr);
@@ -1439,22 +1438,120 @@ PropertiesCard* Screen::properties_card() const {
     return pane != nullptr ? dynamic_cast<PropertiesCard*>(pane->card()) : nullptr;
 }
 
-// Ctrl+C in a card of media properties: the rows in sight copied to the clipboard as lines of
-// "name: value" under the titles of their groups; whether the active card was one.
+// Ctrl+C in a card of properties: the rows picked, or else those in sight, copied to the clipboard
+// (`PropertiesCard::copied`); whether the active card was one.
 bool Screen::properties_copied() {
     const PropertiesCard* card = properties_card();
 
     if (card == nullptr) return false;
 
-    std::string text;
-
-    for (const std::string& line : card->lines()) text += (text.empty() ? "" : "\n") + line;
-
     works_.run([](tal::Port<tal::Clipboard> board, std::string copied) -> tal::Task<void> {
         tal::Task<bool> copying = board->copy(std::move(copied));
 
         (void)co_await std::move(copying);
-    }(clipboard_, std::move(text)));
+    }(clipboard_, card->copied()));
+
+    return true;
+}
+
+// The values of a row of several entries asked for (`ValuesAsked`): the window of the values entry
+// by entry (`ValuesForm`), the track numbers with a numbering from 1; the values given go to the
+// card (`PropertiesCard::give_each`), which may refuse them, the window staying open.
+void Screen::valued(const ValuesAsked& what) {
+    const SheetRow* row = row_in(what.card.sheet(), what.key);
+
+    if (row == nullptr) return;
+
+    std::vector<std::string> names;
+    std::vector<std::string> values = row->values;
+
+    for (const tal::fs::Entry& one : what.card.entries()) names.emplace_back(one.where.name());
+
+    for (const Change& change : what.card.pending())
+        if (change.key == what.key)
+            for (std::size_t at = 0; at < what.card.entries().size() && at < values.size(); ++at)
+                if (std::any_of(change.paths.begin(), change.paths.end(), [&](const tal::Path& one) { return one.same(what.card.entries()[at].where); })) values[at] = change.raw;
+
+    auto form = std::make_shared<ValuesForm>(row->label, std::move(names), std::move(values), what.key == "tags.track");
+    const std::weak_ptr<PropertiesCard> card = std::static_pointer_cast<PropertiesCard>(what.card.shared_from_this());
+    const std::weak_ptr<ValuesForm> kept = form;
+    const SheetRow given = *row;
+
+    hooks_.add(form->on<ValuesGiven>([card, kept, given](ValuesGiven& told) {
+        const std::shared_ptr<PropertiesCard> one = card.lock();
+        const std::shared_ptr<ValuesForm> window = kept.lock();
+
+        if (one == nullptr || window == nullptr) return;
+
+        if (const std::optional<std::string> why = one->give_each(given, told.values)) window->refused(*why);
+        else window->close();
+    }));
+
+    if (shown(form) != nullptr) form->focused();
+}
+
+// A card of properties ended a save: one asked to close when saved closes, and once every card
+// asked to save before quitting has saved, twa quits (`quitting`); one that failed stays.
+void Screen::save_ended(PropertiesCard& card) {
+    std::erase_if(closing_, [this, &card](const std::weak_ptr<PropertiesCard>& one) {
+        const std::shared_ptr<PropertiesCard> held = one.lock();
+
+        if (held == nullptr) return true;
+
+        if (held.get() != &card || held->busy()) return false;
+
+        (void)workspace_->close(*held, true);
+
+        return true;
+    });
+
+    if (!quit_saved_ || card.busy() || !card.trouble().empty()) {
+        if (!card.trouble().empty()) quit_saved_ = false;
+
+        return;
+    }
+
+    for (Card* one : workspace_->cards())
+        if (const auto* properties = dynamic_cast<const PropertiesCard*>(one); properties != nullptr && properties->busy()) return;
+
+    quit_saved_ = false;
+    quitting();
+}
+
+// Before quitting: the cards of properties with changes waiting. With any, a window asks whether to
+// save them (and quit once they are saved), throw them away and quit, or stay; whether it asked.
+bool Screen::kept_unsaved() {
+    std::vector<std::weak_ptr<PropertiesCard>> waiting;
+    std::size_t many = 0;
+
+    for (Card* one : workspace_->cards())
+        if (auto* properties = dynamic_cast<PropertiesCard*>(one); properties != nullptr && !properties->pending().empty()) {
+            waiting.push_back(std::static_pointer_cast<PropertiesCard>(properties->shared_from_this()));
+            many += properties->pending().size();
+        }
+
+    if (waiting.empty()) return false;
+
+    auto save = std::make_shared<tal::Action>(said::forms::unsaved::save());
+    auto drop = std::make_shared<tal::Action>(said::forms::unsaved::discard());
+    auto stay = std::make_shared<tal::Action>(said::forms::unsaved::stay());
+    auto asking = std::make_shared<tal::Message>(said::forms::unsaved::title(), said::forms::unsaved::quitting(many, std::to_string(many)), std::vector<std::shared_ptr<tal::Action>>{save, drop, stay});
+
+    hooks_.add(save->on<tal::Run>([this, waiting](tal::Run&) {
+        quit_saved_ = true;
+
+        for (const std::weak_ptr<PropertiesCard>& one : waiting)
+            if (const std::shared_ptr<PropertiesCard> held = one.lock()) held->save();
+    }));
+    hooks_.add(drop->on<tal::Run>([this, waiting](tal::Run&) {
+        for (const std::weak_ptr<PropertiesCard>& one : waiting)
+            if (const std::shared_ptr<PropertiesCard> held = one.lock()) held->discard();
+
+        quitting();
+    }));
+
+    if (shown(asking) != nullptr)
+        if (tal::Button* kept = button_of(*asking, *stay)) hooks_.add(standing(*asking, *kept));
 
     return true;
 }
@@ -1504,9 +1601,37 @@ tal::Task<void> Screen::offered(tal::Path file) {
     (void)shown(form);
 }
 
-// Closing `card`, whose program still runs: a window asks whether to end it, Back standing first;
-// End ends it with its card.
+// Closing a busy `card`. A card of properties with changes waiting: a window asks whether to save
+// them (and close it once saved), throw them away and close it, or stay. Another, whose program
+// still runs: a window asks whether to end it, Back standing first; End ends it with its card.
 void Screen::held(Card& card) {
+    if (auto* properties = dynamic_cast<PropertiesCard*>(&card); properties != nullptr && !properties->pending().empty()) {
+        const std::weak_ptr<PropertiesCard> kept_card = std::static_pointer_cast<PropertiesCard>(properties->shared_from_this());
+        const std::size_t many = properties->pending().size();
+        auto save = std::make_shared<tal::Action>(said::forms::unsaved::save());
+        auto drop = std::make_shared<tal::Action>(said::forms::unsaved::discard());
+        auto stay = std::make_shared<tal::Action>(said::forms::unsaved::stay());
+        auto asking = std::make_shared<tal::Message>(said::forms::unsaved::title(), said::forms::unsaved::closing(many, std::to_string(many), card.title()), std::vector<std::shared_ptr<tal::Action>>{save, drop, stay});
+
+        hooks_.add(save->on<tal::Run>([this, kept_card](tal::Run&) {
+            if (const std::shared_ptr<PropertiesCard> held_card = kept_card.lock()) {
+                closing_.push_back(kept_card);
+                held_card->save();
+            }
+        }));
+        hooks_.add(drop->on<tal::Run>([this, kept_card](tal::Run&) {
+            if (const std::shared_ptr<PropertiesCard> held_card = kept_card.lock()) {
+                held_card->discard();
+                (void)workspace_->close(*held_card, true);
+            }
+        }));
+
+        if (shown(asking) != nullptr)
+            if (tal::Button* kept = button_of(*asking, *stay)) hooks_.add(standing(*asking, *kept));
+
+        return;
+    }
+
     auto end = std::make_shared<tal::Action>(said::forms::end());
     auto back = std::make_shared<tal::Action>(said::forms::back());
     auto asking = std::make_shared<tal::Message>(said::forms::busy_title(), said::forms::busy(card.title()), std::vector<std::shared_ptr<tal::Action>>{end, back});
@@ -1682,9 +1807,12 @@ void Screen::parted() {
 // none.
 void Screen::redone() { (void)journal_->redo(files_); }
 
-// Ctrl+Q: quits at once while no operation is under way; else the view of the queue comes forward
-// and a short window asks whether to stop them and quit, quit once they end, or go back.
+// Ctrl+Q: with changes of properties waiting, a window asks first (`kept_unsaved`); then quits at
+// once while no operation is under way; else the view of the queue comes forward and a short window
+// asks whether to stop them and quit, quit once they end, or go back.
 void Screen::quitting() {
+    if (kept_unsaved()) return;
+
     if (!operations_->busy()) {
         Quit told;
 

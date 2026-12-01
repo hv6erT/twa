@@ -19,10 +19,13 @@
 #include "tal/port.hpp"
 #include "tal/task.hpp"
 #include "tal/views.hpp"
+#include "tal/window.hpp"
 
+#include "edits.hpp"
 #include "folder.hpp"
 #include "following.hpp"
 #include "info.hpp"
+#include "inquiry.hpp"
 #include "sheet.hpp"
 #include "sieve.hpp"
 #include "view.hpp"
@@ -34,6 +37,40 @@ struct ReturnAsked : tal::Event {
 
     Card& card;
 };
+
+class PropertiesCard;
+
+struct ItemAsked : tal::Event {
+    enum class What { poster, fill, identify };
+
+    ItemAsked(PropertiesCard& from, What given) : card(from), what(given) {}
+
+    PropertiesCard& card;
+    What what;
+};
+
+struct SaveAsked : tal::Event {
+    SaveAsked(PropertiesCard& from, std::vector<Change> given) : card(from), changes(std::move(given)) {}
+
+    PropertiesCard& card;
+    std::vector<Change> changes;
+};
+
+struct SaveEnded : tal::Event {
+    SaveEnded(PropertiesCard& from, bool whole) : card(from), done(whole) {}
+
+    PropertiesCard& card;
+    bool done;
+};
+
+struct ValuesAsked : tal::Event {
+    ValuesAsked(PropertiesCard& from, std::string row) : card(from), key(std::move(row)) {}
+
+    PropertiesCard& card;
+    std::string key;
+};
+
+enum class RowState { read, editable, changed, saving, saved, locked };
 
 class PropertiesCard : public Following {
 public:
@@ -51,13 +88,19 @@ public:
 
     [[nodiscard]] std::shared_ptr<View> viewed() override;
 
-    [[nodiscard]] const std::optional<tal::fs::Entry>& entry() const { return entry_; }
+    [[nodiscard]] bool busy() const override { return !pending_.empty() || saving_; }
 
-    [[nodiscard]] const std::optional<tal::meta::Description>& described() const { return described_; }
+    [[nodiscard]] const tal::Port<tal::fs::Files>& files() const { return files_; }
+
+    [[nodiscard]] const std::vector<tal::fs::Entry>& entries() const { return entries_; }
+
+    [[nodiscard]] const std::vector<std::optional<tal::meta::Description>>& described() const { return described_; }
 
     [[nodiscard]] const std::optional<Item>& item() const { return item_; }
 
-    [[nodiscard]] bool reading() const { return reading_; }
+    [[nodiscard]] const std::vector<Telecast>& telecasts() const { return telecasts_; }
+
+    [[nodiscard]] bool reading() const;
 
     [[nodiscard]] const PropertySheet& sheet() const { return sheet_; }
 
@@ -85,28 +128,107 @@ public:
 
     void back();
 
+    [[nodiscard]] std::shared_ptr<Inquiry> inquiry() const;
+
+    [[nodiscard]] std::vector<Identity> identities() const;
+
+    void toggle_season(int season);
+
+    void open(const std::string& path);
+
+    void ask_item(ItemAsked::What what);
+
+    void describe(std::vector<std::pair<Field, std::string>> fields, std::vector<Identity> known = {});
+
+    [[nodiscard]] const std::set<std::string>& picked() const { return picked_; }
+
+    void pick(const std::string& key);
+
+    [[nodiscard]] std::string copied() const;
+
+    [[nodiscard]] const std::vector<Change>& pending() const { return pending_; }
+
+    [[nodiscard]] std::size_t files_pending() const;
+
+    [[nodiscard]] bool saving() const { return saving_; }
+
+    [[nodiscard]] const std::string& trouble() const { return trouble_; }
+
+    [[nodiscard]] std::size_t saved_count() const { return saved_.size(); }
+
+    [[nodiscard]] RowState state_of(const SheetRow& row) const;
+
+    [[nodiscard]] std::string locked_of(const SheetRow& row) const;
+
+    [[nodiscard]] std::optional<std::string> give(const SheetRow& row, std::string raw);
+
+    [[nodiscard]] std::optional<std::string> give_each(const SheetRow& row, std::vector<std::string> raws);
+
+    [[nodiscard]] bool take_back();
+
+    void discard();
+
+    void save();
+
+    void ask_values(const std::string& key);
+
+    [[nodiscard]] bool carry();
+
+    void calm();
+
+    [[nodiscard]] std::vector<Edited> targets() const;
+
+    void saved_as(std::vector<std::size_t> done, std::size_t total, std::string trouble);
+
+    void relook();
+
+    void look(tal::Path where);
+
 protected:
     void shown(std::optional<tal::fs::Entry> entry) override;
 
+    void marked() override;
+
 private:
-    void held(std::optional<tal::fs::Entry> entry);
+    void held(std::vector<tal::fs::Entry> entries);
 
-    [[nodiscard]] tal::Task<void> looked(tal::Path where, std::uint64_t generation);
+    void released();
 
-    [[nodiscard]] tal::Task<void> read(tal::fs::Entry entry, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> looked(std::vector<tal::Path> where, std::uint64_t generation);
+
+    [[nodiscard]] tal::Task<void> read(std::uint64_t generation);
+
+    [[nodiscard]] tal::Task<void> itemized(tal::fs::Entry entry, std::uint64_t generation);
+
+    [[nodiscard]] tal::Task<void> carried(tal::fs::Entry from, std::vector<tal::fs::Entry> onto, std::vector<std::string> keys);
+
+    void pended(std::vector<Change> changes);
 
     void sheeted();
 
+    [[nodiscard]] std::vector<tal::Path> paths() const;
+
     tal::Port<tal::fs::Files> files_;
-    std::optional<tal::fs::Entry> entry_;
-    std::optional<tal::meta::Description> described_;
+    std::vector<tal::fs::Entry> entries_;
+    std::vector<std::optional<tal::meta::Description>> described_;
+    std::size_t read_ = 0;
     std::optional<Item> item_;
-    bool reading_ = false;
+    std::vector<Telecast> telecasts_;
+    std::set<int> open_seasons_;
+    PropertySheet base_;
     PropertySheet sheet_;
     PropertyFilter filter_;
     Sieving sieving_;
     bool pinned_ = false;
     std::set<std::string> changed_;
+    std::set<std::string> picked_;
+    std::vector<Change> pending_;
+    std::vector<Edited> carried_;
+    std::size_t batch_ = 0;
+    bool saving_ = false;
+    std::set<std::string> saved_;
+    std::string trouble_;
+    bool waiting_ = false;
     tal::Bytes poster_picture_;
     std::uint64_t pictured_ = 0;
     std::uint64_t generation_ = 0;
@@ -154,6 +276,8 @@ public:
 
     [[nodiscard]] const tal::Label& standing() const { return *standing_; }
 
+    [[nodiscard]] const tal::Label& bar() const { return *bar_; }
+
     [[nodiscard]] std::size_t section() const { return section_; }
 
     [[nodiscard]] std::string count() const;
@@ -162,13 +286,26 @@ public:
 
     [[nodiscard]] std::vector<std::string> lines() const;
 
+    [[nodiscard]] tal::Field* editor() const { return editor_; }
+
+    [[nodiscard]] std::string editing() const;
+
+    [[nodiscard]] std::string note() const;
+
+    [[nodiscard]] bool wrong() const { return !wrong_.empty(); }
+
+    void go_to(const std::string& key);
+
 private:
     class Rows;
     class Parts;
+    class Sheet;
 
     void reshown();
 
     void standing_shown(const std::string& said);
+
+    void barred();
 
     void switched(std::size_t which);
 
@@ -178,11 +315,29 @@ private:
 
     void keyed(tal::KeyEvent& what);
 
+    void entered();
+
+    [[nodiscard]] bool acted(const SheetRow& row);
+
+    void edit(const SheetRow& row);
+
+    void edited(tal::KeyEvent& what);
+
+    [[nodiscard]] bool given();
+
+    void ended();
+
+    void noted();
+
+    void stepped_date(bool up);
+
+    [[nodiscard]] const SheetRow* row_under() const;
+
     [[nodiscard]] bool narrowed() const;
 
     std::shared_ptr<Rows> rows_;
     std::shared_ptr<Parts> parts_;
-    tal::Table* table_ = nullptr;
+    Sheet* table_ = nullptr;
     tal::Table* sections_ = nullptr;
     tal::Image* poster_ = nullptr;
     tal::Label* title_ = nullptr;
@@ -193,11 +348,57 @@ private:
     std::shared_ptr<tal::Node> standing_kept_;
     tal::Field* field_ = nullptr;
     tal::Label* count_ = nullptr;
+    tal::Label* bar_ = nullptr;
     std::vector<FilterSwitch*> switches_;
     std::size_t section_ = 0;
     std::uint64_t pictured_ = 0;
     bool focusing_ = false;
     bool reshowing_ = false;
+    tal::Field* editor_ = nullptr;
+    std::shared_ptr<tal::Node> gone_;
+    std::string key_;
+    std::string first_;
+    std::string wrong_;
+    std::size_t chosen_ = 0;
     tal::Hooks hooks_;
+    tal::Hooks editing_;
 };
+
+struct ValuesGiven : tal::Event {
+    explicit ValuesGiven(std::vector<std::string> given) : values(std::move(given)) {}
+
+    std::vector<std::string> values;
+};
+
+class ValuesForm : public tal::Form {
+public:
+    ValuesForm(std::string label, std::vector<std::string> names, std::vector<std::string> values, bool numbering);
+
+    [[nodiscard]] tal::Table& table() const { return *table_; }
+
+    [[nodiscard]] tal::Field& field() const { return *field_; }
+
+    [[nodiscard]] const std::vector<std::string>& values() const;
+
+    void refused(std::string why);
+
+    void focused();
+
+private:
+    class Rows;
+
+    void chose();
+
+    std::shared_ptr<Rows> rows_;
+    tal::Table* table_ = nullptr;
+    tal::Field* field_ = nullptr;
+    tal::Label* note_ = nullptr;
+    std::shared_ptr<tal::Action> number_;
+    std::shared_ptr<tal::Action> go_;
+    std::shared_ptr<tal::Action> cancel_;
+    bool choosing_ = false;
+    tal::Hook standing_;
+    tal::Hooks heard_;
+};
+
 }

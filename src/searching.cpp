@@ -132,23 +132,23 @@ private:
 
 // The window that searches the sources for the item `name` (in the class "search"), recognized as
 // `known`, its name once chosen laid out for `server` (and shown, when the choice is `renaming`
-// it), asked through `inquiry`. At the top the title and the year from its name and the kind
-// sought (film, series or both: three chips, a click or Ctrl+F turns it); under them what the file
-// says (its length, what went from its name: `Named::tail`, `Named::dated`) and how each source
-// answered, as it answers. The results come in order of what speaks for them
-// (`Judged::certainties`), their sources by letters; a series opens (→) on its seasons and a
-// season on its episodes (`Inquiry::telecasts`, asked as the series first opens), the season and
-// the episode the file names opened and marked; beside them the details of the one under the
-// cursor (asked in the background once the cursor rests): its poster, title, director, genres and
-// three lines of what it is about, what speaks for it and the name it gives. The sources are asked
-// one after another once the typing rests for 400 ms, or at once on Enter in a field; a search
-// under way is not asked again before it ends, but once more after it with what is typed then.
-// What the sources said already of `known` is shown at once, unasked; else they are asked at once.
-// "Choose" (Enter in the results) tells `Identified` (of an episode, the item named by it; of a
-// series or a season, by the episode its name says), "Choose and next" (Ctrl+Enter) the same with
-// the next item wanted; Alt+R asks for the name by hand (`ManualAsked`, with the title and the
-// year typed). Found nothing, the window says so in the middle, with "Search again", "Type it…"
-// (the default) and "Leave unrecognized" at the foot. The keys it takes now go out as `KeysTold`.
+// it), asked through `inquiry`. At the top the title and the year from its name and the kind sought
+// (film, series or both: three chips, a click or Ctrl+F turns it); under them what the file says
+// (the size of its picture, its length, what went from its name: `Named::tail`, `Named::dated`) and
+// how each source answered, as it answers. The results come in order of what speaks for them
+// (`Judged::certainties`), their sources by letters; a series opens (→) on its seasons and a season
+// on its episodes (`Inquiry::telecasts`, asked as the series first opens), the season and the
+// episode the file names opened and marked; beside them the details of the one under the cursor
+// (asked in the background once the cursor rests): its poster, title, director, genres and three
+// lines of what it is about, what speaks for it and the name it gives. The sources are asked one
+// after another once the typing rests for 400 ms, or at once on Enter in a field; a search under
+// way is not asked again before it ends, but once more after it with what is typed then. What the
+// sources said already of `known` is shown at once, unasked; else they are asked at once. "Choose"
+// (Enter in the results) tells `Identified` (of an episode, the item named by it; of a series or a
+// season, by the episode its name says), "Choose and next" (Ctrl+Enter) the same with the next item
+// wanted; Alt+R asks for the name by hand (`ManualAsked`, with the title and the year typed). Found
+// nothing, the window says so in the middle, with "Search again", "Type it…" (the default) and
+// "Leave unrecognized" at the foot. The keys it takes now go out as `KeysTold`.
 SearchForm::SearchForm(std::string name, Recognized known, Server server, std::shared_ptr<Inquiry> inquiry, bool renaming)
     : Form(said::search::title(name)),
       name_(std::move(name)),
@@ -188,6 +188,8 @@ SearchForm::SearchForm(std::string name, Recognized known, Server server, std::s
     }
 
     std::vector<std::string> from;
+
+    if (!clues.picture.empty()) from.push_back(clues.picture);
 
     if (clues.length) from.push_back(clock_of(*clues.length));
 

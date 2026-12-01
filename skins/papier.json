@@ -191,7 +191,23 @@
       {"select": "search label::bad", "style": {"ink": "#a8481a"}},
       {"select": "search label::faint", "style": {"ink": "#7c7f86"}},
       {"select": "search label::busy", "style": {"ink": "#a5520a"}},
-      {"select": "search button.default", "style": {"ink": "#ffffff", "paper": "#1f6f9a", "bold": true}}
+      {"select": "search button.default", "style": {"ink": "#ffffff", "paper": "#1f6f9a", "bold": true}},
+      {"select": "properties-view table::changed", "style": {"ink": "#1f6f9a", "paper": "#dbe9f5"}},
+      {"select": "properties-view table::saving", "style": {"ink": "#1f6f9a", "paper": "#d7e7f1"}},
+      {"select": "properties-view table::saved", "style": {"ink": "#2e7d4f", "paper": "#dcefe1"}},
+      {"select": "properties-view table::locked", "style": {"ink": "#7c7f86"}},
+      {"select": "editing table", "style": {"ink": "#6b6f76"}},
+      {"select": "properties-view input.editing", "style": {"ink": "#3d2a00", "paper": "#fbeccb", "under": false}},
+      {"select": "properties-view input.editing.wrong", "style": {"ink": "#a8481a", "paper": "#f6dcdc"}},
+      {"select": "properties-view label.bar.editing", "style": {"ink": "#3d2a00", "paper": "#fbeccb"}},
+      {"select": "properties-view label.bar.changed", "style": {"ink": "#1f6f9a", "paper": "#dbe9f5"}},
+      {"select": "properties-view label.bar.wrong", "style": {"ink": "#a8481a", "paper": "#f6dcdc"}},
+      {"select": "properties-view label.bar.saving", "style": {"ink": "#1f6f9a", "paper": "#d7e7f1"}},
+      {"select": "properties-view label.bar.saved", "style": {"ink": "#2e7d4f", "paper": "#dcefe1"}},
+      {"select": "properties-view label.bar.locked", "style": {"ink": "#6b6f76", "paper": "#ebe8df"}},
+      {"select": "values table", "style": {"ink": "#2b2f36", "paper": "#ffffff"}},
+      {"select": "values table::head", "style": {"ink": "#7c7f86", "paper": "#ffffff"}},
+      {"select": "values label.warn", "style": {"ink": "#a8481a", "paper": "#ffffff"}}
     ],
     "glyphs": {}
   }

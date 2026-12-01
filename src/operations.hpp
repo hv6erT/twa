@@ -41,6 +41,8 @@ struct Alteration {
     std::optional<std::uint16_t> rights;
     std::optional<PhotoMeta> photo{};
     std::optional<tal::meta::Edit> tags{};
+    std::optional<tal::meta::Revision> revision{};
+    std::optional<std::optional<std::string>> content{};
 
     friend bool operator==(const Alteration&, const Alteration&) = default;
 };
@@ -55,7 +57,7 @@ struct TidyLog;
 
 class Operation : public std::enable_shared_from_this<Operation> {
 public:
-    enum class Kind { copy, move, trash, erase, undo, redo };
+    enum class Kind { copy, move, trash, erase, undo, redo, alter };
 
     enum class Deed { copied, moved, trashed, erased, made, altered };
 
@@ -110,7 +112,7 @@ public:
 
     [[nodiscard]] std::size_t total() const { return replaying() ? steps_.size() : sources_.size(); }
 
-    [[nodiscard]] bool replaying() const { return kind_ == Kind::undo || kind_ == Kind::redo; }
+    [[nodiscard]] bool replaying() const { return kind_ == Kind::undo || kind_ == Kind::redo || kind_ == Kind::alter; }
 
     [[nodiscard]] const std::vector<Trace>& steps() const { return steps_; }
 
@@ -174,6 +176,8 @@ private:
     tal::Task<void> undone(Trace& step, bool& erasing);
 
     tal::Task<void> redone(Trace& step);
+
+    tal::Task<void> altered(tal::Path where, Alteration one);
 
     tal::Task<Answer> asked(Question one);
 

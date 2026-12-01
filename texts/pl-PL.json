@@ -34,8 +34,7 @@
     "filter": "Filtr",
     "hidden": "Pliki ukryte",
     "preview": "Podgląd",
-    "info": "Właściwości",
-    "properties": "Właściwości mediów",
+    "properties": "Właściwości",
     "properties-editable": "Właściwości: tylko edytowalne",
     "properties-changed": "Właściwości: tylko zmienione",
     "properties-filled": "Właściwości: bez pustych",
@@ -556,7 +555,8 @@
     "stage": "Stan",
     "what": "Zadanie",
     "progress": "Postęp",
-    "keys": "Del przerywa · Enter otwiera pytanie"
+    "keys": "Del przerywa · Enter otwiera pytanie",
+    "alter": "Właściwości: {}"
   },
   "clipboard": {
     "copied": "Schowek: {} (kopiuj)",
@@ -609,7 +609,11 @@
     "alter-named": "Właściwości: {}",
     "place": "Zapomniane miejsce {}",
     "rewrite": "Zapisany na nowo: {}",
-    "shelve": {"one": "Wrzucone do biblioteki: {} film", "few": "Wrzucone do biblioteki: {} filmy", "many": "Wrzucone do biblioteki: {} filmów"},
+    "shelve": {
+      "one": "Wrzucone do biblioteki: {} film",
+      "few": "Wrzucone do biblioteki: {} filmy",
+      "many": "Wrzucone do biblioteki: {} filmów"
+    },
     "shelve-named": "Wrzucone do biblioteki: {}"
   },
   "console": {
@@ -644,7 +648,8 @@
       "trash": "Nie da się przenieść do kosza",
       "erase": "Nie da się usunąć",
       "undo": "Nie da się cofnąć",
-      "redo": "Nie da się ponowić"
+      "redo": "Nie da się ponowić",
+      "alter": "Nie da się zmienić właściwości"
     },
     "trashless": "Brak kosza",
     "trashless-said": "Ten nośnik nie ma kosza; usunięcia nie da się cofnąć.",
@@ -749,7 +754,23 @@
     },
     "carry": "Przenieś",
     "carry-none": "Zaznacz spacją parametry we Właściwościach śledzących panel, a w tym panelu wpisy, które mają je dostać.",
-    "alter-failed": "Nie można zmienić {}: {}"
+    "alter-failed": "Nie można zmienić {}: {}",
+    "unsaved": {
+      "title": "Zmiany czekają na zapis",
+      "save": "Zapisz",
+      "discard": "Porzuć",
+      "stay": "Zostań",
+      "closing": {
+        "one": "{} zmiana w karcie {} czeka na zapis.",
+        "few": "{} zmiany w karcie {} czekają na zapis.",
+        "many": "{} zmian w karcie {} czeka na zapis."
+      },
+      "quitting": {
+        "one": "{} zmiana właściwości czeka na zapis.",
+        "few": "{} zmiany właściwości czekają na zapis.",
+        "many": "{} zmian właściwości czeka na zapis."
+      }
+    }
   },
   "zones": {
     "entries": "kopiuj lub przenieś tutaj"
@@ -1359,7 +1380,7 @@
     "keys-none": "Enter w polu szuka · Alt+R wpisuje ręcznie · Ctrl+F rodzaj · Esc zamyka"
   },
   "sheet": {
-    "title": "Właściwości mediów",
+    "title": "Właściwości",
     "reading": "Czytam…",
     "nothing": "Nic nie pasuje do filtra. Esc czyści filtr.",
     "shown": "pokazuje {} z {}",
@@ -1385,7 +1406,16 @@
       "attachments": "Załączniki",
       "nfo": "Opis (NFO)",
       "identity": "Tożsamość",
-      "file": "Plik"
+      "file": "Plik",
+      "tags": "Tagi",
+      "sound": "Dźwięk",
+      "covers": "Okładki",
+      "photo": "Zdjęcie",
+      "document": "Dokument",
+      "files": "Pliki",
+      "poster": "Plakat",
+      "seasons": "Sezony",
+      "twins": "Bliźniaki"
     },
     "groups": {
       "container": "Kontener",
@@ -1393,7 +1423,21 @@
       "attachments": "Załączniki · {}",
       "nfo": "Opis · {}",
       "numbers": "Numery w źródłach",
-      "file": "Plik na dysku"
+      "file": "Plik",
+      "dates": "Daty",
+      "rights": "Prawa",
+      "attributes": "Atrybuty",
+      "tags": "Tagi",
+      "sound": "Dźwięk",
+      "covers": "Okładki · {}",
+      "photo": "Zdjęcie",
+      "document": "Dokument",
+      "files": "Pliki · {}",
+      "poster": "Plakat",
+      "seasons": "Sezony",
+      "twins": "Bliźniaki",
+      "shared": "{} wspólne",
+      "each": "{} każdego z osobna"
     },
     "names": {
       "by-default": "Domyślna",
@@ -1409,14 +1453,18 @@
       "format": "Format",
       "id": "Identyfikator",
       "mastering": "Wyświetlacz wzorcowy",
-      "light": "MaxCLL / MaxFALL"
+      "light": "MaxCLL / MaxFALL",
+      "album-artist": "Wykonawca albumu",
+      "track": "Utwór",
+      "disc": "Płyta",
+      "date": "Data"
     },
     "drawn": "{} (obraz)",
     "filter": "Filtr",
     "filter-hint": "nazwa albo wartość: hdr, pl, 5.1…",
     "folded": "Zwinięte, bez trafień: {}",
     "folded-group": "{} (0 z {})",
-    "keys": "↑↓ wiersz · Tab sekcje · Ctrl+F filtr · Ctrl+C kopiuje widoczne · Esc czyści filtr, potem wraca do listy",
+    "keys": "↑↓ wiersz · Tab sekcje · Enter/F2 zmienia · Spacja zaznacza · Ctrl+C kopiuje zaznaczone albo widoczne · Ctrl+S zapisuje · Esc porzuca zmiany, czyści filtr, wraca do listy",
     "light": "{} / {} cd/m²",
     "luminance": "{}–{} cd/m²",
     "matrix": "macierz {}",
@@ -1433,12 +1481,100 @@
       "many": "{} kanałów"
     },
     "aspects": "obraz {} · piksel {}",
-    "bar": "✎ tekst · ⇄ tak/nie: wartości, które da się zmienić · reszta to odczyt z pliku",
+    "bar": "✎ tekst · ⇄ tak/nie · ▾ wybór · # liczba · ◷ data: wartości, które da się zmienić (Enter albo F2) · reszta to odczyt z pliku",
     "switches": {
       "editable": "✎ edytowalne",
       "changed": "● zmienione",
       "filled": "ukryj puste",
       "pinned": "⊕ przypnij filtr"
+    },
+    "all": "wszystkie {}",
+    "changed-on": "zmieniony {}",
+    "changes": {
+      "one": "zmieni {} plik",
+      "few": "zmieni {} pliki",
+      "many": "zmieni {} plików"
+    },
+    "different": "różne: {}",
+    "times": "{} ×{}",
+    "same-in": "ta sama w {}",
+    "one-for-all": "Enter: jedna wartość dla wszystkich",
+    "each-table": "Enter: tabela {} wartości",
+    "entries": {
+      "one": "{} wpis",
+      "few": "{} wpisy",
+      "many": "{} wpisów"
+    },
+    "many": {
+      "one": "{} plik",
+      "few": "{} pliki",
+      "many": "{} plików"
+    },
+    "odd": {
+      "one": "⚠ {} plik odstaje ({}): {}",
+      "few": "⚠ {} pliki odstają ({}): {}",
+      "many": "⚠ {} plików odstaje ({}): {}"
+    },
+    "pages": {
+      "one": "{} strona",
+      "few": "{} strony",
+      "many": "{} stron"
+    },
+    "together": "razem {}",
+    "tracked": "utwór {}",
+    "waiting": {
+      "one": "● {} zmiana czeka · Ctrl+S zapisze · Esc porzuci",
+      "few": "● {} zmiany czekają · Ctrl+S zapisze · Esc porzuci",
+      "many": "● {} zmian czeka · Ctrl+S zapisze · Esc porzuci"
+    },
+    "was": "było: {}",
+    "bars": {
+      "editing": "✎ edycja: {} · Enter zatwierdza, Esc cofa · Tab: następne pole",
+      "wrong": "✗ {} · Enter nic nie zmieni, Esc wraca",
+      "saving": "⠹ zapisuję…",
+      "failed": "✗ zapis przerwany: {}",
+      "saved": {
+        "one": "✓ zapisano {} zmianę · Ctrl+Z cofa całość",
+        "few": "✓ zapisano {} zmiany · Ctrl+Z cofa całość",
+        "many": "✓ zapisano {} zmian · Ctrl+Z cofa całość"
+      },
+      "waiting": {
+        "one": "● {} zmiana czeka (pliki: {}) · Ctrl+Z cofa ostatnią · Ctrl+S zapisze · Esc porzuci",
+        "few": "● {} zmiany czekają (pliki: {}) · Ctrl+Z cofa ostatnią · Ctrl+S zapisze · Esc porzuci",
+        "many": "● {} zmian czeka (pliki: {}) · Ctrl+Z cofa ostatnią · Ctrl+S zapisze · Esc porzuci"
+      }
+    },
+    "locked": {
+      "format": "ten kontener nie zmienia się w miejscu (tylko MKV i WebM)",
+      "readonly": "plik tylko do odczytu albo bez praw do zapisu",
+      "tags": "tagów tego formatu twa nie zapisuje",
+      "foreign": "opis należy do wydania, nie jest opisem Kodi",
+      "off": "biblioteka nie trzyma opisów",
+      "saving": "karta zapisuje",
+      "some": "nie każdy z plików ma to pole"
+    },
+    "notes": {
+      "text": "Enter zatwierdza · Esc cofa · Tab następne pole",
+      "date": "rrrr-mm-dd gg:mm:ss · ↑↓ zmienia część pod kursorem · Ctrl+N teraz · Enter zatwierdza · Esc cofa",
+      "number": "liczba · Enter zatwierdza · Esc cofa",
+      "rights": "{} · trzy cyfry ósemkowe · Enter zatwierdza · Esc cofa",
+      "choice": "↑↓ wybór · Enter bierze · litery zawężają ({})",
+      "no-choice": "nic nie pasuje do liter",
+      "all": "trafi do każdego z {}"
+    },
+    "values": {
+      "title": "Wartości: {}",
+      "file": "Plik",
+      "note": "↑↓ albo Enter: następny plik · wartość w polu trafia do pliku pod kursorem · Alt+N numeruje · Ctrl+Enter zatwierdza",
+      "number": "Numeruj od 1",
+      "ok": "Zatwierdź"
+    },
+    "wrong": {
+      "rights": "Prawa to trzy cyfry ósemkowe, 000–777.",
+      "track": "Numer to liczba albo „numer/ile”, np. 1/21.",
+      "date": "Data to rok, rok-miesiąc albo rok-miesiąc-dzień, np. 1996-03-01.",
+      "choice": "Tej wartości nie ma na liście.",
+      "track-gone": "Pliku nie ma już takiej ścieżki albo rozdziału; czytam go od nowa."
     }
   }
 }

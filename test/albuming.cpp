@@ -350,7 +350,7 @@ TRIAL("Album: a track that cannot be written stops the writing") {
 // Alt+K on the album card: the window of the covers of the release from the Cover Art Archive,
 // its thumbnail fetched; Enter keeps the cover of 1200 as cover.jpg, the one there was in the
 // library's trash, and the card shows it; Ctrl+Z gives the old one back. Outside a library of
-// music Alt+I opens the Info as before.
+// music Alt+I opens the card of properties as before.
 TRIAL("Album: the cover of the source chosen, kept and taken back") {
     Desk desk;
     Scene scene{{.screen = {150, 50}}};

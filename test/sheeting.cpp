@@ -23,7 +23,10 @@
 #include "desk.hpp"
 #include "folder.hpp"
 #include "info.hpp"
+#include "journal.hpp"
+#include "languagenames.hpp"
 #include "library.hpp"
+#include "mediasaid.hpp"
 #include "nfo.hpp"
 #include "options.hpp"
 #include "properties.hpp"
@@ -55,80 +58,6 @@ using twa::SheetRow;
 using twa::Sieving;
 using twa::trial::Desk;
 namespace said = twa::said;
-
-// a.mkv, 2834 bytes, written by ffmpeg (as the head of this file says).
-constexpr std::string_view ffmpeg_film =
-"1a45dfa3a34286810142f7810142f2810442f381084282886d6174726f736b6142878104428581021853806701000000"
-    "00000ade114d9b74cfbf84c420da3a4dbb8b53ab841549a96653ac81a14dbb8b53ab841654ae6b53ac81d44dbb8c53ab"
-    "841043a77053ac8202944dbb8c53ab841254c36753ac8202ef4dbb8c53ab841c53bb6b53ac820ab1ec01000000000000"
-    "440000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
-    "0000000000000000000000000000000000000000001549a966aebf84ea34ca032ad7b1830f42407ba98553746172794d"
-    "80844c6176665741844c617666448988409f4000000000001654ae6b41babf84b096b4a5ae0100000000000087d78101"
-    "73c58800000000000000019c810022b59c83756e6488810083810123e383843b9aca00868f565f4d532f5646572f464f"
-    "55524343e094b08110ba81109a810255b08855b1810055b9810255ee8100ec0100000000000002000063a2a828000000"
-    "100000001000000001001800464656310003000000000000000000000000000000000000ae0100000000000070d78102"
-    "73c58800000000000000029c8100536e864c656b746f7222b59c83706f6c8686415f464c4143838102e1919f8101b588"
-    "40bf4000000000006264811055ee810063a2aa664c6143800000220240024000000b00000d01f400f000003e8022054b"
-    "0f4ee3aba7e05490fd09d5799dae010000000000006ad7810373c58800000000000000039c810022b59c83656e678881"
-    "008686415f464c4143838102e1919f8101b58840bf4000000000006264811055ee810063a2aa664c6143800000220240"
-    "024000000b00000d01f400f000003e8022054b0f4ee3aba7e05490fd09d5799dae010000000000002fd7810473c58800"
-    "000000000000049c810022b59c83706f6c888100868b535f544558542f5554463883811155ee81001043a770d6bf84b3"
-    "2f026445b9010000000000004645db8101b69f73c4810191810092843b9aca00809085885069657277737a79437c8375"
-    "6e64b69f73c4810291843b9aca00928477359400808d85854472756769437c83756e641254c367413dbf847031669273"
-    "73cb63c08b63c588000000000000000167c89645a387454e434f4445524487894c617663206666763167c8a145a38844"
-    "55524154494f4e44879330303a30303a30322e303030303030303030007373cb63c08b63c588000000000000000267c8"
-    "9645a387454e434f4445524487894c61766320666c616367c8a145a3884455524154494f4e44879330303a30303a3032"
-    "2e303030303030303030007373cb63c08b63c588000000000000000367c89645a387454e434f4445524487894c617663"
-    "20666c616367c8a145a3884455524154494f4e44879330303a30303a30322e303030303030303030007373ca63c08b63"
-    "c588000000000000000467c89545a387454e434f4445524487884c6176632073727467c8a145a3884455524154494f4e"
-    "44879330303a30303a30312e303030303030303030001f43b6754679bf84ffbf70f7e78100a3417481000080e4640b3e"
-    "9d687384fea8e5a7e1e82942264cc00071800075847d180f22bd477892498000fa73f7286c003e7c7ea3f90cb08007c7"
-    "1fa871e180f5e0003ce0003d241481a0f307912a0007cb9efdbd5d72000f4404383141141100fe2075ef7fca60d3f140"
-    "00f490e18e31c628c51000fa0007cfcae96fe1000f90001d218b0c5862c32432430003e5c92432431c31c31c31c31fa8"
-    "e31c638c508a11422f5142284508a1284a12fca128461184611847f1846118461184611fc611846118462311e0007300"
-    "08a708000940006a0038002140078000550001a0884c4bb3b03b60005a8001c8003e50003a8002d0003e4229f8000e70"
-    "784fcbc03f0000b5000990002c8001ee210000ce1c30005a0005d040000791fc003e50e414924a42aaa494cbc98c1ad6"
-    "87f5dbea03e000550140070003ac000428000940018a207400720c00042800096000b50005a8001cc07a0c83c0016a7e"
-    "7c000f8c90003e700f4000b50005cf000da45a1f07e3f0002d45ec50a38f82000080fff8240800ca000000ce76a38f83"
-    "000080fff8240800ca000000ce76a08da18784000000416c619b8203e8a38f82004880fff8240801cd000000a20ea38f"
-    "83004880fff8240801cd000000a20ea38f82009080fff8240802c40000001686a38f83009080fff8240802c400000016"
-    "86a38f8200d880fff8240803c30000007afea38f8300d880fff8240803c30000007afea38f82012080fff8240804d600"
-    "0000ff93a38f83012080fff8240804d6000000ff93a38f82016880fff8240805d100000093eba38f83016880fff82408"
-    "05d100000093eba38f8201b080fff8240806d80000002763a38f8301b080fff8240806d80000002763a38f8201f880ff"
-    "f8240807df0000004b1ba38f8301f880fff8240807df0000004b1ba38f82024080fff8240808f2000000adbca38f8302"
-    "4080fff8240808f2000000adbca38f82028880fff8240809f5000000c1c4a38f83028880fff8240809f5000000c1c4a3"
-    "8f8202d080fff824080afc000000754ca38f8302d080fff824080afc000000754ca38f82031880fff824080bfb000000"
-    "1934a38f83031880fff824080bfb0000001934a38f82036080fff824080cee0000009c59a38f83036080fff824080cee"
-    "0000009c59a38f8203a880fff824080de9000000f021a38f8303a880fff824080de9000000f021a3412b8103e80000cf"
-    "511f22bd471e24bb4b749a4d813e5cf7458b164448910079e3dd1f08f2e380ed8f7499b24074f0001e320fff09c27cc4"
-    "e1ca1c39f7e5be8ffd90007afe46719c67100078c85d5fbbaa6257ca8021ab1ac6b1ac6b1000f88fcf2f5dfc2001f27d"
-    "8de378de378de33f7c778de378de378de36f3b46d1b46d1b46d1b79da368da368da368d7ceb1ac6b1ac6b1ac6be758d6"
-    "358d6358d635f3ac6b1ac6b1ac691a7000b88002917f48d866815008196ec5f31362a80f44b97f93b628002c97f06851"
-    "0000d0085847b5f8400169f6f657725e30c0016c6220784002e6bd9939066ba930666cd741bfa60cce0017288001ce02"
-    "274000e90003d210003ac000529d7d8503d92e41f4bc9131e2907c410003a8002d6100059994f934a001f38682003863"
-    "bd4307e410a38f8203f080fff824080ee000000044a9a38f8303f080fff824080ee000000044a9a38f82043880fff824"
-    "080fe700000028d1a38f83043880fff824080fe700000028d1a38f82048080fff8240810ba00000009e2a38f83048080"
-    "fff8240810ba00000009e2a38f8204c880fff8240811bd000000659aa38f8304c880fff8240811bd000000659aa38f82"
-    "051080fff8240812b4000000d112a38f83051080fff8240812b4000000d112a38f82055880fff8240813b3000000bd6a"
-    "a38f83055880fff8240813b3000000bd6aa38f8205a080fff8240814a60000003807a38f8305a080fff8240814a60000"
-    "003807a38f8205e880fff8240815a1000000547fa38f8305e880fff8240815a1000000547fa38f82063080fff8240816"
-    "a8000000e0f7a38f83063080fff8240816a8000000e0f7a38f82067880fff8240817af0000008c8fa38f83067880fff8"
-    "240817af0000008c8fa38f8206c080fff8240818820000006a28a38f8306c080fff8240818820000006a28a38f820708"
-    "80fff8240819850000000650a38f83070880fff8240819850000000650a38f82075080fff824081a8c000000b2d8a38f"
-    "83075080fff824081a8c000000b2d8a39182079880fff874081b01bffa0000007748a39183079880fff874081b01bffa"
-    "00000077481c53bb6ba8bf8416a58244bba0b38100b78af78101f1820432f08109b78ff78104f1820432f08201a2b282"
-    "03e8";
-
-// Bytes from a string of lower-case hexadecimal digits.
-std::string lump(std::string_view hex) {
-    std::string made;
-
-    const auto value = [](char one) -> int { return one <= '9' ? one - '0' : one - 'a' + 10; };
-
-    for (std::size_t at = 0; at + 1 < hex.size(); at += 2) made.push_back(static_cast<char>(value(hex[at]) * 16 + value(hex[at + 1])));
-
-    return made;
-}
 
 // A film as mkvmerge writes one: HEVC in HDR10 (BT.2020, a mastering display and light levels)
 // with its encoder, TrueHD Atmos in English (the default), AC-3 in Polish named "Lektor", SubRip in
@@ -203,7 +132,7 @@ SheetRow row_of(const PropertySheet& sheet, const std::string& key) {
             for (const SheetRow& one : group.rows)
                 if (one.key == key) return one;
 
-    OUGHT(false);
+    SAME(key, std::string{"a row of the sheet"});
 
     return {};
 }
@@ -269,7 +198,7 @@ struct Shown {
 
 // A home with the film of ffmpeg and a text beside it.
 void furnished(Desk& desk) {
-    desk.file("/home/film.mkv", lump(ffmpeg_film));
+    desk.file("/home/film.mkv", twa::trial::film_mkv());
     desk.file("/home/note.txt", "abc");
 }
 
@@ -336,7 +265,10 @@ TRIAL("Properties: the sheet of a film, section by section") {
     SAME(row_of(sheet, "audio2.delay").value, said::sheet::milliseconds("-5"));
     SAME(row_of(sheet, "audio2.default").value, said::info::no());
 
-    SAME(row_of(sheet, "subtitles1.language").value, std::string{"pl-PL"});
+    SAME(row_of(sheet, "audio2.language").value, twa::language_named("pol"));
+    SAME(row_of(sheet, "audio2.language").raw, std::string{"pol"});
+    OUGHT(row_of(sheet, "audio2.language").kind == RowKind::choice);
+    SAME(row_of(sheet, "subtitles1.language").value, twa::language_named("pl-PL"));
     SAME(row_of(sheet, "subtitles1.language").aside, std::string{"BCP 47"});
     SAME(row_of(sheet, "subtitles1.forced").value, said::info::yes());
     SAME(row_of(sheet, "subtitles1.format").value, std::string{"SubRip (UTF-8)"});
@@ -355,7 +287,7 @@ TRIAL("Properties: the sheet of a film, section by section") {
     const PropertySheet tagged = twa::sheet_of({entry, &short_tags, nullptr, {}, {}});
 
     SAME(row_of(tagged, "subtitles1.language").aside, std::string{"BCP 47"});
-    SAME(row_of(tagged, "subtitles2.language").value, std::string{"und"});
+    SAME(row_of(tagged, "subtitles2.language").value, twa::language_named("und"));
     SAME(row_of(tagged, "subtitles2.language").aside, std::string{"ISO 639-2"});
 
     tal::meta::Description plain;
@@ -399,7 +331,7 @@ TRIAL("Properties: the sheet of a film, section by section") {
 // The head of a file: its own title, the chips of the picture, length, sounds, subtitles and size;
 // of an item, the title of its description with the year, original title and director under it,
 // its state with what it holds (its description, its numbers, the chapters), and the sections of
-// its description (each field a text) and numbers before the file's.
+// its description (each field a text), numbers, files, poster and twins before the file's.
 TRIAL("Properties: the head and the sections of an item of a library") {
     const tal::fs::Entry entry = film_entry();
     const tal::meta::Description one = film();
@@ -426,12 +358,24 @@ TRIAL("Properties: the head and the sections of an item of a library") {
     SAME(held.head.line, "(2021) · Dune: Part One · " + said::sheet::directed("Denis Villeneuve"));
     SAME(held.head.standing, "✓ Diuna (2021) · " + said::item::placed() + " · ✓ " + said::sheet::described() + " · " + twa::source_named("tmdb") + " 438631 · " +
                                  twa::source_named("imdb") + " tt1160419 · " + said::sheet::chapters_note(2, "2"));
-    OUGHT(ids_of(held) == (std::vector<std::string>{"general", "video", "audio", "subtitles", "chapters", "attachments", "nfo", "identity", "file"}));
+    OUGHT(ids_of(held) == (std::vector<std::string>{"general", "video", "audio", "subtitles", "chapters", "attachments", "nfo", "identity", "files", "poster", "file"}));
     SAME(held.sections[6].groups[0].title, said::sheet::groups::nfo("Diuna.nfo"));
     SAME(held.sections[6].groups[0].rows.front().value, std::string{"Diuna"});
     OUGHT(held.sections[6].groups[0].rows.front().kind == RowKind::text);
     SAME(held.sections[7].groups[0].rows[1].label, twa::source_named("imdb"));
     SAME(held.sections[7].groups[0].rows[1].value, std::string{"tt1160419"});
+
+    twa::SheetSource twinned{entry, &one, &item, {}, {}};
+
+    twinned.twin = "Diuna (2021) [2160p].mkv";
+    twinned.printed = "/Stare/Diuna";
+
+    const PropertySheet twins = twa::sheet_of(twinned);
+
+    SAME(ids_of(twins).back(), std::string{"file"});
+    SAME(twins.sections[twins.sections.size() - 2].id, std::string{"twins"});
+    SAME(row_of(twins, "twin").value, said::prints::twin("Diuna (2021) [2160p].mkv"));
+    SAME(row_of(twins, "printed").value, said::prints::from("/Stare/Diuna"));
 
     item.described = twa::Nfo::read("<movie><title>Heat</title><originaltitle>Heat</originaltitle><year>1995</year></movie>");
 
@@ -477,7 +421,7 @@ TRIAL("Properties: the filter, rule by rule") {
 
     const std::vector<std::string> languages = keys_of(sifted(tal::text::lowered(said::sheet::names::language()) + "=pol"));
 
-    OUGHT(languages == (std::vector<std::string>{"audio2.language"}));
+    OUGHT(languages == (std::vector<std::string>{"audio2.language", "subtitles1.language"}));
 
     const std::size_t all = sifted("").shown;
     const twa::SievedSheet without = sifted("-" + said::sheet::sections::audio());
@@ -681,7 +625,7 @@ TRIAL("Properties: the pinned filter, and the card kept in a layout") {
     SAME(back->filter().text(), std::string{"pol"});
     OUGHT(back->pinned());
     OUGHT(back->sieving() == (Sieving{.filled = true}));
-    OUGHT(back->entry() && back->entry()->where.same(Path{"/home/note.txt"}));
+    OUGHT(back->entries().size() == 1 && back->entries().front().where.same(Path{"/home/note.txt"}));
 }
 
 // Chips go side by side a cell apart; one that does not fit goes whole to the next line; one that
@@ -714,7 +658,7 @@ TRIAL("Properties: the card of an item of a library") {
     Scene scene{{.screen = {140, 40}}};
 
     desk.folder("/Filmy/Blade Runner (1982)");
-    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).mkv", lump(ffmpeg_film));
+    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).mkv", twa::trial::film_mkv());
     desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo", "<movie><title>Łowca androidów</title><year>1982</year></movie>");
     desk.file("/Filmy/Blade Runner (1982)/poster.jpg", "poster");
     tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
@@ -740,7 +684,7 @@ TRIAL("Properties: the card of an item of a library") {
     OUGHT(!card.poster_picture().empty());
     SAME(view.head().front(), std::string{"Łowca androidów"});
     SAME(view.head()[1], std::string{"(1982)"});
-    OUGHT(ids_of(card.sheet()) == (std::vector<std::string>{"nfo", "file"}));
+    OUGHT(ids_of(card.sheet()) == (std::vector<std::string>{"nfo", "identity", "files", "poster", "file"}));
 
     const std::string standing = *view.standing().text;
 
@@ -751,4 +695,98 @@ TRIAL("Properties: the card of an item of a library") {
         SAME(standing.substr(one.from, one.upto - one.from), std::string{"✓"});
         SAME(one.part, std::string{"ok"});
     }
+}
+
+// The film of ffmpeg changed in its rows: the language of a sound chosen from its list (narrowed by
+// the letters typed, ↓ moving the choice), a flag turned, the title of a chapter and of the file;
+// they wait, and Ctrl+S writes them as one revision of the headers of Matroska, the file read anew
+// showing them. The journal keeps the revision before and after, and Ctrl+Z writes the one before:
+// the file is as it was.
+TRIAL("Properties: a Matroska film's headers changed, saved as a revision, undone by the reverse") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    furnished(desk);
+
+    Shown shown{desk, scene, "film.mkv"};
+    twa::PropertiesView& view = shown.view();
+    const auto described = [&desk] { return tal::wait(desk.loop, tal::meta::described(Path{"/home/film.mkv"}, tal::Port<tal::fs::Files>{desk.memory})); };
+    const tal::meta::Description before = described();
+    const auto opened = [&](const std::string& key) {
+        shown.active(2);
+        view.go_to(key);
+        scene.press(Key{Code::enter});
+        scene.wait(0ms);
+    };
+
+    SAME(row_of(shown.card().sheet(), "audio1.language").raw, std::string{"pol"});
+
+    opened("audio1.language");
+
+    OUGHT(view.editor() != nullptr);
+    OUGHT(view.editor()->text->empty());
+
+    scene.type("eng");
+    scene.wait(0ms);
+
+    OUGHT(scene.where("› " + twa::language_named("eng")).has_value());
+
+    scene.press(Key{Code::enter});
+    Shown::settled(desk, scene);
+
+    SAME(row_of(shown.card().sheet(), "audio1.language").raw, std::string{"eng"});
+    SAME(row_of(shown.card().sheet(), "audio1.language").value, twa::language_named("eng"));
+    OUGHT(scene.where(twa::language_named("eng") + " ●").has_value());
+
+    opened("audio2.forced");
+    Shown::settled(desk, scene);
+
+    SAME(row_of(shown.card().sheet(), "audio2.forced").value, said::info::yes());
+
+    for (const auto& [key, text] : {std::pair{std::string{"chapter1"}, std::string{"Początek"}}, std::pair{std::string{"general.title"}, std::string{"Nowy"}}}) {
+        opened(key);
+
+        OUGHT(view.editor() != nullptr);
+
+        if (view.editor() != nullptr) view.editor()->text = text;
+
+        scene.press(Key{Code::enter});
+        Shown::settled(desk, scene);
+    }
+
+    SAME(shown.card().pending().size(), std::size_t{4});
+
+    scene.press(Key{U's', Mods{.ctrl = true}});
+    Shown::settled(desk, scene);
+
+    const tal::meta::Description after = described();
+
+    OUGHT(shown.card().pending().empty());
+    OUGHT(shown.card().trouble().empty());
+    SAME(twa::tagged(after, {"title"}), std::string{"Nowy"});
+    SAME(after.streams[1].language, std::string{"eng"});
+    OUGHT(after.streams[2].forced.value_or(false));
+    SAME(after.chapters[0].title, std::string{"Początek"});
+    SAME(row_of(shown.card().sheet(), "general.title").value, std::string{"Nowy"});
+    SAME(shown.screen->journal().records().size(), std::size_t{1});
+
+    const twa::Journal::Record& record = shown.screen->journal().records().front();
+
+    OUGHT(record.steps.front().trace.before.revision.has_value());
+    OUGHT(record.steps.front().trace.after.revision.has_value());
+
+    twa::Journal read;
+
+    OUGHT(read.read(shown.screen->journal().written()));
+    OUGHT(read.records()[0].steps == record.steps);
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    Shown::settled(desk, scene);
+
+    const tal::meta::Description back = described();
+
+    SAME(twa::tagged(back, {"title"}), std::string{"Stary"});
+    SAME(back.streams[1].language, before.streams[1].language);
+    OUGHT(!back.streams[2].forced.value_or(false));
+    SAME(back.chapters[0].title, before.chapters[0].title);
 }

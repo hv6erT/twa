@@ -192,7 +192,23 @@
       {"select": "search label::bad", "style": {"ink": "color230"}},
       {"select": "search label::faint", "style": {"ink": "color252"}},
       {"select": "search label::busy", "style": {"ink": "color228"}},
-      {"select": "search button.default", "style": {"ink": "color228", "paper": "color23", "bold": true}}
+      {"select": "search button.default", "style": {"ink": "color228", "paper": "color23", "bold": true}},
+      {"select": "properties-view table::changed", "style": {"ink": "color180", "paper": "color237"}},
+      {"select": "properties-view table::saving", "style": {"ink": "color180", "paper": "color23"}},
+      {"select": "properties-view table::saved", "style": {"ink": "color114", "paper": "color237"}},
+      {"select": "properties-view table::locked", "style": {"ink": "color252"}},
+      {"select": "editing table", "style": {"ink": "color252"}},
+      {"select": "properties-view input.editing", "style": {"ink": "color187", "paper": "color235", "under": false}},
+      {"select": "properties-view input.editing.wrong", "style": {"ink": "color230", "paper": "color52"}},
+      {"select": "properties-view label.bar.editing", "style": {"ink": "color187", "paper": "color235"}},
+      {"select": "properties-view label.bar.changed", "style": {"ink": "color180", "paper": "color237"}},
+      {"select": "properties-view label.bar.wrong", "style": {"ink": "color230", "paper": "color52"}},
+      {"select": "properties-view label.bar.saving", "style": {"ink": "color180", "paper": "color23"}},
+      {"select": "properties-view label.bar.saved", "style": {"ink": "color114", "paper": "color237"}},
+      {"select": "properties-view label.bar.locked", "style": {"ink": "color252", "paper": "color238"}},
+      {"select": "values table", "style": {"ink": "color252", "paper": "color239"}},
+      {"select": "values table::head", "style": {"ink": "color252", "paper": "color239"}},
+      {"select": "values label.warn", "style": {"ink": "color230", "paper": "color239"}}
     ],
     "glyphs": {}
   }

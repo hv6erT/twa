@@ -9,6 +9,7 @@
 
 #include "evidence.hpp"
 #include "library.hpp"
+#include "mediasaid.hpp"
 #include "shelving.hpp"
 #include "tidying.hpp"
 #include "item.hpp"
@@ -22,7 +23,7 @@ namespace twa {
 // What the card of an item asks of the screen: the window of its posters, of its description
 // from the sources, or of the search that identifies it.
 void Screen::item_asked(const ItemAsked& what) {
-    InfoCard& info = what.card;
+    PropertiesCard& info = what.card;
 
     switch (what.what) {
         case ItemAsked::What::poster:
@@ -34,13 +35,13 @@ void Screen::item_asked(const ItemAsked& what) {
     }
 }
 
-// "Poster from the source": the window of the posters of the item the Info card active shows, of
-// the covers of the album the album card active shows (`AlbumCard::ask_cover`), or of the posters
-// of the item under the cursor of the folder card active (`postering_from`).
+// "Poster from the source": the window of the posters of the item the card of properties active
+// shows, of the covers of the album the album card active shows (`AlbumCard::ask_cover`), or of the
+// posters of the item under the cursor of the folder card active (`postering_from`).
 void Screen::postering() {
     Pane* pane = workspace_->active();
 
-    if (auto* info = pane != nullptr ? dynamic_cast<InfoCard*>(pane->card()) : nullptr) {
+    if (auto* info = pane != nullptr ? dynamic_cast<PropertiesCard*>(pane->card()) : nullptr) {
         if (info->item()) posters_shown(info->files(), *info->item(), info->inquiry(), info->identities());
 
         return;
@@ -193,7 +194,7 @@ tal::Task<void> Screen::poster_taken(std::weak_ptr<PosterForm> form, tal::Port<t
     journal_->noted(Journal::Act::rewrite, std::move(traces));
 
     for (Card* one : workspace_->cards()) {
-        if (auto* info = dynamic_cast<InfoCard*>(one); info != nullptr && info->item() && info->item()->where.same(item.where)) info->relook();
+        if (auto* info = dynamic_cast<PropertiesCard*>(one); info != nullptr && info->item() && info->item()->where.same(item.where)) info->relook();
 
         if (auto* folder = dynamic_cast<FolderCard*>(one); folder != nullptr && folder->folder().same(item.poster.parent())) folder->refresh();
     }
@@ -317,7 +318,7 @@ tal::Task<void> Screen::cover_taken(std::weak_ptr<PosterForm> form, std::weak_pt
 // The window of the description of the item `info` shows from the sources: the details asked in
 // the background (`filled`); "Write NFO" writes the fields that change, with the numbers of the
 // sources, and closes it. Without an inquiry (no source on) the sources are silent.
-void Screen::filling(InfoCard& info) {
+void Screen::filling(PropertiesCard& info) {
     const std::optional<Item>& item = info.item();
     const std::shared_ptr<Inquiry> inquiry = info.inquiry();
 
@@ -325,7 +326,7 @@ void Screen::filling(InfoCard& info) {
 
     auto form = std::make_shared<FillForm>(std::string{item->where.name()});
     const std::weak_ptr<FillForm> held = form;
-    const std::weak_ptr<InfoCard> card = std::static_pointer_cast<InfoCard>(info.shared_from_this());
+    const std::weak_ptr<PropertiesCard> card = std::static_pointer_cast<PropertiesCard>(info.shared_from_this());
     tal::Layers* above = layers();
 
     if (above == nullptr) return;
@@ -358,15 +359,15 @@ std::string detail_of(const Details& from, Field one) {
 // The details of the item of `info` asked of `inquiry` for the window `form`: each field of its
 // description the source fills or says otherwise, as "name: now → from the source"; none when the
 // sources know nothing, the same when nothing changes, silent when they all failed. Accepted, the
-// fields go to the description with the numbers of the sources (`InfoCard::describe`) and the
+// fields go to the description with the numbers of the sources (`PropertiesCard::describe`) and the
 // window closes.
-tal::Task<void> Screen::filled(std::weak_ptr<FillForm> form, std::weak_ptr<InfoCard> info, std::shared_ptr<Inquiry> inquiry) {
+tal::Task<void> Screen::filled(std::weak_ptr<FillForm> form, std::weak_ptr<PropertiesCard> info, std::shared_ptr<Inquiry> inquiry) {
     std::optional<Details> got;
     bool silent = false;
     Form kind = Form::film;
     std::vector<Identity> known;
 
-    if (const std::shared_ptr<InfoCard> card = info.lock()) {
+    if (const std::shared_ptr<PropertiesCard> card = info.lock()) {
         if (card->item() && card->item()->kind == NfoKind::tvshow) kind = Form::series;
 
         known = card->identities();
@@ -384,7 +385,7 @@ tal::Task<void> Screen::filled(std::weak_ptr<FillForm> form, std::weak_ptr<InfoC
     }
 
     const std::shared_ptr<FillForm> window = form.lock();
-    const std::shared_ptr<InfoCard> card = info.lock();
+    const std::shared_ptr<PropertiesCard> card = info.lock();
 
     if (window == nullptr || card == nullptr || !card->item()) co_return;
 
@@ -422,11 +423,11 @@ tal::Task<void> Screen::filled(std::weak_ptr<FillForm> form, std::weak_ptr<InfoC
 
     window->offered(std::move(lines));
 
-    const std::weak_ptr<InfoCard> asked = card;
+    const std::weak_ptr<PropertiesCard> asked = card;
     const std::vector<Identity> numbers = got->known;
 
     hooks_.add(window->on<FillAccepted>([form, asked, fields, numbers](FillAccepted&) {
-        if (const std::shared_ptr<InfoCard> one = asked.lock()) one->describe(fields, numbers);
+        if (const std::shared_ptr<PropertiesCard> one = asked.lock()) one->describe(fields, numbers);
 
         if (const std::shared_ptr<FillForm> shown = form.lock()) shown->close();
     }));
@@ -455,10 +456,11 @@ void Screen::album_searching(AlbumCard& album) {
 }
 
 // "Identify…" in the card `info`: the window that searches the sources for its item, named as its
-// file and its description say, a series sought for a series; nothing is renamed. The result
+// file and its description say (with the size of its picture, when the card read the file), a
+// series sought for a series; nothing is renamed. The result
 // chosen gives the item its numbers and description (`identified`); "Type it…" only closes the
 // window, as the description is typed in the card itself. Without an inquiry nothing opens.
-void Screen::identifying(InfoCard& info) {
+void Screen::identifying(PropertiesCard& info) {
     const std::optional<Item>& item = info.item();
     const std::shared_ptr<Inquiry> inquiry = info.inquiry();
 
@@ -472,6 +474,10 @@ void Screen::identifying(InfoCard& info) {
     known.name = named(file, this_year(tal::Port<tal::Clock>{}));
     known.episodes = item->kind == NfoKind::tvshow ? std::max<std::size_t>(item->episodes.size(), 1) : 0;
 
+    if (info.described().size() == 1 && info.described().front())
+        if (const tal::meta::Stream* picture = picture_of(*info.described().front()); picture != nullptr && picture->width && picture->height)
+            known.picture = std::to_string(*picture->width) + "×" + std::to_string(*picture->height);
+
     if (item->described) {
         const std::string described_title = nfo_value(*item->described, Field::nfo_title);
         const std::string year = nfo_value(*item->described, Field::nfo_year);
@@ -483,7 +489,7 @@ void Screen::identifying(InfoCard& info) {
 
     auto form = std::make_shared<SearchForm>(std::string{item->where.name()}, known, item->library.server, inquiry, false);
     const std::weak_ptr<SearchForm> held = form;
-    const std::weak_ptr<InfoCard> card = std::static_pointer_cast<InfoCard>(info.shared_from_this());
+    const std::weak_ptr<PropertiesCard> card = std::static_pointer_cast<PropertiesCard>(info.shared_from_this());
 
     hooks_.add(form->on<Identified>([this, card, inquiry](Identified& what) { works_.run(identified(card, inquiry, std::move(what.known))); }));
     hooks_.add(form->on<ManualAsked>([held](ManualAsked&) {
@@ -496,8 +502,8 @@ void Screen::identifying(InfoCard& info) {
 // The item of `info` identified as `made` says (its candidate chosen): the details of that
 // candidate asked of `inquiry`, the fields of its description they fill or change, and its numbers
 // at the sources (the candidate's alone when the sources give no details), given to the card
-// (`InfoCard::describe`).
-tal::Task<void> Screen::identified(std::weak_ptr<InfoCard> info, std::shared_ptr<Inquiry> inquiry, Recognized made) {
+// (`PropertiesCard::describe`).
+tal::Task<void> Screen::identified(std::weak_ptr<PropertiesCard> info, std::shared_ptr<Inquiry> inquiry, Recognized made) {
     const Candidate* best = made.consulted ? made.consulted->best() : nullptr;
 
     if (best == nullptr) co_return;
@@ -519,7 +525,7 @@ tal::Task<void> Screen::identified(std::weak_ptr<InfoCard> info, std::shared_ptr
     } catch (const tal::Trouble&) {
     }
 
-    const std::shared_ptr<InfoCard> card = info.lock();
+    const std::shared_ptr<PropertiesCard> card = info.lock();
 
     if (card == nullptr || !card->item()) co_return;
 

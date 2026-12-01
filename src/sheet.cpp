@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <map>
 #include <numeric>
 #include <optional>
 #include <string_view>
@@ -13,16 +14,23 @@
 #include "tal/text.hpp"
 
 #include "info.hpp"
+#include "languagenames.hpp"
 #include "mediasaid.hpp"
+#include "music.hpp"
 #include "nfo.hpp"
 #include "options.hpp"
+#include "photos.hpp"
 #include "said.hpp"
+#include "shelving.hpp"
 
-// The sheet of a card of media properties: what a file and its media are, in sections (General,
-// Video, Audio, Subtitles, Chapters, Attachments, the description of an item of a library, its
-// numbers at the sources, the file on the disk), each of groups of rows, and a head that sums the
-// film up. The rows say each value with an aside of its finer detail, and what kind of value it
-// is: read only, a text or a flag, which the editing of the card will change.
+// The sheet of the card of properties: what an entry and its media are, in sections (General,
+// Video, Audio, Subtitles, Chapters, Attachments of a film; Tags and Sound of a sound; Photo;
+// Document; the description of an item of a library, the item, its seasons and its numbers at the
+// sources; the file on the disk), each of groups of rows, and a head that sums the entry up. The
+// rows say each value with an aside of its finer detail, the value as it is edited, and what kind
+// of value it is: read only, a text, a flag, a choice, a number, a date, or an action that Enter
+// takes; a value that could change but not now says why. Several entries make one sheet, each
+// value theirs when they share it, else what each holds.
 namespace twa {
 
 namespace {
@@ -56,6 +64,18 @@ std::pair<std::string, std::string> sized(std::uint64_t bytes) { return {tal::te
 
 // "yes" or "no".
 std::string flag_said(bool on) { return on ? said::info::yes() : said::info::no(); }
+
+// A flag as it is edited: "1" or "0".
+std::string flag_raw(bool on) { return on ? "1" : "0"; }
+
+// Every language as a choice: its code of ISO 639-2 and its name with it (`language_named`).
+std::vector<SheetChoice> language_choices() {
+    std::vector<SheetChoice> made;
+
+    for (const LanguageName& one : language_names()) made.push_back(SheetChoice{one.code, language_named(one.code)});
+
+    return made;
+}
 
 // The language of a stream: its BCP 47 tag or code as the file gives it, "und" (undetermined)
 // when it gives none.
@@ -121,19 +141,20 @@ std::string transfer_standard(const Stream& one) {
 // hearing and a commentary (for sound and subtitles); each as the file sets it, off when it says
 // nothing.
 void flagged(std::vector<SheetRow>& rows, const std::string& key, const Stream& one) {
-    rows.push_back(SheetRow{key + ".default", said::sheet::names::by_default(), flag_said(one.by_default.value_or(false)), {}, RowKind::flag});
+    rows.push_back(SheetRow{key + ".default", said::sheet::names::by_default(), flag_said(one.by_default.value_or(false)), {}, RowKind::flag, flag_raw(one.by_default.value_or(false))});
 
     if (one.kind == Stream::Kind::video) return;
 
-    rows.push_back(SheetRow{key + ".forced", said::sheet::names::forced(), flag_said(one.forced.value_or(false)), {}, RowKind::flag});
-    rows.push_back(SheetRow{key + ".hearing", said::sheet::names::hearing(), flag_said(one.hearing_impaired.value_or(false)), {}, RowKind::flag});
-    rows.push_back(SheetRow{key + ".commentary", said::sheet::names::commentary(), flag_said(one.commentary.value_or(false)), {}, RowKind::flag});
+    rows.push_back(SheetRow{key + ".forced", said::sheet::names::forced(), flag_said(one.forced.value_or(false)), {}, RowKind::flag, flag_raw(one.forced.value_or(false))});
+    rows.push_back(SheetRow{key + ".hearing", said::sheet::names::hearing(), flag_said(one.hearing_impaired.value_or(false)), {}, RowKind::flag, flag_raw(one.hearing_impaired.value_or(false))});
+    rows.push_back(SheetRow{key + ".commentary", said::sheet::names::commentary(), flag_said(one.commentary.value_or(false)), {}, RowKind::flag, flag_raw(one.commentary.value_or(false))});
 }
 
-// The rows of the name and the language of a track, both texts.
+// The rows of the name (a text) and the language of a track, the language by its name with its
+// code (a choice of every language), the kind of its code beside it.
 void named(std::vector<SheetRow>& rows, const std::string& key, const Stream& one) {
     rows.push_back(SheetRow{key + ".name", said::sheet::names::track_name(), one.name, {}, RowKind::text});
-    rows.push_back(SheetRow{key + ".language", said::sheet::names::language(), language_said(one), language_kind(one), RowKind::text});
+    rows.push_back(SheetRow{key + ".language", said::sheet::names::language(), language_named(language_said(one)), language_kind(one), RowKind::choice, language_said(one), language_choices()});
 }
 
 // The bitrate of a track, beside it the mode of its bitrate, its peak, and its bytes with their
@@ -309,9 +330,8 @@ SheetGroup words_group(const Stream& one, std::size_t number) {
     return made;
 }
 
-// The section General: the container with its version, the title of the file (a text, since
-// Matroska keeps one), the length, size and overall bitrate, when and by what it was written, its
-// id.
+// The section General: the container with its version, the title of the file (a text), the
+// length, size and overall bitrate, when and by what it was written, its id.
 SheetSection general_section(const tal::fs::Entry& entry, const tal::meta::Description& one) {
     SheetGroup group{said::sheet::groups::container(), {}};
     std::vector<SheetRow>& rows = group.rows;
@@ -323,12 +343,11 @@ SheetSection general_section(const tal::fs::Entry& entry, const tal::meta::Descr
     if (one.properties.bitrate) bitrate = bitrate_said(*one.properties.bitrate);
     else if (length && length->count() > 0) bitrate = bitrate_said(static_cast<std::uint32_t>(std::min(8.0 * static_cast<double>(entry.size) * 1000.0 / static_cast<double>(length->count()), 4e9)));
 
-    const bool matroska = container.format == "Matroska" || container.format == "WebM";
     const std::string application = container.application.empty() ? container.library : container.application;
 
     rows.push_back(SheetRow{"general.format", said::info::names::container(), container.version.empty() ? container.format : said::info::versioned(container.format, container.version), one.type, RowKind::read});
-    rows.push_back(SheetRow{"general.title", said::info::names::title(), tagged(one, {"title"}), {}, matroska ? RowKind::text : RowKind::read});
-    rows.push_back(SheetRow{"general.duration", said::info::names::duration(), length ? clocked_exactly(*length) : std::string{}, length ? seconds_said(*length) : std::string{}, RowKind::read});
+    rows.push_back(SheetRow{"general.title", said::info::names::title(), tagged(one, {"title"}), {}, RowKind::text, tagged(one, {"title"})});
+    rows.push_back(SheetRow{"general.duration", said::info::names::duration(), length ? clocked_exactly(*length) : std::string{}, length ? seconds_said(*length) : std::string{}, RowKind::read, length ? std::to_string(length->count()) : std::string{}});
     rows.push_back(SheetRow{"general.size", said::info::names::size(), brief, bytes, RowKind::read});
     rows.push_back(SheetRow{"general.bitrate", said::info::names::bitrate(), bitrate, bitrate.empty() ? std::string{} : said::sheet::overall(), RowKind::read});
     rows.push_back(SheetRow{"general.encoded", said::info::names::encoded(), container.made ? tal::text::date(*container.made, tal::text::Style::stamp) : std::string{}, {}, RowKind::read});
@@ -371,7 +390,7 @@ SheetSection chapters_section(const tal::meta::Description& one) {
         char number[24] = {};
 
         (void)std::snprintf(number, sizeof number, "%02zu", at + 1);
-        group.rows.push_back(SheetRow{"chapter" + std::to_string(at + 1), std::string{number} + " · " + clocked_exactly(chapter.start), chapter.title, chapter.language, RowKind::text});
+        group.rows.push_back(SheetRow{"chapter" + std::to_string(at + 1), std::string{number} + " · " + clocked_exactly(chapter.start), chapter.title, chapter.language, RowKind::text, chapter.title});
     }
 
     return SheetSection{"chapters", said::sheet::sections::chapters(), {std::move(group)}};
@@ -391,55 +410,411 @@ SheetSection attachments_section(const tal::meta::Description& one) {
     return SheetSection{"attachments", said::sheet::sections::attachments(), {std::move(group)}};
 }
 
-// The section of the description (NFO) of an item, each field a text; none when the item has no
-// description twa can read.
-std::optional<SheetSection> nfo_section(const Item& item) {
-    if (!item.described) return std::nullopt;
+// Whether `one` is a folder, or a link to one.
+bool foldered(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder); }
 
+// Whether the content of `one` cannot be written: it is read only, or its owner may not write it.
+bool unwritable(const tal::fs::Entry& one) { return one.attributes.readonly || (one.rights && (*one.rights & 0200U) == 0); }
+
+// Whether `one` is a sound whose tags tal writes: MP3 (also known by its tag of ID3v2 alone), FLAC,
+// Ogg and MP4.
+bool tags_written(const tal::meta::Description& one) {
+    const std::string_view type = one.type;
+
+    if (type == "audio/mpeg" || type == "audio/flac" || type == "audio/ogg" || type == "application/ogg" || type == "audio/mp4") return true;
+
+    return type.empty() && std::any_of(one.fields.begin(), one.fields.end(), [](const tal::meta::Field& field) { return field.scheme == tal::meta::Scheme::id3v2; });
+}
+
+// Whether a description is of a Matroska or WebM file, whose headers change in place.
+bool matroska(const tal::meta::Description& one) { return one.container && (one.container->format == "Matroska" || one.container->format == "WebM"); }
+
+// `reason` given to every row of `section` that changes, so that it does not change now.
+void locked_all(SheetSection& section, const std::string& reason) {
+    for (SheetGroup& group : section.groups)
+        for (SheetRow& row : group.rows)
+            if (row.kind != RowKind::read && row.locked.empty()) row.locked = reason;
+}
+
+// A moment as the rows say it, to the second.
+std::string stamp(std::chrono::system_clock::time_point when) { return tal::text::date(when, tal::text::Style::stamp); }
+
+// A track and its count, "1/21", or the track alone; empty without one.
+std::string counted(std::optional<int> one, std::optional<int> of) {
+    if (!one) return {};
+
+    return of ? std::to_string(*one) + "/" + std::to_string(*of) : std::to_string(*one);
+}
+
+// The rights `rights` as the row says them: rwxr-xr-x (755).
+std::string rights_said(std::uint16_t rights) {
+    char octal[8] = {};
+
+    (void)std::snprintf(octal, sizeof octal, "%03o", static_cast<unsigned>(rights & 0777U));
+
+    return said::info::rights_value(rights_text(rights), octal);
+}
+
+// The rights `rights` in three octal digits, as they are edited.
+std::string octal_said(std::uint16_t rights) {
+    char octal[8] = {};
+
+    (void)std::snprintf(octal, sizeof octal, "%03o", static_cast<unsigned>(rights & 0777U));
+
+    return octal;
+}
+
+// The orientations of EXIF as choices, 1 to 8, each by its words.
+std::vector<SheetChoice> orientations() {
+    std::vector<SheetChoice> made;
+
+    for (std::uint8_t one = 1; one <= 8; ++one) made.push_back(SheetChoice{std::to_string(one), turned_text(one)});
+
+    return made;
+}
+
+// The section of the file on the disk, in groups: the file (its name, a text for one entry; its
+// folder, kind with the type its content tells, size with its bytes, the target of a link), its
+// days (the last change a date, the birth where it is known) and its rights (three octal digits)
+// or else its attributes (flags).
+SheetSection file_section(const tal::fs::Entry& entry, const tal::meta::Description* described) {
+    SheetGroup file{said::sheet::groups::file(), {}};
+    SheetGroup days{said::sheet::groups::dates(), {}};
+    SheetGroup rights{entry.rights ? said::sheet::groups::rights() : said::sheet::groups::attributes(), {}};
+    const std::string name = entry.where.name().empty() ? entry.where.text() : std::string{entry.where.name()};
+
+    file.rows.push_back(SheetRow{"file.name", said::info::names::name(), name, {}, RowKind::text, name});
+    file.rows.push_back(SheetRow{"file.where", said::info::names::where(), entry.where.parent().text(), {}, RowKind::read});
+    file.rows.push_back(SheetRow{"file.kind", said::info::names::kind(), kind_of(entry), described != nullptr ? described->type : std::string{}, RowKind::read});
+
+    if (!foldered(entry)) {
+        const auto [brief, bytes] = sized(entry.size);
+
+        file.rows.push_back(SheetRow{"file.size", said::info::names::size(), brief, bytes, RowKind::read, std::to_string(entry.size)});
+    }
+
+    if (entry.target) file.rows.push_back(SheetRow{"file.target", said::info::names::target(), entry.target->text(), {}, RowKind::read});
+
+    days.rows.push_back(SheetRow{"file.modified", said::info::names::modified(), stamp(entry.modified), {}, RowKind::date, stamp(entry.modified)});
+
+    if (entry.created) days.rows.push_back(SheetRow{"file.created", said::info::names::created(), stamp(*entry.created), {}, RowKind::read});
+
+    if (entry.rights) {
+        rights.rows.push_back(SheetRow{"file.rights", said::info::names::rights(), rights_said(*entry.rights), {}, RowKind::number, octal_said(*entry.rights)});
+    } else {
+        rights.rows.push_back(SheetRow{"file.readonly", said::info::names::readonly(), flag_said(entry.attributes.readonly), {}, RowKind::flag, flag_raw(entry.attributes.readonly)});
+        rights.rows.push_back(SheetRow{"file.hidden", said::info::names::hidden(), flag_said(entry.attributes.hidden), {}, RowKind::flag, flag_raw(entry.attributes.hidden)});
+        rights.rows.push_back(SheetRow{"file.system", said::info::names::system(), flag_said(entry.attributes.system), {}, RowKind::flag, flag_raw(entry.attributes.system)});
+    }
+
+    return SheetSection{"file", said::sheet::sections::file(), {std::move(file), std::move(days), std::move(rights)}};
+}
+
+// The section of a photo: its size, camera and place (read), the moment it was taken (a date), its
+// orientation (a choice of the eight of EXIF), rating (a number 0 to 5, as stars), caption,
+// keywords, author and copyright (texts).
+SheetSection photo_section(const tal::meta::Description& one) {
+    SheetGroup group{said::sheet::groups::photo(), {}};
+    const tal::meta::Photo& photo = *one.photo;
+    const auto text = [&one](PhotoField field) { return photo_text(one, field).value_or(std::string{}); };
+    const std::string taken = taken_stamp(photo.taken).value_or(std::string{});
+    const std::string camera = photo.model.starts_with(photo.make) || photo.make.empty() ? photo.model : photo.model.empty() ? photo.make : photo.make + " " + photo.model;
+    const std::optional<std::int64_t> rating = photo_rating(one);
+    std::string place;
+
+    if (photo.place)
+        place = said::info::spot(tal::text::number(std::abs(photo.place->latitude), 4), photo.place->latitude < 0 ? "S" : "N", tal::text::number(std::abs(photo.place->longitude), 4),
+                                 photo.place->longitude < 0 ? "W" : "E");
+
+    group.rows.push_back(SheetRow{"photo.dimensions", said::info::names::dimensions(), photo.width > 0 ? said::info::pixels(std::to_string(photo.width), std::to_string(photo.height)) : std::string{}, {}, RowKind::read});
+    group.rows.push_back(SheetRow{"photo.camera", said::info::names::camera(), camera, {}, RowKind::read});
+    group.rows.push_back(SheetRow{"photo.taken", said::info::names::taken(), taken, {}, RowKind::date, taken});
+    group.rows.push_back(SheetRow{"photo.place", said::info::names::place(), place, {}, RowKind::read});
+    group.rows.push_back(SheetRow{"photo.orientation", said::info::names::orientation(), turned_text(photo.orientation), {}, RowKind::choice, std::to_string(photo.orientation), orientations()});
+    group.rows.push_back(SheetRow{"photo.rating", said::info::names::rating(), starred(rating), {}, RowKind::number, rating ? std::to_string(*rating) : std::string{}});
+    group.rows.push_back(SheetRow{"photo.caption", said::info::names::caption(), text(PhotoField::caption), {}, RowKind::text, text(PhotoField::caption)});
+    group.rows.push_back(SheetRow{"photo.keywords", said::info::names::keywords(), text(PhotoField::keywords), {}, RowKind::text, text(PhotoField::keywords)});
+    group.rows.push_back(SheetRow{"photo.author", said::info::names::author(), text(PhotoField::author), {}, RowKind::text, text(PhotoField::author)});
+    group.rows.push_back(SheetRow{"photo.copyright", said::info::names::copyright(), text(PhotoField::copyright), {}, RowKind::text, text(PhotoField::copyright)});
+
+    return SheetSection{"photo", said::sheet::sections::photo(), {std::move(group)}};
+}
+
+// The sections of a sound at `where`: Tags (texts, the track and the disc numbers with their
+// counts; read as music reads them, `track_of`), Sound (its codec, sampling, channels, length,
+// bitrate and encoder) and Covers (each picture it holds).
+std::vector<SheetSection> sound_sections(const tal::Path& where, const tal::meta::Description& one) {
+    const Track track = track_of(where, one, 0);
+    SheetGroup tags{said::sheet::groups::tags(), {}};
+    SheetGroup sound{said::sheet::groups::sound(), {}};
+    const tal::meta::Properties& is = one.properties;
+    const tal::meta::Stream* stream = one.streams.size() == 1 ? &one.streams.front() : nullptr;
+    const auto text = [&tags](std::string key, std::string label, const std::string& value) { tags.rows.push_back(SheetRow{std::move(key), std::move(label), value, {}, RowKind::text, value}); };
+    std::string sampling;
+
+    text("tags.title", said::info::names::title(), track.title);
+    text("tags.artist", said::info::names::artist(), track.artist);
+    text("tags.album", said::info::names::album(), track.album);
+    text("tags.album_artist", said::sheet::names::album_artist(), track.album_artist);
+    tags.rows.push_back(SheetRow{"tags.track", said::sheet::names::track(), counted(track.number, track.numbers), {}, RowKind::number, counted(track.number, track.numbers)});
+    tags.rows.push_back(SheetRow{"tags.disc", said::sheet::names::disc(), counted(track.disc, track.discs), {}, RowKind::number, counted(track.disc, track.discs)});
+    text("tags.date", said::sheet::names::date(), track.date.empty() && track.year ? std::to_string(*track.year) : track.date);
+    text("tags.genre", said::info::names::genre(), tagged(one, {"tcon", "genre", "©gen"}));
+
+    if (is.rate) sampling = said::info::kilohertz(tal::text::number(*is.rate / 1000.0, *is.rate % 1000 == 0 ? 0 : 1));
+
+    if (is.depth) sampling = dotted({sampling, said::info::bits(std::to_string(*is.depth))});
+
+    sound.rows.push_back(SheetRow{"sound.format", said::sheet::names::format(), stream != nullptr ? sound_named(*stream) : std::string{}, dotted({one.type, stream != nullptr && stream->lossless.value_or(false) ? said::info::lossless() : std::string{}}), RowKind::read});
+    sound.rows.push_back(SheetRow{"sound.sampling", said::info::names::sampling(), sampling, {}, RowKind::read});
+    sound.rows.push_back(SheetRow{"sound.channels", said::info::names::channels(), is.channels ? channelled(*is.channels) : std::string{}, stream != nullptr ? stream->layout : std::string{}, RowKind::read});
+    sound.rows.push_back(SheetRow{"sound.duration", said::info::names::duration(), is.duration ? clocked_exactly(*is.duration) : std::string{}, {}, RowKind::read, is.duration ? std::to_string(is.duration->count()) : std::string{}});
+    sound.rows.push_back(SheetRow{"sound.bitrate", said::info::names::bitrate(), is.bitrate ? bitrate_said(*is.bitrate) : std::string{},
+                                  stream != nullptr && stream->bitrate_mode ? (*stream->bitrate_mode == tal::meta::BitrateMode::constant ? said::info::constant() : said::info::varying()) : std::string{}, RowKind::read});
+    sound.rows.push_back(SheetRow{"sound.encoder", said::info::names::encoder(), stream != nullptr ? stream->encoder : std::string{}, stream != nullptr ? stream->settings : std::string{}, RowKind::read});
+
+    std::vector<SheetSection> made{SheetSection{"tags", said::sheet::sections::tags(), {std::move(tags)}}, SheetSection{"sound", said::sheet::sections::sound(), {std::move(sound)}}};
+
+    if (!one.pictures.empty()) {
+        SheetGroup covers{said::sheet::groups::covers(std::to_string(one.pictures.size())), {}};
+
+        for (std::size_t at = 0; at < one.pictures.size(); ++at) {
+            const tal::meta::Picture& picture = one.pictures[at];
+
+            covers.rows.push_back(SheetRow{"cover" + std::to_string(at + 1), said::info::held_picture(picture.type), tal::text::size(picture.size), picture.said, RowKind::read});
+        }
+
+        made.push_back(SheetSection{"covers", said::sheet::sections::covers(), {std::move(covers)}});
+    }
+
+    if (!tags_written(one)) locked_all(made.front(), said::sheet::locked::tags());
+
+    return made;
+}
+
+// The section of a PDF: its version, pages, the size of its first page, the pages with text, its
+// bookmarks and whether it is encrypted.
+SheetSection document_section(const tal::meta::Description& one) {
+    SheetGroup group{said::sheet::groups::document(), {}};
+    const tal::meta::Document& document = *one.document;
+
+    group.rows.push_back(SheetRow{"document.version", said::info::names::version(), document.version, {}, RowKind::read});
+    group.rows.push_back(SheetRow{"document.pages", said::info::names::pages(), std::to_string(document.pages), {}, RowKind::read});
+    group.rows.push_back(SheetRow{"document.page_size", said::info::names::page_size(), document.sheets.empty() ? std::string{} : paged(document.sheets.front()), {}, RowKind::read});
+    group.rows.push_back(SheetRow{"document.text", said::info::names::text_pages(), said::info::of(std::to_string(document.with_text), std::to_string(document.pages)), {}, RowKind::read});
+    group.rows.push_back(SheetRow{"document.bookmarks", said::info::names::bookmarks(), std::to_string(document.bookmarks), {}, RowKind::read});
+    group.rows.push_back(SheetRow{"document.encrypted", said::info::names::encrypted(), flag_said(document.encrypted), {}, RowKind::read});
+
+    return SheetSection{"document", said::sheet::sections::document(), {std::move(group)}};
+}
+
+// What a file of an item is, as its row names it.
+std::string belonging_said(Belonging one) {
+    switch (one) {
+        case Belonging::video: return said::item::video();
+        case Belonging::subtitles: return said::item::subtitles();
+        case Belonging::nfo: return said::item::nfo();
+        case Belonging::poster: return said::item::picture();
+        case Belonging::fanart: return said::item::background();
+        case Belonging::extra: return said::item::extra();
+        case Belonging::other: return said::item::other();
+    }
+
+    return said::item::other();
+}
+
+// The section of the description (NFO) of an item: each field a text, locked where twa may not
+// write it (a release's description, or a library that keeps none), with what is so said in a row
+// of its own; then "fill from the sources" where there are numbers to ask by and "identify", the
+// actions Enter takes.
+SheetSection nfo_section(const Item& item, bool numbered) {
     SheetGroup group{said::sheet::groups::nfo(std::string{item.nfo.name()}), {}};
+    const bool foreign = item.nfo_there && !item.described;
+    const bool off = !item.nfo_there && !item.library.nfo;
+    const std::string locked = foreign ? said::sheet::locked::foreign() : off ? said::sheet::locked::off() : std::string{};
 
-    for (const Field field : nfo_fields(item.kind)) group.rows.push_back(SheetRow{"nfo." + std::to_string(static_cast<int>(field)), field_said(field), nfo_value(*item.described, field), {}, RowKind::text});
+    if (foreign) group.rows.push_back(SheetRow{"nfo.state", said::item::nfo(), said::item::foreign(), {}, RowKind::read});
+    else if (off) group.rows.push_back(SheetRow{"nfo.state", said::item::nfo(), said::item::nfo_off(), {}, RowKind::read});
+    else if (!item.nfo_there) group.rows.push_back(SheetRow{"nfo.state", said::item::nfo(), said::item::nfo_made(), {}, RowKind::read});
+
+    for (const Field field : nfo_fields(item.kind)) {
+        const std::string value = item.described ? nfo_value(*item.described, field) : std::string{};
+
+        group.rows.push_back(SheetRow{"nfo." + std::string{nfo_tag(field)}, field_said(field), value, {}, RowKind::text, value, {}, locked});
+    }
+
+    if (locked.empty() && numbered) group.rows.push_back(SheetRow{"nfo.fill", {}, said::item::fill(), {}, RowKind::action});
+
+    if (locked.empty()) group.rows.push_back(SheetRow{"nfo.identify", {}, said::item::identify(), {}, RowKind::action});
 
     return SheetSection{"nfo", said::sheet::sections::nfo(), {std::move(group)}};
 }
 
-// The section of the numbers of an item at the sources; none without a number.
-std::optional<SheetSection> identity_section(const std::vector<Identity>& identities) {
-    if (identities.empty()) return std::nullopt;
-
+// The section of the numbers of an item at the sources, each an action that opens its page; that
+// there is none without one.
+SheetSection identity_section(const std::vector<Identity>& identities) {
     SheetGroup group{said::sheet::groups::numbers(), {}};
 
-    for (const Identity& one : identities) group.rows.push_back(SheetRow{"identity." + one.kind, source_named(one.kind), one.id, {}, RowKind::read});
+    for (const Identity& one : identities) group.rows.push_back(SheetRow{"identity." + one.kind, source_named(one.kind), one.id, {}, RowKind::action, one.kind + ":" + one.id});
+
+    if (identities.empty()) group.rows.push_back(SheetRow{"identity", {}, said::item::no_numbers(), {}, RowKind::read});
 
     return SheetSection{"identity", said::sheet::sections::identity(), {std::move(group)}};
 }
 
-// The section of the file on the disk: the rows of the Info of one entry without its media
-// (`properties_of`), those that the Info changes texts.
-SheetSection file_section(const tal::fs::Entry& entry) {
-    SheetGroup group{said::sheet::groups::file(), {}};
+// The sections of the files of an item, each an action that opens it, and of its poster (an action
+// that asks the sources for posters); an episode has no poster of its own.
+std::vector<SheetSection> files_sections(const Item& item) {
+    SheetGroup files{said::sheet::groups::files(std::to_string(item.files.size())), {}};
 
-    for (const Property& one : properties_of({entry}, {}, 0)) {
-        const std::string key = "file." + std::to_string(static_cast<int>(one.field));
+    for (const Companion& one : item.files) files.rows.push_back(SheetRow{"files." + one.where.text(), belonging_said(one.belonging), std::string{one.where.name()}, {}, RowKind::action, one.where.text()});
 
-        group.rows.push_back(SheetRow{key, one.label, one.value == "—" ? std::string{} : one.value, {}, one.editable ? RowKind::text : RowKind::read});
+    std::vector<SheetSection> made{SheetSection{"files", said::sheet::sections::files(), {std::move(files)}}};
+
+    if (item.kind != NfoKind::episode) {
+        SheetGroup poster{said::sheet::groups::poster(), {}};
+
+        poster.rows.push_back(SheetRow{"poster", said::item::picture(), item.poster_there ? std::string{item.poster.name()} : said::item::no_poster(), {}, RowKind::action});
+        made.push_back(SheetSection{"poster", said::sheet::sections::poster(), {std::move(poster)}});
     }
 
-    return SheetSection{"file", said::sheet::sections::file(), {std::move(group)}};
+    return made;
 }
 
-// The head: the title (the item's, else the file's own, else its name), a line of the year, the
-// original title and the director from the description, the chips of the picture (size, codec,
-// HDR lit, frames), the length, the sounds, the subtitles, the size with the bitrate; and the
-// state of the item (✓ when it is in its place) with what it holds (✓ its description).
+// The section of the seasons of a series: each season (an action that opens or closes it) with its
+// episodes on the disk against those of the source, saying so of one whose episodes the source did
+// not give; open, its episodes (their titles texts, which rename their files) with the source's
+// title where it differs, and those missing.
+SheetSection seasons_section(const Item& item, const std::vector<Telecast>& telecasts, const std::set<int>& open) {
+    std::map<int, std::vector<const DiskEpisode*>> disk;
+    std::map<int, std::vector<const Telecast*>> listed;
+    std::set<int> seasons;
+    std::set<int> unlisted;
+    SheetGroup group{said::sheet::groups::seasons(), {}};
+
+    for (const DiskEpisode& episode : item.episodes) {
+        disk[episode.season].push_back(&episode);
+        seasons.insert(episode.season);
+    }
+
+    for (const Telecast& episode : telecasts) {
+        seasons.insert(episode.season);
+
+        if (episode.number == 0) unlisted.insert(episode.season);
+        else listed[episode.season].push_back(&episode);
+    }
+
+    for (const int season : seasons) {
+        const std::vector<const DiskEpisode*>& have = disk[season];
+        const std::vector<const Telecast*>& here = listed[season];
+        std::vector<const Telecast*> missing;
+
+        for (const Telecast* episode : here)
+            if (std::none_of(have.begin(), have.end(), [episode](const DiskEpisode* mine) { return mine->number == episode->number; })) missing.push_back(episode);
+
+        const bool opened = open.contains(season);
+        const std::string named_season = season == 0 ? said::item::specials() : "Season " + std::string(season < 10 ? "0" : "") + std::to_string(season);
+        std::string value = here.empty() ? std::to_string(have.size()) : said::item::counted(std::to_string(have.size()), std::to_string(here.size()));
+
+        if (unlisted.contains(season)) value += " · " + said::item::unlisted();
+
+        if (!missing.empty()) value += " · " + said::item::missing_in(episode_key(season, missing.front()->number)) + (missing.size() > 1 ? " +" + std::to_string(missing.size() - 1) : std::string{});
+
+        group.rows.push_back(SheetRow{"season." + std::to_string(season), std::string{opened ? "▾ " : "▸ "} + named_season, value, {}, RowKind::action, std::to_string(season)});
+
+        if (!opened) continue;
+
+        for (const DiskEpisode* episode : have) {
+            const std::string key = episode_key(episode->season, episode->number);
+            const auto sourced = std::find_if(here.begin(), here.end(), [episode](const Telecast* told) { return told->number == episode->number; });
+            const std::string aside = sourced != here.end() && !(*sourced)->title.empty() && (*sourced)->title != episode->title ? said::item::sourced((*sourced)->title) : std::string{};
+
+            group.rows.push_back(SheetRow{"episode." + key, "  ✔ " + key, episode->title, aside, RowKind::text, episode->title});
+        }
+
+        for (const Telecast* episode : missing) {
+            const std::string key = episode_key(episode->season, episode->number);
+
+            group.rows.push_back(SheetRow{"missing." + key, "  · " + key, said::item::absent(episode->title), {}, RowKind::read});
+        }
+    }
+
+    return SheetSection{"seasons", said::sheet::sections::seasons(), {std::move(group)}};
+}
+
+// The section of the twins of an item: the file it is the twin of, and the place its print says it
+// had; none with neither.
+std::optional<SheetSection> twins_section(const SheetSource& source) {
+    SheetGroup group{said::sheet::groups::twins(), {}};
+
+    if (!source.twin.empty()) group.rows.push_back(SheetRow{"twin", std::string{twin_sign}, said::prints::twin(source.twin), {}, RowKind::read});
+
+    if (!source.printed.empty()) group.rows.push_back(SheetRow{"printed", {}, said::prints::from(source.printed), {}, RowKind::read});
+
+    if (group.rows.empty()) return std::nullopt;
+
+    return SheetSection{"twins", said::sheet::sections::twins(), {std::move(group)}};
+}
+
+// The chips of a film: the size, codec with its profile and HDR (lit) of its picture, its frames,
+// its length, each sound with its channels and language, the languages of its subtitles.
+void film_chips(SheetHead& made, const tal::meta::Description& one) {
+    if (const Stream* picture = picture_of(one)) {
+        if (picture->width && picture->height) made.chips.push_back({std::to_string(*picture->width) + "×" + std::to_string(*picture->height)});
+
+        const std::string profile = picture->profile.substr(0, picture->profile.find('@'));
+
+        made.chips.push_back({codec_short(picture->codec) + (profile.empty() ? "" : " " + profile)});
+
+        if (const std::string hdr = hdr_named(*picture); !hdr.empty()) made.chips.push_back({hdr, true});
+
+        if (picture->frame_rate && picture->frame_rate->denominator != 0) {
+            const double rate = static_cast<double>(picture->frame_rate->numerator) / picture->frame_rate->denominator;
+
+            made.chips.push_back({said::info::frame_rate(tal::text::number(rate, picture->frame_rate->denominator == 1 ? 0 : 3))});
+        }
+    }
+
+    if (one.properties.duration) made.chips.push_back({clocked(*one.properties.duration)});
+
+    std::vector<std::string> words;
+
+    for (const Stream& stream : one.streams) {
+        if (stream.kind == Stream::Kind::audio) {
+            const std::string channels = stream.channels ? " " + channelled(*stream.channels) : std::string{};
+
+            made.chips.push_back({dotted({sound_short(stream) + channels, capitals(stream.language)})});
+        } else if (stream.kind == Stream::Kind::subtitle) {
+            words.push_back((stream.language.empty() ? stream.codec : capitals(stream.language)) + (stream.forced.value_or(false) ? " " + said::info::flags::forced() : std::string{}));
+        }
+    }
+
+    if (!words.empty()) {
+        std::string listed;
+
+        for (const std::string& word : words) listed += (listed.empty() ? "" : ", ") + word;
+
+        made.chips.push_back({said::sheet::subtitles_chip(listed)});
+    }
+}
+
+// The head of one entry, by what it is. A film: the title (the item's, else the file's own, else
+// its name), a line of the year, the original title and the director, its chips (`film_chips`).
+// A sound: its title, a line of the artist, the album with its year and the track; chips of its
+// codec, sampling, channels, length and bitrate. A photo: its size and camera, the moment it was
+// taken. A PDF: its version, pages with their size. Any other: its kind. Each ends with the size
+// (with the bitrate of a film), then the rights and the last change of what is no media. The state:
+// that of the item (✓ when in its place) with what it holds, the numbers and the chapters.
 SheetHead head_of(const SheetSource& source) {
     SheetHead made;
     const tal::meta::Description* one = source.described;
     const Nfo* nfo = source.item != nullptr && source.item->described ? &*source.item->described : nullptr;
     const std::string own = one != nullptr ? tagged(*one, {"title"}) : std::string{};
     const std::string nfo_title = nfo != nullptr ? nfo_value(*nfo, Field::nfo_title) : std::string{};
+    const std::string name = source.entry.where.name().empty() ? source.entry.where.text() : std::string{source.entry.where.name()};
+    const Medium medium = one != nullptr ? medium_of(*one) : Medium::none;
 
-    made.title = !nfo_title.empty() ? nfo_title : !own.empty() ? own : std::string{source.entry.where.name()};
+    made.title = !nfo_title.empty() ? nfo_title : !own.empty() ? own : name;
 
     if (nfo != nullptr) {
         const std::string year = nfo_value(*nfo, Field::nfo_year);
@@ -449,52 +824,76 @@ SheetHead head_of(const SheetSource& source) {
         made.line = dotted({year.empty() ? std::string{} : "(" + year + ")", original == made.title ? std::string{} : original, director.empty() ? std::string{} : said::sheet::directed(director)});
     }
 
-    if (one != nullptr) {
-        if (const Stream* picture = picture_of(*one)) {
-            if (picture->width && picture->height) made.chips.push_back({std::to_string(*picture->width) + "×" + std::to_string(*picture->height)});
+    switch (medium) {
+        case Medium::video: {
+            film_chips(made, *one);
 
-            const std::string profile = picture->profile.substr(0, picture->profile.find('@'));
+            std::string bitrate;
 
-            made.chips.push_back({codec_short(picture->codec) + (profile.empty() ? "" : " " + profile)});
+            if (one->properties.duration && one->properties.duration->count() > 0)
+                bitrate = bitrate_said(static_cast<std::uint32_t>(std::min(8.0 * static_cast<double>(source.entry.size) * 1000.0 / static_cast<double>(one->properties.duration->count()), 4e9)));
 
-            if (const std::string hdr = hdr_named(*picture); !hdr.empty()) made.chips.push_back({hdr, true});
-
-            if (picture->frame_rate && picture->frame_rate->denominator != 0) {
-                const double rate = static_cast<double>(picture->frame_rate->numerator) / picture->frame_rate->denominator;
-
-                made.chips.push_back({said::info::frame_rate(tal::text::number(rate, picture->frame_rate->denominator == 1 ? 0 : 3))});
-            }
+            made.chips.push_back({dotted({tal::text::size(source.entry.size), bitrate})});
+            break;
         }
+        case Medium::sound: {
+            const Track track = track_of(source.entry.where, *one, 0);
+            const tal::meta::Properties& is = one->properties;
+            const std::string album = track.album.empty() ? std::string{} : track.album + (track.year ? " (" + std::to_string(*track.year) + ")" : std::string{});
 
-        if (one->properties.duration) made.chips.push_back({clocked(*one->properties.duration)});
+            if (!track.title.empty()) made.title = track.title;
 
-        std::vector<std::string> words;
+            made.line = dotted({track.artist, album, track.number ? said::sheet::tracked(counted(track.number, track.numbers)) : std::string{}});
+            if (const std::string format = one->streams.size() == 1 ? sound_short(one->streams.front()) : codec_short(one->type); !format.empty()) made.chips.push_back({format});
 
-        for (const Stream& stream : one->streams) {
-            if (stream.kind == Stream::Kind::audio) {
-                const std::string channels = stream.channels ? " " + channelled(*stream.channels) : std::string{};
+            if (is.rate) made.chips.push_back({dotted({said::info::kilohertz(tal::text::number(*is.rate / 1000.0, *is.rate % 1000 == 0 ? 0 : 1)), is.depth ? said::info::bits(std::to_string(*is.depth)) : std::string{}})});
 
-                made.chips.push_back({dotted({sound_short(stream) + channels, capitals(stream.language)})});
-            } else if (stream.kind == Stream::Kind::subtitle) {
-                words.push_back((stream.language.empty() ? stream.codec : capitals(stream.language)) + (stream.forced.value_or(false) ? " " + said::info::flags::forced() : std::string{}));
-            }
+            if (is.channels) made.chips.push_back({channelled(*is.channels)});
+
+            if (is.duration) made.chips.push_back({clocked(*is.duration)});
+
+            if (is.bitrate) made.chips.push_back({bitrate_said(*is.bitrate)});
+
+            made.chips.push_back({tal::text::size(source.entry.size)});
+            break;
         }
+        case Medium::photo: {
+            const tal::meta::Photo& photo = *one->photo;
 
-        if (!words.empty()) {
-            std::string listed;
+            made.line = dotted({photo.make.empty() || photo.model.starts_with(photo.make) ? photo.model : photo.make + " " + photo.model, taken_stamp(photo.taken).value_or(std::string{})});
 
-            for (const std::string& word : words) listed += (listed.empty() ? "" : ", ") + word;
+            if (photo.width > 0) made.chips.push_back({said::info::pixels(std::to_string(photo.width), std::to_string(photo.height))});
 
-            made.chips.push_back({said::sheet::subtitles_chip(listed)});
+            made.chips.push_back({one->type});
+            made.chips.push_back({tal::text::size(source.entry.size)});
+            break;
+        }
+        case Medium::pdf: {
+            const tal::meta::Document& document = *one->document;
+
+            if (made.line.empty()) made.line = source.entry.where.parent().text();
+
+            made.chips.push_back({"PDF " + document.version});
+            made.chips.push_back({dotted({said::sheet::pages(document.pages, std::to_string(document.pages)), document.sheets.empty() ? std::string{} : paged(document.sheets.front())})});
+            made.chips.push_back({tal::text::size(source.entry.size)});
+            break;
+        }
+        case Medium::none: {
+            if (made.line.empty()) made.line = source.entry.where.parent().text();
+
+            made.chips.push_back({kind_of(source.entry)});
+
+            if (!foldered(source.entry)) made.chips.push_back({tal::text::size(source.entry.size)});
+
+            break;
         }
     }
 
-    std::string bitrate;
+    if (medium == Medium::pdf || medium == Medium::none) {
+        if (source.entry.rights) made.chips.push_back({rights_text(*source.entry.rights)});
 
-    if (one != nullptr && one->properties.duration && one->properties.duration->count() > 0)
-        bitrate = bitrate_said(static_cast<std::uint32_t>(std::min(8.0 * static_cast<double>(source.entry.size) * 1000.0 / static_cast<double>(one->properties.duration->count()), 4e9)));
-
-    made.chips.push_back({dotted({tal::text::size(source.entry.size), bitrate})});
+        made.chips.push_back({said::sheet::changed_on(stamp(source.entry.modified))});
+    }
 
     std::vector<std::string> notes{source.placed && !source.standing.empty() ? "✓ " + source.standing : source.standing};
 
@@ -504,39 +903,365 @@ SheetHead head_of(const SheetSource& source) {
 
     if (one != nullptr && !one->chapters.empty()) notes.push_back(said::sheet::chapters_note(one->chapters.size(), std::to_string(one->chapters.size())));
 
+    if (one != nullptr && one->damaged) notes.push_back(said::info::damaged());
+
     made.standing = dotted(notes);
+
+    return made;
+}
+
+// The values of `values` with how many times each is there, the most first (then in the order they
+// first come): "1996 ×11, 1997 ×1"; with more than three different, how many there are.
+std::string differing_values(const std::vector<std::string>& values) {
+    std::vector<std::pair<std::string, std::size_t>> counts;
+
+    for (const std::string& one : values) {
+        const auto found = std::find_if(counts.begin(), counts.end(), [&one](const auto& held) { return held.first == one; });
+
+        if (found == counts.end()) counts.emplace_back(one, 1);
+        else ++found->second;
+    }
+
+    if (counts.size() > 3) return said::sheet::different(std::to_string(counts.size()));
+
+    std::stable_sort(counts.begin(), counts.end(), [](const auto& left, const auto& right) { return left.second > right.second; });
+
+    std::string made;
+
+    for (const auto& [value, many] : counts) made += (made.empty() ? "" : ", ") + said::sheet::times(value.empty() ? std::string{"—"} : value, std::to_string(many));
+
+    return said::sheet::different(made);
+}
+
+// The rows that are each file's own in several (a value that is seldom the same): the titles, the
+// track numbers, the caption of a photo.
+bool own_of(std::string_view key) { return key == "tags.title" || key == "tags.track" || key == "general.title" || key == "photo.caption"; }
+
+// The rows whose values add up in several: the sizes and the lengths.
+bool summed_of(std::string_view key) { return key == "file.size" || key == "sound.duration" || key == "general.duration"; }
+
+// One row out of the same row of every sheet (`rows`, none where a sheet lacks it): its value when
+// all share it, else `different`; each one's raw value in `values`; locked when any is. Sizes and
+// lengths are summed.
+SheetRow merged(const std::vector<const SheetRow*>& rows) {
+    const SheetRow* first = nullptr;
+
+    for (const SheetRow* one : rows)
+        if (one != nullptr && first == nullptr) first = one;
+
+    SheetRow made = *first;
+    std::vector<std::string> said_values;
+    std::vector<std::string> raws;
+
+    made.values.clear();
+
+    for (const SheetRow* one : rows) {
+        said_values.push_back(one != nullptr ? one->value : std::string{});
+        raws.push_back(one != nullptr ? one->raw : std::string{});
+        made.values.push_back(one != nullptr ? one->raw : std::string{});
+
+        if (one != nullptr && made.locked.empty()) made.locked = one->locked;
+
+        if (one == nullptr && made.locked.empty() && made.kind != RowKind::read) made.locked = said::sheet::locked::some();
+    }
+
+    made.own = own_of(made.key);
+
+    const bool same = std::all_of(said_values.begin(), said_values.end(), [&said_values](const std::string& one) { return one == said_values.front(); });
+
+    if (summed_of(made.key)) {
+        std::uint64_t total = 0;
+
+        for (const std::string& raw : raws) total += raw.empty() ? 0 : std::stoull(raw);
+
+        if (made.key == "file.size") {
+            const auto [brief, bytes] = sized(total);
+
+            made.value = brief;
+            made.aside = bytes;
+        } else {
+            made.value = said::sheet::together(clocked_exactly(std::chrono::milliseconds{static_cast<std::int64_t>(total)}));
+            made.aside = {};
+        }
+
+        made.raw = std::to_string(total);
+    } else if (same) {
+        made.aside = said::sheet::same_in(std::to_string(rows.size()));
+    } else {
+        made.value = differing_values(said_values);
+        made.raw = {};
+        made.aside = made.kind == RowKind::read || !made.locked.empty() ? std::string{} : made.own ? said::sheet::each_table(std::to_string(rows.size())) : said::sheet::one_for_all();
+    }
+
+    return made;
+}
+
+// The chips of several entries, each what they are and how many are so ("FLAC ×12", "96 kHz ×10 ·
+// 44,1 kHz ×2") by the rows `keys` of their sheets; the entries in the minority of any of them odd.
+std::vector<SheetChip> tallied(const std::vector<PropertySheet>& sheets, const std::vector<std::string>& keys, std::set<std::size_t>& odd, std::vector<std::string>& why) {
+    std::vector<SheetChip> made;
+
+    for (const std::string& key : keys) {
+        std::vector<std::pair<std::string, std::size_t>> counts;
+        std::vector<std::string> values;
+
+        for (const PropertySheet& sheet : sheets) {
+            const SheetRow* row = row_in(sheet, key);
+
+            values.push_back(row != nullptr ? row->value : std::string{});
+        }
+
+        for (const std::string& one : values) {
+            const auto found = std::find_if(counts.begin(), counts.end(), [&one](const auto& held) { return held.first == one; });
+
+            if (found == counts.end()) counts.emplace_back(one, 1);
+            else ++found->second;
+        }
+
+        if (counts.size() == 1 && counts.front().first.empty()) continue;
+
+        std::stable_sort(counts.begin(), counts.end(), [](const auto& left, const auto& right) { return left.second > right.second; });
+
+        std::string chip;
+
+        for (const auto& [value, many] : counts) chip += (chip.empty() ? "" : " · ") + said::sheet::times(value.empty() ? std::string{"—"} : value, std::to_string(many));
+
+        made.push_back(SheetChip{chip, false});
+
+        if (counts.size() < 2) continue;
+
+        for (std::size_t at = 0; at < values.size(); ++at)
+            if (values[at] != counts.front().first) odd.insert(at);
+
+        const SheetRow* labelled = nullptr;
+
+        for (const PropertySheet& sheet : sheets)
+            if (labelled == nullptr) labelled = row_in(sheet, key);
+
+        if (labelled != nullptr) why.push_back(tal::text::lowered(labelled->label));
+    }
+
+    return made;
+}
+
+// The head of several entries: how many, their size and length together and what they all are
+// (when one kind); chips of their kinds counted (`tallied`); a warning naming those that stand out.
+SheetHead head_of(const std::vector<SheetSource>& sources, const std::vector<PropertySheet>& sheets) {
+    SheetHead made;
+    std::uint64_t bytes = 0;
+    std::chrono::milliseconds length{0};
+    std::vector<std::string> kinds;
+
+    for (const SheetSource& one : sources) {
+        if (!foldered(one.entry)) bytes += one.entry.size;
+
+        if (one.described != nullptr && one.described->properties.duration) length += *one.described->properties.duration;
+
+        kinds.push_back(one.described != nullptr && one.described->streams.size() == 1 ? sound_short(one.described->streams.front()) : one.described != nullptr ? one.described->type : kind_of(one.entry));
+    }
+
+    const bool alike = std::all_of(kinds.begin(), kinds.end(), [&kinds](const std::string& one) { return one == kinds.front(); });
+
+    made.title = said::sheet::many(sources.size(), std::to_string(sources.size()));
+    made.line = dotted({tal::text::size(bytes), length.count() > 0 ? said::sheet::together(clocked(length)) : std::string{}, alike && !kinds.front().empty() ? said::sheet::all(kinds.front()) : std::string{}});
+
+    std::set<std::size_t> odd;
+    std::vector<std::string> why;
+
+    made.chips = tallied(sheets, {"sound.format", "sound.sampling", "sound.channels", "photo.dimensions", "document.version", "file.kind"}, odd, why);
+
+    if (!odd.empty()) {
+        std::string names;
+
+        for (const std::size_t at : odd) names += (names.empty() ? "" : ", ") + std::string{sources[at].entry.where.name()};
+
+        std::string reasons;
+
+        for (const std::string& one : why) reasons += (reasons.empty() ? "" : ", ") + one;
+
+        made.standing = said::sheet::odd(odd.size(), std::to_string(odd.size()), reasons, names);
+    }
+
+    return made;
+}
+
+// The sections of a description, by its medium: a film's (or any with tracks) General, Video,
+// Audio, Subtitles, Chapters and Attachments (what changes locked for a container other than
+// Matroska); a sound's Tags, Sound and Covers; a photo; a PDF. What changes the content is locked
+// for a file that cannot be written.
+std::vector<SheetSection> media_sections(const SheetSource& source) {
+    const tal::meta::Description& one = *source.described;
+    const Medium medium = medium_of(one);
+    std::vector<SheetSection> made;
+
+    switch (medium == Medium::none && !one.streams.empty() ? Medium::video : medium) {
+        case Medium::video: {
+            made.push_back(general_section(source.entry, one));
+
+            for (SheetSection& section : track_sections(one, source.entry.size)) made.push_back(std::move(section));
+
+            if (!one.chapters.empty()) made.push_back(chapters_section(one));
+
+            if (!one.attachments.empty()) made.push_back(attachments_section(one));
+
+            if (!matroska(one))
+                for (SheetSection& section : made) locked_all(section, said::sheet::locked::format());
+
+            break;
+        }
+        case Medium::sound: made = sound_sections(source.entry.where, one); break;
+        case Medium::photo: made.push_back(photo_section(one)); break;
+        case Medium::pdf: made.push_back(document_section(one)); break;
+        case Medium::none: break;
+    }
+
+    if (unwritable(source.entry))
+        for (SheetSection& section : made) locked_all(section, said::sheet::locked::readonly());
 
     return made;
 }
 
 }
 
-// The sheet of `source`: its head (`head_of`), then the sections General, Video, Audio,
-// Subtitles, Chapters and Attachments as far as its description tells them, the description and
-// numbers of its item when it is one, and the file on the disk. A section without rows is left out.
+// What several values that differ are, as a row says them (`differing_values`).
+std::string differing(const std::vector<std::string>& values) { return differing_values(values); }
+
+// The key of the episode `number` of the season `season`, as its rows name it: "S01E02".
+std::string episode_key(int season, int number) {
+    char made[16];
+
+    (void)std::snprintf(made, sizeof made, "S%02dE%02d", season, number);
+
+    return made;
+}
+
+// The row of `key` in `sheet`, or none.
+const SheetRow* row_in(const PropertySheet& sheet, const std::string& key) {
+    for (const SheetSection& section : sheet.sections)
+        for (const SheetGroup& group : section.groups)
+            for (const SheetRow& row : group.rows)
+                if (row.key == key) return &row;
+
+    return nullptr;
+}
+
+// The sheet of `source`: its head (`head_of`), the sections of its media as far as its
+// description tells them (`media_sections`), those of its item when it is one (the description,
+// the numbers, the files and the poster, the seasons of a series, the twins), and the file on the
+// disk.
 PropertySheet sheet_of(const SheetSource& source) {
     PropertySheet made;
 
     made.head = head_of(source);
 
-    if (source.described != nullptr) {
-        const tal::meta::Description& one = *source.described;
+    if (source.described != nullptr)
+        for (SheetSection& section : media_sections(source)) made.sections.push_back(std::move(section));
 
-        made.sections.push_back(general_section(source.entry, one));
+    if (source.item != nullptr) {
+        made.sections.push_back(nfo_section(*source.item, !source.identities.empty()));
+        made.sections.push_back(identity_section(source.identities));
 
-        for (SheetSection& section : track_sections(one, source.entry.size)) made.sections.push_back(std::move(section));
+        for (SheetSection& section : files_sections(*source.item)) made.sections.push_back(std::move(section));
 
-        if (!one.chapters.empty()) made.sections.push_back(chapters_section(one));
+        if (source.item->kind == NfoKind::tvshow) {
+            static const std::vector<Telecast> none;
+            static const std::set<int> closed;
 
-        if (!one.attachments.empty()) made.sections.push_back(attachments_section(one));
+            made.sections.push_back(seasons_section(*source.item, source.telecasts != nullptr ? *source.telecasts : none, source.open_seasons != nullptr ? *source.open_seasons : closed));
+        }
+
+        if (std::optional<SheetSection> twins = twins_section(source)) made.sections.push_back(std::move(*twins));
     }
 
-    if (source.item != nullptr)
-        if (std::optional<SheetSection> nfo = nfo_section(*source.item)) made.sections.push_back(std::move(*nfo));
+    made.sections.push_back(file_section(source.entry, source.described));
 
-    if (std::optional<SheetSection> numbers = identity_section(source.identities)) made.sections.push_back(std::move(*numbers));
+    return made;
+}
 
-    made.sections.push_back(file_section(source.entry));
+// The sheet of `sources`: of one, its own (`sheet_of`); of several, one sheet of what they hold
+// together. The sections of their media when they are all of one medium, then the file without its
+// name; each row by its key out of theirs (`merged`), a group with rows of each one's own split in
+// two, the shared rows first. The head sums them up (`head_of`). An item's sections are not there.
+PropertySheet sheet_of(const std::vector<SheetSource>& sources) {
+    if (sources.size() == 1) return sheet_of(sources.front());
+
+    PropertySheet made;
+
+    if (sources.empty()) return made;
+
+    std::vector<PropertySheet> sheets;
+    std::optional<Medium> medium;
+    bool alike = true;
+
+    for (const SheetSource& one : sources) {
+        PropertySheet sheet;
+        const Medium own = one.described != nullptr ? medium_of(*one.described) : Medium::none;
+
+        if (!medium) medium = own;
+        else if (*medium != own) alike = false;
+
+        if (one.described != nullptr) sheet.sections = media_sections(one);
+
+        sheet.sections.push_back(file_section(one.entry, one.described));
+        sheets.push_back(std::move(sheet));
+    }
+
+    for (const PropertySheet& sheet : sheets)
+        for (const SheetSection& section : sheet.sections) {
+            if (!alike && section.id != "file") continue;
+
+            auto there = std::find_if(made.sections.begin(), made.sections.end(), [&section](const SheetSection& held) { return held.id == section.id; });
+
+            if (there == made.sections.end()) {
+                made.sections.push_back(SheetSection{section.id, section.name, {}});
+                there = std::prev(made.sections.end());
+            }
+
+            for (const SheetGroup& group : section.groups) {
+                auto kept = std::find_if(there->groups.begin(), there->groups.end(), [&group](const SheetGroup& held) { return held.title == group.title; });
+
+                if (kept == there->groups.end()) {
+                    there->groups.push_back(SheetGroup{group.title, {}});
+                    kept = std::prev(there->groups.end());
+                }
+
+                for (const SheetRow& row : group.rows) {
+                    if (row.key == "file.name" || row.key == "file.where" || row.key == "file.target") continue;
+
+                    if (std::none_of(kept->rows.begin(), kept->rows.end(), [&row](const SheetRow& held) { return held.key == row.key; })) kept->rows.push_back(SheetRow{row.key, row.label, {}, {}, row.kind});
+                }
+            }
+        }
+
+    for (SheetSection& section : made.sections) {
+        std::vector<SheetGroup> groups;
+
+        for (SheetGroup& group : section.groups) {
+            SheetGroup shared{group.title, {}};
+            SheetGroup each{said::sheet::groups::each(group.title), {}};
+
+            for (const SheetRow& row : group.rows) {
+                std::vector<const SheetRow*> rows;
+
+                for (const PropertySheet& sheet : sheets) rows.push_back(row_in(sheet, row.key));
+
+                SheetRow one = merged(rows);
+
+                (one.own ? each : shared).rows.push_back(std::move(one));
+            }
+
+            if (!each.rows.empty() && !shared.rows.empty()) shared.title = said::sheet::groups::shared(group.title);
+
+            if (!shared.rows.empty()) groups.push_back(std::move(shared));
+
+            if (!each.rows.empty()) groups.push_back(std::move(each));
+        }
+
+        section.groups = std::move(groups);
+    }
+
+    std::erase_if(made.sections, [](const SheetSection& one) { return one.groups.empty(); });
+    made.head = head_of(sources, sheets);
 
     return made;
 }

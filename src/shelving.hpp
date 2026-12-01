@@ -50,6 +50,7 @@ struct Recognized {
     std::string format{};
     std::string printed{};
     std::string twin{};
+    std::string picture{};
 
     [[nodiscard]] bool askable() const;
 

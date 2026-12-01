@@ -13,6 +13,7 @@
 #include "tal/document.hpp"
 #include "tal/fs.hpp"
 #include "tal/key.hpp"
+#include "tal/meta.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/process.hpp"
@@ -25,10 +26,12 @@
 #include "desk.hpp"
 #include "folder.hpp"
 #include "info.hpp"
+#include "properties.hpp"
 #include "item.hpp"
 #include "itemforms.hpp"
 #include "journal.hpp"
 #include "library.hpp"
+#include "mediasaid.hpp"
 #include "nfo.hpp"
 #include "pictures.hpp"
 #include "said.hpp"
@@ -36,7 +39,7 @@
 #include "searching.hpp"
 #include "sources.hpp"
 
-// The card of an item of a library of films: its description changed in its rows, written at once
+// The card of an item of a library of films: its description changed in its rows, written by Ctrl+S
 // with what twa does not know kept and taken back by the journal; made where the library keeps
 // descriptions, refused where it keeps none or where the description is a release's; filled from
 // the source once its changes were seen; a series with its seasons counted against the source, an
@@ -52,9 +55,9 @@ using tal::Mods;
 using tal::Path;
 using tal::testing::Scene;
 using twa::Field;
-using twa::InfoCard;
 using twa::Journal;
-using twa::Property;
+using twa::PropertiesCard;
+using twa::SheetRow;
 using twa::trial::Desk;
 
 // The key of TMDB the trials keep in the store; never a real one.
@@ -150,7 +153,8 @@ struct Shown {
         scene_.wait(0ms);
     }
 
-    // Points the folder card at `name` and opens the Info of it beside, which becomes active.
+    // Points the folder card at `name` and opens the card of its properties beside, which becomes
+    // active.
     void opened(std::string_view name) const {
         screen->workspace().activate(*screen->workspace().panes()[0]);
         folder().point(name);
@@ -163,36 +167,27 @@ struct Shown {
     // The folder card of the first pane.
     [[nodiscard]] twa::FolderCard& folder() const { return dynamic_cast<twa::FolderCard&>(*screen->workspace().panes()[0]->card()); }
 
-    // The Info of the second pane.
-    [[nodiscard]] InfoCard& info() const { return dynamic_cast<InfoCard&>(*screen->workspace().panes()[1]->card()); }
+    // The card of properties of the second pane.
+    [[nodiscard]] PropertiesCard& card() const { return dynamic_cast<PropertiesCard&>(*screen->workspace().panes()[1]->card()); }
 
-    // The view of the Info of the second pane.
-    [[nodiscard]] twa::InfoView& view() const { return dynamic_cast<twa::InfoView&>(*screen->workspace().panes()[1]->view()); }
+    // The view of the card of the second pane.
+    [[nodiscard]] twa::PropertiesView& view() const { return dynamic_cast<twa::PropertiesView&>(*screen->workspace().panes()[1]->view()); }
 
-    // The row of the Info of the field `one` (with `key`); the last row past the end when none.
-    [[nodiscard]] std::size_t row_of(Field one, const std::string& key = {}) const {
-        const std::vector<Property> rows = info().properties();
-        std::size_t at = 0;
+    // Whether the card has a row of `key`.
+    [[nodiscard]] bool has(const std::string& key) const { return twa::row_in(card().sheet(), key) != nullptr; }
 
-        while (at < rows.size() && !(rows[at].field == one && (key.empty() || rows[at].key == key))) ++at;
+    // The row of `key` of the card; the trial fails without one.
+    [[nodiscard]] SheetRow row(const std::string& key) const {
+        const SheetRow* one = twa::row_in(card().sheet(), key);
 
-        return at;
+        OUGHT(one != nullptr);
+
+        return one != nullptr ? *one : SheetRow{};
     }
 
-    // The property of the Info of the field `one` (with `key`); the trial fails without one.
-    [[nodiscard]] Property property(Field one, const std::string& key = {}) const {
-        const std::vector<Property> rows = info().properties();
-        const std::size_t at = row_of(one, key);
-
-
-        OUGHT(at < rows.size());
-
-        return at < rows.size() ? rows[at] : Property{};
-    }
-
-    // Changes the field `one` (with `key`) of the Info in its row to `text`, with Enter.
-    void changed(Field one, const std::string& text, const std::string& key = {}) const {
-        view().table().current = row_of(one, key);
+    // Changes the row of `key` to `text` in its field, with Enter; the change waits.
+    void changed(const std::string& key, const std::string& text) const {
+        view().go_to(key);
         scene_.press(Key{Code::enter});
         scene_.wait(0ms);
 
@@ -205,9 +200,15 @@ struct Shown {
         settled();
     }
 
-    // Presses Enter on the row of the field `one` (with `key`) of the Info.
-    void picked(Field one, const std::string& key = {}) const {
-        view().table().current = row_of(one, key);
+    // Ctrl+S: what waits is saved.
+    void saved() const {
+        scene_.press(Key{U's', Mods{.ctrl = true}});
+        settled();
+    }
+
+    // Presses Enter on the row of `key`.
+    void picked(const std::string& key) const {
+        view().go_to(key);
         scene_.press(Key{Code::enter});
         settled();
     }
@@ -230,9 +231,9 @@ private:
 }
 
 // A film in its folder: its state, its description in its fields, its number, its files and its
-// poster. A title changed in its row goes into the description at once, the comment and the
-// rating kept; a year that is no year is refused; the journal says the description was written
-// anew and Ctrl+Z gives back the description there was, word for word, Ctrl+Y the new one.
+// poster. A title changed in its row waits, and Ctrl+S writes it into the description, the comment
+// and the rating kept; a year that is no year is refused; the journal says the properties were
+// changed and Ctrl+Z gives back the description there was, word for word, Ctrl+Y the new one.
 TRIAL("Item: the card of a film, its description changed in its rows and taken back") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
@@ -243,39 +244,43 @@ TRIAL("Item: the card of a film, its description changed in its rows and taken b
 
     shown.opened("Blade Runner (1982)");
 
-    OUGHT(shown.info().item().has_value());
-    SAME(shown.info().properties().front().field, Field::item);
-    SAME(shown.property(Field::nfo_title).value, std::string{"Łowca androidów"});
-    SAME(shown.property(Field::nfo_year).value, std::string{"1982"});
-    SAME(shown.property(Field::nfo_director).value, std::string{"—"});
-    OUGHT(shown.property(Field::nfo_title).editable);
-    SAME(shown.property(Field::identity).key, std::string{"tmdb:78"});
-    SAME(shown.property(Field::companion, "/Filmy/Blade Runner (1982)/Blade Runner (1982).pl.srt").label, twa::said::item::subtitles());
-    SAME(shown.property(Field::poster).value, std::string{"poster.jpg"});
-    OUGHT(scene.where(twa::said::item::hint().substr(0, 20)).has_value());
-    OUGHT(shown.row_of(Field::name) < shown.info().properties().size());
+    OUGHT(shown.card().item().has_value());
+    OUGHT(shown.card().sheet().sections.front().id == "nfo");
+    SAME(shown.row("nfo.title").value, std::string{"Łowca androidów"});
+    SAME(shown.row("nfo.year").value, std::string{"1982"});
+    OUGHT(shown.row("nfo.director").value.empty());
+    OUGHT(shown.row("nfo.title").kind == twa::RowKind::text && shown.row("nfo.title").locked.empty());
+    SAME(shown.row("identity.tmdb").raw, std::string{"tmdb:78"});
+    SAME(shown.row("files./Filmy/Blade Runner (1982)/Blade Runner (1982).pl.srt").label, twa::said::item::subtitles());
+    SAME(shown.row("poster").value, std::string{"poster.jpg"});
+    OUGHT(shown.has("file.name"));
 
-    shown.changed(Field::nfo_year, "82");
+    shown.changed("nfo.year", "82");
 
-    OUGHT(shown.view().editor() != nullptr);
-    SAME(shown.view().note(), twa::said::item::year_wrong());
+    OUGHT(shown.view().editor() != nullptr && shown.view().wrong());
+    SAME(shown.view().note(), "✗ " + twa::said::item::year_wrong());
 
     scene.press(Key{Code::escape});
     shown.settled();
-    shown.changed(Field::nfo_title, "Blade Runner");
+    shown.changed("nfo.title", "Blade Runner");
 
     OUGHT(shown.view().editor() == nullptr);
+    SAME(text_at(desk, "/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo"), std::string{blade_nfo});
+    SAME(shown.card().pending().size(), std::size_t{1});
+    SAME(shown.row("nfo.title").aside, twa::said::sheet::was("Łowca androidów"));
+
+    shown.saved();
 
     const std::string written = text_at(desk, "/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo");
 
     OUGHT(written.find("<title>Blade Runner</title>") != std::string::npos);
     OUGHT(written.find("<!-- by hand -->") != std::string::npos);
     OUGHT(written.find("<rating max=\"10\">8.1</rating>") != std::string::npos);
-    SAME(shown.property(Field::nfo_title).value, std::string{"Blade Runner"});
+    SAME(shown.row("nfo.title").value, std::string{"Blade Runner"});
+    OUGHT(shown.card().pending().empty());
     SAME(shown.screen->journal().records().size(), std::size_t{1});
-    OUGHT(shown.screen->journal().records()[0].act == Journal::Act::rewrite);
-    SAME(shown.screen->journal().entry(0, 1).text, twa::said::journal::rewrite("Blade Runner (1982).nfo"));
-    SAME(names_in(desk, "/Filmy/.twa/trash").size(), std::size_t{1});
+    OUGHT(shown.screen->journal().records()[0].act == Journal::Act::alter);
+    SAME(shown.screen->journal().entry(0, 1).text, twa::said::journal::alter_named("Blade Runner (1982).nfo"));
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
     shown.settled();
@@ -289,8 +294,8 @@ TRIAL("Item: the card of a film, its description changed in its rows and taken b
 }
 
 // A film without a description: where the library keeps them, its fields say a field changed
-// makes one, and a title changed makes it, of Kodi, Ctrl+Z taking it away. A release's NFO is said
-// to be one and is not written over.
+// makes one, and a title changed and saved makes it, of Kodi, Ctrl+Z taking it away. A release's
+// NFO is said to be one, its fields locked, and is not written over.
 TRIAL("Item: a film without a description, made where the library keeps them") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
@@ -301,13 +306,14 @@ TRIAL("Item: a film without a description, made where the library keeps them") {
 
     shown.opened("Heat (1995).mkv");
 
-    SAME(shown.property(Field::nfo_foreign).value, twa::said::item::nfo_made());
-    SAME(shown.property(Field::nfo_title).value, std::string{"—"});
-    SAME(shown.property(Field::identity).value, twa::said::item::no_numbers());
-    SAME(shown.property(Field::poster).value, twa::said::item::no_poster());
-    SAME(shown.property(Field::companion, "/Filmy/Heat (1995).pl.srt").value, std::string{"Heat (1995).pl.srt"});
+    SAME(shown.row("nfo.state").value, twa::said::item::nfo_made());
+    OUGHT(shown.row("nfo.title").value.empty());
+    SAME(shown.row("identity").value, twa::said::item::no_numbers());
+    SAME(shown.row("poster").value, twa::said::item::no_poster());
+    SAME(shown.row("files./Filmy/Heat (1995).pl.srt").value, std::string{"Heat (1995).pl.srt"});
 
-    shown.changed(Field::nfo_title, "Gorączka");
+    shown.changed("nfo.title", "Gorączka");
+    shown.saved();
 
     const std::optional<twa::Nfo> made = twa::Nfo::read(text_at(desk, "/Filmy/Heat (1995).nfo"));
 
@@ -316,6 +322,12 @@ TRIAL("Item: a film without a description, made where the library keeps them") {
     SAME(made->value("title"), std::string{"Gorączka"});
     SAME(shown.screen->journal().records().size(), std::size_t{1});
 
+    Journal read;
+
+    OUGHT(read.read(shown.screen->journal().written()));
+    OUGHT(read.records()[0].steps == shown.screen->journal().records()[0].steps);
+    OUGHT(read.records()[0].steps[0].trace.before.content == std::optional<std::optional<std::string>>{std::optional<std::string>{}});
+
     scene.press(Key{U'z', Mods{.ctrl = true}});
     shown.settled();
 
@@ -323,18 +335,22 @@ TRIAL("Item: a film without a description, made where the library keeps them") {
 
     shown.opened("Ronin (1998)");
 
-    SAME(shown.property(Field::nfo_foreign).value, twa::said::item::foreign());
-    SAME(shown.row_of(Field::nfo_title), shown.info().properties().size());
-    SAME(shown.property(Field::identity).key, std::string{"imdb:tt0122690"});
+    SAME(shown.row("nfo.state").value, twa::said::item::foreign());
+    SAME(shown.row("nfo.title").locked, twa::said::sheet::locked::foreign());
+    OUGHT(!shown.has("nfo.fill") && !shown.has("nfo.identify"));
+    SAME(shown.row("identity.imdb").raw, std::string{"imdb:tt0122690"});
+    OUGHT(shown.card().give(shown.row("nfo.title"), "Ronin").has_value());
 
-    shown.info().describe({{Field::nfo_title, "Ronin"}});
+    shown.card().describe({{Field::nfo_title, "Ronin"}});
     shown.settled();
+
+    SAME(shown.card().trouble(), twa::said::item::foreign_kept());
 
     SAME(text_at(desk, "/Filmy/Ronin (1998)/Ronin (1998).nfo"), std::string{"Ronin.1998.1080p.BluRay\nhttps://www.imdb.com/title/tt0122690/"});
 }
 
-// Where the library keeps no descriptions, the card of a film without one says so, its fields do
-// not change and none is made.
+// Where the library keeps no descriptions, the card of a film without one says so, its fields are
+// locked and none is made.
 TRIAL("Item: a film without a description where the library keeps none") {
     Desk bare;
     Scene other{{.screen = {140, 44}}};
@@ -345,10 +361,10 @@ TRIAL("Item: a film without a description where the library keeps none") {
 
     without.opened("Heat (1995).mkv");
 
-    SAME(without.property(Field::nfo_foreign).value, twa::said::item::nfo_off());
-    SAME(without.row_of(Field::nfo_title), without.info().properties().size());
+    SAME(without.row("nfo.state").value, twa::said::item::nfo_off());
+    SAME(without.row("nfo.title").locked, twa::said::sheet::locked::off());
 
-    without.info().describe({{Field::nfo_title, "Gorączka"}});
+    without.card().describe({{Field::nfo_title, "Gorączka"}});
     without.settled();
 
     OUGHT(!on_disk(bare, "/Filmy/Heat (1995).nfo"));
@@ -372,7 +388,7 @@ TRIAL("Item: the description filled from the source once its changes were seen")
     Shown shown{desk, scene};
 
     shown.opened("Blade Runner (1982)");
-    shown.picked(Field::nfo_fill);
+    shown.picked("nfo.fill");
 
     twa::FillForm* form = shown.top<twa::FillForm>();
 
@@ -405,7 +421,7 @@ TRIAL("Item: the description filled from the source once its changes were seen")
 
     const std::size_t asked = desk.web->asked.size();
 
-    shown.picked(Field::nfo_fill);
+    shown.picked("nfo.fill");
 
     OUGHT(shown.top<twa::FillForm>() != nullptr);
     SAME(desk.web->asked.size(), asked);
@@ -415,10 +431,10 @@ TRIAL("Item: the description filled from the source once its changes were seen")
     shown.settled();
 }
 
-// "Identify…" opens the window that searches the sources for the film, named as its file says,
-// with no name to give; the result chosen gives it its numbers and the description of the source
-// (the fields it fills), written at once, and the file keeps its name. A film with a description
-// is sought by the title and the year it gives.
+// "Identify…" opens the window that searches the sources for the film, named as its file says (the
+// size of its picture among what the file says), with no name to give; the result chosen gives it
+// its numbers and the description of the source (the fields it fills), written at once, and the
+// file keeps its name. A film with a description is sought by the title and the year it gives.
 TRIAL("Item: identified through the search of the sources") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
@@ -431,10 +447,17 @@ TRIAL("Item: identified through the search of the sources") {
                                  "credits": {"crew": [{"job": "Director", "name": "Michael Mann"}]}, "external_ids": {"imdb_id": "tt0113277"}})json"},
                         {"/movie/949?", 200, R"({"runtime": 170})"}};
 
+    desk.file("/Filmy/Heat (1995).mkv", twa::trial::film_mkv());
+
+    const tal::meta::Description film = tal::wait(desk.loop, tal::meta::described(Path{"/Filmy/Heat (1995).mkv"}, tal::Port<tal::fs::Files>{desk.memory}));
+    const tal::meta::Stream* picture = twa::picture_of(film);
+
+    OUGHT(picture != nullptr && picture->width && picture->height);
+
     Shown shown{desk, scene};
 
     shown.opened("Heat (1995).mkv");
-    shown.picked(Field::nfo_identify);
+    shown.picked("nfo.identify");
     UNTIL(desk.loop, shown.top<twa::SearchForm>() == nullptr || !shown.top<twa::SearchForm>()->searching());
     shown.settled();
 
@@ -446,6 +469,7 @@ TRIAL("Item: identified through the search of the sources") {
 
     SAME(*form->title().text, std::string{"Heat"});
     SAME(*form->year().text, std::string{"1995"});
+    OUGHT(picture == nullptr || form->clues().text->find(std::to_string(*picture->width) + "×" + std::to_string(*picture->height)) != std::string::npos);
     SAME(form->order().size(), std::size_t{1});
     OUGHT(form->target().text->empty());
 
@@ -466,7 +490,7 @@ TRIAL("Item: identified through the search of the sources") {
     SAME(made->identities(), (std::vector<twa::Identity>{{"tmdb", "949"}, {"imdb", "tt0113277"}}));
 
     shown.opened("Blade Runner (1982)");
-    shown.picked(Field::nfo_identify);
+    shown.picked("nfo.identify");
 
     form = shown.top<twa::SearchForm>();
 
@@ -483,9 +507,10 @@ TRIAL("Item: identified through the search of the sources") {
 
 // A series: its seasons count the episodes on the disk against those TVmaze gives (TMDB without a
 // key passed), the first saying which is missing; → opens a season with its episodes, the title
-// at the source beside one named otherwise and the one missing; a title changed in its row names
-// the episode, its subtitles and its description anew (a file only beginning with its name stays)
-// and changes the title in the description, one record of the journal that Ctrl+Z takes back.
+// at the source beside one named otherwise and the one missing; a title changed in its row and
+// saved names the episode, its subtitles and its description anew (a file only beginning with its
+// name stays) and changes the title in the description, one record of the journal that Ctrl+Z
+// takes back.
 TRIAL("Item: a series with an episode missing, an episode named anew and taken back") {
     Desk desk;
     Scene scene{{.screen = {140, 50}}};
@@ -497,21 +522,29 @@ TRIAL("Item: a series with an episode missing, an episode named anew and taken b
 
     shown.opened("Poirot (1989)");
 
-    SAME(shown.info().item()->kind, twa::NfoKind::tvshow);
-    SAME(shown.info().telecasts().size(), std::size_t{4});
-    SAME(shown.property(Field::season, "1").value, twa::said::item::counted("2", "3") + " · " + twa::said::item::missing_in("S01E03"));
-    SAME(shown.property(Field::season, "2").value, twa::said::item::counted("1", "1"));
-    SAME(shown.row_of(Field::episode), shown.info().properties().size());
+    SAME(shown.card().item()->kind, twa::NfoKind::tvshow);
+    SAME(shown.card().telecasts().size(), std::size_t{4});
+    SAME(shown.row("season.1").value, twa::said::item::counted("2", "3") + " · " + twa::said::item::missing_in("S01E03"));
+    SAME(shown.row("season.2").value, twa::said::item::counted("1", "1"));
+    OUGHT(!shown.has("episode.S01E02"));
 
-    shown.view().table().current = shown.row_of(Field::season, "1");
+    shown.view().go_to("season.1");
+    scene.press(Key{Code::left});
+    shown.settled();
+
+    OUGHT(!shown.has("episode.S01E02"));
+
+    scene.press(Key{Code::right});
+    shown.settled();
     scene.press(Key{Code::right});
     shown.settled();
 
-    SAME(shown.property(Field::episode, "S01E02").value, std::string{"Murder in Mews"});
-    SAME(shown.info().properties()[shown.row_of(Field::episode, "S01E02") + 1].value, twa::said::item::sourced("Murder in the Mews"));
-    SAME(shown.property(Field::missing, "S01E03").value, twa::said::item::absent("The Adventure of Johnnie Waverly"));
+    SAME(shown.row("episode.S01E02").value, std::string{"Murder in Mews"});
+    SAME(shown.row("episode.S01E02").aside, twa::said::item::sourced("Murder in the Mews"));
+    SAME(shown.row("missing.S01E03").value, twa::said::item::absent("The Adventure of Johnnie Waverly"));
 
-    shown.changed(Field::episode, "Murder in the Mews", "S01E02");
+    shown.changed("episode.S01E02", "Murder in the Mews");
+    shown.saved();
 
     SAME(names_in(desk, "/Filmy/Poirot (1989)/Season 01"),
          (std::vector<std::string>{"Poirot (1989) S01E01 - The Adventure of the Clapham Cook.mkv", "Poirot (1989) S01E02 - Murder in Mews notes.txt", "Poirot S01E02 - Murder in the Mews.mkv",
@@ -519,8 +552,8 @@ TRIAL("Item: a series with an episode missing, an episode named anew and taken b
     SAME(twa::Nfo::read(text_at(desk, "/Filmy/Poirot (1989)/Season 01/Poirot S01E02 - Murder in the Mews.nfo"))->value("title"), std::string{"Murder in the Mews"});
     SAME(twa::Nfo::read(text_at(desk, "/Filmy/Poirot (1989)/Season 01/Poirot S01E02 - Murder in the Mews.nfo"))->value("season"), std::string{"1"});
     SAME(shown.screen->journal().records().size(), std::size_t{1});
-    OUGHT(shown.screen->journal().records()[0].act == Journal::Act::rename);
-    SAME(shown.property(Field::episode, "S01E02").value, std::string{"Murder in the Mews"});
+    OUGHT(shown.screen->journal().records()[0].act == Journal::Act::alter);
+    SAME(shown.row("episode.S01E02").value, std::string{"Murder in the Mews"});
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
     shown.settled();
@@ -530,11 +563,11 @@ TRIAL("Item: a series with an episode missing, an episode named anew and taken b
                                    "Poirot (1989) S01E02 - Murder in Mews.nfo", "Poirot (1989) S01E02 - Murder in Mews.pl.srt"}));
     SAME(twa::Nfo::read(text_at(desk, "/Filmy/Poirot (1989)/Season 01/Poirot (1989) S01E02 - Murder in Mews.nfo"))->value("title"), std::string{"Murder in Mews"});
 
-    shown.view().table().current = shown.row_of(Field::season, "1");
+    shown.view().go_to("season.1");
     scene.press(Key{Code::left});
     shown.settled();
 
-    SAME(shown.row_of(Field::episode), shown.info().properties().size());
+    OUGHT(!shown.has("episode.S01E02"));
 }
 
 // P in the card of a film: the window of the posters of TMDB, in Polish first, then without words,
@@ -564,7 +597,7 @@ TRIAL("Item: the posters of the source chosen, kept and taken back") {
 
     shown.opened("Blade Runner (1982)");
 
-    SAME(shown.info().poster_picture(), tal::bytes("old poster"));
+    SAME(shown.card().poster_picture(), tal::bytes("old poster"));
     SAME(asked_for("/t/p/"), std::size_t{0});
 
     scene.press(Key{U'p'});
@@ -604,7 +637,7 @@ TRIAL("Item: the posters of the source chosen, kept and taken back") {
     SAME(text_at(desk, "/Filmy/Blade Runner (1982)/poster.jpg"), std::string{"new poster"});
     SAME(shown.screen->journal().records().size(), std::size_t{1});
     OUGHT(shown.screen->journal().records()[0].act == Journal::Act::rewrite);
-    SAME(shown.info().poster_picture(), tal::bytes("new poster"));
+    SAME(shown.card().poster_picture(), tal::bytes("new poster"));
 
     const std::vector<std::string> trash = names_in(desk, "/Filmy/.twa/trash");
 
@@ -648,7 +681,7 @@ TRIAL("Item: without a key the windows of the source say where to get one") {
 
     other.press(Key{Code::escape});
     without.settled();
-    without.picked(Field::nfo_fill);
+    without.picked("nfo.fill");
 
     OUGHT(without.top<twa::FillForm>() != nullptr);
     OUGHT(other.where(twa::said::item::posters_silent().substr(0, 20)).has_value());
@@ -672,7 +705,7 @@ TRIAL("Item: with no source on the windows of the source say so at once") {
 
     shown.opened("Blade Runner (1982)");
 
-    OUGHT(shown.info().inquiry() == nullptr);
+    OUGHT(shown.card().inquiry() == nullptr);
 
     scene.press(Key{U'p'});
     shown.settled();
@@ -700,6 +733,6 @@ TRIAL("Item: a season the source did not give") {
 
     shown.opened("Poirot (1989)");
 
-    SAME(shown.property(Field::season, "1").value, twa::said::item::counted("2", "3") + " · " + twa::said::item::missing_in("S01E03"));
-    SAME(shown.property(Field::season, "2").value, std::string{"1"} + " · " + twa::said::item::unlisted());
+    SAME(shown.row("season.1").value, twa::said::item::counted("2", "3") + " · " + twa::said::item::missing_in("S01E03"));
+    SAME(shown.row("season.2").value, std::string{"1"} + " · " + twa::said::item::unlisted());
 }

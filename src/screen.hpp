@@ -42,6 +42,7 @@
 #include "itemforms.hpp"
 #include "journal.hpp"
 #include "librarydesk.hpp"
+#include "properties.hpp"
 #include "mainmenu.hpp"
 #include "opening.hpp"
 #include "operations.hpp"
@@ -205,17 +206,23 @@ private:
 
     [[nodiscard]] tal::Task<void> cover_taken(std::weak_ptr<PosterForm> form, std::weak_ptr<AlbumCard> card, std::string address);
 
-    void filling(InfoCard& info);
+    void filling(PropertiesCard& info);
 
-    void identifying(InfoCard& info);
+    void identifying(PropertiesCard& info);
 
     void album_searching(AlbumCard& album);
 
-    [[nodiscard]] tal::Task<void> identified(std::weak_ptr<InfoCard> info, std::shared_ptr<Inquiry> inquiry, Recognized made);
+    [[nodiscard]] tal::Task<void> identified(std::weak_ptr<PropertiesCard> info, std::shared_ptr<Inquiry> inquiry, Recognized made);
 
-    [[nodiscard]] tal::Task<void> filled(std::weak_ptr<FillForm> form, std::weak_ptr<InfoCard> info, std::shared_ptr<Inquiry> inquiry);
+    [[nodiscard]] tal::Task<void> filled(std::weak_ptr<FillForm> form, std::weak_ptr<PropertiesCard> info, std::shared_ptr<Inquiry> inquiry);
 
     void recording(const std::string& id);
+
+    void valued(const ValuesAsked& what);
+
+    void save_ended(PropertiesCard& card);
+
+    [[nodiscard]] bool kept_unsaved();
 
     [[nodiscard]] tal::Task<void> reruled(std::string extension);
 
@@ -317,6 +324,8 @@ private:
     std::shared_ptr<std::set<std::string>> spared_ = std::make_shared<std::set<std::string>>();
     std::vector<std::string> targets_;
     bool quitting_ = false;
+    bool quit_saved_ = false;
+    std::vector<std::weak_ptr<PropertiesCard>> closing_;
     bool swallowing_ = false;
     std::unique_ptr<LibraryDesk> library_;
     std::unique_ptr<ShareLogins> logins_;

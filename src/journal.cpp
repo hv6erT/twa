@@ -143,8 +143,89 @@ tal::meta::Edit tags_of(const tal::json::Value& one) {
     return made;
 }
 
+// A revision of the headers of a Matroska file as the file keeps it: the title, each track by its
+// number with what changes of it, each chapter by its place with its title; only what is held.
+tal::json::Value written_revision(const tal::meta::Revision& one) {
+    tal::json::Value made = tal::json::Value::object();
+    tal::json::Value tracks = tal::json::Value::array();
+    tal::json::Value chapters = tal::json::Value::array();
+
+    if (one.title) made.put("title", *one.title);
+
+    for (const tal::meta::TrackRevision& track : one.tracks) {
+        tal::json::Value held = tal::json::Value::object();
+
+        held.put("number", static_cast<std::int64_t>(track.number));
+
+        for (const auto& [name, text] : {std::pair{"name", &track.name}, std::pair{"language", &track.language}, std::pair{"bcp47", &track.language_bcp47}})
+            if (*text) held.put(name, **text);
+
+        for (const auto& [name, flag] : {std::pair{"default", &track.by_default}, std::pair{"forced", &track.forced}, std::pair{"hearing", &track.hearing_impaired}, std::pair{"commentary", &track.commentary}})
+            if (*flag) held.put(name, **flag);
+
+        tracks.push(std::move(held));
+    }
+
+    for (const tal::meta::ChapterRevision& chapter : one.chapters) {
+        tal::json::Value held = tal::json::Value::object();
+
+        held.put("index", static_cast<std::int64_t>(chapter.index));
+        held.put("title", chapter.title);
+        chapters.push(std::move(held));
+    }
+
+    made.put("tracks", std::move(tracks));
+    made.put("chapters", std::move(chapters));
+
+    return made;
+}
+
+// A revision read from its form in the file; what is missing or of another kind is not held.
+tal::meta::Revision revision_of(const tal::json::Value& one) {
+    tal::meta::Revision made;
+    const auto text = [](const tal::json::Value& object, std::string_view name) -> std::optional<std::string> {
+        const tal::json::Value* found = object.find(name);
+
+        return found != nullptr && found->kind() == tal::json::Kind::string ? std::optional<std::string>{found->string()} : std::nullopt;
+    };
+    const auto flag = [](const tal::json::Value& object, std::string_view name) -> std::optional<bool> {
+        const tal::json::Value* found = object.find(name);
+
+        return found != nullptr && found->kind() == tal::json::Kind::boolean ? std::optional<bool>{found->boolean()} : std::nullopt;
+    };
+    const auto number = [](const tal::json::Value& object, std::string_view name) -> std::optional<std::int64_t> {
+        const tal::json::Value* found = object.find(name);
+
+        return found != nullptr && found->kind() == tal::json::Kind::integer && found->integer() >= 0 ? std::optional<std::int64_t>{found->integer()} : std::nullopt;
+    };
+
+    made.title = text(one, "title");
+
+    if (const tal::json::Value* tracks = one.find("tracks"); tracks != nullptr && tracks->kind() == tal::json::Kind::array)
+        for (std::size_t at = 0; at < tracks->size(); ++at) {
+            const tal::json::Value& held = tracks->at(at);
+
+            if (held.kind() != tal::json::Kind::object || !number(held, "number") || *number(held, "number") > 0xFFFFFFFF) continue;
+
+            made.tracks.push_back(tal::meta::TrackRevision{static_cast<std::uint32_t>(*number(held, "number")), text(held, "name"), text(held, "language"), text(held, "bcp47"),
+                                                           flag(held, "default"), flag(held, "forced"), flag(held, "hearing"), flag(held, "commentary")});
+        }
+
+    if (const tal::json::Value* chapters = one.find("chapters"); chapters != nullptr && chapters->kind() == tal::json::Kind::array)
+        for (std::size_t at = 0; at < chapters->size(); ++at) {
+            const tal::json::Value& held = chapters->at(at);
+
+            if (held.kind() != tal::json::Kind::object || !number(held, "index") || !text(held, "title")) continue;
+
+            made.chapters.push_back(tal::meta::ChapterRevision{static_cast<std::size_t>(*number(held, "index")), *text(held, "title")});
+        }
+
+    return made;
+}
+
 // Properties as the file keeps them: the attributes, the day of change in nanoseconds (so that an
-// undo gives it back whole), the rights, the fields of a photo and the tags of sound, each only
+// undo gives it back whole), the rights, the fields of a photo, the tags of sound, the revision of
+// Matroska headers and the content of a small file (null for one that was not there), each only
 // when it is held.
 tal::json::Value written_alteration(const Alteration& one) {
     tal::json::Value made = tal::json::Value::object();
@@ -166,6 +247,10 @@ tal::json::Value written_alteration(const Alteration& one) {
     if (one.photo) made.put("photo", written_photo(*one.photo));
 
     if (one.tags) made.put("tags", written_tags(*one.tags));
+
+    if (one.revision) made.put("revision", written_revision(*one.revision));
+
+    if (one.content) made.put("content", *one.content ? tal::json::Value{**one.content} : tal::json::Value{});
 
     return made;
 }
@@ -196,6 +281,11 @@ Alteration alteration_of(const tal::json::Value* one) {
 
     if (const tal::json::Value* tags = one->find("tags"); tags != nullptr && tags->kind() == tal::json::Kind::object) made.tags = tags_of(*tags);
 
+    if (const tal::json::Value* revision = one->find("revision"); revision != nullptr && revision->kind() == tal::json::Kind::object) made.revision = revision_of(*revision);
+
+    if (const tal::json::Value* content = one->find("content"); content != nullptr && content->kind() == tal::json::Kind::string) made.content = std::optional<std::string>{content->string()};
+    else if (content != nullptr && content->kind() == tal::json::Kind::null) made.content = std::optional<std::string>{};
+
     return made;
 }
 
@@ -215,6 +305,7 @@ std::optional<Journal::Act> act_of(Operation::Kind kind) {
         case Operation::Kind::move: return Journal::Act::move;
         case Operation::Kind::trash: return Journal::Act::trash;
         case Operation::Kind::erase: return Journal::Act::erase;
+        case Operation::Kind::alter: return Journal::Act::alter;
         case Operation::Kind::undo:
         case Operation::Kind::redo: break;
     }

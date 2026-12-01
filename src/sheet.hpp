@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -11,7 +13,14 @@
 
 namespace twa {
 
-enum class RowKind { read, text, flag };
+enum class RowKind { read, text, flag, choice, number, date, action };
+
+struct SheetChoice {
+    std::string raw;
+    std::string said;
+
+    friend bool operator==(const SheetChoice&, const SheetChoice&) = default;
+};
 
 struct SheetRow {
     std::string key;
@@ -19,6 +28,11 @@ struct SheetRow {
     std::string value;
     std::string aside;
     RowKind kind = RowKind::read;
+    std::string raw{};
+    std::vector<SheetChoice> choices{};
+    std::string locked{};
+    std::vector<std::string> values{};
+    bool own = false;
 
     friend bool operator==(const SheetRow&, const SheetRow&) = default;
 };
@@ -68,8 +82,21 @@ struct SheetSource {
     std::vector<Identity> identities;
     std::string standing;
     bool placed = false;
+    const std::vector<Telecast>* telecasts = nullptr;
+    const std::set<int>* open_seasons = nullptr;
+    std::string sign{};
+    std::string twin{};
+    std::string printed{};
 };
 
 [[nodiscard]] PropertySheet sheet_of(const SheetSource& source);
+
+[[nodiscard]] PropertySheet sheet_of(const std::vector<SheetSource>& sources);
+
+[[nodiscard]] const SheetRow* row_in(const PropertySheet& sheet, const std::string& key);
+
+[[nodiscard]] std::string episode_key(int season, int number);
+
+[[nodiscard]] std::string differing(const std::vector<std::string>& values);
 
 }

@@ -2,21 +2,34 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
+#include <chrono>
+#include <ctime>
 #include <string_view>
 #include <utility>
 
+#include "tal/clock.hpp"
 #include "tal/document.hpp"
+#include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "evidence.hpp"
 #include "folder.hpp"
+#include "forms.hpp"
 #include "itemforms.hpp"
+#include "languagenames.hpp"
+#include "options.hpp"
+#include "photos.hpp"
 #include "said.hpp"
+#include "shelving.hpp"
 
-// The card of media properties: what a film (or any file) and its media are, as a sheet of
-// sections (`sheet_of`), with a filter and switches that narrow what is in sight (`sieved`). It
-// follows a folder card as the Info does, or shows one entry alone. The filter, the switches and
-// whether the filter is pinned are the card's, kept with the layout; a filter not pinned goes when
-// the card shows another entry.
+// The card of properties: what any entry is, alone or with others marked beside it, and what its
+// media are, as a sheet of sections (`sheet_of`), with a filter and switches that narrow what is in
+// sight (`sieved`). It follows a folder card, or shows one entry alone. Its values change in their
+// rows: each change waits (`pending`) until Ctrl+S saves all of them as one operation of the queue
+// and one record of the journal, and while any waits the card keeps its entries. The filter, the
+// switches and whether the filter is pinned are the card's, kept with the layout; a filter not
+// pinned goes when the card shows another entry.
 namespace twa {
 
 namespace {
@@ -48,19 +61,47 @@ std::string text_of(const tal::json::Value& record, std::string_view name) {
     return one != nullptr && one->kind() == tal::json::Kind::string ? one->string() : std::string{};
 }
 
+// The most choices of a list shown under the row being changed.
+constexpr std::size_t most_choices = 6;
+
+// Whether `one` is a folder, or a link to one.
+bool foldered(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder); }
+
+// The name of `one` as the card shows it: the last part, or the whole path for a root.
+std::string named(const tal::fs::Entry& one) { return one.where.name().empty() ? one.where.text() : std::string{one.where.name()}; }
+
+// Whether `change` is of the entry at `where`.
+bool touches(const Change& change, const tal::Path& where) {
+    return std::any_of(change.paths.begin(), change.paths.end(), [&where](const tal::Path& one) { return one.same(where); });
+}
+
+// The row of `key` of `sheet` to change.
+SheetRow* row_at(PropertySheet& sheet, const std::string& key) {
+    for (SheetSection& section : sheet.sections)
+        for (SheetGroup& group : section.groups)
+            for (SheetRow& row : group.rows)
+                if (row.key == key) return &row;
+
+    return nullptr;
+}
+
 }
 
 // A card of the properties of `entry`, as `files` gives them; without one it shows nothing until
 // it follows a folder card or is restored.
 PropertiesCard::PropertiesCard(tal::Port<tal::fs::Files> files, std::optional<tal::fs::Entry> entry) : files_(std::move(files)) {
-    if (entry) held(std::move(entry));
+    std::vector<tal::fs::Entry> one;
+
+    if (entry) one.push_back(std::move(*entry));
+
+    held(std::move(one));
 }
 
 // Stops the reading before the rest goes.
 PropertiesCard::~PropertiesCard() { looks_.cancel(); }
 
-// A card out of its record in a layout: its id, the card it follows, its filter, switches and pin,
-// and the entry it showed, looked up again.
+// A card out of its record in a layout (also one of the Info there was, "info"): its id, the card
+// it follows, its filter, switches and pin, and the entry it showed, looked up again.
 std::shared_ptr<PropertiesCard> PropertiesCard::restored(tal::Port<tal::fs::Files> files, const tal::json::Value& record) {
     auto made = std::make_shared<PropertiesCard>(std::move(files));
 
@@ -71,17 +112,19 @@ std::shared_ptr<PropertiesCard> PropertiesCard::restored(tal::Port<tal::fs::File
     made->pinned_ = flag_of(record, "pinned");
 
     if (const std::string path = text_of(record, "path"); !path.empty())
-        if (const std::optional<tal::Path> where = tal::Path::restored(path)) made->looks_.run(made->looked(*where, made->generation_));
+        if (const std::optional<tal::Path> where = tal::Path::restored(path)) made->looks_.run(made->looked({*where}, made->generation_));
 
     return made;
 }
 
-// "Media properties" with the arrow to the pane followed; while nothing is followed, with the name
-// of the entry shown.
+// "Properties" with the arrow to the pane followed; while nothing is followed, with the name of the
+// entry shown, or the count of several.
 std::string PropertiesCard::title() const {
-    if (!source_id().empty() || !entry_) return arrowed(said::sheet::title());
+    if (!source_id().empty() || entries_.empty()) return arrowed(said::sheet::title());
 
-    return said::sheet::title() + ": " + std::string{entry_->where.name()};
+    if (entries_.size() > 1) return said::sheet::title() + ": " + said::info::count(entries_.size(), std::to_string(entries_.size()));
+
+    return said::sheet::title() + ": " + named(entries_.front());
 }
 
 // The card as the layout keeps it: its kind and id, the entry, the card followed, the filter, the
@@ -89,7 +132,7 @@ std::string PropertiesCard::title() const {
 tal::json::Value PropertiesCard::saved() const {
     tal::json::Value made = recorded();
 
-    if (entry_) made.put("path", std::string{entry_->where.stored()});
+    if (entries_.size() == 1) made.put("path", std::string{entries_.front().where.stored()});
 
     made.put("filter", filter_.text());
     made.put("editable", sieving_.editable);
@@ -103,6 +146,11 @@ tal::json::Value PropertiesCard::saved() const {
 
 // A view of the card for a pane.
 std::shared_ptr<View> PropertiesCard::viewed() { return std::make_shared<PropertiesView>(std::static_pointer_cast<PropertiesCard>(shared_from_this())); }
+
+// Whether what the entries shown are is still being read.
+bool PropertiesCard::reading() const {
+    return read_ < static_cast<std::size_t>(std::count_if(entries_.begin(), entries_.end(), [](const tal::fs::Entry& one) { return !foldered(one); }));
+}
 
 // What of the sheet is in sight, as the filter and the switches leave it (`sieved`).
 SievedSheet PropertiesCard::sifted() const { return sieved(sheet_, filter_, sieving_, changed_); }
@@ -158,105 +206,665 @@ void PropertiesCard::back() {
     told(made);
 }
 
-// Shows `entry`, the one under the cursor of the card followed.
-void PropertiesCard::shown(std::optional<tal::fs::Entry> entry) { held(std::move(entry)); }
+// The inquiry of the sources of the library of the folder card followed, or none.
+std::shared_ptr<Inquiry> PropertiesCard::inquiry() const {
+    const FolderCard* from = source();
+    const Recognition* known = from != nullptr ? from->recognition() : nullptr;
 
-// Holds `entry` as the one shown: the filter goes unless it is pinned, the title follows, and what
-// it is gets read (`read`); the same entry shown again keeps what was read of it meanwhile.
-void PropertiesCard::held(std::optional<tal::fs::Entry> entry) {
-    const bool same = entry && entry_ && entry->where.same(entry_->where);
+    return known != nullptr ? known->inquiry() : nullptr;
+}
 
-    if (!same) {
-        described_.reset();
+// The numbers of the item shown at the sources (`item_identities`), by the recognition of the
+// folder card followed; none without an item.
+std::vector<Identity> PropertiesCard::identities() const {
+    if (!item_) return {};
+
+    const FolderCard* from = source();
+
+    return item_identities(*item_, from != nullptr ? from->recognition() : nullptr);
+}
+
+// Opens or closes the season `season` of the series shown.
+void PropertiesCard::toggle_season(int season) {
+    if (!open_seasons_.erase(season)) open_seasons_.insert(season);
+
+    sheeted();
+}
+
+// Asks for the file of the item at `path` to be opened (`FileOpenAsked`), as a folder card opens
+// it.
+void PropertiesCard::open(const std::string& path) {
+    if (!item_) return;
+
+    for (const Companion& one : item_->files)
+        if (one.where.text() == path) {
+            tal::fs::Entry entry;
+
+            entry.where = one.where;
+            entry.type = one.belonging == Belonging::extra && !video(one.where.name()) ? tal::fs::Type::folder : tal::fs::Type::file;
+
+            FileOpenAsked asked{files_, std::move(entry)};
+
+            told(asked);
+
+            return;
+        }
+}
+
+// Asks for the posters of the item, or for its description from the sources (`ItemAsked`).
+void PropertiesCard::ask_item(ItemAsked::What what) {
+    ItemAsked made{*this, what};
+
+    told(made);
+}
+
+// Writes the fields `fields` of the item's description with the values given and keeps the numbers
+// `known` in it, at once, as a save of its own (`SaveAsked`) apart from the changes waiting.
+void PropertiesCard::describe(std::vector<std::pair<Field, std::string>> fields, std::vector<Identity> known) {
+    if (!item_ || saving_) return;
+
+    std::vector<Change> made;
+
+    for (const auto& [field, text] : fields) made.push_back(Change{"nfo." + std::string{nfo_tag(field)}, field_said(field), text, {}, {item_->where}, 0});
+
+    for (const Identity& one : known) made.push_back(Change{"nfo.identity", source_named(one.kind), one.kind + ":" + one.id, {}, {item_->where}, 0});
+
+    if (made.empty()) return;
+
+    saving_ = true;
+    trouble_.clear();
+    sheeted();
+
+    SaveAsked asked{*this, std::move(made)};
+
+    told(asked);
+}
+
+// Picks the row of `key` for copying, or puts it back (`Moved`).
+void PropertiesCard::pick(const std::string& key) {
+    if (!picked_.erase(key)) picked_.insert(key);
+
+    Moved made;
+
+    told(made);
+}
+
+// What Ctrl+C copies: the rows picked, a value alone or several as "name: value" lines; without
+// any picked, the rows in sight under the titles of their groups (`lines`).
+std::string PropertiesCard::copied() const {
+    std::vector<const SheetRow*> chosen;
+
+    for (const SheetSection& section : sheet_.sections)
+        for (const SheetGroup& group : section.groups)
+            for (const SheetRow& row : group.rows)
+                if (picked_.contains(row.key)) chosen.push_back(&row);
+
+    std::string text;
+
+    if (chosen.empty())
+        for (const std::string& line : lines()) text += (text.empty() ? "" : "\n") + line;
+
+    for (const SheetRow* one : chosen) text += (text.empty() ? "" : "\n") + (chosen.size() == 1 ? one->value : one->label + ": " + one->value);
+
+    return text;
+}
+
+// How many entries the changes waiting change.
+std::size_t PropertiesCard::files_pending() const {
+    std::vector<tal::Path> seen;
+
+    for (const Change& change : pending_)
+        for (const tal::Path& one : change.paths)
+            if (std::none_of(seen.begin(), seen.end(), [&one](const tal::Path& held) { return held.same(one); })) seen.push_back(one);
+
+    return seen.size();
+}
+
+// Why the row cannot change now, or nothing when it can: the card is saving, or the row says why
+// (`SheetRow::locked`).
+std::string PropertiesCard::locked_of(const SheetRow& row) const {
+    if (row.kind == RowKind::read || row.kind == RowKind::action) return {};
+
+    if (saving_) return said::sheet::locked::saving();
+
+    return row.locked;
+}
+
+// The state of `row`: read only, to be changed, changed and waiting, being saved, saved (until the
+// next move), or locked.
+RowState PropertiesCard::state_of(const SheetRow& row) const {
+    if (row.kind == RowKind::read || row.kind == RowKind::action) return RowState::read;
+
+    if (saving_ && changed_.contains(row.key)) return RowState::saving;
+
+    if (!locked_of(row).empty()) return RowState::locked;
+
+    if (changed_.contains(row.key)) return RowState::changed;
+
+    if (saved_.contains(row.key)) return RowState::saved;
+
+    return RowState::editable;
+}
+
+// Gives the row `row` the value `raw` for every entry shown (a row of the item, for the item), a
+// change that waits (`pended`), or why it cannot be: the row is locked, or the value is refused
+// (`refusal`). A moment is written as the language writes it. The value they all hold already is
+// no change: what waited for the row goes.
+std::optional<std::string> PropertiesCard::give(const SheetRow& row, std::string raw) {
+    if (const std::string why = locked_of(row); !why.empty()) return why;
+
+    if (std::optional<std::string> why = refusal(row, raw, this_year(tal::Port<tal::Clock>{}))) return why;
+
+    const bool of_item = row.key.starts_with("nfo.") || row.key.starts_with("episode.");
+
+    if (of_item && !item_) return said::sheet::locked::off();
+
+    if (row.kind == RowKind::date) raw = tal::text::date(*stamped(raw), tal::text::Style::stamp);
+
+    const SheetRow* was = row_in(base_, row.key);
+    const bool same = was != nullptr && (was->values.empty() ? was->raw == raw : std::all_of(was->values.begin(), was->values.end(), [&raw](const std::string& one) { return one == raw; }));
+    const std::vector<tal::Path> to = of_item ? std::vector<tal::Path>{item_->where} : paths();
+
+    if (same) {
+        std::erase_if(pending_, [&row, &to](const Change& one) { return one.key == row.key && std::any_of(to.begin(), to.end(), [&one](const tal::Path& where) { return touches(one, where); }); });
+
+        if (pending_.empty()) released();
+        else sheeted();
+
+        return std::nullopt;
+    }
+
+    pended({Change{row.key, row.label, std::move(raw), was != nullptr ? was->value : std::string{}, to, 0}});
+
+    return std::nullopt;
+}
+
+// Gives the row `row` of several entries a value of each (`raws`, in the order of the entries),
+// those that differ from what an entry holds waiting as one batch; or why it cannot be (the first
+// value refused, or the row locked).
+std::optional<std::string> PropertiesCard::give_each(const SheetRow& row, std::vector<std::string> raws) {
+    if (const std::string why = locked_of(row); !why.empty()) return why;
+
+    const SheetRow* was = row_in(base_, row.key);
+    std::vector<Change> made;
+
+    for (std::size_t at = 0; at < raws.size() && at < entries_.size(); ++at) {
+        if (std::optional<std::string> why = refusal(row, raws[at], this_year(tal::Port<tal::Clock>{}))) return std::string{entries_[at].where.name()} + ": " + *why;
+
+        const std::string held = was != nullptr && at < was->values.size() ? was->values[at] : std::string{};
+
+        if (held != raws[at]) made.push_back(Change{row.key, row.label, raws[at], held, {entries_[at].where}, 0});
+    }
+
+    pended(std::move(made));
+
+    return std::nullopt;
+}
+
+// Puts `changes` among those waiting as one batch, each in place of one waiting for the same row
+// of the same entries, and shows them.
+void PropertiesCard::pended(std::vector<Change> changes) {
+    if (!changes.empty()) ++batch_;
+
+    for (Change& one : changes) {
+        std::erase_if(pending_, [&one](const Change& held) { return held.key == one.key && held.paths.size() == one.paths.size() && std::equal(held.paths.begin(), held.paths.end(), one.paths.begin(), [](const tal::Path& left, const tal::Path& right) { return left.same(right); }); });
+        one.batch = batch_;
+        pending_.push_back(std::move(one));
+    }
+
+    saved_.clear();
+    trouble_.clear();
+    sheeted();
+}
+
+// Ctrl+Z before saving: the last batch of changes waiting goes; whether there was one.
+bool PropertiesCard::take_back() {
+    if (pending_.empty() || saving_) return false;
+
+    const std::size_t last = pending_.back().batch;
+
+    std::erase_if(pending_, [last](const Change& one) { return one.batch == last; });
+
+    if (pending_.empty()) released();
+    else sheeted();
+
+    return true;
+}
+
+// Esc: every change waiting goes, and the card follows the cursor again.
+void PropertiesCard::discard() {
+    if (pending_.empty() || saving_) return;
+
+    pending_.clear();
+    carried_.clear();
+    released();
+}
+
+// Ctrl+S: asks to save every change waiting (`SaveAsked`); the rows they change are being saved
+// meanwhile.
+void PropertiesCard::save() {
+    if (pending_.empty() || saving_) return;
+
+    saving_ = true;
+    trouble_.clear();
+    sheeted();
+
+    SaveAsked asked{*this, pending_};
+
+    told(asked);
+}
+
+// Asks for the values of the row of `key`, each entry's own, to be shown in a table
+// (`ValuesAsked`).
+void PropertiesCard::ask_values(const std::string& key) {
+    ValuesAsked asked{*this, key};
+
+    told(asked);
+}
+
+// The saved rows lose their sign, at the next move.
+void PropertiesCard::calm() {
+    if (saved_.empty()) return;
+
+    saved_.clear();
+
+    Moved made;
+
+    told(made);
+}
+
+// The entries the changes waiting are of, with what was read of them: those shown, and those the
+// changes were carried onto (Alt+P).
+std::vector<Edited> PropertiesCard::targets() const {
+    std::vector<Edited> made;
+
+    for (std::size_t at = 0; at < entries_.size(); ++at) made.push_back(Edited{entries_[at], at < described_.size() ? described_[at] : std::nullopt});
+
+    for (const Edited& one : carried_)
+        if (std::none_of(made.begin(), made.end(), [&one](const Edited& held) { return held.entry.where.same(one.entry.where); })) made.push_back(one);
+
+    return made;
+}
+
+// The save asked ended: the changes numbered `done` (of `total`) were written; what was not stays
+// waiting, with `trouble` why. The rows written are saved until the next move, the entries are
+// looked up again (at their new names), and with nothing waiting the card follows the cursor
+// again (`SaveEnded`).
+void PropertiesCard::saved_as(std::vector<std::size_t> done, std::size_t total, std::string trouble) {
+    if (!saving_) return;
+
+    const bool describing = pending_.size() != total || total == 0;
+    std::vector<Change> written;
+    std::vector<Change> left;
+
+    if (!describing) {
+        for (std::size_t at = 0; at < pending_.size(); ++at) (std::find(done.begin(), done.end(), at) != done.end() ? written : left).push_back(pending_[at]);
+
+        pending_ = std::move(left);
+    }
+
+    saving_ = false;
+    trouble_ = std::move(trouble);
+    saved_.clear();
+
+    for (const Change& one : written) saved_.insert(one.key);
+
+    if (pending_.empty()) carried_.clear();
+
+    std::vector<tal::Path> paths;
+
+    for (const tal::fs::Entry& one : entries_) paths.push_back(renamed_to(written, one.where).value_or(one.where));
+
+    looks_.run(looked(std::move(paths), ++generation_));
+
+    SaveEnded ended{*this, trouble_.empty()};
+
+    told(ended);
+}
+
+// Looks the entries shown up again, after their properties changed.
+void PropertiesCard::relook() {
+    std::vector<tal::Path> paths;
+
+    for (const tal::fs::Entry& one : entries_) paths.push_back(one.where);
+
+    looks_.run(looked(std::move(paths), ++generation_));
+}
+
+// Shows the entry at `where`, looked up, in the place of those shown.
+void PropertiesCard::look(tal::Path where) { looks_.run(looked({std::move(where)}, ++generation_)); }
+
+// Alt+P: the rows picked that change, as the entry under the cursor of the folder card followed has
+// them, carried onto the others marked there, as changes that wait (`carried`); false when there is
+// nothing to carry or nothing to take it.
+bool PropertiesCard::carry() {
+    FolderCard* from = source();
+    const std::optional<tal::fs::Entry> current = from != nullptr ? from->current() : std::nullopt;
+    std::vector<tal::fs::Entry> onto;
+
+    if (from != nullptr && current)
+        for (tal::fs::Entry& one : from->marked())
+            if (!one.where.same(current->where)) onto.push_back(std::move(one));
+
+    std::vector<std::string> keys;
+
+    for (const std::string& key : picked_)
+        if (key != "file.name" && !key.starts_with("nfo.") && !key.starts_with("episode.")) keys.push_back(key);
+
+    if (keys.empty() || onto.empty() || saving_) return false;
+
+    looks_.run(carried(*current, std::move(onto), std::move(keys)));
+
+    return true;
+}
+
+// Reads what `from` and the entries `onto` are, then puts the values of the rows `keys` of `from`
+// onto them as changes waiting, one batch; a row that `from` lacks, or one locked on an entry, is
+// passed over there.
+tal::Task<void> PropertiesCard::carried(tal::fs::Entry from, std::vector<tal::fs::Entry> onto, std::vector<std::string> keys) {
+    const auto reading = [this](const tal::fs::Entry& entry) -> tal::Task<std::optional<tal::meta::Description>> {
+        if (foldered(entry)) co_return std::nullopt;
+
+        try {
+            tal::Task<tal::meta::Description> describing = tal::meta::described(entry.where, files_);
+
+            co_return co_await std::move(describing);
+        } catch (const tal::Trouble&) {
+        }
+
+        co_return std::nullopt;
+    };
+    tal::Task<std::optional<tal::meta::Description>> first = reading(from);
+    const std::optional<tal::meta::Description> model = co_await std::move(first);
+    const PropertySheet given = sheet_of(SheetSource{from, model ? &*model : nullptr, nullptr, {}, {}});
+    std::vector<Change> made;
+
+    for (const tal::fs::Entry& one : onto) {
+        tal::Task<std::optional<tal::meta::Description>> next = reading(one);
+        std::optional<tal::meta::Description> described = co_await std::move(next);
+        const PropertySheet theirs = sheet_of(SheetSource{one, described ? &*described : nullptr, nullptr, {}, {}});
+
+        for (const std::string& key : keys) {
+            const SheetRow* value = row_in(given, key);
+            const SheetRow* there = row_in(theirs, key);
+
+            if (value == nullptr || there == nullptr || !there->locked.empty() || there->kind == RowKind::read || there->raw == value->raw) continue;
+
+            made.push_back(Change{key, there->label, value->raw, there->value, {one.where}, 0});
+        }
+
+        carried_.push_back(Edited{one, std::move(described)});
+    }
+
+    pended(std::move(made));
+}
+
+// Shows `entry` (and those marked beside it, when several are marked in the card followed); while
+// changes wait, the card keeps its entries and follows later.
+void PropertiesCard::shown(std::optional<tal::fs::Entry> entry) {
+    if (busy()) {
+        waiting_ = true;
+
+        return;
+    }
+
+    const FolderCard* from = source();
+    std::vector<tal::fs::Entry> marked = from != nullptr ? from->marked() : std::vector<tal::fs::Entry>{};
+
+    if (marked.size() > 1) {
+        held(std::move(marked));
+
+        return;
+    }
+
+    std::vector<tal::fs::Entry> one;
+
+    if (entry) one.push_back(std::move(*entry));
+
+    held(std::move(one));
+}
+
+// The marks of the card followed changed: the entries shown follow.
+void PropertiesCard::marked() {
+    if (const FolderCard* from = source()) shown(from->current());
+}
+
+// Nothing waits any more: the card follows the cursor again when it moved meanwhile, else shows its
+// entries anew.
+void PropertiesCard::released() {
+    saved_.clear();
+
+    if (std::exchange(waiting_, false))
+        if (const FolderCard* from = source()) {
+            shown(from->current());
+
+            return;
+        }
+
+    sheeted();
+}
+
+// Shows the entries at `where` looked up anew, as long as nothing else was shown meanwhile
+// (`generation`); one no longer there is left out. After a save, the card follows the cursor when
+// it moved meanwhile.
+tal::Task<void> PropertiesCard::looked(std::vector<tal::Path> where, std::uint64_t generation) {
+    std::vector<tal::fs::Entry> found;
+
+    for (const tal::Path& one : where) {
+        try {
+            tal::Task<tal::fs::Entry> looking = files_->look(one);
+
+            found.push_back(co_await std::move(looking));
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    if (generation != generation_) co_return;
+
+    if (!busy() && std::exchange(waiting_, false))
+        if (const FolderCard* from = source()) {
+            const std::set<std::string> kept = std::move(saved_);
+
+            shown(from->current());
+            saved_ = kept;
+
+            co_return;
+        }
+
+    const std::set<std::string> kept = saved_;
+
+    held(std::move(found));
+    saved_ = kept;
+}
+
+// Holds `entries` as those shown: the filter goes unless it is pinned (for others), the title
+// follows, and what they are is read anew (`read`), a single one also as an item of a library
+// (`itemized`); an entry shown before keeps what it was meanwhile, so that its rows stay put.
+void PropertiesCard::held(std::vector<tal::fs::Entry> entries) {
+    std::vector<std::optional<tal::meta::Description>> kept(entries.size());
+    const bool same = entries.size() == entries_.size() && std::equal(entries.begin(), entries.end(), entries_.begin(), [](const tal::fs::Entry& left, const tal::fs::Entry& right) { return left.where.same(right.where); });
+
+    for (std::size_t at = 0; at < entries.size(); ++at)
+        for (std::size_t was = 0; was < entries_.size() && was < described_.size(); ++was)
+            if (entries[at].where.same(entries_[was].where)) kept[at] = described_[was];
+
+    if (entries.size() != 1 || !item_ || !entries.front().where.same(item_->where)) {
         item_.reset();
+        telecasts_.clear();
+        open_seasons_.clear();
 
         if (!poster_picture_.empty()) {
             poster_picture_.clear();
             ++pictured_;
         }
+    }
+
+    if (!same) {
+        saved_.clear();
 
         if (!pinned_) filter_ = PropertyFilter{};
     }
 
-    entry_ = std::move(entry);
-    reading_ = entry_.has_value();
+    entries_ = std::move(entries);
+    described_ = std::move(kept);
+    read_ = 0;
     ++generation_;
     retitled();
     sheeted();
+    looks_.run(read(generation_));
 
-    if (entry_) looks_.run(read(*entry_, generation_));
+    if (entries_.size() == 1) looks_.run(itemized(entries_.front(), generation_));
 }
 
-// Shows the entry at `where`, looked up, as long as nothing else was shown meanwhile
-// (`generation`); one no longer there shows nothing.
-tal::Task<void> PropertiesCard::looked(tal::Path where, std::uint64_t generation) {
-    std::optional<tal::fs::Entry> found;
+// Reads what the files shown are (`tal::meta::described`), one after another, as long as nothing
+// else is shown meanwhile (`generation`); a file that cannot be read is nothing. The sheet follows
+// after the first file, then after every 25th and the last one.
+tal::Task<void> PropertiesCard::read(std::uint64_t generation) {
+    for (std::size_t at = 0; at < entries_.size(); ++at) {
+        if (generation != generation_) co_return;
 
-    try {
-        tal::Task<tal::fs::Entry> looking = files_->look(where);
+        if (foldered(entries_[at])) continue;
 
-        found = co_await std::move(looking);
-    } catch (const tal::Trouble&) {
-    }
-
-    if (generation != generation_) co_return;
-
-    held(std::move(found));
-}
-
-// Reads what `entry` is (`tal::meta::described`; not for a folder) and, as an item of a library,
-// its item with its poster (`item_read`), as long as nothing else is shown meanwhile
-// (`generation`); what cannot be read is nothing. The sheet follows each.
-tal::Task<void> PropertiesCard::read(tal::fs::Entry entry, std::uint64_t generation) {
-    if (entry.type != tal::fs::Type::folder) {
+        const tal::Path where = entries_[at].where;
         std::optional<tal::meta::Description> found;
 
         try {
-            tal::Task<tal::meta::Description> describing = tal::meta::described(entry.where, files_);
+            tal::Task<tal::meta::Description> reading = tal::meta::described(where, files_);
 
-            found = co_await std::move(describing);
+            found = co_await std::move(reading);
         } catch (const tal::Trouble&) {
         }
 
         if (generation != generation_) co_return;
 
-        described_ = std::move(found);
-        sheeted();
-    }
+        described_[at] = std::move(found);
+        ++read_;
 
-    tal::Task<Itemized> itemizing = item_read(files_, entry);
-    Itemized found = co_await std::move(itemizing);
+        if (read_ == 1 || read_ % 25 == 0 || !reading()) sheeted();
+    }
+}
+
+// The item of `entry` read in the background with its poster's picture (`item_read`), as long as
+// nothing else is shown meanwhile (`generation`); for a series, then its episodes as the sources
+// give them. The sheet follows each.
+tal::Task<void> PropertiesCard::itemized(tal::fs::Entry entry, std::uint64_t generation) {
+    tal::Task<Itemized> reading = item_read(files_, std::move(entry));
+    Itemized found = co_await std::move(reading);
 
     if (generation != generation_) co_return;
 
     item_ = std::move(found.item);
+    telecasts_.clear();
 
     if (found.poster != poster_picture_) {
         poster_picture_ = std::move(found.poster);
         ++pictured_;
     }
 
-    reading_ = false;
+    sheeted();
+
+    const std::shared_ptr<Inquiry> asking = inquiry();
+
+    if (!item_ || item_->kind != NfoKind::tvshow || asking == nullptr) co_return;
+
+    std::vector<Telecast> got;
+
+    try {
+        got = co_await asking->telecasts(identities());
+    } catch (const tal::Trouble&) {
+    }
+
+    if (generation != generation_) co_return;
+
+    telecasts_ = std::move(got);
     sheeted();
 }
 
-// Makes the sheet anew from what is known of the entry (`sheet_of`), with the numbers of its item
-// and its state as the recognition of the folder card followed has them (`Moved`).
-void PropertiesCard::sheeted() {
-    if (!entry_) {
-        sheet_ = PropertySheet{};
-    } else {
-        const FolderCard* from = source();
-        const Recognition* known = from != nullptr ? from->recognition() : nullptr;
-        SheetSource one{*entry_, described_ ? &*described_ : nullptr, item_ ? &*item_ : nullptr, {}, {}};
+// The paths of the entries shown.
+std::vector<tal::Path> PropertiesCard::paths() const {
+    std::vector<tal::Path> made;
 
-        if (item_) {
+    for (const tal::fs::Entry& one : entries_) made.push_back(one.where);
+
+    return made;
+}
+
+// Makes the sheet anew from what is known of the entries (`sheet_of`), with the numbers of an item
+// and its state as the recognition of the folder card followed has them; then the changes waiting
+// put into it: each row changed says its new value, and what it was beside it (`Moved`).
+void PropertiesCard::sheeted() {
+    const FolderCard* from = source();
+    const Recognition* known = from != nullptr ? from->recognition() : nullptr;
+    std::vector<SheetSource> sources;
+
+    for (std::size_t at = 0; at < entries_.size(); ++at) {
+        SheetSource one{entries_[at], at < described_.size() && described_[at] ? &*described_[at] : nullptr, nullptr, {}, {}};
+
+        if (entries_.size() == 1 && item_) {
+            const Recognized* seen = known != nullptr && known->folder().same(item_->where.parent()) ? known->of(item_->where.name()) : nullptr;
+
+            one.item = &*item_;
             one.identities = item_identities(*item_, known);
             one.standing = item_standing(*item_, known);
             one.placed = item_placed(*item_, known);
+            one.telecasts = &telecasts_;
+            one.open_seasons = &open_seasons_;
+
+            if (seen != nullptr) {
+                one.sign = std::string{standing_sign(seen->standing)};
+                one.twin = seen->twin;
+                one.printed = seen->printed;
+            }
         }
 
-        sheet_ = sheet_of(one);
+        sources.push_back(std::move(one));
+    }
+
+    base_ = sheet_of(sources);
+    sheet_ = base_;
+    changed_.clear();
+
+    for (const Change& change : pending_) {
+        SheetRow* row = row_at(sheet_, change.key);
+
+        if (row == nullptr) continue;
+
+        changed_.insert(change.key);
+
+        if (row->values.empty()) {
+            if (std::none_of(entries_.begin(), entries_.end(), [&change](const tal::fs::Entry& one) { return touches(change, one.where); })) continue;
+
+            row->aside = said::sheet::was(row->value.empty() ? std::string{"—"} : row->value);
+            row->value = shown_value(*row, change.raw);
+            row->raw = change.raw;
+
+            continue;
+        }
+
+        const SheetRow* was = row_in(base_, change.key);
+        std::size_t touched = 0;
+
+        for (std::size_t at = 0; at < entries_.size() && at < row->values.size(); ++at)
+            if (touches(change, entries_[at].where)) {
+                row->values[at] = change.raw;
+                ++touched;
+            }
+
+        std::vector<std::string> shown;
+
+        for (const std::string& raw : row->values) shown.push_back(shown_value(*row, raw));
+
+        const bool alike = std::all_of(row->values.begin(), row->values.end(), [row](const std::string& one) { return one == row->values.front(); });
+
+        row->value = alike ? shown.front() : differing(shown);
+        row->raw = alike ? row->values.front() : std::string{};
+        row->aside = said::sheet::was(was != nullptr && !was->value.empty() ? was->value : std::string{"—"}) + " · " + said::sheet::changes(touched, std::to_string(touched));
+    }
+
+    if (!pending_.empty()) {
+        const std::size_t many = pending_.size();
+
+        sheet_.head.standing = said::sheet::waiting(many, std::to_string(many));
     }
 
     Moved made;
@@ -266,24 +874,33 @@ void PropertiesCard::sheeted() {
 
 // The lines of the table of a view. With nothing narrowing the sheet, the groups of the section
 // shown, each under its title; narrowed, the groups of every section with rows in sight, each
-// titled "Section › Group", and last the groups folded for having none. A row shows its name, its
-// value with a sign of what changes after it (✎ a text, ⇄ a flag, in the part "sign") and its
-// aside, with where the filter found its terms; a line says so when nothing fits the filter.
+// titled "Section › Group", and last the groups folded for having none. A row shows at its left
+// its state (a bar in the colour of the part "state-…") or • when it is picked for copying, its
+// name, its value with a sign after it (the kind of change it takes, ✎ ⇄ ▾ # ◷, in the part
+// "sign"; or its state, ● waiting, ⠹ being saved, ✓ saved, ⊘ locked, in the part of the state, as
+// is the whole value) and its aside, with where the filter found its terms; a line says so when
+// nothing fits the filter. Under the row being changed come the lines that help: a note (the part
+// "hint", or "warn" for why a value is refused) and the choices of a list, the one chosen in the
+// part "own".
 class PropertiesView::Rows : public tal::Model {
 public:
-    enum class Kind { group, row, folded, nothing };
+    enum class Kind { group, row, folded, nothing, note, choice };
 
     struct Line {
         Kind kind = Kind::row;
         std::size_t section = 0;
         std::string text;
         SievedRow row;
+        RowState state = RowState::read;
+        bool picked = false;
+        bool lit = false;
+        std::string raw{};
     };
 
     // Shows what of `sheet` is in sight: when `narrowed`, every section; else the section numbered
-    // `section`.
-    void set(const SievedSheet& sheet, bool narrowed, std::size_t section) {
-        lines_.clear();
+    // `section`; each row in its state and picked as `card` has it.
+    void set(const SievedSheet& sheet, bool narrowed, std::size_t section, const PropertiesCard& card) {
+        base_.clear();
 
         std::string folded;
 
@@ -293,9 +910,9 @@ public:
             const SievedSection& one = sheet.sections[at];
 
             for (const SievedGroup& group : one.groups) {
-                lines_.push_back(Line{Kind::group, at, narrowed ? one.name + " › " + group.title : group.title, {}});
+                base_.push_back(Line{Kind::group, at, narrowed ? one.name + " › " + group.title : group.title, {}});
 
-                for (const SievedRow& row : group.rows) lines_.push_back(Line{Kind::row, at, {}, row});
+                for (const SievedRow& row : group.rows) base_.push_back(Line{Kind::row, at, {}, row, card.state_of(row.row), card.picked().contains(row.row.key)});
             }
 
             if (!narrowed) continue;
@@ -304,8 +921,19 @@ public:
                 folded += (folded.empty() ? "" : ", ") + said::sheet::folded_group(gone.title, std::to_string(gone.total));
         }
 
-        if (narrowed && lines_.empty()) lines_.push_back(Line{Kind::nothing, 0, said::sheet::nothing(), {}});
-        else if (narrowed && !folded.empty()) lines_.push_back(Line{Kind::folded, 0, said::sheet::folded(folded), {}});
+        if (narrowed && base_.empty()) base_.push_back(Line{Kind::nothing, 0, said::sheet::nothing(), {}});
+        else if (narrowed && !folded.empty()) base_.push_back(Line{Kind::folded, 0, said::sheet::folded(folded), {}});
+
+        lines_ = base_;
+        told(tal::Changes{tal::Changes::Kind::reset});
+    }
+
+    // Puts the lines `aids` under the line `under` (in place of those there were), or takes them
+    // away without `under`.
+    void aided(std::optional<std::size_t> under, std::vector<Line> aids = {}) {
+        lines_ = base_;
+
+        if (under && *under < lines_.size()) lines_.insert(lines_.begin() + static_cast<std::ptrdiff_t>(*under + 1), aids.begin(), aids.end());
 
         told(tal::Changes{tal::Changes::Kind::reset});
     }
@@ -341,30 +969,74 @@ public:
             case Kind::group: return column == 0 ? tal::Entry{one->text, "group", {}, tal::Elide::end, true} : tal::Entry{};
             case Kind::folded:
             case Kind::nothing: return column == 0 ? tal::Entry{one->text, "hint", {}, tal::Elide::end, true} : tal::Entry{};
+            case Kind::note: return column == 0 ? tal::Entry{"  " + one->text, one->lit ? "warn" : "hint", {}, tal::Elide::end, true} : tal::Entry{};
+            case Kind::choice: return column == 0 ? tal::Entry{(one->lit ? "  › " : "    ") + one->text, one->lit ? "own" : "hint", {}, tal::Elide::end, true} : tal::Entry{};
             case Kind::row: break;
         }
 
         const SievedRow& shown = one->row;
+        const std::string part = state_part(one->state);
 
         switch (column) {
-            case 0: return tal::Entry{shown.row.label, "hint", shown.label_marks, tal::Elide::end, false};
-            case 1: {
-                const std::string_view sign = shown.row.kind == RowKind::text ? "✎" : shown.row.kind == RowKind::flag ? "⇄" : "";
+            case 0: return one->picked ? tal::Entry{"•", "own", {}, tal::Elide::none, false} : tal::Entry{part.empty() ? " " : "▎", part, {}, tal::Elide::none, false};
+            case 1: return tal::Entry{shown.row.label, "hint", shown.label_marks, tal::Elide::end, false};
+            case 2: {
+                const std::string_view sign = state_sign(one->state, shown.row.kind);
                 std::string text = shown.row.value.empty() ? std::string{"—"} : shown.row.value;
                 std::vector<tal::Mark> marks = shown.row.value.empty() ? std::vector<tal::Mark>{} : shown.value_marks;
 
                 if (!sign.empty()) {
-                    marks.push_back(tal::Mark{text.size() + 1, text.size() + 1 + sign.size(), "sign", {}});
+                    marks.push_back(tal::Mark{text.size() + 1, text.size() + 1 + sign.size(), part.empty() ? std::string{"sign"} : part, {}});
                     text += " " + std::string{sign};
                 }
 
-                return tal::Entry{std::move(text), {}, std::move(marks), tal::Elide::end, false};
+                return tal::Entry{std::move(text), one->state == RowState::read || one->state == RowState::editable ? std::string{} : part, std::move(marks), tal::Elide::end, false};
             }
             default: return tal::Entry{shown.row.aside, "hint", shown.aside_marks, tal::Elide::end, false};
         }
     }
 
+    // The part of a row in the state `one`; none for one read or to be changed.
+    [[nodiscard]] static std::string state_part(RowState one) {
+        switch (one) {
+            case RowState::changed: return "changed";
+            case RowState::saving: return "saving";
+            case RowState::saved: return "saved";
+            case RowState::locked: return "locked";
+            case RowState::read:
+            case RowState::editable: break;
+        }
+
+        return {};
+    }
+
+    // The sign after the value of a row in the state `one` of the kind `kind`: its state where it
+    // has one, else the kind of change it takes.
+    [[nodiscard]] static std::string_view state_sign(RowState one, RowKind kind) {
+        switch (one) {
+            case RowState::changed: return "●";
+            case RowState::saving: return "⠹";
+            case RowState::saved: return "✓";
+            case RowState::locked: return "⊘";
+            case RowState::read:
+            case RowState::editable: break;
+        }
+
+        switch (kind) {
+            case RowKind::text: return "✎";
+            case RowKind::flag: return "⇄";
+            case RowKind::choice: return "▾";
+            case RowKind::number: return "#";
+            case RowKind::date: return "◷";
+            case RowKind::read:
+            case RowKind::action: break;
+        }
+
+        return {};
+    }
+
 private:
+    std::vector<Line> base_;
     std::vector<Line> lines_;
 };
 
@@ -395,6 +1067,49 @@ public:
 private:
     std::vector<SievedSection> sections_;
     bool narrowed_ = false;
+};
+
+// The table of the rows of a view: a table whose field of changing, while there is one, stands
+// over the value and the aside of the row changed.
+class PropertiesView::Sheet : public tal::Table {
+public:
+    // The columns of the rows: the state, the name, the value, the aside.
+    explicit Sheet(std::shared_ptr<Rows> rows)
+        : tal::Table(std::move(rows), std::vector<tal::Heading>{{std::string{}, tal::Share{0, state_wide}, tal::Edge::start},
+                                                               {std::string{}, tal::Share{0, label_wide}, tal::Edge::start},
+                                                               {std::string{}, tal::Share{4, 14}, tal::Edge::start},
+                                                               {std::string{}, tal::Share{2, 8, 1}, tal::Edge::start}}) {}
+
+    // The row whose value the field covers, or none.
+    std::optional<std::size_t> covered;
+
+    // Whether the field takes the focus once it is laid out.
+    bool focusing = false;
+
+protected:
+    // The rows, then the field over the value of the row covered, while that row is seen; a field
+    // whose row is not seen gets no room.
+    void arrange(tal::Area inside) override {
+        tal::Table::arrange(inside);
+
+        for (tal::Node& one : children()) {
+            const bool seen = covered && *covered >= top() && *covered < top() + window();
+            const int x = state_wide + label_wide + 2;
+            const int wide = inside.size.wide - x;
+
+            if (!seen || wide <= 0) {
+                one.placed(tal::Area{inside.at, {0, 0}});
+
+                continue;
+            }
+
+            one.placed(tal::Area{{inside.at.x + x, inside.at.y + static_cast<int>(*covered - top())}, {wide, 1}});
+        }
+    }
+
+private:
+    static constexpr int state_wide = 1;
+    static constexpr int label_wide = 18;
 };
 
 // A row of chips, in the class "chips": each chip a label of the class "chip" ("chip lit" for one
@@ -479,19 +1194,24 @@ std::vector<tal::Area> ChipFlow::spread(int wide) const {
     return made;
 }
 
-// A view of a card of media properties, in the class "properties-view", as the design of the card
-// lays it out. The head: the poster of an item; the title (class "title") with the year, original
-// title and director after it; the chips of what the file holds (`ChipFlow`); the state in the
-// library, ✓ in the part "ok". The line of the filter (class "filter"): its name, the field with
-// a hint, the switches with their words, at the right what is in sight. Under it the sections at
-// the left (a table of the class "parts", with how to use the card under it) and at the right the
-// rows (`Rows`): of the section chosen, or of every section while a filter or a switch narrows
-// them. A line at the bottom (class "bar") says what the signs mean.
+// A view of a card of properties, in the class "properties-view", as the design of the card lays
+// it out. The head: the poster of an item; the title (class "title") with the line after it; the
+// chips of what the entries are (`ChipFlow`); the state, ✓ in the part "ok" (or how many changes
+// wait). The line of the filter (class "filter"): its name, the field with a hint, the switches
+// with their words, at the right what is in sight. Under it the sections at the left (a table of
+// the class "parts", with how to use the card under it) and at the right the rows (`Rows`): of the
+// section chosen, or of every section while a filter or a switch narrows them. A line at the bottom
+// (class "bar", with the state of the row under the cursor as a class of its own) says what the
+// keys do there.
 //
 // A letter typed in the field narrows the rows at once; Enter or Tab goes to the rows, ↑ and ↓ move
-// their cursor, Esc clears the filter (in an empty field, goes to the rows). In the rows Tab and
-// Shift+Tab go from section to section; Esc clears the filter, and with none asks to go back to the
-// list followed. A click on a switch turns it, on a section shows it.
+// their cursor, Esc clears the filter (in an empty field, goes to the rows). In the rows: Enter or
+// F2 changes the row (`entered`); Space picks it for copying (Ctrl+C copies, `copied`); Ctrl+S
+// saves what waits, Ctrl+Z takes back the last change waiting (with none, the journal undoes), Esc
+// throws away what waits (with nothing waiting, clears the filter, and with none asks to go back to
+// the list followed); a digit rates a photo, ← and → turn it or close and open a season, P asks for
+// posters; Tab and Shift+Tab go from section to section. A click on a switch turns it, on a section
+// shows it.
 PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card) : View(card), rows_(std::make_shared<Rows>()), parts_(std::make_shared<Parts>()) {
     add_class("properties-view");
 
@@ -557,16 +1277,13 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card) : View(card
 
     keys.add_class("hint");
     keys.wrap = true;
-    table_ = &body.children().add<tal::Table>(rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{2, 14}, tal::Edge::start},
-                                                                             {std::string{}, tal::Share{3, 14}, tal::Edge::start},
-                                                                             {std::string{}, tal::Share{3, 10, 1}, tal::Edge::start}});
+    table_ = &body.children().add<Sheet>(rows_);
     table_->heading = false;
     table_->share(tal::Share{6, 30});
 
-    tal::Label& bar = column.children().add<tal::Label>(said::sheet::bar());
-
-    bar.add_class("bar");
-    bar.elide = tal::Elide::end;
+    bar_ = &column.children().add<tal::Label>(said::sheet::bar());
+    bar_->add_class("bar");
+    bar_->elide = tal::Elide::end;
 
     hooks_.add(card->on<Moved>([this](Moved&) { reshown(); }));
     hooks_.add(field_->on<tal::Changed>([this](tal::Changed& what) {
@@ -592,8 +1309,40 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card) : View(card
         }
     }));
     hooks_.add(table_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { keyed(what); }));
+    hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
+        what.take();
+
+        if (editor_ == nullptr) entered();
+    }));
     hooks_.add(table_->on<tal::Changed>([this](tal::Changed& what) {
-        if (!what.of(table_->current) || !narrowed()) return;
+        if (!what.of(table_->current)) return;
+
+        if (editor_ != nullptr && table_->covered && *table_->current != *table_->covered) {
+            const std::size_t to = *table_->current;
+            const std::size_t from = *table_->covered;
+            const Rows::Line* there = rows_->at(to);
+
+            if (there == nullptr || there->kind != Rows::Kind::row) {
+                table_->current = from;
+
+                return;
+            }
+
+            const std::string key = there->row.row.key;
+
+            if (!given()) {
+                table_->current = from;
+
+                return;
+            }
+
+            if (const std::optional<std::size_t> row = rows_->row_of(key)) table_->current = *row;
+        }
+
+        properties().calm();
+        barred();
+
+        if (!narrowed()) return;
 
         if (const Rows::Line* one = rows_->at(*table_->current); one != nullptr && (one->kind == Rows::Kind::group || one->kind == Rows::Kind::row)) {
             reshowing_ = true;
@@ -614,8 +1363,12 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card) : View(card
 // The card shown.
 PropertiesCard& PropertiesView::properties() const { return static_cast<PropertiesCard&>(card()); }
 
-// The focus goes to the rows.
-void PropertiesView::focus_in() { table_->focus(); }
+// The focus goes to the field of changing while there is one, else to the rows.
+void PropertiesView::focus_in() {
+    if (editor_ == nullptr) table_->focus();
+    else if (editor_->focusable()) editor_->focus();
+    else table_->focusing = true;
+}
 
 // Ctrl+F: the focus goes to the field of the filter, once it is laid out.
 void PropertiesView::filtering() {
@@ -642,20 +1395,52 @@ std::vector<std::string> PropertiesView::head() const {
     return {*title_->text, *line_->text, chips, *standing_->text};
 }
 
-// The lines of the table, the columns of a row parted by " | ".
+// The lines of the table, the columns of a row parted by " | " (the state left out).
 std::vector<std::string> PropertiesView::lines() const {
     std::vector<std::string> made;
 
     for (std::size_t row = 0; row < rows_->rows(); ++row) {
-        std::string line = rows_->entry(row, 0).text;
+        const Rows::Line* one = rows_->at(row);
+        std::string line = rows_->entry(row, one->kind == Rows::Kind::row ? 1 : 0).text;
 
-        for (std::size_t column = 1; column < 3; ++column)
-            if (const std::string text = rows_->entry(row, column).text; !text.empty()) line += " | " + text;
+        if (one->kind == Rows::Kind::row)
+            for (std::size_t column = 2; column < 4; ++column)
+                if (const std::string text = rows_->entry(row, column).text; !text.empty()) line += " | " + text;
 
         made.push_back(std::move(line));
     }
 
     return made;
+}
+
+// The key of the row being changed, or nothing.
+std::string PropertiesView::editing() const { return editor_ != nullptr ? key_ : std::string{}; }
+
+// The note under the row being changed: why its value is refused, else how it goes; nothing
+// without one.
+std::string PropertiesView::note() const {
+    if (editor_ == nullptr || !table_->covered) return {};
+
+    const Rows::Line* one = rows_->at(*table_->covered + 1);
+
+    return one != nullptr && one->kind == Rows::Kind::note ? one->text : std::string{};
+}
+
+// Puts the cursor on the row of `key`, its section shown when the sheet is not narrowed; nothing
+// when the row is not in sight.
+void PropertiesView::go_to(const std::string& key) {
+    const SievedSheet sifted = properties().sifted();
+
+    if (!narrowed())
+        for (std::size_t at = 0; at < sifted.sections.size(); ++at)
+            for (const SievedGroup& group : sifted.sections[at].groups)
+                for (const SievedRow& one : group.rows)
+                    if (one.row.key == key && at != section_) {
+                        section_ = at;
+                        reshown();
+                    }
+
+    if (const std::optional<std::size_t> row = rows_->row_of(key)) table_->current = *row;
 }
 
 // Whether a filter or a switch narrows the sheet.
@@ -665,11 +1450,19 @@ bool PropertiesView::narrowed() const {
     return !properties().filter().empty() || how.editable || how.changed || how.filled;
 }
 
+// The row under the cursor, or none on another line.
+const SheetRow* PropertiesView::row_under() const {
+    const Rows::Line* one = rows_->at(*table_->current);
+
+    return one != nullptr && one->kind == Rows::Kind::row ? &one->row.row : nullptr;
+}
+
 // Shows the card anew: the head (the poster when it changed), the field (when the card's filter
 // is another), the switches lit as the card's are, what is in sight, the sections and the rows; the
 // cursor stays on the row it stood on when that is still in sight, else where it stood (on the
 // first row of a group rather than on its title), and the list marks the section of that row. The
-// section shown stays while the sheet has it.
+// section shown stays while the sheet has it. A change going on in a row stays when its row is
+// still there and can change, else it is dropped.
 void PropertiesView::reshown() {
     reshowing_ = true;
 
@@ -678,9 +1471,9 @@ void PropertiesView::reshown() {
     const SievedSheet sifted = card.sifted();
     const Sieving& how = card.sieving();
     const bool narrow = narrowed();
-    const std::size_t at = *table_->current;
+    const std::size_t at = editor_ != nullptr && table_->covered ? *table_->covered : *table_->current;
     const Rows::Line* before = rows_->at(at);
-    const std::string key = before != nullptr && before->kind == Rows::Kind::row ? before->row.row.key : std::string{};
+    const std::string key = editor_ != nullptr ? key_ : before != nullptr && before->kind == Rows::Kind::row ? before->row.row.key : std::string{};
 
     if (section_ >= sheet.sections.size()) section_ = 0;
 
@@ -709,7 +1502,7 @@ void PropertiesView::reshown() {
     }
 
     parts_->set(sifted, narrow);
-    rows_->set(sifted, narrow, section_);
+    rows_->set(sifted, narrow, section_, card);
 
     if (rows_->rows() != 0) {
         const std::optional<std::size_t> kept = key.empty() ? std::nullopt : rows_->row_of(key);
@@ -726,7 +1519,20 @@ void PropertiesView::reshown() {
     if (!narrow) sections_->current = section_;
     else if (now != nullptr && (now->kind == Rows::Kind::group || now->kind == Rows::Kind::row)) sections_->current = now->section;
 
+    if (editor_ != nullptr) {
+        const std::optional<std::size_t> row = rows_->row_of(key_);
+
+        if (!row || card.state_of(rows_->at(*row)->row.row) == RowState::locked || card.state_of(rows_->at(*row)->row.row) == RowState::saving) {
+            ended();
+        } else {
+            table_->covered = *row;
+            table_->current = *row;
+            noted();
+        }
+    }
+
     reshowing_ = false;
+    barred();
 
     if (card.pictured() == pictured_) return;
 
@@ -748,6 +1554,51 @@ void PropertiesView::standing_shown(const std::string& said) {
 
     if (said.empty()) standing_kept_ = head_->children().remove(*standing_);
     else (void)head_->children().add(std::exchange(standing_kept_, nullptr));
+}
+
+// The line at the bottom, in the colour of the state of the row under the cursor and saying what
+// the keys do there: while a row changes, how (or why its value is refused); while the card saves;
+// after a save that failed, why; after one that went, how many were saved; on a row locked, why; on
+// another, how many changes wait; with none, what the signs mean.
+void PropertiesView::barred() {
+    const PropertiesCard& card = properties();
+    const SheetRow* row = row_under();
+    const std::size_t waiting = card.pending().size();
+    const std::string wait = waiting == 0 ? std::string{} : said::sheet::bars::waiting(waiting, std::to_string(waiting), std::to_string(card.files_pending()));
+    std::string text;
+    std::string state;
+
+    if (editor_ != nullptr && !wrong_.empty()) {
+        text = said::sheet::bars::wrong(wrong_);
+        state = "wrong";
+    } else if (editor_ != nullptr) {
+        text = said::sheet::bars::editing(row != nullptr ? row->label : std::string{}) + (wait.empty() ? std::string{} : " · " + wait);
+        state = "editing";
+    } else if (card.saving()) {
+        text = said::sheet::bars::saving();
+        state = "saving";
+    } else if (!card.trouble().empty()) {
+        text = said::sheet::bars::failed(card.trouble()) + (wait.empty() ? std::string{} : " · " + wait);
+        state = "wrong";
+    } else if (card.saved_count() > 0) {
+        text = said::sheet::bars::saved(card.saved_count(), std::to_string(card.saved_count()));
+        state = "saved";
+    } else if (row != nullptr && card.state_of(*row) == RowState::locked) {
+        text = "⊘ " + card.locked_of(*row);
+        state = "locked";
+    } else if (!wait.empty()) {
+        text = wait;
+        state = "changed";
+    } else {
+        text = said::sheet::bar();
+    }
+
+    bar_->text = text;
+
+    for (const std::string_view one : {"wrong", "editing", "saving", "saved", "locked", "changed"}) {
+        if (one == state) bar_->add_class(std::string{one});
+        else bar_->drop_class(std::string{one});
+    }
 }
 
 // Turns the switch `which` (in the order of `switch_texts`).
@@ -811,20 +1662,576 @@ void PropertiesView::reached(std::size_t section, bool focusing) {
     if (focusing) table_->focus();
 }
 
-// The keys of the rows: Tab and Shift+Tab go from section to section; Esc clears the filter, and
-// without one asks to go back to the list followed.
+// The keys of the rows (see the view).
 void PropertiesView::keyed(tal::KeyEvent& what) {
+    if (editor_ != nullptr) return;
+
+    PropertiesCard& card = properties();
+    const SheetRow* row = row_under();
     const tal::Code code = what.key.code();
+    const bool plain = what.key.mods() == tal::Mods{};
+    const char32_t typed = plain ? what.key.letter() : 0;
+    const bool ctrl = what.key.mods() == tal::Mods{.ctrl = true};
 
-    if (code == tal::Code::tab && (what.key.mods() == tal::Mods{} || what.key.mods() == tal::Mods{.shift = true})) {
+    if (code == tal::Code::tab && (plain || what.key.mods() == tal::Mods{.shift = true})) {
         what.take();
-        stepped(what.key.mods() == tal::Mods{});
-    } else if (code == tal::Code::escape && what.key.mods() == tal::Mods{}) {
+        stepped(plain);
+    } else if (plain && code == tal::Code::f2) {
+        what.take();
+        entered();
+    } else if (ctrl && what.key.letter() == U's') {
+        what.take();
+        card.save();
+    } else if (ctrl && what.key.letter() == U'z' && !card.pending().empty()) {
+        what.take();
+        (void)card.take_back();
+    } else if (plain && code == tal::Code::escape) {
         what.take();
 
-        if (!properties().filter().empty()) properties().filter(PropertyFilter{});
-        else properties().back();
+        if (!card.pending().empty()) card.discard();
+        else if (!card.filter().empty()) card.filter(PropertyFilter{});
+        else card.back();
+    } else if (plain && typed == U' ') {
+        what.take();
+
+        if (row != nullptr) card.pick(row->key);
+    } else if (typed == U'p' && card.item() && card.item()->kind != NfoKind::episode) {
+        what.take();
+        card.ask_item(ItemAsked::What::poster);
+    } else if (row != nullptr && row->key.starts_with("season.") && (code == tal::Code::left || code == tal::Code::right) && plain) {
+        what.take();
+
+        if (row->label.starts_with("▾") == (code == tal::Code::left)) card.toggle_season(std::stoi(row->raw));
+    } else if (row != nullptr && row->key == "photo.rating" && typed >= U'0' && typed <= U'5') {
+        what.take();
+        (void)card.give(*row, std::string(1, static_cast<char>(typed)));
+    } else if (row != nullptr && row->key == "photo.orientation" && plain && (code == tal::Code::left || code == tal::Code::right) && !row->raw.empty()) {
+        what.take();
+
+        const auto now = static_cast<std::uint8_t>(std::stoi(row->raw));
+
+        (void)card.give(*row, std::to_string(turned(now, code == tal::Code::right)));
     }
+}
+
+// Enter or F2 on the row under the cursor: an action is taken (`acted`); a flag turns at once; a
+// value of several that differ and is each one's own opens the table of their values; any other
+// value that changes opens its field (`edit`). A row locked does nothing (the bar says why).
+void PropertiesView::entered() {
+    const SheetRow* row = row_under();
+
+    if (row == nullptr || acted(*row)) return;
+
+    PropertiesCard& card = properties();
+
+    if (card.state_of(*row) == RowState::read || card.state_of(*row) == RowState::locked || card.state_of(*row) == RowState::saving) return;
+
+    if (row->kind == RowKind::flag) {
+        const bool on = row->raw == "1" || (row->raw.empty() && !row->values.empty() && std::count(row->values.begin(), row->values.end(), "1") * 2 > static_cast<std::ptrdiff_t>(row->values.size()));
+
+        (void)card.give(*row, on ? "0" : "1");
+
+        return;
+    }
+
+    if (!row->values.empty() && row->own) {
+        card.ask_values(row->key);
+
+        return;
+    }
+
+    edit(*row);
+}
+
+// Enter on a row of an item that does something other than change: a number opens the page of the
+// item at its source, a file opens, the poster asks for the posters of the source, "fill from the
+// source" asks for its description, "identify" searches for it, a season opens or closes; whether
+// it was such.
+bool PropertiesView::acted(const SheetRow& row) {
+    PropertiesCard& card = properties();
+
+    if (row.kind != RowKind::action) return false;
+
+    if (row.key.starts_with("identity.")) {
+        const std::size_t colon = row.raw.find(':');
+        const std::string kind = row.raw.substr(0, colon);
+        const std::string id = colon == std::string::npos ? std::string{} : row.raw.substr(colon + 1);
+        const bool series = card.item() && card.item()->kind == NfoKind::tvshow;
+        std::string address;
+
+        if (kind == "tmdb") address = std::string{"https://www.themoviedb.org/"} + (series ? "tv/" : "movie/") + id;
+        else if (kind == "imdb") address = "https://www.imdb.com/title/" + id + "/";
+        else if (kind == "wikidata") address = "https://www.wikidata.org/wiki/" + id;
+        else if (kind == "tvmaze") address = "https://www.tvmaze.com/shows/" + id;
+        else if (kind == "anilist") address = "https://anilist.co/anime/" + id;
+
+        if (tal::Document* in = document(); in != nullptr && !address.empty()) in->follow(address);
+    } else if (row.key.starts_with("files.")) {
+        card.open(row.raw);
+    } else if (row.key == "poster") {
+        card.ask_item(ItemAsked::What::poster);
+    } else if (row.key == "nfo.fill") {
+        card.ask_item(ItemAsked::What::fill);
+    } else if (row.key == "nfo.identify") {
+        card.ask_item(ItemAsked::What::identify);
+    } else if (row.key.starts_with("season.")) {
+        card.toggle_season(std::stoi(row.raw));
+    }
+
+    return true;
+}
+
+// Changes `row` in its row: a field over its value with the value as it is edited (empty for
+// several that differ), the cursor before the extension of a name; under the row the note of how it
+// goes, or the choices of a list.
+void PropertiesView::edit(const SheetRow& row) {
+    if (editor_ != nullptr) ended();
+
+    const std::optional<std::size_t> line = rows_->row_of(row.key);
+
+    if (!line) return;
+
+    key_ = row.key;
+    first_ = row.raw;
+    wrong_.clear();
+    chosen_ = 0;
+    table_->current = *line;
+    table_->covered = *line;
+    editor_ = &table_->children().add<tal::Field>(row.kind == RowKind::choice ? std::string{} : row.raw);
+    editor_->share(tal::Share{1, 1});
+    editor_->add_class("editing");
+    add_class("editing");
+
+    const std::string& shown = *editor_->text;
+    const std::size_t dot = row.key == "file.name" && !properties().entries().empty() && properties().entries().front().type != tal::fs::Type::folder ? shown.rfind('.') : std::string::npos;
+
+    editor_->cursor = dot != std::string::npos && dot > 0 ? dot : shown.size();
+    editing_.add(editor_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { edited(what); }));
+    editing_.add(editor_->on<tal::Arranged>([this](tal::Arranged&) {
+        if (editor_ == nullptr || !table_->focusing || !editor_->focusable()) return;
+
+        table_->focusing = false;
+        editor_->focus();
+    }));
+    editing_.add(editor_->on<tal::Changed>([this](tal::Changed& what) {
+        if (editor_ == nullptr || !what.of(editor_->text)) return;
+
+        wrong_.clear();
+        editor_->drop_class("wrong");
+        chosen_ = 0;
+        noted();
+        barred();
+    }));
+    table_->focusing = true;
+    noted();
+    barred();
+}
+
+// The lines under the row being changed: the choices of a list that the letters typed name (some
+// of them, the one chosen lit), else why the value is refused, else how the value goes (the rights
+// with their letters, a moment with how it is written).
+void PropertiesView::noted() {
+    if (editor_ == nullptr || !table_->covered) return;
+
+    const Rows::Line* line = rows_->at(*table_->covered);
+
+    if (line == nullptr || line->kind != Rows::Kind::row) return;
+
+    const SheetRow& row = line->row.row;
+    std::vector<Rows::Line> aids;
+
+    if (!wrong_.empty()) aids.push_back(Rows::Line{Rows::Kind::note, line->section, "✗ " + wrong_, {}, RowState::read, false, true});
+
+    if (row.kind == RowKind::choice) {
+        std::vector<SheetChoice> choices;
+
+        if (row.key.ends_with(".language")) {
+            for (const LanguageName* one : languages_matching(*editor_->text)) choices.push_back(SheetChoice{one->code, language_named(one->code)});
+        } else {
+            const std::string typed = tal::text::folded(*editor_->text);
+
+            for (const SheetChoice& one : row.choices)
+                if (typed.empty() || tal::text::folded(one.said).find(typed) != std::string::npos || one.raw == *editor_->text) choices.push_back(one);
+        }
+
+        if (chosen_ >= choices.size()) chosen_ = choices.empty() ? 0 : choices.size() - 1;
+
+        const std::size_t from = chosen_ >= most_choices ? chosen_ - most_choices + 1 : 0;
+
+        for (std::size_t at = from; at < choices.size() && at < from + most_choices; ++at)
+            aids.push_back(Rows::Line{Rows::Kind::choice, line->section, choices[at].said, {}, RowState::read, false, at == chosen_, choices[at].raw});
+
+        if (choices.empty()) aids.push_back(Rows::Line{Rows::Kind::note, line->section, said::sheet::notes::no_choice(), {}, RowState::read, false, false});
+        else aids.push_back(Rows::Line{Rows::Kind::note, line->section, said::sheet::notes::choice(std::to_string(choices.size())), {}, RowState::read, false, false});
+    } else if (wrong_.empty()) {
+        std::string how = said::sheet::notes::text();
+
+        if (row.key == "file.rights") {
+            unsigned rights = 0;
+            const std::string& typed = *editor_->text;
+
+            (void)std::from_chars(typed.data(), typed.data() + typed.size(), rights, 8);
+            how = said::sheet::notes::rights(rights_text(static_cast<std::uint16_t>(rights & 0777U)));
+        } else if (row.kind == RowKind::date) {
+            how = said::sheet::notes::date();
+        } else if (row.kind == RowKind::number) {
+            how = said::sheet::notes::number();
+        }
+
+        if (!row.values.empty()) how += " · " + said::sheet::notes::all(std::to_string(row.values.size()));
+
+        aids.push_back(Rows::Line{Rows::Kind::note, line->section, how, {}, RowState::read, false, false});
+    }
+
+    rows_->aided(table_->covered, std::move(aids));
+}
+
+// The keys of the field of changing: Enter takes the value (a choice, the one chosen), Esc leaves
+// the row as it was, Tab takes it and changes the next row that changes; ↑ and ↓ move the choice of
+// a list, step the part of a moment under the cursor, or take the value and go on; Ctrl+N writes
+// now into a moment.
+void PropertiesView::edited(tal::KeyEvent& what) {
+    if (editor_ == nullptr) return;
+
+    const tal::Code code = what.key.code();
+    const bool plain = what.key.mods() == tal::Mods{};
+    const Rows::Line* line = table_->covered ? rows_->at(*table_->covered) : nullptr;
+    const SheetRow* row = line != nullptr && line->kind == Rows::Kind::row ? &line->row.row : nullptr;
+
+    if (row == nullptr) return;
+
+    if (plain && code == tal::Code::enter) {
+        what.take();
+        (void)given();
+
+        return;
+    }
+
+    if (plain && code == tal::Code::escape) {
+        what.take();
+        ended();
+
+        return;
+    }
+
+    if (plain && code == tal::Code::tab) {
+        what.take();
+
+        const std::string from = key_;
+
+        if (!given()) return;
+
+        if (const std::optional<std::size_t> at = rows_->row_of(from))
+            for (std::size_t next = *at + 1; next < rows_->rows(); ++next)
+                if (const Rows::Line* one = rows_->at(next); one != nullptr && one->kind == Rows::Kind::row && properties().state_of(one->row.row) == RowState::editable &&
+                                                           (one->row.row.kind == RowKind::text || one->row.row.kind == RowKind::number || one->row.row.kind == RowKind::date || one->row.row.kind == RowKind::choice)) {
+                    table_->current = next;
+                    edit(one->row.row);
+
+                    return;
+                }
+
+        return;
+    }
+
+    if (row->kind == RowKind::choice && plain && (code == tal::Code::up || code == tal::Code::down)) {
+        what.take();
+
+        if (code == tal::Code::up && chosen_ > 0) --chosen_;
+        else if (code == tal::Code::down) ++chosen_;
+
+        noted();
+
+        return;
+    }
+
+    if (row->kind == RowKind::date && plain && (code == tal::Code::up || code == tal::Code::down)) {
+        what.take();
+        stepped_date(code == tal::Code::up);
+
+        return;
+    }
+
+    if (plain && (code == tal::Code::up || code == tal::Code::down)) {
+        what.take();
+
+        const std::size_t from = *table_->covered;
+
+        if (!given()) return;
+
+        if (code == tal::Code::up && from > 0) table_->current = from - 1;
+        else if (code == tal::Code::down && from + 1 < rows_->rows()) table_->current = from + 1;
+
+        return;
+    }
+
+    if (row->kind == RowKind::date && what.key == tal::Key{U'n', tal::Mods{.ctrl = true}}) {
+        what.take();
+        editor_->text = tal::text::date(std::chrono::system_clock::now(), tal::text::Style::stamp);
+        editor_->cursor = editor_->text->size();
+    }
+}
+
+// ↑ or ↓ in the field of a moment: the part of it under the cursor (the year, the month, the day,
+// the hour, the minute, the second, in the order the language writes them) one more or one less,
+// the rest following as the calendar goes; a text that is no moment stays.
+void PropertiesView::stepped_date(bool up) {
+    const std::string text = *editor_->text;
+    const std::optional<std::chrono::system_clock::time_point> when = stamped(text);
+
+    if (!when) return;
+
+    std::vector<std::pair<std::size_t, std::size_t>> parts;
+
+    for (std::size_t at = 0; at < text.size();) {
+        if (text[at] < '0' || text[at] > '9') {
+            ++at;
+
+            continue;
+        }
+
+        const std::size_t from = at;
+
+        while (at < text.size() && text[at] >= '0' && text[at] <= '9') ++at;
+
+        parts.emplace_back(from, at);
+    }
+
+    const std::size_t cursor = std::min(*editor_->cursor, text.size());
+    std::size_t which = parts.size();
+
+    for (std::size_t at = 0; at < parts.size(); ++at)
+        if (cursor >= parts[at].first && cursor <= parts[at].second) which = at;
+
+    if (which == parts.size() || parts.size() < 3) return;
+
+    const char separator = parts[0].second < text.size() ? text[parts[0].second] : '-';
+    const std::array<int, 6> order = separator == '.' ? std::array<int, 6>{2, 1, 0, 3, 4, 5} : separator == '/' ? std::array<int, 6>{1, 2, 0, 3, 4, 5} : std::array<int, 6>{0, 1, 2, 3, 4, 5};
+    const std::time_t moment = std::chrono::system_clock::to_time_t(*when);
+    std::tm local{};
+
+#ifdef _WIN32
+    (void)localtime_s(&local, &moment);
+#else
+    (void)localtime_r(&moment, &local);
+#endif
+
+    const int step = up ? 1 : -1;
+
+    switch (order[std::min<std::size_t>(which, 5)]) {
+        case 0: local.tm_year += step; break;
+        case 1: local.tm_mon += step; break;
+        case 2: local.tm_mday += step; break;
+        case 3: local.tm_hour += step; break;
+        case 4: local.tm_min += step; break;
+        default: local.tm_sec += step; break;
+    }
+
+    local.tm_isdst = -1;
+
+    const std::time_t stepped = std::mktime(&local);
+
+    if (stepped == static_cast<std::time_t>(-1)) return;
+
+    editor_->text = tal::text::date(std::chrono::system_clock::from_time_t(stepped), tal::text::Style::stamp);
+    editor_->cursor = std::min(cursor, editor_->text->size());
+}
+
+// Takes the value of the field of changing: a choice the one chosen, a value as it was nothing; any
+// other given to the card (`PropertiesCard::give`), which may refuse it: then the field turns red
+// with why under it and stays, and Enter does nothing until it changes. Whether the field went.
+bool PropertiesView::given() {
+    if (editor_ == nullptr || !table_->covered) return true;
+
+    if (!wrong_.empty()) return false;
+
+    const Rows::Line* line = rows_->at(*table_->covered);
+
+    if (line == nullptr || line->kind != Rows::Kind::row) {
+        ended();
+
+        return true;
+    }
+
+    const SheetRow row = line->row.row;
+    std::string text = *editor_->text;
+
+    if (row.kind == RowKind::choice) {
+        const Rows::Line* chosen = nullptr;
+
+        for (std::size_t at = *table_->covered + 1; const Rows::Line* one = rows_->at(at); ++at) {
+            if (one->kind != Rows::Kind::choice && one->kind != Rows::Kind::note) break;
+
+            if (one->kind == Rows::Kind::choice && one->lit) chosen = one;
+        }
+
+        if (chosen == nullptr) {
+            ended();
+
+            return true;
+        }
+
+        text = chosen->raw;
+    }
+
+    if (text == first_ && row.values.empty()) {
+        ended();
+
+        return true;
+    }
+
+    if (std::optional<std::string> why = properties().give(row, text)) {
+        wrong_ = *why;
+        editor_->add_class("wrong");
+        noted();
+        barred();
+
+        return false;
+    }
+
+    ended();
+
+    return true;
+}
+
+// Ends the change in the row: the field and the lines under the row go, the focus back to the
+// table. The field is kept until the next change ends, since this may run in a handler of its own
+// events.
+void PropertiesView::ended() {
+    if (editor_ == nullptr) return;
+
+    editing_ = tal::Hooks{};
+
+    tal::Field* going = editor_;
+
+    editor_ = nullptr;
+    wrong_.clear();
+    key_.clear();
+    drop_class("editing");
+    table_->covered.reset();
+    table_->focusing = false;
+    rows_->aided(std::nullopt);
+    gone_ = table_->children().remove(*going);
+    table_->focus();
+    barred();
+}
+
+// The rows of the table of values: each entry's name with its value.
+class ValuesForm::Rows : public tal::Model {
+public:
+    // The entries `names` with their `values`.
+    Rows(std::vector<std::string> names, std::vector<std::string> values) : names_(std::move(names)), values_(std::move(values)) {}
+
+    // The values, in the order of the entries.
+    [[nodiscard]] const std::vector<std::string>& values() const { return values_; }
+
+    // Gives the entry `row` the value `value`.
+    void set(std::size_t row, std::string value) {
+        if (row >= values_.size()) return;
+
+        values_[row] = std::move(value);
+        told(tal::Changes{tal::Changes::Kind::changed, row, 1});
+    }
+
+    // Numbers the entries in their order from 1, each "n/count".
+    void numbered() {
+        for (std::size_t at = 0; at < values_.size(); ++at) values_[at] = std::to_string(at + 1) + "/" + std::to_string(values_.size());
+
+        told(tal::Changes{tal::Changes::Kind::reset});
+    }
+
+    [[nodiscard]] std::size_t rows() const override { return names_.size(); }
+
+    // The name of the entry `row`, or its value.
+    [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override {
+        if (row >= names_.size()) return {};
+
+        if (column == 0) return tal::Entry{names_[row], {}, {}, tal::Elide::middle, false};
+
+        return tal::Entry{values_[row].empty() ? std::string{"—"} : values_[row], {}, {}, tal::Elide::end, false};
+    }
+
+private:
+    std::vector<std::string> names_;
+    std::vector<std::string> values_;
+};
+
+// The window of the values of a row of several entries, entry by entry (in the class "values"): a
+// table of their names and values, a field that changes the value of the entry under the cursor of
+// the table (Enter there takes it and goes to the next), a note; "Number from 1" (Alt+N) for the
+// track numbers (`numbering`), each "n/count" in the order of the panel; "Take" (Ctrl+Enter) tells
+// `ValuesGiven` with every value, which may be refused (`refused`), the window staying open.
+ValuesForm::ValuesForm(std::string label, std::vector<std::string> names, std::vector<std::string> values, bool numbering)
+    : Form(said::sheet::values::title(label)), rows_(std::make_shared<Rows>(std::move(names), std::move(values))) {
+    add_class("values");
+    table_ = &body().children().add<tal::Table>(rows_, std::vector<tal::Heading>{{said::sheet::values::file(), tal::Share{1, 24}, tal::Edge::start}, {label, tal::Share{1, 20}, tal::Edge::start}});
+    table_->share(tal::Share{1, 8});
+    field_ = &body().children().add<tal::Row>().children().add<tal::Field>();
+    field_->share(tal::Share{1, 40});
+    note_ = &body().children().add<tal::Label>(said::sheet::values::note());
+    note_->add_class("hint");
+    note_->wrap = true;
+    number_ = std::make_shared<tal::Action>(said::sheet::values::number(), std::nullopt, tal::Key{U'n', tal::Mods{.alt = true}});
+    go_ = std::make_shared<tal::Action>(said::sheet::values::ok(), std::nullopt, tal::Key{tal::Code::enter, tal::Mods{.ctrl = true}});
+    cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
+
+    if (numbering) answer(number_);
+
+    answer(go_);
+    answer(cancel_);
+    chose();
+
+    heard_.add(table_->on<tal::Changed>([this](tal::Changed& what) {
+        if (what.of(table_->current)) chose();
+    }));
+    heard_.add(field_->on<tal::Changed>([this](tal::Changed& what) {
+        if (what.of(field_->text) && !choosing_) rows_->set(*table_->current, *field_->text);
+    }));
+    heard_.add(field_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        const tal::Code code = what.key.mods() == tal::Mods{} ? what.key.code() : tal::Code::none;
+
+        if (code == tal::Code::enter || code == tal::Code::down) {
+            what.take();
+
+            if (*table_->current + 1 < rows_->rows()) table_->current = *table_->current + 1;
+        } else if (code == tal::Code::up) {
+            what.take();
+
+            if (*table_->current > 0) table_->current = *table_->current - 1;
+        }
+    }));
+    heard_.add(number_->on<tal::Run>([this](tal::Run&) {
+        rows_->numbered();
+        chose();
+    }));
+    heard_.add(go_->on<tal::Run>([this](tal::Run&) {
+        ValuesGiven given{rows_->values()};
+
+        notified(given);
+    }));
+    heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
+}
+
+// The values, in the order of the entries.
+const std::vector<std::string>& ValuesForm::values() const { return rows_->values(); }
+
+// Says why the values were refused; the window stays open.
+void ValuesForm::refused(std::string why) {
+    note_->text = std::move(why);
+    note_->add_class("warn");
+}
+
+// The focus goes to the field once the window is shown.
+void ValuesForm::focused() { standing_ = standing(*this, *field_); }
+
+// The field takes the value of the entry under the cursor of the table.
+void ValuesForm::chose() {
+    const std::size_t row = *table_->current;
+
+    choosing_ = true;
+    field_->text = row < rows_->values().size() ? rows_->values()[row] : std::string{};
+    field_->cursor = field_->text->size();
+    choosing_ = false;
 }
 
 }

@@ -78,7 +78,8 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
     : queue_(&queue), kind_(kind), files_(std::move(files)), sources_(std::move(sources)), target_(std::move(target)), sizes_(sources_.size(), 0) {}
 
 // An operation of `queue` that undoes or redoes (`kind`) the traces `steps` through `files`,
-// undoing from the last to the first, redoing from the first; `label` says what they did. It waits
+// undoing from the last to the first, redoing from the first, or alters entries by them (doing
+// them from the first, the first that fails ending it); `label` says what they did. It waits
 // until the queue starts it.
 Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<Trace> steps, std::string label)
     : queue_(&queue), kind_(kind), files_(std::move(files)), sizes_(steps.size(), 0), steps_(std::move(steps)), label_(std::move(label)) {}
@@ -236,7 +237,8 @@ tal::Task<void> Operation::ran() {
             co_await std::move(replaying);
 
             if (!shelving_) ++done_;
-            else if (replayed_.size() > replayed_before) traces_.push_back(steps_[step]);
+
+            if ((shelving_ || kind_ == Kind::alter) && replayed_.size() > replayed_before) traces_.push_back(steps_[step]);
 
             tal::Task<void> ending = logged(step, false);
 
@@ -666,6 +668,12 @@ tal::Task<void> Operation::replay(std::size_t at) {
             trashless = kind_ == Kind::undo && step.deed == Deed::copied && why.kind() == tal::Kind::unsupported;
         }
 
+        if (kind_ == Kind::alter) {
+            troubles_.push_back(failed);
+
+            throw Halted{true};
+        }
+
         tal::fs::Entry source;
 
         source.where = step.to.empty() ? step.from : step.to;
@@ -685,6 +693,47 @@ tal::Task<void> Operation::replay(std::size_t at) {
 
             co_return;
         }
+    }
+}
+
+// Gives the entry at `where` the properties `one` holds: the content of a small file (written, or
+// taken away when it was not there), the headers of a Matroska file revised, the fields of a photo,
+// the tags of a sound, then the attributes, day of change and rights.
+tal::Task<void> Operation::altered(tal::Path where, Alteration one) {
+    if (one.content) {
+        if (*one.content) {
+            tal::Task<void> writing = files_->write(where, tal::bytes(**one.content));
+
+            co_await std::move(writing);
+        } else {
+            tal::Task<void> removing = files_->remove(where);
+
+            co_await std::move(removing);
+        }
+    }
+
+    if (one.revision) {
+        tal::Task<void> revising = tal::meta::revised(where, *one.revision, files_);
+
+        co_await std::move(revising);
+    }
+
+    if (one.photo) {
+        tal::Task<void> writing = photo_written(where, *one.photo, files_);
+
+        co_await std::move(writing);
+    }
+
+    if (one.tags) {
+        tal::Task<void> tagging = tal::meta::written(where, *one.tags, {}, files_);
+
+        co_await std::move(tagging);
+    }
+
+    if (changes_entry(one)) {
+        tal::Task<void> changing = files_->change(where, changing_of(one));
+
+        co_await std::move(changing);
     }
 }
 
@@ -740,23 +789,9 @@ tal::Task<void> Operation::undone(Trace& step, bool& erasing) {
             break;
         }
         case Deed::altered: {
-            if (step.before.photo) {
-                tal::Task<void> writing = photo_written(step.from, *step.before.photo, files_);
+            tal::Task<void> altering = altered(step.from, step.before);
 
-                co_await std::move(writing);
-            }
-
-            if (step.before.tags) {
-                tal::Task<void> tagging = tal::meta::written(step.from, *step.before.tags, {}, files_);
-
-                co_await std::move(tagging);
-            }
-
-            if (changes_entry(step.before)) {
-                tal::Task<void> changing = files_->change(step.from, changing_of(step.before));
-
-                co_await std::move(changing);
-            }
+            co_await std::move(altering);
 
             break;
         }
@@ -804,23 +839,9 @@ tal::Task<void> Operation::redone(Trace& step) {
             break;
         }
         case Deed::altered: {
-            if (step.after.photo) {
-                tal::Task<void> writing = photo_written(step.from, *step.after.photo, files_);
+            tal::Task<void> altering = altered(step.from, step.after);
 
-                co_await std::move(writing);
-            }
-
-            if (step.after.tags) {
-                tal::Task<void> tagging = tal::meta::written(step.from, *step.after.tags, {}, files_);
-
-                co_await std::move(tagging);
-            }
-
-            if (changes_entry(step.after)) {
-                tal::Task<void> changing = files_->change(step.from, changing_of(step.after));
-
-                co_await std::move(changing);
-            }
+            co_await std::move(altering);
 
             break;
         }
@@ -1058,7 +1079,7 @@ tal::Task<void> Operations::beating() {
 }
 
 // What `one` does, as its row says it: the name of a single source, the count of several; an undo
-// or a redo by what it replays.
+// or a redo by what it replays, an alteration by what it changes.
 std::string described(const Operation& one) {
     const std::size_t many = one.sources().size();
     const std::string name = many == 1 ? std::string{one.sources().front().where.name()} : std::string{};
@@ -1072,6 +1093,7 @@ std::string described(const Operation& one) {
         case Operation::Kind::erase: return many == 1 ? said::operations::erase_named(name) : said::operations::erase(many, counted);
         case Operation::Kind::undo: return said::operations::undo(one.label());
         case Operation::Kind::redo: return said::operations::redo(one.label());
+        case Operation::Kind::alter: return said::operations::alter(one.label());
     }
 
     return {};

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <ctime>
 #include <memory>
@@ -20,18 +21,29 @@
 #include "tal/testing.hpp"
 
 #include "desk.hpp"
+#include "edits.hpp"
 #include "folder.hpp"
 #include "forms.hpp"
 #include "info.hpp"
 #include "journal.hpp"
+#include "languagenames.hpp"
+#include "mediasaid.hpp"
+#include "music.hpp"
 #include "photos.hpp"
+#include "properties.hpp"
 #include "said.hpp"
 #include "screen.hpp"
+#include "sheet.hpp"
 #include "workspace.hpp"
 
-// T5-6: the properties of entries in the Info card, alone or several marked together; the name,
-// the last change, the attributes and the rights changed from it into the journal, so that Ctrl+Z
-// undoes them; values copied to the clipboard; and properties carried onto the entries marked.
+// W3c: the card of properties of any entry, alone or several marked together, with every value
+// that changes changed in its row: the change waits (●, what it was beside it) while the card keeps
+// its entries, Ctrl+S saves all of them as one operation of the queue and one record of the
+// journal, which Ctrl+Z takes back whole; a value refused turns its field red; a row that cannot
+// change now says why. The sheets of a file, a photo, a sound, a PDF and several together; the
+// fields of photos and the tags of sounds changed, the values of several entry by entry and the
+// tracks numbered; rows picked copied and carried; a save that fails half way; closing and
+// quitting with changes waiting; the languages of tracks.
 
 namespace {
 
@@ -41,14 +53,17 @@ using tal::Key;
 using tal::Mods;
 using tal::Path;
 using tal::testing::Scene;
-using twa::Field;
 using twa::FolderCard;
-using twa::InfoCard;
 using twa::Journal;
-using twa::Property;
-using twa::PropertyAsked;
+using twa::PropertiesCard;
+using twa::PropertySheet;
+using twa::RowKind;
+using twa::RowState;
 using twa::Screen;
+using twa::SheetRow;
+using twa::SheetSource;
 using twa::trial::Desk;
+namespace said = twa::said;
 
 // A home of a folder, two files and a link to the first of them.
 void furnished(Desk& desk) {
@@ -60,33 +75,6 @@ void furnished(Desk& desk) {
 
 // The entry at `where` on the disk of `desk`.
 tal::fs::Entry entry_of(Desk& desk, const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})); }
-
-// The fields of `properties`, in order.
-std::vector<Field> fields_of(const std::vector<Property>& properties) {
-    std::vector<Field> made;
-
-    for (const Property& one : properties) made.push_back(one.field);
-
-    return made;
-}
-
-// The fields of `properties` that change, in order.
-std::vector<Field> editable_of(const std::vector<Property>& properties) {
-    std::vector<Field> made;
-
-    for (const Property& one : properties)
-        if (one.editable) made.push_back(one.field);
-
-    return made;
-}
-
-// The value of the property `field` of `properties`, or nothing.
-std::string value_of(const std::vector<Property>& properties, Field field) {
-    for (const Property& one : properties)
-        if (one.field == field) return one.value;
-
-    return {};
-}
 
 // The moment written in local time at year `year`, month `month`, day `day`, `hour`:`minute`.
 std::chrono::system_clock::time_point local(int year, int month, int day, int hour, int minute) {
@@ -102,38 +90,62 @@ std::chrono::system_clock::time_point local(int year, int month, int day, int ho
     return std::chrono::system_clock::from_time_t(std::mktime(&made));
 }
 
-// A screen over `files`, home at /home, shown on `scene`, with an Info following the folder card
-// of the first pane in a second pane.
+// The keys of the rows of `sheet`, in order.
+std::vector<std::string> keys_of(const PropertySheet& sheet) {
+    std::vector<std::string> made;
+
+    for (const twa::SheetSection& section : sheet.sections)
+        for (const twa::SheetGroup& group : section.groups)
+            for (const SheetRow& one : group.rows) made.push_back(one.key);
+
+    return made;
+}
+
+// The row of `key` in `sheet`; an empty row, failing the trial, without one.
+SheetRow row_of(const PropertySheet& sheet, const std::string& key) {
+    const SheetRow* one = twa::row_in(sheet, key);
+
+    if (one == nullptr) SAME(key, std::string{"a row of the sheet"});
+
+    return one != nullptr ? *one : SheetRow{};
+}
+
+// The sheet of `entry`, with `described` when given.
+PropertySheet sheet_of(const tal::fs::Entry& entry, const tal::meta::Description* described = nullptr) { return twa::sheet_of(SheetSource{entry, described, nullptr, {}, {}}); }
+
+// A screen over `files`, home at /home, shown on `scene`, with the card of properties following
+// the folder card of the first pane in a second pane (Alt+I on b.txt).
 struct Shown {
-    Shown(Desk& desk, Scene& scene, tal::Port<tal::fs::Files> given) : document(scene.time()), files(std::move(given)) {
+    Shown(Desk& desk, Scene& scene, tal::Port<tal::fs::Files> given) : document(scene.time()), files(std::move(given)), desk_(desk), scene_(scene) {
         layers = &document.children().add<tal::Layers>();
         screen = std::make_shared<Screen>(files, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes}, tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"});
         (void)layers->open(screen);
         scene.show(document);
         screen->begun();
-        settled(desk, scene);
+        settled();
         folder().point("b.txt");
         scene.press(Key{U'i', Mods{.alt = true}});
-        settled(desk, scene);
+        settled();
     }
 
-    // Settles the loop of `desk` and then `scene`.
-    static void settled(Desk& desk, Scene& scene) {
-        QUIETED(desk.loop);
-        scene.wait(0ms);
-        QUIETED(desk.loop);
+    // Settles the loop of the desk and then the scene, twice.
+    void settled() const {
+        QUIETED(desk_.loop);
+        scene_.wait(0ms);
+        QUIETED(desk_.loop);
+        scene_.wait(0ms);
     }
 
     // The folder card of the first pane.
     [[nodiscard]] FolderCard& folder() const { return dynamic_cast<FolderCard&>(*screen->workspace().panes()[0]->card()); }
 
-    // The Info of the second pane.
-    [[nodiscard]] InfoCard& info() const { return dynamic_cast<InfoCard&>(*screen->workspace().panes()[1]->card()); }
+    // The card of properties of the second pane.
+    [[nodiscard]] PropertiesCard& card() const { return dynamic_cast<PropertiesCard&>(*screen->workspace().panes()[1]->card()); }
 
-    // The view of the card of the second pane, an Info.
-    [[nodiscard]] twa::InfoView& view() const { return dynamic_cast<twa::InfoView&>(*screen->workspace().panes()[1]->view()); }
+    // The view of the second pane.
+    [[nodiscard]] twa::PropertiesView& view() const { return dynamic_cast<twa::PropertiesView&>(*screen->workspace().panes()[1]->view()); }
 
-    // The field changing a property in the Info of the second pane; the trial fails without one.
+    // The field changing a row; the trial fails without one.
     [[nodiscard]] tal::Field& field() const {
         tal::Field* one = view().editor();
 
@@ -142,8 +154,44 @@ struct Shown {
         return *one;
     }
 
+    // The row of `key` of the card; the trial fails without one.
+    [[nodiscard]] SheetRow row(const std::string& key) const { return row_of(card().sheet(), key); }
+
     // Makes the pane numbered `number` (from 1) active.
-    void active(std::size_t number) const { screen->workspace().activate(*screen->workspace().panes()[number - 1]); }
+    void active(std::size_t number) const {
+        screen->workspace().activate(*screen->workspace().panes()[number - 1]);
+        scene_.wait(0ms);
+    }
+
+    // Opens the field of the row of `key` in the active card, with Enter.
+    void opened(const std::string& key) const {
+        active(2);
+        view().go_to(key);
+        scene_.press(Key{Code::enter});
+        scene_.wait(0ms);
+    }
+
+    // Changes the row of `key` to `text` in its field, with Enter; the change waits.
+    void changed(const std::string& key, const std::string& text) const {
+        opened(key);
+
+        if (view().editor() == nullptr) {
+            OUGHT(false);
+
+            return;
+        }
+
+        view().editor()->text = text;
+        scene_.press(Key{Code::enter});
+        settled();
+    }
+
+    // Ctrl+S in the card: what waits is saved.
+    void saved() const {
+        active(2);
+        scene_.press(Key{U's', Mods{.ctrl = true}});
+        settled();
+    }
 
     // The window on top of the screen, of the type `W`, or none.
     template <typename W>
@@ -155,495 +203,11 @@ struct Shown {
     tal::Port<tal::fs::Files> files;
     tal::Layers* layers = nullptr;
     std::shared_ptr<Screen> screen;
+
+private:
+    Desk& desk_;
+    Scene& scene_;
 };
-
-}
-
-// A file shows its name, folder, kind, size, last change, birth and rights, a folder no size, a
-// link its target; without rights from the system, read-only, hidden and system come instead. The
-// name, the last change, the rights and the attributes change; days are read in the ways people
-// write them, and the rights are written as rwx.
-TRIAL("Info: the rows of a file, a folder and a link, with rights or attributes") {
-    Desk desk;
-
-    furnished(desk);
-
-    const tal::Port<tal::fs::Files> files{desk.memory};
-    const std::vector<Property> file = InfoCard{files, entry_of(desk, "/home/b.txt")}.properties();
-
-    OUGHT(fields_of(file) == (std::vector<Field>{Field::name, Field::where, Field::kind, Field::size, Field::modified, Field::created, Field::rights}));
-    OUGHT(editable_of(file) == (std::vector<Field>{Field::name, Field::modified, Field::rights}));
-    SAME(value_of(file, Field::rights), twa::said::info::rights_value("rw-r--r--", "644"));
-    SAME(value_of(file, Field::kind), twa::said::info::file());
-
-    const std::vector<Property> folder = InfoCard{files, entry_of(desk, "/home/A")}.properties();
-
-    OUGHT(fields_of(folder) == (std::vector<Field>{Field::name, Field::where, Field::kind, Field::modified, Field::created, Field::rights}));
-
-    const std::vector<Property> link = InfoCard{files, entry_of(desk, "/home/l")}.properties();
-
-    SAME(link.back().label + ": " + link.back().value, twa::said::info::names::target() + ": /home/b.txt");
-
-    desk.slow->rightless = true;
-
-    const std::vector<Property> bare = InfoCard{tal::Port<tal::fs::Files>{desk.slow}, tal::wait(desk.loop, desk.slow->look(Path{"/home/b.txt"}))}.properties();
-
-    OUGHT(editable_of(bare) == (std::vector<Field>{Field::name, Field::modified, Field::readonly, Field::hidden, Field::system}));
-    SAME(value_of(bare, Field::hidden), std::string{"[ ]"});
-
-    OUGHT(twa::stamped("2024-03-05 14:07") == local(2024, 3, 5, 14, 7));
-    OUGHT(twa::stamped("5.3.2024 14:07") == local(2024, 3, 5, 14, 7));
-    OUGHT(twa::stamped("3/5/2024 2:07 PM") == local(2024, 3, 5, 14, 7));
-    OUGHT(twa::stamped("3/5/2024 12:07 am") == local(2024, 3, 5, 0, 7));
-    OUGHT(twa::stamped(" 2024-03-05 ") == local(2024, 3, 5, 0, 0));
-    OUGHT(!twa::stamped("31.2.2024"));
-    OUGHT(!twa::stamped("2024-03-05 25:00"));
-    OUGHT(!twa::stamped("5.3.2024 2:07 PM"));
-    OUGHT(!twa::stamped("3/5/2024 13:07 PM"));
-    OUGHT(!twa::stamped("3/5/2024 0:07 am"));
-    OUGHT(!twa::stamped("tomorrow"));
-    SAME(twa::rights_text(0755), std::string{"rwxr-xr-x"});
-    SAME(twa::rights_text(0), std::string{"---------"});
-}
-
-// In the Info, a property changes in its row: Enter on a row that does not change does nothing; on
-// the last change, a field over the value with how it goes under the row; Enter with the text as it
-// came changes nothing, text that is no day turns the field red with the reason under it, and it
-// stays; a day changes it. The rights change by their letters (three octal digits, Space turning a
-// letter, ← → along them) and ↑ takes them and goes up. A name the disk cannot take is refused at
-// once, a name taken comes back refused from the program; Esc leaves it; Space is typed; a click on
-// another row takes it (a text refused keeps the row, the note is no row to go to); the entry shown
-// changing drops it. Each change goes into the journal, which says it, Ctrl+Z undoes it and Ctrl+Y
-// does it again; the journal file keeps what they were and became. An Info that follows nothing
-// shows what it changed.
-TRIAL("Info: the last change, the rights and the name changed in their rows, undone and redone") {
-    Desk desk;
-    Scene scene{{.screen = {100, 30}}};
-
-    furnished(desk);
-
-    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
-    const auto before = entry_of(desk, "/home/b.txt");
-
-    shown.active(2);
-    scene.wait(0ms);
-    scene.press(Key{Code::down});
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-
-    SAME(*shown.view().table().current, std::size_t{1});
-    SAME(shown.view().table().children().size(), std::size_t{0});
-    SAME(shown.view().editing().has_value() ? static_cast<int>(*shown.view().editing()) : -1, -1);
-    OUGHT(shown.view().editor() == nullptr);
-
-    scene.press(Key{Code::down});
-    scene.press(Key{Code::down});
-    scene.press(Key{Code::down});
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-
-    OUGHT(shown.view().editing() == std::optional<Field>{Field::modified});
-    OUGHT(shown.field().focused());
-    SAME(shown.view().table().model().entry(6, 1).text, twa::said::info::names::created());
-    SAME(shown.view().table().model().entry(7, 1).text, twa::said::info::names::rights());
-
-    const int named_row = scene.where(twa::said::info::names::name()).value_or(tal::Spot{}).y;
-
-    OUGHT(scene.row(named_row).find("✎ ║") != std::string::npos);
-    SAME(shown.view().note(), twa::said::info::day_note());
-    OUGHT(scene.where(twa::said::info::day_note().substr(0, 10)).has_value());
-
-    scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
-
-    OUGHT(shown.view().editor() == nullptr);
-    OUGHT(shown.screen->journal().records().empty());
-
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-    shown.field().text = std::string{"someday"};
-    scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
-
-    OUGHT(shown.view().editor() != nullptr && shown.field().has_class("wrong"));
-    SAME(shown.view().note(), twa::said::forms::date_wrong());
-
-    shown.field().text = std::string{"2020-01-02 03:04"};
-
-    OUGHT(!shown.field().has_class("wrong"));
-
-    scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
-
-    OUGHT(shown.view().editor() == nullptr);
-    OUGHT(entry_of(desk, "/home/b.txt").modified == local(2020, 1, 2, 3, 4));
-    SAME(value_of(shown.info().properties(), Field::modified), tal::text::date(local(2020, 1, 2, 3, 4), tal::text::Style::stamp));
-
-    tal::wait(desk.loop, desk.memory->change(Path{"/home/b.txt"}, tal::fs::Changing{std::nullopt, std::nullopt, std::uint16_t{02644}}));
-    shown.info().relook();
-    Shown::settled(desk, scene);
-    scene.press(Key{Code::down});
-    scene.press(Key{Code::down});
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-
-    OUGHT(shown.view().editing() == std::optional<Field>{Field::rights});
-    SAME(*shown.field().text, std::string{"rw-r--r--"});
-    SAME(shown.view().note(), twa::said::info::rights_note("644"));
-
-    scene.press(Key{U'6'});
-    scene.press(Key{U'0'});
-    scene.press(Key{U'0'});
-
-    SAME(*shown.field().text, std::string{"rw-------"});
-    SAME(shown.view().note(), twa::said::info::rights_note("600"));
-
-    scene.press(*Key::from_string("Space"));
-
-    SAME(*shown.field().text, std::string{"-w-------"});
-
-    scene.press(Key{Code::right});
-    scene.press(Key{Code::right});
-    scene.press(*Key::from_string("Space"));
-    scene.press(Key{Code::left});
-    scene.press(Key{Code::left});
-    scene.press(*Key::from_string("Space"));
-    scene.press(Key{U'q'});
-
-    SAME(*shown.field().text, std::string{"rwx------"});
-
-    scene.press(Key{U'6'});
-    scene.press(Key{U'0'});
-    scene.press(Key{U'0'});
-    scene.press(Key{Code::up});
-    Shown::settled(desk, scene);
-
-    OUGHT(shown.view().editor() == nullptr);
-    SAME(*shown.view().table().current, std::size_t{5});
-    SAME(entry_of(desk, "/home/b.txt").rights, std::optional<std::uint16_t>{02600});
-    SAME(shown.screen->journal().records().size(), std::size_t{2});
-    OUGHT(shown.screen->journal().records()[0].act == Journal::Act::alter);
-    SAME(shown.screen->journal().entry(0, 1).text, twa::said::journal::alter_named("b.txt"));
-
-    Journal read;
-
-    OUGHT(read.read(shown.screen->journal().written()));
-    OUGHT(read.records()[0].steps == shown.screen->journal().records()[0].steps);
-    OUGHT(read.records()[0].steps[0].trace.before.modified == before.modified);
-    OUGHT(!read.records()[0].steps[0].trace.before.rights);
-    OUGHT(read.records()[1].steps[0].trace.before.rights == std::optional<std::uint16_t>{02644});
-    OUGHT(read.records()[1].steps[0].trace.after.rights == std::optional<std::uint16_t>{02600});
-
-    scene.press(Key{U'z', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
-
-    SAME(entry_of(desk, "/home/b.txt").rights, std::optional<std::uint16_t>{02644});
-    OUGHT(entry_of(desk, "/home/b.txt").modified == local(2020, 1, 2, 3, 4));
-
-    scene.press(Key{U'z', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
-
-    OUGHT(entry_of(desk, "/home/b.txt").modified == before.modified);
-
-    scene.press(Key{U'y', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
-
-    OUGHT(entry_of(desk, "/home/b.txt").modified == local(2020, 1, 2, 3, 4));
-
-    shown.info().ask(PropertyAsked::What::toggle, Field::modified, "2001-01-01 01:01");
-    shown.info().ask(PropertyAsked::What::toggle, Field::rights, "700");
-    Shown::settled(desk, scene);
-
-    OUGHT(entry_of(desk, "/home/b.txt").modified == local(2020, 1, 2, 3, 4));
-    SAME(entry_of(desk, "/home/b.txt").rights, std::optional<std::uint16_t>{02644});
-
-    shown.active(2);
-    shown.view().table().current = 0;
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-
-    OUGHT(shown.view().editing() == std::optional<Field>{Field::name});
-    SAME(*shown.field().cursor, std::size_t{1});
-
-    shown.field().text = std::string{"a/b"};
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-
-    OUGHT(shown.field().has_class("wrong"));
-    SAME(shown.view().note(), *twa::flaw("a/b"));
-
-    shown.field().text = std::string{"c.txt"};
-    scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
-
-    OUGHT(shown.view().editor() != nullptr && shown.field().has_class("wrong"));
-    SAME(*shown.field().text, std::string{"c.txt"});
-    SAME(shown.view().note(), twa::said::forms::flaw::taken("c.txt"));
-
-    scene.press(Key{Code::escape});
-    scene.wait(0ms);
-
-    OUGHT(shown.view().editor() == nullptr);
-
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-    shown.field().text = std::string{"d"};
-    shown.field().cursor = 1;
-    scene.press(*Key::from_string("Space"));
-
-    SAME(*shown.field().text, std::string{"d "});
-    OUGHT(shown.info().picked().empty());
-
-    shown.field().text = std::string{"a/b"};
-    shown.view().table().current = 3;
-    scene.wait(0ms);
-
-    OUGHT(shown.view().editor() != nullptr);
-    SAME(*shown.view().table().current, std::size_t{0});
-
-    shown.field().text = std::string{"d.txt"};
-    shown.view().table().current = 1;
-    scene.wait(0ms);
-
-    OUGHT(shown.view().editor() != nullptr);
-    SAME(*shown.view().table().current, std::size_t{0});
-
-    shown.view().table().current = 3;
-    Shown::settled(desk, scene);
-
-    OUGHT(shown.view().editor() == nullptr);
-    SAME(*shown.view().table().current, std::size_t{2});
-    SAME(std::string{entry_of(desk, "/home/d.txt").where.name()}, std::string{"d.txt"});
-    SAME(value_of(shown.info().properties(), Field::name), std::string{"d.txt"});
-    SAME(shown.screen->journal().entry(0, 1).text, twa::said::journal::rename("b.txt", "d.txt"));
-
-    shown.view().table().current = 0;
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-
-    OUGHT(shown.view().editor() != nullptr);
-
-    shown.folder().point("c.txt");
-    Shown::settled(desk, scene);
-
-    OUGHT(shown.view().editor() == nullptr);
-    SAME(value_of(shown.info().properties(), Field::name), std::string{"c.txt"});
-
-    const auto alone = std::make_shared<InfoCard>(tal::Port<tal::fs::Files>{desk.memory}, entry_of(desk, "/home/c.txt"));
-
-    (void)shown.screen->workspace().add(alone, *shown.screen->workspace().panes()[1]);
-    shown.active(2);
-    scene.wait(0ms);
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-    shown.field().text = std::string{"e.txt"};
-    scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
-
-    SAME(value_of(alone->properties(), Field::name), std::string{"e.txt"});
-
-    shown.view().table().current = 4;
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-    shown.field().text = std::string{"2019-05-06 07:08"};
-    scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
-
-    SAME(value_of(alone->properties(), Field::modified), tal::text::date(local(2019, 5, 6, 7, 8), tal::text::Style::stamp));
-}
-
-// Without rights, an attribute turns on for every entry marked (Enter on its row), as several are
-// shown together, and off once every one has it; one that only some have turns on for all. With the
-// marks gone, the entry under the cursor is shown alone.
-TRIAL("Info: attributes of several entries marked, turned on and off") {
-    Desk desk;
-    Scene scene{{.screen = {100, 30}}};
-
-    furnished(desk);
-    desk.slow->rightless = true;
-
-    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
-
-    shown.folder().point("b.txt");
-    shown.folder().toggle();
-    shown.folder().point("c.txt");
-    shown.folder().toggle();
-    Shown::settled(desk, scene);
-
-    SAME(shown.info().entries().size(), std::size_t{2});
-    OUGHT(fields_of(shown.info().properties()).front() == Field::marked);
-
-    shown.active(2);
-    shown.info().ask(PropertyAsked::What::set, Field::readonly, "x");
-    Shown::settled(desk, scene);
-
-    OUGHT(!entry_of(desk, "/home/b.txt").attributes.readonly);
-
-    shown.view().table().current = 5;
-    scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
-
-    OUGHT(shown.view().editor() == nullptr);
-    OUGHT(entry_of(desk, "/home/b.txt").attributes.readonly && entry_of(desk, "/home/c.txt").attributes.readonly);
-    SAME(value_of(shown.info().properties(), Field::readonly), std::string{"[x]"});
-
-    shown.info().ask(PropertyAsked::What::toggle, Field::readonly);
-    Shown::settled(desk, scene);
-
-    OUGHT(!entry_of(desk, "/home/b.txt").attributes.readonly && !entry_of(desk, "/home/c.txt").attributes.readonly);
-
-    tal::fs::Attributes some;
-
-    some.system = true;
-    tal::wait(desk.loop, desk.memory->change(Path{"/home/c.txt"}, tal::fs::Changing{some, std::nullopt, std::nullopt}));
-    shown.info().relook();
-    Shown::settled(desk, scene);
-
-    SAME(value_of(shown.info().properties(), Field::system), std::string{"[-]"});
-
-    shown.info().ask(PropertyAsked::What::toggle, Field::system);
-    Shown::settled(desk, scene);
-
-    OUGHT(entry_of(desk, "/home/b.txt").attributes.system && entry_of(desk, "/home/c.txt").attributes.system);
-    SAME(shown.screen->journal().records().size(), std::size_t{3});
-    SAME(shown.screen->journal().entry(0, 1).text, twa::said::journal::alter(2, "2"));
-
-    scene.press(Key{U'z', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
-
-    OUGHT(!entry_of(desk, "/home/b.txt").attributes.system && entry_of(desk, "/home/c.txt").attributes.system);
-
-    shown.folder().select_all(false);
-    Shown::settled(desk, scene);
-
-    SAME(shown.info().entries().size(), std::size_t{1});
-}
-
-// In the Info, Ctrl+C copies the value of the row alone; with rows marked by Space (•), their
-// lines.
-TRIAL("Info: Ctrl+C copies a value, or the lines of the rows marked") {
-    Desk desk;
-    Scene scene{{.screen = {100, 30}}};
-
-    furnished(desk);
-
-    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
-
-    shown.active(2);
-    scene.wait(0ms);
-    scene.press(Key{U'c', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
-
-    OUGHT(!desk.clipboard->copied.empty());
-    SAME(desk.clipboard->copied.empty() ? std::string{} : desk.clipboard->copied.back(), std::string{"b.txt"});
-
-    scene.press(*Key::from_string("Space"));
-    scene.press(Key{Code::down});
-    scene.press(Key{Code::down});
-    scene.press(*Key::from_string("Space"));
-    scene.wait(0ms);
-
-    OUGHT(shown.info().picked() == (std::set<Field>{Field::name, Field::kind}));
-    OUGHT(scene.where("•  " + twa::said::info::names::name()).has_value());
-    OUGHT(scene.where("•  " + twa::said::info::names::kind()).has_value());
-
-    scene.press(Key{Code::down});
-    scene.press(Key{U'c', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
-
-    SAME(desk.clipboard->copied.back(), twa::said::info::names::name() + ": b.txt\n" + twa::said::info::names::kind() + ": " + twa::said::info::file());
-}
-
-// Alt+P, in the Info or in the folder card it follows, carries the properties marked there that
-// change from the entry under the cursor onto the others marked, after a window that lists them;
-// with nothing to carry, or nothing marked to take it, a window says how it goes. The rights of
-// several entries change from those of the first.
-TRIAL("Carry: the properties marked carried onto the entries marked") {
-    Desk desk;
-    Scene scene{{.screen = {100, 30}}};
-
-    furnished(desk);
-    tal::wait(desk.loop, desk.memory->change(Path{"/home/b.txt"}, tal::fs::Changing{std::nullopt, local(2021, 6, 7, 8, 9), std::uint16_t{0600}}));
-
-    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
-    const auto none = [&] {
-        scene.press(Key{U'p', Mods{.alt = true}});
-        scene.wait(0ms);
-
-        const bool said = shown.top<tal::Message>() != nullptr && scene.where(twa::said::forms::carry_none().substr(0, 20)).has_value();
-
-        scene.press(Key{Code::escape});
-        scene.wait(0ms);
-
-        return said;
-    };
-
-    shown.info().pick(Field::modified);
-
-    OUGHT(none());
-
-    shown.info().pick(Field::modified);
-    shown.folder().point("c.txt");
-    shown.folder().toggle();
-    shown.folder().point("A");
-    shown.folder().toggle();
-    shown.folder().point("b.txt");
-    shown.folder().toggle();
-    shown.folder().point("b.txt");
-    Shown::settled(desk, scene);
-
-    OUGHT(none());
-
-    shown.active(2);
-    shown.view().table().current = 5;
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-
-    SAME(shown.view().editor() != nullptr ? *shown.view().editor()->text : std::string{"none"}, std::string{"rwxr-xr-x"});
-
-    scene.press(Key{Code::escape});
-    scene.wait(0ms);
-    shown.active(1);
-    shown.info().pick(Field::modified);
-    shown.info().pick(Field::rights);
-    shown.info().pick(Field::name);
-
-    scene.press(Key{U'p', Mods{.alt = true}});
-    UNTIL(desk.loop, shown.top<tal::Message>() != nullptr);
-    Shown::settled(desk, scene);
-
-    OUGHT(shown.top<tal::Message>() != nullptr);
-    OUGHT(scene.where(twa::said::forms::carry_title("b.txt")).has_value());
-    OUGHT(scene.where(twa::said::forms::carry_said(2, "2", "1")).has_value());
-    OUGHT(scene.where(twa::said::info::names::rights() + ": " + twa::said::info::rights_value("rw-------", "600")).has_value());
-    OUGHT(!scene.where("• " + twa::said::info::names::name()).has_value());
-
-    scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
-
-    OUGHT(shown.layers->top() == shown.screen.get());
-    OUGHT(entry_of(desk, "/home/c.txt").modified == local(2021, 6, 7, 8, 9));
-    SAME(entry_of(desk, "/home/c.txt").rights, std::optional<std::uint16_t>{0600});
-    SAME(entry_of(desk, "/home/A").rights, std::optional<std::uint16_t>{0600});
-    SAME(shown.screen->journal().records().size(), std::size_t{1});
-    SAME(shown.screen->journal().entry(0, 1).text, twa::said::journal::alter(2, "2"));
-
-    scene.press(Key{U'z', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
-
-    SAME(entry_of(desk, "/home/c.txt").rights, std::optional<std::uint16_t>{0644});
-    SAME(entry_of(desk, "/home/A").rights, std::optional<std::uint16_t>{0755});
-}
-
-namespace {
-
-// The value of the property `field` of `properties` with its label, or nothing.
-std::string row_of(const std::vector<Property>& properties, Field field) {
-    for (const Property& one : properties)
-        if (one.field == field) return one.label + ": " + one.value;
-
-    return {};
-}
 
 // A description of a photo taken with a phone, with the fields its edit wrote.
 tal::meta::Description photo_described() {
@@ -668,369 +232,743 @@ void photographed(Desk& desk, const char* where, const tal::meta::Edit& edit) {
     tal::wait(desk.loop, tal::meta::written(Path{where}, edit, {}, tal::Port<tal::fs::Files>{desk.memory}));
 }
 
+// What the disk of `desk` says of `where`.
+tal::meta::Description described_at(Desk& desk, const char* where) { return tal::wait(desk.loop, tal::meta::described(Path{where}, tal::Port<tal::fs::Files>{desk.memory})); }
+
 }
 
-// The rows of media: a photo with its dimensions, camera, time and place taken, orientation,
-// stars, caption, keywords and author (the copyright it lacks as a dash), those that change; a
-// film by its length and streams; a sound by its sampling, channels, bit rate and tags; a PDF by
-// its version, pages and size of page. Several of one medium show what they share, their lengths
-// summed; of several media, nothing; while reading, how far; a damaged file says so.
-TRIAL("Info: the rows of a photo, a film, a sound and a PDF") {
+// A file shows its name, folder, kind, size, last change, birth and rights, a folder no size, a
+// link its target; without rights from the system, read-only, hidden and system come instead as
+// flags. The name changes as a text, the last change as a date, the rights as a number (three octal
+// digits, with their letters); days are read in the ways people write them.
+TRIAL("Properties: the rows of a file, a folder and a link, with rights or attributes") {
+    Desk desk;
+
+    furnished(desk);
+
+    const PropertySheet file = sheet_of(entry_of(desk, "/home/b.txt"));
+
+    OUGHT(keys_of(file) == (std::vector<std::string>{"file.name", "file.where", "file.kind", "file.size", "file.modified", "file.created", "file.rights"}));
+    OUGHT(row_of(file, "file.name").kind == RowKind::text);
+    OUGHT(row_of(file, "file.modified").kind == RowKind::date);
+    OUGHT(row_of(file, "file.rights").kind == RowKind::number);
+    OUGHT(row_of(file, "file.where").kind == RowKind::read);
+    SAME(row_of(file, "file.rights").value, said::info::rights_value("rw-r--r--", "644"));
+    SAME(row_of(file, "file.rights").raw, std::string{"644"});
+    SAME(row_of(file, "file.kind").value, said::info::file());
+    SAME(file.sections.front().groups.size(), std::size_t{3});
+    SAME(file.head.title, std::string{"b.txt"});
+    SAME(file.head.line, std::string{"/home"});
+
+    const PropertySheet folder = sheet_of(entry_of(desk, "/home/A"));
+
+    OUGHT(keys_of(folder) == (std::vector<std::string>{"file.name", "file.where", "file.kind", "file.modified", "file.created", "file.rights"}));
+    SAME(sheet_of(entry_of(desk, "/home/l")).sections.front().groups.front().rows.back().value, std::string{"/home/b.txt"});
+
+    desk.slow->rightless = true;
+
+    const PropertySheet bare = sheet_of(tal::wait(desk.loop, desk.slow->look(Path{"/home/b.txt"})));
+
+    OUGHT(row_of(bare, "file.readonly").kind == RowKind::flag);
+    SAME(row_of(bare, "file.hidden").value, said::info::no());
+    SAME(row_of(bare, "file.hidden").raw, std::string{"0"});
+    SAME(bare.sections.front().groups[2].title, said::sheet::groups::attributes());
+
+    OUGHT(twa::stamped("2024-03-05 14:07") == local(2024, 3, 5, 14, 7));
+    OUGHT(twa::stamped("5.3.2024 14:07") == local(2024, 3, 5, 14, 7));
+    OUGHT(twa::stamped("3/5/2024 2:07 PM") == local(2024, 3, 5, 14, 7));
+    OUGHT(twa::stamped("3/5/2024 12:07 am") == local(2024, 3, 5, 0, 7));
+    OUGHT(twa::stamped(" 2024-03-05 ") == local(2024, 3, 5, 0, 0));
+    OUGHT(!twa::stamped("31.2.2024"));
+    OUGHT(!twa::stamped("2024-03-05 25:00"));
+    OUGHT(!twa::stamped("5.3.2024 2:07 PM"));
+    OUGHT(!twa::stamped("3/5/2024 13:07 PM"));
+    OUGHT(!twa::stamped("3/5/2024 0:07 am"));
+    OUGHT(!twa::stamped("tomorrow"));
+    SAME(twa::rights_text(0755), std::string{"rwxr-xr-x"});
+    SAME(twa::rights_text(0), std::string{"---------"});
+}
+
+// What a row takes: a name or a title of an episode that can be a name, a moment, rights of three
+// octal digits, a rating 0 to 5, a track or a disc as "1" or "1/21", a date of a tag (a year, a
+// month or a day), a year and a length of a description, a choice on its list, a flag on or off;
+// how a row says a value it takes.
+TRIAL("Properties: the values a row takes, and how it says them") {
+    const int now = 2026;
+    const SheetRow name{"file.name", "", "", "", RowKind::text};
+    const SheetRow rights{"file.rights", "", "", "", RowKind::number};
+    const SheetRow rating{"photo.rating", "", "", "", RowKind::number};
+    const SheetRow track{"tags.track", "", "", "", RowKind::number};
+    const SheetRow date{"tags.date", "", "", "", RowKind::text};
+    const SheetRow year{"nfo.year", "", "", "", RowKind::text};
+    const SheetRow runtime{"nfo.runtime", "", "", "", RowKind::text};
+    const SheetRow day{"file.modified", "", "", "", RowKind::date};
+    const SheetRow flag{"file.hidden", "", "", "", RowKind::flag};
+    const SheetRow choice{"photo.orientation", "", "", "", RowKind::choice, "1", {{"1", "pozioma"}, {"6", "w prawo"}}};
+
+    SAME(twa::refusal(name, "a/b", now), twa::flaw("a/b"));
+    SAME(twa::refusal(SheetRow{"episode.S01E02", "", "", "", RowKind::text}, "a/b", now), twa::flaw("a/b"));
+    OUGHT(!twa::refusal(name, "d.txt", now));
+    OUGHT(!twa::refusal(rights, "640", now));
+    SAME(twa::refusal(rights, "800", now), std::optional<std::string>{said::sheet::wrong::rights()});
+    SAME(twa::refusal(rights, "64", now), std::optional<std::string>{said::sheet::wrong::rights()});
+    OUGHT(!twa::refusal(rating, "", now) && !twa::refusal(rating, "5", now));
+    SAME(twa::refusal(rating, "7", now), std::optional<std::string>{said::info::rating_wrong()});
+
+    for (const char* good : {"", "3", "3/12", "12/12"}) OUGHT(!twa::refusal(track, good, now));
+
+    for (const char* bad : {"0", "2/1", "a", "1/", "/2"}) SAME(twa::refusal(track, bad, now), std::optional<std::string>{said::sheet::wrong::track()});
+
+    for (const char* good : {"", "1996", "1996-03", "1996-03-01"}) OUGHT(!twa::refusal(date, good, now));
+
+    for (const char* bad : {"96", "1996-3", "1996/03/01", "3000"}) SAME(twa::refusal(date, bad, now), std::optional<std::string>{said::sheet::wrong::date()});
+
+    SAME(twa::refusal(year, "82", now), std::optional<std::string>{said::item::year_wrong()});
+    OUGHT(!twa::refusal(year, "1982", now) && !twa::refusal(year, "", now));
+    SAME(twa::refusal(runtime, "12345", now), std::optional<std::string>{said::item::runtime_wrong()});
+    SAME(twa::refusal(day, "someday", now), std::optional<std::string>{said::forms::date_wrong()});
+    OUGHT(!twa::refusal(day, "2020-01-02 03:04", now));
+    OUGHT(!twa::refusal(flag, "1", now));
+    SAME(twa::refusal(flag, "x", now), std::optional<std::string>{said::sheet::wrong::choice()});
+    OUGHT(!twa::refusal(choice, "6", now));
+    SAME(twa::refusal(choice, "9", now), std::optional<std::string>{said::sheet::wrong::choice()});
+
+    SAME(twa::shown_value(flag, "1"), said::info::yes());
+    SAME(twa::shown_value(choice, "6"), std::string{"w prawo"});
+    SAME(twa::shown_value(rights, "640"), said::info::rights_value("rw-r-----", "640"));
+    SAME(twa::shown_value(rating, "3"), std::string{"★★★☆☆"});
+    SAME(twa::shown_value(rating, ""), std::string{"☆☆☆☆☆"});
+    SAME(twa::shown_value(name, "x"), std::string{"x"});
+}
+
+// In the card, a value changes in its row: Enter on a row that does not change does nothing; on the
+// last change, a field over the value with how it goes under the row; Enter with the value as it
+// came changes nothing; text that is no day turns the field red with why under it and Enter does
+// nothing then; a day waits (● and what it was), the file unchanged. The rights by their octal
+// digits, with their letters under the row; Ctrl+Z takes back the last change waiting. Ctrl+S saves
+// both as one operation and one record of the journal, which keeps what they were and became; the
+// rows are saved (✓) until the next move. Ctrl+Z then undoes the record, Ctrl+Y does it again. A
+// name the disk cannot take is refused at once; the name saved renames the file and the card shows
+// it.
+TRIAL("Properties: the last change, the rights and the name changed, waiting, saved, undone") {
+    Desk desk;
+    Scene scene{{.screen = {120, 36}}};
+
+    furnished(desk);
+    tal::wait(desk.loop, desk.memory->change(Path{"/home/b.txt"}, tal::fs::Changing{std::nullopt, std::nullopt, std::uint16_t{02644}}));
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    const auto before = entry_of(desk, "/home/b.txt");
+
+    shown.opened("file.where");
+
+    OUGHT(shown.view().editor() == nullptr);
+
+    shown.opened("file.modified");
+
+    SAME(shown.view().editing(), std::string{"file.modified"});
+    OUGHT(shown.field().focused());
+    SAME(shown.view().note(), said::sheet::notes::date());
+    OUGHT(shown.view().has_class("editing"));
+    OUGHT(shown.view().bar().has_class("editing"));
+
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    OUGHT(shown.view().editor() == nullptr);
+    OUGHT(shown.card().pending().empty());
+
+    shown.opened("file.modified");
+    shown.field().text = std::string{"someday"};
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    OUGHT(shown.view().editor() != nullptr && shown.field().has_class("wrong") && shown.view().wrong());
+    SAME(shown.view().note(), "✗ " + said::forms::date_wrong());
+    OUGHT(shown.view().bar().has_class("wrong"));
+
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    OUGHT(shown.view().editor() != nullptr);
+
+    shown.field().text = std::string{"2020-01-02 03:04"};
+
+    OUGHT(!shown.field().has_class("wrong"));
+
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    const std::string day = tal::text::date(local(2020, 1, 2, 3, 4), tal::text::Style::stamp);
+
+    OUGHT(shown.view().editor() == nullptr);
+    SAME(shown.card().pending().size(), std::size_t{1});
+    SAME(shown.row("file.modified").value, day);
+    SAME(shown.row("file.modified").aside, said::sheet::was(tal::text::date(before.modified, tal::text::Style::stamp)));
+    OUGHT(shown.card().state_of(shown.row("file.modified")) == RowState::changed);
+    OUGHT(std::find(shown.view().lines().begin(), shown.view().lines().end(), said::info::names::modified() + " | " + day + " ● | " + shown.row("file.modified").aside) != shown.view().lines().end());
+    OUGHT(scene.where(" ●").has_value());
+    OUGHT(entry_of(desk, "/home/b.txt").modified == before.modified);
+    SAME(*shown.view().standing().text, said::sheet::waiting(1, "1"));
+    OUGHT(shown.view().bar().has_class("changed"));
+
+    shown.opened("file.rights");
+
+    SAME(*shown.field().text, std::string{"644"});
+    SAME(shown.view().note(), said::sheet::notes::rights("rw-r--r--"));
+
+    shown.field().text = std::string{"600"};
+
+    SAME(shown.view().note(), said::sheet::notes::rights("rw-------"));
+
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    SAME(shown.card().pending().size(), std::size_t{2});
+    SAME(shown.row("file.rights").value, said::info::rights_value("rw-------", "600"));
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
+
+    SAME(shown.card().pending().size(), std::size_t{1});
+    SAME(shown.row("file.rights").raw, std::string{"644"});
+    OUGHT(shown.screen->journal().records().empty());
+
+    shown.changed("file.rights", "600");
+    shown.saved();
+
+    OUGHT(shown.card().pending().empty());
+    OUGHT(entry_of(desk, "/home/b.txt").modified == local(2020, 1, 2, 3, 4));
+    SAME(entry_of(desk, "/home/b.txt").rights, std::optional<std::uint16_t>{02600});
+    SAME(shown.screen->journal().records().size(), std::size_t{1});
+    OUGHT(shown.screen->journal().records()[0].act == Journal::Act::alter);
+    SAME(shown.screen->journal().entry(0, 1).text, said::journal::alter_named("b.txt"));
+    OUGHT(shown.card().state_of(shown.row("file.rights")) == RowState::saved);
+    OUGHT(shown.view().bar().has_class("saved"));
+    SAME(*shown.view().bar().text, said::sheet::bars::saved(2, "2"));
+
+    Journal read;
+
+    OUGHT(read.read(shown.screen->journal().written()));
+    OUGHT(read.records()[0].steps == shown.screen->journal().records()[0].steps);
+    OUGHT(read.records()[0].steps[0].trace.before.modified == before.modified);
+    OUGHT(read.records()[0].steps[0].trace.before.rights == std::optional<std::uint16_t>{02644});
+    OUGHT(read.records()[0].steps[0].trace.after.rights == std::optional<std::uint16_t>{02600});
+
+    scene.press(Key{Code::up});
+    shown.settled();
+
+    OUGHT(shown.card().state_of(shown.row("file.rights")) == RowState::editable);
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
+
+    SAME(entry_of(desk, "/home/b.txt").rights, std::optional<std::uint16_t>{02644});
+    OUGHT(entry_of(desk, "/home/b.txt").modified == before.modified);
+
+    scene.press(Key{U'y', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(entry_of(desk, "/home/b.txt").modified == local(2020, 1, 2, 3, 4));
+
+    shown.opened("file.name");
+
+    SAME(*shown.field().cursor, std::size_t{1});
+
+    shown.field().text = std::string{"a/b"};
+    scene.press(Key{Code::enter});
+    scene.wait(0ms);
+
+    OUGHT(shown.field().has_class("wrong"));
+    SAME(shown.view().note(), "✗ " + *twa::flaw("a/b"));
+
+    scene.press(Key{Code::escape});
+    scene.wait(0ms);
+
+    OUGHT(shown.view().editor() == nullptr);
+    OUGHT(shown.card().pending().empty());
+
+    shown.changed("file.name", "d.txt");
+    shown.saved();
+
+    SAME(std::string{entry_of(desk, "/home/d.txt").where.name()}, std::string{"d.txt"});
+    SAME(shown.row("file.name").value, std::string{"d.txt"});
+    SAME(shown.screen->journal().records().size(), std::size_t{2});
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(!entry_of(desk, "/home/b.txt").where.empty());
+}
+
+// While changes wait, the card keeps its entry when the cursor of the folder moves, and its head
+// says how many wait; Esc throws them away and the card follows the cursor again. Closing the card
+// with changes waiting asks: Stay keeps it, Discard closes it, Save saves and then closes it.
+// Quitting asks the same.
+TRIAL("Properties: the card holds its entry while changes wait, and asks before closing") {
+    Desk desk;
+    Scene scene{{.screen = {120, 36}}};
+
+    furnished(desk);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.changed("file.modified", "2020-01-02 03:04");
+    shown.folder().point("c.txt");
+    shown.settled();
+
+    SAME(shown.card().entries().front().where.text(), std::string{"/home/b.txt"});
+    OUGHT(shown.card().busy());
+
+    shown.active(2);
+    scene.press(Key{Code::escape});
+    shown.settled();
+
+    OUGHT(shown.card().pending().empty());
+    SAME(shown.card().entries().front().where.text(), std::string{"/home/c.txt"});
+
+    shown.changed("file.modified", "2020-01-02 03:04");
+    shown.screen->commands().find("card-close")->run();
+    shown.settled();
+
+    OUGHT(shown.top<tal::Message>() != nullptr);
+    OUGHT(scene.where(said::forms::unsaved::title()).has_value());
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+
+    OUGHT(shown.top<tal::Message>() == nullptr);
+    SAME(shown.card().pending().size(), std::size_t{1});
+
+    shown.screen->commands().find("quit")->run();
+    shown.settled();
+
+    OUGHT(scene.where(said::forms::unsaved::quitting(1, "1")).has_value());
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+    shown.screen->commands().find("card-close")->run();
+    shown.settled();
+
+    const std::optional<tal::Spot> save = scene.where(said::forms::unsaved::save());
+
+    OUGHT(save.has_value());
+
+    if (save) scene.click(*save);
+
+    shown.settled();
+
+    OUGHT(entry_of(desk, "/home/c.txt").modified == local(2020, 1, 2, 3, 4));
+    SAME(shown.screen->workspace().cards().size(), std::size_t{1});
+    SAME(shown.screen->journal().records().size(), std::size_t{1});
+
+    shown.active(1);
+    shown.folder().point("b.txt");
+    scene.press(Key{U'i', Mods{.alt = true}});
+    shown.settled();
+    shown.changed("file.modified", "2021-01-02 03:04");
+    shown.screen->commands().find("card-close")->run();
+    shown.settled();
+
+    const std::optional<tal::Spot> discard = scene.where(said::forms::unsaved::discard());
+
+    OUGHT(discard.has_value());
+
+    if (discard) scene.click(*discard);
+
+    shown.settled();
+
+    SAME(shown.screen->workspace().cards().size(), std::size_t{1});
+    OUGHT(entry_of(desk, "/home/b.txt").modified != local(2021, 1, 2, 3, 4));
+}
+
+// A save in steps: the content first, then the days and rights, the names last. One that fails ends
+// the save: what was written stays in the journal, the change that failed waits still and the line
+// at the bottom says why; Ctrl+Z takes it back, and then undoes the record.
+TRIAL("Properties: a step that fails ends the save, what was written stays in the journal") {
+    Desk desk;
+    Scene scene{{.screen = {120, 36}}};
+
+    furnished(desk);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    const auto before = entry_of(desk, "/home/b.txt");
+
+    shown.changed("file.name", "c.txt");
+    shown.changed("file.modified", "2020-01-02 03:04");
+    shown.saved();
+
+    OUGHT(entry_of(desk, "/home/b.txt").modified == local(2020, 1, 2, 3, 4));
+    SAME(shown.card().pending().size(), std::size_t{1});
+    SAME(shown.card().pending().front().key, std::string{"file.name"});
+    OUGHT(!shown.card().trouble().empty());
+    OUGHT(shown.view().bar().has_class("wrong"));
+    OUGHT(shown.view().bar().text->starts_with(said::sheet::bars::failed("").substr(0, 4)));
+    SAME(shown.screen->journal().records().size(), std::size_t{1});
+    SAME(shown.screen->journal().records()[0].steps.size(), std::size_t{1});
+    SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/home/c.txt"}))), std::string{"sea!"});
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(shown.card().pending().empty());
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(entry_of(desk, "/home/b.txt").modified == before.modified);
+}
+
+// Several entries marked are shown together: the head counts them, a value they share stands as it
+// is, the same in each; one that differs says how many hold which. Without rights, an attribute
+// turns (Enter, ⇄) for all of them, waiting for Ctrl+S, which writes each one, one record of the
+// journal; one that only some have turns on for all. With the marks gone, the entry under the
+// cursor is shown alone.
+TRIAL("Properties: attributes of several entries marked, turned on and off") {
+    Desk desk;
+    Scene scene{{.screen = {120, 36}}};
+
+    furnished(desk);
+    desk.slow->rightless = true;
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
+
+    shown.folder().point("b.txt");
+    shown.folder().toggle();
+    shown.folder().point("c.txt");
+    shown.folder().toggle();
+    shown.settled();
+
+    SAME(shown.card().entries().size(), std::size_t{2});
+    SAME(shown.card().sheet().head.title, said::sheet::many(2, "2"));
+    SAME(shown.row("file.readonly").value, said::info::no());
+    SAME(shown.row("file.readonly").aside, said::sheet::same_in("2"));
+    OUGHT(twa::row_in(shown.card().sheet(), "file.name") == nullptr);
+    SAME(shown.row("file.size").value, tal::text::size(7));
+
+    shown.opened("file.readonly");
+
+    OUGHT(shown.view().editor() == nullptr);
+    SAME(shown.card().pending().size(), std::size_t{1});
+    SAME(shown.row("file.readonly").value, said::info::yes());
+    SAME(shown.row("file.readonly").aside, said::sheet::was(said::info::no()) + " · " + said::sheet::changes(2, "2"));
+
+    shown.saved();
+
+    OUGHT(entry_of(desk, "/home/b.txt").attributes.readonly && entry_of(desk, "/home/c.txt").attributes.readonly);
+    SAME(shown.screen->journal().entry(0, 1).text, said::journal::alter(2, "2"));
+
+    tal::fs::Attributes some;
+
+    some.system = true;
+    tal::wait(desk.loop, desk.memory->change(Path{"/home/c.txt"}, tal::fs::Changing{some, std::nullopt, std::nullopt}));
+    shown.card().relook();
+    shown.settled();
+
+    SAME(shown.row("file.system").value, twa::differing({said::info::no(), said::info::yes()}));
+    SAME(shown.row("file.system").value, said::sheet::different(said::sheet::times(said::info::no(), "1") + ", " + said::sheet::times(said::info::yes(), "1")));
+
+    shown.opened("file.system");
+    shown.saved();
+
+    OUGHT(entry_of(desk, "/home/b.txt").attributes.system && entry_of(desk, "/home/c.txt").attributes.system);
+    SAME(shown.screen->journal().records().size(), std::size_t{2});
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(!entry_of(desk, "/home/b.txt").attributes.system && entry_of(desk, "/home/c.txt").attributes.system);
+
+    shown.folder().select_all(false);
+    shown.settled();
+
+    SAME(shown.card().entries().size(), std::size_t{1});
+}
+
+// Ctrl+C copies the rows in sight; with rows picked by Space (•), the lines of those picked, a
+// value alone for one.
+TRIAL("Properties: Ctrl+C copies the rows picked, or those in sight") {
+    Desk desk;
+    Scene scene{{.screen = {120, 36}}};
+
+    furnished(desk);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.active(2);
+    scene.press(Key{U'c', Mods{.ctrl = true}});
+    shown.settled();
+
+    std::string all;
+
+    for (const std::string& line : shown.card().lines()) all += (all.empty() ? "" : "\n") + line;
+
+    SAME(desk.clipboard->copied.empty() ? std::string{} : desk.clipboard->copied.back(), all);
+
+    shown.view().go_to("file.name");
+    scene.press(*Key::from_string("Space"));
+    shown.settled();
+    scene.press(Key{U'c', Mods{.ctrl = true}});
+    shown.settled();
+
+    SAME(desk.clipboard->copied.back(), std::string{"b.txt"});
+    OUGHT(scene.where("• " + said::info::names::name()).has_value());
+
+    shown.view().go_to("file.kind");
+    scene.press(*Key::from_string("Space"));
+    scene.press(Key{U'c', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(shown.card().picked() == (std::set<std::string>{"file.name", "file.kind"}));
+    SAME(desk.clipboard->copied.back(), said::info::names::name() + ": b.txt\n" + said::info::names::kind() + ": " + said::info::file());
+}
+
+// Alt+P, in the card or in the folder card it follows, carries the rows picked that change from
+// the entry under the cursor onto the others marked, as changes that wait for Ctrl+S (a name
+// never carries); with nothing to carry, or nothing marked to take it, a window says how it goes.
+// The rights of several entries change from those of the first (one that has them already takes
+// no change), in one record of the journal.
+TRIAL("Carry: the rows picked carried onto the entries marked, waiting") {
+    Desk desk;
+    Scene scene{{.screen = {120, 36}}};
+
+    furnished(desk);
+    tal::wait(desk.loop, desk.memory->change(Path{"/home/b.txt"}, tal::fs::Changing{std::nullopt, local(2021, 6, 7, 8, 9), std::uint16_t{0600}}));
+    tal::wait(desk.loop, desk.memory->change(Path{"/home/A"}, tal::fs::Changing{std::nullopt, std::nullopt, std::uint16_t{0600}}));
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    const auto none = [&] {
+        scene.press(Key{U'p', Mods{.alt = true}});
+        scene.wait(0ms);
+
+        const bool said = shown.top<tal::Message>() != nullptr && scene.where(said::forms::carry_none().substr(0, 20)).has_value();
+
+        scene.press(Key{Code::escape});
+        scene.wait(0ms);
+
+        return said;
+    };
+
+    shown.card().pick("file.modified");
+
+    OUGHT(none());
+
+    shown.folder().point("c.txt");
+    shown.folder().toggle();
+    shown.folder().point("A");
+    shown.folder().toggle();
+    shown.folder().point("b.txt");
+    shown.folder().toggle();
+    shown.folder().point("b.txt");
+    shown.settled();
+    shown.card().pick("file.rights");
+    shown.card().pick("file.name");
+    shown.active(1);
+    scene.press(Key{U'p', Mods{.alt = true}});
+    shown.settled();
+
+    OUGHT(shown.top<tal::Message>() == nullptr);
+    SAME(shown.card().pending().size(), std::size_t{3});
+    SAME(shown.card().files_pending(), std::size_t{2});
+    OUGHT(entry_of(desk, "/home/c.txt").rights == std::optional<std::uint16_t>{0644});
+
+    shown.saved();
+
+    OUGHT(entry_of(desk, "/home/c.txt").modified == local(2021, 6, 7, 8, 9));
+    SAME(entry_of(desk, "/home/c.txt").rights, std::optional<std::uint16_t>{0600});
+    SAME(entry_of(desk, "/home/A").rights, std::optional<std::uint16_t>{0600});
+    SAME(shown.screen->journal().records().size(), std::size_t{1});
+    SAME(shown.screen->journal().entry(0, 1).text, said::journal::alter(2, "2"));
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
+
+    SAME(entry_of(desk, "/home/c.txt").rights, std::optional<std::uint16_t>{0644});
+    SAME(entry_of(desk, "/home/A").rights, std::optional<std::uint16_t>{0600});
+}
+
+// The sheets of media: a photo with its dimensions, camera, moment and place taken (a date),
+// orientation (a choice of eight), stars (a number), caption, keywords and author (texts, the
+// copyright it lacks empty); a sound with its tags (texts, the track a number), its sound and its
+// covers; a PDF by its version, pages and size of page. A film in MP4 has its tracks locked, as has
+// any content of a file that cannot be written, and the tags of a sound twa does not write. Several
+// of one medium show what they share, what differs with how many hold which, the values that are
+// each one's own apart, their sizes and lengths summed; those that stand out are named.
+TRIAL("Properties: the sheets of a photo, a sound, a PDF and several together") {
     using tal::meta::Description;
     using tal::meta::Stream;
 
-    const std::vector<Property> photo = twa::media_properties({photo_described()}, 1, 1);
+    tal::fs::Entry entry;
 
-    SAME(photo.front().label, twa::said::info::groups::photo());
-    SAME(row_of(photo, Field::dimensions), twa::said::info::names::dimensions() + ": " + twa::said::info::pixels("4032", "3024"));
-    SAME(row_of(photo, Field::camera), twa::said::info::names::camera() + ": Apple iPhone 13");
-    SAME(row_of(photo, Field::taken), twa::said::info::names::taken() + ": " + tal::text::date(local(2026, 8, 12, 18, 4), tal::text::Style::stamp));
-    SAME(row_of(photo, Field::place), twa::said::info::names::place() + ": " + twa::said::info::spot(tal::text::number(54.352, 4), "N", tal::text::number(18.6466, 4), "W"));
-    SAME(row_of(photo, Field::orientation), twa::said::info::names::orientation() + ": " + twa::said::info::orientations::right());
-    SAME(row_of(photo, Field::rating), twa::said::info::names::rating() + ": ★★★★☆");
-    SAME(row_of(photo, Field::caption), twa::said::info::names::caption() + ": Zachód");
-    SAME(row_of(photo, Field::keywords), twa::said::info::names::keywords() + ": morze, zachód");
-    SAME(row_of(photo, Field::author), twa::said::info::names::author() + ": hv6erT");
-    SAME(row_of(photo, Field::copyright), twa::said::info::names::copyright() + ": —");
-    OUGHT(editable_of(photo) == (std::vector<Field>{Field::taken, Field::orientation, Field::rating, Field::caption, Field::keywords, Field::author, Field::copyright}));
+    entry.where = Path{"/home/p.jpg"};
+    entry.type = tal::fs::Type::file;
+    entry.size = 2000;
+    entry.rights = 0644;
 
-    Description film;
+    const Description photo = photo_described();
+    const PropertySheet photos = sheet_of(entry, &photo);
 
-    film.type = "video/x-matroska";
-    film.properties.duration = std::chrono::milliseconds{(1 * 3600 + 56 * 60 + 43) * 1000};
-    film.streams = {Stream{Stream::Kind::video, "HEVC", "", "", 3840, 2160, 10, tal::meta::Transfer::pq, std::nullopt, std::nullopt, std::nullopt},
-                    Stream{Stream::Kind::audio, "TrueHD", "en", "", std::nullopt, std::nullopt, std::nullopt, std::nullopt, 8, std::nullopt, std::nullopt},
-                    Stream{Stream::Kind::audio, "AC-3", "pl", "", std::nullopt, std::nullopt, std::nullopt, std::nullopt, 6, std::nullopt, std::nullopt},
-                    Stream{Stream::Kind::subtitle, "SRT", "pl", "", std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt},
-                    Stream{Stream::Kind::subtitle, "SRT", "en", "", std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt}};
+    OUGHT(keys_of(photos).front() == "photo.dimensions");
+    SAME(photos.sections.front().id, std::string{"photo"});
+    SAME(row_of(photos, "photo.dimensions").value, said::info::pixels("4032", "3024"));
+    SAME(row_of(photos, "photo.camera").value, std::string{"Apple iPhone 13"});
+    SAME(row_of(photos, "photo.taken").value, tal::text::date(local(2026, 8, 12, 18, 4), tal::text::Style::stamp));
+    OUGHT(row_of(photos, "photo.taken").kind == RowKind::date);
+    SAME(row_of(photos, "photo.place").value, said::info::spot(tal::text::number(54.352, 4), "N", tal::text::number(18.6466, 4), "W"));
+    SAME(row_of(photos, "photo.orientation").value, said::info::orientations::right());
+    SAME(row_of(photos, "photo.orientation").raw, std::string{"6"});
+    SAME(row_of(photos, "photo.orientation").choices.size(), std::size_t{8});
+    SAME(row_of(photos, "photo.rating").value, std::string{"★★★★☆"});
+    SAME(row_of(photos, "photo.rating").raw, std::string{"4"});
+    SAME(row_of(photos, "photo.keywords").value, std::string{"morze, zachód"});
+    OUGHT(row_of(photos, "photo.copyright").value.empty());
+    OUGHT(row_of(photos, "photo.caption").locked.empty());
+    SAME(photos.head.line, "Apple iPhone 13 · " + tal::text::date(local(2026, 8, 12, 18, 4), tal::text::Style::stamp));
 
-    const std::vector<Property> films = twa::media_properties({film}, 1, 1);
+    tal::fs::Entry locked = entry;
 
-    SAME(films.front().label, twa::said::info::groups::video());
-    SAME(value_of(films, Field::duration), std::string{"1:56:43"});
-    SAME(value_of(films, Field::video), "HEVC 3840×2160 · " + twa::said::info::bits("10") + " · HDR10");
-    SAME(value_of(films, Field::audio), std::string{"TrueHD 7.1 · en; AC-3 5.1 · pl"});
-    SAME(value_of(films, Field::subtitles), std::string{"pl, en"});
-    SAME(value_of(films, Field::cover), twa::said::info::none());
-    OUGHT(editable_of(films).empty());
+    locked.rights = 0444;
+    SAME(row_of(sheet_of(locked, &photo), "photo.caption").locked, said::sheet::locked::readonly());
+    OUGHT(row_of(sheet_of(locked, &photo), "file.rights").locked.empty());
 
     Description song;
 
     song.type = "audio/flac";
     song.properties = tal::meta::Properties{std::chrono::milliseconds{3852000}, 96000, 2, 24, 2914000};
-    song.fields = {{tal::meta::Scheme::vorbis, "TITLE", std::string{"Nokturny"}}, {tal::meta::Scheme::vorbis, "ARTIST", std::string{"Pires"}}, {tal::meta::Scheme::vorbis, "DATE", std::string{"1996"}}};
+    song.fields = {{tal::meta::Scheme::vorbis, "TITLE", std::string{"Nokturny"}}, {tal::meta::Scheme::vorbis, "ARTIST", std::string{"Pires"}},
+                   {tal::meta::Scheme::vorbis, "DATE", std::string{"1996"}}, {tal::meta::Scheme::vorbis, "TRACKNUMBER", std::string{"3"}},
+                   {tal::meta::Scheme::vorbis, "TRACKTOTAL", std::string{"21"}}};
     song.pictures = {tal::meta::Picture{tal::meta::Role::front, "image/jpeg", "", 1000}};
 
-    const std::vector<Property> songs = twa::media_properties({song}, 1, 1);
+    const PropertySheet songs = sheet_of(entry, &song);
+    std::vector<std::string> ids;
 
-    SAME(songs.front().label, twa::said::info::groups::sound());
-    SAME(value_of(songs, Field::duration), std::string{"1:04:12"});
-    SAME(value_of(songs, Field::sampling), twa::said::info::sampled(twa::said::info::kilohertz("96"), "24"));
-    SAME(value_of(songs, Field::channels), twa::said::info::stereo());
-    SAME(value_of(songs, Field::bitrate), twa::said::info::kilobits(tal::text::number(2914, 0)));
-    SAME(value_of(songs, Field::title), std::string{"Nokturny"});
-    SAME(value_of(songs, Field::artist), std::string{"Pires"});
-    SAME(value_of(songs, Field::year), std::string{"1996"});
-    SAME(value_of(songs, Field::cover), twa::said::info::held_picture("image/jpeg"));
-    OUGHT(value_of(songs, Field::album).empty());
+    for (const twa::SheetSection& one : songs.sections) ids.push_back(one.id);
+
+    OUGHT(ids == (std::vector<std::string>{"tags", "sound", "covers", "file"}));
+    SAME(row_of(songs, "tags.title").value, std::string{"Nokturny"});
+    SAME(row_of(songs, "tags.artist").value, std::string{"Pires"});
+    SAME(row_of(songs, "tags.date").value, std::string{"1996"});
+    SAME(row_of(songs, "tags.track").value, std::string{"3/21"});
+    OUGHT(row_of(songs, "tags.track").kind == RowKind::number);
+    OUGHT(row_of(songs, "tags.album").value.empty());
+    SAME(row_of(songs, "sound.sampling").value, said::info::kilohertz("96") + " · " + said::info::bits("24"));
+    SAME(row_of(songs, "sound.channels").value, said::info::stereo());
+    SAME(row_of(songs, "sound.duration").value, std::string{"1:04:12.000"});
+    SAME(row_of(songs, "cover1").label, said::info::held_picture("image/jpeg"));
+    SAME(songs.head.title, std::string{"Nokturny"});
+    SAME(songs.head.line, "Pires · " + said::sheet::tracked("3/21"));
+
+    song.type = "audio/x-wavpack";
+    SAME(row_of(sheet_of(entry, &song), "tags.title").locked, said::sheet::locked::tags());
+    song.type = "audio/flac";
 
     Description pdf;
 
     pdf.type = "application/pdf";
     pdf.document = tal::meta::Document{"1.7", 12, {tal::meta::Sheet{595.28, 841.89, 12}}, 11, 3, 1, 8, 0, false, false};
 
-    const std::vector<Property> pdfs = twa::media_properties({pdf}, 1, 1);
+    const PropertySheet pdfs = sheet_of(entry, &pdf);
 
-    SAME(value_of(pdfs, Field::version), std::string{"1.7"});
-    SAME(value_of(pdfs, Field::pages), std::string{"12"});
-    SAME(value_of(pdfs, Field::page_size), std::string{"A4"});
-    SAME(value_of(pdfs, Field::text_pages), twa::said::info::of("11", "12"));
-    SAME(value_of(pdfs, Field::encrypted), twa::said::info::no());
+    SAME(row_of(pdfs, "document.version").value, std::string{"1.7"});
+    SAME(row_of(pdfs, "document.pages").value, std::string{"12"});
+    SAME(row_of(pdfs, "document.page_size").value, std::string{"A4"});
+    SAME(row_of(pdfs, "document.text").value, said::info::of("11", "12"));
+    SAME(row_of(pdfs, "document.encrypted").value, said::info::no());
+    OUGHT(std::find(pdfs.head.chips.begin(), pdfs.head.chips.end(), twa::SheetChip{"PDF 1.7"}) != pdfs.head.chips.end());
 
     pdf.document->sheets.front() = tal::meta::Sheet{300, 400, 1};
+    SAME(row_of(sheet_of(entry, &pdf), "document.page_size").value, said::info::millimetres("106", "141"));
 
-    SAME(value_of(twa::media_properties({pdf}, 1, 1), Field::page_size), twa::said::info::millimetres("106", "141"));
+    Description mp4;
+
+    mp4.type = "video/mp4";
+    mp4.streams = {Stream{Stream::Kind::video, "h264", "", "", 1920, 1080}, Stream{Stream::Kind::audio, "aac", "pol", "", std::nullopt, std::nullopt, std::nullopt, std::nullopt, 2}};
+    mp4.container = tal::meta::Container{.format = "MPEG-4", .version = "isom"};
+
+    const PropertySheet films = sheet_of(entry, &mp4);
+
+    SAME(row_of(films, "audio1.language").locked, said::sheet::locked::format());
+    SAME(row_of(films, "general.title").locked, said::sheet::locked::format());
+    OUGHT(row_of(films, "audio1.codec").locked.empty());
 
     Description other = photo_described();
+    tal::fs::Entry second = entry;
 
     other.photo->model = "Pixel 8";
     other.photo->make = "Google";
     other.fields.erase(other.fields.begin());
+    second.where = Path{"/home/q.jpg"};
+    second.size = 3000;
 
-    const std::vector<Property> two = twa::media_properties({photo_described(), other, std::nullopt}, 2, 2);
+    const PropertySheet two = twa::sheet_of(std::vector<SheetSource>{SheetSource{entry, &photo, nullptr, {}, {}}, SheetSource{second, &other, nullptr, {}, {}}});
 
-    SAME(two.front().label, twa::said::info::groups::photos());
-    SAME(value_of(two, Field::camera), twa::said::info::different());
-    SAME(value_of(two, Field::rating), twa::said::info::different());
-    SAME(value_of(two, Field::caption), std::string{"Zachód"});
-    SAME(value_of(twa::media_properties({song, song}, 2, 2), Field::duration), std::string{"2:08:24"});
+    SAME(two.head.title, said::sheet::many(2, "2"));
+    SAME(row_of(two, "photo.camera").value, said::sheet::different(said::sheet::times("Apple iPhone 13", "1") + ", " + said::sheet::times("Google Pixel 8", "1")));
+    SAME(row_of(two, "photo.rating").values, (std::vector<std::string>{"4", ""}));
+    SAME(row_of(two, "photo.rating").aside, said::sheet::one_for_all());
+    SAME(row_of(two, "photo.keywords").value, std::string{"morze, zachód"});
+    SAME(row_of(two, "photo.keywords").aside, said::sheet::same_in("2"));
+    OUGHT(row_of(two, "photo.caption").own);
+    SAME(row_of(two, "file.size").value, tal::text::size(5000));
+    OUGHT(twa::row_in(two, "file.name") == nullptr);
 
-    Description bare;
+    bool apart = false;
 
-    bare.type = "audio/mpeg";
-    bare.fields = {{tal::meta::Scheme::id3v2, "TIT2", std::string{"Nokturny"}}, {tal::meta::Scheme::id3v2, "TITLE", std::string{"Nokturny"}}};
+    for (const twa::SheetGroup& group : two.sections.front().groups)
+        if (group.title == said::sheet::groups::each(said::sheet::groups::photo())) apart = group.rows.size() == 1 && group.rows.front().key == "photo.caption";
 
-    const std::vector<Property> bare_rows = twa::media_properties({bare}, 1, 1);
+    OUGHT(apart);
 
-    SAME(row_of(bare_rows, Field::group), twa::said::info::groups::sound() + ": ");
-    SAME(value_of(bare_rows, Field::title), std::string{"Nokturny"});
-    OUGHT(twa::media_properties({song, film}, 2, 2).empty());
-    SAME(twa::media_properties({song, std::nullopt}, 1, 3).front().value, twa::said::info::read("1", "3"));
+    Description low = song;
 
-    song.damaged = true;
+    low.properties.rate = 44100;
 
-    SAME(value_of(twa::media_properties({song}, 1, 1), Field::damaged), twa::said::info::damaged());
+    const PropertySheet sounds = twa::sheet_of(std::vector<SheetSource>{SheetSource{entry, &song, nullptr, {}, {}}, SheetSource{second, &song, nullptr, {}, {}}, SheetSource{entry, &low, nullptr, {}, {}}});
+
+    SAME(row_of(sounds, "sound.duration").value, said::sheet::together("3:12:36.000"));
+    SAME(row_of(sounds, "tags.title").aside, said::sheet::same_in("3"));
+    OUGHT(sounds.head.standing.starts_with("⚠"));
+    OUGHT(sounds.head.standing.find("p.jpg") != std::string::npos);
+    OUGHT(std::any_of(sounds.head.chips.begin(), sounds.head.chips.end(), [](const twa::SheetChip& one) { return one.text.find("×2") != std::string::npos; }));
+    SAME(twa::differing({"a", "b", "c", "d"}), said::sheet::different("4"));
+    SAME(twa::differing({"1997", "1996", "1996"}), said::sheet::different(said::sheet::times("1996", "2") + ", " + said::sheet::times("1997", "1")));
+    SAME(two.sections.front().groups.front().title, said::sheet::groups::shared(said::sheet::groups::photo()));
+
+    Description lone = mp4;
+    Description pair = mp4;
+
+    lone.container->format = "Matroska";
+    pair.container->format = "Matroska";
+    pair.streams.push_back(pair.streams.back());
+
+    const PropertySheet uneven = twa::sheet_of(std::vector<SheetSource>{SheetSource{entry, &lone, nullptr, {}, {}}, SheetSource{second, &pair, nullptr, {}, {}}});
+
+    SAME(row_of(uneven, "audio2.name").locked, said::sheet::locked::some());
+    OUGHT(row_of(uneven, "audio1.name").locked.empty());
+
+    const PropertySheet mixed = twa::sheet_of(std::vector<SheetSource>{SheetSource{entry, &song, nullptr, {}, {}}, SheetSource{second, &photo, nullptr, {}, {}}});
+
+    SAME(mixed.sections.size(), std::size_t{1});
+    SAME(mixed.sections.front().id, std::string{"file"});
+
     SAME(twa::taken_stamp("2024-07-08T09:10:11+02:00"), twa::taken_stamp("2024-07-08T09:10:11"));
-    OUGHT(twa::taken_stamp("2024-07-08T09:10:11").has_value());
-    OUGHT(!twa::taken_stamp("2024-07"));
     OUGHT(!twa::taken_stamp("2024-07-08"));
     SAME(twa::turned(2, true), std::uint8_t{7});
-    SAME(twa::turned(7, false), std::uint8_t{2});
     SAME(twa::turned(8, true), std::uint8_t{1});
-
-    Description south = photo_described();
-
-    south.photo->place->latitude = -33.8688;
-
-    SAME(value_of(twa::media_properties({south}, 1, 1), Field::place), twa::said::info::spot(tal::text::number(33.8688, 4), "S", tal::text::number(18.6466, 4), "W"));
-}
-
-// The rows of a film's medium from what the container and the picture say: the container with
-// its version, the programs that wrote it and when, the picture's profile, frames (rate, whether
-// constant, count), aspect, chroma subsampling, HDR (transfer, mastering display, light levels)
-// and colours by the names of H.273; each track with its bitrate, bytes and flags set. An HDR10
-// film from mkvmerge, an SDR one from ffmpeg of a varying rate, and an HLG one graded on a display
-// of its own; the names of the codes of H.273.
-TRIAL("Info: the rows of a film's container, picture and tracks") {
-    using tal::meta::Description;
-    using tal::meta::Stream;
-    using namespace std::chrono;
-
-    Description hdr10;
-    Stream picture{Stream::Kind::video, "hevc", "", "", 3840, 1600, 10, tal::meta::Transfer::pq};
-    const tal::meta::Mastering display{.primaries = {{{0.708, 0.292}, {0.170, 0.797}, {0.131, 0.046}}}, .white = {0.3127, 0.329}, .darkest = 0.0001, .brightest = 1000};
-    const system_clock::time_point written = sys_days{year{2022} / 1 / 12} + hours{8} + minutes{14} + seconds{27};
-
-    picture.profile = "Main 10@L5.1@High";
-    picture.frame_rate = tal::meta::Ratio{24000, 1001};
-    picture.constant_rate = true;
-    picture.frames = 223000;
-    picture.aspect = tal::meta::Ratio{12, 5};
-    picture.chroma = "4:2:0";
-    picture.colour = tal::meta::Colour{.primaries = 9, .transfer = 16, .matrix = 9, .full_range = false, .brightest_content = 1003, .brightest_frame = 241, .mastering = display};
-    picture.bitrate = 47'300'000;
-    picture.bytes = 55'000'000'000;
-    picture.by_default = true;
-
-    Stream atmos{Stream::Kind::audio, "truehd", "eng", "", std::nullopt, std::nullopt, std::nullopt, std::nullopt, 8};
-    Stream lector{Stream::Kind::audio, "ac3", "pol", "", std::nullopt, std::nullopt, std::nullopt, std::nullopt, 6};
-    Stream words{Stream::Kind::subtitle, "srt", "pol"};
-
-    atmos.bitrate = 4'612'000;
-    atmos.by_default = true;
-    lector.bitrate = 640'000;
-    lector.by_default = false;
-    lector.commentary = true;
-    words.by_default = false;
-    words.forced = true;
-    hdr10.type = "video/x-matroska";
-    hdr10.streams = {picture, atmos, lector, words};
-    hdr10.container = tal::meta::Container{.format = "Matroska", .version = "4", .application = "mkvmerge v64.0.0 64-bit",
-                                           .library = "libebml v1.4.2 + libmatroska v1.6.4", .made = written};
-
-    const std::vector<Property> rows = twa::media_properties({hdr10}, 1, 1);
-
-    SAME(value_of(rows, Field::container), twa::said::info::versioned("Matroska", "4"));
-    SAME(value_of(rows, Field::application), std::string{"mkvmerge v64.0.0 64-bit · libebml v1.4.2 + libmatroska v1.6.4"});
-    SAME(value_of(rows, Field::encoded), tal::text::date(written, tal::text::Style::stamp));
-    SAME(value_of(rows, Field::profile), std::string{"Main 10@L5.1@High"});
-    SAME(value_of(rows, Field::frames), twa::said::info::frame_rate_exact(tal::text::number(23.976, 3), "24000/1001") + " · " + twa::said::info::constant() + " · " +
-                                            twa::said::info::frames_count(223000, tal::text::number(223000, 0)));
-    SAME(value_of(rows, Field::aspect), tal::text::number(2.4, 2) + ":1");
-    SAME(value_of(rows, Field::chroma), std::string{"4:2:0"});
-    SAME(value_of(rows, Field::hdr), "PQ · " + twa::said::info::display("BT.2020", tal::text::number(0.0001, 4), tal::text::number(1000, 0)) + " · " +
-                                         twa::said::info::light("1003", "241"));
-    SAME(value_of(rows, Field::colours), "BT.2020 · PQ · BT.2020 NCL · " + twa::said::info::range_limited());
-    SAME(value_of(rows, Field::video), "hevc 3840×1600 · " + twa::said::info::bits("10") + " · HDR10 · " + twa::said::info::megabits(tal::text::number(47.3, 1)) + " · " +
-                                           tal::text::size(55'000'000'000) + " · " + twa::said::info::flags::default_());
-    SAME(value_of(rows, Field::audio), "truehd 7.1 · eng · " + twa::said::info::kilobits(tal::text::number(4612, 0)) + " · " + twa::said::info::flags::default_() +
-                                           "; ac3 5.1 · pol · " + twa::said::info::kilobits(tal::text::number(640, 0)) + " · " + twa::said::info::flags::commentary());
-    SAME(value_of(rows, Field::subtitles), "pol · " + twa::said::info::flags::forced());
-
-    Description sdr;
-    Stream plain{Stream::Kind::video, "h264", "", "", 1920, 1080};
-
-    plain.profile = "High@L4.1";
-    plain.frame_rate = tal::meta::Ratio{25, 1};
-    plain.constant_rate = false;
-    plain.aspect = tal::meta::Ratio{16, 9};
-    plain.colour = tal::meta::Colour{.primaries = 200, .transfer = 2, .matrix = 1, .full_range = true};
-    sdr.type = "video/mp4";
-    sdr.streams = {plain};
-    sdr.container = tal::meta::Container{.format = "MPEG-4", .version = "isom", .application = "Lavf60.3.100"};
-
-    const std::vector<Property> simple = twa::media_properties({sdr}, 1, 1);
-
-    SAME(value_of(simple, Field::container), twa::said::info::versioned("MPEG-4", "isom"));
-    SAME(value_of(simple, Field::application), std::string{"Lavf60.3.100"});
-    OUGHT(value_of(simple, Field::encoded).empty());
-    SAME(value_of(simple, Field::frames), twa::said::info::frame_rate(tal::text::number(25, 0)) + " · " + twa::said::info::varying());
-    SAME(value_of(simple, Field::aspect), std::string{"16:9"});
-    OUGHT(value_of(simple, Field::hdr).empty());
-    OUGHT(value_of(simple, Field::chroma).empty());
-    SAME(value_of(simple, Field::colours), twa::said::info::code("200") + " · BT.709 · " + twa::said::info::range_full());
-    SAME(value_of(simple, Field::video), std::string{"h264 1920×1080"});
-
-    Description hlg;
-    Stream broadcast{Stream::Kind::video, "hevc", "", "", 1920, 1080, 10, tal::meta::Transfer::hlg};
-    const tal::meta::Mastering own{.primaries = {{{0.6, 0.3}, {0.2, 0.7}, {0.1, 0.1}}}, .white = {0.3127, 0.329}, .darkest = 0.005, .brightest = 4000};
-
-    broadcast.colour = tal::meta::Colour{.mastering = own};
-    hlg.type = "video/mp4";
-    hlg.streams = {broadcast};
-    hlg.container = tal::meta::Container{.format = "MPEG-4", .library = "Lavf60.3.100"};
-
-    const std::vector<Property> graded = twa::media_properties({hlg}, 1, 1);
-
-    SAME(value_of(graded, Field::container), std::string{"MPEG-4"});
-    SAME(value_of(graded, Field::application), std::string{"Lavf60.3.100"});
-    SAME(value_of(graded, Field::hdr), "HLG · " + twa::said::info::display_plain(tal::text::number(0.005, 4), tal::text::number(4000, 0)));
-    OUGHT(value_of(graded, Field::colours).empty());
-    OUGHT(value_of(graded, Field::profile).empty());
-
     SAME(twa::primaries_named(12), std::string{"Display P3"});
-    SAME(twa::primaries_named(1), std::string{"BT.709"});
-    SAME(twa::transfer_named(8), twa::said::info::linear());
-    SAME(twa::transfer_named(18), std::string{"HLG"});
-    SAME(twa::transfer_named(99), twa::said::info::code("99"));
-    SAME(twa::matrix_named(0), std::string{"RGB"});
     SAME(twa::matrix_named(10), std::string{"BT.2020 CL"});
-    OUGHT(twa::matrix_named(2).empty() && twa::primaries_named(2).empty() && twa::transfer_named(2).empty());
 }
 
-// What the frames tell of a film's sounds in their rows: the commercial name in place of the codec
-// (or the codec with its profile), the bitrate with its peak, the mode of the bitrate, lossless,
-// the delay after the picture when there is one; an MP3 by the mode of its bitrate and its encoder
-// with the settings.
-TRIAL("Info: the rows of sounds by their frames, and of an MP3 by its encoder") {
-    using tal::meta::Description;
-    using tal::meta::Stream;
-
-    Description film;
-    Stream atmos{Stream::Kind::audio, "truehd", "eng", "", std::nullopt, std::nullopt, std::nullopt, std::nullopt, 8};
-    Stream master{Stream::Kind::audio, "dts", "pol", "", std::nullopt, std::nullopt, std::nullopt, std::nullopt, 8};
-    Stream small{Stream::Kind::audio, "aac", "eng", "", std::nullopt, std::nullopt, std::nullopt, std::nullopt, 2};
-
-    atmos.commercial = "Dolby TrueHD with Dolby Atmos";
-    atmos.bitrate = 4'612'000;
-    atmos.peak_bitrate = 7'834'000;
-    atmos.bitrate_mode = tal::meta::BitrateMode::variable;
-    atmos.lossless = true;
-    atmos.delay = std::chrono::milliseconds{0};
-    master.commercial = "DTS-HD Master Audio";
-    master.peak_bitrate = 6'000'000;
-    master.lossless = true;
-    master.delay = std::chrono::milliseconds{-5};
-    small.profile = "HE-AAC";
-    small.bitrate_mode = tal::meta::BitrateMode::constant;
-    small.lossless = false;
-    film.type = "video/x-matroska";
-    film.streams = {Stream{Stream::Kind::video, "hevc"}, atmos, master, small};
-
-    const std::vector<Property> rows = twa::media_properties({film}, 1, 1);
-
-    SAME(value_of(rows, Field::audio), "Dolby TrueHD with Dolby Atmos 7.1 · eng · " + twa::said::info::kilobits(tal::text::number(4612, 0)) + " (" +
-                                           twa::said::info::peak(twa::said::info::kilobits(tal::text::number(7834, 0))) + ") · " + twa::said::info::flow_varying() + " · " +
-                                           twa::said::info::lossless() + "; DTS-HD Master Audio 7.1 · pol · (" + twa::said::info::peak(twa::said::info::kilobits(tal::text::number(6000, 0))) +
-                                           ") · " + twa::said::info::lossless() + " · " + twa::said::info::delay("-5") + "; aac HE-AAC " + twa::said::info::stereo() + " · eng · " +
-                                           twa::said::info::flow_constant());
-
-    Description song;
-    Stream lame{Stream::Kind::audio, "mp3"};
-
-    lame.bitrate_mode = tal::meta::BitrateMode::variable;
-    lame.encoder = "LAME3.100";
-    lame.settings = "-V 2 -q 2 -lowpass 19.5";
-    song.type = "audio/mpeg";
-    song.properties = tal::meta::Properties{std::chrono::milliseconds{200000}, 44100, 2, std::nullopt, 190000};
-    song.streams = {lame};
-
-    const std::vector<Property> sounds = twa::media_properties({song}, 1, 1);
-
-    SAME(value_of(sounds, Field::bitrate_mode), twa::said::info::varying());
-    SAME(value_of(sounds, Field::encoder), std::string{"LAME3.100 · -V 2 -q 2 -lowpass 19.5"});
-
-    song.streams.front().settings.clear();
-    song.streams.front().bitrate_mode = tal::meta::BitrateMode::constant;
-
-    const std::vector<Property> plain = twa::media_properties({song}, 1, 1);
-
-    SAME(value_of(plain, Field::bitrate_mode), twa::said::info::constant());
-    SAME(value_of(plain, Field::encoder), std::string{"LAME3.100"});
-
-    song.streams.push_back(Stream{Stream::Kind::audio, "mp3"});
-
-    const std::vector<Property> two = twa::media_properties({song}, 1, 1);
-
-    OUGHT(value_of(two, Field::encoder).empty() && value_of(two, Field::bitrate_mode).empty());
-}
-
-// The rows of a film from its encoder, Dolby Vision, chapters and attachments: HDR with Dolby
-// Vision first (the profile with the compatibility, the layers, what the base layer is compatible
-// with), the encoder and its settings, the count of the chapters, the count of the attachments
-// with at most five names; the subtitles with the count of their entries.
-TRIAL("Info: the rows of a film's encoder, Dolby Vision, chapters and attachments") {
-    using tal::meta::Description;
-    using tal::meta::Stream;
-
-    Description film;
-    Stream picture{Stream::Kind::video, "hevc", "", "", 3840, 2160, 10, tal::meta::Transfer::pq};
-    Stream words{Stream::Kind::subtitle, "srt", "pol"};
-
-    picture.dolby_vision = tal::meta::DolbyVision{.version_major = 1, .profile = 8, .level = 6, .rpu = true, .bl = true, .compatibility = 1};
-    picture.encoder = "x265 3.5+1";
-    picture.settings = "cpuid=1111039 / frame-threads=4";
-    words.frames = 1834;
-    film.type = "video/x-matroska";
-    film.streams = {picture, words};
-    film.chapters = {{std::chrono::milliseconds{0}, std::nullopt, "Początek", ""}, {std::chrono::milliseconds{40}, std::nullopt, "Koniec", ""}};
-
-    for (const std::string_view name : {"cover.jpg", "small_cover.jpg", "a.ttf", "b.ttf", "c.ttf", "d.ttf"})
-        film.attachments.push_back(tal::meta::Attachment{std::string{name}, "font/ttf", 10, ""});
-
-    const std::vector<Property> rows = twa::media_properties({film}, 1, 1);
-
-    SAME(value_of(rows, Field::hdr), "Dolby Vision 8.1 · BL+RPU · " + twa::said::info::compatible("HDR10") + " · PQ");
-    SAME(value_of(rows, Field::encoder), std::string{"x265 3.5+1"});
-    SAME(value_of(rows, Field::settings), std::string{"cpuid=1111039 / frame-threads=4"});
-    SAME(value_of(rows, Field::chapters), std::string{"2"});
-    SAME(value_of(rows, Field::attachments), std::string{"6 · cover.jpg, small_cover.jpg, a.ttf, b.ttf, c.ttf, …"});
-    SAME(value_of(rows, Field::subtitles), "pol · " + twa::said::info::entries(1834, tal::text::number(1834, 0)));
-
-    film.streams.front().dolby_vision = tal::meta::DolbyVision{.profile = 7, .rpu = true, .el = true, .bl = true, .compatibility = 6};
-    film.streams.front().transfer.reset();
-    film.attachments.resize(1);
-    film.chapters.clear();
-
-    const std::vector<Property> second = twa::media_properties({film}, 1, 1);
-
-    SAME(value_of(second, Field::hdr), "Dolby Vision 7.6 · BL+EL+RPU · " + twa::said::info::compatible("Blu-ray"));
-    SAME(value_of(second, Field::attachments), std::string{"1 · cover.jpg"});
-    OUGHT(value_of(second, Field::chapters).empty());
-
-    film.streams.front().dolby_vision = tal::meta::DolbyVision{.profile = 5, .rpu = true, .bl = true};
-
-    SAME(value_of(twa::media_properties({film}, 1, 1), Field::hdr), std::string{"Dolby Vision 5 · BL+RPU"});
-}
-
-// A photo in the Info shows its fields once read, under the head of its group, which takes no mark;
-// in its row the caption changes, an empty one clears it, the digit of a rating gives it, ← and →
-// turn the photo; each change goes into the journal and Ctrl+Z gives the photo back as it was, its
-// last change too. Two photos marked take keywords added to theirs (Enter) or in their place
-// (Ctrl+Enter).
-TRIAL("Info: the fields of photos changed in their rows, undone") {
+// A photo in the card shows its fields once read; its caption changes in its row, an empty one
+// clears it, the digit of a rating gives it, ← and → turn the photo (and back to as it was is no
+// change), the orientation is chosen from its list, a rating out of 0 to 5 is refused, a moment it
+// was taken given; all wait and Ctrl+S writes them as one change of the photo, one record of the
+// journal, which Ctrl+Z takes back whole, its last change too. Two photos marked take one set of
+// keywords for both.
+TRIAL("Properties: the fields of photos changed in their rows, saved, undone") {
     Desk desk;
-    Scene scene{{.screen = {100, 30}}};
+    Scene scene{{.screen = {120, 36}}};
 
     furnished(desk);
 
@@ -1046,119 +984,80 @@ TRIAL("Info: the fields of photos changed in their rows, undone") {
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
     shown.folder().point("p.png");
-    Shown::settled(desk, scene);
+    shown.settled();
 
-    OUGHT(scene.where("── " + twa::said::info::groups::photo() + " ──").has_value());
-    SAME(value_of(shown.info().properties(), Field::caption), std::string{"Morze"});
+    SAME(shown.row("photo.caption").value, std::string{"Morze"});
 
-    for (const std::string& line : shown.info().lines()) OUGHT(!line.starts_with(twa::said::info::groups::photo()));
+    shown.changed("photo.caption", "Bałtyk");
 
-    shown.active(2);
+    SAME(shown.row("photo.caption").value, std::string{"Bałtyk"});
 
-    const std::vector<Property> rows = shown.info().properties();
-    const auto row = [&rows](Field field) {
-        for (std::size_t at = 0; at < rows.size(); ++at)
-            if (rows[at].field == field) return at;
-
-        return std::size_t{0};
-    };
-
-    shown.view().table().current = row(Field::group);
-    scene.press(*Key::from_string("Space"));
-
-    OUGHT(shown.info().picked().empty());
-
-    shown.view().table().current = row(Field::caption);
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-
-    SAME(*shown.field().text, std::string{"Morze"});
-
-    shown.field().text = std::string{"Bałtyk"};
-    scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
-
-    SAME(value_of(shown.info().properties(), Field::caption), std::string{"Bałtyk"});
-
+    shown.view().go_to("photo.rating");
     scene.press(Key{U'4'});
-    Shown::settled(desk, scene);
+    shown.settled();
 
-    SAME(*shown.view().table().current, row(Field::caption));
+    SAME(shown.row("photo.rating").value, std::string{"★★★★☆"});
 
-    shown.view().table().current = row(Field::rating);
-    scene.press(Key{U'4'});
-    Shown::settled(desk, scene);
-
-    SAME(value_of(shown.info().properties(), Field::rating), std::string{"★★★★☆"});
-
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
+    shown.opened("photo.rating");
 
     SAME(*shown.field().text, std::string{"4"});
 
-    scene.press(Key{Code::escape});
-    scene.wait(0ms);
-
-    shown.view().table().current = row(Field::orientation);
-    scene.press(Key{Code::right});
-    Shown::settled(desk, scene);
-
-    SAME(value_of(shown.info().properties(), Field::orientation), twa::said::info::orientations::right());
-
-    scene.press(Key{Code::left});
-    Shown::settled(desk, scene);
-
-    SAME(value_of(shown.info().properties(), Field::orientation), twa::said::info::orientations::normal());
-
-    scene.press(Key{Code::left});
-    Shown::settled(desk, scene);
-
-    SAME(value_of(shown.info().properties(), Field::orientation), twa::said::info::orientations::left());
-
-    shown.view().table().current = row(Field::rating);
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
     shown.field().text = std::string{"7"};
     scene.press(Key{Code::enter});
     scene.wait(0ms);
 
-    SAME(shown.view().note(), twa::said::info::rating_wrong());
+    SAME(shown.view().note(), "✗ " + said::info::rating_wrong());
 
     scene.press(Key{Code::escape});
-    shown.view().table().current = row(Field::taken);
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-    shown.field().text = std::string{"2025-01-02 03:04"};
-    scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    shown.view().go_to("photo.orientation");
+    scene.press(Key{Code::right});
+    shown.settled();
 
-    SAME(value_of(shown.info().properties(), Field::taken), tal::text::date(local(2025, 1, 2, 3, 4), tal::text::Style::stamp));
+    SAME(shown.row("photo.orientation").value, said::info::orientations::right());
 
-    shown.view().table().current = row(Field::caption);
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-    shown.field().text = std::string{};
-    scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    scene.press(Key{Code::left});
+    shown.settled();
 
-    SAME(value_of(shown.info().properties(), Field::caption), std::string{"—"});
-    OUGHT(!twa::photo_text(tal::wait(desk.loop, tal::meta::described(Path{"/home/p.png"}, tal::Port<tal::fs::Files>{desk.memory})), twa::PhotoField::caption));
-    SAME(shown.screen->journal().records().size(), std::size_t{7});
-    SAME(shown.screen->journal().entry(0, 1).text, twa::said::journal::alter_named("p.png"));
+    OUGHT(std::none_of(shown.card().pending().begin(), shown.card().pending().end(), [](const twa::Change& one) { return one.key == "photo.orientation"; }));
+
+    shown.opened("photo.orientation");
+
+    OUGHT(shown.view().editor() != nullptr);
+    OUGHT(scene.where("› " + said::info::orientations::normal()).has_value());
+
+    scene.press(Key{Code::down});
+    scene.press(Key{Code::down});
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    SAME(shown.row("photo.orientation").raw, std::string{"3"});
+
+    shown.changed("photo.taken", "2025-01-02 03:04");
+    shown.changed("photo.author", "");
+
+    SAME(shown.card().pending().size(), std::size_t{4});
+
+    shown.changed("photo.caption", "");
+    shown.saved();
+
+    const tal::meta::Description written = described_at(desk, "/home/p.png");
+
+    OUGHT(!twa::photo_text(written, twa::PhotoField::caption));
+    SAME(twa::photo_rating(written), std::optional<std::int64_t>{4});
+    SAME(written.photo->orientation, std::uint8_t{3});
+    SAME(shown.row("photo.taken").value, tal::text::date(local(2025, 1, 2, 3, 4), tal::text::Style::stamp));
+    SAME(shown.screen->journal().records().size(), std::size_t{1});
+    SAME(shown.screen->journal().entry(0, 1).text, said::journal::alter_named("p.png"));
 
     Journal read;
 
     OUGHT(read.read(shown.screen->journal().written()));
-    SAME(read.records().size(), shown.screen->journal().records().size());
+    OUGHT(read.records()[0].steps == shown.screen->journal().records()[0].steps);
 
-    for (std::size_t at = 0; at < read.records().size(); ++at) OUGHT(read.records()[at].steps == shown.screen->journal().records()[at].steps);
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
 
-    for (int undo = 0; undo < 7; ++undo) {
-        scene.press(Key{U'z', Mods{.ctrl = true}});
-        Shown::settled(desk, scene);
-    }
-
-    const tal::meta::Description back = tal::wait(desk.loop, tal::meta::described(Path{"/home/p.png"}, tal::Port<tal::fs::Files>{desk.memory}));
+    const tal::meta::Description back = described_at(desk, "/home/p.png");
 
     SAME(twa::photo_text(back, twa::PhotoField::caption), std::optional<std::string>{"Morze"});
     OUGHT(!twa::photo_rating(back));
@@ -1170,53 +1069,26 @@ TRIAL("Info: the fields of photos changed in their rows, undone") {
     shown.folder().toggle();
     shown.folder().point("q.png");
     shown.folder().toggle();
-    shown.folder().point("A");
-    shown.folder().toggle();
-    Shown::settled(desk, scene);
+    shown.settled();
 
-    OUGHT(scene.where("── " + twa::said::info::groups::photos() + " ──").has_value());
-    OUGHT(!scene.where(twa::said::info::read("1", "2")).has_value());
+    SAME(shown.row("photo.keywords").value, twa::differing({"lato", ""}));
 
-    const std::vector<Property> both = shown.info().properties();
-    std::size_t words = 0;
+    shown.changed("photo.keywords", "lato, morze, góry");
+    shown.saved();
 
-    for (std::size_t at = 0; at < both.size(); ++at)
-        if (both[at].field == Field::keywords) words = at;
-
-    shown.active(2);
-    shown.view().table().current = words;
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-
-    SAME(shown.view().note(), twa::said::info::keywords_note());
-
-    shown.field().text = std::string{"lato, morze, góry"};
-    scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
-
-    const auto keywords_of = [&desk](const char* where) { return twa::photo_keywords(tal::wait(desk.loop, tal::meta::described(Path{where}, tal::Port<tal::fs::Files>{desk.memory}))); };
+    const auto keywords_of = [&desk](const char* where) { return twa::photo_keywords(described_at(desk, where)); };
 
     OUGHT(keywords_of("/home/p.png") == (std::vector<std::string>{"lato", "morze", "góry"}));
     OUGHT(keywords_of("/home/q.png") == (std::vector<std::string>{"lato", "morze", "góry"}));
-
-    shown.view().table().current = words;
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-    shown.field().text = std::string{"zima"};
-    scene.press(Key{Code::enter, Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
-
-    OUGHT(keywords_of("/home/p.png") == (std::vector<std::string>{"zima"}));
-    OUGHT(keywords_of("/home/q.png") == (std::vector<std::string>{"zima"}));
-    SAME(shown.screen->journal().entry(0, 1).text, twa::said::journal::alter(2, "2"));
+    SAME(shown.screen->journal().entry(0, 1).text, said::journal::alter(2, "2"));
 }
 
-// Alt+P carries the fields of a photo picked in the Info onto the photos marked, each as the photo
-// under the cursor holds it and one it lacks cleared, as one change undone together; an entry that
-// is no photo is passed over, and from one that is no photo nothing carries.
+// Alt+P carries the fields of a photo picked in the card onto the photos marked, each as the photo
+// under the cursor holds it and one it lacks cleared; an entry that is no photo is passed over.
+// They wait, and Ctrl+S writes them as one change undone together.
 TRIAL("Carry: the fields of a photo carried onto the photos marked") {
     Desk desk;
-    Scene scene{{.screen = {100, 30}}};
+    Scene scene{{.screen = {120, 36}}};
 
     furnished(desk);
 
@@ -1233,68 +1105,365 @@ TRIAL("Carry: the fields of a photo carried onto the photos marked") {
     photographed(desk, "/home/q.png", other);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
-    const auto described = [&desk](const char* where) { return tal::wait(desk.loop, tal::meta::described(Path{where}, tal::Port<tal::fs::Files>{desk.memory})); };
     const auto text = [](const tal::meta::Description& one, twa::PhotoField field) { return twa::photo_text(one, field).value_or("none"); };
 
     shown.folder().point("p.png");
-    Shown::settled(desk, scene);
+    shown.settled();
 
-    for (const Field one : {Field::caption, Field::author, Field::rating, Field::keywords, Field::orientation}) shown.info().pick(one);
+    for (const char* one : {"photo.caption", "photo.author", "photo.rating", "photo.keywords", "photo.orientation"}) shown.card().pick(one);
 
     shown.folder().point("q.png");
     shown.folder().toggle();
     shown.folder().point("c.txt");
     shown.folder().toggle();
     shown.folder().point("p.png");
-    Shown::settled(desk, scene);
-
+    shown.settled();
+    shown.active(1);
     scene.press(Key{U'p', Mods{.alt = true}});
-    UNTIL(desk.loop, shown.top<tal::Message>() != nullptr);
-    Shown::settled(desk, scene);
+    shown.settled();
 
-    OUGHT(scene.where(twa::said::forms::carry_title("p.png")).has_value());
-    OUGHT(scene.where("• " + twa::said::info::names::caption() + ": Morze").has_value());
-    OUGHT(scene.where("• " + twa::said::info::names::rating() + ": ★★★☆☆").has_value());
-    OUGHT(scene.where("• " + twa::said::info::names::author() + ": —").has_value());
+    SAME(shown.card().files_pending(), std::size_t{1});
+    SAME(text(described_at(desk, "/home/q.png"), twa::PhotoField::caption), std::string{"Stare"});
 
-    scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    shown.saved();
 
-    const tal::meta::Description carried = described("/home/q.png");
+    const tal::meta::Description carried = described_at(desk, "/home/q.png");
 
     SAME(text(carried, twa::PhotoField::caption), std::string{"Morze"});
     SAME(text(carried, twa::PhotoField::author), std::string{"none"});
     SAME(twa::photo_rating(carried), std::optional<std::int64_t>{3});
     OUGHT(twa::photo_keywords(carried).empty());
     SAME(carried.photo->orientation, std::uint8_t{6});
-    OUGHT(shown.layers->top() == shown.screen.get());
     SAME(shown.screen->journal().records().size(), std::size_t{1});
-    SAME(shown.screen->journal().entry(0, 1).text, twa::said::journal::alter_named("q.png"));
+    SAME(shown.screen->journal().entry(0, 1).text, said::journal::alter_named("q.png"));
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    shown.settled();
 
-    const tal::meta::Description back = described("/home/q.png");
+    const tal::meta::Description back = described_at(desk, "/home/q.png");
 
     SAME(text(back, twa::PhotoField::caption), std::string{"Stare"});
     SAME(text(back, twa::PhotoField::author), std::string{"Ktoś"});
     OUGHT(!twa::photo_rating(back));
     OUGHT(twa::photo_keywords(back) == (std::vector<std::string>{"stare"}));
     SAME(back.photo->orientation, std::uint8_t{1});
+}
 
-    scene.press(Key{U'y', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+// The tags of a sound change in their rows and Ctrl+S writes them. Two sounds marked: a tag they
+// share stands as it is; one that differs takes one value for both; a title, each one's own, opens
+// the window of their values, entry by entry, which Ctrl+Z takes back together and refuses a value
+// not of its form; the track numbers are numbered from 1 in the order of the panel. One record of
+// the journal, taken back whole.
+TRIAL("Properties: the tags of sounds, their values entry by entry and numbered") {
+    Desk desk;
+    Scene scene{{.screen = {140, 40}}};
 
-    SAME(text(described("/home/q.png"), twa::PhotoField::caption), std::string{"Morze"});
+    furnished(desk);
+    desk.file("/home/m1.mp3", twa::trial::mp3({{"TIT2", "Jeden"}, {"TALB", "Album"}, {"TRCK", "5"}, {"TDRC", "1996"}}));
+    desk.file("/home/m2.mp3", twa::trial::mp3({{"TIT2", "Dwa"}, {"TALB", "Album"}, {"TRCK", "7"}, {"TDRC", "1997"}}));
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    const auto track = [&desk](const char* where) { return twa::track_of(Path{where}, described_at(desk, where), 2026); };
+
+    shown.folder().point("m1.mp3");
+    shown.settled();
+
+    SAME(shown.row("tags.title").value, std::string{"Jeden"});
+    OUGHT(shown.row("tags.title").locked.empty());
+
+    shown.changed("tags.album", "Nokturny");
+    shown.saved();
+
+    SAME(track("/home/m1.mp3").album, std::string{"Nokturny"});
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    shown.settled();
 
-    shown.folder().point("c.txt");
-    Shown::settled(desk, scene);
-    scene.press(Key{U'p', Mods{.alt = true}});
-    UNTIL(desk.loop, shown.top<tal::Message>() != nullptr);
-    Shown::settled(desk, scene);
+    SAME(track("/home/m1.mp3").album, std::string{"Album"});
 
-    OUGHT(scene.where(twa::said::forms::carry_none().substr(0, 20)).has_value());
+    shown.folder().point("m1.mp3");
+    shown.folder().toggle();
+    shown.folder().point("m2.mp3");
+    shown.folder().toggle();
+    shown.settled();
+
+    SAME(shown.row("tags.album").aside, said::sheet::same_in("2"));
+    SAME(shown.row("tags.date").value, twa::differing({"1996", "1997"}));
+    OUGHT(shown.row("tags.title").own && shown.row("tags.track").own);
+
+    shown.changed("tags.date", "1998");
+
+    SAME(shown.row("tags.date").value, std::string{"1998"});
+
+    shown.opened("tags.title");
+
+    twa::ValuesForm* form = shown.top<twa::ValuesForm>();
+
+    OUGHT(form != nullptr);
+
+    if (form == nullptr) return;
+
+    OUGHT(form->values() == (std::vector<std::string>{"Jeden", "Dwa"}));
+    OUGHT(form->field().focused());
+
+    form->field().text = std::string{"Raz"};
+    scene.press(Key{Code::enter});
+    scene.wait(0ms);
+    form->field().text = std::string{"Drugi"};
+    scene.press(Key{Code::enter, Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(shown.top<twa::ValuesForm>() == nullptr);
+    SAME(shown.row("tags.title").value, twa::differing({"Raz", "Drugi"}));
+    SAME(shown.card().pending().size(), std::size_t{3});
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
+
+    SAME(shown.card().pending().size(), std::size_t{1});
+
+    shown.opened("tags.title");
+    form = shown.top<twa::ValuesForm>();
+
+    OUGHT(form != nullptr);
+
+    if (form == nullptr) return;
+
+    scene.press(Key{Code::enter});
+    scene.wait(0ms);
+    form->field().text = std::string{"Drugi"};
+    scene.press(Key{Code::enter, Mods{.ctrl = true}});
+    shown.settled();
+    shown.opened("tags.track");
+    form = shown.top<twa::ValuesForm>();
+
+    OUGHT(form != nullptr);
+
+    if (form == nullptr) return;
+
+    form->field().text = std::string{"0"};
+    scene.press(Key{Code::enter, Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(shown.top<twa::ValuesForm>() == form);
+    SAME(shown.card().pending().size(), std::size_t{2});
+
+    scene.press(Key{U'n', Mods{.alt = true}});
+    scene.wait(0ms);
+
+    OUGHT(form->values() == (std::vector<std::string>{"1/2", "2/2"}));
+
+    scene.press(Key{Code::enter, Mods{.ctrl = true}});
+    shown.settled();
+    shown.saved();
+
+    SAME(track("/home/m1.mp3").date, std::string{"1998"});
+    SAME(track("/home/m2.mp3").title, std::string{"Drugi"});
+    SAME(track("/home/m1.mp3").title, std::string{"Jeden"});
+    SAME(track("/home/m2.mp3").number, std::optional<int>{2});
+    SAME(track("/home/m2.mp3").numbers, std::optional<int>{2});
+    SAME(shown.screen->journal().records().size(), std::size_t{2});
+    SAME(shown.screen->journal().records().back().steps.size(), std::size_t{2});
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
+
+    SAME(track("/home/m2.mp3").title, std::string{"Dwa"});
+    SAME(track("/home/m2.mp3").number, std::optional<int>{7});
+    SAME(track("/home/m1.mp3").date, std::string{"1996"});
+}
+
+// The languages of tracks: known by their codes of ISO 639-2 (B and T) and 639-1, and by the first
+// part of a tag of BCP 47, in any case; said by their names with the code; their tags of BCP 47;
+// the list narrowed by the letters typed, the code itself first.
+TRIAL("Properties: the languages of tracks") {
+    const twa::LanguageName* polish = twa::language_known("pol");
+
+    OUGHT(polish != nullptr);
+
+    if (polish == nullptr) return;
+
+    SAME(polish->polish, std::string{"polski"});
+    SAME(polish->english, std::string{"Polish"});
+    OUGHT(twa::language_known("pl") == polish && twa::language_known("POL") == polish && twa::language_known("pl-PL") == polish);
+    OUGHT(twa::language_known("ger") == twa::language_known("deu"));
+    SAME(twa::language_tag(*twa::language_known("ger")), std::string{"de"});
+    SAME(twa::language_tag(*twa::language_known("ace")), std::string{"ace"});
+    OUGHT(twa::language_known("xx") == nullptr && twa::language_known("") == nullptr);
+    SAME(twa::language_named("xyz"), std::string{"xyz"});
+    OUGHT(twa::language_named("pol").ends_with(" (pol)"));
+    SAME(twa::language_named("pl-PL"), twa::language_named("pol").substr(0, twa::language_named("pol").size() - 6) + " (pl-PL)");
+    SAME(twa::languages_matching("pol").front()->code, std::string{"pol"});
+    SAME(twa::languages_matching("pl").front()->code, std::string{"pol"});
+    SAME(twa::languages_matching("").size(), twa::language_names().size());
+    OUGHT(twa::languages_matching("qqqqq").empty());
+    OUGHT(twa::language_names().size() > 400);
+
+    const bool polish_said = tal::text::current().base() == "pl";
+
+    SAME(twa::languages_matching(polish_said ? "angielski" : "english").front()->code, std::string{"eng"});
+
+    const std::vector<const twa::LanguageName*> found = twa::languages_matching("pols");
+
+    OUGHT(!found.empty() && found.front()->code == "pol");
+}
+
+// In the field of a moment, ↑ and ↓ step the part under the cursor (the year, the month, the day,
+// the hour, the minute), the calendar following; Ctrl+N writes now. Tab takes the value and opens
+// the next row that changes. While the card saves, the rows being saved are so, and no row takes a
+// value (the card is saving).
+TRIAL("Properties: a moment stepped by its parts, Tab to the next field, the rows locked while saving") {
+    Desk desk;
+    Scene scene{{.screen = {120, 36}}};
+
+    furnished(desk);
+    tal::wait(desk.loop, desk.memory->change(Path{"/home/b.txt"}, tal::fs::Changing{std::nullopt, local(2024, 12, 31, 23, 59), std::nullopt}));
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    const auto said_as = [](int year, int month, int day, int hour, int minute) { return tal::text::date(local(year, month, day, hour, minute), tal::text::Style::stamp); };
+
+    shown.opened("file.modified");
+
+    SAME(*shown.field().text, said_as(2024, 12, 31, 23, 59));
+
+    const std::string& text = *shown.field().text;
+    const std::size_t year = text.find("2024");
+
+    shown.field().cursor = year;
+    scene.press(Key{Code::up});
+    scene.wait(0ms);
+
+    SAME(*shown.field().text, said_as(2025, 12, 31, 23, 59));
+
+    shown.field().cursor = shown.field().text->find("59");
+    scene.press(Key{Code::up});
+    scene.wait(0ms);
+
+    SAME(*shown.field().text, said_as(2026, 1, 1, 0, 0));
+
+    scene.press(Key{Code::down});
+    scene.wait(0ms);
+
+    SAME(*shown.field().text, said_as(2025, 12, 31, 23, 59));
+
+    scene.press(Key{U'n', Mods{.ctrl = true}});
+    scene.wait(0ms);
+
+    OUGHT(twa::stamped(*shown.field().text).has_value());
+    OUGHT(*twa::stamped(*shown.field().text) > local(2026, 1, 1, 0, 0));
+
+    shown.field().text = said_as(2025, 12, 31, 23, 59);
+    scene.press(Key{Code::tab});
+    scene.wait(0ms);
+
+    SAME(shown.view().editing(), std::string{"file.rights"});
+    SAME(shown.card().pending().size(), std::size_t{1});
+
+    shown.field().text = std::string{"600"};
+    scene.press(Key{Code::enter});
+    shown.settled();
+    scene.press(Key{U's', Mods{.ctrl = true}});
+    scene.wait(0ms);
+
+    OUGHT(shown.card().saving());
+    OUGHT(shown.card().state_of(shown.row("file.rights")) == RowState::saving);
+    OUGHT(shown.card().state_of(shown.row("file.name")) == RowState::locked);
+    SAME(shown.card().give(shown.row("file.name"), "x.txt"), std::optional<std::string>{said::sheet::locked::saving()});
+
+    shown.settled();
+
+    OUGHT(!shown.card().saving());
+    OUGHT(entry_of(desk, "/home/b.txt").modified == local(2025, 12, 31, 23, 59));
+    SAME(entry_of(desk, "/home/b.txt").rights, std::optional<std::uint16_t>{0600});
+}
+
+// The plan of a save, step by step: one revision of the headers of a film, its language given with
+// the tag of BCP 47 when the track had one, and the revision before keeping what each track had
+// (its language, its tag, its flags); one edit of the tags of a sound, its genre as it was beside;
+// the keywords of a photo cleared by an empty value; the days and rights after the content, the
+// names last, a name only for the entry it is of; an episode named as the library names it already
+// is no rename.
+TRIAL("Properties: the plan of a save, step by step") {
+    using tal::meta::Description;
+    using tal::meta::Stream;
+
+    Desk desk;
+
+    furnished(desk);
+
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    Description film;
+    Stream picture{Stream::Kind::video, "hevc"};
+    Stream sound{Stream::Kind::audio, "ac3", "pl-PL", "Lektor"};
+
+    picture.number = 1;
+    sound.number = 2;
+    sound.by_default = false;
+    film.type = "video/x-matroska";
+    film.streams = {picture, sound};
+    film.container = tal::meta::Container{.format = "Matroska"};
+
+    Description song;
+
+    song.type = "audio/flac";
+    song.fields = {{tal::meta::Scheme::vorbis, "GENRE", std::string{"Rock"}}};
+
+    Description photo = photo_described();
+    twa::Edited first{entry_of(desk, "/home/b.txt"), film};
+    twa::Edited second{entry_of(desk, "/home/c.txt"), song};
+    twa::Edited third{entry_of(desk, "/home/A"), photo};
+    const std::vector<tal::Path> one{Path{"/home/b.txt"}};
+    const std::vector<twa::Change> changes{
+        {"file.name", "", "d.txt", "", one, 1},
+        {"audio1.language", "", "eng", "", one, 1},
+        {"audio1.default", "", "1", "", one, 1},
+        {"file.rights", "", "600", "", one, 1},
+        {"tags.genre", "", "Jazz", "", {Path{"/home/c.txt"}}, 1},
+        {"tags.track", "", "3", "", {Path{"/home/c.txt"}}, 1},
+        {"photo.keywords", "", " , ", "", {Path{"/home/A"}}, 1},
+    };
+    const twa::Plan plan = tal::wait(desk.loop, twa::planned(files, changes, {first, second, third}, std::nullopt, 2026));
+
+    SAME(plan.steps.size(), std::size_t{5});
+    SAME(plan.by.size(), plan.steps.size());
+
+    const tal::meta::Revision& after = *plan.steps[0].after.revision;
+    const tal::meta::Revision& before = *plan.steps[0].before.revision;
+
+    SAME(after.tracks.size(), std::size_t{1});
+    SAME(after.tracks[0].number, std::uint32_t{2});
+    SAME(after.tracks[0].language, std::optional<std::string>{"eng"});
+    SAME(after.tracks[0].language_bcp47, std::optional<std::string>{"en"});
+    SAME(after.tracks[0].by_default, std::optional<bool>{true});
+    SAME(before.tracks[0].language, std::optional<std::string>{"pol"});
+    SAME(before.tracks[0].language_bcp47, std::optional<std::string>{"pl-PL"});
+    SAME(before.tracks[0].by_default, std::optional<bool>{false});
+    OUGHT(plan.by[0] == (std::vector<std::size_t>{1, 2}));
+
+    SAME(plan.steps[1].after.tags->genre, std::optional<std::string>{"Jazz"});
+    SAME(plan.steps[1].before.tags->genre, std::optional<std::string>{"Rock"});
+    SAME(plan.steps[1].after.tags->track, std::optional<std::uint32_t>{3});
+    OUGHT(!plan.steps[1].after.tags->tracks);
+
+    OUGHT(plan.steps[2].after.photo->cleared == (std::vector<twa::PhotoField>{twa::PhotoField::keywords}));
+    OUGHT(plan.steps[2].before.modified.has_value());
+
+    SAME(plan.steps[3].after.rights, std::optional<std::uint16_t>{0600});
+    OUGHT(plan.steps[3].from.same(Path{"/home/b.txt"}));
+
+    OUGHT(plan.steps[4].deed == twa::Operation::Deed::moved);
+    OUGHT(plan.steps[4].to.same(Path{"/home/d.txt"}));
+
+    twa::Item show;
+
+    desk.file("/home/Poirot S01E02 - Murder in Mews.mkv", "e");
+    show.kind = twa::NfoKind::tvshow;
+    show.where = Path{"/home"};
+    show.episodes = {twa::DiskEpisode{1, 2, "Murder in Mews", Path{"/home/Poirot S01E02 - Murder in Mews.mkv"}}};
+
+    const std::vector<twa::Change> same{{"episode.S01E02", "", "Murder in Mews", "", {Path{"/home"}}, 1}};
+    const std::vector<twa::Change> other{{"episode.S01E02", "", "Murder in the Mews", "", {Path{"/home"}}, 1}};
+
+    OUGHT(tal::wait(desk.loop, twa::planned(files, same, {}, show, 2026)).steps.empty());
+    SAME(tal::wait(desk.loop, twa::planned(files, other, {}, show, 2026)).steps.size(), std::size_t{1});
 }

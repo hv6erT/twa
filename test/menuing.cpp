@@ -147,7 +147,7 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
 
     OUGHT(!shown.screen->menubar().opened());
 
-    const std::vector<std::string> file{"open", "open-in", "open-with", "preview", "info", "folder-new", "rename", "copy-to", "move-to", "trash", "erase", "quit"};
+    const std::vector<std::string> file{"open", "open-in", "open-with", "preview", "properties", "folder-new", "rename", "copy-to", "move-to", "trash", "erase", "quit"};
     std::set<std::u32string> letters;
 
     for (const std::string& id : file) {

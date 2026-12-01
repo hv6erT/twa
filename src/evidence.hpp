@@ -19,6 +19,7 @@ struct Clues {
     std::optional<int> year{};
     bool edition = false;
     std::optional<std::chrono::seconds> length{};
+    std::string picture{};
 };
 
 struct Candidate {

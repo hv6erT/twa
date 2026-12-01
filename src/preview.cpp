@@ -16,6 +16,7 @@
 #include "documents.hpp"
 #include "info.hpp"
 #include "said.hpp"
+#include "sheet.hpp"
 
 namespace twa {
 
@@ -284,8 +285,10 @@ tal::Task<void> PreviewView::loaded(tal::fs::Entry entry, std::uint64_t generati
         std::vector<std::string> lines;
 
         if (described)
-            for (const Property& one : media_properties({described}, 1, 1))
-                if (one.field != Field::group) lines.push_back(one.label + ": " + one.value);
+            for (const SheetSection& section : sheet_of(SheetSource{entry, &*described, nullptr, {}, {}}).sections)
+                for (const SheetGroup& group : section.groups)
+                    for (const SheetRow& one : group.rows)
+                        if (section.id != "file" && !one.value.empty()) lines.push_back(one.label + ": " + one.value);
 
         if (!lines.empty()) {
             body_->children().clear();

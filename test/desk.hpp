@@ -225,6 +225,8 @@ struct Desk {
 
 [[nodiscard]] std::string mp3(const std::vector<std::pair<std::string, std::string>>& frames);
 
+[[nodiscard]] std::string film_mkv();
+
 [[nodiscard]] std::string kept(Desk& desk, const tal::Settings& settings);
 
 }

@@ -296,7 +296,7 @@ bool Recognized::askable() const {
 
 // What the disk says of the film, for weighing what the sources say: its title, its year (the one
 // of its description before the one of its name, counted once), whether its name marks another cut,
-// and its length (the file's own, else the runtime of its description).
+// its length (the file's own, else the runtime of its description) and the size of its picture.
 Clues Recognized::clues() const {
     Clues made;
 
@@ -304,6 +304,7 @@ Clues Recognized::clues() const {
     made.year = described_year ? described_year : name.year;
     made.edition = edition;
     made.length = duration;
+    made.picture = picture;
 
     if (!made.length && runtime) made.length = std::chrono::duration_cast<std::chrono::seconds>(*runtime);
 
