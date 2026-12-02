@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -203,38 +204,54 @@ std::vector<std::string> json_differences(const twa::Report& report, std::string
     return made;
 }
 
+// The value of `key` in the first track of `type` in the JSON `json`; "nothing" for none.
+std::string json_field(const std::string& json, const std::string& type, const std::string& key) {
+    const tal::json::Value parsed = tal::json::parsed(json);
+    const tal::json::Value& tracks = *parsed.find("media")->find("track");
+
+    for (std::size_t at = 0; at < tracks.size(); ++at) {
+        const tal::json::Value* named = tracks.at(at).find("@type");
+
+        if (named == nullptr || named->string() != type) continue;
+
+        const tal::json::Value* found = tracks.at(at).find(key);
+
+        return found != nullptr && found->kind() == tal::json::Kind::string ? found->string() : std::string{"nothing"};
+    }
+
+    return "nothing";
 }
 
-// What MediaInfo says of each file that tal does not read, so the report leaves it out: the
-// durations, frame rates (of sound) and sizes of single streams, the colours, HDR and light levels
-// that only the HEVC stream tells, the settings inside an AVC or MPEG audio stream, the brands of
-// an MP4, the encoders of Matroska tracks, the layout a FLAC implies, the samples of a JPEG.
+}
+
+// What MediaInfo says of each file that tal does not read, so the report leaves it out: the frame
+// rates of sound, the sizes of streams that MediaInfo counts by reading them whole, the kind of
+// service of AC-3, the order of fields and how they are stored, the boxes of the configuration of
+// an MP4 and the sources of its durations, the samples of a JPEG, the checks of Matroska.
 TRIAL("Report: what MediaInfo says that tal does not read, field by field") {
     SAME(text_missing(report_at("matroska.mkv", twa::media::matroska), twa::mediainfo::matroska_text),
-         (std::vector<std::string>{"General/ErrorDetectionType", "Video/HDR format", "Video/Duration", "Video/Color primaries", "Video/Transfer characteristics", "Video/Matrix coefficients",
-                                   "Video/Mastering display color primaries", "Video/Mastering display luminance", "Video/Maximum Content Light Level",
-                                   "Video/Maximum Frame-Average Light Level", "Audio #1/Duration", "Audio #1/Frame rate", "Audio #1/Bit depth", "Audio #1/Stream size",
-                                   "Audio #1/Writing library", "Audio #1/Service kind", "Audio #2/Duration", "Audio #2/Frame rate", "Audio #2/Writing library", "Text/Duration",
-                                   "Text/Writing library"}));
+         (std::vector<std::string>{"General/ErrorDetectionType", "Audio #1/Frame rate", "Audio #1/Bit depth", "Audio #1/Stream size", "Audio #1/Service kind", "Audio #2/Frame rate"}));
     SAME(text_missing(report_at("mpeg4.mp4", twa::media::mpeg4), twa::mediainfo::mpeg4_text),
-         (std::vector<std::string>{"General/Format profile", "General/Codec ID", "Video/Format settings", "Video/Format settings, CABAC", "Video/Format settings, Reference frames",
-                                   "Video/Duration", "Video/Bit depth", "Video/Scan type", "Video/Codec configuration box", "Audio/Duration", "Audio/Source duration",
-                                   "Audio/Source_Duration_LastFrame", "Audio/Bit rate mode", "Audio/Frame rate", "Audio/Source stream size", "Audio/Default", "Audio/Alternate group"}));
+         (std::vector<std::string>{"Video/Codec configuration box", "Audio/Source duration", "Audio/Source_Duration_LastFrame", "Audio/Bit rate mode", "Audio/Frame rate",
+                                   "Audio/Source stream size", "Audio/Default", "Audio/Alternate group"}));
     SAME(text_missing(report_at("jpeg.jpg", twa::media::jpeg), twa::mediainfo::jpeg_text),
          (std::vector<std::string>{"Image/Color space", "Image/Chroma subsampling", "Image/Bit depth", "Image/Compression mode", "Image/Stream size"}));
-    SAME(text_missing(report_at("flac.flac", twa::media::flac), twa::mediainfo::flac_text), (std::vector<std::string>{"Audio/Channel layout", "Audio/Stream size"}));
+    SAME(text_missing(report_at("flac.flac", twa::media::flac), twa::mediainfo::flac_text), std::vector<std::string>{"Audio/Stream size"});
     SAME(text_missing(report_at("mpeg_audio.mp3", twa::media::mpeg_audio), twa::mediainfo::mpeg_audio_text),
-         (std::vector<std::string>{"General/Writing library", "Audio/Format settings", "Audio/Frame rate", "Audio/Stream size"}));
-    SAME(text_missing(report_at("dolby_vision.mp4", twa::media::dolby_vision), twa::mediainfo::dolby_vision_text),
-         (std::vector<std::string>{"General/Format profile", "General/Codec ID", "Video/Duration", "Video/Scan type", "Video/Codec configuration box"}));
+         (std::vector<std::string>{"General/Writing library", "Audio/Frame rate", "Audio/Stream size"}));
+    SAME(text_missing(report_at("dolby_vision.mp4", twa::media::dolby_vision), twa::mediainfo::dolby_vision_text), std::vector<std::string>{"Video/Codec configuration box"});
+    SAME(text_missing(report_at("hdr10.mkv", twa::media::hdr10), twa::mediainfo::hdr10_text), (std::vector<std::string>{"General/ErrorDetectionType", "Audio/Frame rate"}));
+    SAME(text_missing(report_at("mbaff.mp4", twa::media::mbaff), twa::mediainfo::mbaff_text),
+         (std::vector<std::string>{"Video/Scan type, store method", "Video/Scan order", "Video/Codec configuration box"}));
+    SAME(text_missing(report_at("baseline.mkv", twa::media::baseline), twa::mediainfo::baseline_text), std::vector<std::string>{"General/ErrorDetectionType"});
 }
 
 // The text of the report of each file stands where MediaInfo has it, but where twa reads better
 // (the FLAC told by name in both its sections): the encoder's settings of x265 whole (MediaInfo
-// leaves out the depth and the frame rate), the AAC of an MP4 by its frames (MediaInfo by the
-// bitrate the file declares and without the frames it skips), an MP3 by its LAME tag (its exact
-// length without the encoder's delay and padding, its bitrate by its frames, its encoder as the tag
-// names it).
+// leaves out the depth and the frame rate), the scan of HEVC in Matroska (which MediaInfo tells
+// only in an MP4), the AAC of an MP4 by its frames (MediaInfo by the bitrate the file declares and
+// without the frames it skips), an MP3 by its LAME tag (its exact length without the encoder's
+// delay and padding, its bitrate by its frames, its encoder as the tag names it).
 TRIAL("Report: the text of MediaInfo for MKV, MP4, JPEG, FLAC, MP3 and Dolby Vision, where twa reads no better") {
     SAME(text_differences(report_at("jpeg.jpg", twa::media::jpeg), twa::mediainfo::jpeg_text), std::vector<std::string>{});
     SAME(text_differences(report_at("flac.flac", twa::media::flac), twa::mediainfo::flac_text), std::vector<std::string>{});
@@ -249,10 +266,17 @@ TRIAL("Report: the text of MediaInfo for MKV, MP4, JPEG, FLAC, MP3 and Dolby Vis
 
     SAME(std::count_if(sound.begin(), sound.end(), [&info](const twa::ReportLine& line) { return line.text == info; }), std::ptrdiff_t{2});
 
-    const std::vector<std::string> film = text_differences(report_at("matroska.mkv", twa::media::matroska), twa::mediainfo::matroska_text);
+    SAME(text_differences(report_at("mbaff.mp4", twa::media::mbaff), twa::mediainfo::mbaff_text), std::vector<std::string>{});
+    SAME(text_differences(report_at("baseline.mkv", twa::media::baseline), twa::mediainfo::baseline_text), std::vector<std::string>{});
 
-    SAME(film.size(), std::size_t{1});
-    OUGHT(film.front().starts_with("Video/Encoding settings: cpuid=1111039 / frame-threads=1 / no-wpp / no-pmode / no-pme / no-psnr / no-ssim / log-level=0 / bitdepth=10 / input-csp=1 / fps=24000/1001 /"));
+    for (const auto& [name, bytes, golden, rate] : std::vector<std::tuple<std::string, std::string_view, std::string_view, std::string>>{
+             {"matroska.mkv", twa::media::matroska, twa::mediainfo::matroska_text, "24000/1001"}, {"hdr10.mkv", twa::media::hdr10, twa::mediainfo::hdr10_text, "25/1"}}) {
+        const std::vector<std::string> film = text_differences(report_at(name, bytes), golden);
+
+        SAME(film.size(), std::size_t{2});
+        OUGHT(film.size() == 2 && film[0] == "Video/Scan type: Progressive ≠ nothing");
+        OUGHT(film.size() == 2 && film[1].starts_with("Video/Encoding settings: cpuid=1111039 / frame-threads=1 / no-wpp / no-pmode / no-pme / no-psnr / no-ssim / log-level=0 / bitdepth=10 / input-csp=1 / fps=" + rate + " /"));
+    }
 
     const std::vector<std::string> vision = text_differences(report_at("dolby_vision.mp4", twa::media::dolby_vision), twa::mediainfo::dolby_vision_text);
 
@@ -261,7 +285,8 @@ TRIAL("Report: the text of MediaInfo for MKV, MP4, JPEG, FLAC, MP3 and Dolby Vis
 }
 
 // The JSON of the report likewise, key by key: the same fields where twa reads better, and the
-// samples of the MP3 without the encoder's delay and padding.
+// samples of the MP3 without the encoder's delay and padding. The keys only the JSON has (the
+// compatible brands, the mode of joint stereo and its extension) as MediaInfo has them.
 TRIAL("Report: the JSON of MediaInfo, key by key, where twa reads no better") {
     SAME(json_differences(report_at("jpeg.jpg", twa::media::jpeg), twa::mediainfo::jpeg_json), std::vector<std::string>{});
     SAME(json_differences(report_at("flac.flac", twa::media::flac), twa::mediainfo::flac_json), std::vector<std::string>{});
@@ -270,15 +295,31 @@ TRIAL("Report: the JSON of MediaInfo, key by key, where twa reads no better") {
          (std::vector<std::string>{"General/Duration: 0.500 ≠ 0.548", "General/OverallBitRate: 76640 ≠ 64531", "Audio/Duration: 0.500 ≠ 0.549", "Audio/BitRate: 64598 ≠ 64000",
                                    "Audio/Encoded_Library: Lavc60.31 ≠ LAME3.100", "Audio/SamplingCount: 22050 ≠ 24192"}));
 
-    const std::vector<std::string> film = json_differences(report_at("matroska.mkv", twa::media::matroska), twa::mediainfo::matroska_json);
+    SAME(json_differences(report_at("mbaff.mp4", twa::media::mbaff), twa::mediainfo::mbaff_json), std::vector<std::string>{});
+    SAME(json_differences(report_at("baseline.mkv", twa::media::baseline), twa::mediainfo::baseline_json), std::vector<std::string>{});
 
-    SAME(film.size(), std::size_t{1});
-    OUGHT(film.front().starts_with("Video/Encoded_Library_Settings: "));
+    for (const auto& [name, bytes, golden] : std::vector<std::tuple<std::string, std::string_view, std::string_view>>{{"matroska.mkv", twa::media::matroska, twa::mediainfo::matroska_json},
+                                                                                                                       {"hdr10.mkv", twa::media::hdr10, twa::mediainfo::hdr10_json}}) {
+        const std::vector<std::string> film = json_differences(report_at(name, bytes), golden);
+
+        SAME(film.size(), std::size_t{2});
+        OUGHT(film.size() == 2 && film[0] == "Video/ScanType: Progressive ≠ nothing" && film[1].starts_with("Video/Encoded_Library_Settings: "));
+    }
 
     const std::vector<std::string> vision = json_differences(report_at("dolby_vision.mp4", twa::media::dolby_vision), twa::mediainfo::dolby_vision_json);
 
     SAME(vision.size(), std::size_t{1});
     OUGHT(vision.front().starts_with("Video/Encoded_Library_Settings: "));
+
+    for (const auto& [name, bytes, golden, type, key] : std::vector<std::tuple<std::string, std::string_view, std::string_view, std::string, std::string>>{
+             {"mbaff.mp4", twa::media::mbaff, twa::mediainfo::mbaff_json, "General", "CodecID_Compatible"},
+             {"mpeg_audio.mp3", twa::media::mpeg_audio, twa::mediainfo::mpeg_audio_json, "Audio", "Format_Settings_Mode"},
+             {"mpeg_audio.mp3", twa::media::mpeg_audio, twa::mediainfo::mpeg_audio_json, "Audio", "Format_Settings_ModeExtension"}}) {
+        const std::string ours = json_field(twa::report_json({report_at(name, bytes)}), type, key);
+
+        OUGHT(ours != "nothing");
+        SAME(ours, json_field(std::string{golden}, type, key));
+    }
 }
 
 // The numbers as MediaInfo writes them, each as MediaInfo 24.01 wrote it for a file of that size,
@@ -302,17 +343,18 @@ TRIAL("Report: sizes, lengths, bitrates and sampling rates as MediaInfo writes t
     SAME(twa::time_reported(std::chrono::milliseconds{60'000}), std::string{"1 min 0 s"});
     SAME(twa::time_reported(std::chrono::milliseconds{312'480}), std::string{"5 min 12 s"});
     SAME(twa::time_reported(std::chrono::milliseconds{3'725'000}), std::string{"1 h 2 min"});
-    SAME(twa::bitrate_reported(1601), std::string{"1 601 b/s"});
-    SAME(twa::bitrate_reported(15128), std::string{"15.1 kb/s"});
-    SAME(twa::bitrate_reported(64000), std::string{"64.0 kb/s"});
-    SAME(twa::bitrate_reported(88200), std::string{"88.2 kb/s"});
-    SAME(twa::bitrate_reported(352800), std::string{"352.8 kb/s"});
-    SAME(twa::bitrate_reported(612432), std::string{"612 kb/s"});
-    SAME(twa::bitrate_reported(1'536'000), std::string{"1 536 kb/s"});
-    SAME(twa::bitrate_reported(2'116'800), std::string{"2 117 kb/s"});
-    SAME(twa::bitrate_reported(9'216'000), std::string{"9 216 kb/s"});
-    SAME(twa::bitrate_reported(12'288'000), std::string{"12.3 Mb/s"});
-    SAME(twa::bitrate_reported(98'304'000), std::string{"98.3 Mb/s"});
+    SAME(twa::bitrate_reported(1601, false), std::string{"1 601 b/s"});
+    SAME(twa::bitrate_reported(15128, false), std::string{"15.1 kb/s"});
+    SAME(twa::bitrate_reported(64000, false), std::string{"64.0 kb/s"});
+    SAME(twa::bitrate_reported(88200, true), std::string{"88.2 kb/s"});
+    SAME(twa::bitrate_reported(352800, true), std::string{"352.8 kb/s"});
+    SAME(twa::bitrate_reported(216800, false), std::string{"217 kb/s"});
+    SAME(twa::bitrate_reported(612432, false), std::string{"612 kb/s"});
+    SAME(twa::bitrate_reported(1'536'000, false), std::string{"1 536 kb/s"});
+    SAME(twa::bitrate_reported(2'116'800, false), std::string{"2 117 kb/s"});
+    SAME(twa::bitrate_reported(9'216'000, false), std::string{"9 216 kb/s"});
+    SAME(twa::bitrate_reported(12'288'000, false), std::string{"12.3 Mb/s"});
+    SAME(twa::bitrate_reported(98'304'000, false), std::string{"98.3 Mb/s"});
     SAME(twa::sampling_reported(8000), std::string{"8 000 Hz"});
     SAME(twa::sampling_reported(11025), std::string{"11.025 kHz"});
     SAME(twa::sampling_reported(16000), std::string{"16.0 kHz"});

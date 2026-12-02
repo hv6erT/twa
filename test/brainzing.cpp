@@ -110,6 +110,8 @@ TRIAL("MusicBrainz: what a release says of a track as the tags hold it, and what
 
     OUGHT(twa::brainz_agrees(first, "tags.title", "Nokturn b-moll"));
     OUGHT(!twa::brainz_agrees(first, "tags.title", "Nokturn B-moll"));
+    OUGHT(twa::brainz_agrees(first, "tags.artist", "Maria Joa\u0303o Pires"));
+    OUGHT(!twa::brainz_agrees(first, "tags.artist", "Maria Joao Pires"));
     OUGHT(!twa::brainz_agrees(first, "tags.date", "1996"));
     OUGHT(twa::brainz_agrees(first, "tags.isrc", "de-f06-96-00001"));
     OUGHT(!twa::brainz_agrees(first, "tags.isrc", "DEF069699999"));

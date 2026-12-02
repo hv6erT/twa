@@ -1462,7 +1462,10 @@
       "recording": "Recording",
       "release": "Release",
       "release-group": "Release group",
-      "brainz-state": "MusicBrainz"
+      "brainz-state": "MusicBrainz",
+      "coding": "Coding",
+      "scan": "Scan",
+      "brands": "Brands"
     },
     "drawn": "{} (picture)",
     "filter": "Filter",
@@ -1591,7 +1594,9 @@
       "stereo": "stereo",
       "joint": "joint stereo",
       "dual": "dual channel",
-      "mono": "mono"
+      "mono": "mono",
+      "mid-side": "M/S",
+      "intensity": "intensity"
     },
     "mpeg": {
       "crc": "CRC of frames",
@@ -1741,6 +1746,15 @@
       "same": "the same bytes",
       "sampling": "comparing the bytes…",
       "counted": "differing: {} · the same: {}"
+    },
+    "references": {
+      "one": "{} reference frame",
+      "other": "{} reference frames"
+    },
+    "scans": {
+      "progressive": "progressive",
+      "interlaced": "interlaced",
+      "mbaff": "MBAFF (frames and fields)"
     }
   },
   "report": {
@@ -1817,7 +1831,14 @@
       "album-replay-gain-peak": "Album replay gain peak",
       "replay-gain": "Replay gain",
       "replay-gain-peak": "Replay gain peak",
-      "catalog-number": "CATALOGNUMBER"
+      "catalog-number": "CATALOGNUMBER",
+      "format-settings": "Format settings",
+      "cabac": "Format settings, CABAC",
+      "reference-frames": "Format settings, Reference frames",
+      "mode": "Mode",
+      "mode-extension": "Mode extension",
+      "scan-type": "Scan type",
+      "codec-id-compatible": "Codec ID/Compatible"
     },
     "sections": {
       "general": "General",

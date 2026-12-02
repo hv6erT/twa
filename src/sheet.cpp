@@ -218,11 +218,34 @@ SheetRow frames_row(const std::string& key, const Stream& one) {
     return SheetRow{key + ".frames", said::info::names::frames(), value, dotted(aside), RowKind::read};
 }
 
-// The group of a picture, the `number`th: its codec (with its id in the file), profile, size and
-// aspects, frames, depth and sampling of colours (YUV or RGB), HDR (with the standard of its
-// transfer; the mastering display and the light levels in rows of their own when it is HDR),
-// colours (the transfer of SDR and the matrix beside them), bitrate (its share of the file of
-// `whole` bytes), encoder, name, language and flag.
+// The length of a track `one`, as exactly as the card says lengths, with its seconds beside it.
+SheetRow lasting_row(const std::string& key, const Stream& one) {
+    return SheetRow{key + ".duration", said::info::names::duration(), one.duration ? clocked_exactly(*one.duration) : std::string{}, one.duration ? seconds_said(*one.duration) : std::string{}, RowKind::read};
+}
+
+// The scan of a picture in words: progressive, interlaced, MBAFF; nothing when it is not known.
+std::string scan_said(const Stream& one) {
+    if (!one.scan) return {};
+
+    switch (*one.scan) {
+        case tal::meta::Scan::progressive: return said::sheet::scans::progressive();
+        case tal::meta::Scan::interlaced: return said::sheet::scans::interlaced();
+        case tal::meta::Scan::mbaff: return said::sheet::scans::mbaff();
+    }
+
+    return {};
+}
+
+// The coding of a picture of H.264: its entropy coding (CABAC or CAVLC), its frames of reference.
+std::string coding_said(const Stream& one) {
+    return dotted({one.cabac ? (*one.cabac ? "CABAC" : "CAVLC") : std::string{}, one.references ? said::sheet::references(*one.references, std::to_string(*one.references)) : std::string{}});
+}
+
+// The group of a picture, the `number`th: its codec (with its id in the file), profile, coding
+// (`coding_said`), length, size and aspects, frames, scan, depth and sampling of colours (YUV or
+// RGB), HDR (with the standard of its transfer; the mastering display and the light levels in rows
+// of their own when it is HDR), colours (the transfer of SDR and the matrix beside them), bitrate
+// (its share of the file of `whole` bytes), encoder, name, language and flag.
 SheetGroup picture_group(const Stream& one, std::size_t number, std::uint64_t whole) {
     const std::string key = "video" + std::to_string(number);
     SheetGroup made{numbered(said::sheet::sections::video(), number, dotted({codec_short(one.codec), hdr_named(one)})), {}};
@@ -258,8 +281,11 @@ SheetGroup picture_group(const Stream& one, std::size_t number, std::uint64_t wh
 
     rows.push_back(SheetRow{key + ".codec", said::sheet::names::codec(), codec_named(one.codec), one.codec_id, RowKind::read});
     rows.push_back(SheetRow{key + ".profile", said::info::names::profile(), profile, {}, RowKind::read});
+    rows.push_back(SheetRow{key + ".coding", said::sheet::names::coding(), coding_said(one), {}, RowKind::read});
+    rows.push_back(lasting_row(key, one));
     rows.push_back(size_row(key, one));
     rows.push_back(frames_row(key, one));
+    rows.push_back(SheetRow{key + ".scan", said::sheet::names::scan(), scan_said(one), {}, RowKind::read});
     rows.push_back(SheetRow{key + ".depth", said::sheet::names::depth(), dotted({one.depth ? said::info::bits(std::to_string(*one.depth)) : std::string{}, one.chroma}), sampled, RowKind::read});
     rows.push_back(SheetRow{key + ".hdr", said::info::names::hdr(), hdr_value, hdr_aside, RowKind::read});
     rows.push_back(SheetRow{key + ".colours", said::info::names::colours(), colours, colours_aside, RowKind::read});
@@ -290,8 +316,8 @@ SheetGroup picture_group(const Stream& one, std::size_t number, std::uint64_t wh
 }
 
 // The group of a sound, the `number`th: its codec (with its id in the file, and whether it is
-// lossless), channels (with how many and the layout), sampling, bitrate (its share of the file of
-// `whole` bytes), delay, encoder, name, language and flags.
+// lossless), channels (with how many and the layout), sampling, length, bitrate (its share of the
+// file of `whole` bytes), delay, encoder, name, language and flags.
 SheetGroup sound_group(const Stream& one, std::size_t number, std::uint64_t whole) {
     const std::string key = "audio" + std::to_string(number);
     const std::string layout = one.channels ? channelled(*one.channels) : std::string{};
@@ -309,6 +335,7 @@ SheetGroup sound_group(const Stream& one, std::size_t number, std::uint64_t whol
     rows.push_back(SheetRow{key + ".codec", said::sheet::names::codec(), sound_named(one), dotted({one.codec_id, one.lossless.value_or(false) ? said::info::lossless() : std::string{}}), RowKind::read});
     rows.push_back(SheetRow{key + ".channels", said::info::names::channels(), channels, one.layout, RowKind::read});
     rows.push_back(SheetRow{key + ".sampling", said::info::names::sampling(), sampling, {}, RowKind::read});
+    rows.push_back(lasting_row(key, one));
     rows.push_back(bitrate_row(key, one, whole));
     rows.push_back(SheetRow{key + ".delay", said::sheet::names::delay(), one.delay ? said::sheet::milliseconds(std::to_string(one.delay->count())) : std::string{}, said::sheet::after_picture(), RowKind::read});
     rows.push_back(SheetRow{key + ".encoder", said::info::names::encoder(), one.encoder, one.settings, RowKind::read});
@@ -319,7 +346,7 @@ SheetGroup sound_group(const Stream& one, std::size_t number, std::uint64_t whol
 }
 
 // The group of subtitles, the `number`th: their format (with its id in the file and the count of
-// their entries), name, language and flags.
+// their entries), length, name, language and flags.
 SheetGroup words_group(const Stream& one, std::size_t number) {
     const std::string key = "subtitles" + std::to_string(number);
     SheetGroup made{numbered(said::sheet::sections::subtitles(), number, dotted({language_said(one), codec_short(one.codec)})), {}};
@@ -327,14 +354,16 @@ SheetGroup words_group(const Stream& one, std::size_t number) {
     const std::string entries = one.frames ? said::info::entries(*one.frames, tal::text::number(static_cast<double>(*one.frames), 0)) : std::string{};
 
     rows.push_back(SheetRow{key + ".format", said::sheet::names::format(), codec_named(one.codec), dotted({one.codec_id, entries}), RowKind::read});
+    rows.push_back(lasting_row(key, one));
     named(rows, key, one);
     flagged(rows, key, one);
 
     return made;
 }
 
-// The section General: the container with its version, the title of the file (a text), the
-// length, size and overall bitrate, when and by what it was written, its id.
+// The section General: the container with its version and its brands (the major one, the compatible
+// ones after it), the title of the file (a text), the length, size and overall bitrate, when and by
+// what it was written, its id.
 SheetSection general_section(const tal::fs::Entry& entry, const tal::meta::Description& one) {
     SheetGroup group{said::sheet::groups::container(), {}};
     std::vector<SheetRow>& rows = group.rows;
@@ -348,7 +377,14 @@ SheetSection general_section(const tal::fs::Entry& entry, const tal::meta::Descr
 
     const std::string application = container.application.empty() ? container.library : container.application;
 
+    std::string brands;
+
+    for (std::size_t at = 1; at < container.brands.size(); ++at) brands += (brands.empty() ? "" : "/") + container.brands[at];
+
+    if (!container.brands.empty()) brands = container.brands.front() + (brands.empty() ? std::string{} : " (" + brands + ")");
+
     rows.push_back(SheetRow{"general.format", said::info::names::container(), container.version.empty() ? container.format : said::info::versioned(container.format, container.version), one.type, RowKind::read});
+    rows.push_back(SheetRow{"general.brands", said::sheet::names::brands(), brands, {}, RowKind::read});
     rows.push_back(SheetRow{"general.title", said::info::names::title(), tagged(one, {"title"}), {}, RowKind::text, tagged(one, {"title"})});
     rows.push_back(SheetRow{"general.duration", said::info::names::duration(), length ? clocked_exactly(*length) : std::string{}, length ? seconds_said(*length) : std::string{}, RowKind::read, length ? std::to_string(length->count()) : std::string{}});
     rows.push_back(SheetRow{"general.size", said::info::names::size(), brief, bytes, RowKind::read});
@@ -924,7 +960,7 @@ std::vector<SheetSection> sound_sections(const SheetSource& source) {
     if (stream != nullptr && stream->mpeg) {
         const tal::meta::Mpeg& mpeg = *stream->mpeg;
 
-        sound.rows.push_back(SheetRow{"sound.mpeg", said::sheet::names::mpeg(), dotted({mpeg_said(mpeg), mode_said(mpeg.mode)}), mpeg_flags(mpeg), RowKind::read});
+        sound.rows.push_back(SheetRow{"sound.mpeg", said::sheet::names::mpeg(), dotted({mpeg_said(mpeg), mode_said(mpeg.mode), mpeg.mid_side ? said::sheet::modes::mid_side() : std::string{}, mpeg.intensity ? said::sheet::modes::intensity() : std::string{}}), mpeg_flags(mpeg), RowKind::read});
 
         if (mpeg.delay || mpeg.padding)
             sound.rows.push_back(SheetRow{"sound.gapless", said::sheet::names::gapless(), said::sheet::gapless(std::to_string(mpeg.delay.value_or(0)), std::to_string(mpeg.padding.value_or(0))), {}, RowKind::read});

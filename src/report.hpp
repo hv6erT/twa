@@ -48,7 +48,7 @@ struct ReportLine {
 
 [[nodiscard]] std::string time_reported(std::chrono::milliseconds length);
 
-[[nodiscard]] std::string bitrate_reported(std::uint64_t bits);
+[[nodiscard]] std::string bitrate_reported(std::uint64_t bits, bool sound);
 
 [[nodiscard]] std::string sampling_reported(std::uint32_t hertz);
 

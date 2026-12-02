@@ -328,6 +328,84 @@ TRIAL("Properties: the sheet of a film, section by section") {
     SAME(twa::codec_named("xyz"), std::string{"xyz"});
 }
 
+// What the streams say of themselves: the length of each track (with its seconds aside), the
+// coding of H.264 (CABAC or CAVLC, the frames of reference), the scan of a picture, the brands of
+// an MP4 (the major one, then the compatible ones in brackets) and the modes of joint stereo of an
+// MP3; the rows stay, empty, where nothing is told.
+TRIAL("Properties: lengths of tracks, coding, scan, brands and joint stereo") {
+    const tal::fs::Entry entry = film_entry();
+    tal::meta::Description one;
+    tal::meta::Stream picture{tal::meta::Stream::Kind::video, "h264", "", "", 1920, 1080};
+    tal::meta::Stream sound{tal::meta::Stream::Kind::audio, "aac", "pol"};
+    tal::meta::Stream words{tal::meta::Stream::Kind::subtitle, "srt", "pol"};
+
+    picture.duration = std::chrono::milliseconds{80};
+    picture.cabac = true;
+    picture.references = 4;
+    picture.scan = tal::meta::Scan::mbaff;
+    sound.duration = std::chrono::milliseconds{61'500};
+    words.duration = std::chrono::milliseconds{3'723'004};
+    one.type = "video/mp4";
+    one.streams = {picture, sound, words};
+    one.container = tal::meta::Container{.format = "MPEG-4", .version = "isom"};
+    one.container->brands = {"isom", "isom", "iso2", "avc1", "mp41"};
+
+    const PropertySheet sheet = twa::sheet_of({entry, &one, nullptr, {}, {}});
+
+    SAME(row_of(sheet, "general.brands").value, std::string{"isom (isom/iso2/avc1/mp41)"});
+    SAME(row_of(sheet, "video1.coding").value, "CABAC · " + said::sheet::references(4, "4"));
+    SAME(row_of(sheet, "video1.scan").value, said::sheet::scans::mbaff());
+    SAME(row_of(sheet, "video1.duration").value, std::string{"0:00.080"});
+    SAME(row_of(sheet, "video1.duration").aside, said::sheet::seconds(tal::text::number(0.08, 3)));
+    SAME(row_of(sheet, "audio1.duration").value, std::string{"1:01.500"});
+    SAME(row_of(sheet, "subtitles1.duration").value, std::string{"1:02:03.004"});
+
+    one.streams.front().cabac = false;
+    one.streams.front().references = 1;
+    one.streams.front().scan = tal::meta::Scan::progressive;
+    one.container->brands = {"mp42"};
+
+    const PropertySheet plain = twa::sheet_of({entry, &one, nullptr, {}, {}});
+
+    SAME(row_of(plain, "general.brands").value, std::string{"mp42"});
+    SAME(row_of(plain, "video1.coding").value, "CAVLC · " + said::sheet::references(1, "1"));
+    SAME(row_of(plain, "video1.scan").value, said::sheet::scans::progressive());
+
+    one.streams.front() = tal::meta::Stream{tal::meta::Stream::Kind::video, "hevc", "", "", 1920, 1080};
+    one.streams.front().scan = tal::meta::Scan::interlaced;
+    one.container->brands.clear();
+
+    const PropertySheet bare = twa::sheet_of({entry, &one, nullptr, {}, {}});
+
+    SAME(row_of(bare, "video1.scan").value, said::sheet::scans::interlaced());
+    OUGHT(row_of(bare, "video1.coding").value.empty());
+    OUGHT(row_of(bare, "video1.duration").value.empty());
+    OUGHT(row_of(bare, "general.brands").value.empty());
+
+    tal::meta::Description song;
+    tal::meta::Stream layer{tal::meta::Stream::Kind::audio, "mp3", ""};
+
+    layer.mpeg = tal::meta::Mpeg{};
+    layer.mpeg->mode = tal::meta::Mpeg::Mode::joint;
+    song.type = "audio/mpeg";
+    song.properties = tal::meta::Properties{std::chrono::milliseconds{1000}, 44100, 2, 0, 128};
+    song.streams = {layer};
+
+    const std::string stereo = row_of(twa::sheet_of({entry, &song, nullptr, {}, {}}), "sound.mpeg").value;
+
+    OUGHT(stereo.find(said::sheet::modes::mid_side()) == std::string::npos);
+    OUGHT(stereo.find(said::sheet::modes::intensity()) == std::string::npos);
+
+    song.streams.front().mpeg->mid_side = true;
+
+    const std::string middle = row_of(twa::sheet_of({entry, &song, nullptr, {}, {}}), "sound.mpeg").value;
+
+    OUGHT(middle.ends_with(" · " + said::sheet::modes::mid_side()));
+
+    song.streams.front().mpeg->intensity = true;
+    SAME(row_of(twa::sheet_of({entry, &song, nullptr, {}, {}}), "sound.mpeg").value, middle + " · " + said::sheet::modes::intensity());
+}
+
 // The head of a file: its own title, the chips of the picture, length, sounds, subtitles and size;
 // of an item, the title of its description with the year, original title and director under it,
 // its state with what it holds (its description, its numbers, the chapters), and the sections of
@@ -403,12 +481,12 @@ TRIAL("Properties: the filter, rule by rule") {
 
     const std::vector<std::string> polish = keys_of(sifted("audio pol"));
 
-    SAME(polish.size(), std::size_t{12});
+    SAME(polish.size(), std::size_t{13});
     SAME(polish.front(), std::string{"audio2.codec"});
 
     const std::vector<std::string> atmos = keys_of(sifted("atmos"));
 
-    SAME(atmos.size(), std::size_t{12});
+    SAME(atmos.size(), std::size_t{13});
     OUGHT(std::all_of(atmos.begin(), atmos.end(), [](const std::string& key) { return key.starts_with("audio1."); }));
 
     const std::vector<std::string> named_lector = keys_of(sifted("LEKTOR"));
@@ -427,7 +505,7 @@ TRIAL("Properties: the filter, rule by rule") {
     const twa::SievedSheet without = sifted("-" + said::sheet::sections::audio());
 
     SAME(sifted("").total, all);
-    SAME(without.shown, all - 24);
+    SAME(without.shown, all - 26);
 
     const twa::SievedSheet marked = sifted("rozdział");
 
@@ -441,7 +519,7 @@ TRIAL("Properties: the filter, rule by rule") {
     for (const twa::SievedSection& section : lone.sections) {
         if (section.id == "video") {
             SAME(section.hits, std::size_t{1});
-            SAME(section.total, std::size_t{14});
+            SAME(section.total, std::size_t{17});
         } else {
             SAME(section.hits, std::size_t{0});
             OUGHT(section.groups.empty());
@@ -501,7 +579,7 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
 
     if (titled) OUGHT(scene.at({titled->x + 6, titled->y}).look.ink != scene.at(*titled).look.ink);
 
-    SAME(view.count(), said::sheet::section(said::sheet::sections::general()) + " · " + said::sheet::parameters(8, "8"));
+    SAME(view.count(), said::sheet::section(said::sheet::sections::general()) + " · " + said::sheet::parameters(9, "9"));
     SAME(*view.field().hint, said::sheet::filter_hint());
     OUGHT(scene.where(said::sheet::filter_hint().substr(0, 10)).has_value());
 
@@ -521,7 +599,7 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
     SAME(*view.sections().current, std::size_t{2});
     OUGHT(view.lines().front().starts_with(said::sheet::sections::audio() + " › " + said::sheet::sections::audio() + " #1 · pol"));
     OUGHT(view.lines().back().starts_with(said::sheet::folded("").substr(0, 8)));
-    OUGHT(view.lines().back().find(said::sheet::folded_group(said::sheet::sections::audio() + " #2 · eng · FLAC 1 (mono)", "12")) != std::string::npos);
+    OUGHT(view.lines().back().find(said::sheet::folded_group(said::sheet::sections::audio() + " #2 · eng · FLAC 1 (mono)", "13")) != std::string::npos);
     OUGHT(!scene.where(said::sheet::filter_hint().substr(0, 10)).has_value());
 
     scene.press(Key{Code::enter});
@@ -549,7 +627,7 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
     SAME(view.section(), std::size_t{1});
     SAME(*view.sections().current, std::size_t{1});
     OUGHT(view.lines().front().starts_with(said::sheet::sections::video() + " #1 · FFV1"));
-    SAME(view.count(), said::sheet::section(said::sheet::sections::video()) + " · " + said::sheet::parameters(12, "12"));
+    SAME(view.count(), said::sheet::section(said::sheet::sections::video()) + " · " + said::sheet::parameters(15, "15"));
     scene.press(Key{Code::tab, Mods{.shift = true}});
     Shown::settled(desk, scene);
     SAME(view.section(), std::size_t{0});

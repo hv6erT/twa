@@ -1495,7 +1495,10 @@
       "recording": "Nagranie",
       "release": "Wydanie",
       "release-group": "Grupa wydań",
-      "brainz-state": "MusicBrainz"
+      "brainz-state": "MusicBrainz",
+      "coding": "Kodowanie",
+      "scan": "Skanowanie",
+      "brands": "Marki"
     },
     "drawn": "{} (obraz)",
     "filter": "Filtr",
@@ -1635,7 +1638,9 @@
       "stereo": "stereo",
       "joint": "joint stereo",
       "dual": "dwa kanały",
-      "mono": "mono"
+      "mono": "mono",
+      "mid-side": "M/S",
+      "intensity": "intensywne"
     },
     "mpeg": {
       "crc": "CRC ramek",
@@ -1799,6 +1804,16 @@
       "same": "te same bajty",
       "sampling": "porównuję bajty…",
       "counted": "różne: {} · takie same: {}"
+    },
+    "references": {
+      "one": "{} klatka odniesienia",
+      "few": "{} klatki odniesienia",
+      "many": "{} klatek odniesienia"
+    },
+    "scans": {
+      "progressive": "progresywne",
+      "interlaced": "z przeplotem",
+      "mbaff": "MBAFF (ramki i pola)"
     }
   },
   "report": {
@@ -1875,7 +1890,14 @@
       "album-replay-gain-peak": "Szczyt albumu",
       "replay-gain": "Wzmocnienie",
       "replay-gain-peak": "Szczyt",
-      "catalog-number": "Numer katalogowy"
+      "catalog-number": "Numer katalogowy",
+      "format-settings": "Ustawienia formatu",
+      "cabac": "Ustawienia formatu, CABAC",
+      "reference-frames": "Ustawienia formatu, klatki odniesienia",
+      "mode": "Tryb",
+      "mode-extension": "Rozszerzenie trybu",
+      "scan-type": "Skanowanie",
+      "codec-id-compatible": "ID kodeka/zgodne"
     },
     "sections": {
       "general": "Ogólne",

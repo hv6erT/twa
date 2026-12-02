@@ -54,8 +54,14 @@ const std::vector<Named>& named_fields() {
         {"Format_Commercial_IfAny", "Commercial name", &names::commercial},
         {"Format_Version", "Format version", &names::format_version},
         {"Format_Profile", "Format profile", &names::format_profile},
+        {"Format_Settings", "Format settings", &names::format_settings, false},
+        {"Format_Settings_CABAC", "Format settings, CABAC", &names::cabac},
+        {"Format_Settings_RefFrames", "Format settings, Reference frames", &names::reference_frames},
+        {"Format_Settings_Mode", "Mode", &names::mode},
+        {"Format_Settings_ModeExtension", "Mode extension", &names::mode_extension},
         {"HDR_Format", "HDR format", &names::hdr_format},
         {"CodecID", "Codec ID", &names::codec_id},
+        {"CodecID_Compatible", "Codec ID/Compatible", &names::codec_id_compatible},
         {"CodecID_Info", "Codec ID/Info", &names::codec_id_info, false},
         {"FileSize", "File size", &names::file_size},
         {"Duration", "Duration", &names::duration},
@@ -75,6 +81,7 @@ const std::vector<Named>& named_fields() {
         {"ColorSpace", "Color space", &names::color_space},
         {"ChromaSubsampling", "Chroma subsampling", &names::chroma_subsampling},
         {"BitDepth", "Bit depth", &names::bit_depth},
+        {"ScanType", "Scan type", &names::scan_type},
         {"BitsPixel_Frame", "Bits/(Pixel*Frame)", &names::bits_pixel_frame, false},
         {"Compression_Mode", "Compression mode", &names::compression_mode},
         {"Video_Delay", "Delay relative to video", &names::delay},
@@ -489,6 +496,57 @@ void hdr_of(Filling& section, const tal::meta::Stream& one) {
     if (!base.empty() || hdr10) section.add("HDR_Format_Compatibility", {}, std::string{base} + (hdr10 ? " / HDR10" : ""), false);
 }
 
+// The duration of the stream `one`, when it has its own: in the JSON in seconds with nine places
+// for Matroska (`flagged`), whose tags give it in nanoseconds, else with three.
+void lasting_of(Filling& section, const tal::meta::Stream& one, bool flagged) {
+    if (one.duration) section.add("Duration", time_reported(*one.duration), flagged ? fixed(static_cast<double>(one.duration->count()) / 1000.0, 9) : seconds_of(*one.duration));
+}
+
+// The settings of a picture of H.264 as MediaInfo writes them: "CABAC / 4 Ref Frames" in the text,
+// and each apart, CABAC "Yes" or "No" and the frames of reference.
+void settings_of(Filling& section, const tal::meta::Stream& one) {
+    if (!one.cabac && !one.references) return;
+
+    std::string said = one.cabac == true ? "CABAC" : "";
+
+    if (one.references) said += (said.empty() ? "" : " / ") + std::to_string(*one.references) + " Ref Frames";
+
+    section.add("Format_Settings", said, {});
+
+    if (one.cabac) section.add("Format_Settings_CABAC", *one.cabac ? "Yes" : "No");
+
+    if (one.references) section.add("Format_Settings_RefFrames", std::to_string(*one.references) + (*one.references == 1 ? " frame" : " frames"), std::to_string(*one.references));
+}
+
+// The scan of a picture by MediaInfo's name: Progressive, Interlaced, MBAFF; none unknown.
+std::string scan_named(const tal::meta::Stream& one) {
+    if (!one.scan) return {};
+
+    switch (*one.scan) {
+        case tal::meta::Scan::progressive: return "Progressive";
+        case tal::meta::Scan::interlaced: return "Interlaced";
+        case tal::meta::Scan::mbaff: return "MBAFF";
+    }
+
+    return {};
+}
+
+// The brands of an MP4, the major one first, as MediaInfo writes them: the profile of the major
+// one (Base Media of isom and its kin, Version 2 of mp42), the codec "isom (isom/iso2/avc1/mp41)"
+// with the compatible ones; in the JSON the major one and the compatible ones apart.
+void brands_of(Filling& section, const std::vector<std::string>& brands) {
+    const std::string& major = brands.front();
+    std::string compatible;
+
+    for (std::size_t at = 1; at < brands.size(); ++at) compatible += (compatible.empty() ? "" : "/") + brands[at];
+
+    if (major == "isom" || (major.size() == 4 && major.starts_with("iso") && major[3] >= '2' && major[3] <= '9')) section.add("Format_Profile", "Base Media");
+    else if (major == "mp42") section.add("Format_Profile", "Base Media / Version 2");
+
+    section.add("CodecID", major + (compatible.empty() ? std::string{} : " (" + compatible + ")"), major);
+    section.add("CodecID_Compatible", {}, compatible, false);
+}
+
 // The section of the video stream `one` of a file of `whole` bytes (`flagged` for Matroska).
 ReportSection video_of(const tal::meta::Stream& one, std::uint64_t whole, bool flagged) {
     Filling section{"Video"};
@@ -513,14 +571,17 @@ ReportSection video_of(const tal::meta::Stream& one, std::uint64_t whole, bool f
         if (tier != std::string::npos) section.add("Format_Tier", {}, one.profile.substr(tier + 1), false);
     }
 
+    settings_of(section, one);
     hdr_of(section, one);
+    lasting_of(section, one, flagged);
+    section.add("ScanType", scan_named(one));
 
     const std::optional<tal::meta::Colour>& colour = one.colour;
 
     section.add("CodecID", one.codec_id);
     section.add("CodecID_Info", codec_id_info(one.codec_id), {});
 
-    if (one.bitrate) section.add("BitRate", bitrate_reported(*one.bitrate), std::to_string(*one.bitrate));
+    if (one.bitrate) section.add("BitRate", bitrate_reported(*one.bitrate, false), std::to_string(*one.bitrate));
 
     if (one.width) section.add("Width", grouped(*one.width) + " pixels", std::to_string(*one.width));
 
@@ -599,9 +660,10 @@ void gains_of(Filling& section, const tal::meta::Description& one, std::string_v
     if (const std::optional<double> held = number(peak_tag)) section.add(peak, fixed(*held, 6));
 }
 
-// The section of the audio stream `one` of a file of `whole` bytes; `sound` the file when the
-// stream is its only one, which then lasts as the file does and has the gain of its tags
-// (`flagged` for Matroska, `video` when the file has video too).
+// The section of the audio stream `one` of a file of `whole` bytes, which lasts as it says
+// (`lasting_of`); `sound` the file when the stream is its only one, which else lasts as the file
+// does, and has the gain of its tags (`flagged` for Matroska, `video` when the file has video too).
+// MPEG audio in joint stereo says the extension of its mode.
 ReportSection audio_of(const tal::meta::Stream& one, std::uint64_t whole, const tal::meta::Description* sound, bool flagged, bool video) {
     Filling section{"Audio"};
     auto [format, info] = format_of_codec(one.codec);
@@ -625,19 +687,29 @@ ReportSection audio_of(const tal::meta::Stream& one, std::uint64_t whole, const 
 
         section.add("Format_Version", "Version " + version, version);
         section.add("Format_Profile", "Layer " + std::to_string(mpeg.layer));
+
+        if (mpeg.mode == tal::meta::Mpeg::Mode::joint) {
+            constexpr std::array<std::string_view, 4> extensions{"", "Intensity Stereo", "MS Stereo", "Intensity Stereo + MS Stereo"};
+            const std::string extension{extensions[(mpeg.mid_side ? 2u : 0u) | (mpeg.intensity ? 1u : 0u)]};
+
+            section.add("Format_Settings", "Joint stereo" + (extension.empty() ? std::string{} : " / " + extension), {});
+            section.add("Format_Settings_Mode", {}, "Joint stereo", false);
+            section.add("Format_Settings_ModeExtension", {}, extension, false);
+        }
     }
 
     section.add("CodecID", codec_id_of(one));
 
-    if (sound != nullptr && sound->properties.duration) section.add("Duration", time_reported(*sound->properties.duration), seconds_of(*sound->properties.duration));
+    if (one.duration) lasting_of(section, one, flagged);
+    else if (sound != nullptr && sound->properties.duration) section.add("Duration", time_reported(*sound->properties.duration), seconds_of(*sound->properties.duration));
 
     if (sound != nullptr) gains_of(section, *sound, "REPLAYGAIN_TRACK_GAIN", "REPLAYGAIN_TRACK_PEAK", "ReplayGain_Gain", "ReplayGain_Peak");
 
     if (one.bitrate_mode) section.add("BitRate_Mode", *one.bitrate_mode == tal::meta::BitrateMode::constant ? "Constant" : "Variable", *one.bitrate_mode == tal::meta::BitrateMode::constant ? "CBR" : "VBR");
 
-    if (one.bitrate) section.add("BitRate", bitrate_reported(*one.bitrate), std::to_string(*one.bitrate));
+    if (one.bitrate) section.add("BitRate", bitrate_reported(*one.bitrate, true), std::to_string(*one.bitrate));
 
-    if (one.peak_bitrate) section.add("BitRate_Maximum", bitrate_reported(*one.peak_bitrate), std::to_string(*one.peak_bitrate));
+    if (one.peak_bitrate) section.add("BitRate_Maximum", bitrate_reported(*one.peak_bitrate, true), std::to_string(*one.peak_bitrate));
 
     if (one.channels) section.add("Channels", std::to_string(*one.channels) + (*one.channels == 1 ? " channel" : " channels"), std::to_string(*one.channels));
 
@@ -672,7 +744,8 @@ ReportSection audio_of(const tal::meta::Stream& one, std::uint64_t whole, const 
     return section.done();
 }
 
-// The section of the subtitles `one` (`flagged` for Matroska).
+// The section of the subtitles `one` (`flagged` for Matroska): with its duration and its encoder
+// when the container gives them.
 ReportSection text_of(const tal::meta::Stream& one, bool flagged) {
     Filling section{"Text"};
 
@@ -680,8 +753,11 @@ ReportSection text_of(const tal::meta::Stream& one, bool flagged) {
     section.add("Format", format_of_codec(one.codec).first);
     section.add("CodecID", one.codec_id);
     section.add("CodecID_Info", codec_id_info(one.codec_id), {});
+    lasting_of(section, one, flagged);
 
     if (one.frames) section.add("ElementCount", std::to_string(*one.frames));
+
+    section.add("Encoded_Library", one.encoder);
 
     return section.done();
 }
@@ -764,16 +840,16 @@ std::string time_reported(std::chrono::milliseconds length) {
 }
 
 // `bits` a second as MediaInfo writes a bitrate: under 10 kb/s in b/s; under 100 kb/s with a place;
-// under 1 000 kb/s whole, or with a place when that place is all there is ("352.8 kb/s"); under
-// 10 Mb/s whole in kb/s; above, in Mb/s with a place under 100.
-std::string bitrate_reported(std::uint64_t bits) {
+// under 1 000 kb/s whole, or of a `sound` with a place when that place is all there is ("352.8
+// kb/s"); under 10 Mb/s whole in kb/s; above, in Mb/s with a place under 100.
+std::string bitrate_reported(std::uint64_t bits, bool sound) {
     if (bits < 10'000) return grouped(bits) + " b/s";
 
     const double kilo = static_cast<double>(bits) / 1000.0;
 
     if (bits < 100'000) return fixed(kilo, 1) + " kb/s";
 
-    if (bits < 1'000'000) return bits % 100 == 0 && bits % 1000 != 0 ? fixed(kilo, 1) + " kb/s" : grouped(static_cast<std::uint64_t>(std::llround(kilo))) + " kb/s";
+    if (bits < 1'000'000) return sound && bits % 100 == 0 && bits % 1000 != 0 ? fixed(kilo, 1) + " kb/s" : grouped(static_cast<std::uint64_t>(std::llround(kilo))) + " kb/s";
 
     if (bits < 10'000'000) return grouped(static_cast<std::uint64_t>(std::llround(kilo))) + " kb/s";
 
@@ -865,6 +941,8 @@ Report report_of(const tal::fs::Entry& entry, const tal::meta::Description& one)
 
     if (container != nullptr && flagged && !container->version.empty()) general.add("Format_Version", "Version " + container->version, container->version);
 
+    if (container != nullptr && container->format == "MPEG-4" && !container->brands.empty()) brands_of(general, container->brands);
+
     general.add("FileSize", bytes_reported(entry.size), std::to_string(entry.size));
 
     if (one.properties.duration) {
@@ -879,9 +957,9 @@ Report report_of(const tal::fs::Entry& entry, const tal::meta::Description& one)
         }
 
         if (length.count() > 0) {
-            const std::uint64_t overall = entry.size * 8000 / static_cast<std::uint64_t>(length.count());
+            const std::uint64_t overall = (entry.size * 8000 + static_cast<std::uint64_t>(length.count()) / 2) / static_cast<std::uint64_t>(length.count());
 
-            general.add("OverallBitRate", bitrate_reported(overall), std::to_string(overall));
+            general.add("OverallBitRate", bitrate_reported(overall, false), std::to_string(overall));
         }
     }
 

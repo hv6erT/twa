@@ -313,10 +313,13 @@ if(TWA_TESTS)
   tal_embedded(twa-test twa::sounds "${TWA_TAL}/tal/test/sounds/stereo.flac" "${TWA_TAL}/tal/test/sounds/tone.flac" "${TWA_TAL}/tal/test/sounds/vbr.mp3")
   # Media that ffmpeg made (the Dolby Vision configuration put in by hand), and what MediaInfo 24.01
   # says of them, for the full report.
-  tal_embedded(twa-test twa::media test/media/matroska.mkv test/media/mpeg4.mp4 test/media/jpeg.jpg test/media/flac.flac test/media/mpeg_audio.mp3 test/media/dolby_vision.mp4)
+  tal_embedded(twa-test twa::media test/media/matroska.mkv test/media/mpeg4.mp4 test/media/jpeg.jpg test/media/flac.flac test/media/mpeg_audio.mp3 test/media/dolby_vision.mp4
+               test/media/hdr10.mkv test/media/mbaff.mp4 test/media/baseline.mkv)
   tal_embedded(twa-test twa::mediainfo test/mediainfo/matroska_text.txt test/mediainfo/matroska_json.json test/mediainfo/mpeg4_text.txt test/mediainfo/mpeg4_json.json
                test/mediainfo/jpeg_text.txt test/mediainfo/jpeg_json.json test/mediainfo/flac_text.txt test/mediainfo/flac_json.json test/mediainfo/mpeg_audio_text.txt
-               test/mediainfo/mpeg_audio_json.json test/mediainfo/dolby_vision_text.txt test/mediainfo/dolby_vision_json.json)
+               test/mediainfo/mpeg_audio_json.json test/mediainfo/dolby_vision_text.txt test/mediainfo/dolby_vision_json.json
+               test/mediainfo/hdr10_text.txt test/mediainfo/hdr10_json.json test/mediainfo/mbaff_text.txt test/mediainfo/mbaff_json.json test/mediainfo/baseline_text.txt
+               test/mediainfo/baseline_json.json)
 endif()
 
 # The fuzzer of the reading of a layout (fuzz/arrangement.cpp), with libFuzzer.

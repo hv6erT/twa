@@ -13,6 +13,7 @@
 
 #include "tal/bytes.hpp"
 #include "tal/json.hpp"
+#include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
 #include "inquiry.hpp"
@@ -101,8 +102,9 @@ std::string brainz_value(const Brainz& one, std::string_view key) {
 }
 
 // Whether `value` of the tag of `key` agrees with MusicBrainz for `one`: it is what MusicBrainz
-// says, byte for byte; an ISRC is any of its recording's (written in any of its forms); a disc left
-// empty agrees with a release of one disc. Where MusicBrainz says nothing, all agrees.
+// says, both in the normal form NFC (`tal::text::composed`), so that "é" written as e and its
+// accent is "é"; an ISRC is any of its recording's (written in any of its forms); a disc left empty
+// agrees with a release of one disc. Where MusicBrainz says nothing, all agrees.
 bool brainz_agrees(const Brainz& one, std::string_view key, std::string_view value) {
     const std::string said = brainz_value(one, key);
 
@@ -116,7 +118,7 @@ bool brainz_agrees(const Brainz& one, std::string_view key, std::string_view val
 
     if (key == "tags.disc" && value.empty()) return one.release->discs == 1;
 
-    return value == said;
+    return tal::text::composed(value) == tal::text::composed(said);
 }
 
 // The page of MusicBrainz of the `kind` ("recording", "release", "release-group", "artist")
