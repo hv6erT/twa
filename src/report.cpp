@@ -20,112 +20,109 @@
 #include "tal/text.hpp"
 
 #include "languagenames.hpp"
-#include "said.hpp"
 #include "soundtags.hpp"
 
-// The full report of what a file holds (W5a), in the form MediaInfo writes it: sections General,
-// Video, Audio, Text, Image and Menu, each field by the name MediaInfo gives it, its value written
-// as MediaInfo writes it, so that the text can stand where someone asks for "mediainfo". Only what
-// tal reads goes in: a field tal does not know is left out, not guessed. The same fields make the
-// JSON of `mediainfo --Output=JSON`, by its keys and with the values as it gives them, with twa
-// named as the library that made it.
+// The report of what a file holds (W5a), in the form MediaInfo writes it: sections General, Video,
+// Audio, Text, Image and Menu, each field by the name MediaInfo gives it, its value written as
+// MediaInfo writes it, so that the text can stand where someone asks for "mediainfo". Only what tal
+// reads goes in: a field tal does not know is left out, not guessed. The same fields make the JSON
+// of `mediainfo --Output=JSON`, by its keys and with the values as it gives them, with twa named as
+// the library that made it.
 namespace twa {
 
 namespace {
 
-// A field of a report: its key in the JSON of MediaInfo, its name in the text of MediaInfo, its
-// name in the language of twa; `json` false for a field that only the text has.
+// A field of a report: its key in the JSON of MediaInfo, its name in the text of MediaInfo; `json`
+// false for a field that only the text has.
 struct Named {
     std::string_view key;
     std::string_view name;
-    std::string (*own)();
     bool json = true;
 };
 
 // The fields a report knows, in the order MediaInfo writes them within a section.
 const std::vector<Named>& named_fields() {
-    namespace names = said::report::names;
     static const std::vector<Named> made{
-        {"UniqueID", "Unique ID", &names::unique_id},
-        {"ID", "ID", &names::id},
-        {"CompleteName", "Complete name", &names::complete_name, false},
-        {"Format", "Format", &names::format},
-        {"Format_Info", "Format/Info", &names::format_info, false},
-        {"Format_Commercial_IfAny", "Commercial name", &names::commercial},
-        {"Format_Version", "Format version", &names::format_version},
-        {"Format_Profile", "Format profile", &names::format_profile},
-        {"Format_Settings", "Format settings", &names::format_settings, false},
-        {"Format_Settings_CABAC", "Format settings, CABAC", &names::cabac},
-        {"Format_Settings_RefFrames", "Format settings, Reference frames", &names::reference_frames},
-        {"Format_Settings_Mode", "Mode", &names::mode},
-        {"Format_Settings_ModeExtension", "Mode extension", &names::mode_extension},
-        {"HDR_Format", "HDR format", &names::hdr_format},
-        {"CodecID", "Codec ID", &names::codec_id},
-        {"CodecID_Compatible", "Codec ID/Compatible", &names::codec_id_compatible},
-        {"CodecID_Info", "Codec ID/Info", &names::codec_id_info, false},
-        {"FileSize", "File size", &names::file_size},
-        {"Duration", "Duration", &names::duration},
-        {"OverallBitRate_Mode", "Overall bit rate mode", &names::overall_bit_rate_mode},
-        {"OverallBitRate", "Overall bit rate", &names::overall_bit_rate},
-        {"BitRate_Mode", "Bit rate mode", &names::bit_rate_mode},
-        {"BitRate", "Bit rate", &names::bit_rate},
-        {"BitRate_Maximum", "Maximum bit rate", &names::maximum_bit_rate},
-        {"Width", "Width", &names::width},
-        {"Height", "Height", &names::height},
-        {"DisplayAspectRatio", "Display aspect ratio", &names::display_aspect_ratio},
-        {"FrameRate_Mode", "Frame rate mode", &names::frame_rate_mode},
-        {"Channels", "Channel(s)", &names::channels},
-        {"ChannelLayout", "Channel layout", &names::channel_layout},
-        {"SamplingRate", "Sampling rate", &names::sampling_rate},
-        {"FrameRate", "Frame rate", &names::frame_rate},
-        {"ColorSpace", "Color space", &names::color_space},
-        {"ChromaSubsampling", "Chroma subsampling", &names::chroma_subsampling},
-        {"BitDepth", "Bit depth", &names::bit_depth},
-        {"ScanType", "Scan type", &names::scan_type},
-        {"BitsPixel_Frame", "Bits/(Pixel*Frame)", &names::bits_pixel_frame, false},
-        {"Compression_Mode", "Compression mode", &names::compression_mode},
-        {"Video_Delay", "Delay relative to video", &names::delay},
-        {"ReplayGain_Gain", "Replay gain", &names::replay_gain},
-        {"ReplayGain_Peak", "Replay gain peak", &names::replay_gain_peak},
-        {"ElementCount", "Count of elements", &names::element_count},
-        {"StreamSize", "Stream size", &names::stream_size},
-        {"Movie", "Movie name", &names::movie},
-        {"Album_ReplayGain_Gain", "Album replay gain", &names::album_replay_gain},
-        {"Album_ReplayGain_Peak", "Album replay gain peak", &names::album_replay_gain_peak},
-        {"Album", "Album", &names::album},
-        {"Album_Performer", "Album/Performer", &names::album_performer},
-        {"Part", "Part", &names::part},
-        {"Part_Position", "Part/Position", &names::part_position},
-        {"Part_Position_Total", "Part/Total", &names::part_total},
-        {"Track", "Track name", &names::track},
-        {"Track_Position", "Track name/Position", &names::track_position},
-        {"Track_Position_Total", "Track name/Total", &names::track_total},
-        {"Performer", "Performer", &names::performer},
-        {"Composer", "Composer", &names::composer},
-        {"Label", "Label", &names::label},
-        {"Genre", "Genre", &names::genre},
-        {"Recorded_Date", "Recorded date", &names::recorded_date},
-        {"Encoded_Date", "Encoded date", &names::encoded_date},
-        {"Title", "Title", &names::title},
-        {"Encoded_Application", "Writing application", &names::writing_application},
-        {"Encoded_Library", "Writing library", &names::writing_library},
-        {"Encoded_Library_Settings", "Encoding settings", &names::encoding_settings},
-        {"Language", "Language", &names::language},
-        {"Default", "Default", &names::by_default},
-        {"Forced", "Forced", &names::forced},
-        {"colour_range", "Color range", &names::color_range},
-        {"colour_primaries", "Color primaries", &names::color_primaries},
-        {"transfer_characteristics", "Transfer characteristics", &names::transfer},
-        {"matrix_coefficients", "Matrix coefficients", &names::matrix},
-        {"MasteringDisplay_ColorPrimaries", "Mastering display color primaries", &names::mastering_primaries},
-        {"MasteringDisplay_Luminance", "Mastering display luminance", &names::mastering_luminance},
-        {"MaxCLL", "Maximum Content Light Level", &names::max_cll},
-        {"MaxFALL", "Maximum Frame-Average Light Level", &names::max_fall},
-        {"Cover", "Cover", &names::cover},
-        {"Attachments", "Attachments", &names::attachments},
-        {"ISRC", "ISRC", &names::isrc},
-        {"extra.CATALOGNUMBER", "CATALOGNUMBER", &names::catalog_number},
-        {"extra.MD5_Unencoded", "MD5 of the unencoded content", &names::md5},
+        {"UniqueID", "Unique ID"},
+        {"ID", "ID"},
+        {"CompleteName", "Complete name", false},
+        {"Format", "Format"},
+        {"Format_Info", "Format/Info", false},
+        {"Format_Commercial_IfAny", "Commercial name"},
+        {"Format_Version", "Format version"},
+        {"Format_Profile", "Format profile"},
+        {"Format_Settings", "Format settings", false},
+        {"Format_Settings_CABAC", "Format settings, CABAC"},
+        {"Format_Settings_RefFrames", "Format settings, Reference frames"},
+        {"Format_Settings_Mode", "Mode"},
+        {"Format_Settings_ModeExtension", "Mode extension"},
+        {"HDR_Format", "HDR format"},
+        {"CodecID", "Codec ID"},
+        {"CodecID_Compatible", "Codec ID/Compatible"},
+        {"CodecID_Info", "Codec ID/Info", false},
+        {"FileSize", "File size"},
+        {"Duration", "Duration"},
+        {"OverallBitRate_Mode", "Overall bit rate mode"},
+        {"OverallBitRate", "Overall bit rate"},
+        {"BitRate_Mode", "Bit rate mode"},
+        {"BitRate", "Bit rate"},
+        {"BitRate_Maximum", "Maximum bit rate"},
+        {"Width", "Width"},
+        {"Height", "Height"},
+        {"DisplayAspectRatio", "Display aspect ratio"},
+        {"FrameRate_Mode", "Frame rate mode"},
+        {"Channels", "Channel(s)"},
+        {"ChannelLayout", "Channel layout"},
+        {"SamplingRate", "Sampling rate"},
+        {"FrameRate", "Frame rate"},
+        {"ColorSpace", "Color space"},
+        {"ChromaSubsampling", "Chroma subsampling"},
+        {"BitDepth", "Bit depth"},
+        {"ScanType", "Scan type"},
+        {"BitsPixel_Frame", "Bits/(Pixel*Frame)", false},
+        {"Compression_Mode", "Compression mode"},
+        {"Video_Delay", "Delay relative to video"},
+        {"ReplayGain_Gain", "Replay gain"},
+        {"ReplayGain_Peak", "Replay gain peak"},
+        {"ElementCount", "Count of elements"},
+        {"StreamSize", "Stream size"},
+        {"Movie", "Movie name"},
+        {"Album_ReplayGain_Gain", "Album replay gain"},
+        {"Album_ReplayGain_Peak", "Album replay gain peak"},
+        {"Album", "Album"},
+        {"Album_Performer", "Album/Performer"},
+        {"Part", "Part"},
+        {"Part_Position", "Part/Position"},
+        {"Part_Position_Total", "Part/Total"},
+        {"Track", "Track name"},
+        {"Track_Position", "Track name/Position"},
+        {"Track_Position_Total", "Track name/Total"},
+        {"Performer", "Performer"},
+        {"Composer", "Composer"},
+        {"Label", "Label"},
+        {"Genre", "Genre"},
+        {"Recorded_Date", "Recorded date"},
+        {"Encoded_Date", "Encoded date"},
+        {"Title", "Title"},
+        {"Encoded_Application", "Writing application"},
+        {"Encoded_Library", "Writing library"},
+        {"Encoded_Library_Settings", "Encoding settings"},
+        {"Language", "Language"},
+        {"Default", "Default"},
+        {"Forced", "Forced"},
+        {"colour_range", "Color range"},
+        {"colour_primaries", "Color primaries"},
+        {"transfer_characteristics", "Transfer characteristics"},
+        {"matrix_coefficients", "Matrix coefficients"},
+        {"MasteringDisplay_ColorPrimaries", "Mastering display color primaries"},
+        {"MasteringDisplay_Luminance", "Mastering display luminance"},
+        {"MaxCLL", "Maximum Content Light Level"},
+        {"MaxFALL", "Maximum Frame-Average Light Level"},
+        {"Cover", "Cover"},
+        {"Attachments", "Attachments"},
+        {"ISRC", "ISRC"},
+        {"extra.CATALOGNUMBER", "CATALOGNUMBER"},
+        {"extra.MD5_Unencoded", "MD5 of the unencoded content"},
     };
 
     return made;
@@ -1065,9 +1062,8 @@ Report report_of(const tal::fs::Entry& entry, const tal::meta::Description& one)
     return made;
 }
 
-// The name of the field of `key`: MediaInfo's, or (`own`) in the language of twa; a chapter by
-// its moment ("00:00:00.000").
-std::string field_name(std::string_view key, bool own) {
+// The name of the field of `key` as MediaInfo gives it; a chapter by its moment ("00:00:00.000").
+std::string field_name(std::string_view key) {
     if (key.starts_with("extra._")) {
         std::string moment{key.substr(7)};
 
@@ -1082,27 +1078,12 @@ std::string field_name(std::string_view key, bool own) {
 
     const Named* found = named(key);
 
-    if (found == nullptr) return std::string{key};
-
-    return own ? found->own() : std::string{found->name};
+    return found == nullptr ? std::string{key} : std::string{found->name};
 }
 
 // The heading of `one`: its kind, with its number among those of its kind when there are several
-// ("Audio #2"); in the language of twa when `own`.
-std::string section_title(const ReportSection& one, bool own) {
-    std::string kind = one.kind;
-
-    if (own) {
-        if (one.kind == "General") kind = said::report::sections::general();
-        else if (one.kind == "Video") kind = said::report::sections::video();
-        else if (one.kind == "Audio") kind = said::report::sections::audio();
-        else if (one.kind == "Text") kind = said::report::sections::text();
-        else if (one.kind == "Image") kind = said::report::sections::image();
-        else if (one.kind == "Menu") kind = said::report::sections::menu();
-    }
-
-    return one.order > 0 ? kind + " #" + std::to_string(one.order) : kind;
-}
+// ("Audio #2").
+std::string section_title(const ReportSection& one) { return one.order > 0 ? one.kind + " #" + std::to_string(one.order) : one.kind; }
 
 // A line of the text: `name` padded to 41 columns, then ": " and `value`.
 std::string report_line(std::string_view name, std::string_view value) {
@@ -1115,9 +1096,9 @@ std::string report_line(std::string_view name, std::string_view value) {
 }
 
 // The text of `reports` a line each, as MediaInfo writes them one after another: each section its
-// heading, its fields and an empty line, and one more after each report; the names MediaInfo's,
-// or (`own`) those of twa. A field only the JSON has is not there.
-std::vector<ReportLine> report_lines(const std::vector<Report>& reports, bool own) {
+// heading, its fields and an empty line, and one more after each report. A field only the JSON has
+// is not there.
+std::vector<ReportLine> report_lines(const std::vector<Report>& reports) {
     std::vector<ReportLine> made;
 
     for (std::size_t report = 0; report < reports.size(); ++report) {
@@ -1128,10 +1109,10 @@ std::vector<ReportLine> report_lines(const std::vector<Report>& reports, bool ow
 
             if (section > 0) made.push_back(ReportLine{{}, false, report, section});
 
-            made.push_back(ReportLine{section_title(one, own), true, report, section});
+            made.push_back(ReportLine{section_title(one), true, report, section});
 
             for (const ReportField& field : one.fields)
-                if (!field.text.empty()) made.push_back(ReportLine{report_line(field_name(field.key, own), field.text), false, report, section});
+                if (!field.text.empty()) made.push_back(ReportLine{report_line(field_name(field.key), field.text), false, report, section});
         }
     }
 
@@ -1190,6 +1171,27 @@ std::string report_json(const std::vector<Report>& reports) {
     for (tal::json::Value& one : made) all.push(std::move(one));
 
     return tal::json::written(all, true);
+}
+
+// The text of `reports` as `report_lines` gives it, a line under another.
+std::string report_text(const std::vector<Report>& reports) {
+    std::string made;
+
+    for (const ReportLine& line : report_lines(reports)) made += line.text + "\n";
+
+    return made;
+}
+
+// Where the report of `entries` is saved: beside the entry, its name with .txt (or, `json`, .json)
+// after it; of several, mediainfo.txt (.json) in the folder of the first; nowhere for none.
+tal::Path report_destination(const std::vector<tal::fs::Entry>& entries, bool json) {
+    if (entries.empty()) return {};
+
+    const std::string extension = json ? ".json" : ".txt";
+
+    if (entries.size() == 1) return entries.front().where.parent() / (std::string{entries.front().where.name()} + extension);
+
+    return entries.front().where.parent() / ("mediainfo" + extension);
 }
 
 }

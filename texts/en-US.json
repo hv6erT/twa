@@ -75,7 +75,7 @@
     "keys": "Keyboard shortcuts",
     "properties-check": "Properties: check (reads the files whole)",
     "properties-musicbrainz": "Properties: take what MusicBrainz says",
-    "properties-report": "Properties: full report (MediaInfo, JSON)",
+    "properties-report": "Properties: MediaInfo (copy, save)",
     "properties-differing": "Properties: only what differs",
     "properties-compare": "Properties: comparison ⇄ both at once (two files)"
   },
@@ -1361,7 +1361,6 @@
   },
   "sheet": {
     "title": "Properties",
-    "reading": "Reading…",
     "nothing": "Nothing fits the filter. Esc clears it.",
     "shown": "showing {} of {}",
     "seconds": "{} s",
@@ -1472,7 +1471,6 @@
     "filter-hint": "name or value: hdr, pl, 5.1…",
     "folded": "Folded, no hits: {}",
     "folded-group": "{} (0 of {})",
-    "keys": "↑↓ row · Tab sections · Enter/F2 changes · Space picks · Ctrl+C copies the rows picked or in sight · Ctrl+S saves · Esc discards changes, clears the filter, goes back to the list",
     "light": "{} / {} cd/m²",
     "luminance": "{}–{} cd/m²",
     "matrix": "matrix {}",
@@ -1532,7 +1530,7 @@
     "bars": {
       "editing": "✎ editing: {} · Enter takes it, Esc goes back · Tab: the next field",
       "wrong": "✗ {} · Enter changes nothing, Esc goes back",
-      "saving": "⠹ saving…",
+      "saving": "saving…",
       "failed": "✗ the save stopped: {}",
       "saved": {
         "one": "✓ saved {} change · Ctrl+Z takes it all back",
@@ -1606,7 +1604,7 @@
     },
     "gapless": "delay {} · padding {} samples",
     "check": {
-      "counting": "counting… {}%",
+      "counting": "{}%",
       "press": "Alt+Y checks (reads the whole file)",
       "when": "checked {}",
       "whole": {
@@ -1640,8 +1638,7 @@
       },
       "brainz-unmatched": "✗ MusicBrainz: the recording is not on the release",
       "brainz-missing": "✗ MusicBrainz: no such release",
-      "brainz-offline": "MusicBrainz: unreachable",
-      "brainz-asking": "MusicBrainz: asking…"
+      "brainz-offline": "MusicBrainz: unreachable"
     },
     "many-checks": {
       "sound": {
@@ -1695,7 +1692,6 @@
       "first": "first released {}",
       "unmatched": "not on this release",
       "off": "turned off in the options",
-      "asking": "asking…",
       "missing": "MusicBrainz knows no such release",
       "offline": "unreachable · Ctrl+R asks again"
     },
@@ -1718,7 +1714,6 @@
       },
       "said": "MusicBrainz: {}"
     },
-    "report": "≡ Full report… (Ctrl+E)",
     "compare": {
       "title": "Comparison",
       "line": "A · {} · B · {}",
@@ -1744,7 +1739,6 @@
       "even": "even · both stay",
       "version": "another version (length) · both stay",
       "same": "the same bytes",
-      "sampling": "comparing the bytes…",
       "counted": "differing: {} · the same: {}"
     },
     "references": {
@@ -1755,114 +1749,43 @@
       "progressive": "progressive",
       "interlaced": "interlaced",
       "mbaff": "MBAFF (frames and fields)"
+    },
+    "acts": {
+      "check": "✓ Check",
+      "check-key": "Alt+Y",
+      "mediainfo": "⧉ MediaInfo",
+      "mediainfo-key": "Ctrl+E",
+      "brainz": "♫ MusicBrainz",
+      "brainz-key": "Ctrl+B",
+      "both": "⇄ Both at once",
+      "compared": "⇄ Comparison",
+      "both-key": "Ctrl+D"
     }
   },
   "report": {
-    "names": {
-      "unique-id": "Unique ID",
-      "id": "ID",
-      "complete-name": "Complete name",
-      "format": "Format",
-      "format-info": "Format/Info",
-      "commercial": "Commercial name",
-      "format-version": "Format version",
-      "format-profile": "Format profile",
-      "hdr-format": "HDR format",
-      "codec-id": "Codec ID",
-      "codec-id-info": "Codec ID/Info",
-      "file-size": "File size",
-      "duration": "Duration",
-      "overall-bit-rate-mode": "Overall bit rate mode",
-      "overall-bit-rate": "Overall bit rate",
-      "bit-rate-mode": "Bit rate mode",
-      "bit-rate": "Bit rate",
-      "maximum-bit-rate": "Maximum bit rate",
-      "width": "Width",
-      "height": "Height",
-      "display-aspect-ratio": "Display aspect ratio",
-      "frame-rate-mode": "Frame rate mode",
-      "channels": "Channel(s)",
-      "channel-layout": "Channel layout",
-      "sampling-rate": "Sampling rate",
-      "frame-rate": "Frame rate",
-      "color-space": "Color space",
-      "chroma-subsampling": "Chroma subsampling",
-      "bit-depth": "Bit depth",
-      "bits-pixel-frame": "Bits/(Pixel*Frame)",
-      "compression-mode": "Compression mode",
-      "delay": "Delay relative to video",
-      "element-count": "Count of elements",
-      "stream-size": "Stream size",
-      "movie": "Movie name",
-      "album": "Album",
-      "album-performer": "Album/Performer",
-      "part": "Part",
-      "part-position": "Part/Position",
-      "part-total": "Part/Total",
-      "track": "Track name",
-      "track-position": "Track name/Position",
-      "track-total": "Track name/Total",
-      "performer": "Performer",
-      "composer": "Composer",
-      "label": "Label",
-      "genre": "Genre",
-      "recorded-date": "Recorded date",
-      "encoded-date": "Encoded date",
-      "title": "Title",
-      "writing-application": "Writing application",
-      "writing-library": "Writing library",
-      "encoding-settings": "Encoding settings",
-      "language": "Language",
-      "by-default": "Default",
-      "forced": "Forced",
-      "color-range": "Color range",
-      "color-primaries": "Color primaries",
-      "transfer": "Transfer characteristics",
-      "matrix": "Matrix coefficients",
-      "mastering-primaries": "Mastering display color primaries",
-      "mastering-luminance": "Mastering display luminance",
-      "max-cll": "Maximum Content Light Level",
-      "max-fall": "Maximum Frame-Average Light Level",
-      "cover": "Cover",
-      "attachments": "Attachments",
-      "isrc": "ISRC",
-      "md5": "MD5 of the unencoded content",
-      "album-replay-gain": "Album replay gain",
-      "album-replay-gain-peak": "Album replay gain peak",
-      "replay-gain": "Replay gain",
-      "replay-gain-peak": "Replay gain peak",
-      "catalog-number": "CATALOGNUMBER",
-      "format-settings": "Format settings",
-      "cabac": "Format settings, CABAC",
-      "reference-frames": "Format settings, Reference frames",
-      "mode": "Mode",
-      "mode-extension": "Mode extension",
-      "scan-type": "Scan type",
-      "codec-id-compatible": "Codec ID/Compatible"
-    },
-    "sections": {
-      "general": "General",
-      "video": "Video",
-      "audio": "Audio",
-      "text": "Text",
-      "image": "Image",
-      "menu": "Menu"
-    },
-    "title": "Full report · {}",
-    "title-many": "Full report · {} and others ({})",
-    "form-text": "Form: text (Tab)",
-    "form-json": "Form: JSON (Tab)",
-    "names-mediainfo": "Names: MediaInfo (Shift+Tab)",
-    "names-own": "Names: twa (Shift+Tab)",
-    "filter-hint": "filter: words of a line",
-    "hint": "Space picks · Ctrl+C copies the lines picked, or all · Ctrl+S saves beside the file · Ctrl+F filters · Esc goes back",
-    "copied": {
-      "one": "✓ copied: {} line",
-      "other": "✓ copied: {} lines"
-    },
+    "title": "MediaInfo",
+    "copied": "✓ MediaInfo is on the clipboard",
     "uncopied": "✗ the clipboard did not take it",
     "saved": "✓ saved: {}",
     "unsaved": "✗ not saved: {}",
-    "overwrite": "{} is there already · Ctrl+S again writes over it, Esc leaves it"
+    "overwrite": "{} is there already · save it again to replace it",
+    "choices": {
+      "copy-text": {
+        "text": "Copy the text",
+        "key": "C"
+      },
+      "copy-json": {
+        "text": "Copy the JSON",
+        "key": "J"
+      },
+      "save-text": {
+        "text": "Save the text beside the file",
+        "key": "S"
+      },
+      "save-json": {
+        "text": "Save the JSON beside the file",
+        "key": "O"
+      }
+    }
   }
 }

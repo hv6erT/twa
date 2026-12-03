@@ -76,7 +76,7 @@ std::vector<std::string> text_missing(const twa::Report& report, std::string_vie
     std::vector<std::string> made;
     std::string text;
 
-    for (const twa::ReportLine& line : twa::report_lines({report}, false)) text += line.text + "\n";
+    for (const twa::ReportLine& line : twa::report_lines({report})) text += line.text + "\n";
 
     const std::vector<Parsed> ours = parsed(text);
 
@@ -119,7 +119,7 @@ std::vector<std::string> text_differences(const twa::Report& report, std::string
     std::vector<std::string> made;
     std::string text;
 
-    for (const twa::ReportLine& line : twa::report_lines({report}, false)) text += line.text + "\n";
+    for (const twa::ReportLine& line : twa::report_lines({report})) text += line.text + "\n";
 
     const std::vector<Parsed> theirs = parsed(golden);
 
@@ -261,7 +261,7 @@ TRIAL("Report: the text of MediaInfo for MKV, MP4, JPEG, FLAC, MP3 and Dolby Vis
          (std::vector<std::string>{"General/Duration: 500 ms ≠ 548 ms", "General/Overall bit rate: 76.6 kb/s ≠ 64.5 kb/s", "Audio/Duration: 500 ms ≠ 549 ms",
                                    "Audio/Bit rate: 64.6 kb/s ≠ 64.0 kb/s", "Audio/Writing library: Lavc60.31 ≠ LAME3.100"}));
 
-    const std::vector<twa::ReportLine> sound = twa::report_lines({report_at("flac.flac", twa::media::flac)}, false);
+    const std::vector<twa::ReportLine> sound = twa::report_lines({report_at("flac.flac", twa::media::flac)});
     const std::string info = twa::report_line("Format/Info", "Free Lossless Audio Codec");
 
     SAME(std::count_if(sound.begin(), sound.end(), [&info](const twa::ReportLine& line) { return line.text == info; }), std::ptrdiff_t{2});
@@ -322,6 +322,22 @@ TRIAL("Report: the JSON of MediaInfo, key by key, where twa reads no better") {
     }
 }
 
+// The report saved beside its file: of one file, its name with .txt or .json after it; of several,
+// mediainfo.txt or mediainfo.json in the folder of the first; of none, nowhere.
+TRIAL("Report: where it is saved") {
+    tal::fs::Entry film;
+    tal::fs::Entry sound;
+
+    film.where = Path{"/f/a/film.mkv"};
+    sound.where = Path{"/f/b/n.flac"};
+
+    SAME(twa::report_destination({film}, false), Path{"/f/a/film.mkv.txt"});
+    SAME(twa::report_destination({film}, true), Path{"/f/a/film.mkv.json"});
+    SAME(twa::report_destination({film, sound}, false), Path{"/f/a/mediainfo.txt"});
+    SAME(twa::report_destination({sound, film}, true), Path{"/f/b/mediainfo.json"});
+    SAME(twa::report_destination({}, false), Path{});
+}
+
 // The numbers as MediaInfo writes them, each as MediaInfo 24.01 wrote it for a file of that size,
 // length, bitrate or sampling rate; the unique ID of a Matroska file in decimal.
 TRIAL("Report: sizes, lengths, bitrates and sampling rates as MediaInfo writes them") {
@@ -370,12 +386,12 @@ TRIAL("Report: sizes, lengths, bitrates and sampling rates as MediaInfo writes t
 }
 
 // Several reports one after another, an empty line between them and between sections; the names of
-// the fields and the sections in the language of twa; Audio numbered when there are two; the
+// the fields and the sections as MediaInfo gives them; Audio numbered when there are two; the
 // chapters as the Menu; JSON of several an array.
-TRIAL("Report: several files, the names of twa, numbered sections and the chapters") {
+TRIAL("Report: several files, numbered sections and the chapters") {
     const twa::Report film = report_at("matroska.mkv", twa::media::matroska);
     const twa::Report sound = report_at("flac.flac", twa::media::flac);
-    const std::vector<twa::ReportLine> lines = twa::report_lines({film, sound}, false);
+    const std::vector<twa::ReportLine> lines = twa::report_lines({film, sound});
     std::vector<std::string> headings;
 
     for (const twa::ReportLine& line : lines)
@@ -386,13 +402,9 @@ TRIAL("Report: several files, the names of twa, numbered sections and the chapte
     OUGHT(lines.front().heading && lines.back().report == 1);
     OUGHT(std::any_of(lines.begin(), lines.end(), [](const twa::ReportLine& line) { return line.report == 1 && line.section == 0 && line.text.empty(); }));
 
-    const auto own = twa::report_lines({film}, true);
-
-    SAME(own.front().text, twa::said::report::sections::general());
-    OUGHT(std::any_of(own.begin(), own.end(), [](const twa::ReportLine& line) { return line.text.starts_with(twa::said::report::names::channels()); }));
-    SAME(twa::field_name("Channels", false), std::string{"Channel(s)"});
-    SAME(twa::field_name("extra._00_00_00_500", true), std::string{"00:00:00.500"});
-    SAME(twa::section_title(film.sections[3], true), twa::said::report::sections::audio() + " #2");
+    SAME(twa::field_name("Channels"), std::string{"Channel(s)"});
+    SAME(twa::field_name("extra._00_00_00_500"), std::string{"00:00:00.500"});
+    SAME(twa::section_title(film.sections[3]), std::string{"Audio #2"});
 
     const tal::json::Value both = tal::json::parsed(twa::report_json({film, sound}));
 
@@ -440,7 +452,7 @@ TRIAL("Report: colours, HDR, the mastering display, times and languages as Media
     const twa::Report report = twa::report_of(entry, one);
     std::vector<std::string> texts;
 
-    for (const twa::ReportLine& line : twa::report_lines({report}, false)) texts.push_back(line.text);
+    for (const twa::ReportLine& line : twa::report_lines({report})) texts.push_back(line.text);
 
     for (const auto& [name, value] : std::vector<std::pair<std::string, std::string>>{{"HDR format", "SMPTE ST 2086, HDR10 compatible"},
                                                                                        {"Width", "3 840 pixels"},
@@ -474,7 +486,7 @@ TRIAL("Report: colours, HDR, the mastering display, times and languages as Media
     one.streams.front().colour = colour;
     texts.clear();
 
-    for (const twa::ReportLine& line : twa::report_lines({twa::report_of(entry, one)}, false)) texts.push_back(line.text);
+    for (const twa::ReportLine& line : twa::report_lines({twa::report_of(entry, one)})) texts.push_back(line.text);
 
     OUGHT(std::find(texts.begin(), texts.end(), twa::report_line("Mastering display color primaries", "R: x=0.690000 y=0.292000, G: x=0.170000 y=0.797000, B: x=0.131000 y=0.046000, White point: x=0.312700 y=0.329000")) != texts.end());
     OUGHT(std::find(texts.begin(), texts.end(), twa::report_line("Transfer characteristics", "HLG")) != texts.end());
@@ -489,7 +501,7 @@ TRIAL("Report: colours, HDR, the mastering display, times and languages as Media
     one.properties.duration = std::chrono::milliseconds{2000};
     texts.clear();
 
-    for (const twa::ReportLine& line : twa::report_lines({twa::report_of(entry, one)}, false)) texts.push_back(line.text);
+    for (const twa::ReportLine& line : twa::report_lines({twa::report_of(entry, one)})) texts.push_back(line.text);
 
     OUGHT(std::find(texts.begin(), texts.end(), twa::report_line("Mastering display color primaries", "DCI P3")) != texts.end());
     OUGHT(std::find(texts.begin(), texts.end(), twa::report_line("Duration", "2 s 0 ms")) != texts.end());
@@ -576,7 +588,7 @@ TRIAL("Report: ReplayGain and the catalog number from the tags") {
     const twa::Report report = twa::report_of(entry, one);
     std::vector<std::string> texts;
 
-    for (const twa::ReportLine& line : twa::report_lines({report}, false)) texts.push_back(line.text);
+    for (const twa::ReportLine& line : twa::report_lines({report})) texts.push_back(line.text);
 
     for (const std::string& line : {twa::report_line("Album replay gain", "-6.50 dB"), twa::report_line("Album replay gain peak", "1.000000"),
                                     twa::report_line("Replay gain peak", "0.988525"), twa::report_line("CATALOGNUMBER", "447 096-2")})

@@ -12,13 +12,16 @@
 #include "tal/action.hpp"
 #include "tal/bytes.hpp"
 #include "tal/controls.hpp"
+#include "tal/document.hpp"
 #include "tal/event.hpp"
 #include "tal/fs.hpp"
+#include "tal/geometry.hpp"
 #include "tal/image.hpp"
 #include "tal/json.hpp"
 #include "tal/key.hpp"
 #include "tal/layout.hpp"
 #include "tal/meta.hpp"
+#include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/task.hpp"
 #include "tal/views.hpp"
@@ -87,9 +90,10 @@ struct ChecksAsked : tal::Event {
 };
 
 struct ReportAsked : tal::Event {
-    explicit ReportAsked(PropertiesCard& from) : card(from) {}
+    ReportAsked(PropertiesCard& from, std::optional<tal::Spot> spot) : card(from), at(spot) {}
 
     PropertiesCard& card;
+    std::optional<tal::Spot> at;
 };
 
 struct SideShowAsked : tal::Event {
@@ -239,6 +243,8 @@ public:
 
     void checking(std::optional<int> percent);
 
+    [[nodiscard]] const std::optional<int>& checking() const { return checking_; }
+
     [[nodiscard]] const std::vector<std::optional<Checked>>& checks() const { return checked_; }
 
     [[nodiscard]] const std::string& compared() const { return compared_; }
@@ -253,13 +259,25 @@ public:
 
     [[nodiscard]] const std::vector<Brainz>& brainz() const { return brainz_; }
 
+    [[nodiscard]] std::vector<Change> brainz_changes(const std::string& key) const;
+
     [[nodiscard]] bool brainz_taken(const std::string& key);
 
     void refresh();
 
-    void report();
+    void report(std::optional<tal::Spot> at = std::nullopt);
+
+    void reported_as(std::string said, bool good, std::optional<tal::Path> asking = std::nullopt);
+
+    [[nodiscard]] const std::string& reported() const { return reported_; }
+
+    [[nodiscard]] bool reported_good() const { return reported_good_; }
+
+    [[nodiscard]] bool overwrites(const tal::Path& where) const { return overwriting_ && overwriting_->same(where); }
 
     [[nodiscard]] bool comparing() const;
+
+    [[nodiscard]] bool comparable() const;
 
     [[nodiscard]] bool toggle_comparison();
 
@@ -287,7 +305,7 @@ private:
 
     [[nodiscard]] tal::Task<void> itemized(tal::fs::Entry entry, std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> sampled(std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> sampled(tal::Path one, tal::Path other, std::uint64_t generation);
 
     [[nodiscard]] std::string row_said(const SheetRow& row) const;
 
@@ -335,6 +353,9 @@ private:
     std::size_t side_ = 0;
     std::optional<bool> same_bytes_;
     bool passing_ = false;
+    std::string reported_;
+    bool reported_good_ = true;
+    std::optional<tal::Path> overwriting_;
     tal::Scope looks_;
 };
 
@@ -371,6 +392,12 @@ public:
 
     [[nodiscard]] tal::Table& sections() const;
 
+    [[nodiscard]] tal::Table& actions() const;
+
+    [[nodiscard]] std::vector<std::string> acts() const;
+
+    [[nodiscard]] bool spinning() const { return spinner_.waiting(); }
+
     [[nodiscard]] tal::Field& field() const { return *field_; }
 
     [[nodiscard]] const std::vector<FilterSwitch*>& switches() const { return switches_; }
@@ -405,10 +432,22 @@ private:
     class Rows;
     class Parts;
     class Sheet;
+    class Acts;
+    class Fitted;
 
     void reshown();
 
     void sided();
+
+    void acts_shown();
+
+    void act(std::size_t row, std::optional<tal::Spot> at);
+
+    void spin(bool loading);
+
+    void spun();
+
+    [[nodiscard]] std::string spinning_after(const std::string& text) const;
 
     void standing_shown(const std::string& said);
 
@@ -444,8 +483,10 @@ private:
 
     std::shared_ptr<Rows> rows_;
     std::shared_ptr<Parts> parts_;
+    std::shared_ptr<Acts> acts_;
     Sheet* table_ = nullptr;
-    tal::Table* sections_ = nullptr;
+    Fitted* sections_ = nullptr;
+    Fitted* actions_ = nullptr;
     tal::Image* poster_ = nullptr;
     tal::Label* title_ = nullptr;
     tal::Label* line_ = nullptr;
@@ -468,7 +509,8 @@ private:
     std::string first_;
     std::string wrong_;
     std::size_t chosen_ = 0;
-    std::shared_ptr<tal::Action> report_;
+    std::size_t spin_ = 0;
+    tal::Timer spinner_;
     tal::Hooks hooks_;
     tal::Hooks editing_;
 };

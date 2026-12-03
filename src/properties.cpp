@@ -38,6 +38,8 @@
 // pinned goes when the card shows another entry.
 namespace twa {
 
+using namespace std::chrono_literals;
+
 namespace {
 
 // The switches of the line of the filter, as they are said: only what changes, only what was
@@ -494,11 +496,14 @@ void PropertiesCard::ask_values(const std::string& key) {
     told(asked);
 }
 
-// The saved rows lose their sign, at the next move.
+// The saved rows lose their sign, and what was done with MediaInfo (with the question of writing
+// over a file) its note, at the next move.
 void PropertiesCard::calm() {
-    if (saved_.empty()) return;
+    if (saved_.empty() && reported_.empty() && !overwriting_) return;
 
     saved_.clear();
+    reported_.clear();
+    overwriting_.reset();
 
     Moved made;
 
@@ -669,12 +674,12 @@ void PropertiesCard::brainzed_in(std::vector<Brainz> found) {
     sheeted();
 }
 
-// Ctrl+B on the row of `key`: the value MusicBrainz says, each entry its own, as changes that wait
-// for the entries whose tag differs; false when there is none, or the row cannot change now.
-bool PropertiesCard::brainz_taken(const std::string& key) {
+// What Ctrl+B on the row of `key` changes: the value MusicBrainz says, each entry its own, for the
+// entries whose tag differs; nothing when there is none, or the row cannot change now.
+std::vector<Change> PropertiesCard::brainz_changes(const std::string& key) const {
     const SheetRow* row = row_in(sheet_, key);
 
-    if (row == nullptr || saving_ || !locked_of(*row).empty() || std::find(brainz_keys.begin(), brainz_keys.end(), key) == brainz_keys.end()) return false;
+    if (row == nullptr || saving_ || !locked_of(*row).empty() || std::find(brainz_keys.begin(), brainz_keys.end(), key) == brainz_keys.end()) return {};
 
     std::vector<Change> made;
 
@@ -687,6 +692,14 @@ bool PropertiesCard::brainz_taken(const std::string& key) {
         made.push_back(Change{key, row->label, said, {}, {entries_[at].where}, 0});
     }
 
+    return made;
+}
+
+// Ctrl+B on the row of `key`: what `brainz_changes` gives, as changes that wait; false when there
+// is nothing.
+bool PropertiesCard::brainz_taken(const std::string& key) {
+    std::vector<Change> made = brainz_changes(key);
+
     if (made.empty()) return false;
 
     pended(std::move(made));
@@ -694,12 +707,25 @@ bool PropertiesCard::brainz_taken(const std::string& key) {
     return true;
 }
 
-// Ctrl+E or "Full report…": asks for the full report of the entries shown (`ReportAsked`); nothing
-// while they are read or when only folders are shown.
-void PropertiesCard::report() {
+// Ctrl+E or "⧉ MediaInfo": asks what to do with the report of the entries shown in the form of
+// MediaInfo (`ReportAsked`), the choice shown `at` that place (else in the middle); nothing while
+// they are read or when only folders are shown.
+void PropertiesCard::report(std::optional<tal::Spot> at) {
     if (reading() || std::none_of(described_.begin(), described_.end(), [](const std::optional<tal::meta::Description>& one) { return one.has_value(); })) return;
 
-    ReportAsked made{*this};
+    ReportAsked made{*this, at};
+
+    told(made);
+}
+
+// What was done with the report: `said`, which went (`good`) or not; `asking` the file that is
+// there already, which the next save of the report there writes over (`overwrites`).
+void PropertiesCard::reported_as(std::string said, bool good, std::optional<tal::Path> asking) {
+    reported_ = std::move(said);
+    reported_good_ = good;
+    overwriting_ = std::move(asking);
+
+    Moved made;
 
     told(made);
 }
@@ -909,7 +935,7 @@ void PropertiesCard::held(std::vector<tal::fs::Entry> entries) {
 
     if (entries_.size() == 1) looks_.run(itemized(entries_.front(), generation_));
 
-    if (comparing() && !same_bytes_ && entries_[0].size == entries_[1].size) looks_.run(sampled(generation_));
+    if (comparing() && !same_bytes_ && entries_[0].size == entries_[1].size) looks_.run(sampled(entries_[0].where, entries_[1].where, generation_));
 }
 
 // Reads what the files shown are (`tal::meta::described`), one after another, as long as nothing
@@ -985,10 +1011,11 @@ tal::Task<void> PropertiesCard::itemized(tal::fs::Entry entry, std::uint64_t gen
     sheeted();
 }
 
-// Whether the two files shown hold the same bytes (`same_bytes`), as long as nothing else is shown
-// meanwhile (`generation`); the sheet follows.
-tal::Task<void> PropertiesCard::sampled(std::uint64_t generation) {
-    tal::Task<bool> sampling = same_bytes(files_, entries_[0].where, entries_[1].where);
+// Whether the two files shown, at `one` and `other`, hold the same bytes (`same_bytes`), as long as
+// nothing else is shown meanwhile (`generation`); the sheet follows. The paths are taken when the
+// work is asked for, since it starts later, when the card may show others.
+tal::Task<void> PropertiesCard::sampled(tal::Path one, tal::Path other, std::uint64_t generation) {
+    tal::Task<bool> sampling = same_bytes(files_, one, other);
     const bool same = co_await std::move(sampling);
 
     if (generation != generation_) co_return;
@@ -1001,11 +1028,17 @@ tal::Task<void> PropertiesCard::sampled(std::uint64_t generation) {
 // (`toggle_comparison`).
 bool PropertiesCard::comparing() const { return !merged_ && entries_.size() == 2 && std::none_of(entries_.begin(), entries_.end(), [](const tal::fs::Entry& one) { return foldered(one); }); }
 
+// Whether the two entries shown can be compared, or shown both at once: two files, no changes
+// waiting.
+bool PropertiesCard::comparable() const {
+    return entries_.size() == 2 && std::none_of(entries_.begin(), entries_.end(), [](const tal::fs::Entry& one) { return foldered(one); }) && pending_.empty();
+}
+
 // Ctrl+D with two files shown: compared, only their different rows in sight, or shown as many so
 // that both change at once, all their rows in sight; nothing while changes wait or for other
 // entries. Whether it switched.
 bool PropertiesCard::toggle_comparison() {
-    if (entries_.size() != 2 || std::any_of(entries_.begin(), entries_.end(), [](const tal::fs::Entry& one) { return foldered(one); }) || !pending_.empty()) return false;
+    if (!comparable()) return false;
 
     merged_ = !merged_;
     sieving_.differing = !merged_;
@@ -1144,15 +1177,17 @@ void PropertiesCard::sheeted() {
 
 // The lines of the table of a view. With nothing narrowing the sheet, the groups of the section
 // shown, each under its title; narrowed, the groups of every section with rows in sight, each
-// titled "Section › Group", and last the groups folded for having none. A row shows at its left
-// its state (a bar in the colour of the part "state-…") or • when it is picked for copying, its
-// name, its value with a sign after it (the kind of change it takes, ✎ ⇄ ▾ # ◷, in the part
-// "sign"; or its state, ● waiting, ⠹ being saved, ✓ saved, ⊘ locked, in the part of the state, as
-// is the whole value) and its aside, with where the filter found its terms; a line says so when
-// nothing fits the filter. Under the row being changed come the lines that help: a note (the part
-// "hint", or "warn" for why a value is refused) and the choices of a list, the one chosen in the
-// part "own". In a comparison the aside is the value of B, as plain as that of A, and ▲ after a
-// value (in the part "ok") marks the better side.
+// titled "Section › Group", and last the groups folded for having none. A row shows at its left its
+// state (a bar in the colour of the part "state-…") or • when it is picked for copying, its name,
+// its value with a sign after it (the kind of change it takes, ✎ ⇄ ▾ # ◷, in the part "sign"; or
+// its state, ● waiting, the frame of the spinner being saved, ✓ saved, ⊘ locked, in the part of the
+// state, as is the whole value) and its aside, with where the filter found its terms; a value still
+// worked out has the frame of the spinner before it (with how far, when known), the value "—" not
+// shown while it waits for the first frame; a line says so when nothing fits the filter. Under the
+// row being changed come the lines that help: a note (the part "hint", or "warn" for why a value is
+// refused) and the choices of a list, the one chosen in the part "own". In a comparison the aside
+// is the value of B, as plain as that of A, and ▲ after a value (in the part "ok") marks the better
+// side.
 class PropertiesView::Rows : public tal::Model {
 public:
     enum class Kind { group, row, folded, nothing, note, choice };
@@ -1214,6 +1249,12 @@ public:
     // The line `row`, or none past the end.
     [[nodiscard]] const Line* at(std::size_t row) const { return row < lines_.size() ? &lines_[row] : nullptr; }
 
+    // The spinner shows `frame` now.
+    void spun(std::string_view frame) {
+        frame_ = frame;
+        told(tal::Changes{tal::Changes::Kind::changed, 0, lines_.size()});
+    }
+
     // The first line of the section `section`, or none when it has none in sight.
     [[nodiscard]] std::optional<std::size_t> first_of(std::size_t section) const {
         for (std::size_t row = 0; row < lines_.size(); ++row)
@@ -1254,9 +1295,20 @@ public:
             case 0: return one->picked ? tal::Entry{"•", "own", {}, tal::Elide::none, false} : tal::Entry{part.empty() ? " " : "▎", part, {}, tal::Elide::none, false};
             case 1: return tal::Entry{shown.row.label, "hint", shown.label_marks, tal::Elide::end, false};
             case 2: {
-                const std::string_view sign = state_sign(one->state, shown.row.kind);
+                const std::string_view sign = one->state == RowState::saving ? std::string_view{frame_} : state_sign(one->state, shown.row.kind);
                 std::string text = shown.row.value.empty() ? std::string{"—"} : shown.row.value;
                 std::vector<tal::Mark> marks = shown.row.value.empty() ? std::vector<tal::Mark>{} : shown.value_marks;
+
+                if (shown.row.loading) {
+                    const std::string before = frame_.empty() || shown.row.value.empty() ? frame_ : frame_ + " ";
+
+                    text = before + shown.row.value;
+
+                    for (tal::Mark& mark : marks) {
+                        mark.from += before.size();
+                        mark.upto += before.size();
+                    }
+                }
 
                 if (!sign.empty()) {
                     marks.push_back(tal::Mark{text.size() + 1, text.size() + 1 + sign.size(), part.empty() ? std::string{"sign"} : part, {}});
@@ -1306,7 +1358,7 @@ public:
     [[nodiscard]] static std::string_view state_sign(RowState one, RowKind kind) {
         switch (one) {
             case RowState::changed: return "●";
-            case RowState::saving: return "⠹";
+            case RowState::saving: return {};
             case RowState::saved: return "✓";
             case RowState::locked: return "⊘";
             case RowState::read:
@@ -1330,28 +1382,45 @@ private:
     std::vector<Line> base_;
     std::vector<Line> lines_;
     bool comparing_ = false;
+    std::string frame_;
 };
 
 // The list of the sections of a view: each by its name, with how many rows it has (how many of
-// them are in sight, while something narrows them).
+// them are in sight, while something narrows them); a section where something is still worked out
+// with the frame of the spinner after its name, and while sections are still read a last line with
+// the frame alone.
 class PropertiesView::Parts : public tal::Model {
 public:
-    // Lists the sections of `sheet`; `narrowed` when a filter or a switch narrows it.
-    void set(const SievedSheet& sheet, bool narrowed) {
+    // Lists the sections of `sheet`; `narrowed` when a filter or a switch narrows it; `busy` which
+    // of them are worked out; `reading` while more are read.
+    void set(const SievedSheet& sheet, bool narrowed, std::vector<bool> busy, bool reading) {
         sections_ = sheet.sections;
         narrowed_ = narrowed;
+        busy_ = std::move(busy);
+        reading_ = reading;
         told(tal::Changes{tal::Changes::Kind::reset});
     }
 
-    [[nodiscard]] std::size_t rows() const override { return sections_.size(); }
+    // The spinner shows `frame` now.
+    void spun(std::string_view frame) {
+        frame_ = frame;
+        told(tal::Changes{tal::Changes::Kind::changed, 0, rows()});
+    }
 
-    // The name of the section `row`, or how many of its rows are in sight.
+    [[nodiscard]] std::size_t rows() const override { return sections_.size() + (reading_ ? 1 : 0); }
+
+    // The name of the section `row` (with the frame when it is worked out), or how many of its rows
+    // are in sight; the frame alone past the sections.
     [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override {
-        if (row >= sections_.size()) return {};
+        if (row >= sections_.size()) return column == 0 && row < rows() ? tal::Entry{frame_, "hint", {}, tal::Elide::none, false} : tal::Entry{};
 
         const SievedSection& one = sections_[row];
 
-        if (column == 0) return tal::Entry{one.name, narrowed_ && one.hits == 0 ? "hint" : std::string{}, {}, tal::Elide::end, false};
+        if (column == 0) {
+            const bool busy = row < busy_.size() && busy_[row] && !frame_.empty();
+
+            return tal::Entry{busy ? one.name + " " + frame_ : one.name, narrowed_ && one.hits == 0 ? "hint" : std::string{}, {}, tal::Elide::end, false};
+        }
 
         return tal::Entry{narrowed_ ? std::to_string(one.hits) + "/" + std::to_string(one.total) : std::to_string(one.total), "hint", {}, tal::Elide::none, false};
     }
@@ -1359,6 +1428,65 @@ public:
 private:
     std::vector<SievedSection> sections_;
     bool narrowed_ = false;
+    std::vector<bool> busy_;
+    bool reading_ = false;
+    std::string frame_;
+};
+
+// The actions of a card under the list of its sections, each by its sign and name, with its key at
+// the right; only those that make sense for what the card shows.
+class PropertiesView::Acts : public tal::Model {
+public:
+    enum class What { check, mediainfo, brainz, both };
+
+    struct Act {
+        What what;
+        std::string text;
+        std::string key;
+
+        friend bool operator==(const Act&, const Act&) = default;
+    };
+
+    // Lists `acts`; the table is told only when they are others.
+    void set(std::vector<Act> acts) {
+        if (acts == acts_) return;
+
+        acts_ = std::move(acts);
+        told(tal::Changes{tal::Changes::Kind::reset});
+    }
+
+    // The action `row`, or none past the end.
+    [[nodiscard]] const Act* at(std::size_t row) const { return row < acts_.size() ? &acts_[row] : nullptr; }
+
+    [[nodiscard]] std::size_t rows() const override { return acts_.size(); }
+
+    // The sign and name of the action `row`, or its key.
+    [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override {
+        if (row >= acts_.size()) return {};
+
+        return column == 0 ? tal::Entry{acts_[row].text, {}, {}, tal::Elide::end, false} : tal::Entry{acts_[row].key, "hint", {}, tal::Elide::none, false};
+    }
+
+private:
+    std::vector<Act> acts_;
+};
+
+// A table as high as it has lines: the list of the sections and the actions under it.
+class PropertiesView::Fitted : public tal::Table {
+public:
+    // The table of `model` in the columns `headings`, laid out again whenever its lines come or go.
+    Fitted(std::shared_ptr<tal::Model> model, std::vector<tal::Heading> headings) : tal::Table(std::move(model), std::move(headings)) {
+        told_ = this->model().on<tal::Changes>([this](tal::Changes& what) {
+            if (what.kind != tal::Changes::Kind::changed) relayout();
+        });
+    }
+
+protected:
+    // A line for each of its lines.
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override { return tal::Size{room.least.wide, static_cast<int>(model().rows())}; }
+
+private:
+    tal::Hook told_;
 };
 
 // The table of the rows of a view: a table whose field of changing, while there is one, stands
@@ -1499,15 +1627,15 @@ std::vector<tal::Area> ChipFlow::spread(int wide) const {
     return made;
 }
 
-// A view of a card of properties, in the class "properties-view", as the design of the card lays
-// it out. The head: the poster of an item; the title (class "title") with the line after it; the
-// chips of what the entries are (`ChipFlow`); the state, ✓ in the part "ok" (or how many changes
-// wait). The line of the filter (class "filter"): its name, the field with a hint, the switches
-// with their words, at the right what is in sight. Under it the sections at the left (a table of
-// the class "parts", with how to use the card under it) and at the right the rows (`Rows`): of the
-// section chosen, or of every section while a filter or a switch narrows them. A line at the bottom
-// (class "bar", with the state of the row under the cursor as a class of its own) says what the
-// keys do there.
+// A view of a card of properties, in the class "properties-view", as the design of the card lays it
+// out. The head: the poster of an item; the title (class "title") with the line after it; the chips
+// of what the entries are (`ChipFlow`); the state, ✓ in the part "ok" (or how many changes wait).
+// The line of the filter (class "filter"): its name, the field with a hint, the switches with their
+// words, at the right what is in sight. Under it the sections at the left (a table of the class
+// "parts", with the actions of the card under it, `Acts`) and at the right the rows (`Rows`): of
+// the section chosen, or of every section while a filter or a switch narrows them. A line at the
+// bottom (class "bar", with the state of the row under the cursor as a class of its own) says what
+// the keys do there. What is still worked out turns a spinner (`spin`).
 //
 // A letter typed in the field narrows the rows at once; Enter or Tab goes to the rows, ↑ and ↓ move
 // their cursor, Esc clears the filter (in an empty field, goes to the rows). In the rows: Enter or
@@ -1517,8 +1645,9 @@ std::vector<tal::Area> ChipFlow::spread(int wide) const {
 // the list followed); a digit rates a photo, ← and → turn it or close and open a season, P asks for
 // posters; Tab and Shift+Tab go from section to section. In a comparison of two files ← and →
 // choose the side, A or B, Enter shows the card of its file and Del sends it to the trash. A click
-// on a switch turns it, on a section shows it.
-PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card) : View(card), rows_(std::make_shared<Rows>()), parts_(std::make_shared<Parts>()) {
+// on a switch turns it, on a section shows it, on an action does it (as Enter there does).
+PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
+    : View(card), rows_(std::make_shared<Rows>()), parts_(std::make_shared<Parts>()), acts_(std::make_shared<Acts>()) {
     add_class("properties-view");
 
     tal::Column& column = children().add<tal::Column>();
@@ -1574,18 +1703,16 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card) : View(card
     tal::Column& side = body.children().add<tal::Column>(1);
 
     side.share(tal::Share{1, 18, 1});
-    sections_ = &side.children().add<tal::Table>(parts_, std::vector<tal::Heading>{{std::string{}, tal::Share{1, 10}, tal::Edge::start}, {std::string{}, tal::Share{0, 7}, tal::Edge::end}});
+    const std::vector<tal::Heading> listed{{std::string{}, tal::Share{1, 10}, tal::Edge::start}, {std::string{}, tal::Share{0, 7}, tal::Edge::end}};
+
+    sections_ = &side.children().add<Fitted>(parts_, listed);
     sections_->add_class("parts");
     sections_->heading = false;
-    sections_->share(tal::Share{1, 3});
 
-    report_ = std::make_shared<tal::Action>(said::sheet::report());
-    (void)side.children().add<tal::Button>(report_);
-
-    tal::Label& keys = side.children().add<tal::Label>(said::sheet::keys());
-
-    keys.add_class("hint");
-    keys.wrap = true;
+    actions_ = &side.children().add<Fitted>(acts_, listed);
+    actions_->add_class("acts");
+    actions_->heading = false;
+    side.children().add<tal::Label>().share(tal::Share{1, 0});
     table_ = &body.children().add<Sheet>(rows_);
     table_->heading = false;
     table_->share(tal::Share{6, 30});
@@ -1618,7 +1745,20 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card) : View(card
         }
     }));
     hooks_.add(table_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { keyed(what); }));
-    hooks_.add(report_->on<tal::Run>([this](tal::Run&) { properties().report(); }));
+    hooks_.add(actions_->on<tal::Picked>([this](tal::Picked& what) {
+        what.take();
+        act(what.row, std::nullopt);
+    }));
+    hooks_.add(actions_->on<tal::MouseEvent>([this](tal::MouseEvent& what) {
+        if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
+
+        const std::optional<tal::Spot> here = actions_->local(what.screen);
+
+        if (!here || here->y < 0) return;
+
+        what.take();
+        act(actions_->top() + static_cast<std::size_t>(here->y), what.screen);
+    }));
     hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
 
@@ -1651,6 +1791,7 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card) : View(card
 
         properties().calm();
         barred();
+        acts_shown();
 
         if (!narrowed()) return;
 
@@ -1691,6 +1832,9 @@ tal::Table& PropertiesView::table() const { return *table_; }
 
 // The list of the sections.
 tal::Table& PropertiesView::sections() const { return *sections_; }
+
+// The table of the actions under the sections.
+tal::Table& PropertiesView::actions() const { return *actions_; }
 
 // What is in sight, as the line of the filter says it at its right.
 std::string PropertiesView::count() const { return *count_->text; }
@@ -1781,7 +1925,9 @@ const SheetRow* PropertiesView::row_under() const {
 // first row of a group rather than on its title; at the top for two files compared anew, or once
 // their first section is another, as when what they hold is read), and the list marks the section
 // of that row. The section shown stays while the sheet has it. A change going on in a row stays
-// when its row is still there and can change, else it is dropped.
+// when its row is still there and can change, else it is dropped. The actions under the sections
+// are those that make sense now (`acts_shown`), and while anything is worked out (the sheet read,
+// a row loading or being saved, the head loading) the spinner turns (`spin`).
 void PropertiesView::reshown() {
     reshowing_ = true;
 
@@ -1813,10 +1959,10 @@ void PropertiesView::reshown() {
 
     if (section_ >= sheet.sections.size()) section_ = 0;
 
-    title_->text = card.reading() && sheet.head.title.empty() ? said::sheet::reading() : sheet.head.title;
+    title_->text = sheet.head.title;
     line_->text = sheet.head.line;
     chips_->set(sheet.head.chips);
-    standing_shown(sheet.head.standing);
+    standing_shown(sheet.head.loading ? spinning_after(sheet.head.standing) : sheet.head.standing);
 
     if (*field_->text != card.filter().text()) field_->text = card.filter().text();
 
@@ -1837,9 +1983,27 @@ void PropertiesView::reshown() {
         count_->text = std::string{};
     }
 
-    parts_->set(sifted, narrow);
+    std::vector<bool> busy;
+    bool loading = card.reading() || sheet.head.loading;
+
+    for (const SievedSection& one : sifted.sections) {
+        bool working = false;
+
+        for (const SheetSection& whole : sheet.sections)
+            if (whole.id == one.id)
+                for (const SheetGroup& group : whole.groups)
+                    for (const SheetRow& row : group.rows)
+                        if (row.loading || card.state_of(row) == RowState::saving) working = true;
+
+        busy.push_back(working);
+        loading = loading || working;
+    }
+
+    parts_->set(sifted, narrow, std::move(busy), card.reading());
     rows_->set(sifted, narrow, section_, card);
     sided();
+    acts_shown();
+    spin(loading);
 
     if (rows_->rows() != 0) {
         const std::optional<std::size_t> kept = key.empty() ? std::nullopt : rows_->row_of(key);
@@ -1877,6 +2041,105 @@ void PropertiesView::reshown() {
 
     if (card.poster_picture().empty()) poster_->clear();
     else poster_->hold(card.poster_picture());
+}
+
+// The texts of the actions in sight, each with its key.
+std::vector<std::string> PropertiesView::acts() const {
+    std::vector<std::string> made;
+
+    for (std::size_t row = 0; row < acts_->rows(); ++row) made.push_back(acts_->at(row)->text + " " + acts_->at(row)->key);
+
+    return made;
+}
+
+// The actions under the sections that make sense now: Check while files are shown and no check
+// goes on; MediaInfo once what they hold is read; MusicBrainz when it says otherwise in the row
+// under the cursor; both at once (or the comparison back) for two files without changes waiting.
+// The list has no cursor of its own: an action is done by a click.
+void PropertiesView::acts_shown() {
+    namespace acts = said::sheet::acts;
+    const PropertiesCard& card = properties();
+    const SheetRow* row = row_under();
+    std::vector<Acts::Act> made;
+
+    if (!card.checking() && std::any_of(card.entries().begin(), card.entries().end(), [](const tal::fs::Entry& one) { return !foldered(one); }))
+        made.push_back(Acts::Act{Acts::What::check, acts::check(), acts::check_key()});
+
+    if (!card.reading() && std::any_of(card.described().begin(), card.described().end(), [](const std::optional<tal::meta::Description>& one) { return one.has_value(); }))
+        made.push_back(Acts::Act{Acts::What::mediainfo, acts::mediainfo(), acts::mediainfo_key()});
+
+    if (row != nullptr && !card.brainz_changes(row->key).empty()) made.push_back(Acts::Act{Acts::What::brainz, acts::brainz(), acts::brainz_key()});
+
+    if (card.comparable()) made.push_back(Acts::Act{Acts::What::both, card.comparing() ? acts::both() : acts::compared(), acts::both_key()});
+
+    acts_->set(std::move(made));
+    actions_->current = acts_->rows();
+}
+
+// The action of the line `row` done, a choice it asks for shown `at` that place (else in the
+// middle); nothing past the actions.
+void PropertiesView::act(std::size_t row, std::optional<tal::Spot> at) {
+    const Acts::Act* one = acts_->at(row);
+
+    if (one == nullptr) return;
+
+    PropertiesCard& card = properties();
+
+    switch (one->what) {
+        case Acts::What::check: card.check(); break;
+        case Acts::What::mediainfo: card.report(at); break;
+        case Acts::What::brainz: (void)brainz_taken(); break;
+        case Acts::What::both: (void)card.toggle_comparison(); break;
+    }
+}
+
+// The spinner while something is `loading`: its first frame after 150 ms (once the view is in a
+// document), then a frame every tenth of a second (`spun`); when nothing loads, it stops and its
+// frames go.
+void PropertiesView::spin(bool loading) {
+    if (loading) {
+        if (spinner_.waiting()) return;
+
+        spin_ = 0;
+
+        if (tal::Document* in = document()) {
+            spinner_ = in->after(150ms, [this](tal::Timer& again) {
+                spun();
+                again.again(100ms);
+            });
+        }
+
+        return;
+    }
+
+    if (!spinner_.waiting() && spin_ == 0) return;
+
+    spinner_ = tal::Timer{};
+    spin_ = 0;
+    rows_->spun({});
+    parts_->spun({});
+}
+
+// The next frame of the spinner in the rows, the sections and the head.
+void PropertiesView::spun() {
+    ++spin_;
+
+    const std::string_view frame = spinner_frame(spin_ - 1);
+    const PropertySheet& sheet = properties().sheet();
+
+    rows_->spun(frame);
+    parts_->spun(frame);
+
+    if (sheet.head.loading) standing_shown(spinning_after(sheet.head.standing));
+}
+
+// `text` with the frame of the spinner after it, once the spinner turns.
+std::string PropertiesView::spinning_after(const std::string& text) const {
+    if (spin_ == 0) return text;
+
+    const std::string frame{spinner_frame(spin_ - 1)};
+
+    return text.empty() ? frame : text + " " + frame;
 }
 
 // The columns of the rows as the card is: of a comparison, A and B headed by the names of their
@@ -1917,9 +2180,9 @@ void PropertiesView::standing_shown(const std::string& said) {
 
 // The line at the bottom, in the colour of the state of the row under the cursor and saying what
 // the keys do there: while a row changes, how (or why its value is refused); while the card saves;
-// after a save that failed, why; after one that went, how many were saved; on a row locked, why; on
-// another, how many changes wait; with none, in a comparison what its keys do, else what the signs
-// mean.
+// after a save that failed, why; after one that went, how many were saved; after the report was
+// copied or saved, how that went; on a row locked, why; on another, how many changes wait; with
+// none, in a comparison what its keys do, else what the signs mean.
 void PropertiesView::barred() {
     const PropertiesCard& card = properties();
     const SheetRow* row = row_under();
@@ -1943,6 +2206,9 @@ void PropertiesView::barred() {
     } else if (card.saved_count() > 0) {
         text = said::sheet::bars::saved(card.saved_count(), std::to_string(card.saved_count()));
         state = "saved";
+    } else if (!card.reported().empty()) {
+        text = card.reported();
+        state = card.reported_good() ? "saved" : "wrong";
     } else if (row != nullptr && card.state_of(*row) == RowState::locked) {
         text = "⊘ " + card.locked_of(*row);
         state = "locked";

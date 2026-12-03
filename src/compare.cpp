@@ -76,9 +76,8 @@ SheetSection rules_section(const Release& one, const Release& other, const Compa
 }
 
 // What the rules make of the films as `made` weighed them: the same bytes; else in how many rules
-// each is better and which stays (both, when they are another version of the film or even). While
-// the bytes of two of one size are not known yet (`same_bytes`), that they are being compared.
-std::string verdict_of(const Comparison& made, std::optional<bool> same_bytes, bool one_size) {
+// each is better and which stays (both, when they are another version of the film or even).
+std::string verdict_of(const Comparison& made) {
     namespace compare = said::sheet::compare;
 
     if (made.same) return compare::same();
@@ -89,8 +88,6 @@ std::string verdict_of(const Comparison& made, std::optional<bool> same_bytes, b
     else if (made.score > 0) text += compare::keeps_a();
     else if (made.score < 0) text += compare::keeps_b();
     else text += compare::even();
-
-    if (one_size && !same_bytes) text += " · " + compare::sampling();
 
     return text;
 }
@@ -181,7 +178,8 @@ std::vector<SheetSection> side_by_side(const PropertySheet& one, const PropertyS
 // The comparison of the file of `one` (A) with that of `other` (B): the rows of the card of each
 // side by side (`side_by_side`); for two films first the rules (`rules_section`, `compared` with A
 // as the one coming and `same_bytes` as known so far). The head names A and B and says what the
-// rules make of them (`verdict_of`) and how many rows differ and how many are the same.
+// rules make of them (`verdict_of`) and how many rows differ and how many are the same; it loads
+// while the bytes of two of one size are not known yet.
 PropertySheet comparison_of(const SheetSource& one, const SheetSource& other, std::optional<bool> same_bytes) {
     namespace compare = said::sheet::compare;
     PropertySheet made;
@@ -198,6 +196,7 @@ PropertySheet comparison_of(const SheetSource& one, const SheetSource& other, st
     made.head.title = compare::title();
     made.head.line = compare::line(std::string{one.entry.where.name()}, std::string{other.entry.where.name()});
     made.head.standing = compare::counted(std::to_string(different), std::to_string(same));
+    made.head.loading = one.entry.size == other.entry.size && !same_bytes;
 
     if (!pictured(one.described) || !pictured(other.described)) return made;
 
@@ -206,7 +205,7 @@ PropertySheet comparison_of(const SheetSource& one, const SheetSource& other, st
     const Comparison weighed = compared(first, second, same_bytes.value_or(false), false);
 
     made.sections.insert(made.sections.begin(), rules_section(first, second, weighed));
-    made.head.standing = verdict_of(weighed, same_bytes, one.entry.size == other.entry.size) + " · " + made.head.standing;
+    made.head.standing = verdict_of(weighed) + " · " + made.head.standing;
 
     return made;
 }

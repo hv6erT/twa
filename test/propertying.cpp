@@ -35,7 +35,6 @@
 #include "photos.hpp"
 #include "properties.hpp"
 #include "report.hpp"
-#include "reportcard.hpp"
 #include "said.hpp"
 #include "screen.hpp"
 #include "sheet.hpp"
@@ -55,8 +54,9 @@
 // album too), the new fields of tags and the other fields by their keys. W4c: what MusicBrainz says
 // of sound tagged with its release, beside the tags, taken by Ctrl+B, one file or several; the
 // release asked for once and kept; MusicBrainz off, a release it does not know, the network
-// unreachable and Ctrl+R asking again. W5a: the full report, its forms, filter, copy and save. W5b:
-// two files compared, side by side, by the rules of coming in.
+// unreachable and Ctrl+R asking again. W5a and W7: MediaInfo copied and saved from the card. W5b:
+// two files compared, side by side, by the rules of coming in. W7: the actions under the sections
+// and the spinner of what is still worked out.
 
 namespace {
 
@@ -431,7 +431,9 @@ TRIAL("Properties: the last change, the rights and the name changed, waiting, sa
     SAME(shown.row("file.modified").value, day);
     SAME(shown.row("file.modified").aside, said::sheet::was(tal::text::date(before.modified, tal::text::Style::stamp)));
     OUGHT(shown.card().state_of(shown.row("file.modified")) == RowState::changed);
-    OUGHT(std::find(shown.view().lines().begin(), shown.view().lines().end(), said::info::names::modified() + " | " + day + " ● | " + shown.row("file.modified").aside) != shown.view().lines().end());
+    const std::vector<std::string> lines = shown.view().lines();
+
+    OUGHT(std::find(lines.begin(), lines.end(), said::info::names::modified() + " | " + day + " ● | " + shown.row("file.modified").aside) != lines.end());
     OUGHT(scene.where(" ●").has_value());
     OUGHT(entry_of(desk, "/home/b.txt").modified == before.modified);
     SAME(*shown.view().standing().text, said::sheet::waiting(1, "1"));
@@ -1349,8 +1351,8 @@ TRIAL("Properties: the languages of tracks") {
 
 // In the field of a moment, ↑ and ↓ step the part under the cursor (the year, the month, the day,
 // the hour, the minute), the calendar following; Ctrl+N writes now. Tab takes the value and opens
-// the next row that changes. While the card saves, the rows being saved are so, and no row takes a
-// value (the card is saving).
+// the next row that changes. While the card saves, the rows being saved are so (the spinner
+// turning), and no row takes a value (the card is saving).
 TRIAL("Properties: a moment stepped by its parts, Tab to the next field, the rows locked while saving") {
     Desk desk;
     Scene scene{{.screen = {120, 36}}};
@@ -1404,14 +1406,14 @@ TRIAL("Properties: a moment stepped by its parts, Tab to the next field, the row
     scene.press(Key{U's', Mods{.ctrl = true}});
     scene.wait(0ms);
 
-    OUGHT(shown.card().saving());
+    OUGHT(shown.card().saving() && shown.view().spinning() && !scene.where("⠹").has_value());
     OUGHT(shown.card().state_of(shown.row("file.rights")) == RowState::saving);
     OUGHT(shown.card().state_of(shown.row("file.name")) == RowState::locked);
     SAME(shown.card().give(shown.row("file.name"), "x.txt"), std::optional<std::string>{said::sheet::locked::saving()});
 
     shown.settled();
 
-    OUGHT(!shown.card().saving());
+    OUGHT(!shown.card().saving() && !shown.view().spinning());
     OUGHT(entry_of(desk, "/home/b.txt").modified == local(2025, 12, 31, 23, 59));
     SAME(entry_of(desk, "/home/b.txt").rights, std::optional<std::uint16_t>{0600});
 }
@@ -1859,7 +1861,8 @@ void lingered(Desk& desk) {
 
 // A FLAC of the release r-1: MusicBrainz asked once, its section with the pages of the recording,
 // release, group and artist (Enter opens one); the title and the date differ, each with what
-// MusicBrainz says beside it, and the head counts them. Ctrl+B takes what it says on a row that
+// MusicBrainz says beside it, and the head counts them; while it is asked, its section loads.
+// Ctrl+B (or the action under the sections, there only then) takes what it says on a row that
 // differs, not on one that agrees; saved, all agrees, from the release kept; Ctrl+R asks again.
 TRIAL("Properties: MusicBrainz asked for a sound of its release, the tags compared, Ctrl+B taking what it says") {
     Desk desk;
@@ -1878,6 +1881,8 @@ TRIAL("Properties: MusicBrainz asked for a sound of its release, the tags compar
     shown.settled();
 
     OUGHT(shown.card().brainz().front().state == State::asking);
+    OUGHT(shown.row("mb.state").loading && shown.row("mb.state").value.empty());
+    OUGHT(shown.card().sheet().head.standing.find("MusicBrainz") == std::string::npos);
 
     desk.web->release();
     UNTIL(desk.loop, shown.card().brainz().front().state == State::found);
@@ -1907,10 +1912,18 @@ TRIAL("Properties: MusicBrainz asked for a sound of its release, the tags compar
     scene.press(Key{U'b', Mods{.ctrl = true}});
     scene.wait(0ms);
 
+    const std::vector<std::string> agreeing = shown.view().acts();
+
     OUGHT(shown.card().pending().empty());
+    OUGHT(std::none_of(agreeing.begin(), agreeing.end(), [](const std::string& one) { return one.starts_with(said::sheet::acts::brainz()); }));
 
     shown.view().go_to("tags.title");
-    scene.press(Key{U'b', Mods{.ctrl = true}});
+    scene.wait(0ms);
+
+    SAME(shown.view().acts().back(), said::sheet::acts::brainz() + " " + said::sheet::acts::brainz_key());
+    SAME(shown.view().actions().area().size.high, static_cast<int>(shown.view().acts().size()));
+
+    scene.click(scene.where(said::sheet::acts::brainz()).value_or(tal::Spot{}));
     shown.view().go_to("tags.date");
     scene.press(Key{U'b', Mods{.ctrl = true}});
     scene.wait(0ms);
@@ -1958,6 +1971,7 @@ TRIAL("Properties: tracks of one release asked for once, Ctrl+B giving each its 
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
+    desk.web->hold();
     shown.folder().go(Path{"/home/al"});
     shown.settled();
     shown.folder().point("1.flac");
@@ -1966,9 +1980,15 @@ TRIAL("Properties: tracks of one release asked for once, Ctrl+B giving each its 
     shown.folder().toggle();
     shown.settled();
     shown.together();
+    UNTIL(desk.loop, shown.card().brainz().size() == 2 && shown.card().brainz()[1].state == State::asking);
+
+    OUGHT(shown.card().sheet().head.loading);
+
+    desk.web->release();
     UNTIL(desk.loop, shown.card().brainz().size() == 2 && shown.card().brainz()[1].state == State::found);
     shown.settled();
 
+    OUGHT(!shown.card().sheet().head.loading);
     SAME(desk.web->asked.size(), std::size_t{1});
     SAME(shown.row("tags.title").aside, said::sheet::brainz::agree("1", "2"));
     OUGHT(shown.row("tags.album").aside != said::sheet::brainz::agree("2", "2"));
@@ -2058,12 +2078,13 @@ TRIAL("Properties: MusicBrainz turned off, nothing asked") {
     OUGHT(!twa::row_in(shown.card().sheet(), "mb.state") && !twa::row_in(shown.card().sheet(), "mb.recording"));
 }
 
-// Ctrl+E in the card of a FLAC file: its full report in its pane, as MediaInfo writes it; Tab the
-// JSON, Shift+Tab the names of twa; the filter keeps the lines that hold its words, under their
-// headings in the text; Space picks, Ctrl+C copies the lines picked or all; Esc lets go of the
-// picks, then of the filter; Ctrl+S saves beside the file, asking before it writes over one there;
-// Esc goes back to the card. A folder has no report.
-TRIAL("Properties: the full report, its forms, filter, copy and save") {
+// Ctrl+E in the card of a FLAC file: a popup asks what to do with its report in the form of
+// MediaInfo, and the bar of the card says how it went: its text copied (as `report_text` gives
+// it), its JSON copied, the text and the JSON saved beside the file. A file there already is not
+// written over: the bar asks, and the next save there writes over it, unless the cursor moved in
+// between. A folder has no report, and nothing pops up.
+TRIAL("Properties: MediaInfo copied and saved from the card") {
+    namespace choices = said::report::choices;
     Desk desk;
     Scene scene{{.screen = {150, 50}}};
 
@@ -2072,6 +2093,13 @@ TRIAL("Properties: the full report, its forms, filter, copy and save") {
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
     twa::Workspace& workspace = shown.screen->workspace();
+    const auto chosen = [&](char32_t letter) {
+        scene.press(Key{U'e', Mods{.ctrl = true}});
+        scene.wait(0ms);
+        scene.press(Key{letter});
+        shown.settled();
+    };
+    const auto held = [&desk](const char* path) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{path}))); };
 
     shown.folder().point("A");
     shown.settled();
@@ -2079,121 +2107,278 @@ TRIAL("Properties: the full report, its forms, filter, copy and save") {
     scene.press(Key{U'e', Mods{.ctrl = true}});
     shown.settled();
 
-    OUGHT(dynamic_cast<PropertiesCard*>(workspace.panes()[1]->card()) != nullptr);
+    OUGHT(!scene.where(choices::copy_text::text()).has_value());
 
     shown.folder().point("n.flac");
     shown.settled();
     shown.active(2);
-    scene.press(Key{U'e', Mods{.ctrl = true}});
-    shown.settled();
 
-    auto* report = dynamic_cast<twa::ReportCard*>(workspace.panes()[1]->card());
-    auto* view = dynamic_cast<twa::ReportView*>(workspace.panes()[1]->view());
+    auto* card = dynamic_cast<PropertiesCard*>(workspace.panes()[1]->card());
+    auto* view = dynamic_cast<twa::PropertiesView*>(workspace.panes()[1]->view());
 
-    if (report == nullptr || view == nullptr) {
+    if (card == nullptr || view == nullptr || card->described().empty() || !card->described().front()) {
         OUGHT(false);
 
         return;
     }
 
-    const auto texts = [&report] {
-        std::vector<std::string> made;
+    const std::vector<twa::Report> reports{twa::report_of(card->entries().front(), *card->described().front())};
+    const std::string text = twa::report_text(reports);
+    const std::string json = twa::report_json(reports);
 
-        for (const twa::ReportLine& line : report->lines()) made.push_back(line.text);
-
-        return made;
-    };
-
-    SAME(report->title(), said::report::title("n.flac"));
-    SAME(report->lines().front().text, std::string{"General"});
-    const std::vector<std::string> first = texts();
-
-    OUGHT(std::find(first.begin(), first.end(), twa::report_line("Format", "FLAC")) != first.end());
-
-    scene.press(Key{Code::tab});
+    scene.press(Key{U'e', Mods{.ctrl = true}});
     scene.wait(0ms);
 
-    OUGHT(report->json());
-    SAME(report->lines().front().text, std::string{"{"});
+    OUGHT(scene.where(choices::copy_text::text()).has_value() && scene.where(choices::save_json::text()).has_value());
 
-    scene.press(Key{Code::tab, Mods{.shift = true}});
-    scene.press(Key{Code::tab});
-    scene.press(Key{Code::tab, Mods{.shift = true}});
-    scene.wait(0ms);
-
-    OUGHT(!report->json() && report->own());
-    SAME(report->lines().front().text, said::report::sections::general());
-
-    scene.press(Key{Code::tab, Mods{.shift = true}});
-    shown.screen->filtered();
-    shown.settled();
-    view->field().text = std::string{"BIT rate"};
-    scene.wait(0ms);
-
-    SAME(texts(), (std::vector<std::string>{"General", twa::report_line("Overall bit rate mode", "Variable"), twa::report_line("Overall bit rate", "612 kb/s"), "", "Audio",
-                                            twa::report_line("Bit rate mode", "Variable"), twa::report_line("Bit rate", "480 kb/s")}));
-
-    report->json(true);
-
-    const std::vector<std::string> keys = texts();
-
-    SAME(keys.size(), std::size_t{4});
-    OUGHT(std::all_of(keys.begin(), keys.end(), [](const std::string& line) { return line.find("BitRate") != std::string::npos; }));
-
-    report->json(false);
-    view->table().focus();
-    view->table().current = std::size_t{2};
-    scene.press(Key{U' '});
-    view->table().current = std::size_t{0};
-    scene.press(Key{U' '});
-    scene.press(Key{U'c', Mods{.ctrl = true}});
+    scene.press(Key{choices::copy_text::key()});
     shown.settled();
 
-    SAME(report->picked().size(), std::size_t{1});
-    SAME(desk.clipboard->copied.back(), twa::report_line("Overall bit rate", "612 kb/s"));
-    OUGHT(report->outcome() == twa::ReportCard::Outcome::copied);
+    SAME(desk.clipboard->copied.back(), text);
+    OUGHT(text.starts_with("General\n") && text.find(twa::report_line("Format", "FLAC") + "\n") != std::string::npos);
+    SAME(*view->bar().text, said::report::copied());
+    OUGHT(!scene.where(choices::copy_text::text()).has_value());
 
-    scene.press(Key{Code::escape});
-    scene.press(Key{U'c', Mods{.ctrl = true}});
-    shown.settled();
+    chosen(choices::copy_json::key());
 
-    OUGHT(report->picked().empty() && !report->filter().empty());
-    SAME(desk.clipboard->copied.back(), report->copied());
-    OUGHT(report->copied().starts_with("General\n") && report->copied().ends_with(twa::report_line("Bit rate", "480 kb/s")));
+    SAME(desk.clipboard->copied.back(), json);
+    OUGHT(json.starts_with("{"));
 
-    scene.press(Key{Code::escape});
-    scene.press(Key{U's', Mods{.ctrl = true}});
-    shown.settled();
+    desk.clipboard->takes = false;
+    chosen(choices::copy_text::key());
 
-    const std::string saved = tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/home/n.flac.txt"})));
+    SAME(*view->bar().text, said::report::uncopied());
+    OUGHT(view->bar().has_class("wrong"));
 
-    OUGHT(report->filter().empty() && report->outcome() == twa::ReportCard::Outcome::saved);
-    OUGHT(saved.starts_with("General\n") && saved.find(twa::report_line("Format", "FLAC") + "\n") != std::string::npos);
+    desk.clipboard->takes = true;
+
+    chosen(choices::save_text::key());
+
+    SAME(held("/home/n.flac.txt"), text);
+    SAME(*view->bar().text, said::report::saved("n.flac.txt"));
+    OUGHT(view->bar().has_class("saved"));
+
+    chosen(choices::save_json::key());
+
+    SAME(held("/home/n.flac.json"), json);
 
     tal::wait(desk.loop, desk.memory->write(Path{"/home/n.flac.txt"}, tal::bytes("old")));
-    scene.press(Key{U's', Mods{.ctrl = true}});
+    shown.settled();
+    chosen(choices::save_text::key());
+
+    SAME(held("/home/n.flac.txt"), std::string{"old"});
+    SAME(*view->bar().text, said::report::overwrite("n.flac.txt"));
+    OUGHT(view->bar().has_class("wrong"));
+    OUGHT(card->overwrites(Path{"/home/n.flac.txt"}) && !card->overwrites(Path{"/home/n.flac.json"}));
+
+    view->table().focus();
+    scene.press(Key{Code::down});
     shown.settled();
 
-    OUGHT(report->outcome() == twa::ReportCard::Outcome::asking);
-    SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/home/n.flac.txt"}))), std::string{"old"});
-    SAME(*view->hint().text, said::report::overwrite("n.flac.txt"));
+    OUGHT(!card->overwrites(Path{"/home/n.flac.txt"}) && card->reported().empty());
+
+    chosen(choices::save_text::key());
+
+    SAME(held("/home/n.flac.txt"), std::string{"old"});
+
+    chosen(choices::save_text::key());
+
+    SAME(held("/home/n.flac.txt"), text);
+    SAME(*view->bar().text, said::report::saved("n.flac.txt"));
+}
+
+// The actions under the sections, only those that make sense, with no cursor of their own: Check
+// and MediaInfo for a sound, a click doing one. While the check goes on there is no Check, and its
+// rows (the sums, the integrity, the loudness of a FLAC) load with how far it is: after 150 ms the
+// spinner turns before their values and beside their sections, and it goes with the check, to start
+// anew with the next. A click on Check checks. Two files: both at once by the action, and the
+// comparison back.
+TRIAL("Properties: the actions under the sections and the spinner of what is worked out") {
+    namespace acts = said::sheet::acts;
+    namespace sections = said::sheet::sections;
+    Desk desk;
+    Scene scene{{.screen = {150, 50}}};
+
+    furnished(desk);
+    desk.file("/home/n.flac", std::string{twa::sounds::stereo});
+    desk.file("/home/t.flac", std::string{twa::sounds::tone});
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    const std::string check = acts::check() + " " + acts::check_key();
+    const std::string mediainfo = acts::mediainfo() + " " + acts::mediainfo_key();
+    const auto framed = [&scene](const std::string& text) {
+        for (std::size_t tick = 0; tick < 10; ++tick)
+            if (scene.where(std::string{twa::spinner_frame(tick)} + " " + text).has_value() || scene.where(text + " " + std::string{twa::spinner_frame(tick)}).has_value()) return true;
+
+        return false;
+    };
+
+    shown.folder().point("n.flac");
+    shown.settled();
+
+    SAME(shown.view().acts(), (std::vector<std::string>{check, mediainfo}));
+    SAME(shown.view().actions().area().size.high, 2);
+    SAME(*shown.view().actions().current, std::size_t{2});
+    OUGHT(!shown.view().spinning());
+
+    scene.click(scene.where(acts::mediainfo()).value_or(tal::Spot{}));
+    scene.wait(0ms);
+
+    OUGHT(scene.where(said::report::choices::copy_text::text()).has_value());
 
     scene.press(Key{Code::escape});
-    scene.press(Key{U's', Mods{.ctrl = true}});
+    scene.wait(0ms);
+
+    OUGHT(!scene.where(said::report::choices::copy_text::text()).has_value());
+
+    shown.card().checking(42);
+    shown.view().go_to("sound.integrity");
+    scene.wait(0ms);
+
+    SAME(shown.view().acts(), std::vector<std::string>{mediainfo});
+    OUGHT(shown.row("sums.md5").loading && shown.row("sound.integrity").loading && shown.row("loud.measured").loading && !shown.row("sound.channels").loading);
+    SAME(shown.row("sound.integrity").value, said::sheet::check::counting("42"));
+    OUGHT(shown.view().spinning());
+    OUGHT(scene.where("42%").has_value() && !framed("42%") && !framed(sections::sound()));
+
+    scene.wait(160ms);
+
+    OUGHT(framed("42%") && framed(sections::sound()) && framed(sections::file()) && framed(sections::loudness()) && !framed(sections::tags()));
+
+    shown.card().checking(std::nullopt);
+    scene.wait(0ms);
+
+    OUGHT(!shown.view().spinning() && !framed(sections::sound()) && !shown.row("sound.integrity").loading);
+    SAME(shown.view().acts(), (std::vector<std::string>{check, mediainfo}));
+
+    shown.card().checking(43);
+    scene.wait(0ms);
+
+    OUGHT(scene.where("43%").has_value() && !framed("43%"));
+
+    shown.card().checking(std::nullopt);
+    scene.wait(0ms);
+    scene.click(scene.where(acts::check()).value_or(tal::Spot{}));
     shown.settled();
 
-    OUGHT(report->outcome() == twa::ReportCard::Outcome::asking);
-    SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/home/n.flac.txt"}))), std::string{"old"});
+    OUGHT(!shown.card().checks().empty() && shown.card().checks().front().has_value());
 
-    scene.press(Key{U's', Mods{.ctrl = true}});
+    shown.folder().point("n.flac");
+    shown.folder().toggle();
+    shown.folder().point("t.flac");
+    shown.folder().toggle();
     shown.settled();
 
-    SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/home/n.flac.txt"}))), saved);
+    OUGHT(shown.card().comparing());
+    SAME(shown.view().acts().back(), acts::both() + " " + acts::both_key());
 
-    scene.press(Key{Code::escape});
+    scene.click(scene.where(acts::both()).value_or(tal::Spot{}));
     shown.settled();
 
-    OUGHT(dynamic_cast<PropertiesCard*>(workspace.panes()[1]->card()) != nullptr);
+    OUGHT(!shown.card().comparing());
+    SAME(shown.view().acts().back(), acts::compared() + " " + acts::both_key());
+
+    scene.click(scene.where(acts::compared()).value_or(tal::Spot{}));
+    shown.settled();
+
+    OUGHT(shown.card().comparing());
+}
+
+// While the card reads what a file holds, the list of its sections ends with a line for those still
+// to come: empty for the first 150 ms, then the spinner alone; it goes once the file is read, the
+// list as high as its sections. Two files of one size: the head turns the spinner until their
+// bytes are compared. A third marked: no MediaInfo while it is read, the other two read already. A
+// row being saved turns the spinner in place of its sign.
+TRIAL("Properties: the spinner under the sections while the file is read") {
+    Desk desk;
+    Scene scene{{.screen = {150, 50}}};
+
+    furnished(desk);
+    desk.file("/home/n.flac", std::string{twa::sounds::stereo});
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
+    const tal::Model& parts = shown.view().sections().model();
+    const auto spinner = [](const std::string& text) {
+        for (std::size_t tick = 0; tick < 10; ++tick)
+            if (text == twa::spinner_frame(tick)) return true;
+
+        return false;
+    };
+
+    desk.slow->late = 400ms;
+    shown.folder().point("n.flac");
+    scene.wait(0ms);
+
+    OUGHT(shown.card().reading() && parts.rows() > 0);
+    SAME(parts.entry(parts.rows() - 1, 0).text, std::string{});
+
+    scene.wait(160ms);
+
+    OUGHT(shown.card().reading() && shown.view().spinning());
+    OUGHT(spinner(parts.entry(parts.rows() - 1, 0).text));
+
+    UNTIL(desk.loop, !shown.card().reading());
+    shown.settled();
+
+    OUGHT(!shown.view().spinning());
+    SAME(parts.entry(parts.rows() - 1, 0).text, said::sheet::sections::file());
+    SAME(shown.view().sections().area().size.high, static_cast<int>(parts.rows()));
+
+    desk.file("/home/m.flac", std::string{twa::sounds::stereo});
+    desk.file("/home/t.flac", std::string{twa::sounds::tone});
+    shown.folder().refresh();
+    shown.settled();
+    shown.folder().point("m.flac");
+    shown.folder().toggle();
+    shown.folder().point("n.flac");
+    shown.folder().toggle();
+    UNTIL(desk.loop, shown.card().entries().size() == 2 && !shown.card().reading());
+    scene.wait(160ms);
+
+    const std::string standing = *shown.view().standing().text;
+
+    OUGHT(shown.card().sheet().head.loading && spinner(standing.substr(standing.rfind(' ') + 1)));
+
+    UNTIL(desk.loop, !shown.card().sheet().head.loading);
+    shown.settled();
+
+    OUGHT(!shown.view().spinning());
+
+    shown.folder().point("t.flac");
+    shown.folder().toggle();
+    UNTIL(desk.loop, shown.card().entries().size() == 3);
+
+    const std::vector<std::string> reading = shown.view().acts();
+
+    OUGHT(shown.card().reading() && shown.card().described().front().has_value());
+    OUGHT(std::none_of(reading.begin(), reading.end(), [](const std::string& one) { return one.starts_with(said::sheet::acts::mediainfo()); }));
+
+    UNTIL(desk.loop, !shown.card().reading());
+    shown.settled();
+    shown.folder().toggle();
+    shown.folder().point("m.flac");
+    shown.folder().toggle();
+    shown.folder().point("n.flac");
+    UNTIL(desk.loop, shown.card().entries().size() == 1 && !shown.card().reading());
+    shown.settled();
+
+    OUGHT(!shown.card().give(shown.row("file.name"), "o.flac").has_value());
+
+    desk.slow->freeze();
+    shown.card().save();
+    shown.view().go_to("file.name");
+    scene.wait(160ms);
+
+    const tal::Spot named = scene.where("o.flac").value_or(tal::Spot{});
+
+    OUGHT(shown.card().saving() && shown.view().spinning());
+    OUGHT(spinner(scene.at(tal::Spot{named.x + 7, named.y}).cluster));
+
+    desk.slow->thaw();
+    UNTIL(desk.loop, !shown.card().saving());
+    shown.settled();
+
+    OUGHT(!shown.view().spinning());
 }
 
 // Two files marked are compared: A and B side by side in columns headed by their names, the rules

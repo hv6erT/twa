@@ -722,7 +722,7 @@ void Workspace::heard(Pane& pane) {
         notified(told_on);
     }));
     hooks.add(pane.on<ReportAsked>([this](ReportAsked& what) {
-        ReportAsked told_on{what.card};
+        ReportAsked told_on{what.card, what.at};
 
         notified(told_on);
     }));

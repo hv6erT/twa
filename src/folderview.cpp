@@ -23,9 +23,6 @@ namespace {
 // How often the view of this computer reads the volumes again.
 constexpr auto measuring = 2s;
 
-// The frames of the spinner of a slow read, one every tenth of a second.
-constexpr std::array<std::string_view, 10> spinning{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"};
-
 // A column that takes the focus, so that the keys come to the view of a notice without answers.
 class Notice : public tal::Column {
 public:
@@ -659,7 +656,7 @@ void FolderView::bannered() {
 void FolderView::spun() {
     if (!folder().reading() && !folder().listing_more()) return;
 
-    const std::string_view frame = spinning[spin_ % spinning.size()];
+    const std::string_view frame = spinner_frame(spin_);
     const std::size_t many = folder().count();
 
     ++spin_;

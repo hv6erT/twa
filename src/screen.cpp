@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "tal/bytes.hpp"
 #include "tal/share.hpp"
 #include "tal/json.hpp"
 #include "tal/key.hpp"
@@ -403,7 +404,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<SaveEnded>([this](SaveEnded& what) { save_ended(what.card); }));
     hooks_.add(workspace_->on<CheckAsked>([this](CheckAsked& what) { actions_->checking(what.card); }));
     hooks_.add(workspace_->on<ChecksAsked>([this](ChecksAsked& what) { actions_->looked_up(what.card); }));
-    hooks_.add(workspace_->on<ReportAsked>([this](ReportAsked& what) { reported(what.card); }));
+    hooks_.add(workspace_->on<ReportAsked>([this](ReportAsked& what) { reported(what.card, what.at); }));
     hooks_.add(workspace_->on<SideShowAsked>([this](SideShowAsked& what) { side_shown(what.card, what.entry); }));
     hooks_.add(workspace_->on<SideTrashAsked>([this](SideTrashAsked& what) { actions_->trashing(what.card.files(), {what.entry}, false, true); }));
     hooks_.add(workspace_->on<ReleasesAsked>([this](ReleasesAsked& what) {
@@ -1399,19 +1400,13 @@ void Screen::refused(const tal::Path& file, const std::string& why) {
 }
 
 // Ctrl+F: the line of the filter in the view of the active folder card (not this computer), with
-// the options of the filter used last (`FolderView::filtering`); in a card of media properties or
-// of a full report, its field of the filter (`PropertiesView::filtering`, `ReportView::filtering`).
+// the options of the filter used last (`FolderView::filtering`); in a card of media properties, its
+// field of the filter (`PropertiesView::filtering`).
 void Screen::filtered() {
     Pane* pane = workspace_->active();
 
     if (auto* properties = pane != nullptr ? dynamic_cast<PropertiesView*>(pane->view()) : nullptr) {
         properties->filtering();
-
-        return;
-    }
-
-    if (auto* report = pane != nullptr ? dynamic_cast<ReportView*>(pane->view()) : nullptr) {
-        report->filtering();
 
         return;
     }
@@ -1500,21 +1495,93 @@ void Screen::side_shown(PropertiesCard& card, const tal::fs::Entry& entry) {
     (void)workspace_->add(made, *pane);
 }
 
-// The full report of the entries `card` shows (`report_of`), in a card of the active pane.
-void Screen::reported(PropertiesCard& card) {
+// What to do with the report of the entries `card` shows (`report_of`), asked in a popup shown `at`
+// that place (else in the middle): its text or JSON copied, or saved beside the file
+// (`report_destination`); the card says how it went.
+void Screen::reported(PropertiesCard& card, std::optional<tal::Spot> at) {
+    namespace choices = said::report::choices;
     std::vector<Report> reports;
     std::vector<tal::fs::Entry> entries;
 
-    for (std::size_t at = 0; at < card.entries().size() && at < card.described().size(); ++at) {
-        if (!card.described()[at]) continue;
+    for (std::size_t index = 0; index < card.entries().size() && index < card.described().size(); ++index) {
+        if (!card.described()[index]) continue;
 
-        reports.push_back(report_of(card.entries()[at], *card.described()[at]));
-        entries.push_back(card.entries()[at]);
+        reports.push_back(report_of(card.entries()[index], *card.described()[index]));
+        entries.push_back(card.entries()[index]);
     }
 
-    Pane* pane = workspace_->active();
+    if (reports.empty()) return;
 
-    if (pane != nullptr && !reports.empty()) (void)workspace_->add(std::make_shared<ReportCard>(std::move(reports), std::move(entries), card.files(), clipboard_), *pane);
+    const std::weak_ptr<PropertiesCard> kept = std::static_pointer_cast<PropertiesCard>(card.shared_from_this());
+    const tal::Port<tal::fs::Files> files = card.files();
+    const std::string text = report_text(reports);
+    const std::string json = report_json(reports);
+    auto popup = std::make_shared<Popup>(said::report::title());
+    const auto choice = [&popup](std::string said, char32_t letter, auto what) {
+        auto made = std::make_shared<tal::Action>(std::move(said), letter);
+
+        popup->add(made, made->on<tal::Run>([what](tal::Run&) { what(); }));
+    };
+
+    choice(choices::copy_text::text(), choices::copy_text::key(), [this, kept, text] { works_.run(report_copied(kept, text)); });
+    choice(choices::copy_json::text(), choices::copy_json::key(), [this, kept, json] { works_.run(report_copied(kept, json)); });
+    choice(choices::save_text::text(), choices::save_text::key(), [this, kept, files, where = report_destination(entries, false), text] { works_.run(report_saved(kept, files, where, text)); });
+    choice(choices::save_json::text(), choices::save_json::key(), [this, kept, files, where = report_destination(entries, true), json] { works_.run(report_saved(kept, files, where, json)); });
+    popped(popup, at);
+}
+
+// Puts `text` on the clipboard; the card `card`, while it lives, says whether it went there.
+tal::Task<void> Screen::report_copied(std::weak_ptr<PropertiesCard> card, std::string text) {
+    bool went = false;
+
+    try {
+        tal::Task<bool> giving = clipboard_->copy(std::move(text));
+
+        went = co_await std::move(giving);
+    } catch (const tal::Trouble&) {
+    }
+
+    if (const std::shared_ptr<PropertiesCard> held = card.lock()) held->reported_as(went ? said::report::copied() : said::report::uncopied(), went);
+}
+
+// Writes `text` to `where` through `files`; a file there already is not written over unless the
+// card `card` asked about it the last time (`PropertiesCard::overwrites`), else it asks now. The
+// card, while it lives, says how it went.
+tal::Task<void> Screen::report_saved(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, tal::Path where, std::string text) {
+    const std::string name{where.name()};
+    bool over = false;
+    bool there = false;
+
+    if (const std::shared_ptr<PropertiesCard> asked = card.lock()) over = asked->overwrites(where);
+
+    if (!over) {
+        try {
+            tal::Task<tal::fs::Entry> looking = files->look(where);
+
+            (void)co_await std::move(looking);
+            there = true;
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    bool written = false;
+
+    if (!there) {
+        try {
+            tal::Task<void> writing = files->write(where, tal::bytes(text));
+
+            co_await std::move(writing);
+            written = true;
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    const std::shared_ptr<PropertiesCard> held = card.lock();
+
+    if (held == nullptr) co_return;
+
+    if (there) held->reported_as(said::report::overwrite(name), false, where);
+    else held->reported_as(written ? said::report::saved(name) : said::report::unsaved(name), written);
 }
 
 // Ctrl+C in a card of properties: the rows picked, or else those in sight, copied to the clipboard

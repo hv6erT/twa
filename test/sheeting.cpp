@@ -301,7 +301,7 @@ TRIAL("Properties: the sheet of a film, section by section") {
 
     const PropertySheet sdr = twa::sheet_of({entry, &plain, nullptr, {}, {}});
 
-    OUGHT(std::none_of(sdr.sections[1].groups[0].rows.begin(), sdr.sections[1].groups[0].rows.end(), [](const SheetRow& one) { return one.key == "video1.mastering"; }));
+    OUGHT(std::none_of(sdr.sections[1].groups[0].rows.begin(), sdr.sections[1].groups[0].rows.end(), [](const SheetRow& row) { return row.key == "video1.mastering"; }));
     SAME(row_of(sdr, "video1.colours").aside, "BT.709 · " + said::sheet::matrix("RGB"));
     SAME(row_of(sdr, "video1.depth").aside, std::string{"RGB"});
     SAME(row_of(sdr, "video1.frames").value, said::info::frame_rate("25"));

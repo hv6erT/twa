@@ -103,14 +103,15 @@ bool lettered(const tal::Action& one) {
 // The bar on top: F10, then the titles File, Edit, View, Library, Tools and Help in order (Go and
 // Window are submenus of View), with "⊞ Layout" still at the right end. F10 opens the first menu
 // and Esc closes it. Every position has a letter of its text no other position of its menu has, and
-// the key of its command, which no other command has built in; a letter runs its command. Positions
-// follow things as they stand each time the menu opens: "Open" only on an entry, "Open with" only
-// on a file, Back only with a way back (its command, and so the palette and its key, too), Paste on
-// any folder, as another program may have handed files; Help waits for twa to have it, the list of
-// keys is there; the sorting of the card is checked with its way, and the active pane among the
-// panes there are. A press on a title opens its menu as things stand too. About opens the card of
-// the program, which tells twa's version. View holds Go and Window, Window holds the panes. A key
-// the command takes later shows on its position.
+// the key of its command, which no other command has built in; a letter runs its command. File has
+// one position of the properties, the rest of them being in the card. Positions follow things as
+// they stand each time the menu opens: "Open" only on an entry, "Open with" only on a file, Back
+// only with a way back (its command, and so the palette and its key, too), Paste on any folder, as
+// another program may have handed files; Help waits for twa to have it, the list of keys is there;
+// the sorting of the card is checked with its way, and the active pane among the panes there are. A
+// press on a title opens its menu as things stand too. About opens the card of the program, which
+// tells twa's version. View holds Go and Window, Window holds the panes. A key the command takes
+// later shows on its position.
 TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as things stand") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
@@ -160,6 +161,8 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
     }
 
     SAME(letters.size(), file.size());
+
+    for (const std::string_view id : {"properties-check", "properties-musicbrainz", "properties-report", "properties-compare"}) OUGHT(shown.screen->menu().position(id) == nullptr);
 
     const std::vector<std::shared_ptr<tal::Action>> all = shown.screen->commands().all();
 

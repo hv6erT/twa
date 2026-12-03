@@ -9,6 +9,7 @@
 
 #include "tal/fs.hpp"
 #include "tal/meta.hpp"
+#include "tal/path.hpp"
 
 namespace twa {
 
@@ -58,14 +59,18 @@ struct ReportLine {
 
 [[nodiscard]] Report report_of(const tal::fs::Entry& entry, const tal::meta::Description& one);
 
-[[nodiscard]] std::string field_name(std::string_view key, bool own);
+[[nodiscard]] std::string field_name(std::string_view key);
 
-[[nodiscard]] std::string section_title(const ReportSection& one, bool own);
+[[nodiscard]] std::string section_title(const ReportSection& one);
 
 [[nodiscard]] std::string report_line(std::string_view name, std::string_view value);
 
-[[nodiscard]] std::vector<ReportLine> report_lines(const std::vector<Report>& reports, bool own);
+[[nodiscard]] std::vector<ReportLine> report_lines(const std::vector<Report>& reports);
 
 [[nodiscard]] std::string report_json(const std::vector<Report>& reports);
+
+[[nodiscard]] std::string report_text(const std::vector<Report>& reports);
+
+[[nodiscard]] tal::Path report_destination(const std::vector<tal::fs::Entry>& entries, bool json);
 
 }

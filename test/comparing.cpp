@@ -145,7 +145,7 @@ TRIAL("Comparison: two films by the rules of coming in, the better side marked, 
 }
 
 // The same film in another length is another version: both stay. Two alike are even. Of one size,
-// until their bytes are known they are being compared; the same bytes say so alone.
+// until their bytes are known the head loads; the same bytes say so alone.
 TRIAL("Comparison: another version, even, the same bytes and the bytes being compared") {
     namespace compare = twa::said::sheet::compare;
     const Side longer = film("/f/Diuna.cut.mkv", 1920, 800, 8, false, "h264", 29'100'000, {"eng"}, {}, std::chrono::minutes{170}, 33'900'000'000);
@@ -153,9 +153,10 @@ TRIAL("Comparison: another version, even, the same bytes and the bytes being com
 
     OUGHT(twa::comparison_of(full_hd().source(), longer.source(), false).head.standing.starts_with(tally("0", "0") + " · " + compare::version() + " · "));
     OUGHT(twa::comparison_of(full_hd().source(), twin.source(), false).head.standing.starts_with(tally("0", "0") + " · " + compare::even() + " · "));
-    OUGHT(twa::comparison_of(full_hd().source(), twin.source(), std::nullopt).head.standing.find(compare::sampling()) != std::string::npos);
-    OUGHT(twa::comparison_of(full_hd().source(), longer.source(), std::nullopt).head.standing.find(compare::sampling()) != std::string::npos);
-    OUGHT(twa::comparison_of(four_k().source(), full_hd().source(), std::nullopt).head.standing.find(compare::sampling()) == std::string::npos);
+    OUGHT(twa::comparison_of(full_hd().source(), twin.source(), std::nullopt).head.loading);
+    OUGHT(twa::comparison_of(full_hd().source(), longer.source(), std::nullopt).head.loading);
+    OUGHT(!twa::comparison_of(full_hd().source(), twin.source(), false).head.loading);
+    OUGHT(!twa::comparison_of(four_k().source(), full_hd().source(), std::nullopt).head.loading);
     OUGHT(twa::comparison_of(full_hd().source(), twin.source(), true).head.standing.starts_with(compare::same() + " · "));
 }
 

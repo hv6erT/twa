@@ -146,7 +146,6 @@ add_library(twa-core STATIC
   src/documents.cpp
   src/queue.cpp
   src/report.cpp
-  src/reportcard.cpp
   src/screen.cpp
   src/searching.cpp
   src/screenoptions.cpp

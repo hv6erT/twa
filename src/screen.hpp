@@ -44,7 +44,7 @@
 #include "librarydesk.hpp"
 #include "lookups.hpp"
 #include "properties.hpp"
-#include "reportcard.hpp"
+#include "report.hpp"
 #include "mainmenu.hpp"
 #include "opening.hpp"
 #include "operations.hpp"
@@ -156,7 +156,11 @@ private:
 
     void licenced(Licence which);
 
-    void reported(PropertiesCard& card);
+    void reported(PropertiesCard& card, std::optional<tal::Spot> at);
+
+    [[nodiscard]] tal::Task<void> report_copied(std::weak_ptr<PropertiesCard> card, std::string text);
+
+    [[nodiscard]] tal::Task<void> report_saved(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, tal::Path where, std::string text);
 
     void side_shown(PropertiesCard& card, const tal::fs::Entry& entry);
 

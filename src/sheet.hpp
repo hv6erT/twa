@@ -37,6 +37,7 @@ struct SheetRow {
     std::vector<std::string> values{};
     bool own = false;
     int better = 0;
+    bool loading = false;
 
     friend bool operator==(const SheetRow&, const SheetRow&) = default;
 };
@@ -68,6 +69,7 @@ struct SheetHead {
     std::string line;
     std::vector<SheetChip> chips;
     std::string standing;
+    bool loading = false;
 
     friend bool operator==(const SheetHead&, const SheetHead&) = default;
 };

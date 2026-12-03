@@ -986,7 +986,9 @@ TRIAL("Networking: a share reached while a folder is read, the read given up") {
     settled(desk, scene);
 
     OUGHT(card.folder().same(Path{"/net/teka/Biblioteka"}));
-    OUGHT(std::find(card.names().begin(), card.names().end(), "Filmy") != card.names().end());
+    const std::vector<std::string> names = card.names();
+
+    OUGHT(std::find(names.begin(), names.end(), "Filmy") != names.end());
 
     card.go(Path{});
     settled(desk, scene);

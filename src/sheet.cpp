@@ -600,11 +600,19 @@ std::string decibels(double value) { return said::sheet::loud::db(tal::text::num
 // The row of the loudness measured by the check (Zmierzona): the integrated loudness in LUFS and
 // as R128 says it (to -23 LUFS), with the gain of ReplayGain 2.0 (to -18 LUFS) and the sample
 // peak; an action that Enter takes into the tags. Before the check, what it would measure: FLAC
-// is measured, other sound is not.
+// is measured, other sound is not; while the check reads a FLAC, how far it is, loading.
 SheetRow measured_row(const SheetSource& source) {
     const tal::meta::Description& one = *source.described;
     const bool flac = std::any_of(one.streams.begin(), one.streams.end(), [](const Stream& stream) { return stream.codec == "flac"; });
     const Checked* checked = source.checked;
+
+    if (source.checking && flac) {
+        SheetRow made{"loud.measured", said::sheet::names::measured(), said::sheet::check::counting(std::to_string(*source.checking)), {}, RowKind::read};
+
+        made.loading = true;
+
+        return made;
+    }
 
     if (checked == nullptr || !checked->sound || (!checked->loudness && checked->histogram.empty()))
         return SheetRow{"loud.measured", said::sheet::names::measured(), "—", flac ? said::sheet::loud::press() : said::sheet::loud::unmeasurable(), RowKind::read};
@@ -618,8 +626,8 @@ SheetRow measured_row(const SheetSource& source) {
 }
 
 // The group of the sums of the file of `source` (Sumy): CRC-32, MD5, SHA-1, SHA-256 and SHA-512
-// once checked (how far while checking), the row to compare a sum given with them, and a row for
-// each file of sums beside it that names it.
+// once checked (how far while checking, loading), the row to compare a sum given with them, and a
+// row for each file of sums beside it that names it.
 SheetGroup sums_group(const SheetSource& source) {
     SheetGroup made{said::sheet::groups::sums(), {}};
     const Checked* checked = source.checked;
@@ -641,6 +649,7 @@ SheetGroup sums_group(const SheetSource& source) {
         }
 
         made.rows.push_back(SheetRow{"sums." + std::string{kind}, name, value, aside, RowKind::read});
+        made.rows.back().loading = source.checking.has_value();
     }
 
     std::string aside = said::sheet::sums::paste();
@@ -724,8 +733,9 @@ std::string scheme_named(const tal::meta::Description& one) {
     return {};
 }
 
-// What the check of the sound says in a row: while it reads, how far; after it, the frames whole,
-// the damage and where it starts, or that there is nothing to compare with; before it, nothing.
+// What the check of the sound says in a row: while it reads, how far (the row loading); after it,
+// the frames whole, the damage and where it starts, or that there is nothing to compare with;
+// before it, nothing.
 std::pair<std::string, std::string> integrity_said(const SheetSource& source) {
     if (source.checking) return {said::sheet::check::counting(std::to_string(*source.checking)), {}};
 
@@ -814,7 +824,7 @@ std::size_t brainz_differing(const SheetSource& source) {
 
 // The note of the head on what MusicBrainz says of the sound `source`: all agrees, so many fields
 // differ, the recording is not on its release, there is no such release, MusicBrainz cannot be
-// reached or is being asked; nothing when it is off or not asked.
+// reached; nothing when it is off, not asked or being asked (its section shows that it loads).
 std::string brainz_note(const SheetSource& source) {
     if (source.brainz == nullptr) return {};
 
@@ -827,7 +837,7 @@ std::string brainz_note(const SheetSource& source) {
         case Brainz::State::unmatched: return said::sheet::head::brainz_unmatched();
         case Brainz::State::missing: return said::sheet::head::brainz_missing();
         case Brainz::State::offline: return said::sheet::head::brainz_offline();
-        case Brainz::State::asking: return said::sheet::head::brainz_asking();
+        case Brainz::State::asking:
         case Brainz::State::none:
         case Brainz::State::off: break;
     }
@@ -838,7 +848,7 @@ std::string brainz_note(const SheetSource& source) {
 // The section of what MusicBrainz says of a sound (`one`): its recording with its length, its
 // release with its country, date and medium, the group of the release with the year it first came
 // out, the artist of the release; each with the page of MusicBrainz beside it, which Enter opens.
-// Before that, a row of how the asking stands.
+// Before that, a row of how the asking stands, loading while MusicBrainz is asked.
 SheetSection brainz_section(const Brainz& one) {
     SheetGroup group{said::sheet::groups::musicbrainz(), {}};
     const auto paged = [&group](std::string key, std::string label, std::string value, std::string_view kind, const std::string& id) {
@@ -852,15 +862,16 @@ SheetSection brainz_section(const Brainz& one) {
 
         switch (one.state) {
             case Brainz::State::off: state = said::sheet::brainz::off(); break;
-            case Brainz::State::asking: state = said::sheet::brainz::asking(); break;
             case Brainz::State::missing: state = said::sheet::brainz::missing(); break;
             case Brainz::State::offline: state = said::sheet::brainz::offline(); break;
+            case Brainz::State::asking:
             case Brainz::State::none:
             case Brainz::State::found:
             case Brainz::State::unmatched: break;
         }
 
         group.rows.push_back(SheetRow{"mb.state", said::sheet::names::brainz_state(), state, {}, RowKind::read});
+        group.rows.back().loading = one.state == Brainz::State::asking;
 
         return SheetSection{"musicbrainz", said::sheet::sections::musicbrainz(), {std::move(group)}};
     }
@@ -969,6 +980,7 @@ std::vector<SheetSection> sound_sections(const SheetSource& source) {
     const auto [integrity, integrity_aside] = integrity_said(source);
 
     sound.rows.push_back(SheetRow{"sound.integrity", said::sheet::names::integrity(), integrity, integrity_aside, RowKind::read});
+    sound.rows.back().loading = source.checking.has_value();
 
     const tal::meta::Mpeg* lame = stream != nullptr && stream->mpeg ? &*stream->mpeg : nullptr;
     const auto gain = [&](std::string key, std::string label, std::string_view field, const std::optional<double>* from_lame, bool peak) {
@@ -1502,7 +1514,8 @@ std::vector<SheetChip> tallied(const std::vector<PropertySheet>& sheets, const s
 }
 
 // What MusicBrainz says of several sounds, counted: "MusicBrainz: ✓ 10 agree · ≠ 2 differ · ✗ 1 not
-// found · 3 waiting"; empty when none of them has a release that MusicBrainz was asked for.
+// found · 3 waiting" (for the network); empty when none of them has a release that MusicBrainz
+// answered for. Those still being asked are not counted: the head shows that they load.
 std::string brainz_counted(const std::vector<SheetSource>& sources) {
     std::size_t agree = 0;
     std::size_t differ = 0;
@@ -1516,8 +1529,8 @@ std::string brainz_counted(const std::vector<SheetSource>& sources) {
             case Brainz::State::found: (brainz_differing(one) == 0 ? agree : differ) += 1; break;
             case Brainz::State::unmatched:
             case Brainz::State::missing: ++lost; break;
-            case Brainz::State::asking:
             case Brainz::State::offline: ++waiting; break;
+            case Brainz::State::asking:
             case Brainz::State::none:
             case Brainz::State::off: break;
         }
@@ -1616,7 +1629,8 @@ std::optional<SheetRow> album_row(const std::vector<SheetSource>& sources) {
 }
 
 // The head of several entries: how many, their size and length together and what they all are
-// (when one kind); chips of their kinds counted (`tallied`); a warning naming those that stand out.
+// (when one kind); chips of their kinds counted (`tallied`); a warning naming those that stand out;
+// loading while MusicBrainz is asked for any of them.
 SheetHead head_of(const std::vector<SheetSource>& sources, const std::vector<PropertySheet>& sheets) {
     SheetHead made;
     std::uint64_t bytes = 0;
@@ -1656,6 +1670,8 @@ SheetHead head_of(const std::vector<SheetSource>& sources, const std::vector<Pro
     if (std::string verdicts = verdicts_counted(sources); !verdicts.empty()) made.standing = dotted({verdicts, made.standing});
 
     if (std::string brainz = brainz_counted(sources); !brainz.empty()) made.standing = dotted({made.standing, brainz});
+
+    made.loading = std::any_of(sources.begin(), sources.end(), [](const SheetSource& one) { return one.brainz != nullptr && one.brainz->state == Brainz::State::asking; });
 
     return made;
 }

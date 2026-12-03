@@ -34,11 +34,11 @@ changed, rows with a value; ⊕ (Alt+S) pins the filter, so that it stays from f
 goes from section to section, Space picks rows and Ctrl+C copies them (or the rows in sight),
 Alt+P carries those picked onto the entries marked.
 
-Alt+Y (File, "Properties: check") reads the files of the card whole, once, and tells: their CRC-32,
-MD5, SHA-1, SHA-256 and SHA-512 (Checksums, in the File section of one file); of a FLAC the MD5 of
-its sound against the one in the file and every frame by its CRC, of an MP3 or Ogg the CRCs of
-frames, pages and the LAME tag, with the place of the first damage; and of a FLAC its loudness (EBU
-R128). On "Compare with…" Ctrl+V pastes a sum from a page and ✓ marks the one that agrees; sums
+Alt+Y (or "✓ Check" under the sections) reads the files of the card whole, once, and tells: their
+CRC-32, MD5, SHA-1, SHA-256 and SHA-512 (Checksums, in the File section of one file); of a FLAC the
+MD5 of its sound against the one in the file and every frame by its CRC, of an MP3 or Ogg the CRCs
+of frames, pages and the LAME tag, with the place of the first damage; and of a FLAC its loudness
+(EBU R128). On "Compare with…" Ctrl+V pastes a sum from a page and ✓ marks the one that agrees; sums
 files beside the file (.md5, .sha1, .sha256, .sha512, .sfv, .ffp) are found by themselves and Alt+Y
 checks the file against them. Loudness shows ReplayGain from the tags and the one measured; Enter on
 "Measured" writes it into the tags, and for an album whose tracks are all marked into all of them.
@@ -53,14 +53,17 @@ artist, track and disc, date, label, catalogue number, ISRC) has what it says be
 head counts them; Ctrl+B takes what it says as a change that waits, for several marked each its own.
 MusicBrainz turned off in the options is never asked.
 
-Ctrl+E (or "≡ Full report…" under the sections) shows the full report of the entries in the form
-MediaInfo writes it: General, Video, Audio, Text, Image and Menu, each field by MediaInfo's name,
-padded to 41 columns, with its value as MediaInfo writes it, so the text can go where someone asks
-for "mediainfo"; only what twa reads is there. Tab switches to the JSON of `mediainfo
---Output=JSON`, Shift+Tab to the names in twa's language. Ctrl+F filters the lines (each under the
-heading of its section), Space picks them, Ctrl+C copies those picked or all, Ctrl+S saves the
-report beside the file (its name with .txt or .json after it, mediainfo.txt for several) and asks
-before it writes over one; Esc goes back to the card.
+Ctrl+E (or "⧉ MediaInfo" under the sections) asks what to do with the report of the entries in
+the form MediaInfo writes it: General, Video, Audio, Text, Image and Menu, each field by MediaInfo's
+name, padded to 41 columns, with its value as MediaInfo writes it, so the text can go where someone
+asks for "mediainfo"; only what twa reads is there. The text or the JSON of `mediainfo
+--Output=JSON` goes to the clipboard, or is saved beside the file (its name with .txt or .json after
+it, mediainfo.txt for several); a file there already is asked about in the bar first, and saving
+again writes over it. Under the sections stand only the actions that make sense now, each with its
+key: ✓ Check (Alt+Y), ⧉ MediaInfo (Ctrl+E), ♫ MusicBrainz (Ctrl+B) on a row where it says
+otherwise, ⇄ Both at once (Ctrl+D) for two files. Whatever is still worked out (the file read, a
+check, MusicBrainz asked, rows saved, two files compared byte by byte) turns a spinner where its
+value will be and beside its section.
 
 Two files marked are compared: A and B side by side in columns named by their files, at first only
 the rows that differ in sight ("≠ differing"). For two films the rules of coming in stand first
@@ -201,7 +204,7 @@ Every change works at once and is kept in `settings.json` in twa's folder of set
 | Alt+V, Alt+I, Alt+O, Shift+Enter, Alt+H | preview, properties, open in, open with, history |
 | Alt+Y | check the files whole: checksums, damage, loudness |
 | Ctrl+B | in the card of properties: take what MusicBrainz says |
-| Ctrl+E | in the card of properties: the full report (MediaInfo, JSON) |
+| Ctrl+E | in the card of properties: MediaInfo, copied or saved (text, JSON) |
 | Ctrl+D | in the card of two files: the comparison or both at once |
 | Alt+D, Ctrl+O | the tree, a console |
 | Alt+B, Alt+U, Alt+K, Alt+L | a new library, tidying, a poster, the history of a library |

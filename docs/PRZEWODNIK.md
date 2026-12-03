@@ -34,16 +34,16 @@ zmienione, wiersze z wartością; ⊕ (Alt+S) przypina filtr, żeby został od p
 przechodzi między sekcjami, spacja zaznacza wiersze, a Ctrl+C je kopiuje (albo widoczne), Alt+P
 przenosi zaznaczone na pozycje zaznaczone w panelu.
 
-Alt+Y (Plik, „Właściwości: sprawdź”) czyta pliki karty w całości, raz, i mówi: ich CRC-32, MD5,
-SHA-1, SHA-256 i SHA-512 (Sumy, w sekcji Plik jednego pliku); we FLAC MD5 dźwięku wobec zapisanego w
-pliku i każdą ramkę według jej CRC, w MP3 i Ogg sumy CRC ramek, stron i tagu LAME, z miejscem
-pierwszego uszkodzenia; a we FLAC jego głośność (EBU R128). Na „Porównaj z…” Ctrl+V wkleja sumę ze
-strony, a ✓ wskazuje tę, która się zgadza; pliki sum obok pliku (.md5, .sha1, .sha256, .sha512,
-.sfv, .ffp) znajdują się same, a Alt+Y sprawdza z nimi plik. Głośność pokazuje ReplayGain z tagów i
-głośność zmierzoną; Enter na „Zmierzona” wpisuje jej ReplayGain do tagów, a dla albumu, którego
-wszystkie utwory są zaznaczone, do wszystkich. W Tagach „Inne pola” rozwija Enter, a zmieniają się
-według kluczy, także nieznanych twa. To, co przeczytano, zostaje w checks.json, dopóki plik się nie
-zmieni.
+Alt+Y (albo „✓ Sprawdź” pod spisem sekcji) czyta pliki karty w całości, raz, i mówi: ich CRC-32,
+MD5, SHA-1, SHA-256 i SHA-512 (Sumy, w sekcji Plik jednego pliku); we FLAC MD5 dźwięku wobec
+zapisanego w pliku i każdą ramkę według jej CRC, w MP3 i Ogg sumy CRC ramek, stron i tagu LAME, z
+miejscem pierwszego uszkodzenia; a we FLAC jego głośność (EBU R128). Na „Porównaj z…” Ctrl+V wkleja
+sumę ze strony, a ✓ wskazuje tę, która się zgadza; pliki sum obok pliku (.md5, .sha1, .sha256,
+.sha512, .sfv, .ffp) znajdują się same, a Alt+Y sprawdza z nimi plik. Głośność pokazuje ReplayGain z
+tagów i głośność zmierzoną; Enter na „Zmierzona” wpisuje jej ReplayGain do tagów, a dla albumu,
+którego wszystkie utwory są zaznaczone, do wszystkich. W Tagach „Inne pola” rozwija Enter, a
+zmieniają się według kluczy, także nieznanych twa. To, co przeczytano, zostaje w checks.json, dopóki
+plik się nie zmieni.
 
 Dźwięk otagowany wydaniem z MusicBrainz (tak taguje Picard) ma sekcję MusicBrainz: nagranie,
 wydanie, grupę wydań i wykonawcę albumu, a Enter otwiera stronę każdego z nich. MusicBrainz pytamy
@@ -53,14 +53,17 @@ albumu, utwór i płyta, data, wydawca, numer katalogowy, ISRC), stoi to, co mó
 karty liczy takie tagi. Ctrl+B bierze tę wartość jako zmianę czekającą, przy kilku zaznaczonych
 każdemu jego. MusicBrainz wyłączonego w Opcjach nie pytamy.
 
-Ctrl+E (albo „≡ Pełny raport…” pod spisem sekcji) pokazuje pełny raport pozycji w postaci MediaInfo:
-General, Video, Audio, Text, Image i Menu, każde pole pod nazwą MediaInfo, wyrównaną do 41 znaków, z
-wartością zapisaną tak jak w MediaInfo, więc tekst da się wkleić tam, gdzie ktoś prosi o
-„mediainfo”; są w nim tylko pola, które twa czyta. Tab przełącza na JSON w kształcie `mediainfo
---Output=JSON`, a Shift+Tab na polskie nazwy. Ctrl+F filtruje wiersze (każdy pod nagłówkiem swojej
-sekcji), spacja je zaznacza, Ctrl+C kopiuje zaznaczone albo wszystkie, Ctrl+S zapisuje raport obok
-pliku (jego nazwa z .txt albo .json na końcu, przy kilku mediainfo.txt) i pyta, zanim zastąpi
-istniejący; Esc wraca do karty.
+Ctrl+E (albo „⧉ MediaInfo” pod spisem sekcji) pyta, co zrobić z raportem pozycji w postaci
+MediaInfo: General, Video, Audio, Text, Image i Menu, każde pole pod nazwą MediaInfo, wyrównaną do
+41 znaków, z wartością zapisaną tak jak w MediaInfo, więc tekst da się wkleić tam, gdzie ktoś prosi
+o „mediainfo”; są w nim tylko pola, które twa czyta. Tekst albo JSON w kształcie `mediainfo
+--Output=JSON` trafia do schowka albo do pliku obok (jego nazwa z .txt albo .json na końcu, przy
+kilku mediainfo.txt); gdy plik już jest, pasek najpierw o to pyta, a ponowny zapis go zastępuje.
+Pod spisem sekcji stoją tylko działania, które mają teraz sens, każde ze swoim klawiszem: ✓ Sprawdź
+(Alt+Y), ⧉ MediaInfo (Ctrl+E), ♫ MusicBrainz (Ctrl+B) na wierszu, w którym mówi inaczej, ⇄ Oba
+naraz (Ctrl+D) przy dwóch plikach. Co jeszcze się liczy (odczyt pliku, sprawdzanie, pytanie
+MusicBrainz, zapis wierszy, porównanie bajtów dwóch plików), ma kręcący się znak tam, gdzie pojawi
+się wynik, i obok swojej sekcji.
 
 Dwa zaznaczone pliki karta porównuje: A i B stoją obok siebie w kolumnach z nazwami plików, a na
 starcie widać tylko wiersze, które się różnią („≠ różne”). Przy dwóch filmach na górze stoją zasady
@@ -200,7 +203,7 @@ gdzie indziej).
 | Alt+V, Alt+I, Alt+O, Shift+Enter, Alt+H | podgląd, właściwości, otwórz w, otwórz za pomocą, historia |
 | Alt+Y | sprawdź pliki w całości: sumy, uszkodzenia, głośność |
 | Ctrl+B | w karcie właściwości: weź wartość z MusicBrainz |
-| Ctrl+E | w karcie właściwości: pełny raport (MediaInfo, JSON) |
+| Ctrl+E | w karcie właściwości: MediaInfo, skopiowane albo zapisane (tekst, JSON) |
 | Ctrl+D | w karcie dwóch plików: porównanie albo oba naraz |
 | Alt+D, Ctrl+O | drzewo, konsola |
 | Alt+B, Alt+U, Alt+K, Alt+L | nowa biblioteka, porządkowanie, plakat, historia biblioteki |
