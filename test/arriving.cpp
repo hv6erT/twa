@@ -28,6 +28,7 @@
 #include "journal.hpp"
 #include "library.hpp"
 #include "operations.hpp"
+#include "options.hpp"
 #include "said.hpp"
 #include "screen.hpp"
 #include "tidying.hpp"
@@ -899,4 +900,59 @@ TRIAL("Arriving: stopped on a trouble, then finished, each step in one record") 
     OUGHT(on_disk(desk, "/Filmy/Diuna (2021)/Diuna (2021).pl.srt"));
     SAME(shown.screen->journal().records().back().steps.size(), std::size_t{1});
     SAME(shown.screen->journal().records().back().steps.front().trace.to.text(), std::string{"/Filmy/Diuna (2021)/Diuna (2021).pl.srt"});
+}
+
+// W8b. A film coming in with a folder full of junk and a program beside it: the film, its
+// subtitles and its poster go in; the note, the link, the sample, a picture not named as artwork
+// and the program stay where they were, and so does the folder they came in, which the move does
+// not take away. An entry not recognized goes in file by file, its folders made, its junk left; one
+// with no junk is taken away whole, its folders the deepest first.
+TRIAL("Arriving: the sieve leaves the junk and the programs where they were") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    const std::string film = "\x1A\x45\xDF\xA3" + std::string(4096, 'f');
+
+    desk.folder("/Filmy");
+    tal::wait(desk.loop, twa::founded(files, Path{"/Filmy"}, twa::Library{}));
+    desk.folder("/In/Dune.2024/Sample");
+    desk.file("/In/Dune.2024/Dune.2024.mkv", film);
+    desk.file("/In/Dune.2024/Dune.2024.pl.srt", "1");
+    desk.file("/In/Dune.2024/poster.jpg", "p");
+    desk.file("/In/Dune.2024/RARBG.txt", "r");
+    desk.file("/In/Dune.2024/www.YTS.url", "u");
+    desk.file("/In/Dune.2024/screen1.jpg", "s");
+    desk.file("/In/Dune.2024/setup.mkv", "MZ program");
+    desk.file("/In/Dune.2024/Sample/sample.mkv", film);
+    desk.folder("/In/Odd/sub");
+    desk.file("/In/Odd/a.mkv", film);
+    desk.file("/In/Odd/notes.txt", "n");
+    desk.file("/In/Odd/sub/b.srt", "1");
+    desk.folder("/In/Clean/sub");
+    desk.file("/In/Clean/sub/c.srt", "1");
+
+    const twa::Arrival dune{tal::wait(desk.loop, files->look(Path{"/In/Dune.2024"})), twa::Recognized{twa::Standing::moving, {}, "Dune.2024", "Dune (2024)/Dune (2024).mkv"}};
+    const twa::Arrival odd{tal::wait(desk.loop, files->look(Path{"/In/Odd"})), twa::Recognized{twa::Standing::unknown}};
+    const twa::Arrival clean{tal::wait(desk.loop, files->look(Path{"/In/Clean"})), twa::Recognized{twa::Standing::unknown}};
+    const twa::Operation::Shelving made = tal::wait(desk.loop, twa::shelving_of(files, Path{"/Filmy"}, twa::Library{}, twa::Operation::Kind::move, {dune, odd, clean}, twa::Options{}.vetting(), 2026));
+    std::vector<std::string> targets;
+
+    for (const twa::Operation::Placing& one : made.placings) targets.push_back(one.to.text());
+
+    std::sort(targets.begin(), targets.end());
+
+    SAME(targets, (std::vector<std::string>{"/Filmy/Clean/sub/c.srt", "/Filmy/Dune (2024)/Dune (2024).mkv", "/Filmy/Dune (2024)/Dune (2024).pl.srt", "/Filmy/Dune (2024)/poster.jpg", "/Filmy/Odd/a.mkv",
+                                            "/Filmy/Odd/sub/b.srt"}));
+
+    auto queue = std::make_shared<twa::Operations>();
+    const std::shared_ptr<twa::Operation> going = queue->shelve(twa::Operation::Kind::move, files, made);
+
+    QUIETED(desk.loop);
+
+    SAME(going->stage(), twa::Stage::done);
+
+    for (const char* in : {"/Filmy/Dune (2024)/Dune (2024).mkv", "/Filmy/Odd/sub/b.srt", "/In/Dune.2024/RARBG.txt", "/In/Dune.2024/www.YTS.url", "/In/Dune.2024/screen1.jpg", "/In/Dune.2024/setup.mkv",
+                           "/In/Dune.2024/Sample/sample.mkv", "/In/Odd/notes.txt"})
+        OUGHT(on_disk(desk, in));
+
+    for (const char* out : {"/In/Dune.2024/Dune.2024.mkv", "/In/Odd/sub", "/In/Clean", "/Filmy/Dune (2024)/RARBG.txt", "/Filmy/Dune (2024)/Sample", "/Filmy/Odd/notes.txt"}) OUGHT(!on_disk(desk, out));
 }

@@ -1423,3 +1423,83 @@ TRIAL("Options: the head of the album card as that of the properties, in every s
             OUGHT(album == properties && album != look_in(one.sheet, {label, {"window", "screen"}}));
         }
 }
+
+namespace {
+
+// The fields of the lists of the sieve under `from`, in their order: those that go in, junk and
+// blocked.
+std::vector<tal::Field*> sieve_fields(tal::Node& from) {
+    std::vector<tal::Field*> made;
+    std::vector<tal::Node*> waiting{&from};
+
+    while (!waiting.empty()) {
+        tal::Node* one = waiting.front();
+
+        waiting.erase(waiting.begin());
+
+        if (auto* field = dynamic_cast<tal::Field*>(one); field != nullptr && field->has_class("sieve")) made.push_back(field);
+
+        std::vector<tal::Node*> inside;
+
+        for (tal::Node& child : one->children()) inside.push_back(&child);
+
+        waiting.insert(waiting.begin(), inside.begin(), inside.end());
+    }
+
+    return made;
+}
+
+}
+
+// W8b. The part of the library shows the three lists of the sieve as the options keep them. A list
+// typed is kept on Enter, read as endings and said back so, and goes to settings.json; one left by
+// the focus is kept too. A list the options change shows at once, but not over the one typed.
+TRIAL("Options: the lists of the sieve typed in the part of the library") {
+    Desk desk;
+    Scene scene{{.screen = {120, 60}}};
+    Shown shown{desk, scene, twa::trial::settings_of(desk)};
+    twa::Options& options = shown.screen->options();
+
+    shown.screen->optioned(OptionsPart::library);
+    settled(desk, scene);
+
+    const std::vector<tal::Field*> fields = sieve_fields(shown.view());
+
+    SAME(fields.size(), std::size_t{3});
+
+    if (fields.size() != 3) return;
+
+    SAME(*fields[0]->text, twa::endings_said(options.vetting().kept));
+    SAME(*fields[1]->text, twa::endings_said(options.vetting().junk));
+    SAME(*fields[2]->text, twa::endings_said(options.vetting().blocked));
+    OUGHT(scene.where(twa::said::options::sieve::heading()).has_value());
+
+    fields[1]->focus();
+    fields[1]->text = std::string{"txt, .NFO ttf"};
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(options.vetting().junk, (std::vector<std::string>{"txt", "nfo", "ttf"}));
+    SAME(*fields[1]->text, std::string{"txt, nfo, ttf"});
+    UNTIL(desk.loop, settings_text(desk).find(R"("ttf")") != std::string::npos);
+
+    fields[2]->focus();
+    fields[2]->text = std::string{"exe"};
+    fields[0]->focus();
+    settled(desk, scene);
+
+    SAME(options.vetting().blocked, std::vector<std::string>{"exe"});
+
+    const std::string typed = *fields[0]->text;
+
+    options.vetting(twa::Lot::kept, {"mkv"});
+    settled(desk, scene);
+
+    SAME(*fields[0]->text, typed);
+
+    fields[1]->focus();
+    options.vetting(twa::Lot::kept, {"mkv", "srt"});
+    settled(desk, scene);
+
+    SAME(*fields[0]->text, std::string{"mkv, srt"});
+}

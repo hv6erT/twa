@@ -150,10 +150,13 @@ cofniesz z karty folderu przez kolejkę (Alt+J). Kolejka pyta, co zrobić z cele
 międzyczasie (zastąpić, a stary trafia do kosza biblioteki; zostawić oba; pominąć), a całość jest
 jednym wpisem dziennika.
 
-Filmy wklejone albo przeniesione do biblioteki wchodzą tak samo: rozpoznane, porównane z tym, co
-już jest (te same bajty albo który lepszy: rozdzielczość, HDR, głębia, kodek, przepływność, polski
+Filmy wklejone albo przeniesione do biblioteki wchodzą tak samo: rozpoznane, porównane z tym, co już
+jest (te same bajty albo który lepszy: rozdzielczość, HDR, głębia, kodek, przepływność, polski
 dźwięk i napisy), a każdy konflikt rozstrzygasz w jego okienku (zastąp, zachowaj oba, do kosza,
-pomiń). „Zwykła kopia” (K) kopiuje bez planu.
+pomiń). Każdy plik przechodzi przez sito bibliotek (F9, Biblioteka, Sito): wchodzi to, co ma
+rozszerzenie z listy; śmieci (opisy, skróty do stron, próbki, sumy kontrolne, archiwa, obcy .nfo,
+obrazek bez nazwy okładki, nieznane rozszerzenie) i programy, blokowane po zawartości bez względu na
+rozszerzenie, zostają tam, gdzie były. „Zwykła kopia” (K) kopiuje bez planu.
 
 | Klawisze | Co |
 |---|---|

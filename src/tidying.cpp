@@ -446,7 +446,7 @@ tal::Task<void> TidyCard::shelved() {
     bool went = true;
 
     try {
-        made = co_await shelving_of(files_, root_, library_, incoming_->kind, std::move(arrivals), this_year(tal::Port<tal::Clock>{}));
+        made = co_await shelving_of(files_, root_, library_, incoming_->kind, std::move(arrivals), incoming_->rules, this_year(tal::Port<tal::Clock>{}));
     } catch (const tal::Trouble&) {
         went = false;
     }

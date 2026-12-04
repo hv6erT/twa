@@ -555,6 +555,22 @@ void Options::console_shell(std::string_view program) {
     altered();
 }
 
+// The sieve of the libraries as the options give it: the endings that go in, those that are junk
+// and those blocked (`vetting`).
+Vetting Options::vetting() const { return Vetting{settings_->get(preset::sieve::kept), settings_->get(preset::sieve::junk), settings_->get(preset::sieve::blocked)}; }
+
+// Keeps `endings` as the list `list` of the sieve: those that go in (`Lot::kept`), the junk or the
+// blocked.
+void Options::vetting(Lot list, const std::vector<std::string>& endings) {
+    switch (list) {
+        case Lot::kept: settled(preset::sieve::kept, endings); break;
+        case Lot::junk: settled(preset::sieve::junk, endings); break;
+        case Lot::blocked: settled(preset::sieve::blocked, endings); break;
+    }
+
+    altered();
+}
+
 // Offers the skins `given` from now on.
 void Options::skins(std::shared_ptr<const Skins> given) { skins_ = std::move(given); }
 
@@ -1713,11 +1729,13 @@ private:
 // (`LibraryChoices`, put in once it is read), each change written at once to its library.json;
 // without a library a line says so and how to found one, for the old twa's or a broken one what is
 // wrong. Reading and writing go on in the background; what fails to be written is said. Under it
-// the sources of the data of films (`Options::sources`), in their order of precedence: each
-// "[x]" when on, what it gives and how it stands (for TMDB whether the system keeps its key);
-// dragged by the grip (`grip`) or moved with Alt+↑ ↓ they change places, Space or a click on the
-// box or the name turns one on or off, Enter on TMDB asks for its key (`OptionAsked`). Where the
-// keys are kept is said under them.
+// the sources of the data of films (`Options::sources`), in their order of precedence: each "[x]"
+// when on, what it gives and how it stands (for TMDB whether the system keeps its key); dragged by
+// the grip (`grip`) or moved with Alt+↑ ↓ they change places, Space or a click on the box or the
+// name turns one on or off, Enter on TMDB asks for its key (`OptionAsked`). Where the keys are kept
+// is said under them. Then the sieve of the libraries (`Options::vetting`): the endings that go in,
+// the junk and the blocked, each list a field of endings parted by commas, kept on Enter or on
+// leaving it (`endings_of`), with what the sieve judges beyond the endings said under them.
 class OptionsView::Library : public Part {
 public:
     explicit Library(OptionsCard& card) : Part(card), rows_(std::make_shared<Rows>()) {
@@ -1740,6 +1758,26 @@ public:
         const std::string store{tal::Port<tal::Secrets>{}->store()};
 
         labeled(store == "file" ? said::sources::store_file() : said::sources::store(store), "hint");
+        labeled(said::options::sieve::heading(), "heading");
+        labeled(said::options::sieve::hint(), "hint");
+
+        for (const Lot one : {Lot::kept, Lot::junk, Lot::blocked}) {
+            (void)children().add<tal::Label>(one == Lot::kept ? said::options::sieve::kept() : one == Lot::junk ? said::options::sieve::junk() : said::options::sieve::blocked());
+
+            tal::Field& field = children().add<tal::Field>();
+
+            field.add_class("sieve");
+            sieve_.push_back(&field);
+            hooks_.add(field.on<tal::KeyEvent>([this, one, &field](tal::KeyEvent& what) {
+                if (what.key != tal::Key{tal::Code::enter}) return;
+
+                what.take();
+                sifted(one, field);
+            }));
+            hooks_.add(field.on<tal::Blurred>([this, one, &field](tal::Blurred&) { sifted(one, field); }));
+        }
+
+        labeled(said::options::sieve::grounds(), "hint");
 
         hooks_.add(sources_->on<tal::Reordered>([this](tal::Reordered& what) { (void)options().move_source(what.from, what.to); }));
         hooks_.add(sources_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
@@ -1779,10 +1817,17 @@ public:
         else sources_->focus();
     }
 
-    // The sources as the options stand; whether the key of TMDB is kept is asked anew.
+    // The sources as the options stand, whether the key of TMDB is kept asked anew; the lists of
+    // the sieve as the options keep them, but the one being typed.
     void refreshed() override {
         shown_sources();
         keys_.run(keyed());
+
+        const Vetting rules = options().vetting();
+        const std::array<const std::vector<std::string>*, 3> lists{&rules.kept, &rules.junk, &rules.blocked};
+
+        for (std::size_t at = 0; at < sieve_.size(); ++at)
+            if (!sieve_[at]->focused()) sieve_[at]->text = endings_said(*lists[at]);
     }
 
     [[nodiscard]] tal::List* list() const override { return choices_ != nullptr ? &choices_->list() : nullptr; }
@@ -1814,6 +1859,15 @@ private:
             choices_->show(found->second.library, {}, {});
             hooks_.add(choices_->on<LibraryChosen>([this](LibraryChosen& what) { works_.run(written(what.library)); }));
         }
+    }
+
+    // Keeps the endings `field` gives as the list `one` of the sieve (`endings_of`), shown again as
+    // they were kept.
+    void sifted(Lot one, tal::Field& field) {
+        const std::vector<std::string> endings = endings_of(*field.text);
+
+        options().vetting(one, endings);
+        field.text = endings_said(endings);
     }
 
     // Writes `library` to the library shown; what fails stays in the note.
@@ -1903,6 +1957,7 @@ private:
     tal::Table* sources_ = nullptr;
     std::optional<bool> keyed_;
     std::optional<tal::Path> root_;
+    std::vector<tal::Field*> sieve_;
     tal::Scope reads_;
     tal::Scope works_;
     tal::Scope keys_;

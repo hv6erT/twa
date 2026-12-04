@@ -20,6 +20,7 @@
 #include "inquiry.hpp"
 #include "library.hpp"
 #include "music.hpp"
+#include "options.hpp"
 #include "said.hpp"
 #include "shelving.hpp"
 #include "sources.hpp"
@@ -405,7 +406,7 @@ TRIAL("Music: an album coming into the library") {
     coming.known = *album;
     OUGHT(!tal::wait(desk.loop, twa::clash_of(files, Path{"/Muzyka"}, coming.entry, coming.known, true, 2026)).has_value());
 
-    const twa::Operation::Shelving made = tal::wait(desk.loop, twa::shelving_of(files, Path{"/Muzyka"}, music, twa::Operation::Kind::move, {coming}, 2026));
+    const twa::Operation::Shelving made = tal::wait(desk.loop, twa::shelving_of(files, Path{"/Muzyka"}, music, twa::Operation::Kind::move, {coming}, twa::Options{}.vetting(), 2026));
 
     SAME(made.placings.size(), std::size_t{1});
     SAME(made.placings.front().source.where, Path{"/Pobrane/Spokojnie/CD1/01.mp3"});

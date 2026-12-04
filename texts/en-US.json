@@ -843,6 +843,14 @@
     "journal": "Journal",
     "console": "Console",
     "library": "Library",
+    "sieve": {
+      "heading": "Sieve",
+      "hint": "The same rules when files come into a library and when the library is reviewed. Endings parted by commas; Enter keeps them.",
+      "kept": "Go in",
+      "junk": "Stay where they were (junk)",
+      "blocked": "Never go in (blocked)",
+      "grounds": "A program is blocked by what it holds, whatever its ending; an .nfo goes in only as a description in XML; an archive stays, to be unpacked first; a picture goes in when named as artwork (poster, fanart, cover…)."
+    },
     "network": "Network",
     "network_asks": "The name and the password of a share are asked by",
     "network_twa": "twa's window",
@@ -1796,5 +1804,22 @@
         "key": "O"
       }
     }
+  },
+  "vetting": {
+    "kind": "a kind that goes in",
+    "description": "a description",
+    "picture": "a picture not named as artwork",
+    "note": "a note of the release",
+    "link": "a link to a website",
+    "sample": "a sample",
+    "system": "a file of the system",
+    "checksum": "checksums",
+    "torrent": "a torrent",
+    "archive": "an archive: unpack it first",
+    "foreign_description": "the release's own description",
+    "listed": "on the list of junk",
+    "unknown": "a kind unknown",
+    "executable": "a program",
+    "program": "a program under another name"
   }
 }

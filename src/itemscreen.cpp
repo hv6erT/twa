@@ -587,7 +587,7 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
 
     recognition->start(from, entries);
 
-    TidyCard::Incoming incoming{kind, from, to, std::move(entries)};
+    TidyCard::Incoming incoming{kind, from, to, std::move(entries), options_->vetting()};
     auto made = std::make_shared<TidyCard>(files, found->first, found->second.library, std::move(incoming), recognition);
     Pane* into = workspace_->active();
 

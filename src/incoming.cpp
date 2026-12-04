@@ -589,6 +589,64 @@ tal::Task<void> album_shelved(tal::Port<tal::fs::Files> files, tal::Path root, c
     made.emptied.insert(made.emptied.end(), left.begin(), left.end());
 }
 
+namespace {
+
+// The placings of `made` through the sieve `rules` (`vetted`): a file the sieve keeps out (junk, or
+// blocked) is not placed and stays where it was; a folder placed whole goes file by file under its
+// target, each file judged by its path under the folder, the folders of the targets made first
+// (`founded_down`). With a move, the folders left go once empty, the deepest first, so that one
+// that keeps junk stays.
+tal::Task<void> sieved(tal::Port<tal::fs::Files> files, tal::Path root, Vetting rules, bool moving, Operation::Shelving& made, std::set<std::string>& noted) {
+    std::vector<Operation::Placing> placings = std::exchange(made.placings, {});
+
+    for (Operation::Placing& one : placings) {
+        if (!folder_like(one.source)) {
+            const Vetted said = co_await vetted(files, one.source.where, std::string{one.source.where.name()}, rules);
+
+            if (said.lot == Lot::kept) made.placings.push_back(std::move(one));
+
+            continue;
+        }
+
+        std::vector<tal::fs::Entry> inside;
+
+        try {
+            inside = co_await files->walk(one.source.where);
+        } catch (const tal::Trouble&) {
+        }
+
+        if (moving) made.emptied.push_back(one.source.where);
+
+        for (const tal::fs::Entry& entry : inside) {
+            if (folder_like(entry)) {
+                if (moving) made.emptied.push_back(entry.where);
+
+                continue;
+            }
+
+            const std::string place = std::string{one.source.where.name()} + "/" + under(one.source.where, entry.where);
+            const Vetted said = co_await vetted(files, entry.where, place, rules);
+
+            if (said.lot != Lot::kept) continue;
+
+            const tal::Path to = rebased(entry.where, one.source.where, one.to);
+
+            co_await founded_down(files, root, to.parent(), made.before, noted);
+            made.placings.push_back(Operation::Placing{entry, to});
+        }
+    }
+
+    std::vector<tal::Path> left;
+
+    for (tal::Path& one : made.emptied)
+        if (std::none_of(left.begin(), left.end(), [&one](const tal::Path& held) { return held.same(one); })) left.push_back(std::move(one));
+
+    std::stable_sort(left.begin(), left.end(), [](const tal::Path& a, const tal::Path& b) { return a.stored().size() > b.stored().size(); });
+    made.emptied = std::move(left);
+}
+
+}
+
 // The steps that carry `arrivals` into the library at `root` (of `library`), copied or moved
 // (`kind`), as the queue takes them (`Operation::Shelving`): the folders of the targets made; a
 // film the one coming replaces put aside into the library's trash with the files of its name; one
@@ -596,9 +654,10 @@ tal::Task<void> album_shelved(tal::Port<tal::fs::Files> files, tal::Path root, c
 // name named after it and the rest of its folder beside it, a second version under its name with
 // the words that tell it apart (`version_label`); for a series each episode in its season, those
 // there already passed over unless they are replaced; what is not recognized into the root under
-// its own name. A move takes away the folders it leaves empty. The year `now` bounds the years of
-// names, `clock` stamps what is put aside.
-tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, int now,
+// its own name. Every file goes through the sieve `rules` (`sieved`): what it keeps out stays where
+// it was. A move takes away the folders it leaves empty. The year `now` bounds the years of names,
+// `clock` stamps what is put aside.
+tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, Vetting rules, int now,
                                            tal::Port<tal::Clock> clock) {
     Operation::Shelving made;
     std::set<std::string> noted;
@@ -741,6 +800,8 @@ tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal:
 
         if (folder && moving) made.emptied.push_back(one.entry.where);
     }
+
+    co_await sieved(files, root, std::move(rules), moving, made, noted);
 
     co_return made;
 }

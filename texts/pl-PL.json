@@ -868,6 +868,14 @@
     "journal": "Dziennik",
     "console": "Konsola",
     "library": "Biblioteka",
+    "sieve": {
+      "heading": "Sito",
+      "hint": "Te same zasady przy wrzucaniu do biblioteki i przy jej przeglądzie. Rozszerzenia po przecinku; Enter je zapamiętuje.",
+      "kept": "Wchodzą",
+      "junk": "Zostają w źródle (śmieci)",
+      "blocked": "Nie wchodzą nigdy (zablokowane)",
+      "grounds": "Program jest zablokowany po zawartości, jakie by nie miał rozszerzenie; .nfo wchodzi tylko jako opis w XML; archiwum zostaje, do rozpakowania; obrazek wchodzi, gdy ma nazwę okładki (poster, fanart, cover…)."
+    },
     "network": "Sieć",
     "network_asks": "O nazwę i hasło udziału pyta",
     "network_twa": "okno twa",
@@ -1855,5 +1863,22 @@
         "key": "S"
       }
     }
+  },
+  "vetting": {
+    "kind": "rodzaj, który wchodzi",
+    "description": "opis",
+    "picture": "obrazek bez nazwy okładki",
+    "note": "opis wydania",
+    "link": "skrót do strony",
+    "sample": "próbka",
+    "system": "plik systemu",
+    "checksum": "sumy kontrolne",
+    "torrent": "torrent",
+    "archive": "archiwum: rozpakuj najpierw",
+    "foreign_description": "obcy opis wydania",
+    "listed": "na liście śmieci",
+    "unknown": "nieznany rodzaj",
+    "executable": "plik wykonywalny",
+    "program": "program pod cudzą nazwą"
   }
 }

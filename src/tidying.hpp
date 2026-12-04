@@ -29,6 +29,7 @@
 #include "operations.hpp"
 #include "shelving.hpp"
 #include "stepping.hpp"
+#include "vetting.hpp"
 #include "view.hpp"
 
 namespace twa {
@@ -95,6 +96,7 @@ public:
         tal::Path from{};
         tal::Path to{};
         std::vector<tal::fs::Entry> entries{};
+        Vetting rules{};
     };
 
     TidyCard(tal::Port<tal::fs::Files> files, tal::Path root, Library library, std::vector<Item> items, std::shared_ptr<Inquiry> inquiry = nullptr);

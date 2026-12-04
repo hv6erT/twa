@@ -157,6 +157,7 @@ add_library(twa-core STATIC
   src/translations.cpp
   src/tree.cpp
   src/topbar.cpp
+  src/vetting.cpp
   src/view.cpp
   src/workspace.cpp)
 target_include_directories(twa-core PUBLIC src)

@@ -18,6 +18,7 @@
 #include "library.hpp"
 #include "operations.hpp"
 #include "shelving.hpp"
+#include "vetting.hpp"
 
 namespace twa {
 
@@ -99,7 +100,7 @@ struct Arrival {
 
 [[nodiscard]] tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, Recognized known, bool moving, int now);
 
-[[nodiscard]] tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, int now,
+[[nodiscard]] tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, Vetting rules, int now,
                                                          tal::Port<tal::Clock> clock = {});
 
 }

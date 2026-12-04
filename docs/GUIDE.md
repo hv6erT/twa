@@ -150,10 +150,13 @@ or taken back from the card of the folder through the queue (Alt+J), which asks 
 target taken meanwhile (replace, the old one going to the library's trash; keep both; skip), and the
 whole of it is one entry of the journal.
 
-Films pasted or moved into a library come in the same way: recognized, compared with what is
-there (the same bytes, or which is better: resolution, HDR, depth, codec, bitrate, Polish sound
-and subtitles), each clash settled in its window (replace, keep both, to the trash, skip).
-"Plain copy" (K) copies without a plan.
+Films pasted or moved into a library come in the same way: recognized, compared with what is there
+(the same bytes, or which is better: resolution, HDR, depth, codec, bitrate, Polish sound and
+subtitles), each clash settled in its window (replace, keep both, to the trash, skip). Every file
+goes through the sieve of the libraries (F9, Library, Sieve): what goes in by its ending, junk
+(notes, links, samples, checksums, archives, the release's own .nfo, a picture not named as artwork,
+an ending unknown) and programs, blocked by what they hold whatever their ending; junk and programs
+stay where they were. "Plain copy" (K) copies without a plan.
 
 | Keys | What |
 |---|---|

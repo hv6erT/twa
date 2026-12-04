@@ -25,6 +25,7 @@
 #include "folder.hpp"
 #include "skins.hpp"
 #include "translations.hpp"
+#include "vetting.hpp"
 #include "view.hpp"
 
 namespace twa {
@@ -152,6 +153,10 @@ public:
     void favourites(const std::vector<tal::Path>& all);
 
     [[nodiscard]] std::string console_shell() const;
+
+    [[nodiscard]] Vetting vetting() const;
+
+    void vetting(Lot list, const std::vector<std::string>& endings);
 
     void console_shell(std::string_view program);
 
