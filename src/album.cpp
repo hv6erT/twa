@@ -55,6 +55,17 @@ std::string numbered(const Track& one, bool discs) {
 // The title `one` is shown by: its tag, else the name of its file.
 std::string titled(const Track& one) { return one.title.empty() ? std::string{one.where.stem()} : one.title; }
 
+// What the standing `one` of an album means, as for an item of films ("in place"); an album read
+// never waits (`album_recognized`).
+std::string standing_word(Standing one) {
+    switch (one) {
+        case Standing::placed: return said::item::placed();
+        case Standing::moving: return said::item::moving();
+        case Standing::deciding: return said::item::deciding();
+        default: return said::item::unknown();
+    }
+}
+
 // "1996", or "2011, first 1979" for a reissue; "—" without a year.
 std::string year_said_of(const AlbumRelease& one) {
     if (!one.year) return one.first_year ? std::to_string(*one.first_year) : std::string{"—"};
@@ -347,9 +358,10 @@ void AlbumCard::restated() {
 }
 
 // The album of `entry` read: the folder of an album (its tracks and discs, `album_tracks`), or a
-// track alone; nothing outside a library of music. Then how it lies (`album_recognized`), its cover
-// (cover.jpg, else the picture in its first track) and, from the sources, its releases (`asked`).
-// Nothing once another entry is shown (`generation`).
+// track alone; nothing outside a library of music, nor for a folder without tracks (the library
+// itself, an artist's folder). Then how it lies (`album_recognized`), its cover (cover.jpg, else
+// the picture in its first track) and, from the sources, its releases (`asked`). Nothing once
+// another entry is shown (`generation`).
 tal::Task<void> AlbumCard::read(tal::fs::Entry entry, std::uint64_t generation) {
     const bool folder = entry.type == tal::fs::Type::folder || (entry.type == tal::fs::Type::link && entry.reach == tal::fs::Type::folder);
     const tal::Path place = folder ? entry.where : entry.where.parent();
@@ -398,13 +410,14 @@ tal::Task<void> AlbumCard::read(tal::fs::Entry entry, std::uint64_t generation) 
 
     if (generation != generation_) co_return;
 
-    Recognized known;
+    if (tracks.empty()) {
+        stage_ = Stage::none;
+        restated();
 
-    if (!tracks.empty()) {
-        std::vector<Track> given = tracks;
-
-        known = co_await album_recognized(files_, shelf->first, place, std::move(given), now);
+        co_return;
     }
+
+    Recognized known = co_await album_recognized(files_, shelf->first, place, tracks, now);
 
     if (!folder) {
         const std::string mine = under(shelf->first, entry.where);
@@ -592,22 +605,41 @@ protected:
     }
 };
 
-// The view of the card, in the class "album": the lines (the state of the album, its releases to
-// be chosen by a digit, its tracks now and after the tags, the files where the layout wants them),
-// the cover beside them, the hint and the answers ("Write tags", "Cover from the source…", "Ask
-// again"). Enter on a track changes its title in its row; Ctrl+S writes the tags. A button taken
-// out as the card changes is kept until the view is laid out again.
+// The view of the card, in the class "album", as the properties of a film lay theirs out. The head:
+// the cover; beside it the artist and the album (class "title") with the year after them, the
+// chips of what the album is (`ChipFlow`: the format, the tracks, MusicBrainz, lit while it is
+// asked), and the state (its standing, MusicBrainz, the tags written). Under the head the lines
+// across the card (its releases to be chosen by a digit, its tracks now and after the tags, the
+// files where the layout wants them), then the hint and the answers ("Write tags", "Cover from the
+// source…", "Ask again"). Enter on a track changes its title in its row; Ctrl+S writes the tags. A
+// button taken out as the card changes is kept until the view is laid out again.
 AlbumView::AlbumView(std::shared_ptr<AlbumCard> card) : View(card), lines_(std::make_shared<Lines>()) {
     add_class("album");
 
     tal::Column& column = children().add<tal::Column>();
-    tal::Row& sides = column.children().add<tal::Row>(1);
+    tal::Row& head = column.children().add<tal::Row>(1);
 
-    sides.share(tal::Share{1, 0});
-    sheet_ = &sides.children().add<Sheet>(lines_);
+    picture_ = &head.children().add<PosterPicture>();
+
+    tal::Column& told = head.children().add<tal::Column>();
+
+    told.share(tal::Share{1, 10});
+
+    tal::Row& named = told.children().add<tal::Row>(1);
+
+    title_ = &named.children().add<tal::Label>();
+    title_->add_class("title");
+    year_ = &named.children().add<tal::Label>();
+    year_->add_class("hint");
+    year_->elide = tal::Elide::end;
+    year_->share(tal::Share{1, 0});
+    chips_ = &told.children().add<ChipFlow>();
+    standing_ = &told.children().add<tal::Label>();
+    standing_->add_class("hint");
+    standing_->wrap = true;
+    sheet_ = &column.children().add<Sheet>(lines_);
     sheet_->heading = false;
     sheet_->share(tal::Share{1, 0});
-    picture_ = &sides.children().add<PosterPicture>();
     hint_ = &column.children().add<tal::Label>(said::album::hint());
     hint_->add_class("hint");
     hint_->wrap = true;
@@ -666,7 +698,7 @@ std::vector<std::string> AlbumView::lines() const {
     return made;
 }
 
-// Shows the lines, the cover and the answers as the card stands.
+// Shows the head, the lines, the cover and the answers as the card stands.
 void AlbumView::shown() {
     const AlbumCard& card = album();
     std::vector<tal::Entry> made;
@@ -680,25 +712,37 @@ void AlbumView::shown() {
 
     while (!answers_->children().empty()) retired_.push_back(answers_->children().remove(*answers_->children().begin()));
 
+    std::string title;
+    std::string year;
+    std::vector<SheetChip> chips;
+    std::string standing;
+
     if (card.stage() == AlbumCard::Stage::none) {
-        line(said::album::none(), "hint");
+        standing = said::album::none();
     } else if (card.stage() == AlbumCard::Stage::reading && card.tracks().empty()) {
-        line(said::album::reading(), "hint");
+        standing = said::album::reading();
     } else {
         const Recognized& known = card.known();
-        const std::string year = known.name.year ? " (" + std::to_string(*known.name.year) + ")" : std::string{};
-        std::string state;
+        const std::string many = std::to_string(card.releases().size());
 
-        if (card.asking()) state = said::album::asking();
-        else if (card.silent()) state = said::album::silent();
-        else if (card.releases().empty()) state = said::album::unknown();
-        else state = said::album::releases(card.releases().size(), std::to_string(card.releases().size()));
+        title = known.artist + " · " + known.name.title;
 
-        line(std::string{standing_sign(known.standing)} + " " + known.artist + " · " + known.name.title + year + " · " + state, "group");
+        if (known.name.year) year = "(" + std::to_string(*known.name.year) + ")";
 
-        if (card.stage() == AlbumCard::Stage::writing) line(said::album::writing(std::to_string(card.written()), std::to_string(card.changes() + card.written())), "group");
-        else if (!card.trouble().empty()) line(said::album::failed(card.trouble()), "group");
-        else if (card.written() > 0) line(said::album::written(std::to_string(card.written())), "group");
+        if (!known.format.empty()) chips.push_back(SheetChip{known.format});
+
+        chips.push_back(SheetChip{said::shelf::tracks(card.tracks().size(), std::to_string(card.tracks().size()))});
+        chips.push_back(card.asking() ? SheetChip{said::album::chips::asking(), true} : SheetChip{said::album::chips::brainz(many)});
+        standing = std::string{standing_sign(known.standing)} + " " + standing_word(known.standing) + " · ";
+
+        if (card.asking()) standing += said::album::asking();
+        else if (card.silent()) standing += said::album::silent();
+        else if (card.releases().empty()) standing += said::album::unknown();
+        else standing += said::album::releases(card.releases().size(), many);
+
+        if (card.stage() == AlbumCard::Stage::writing) standing += " · " + said::album::writing(std::to_string(card.written()), std::to_string(card.changes() + card.written()));
+        else if (!card.trouble().empty()) standing += " · " + said::album::failed(card.trouble());
+        else if (card.written() > 0) standing += " · " + said::album::written(std::to_string(card.written()));
 
         if (!card.releases().empty()) {
             line(said::album::release_group(), "group");
@@ -747,6 +791,10 @@ void AlbumView::shown() {
         line("  " + (card.cover_there() ? said::album::cover_there() : card.cover().empty() ? said::album::cover_none() : said::album::cover_embedded()), "hint");
     }
 
+    title_->text = title;
+    year_->text = year;
+    chips_->set(chips);
+    standing_->text = standing;
     lines_->set(std::move(made));
     tracks_of_ = std::move(tracks);
 

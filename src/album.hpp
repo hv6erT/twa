@@ -18,6 +18,7 @@
 #include "tal/views.hpp"
 
 #include "albums.hpp"
+#include "chips.hpp"
 #include "following.hpp"
 #include "inquiry.hpp"
 #include "library.hpp"
@@ -177,6 +178,16 @@ public:
 
     [[nodiscard]] std::vector<std::string> lines() const;
 
+    [[nodiscard]] const tal::Image& picture() const { return *picture_; }
+
+    [[nodiscard]] const tal::Label& title() const { return *title_; }
+
+    [[nodiscard]] const tal::Label& year() const { return *year_; }
+
+    [[nodiscard]] const ChipFlow& chips() const { return *chips_; }
+
+    [[nodiscard]] const tal::Label& standing() const { return *standing_; }
+
     [[nodiscard]] tal::Field* editor() const { return editor_; }
 
 private:
@@ -192,6 +203,10 @@ private:
     std::shared_ptr<Lines> lines_;
     Sheet* sheet_ = nullptr;
     tal::Image* picture_ = nullptr;
+    tal::Label* title_ = nullptr;
+    tal::Label* year_ = nullptr;
+    ChipFlow* chips_ = nullptr;
+    tal::Label* standing_ = nullptr;
     tal::Label* hint_ = nullptr;
     tal::Row* answers_ = nullptr;
     std::shared_ptr<tal::Action> save_;

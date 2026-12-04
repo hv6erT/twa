@@ -179,10 +179,13 @@ A library of music recognizes an album by the tags of its tracks (Various Artist
 holds most of them), its discs in folders of their own, an artist by the folders of its albums.
 Its tidying places file by file; an album coming in keeps the files there already.
 
-Alt+I on an album opens its card: the tracks with their tags, the releases of MusicBrainz weighed
-against it (the count and lengths of the tracks, the titles, the artist, the year), its cover
-from the Cover Art Archive. A change of a tag in the card (an empty field takes it away) is
-written into the files, and Ctrl+Z writes back what was there.
+Alt+I on an album opens its card. Its head has what the properties of a film have in theirs: the
+cover at the top on the left, beside it the artist and the album with the year, the chips (the
+format, the tracks, MusicBrainz) and the state. Under the head come the releases of MusicBrainz
+weighed against the album (the count and lengths of the tracks, the titles, the artist, the year),
+the tracks with their tags and the files; the cover comes from the folder, a track or the Cover Art
+Archive. A change of a tag in the card (an empty field takes it away) is written into the files, and
+Ctrl+Z writes back what was there.
 
 ## Options
 

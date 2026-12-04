@@ -1409,3 +1409,17 @@ TRIAL("Options: the button Save of the properties in the colors of the changes, 
         OUGHT(look_in(one.sheet, save, {tal::State::hover}).under && !made.under);
     }
 }
+
+// W7c: in every skin the head of the album card looks as that of the properties: the title, the
+// chips and the chips that stand out.
+TRIAL("Options: the head of the album card as that of the properties, in every skin") {
+    const twa::Skins skins;
+
+    for (const twa::Skin& one : skins.all())
+        for (const std::vector<std::string>& label : std::vector<std::vector<std::string>>{{"label", "title"}, {"label", "chip"}, {"label", "chip", "lit"}}) {
+            const tal::Look album = look_in(one.sheet, {label, {"album"}, {"window", "screen"}});
+            const tal::Look properties = look_in(one.sheet, {label, {"properties-view"}, {"window", "screen"}});
+
+            OUGHT(album == properties && album != look_in(one.sheet, {label, {"window", "screen"}}));
+        }
+}

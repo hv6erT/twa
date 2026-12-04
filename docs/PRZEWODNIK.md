@@ -179,9 +179,11 @@ Biblioteka muzyki rozpoznaje album po tagach jego utworów (Various Artists, gdy
 nie ma większości), płyty w osobnych folderach, a wykonawcę po folderach jego albumów.
 Porządkowanie umieszcza plik po pliku; przychodzący album zostawia pliki, które już są.
 
-Alt+I na albumie otwiera jego kartę: utwory z tagami, wydania z MusicBrainz porównane z nim
-(liczba i długości utworów, tytuły, wykonawca, rok), okładkę z Cover Art Archive. Zmiana tagu w
-karcie (puste pole go usuwa) jest zapisywana w plikach, a Ctrl+Z przywraca to, co było.
+Alt+I na albumie otwiera jego kartę. Jej głowa ma to, co głowa właściwości filmu: okładkę w lewym
+górnym rogu, a obok wykonawcę i album z rokiem, chipy (format, utwory, MusicBrainz) i stan. Pod
+głową są wydania z MusicBrainz porównane z albumem (liczba i długości utworów, tytuły, wykonawca,
+rok), utwory z tagami i pliki; okładka pochodzi z folderu, z utworu albo z Cover Art Archive. Zmiana
+tagu w karcie (puste pole go usuwa) jest zapisywana w plikach, a Ctrl+Z przywraca to, co było.
 
 ## Opcje
 

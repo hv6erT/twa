@@ -1033,7 +1033,11 @@
     "writing": "Zapisywanie tagów: {} z {}…",
     "written": "Tagi zapisane w {} plikach · Ctrl+Z cofa",
     "failed": "Tagi nie zapisane: {}",
-    "cover_source": "Cover Art Archive"
+    "cover_source": "Cover Art Archive",
+    "chips": {
+      "brainz": "MusicBrainz: {}",
+      "asking": "MusicBrainz…"
+    }
   },
   "chronicle": {
     "title": "Historia biblioteki",

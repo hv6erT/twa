@@ -28,6 +28,7 @@
 #include "tal/window.hpp"
 
 #include "brainz.hpp"
+#include "chips.hpp"
 #include "edits.hpp"
 #include "folder.hpp"
 #include "following.hpp"
@@ -359,25 +360,6 @@ private:
     bool reported_good_ = true;
     std::optional<tal::Path> overwriting_;
     tal::Scope looks_;
-};
-
-class ChipFlow : public tal::Node {
-public:
-    ChipFlow();
-
-    void set(const std::vector<SheetChip>& chips);
-
-    [[nodiscard]] std::vector<std::string> texts() const;
-
-protected:
-    [[nodiscard]] tal::Size measure(tal::Limits room) const override;
-
-    void arrange(tal::Area inside) override;
-
-private:
-    [[nodiscard]] std::vector<tal::Area> spread(int wide) const;
-
-    std::vector<std::shared_ptr<tal::Node>> gone_;
 };
 
 class PropertiesView : public View {

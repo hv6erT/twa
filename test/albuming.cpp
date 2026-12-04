@@ -149,6 +149,9 @@ struct Shown {
         return std::nullopt;
     }
 
+    // Whether the state in the head of the view holds `text`.
+    [[nodiscard]] bool standing_has(const std::string& text) const { return view().standing().text->find(text) != std::string::npos; }
+
     // The window on top of the screen, of the type `W`, or none.
     template <typename W>
     [[nodiscard]] W* top() const {
@@ -194,7 +197,7 @@ TRIAL("Album: the card of an album, its tags written and taken back") {
     SAME(card->cover(), tal::bytes("old cover"));
     OUGHT(card->cover_there());
     OUGHT(shown.line_with("Track 1  → Nokturn b-moll").has_value());
-    OUGHT(shown.line_with(twa::said::album::releases(1, "1")).has_value());
+    OUGHT(shown.standing_has(twa::said::album::releases(1, "1")));
     OUGHT(shown.line_with(twa::said::album::in_place()).has_value());
     SAME(card->changes(), std::size_t{2});
 
@@ -236,7 +239,7 @@ TRIAL("Album: the card of an album, its tags written and taken back") {
     SAME(other.title, std::string{"Nokturn Es-dur op. 9 nr 2"});
     SAME(shown.screen->journal().records().size(), std::size_t{1});
     OUGHT(shown.screen->journal().records()[0].act == Journal::Act::alter);
-    OUGHT(shown.line_with(twa::said::album::written("2")).has_value());
+    OUGHT(shown.standing_has(twa::said::album::written("2")));
     SAME(card->changes(), std::size_t{0});
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
@@ -346,7 +349,7 @@ TRIAL("Album: a track that cannot be written stops the writing") {
     scene.press(Key{U's', Mods{.ctrl = true}});
     shown.settled();
 
-    OUGHT(!card->trouble().empty());
+    OUGHT(!card->trouble().empty() && shown.standing_has(twa::said::album::failed(card->trouble())));
     SAME(card->written(), std::size_t{0});
     SAME(track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/02 - Track 2.mp3").title, std::string{"Track 2"});
     SAME(shown.screen->journal().records().size(), std::size_t{0});
@@ -599,4 +602,73 @@ TRIAL("Album: the album of its own folder on \"..\" and the sign of the card") {
 
     SAME(space.panes()[1]->card()->kind(), std::string{"properties"});
     OUGHT(scene.where("◆ " + twa::said::sheet::title() + " → 1").has_value() && !scene.where("♫").has_value());
+}
+
+// W7c: the head of the album card as the properties of a film have theirs. The cover at the top on
+// the left; beside it the artist and the album with the year after them, the chips (the format,
+// the tracks, MusicBrainz, lit while it is asked) and the state: the standing, MusicBrainz asked,
+// then its releases. The lines go under the head, across the card, from the release. Without a
+// cover the words start at the left. A folder of no tracks (the library itself, on "..") is no
+// album: the head says so, alone.
+TRIAL("Album: the head with the cover at the left, as the properties of a film") {
+    Desk desk;
+    Scene scene{{.screen = {180, 44}}};
+
+    stocked(desk);
+    desk.file("/Muzyka/Chopin/Nokturny (1996)/cover.jpg", std::string{twa::pictures::tmdb});
+    scripted(desk);
+    desk.web->hold();
+
+    Shown shown{desk, scene};
+
+    shown.folder().point("Nokturny (1996)");
+    shown.settled();
+    scene.press(Key{U'i', Mods{.alt = true}});
+    shown.settled();
+
+    AlbumCard* card = shown.album();
+
+    OUGHT(card != nullptr && card->asking());
+
+    if (card == nullptr) return;
+
+    const twa::AlbumView& view = shown.view();
+    const std::string placed = std::string{twa::standing_sign(twa::Standing::placed)} + " " + twa::said::item::placed();
+
+    OUGHT(view.chips().texts().back() == twa::said::album::chips::asking() && view.chips().lit().back());
+    SAME(*view.standing().text, placed + " · " + twa::said::album::asking());
+
+    desk.web->release();
+    UNTIL(desk.loop, card->stage() == AlbumCard::Stage::ready && !card->asking());
+    shown.settled();
+
+    SAME(*view.title().text, std::string{"Chopin · Nokturny"});
+    SAME(*view.year().text, std::string{"(1996)"});
+    SAME(view.chips().texts(), (std::vector<std::string>{"MP3", twa::said::shelf::tracks(2, "2"), twa::said::album::chips::brainz("1")}));
+    SAME(view.chips().lit(), (std::vector<bool>{false, false, false}));
+    SAME(*view.standing().text, placed + " · " + twa::said::album::releases(1, "1"));
+    SAME(view.lines().front(), twa::said::album::release_group());
+
+    const tal::Size cover = view.picture().area().size;
+    const tal::Spot title = scene.where("Chopin · Nokturny").value_or(tal::Spot{});
+    const tal::Spot release = scene.where(twa::said::album::release_group()).value_or(tal::Spot{});
+
+    OUGHT(cover.wide > 0 && cover.high > 0 && title.x > release.x + cover.wide && release.y >= title.y + cover.high);
+
+    (void)tal::wait(desk.loop, desk.memory->remove(Path{"/Muzyka/Chopin/Nokturny (1996)/cover.jpg"}));
+    shown.folder().refresh();
+    UNTIL(desk.loop, card->stage() == AlbumCard::Stage::ready && !card->asking() && card->cover().empty());
+    shown.settled();
+
+    const tal::Spot bare = scene.where("Chopin · Nokturny").value_or(tal::Spot{});
+
+    OUGHT(view.picture().area().size.wide == 0 && bare.x <= release.x + 1 && bare.y == title.y);
+
+    shown.folder().go(Path{"/Muzyka"});
+    shown.settled();
+    UNTIL(desk.loop, card->stage() == AlbumCard::Stage::none);
+    shown.settled();
+
+    OUGHT(view.title().text->empty() && view.chips().texts().empty() && view.lines().empty());
+    SAME(*view.standing().text, twa::said::album::none());
 }
