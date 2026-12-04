@@ -122,6 +122,8 @@ public:
 
     [[nodiscard]] const Recognition* recognition() const { return shelf_.recognition(); }
 
+    [[nodiscard]] bool music() const;
+
     [[nodiscard]] Found shelf() const { return shelf_.found(); }
 
     [[nodiscard]] std::optional<Standing> sifted() const { return shelf_.sifted(); }

@@ -298,6 +298,9 @@ void AlbumCard::relook() {
     if (entry_) shown(entry_);
 }
 
+// The album card fits a folder of a library of music; while it writes, any.
+bool AlbumCard::fitting(const FolderCard& source) const { return busy() || source.music(); }
+
 // Shows the album of `entry`: read in the background (`read`); nothing for no entry. The titles
 // typed and what the last writing did stay while the same entry is shown again.
 void AlbumCard::shown(std::optional<tal::fs::Entry> entry) {

@@ -799,6 +799,9 @@ void FolderCard::sift(std::optional<Standing> one) { shelf_.sift(one); }
 // the sources answered stays.
 void FolderCard::unrecognized() { shelf_.unrecognized(); }
 
+// Whether the folder shown is in a library of music.
+bool FolderCard::music() const { return recognition() != nullptr && recognition()->library().holding == Holding::music; }
+
 // Hears the parts of the card: the library of the folder shown (`FolderShelf`) has its rows shown
 // anew, told changed or the folder read again (`Reshelved`), and the share reached
 // (`FolderReach`) has the card go into it (`Reached`); what either tells of itself (`Restated`,

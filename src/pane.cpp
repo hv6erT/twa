@@ -563,7 +563,8 @@ void Pane::viewed() {
 // `ReleasesAsked`, `ReportAsked`, `SideShowAsked`, `SideTrashAsked`, `SaveEnded`, `ValuesAsked`,
 // `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `Tidied`, `SearchAsked`,
 // `LoginAsked`, `PlaceForgetAsked`, `ItemAsked`, `Journaled`, `ShelveAsked`, `ClashAsked`,
-// `PlainAsked`, `CoverAsked`, `AlbumSearchAsked`, `RevertAsked`, `ReturnAsked`).
+// `PlainAsked`, `CoverAsked`, `AlbumSearchAsked`, `RevertAsked`, `ReturnAsked`) and a card that
+// follows asking for one of another kind (`RefitAsked`).
 void Pane::heard() {
     heard_.clear();
 
@@ -597,6 +598,7 @@ void Pane::heard() {
         heard_.push_back(one->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { notified(what); }));
         heard_.push_back(one->on<ItemAsked>([this](ItemAsked& what) { notified(what); }));
         heard_.push_back(one->on<ReturnAsked>([this](ReturnAsked& what) { notified(what); }));
+        heard_.push_back(one->on<RefitAsked>([this](RefitAsked& what) { notified(what); }));
         heard_.push_back(one->on<Journaled>([this](Journaled& what) { notified(what); }));
         heard_.push_back(one->on<ShelveAsked>([this](ShelveAsked& what) { notified(what); }));
         heard_.push_back(one->on<ClashAsked>([this](ClashAsked& what) { notified(what); }));

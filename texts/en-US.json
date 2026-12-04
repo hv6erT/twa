@@ -1760,7 +1760,8 @@
       "both": "⇄ Both at once",
       "compared": "⇄ Comparison",
       "both-key": "Ctrl+D"
-    }
+    },
+    "save": "Save"
   },
   "report": {
     "title": "MediaInfo",

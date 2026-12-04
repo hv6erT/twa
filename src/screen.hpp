@@ -121,7 +121,13 @@ public:
 
     void travelled();
 
-    void followed(std::string_view wanted);
+    void followed(std::string_view asked);
+
+    [[nodiscard]] std::shared_ptr<Following> properties_for(const FolderCard& source);
+
+    [[nodiscard]] tal::Task<void> refit(std::weak_ptr<Following> card);
+
+    void retargeted();
 
     [[nodiscard]] PropertiesCard* properties_card() const;
 
@@ -342,6 +348,7 @@ private:
     bool quitting_ = false;
     bool quit_saved_ = false;
     std::vector<std::weak_ptr<PropertiesCard>> closing_;
+    std::optional<tal::json::Value> properties_kept_;
     bool swallowing_ = false;
     std::unique_ptr<LibraryDesk> library_;
     std::unique_ptr<ShareLogins> logins_;

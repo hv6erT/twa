@@ -1819,7 +1819,8 @@
       "both": "⇄ Oba naraz",
       "compared": "⇄ Porównanie",
       "both-key": "Ctrl+D"
-    }
+    },
+    "save": "Zapisz"
   },
   "report": {
     "title": "MediaInfo",

@@ -247,6 +247,23 @@ bool Workspace::close(Card& card, bool anyway) {
     return true;
 }
 
+// Puts `made` in the place of `card` among the cards of its pane, just before it, and lets `card`
+// go: the pane shows `made` when it showed `card` (`Pane::take`). The active pane stays as it is.
+// False for a card in no pane.
+bool Workspace::replace(Card& card, std::shared_ptr<Card> made) {
+    Pane* pane = pane_of(card);
+
+    if (pane == nullptr || made == nullptr) return false;
+
+    pane->put(std::move(made), *pane->place_of(card));
+    (void)pane->take(card);
+    remembered();
+    arrowed();
+    told();
+
+    return true;
+}
+
 // Moves `card` into the gap `slot` of the cards of `into` (0 before the first, the count after the
 // last; none after the last) and shows it there, the pane made active; the pane it leaves may stay
 // empty (`taken`). Within its own pane it changes places only, the pane showing what it showed. A
@@ -666,7 +683,8 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 // workspace), and tidyings done, titles, logins and places forgotten asked for, what items ask for
 // and what goes to the journal (`Tidied`, `SearchAsked`, `LoginAsked`, `PlaceForgetAsked`,
 // `ItemAsked`, `Journaled`, `ShelveAsked`, `ClashAsked`, `PlainAsked`, `CoverAsked`,
-// `AlbumSearchAsked`, `RevertAsked`, `ReturnAsked`).
+// `AlbumSearchAsked`, `RevertAsked`, `ReturnAsked`), and a card that follows asking for one of
+// another kind (`RefitAsked`).
 void Workspace::heard(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -783,6 +801,11 @@ void Workspace::heard(Pane& pane) {
     }));
     hooks.add(pane.on<ReturnAsked>([this](ReturnAsked& what) {
         ReturnAsked told_on{what.card};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<RefitAsked>([this](RefitAsked& what) {
+        RefitAsked told_on{what.card};
 
         notified(told_on);
     }));

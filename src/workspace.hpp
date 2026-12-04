@@ -68,6 +68,8 @@ public:
 
     bool move(Card& card, Pane& into, std::optional<std::size_t> slot);
 
+    bool replace(Card& card, std::shared_ptr<Card> made);
+
     void pick(Card& card);
 
     void cycle(bool back);

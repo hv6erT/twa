@@ -25,6 +25,7 @@
 #include "album.hpp"
 #include "desk.hpp"
 #include "folder.hpp"
+#include "following.hpp"
 #include "itemforms.hpp"
 #include "journal.hpp"
 #include "library.hpp"
@@ -32,12 +33,16 @@
 #include "pictures.hpp"
 #include "said.hpp"
 #include "screen.hpp"
+#include "sheet.hpp"
+#include "sieve.hpp"
+#include "workspace.hpp"
 #include "searching.hpp"
 
 // The card of an album of a library of music: how it lies, its releases from MusicBrainz weighed
 // and chosen by a digit, its tracks now and after the tags, a title changed in its row, the tags
 // written at once and taken back by the journal; the covers of the Cover Art Archive chosen, kept
-// as cover.jpg and taken back.
+// as cover.jpg and taken back. W7a: the card beside follows the active folder card, the album in
+// a library of music and the properties elsewhere.
 
 namespace {
 
@@ -389,4 +394,160 @@ TRIAL("Album: the cover of the source chosen, kept and taken back") {
     shown.settled();
 
     SAME(text_at(desk, "/Muzyka/Chopin/Nokturny (1996)/cover.jpg"), std::string{"old cover"});
+}
+
+// W7a. The card beside, opened on an album, follows the folder card out of the library of music
+// and becomes the properties there, in the same place of its pane (before another card there);
+// back in the library it is the album card again, which Alt+I shows rather than open another, and
+// the properties come back with their filter. While a change of the properties waits it stays as
+// it is, and becomes the album card once the change is thrown away, or saved. It follows the
+// folder card active last: a new card of the folder in its pane, the first one picked again, a
+// folder card in a third pane; once unfollowed, none.
+TRIAL("Album: the card beside follows the active folder card, an album in music and the properties elsewhere") {
+    Desk desk;
+    Scene scene{{.screen = {180, 44}}};
+
+    stocked(desk);
+    scripted(desk);
+    desk.folder("/Filmy");
+    desk.file("/Filmy/film.txt", "film");
+
+    Shown shown{desk, scene};
+    twa::Workspace& space = shown.screen->workspace();
+    const auto beside = [&space]() -> twa::Card& { return *space.panes()[1]->cards().front(); };
+    const auto follows = [&beside](const twa::Card& folder) {
+        const auto* following = dynamic_cast<const twa::Following*>(&beside());
+
+        return following != nullptr && following->source() == &folder;
+    };
+    const auto went = [&](twa::FolderCard& folder, const char* where) {
+        space.activate(*space.pane_of(folder));
+        folder.go(Path{where});
+        shown.settled();
+    };
+
+    shown.opened("Nokturny (1996)");
+
+    twa::FolderCard& first = shown.folder();
+
+    SAME(beside().kind(), std::string{"album"});
+
+    shown.screen->commands().find("card-new")->run();
+    shown.settled();
+    space.pick(beside());
+    space.activate(*space.panes()[0]);
+    shown.settled();
+
+    OUGHT(follows(first) && space.panes()[1]->cards().size() == 2);
+
+    went(first, "/Filmy");
+
+    SAME(beside().kind(), std::string{"properties"});
+    OUGHT(follows(first) && space.panes()[1]->cards().size() == 2 && space.panes()[1]->card() == &beside());
+
+    if (auto* properties = dynamic_cast<twa::PropertiesCard*>(&beside())) properties->filter(twa::PropertyFilter{"film"});
+
+    went(first, "/Muzyka/Chopin");
+
+    SAME(beside().kind(), std::string{"album"});
+    OUGHT(follows(first) && space.panes()[1]->cards().size() == 2);
+
+    scene.press(Key{U'i', Mods{.alt = true}});
+    shown.settled();
+
+    SAME(space.panes()[1]->cards().size(), std::size_t{2});
+
+    went(first, "/Filmy");
+
+    auto* properties = dynamic_cast<twa::PropertiesCard*>(&beside());
+
+    if (properties == nullptr) {
+        OUGHT(false);
+
+        return;
+    }
+
+    SAME(properties->filter().text(), std::string{"film"});
+
+    first.point("film.txt");
+    shown.settled();
+
+    const twa::SheetRow* named = twa::row_in(properties->sheet(), "file.name");
+
+    OUGHT(named != nullptr && !properties->give(*named, "kino.txt").has_value());
+
+    went(first, "/Muzyka/Chopin");
+
+    SAME(beside().kind(), std::string{"properties"});
+    OUGHT(follows(first) && !properties->pending().empty());
+
+    properties->discard();
+    shown.settled();
+
+    SAME(beside().kind(), std::string{"album"});
+    OUGHT(follows(first));
+
+    went(first, "/Filmy");
+    first.point("film.txt");
+    shown.settled();
+    properties = dynamic_cast<twa::PropertiesCard*>(&beside());
+
+    if (properties == nullptr) {
+        OUGHT(false);
+
+        return;
+    }
+
+    named = twa::row_in(properties->sheet(), "file.name");
+
+    OUGHT(named != nullptr && !properties->give(*named, "kino.txt").has_value());
+
+    went(first, "/Muzyka/Chopin");
+
+    SAME(beside().kind(), std::string{"properties"});
+
+    properties->save();
+    shown.settled();
+
+    SAME(beside().kind(), std::string{"album"});
+    OUGHT(follows(first));
+
+    space.activate(*space.panes()[0]);
+    shown.screen->commands().find("card-new")->run();
+    shown.settled();
+
+    auto& second = dynamic_cast<twa::FolderCard&>(*space.panes()[0]->card());
+
+    OUGHT(&second != &first && follows(second));
+
+    went(second, "/Filmy");
+
+    SAME(beside().kind(), std::string{"properties"});
+
+    space.pick(first);
+    shown.settled();
+
+    OUGHT(follows(first));
+    SAME(beside().kind(), std::string{"album"});
+
+    space.lay("cols3");
+    shown.settled();
+    space.activate(*space.panes()[2]);
+    shown.screen->commands().find("card-new")->run();
+    shown.settled();
+
+    auto& third = dynamic_cast<twa::FolderCard&>(*space.panes()[2]->card());
+
+    OUGHT(follows(third));
+
+    went(third, "/Filmy");
+
+    SAME(beside().kind(), std::string{"properties"});
+
+    dynamic_cast<twa::Following&>(beside()).unfollow();
+    space.pick(first);
+    shown.settled();
+
+    SAME(beside().kind(), std::string{"properties"});
+    OUGHT(!follows(first) && dynamic_cast<twa::Following&>(beside()).source_id().empty());
 }

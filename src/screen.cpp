@@ -392,7 +392,9 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         hinted();
         actions_->clipped();
         showed();
+        retargeted();
     }));
+    hooks_.add(workspace_->on<RefitAsked>([this](RefitAsked& what) { works_.run(refit(std::static_pointer_cast<Following>(what.card.shared_from_this()))); }));
     hooks_.add(workspace_->on<CardAsked>([this](CardAsked& what) { (void)workspace_->add(fresh(&what.pane), what.pane); }));
     hooks_.add(workspace_->on<OpenAsked>([this](OpenAsked& what) { opening(what.pane); }));
     hooks_.add(workspace_->on<FileOpenAsked>([this](FileOpenAsked& what) { works_.run(launched(what.entry.where)); }));
@@ -1088,24 +1090,25 @@ void Screen::travelled() {
     popped(popup, std::nullopt);
 }
 
-// A card of the kind `wanted` following the active folder card ("preview" or "properties" — in a
-// library of music the album card in its place), in a pane other than the active one:
-// the one there is, shown in its pane when that is another, else moved to the pane active before
-// (in a second pane, from one); or a new one there. The active pane stays active.
+// A card of the kind `asked` following the active folder card ("preview" or "properties", which in
+// a library of music is the album card), in a pane other than the active one: the one there is
+// (of the properties, the album card too), shown in its pane when that is another, else moved to
+// the pane active before (in a second pane, from one); or a new one there. The active pane stays
+// active.
 void Screen::followed(std::string_view asked) {
     FolderCard* card = folder_card();
     Pane* from = workspace_->active();
 
     if (card == nullptr || from == nullptr) return;
 
-    const bool music = card->recognition() != nullptr && card->recognition()->library().holding == Holding::music;
-    const std::string wanted = asked == "properties" && music ? std::string{"album"} : std::string{asked};
+    const bool properties = asked == "properties";
     Card* found = nullptr;
 
     for (Card* one : workspace_->cards()) {
         const auto* following = dynamic_cast<const Following*>(one);
+        const bool kind = properties ? one->kind() == "properties" || one->kind() == "album" : one->kind() == asked;
 
-        if (following != nullptr && following->source() == card && one->kind() == wanted) found = one;
+        if (following != nullptr && following->source() == card && kind) found = one;
     }
 
     if (found != nullptr)
@@ -1123,21 +1126,62 @@ void Screen::followed(std::string_view asked) {
     if (found != nullptr) {
         (void)workspace_->move(*found, *other, std::nullopt);
     } else {
-        std::shared_ptr<Following> made;
-
-        if (wanted == "album") {
-            made = std::make_shared<AlbumCard>(card->files(), consulted(true));
-        } else if (wanted == "properties") {
-            made = std::make_shared<PropertiesCard>(card->files());
-        } else {
-            made = std::make_shared<PreviewCard>(card->files());
-        }
+        std::shared_ptr<Following> made = properties ? properties_for(*card) : std::make_shared<PreviewCard>(card->files());
 
         made->follow(*card);
         (void)workspace_->add(made, *other);
     }
 
     workspace_->activate(*from);
+}
+
+// A new card of the properties for the folder card `source`: in a library of music the album card,
+// else the card of the properties, with the filter, switches and pin it had the last time one
+// gave its place to an album card (`refit`).
+std::shared_ptr<Following> Screen::properties_for(const FolderCard& source) {
+    if (source.music()) return std::make_shared<AlbumCard>(source.files(), consulted(true));
+
+    if (!properties_kept_) return std::make_shared<PropertiesCard>(source.files());
+
+    return PropertiesCard::restored(source.files(), *properties_kept_);
+}
+
+// A card that follows asked for one of another kind (`RefitAsked`): in a turn of its own, as the
+// card asking still runs, the card of the properties fitting the folder card it follows
+// (`properties_for`) takes its place in its pane, following the same; nothing once it is gone or
+// fits again (`Following::fits`, which a card that follows none does).
+tal::Task<void> Screen::refit(std::weak_ptr<Following> card) {
+    const std::shared_ptr<Following> old = card.lock();
+
+    if (old == nullptr || old->fits()) co_return;
+
+    FolderCard* source = old->source();
+
+    if (old->kind() == "properties") properties_kept_ = old->saved();
+
+    std::shared_ptr<Following> made = properties_for(*source);
+
+    made->follow(*source);
+    (void)workspace_->replace(*old, made);
+    workspace_->arrowed();
+}
+
+// The cards that follow a folder card follow the one shown in the active pane, once it is another
+// (unless they follow none, unfollowed): their arrows point at its pane.
+void Screen::retargeted() {
+    FolderCard* folder = folder_card();
+
+    if (folder == nullptr) return;
+
+    bool moved = false;
+
+    for (Card* one : workspace_->cards())
+        if (auto* following = dynamic_cast<Following*>(one); following != nullptr && !following->source_id().empty() && following->source() != nullptr && following->source() != folder) {
+            following->follow(*folder);
+            moved = true;
+        }
+
+    if (moved) workspace_->arrowed();
 }
 
 // The pane for a card that goes with what `from` shows: the pane used most lately but `from`, the

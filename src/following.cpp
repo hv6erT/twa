@@ -5,8 +5,10 @@
 namespace twa {
 
 // Follows `source`: whatever its cursor stands on is shown, now and whenever it moves or the folder
-// is read again, and the kind hears when its marks change (`marked`); the record keeps its id, so
-// the link comes back with the layout.
+// is read again, and the kind hears when its marks change (`marked`); whenever what the folder is
+// changes (`Restated`, as when it leaves a library of music), the card asks for one of another kind
+// when it no longer fits (`refitted`). The record keeps its id, so the link comes back with the
+// layout.
 void Following::follow(FolderCard& source) {
     source_ = source.weak_from_this();
     source_id_ = source.id();
@@ -14,14 +16,17 @@ void Following::follow(FolderCard& source) {
         if (FolderCard* from = this->source()) shown(from->current());
     });
     remarked_ = source.on<Remarked>([this](Remarked&) { marked(); });
+    restated_ = source.on<Restated>([this](Restated&) { refitted(); });
     shown(source.current());
     retitled();
+    refitted();
 }
 
 // Follows nothing more: what is shown stays.
 void Following::unfollow() {
     moved_ = tal::Hook{};
     remarked_ = tal::Hook{};
+    restated_ = tal::Hook{};
     source_.reset();
     source_id_.clear();
     arrow(std::nullopt);
@@ -30,6 +35,31 @@ void Following::unfollow() {
 
 // The marks of the card followed changed: nothing, unless the kind shows them.
 void Following::marked() {}
+
+// Whether the kind fits the folder card `source` it follows: any kind fits any folder, unless it
+// says otherwise.
+bool Following::fitting(const FolderCard& source) const {
+    (void)source;
+
+    return true;
+}
+
+// Whether the card fits the folder card it follows (`fitting`); one that follows none fits.
+bool Following::fits() const {
+    const FolderCard* from = source();
+
+    return from == nullptr || fitting(*from);
+}
+
+// Asks for a card of another kind in the place of this one (`RefitAsked`), while it does not fit
+// the folder card it follows (`fits`); nothing otherwise.
+void Following::refitted() {
+    if (fits()) return;
+
+    RefitAsked asked{*this};
+
+    told(asked);
+}
 
 // The folder card followed, while it lives; none when nothing is followed.
 FolderCard* Following::source() const { return dynamic_cast<FolderCard*>(source_.lock().get()); }

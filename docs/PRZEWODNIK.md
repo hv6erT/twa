@@ -15,24 +15,26 @@ następnej i poprzedniej karty. Alt+T otwiera nową kartę, Alt+W ją zamyka. F8
 panel, dwie kolumny, siatka czterech i inne). Granicę między panelami przeciągasz myszą, a karta
 przeniesiona na krawędź panelu tworzy tam nowy panel.
 
-Podgląd (Alt+V) i właściwości (Alt+I) podążają za kursorem folderu, z którego je otwarto;
-„Odłącz” je od niego uwalnia. Alt+O otwiera pozycję w innym panelu albo w nowym.
+Podgląd (Alt+V) i właściwości (Alt+I) podążają za kursorem tej karty folderu, która ostatnio była
+aktywna (w dowolnej zakładce i panelu); w bibliotece muzyki właściwości są kartą albumu i zmieniają
+się w nią tam, i z powrotem, w tym samym miejscu. „Odłącz” je od niej uwalnia. Alt+O otwiera pozycję
+w innym panelu albo w nowym.
 
 Właściwości (Alt+I; w bibliotece muzyki karta albumu) mówią, co zawiera pozycja albo kilka
 zaznaczonych naraz: plik z datami, prawami albo atrybutami; kontener filmu, każdy obraz, dźwięk i
-napisy z nazwami, językami i flagami, rozdziały, załączniki; tagi dźwięku; pola zdjęcia; PDF;
-opis, identyfikatory, pliki, plakat i sezony pozycji. Kilka pozycji pokazuje, co mają wspólne, a
-co różne, z liczbą przy każdej wartości. Enter albo F2 zmienia wartość pod kursorem: ✎ tekst,
-⇄ tak/nie (od razu), ▾ wybór z listy zawężanej literami, # liczbę, ◷ datę (↑↓ zmienia część pod
-kursorem). Zmiana czeka (●, obok to, co było), a karta trzyma swoją pozycję; Ctrl+Z cofa
-ostatnią, Esc porzuca wszystkie, Ctrl+S zapisuje je jednym wpisem dziennika, który Ctrl+Z cofa
-w całości. Wartość własna każdej pozycji (tytuł, numer utworu) otwiera tabelę wartości, która
-umie numerować utwory od 1. ⊘ mówi, czemu wartości nie da się teraz zmienić. Ctrl+F filtruje
-wiersze: słowa (wszystkie, w wierszu albo w jego sekcji), tekst w cudzysłowie, -słowo wyklucza,
-nazwa=wartość. Przełączniki przy filtrze pokazują tylko to, co można zmienić (Alt+E), tylko
-zmienione, wiersze z wartością; ⊕ (Alt+S) przypina filtr, żeby został od pliku do pliku. Tab
-przechodzi między sekcjami, spacja zaznacza wiersze, a Ctrl+C je kopiuje (albo widoczne), Alt+P
-przenosi zaznaczone na pozycje zaznaczone w panelu.
+napisy z nazwami, językami i flagami, rozdziały, załączniki; tagi dźwięku; pola zdjęcia; PDF; opis,
+identyfikatory, pliki, plakat i sezony pozycji. Kilka pozycji pokazuje, co mają wspólne, a co różne,
+z liczbą przy każdej wartości. Enter albo F2 zmienia wartość pod kursorem: ✎ tekst, ⇄ tak/nie (od
+razu), ▾ wybór z listy zawężanej literami, # liczbę, ◷ datę (↑↓ zmienia część pod kursorem). Zmiana
+czeka (●, obok to, co było), a karta trzyma swoją pozycję; Ctrl+Z cofa ostatnią, Esc porzuca
+wszystkie, Ctrl+S (albo przycisk „Zapisz” w pasku, obecny, póki czekają) zapisuje je jednym wpisem
+dziennika, który Ctrl+Z cofa w całości. Wartość własna każdej pozycji (tytuł, numer utworu) otwiera
+tabelę wartości, która umie numerować utwory od 1. ⊘ mówi, czemu wartości nie da się teraz zmienić.
+Ctrl+F filtruje wiersze: słowa (wszystkie, w wierszu albo w jego sekcji), tekst w cudzysłowie,
+-słowo wyklucza, nazwa=wartość. Przełączniki przy filtrze pokazują tylko to, co można zmienić
+(Alt+E), tylko zmienione, wiersze z wartością; ⊕ (Alt+S) przypina filtr, żeby został od pliku do
+pliku. Tab przechodzi między sekcjami, spacja zaznacza wiersze, a Ctrl+C je kopiuje (albo widoczne),
+Alt+P przenosi zaznaczone na pozycje zaznaczone w panelu.
 
 Alt+Y (albo „✓ Sprawdź” pod spisem sekcji) czyta pliki karty w całości, raz, i mówi: ich CRC-32,
 MD5, SHA-1, SHA-256 i SHA-512 (Sumy, w sekcji Plik jednego pliku); we FLAC MD5 dźwięku wobec

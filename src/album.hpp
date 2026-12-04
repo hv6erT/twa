@@ -127,6 +127,8 @@ public:
 protected:
     void shown(std::optional<tal::fs::Entry> entry) override;
 
+    [[nodiscard]] bool fitting(const FolderCard& source) const override;
+
 private:
     void restated();
 

@@ -14,25 +14,27 @@ Ctrl+PgUp to the next and the previous card. Alt+T opens a new card, Alt+W close
 layout (one pane, two columns, a grid of four and others); a border between panes drags with the
 mouse, and a card carried to the edge of a pane makes a new pane there.
 
-A preview (Alt+V) and the properties (Alt+I) follow the cursor of the folder they were opened
-from; "Stop following" cuts them loose. Alt+O opens an entry in another pane or a new one.
+A preview (Alt+V) and the properties (Alt+I) follow the cursor of the folder card active last,
+whichever tab or pane it is in; the properties are the album card in a library of music and turn
+into it there, and back, in their place. "Stop following" cuts them loose. Alt+O opens an entry in
+another pane or a new one.
 
 The properties (Alt+I; in a library of music, the album card) tell what an entry holds, or several
 marked together: the file with its days, rights or attributes; a film's container, each picture,
-sound and subtitles with their names, languages and flags, the chapters, the attachments; a
-sound's tags; a photo's fields; a PDF; an item's description, numbers, files, poster and seasons.
-Several entries show what they share, and what differs with how many hold which. Enter or F2
-changes the value under the cursor: ✎ a text, ⇄ yes or no (at once), ▾ a choice from a list
-narrowed by letters, # a number, ◷ a date (↑↓ step the part under the cursor). A change waits
-(●, what it was beside it) while the card keeps its entry; Ctrl+Z takes back the last one, Esc
-throws them all away, Ctrl+S saves them as one record of the journal, which Ctrl+Z then undoes
-whole. A value of each entry its own (a title, a track number) opens a table of their values,
-which can number the tracks from 1. ⊘ says why a value cannot change now. Ctrl+F filters the
-rows: words (all of them, in a row or in its section), text in quotes, -word to leave rows out,
-name=value. The switches by the filter show only what can be changed (Alt+E), only what was
-changed, rows with a value; ⊕ (Alt+S) pins the filter, so that it stays from file to file. Tab
-goes from section to section, Space picks rows and Ctrl+C copies them (or the rows in sight),
-Alt+P carries those picked onto the entries marked.
+sound and subtitles with their names, languages and flags, the chapters, the attachments; a sound's
+tags; a photo's fields; a PDF; an item's description, numbers, files, poster and seasons. Several
+entries show what they share, and what differs with how many hold which. Enter or F2 changes the
+value under the cursor: ✎ a text, ⇄ yes or no (at once), ▾ a choice from a list narrowed by letters,
+# a number, ◷ a date (↑↓ step the part under the cursor). A change waits (●, what it was beside it)
+while the card keeps its entry; Ctrl+Z takes back the last one, Esc throws them all away, Ctrl+S (or
+the button "Save" in the bar, there while they wait) saves them as one record of the journal, which
+Ctrl+Z then undoes whole. A value of each entry its own (a title, a track number) opens a table of
+their values, which can number the tracks from 1. ⊘ says why a value cannot change now. Ctrl+F
+filters the rows: words (all of them, in a row or in its section), text in quotes, -word to leave
+rows out, name=value. The switches by the filter show only what can be changed (Alt+E), only what
+was changed, rows with a value; ⊕ (Alt+S) pins the filter, so that it stays from file to file. Tab
+goes from section to section, Space picks rows and Ctrl+C copies them (or the rows in sight), Alt+P
+carries those picked onto the entries marked.
 
 Alt+Y (or "✓ Check" under the sections) reads the files of the card whole, once, and tells: their
 CRC-32, MD5, SHA-1, SHA-256 and SHA-512 (Checksums, in the File section of one file); of a FLAC the

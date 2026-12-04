@@ -14,6 +14,14 @@
 
 namespace twa {
 
+class Following;
+
+struct RefitAsked : tal::Event {
+    explicit RefitAsked(Following& from) : card(from) {}
+
+    Following& card;
+};
+
 class Following : public Card {
 public:
     void follow(FolderCard& source);
@@ -28,10 +36,16 @@ public:
 
     [[nodiscard]] bool programmed() const override { return !source_id_.empty(); }
 
+    [[nodiscard]] bool fits() const;
+
 protected:
     virtual void shown(std::optional<tal::fs::Entry> entry) = 0;
 
     virtual void marked();
+
+    [[nodiscard]] virtual bool fitting(const FolderCard& source) const;
+
+    void refitted();
 
     void followed_into(tal::json::Value& record) const;
 
@@ -42,6 +56,7 @@ private:
     std::string source_id_;
     tal::Hook moved_;
     tal::Hook remarked_;
+    tal::Hook restated_;
 };
 
 }

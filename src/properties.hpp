@@ -294,6 +294,8 @@ protected:
 
     void marked() override;
 
+    [[nodiscard]] bool fitting(const FolderCard& source) const override;
+
 private:
     void held(std::vector<tal::fs::Entry> entries);
 
@@ -408,6 +410,10 @@ public:
 
     [[nodiscard]] const tal::Label& bar() const { return *bar_; }
 
+    [[nodiscard]] bool saving_shown() const { return save_kept_ == nullptr; }
+
+    [[nodiscard]] tal::Action& save_action() const { return *save_; }
+
     [[nodiscard]] std::size_t section() const { return section_; }
 
     [[nodiscard]] std::string count() const;
@@ -496,7 +502,11 @@ private:
     std::shared_ptr<tal::Node> standing_kept_;
     tal::Field* field_ = nullptr;
     tal::Label* count_ = nullptr;
+    tal::Row* bottom_ = nullptr;
     tal::Label* bar_ = nullptr;
+    tal::Button* save_button_ = nullptr;
+    std::shared_ptr<tal::Node> save_kept_;
+    std::shared_ptr<tal::Action> save_;
     std::vector<FilterSwitch*> switches_;
     std::size_t section_ = 0;
     std::uint64_t pictured_ = 0;

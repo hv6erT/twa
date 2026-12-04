@@ -2381,6 +2381,50 @@ TRIAL("Properties: the spinner under the sections while the file is read") {
     OUGHT(!shown.view().spinning());
 }
 
+// The button "Save" at the right of the bar while changes wait, none before, none while a row
+// changes: thrown away, the changes take it with them; a click on it saves them as Ctrl+S does,
+// none while they are saved, and it goes with them.
+TRIAL("Properties: the button Save while changes wait") {
+    Desk desk;
+    Scene scene{{.screen = {150, 50}}};
+
+    furnished(desk);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    const std::string button = "[ " + said::sheet::save() + " ]";
+
+    OUGHT(!shown.view().saving_shown() && !scene.where(button).has_value());
+    OUGHT(!shown.card().give(shown.row("file.name"), "d.txt").has_value());
+    shown.settled();
+
+    OUGHT(shown.view().saving_shown() && scene.where(button).has_value());
+
+    shown.opened("file.name");
+
+    OUGHT(shown.view().editor() != nullptr && !shown.view().saving_shown());
+
+    scene.press(Key{Code::escape});
+    scene.wait(0ms);
+
+    OUGHT(shown.view().editor() == nullptr && shown.view().saving_shown());
+
+    shown.card().discard();
+    shown.settled();
+
+    OUGHT(!shown.view().saving_shown() && !scene.where(button).has_value());
+    OUGHT(!shown.card().give(shown.row("file.name"), "d.txt").has_value());
+    shown.settled();
+    scene.click(scene.where(button).value_or(tal::Spot{}));
+    scene.wait(0ms);
+
+    OUGHT(shown.card().saving() && !shown.view().saving_shown());
+
+    shown.settled();
+
+    OUGHT(shown.card().pending().empty() && !shown.view().saving_shown() && !scene.where(button).has_value());
+    SAME(entry_of(desk, "/home/d.txt").size, std::uint64_t{3});
+}
+
 // Two files marked are compared: A and B side by side in columns headed by their names, the rules
 // of coming in first with ▲ on the better side and the cursor on them, only the rows that differ in
 // sight. ← and → choose the side; Enter shows the card of its file alone in the pane, Esc goes

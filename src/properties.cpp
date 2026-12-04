@@ -526,7 +526,7 @@ std::vector<Edited> PropertiesCard::targets() const {
 // The save asked ended: the changes numbered `done` (of `total`) were written; what was not stays
 // waiting, with `trouble` why. The rows written are saved until the next move, the entries are
 // looked up again (at their new names), and with nothing waiting the card follows the cursor
-// again (`SaveEnded`).
+// again (`SaveEnded`), or asks for the album card in a library of music (`refitted`).
 void PropertiesCard::saved_as(std::vector<std::size_t> done, std::size_t total, std::string trouble) {
     if (!saving_) return;
 
@@ -557,6 +557,7 @@ void PropertiesCard::saved_as(std::vector<std::size_t> done, std::size_t total, 
     SaveEnded ended{*this, trouble_.empty()};
 
     told(ended);
+    refitted();
 }
 
 // Looks the entries shown up again, after their properties changed.
@@ -832,19 +833,22 @@ void PropertiesCard::marked() {
 }
 
 // Nothing waits any more: the card follows the cursor again when it moved meanwhile, else shows its
-// entries anew.
+// entries anew; then it asks for the album card when it follows a folder of a library of music
+// (`refitted`).
 void PropertiesCard::released() {
     saved_.clear();
 
-    if (std::exchange(waiting_, false))
-        if (const FolderCard* from = source()) {
-            shown(from->current());
+    const FolderCard* from = std::exchange(waiting_, false) ? source() : nullptr;
 
-            return;
-        }
+    if (from != nullptr) shown(from->current());
+    else sheeted();
 
-    sheeted();
+    refitted();
 }
+
+// The properties fit any folder but one of a library of music, where the album card shows what is
+// there; while changes wait or are saved, they fit any.
+bool PropertiesCard::fitting(const FolderCard& source) const { return busy() || !source.music(); }
 
 // Shows the entries at `where` looked up anew, as long as nothing else was shown meanwhile
 // (`generation`); one no longer there is left out. After a save, the card follows the cursor when
@@ -1635,7 +1639,8 @@ std::vector<tal::Area> ChipFlow::spread(int wide) const {
 // "parts", with the actions of the card under it, `Acts`) and at the right the rows (`Rows`): of
 // the section chosen, or of every section while a filter or a switch narrows them. A line at the
 // bottom (class "bar", with the state of the row under the cursor as a class of its own) says what
-// the keys do there. What is still worked out turns a spinner (`spin`).
+// the keys do there, with the button "Save" at its right while changes wait. What is still worked
+// out turns a spinner (`spin`).
 //
 // A letter typed in the field narrows the rows at once; Enter or Tab goes to the rows, ↑ and ↓ move
 // their cursor, Esc clears the filter (in an empty field, goes to the rows). In the rows: Enter or
@@ -1717,9 +1722,15 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
     table_->heading = false;
     table_->share(tal::Share{6, 30});
 
-    bar_ = &column.children().add<tal::Label>(said::sheet::bar());
+    bottom_ = &column.children().add<tal::Row>(1);
+    bar_ = &bottom_->children().add<tal::Label>(said::sheet::bar());
     bar_->add_class("bar");
     bar_->elide = tal::Elide::end;
+    bar_->share(tal::Share{1, 0});
+    save_ = std::make_shared<tal::Action>(said::sheet::save());
+    save_button_ = &bottom_->children().add<tal::Button>(save_);
+    save_kept_ = bottom_->children().remove(*save_button_);
+    hooks_.add(save_->on<tal::Run>([this](tal::Run&) { properties().save(); }));
 
     hooks_.add(card->on<Moved>([this](Moved&) { reshown(); }));
     hooks_.add(field_->on<tal::Changed>([this](tal::Changed& what) {
@@ -2182,7 +2193,8 @@ void PropertiesView::standing_shown(const std::string& said) {
 // the keys do there: while a row changes, how (or why its value is refused); while the card saves;
 // after a save that failed, why; after one that went, how many were saved; after the report was
 // copied or saved, how that went; on a row locked, why; on another, how many changes wait; with
-// none, in a comparison what its keys do, else what the signs mean.
+// none, in a comparison what its keys do, else what the signs mean. While changes wait (and no row
+// changes), the button "Save" stands at its right, as Ctrl+S.
 void PropertiesView::barred() {
     const PropertiesCard& card = properties();
     const SheetRow* row = row_under();
@@ -2222,6 +2234,13 @@ void PropertiesView::barred() {
     }
 
     bar_->text = text;
+
+    const bool saving = !card.pending().empty() && !card.saving() && editor_ == nullptr;
+
+    if (saving == (save_kept_ != nullptr)) {
+        if (saving) (void)bottom_->children().add(std::exchange(save_kept_, nullptr));
+        else save_kept_ = bottom_->children().remove(*save_button_);
+    }
 
     for (const std::string_view one : {"wrong", "editing", "saving", "saved", "locked", "changed"}) {
         if (one == state) bar_->add_class(std::string{one});
