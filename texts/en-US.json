@@ -550,6 +550,10 @@
     "progress": "Progress",
     "keys": "Del stops · Enter shows the question",
     "alter": "Properties: {}",
+    "finish_in": "Finishing the coming in to {}",
+    "finish_tidy": "Finishing the tidying of {}",
+    "back_in": "Taking back the coming in to {}",
+    "back_tidy": "Taking back the tidying of {}",
     "check": {
       "one": "Checking {} file",
       "other": "Checking {} files"
@@ -640,7 +644,9 @@
       "undo": "Cannot undo",
       "redo": "Cannot redo",
       "alter": "The properties cannot be changed",
-      "check": "Cannot be checked"
+      "check": "Cannot be checked",
+      "finish": "Cannot finish",
+      "take_back": "Cannot take back"
     },
     "trashless": "No trash",
     "trashless-said": "This medium has no trash; deleting cannot be undone.",
@@ -1135,12 +1141,10 @@
     "finish": "Finish {}",
     "take_back": "Undo {}",
     "later": "Later",
-    "resuming": "Finishing the tidying…",
     "nothing": "Nothing to tidy: the card does not show a folder of a library of films."
   },
   "incoming": {
     "interrupted": "The coming in of {} stopped after {} of {} steps ({}).",
-    "resuming": "Finishing the coming in…",
     "title": "Coming in: {}",
     "heading": "Coming into the library {} ({})",
     "recognizing": "recognizing and comparing with what is there…",

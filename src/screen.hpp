@@ -131,6 +131,8 @@ public:
 
     void relocated(const std::vector<Operation::Trace>& traces, bool undoing);
 
+    void logs_held();
+
     [[nodiscard]] PropertiesCard* properties_card() const;
 
     [[nodiscard]] bool properties_copied();
@@ -346,6 +348,7 @@ private:
     std::unique_ptr<Chronicle> chronicle_;
     std::unique_ptr<Printer> printer_;
     std::shared_ptr<std::set<std::string>> spared_ = std::make_shared<std::set<std::string>>();
+    std::shared_ptr<std::set<std::string>> held_ = std::make_shared<std::set<std::string>>();
     std::vector<std::string> targets_;
     bool quitting_ = false;
     bool quit_saved_ = false;

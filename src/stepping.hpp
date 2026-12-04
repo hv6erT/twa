@@ -25,6 +25,8 @@ struct TidyStep {
     tal::Path to{};
     bool doing = false;
     bool done = false;
+    bool skipped = false;
+    bool noted = false;
 
     friend bool operator==(const TidyStep&, const TidyStep&) = default;
 };
@@ -49,6 +51,22 @@ struct TidyLog {
 [[nodiscard]] tal::Path shelve_log(const tal::Path& root);
 
 [[nodiscard]] tal::Task<std::optional<TidyLog>> pending_tidy(tal::Port<tal::fs::Files> files, tal::Path root);
+
+[[nodiscard]] tal::Path log_file(const tal::Path& root, const TidyLog& log);
+
+[[nodiscard]] tal::Task<void> log_written(tal::Port<tal::fs::Files> files, tal::Path root, const TidyLog& log);
+
+[[nodiscard]] std::optional<Operation::Trace> trace_of(const TidyStep& step);
+
+[[nodiscard]] std::vector<Operation::Trace> traced(const TidyLog& log);
+
+[[nodiscard]] tal::Task<void> cleared(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog& log, TidyStep& step);
+
+[[nodiscard]] tal::Task<bool> found_done(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog& log, TidyStep& step);
+
+[[nodiscard]] tal::Task<void> stepped(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog& log, TidyStep& step);
+
+[[nodiscard]] tal::Task<void> stepped_back(tal::Port<tal::fs::Files> files, TidyStep& step);
 
 [[nodiscard]] tal::Task<std::vector<Operation::Trace>> carried_out(tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log);
 

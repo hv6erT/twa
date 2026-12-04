@@ -562,6 +562,10 @@
     "progress": "Postęp",
     "keys": "Del przerywa · Enter otwiera pytanie",
     "alter": "Właściwości: {}",
+    "finish_in": "Dokańczanie wrzucania do {}",
+    "finish_tidy": "Dokańczanie porządkowania {}",
+    "back_in": "Cofanie wrzucania do {}",
+    "back_tidy": "Cofanie porządkowania {}",
     "check": {
       "one": "Sprawdzanie {} pliku",
       "few": "Sprawdzanie {} plików",
@@ -661,7 +665,9 @@
       "undo": "Nie da się cofnąć",
       "redo": "Nie da się ponowić",
       "alter": "Nie da się zmienić właściwości",
-      "check": "Nie da się sprawdzić"
+      "check": "Nie da się sprawdzić",
+      "finish": "Nie da się dokończyć",
+      "take_back": "Nie da się cofnąć kroku"
     },
     "trashless": "Brak kosza",
     "trashless-said": "Ten nośnik nie ma kosza; usunięcia nie da się cofnąć.",
@@ -1167,12 +1173,10 @@
     "finish": "Dokończ {}",
     "take_back": "Cofnij {}",
     "later": "Później",
-    "resuming": "Dokańczam porządkowanie…",
     "nothing": "Nic do porządkowania: karta nie pokazuje folderu biblioteki filmów."
   },
   "incoming": {
     "interrupted": "Wrzucanie z {} przerwane po {} z {} krokach ({}).",
-    "resuming": "Dokańczam wrzucanie…",
     "title": "Wchodzi: {}",
     "heading": "Wchodzi do biblioteki {} ({})",
     "recognizing": "rozpoznaję i porównuję z tym, co już jest…",

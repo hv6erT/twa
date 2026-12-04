@@ -599,8 +599,7 @@ void FolderView::aged_bannered(const L& line) {
 
 // Over the table, while a tidying of the library, or a coming in, stopped short
 // (`FolderCard::interrupted`): when and after how many steps, why, that the files are whole, and
-// "Finish N", "Undo N" and "Later"; while it is being finished or taken back, that alone. Nothing
-// otherwise.
+// "Finish N", "Undo N" and "Later" (the queue then does it). Nothing otherwise.
 void FolderView::bannered() {
     const TidyLog* log = folder().interrupted();
 
@@ -618,12 +617,6 @@ void FolderView::bannered() {
 
     if (log == nullptr) {
         aged_bannered(line);
-
-        return;
-    }
-
-    if (folder().resuming()) {
-        line(log->shelving ? said::incoming::resuming() : said::tidy::resuming(), "hint");
 
         return;
     }

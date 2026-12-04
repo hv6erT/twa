@@ -145,8 +145,10 @@ trafia do magazynu systemu.
 Alt+U porządkuje folder: karta z pozycjami do decyzji, gotowymi i tymi na miejscu, każda z
 uzasadnieniem (nazwa, rok, długość wobec źródła). Spacja pomija pozycję, cyfra wybiera kandydata,
 Enter pozwala wpisać tytuł i rok. „Wykonaj” przenosi pliki krok po kroku, a każdy krok najpierw
-trafia do logu: przerwane porządkowanie (utrata sieci, brak prądu) dokończysz albo cofniesz z
-karty folderu, a całość jest jednym wpisem dziennika.
+trafia do logu: przerwane porządkowanie albo wrzucanie (utrata sieci, brak prądu) dokończysz albo
+cofniesz z karty folderu przez kolejkę (Alt+J). Kolejka pyta, co zrobić z celem zajętym w
+międzyczasie (zastąpić, a stary trafia do kosza biblioteki; zostawić oba; pominąć), a całość jest
+jednym wpisem dziennika.
 
 Filmy wklejone albo przeniesione do biblioteki wchodzą tak samo: rozpoznane, porównane z tym, co
 już jest (te same bajty albo który lepszy: rozdzielczość, HDR, głębia, kodek, przepływność, polski

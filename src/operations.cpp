@@ -7,10 +7,13 @@
 #include <utility>
 
 #include "tal/bytes.hpp"
+#include "tal/clock.hpp"
 #include "tal/json.hpp"
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "item.hpp"
+#include "library.hpp"
 #include "said.hpp"
 #include "stepping.hpp"
 
@@ -118,6 +121,23 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
         for (const tal::Path& one : emptied_) log_->steps.push_back(TidyStep{TidyStep::Deed::clear, {}, one});
 }
 
+// An operation of `queue` that finishes (`Kind::finish`) or takes back (`Kind::take_back`) the
+// coming in or the tidying of the library at `root` that `log` holds, cut short, through `files`:
+// the steps not done carried out in order, or those done taken back, the last first
+// (`finished_log`, `taken_back_log`). It waits until the queue starts it.
+Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log)
+    : queue_(&queue), kind_(kind), files_(std::move(files)), shelving_(log->shelving), root_(std::move(root)), log_(std::move(log)), label_(root_.name()) {
+    done_ = kind_ == Kind::finish ? log_->done() : 0;
+}
+
+// How many steps or sources the operation goes through: the steps of a log it finishes or takes
+// back, the steps it replays, else its sources.
+std::size_t Operation::total() const {
+    if (finishing()) return log_->steps.size();
+
+    return replaying() ? steps_.size() : sources_.size();
+}
+
 // Whether the operation came to an end: done, failed or cancelled.
 bool Operation::finished() const { return stage_ == Stage::done || stage_ == Stage::failed || stage_ == Stage::cancelled; }
 
@@ -182,6 +202,8 @@ tal::Task<void> Operation::claimed() {
 
     for (const tal::Path& one : aims_) places.push_back(one.parent());
 
+    if (finishing()) places.push_back(root_);
+
     for (const Trace& one : steps_)
         for (const tal::Path& place : {one.from, one.to, one.kept})
             if (!place.empty()) places.push_back(place);
@@ -207,9 +229,11 @@ tal::Task<void> Operation::claimed() {
 }
 
 // The work: the count, then every source in turn, each step of a coming in noted in its log
-// (`logged`), which goes once it is done. Abort in a question ends it as cancelled (after a clash
-// or at a place without a trash; the log goes too) or failed (after a trouble; the log stays, with
-// why, to be finished or taken back).
+// (`logged`), which goes once it is done; an operation that finishes or takes back a log goes
+// through its steps (`finished_log`, `taken_back_log`). Abort in a question ends it as cancelled
+// (after a clash or at a place without a trash; the log goes too, but that of a finishing stays, to
+// be finished later) or failed (after a trouble; the log stays, with why, to be finished or taken
+// back).
 tal::Task<void> Operation::ran() {
     bool halted = false;
     bool failing = false;
@@ -284,6 +308,12 @@ tal::Task<void> Operation::ran() {
             ++done_;
         }
 
+        if (finishing()) {
+            tal::Task<void> going = kind_ == Kind::finish ? finished_log() : taken_back_log();
+
+            co_await std::move(going);
+        }
+
         if (shelving_ && kind_ == Kind::move) {
             tal::Task<void> clearing = emptied();
 
@@ -292,7 +322,7 @@ tal::Task<void> Operation::ran() {
 
         if (log_ != nullptr) {
             try {
-                const tal::Path file = shelve_log(root_);
+                const tal::Path file = log_file(root_, *log_);
                 tal::Task<void> removing = files_->remove(file);
 
                 co_await std::move(removing);
@@ -310,15 +340,15 @@ tal::Task<void> Operation::ran() {
 
     if (log_ != nullptr) {
         try {
-            if (failing) {
-                log_->trouble = troubles_.empty() ? std::string{} : troubles_.back();
+            if (failing || finishing()) {
+                if (failing) log_->trouble = troubles_.empty() ? std::string{} : troubles_.back();
 
-                const tal::Path file = shelve_log(root_);
+                const tal::Path file = log_file(root_, *log_);
                 tal::Task<void> writing = files_->write(file, tal::bytes(tal::json::written(log_->saved(), true)));
 
                 co_await std::move(writing);
             } else {
-                const tal::Path file = shelve_log(root_);
+                const tal::Path file = log_file(root_, *log_);
                 tal::Task<void> removing = files_->remove(file);
 
                 co_await std::move(removing);
@@ -331,7 +361,8 @@ tal::Task<void> Operation::ran() {
 }
 
 // Notes in the log of a coming in (when there is one) that its step `step` begins (`doing`) or
-// is done; a thing thrown into the trash keeps where the trash keeps it. A log that cannot be
+// is done, and so traced for the journal (`noted`); a thing thrown into the trash keeps where the
+// trash keeps it. A log that cannot be
 // written is passed: the coming in goes on, only no longer to be finished after a cut.
 tal::Task<void> Operation::logged(std::size_t step, bool doing) {
     if (log_ == nullptr || step >= log_->steps.size()) co_return;
@@ -342,16 +373,259 @@ tal::Task<void> Operation::logged(std::size_t step, bool doing) {
 
     if (!doing) {
         one.done = true;
+        one.noted = true;
 
         if (one.deed == TidyStep::Deed::trash && step < steps_.size()) one.to = steps_[step].kept;
     }
 
     try {
-        const tal::Path file = shelve_log(root_);
+        const tal::Path file = log_file(root_, *log_);
         tal::Task<void> writing = files_->write(file, tal::bytes(tal::json::written(log_->saved(), true)));
 
         co_await std::move(writing);
     } catch (const tal::Trouble&) {
+    }
+}
+
+// Carries out the steps of the log not done, in order: a folder to clear (`cleared`), a step done
+// already (`found_done`), else the step itself (`stepped`) once its target is free (`unblocked`).
+// The steps done before that no record of the journal has are traced first; then each step done is
+// traced as it goes, and noted so in the log. A step that fails asks whether to try it again, skip
+// it (and the steps inside its target) or stop, the log keeping why.
+tal::Task<void> Operation::finished_log() {
+    for (TidyStep& step : log_->steps)
+        if (step.done && !step.doing && !step.skipped && !step.noted) {
+            if (const std::optional<Trace> made = trace_of(step)) traces_.push_back(*made);
+
+            step.noted = true;
+        }
+
+    tal::Task<void> noting = log_written(files_, root_, *log_);
+
+    co_await std::move(noting);
+
+    std::size_t at = 0;
+
+    while (at < log_->steps.size()) {
+        if (log_->steps[at].done) {
+            ++at;
+
+            continue;
+        }
+
+        const TidyStep& next = log_->steps[at];
+
+        current_ = std::string{(next.to.empty() ? next.from : next.to).name()};
+        changed();
+
+        if (log_->steps[at].deed == TidyStep::Deed::clear) {
+            tal::Task<void> clearing = cleared(files_, root_, *log_, log_->steps[at]);
+
+            co_await std::move(clearing);
+            ++done_;
+            ++at;
+
+            continue;
+        }
+
+        tal::Task<bool> finding = found_done(files_, root_, *log_, log_->steps[at]);
+        bool went = co_await std::move(finding);
+
+        if (!went) {
+            tal::Task<Passage> unblocking = unblocked(at);
+            const Passage passage = co_await std::move(unblocking);
+
+            if (passage == Passage::again) continue;
+
+            if (passage == Passage::skipped) {
+                ++done_;
+                ++at;
+
+                continue;
+            }
+
+            std::string failed;
+
+            try {
+                tal::Task<void> stepping = stepped(files_, root_, *log_, log_->steps[at]);
+
+                co_await std::move(stepping);
+                went = true;
+            } catch (const tal::Trouble& why) {
+                failed = why.what();
+            }
+
+            if (!went) {
+                tal::fs::Entry concerned;
+
+                concerned.where = log_->steps[at].from.empty() ? log_->steps[at].to : log_->steps[at].from;
+
+                const Question asking{Question::Concern::trouble, concerned, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}};
+                tal::Task<Answer> settling = settled(asking);
+                const Answer chosen = co_await std::move(settling);
+
+                if (chosen == Answer::retry) continue;
+
+                troubles_.push_back(failed);
+
+                if (chosen == Answer::abort) throw Halted{true};
+
+                skipped_.push_back(concerned.where);
+                skip_from(at);
+
+                tal::Task<void> writing = log_written(files_, root_, *log_);
+
+                co_await std::move(writing);
+                ++done_;
+                ++at;
+
+                continue;
+            }
+        }
+
+        TidyStep& carried_step = log_->steps[at];
+
+        if (!carried_step.noted && !carried_step.doing) {
+            if (const std::optional<Trace> made = trace_of(carried_step)) traces_.push_back(*made);
+
+            carried_step.noted = true;
+
+            tal::Task<void> writing = log_written(files_, root_, *log_);
+
+            co_await std::move(writing);
+        }
+
+        ++done_;
+        ++at;
+    }
+}
+
+// Whether the step `at` of the log may go (`Passage::go`): a move or a copy (not one cut short,
+// which is made anew) whose target is taken asks first. Replace puts what is there aside in the
+// library's trash, by steps of their own before it, so that the step comes again
+// (`Passage::again`); both gives the step a free name beside (`vacant`), the steps after it inside
+// its target following; skip leaves the step and those inside its target undone
+// (`Passage::skipped`); abort stops the operation, the log kept.
+tal::Task<Operation::Passage> Operation::unblocked(std::size_t at) {
+    const TidyStep step = log_->steps[at];
+
+    if ((step.deed != TidyStep::Deed::move && step.deed != TidyStep::Deed::copy) || step.to.empty() || (step.doing && step.deed == TidyStep::Deed::copy)) co_return Passage::go;
+
+    tal::Task<std::optional<tal::fs::Entry>> looking = looked(step.to);
+    const std::optional<tal::fs::Entry> there = co_await std::move(looking);
+
+    if (!there) co_return Passage::go;
+
+    tal::Task<std::optional<tal::fs::Entry>> finding = looked(step.from);
+    const std::optional<tal::fs::Entry> source = co_await std::move(finding);
+
+    if (!source) co_return Passage::go;
+
+    tal::Task<Answer> settling = settled(Question{Question::Concern::clash, *source, there, {}, {Answer::replace, Answer::both, Answer::skip, Answer::abort}});
+    const Answer chosen = co_await std::move(settling);
+    Passage passage = Passage::go;
+
+    switch (chosen) {
+        case Answer::abort: throw Halted{false};
+        case Answer::skip:
+            skipped_.push_back(step.from);
+            skip_from(at);
+            passage = Passage::skipped;
+
+            break;
+        case Answer::replace: {
+            const tal::Path kept = put_aside(root_, there->where.name(), tal::Port<tal::Clock>{});
+            const std::vector<TidyStep> before{TidyStep{TidyStep::Deed::make, {}, library_trash(root_)}, TidyStep{TidyStep::Deed::move, there->where, kept}};
+
+            log_->steps.insert(log_->steps.begin() + static_cast<std::ptrdiff_t>(at), before.begin(), before.end());
+            passage = Passage::again;
+
+            break;
+        }
+        default: {
+            tal::Task<tal::Path> naming = vacant(step.to);
+            const tal::Path free = co_await std::move(naming);
+
+            for (std::size_t later = at + 1; later < log_->steps.size(); ++later)
+                for (tal::Path* place : {&log_->steps[later].from, &log_->steps[later].to})
+                    if (!place->empty() && place->within(step.to)) *place = rebased(*place, step.to, free);
+
+            log_->steps[at].to = free;
+
+            break;
+        }
+    }
+
+    tal::Task<void> writing = log_written(files_, root_, *log_);
+
+    co_await std::move(writing);
+
+    co_return passage;
+}
+
+// Leaves the step `at` of the log undone and so done with (`skipped`), and with it the steps after
+// it that work inside its target, which would come to nothing.
+void Operation::skip_from(std::size_t at) {
+    const tal::Path target = log_->steps[at].to;
+
+    for (std::size_t one = at; one < log_->steps.size(); ++one) {
+        TidyStep& step = log_->steps[one];
+
+        if (one != at && (step.done || target.empty() || step.from.empty() || !step.from.within(target))) continue;
+
+        step.skipped = true;
+        step.done = true;
+        step.doing = false;
+    }
+}
+
+// Takes back the steps of the log that were done or begun, the last first (`stepped_back`), the log
+// written after each; a step that will not go back asks whether to try it again, leave it as it is
+// or stop, the log kept with why.
+tal::Task<void> Operation::taken_back_log() {
+    for (std::size_t at = log_->steps.size(); at-- > 0;) {
+        if (!log_->steps[at].done && !log_->steps[at].doing) continue;
+
+        const TidyStep& next = log_->steps[at];
+
+        current_ = std::string{(next.to.empty() ? next.from : next.to).name()};
+        changed();
+
+        for (;;) {
+            std::string failed;
+
+            try {
+                tal::Task<void> stepping = stepped_back(files_, log_->steps[at]);
+
+                co_await std::move(stepping);
+
+                break;
+            } catch (const tal::Trouble& why) {
+                failed = why.what();
+            }
+
+            tal::fs::Entry concerned;
+
+            concerned.where = log_->steps[at].to.empty() ? log_->steps[at].from : log_->steps[at].to;
+
+            tal::Task<Answer> settling = settled(Question{Question::Concern::trouble, concerned, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}});
+            const Answer chosen = co_await std::move(settling);
+
+            if (chosen == Answer::retry) continue;
+
+            troubles_.push_back(failed);
+
+            if (chosen == Answer::abort) throw Halted{true};
+
+            skipped_.push_back(concerned.where);
+
+            break;
+        }
+
+        tal::Task<void> writing = log_written(files_, root_, *log_);
+
+        co_await std::move(writing);
+        ++done_;
     }
 }
 
@@ -1018,6 +1292,19 @@ std::shared_ptr<Operation> Operations::shelve(Operation::Kind kind, tal::Port<ta
     return made;
 }
 
+// Puts at the end of the queue an operation that finishes (`Operation::Kind::finish`) or takes
+// back (`Operation::Kind::take_back`) the coming in or the tidying of the library at `root` that
+// `log` holds, cut short, through `files`. It starts once no earlier one holds its volumes.
+std::shared_ptr<Operation> Operations::finish(Operation::Kind kind, tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log) {
+    auto made = std::make_shared<Operation>(*this, kind, std::move(files), std::move(root), std::move(log));
+
+    held_.push_back(made);
+    told(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    made->scope_.run(made->claimed());
+
+    return made;
+}
+
 // Puts at the end of the queue an operation that undoes or redoes (`kind`) the traces `steps`
 // through `files`, `label` saying what they did. It starts once no earlier one holds its volumes.
 std::shared_ptr<Operation> Operations::replay(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<Operation::Trace> steps, std::string label) {
@@ -1114,7 +1401,8 @@ tal::Task<void> Operations::beating() {
 }
 
 // What `one` does, as its row says it: the name of a single source, the count of several; an undo
-// or a redo by what it replays, an alteration by what it changes.
+// or a redo by what it replays, an alteration by what it changes; finishing or taking back a coming
+// in or a tidying by its library.
 std::string described(const Operation& one) {
     const std::size_t many = one.sources().size();
     const std::string name = many == 1 ? std::string{one.sources().front().where.name()} : std::string{};
@@ -1130,6 +1418,8 @@ std::string described(const Operation& one) {
         case Operation::Kind::redo: return said::operations::redo(one.label());
         case Operation::Kind::alter: return said::operations::alter(one.label());
         case Operation::Kind::check: return many == 1 ? said::operations::check_named(name) : said::operations::check(many, counted);
+        case Operation::Kind::finish: return one.shelving() ? said::operations::finish_in(one.label()) : said::operations::finish_tidy(one.label());
+        case Operation::Kind::take_back: return one.shelving() ? said::operations::back_in(one.label()) : said::operations::back_tidy(one.label());
     }
 
     return {};

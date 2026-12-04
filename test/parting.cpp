@@ -2,6 +2,7 @@
 #include <chrono>
 #include <cstddef>
 #include <memory>
+#include <set>
 #include <optional>
 #include <string>
 #include <vector>
@@ -73,7 +74,8 @@ void stopped(Desk& desk) {
 }
 
 // What `shelf` tells, written into `heard` as it comes, the hooks kept in `hooks`: "rows",
-// "retold" and "folder" (`Reshelved`), "restated", "tallied", "tidied".
+// "retold" and "folder" (`Reshelved`), "restated", "tallied", "finish ROOT" and "take back ROOT"
+// (`FinishAsked`).
 void listened(FolderShelf& shelf, std::vector<std::string>& heard, tal::Hooks& hooks) {
     hooks.add(shelf.on<twa::Reshelved>([&heard](twa::Reshelved& one) {
         switch (one.what) {
@@ -84,7 +86,7 @@ void listened(FolderShelf& shelf, std::vector<std::string>& heard, tal::Hooks& h
     }));
     hooks.add(shelf.on<twa::Restated>([&heard](twa::Restated&) { heard.emplace_back("restated"); }));
     hooks.add(shelf.on<twa::Tallied>([&heard](twa::Tallied&) { heard.emplace_back("tallied"); }));
-    hooks.add(shelf.on<twa::Tidied>([&heard](twa::Tidied& one) { heard.emplace_back(one.traces.empty() ? "tidied empty" : "tidied"); }));
+    hooks.add(shelf.on<twa::FinishAsked>([&heard](twa::FinishAsked& one) { heard.push_back((one.forward ? "finish " : "take back ") + one.root.text()); }));
 }
 
 // What `reach` tells, written into `heard` as it comes, the hooks kept in `hooks`: "restated",
@@ -232,12 +234,13 @@ TRIAL("Folder parts: the rows of a card retold as the library is recognized") {
     SAME(card->count(), card->recognition()->counted(Standing::moving));
 }
 
-// A library whose tidying stopped says so once found. Finished, the shelf says it is at work, then
-// tells the tidying to the journal ("tidied", with what it did), says it is done and has the folder
-// read again; taken back, the same without the tidying; left for later, it only says so, asks
-// nothing when finished or taken back after, and says nothing of it when found again.
-TRIAL("Folder parts: a tidying that stopped finished, taken back or left for later") {
-    for (int way = 0; way < 3; ++way) {
+// A library whose tidying stopped says so once found. "Finish" and "Undo" ask the queue for it
+// (`FinishAsked`, with the library and the log) and the shelf says no more of it; left for later,
+// it only says so, asks nothing when finished or taken back after, and says nothing of it when
+// found again. While the queue holds the log of the library (`hold`), the log is not one that
+// stopped.
+TRIAL("Folder parts: a tidying that stopped finished, taken back, left for later or held") {
+    for (int way = 0; way < 4; ++way) {
         Desk desk;
 
         shelved(desk);
@@ -253,33 +256,20 @@ TRIAL("Folder parts: a tidying that stopped finished, taken back or left for lat
         QUIETED(desk.loop);
 
         OUGHT(shelf.interrupted() != nullptr);
-        OUGHT(!shelf.resuming());
 
         heard.clear();
 
         if (way == 0) {
-            desk.gone("/Filmy/Heat (1995)/Heat (1995).mkv");
             shelf.resume();
 
-            OUGHT(shelf.resuming());
-            SAME(heard, (std::vector<std::string>{"restated"}));
-
-            QUIETED(desk.loop);
-
-            SAME(heard, (std::vector<std::string>{"restated", "tidied", "restated", "folder"}));
+            SAME(heard, (std::vector<std::string>{"restated", "finish " + Path{"/Filmy"}.text()}));
             OUGHT(shelf.interrupted() == nullptr);
-            OUGHT(!shelf.resuming());
         } else if (way == 1) {
             shelf.take_back();
 
-            OUGHT(shelf.resuming());
-
-            QUIETED(desk.loop);
-
-            SAME(heard, (std::vector<std::string>{"restated", "restated", "folder"}));
+            SAME(heard, (std::vector<std::string>{"restated", "take back " + Path{"/Filmy"}.text()}));
             OUGHT(shelf.interrupted() == nullptr);
-            OUGHT(!shelf.resuming());
-        } else {
+        } else if (way == 2) {
             shelf.postpone();
 
             SAME(heard, (std::vector<std::string>{"restated"}));
@@ -296,6 +286,20 @@ TRIAL("Folder parts: a tidying that stopped finished, taken back or left for lat
 
             OUGHT(shelf.interrupted() == nullptr);
             OUGHT(tal::wait(desk.loop, twa::pending_tidy(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"})).has_value());
+        } else {
+            auto held = std::make_shared<std::set<std::string>>(std::set<std::string>{Path{"/Filmy"}.text()});
+
+            shelf.hold(held);
+            shelf.shelve(Path{"/Filmy"});
+            QUIETED(desk.loop);
+
+            OUGHT(shelf.interrupted() == nullptr);
+
+            held->clear();
+            shelf.shelve(Path{"/Filmy"});
+            QUIETED(desk.loop);
+
+            OUGHT(shelf.interrupted() != nullptr);
         }
     }
 }
@@ -364,37 +368,6 @@ TRIAL("Folder parts: a share that failed forgotten when the card goes elsewhere"
     QUIETED(desk.loop);
 
     OUGHT(card->folder().same(Path{"/net/teka/Biblioteka"}));
-}
-
-// A folder card whose library's tidying stopped reads its folder again once it is taken back, as
-// on a disk it does not watch, and shows what came back.
-TRIAL("Folder parts: a card reads its folder again after a tidying taken back") {
-    Desk desk;
-
-    shelved(desk);
-    stopped(desk);
-    desk.slow->unwatched = true;
-
-    auto card = std::make_shared<twa::FolderCard>(tal::Port<tal::fs::Files>{desk.slow}, Path{"/Filmy"});
-
-    QUIETED(desk.loop);
-
-    const auto named = [&card](const std::string& name) {
-        const std::vector<std::string> names = card->names();
-
-        return std::find(names.begin(), names.end(), name) != names.end();
-    };
-
-    OUGHT(card->interrupted() != nullptr);
-    OUGHT(named("Diuna (2021)"));
-    OUGHT(!named("Diuna.2021.2160p.WEB-DL.mkv"));
-
-    card->take_back();
-    QUIETED(desk.loop);
-
-    OUGHT(card->interrupted() == nullptr);
-    OUGHT(named("Diuna.2021.2160p.WEB-DL.mkv"));
-    OUGHT(!named("Diuna (2021)"));
 }
 
 // A share reached with the login the system holds tells the folder to go into and is kept among

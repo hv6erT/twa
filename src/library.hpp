@@ -64,6 +64,8 @@ inline constexpr std::string_view aside = ".twa-stara";
 
 [[nodiscard]] std::string under(const tal::Path& root, const tal::Path& file);
 
+[[nodiscard]] tal::Path rebased(const tal::Path& place, const tal::Path& from, const tal::Path& to);
+
 [[nodiscard]] bool video(std::string_view name);
 
 [[nodiscard]] bool sound(std::string_view name);

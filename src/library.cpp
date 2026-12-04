@@ -401,6 +401,20 @@ tal::Task<tal::Path> set_aside(tal::Port<tal::fs::Files> files, tal::Path root) 
 // Whether `name` is a film by its ending.
 bool video(std::string_view name) { return ends_in(name, film_endings); }
 
+// `place`, which lies in `from` or is `from` itself, as it lies under `to` instead: `to` for
+// `from`, `to/a/b` for `from/a/b`.
+tal::Path rebased(const tal::Path& place, const tal::Path& from, const tal::Path& to) {
+    std::vector<std::string> names;
+
+    for (tal::Path at = place; !at.same(from) && !at.empty() && !at.parent().same(at); at = at.parent()) names.emplace_back(at.name());
+
+    tal::Path made = to;
+
+    for (auto name = names.rbegin(); name != names.rend(); ++name) made = made / *name;
+
+    return made;
+}
+
 // `file` as it lies under `root`, its folders parted by "/", or its whole path when it lies
 // elsewhere.
 std::string under(const tal::Path& root, const tal::Path& file) {

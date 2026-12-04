@@ -59,7 +59,7 @@ struct TidyLog;
 
 class Operation : public std::enable_shared_from_this<Operation> {
 public:
-    enum class Kind { copy, move, trash, erase, undo, redo, alter, check };
+    enum class Kind { copy, move, trash, erase, undo, redo, alter, check, finish, take_back };
 
     enum class Deed { copied, moved, trashed, erased, made, altered };
 
@@ -93,6 +93,8 @@ public:
 
     Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, Shelving shelving);
 
+    Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log);
+
     Operation(const Operation&) = delete;
     Operation& operator=(const Operation&) = delete;
 
@@ -112,7 +114,7 @@ public:
 
     [[nodiscard]] std::size_t done() const { return done_; }
 
-    [[nodiscard]] std::size_t total() const { return replaying() ? steps_.size() : sources_.size(); }
+    [[nodiscard]] std::size_t total() const;
 
     [[nodiscard]] bool replaying() const { return kind_ == Kind::undo || kind_ == Kind::redo || kind_ == Kind::alter; }
 
@@ -123,6 +125,10 @@ public:
     [[nodiscard]] const std::string& label() const { return label_; }
 
     [[nodiscard]] bool shelving() const { return shelving_; }
+
+    [[nodiscard]] bool finishing() const { return kind_ == Kind::finish || kind_ == Kind::take_back; }
+
+    [[nodiscard]] const tal::Path& root() const { return root_; }
 
     [[nodiscard]] const std::string& current() const { return current_; }
 
@@ -151,6 +157,8 @@ private:
         bool failing = false;
     };
 
+    enum class Passage { go, again, skipped };
+
     void start();
 
     tal::Task<void> claimed();
@@ -166,6 +174,14 @@ private:
     tal::Task<void> placed_as(tal::fs::Entry source, tal::Path to);
 
     tal::Task<void> emptied();
+
+    tal::Task<void> finished_log();
+
+    tal::Task<Passage> unblocked(std::size_t at);
+
+    void skip_from(std::size_t at);
+
+    tal::Task<void> taken_back_log();
 
     tal::Task<void> merged(tal::fs::Entry source, tal::Path folder);
 
@@ -244,6 +260,8 @@ public:
     std::shared_ptr<Operation> add(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::optional<tal::Path> target = std::nullopt);
 
     std::shared_ptr<Operation> shelve(Operation::Kind kind, tal::Port<tal::fs::Files> files, Operation::Shelving shelving);
+
+    std::shared_ptr<Operation> finish(Operation::Kind kind, tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log);
 
     std::shared_ptr<Operation> replay(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<Operation::Trace> steps, std::string label);
 

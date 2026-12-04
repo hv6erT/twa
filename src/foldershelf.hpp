@@ -23,6 +23,16 @@ namespace twa {
 
 struct Tallied : tal::Event {};
 
+struct FinishAsked : tal::Event {
+    FinishAsked(tal::Port<tal::fs::Files> through, tal::Path library, std::shared_ptr<TidyLog> held, bool onward)
+        : files(std::move(through)), root(std::move(library)), log(std::move(held)), forward(onward) {}
+
+    tal::Port<tal::fs::Files> files;
+    tal::Path root;
+    std::shared_ptr<TidyLog> log;
+    bool forward;
+};
+
 struct Reshelved : tal::Event {
     enum class What { rows, retold, folder };
 
@@ -68,8 +78,6 @@ public:
 
     [[nodiscard]] const TidyLog* interrupted() const { return interrupted_.get(); }
 
-    [[nodiscard]] bool resuming() const { return resuming_; }
-
     void resume();
 
     void take_back();
@@ -86,6 +94,8 @@ public:
 
     void spare(std::shared_ptr<std::set<std::string>> roots);
 
+    void hold(std::shared_ptr<const std::set<std::string>> roots);
+
     template <typename E>
     [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
         return bell_.on<E>(std::move(what));
@@ -93,8 +103,6 @@ public:
 
 private:
     [[nodiscard]] tal::Task<void> shelved(tal::Path folder, std::uint64_t generation);
-
-    [[nodiscard]] tal::Task<void> resumed(bool forward);
 
     [[nodiscard]] tal::Task<void> erased_aged(Aged aged);
 
@@ -117,15 +125,15 @@ private:
     std::shared_ptr<Recognition> recognition_;
     std::optional<Standing> sift_;
     std::shared_ptr<TidyLog> interrupted_;
-    bool resuming_ = false;
     bool postponed_ = false;
     std::optional<Aged> aged_;
     bool erasing_ = false;
     std::shared_ptr<std::set<std::string>> spared_ = std::make_shared<std::set<std::string>>();
+    std::shared_ptr<const std::set<std::string>> held_ = std::make_shared<std::set<std::string>>();
     tal::Bell bell_;
     tal::Hook recognizing_;
     tal::Scope shelves_;
-    tal::Scope resumes_;
+    tal::Scope erases_;
 };
 
 }

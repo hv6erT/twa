@@ -825,3 +825,78 @@ TRIAL("Arriving: cut short, finished or taken back from the library") {
     OUGHT(on_disk(desk, "/Filmy/Diuna (2021)/Diuna (2021).pl.srt"));
     OUGHT(!tal::wait(desk.loop, twa::pending_tidy(files, Path{"/Filmy"})).has_value());
 }
+
+// W8a. While a coming in goes on in the queue, its log in the library is not one that stopped: the
+// folder card of the library, read again while the queue asks about a clash, says nothing of it;
+// the coming in stopped, the card reads its folder again and says nothing more either.
+TRIAL("Arriving: a coming in under way is not one that stopped") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+    const tal::Port<tal::fs::Files> files{desk.memory};
+
+    furnished(desk);
+
+    Shown shown{desk, scene, files};
+    twa::Operation::Shelving onto = diuna_coming(desk, files);
+
+    onto.before.clear();
+    onto.placings.resize(1);
+    onto.placings.front().to = Path{"/Filmy/Alien (1979)/Alien (1979).mkv"};
+
+    const std::shared_ptr<twa::Operation> clashing = shown.screen->operations().shelve(twa::Operation::Kind::move, files, onto);
+
+    UNTIL(desk.loop, clashing->question().has_value());
+    OUGHT(tal::wait(desk.loop, twa::pending_tidy(files, Path{"/Filmy"})).has_value());
+
+    shown.folder(2).refresh();
+    shown.settled();
+
+    OUGHT(shown.folder(2).interrupted() == nullptr);
+    OUGHT(!scene.where(twa::said::tidy::finish("1")).has_value());
+
+    clashing->answer(twa::Answer::abort);
+    shown.settled();
+
+    OUGHT(clashing->finished() && shown.folder(2).interrupted() == nullptr);
+}
+
+// W8a. A coming in that stopped on a trouble (its subtitles gone) has its record in the journal,
+// the steps it did noted so in its log; finished once the subtitles are back, the record of the
+// finishing has only the step that was left.
+TRIAL("Arriving: stopped on a trouble, then finished, each step in one record") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+    const tal::Port<tal::fs::Files> files{desk.memory};
+
+    furnished(desk);
+
+    Shown shown{desk, scene, files};
+    const std::shared_ptr<twa::Operation> coming = shown.screen->operations().shelve(twa::Operation::Kind::move, files, diuna_coming(desk, files));
+
+    desk.gone("/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt");
+    UNTIL(desk.loop, coming->question().has_value());
+
+    SAME(coming->question()->concern, twa::Question::Concern::trouble);
+
+    coming->answer(twa::Answer::abort);
+    shown.settled();
+
+    const std::optional<twa::TidyLog> log = tal::wait(desk.loop, twa::pending_tidy(files, Path{"/Filmy"}));
+
+    SAME(coming->stage(), twa::Stage::failed);
+    SAME(shown.screen->journal().records().back().steps.size(), std::size_t{2});
+    OUGHT(log.has_value() && log->steps[0].noted && log->steps[1].noted && !log->steps[2].noted);
+
+    desk.file("/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt", "napisy");
+    shown.folder(2).refresh();
+    shown.settled();
+
+    OUGHT(shown.folder(2).interrupted() != nullptr);
+
+    shown.folder(2).resume();
+    shown.settled();
+
+    OUGHT(on_disk(desk, "/Filmy/Diuna (2021)/Diuna (2021).pl.srt"));
+    SAME(shown.screen->journal().records().back().steps.size(), std::size_t{1});
+    SAME(shown.screen->journal().records().back().steps.front().trace.to.text(), std::string{"/Filmy/Diuna (2021)/Diuna (2021).pl.srt"});
+}

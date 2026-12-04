@@ -156,8 +156,9 @@ void Screen::applied() {
 }
 
 // Every folder card shows its entries as the options say (`FolderCard::listing`), asks the sources
-// they turn on, in their order (`consulted`), and asks for logins in the window they choose; the
-// tidying of music asks the sources of music.
+// they turn on, in their order (`consulted`), and asks for logins in the window they choose; it
+// shares the libraries whose trash no card asks about and those whose log the queue holds
+// (`logs_held`). The tidying of music asks the sources of music.
 void Screen::showed() {
     const Listing how = options_->listing();
     const std::vector<std::shared_ptr<Source>> sources = consulted(false);
@@ -172,6 +173,7 @@ void Screen::showed() {
             folder->consult(sources);
             folder->login(options_->login());
             folder->spare(spared_);
+            folder->hold(held_);
         } else if (auto* album = dynamic_cast<AlbumCard*>(one)) {
             album->consult(music);
         }

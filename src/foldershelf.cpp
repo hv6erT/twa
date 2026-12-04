@@ -12,7 +12,8 @@ namespace twa {
 // card's, which outlive this) recognized in the background, what a tidying that stopped and the
 // trash of the library ask, through `files`. It tells `Reshelved` when the card is to show its rows
 // anew, tell them changed or read its folder again, `Restated` when what it says changes,
-// `Tallied` as the recognition goes on and `Tidied` when a tidying that stopped is finished.
+// `Tallied` as the recognition goes on and `FinishAsked` when a tidying or a coming in that stopped
+// is to be finished or taken back.
 FolderShelf::FolderShelf(tal::Port<tal::fs::Files> files, const std::vector<tal::fs::Entry>& entries) : files_(std::move(files)), entries_(entries) {}
 
 // Finds whether `folder`, just read, lies in a library (`shelved`), what was found before given up.
@@ -108,14 +109,14 @@ tal::Task<void> FolderShelf::shelved(tal::Path folder, std::uint64_t generation)
     rang(Reshelved::What::rows);
     restated();
 
-    if (postponed_ || resuming_) co_return;
+    if (postponed_) co_return;
 
     const tal::Path root = recognition_->root();
     std::optional<TidyLog> log = co_await pending_tidy(files_, root);
 
     if (generation != generation_ || recognition_ == nullptr || !recognition_->root().same(root)) co_return;
 
-    interrupted_ = log ? std::make_shared<TidyLog>(std::move(*log)) : nullptr;
+    interrupted_ = log && !held_->contains(root.text()) ? std::make_shared<TidyLog>(std::move(*log)) : nullptr;
     restated();
 
     const int days = found->second.library.trash_days;
@@ -143,7 +144,7 @@ void FolderShelf::erase_aged() {
 
     erasing_ = true;
     restated();
-    resumes_.run(erased_aged(*aged_));
+    erases_.run(erased_aged(*aged_));
 }
 
 // "Later": the card no longer says what lies in the library's trash, and no card asks again of
@@ -162,6 +163,12 @@ void FolderShelf::spare(std::shared_ptr<std::set<std::string>> roots) {
     if (roots != nullptr) spared_ = std::move(roots);
 }
 
+// The libraries whose log of a coming in or a tidying an operation of the queue holds now, `roots`,
+// shared with the other cards: such a log is not one that stopped.
+void FolderShelf::hold(std::shared_ptr<const std::set<std::string>> roots) {
+    if (roots != nullptr) held_ = std::move(roots);
+}
+
 // Erases `aged` for good (`trash_emptied`), then the card says nothing more of it.
 tal::Task<void> FolderShelf::erased_aged(Aged aged) {
     (void)co_await trash_emptied(files_, std::move(aged));
@@ -171,63 +178,35 @@ tal::Task<void> FolderShelf::erased_aged(Aged aged) {
     restated();
 }
 
-// "Finish": carries out the rest of the tidying that stopped (`carried_out`), told to the journal
-// (`Tidied`) once done.
+// "Finish": asks for the rest of the tidying or the coming in that stopped to be carried out by
+// the queue (`FinishAsked`); the card says no more of it meanwhile.
 void FolderShelf::resume() {
-    if (interrupted_ == nullptr || resuming_) return;
+    if (interrupted_ == nullptr || recognition_ == nullptr) return;
 
-    resuming_ = true;
+    FinishAsked asked{files_, recognition_->root(), std::exchange(interrupted_, nullptr), true};
+
     restated();
-    resumes_.run(resumed(true));
+    bell_.ring(asked);
 }
 
-// "Undo": takes back what the tidying that stopped did (`taken_back`).
+// "Undo": asks for what the tidying or the coming in that stopped did to be taken back by the queue
+// (`FinishAsked`); the card says no more of it meanwhile.
 void FolderShelf::take_back() {
-    if (interrupted_ == nullptr || resuming_) return;
+    if (interrupted_ == nullptr || recognition_ == nullptr) return;
 
-    resuming_ = true;
+    FinishAsked asked{files_, recognition_->root(), std::exchange(interrupted_, nullptr), false};
+
     restated();
-    resumes_.run(resumed(false));
+    bell_.ring(asked);
 }
 
 // "Later": the card no longer says that the tidying stopped; it stays in the library for later.
 void FolderShelf::postpone() {
-    if (interrupted_ == nullptr || resuming_) return;
+    if (interrupted_ == nullptr) return;
 
     interrupted_.reset();
     postponed_ = true;
     restated();
-}
-
-// Finishes the tidying that stopped (`forward`), or takes it back; then the card reads its folder
-// again (`Reshelved`). One that stops again says so anew.
-tal::Task<void> FolderShelf::resumed(bool forward) {
-    const std::shared_ptr<TidyLog> log = interrupted_;
-    const tal::Path root = recognition_ != nullptr ? recognition_->root() : folder_;
-    std::vector<Operation::Trace> traces;
-    bool went = true;
-
-    try {
-        if (forward) traces = co_await carried_out(files_, root, log);
-        else co_await taken_back(files_, root, log);
-    } catch (const tal::Trouble&) {
-        went = false;
-    }
-
-    resuming_ = false;
-
-    if (went) {
-        interrupted_.reset();
-
-        if (forward) {
-            Tidied tidied{std::move(traces), log->shelving};
-
-            bell_.ring(tidied);
-        }
-    }
-
-    restated();
-    rang(Reshelved::What::folder);
 }
 
 // The recognition went on: every row shows anew, the rows sifted by a state sifted again, and

@@ -142,11 +142,13 @@ TVmaze, AniList, in the order of their precedence) are asked of what the disk do
 their answers stay in `.twa`. TMDB wants a key of your own (themoviedb.org → Settings → API),
 which goes to the store of the system.
 
-Alt+U tidies the folder: a card with the entries to decide, the ready ones and those in place,
-each with why (the name, the year, the length against the source). Space leaves one out, a digit
-picks a candidate, Enter types a title and a year. "Carry out" moves the files step by step,
-every step written to a log first: a tidying cut short (a lost network, a power cut) is finished
-or taken back from the card of the folder, and the whole of it is one entry of the journal.
+Alt+U tidies the folder: a card with the entries to decide, the ready ones and those in place, each
+with why (the name, the year, the length against the source). Space leaves one out, a digit picks a
+candidate, Enter types a title and a year. "Carry out" moves the files step by step, every step
+written to a log first: a tidying or a coming in cut short (a lost network, a power cut) is finished
+or taken back from the card of the folder through the queue (Alt+J), which asks what to do with a
+target taken meanwhile (replace, the old one going to the library's trash; keep both; skip), and the
+whole of it is one entry of the journal.
 
 Films pasted or moved into a library come in the same way: recognized, compared with what is
 there (the same bytes, or which is better: resolution, HDR, depth, codec, bitrate, Polish sound

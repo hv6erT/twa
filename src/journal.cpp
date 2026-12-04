@@ -386,9 +386,11 @@ std::optional<Journal::Act> act_of(Operation::Kind kind) {
         case Operation::Kind::trash: return Journal::Act::trash;
         case Operation::Kind::erase: return Journal::Act::erase;
         case Operation::Kind::alter: return Journal::Act::alter;
+        case Operation::Kind::finish: return Journal::Act::move;
         case Operation::Kind::undo:
         case Operation::Kind::redo:
-        case Operation::Kind::check: break;
+        case Operation::Kind::check:
+        case Operation::Kind::take_back: break;
     }
 
     return std::nullopt;

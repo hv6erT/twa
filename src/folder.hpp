@@ -134,8 +134,6 @@ public:
 
     [[nodiscard]] const TidyLog* interrupted() const { return shelf_.interrupted(); }
 
-    [[nodiscard]] bool resuming() const { return shelf_.resuming(); }
-
     void resume();
 
     void take_back();
@@ -151,6 +149,8 @@ public:
     void spare_aged();
 
     void spare(std::shared_ptr<std::set<std::string>> roots);
+
+    void hold(std::shared_ptr<const std::set<std::string>> roots);
 
     [[nodiscard]] const tal::Port<tal::fs::Files>& files() const { return files_; }
 

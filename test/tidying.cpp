@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <memory>
 #include <optional>
@@ -26,8 +27,10 @@
 #include "desk.hpp"
 #include "evidence.hpp"
 #include "folder.hpp"
+#include "item.hpp"
 #include "journal.hpp"
 #include "library.hpp"
+#include "operations.hpp"
 #include "options.hpp"
 #include "pictures.hpp"
 #include "said.hpp"
@@ -439,6 +442,281 @@ TRIAL("Tidying: a tidying that stopped is finished, taken back or left for later
             OUGHT(tal::wait(desk.loop, twa::pending_tidy(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"})).has_value());
         }
     }
+}
+
+// W8a. "Finish" goes through the queue, the folder saying nothing of what stopped while the queue
+// holds its log. The target taken (Heat (1995).mkv, there already) asks first: replace puts what is
+// there aside in the library's trash and goes on; both gives the film a free name; skip leaves it
+// where it was; abort stops, the log kept with the steps the journal has noted, and the folder says
+// again that it stopped. A step that fails for another reason (its source gone) asks too: stopped
+// there, the folder says why; tried again once the source is back, it goes on to the target taken.
+// "Undo" goes through the queue as well, and the steps done go back. Each finishing is one record
+// of the journal, of all the steps no record has, but not of a folder that was there already (that
+// of the film, the library's trash).
+TRIAL("Tidying: finished through the queue, the target taken asked about") {
+    using twa::Answer;
+    using twa::Operation;
+    using twa::Question;
+    using twa::Stage;
+
+    for (int way = 0; way < 7; ++way) {
+        Desk desk;
+        Scene scene{{.screen = {140, 34}}};
+
+        shelved(desk);
+        stopped(desk);
+
+        if (way == 0) desk.folder(twa::library_trash(Path{"/Filmy"}).text());
+
+        Shown shown{desk, scene};
+        auto* folder = dynamic_cast<twa::FolderCard*>(shown.screen->workspace().active()->card());
+        tal::Node& view = *shown.screen->workspace().active()->view();
+        twa::Operations& queue = shown.screen->operations();
+        const std::size_t records = shown.screen->journal().records().size();
+
+        OUGHT(folder != nullptr && folder->interrupted() != nullptr);
+
+        if (folder == nullptr) return;
+
+        if (way == 5) {
+            OUGHT(pressed(view, twa::said::tidy::take_back("3")));
+            scene.wait(0ms);
+
+            OUGHT(!queue.all().empty() && queue.all().back()->kind() == Operation::Kind::take_back && folder->interrupted() == nullptr);
+
+            QUIETED(desk.loop);
+            scene.wait(0ms);
+
+            SAME(queue.all().back()->stage(), Stage::done);
+            OUGHT(folder->interrupted() == nullptr && on_disk(desk, "/Filmy/Diuna.2021.2160p.WEB-DL.mkv") && !on_disk(desk, "/Filmy/Diuna (2021)"));
+            SAME(shown.screen->journal().records().size(), records);
+
+            continue;
+        }
+
+        if (way == 4 || way == 6) desk.gone("/Filmy/Heat [1080p].mkv");
+
+        OUGHT(pressed(view, twa::said::tidy::finish("1")));
+        scene.wait(0ms);
+
+        OUGHT(!queue.all().empty() && queue.all().back()->kind() == Operation::Kind::finish && folder->interrupted() == nullptr);
+
+        const std::shared_ptr<Operation> going = queue.all().back();
+
+        UNTIL(desk.loop, going->stage() == Stage::asking);
+        folder->refresh();
+        QUIETED(desk.loop);
+
+        OUGHT(going->question().has_value() && folder->interrupted() == nullptr);
+        SAME(going->total(), std::size_t{4});
+        SAME(going->done(), std::size_t{3});
+
+        if (!going->question()) continue;
+
+        if (way == 6) {
+            SAME(going->question()->concern, Question::Concern::trouble);
+
+            desk.file("/Filmy/Heat [1080p].mkv", "h");
+            going->answer(Answer::retry);
+            UNTIL(desk.loop, (going->question().has_value() && going->question()->concern == Question::Concern::clash) || going->finished());
+
+            OUGHT(going->question().has_value() && going->question()->concern == Question::Concern::clash);
+
+            going->answer(Answer::replace);
+            QUIETED(desk.loop);
+
+            SAME(going->stage(), Stage::done);
+            SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Heat (1995)/Heat (1995).mkv"}))), std::string{"h"});
+
+            continue;
+        }
+
+        if (way == 4) {
+            SAME(going->question()->concern, Question::Concern::trouble);
+            OUGHT(!going->question()->trouble.empty());
+
+            const std::string why = going->question()->trouble;
+
+            going->answer(Answer::abort);
+            QUIETED(desk.loop);
+            scene.wait(0ms);
+
+            SAME(going->stage(), Stage::failed);
+            OUGHT(folder->interrupted() != nullptr && folder->interrupted()->trouble == why);
+            OUGHT(scene.where(twa::said::tidy::finish("1")).has_value());
+
+            continue;
+        }
+
+        SAME(going->question()->concern, Question::Concern::clash);
+        SAME(going->question()->target.value_or(tal::fs::Entry{}).where.text(), std::string{"/Filmy/Heat (1995)/Heat (1995).mkv"});
+
+        const std::array<Answer, 4> answers{Answer::replace, Answer::both, Answer::skip, Answer::abort};
+
+        going->answer(answers[static_cast<std::size_t>(way)]);
+        QUIETED(desk.loop);
+        scene.wait(0ms);
+
+        if (way == 3) {
+            const std::optional<TidyLog> kept = tal::wait(desk.loop, twa::pending_tidy(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}));
+
+            SAME(going->stage(), Stage::cancelled);
+            OUGHT(folder->interrupted() != nullptr && on_disk(desk, "/Filmy/Heat [1080p].mkv"));
+            OUGHT(kept.has_value() && kept->steps.front().noted && !kept->steps.back().noted);
+            OUGHT(scene.where(twa::said::tidy::finish("1")).has_value());
+            SAME(shown.screen->journal().records().size(), records + 1);
+
+            continue;
+        }
+
+        SAME(going->stage(), Stage::done);
+        OUGHT(folder->interrupted() == nullptr && !tal::wait(desk.loop, twa::pending_tidy(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"})).has_value());
+        SAME(shown.screen->journal().records().size(), records + 1);
+        SAME(shown.screen->journal().records().back().steps.front().trace.to.text(), std::string{"/Filmy/Diuna (2021)"});
+
+        for (const twa::Journal::Step& one : shown.screen->journal().records().back().steps)
+            OUGHT(one.trace.deed != Operation::Deed::made || (one.trace.to.text() != "/Filmy/Heat (1995)" && !one.trace.to.same(twa::library_trash(Path{"/Filmy"}))));
+
+        if (way == 0) {
+            const std::vector<tal::fs::Entry> aside = tal::wait(desk.loop, desk.memory->list(twa::library_trash(Path{"/Filmy"})));
+
+            SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Heat (1995)/Heat (1995).mkv"}))), std::string{"h"});
+            OUGHT(aside.size() == 1 && std::string{aside.front().where.name()}.ends_with("-was-Heat (1995).mkv"));
+        } else if (way == 1) {
+            OUGHT(on_disk(desk, "/Filmy/Heat (1995)/Heat (1995) (2).mkv") && !on_disk(desk, "/Filmy/Heat [1080p].mkv"));
+            SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Heat (1995)/Heat (1995).mkv"}))), std::string{"taken"});
+        } else {
+            OUGHT(on_disk(desk, "/Filmy/Heat [1080p].mkv"));
+            SAME(going->skipped().size(), std::size_t{1});
+        }
+    }
+}
+
+// W8a. A log finished by the queue as it stands. A folder coming in whose target is taken: both
+// gives it a free name and the step inside it follows; skip leaves it and the step inside it, the
+// operation ending without asking more. A copy cut short is made anew without asking. The
+// finishing waits for the volume another operation holds. Skipped and noted, a step says so in the
+// log written and read back.
+TRIAL("Tidying: a log finished by the queue, its steps following, skipped and made anew") {
+    using twa::Answer;
+    using twa::Operation;
+    using twa::Stage;
+
+    const auto log_of = [](std::vector<TidyStep> steps) {
+        auto made = std::make_shared<TidyLog>();
+
+        made->shelving = true;
+        made->steps = std::move(steps);
+
+        return made;
+    };
+
+    for (int way = 0; way < 2; ++way) {
+        Desk desk;
+        const tal::Port<tal::fs::Files> files{desk.memory};
+
+        desk.folder("/In/X");
+        desk.folder("/Lib/X");
+        desk.file("/In/X/old.mkv", "x");
+        desk.file("/Lib/X/keep.txt", "k");
+
+        twa::Operations queue;
+        const std::shared_ptr<Operation> going = queue.finish(Operation::Kind::finish, files, Path{"/Lib"},
+                                                              log_of({TidyStep{TidyStep::Deed::move, Path{"/In/X"}, Path{"/Lib/X"}}, TidyStep{TidyStep::Deed::move, Path{"/Lib/X/old.mkv"}, Path{"/Lib/X/new.mkv"}}}));
+
+        UNTIL(desk.loop, going->stage() == Stage::asking);
+        going->answer(way == 0 ? Answer::both : Answer::skip);
+        QUIETED(desk.loop);
+
+        SAME(going->stage(), Stage::done);
+        OUGHT(on_disk(desk, "/Lib/X/keep.txt"));
+
+        if (way == 0) OUGHT(on_disk(desk, "/Lib/X (2)/new.mkv") && !on_disk(desk, "/In/X"));
+        else OUGHT(on_disk(desk, "/In/X/old.mkv") && !on_disk(desk, "/Lib/X (2)") && going->skipped().size() == 1);
+    }
+
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+
+    desk.folder("/In");
+    desk.folder("/Lib");
+    desk.file("/In/a.mkv", "full");
+    desk.file("/Lib/a.mkv", "par");
+    desk.file("/In/b.mkv", "b");
+    desk.file("/Lib/b.mkv", "there");
+
+    twa::Operations queue;
+    const std::shared_ptr<Operation> holding = queue.add(Operation::Kind::copy, files, {tal::wait(desk.loop, files->look(Path{"/In/b.mkv"}))}, Path{"/Lib"});
+
+    UNTIL(desk.loop, holding->stage() == Stage::asking);
+
+    TidyStep cut{TidyStep::Deed::copy, Path{"/In/a.mkv"}, Path{"/Lib/a.mkv"}};
+
+    cut.doing = true;
+
+    const std::shared_ptr<Operation> going = queue.finish(Operation::Kind::finish, files, Path{"/Lib"}, log_of({cut}));
+
+    QUIETED(desk.loop);
+
+    SAME(going->stage(), Stage::waiting);
+
+    holding->answer(Answer::skip);
+    QUIETED(desk.loop);
+
+    SAME(going->stage(), Stage::done);
+    SAME(tal::text::of(tal::wait(desk.loop, files->read(Path{"/Lib/a.mkv"}))), std::string{"full"});
+
+    TidyLog flagged;
+    TidyStep skipped{TidyStep::Deed::move, Path{"/a"}, Path{"/b"}};
+    TidyStep noted{TidyStep::Deed::make, {}, Path{"/c"}};
+
+    skipped.skipped = true;
+    noted.noted = true;
+    flagged.steps = {skipped, noted};
+
+    OUGHT(TidyLog::read(flagged.saved()) == std::optional<TidyLog>{flagged});
+}
+
+// W8a. A folder card whose library's tidying stopped reads its folder again once the queue took it
+// back, as on a disk it does not watch, and shows what came back.
+TRIAL("Tidying: a card reads its folder again after a tidying taken back by the queue") {
+    Desk desk;
+    Scene scene{{.screen = {140, 34}}};
+
+    shelved(desk);
+    stopped(desk);
+    desk.slow->unwatched = true;
+
+    tal::Document document{scene.time()};
+    tal::Layers* layers = &document.children().add<tal::Layers>();
+    auto screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{desk.slow}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
+                                                tal::Port<tal::Desktop>{desk.desktop}, Path{"/Filmy"}, std::nullopt, twa::trial::settings_of(desk));
+
+    (void)layers->open(screen);
+    scene.show(document);
+    screen->begun();
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    auto* card = dynamic_cast<twa::FolderCard*>(screen->workspace().active()->card());
+    const auto named = [&card](const std::string& name) {
+        const std::vector<std::string> names = card->names();
+
+        return std::find(names.begin(), names.end(), name) != names.end();
+    };
+
+    OUGHT(card != nullptr && card->interrupted() != nullptr);
+
+    if (card == nullptr) return;
+
+    OUGHT(named("Diuna (2021)") && !named("Diuna.2021.2160p.WEB-DL.mkv"));
+
+    card->take_back();
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(card->interrupted() == nullptr);
+    OUGHT(named("Diuna.2021.2160p.WEB-DL.mkv") && !named("Diuna (2021)"));
 }
 
 // What speaks for a candidate in words: the name, the year against the source's with the slips of

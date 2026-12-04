@@ -332,23 +332,11 @@ void FolderCard::refresh(std::optional<std::string> cursor) { started(folder_, s
 // `to` with no step in its history, the cursor and the marks kept by name; the visits of its
 // history there go along.
 void FolderCard::relocated(const tal::Path& from, const tal::Path& to) {
-    const auto carried = [&from, &to](const tal::Path& place) {
-        std::vector<std::string> names;
-
-        for (tal::Path at = place; !at.same(from); at = at.parent()) names.emplace_back(at.name());
-
-        tal::Path made = to;
-
-        for (auto name = names.rbegin(); name != names.rend(); ++name) made = made / *name;
-
-        return made;
-    };
-
     for (std::vector<Visit>* visits : {&back_, &forward_})
         for (Visit& one : *visits)
-            if (one.folder.within(from)) one.folder = carried(one.folder);
+            if (one.folder.within(from)) one.folder = rebased(one.folder, from, to);
 
-    if (folder_.within(from)) started(carried(folder_), std::nullopt, Way::stay, true);
+    if (folder_.within(from)) started(rebased(folder_, from, to), std::nullopt, Way::stay, true);
 }
 
 // "Refresh": the folder read again, and in a library what it holds recognized anew from the disk,
@@ -846,11 +834,16 @@ void FolderCard::spare_aged() { shelf_.spare_aged(); }
 // cards.
 void FolderCard::spare(std::shared_ptr<std::set<std::string>> roots) { shelf_.spare(std::move(roots)); }
 
-// "Finish": carries out the rest of the tidying that stopped, told to the journal (`Tidied`) once
-// done.
+// The libraries whose log of a coming in or a tidying an operation of the queue holds now, `roots`,
+// shared with the other cards (`FolderShelf::hold`).
+void FolderCard::hold(std::shared_ptr<const std::set<std::string>> roots) { shelf_.hold(std::move(roots)); }
+
+// "Finish": asks the queue to carry out the rest of the tidying or the coming in that stopped
+// (`FinishAsked`).
 void FolderCard::resume() { shelf_.resume(); }
 
-// "Undo": takes back what the tidying that stopped did.
+// "Undo": asks the queue to take back what the tidying or the coming in that stopped did
+// (`FinishAsked`).
 void FolderCard::take_back() { shelf_.take_back(); }
 
 // "Later": the card no longer says that the tidying stopped; it stays in the library for later.
@@ -870,7 +863,7 @@ bool FolderCard::music() const { return recognition() != nullptr && recognition(
 // Hears the parts of the card: the library of the folder shown (`FolderShelf`) has its rows shown
 // anew, told changed or the folder read again (`Reshelved`), and the share reached
 // (`FolderReach`) has the card go into it (`Reached`); what either tells of itself (`Restated`,
-// `Tallied`, `Tidied`, `LoginAnswered`) the card tells on, and a login wanted as `LoginAsked`.
+// `Tallied`, `FinishAsked`, `LoginAnswered`) the card tells on, and a login wanted as `LoginAsked`.
 void FolderCard::parted() {
     parts_.add(shelf_.on<Reshelved>([this](Reshelved& one) {
         switch (one.what) {
@@ -881,7 +874,7 @@ void FolderCard::parted() {
     }));
     parts_.add(shelf_.on<Restated>([this](Restated& one) { told(one); }));
     parts_.add(shelf_.on<Tallied>([this](Tallied& one) { told(one); }));
-    parts_.add(shelf_.on<Tidied>([this](Tidied& one) { told(one); }));
+    parts_.add(shelf_.on<FinishAsked>([this](FinishAsked& one) { told(one); }));
     parts_.add(reach_->on<ReachBegun>([this](ReachBegun&) {
         ++generation_;
         reads_.cancel();

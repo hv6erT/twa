@@ -332,6 +332,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(operations_->on<tal::Changes>([this](tal::Changes&) {
         actions_->asked();
         actions_->summed();
+        logs_held();
 
         if (quitting_ && !operations_->busy()) {
             quitting_ = false;
@@ -431,6 +432,9 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { logins_->forgetting(what.share); }));
     hooks_.add(workspace_->on<Tidied>([this](Tidied& what) {
         if (!what.traces.empty()) journal_->noted(what.shelving ? Journal::Act::shelve : Journal::Act::move, what.traces);
+    }));
+    hooks_.add(workspace_->on<FinishAsked>([this](FinishAsked& what) {
+        (void)operations_->finish(what.forward ? Operation::Kind::finish : Operation::Kind::take_back, what.files, what.root, what.log);
     }));
     hooks_.add(workspace_->on<Journaled>([this](Journaled& what) {
         if (!what.traces.empty()) journal_->noted(what.act, what.traces);
@@ -1190,6 +1194,35 @@ void Screen::retargeted() {
         }
 
     if (moved) workspace_->arrowed();
+}
+
+// The libraries whose log of a coming in or a tidying an operation of the queue holds now, which
+// the folder cards share (`FolderCard::hold`): such a log is not one that stopped. The cards in a
+// library no operation holds any more read their folder again, so that they say whether what
+// ended there stopped short.
+void Screen::logs_held() {
+    std::set<std::string> now;
+
+    for (const std::shared_ptr<Operation>& one : operations_->all())
+        if (!one->finished() && !one->root().empty() && (one->shelving() || one->finishing())) now.insert(one->root().text());
+
+    if (now == *held_) return;
+
+    std::vector<std::string> freed;
+
+    for (const std::string& one : *held_)
+        if (!now.contains(one)) freed.push_back(one);
+
+    *held_ = std::move(now);
+
+    for (Card* card : workspace_->cards())
+        if (auto* folder = dynamic_cast<FolderCard*>(card))
+            for (const std::string& one : freed)
+                if (folder->folder().within(tal::Path{one})) {
+                    folder->refresh();
+
+                    break;
+                }
 }
 
 // The folder cards go along with the folders twa moved (`traces`, taken back when `undoing`): one
