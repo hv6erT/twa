@@ -562,8 +562,8 @@ void Pane::viewed() {
 // `FileOpenAsked`, `Filtered`, `OptionAsked`, `SaveAsked`, `CheckAsked`, `ChecksAsked`,
 // `ReleasesAsked`, `ReportAsked`, `SideShowAsked`, `SideTrashAsked`, `SaveEnded`, `ValuesAsked`,
 // `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `Tidied`, `FinishAsked`,
-// `SearchAsked`, `LoginAsked`, `PlaceForgetAsked`, `ItemAsked`, `Journaled`, `ShelveAsked`,
-// `ClashAsked`, `PlainAsked`, `CoverAsked`, `AlbumSearchAsked`, `RevertAsked`, `ReturnAsked`) and a
+// `SearchAsked`, `LoginAsked`, `PlaceForgetAsked`, `ItemAsked`, `Journaled`, 
+// `CoverAsked`, `AlbumSearchAsked`, `RevertAsked`, `ReturnAsked`) and a
 // card that follows asking for one of another kind (`RefitAsked`).
 void Pane::heard() {
     heard_.clear();
@@ -601,9 +601,6 @@ void Pane::heard() {
         heard_.push_back(one->on<ReturnAsked>([this](ReturnAsked& what) { notified(what); }));
         heard_.push_back(one->on<RefitAsked>([this](RefitAsked& what) { notified(what); }));
         heard_.push_back(one->on<Journaled>([this](Journaled& what) { notified(what); }));
-        heard_.push_back(one->on<ShelveAsked>([this](ShelveAsked& what) { notified(what); }));
-        heard_.push_back(one->on<ClashAsked>([this](ClashAsked& what) { notified(what); }));
-        heard_.push_back(one->on<PlainAsked>([this](PlainAsked& what) { notified(what); }));
         heard_.push_back(one->on<CoverAsked>([this](CoverAsked& what) { notified(what); }));
         heard_.push_back(one->on<AlbumSearchAsked>([this](AlbumSearchAsked& what) { notified(what); }));
         heard_.push_back(one->on<RevertAsked>([this](RevertAsked& what) { notified(what); }));

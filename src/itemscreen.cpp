@@ -548,9 +548,9 @@ tal::Task<void> Screen::identified(std::weak_ptr<PropertiesCard> info, std::shar
 }
 
 // Entries `entries` copied or moved (`kind`) through `files` into the folder `to`: into a library
-// (of films, asking the sources; of music, by the tags), from one folder outside it, the plan of
-// their coming in (a card of the tidying that recognizes them, `TidyCard::Incoming`), beside the
-// active pane; anything else straight into the queue as before.
+// (of films, asking the sources; of music, by the tags), from one folder outside it, the window of
+// their coming in (`IntakeForm`), every entry weighed there before anything moves; anything else
+// straight into the queue as before.
 tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
     std::optional<std::pair<tal::Path, Shelf>> found;
 
@@ -563,19 +563,11 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
     const bool music = library && found->second.library.holding == Holding::music;
     const tal::Path from = entries.empty() ? tal::Path{} : entries.front().where.parent();
     bool coming = library && !entries.empty();
-    bool recognizable = false;
 
-    for (const tal::fs::Entry& one : entries) {
-        if (!coming) break;
-
+    for (const tal::fs::Entry& one : entries)
         if (one.where.within(found->first) || !one.where.parent().same(from)) coming = false;
 
-        const bool folder = one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder);
-
-        if (folder || (music ? sound(one.where.name()) : video(one.where.name()))) recognizable = true;
-    }
-
-    if (!coming || !recognizable) {
+    if (!coming) {
         (void)operations_->add(kind, files, std::move(entries), to);
 
         co_return;
@@ -587,64 +579,86 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
 
     recognition->start(from, entries);
 
-    TidyCard::Incoming incoming{kind, from, to, std::move(entries), options_->vetting()};
-    auto made = std::make_shared<TidyCard>(files, found->first, found->second.library, std::move(incoming), recognition);
-    Pane* into = workspace_->active();
+    auto intake = std::make_shared<Intake>(files, found->first, found->second.library, kind, from, std::move(entries), options_->vetting(), recognition);
 
-    for (Pane* one : workspace_->panes())
-        if (one != into) {
-            into = one;
-
-            break;
-        }
-
-    if (into == nullptr) co_return;
-
-    (void)workspace_->add(made, *into);
-    workspace_->activate(*into);
+    intaken(intake);
 }
 
-// The window of the item `item` of the entries coming in on `card` that meets what is there
-// (`ClashForm`); its answer settles the item of that name (the items may have been recognized anew
-// meanwhile) and closes it.
-void Screen::clashing(TidyCard& card, std::size_t item) {
-    if (!card.incoming() || item >= card.items().size() || !card.items()[item].clash) return;
+// The window of the coming in `intake`: Enter on an item asks its title and year over it
+// (`intake_titling`). The intake is held while the window is open and, once it carries in, until
+// its steps go to the queue, the foot of the screen saying how it goes (`FileActions::shelving`),
+// or why they could not be worked out.
+void Screen::intaken(const std::shared_ptr<Intake>& intake) {
+    auto form = std::make_shared<IntakeForm>(intake);
+    const std::weak_ptr<Intake> held = intake;
 
-    const TidyCard::Item& one = card.items()[item];
-    auto form = std::make_shared<ClashForm>(one.name, *one.clash, card.incoming()->kind == Operation::Kind::move);
-    const std::weak_ptr<TidyCard> held = std::static_pointer_cast<TidyCard>(card.shared_from_this());
-    const std::weak_ptr<ClashForm> window = form;
+    hooks_.add(form->on<TitleAsked>([this, held](TitleAsked& what) { intake_titling(held, what.item, what.typed); }));
+    hooks_.add(intake->on<ShelveAsked>([this, held](ShelveAsked& what) {
+        const std::shared_ptr<Operation> made = operations_->shelve(what.kind, what.files, what.shelving);
+        const std::optional<tal::Key> key = commands_.find("queue")->key();
 
-    const std::string name = one.name;
-
-    hooks_.add(form->on<ClashSettled>([held, window, name](ClashSettled& what) {
-        if (const std::shared_ptr<TidyCard> asking = held.lock())
-            for (std::size_t at = 0; at < asking->items().size(); ++at)
-                if (asking->items()[at].name == name) asking->settle(at, what.how);
-
-
-        if (const std::shared_ptr<ClashForm> shown = window.lock()) shown->close();
+        actions_->shelving(made, what.items, key ? tal::to_string(*key) : std::string{});
+        intake_done(held);
     }));
+    hooks_.add(intake->on<IntakeStopped>([this, held](IntakeStopped& what) {
+        actions_->noted(said::intake::stopped(what.why));
+        intake_done(held);
+    }));
+    hooks_.add(form->on<tal::Closed>([this, held](tal::Closed&) {
+        const std::shared_ptr<Intake> one = held.lock();
 
-    if (tal::Layers* above = layers()) (void)above->open(form);
+        if (one != nullptr && !one->running()) intake_done(held);
+    }));
+    intakes_.push_back(intake);
+
+    if (tal::Layers* above = layers()) {
+        (void)above->open(form);
+        form->focused();
+    }
 }
 
-// "Plain copy" on the entries coming in on `card`: copied or moved into the folder they were
-// dropped on as without a library, the card closed once it told it (`plainly_later`).
-void Screen::plainly(TidyCard& card) {
-    if (!card.incoming()) return;
+// The coming in `intake` let go, once its steps are told, in a turn of its own: it is telling them.
+void Screen::intake_done(std::weak_ptr<Intake> intake) { works_.run(intake_let_go(std::move(intake))); }
 
-    const TidyCard::Incoming& incoming = *card.incoming();
-
-    (void)operations_->add(incoming.kind, card.files(), incoming.entries, incoming.to);
-    works_.run(plainly_later(std::static_pointer_cast<TidyCard>(card.shared_from_this())));
-}
-
-// Closes `card`, after it told what it told.
-tal::Task<void> Screen::plainly_later(std::weak_ptr<TidyCard> card) {
+// Lets go of the coming in `intake` once the turn that told its end is over.
+tal::Task<void> Screen::intake_let_go(std::weak_ptr<Intake> intake) {
     co_await tal::after(std::chrono::milliseconds{0});
 
-    if (const std::shared_ptr<TidyCard> one = card.lock()) (void)workspace_->close(*one, true);
+    const std::shared_ptr<Intake> one = intake.lock();
+
+    std::erase(intakes_, one);
+}
+
+// The title and year of the item `item` of the coming in `intake` asked by hand over its window,
+// holding `typed`: set there, or the window says that it wants a year and stays (an album wants
+// none).
+void Screen::intake_titling(std::weak_ptr<Intake> intake, std::size_t item, std::string typed) {
+    const std::shared_ptr<Intake> one = intake.lock();
+
+    if (one == nullptr || item >= one->items().size()) return;
+
+    auto form = std::make_shared<TitleForm>(one->items()[item].name, std::move(typed));
+    const std::weak_ptr<TitleForm> held = form;
+
+    hooks_.add(form->on<TitleGiven>([intake, held, item](TitleGiven& what) {
+        const std::shared_ptr<TitleForm> window = held.lock();
+        const std::shared_ptr<Intake> asked = intake.lock();
+
+        if (window == nullptr || asked == nullptr) return;
+
+        if (!asked->name(item, what.text)) {
+            window->refused(said::tidy::unparsed());
+
+            return;
+        }
+
+        window->close();
+    }));
+
+    if (tal::Layers* above = layers()) {
+        (void)above->open(form);
+        form->focused();
+    }
 }
 
 }

@@ -100,6 +100,17 @@ struct Arrival {
 
 [[nodiscard]] tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, Recognized known, bool moving, int now);
 
+struct Sifted {
+    tal::Path from{};
+    std::string place{};
+    Vetted said{};
+    tal::Path to{};
+
+    friend bool operator==(const Sifted&, const Sifted&) = default;
+};
+
+[[nodiscard]] tal::Task<std::vector<Sifted>> sifted_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, Arrival one, Vetting rules, int now);
+
 [[nodiscard]] tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, Vetting rules, int now,
                                                          tal::Port<tal::Clock> clock = {});
 

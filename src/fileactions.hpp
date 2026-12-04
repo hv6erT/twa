@@ -58,6 +58,10 @@ public:
 
     void summed();
 
+    void shelving(const std::shared_ptr<Operation>& one, std::size_t items, std::string key);
+
+    void noted(std::string text);
+
     void clipped();
 
     void handed(tal::Handing how);
@@ -90,6 +94,10 @@ private:
     std::optional<tal::Handed> handed_;
     std::weak_ptr<QuestionForm> asking_;
     std::weak_ptr<Operation> waived_;
+    std::weak_ptr<Operation> shelved_;
+    std::size_t shelved_items_ = 0;
+    std::string shelved_key_;
+    std::string note_;
 };
 
 }

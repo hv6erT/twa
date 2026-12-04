@@ -150,13 +150,19 @@ or taken back from the card of the folder through the queue (Alt+J), which asks 
 target taken meanwhile (replace, the old one going to the library's trash; keep both; skip), and the
 whole of it is one entry of the journal.
 
-Films pasted or moved into a library come in the same way: recognized, compared with what is there
-(the same bytes, or which is better: resolution, HDR, depth, codec, bitrate, Polish sound and
-subtitles), each clash settled in its window (replace, keep both, to the trash, skip). Every file
-goes through the sieve of the libraries (F9, Library, Sieve): what goes in by its ending, junk
-(notes, links, samples, checksums, archives, the release's own .nfo, a picture not named as artwork,
-an ending unknown) and programs, blocked by what they hold whatever their ending; junk and programs
-stay where they were. "Plain copy" (K) copies without a plan.
+Whatever is pasted or moved into a library from outside it opens the window of its coming in,
+and nothing moves before "Carry in". At the left the items in groups: coming in (✔), already there
+(⇄), to be decided (?) and not going in (✗ a program, ↷ an album among films or a film among music,
+– junk on its own); Space turns an item in or out. At the right the item under the cursor: its
+title, what it is and where it goes; the candidates of the sources (a digit picks one, Enter types
+the title and year); what is there already compared with what comes (the same bytes, or which is
+better: resolution, HDR, depth, codec, bitrate, Polish sound and subtitles), settled by Z replace, O
+keep both, K to the trash, P skip (in English R, B, T, S); and every file with what the sieve of the
+libraries (F9, Library, Sieve) says of it: what goes in by its ending, junk (notes, links, samples,
+checksums, archives, the release's own .nfo, a picture not named as artwork, an ending unknown) and
+programs, blocked by what they hold whatever their ending. Junk and programs stay where they were.
+"Carry in N" (Ctrl+Enter) closes the window, the queue does the rest and the foot of the screen says
+how it went; Esc changes nothing.
 
 | Keys | What |
 |---|---|

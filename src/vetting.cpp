@@ -111,21 +111,21 @@ bool artwork(std::string_view stem) {
 }
 
 // What the sieve `rules` says of the file at `place` (its path under what comes in, parted by "/",
-// or its name alone) whose first bytes are `head`. A program is blocked whatever its name; then an
-// ending on the list of the blocked. What a system leaves beside files and a sample (a word of its
-// path) are junk. An .nfo goes in as a description when it is one in XML, else it is the release's
-// own, junk. An archive is junk, to be unpacked first. An ending on the list of the kept goes in,
-// a picture only when named as artwork; one on the list of junk is junk by what it is; any other
-// is junk of an unknown kind.
+// or its name alone) whose first bytes are `head`. An ending on the list of the blocked is blocked
+// as a program; so is what holds a program whatever its name. What a system leaves beside files and
+// a sample (a word of its path) are junk. An .nfo goes in as a description when it is one in XML,
+// else it is the release's own, junk. An archive is junk, to be unpacked first. An ending on the
+// list of the kept goes in, a picture only when named as artwork; one on the list of junk is junk
+// by what it is; any other is junk of an unknown kind.
 Vetted vetted(std::string_view place, const tal::Bytes& head, const Vetting& rules) {
     const std::string lowered = tal::text::lowered(place);
     const tal::Path path{lowered};
     const std::string name{path.name()};
     const std::string ending{path.extension()};
 
-    if (program(head)) return Vetted{Lot::blocked, Ground::program};
-
     if (among(ending, rules.blocked)) return Vetted{Lot::blocked, Ground::executable};
+
+    if (program(head)) return Vetted{Lot::blocked, Ground::program};
 
     if (among(std::string_view{name}, system_names) || name.starts_with("._")) return Vetted{Lot::junk, Ground::system};
 

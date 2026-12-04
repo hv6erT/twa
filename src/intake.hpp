@@ -1,0 +1,153 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "tal/clock.hpp"
+#include "tal/event.hpp"
+#include "tal/fs.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/task.hpp"
+
+#include "incoming.hpp"
+#include "library.hpp"
+#include "operations.hpp"
+#include "shelving.hpp"
+#include "vetting.hpp"
+
+namespace twa {
+
+struct ShelveAsked : tal::Event {
+    ShelveAsked(Operation::Kind how, tal::Port<tal::fs::Files> through, Operation::Shelving made, std::size_t many) : kind(how), files(std::move(through)), shelving(std::move(made)), items(many) {}
+
+    Operation::Kind kind;
+    tal::Port<tal::fs::Files> files;
+    Operation::Shelving shelving;
+    std::size_t items;
+};
+
+struct IntakeChanged : tal::Event {};
+
+struct IntakeStopped : tal::Event {
+    explicit IntakeStopped(std::string said) : why(std::move(said)) {}
+
+    std::string why;
+};
+
+enum class Bound { coming, clash, deciding, out };
+
+enum class Kept { none, blocked, kind, junk, loose };
+
+[[nodiscard]] std::string compared_said(const Clash& clash);
+
+[[nodiscard]] std::string settling_said(Settling how, bool series);
+
+[[nodiscard]] std::string merits_said(const std::vector<Merit>& merits);
+
+class Intake {
+public:
+    struct Item {
+        std::string name{};
+        tal::fs::Entry entry{};
+        bool foldered = false;
+        Recognized found{};
+        Recognized known{};
+        std::optional<Clash> clash{};
+        bool chosen = false;
+        bool manual = false;
+        bool undecided = false;
+        Kept kept = Kept::none;
+        Vetted vetted{};
+        std::optional<Release> release{};
+        std::vector<Sifted> files{};
+        std::optional<std::size_t> picked{};
+        bool examined = false;
+        bool touched = false;
+        std::uint64_t turn = 0;
+    };
+
+    Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, tal::Path from, std::vector<tal::fs::Entry> entries, Vetting rules,
+           std::shared_ptr<Recognition> recognition, tal::Port<tal::Clock> clock = {});
+
+    Intake(const Intake&) = delete;
+    Intake& operator=(const Intake&) = delete;
+
+    [[nodiscard]] const tal::Port<tal::fs::Files>& files() const { return files_; }
+
+    [[nodiscard]] const tal::Path& root() const { return root_; }
+
+    [[nodiscard]] const Library& library() const { return library_; }
+
+    [[nodiscard]] Operation::Kind kind() const { return kind_; }
+
+    [[nodiscard]] const tal::Path& from() const { return from_; }
+
+    [[nodiscard]] const std::vector<Item>& items() const { return items_; }
+
+    [[nodiscard]] Bound bound(std::size_t item) const;
+
+    [[nodiscard]] bool recognizing() const;
+
+    [[nodiscard]] bool running() const { return running_; }
+
+    [[nodiscard]] std::size_t chosen() const;
+
+    [[nodiscard]] std::size_t junk() const;
+
+    [[nodiscard]] std::size_t blocked() const;
+
+    [[nodiscard]] std::vector<std::size_t> offered(std::size_t item) const;
+
+    void toggle(std::size_t item);
+
+    void settle(std::size_t item, Settling how);
+
+    void pick(std::size_t item, std::size_t place);
+
+    [[nodiscard]] bool name(std::size_t item, const std::string& given);
+
+    void run();
+
+    template <typename E>
+    [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
+        return bell_.on<E>(std::move(what));
+    }
+
+private:
+    void arrived();
+
+    void examine(std::size_t item, bool clashing = true);
+
+    [[nodiscard]] tal::Task<void> looked_over(std::size_t item, std::uint64_t turn);
+
+    [[nodiscard]] tal::Task<void> examined(std::size_t item, std::uint64_t turn, bool clashing);
+
+    [[nodiscard]] tal::Task<void> shelved(std::vector<Arrival> arrivals, std::size_t many);
+
+    [[nodiscard]] bool current(std::size_t item, std::uint64_t turn) const;
+
+    void changed();
+
+    tal::Port<tal::fs::Files> files_;
+    tal::Path root_;
+    Library library_;
+    Operation::Kind kind_;
+    tal::Path from_;
+    Vetting rules_;
+    std::shared_ptr<Recognition> recognition_;
+    tal::Port<tal::Clock> clock_;
+    std::vector<Item> items_;
+    std::size_t examining_ = 0;
+    std::uint64_t turns_ = 0;
+    bool running_ = false;
+    tal::Bell bell_;
+    tal::Hook heard_;
+    tal::Scope works_;
+};
+
+}

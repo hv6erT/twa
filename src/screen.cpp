@@ -446,9 +446,6 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
 
         if (Pane* there = source != nullptr ? workspace_->pane_of(*source) : nullptr) workspace_->activate(*there);
     }));
-    hooks_.add(workspace_->on<ShelveAsked>([this](ShelveAsked& what) { (void)operations_->shelve(what.kind, what.files, what.shelving); }));
-    hooks_.add(workspace_->on<ClashAsked>([this](ClashAsked& what) { clashing(what.card, what.item); }));
-    hooks_.add(workspace_->on<PlainAsked>([this](PlainAsked& what) { plainly(what.card); }));
     hooks_.add(workspace_->on<CoverAsked>([this](CoverAsked& what) { covers_shown(what.card); }));
     hooks_.add(workspace_->on<AlbumSearchAsked>([this](AlbumSearchAsked& what) { album_searching(what.card); }));
     hooks_.add(workspace_->on<RevertAsked>([this](RevertAsked& what) { library_->revert(std::static_pointer_cast<HistoryCard>(what.card.shared_from_this()), what.numbers); }));

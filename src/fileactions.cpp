@@ -553,10 +553,13 @@ void FileActions::asked(std::shared_ptr<Operation> one) {
 }
 
 // The summary at the foot of the screen (in the class "summary"): how many operations are under
-// way and how far the first is; while none is, what twa gave the clipboard, plain, or nothing.
+// way and how far the first is, or, for the coming in into a library alone, how many items it
+// carries in and the key of the queue; while none is, how the coming in ended or another note
+// (`noted`) until the clipboard changes, what twa gave the clipboard, plain, or nothing.
 void FileActions::summed() {
     std::size_t many = 0;
     const Operation* first = nullptr;
+    const std::shared_ptr<Operation> shelved = shelved_.lock();
 
     for (const std::shared_ptr<Operation>& one : operations_->all())
         if (!one->finished()) {
@@ -567,12 +570,29 @@ void FileActions::summed() {
 
     if (first != nullptr) {
         summary_.add_class("summary");
-        summary_.text = said::forms::summary(std::to_string(many), twa::progressed(*first).empty() ? twa::staged(first->stage()) : twa::progressed(*first)) + " · " + twa::described(*first);
+
+        if (many == 1 && first == shelved.get()) summary_.text = said::intake::running(std::to_string(shelved_items_), shelved_key_);
+        else summary_.text = said::forms::summary(std::to_string(many), twa::progressed(*first).empty() ? twa::staged(first->stage()) : twa::progressed(*first)) + " · " + twa::described(*first);
 
         return;
     }
 
+    if (shelved != nullptr && shelved->finished()) {
+        const std::string items = std::to_string(shelved_items_);
+
+        if (shelved->stage() == Stage::done) note_ = said::intake::done(items);
+        else note_ = said::intake::stopped(shelved->troubles().empty() ? twa::staged(shelved->stage()) : shelved->troubles().back());
+
+        shelved_.reset();
+    }
+
     summary_.drop_class("summary");
+
+    if (!note_.empty()) {
+        summary_.text = note_;
+
+        return;
+    }
 
     if (!handed_) {
         summary_.text = std::string{};
@@ -584,6 +604,23 @@ void FileActions::summed() {
     const std::string items = said::clipboard::items(held, std::to_string(held));
 
     summary_.text = handed_->how == tal::Handing::cut ? said::clipboard::cut(items) : said::clipboard::copied(items);
+}
+
+// The coming in `one` into a library, of `items` items, put into the queue: the foot of the screen
+// says it is under way, with the key of the queue `key`, and how it ended.
+void FileActions::shelving(const std::shared_ptr<Operation>& one, std::size_t items, std::string key) {
+    shelved_ = one;
+    shelved_items_ = items;
+    shelved_key_ = std::move(key);
+    note_.clear();
+    summed();
+}
+
+// `text` at the foot of the screen while nothing goes on, until twa gives the clipboard something
+// or pastes.
+void FileActions::noted(std::string text) {
+    note_ = std::move(text);
+    summed();
 }
 
 // What twa gave the clipboard, shown: the paths cut in the rows of every folder card, and the foot
@@ -611,6 +648,7 @@ void FileActions::handed(tal::Handing how) {
     for (const tal::fs::Entry& one : entries) given.paths.push_back(one.where);
 
     handed_ = given;
+    note_.clear();
     clipped();
     works_.run([](tal::Port<tal::Clipboard> board, tal::Handed what) -> tal::Task<void> {
         tal::Task<bool> giving = board->give(std::move(what));
@@ -642,6 +680,11 @@ void FileActions::pasted() {
 tal::Task<void> FileActions::pasting(tal::Port<tal::fs::Files> files, tal::Path to) {
     tal::Task<std::optional<tal::Handed>> taking = clipboard_->taken();
     const std::optional<tal::Handed> held = co_await std::move(taking);
+
+    if (!note_.empty()) {
+        note_.clear();
+        summed();
+    }
 
     if (handed_ && held != handed_) {
         handed_.reset();

@@ -595,13 +595,16 @@ namespace {
 // blocked) is not placed and stays where it was; a folder placed whole goes file by file under its
 // target, each file judged by its path under the folder, the folders of the targets made first
 // (`founded_down`). With a move, the folders left go once empty, the deepest first, so that one
-// that keeps junk stays.
-tal::Task<void> sieved(tal::Port<tal::fs::Files> files, tal::Path root, Vetting rules, bool moving, Operation::Shelving& made, std::set<std::string>& noted) {
+// that keeps junk stays. Every file judged is noted in `seen`, with its target when it goes in.
+tal::Task<void> sieved(tal::Port<tal::fs::Files> files, tal::Path root, Vetting rules, bool moving, Operation::Shelving& made, std::set<std::string>& noted, std::vector<Sifted>& seen) {
     std::vector<Operation::Placing> placings = std::exchange(made.placings, {});
 
     for (Operation::Placing& one : placings) {
         if (!folder_like(one.source)) {
-            const Vetted said = co_await vetted(files, one.source.where, std::string{one.source.where.name()}, rules);
+            const std::string place{one.source.where.name()};
+            const Vetted said = co_await vetted(files, one.source.where, place, rules);
+
+            seen.push_back(Sifted{one.source.where, place, said, said.lot == Lot::kept ? one.to : tal::Path{}});
 
             if (said.lot == Lot::kept) made.placings.push_back(std::move(one));
 
@@ -626,10 +629,11 @@ tal::Task<void> sieved(tal::Port<tal::fs::Files> files, tal::Path root, Vetting 
 
             const std::string place = std::string{one.source.where.name()} + "/" + under(one.source.where, entry.where);
             const Vetted said = co_await vetted(files, entry.where, place, rules);
+            const tal::Path to = rebased(entry.where, one.source.where, one.to);
+
+            seen.push_back(Sifted{entry.where, place, said, said.lot == Lot::kept ? to : tal::Path{}});
 
             if (said.lot != Lot::kept) continue;
-
-            const tal::Path to = rebased(entry.where, one.source.where, one.to);
 
             co_await founded_down(files, root, to.parent(), made.before, noted);
             made.placings.push_back(Operation::Placing{entry, to});
@@ -647,24 +651,13 @@ tal::Task<void> sieved(tal::Port<tal::fs::Files> files, tal::Path root, Vetting 
 
 }
 
-// The steps that carry `arrivals` into the library at `root` (of `library`), copied or moved
-// (`kind`), as the queue takes them (`Operation::Shelving`): the folders of the targets made; a
-// film the one coming replaces put aside into the library's trash with the files of its name; one
-// that is the same thrown into the trash; each film placed under its target with the files of its
-// name named after it and the rest of its folder beside it, a second version under its name with
-// the words that tell it apart (`version_label`); for a series each episode in its season, those
-// there already passed over unless they are replaced; what is not recognized into the root under
-// its own name. Every file goes through the sieve `rules` (`sieved`): what it keeps out stays where
-// it was. A move takes away the folders it leaves empty. The year `now` bounds the years of names,
-// `clock` stamps what is put aside.
-tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, Vetting rules, int now,
-                                           tal::Port<tal::Clock> clock) {
-    Operation::Shelving made;
-    std::set<std::string> noted;
-    const bool moving = kind == Operation::Kind::move;
+namespace {
 
-    made.library = std::string{root.name()};
-    made.root = root;
+// The steps in `made` that carry `arrivals` into the library at `root` (of `library`), copied or
+// moved (`kind`), before the sieve (`shelving_of`); `noted` holds the folders noted as made.
+tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, int now, tal::Port<tal::Clock> clock,
+                           Operation::Shelving& made, std::set<std::string>& noted) {
+    const bool moving = kind == Operation::Kind::move;
 
     for (const Arrival& one : arrivals) {
         const Settling settling = one.clash ? one.clash->settling : Settling::both;
@@ -779,11 +772,27 @@ tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal:
         const std::string old_stem{film->stem()};
         const std::string new_stem{target.stem()};
         const std::vector<tal::fs::Entry> beside = co_await listed_in(files, folder ? one.entry.where : film->parent());
+        std::set<std::string> named_so;
+
+        for (const tal::fs::Entry& file : beside)
+            if (!folder_like(file)) named_so.insert(tal::text::lowered(renamed_with(file.where.name(), old_stem, new_stem)));
 
         for (const tal::fs::Entry& file : beside) {
             const std::string name{file.where.name()};
-            const std::string renamed = renamed_with(name, old_stem, new_stem);
-            const bool own = file.where.same(*film) || renamed != name;
+            std::string renamed = renamed_with(name, old_stem, new_stem);
+            bool own = file.where.same(*film) || renamed != name;
+
+            if (folder && !own && !folder_like(file) && belonging_of(name) == Belonging::subtitles) {
+                const std::string language = subtitle_language(name);
+                const std::string ending{file.where.extension()};
+                const std::string wanted = new_stem + (language.empty() ? std::string{} : "." + language) + "." + ending;
+
+                if (!named_so.contains(tal::text::lowered(wanted))) {
+                    named_so.insert(tal::text::lowered(wanted));
+                    renamed = wanted;
+                    own = true;
+                }
+            }
 
             if (!folder && !own) continue;
 
@@ -801,9 +810,53 @@ tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal:
         if (folder && moving) made.emptied.push_back(one.entry.where);
     }
 
-    co_await sieved(files, root, std::move(rules), moving, made, noted);
+}
+
+}
+
+// The steps that carry `arrivals` into the library at `root` (of `library`), copied or moved
+// (`kind`), as the queue takes them (`Operation::Shelving`): the folders of the targets made; a
+// film the one coming replaces put aside into the library's trash with the files of its name; one
+// that is the same thrown into the trash; each film placed under its target with the files of its
+// name named after it and the rest of its folder beside it (subtitles there of another name named
+// after it too, with their language, unless another takes that name), a second version under its
+// name with the words that tell it apart (`version_label`); for a series each episode in its
+// season, those there already passed over unless they are replaced; what is not recognized into the
+// root under its own name. Every file goes through the sieve `rules` (`sieved`): what it keeps out
+// stays where it was. A move takes away the folders it leaves empty. The year `now` bounds the
+// years of names, `clock` stamps what is put aside.
+tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, Vetting rules, int now,
+                                           tal::Port<tal::Clock> clock) {
+    Operation::Shelving made;
+    std::set<std::string> noted;
+    std::vector<Sifted> seen;
+
+    made.library = std::string{root.name()};
+    made.root = root;
+    co_await placed_all(files, root, library, kind, std::move(arrivals), now, clock, made, noted);
+    co_await sieved(files, root, std::move(rules), kind == Operation::Kind::move, made, noted, seen);
 
     co_return made;
+}
+
+// What the sieve `rules` says of each file of `one` coming into the library at `root` (of
+// `library`), copied or moved (`kind`), in the order they would go, with the target of each that
+// goes in (`shelving_of`, for this one alone). One that meets what is there and is to be skipped or
+// thrown away is judged as it would go in. The year `now` bounds the years of names.
+tal::Task<std::vector<Sifted>> sifted_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, Arrival one, Vetting rules, int now) {
+    Operation::Shelving made;
+    std::set<std::string> noted;
+    std::vector<Sifted> seen;
+
+    if (one.clash && (one.clash->settling == Settling::skip || one.clash->settling == Settling::discard)) one.clash->settling = Settling::replace;
+
+    std::vector<Arrival> alone;
+
+    alone.push_back(std::move(one));
+    co_await placed_all(files, root, library, kind, std::move(alone), now, tal::Port<tal::Clock>{}, made, noted);
+    co_await sieved(files, root, std::move(rules), kind == Operation::Kind::move, made, noted, seen);
+
+    co_return seen;
 }
 
 }

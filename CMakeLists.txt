@@ -121,6 +121,8 @@ add_library(twa-core STATIC
   src/itemforms.cpp
   src/itemscreen.cpp
   src/incoming.cpp
+  src/intake.cpp
+  src/intakeform.cpp
   src/music.cpp
   src/albums.cpp
   src/album.cpp

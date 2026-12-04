@@ -29,8 +29,8 @@ Vetted judged(std::string_view place, std::string_view head = {}) { return twa::
 
 }
 
-// A film, its subtitles, sound and a cue go in; a program is blocked by what it holds whatever
-// its name (a Windows one, a Linux one, a Mac one, a script), and by its ending; what a system
+// A film, its subtitles, sound and a cue go in; a program is blocked by its ending, and by what it
+// holds whatever its name (a Windows one, a Linux one, a Mac one, a script); what a system
 // leaves and a sample (a word of its path) are junk; an .nfo goes in as a description in XML, the
 // release's own is junk; an archive (split ones too) is junk, to be unpacked; a picture goes in
 // when named as artwork; the junk by its ending says what it is; any other ending is of an unknown
@@ -47,6 +47,7 @@ TRIAL("Vetting: what goes in, what is junk and what is blocked") {
     SAME(judged("codec.txt", "#!/bin/sh"), (Vetted{Lot::blocked, Ground::program}));
     SAME(judged("Avatar.2.FULL.HD.EXE"), (Vetted{Lot::blocked, Ground::executable}));
     SAME(judged("codec_install.bat"), (Vetted{Lot::blocked, Ground::executable}));
+    SAME(judged("setup.exe", "MZ\x90"), (Vetted{Lot::blocked, Ground::executable}));
 
     SAME(judged("Thumbs.db"), (Vetted{Lot::junk, Ground::system}));
     SAME(judged(".DS_Store"), (Vetted{Lot::junk, Ground::system}));

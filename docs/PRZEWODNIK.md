@@ -150,13 +150,18 @@ cofniesz z karty folderu przez kolejkę (Alt+J). Kolejka pyta, co zrobić z cele
 międzyczasie (zastąpić, a stary trafia do kosza biblioteki; zostawić oba; pominąć), a całość jest
 jednym wpisem dziennika.
 
-Filmy wklejone albo przeniesione do biblioteki wchodzą tak samo: rozpoznane, porównane z tym, co już
-jest (te same bajty albo który lepszy: rozdzielczość, HDR, głębia, kodek, przepływność, polski
-dźwięk i napisy), a każdy konflikt rozstrzygasz w jego okienku (zastąp, zachowaj oba, do kosza,
-pomiń). Każdy plik przechodzi przez sito bibliotek (F9, Biblioteka, Sito): wchodzi to, co ma
+Wszystko, co wklejasz albo przenosisz do biblioteki spoza niej, otwiera okno wrzucania i nic się
+nie rusza przed „Wrzuć”. Z lewej pozycje w grupach: wchodzi (✔), już jest (⇄), do rozstrzygnięcia
+(?) i nie wejdzie (✗ program, ↷ album wśród filmów albo film wśród muzyki, – sam śmieć); Spacja
+włącza albo wyłącza pozycję. Z prawej pozycja pod kursorem: tytuł, co to jest i dokąd trafi;
+kandydaci ze źródeł (cyfra wybiera, Enter pozwala wpisać tytuł i rok); to, co już jest, porównane
+z tym, co wchodzi (te same bajty albo który lepszy: rozdzielczość, HDR, głębia, kodek, przepływność,
+polski dźwięk i napisy), rozstrzygane klawiszami Z zastąp, O zostaw obie, K do kosza, P pomiń;
+oraz każdy plik z tym, co mówi o nim sito bibliotek (F9, Biblioteka, Sito): wchodzi to, co ma
 rozszerzenie z listy; śmieci (opisy, skróty do stron, próbki, sumy kontrolne, archiwa, obcy .nfo,
 obrazek bez nazwy okładki, nieznane rozszerzenie) i programy, blokowane po zawartości bez względu na
-rozszerzenie, zostają tam, gdzie były. „Zwykła kopia” (K) kopiuje bez planu.
+rozszerzenie, zostają tam, gdzie były. „Wrzuć N” (Ctrl+Enter) zamyka okno, resztę robi kolejka, a
+pasek na dole mówi, jak poszło; Esc niczego nie zmienia.
 
 | Klawisze | Co |
 |---|---|

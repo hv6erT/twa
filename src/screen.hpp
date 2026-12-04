@@ -39,6 +39,8 @@
 #include "tidying.hpp"
 #include "gallery.hpp"
 #include "info.hpp"
+#include "intake.hpp"
+#include "intakeform.hpp"
 #include "itemforms.hpp"
 #include "journal.hpp"
 #include "librarydesk.hpp"
@@ -206,11 +208,13 @@ private:
 
     [[nodiscard]] tal::Task<void> arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
 
-    void clashing(TidyCard& card, std::size_t item);
+    void intaken(const std::shared_ptr<Intake>& intake);
 
-    void plainly(TidyCard& card);
+    void intake_done(std::weak_ptr<Intake> intake);
 
-    [[nodiscard]] tal::Task<void> plainly_later(std::weak_ptr<TidyCard> card);
+    [[nodiscard]] tal::Task<void> intake_let_go(std::weak_ptr<Intake> intake);
+
+    void intake_titling(std::weak_ptr<Intake> intake, std::size_t item, std::string typed);
 
     void postering();
 
@@ -359,6 +363,7 @@ private:
     std::unique_ptr<ShareLogins> logins_;
     std::unique_ptr<FileActions> actions_;
     std::unique_ptr<ReleaseLookups> lookups_;
+    std::vector<std::shared_ptr<Intake>> intakes_;
     tal::Scope works_;
     std::string broken_;
     std::string first_;
