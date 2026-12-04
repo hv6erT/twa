@@ -1579,9 +1579,9 @@
         "many": "✓ zapisano {} zmian · Ctrl+Z cofa całość"
       },
       "waiting": {
-        "one": "● {} zmiana czeka (pliki: {}) · Ctrl+Z cofa ostatnią · Ctrl+S zapisze · Esc porzuci",
-        "few": "● {} zmiany czekają (pliki: {}) · Ctrl+Z cofa ostatnią · Ctrl+S zapisze · Esc porzuci",
-        "many": "● {} zmian czeka (pliki: {}) · Ctrl+Z cofa ostatnią · Ctrl+S zapisze · Esc porzuci"
+        "one": "● {} zmiana czeka (pliki: {}) · Ctrl+S zapisze · Esc porzuci · Ctrl+Z cofa ostatnią",
+        "few": "● {} zmiany czekają (pliki: {}) · Ctrl+S zapisze · Esc porzuci · Ctrl+Z cofa ostatnią",
+        "many": "● {} zmian czeka (pliki: {}) · Ctrl+S zapisze · Esc porzuci · Ctrl+Z cofa ostatnią"
       },
       "compare": "←/→ wybiera A albo B · Enter: karta jego pliku · Del: do kosza · Ctrl+D: oba naraz, do zmian"
     },

@@ -1192,3 +1192,54 @@ TRIAL("Copy to: the folder of the pane active last comes first") {
 
     SAME(*shown.top<twa::DestinationForm>()->field().text, std::string{"/home/A"});
 }
+
+// W7b: a folder moved by twa takes the folder cards in it or below along, those of other panes too,
+// the cursor and the history going with them; taken back from the journal, they go back. A copy
+// leaves them where they are.
+TRIAL("Handling: folder cards go along with the folder twa moves") {
+    Desk desk;
+    Scene scene{{.screen = {150, 40}}};
+
+    furnished(desk);
+    desk.folder("/home/A/deep/er");
+    desk.file("/home/A/deep/er/x.txt", "x");
+    desk.folder("/work");
+    desk.folder("/work/B");
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    twa::Operations& queue = shown.screen->operations();
+    const auto entry = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})); };
+
+    shown.beside(2);
+    shown.folder(1).go(Path{"/home/A"});
+    settled(desk, scene);
+    shown.folder(1).go(Path{"/home/A/deep/er"});
+    settled(desk, scene);
+    shown.folder(1).point("x.txt");
+    settled(desk, scene);
+
+    (void)queue.add(Operation::Kind::copy, files, {entry("/home/A")}, Path{"/work"});
+    settled(desk, scene);
+
+    SAME(shown.folder(1).folder().text(), std::string{"/home/A/deep/er"});
+
+    (void)queue.add(Operation::Kind::move, files, {entry("/home/A")}, Path{"/work/B"});
+    settled(desk, scene);
+
+    SAME(shown.folder(1).folder().text(), std::string{"/work/B/A/deep/er"});
+    SAME(shown.folder(1).current().value_or(tal::fs::Entry{}).where.text(), std::string{"/work/B/A/deep/er/x.txt"});
+    SAME(shown.folder(2).folder().text(), std::string{"/home"});
+
+    shown.screen->commands().find("undo")->run();
+    settled(desk, scene);
+
+    SAME(shown.folder(1).folder().text(), std::string{"/home/A/deep/er"});
+
+    shown.screen->commands().find("redo")->run();
+    settled(desk, scene);
+    shown.folder(1).back();
+    settled(desk, scene);
+
+    SAME(shown.folder(1).folder().text(), std::string{"/work/B/A"});
+}

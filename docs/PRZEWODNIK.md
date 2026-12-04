@@ -16,9 +16,11 @@ panel, dwie kolumny, siatka czterech i inne). Granicę między panelami przecią
 przeniesiona na krawędź panelu tworzy tam nowy panel.
 
 Podgląd (Alt+V) i właściwości (Alt+I) podążają za kursorem tej karty folderu, która ostatnio była
-aktywna (w dowolnej zakładce i panelu); w bibliotece muzyki właściwości są kartą albumu i zmieniają
-się w nią tam, i z powrotem, w tym samym miejscu. „Odłącz” je od niej uwalnia. Alt+O otwiera pozycję
-w innym panelu albo w nowym.
+aktywna (w dowolnej zakładce i panelu); na „..” pokazują sam folder. W bibliotece muzyki właściwości
+są kartą albumu (♫ na zakładce) i zmieniają się w nią tam, i z powrotem, w tym samym miejscu.
+„Odłącz” je od niej uwalnia. Alt+O otwiera pozycję w innym panelu albo w nowym. Folder, który twa
+przenosi albo przemianowuje (jak właściwości, F2 czy przeniesienie, albo cofa Ctrl+Z), zabiera ze
+sobą karty folderu stojące w nim, z ich kursorem i historią.
 
 Właściwości (Alt+I; w bibliotece muzyki karta albumu) mówią, co zawiera pozycja albo kilka
 zaznaczonych naraz: plik z datami, prawami albo atrybutami; kontener filmu, każdy obraz, dźwięk i

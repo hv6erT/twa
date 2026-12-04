@@ -21,6 +21,10 @@ Card::Card() : id_("v" + std::to_string(++last)) {}
 // The card goes with its handlers.
 Card::~Card() = default;
 
+// The sign before the title of a card of the program in the strip of its pane: ◆, unless the kind
+// has one of its own.
+std::string Card::sign() const { return "◆"; }
+
 // Gives the card the id `given` (a layout's, read back); ids given out later come after it.
 void Card::id(std::string given) {
     if (given.size() > 1 && given[0] == 'v' && given.find_first_not_of("0123456789", 1) == std::string::npos && given.size() < 19)

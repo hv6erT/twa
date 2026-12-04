@@ -4,8 +4,9 @@
 
 namespace twa {
 
-// Follows `source`: whatever its cursor stands on is shown, now and whenever it moves or the folder
-// is read again, and the kind hears when its marks change (`marked`); whenever what the folder is
+// Follows `source`: whatever its cursor stands on (the folder itself on "..", `subject`) is shown,
+// now and whenever it moves, the folder is read again or, on "..", the folder is looked up
+// (`Situated`), and the kind hears when its marks change (`marked`); whenever what the folder is
 // changes (`Restated`, as when it leaves a library of music), the card asks for one of another kind
 // when it no longer fits (`refitted`). The record keeps its id, so the link comes back with the
 // layout.
@@ -13,11 +14,14 @@ void Following::follow(FolderCard& source) {
     source_ = source.weak_from_this();
     source_id_ = source.id();
     moved_ = source.on<Moved>([this](Moved&) {
-        if (FolderCard* from = this->source()) shown(from->current());
+        if (FolderCard* from = this->source()) shown(from->subject());
     });
     remarked_ = source.on<Remarked>([this](Remarked&) { marked(); });
     restated_ = source.on<Restated>([this](Restated&) { refitted(); });
-    shown(source.current());
+    situated_ = source.on<Situated>([this](Situated&) {
+        if (FolderCard* from = this->source(); from != nullptr && !from->current()) shown(from->subject());
+    });
+    shown(source.subject());
     retitled();
     refitted();
 }
@@ -27,6 +31,7 @@ void Following::unfollow() {
     moved_ = tal::Hook{};
     remarked_ = tal::Hook{};
     restated_ = tal::Hook{};
+    situated_ = tal::Hook{};
     source_.reset();
     source_id_.clear();
     arrow(std::nullopt);

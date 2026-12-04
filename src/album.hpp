@@ -60,6 +60,8 @@ public:
 
     [[nodiscard]] std::string title() const override;
 
+    [[nodiscard]] std::string sign() const override;
+
     [[nodiscard]] tal::json::Value saved() const override;
 
     [[nodiscard]] std::shared_ptr<View> viewed() override;

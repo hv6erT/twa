@@ -2397,7 +2397,7 @@ TRIAL("Properties: the button Save while changes wait") {
     OUGHT(!shown.card().give(shown.row("file.name"), "d.txt").has_value());
     shown.settled();
 
-    OUGHT(shown.view().saving_shown() && scene.where(button).has_value());
+    OUGHT(shown.view().saving_shown() && scene.where(button).has_value() && shown.view().save_button().has_class("save"));
 
     shown.opened("file.name");
 
@@ -2595,4 +2595,112 @@ TRIAL("Properties: two files compared side by side, their sides, cards, trash an
     toggled({"A", "b.txt", "c.txt"});
 
     OUGHT(shown.card().entries().size() == 3 && !shown.card().comparing());
+}
+
+// W7b: on ".." the card shows the folder itself, as the last read of the folder looked it up, and
+// the next folder once the card goes there, also when it follows the folder card anew; the cursor
+// on an entry again shows the entry, a volume of this computer nothing. The name of the folder
+// changed there and saved, the folder card goes along into the folder renamed, with no step in its
+// history (Alt+← goes where it was before); taken back from the journal, back again.
+TRIAL("Properties: the folder itself on \"..\", renamed with the folder card in it") {
+    Desk desk;
+    Scene scene{{.screen = {150, 50}}};
+
+    furnished(desk);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    FolderCard& folder = shown.folder();
+    const auto shows = [&shown](const char* where) { return shown.card().entries().size() == 1 && shown.card().entries().front().where.same(Path{where}); };
+
+    folder.cursor(0);
+    shown.settled();
+
+    OUGHT(shows("/home"));
+    SAME(shown.row("file.kind").value, said::info::folder());
+
+    folder.go(Path{"/home/A"});
+    shown.settled();
+
+    OUGHT(shows("/home/A") && !folder.current().has_value());
+
+    folder.go(Path{"/home"});
+    shown.settled();
+    folder.point("b.txt");
+    shown.settled();
+
+    OUGHT(shows("/home/b.txt"));
+
+    folder.go(Path{"/home/A"});
+    shown.settled();
+
+    OUGHT(shows("/home/A"));
+
+    shown.card().unfollow();
+    folder.go(Path{"/home"});
+    shown.settled();
+
+    OUGHT(shows("/home/A"));
+
+    shown.card().follow(folder);
+    shown.settled();
+
+    OUGHT(shows("/home"));
+
+    folder.go(Path{"/home/A"});
+    shown.settled();
+
+    OUGHT(shows("/home/A"));
+    OUGHT(!shown.card().give(shown.row("file.name"), "Z").has_value());
+
+    shown.card().save();
+    shown.settled();
+
+    SAME(folder.folder().text(), std::string{"/home/Z"});
+    OUGHT(shows("/home/Z") && folder.reaching().stage != twa::Reaching::Stage::offline && folder.trouble().empty());
+
+    shown.screen->commands().find("undo")->run();
+    shown.settled();
+
+    SAME(folder.folder().text(), std::string{"/home/A"});
+    OUGHT(shows("/home/A"));
+
+    shown.screen->commands().find("redo")->run();
+    shown.settled();
+
+    SAME(folder.folder().text(), std::string{"/home/Z"});
+
+    folder.back();
+    shown.settled();
+
+    SAME(folder.folder().text(), std::string{"/home"});
+
+    folder.go(Path{});
+    shown.settled();
+
+    OUGHT(folder.computer() && shown.card().entries().empty());
+}
+
+// W7b: while the folder gone into is looked up, the card on ".." shows nothing rather than the
+// folder left; then the folder gone into.
+TRIAL("Properties: nothing on \"..\" while the folder is looked up") {
+    Desk desk;
+    Scene scene{{.screen = {150, 50}}};
+
+    furnished(desk);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
+    FolderCard& folder = shown.folder();
+
+    folder.cursor(0);
+    shown.settled();
+
+    OUGHT(shown.card().entries().size() == 1 && shown.card().entries().front().where.same(Path{"/home"}));
+
+    desk.slow->late = 300ms;
+    folder.go(Path{"/home/A"});
+    UNTIL(desk.loop, folder.folder().same(Path{"/home/A"}));
+
+    OUGHT(shown.card().entries().empty());
+
+    UNTIL(desk.loop, shown.card().entries().size() == 1 && shown.card().entries().front().where.same(Path{"/home/A"}));
 }

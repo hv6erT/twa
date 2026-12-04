@@ -129,6 +129,8 @@ public:
 
     void retargeted();
 
+    void relocated(const std::vector<Operation::Trace>& traces, bool undoing);
+
     [[nodiscard]] PropertiesCard* properties_card() const;
 
     [[nodiscard]] bool properties_copied();

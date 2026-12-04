@@ -26,6 +26,8 @@ struct Remarked : tal::Event {};
 
 struct Restated : tal::Event {};
 
+struct Situated : tal::Event {};
+
 struct CloseAsked : tal::Event {
     explicit CloseAsked(Card& one) : card(one) {}
 
@@ -66,6 +68,8 @@ public:
     [[nodiscard]] virtual std::string title() const = 0;
 
     [[nodiscard]] virtual bool programmed() const = 0;
+
+    [[nodiscard]] virtual std::string sign() const;
 
     [[nodiscard]] virtual tal::json::Value saved() const = 0;
 

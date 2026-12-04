@@ -1537,8 +1537,8 @@
         "other": "✓ saved {} changes · Ctrl+Z takes it all back"
       },
       "waiting": {
-        "one": "● {} change waits (files: {}) · Ctrl+Z takes back the last · Ctrl+S saves · Esc discards",
-        "other": "● {} changes wait (files: {}) · Ctrl+Z takes back the last · Ctrl+S saves · Esc discards"
+        "one": "● {} change waits (files: {}) · Ctrl+S saves · Esc discards · Ctrl+Z takes back the last",
+        "other": "● {} changes wait (files: {}) · Ctrl+S saves · Esc discards · Ctrl+Z takes back the last"
       },
       "compare": "←/→ chooses A or B · Enter: the card of its file · Del: to the trash · Ctrl+D: both at once, to change them"
     },

@@ -164,6 +164,8 @@ public:
 
     [[nodiscard]] std::optional<tal::fs::Entry> current() const;
 
+    [[nodiscard]] std::optional<tal::fs::Entry> subject() const;
+
     [[nodiscard]] bool marked(std::size_t row) const;
 
     [[nodiscard]] std::vector<std::size_t> marks() const;
@@ -193,6 +195,8 @@ public:
     [[nodiscard]] std::vector<tal::Path> ahead() const;
 
     void refresh(std::optional<std::string> cursor = std::nullopt);
+
+    void relocated(const tal::Path& from, const tal::Path& to);
 
     void reread();
 
@@ -276,6 +280,7 @@ private:
     bool listing_more_ = false;
     Filter filter_;
     std::vector<tal::fs::Entry> entries_;
+    std::optional<tal::fs::Entry> here_;
     std::vector<tal::fs::Volume> volumes_;
     std::vector<Place> places_;
     std::shared_ptr<Rows> rows_;

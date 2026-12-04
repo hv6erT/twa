@@ -396,13 +396,13 @@ TRIAL("Album: the cover of the source chosen, kept and taken back") {
     SAME(text_at(desk, "/Muzyka/Chopin/Nokturny (1996)/cover.jpg"), std::string{"old cover"});
 }
 
-// W7a. The card beside, opened on an album, follows the folder card out of the library of music
-// and becomes the properties there, in the same place of its pane (before another card there);
-// back in the library it is the album card again, which Alt+I shows rather than open another, and
-// the properties come back with their filter. While a change of the properties waits it stays as
-// it is, and becomes the album card once the change is thrown away, or saved. It follows the
-// folder card active last: a new card of the folder in its pane, the first one picked again, a
-// folder card in a third pane; once unfollowed, none.
+// W7a. The card beside, opened on an album, follows the folder card out of the library of music and
+// becomes the properties there, in the same place of its pane (before another card there); back in
+// the library it is the album card again, which Alt+I shows rather than open another, and the
+// properties come back with their filter pinned. While a change of the properties waits it stays as
+// it is, and becomes the album card once the change is thrown away, or saved. It follows the folder
+// card active last: a new card of the folder in its pane, the first one picked again, a folder card
+// in a third pane; once unfollowed, none.
 TRIAL("Album: the card beside follows the active folder card, an album in music and the properties elsewhere") {
     Desk desk;
     Scene scene{{.screen = {180, 44}}};
@@ -445,7 +445,10 @@ TRIAL("Album: the card beside follows the active folder card, an album in music 
     SAME(beside().kind(), std::string{"properties"});
     OUGHT(follows(first) && space.panes()[1]->cards().size() == 2 && space.panes()[1]->card() == &beside());
 
-    if (auto* properties = dynamic_cast<twa::PropertiesCard*>(&beside())) properties->filter(twa::PropertyFilter{"film"});
+    if (auto* properties = dynamic_cast<twa::PropertiesCard*>(&beside())) {
+        properties->filter(twa::PropertyFilter{"film"});
+        properties->pin(true);
+    }
 
     went(first, "/Muzyka/Chopin");
 
@@ -468,6 +471,7 @@ TRIAL("Album: the card beside follows the active folder card, an album in music 
     }
 
     SAME(properties->filter().text(), std::string{"film"});
+    OUGHT(properties->pinned());
 
     first.point("film.txt");
     shown.settled();
@@ -550,4 +554,49 @@ TRIAL("Album: the card beside follows the active folder card, an album in music 
 
     SAME(beside().kind(), std::string{"properties"});
     OUGHT(!follows(first) && dynamic_cast<twa::Following&>(beside()).source_id().empty());
+}
+
+// W7b: the cursor on the folder of an album, the card shows the album; inside that folder, the
+// cursor on "..", the same album. In the strip of the pane the album has ♫ before its title, the
+// properties ◆.
+TRIAL("Album: the album of its own folder on \"..\" and the sign of the card") {
+    Desk desk;
+    Scene scene{{.screen = {180, 44}}};
+
+    stocked(desk);
+    scripted(desk);
+    desk.folder("/Filmy");
+
+    Shown shown{desk, scene};
+    twa::Workspace& space = shown.screen->workspace();
+
+    shown.opened("Nokturny (1996)");
+
+    const Path album{"/Muzyka/Chopin/Nokturny (1996)"};
+    const auto shows = [&](const Path& where) {
+        AlbumCard* card = shown.album();
+
+        if (card == nullptr) return false;
+
+        UNTIL(desk.loop, card->stage() == AlbumCard::Stage::ready && !card->asking());
+
+        return card->folder().has_value() && card->folder()->same(where) && card->tracks().size() == 2;
+    };
+
+    OUGHT(shows(album));
+    OUGHT(scene.where("♫ " + twa::said::album::title() + " → 1").has_value());
+
+    space.activate(*space.panes()[0]);
+    shown.folder().go(album);
+    shown.settled();
+    shown.folder().cursor(0);
+    shown.settled();
+
+    OUGHT(!shown.folder().current().has_value() && shows(album));
+
+    shown.folder().go(Path{"/Filmy"});
+    shown.settled();
+
+    SAME(space.panes()[1]->card()->kind(), std::string{"properties"});
+    OUGHT(scene.where("◆ " + twa::said::sheet::title() + " → 1").has_value() && !scene.where("♫").has_value());
 }

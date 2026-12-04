@@ -150,6 +150,9 @@ std::shared_ptr<AlbumCard> AlbumCard::restored(tal::Port<tal::fs::Files> files, 
     return made;
 }
 
+// The sign of the album in the strip of its pane: ♫.
+std::string AlbumCard::sign() const { return "♫"; }
+
 // "Album" with the arrow to the pane followed; else "Album: " and the name of its folder.
 std::string AlbumCard::title() const {
     if (!source_id().empty() || !folder_) return arrowed(said::album::title());

@@ -166,6 +166,21 @@ std::optional<tal::fs::Entry> FolderCard::current() const {
     return one.entry;
 }
 
+// What a card that follows this one shows: the entry under the cursor (`current`), the folder
+// itself on "..", as it was looked up after its last read (none until then); none on a volume, or
+// in an empty card (only this computer can be one: any folder has "..").
+std::optional<tal::fs::Entry> FolderCard::subject() const {
+    if (rows_->rows() == 0) return std::nullopt;
+
+    const Rows::Row& one = rows_->at(std::min(cursor_, rows_->rows() - 1));
+
+    if (one.volume) return std::nullopt;
+
+    if (one.up) return here_;
+
+    return one.entry;
+}
+
 // Whether `row` is marked.
 bool FolderCard::marked(std::size_t row) const { return marks_.contains(row); }
 
@@ -312,6 +327,29 @@ std::vector<tal::Path> FolderCard::ahead() const {
 // Reads the folder shown again, the marks kept by name, and the cursor too, or on the entry named
 // `cursor` when it is given (one just made or renamed).
 void FolderCard::refresh(std::optional<std::string> cursor) { started(folder_, std::move(cursor), Way::stay, true); }
+
+// The folder `from` went to `to`, moved by twa: a card in it or below goes to the same place under
+// `to` with no step in its history, the cursor and the marks kept by name; the visits of its
+// history there go along.
+void FolderCard::relocated(const tal::Path& from, const tal::Path& to) {
+    const auto carried = [&from, &to](const tal::Path& place) {
+        std::vector<std::string> names;
+
+        for (tal::Path at = place; !at.same(from); at = at.parent()) names.emplace_back(at.name());
+
+        tal::Path made = to;
+
+        for (auto name = names.rbegin(); name != names.rend(); ++name) made = made / *name;
+
+        return made;
+    };
+
+    for (std::vector<Visit>* visits : {&back_, &forward_})
+        for (Visit& one : *visits)
+            if (one.folder.within(from)) one.folder = carried(one.folder);
+
+    if (folder_.within(from)) started(carried(folder_), std::nullopt, Way::stay, true);
+}
 
 // "Refresh": the folder read again, and in a library what it holds recognized anew from the disk,
 // past what was seen of it (`Recognition::start`).
@@ -600,7 +638,10 @@ void FolderCard::started(tal::Path to, std::optional<std::string> cursor, Way wa
 // Reads `to` (the volumes and the places of the network, for this computer, an empty path) and
 // shows it, unless another read began meanwhile (`generation`); a read that fails leaves the card
 // as it was, with the trouble, but one that fails as the network does not answer (`broken`) shows
-// `to` unavailable, empty and unwatched (`Reaching::Stage::offline`) until a read of it goes.
+// `to` unavailable, empty and unwatched (`Reaching::Stage::offline`) until a read of it goes. Once
+// the first entries are shown, the entry of `to` itself is looked up (`subject` on ".."), and
+// `Situated` told when it is of another folder than before; a read of the same folder only brings
+// it up to date.
 tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps) {
     std::vector<tal::fs::Entry> entries;
     std::vector<tal::fs::Volume> volumes;
@@ -695,11 +736,35 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     fresh_ = false;
     folder_ = to;
     entries_ = std::move(entries);
+
+    if (moved_away) here_.reset();
+
     volumes_ = std::move(volumes);
     shown(entries_, std::move(cursor), keep);
     restated();
 
     if (moved_away) retitled();
+
+    if (!to.empty() && !offline) {
+        std::optional<tal::fs::Entry> here;
+
+        try {
+            here = co_await files_->look(to);
+        } catch (const tal::Trouble&) {
+        }
+
+        if (generation != generation_) co_return;
+
+        const bool other = here && (!here_ || !here_->where.same(here->where));
+
+        here_ = std::move(here);
+
+        if (other) {
+            Situated made;
+
+            told(made);
+        }
+    }
 
     if (!entries_.empty() && listing.held()) {
         listing_more_ = true;

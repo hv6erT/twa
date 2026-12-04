@@ -206,6 +206,8 @@
       {"select": "properties-view label.bar.saving", "style": {"ink": "color180", "paper": "color60"}},
       {"select": "properties-view label.bar.saved", "style": {"ink": "color114", "paper": "color234"}},
       {"select": "properties-view label.bar.locked", "style": {"ink": "color250", "paper": "color181"}},
+      {"select": "properties-view button.save", "style": {"ink": "color234", "paper": "color180", "bold": true, "reverse": false}},
+      {"select": "properties-view button.save:hover", "style": {"ink": "color234", "paper": "color180", "bold": true, "under": true, "reverse": false}},
       {"select": "values table", "style": {"ink": "black", "paper": "color250"}},
       {"select": "values table::head", "style": {"ink": "black", "paper": "color250"}},
       {"select": "values label.warn", "style": {"ink": "red", "paper": "color250"}}

@@ -377,6 +377,14 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     chronicle_->follow(journal_);
     printer_ = std::make_unique<Printer>(files_);
     printer_->follow(journal_);
+    hooks_.add(journal_->on<Noted>([this](Noted& what) {
+        std::vector<Operation::Trace> traces;
+
+        for (const Journal::Step& one : what.record.steps) traces.push_back(one.trace);
+
+        relocated(traces, false);
+    }));
+    hooks_.add(journal_->on<Replayed>([this](Replayed& what) { relocated(what.traces, what.undoing); }));
     hooks_.add(journal_->on<PlaceTurned>([this](PlaceTurned& what) {
         const std::optional<tal::fs::Share> share = tal::fs::addressed(what.address);
 
@@ -1182,6 +1190,17 @@ void Screen::retargeted() {
         }
 
     if (moved) workspace_->arrowed();
+}
+
+// The folder cards go along with the folders twa moved (`traces`, taken back when `undoing`): one
+// in a folder moved, or below it, goes to the same place where it went (`FolderCard::relocated`).
+void Screen::relocated(const std::vector<Operation::Trace>& traces, bool undoing) {
+    for (const Operation::Trace& one : traces) {
+        if (one.deed != Operation::Deed::moved) continue;
+
+        for (Card* card : workspace_->cards())
+            if (auto* folder = dynamic_cast<FolderCard*>(card)) folder->relocated(undoing ? one.to : one.from, undoing ? one.from : one.to);
+    }
 }
 
 // The pane for a card that goes with what `from` shows: the pane used most lately but `from`, the

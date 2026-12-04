@@ -57,6 +57,7 @@ private:
     tal::Hook moved_;
     tal::Hook remarked_;
     tal::Hook restated_;
+    tal::Hook situated_;
 };
 
 }

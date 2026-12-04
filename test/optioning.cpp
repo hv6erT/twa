@@ -1390,3 +1390,22 @@ TRIAL("Options: cards in the order chosen, columns, the menu, clicks and setting
 
     OUGHT(options.card_start() == twa::CardStart::home);
 }
+
+// W7b: in every skin the button "Save" of the properties wears the colors of the changes waiting,
+// those of the bar turned over and in bold, apart from any other button; under the mouse it is
+// underlined.
+TRIAL("Options: the button Save of the properties in the colors of the changes, in every skin") {
+    const twa::Skins skins;
+    const std::vector<std::vector<std::string>> save{{"button", "save"}, {"properties-view"}, {"window", "screen"}};
+    const std::vector<std::vector<std::string>> button{{"button"}, {"properties-view"}, {"window", "screen"}};
+    const std::vector<std::vector<std::string>> changed{{"label", "bar", "changed"}, {"properties-view"}, {"window", "screen"}};
+
+    SAME(skins.all().size(), std::size_t{10});
+
+    for (const twa::Skin& one : skins.all()) {
+        const tal::Look made = look_in(one.sheet, save);
+
+        OUGHT(made.paper == look_in(one.sheet, changed).ink && made.bold && made.paper != look_in(one.sheet, button).paper);
+        OUGHT(look_in(one.sheet, save, {tal::State::hover}).under && !made.under);
+    }
+}

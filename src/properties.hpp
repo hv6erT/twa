@@ -414,6 +414,8 @@ public:
 
     [[nodiscard]] tal::Action& save_action() const { return *save_; }
 
+    [[nodiscard]] const tal::Button& save_button() const { return *save_button_; }
+
     [[nodiscard]] std::size_t section() const { return section_; }
 
     [[nodiscard]] std::string count() const;

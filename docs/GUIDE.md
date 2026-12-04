@@ -15,9 +15,11 @@ layout (one pane, two columns, a grid of four and others); a border between pane
 mouse, and a card carried to the edge of a pane makes a new pane there.
 
 A preview (Alt+V) and the properties (Alt+I) follow the cursor of the folder card active last,
-whichever tab or pane it is in; the properties are the album card in a library of music and turn
-into it there, and back, in their place. "Stop following" cuts them loose. Alt+O opens an entry in
-another pane or a new one.
+whichever tab or pane it is in; on ".." they show the folder itself. The properties are the album
+card (♫ in the tab) in a library of music and turn into it there, and back, in their place. "Stop
+following" cuts them loose. Alt+O opens an entry in another pane or a new one. A folder that twa
+moves or renames (as the properties, F2 or a move do, or Ctrl+Z takes back) takes the folder cards
+in it along, with their cursor and history.
 
 The properties (Alt+I; in a library of music, the album card) tell what an entry holds, or several
 marked together: the file with its days, rights or attributes; a film's container, each picture,

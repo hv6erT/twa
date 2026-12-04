@@ -205,6 +205,8 @@
       {"select": "properties-view label.bar.saving", "style": {"ink": "#5cb8e0", "paper": "#1d3a4c"}},
       {"select": "properties-view label.bar.saved", "style": {"ink": "#7fc99a", "paper": "#14301f"}},
       {"select": "properties-view label.bar.locked", "style": {"ink": "#9aa3b2", "paper": "#1c1f26"}},
+      {"select": "properties-view button.save", "style": {"ink": "#0d1117", "paper": "#5cb8e0", "bold": true, "reverse": false}},
+      {"select": "properties-view button.save:hover", "style": {"ink": "#0d1117", "paper": "#5cb8e0", "bold": true, "under": true, "reverse": false}},
       {"select": "values table", "style": {"ink": "#d6dae2", "paper": "#242833"}},
       {"select": "values table::head", "style": {"ink": "#6f7684", "paper": "#242833"}},
       {"select": "values label.warn", "style": {"ink": "#f0a070", "paper": "#242833"}}

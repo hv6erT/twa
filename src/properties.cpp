@@ -829,7 +829,7 @@ void PropertiesCard::shown(std::optional<tal::fs::Entry> entry) {
 
 // The marks of the card followed changed: the entries shown follow.
 void PropertiesCard::marked() {
-    if (const FolderCard* from = source()) shown(from->current());
+    if (const FolderCard* from = source()) shown(from->subject());
 }
 
 // Nothing waits any more: the card follows the cursor again when it moved meanwhile, else shows its
@@ -840,7 +840,7 @@ void PropertiesCard::released() {
 
     const FolderCard* from = std::exchange(waiting_, false) ? source() : nullptr;
 
-    if (from != nullptr) shown(from->current());
+    if (from != nullptr) shown(from->subject());
     else sheeted();
 
     refitted();
@@ -871,7 +871,7 @@ tal::Task<void> PropertiesCard::looked(std::vector<tal::Path> where, std::uint64
         if (const FolderCard* from = source()) {
             const std::set<std::string> kept = std::move(saved_);
 
-            shown(from->current());
+            shown(from->subject());
             saved_ = kept;
 
             co_return;
@@ -1639,8 +1639,8 @@ std::vector<tal::Area> ChipFlow::spread(int wide) const {
 // "parts", with the actions of the card under it, `Acts`) and at the right the rows (`Rows`): of
 // the section chosen, or of every section while a filter or a switch narrows them. A line at the
 // bottom (class "bar", with the state of the row under the cursor as a class of its own) says what
-// the keys do there, with the button "Save" at its right while changes wait. What is still worked
-// out turns a spinner (`spin`).
+// the keys do there, with the button "Save" (class "save") at its right while changes wait. What
+// is still worked out turns a spinner (`spin`).
 //
 // A letter typed in the field narrows the rows at once; Enter or Tab goes to the rows, ↑ and ↓ move
 // their cursor, Esc clears the filter (in an empty field, goes to the rows). In the rows: Enter or
@@ -1729,6 +1729,7 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
     bar_->share(tal::Share{1, 0});
     save_ = std::make_shared<tal::Action>(said::sheet::save());
     save_button_ = &bottom_->children().add<tal::Button>(save_);
+    save_button_->add_class("save");
     save_kept_ = bottom_->children().remove(*save_button_);
     hooks_.add(save_->on<tal::Run>([this](tal::Run&) { properties().save(); }));
 

@@ -102,18 +102,18 @@ protected:
 // A pane, in the class "pane": a frame whose top edge holds the strip of the pane's cards, and
 // inside the view of the card it shows. The strip has the pane's number (the part "heading"), the
 // cards one after another (the part "card": in the state `mark` the one shown, in `select` one
-// carried away), a card of the program after ◆ (the part "sign"), and "+" (the part "add"), each
-// followed by a line of the edge (the part "edge"). Titles longer than 20 columns are cut, and down
-// to 8 when the cards would not fit otherwise; when even then they do not, the strip shows them
-// from the first it scrolled to, with "‹" and "›" (the part "more") where more lie beyond, and
-// brings the shown card back into view when it changes. A click on a card tells `CardPicked`, the
-// middle button `CloseAsked`, the right one `CardMenuAsked`, a click on "+" `CardAsked`, one on "‹"
-// or "›" and the wheel scroll. A card pressed and moved more than a cell away is carried
-// (`CardLifted`, then `CardLanded` once it lands), the pane's only one too; entries carried off one
-// of its cards landing are told on as `EntriesLanded`. A pane without cards shows "Open a card" in
-// the middle, a button that tells `OpenAsked`. Over the view the veil of entries carried there
-// (`receiving`) and of a choice of panes (`target`); what is dropped on the veil of a choice is
-// told on as dropped on the pane.
+// carried away), a card of the program after its sign (the part "sign": ◆, unless the kind has one
+// of its own), and "+" (the part "add"), each followed by a line of the edge (the part "edge").
+// Titles longer than 20 columns are cut, and down to 8 when the cards would not fit otherwise; when
+// even then they do not, the strip shows them from the first it scrolled to, with "‹" and "›" (the
+// part "more") where more lie beyond, and brings the shown card back into view when it changes. A
+// click on a card tells `CardPicked`, the middle button `CloseAsked`, the right one
+// `CardMenuAsked`, a click on "+" `CardAsked`, one on "‹" or "›" and the wheel scroll. A card
+// pressed and moved more than a cell away is carried (`CardLifted`, then `CardLanded` once it
+// lands), the pane's only one too; entries carried off one of its cards landing are told on as
+// `EntriesLanded`. A pane without cards shows "Open a card" in the middle, a button that tells
+// `OpenAsked`. Over the view the veil of entries carried there (`receiving`) and of a choice of
+// panes (`target`); what is dropped on the veil of a choice is told on as dropped on the pane.
 Pane::Pane() : open_(std::make_shared<tal::Action>(said::panes::open())) {
     add_class("pane");
     share(tal::Share{1, 0});
@@ -394,7 +394,7 @@ void Pane::outline(tal::Canvas& box) const {
         int x = one.x + box.put({one.x, 0}, " ", plain);
 
         if (card.programmed()) {
-            x += box.put({x, 0}, "◆", look("sign", states));
+            x += box.put({x, 0}, card.sign(), look("sign", states));
             x += box.put({x, 0}, " ", plain);
         }
 
@@ -419,7 +419,7 @@ void Pane::outline(tal::Canvas& box) const {
 // How the cards fit a strip `wide` cells long: where the first stands (past the corner, the number
 // and a cell of the edge), how much room they have before "+" and a cell of the edge before the
 // other corner, the width titles are cut to (20, less while they do not fit, 8 at least), whether
-// all of them fit, and each one's width with its spaces (and ◆).
+// all of them fit, and each one's width with its spaces (and the sign).
 Pane::Fit Pane::fitted(int wide) const {
     const tal::text::Rendering how = rendering();
     Fit made;
@@ -433,7 +433,7 @@ Pane::Fit Pane::fitted(int wide) const {
         made.wide.clear();
 
         for (const std::shared_ptr<Card>& one : cards_) {
-            made.wide.push_back(2 + (one->programmed() ? 2 : 0) + std::min(tal::text::width(one->title(), how), made.cap));
+            made.wide.push_back(2 + (one->programmed() ? tal::text::width(one->sign(), how) + 1 : 0) + std::min(tal::text::width(one->title(), how), made.cap));
             sum += made.wide.back() + 1;
         }
 
