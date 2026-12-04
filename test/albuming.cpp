@@ -608,8 +608,8 @@ TRIAL("Album: the album of its own folder on \"..\" and the sign of the card") {
 // the left; beside it the artist and the album with the year after them, the chips (the format, the
 // tracks, MusicBrainz, lit while it is asked) and the state: the standing, MusicBrainz asked, then
 // its releases. An empty line parts the cover from the strip of the pane above it and from the
-// lines under the head, which go across the card from the release. Without a cover the words start
-// at the left. A folder of no tracks (the library itself, on "..") is no album: the head says so,
+// lines under the head, which go across the card from the release. Without a cover an empty frame
+// keeps its room, "no cover" in it (W8d). A folder of no tracks (the library itself, on "..") is no album: the head says so,
 // alone.
 TRIAL("Album: the head with the cover at the left, as the properties of a film") {
     Desk desk;
@@ -655,6 +655,7 @@ TRIAL("Album: the head with the cover at the left, as the properties of a film")
     const tal::Spot release = scene.where(twa::said::album::release_group()).value_or(tal::Spot{});
 
     OUGHT(cover.wide > 2 && cover.high > 2 && title.x > release.x + cover.wide && release.y >= title.y + cover.high);
+    OUGHT(!view.picture().framed() && !scene.where(twa::said::item::no_cover()).has_value());
 
     const tal::Cell blank = scene.at(tal::Spot{title.x + 50, title.y + 1});
     bool above = true;
@@ -676,7 +677,8 @@ TRIAL("Album: the head with the cover at the left, as the properties of a film")
 
     const tal::Spot bare = scene.where("Chopin · Nokturny").value_or(tal::Spot{});
 
-    OUGHT(view.picture().area().size.wide == 0 && bare.x <= release.x + 1 && bare.y == title.y);
+    OUGHT(view.picture().framed() && view.picture().area().size.wide > 2 && bare.x > release.x + view.picture().area().size.wide && bare.y == title.y);
+    OUGHT(scene.where(twa::said::item::no_cover()).has_value());
 
     shown.folder().go(Path{"/Muzyka"});
     shown.settled();

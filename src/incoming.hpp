@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "tal/bytes.hpp"
 #include "tal/clock.hpp"
 #include "tal/fs.hpp"
 #include "tal/meta.hpp"
@@ -88,10 +89,21 @@ struct Clash {
     friend bool operator==(const Clash&, const Clash&) = default;
 };
 
+struct Furnishing {
+    tal::Path to{};
+    tal::Bytes content{};
+    std::string from{};
+    tal::Path aside{};
+    tal::Path replacing{};
+
+    friend bool operator==(const Furnishing&, const Furnishing&) = default;
+};
+
 struct Arrival {
     tal::fs::Entry entry{};
     Recognized known{};
     std::optional<Clash> clash{};
+    std::vector<Furnishing> adds{};
 };
 
 [[nodiscard]] tal::Task<bool> same_as_there(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path one, tal::Path there);

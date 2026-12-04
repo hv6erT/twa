@@ -337,25 +337,6 @@ void Screen::filling(PropertiesCard& info) {
     else works_.run(filled(held, card, inquiry));
 }
 
-namespace {
-
-// What the details `from` of a source say for the field `one` of a description; empty for what
-// they do not say.
-std::string detail_of(const Details& from, Field one) {
-    switch (one) {
-        case Field::nfo_title: return from.film.title;
-        case Field::nfo_original: return from.film.original;
-        case Field::nfo_year: return from.film.years.empty() ? std::string{} : std::to_string(from.film.years.front());
-        case Field::nfo_director: return joined(from.directors);
-        case Field::nfo_genre: return joined(from.genres);
-        case Field::nfo_runtime: return from.film.runtime ? std::to_string(from.film.runtime->count()) : std::string{};
-        case Field::nfo_plot: return from.plot;
-        default: return {};
-    }
-}
-
-}
-
 // The details of the item of `info` asked of `inquiry` for the window `form`: each field of its
 // description the source fills or says otherwise, as "name: now → from the source"; none when the
 // sources know nothing, the same when nothing changes, silent when they all failed. Accepted, the
@@ -579,7 +560,8 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
 
     recognition->start(from, entries);
 
-    auto intake = std::make_shared<Intake>(files, found->first, found->second.library, kind, from, std::move(entries), options_->vetting(), recognition);
+    auto intake = std::make_shared<Intake>(files, found->first, found->second.library, kind, from, std::move(entries), options_->vetting(), options_->furnish(), recognition,
+                                           music ? consulted(true) : std::vector<std::shared_ptr<Source>>{});
 
     intaken(intake);
 }

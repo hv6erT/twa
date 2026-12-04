@@ -72,6 +72,8 @@ public:
 
     [[nodiscard]] tal::Task<void> turn();
 
+    [[nodiscard]] bool take();
+
     void done();
 
     void hold(std::chrono::milliseconds much);
@@ -103,6 +105,8 @@ public:
 
     [[nodiscard]] virtual tal::Task<std::vector<Poster>> posters(Form form, Identity known);
 
+    [[nodiscard]] virtual tal::Task<std::vector<Poster>> backdrops(Form form, Identity known);
+
     [[nodiscard]] virtual tal::Task<std::vector<AlbumRelease>> releases(AlbumAsked asked);
 
     [[nodiscard]] virtual tal::Task<std::optional<AlbumRelease>> released(std::string id);
@@ -129,6 +133,8 @@ public:
 
     [[nodiscard]] tal::Task<std::vector<Poster>> posters(Form form, Identity known) override;
 
+    [[nodiscard]] tal::Task<std::vector<Poster>> backdrops(Form form, Identity known) override;
+
     [[nodiscard]] static tal::net::Request checking(std::string_view key);
 
 private:
@@ -139,6 +145,8 @@ private:
     [[nodiscard]] static Candidate found_in(const tal::json::Value& one, Form form);
 
     [[nodiscard]] tal::Task<Candidate> detailed(std::string key, Candidate one);
+
+    [[nodiscard]] tal::Task<std::vector<Poster>> imaged(Form form, Identity known, std::string_view kind, std::string_view small, std::string_view large);
 
     tal::Port<Web> web_;
     tal::Port<tal::Secrets> secrets_;

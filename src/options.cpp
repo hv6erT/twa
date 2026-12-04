@@ -139,6 +139,19 @@ protected:
     }
 };
 
+// A table as high as it has rows, clicked as `ClickTable` is.
+class RowsTable : public ClickTable {
+public:
+    using ClickTable::ClickTable;
+
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override {
+        const int high = static_cast<int>(model().rows());
+
+        return tal::Size{room.least.wide, std::clamp(high, room.least.high, std::max(room.most.high, room.least.high))};
+    }
+};
+
 // The list of the parts, as wide as `parts_wide` and as high as it has parts.
 class Parts : public tal::List {
 public:
@@ -568,6 +581,21 @@ void Options::vetting(Lot list, const std::vector<std::string>& endings) {
         case Lot::blocked: settled(preset::sieve::blocked, endings); break;
     }
 
+    altered();
+}
+
+// What the libraries furnish what comes into them with: posters and backgrounds of films, their
+// descriptions, the covers of albums, the descriptions of music.
+Furnish Options::furnish() const {
+    return Furnish{settings_->get(preset::furnish::artwork), settings_->get(preset::furnish::descriptions), settings_->get(preset::furnish::covers), settings_->get(preset::furnish::music)};
+}
+
+// Keeps what the libraries furnish what comes into them with (`one`).
+void Options::furnish(const Furnish& one) {
+    settled(preset::furnish::artwork, one.artwork);
+    settled(preset::furnish::descriptions, one.descriptions);
+    settled(preset::furnish::covers, one.covers);
+    settled(preset::furnish::music, one.music);
     altered();
 }
 
@@ -1735,7 +1763,9 @@ private:
 // name turns one on or off, Enter on TMDB asks for its key (`OptionAsked`). Where the keys are kept
 // is said under them. Then the sieve of the libraries (`Options::vetting`): the endings that go in,
 // the junk and the blocked, each list a field of endings parted by commas, kept on Enter or on
-// leaving it (`endings_of`), with what the sieve judges beyond the endings said under them.
+// leaving it (`endings_of`), with what the sieve judges beyond the endings said under them; and
+// what the libraries furnish what comes in with (`Options::furnish`), four switches turned by Space
+// or a click.
 class OptionsView::Library : public Part {
 public:
     explicit Library(OptionsCard& card) : Part(card), rows_(std::make_shared<Rows>()) {
@@ -1778,7 +1808,18 @@ public:
         }
 
         labeled(said::options::sieve::grounds(), "hint");
+        labeled(said::options::furnish::heading(), "heading");
+        furnishing_ = &children().add<RowsTable>(furnished_rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{1, 20}, tal::Edge::start}});
+        furnishing_->heading = false;
+        labeled(said::options::furnish::hint(), "hint");
 
+        hooks_.add(furnishing_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+            if (what.key != *tal::Key::from_string("Space")) return;
+
+            what.take();
+            furnished(*furnishing_->current);
+        }));
+        hooks_.add(furnishing_->on<Clicked>([this](Clicked& what) { furnished(what.row); }));
         hooks_.add(sources_->on<tal::Reordered>([this](tal::Reordered& what) { (void)options().move_source(what.from, what.to); }));
         hooks_.add(sources_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
             if (what.key != *tal::Key::from_string("Space")) return;
@@ -1828,6 +1869,17 @@ public:
 
         for (std::size_t at = 0; at < sieve_.size(); ++at)
             if (!sieve_[at]->focused()) sieve_[at]->text = endings_said(*lists[at]);
+
+        const Furnish furnish = options().furnish();
+        const std::array<std::pair<bool, std::string>, 4> switches{{{furnish.artwork, said::options::furnish::artwork()},
+                                                                    {furnish.descriptions, said::options::furnish::descriptions()},
+                                                                    {furnish.covers, said::options::furnish::covers()},
+                                                                    {furnish.music, said::options::furnish::music()}}};
+        std::vector<std::vector<tal::Entry>> made;
+
+        for (const auto& [on, text] : switches) made.push_back({tal::Entry{std::string{on ? "[x] " : "[ ] "} + text, {}, {}, tal::Elide::end, false}});
+
+        furnished_rows_->set(std::move(made));
     }
 
     [[nodiscard]] tal::List* list() const override { return choices_ != nullptr ? &choices_->list() : nullptr; }
@@ -1859,6 +1911,18 @@ private:
             choices_->show(found->second.library, {}, {});
             hooks_.add(choices_->on<LibraryChosen>([this](LibraryChosen& what) { works_.run(written(what.library)); }));
         }
+    }
+
+    // Turns the switch on the row `row` of what the libraries furnish what comes in with: posters
+    // and backgrounds, descriptions of films, covers of albums, descriptions of music.
+    void furnished(std::size_t row) {
+        Furnish furnish = options().furnish();
+        const std::array<bool*, 4> switches{&furnish.artwork, &furnish.descriptions, &furnish.covers, &furnish.music};
+
+        if (row >= switches.size()) return;
+
+        *switches[row] = !*switches[row];
+        options().furnish(furnish);
     }
 
     // Keeps the endings `field` gives as the list `one` of the sieve (`endings_of`), shown again as
@@ -1958,6 +2022,8 @@ private:
     std::optional<bool> keyed_;
     std::optional<tal::Path> root_;
     std::vector<tal::Field*> sieve_;
+    std::shared_ptr<twa::Rows> furnished_rows_ = std::make_shared<twa::Rows>();
+    RowsTable* furnishing_ = nullptr;
     tal::Scope reads_;
     tal::Scope works_;
     tal::Scope keys_;

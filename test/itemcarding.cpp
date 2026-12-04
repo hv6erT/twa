@@ -293,8 +293,8 @@ TRIAL("Item: the card of a film, its description changed in its rows and taken b
     SAME(text_at(desk, "/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo"), written);
 }
 
-// A film without a description: where the library keeps them, its fields say a field changed
-// makes one, and a title changed and saved makes it, of Kodi, Ctrl+Z taking it away. A release's
+// A film without a description: its head keeps an empty frame for its poster (W8d); where the
+// library keeps them, its fields say a field changed makes one, and a title changed and saved makes it, of Kodi, Ctrl+Z taking it away. A release's
 // NFO is said to be one, its fields locked, and is not written over.
 TRIAL("Item: a film without a description, made where the library keeps them") {
     Desk desk;
@@ -310,6 +310,7 @@ TRIAL("Item: a film without a description, made where the library keeps them") {
     OUGHT(shown.row("nfo.title").value.empty());
     SAME(shown.row("identity").value, twa::said::item::no_numbers());
     SAME(shown.row("poster").value, twa::said::item::no_poster());
+    OUGHT(scene.where(twa::said::item::no_cover()).has_value());
     SAME(shown.row("files./Filmy/Heat (1995).pl.srt").value, std::string{"Heat (1995).pl.srt"});
 
     shown.changed("nfo.title", "Gorączka");

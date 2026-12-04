@@ -619,9 +619,16 @@ tal::Task<std::vector<Telecast>> Inquiry::telecasts(std::vector<Identity> known)
     co_return std::vector<Telecast>{};
 }
 
-// The posters of the film or the series (`form`) known by `known`, from the first source that has
-// any, kept with the answers; none when none has them; the last trouble when every source failed.
-tal::Task<std::vector<Poster>> Inquiry::posters(Form form, std::vector<Identity> known) {
+// The posters of the film or the series (`form`) known by `known` (`pictures`).
+tal::Task<std::vector<Poster>> Inquiry::posters(Form form, std::vector<Identity> known) { co_return co_await pictures(form, std::move(known), Asking::posters); }
+
+// The backgrounds of the film or the series (`form`) known by `known` (`pictures`).
+tal::Task<std::vector<Poster>> Inquiry::backdrops(Form form, std::vector<Identity> known) { co_return co_await pictures(form, std::move(known), Asking::backdrops); }
+
+// The pictures `what` (posters or backgrounds) of the film or the series (`form`) known by
+// `known`, from the first source that has any, kept with the answers; none when none has them; the
+// last trouble when every source failed.
+tal::Task<std::vector<Poster>> Inquiry::pictures(Form form, std::vector<Identity> known, Asking what) {
     co_await opened();
 
     std::optional<tal::Trouble> failed;
@@ -632,7 +639,7 @@ tal::Task<std::vector<Poster>> Inquiry::posters(Form form, std::vector<Identity>
             std::optional<Value> got;
 
             try {
-                got = co_await valued(at, asked_key(form, number) + "#posters", Asking::posters, form, number);
+                got = co_await valued(at, asked_key(form, number) + (what == Asking::backdrops ? "#backdrops" : "#posters"), what, form, number);
             } catch (const tal::Trouble& why) {
                 if (why.kind() != tal::Kind::unsupported) failed = why;
 
@@ -831,6 +838,10 @@ tal::Task<std::optional<Value>> Inquiry::valued(std::size_t source, std::string 
 
         if (what == Asking::covers) {
             tal::Task<std::vector<Poster>> asking = sources_[source]->covers(known);
+
+            got = co_await std::move(asking);
+        } else if (what == Asking::backdrops) {
+            tal::Task<std::vector<Poster>> asking = sources_[source]->backdrops(form, known);
 
             got = co_await std::move(asking);
         } else {

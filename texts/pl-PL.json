@@ -876,6 +876,14 @@
       "blocked": "Nie wchodzą nigdy (zablokowane)",
       "grounds": "Program jest zablokowany po zawartości, jakie by nie miał rozszerzenie; .nfo wchodzi tylko jako opis w XML; archiwum zostaje, do rozpakowania; obrazek wchodzi, gdy ma nazwę okładki (poster, fanart, cover…)."
     },
+    "furnish": {
+      "heading": "Dopisuje przy wrzucaniu",
+      "artwork": "plakat i tło filmu (TMDB)",
+      "descriptions": "opis filmu i serialu: movie.nfo, tvshow.nfo",
+      "covers": "okładka albumu 1200 px (Cover Art Archive)",
+      "music": "opis muzyki: album.nfo, artist.nfo (MusicBrainz)",
+      "hint": "Spacja przełącza."
+    },
     "network": "Sieć",
     "network_asks": "O nazwę i hasło udziału pyta",
     "network_twa": "okno twa",
@@ -1219,7 +1227,7 @@
     "from_copying": "z {} · kopiuje",
     "go": "Wrzuć {}",
     "keys": "↑↓ pozycja · Spacja włącza/wyłącza · cyfra wybiera kandydata · Z/O/K/P zderzenie · Enter tytuł ręcznie · Ctrl+Enter wrzuca · Esc zamyka",
-    "summary": "wejdzie {} · śmieci zostają w {}: {} · zablokowane: {}",
+    "summary": "wejdzie {} · śmieci zostają w {}: {} · zablokowane: {} · dopisze: {}",
     "coming": "Wchodzi",
     "clashing": "Już jest",
     "deciding": "Do rozstrzygnięcia",
@@ -1264,7 +1272,20 @@
     "running": "Wrzucam {}… ({})",
     "done": "Wrzucono {} · Ctrl+Z cofa",
     "stopped": "Wrzucanie przerwane: {}",
-    "letters": "zokp"
+    "letters": "zokp",
+    "adds": "Dopisze",
+    "furnishing": "dociągam okładki i opisy…",
+    "unfurnished": "nie dopisze: {}",
+    "poster_from": "plakat z {}",
+    "fanart_from": "tło z {}",
+    "nfo_from": "opis z {}",
+    "own_completed": "opis z pozycji, uzupełniony",
+    "library_completed": "opis z biblioteki, uzupełniony",
+    "cover_from": "okładka z Cover Art Archive",
+    "album_from": "opis albumu z MusicBrainz",
+    "artist_from": "opis wykonawcy z MusicBrainz",
+    "album_unknown": "MusicBrainz nie zna pewnie tego albumu",
+    "more_files": "… i {} innych"
   },
   "item": {
     "file": "Plik",
@@ -1325,7 +1346,8 @@
     "fill_none": "Źródła nie znają szczegółów tej pozycji.",
     "fill_same": "Opis zgadza się już ze źródłem.",
     "fill_row": "{}: {} → {}",
-    "fill_keep": "Zapisz NFO"
+    "fill_keep": "Zapisz NFO",
+    "no_cover": "brak okładki"
   },
   "sources": {
     "heading": "Źródła",

@@ -260,12 +260,29 @@ std::string_view nfo_tag(Field one) {
     return "plot";
 }
 
+// What the details `from` of a source say for the field `one` of a description; empty for what
+// they do not say.
+std::string detail_of(const Details& from, Field one) {
+    switch (one) {
+        case Field::nfo_title: return from.film.title;
+        case Field::nfo_original: return from.film.original;
+        case Field::nfo_year: return from.film.years.empty() ? std::string{} : std::to_string(from.film.years.front());
+        case Field::nfo_director: return joined(from.directors);
+        case Field::nfo_genre: return joined(from.genres);
+        case Field::nfo_runtime: return from.film.runtime ? std::to_string(from.film.runtime->count()) : std::string{};
+        case Field::nfo_plot: return from.plot;
+        default: return {};
+    }
+}
+
 // The fields a description of `kind` shows, in order.
 std::vector<Field> nfo_fields(NfoKind kind) {
     switch (kind) {
         case NfoKind::movie: return {Field::nfo_title, Field::nfo_original, Field::nfo_year, Field::nfo_director, Field::nfo_genre, Field::nfo_runtime, Field::nfo_plot};
         case NfoKind::tvshow: return {Field::nfo_title, Field::nfo_original, Field::nfo_year, Field::nfo_genre, Field::nfo_plot};
         case NfoKind::episode: return {Field::nfo_title, Field::nfo_plot};
+        case NfoKind::album:
+        case NfoKind::artist: return {};
     }
 
     return {};

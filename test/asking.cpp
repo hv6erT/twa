@@ -263,7 +263,8 @@ TRIAL("Asking: AniList finds anime films and series by their format") {
 }
 
 // A pace of two requests in a window of 300 ms: the third waits for the window; a wait the source
-// asked for holds the next one.
+// asked for holds the next one. A turn waited for and not taken (a request given up as it came to
+// go, W8d) holds no place: the next one goes at once.
 TRIAL("Asking: the pace of a source and its waits") {
     tal::Loop loop;
     twa::Pacer pace{2, 2, 300ms};
@@ -271,6 +272,7 @@ TRIAL("Asking: the pace of a source and its waits") {
 
     for (int one = 0; one < 3; ++one) {
         tal::wait(loop, pace.turn());
+        OUGHT(pace.take());
         pace.done();
     }
 
@@ -283,6 +285,16 @@ TRIAL("Asking: the pace of a source and its waits") {
     tal::wait(loop, held.turn());
 
     OUGHT(std::chrono::steady_clock::now() - before >= 150ms);
+
+    twa::Pacer one_at_once{1, 100, 1000ms};
+    const auto first = std::chrono::steady_clock::now();
+
+    tal::wait(loop, one_at_once.turn());
+    tal::wait(loop, one_at_once.turn());
+
+    OUGHT(std::chrono::steady_clock::now() - first < 100ms);
+    OUGHT(one_at_once.take());
+    OUGHT(!one_at_once.take());
 }
 
 namespace {

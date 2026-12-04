@@ -42,6 +42,23 @@ using namespace std::chrono_literals;
 
 namespace {
 
+// The picture that the head of `card` keeps room for: a poster for a film or a series (an item of
+// a library, or a film alone), a square cover for a track alone; none for anything else.
+Cover cover_of(const PropertiesCard& card) {
+    if (card.entries().size() != 1) return Cover::none;
+
+    const tal::fs::Entry& one = card.entries().front();
+    const bool folder = one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder);
+
+    if (card.item()) return Cover::poster;
+
+    if (folder) return Cover::none;
+
+    if (video(one.where.name())) return Cover::poster;
+
+    return sound(one.where.name()) ? Cover::square : Cover::none;
+}
+
 // The switches of the line of the filter, as they are said: only what changes, only what was
 // changed, no empty values, the filter pinned.
 std::array<std::string, 5> switch_texts() {
@@ -1964,6 +1981,7 @@ void PropertiesView::reshown() {
 
     reshowing_ = false;
     barred();
+    poster_->vacant = cover_of(card);
 
     if (card.pictured() == pictured_) return;
 

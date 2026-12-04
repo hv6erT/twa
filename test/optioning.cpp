@@ -1503,3 +1503,39 @@ TRIAL("Options: the lists of the sieve typed in the part of the library") {
 
     SAME(*fields[0]->text, std::string{"mkv, srt"});
 }
+
+// W8d. Under the sieve, four switches of what the libraries furnish what comes in with, all on: a
+// click turns one off, which goes to settings.json, Space on it turns it on again; the options
+// changed elsewhere show at once.
+TRIAL("Options: what the libraries furnish, switched in the part of the library") {
+    Desk desk;
+    Scene scene{{.screen = {120, 70}}};
+    Shown shown{desk, scene, twa::trial::settings_of(desk)};
+    twa::Options& options = shown.screen->options();
+
+    shown.screen->optioned(OptionsPart::library);
+    settled(desk, scene);
+
+    OUGHT(scene.where(twa::said::options::furnish::heading()).has_value());
+
+    for (const std::string& one : {twa::said::options::furnish::artwork(), twa::said::options::furnish::descriptions(), twa::said::options::furnish::covers(), twa::said::options::furnish::music()})
+        OUGHT(scene.where("[x] " + one).has_value());
+
+    scene.click(*scene.where("[x] " + twa::said::options::furnish::covers()));
+    settled(desk, scene);
+
+    SAME(options.furnish(), (twa::Furnish{true, true, false, true}));
+    OUGHT(scene.where("[ ] " + twa::said::options::furnish::covers()).has_value());
+    UNTIL(desk.loop, settings_text(desk).find(R"("covers": false)") != std::string::npos);
+
+    scene.press(*Key::from_string("Space"));
+    settled(desk, scene);
+
+    SAME(options.furnish(), twa::Furnish{});
+
+    options.furnish(twa::Furnish{false, true, false, true});
+    settled(desk, scene);
+
+    SAME(options.furnish(), (twa::Furnish{false, true, false, true}));
+    OUGHT(scene.where("[ ] " + twa::said::options::furnish::artwork()).has_value());
+}

@@ -120,9 +120,9 @@ bool key_v3(std::string_view key) {
 // A pace of `per` requests in every `window`, at most `most` of them going at once.
 Pacer::Pacer(std::size_t most, std::size_t per, std::chrono::milliseconds window) : most_(std::max<std::size_t>(most, 1)), per_(std::max<std::size_t>(per, 1)), window_(window) {}
 
-// Waits for the turn of a request: until fewer than `most` go, the window holds fewer than `per`
-// started, and a wait the source asked for (`hold`) is over; the request then counts as going until
-// `done`.
+// Waits until a request may go: fewer than `most` go, the window holds fewer than `per` started,
+// and a wait the source asked for (`hold`) is over. It takes no turn itself (`take`): a request
+// given up before it took one holds none.
 tal::Task<void> Pacer::turn() {
     for (;;) {
         const auto now = std::chrono::steady_clock::now();
@@ -133,15 +133,29 @@ tal::Task<void> Pacer::turn() {
 
         if (started_.size() >= per_) ready = std::max(ready, started_.front() + window_);
 
-        if (going_ < most_ && ready <= now) break;
+        if (going_ < most_ && ready <= now) co_return;
 
         const auto wait = going_ < most_ ? std::chrono::ceil<std::chrono::milliseconds>(ready - now) : std::chrono::milliseconds{10};
 
         co_await tal::after(std::max(wait, std::chrono::milliseconds{1}));
     }
+}
+
+// Takes the turn of a request when one may go now (`turn`): it counts as going until `done`.
+// False when another took it meanwhile.
+bool Pacer::take() {
+    const auto now = std::chrono::steady_clock::now();
+
+    std::erase_if(started_, [&](std::chrono::steady_clock::time_point one) { return now - one >= window_; });
+
+    const bool ready = going_ < most_ && held_until_ <= now && started_.size() < per_;
+
+    if (!ready) return false;
 
     ++going_;
-    started_.push_back(std::chrono::steady_clock::now());
+    started_.push_back(now);
+
+    return true;
 }
 
 // A request ended: another may go.
@@ -154,8 +168,8 @@ void Pacer::hold(std::chrono::milliseconds much) { held_until_ = std::max(held_u
 
 namespace {
 
-// A request counted as going at its pace while this lives: it ends (`Pacer::done`) however the
-// request ends, given up with its work too.
+// A request counted as going at its pace while this lives, from the turn it took (`Pacer::take`):
+// it ends (`Pacer::done`) however the request ends, given up with its work too.
 struct Going {
     explicit Going(Pacer& on) : pace(on) {}
 
@@ -175,7 +189,9 @@ struct Going {
 // no JSON malformed.
 tal::Task<Value> Source::answered(Web& web, Pacer& pace, tal::net::Request one) const {
     for (int waits = 0;; ++waits) {
-        co_await pace.turn();
+        do {
+            co_await pace.turn();
+        } while (!pace.take());
 
         tal::net::Response got;
         std::exception_ptr failed;
@@ -256,6 +272,13 @@ tal::Task<std::vector<AlbumRelease>> Source::releases(AlbumAsked) {
 tal::Task<std::optional<AlbumRelease>> Source::released(std::string) {
     throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no albums"};
     co_return std::nullopt;
+}
+
+// The backgrounds of the film or the series the source knows by `known`: unsupported by a source
+// without pictures.
+tal::Task<std::vector<Poster>> Source::backdrops(Form, Identity) {
+    throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no backdrops"};
+    co_return std::vector<Poster>{};
 }
 
 // The covers of the release or the group of releases the source knows by `known`: unsupported by
@@ -490,10 +513,18 @@ tal::Task<std::vector<Telecast>> TmdbSource::telecasts(Identity known) {
     co_return made;
 }
 
-// The posters TMDB has of the film or the series known by `known`: those in Polish first, then
-// those without words, then those in English, each kind in TMDB's own order; each small for
-// choosing and large for keeping. Refused without a key.
-tal::Task<std::vector<Poster>> TmdbSource::posters(Form form, Identity known) {
+// The posters TMDB has of the film or the series known by `known` (`imaged`): small for choosing,
+// 185 wide, and large for keeping, 780 wide.
+tal::Task<std::vector<Poster>> TmdbSource::posters(Form form, Identity known) { co_return co_await imaged(form, known, "posters", "w185", "w780"); }
+
+// The backgrounds TMDB has of the film or the series known by `known` (`imaged`): small, 300 wide,
+// and large for keeping, 1280 wide.
+tal::Task<std::vector<Poster>> TmdbSource::backdrops(Form form, Identity known) { co_return co_await imaged(form, known, "backdrops", "w300", "w1280"); }
+
+// The pictures of `kind` ("posters", "backdrops") TMDB has of the film or the series known by
+// `known`: those in Polish first, then those without words, then those in English, each kind in
+// TMDB's own order; each in the sizes `small` and `large`. Refused without a key.
+tal::Task<std::vector<Poster>> TmdbSource::imaged(Form form, Identity known, std::string_view kind, std::string_view small, std::string_view large) {
     std::optional<std::string> key = co_await secrets_->read(std::string{tmdb_secret});
 
     if (!key || key->empty()) throw tal::Trouble{tal::Kind::refused, "tmdb: no key"};
@@ -506,15 +537,15 @@ tal::Task<std::vector<Poster>> TmdbSource::posters(Form form, Identity known) {
 
     const Value got = co_await answered(*web_, pace_, request(*key, std::string{form == Form::series ? "/tv/" : "/movie/"} + id + "/images?include_image_language=pl,null,en"));
 
-    if (const Value* all = array_at(got, "posters"))
+    if (const Value* all = array_at(got, kind))
         for (std::size_t at = 0; at < all->size(); ++at) {
             const Value& one = all->at(at);
             const std::string path = text_at(one, "file_path");
 
             if (path.empty()) continue;
 
-            made.push_back(Poster{"https://image.tmdb.org/t/p/w185" + path, "https://image.tmdb.org/t/p/w780" + path, text_at(one, "iso_639_1"), static_cast<int>(number_at(one, "width").value_or(0)),
-                                  static_cast<int>(number_at(one, "height").value_or(0))});
+            made.push_back(Poster{"https://image.tmdb.org/t/p/" + std::string{small} + path, "https://image.tmdb.org/t/p/" + std::string{large} + path, text_at(one, "iso_639_1"),
+                                  static_cast<int>(number_at(one, "width").value_or(0)), static_cast<int>(number_at(one, "height").value_or(0))});
         }
 
     const auto rank = [](const Poster& one) { return one.language == "pl" ? 0 : one.language.empty() ? 1 : one.language == "en" ? 2 : 3; };

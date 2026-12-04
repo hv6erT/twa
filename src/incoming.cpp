@@ -653,6 +653,50 @@ tal::Task<void> sieved(tal::Port<tal::fs::Files> files, tal::Path root, Vetting 
 
 namespace {
 
+// The files `adds` that furnish what comes in (`Furnishing`), as steps in `made`: each written at
+// once into the library's trash under a name of its own, then placed from there where it goes,
+// the folders down to it made first; what it takes the place of in the library (`aside`) put into
+// the trash first; a file coming in that it takes the place of (`replacing`) not placed, and, when
+// moving, put into the trash. Taken back, each goes back into the trash.
+tal::Task<void> furnished(tal::Port<tal::fs::Files> files, tal::Path root, bool moving, std::vector<Furnishing> adds, tal::Port<tal::Clock> clock, Operation::Shelving& made,
+                          std::set<std::string>& noted) {
+    if (adds.empty()) co_return;
+
+    const tal::Path trash = library_trash(root);
+    bool trash_there = co_await there(files, trash);
+
+    if (!trash_there) co_await files->make(trash);
+
+    std::size_t number = 0;
+
+    for (Furnishing& one : adds) {
+        if (!one.replacing.empty()) {
+            std::erase_if(made.placings, [&one](const Operation::Placing& placing) { return placing.source.where.same(one.replacing); });
+
+            if (moving) co_await put_aside_step(files, root, one.replacing, clock, made.before, noted);
+        }
+
+        if (!one.aside.empty()) co_await put_aside_step(files, root, one.aside, clock, made.before, noted);
+
+        const tal::Path staged = put_aside(root, "furnished-" + std::to_string(++number) + "-" + std::string{one.to.name()}, clock);
+        const std::uint64_t size = one.content.size();
+
+        co_await files->write(staged, std::move(one.content));
+        co_await founded_down(files, root, one.to.parent(), made.before, noted);
+
+        tal::fs::Entry entry;
+
+        entry.where = staged;
+        entry.type = tal::fs::Type::file;
+        entry.size = size;
+        made.placings.push_back(Operation::Placing{entry, one.to});
+    }
+}
+
+}
+
+namespace {
+
 // The steps in `made` that carry `arrivals` into the library at `root` (of `library`), copied or
 // moved (`kind`), before the sieve (`shelving_of`); `noted` holds the folders noted as made.
 tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, int now, tal::Port<tal::Clock> clock,
@@ -823,8 +867,9 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
 // name with the words that tell it apart (`version_label`); for a series each episode in its
 // season, those there already passed over unless they are replaced; what is not recognized into the
 // root under its own name. Every file goes through the sieve `rules` (`sieved`): what it keeps out
-// stays where it was. A move takes away the folders it leaves empty. The year `now` bounds the
-// years of names, `clock` stamps what is put aside.
+// stays where it was. Then come the files that furnish them (`furnished`), but for those skipped or
+// thrown away. A move takes away the folders it leaves empty. The year `now` bounds the years of
+// names, `clock` stamps what is put aside.
 tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, Vetting rules, int now,
                                            tal::Port<tal::Clock> clock) {
     Operation::Shelving made;
@@ -833,8 +878,15 @@ tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal:
 
     made.library = std::string{root.name()};
     made.root = root;
+
+    std::vector<Furnishing> adds;
+
+    for (const Arrival& one : arrivals)
+        if (!one.clash || (one.clash->settling != Settling::skip && one.clash->settling != Settling::discard)) adds.insert(adds.end(), one.adds.begin(), one.adds.end());
+
     co_await placed_all(files, root, library, kind, std::move(arrivals), now, clock, made, noted);
     co_await sieved(files, root, std::move(rules), kind == Operation::Kind::move, made, noted, seen);
+    co_await furnished(files, root, kind == Operation::Kind::move, std::move(adds), clock, made, noted);
 
     co_return made;
 }

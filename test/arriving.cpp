@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "tal/bytes.hpp"
@@ -24,13 +25,14 @@
 
 #include "desk.hpp"
 #include "folder.hpp"
+#include "incoming.hpp"
 #include "intake.hpp"
 #include "intakeform.hpp"
-#include "incoming.hpp"
 #include "journal.hpp"
 #include "library.hpp"
 #include "operations.hpp"
 #include "options.hpp"
+#include "pictures.hpp"
 #include "said.hpp"
 #include "screen.hpp"
 #include "tidying.hpp"
@@ -396,7 +398,7 @@ TRIAL("Arriving: films pasted into a library, weighed in a window, carried in an
     OUGHT(scene.where("── " + twa::said::intake::deciding() + " ──").has_value());
     OUGHT(!scene.where("── " + twa::said::intake::out() + " ──").has_value());
     OUGHT(scene.where(twa::said::intake::go("2")).has_value());
-    SAME(window->summary(), twa::said::intake::summary("2", "Oczekujące", "0", "0"));
+    SAME(window->summary(), twa::said::intake::summary("2", "Oczekujące", "0", "0", "0"));
 
     window->point(shown.index("Diuna.2021.2160p.WEB-DL.mkv"));
     shown.settled();
@@ -1062,11 +1064,12 @@ TRIAL("Arriving: the sieve leaves the junk and the programs where they were") {
 
 // W8c. What does not go in stays where it was, with the reason: among films a program (blocked by
 // its ending), an album (its files are sound) and a note on its own, in "Not going in", each with
-// its sign; Space does not turn them in, nor Enter ask their title. A film coming in with junk in
-// its folder goes in without it: its files say what goes where (subtitles of another name named
-// after the film) and what stays, a program among them blocked by what it holds. The foot counts
-// the junk (of the film only while it goes in) and the blocked; carried in, all of it is where it
-// was. A film pasted into a library of music does not go in either.
+// its sign, the album and the films with an empty frame for their picture, the program without;
+// Space does not turn them in, nor Enter ask their title. A film coming in with junk in its folder
+// goes in without it: its files say what goes where (subtitles of another name named after the
+// film) and what stays, a program among them blocked by what it holds. The foot counts the junk (of
+// the film only while it goes in) and the blocked; carried in, all of it is where it was. A film
+// pasted into a library of music does not go in either.
 TRIAL("Arriving: what does not go in stays where it was, with the reason") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
@@ -1113,26 +1116,37 @@ TRIAL("Arriving: what does not go in stays where it was, with the reason") {
 
     OUGHT(!shown.item("Chopin - Nocturnes").chosen);
     OUGHT(scene.where(twa::said::intake::not_film()).has_value());
+    OUGHT(scene.where(twa::said::item::no_cover()).has_value());
 
     scene.press(Key{Code::enter});
     shown.settled();
 
     OUGHT(shown.top<twa::TitleForm>() == nullptr);
     SAME(intake.chosen(), std::size_t{1});
-    SAME(window->summary(), twa::said::intake::summary("1", "Oczekujące", "3", "2"));
+    SAME(window->summary(), twa::said::intake::summary("1", "Oczekujące", "3", "2", "0"));
 
     window->point(shown.index("Dune.2024"));
     shown.settled();
     scene.press(*tal::Key::from_string("Space"));
     shown.settled();
 
-    SAME(window->summary(), twa::said::intake::summary("0", "Oczekujące", "1", "2"));
+    SAME(window->summary(), twa::said::intake::summary("0", "Oczekujące", "1", "2", "0"));
 
     scene.press(*tal::Key::from_string("Space"));
     shown.settled();
 
     const std::vector<std::string>& detail = window->detail();
     const auto said_so = [&detail](const std::string& line) { return std::find(detail.begin(), detail.end(), line) != detail.end(); };
+
+    OUGHT(scene.where(twa::said::item::no_cover()).has_value());
+
+    window->point(shown.index("Avatar.2.FULL.HD.exe"));
+    shown.settled();
+
+    OUGHT(!scene.where(twa::said::item::no_cover()).has_value());
+
+    window->point(shown.index("Dune.2024"));
+    shown.settled();
 
     const auto row = [](const std::string& sign, std::string place, const std::string& where) {
         place.resize(17, ' ');
@@ -1220,4 +1234,333 @@ TRIAL("Arriving: the candidates of the sources picked by a digit in the window")
     shown.settled();
 
     OUGHT(on_disk(desk, "/Filmy/Heat (1986)/Heat (1986).mkv"));
+}
+
+namespace {
+
+// TMDB as the script of the network gives it: Heat (1995), Solaris (1972), Alien (1979) and Ronin
+// (1998), each found by its title and year, with its details (directors, genres, plot, the number
+// at IMDb), its poster and its background (but Ronin's pictures fail); the posters a picture, the
+// backgrounds the word "fanart".
+void films_scripted(Desk& desk) {
+    desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+    desk.web->script.clear();
+
+    for (const auto& [title, id, year, director, imdb] : std::vector<std::tuple<std::string, std::string, std::string, std::string, std::string>>{
+             {"Heat", "949", "1995", "Michael Mann", "tt0113277"},
+             {"Solaris", "593", "1972", "Andriej Tarkowski", "tt0069293"},
+             {"Alien", "348", "1979", "Ridley Scott", "tt0078748"},
+             {"Ronin", "8195", "1998", "John Frankenheimer", "tt0122690"}}) {
+        desk.web->script.push_back({"/movie/" + id + "/images", 200, R"({"posters": [{"file_path": "/p)" + id + R"(.jpg", "iso_639_1": "pl"}], "backdrops": [{"file_path": "/b)" + id + R"(.jpg", "iso_639_1": null}]})"});
+        desk.web->script.push_back({"/movie/" + id + "?append_to_response=credits", 200,
+                                    R"({"id": )" + id + R"(, "title": ")" + title + R"(", "original_title": ")" + title + R"(", "release_date": ")" + year + R"(-01-01", "runtime": 120, "overview": "O )" + title +
+                                        R"(.", "genres": [{"name": "Dramat"}], "credits": {"crew": [{"job": "Director", "name": ")" + director + R"("}]}, "external_ids": {"imdb_id": ")" + imdb + R"("}})"});
+        desk.web->script.push_back({"/movie/" + id + "?", 200, R"({"runtime": 120})"});
+        desk.web->script.push_back({"query=" + title, 200, R"({"results": [{"id": )" + id + R"(, "title": ")" + title + R"(", "release_date": ")" + year + R"(-01-01"}]})"});
+    }
+
+    for (twa::trial::ScriptedWeb::Line& line : desk.web->script)
+        if (line.piece == "/movie/8195/images") line.status = 500;
+
+    desk.web->script.push_back({"/t/p/w780/", 200, std::string{twa::pictures::tmdb}});
+    desk.web->script.push_back({"/t/p/w1280/b", 200, "fanart"});
+}
+
+}
+
+// W8d. What comes in is furnished as it goes: a film the source names gets its poster, its
+// background and its description (Kodi's, with its directors, genres, plot and numbers at the
+// sources), each said under "Adds" and counted at the foot, the poster in the head; carried in they
+// are where the film is, and Ctrl+Z takes them back into the library's trash with the film. A film
+// bringing its own poster and description keeps the poster, and its description is completed, not
+// replaced; one in place of a film there keeps the library's description, completed, the old one in
+// the trash, and the library's poster; one beside it, both staying, adds nothing the folder has.
+// Not chosen, its adds are not counted; dropped (D), it adds nothing. Switched off in the options,
+// nothing is added; a source that fails leaves out what it should give and says why, also when the
+// film is weighed anew. Named by hand, a film is furnished by the number its own description gives,
+// not by the film the source named before; without one, with nothing.
+TRIAL("Arriving: furnished with posters, backgrounds and descriptions") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    furnished(desk);
+    films_scripted(desk);
+    desk.file("/Oczekujące/Heat.1995.mkv", "h");
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.pasted({"Heat.1995.mkv"}, true);
+
+    twa::IntakeForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    const twa::Intake::Item& heat = shown.item("Heat.1995.mkv");
+    std::vector<std::string> added;
+
+    for (const twa::Furnishing& one : heat.adds) added.push_back(one.to.text());
+
+    SAME(added, (std::vector<std::string>{"/Filmy/Heat (1995)/poster.jpg", "/Filmy/Heat (1995)/fanart.jpg", "/Filmy/Heat (1995)/movie.nfo"}));
+    OUGHT(scene.where("── " + twa::said::intake::adds() + " ──").has_value());
+    OUGHT(scene.where(twa::said::intake::poster_from("TMDB")).has_value());
+    SAME(window->summary(), twa::said::intake::summary("1", "Oczekujące", "0", "0", "3"));
+    OUGHT(window->picture().held() && !window->picture().framed());
+
+    scene.press(*tal::Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    SAME(text_at(desk, "/Filmy/Heat (1995)/poster.jpg"), std::string{twa::pictures::tmdb});
+    SAME(text_at(desk, "/Filmy/Heat (1995)/fanart.jpg"), std::string{"fanart"});
+
+    const std::string nfo = text_at(desk, "/Filmy/Heat (1995)/movie.nfo");
+
+    for (const char* part : {"<movie>", "<title>Heat</title>", "<director>Michael Mann</director>", "<genre>Dramat</genre>", "<plot>O Heat.</plot>", R"(type="tmdb">949<)", R"(type="imdb">tt0113277<)"})
+        OUGHT(nfo.find(part) != std::string::npos);
+
+    SAME(shown.screen->journal().records().size(), std::size_t{1});
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(!on_disk(desk, "/Filmy/Heat (1995)"));
+    OUGHT(on_disk(desk, "/Oczekujące/Heat.1995.mkv"));
+
+    std::size_t kept_in_trash = 0;
+
+    for (const tal::fs::Entry& one : tal::wait(desk.loop, desk.memory->list(twa::library_trash(Path{"/Filmy"}))))
+        if (std::string{one.where.name()}.find("furnished-") != std::string::npos) ++kept_in_trash;
+
+    SAME(kept_in_trash, std::size_t{3});
+
+    desk.file("/Oczekujące/Solaris.1972.DVD/movie.nfo", "<?xml version=\"1.0\"?><movie><title>Solaris (własny)</title></movie>");
+    shown.pasted({"Solaris.1972.DVD"}, false);
+    window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    added.clear();
+
+    for (const twa::Furnishing& one : shown.item("Solaris.1972.DVD").adds) added.push_back(one.to.text() + " · " + one.from);
+
+    SAME(added, (std::vector<std::string>{"/Filmy/Solaris (1972)/fanart.jpg · " + twa::said::intake::fanart_from("TMDB"), "/Filmy/Solaris (1972)/movie.nfo · " + twa::said::intake::own_completed()}));
+
+    scene.press(*tal::Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    const std::string own = text_at(desk, "/Filmy/Solaris (1972)/movie.nfo");
+
+    OUGHT(own.find("<title>Solaris (własny)</title>") != std::string::npos && own.find("<director>Andriej Tarkowski</director>") != std::string::npos);
+    SAME(text_at(desk, "/Oczekujące/Solaris.1972.DVD/movie.nfo"), std::string{"<?xml version=\"1.0\"?><movie><title>Solaris (własny)</title></movie>"});
+    SAME(text_at(desk, "/Filmy/Solaris (1972)/poster.jpg"), std::string{"p"});
+
+    desk.file("/Filmy/Alien (1979)/movie.nfo", "<?xml version=\"1.0\"?><movie><title>Obcy</title></movie>");
+    desk.file("/Filmy/Alien (1979)/poster.jpg", "the library's poster");
+    desk.file("/Oczekujące/Alien.1979.1080p.mkv", "a new release");
+    shown.pasted({"Alien.1979.1080p.mkv"}, true);
+    window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    scene.press(answer(Settling::replace));
+    shown.settled();
+
+    added.clear();
+
+    for (const twa::Furnishing& one : shown.item("Alien.1979.1080p.mkv").adds) added.push_back(one.to.text() + " · " + one.from + " · " + one.aside.text());
+
+    SAME(added.back(), "/Filmy/Alien (1979)/movie.nfo · " + twa::said::intake::library_completed() + " · /Filmy/Alien (1979)/movie.nfo");
+    OUGHT(std::none_of(added.begin(), added.end(), [](const std::string& one) { return one.starts_with("/Filmy/Alien (1979)/poster.jpg"); }));
+
+    const std::shared_ptr<twa::Intake> alien = window->intake();
+
+    SAME(alien->added(), added.size());
+
+    alien->toggle(0);
+
+    SAME(alien->added(), std::size_t{0});
+
+    alien->toggle(0);
+    scene.press(answer(Settling::discard));
+    shown.settled();
+
+    OUGHT(shown.item("Alien.1979.1080p.mkv").adds.empty());
+
+    scene.press(answer(Settling::replace));
+    shown.settled();
+
+    SAME(alien->added(), added.size());
+
+    scene.press(*tal::Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    const std::string library = text_at(desk, "/Filmy/Alien (1979)/movie.nfo");
+
+    OUGHT(library.find("<title>Obcy</title>") != std::string::npos && library.find("<director>Ridley Scott</director>") != std::string::npos);
+    SAME(text_at(desk, "/Filmy/Alien (1979)/Alien (1979).mkv"), std::string{"a new release"});
+    SAME(text_at(desk, "/Filmy/Alien (1979)/poster.jpg"), std::string{"the library's poster"});
+
+    desk.file("/Oczekujące/Alien.1979.720p.mkv", "another release");
+    shown.pasted({"Alien.1979.720p.mkv"}, false);
+
+    OUGHT(shown.window() != nullptr && shown.item("Alien.1979.720p.mkv").clash.has_value());
+    SAME(shown.item("Alien.1979.720p.mkv").clash->settling, Settling::both);
+    OUGHT(shown.item("Alien.1979.720p.mkv").adds.empty());
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+
+    shown.screen->options().furnish(twa::Furnish{false, false, false, false});
+    desk.file("/Oczekujące/Heat.1995.mkv", "h");
+    shown.pasted({"Heat.1995.mkv"}, false);
+
+    OUGHT(shown.window() != nullptr && shown.item("Heat.1995.mkv").adds.empty());
+    OUGHT(!scene.where("── " + twa::said::intake::adds() + " ──").has_value());
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+    shown.screen->options().furnish(twa::Furnish{});
+    desk.file("/Oczekujące/Ronin.1998.mkv", "r");
+    shown.pasted({"Ronin.1998.mkv"}, false);
+
+    added.clear();
+
+    for (const twa::Furnishing& one : shown.item("Ronin.1998.mkv").adds) added.push_back(one.to.text());
+
+    SAME(added, (std::vector<std::string>{"/Filmy/Ronin (1998)/movie.nfo"}));
+    OUGHT(!shown.item("Ronin.1998.mkv").unfurnished.empty());
+    OUGHT(scene.where(twa::said::intake::unfurnished("").substr(0, 8)).has_value());
+
+    shown.window()->intake()->pick(0, 0);
+    shown.settled();
+
+    OUGHT(!shown.item("Ronin.1998.mkv").unfurnished.empty());
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+    shown.pasted({"Heat.1995.mkv"}, false);
+
+    OUGHT(shown.window() != nullptr && !shown.item("Heat.1995.mkv").adds.empty());
+    OUGHT(shown.window()->intake()->name(0, "Gorączka (1995)"));
+    shown.settled();
+
+    OUGHT(shown.item("Heat.1995.mkv").adds.empty());
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+    desk.folder("/Oczekujące/Heat.1995.DVD");
+    desk.file("/Oczekujące/Heat.1995.DVD/Heat.1995.mkv", "h");
+    desk.file("/Oczekujące/Heat.1995.DVD/movie.nfo", R"(<?xml version="1.0"?><movie><title>Heat</title><uniqueid type="tmdb">949</uniqueid></movie>)");
+    shown.pasted({"Heat.1995.DVD"}, false);
+
+    OUGHT(shown.window() != nullptr && shown.window()->intake()->name(0, "Gorączka (1995)"));
+    shown.settled();
+
+    added.clear();
+
+    for (const twa::Furnishing& one : shown.item("Heat.1995.DVD").adds) added.push_back(one.to.text());
+
+    SAME(added, (std::vector<std::string>{"/Filmy/Gorączka (1995)/poster.jpg", "/Filmy/Gorączka (1995)/fanart.jpg", "/Filmy/Gorączka (1995)/movie.nfo"}));
+}
+
+// W8d. An album coming into a library of music, its release known by the tags of its tracks, is
+// furnished from MusicBrainz and the Cover Art Archive: its cover, its description (album.nfo, with
+// its numbers and its tracks) and its artist's (artist.nfo, in the artist's folder); a cover of
+// its own is kept, and nothing is fetched for it; switched off, no description is fetched either.
+TRIAL("Arriving: an album furnished with its cover and its descriptions") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+    const auto tagged = [](const std::string& title, const std::string& number) {
+        return twa::trial::mp3({{"TPE2", "Chopin"}, {"TALB", "Nokturny"}, {"TIT2", title}, {"TRCK", number}, {"TDRC", "1996"}, {"TXXX", std::string{"MusicBrainz Album Id\0r-1", 24}}});
+    };
+
+    furnished(desk);
+    desk.folder("/Muzyka");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    desk.folder("/Oczekujące/Chopin - Nokturny");
+    desk.file("/Oczekujące/Chopin - Nokturny/01.mp3", tagged("Nokturn b-moll", "1"));
+    desk.file("/Oczekujące/Chopin - Nokturny/02.mp3", tagged("Nokturn Es-dur", "2"));
+    desk.web->script = {
+        {"/ws/2/release/r-1?", 200,
+         R"({"id": "r-1", "title": "Nokturny", "date": "1996", "artist-credit": [{"name": "Chopin", "artist": {"id": "a-1"}}], "release-group": {"id": "g-1", "first-release-date": "1996"},
+             "label-info": [{"label": {"name": "DG"}}],
+             "media": [{"position": 1, "tracks": [{"position": 1, "title": "Nokturn b-moll", "length": 361000, "recording": {"id": "rec-1"}}, {"position": 2, "title": "Nokturn Es-dur", "recording": {"id": "rec-2"}}]}]})"},
+        {"coverartarchive.org/release/r-1", 200, R"({"images": [{"front": true, "image": "https://c/front.jpg", "thumbnails": {"250": "https://c/front-250.jpg", "1200": "https://c/front-1200.jpg"}}]})"},
+        {"https://c/front-1200.jpg", 200, "cover"}};
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.folder(2).go(Path{"/Muzyka"});
+    shown.settled();
+    shown.pasted({"Chopin - Nokturny"}, false);
+
+    twa::IntakeForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    std::vector<std::string> added;
+
+    for (const twa::Furnishing& one : shown.item("Chopin - Nokturny").adds) added.push_back(one.to.text() + " · " + one.from);
+
+    SAME(added, (std::vector<std::string>{"/Muzyka/Chopin/Nokturny (1996)/cover.jpg · " + twa::said::intake::cover_from(), "/Muzyka/Chopin/Nokturny (1996)/album.nfo · " + twa::said::intake::album_from(),
+                                          "/Muzyka/Chopin/artist.nfo · " + twa::said::intake::artist_from()}));
+
+    scene.press(*tal::Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    SAME(text_at(desk, "/Muzyka/Chopin/Nokturny (1996)/cover.jpg"), std::string{"cover"});
+
+    const std::string album = text_at(desk, "/Muzyka/Chopin/Nokturny (1996)/album.nfo");
+
+    for (const char* part : {"<album>", "<title>Nokturny</title>", "<musicbrainzalbumid>r-1</musicbrainzalbumid>", "<musicbrainzreleasegroupid>g-1</musicbrainzreleasegroupid>",
+                             "<musicBrainzArtistID>a-1</musicBrainzArtistID>", "<label>DG</label>", "<year>1996</year>", "<position>1</position>", "<title>Nokturn b-moll</title>", "<duration>6:01</duration>"})
+        OUGHT(album.find(part) != std::string::npos);
+
+    const std::string artist = text_at(desk, "/Muzyka/Chopin/artist.nfo");
+
+    OUGHT(artist.find("<name>Chopin</name>") != std::string::npos && artist.find("<musicBrainzArtistID>a-1</musicBrainzArtistID>") != std::string::npos);
+
+    desk.web->script.push_back({"/ws/2/release/r-2?", 200,
+                                R"({"id": "r-2", "title": "Ballady", "date": "1997", "artist-credit": [{"name": "Chopin", "artist": {"id": "a-1"}}], "release-group": {"id": "g-2"},
+                                    "media": [{"position": 1, "tracks": [{"position": 1, "title": "Ballada g-moll", "recording": {"id": "rec-3"}}]}]})"});
+    desk.web->script.push_back({"coverartarchive.org/release/r-2", 200, R"({"images": [{"front": true, "image": "https://c/ballady.jpg", "thumbnails": {}}]})"});
+    desk.web->script.push_back({"https://c/ballady.jpg", 200, "cover"});
+    desk.folder("/Oczekujące/Chopin - Ballady");
+    desk.file("/Oczekujące/Chopin - Ballady/01.mp3",
+              twa::trial::mp3({{"TPE2", "Chopin"}, {"TALB", "Ballady"}, {"TIT2", "Ballada g-moll"}, {"TRCK", "1"}, {"TDRC", "1997"}, {"TXXX", std::string{"MusicBrainz Album Id\0r-2", 24}}}));
+    desk.file("/Oczekujące/Chopin - Ballady/folder.jpg", "own");
+    shown.screen->options().furnish(twa::Furnish{true, true, true, false});
+    shown.pasted({"Chopin - Ballady"}, false);
+
+    OUGHT(shown.window() != nullptr);
+
+    if (shown.window() == nullptr) return;
+
+    UNTIL(desk.loop, !shown.window()->intake()->recognizing());
+
+    OUGHT(shown.item("Chopin - Ballady").adds.empty());
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+    shown.screen->options().furnish(twa::Furnish{});
+    shown.pasted({"Chopin - Ballady"}, false);
+
+    OUGHT(shown.window() != nullptr);
+
+    if (shown.window() == nullptr) return;
+
+    UNTIL(desk.loop, !shown.window()->intake()->recognizing());
+
+    added.clear();
+
+    for (const twa::Furnishing& one : shown.item("Chopin - Ballady").adds) added.push_back(one.to.text());
+
+    SAME(added, (std::vector<std::string>{"/Muzyka/Chopin/Ballady (1997)/album.nfo"}));
 }

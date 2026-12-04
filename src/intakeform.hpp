@@ -45,6 +45,8 @@ public:
 
     [[nodiscard]] const std::string& heading() const { return heading_; }
 
+    [[nodiscard]] const HeadPicture& picture() const { return *picture_; }
+
     [[nodiscard]] const std::vector<std::string>& detail() const { return detail_; }
 
     [[nodiscard]] std::string summary() const { return *summary_->text; }
@@ -66,6 +68,8 @@ private:
     void shown();
 
     void detailed();
+
+    void added(const Intake::Item& one);
 
     void stepped(std::size_t row);
 

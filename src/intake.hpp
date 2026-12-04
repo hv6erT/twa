@@ -2,11 +2,14 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "tal/bytes.hpp"
 #include "tal/clock.hpp"
 #include "tal/event.hpp"
 #include "tal/fs.hpp"
@@ -16,8 +19,10 @@
 
 #include "incoming.hpp"
 #include "library.hpp"
+#include "inquiry.hpp"
 #include "operations.hpp"
 #include "shelving.hpp"
+#include "sources.hpp"
 #include "vetting.hpp"
 
 namespace twa {
@@ -66,13 +71,15 @@ public:
         std::optional<Release> release{};
         std::vector<Sifted> files{};
         std::optional<std::size_t> picked{};
+        std::vector<Furnishing> adds{};
+        std::string unfurnished{};
         bool examined = false;
         bool touched = false;
         std::uint64_t turn = 0;
     };
 
-    Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, tal::Path from, std::vector<tal::fs::Entry> entries, Vetting rules,
-           std::shared_ptr<Recognition> recognition, tal::Port<tal::Clock> clock = {});
+    Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, tal::Path from, std::vector<tal::fs::Entry> entries, Vetting rules, Furnish furnish,
+           std::shared_ptr<Recognition> recognition, std::vector<std::shared_ptr<Source>> music = {}, tal::Port<tal::Clock> clock = {});
 
     Intake(const Intake&) = delete;
     Intake& operator=(const Intake&) = delete;
@@ -101,6 +108,8 @@ public:
 
     [[nodiscard]] std::size_t blocked() const;
 
+    [[nodiscard]] std::size_t added() const;
+
     [[nodiscard]] std::vector<std::size_t> offered(std::size_t item) const;
 
     void toggle(std::size_t item);
@@ -127,6 +136,18 @@ private:
 
     [[nodiscard]] tal::Task<void> examined(std::size_t item, std::uint64_t turn, bool clashing);
 
+    [[nodiscard]] tal::Task<void> furnished(std::size_t item, std::uint64_t turn);
+
+    enum class Picturing { posters, backdrops, covers };
+
+    [[nodiscard]] tal::Task<std::vector<Poster>> pictures(std::shared_ptr<Inquiry> inquiry, Picturing what, twa::Form form, std::vector<Identity> known, std::string& why);
+
+    [[nodiscard]] tal::Task<std::optional<tal::Bytes>> drawn(std::vector<Poster> found, std::string& why);
+
+    [[nodiscard]] tal::Task<std::vector<Furnishing>> film_adds(Item one, std::string& why);
+
+    [[nodiscard]] tal::Task<std::vector<Furnishing>> album_adds(Item one, std::string& why);
+
     [[nodiscard]] tal::Task<void> shelved(std::vector<Arrival> arrivals, std::size_t many);
 
     [[nodiscard]] bool current(std::size_t item, std::uint64_t turn) const;
@@ -139,7 +160,14 @@ private:
     Operation::Kind kind_;
     tal::Path from_;
     Vetting rules_;
+    Furnish furnish_;
     std::shared_ptr<Recognition> recognition_;
+    std::vector<std::shared_ptr<Source>> music_;
+    std::shared_ptr<Inquiry> music_inquiry_;
+    std::map<std::string, std::pair<std::vector<Poster>, std::string>> pictured_;
+    std::map<std::string, std::pair<std::optional<tal::Bytes>, std::string>> drawn_;
+    std::map<std::string, std::pair<std::optional<Details>, std::string>> described_;
+    std::map<std::string, std::pair<std::optional<AlbumRelease>, std::string>> released_;
     tal::Port<tal::Clock> clock_;
     std::vector<Item> items_;
     std::size_t examining_ = 0;

@@ -32,12 +32,14 @@ const tal::xml::Node* root_named(const tal::xml::Document& document, std::string
 
 }
 
-// The name of the root element of a description of `kind`, as Kodi writes it.
+// The name of the root element of a description of `kind`, as Kodi writes it (of music too).
 std::string_view nfo_root(NfoKind kind) {
     switch (kind) {
         case NfoKind::movie: return "movie";
         case NfoKind::tvshow: return "tvshow";
         case NfoKind::episode: return "episodedetails";
+        case NfoKind::album: return "album";
+        case NfoKind::artist: return "artist";
     }
 
     return "movie";
@@ -109,8 +111,8 @@ Nfo::Nfo(NfoKind kind) : kind_(kind) {
     document_.nodes.push_back(std::move(root));
 }
 
-// The description of Kodi in `text` (a film, a series or an episode), every node of it kept as it
-// is; none for text that is no such description, as the descriptions of releases are (plain text
+// The description of Kodi in `text` (a film, a series, an episode, an album or an artist), every
+// node of it kept as it is; none for text that is no such description, as the descriptions of releases are (plain text
 // with the address of a page).
 std::optional<Nfo> Nfo::read(std::string_view text) {
     tal::xml::Document document;
@@ -121,7 +123,7 @@ std::optional<Nfo> Nfo::read(std::string_view text) {
         return std::nullopt;
     }
 
-    for (const NfoKind kind : {NfoKind::movie, NfoKind::tvshow, NfoKind::episode})
+    for (const NfoKind kind : {NfoKind::movie, NfoKind::tvshow, NfoKind::episode, NfoKind::album, NfoKind::artist})
         if (root_named(document, nfo_root(kind)) != nullptr) {
             Nfo made{kind};
 
@@ -198,6 +200,26 @@ void Nfo::set(std::string_view tag, const std::vector<std::string>& values) {
     all.insert(all.begin() + std::min<std::ptrdiff_t>(at, static_cast<std::ptrdiff_t>(all.size())), made.begin(), made.end());
 }
 
+// Adds at the end of the root an element `tag` holding an element for each of `fields` (its name
+// and its text), in order; those of no text left out ("<track><position>1</position>…</track>").
+void Nfo::add(std::string_view tag, const std::vector<std::pair<std::string, std::string>>& fields) {
+    tal::xml::Node made;
+
+    made.name = std::string{tag};
+
+    for (const auto& [name, value] : fields) {
+        if (value.empty()) continue;
+
+        tal::xml::Node one;
+
+        one.name = name;
+        tal::xml::text(one, value);
+        made.children.push_back(std::move(one));
+    }
+
+    top().children.push_back(std::move(made));
+}
+
 // The numbers of the film at the sources that the description gives: <uniqueid type="…">, and
 // <tmdbid>, <imdbid> or an <id> of IMDb; each once, of TMDB before IMDb (`identities_of`).
 std::vector<Identity> Nfo::identities() const { return identities_of(written()); }
@@ -240,5 +262,49 @@ tal::xml::Node& Nfo::top() {
 
 // The root element, or none.
 const tal::xml::Node* Nfo::top_or_none() const { return root_named(document_, nfo_root(kind_)); }
+
+// The description of the album of the release `one` as Kodi and Jellyfin read it (album.nfo): its
+// title, its numbers at MusicBrainz (of the release and of its group), its artist with the number,
+// its label, its date and year (the first year of the group where known), and each track with its
+// disc, place, title and length.
+Nfo album_nfo(const AlbumRelease& one) {
+    Nfo made{NfoKind::album};
+    const std::optional<int> year = one.first_year ? one.first_year : one.year;
+
+    made.set("title", one.title);
+    made.set("musicbrainzalbumid", one.id);
+    made.set("musicbrainzreleasegroupid", one.group_id);
+    made.set("artistdesc", one.artist);
+    made.add("albumArtistCredits", {{"artist", one.artist}, {"musicBrainzArtistID", one.artist_id}});
+    made.set("label", one.label);
+    made.set("releasedate", one.date);
+    made.set("year", year ? std::to_string(*year) : std::string{});
+
+    for (const Released& track : one.tracks) {
+        std::string length;
+
+        if (track.length) {
+            const long long seconds = track.length->count();
+            const long long rest = seconds % 60;
+
+            length = std::to_string(seconds / 60) + ":" + (rest < 10 ? "0" : "") + std::to_string(rest);
+        }
+
+        made.add("track", {{"disc", std::to_string(track.disc)}, {"position", std::to_string(track.number)}, {"title", track.title}, {"duration", length}, {"musicbrainztrackid", track.recording_id}});
+    }
+
+    return made;
+}
+
+// The description of the artist `name`, of the number `id` at MusicBrainz, as Kodi and Jellyfin
+// read it (artist.nfo).
+Nfo artist_nfo(const std::string& name, const std::string& id) {
+    Nfo made{NfoKind::artist};
+
+    made.set("name", name);
+    made.set("musicBrainzArtistID", id);
+
+    return made;
+}
 
 }

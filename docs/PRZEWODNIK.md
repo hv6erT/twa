@@ -160,8 +160,13 @@ polski dźwięk i napisy), rozstrzygane klawiszami Z zastąp, O zostaw obie, K d
 oraz każdy plik z tym, co mówi o nim sito bibliotek (F9, Biblioteka, Sito): wchodzi to, co ma
 rozszerzenie z listy; śmieci (opisy, skróty do stron, próbki, sumy kontrolne, archiwa, obcy .nfo,
 obrazek bez nazwy okładki, nieznane rozszerzenie) i programy, blokowane po zawartości bez względu na
-rozszerzenie, zostają tam, gdzie były. „Wrzuć N” (Ctrl+Enter) zamyka okno, resztę robi kolejka, a
-pasek na dole mówi, jak poszło; Esc niczego nie zmienia.
+rozszerzenie, zostają tam, gdzie były. Sekcja „Dopisze” mówi, czym pozycja zostanie uzupełniona:
+plakat i tło z TMDB oraz movie.nfo albo tvshow.nfo dla filmu i serialu, okładka z Cover Art Archive
+oraz album.nfo i artist.nfo z MusicBrainz dla albumu (przełączniki „Dopisuje przy wrzucaniu” w tej
+samej grupie Sito). Własna okładka pozycji ma pierwszeństwo, a jej własny opis jest tylko
+uzupełniany. „Wrzuć N” (Ctrl+Enter) zamyka okno, resztę robi kolejka, a pasek na dole mówi, jak
+poszło; Ctrl+Z cofa wrzucenie razem z dopisanymi plikami (trafiają do kosza biblioteki). Esc niczego
+nie zmienia. Film, album i utwór bez obrazka mają w głowie karty pustą ramkę „brak okładki”.
 
 | Klawisze | Co |
 |---|---|

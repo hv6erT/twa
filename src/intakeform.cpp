@@ -95,6 +95,10 @@ std::string share_said(const Consulted& said, std::size_t which) {
 // How wide the names of files go in the detail, at most.
 constexpr int most_named = 28;
 
+// How many files the detail lists, at most; and how high the picture of its head goes.
+constexpr std::size_t most_files = 8;
+constexpr int head_high = 8;
+
 // The endings of pictures shown as an item's own.
 constexpr std::array<std::string_view, 4> picture_endings{"jpg", "jpeg", "png", "webp"};
 
@@ -201,6 +205,21 @@ std::string standing_of(const Intake::Item& one, Bound bound, const tal::Path& r
     if (bound == Bound::deciding) return said::intake::deciding_said() + " · " + going;
 
     return (one.manual ? "✎ " : "") + going;
+}
+
+// The picture that the head keeps room for the item `one` of a library holding `holding`: a poster
+// for a film, a square cover for an album or a track (also of the other library's kind); none for
+// what is neither.
+Cover cover_of(const Intake::Item& one, Holding holding) {
+    switch (one.kept) {
+        case Kept::none: return holding == Holding::films ? Cover::poster : Cover::square;
+        case Kept::kind: return holding == Holding::films ? Cover::square : Cover::poster;
+        case Kept::blocked:
+        case Kept::junk:
+        case Kept::loose: break;
+    }
+
+    return Cover::none;
 }
 
 // The settlings offered to the item `one` that meets what is there: replace, keep both (of a
@@ -324,6 +343,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
     tal::Row& head = detail_column_->children().add<tal::Row>(1);
 
     picture_ = &head.children().add<HeadPicture>();
+    picture_->tallest = head_high;
 
     tal::Column& words = head.children().add<tal::Column>();
 
@@ -472,7 +492,7 @@ void IntakeForm::shown() {
 
             made.push_back({tal::Entry{one.kept != Kept::none ? " " : one.chosen ? "■" : "□", {}, {}, tal::Elide::none, false},
                             tal::Entry{bound_sign(one, group), sign_part, {}, tal::Elide::none, false},
-                            tal::Entry{named_as, one.chosen ? std::string{} : "off", {}, tal::Elide::end, false}});
+                            tal::Entry{named_as, {}, one.chosen ? std::vector<tal::Mark>{} : std::vector<tal::Mark>{tal::Mark{0, named_as.size(), "off", {}}}, tal::Elide::end, false}});
             items.push_back(at);
         }
     }
@@ -485,7 +505,7 @@ void IntakeForm::shown() {
 
     from_->text = intake.kind() == Operation::Kind::move ? said::intake::from_moving(intake.from().text()) : said::intake::from_copying(intake.from().text());
     busy_->text = intake.recognizing() ? said::incoming::recognizing() : std::string{};
-    summary_->text = said::intake::summary(std::to_string(intake.chosen()), from, std::to_string(intake.junk()), std::to_string(intake.blocked()));
+    summary_->text = said::intake::summary(std::to_string(intake.chosen()), from, std::to_string(intake.junk()), std::to_string(intake.blocked()), std::to_string(intake.added()));
     go_->text(said::intake::go(std::to_string(intake.chosen())));
     go_->enable(!intake.recognizing() && intake.chosen() > 0);
     detailed();
@@ -558,6 +578,7 @@ void IntakeForm::detailed() {
         chips_->set({});
         standing_->text = std::string{};
         picture_->clear();
+        picture_->vacant = Cover::none;
         picture_key_.clear();
 
         return;
@@ -570,6 +591,7 @@ void IntakeForm::detailed() {
     chips_->set(chips_of(*one, intake.library().holding));
     standing_->text = standing_of(*one, bound, intake.root(), intake.library().holding, from);
     pictured(*one);
+    picture_->vacant = cover_of(*one, intake.library().holding);
 
     if (one->kept == Kept::none && one->found.consulted && (one->undecided || one->picked)) {
         const std::vector<std::size_t> order = intake.offered(*at);
@@ -692,7 +714,9 @@ void IntakeForm::detailed() {
         const std::string start = "– " + one->name + (one->foldered ? "/" : "") + "  ";
         const std::string where = said::intake::belongs(from, other_library(intake.library().holding));
 
-        line(*sections_, start + where).marks = std::vector<tal::Mark>{tal::Mark{0, std::string{"–"}.size(), "junk", {}}, tal::Mark{start.size(), start.size() + where.size(), "why", {}}};
+        const std::size_t sign = std::string{"– "}.size();
+
+        line(*sections_, start + where).marks = std::vector<tal::Mark>{tal::Mark{0, sign - 1, "junk", {}}, tal::Mark{sign, start.size() - 2, "junkname", {}}, tal::Mark{start.size(), start.size() + where.size(), "why", {}}};
 
         return;
     }
@@ -710,7 +734,15 @@ void IntakeForm::detailed() {
 
     widest = std::min(widest, most_named);
 
+    std::size_t listed = 0;
+
     for (const Sifted& file : one->files) {
+        if (listed++ == most_files) {
+            line(*sections_, said::intake::more_files(std::to_string(one->files.size() - most_files)), "hint");
+
+            break;
+        }
+
         std::string sign;
         std::string where;
         std::string part;
@@ -754,17 +786,40 @@ void IntakeForm::detailed() {
 
         std::vector<tal::Mark> marks{tal::Mark{0, sign.size(), part, {}}};
 
-        if (part == "junk") marks.push_back(tal::Mark{sign.size() + 1, start.size(), "junk", {}});
+        if (part == "junk") marks.push_back(tal::Mark{sign.size() + 1, sign.size() + 1 + fitted(file.place, widest).size(), "junkname", {}});
 
         if (part != "keep") marks.push_back(tal::Mark{start.size(), start.size() + where.size(), "why", {}});
 
         made.marks = std::move(marks);
     }
+
+    added(*one);
+}
+
+// The section of what the item `one` is furnished with (`Intake::Item::adds`): each file, where it
+// goes and where it comes from; while it is being fetched, that it is; what could not be had.
+void IntakeForm::added(const Intake::Item& one) {
+    if (one.kept != Kept::none || (one.adds.empty() && one.unfurnished.empty() && !intake_->recognizing())) return;
+
+    section(said::intake::adds());
+
+    int widest = 0;
+
+    for (const Furnishing& add : one.adds) widest = std::max(widest, tal::text::width(std::string{add.to.name()}));
+
+    for (const Furnishing& add : one.adds) {
+        const std::string start = "+ " + padded(std::string{add.to.name()}, widest) + "  ";
+
+        line(*sections_, start + add.from).marks = std::vector<tal::Mark>{tal::Mark{0, 1, "add", {}}, tal::Mark{start.size(), start.size() + add.from.size(), "why", {}}};
+    }
+
+    if (!one.unfurnished.empty()) line(*sections_, said::intake::unfurnished(one.unfurnished), "hint");
+    else if (one.adds.empty()) line(*sections_, said::intake::furnishing(), "hint");
 }
 
 // The picture of the item `one` beside its head: its own artwork (a picture of its files that
-// goes in), else the thumbnail of the candidate it is named by; none without either. Each fetched
-// once (`picture_fetched`).
+// goes in), else the poster or cover it is furnished with, else the thumbnail of the candidate it
+// is named by; none without any. Each fetched once (`picture_fetched`).
 void IntakeForm::pictured(const Intake::Item& one) {
     std::string key;
     bool disk = false;
@@ -778,6 +833,16 @@ void IntakeForm::pictured(const Intake::Item& one) {
 
             break;
         }
+    }
+
+    for (const Furnishing& add : one.adds) {
+        const std::string name = tal::text::lowered(add.to.name());
+
+        if (!key.empty() || (name != "poster.jpg" && name != "cover.jpg")) continue;
+
+        key = "add:" + add.to.text();
+
+        if (!pictures_.contains(key)) pictures_.emplace(key, add.content);
     }
 
     if (key.empty() && one.kept == Kept::none && one.found.consulted) {

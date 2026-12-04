@@ -161,8 +161,14 @@ keep both, K to the trash, P skip (in English R, B, T, S); and every file with w
 libraries (F9, Library, Sieve) says of it: what goes in by its ending, junk (notes, links, samples,
 checksums, archives, the release's own .nfo, a picture not named as artwork, an ending unknown) and
 programs, blocked by what they hold whatever their ending. Junk and programs stay where they were.
-"Carry in N" (Ctrl+Enter) closes the window, the queue does the rest and the foot of the screen says
-how it went; Esc changes nothing.
+"Adds" says what the item is furnished with: the poster and background from TMDB and movie.nfo or
+tvshow.nfo for a film and a series, the cover from the Cover Art Archive and album.nfo and
+artist.nfo from MusicBrainz for an album (the switches "Furnishes what comes in with" in the same
+Sieve group). An item's own cover comes first, and its own description is only completed. "Carry in
+N" (Ctrl+Enter) closes the window, the queue does the rest and the foot of the screen says how it
+went; Ctrl+Z takes the carrying in back with the files added (they go to the library's trash). Esc
+changes nothing. A film, an album and a track without a picture have an empty frame, "no cover", in
+the head of their card.
 
 | Keys | What |
 |---|---|

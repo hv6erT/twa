@@ -21,6 +21,7 @@
 #include "chips.hpp"
 #include "following.hpp"
 #include "inquiry.hpp"
+#include "itemforms.hpp"
 #include "library.hpp"
 #include "music.hpp"
 #include "shelving.hpp"
@@ -178,7 +179,7 @@ public:
 
     [[nodiscard]] std::vector<std::string> lines() const;
 
-    [[nodiscard]] const tal::Image& picture() const { return *picture_; }
+    [[nodiscard]] const HeadPicture& picture() const { return *picture_; }
 
     [[nodiscard]] const tal::Label& title() const { return *title_; }
 
@@ -202,7 +203,7 @@ private:
 
     std::shared_ptr<Lines> lines_;
     Sheet* sheet_ = nullptr;
-    tal::Image* picture_ = nullptr;
+    HeadPicture* picture_ = nullptr;
     tal::Label* title_ = nullptr;
     tal::Label* year_ = nullptr;
     ChipFlow* chips_ = nullptr;

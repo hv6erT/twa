@@ -851,6 +851,14 @@
       "blocked": "Never go in (blocked)",
       "grounds": "A program is blocked by what it holds, whatever its ending; an .nfo goes in only as a description in XML; an archive stays, to be unpacked first; a picture goes in when named as artwork (poster, fanart, cover…)."
     },
+    "furnish": {
+      "heading": "Furnishes what comes in with",
+      "artwork": "the poster and background of a film (TMDB)",
+      "descriptions": "the description of a film and a series: movie.nfo, tvshow.nfo",
+      "covers": "the cover of an album, 1200 px (Cover Art Archive)",
+      "music": "the description of music: album.nfo, artist.nfo (MusicBrainz)",
+      "hint": "Space turns one on or off."
+    },
     "network": "Network",
     "network_asks": "The name and the password of a share are asked by",
     "network_twa": "twa's window",
@@ -1187,7 +1195,7 @@
     "from_copying": "from {} · copies",
     "go": "Carry in {}",
     "keys": "↑↓ item · Space turns in or out · a digit picks a candidate · R/B/T/S clash · Enter title by hand · Ctrl+Enter carries in · Esc closes",
-    "summary": "going in {} · junk stays in {}: {} · blocked: {}",
+    "summary": "going in {} · junk stays in {}: {} · blocked: {} · added: {}",
     "coming": "Coming in",
     "clashing": "Already there",
     "deciding": "To be decided",
@@ -1232,7 +1240,20 @@
     "running": "Carrying in {}… ({})",
     "done": "Carried in {} · Ctrl+Z takes it back",
     "stopped": "Carrying in stopped: {}",
-    "letters": "rbts"
+    "letters": "rbts",
+    "adds": "Adds",
+    "furnishing": "fetching covers and descriptions…",
+    "unfurnished": "adds nothing: {}",
+    "poster_from": "a poster from {}",
+    "fanart_from": "a background from {}",
+    "nfo_from": "a description from {}",
+    "own_completed": "its own description, completed",
+    "library_completed": "the library's description, completed",
+    "cover_from": "a cover from the Cover Art Archive",
+    "album_from": "a description of the album from MusicBrainz",
+    "artist_from": "a description of the artist from MusicBrainz",
+    "album_unknown": "MusicBrainz knows this album not for certain",
+    "more_files": "… and {} more"
   },
   "item": {
     "file": "File",
@@ -1293,7 +1314,8 @@
     "fill_none": "The sources know no details of this item.",
     "fill_same": "The description agrees with the source already.",
     "fill_row": "{}: {} → {}",
-    "fill_keep": "Write NFO"
+    "fill_keep": "Write NFO",
+    "no_cover": "no cover"
   },
   "sources": {
     "heading": "Sources",

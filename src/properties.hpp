@@ -34,6 +34,7 @@
 #include "following.hpp"
 #include "info.hpp"
 #include "inquiry.hpp"
+#include "itemforms.hpp"
 #include "sheet.hpp"
 #include "sieve.hpp"
 #include "view.hpp"
@@ -477,7 +478,7 @@ private:
     Sheet* table_ = nullptr;
     Fitted* sections_ = nullptr;
     Fitted* actions_ = nullptr;
-    tal::Image* poster_ = nullptr;
+    HeadPicture* poster_ = nullptr;
     tal::Label* title_ = nullptr;
     tal::Label* line_ = nullptr;
     ChipFlow* chips_ = nullptr;

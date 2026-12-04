@@ -4,13 +4,20 @@
 #include <set>
 #include <utility>
 
+#include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "albums.hpp"
 #include "evidence.hpp"
+#include "info.hpp"
 #include "item.hpp"
+#include "music.hpp"
+#include "nfo.hpp"
+#include "options.hpp"
 #include "said.hpp"
 #include "searching.hpp"
 #include "tidying.hpp"
+#include "web.hpp"
 
 // What comes into a library, as one window weighs it before anything moves: each entry recognized
 // (the recognition of the library), compared with what is there already, judged file by file by
@@ -28,20 +35,22 @@ bool recognizable_in(const tal::fs::Entry& one, Holding holding) { return folder
 }
 
 // The entries `entries` copied or moved (`kind`) from the folder `from` into the library at `root`
-// of `files` (holding as `library` says), weighed for the sieve `rules` as `recognition`, started
-// on them, recognizes them: an item for each, but for the files that go with a film among them by
+// of `files` (holding as `library` says), weighed for the sieve `rules` and furnished as `furnish`
+// says (of music, from the sources `music`), as `recognition`, started on them, recognizes them: an item for each, but for the files that go with a film among them by
 // their names (its subtitles, its poster), which go in with it. What the library does not
 // recognize is looked over at once (`looked_over`); the rest as the recognition settles it
 // (`arrived`). `clock` gives the year.
-Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, tal::Path from, std::vector<tal::fs::Entry> entries, Vetting rules,
-               std::shared_ptr<Recognition> recognition, tal::Port<tal::Clock> clock)
+Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, tal::Path from, std::vector<tal::fs::Entry> entries, Vetting rules, Furnish furnish,
+               std::shared_ptr<Recognition> recognition, std::vector<std::shared_ptr<Source>> music, tal::Port<tal::Clock> clock)
     : files_(std::move(files)),
       root_(std::move(root)),
       library_(library),
       kind_(kind),
       from_(std::move(from)),
       rules_(std::move(rules)),
+      furnish_(furnish),
       recognition_(std::move(recognition)),
+      music_(std::move(music)),
       clock_(std::move(clock)) {
     std::set<std::string> going_with;
 
@@ -108,6 +117,16 @@ std::size_t Intake::blocked() const {
     std::size_t made = 0;
 
     for (const Item& one : items_) made += static_cast<std::size_t>(std::count_if(one.files.begin(), one.files.end(), [](const Sifted& file) { return file.said.lot == Lot::blocked; }));
+
+    return made;
+}
+
+// How many files are added to the items that go in (`Item::adds`).
+std::size_t Intake::added() const {
+    std::size_t made = 0;
+
+    for (const Item& one : items_)
+        if (one.chosen) made += one.adds.size();
 
     return made;
 }
@@ -211,7 +230,7 @@ void Intake::run() {
     std::vector<Arrival> arrivals;
 
     for (const Item& one : items_)
-        if (one.chosen) arrivals.push_back(Arrival{one.entry, one.known, one.clash});
+        if (one.chosen) arrivals.push_back(Arrival{one.entry, one.known, one.clash, one.adds});
 
     running_ = true;
     works_.run(shelved(std::move(arrivals), chosen()));
@@ -412,16 +431,413 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
     } catch (const tal::Trouble&) {
     }
 
-    --examining_;
-
     if (current(item, turn)) {
         Item& one = items_[item];
 
         one.release = std::move(release);
         one.files = std::move(sifted);
+        changed();
+        co_await furnished(item, turn);
     }
 
+    --examining_;
     changed();
+}
+
+// What the item `item` is furnished with, as it stands after its weighing `turn` (`film_adds`,
+// `album_adds`): nothing for one that does not go anywhere yet or meets what is there and is
+// skipped or thrown away, and nothing kept when it was weighed anew meanwhile.
+tal::Task<void> Intake::furnished(std::size_t item, std::uint64_t turn) {
+    const Item before = items_[item];
+    std::vector<Furnishing> made;
+    std::string why;
+
+    const bool left = before.clash && (before.clash->settling == Settling::skip || before.clash->settling == Settling::discard);
+
+    if (before.kept == Kept::none && before.known.standing == Standing::moving && !before.known.target.empty() && !left) {
+        if (library_.holding == Holding::films) made = co_await film_adds(before, why);
+        else made = co_await album_adds(before, why);
+    }
+
+    if (!current(item, turn)) co_return;
+
+    items_[item].adds = std::move(made);
+    items_[item].unfurnished = std::move(why);
+}
+
+namespace {
+
+// Whether `one` of the files of an item goes in as a picture named `word` ("poster", "fanart",
+// "cover"): alone, after "-", or one of its other names.
+bool goes_as(const Sifted& one, std::initializer_list<std::string_view> words) {
+    if (one.to.empty() || one.said.lot != Lot::kept) return false;
+
+    const std::string stem = tal::text::lowered(one.to.stem());
+    const std::size_t dash = stem.rfind('-');
+    const std::string word = dash == std::string::npos ? stem : stem.substr(dash + 1);
+
+    return std::any_of(words.begin(), words.end(), [&word](std::string_view wanted) { return word == wanted; });
+}
+
+// Whether `where` is on `files`.
+tal::Task<bool> standing(tal::Port<tal::fs::Files> files, tal::Path where) {
+    try {
+        (void)co_await files->look(where);
+    } catch (const tal::Trouble&) {
+        co_return false;
+    }
+
+    co_return true;
+}
+
+// The description at `where` on `files`, or none when there is none or it is none of Kodi.
+tal::Task<std::optional<Nfo>> read_nfo(tal::Port<tal::fs::Files> files, tal::Path where) {
+    std::string text;
+
+    try {
+        text = tal::text::of(co_await files->read(where));
+    } catch (const tal::Trouble&) {
+        co_return std::nullopt;
+    }
+
+    co_return Nfo::read(text);
+}
+
+// `nfo` with the fields of `kind` its source says (`details`) where it has none, and the numbers of
+// the film at the sources; whether anything was added.
+bool completed(Nfo& nfo, NfoKind kind, const Details& details, const std::vector<Identity>& numbers) {
+    const std::string before = nfo.written();
+
+    for (const Field one : nfo_fields(kind)) {
+        if (!nfo_value(nfo, one).empty()) continue;
+
+        const std::string value = detail_of(details, one);
+
+        if (value.empty()) continue;
+
+        if (one == Field::nfo_director || one == Field::nfo_genre) nfo.set(nfo_tag(one), listed(value));
+        else nfo.set(nfo_tag(one), value);
+    }
+
+    const std::vector<Identity> held = nfo.identities();
+
+    for (const Identity& number : numbers)
+        if (std::none_of(held.begin(), held.end(), [&number](const Identity& one) { return one.kind == number.kind; })) nfo.identity(number);
+
+    return nfo.written() != before;
+}
+
+}
+
+// The pictures `what` (posters, backgrounds or covers) of what the numbers `known` name (a film or
+// a series, `form`), asked of `inquiry` once for the window: what was said the first time, its
+// trouble in `why` too.
+tal::Task<std::vector<Poster>> Intake::pictures(std::shared_ptr<Inquiry> inquiry, Picturing what, twa::Form form, std::vector<Identity> known, std::string& why) {
+    std::string key = std::to_string(static_cast<int>(what));
+
+    for (const Identity& one : known) key += "|" + one.kind + ":" + one.id;
+
+    if (const auto held = pictured_.find(key); held != pictured_.end()) {
+        if (!held->second.second.empty()) why = held->second.second;
+
+        co_return held->second.first;
+    }
+
+    std::vector<Poster> made;
+    std::string failed;
+
+    try {
+        switch (what) {
+            case Picturing::posters: made = co_await inquiry->posters(form, known); break;
+            case Picturing::backdrops: made = co_await inquiry->backdrops(form, known); break;
+            case Picturing::covers: made = co_await inquiry->covers(known); break;
+        }
+    } catch (const tal::Trouble& trouble) {
+        failed = trouble.what();
+    }
+
+    pictured_[key] = {made, failed};
+
+    if (!failed.empty()) why = failed;
+
+    co_return made;
+}
+
+// The picture at the first of `found` (its large size), fetched once for the window; none when
+// there is none or it cannot be fetched (`why` says so).
+tal::Task<std::optional<tal::Bytes>> Intake::drawn(std::vector<Poster> found, std::string& why) {
+    if (found.empty()) co_return std::nullopt;
+
+    const std::string address = found.front().large;
+
+    if (const auto held = drawn_.find(address); held != drawn_.end()) {
+        if (!held->second.second.empty()) why = held->second.second;
+
+        co_return held->second.first;
+    }
+
+    std::optional<tal::Bytes> made;
+    std::string failed;
+
+    try {
+        made = co_await picture_from(tal::Port<Web>{}, address);
+    } catch (const tal::Trouble& trouble) {
+        failed = trouble.what();
+    }
+
+    drawn_[address] = {made, failed};
+
+    if (!failed.empty()) why = failed;
+
+    co_return made;
+}
+
+// What a film or a series `one` coming in is furnished with, from the source that named it, in
+// the folder where it goes: its poster and background (`Furnish::artwork`), unless it brings its
+// own or the folder has them; its description (`Furnish::descriptions`): a new one, or its own
+// completed in place of it, or, when it replaces the one there, the one of the library completed
+// (put into the trash first when it stays where the film goes); nothing when the folder has one
+// and both stay. The source is the one that named it (not when it was named by hand since: the
+// source named another film), else the number its own description gives (of TMDB or IMDb); nothing
+// for an item no source named. What cannot be fetched is left out, `why` saying so.
+tal::Task<std::vector<Furnishing>> Intake::film_adds(Item one, std::string& why) {
+    std::vector<Furnishing> made;
+    const std::shared_ptr<Inquiry> inquiry = recognition_ != nullptr ? recognition_->inquiry() : nullptr;
+
+    if (inquiry == nullptr || (!furnish_.artwork && !furnish_.descriptions)) co_return made;
+
+    std::optional<Identity> named;
+    const Candidate* best = one.known.consulted ? one.known.consulted->best() : nullptr;
+
+    if (best != nullptr && !one.manual && one.known.consulted->judged.verdict != Verdict::none) named = Identity{best->source, best->id};
+
+    for (const Identity& own : one.known.known)
+        if (!named && (own.kind == "tmdb" || own.kind == "imdb")) named = own;
+
+    if (!named) co_return made;
+
+    const Identity number = *named;
+    const std::vector<Identity> asked{number};
+    const twa::Form form = one.known.form();
+    const bool series = form == twa::Form::series;
+    const tal::Path folder = root_ / one.known.target.substr(0, one.known.target.find('/'));
+    const std::string source = source_named(number.kind);
+    const bool both = one.clash && one.clash->settling == Settling::both;
+
+    if (furnish_.artwork) {
+        const bool own_poster = std::any_of(one.files.begin(), one.files.end(), [](const Sifted& file) { return goes_as(file, {"poster", "folder", "cover"}); });
+        const bool own_fanart = std::any_of(one.files.begin(), one.files.end(), [](const Sifted& file) { return goes_as(file, {"fanart", "backdrop", "background", "landscape"}); });
+        const bool poster_there = co_await standing(files_, folder / "poster.jpg");
+        const bool fanart_there = co_await standing(files_, folder / "fanart.jpg");
+
+        if (!own_poster && !poster_there) {
+            const std::vector<Poster> posters = co_await pictures(inquiry, Picturing::posters, form, asked, why);
+
+            std::optional<tal::Bytes> picture = co_await drawn(posters, why);
+
+            if (picture) made.push_back(Furnishing{folder / "poster.jpg", std::move(*picture), said::intake::poster_from(source), {}, {}});
+        }
+
+        if (!own_fanart && !fanart_there) {
+            const std::vector<Poster> backdrops = co_await pictures(inquiry, Picturing::backdrops, form, asked, why);
+
+            std::optional<tal::Bytes> picture = co_await drawn(backdrops, why);
+
+            if (picture) made.push_back(Furnishing{folder / "fanart.jpg", std::move(*picture), said::intake::fanart_from(source), {}, {}});
+        }
+    }
+
+    if (!furnish_.descriptions) co_return made;
+
+    const NfoKind kind = series ? NfoKind::tvshow : NfoKind::movie;
+    const tal::Path target = folder / (series ? "tvshow.nfo" : "movie.nfo");
+    const auto own_nfo = std::find_if(one.files.begin(), one.files.end(), [](const Sifted& file) { return file.said.lot == Lot::kept && file.said.ground == Ground::description && !file.to.empty(); });
+    std::optional<Nfo> base;
+    tal::Path replacing;
+    tal::Path trashed;
+    std::string said_from = said::intake::nfo_from(source);
+    tal::Path to = target;
+
+    if (own_nfo != one.files.end()) {
+        base = co_await read_nfo(files_, own_nfo->from);
+
+        if (!base) co_return made;
+
+        replacing = own_nfo->from;
+        to = own_nfo->to;
+        said_from = said::intake::own_completed();
+    } else if (one.clash && one.clash->settling == Settling::replace && !one.clash->series) {
+        const tal::Path present = one.clash->present;
+        const tal::Path common = present.parent() / (series ? "tvshow.nfo" : "movie.nfo");
+        const tal::Path own = present.parent() / (std::string{present.stem()} + ".nfo");
+        const bool common_there = co_await standing(files_, common);
+
+        if (common_there) {
+            base = co_await read_nfo(files_, common);
+
+            if (present.parent().same(folder)) trashed = common;
+        } else {
+            base = co_await read_nfo(files_, own);
+        }
+
+        if (base) said_from = said::intake::library_completed();
+    } else {
+        const bool target_there = co_await standing(files_, target);
+        bool own_there = false;
+
+        if (both) own_there = co_await standing(files_, one.clash->present.parent() / (std::string{one.clash->present.stem()} + ".nfo"));
+
+        if (target_there || own_there) co_return made;
+    }
+
+    std::optional<Details> details;
+    const std::string described = number.kind + ":" + number.id;
+
+    if (const auto held = described_.find(described); held != described_.end()) {
+        details = held->second.first;
+
+        if (!held->second.second.empty()) why = held->second.second;
+    } else {
+        std::string failed;
+
+        try {
+            details = co_await inquiry->details(form, asked);
+        } catch (const tal::Trouble& trouble) {
+            failed = trouble.what();
+        }
+
+        described_[described] = {details, failed};
+
+        if (!failed.empty()) why = failed;
+    }
+
+    try {
+        co_await inquiry->kept();
+    } catch (const tal::Trouble&) {
+    }
+
+    if (!details) co_return made;
+
+    std::vector<Identity> numbers{number};
+
+    for (const Identity& other : details->known)
+        if (std::find(numbers.begin(), numbers.end(), other) == numbers.end()) numbers.push_back(other);
+
+    Nfo nfo = base.value_or(Nfo{kind});
+
+    const bool changed_now = completed(nfo, kind, *details, numbers);
+
+    if (!changed_now && base) co_return made;
+
+    made.push_back(Furnishing{to, tal::bytes(nfo.written()), said_from, trashed, replacing});
+
+    co_return made;
+}
+
+// What an album `one` coming in is furnished with, from MusicBrainz and the Cover Art Archive, its
+// release known by the tags of its tracks, else the one the sources judge certain: its cover
+// (`Furnish::covers`), unless it brings its own or its folder has one; its description and its
+// artist's (`Furnish::music`), unless they are there. Nothing for the albums of an artist; `why`
+// says what could not be had.
+tal::Task<std::vector<Furnishing>> Intake::album_adds(Item one, std::string& why) {
+    std::vector<Furnishing> made;
+
+    if (one.known.albums > 0 || music_.empty() || (!furnish_.covers && !furnish_.music)) co_return made;
+
+    if (music_inquiry_ == nullptr) music_inquiry_ = std::make_shared<Inquiry>(files_, root_, music_);
+
+    const std::shared_ptr<Inquiry> inquiry = music_inquiry_;
+    const tal::Path folder = [this, &one] {
+        tal::Path made_of = root_;
+        std::string_view rest = one.known.target;
+
+        while (!rest.empty()) {
+            const std::size_t slash = rest.find('/');
+
+            made_of = made_of / std::string{rest.substr(0, slash)};
+            rest = slash == std::string_view::npos ? std::string_view{} : rest.substr(slash + 1);
+        }
+
+        return made_of;
+    }();
+    std::vector<Track> tracks;
+
+    try {
+        tracks = one.foldered ? co_await album_tracks(files_, one.entry.where, this_year(clock_)) : std::vector<Track>{};
+    } catch (const tal::Trouble&) {
+    }
+
+    std::optional<AlbumRelease> release;
+    const std::string id = tracks.empty() ? std::string{} : tracks.front().release_id;
+    const std::string key = one.name + "\n" + one.known.target;
+    const auto held = released_.find(key);
+    const bool known_before = held != released_.end();
+
+    if (known_before) {
+        release = held->second.first;
+        why = held->second.second;
+    }
+
+    if (!known_before && !id.empty() && std::all_of(tracks.begin(), tracks.end(), [&id](const Track& track) { return track.release_id == id; })) {
+        for (const std::shared_ptr<Source>& source : music_) {
+            if (source->id() != "musicbrainz") continue;
+
+            try {
+                release = co_await source->released(id);
+            } catch (const tal::Trouble& trouble) {
+                why = trouble.what();
+            }
+        }
+    }
+
+    if (!known_before && !release) {
+        const std::string album = one.known.name.title;
+        const AlbumAsked about{one.known.artist, album};
+        std::vector<AlbumRelease> releases;
+
+        try {
+            releases = co_await inquiry->releases(about, false);
+        } catch (const tal::Trouble& trouble) {
+            why = trouble.what();
+        }
+
+        const AlbumJudged judged = albums_judged(AlbumClues{one.known.artist, album, one.known.name.year, tracks}, releases);
+
+        if (!releases.empty() && judged.verdict == Verdict::certain) release = releases[judged.best];
+        else if (why.empty()) why = said::intake::album_unknown();
+    }
+
+    if (!known_before) released_[key] = {release, why};
+
+    if (!release) co_return made;
+
+    const bool own_cover = std::any_of(one.files.begin(), one.files.end(), [](const Sifted& file) { return goes_as(file, {"cover", "folder", "front"}); });
+    const bool cover_there = co_await standing(files_, folder / "cover.jpg");
+
+    if (furnish_.covers && !own_cover && !cover_there) {
+        const std::vector<Identity> numbers{Identity{"musicbrainz", release->id}, Identity{"musicbrainz-group", release->group_id}};
+        const std::vector<Poster> covers = co_await pictures(inquiry, Picturing::covers, twa::Form::film, numbers, why);
+
+        std::optional<tal::Bytes> picture = co_await drawn(covers, why);
+
+        if (picture) made.push_back(Furnishing{folder / "cover.jpg", std::move(*picture), said::intake::cover_from(), {}, {}});
+    }
+
+    const tal::Path artist = folder.parent() / "artist.nfo";
+    const bool album_there = co_await standing(files_, folder / "album.nfo");
+    const bool artist_there = co_await standing(files_, artist);
+
+    if (furnish_.music && !album_there) made.push_back(Furnishing{folder / "album.nfo", tal::bytes(album_nfo(*release).written()), said::intake::album_from(), {}, {}});
+
+    if (furnish_.music && !artist_there && !release->artist_id.empty() && !folder.parent().same(root_))
+        made.push_back(Furnishing{artist, tal::bytes(artist_nfo(release->artist, release->artist_id).written()), said::intake::artist_from(), {}, {}});
+
+    try {
+        co_await inquiry->kept();
+    } catch (const tal::Trouble&) {
+    }
+
+    co_return made;
 }
 
 // The steps that carry `arrivals`, the `many` items chosen, into the library, told for the queue

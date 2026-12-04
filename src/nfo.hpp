@@ -3,15 +3,17 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "tal/xml.hpp"
 
+#include "albums.hpp"
 #include "sources.hpp"
 
 namespace twa {
 
-enum class NfoKind { movie, tvshow, episode };
+enum class NfoKind { movie, tvshow, episode, album, artist };
 
 class Nfo {
 public:
@@ -28,6 +30,8 @@ public:
     void set(std::string_view tag, const std::string& value);
 
     void set(std::string_view tag, const std::vector<std::string>& values);
+
+    void add(std::string_view tag, const std::vector<std::pair<std::string, std::string>>& fields);
 
     [[nodiscard]] std::vector<Identity> identities() const;
 
@@ -51,5 +55,9 @@ private:
 [[nodiscard]] std::string joined(const std::vector<std::string>& values);
 
 [[nodiscard]] std::vector<Identity> identities_of(std::string_view nfo);
+
+[[nodiscard]] Nfo album_nfo(const AlbumRelease& one);
+
+[[nodiscard]] Nfo artist_nfo(const std::string& name, const std::string& id);
 
 }

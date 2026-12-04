@@ -31,6 +31,15 @@ struct Vetting {
     friend bool operator==(const Vetting&, const Vetting&) = default;
 };
 
+struct Furnish {
+    bool artwork = true;
+    bool descriptions = true;
+    bool covers = true;
+    bool music = true;
+
+    friend bool operator==(const Furnish&, const Furnish&) = default;
+};
+
 inline constexpr std::size_t head_bytes = 64;
 
 [[nodiscard]] Vetted vetted(std::string_view place, const tal::Bytes& head, const Vetting& rules);

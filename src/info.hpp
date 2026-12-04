@@ -55,6 +55,8 @@ struct Journaled : tal::Event {
 
 [[nodiscard]] std::vector<Field> nfo_fields(NfoKind kind);
 
+[[nodiscard]] std::string detail_of(const Details& from, Field one);
+
 [[nodiscard]] std::string nfo_value(const Nfo& nfo, Field one);
 
 [[nodiscard]] std::vector<Identity> item_identities(const Item& item, const Recognition* known);

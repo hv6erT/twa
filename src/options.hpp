@@ -158,6 +158,10 @@ public:
 
     void vetting(Lot list, const std::vector<std::string>& endings);
 
+    [[nodiscard]] Furnish furnish() const;
+
+    void furnish(const Furnish& one);
+
     void console_shell(std::string_view program);
 
     [[nodiscard]] CardStart card_start() const;

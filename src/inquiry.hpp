@@ -114,6 +114,8 @@ public:
 
     [[nodiscard]] tal::Task<std::vector<Poster>> posters(Form form, std::vector<Identity> known);
 
+    [[nodiscard]] tal::Task<std::vector<Poster>> backdrops(Form form, std::vector<Identity> known);
+
     [[nodiscard]] tal::Task<std::vector<AlbumRelease>> releases(AlbumAsked asked, bool again);
 
     [[nodiscard]] tal::Task<std::vector<Poster>> covers(std::vector<Identity> known);
@@ -121,7 +123,9 @@ public:
     [[nodiscard]] tal::Task<void> kept();
 
 private:
-    enum class Asking { details, telecasts, posters, covers };
+    enum class Asking { details, telecasts, posters, backdrops, covers };
+
+    [[nodiscard]] tal::Task<std::vector<Poster>> pictures(Form form, std::vector<Identity> known, Asking what);
 
     [[nodiscard]] tal::Task<void> opened();
 
