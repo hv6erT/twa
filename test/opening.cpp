@@ -189,7 +189,7 @@ TRIAL("Preview: a text, an image, and notes for the rest") {
 
 // The card of properties lists the name, folder, kind, size (not of a folder) and date of an entry
 // under the group of the file, and what follows "nothing" when there is none; its view shows the
-// same rows.
+// same rows. The switch "editable" is off: every row is in sight.
 TRIAL("Properties: the properties of an entry") {
     Desk desk;
     Document document;
@@ -198,6 +198,8 @@ TRIAL("Properties: the properties of an entry") {
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     const auto file = std::make_shared<PropertiesCard>(files, entry_of(desk, "/home/b.txt"));
+
+    file->sieving(twa::Sieving{});
 
     QUIETED(desk.loop);
 
@@ -217,6 +219,7 @@ TRIAL("Properties: the properties of an entry") {
 
     const auto folder = std::make_shared<PropertiesCard>(files, entry_of(desk, "/home/A"));
 
+    folder->sieving(twa::Sieving{});
     QUIETED(desk.loop);
     SAME(folder->lines()[3], twa::said::info::names::kind() + ": " + twa::said::info::folder());
     OUGHT(folder->lines()[4].rfind(twa::said::info::names::size() + ": ", 0) != 0);

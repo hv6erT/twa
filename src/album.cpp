@@ -619,7 +619,7 @@ AlbumView::AlbumView(std::shared_ptr<AlbumCard> card) : View(card), lines_(std::
     tal::Column& column = children().add<tal::Column>();
     tal::Row& head = column.children().add<tal::Row>(1);
 
-    picture_ = &head.children().add<PosterPicture>();
+    picture_ = &head.children().add<HeadPicture>();
 
     tal::Column& told = head.children().add<tal::Column>();
 

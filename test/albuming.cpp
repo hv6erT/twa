@@ -605,11 +605,12 @@ TRIAL("Album: the album of its own folder on \"..\" and the sign of the card") {
 }
 
 // W7c: the head of the album card as the properties of a film have theirs. The cover at the top on
-// the left; beside it the artist and the album with the year after them, the chips (the format,
-// the tracks, MusicBrainz, lit while it is asked) and the state: the standing, MusicBrainz asked,
-// then its releases. The lines go under the head, across the card, from the release. Without a
-// cover the words start at the left. A folder of no tracks (the library itself, on "..") is no
-// album: the head says so, alone.
+// the left; beside it the artist and the album with the year after them, the chips (the format, the
+// tracks, MusicBrainz, lit while it is asked) and the state: the standing, MusicBrainz asked, then
+// its releases. An empty line parts the cover from the strip of the pane above it and from the
+// lines under the head, which go across the card from the release. Without a cover the words start
+// at the left. A folder of no tracks (the library itself, on "..") is no album: the head says so,
+// alone.
 TRIAL("Album: the head with the cover at the left, as the properties of a film") {
     Desk desk;
     Scene scene{{.screen = {180, 44}}};
@@ -653,7 +654,20 @@ TRIAL("Album: the head with the cover at the left, as the properties of a film")
     const tal::Spot title = scene.where("Chopin · Nokturny").value_or(tal::Spot{});
     const tal::Spot release = scene.where(twa::said::album::release_group()).value_or(tal::Spot{});
 
-    OUGHT(cover.wide > 0 && cover.high > 0 && title.x > release.x + cover.wide && release.y >= title.y + cover.high);
+    OUGHT(cover.wide > 2 && cover.high > 2 && title.x > release.x + cover.wide && release.y >= title.y + cover.high);
+
+    const tal::Cell blank = scene.at(tal::Spot{title.x + 50, title.y + 1});
+    bool above = true;
+    bool below = true;
+    bool painted = false;
+
+    for (int x = release.x; x < release.x + cover.wide; ++x) {
+        above = above && scene.at(tal::Spot{x, title.y}) == blank;
+        below = below && scene.at(tal::Spot{x, title.y + cover.high - 1}) == blank;
+        painted = painted || scene.at(tal::Spot{x, title.y + 1}) != blank;
+    }
+
+    OUGHT(above && below && painted);
 
     (void)tal::wait(desk.loop, desk.memory->remove(Path{"/Muzyka/Chopin/Nokturny (1996)/cover.jpg"}));
     shown.folder().refresh();

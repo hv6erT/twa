@@ -57,11 +57,11 @@ std::vector<tal::Mark> signed_marks(const std::string& text, std::string_view si
     return made;
 }
 
-// A flag of `record` under `name`; false without one.
-bool flag_of(const tal::json::Value& record, std::string_view name) {
+// A flag of `record` under `name`; `otherwise` without one.
+bool flag_of(const tal::json::Value& record, std::string_view name, bool otherwise = false) {
     const tal::json::Value* one = record.kind() == tal::json::Kind::object ? record.find(name) : nullptr;
 
-    return one != nullptr && one->kind() == tal::json::Kind::boolean && one->boolean();
+    return one != nullptr && one->kind() == tal::json::Kind::boolean ? one->boolean() : otherwise;
 }
 
 // A text of `record` under `name`; empty without one.
@@ -118,7 +118,7 @@ std::shared_ptr<PropertiesCard> PropertiesCard::restored(tal::Port<tal::fs::File
     made->named_from(record);
     made->followed_from(record);
     made->filter_ = PropertyFilter{text_of(record, "filter")};
-    made->sieving_ = Sieving{flag_of(record, "editable"), flag_of(record, "changed"), flag_of(record, "filled")};
+    made->sieving_ = Sieving{flag_of(record, "editable", true), flag_of(record, "changed"), flag_of(record, "filled")};
     made->pinned_ = flag_of(record, "pinned");
 
     if (const std::string path = text_of(record, "path"); !path.empty())
@@ -1579,7 +1579,7 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
 
     tal::Row& head = column.children().add<tal::Row>(1);
 
-    poster_ = &head.children().add<PosterPicture>();
+    poster_ = &head.children().add<HeadPicture>();
     head_ = &head.children().add<tal::Column>();
     head_->share(tal::Share{1, 10});
 

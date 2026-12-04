@@ -374,7 +374,7 @@ TRIAL("Properties: the values a row takes, and how it says them") {
 // both as one operation and one record of the journal, which keeps what they were and became; the
 // rows are saved (✓) until the next move. Ctrl+Z then undoes the record, Ctrl+Y does it again. A
 // name the disk cannot take is refused at once; the name saved renames the file and the card shows
-// it.
+// it. The switch "editable" is off: every row is in sight.
 TRIAL("Properties: the last change, the rights and the name changed, waiting, saved, undone") {
     Desk desk;
     Scene scene{{.screen = {120, 36}}};
@@ -383,6 +383,8 @@ TRIAL("Properties: the last change, the rights and the name changed, waiting, sa
     tal::wait(desk.loop, desk.memory->change(Path{"/home/b.txt"}, tal::fs::Changing{std::nullopt, std::nullopt, std::uint16_t{02644}}));
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.card().sieving(twa::Sieving{});
     const auto before = entry_of(desk, "/home/b.txt");
 
     shown.opened("file.where");
@@ -714,7 +716,7 @@ TRIAL("Properties: attributes of several entries marked, turned on and off") {
 }
 
 // Ctrl+C copies the rows in sight; with rows picked by Space (•), the lines of those picked, a
-// value alone for one.
+// value alone for one. The switch "editable" is off: every row is in sight.
 TRIAL("Properties: Ctrl+C copies the rows picked, or those in sight") {
     Desk desk;
     Scene scene{{.screen = {120, 36}}};
@@ -722,6 +724,8 @@ TRIAL("Properties: Ctrl+C copies the rows picked, or those in sight") {
     furnished(desk);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.card().sieving(twa::Sieving{});
 
     shown.active(2);
     scene.press(Key{U'c', Mods{.ctrl = true}});
@@ -2192,7 +2196,7 @@ TRIAL("Properties: MediaInfo copied and saved from the card") {
 // rows (the sums, the integrity, the loudness of a FLAC) load with how far it is: after 150 ms the
 // spinner turns before their values and beside their sections, and it goes with the check, to start
 // anew with the next. A click on Check checks. Two files: both at once by the action, and the
-// comparison back.
+// comparison back. The switch "editable" is off: every row is in sight.
 TRIAL("Properties: the actions under the sections and the spinner of what is worked out") {
     namespace acts = said::sheet::acts;
     namespace sections = said::sheet::sections;
@@ -2204,6 +2208,8 @@ TRIAL("Properties: the actions under the sections and the spinner of what is wor
     desk.file("/home/t.flac", std::string{twa::sounds::tone});
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.card().sieving(twa::Sieving{});
     const std::string check = acts::check() + " " + acts::check_key();
     const std::string mediainfo = acts::mediainfo() + " " + acts::mediainfo_key();
     const auto framed = [&scene](const std::string& text) {
@@ -2432,7 +2438,8 @@ TRIAL("Properties: the button Save while changes wait") {
 // the side goes to the trash (Enter on Cancel keeps it), then one file is left marked and the card
 // follows the cursor of the panel. A switch shows all rows. The better B has ▲ beside it; two
 // copies are the same bytes; two sounds have no rules, and while a change of both at once waits
-// they stay so; a folder with a file, or three files, are shown as many.
+// they stay so; a folder with a file, or three files, are shown as many. The switch "editable" is
+// off: every row is in sight.
 TRIAL("Properties: two files compared side by side, their sides, cards, trash and both at once") {
     namespace compare = said::sheet::compare;
     Desk desk;
@@ -2447,6 +2454,8 @@ TRIAL("Properties: two files compared side by side, their sides, cards, trash an
     desk.file("/home/t.flac", std::string{twa::sounds::tone});
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.card().sieving(twa::Sieving{});
     twa::Workspace& workspace = shown.screen->workspace();
     const auto toggled = [&shown](std::initializer_list<const char*> names) {
         shown.active(1);

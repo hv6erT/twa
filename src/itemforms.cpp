@@ -20,6 +20,24 @@ tal::Size PosterPicture::measure(tal::Limits room) const {
     return tal::Image::measure(bounded);
 }
 
+// The picture in the head of a card (a poster, a cover): a poster with an empty line above it and
+// one below, apart from the strip of the pane and from what goes under the head; nothing while it
+// holds no picture.
+tal::Size HeadPicture::measure(tal::Limits room) const {
+    tal::Limits inner = room;
+
+    inner.most.high = std::max(room.most.high - 2, 0);
+
+    tal::Size made = PosterPicture::measure(inner);
+
+    if (made.wide > 0 && made.high > 0) made.high += 2;
+
+    return made;
+}
+
+// The picture fitted to the room between the two empty lines; it is painted in the middle.
+void HeadPicture::arrange(tal::Area inside) { PosterPicture::arrange(tal::Area{inside.at, tal::Size{inside.size.wide, std::max(inside.size.high - 2, 0)}}); }
+
 // A thumbnail of a poster: a mosaic of 16 cells by 11, the shape of a poster.
 class PosterForm::Thumb : public tal::Image {
 protected:

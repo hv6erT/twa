@@ -330,7 +330,7 @@ private:
     PropertySheet base_;
     PropertySheet sheet_;
     PropertyFilter filter_;
-    Sieving sieving_;
+    Sieving sieving_{.editable = true};
     bool pinned_ = false;
     std::set<std::string> changed_;
     std::set<std::string> picked_;

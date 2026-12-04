@@ -551,11 +551,12 @@ TRIAL("Properties: the switches narrow the rows") {
 
 // The card over the film of ffmpeg: its sections as tal::meta reads the file, the title and the
 // chips in the head, one section in sight (General first) with its count, the hint in the empty
-// field; the filter typed after Ctrl+F shows the rows of every section, each group under
-// "Section › Group", the groups without hits named last, and counts them; Esc clears it and then
-// goes back to the list; Tab shows the next section, Shift+Tab the one before; a click on a
-// section, or ↑ ↓ in the list, shows it, and Enter there goes to its rows; a click on a switch
-// turns it, and so does its command; Ctrl+C copies the rows in sight.
+// field; the filter typed after Ctrl+F shows the rows of every section, each group under "Section ›
+// Group", the groups without hits named last, and counts them; Esc clears it and then goes back to
+// the list; Tab shows the next section, Shift+Tab the one before; a click on a section, or ↑ ↓ in
+// the list, shows it, and Enter there goes to its rows; a click on a switch turns it, and so does
+// its command; Ctrl+C copies the rows in sight. The switch "editable" is off: every row is in
+// sight.
 TRIAL("Properties: the card over a film, its filter, switches and keys") {
     Desk desk;
     Scene scene{{.screen = {120, 40}}};
@@ -563,6 +564,9 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
     furnished(desk);
 
     Shown shown{desk, scene, "film.mkv"};
+
+    shown.card().sieving(twa::Sieving{});
+    Shown::settled(desk, scene);
     twa::PropertiesView& view = shown.view();
 
     OUGHT(ids_of(shown.card().sheet()) == (std::vector<std::string>{"general", "video", "audio", "subtitles", "chapters", "file"}));
@@ -571,7 +575,7 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
     SAME(view.sections().model().rows(), std::size_t{6});
     SAME(view.section(), std::size_t{0});
     SAME(view.lines().front(), said::sheet::groups::container());
-    SAME(*view.table().current, std::size_t{1});
+    OUGHT(view.lines()[*view.table().current].find(" | ") != std::string::npos);
 
     const std::optional<tal::Spot> titled = scene.where("Stary ✎");
 
@@ -671,7 +675,8 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
 }
 
 // A filter not pinned goes when the card follows the cursor to another file; pinned, it stays.
-// The card's filter, switches and pin go with the layout and come back from it.
+// The switch "editable" is on in a new card, and in one of a layout that does not say. The card's
+// filter, switches and pin go with the layout and come back from it.
 TRIAL("Properties: the pinned filter, and the card kept in a layout") {
     Desk desk;
     Scene scene{{.screen = {120, 40}}};
@@ -679,6 +684,9 @@ TRIAL("Properties: the pinned filter, and the card kept in a layout") {
     furnished(desk);
 
     Shown shown{desk, scene, "film.mkv"};
+
+    OUGHT(shown.card().sieving() == (Sieving{.editable = true}));
+    OUGHT(twa::PropertiesCard::restored(tal::Port<tal::fs::Files>{desk.memory}, tal::json::Value::object())->sieving() == (Sieving{.editable = true}));
 
     shown.card().filter(PropertyFilter{"pol"});
     shown.folder().point("note.txt");

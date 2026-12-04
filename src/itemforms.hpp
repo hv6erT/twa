@@ -25,6 +25,13 @@ protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override;
 };
 
+class HeadPicture : public PosterPicture {
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override;
+
+    void arrange(tal::Area inside) override;
+};
+
 struct PosterChosen : tal::Event {
     explicit PosterChosen(std::size_t which) : chosen(which) {}
 
