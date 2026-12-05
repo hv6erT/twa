@@ -31,12 +31,13 @@ namespace twa {
 // The commands on files of the screen: the entries chosen in the active card trashed, erased,
 // renamed or a folder made, the changes of a card of properties carried and saved, the journal and
 // the queue shown, the questions of the operations of `operations` asked, what went to the
-// clipboard (through `clipboard`) and what is pasted from it, the line under the panes (`summary`)
-// saying how the queue goes; the changes noted in `journal`, as the options `options` say.
+// clipboard (through `clipboard`) and what is pasted from it, the bar of the queue under the panes
+// (`tasks`) and the line beside it (`summary`) saying how the queue goes and how it ended; the
+// changes noted in `journal`, as the options `options` say.
 FileActions::FileActions(Workspace& workspace, std::shared_ptr<Operations> operations, std::shared_ptr<Journal> journal, std::shared_ptr<Checks> checks, std::shared_ptr<Options> options,
-                         tal::Port<tal::Clipboard> clipboard, tal::Label& summary)
+                         tal::Port<tal::Clipboard> clipboard, tal::Label& summary, TaskBar& tasks)
     : ScreenPart(workspace), operations_(std::move(operations)), journal_(std::move(journal)), checks_(std::move(checks)), options_(std::move(options)), clipboard_(std::move(clipboard)),
-      summary_(summary) {}
+      summary_(summary), tasks_(tasks) {}
 
 // The entries the commands on files take from the active folder card: the marked ones, or else the
 // one under the cursor (never the way up); from a tree, the folder under its cursor; none without
@@ -206,7 +207,7 @@ tal::Task<std::string> FileActions::renaming(tal::Port<tal::fs::Files> files, st
         if (taken) {
             trouble = said::forms::flaw::taken(std::string{to.name()});
         } else if (from) {
-            tal::Task<void> moving = files->move(*from, to, tal::fs::Conflict::fail);
+            tal::Task<void> moving = files->move(*from, to, tal::fs::Moving{tal::fs::Conflict::fail});
 
             co_await std::move(moving);
         } else {
@@ -554,30 +555,41 @@ void FileActions::asked(std::shared_ptr<Operation> one) {
     if (shown(form)) form->focused();
 }
 
-// The summary at the foot of the screen (in the class "summary"): how many operations are under
-// way and how far the first is, or, for the coming in into a library alone, how many items it
-// carries in and the key of the queue; while none is, how the coming in ended or another note
-// (`noted`) until the clipboard changes, what twa gave the clipboard, plain, or nothing.
+// How long the foot of the screen says how the queue ended.
+constexpr std::chrono::milliseconds ended_told{10000};
+
+// The foot of the screen: while operations are unfinished, the bar of the queue (`TaskBar`) alone;
+// once the queue came to its end, how it ended for a while (`ended_told`): how the coming in into a
+// library ended, else the sign and the words of the last operation that ended (`ended_said`; one
+// that failed before others), in the class "failed" when it failed; else another note (`noted`)
+// until the clipboard changes, what twa gave the clipboard, plain, or nothing.
 void FileActions::summed() {
-    std::size_t many = 0;
-    const Operation* first = nullptr;
     const std::shared_ptr<Operation> shelved = shelved_.lock();
+    std::shared_ptr<Operation> ended;
 
-    for (const std::shared_ptr<Operation>& one : operations_->all())
-        if (!one->finished()) {
-            ++many;
+    std::erase_if(seen_ended_, [](const std::weak_ptr<Operation>& one) { return one.expired(); });
 
-            if (first == nullptr) first = one.get();
-        }
+    for (const std::shared_ptr<Operation>& one : operations_->all()) {
+        if (!one->finished() || std::any_of(seen_ended_.begin(), seen_ended_.end(), [&one](const std::weak_ptr<Operation>& seen) { return seen.lock() == one; })) continue;
 
-    if (first != nullptr) {
-        summary_.add_class("summary");
+        seen_ended_.push_back(one);
 
-        if (many == 1 && first == shelved.get()) summary_.text = shelved_review_ ? said::review::running(std::to_string(shelved_items_), shelved_key_) : said::intake::running(std::to_string(shelved_items_), shelved_key_);
-        else summary_.text = said::forms::summary(std::to_string(many), twa::progressed(*first).empty() ? twa::staged(first->stage()) : twa::progressed(*first)) + " · " + twa::described(*first);
+        if (ended == nullptr || ended->stage() != Stage::failed) ended = one;
+    }
+
+    if (ended != nullptr && ended != shelved) last_ended_ = ended;
+
+    tasks_.show(*operations_);
+
+    if (operations_->busy()) {
+        summary_.text = std::string{};
+        summary_.drop_class("failed");
+        summary_.share(tal::Share{0, 0});
 
         return;
     }
+
+    summary_.share(tal::Share{1, 0});
 
     if (shelved != nullptr && shelved->finished()) {
         const std::string items = std::to_string(shelved_items_);
@@ -586,9 +598,26 @@ void FileActions::summed() {
         else note_ = said::intake::stopped(shelved->troubles().empty() ? twa::staged(shelved->stage()) : shelved->troubles().back());
 
         shelved_.reset();
-    }
+        last_ended_.reset();
+    } else if (const std::shared_ptr<Operation> last = last_ended_.lock()) {
+        const std::string sign = tasks_.sign(last->stage());
 
-    summary_.drop_class("summary");
+        note_ = (sign.empty() ? std::string{} : sign + " ") + ended_said(*last);
+        ended_note_ = note_;
+        last_ended_.reset();
+
+        if (last->stage() == Stage::failed) summary_.add_class("failed");
+        else summary_.drop_class("failed");
+
+        if (tal::Document* document = summary_.document())
+            ended_timer_ = document->after(ended_told, [this](tal::Timer&) {
+                if (note_ != ended_note_) return;
+
+                note_.clear();
+                summary_.drop_class("failed");
+                summed();
+            });
+    }
 
     if (!note_.empty()) {
         summary_.text = note_;
@@ -609,15 +638,63 @@ void FileActions::summed() {
 }
 
 // The coming in `one` into a library (or the putting right of the review of one, `reviewing`), of
-// `items` items, put into the queue: the foot of the screen says it is under way, with the key of
-// the queue `key`, and how it ended.
-void FileActions::shelving(const std::shared_ptr<Operation>& one, std::size_t items, std::string key, bool reviewing) {
+// `items` items, put into the queue: the foot of the screen says how it ended.
+void FileActions::shelving(const std::shared_ptr<Operation>& one, std::size_t items, bool reviewing) {
     shelved_ = one;
     shelved_items_ = items;
     shelved_review_ = reviewing;
-    shelved_key_ = std::move(key);
     note_.clear();
     summed();
+}
+
+// Del on the operation `one` in the queue: one that has not begun goes at once; one under way or
+// paused is asked about first in a window in the class "error", since a stopped operation cannot
+// be resumed: what it did so far stays (Ctrl+Z takes it back), a file copied halfway goes. "Back"
+// keeps it as it is, "Pause" pauses it (for one that can be), "Stop" (the primary) stops it.
+void FileActions::stopping(const std::shared_ptr<Operation>& one) {
+    if (one == nullptr || one->finished()) return;
+
+    if (!one->started()) {
+        one->cancel();
+
+        return;
+    }
+
+    const std::string done = std::to_string(one->done());
+    const std::string total = std::to_string(one->total());
+    const std::string where = one->destination().text();
+    std::string text;
+
+    if (one->kind() == Operation::Kind::copy) text = said::operations::stop_copied(done, total, where);
+    else if (one->kind() == Operation::Kind::move) text = said::operations::stop_moved(done, total, where);
+    else text = said::operations::stop_done(done, total);
+
+    if (one->size() > 0) text += "\n" + said::operations::stop_half();
+
+    text += "\n" + said::operations::stop_final();
+
+    auto back = std::make_shared<tal::Action>(said::operations::back());
+    auto pause = std::make_shared<tal::Action>(said::operations::pause());
+    auto stop = std::make_shared<tal::Action>(said::operations::stop());
+    std::vector<std::shared_ptr<tal::Action>> actions{back};
+
+    if (one->pausable() && one->stage() != Stage::paused) actions.push_back(pause);
+
+    actions.push_back(stop);
+
+    auto question = std::make_shared<tal::Message>(said::operations::stop_title(), twa::described(*one) + "\n" + text, actions);
+    const std::weak_ptr<Operation> asked = one;
+
+    question->add_class("error");
+    primary(*question, *stop);
+    hooks_.add(stop->on<tal::Run>([asked](tal::Run&) {
+        if (const std::shared_ptr<Operation> held = asked.lock()) held->cancel();
+    }));
+    hooks_.add(pause->on<tal::Run>([asked](tal::Run&) {
+        if (const std::shared_ptr<Operation> held = asked.lock()) held->pause();
+    }));
+    if (shown(question))
+        if (tal::Button* chosen = button_of(*question, *stop)) hooks_.add(standing(*question, *chosen));
 }
 
 // `text` at the foot of the screen while nothing goes on, until twa gives the clipboard something

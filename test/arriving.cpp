@@ -729,10 +729,8 @@ TRIAL("Arriving: stopped half way, what was done is in the journal") {
     scene.click(*scene.where(twa::said::intake::go("2")));
     shown.settled();
 
-    const std::optional<tal::Key> queue = shown.screen->commands().find("queue")->key();
-
     OUGHT(desk.slow->stalled() > 0);
-    OUGHT(queue.has_value() && scene.where(twa::said::intake::running("2", tal::to_string(*queue))).has_value());
+    OUGHT(scene.where(twa::described(*shown.screen->operations().all().back())).has_value());
 
     for (int turns = 0; turns < 40 && !on_disk(desk, "/Filmy/Diuna (2021)/Diuna (2021).mkv"); ++turns) {
         desk.slow->thaw();

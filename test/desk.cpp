@@ -253,7 +253,7 @@ tal::Task<tal::fs::Volume> Slow::volume(const tal::Path& one) {
 }
 
 // Moves `from` to `to` on the disk in memory, once thawed while frozen.
-tal::Task<void> Slow::move(const tal::Path& from, const tal::Path& to, tal::fs::Conflict how) {
+tal::Task<void> Slow::move(const tal::Path& from, const tal::Path& to, tal::fs::Moving how) {
     const tal::Path source = from;
     const tal::Path target = to;
     tal::Task<void> waited = stalling();

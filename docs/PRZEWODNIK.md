@@ -106,6 +106,20 @@ Shift+Del usuwa trwale (oba najpierw pytają, jak ustawiono w Opcje → Kosz i u
 czekają w kolejce (Alt+J): na jednym woluminie po kolei, na różnych obok siebie. Powtórzona nazwa
 pyta: zastąp, zachowaj oba, scal dwa foldery, pomiń, a odpowiedź może obowiązywać dla reszty.
 
+Karta „Zadania” ma na górze bieżące zadanie: co robi, skąd, który plik teraz, pasek, ilość, tempo i
+czas do końca, z przyciskami Zawieś i Przerwij. Pod nim grupy Trwa, Zawieszone, W kolejce
+(numerowane w kolejności wykonania) i Zakończone; ikona mówi stan (► trwa, ◌ liczy, ? pyta,
+‖ zawieszone, ◷ czeka, ✓ gotowe, ✗ nieudane, ■ przerwane), a szary wiersz pod zadaniem powód (na
+który dysk czeka, o co pyta, czemu się nie udało, ile zdążyło). Spacja zawiesza i wznawia,
+Ctrl+Spacja wszystkie: zawieszone zadanie zwalnia swój dysk, kopia staje w środku pliku, a
+wznowione czeka, aż dysk będzie wolny. Dokańczania i cofania przerwanego wrzucania albo
+porządkowania zawiesić się nie da. Alt+↑ ↓, Alt+Home i przeciąganie zmieniają kolejność czekających,
+ale nie przed zadanie, od którego zależą (pracują na tych samych plikach). Del usuwa zadanie, które
+czeka; przy trwającym albo zawieszonym pyta, bo przerwanego nie da się wznowić. Ctrl+Del czyści
+zakończone, Ctrl+Enter pokazuje cel zadania w panelu, prawy przycisk otwiera menu zadania. Na
+dolnej belce pasek bieżącego zadania (pierwszeństwo ma to, które pyta; kliknięcie je otwiera),
+procent i liczba pozostałych, a po końcu kolejki przez chwilę jego wynik. Paski idą co 1%.
+
 Każda zmiana trafia do dziennika (Alt+Z). Ctrl+Z cofa ostatnią, Ctrl+Y ją ponawia; wpis dziennika
 cofa się w całości.
 

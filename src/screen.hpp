@@ -175,6 +175,10 @@ private:
 
     void side_shown(PropertiesCard& card, const tal::fs::Entry& entry);
 
+    void tasked(const TaskAsked& what);
+
+    void task_menu(const std::shared_ptr<Operation>& one, std::optional<tal::Spot> at);
+
     void catalogued();
 
     void applied();
@@ -309,6 +313,7 @@ private:
     std::shared_ptr<tal::Palette> palette_;
     std::string choosing_;
     tal::Label* hint_ = nullptr;
+    TaskBar* tasks_ = nullptr;
     tal::Label* summary_ = nullptr;
     tal::Row* bar_ = nullptr;
     std::shared_ptr<tal::Label> told_keys_;

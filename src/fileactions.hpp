@@ -9,6 +9,7 @@
 
 #include "tal/clipboard.hpp"
 #include "tal/controls.hpp"
+#include "tal/document.hpp"
 #include "tal/fs.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
@@ -21,6 +22,7 @@
 #include "journal.hpp"
 #include "operations.hpp"
 #include "options.hpp"
+#include "queue.hpp"
 #include "screenpart.hpp"
 
 namespace twa {
@@ -28,7 +30,7 @@ namespace twa {
 class FileActions : public ScreenPart {
 public:
     FileActions(Workspace& workspace, std::shared_ptr<Operations> operations, std::shared_ptr<Journal> journal, std::shared_ptr<Checks> checks, std::shared_ptr<Options> options,
-                tal::Port<tal::Clipboard> clipboard, tal::Label& summary);
+                tal::Port<tal::Clipboard> clipboard, tal::Label& summary, TaskBar& tasks);
 
     [[nodiscard]] std::vector<tal::fs::Entry> chosen() const;
 
@@ -58,7 +60,9 @@ public:
 
     void summed();
 
-    void shelving(const std::shared_ptr<Operation>& one, std::size_t items, std::string key, bool reviewing = false);
+    void stopping(const std::shared_ptr<Operation>& one);
+
+    void shelving(const std::shared_ptr<Operation>& one, std::size_t items, bool reviewing = false);
 
     void noted(std::string text);
 
@@ -91,14 +95,18 @@ private:
     std::shared_ptr<Options> options_;
     tal::Port<tal::Clipboard> clipboard_;
     tal::Label& summary_;
+    TaskBar& tasks_;
     std::optional<tal::Handed> handed_;
     std::weak_ptr<QuestionForm> asking_;
     std::weak_ptr<Operation> waived_;
     std::weak_ptr<Operation> shelved_;
     std::size_t shelved_items_ = 0;
     bool shelved_review_ = false;
-    std::string shelved_key_;
     std::string note_;
+    std::vector<std::weak_ptr<Operation>> seen_ended_;
+    std::weak_ptr<Operation> last_ended_;
+    std::string ended_note_;
+    tal::Timer ended_timer_;
 };
 
 }

@@ -385,7 +385,7 @@ tal::Task<tal::Path> set_aside(tal::Port<tal::fs::Files> files, tal::Path root) 
 
         try {
             const tal::Path kept = root / den;
-            tal::Task<void> moving = files->move(kept, to, tal::fs::Conflict::fail);
+            tal::Task<void> moving = files->move(kept, to, tal::fs::Moving{tal::fs::Conflict::fail});
 
             co_await std::move(moving);
         } catch (const tal::Trouble& why) {

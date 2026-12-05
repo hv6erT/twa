@@ -553,13 +553,13 @@ void Pane::viewed() {
 
 // Hears the cards: a new title is laid out on the strip again, which scrolls to the shown card;
 // entries carried off a card landing, a card asking to be closed, a file asked to be opened, a
-// filter given, an option asked to be changed, changes of properties asked to be saved, saved,
+// filter given, an option asked to be changed, an operation of the queue asked about, changes of properties asked to be saved, saved,
 // their files asked to be checked and their checks looked up, their releases and their reports
 // asked for, the card or the trash of a side of a comparison asked for, their values asked for, a
 // place of a tree opened or pinned, a licence, a place of the network and the window "Go to" asked
 // for are told on, and so are a tidying done, a title, a login and a place forgotten asked for,
 // and what goes to the journal (`EntriesLanded`, `CloseAsked`,
-// `FileOpenAsked`, `Filtered`, `OptionAsked`, `SaveAsked`, `CheckAsked`, `ChecksAsked`,
+// `FileOpenAsked`, `Filtered`, `OptionAsked`, `TaskAsked`, `SaveAsked`, `CheckAsked`, `ChecksAsked`,
 // `ReleasesAsked`, `ReportAsked`, `SideShowAsked`, `SideTrashAsked`, `SaveEnded`, `ValuesAsked`,
 // `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `FinishAsked`,
 // `LoginAsked`, `PlaceForgetAsked`, `Journaled`, `RevertAsked`, `ReturnAsked`) and a card that
@@ -577,6 +577,7 @@ void Pane::heard() {
         heard_.push_back(one->on<FileOpenAsked>([this](FileOpenAsked& what) { notified(what); }));
         heard_.push_back(one->on<Filtered>([this](Filtered& what) { notified(what); }));
         heard_.push_back(one->on<OptionAsked>([this](OptionAsked& what) { notified(what); }));
+        heard_.push_back(one->on<TaskAsked>([this](TaskAsked& what) { notified(what); }));
         heard_.push_back(one->on<SaveAsked>([this](SaveAsked& what) { notified(what); }));
         heard_.push_back(one->on<CheckAsked>([this](CheckAsked& what) { notified(what); }));
         heard_.push_back(one->on<ChecksAsked>([this](ChecksAsked& what) { notified(what); }));

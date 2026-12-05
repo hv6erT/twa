@@ -1,10 +1,12 @@
 #include <algorithm>
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "tal/bytes.hpp"
+#include "tal/clock.hpp"
 #include "tal/fs.hpp"
 #include "tal/model.hpp"
 #include "tal/path.hpp"
@@ -429,15 +431,14 @@ TRIAL("Operations: the count and the progress, a merged move emptying its folder
 
     OUGHT(copy->stage() == Stage::running);
     SAME(copy->bytes(), std::uint64_t{5});
-    SAME(twa::barred(*copy), std::string{"██████████"});
-    SAME(queue.entry(0, 3).part, std::string{"gauge"});
+    SAME(twa::fraction(*copy), 1.0);
 
     desk.slow->thaw();
     QUIETED(desk.loop);
 
     OUGHT(copy->stage() == Stage::done);
     OUGHT(there(desk, "/home/A"));
-    SAME(twa::barred(*copy), std::string{});
+    SAME(twa::fraction(*copy), 1.0);
 
     desk.folder("/work/B");
     desk.folder("/home/B");
@@ -537,4 +538,190 @@ TRIAL("Operations: no passing, unknown volumes, stopping without starting") {
 
     OUGHT(unknown->stage() == Stage::done);
     OUGHT(behind->stage() == Stage::done);
+}
+
+// W8h. Paused under way, an operation rests before its next entry and gives its volume free, so that
+// one behind it goes; resumed, it waits until the volume is free again, then goes on where it
+// stopped. One paused before it began starts once resumed; one cancelled while paused ends. One
+// finished cannot be paused.
+TRIAL("Operations: paused where it is, its volume free meanwhile, resumed in its turn") {
+    Desk desk;
+
+    furnished(desk);
+    desk.slow->freeze();
+
+    const tal::Port<tal::fs::Files> here{desk.slow};
+    Operations queue;
+    const std::shared_ptr<Operation> two = queue.add(Operation::Kind::copy, here, {entry_of(desk, here, "/home/b.txt"), entry_of(desk, here, "/home/c.txt")}, Path{"/work"});
+    const std::shared_ptr<Operation> later = queue.add(Operation::Kind::trash, here, {entry_of(desk, here, "/home/A")});
+
+    QUIETED(desk.loop);
+
+    OUGHT(two->stage() == Stage::running);
+    OUGHT(later->stage() == Stage::waiting);
+    OUGHT(two->pausable());
+
+    two->pause();
+    QUIETED(desk.loop);
+
+    OUGHT(two->stage() == Stage::paused);
+    OUGHT(two->started());
+    OUGHT(later->stage() == Stage::running);
+    SAME(twa::reasoned(*two, queue), std::string{});
+
+    two->resume();
+    QUIETED(desk.loop);
+
+    OUGHT(two->stage() == Stage::paused && two->resuming());
+    SAME(twa::reasoned(*two, queue), twa::said::operations::resumes_on(Path{"/"}.text()));
+
+    for (int turns = 0; turns < 20 && later->stage() != Stage::done; ++turns) {
+        desk.slow->thaw();
+        desk.slow->freeze();
+        QUIETED(desk.loop);
+    }
+
+    OUGHT(later->stage() == Stage::done);
+    OUGHT(there(desk, "/work/b.txt"));
+
+    for (int turns = 0; turns < 20 && two->stage() != Stage::done; ++turns) {
+        desk.slow->thaw();
+        desk.slow->freeze();
+        QUIETED(desk.loop);
+    }
+
+    OUGHT(two->stage() == Stage::done);
+    SAME(text_of(desk, "/work/c.txt"), std::string{"sea!"});
+    OUGHT(!two->pausable());
+
+    desk.folder("/next");
+
+    const std::shared_ptr<Operation> first = queue.add(Operation::Kind::copy, here, {entry_of(desk, here, "/home/b.txt")}, Path{"/next"});
+    const std::shared_ptr<Operation> held = queue.add(Operation::Kind::copy, here, {entry_of(desk, here, "/home/c.txt")}, Path{"/next"});
+
+    QUIETED(desk.loop);
+    held->pause();
+    QUIETED(desk.loop);
+
+    OUGHT(held->stage() == Stage::paused);
+    OUGHT(!held->started());
+
+    for (int turns = 0; turns < 20 && first->stage() != Stage::done; ++turns) {
+        desk.slow->thaw();
+        desk.slow->freeze();
+        QUIETED(desk.loop);
+    }
+
+    OUGHT(first->stage() == Stage::done);
+    OUGHT(held->stage() == Stage::paused);
+
+    held->resume();
+    QUIETED(desk.loop);
+
+    OUGHT(held->stage() == Stage::running);
+
+    held->pause();
+    QUIETED(desk.loop);
+    held->cancel();
+    desk.slow->thaw();
+    QUIETED(desk.loop);
+
+    OUGHT(held->stage() == Stage::cancelled);
+    OUGHT(!queue.busy());
+}
+
+// W8h. Waiting operations change their order, but never past one they depend on: one that writes
+// where the other reads or writes. Two that only read the same place may pass each other. A waiting
+// one says which volume it waits for.
+TRIAL("Operations: the waiting reordered, never past one they depend on") {
+    Desk desk;
+
+    furnished(desk);
+    desk.slow->freeze();
+
+    const tal::Port<tal::fs::Files> here{desk.slow};
+    Operations queue;
+    const std::shared_ptr<Operation> going = queue.add(Operation::Kind::copy, here, {entry_of(desk, here, "/home/b.txt")}, Path{"/work"});
+    const std::shared_ptr<Operation> trash = queue.add(Operation::Kind::trash, here, {entry_of(desk, here, "/home/c.txt")});
+    const std::shared_ptr<Operation> check = queue.add(Operation::Kind::check, here, {entry_of(desk, here, "/home/A/a.txt")});
+    const std::shared_ptr<Operation> copy = queue.add(Operation::Kind::copy, here, {entry_of(desk, here, "/home/A")}, Path{"/work"});
+
+    QUIETED(desk.loop);
+
+    OUGHT(going->stage() == Stage::running);
+    SAME(queue.waiting(), (std::vector<std::shared_ptr<Operation>>{trash, check, copy}));
+    SAME(twa::reasoned(*trash, queue), twa::said::operations::waits_on(Path{"/"}.text()));
+    OUGHT(queue.depended(*copy, 0) == nullptr);
+    OUGHT(queue.reorder(*copy, 0));
+    SAME(queue.waiting(), (std::vector<std::shared_ptr<Operation>>{copy, trash, check}));
+
+    const std::shared_ptr<Operation> gone = queue.add(Operation::Kind::trash, here, {entry_of(desk, here, "/home/A")});
+
+    QUIETED(desk.loop);
+
+    OUGHT(queue.depended(*gone, 0) == check);
+    OUGHT(!queue.reorder(*gone, 0));
+    OUGHT(queue.depended(*copy, 3) == gone);
+    OUGHT(queue.reorder(*trash, 2));
+    SAME(queue.waiting(), (std::vector<std::shared_ptr<Operation>>{copy, check, trash, gone}));
+    OUGHT(!queue.reorder(*going, 0));
+
+    queue.paused_all();
+
+    OUGHT(std::all_of(queue.all().begin(), queue.all().end(), [](const std::shared_ptr<Operation>& one) { return one->stage() == Stage::paused; }));
+
+    queue.resumed_all();
+    queue.stopped();
+    desk.slow->thaw();
+    QUIETED(desk.loop);
+
+    OUGHT(!queue.busy());
+}
+
+// W8h. The pace of an operation under way is taken over its last seconds, once they span a second
+// (on the queue's clock, here one moved by hand), and what is left follows from it; paused, the
+// pace is forgotten.
+TRIAL("Operations: the pace of an operation and the time left") {
+    using namespace std::chrono_literals;
+
+    Desk desk;
+
+    furnished(desk);
+    desk.slow->freeze();
+
+    const auto clock = std::make_shared<tal::ManualClock>();
+    const tal::Port<tal::fs::Files> here{desk.slow};
+    Operations queue{tal::Port<tal::Clock>{clock}};
+    const std::shared_ptr<Operation> copy = queue.add(Operation::Kind::copy, here, {entry_of(desk, here, "/home/b.txt"), entry_of(desk, here, "/home/c.txt")}, Path{"/work"});
+    // Lets the queue beat at least once.
+    const auto beaten = [&desk] { tal::wait(desk.loop, []() -> tal::Task<void> { co_await tal::after(400ms); }()); };
+
+    QUIETED(desk.loop);
+    beaten();
+
+    OUGHT(copy->stage() == Stage::running);
+    SAME(copy->size(), std::uint64_t{7});
+    OUGHT(!copy->rate().has_value());
+    OUGHT(!copy->remaining().has_value());
+
+    clock->advance(2s);
+    desk.slow->thaw();
+    desk.slow->freeze();
+    QUIETED(desk.loop);
+    beaten();
+
+    SAME(copy->bytes(), std::uint64_t{3});
+    OUGHT(copy->rate().has_value() && *copy->rate() == 1.5);
+    OUGHT(copy->remaining() == std::optional<std::chrono::seconds>{3s});
+
+    copy->pause();
+    beaten();
+
+    OUGHT(!copy->rate().has_value());
+
+    copy->cancel();
+    desk.slow->thaw();
+    QUIETED(desk.loop);
+
+    OUGHT(!queue.busy());
 }

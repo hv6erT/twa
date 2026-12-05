@@ -106,6 +106,22 @@ deletes for good (both ask first, as Options → Trash and erasing say). The ope
 queue (Alt+J), one at a time on a volume, side by side on different ones; a name met twice asks:
 replace, keep both, merge two folders, skip, and the answer may hold for the rest.
 
+The card "Operations" shows at the top the operation under way: what it does, from where, the file
+it is at, its bar, how much of how much, its pace and the time left, with the buttons Pause and
+Stop. Under it the groups Under way, Paused, In the queue (numbered in the order they go) and
+Finished; a sign tells the stage (► running, ◌ counting, ? asks, ‖ paused, ◷ waiting, ✓ done,
+✗ failed, ■ stopped), and a faint line under an operation why it stands (the volume it waits for,
+what it asks, why it failed, how far it came). Space pauses and resumes, Ctrl+Space all of them: a
+paused operation gives its volume free, a copy stops inside its file, and one resumed waits until
+the volume is free. Finishing or taking back a coming in or a tidying cut short cannot be paused.
+Alt+↑ ↓, Alt+Home and dragging reorder the waiting ones, but never before one they depend on (both
+work on the same files). Del drops one that waits; one under way or paused it asks about first,
+since a stopped operation cannot be resumed. Ctrl+Del clears the finished, Ctrl+Enter shows the
+target of an operation in the pane, the right button opens its menu. The bar at the foot of the
+screen shows the operation under way (one that asks comes first; a click opens it), its percent and
+how many more there are, and once the queue ends, for a while, how it ended. The bars move every
+percent.
+
 Every change goes to the journal (Alt+Z). Ctrl+Z takes back the last one, Ctrl+Y does it again; an
 entry of the journal is taken back whole.
 

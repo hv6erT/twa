@@ -378,7 +378,7 @@ TRIAL("Questions: short windows, letters, the rest, waved away and back") {
 
     auto& view = dynamic_cast<twa::QueueView&>(*shown.screen->workspace().active()->view());
 
-    view.table()->current = 2;
+    view.table()->current = view.line_of(*waved);
     view.focus_in();
     scene.press(Key{Code::enter});
     settled(desk, scene);
@@ -552,7 +552,7 @@ TRIAL("Names: what is refused, here and on Windows") {
 // screen wide enough for it beside the commands there).
 TRIAL("Quitting while operations go on, and the summary") {
     Desk desk;
-    Scene scene{{.screen = {120, 30}}};
+    Scene scene{{.screen = {150, 30}}};
 
     furnished(desk);
     desk.slow->freeze();
@@ -565,7 +565,7 @@ TRIAL("Quitting while operations go on, and the summary") {
     scene.press(Key{Code::remove});
     settled(desk, scene);
 
-    OUGHT(scene.row(29).find(twa::said::forms::summary("1", twa::said::operations::items("0", "1"))) != std::string::npos);
+    OUGHT(scene.row(29).find(twa::said::operations::trash_named("b.txt")) != std::string::npos);
 
     const std::optional<Spot> foot = scene.where(twa::said::commands::queue());
 
@@ -580,7 +580,7 @@ TRIAL("Quitting while operations go on, and the summary") {
     settled(desk, scene);
 
     OUGHT(dynamic_cast<twa::QueueView*>(shown.screen->workspace().active()->view()) != nullptr);
-    OUGHT(scene.where(twa::said::operations::keys()).has_value());
+    OUGHT(scene.where("── " + twa::said::operations::group_running() + " ──").has_value());
 
     shown.screen->workspace().activate(*shown.screen->workspace().panes()[0]);
     scene.wait(0ms);
@@ -610,7 +610,8 @@ TRIAL("Quitting while operations go on, and the summary") {
     settled(desk, scene);
 
     SAME(quits, 1);
-    OUGHT(scene.row(29).find(twa::said::forms::summary("1", "")) == std::string::npos);
+    OUGHT(scene.row(29).find(twa::said::operations::trash_named("b.txt")) == std::string::npos);
+    OUGHT(scene.row(29).find(twa::said::operations::ended_trash_named("b.txt")) != std::string::npos);
 }
 
 // Entries carried to the middle of a folder view of another folder open a small menu there; Copy
@@ -955,6 +956,11 @@ TRIAL("Copy, cut and paste through the clipboard") {
     press(U'v');
 
     SAME(text_of(desk, "/home/A/b.txt"), std::string{"bee"});
+    OUGHT(scene.where(twa::said::operations::ended_copy_named("b.txt", "/home/A")).has_value());
+
+    scene.wait(std::chrono::seconds{10});
+    settled(desk, scene);
+
     OUGHT(scene.where(twa::said::clipboard::copied(one)).has_value());
 
     space.activate(*space.panes()[0]);
@@ -1059,12 +1065,12 @@ TRIAL("Copy, cut and paste through the clipboard") {
     desk.clipboard->files = tal::Handed{{Path{"/home/none.txt"}}, tal::Handing::copy};
     press(U'v');
 
-    const std::optional<Spot> summary = scene.where(twa::said::forms::summary("1", ""));
+    const std::optional<Spot> summary = scene.where(twa::described(*queue.all().back()));
 
     OUGHT(queue.all().back()->question().has_value());
     SAME(queue.all().back()->question()->concern, twa::Question::Concern::trouble);
     OUGHT(summary.has_value());
-    OUGHT(scene.at(*summary).look.ink == accent);
+    OUGHT(summary.has_value() && scene.at(*summary).look.ink == (std::optional<tal::Color>{tal::Color{0xf0, 0xc0, 0x70}}));
 
     scene.press(Key{static_cast<char32_t>(twa::said::forms::answers::skip::key())});
     settled(desk, scene);
@@ -1116,9 +1122,10 @@ TRIAL("Copy, cut and paste through the clipboard") {
 }
 
 // Where there is no trash, the short window stands on Abort: Enter keeps the file. The view of the
-// queue shows its table over its keys; there Shift+Del stops nothing, Del stops the operation under
-// the cursor.
-TRIAL("No trash: Enter aborts; the view of the queue stops on Del alone") {
+// queue shows its groups, the one under way above the finished; there Shift+Del stops nothing, Del
+// asks whether to stop the operation under the cursor (W8h), in a window in the class "error"
+// standing on Stop, and Enter stops it.
+TRIAL("No trash: Enter aborts; in the view of the queue Del alone asks to stop") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
@@ -1150,12 +1157,12 @@ TRIAL("No trash: Enter aborts; the view of the queue stops on Del alone") {
     auto& view = dynamic_cast<twa::QueueView&>(*shown.screen->workspace().active()->view());
     const std::shared_ptr<Operation> running = shown.screen->operations().all()[1];
 
-    const std::optional<Spot> heading = scene.where(twa::said::operations::what());
-    const std::optional<Spot> keys = scene.where(twa::said::operations::keys());
+    const std::optional<Spot> heading = scene.where("── " + twa::said::operations::group_running() + " ──");
+    const std::optional<Spot> ended = scene.where("── " + twa::said::operations::group_ended() + " ──");
 
-    OUGHT(heading.has_value() && keys.has_value() && keys->y > heading->y + 2);
+    OUGHT(heading.has_value() && ended.has_value() && ended->y > heading->y + 1);
 
-    view.table()->current = 1;
+    view.table()->current = view.line_of(*running);
     view.focus_in();
     scene.press(Key{Code::remove, Mods{.shift = true}});
     settled(desk, scene);
@@ -1164,6 +1171,14 @@ TRIAL("No trash: Enter aborts; the view of the queue stops on Del alone") {
 
     scene.press(Key{Code::escape});
     scene.press(Key{Code::remove});
+    settled(desk, scene);
+
+    auto* asked = shown.top<tal::Message>();
+
+    OUGHT(asked != nullptr && asked->has_class("error"));
+    OUGHT(running->stage() == Stage::running);
+
+    scene.press(Key{Code::enter});
     settled(desk, scene);
 
     OUGHT(running->stage() == Stage::cancelled);
@@ -1244,4 +1259,120 @@ TRIAL("Handling: folder cards go along with the folder twa moves") {
     settled(desk, scene);
 
     SAME(shown.folder(1).folder().text(), std::string{"/work/B/A"});
+}
+
+// W8h. The view of the queue: at the top the operation it is about (its sign, what it does, its
+// bar), under it the groups (under way, paused, in the queue numbered, finished), a waiting one
+// saying the volume it waits for; at the foot of the screen the bar of the queue with its sign, what
+// it does and how many more. Space pauses the one under the cursor, which gives its volume to the
+// next, and resumes it, which then waits for the volume; Alt+↑ moves a waiting one, never past one
+// it depends on (the line of the keys says which); the right button opens its menu; Del drops a
+// waiting one at once; Ctrl+Del clears the finished; Ctrl+Enter shows its target in a folder card.
+TRIAL("The view of the queue: the top, the groups, pausing, the order and the menu") {
+    Desk desk;
+    Scene scene{{.screen = {150, 34}}};
+
+    furnished(desk);
+    desk.folder("/work");
+    desk.slow->freeze();
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
+    const tal::Port<tal::fs::Files> files{desk.slow};
+    twa::Operations& queue = shown.screen->operations();
+    const auto entry = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})); };
+    const std::shared_ptr<Operation> going = queue.add(Operation::Kind::copy, files, {entry("/home/b.txt")}, Path{"/work"});
+    const std::shared_ptr<Operation> trash = queue.add(Operation::Kind::trash, files, {entry("/home/c.txt")});
+    const std::shared_ptr<Operation> copy = queue.add(Operation::Kind::copy, files, {entry("/home/A")}, Path{"/work"});
+    const std::shared_ptr<Operation> erase = queue.add(Operation::Kind::erase, files, {entry("/home/A")});
+    const std::shared_ptr<Operation> check = queue.add(Operation::Kind::check, files, {entry("/home/b.txt")});
+
+    scene.press(Key{U'j', Mods{.alt = true}});
+    settled(desk, scene);
+
+    auto& view = dynamic_cast<twa::QueueView&>(*shown.screen->workspace().active()->view());
+    const std::string running = view.sign(Stage::running);
+    // The line of the screen that says `text`, or none.
+    const auto line_of = [&scene](const std::string& text) -> std::optional<int> {
+        const std::optional<Spot> at = scene.where(text);
+
+        return at ? std::optional<int>{at->y} : std::nullopt;
+    };
+
+    OUGHT(going->stage() == Stage::running);
+    OUGHT(scene.where(running + " " + twa::described(*going)).has_value());
+    OUGHT(line_of("── " + twa::said::operations::group_running() + " ──") < line_of("── " + twa::said::operations::group_queued() + " ──"));
+    OUGHT(scene.where(twa::said::operations::waits_on(Path{"/"}.text())).has_value());
+    OUGHT(scene.row(33).find(running) != std::string::npos);
+    OUGHT(scene.row(33).find(twa::described(*going)) != std::string::npos);
+    OUGHT(scene.row(33).find(twa::said::operations::more("4")) != std::string::npos);
+
+    view.table()->current = view.line_of(*going);
+    view.focus_in();
+    scene.press(*tal::Key::from_string("Space"));
+    settled(desk, scene);
+
+    OUGHT(going->stage() == Stage::paused);
+    OUGHT(trash->stage() == Stage::running);
+    OUGHT(scene.where("── " + twa::said::operations::group_paused() + " ──").has_value());
+
+    scene.press(*tal::Key::from_string("Space"));
+    settled(desk, scene);
+
+    OUGHT(going->stage() == Stage::paused && going->resuming());
+    OUGHT(scene.where(twa::said::operations::resumes_on(Path{"/"}.text())).has_value());
+
+    view.table()->current = view.line_of(*erase);
+    scene.press(Key{Code::up, Mods{.alt = true}});
+    settled(desk, scene);
+
+    SAME(queue.waiting(), (std::vector<std::shared_ptr<Operation>>{copy, erase, check}));
+    OUGHT(scene.where(twa::said::operations::depends_before("1")).has_value());
+
+    view.table()->current = view.line_of(*check);
+    scene.press(Key{Code::up, Mods{.alt = true}});
+    settled(desk, scene);
+
+    SAME(queue.waiting(), (std::vector<std::shared_ptr<Operation>>{copy, check, erase}));
+    OUGHT(!scene.where(twa::said::operations::depends_before("1")).has_value());
+
+    const std::optional<Spot> row = scene.where(twa::described(*check));
+
+    OUGHT(row.has_value());
+
+    if (!row) return;
+
+    scene.click(*row, tal::MouseButton::right);
+    settled(desk, scene);
+
+    OUGHT(scene.where(twa::said::operations::menu::first::text()).has_value());
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+    view.table()->current = view.line_of(*copy);
+    view.focus_in();
+    scene.press(Key{Code::remove});
+    settled(desk, scene);
+
+    OUGHT(copy->stage() == Stage::cancelled);
+    OUGHT(shown.layers->top() == shown.screen.get());
+
+    scene.press(Key{Code::remove, Mods{.ctrl = true}});
+    settled(desk, scene);
+
+    OUGHT(std::find(queue.all().begin(), queue.all().end(), copy) == queue.all().end());
+    OUGHT(!scene.where("── " + twa::said::operations::group_ended() + " ──").has_value());
+
+    view.table()->current = view.line_of(*check);
+    scene.press(Key{Code::enter, Mods{.ctrl = true}});
+    settled(desk, scene);
+
+    const auto* shown_folder = dynamic_cast<FolderCard*>(shown.screen->workspace().active()->card());
+
+    OUGHT(shown_folder != nullptr && shown_folder->folder() == Path{"/home"});
+
+    queue.stopped();
+    desk.slow->thaw();
+    settled(desk, scene);
+
+    OUGHT(!queue.busy());
 }

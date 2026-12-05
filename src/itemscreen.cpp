@@ -69,10 +69,9 @@ void Screen::intaken(const std::shared_ptr<Intake>& intake) {
     hooks_.add(form->on<SearchAsked>([this, held](SearchAsked& what) { library_->searched(held.lock(), what.item); }));
     hooks_.add(intake->on<ShelveAsked>([this, held](ShelveAsked& what) {
         const std::shared_ptr<Operation> made = operations_->shelve(what.kind, what.files, what.shelving);
-        const std::optional<tal::Key> key = commands_.find("queue")->key();
         const std::shared_ptr<Intake> one = held.lock();
 
-        actions_->shelving(made, what.items, key ? tal::to_string(*key) : std::string{}, one != nullptr && one->reviewing());
+        actions_->shelving(made, what.items, one != nullptr && one->reviewing());
         intake_done(held);
     }));
     hooks_.add(intake->on<IntakeStopped>([this, held](IntakeStopped& what) {

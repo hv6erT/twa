@@ -1,6 +1,7 @@
 #include "operations.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <chrono>
 #include <cstdint>
 #include <set>
@@ -25,6 +26,12 @@ using namespace std::chrono_literals;
 
 // How often the rows of operations under way are told anew, so that their progress shows.
 constexpr auto beat = 250ms;
+
+// How far back the pace of an operation is taken from, so that it does not jump with every piece.
+constexpr auto pace_span = 5s;
+
+// How long the samples of the pace must span before it is told.
+constexpr auto pace_least = 1s;
 
 // The sorts of question an answer given "for the rest" is kept for: a clash of two files, of two
 // folders, of a folder and a file, of an entry with itself; a trouble; a place without a trash.
@@ -177,11 +184,173 @@ void Operation::answer(Answer chosen, bool always) {
 void Operation::cancel() {
     if (finished()) return;
 
-    if (stage_ != Stage::waiting) scope_.cancel();
+    if (started()) scope_.cancel();
 
     answering_.reset();
     question_.reset();
+    resting_.reset();
+    resuming_ = false;
+    pause_->release();
     ended(Stage::cancelled);
+}
+
+// Whether the operation may be paused or resumed: one that has not ended, does not ask, and does
+// not finish or take back a coming in or a tidying cut short (that one mends a library and goes to
+// its end).
+bool Operation::pausable() const {
+    if (finishing()) return false;
+
+    return stage_ == Stage::waiting || stage_ == Stage::counting || stage_ == Stage::running || stage_ == Stage::paused;
+}
+
+// Whether the work began: not waiting, nor paused before it began.
+bool Operation::started() const {
+    if (stage_ == Stage::waiting) return false;
+
+    return stage_ != Stage::paused || paused_from_ != Stage::waiting;
+}
+
+// Pauses the operation: one waiting does not start, one under way rests where it is (inside a file
+// that is copied, else before its next entry or step). A paused operation gives its volumes free,
+// so that those behind it may go; its pace is forgotten.
+void Operation::pause() {
+    if (!pausable() || stage_ == Stage::paused) return;
+
+    paused_from_ = stage_;
+    resuming_ = false;
+    stage_ = Stage::paused;
+
+    if (paused_from_ != Stage::waiting) pause_->hold();
+
+    samples_.clear();
+    changed();
+
+    if (queue_ != nullptr) queue_->dispatched();
+}
+
+// Asks to resume the paused operation: it goes on as soon as its volumes are free, in its place in
+// the queue (`resumed`).
+void Operation::resume() {
+    if (stage_ != Stage::paused || resuming_) return;
+
+    resuming_ = true;
+    changed();
+
+    if (queue_ != nullptr) queue_->dispatched();
+}
+
+// Goes on where the pause found it: one paused before it began starts; one under way takes up its
+// stage again and its work goes on.
+void Operation::resumed() {
+    resuming_ = false;
+
+    if (paused_from_ == Stage::waiting) {
+        start();
+
+        return;
+    }
+
+    stage_ = paused_from_;
+    pause_->release();
+    samples_.clear();
+    changed();
+
+    if (resting_) {
+        tal::Pending<void> waiting = *resting_;
+
+        resting_.reset();
+        waiting.settle();
+    }
+}
+
+// Rests here while the operation is paused, till it is resumed.
+tal::Task<void> Operation::rest() {
+    if (stage_ != Stage::paused) co_return;
+
+    tal::Pending<void> pending;
+
+    resting_ = pending;
+
+    tal::Task<void> waiting = pending.task();
+
+    co_await std::move(waiting);
+}
+
+// Notes how many bytes are done at `now`, for the pace, while the operation is under way; the
+// samples older than the span of the pace go.
+void Operation::sampled(std::chrono::steady_clock::time_point now) {
+    if (stage_ != Stage::running || size_ == 0) {
+        samples_.clear();
+
+        return;
+    }
+
+    samples_.emplace_back(now, bytes());
+
+    while (samples_.size() > 2 && now - samples_[1].first >= pace_span) samples_.pop_front();
+}
+
+// The pace in bytes a second, over the last seconds; none until the samples span a second, and
+// none at a standstill.
+std::optional<double> Operation::rate() const {
+    if (samples_.size() < 2) return std::nullopt;
+
+    const auto span = samples_.back().first - samples_.front().first;
+
+    if (span < pace_least || samples_.back().second <= samples_.front().second) return std::nullopt;
+
+    return static_cast<double>(samples_.back().second - samples_.front().second) / std::chrono::duration<double>(span).count();
+}
+
+// How long the rest of the bytes take at the pace, when it is known.
+std::optional<std::chrono::seconds> Operation::remaining() const {
+    const std::optional<double> pace = rate();
+
+    if (!pace || size_ == 0) return std::nullopt;
+
+    const std::uint64_t done = bytes();
+
+    return std::chrono::seconds{static_cast<std::int64_t>(std::ceil(static_cast<double>(size_ > done ? size_ - done : 0) / *pace))};
+}
+
+// Where the operation leads, for a pane to show: the folder it copies or moves into, the library it
+// carries into, finishes or takes back, else the folder of its first source or of its first step.
+tal::Path Operation::destination() const {
+    if (target_) return *target_;
+
+    if (!root_.empty()) return root_;
+
+    if (!sources_.empty()) return sources_.front().where.parent();
+
+    if (!steps_.empty()) return (steps_.front().to.empty() ? steps_.front().from : steps_.front().to).parent();
+
+    return {};
+}
+
+// The places the operation writes (`writing`) or only reads: a copy and a check read their sources;
+// a move, the trash and erasing write theirs; the target of a copy or a move, the places of a
+// coming in, the library it finishes or takes back, and the places of the steps it replays are
+// written.
+std::vector<tal::Path> Operation::places(bool writing) const {
+    std::vector<tal::Path> made;
+    const bool reads = kind_ == Kind::copy || kind_ == Kind::check;
+
+    if (reads != writing)
+        for (const tal::fs::Entry& one : sources_) made.push_back(one.where);
+
+    if (!writing) return made;
+
+    if (target_) made.push_back(*target_);
+
+    for (const tal::Path& one : aims_) made.push_back(one);
+
+    if (!root_.empty()) made.push_back(root_);
+
+    for (const Trace& one : steps_)
+        for (const tal::Path& place : {one.from, one.to, one.kept})
+            if (!place.empty()) made.push_back(place);
+
+    return made;
 }
 
 // Starts the work: the count first, then the sources one by one.
@@ -193,6 +362,7 @@ void Operation::start() {
 
 // Claims the volumes the operation works on (those of its sources and of its target), which the
 // queue gives to one operation at a time; a path whose volume cannot be asked about claims itself.
+// Each claim keeps the root of its volume (or that path), to say what a waiting one waits for.
 tal::Task<void> Operation::claimed() {
     std::vector<tal::Path> places;
 
@@ -210,17 +380,22 @@ tal::Task<void> Operation::claimed() {
 
     for (const tal::Path& one : places) {
         std::string claim;
+        tal::Path place = one;
 
         try {
             tal::Task<tal::fs::Volume> asking = files_->volume(one);
             const tal::fs::Volume volume = co_await std::move(asking);
 
             claim = claim_of(files_, volume.where);
+            place = volume.where;
         } catch (const tal::Trouble&) {
             claim = claim_of(files_, one);
         }
 
-        if (std::find(claims_.begin(), claims_.end(), claim) == claims_.end()) claims_.push_back(claim);
+        if (std::find(claims_.begin(), claims_.end(), claim) == claims_.end()) {
+            claims_.push_back(claim);
+            claimed_at_.push_back(place);
+        }
     }
 
     claimed_ = true;
@@ -242,11 +417,17 @@ tal::Task<void> Operation::ran() {
         tal::Task<void> counting = counted();
 
         co_await std::move(counting);
-        stage_ = Stage::running;
+
+        if (stage_ == Stage::paused) paused_from_ = Stage::running;
+        else stage_ = Stage::running;
+
         changed();
 
         for (std::size_t at = 0; at < steps_.size(); ++at) {
             const std::size_t step = kind_ == Kind::undo ? steps_.size() - 1 - at : at;
+            tal::Task<void> resting = rest();
+
+            co_await std::move(resting);
 
             current_ = std::string{(steps_[step].to.empty() ? steps_[step].from : steps_[step].to).name()};
             changed();
@@ -271,7 +452,9 @@ tal::Task<void> Operation::ran() {
 
         for (std::size_t at = 0; at < sources_.size(); ++at) {
             const tal::fs::Entry& one = sources_[at];
+            tal::Task<void> resting = rest();
 
+            co_await std::move(resting);
             current_ = std::string{one.where.name()};
             partial_ = 0;
             changed();
@@ -832,11 +1015,11 @@ tal::Task<void> Operation::carried(const tal::fs::Entry& source, const tal::Path
             progress_ = std::make_shared<tal::Progress>();
 
             if (kind_ == Kind::copy) {
-                tal::Task<void> copying = files_->copy(source.where, to, tal::fs::Copying{how, progress_.get()});
+                tal::Task<void> copying = files_->copy(source.where, to, tal::fs::Copying{how, progress_.get(), pause_.get()});
 
                 co_await std::move(copying);
             } else {
-                tal::Task<void> moving = files_->move(source.where, to, how);
+                tal::Task<void> moving = files_->move(source.where, to, tal::fs::Moving{how, progress_.get(), pause_.get()});
 
                 co_await std::move(moving);
             }
@@ -1059,7 +1242,7 @@ tal::Task<void> Operation::undone(Trace& step, bool& erasing) {
 
             co_await std::move(founding);
 
-            tal::Task<void> moving = files_->move(step.to, step.from, tal::fs::Conflict::fail);
+            tal::Task<void> moving = files_->move(step.to, step.from, tal::fs::Moving{tal::fs::Conflict::fail});
 
             co_await std::move(moving);
 
@@ -1114,7 +1297,7 @@ tal::Task<void> Operation::redone(Trace& step) {
 
             co_await std::move(founding);
 
-            tal::Task<void> moving = files_->move(step.from, step.to, tal::fs::Conflict::fail);
+            tal::Task<void> moving = files_->move(step.from, step.to, tal::fs::Moving{tal::fs::Conflict::fail});
 
             co_await std::move(moving);
 
@@ -1149,6 +1332,8 @@ tal::Task<void> Operation::redone(Trace& step) {
 // meanwhile.
 tal::Task<Answer> Operation::asked(Question one) {
     tal::Pending<Answer> pending;
+    // A pause asked for while the entry under way was still going holds after the answer.
+    const Stage after = stage_ == Stage::paused ? Stage::paused : Stage::running;
 
     question_ = std::move(one);
     answering_ = pending;
@@ -1159,7 +1344,7 @@ tal::Task<Answer> Operation::asked(Question one) {
     const Answer chosen = co_await std::move(waiting);
 
     question_.reset();
-    stage_ = Stage::running;
+    stage_ = after;
     changed();
 
     co_return chosen;
@@ -1243,8 +1428,8 @@ void Operation::changed() {
     if (queue_ != nullptr) queue_->changed(*this);
 }
 
-// An empty queue.
-Operations::Operations() = default;
+// An empty queue, which takes the pace of its operations by `clock`.
+Operations::Operations(tal::Port<tal::Clock> clock) : clock_(std::move(clock)) {}
 
 // Stops every operation; those still held elsewhere know no queue any more.
 Operations::~Operations() {
@@ -1328,21 +1513,142 @@ void Operations::cleared() {
     told(tal::Changes{tal::Changes::Kind::reset});
 }
 
-// Stops every operation: the waiting ones first, so that none of them starts as the others end.
+// Stops every operation: the waiting and the paused ones first, so that none of them starts as the
+// others end.
 void Operations::stopped() {
     const std::vector<std::shared_ptr<Operation>> all = held_;
 
     for (const std::shared_ptr<Operation>& one : all)
-        if (one->stage() == Stage::waiting) one->cancel();
+        if (one->stage() == Stage::waiting || one->stage() == Stage::paused) one->cancel();
 
     for (const std::shared_ptr<Operation>& one : all) one->cancel();
+}
+
+// Pauses every operation that can be.
+void Operations::paused_all() {
+    const std::vector<std::shared_ptr<Operation>> all = held_;
+
+    for (const std::shared_ptr<Operation>& one : all) one->pause();
+}
+
+// Resumes every paused operation, each in its place in the queue.
+void Operations::resumed_all() {
+    const std::vector<std::shared_ptr<Operation>> all = held_;
+
+    for (const std::shared_ptr<Operation>& one : all) one->resume();
+}
+
+// The operations waiting for their turn, in the order they take it.
+std::vector<std::shared_ptr<Operation>> Operations::waiting() const {
+    std::vector<std::shared_ptr<Operation>> made;
+
+    for (const std::shared_ptr<Operation>& one : held_)
+        if (one->stage() == Stage::waiting) made.push_back(one);
+
+    return made;
+}
+
+namespace {
+
+// Whether `one` and `other` cannot change their order: one writes where the other reads or writes
+// (a place within the other, or the same).
+bool bound(const Operation& one, const Operation& other) {
+    const auto meet = [](const std::vector<tal::Path>& some, const std::vector<tal::Path>& others) {
+        for (const tal::Path& a : some)
+            for (const tal::Path& b : others)
+                if (a.within(b) || b.within(a)) return true;
+
+        return false;
+    };
+    const std::vector<tal::Path> writes = one.places(true);
+    const std::vector<tal::Path> others_write = other.places(true);
+
+    return meet(writes, others_write) || meet(writes, other.places(false)) || meet(others_write, one.places(false));
+}
+
+}
+
+// The waiting operation that `one` (waiting too) depends on and would pass, were it put at `place`
+// among the waiting ones: the nearest between them that writes where the other reads or writes.
+// None when it may go there.
+std::shared_ptr<Operation> Operations::depended(const Operation& one, std::size_t place) const {
+    const std::vector<std::shared_ptr<Operation>> queued = waiting();
+    const auto here = std::find_if(queued.begin(), queued.end(), [&one](const std::shared_ptr<Operation>& other) { return other.get() == &one; });
+
+    if (here == queued.end()) return nullptr;
+
+    const std::size_t at = static_cast<std::size_t>(here - queued.begin());
+    const std::size_t to = std::min(place, queued.size() - 1);
+
+    for (std::size_t passed = at; passed != to;) {
+        passed = to < at ? passed - 1 : passed + 1;
+
+        if (bound(one, *queued[passed])) return queued[passed];
+    }
+
+    return nullptr;
+}
+
+// Puts the waiting operation `one` at `place` among the waiting ones (past the last, the last),
+// unless it depends on one it would pass (`depended`); whether it moved.
+bool Operations::reorder(const Operation& one, std::size_t place) {
+    const std::vector<std::shared_ptr<Operation>> queued = waiting();
+    const auto here = std::find_if(queued.begin(), queued.end(), [&one](const std::shared_ptr<Operation>& other) { return other.get() == &one; });
+
+    if (here == queued.end() || depended(one, place) != nullptr) return false;
+
+    const std::size_t to = std::min(place, queued.size() - 1);
+
+    if (queued.begin() + static_cast<std::ptrdiff_t>(to) == here) return false;
+
+    const std::shared_ptr<Operation> moving = *here;
+    const std::shared_ptr<Operation> other = queued[to];
+    const bool later = to > static_cast<std::size_t>(here - queued.begin());
+
+    std::erase(held_, moving);
+
+    auto at = std::find(held_.begin(), held_.end(), other);
+
+    if (later) ++at;
+
+    held_.insert(at, moving);
+    told(tal::Changes{tal::Changes::Kind::reset});
+    dispatched();
+
+    return true;
+}
+
+// The volume that holds `one` back, waiting or resuming, by its root: the first of its claims that
+// an operation under way holds, or one waiting or resuming ahead of it; none when it is not held
+// back by a claim.
+std::optional<tal::Path> Operations::awaited(const Operation& one) const {
+    bool ahead = true;
+
+    for (const std::shared_ptr<Operation>& other : held_) {
+        if (other.get() == &one) {
+            ahead = false;
+
+            continue;
+        }
+
+        const Stage stage = other->stage();
+        const bool under_way = stage == Stage::counting || stage == Stage::running || stage == Stage::asking;
+        const bool holds = under_way || (ahead && (stage == Stage::waiting || (stage == Stage::paused && other->resuming())));
+
+        if (!holds) continue;
+
+        for (std::size_t at = 0; at < one.claims_.size(); ++at)
+            if (std::find(other->claims_.begin(), other->claims_.end(), one.claims_[at]) != other->claims_.end()) return one.claimed_at_[at];
+    }
+
+    return std::nullopt;
 }
 
 // One row an operation.
 std::size_t Operations::rows() const { return held_.size(); }
 
-// The stage, what the operation does, how far it is, and a bar of it (in the part "gauge"); the
-// cells of an operation that asks are in the part "asking".
+// The stage, what the operation does, how far it is, and why it stands (`reasoned`); the cells of
+// an operation that asks are in the part "asking".
 tal::Entry Operations::entry(std::size_t row, std::size_t column) const {
     const Operation& one = *held_.at(row);
     const std::string part = one.stage() == Stage::asking ? "asking" : "";
@@ -1351,13 +1657,14 @@ tal::Entry Operations::entry(std::size_t row, std::size_t column) const {
         case 0: return tal::Entry{staged(one.stage()), part, {}, tal::Elide::none, false};
         case 1: return tal::Entry{described(one), part, {}, tal::Elide::middle, false};
         case 2: return tal::Entry{progressed(one), part, {}, tal::Elide::none, false};
-        default: return tal::Entry{barred(one), "gauge", {}, tal::Elide::none, false};
+        default: return tal::Entry{reasoned(one, *this), part, {}, tal::Elide::end, false};
     }
 }
 
-// Starts every waiting operation whose volumes are free, in the order of the queue. A waiting one
-// keeps its volumes from those behind it, so that a large one is not passed by small ones forever,
-// and one whose volumes are not known yet keeps every volume.
+// Starts every waiting operation whose volumes are free, and goes on with every one resumed whose
+// volumes are, in the order of the queue. A waiting one keeps its volumes from those behind it, so
+// that a large one is not passed by small ones forever, and one whose volumes are not known yet
+// keeps every volume. A paused one keeps none.
 void Operations::dispatched() {
     std::set<std::string> taken;
 
@@ -1367,7 +1674,9 @@ void Operations::dispatched() {
     const std::vector<std::shared_ptr<Operation>> all = held_;
 
     for (const std::shared_ptr<Operation>& one : all) {
-        if (one->stage() != Stage::waiting) continue;
+        const bool resuming = one->stage() == Stage::paused && one->resuming();
+
+        if (one->stage() != Stage::waiting && !resuming) continue;
 
         if (!one->claimed_) break;
 
@@ -1375,7 +1684,10 @@ void Operations::dispatched() {
 
         taken.insert(one->claims().begin(), one->claims().end());
 
-        if (free) one->start();
+        if (!free) continue;
+
+        if (resuming) one->resumed();
+        else one->start();
     }
 
     if (!beating_ && busy()) {
@@ -1394,6 +1706,11 @@ void Operations::changed(const Operation& one) {
 tal::Task<void> Operations::beating() {
     while (busy()) {
         co_await tal::after(beat);
+
+        const auto now = clock_->now();
+
+        for (const std::shared_ptr<Operation>& one : held_) one->sampled(now);
+
         told(tal::Changes{tal::Changes::Kind::changed, 0, held_.size()});
     }
 
@@ -1406,7 +1723,7 @@ tal::Task<void> Operations::beating() {
 std::string described(const Operation& one) {
     const std::size_t many = one.sources().size();
     const std::string name = many == 1 ? std::string{one.sources().front().where.name()} : std::string{};
-    const std::string where = one.target() ? one.target()->text() : std::string{};
+    const std::string where = one.target() ? one.target()->text() : one.root().text();
     const std::string counted = std::to_string(many);
 
     switch (one.kind()) {
@@ -1437,17 +1754,90 @@ std::string progressed(const Operation& one) {
     return said::operations::items(std::to_string(one.done()), std::to_string(one.total()));
 }
 
-// The bar of how far `one` is, ten cells of █ and ░, while it is under way and its bytes were
-// counted; nothing otherwise.
-std::string barred(const Operation& one) {
-    if (one.finished() || one.size() == 0 || one.stage() == Stage::waiting || one.stage() == Stage::counting) return {};
+// How far `one` is, from 0 to 1: its bytes when they were counted, else its entries or steps; a
+// finished one is whole.
+double fraction(const Operation& one) {
+    if (one.stage() == Stage::done) return 1.0;
 
-    const auto full = static_cast<std::size_t>(one.bytes() * 10 / one.size());
-    std::string made;
+    if (one.size() > 0) return static_cast<double>(one.bytes()) / static_cast<double>(one.size());
 
-    for (std::size_t at = 0; at < 10; ++at) made += at < full ? "█" : "░";
+    return one.total() > 0 ? static_cast<double>(std::min(one.done(), one.total())) / static_cast<double>(one.total()) : 0.0;
+}
 
-    return made;
+// How `one` ended, said once the queue came to its end: what it did, in the past (a coming in into
+// a library and a tidying say it apart); for one that failed, what it was doing and why; for one
+// stopped, what it was doing.
+std::string ended_said(const Operation& one) {
+    if (one.stage() == Stage::failed) return said::operations::failed_with(described(one), one.troubles().empty() ? staged(one.stage()) : one.troubles().back());
+
+    if (one.stage() == Stage::cancelled) return said::operations::stopped_with(described(one));
+
+    const std::size_t many = one.sources().size();
+    const std::string name = many == 1 ? std::string{one.sources().front().where.name()} : std::string{};
+    const std::string where = one.target() ? one.target()->text() : one.root().text();
+    const std::string counted = std::to_string(many);
+
+    switch (one.kind()) {
+        case Operation::Kind::copy: return many == 1 ? said::operations::ended_copy_named(name, where) : said::operations::ended_copy(many, counted, where);
+        case Operation::Kind::move: return many == 1 ? said::operations::ended_move_named(name, where) : said::operations::ended_move(many, counted, where);
+        case Operation::Kind::trash: return many == 1 ? said::operations::ended_trash_named(name) : said::operations::ended_trash(many, counted);
+        case Operation::Kind::erase: return many == 1 ? said::operations::ended_erase_named(name) : said::operations::ended_erase(many, counted);
+        case Operation::Kind::undo: return said::operations::ended_undo(one.label());
+        case Operation::Kind::redo: return said::operations::ended_redo(one.label());
+        case Operation::Kind::alter: return said::operations::ended_alter(one.label());
+        case Operation::Kind::check: return many == 1 ? said::operations::ended_check_named(name) : said::operations::ended_check(many, counted);
+        case Operation::Kind::finish: return one.shelving() ? said::operations::ended_finish_in(one.label()) : said::operations::ended_finish_tidy(one.label());
+        case Operation::Kind::take_back: return one.shelving() ? said::operations::ended_back_in(one.label()) : said::operations::ended_back_tidy(one.label());
+    }
+
+    return {};
+}
+
+// What the question of `one` asks, in short: that the entry is there already, or the trouble met;
+// nothing when it asks nothing.
+std::string questioned(const Operation& one) {
+    if (!one.question()) return {};
+
+    const Question& asked = *one.question();
+
+    return asked.concern == Question::Concern::clash ? said::operations::clashes(std::string{asked.source.where.name()}) : asked.trouble;
+}
+
+// Why `one` stands as it does, a line under its row: what holds a waiting one or one resuming back
+// (the place of its volume ahead in `queue`), what a question asks, why one failed, how far one
+// cut short came (Ctrl+Z takes it back), how many entries a finished one skipped. Nothing else.
+std::string reasoned(const Operation& one, const Operations& queue) {
+    switch (one.stage()) {
+        case Stage::waiting:
+        case Stage::paused: {
+            if (one.stage() == Stage::paused && !one.resuming()) return {};
+
+            const std::optional<tal::Path> held = queue.awaited(one);
+
+            if (!held) return {};
+
+            return one.stage() == Stage::paused ? said::operations::resumes_on(held->text()) : said::operations::waits_on(held->text());
+        }
+        case Stage::asking: return one.question() ? said::operations::asks(questioned(one)) : std::string{};
+        case Stage::failed: return one.troubles().empty() ? std::string{} : one.troubles().back();
+        case Stage::cancelled: {
+            if (one.done() == 0) return {};
+
+            const std::string done = std::to_string(one.done());
+            const std::string total = std::to_string(one.total());
+
+            if (one.kind() == Operation::Kind::copy && !one.replaying()) return said::operations::cut_copy(done, total);
+
+            if (one.kind() == Operation::Kind::move) return said::operations::cut_move(done, total);
+
+            return said::operations::cut(done, total);
+        }
+        case Stage::done: return one.skipped().empty() ? std::string{} : said::operations::skipped(one.skipped().size(), std::to_string(one.skipped().size()));
+        case Stage::counting:
+        case Stage::running: return {};
+    }
+
+    return {};
 }
 
 // The stage as a row says it.
@@ -1457,6 +1847,7 @@ std::string staged(Stage one) {
         case Stage::counting: return said::operations::counting();
         case Stage::running: return said::operations::running();
         case Stage::asking: return said::operations::asking();
+        case Stage::paused: return said::operations::paused();
         case Stage::done: return said::operations::done();
         case Stage::failed: return said::operations::failed();
         case Stage::cancelled: return said::operations::cancelled();

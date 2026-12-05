@@ -1,11 +1,17 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
+#include "tal/action.hpp"
+#include "tal/controls.hpp"
 #include "tal/event.hpp"
 #include "tal/json.hpp"
+#include "tal/layout.hpp"
 #include "tal/views.hpp"
 
 #include "card.hpp"
@@ -34,16 +40,47 @@ public:
 
     [[nodiscard]] const std::shared_ptr<Operations>& queue() const { return queue_; }
 
-    [[nodiscard]] std::size_t cursor() const { return cursor_; }
+    [[nodiscard]] std::shared_ptr<Operation> current() const { return cursor_.lock(); }
 
-    void cursor(std::size_t row);
+    void point(const std::shared_ptr<Operation>& one);
 
-    [[nodiscard]] std::shared_ptr<Operation> current() const;
+    void ask(TaskAsked::What what, std::shared_ptr<Operation> one, std::optional<tal::Spot> at = std::nullopt) const;
 
 private:
     std::shared_ptr<Operations> queue_;
-    std::size_t cursor_ = 0;
+    std::weak_ptr<Operation> cursor_;
 };
+
+[[nodiscard]] std::shared_ptr<Operation> featured(const Operations& queue);
+
+[[nodiscard]] std::shared_ptr<Operation> barred(const Operations& queue);
+
+class TaskBar : public tal::Row {
+public:
+    TaskBar();
+
+    void show(const Operations& queue);
+
+    [[nodiscard]] const std::shared_ptr<Operation>& shown() const { return shown_; }
+
+    [[nodiscard]] std::string line() const;
+
+    [[nodiscard]] std::string sign(Stage stage) const;
+
+private:
+    void held(bool on);
+
+    std::shared_ptr<Operation> shown_;
+    std::shared_ptr<tal::Label> sign_ = std::make_shared<tal::Label>();
+    std::shared_ptr<tal::Label> what_ = std::make_shared<tal::Label>();
+    std::shared_ptr<tal::Gauge> gauge_ = std::make_shared<tal::Gauge>();
+    std::shared_ptr<tal::Label> percent_ = std::make_shared<tal::Label>();
+    std::shared_ptr<tal::Label> more_ = std::make_shared<tal::Label>();
+    bool on_ = false;
+    bool gauged_ = false;
+};
+
+[[nodiscard]] std::string lasting(std::chrono::seconds left);
 
 class QueueView : public View {
 public:
@@ -55,10 +92,53 @@ public:
 
     [[nodiscard]] tal::Table* table() const { return table_; }
 
+    [[nodiscard]] const std::vector<std::shared_ptr<Operation>>& lines() const { return lines_; }
+
+    [[nodiscard]] std::size_t line_of(const Operation& one) const;
+
+    [[nodiscard]] std::string bar(double part, int cells) const;
+
+    [[nodiscard]] std::string sign(Stage stage) const;
+
 private:
+    class Rows;
+
     void built();
 
+    void refreshed();
+
+    void headed(const std::shared_ptr<Operation>& one);
+
+    void stepped(std::size_t row);
+
+    void keyed(tal::KeyEvent& what);
+
+    void reordered(std::size_t from, std::size_t to);
+
+    void moved_to(const std::shared_ptr<Operation>& one, std::size_t place);
+
+    void told(std::string text, bool warning);
+
+    std::shared_ptr<Rows> rows_;
+    std::vector<std::shared_ptr<Operation>> lines_;
+    std::shared_ptr<Operation> shown_;
+    std::size_t last_row_ = 0;
+    tal::Column* column_ = nullptr;
+    tal::Column* head_ = nullptr;
+    std::shared_ptr<tal::Column> head_body_;
+    tal::Label* title_ = nullptr;
+    tal::Label* from_ = nullptr;
+    tal::Gauge* gauge_ = nullptr;
+    tal::Label* percent_ = nullptr;
+    tal::Label* amount_ = nullptr;
+    std::shared_ptr<tal::Action> pause_;
+    std::shared_ptr<tal::Action> stop_;
     tal::Table* table_ = nullptr;
+    tal::Label* keys_ = nullptr;
+    tal::Label* counts_ = nullptr;
+    tal::Label* ended_ = nullptr;
+    bool warned_ = false;
+    std::string glyphs_;
     tal::Hooks hooks_;
 };
 

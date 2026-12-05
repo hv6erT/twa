@@ -3,12 +3,14 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "tal/clock.hpp"
 #include "tal/fs.hpp"
 #include "tal/meta.hpp"
 #include "tal/model.hpp"
@@ -22,7 +24,7 @@
 
 namespace twa {
 
-enum class Stage { waiting, counting, running, asking, done, failed, cancelled };
+enum class Stage { waiting, counting, running, asking, paused, done, failed, cancelled };
 
 enum class Answer { replace, both, merge, skip, retry, erase, abort };
 
@@ -144,11 +146,29 @@ public:
 
     [[nodiscard]] const std::vector<std::pair<tal::fs::Entry, Checked>>& checks() const { return checks_; }
 
+    [[nodiscard]] bool pausable() const;
+
+    [[nodiscard]] bool resuming() const { return resuming_; }
+
+    [[nodiscard]] bool started() const;
+
+    [[nodiscard]] std::optional<double> rate() const;
+
+    [[nodiscard]] std::optional<std::chrono::seconds> remaining() const;
+
+    [[nodiscard]] std::vector<tal::Path> places(bool writing) const;
+
+    [[nodiscard]] tal::Path destination() const;
+
     void answer(Answer chosen, bool always = false);
 
     void answered(Question::Concern concern, Answer chosen);
 
     void cancel();
+
+    void pause();
+
+    void resume();
 
 private:
     friend class Operations;
@@ -160,6 +180,12 @@ private:
     enum class Passage { go, again, skipped };
 
     void start();
+
+    void resumed();
+
+    void sampled(std::chrono::steady_clock::time_point now);
+
+    tal::Task<void> rest();
 
     tal::Task<void> claimed();
 
@@ -229,7 +255,13 @@ private:
     std::shared_ptr<TidyLog> log_;
     Stage stage_ = Stage::waiting;
     std::vector<std::string> claims_;
+    std::vector<tal::Path> claimed_at_;
     bool claimed_ = false;
+    std::shared_ptr<tal::Pause> pause_ = std::make_shared<tal::Pause>();
+    std::optional<tal::Pending<void>> resting_;
+    Stage paused_from_ = Stage::waiting;
+    bool resuming_ = false;
+    std::deque<std::pair<std::chrono::steady_clock::time_point, std::uint64_t>> samples_;
     std::vector<std::uint64_t> sizes_;
     std::uint64_t size_ = 0;
     std::uint64_t banked_ = 0;
@@ -253,7 +285,7 @@ private:
 
 class Operations : public tal::Model {
 public:
-    Operations();
+    explicit Operations(tal::Port<tal::Clock> clock = {});
 
     ~Operations() override;
 
@@ -275,6 +307,18 @@ public:
 
     void stopped();
 
+    void paused_all();
+
+    void resumed_all();
+
+    [[nodiscard]] std::vector<std::shared_ptr<Operation>> waiting() const;
+
+    [[nodiscard]] std::shared_ptr<Operation> depended(const Operation& one, std::size_t place) const;
+
+    bool reorder(const Operation& one, std::size_t place);
+
+    [[nodiscard]] std::optional<tal::Path> awaited(const Operation& one) const;
+
     [[nodiscard]] std::size_t rows() const override;
 
     [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override;
@@ -289,6 +333,7 @@ private:
     tal::Task<void> beating();
 
     std::vector<std::shared_ptr<Operation>> held_;
+    tal::Port<tal::Clock> clock_;
     bool beating_ = false;
     tal::Scope scope_;
 };
@@ -297,8 +342,14 @@ private:
 
 [[nodiscard]] std::string progressed(const Operation& one);
 
-[[nodiscard]] std::string barred(const Operation& one);
-
 [[nodiscard]] std::string staged(Stage one);
+
+[[nodiscard]] std::string reasoned(const Operation& one, const Operations& queue);
+
+[[nodiscard]] std::string questioned(const Operation& one);
+
+[[nodiscard]] double fraction(const Operation& one);
+
+[[nodiscard]] std::string ended_said(const Operation& one);
 
 }

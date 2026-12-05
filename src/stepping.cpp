@@ -273,7 +273,7 @@ tal::Task<void> stepped(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog
                 break;
             }
             case TidyStep::Deed::move:
-            case TidyStep::Deed::clear: co_await files->move(step.from, step.to, tal::fs::Conflict::fail); break;
+            case TidyStep::Deed::clear: co_await files->move(step.from, step.to, tal::fs::Moving{tal::fs::Conflict::fail}); break;
         }
     } catch (const tal::Trouble& why) {
         failed = why;
@@ -302,7 +302,7 @@ tal::Task<void> stepped_back(tal::Port<tal::fs::Files> files, TidyStep& step) {
     const bool reached = co_await there(files, step.to);
 
     if (step.deed == TidyStep::Deed::clear && !step.doing && !reached) co_await files->make(step.to);
-    else if (step.deed == TidyStep::Deed::move && reached) co_await files->move(step.to, step.from, tal::fs::Conflict::fail);
+    else if (step.deed == TidyStep::Deed::move && reached) co_await files->move(step.to, step.from, tal::fs::Moving{tal::fs::Conflict::fail});
     else if (step.deed == TidyStep::Deed::copy && reached) co_await files->remove(step.to, tal::fs::Removing{false, true});
     else if (step.deed == TidyStep::Deed::trash && step.done) co_await files->restore(tal::fs::Trashed{step.from, step.to}, tal::fs::Conflict::fail);
     else if (step.deed == TidyStep::Deed::make && !step.doing && reached) co_await files->remove(step.to);

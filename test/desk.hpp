@@ -119,7 +119,7 @@ public:
 
     [[nodiscard]] tal::Task<void> make(const tal::Path& folder) override { return memory_->make(folder); }
 
-    [[nodiscard]] tal::Task<void> move(const tal::Path& from, const tal::Path& to, tal::fs::Conflict how = tal::fs::Conflict::fail) override;
+    [[nodiscard]] tal::Task<void> move(const tal::Path& from, const tal::Path& to, tal::fs::Moving how = {}) override;
 
     [[nodiscard]] tal::Task<void> copy(const tal::Path& from, const tal::Path& to, tal::fs::Copying how = {}) override;
 

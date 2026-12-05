@@ -196,8 +196,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
 
     hint_ = &bar.children().add<tal::Label>();
     hint_->share(tal::Share{0, 0});
+    tasks_ = &bar.children().add<TaskBar>();
     summary_ = &bar.children().add<tal::Label>();
-    summary_->add_class("summary");
     summary_->elide = tal::Elide::end;
     summary_->justify = tal::Edge::end;
     summary_->share(tal::Share{1, 0});
@@ -411,6 +411,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<CardMenuAsked>([this](CardMenuAsked& what) { carded(what.card, what.at); }));
     hooks_.add(workspace_->on<Filtered>([this](Filtered& what) { options_->filtering(what.how); }));
     hooks_.add(workspace_->on<OptionAsked>([this](OptionAsked& what) { asked_option(what); }));
+    hooks_.add(workspace_->on<TaskAsked>([this](TaskAsked& what) { tasked(what); }));
     hooks_.add(workspace_->on<SaveAsked>([this](SaveAsked& what) { actions_->saving(what.card, what.changes); }));
     hooks_.add(workspace_->on<SaveEnded>([this](SaveEnded& what) { save_ended(what.card); }));
     hooks_.add(workspace_->on<CheckAsked>([this](CheckAsked& what) { actions_->checking(what.card); }));
@@ -460,12 +461,16 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(top_->on<LayoutAsked>([this](LayoutAsked& what) { layouted(what.card.lock()); }));
     hooks_.add(top_->on<CloseAsked>([this](CloseAsked& what) { (void)workspace_->close(what.card); }));
 
-    hooks_.add(summary_->on<tal::MouseEvent>([this](tal::MouseEvent& what) {
-        if (what.press != tal::Press::click || what.button != tal::MouseButton::left || !summary_->has_class("summary")) return;
+    hooks_.add(tasks_->on<tal::MouseEvent>([this](tal::MouseEvent& what) {
+        const std::shared_ptr<Operation> shown = tasks_->shown();
+
+        if (what.press != tal::Press::click || what.button != tal::MouseButton::left || shown == nullptr) return;
 
         what.take();
-        queued();
-    }));
+
+        if (shown->stage() == Stage::asking) actions_->recalled(shown);
+        else queued();
+    }, tal::Phase::capture));
 
     linked();
 }
@@ -1575,6 +1580,84 @@ void Screen::side_shown(PropertiesCard& card, const tal::fs::Entry& entry) {
     (void)workspace_->add(made, *pane);
 }
 
+// An operation of the queue asked about in its card (`TaskAsked`): stopping it (`stopping`), its
+// menu (`task_menu`), or its target (`Operation::destination`) as a folder card in the active pane.
+void Screen::tasked(const TaskAsked& what) {
+    if (what.operation == nullptr) return;
+
+    switch (what.what) {
+        case TaskAsked::What::stop: actions_->stopping(what.operation); return;
+        case TaskAsked::What::menu: task_menu(what.operation, what.at); return;
+        case TaskAsked::What::target: {
+            const tal::Path where = what.operation->destination();
+            Pane* pane = workspace_->active();
+
+            if (!where.empty() && pane != nullptr) (void)workspace_->add(std::make_shared<FolderCard>(files_, where, options_->sorting()), *pane);
+
+            return;
+        }
+    }
+}
+
+// The menu of the operation `one` of the queue, shown `at` that place: Pause or Resume and Stop…;
+// Up, Down and To the front of the queue for one waiting, each only where it may go (never past
+// one it depends on, `Operations::depended`); Show the target in the pane; Pause all or Resume all
+// (as Ctrl+Space); Clear the finished. What does not apply is greyed.
+void Screen::task_menu(const std::shared_ptr<Operation>& one, std::optional<tal::Spot> at) {
+    namespace menu = said::operations::menu;
+
+    auto popup = std::make_shared<Popup>(twa::described(*one));
+    const std::weak_ptr<Operation> held = one;
+    Operations& queue = *operations_;
+    const std::vector<std::shared_ptr<Operation>> queued = queue.waiting();
+    const auto here = std::find(queued.begin(), queued.end(), one);
+    const bool waiting = here != queued.end();
+    const std::size_t index = waiting ? static_cast<std::size_t>(here - queued.begin()) : 0;
+    const auto may = [&](std::size_t place) { return waiting && place != index && place < queued.size() && queue.depended(*one, place) == nullptr; };
+    const auto choice = [&popup](std::string text, char32_t letter, bool on, auto what) {
+        auto made = std::make_shared<tal::Action>(std::move(text), letter);
+
+        made->enable(on);
+        popup->add(made, made->on<tal::Run>([what](tal::Run&) { what(); }));
+    };
+    const auto placed = [this, held](std::size_t place) {
+        if (const std::shared_ptr<Operation> moving = held.lock()) (void)operations_->reorder(*moving, place);
+    };
+    const auto& all = queue.all();
+    const bool any_going = std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& other) { return other->pausable() && other->stage() != Stage::paused; });
+    const bool any_ended = std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& other) { return other->finished(); });
+
+    if (one->stage() == Stage::paused) {
+        choice(menu::resume::text(), menu::resume::key(), !one->resuming(), [held] {
+            if (const std::shared_ptr<Operation> going = held.lock()) going->resume();
+        });
+    } else {
+        choice(menu::pause::text(), menu::pause::key(), one->pausable(), [held] {
+            if (const std::shared_ptr<Operation> going = held.lock()) going->pause();
+        });
+    }
+
+    choice(menu::stop::text(), menu::stop::key(), !one->finished(), [this, held] { actions_->stopping(held.lock()); });
+    popup->separator();
+    choice(menu::up::text(), menu::up::key(), index > 0 && may(index - 1), [placed, index] { placed(index - 1); });
+    choice(menu::down::text(), menu::down::key(), may(index + 1), [placed, index] { placed(index + 1); });
+    choice(menu::first::text(), menu::first::key(), index > 0 && may(0), [placed] { placed(0); });
+    popup->separator();
+    choice(menu::show::text(), menu::show::key(), !one->destination().empty(), [this, held] {
+        if (const std::shared_ptr<Operation> shown = held.lock()) {
+            const TaskAsked asked{TaskAsked::What::target, shown};
+
+            tasked(asked);
+        }
+    });
+
+    if (any_going) choice(menu::pause_all::text(), menu::pause_all::key(), true, [this] { operations_->paused_all(); });
+    else choice(menu::resume_all::text(), menu::resume_all::key(), std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& other) { return other->stage() == Stage::paused; }), [this] { operations_->resumed_all(); });
+
+    choice(menu::clear::text(), menu::clear::key(), any_ended, [this] { operations_->cleared(); });
+    popped(popup, at);
+}
+
 // What to do with the report of the entries `card` shows (`report_of`), asked in a popup shown `at`
 // that place (else in the middle): its text or JSON copied, or saved beside the file
 // (`report_destination`); the card says how it went.
@@ -2023,7 +2106,7 @@ void Screen::queued() { actions_->queued(); }
 void Screen::parted() {
     library_ = std::make_unique<LibraryDesk>(files_, *workspace_, operations_);
     logins_ = std::make_unique<ShareLogins>(*workspace_, journal_, processes_, clipboard_);
-    actions_ = std::make_unique<FileActions>(*workspace_, operations_, journal_, checks_, options_, clipboard_, *summary_);
+    actions_ = std::make_unique<FileActions>(*workspace_, operations_, journal_, checks_, options_, clipboard_, *summary_, *tasks_);
     lookups_ = std::make_unique<ReleaseLookups>(*workspace_, releases_);
 
     const auto over = [this](WindowWanted& what) { what.opened = shown(what.window) != nullptr; };
@@ -2041,7 +2124,8 @@ void Screen::redone() { (void)journal_->redo(files_); }
 
 // Ctrl+Q: with changes of properties waiting, a window asks first (`kept_unsaved`); then quits at
 // once while no operation is under way; else the view of the queue comes forward and a short window
-// asks whether to stop them and quit, quit once they end, or go back.
+// asks whether to stop them and quit, quit once they end (the paused ones resumed, else they would
+// never end), or go back.
 void Screen::quitting() {
     if (kept_unsaved()) return;
 
@@ -2069,7 +2153,10 @@ void Screen::quitting() {
 
         notified(told);
     }));
-    hooks_.add(wait->on<tal::Run>([this](tal::Run&) { quitting_ = true; }));
+    hooks_.add(wait->on<tal::Run>([this](tal::Run&) {
+        quitting_ = true;
+        operations_->resumed_all();
+    }));
 
     if (shown(asking) != nullptr)
         if (tal::Button* kept = button_of(*asking, *back)) hooks_.add(standing(*asking, *kept));

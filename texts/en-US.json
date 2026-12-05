@@ -552,7 +552,7 @@
     "stage": "Stage",
     "what": "Operation",
     "progress": "Progress",
-    "keys": "Del stops · Enter shows the question",
+    "keys": "Space pauses and resumes · Del stops · Alt+↑ ↓ reorders · Enter opens the question · Ctrl+Del clears the finished",
     "alter": "Properties: {}",
     "finish_in": "Finishing the coming in to {}",
     "finish_tidy": "Finishing the tidying of {}",
@@ -562,7 +562,137 @@
       "one": "Checking {} file",
       "other": "Checking {} files"
     },
-    "check-named": "Checking: {}"
+    "check-named": "Checking: {}",
+    "paused": "paused",
+    "waits-on": "waiting for {}",
+    "resumes-on": "resumes once {} is free",
+    "clashes": "{} is there already",
+    "asks": "{} · Enter opens the question",
+    "cut": "done {} of {} · Ctrl+Z takes them back",
+    "cut-copy": "copied {} of {} · Ctrl+Z takes them back",
+    "cut-move": "moved {} of {} · Ctrl+Z takes them back",
+    "group-running": "Under way",
+    "group-paused": "Paused",
+    "group-queued": "In the queue",
+    "group-ended": "Finished",
+    "count-running": {
+      "one": "{} under way",
+      "other": "{} under way"
+    },
+    "count-asking": {
+      "one": "{} asks",
+      "other": "{} ask"
+    },
+    "count-paused": {
+      "one": "{} paused",
+      "other": "{} paused"
+    },
+    "count-queued": "{} in the queue",
+    "count-ended": {
+      "one": "{} finished",
+      "other": "{} finished"
+    },
+    "empty": "The queue is empty",
+    "from": "from {}",
+    "now": "now: {}",
+    "amount": "{} of {}",
+    "pace": "{}/s",
+    "left": "about {} left",
+    "element": "item {} of {}",
+    "step": "step {} of {}",
+    "seconds": "{} s",
+    "minutes": "{} min {} s",
+    "hours": "{} h {} min",
+    "pause": "Pause",
+    "resume": "Resume",
+    "stop": "Stop",
+    "back": "Back",
+    "stop-title": "Stop the operation?",
+    "stop-copied": "The items copied so far ({} of {}) stay in {}; Ctrl+Z takes them back.",
+    "stop-moved": "The items moved so far ({} of {}) stay in {}; Ctrl+Z takes them back.",
+    "stop-done": "What is done so far ({} of {}) stays; Ctrl+Z takes it back.",
+    "stop-half": "The file copied halfway is removed.",
+    "stop-final": "A stopped operation cannot be resumed; a paused one can.",
+    "depends-before": "Not before operation {}: both work on the same files",
+    "depends-after": "Not after operation {}: both work on the same files",
+    "ended-copy": {
+      "one": "Copied {} item to {}",
+      "other": "Copied {} items to {}"
+    },
+    "ended-copy-named": "Copied {} to {}",
+    "ended-move": {
+      "one": "Moved {} item to {}",
+      "other": "Moved {} items to {}"
+    },
+    "ended-move-named": "Moved {} to {}",
+    "ended-trash": {
+      "one": "Moved {} item to the trash",
+      "other": "Moved {} items to the trash"
+    },
+    "ended-trash-named": "Moved to the trash: {}",
+    "ended-erase": {
+      "one": "Deleted {} item permanently",
+      "other": "Deleted {} items permanently"
+    },
+    "ended-erase-named": "Deleted permanently: {}",
+    "ended-check": {
+      "one": "Checked {} file",
+      "other": "Checked {} files"
+    },
+    "ended-check-named": "Checked: {}",
+    "ended-undo": "Undone: {}",
+    "ended-redo": "Redone: {}",
+    "ended-alter": "Properties changed: {}",
+    "ended-finish-in": "Finished the coming in to {}",
+    "ended-finish-tidy": "Finished the tidying of {}",
+    "ended-back-in": "Took back the coming in to {}",
+    "ended-back-tidy": "Took back the tidying of {}",
+    "failed-with": "{}: {}",
+    "stopped-with": "{} · stopped",
+    "menu": {
+      "pause": {
+        "text": "Pause",
+        "key": "P"
+      },
+      "resume": {
+        "text": "Resume",
+        "key": "R"
+      },
+      "stop": {
+        "text": "Stop…",
+        "key": "S"
+      },
+      "up": {
+        "text": "Up",
+        "key": "U"
+      },
+      "down": {
+        "text": "Down",
+        "key": "D"
+      },
+      "first": {
+        "text": "To the front of the queue",
+        "key": "F"
+      },
+      "show": {
+        "text": "Show the target in the pane",
+        "key": "T"
+      },
+      "pause-all": {
+        "text": "Pause all",
+        "key": "A"
+      },
+      "resume-all": {
+        "text": "Resume all",
+        "key": "A"
+      },
+      "clear": {
+        "text": "Clear the finished",
+        "key": "C"
+      }
+    },
+    "bar-asks": "{}: {} · click to answer",
+    "more": "+{}"
   },
   "clipboard": {
     "copied": "Clipboard: {} (copy)",
@@ -736,7 +866,6 @@
       "text": "Move here",
       "key": "M"
     },
-    "summary": "Operations: {} · {}",
     "change": "Rename",
     "missing": "{} is not there. Create it?",
     "open-card": "Open a card",
@@ -1236,7 +1365,6 @@
     "no_files": "nothing to carry in",
     "blocked_file": "blocked · stays in {} ({})",
     "stays": "stays in {} · {}",
-    "running": "Carrying in {}… ({})",
     "done": "Carried in {} · Ctrl+Z takes it back",
     "stopped": "Carrying in stopped: {}",
     "letters": "rbts",
@@ -1288,7 +1416,6 @@
     "copies": "A second copy",
     "this_column": "this one",
     "other_column": "the other",
-    "running": "Putting right {}… ({})",
     "done": "Put right {} · Ctrl+Z undoes",
     "nested": "a folder not needed: {}",
     "nested_folder": "a folder not needed",

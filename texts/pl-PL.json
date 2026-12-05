@@ -564,7 +564,7 @@
     "stage": "Stan",
     "what": "Zadanie",
     "progress": "Postęp",
-    "keys": "Del przerywa · Enter otwiera pytanie",
+    "keys": "Spacja zawiesza i wznawia · Del przerywa · Alt+↑ ↓ zmienia kolejność · Enter otwiera pytanie · Ctrl+Del czyści zakończone",
     "alter": "Właściwości: {}",
     "finish_in": "Dokańczanie wrzucania do {}",
     "finish_tidy": "Dokańczanie porządkowania {}",
@@ -575,7 +575,146 @@
       "few": "Sprawdzanie {} plików",
       "many": "Sprawdzanie {} plików"
     },
-    "check-named": "Sprawdzanie: {}"
+    "check-named": "Sprawdzanie: {}",
+    "paused": "zawieszone",
+    "waits-on": "czeka na {}",
+    "resumes-on": "wznowi się, gdy zwolni się {}",
+    "clashes": "{} już tam jest",
+    "asks": "{} · Enter otwiera pytanie",
+    "cut": "zrobione {} z {} · Ctrl+Z je cofa",
+    "cut-copy": "skopiowane {} z {} · Ctrl+Z je cofa",
+    "cut-move": "przeniesione {} z {} · Ctrl+Z je cofa",
+    "group-running": "Trwa",
+    "group-paused": "Zawieszone",
+    "group-queued": "W kolejce",
+    "group-ended": "Zakończone",
+    "count-running": {
+      "one": "{} trwa",
+      "few": "{} trwają",
+      "many": "{} trwa"
+    },
+    "count-asking": {
+      "one": "{} pyta",
+      "few": "{} pytają",
+      "many": "{} pyta"
+    },
+    "count-paused": {
+      "one": "{} zawieszone",
+      "few": "{} zawieszone",
+      "many": "{} zawieszonych"
+    },
+    "count-queued": "{} w kolejce",
+    "count-ended": {
+      "one": "{} zakończone",
+      "few": "{} zakończone",
+      "many": "{} zakończonych"
+    },
+    "empty": "Kolejka jest pusta",
+    "from": "z {}",
+    "now": "teraz: {}",
+    "amount": "{} z {}",
+    "pace": "{}/s",
+    "left": "zostało ok. {}",
+    "element": "element {} z {}",
+    "step": "krok {} z {}",
+    "seconds": "{} s",
+    "minutes": "{} min {} s",
+    "hours": "{} h {} min",
+    "pause": "Zawieś",
+    "resume": "Wznów",
+    "stop": "Przerwij",
+    "back": "Wróć",
+    "stop-title": "Przerwać zadanie?",
+    "stop-copied": "Elementy skopiowane dotąd ({} z {}) zostaną w {}; Ctrl+Z je cofnie.",
+    "stop-moved": "Elementy przeniesione dotąd ({} z {}) zostaną w {}; Ctrl+Z je cofnie.",
+    "stop-done": "To, co zrobione dotąd ({} z {}), zostanie; Ctrl+Z to cofnie.",
+    "stop-half": "Plik skopiowany w połowie zostanie usunięty.",
+    "stop-final": "Przerwanego zadania nie da się wznowić; zawieszone można.",
+    "depends-before": "Nie przed zadaniem {}: oba pracują na tych samych plikach",
+    "depends-after": "Nie za zadaniem {}: oba pracują na tych samych plikach",
+    "ended-copy": {
+      "one": "Skopiowano {} element do {}",
+      "few": "Skopiowano {} elementy do {}",
+      "many": "Skopiowano {} elementów do {}"
+    },
+    "ended-copy-named": "Skopiowano {} do {}",
+    "ended-move": {
+      "one": "Przeniesiono {} element do {}",
+      "few": "Przeniesiono {} elementy do {}",
+      "many": "Przeniesiono {} elementów do {}"
+    },
+    "ended-move-named": "Przeniesiono {} do {}",
+    "ended-trash": {
+      "one": "Wyrzucono do kosza {} element",
+      "few": "Wyrzucono do kosza {} elementy",
+      "many": "Wyrzucono do kosza {} elementów"
+    },
+    "ended-trash-named": "Wyrzucono do kosza: {}",
+    "ended-erase": {
+      "one": "Trwale usunięto {} element",
+      "few": "Trwale usunięto {} elementy",
+      "many": "Trwale usunięto {} elementów"
+    },
+    "ended-erase-named": "Trwale usunięto: {}",
+    "ended-check": {
+      "one": "Sprawdzono {} plik",
+      "few": "Sprawdzono {} pliki",
+      "many": "Sprawdzono {} plików"
+    },
+    "ended-check-named": "Sprawdzono: {}",
+    "ended-undo": "Cofnięto: {}",
+    "ended-redo": "Ponowiono: {}",
+    "ended-alter": "Zmieniono właściwości: {}",
+    "ended-finish-in": "Dokończono wrzucanie do {}",
+    "ended-finish-tidy": "Dokończono porządkowanie {}",
+    "ended-back-in": "Cofnięto wrzucanie do {}",
+    "ended-back-tidy": "Cofnięto porządkowanie {}",
+    "failed-with": "{}: {}",
+    "stopped-with": "{} · przerwane",
+    "menu": {
+      "pause": {
+        "text": "Zawieś",
+        "key": "Z"
+      },
+      "resume": {
+        "text": "Wznów",
+        "key": "W"
+      },
+      "stop": {
+        "text": "Przerwij…",
+        "key": "P"
+      },
+      "up": {
+        "text": "Wyżej",
+        "key": "Y"
+      },
+      "down": {
+        "text": "Niżej",
+        "key": "N"
+      },
+      "first": {
+        "text": "Na początek kolejki",
+        "key": "A"
+      },
+      "show": {
+        "text": "Pokaż cel w panelu",
+        "key": "C"
+      },
+      "pause-all": {
+        "text": "Zawieś wszystkie",
+        "key": "S"
+      },
+      "resume-all": {
+        "text": "Wznów wszystkie",
+        "key": "S"
+      },
+      "clear": {
+        "text": "Wyczyść zakończone",
+        "key": "K"
+      }
+    },
+    "bar-asks": "{}: {} · kliknij, by odpowiedzieć",
+    "more": "+{}"
   },
   "clipboard": {
     "copied": "Schowek: {} (kopiuj)",
@@ -758,7 +897,6 @@
       "text": "Przenieś tutaj",
       "key": "P"
     },
-    "summary": "Zadania: {} · {}",
     "change": "Zmień",
     "missing": "{} nie istnieje. Utworzyć?",
     "open-card": "Otwórz kartę",
@@ -1268,7 +1406,6 @@
     "no_files": "nic do wrzucenia",
     "blocked_file": "zablokowany · zostaje w {} ({})",
     "stays": "zostaje w {} · {}",
-    "running": "Wrzucam {}… ({})",
     "done": "Wrzucono {} · Ctrl+Z cofa",
     "stopped": "Wrzucanie przerwane: {}",
     "letters": "zokp",
@@ -1320,7 +1457,6 @@
     "copies": "Druga kopia",
     "this_column": "ta",
     "other_column": "tamta",
-    "running": "Porządkuję {}… ({})",
     "done": "Uporządkowano {} · Ctrl+Z cofa",
     "nested": "zbędny folder: {}",
     "nested_folder": "zbędny folder",

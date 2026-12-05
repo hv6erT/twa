@@ -9,6 +9,7 @@
 
 #include "tal/event.hpp"
 #include "tal/fs.hpp"
+#include "tal/geometry.hpp"
 #include "tal/json.hpp"
 #include "tal/port.hpp"
 
@@ -17,6 +18,8 @@ namespace twa {
 class View;
 
 class Card;
+
+class Operation;
 
 struct Retitled : tal::Event {};
 
@@ -48,6 +51,16 @@ struct OptionAsked : tal::Event {
 
     What what;
     std::string id;
+};
+
+struct TaskAsked : tal::Event {
+    enum class What { stop, menu, target };
+
+    TaskAsked(What asked, std::shared_ptr<Operation> one, std::optional<tal::Spot> where = std::nullopt) : what(asked), operation(std::move(one)), at(where) {}
+
+    What what;
+    std::shared_ptr<Operation> operation;
+    std::optional<tal::Spot> at;
 };
 
 class Card : public std::enable_shared_from_this<Card> {

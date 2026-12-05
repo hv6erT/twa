@@ -124,7 +124,7 @@ tal::Task<void> Measured::make(const tal::Path& folder) {
 }
 
 // Moves `from` to `to`, unless refused.
-tal::Task<void> Measured::move(const tal::Path& from, const tal::Path& to, tal::fs::Conflict how) {
+tal::Task<void> Measured::move(const tal::Path& from, const tal::Path& to, tal::fs::Moving how) {
     refused("moving " + from.text());
     co_await inner_->move(from, to, how);
 }

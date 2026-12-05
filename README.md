@@ -10,7 +10,8 @@ A file manager for the terminal that keeps libraries of films and music in order
 
 - **Files.** Panes and cards, folders in columns, marks, filters (masks and regular
   expressions), the preview of texts, images and PDF, the properties of an entry. Copying,
-  moving, the trash and deleting for good go through a queue of operations (Alt+J); a name met
+  moving, the trash and deleting for good go through a queue of operations (Alt+J), which can be
+  paused, stopped and reordered, the bar of the one under way at the foot of the screen; a name met
   twice asks what to do. Every change goes to the journal (Alt+Z), and Ctrl+Z and Ctrl+Y take it
   back and do it again.
 - **Network.** Shares of Windows and Samba in "This computer", reached with the login the system
