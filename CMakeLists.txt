@@ -167,7 +167,7 @@ add_library(twa-core STATIC
   src/workspace.cpp)
 target_include_directories(twa-core PUBLIC src)
 twa_warned(twa-core)
-target_link_libraries(twa-core PUBLIC tal-ui tal-net)
+target_link_libraries(twa-core PUBLIC tal-ui tal-net tal-media)
 # The texts of twa in its languages (texts/*.json), made into twa::said and checked while it is
 # built; the files travel inside the program (twa::languages), so nothing has to lie beside it.
 tal_texts(twa-core texts/en-US.json twa::said)
