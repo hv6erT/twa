@@ -845,6 +845,13 @@ void OptionsCard::place(tal::Port<tal::fs::Files> files, tal::Path folder) {
     told(made);
 }
 
+// The library of the folder shown looked at again, as one was removed (`Restated`).
+void OptionsCard::relook() {
+    Restated made;
+
+    told(made);
+}
+
 // The places of the network kept in this computer, as the part "Network" shows them; the views
 // hear `Restated` when they changed.
 void OptionsCard::kept(std::vector<tal::fs::Share> places) {
@@ -1784,7 +1791,8 @@ private:
 // leaving it (`endings_of`), with what the sieve judges beyond the endings said under them; and
 // what the libraries furnish what comes in with (`Options::furnish`), four switches turned by Space
 // or a click; beside them, the same way, five switches of what the review of a library reports
-// (`Options::reports`).
+// (`Options::reports`). Last, in a library, the button "Remove the library…" (class "error"), which
+// asks for its removal (`OptionAsked`): the files stay.
 class OptionsView::Library : public Part {
 public:
     explicit Library(OptionsCard& card) : Part(card), rows_(std::make_shared<Rows>()) {
@@ -1828,6 +1836,8 @@ public:
 
         labeled(said::options::sieve::grounds(), "hint");
         tal::Row& switches = children().add<tal::Row>(2);
+
+        removal_ = &children().add<tal::Row>(2);
         tal::Column& furnishes = switches.children().add<tal::Column>();
         tal::Column& reports = switches.children().add<tal::Column>();
 
@@ -1957,6 +1967,12 @@ private:
             choices_->share(tal::Share{1, 3});
             choices_->show(found->second.library, {}, {});
             hooks_.add(choices_->on<LibraryChosen>([this](LibraryChosen& what) { works_.run(written(what.library)); }));
+
+            auto removing = std::make_shared<tal::Action>(said::library::remove());
+
+            removal_->children().add<tal::Button>(removing).add_class("error");
+            removal_->children().add<tal::Label>(said::library::remove_note()).add_class("hint");
+            hooks_.add(removing->on<tal::Run>([this](tal::Run&) { card_.ask(OptionAsked::What::unfound, std::string{root_->stored()}); }));
         }
     }
 
@@ -2076,6 +2092,7 @@ private:
     tal::Label* note_ = nullptr;
     tal::Column* holder_ = nullptr;
     LibraryChoices* choices_ = nullptr;
+    tal::Row* removal_ = nullptr;
     std::shared_ptr<Rows> rows_;
     tal::Table* sources_ = nullptr;
     std::optional<bool> keyed_;

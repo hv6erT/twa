@@ -120,10 +120,18 @@
       {"select": "dialog.error:current::title", "style": {"ink": "white", "paper": "red", "bold": true}},
       {"select": "button", "style": {"ink": "black", "paper": "lightgray", "reverse": false}},
       {"select": "button::key", "style": {"ink": "red", "paper": "lightgray", "under": false, "bold": true}},
-      {"select": "button:focus", "style": {"ink": "black", "paper": "cyan", "bold": true, "reverse": false}},
-      {"select": "button:focus::key", "style": {"ink": "black", "paper": "cyan", "bold": true, "under": true}},
+      {"select": "button:focus", "style": {"ink": "lightgray", "paper": "black", "bold": true, "reverse": false}},
+      {"select": "button:focus::key", "style": {"ink": "lightgray", "paper": "black", "bold": true, "under": true}},
       {"select": "button:hover", "style": {"ink": "black", "paper": "cyan", "reverse": false}},
       {"select": "button:disabled", "style": {"ink": "black", "paper": "blue", "faint": false}},
+      {"select": "button:disabled::key", "style": {"ink": "black", "paper": "blue", "faint": false, "bold": false, "under": false}},
+      {"select": "button.primary", "style": {"ink": "black", "paper": "cyan", "bold": true, "reverse": false}},
+      {"select": "button.primary::key", "style": {"ink": "black", "paper": "cyan", "bold": true, "under": false}},
+      {"select": "button.primary:hover", "style": {"ink": "black", "paper": "cyan", "bold": true, "under": true, "reverse": false}},
+      {"select": "button.error", "style": {"ink": "white", "paper": "red", "bold": true, "reverse": false}},
+      {"select": "button.error::key", "style": {"ink": "white", "paper": "red", "bold": true, "under": false}},
+      {"select": "error button.primary", "style": {"ink": "white", "paper": "red", "bold": true, "reverse": false}},
+      {"select": "error button.primary::key", "style": {"ink": "white", "paper": "red", "bold": true, "under": false}},
       {"select": "tick", "style": {"ink": "black", "paper": "lightgray"}},
       {"select": "tick::key", "style": {"ink": "red", "under": false, "bold": true}},
       {"select": "tick:focus", "style": {"ink": "black", "paper": "cyan", "reverse": false}},
@@ -195,12 +203,11 @@
       {"select": "search label::bad", "style": {"ink": "red"}},
       {"select": "search label::faint", "style": {"ink": "black"}},
       {"select": "search label::busy", "style": {"ink": "black"}},
-      {"select": "search button.default", "style": {"ink": "black", "paper": "cyan", "bold": true}},
       {"select": "intake label.title", "style": {"ink": "white", "bold": true}},
       {"select": "intake label.section", "style": {"ink": "yellow", "bold": true}},
       {"select": "intake label.chip", "style": {"ink": "black", "paper": "cyan"}},
       {"select": "intake label.chip.lit", "style": {"ink": "black", "paper": "yellow", "bold": true}},
-      {"select": "intake label.chip.bad", "style": {"ink": "red", "paper": "cyan"}},
+      {"select": "intake label.chip.bad", "style": {"ink": "white", "paper": "red"}},
       {"select": "intake label.busy", "style": {"ink": "black"}},
       {"select": "intake table::ok", "style": {"ink": "color22"}},
       {"select": "intake table::clash", "style": {"ink": "black"}},
@@ -239,6 +246,6 @@
       {"select": "values table::head", "style": {"ink": "black", "paper": "lightgray"}},
       {"select": "values label.warn", "style": {"ink": "red", "paper": "lightgray"}}
     ],
-    "glyphs": {}
+    "glyphs": {"button.left": "", "button.right": "", "button.primary.left": "", "button.primary.right": ""}
   }
 }

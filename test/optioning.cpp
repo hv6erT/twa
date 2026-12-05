@@ -1410,6 +1410,36 @@ TRIAL("Options: the button Save of the properties in the colors of the changes, 
     }
 }
 
+// W8f: in every skin a button is a filled box without brackets; the primary one stands apart in
+// the colors of the accent, in a window of an error (and a button of the class "error") in those of
+// a wrong field; the focus stands apart from both.
+TRIAL("Options: buttons without brackets, the primary one apart, red for an error, in every skin") {
+    const twa::Skins skins;
+    const std::vector<std::vector<std::string>> plain{{"button"}, {"dialog"}, {"window", "popup"}};
+    const std::vector<std::vector<std::string>> primary{{"button", "primary"}, {"dialog"}, {"window", "popup"}};
+    const std::vector<std::vector<std::string>> erasing{{"button", "primary"}, {"dialog", "error"}, {"window", "popup"}};
+    const std::vector<std::vector<std::string>> danger{{"button", "error"}, {"options"}, {"window", "popup"}};
+    const std::vector<std::vector<std::string>> wrong{{"input", "wrong"}, {"dialog"}, {"window", "popup"}};
+
+    for (const twa::Skin& one : skins.all()) {
+        for (const char* name : {"button.left", "button.right", "button.primary.left", "button.primary.right"}) {
+            SAME(one.sheet.glyph(name, true), std::string_view{});
+            SAME(one.sheet.glyph(name, false), std::string_view{});
+        }
+
+        const tal::Look made = look_in(one.sheet, plain);
+        const tal::Look main = look_in(one.sheet, primary);
+        const tal::Look focused = look_in(one.sheet, plain, {tal::State::focus});
+
+        OUGHT(made.paper.has_value() && main.paper != made.paper && main.bold);
+        OUGHT(focused.paper != made.paper && focused.paper != main.paper);
+        SAME(look_in(one.sheet, primary, {tal::State::focus}).paper, focused.paper);
+        SAME(look_in(one.sheet, erasing).paper, look_in(one.sheet, wrong).paper);
+        SAME(look_in(one.sheet, danger).paper, look_in(one.sheet, wrong).paper);
+        OUGHT(look_in(one.sheet, primary, {tal::State::hover}).under);
+    }
+}
+
 // W7c: in every skin the head of the album card looks as that of the properties: the title, the
 // chips and the chips that stand out.
 TRIAL("Options: the head of the album card as that of the properties, in every skin") {

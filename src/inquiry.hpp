@@ -116,7 +116,7 @@ public:
 
     [[nodiscard]] tal::Task<std::vector<Poster>> backdrops(Form form, std::vector<Identity> known);
 
-    [[nodiscard]] tal::Task<std::vector<AlbumRelease>> releases(AlbumAsked asked, bool again);
+    [[nodiscard]] tal::Task<std::vector<AlbumRelease>> releases(AlbumAsked asked);
 
     [[nodiscard]] tal::Task<std::vector<Poster>> covers(std::vector<Identity> known);
 

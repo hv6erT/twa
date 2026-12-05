@@ -255,75 +255,6 @@ TRIAL("Album: the card of an album, its tags written and taken back") {
     SAME(track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/02 - Track 2.mp3").title, std::string{"Nokturn Es-dur op. 9 nr 2"});
 }
 
-// "Search…" opens the window that searches MusicBrainz for it, by its artist and
-// title from the tags, asked at once: the release it knows. Another title typed is asked once the
-// typing rests and gives another release, with its tracks beside it; chosen, it joins the releases
-// of the card, picked for the tags, the titles of its tracks after the arrows.
-TRIAL("Album: another release found by a search") {
-    Desk desk;
-    Scene scene{{.screen = {150, 44}}};
-
-    stocked(desk);
-    scripted(desk);
-    desk.web->script.insert(desk.web->script.begin(), Line{"Nocturnes", 200, R"({"releases": [{"id": "r-2"}]})"});
-    desk.web->script.insert(desk.web->script.begin(),
-                            Line{"/ws/2/release/r-2?", 200,
-                                 R"({"id": "r-2", "title": "Nocturnes", "date": "2001", "country": "PL", "artist-credit": [{"name": "Chopin"}], "release-group": {"id": "g-2", "first-release-date": "2001"},
-                                     "media": [{"position": 1, "format": "CD", "tracks": [{"position": 1, "title": "Nocturne in B-flat minor", "recording": {"id": "rec-3"}}, {"position": 2, "title": "Nocturne in E-flat major", "recording": {"id": "rec-4"}}]}]})"});
-
-    Shown shown{desk, scene};
-
-    shown.opened("Nokturny (1996)");
-
-    AlbumCard* card = shown.album();
-
-    OUGHT(card != nullptr);
-
-    if (card == nullptr) return;
-
-    const std::optional<tal::Spot> search = scene.where(twa::said::album::search());
-
-    OUGHT(search.has_value());
-
-    if (!search) return;
-
-    scene.click(*search);
-    shown.settled();
-
-    auto* form = shown.top<twa::AlbumSearchForm>();
-
-    OUGHT(form != nullptr);
-
-    if (form == nullptr) return;
-
-    UNTIL(desk.loop, !form->searching());
-    shown.settled();
-
-    SAME(*form->artist().text, std::string{"Chopin"});
-    SAME(*form->album().text, std::string{"Nokturny"});
-    SAME(form->found().size(), std::size_t{1});
-
-    form->album().text = std::string{"Nocturnes"};
-    shown.settled();
-
-    SAME(form->found().front().id, std::string{"r-1"});
-
-    UNTIL(desk.loop, form->found().size() == std::size_t{1} && form->found().front().id == "r-2" && !form->searching());
-    shown.settled();
-
-    OUGHT(form->about().text->find("1. Nocturne in B-flat minor") != std::string::npos);
-    SAME(form->judged().certainties.size(), std::size_t{1});
-
-    form->results().focus();
-    scene.press(Key{Code::enter});
-    shown.settled();
-
-    OUGHT(shown.top<twa::AlbumSearchForm>() == nullptr);
-    SAME(card->releases().size(), std::size_t{2});
-    SAME(card->picked(), std::optional<std::size_t>{1});
-    OUGHT(shown.line_with("Track 1  → Nocturne in B-flat minor").has_value());
-}
-
 // A track that cannot be written stops the writing there: its trouble said, the tracks after it
 // left as they were, nothing for the journal when nothing was written.
 TRIAL("Album: a track that cannot be written stops the writing") {
@@ -353,50 +284,6 @@ TRIAL("Album: a track that cannot be written stops the writing") {
     SAME(card->written(), std::size_t{0});
     SAME(track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/02 - Track 2.mp3").title, std::string{"Track 2"});
     SAME(shown.screen->journal().records().size(), std::size_t{0});
-}
-
-// Alt+K on the album card: the window of the covers of the release from the Cover Art Archive,
-// its thumbnail fetched; Enter keeps the cover of 1200 as cover.jpg, the one there was in the
-// library's trash, and the card shows it; Ctrl+Z gives the old one back. Outside a library of
-// music Alt+I opens the card of properties as before.
-TRIAL("Album: the cover of the source chosen, kept and taken back") {
-    Desk desk;
-    Scene scene{{.screen = {150, 50}}};
-
-    stocked(desk);
-    scripted(desk);
-
-    Shown shown{desk, scene};
-
-    shown.opened("Nokturny (1996)");
-
-    OUGHT(shown.album() != nullptr);
-
-    scene.press(Key{U'k', Mods{.alt = true}});
-    shown.settled();
-
-    twa::PosterForm* form = shown.top<twa::PosterForm>();
-
-    OUGHT(form != nullptr);
-
-    if (form == nullptr) return;
-
-    SAME(form->posters().size(), std::size_t{1});
-    SAME(form->posters()[0].large, std::string{"https://c/front-1200.jpg"});
-
-    scene.press(Key{Code::enter});
-    shown.settled();
-
-    OUGHT(shown.top<twa::PosterForm>() == nullptr);
-    SAME(text_at(desk, "/Muzyka/Chopin/Nokturny (1996)/cover.jpg"), std::string{"new cover"});
-    SAME(shown.album()->cover(), tal::bytes("new cover"));
-    SAME(shown.screen->journal().records().size(), std::size_t{1});
-    OUGHT(shown.screen->journal().records()[0].act == Journal::Act::rewrite);
-
-    scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
-
-    SAME(text_at(desk, "/Muzyka/Chopin/Nokturny (1996)/cover.jpg"), std::string{"old cover"});
 }
 
 // W7a. The card beside, opened on an album, follows the folder card out of the library of music and

@@ -680,10 +680,9 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 // `Filtered`, `OptionAsked`, `SaveAsked`, `SaveEnded`, `CheckAsked`, `ChecksAsked`,
 // `ReleasesAsked`, `ReportAsked`, `SideShowAsked`, `SideTrashAsked`, `ValuesAsked`, `TreeOpened`,
 // `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `CardAsked` and `OpenAsked` of the
-// workspace), and logins and places forgotten asked for, what items ask for and what goes to the
-// journal (`FinishAsked`, `LoginAsked`, `PlaceForgetAsked`, `ItemAsked`, `Journaled`,
-// `CoverAsked`, `AlbumSearchAsked`, `RevertAsked`, `ReturnAsked`), and a card that follows asking
-// for one of another kind (`RefitAsked`).
+// workspace), and logins and places forgotten asked for and what goes to the journal
+// (`FinishAsked`, `LoginAsked`, `PlaceForgetAsked`, `Journaled`, `RevertAsked`, `ReturnAsked`), and
+// a card that follows asking for one of another kind (`RefitAsked`).
 void Workspace::heard(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -793,11 +792,6 @@ void Workspace::heard(Pane& pane) {
 
         notified(told_on);
     }));
-    hooks.add(pane.on<ItemAsked>([this](ItemAsked& what) {
-        ItemAsked told_on{what.card, what.what};
-
-        notified(told_on);
-    }));
     hooks.add(pane.on<ReturnAsked>([this](ReturnAsked& what) {
         ReturnAsked told_on{what.card};
 
@@ -810,16 +804,6 @@ void Workspace::heard(Pane& pane) {
     }));
     hooks.add(pane.on<Journaled>([this](Journaled& what) {
         Journaled told_on{what.act, what.traces};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<CoverAsked>([this](CoverAsked& what) {
-        CoverAsked told_on{what.card};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<AlbumSearchAsked>([this](AlbumSearchAsked& what) {
-        AlbumSearchAsked told_on{what.card};
 
         notified(told_on);
     }));

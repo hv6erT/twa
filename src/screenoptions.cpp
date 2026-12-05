@@ -284,6 +284,7 @@ void Screen::asked_option(const OptionAsked& what) {
 
             break;
         case OptionAsked::What::secret: keying(); break;
+        case OptionAsked::What::unfound: library_->unfounding(tal::Path::restored(what.id)); break;
     }
 }
 

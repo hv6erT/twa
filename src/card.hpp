@@ -42,7 +42,7 @@ struct FileOpenAsked : tal::Event {
 };
 
 struct OptionAsked : tal::Event {
-    enum class What { key, rule, sample, fill, secret };
+    enum class What { key, rule, sample, fill, secret, unfound };
 
     OptionAsked(What asked, std::string about) : what(asked), id(std::move(about)) {}
 

@@ -2397,13 +2397,13 @@ TRIAL("Properties: the button Save while changes wait") {
     furnished(desk);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
-    const std::string button = "[ " + said::sheet::save() + " ]";
+    const std::string button = " " + said::sheet::save() + " ";
 
     OUGHT(!shown.view().saving_shown() && !scene.where(button).has_value());
     OUGHT(!shown.card().give(shown.row("file.name"), "d.txt").has_value());
     shown.settled();
 
-    OUGHT(shown.view().saving_shown() && scene.where(button).has_value() && shown.view().save_button().has_class("save"));
+    OUGHT(shown.view().saving_shown() && scene.where(button).has_value() && shown.view().save_button().has_class("save") && *shown.view().save_button().primary);
 
     shown.opened("file.name");
 

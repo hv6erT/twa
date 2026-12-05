@@ -670,16 +670,15 @@ tal::Task<std::vector<Poster>> Inquiry::pictures(Form form, std::vector<Identity
 }
 
 // The releases of the album `asked` (its artist and title) from the first source that knows
-// albums, the answer kept with the others unless asked `again`; none when it has none; the last
-// trouble when every source that knows albums failed.
-tal::Task<std::vector<AlbumRelease>> Inquiry::releases(AlbumAsked asked, bool again) {
+// albums, the answer kept with the others; none when it has none; the last trouble when every source that knows albums failed.
+tal::Task<std::vector<AlbumRelease>> Inquiry::releases(AlbumAsked asked) {
     co_await opened();
 
     const std::string key = "album:" + normalized(asked.artist) + "/" + normalized(asked.album);
     std::optional<tal::Trouble> failed;
 
     for (std::size_t at = 0; at < sources_.size(); ++at) {
-        const Reply* kept_before = again ? nullptr : replies_[at]->of(key);
+        const Reply* kept_before = replies_[at]->of(key);
         Value got = kept_before != nullptr ? kept_before->value : Value{};
 
         if (kept_before == nullptr) {

@@ -13,7 +13,7 @@ namespace twa {
 namespace {
 
 // The version of seen.json this twa writes.
-constexpr std::int64_t seen_version = 1;
+constexpr std::int64_t seen_version = 2;
 
 // How much of seen.json is read: room for a library of a hundred thousand entries and more.
 constexpr tal::json::Limits seen_limits{std::size_t{256} << 20, 64, std::size_t{32} << 20, 400};
@@ -138,6 +138,8 @@ tal::json::Value recognized_saved(const Recognized& one) {
 
     if (one.edition) made.put("edition", true);
 
+    put_text(made, "misdescribed", one.misdescribed);
+
     tal::json::Value known = tal::json::Value::array();
 
     for (const Identity& identity : one.known) {
@@ -205,6 +207,7 @@ std::optional<Recognized> recognized_read(const tal::json::Value& record) {
 
     made.described_year = small_at(record, "described_year");
     made.edition = yes_at(record, "edition");
+    made.misdescribed = text_at(record, "misdescribed");
 
     if (const tal::json::Value* known = record.find("known"); known != nullptr && known->kind() == tal::json::Kind::array)
         for (std::size_t at = 0; at < known->size(); ++at)
@@ -341,7 +344,8 @@ tal::Task<void> Seen::written() {
 }
 
 // What the library's file holds now; none when there is none, it is not one, or it was written
-// for another kind of library or another server.
+// by another version of it (what the disk says has grown since) or for another kind of library or
+// another server.
 tal::Task<std::map<std::string, Glimpse>> Seen::on_disk() const {
     std::map<std::string, Glimpse> made;
     tal::json::Value record;
@@ -354,7 +358,7 @@ tal::Task<std::map<std::string, Glimpse>> Seen::on_disk() const {
         co_return made;
     }
 
-    if (record.kind() != tal::json::Kind::object) co_return made;
+    if (record.kind() != tal::json::Kind::object || number_at(record, "version") != seen_version) co_return made;
 
     if (number_at(record, "holding") != static_cast<std::int64_t>(library_.holding) || number_at(record, "server") != static_cast<std::int64_t>(library_.server)) co_return made;
 

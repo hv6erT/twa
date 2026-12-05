@@ -234,7 +234,7 @@ void AlbumCard::consult(std::vector<std::shared_ptr<Source>> sources) {
     sources_ = std::move(sources);
     inquiry_.reset();
 
-    if (stage_ == Stage::ready) looks_.run(asked(generation_, false));
+    if (stage_ == Stage::ready) looks_.run(asked(generation_));
 }
 
 // Chooses the release `release` for the tags; again, chooses none.
@@ -263,48 +263,6 @@ void AlbumCard::write() {
     written_ = 0;
     restated();
     writes_.run(writing(planned()));
-}
-
-// Asks the sources again, past the answer kept.
-void AlbumCard::ask_again() {
-    if (stage_ == Stage::ready && !asking_) looks_.run(asked(generation_, true));
-}
-
-// Asks for the window of the covers (`CoverAsked`).
-void AlbumCard::ask_cover() {
-    if (!folder_ || stage_ == Stage::none || stage_ == Stage::reading) return;
-
-    CoverAsked made{*this};
-
-    told(made);
-}
-
-// Asks for the window that searches the sources for the album (`AlbumSearchAsked`); nothing while
-// it is read or written, or without a source to ask.
-void AlbumCard::ask_search() {
-    if (stage_ != Stage::ready || inquiry_ == nullptr) return;
-
-    AlbumSearchAsked made{*this};
-
-    told(made);
-}
-
-// The release `chosen` found by a search, for the tags: among the releases (in place of the same
-// one), weighed again with them by the tracks, and picked.
-void AlbumCard::take(AlbumRelease chosen) {
-    if (stage_ != Stage::ready) return;
-
-    const auto same = std::find_if(releases_.begin(), releases_.end(), [&chosen](const AlbumRelease& one) { return one.source == chosen.source && one.id == chosen.id; });
-    std::size_t at = static_cast<std::size_t>(same - releases_.begin());
-
-    if (same == releases_.end()) releases_.push_back(std::move(chosen));
-    else *same = std::move(chosen);
-
-    const std::string album = known_.name.title.empty() && !tracks_.empty() ? tracks_.front().album : known_.name.title;
-
-    judged_ = albums_judged(AlbumClues{known_.artist, album, known_.name.year, tracks_}, releases_);
-    picked_ = at;
-    restated();
 }
 
 // Reads the album shown again, as the disk has it now.
@@ -458,14 +416,13 @@ tal::Task<void> AlbumCard::read(tal::fs::Entry entry, std::uint64_t generation) 
     restated();
     retitled();
 
-    if (!tracks_.empty()) co_await asked(generation, false);
+    if (!tracks_.empty()) co_await asked(generation);
 }
 
-// The releases of the album from the sources (asked `again` past the answer kept), weighed against
-// the album on the disk (`albums_judged`); the best one chosen when it is certain or close. The
+// The releases of the album from the sources, weighed against the album on the disk (`albums_judged`); the best one chosen when it is certain or close. The
 // sources are silent without an inquiry or when every one failed. Nothing once another album is
 // shown.
-tal::Task<void> AlbumCard::asked(std::uint64_t generation, bool again) {
+tal::Task<void> AlbumCard::asked(std::uint64_t generation) {
     if (inquiry_ == nullptr && !sources_.empty()) inquiry_ = std::make_shared<Inquiry>(files_, root_, sources_);
 
     const std::shared_ptr<Inquiry> asking = inquiry_;
@@ -489,7 +446,7 @@ tal::Task<void> AlbumCard::asked(std::uint64_t generation, bool again) {
     try {
         const AlbumAsked about{artist, album};
 
-        got = co_await asking->releases(about, again);
+        got = co_await asking->releases(about);
     } catch (const tal::Trouble&) {
         failed = true;
     }
@@ -646,14 +603,8 @@ AlbumView::AlbumView(std::shared_ptr<AlbumCard> card) : View(card), lines_(std::
     hint_->wrap = true;
     answers_ = &column.children().add<tal::Row>(2);
     save_ = std::make_shared<tal::Action>(said::album::save("0"));
-    cover_ = std::make_shared<tal::Action>(said::album::cover());
-    again_ = std::make_shared<tal::Action>(said::album::again());
-    search_ = std::make_shared<tal::Action>(said::album::search());
 
     hooks_.add(save_->on<tal::Run>([this](tal::Run&) { album().write(); }));
-    hooks_.add(cover_->on<tal::Run>([this](tal::Run&) { album().ask_cover(); }));
-    hooks_.add(again_->on<tal::Run>([this](tal::Run&) { album().ask_again(); }));
-    hooks_.add(search_->on<tal::Run>([this](tal::Run&) { album().ask_search(); }));
     hooks_.add(card->on<Restated>([this](Restated&) { shown(); }));
     hooks_.add(on<tal::Arranged>([this](tal::Arranged&) { retired_.clear(); }));
     hooks_.add(sheet_->on<tal::Picked>([this](tal::Picked& what) {
@@ -812,12 +763,6 @@ void AlbumView::shown() {
         save_->text(said::album::save(std::to_string(card.changes())));
         (void)answers_->children().add<tal::Button>(save_);
     }
-
-    if (ready) (void)answers_->children().add<tal::Button>(cover_);
-
-    if (ready && !card.asking() && card.inquiry() != nullptr) (void)answers_->children().add<tal::Button>(again_);
-
-    if (ready && card.stage() == AlbumCard::Stage::ready && card.inquiry() != nullptr) (void)answers_->children().add<tal::Button>(search_);
 }
 
 // Changes the title of `track` in its row: a field over its title after the arrow, with the title

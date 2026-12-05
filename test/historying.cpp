@@ -303,8 +303,8 @@ TRIAL("History: the card, an entry taken back, a state returned to") {
 
     desk.file("/Filmy/c.mkv", "taken");
     shown.pointed(1);
-    OUGHT(scene.where("[ " + twa::said::chronicle::return_to() + " ]").has_value());
-    scene.click(*scene.where("[ " + twa::said::chronicle::return_to() + " ]"));
+    OUGHT(scene.where(" " + twa::said::chronicle::return_to() + " ").has_value());
+    scene.click(*scene.where(" " + twa::said::chronicle::return_to() + " "));
     shown.settled();
 
     SAME(card->note(), twa::said::chronicle::refused(twa::said::chronicle::taken(Path{"/Filmy/c.mkv"}.text())));
@@ -317,7 +317,7 @@ TRIAL("History: the card, an entry taken back, a state returned to") {
 
     scene.wait(1s);
     shown.pointed(1);
-    scene.click(*scene.where("[ " + twa::said::chronicle::return_to() + " ]"));
+    scene.click(*scene.where(" " + twa::said::chronicle::return_to() + " "));
     shown.settled();
 
     SAME(card->note(), std::string{});

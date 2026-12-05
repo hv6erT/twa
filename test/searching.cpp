@@ -46,6 +46,7 @@ using tal::testing::Scene;
 using twa::SearchForm;
 using twa::Standing;
 using twa::trial::Desk;
+using twa::trial::button_said;
 
 // The library of films /Filmy of the disk of `desk`, for Jellyfin, TMDB on with a key: "Heat"
 // without a year (two films of the name at the source), "Obsesja" the source knows nothing of, a
@@ -553,21 +554,6 @@ TRIAL("Searching: what is typed while the sources are asked, asked after") {
     OUGHT(form->about().text->find("Michael Mann") == std::string::npos);
 }
 
-namespace {
-
-// The button of the window `form` that runs an action said `said`, or none.
-const tal::Button* button_said(const tal::Node& form, const std::string& said) {
-    for (const tal::Node& one : form.children()) {
-        if (const auto* button = dynamic_cast<const tal::Button*>(&one); button != nullptr && button->action().text() == said) return button;
-
-        if (const tal::Button* inside = button_said(one, said)) return inside;
-    }
-
-    return nullptr;
-}
-
-}
-
 // A recording of a service: the window shows its title without the tail and the date, and says
 // so; the chip of films lit, the year empty with its hint; the line of the sources with how many
 // results each gave; the results with the original title apart and their sources by letter, the
@@ -631,7 +617,8 @@ TRIAL("Searching: the window as its design, its keys at the foot of the screen")
 
     const tal::Button* pick = button_said(*form, twa::said::search::pick());
 
-    OUGHT(pick != nullptr && pick->has_class("default"));
+    OUGHT(pick != nullptr && *pick->primary);
+    OUGHT(button_said(*form, twa::said::search::manual()) != nullptr && !*button_said(*form, twa::said::search::manual())->primary);
     SAME(form->keys(), twa::said::search::keys());
     OUGHT(scene.row(43).starts_with(twa::said::search::keys().substr(0, 20)));
     OUGHT(!scene.where(twa::said::commands::palette()).has_value());
@@ -674,7 +661,7 @@ TRIAL("Searching: nothing found, the title typed by hand over the window") {
     OUGHT(!scene.where(twa::said::search::column_title()).has_value());
     OUGHT(button_said(*form, twa::said::search::again()) != nullptr);
     OUGHT(button_said(*form, twa::said::search::leave()) != nullptr);
-    OUGHT(button_said(*form, twa::said::search::manual())->has_class("default"));
+    OUGHT(*button_said(*form, twa::said::search::manual())->primary);
     OUGHT(button_said(*form, twa::said::search::pick()) == nullptr);
     SAME(form->keys(), twa::said::search::keys_none());
 

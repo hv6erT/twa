@@ -51,6 +51,7 @@ struct Recognized {
     std::string printed{};
     std::string twin{};
     std::string picture{};
+    std::string misdescribed{};
 
     [[nodiscard]] bool askable() const;
 
@@ -60,6 +61,8 @@ struct Recognized {
 
     friend bool operator==(const Recognized&, const Recognized&) = default;
 };
+
+[[nodiscard]] bool described_fits(const Recognized& one, std::string_view text, int now);
 
 struct Recognizing : tal::Event {};
 
@@ -102,6 +105,8 @@ public:
     [[nodiscard]] const tal::Path& root() const { return root_; }
 
     [[nodiscard]] const Library& library() const { return library_; }
+
+    [[nodiscard]] const Prints* prints() const { return prints_.get(); }
 
     [[nodiscard]] const tal::Path& folder() const { return folder_; }
 

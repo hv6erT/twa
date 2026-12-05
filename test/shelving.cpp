@@ -240,6 +240,32 @@ TRIAL("Shelving: the year and the numbers of a description") {
     SAME(twa::identities_of("<movie><id>tt12</id><title>Heat</title></movie>"), std::vector<twa::Identity>{});
 }
 
+// W8f: a description beside a film that cannot be of it, weighed as the sources are: another
+// title and another year, another title and the length of another cut, or a length far from the
+// file's, are of another film; another title alone (a Polish one), or one the original title
+// matches, is of this one; what a description does not say counts for it.
+TRIAL("Shelving: a description of another film beside one") {
+    twa::Recognized one;
+
+    one.name.title = "Ogniem i mieczem";
+    one.name.year = 1999;
+    one.duration = std::chrono::seconds{175 * 60};
+
+    OUGHT(!twa::described_fits(one, "<movie><title>Pan Tadeusz</title><year>1999</year><runtime>147</runtime></movie>", 2026));
+    OUGHT(!twa::described_fits(one, "<movie><title>Rejs</title><year>1970</year></movie>", 2026));
+    OUGHT(!twa::described_fits(one, "<movie><title>Ogniem i mieczem</title><year>1999</year><runtime>600</runtime></movie>", 2026));
+    OUGHT(twa::described_fits(one, "<movie><title>Ogniem i mieczem</title><year>1999</year><runtime>175</runtime></movie>", 2026));
+    OUGHT(twa::described_fits(one, "<movie><title>With Fire and Sword</title><originaltitle>Ogniem i mieczem</originaltitle><year>1970</year></movie>", 2026));
+    OUGHT(twa::described_fits(one, "<movie><title>With Fire and Sword</title><year>1999</year><runtime>175</runtime></movie>", 2026));
+    OUGHT(twa::described_fits(one, "<movie><title>With Fire and Sword</title></movie>", 2026));
+    OUGHT(twa::described_fits(one, "Ogniem.i.mieczem.1999.1080p\nhttps://www.imdb.com/title/tt0128378/", 2026));
+
+    one.duration.reset();
+
+    OUGHT(twa::described_fits(one, "<movie><title>Ogniem i mieczem</title><year>1999</year><runtime>600</runtime></movie>", 2026));
+    OUGHT(!twa::described_fits(one, "<movie><title>Pan Tadeusz</title><year>1970</year><runtime>147</runtime></movie>", 2026));
+}
+
 namespace {
 
 // What TMDB answers in the trials: two films named Heat, one Diuna, and Heat found by its number of

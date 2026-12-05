@@ -265,12 +265,20 @@ std::size_t Intake::added() const {
 }
 
 // How much junk the review puts into the library's trash: the files the sieve keeps out of the
-// items chosen (an item kept out as junk or blocked is its one file), when junk is reported.
+// items chosen (an item kept out as junk or blocked is its one file) and the folders in them that
+// go whole (`Nested::aside`, each one thing with what it holds), when junk is reported.
 std::size_t Intake::trashed() const {
     std::size_t made = 0;
 
-    for (const Item& one : items_)
-        if (one.chosen && reports_.junk) made += static_cast<std::size_t>(std::count_if(one.files.begin(), one.files.end(), [](const Sifted& file) { return file.said.lot != Lot::kept; }));
+    for (const Item& one : items_) {
+        if (!one.chosen || !reports_.junk) continue;
+
+        const auto apart = [&one](const Sifted& file) {
+            return file.said.lot != Lot::kept && std::none_of(one.nested.aside.begin(), one.nested.aside.end(), [&file](const tal::Path& folder) { return file.from.within(folder); });
+        };
+
+        made += static_cast<std::size_t>(std::count_if(one.files.begin(), one.files.end(), apart)) + one.nested.aside.size();
+    }
 
     return made;
 }
@@ -450,7 +458,7 @@ void Intake::arrived() {
         one.clash.reset();
         one.examined = true;
         one.undecided = said->standing == Standing::deciding || said->standing == Standing::unknown;
-        one.chosen = said->standing == Standing::moving;
+        one.chosen = said->standing == Standing::moving && said->misdescribed.empty();
 
         if (reviewing_ && !reports_.misplaced && said->standing == Standing::moving && !said->now.empty()) {
             one.known.target = said->now;
@@ -467,7 +475,7 @@ void Intake::arrived() {
                 if (made.standing == Standing::moving || made.standing == Standing::placed) {
                     one.known = std::move(made);
                     one.picked = order.front();
-                    one.chosen = one.known.standing == Standing::moving;
+                    one.chosen = one.known.standing == Standing::moving && one.known.misdescribed.empty();
                 }
             }
         }
@@ -593,7 +601,7 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
 
         one.clash = clash;
 
-        if (clash && !before.touched) one.chosen = clash->settling != Settling::skip;
+        if (clash && !before.touched) one.chosen = clash->settling != Settling::skip && one.known.misdescribed.empty();
 
         changed();
     }
@@ -626,10 +634,20 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
     }
 
     std::vector<Sifted> sifted;
+    Nested nested;
 
     try {
-        if (reviewing_ && before.known.standing == Standing::placed) sifted = co_await sifted_in_place(files_, before.entry, rules_);
-        else sifted = co_await sifted_of(files_, root_, library_, kind_, Arrival{before.entry, before.known, clash, {}, reviewing_, false}, rules_, now);
+        if (reviewing_ && before.known.standing == Standing::placed) {
+            sifted = co_await sifted_in_place(files_, before.entry, rules_);
+
+            if (!reports_.junk)
+                for (Sifted& file : sifted)
+                    if (!file.to.empty()) file.to = file.from;
+        } else {
+            sifted = co_await sifted_of(files_, root_, library_, kind_, Arrival{before.entry, before.known, clash, {}, reviewing_, false}, rules_, now);
+        }
+
+        if (reviewing_ && reports_.junk && library_.holding == Holding::films) nested = co_await nested_in_place(files_, before.entry, rules_);
     } catch (const tal::Trouble&) {
     }
 
@@ -638,6 +656,7 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
 
         one.release = std::move(release);
         one.files = std::move(sifted);
+        one.nested = std::move(nested);
         changed();
         co_await furnished(item, turn);
 
@@ -652,8 +671,10 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
 }
 
 // What the item `item` under review is out of the rules by, as far as they are reported: kept out
-// as junk or blocked; out of its place; junk among its files; a picture or description missing, or
-// a picture too small (its adds); another copy of a film there. It goes to be put right when it is
+// as junk or blocked; out of its place; a description of another film (`misdescribed`, never
+// chosen at first: the person decides); junk among its files; folders in it that are not needed
+// (`nested`: one holding nothing kept, subtitles in a folder of their own); a picture or
+// description missing, or a picture too small (its adds); another copy of a film there. It goes to be put right when it is
 // out of them, unless it is a copy or still to be decided, or was chosen by hand.
 void Intake::flawed(std::size_t item) {
     Item& one = items_[item];
@@ -665,7 +686,11 @@ void Intake::flawed(std::size_t item) {
     } else if (one.kept == Kept::none) {
         if (one.known.standing == Standing::moving) one.flaws.push_back(Flaw::misplaced);
 
+        if (!one.known.misdescribed.empty()) one.flaws.push_back(Flaw::misdescribed);
+
         if (reports_.junk && std::any_of(one.files.begin(), one.files.end(), [](const Sifted& file) { return file.said.lot != Lot::kept; })) one.flaws.push_back(Flaw::junk);
+
+        if (reports_.junk && (!one.nested.aside.empty() || !one.nested.subtitles.empty())) one.flaws.push_back(Flaw::nested);
 
         if (!one.lacking.empty()) one.flaws.push_back(Flaw::missing);
 
@@ -674,9 +699,10 @@ void Intake::flawed(std::size_t item) {
         if (one.copy) one.flaws.push_back(Flaw::copy);
     }
 
-    const bool doing = one.kept != Kept::none || one.known.standing == Standing::moving || !one.adds.empty() || (reports_.junk && std::find(one.flaws.begin(), one.flaws.end(), Flaw::junk) != one.flaws.end());
+    const auto flawed_by = [&one](Flaw flaw) { return std::find(one.flaws.begin(), one.flaws.end(), flaw) != one.flaws.end(); };
+    const bool doing = one.kept != Kept::none || one.known.standing == Standing::moving || !one.adds.empty() || flawed_by(Flaw::junk) || flawed_by(Flaw::nested);
 
-    if (!one.touched) one.chosen = !one.flaws.empty() && doing && !one.copy && !one.undecided;
+    if (!one.touched) one.chosen = !one.flaws.empty() && doing && !one.copy && !one.undecided && one.known.misdescribed.empty();
 }
 
 // The copies under review of one film, each in its place: two that the same number of a source
@@ -754,6 +780,7 @@ tal::Task<void> Intake::furnished(std::size_t item, std::uint64_t turn) {
     one.unfurnished = std::move(made.why);
     one.narrowest = made.narrow;
     one.lacking = std::move(made.lacking);
+    one.redescribed = std::move(made.redescribed);
 }
 
 namespace {
@@ -916,18 +943,23 @@ tal::Task<std::optional<tal::Bytes>> Intake::drawn(std::vector<Poster> found, st
 // is said all the same (`lacking`). Under review, an item in its place is furnished in its own
 // folder, its own description left as it is; a poster too small there gives way to a wider one of
 // the source (`narrow`, how wide it was); only what is reported is sought, and the sources are
-// asked to name a film only when it lacks anything.
+// asked to name a film only when it lacks anything. A description of another film beside it
+// (`misdescribed`) gives way to a new one from the source: put into the library's trash in place,
+// left behind (into the trash when moving) as it comes in.
 tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
     const std::shared_ptr<Inquiry> inquiry = recognition_ != nullptr ? recognition_->inquiry() : nullptr;
     const bool in_place = reviewing_ && one.known.standing == Standing::placed;
     const bool missing = !reviewing_ || reports_.missing;
     const bool narrowing = reviewing_ && reports_.narrow;
 
-    if (inquiry == nullptr || (!furnish_.artwork && !furnish_.descriptions) || (!missing && !narrowing) || (in_place && !one.foldered)) co_return;
+    const bool misdescribed = furnish_.descriptions && one.known.form() == twa::Form::film && !one.known.misdescribed.empty();
+
+    if (inquiry == nullptr || (!furnish_.artwork && !furnish_.descriptions) || (!missing && !narrowing && !misdescribed) || (in_place && !one.foldered && !misdescribed)) co_return;
 
     const twa::Form form = one.known.form();
     const bool series = form == twa::Form::series;
-    const tal::Path folder = in_place ? one.entry.where : root_ / one.known.target.substr(0, one.known.target.find('/'));
+    const bool loose = in_place && !one.foldered;
+    const tal::Path folder = loose ? one.entry.where.parent() : in_place ? one.entry.where : root_ / one.known.target.substr(0, one.known.target.find('/'));
     const bool both = one.clash && one.clash->settling == Settling::both;
     const bool replacing_there = one.clash && one.clash->settling == Settling::replace && !one.clash->series;
     const bool own_poster = std::any_of(one.files.begin(), one.files.end(), [](const Sifted& file) { return goes_as(file, {"poster", "folder", "cover"}); });
@@ -946,20 +978,20 @@ tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
 
     if (both) own_there = co_await standing(files_, one.clash->present.parent() / (std::string{one.clash->present.stem()} + ".nfo"));
 
-    if (furnish_.artwork && poster_there && narrowing) wide = co_await picture_wide(files_, folder / "poster.jpg");
+    if (furnish_.artwork && poster_there && narrowing && !loose) wide = co_await picture_wide(files_, folder / "poster.jpg");
 
     const bool narrow_poster = wide && *wide < narrow_picture;
-    const bool poster_wanted = furnish_.artwork && missing && !own_poster && !poster_there;
-    const bool fanart_wanted = furnish_.artwork && missing && !own_fanart && !fanart_there;
-    const bool nfo_wanted = furnish_.descriptions && missing && (own_nfo != one.files.end() ? !reviewing_ : replacing_there || (!target_there && !own_there));
+    const bool poster_wanted = furnish_.artwork && missing && !loose && !own_poster && !poster_there;
+    const bool fanart_wanted = furnish_.artwork && missing && !loose && !own_fanart && !fanart_there;
+    const bool nfo_wanted = misdescribed || (furnish_.descriptions && missing && !loose && (own_nfo != one.files.end() ? !reviewing_ : replacing_there || (!target_there && !own_there)));
 
     if (poster_wanted) made.lacking.emplace_back("poster.jpg");
 
     if (fanart_wanted) made.lacking.emplace_back("fanart.jpg");
 
-    if (nfo_wanted && own_nfo == one.files.end() && !replacing_there) made.lacking.emplace_back(target.name());
+    if (nfo_wanted && !misdescribed && own_nfo == one.files.end() && !replacing_there) made.lacking.emplace_back(target.name());
 
-    if (reviewing_ && made.lacking.empty() && !narrow_poster) co_return;
+    if (reviewing_ && made.lacking.empty() && !narrow_poster && !misdescribed) co_return;
 
     std::optional<Identity> named;
     const Candidate* best = one.known.consulted ? one.known.consulted->best() : nullptr;
@@ -1024,7 +1056,20 @@ tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
     std::string said_from = said::intake::nfo_from(source);
     tal::Path to = target;
 
-    if (own_nfo != one.files.end()) {
+    if (misdescribed) {
+        const tal::Path wrong = (one.foldered ? one.entry.where : one.entry.where.parent()) / one.known.misdescribed;
+        const auto carried = std::find_if(one.files.begin(), one.files.end(), [&wrong](const Sifted& file) { return file.from.same(wrong) && !file.to.empty(); });
+
+        said_from = said::intake::nfo_replaced(source);
+
+        if (in_place) {
+            trashed = wrong;
+            to = wrong;
+        } else if (carried != one.files.end()) {
+            replacing = wrong;
+            to = carried->to;
+        }
+    } else if (own_nfo != one.files.end()) {
         base = co_await read_nfo(files_, own_nfo->from);
 
         if (!base) co_return;
@@ -1087,6 +1132,14 @@ tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
     const bool changed_now = completed(nfo, kind, *details, numbers);
 
     if (!changed_now && base) co_return;
+
+    if (misdescribed) {
+        const tal::Path wrong = (one.foldered ? one.entry.where : one.entry.where.parent()) / one.known.misdescribed;
+        const std::optional<Nfo> was = co_await read_nfo(files_, wrong);
+
+        for (const auto& [tag, field] : {std::pair{"title", said::review::field_title()}, std::pair{"year", said::review::field_year()}, std::pair{"runtime", said::review::field_runtime()}})
+            made.redescribed.push_back(Redescribed{field, was ? was->value(tag) : std::string{}, nfo.value(tag)});
+    }
 
     made.adds.push_back(Furnishing{to, tal::bytes(nfo.written()), said_from, trashed, replacing});
 }
@@ -1182,7 +1235,7 @@ tal::Task<void> Intake::album_adds(Item one, Furnished& made) {
         std::vector<AlbumRelease> releases;
 
         try {
-            releases = co_await inquiry->releases(about, false);
+            releases = co_await inquiry->releases(about);
         } catch (const tal::Trouble& trouble) {
             made.why = trouble.what();
         }

@@ -1059,9 +1059,8 @@ std::string belonging_said(Belonging one) {
 
 // The section of the description (NFO) of an item: each field a text, locked where twa may not
 // write it (a release's description, or a library that keeps none), with what is so said in a row
-// of its own; then "fill from the sources" where there are numbers to ask by and "identify", the
-// actions Enter takes.
-SheetSection nfo_section(const Item& item, bool numbered) {
+// of its own.
+SheetSection nfo_section(const Item& item) {
     SheetGroup group{said::sheet::groups::nfo(std::string{item.nfo.name()}), {}};
     const bool foreign = item.nfo_there && !item.described;
     const bool off = !item.nfo_there && !item.library.nfo;
@@ -1076,10 +1075,6 @@ SheetSection nfo_section(const Item& item, bool numbered) {
 
         group.rows.push_back(SheetRow{"nfo." + std::string{nfo_tag(field)}, field_said(field), value, {}, RowKind::text, value, {}, locked});
     }
-
-    if (locked.empty() && numbered) group.rows.push_back(SheetRow{"nfo.fill", {}, said::item::fill(), {}, RowKind::action});
-
-    if (locked.empty()) group.rows.push_back(SheetRow{"nfo.identify", {}, said::item::identify(), {}, RowKind::action});
 
     return SheetSection{"nfo", said::sheet::sections::nfo(), {std::move(group)}};
 }
@@ -1096,8 +1091,8 @@ SheetSection identity_section(const std::vector<Identity>& identities) {
     return SheetSection{"identity", said::sheet::sections::identity(), {std::move(group)}};
 }
 
-// The sections of the files of an item, each an action that opens it, and of its poster (an action
-// that asks the sources for posters); an episode has no poster of its own.
+// The sections of the files of an item, each an action that opens it, and of its poster; an
+// episode has no poster of its own.
 std::vector<SheetSection> files_sections(const Item& item) {
     SheetGroup files{said::sheet::groups::files(std::to_string(item.files.size())), {}};
 
@@ -1108,7 +1103,7 @@ std::vector<SheetSection> files_sections(const Item& item) {
     if (item.kind != NfoKind::episode) {
         SheetGroup poster{said::sheet::groups::poster(), {}};
 
-        poster.rows.push_back(SheetRow{"poster", said::item::picture(), item.poster_there ? std::string{item.poster.name()} : said::item::no_poster(), {}, RowKind::action});
+        poster.rows.push_back(SheetRow{"poster", said::item::picture(), item.poster_there ? std::string{item.poster.name()} : said::item::no_poster(), {}, RowKind::read});
         made.push_back(SheetSection{"poster", said::sheet::sections::poster(), {std::move(poster)}});
     }
 
@@ -1176,18 +1171,43 @@ SheetSection seasons_section(const Item& item, const std::vector<Telecast>& tele
     return SheetSection{"seasons", said::sheet::sections::seasons(), {std::move(group)}};
 }
 
-// The section of the twins of an item: the file it is the twin of, and the place its print says it
-// had; none with neither.
-std::optional<SheetSection> twins_section(const SheetSource& source) {
-    SheetGroup group{said::sheet::groups::twins(), {}};
+// A SHA-256 written short, as its first sixteen hex digits in fours: "9f3c 81aa 02de 7b41".
+std::string print_said(const std::string& sum) {
+    std::string made;
 
-    if (!source.twin.empty()) group.rows.push_back(SheetRow{"twin", std::string{twin_sign}, said::prints::twin(source.twin), {}, RowKind::read});
+    for (std::size_t at = 0; at < 16 && at < sum.size(); at += 4) made += (made.empty() ? "" : " ") + sum.substr(at, 4);
 
-    if (!source.printed.empty()) group.rows.push_back(SheetRow{"printed", {}, said::prints::from(source.printed), {}, RowKind::read});
+    return made;
+}
+
+// The section of the print of the film of an item in a library of films (`printable`): its samples
+// as the library keeps them (none yet before a review or an intake prints it), the print of all its
+// bytes, or that it is not counted yet (an action: Enter counts it, reading the whole file) or is
+// being counted; the file it is the twin of, and the place its print says it had. Elsewhere only
+// the twin and the place, none with neither.
+std::optional<SheetSection> print_section(const SheetSource& source) {
+    SheetGroup group{said::sheet::groups::print(), {}};
+
+    if (source.printable) {
+        const Print* print = source.print;
+        const bool counted = print != nullptr && !print->whole.empty();
+
+        group.rows.push_back(SheetRow{"print.samples", said::sheet::names::print_samples(), print != nullptr ? print_said(print->samples) : said::prints::none(), {}, RowKind::read});
+
+        if (counted) group.rows.push_back(SheetRow{"print.whole", said::sheet::names::print_whole(), print_said(print->whole), {}, RowKind::read});
+        else if (source.printing) group.rows.push_back(SheetRow{"print.whole", said::sheet::names::print_whole(), said::prints::counting(), {}, RowKind::read, {}, {}, {}, {}, false, 0, true});
+        else group.rows.push_back(SheetRow{"print.whole", said::sheet::names::print_whole(), said::prints::uncounted(), said::prints::count_hint(tal::text::size(source.entry.size)), RowKind::action});
+
+        group.rows.push_back(SheetRow{"print.twin", said::sheet::names::print_twin(), source.twin.empty() ? said::prints::none() : said::prints::twin(source.twin), {}, RowKind::read});
+    } else if (!source.twin.empty()) {
+        group.rows.push_back(SheetRow{"print.twin", said::sheet::names::print_twin(), said::prints::twin(source.twin), {}, RowKind::read});
+    }
+
+    if (!source.printed.empty()) group.rows.push_back(SheetRow{"print.printed", {}, said::prints::from(source.printed), {}, RowKind::read});
 
     if (group.rows.empty()) return std::nullopt;
 
-    return SheetSection{"twins", said::sheet::sections::twins(), {std::move(group)}};
+    return SheetSection{"print", said::sheet::sections::print(), {std::move(group)}};
 }
 
 // The chips of a film: the size, codec with its profile and HDR (lit) of its picture, its frames,
@@ -1752,7 +1772,7 @@ PropertySheet sheet_of(const SheetSource& source) {
         for (SheetSection& section : media_sections(source)) made.sections.push_back(std::move(section));
 
     if (source.item != nullptr) {
-        made.sections.push_back(nfo_section(*source.item, !source.identities.empty()));
+        made.sections.push_back(nfo_section(*source.item));
         made.sections.push_back(identity_section(source.identities));
 
         for (SheetSection& section : files_sections(*source.item)) made.sections.push_back(std::move(section));
@@ -1764,7 +1784,7 @@ PropertySheet sheet_of(const SheetSource& source) {
             made.sections.push_back(seasons_section(*source.item, source.telecasts != nullptr ? *source.telecasts : none, source.open_seasons != nullptr ? *source.open_seasons : closed));
         }
 
-        if (std::optional<SheetSection> twins = twins_section(source)) made.sections.push_back(std::move(*twins));
+        if (std::optional<SheetSection> print = print_section(source)) made.sections.push_back(std::move(*print));
     }
 
     made.sections.push_back(file_section(source.entry, source.described));

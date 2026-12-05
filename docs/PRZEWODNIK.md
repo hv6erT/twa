@@ -123,7 +123,11 @@ Ctrl+O otwiera konsolę w folderze karty, z powłoką wskazaną w Opcje → Kons
 
 Alt+B na folderze zakłada w nim bibliotekę: co trzyma (filmy i seriale), serwer, którego układ
 nazw stosuje (Jellyfin, Plex, Kodi), czy zapisywać pliki NFO, jak długo jej kosz trzyma pliki.
-Założenie zapisuje tylko `.twa/library.json`; żaden plik się nie przesuwa.
+Założenie zapisuje tylko `.twa/library.json`; żaden plik się nie przesuwa. W folderze, który już
+jest w bibliotece, „Nowa biblioteka” jest wyszarzona. Opcje → Biblioteka → „Usuń bibliotekę…”
+pyta najpierw w osobnym oknie: pliki zostają, znika katalog `.twa` (ustawienia, historia, odciski,
+kosz biblioteki), a zawartość kosza biblioteki idzie do kosza systemu; na udziale sieciowym,
+gdzie kosza systemu nie ma, okno mówi, że zniknie na zawsze.
 
 Folder biblioteki pokazuje stan każdej pozycji:
 
@@ -149,9 +153,13 @@ pozycją) i zgłasza, co pozwalają przełączniki „Przegląd biblioteki zgła
 Sito): pozycję w złym miejscu albo pod złą nazwą (→, przeniesie tam, gdzie każe układ), brak
 plakatu, tła, okładki albo opisu (dopisze jak przy wrzucaniu), plakat albo okładkę węższe niż
 600 px (zastąpi większym ze źródła), śmieci i pliki zablokowane w folderach (do kosza biblioteki;
-obcy .nfo ustępuje opisowi twa) oraz dwie kopie tego samego filmu (porównanie jak przy wrzucaniu;
-o wyrzuceniu kopii decydujesz sam, więc nie jest zaznaczona). Chipy mówią, co jest nie tak, Ctrl+F
-szuka pozycji w źródłach, a „Uporządkuj N” (Ctrl+Enter) oddaje kroki kolejce. Całość jest jednym
+obcy .nfo ustępuje opisowi twa), zbędne foldery (Sample/, pusty Screens/ do kosza biblioteki w
+całości; napisy z Subs/ obok filmu, a pusty już Subs/ znika), opis innego filmu (zastąpiony opisem
+ze źródła, stary do kosza; o tym decydujesz sam, więc nie jest zaznaczony) oraz dwie kopie tego
+samego filmu (porównanie jak przy wrzucaniu; o wyrzuceniu kopii decydujesz sam, więc nie jest
+zaznaczona). Chipy mówią, co jest nie tak, Enter albo Ctrl+F szuka pozycji w źródłach, a
+„Uporządkuj N” (Ctrl+Enter) oddaje kroki kolejce. Porządkowanie jest tylko tutaj: karta albumu i
+karta pozycji nie pytają źródeł. Całość jest jednym
 wpisem dziennika i Ctrl+Z cofa ją w całości. Przerwane porządkowanie albo wrzucanie (utrata sieci,
 brak prądu) dokończysz albo cofniesz z karty folderu przez kolejkę (Alt+J), która pyta, co zrobić
 z celem zajętym w międzyczasie.
@@ -160,7 +168,8 @@ Wszystko, co wklejasz albo przenosisz do biblioteki spoza niej, otwiera okno wrz
 nie rusza przed „Wrzuć”. Z lewej pozycje w grupach: wchodzi (✔), już jest (⇄), do rozstrzygnięcia
 (?) i nie wejdzie (✗ program, ↷ album wśród filmów albo film wśród muzyki, – sam śmieć); Spacja
 włącza albo wyłącza pozycję. Z prawej pozycja pod kursorem: tytuł, co to jest i dokąd trafi;
-kandydaci ze źródeł (cyfra wybiera, Enter pozwala wpisać tytuł i rok, Ctrl+F szuka w źródłach); to, co już jest, porównane
+kandydaci ze źródeł (cyfra wybiera, Enter albo Ctrl+F szuka w źródłach, a „Wpisz ręcznie…” w tym
+oknie pozwala podać tytuł i rok); to, co już jest, porównane
 z tym, co wchodzi (te same bajty albo który lepszy: rozdzielczość, HDR, głębia, kodek, przepływność,
 polski dźwięk i napisy), rozstrzygane klawiszami Z zastąp, O zostaw obie, K do kosza, P pomiń;
 oraz każdy plik z tym, co mówi o nim sito bibliotek (F9, Biblioteka, Sito): wchodzi to, co ma
@@ -170,21 +179,23 @@ rozszerzenie, zostają tam, gdzie były. Sekcja „Dopisze” mówi, czym pozycj
 plakat i tło z TMDB oraz movie.nfo albo tvshow.nfo dla filmu i serialu, okładka z Cover Art Archive
 oraz album.nfo i artist.nfo z MusicBrainz dla albumu (przełączniki „Dopisuje przy wrzucaniu” w tej
 samej grupie Sito). Własna okładka pozycji ma pierwszeństwo, a jej własny opis jest tylko
-uzupełniany. „Wrzuć N” (Ctrl+Enter) zamyka okno, resztę robi kolejka, a pasek na dole mówi, jak
+uzupełniany. Opis, który nie pasuje do filmu (inny tytuł i rok, długość innej wersji albo daleka od
+pliku, ważone jak przy rozpoznawaniu), nie nazywa pozycji: jego numery się nie liczą, pozycja nie
+jest zaznaczona, a opis ze źródła zajmuje jego miejsce. Napisy z podfolderu (Subs/) trafiają obok
+filmu pod jego nazwą z językiem. „Wrzuć N” (Ctrl+Enter) zamyka okno, resztę robi kolejka, a pasek na dole mówi, jak
 poszło; Ctrl+Z cofa wrzucenie razem z dopisanymi plikami (trafiają do kosza biblioteki). Esc niczego
 nie zmienia. Film, album i utwór bez obrazka mają w głowie karty pustą ramkę „brak okładki”.
 
 | Klawisze | Co |
 |---|---|
-| Alt+I | karta pozycji: stan, opis (NFO), „Uzupełnij ze źródła”, pliki, plakat; serial liczy odcinki |
-| Alt+K | plakat ze źródła |
+| Alt+I | karta pozycji: stan, opis (NFO), pliki, plakat, odcisk; serial liczy odcinki |
 | Alt+L | historia biblioteki: każda zmiana, którą twa w niej zrobiła; wpis cofa się w całości |
-| Biblioteka → Szukaj duplikatów | pliki o tych samych bajtach |
-| Biblioteka → Odcisk całego pliku | odcisk wszystkich bajtów zaznaczonych filmów |
 
 twa zapisuje w `.twa/prints.json` odcisk każdego filmu, który umieszcza w bibliotece (jego
 rozmiar i trzy próbki po 1 MiB). Film przeniesiony albo przemianowany poza twa zostaje po nim
-rozpoznany tak, jak nazywało go dawne miejsce.
+rozpoznany tak, jak nazywało go dawne miejsce. Karta pozycji pokazuje go w sekcji „Odcisk” (próbka,
+całość, bliźniak); przycisk „Policz całość” (albo Enter na wierszu) czyta cały plik i dopisuje
+odcisk wszystkich bajtów.
 
 Kosz biblioteki (`.twa/trash`) trzyma to, co zastąpiło porządkowanie i wrzucanie. To, co leży
 tam dłużej niż dni biblioteki, baner proponuje usunąć, a znika tylko za Twoją zgodą; „Później”
@@ -233,5 +244,5 @@ gdzie indziej).
 | Ctrl+E | w karcie właściwości: MediaInfo, skopiowane albo zapisane (tekst, JSON) |
 | Ctrl+D | w karcie dwóch plików: porównanie albo oba naraz |
 | Alt+D, Ctrl+O | drzewo, konsola |
-| Alt+B, Alt+U, Alt+K, Alt+L | nowa biblioteka, przegląd biblioteki, plakat, historia biblioteki |
+| Alt+B, Alt+U, Alt+L | nowa biblioteka, przegląd biblioteki, historia biblioteki |
 | Ctrl+Q | wyjście |

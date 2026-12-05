@@ -28,6 +28,7 @@ void ShareLogins::forgetting(const tal::fs::Share& share) {
     auto forget = std::make_shared<tal::Action>(said::network::forget());
     auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
     auto asking = std::make_shared<tal::Message>(said::network::forget_title(address), said::network::forget_said(), std::vector<std::shared_ptr<tal::Action>>{forget, cancel});
+    primary(*asking, *forget);
 
     hooks_.add(forget->on<tal::Run>([this, share, address](tal::Run&) {
         if (!workspace_.places().remove(share)) return;

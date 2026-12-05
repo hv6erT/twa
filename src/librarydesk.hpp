@@ -24,7 +24,7 @@ namespace twa {
 
 class LibraryDesk : public ScreenPart {
 public:
-    LibraryDesk(tal::Port<tal::fs::Files> files, Workspace& workspace, std::shared_ptr<Operations> operations, tal::Label& summary);
+    LibraryDesk(tal::Port<tal::fs::Files> files, Workspace& workspace, std::shared_ptr<Operations> operations);
 
     [[nodiscard]] bool shelved() const;
 
@@ -34,11 +34,9 @@ public:
 
     void historied();
 
-    void duplicated();
-
-    void printing_whole();
-
     void founding();
+
+    void unfounding(tal::Path root);
 
     void searched(const std::shared_ptr<Intake>& intake, std::size_t item);
 
@@ -53,13 +51,14 @@ private:
 
     [[nodiscard]] tal::Task<void> searched_next(std::weak_ptr<Intake> intake, std::size_t item);
 
-    [[nodiscard]] tal::Task<void> printed_whole(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<tal::Path> films);
+    [[nodiscard]] tal::Task<void> unfound_asked(tal::Path root);
+
+    [[nodiscard]] tal::Task<void> unfounded(tal::Path root, std::vector<tal::fs::Entry> thrown, bool erasing);
 
     [[nodiscard]] tal::Task<void> reverting(std::weak_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
 
     tal::Port<tal::fs::Files> files_;
     std::shared_ptr<Operations> operations_;
-    tal::Label& summary_;
     std::vector<std::shared_ptr<Source>> music_;
 };
 

@@ -39,6 +39,8 @@ inline constexpr bool windows_names = false;
 
 [[nodiscard]] tal::Button* button_of(tal::Node& from, const tal::Action& one);
 
+void primary(tal::Node& within, const tal::Action& one);
+
 [[nodiscard]] tal::Hook standing(tal::Window& window, tal::Node& on);
 
 [[nodiscard]] tal::Path folder_of(std::string_view typed);

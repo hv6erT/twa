@@ -293,35 +293,6 @@ void PropertiesCard::open(const std::string& path) {
         }
 }
 
-// Asks for the posters of the item, or for its description from the sources (`ItemAsked`).
-void PropertiesCard::ask_item(ItemAsked::What what) {
-    ItemAsked made{*this, what};
-
-    told(made);
-}
-
-// Writes the fields `fields` of the item's description with the values given and keeps the numbers
-// `known` in it, at once, as a save of its own (`SaveAsked`) apart from the changes waiting.
-void PropertiesCard::describe(std::vector<std::pair<Field, std::string>> fields, std::vector<Identity> known) {
-    if (!item_ || saving_) return;
-
-    std::vector<Change> made;
-
-    for (const auto& [field, text] : fields) made.push_back(Change{"nfo." + std::string{nfo_tag(field)}, field_said(field), text, {}, {item_->where}, 0});
-
-    for (const Identity& one : known) made.push_back(Change{"nfo.identity", source_named(one.kind), one.kind + ":" + one.id, {}, {item_->where}, 0});
-
-    if (made.empty()) return;
-
-    saving_ = true;
-    trouble_.clear();
-    sheeted();
-
-    SaveAsked asked{*this, std::move(made)};
-
-    told(asked);
-}
-
 // Picks the row of `key` for copying, or puts it back (`Moved`).
 void PropertiesCard::pick(const std::string& key) {
     if (!picked_.erase(key)) picked_.insert(key);
@@ -597,6 +568,72 @@ void PropertiesCard::check() {
     CheckAsked made{*this};
 
     told(made);
+}
+
+// Whether the film of the item shown has the print of all its bytes.
+bool PropertiesCard::counted() const {
+    if (!printable_) return false;
+
+    if (counted_ && counted_->place == printable_->second) return !counted_->print.whole.empty();
+
+    return kept_print_ && !kept_print_->whole.empty();
+}
+
+// "Count the whole": the print of all the bytes of the film of the item shown, in the background
+// (`printed_whole`); nothing where there is no such film, or while it is counted or once it is.
+void PropertiesCard::print_whole() {
+    if (!printable_ || printing_ || counted()) return;
+
+    printing_ = true;
+    trouble_.clear();
+    sheeted();
+    wholes_.run(printed_whole(printable_->first, printable_->second));
+}
+
+// The print of all the bytes of the film at `place` of the library at `root`, kept in the prints
+// of the library with what it knew of the film (else what its name says) and written; the sheet
+// shows it, or the trouble that stopped it.
+tal::Task<void> PropertiesCard::printed_whole(tal::Path root, std::string place) {
+    Prints prints{files_, root};
+    Printed made;
+
+    made.place = place;
+
+    try {
+        co_await prints.read();
+        made.print = co_await print_of(files_, root / place, true);
+    } catch (const tal::Trouble& why) {
+        printing_ = false;
+        trouble_ = why.what();
+        sheeted();
+
+        co_return;
+    }
+
+    if (const Printed* kept = prints.at(place)) {
+        made.title = kept->title;
+        made.year = kept->year;
+        made.season = kept->season;
+        made.episode = kept->episode;
+    } else {
+        const Named name = named(root / place, this_year(tal::Port<tal::Clock>{}));
+
+        made.title = name.title;
+        made.year = name.year;
+    }
+
+    made.when = std::chrono::system_clock::now();
+    prints.keep(made);
+
+    try {
+        co_await prints.write();
+    } catch (const tal::Trouble& why) {
+        trouble_ = why.what();
+    }
+
+    counted_ = std::move(made);
+    printing_ = false;
+    sheeted();
 }
 
 // Which of the entries shown are sound, by what they were read to be.
@@ -1113,6 +1150,8 @@ void PropertiesCard::sheeted() {
     const Recognition* known = from != nullptr ? from->recognition() : nullptr;
     std::vector<SheetSource> sources;
 
+    if (entries_.size() != 1 || !item_) printable_.reset();
+
     for (std::size_t at = 0; at < entries_.size(); ++at) {
         SheetSource one{entries_[at], at < described_.size() && described_[at] ? &*described_[at] : nullptr, nullptr, {}, {}};
 
@@ -1138,6 +1177,19 @@ void PropertiesCard::sheeted() {
                 one.sign = std::string{standing_sign(seen->standing)};
                 one.twin = seen->twin;
                 one.printed = seen->printed;
+            }
+
+            if (seen != nullptr && known->library().holding == Holding::films && seen->episodes == 0 && !seen->now.empty() && video(seen->now)) {
+                const Printed* kept = known->prints() != nullptr ? known->prints()->at(seen->now) : nullptr;
+
+                printable_ = {known->root(), seen->now};
+                kept_print_ = kept != nullptr ? std::optional<Print>{kept->print} : std::nullopt;
+            }
+
+            if (printable_) {
+                one.printable = true;
+                one.print = counted_ && counted_->place == printable_->second ? &counted_->print : kept_print_ ? &*kept_print_ : nullptr;
+                one.printing = printing_;
             }
         }
 
@@ -1574,7 +1626,7 @@ private:
 // "parts", with the actions of the card under it, `Acts`) and at the right the rows (`Rows`): of
 // the section chosen, or of every section while a filter or a switch narrows them. A line at the
 // bottom (class "bar", with the state of the row under the cursor as a class of its own) says what
-// the keys do there, with the button "Save" (class "save") at its right while changes wait. What
+// the keys do there, with the primary button "Save" (class "save" too) at its right while changes wait. What
 // is still worked out turns a spinner (`spin`).
 //
 // A letter typed in the field narrows the rows at once; Enter or Tab goes to the rows, ↑ and ↓ move
@@ -1665,8 +1717,13 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
     save_ = std::make_shared<tal::Action>(said::sheet::save());
     save_button_ = &bottom_->children().add<tal::Button>(save_);
     save_button_->add_class("save");
+    save_button_->primary = true;
     save_kept_ = bottom_->children().remove(*save_button_);
+    whole_ = std::make_shared<tal::Action>(said::prints::count());
+    whole_button_ = &bottom_->children().add<tal::Button>(whole_);
+    whole_kept_ = bottom_->children().remove(*whole_button_);
     hooks_.add(save_->on<tal::Run>([this](tal::Run&) { properties().save(); }));
+    hooks_.add(whole_->on<tal::Run>([this](tal::Run&) { properties().print_whole(); }));
 
     hooks_.add(card->on<Moved>([this](Moved&) { reshown(); }));
     hooks_.add(field_->on<tal::Changed>([this](tal::Changed& what) {
@@ -2131,7 +2188,8 @@ void PropertiesView::standing_shown(const std::string& said) {
 // after a save that failed, why; after one that went, how many were saved; after the report was
 // copied or saved, how that went; on a row locked, why; on another, how many changes wait; with
 // none, in a comparison what its keys do, else what the signs mean. While changes wait (and no row
-// changes), the button "Save" stands at its right, as Ctrl+S.
+// changes), the button "Save" stands at its right, as Ctrl+S; while the film of an item has no
+// print of all its bytes, the button "Count the whole" stands before it.
 void PropertiesView::barred() {
     const PropertiesCard& card = properties();
     const SheetRow* row = row_under();
@@ -2177,6 +2235,13 @@ void PropertiesView::barred() {
     if (saving == (save_kept_ != nullptr)) {
         if (saving) (void)bottom_->children().add(std::exchange(save_kept_, nullptr));
         else save_kept_ = bottom_->children().remove(*save_button_);
+    }
+
+    const bool counting = card.printable() && !card.printing() && !card.counted() && editor_ == nullptr;
+
+    if (counting == (whole_kept_ != nullptr)) {
+        if (counting) (void)bottom_->children().insert(1, std::exchange(whole_kept_, nullptr));
+        else whole_kept_ = bottom_->children().remove(*whole_button_);
     }
 
     for (const std::string_view one : {"wrong", "editing", "saving", "saved", "locked", "changed"}) {
@@ -2286,9 +2351,6 @@ void PropertiesView::keyed(tal::KeyEvent& what) {
         what.take();
 
         if (row != nullptr) card.pick(row->key);
-    } else if (typed == U'p' && card.item() && card.item()->kind != NfoKind::episode) {
-        what.take();
-        card.ask_item(ItemAsked::What::poster);
     } else if (row != nullptr && row->key.starts_with("season.") && (code == tal::Code::left || code == tal::Code::right) && plain) {
         what.take();
 
@@ -2342,10 +2404,9 @@ void PropertiesView::entered() {
 }
 
 // Enter on a row that does something other than change: a number opens the page of the item at
-// its source, a file opens, the poster asks for the posters of the source, "fill from the source"
-// asks for its description, "identify" searches for it, a season opens or closes, the other fields
-// of the tags fold out or back, the loudness measured goes into the tags (of the album too), a row
-// of MusicBrainz opens its page; whether it was such.
+// its source, a file opens, the print of the whole film is counted, a season opens or closes, the
+// other fields of the tags fold out or back, the loudness measured goes into the tags (of the
+// album too), a row of MusicBrainz opens its page; whether it was such.
 bool PropertiesView::acted(const SheetRow& row) {
     PropertiesCard& card = properties();
 
@@ -2367,12 +2428,8 @@ bool PropertiesView::acted(const SheetRow& row) {
         if (tal::Document* in = document(); in != nullptr && !address.empty()) in->follow(address);
     } else if (row.key.starts_with("files.")) {
         card.open(row.raw);
-    } else if (row.key == "poster") {
-        card.ask_item(ItemAsked::What::poster);
-    } else if (row.key == "nfo.fill") {
-        card.ask_item(ItemAsked::What::fill);
-    } else if (row.key == "nfo.identify") {
-        card.ask_item(ItemAsked::What::identify);
+    } else if (row.key == "print.whole") {
+        card.print_whole();
     } else if (row.key.starts_with("season.")) {
         card.toggle_season(std::stoi(row.raw));
     } else if (row.key == "tags.others") {

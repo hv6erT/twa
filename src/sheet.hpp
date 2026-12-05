@@ -12,6 +12,7 @@
 #include "brainz.hpp"
 #include "checks.hpp"
 #include "item.hpp"
+#include "prints.hpp"
 #include "sources.hpp"
 
 namespace twa {
@@ -94,6 +95,9 @@ struct SheetSource {
     std::string sign{};
     std::string twin{};
     std::string printed{};
+    bool printable = false;
+    const Print* print = nullptr;
+    bool printing = false;
     const Checked* checked = nullptr;
     std::optional<int> checking{};
     const std::vector<Beside>* beside = nullptr;

@@ -789,8 +789,7 @@ tal::Task<void> SearchForm::telecasts_asked(std::size_t candidate) {
 
 // Found nothing (`empty`) or not: the middle of the window says so, or shows the results and the
 // details; the foot holds "Search again", "Type it…" (the default) and "Leave unrecognized", or
-// "Choose" (the default), "Choose and next" and "Cancel" with "Alt+R Type it…" faint at the right,
-// which a click runs. The focus leaves the results before they go.
+// "Choose" (the default), "Choose and next" and "Cancel" with "Type it…" (Alt+R) at the right. The focus leaves the results before they go.
 void SearchForm::answered(bool empty) {
     if (empty == empty_shown_ && !foot_->children().empty()) return;
 
@@ -801,30 +800,20 @@ void SearchForm::answered(bool empty) {
     retired(*middle_);
     (void)middle_->children().insert(0, empty ? nothing_ : sides_);
     retired(*foot_);
-    footing_ = tal::Hooks{};
 
     if (empty) {
         (void)foot_->children().add<tal::Button>(again_);
-        foot_->children().add<tal::Button>(manual_).add_class("default");
+        foot_->children().add<tal::Button>(manual_).primary = true;
         (void)foot_->children().add<tal::Button>(leave_);
 
         return;
     }
 
-    foot_->children().add<tal::Button>(pick_).add_class("default");
+    foot_->children().add<tal::Button>(pick_).primary = true;
     (void)foot_->children().add<tal::Button>(pick_next_);
     (void)foot_->children().add<tal::Button>(cancel_);
     foot_->children().add<tal::Label>().share(tal::Share{1, 0});
-
-    tal::Label& typing = foot_->children().add<tal::Label>(tal::to_string(*manual_->key()) + " " + said::search::manual());
-
-    typing.add_class("hint");
-    footing_.add(typing.on<tal::MouseEvent>([this](tal::MouseEvent& what) {
-        if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
-
-        what.take();
-        manual_->run();
-    }));
+    (void)foot_->children().add<tal::Button>(manual_);
 }
 
 // Takes the children of `holder` away, kept until the window is laid out again (a button may be
@@ -1248,7 +1237,7 @@ tal::Task<void> AlbumSearchForm::sought() {
         clues = clues_now();
 
         try {
-            tal::Task<std::vector<AlbumRelease>> asking_now = asking->releases(AlbumAsked{clues.artist, clues.album}, false);
+            tal::Task<std::vector<AlbumRelease>> asking_now = asking->releases(AlbumAsked{clues.artist, clues.album});
 
             made = co_await std::move(asking_now);
         } catch (const tal::Trouble&) {

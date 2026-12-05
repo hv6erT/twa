@@ -20,10 +20,10 @@
 // under the cursor in detail at the right, how many go in and what stays behind at the foot.
 namespace twa {
 
-namespace {
-
 // "Title (Year)" of `name`, or the title alone.
 std::string titled_of(const Named& name) { return name.title + (name.year ? " (" + std::to_string(*name.year) + ")" : std::string{}); }
+
+namespace {
 
 // The names of `relative`, a path under a root parted by "/".
 std::vector<std::string> parts_of(const std::string& relative) {
@@ -123,6 +123,24 @@ std::string lacking_said(const std::string& name) {
     return said::review::lacks_description();
 }
 
+// The folders of the item `one` that are not needed, as "Subs/", each once: those that go whole and
+// those its subtitles leave, under the item's folder.
+std::vector<std::string> nested_folders(const Intake::Item& one) {
+    std::vector<std::string> made;
+
+    const auto named = [&made, &one](const tal::Path& folder) {
+        const std::string name = under(one.entry.where, folder) + "/";
+
+        if (std::find(made.begin(), made.end(), name) == made.end()) made.push_back(name);
+    };
+
+    for (const tal::Path& folder : one.nested.aside) named(folder);
+
+    for (const auto& [from, to] : one.nested.subtitles) named(from.parent());
+
+    return made;
+}
+
 // The chips of the item `one` of a library holding `holding`: under review first what it is out of
 // the rules by (`Flaw`, each saying what is wrong); of a film its picture (the tier and the codec),
 // HDR (standing out), its sound and subtitles by language, its length, and the source that named
@@ -130,11 +148,17 @@ std::string lacking_said(const std::string& name) {
 std::vector<SheetChip> chips_of(const Intake::Item& one, Holding holding) {
     std::vector<SheetChip> made;
 
+    if (one.flaws.empty() && !one.known.misdescribed.empty()) made.push_back({said::review::misdescribed(), false, true});
+
     for (const Flaw flaw : one.flaws) {
         switch (flaw) {
             case Flaw::misplaced: made.push_back({said::review::misplaced(), false, true}); break;
+            case Flaw::misdescribed: made.push_back({said::review::misdescribed(), false, true}); break;
             case Flaw::junk:
                 if (one.kept == Kept::none) made.push_back({said::review::junk(), false, true});
+                break;
+            case Flaw::nested:
+                for (const std::string& folder : nested_folders(one)) made.push_back({said::review::nested(folder), false, true});
                 break;
             case Flaw::copy: made.push_back({said::review::copy(), false, true}); break;
             case Flaw::narrow:
@@ -207,7 +231,7 @@ std::string standing_of(const Intake::Item& one, Bound bound, const tal::Path& r
 
         if (one.copy && one.clash) return said::review::copy_said(here, one.clash->present.parent().text());
 
-        if (one.known.standing == Standing::placed) return said::review::in_place(here);
+        if (one.known.standing == Standing::placed) return one.known.misdescribed.empty() ? said::review::in_place(here) : said::review::in_place_misdescribed(here);
     }
 
     switch (one.kept) {
@@ -359,8 +383,9 @@ private:
 // where it stands (`standing_of`); then the candidates of the sources (a digit picks one), what is
 // there already compared with what comes (the answers Z, O, K, P), and every file with what the
 // sieve says of it. At the foot how many go in and how many files stay behind, "Cancel" and "Carry
-// in N" (Ctrl+Enter), and the line of the keys. Space turns the item in or out, Enter asks for its
-// title and year (`TitleAsked`); the window closes as "Carry in" starts (`Intake::run`).
+// in N" (Ctrl+Enter), and the line of the keys. Space turns the item in or out, Enter (as Ctrl+F)
+// searches the sources for it, the title typed by hand in that window (`SearchAsked`); the window
+// closes as "Carry in" starts (`Intake::run`).
 IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
     : Form(intake->reviewing() ? said::review::title(library_name(intake->root())) : said::intake::title(library_name(intake->root()))), intake_(std::move(intake)), rows_(std::make_shared<Rows>()) {
     add_class("intake");
@@ -452,8 +477,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
 
         if (!at || intake_->items()[*at].kept != Kept::none) return;
 
-        const Intake::Item& one = intake_->items()[*at];
-        TitleAsked asked{*at, one.known.name.title.empty() ? std::string{} : titled_of(one.known.name)};
+        SearchAsked asked{*at};
 
         notified(asked);
     }));
@@ -780,6 +804,7 @@ void IntakeForm::detailed() {
         detail_.push_back(said::intake::now_settled(settling_said(clash.settling, clash.series)));
     }
 
+    redescribed(*one);
     section(said::intake::files());
 
     const bool sweeping = intake.reviewing() && intake.reports().junk;
@@ -821,7 +846,13 @@ void IntakeForm::detailed() {
         std::string where;
         std::string part;
 
-        if (intake.reviewing() && file.said.lot != Lot::kept) {
+        const bool replaced = std::any_of(one->adds.begin(), one->adds.end(), [&file](const Furnishing& add) { return add.aside.same(file.from) || add.replacing.same(file.from); });
+
+        if (replaced) {
+            sign = "–";
+            where = intake.reviewing() || intake.kind() == Operation::Kind::move ? said::review::to_trash(said::review::misdescribed_said()) : said::intake::stays(from, said::review::misdescribed_said());
+            part = "junk";
+        } else if (intake.reviewing() && file.said.lot != Lot::kept) {
             sign = file.said.lot == Lot::blocked ? "✗" : "–";
             where = sweeping ? said::review::to_trash(ground_said(file.said.ground)) : said::review::kept_junk(ground_said(file.said.ground));
             part = file.said.lot == Lot::blocked ? "bad" : "junk";
@@ -875,7 +906,58 @@ void IntakeForm::detailed() {
         made.marks = std::move(marks);
     }
 
+    if (intake.reviewing()) folders_listed(*one, widest);
+
     added(*one);
+}
+
+// Under the files of the item `one` under review, the folders in it that are not needed
+// (`Intake::Item::nested`, found only when junk is reported): each that goes whole into the
+// library's trash, and each that goes once its subtitles are beside the film.
+void IntakeForm::folders_listed(const Intake::Item& one, int widest) {
+    const auto listed = [this, &one, widest](const tal::Path& folder, const std::string& where) {
+        const std::string place = fitted(under(one.entry.where, folder) + "/", widest);
+        const std::string start = "– " + padded(place, widest) + "  ";
+        tal::Label& made = line(*sections_, start + where);
+
+        made.marks = std::vector<tal::Mark>{tal::Mark{0, std::string_view{"–"}.size(), "junk", {}}, tal::Mark{std::string_view{"– "}.size(), std::string_view{"– "}.size() + place.size(), "junkname", {}},
+                                            tal::Mark{start.size(), start.size() + where.size(), "why", {}}};
+    };
+
+    for (const tal::Path& folder : one.nested.aside) listed(folder, said::review::to_trash(said::review::nested_folder()));
+
+    for (const tal::Path& folder : one.nested.emptied) listed(folder, said::review::emptied());
+}
+
+// The section of the description of another film beside the item `one` (`Intake::Item::redescribed`):
+// each field as it says it and as the source does, the first faint, those that differ standing out.
+void IntakeForm::redescribed(const Intake::Item& one) {
+    if (one.redescribed.empty()) return;
+
+    section(said::review::redescribed(one.known.misdescribed));
+
+    int widest = 0;
+    int was_widest = 0;
+
+    for (const Redescribed& row : one.redescribed) {
+        widest = std::max(widest, tal::text::width(row.field));
+        was_widest = std::max(was_widest, tal::text::width(row.was));
+    }
+
+    for (const Redescribed& row : one.redescribed) {
+        const std::string start = padded(row.field, widest) + "  ";
+        const std::string was = padded(row.was, was_widest);
+        const std::string text = start + was + "  → " + row.now;
+        tal::Label& made = line(*sections_, text);
+        std::vector<tal::Mark> marks{tal::Mark{0, row.field.size(), "why", {}}};
+
+        if (row.was != row.now) {
+            marks.push_back(tal::Mark{start.size(), start.size() + row.was.size(), "bad", {}});
+            marks.push_back(tal::Mark{text.size() - row.now.size(), text.size(), "add", {}});
+        }
+
+        made.marks = std::move(marks);
+    }
 }
 
 // The section of what the item `one` is furnished with (`Intake::Item::adds`): each file, where it

@@ -22,18 +22,13 @@
 
 namespace twa {
 
-struct TitleAsked : tal::Event {
-    TitleAsked(std::size_t which, std::string given) : item(which), typed(std::move(given)) {}
-
-    std::size_t item;
-    std::string typed;
-};
-
 struct SearchAsked : tal::Event {
     explicit SearchAsked(std::size_t which) : item(which) {}
 
     std::size_t item;
 };
+
+[[nodiscard]] std::string titled_of(const Named& name);
 
 [[nodiscard]] std::string bound_sign(const Intake::Item& item, Bound bound);
 
@@ -74,6 +69,10 @@ private:
     void shown();
 
     void detailed();
+
+    void folders_listed(const Intake::Item& one, int widest);
+
+    void redescribed(const Intake::Item& one);
 
     void added(const Intake::Item& one);
 

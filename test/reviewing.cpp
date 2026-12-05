@@ -548,3 +548,166 @@ TRIAL("Reviewing: one name in two folders, an unknown folder with a folder in it
     OUGHT(on_disk(desk, "/Filmy/Polskie/Puste/opis.txt"));
     OUGHT(!on_disk(desk, "/Filmy/Puste"));
 }
+
+// W8f: the folders in an item that are not needed. Diuna lies in place with its subtitles in Subs/
+// (one named by its language, one with a number in front), a sample in Sample/ and an empty
+// Screens/: Sample/ and Screens/ go whole into the library's trash, the subtitles go beside the
+// film under its name with their language and Subs/ goes after them. Solaris moves with its own
+// Subs/, its subtitles beside it under its new name. The chips and the lines say so; Ctrl+Z gives it
+// all back. With junk not reported the folders stay and nothing is said of them.
+TRIAL("Reviewing: folders not needed, the subtitles beside the film") {
+    for (const bool junk : {true, false}) {
+        Desk desk;
+        Scene scene{{.screen = {150, 46}}};
+
+        desk.folder("/Filmy");
+        tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+        film(desk, "/Filmy/Diuna (2021)", "Diuna (2021)", "", 800, true);
+        desk.folder("/Filmy/Diuna (2021)/Subs");
+        desk.file("/Filmy/Diuna (2021)/Subs/Polish.srt", "napisy");
+        desk.file("/Filmy/Diuna (2021)/Subs/2_English.srt", "subtitles");
+        desk.folder("/Filmy/Diuna (2021)/Sample");
+        desk.file("/Filmy/Diuna (2021)/Sample/sample-dune.mkv", "sample");
+        desk.folder("/Filmy/Diuna (2021)/Screens");
+        desk.folder("/Filmy/Polskie");
+        film(desk, "/Filmy/Polskie/Solaris 1972", "Solaris 1972", "593", 800, true);
+        desk.folder("/Filmy/Polskie/Solaris 1972/Subs");
+        desk.file("/Filmy/Polskie/Solaris 1972/Subs/pol.srt", "napisy Solaris");
+
+        Shown shown{desk, scene, Path{"/Filmy"}, junk ? std::nullopt : std::optional<std::string_view>{R"({"reports": {"junk": false}})"}};
+        twa::IntakeForm* window = shown.reviewed();
+
+        OUGHT(window != nullptr);
+
+        if (window == nullptr) return;
+
+        const twa::Intake::Item& diuna = shown.item("Diuna (2021)");
+
+        if (!junk) {
+            OUGHT(!shown.flawed("Diuna (2021)", Flaw::nested) && diuna.nested == twa::Nested{});
+            SAME(shown.intake->bound(shown.at("Diuna (2021)")), Bound::fine);
+
+            continue;
+        }
+
+        OUGHT(shown.flawed("Diuna (2021)", Flaw::nested) && diuna.chosen);
+        SAME(diuna.nested.aside.size(), std::size_t{2});
+        SAME(diuna.nested.subtitles.size(), std::size_t{2});
+        SAME(diuna.nested.emptied.size(), std::size_t{1});
+        OUGHT(shown.flawed("Solaris 1972", Flaw::nested));
+
+        window->point(shown.at("Diuna (2021)"));
+        scene.wait(0ms);
+
+        OUGHT(scene.where(twa::said::review::nested("Subs/")).has_value());
+        OUGHT(scene.where(twa::said::review::nested("Sample/")).has_value());
+        OUGHT(scene.where("→ Diuna (2021).pl.srt").has_value());
+        OUGHT(scene.where("→ Diuna (2021).en.srt").has_value());
+        OUGHT(scene.where(twa::said::review::to_trash(twa::said::review::nested_folder())).has_value());
+        OUGHT(scene.where(twa::said::review::emptied()).has_value());
+
+        window->point(shown.at("Solaris 1972"));
+        scene.wait(0ms);
+
+        OUGHT(scene.where("→ Solaris (1972).pl.srt").has_value());
+
+        scene.press(*Key::from_string("Ctrl+Enter"));
+        shown.settled();
+
+        SAME(text_at(desk, "/Filmy/Diuna (2021)/Diuna (2021).pl.srt"), std::string{"napisy"});
+        SAME(text_at(desk, "/Filmy/Diuna (2021)/Diuna (2021).en.srt"), std::string{"subtitles"});
+        OUGHT(!on_disk(desk, "/Filmy/Diuna (2021)/Subs"));
+        OUGHT(!on_disk(desk, "/Filmy/Diuna (2021)/Sample"));
+        OUGHT(!on_disk(desk, "/Filmy/Diuna (2021)/Screens"));
+        OUGHT(on_disk(desk, "/Filmy/Diuna (2021)/Diuna (2021).mkv"));
+        SAME(text_at(desk, "/Filmy/Solaris (1972)/Solaris (1972).pl.srt"), std::string{"napisy Solaris"});
+        OUGHT(!on_disk(desk, "/Filmy/Solaris (1972)/Subs"));
+
+        std::vector<std::string> trashed;
+
+        for (const tal::fs::Entry& one : tal::wait(desk.loop, desk.memory->list(twa::library_trash(Path{"/Filmy"})))) trashed.emplace_back(one.where.name());
+
+        OUGHT(std::any_of(trashed.begin(), trashed.end(), [](const std::string& one) { return one.ends_with("-was-Sample"); }));
+        OUGHT(std::any_of(trashed.begin(), trashed.end(), [](const std::string& one) { return one.ends_with("-was-Screens"); }));
+
+        scene.press(Key{U'z', tal::Mods{.ctrl = true}});
+        shown.settled();
+
+        SAME(text_at(desk, "/Filmy/Diuna (2021)/Subs/Polish.srt"), std::string{"napisy"});
+        OUGHT(on_disk(desk, "/Filmy/Diuna (2021)/Subs/2_English.srt"));
+        OUGHT(on_disk(desk, "/Filmy/Diuna (2021)/Sample/sample-dune.mkv"));
+        OUGHT(on_disk(desk, "/Filmy/Diuna (2021)/Screens"));
+        OUGHT(!on_disk(desk, "/Filmy/Diuna (2021)/Diuna (2021).pl.srt"));
+        OUGHT(on_disk(desk, "/Filmy/Polskie/Solaris 1972/Subs/pol.srt"));
+    }
+}
+
+// W8f: a description beside a film that is of another one. Seksmisja keeps the description of
+// Rejs (another title, another year): its numbers do not name it, the source names it by its name
+// and its description from the source takes the place of that one, the old one into the library's
+// trash; the item is not chosen, the chip and the comparison say why. Blade Runner's description
+// under its Polish title of its year is its own. Chosen and put right, Ctrl+Z gives the old one back.
+TRIAL("Reviewing: a description of another film, replaced from the source") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+    const std::string rejs = R"(<?xml version="1.0"?><movie><title>Rejs</title><year>1970</year><uniqueid type="tmdb">7</uniqueid></movie>)";
+
+    desk.folder("/Filmy");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    film(desk, "/Filmy/Seksmisja (1984)", "Seksmisja (1984)", "", 800, true);
+    desk.file("/Filmy/Seksmisja (1984)/movie.nfo", rejs);
+    film(desk, "/Filmy/Blade Runner (1982)", "Blade Runner (1982)", "78", 800, true);
+    desk.file("/Filmy/Blade Runner (1982)/movie.nfo", R"(<?xml version="1.0"?><movie><title>Łowca androidów</title><year>1982</year><uniqueid type="tmdb">78</uniqueid></movie>)");
+    desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+    desk.web->script = {{"query=Seksmisja", 200, R"({"results": [{"id": 1, "title": "Seksmisja", "release_date": "1984-05-14"}]})"},
+                        {"/movie/1?append_to_response=credits", 200,
+                         R"({"id": 1, "title": "Seksmisja", "original_title": "Seksmisja", "release_date": "1984-05-14", "runtime": 117, "overview": "O Seksmisji.", "genres": [{"name": "Komedia"}], "credits": {"crew": [{"job": "Director", "name": "Juliusz Machulski"}]}, "external_ids": {"imdb_id": "tt0088083"}})"},
+                        {"/movie/1?", 200, R"({"runtime": 117})"}};
+
+    Shown shown{desk, scene};
+    twa::IntakeForm* window = shown.reviewed();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    const twa::Intake::Item& seksmisja = shown.item("Seksmisja (1984)");
+
+    OUGHT(shown.flawed("Seksmisja (1984)", Flaw::misdescribed) && !seksmisja.chosen);
+    SAME(seksmisja.known.misdescribed, std::string{"movie.nfo"});
+    OUGHT(seksmisja.known.known.empty());
+    OUGHT(seksmisja.adds.size() == 1 && seksmisja.adds[0].to.same(Path{"/Filmy/Seksmisja (1984)/movie.nfo"}) && seksmisja.adds[0].aside.same(seksmisja.adds[0].to));
+    OUGHT(!seksmisja.redescribed.empty() && seksmisja.redescribed[0].was == "Rejs" && seksmisja.redescribed[0].now == "Seksmisja");
+    OUGHT(!shown.flawed("Blade Runner (1982)", Flaw::misdescribed));
+    SAME(shown.intake->bound(shown.at("Blade Runner (1982)")), Bound::fine);
+
+    window->point(shown.at("Seksmisja (1984)"));
+    scene.wait(0ms);
+
+    OUGHT(scene.where(twa::said::review::misdescribed()).has_value());
+    SAME(window->standing(), twa::said::review::in_place_misdescribed("/Filmy/Seksmisja (1984)"));
+    OUGHT(scene.where(twa::said::review::redescribed("movie.nfo")).has_value());
+    OUGHT(scene.where(twa::said::review::to_trash(twa::said::review::misdescribed_said()).substr(0, 36)).has_value());
+    OUGHT(scene.where(twa::said::intake::nfo_replaced("TMDB")).has_value());
+
+    scene.press(Key{U' '});
+    scene.wait(0ms);
+    scene.press(*Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    const std::string written = text_at(desk, "/Filmy/Seksmisja (1984)/movie.nfo");
+
+    OUGHT(written.find("<title>Seksmisja</title>") != std::string::npos && written.find("Rejs") == std::string::npos);
+
+    bool trashed = false;
+
+    for (const tal::fs::Entry& one : tal::wait(desk.loop, desk.memory->list(twa::library_trash(Path{"/Filmy"}))))
+        trashed = trashed || std::string{one.where.name()}.ends_with("-was-movie.nfo");
+
+    OUGHT(trashed);
+
+    scene.press(Key{U'z', tal::Mods{.ctrl = true}});
+    shown.settled();
+
+    SAME(text_at(desk, "/Filmy/Seksmisja (1984)/movie.nfo"), rejs);
+}

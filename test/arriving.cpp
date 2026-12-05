@@ -35,6 +35,7 @@
 #include "pictures.hpp"
 #include "said.hpp"
 #include "screen.hpp"
+#include "searching.hpp"
 #include "tidying.hpp"
 
 // Films coming into a library: the releases of a film compared from many factors, the same bytes
@@ -453,7 +454,8 @@ TRIAL("Arriving: films pasted into a library, weighed in a window, carried in an
     OUGHT(!on_disk(desk, "/Filmy/Solaris (1972)"));
 }
 
-// W8c. Copied in: Enter on the film without a year asks its title over the window; a title without
+// W8c. Copied in: Enter on the film without a year opens the search of the sources over the window
+// (W8f), and "Type it…" (Alt+R) there asks its title; a title without
 // a year is refused there, the window staying, and one with a year names the film, chosen, and it
 // goes in under it (Ctrl+Enter); the copy keeps what it came from. Esc closes the window and
 // nothing moves. Entries from inside the library move as they always did, without a window. A film
@@ -480,6 +482,11 @@ TRIAL("Arriving: copied in, a title given in the window, from inside the library
     window->point(shown.index("Heat [1080p].mkv"));
     shown.settled();
     scene.press(Key{Code::enter});
+    shown.settled();
+
+    OUGHT(shown.top<twa::SearchForm>() != nullptr);
+
+    scene.press(*tal::Key::from_string("Alt+R"));
     shown.settled();
 
     twa::TitleForm* titling = shown.top<twa::TitleForm>();
@@ -1563,4 +1570,57 @@ TRIAL("Arriving: an album furnished with its cover and its descriptions") {
     for (const twa::Furnishing& one : shown.item("Chopin - Ballady").adds) added.push_back(one.to.text());
 
     SAME(added, (std::vector<std::string>{"/Muzyka/Chopin/Ballady (1997)/album.nfo"}));
+}
+
+// W8f: what comes in with a description of another film (Ronin bringing Heat's: another title,
+// another year) is not chosen, the chip says why, its numbers do not name it; the source names it
+// by its name, and the source's description takes the place of that one, which is left behind
+// (moved in, it goes into the library's trash).
+TRIAL("Arriving: a description of another film left behind, the source's in its place") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    furnished(desk);
+    films_scripted(desk);
+    desk.folder("/Oczekujące/Ronin.1998");
+    desk.file("/Oczekujące/Ronin.1998/Ronin.1998.mkv", "r");
+    desk.file("/Oczekujące/Ronin.1998/movie.nfo", R"(<?xml version="1.0"?><movie><title>Heat</title><year>1995</year><uniqueid type="tmdb">949</uniqueid></movie>)");
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.pasted({"Ronin.1998"}, true);
+
+    twa::IntakeForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    const twa::Intake::Item& ronin = shown.item("Ronin.1998");
+
+    SAME(ronin.known.misdescribed, std::string{"movie.nfo"});
+    OUGHT(!ronin.chosen && ronin.known.known.empty());
+    SAME(ronin.known.target, std::string{"Ronin (1998)/Ronin (1998).mkv"});
+
+    const auto replacing = std::find_if(ronin.adds.begin(), ronin.adds.end(), [](const twa::Furnishing& one) { return one.to.same(Path{"/Filmy/Ronin (1998)/movie.nfo"}); });
+
+    OUGHT(replacing != ronin.adds.end() && replacing->replacing.same(Path{"/Oczekujące/Ronin.1998/movie.nfo"}));
+    OUGHT(scene.where(twa::said::review::misdescribed()).has_value());
+
+    scene.press(Key{U' '});
+    scene.wait(0ms);
+    scene.press(*tal::Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    const std::string nfo = text_at(desk, "/Filmy/Ronin (1998)/movie.nfo");
+
+    OUGHT(nfo.find("<title>Ronin</title>") != std::string::npos && nfo.find("Heat") == std::string::npos);
+    OUGHT(!on_disk(desk, "/Oczekujące/Ronin.1998/movie.nfo"));
+
+    bool trashed = false;
+
+    for (const tal::fs::Entry& one : tal::wait(desk.loop, desk.memory->list(twa::library_trash(Path{"/Filmy"}))))
+        trashed = trashed || std::string{one.where.name()}.ends_with("-was-movie.nfo");
+
+    OUGHT(trashed);
 }

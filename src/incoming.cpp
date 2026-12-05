@@ -125,6 +125,17 @@ tal::Task<std::optional<tal::Path>> largest_in(tal::Port<tal::fs::Files> files, 
     co_return largest ? std::optional<tal::Path>{largest->where} : std::nullopt;
 }
 
+// The names of the files lying in `folder` itself (`inside`, from a walk or a list), in small
+// letters.
+std::set<std::string> names_in(const tal::Path& folder, const std::vector<tal::fs::Entry>& inside) {
+    std::set<std::string> made;
+
+    for (const tal::fs::Entry& one : inside)
+        if (!folder_like(one) && one.where.parent().same(folder)) made.insert(tal::text::lowered(std::string{one.where.name()}));
+
+    return made;
+}
+
 // The subtitles that go with the film `video` (its own, by its name) on `files`.
 tal::Task<std::vector<tal::Path>> subtitles_of(tal::Port<tal::fs::Files> files, tal::Path video_file) {
     const std::vector<tal::fs::Entry> beside = co_await listed_in(files, video_file.parent());
@@ -606,10 +617,11 @@ namespace {
 
 // The placings of `made` through the sieve `rules` (`vetted`): a file the sieve keeps out (junk, or
 // blocked) is not placed and stays where it was; a folder placed whole goes file by file under its
-// target, each file judged by its path under the folder, the folders of the targets made first
-// (`founded_down`). With a move, the folders left go once empty, the deepest first, so that one
+// target (but the subtitles `retargeted` elsewhere, beside their film), each file judged by its
+// path under the folder, the folders of the targets made first (`founded_down`). With a move, the folders left go once empty, the deepest first, so that one
 // that keeps junk stays. Every file judged is noted in `seen`, with its target when it goes in.
-tal::Task<void> sieved(tal::Port<tal::fs::Files> files, tal::Path root, Vetting rules, bool moving, Operation::Shelving& made, std::set<std::string>& noted, std::vector<Sifted>& seen) {
+tal::Task<void> sieved(tal::Port<tal::fs::Files> files, tal::Path root, Vetting rules, bool moving, Operation::Shelving& made, std::set<std::string>& noted, std::vector<Sifted>& seen,
+                       const std::vector<std::pair<tal::Path, tal::Path>>& retargeted = {}) {
     std::vector<Operation::Placing> placings = std::exchange(made.placings, {});
 
     for (Operation::Placing& one : placings) {
@@ -642,7 +654,8 @@ tal::Task<void> sieved(tal::Port<tal::fs::Files> files, tal::Path root, Vetting 
 
             const std::string place = std::string{one.source.where.name()} + "/" + under(one.source.where, entry.where);
             const Vetted said = co_await vetted(files, entry.where, place, rules);
-            const tal::Path to = rebased(entry.where, one.source.where, one.to);
+            const auto beside = std::find_if(retargeted.begin(), retargeted.end(), [&entry](const std::pair<tal::Path, tal::Path>& pair) { return pair.first.same(entry.where); });
+            const tal::Path to = beside != retargeted.end() ? beside->second : rebased(entry.where, one.source.where, one.to);
 
             seen.push_back(Sifted{entry.where, place, said, said.lot == Lot::kept ? to : tal::Path{}});
 
@@ -711,9 +724,12 @@ tal::Task<void> furnished(tal::Port<tal::fs::Files> files, tal::Path root, bool 
 namespace {
 
 // The steps in `made` that carry `arrivals` into the library at `root` (of `library`), copied or
-// moved (`kind`), before the sieve (`shelving_of`); `noted` holds the folders noted as made.
+// moved (`kind`), before the sieve (`shelving_of`); `noted` holds the folders noted as made, and
+// `retargeted` the subtitles of the folders of the films that go beside them (`nested_of`), which
+// the sieve places there (`sieved`).
 tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, int now, tal::Port<tal::Clock> clock,
-                           Operation::Shelving& made, std::set<std::string>& noted, Vetting rules = {}, bool sweep = false) {
+                           Operation::Shelving& made, std::set<std::string>& noted, std::vector<std::pair<tal::Path, tal::Path>>& retargeted, Vetting rules = {},
+                           bool sweep = false) {
     const bool moving = kind == Operation::Kind::move;
 
     for (const Arrival& one : arrivals) {
@@ -730,14 +746,31 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
 
         if (one.reviewed && (one.known.target.empty() || one.known.standing == Standing::unknown)) continue;
 
+        Nested nested;
+
         if (one.reviewed && sweep) {
+            nested = co_await nested_in_place(files, one.entry, rules);
+
+            for (const tal::Path& folder_of : nested.aside) co_await put_aside_step(files, root, folder_of, clock, made.before, noted);
+
             const std::vector<Sifted> inside = co_await sifted_in_place(files, one.entry, rules);
 
             for (const Sifted& file : inside)
-                if (file.said.lot != Lot::kept) co_await put_aside_step(files, root, file.from, clock, made.before, noted);
+                if (file.said.lot != Lot::kept && std::none_of(nested.aside.begin(), nested.aside.end(), [&file](const tal::Path& folder_of) { return file.from.within(folder_of); }))
+                    co_await put_aside_step(files, root, file.from, clock, made.before, noted);
         }
 
         if (one.reviewed && one.known.standing == Standing::placed) {
+            for (const auto& [from, to] : nested.subtitles) {
+                tal::fs::Entry entry;
+
+                entry.where = from;
+                entry.type = tal::fs::Type::file;
+                made.placings.push_back(Operation::Placing{entry, to});
+            }
+
+            made.emptied.insert(made.emptied.end(), nested.emptied.begin(), nested.emptied.end());
+
             if (one.clash && settling == Settling::replace) {
                 const tal::Path present_folder = one.clash->present.parent();
 
@@ -864,6 +897,12 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
         for (const tal::fs::Entry& file : beside)
             if (!folder_like(file)) named_so.insert(tal::text::lowered(renamed_with(file.where.name(), old_stem, new_stem)));
 
+        if (folder) {
+            const Nested inner = co_await nested_of(files, one.entry.where, target.parent(), new_stem, named_so, rules);
+
+            retargeted.insert(retargeted.end(), inner.subtitles.begin(), inner.subtitles.end());
+        }
+
         for (const tal::fs::Entry& file : beside) {
             const std::string name{file.where.name()};
             std::string renamed = renamed_with(name, old_stem, new_stem);
@@ -916,7 +955,9 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
 // one in its place stays there (the copy of it it replaces put aside), one thrown away, and junk
 // (`junk`), go into the library's trash, and one that moves takes away the folders above it it
 // leaves empty; with `sweep`, what the sieve keeps out of their folders goes into the trash too, in
-// place of staying.
+// place of staying, and so do the folders in them that hold nothing kept (Sample/, an empty Subs/,
+// whole), while the subtitles in a folder of their own go beside the film and the folder they leave
+// goes (`nested_of`). Coming in or moving, such subtitles go beside the film under its new name.
 tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, Vetting rules, int now,
                                            tal::Port<tal::Clock> clock, bool sweep) {
     Operation::Shelving made;
@@ -931,16 +972,124 @@ tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal:
     for (const Arrival& one : arrivals)
         if (!one.clash || (one.clash->settling != Settling::skip && one.clash->settling != Settling::discard)) adds.insert(adds.end(), one.adds.begin(), one.adds.end());
 
-    co_await placed_all(files, root, library, kind, std::move(arrivals), now, clock, made, noted, rules, sweep);
-    co_await sieved(files, root, std::move(rules), kind == Operation::Kind::move, made, noted, seen);
+    std::vector<std::pair<tal::Path, tal::Path>> retargeted;
+
+    co_await placed_all(files, root, library, kind, std::move(arrivals), now, clock, made, noted, retargeted, rules, sweep);
+    co_await sieved(files, root, std::move(rules), kind == Operation::Kind::move, made, noted, seen, retargeted);
     co_await furnished(files, root, kind == Operation::Kind::move, std::move(adds), clock, made, noted);
 
     co_return made;
 }
 
+// The language of subtitles lying in a folder of their own ("Subs/Polish.srt", "Subs/2_English.srt"):
+// the word before the extension as for subtitles beside a film (`subtitle_language`), else the name
+// itself without a number in front when it names a language twa knows; empty otherwise.
+std::string nested_language(std::string_view name) {
+    std::string made = subtitle_language(name);
+
+    if (!made.empty()) return made;
+
+    const std::size_t dot = name.rfind('.');
+    std::string_view stem = name.substr(0, dot == std::string_view::npos ? name.size() : dot);
+    const std::size_t digits = stem.find_first_not_of("0123456789");
+
+    if (digits != std::string_view::npos && digits > 0 && (stem[digits] == '_' || stem[digits] == ' ' || stem[digits] == '-')) stem.remove_prefix(digits + 1);
+
+    made = language_of(stem);
+
+    return made.size() == 2 && made != tal::text::lowered(stem) ? made : std::string{};
+}
+
+// The folders in the folder of a film `folder` (Subs/, Sample/, Screens/…) seen through the sieve
+// `rules`: the subtitles in them, each with where it goes beside the film into `to` under the name
+// `stem` with its language ("Film (2020).pl.srt", `nested_language`) when no file has that name
+// (`taken`, in small letters; those that would meet stay); the folders that hold nothing the sieve
+// keeps, nor such subtitles (empty, or only junk), to go whole (`aside`, the outermost of them);
+// and the folders the subtitles leave holding nothing kept (`emptied`, the deepest first).
+tal::Task<Nested> nested_of(tal::Port<tal::fs::Files> files, tal::Path folder, tal::Path to, std::string stem, std::set<std::string> taken, Vetting rules) {
+    Nested made;
+    std::vector<tal::fs::Entry> inside;
+
+    try {
+        inside = co_await files->walk(folder);
+    } catch (const tal::Trouble&) {
+    }
+
+    std::vector<tal::Path> folders;
+    std::vector<std::pair<tal::Path, bool>> kept;
+
+    for (const tal::fs::Entry& one : inside) {
+        if (folder_like(one)) {
+            folders.push_back(one.where);
+
+            continue;
+        }
+
+        if (one.where.parent().same(folder)) continue;
+
+        const std::string name{one.where.name()};
+        const Vetted said = co_await vetted(files, one.where, under(folder, one.where), rules);
+
+        if (said.lot != Lot::kept) continue;
+
+        bool moved = false;
+
+        if (belonging_of(name) == Belonging::subtitles) {
+            const std::string language = nested_language(name);
+            const std::string wanted = stem + (language.empty() ? std::string{} : "." + language) + "." + std::string{one.where.extension()};
+
+            if (!taken.contains(tal::text::lowered(wanted))) {
+                taken.insert(tal::text::lowered(wanted));
+                made.subtitles.emplace_back(one.where, to / wanted);
+                moved = true;
+            }
+        }
+
+        kept.emplace_back(one.where, moved);
+    }
+
+    std::vector<tal::Path> emptied;
+
+    for (const tal::Path& one : folders) {
+        bool holding = false;
+        bool left = false;
+
+        for (const auto& [file, moved] : kept)
+            if (file.within(one)) {
+                holding = true;
+                left = left || !moved;
+            }
+
+        if (!holding) made.aside.push_back(one);
+        else if (!left) emptied.push_back(one);
+    }
+
+    std::erase_if(made.aside, [&made](const tal::Path& one) { return std::any_of(made.aside.begin(), made.aside.end(), [&one](const tal::Path& other) { return !other.same(one) && one.within(other); }); });
+    std::erase_if(emptied, [&made](const tal::Path& one) { return std::any_of(made.aside.begin(), made.aside.end(), [&one](const tal::Path& other) { return one.within(other); }); });
+    std::stable_sort(emptied.begin(), emptied.end(), [](const tal::Path& a, const tal::Path& b) { return a.stored().size() > b.stored().size(); });
+    made.emptied = std::move(emptied);
+
+    co_return made;
+}
+
+// The folders of the folder of a film `entry` of a library as it lies (`nested_of`), its subtitles
+// to go beside its film under the film's own name; nothing for a file or a folder without a film.
+tal::Task<Nested> nested_in_place(tal::Port<tal::fs::Files> files, tal::fs::Entry entry, Vetting rules) {
+    if (!folder_like(entry)) co_return Nested{};
+
+    const std::optional<tal::Path> film = co_await largest_in(files, entry.where);
+
+    if (!film) co_return Nested{};
+
+    const std::vector<tal::fs::Entry> beside = co_await listed_in(files, entry.where);
+
+    co_return co_await nested_of(files, entry.where, entry.where, std::string{film->stem()}, names_in(entry.where, beside), std::move(rules));
+}
+
 // What the sieve `rules` says of each file of `entry` of a library as it lies (a folder walked
 // through, or the file alone): each that the sieve keeps stays where it is (its target its own
-// place), the rest with none. The place of each is its path under the folder.
+// place), but subtitles in a folder of their own, which go beside the film (`nested_in_place`); the
+// rest with none. The place of each is its path under the folder.
 tal::Task<std::vector<Sifted>> sifted_in_place(tal::Port<tal::fs::Files> files, tal::fs::Entry entry, Vetting rules) {
     std::vector<Sifted> made;
     std::vector<tal::fs::Entry> inside;
@@ -963,6 +1112,12 @@ tal::Task<std::vector<Sifted>> sifted_in_place(tal::Port<tal::fs::Files> files, 
         made.push_back(Sifted{one.where, place, said, said.lot == Lot::kept ? one.where : tal::Path{}});
     }
 
+    const Nested nested = co_await nested_in_place(files, entry, std::move(rules));
+
+    for (const auto& [from, to] : nested.subtitles)
+        for (Sifted& one : made)
+            if (one.from.same(from)) one.to = to;
+
     co_return made;
 }
 
@@ -979,9 +1134,11 @@ tal::Task<std::vector<Sifted>> sifted_of(tal::Port<tal::fs::Files> files, tal::P
 
     std::vector<Arrival> alone;
 
+    std::vector<std::pair<tal::Path, tal::Path>> retargeted;
+
     alone.push_back(std::move(one));
-    co_await placed_all(files, root, library, kind, std::move(alone), now, tal::Port<tal::Clock>{}, made, noted);
-    co_await sieved(files, root, std::move(rules), kind == Operation::Kind::move, made, noted, seen);
+    co_await placed_all(files, root, library, kind, std::move(alone), now, tal::Port<tal::Clock>{}, made, noted, retargeted, rules);
+    co_await sieved(files, root, std::move(rules), kind == Operation::Kind::move, made, noted, seen, retargeted);
 
     co_return seen;
 }

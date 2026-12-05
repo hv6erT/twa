@@ -24,7 +24,6 @@
 #include "tal/testing.hpp"
 
 #include "desk.hpp"
-#include "duplicates.hpp"
 #include "incoming.hpp"
 #include "journal.hpp"
 #include "library.hpp"
@@ -36,8 +35,7 @@
 // The prints of the films of a library: of samples, and of all the bytes on demand; kept and merged
 // by twa writing at once; taken of what twa puts in a library; a film moved or renamed outside twa
 // recognized by its print, a film twice in the library marked, the samples read only where a print
-// has the same size; the duplicates of the whole library; the same bytes of a film coming in told
-// without reading the one there again.
+// has the same size; the same bytes of a film coming in told without reading the one there again.
 
 namespace {
 
@@ -298,80 +296,3 @@ TRIAL("Prints: a film moved outside twa, a twin, the samples read only by size")
     OUGHT(!tal::wait(desk.loop, twa::same_as_there(files, Path{"/Filmy"}, Path{"/Filmy/inne.mkv"}, Path{"/Filmy/Alien (1979)/Alien (1979).mkv"})));
 }
 
-// The duplicates of a whole library: the films of one size printed, those of the same bytes in a
-// group, the largest group first, the library's own `.twa` left out, the samples read only of sizes
-// two films have; a twin marked in the folder card; "Print of the whole file" prints all the bytes
-// of the film under the cursor and keeps it with what the library knew of it.
-TRIAL("Prints: the duplicates of a library, the whole print on demand") {
-    Desk desk;
-    Scene scene{{.screen = {140, 40}}};
-    const tal::Port<tal::fs::Files> files{desk.memory};
-
-    desk.folder("/Filmy/Heat (1995)");
-    desk.file("/Filmy/Heat (1995)/Heat (1995).mkv", film(5000, 'h'));
-    desk.file("/Filmy/heat-kopia.mkv", film(5000, 'h'));
-    desk.file("/Filmy/inny.mkv", film(5000, 'z'));
-    desk.file("/Filmy/a.mkv", "aa");
-    desk.file("/Filmy/b.mkv", "aa");
-    desk.folder("/Filmy/.twa/trash");
-    desk.file("/Filmy/.twa/trash/20200101-000000-000-was-c.mkv", "aa");
-    tal::wait(desk.loop, twa::founded(files, Path{"/Filmy"}, twa::Library{}));
-
-    const std::vector<twa::Twins> found = tal::wait(desk.loop, twa::twins_in(files, Path{"/Filmy"}));
-
-    SAME(found.size(), std::size_t{2});
-
-    const auto counting = std::make_shared<Counting>();
-    const tal::Port<tal::fs::Files> counted{counting};
-    const std::size_t large = static_cast<std::size_t>(4 * twa::sample_bytes);
-
-    put(desk, counted, "/Inna/jeden.mkv", film(large, 'j'));
-    put(desk, counted, "/Inna/dwa.mkv", film(large + 1, 'k'));
-    put(desk, counted, "/Inna/trzy.mkv", film(large + 1, 'k'));
-
-    SAME(tal::wait(desk.loop, twa::twins_in(counted, Path{"/Inna"})).size(), std::size_t{1});
-    SAME(counting->sampled.count("/Inna/jeden.mkv"), std::size_t{0});
-    SAME(counting->sampled["/Inna/dwa.mkv"], 1);
-    SAME(found[0].size, std::uint64_t{5000});
-    SAME(found[0].files.size(), std::size_t{2});
-    SAME(found[1].files.size(), std::size_t{2});
-
-    Shown shown{desk, scene};
-    auto& folder = dynamic_cast<twa::FolderCard&>(*shown.screen->workspace().panes()[0]->card());
-
-    twa::Prints known{files, Path{"/Filmy"}};
-
-    tal::wait(desk.loop, known.read());
-    known.keep(kept(tal::wait(desk.loop, twa::print_of(files, Path{"/Filmy/inny.mkv"})), "inny.mkv", "Inny", 2000));
-    known.keep(kept(tal::wait(desk.loop, twa::print_of(files, Path{"/Filmy/Heat (1995)/Heat (1995).mkv"})), "Heat (1995)/Heat (1995).mkv", "Heat", 1995));
-    tal::wait(desk.loop, known.write());
-    folder.reread();
-    shown.settled();
-
-    OUGHT(folder.recognition() != nullptr && folder.recognition()->of("heat-kopia.mkv") != nullptr);
-    SAME(folder.recognition()->of("heat-kopia.mkv")->twin, std::string{"Heat (1995)/Heat (1995).mkv"});
-    OUGHT(scene.where(std::string{twa::twin_sign}).has_value());
-
-    folder.point("inny.mkv");
-    scene.press(Key{Code::up});
-    scene.press(Key{Code::down});
-    shown.settled();
-    shown.screen->commands().find("library-print")->run();
-    shown.settled();
-
-    twa::Prints prints{files, Path{"/Filmy"}};
-
-    tal::wait(desk.loop, prints.read());
-
-    OUGHT(prints.at("inny.mkv") != nullptr && !prints.at("inny.mkv")->print.whole.empty());
-    SAME(prints.at("inny.mkv")->title, std::string{"Inny"});
-    SAME(prints.at("inny.mkv")->year, std::optional<int>{2000});
-
-    shown.screen->commands().find("library-duplicates")->run();
-    shown.settled();
-
-    auto* card = dynamic_cast<twa::DuplicatesCard*>(shown.screen->workspace().active()->card());
-
-    OUGHT(card != nullptr && card->found().size() == 2);
-    OUGHT(scene.where(twa::said::prints::group("2", tal::text::size(5000))).has_value());
-}

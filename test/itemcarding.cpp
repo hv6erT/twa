@@ -34,6 +34,7 @@
 #include "mediasaid.hpp"
 #include "nfo.hpp"
 #include "pictures.hpp"
+#include "prints.hpp"
 #include "said.hpp"
 #include "screen.hpp"
 #include "searching.hpp"
@@ -41,10 +42,9 @@
 
 // The card of an item of a library of films: its description changed in its rows, written by Ctrl+S
 // with what twa does not know kept and taken back by the journal; made where the library keeps
-// descriptions, refused where it keeps none or where the description is a release's; filled from
-// the source once its changes were seen; a series with its seasons counted against the source, an
-// episode named anew and taken back; the posters of the source chosen, kept and taken back; and
-// the thumbnails of the candidates beside a decision of the tidying.
+// descriptions, refused where it keeps none or where the description is a release's; a series
+// with its seasons counted against the source, an episode named anew and taken back; the print of
+// a film, its whole counted from the card.
 
 namespace {
 
@@ -54,11 +54,12 @@ using tal::Key;
 using tal::Mods;
 using tal::Path;
 using tal::testing::Scene;
-using twa::Field;
 using twa::Journal;
 using twa::PropertiesCard;
 using twa::SheetRow;
 using twa::trial::Desk;
+using twa::trial::button_said;
+using twa::trial::spot_of;
 
 // The key of TMDB the trials keep in the store; never a real one.
 constexpr std::string_view trial_key = "0123456789abcdef0123456789abcdef";
@@ -338,15 +339,9 @@ TRIAL("Item: a film without a description, made where the library keeps them") {
 
     SAME(shown.row("nfo.state").value, twa::said::item::foreign());
     SAME(shown.row("nfo.title").locked, twa::said::sheet::locked::foreign());
-    OUGHT(!shown.has("nfo.fill") && !shown.has("nfo.identify"));
     SAME(shown.row("identity.imdb").raw, std::string{"imdb:tt0122690"});
     OUGHT(shown.card().give(shown.row("nfo.title"), "Ronin").has_value());
-
-    shown.card().describe({{Field::nfo_title, "Ronin"}});
-    shown.settled();
-
-    SAME(shown.card().trouble(), twa::said::item::foreign_kept());
-
+    OUGHT(shown.card().pending().empty());
     SAME(text_at(desk, "/Filmy/Ronin (1998)/Ronin (1998).nfo"), std::string{"Ronin.1998.1080p.BluRay\nhttps://www.imdb.com/title/tt0122690/"});
 }
 
@@ -364,146 +359,9 @@ TRIAL("Item: a film without a description where the library keeps none") {
 
     SAME(without.row("nfo.state").value, twa::said::item::nfo_off());
     SAME(without.row("nfo.title").locked, twa::said::sheet::locked::off());
-
-    without.card().describe({{Field::nfo_title, "Gorączka"}});
-    without.settled();
-
+    OUGHT(without.card().give(without.row("nfo.title"), "Gorączka").has_value());
+    OUGHT(without.card().pending().empty());
     OUGHT(!on_disk(bare, "/Filmy/Heat (1995).nfo"));
-}
-
-// "Fill from the source" asks TMDB for the details of the film, keeps the answer and shows each
-// field that changes as now → from the source, the fields that agree left out; written only once
-// accepted, with the numbers of IMDb and Wikidata; asked again, the answer kept says it agrees.
-TRIAL("Item: the description filled from the source once its changes were seen") {
-    Desk desk;
-    Scene scene{{.screen = {140, 44}}};
-
-    shelved(desk);
-    desk.secrets->held[std::string{twa::tmdb_secret}] = std::string{trial_key};
-    desk.web->script = {{"/movie/78?append_to_response=credits", 200,
-                         R"json({"id": 78, "title": "Łowca androidów", "original_title": "Blade Runner", "release_date": "1982-06-25", "runtime": 117,
-                                 "overview": "Los Angeles, rok 2019.", "genres": [{"name": "Sci-Fi"}, {"name": "Thriller"}],
-                                 "credits": {"crew": [{"job": "Writer", "name": "Hampton Fancher"}, {"job": "Director", "name": "Ridley Scott"}]},
-                                 "external_ids": {"imdb_id": "tt0083658", "wikidata_id": "Q184843"}})json"}};
-
-    Shown shown{desk, scene};
-
-    shown.opened("Blade Runner (1982)");
-    shown.picked("nfo.fill");
-
-    twa::FillForm* form = shown.top<twa::FillForm>();
-
-    OUGHT(form != nullptr);
-
-    if (form == nullptr) return;
-
-    SAME(form->lines(), (std::vector<std::string>{twa::said::item::fill_row(twa::said::item::original(), "—", "Blade Runner"),
-                                                  twa::said::item::fill_row(twa::said::item::director(), "—", "Ridley Scott"),
-                                                  twa::said::item::fill_row(twa::said::item::genre(), "—", "Sci-Fi, Thriller"),
-                                                  twa::said::item::fill_row(twa::said::item::runtime(), "—", "117"),
-                                                  twa::said::item::fill_row(twa::said::item::plot(), "—", "Los Angeles, rok 2019.")}));
-    OUGHT(text_at(desk, "/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo") == blade_nfo);
-    OUGHT(on_disk(desk, "/Filmy/.twa/sources/tmdb.json"));
-
-    scene.press(Key{Code::enter});
-    shown.settled();
-
-    OUGHT(shown.top<twa::FillForm>() == nullptr);
-
-    const std::optional<twa::Nfo> filled = twa::Nfo::read(text_at(desk, "/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo"));
-
-    OUGHT(filled.has_value());
-    SAME(filled->value("director"), std::string{"Ridley Scott"});
-    SAME(filled->values("genre"), (std::vector<std::string>{"Sci-Fi", "Thriller"}));
-    SAME(filled->value("runtime"), std::string{"117"});
-    SAME(filled->value("rating"), std::string{"8.1"});
-    SAME(filled->identities(), (std::vector<twa::Identity>{{"tmdb", "78"}, {"imdb", "tt0083658"}, {"wikidata", "Q184843"}}));
-    SAME(shown.screen->journal().records().size(), std::size_t{1});
-
-    const std::size_t asked = desk.web->asked.size();
-
-    shown.picked("nfo.fill");
-
-    OUGHT(shown.top<twa::FillForm>() != nullptr);
-    SAME(desk.web->asked.size(), asked);
-    OUGHT(scene.where(twa::said::item::fill_same()).has_value());
-
-    scene.press(Key{Code::escape});
-    shown.settled();
-}
-
-// "Identify…" opens the window that searches the sources for the film, named as its file says (the
-// size of its picture among what the file says), with no name to give; the result chosen gives it
-// its numbers and the description of the source (the fields it fills), written at once, and the
-// file keeps its name. A film with a description is sought by the title and the year it gives.
-TRIAL("Item: identified through the search of the sources") {
-    Desk desk;
-    Scene scene{{.screen = {160, 44}}};
-
-    shelved(desk);
-    desk.secrets->held[std::string{twa::tmdb_secret}] = std::string{trial_key};
-    desk.web->script = {{"/search/movie?include_adult=false&query=Heat", 200, R"({"results": [{"id": 949, "title": "Heat", "release_date": "1995-12-15"}]})"},
-                        {"/movie/949?append_to_response=credits", 200,
-                         R"json({"id": 949, "title": "Gorączka", "original_title": "Heat", "release_date": "1995-12-15", "runtime": 170,
-                                 "credits": {"crew": [{"job": "Director", "name": "Michael Mann"}]}, "external_ids": {"imdb_id": "tt0113277"}})json"},
-                        {"/movie/949?", 200, R"({"runtime": 170})"}};
-
-    desk.file("/Filmy/Heat (1995).mkv", twa::trial::film_mkv());
-
-    const tal::meta::Description film = tal::wait(desk.loop, tal::meta::described(Path{"/Filmy/Heat (1995).mkv"}, tal::Port<tal::fs::Files>{desk.memory}));
-    const tal::meta::Stream* picture = twa::picture_of(film);
-
-    OUGHT(picture != nullptr && picture->width && picture->height);
-
-    Shown shown{desk, scene};
-
-    shown.opened("Heat (1995).mkv");
-    shown.picked("nfo.identify");
-    UNTIL(desk.loop, shown.top<twa::SearchForm>() == nullptr || !shown.top<twa::SearchForm>()->searching());
-    shown.settled();
-
-    twa::SearchForm* form = shown.top<twa::SearchForm>();
-
-    OUGHT(form != nullptr);
-
-    if (form == nullptr) return;
-
-    SAME(*form->title().text, std::string{"Heat"});
-    SAME(*form->year().text, std::string{"1995"});
-    OUGHT(picture == nullptr || form->clues().text->find(std::to_string(*picture->width) + "×" + std::to_string(*picture->height)) != std::string::npos);
-    SAME(form->order().size(), std::size_t{1});
-    OUGHT(form->target().text->empty());
-
-    scene.press(Key{Code::enter});
-    shown.settled();
-
-    OUGHT(shown.top<twa::SearchForm>() == nullptr);
-    OUGHT(on_disk(desk, "/Filmy/Heat (1995).mkv"));
-
-    const std::optional<twa::Nfo> made = twa::Nfo::read(text_at(desk, "/Filmy/Heat (1995).nfo"));
-
-    OUGHT(made.has_value());
-
-    if (!made) return;
-
-    SAME(made->value("title"), std::string{"Gorączka"});
-    SAME(made->value("director"), std::string{"Michael Mann"});
-    SAME(made->identities(), (std::vector<twa::Identity>{{"tmdb", "949"}, {"imdb", "tt0113277"}}));
-
-    shown.opened("Blade Runner (1982)");
-    shown.picked("nfo.identify");
-
-    form = shown.top<twa::SearchForm>();
-
-    OUGHT(form != nullptr);
-
-    if (form == nullptr) return;
-
-    SAME(*form->title().text, std::string{"Łowca androidów"});
-    SAME(*form->year().text, std::string{"1982"});
-
-    scene.press(Key{Code::escape});
-    shown.settled();
 }
 
 // A series: its seasons count the episodes on the disk against those TVmaze gives (TMDB without a
@@ -571,152 +429,6 @@ TRIAL("Item: a series with an episode missing, an episode named anew and taken b
     OUGHT(!shown.has("episode.S01E02"));
 }
 
-// P in the card of a film: the window of the posters of TMDB, in Polish first, then without words,
-// then in English, four a page with their thumbnails fetched as the page is shown; → and PgDn
-// choose and page, Enter keeps the poster chosen, large, as poster.jpg, the poster there was in
-// the library's trash, and the card shows it; Ctrl+Z gives the old one back. The command of the
-// folder card opens the same window for the item under its cursor.
-TRIAL("Item: the posters of the source chosen, kept and taken back") {
-    Desk desk;
-    Scene scene{{.screen = {140, 50}}};
-
-    shelved(desk);
-    desk.secrets->held[std::string{twa::tmdb_secret}] = std::string{trial_key};
-    desk.web->script = {{"/movie/78/images?include_image_language=pl,null,en", 200,
-                         R"json({"posters": [{"file_path": "/en1.jpg", "iso_639_1": "en", "width": 1000, "height": 1500},
-                                             {"file_path": "/pl1.jpg", "iso_639_1": "pl", "width": 2000, "height": 3000},
-                                             {"file_path": "/none1.jpg", "iso_639_1": null, "width": 1000, "height": 1500},
-                                             {"file_path": "/en2.jpg", "iso_639_1": "en", "width": 680, "height": 1000},
-                                             {"file_path": "/en3.jpg", "iso_639_1": "en", "width": 680, "height": 1000}]})json"},
-                        {"/t/p/w185/", 200, std::string{twa::pictures::tmdb}},
-                        {"/t/p/w780/none1.jpg", 200, "new poster"}};
-
-    Shown shown{desk, scene};
-    const auto asked_for = [&desk](std::string_view piece) {
-        return static_cast<std::size_t>(std::count_if(desk.web->asked.begin(), desk.web->asked.end(), [piece](const tal::net::Request& one) { return one.url.text().find(piece) != std::string::npos; }));
-    };
-
-    shown.opened("Blade Runner (1982)");
-
-    SAME(shown.card().poster_picture(), tal::bytes("old poster"));
-    SAME(asked_for("/t/p/"), std::size_t{0});
-
-    scene.press(Key{U'p'});
-    shown.settled();
-
-    twa::PosterForm* form = shown.top<twa::PosterForm>();
-
-    OUGHT(form != nullptr);
-
-    if (form == nullptr) return;
-
-    SAME(form->posters().size(), std::size_t{5});
-    SAME(form->posters()[0].language, std::string{"pl"});
-    SAME(form->posters()[1].language, std::string{});
-    SAME(form->posters()[0].large, std::string{"https://image.tmdb.org/t/p/w780/pl1.jpg"});
-    SAME(asked_for("/t/p/w185/"), std::size_t{4});
-    OUGHT(scene.where(twa::said::item::posters_hint("TMDB", "1", "5").substr(0, 12)).has_value());
-
-    scene.press(Key{Code::pagedown});
-    shown.settled();
-
-    SAME(form->chosen(), std::size_t{4});
-    SAME(form->first(), std::size_t{4});
-    SAME(asked_for("/t/p/w185/"), std::size_t{5});
-
-    scene.press(Key{Code::pageup});
-    scene.press(Key{Code::right});
-    shown.settled();
-
-    SAME(form->chosen(), std::size_t{1});
-    SAME(asked_for("/t/p/w185/"), std::size_t{9});
-
-    scene.press(Key{Code::enter});
-    shown.settled();
-
-    OUGHT(shown.top<twa::PosterForm>() == nullptr);
-    SAME(text_at(desk, "/Filmy/Blade Runner (1982)/poster.jpg"), std::string{"new poster"});
-    SAME(shown.screen->journal().records().size(), std::size_t{1});
-    OUGHT(shown.screen->journal().records()[0].act == Journal::Act::rewrite);
-    SAME(shown.card().poster_picture(), tal::bytes("new poster"));
-
-    const std::vector<std::string> trash = names_in(desk, "/Filmy/.twa/trash");
-
-    SAME(trash.size(), std::size_t{1});
-    OUGHT(!trash.empty() && trash.front().find("-was-poster.jpg") != std::string::npos);
-    SAME(text_at(desk, "/Filmy/.twa/trash/" + trash.front()), std::string{"old poster"});
-
-    scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
-
-    SAME(text_at(desk, "/Filmy/Blade Runner (1982)/poster.jpg"), std::string{"old poster"});
-
-    shown.screen->workspace().activate(*shown.screen->workspace().panes()[0]);
-    shown.folder().point("Blade Runner (1982)");
-    scene.press(Key{U'k', Mods{.alt = true}});
-    shown.settled();
-
-    OUGHT(shown.top<twa::PosterForm>() != nullptr);
-    SAME(shown.top<twa::PosterForm>()->posters().size(), std::size_t{5});
-
-    scene.press(Key{Code::escape});
-    shown.settled();
-}
-
-// Without a key of TMDB, the windows of the posters and of the description from the source say
-// the sources are silent and where the key goes; nothing is asked of TMDB and nothing written.
-TRIAL("Item: without a key the windows of the source say where to get one") {
-    Desk keyless;
-    Scene other{{.screen = {140, 50}}};
-
-    shelved(keyless);
-
-    Shown without{keyless, other};
-
-    without.opened("Blade Runner (1982)");
-    other.press(Key{U'p'});
-    without.settled();
-
-    OUGHT(without.top<twa::PosterForm>() != nullptr);
-    OUGHT(other.where(twa::said::item::posters_silent().substr(0, 20)).has_value());
-
-    other.press(Key{Code::escape});
-    without.settled();
-    without.picked("nfo.fill");
-
-    OUGHT(without.top<twa::FillForm>() != nullptr);
-    OUGHT(other.where(twa::said::item::posters_silent().substr(0, 20)).has_value());
-
-    other.press(Key{Code::enter});
-    without.settled();
-
-    SAME(text_at(keyless, "/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo"), std::string{blade_nfo});
-    OUGHT(std::none_of(keyless.web->asked.begin(), keyless.web->asked.end(), [](const tal::net::Request& one) { return one.url.text().find("tmdb.org") != std::string::npos; }));
-}
-
-// With every source off there is nothing to ask: the windows of the posters and of the description
-// from the source say the sources are silent, at once.
-TRIAL("Item: with no source on the windows of the source say so at once") {
-    Desk desk;
-    Scene scene{{.screen = {140, 50}}};
-
-    shelved(desk);
-
-    Shown shown{desk, scene, twa::trial::settings_of(desk, R"({"sources": {"order": ["tmdb", "wikidata", "tvmaze", "anilist", "imdb"], "off": ["tmdb", "wikidata", "tvmaze", "anilist", "imdb"]}})")};
-
-    shown.opened("Blade Runner (1982)");
-
-    OUGHT(shown.card().inquiry() == nullptr);
-
-    scene.press(Key{U'p'});
-    shown.settled();
-
-    OUGHT(shown.top<twa::PosterForm>() != nullptr);
-    OUGHT(scene.where(twa::said::item::posters_silent().substr(0, 20)).has_value());
-    SAME(desk.web->asked.size(), std::size_t{0});
-}
-
-
 // A season TMDB does not give: its row says the source gave no episodes, beside those on the disk,
 // and the season that came is counted as before.
 TRIAL("Item: a season the source did not give") {
@@ -736,4 +448,79 @@ TRIAL("Item: a season the source did not give") {
 
     SAME(shown.row("season.1").value, twa::said::item::counted("2", "3") + " · " + twa::said::item::missing_in("S01E03"));
     SAME(shown.row("season.2").value, std::string{"1"} + " · " + twa::said::item::unlisted());
+}
+
+// W8f: the card of a film of a library has the section of its print: its samples as the library
+// keeps them (none before anything printed it), its whole not counted, with the button that counts
+// it beside the bar. Enter on the row counts it, keeps it in the prints of the library with what
+// they knew of the film, and the button goes; a film the library has no print of is counted from
+// the button, kept as its name says; a series has no print.
+TRIAL("Item: the print of a film, its whole counted from the card") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+    const tal::Port<tal::fs::Files> files{desk.memory};
+
+    shelved(desk);
+
+    twa::Prints known{files, Path{"/Filmy"}};
+    twa::Printed heat;
+
+    tal::wait(desk.loop, known.read());
+    heat.print = tal::wait(desk.loop, twa::print_of(files, Path{"/Filmy/Heat (1995).mkv"}));
+    heat.place = "Heat (1995).mkv";
+    heat.title = "Gorączka";
+    heat.year = 1995;
+    known.keep(heat);
+    tal::wait(desk.loop, known.write());
+
+    Shown shown{desk, scene};
+
+    shown.opened("Heat (1995).mkv");
+
+    SAME(shown.row("print.samples").value, heat.print.samples.substr(0, 4) + " " + heat.print.samples.substr(4, 4) + " " + heat.print.samples.substr(8, 4) + " " + heat.print.samples.substr(12, 4));
+    SAME(shown.row("print.whole").value, twa::said::prints::uncounted());
+    SAME(shown.row("print.twin").value, twa::said::prints::none());
+    OUGHT(shown.view().counting_shown() && scene.where(twa::said::prints::count()).has_value());
+
+    shown.picked("print.whole");
+
+    twa::Prints after{files, Path{"/Filmy"}};
+
+    tal::wait(desk.loop, after.read());
+
+    const twa::Printed* counted = after.at("Heat (1995).mkv");
+
+    OUGHT(counted != nullptr && counted->print.whole.size() == 64 && counted->print.samples == heat.print.samples);
+    SAME(counted->title, std::string{"Gorączka"});
+    SAME(shown.row("print.whole").value, counted->print.whole.substr(0, 4) + " " + counted->print.whole.substr(4, 4) + " " + counted->print.whole.substr(8, 4) + " " + counted->print.whole.substr(12, 4));
+    OUGHT(shown.row("print.whole").kind == twa::RowKind::read && !shown.view().counting_shown());
+
+    shown.opened("Blade Runner (1982)");
+
+    SAME(shown.row("print.samples").value, twa::said::prints::none());
+    OUGHT(shown.view().counting_shown());
+
+    const tal::Button* count = button_said(shown.view(), twa::said::prints::count());
+
+    OUGHT(count != nullptr);
+
+    if (count != nullptr) scene.click(spot_of(*count));
+
+    shown.settled();
+
+    twa::Prints again{files, Path{"/Filmy"}};
+
+    tal::wait(desk.loop, again.read());
+
+    const twa::Printed* blade = again.at("Blade Runner (1982)/Blade Runner (1982).mkv");
+
+    OUGHT(blade != nullptr && !blade->print.whole.empty());
+    SAME(blade->title, std::string{"Blade Runner"});
+    SAME(blade->year, std::optional<int>{1982});
+    OUGHT(again.at("Heat (1995).mkv") != nullptr && !again.at("Heat (1995).mkv")->print.whole.empty());
+    OUGHT(!shown.view().counting_shown());
+
+    shown.opened("Poirot (1989)");
+
+    OUGHT(!shown.has("print.whole") && !shown.view().counting_shown());
 }

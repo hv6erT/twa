@@ -48,13 +48,22 @@ enum class Bound { coming, clash, deciding, out, fine };
 
 enum class Kept { none, blocked, kind, junk, loose };
 
-enum class Flaw { misplaced, missing, narrow, junk, copy };
+enum class Flaw { misplaced, misdescribed, missing, narrow, junk, nested, copy };
+
+struct Redescribed {
+    std::string field{};
+    std::string was{};
+    std::string now{};
+
+    friend bool operator==(const Redescribed&, const Redescribed&) = default;
+};
 
 struct Furnished {
     std::vector<Furnishing> adds{};
     std::string why{};
     int narrow = 0;
     std::vector<std::string> lacking{};
+    std::vector<Redescribed> redescribed{};
 };
 
 [[nodiscard]] std::string compared_said(const Clash& clash);
@@ -79,12 +88,14 @@ public:
         Vetted vetted{};
         std::optional<Release> release{};
         std::vector<Sifted> files{};
+        Nested nested{};
         std::optional<std::size_t> picked{};
         std::vector<Furnishing> adds{};
         std::string unfurnished{};
         std::vector<Flaw> flaws{};
         int narrowest = 0;
         std::vector<std::string> lacking{};
+        std::vector<Redescribed> redescribed{};
         bool copy = false;
         bool container = false;
         bool examined = false;

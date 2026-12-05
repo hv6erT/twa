@@ -55,6 +55,8 @@ using twa::ConsoleCard;
 using twa::FolderCard;
 using twa::Screen;
 using twa::trial::Desk;
+using twa::trial::button_said;
+using twa::trial::spot_of;
 using Way = tal::ScriptedDesktop::Way;
 
 // The rows of "Open with" for two programs: theirs, "Other program…" and on Windows the system's
@@ -512,7 +514,7 @@ TRIAL("Open with: the programs, the rule kept, another program") {
 
         OUGHT(browse != nullptr);
         OUGHT(scene.where(twa::said::browse::program_title()).has_value());
-        OUGHT(!scene.where("[ " + twa::said::browse::new_folder() + " ]").has_value());
+        OUGHT(button_said(*browse, twa::said::browse::new_folder()) == nullptr);
 
         const std::optional<std::size_t> bin = browse->folders().row_of(Path{"/home/bin"});
         const std::optional<std::size_t> home = browse->folders().row_of(Path{"/home"});
@@ -521,11 +523,11 @@ TRIAL("Open with: the programs, the rule kept, another program") {
         SAME(*bin, *home + 1);
         SAME(browse->folders().line(*bin + 1).where, Path{"/home/README"});
 
-        const std::optional<Spot> button = scene.where("[ " + twa::said::browse::pick() + " ]");
+        const tal::Button* chooser = button_said(*browse, twa::said::browse::pick());
 
-        OUGHT(button.has_value());
+        OUGHT(chooser != nullptr);
 
-        const Spot choose{button->x + 2, button->y};
+        const Spot choose{spot_of(*chooser).x + 1, spot_of(*chooser).y};
 
         browse->tree().current = *bin + 1;
         scene.wait(0ms);

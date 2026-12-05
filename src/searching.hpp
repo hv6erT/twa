@@ -295,7 +295,6 @@ private:
     std::vector<std::shared_ptr<tal::Node>> retired_;
     tal::Hook standing_;
     tal::Hooks heard_;
-    tal::Hooks footing_;
     tal::Scope pauses_;
     tal::Scope searches_;
     tal::Scope details_pauses_;

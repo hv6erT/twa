@@ -48,6 +48,8 @@ using tal::testing::Scene;
 using twa::FolderCard;
 using twa::Reaching;
 using twa::trial::Desk;
+using twa::trial::button_said;
+using twa::trial::spot_of;
 
 // A screen over the slow disk of `desk`, home at /home, out of the state `layout` and the settings
 // `settings`, shown on `scene`.
@@ -915,12 +917,12 @@ TRIAL("Networking: a folder of a share chosen in the window of the folders") {
     form->tree().current = place_row(folders, "");
     settled(desk, scene);
 
-    const std::optional<tal::Spot> pick = scene.where("[ " + twa::said::browse::pick() + " ]");
+    const tal::Button* pick = button_said(*form, twa::said::browse::pick());
 
-    OUGHT(pick.has_value());
+    OUGHT(pick != nullptr);
 
     scene.wait(1s);
-    scene.click({pick->x + 1, pick->y});
+    scene.click({spot_of(*pick).x + 1, spot_of(*pick).y});
     settled(desk, scene);
 
     SAME(folders.branch(place_row(folders, "")), tal::Branch::closed);

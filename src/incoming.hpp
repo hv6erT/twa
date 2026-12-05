@@ -4,8 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "tal/bytes.hpp"
@@ -129,5 +131,19 @@ struct Sifted {
                                                          tal::Port<tal::Clock> clock = {}, bool sweep = false);
 
 [[nodiscard]] tal::Task<std::vector<Sifted>> sifted_in_place(tal::Port<tal::fs::Files> files, tal::fs::Entry entry, Vetting rules);
+
+struct Nested {
+    std::vector<std::pair<tal::Path, tal::Path>> subtitles{};
+    std::vector<tal::Path> aside{};
+    std::vector<tal::Path> emptied{};
+
+    friend bool operator==(const Nested&, const Nested&) = default;
+};
+
+[[nodiscard]] std::string nested_language(std::string_view name);
+
+[[nodiscard]] tal::Task<Nested> nested_in_place(tal::Port<tal::fs::Files> files, tal::fs::Entry entry, Vetting rules);
+
+[[nodiscard]] tal::Task<Nested> nested_of(tal::Port<tal::fs::Files> files, tal::Path folder, tal::Path to, std::string stem, std::set<std::string> taken, Vetting rules);
 
 }

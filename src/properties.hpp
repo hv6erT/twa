@@ -49,15 +49,6 @@ struct ReturnAsked : tal::Event {
 
 class PropertiesCard;
 
-struct ItemAsked : tal::Event {
-    enum class What { poster, fill, identify };
-
-    ItemAsked(PropertiesCard& from, What given) : card(from), what(given) {}
-
-    PropertiesCard& card;
-    What what;
-};
-
 struct SaveAsked : tal::Event {
     SaveAsked(PropertiesCard& from, std::vector<Change> given) : card(from), changes(std::move(given)) {}
 
@@ -189,10 +180,6 @@ public:
 
     void open(const std::string& path);
 
-    void ask_item(ItemAsked::What what);
-
-    void describe(std::vector<std::pair<Field, std::string>> fields, std::vector<Identity> known = {});
-
     [[nodiscard]] const std::set<std::string>& picked() const { return picked_; }
 
     void pick(const std::string& key);
@@ -238,6 +225,14 @@ public:
     void look(tal::Path where);
 
     void check();
+
+    [[nodiscard]] bool printable() const { return printable_.has_value(); }
+
+    [[nodiscard]] bool printing() const { return printing_; }
+
+    [[nodiscard]] bool counted() const;
+
+    void print_whole();
 
     [[nodiscard]] std::vector<bool> sounds() const;
 
@@ -321,6 +316,8 @@ private:
 
     [[nodiscard]] std::vector<tal::Path> paths() const;
 
+    [[nodiscard]] tal::Task<void> printed_whole(tal::Path root, std::string place);
+
     tal::Port<tal::fs::Files> files_;
     std::vector<tal::fs::Entry> entries_;
     std::vector<std::optional<tal::meta::Description>> described_;
@@ -360,7 +357,12 @@ private:
     std::string reported_;
     bool reported_good_ = true;
     std::optional<tal::Path> overwriting_;
+    std::optional<std::pair<tal::Path, std::string>> printable_;
+    std::optional<Print> kept_print_;
+    std::optional<Printed> counted_;
+    bool printing_ = false;
     tal::Scope looks_;
+    tal::Scope wholes_;
 };
 
 class PropertiesView : public View {
@@ -398,6 +400,8 @@ public:
     [[nodiscard]] tal::Action& save_action() const { return *save_; }
 
     [[nodiscard]] const tal::Button& save_button() const { return *save_button_; }
+
+    [[nodiscard]] bool counting_shown() const { return whole_kept_ == nullptr; }
 
     [[nodiscard]] std::size_t section() const { return section_; }
 
@@ -492,6 +496,9 @@ private:
     tal::Button* save_button_ = nullptr;
     std::shared_ptr<tal::Node> save_kept_;
     std::shared_ptr<tal::Action> save_;
+    tal::Button* whole_button_ = nullptr;
+    std::shared_ptr<tal::Node> whole_kept_;
+    std::shared_ptr<tal::Action> whole_;
     std::vector<FilterSwitch*> switches_;
     std::size_t section_ = 0;
     std::uint64_t pictured_ = 0;

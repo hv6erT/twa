@@ -287,11 +287,12 @@ std::string clock_of(std::chrono::seconds length) {
 }
 
 // Whether the sources are to be asked of `one`: one to be decided, or to be moved without a number
-// of its film from its description, that has a title and was not asked yet.
+// of its film from its description, or whose description is of another film (`misdescribed`, so
+// that the source gives its own), that has a title and was not asked yet.
 bool Recognized::askable() const {
     if (consulted || name.title.empty()) return false;
 
-    return standing == Standing::deciding || (standing == Standing::moving && known.empty());
+    return standing == Standing::deciding || (standing == Standing::moving && known.empty()) || (standing == Standing::placed && !misdescribed.empty());
 }
 
 // What the disk says of the film, for weighing what the sources say: its title, its year (the one
@@ -952,29 +953,41 @@ tal::Task<Recognized> Recognition::foldered(tal::Path folder) {
     co_return made;
 }
 
+// Whether the description `text` (an .nfo) can be of the film `one`, as the sources are weighed
+// against the disk (`weighed`, the year `now`): its title or original title and its year against
+// the name, its runtime against the length of the files. Not when the length is another (or that
+// of a sample), nor when two of these speak against it: another title, another year, a length of
+// another cut; what either does not say counts for it.
+bool described_fits(const Recognized& one, std::string_view text, int now) {
+    Candidate told;
+    Clues clues;
+
+    told.title = element_of(text, "title");
+    told.original = element_of(text, "originaltitle");
+    told.runtime = minutes_of(text);
+
+    if (const std::optional<int> year = year_of(text, now)) told.years.push_back(*year);
+
+    clues.title = one.name.title;
+    clues.year = one.name.year;
+    clues.edition = one.edition;
+    clues.length = one.duration;
+
+    const Weighing weighing = weighed(clues, told, now);
+    const bool length_other = weighing.length_fit == LengthFit::other || weighing.length_fit == LengthFit::sample;
+    const int against = static_cast<int>(weighing.name_fit == NameFit::far || weighing.name_fit == NameFit::numbered) + static_cast<int>(weighing.year_fit == YearFit::other) +
+                        static_cast<int>(weighing.length_fit == LengthFit::cut);
+
+    return !length_other && against < 2;
+}
+
 // What `one`, the film `video` (of the parts `parts`, a film cut onto several files), learns of
-// its description beside it (the one of its name, else movie.nfo): its runtime, its year and the
-// numbers of its film at the sources; and of the files themselves, their length summed. Its length
-// is the description's, else the files'. What cannot be read says nothing.
+// the files themselves, their length summed, and of its description beside it (the one of its
+// name, else movie.nfo): its runtime, its year and the numbers of its film at the sources. A
+// description of a film that cannot be of this one (`described_fits`) says nothing of it: its
+// name is kept as `misdescribed`, its numbers do not name the film. Its length is the
+// description's, else the files'. What cannot be read says nothing.
 tal::Task<void> Recognition::described(Recognized& one, tal::Path video, std::vector<tal::Path> parts) {
-    for (const tal::Path& nfo : {video.parent() / (std::string{video.stem()} + ".nfo"), video.parent() / "movie.nfo"}) {
-        std::string text;
-
-        try {
-            const tal::Bytes bytes = co_await files_->read(nfo);
-
-            text = tal::text::of(bytes);
-        } catch (const tal::Trouble&) {
-            continue;
-        }
-
-        one.runtime = minutes_of(text);
-        one.described_year = year_of(text, now_);
-        one.known = identities_of(text);
-
-        break;
-    }
-
     std::chrono::milliseconds summed{0};
     bool whole = !parts.empty();
 
@@ -999,11 +1012,33 @@ tal::Task<void> Recognition::described(Recognized& one, tal::Path video, std::ve
 
     if (whole && summed.count() > 0) one.duration = std::chrono::duration_cast<std::chrono::seconds>(summed);
 
+    for (const tal::Path& nfo : {video.parent() / (std::string{video.stem()} + ".nfo"), video.parent() / "movie.nfo"}) {
+        std::string text;
+
+        try {
+            const tal::Bytes bytes = co_await files_->read(nfo);
+
+            text = tal::text::of(bytes);
+        } catch (const tal::Trouble&) {
+            continue;
+        }
+
+        if (one.episodes == 0 && !described_fits(one, text, now_)) {
+            one.misdescribed = std::string{nfo.name()};
+
+            break;
+        }
+
+        one.runtime = minutes_of(text);
+        one.described_year = year_of(text, now_);
+        one.known = identities_of(text);
+
+        break;
+    }
+
     if (one.runtime) one.length = clock_of(*one.runtime);
     else if (one.duration) one.length = clock_of(*one.duration);
 }
-
-
 
 // What the disk says of `one` in a library of music: a folder of tracks is an album
 // (`album_recognized`); a folder of folders of albums is their artist, in place when every album is

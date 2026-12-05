@@ -136,6 +136,12 @@ tal::Button* button_of(tal::Node& from, const tal::Action& one) {
     return nullptr;
 }
 
+// Makes the button of the action `one` inside `within` the primary one, the window's main answer
+// in the look of the primary button; nothing when there is no such button.
+void primary(tal::Node& within, const tal::Action& one) {
+    if (tal::Button* found = button_of(within, one)) found->primary = true;
+}
+
 // Puts the focus on `on` once `window` is first laid out, after its layers gave it to the first
 // node that takes it; to be called right after the window is opened. The hook keeps it so.
 tal::Hook standing(tal::Window& window, tal::Node& on) {
@@ -214,6 +220,7 @@ DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     answer(go_);
     answer(cancel_);
+    primary(*this, *go_);
 
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {
         const std::string typed = *field_->text;
@@ -374,6 +381,7 @@ OpenForm::OpenForm(tal::Path folder, std::function<void(OpenForm&, tal::Path)> s
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     answer(go_);
     answer(cancel_);
+    primary(*this, *go_);
 
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {
         if (field_->text->empty()) return;
@@ -485,6 +493,7 @@ NameForm::NameForm(std::string named, std::string answered, std::string name, st
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     answer(go_);
     answer(cancel_);
+    primary(*this, *go_);
 
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {
         if (flaw(*field_->text)) return;
@@ -557,6 +566,7 @@ OpenWithForm::OpenWithForm(std::string file, std::string extension, std::vector<
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     answer(go_);
     answer(cancel_);
+    primary(*this, *go_);
 
     heard_.add(list_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
@@ -612,6 +622,7 @@ RecordForm::RecordForm(std::string command, std::optional<tal::Key> now, std::op
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     assign_->enable(false);
     answer(assign_);
+    primary(*this, *assign_);
     answer(builtin_);
     answer(none_);
     answer(cancel_);
@@ -689,6 +700,7 @@ KeyForm::KeyForm(std::string_view store) : Form(said::sources::key_title()) {
     forget_ = std::make_shared<tal::Action>(said::sources::forget());
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     answer(save_);
+    primary(*this, *save_);
     answer(show_);
     answer(forget_);
     answer(cancel_);
@@ -752,6 +764,7 @@ LoginForm::LoginForm(std::string address, std::string server, std::string user, 
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     answer(go_);
     answer(show_);
+    primary(*this, *go_);
     answer(cancel_);
 
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {

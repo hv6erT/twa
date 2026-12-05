@@ -727,6 +727,7 @@ BrowseForm::BrowseForm(tal::Port<tal::fs::Files> files, tal::Path start, std::ve
 
     answer(pick_);
     answer(cancel_);
+    primary(*this, *pick_);
 
     heard_.add(making_->on<tal::Run>([this](tal::Run&) { reads_.run(made(folders_->line(*tree_->current).where)); }));
     heard_.add(pick_->on<tal::Run>([this](tal::Run&) { chosen(); }));

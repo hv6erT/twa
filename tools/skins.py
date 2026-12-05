@@ -2,7 +2,8 @@
 """Makes twa's skins from the skin "zmierzch".
 
 Every color of skins/zmierzch.json plays a role (the ground, the text, the accent, the cursor...);
-the rules of zmierzch with their colors replaced by roles are the template of every other skin.
+the rules of zmierzch with their colors replaced by roles, and its glyphs, are the template of every
+other skin.
 A skin is then its palette: a color for each role. "papier" has a palette written by hand; the
 skins of Midnight Commander have palettes made from the colors of their elements, read from its
 .ini files (the package mc-data, GPL-3+ like twa), whose spellings tal reads as they are.
@@ -45,7 +46,7 @@ def family(select):
     """The family of the selector `select`: its palette may give its roles colors of their own."""
     if select.startswith(("menu", "top")) or select in ("label.menukey", "dialog.popup"):
         return "menu"
-    if select.startswith(("dialog", "button", "tick", "input", "search", "values")):
+    if select.startswith(("dialog", "button", "tick", "input", "search", "values", "intake", "head-picture")):
         return "dialog"
     if select.startswith(("bar", "shortcut")) or select.endswith("label.bar"):
         return "bar"
@@ -86,8 +87,8 @@ def colored(palette, kind, role):
     raise KeyError(f"no color for {kind}:{role}")
 
 
-def made(rules, palette, description):
-    """The sheet of the template `rules` in the colors of `palette`."""
+def made(rules, palette, description, glyphs):
+    """The sheet of the template `rules` in the colors of `palette`, with the glyphs `glyphs`."""
     out = []
 
     for select, style, roles in rules:
@@ -98,7 +99,7 @@ def made(rules, palette, description):
 
         out.append({"select": select, "style": given})
 
-    return {"description": description, "rules": out, "glyphs": {}}
+    return {"description": description, "rules": out, "glyphs": glyphs}
 
 
 def identity(rules):
@@ -299,7 +300,7 @@ def written(path, skin):
     lines.append('    "rules": [')
     lines.append(",\n".join("      " + json.dumps(rule, ensure_ascii=False) for rule in sheet["rules"]))
     lines.append("    ],")
-    lines.append('    "glyphs": {}')
+    lines.append(f'    "glyphs": {json.dumps(sheet["glyphs"], ensure_ascii=False)}')
     lines.append("  }")
     lines.append("}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -308,13 +309,14 @@ def written(path, skin):
 def main():
     zmierzch = json.loads((HERE / "zmierzch.json").read_text(encoding="utf-8"))["sheet"]
     rules = template(zmierzch)
-    back = made(rules, identity(rules), zmierzch["description"])
+    glyphs = zmierzch["glyphs"]
+    back = made(rules, identity(rules), zmierzch["description"], glyphs)
 
     if back["rules"] != zmierzch["rules"]:
         raise SystemExit("the template does not give zmierzch back")
 
     written(HERE / "zmierzch.json", {"sheet": zmierzch})
-    written(HERE / "papier.json", {"sheet": made(rules, PAPIER, "Papier: a warm white ground, dark text, the accent navy.")})
+    written(HERE / "papier.json", {"sheet": made(rules, PAPIER, "Papier: a warm white ground, dark text, the accent navy.", glyphs)})
 
     if len(sys.argv) > 1:
         folder = pathlib.Path(sys.argv[1])
@@ -324,7 +326,7 @@ def main():
             skin.optionxform = str
             skin.read(folder / f"{name}.ini", encoding="utf-8")
             about = f"Midnight Commander's skin {name} ({name}.ini of mc-data, GPL-3+), carried over to twa's elements."
-            written(HERE / f"{name}.json", {"from": "MC", "sheet": made(rules, mc_palette(skin, name.endswith("256")), about)})
+            written(HERE / f"{name}.json", {"from": "MC", "sheet": made(rules, mc_palette(skin, name.endswith("256")), about, glyphs)})
 
 
 if __name__ == "__main__":

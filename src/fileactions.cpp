@@ -120,6 +120,8 @@ void FileActions::trashing(tal::Port<tal::fs::Files> files, std::vector<tal::fs:
 
     if (erase) question->add_class("error");
 
+    primary(*question, *remove);
+
     hooks_.add(remove->on<tal::Run>([discarding, entries](tal::Run&) { discarding(entries); }));
 
     if (shown(question))

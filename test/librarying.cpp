@@ -56,6 +56,8 @@ using twa::Named;
 using twa::Server;
 using twa::Shelf;
 using twa::trial::Desk;
+using twa::trial::button_said;
+using twa::trial::spot_of;
 
 // A disk in memory that keeps the names of the files written, in order, and refuses to write
 // the file named `refused`.
@@ -94,11 +96,12 @@ std::optional<std::string> text_at(Desk& desk, tal::fs::Files& files, std::strin
 // What `.twa` at `root` of the memory of `desk` says.
 Shelf shelf_in(Desk& desk, std::string_view root) { return tal::wait(desk.loop, twa::shelf_at(tal::Port<tal::fs::Files>{desk.memory}, Path{std::string{root}})); }
 
-// A screen over the disk of `desk`, home at /home, shown on `scene` with the focus in its pane.
+// A screen over the disk of `desk` (else over `files`), home at /home, shown on `scene` with the
+// focus in its pane.
 struct Shown {
-    Shown(Desk& desk, Scene& scene) : document(scene.time()) {
+    Shown(Desk& desk, Scene& scene, std::shared_ptr<tal::fs::Files> files = nullptr) : document(scene.time()) {
         layers = &document.children().add<tal::Layers>();
-        screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
+        screen = std::make_shared<twa::Screen>(files != nullptr ? tal::Port<tal::fs::Files>{files} : tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
                                                tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"});
         (void)layers->open(screen);
         scene.show(document);
@@ -118,6 +121,9 @@ struct Shown {
 
     // The view of the founding card of the active pane.
     [[nodiscard]] FoundingView& founding_view() const { return dynamic_cast<FoundingView&>(*screen->workspace().active()->view()); }
+
+    // The window on top of the screen, or none.
+    [[nodiscard]] tal::Window* top() const { return dynamic_cast<tal::Window*>(layers->top()); }
 
     tal::Document document;
     tal::Layers* layers = nullptr;
@@ -421,8 +427,10 @@ TRIAL("Library: the tail of a service and the date of a recording left out of a 
 // Alt+B on a folder founds a library on it: the card counts what lies under it, `.twa` and hidden
 // files aside, and guesses films; the examples show where the names go, those that move first.
 // Music chosen by hand stays chosen and has no examples; Kodi changes where the series goes; Found
-// writes `.twa` and closes the card. On the library then the button is disabled. The menu Library
-// has the command; on this computer nothing comes.
+// writes `.twa` and closes the card. On the library then, and inside it, the command is greyed
+// (W8f; an old or a broken `.twa` may still be founded anew); a card opened there anyway refuses
+// to found. The menu Library has the command; on this
+// computer nothing comes.
 TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
     Desk desk;
     Scene scene{{.screen = {120, 40}}};
@@ -526,7 +534,16 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
     OUGHT(founded.library == (Library{Holding::films, Server::kodi, false, false}));
     OUGHT(text_at(desk, *desk.memory, "/home/Filmy/Heat (1995)/Heat.1995.1080p.BluRay.x264.mkv").has_value());
 
+    OUGHT(!shown.screen->commands().find("library-new")->enabled());
+
     scene.press(*tal::Key::from_string("Alt+B"));
+    settled(desk, scene);
+
+    OUGHT(shown.founding() == nullptr);
+
+    twa::Pane& pane = *shown.screen->workspace().active();
+
+    (void)shown.screen->workspace().add(std::make_shared<FoundingCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}), pane);
     settled(desk, scene);
 
     OUGHT(shown.founding() != nullptr && shown.founding()->shelf().found == Found::library);
@@ -548,7 +565,10 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
 
     shown.folder().go(Path{"/home/Filmy/Heat (1995)"});
     settled(desk, scene);
-    scene.press(*tal::Key::from_string("Alt+B"));
+
+    OUGHT(!shown.screen->commands().find("library-new")->enabled());
+
+    (void)shown.screen->workspace().add(std::make_shared<FoundingCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy/Heat (1995)"}), pane);
     settled(desk, scene);
     shown.founding()->found();
     settled(desk, scene);
@@ -763,5 +783,97 @@ TRIAL("Library: the options of the library of the active folder") {
 
         OUGHT(part.list() == nullptr);
         OUGHT(other.where(note).has_value());
+    }
+}
+
+// W8f: "Remove the library…" in the options of a library (a button of the class "error") asks
+// first, in a window of an error whose Cancel stands first and whose Remove is the primary button:
+// the files stay, `.twa` goes, its trash into the trash of the system. Cancel leaves it all; Remove
+// takes it, the folder card no longer shows a library and the options say there is none. On the
+// network the window says the trash goes for good, and it does; where the system's trash refuses,
+// a window says why and `.twa` stays.
+TRIAL("Library: removed from its options, the files kept, its trash to the system's or for good") {
+    for (const int place : {0, 1, 2}) {
+        Desk desk;
+        Scene scene{{.screen = {140, 44}}};
+
+        filmed(desk);
+        tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
+        desk.folder("/home/Filmy/.twa/trash/20200101-000000-000-was-Sample/Sample");
+        desk.file("/home/Filmy/.twa/trash/20200101-000000-000-was-a.mkv", "aaaa");
+        desk.file("/home/Filmy/.twa/trash/20200101-000000-000-was-Sample/Sample/s.mkv", "ss");
+        desk.slow->remote = place == 1;
+        desk.slow->trashless = place == 2;
+
+        Shown shown{desk, scene, desk.slow};
+
+        shown.folder().go(Path{"/home/Filmy/Heat (1995)"});
+        settled(desk, scene);
+        shown.screen->commands().find("menu")->run();
+        scene.press(Key{Code::escape});
+        shown.screen->commands().find("library-options")->run();
+        settled(desk, scene);
+
+        const tal::Button* removing = button_said(*shown.screen->workspace().active()->view(), twa::said::library::remove());
+
+        OUGHT(removing != nullptr && removing->has_class("error"));
+
+        if (removing == nullptr) return;
+
+        const std::string many = twa::said::aged::count(2, "2");
+        const std::string said = place == 1 ? twa::said::library::remove_erase(many, tal::text::size(6)) : twa::said::library::remove_trash(many, tal::text::size(6));
+
+        for (const bool taking : {false, true}) {
+            removing->action().run();
+            settled(desk, scene);
+
+            tal::Window* asking = shown.top();
+
+            OUGHT(asking != nullptr && asking->has_class("error"));
+
+            if (asking == nullptr) return;
+
+            OUGHT(scene.where(twa::said::library::remove_title()).has_value());
+            OUGHT(scene.where(said.substr(0, 24)).has_value());
+
+            const tal::Button* remove = button_said(*asking, twa::said::forms::remove());
+            const tal::Button* cancel = button_said(*asking, twa::said::forms::cancel());
+
+            OUGHT(remove != nullptr && *remove->primary && cancel != nullptr && cancel->focused());
+
+            if (taking && remove != nullptr) scene.click(spot_of(*remove));
+            else scene.press(Key{Code::enter});
+
+            settled(desk, scene);
+
+            if (!taking) OUGHT(shelf_in(desk, "/home/Filmy").found == Found::library);
+        }
+
+        OUGHT(text_at(desk, *desk.memory, "/home/Filmy/Heat (1995)/Heat.1995.1080p.BluRay.x264.mkv").has_value());
+
+        if (place == 2) {
+            OUGHT(shown.top() != nullptr && shown.top()->has_class("error"));
+            OUGHT(shelf_in(desk, "/home/Filmy").found == Found::library);
+            OUGHT(desk.memory->trashed().empty());
+
+            continue;
+        }
+
+        OUGHT(shelf_in(desk, "/home/Filmy").found == Found::none);
+        OUGHT(!text_at(desk, *desk.memory, "/home/Filmy/.twa/library.json").has_value());
+        SAME(desk.memory->trashed().size(), std::size_t{place == 0 ? 2 : 0});
+        OUGHT(scene.where(twa::said::library::options_none()).has_value());
+
+        shown.screen->commands().find("card-previous")->run();
+        settled(desk, scene);
+
+        OUGHT(shown.folder().shelf() == Found::none);
+
+        shown.screen->commands().find("menu")->run();
+        settled(desk, scene);
+
+        OUGHT(shown.screen->menu().position("library-new")->enabled());
+
+        scene.press(Key{Code::escape});
     }
 }

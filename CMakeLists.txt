@@ -131,7 +131,6 @@ add_library(twa-core STATIC
   src/measured.cpp
   src/prints.cpp
   src/seen.cpp
-  src/duplicates.cpp
   src/journal.cpp
   src/librarydesk.cpp
   src/layouts.cpp

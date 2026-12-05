@@ -123,7 +123,11 @@ Ctrl+O opens a console in the folder of the card, with the shell Options → Con
 
 Alt+B on a folder founds a library there: what it holds (films and series), the server whose
 layout of names it follows (Jellyfin, Plex, Kodi), whether to write NFO files, how long its trash
-keeps things. Founding writes only `.twa/library.json`; no file moves.
+keeps things. Founding writes only `.twa/library.json`; no file moves. In a folder already in a
+library, "New library" is greyed. Options → Library → "Remove the library…" asks first in a window
+of its own: the files stay, the folder `.twa` goes (the settings, the history, the prints, the
+library's trash), what the library's trash holds into the system's trash; on a share of the
+network, where there is no system trash, the window says it goes for good.
 
 A folder of a library shows the state of every entry:
 
@@ -149,10 +153,13 @@ reports what the switches "The review of a library reports" allow (Options → L
 item in a wrong place or under a wrong name (→, moved where the layout puts it), a missing poster,
 background, cover or description (added as when coming in), a poster or cover narrower than 600 px
 (replaced by a wider one of the source), junk and blocked files in the folders (into the library's
-trash; a foreign .nfo gives way to twa's description) and two copies of the same film (compared as
-when coming in; throwing a copy away is yours to decide, so it is not chosen). The chips say what is
-wrong, Ctrl+F searches the sources for an item, and "Put right N" (Ctrl+Enter) hands the steps to
-the queue. The whole of it is one entry of the journal, and Ctrl+Z takes it back whole. A tidying or
+trash; a foreign .nfo gives way to twa's description), folders not needed (Sample/, an empty
+Screens/ into the library's trash whole; the subtitles of Subs/ beside the film, and Subs/, empty
+then, goes), a description of another film (replaced by the source's, the old one into the trash;
+yours to decide, so not chosen) and two copies of the same film (compared as when coming in;
+throwing a copy away is yours to decide, so it is not chosen). The chips say what is wrong, Enter or
+Ctrl+F searches the sources for an item, and "Put right N" (Ctrl+Enter) hands the steps to the
+queue. Tidying is only here: the cards of an album and of an item do not ask the sources. The whole of it is one entry of the journal, and Ctrl+Z takes it back whole. A tidying or
 a coming in cut short (a lost network, a power cut) is finished or taken back from the card of the
 folder through the queue (Alt+J), which asks what to do with a target taken meanwhile.
 
@@ -160,8 +167,9 @@ Whatever is pasted or moved into a library from outside it opens the window of i
 and nothing moves before "Carry in". At the left the items in groups: coming in (✔), already there
 (⇄), to be decided (?) and not going in (✗ a program, ↷ an album among films or a film among music,
 – junk on its own); Space turns an item in or out. At the right the item under the cursor: its
-title, what it is and where it goes; the candidates of the sources (a digit picks one, Enter types
-the title and year, Ctrl+F searches the sources); what is there already compared with what comes (the same bytes, or which is
+title, what it is and where it goes; the candidates of the sources (a digit picks one, Enter or
+Ctrl+F searches the sources, and "Type it…" there gives the title and year by hand); what is there
+already compared with what comes (the same bytes, or which is
 better: resolution, HDR, depth, codec, bitrate, Polish sound and subtitles), settled by Z replace, O
 keep both, K to the trash, P skip (in English R, B, T, S); and every file with what the sieve of the
 libraries (F9, Library, Sieve) says of it: what goes in by its ending, junk (notes, links, samples,
@@ -170,7 +178,11 @@ programs, blocked by what they hold whatever their ending. Junk and programs sta
 "Adds" says what the item is furnished with: the poster and background from TMDB and movie.nfo or
 tvshow.nfo for a film and a series, the cover from the Cover Art Archive and album.nfo and
 artist.nfo from MusicBrainz for an album (the switches "Furnishes what comes in with" in the same
-Sieve group). An item's own cover comes first, and its own description is only completed. "Carry in
+Sieve group). An item's own cover comes first, and its own description is only completed. A
+description that does not fit the film (another title and year, the length of another cut or one
+far from the file's, weighed as recognition weighs) does not name the item: its numbers do not
+count, the item is not chosen, and the description of the source takes its place. Subtitles in a
+folder of their own (Subs/) go beside the film under its name with their language. "Carry in
 N" (Ctrl+Enter) closes the window, the queue does the rest and the foot of the screen says how it
 went; Ctrl+Z takes the carrying in back with the files added (they go to the library's trash). Esc
 changes nothing. A film, an album and a track without a picture have an empty frame, "no cover", in
@@ -178,15 +190,13 @@ the head of their card.
 
 | Keys | What |
 |---|---|
-| Alt+I | the card of an item: its state, description (NFO), "Fill from the source", files, poster; a series counts its episodes |
-| Alt+K | a poster from the source |
+| Alt+I | the card of an item: its state, description (NFO), files, poster, print; a series counts its episodes |
 | Alt+L | the history of the library: every change twa made there, an entry taken back whole |
-| Library → Find duplicates | the files of the same bytes |
-| Library → Print of the whole file | the print of all the bytes of the films marked |
 
 twa keeps the print of every film it puts in a library (its size and three samples of 1 MiB) in
 `.twa/prints.json`: a film moved or renamed outside twa is recognized by it, as the place it had
-names it.
+names it. The card of an item shows it in the section "Print" (samples, whole, twin); the button
+"Count the whole" (or Enter on the row) reads the whole file and adds the print of all its bytes.
 
 The trash of the library (`.twa/trash`) keeps what tidying and coming in replaced. What lies there
 longer than the library's days is offered for erasing in a banner, and goes only with your
@@ -237,5 +247,5 @@ Every change works at once and is kept in `settings.json` in twa's folder of set
 | Ctrl+E | in the card of properties: MediaInfo, copied or saved (text, JSON) |
 | Ctrl+D | in the card of two files: the comparison or both at once |
 | Alt+D, Ctrl+O | the tree, a console |
-| Alt+B, Alt+U, Alt+K, Alt+L | a new library, the review of a library, a poster, the history of a library |
+| Alt+B, Alt+U, Alt+L | a new library, the review of a library, the history of a library |
 | Ctrl+Q | quit |

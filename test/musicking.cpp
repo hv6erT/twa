@@ -492,7 +492,7 @@ TRIAL("Music: MusicBrainz and the Cover Art Archive") {
     const std::vector<std::shared_ptr<twa::Source>> sources{std::make_shared<twa::MusicBrainzSource>(), std::make_shared<twa::CoverArtSource>()};
     twa::Inquiry inquiry{tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, sources};
     const auto started = std::chrono::steady_clock::now();
-    const std::vector<twa::AlbumRelease> found = tal::wait(desk.loop, inquiry.releases(twa::AlbumAsked{"Band", "Album"}, false));
+    const std::vector<twa::AlbumRelease> found = tal::wait(desk.loop, inquiry.releases(twa::AlbumAsked{"Band", "Album"}));
 
     OUGHT(std::chrono::steady_clock::now() - started >= 1900ms);
     SAME(found.size(), std::size_t{2});
@@ -512,7 +512,7 @@ TRIAL("Music: MusicBrainz and the Cover Art Archive") {
 
     const std::size_t asked = desk.web->asked.size();
 
-    SAME(tal::wait(desk.loop, inquiry.releases(twa::AlbumAsked{"band", "ALBUM"}, false)), found);
+    SAME(tal::wait(desk.loop, inquiry.releases(twa::AlbumAsked{"band", "ALBUM"})), found);
     SAME(desk.web->asked.size(), asked);
 
     const std::vector<twa::Poster> covers = tal::wait(desk.loop, inquiry.covers({twa::Identity{"musicbrainz", "r-1"}, twa::Identity{"musicbrainz-group", "g-1"}}));

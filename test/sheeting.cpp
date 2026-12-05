@@ -451,9 +451,9 @@ TRIAL("Properties: the head and the sections of an item of a library") {
     const PropertySheet twins = twa::sheet_of(twinned);
 
     SAME(ids_of(twins).back(), std::string{"file"});
-    SAME(twins.sections[twins.sections.size() - 2].id, std::string{"twins"});
-    SAME(row_of(twins, "twin").value, said::prints::twin("Diuna (2021) [2160p].mkv"));
-    SAME(row_of(twins, "printed").value, said::prints::from("/Stare/Diuna"));
+    SAME(twins.sections[twins.sections.size() - 2].id, std::string{"print"});
+    SAME(row_of(twins, "print.twin").value, said::prints::twin("Diuna (2021) [2160p].mkv"));
+    SAME(row_of(twins, "print.printed").value, said::prints::from("/Stare/Diuna"));
 
     item.described = twa::Nfo::read("<movie><title>Heat</title><originaltitle>Heat</originaltitle><year>1995</year></movie>");
 
@@ -770,7 +770,7 @@ TRIAL("Properties: the card of an item of a library") {
     OUGHT(!card.poster_picture().empty());
     SAME(view.head().front(), std::string{"Łowca androidów"});
     SAME(view.head()[1], std::string{"(1982)"});
-    OUGHT(ids_of(card.sheet()) == (std::vector<std::string>{"nfo", "identity", "files", "poster", "file"}));
+    OUGHT(ids_of(card.sheet()) == (std::vector<std::string>{"nfo", "identity", "files", "poster", "print", "file"}));
 
     const std::string standing = *view.standing().text;
 

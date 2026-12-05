@@ -627,4 +627,25 @@ std::string mp3(const std::vector<std::pair<std::string, std::string>>& frames) 
     return std::string{"ID3\x04\x00\x00", 6} + synchsafe(body.size()) + body + std::string(64, 'm');
 }
 
+// Where the cell at the top left of `one`, laid out, stands on the screen: its place within each
+// node above it added up.
+tal::Spot spot_of(const tal::Node& one) {
+    tal::Spot at = one.area().at;
+
+    for (const tal::Node* above = one.parent(); above != nullptr; above = above->parent()) at = tal::Spot{at.x + above->area().at.x, at.y + above->area().at.y};
+
+    return at;
+}
+
+// The button inside `within` whose action says `said`, or none.
+const tal::Button* button_said(const tal::Node& within, const std::string& said) {
+    for (const tal::Node& one : within.children()) {
+        if (const auto* button = dynamic_cast<const tal::Button*>(&one); button != nullptr && button->action().text() == said) return button;
+
+        if (const tal::Button* inside = button_said(one, said)) return inside;
+    }
+
+    return nullptr;
+}
+
 }

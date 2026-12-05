@@ -32,18 +32,6 @@ namespace twa {
 
 class AlbumCard;
 
-struct CoverAsked : tal::Event {
-    explicit CoverAsked(AlbumCard& from) : card(from) {}
-
-    AlbumCard& card;
-};
-
-struct AlbumSearchAsked : tal::Event {
-    explicit AlbumSearchAsked(AlbumCard& from) : card(from) {}
-
-    AlbumCard& card;
-};
-
 [[nodiscard]] tal::meta::Edit tags_edit(const Track& now, const Track& after);
 
 [[nodiscard]] tal::meta::Edit tags_before(const Track& now, const tal::meta::Edit& after);
@@ -118,14 +106,6 @@ public:
 
     void write();
 
-    void ask_again();
-
-    void ask_cover();
-
-    void ask_search();
-
-    void take(AlbumRelease chosen);
-
     void relook();
 
 protected:
@@ -138,7 +118,7 @@ private:
 
     [[nodiscard]] tal::Task<void> read(tal::fs::Entry entry, std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> asked(std::uint64_t generation, bool again);
+    [[nodiscard]] tal::Task<void> asked(std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> writing(std::vector<Track> after);
 
@@ -211,9 +191,6 @@ private:
     tal::Label* hint_ = nullptr;
     tal::Row* answers_ = nullptr;
     std::shared_ptr<tal::Action> save_;
-    std::shared_ptr<tal::Action> cover_;
-    std::shared_ptr<tal::Action> again_;
-    std::shared_ptr<tal::Action> search_;
     std::vector<std::optional<std::size_t>> tracks_of_;
     std::vector<std::shared_ptr<tal::Node>> retired_;
     tal::Field* editor_ = nullptr;

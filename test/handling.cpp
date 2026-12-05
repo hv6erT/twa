@@ -53,6 +53,8 @@ using twa::Operation;
 using twa::Screen;
 using twa::Stage;
 using twa::trial::Desk;
+using twa::trial::button_said;
+using twa::trial::spot_of;
 
 // A home of a folder (with a folder inside) and two files.
 void furnished(Desk& desk) {
@@ -206,11 +208,11 @@ TRIAL("Copy to: a pane clicked, Browse… and a new folder") {
     OUGHT(folders->folders().line(*folders->tree().current).where == Path{"/home"});
     OUGHT(scene.where(twa::said::browse::hint()).has_value());
 
-    const std::optional<Spot> button = scene.where("[ " + twa::said::browse::pick() + " ]");
+    const tal::Button* chooser = button_said(*folders, twa::said::browse::pick());
 
-    OUGHT(button.has_value());
+    OUGHT(chooser != nullptr && *chooser->primary);
 
-    const Spot choose{button->x + 2, button->y};
+    const Spot choose{spot_of(*chooser).x + 1, spot_of(*chooser).y};
     const tal::Look able = scene.at(choose).look;
 
     scene.press(Key{Code::home});

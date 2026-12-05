@@ -6,24 +6,30 @@
 #include <utility>
 
 #include "tal/clock.hpp"
+#include "tal/text.hpp"
+#include "tal/window.hpp"
 #include "tal/trouble.hpp"
 
-#include "duplicates.hpp"
+#include "folder.hpp"
+#include "forms.hpp"
 #include "founding.hpp"
+#include "item.hpp"
+#include "library.hpp"
+#include "options.hpp"
 #include "said.hpp"
 #include "searching.hpp"
 #include "intake.hpp"
+#include "intakeform.hpp"
 #include "tidying.hpp"
 
 namespace twa {
 
-// The library of the active folder card, for the screen, through `files`: its review, the cards of
-// its history and duplicates, the prints of its films (said in `summary`, the line under the
-// panes), a search of the sources or a title asked for an item of a window of what comes in or of
-// the review, a library founded, and entries of its history taken back through the queue
+// The library of the active folder card, for the screen, through `files`: its review, the card of
+// its history, a search of the sources or a title asked for an item of a window of what comes in
+// or of the review, a library founded, and entries of its history taken back through the queue
 // `operations`.
-LibraryDesk::LibraryDesk(tal::Port<tal::fs::Files> files, Workspace& workspace, std::shared_ptr<Operations> operations, tal::Label& summary)
-    : ScreenPart(workspace), files_(std::move(files)), operations_(std::move(operations)), summary_(summary) {}
+LibraryDesk::LibraryDesk(tal::Port<tal::fs::Files> files, Workspace& workspace, std::shared_ptr<Operations> operations)
+    : ScreenPart(workspace), files_(std::move(files)), operations_(std::move(operations)) {}
 
 // Whether the active card is a folder card in a library (one of the old twa's or a broken one too,
 // whose options say what is wrong): Library → Options of the library goes only there.
@@ -69,96 +75,6 @@ void LibraryDesk::historied() {
 
     (void)workspace_.add(std::make_shared<HistoryCard>(files_, known->root()), *into);
     workspace_.activate(*into);
-}
-
-// The duplicates of the library the active folder card shows (`DuplicatesCard`), in a pane other
-// than the active one when there is one, which becomes active; nothing outside a library.
-void LibraryDesk::duplicated() {
-    const FolderCard* card = folder_card();
-    const Recognition* known = card != nullptr ? card->recognition() : nullptr;
-
-    if (known == nullptr) return;
-
-    Pane* into = workspace_.active();
-
-    for (Pane* one : workspace_.panes())
-        if (one != into) {
-            into = one;
-
-            break;
-        }
-
-    (void)workspace_.add(std::make_shared<DuplicatesCard>(files_, known->root()), *into);
-    workspace_.activate(*into);
-}
-
-// "Print of the whole file": the films marked in the active folder card of a library (else the one
-// under its cursor) printed whole in the background (`printed_whole`).
-void LibraryDesk::printing_whole() {
-    const FolderCard* card = folder_card();
-    const Recognition* known = card != nullptr ? card->recognition() : nullptr;
-
-    if (known == nullptr) return;
-
-    std::vector<tal::Path> films;
-    std::vector<tal::fs::Entry> chosen = card->marked();
-
-    if (chosen.empty())
-        if (const std::optional<tal::fs::Entry> under_cursor = card->current()) chosen.push_back(*under_cursor);
-
-    for (const tal::fs::Entry& one : chosen)
-        if (one.type == tal::fs::Type::file && video(one.where.name())) films.push_back(one.where);
-
-    if (films.empty()) return;
-
-    works_.run(printed_whole(card->files(), known->root(), std::move(films)));
-}
-
-// The prints of all the bytes of `films` in the library at `root` of `files`, kept with what the
-// library knew of each (else what its name says) and written; the line under the panes says how
-// many were printed.
-tal::Task<void> LibraryDesk::printed_whole(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<tal::Path> films) {
-    Prints prints{files, root};
-    std::size_t done = 0;
-
-    co_await prints.read();
-
-    for (const tal::Path& one : films) {
-        Printed made;
-
-        try {
-            made.print = co_await print_of(files, one, true);
-        } catch (const tal::Trouble&) {
-            continue;
-        }
-
-        made.place = under(root, one);
-
-        if (const Printed* kept = prints.at(made.place)) {
-            made.title = kept->title;
-            made.year = kept->year;
-            made.season = kept->season;
-            made.episode = kept->episode;
-        } else {
-            const Named name = twa::named(one, this_year(tal::Port<tal::Clock>{}));
-
-            made.title = name.title;
-            made.year = name.year;
-            made.season = name.season;
-            made.episode = name.episode;
-        }
-
-        made.when = std::chrono::system_clock::now();
-        prints.keep(std::move(made));
-        ++done;
-    }
-
-    try {
-        co_await prints.write();
-    } catch (const tal::Trouble&) {
-    }
-
-    summary_.text = said::prints::whole_done(std::to_string(done), std::to_string(films.size()));
 }
 
 // Takes back the entries `numbers` of the history `card` shows, one after another: each checked
@@ -222,13 +138,13 @@ tal::Task<void> LibraryDesk::reverting(std::weak_ptr<HistoryCard> card, std::vec
     if (const std::shared_ptr<HistoryCard> one = card.lock()) one->reverted(why);
 }
 
-// The window that searches the sources for the item `item` of `intake` (Ctrl+F in its window), from
-// what its files say while it is still to be decided, what they said of it already shown at once: the result chosen names the item
-// (`Intake::identify`), and with "Choose and next" the window opens for the next item still to be
+// The window that searches the sources for the item `item` of `intake` (Enter or Ctrl+F in its
+// window), from what its files say while it is still to be decided, what they said of it already
+// shown at once: the result chosen names the item (`Intake::identify`), and with "Choose and next" the window opens for the next item still to be
 // decided, once this one closed (`searched_next`); "Type it…" asks for the title by hand over it,
 // from what is typed in it (`titling`). An album is searched for as an album (`album_searched`, of
 // the sources of music the screen gives, `consult`); without a source, or for the albums of an
-// artist, the title is asked by hand at once.
+// artist, the title is asked by hand at once, from what is known of the item.
 void LibraryDesk::searched(const std::shared_ptr<Intake>& intake, std::size_t item) {
     if (intake == nullptr || item >= intake->items().size()) return;
 
@@ -237,7 +153,7 @@ void LibraryDesk::searched(const std::shared_ptr<Intake>& intake, std::size_t it
     const std::shared_ptr<Inquiry> inquiry = intake->recognition() != nullptr ? intake->recognition()->inquiry() : nullptr;
 
     if (music ? music_.empty() || one.known.albums > 0 : inquiry == nullptr) {
-        titling(intake, item);
+        titling(intake, item, one.known.name.title.empty() ? std::string{} : titled_of(one.known.name));
 
         return;
     }
@@ -308,8 +224,8 @@ tal::Task<void> LibraryDesk::searched_next(std::weak_ptr<Intake> intake, std::si
     if (const std::shared_ptr<Intake> one = intake.lock()) searched(one, item);
 }
 
-// The title and year of the item `item` of `intake` asked by hand (Enter in its window, or "Type
-// it…" of the search over it, `over`), holding `typed`: set there (`Intake::name`), or the window
+// The title and year of the item `item` of `intake` asked by hand (Enter in its window without a
+// source to search, or "Type it…" of the search over it, `over`), holding `typed`: set there (`Intake::name`), or the window
 // says that it wants a year and stays (an album wants none). Over the search, it goes back to it in
 // place of cancelling, and setting the title closes that too.
 void LibraryDesk::titling(std::weak_ptr<Intake> intake, std::size_t item, std::string typed, std::weak_ptr<tal::Window> over) {
@@ -349,6 +265,86 @@ void LibraryDesk::founding() {
     if (card == nullptr || card->computer()) return;
 
     (void)workspace_.add(std::make_shared<FoundingCard>(files_, card->folder()), *pane);
+}
+
+// "Remove the library…" in the options of the library at `root`: the window that asks first, once
+// what lies in its trash is known (`unfound_asked`).
+void LibraryDesk::unfounding(tal::Path root) { works_.run(unfound_asked(std::move(root))); }
+
+// What the trash of the library at `root` holds (how many things, how many bytes) and whether its
+// place is on the network, where there is no trash of the system; then the window (class "error")
+// that asks whether to remove the library: the files stay, `.twa` goes, its trash into the trash of
+// the system, or for good where there is none, as the window says. Remove (the primary button)
+// removes it (`unfounded`); Cancel stands first.
+tal::Task<void> LibraryDesk::unfound_asked(tal::Path root) {
+    std::vector<tal::fs::Entry> thrown;
+    std::uint64_t bytes = 0;
+    bool erasing = false;
+
+    try {
+        thrown = co_await files_->list(library_trash(root));
+
+        for (const tal::fs::Entry& one : co_await files_->walk(library_trash(root)))
+            if (one.type == tal::fs::Type::file) bytes += one.size;
+    } catch (const tal::Trouble&) {
+        thrown.clear();
+    }
+
+    try {
+        erasing = (co_await files_->volume(root)).remote;
+    } catch (const tal::Trouble&) {
+    }
+
+    std::string text = said::library::remove_asked(std::string{root.name()});
+
+    if (!thrown.empty()) {
+        const std::string many = said::aged::count(thrown.size(), std::to_string(thrown.size()));
+
+        text += "\n" + (erasing ? said::library::remove_erase(many, tal::text::size(bytes)) : said::library::remove_trash(many, tal::text::size(bytes)));
+    }
+
+    auto remove = std::make_shared<tal::Action>(said::forms::remove());
+    auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
+    auto question = std::make_shared<tal::Message>(said::library::remove_title(), text, std::vector<std::shared_ptr<tal::Action>>{remove, cancel});
+
+    question->add_class("error");
+    primary(*question, *remove);
+    hooks_.add(remove->on<tal::Run>([this, root, thrown, erasing](tal::Run&) { works_.run(unfounded(root, thrown, erasing)); }));
+
+    if (shown(question))
+        if (tal::Button* kept = button_of(*question, *cancel)) hooks_.add(standing(*question, *kept));
+}
+
+// Removes the library at `root`: what its trash held (`thrown`) into the trash of the system, or
+// for good when `erasing`, then `.twa` with all it holds; the files of the library stay. The
+// folder cards in it read it again and no longer show a library, and the options look at it anew.
+// What fails stops the rest and is said in a window; the library stays as far as it was not taken.
+tal::Task<void> LibraryDesk::unfounded(tal::Path root, std::vector<tal::fs::Entry> thrown, bool erasing) {
+    std::string trouble;
+
+    try {
+        for (const tal::fs::Entry& one : thrown) {
+            if (erasing) co_await files_->remove(one.where, tal::fs::Removing{false, true});
+            else (void)co_await files_->trash(one.where);
+        }
+
+        co_await files_->remove(root / std::string{den}, tal::fs::Removing{false, true});
+    } catch (const tal::Trouble& why) {
+        trouble = why.what();
+    }
+
+    for (Card* one : workspace_.cards()) {
+        if (auto* folder = dynamic_cast<FolderCard*>(one); folder != nullptr && !folder->computer() && folder->folder().within(root)) folder->reread();
+        else if (auto* options = dynamic_cast<OptionsCard*>(one)) options->relook();
+    }
+
+    if (trouble.empty()) co_return;
+
+    auto ok = std::make_shared<tal::Action>("OK");
+    auto told_on = std::make_shared<tal::Message>(said::library::remove_title(), said::library::unremoved(std::string{root.name()}, trouble), std::vector<std::shared_ptr<tal::Action>>{ok});
+
+    told_on->add_class("error");
+    (void)shown(told_on);
 }
 
 // Takes back the entries `numbers` of the history `card` shows, in the background (`reverting`).

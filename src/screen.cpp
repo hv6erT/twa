@@ -436,15 +436,12 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<Journaled>([this](Journaled& what) {
         if (!what.traces.empty()) journal_->noted(what.act, what.traces);
     }));
-    hooks_.add(workspace_->on<ItemAsked>([this](ItemAsked& what) { item_asked(what); }));
     hooks_.add(workspace_->on<ReturnAsked>([this](ReturnAsked& what) {
         const auto* following = dynamic_cast<const Following*>(&what.card);
         FolderCard* source = following != nullptr ? following->source() : nullptr;
 
         if (Pane* there = source != nullptr ? workspace_->pane_of(*source) : nullptr) workspace_->activate(*there);
     }));
-    hooks_.add(workspace_->on<CoverAsked>([this](CoverAsked& what) { covers_shown(what.card); }));
-    hooks_.add(workspace_->on<AlbumSearchAsked>([this](AlbumSearchAsked& what) { album_searching(what.card); }));
     hooks_.add(workspace_->on<RevertAsked>([this](RevertAsked& what) { library_->revert(std::static_pointer_cast<HistoryCard>(what.card.shared_from_this()), what.numbers); }));
     hooks_.add(workspace_->on<PlaceAsked>([this](PlaceAsked& what) {
         if (!what.server) {
@@ -582,10 +579,7 @@ void Screen::commanded() {
         if (library_->shelved()) optioned(OptionsPart::library);
     });
     added("library-tidy", [=] { return said::commands::library_tidy(); }, [this] { reviewing(); });
-    added("library-poster", [=] { return said::commands::library_poster(); }, [this] { postering(); });
     added("library-history", [=] { return said::commands::library_history(); }, [this] { library_->historied(); });
-    added("library-duplicates", [=] { return said::commands::library_duplicates(); }, [this] { library_->duplicated(); });
-    added("library-print", [=] { return said::commands::library_print(); }, [this] { library_->printing_whole(); });
     added("card-close", [=] { return said::commands::card_close(); }, [this] {
         if (Pane* pane = workspace_->active(); pane != nullptr && pane->card() != nullptr) (void)workspace_->close(*pane->card());
     });
@@ -1285,6 +1279,7 @@ tal::Task<void> Screen::launched(tal::Path file) {
     auto run = std::make_shared<tal::Action>(said::forms::run());
     auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
     auto asking = std::make_shared<tal::Message>(said::forms::internet_title(), said::forms::internet(shown_name(file)), std::vector<std::shared_ptr<tal::Action>>{run, cancel});
+    primary(*asking, *run);
 
     asking->add_class("error");
 
@@ -1530,13 +1525,10 @@ void Screen::refreshed() {
     enable("unfollow", following != nullptr && !following->source_id().empty());
     enable("queue-clear", std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& one) { return one->finished(); }));
     enable("card-close", active != nullptr && active->card() != nullptr);
+    enable("library-new", card != nullptr && !card->computer() && card->shelf() != Found::library);
     enable("library-options", library_->shelved());
     enable("library-tidy", library_->reviewable());
     enable("library-history", library_->shelved());
-    enable("library-duplicates", library_->shelved());
-    enable("library-print", library_->shelved());
-    const auto* info_active = dynamic_cast<const PropertiesCard*>(active != nullptr ? active->card() : nullptr);
-    const auto* album_active = dynamic_cast<const AlbumCard*>(active != nullptr ? active->card() : nullptr);
 
     enable("properties", card != nullptr);
 
@@ -1545,7 +1537,6 @@ void Screen::refreshed() {
 
     enable("properties-compare", properties_card() != nullptr && properties_card()->entries().size() == 2);
 
-    enable("library-poster", library_->shelved() || (info_active != nullptr && info_active->item().has_value()) || (album_active != nullptr && album_active->folder().has_value()));
     menu_->check("hidden", options_->listing().hidden);
 
     for (const auto& [id, by] : {std::pair{"sort-name", Order::name}, std::pair{"sort-size", Order::size}, std::pair{"sort-modified", Order::modified}}) {
@@ -1771,6 +1762,7 @@ bool Screen::kept_unsaved() {
     auto drop = std::make_shared<tal::Action>(said::forms::unsaved::discard());
     auto stay = std::make_shared<tal::Action>(said::forms::unsaved::stay());
     auto asking = std::make_shared<tal::Message>(said::forms::unsaved::title(), said::forms::unsaved::quitting(many, std::to_string(many)), std::vector<std::shared_ptr<tal::Action>>{save, drop, stay});
+    primary(*asking, *save);
 
     hooks_.add(save->on<tal::Run>([this, waiting](tal::Run&) {
         quit_saved_ = true;
@@ -1847,6 +1839,7 @@ void Screen::held(Card& card) {
         auto drop = std::make_shared<tal::Action>(said::forms::unsaved::discard());
         auto stay = std::make_shared<tal::Action>(said::forms::unsaved::stay());
         auto asking = std::make_shared<tal::Message>(said::forms::unsaved::title(), said::forms::unsaved::closing(many, std::to_string(many), card.title()), std::vector<std::shared_ptr<tal::Action>>{save, drop, stay});
+        primary(*asking, *save);
 
         hooks_.add(save->on<tal::Run>([this, kept_card](tal::Run&) {
             if (const std::shared_ptr<PropertiesCard> held_card = kept_card.lock()) {
@@ -1870,6 +1863,7 @@ void Screen::held(Card& card) {
     auto end = std::make_shared<tal::Action>(said::forms::end());
     auto back = std::make_shared<tal::Action>(said::forms::back());
     auto asking = std::make_shared<tal::Message>(said::forms::busy_title(), said::forms::busy(card.title()), std::vector<std::shared_ptr<tal::Action>>{end, back});
+    primary(*asking, *end);
     const std::weak_ptr<Card> kept_card = card.weak_from_this();
 
     hooks_.add(end->on<tal::Run>([this, kept_card](tal::Run&) {
@@ -1995,6 +1989,7 @@ tal::Task<void> Screen::aimed(Operation::Kind kind, tal::Port<tal::fs::Files> fi
     auto make = std::make_shared<tal::Action>(said::forms::create());
     auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
     auto asking = std::make_shared<tal::Message>(said::forms::folder_new(), said::forms::missing(to.text()), std::vector<std::shared_ptr<tal::Action>>{make, cancel});
+    primary(*asking, *make);
 
     hooks_.add(make->on<tal::Run>([this, files, to, queued_now](tal::Run&) {
         works_.run([](tal::Port<tal::fs::Files> on, tal::Path folder, std::function<void()> then) -> tal::Task<void> {
@@ -2026,7 +2021,7 @@ void Screen::queued() { actions_->queued(); }
 // move the commands on files ask for goes into the queue as it comes into a library (`arriving`),
 // and a place they ask to forget is forgotten by the places of the network.
 void Screen::parted() {
-    library_ = std::make_unique<LibraryDesk>(files_, *workspace_, operations_, *summary_);
+    library_ = std::make_unique<LibraryDesk>(files_, *workspace_, operations_);
     logins_ = std::make_unique<ShareLogins>(*workspace_, journal_, processes_, clipboard_);
     actions_ = std::make_unique<FileActions>(*workspace_, operations_, journal_, checks_, options_, clipboard_, *summary_);
     lookups_ = std::make_unique<ReleaseLookups>(*workspace_, releases_);
@@ -2065,6 +2060,7 @@ void Screen::quitting() {
     auto wait = std::make_shared<tal::Action>(said::forms::quit_done());
     auto back = std::make_shared<tal::Action>(said::forms::back());
     auto asking = std::make_shared<tal::Message>(said::forms::running(many, std::to_string(many)), std::string{}, std::vector<std::shared_ptr<tal::Action>>{stop, wait, back});
+    primary(*asking, *stop);
 
     hooks_.add(stop->on<tal::Run>([this](tal::Run&) {
         operations_->stopped();

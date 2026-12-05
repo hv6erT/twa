@@ -17,6 +17,9 @@
 #include "tal/secrets.hpp"
 #include "tal/executor.hpp"
 #include "tal/fs.hpp"
+#include "tal/geometry.hpp"
+#include "tal/controls.hpp"
+#include "tal/node.hpp"
 #include "tal/http.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
@@ -228,5 +231,9 @@ struct Desk {
 [[nodiscard]] std::string film_mkv();
 
 [[nodiscard]] std::string kept(Desk& desk, const tal::Settings& settings);
+
+[[nodiscard]] tal::Spot spot_of(const tal::Node& one);
+
+[[nodiscard]] const tal::Button* button_said(const tal::Node& within, const std::string& said);
 
 }

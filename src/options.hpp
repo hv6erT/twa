@@ -275,6 +275,8 @@ public:
 
     void place(tal::Port<tal::fs::Files> files, tal::Path folder);
 
+    void relook();
+
     [[nodiscard]] const std::vector<tal::fs::Share>& kept() const { return kept_; }
 
     void kept(std::vector<tal::fs::Share> places);

@@ -24,7 +24,6 @@
 #include "tal/window.hpp"
 
 #include "about.hpp"
-#include "duplicates.hpp"
 #include "history.hpp"
 #include "prints.hpp"
 #include "historycard.hpp"
@@ -204,8 +203,6 @@ private:
 
     void asked_option(const OptionAsked& what);
 
-    void item_asked(const ItemAsked& what);
-
     [[nodiscard]] tal::Task<void> arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
 
     void intaken(const std::shared_ptr<Intake>& intake);
@@ -215,34 +212,6 @@ private:
     [[nodiscard]] tal::Task<void> intake_let_go(std::weak_ptr<Intake> intake);
 
     void reviewing();
-
-    void postering();
-
-    [[nodiscard]] tal::Task<void> postering_from(std::weak_ptr<FolderCard> card, tal::fs::Entry entry);
-
-    void posters_shown(tal::Port<tal::fs::Files> files, Item item, std::shared_ptr<Inquiry> inquiry, std::vector<Identity> known);
-
-    [[nodiscard]] tal::Task<void> postered(std::weak_ptr<PosterForm> form, std::shared_ptr<Inquiry> inquiry, Form kind, std::vector<Identity> known);
-
-    [[nodiscard]] tal::Task<void> thumbed(std::weak_ptr<PosterForm> form, std::size_t first);
-
-    [[nodiscard]] tal::Task<void> poster_taken(std::weak_ptr<PosterForm> form, tal::Port<tal::fs::Files> files, Item item, std::string address);
-
-    void covers_shown(AlbumCard& card);
-
-    [[nodiscard]] tal::Task<void> covered(std::weak_ptr<PosterForm> form, std::shared_ptr<Inquiry> inquiry, std::vector<Identity> known);
-
-    [[nodiscard]] tal::Task<void> cover_taken(std::weak_ptr<PosterForm> form, std::weak_ptr<AlbumCard> card, std::string address);
-
-    void filling(PropertiesCard& info);
-
-    void identifying(PropertiesCard& info);
-
-    void album_searching(AlbumCard& album);
-
-    [[nodiscard]] tal::Task<void> identified(std::weak_ptr<PropertiesCard> info, std::shared_ptr<Inquiry> inquiry, Recognized made);
-
-    [[nodiscard]] tal::Task<void> filled(std::weak_ptr<FillForm> form, std::weak_ptr<PropertiesCard> info, std::shared_ptr<Inquiry> inquiry);
 
     void recording(const std::string& id);
 

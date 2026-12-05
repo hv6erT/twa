@@ -119,10 +119,18 @@
       {"select": "dialog.error:current::title", "style": {"ink": "#a8481a", "paper": "#f6dcdc", "bold": true}},
       {"select": "button", "style": {"ink": "#2b2f36", "paper": "#e8e5dc", "reverse": false}},
       {"select": "button::key", "style": {"ink": "#1f6f9a", "paper": "#e8e5dc", "under": false, "bold": true}},
-      {"select": "button:focus", "style": {"ink": "#ffffff", "paper": "#1f6f9a", "bold": true, "reverse": false}},
-      {"select": "button:focus::key", "style": {"ink": "#ffffff", "paper": "#1f6f9a", "bold": true, "under": true}},
+      {"select": "button:focus", "style": {"ink": "#e8e5dc", "paper": "#2b2f36", "bold": true, "reverse": false}},
+      {"select": "button:focus::key", "style": {"ink": "#e8e5dc", "paper": "#2b2f36", "bold": true, "under": true}},
       {"select": "button:hover", "style": {"ink": "#111111", "paper": "#dbe7f2", "reverse": false}},
       {"select": "button:disabled", "style": {"ink": "#7c7f86", "paper": "#ffffff", "faint": false}},
+      {"select": "button:disabled::key", "style": {"ink": "#7c7f86", "paper": "#ffffff", "faint": false, "bold": false, "under": false}},
+      {"select": "button.primary", "style": {"ink": "#ffffff", "paper": "#1f6f9a", "bold": true, "reverse": false}},
+      {"select": "button.primary::key", "style": {"ink": "#ffffff", "paper": "#1f6f9a", "bold": true, "under": false}},
+      {"select": "button.primary:hover", "style": {"ink": "#ffffff", "paper": "#1f6f9a", "bold": true, "under": true, "reverse": false}},
+      {"select": "button.error", "style": {"ink": "#a8481a", "paper": "#f6dcdc", "bold": true, "reverse": false}},
+      {"select": "button.error::key", "style": {"ink": "#a8481a", "paper": "#f6dcdc", "bold": true, "under": false}},
+      {"select": "error button.primary", "style": {"ink": "#a8481a", "paper": "#f6dcdc", "bold": true, "reverse": false}},
+      {"select": "error button.primary::key", "style": {"ink": "#a8481a", "paper": "#f6dcdc", "bold": true, "under": false}},
       {"select": "tick", "style": {"ink": "#2b2f36", "paper": "#ffffff"}},
       {"select": "tick::key", "style": {"ink": "#1f6f9a", "under": false, "bold": true}},
       {"select": "tick:focus", "style": {"ink": "#ffffff", "paper": "#1f6f9a", "reverse": false}},
@@ -194,12 +202,11 @@
       {"select": "search label::bad", "style": {"ink": "#a8481a"}},
       {"select": "search label::faint", "style": {"ink": "#7c7f86"}},
       {"select": "search label::busy", "style": {"ink": "#a5520a"}},
-      {"select": "search button.default", "style": {"ink": "#ffffff", "paper": "#1f6f9a", "bold": true}},
       {"select": "intake label.title", "style": {"ink": "#1d4f91", "bold": true}},
       {"select": "intake label.section", "style": {"ink": "#55585e", "bold": true}},
       {"select": "intake label.chip", "style": {"ink": "#111111", "paper": "#ffffff"}},
       {"select": "intake label.chip.lit", "style": {"ink": "#ffffff", "paper": "#a5520a", "bold": true}},
-      {"select": "intake label.chip.bad", "style": {"ink": "#a8481a", "paper": "#ffffff"}},
+      {"select": "intake label.chip.bad", "style": {"ink": "#a8481a", "paper": "#f6dcdc"}},
       {"select": "intake label.busy", "style": {"ink": "#a5520a"}},
       {"select": "intake table::ok", "style": {"ink": "#2e7d4f"}},
       {"select": "intake table::clash", "style": {"ink": "#a5520a"}},
@@ -238,6 +245,6 @@
       {"select": "values table::head", "style": {"ink": "#7c7f86", "paper": "#ffffff"}},
       {"select": "values label.warn", "style": {"ink": "#a8481a", "paper": "#ffffff"}}
     ],
-    "glyphs": {}
+    "glyphs": {"button.left": "", "button.right": "", "button.primary.left": "", "button.primary.right": ""}
   }
 }

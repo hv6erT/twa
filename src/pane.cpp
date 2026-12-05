@@ -558,13 +558,12 @@ void Pane::viewed() {
 // asked for, the card or the trash of a side of a comparison asked for, their values asked for, a
 // place of a tree opened or pinned, a licence, a place of the network and the window "Go to" asked
 // for are told on, and so are a tidying done, a title, a login and a place forgotten asked for,
-// what an item asks for and what goes to the journal (`EntriesLanded`, `CloseAsked`,
+// and what goes to the journal (`EntriesLanded`, `CloseAsked`,
 // `FileOpenAsked`, `Filtered`, `OptionAsked`, `SaveAsked`, `CheckAsked`, `ChecksAsked`,
 // `ReleasesAsked`, `ReportAsked`, `SideShowAsked`, `SideTrashAsked`, `SaveEnded`, `ValuesAsked`,
 // `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `FinishAsked`,
-// `LoginAsked`, `PlaceForgetAsked`, `ItemAsked`, `Journaled`,
-// `CoverAsked`, `AlbumSearchAsked`, `RevertAsked`, `ReturnAsked`) and a
-// card that follows asking for one of another kind (`RefitAsked`).
+// `LoginAsked`, `PlaceForgetAsked`, `Journaled`, `RevertAsked`, `ReturnAsked`) and a card that
+// follows asking for one of another kind (`RefitAsked`).
 void Pane::heard() {
     heard_.clear();
 
@@ -595,12 +594,9 @@ void Pane::heard() {
         heard_.push_back(one->on<FinishAsked>([this](FinishAsked& what) { notified(what); }));
         heard_.push_back(one->on<LoginAsked>([this](LoginAsked& what) { notified(what); }));
         heard_.push_back(one->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { notified(what); }));
-        heard_.push_back(one->on<ItemAsked>([this](ItemAsked& what) { notified(what); }));
         heard_.push_back(one->on<ReturnAsked>([this](ReturnAsked& what) { notified(what); }));
         heard_.push_back(one->on<RefitAsked>([this](RefitAsked& what) { notified(what); }));
         heard_.push_back(one->on<Journaled>([this](Journaled& what) { notified(what); }));
-        heard_.push_back(one->on<CoverAsked>([this](CoverAsked& what) { notified(what); }));
-        heard_.push_back(one->on<AlbumSearchAsked>([this](AlbumSearchAsked& what) { notified(what); }));
         heard_.push_back(one->on<RevertAsked>([this](RevertAsked& what) { notified(what); }));
     }
 }
