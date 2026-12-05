@@ -15,6 +15,7 @@
 #include "tal/trouble.hpp"
 
 #include "about.hpp"
+#include "hearing.hpp"
 #include "said.hpp"
 #include "speaking.hpp"
 
@@ -283,52 +284,67 @@ void Screen::asked_option(const OptionAsked& what) {
             if (!folder.empty()) works_.run(completed(folder, what.id));
 
             break;
-        case OptionAsked::What::secret: keying(); break;
+        case OptionAsked::What::secret: keying(what.id); break;
         case OptionAsked::What::unfound: library_->unfounding(tal::Path::restored(what.id)); break;
     }
 }
 
-// The window of the key of TMDB: a key given is checked with TMDB, then goes to the system's store
-// (`tal::Secrets`) and the window closes, the options showing it kept; one TMDB or the store
-// refuses keeps the window open, saying why. "Forget the key" takes it out of the store.
-void Screen::keying() {
+// The window of the key of the source `source` (TMDB, AcoustID): a key given is checked with the
+// source, then goes to the system's store (`tal::Secrets`) and the window closes, the options
+// showing it kept; one the source or the store refuses keeps the window open, saying why. "Forget
+// the key" takes it out of the store.
+void Screen::keying(std::string source) {
     const std::string store{tal::Port<tal::Secrets>{}->store()};
-    auto form = std::make_shared<KeyForm>(store == "file" ? said::sources::file_named() : store);
+    const bool hearing = source == "acoustid";
+    const KeyAbout about{source_named(source), std::string{hearing ? acoustid_secret : tmdb_secret}, hearing ? said::sources::key_label_acoustid() : said::sources::key_label(),
+                         hearing ? said::sources::key_free_acoustid() : said::sources::key_free()};
+    auto form = std::make_shared<KeyForm>(store == "file" ? said::sources::file_named() : store, about);
     const std::weak_ptr<KeyForm> held = form;
 
-    hooks_.add(form->on<KeyGiven>([this, held](KeyGiven& what) {
-        works_.run(keyed(held, std::move(what.key), what.checked));
+    hooks_.add(form->on<KeyGiven>([this, held, source](KeyGiven& what) {
+        works_.run(keyed(held, source, std::move(what.key), what.checked));
         tal::crypto::wiped(what.key);
     }));
-    hooks_.add(form->on<KeyForgotten>([this, held](KeyForgotten&) { works_.run(keyed(held, std::nullopt, false)); }));
+    hooks_.add(form->on<KeyForgotten>([this, held, source](KeyForgotten&) { works_.run(keyed(held, source, std::nullopt, false)); }));
 
     if (shown(form) != nullptr) form->focused();
 }
 
-// Keeps `key` as the key of TMDB in the system's store, `checked` with TMDB first (the
-// authentication of its API), or forgets it without one; the window `form` closes once that went,
-// or says why it did not: TMDB refusing the key (nothing kept), or not reached (the key may be
-// saved without checking).
-tal::Task<void> Screen::keyed(std::weak_ptr<KeyForm> form, std::optional<std::string> key, bool checked) {
+// Keeps `key` as the key of the source `source` in the system's store, `checked` with the source
+// first (TMDB: the authentication of its API; AcoustID: a lookup it refuses only for a key it does
+// not know), or forgets it without one; the window `form` closes once that went, or says why it
+// did not: the source refusing the key (nothing kept), or not reached (the key may be saved
+// without checking).
+tal::Task<void> Screen::keyed(std::weak_ptr<KeyForm> form, std::string source, std::optional<std::string> key, bool checked) {
     std::string trouble;
+    const bool hearing = source == "acoustid";
+    const std::string secret{hearing ? acoustid_secret : tmdb_secret};
 
     if (key && checked) {
         tal::net::Response answer;
         std::string unreached;
 
         try {
-            answer = co_await tal::Port<Web>{}->fetched(TmdbSource::checking(*key));
+            answer = co_await tal::Port<Web>{}->fetched(hearing ? AcoustidSource::checking(*key) : TmdbSource::checking(*key));
         } catch (const tal::Trouble& why) {
             unreached = why.what();
         }
 
-        if (unreached.empty() && answer.status != 200 && answer.status != 401 && answer.status != 403) unreached = "HTTP " + std::to_string(answer.status);
+        std::optional<bool> kept;
+
+        if (unreached.empty()) {
+            if (hearing) kept = AcoustidSource::accepted(answer);
+            else if (answer.status == 200) kept = true;
+            else if (answer.status == 401 || answer.status == 403) kept = false;
+        }
+
+        if (unreached.empty() && !kept) unreached = "HTTP " + std::to_string(answer.status);
 
         const std::shared_ptr<KeyForm> window = form.lock();
 
-        if (!unreached.empty() || answer.status == 401 || answer.status == 403) {
+        if (!unreached.empty() || !*kept) {
             if (window != nullptr && !unreached.empty()) window->unreached(said::sources::key_unreached(unreached));
-            else if (window != nullptr) window->refused(said::sources::key_refused(std::to_string(answer.status), refusal_of(answer)));
+            else if (window != nullptr) window->refused(said::sources::key_refused(source_named(source), std::to_string(answer.status), refusal_of(answer)));
 
             tal::crypto::wiped(*key);
 
@@ -337,8 +353,8 @@ tal::Task<void> Screen::keyed(std::weak_ptr<KeyForm> form, std::optional<std::st
     }
 
     try {
-        if (key) co_await tal::Port<tal::Secrets>{}->write(std::string{tmdb_secret}, std::move(*key));
-        else co_await tal::Port<tal::Secrets>{}->remove(std::string{tmdb_secret});
+        if (key) co_await tal::Port<tal::Secrets>{}->write(secret, std::move(*key));
+        else co_await tal::Port<tal::Secrets>{}->remove(secret);
     } catch (const tal::Trouble& why) {
         trouble = why.what();
     }
@@ -358,11 +374,13 @@ tal::Task<void> Screen::keyed(std::weak_ptr<KeyForm> form, std::optional<std::st
     options_->touched();
 }
 
-// What TMDB says of a key it refuses in `answer` (its "status_message"), or nothing.
+// What the source says of a key it refuses in `answer`: TMDB's "status_message", AcoustID's
+// "error" with its "message"; or nothing.
 std::string Screen::refusal_of(const tal::net::Response& answer) {
     try {
         const tal::json::Value said = tal::json::parsed(tal::text::of(answer.body));
-        const tal::json::Value* message = said.find("status_message");
+        const tal::json::Value* error = said.kind() == tal::json::Kind::object ? said.find("error") : nullptr;
+        const tal::json::Value* message = error != nullptr && error->kind() == tal::json::Kind::object ? error->find("message") : said.kind() == tal::json::Kind::object ? said.find("status_message") : nullptr;
 
         if (message != nullptr && message->kind() == tal::json::Kind::string) return message->string();
     } catch (const tal::Trouble&) {

@@ -131,7 +131,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
                std::shared_ptr<const Translations> translations)
     : files_(std::move(files)), clipboard_(std::move(clipboard)), processes_(std::move(processes)), desktop_(std::move(desktop)), home_(std::move(home)),
       options_(settings != nullptr ? std::make_shared<Options>(std::move(settings)) : std::make_shared<Options>()),
-      every_source_{std::make_shared<TmdbSource>(), std::make_shared<WikidataSource>(), std::make_shared<TvmazeSource>(), std::make_shared<AnilistSource>(), std::make_shared<MusicBrainzSource>(), std::make_shared<CoverArtSource>()} {
+      every_source_{std::make_shared<TmdbSource>(), std::make_shared<WikidataSource>(), std::make_shared<TvmazeSource>(), std::make_shared<AnilistSource>(), std::make_shared<MusicBrainzSource>(), std::make_shared<AcoustidSource>(), std::make_shared<CoverArtSource>()} {
     add_class("screen");
     full = true;
 

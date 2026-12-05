@@ -86,6 +86,8 @@ private:
 
     void section(const std::string& name);
 
+    void albums_listed(const Intake::Item& one, std::size_t item);
+
     std::shared_ptr<Intake> intake_;
     std::shared_ptr<Rows> rows_;
     std::vector<std::optional<std::size_t>> items_of_;

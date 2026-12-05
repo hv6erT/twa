@@ -387,13 +387,15 @@ Desk::Desk() {
     tal::defaults().set<tal::fs::Files>(memory);
     tal::defaults().set<tal::Secrets>(secrets);
     tal::defaults().set<twa::Web>(web);
+    tal::defaults().set<tal::Processes>(processes);
     folder("/home");
 }
 
 // The work still on its way ends first: the loop turns until it waited a while with nothing to do,
 // so that no work of the pool comes back to a loop that is gone (an Info reads its files in the
-// background). Then the default files, secrets and web are again what they were before the desk,
-// so that nothing of a trial reaches the disk, the store of keys or the network of the machine.
+// background). Then the default files, secrets, web and processes are again what they were before
+// the desk, so that nothing of a trial reaches the disk, the store of keys, the network or the
+// programs of the machine.
 Desk::~Desk() {
     while (loop.turn(std::chrono::steady_clock::now() + std::chrono::milliseconds{50})) {
     }
@@ -406,6 +408,9 @@ Desk::~Desk() {
 
     if (web_before != nullptr) tal::defaults().set<twa::Web>(web_before);
     else tal::defaults().clear<twa::Web>();
+
+    if (processes_before != nullptr) tal::defaults().set<tal::Processes>(processes_before);
+    else tal::defaults().clear<tal::Processes>();
 }
 
 // Makes the folder `where`.
@@ -625,6 +630,32 @@ std::string mp3(const std::vector<std::pair<std::string, std::string>>& frames) 
     for (const auto& [id, text] : frames) body += id + synchsafe(text.size() + 1) + std::string(2, '\0') + '\x03' + text;
 
     return std::string{"ID3\x04\x00\x00", 6} + synchsafe(body.size()) + body + std::string(64, 'm');
+}
+
+// An MP3 of the tag of `frames` (`mp3`) lasting `length`: its sound two frames of MPEG-1 layer III
+// at 128 kb/s and 44.1 kHz, the first a Xing header that counts the frames of the whole length
+// (1152 samples each), the second one that follows it, as a reader wants.
+std::string mp3(const std::vector<std::pair<std::string, std::string>>& frames, std::chrono::milliseconds length) {
+    constexpr std::size_t frame = 417;
+    const std::string tagged = mp3(frames);
+    const std::string tag = tagged.substr(0, tagged.size() - 64);
+    const auto counted = static_cast<std::uint32_t>((length.count() * 44100 + 1152 * 500) / (1152 * 1000));
+    const auto big = [](std::uint32_t value) {
+        std::string made(4, '\0');
+
+        for (std::size_t at = 0; at < 4; ++at) made[3 - at] = static_cast<char>((value >> (8 * at)) & 0xFF);
+
+        return made;
+    };
+    std::string first = std::string{"\xFF\xFB\x90\x00", 4} + std::string(32, '\0') + "Xing" + big(3) + big(counted) + big(static_cast<std::uint32_t>(counted * frame));
+
+    first.resize(frame, '\0');
+
+    std::string second = std::string{"\xFF\xFB\x90\x00", 4};
+
+    second.resize(frame, '\0');
+
+    return tag + first + second;
 }
 
 // Where the cell at the top left of `one`, laid out, stands on the screen: its place within each

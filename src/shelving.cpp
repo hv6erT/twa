@@ -405,12 +405,26 @@ tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal:
 // The album in `folder` of `tracks`, under the root `root` of `files` (`now` the year), as the
 // layout of the servers wants it: its artist, title and year the commonest of its tracks' (Various
 // Artists when no artist holds three in five of them; else what the name of its folder says:
-// "Artist - Album (Year)", or "Album (Year)" in the folder of its artist), every file of it with
+// "Artist - Album (Year)", or "Album (Year)" in the folder of its artist within the library),
+// every file of it with
 // its place under that one artist (the tracks named by their numbers and titles, in folders of
 // discs when it has many; the rest of the folder beside them). In place when nothing moves; to be
 // decided when its tracks disagree on the album or two of its files would come to one name (any
-// case); unknown without an album.
+// case); unknown without an album. The rest of the folder is read from `files`
+// (`album_named`).
 tal::Task<Recognized> album_recognized(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Track> tracks, int now) {
+    std::vector<tal::fs::Entry> rest;
+
+    try {
+        rest = co_await files->list(folder);
+    } catch (const tal::Trouble&) {
+    }
+
+    co_return album_named(root, folder, std::move(tracks), rest, now);
+}
+
+// The album in `folder` of `tracks` as `album_recognized` tells it, `rest` what the folder holds.
+Recognized album_named(const tal::Path& root, const tal::Path& folder, std::vector<Track> tracks, const std::vector<tal::fs::Entry>& rest, int now) {
     std::vector<std::string> artists;
     std::vector<std::string> albums;
     std::vector<std::string> years;
@@ -441,7 +455,7 @@ tal::Task<Recognized> album_recognized(tal::Port<tal::fs::Files> files, tal::Pat
         } else {
             album = title;
 
-            if (artist.empty() && !folder.parent().same(root)) artist = std::string{folder.parent().name()};
+            if (artist.empty() && folder.within(root) && !folder.parent().same(root)) artist = std::string{folder.parent().name()};
         }
 
         if (!year) year = name.year;
@@ -449,7 +463,7 @@ tal::Task<Recognized> album_recognized(tal::Port<tal::fs::Files> files, tal::Pat
         agreeing = tracks.size();
     }
 
-    if (album.empty()) co_return Recognized{Standing::unknown};
+    if (album.empty()) return Recognized{Standing::unknown};
 
     Recognized made;
     const std::string target = album_folder(artist, album, year);
@@ -476,13 +490,6 @@ tal::Task<Recognized> album_recognized(tal::Port<tal::fs::Files> files, tal::Pat
         made.inside.emplace_back(from, to);
     }
 
-    std::vector<tal::fs::Entry> rest;
-
-    try {
-        rest = co_await files->list(folder);
-    } catch (const tal::Trouble&) {
-    }
-
     for (const tal::fs::Entry& one : rest) {
         if (sound(one.where.name()) || (folder_like(one) && disc_named(one.where.name()))) continue;
 
@@ -502,7 +509,7 @@ tal::Task<Recognized> album_recognized(tal::Port<tal::fs::Files> files, tal::Pat
     else if (clashing || agreeing * 10 < tracks.size() * 6) made.standing = Standing::deciding;
     else made.standing = Standing::moving;
 
-    co_return made;
+    return made;
 }
 
 // The recognition of the entries of folders of the library at `root` of `files`, which holds as

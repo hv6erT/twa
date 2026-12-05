@@ -80,6 +80,10 @@ public:
 
     void choose(bool next);
 
+    void refused(std::string why);
+
+    [[nodiscard]] const tal::Label& said() const { return *empty_; }
+
     void focused();
 
 protected:
@@ -126,6 +130,7 @@ private:
     std::shared_ptr<tal::Action> cancel_;
     std::shared_ptr<tal::Action> again_;
     std::shared_ptr<tal::Action> leave_;
+    std::shared_ptr<tal::Action> back_;
     std::vector<std::shared_ptr<tal::Node>> retired_;
     tal::Hook standing_;
     tal::Hooks heard_;

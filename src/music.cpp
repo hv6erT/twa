@@ -75,7 +75,7 @@ Track track_of(const tal::Path& where, const tal::meta::Description& told, int n
 
     made.where = where;
 
-    if (told.properties.duration) made.length = std::chrono::duration_cast<std::chrono::seconds>(*told.properties.duration);
+    if (told.properties.duration) made.length = *told.properties.duration;
 
     const auto first = [](std::string& into, const std::string& value) {
         if (into.empty() && !value.empty()) into = value;

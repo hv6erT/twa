@@ -29,6 +29,15 @@ using tal::json::Value;
 constexpr std::size_t kept_found = 5;
 constexpr std::size_t detailed_found = 3;
 
+// Of an album: the releases it is named by looked up at most, the titles of its tracks searched
+// by at most, and the recordings that search finds.
+constexpr std::size_t named_found = 6;
+constexpr std::size_t searched_titles = 4;
+constexpr std::size_t sought_recordings = 25;
+
+// The error AcoustID gives for a key of an application it does not know.
+constexpr std::int64_t invalid_key = 4;
+
 // The last of TMDB's kinds of a release that count as the film coming out: 1 a premiere, 2 a few
 // cinemas, 3 the cinemas; 4 and on (the web, discs, television) do not.
 constexpr std::int64_t release_in_cinemas = 3;
@@ -286,6 +295,12 @@ tal::Task<std::vector<Poster>> Source::backdrops(Form, Identity) {
 tal::Task<std::vector<Poster>> Source::covers(Identity) {
     throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no covers"};
     co_return std::vector<Poster>{};
+}
+
+// The recordings the source hears in `print`: unsupported by a source that does not listen.
+tal::Task<std::vector<Heard>> Source::heard(Fingerprint) {
+    throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": does not listen"};
+    co_return std::vector<Heard>{};
 }
 
 // TMDB through `web`, with the key the system keeps in `secrets`: up to 40 requests a second, four
@@ -897,44 +912,122 @@ tal::Task<std::vector<Candidate>> MusicBrainzSource::sought(Query) {
     co_return std::vector<Candidate>{};
 }
 
-// The search of MusicBrainz for the album `asked`, in its Lucene syntax: the title as a phrase, and
-// the artist as one where there is an artist that is not Various Artists; quotes and backslashes
+// `text` as a phrase of the Lucene syntax of MusicBrainz: in quotes, quotes and backslashes
 // escaped.
+namespace {
+
+std::string phrased(const std::string& text) {
+    std::string made = "\"";
+
+    for (const char one : text) {
+        if (one == '"' || one == '\\') made += '\\';
+
+        made += one;
+    }
+
+    return made + "\"";
+}
+
+}
+
+// The search of MusicBrainz for the album `asked`, in its Lucene syntax: the title as a phrase,
+// or without one the titles of its first tracks, each a phrase of a recording; and the artist as
+// one where there is an artist that is not Various Artists. Empty with nothing to search by.
 std::string MusicBrainzSource::searched(const AlbumAsked& asked) {
-    const auto phrase = [](const std::string& text) {
-        std::string made = "\"";
+    std::string made;
 
-        for (const char one : text) {
-            if (one == '"' || one == '\\') made += '\\';
+    if (!asked.album.empty()) {
+        made = "release:" + phrased(asked.album);
+    } else {
+        for (std::size_t at = 0; at < asked.titles.size() && at < searched_titles; ++at) {
+            if (asked.titles[at].empty()) continue;
 
-            made += one;
+            made += (made.empty() ? "(" : " OR ") + std::string{"recording:"} + phrased(asked.titles[at]);
         }
 
-        return made + "\"";
-    };
-    std::string made = "release:" + phrase(asked.album);
+        if (!made.empty()) made += ")";
+    }
 
-    if (!asked.artist.empty() && asked.artist != various_artists) made += " AND artist:" + phrase(asked.artist);
+    if (!made.empty() && !asked.artist.empty() && asked.artist != various_artists) made += " AND artist:" + phrased(asked.artist);
 
     return made;
 }
 
-// The releases MusicBrainz finds for the album `asked` (`searched`), the first few of them looked
-// up for their tracks (`released`), in the order of its score; one that cannot be looked up is
-// passed.
+// The releases MusicBrainz has for the album `asked`, each looked up for its tracks
+// (`released`): first those it is named by (the numbers in its tags, what AcoustID heard), then
+// those of its table of contents (`disc`, none where MusicBrainz does not know it), then the first
+// few its search finds (`searched`) — of releases by their title in the order of the score, of
+// recordings by their titles the releases most of them are on. Each once; one that cannot be
+// looked up is passed, unless MusicBrainz refuses; a search that fails with releases named
+// passed too, unless none of them could be looked up.
 tal::Task<std::vector<AlbumRelease>> MusicBrainzSource::releases(AlbumAsked asked) {
-    const std::string address = "https://musicbrainz.org/ws/2/release/?fmt=json&limit=" + std::to_string(kept_found) + "&query=" + query_encoded(searched(asked));
-    const Value found = co_await answered(*web_, pace_, request_to(address));
-    const Value* list = array_at(found, "releases");
+    std::vector<std::string> ids;
+    const auto add = [&ids](const std::string& id) {
+        if (!id.empty() && std::find(ids.begin(), ids.end(), id) == ids.end()) ids.push_back(id);
+    };
+
+    for (std::size_t at = 0; at < asked.releases.size() && at < named_found; ++at) add(asked.releases[at]);
+
+    if (!asked.disc.empty()) {
+        try {
+            const Value found = co_await answered(*web_, pace_, request_to("https://musicbrainz.org/ws/2/discid/" + query_encoded(asked.disc) + "?fmt=json"));
+            const Value* list = array_at(found, "releases");
+
+            for (std::size_t at = 0; list != nullptr && at < list->size() && at < named_found; ++at) add(text_at(list->at(at), "id"));
+        } catch (const tal::Trouble& why) {
+            if (why.kind() != tal::Kind::broken || why.code() != 404) throw;
+        }
+    }
+
+    const std::string query = searched(asked);
+    std::optional<tal::Trouble> failed;
+
+    try {
+        if (!query.empty() && !asked.album.empty()) {
+            const Value found = co_await answered(*web_, pace_, request_to("https://musicbrainz.org/ws/2/release/?fmt=json&limit=" + std::to_string(kept_found) + "&query=" + query_encoded(query)));
+            const Value* list = array_at(found, "releases");
+
+            for (std::size_t at = 0, taken = 0; list != nullptr && at < list->size() && taken < detailed_found; ++at) {
+                const std::string id = text_at(list->at(at), "id");
+
+                if (id.empty()) continue;
+
+                add(id);
+                ++taken;
+            }
+        } else if (!query.empty()) {
+            const Value found = co_await answered(*web_, pace_, request_to("https://musicbrainz.org/ws/2/recording/?fmt=json&limit=" + std::to_string(sought_recordings) + "&query=" + query_encoded(query)));
+            const Value* list = array_at(found, "recordings");
+            std::vector<std::pair<std::string, std::size_t>> counted;
+
+            for (std::size_t at = 0; list != nullptr && at < list->size(); ++at) {
+                const Value* on = array_at(list->at(at), "releases");
+
+                for (std::size_t one = 0; on != nullptr && one < on->size(); ++one) {
+                    const std::string id = text_at(on->at(one), "id");
+
+                    if (id.empty()) continue;
+
+                    const auto held = std::find_if(counted.begin(), counted.end(), [&id](const auto& each) { return each.first == id; });
+
+                    if (held == counted.end()) counted.emplace_back(id, 1);
+                    else ++held->second;
+                }
+            }
+
+            std::stable_sort(counted.begin(), counted.end(), [](const auto& one, const auto& other) { return one.second > other.second; });
+
+            for (std::size_t at = 0; at < counted.size() && at < detailed_found; ++at) add(counted[at].first);
+        }
+    } catch (const tal::Trouble& why) {
+        if (why.kind() == tal::Kind::refused || ids.empty()) throw;
+
+        failed = why;
+    }
+
     std::vector<AlbumRelease> made;
 
-    if (list == nullptr) co_return made;
-
-    for (std::size_t at = 0; at < list->size() && made.size() < detailed_found; ++at) {
-        const std::string id = text_at(list->at(at), "id");
-
-        if (id.empty()) continue;
-
+    for (const std::string& id : ids) {
         std::optional<AlbumRelease> one;
 
         try {
@@ -945,6 +1038,8 @@ tal::Task<std::vector<AlbumRelease>> MusicBrainzSource::releases(AlbumAsked aske
 
         if (one) made.push_back(std::move(*one));
     }
+
+    if (made.empty() && failed) throw *failed;
 
     co_return made;
 }
@@ -981,6 +1076,9 @@ tal::Task<std::optional<AlbumRelease>> MusicBrainzSource::released(std::string i
     made.date = text_at(got, "date");
     made.year = year_of_date(made.date);
     made.country = text_at(got, "country");
+    made.disambiguation = text_at(got, "disambiguation");
+    made.status = text_at(got, "status");
+    made.barcode = text_at(got, "barcode");
 
     if (const Value* labels = array_at(got, "label-info"); labels != nullptr && labels->size() > 0) {
         made.catalog = text_at(labels->at(0), "catalog-number");
@@ -993,6 +1091,7 @@ tal::Task<std::optional<AlbumRelease>> MusicBrainzSource::released(std::string i
 
     if (const Value* group = got.find("release-group"); group != nullptr && group->kind() == Kind::object) {
         made.group_id = text_at(*group, "id");
+        made.group_title = text_at(*group, "title");
         made.first_year = year_of_date(text_at(*group, "first-release-date"));
     }
 
@@ -1017,7 +1116,7 @@ tal::Task<std::optional<AlbumRelease>> MusicBrainzSource::released(std::string i
             released.title = text_at(one, "title");
             released.artist = credited(one);
 
-            if (const std::optional<std::int64_t> length = number_at(one, "length"); length && *length > 0) released.length = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::milliseconds{*length} + std::chrono::milliseconds{500});
+            if (const std::optional<std::int64_t> length = number_at(one, "length"); length && *length > 0) released.length = std::chrono::milliseconds{*length};
 
             if (recording != nullptr && recording->kind() == Kind::object) {
                 released.recording_id = text_at(*recording, "id");
@@ -1086,6 +1185,97 @@ tal::Task<std::vector<Poster>> CoverArtSource::covers(Identity known) {
 
         if (!cover.large.empty()) made.push_back(std::move(cover));
     }
+
+    co_return made;
+}
+
+// AcoustID through `web`, with the key of the application the system keeps in `secrets`: three
+// requests a second, as it asks of every program, one at a time.
+AcoustidSource::AcoustidSource(tal::Port<Web> web, tal::Port<tal::Secrets> secrets) : web_(std::move(web)), secrets_(std::move(secrets)), pace_(1, 3, std::chrono::milliseconds{1000}) {}
+
+// AcoustID knows no films: unsupported.
+tal::Task<std::vector<Candidate>> AcoustidSource::sought(Query) {
+    throw tal::Trouble{tal::Kind::unsupported, "acoustid: no films"};
+    co_return std::vector<Candidate>{};
+}
+
+// The lookup of `print` with the key `key`, sent in the body (a fingerprint is too long for an
+// address, and the key stays out of every log of addresses): the recordings and the releases they
+// are on.
+tal::net::Request AcoustidSource::lookup(std::string_view key, const Fingerprint& print) {
+    tal::net::Request made = request_to("https://api.acoustid.org/v2/lookup", "POST");
+    const auto seconds = std::max<std::int64_t>(1, (print.length.count() + 500) / 1000);
+
+    made.headers.push_back(tal::net::Header{"Content-Type", "application/x-www-form-urlencoded"});
+    made.body = tal::bytes("client=" + query_encoded(key) + "&meta=recordings%20releaseids&duration=" + std::to_string(seconds) + "&fingerprint=" + query_encoded(print.fingerprint));
+
+    return made;
+}
+
+// The request that checks `key` with AcoustID before it is kept: a lookup of a fingerprint of
+// nothing, which AcoustID refuses for what it is unless the key is no key of it (`accepted`).
+tal::net::Request AcoustidSource::checking(std::string_view key) { return lookup(key, Fingerprint{std::chrono::milliseconds{1000}, "AQAAAA"}); }
+
+// What `answer` to `checking` says of the key: kept for an answer, and for one that refuses only
+// the fingerprint; refused when AcoustID says the key is none of its own (its error 4); none when
+// AcoustID could not be heard (another status, or an answer that is no JSON).
+std::optional<bool> AcoustidSource::accepted(const tal::net::Response& answer) {
+    if (answer.status == 200) return true;
+
+    if (answer.status != 400) return std::nullopt;
+
+    try {
+        const Value said = tal::json::parsed(tal::text::of(answer.body));
+        const Value* error = said.kind() == Kind::object ? said.find("error") : nullptr;
+        const std::optional<std::int64_t> code = error != nullptr ? number_at(*error, "code") : std::nullopt;
+
+        if (code) return *code != invalid_key;
+    } catch (const tal::Trouble&) {
+    }
+
+    return std::nullopt;
+}
+
+// The recordings AcoustID hears in `print`, each with its score and the releases it is on, best
+// first. Without a key it is refused, as AcoustID answers nothing without one, and so when it
+// refuses the key (400). The key is wiped from memory once it was used.
+tal::Task<std::vector<Heard>> AcoustidSource::heard(Fingerprint print) {
+    std::optional<std::string> key = co_await secrets_->read(std::string{acoustid_secret});
+
+    if (!key || key->empty()) throw tal::Trouble{tal::Kind::refused, "acoustid: no key"};
+
+    const Wiping forgotten{*key};
+    Value found;
+
+    try {
+        found = co_await answered(*web_, pace_, lookup(*key, print));
+    } catch (const tal::Trouble& why) {
+        if (why.kind() == tal::Kind::broken && why.code() == 400) throw tal::Trouble{tal::Kind::refused, "acoustid: 400", "api.acoustid.org", 400};
+
+        throw;
+    }
+
+    std::vector<Heard> made;
+    const Value* results = array_at(found, "results");
+
+    for (std::size_t at = 0; results != nullptr && at < results->size(); ++at) {
+        const Value& result = results->at(at);
+        const Value* score = result.kind() == Kind::object ? result.find("score") : nullptr;
+        const double scored = score == nullptr ? 0.0 : score->kind() == Kind::number ? score->number() : score->kind() == Kind::integer ? static_cast<double>(score->integer()) : 0.0;
+        const Value* recordings = array_at(result, "recordings");
+
+        for (std::size_t one = 0; recordings != nullptr && one < recordings->size(); ++one) {
+            Heard heard{text_at(recordings->at(one), "id"), scored, {}};
+            const Value* releases = array_at(recordings->at(one), "releases");
+
+            for (std::size_t on = 0; releases != nullptr && on < releases->size(); ++on)
+                if (std::string id = text_at(releases->at(on), "id"); !id.empty()) heard.releases.push_back(std::move(id));
+
+            if (!heard.recording.empty()) made.push_back(std::move(heard));
+        }
+    }
+
+    std::stable_sort(made.begin(), made.end(), [](const Heard& one, const Heard& other) { return one.score > other.score; });
 
     co_return made;
 }

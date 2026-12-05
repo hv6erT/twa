@@ -9,6 +9,8 @@
 #include "tal/trouble.hpp"
 
 #include "albums.hpp"
+#include "discid.hpp"
+#include "hearing.hpp"
 #include "evidence.hpp"
 #include "info.hpp"
 #include "item.hpp"
@@ -29,6 +31,12 @@ namespace {
 
 // Whether `one` is a folder or a link to one.
 bool folder_like(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder); }
+
+// The most albums offered an item, each picked by a digit.
+constexpr std::size_t most_albums = 9;
+
+// The most of a log or a cue sheet read for the table of contents of its disc.
+constexpr std::uint64_t most_read_of_disc = std::uint64_t{1} << 20;
 
 // Whether the library holding `holding` recognizes `one`: a folder, or a film (of music, a sound).
 bool recognizable_in(const tal::fs::Entry& one, Holding holding) { return folder_like(one) || (holding == Holding::music ? sound(one.where.name()) : video(one.where.name())); }
@@ -223,8 +231,9 @@ Bound Intake::bound(std::size_t item) const {
     return one.clash ? Bound::clash : Bound::coming;
 }
 
-// Whether the entries are still recognized (under review, still found), or still weighed one by one.
-bool Intake::recognizing() const { return surveying_ || examining_ > 0 || (recognition_ != nullptr && (recognition_->running() || recognition_->asking())); }
+// Whether the entries are still recognized (under review, still found), or still weighed one by one,
+// or the sources still asked of albums.
+bool Intake::recognizing() const { return surveying_ || examining_ > 0 || inquiring_ > 0 || (recognition_ != nullptr && (recognition_->running() || recognition_->asking())); }
 
 // How many items go in (an item kept out is never chosen).
 std::size_t Intake::chosen() const {
@@ -340,6 +349,7 @@ void Intake::toggle(std::size_t item) {
 
     one.chosen = !one.chosen;
     one.touched = true;
+    one.toggled = true;
 
     if (one.chosen && one.clash && one.clash->settling == Settling::skip) {
         one.clash->settling = one.clash->comparison.proposed == Settling::skip ? Settling::both : one.clash->comparison.proposed;
@@ -367,9 +377,25 @@ void Intake::settle(std::size_t item, Settling how) {
 
 // The candidate at `place` of those offered the item `item` (`offered`), picked by hand: the item
 // named by it (`settled`) goes in, and is compared anew with what is there; nothing for a place
-// there is not, or a candidate that leaves it unnamed.
+// there is not, or a candidate that leaves it unnamed. Of music the album at `place`
+// (`album_offered`), its best edition that can name the tracks (`album_chosen`).
 void Intake::pick(std::size_t item, std::size_t place) {
     if (running_ || item >= items_.size() || items_[item].kept != Kept::none) return;
+
+    if (library_.holding == Holding::music) {
+        const std::vector<std::size_t> groups = album_offered(item);
+
+        if (place >= groups.size()) return;
+
+        for (const std::size_t edition : items_[item].album->judged.groups[groups[place]].editions)
+            if (album_chosen(item, edition)) {
+                changed();
+
+                return;
+            }
+
+        return;
+    }
 
     const std::vector<std::size_t> order = offered(item);
 
@@ -406,6 +432,10 @@ bool Intake::name(std::size_t item, const std::string& given, bool by_hand) {
     one.manual = by_hand;
     one.chosen = one.known.standing == Standing::moving;
     one.touched = true;
+    one.toggled = false;
+
+    if (one.album) one.album->release.reset();
+
     one.clash.reset();
     examine(item);
     changed();
@@ -425,9 +455,135 @@ void Intake::identify(std::size_t item, Recognized made) {
     one.manual = false;
     one.chosen = one.known.standing == Standing::moving;
     one.touched = true;
+    one.toggled = false;
     one.clash.reset();
     examine(item);
     changed();
+}
+
+// The albums offered the item `item` of music, the most certain first, at most nine, each picked
+// by its place (`pick`); none before the sources answered or when they gave none.
+std::vector<std::size_t> Intake::album_offered(std::size_t item) const {
+    const Item& one = items_.at(item);
+    std::vector<std::size_t> made;
+
+    if (!one.album || !one.album->done) return made;
+
+    for (std::size_t at = 0; at < one.album->judged.groups.size() && at < most_albums; ++at) made.push_back(at);
+
+    return made;
+}
+
+// Tab: the next edition of the album chosen for the item `item` that can name its tracks
+// (`album_chosen`), after the last one back to the first; nothing without an album chosen.
+void Intake::edition(std::size_t item) {
+    if (running_ || item >= items_.size() || items_[item].kept != Kept::none || !items_[item].album || !items_[item].album->release) return;
+
+    const AlbumInquired& album = *items_[item].album;
+    const std::size_t now = *album.release;
+
+    for (const AlbumGroup& group : album.judged.groups) {
+        const auto at = std::find(group.editions.begin(), group.editions.end(), now);
+
+        if (at == group.editions.end()) continue;
+
+        const std::vector<std::size_t> editions = group.editions;
+        const auto start = static_cast<std::size_t>(at - group.editions.begin());
+
+        for (std::size_t step = 1; step < editions.size(); ++step)
+            if (album_chosen(item, editions[(start + step) % editions.size()])) {
+                changed();
+
+                return;
+            }
+
+        return;
+    }
+}
+
+// The release `release` chosen in the window of the search for the item `item` of music: weighed
+// with the others the sources gave it (so its evidence shows), and it names the album and its
+// tracks (`album_chosen`). Before the sources answered it waits for them. Empty when it was taken;
+// else why it cannot be: it has no tracks to pair, or the item has none.
+std::string Intake::release_chosen(std::size_t item, AlbumRelease release) {
+    if (running_ || item >= items_.size() || items_[item].kept != Kept::none) return {};
+
+    if (release.tracks.empty()) return said::intake::release_trackless();
+
+    Item& one = items_[item];
+
+    if (!one.album || !one.album->done) {
+        if (!one.album) {
+            one.album.emplace();
+            ++inquiring_;
+            works_.run(album_inquired(item));
+        }
+
+        one.album->wanted = std::move(release);
+        one.touched = true;
+        changed();
+
+        return {};
+    }
+
+    AlbumInquired& album = *one.album;
+    const auto found = std::find_if(album.releases.begin(), album.releases.end(), [&release](const AlbumRelease& other) { return other.id == release.id && other.source == release.source; });
+    const auto at = static_cast<std::size_t>(found - album.releases.begin());
+
+    if (found == album.releases.end()) {
+        album.releases.push_back(std::move(release));
+        album.judged = albums_judged(album.clues, album.releases);
+    }
+
+    if (!album_chosen(item, at)) return said::intake::release_unpaired();
+
+    changed();
+
+    return {};
+}
+
+// The inquiry of the sources of music of the window, made once.
+std::shared_ptr<Inquiry> Intake::music_inquiry() {
+    if (music_inquiry_ == nullptr) music_inquiry_ = std::make_shared<Inquiry>(files_, root_, music_);
+
+    return music_inquiry_;
+}
+
+// The release `release` of those of the item `item` names it: its tracks retagged by the release
+// (`retagged`: the album, its artist, the year its group first came out, each track's title and
+// number) and placed as the layout wants them (`album_named`), the folder with them. It goes in
+// when it moves, compared anew with what is there; or, in its place, when the release gives it
+// something to add (`examined`). False, nothing changed, for a release without tracks or an item
+// without them.
+bool Intake::album_chosen(std::size_t item, std::size_t release) {
+    Item& one = items_[item];
+
+    if (!one.album || release >= one.album->releases.size()) return false;
+
+    AlbumInquired& album = *one.album;
+    const AlbumRelease& chosen = album.releases[release];
+
+    if (chosen.tracks.empty() || album.clues.tracks.empty()) return false;
+
+    Recognized made = album_named(root_, one.entry.where, retagged(album.clues.tracks, chosen), album.rest, this_year(clock_));
+
+    if (made.standing == Standing::unknown) return false;
+
+    made.known = {Identity{"musicbrainz", chosen.id}};
+
+    if (!chosen.group_id.empty()) made.known.push_back(Identity{"musicbrainz-group", chosen.group_id});
+
+    album.release = release;
+    one.known = std::move(made);
+    one.picked.reset();
+    one.manual = false;
+    one.chosen = one.known.standing == Standing::moving;
+    one.touched = true;
+    one.toggled = false;
+    one.clash.reset();
+    examine(item);
+
+    return true;
 }
 
 // The item after `after` still to be decided and not yet named by hand, by a digit or by a search
@@ -505,9 +661,171 @@ void Intake::arrived() {
         }
 
         examine(at);
+
+        if (library_.holding == Holding::music && !music_.empty() && one.foldered && !one.album && one.found.albums == 0 && (!reviewing_ || one.undecided)) {
+            one.album.emplace();
+            ++inquiring_;
+            works_.run(album_inquired(at));
+        }
     }
 
     changed();
+}
+
+// The sources asked of the album of the item `item` (`AlbumInquired`), in the background: its
+// tracks read with the rest of its folder (its artist a clue only when its tags credit one); the disc ID of its log or cue sheet (`disc_read`) and
+// the releases MusicBrainz names for it; without numbers of MusicBrainz in its tags, what AcoustID
+// hears of a few of its tracks when it is on and fpcalc is beside the program (`listened`); then
+// the releases of its artist and title (else of the titles of its tracks; neither when its tags
+// name its releases), those named by its tags, its disc and AcoustID among them, weighed
+// (`albums_judged`). One the person chose a release for
+// meanwhile takes it (`release_chosen`); else one nobody touched takes the best album, when it is
+// certain or, the disk unsure of it, close (`album_chosen`); one named by its folder alone (no
+// album in its tags) the sources answered for, not certain, is to be decided and goes in only as
+// chosen. One left as it was is weighed anew (`examine`), for what it is furnished with. The
+// trouble of a source is kept to say.
+tal::Task<void> Intake::album_inquired(std::size_t item) {
+    const Item before = items_[item];
+    const int now = this_year(clock_);
+    const std::shared_ptr<Inquiry> inquiry = music_inquiry();
+    AlbumInquired made;
+
+    try {
+        made.clues.tracks = co_await album_tracks(files_, before.entry.where, now);
+        made.rest = co_await files_->list(before.entry.where);
+    } catch (const tal::Trouble& why) {
+        made.why = why.what();
+    }
+
+    AlbumClues& clues = made.clues;
+    AlbumAsked asked;
+
+    clues.artist = std::any_of(clues.tracks.begin(), clues.tracks.end(), [](const Track& one) { return !one.credited().empty(); }) ? before.found.artist : std::string{};
+    clues.album = before.found.name.title;
+    clues.year = before.found.name.year;
+    clues.marks = edition_marks(std::string{before.entry.where.name()} + " " + before.found.name.title);
+
+    for (const Track& one : clues.tracks) {
+        clues.discs = std::max({clues.discs, one.discs.value_or(0), one.disc.value_or(0)});
+
+        if (!one.title.empty()) asked.titles.push_back(one.title);
+
+        if (!one.release_id.empty() && std::find(asked.releases.begin(), asked.releases.end(), one.release_id) == asked.releases.end()) asked.releases.push_back(one.release_id);
+    }
+
+    asked.artist = clues.artist == various_artists ? std::string{} : clues.artist;
+
+    if (asked.releases.empty()) {
+        asked.album = clues.album;
+    } else {
+        asked.titles.clear();
+    }
+
+    if (!clues.tracks.empty() && clues.discs <= 1) {
+        made.disc = co_await disc_read(made.rest, clues.tracks.size() == 1 ? clues.tracks.front().length : std::nullopt);
+
+        if (!made.disc.empty()) {
+            try {
+                for (const AlbumRelease& one : co_await inquiry->releases(AlbumAsked{{}, {}, {}, made.disc, {}})) {
+                    clues.read.insert(one.id);
+
+                    if (std::find(asked.releases.begin(), asked.releases.end(), one.id) == asked.releases.end()) asked.releases.push_back(one.id);
+                }
+            } catch (const tal::Trouble& why) {
+                made.why = why.what();
+            }
+        }
+    }
+
+    const auto hearing = std::find_if(music_.begin(), music_.end(), [](const std::shared_ptr<Source>& one) { return one->id() == "acoustid"; });
+
+    if (!clues.tracks.empty() && asked.releases.empty() && hearing != music_.end() && co_await fpcalc_present()) {
+        const Listened heard = co_await listened(clues.tracks, **hearing, fpcalc_path());
+
+        clues.heard = heard.heard;
+        clues.printed = heard.printed;
+
+        if (heard.printed == 0 && !heard.why.empty() && !heard.keyless) made.why = heard.why;
+
+        for (const std::string& id : heard.releases)
+            if (std::find(asked.releases.begin(), asked.releases.end(), id) == asked.releases.end()) asked.releases.push_back(id);
+    }
+
+    if (!clues.tracks.empty() && (!asked.album.empty() || !asked.titles.empty() || !asked.releases.empty())) {
+        try {
+            made.releases = co_await inquiry->releases(asked);
+        } catch (const tal::Trouble& why) {
+            made.why = why.what();
+        }
+
+        try {
+            co_await inquiry->kept();
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    made.judged = albums_judged(clues, made.releases);
+    made.done = true;
+
+    if (item >= items_.size() || items_[item].name != before.name || !items_[item].album) {
+        --inquiring_;
+        changed();
+
+        co_return;
+    }
+
+    Item& one = items_[item];
+    std::optional<AlbumRelease> wanted = std::move(one.album->wanted);
+
+    made.wanted.reset();
+    one.album = std::move(made);
+
+    bool named = false;
+    const bool untagged = std::none_of(one.album->clues.tracks.begin(), one.album->clues.tracks.end(), [](const Track& track) { return !track.album.empty(); });
+    const Verdict verdict = one.album->releases.empty() ? Verdict::none : one.album->judged.verdict;
+
+    if (wanted) {
+        named = release_chosen(item, std::move(*wanted)).empty() && one.album->release.has_value();
+    } else if (!one.touched && one.kept == Kept::none) {
+        if (untagged && !one.album->clues.tracks.empty() && verdict != Verdict::certain && one.album->why.empty()) {
+            one.undecided = true;
+            one.chosen = false;
+        }
+
+        if (verdict == Verdict::certain || (verdict == Verdict::close && one.undecided)) named = album_chosen(item, one.album->judged.best);
+    }
+
+    if (!named && one.kept == Kept::none) examine(item);
+
+    --inquiring_;
+    changed();
+}
+
+// The disc ID of the album whose folder holds `rest`: of the first log of a rip with a table of
+// contents (EAC, XLD), else of a cue sheet of its one image, `length` long (`toc_of_cue`); empty
+// without either. A file that cannot be read is passed.
+tal::Task<std::string> Intake::disc_read(std::vector<tal::fs::Entry> rest, std::optional<std::chrono::milliseconds> length) {
+    for (const bool logs : {true, false}) {
+        for (const tal::fs::Entry& one : rest) {
+            const std::string extension = tal::text::lowered(one.where.extension());
+
+            if (folder_like(one) || extension != (logs ? ".log" : ".cue")) continue;
+
+            std::string text;
+
+            try {
+                text = text_decoded(co_await files_->read(one.where, tal::fs::Range{0, most_read_of_disc}));
+            } catch (const tal::Trouble&) {
+                continue;
+            }
+
+            const std::optional<Toc> toc = logs ? toc_of_log(text) : toc_of_cue(text, length);
+
+            if (toc) co_return disc_id(*toc);
+        }
+    }
+
+    co_return std::string{};
 }
 
 // Weighs the item `item` anew in the background: an entry the library does not recognize by the
@@ -685,6 +1003,12 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
         co_await furnished(item, turn);
 
         if (reviewing_ && current(item, turn)) flawed(item);
+
+        if (current(item, turn)) {
+            Item& named = items_[item];
+
+            if (named.touched && !named.toggled && named.kept == Kept::none && named.known.standing == Standing::placed && !named.clash) named.chosen = !named.adds.empty();
+        }
     }
 
     --examining_;
@@ -789,7 +1113,8 @@ tal::Task<void> Intake::furnished(std::size_t item, std::uint64_t turn) {
 
     const bool left = before.clash && (before.clash->settling == Settling::skip || before.clash->settling == Settling::discard);
 
-    const bool going = before.known.standing == Standing::moving || (reviewing_ && before.known.standing == Standing::placed);
+    const bool chosen_release = before.album && before.album->release;
+    const bool going = before.known.standing == Standing::moving || ((reviewing_ || chosen_release) && before.known.standing == Standing::placed);
 
     if (before.kept == Kept::none && going && !before.known.target.empty() && !left) {
         if (library_.holding == Holding::films) co_await film_adds(before, made);
@@ -1169,7 +1494,8 @@ tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
 }
 
 // What an album `one` coming in is furnished with (`made`), from MusicBrainz and the Cover Art
-// Archive, its release known by the tags of its tracks, else the one the sources judge certain: its
+// Archive, its release the one chosen for it (`AlbumInquired`), else known by the tags of its
+// tracks, else the one the sources judge certain: its
 // cover (`Furnish::covers`), unless it brings its own or its folder has one; its description and
 // its artist's (`Furnish::music`), unless they are there. Nothing for the albums of an artist; `why`
 // says what could not be had, `lacking` what it lacks all the same. Under review, an album in its
@@ -1220,57 +1546,64 @@ tal::Task<void> Intake::album_adds(Item one, Furnished& made) {
 
     if (reviewing_ && made.lacking.empty() && !narrow_cover) co_return;
 
-    if (music_inquiry_ == nullptr) music_inquiry_ = std::make_shared<Inquiry>(files_, root_, music_);
-
-    const std::shared_ptr<Inquiry> inquiry = music_inquiry_;
-    std::vector<Track> tracks;
-
-    try {
-        tracks = one.foldered ? co_await album_tracks(files_, one.entry.where, this_year(clock_)) : std::vector<Track>{};
-    } catch (const tal::Trouble&) {
-    }
-
+    const std::shared_ptr<Inquiry> inquiry = music_inquiry();
     std::optional<AlbumRelease> release;
-    const std::string id = tracks.empty() ? std::string{} : tracks.front().release_id;
-    const std::string key = one.name + "\n" + one.known.target;
-    const auto held = released_.find(key);
-    const bool known_before = held != released_.end();
 
-    if (known_before) {
-        release = held->second.first;
-        made.why = held->second.second;
-    }
+    if (one.album && one.album->release) {
+        release = one.album->releases[*one.album->release];
+    } else if (one.album && one.album->done) {
+        made.why = one.album->why.empty() ? said::intake::album_unknown() : one.album->why;
+    } else if (one.album) {
+        co_return;
+    } else {
+        std::vector<Track> tracks;
 
-    if (!known_before && !id.empty() && std::all_of(tracks.begin(), tracks.end(), [&id](const Track& track) { return track.release_id == id; })) {
-        for (const std::shared_ptr<Source>& source : music_) {
-            if (source->id() != "musicbrainz") continue;
+        try {
+            tracks = one.foldered ? co_await album_tracks(files_, one.entry.where, this_year(clock_)) : std::vector<Track>{};
+        } catch (const tal::Trouble&) {
+        }
+
+        const std::string id = tracks.empty() ? std::string{} : tracks.front().release_id;
+        const std::string key = one.name + "\n" + one.known.target;
+        const auto held = released_.find(key);
+        const bool known_before = held != released_.end();
+
+        if (known_before) {
+            release = held->second.first;
+            made.why = held->second.second;
+        }
+
+        if (!known_before && !id.empty() && std::all_of(tracks.begin(), tracks.end(), [&id](const Track& track) { return track.release_id == id; })) {
+            for (const std::shared_ptr<Source>& source : music_) {
+                if (source->id() != "musicbrainz") continue;
+
+                try {
+                    release = co_await source->released(id);
+                } catch (const tal::Trouble& trouble) {
+                    made.why = trouble.what();
+                }
+            }
+        }
+
+        if (!known_before && !release) {
+            const std::string album = one.known.name.title;
+            const AlbumAsked about{one.known.artist, album};
+            std::vector<AlbumRelease> releases;
 
             try {
-                release = co_await source->released(id);
+                releases = co_await inquiry->releases(about);
             } catch (const tal::Trouble& trouble) {
                 made.why = trouble.what();
             }
-        }
-    }
 
-    if (!known_before && !release) {
-        const std::string album = one.known.name.title;
-        const AlbumAsked about{one.known.artist, album};
-        std::vector<AlbumRelease> releases;
+            const AlbumJudged judged = albums_judged(AlbumClues{one.known.artist, album, one.known.name.year, tracks}, releases);
 
-        try {
-            releases = co_await inquiry->releases(about);
-        } catch (const tal::Trouble& trouble) {
-            made.why = trouble.what();
+            if (!releases.empty() && judged.verdict == Verdict::certain) release = releases[judged.best];
+            else if (made.why.empty()) made.why = said::intake::album_unknown();
         }
 
-        const AlbumJudged judged = albums_judged(AlbumClues{one.known.artist, album, one.known.name.year, tracks}, releases);
-
-        if (!releases.empty() && judged.verdict == Verdict::certain) release = releases[judged.best];
-        else if (made.why.empty()) made.why = said::intake::album_unknown();
+        if (!known_before) released_[key] = {release, made.why};
     }
-
-    if (!known_before) released_[key] = {release, made.why};
 
     if (!release) co_return;
 

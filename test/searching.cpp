@@ -440,9 +440,10 @@ TRIAL("Searching: a series, its seasons and the episode of the file name") {
     OUGHT(layers.top() == nullptr || layers.top() != form.get());
 }
 
-// In a library of music Enter on an album to be decided opens the window that searches for an
+// In a library of music an album whose tracks disagree is to be decided, the release the sources
+// find close for it chosen and checked already. Enter on it opens the window that searches for an
 // album, by the artist and the album of its tags, asked of MusicBrainz at once; the release chosen
-// names the album "Artist - Album (Year)", not marked as named by hand.
+// names the album "Artist - Album (Year)" and its tracks, not marked as named by hand.
 TRIAL("Searching: an album of a library of music") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
@@ -463,7 +464,9 @@ TRIAL("Searching: an album of a library of music") {
 
     if (shown.intake == nullptr) return;
 
-    SAME(shown.item("Pół").known.standing, Standing::deciding);
+    OUGHT(shown.item("Pół").undecided);
+    SAME(shown.item("Pół").known.standing, Standing::moving);
+    OUGHT(shown.item("Pół").chosen);
 
     auto* form = shown.opened<twa::AlbumSearchForm>(desk, scene, "Pół");
 

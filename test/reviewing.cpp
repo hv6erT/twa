@@ -30,6 +30,7 @@
 #include "pictures.hpp"
 #include "said.hpp"
 #include "screen.hpp"
+#include "searching.hpp"
 
 // The review of a library (Alt+U): the window of what comes in over the whole library, only what
 // stands out of the rules in it, put right through the queue and taken back as one.
@@ -448,6 +449,88 @@ TRIAL("Reviewing: an album in its place, its cover too small, its descriptions m
     SAME(text_at(desk, "/Muzyka/Chopin/Nokturny (1996)/cover.jpg"), png_of(1200));
     OUGHT(text_at(desk, "/Muzyka/Chopin/Nokturny (1996)/album.nfo").find("<musicbrainzalbumid>r-1</musicbrainzalbumid>") != std::string::npos);
     OUGHT(text_at(desk, "/Muzyka/Chopin/artist.nfo").find("<name>Chopin</name>") != std::string::npos);
+}
+
+// An album in its place the sources are not sure of: furnished with nothing, not chosen. Its
+// release chosen in the window of the search: one without tracks is refused there, the window
+// saying why and staying; another of its albums names it in its place, and since that release
+// gives it a cover and a description, it is chosen.
+TRIAL("Reviewing: an album in its place chosen in the search, checked for what it adds") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+    const auto tagged = [](const std::string& title, const std::string& number, std::chrono::milliseconds length) {
+        return twa::trial::mp3({{"TPE2", "Kult"}, {"TALB", "Spokojnie"}, {"TIT2", title}, {"TRCK", number}, {"TDRC", "1988"}}, length);
+    };
+    const auto release = [](const std::string& id, const std::string& group, const std::string& tracks) {
+        return R"({"id": ")" + id + R"(", "title": "Spokojnie", "date": "1988", "artist-credit": [{"name": "Kult", "artist": {"id": "a-k"}}], "release-group": {"id": ")" + group +
+               R"(", "title": "Spokojnie", "first-release-date": "1988"}, "media": [{"position": 1, "format": "CD", "tracks": [)" + tracks + "]}]}";
+    };
+    const std::string both = R"({"position": 1, "title": "Arahja", "length": 200100, "recording": {"id": "x-1"}}, {"position": 2, "title": "Polska", "length": 179900, "recording": {"id": "x-2"}})";
+
+    desk.folder("/Muzyka");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    desk.folder("/Muzyka/Kult/Spokojnie (1988)");
+    desk.file("/Muzyka/Kult/Spokojnie (1988)/01 - Arahja.mp3", tagged("Arahja", "1", 200000ms));
+    desk.file("/Muzyka/Kult/Spokojnie (1988)/02 - Polska.mp3", tagged("Polska", "2", 180000ms));
+    desk.web->script = {{"/ws/2/release/?", 200, R"({"releases": [{"id": "r-a"}, {"id": "r-b"}, {"id": "r-c"}]})"},
+                        {"/ws/2/release/r-a?", 200, release("r-a", "g-a", both)},
+                        {"/ws/2/release/r-b?", 200, release("r-b", "g-b", both)},
+                        {"/ws/2/release/r-c?", 200, release("r-c", "g-c", "")},
+                        {"coverartarchive.org/release/r-b", 200, R"({"images": [{"front": true, "image": "https://c/b.jpg", "thumbnails": {"1200": "https://c/b-1200.jpg"}}]})"},
+                        {"https://c/b-1200.jpg", 200, png_of(1200)}};
+
+    Shown shown{desk, scene, Path{"/Muzyka"}};
+    twa::IntakeForm* window = shown.reviewed();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    OUGHT(shown.item("Spokojnie (1988)").adds.empty());
+    SAME(shown.item("Spokojnie (1988)").unfurnished, twa::said::intake::album_unknown());
+    OUGHT(!shown.item("Spokojnie (1988)").chosen);
+
+    window->point(shown.at("Spokojnie (1988)"));
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    auto* form = dynamic_cast<twa::AlbumSearchForm*>(shown.layers->top());
+
+    OUGHT(form != nullptr);
+
+    if (form == nullptr) return;
+
+    UNTIL(desk.loop, !form->searching());
+    scene.wait(0ms);
+
+    const auto chosen = [form](const std::string& id) {
+        for (std::size_t at = 0; at < form->order().size(); ++at)
+            if (form->found()[form->order()[at]].id == id) form->results().current = at;
+
+        form->choose(false);
+    };
+
+    chosen("r-c");
+    shown.settled();
+
+    OUGHT(shown.layers->top() == form);
+    SAME(*form->said().text, twa::said::intake::release_trackless());
+
+    chosen("r-b");
+    UNTIL(desk.loop, !shown.intake->recognizing());
+    shown.settled();
+
+    OUGHT(shown.layers->top() == window);
+
+    const twa::Intake::Item& named = shown.item("Spokojnie (1988)");
+    std::vector<std::string> added;
+
+    for (const twa::Furnishing& one : named.adds) added.push_back(one.to.text());
+
+    SAME(named.known.standing, Standing::placed);
+    SAME(named.album->releases[*named.album->release].id, std::string{"r-b"});
+    SAME(added, (std::vector<std::string>{"/Muzyka/Kult/Spokojnie (1988)/cover.jpg", "/Muzyka/Kult/Spokojnie (1988)/album.nfo", "/Muzyka/Kult/artist.nfo"}));
+    OUGHT(named.chosen);
 }
 
 // Closed while it still goes through the library, the review leaves it as it was.

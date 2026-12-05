@@ -104,9 +104,9 @@ public:
 
     void going(std::string start, bool adding);
 
-    void keying();
+    void keying(std::string source);
 
-    tal::Task<void> keyed(std::weak_ptr<KeyForm> form, std::optional<std::string> key, bool checked);
+    tal::Task<void> keyed(std::weak_ptr<KeyForm> form, std::string source, std::optional<std::string> key, bool checked);
 
     [[nodiscard]] static std::string refusal_of(const tal::net::Response& answer);
 

@@ -678,22 +678,22 @@ void RecordForm::chosen(ShortcutChosen::Way way) {
     notified(made);
 }
 
-// The window of the key of TMDB (in the class "keying"): what it takes, a field that hides what is
-// typed, where the key goes (`store`, the system's) and where a key is had for free; "Check and
-// save" (Enter) tells `KeyGiven` with it, to be checked with TMDB first, which may refuse it
-// (`refused`) or not be reached (`unreached`, which offers "Save without checking"); "Show" shows
-// it and hides it again; "Forget the key" tells `KeyForgotten`. twa holds the key only on its way
-// to the store.
-KeyForm::KeyForm(std::string_view store) : Form(said::sources::key_title()) {
+// The window of the key of a source (`about`: TMDB, AcoustID; in the class "keying"): what it
+// takes, a field that hides what is typed, where the key goes (`store`, the system's, under the
+// name of its secret) and where a key is had for free; "Check and save" (Enter) tells `KeyGiven`
+// with it, to be checked with the source first, which may refuse it (`refused`) or not be reached
+// (`unreached`, which offers "Save without checking"); "Show" shows it and hides it again; "Forget
+// the key" tells `KeyForgotten`. twa holds the key only on its way to the store.
+KeyForm::KeyForm(std::string_view store, const KeyAbout& about) : Form(said::sources::key_title(about.source)) {
     add_class("keying");
 
-    (void)body().children().add<tal::Label>(said::sources::key_label());
+    (void)body().children().add<tal::Label>(about.label);
     field_ = &body().children().add<tal::Row>().children().add<tal::Field>();
     field_->hidden = true;
     field_->share(tal::Share{1, 40});
-    note_ = &body().children().add<tal::Label>(said::sources::key_goes(std::string{store}));
+    note_ = &body().children().add<tal::Label>(said::sources::key_goes(std::string{store}, about.secret));
     note_->wrap = true;
-    body().children().add<tal::Label>(said::sources::key_free()).add_class("hint");
+    body().children().add<tal::Label>(about.free).add_class("hint");
     save_ = std::make_shared<tal::Action>(said::sources::check_save(), std::nullopt, tal::Key{tal::Code::enter});
     unchecked_ = std::make_shared<tal::Action>(said::sources::save_unchecked());
     show_ = std::make_shared<tal::Action>(said::sources::show());

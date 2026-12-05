@@ -158,7 +158,9 @@ ustaliło, zostaje w `.twa/seen.json`, więc przy kolejnym otwarciu folderu twa 
 pozycje, które się zmieniły (Ctrl+R czyta wszystkie). Źródła (Opcje → Biblioteka: TMDB, Wikidata,
 TVmaze, AniList, w kolejności pierwszeństwa) są pytane o to, czego dysk nie rozstrzyga; ich
 odpowiedzi zostają w `.twa`. TMDB wymaga własnego klucza (themoviedb.org → Settings → API), który
-trafia do magazynu systemu.
+trafia do magazynu systemu. AcoustID (rozpoznawanie utworów po dźwięku) też ma klucz w magazynie
+systemu (acoustid.org → New application, Enter na jego wierszu) i działa tylko z programem fpcalc
+leżącym obok twa; bez któregoś z nich wiersz mówi, czego brak, i AcoustID jest wyłączony.
 
 Alt+U otwiera przegląd całej biblioteki, w której jest aktywna karta folderu: to samo okno i to
 samo sito co przy wrzucaniu, ale tylko z tym, co odstaje od zasad. Przegląd schodzi po drzewie
@@ -200,6 +202,22 @@ jest zaznaczona, a opis ze źródła zajmuje jego miejsce. Napisy z podfolderu (
 filmu pod jego nazwą z językiem. „Wrzuć N” (Ctrl+Enter) zamyka okno, resztę robi kolejka, a pasek na dole mówi, jak
 poszło; Ctrl+Z cofa wrzucenie razem z dopisanymi plikami (trafiają do kosza biblioteki). Esc niczego
 nie zmienia. Film, album i utwór bez obrazka mają w głowie karty pustą ramkę „brak okładki”.
+
+Album wrzucany do biblioteki muzyki twa pokazuje źródłom jak film: MusicBrainz pytamy o tytuł i
+wykonawcę (a bez tytułu o tytuły utworów), o wydania wskazane numerami MusicBrainz w tagach, o
+płytę z logu zgrania (EAC, XLD) albo z arkusza .cue jednego obrazu płyty, a bez numerów w tagach
+także AcoustID o kilka utworów (gdy jest włączony). Wydania są ważone jak filmy: długości utworów,
+ich liczba i tytuły, tytuł albumu bez dopisków edycji (Deluxe, Remaster), wykonawca, rok, płyty,
+oznaczenia edycji, numery z tagów, płyta i AcoustID, każde z własną wagą. Kandydaci to albumy
+(grupy wydań) z udziałami, każdy z linią najlepszej edycji: nośnik, kraj i rok, utwory, czas, ile
+długości się zgadza. Cyfra wybiera album, Tab przełącza edycję w jego obrębie, a sekcja „Co
+przemawia” pokazuje dowody wybranej edycji ze strzałkami w górę i w dół. Album, którego źródła
+są pewne, wybiera się sam; album nazwany tylko folderem (bez tagów albumu), którego pewne nie są,
+trafia do rozstrzygnięcia. Wybrane wydanie zostaje przy pozycji: nadaje nazwy folderowi (rok
+pierwszego wydania albumu) i utworom, daje okładkę i album.nfo, a pozycja jest zaznaczona, gdy się
+przenosi albo gdy wydanie ma jej coś do dopisania, także gdy album leży już na miejscu. Wydanie
+wybrane w oknie szukania działa tak samo; takiego, którego nie da się użyć (bez listy utworów),
+okno nie przyjmuje i mówi dlaczego.
 
 | Klawisze | Co |
 |---|---|

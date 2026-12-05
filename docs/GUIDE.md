@@ -160,7 +160,9 @@ Esc stops it. What it found is kept in `.twa/seen.json`, so a folder opened agai
 entries that changed (Ctrl+R reads them all). The sources (Options → Library: TMDB, Wikidata,
 TVmaze, AniList, in the order of their precedence) are asked of what the disk does not settle;
 their answers stay in `.twa`. TMDB wants a key of your own (themoviedb.org → Settings → API),
-which goes to the store of the system.
+which goes to the store of the system. AcoustID (tracks told by their sound) keeps its key there
+too (acoustid.org → New application, Enter on its row) and works only with the program fpcalc
+lying beside twa; without either its row says what is missing, and AcoustID stays off.
 
 Alt+U opens the review of the whole library the active folder card is in: the window and the sieve
 of what comes in, showing only what stands out of the rules. It goes down the tree folder by folder
@@ -204,6 +206,24 @@ N" (Ctrl+Enter) closes the window, the queue does the rest and the foot of the s
 went; Ctrl+Z takes the carrying in back with the files added (they go to the library's trash). Esc
 changes nothing. A film, an album and a track without a picture have an empty frame, "no cover", in
 the head of their card.
+
+An album coming into a library of music is shown to the sources as a film is: MusicBrainz is asked
+for its title and artist (without a title, for the titles of its tracks), for the releases the
+numbers of MusicBrainz in its tags name, for the disc of the log of its rip (EAC, XLD) or of a .cue
+sheet of one image of the disc, and, without numbers in its tags, AcoustID for a few of its tracks
+(when it is on). The releases are weighed as films are: the lengths of the tracks, their number and
+titles, the title of the album without the words of an edition (Deluxe, Remaster), the artist, the
+year, the discs, the marks of the edition, the numbers of the tags, the disc and AcoustID, each
+with a weight of its own. The candidates are albums (groups of releases) with their shares, each
+with a line of its best edition: medium, country and year, tracks, length, how many lengths agree.
+A digit picks the album, Tab steps through its editions, and "What speaks for" shows the evidence
+of the edition chosen with arrows up and down. An album the sources are certain of is chosen by
+itself; one named by its folder alone (no album tags) they are not certain of is to be decided.
+The release chosen stays with the item: it names the folder (the year the album first came out)
+and the tracks and gives the cover and album.nfo, and the item is chosen when it moves or the
+release has something to add to it, also when the album lies in its place already. A release
+chosen in the window of the search does the same; one that cannot be used (without a list of
+tracks) the window does not take, and says why.
 
 | Keys | What |
 |---|---|

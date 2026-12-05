@@ -19,6 +19,7 @@
 #include "itemforms.hpp"
 #include "nfo.hpp"
 #include "options.hpp"
+#include "mediasaid.hpp"
 #include "said.hpp"
 #include "tidying.hpp"
 #include "web.hpp"
@@ -1123,6 +1124,7 @@ AlbumSearchForm::AlbumSearchForm(std::string name, AlbumClues clues, std::shared
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     again_ = std::make_shared<tal::Action>(said::search::again());
     leave_ = std::make_shared<tal::Action>(said::search::leave());
+    back_ = std::make_shared<tal::Action>(said::search::back());
     answer(pick_);
     answer(pick_next_);
     answer(cancel_);
@@ -1138,6 +1140,10 @@ AlbumSearchForm::AlbumSearchForm(std::string name, AlbumClues clues, std::shared
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
     heard_.add(leave_->on<tal::Run>([this](tal::Run&) { close(); }));
     heard_.add(again_->on<tal::Run>([this](tal::Run&) { search(); }));
+    heard_.add(back_->on<tal::Run>([this](tal::Run&) {
+        answered(false);
+        focused();
+    }));
     heard_.add(on<tal::Arranged>([this](tal::Arranged&) { retired_.clear(); }));
 
     for (tal::Field* one : {artist_, album_}) {
@@ -1298,6 +1304,7 @@ void AlbumSearchForm::shown() {
 void AlbumSearchForm::answered(bool empty) {
     while (!ways_->children().empty()) retired_.push_back(ways_->children().remove(*ways_->children().begin()));
 
+    empty_->drop_class("warning");
     empty_->text = empty ? said::search::none() + "\n" + said::search::none_hint() : std::string{};
 
     if (!empty) return;
@@ -1320,13 +1327,13 @@ void AlbumSearchForm::pointed() {
     const AlbumRelease& one = found_[order_[row]];
     std::string made = one.title + " · " + one.artist;
 
-    for (const Released& track : one.tracks) made += "\n" + std::to_string(track.number) + ". " + track.title + (track.length ? "  " + clock_of(*track.length) : std::string{});
+    for (const Released& track : one.tracks) made += "\n" + std::to_string(track.number) + ". " + track.title + (track.length ? "  " + clocked(*track.length) : std::string{});
 
     about_->text = made;
 }
 
 // Chooses the release under the cursor (`AlbumIdentified`), the next item wanted when `next`;
-// nothing without one. The window closes.
+// nothing without one. Whoever takes it closes the window, or says why it cannot (`refused`).
 void AlbumSearchForm::choose(bool next) {
     const std::size_t row = *results_->current;
 
@@ -1336,7 +1343,18 @@ void AlbumSearchForm::choose(bool next) {
     const std::shared_ptr<tal::Node> kept = shared_from_this();
 
     notified(made);
-    close();
+}
+
+// Says why the release chosen cannot be taken (`why`), with the ways on: typing the name by hand,
+// or back to the results; the window stays open.
+void AlbumSearchForm::refused(std::string why) {
+    answered(false);
+    empty_->text = std::move(why);
+    empty_->add_class("warning");
+    tal::Button& manual = ways_->children().add<tal::Button>(manual_);
+
+    (void)ways_->children().add<tal::Button>(back_);
+    standing_ = standing(*this, manual);
 }
 
 }

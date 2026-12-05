@@ -417,41 +417,38 @@ TRIAL("Music: an album coming into the library") {
 }
 
 // The releases of an album weighed: two of one group told apart by the lengths of their tracks;
-// a reissue by the year its group first came out; a year one off, of the release or of its
-// group, as evidence against; a track missing (each halving the weight), or one the release does
-// not have (each a quarter of it); of releases weighed the same, the CD of the first country. The
-// tags the chosen release would give.
+// a reissue by the year its group first came out, a year one off weaker, another against; the
+// same count for it; a track missing or one the release does not have each a gap against it.
+// The tags the chosen release would give.
 TRIAL("Music: the releases of an album weighed") {
     const twa::AlbumClues disk = album_clues(1979, {201, 179, 241});
     const twa::AlbumRelease uk = release("uk", 1979, 1979, {200, 180, 240});
     const twa::AlbumRelease us = release("us", 1979, 1979, {210, 170, 250});
-    const twa::AlbumJudged judged = twa::albums_judged(disk, {us, uk});
 
-    SAME(judged.best, std::size_t{1});
-    SAME(judged.verdict, twa::Verdict::certain);
-    SAME(judged.weighings[1].near, std::size_t{3});
-    SAME(judged.weighings[0].near, std::size_t{0});
+    SAME(twa::album_weighed(disk, uk).near, std::size_t{3});
+    SAME(twa::album_weighed(disk, us).near, std::size_t{0});
+    OUGHT(twa::album_weighed(disk, uk).by_lengths > 1000.0 * twa::album_weighed(disk, us).by_lengths);
 
     const twa::AlbumWeighing reissue = twa::album_weighed(disk, release("re", 2011, 1979, {200, 180, 240}));
-    const twa::AlbumWeighing later = twa::album_weighed(disk, release("later", 1980, 1980, {200, 180, 240}));
+    const twa::AlbumWeighing near = twa::album_weighed(disk, release("near", 2011, 1978, {200, 180, 240}));
+    const twa::AlbumWeighing later = twa::album_weighed(disk, release("later", 1985, 1985, {200, 180, 240}));
 
     SAME(reissue.year_fit, twa::ReleaseYearFit::first);
+    SAME(near.year_fit, twa::ReleaseYearFit::near);
     SAME(later.year_fit, twa::ReleaseYearFit::other);
-    OUGHT(reissue.score() > later.score() * 10.0);
+    OUGHT(reissue.score() > near.score() && near.score() > later.score());
     OUGHT(twa::album_weighed(disk, uk).score() > reissue.score());
 
-    SAME(twa::album_weighed(disk, release("near", 2011, 1978, {200, 180, 240})).year_fit, twa::ReleaseYearFit::other);
-    SAME(twa::album_weighed(album_clues(1979, {201}), uk).by_count, 0.25);
-    SAME(twa::album_weighed(album_clues(1979, {201, 179, 241, 100, 90}), uk).by_count, 0.0625);
-    SAME(twa::album_weighed(album_clues(1979, {201, 179}), uk).count_fit, twa::CountFit::fewer);
-    SAME(twa::album_weighed(album_clues(1979, {201, 179, 241, 100}), uk).count_fit, twa::CountFit::more);
-    OUGHT(twa::album_weighed(album_clues(1979, {201, 179}), uk).score() < twa::album_weighed(disk, uk).score());
+    const twa::AlbumWeighing fewer = twa::album_weighed(album_clues(1979, {201, 179}), uk);
+    const twa::AlbumWeighing more = twa::album_weighed(album_clues(1979, {201, 179, 241, 100}), uk);
 
-    const twa::AlbumJudged tied = twa::albums_judged(disk, {release("us", 1979, 1979, {200, 180, 240}, "US"), release("de", 1979, 1979, {200, 180, 240}, "DE")});
-
-    SAME(tied.best, std::size_t{1});
-    OUGHT(tied.verdict != twa::Verdict::certain);
-    SAME(twa::albums_judged(disk, {}).verdict, twa::Verdict::none);
+    SAME(twa::album_weighed(disk, uk).by_count, 4.0);
+    SAME(fewer.count_fit, twa::CountFit::fewer);
+    SAME(fewer.missing, std::size_t{1});
+    SAME(more.count_fit, twa::CountFit::more);
+    SAME(more.extra, std::size_t{1});
+    OUGHT(fewer.score() < twa::album_weighed(disk, uk).score());
+    OUGHT(more.score() < twa::album_weighed(disk, uk).score());
 
     const std::vector<Track> tagged_as = twa::retagged(disk.tracks, uk);
 
@@ -461,6 +458,98 @@ TRIAL("Music: the releases of an album weighed") {
     SAME(tagged_as[2].recording_id, std::string{"r2"});
     SAME(tagged_as[2].release_id, std::string{"uk"});
     SAME(tagged_as[2].year, std::optional<int>{1979});
+}
+
+// The tracks of the disk paired with those of a release: by their numbers when the release has
+// every one of them; else aligned in their order by length and title, a bonus track among them
+// left out and a track the rip lacks skipped; the names a ripper gives say nothing.
+TRIAL("Music: the tracks of an album paired") {
+    const twa::AlbumRelease five = release("five", 1979, 1979, {200, 180, 240, 300, 150});
+    twa::AlbumClues numbered = album_clues(1979, {300, 200});
+
+    numbered.tracks[0].number = 4;
+    SAME(twa::paired(numbered.tracks, five), (std::vector<std::optional<std::size_t>>{3, 1}));
+
+    twa::AlbumClues loose = album_clues(1979, {200, 180, 95, 240, 150});
+
+    for (Track& one : loose.tracks) {
+        one.number.reset();
+        one.title = "Track 0" + std::to_string(&one - loose.tracks.data() + 1);
+    }
+
+    SAME(twa::paired(loose.tracks, five), (std::vector<std::optional<std::size_t>>{0, 1, std::nullopt, 2, 4}));
+
+    const twa::AlbumWeighing weighed = twa::album_weighed(loose, five);
+
+    SAME(weighed.extra, std::size_t{1});
+    SAME(weighed.missing, std::size_t{1});
+    SAME(weighed.near, std::size_t{4});
+    SAME(weighed.titled, std::size_t{0});
+}
+
+// Albums judged at two levels: the shares of the editions of one album add up, so two the same
+// make the album certain and the CD of the first country its edition; the marks of an edition
+// and the title without them; the numbers in the tags, the table of contents and AcoustID each
+// strong; a bootleg weaker. Without releases, none.
+TRIAL("Music: albums and their editions judged") {
+    const twa::AlbumClues disk = album_clues(1979, {201, 179, 241});
+    twa::AlbumRelease us = release("us", 1979, 1979, {200, 180, 240}, "US");
+    twa::AlbumRelease de = release("de", 1979, 1979, {200, 180, 240}, "DE");
+    twa::AlbumRelease other = release("single", 1979, 1979, {200});
+
+    other.group_id = "s";
+    other.title = "Single";
+
+    const twa::AlbumJudged judged = twa::albums_judged(disk, {us, other, de});
+
+    SAME(judged.best, std::size_t{2});
+    SAME(judged.verdict, twa::Verdict::certain);
+    SAME(judged.groups.size(), std::size_t{2});
+    SAME(judged.groups[0].id, std::string{"g"});
+    SAME(judged.groups[0].editions, (std::vector<std::size_t>{2, 0}));
+    OUGHT(judged.groups[0].share > 0.95);
+    OUGHT(judged.edition > 0.49 && judged.edition < 0.51);
+    SAME(twa::albums_judged(disk, {}).verdict, twa::Verdict::none);
+
+    SAME(twa::edition_marks("OK Computer [2011 Remastered] (Deluxe Edition)"), (std::vector<std::string>{"remaster", "deluxe"}));
+    SAME(twa::album_title_normalized("The Wall (Deluxe Edition)"), std::string{"wall"});
+    SAME(twa::album_title_normalized("Abbey Road (Remastered 2019)"), std::string{"abbey road"});
+    SAME(twa::album_title_normalized("Live (At Leeds)"), std::string{"live at leeds"});
+
+    twa::AlbumClues deluxe = disk;
+    twa::AlbumRelease marked = release("dx", 2011, 1979, {200, 180, 240});
+
+    deluxe.album = "Album (Deluxe Edition)";
+    deluxe.marks = {"deluxe"};
+    marked.disambiguation = "deluxe edition";
+    SAME(twa::album_weighed(deluxe, marked).by_edition, 3.0);
+    SAME(twa::album_weighed(deluxe, us).by_edition, 0.5);
+    SAME(twa::album_weighed(disk, marked).by_edition, 0.8);
+    SAME(twa::album_weighed(deluxe, us).by_title, 10.0);
+
+    twa::AlbumClues tagged = disk;
+
+    tagged.tracks[0].release_id = "de";
+    tagged.tracks[1].recording_id = "r1";
+    SAME(twa::album_weighed(tagged, de).by_ids, 2500.0);
+    SAME(twa::album_weighed(tagged, other).by_ids, 0.3);
+
+    twa::AlbumClues read = disk;
+
+    read.read = {"de"};
+    SAME(twa::album_weighed(read, de).by_disc, 50.0);
+    SAME(twa::album_weighed(read, us).by_disc, 0.5);
+
+    twa::AlbumClues heard = disk;
+
+    heard.printed = 3;
+    heard.heard = {{"de", 3}, {"us", 1}};
+    SAME(twa::album_weighed(heard, de).by_heard, 125.0);
+    SAME(twa::album_weighed(heard, us).by_heard, 1.25);
+    SAME(twa::album_weighed(heard, other).by_heard, 0.125);
+
+    us.status = "Bootleg";
+    SAME(twa::album_weighed(disk, us).by_status, 0.3);
 }
 
 // MusicBrainz on a script of the network: the search by title and artist with our User-Agent,
@@ -502,7 +591,7 @@ TRIAL("Music: MusicBrainz and the Cover Art Archive") {
     SAME(found[0].first_year, std::optional<int>{1979});
     SAME(found[0].discs, 2);
     SAME(found[0].medium, std::string{"CD"});
-    SAME(found[0].tracks, (std::vector<twa::Released>{{1, 1, "One", "", std::chrono::seconds{200}, "rec-1"}, {2, 1, "Two", "Guest", std::chrono::seconds{180}, "rec-2"}}));
+    SAME(found[0].tracks, (std::vector<twa::Released>{{1, 1, "One", "", std::chrono::milliseconds{200400}, "rec-1"}, {2, 1, "Two", "Guest", std::chrono::milliseconds{179600}, "rec-2"}}));
     SAME(found[1].year, std::optional<int>{1979});
 
     const tal::net::Request& searched = desk.web->asked.front();
@@ -522,4 +611,52 @@ TRIAL("Music: MusicBrainz and the Cover Art Archive") {
     twa::CoverArtSource archive;
 
     OUGHT(tal::wait(desk.loop, archive.covers(twa::Identity{"musicbrainz", "r-1"})).empty());
+}
+
+// MusicBrainz for an album without a title: the releases it is named by first, then those of its
+// table of contents (none for one it does not know); by the titles of its tracks the releases
+// most of the recordings found are on. The group's title, the status, the disambiguation and the
+// barcode of a release, kept with the answers.
+TRIAL("Music: MusicBrainz by the table of contents and by the titles of tracks") {
+    Desk desk;
+    using Line = twa::trial::ScriptedWeb::Line;
+
+    desk.folder("/Muzyka");
+    desk.web->script = {
+        Line{"/ws/2/discid/disc-1?", 200, R"({"releases": [{"id": "r-3"}, {"id": "r-6"}]})"},
+        Line{"/ws/2/discid/unknown?", 404, "{}"},
+        Line{"/ws/2/recording/?", 200, R"({"recordings": [{"releases": [{"id": "r-4"}, {"id": "r-5"}]}, {"releases": [{"id": "r-5"}]}]})"},
+        Line{"/ws/2/release/r-3?", 200,
+             R"({"id": "r-3", "title": "OK Computer", "status": "Official", "disambiguation": "deluxe", "barcode": "0724", "release-group": {"id": "g-3", "title": "OK Computer"}, "media": []})"},
+        Line{"/ws/2/release/r-4?", 200, R"({"id": "r-4", "title": "Four", "media": []})"},
+        Line{"/ws/2/release/r-5?", 200, R"({"id": "r-5", "title": "Five", "media": []})"},
+        Line{"/ws/2/release/r-6?", 200, R"({"id": "r-6", "title": "Six", "media": []})"},
+    };
+
+    SAME(twa::MusicBrainzSource::searched(twa::AlbumAsked{"Band", "", {"One", "", "Two"}}), std::string{R"((recording:"One" OR recording:"Two") AND artist:"Band")"});
+    SAME(twa::MusicBrainzSource::searched(twa::AlbumAsked{}), std::string{});
+
+    const std::vector<std::shared_ptr<twa::Source>> sources{std::make_shared<twa::MusicBrainzSource>()};
+    twa::Inquiry inquiry{tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, sources};
+    const std::vector<twa::AlbumRelease> read = tal::wait(desk.loop, inquiry.releases(twa::AlbumAsked{{}, {}, {}, "disc-1", {"r-6"}}));
+    const auto ids = [](const std::vector<twa::AlbumRelease>& found) {
+        std::vector<std::string> made;
+
+        for (const twa::AlbumRelease& one : found) made.push_back(one.id);
+
+        return made;
+    };
+
+    SAME(ids(read), (std::vector<std::string>{"r-6", "r-3"}));
+    SAME(read[1].group_title, std::string{"OK Computer"});
+    SAME(read[1].status, std::string{"Official"});
+    SAME(read[1].disambiguation, std::string{"deluxe"});
+    SAME(read[1].barcode, std::string{"0724"});
+
+    const std::size_t asked = desk.web->asked.size();
+
+    SAME(tal::wait(desk.loop, inquiry.releases(twa::AlbumAsked{{}, {}, {}, "disc-1", {"r-6"}})), read);
+    SAME(desk.web->asked.size(), asked);
+    SAME(ids(tal::wait(desk.loop, inquiry.releases(twa::AlbumAsked{"Band", "", {"One", "Two"}}))), (std::vector<std::string>{"r-5", "r-4"}));
+    OUGHT(tal::wait(desk.loop, inquiry.releases(twa::AlbumAsked{{}, {}, {}, "unknown"})).empty());
 }

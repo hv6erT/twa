@@ -2,7 +2,9 @@
 
 #include <chrono>
 #include <cstddef>
+#include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -16,7 +18,7 @@ struct Released {
     int number = 0;
     std::string title{};
     std::string artist{};
-    std::optional<std::chrono::seconds> length{};
+    std::optional<std::chrono::milliseconds> length{};
     std::string recording_id{};
     std::vector<std::string> isrcs{};
 
@@ -39,6 +41,10 @@ struct AlbumRelease {
     std::string medium{};
     int discs = 1;
     std::vector<Released> tracks{};
+    std::string group_title{};
+    std::string disambiguation{};
+    std::string status{};
+    std::string barcode{};
 
     friend bool operator==(const AlbumRelease&, const AlbumRelease&) = default;
 };
@@ -46,35 +52,66 @@ struct AlbumRelease {
 struct AlbumAsked {
     std::string artist{};
     std::string album{};
+    std::vector<std::string> titles{};
+    std::string disc{};
+    std::vector<std::string> releases{};
 
     friend bool operator==(const AlbumAsked&, const AlbumAsked&) = default;
 };
 
 enum class CountFit { same, fewer, more, none };
 
-enum class ReleaseYearFit { same, first, other, none };
+enum class ReleaseYearFit { same, first, near, other, none };
 
 struct AlbumWeighing {
     CountFit count_fit = CountFit::none;
     ReleaseYearFit year_fit = ReleaseYearFit::none;
+    std::size_t paired = 0;
     std::size_t timed = 0;
     std::size_t near = 0;
-    double by_count = 1.0;
+    std::size_t titled = 0;
+    std::size_t alike = 0;
+    std::size_t missing = 0;
+    std::size_t extra = 0;
+    std::size_t heard = 0;
+    bool tagged = false;
+    bool read = false;
+    double by_ids = 1.0;
+    double by_disc = 1.0;
+    double by_heard = 1.0;
     double by_lengths = 1.0;
-    double by_titles = 1.0;
+    double by_count = 1.0;
+    double by_title = 1.0;
+    double by_tracks = 1.0;
     double by_artist = 1.0;
     double by_year = 1.0;
+    double by_discs = 1.0;
+    double by_edition = 1.0;
+    double by_status = 1.0;
 
     [[nodiscard]] double score() const;
 
     friend bool operator==(const AlbumWeighing&, const AlbumWeighing&) = default;
 };
 
+struct AlbumGroup {
+    std::string id{};
+    std::string title{};
+    std::string artist{};
+    std::optional<int> year{};
+    std::vector<std::size_t> editions{};
+    double share = 0.0;
+
+    friend bool operator==(const AlbumGroup&, const AlbumGroup&) = default;
+};
+
 struct AlbumJudged {
     std::size_t best = 0;
     double certainty = 0.0;
+    double edition = 0.0;
     std::vector<double> certainties{};
     std::vector<AlbumWeighing> weighings{};
+    std::vector<AlbumGroup> groups{};
     Verdict verdict = Verdict::none;
 
     friend bool operator==(const AlbumJudged&, const AlbumJudged&) = default;
@@ -85,7 +122,16 @@ struct AlbumClues {
     std::string album{};
     std::optional<int> year{};
     std::vector<Track> tracks{};
+    std::vector<std::string> marks{};
+    int discs = 0;
+    std::set<std::string> read{};
+    std::map<std::string, std::size_t> heard{};
+    std::size_t printed = 0;
 };
+
+[[nodiscard]] std::vector<std::string> edition_marks(std::string_view name);
+
+[[nodiscard]] std::string album_title_normalized(std::string_view title);
 
 [[nodiscard]] AlbumWeighing album_weighed(const AlbumClues& clues, const AlbumRelease& one);
 

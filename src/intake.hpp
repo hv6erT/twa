@@ -66,6 +66,18 @@ struct Furnished {
     std::vector<Redescribed> redescribed{};
 };
 
+struct AlbumInquired {
+    AlbumClues clues{};
+    std::vector<tal::fs::Entry> rest{};
+    std::vector<AlbumRelease> releases{};
+    AlbumJudged judged{};
+    std::optional<std::size_t> release{};
+    std::optional<AlbumRelease> wanted{};
+    std::string disc{};
+    bool done = false;
+    std::string why{};
+};
+
 [[nodiscard]] std::string compared_said(const Clash& clash);
 
 [[nodiscard]] std::string settling_said(Settling how, bool series);
@@ -96,6 +108,8 @@ public:
         int narrowest = 0;
         std::vector<std::string> lacking{};
         std::vector<Redescribed> redescribed{};
+        std::optional<AlbumInquired> album{};
+        bool toggled = false;
         bool copy = false;
         bool container = false;
         bool examined = false;
@@ -170,6 +184,14 @@ public:
 
     void identify(std::size_t item, Recognized made);
 
+    [[nodiscard]] std::vector<std::size_t> album_offered(std::size_t item) const;
+
+    void edition(std::size_t item);
+
+    [[nodiscard]] std::string release_chosen(std::size_t item, AlbumRelease release);
+
+    [[nodiscard]] std::shared_ptr<Inquiry> music_inquiry();
+
     [[nodiscard]] std::optional<std::size_t> next_open(std::size_t after) const;
 
     void run();
@@ -212,6 +234,12 @@ private:
 
     [[nodiscard]] tal::Task<void> album_adds(Item one, Furnished& made);
 
+    [[nodiscard]] tal::Task<void> album_inquired(std::size_t item);
+
+    [[nodiscard]] tal::Task<std::string> disc_read(std::vector<tal::fs::Entry> rest, std::optional<std::chrono::milliseconds> length);
+
+    bool album_chosen(std::size_t item, std::size_t release);
+
     [[nodiscard]] tal::Task<void> shelved(std::vector<Arrival> arrivals, std::size_t many);
 
     [[nodiscard]] bool current(std::size_t item, std::uint64_t turn) const;
@@ -240,6 +268,7 @@ private:
     tal::Port<tal::Clock> clock_;
     std::vector<Item> items_;
     std::size_t examining_ = 0;
+    std::size_t inquiring_ = 0;
     std::uint64_t turns_ = 0;
     bool running_ = false;
     tal::Bell bell_;

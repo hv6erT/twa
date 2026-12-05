@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -222,11 +223,14 @@ struct Desk {
     std::shared_ptr<tal::Secrets> secrets_before = tal::defaults().held<tal::Secrets>();
     std::shared_ptr<ScriptedWeb> web = std::make_shared<ScriptedWeb>();
     std::shared_ptr<twa::Web> web_before = tal::defaults().held<twa::Web>();
+    std::shared_ptr<tal::Processes> processes_before = tal::defaults().held<tal::Processes>();
 };
 
 [[nodiscard]] std::shared_ptr<tal::Settings> settings_of(Desk& desk, std::optional<std::string_view> text = std::nullopt);
 
 [[nodiscard]] std::string mp3(const std::vector<std::pair<std::string, std::string>>& frames);
+
+[[nodiscard]] std::string mp3(const std::vector<std::pair<std::string, std::string>>& frames, std::chrono::milliseconds length);
 
 [[nodiscard]] std::string film_mkv();
 

@@ -24,7 +24,7 @@
 
 namespace twa {
 
-enum class Licence { twa, tal, pdfium, skins };
+enum class Licence { twa, tal, pdfium, chromaprint, ffmpeg, skins };
 
 struct AboutAsked : tal::Event {
     enum class What { licence, settings };
@@ -42,7 +42,9 @@ struct AboutAsked : tal::Event {
 
 [[nodiscard]] std::string licence_named(Licence which);
 
-[[nodiscard]] std::vector<Licence> licences_built();
+[[nodiscard]] std::vector<Licence> licences_built(bool heard = false);
+
+[[nodiscard]] bool hearing_built();
 
 [[nodiscard]] std::string system_named();
 
@@ -113,6 +115,8 @@ private:
 
     void shown();
 
+    [[nodiscard]] tal::Task<void> heard();
+
     void stepped(tal::KeyEvent& what, tal::Node& from);
 
     std::shared_ptr<Rows> place_rows_;
@@ -126,6 +130,7 @@ private:
     tal::Image* logo_ = nullptr;
     tal::Label* hint_ = nullptr;
     tal::Hooks hooks_;
+    tal::Scope looks_;
 };
 
 class LicenceCard : public Card {

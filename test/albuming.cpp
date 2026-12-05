@@ -58,9 +58,6 @@ using twa::trial::Desk;
 using twa::trial::mp3;
 using Line = twa::trial::ScriptedWeb::Line;
 
-// The text of the file `where` on the disk of `desk`.
-std::string text_at(Desk& desk, const std::string& where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where}))); }
-
 // The track at `where` on the disk of `desk` as its tags say it.
 twa::Track track_at(Desk& desk, const std::string& where) {
     const tal::meta::Description told = tal::wait(desk.loop, tal::meta::described(Path{where}, tal::Port<tal::fs::Files>{desk.memory}));

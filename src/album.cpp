@@ -27,11 +27,11 @@ constexpr std::size_t cover_bytes = std::size_t{8} << 20;
 // The name of the cover of an album, which every server reads.
 constexpr std::string_view cover_name = "cover.jpg";
 
-// `seconds` as "m:ss".
-std::string clocked(std::optional<std::chrono::seconds> seconds) {
-    if (!seconds) return {};
+// `length` as "m:ss", the seconds rounded.
+std::string clocked(std::optional<std::chrono::milliseconds> length) {
+    if (!length) return {};
 
-    const long long all = seconds->count();
+    const long long all = (length->count() + 500) / 1000;
     char made[32];
 
     (void)std::snprintf(made, sizeof made, "%lld:%02lld", all / 60, all % 60);

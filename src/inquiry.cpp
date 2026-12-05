@@ -200,7 +200,7 @@ Value release_saved(const AlbumRelease& one) {
         each.put("title", track.title);
         each.put("artist", track.artist);
 
-        if (track.length) each.put("length", static_cast<std::int64_t>(track.length->count()));
+        if (track.length) each.put("length_ms", static_cast<std::int64_t>(track.length->count()));
 
         each.put("recording", track.recording_id);
 
@@ -232,6 +232,15 @@ Value release_saved(const AlbumRelease& one) {
     made.put("country", one.country);
     made.put("medium", one.medium);
     made.put("discs", one.discs);
+
+    if (!one.group_title.empty()) made.put("group_title", one.group_title);
+
+    if (!one.disambiguation.empty()) made.put("disambiguation", one.disambiguation);
+
+    if (!one.status.empty()) made.put("status", one.status);
+
+    if (!one.barcode.empty()) made.put("barcode", one.barcode);
+
     made.put("tracks", std::move(tracks));
 
     return made;
@@ -262,6 +271,10 @@ std::optional<AlbumRelease> release_read(const Value& record) {
     made.country = text_at(record, "country");
     made.medium = text_at(record, "medium");
     made.discs = whole(record, "discs").value_or(1);
+    made.group_title = text_at(record, "group_title");
+    made.disambiguation = text_at(record, "disambiguation");
+    made.status = text_at(record, "status");
+    made.barcode = text_at(record, "barcode");
 
     if (const Value* tracks = record.find("tracks"); tracks != nullptr && tracks->kind() == Kind::array)
         for (std::size_t at = 0; at < tracks->size(); ++at) {
@@ -273,7 +286,8 @@ std::optional<AlbumRelease> release_read(const Value& record) {
             track.title = text_at(each, "title");
             track.artist = text_at(each, "artist");
 
-            if (const std::optional<int> length = whole(each, "length")) track.length = std::chrono::seconds{*length};
+            if (const std::optional<int> length = whole(each, "length_ms")) track.length = std::chrono::milliseconds{*length};
+            else if (const std::optional<int> seconds = whole(each, "length")) track.length = std::chrono::seconds{*seconds};
 
             track.recording_id = text_at(each, "recording");
 
@@ -669,12 +683,19 @@ tal::Task<std::vector<Poster>> Inquiry::pictures(Form form, std::vector<Identity
     co_return std::vector<Poster>{};
 }
 
-// The releases of the album `asked` (its artist and title) from the first source that knows
-// albums, the answer kept with the others; none when it has none; the last trouble when every source that knows albums failed.
+// The releases of the album `asked` (its artist and title, else the titles of its tracks; its
+// table of contents, the releases it is named by) from the first source that knows albums, the answer kept with the others; none when it has none; the last trouble when every source that knows albums failed.
 tal::Task<std::vector<AlbumRelease>> Inquiry::releases(AlbumAsked asked) {
     co_await opened();
 
-    const std::string key = "album:" + normalized(asked.artist) + "/" + normalized(asked.album);
+    std::string key = "album:" + normalized(asked.artist) + "/" + normalized(asked.album);
+
+    if (asked.album.empty())
+        for (const std::string& title : asked.titles) key += "|" + normalized(title);
+
+    if (!asked.disc.empty()) key += "#disc:" + asked.disc;
+
+    for (const std::string& id : asked.releases) key += "#" + id;
     std::optional<tal::Trouble> failed;
 
     for (std::size_t at = 0; at < sources_.size(); ++at) {

@@ -23,8 +23,9 @@ A file manager for the terminal that keeps libraries of films and music in order
   whole. Films pasted into a library come in under their right names, compared with what is
   there. The card of an item (Alt+I), the history of a library (Alt+L), its trash, the prints of
   films (twins, files moved outside twa).
-- **Libraries of music.** Albums recognized by their tags, MusicBrainz and the Cover Art Archive,
-  tidied file by file; the card of an album writes the tags.
+- **Libraries of music.** Albums recognized by their tags, MusicBrainz, the log of the rip,
+  AcoustID (with fpcalc) and the Cover Art Archive, weighed album by album and edition by
+  edition, tidied file by file; the card of an album writes the tags.
 - **Large folders.** A folder comes in portions; a library of ten thousand films is recognized in
   seconds and, opened again, reads only what changed.
 - English and Polish, skins, keys of your own, the layout kept between runs.
@@ -81,7 +82,7 @@ twa: the GNU General Public License, version 3 or later (`LICENSE`). tal, PDFium
 holds come with their own licences (`licences/`), shown whole under Help → About.
 
 Data of films: TMDB (this product uses the TMDB API but is not endorsed or certified by TMDB),
-Wikidata (CC0), TVmaze (CC BY-SA 4.0), AniList. Data of music: MusicBrainz (CC0), the Cover Art
-Archive.
+Wikidata (CC0), TVmaze (CC BY-SA 4.0), AniList. Data of music: MusicBrainz (CC0), AcoustID, the
+Cover Art Archive.
 
 Co-written by Claude AI (made by Anthropic).

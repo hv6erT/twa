@@ -29,6 +29,7 @@ endif()
 set(TWA_TAL "${CMAKE_CURRENT_SOURCE_DIR}/external/talcite" CACHE PATH "The checkout of talcite that gives tal")
 option(TWA_TESTS "Build the trials of twa (twa-test)" ON)
 option(TWA_FUZZ "Build the fuzzers of twa (Clang with libFuzzer)" OFF)
+option(TWA_FPCALC "Download fpcalc of Chromaprint (AcoustID) and put it beside the program" OFF)
 
 if(NOT EXISTS "${TWA_TAL}/CMakeLists.txt")
   message(FATAL_ERROR "No talcite at TWA_TAL (\"${TWA_TAL}\"); run \"git submodule update --init\" or give the path of a checkout of talcite.")
@@ -125,6 +126,9 @@ add_library(twa-core STATIC
   src/intakeform.cpp
   src/music.cpp
   src/albums.cpp
+  src/hearing.cpp
+  src/discid.cpp
+  src/albumsaid.cpp
   src/album.cpp
   src/history.cpp
   src/historycard.cpp
@@ -188,6 +192,25 @@ if(TARGET tal-render-pdfium)
   configure_file("${twa_pdfium_built}/pdfium-licenses/licenses.txt" "${CMAKE_CURRENT_BINARY_DIR}/licences/pdfium.txt" COPYONLY)
   list(APPEND twa_licences "${CMAKE_CURRENT_BINARY_DIR}/licences/pdfium.txt")
   target_compile_definitions(twa-core PRIVATE TWA_PDFIUM)
+endif()
+
+# The licences of Chromaprint and of FFmpeg, which fpcalc holds (packaging/licences), when the
+# checkout has them: the card shows them when fpcalc lies beside the program (TWA_HEARING tells it
+# that they are built in).
+set(twa_hearing_licences "${CMAKE_CURRENT_SOURCE_DIR}/packaging/licences/chromaprint.txt" "${CMAKE_CURRENT_SOURCE_DIR}/packaging/licences/ffmpeg.txt")
+set(twa_hearing_licensed ON)
+
+foreach(one IN LISTS twa_hearing_licences)
+  if(NOT EXISTS "${one}")
+    set(twa_hearing_licensed OFF)
+  endif()
+endforeach()
+
+if(twa_hearing_licensed)
+  configure_file("${CMAKE_CURRENT_SOURCE_DIR}/packaging/licences/chromaprint.txt" "${CMAKE_CURRENT_BINARY_DIR}/licences/chromaprint.txt" COPYONLY)
+  configure_file("${CMAKE_CURRENT_SOURCE_DIR}/packaging/licences/ffmpeg.txt" "${CMAKE_CURRENT_BINARY_DIR}/licences/ffmpeg.txt" COPYONLY)
+  list(APPEND twa_licences "${CMAKE_CURRENT_BINARY_DIR}/licences/chromaprint.txt" "${CMAKE_CURRENT_BINARY_DIR}/licences/ffmpeg.txt")
+  target_compile_definitions(twa-core PRIVATE TWA_HEARING)
 endif()
 
 tal_embedded(twa-core twa::licences ${twa_licences})
@@ -285,6 +308,55 @@ if(TARGET tal-render-pdfium)
   if(NOT WIN32)
     install(FILES "$<TARGET_FILE_DIR:tal-render-pdfium>/libpdfium.so" DESTINATION "${CMAKE_INSTALL_BINDIR}" OPTIONAL)
   endif()
+endif()
+
+# fpcalc of Chromaprint 1.5.1 (TWA_FPCALC), which AcoustID wants the fingerprints of, downloaded
+# once from the releases of Chromaprint and checked by its SHA-256, goes beside the program in the
+# build and in the package, with the licences of Chromaprint and of FFmpeg it holds; twa runs it
+# only from there, never from PATH. A build for another system than Linux x86-64 or Windows x64,
+# or a checkout without the licences, refuses it.
+if(TWA_FPCALC)
+  if(NOT twa_hearing_licensed)
+    message(FATAL_ERROR "TWA_FPCALC wants the licences of Chromaprint and of FFmpeg in packaging/licences (chromaprint.txt, ffmpeg.txt).")
+  endif()
+
+  set(twa_fpcalc_site "https://github.com/acoustid/chromaprint/releases/download/v1.5.1")
+
+  if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(twa_fpcalc_archive "chromaprint-fpcalc-1.5.1-windows-x86_64.zip")
+    set(twa_fpcalc_sum "36b478e16aa69f757f376645db0d436073a42c0097b6bb2677109e7835b59bbc")
+    set(twa_fpcalc_name "fpcalc.exe")
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+    set(twa_fpcalc_archive "chromaprint-fpcalc-1.5.1-linux-x86_64.tar.gz")
+    set(twa_fpcalc_sum "4d7433a7f778e5946d7225230681cbcd634e153316ecac87c538c33ac32387a5")
+    set(twa_fpcalc_name "fpcalc")
+  else()
+    message(FATAL_ERROR "TWA_FPCALC has no fpcalc for ${CMAKE_SYSTEM_NAME} ${CMAKE_SYSTEM_PROCESSOR}.")
+  endif()
+
+  set(twa_fpcalc_got "${CMAKE_CURRENT_BINARY_DIR}/fpcalc/${twa_fpcalc_archive}")
+
+  if(NOT EXISTS "${twa_fpcalc_got}")
+    file(DOWNLOAD "${twa_fpcalc_site}/${twa_fpcalc_archive}" "${twa_fpcalc_got}" EXPECTED_HASH SHA256=${twa_fpcalc_sum} TLS_VERIFY ON STATUS twa_fpcalc_status)
+    list(GET twa_fpcalc_status 0 twa_fpcalc_code)
+
+    if(NOT twa_fpcalc_code EQUAL 0)
+      file(REMOVE "${twa_fpcalc_got}")
+      message(FATAL_ERROR "fpcalc was not downloaded: ${twa_fpcalc_status}")
+    endif()
+  endif()
+
+  file(ARCHIVE_EXTRACT INPUT "${twa_fpcalc_got}" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/fpcalc/extracted")
+  file(GLOB_RECURSE twa_fpcalc_found "${CMAKE_CURRENT_BINARY_DIR}/fpcalc/extracted/*/${twa_fpcalc_name}")
+
+  if(NOT twa_fpcalc_found)
+    message(FATAL_ERROR "No ${twa_fpcalc_name} in ${twa_fpcalc_archive}.")
+  endif()
+
+  list(GET twa_fpcalc_found 0 twa_fpcalc)
+  add_custom_command(TARGET twa POST_BUILD COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${twa_fpcalc}" "$<TARGET_FILE_DIR:twa>/${twa_fpcalc_name}" VERBATIM)
+  install(PROGRAMS "${twa_fpcalc}" DESTINATION "${twa_bin}")
+  install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/packaging/licences/chromaprint.txt" "${CMAKE_CURRENT_SOURCE_DIR}/packaging/licences/ffmpeg.txt" DESTINATION "${twa_doc}/licences")
 endif()
 
 if(WIN32)

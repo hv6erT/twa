@@ -25,7 +25,7 @@ struct Track {
     std::optional<int> numbers{};
     std::optional<int> disc{};
     std::optional<int> discs{};
-    std::optional<std::chrono::seconds> length{};
+    std::optional<std::chrono::milliseconds> length{};
     std::string release_id{};
     std::string recording_id{};
 

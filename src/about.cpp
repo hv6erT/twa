@@ -9,6 +9,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "hearing.hpp"
 #include "licences.hpp"
 #include "pictures.hpp"
 #include "said.hpp"
@@ -79,6 +80,8 @@ std::pair<std::string, std::string> licence_row(Licence which) {
         case Licence::twa: return {said::about_card::twa(), said::about_card::gpl()};
         case Licence::tal: return {said::about_card::tal(), said::about_card::mit()};
         case Licence::pdfium: return {said::about_card::pdfium(), said::about_card::bsd()};
+        case Licence::chromaprint: return {said::about_card::chromaprint(), said::about_card::lgpl_mit()};
+        case Licence::ffmpeg: return {said::about_card::ffmpeg(), said::about_card::lgpl()};
         case Licence::skins: return {said::about_card::skins(), said::about_card::gpl3()};
     }
 
@@ -100,8 +103,9 @@ void keyed(tal::Column& into, std::string key, std::string value) {
 
 }
 
-// The whole text of the licence `which`: twa's (also the skins', under the same GPL), tal's, or
-// PDFium's and of what it holds, in a copy built with it.
+// The whole text of the licence `which`: twa's (also the skins', under the same GPL), tal's,
+// PDFium's and of what it holds in a copy built with it, Chromaprint's and FFmpeg's (in fpcalc) in
+// a copy built with their licences.
 std::string_view licence_text(Licence which) {
     switch (which) {
         case Licence::tal: return licences::tal;
@@ -109,6 +113,13 @@ std::string_view licence_text(Licence which) {
         case Licence::pdfium: return licences::pdfium;
 #else
         case Licence::pdfium: return {};
+#endif
+#ifdef TWA_HEARING
+        case Licence::chromaprint: return licences::chromaprint;
+        case Licence::ffmpeg: return licences::ffmpeg;
+#else
+        case Licence::chromaprint:
+        case Licence::ffmpeg: return {};
 #endif
         case Licence::twa:
         case Licence::skins: return licences::twa;
@@ -121,12 +132,32 @@ std::string_view licence_text(Licence which) {
 std::string licence_named(Licence which) { return licence_row(which).first; }
 
 // The licences of what this copy is built of, in the order the card lists them: twa's, tal's,
-// PDFium's only in a copy built with the renderer of PDF, the skins'.
-std::vector<Licence> licences_built() {
+// PDFium's only in a copy built with the renderer of PDF, Chromaprint's and FFmpeg's only when
+// fpcalc lies beside the program (`heard`) and their texts are built in (`hearing_built`), the
+// skins'.
+std::vector<Licence> licences_built(bool heard) {
+    std::vector<Licence> made{Licence::twa, Licence::tal};
+
 #ifdef TWA_PDFIUM
-    return {Licence::twa, Licence::tal, Licence::pdfium, Licence::skins};
+    made.push_back(Licence::pdfium);
+#endif
+
+    if (heard && hearing_built()) {
+        made.push_back(Licence::chromaprint);
+        made.push_back(Licence::ffmpeg);
+    }
+
+    made.push_back(Licence::skins);
+
+    return made;
+}
+
+// Whether the licences of Chromaprint and of FFmpeg are built into this copy.
+bool hearing_built() {
+#ifdef TWA_HEARING
+    return true;
 #else
-    return {Licence::twa, Licence::tal, Licence::skins};
+    return false;
 #endif
 }
 
@@ -316,7 +347,7 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
     headed(licences, said::about_card::licences());
     int named = 0;
 
-    for (const Licence one : listed_) named = std::max(named, tal::text::width(licence_named(one)));
+    for (const Licence one : licences_built(true)) named = std::max(named, tal::text::width(licence_named(one)));
 
     licences_ = &licences.children().add<Fitted>(licence_rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, named}, tal::Edge::start}, columns[1], columns[2]});
     licences_->heading = false;
@@ -343,6 +374,7 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
     shown();
 
     hooks_.add(card->on<Restated>([this](Restated&) { shown(); }));
+    looks_.run(heard());
     hooks_.add(places_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
 
@@ -369,6 +401,15 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
 
 // The focus goes to the first list.
 void AboutView::focus_in() { places_->focus(); }
+
+// Whether fpcalc lies beside the program: then the licences of Chromaprint and of FFmpeg are
+// listed too (`licences_built`).
+tal::Task<void> AboutView::heard() {
+    if (!hearing_built() || !co_await fpcalc_present()) co_return;
+
+    listed_ = licences_built(true);
+    shown();
+}
 
 // The card shown.
 AboutCard& AboutView::about_card() const { return static_cast<AboutCard&>(card()); }

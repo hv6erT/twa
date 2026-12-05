@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <utility>
 
@@ -10,7 +11,9 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "albumsaid.hpp"
 #include "forms.hpp"
+#include "mediasaid.hpp"
 #include "options.hpp"
 #include "said.hpp"
 #include "tidying.hpp"
@@ -205,6 +208,23 @@ std::vector<SheetChip> chips_of(const Intake::Item& one, Holding holding) {
     if (!one.known.format.empty()) made.push_back({one.known.format});
 
     if (!one.known.inside.empty()) made.push_back({said::shelf::tracks(one.known.inside.size(), std::to_string(one.known.inside.size()))});
+
+    if (one.album && !one.album->clues.tracks.empty()) {
+        const std::vector<Track>& tracks = one.album->clues.tracks;
+        std::chrono::milliseconds length{};
+
+        for (const Track& track : tracks) length += track.length.value_or(std::chrono::milliseconds{});
+
+        if (std::all_of(tracks.begin(), tracks.end(), [](const Track& track) { return track.length.has_value(); })) made.push_back({clocked(length)});
+
+        if (std::all_of(tracks.begin(), tracks.end(), [](const Track& track) { return track.album.empty(); })) made.push_back({said::intake::untagged(), false, true});
+
+        if (one.album->release) {
+            for (const AlbumGroup& group : one.album->judged.groups)
+                if (std::find(group.editions.begin(), group.editions.end(), *one.album->release) != group.editions.end())
+                    made.push_back({source_named(one.album->releases[*one.album->release].source) + " " + std::to_string(std::lround(group.share * 100.0)) + "%"});
+        }
+    }
 
     if (one.found.consulted) {
         const std::size_t which = one.picked.value_or(one.found.consulted->judged.best);
@@ -505,6 +525,13 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
             return;
         }
 
+        if (what.key == tal::Key{tal::Code::tab} && at && intake_->items()[*at].album && intake_->items()[*at].album->release) {
+            what.take();
+            intake_->edition(*at);
+
+            return;
+        }
+
         if (what.key != *tal::Key::from_string("Space")) return;
 
         what.take();
@@ -630,6 +657,60 @@ void IntakeForm::section(const std::string& name) {
     (void)line(*sections_, "── " + name + " ──", "section");
 }
 
+// The albums the sources offer the item `one` (at `item`): each in two lines, a digit and the
+// album with its share (the one chosen marked "●", in the class "picked"), then the edition of it
+// that stands for it (the one chosen, else its best); a click picks it. Then what speaks for the
+// edition chosen, else for the best one, each piece with its arrow (`album_evidence`).
+void IntakeForm::albums_listed(const Intake::Item& one, std::size_t item) {
+    const AlbumInquired& album = *one.album;
+    const std::vector<std::size_t> order = intake_->album_offered(item);
+    std::optional<std::size_t> shown_group;
+
+    section(said::intake::album_candidates());
+
+    for (std::size_t place = 0; place < order.size(); ++place) {
+        const AlbumGroup& group = album.judged.groups[order[place]];
+        const bool picked = album.release && std::find(group.editions.begin(), group.editions.end(), *album.release) != group.editions.end();
+        const std::size_t edition = picked ? *album.release : group.editions.front();
+        const AlbumRelease& release = album.releases[edition];
+        const std::string share = std::to_string(std::lround(group.share * 100.0)) + "%";
+        tal::Label& head = line(*sections_, std::string{picked ? "●" : " "} + std::to_string(place + 1) + "  " + group_said(group) + " · " + (place == 0 ? source_named(release.source) + " " : std::string{}) + share,
+                                picked ? "picked" : "");
+        tal::Label& under = line(*sections_, "    " + said::intake::edition(edition_said(release, album.judged.weighings[edition])), picked ? "picked" : "hint");
+
+        if (picked) shown_group = place;
+
+        for (tal::Label* clicked : {&head, &under})
+            picks_.add(clicked->on<tal::MouseEvent>([this, item, place](tal::MouseEvent& what) {
+                if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
+
+                what.take();
+                intake_->pick(item, place);
+            }));
+    }
+
+    line(*sections_, said::intake::album_hint(), "hint");
+
+    const std::size_t place = shown_group.value_or(0);
+    const std::size_t edition = album.release.value_or(album.judged.groups[order[place]].editions.front());
+    const std::vector<Evidence> evidence = album_evidence(album.clues, album.releases[edition], album.judged.weighings[edition]);
+    int widest = 0;
+
+    section(said::intake::evidence(std::to_string(place + 1)));
+
+    for (const Evidence& piece : evidence) widest = std::max(widest, tal::text::width(piece.what));
+
+    for (const Evidence& piece : evidence) {
+        const std::string start = padded(piece.what, widest + 2) + piece.said + "  ";
+        const std::string arrow = weight_said(piece.weight);
+        tal::Label& made = line(*sections_, start + arrow);
+
+        const std::string lit = piece.weight > 0 ? "better" : piece.weight < 0 ? "worse" : "why";
+
+        made.marks = std::vector<tal::Mark>{tal::Mark{0, piece.what.size(), "why", {}}, tal::Mark{start.size(), start.size() + arrow.size(), lit, {}}};
+    }
+}
+
 // Adds to `into` a line `text` in the class `kind`; the line made.
 tal::Label& IntakeForm::line(tal::Column& into, std::string text, std::string kind) {
     detail_.push_back(text);
@@ -682,6 +763,9 @@ void IntakeForm::detailed() {
     const Bound bound = intake.bound(*at);
 
     heading_ = one->kept == Kept::none && !one->known.name.title.empty() ? titled_of(one->known.name) : one->name;
+
+    if (one->kept == Kept::none && intake.library().holding == Holding::music && one->known.albums == 0 && !one->known.name.title.empty() && !one->known.artist.empty() && one->known.artist != various_artists)
+        heading_ = one->known.artist + " – " + heading_;
     title_->text = heading_;
     chips_->set(chips_of(*one, intake.library().holding));
     standing_->text = standing_of(*one, bound, intake.root(), intake.library().holding, from, intake.reviewing());
@@ -715,6 +799,13 @@ void IntakeForm::detailed() {
 
             line(*sections_, said::intake::type_hint(), "hint");
         }
+    }
+
+    if (one->kept == Kept::none && one->album && !one->album->done) {
+        section(said::intake::album_candidates());
+        line(*sections_, said::intake::asking_album(), "hint");
+    } else if (one->kept == Kept::none && one->album && (one->undecided || one->album->release) && !one->album->judged.groups.empty()) {
+        albums_listed(*one, *at);
     }
 
     if (one->kept == Kept::none && one->clash) {

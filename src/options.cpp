@@ -23,6 +23,7 @@
 #include "preset.hpp"
 #include "console.hpp"
 #include "founding.hpp"
+#include "hearing.hpp"
 #include "library.hpp"
 #include "said.hpp"
 #include "tiles.hpp"
@@ -298,6 +299,8 @@ std::string source_named(std::string_view id) {
     if (id == "imdb") return said::sources::imdb();
 
     if (id == "musicbrainz") return said::sources::musicbrainz();
+
+    if (id == "acoustid") return said::sources::acoustid();
 
     if (id == "coverart") return said::sources::coverart();
 
@@ -1804,12 +1807,16 @@ public:
         holder_->share(tal::Share{1, 3});
         labeled(said::library::options_hint(), "hint");
         labeled(said::sources::heading(), "heading");
-        sources_ = &children().add<ClickTable>(rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, 16}, tal::Edge::start},
+        int named = 0;
+
+        for (const std::string_view id : source_ids) named = std::max(named, tal::text::width(std::string{grip} + "[x] " + source_named(id)));
+
+        sources_ = &children().add<ClickTable>(rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, named}, tal::Edge::start},
                                                                              {std::string{}, tal::Share{1, 20, 1}, tal::Edge::start},
                                                                              {std::string{}, tal::Share{0, 30, 2}, tal::Edge::start}});
         sources_->heading = false;
         sources_->reorderable = true;
-        sources_->share(tal::Share{1, 6});
+        sources_->share(tal::Share{1, static_cast<int>(source_ids.size())});
         labeled(said::sources::hint(), "hint");
         labeled(said::sources::offline(), "hint");
         const std::string store{tal::Port<tal::Secrets>{}->store()};
@@ -1870,21 +1877,21 @@ public:
             if (what.key != *tal::Key::from_string("Space")) return;
 
             what.take();
-            (void)options().switch_source(*sources_->current);
+            switching(*sources_->current);
         }));
         hooks_.add(sources_->on<Clicked>([this](Clicked& what) {
             if (what.row >= rows_->rows()) return;
 
             const tal::text::Rendering how = rendering();
 
-            if (what.x >= tal::text::width(grip, how) && what.x < tal::text::width(rows_->entry(what.row, 0).text, how)) (void)options().switch_source(what.row);
+            if (what.x >= tal::text::width(grip, how) && what.x < tal::text::width(rows_->entry(what.row, 0).text, how)) switching(what.row);
         }));
         hooks_.add(sources_->on<tal::Picked>([this](tal::Picked& what) {
             what.take();
 
             const std::vector<SourceOption> all = options().sources();
 
-            if (what.row < all.size() && all[what.row].id == "tmdb") card_.ask(OptionAsked::What::secret, "tmdb");
+            if (what.row < all.size() && (all[what.row].id == "tmdb" || all[what.row].id == "acoustid")) card_.ask(OptionAsked::What::secret, all[what.row].id);
         }));
         reads_.run(read());
         refreshed();
@@ -2057,35 +2064,72 @@ private:
             else if (one.id == "anilist") gives = said::sources::gives_anilist();
             else if (one.id == "musicbrainz") gives = said::sources::gives_musicbrainz();
             else if (one.id == "coverart") gives = said::sources::gives_coverart();
+            else if (one.id == "acoustid") gives = said::sources::gives_acoustid();
             else gives = said::sources::gives_imdb();
 
             std::string state = one.on ? said::sources::on() : said::sources::off();
+            std::string marked;
+            bool on = one.on;
 
             if (one.on && one.id == "tmdb") state = !keyed_ ? said::sources::unkeyed() : *keyed_ ? said::sources::keyed() : said::sources::no_key();
 
-            made.push_back({tal::Entry{std::string{grip} + (one.on ? "[x] " : "[ ] ") + name, {}, {}, tal::Elide::end, false}, tal::Entry{gives, "hint", {}, tal::Elide::end, false},
-                            tal::Entry{state, {}, {}, tal::Elide::end, false}});
+            if (one.id == "acoustid") {
+                on = one.on && fpcalc_ == true && heard_keyed_ == true;
+
+                if (fpcalc_ == false) state = said::sources::no_fpcalc();
+                else if (!heard_keyed_) state = said::sources::unkeyed();
+                else if (!*heard_keyed_) state = said::sources::no_key();
+                else if (one.on) state = said::sources::keyed();
+
+                if (fpcalc_ == false || heard_keyed_ == false) marked = "warning";
+            }
+
+            made.push_back({tal::Entry{std::string{grip} + (on ? "[x] " : "[ ] ") + name, {}, {}, tal::Elide::end, false}, tal::Entry{gives, "hint", {}, tal::Elide::end, false},
+                            tal::Entry{state, marked, {}, tal::Elide::end, false}});
         }
 
         rows_->set(std::move(made));
     }
 
-    // Whether the system keeps the key of TMDB; none when its store cannot be asked. The key itself
-    // is wiped at once.
+    // Whether the system keeps the keys of TMDB and of AcoustID, none when its store cannot be asked
+    // (each key wiped at once); and whether fpcalc is beside the program.
     tal::Task<void> keyed() {
-        std::optional<bool> found;
+        const auto kept = [](std::string_view secret) -> tal::Task<std::optional<bool>> {
+            try {
+                std::optional<std::string> key = co_await tal::Port<tal::Secrets>{}->read(std::string{secret});
+                const bool found = key.has_value() && !key->empty();
 
-        try {
-            std::optional<std::string> key = co_await tal::Port<tal::Secrets>{}->read(std::string{tmdb_secret});
+                if (key) tal::crypto::wiped(*key);
 
-            found = key.has_value() && !key->empty();
+                co_return found;
+            } catch (const tal::Trouble&) {
+            }
 
-            if (key) tal::crypto::wiped(*key);
-        } catch (const tal::Trouble&) {
+            co_return std::nullopt;
+        };
+
+        keyed_ = co_await kept(tmdb_secret);
+        heard_keyed_ = co_await kept(acoustid_secret);
+        fpcalc_ = co_await fpcalc_present();
+        shown_sources();
+    }
+
+    // Space (or a click on its box) on the source at `row`: turned on or off; AcoustID only with
+    // fpcalc beside the program, and without its key the window of the key comes first.
+    void switching(std::size_t row) {
+        const std::vector<SourceOption> all = options().sources();
+
+        if (row < all.size() && all[row].id == "acoustid") {
+            if (fpcalc_ == false) return;
+
+            if (heard_keyed_ == false && !all[row].on) {
+                card_.ask(OptionAsked::What::secret, "acoustid");
+
+                return;
+            }
         }
 
-        keyed_ = found;
-        shown_sources();
+        (void)options().switch_source(row);
     }
 
     tal::Label* heading_ = nullptr;
@@ -2096,6 +2140,8 @@ private:
     std::shared_ptr<Rows> rows_;
     tal::Table* sources_ = nullptr;
     std::optional<bool> keyed_;
+    std::optional<bool> heard_keyed_;
+    std::optional<bool> fpcalc_;
     std::optional<tal::Path> root_;
     std::vector<tal::Field*> sieve_;
     std::shared_ptr<twa::Rows> furnished_rows_ = std::make_shared<twa::Rows>();

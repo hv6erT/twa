@@ -22,8 +22,9 @@ w każdym panelu, a folder, podgląd czy kartę pozycji otwierasz tam, gdzie chc
   pokazuje, co odstaje od zasad, porządkuje to przez kolejkę i cofa w całości. Filmy wklejone do
   biblioteki wchodzą pod właściwymi nazwami, porównane z tym, co już jest. Karta pozycji (Alt+I),
   historia biblioteki (Alt+L), jej kosz, odciski filmów (bliźniaki, pliki przeniesione poza twa).
-- **Biblioteki muzyki.** Albumy rozpoznawane po tagach, MusicBrainz i Cover Art Archive,
-  porządkowanie plik po pliku; karta albumu zapisuje tagi.
+- **Biblioteki muzyki.** Albumy rozpoznawane po tagach, MusicBrainz, logu zgrania, AcoustID (z
+  fpcalc) i Cover Art Archive, ważone album po albumie i edycja po edycji, porządkowanie plik po
+  pliku; karta albumu zapisuje tagi.
 - **Duże foldery.** Folder wczytuje się partiami; bibliotekę dziesięciu tysięcy filmów twa
   rozpoznaje w kilka sekund, a przy kolejnym otwarciu czyta tylko to, co się zmieniło.
 - Polski i angielski, skórki, własne skróty, układ zapamiętany między uruchomieniami.
@@ -84,6 +85,6 @@ PDFium się składa, mają własne licencje (`licences/`), w całości w Pomoc �
 
 Dane o filmach: TMDB (ten program korzysta z API TMDB, ale nie jest przez TMDB popierany ani
 certyfikowany), Wikidata (CC0), TVmaze (CC BY-SA 4.0), AniList. Dane o muzyce: MusicBrainz (CC0),
-Cover Art Archive.
+AcoustID, Cover Art Archive.
 
 Współtworzone przez Claude AI (Anthropic).

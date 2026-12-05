@@ -93,6 +93,8 @@ class Seen;
 
 [[nodiscard]] tal::Task<Recognized> album_recognized(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Track> tracks, int now);
 
+[[nodiscard]] Recognized album_named(const tal::Path& root, const tal::Path& folder, std::vector<Track> tracks, const std::vector<tal::fs::Entry>& rest, int now);
+
 inline constexpr std::string_view twin_sign = "⧉";
 
 class Recognition {

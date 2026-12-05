@@ -232,9 +232,16 @@ struct KeyGiven : tal::Event {
 
 struct KeyForgotten : tal::Event {};
 
+struct KeyAbout {
+    std::string source{};
+    std::string secret{};
+    std::string label{};
+    std::string free{};
+};
+
 class KeyForm : public tal::Form {
 public:
-    explicit KeyForm(std::string_view store);
+    KeyForm(std::string_view store, const KeyAbout& about);
 
     [[nodiscard]] tal::Field& field() const { return *field_; }
 

@@ -16,6 +16,7 @@
 
 #include "albums.hpp"
 #include "evidence.hpp"
+#include "hearing.hpp"
 #include "web.hpp"
 
 namespace twa {
@@ -112,6 +113,8 @@ public:
     [[nodiscard]] virtual tal::Task<std::optional<AlbumRelease>> released(std::string id);
 
     [[nodiscard]] virtual tal::Task<std::vector<Poster>> covers(Identity known);
+
+    [[nodiscard]] virtual tal::Task<std::vector<Heard>> heard(Fingerprint print);
 
 protected:
     [[nodiscard]] tal::Task<tal::json::Value> answered(Web& web, Pacer& pace, tal::net::Request one) const;
@@ -233,6 +236,30 @@ public:
 
 private:
     tal::Port<Web> web_;
+    Pacer pace_;
+};
+
+class AcoustidSource : public Source {
+public:
+    explicit AcoustidSource(tal::Port<Web> web = {}, tal::Port<tal::Secrets> secrets = {});
+
+    [[nodiscard]] std::string_view id() const override { return "acoustid"; }
+
+    [[nodiscard]] bool music() const override { return true; }
+
+    [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
+
+    [[nodiscard]] tal::Task<std::vector<Heard>> heard(Fingerprint print) override;
+
+    [[nodiscard]] static tal::net::Request checking(std::string_view key);
+
+    [[nodiscard]] static std::optional<bool> accepted(const tal::net::Response& answer);
+
+private:
+    [[nodiscard]] static tal::net::Request lookup(std::string_view key, const Fingerprint& print);
+
+    tal::Port<Web> web_;
+    tal::Port<tal::Secrets> secrets_;
     Pacer pace_;
 };
 

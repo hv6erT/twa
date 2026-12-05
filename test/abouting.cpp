@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <memory>
@@ -21,6 +22,7 @@
 #include "about.hpp"
 #include "desk.hpp"
 #include "folder.hpp"
+#include "hearing.hpp"
 #include "said.hpp"
 #include "screen.hpp"
 
@@ -211,4 +213,38 @@ TRIAL("About: this copy and the licences side by side, one over the other when n
         if (wide >= twa::AboutView::sided) OUGHT(copy->y == licences->y && copy->x < licences->x);
         else OUGHT(licences->y > copy->y && licences->x == copy->x);
     }
+}
+
+// Chromaprint and FFmpeg (in fpcalc) are listed among the licences only when fpcalc lies beside
+// the program and their texts are built into this copy, before the skins'; never without fpcalc.
+TRIAL("About: the licences of fpcalc only with fpcalc beside the program") {
+    const std::vector<twa::Licence> plain = twa::licences_built();
+    const std::vector<twa::Licence> heard = twa::licences_built(true);
+    const auto has = [](const std::vector<twa::Licence>& all, twa::Licence one) { return std::find(all.begin(), all.end(), one) != all.end(); };
+
+    OUGHT(!has(plain, twa::Licence::chromaprint) && !has(plain, twa::Licence::ffmpeg));
+    SAME(has(heard, twa::Licence::chromaprint), twa::hearing_built());
+    SAME(has(heard, twa::Licence::ffmpeg), twa::hearing_built());
+    SAME(heard.back(), twa::Licence::skins);
+
+    Desk desk;
+    Scene scene{{.screen = {120, 40}}};
+    const tal::Path fpcalc = twa::fpcalc_path();
+
+    desk.folder(fpcalc.parent().stored());
+    desk.file(fpcalc.stored(), "program");
+
+    Shown shown{desk, scene};
+
+    shown.screen->commands().find("about")->run();
+    settled(desk, scene);
+
+    auto* view = dynamic_cast<twa::AboutView*>(shown.screen->workspace().active()->view());
+
+    OUGHT(view != nullptr);
+
+    if (view == nullptr) return;
+
+    SAME(view->licences().model().rows(), heard.size());
+    SAME(scene.where(twa::said::about_card::chromaprint()).has_value(), twa::hearing_built());
 }

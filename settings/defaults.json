@@ -5,8 +5,8 @@
     "hidden": []
   },
   "sources": {
-    "order": ["tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "coverart"],
-    "off": ["imdb"]
+    "order": ["tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "acoustid", "coverart"],
+    "off": ["imdb", "acoustid"]
   },
   "network": {
     "login": "twa"

@@ -185,24 +185,44 @@ void LibraryDesk::searched(const std::shared_ptr<Intake>& intake, std::size_t it
 }
 
 // The window that searches the sources of music for the album `item` of `intake`, by its artist
-// and title: the release chosen names it "Artist - Album (Year)" (`Intake::name`), and the rest as
-// for a film (`searched`).
+// and title, weighed by its tracks as the window knows them: the release chosen names its folder
+// and its tracks (`Intake::release_chosen`), or says why it cannot, the window staying open; a
+// track alone is named "Artist - Album (Year)" (`Intake::name`). The rest as for a film
+// (`searched`).
 void LibraryDesk::album_searched(const std::shared_ptr<Intake>& intake, std::size_t item) {
     const Intake::Item& one = intake->items()[item];
-    auto inquiry = std::make_shared<Inquiry>(intake->files(), intake->root(), music_);
-    auto form = std::make_shared<AlbumSearchForm>(one.name, AlbumClues{one.known.artist, one.known.name.title, one.known.name.year, {}}, inquiry);
+    AlbumClues clues = one.album ? one.album->clues : AlbumClues{};
+
+    clues.artist = one.known.artist;
+    clues.album = one.known.name.title;
+    clues.year = one.known.name.year;
+
+    auto form = std::make_shared<AlbumSearchForm>(one.name, std::move(clues), intake->music_inquiry());
     const std::weak_ptr<AlbumSearchForm> held = form;
     const std::weak_ptr<Intake> asking = intake;
 
-    hooks_.add(form->on<AlbumIdentified>([this, asking, item](AlbumIdentified& what) {
+    hooks_.add(form->on<AlbumIdentified>([this, held, asking, item](AlbumIdentified& what) {
         const std::shared_ptr<Intake> owner = asking.lock();
+        const std::shared_ptr<AlbumSearchForm> window = held.lock();
 
         if (owner == nullptr) return;
 
         const AlbumRelease& release = what.release;
         const std::optional<int> year = release.first_year ? release.first_year : release.year;
 
-        (void)owner->name(item, release.artist + " - " + release.title + (year ? " (" + std::to_string(*year) + ")" : std::string{}), false);
+        if (owner->items()[item].foldered) {
+            const std::string why = owner->release_chosen(item, release);
+
+            if (!why.empty()) {
+                if (window != nullptr) window->refused(why);
+
+                return;
+            }
+        } else {
+            (void)owner->name(item, release.artist + " - " + release.title + (year ? " (" + std::to_string(*year) + ")" : std::string{}), false);
+        }
+
+        if (window != nullptr) window->close();
 
         if (!what.next) return;
 

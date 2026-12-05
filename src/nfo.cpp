@@ -284,7 +284,7 @@ Nfo album_nfo(const AlbumRelease& one) {
         std::string length;
 
         if (track.length) {
-            const long long seconds = track.length->count();
+            const long long seconds = std::chrono::duration_cast<std::chrono::seconds>(*track.length + std::chrono::milliseconds{500}).count();
             const long long rest = seconds % 60;
 
             length = std::to_string(seconds / 60) + ":" + (rest < 10 ? "0" : "") + std::to_string(rest);

@@ -1549,7 +1549,6 @@ TRIAL("Arriving: an album furnished with its cover and its descriptions") {
     std::vector<std::string> added;
 
     for (const twa::Furnishing& one : shown.item("Chopin - Nokturny").adds) added.push_back(one.to.text() + " · " + one.from);
-
     SAME(added, (std::vector<std::string>{"/Muzyka/Chopin/Nokturny (1996)/cover.jpg · " + twa::said::intake::cover_from(), "/Muzyka/Chopin/Nokturny (1996)/album.nfo · " + twa::said::intake::album_from(),
                                           "/Muzyka/Chopin/artist.nfo · " + twa::said::intake::artist_from()}));
 
@@ -1604,6 +1603,122 @@ TRIAL("Arriving: an album furnished with its cover and its descriptions") {
     for (const twa::Furnishing& one : shown.item("Chopin - Ballady").adds) added.push_back(one.to.text());
 
     SAME(added, (std::vector<std::string>{"/Muzyka/Chopin/Ballady (1997)/album.nfo"}));
+}
+
+namespace {
+
+// The release of MusicBrainz `id` of the group `group` (titled `group_title`, first out in
+// `first`), "Radiohead – `title`" of `year` from `country` on CD, its tracks of `lengths` (in
+// tenths of a second) named from `names`.
+std::string ok_release(const std::string& id, const std::string& group, const std::string& group_title, const std::string& title, int year, int first, const std::string& country,
+                       const std::vector<int>& lengths, const std::vector<std::string>& names) {
+    std::string tracks;
+
+    for (std::size_t at = 0; at < lengths.size(); ++at)
+        tracks += (tracks.empty() ? "" : ", ") + std::string{R"({"position": )"} + std::to_string(at + 1) + R"(, "title": ")" + names[at % names.size()] + R"(", "length": )" + std::to_string(lengths[at] * 100) +
+                  R"(, "recording": {"id": "rec-)" + std::to_string(at + 1) + "\"}}";
+
+    return R"({"id": ")" + id + R"(", "title": ")" + title + R"(", "date": ")" + std::to_string(year) + R"(", "country": ")" + country + R"(", "status": "Official",
+               "artist-credit": [{"name": "Radiohead", "artist": {"id": "a-r"}}], "release-group": {"id": ")" + group + R"(", "title": ")" + group_title + R"(", "first-release-date": ")" +
+           std::to_string(first) + R"("}, "media": [{"position": 1, "format": "CD", "tracks": [)" + tracks + "]}]}";
+}
+
+}
+
+// An album without tags, named by its folder alone: MusicBrainz is asked by that name, and of the
+// albums it gives the one whose tracks are as long as the files is certain, chosen at once, its
+// first country's CD the edition; the folder and the tracks named by it. A digit picks another
+// album, its best edition, the tracks it lacks left out of it; Tab goes from one edition of the
+// album to the next and back. The window lists the albums with their shares and editions, and
+// what speaks for the one chosen.
+TRIAL("Arriving: an album without tags told by the lengths of its tracks") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+    const std::vector<std::string> names{"Airbag", "Paranoid Android", "Subterranean Homesick Alien", "Exit Music", "Let Down"};
+
+    furnished(desk);
+    desk.folder("/Muzyka");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    desk.folder("/Oczekujące/ok_computer_rip");
+    desk.file("/Oczekujące/ok_computer_rip/track01.mp3", twa::trial::mp3({}, 201000ms));
+    desk.file("/Oczekujące/ok_computer_rip/track02.mp3", twa::trial::mp3({}, 179200ms));
+    desk.file("/Oczekujące/ok_computer_rip/track03.mp3", twa::trial::mp3({}, 240600ms));
+    desk.web->script = {
+        {"/ws/2/release/?", 200, R"({"releases": [{"id": "r-gb"}, {"id": "r-us"}, {"id": "r-ox"}]})"},
+        {"/ws/2/release/r-gb?", 200, ok_release("r-gb", "g-ok", "OK Computer", "OK Computer", 1997, 1997, "GB", {2004, 1796, 2401}, names)},
+        {"/ws/2/release/r-us?", 200, ok_release("r-us", "g-ok", "OK Computer", "OK Computer", 1997, 1997, "US", {2004, 1796, 2401}, names)},
+        {"/ws/2/release/r-ox?", 200, ok_release("r-ox", "g-ox", "OK Computer OKNOTOK 1997 2017", "OK Computer OKNOTOK 1997 2017", 2017, 2017, "GB", {2004, 1796, 2401, 3000, 1500}, names)}};
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.folder(2).go(Path{"/Muzyka"});
+    shown.settled();
+    shown.pasted({"ok_computer_rip"}, false);
+
+    twa::IntakeForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    UNTIL(desk.loop, !window->intake()->recognizing());
+    shown.settled();
+
+    const auto release = [&shown]() {
+        const twa::Intake::Item& one = shown.item("ok_computer_rip");
+
+        return one.album && one.album->release ? one.album->releases[*one.album->release].id : std::string{};
+    };
+
+    SAME(release(), std::string{"r-gb"});
+    SAME(shown.item("ok_computer_rip").album->judged.verdict, twa::Verdict::certain);
+    SAME(shown.item("ok_computer_rip").album->judged.groups.size(), std::size_t{2});
+    SAME(shown.item("ok_computer_rip").known.target, std::string{"Radiohead/OK Computer (1997)"});
+    SAME(shown.item("ok_computer_rip").known.inside.back(),
+         (std::pair<std::string, std::string>{"/Oczekujące/ok_computer_rip/track03.mp3", "Radiohead/OK Computer (1997)/03 - Subterranean Homesick Alien.mp3"}));
+    OUGHT(shown.item("ok_computer_rip").chosen);
+
+    window->point(shown.index("ok_computer_rip"));
+    scene.wait(0ms);
+
+    const std::vector<std::string>& detail = window->detail();
+    const auto shows = [&detail](const std::string& text) { return std::find(detail.begin(), detail.end(), text) != detail.end(); };
+
+    OUGHT(shows("── " + twa::said::intake::album_candidates() + " ──"));
+    const auto begins = [&detail](const std::string& text) { return std::any_of(detail.begin(), detail.end(), [&text](const std::string& one) { return one.starts_with(text); }); };
+
+    OUGHT(begins("●1  Radiohead – OK Computer (1997) · MusicBrainz 9"));
+    OUGHT(shows("    " + twa::said::intake::edition("CD · GB 1997 · " + twa::said::shelf::tracks(3, "3") + " · 10:20 · " + twa::said::intake::edition_lengths("3", "3"))));
+    OUGHT(begins(" 2  Radiohead – OK Computer OKNOTOK 1997 2017 (2017) · "));
+    OUGHT(begins(twa::said::intake::ev_year()));
+    OUGHT(!begins(twa::said::intake::ev_artist()));
+    OUGHT(shows("── " + twa::said::intake::evidence("1") + " ──"));
+    OUGHT(std::any_of(detail.begin(), detail.end(), [](const std::string& one) {
+        return one.starts_with(twa::said::intake::ev_lengths()) && one.ends_with(twa::said::intake::ev_lengths_said("3", "3") + "  " + twa::said::intake::ev_strong_up());
+    }));
+    OUGHT(scene.where(twa::said::intake::untagged()).has_value());
+
+    scene.press(Key{U'2'});
+    shown.settled();
+
+    SAME(release(), std::string{"r-ox"});
+    SAME(shown.item("ok_computer_rip").known.target, std::string{"Radiohead/OK Computer OKNOTOK 1997 2017 (2017)"});
+
+    scene.press(Key{U'1'});
+    shown.settled();
+
+    SAME(release(), std::string{"r-gb"});
+
+    scene.press(Key{tal::Code::tab});
+    shown.settled();
+
+    SAME(release(), std::string{"r-us"});
+    OUGHT(shown.item("ok_computer_rip").chosen);
+
+    scene.press(Key{tal::Code::tab});
+    shown.settled();
+
+    SAME(release(), std::string{"r-gb"});
 }
 
 // W8f: what comes in with a description of another film (Ronin bringing Heat's: another title,
