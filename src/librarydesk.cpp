@@ -12,14 +12,16 @@
 #include "founding.hpp"
 #include "said.hpp"
 #include "searching.hpp"
+#include "intake.hpp"
 #include "tidying.hpp"
 
 namespace twa {
 
-// The library of the active folder card, for the screen, through `files`: the cards of its tidying,
-// history and duplicates, the prints of its films (said in `summary`, the line under the panes), a
-// search of the sources or a title asked for an item of its tidying, a library founded, and entries
-// of its history taken back through the queue `operations`.
+// The library of the active folder card, for the screen, through `files`: its review, the cards of
+// its history and duplicates, the prints of its films (said in `summary`, the line under the
+// panes), a search of the sources or a title asked for an item of a window of what comes in or of
+// the review, a library founded, and entries of its history taken back through the queue
+// `operations`.
 LibraryDesk::LibraryDesk(tal::Port<tal::fs::Files> files, Workspace& workspace, std::shared_ptr<Operations> operations, tal::Label& summary)
     : ScreenPart(workspace), files_(std::move(files)), operations_(std::move(operations)), summary_(summary) {}
 
@@ -31,45 +33,21 @@ bool LibraryDesk::shelved() const {
     return card != nullptr && card->shelf() != Found::none;
 }
 
-// Whether the active card is a folder card of a library of films that has recognized all its
-// entries: Library → Tidy goes only there.
-bool LibraryDesk::tidiable() const {
+// Whether the active card is a folder card in a library twa reads: Library → Review goes only there.
+bool LibraryDesk::reviewable() const {
     const FolderCard* card = folder_card();
-    const Recognition* known = card != nullptr ? card->recognition() : nullptr;
 
-    return known != nullptr && !known->running() && known->counted(Standing::waiting) == 0;
+    return card != nullptr && card->recognition() != nullptr;
 }
 
-// Alt+U: the tidying of the folder of the library the active folder card shows (`TidyCard`), in a
-// pane other than the active one when there is one, which becomes active; its items are what the
-// card has recognized there. Nothing for a card outside a library, or one that has not
-// recognized everything yet.
-void LibraryDesk::tidying() {
-    if (!tidiable()) return;
+// The library the active folder card is in, to be reviewed whole (Alt+U): its root and what it
+// holds; none outside one.
+std::optional<std::pair<tal::Path, Library>> LibraryDesk::reviewed() const {
+    if (!reviewable()) return std::nullopt;
 
     const Recognition* known = folder_card()->recognition();
 
-    std::vector<TidyCard::Item> items;
-
-    for (const auto& [name, one] : known->all()) {
-        const tal::Path where = known->folder() / name;
-
-        items.push_back(TidyCard::Item{name, where, one.now != under(known->root(), where), one});
-    }
-
-    Pane* into = workspace_.active();
-
-    for (Pane* one : workspace_.panes())
-        if (one != into) {
-            into = one;
-
-            break;
-        }
-
-    auto made = std::make_shared<TidyCard>(files_, known->root(), known->library(), std::move(items), known->inquiry());
-
-    (void)workspace_.add(made, *into);
-    workspace_.activate(*into);
+    return std::pair<tal::Path, Library>{known->root(), known->library()};
 }
 
 // The history of the library the active folder card shows (`HistoryCard`), in a pane other than
@@ -244,117 +222,111 @@ tal::Task<void> LibraryDesk::reverting(std::weak_ptr<HistoryCard> card, std::vec
     if (const std::shared_ptr<HistoryCard> one = card.lock()) one->reverted(why);
 }
 
-// A search asked for the item `item` of the tidying in the active pane (`searched`).
-void LibraryDesk::searching(const std::string& item) {
-    Pane* pane = workspace_.active();
+// The window that searches the sources for the item `item` of `intake` (Ctrl+F in its window), from
+// what its files say while it is still to be decided, what they said of it already shown at once: the result chosen names the item
+// (`Intake::identify`), and with "Choose and next" the window opens for the next item still to be
+// decided, once this one closed (`searched_next`); "Type it…" asks for the title by hand over it,
+// from what is typed in it (`titling`). An album is searched for as an album (`album_searched`, of
+// the sources of music the screen gives, `consult`); without a source, or for the albums of an
+// artist, the title is asked by hand at once.
+void LibraryDesk::searched(const std::shared_ptr<Intake>& intake, std::size_t item) {
+    if (intake == nullptr || item >= intake->items().size()) return;
 
-    if (auto* card = pane != nullptr ? dynamic_cast<TidyCard*>(pane->card()) : nullptr) searched(*card, item);
-}
+    const Intake::Item& one = intake->items()[item];
+    const bool music = intake->library().holding == Holding::music;
+    const std::shared_ptr<Inquiry> inquiry = intake->recognition() != nullptr ? intake->recognition()->inquiry() : nullptr;
 
-// The window that searches the sources for the item `item` of the tidying `card`, what they said
-// of it already shown at once: the result chosen names the item (`TidyCard::identify`), and with
-// "Choose and next" the window opens for the next item still to be decided or unrecognized, once
-// this one closed (`searched_next`); "Type it…" asks for the title by hand over it, from what is
-// typed in it (`titling`). An album is searched for as an album (`album_searched`, of the sources
-// of music the screen gives, `consult`); without a source, or for the albums of an artist, the
-// title is asked by hand at once.
-void LibraryDesk::searched(TidyCard& card, const std::string& item) {
-    const auto found = std::find_if(card.items().begin(), card.items().end(), [&item](const TidyCard::Item& one) { return one.name == item; });
-
-    if (found == card.items().end()) return;
-
-    const bool music = card.library().holding == Holding::music;
-
-    if (music ? music_.empty() || found->known.albums > 0 : card.inquiry() == nullptr) {
-        titling(item);
+    if (music ? music_.empty() || one.known.albums > 0 : inquiry == nullptr) {
+        titling(intake, item);
 
         return;
     }
 
     if (music) {
-        album_searched(card, *found);
+        album_searched(intake, item);
 
         return;
     }
 
-    auto form = std::make_shared<SearchForm>(item, found->known, card.library().server, card.inquiry());
+    auto form = std::make_shared<SearchForm>(one.name, one.undecided ? one.found : one.known, intake->library().server, inquiry);
     const std::weak_ptr<SearchForm> held = form;
-    const std::weak_ptr<TidyCard> asking = std::static_pointer_cast<TidyCard>(card.shared_from_this());
+    const std::weak_ptr<Intake> asking = intake;
 
     hooks_.add(form->on<Identified>([this, asking, item](Identified& what) {
-        const std::shared_ptr<TidyCard> one = asking.lock();
+        const std::shared_ptr<Intake> owner = asking.lock();
 
-        if (one == nullptr) return;
+        if (owner == nullptr) return;
 
-        one->identify(item, std::move(what.known));
+        owner->identify(item, std::move(what.known));
 
         if (!what.next) return;
 
-        if (const std::optional<std::string> next = one->next_open(item)) works_.run(searched_next(asking, *next));
+        if (const std::optional<std::size_t> next = owner->next_open(item)) works_.run(searched_next(asking, *next));
     }));
-    hooks_.add(form->on<ManualAsked>([this, held, item](ManualAsked& what) { titling(item, what.typed, held); }));
+    hooks_.add(form->on<ManualAsked>([this, held, asking, item](ManualAsked& what) { titling(asking, item, what.typed, held); }));
 
     if (shown(form)) form->focused();
 }
 
-// The window that searches the sources of music for the album `item` of the tidying `card`, by
-// its artist and title: the release chosen names it "Artist - Album (Year)" (`TidyCard::name`, not
-// by hand), and the rest as for a film (`searched`).
-void LibraryDesk::album_searched(TidyCard& card, const TidyCard::Item& item) {
-    const std::string name = item.name;
-    auto inquiry = std::make_shared<Inquiry>(card.files(), card.root(), music_);
-    auto form = std::make_shared<AlbumSearchForm>(name, AlbumClues{item.known.artist, item.known.name.title, item.known.name.year, {}}, inquiry);
+// The window that searches the sources of music for the album `item` of `intake`, by its artist
+// and title: the release chosen names it "Artist - Album (Year)" (`Intake::name`), and the rest as
+// for a film (`searched`).
+void LibraryDesk::album_searched(const std::shared_ptr<Intake>& intake, std::size_t item) {
+    const Intake::Item& one = intake->items()[item];
+    auto inquiry = std::make_shared<Inquiry>(intake->files(), intake->root(), music_);
+    auto form = std::make_shared<AlbumSearchForm>(one.name, AlbumClues{one.known.artist, one.known.name.title, one.known.name.year, {}}, inquiry);
     const std::weak_ptr<AlbumSearchForm> held = form;
-    const std::weak_ptr<TidyCard> asking = std::static_pointer_cast<TidyCard>(card.shared_from_this());
+    const std::weak_ptr<Intake> asking = intake;
 
-    hooks_.add(form->on<AlbumIdentified>([this, asking, name](AlbumIdentified& what) {
-        const std::shared_ptr<TidyCard> one = asking.lock();
+    hooks_.add(form->on<AlbumIdentified>([this, asking, item](AlbumIdentified& what) {
+        const std::shared_ptr<Intake> owner = asking.lock();
 
-        if (one == nullptr) return;
+        if (owner == nullptr) return;
 
         const AlbumRelease& release = what.release;
         const std::optional<int> year = release.first_year ? release.first_year : release.year;
 
-        one->name(name, release.artist + " - " + release.title + (year ? " (" + std::to_string(*year) + ")" : std::string{}), false);
+        (void)owner->name(item, release.artist + " - " + release.title + (year ? " (" + std::to_string(*year) + ")" : std::string{}), false);
 
         if (!what.next) return;
 
-        if (const std::optional<std::string> next = one->next_open(name)) works_.run(searched_next(asking, *next));
+        if (const std::optional<std::size_t> next = owner->next_open(item)) works_.run(searched_next(asking, *next));
     }));
-    hooks_.add(form->on<ManualAsked>([this, held, name](ManualAsked&) {
+    hooks_.add(form->on<ManualAsked>([this, held, asking, item](ManualAsked&) {
         if (const std::shared_ptr<AlbumSearchForm> window = held.lock()) window->close();
 
-        titling(name);
+        titling(asking, item);
     }));
 
     if (shown(form)) form->focused();
 }
 
-// The window that searches the sources for the item `item` of `card`, once the one before closed.
-tal::Task<void> LibraryDesk::searched_next(std::weak_ptr<TidyCard> card, std::string item) {
+// The window that searches the sources for the item `item` of `intake`, once the one before closed.
+tal::Task<void> LibraryDesk::searched_next(std::weak_ptr<Intake> intake, std::size_t item) {
     co_await tal::after(std::chrono::milliseconds{0});
 
-    if (const std::shared_ptr<TidyCard> one = card.lock()) searched(*one, item);
+    if (const std::shared_ptr<Intake> one = intake.lock()) searched(one, item);
 }
 
-// A title asked for the item `item` of the tidying in the active pane: the window of its title
-// and year, holding `typed`, which sets it there, or says that it wants a year and stays (an album
-// wants none: "Artist - Album", the year when it is known). Asked over the window `over` (the
-// search), it goes back to it in place of cancelling, and setting the title closes that too.
-void LibraryDesk::titling(const std::string& item, std::string typed, std::weak_ptr<tal::Window> over) {
-    auto form = std::make_shared<TitleForm>(item, std::move(typed), !over.expired());
+// The title and year of the item `item` of `intake` asked by hand (Enter in its window, or "Type
+// it…" of the search over it, `over`), holding `typed`: set there (`Intake::name`), or the window
+// says that it wants a year and stays (an album wants none). Over the search, it goes back to it in
+// place of cancelling, and setting the title closes that too.
+void LibraryDesk::titling(std::weak_ptr<Intake> intake, std::size_t item, std::string typed, std::weak_ptr<tal::Window> over) {
+    const std::shared_ptr<Intake> one = intake.lock();
+
+    if (one == nullptr || item >= one->items().size()) return;
+
+    auto form = std::make_shared<TitleForm>(one->items()[item].name, std::move(typed), !over.expired());
     const std::weak_ptr<TitleForm> held = form;
 
-    hooks_.add(form->on<TitleGiven>([this, held, over](TitleGiven& what) {
+    hooks_.add(form->on<TitleGiven>([intake, held, item, over](TitleGiven& what) {
         const std::shared_ptr<TitleForm> window = held.lock();
-        Pane* pane = workspace_.active();
-        auto* card = pane != nullptr ? dynamic_cast<TidyCard*>(pane->card()) : nullptr;
+        const std::shared_ptr<Intake> asked = intake.lock();
 
-        if (window == nullptr || card == nullptr) return;
+        if (window == nullptr || asked == nullptr) return;
 
-        const Named given = twa::named(tal::Path{what.text + ".mkv"}, this_year(tal::Port<tal::Clock>{}));
-
-        if (given.title.empty() || (!given.year && card->library().holding == Holding::films)) {
+        if (!asked->name(item, what.text)) {
             window->refused(said::tidy::unparsed());
 
             return;
@@ -363,8 +335,6 @@ void LibraryDesk::titling(const std::string& item, std::string typed, std::weak_
         window->close();
 
         if (const std::shared_ptr<tal::Window> searching = over.lock()) searching->close();
-
-        card->name(window->name(), what.text);
     }));
 
     if (shown(form)) form->focused();

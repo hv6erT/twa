@@ -214,7 +214,7 @@ private:
 
     [[nodiscard]] tal::Task<void> intake_let_go(std::weak_ptr<Intake> intake);
 
-    void intake_titling(std::weak_ptr<Intake> intake, std::size_t item, std::string typed);
+    void reviewing();
 
     void postering();
 

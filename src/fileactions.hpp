@@ -58,7 +58,7 @@ public:
 
     void summed();
 
-    void shelving(const std::shared_ptr<Operation>& one, std::size_t items, std::string key);
+    void shelving(const std::shared_ptr<Operation>& one, std::size_t items, std::string key, bool reviewing = false);
 
     void noted(std::string text);
 
@@ -96,6 +96,7 @@ private:
     std::weak_ptr<Operation> waived_;
     std::weak_ptr<Operation> shelved_;
     std::size_t shelved_items_ = 0;
+    bool shelved_review_ = false;
     std::string shelved_key_;
     std::string note_;
 };

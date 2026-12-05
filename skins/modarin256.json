@@ -200,6 +200,7 @@
       {"select": "intake label.section", "style": {"ink": "color180", "bold": true}},
       {"select": "intake label.chip", "style": {"ink": "color187", "paper": "color235"}},
       {"select": "intake label.chip.lit", "style": {"ink": "color253", "paper": "color228", "bold": true}},
+      {"select": "intake label.chip.bad", "style": {"ink": "color230", "paper": "color235"}},
       {"select": "intake label.busy", "style": {"ink": "color228"}},
       {"select": "intake table::ok", "style": {"ink": "color28"}},
       {"select": "intake table::clash", "style": {"ink": "color228"}},

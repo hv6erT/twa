@@ -162,6 +162,10 @@ public:
 
     void furnish(const Furnish& one);
 
+    [[nodiscard]] Reports reports() const;
+
+    void reports(const Reports& one);
+
     void console_shell(std::string_view program);
 
     [[nodiscard]] CardStart card_start() const;

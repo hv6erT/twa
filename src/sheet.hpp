@@ -60,6 +60,7 @@ struct SheetSection {
 struct SheetChip {
     std::string text;
     bool lit = false;
+    bool bad = false;
 
     friend bool operator==(const SheetChip&, const SheetChip&) = default;
 };

@@ -680,9 +680,8 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 // `Filtered`, `OptionAsked`, `SaveAsked`, `SaveEnded`, `CheckAsked`, `ChecksAsked`,
 // `ReleasesAsked`, `ReportAsked`, `SideShowAsked`, `SideTrashAsked`, `ValuesAsked`, `TreeOpened`,
 // `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `CardAsked` and `OpenAsked` of the
-// workspace), and tidyings done, titles, logins and places forgotten asked for, what items ask for
-// and what goes to the journal (`Tidied`, `FinishAsked`, `SearchAsked`, `LoginAsked`,
-// `PlaceForgetAsked`, `ItemAsked`, `Journaled`,
+// workspace), and logins and places forgotten asked for, what items ask for and what goes to the
+// journal (`FinishAsked`, `LoginAsked`, `PlaceForgetAsked`, `ItemAsked`, `Journaled`,
 // `CoverAsked`, `AlbumSearchAsked`, `RevertAsked`, `ReturnAsked`), and a card that follows asking
 // for one of another kind (`RefitAsked`).
 void Workspace::heard(Pane& pane) {
@@ -829,18 +828,8 @@ void Workspace::heard(Pane& pane) {
 
         notified(told_on);
     }));
-    hooks.add(pane.on<Tidied>([this](Tidied& what) {
-        Tidied told_on{what.traces, what.shelving};
-
-        notified(told_on);
-    }));
     hooks.add(pane.on<FinishAsked>([this](FinishAsked& what) {
         FinishAsked told_on{what.files, what.root, what.log, what.forward};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<SearchAsked>([this](SearchAsked& what) {
-        SearchAsked told_on{what.name};
 
         notified(told_on);
     }));

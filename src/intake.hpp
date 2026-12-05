@@ -44,9 +44,18 @@ struct IntakeStopped : tal::Event {
     std::string why;
 };
 
-enum class Bound { coming, clash, deciding, out };
+enum class Bound { coming, clash, deciding, out, fine };
 
 enum class Kept { none, blocked, kind, junk, loose };
+
+enum class Flaw { misplaced, missing, narrow, junk, copy };
+
+struct Furnished {
+    std::vector<Furnishing> adds{};
+    std::string why{};
+    int narrow = 0;
+    std::vector<std::string> lacking{};
+};
 
 [[nodiscard]] std::string compared_said(const Clash& clash);
 
@@ -73,6 +82,11 @@ public:
         std::optional<std::size_t> picked{};
         std::vector<Furnishing> adds{};
         std::string unfurnished{};
+        std::vector<Flaw> flaws{};
+        int narrowest = 0;
+        std::vector<std::string> lacking{};
+        bool copy = false;
+        bool container = false;
         bool examined = false;
         bool touched = false;
         std::uint64_t turn = 0;
@@ -80,6 +94,9 @@ public:
 
     Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, tal::Path from, std::vector<tal::fs::Entry> entries, Vetting rules, Furnish furnish,
            std::shared_ptr<Recognition> recognition, std::vector<std::shared_ptr<Source>> music = {}, tal::Port<tal::Clock> clock = {});
+
+    Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Vetting rules, Furnish furnish, Reports reports, std::vector<std::shared_ptr<Source>> films,
+           std::vector<std::shared_ptr<Source>> music = {}, tal::Port<tal::Clock> clock = {});
 
     Intake(const Intake&) = delete;
     Intake& operator=(const Intake&) = delete;
@@ -95,6 +112,20 @@ public:
     [[nodiscard]] const tal::Path& from() const { return from_; }
 
     [[nodiscard]] const std::vector<Item>& items() const { return items_; }
+
+    [[nodiscard]] bool reviewing() const { return reviewing_; }
+
+    [[nodiscard]] const Reports& reports() const { return reports_; }
+
+    [[nodiscard]] bool surveying() const { return surveying_; }
+
+    [[nodiscard]] std::size_t reviewed() const;
+
+    [[nodiscard]] std::size_t deviating() const;
+
+    [[nodiscard]] std::size_t trashed() const;
+
+    [[nodiscard]] const std::shared_ptr<Recognition>& recognition() const { return recognition_; }
 
     [[nodiscard]] Bound bound(std::size_t item) const;
 
@@ -118,7 +149,11 @@ public:
 
     void pick(std::size_t item, std::size_t place);
 
-    [[nodiscard]] bool name(std::size_t item, const std::string& given);
+    [[nodiscard]] bool name(std::size_t item, const std::string& given, bool by_hand = true);
+
+    void identify(std::size_t item, Recognized made);
+
+    [[nodiscard]] std::optional<std::size_t> next_open(std::size_t after) const;
 
     void run();
 
@@ -129,6 +164,18 @@ public:
 
 private:
     void arrived();
+
+    void add_items(const std::vector<tal::fs::Entry>& entries);
+
+    [[nodiscard]] tal::Task<void> surveyed();
+
+    [[nodiscard]] tal::Task<void> idle();
+
+    [[nodiscard]] tal::Task<std::optional<tal::Path>> container_of(std::size_t item);
+
+    void flawed(std::size_t item);
+
+    void copies();
 
     void examine(std::size_t item, bool clashing = true);
 
@@ -144,9 +191,9 @@ private:
 
     [[nodiscard]] tal::Task<std::optional<tal::Bytes>> drawn(std::vector<Poster> found, std::string& why);
 
-    [[nodiscard]] tal::Task<std::vector<Furnishing>> film_adds(Item one, std::string& why);
+    [[nodiscard]] tal::Task<void> film_adds(Item one, Furnished& made);
 
-    [[nodiscard]] tal::Task<std::vector<Furnishing>> album_adds(Item one, std::string& why);
+    [[nodiscard]] tal::Task<void> album_adds(Item one, Furnished& made);
 
     [[nodiscard]] tal::Task<void> shelved(std::vector<Arrival> arrivals, std::size_t many);
 
@@ -161,6 +208,11 @@ private:
     tal::Path from_;
     Vetting rules_;
     Furnish furnish_;
+    Reports reports_{};
+    bool reviewing_ = false;
+    bool surveying_ = false;
+    bool copied_ = false;
+    std::optional<tal::Pending<void>> waiting_{};
     std::shared_ptr<Recognition> recognition_;
     std::vector<std::shared_ptr<Source>> music_;
     std::shared_ptr<Inquiry> music_inquiry_;

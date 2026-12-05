@@ -167,10 +167,23 @@ tal::Task<void> founded_down(tal::Port<tal::fs::Files> files, tal::Path root, ta
     }
 }
 
-// Notes `what` of the library at `root` as put aside into its trash, before the rest.
+// Notes `what` of the library at `root` as put aside into its trash, before the rest, once: under
+// a name of its own there (`put_aside`), "name (2)" and on when another put aside by the same steps
+// took that name (`noted`).
 tal::Task<void> put_aside_step(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path what, tal::Port<tal::Clock> clock, std::vector<Operation::Trace>& before, std::set<std::string>& noted) {
+    if (!noted.insert("aside of " + what.text()).second) co_return;
+
     co_await founded_down(files, root, library_trash(root), before, noted);
-    before.push_back(Operation::Trace{Operation::Deed::moved, what, put_aside(root, what.name(), clock), {}, {}, {}});
+
+    const std::string stem{what.stem()};
+    const std::string extension{what.extension()};
+    tal::Path to = put_aside(root, what.name(), clock);
+
+    for (int number = 2; noted.contains(to.text()); ++number)
+        to = put_aside(root, stem + " (" + std::to_string(number) + ")" + (extension.empty() ? std::string{} : "." + extension), clock);
+
+    noted.insert(to.text());
+    before.push_back(Operation::Trace{Operation::Deed::moved, what, to, {}, {}, {}});
 }
 
 // Notes the film `present` of the library at `root` put aside with the files of its name.
@@ -700,7 +713,7 @@ namespace {
 // The steps in `made` that carry `arrivals` into the library at `root` (of `library`), copied or
 // moved (`kind`), before the sieve (`shelving_of`); `noted` holds the folders noted as made.
 tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, int now, tal::Port<tal::Clock> clock,
-                           Operation::Shelving& made, std::set<std::string>& noted) {
+                           Operation::Shelving& made, std::set<std::string>& noted, Vetting rules = {}, bool sweep = false) {
     const bool moving = kind == Operation::Kind::move;
 
     for (const Arrival& one : arrivals) {
@@ -708,6 +721,36 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
         const bool folder = folder_like(one.entry);
 
         if (one.clash && settling == Settling::skip) continue;
+
+        if (one.reviewed && (one.junk || (one.clash && settling == Settling::discard))) {
+            if (!one.junk || sweep) co_await put_aside_step(files, root, one.entry.where, clock, made.before, noted);
+
+            continue;
+        }
+
+        if (one.reviewed && (one.known.target.empty() || one.known.standing == Standing::unknown)) continue;
+
+        if (one.reviewed && sweep) {
+            const std::vector<Sifted> inside = co_await sifted_in_place(files, one.entry, rules);
+
+            for (const Sifted& file : inside)
+                if (file.said.lot != Lot::kept) co_await put_aside_step(files, root, file.from, clock, made.before, noted);
+        }
+
+        if (one.reviewed && one.known.standing == Standing::placed) {
+            if (one.clash && settling == Settling::replace) {
+                const tal::Path present_folder = one.clash->present.parent();
+
+                if (!present_folder.same(root) && !present_folder.same(one.entry.where) && !one.entry.where.within(present_folder))
+                    co_await put_aside_step(files, root, present_folder, clock, made.before, noted);
+                else co_await film_aside(files, root, one.clash->present, clock, made.before, noted);
+            }
+
+            continue;
+        }
+
+        if (one.reviewed && moving)
+            for (tal::Path at = one.entry.where.parent(); at.within(root) && !at.same(root); at = at.parent()) made.emptied.push_back(at);
 
         if (one.clash && settling == Settling::discard) {
             if (moving) made.before.push_back(Operation::Trace{Operation::Deed::trashed, one.entry.where, {}, {}, {}, {}});
@@ -869,9 +912,13 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
 // root under its own name. Every file goes through the sieve `rules` (`sieved`): what it keeps out
 // stays where it was. Then come the files that furnish them (`furnished`), but for those skipped or
 // thrown away. A move takes away the folders it leaves empty. The year `now` bounds the years of
-// names, `clock` stamps what is put aside.
+// names, `clock` stamps what is put aside. Items of the library itself under review (`reviewed`):
+// one in its place stays there (the copy of it it replaces put aside), one thrown away, and junk
+// (`junk`), go into the library's trash, and one that moves takes away the folders above it it
+// leaves empty; with `sweep`, what the sieve keeps out of their folders goes into the trash too, in
+// place of staying.
 tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, Vetting rules, int now,
-                                           tal::Port<tal::Clock> clock) {
+                                           tal::Port<tal::Clock> clock, bool sweep) {
     Operation::Shelving made;
     std::set<std::string> noted;
     std::vector<Sifted> seen;
@@ -884,9 +931,37 @@ tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal:
     for (const Arrival& one : arrivals)
         if (!one.clash || (one.clash->settling != Settling::skip && one.clash->settling != Settling::discard)) adds.insert(adds.end(), one.adds.begin(), one.adds.end());
 
-    co_await placed_all(files, root, library, kind, std::move(arrivals), now, clock, made, noted);
+    co_await placed_all(files, root, library, kind, std::move(arrivals), now, clock, made, noted, rules, sweep);
     co_await sieved(files, root, std::move(rules), kind == Operation::Kind::move, made, noted, seen);
     co_await furnished(files, root, kind == Operation::Kind::move, std::move(adds), clock, made, noted);
+
+    co_return made;
+}
+
+// What the sieve `rules` says of each file of `entry` of a library as it lies (a folder walked
+// through, or the file alone): each that the sieve keeps stays where it is (its target its own
+// place), the rest with none. The place of each is its path under the folder.
+tal::Task<std::vector<Sifted>> sifted_in_place(tal::Port<tal::fs::Files> files, tal::fs::Entry entry, Vetting rules) {
+    std::vector<Sifted> made;
+    std::vector<tal::fs::Entry> inside;
+
+    if (!folder_like(entry)) {
+        inside.push_back(entry);
+    } else {
+        try {
+            inside = co_await files->walk(entry.where);
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    for (const tal::fs::Entry& one : inside) {
+        if (folder_like(one)) continue;
+
+        const std::string place = folder_like(entry) ? under(entry.where, one.where) : std::string{one.where.name()};
+        const Vetted said = co_await vetted(files, one.where, place, rules);
+
+        made.push_back(Sifted{one.where, place, said, said.lot == Lot::kept ? one.where : tal::Path{}});
+    }
 
     co_return made;
 }

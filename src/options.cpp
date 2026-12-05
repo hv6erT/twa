@@ -599,6 +599,24 @@ void Options::furnish(const Furnish& one) {
     altered();
 }
 
+// What the review of a library reports: what lies out of place or under a wrong name, what lacks
+// its poster, cover or description, a poster or cover too small, junk and blocked files in the
+// folders of its items, and two copies of one film.
+Reports Options::reports() const {
+    return Reports{settings_->get(preset::reports::misplaced), settings_->get(preset::reports::missing), settings_->get(preset::reports::narrow), settings_->get(preset::reports::junk),
+                   settings_->get(preset::reports::copies)};
+}
+
+// Keeps what the review of a library reports (`one`).
+void Options::reports(const Reports& one) {
+    settled(preset::reports::misplaced, one.misplaced);
+    settled(preset::reports::missing, one.missing);
+    settled(preset::reports::narrow, one.narrow);
+    settled(preset::reports::junk, one.junk);
+    settled(preset::reports::copies, one.copies);
+    altered();
+}
+
 // Offers the skins `given` from now on.
 void Options::skins(std::shared_ptr<const Skins> given) { skins_ = std::move(given); }
 
@@ -1765,7 +1783,8 @@ private:
 // the junk and the blocked, each list a field of endings parted by commas, kept on Enter or on
 // leaving it (`endings_of`), with what the sieve judges beyond the endings said under them; and
 // what the libraries furnish what comes in with (`Options::furnish`), four switches turned by Space
-// or a click.
+// or a click; beside them, the same way, five switches of what the review of a library reports
+// (`Options::reports`).
 class OptionsView::Library : public Part {
 public:
     explicit Library(OptionsCard& card) : Part(card), rows_(std::make_shared<Rows>()) {
@@ -1808,10 +1827,19 @@ public:
         }
 
         labeled(said::options::sieve::grounds(), "hint");
-        labeled(said::options::furnish::heading(), "heading");
-        furnishing_ = &children().add<RowsTable>(furnished_rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{1, 20}, tal::Edge::start}});
+        tal::Row& switches = children().add<tal::Row>(2);
+        tal::Column& furnishes = switches.children().add<tal::Column>();
+        tal::Column& reports = switches.children().add<tal::Column>();
+
+        furnishes.share(tal::Share{1, 20});
+        reports.share(tal::Share{1, 20});
+        furnishes.children().add<tal::Label>(said::options::furnish::heading()).add_class("heading");
+        furnishing_ = &furnishes.children().add<RowsTable>(furnished_rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{1, 20}, tal::Edge::start}});
         furnishing_->heading = false;
-        labeled(said::options::furnish::hint(), "hint");
+        reports.children().add<tal::Label>(said::options::reports::heading()).add_class("heading");
+        reporting_ = &reports.children().add<RowsTable>(reported_rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{1, 20}, tal::Edge::start}});
+        reporting_->heading = false;
+        furnishes.children().add<tal::Label>(said::options::furnish::hint()).add_class("hint");
 
         hooks_.add(furnishing_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
             if (what.key != *tal::Key::from_string("Space")) return;
@@ -1820,6 +1848,13 @@ public:
             furnished(*furnishing_->current);
         }));
         hooks_.add(furnishing_->on<Clicked>([this](Clicked& what) { furnished(what.row); }));
+        hooks_.add(reporting_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+            if (what.key != *tal::Key::from_string("Space")) return;
+
+            what.take();
+            reported(*reporting_->current);
+        }));
+        hooks_.add(reporting_->on<Clicked>([this](Clicked& what) { reported(what.row); }));
         hooks_.add(sources_->on<tal::Reordered>([this](tal::Reordered& what) { (void)options().move_source(what.from, what.to); }));
         hooks_.add(sources_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
             if (what.key != *tal::Key::from_string("Space")) return;
@@ -1880,6 +1915,18 @@ public:
         for (const auto& [on, text] : switches) made.push_back({tal::Entry{std::string{on ? "[x] " : "[ ] "} + text, {}, {}, tal::Elide::end, false}});
 
         furnished_rows_->set(std::move(made));
+
+        const Reports reports = options().reports();
+        const std::array<std::pair<bool, std::string>, 5> reported{{{reports.misplaced, said::options::reports::misplaced()},
+                                                                    {reports.missing, said::options::reports::missing()},
+                                                                    {reports.narrow, said::options::reports::narrow()},
+                                                                    {reports.junk, said::options::reports::junk()},
+                                                                    {reports.copies, said::options::reports::copies()}}};
+        std::vector<std::vector<tal::Entry>> lines;
+
+        for (const auto& [on, text] : reported) lines.push_back({tal::Entry{std::string{on ? "[x] " : "[ ] "} + text, {}, {}, tal::Elide::end, false}});
+
+        reported_rows_->set(std::move(lines));
     }
 
     [[nodiscard]] tal::List* list() const override { return choices_ != nullptr ? &choices_->list() : nullptr; }
@@ -1923,6 +1970,18 @@ private:
 
         *switches[row] = !*switches[row];
         options().furnish(furnish);
+    }
+
+    // Turns the switch on the row `row` of what the review of a library reports: what lies out of
+    // place, what lacks a picture or description, a picture too small, junk, two copies.
+    void reported(std::size_t row) {
+        Reports reports = options().reports();
+        const std::array<bool*, 5> switches{&reports.misplaced, &reports.missing, &reports.narrow, &reports.junk, &reports.copies};
+
+        if (row >= switches.size()) return;
+
+        *switches[row] = !*switches[row];
+        options().reports(reports);
     }
 
     // Keeps the endings `field` gives as the list `one` of the sieve (`endings_of`), shown again as
@@ -2024,6 +2083,8 @@ private:
     std::vector<tal::Field*> sieve_;
     std::shared_ptr<twa::Rows> furnished_rows_ = std::make_shared<twa::Rows>();
     RowsTable* furnishing_ = nullptr;
+    std::shared_ptr<twa::Rows> reported_rows_ = std::make_shared<twa::Rows>();
+    RowsTable* reporting_ = nullptr;
     tal::Scope reads_;
     tal::Scope works_;
     tal::Scope keys_;

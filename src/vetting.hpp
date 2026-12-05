@@ -40,6 +40,16 @@ struct Furnish {
     friend bool operator==(const Furnish&, const Furnish&) = default;
 };
 
+struct Reports {
+    bool misplaced = true;
+    bool missing = true;
+    bool narrow = true;
+    bool junk = true;
+    bool copies = true;
+
+    friend bool operator==(const Reports&, const Reports&) = default;
+};
+
 inline constexpr std::size_t head_bytes = 64;
 
 [[nodiscard]] Vetted vetted(std::string_view place, const tal::Bytes& head, const Vetting& rules);

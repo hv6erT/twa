@@ -108,11 +108,43 @@ std::string other_library(Holding holding) { return holding == Holding::films ? 
 // The library at `root` by its name, or its path when it has none.
 std::string library_name(const tal::Path& root) { return root.name().empty() ? root.text() : std::string{root.name()}; }
 
-// The chips of the item `one` of a library holding `holding`: of a film its picture (the tier and
-// the codec), HDR (standing out), its sound and subtitles by language, its length, and the source
-// that named it with its share; of an album its format and its tracks; of an item kept out, why.
+// What the file named `name` an item lacks says as a chip: "brak plakatu", "brak opisu".
+std::string lacking_said(const std::string& name) {
+    if (name == "poster.jpg") return said::review::lacks_poster();
+
+    if (name == "fanart.jpg") return said::review::lacks_fanart();
+
+    if (name == "cover.jpg") return said::review::lacks_cover();
+
+    if (name == "album.nfo") return said::review::lacks_album();
+
+    if (name == "artist.nfo") return said::review::lacks_artist();
+
+    return said::review::lacks_description();
+}
+
+// The chips of the item `one` of a library holding `holding`: under review first what it is out of
+// the rules by (`Flaw`, each saying what is wrong); of a film its picture (the tier and the codec),
+// HDR (standing out), its sound and subtitles by language, its length, and the source that named
+// it with its share; of an album its format and its tracks; of an item kept out, why.
 std::vector<SheetChip> chips_of(const Intake::Item& one, Holding holding) {
     std::vector<SheetChip> made;
+
+    for (const Flaw flaw : one.flaws) {
+        switch (flaw) {
+            case Flaw::misplaced: made.push_back({said::review::misplaced(), false, true}); break;
+            case Flaw::junk:
+                if (one.kept == Kept::none) made.push_back({said::review::junk(), false, true});
+                break;
+            case Flaw::copy: made.push_back({said::review::copy(), false, true}); break;
+            case Flaw::narrow:
+                made.push_back({holding == Holding::films ? said::review::small_poster(std::to_string(one.narrowest)) : said::review::small_cover(std::to_string(one.narrowest)), false, true});
+                break;
+            case Flaw::missing:
+                for (const std::string& name : one.lacking) made.push_back({lacking_said(name), false, true});
+                break;
+        }
+    }
 
     switch (one.kept) {
         case Kept::blocked:
@@ -165,8 +197,19 @@ std::vector<SheetChip> chips_of(const Intake::Item& one, Holding holding) {
 
 // The line under the chips of the item `one` (where it stands, `bound`) coming from `from` into the
 // library at `root` (holding `holding`): where it goes, what is there already, what it waits for,
-// or why it stays out and where.
-std::string standing_of(const Intake::Item& one, Bound bound, const tal::Path& root, Holding holding, const std::string& from) {
+// or why it stays out and where. Under review (`reviewing`): where it lies, and where it moves to,
+// that it is in its place, the copy it is the second of, or that it goes into the trash.
+std::string standing_of(const Intake::Item& one, Bound bound, const tal::Path& root, Holding holding, const std::string& from, bool reviewing) {
+    if (reviewing && one.kept != Kept::none) return said::review::junk_said(ground_said(one.vetted.ground));
+
+    if (reviewing && one.kept == Kept::none && bound != Bound::deciding && one.found.standing != Standing::waiting) {
+        const std::string here = one.entry.where.text();
+
+        if (one.copy && one.clash) return said::review::copy_said(here, one.clash->present.parent().text());
+
+        if (one.known.standing == Standing::placed) return said::review::in_place(here);
+    }
+
     switch (one.kept) {
         case Kept::blocked: return said::intake::blocked_said(from);
         case Kept::kind: return holding == Holding::films ? said::intake::album_said(library_name(root), from, other_library(holding)) : said::intake::film_said(library_name(root), from, other_library(holding));
@@ -199,7 +242,7 @@ std::string standing_of(const Intake::Item& one, Bound bound, const tal::Path& r
 
         for (const std::string& part : parts) folder = folder / part;
 
-        going = said::intake::going_to(folder.text());
+        going = reviewing ? said::review::moves(one.entry.where.text(), folder.text()) : said::intake::going_to(folder.text());
     }
 
     if (bound == Bound::deciding) return said::intake::deciding_said() + " · " + going;
@@ -267,13 +310,18 @@ char32_t answer_letter(Settling how) {
 }
 
 // The sign of the item `item` where it stands (`bound`): ✔ coming in, ⇄ meeting what is there, ?
-// to be decided, ✗ blocked, ↷ of the other library, – junk or a file on its own.
+// to be decided, ✗ blocked, ↷ of the other library, – junk or a file on its own; under review, to be
+// put right: → out of its place, ! for anything else.
 std::string bound_sign(const Intake::Item& item, Bound bound) {
     switch (bound) {
-        case Bound::coming: return "✔";
+        case Bound::coming:
+            if (item.flaws.empty()) return "✔";
+
+            return std::find(item.flaws.begin(), item.flaws.end(), Flaw::misplaced) != item.flaws.end() ? "→" : "!";
         case Bound::clash: return "⇄";
         case Bound::deciding: return "?";
-        case Bound::out: break;
+        case Bound::out:
+        case Bound::fine: break;
     }
 
     return item.kept == Kept::blocked ? "✗" : item.kept == Kept::kind ? "↷" : "–";
@@ -314,7 +362,7 @@ private:
 // in N" (Ctrl+Enter), and the line of the keys. Space turns the item in or out, Enter asks for its
 // title and year (`TitleAsked`); the window closes as "Carry in" starts (`Intake::run`).
 IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
-    : Form(said::intake::title(library_name(intake->root()))), intake_(std::move(intake)), rows_(std::make_shared<Rows>()) {
+    : Form(intake->reviewing() ? said::review::title(library_name(intake->root())) : said::intake::title(library_name(intake->root()))), intake_(std::move(intake)), rows_(std::make_shared<Rows>()) {
     add_class("intake");
 
     tal::Row& top = body().children().add<tal::Row>(2);
@@ -369,7 +417,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
     (void)foot.children().add<tal::Button>(cancel_);
     foot.children().add<tal::Button>(go_).primary = true;
 
-    tal::Label& keys = body().children().add<tal::Label>(said::intake::keys());
+    tal::Label& keys = body().children().add<tal::Label>(intake_->reviewing() ? said::review::keys() : said::intake::keys());
 
     keys.add_class("hint");
     keys.elide = tal::Elide::end;
@@ -412,6 +460,18 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
     heard_.add(list_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         const std::optional<std::size_t> at = item();
         const char32_t letter = what.key.letter();
+
+        if (what.key == *tal::Key::from_string("Ctrl+F")) {
+            what.take();
+
+            if (at && intake_->items()[*at].kept == Kept::none) {
+                SearchAsked asked{*at};
+
+                notified(asked);
+            }
+
+            return;
+        }
 
         if (letter >= U'1' && letter <= U'9' && what.key.mods() == tal::Mods{}) {
             what.take();
@@ -475,10 +535,11 @@ void IntakeForm::shown() {
                 std::string named;
 
                 switch (group) {
-                    case Bound::coming: named = said::intake::coming(); break;
+                    case Bound::coming: named = intake.reviewing() ? said::review::fix() : said::intake::coming(); break;
                     case Bound::clash: named = said::intake::clashing(); break;
                     case Bound::deciding: named = said::intake::deciding(); break;
-                    case Bound::out: named = said::intake::out(); break;
+                    case Bound::out:
+                    case Bound::fine: named = said::intake::out(); break;
                 }
 
                 made.push_back({tal::Entry{"── " + named + " ──", "group", {}, tal::Elide::end, true}});
@@ -487,11 +548,13 @@ void IntakeForm::shown() {
             }
 
             const Intake::Item& one = intake.items()[at];
-            const std::string sign_part = group == Bound::coming ? "ok" : group == Bound::clash ? "clash" : group == Bound::deciding ? "decide" : one.kept == Kept::blocked ? "bad" : "out";
+            const std::string sign = bound_sign(one, group);
+            const std::string sign_part = sign == "!" ? "clash" : sign == "→" ? "decide" : group == Bound::coming ? "ok" : group == Bound::clash ? "clash" : group == Bound::deciding ? "decide" : one.kept == Kept::blocked ? "bad" : "out";
             const std::string named_as = one.kept == Kept::none && !one.known.name.title.empty() ? titled_of(one.known.name) : one.name;
+            const bool boxed = one.kept == Kept::none || (intake.reviewing() && !one.flaws.empty());
 
-            made.push_back({tal::Entry{one.kept != Kept::none ? " " : one.chosen ? "■" : "□", {}, {}, tal::Elide::none, false},
-                            tal::Entry{bound_sign(one, group), sign_part, {}, tal::Elide::none, false},
+            made.push_back({tal::Entry{!boxed ? " " : one.chosen ? "■" : "□", {}, {}, tal::Elide::none, false},
+                            tal::Entry{sign, sign_part, {}, tal::Elide::none, false},
                             tal::Entry{named_as, {}, one.chosen ? std::vector<tal::Mark>{} : std::vector<tal::Mark>{tal::Mark{0, named_as.size(), "off", {}}}, tal::Elide::end, false}});
             items.push_back(at);
         }
@@ -503,10 +566,17 @@ void IntakeForm::shown() {
     if (was) point(*was);
     else if (*list_->current < items_of_.size() && !items_of_[*list_->current] && *list_->current + 1 < items_of_.size()) list_->current = *list_->current + 1;
 
-    from_->text = intake.kind() == Operation::Kind::move ? said::intake::from_moving(intake.from().text()) : said::intake::from_copying(intake.from().text());
+    if (intake.reviewing()) {
+        from_->text = intake.surveying() ? said::review::surveying(std::to_string(intake.reviewed())) : said::review::deviating(std::to_string(intake.deviating()), std::to_string(intake.reviewed()));
+        summary_->text = said::review::summary(std::to_string(intake.chosen()), std::to_string(intake.trashed()), std::to_string(intake.added()));
+        go_->text(said::review::go(std::to_string(intake.chosen())));
+    } else {
+        from_->text = intake.kind() == Operation::Kind::move ? said::intake::from_moving(intake.from().text()) : said::intake::from_copying(intake.from().text());
+        summary_->text = said::intake::summary(std::to_string(intake.chosen()), from, std::to_string(intake.junk()), std::to_string(intake.blocked()), std::to_string(intake.added()));
+        go_->text(said::intake::go(std::to_string(intake.chosen())));
+    }
+
     busy_->text = intake.recognizing() ? said::incoming::recognizing() : std::string{};
-    summary_->text = said::intake::summary(std::to_string(intake.chosen()), from, std::to_string(intake.junk()), std::to_string(intake.blocked()), std::to_string(intake.added()));
-    go_->text(said::intake::go(std::to_string(intake.chosen())));
     go_->enable(!intake.recognizing() && intake.chosen() > 0);
     detailed();
 }
@@ -589,7 +659,7 @@ void IntakeForm::detailed() {
     heading_ = one->kept == Kept::none && !one->known.name.title.empty() ? titled_of(one->known.name) : one->name;
     title_->text = heading_;
     chips_->set(chips_of(*one, intake.library().holding));
-    standing_->text = standing_of(*one, bound, intake.root(), intake.library().holding, from);
+    standing_->text = standing_of(*one, bound, intake.root(), intake.library().holding, from, intake.reviewing());
     pictured(*one);
     picture_->vacant = cover_of(*one, intake.library().holding);
 
@@ -625,7 +695,7 @@ void IntakeForm::detailed() {
     if (one->kept == Kept::none && one->clash) {
         const Clash& clash = *one->clash;
 
-        section(said::intake::there_already());
+        section(one->copy ? said::review::copies() : said::intake::there_already());
 
         if (!clash.series) {
             const auto picture = [](const Release& release) {
@@ -661,15 +731,17 @@ void IntakeForm::detailed() {
                 {said::intake::length_row(), clash.there.length ? clock_of(*clash.there.length) : std::string{"—"}, clash.coming.length ? clock_of(*clash.coming.length) : std::string{"—"}, {}},
                 {said::intake::size_row(), tal::text::size(clash.there.size), tal::text::size(clash.coming.size), {}},
             }};
+            const std::string there_column = one->copy ? said::review::other_column() : said::intake::there_column();
+            const std::string coming_column = one->copy ? said::review::this_column() : said::intake::coming_column();
             int first = 0;
-            int second = tal::text::width(said::intake::there_column());
+            int second = tal::text::width(there_column);
 
             for (const Compared& row : rows) {
                 first = std::max(first, tal::text::width(row.what));
                 second = std::max(second, tal::text::width(row.there));
             }
 
-            line(*sections_, padded({}, first + 2) + padded(said::intake::there_column(), second + 2) + said::intake::coming_column(), "hint");
+            line(*sections_, padded({}, first + 2) + padded(there_column, second + 2) + coming_column, "hint");
 
             for (const Compared& row : rows) {
                 const std::string start = padded(row.what, first + 2);
@@ -710,6 +782,8 @@ void IntakeForm::detailed() {
 
     section(said::intake::files());
 
+    const bool sweeping = intake.reviewing() && intake.reports().junk;
+
     if (one->kept == Kept::kind) {
         const std::string start = "– " + one->name + (one->foldered ? "/" : "") + "  ";
         const std::string where = said::intake::belongs(from, other_library(intake.library().holding));
@@ -747,7 +821,15 @@ void IntakeForm::detailed() {
         std::string where;
         std::string part;
 
-        if (file.said.lot == Lot::blocked) {
+        if (intake.reviewing() && file.said.lot != Lot::kept) {
+            sign = file.said.lot == Lot::blocked ? "✗" : "–";
+            where = sweeping ? said::review::to_trash(ground_said(file.said.ground)) : said::review::kept_junk(ground_said(file.said.ground));
+            part = file.said.lot == Lot::blocked ? "bad" : "junk";
+        } else if (intake.reviewing() && one->kept == Kept::none && !file.to.empty() && file.to.same(file.from)) {
+            sign = "✔";
+            where = said::review::unchanged();
+            part = "keep";
+        } else if (file.said.lot == Lot::blocked) {
             sign = "✗";
             where = said::intake::blocked_file(from, ground_said(file.said.ground));
             part = "bad";

@@ -1,0 +1,550 @@
+#include <algorithm>
+#include <chrono>
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "tal/clipboard.hpp"
+#include "tal/desktop.hpp"
+#include "tal/document.hpp"
+#include "tal/fs.hpp"
+#include "tal/http.hpp"
+#include "tal/key.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/process.hpp"
+#include "tal/scene.hpp"
+#include "tal/text.hpp"
+#include "tal/window.hpp"
+
+#include "tal/testing.hpp"
+
+#include "desk.hpp"
+#include "intake.hpp"
+#include "intakeform.hpp"
+#include "journal.hpp"
+#include "library.hpp"
+#include "options.hpp"
+#include "pictures.hpp"
+#include "said.hpp"
+#include "screen.hpp"
+
+// The review of a library (Alt+U): the window of what comes in over the whole library, only what
+// stands out of the rules in it, put right through the queue and taken back as one.
+
+namespace {
+
+using namespace std::chrono_literals;
+using tal::Code;
+using tal::Key;
+using tal::Path;
+using tal::testing::Scene;
+using twa::Bound;
+using twa::Flaw;
+using twa::Settling;
+using twa::Standing;
+using twa::trial::Desk;
+
+// What is at `where` on the disk of `desk`, as text.
+std::string text_at(Desk& desk, const std::string& where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where}))); }
+
+// Whether `where` is on the disk of `desk`.
+bool on_disk(Desk& desk, const std::string& where) {
+    try {
+        (void)tal::wait(desk.loop, desk.memory->look(Path{where}));
+    } catch (const tal::Trouble&) {
+        return false;
+    }
+
+    return true;
+}
+
+// The head of a picture in PNG `wide` pixels across: as much as tells its size.
+std::string png_of(unsigned wide) {
+    std::string made{"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR", 16};
+
+    for (const unsigned value : {wide, 400U})
+        for (int shift = 24; shift >= 0; shift -= 8) made += static_cast<char>((value >> shift) & 0xFFU);
+
+    return made + std::string(8, '\0');
+}
+
+// The description of a film `title` that TMDB numbers `id`.
+std::string nfo_of(const std::string& title, const std::string& id) { return R"(<?xml version="1.0"?><movie><title>)" + title + R"(</title><uniqueid type="tmdb">)" + id + "</uniqueid></movie>"; }
+
+// A film `name` in its own folder at `folder` of the library of films, numbered `id` at TMDB by its
+// description (no number for none), with a poster `wide` pixels across (none for 0) and a
+// background when `fanart`; the film of ffmpeg (Polish sound and subtitles) when `real`.
+void film(Desk& desk, const std::string& folder, const std::string& name, const std::string& id, unsigned wide, bool fanart, bool real = false) {
+    desk.folder(folder);
+    desk.file(folder + "/" + name + ".mkv", real ? twa::trial::film_mkv() : "film " + name);
+    desk.file(folder + "/movie.nfo", id.empty() ? R"(<?xml version="1.0"?><movie><title>)" + name + "</title></movie>" : nfo_of(name, id));
+
+    if (wide > 0) desk.file(folder + "/poster.jpg", wide < 600 ? std::string{twa::pictures::tmdb} : png_of(wide));
+
+    if (fanart) desk.file(folder + "/fanart.jpg", "fanart");
+}
+
+// A library of films: Heat (a film with Polish sound) with a poster too small (240 px), Upał a
+// worse second copy of it (its poster of 800 px wide enough, no background); Solaris out of place in
+// "Polskie" with junk of the same name as Alien's; Alien with junk and a program in its folder;
+// Ronin without a background, its poster small but none wider at the source; Diuna in order (its
+// description without numbers); Obsesja without a background nor numbers, the source sure of no
+// film of its name; and Thumbs.db at the root. TMDB gives the posters of Heat (1000 px), the backgrounds
+// of Heat and Ronin, and a poster of Ronin of 200 px.
+void library(Desk& desk) {
+    desk.folder("/Filmy");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    film(desk, "/Filmy/Heat (1995)", "Heat (1995)", "949", 240, true, true);
+    film(desk, "/Filmy/Upał (1995)", "Upał (1995)", "949", 800, false);
+    desk.folder("/Filmy/Polskie");
+    film(desk, "/Filmy/Polskie/Solaris 1972", "Solaris 1972", "593", 800, true);
+    desk.file("/Filmy/Polskie/Solaris 1972/Torrent downloaded from.txt", "torrent");
+    film(desk, "/Filmy/Alien (1979)", "Alien (1979)", "348", 800, true);
+    desk.file("/Filmy/Alien (1979)/Torrent downloaded from.txt", "torrent");
+    desk.file("/Filmy/Alien (1979)/setup.exe", "MZ program");
+    film(desk, "/Filmy/Ronin (1998)", "Ronin (1998)", "8195", 240, false);
+    film(desk, "/Filmy/Diuna (2021)", "Diuna (2021)", "", 800, true);
+    film(desk, "/Filmy/Obsesja (1976)", "Obsesja (1976)", "", 800, false);
+    desk.file("/Filmy/Thumbs.db", "thumbs");
+    desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+    desk.web->script = {{"/movie/949/images", 200, R"({"posters": [{"file_path": "/p949.jpg", "iso_639_1": "pl"}], "backdrops": [{"file_path": "/b949.jpg", "iso_639_1": null}]})"},
+                        {"/movie/8195/images", 200, R"({"posters": [{"file_path": "/p8195.jpg", "iso_639_1": "pl"}], "backdrops": [{"file_path": "/b8195.jpg", "iso_639_1": null}]})"},
+                        {"/t/p/w780/p949.jpg", 200, png_of(1000)},
+                        {"/t/p/w780/p8195.jpg", 200, png_of(200)},
+                        {"/t/p/w1280/b949.jpg", 200, "the background of Heat"},
+                        {"/t/p/w1280/b8195.jpg", 200, "the background of Ronin"},
+                        {"query=Obsesja", 200, R"({"results": [{"id": 1, "title": "Obsession", "release_date": "1977-01-01"}]})"},
+                        {"/movie/1?", 200, R"({"runtime": 98})"}};
+}
+
+// A screen over the disk of `desk`, home at `home`, its settings `settings`, shown on `scene`.
+struct Shown {
+    Shown(Desk& desk, Scene& scene, Path home = Path{"/Filmy"}, std::optional<std::string_view> settings = std::nullopt) : document(scene.time()), desk_(desk), scene_(scene) {
+        layers = &document.children().add<tal::Layers>();
+        screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
+                                               tal::Port<tal::Desktop>{desk.desktop}, std::move(home), std::nullopt, twa::trial::settings_of(desk, settings));
+        (void)layers->open(screen);
+        scene.show(document);
+        screen->begun();
+        QUIETED(desk.loop);
+        scene.wait(0ms);
+        QUIETED(desk.loop);
+    }
+
+    // Alt+U, the review weighed whole: its window, or none.
+    twa::IntakeForm* reviewed() {
+        scene_.press(*Key::from_string("Alt+U"));
+        QUIETED(desk_.loop);
+        scene_.wait(0ms);
+        window = dynamic_cast<twa::IntakeForm*>(layers->top());
+
+        if (window == nullptr) return nullptr;
+
+        intake = window->intake();
+        UNTIL(desk_.loop, !intake->recognizing());
+        scene_.wait(0ms);
+
+        return window;
+    }
+
+    // Settles the loop and the scene: the queue done.
+    void settled() {
+        QUIETED(desk_.loop);
+        scene_.wait(0ms);
+        QUIETED(desk_.loop);
+    }
+
+    // The place of the item named `name` of the review.
+    [[nodiscard]] std::size_t at(const std::string& name) const {
+        const auto found = std::find_if(intake->items().begin(), intake->items().end(), [&name](const twa::Intake::Item& one) { return one.name == name; });
+
+        return static_cast<std::size_t>(found - intake->items().begin());
+    }
+
+    // The item of the review named `name`.
+    [[nodiscard]] const twa::Intake::Item& item(const std::string& name) const { return intake->items().at(at(name)); }
+
+    // Whether the item named `name` is out of the rules by `flaw`.
+    [[nodiscard]] bool flawed(const std::string& name, Flaw flaw) const {
+        const std::vector<Flaw>& all = item(name).flaws;
+
+        return std::find(all.begin(), all.end(), flaw) != all.end();
+    }
+
+    tal::Document document;
+    tal::Layers* layers = nullptr;
+    std::shared_ptr<twa::Screen> screen;
+    twa::IntakeForm* window = nullptr;
+    std::shared_ptr<twa::Intake> intake;
+
+private:
+    Desk& desk_;
+    Scene& scene_;
+};
+
+}
+
+// W8e. Alt+U reviews the whole library in the window of what comes in: every item found folder by
+// folder, "Polskie" only a folder of others; the items in the rules (Diuna) not shown. Heat has a
+// poster too small, which a wider one of TMDB replaces; Upał is a second copy of it, compared, not
+// chosen; Solaris lies out of place and moves to its folder at the root, "Polskie" going once
+// empty; Alien keeps junk and a program, Thumbs.db is junk at the root: into the library's trash;
+// Ronin lacks its background, added. The chips say what is wrong, the head where it lies. Put right,
+// it is one entry of the journal, and Ctrl+Z takes it all back.
+TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    library(desk);
+
+    Shown shown{desk, scene};
+    twa::IntakeForm* window = shown.reviewed();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    const twa::Intake& intake = *shown.intake;
+
+    OUGHT(intake.reviewing());
+    SAME(*window->title, twa::said::review::title("Filmy"));
+    OUGHT(shown.item("Polskie").container);
+    SAME(intake.reviewed(), std::size_t{8});
+    SAME(intake.deviating(), std::size_t{7});
+    OUGHT(scene.where(twa::said::review::deviating("7", "8")).has_value());
+    SAME(intake.bound(shown.at("Diuna (2021)")), Bound::fine);
+    OUGHT(!scene.where("Diuna (2021)").has_value());
+    OUGHT(shown.flawed("Heat (1995)", Flaw::narrow));
+    SAME(shown.item("Heat (1995)").narrowest, 240);
+    OUGHT(shown.flawed("Upał (1995)", Flaw::copy));
+    OUGHT(shown.flawed("Upał (1995)", Flaw::missing));
+    OUGHT(!shown.item("Upał (1995)").chosen);
+    SAME(intake.bound(shown.at("Upał (1995)")), Bound::clash);
+    SAME(shown.item("Upał (1995)").clash->settling, Settling::discard);
+    OUGHT(!shown.flawed("Ronin (1998)", Flaw::narrow));
+    OUGHT(shown.flawed("Obsesja (1976)", Flaw::missing));
+    OUGHT(shown.item("Obsesja (1976)").adds.empty() && !shown.item("Obsesja (1976)").unfurnished.empty());
+    OUGHT(!shown.item("Obsesja (1976)").chosen);
+    OUGHT(shown.flawed("Solaris 1972", Flaw::misplaced));
+    OUGHT(shown.flawed("Alien (1979)", Flaw::junk));
+    OUGHT(shown.flawed("Ronin (1998)", Flaw::missing));
+    SAME(shown.item("Ronin (1998)").lacking, (std::vector<std::string>{"fanart.jpg"}));
+    OUGHT(shown.flawed("Thumbs.db", Flaw::junk));
+    OUGHT(scene.where("── " + twa::said::review::fix() + " ──").has_value());
+    SAME(window->go().text(), twa::said::review::go("5"));
+    SAME(window->summary(), twa::said::review::summary("5", "4", "2"));
+    const auto asked = [&desk](const std::string& piece) {
+        return std::count_if(desk.web->asked.begin(), desk.web->asked.end(), [&piece](const tal::net::Request& one) { return one.url.text().find(piece) != std::string::npos; });
+    };
+
+    SAME(asked("query=Diuna"), std::ptrdiff_t{0});
+    SAME(asked("/movie/1/images"), std::ptrdiff_t{0});
+    SAME(twa::bound_sign(shown.item("Solaris 1972"), Bound::coming), std::string{"→"});
+    SAME(twa::bound_sign(shown.item("Alien (1979)"), Bound::coming), std::string{"!"});
+
+    window->point(shown.at("Solaris 1972"));
+    scene.wait(0ms);
+
+    OUGHT(scene.where(twa::said::review::misplaced()).has_value());
+    SAME(window->standing(), twa::said::review::moves("/Filmy/Polskie/Solaris 1972", "/Filmy/Solaris (1972)"));
+
+    window->point(shown.at("Alien (1979)"));
+    scene.wait(0ms);
+
+    OUGHT(scene.where(twa::said::review::junk()).has_value());
+    SAME(window->standing(), twa::said::review::in_place("/Filmy/Alien (1979)"));
+    OUGHT(scene.where(twa::said::review::unchanged()).has_value());
+    OUGHT(scene.where(twa::said::review::to_trash(twa::said::vetting::executable())).has_value());
+
+    window->point(shown.at("Heat (1995)"));
+    scene.wait(0ms);
+
+    OUGHT(scene.where(twa::said::review::small_poster("240")).has_value());
+
+    window->point(shown.at("Ronin (1998)"));
+    scene.wait(0ms);
+
+    OUGHT(scene.where(twa::said::review::lacks_fanart()).has_value());
+
+    window->point(shown.at("Upał (1995)"));
+    scene.wait(0ms);
+
+    OUGHT(scene.where("── " + twa::said::review::copies() + " ──").has_value());
+    OUGHT(scene.where(" " + twa::said::review::copy() + " ").has_value() && scene.where(" " + twa::said::review::copy() + " ")->y == scene.where(twa::said::review::lacks_fanart())->y);
+    OUGHT(window->standing().find("/Filmy/Heat (1995)") != std::string::npos);
+    OUGHT(!shown.flawed("Upał (1995)", Flaw::narrow));
+
+    window->point(shown.at("Thumbs.db"));
+    scene.wait(0ms);
+
+    OUGHT(scene.where("■ ! Thumbs.db").has_value());
+    SAME(window->standing(), twa::said::review::junk_said(twa::said::vetting::system()));
+
+    const std::size_t records = shown.screen->journal().records().size();
+
+    scene.press(*Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(on_disk(desk, "/Filmy/Solaris (1972)/Solaris (1972).mkv"));
+    OUGHT(on_disk(desk, "/Filmy/Solaris (1972)/poster.jpg"));
+    OUGHT(!on_disk(desk, "/Filmy/Polskie"));
+    OUGHT(scene.where(twa::said::review::done("5")).has_value());
+    OUGHT(!on_disk(desk, "/Filmy/Alien (1979)/setup.exe"));
+    OUGHT(!on_disk(desk, "/Filmy/Alien (1979)/Torrent downloaded from.txt"));
+    OUGHT(!on_disk(desk, "/Filmy/Thumbs.db"));
+    SAME(text_at(desk, "/Filmy/Ronin (1998)/fanart.jpg"), std::string{"the background of Ronin"});
+    SAME(text_at(desk, "/Filmy/Heat (1995)/poster.jpg"), png_of(1000));
+    OUGHT(on_disk(desk, "/Filmy/Upał (1995)/Upał (1995).mkv"));
+    SAME(shown.screen->journal().records().size(), records + 1);
+
+    std::size_t trashed = 0;
+
+    for (const tal::fs::Entry& one : tal::wait(desk.loop, desk.memory->list(twa::library_trash(Path{"/Filmy"}))))
+        if (std::string{one.where.name()}.find("-was-") != std::string::npos) ++trashed;
+
+    SAME(trashed, std::size_t{5});
+
+    scene.press(Key{U'z', tal::Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(on_disk(desk, "/Filmy/Polskie/Solaris 1972/Solaris 1972.mkv"));
+    OUGHT(on_disk(desk, "/Filmy/Polskie/Solaris 1972/Torrent downloaded from.txt"));
+    OUGHT(!on_disk(desk, "/Filmy/Solaris (1972)"));
+    OUGHT(on_disk(desk, "/Filmy/Alien (1979)/setup.exe"));
+    OUGHT(on_disk(desk, "/Filmy/Thumbs.db"));
+    OUGHT(!on_disk(desk, "/Filmy/Ronin (1998)/fanart.jpg"));
+    SAME(text_at(desk, "/Filmy/Heat (1995)/poster.jpg"), std::string{twa::pictures::tmdb});
+}
+
+// The second copy of a film is put right only when chosen: Space chooses it as the comparison
+// proposes (the worse one thrown into the library's trash, whole); Z keeps it and throws the other
+// one away. Space leaves an item out, and with nothing chosen nothing can be put right.
+TRIAL("Reviewing: a second copy thrown away, an item left out") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    library(desk);
+
+    Shown shown{desk, scene};
+
+    if (shown.reviewed() == nullptr) {
+        OUGHT(false);
+
+        return;
+    }
+
+    for (const std::string name : {"Heat (1995)", "Solaris 1972", "Alien (1979)", "Ronin (1998)", "Thumbs.db"}) {
+        shown.intake->toggle(shown.at(name));
+
+        OUGHT(!shown.item(name).chosen);
+    }
+
+    SAME(shown.intake->chosen(), std::size_t{0});
+    OUGHT(!shown.window->go().enabled());
+
+    shown.intake->toggle(shown.at("Upał (1995)"));
+    shown.settled();
+
+    OUGHT(shown.item("Upał (1995)").chosen);
+    SAME(shown.item("Upał (1995)").clash->settling, Settling::discard);
+    SAME(shown.intake->trashed(), std::size_t{0});
+
+    scene.press(*Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    OUGHT(!on_disk(desk, "/Filmy/Upał (1995)"));
+    OUGHT(on_disk(desk, "/Filmy/Heat (1995)/Heat (1995).mkv"));
+    OUGHT(on_disk(desk, "/Filmy/Polskie/Solaris 1972/Solaris 1972.mkv"));
+    OUGHT(on_disk(desk, "/Filmy/Thumbs.db"));
+}
+
+// What the options do not report stays out of the window: with every report off nothing stands
+// out; without junk reported, no junk goes to the trash. Without the network the review says what lies on the disk all the same: Ronin lacks its
+// background, said, but nothing is added, so it is not chosen; the poster too small of Heat is not
+// told without a wider one.
+TRIAL("Reviewing: the reports switched off, the network gone") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    library(desk);
+
+    {
+        Shown shown{desk, scene, Path{"/Filmy"}, R"({"reports": {"misplaced": false, "missing": false, "narrow": false, "junk": false, "copies": false}})"};
+
+        OUGHT(shown.reviewed() != nullptr);
+        SAME(shown.intake->deviating(), std::size_t{0});
+        SAME(shown.intake->chosen(), std::size_t{0});
+        OUGHT(scene.where(twa::said::review::deviating("0", "8")).has_value());
+
+        scene.press(Key{Code::escape});
+        shown.settled();
+    }
+
+    {
+        Shown shown{desk, scene, Path{"/Filmy"}, R"({"reports": {"junk": false}})"};
+
+        OUGHT(shown.reviewed() != nullptr);
+        OUGHT(!shown.flawed("Alien (1979)", Flaw::junk));
+        OUGHT(shown.item("Solaris 1972").chosen);
+        SAME(shown.intake->trashed(), std::size_t{0});
+
+        scene.press(Key{Code::escape});
+        shown.settled();
+    }
+
+    desk.web->script.clear();
+
+    Shown shown{desk, scene, Path{"/Filmy"}, "{}"};
+
+    OUGHT(shown.reviewed() != nullptr);
+    OUGHT(shown.flawed("Ronin (1998)", Flaw::missing));
+    OUGHT(shown.item("Ronin (1998)").adds.empty());
+    OUGHT(!shown.item("Ronin (1998)").unfurnished.empty());
+    OUGHT(!shown.item("Ronin (1998)").chosen);
+    OUGHT(!shown.flawed("Heat (1995)", Flaw::narrow));
+    OUGHT(shown.flawed("Solaris 1972", Flaw::misplaced));
+    OUGHT(shown.item("Solaris 1972").chosen);
+}
+
+// A library of music: the folder of an artist is gone into, its album weighed in its place. A
+// cover too small gives way to a wider one of the Cover Art Archive; the album lacks its
+// description, which MusicBrainz gives, and so does the artist.
+TRIAL("Reviewing: an album in its place, its cover too small, its descriptions missing") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+    const auto tagged = [](const std::string& title, const std::string& number) {
+        return twa::trial::mp3({{"TPE2", "Chopin"}, {"TALB", "Nokturny"}, {"TIT2", title}, {"TRCK", number}, {"TDRC", "1996"}, {"TXXX", std::string{"MusicBrainz Album Id\0r-1", 24}}});
+    };
+
+    desk.folder("/Muzyka");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    desk.folder("/Muzyka/Chopin/Nokturny (1996)");
+    desk.file("/Muzyka/Chopin/Nokturny (1996)/01 - Nokturn b-moll.mp3", tagged("Nokturn b-moll", "1"));
+    desk.file("/Muzyka/Chopin/Nokturny (1996)/02 - Nokturn Es-dur.mp3", tagged("Nokturn Es-dur", "2"));
+    desk.file("/Muzyka/Chopin/Nokturny (1996)/cover.jpg", std::string{twa::pictures::tmdb});
+    desk.web->script = {
+        {"/ws/2/release/r-1?", 200,
+         R"({"id": "r-1", "title": "Nokturny", "date": "1996", "artist-credit": [{"name": "Chopin", "artist": {"id": "a-1"}}], "release-group": {"id": "g-1"},
+             "media": [{"position": 1, "tracks": [{"position": 1, "title": "Nokturn b-moll", "recording": {"id": "x-1"}}, {"position": 2, "title": "Nokturn Es-dur", "recording": {"id": "x-2"}}]}]})"},
+        {"coverartarchive.org/release/r-1", 200, R"({"images": [{"front": true, "image": "https://c/front.jpg", "thumbnails": {"1200": "https://c/front-1200.jpg"}}]})"},
+        {"https://c/front-1200.jpg", 200, png_of(1200)}};
+
+    Shown shown{desk, scene, Path{"/Muzyka"}};
+
+    OUGHT(shown.reviewed() != nullptr);
+    OUGHT(shown.item("Chopin").container);
+    OUGHT(shown.flawed("Nokturny (1996)", Flaw::narrow));
+    OUGHT(shown.flawed("Nokturny (1996)", Flaw::missing));
+    SAME(shown.item("Nokturny (1996)").lacking, (std::vector<std::string>{"album.nfo", "artist.nfo"}));
+    OUGHT(shown.item("Nokturny (1996)").chosen);
+
+    scene.press(*Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    SAME(text_at(desk, "/Muzyka/Chopin/Nokturny (1996)/cover.jpg"), png_of(1200));
+    OUGHT(text_at(desk, "/Muzyka/Chopin/Nokturny (1996)/album.nfo").find("<musicbrainzalbumid>r-1</musicbrainzalbumid>") != std::string::npos);
+    OUGHT(text_at(desk, "/Muzyka/Chopin/artist.nfo").find("<name>Chopin</name>") != std::string::npos);
+}
+
+// Closed while it still goes through the library, the review leaves it as it was.
+TRIAL("Reviewing: closed while it goes") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    library(desk);
+
+    Shown shown{desk, scene};
+
+    scene.press(*Key::from_string("Alt+U"));
+    scene.press(Key{Code::escape});
+    shown.settled();
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(on_disk(desk, "/Filmy/Polskie/Solaris 1972/Solaris 1972.mkv"));
+    OUGHT(on_disk(desk, "/Filmy/Thumbs.db"));
+}
+
+// Z on the second copy keeps it in its place and throws the first one, whole, into the library's
+// trash.
+TRIAL("Reviewing: a second copy kept in place of the first") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    library(desk);
+
+    Shown shown{desk, scene};
+
+    if (shown.reviewed() == nullptr) {
+        OUGHT(false);
+
+        return;
+    }
+
+    for (const std::string name : {"Heat (1995)", "Solaris 1972", "Alien (1979)", "Ronin (1998)", "Thumbs.db"}) shown.intake->toggle(shown.at(name));
+
+    shown.window->point(shown.at("Upał (1995)"));
+    scene.press(Key{static_cast<char32_t>(twa::said::intake::letters().at(static_cast<std::size_t>(Settling::replace)))});
+    shown.settled();
+
+    OUGHT(shown.item("Upał (1995)").chosen);
+
+    scene.press(*Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    OUGHT(!on_disk(desk, "/Filmy/Heat (1995)"));
+    OUGHT(on_disk(desk, "/Filmy/Upał (1995)/Upał (1995).mkv"));
+}
+
+// One name in two folders: the film in place at the root and another of its name in "Stare", which
+// would go where the first is; neither takes what the other is. A folder the library does not
+// recognize, with a film and a folder in it ("Nieznany"), is an item, not a folder of others; one
+// without a film ("Puste"), chosen by hand while still unknown, stays where it is.
+TRIAL("Reviewing: one name in two folders, an unknown folder with a folder in it") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    desk.folder("/Filmy");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    film(desk, "/Filmy/Heat (1995)", "Heat (1995)", "949", 800, true);
+    desk.folder("/Filmy/Stare/Heat (1995)");
+    desk.file("/Filmy/Stare/Heat (1995)/Heat (1995).mkv", "another Heat");
+    desk.folder("/Filmy/Polskie/Nieznany/Extras");
+    desk.file("/Filmy/Polskie/Nieznany/Nieznany.mkv", "n");
+    desk.file("/Filmy/Polskie/Nieznany/Extras/Making of.mkv", "m");
+    desk.folder("/Filmy/Polskie/Puste");
+    desk.file("/Filmy/Polskie/Puste/opis.txt", "o");
+
+    Shown shown{desk, scene};
+
+    if (shown.reviewed() == nullptr) {
+        OUGHT(false);
+
+        return;
+    }
+
+    SAME(shown.intake->bound(shown.at("Heat (1995)")), Bound::fine);
+    OUGHT(!shown.flawed("Heat (1995)", Flaw::misplaced));
+    OUGHT(shown.item("Stare").container && shown.item("Polskie").container);
+    OUGHT(!shown.item("Nieznany").container);
+
+    SAME(shown.intake->bound(shown.at("Nieznany")), Bound::deciding);
+
+    for (std::size_t at = 0; at < shown.intake->items().size(); ++at)
+        if (shown.intake->items()[at].chosen) shown.intake->toggle(at);
+
+    SAME(shown.item("Puste").known.standing, Standing::unknown);
+
+    shown.intake->toggle(shown.at("Puste"));
+
+    OUGHT(shown.item("Puste").chosen);
+
+    scene.press(*Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    OUGHT(on_disk(desk, "/Filmy/Polskie/Puste/opis.txt"));
+    OUGHT(!on_disk(desk, "/Filmy/Puste"));
+}

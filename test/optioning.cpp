@@ -1521,6 +1521,7 @@ TRIAL("Options: what the libraries furnish, switched in the part of the library"
     for (const std::string& one : {twa::said::options::furnish::artwork(), twa::said::options::furnish::descriptions(), twa::said::options::furnish::covers(), twa::said::options::furnish::music()})
         OUGHT(scene.where("[x] " + one).has_value());
 
+
     scene.click(*scene.where("[x] " + twa::said::options::furnish::covers()));
     settled(desk, scene);
 
@@ -1538,4 +1539,41 @@ TRIAL("Options: what the libraries furnish, switched in the part of the library"
 
     SAME(options.furnish(), (twa::Furnish{false, true, false, true}));
     OUGHT(scene.where("[ ] " + twa::said::options::furnish::artwork()).has_value());
+}
+
+// W8e. What the review of a library reports: five switches under the furnishing, all on at first;
+// a click turns one off and keeps it in settings.json, Space on again; set from outside, shown.
+TRIAL("Options: what the review of a library reports, switched in the part of the library") {
+    Desk desk;
+    Scene scene{{.screen = {120, 90}}};
+    Shown shown{desk, scene, twa::trial::settings_of(desk)};
+    twa::Options& options = shown.screen->options();
+
+    shown.screen->optioned(OptionsPart::library);
+    settled(desk, scene);
+
+    OUGHT(scene.where(twa::said::options::reports::heading()).has_value());
+
+    for (const std::string& one : {twa::said::options::reports::misplaced(), twa::said::options::reports::missing(), twa::said::options::reports::narrow(), twa::said::options::reports::junk(),
+                                   twa::said::options::reports::copies()})
+        OUGHT(scene.where("[x] " + one).has_value());
+
+    scene.click(*scene.where("[x] " + twa::said::options::reports::copies()));
+    settled(desk, scene);
+
+    SAME(options.reports(), (twa::Reports{true, true, true, true, false}));
+    OUGHT(scene.where("[ ] " + twa::said::options::reports::copies()).has_value());
+    UNTIL(desk.loop, settings_text(desk).find(R"("copies": false)") != std::string::npos);
+
+    scene.press(*Key::from_string("Space"));
+    settled(desk, scene);
+
+    SAME(options.reports(), twa::Reports{});
+
+    options.reports(twa::Reports{false, true, false, true, true});
+    settled(desk, scene);
+
+    SAME(options.reports(), (twa::Reports{false, true, false, true, true}));
+    OUGHT(scene.where("[ ] " + twa::said::options::reports::misplaced()).has_value());
+    OUGHT(scene.where("[ ] " + twa::said::options::reports::narrow()).has_value());
 }

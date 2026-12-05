@@ -2,7 +2,9 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "tal/controls.hpp"
@@ -15,7 +17,8 @@
 #include "operations.hpp"
 #include "screenpart.hpp"
 #include "sources.hpp"
-#include "tidying.hpp"
+#include "intake.hpp"
+#include "library.hpp"
 
 namespace twa {
 
@@ -25,9 +28,9 @@ public:
 
     [[nodiscard]] bool shelved() const;
 
-    [[nodiscard]] bool tidiable() const;
+    [[nodiscard]] bool reviewable() const;
 
-    void tidying();
+    [[nodiscard]] std::optional<std::pair<tal::Path, Library>> reviewed() const;
 
     void historied();
 
@@ -37,20 +40,18 @@ public:
 
     void founding();
 
-    void searching(const std::string& item);
+    void searched(const std::shared_ptr<Intake>& intake, std::size_t item);
 
     void consult(std::vector<std::shared_ptr<Source>> music) { music_ = std::move(music); }
 
-    void titling(const std::string& item, std::string typed = {}, std::weak_ptr<tal::Window> over = {});
+    void titling(std::weak_ptr<Intake> intake, std::size_t item, std::string typed = {}, std::weak_ptr<tal::Window> over = {});
 
     void revert(std::shared_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
 
 private:
-    void searched(TidyCard& card, const std::string& item);
+    void album_searched(const std::shared_ptr<Intake>& intake, std::size_t item);
 
-    void album_searched(TidyCard& card, const TidyCard::Item& item);
-
-    [[nodiscard]] tal::Task<void> searched_next(std::weak_ptr<TidyCard> card, std::string item);
+    [[nodiscard]] tal::Task<void> searched_next(std::weak_ptr<Intake> intake, std::size_t item);
 
     [[nodiscard]] tal::Task<void> printed_whole(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<tal::Path> films);
 

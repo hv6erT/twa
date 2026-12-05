@@ -566,20 +566,23 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
     intaken(intake);
 }
 
-// The window of the coming in `intake`: Enter on an item asks its title and year over it
-// (`intake_titling`). The intake is held while the window is open and, once it carries in, until
+// The window of the coming in `intake` (or of the review of a library): Enter on an item asks its
+// title and year over it, Ctrl+F searches the sources for it (`LibraryDesk::titling`,
+// `LibraryDesk::searched`). The intake is held while the window is open and, once it carries in, until
 // its steps go to the queue, the foot of the screen saying how it goes (`FileActions::shelving`),
 // or why they could not be worked out.
 void Screen::intaken(const std::shared_ptr<Intake>& intake) {
     auto form = std::make_shared<IntakeForm>(intake);
     const std::weak_ptr<Intake> held = intake;
 
-    hooks_.add(form->on<TitleAsked>([this, held](TitleAsked& what) { intake_titling(held, what.item, what.typed); }));
+    hooks_.add(form->on<TitleAsked>([this, held](TitleAsked& what) { library_->titling(held, what.item, what.typed); }));
+    hooks_.add(form->on<SearchAsked>([this, held](SearchAsked& what) { library_->searched(held.lock(), what.item); }));
     hooks_.add(intake->on<ShelveAsked>([this, held](ShelveAsked& what) {
         const std::shared_ptr<Operation> made = operations_->shelve(what.kind, what.files, what.shelving);
         const std::optional<tal::Key> key = commands_.find("queue")->key();
+        const std::shared_ptr<Intake> one = held.lock();
 
-        actions_->shelving(made, what.items, key ? tal::to_string(*key) : std::string{});
+        actions_->shelving(made, what.items, key ? tal::to_string(*key) : std::string{}, one != nullptr && one->reviewing());
         intake_done(held);
     }));
     hooks_.add(intake->on<IntakeStopped>([this, held](IntakeStopped& what) {
@@ -611,36 +614,18 @@ tal::Task<void> Screen::intake_let_go(std::weak_ptr<Intake> intake) {
     std::erase(intakes_, one);
 }
 
-// The title and year of the item `item` of the coming in `intake` asked by hand over its window,
-// holding `typed`: set there, or the window says that it wants a year and stays (an album wants
-// none).
-void Screen::intake_titling(std::weak_ptr<Intake> intake, std::size_t item, std::string typed) {
-    const std::shared_ptr<Intake> one = intake.lock();
+// Alt+U: the review of the whole library the active folder card is in (`Intake` under review), in
+// the window of what comes in (`intaken`), by the sieve, the furnishing and the reports of the
+// options; nothing outside a library.
+void Screen::reviewing() {
+    const std::optional<std::pair<tal::Path, Library>> found = library_->reviewed();
 
-    if (one == nullptr || item >= one->items().size()) return;
+    if (!found) return;
 
-    auto form = std::make_shared<TitleForm>(one->items()[item].name, std::move(typed));
-    const std::weak_ptr<TitleForm> held = form;
+    const bool music = found->second.holding == Holding::music;
 
-    hooks_.add(form->on<TitleGiven>([intake, held, item](TitleGiven& what) {
-        const std::shared_ptr<TitleForm> window = held.lock();
-        const std::shared_ptr<Intake> asked = intake.lock();
-
-        if (window == nullptr || asked == nullptr) return;
-
-        if (!asked->name(item, what.text)) {
-            window->refused(said::tidy::unparsed());
-
-            return;
-        }
-
-        window->close();
-    }));
-
-    if (tal::Layers* above = layers()) {
-        (void)above->open(form);
-        form->focused();
-    }
+    intaken(std::make_shared<Intake>(files_, found->first, found->second, options_->vetting(), options_->furnish(), options_->reports(),
+                                     music ? std::vector<std::shared_ptr<Source>>{} : consulted(false), music ? consulted(true) : std::vector<std::shared_ptr<Source>>{}));
 }
 
 }

@@ -571,7 +571,7 @@ void FileActions::summed() {
     if (first != nullptr) {
         summary_.add_class("summary");
 
-        if (many == 1 && first == shelved.get()) summary_.text = said::intake::running(std::to_string(shelved_items_), shelved_key_);
+        if (many == 1 && first == shelved.get()) summary_.text = shelved_review_ ? said::review::running(std::to_string(shelved_items_), shelved_key_) : said::intake::running(std::to_string(shelved_items_), shelved_key_);
         else summary_.text = said::forms::summary(std::to_string(many), twa::progressed(*first).empty() ? twa::staged(first->stage()) : twa::progressed(*first)) + " · " + twa::described(*first);
 
         return;
@@ -580,7 +580,7 @@ void FileActions::summed() {
     if (shelved != nullptr && shelved->finished()) {
         const std::string items = std::to_string(shelved_items_);
 
-        if (shelved->stage() == Stage::done) note_ = said::intake::done(items);
+        if (shelved->stage() == Stage::done) note_ = shelved_review_ ? said::review::done(items) : said::intake::done(items);
         else note_ = said::intake::stopped(shelved->troubles().empty() ? twa::staged(shelved->stage()) : shelved->troubles().back());
 
         shelved_.reset();
@@ -606,11 +606,13 @@ void FileActions::summed() {
     summary_.text = handed_->how == tal::Handing::cut ? said::clipboard::cut(items) : said::clipboard::copied(items);
 }
 
-// The coming in `one` into a library, of `items` items, put into the queue: the foot of the screen
-// says it is under way, with the key of the queue `key`, and how it ended.
-void FileActions::shelving(const std::shared_ptr<Operation>& one, std::size_t items, std::string key) {
+// The coming in `one` into a library (or the putting right of the review of one, `reviewing`), of
+// `items` items, put into the queue: the foot of the screen says it is under way, with the key of
+// the queue `key`, and how it ended.
+void FileActions::shelving(const std::shared_ptr<Operation>& one, std::size_t items, std::string key, bool reviewing) {
     shelved_ = one;
     shelved_items_ = items;
+    shelved_review_ = reviewing;
     shelved_key_ = std::move(key);
     note_.clear();
     summed();

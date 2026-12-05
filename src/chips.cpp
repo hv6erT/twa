@@ -7,7 +7,7 @@
 namespace twa {
 
 // A row of chips, in the class "chips": each chip a label of the class "chip" ("chip lit" for one
-// that stands out), with a space on both sides; they go on side by side a cell apart, and one that
+// that stands out, "chip bad" for one that says what is wrong), with a space on both sides; they go on side by side a cell apart, and one that
 // does not fit goes whole to the next line.
 ChipFlow::ChipFlow() { add_class("chips"); }
 
@@ -23,6 +23,8 @@ void ChipFlow::set(const std::vector<SheetChip>& chips) {
         made.add_class("chip");
 
         if (one.lit) made.add_class("lit");
+
+        if (one.bad) made.add_class("bad");
     }
 }
 

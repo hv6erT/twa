@@ -29,6 +29,12 @@ struct TitleAsked : tal::Event {
     std::string typed;
 };
 
+struct SearchAsked : tal::Event {
+    explicit SearchAsked(std::size_t which) : item(which) {}
+
+    std::size_t item;
+};
+
 [[nodiscard]] std::string bound_sign(const Intake::Item& item, Bound bound);
 
 class IntakeForm : public tal::Form {

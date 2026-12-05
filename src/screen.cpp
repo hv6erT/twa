@@ -430,9 +430,6 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<GoAsked>([this](GoAsked&) { commands_.find("folder-go")->run(); }));
     hooks_.add(workspace_->on<LoginAsked>([this](LoginAsked& what) { logins_->logging_in(what); }));
     hooks_.add(workspace_->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { logins_->forgetting(what.share); }));
-    hooks_.add(workspace_->on<Tidied>([this](Tidied& what) {
-        if (!what.traces.empty()) journal_->noted(what.shelving ? Journal::Act::shelve : Journal::Act::move, what.traces);
-    }));
     hooks_.add(workspace_->on<FinishAsked>([this](FinishAsked& what) {
         (void)operations_->finish(what.forward ? Operation::Kind::finish : Operation::Kind::take_back, what.files, what.root, what.log);
     }));
@@ -449,7 +446,6 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<CoverAsked>([this](CoverAsked& what) { covers_shown(what.card); }));
     hooks_.add(workspace_->on<AlbumSearchAsked>([this](AlbumSearchAsked& what) { album_searching(what.card); }));
     hooks_.add(workspace_->on<RevertAsked>([this](RevertAsked& what) { library_->revert(std::static_pointer_cast<HistoryCard>(what.card.shared_from_this()), what.numbers); }));
-    hooks_.add(workspace_->on<SearchAsked>([this](SearchAsked& what) { library_->searching(what.name); }));
     hooks_.add(workspace_->on<PlaceAsked>([this](PlaceAsked& what) {
         if (!what.server) {
             going("", true);
@@ -585,7 +581,7 @@ void Screen::commanded() {
     added("library-options", [=] { return said::commands::library_options(); }, [this] {
         if (library_->shelved()) optioned(OptionsPart::library);
     });
-    added("library-tidy", [=] { return said::commands::library_tidy(); }, [this] { library_->tidying(); });
+    added("library-tidy", [=] { return said::commands::library_tidy(); }, [this] { reviewing(); });
     added("library-poster", [=] { return said::commands::library_poster(); }, [this] { postering(); });
     added("library-history", [=] { return said::commands::library_history(); }, [this] { library_->historied(); });
     added("library-duplicates", [=] { return said::commands::library_duplicates(); }, [this] { library_->duplicated(); });
@@ -1535,7 +1531,7 @@ void Screen::refreshed() {
     enable("queue-clear", std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& one) { return one->finished(); }));
     enable("card-close", active != nullptr && active->card() != nullptr);
     enable("library-options", library_->shelved());
-    enable("library-tidy", library_->tidiable());
+    enable("library-tidy", library_->reviewable());
     enable("library-history", library_->shelved());
     enable("library-duplicates", library_->shelved());
     enable("library-print", library_->shelved());

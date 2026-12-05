@@ -104,6 +104,8 @@ struct Arrival {
     Recognized known{};
     std::optional<Clash> clash{};
     std::vector<Furnishing> adds{};
+    bool reviewed = false;
+    bool junk = false;
 };
 
 [[nodiscard]] tal::Task<bool> same_as_there(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path one, tal::Path there);
@@ -124,6 +126,8 @@ struct Sifted {
 [[nodiscard]] tal::Task<std::vector<Sifted>> sifted_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, Arrival one, Vetting rules, int now);
 
 [[nodiscard]] tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, Vetting rules, int now,
-                                                         tal::Port<tal::Clock> clock = {});
+                                                         tal::Port<tal::Clock> clock = {}, bool sweep = false);
+
+[[nodiscard]] tal::Task<std::vector<Sifted>> sifted_in_place(tal::Port<tal::fs::Files> files, tal::fs::Entry entry, Vetting rules);
 
 }

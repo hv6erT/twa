@@ -142,20 +142,26 @@ TVmaze, AniList, in the order of their precedence) are asked of what the disk do
 their answers stay in `.twa`. TMDB wants a key of your own (themoviedb.org → Settings → API),
 which goes to the store of the system.
 
-Alt+U tidies the folder: a card with the entries to decide, the ready ones and those in place, each
-with why (the name, the year, the length against the source). Space leaves one out, a digit picks a
-candidate, Enter types a title and a year. "Carry out" moves the files step by step, every step
-written to a log first: a tidying or a coming in cut short (a lost network, a power cut) is finished
-or taken back from the card of the folder through the queue (Alt+J), which asks what to do with a
-target taken meanwhile (replace, the old one going to the library's trash; keep both; skip), and the
-whole of it is one entry of the journal.
+Alt+U opens the review of the whole library the active folder card is in: the window and the sieve
+of what comes in, showing only what stands out of the rules. It goes down the tree folder by folder
+(a folder that only holds others, such as "Polskie" or the folder of an artist, is no item) and
+reports what the switches "The review of a library reports" allow (Options → Library → Sieve): an
+item in a wrong place or under a wrong name (→, moved where the layout puts it), a missing poster,
+background, cover or description (added as when coming in), a poster or cover narrower than 600 px
+(replaced by a wider one of the source), junk and blocked files in the folders (into the library's
+trash; a foreign .nfo gives way to twa's description) and two copies of the same film (compared as
+when coming in; throwing a copy away is yours to decide, so it is not chosen). The chips say what is
+wrong, Ctrl+F searches the sources for an item, and "Put right N" (Ctrl+Enter) hands the steps to
+the queue. The whole of it is one entry of the journal, and Ctrl+Z takes it back whole. A tidying or
+a coming in cut short (a lost network, a power cut) is finished or taken back from the card of the
+folder through the queue (Alt+J), which asks what to do with a target taken meanwhile.
 
 Whatever is pasted or moved into a library from outside it opens the window of its coming in,
 and nothing moves before "Carry in". At the left the items in groups: coming in (✔), already there
 (⇄), to be decided (?) and not going in (✗ a program, ↷ an album among films or a film among music,
 – junk on its own); Space turns an item in or out. At the right the item under the cursor: its
 title, what it is and where it goes; the candidates of the sources (a digit picks one, Enter types
-the title and year); what is there already compared with what comes (the same bytes, or which is
+the title and year, Ctrl+F searches the sources); what is there already compared with what comes (the same bytes, or which is
 better: resolution, HDR, depth, codec, bitrate, Polish sound and subtitles), settled by Z replace, O
 keep both, K to the trash, P skip (in English R, B, T, S); and every file with what the sieve of the
 libraries (F9, Library, Sieve) says of it: what goes in by its ending, junk (notes, links, samples,
@@ -231,5 +237,5 @@ Every change works at once and is kept in `settings.json` in twa's folder of set
 | Ctrl+E | in the card of properties: MediaInfo, copied or saved (text, JSON) |
 | Ctrl+D | in the card of two files: the comparison or both at once |
 | Alt+D, Ctrl+O | the tree, a console |
-| Alt+B, Alt+U, Alt+K, Alt+L | a new library, tidying, a poster, the history of a library |
+| Alt+B, Alt+U, Alt+K, Alt+L | a new library, the review of a library, a poster, the history of a library |
 | Ctrl+Q | quit |

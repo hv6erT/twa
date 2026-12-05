@@ -28,6 +28,8 @@
 #include "searching.hpp"
 #include "shelving.hpp"
 #include "sources.hpp"
+#include "intake.hpp"
+#include "intakeform.hpp"
 #include "tidying.hpp"
 
 // The window that searches the sources for an item of a library: what they said already shown at
@@ -43,7 +45,6 @@ using tal::Path;
 using tal::testing::Scene;
 using twa::SearchForm;
 using twa::Standing;
-using twa::TidyCard;
 using twa::trial::Desk;
 
 // The library of films /Filmy of the disk of `desk`, for Jellyfin, TMDB on with a key: "Heat"
@@ -82,50 +83,59 @@ void waited(Desk& desk, Scene& scene, std::chrono::milliseconds much) {
     scene.wait(0ms);
 }
 
-// A screen over the disk of `desk`, home at `home`, its tidying open beside it, shown on `scene`.
+// A screen over the disk of `desk`, home at `home`, the review of its library open over it (Alt+U),
+// shown on `scene`; the review reports no missing pictures, so that it asks the sources nothing of
+// its own.
 struct Shown {
     Shown(Desk& desk, Scene& scene, Path home = Path{"/Filmy"}) : document(scene.time()) {
         layers = &document.children().add<tal::Layers>();
         screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
-                                               tal::Port<tal::Desktop>{desk.desktop}, std::move(home), std::nullopt, twa::trial::settings_of(desk));
+                                               tal::Port<tal::Desktop>{desk.desktop}, std::move(home), std::nullopt,
+                                               twa::trial::settings_of(desk, R"({"reports": {"missing": false, "narrow": false}})"));
         (void)layers->open(screen);
         scene.show(document);
         screen->begun();
-        QUIETED(desk.loop);
-        screen->workspace().lay("cols2");
         QUIETED(desk.loop);
         scene.wait(0ms);
         QUIETED(desk.loop);
         scene.press(*Key::from_string("Alt+U"));
         QUIETED(desk.loop);
         scene.wait(0ms);
-        card = dynamic_cast<TidyCard*>(screen->workspace().active()->card());
+        window = dynamic_cast<twa::IntakeForm*>(layers->top());
+
+        if (window == nullptr) return;
+
+        intake = window->intake();
+        UNTIL(desk.loop, !intake->recognizing());
+        scene.wait(0ms);
     }
 
-    // The item of the card named `name`.
-    [[nodiscard]] const TidyCard::Item& item(const std::string& name) const {
-        return *std::find_if(card->items().begin(), card->items().end(), [&name](const TidyCard::Item& one) { return one.name == name; });
+    // The place of the item named `name` of the review.
+    [[nodiscard]] std::size_t at(const std::string& name) const {
+        const auto found = std::find_if(intake->items().begin(), intake->items().end(), [&name](const twa::Intake::Item& one) { return one.name == name; });
+
+        return static_cast<std::size_t>(found - intake->items().begin());
     }
 
-    // Enter on the item named `name`: the window it opens on top, or none.
-    SearchForm* opened(Desk& desk, Scene& scene, const std::string& name) {
-        auto& view = dynamic_cast<twa::TidyView&>(*screen->workspace().active()->view());
-        std::size_t row = 0;
+    // The item of the review named `name`.
+    [[nodiscard]] const twa::Intake::Item& item(const std::string& name) const { return intake->items()[at(name)]; }
 
-        while (row < view.lines().size() && !(view.lines()[row] && card->items()[*view.lines()[row]].name == name)) ++row;
-
-        view.table().current = row;
-        scene.press(Key{tal::Code::enter});
+    // Ctrl+F on the item named `name`: the window it opens on top, or none.
+    template <typename F = SearchForm>
+    F* opened(Desk& desk, Scene& scene, const std::string& name) {
+        window->point(at(name));
+        scene.press(*Key::from_string("Ctrl+F"));
         QUIETED(desk.loop);
         scene.wait(0ms);
 
-        return dynamic_cast<SearchForm*>(layers->top());
+        return dynamic_cast<F*>(layers->top());
     }
 
     tal::Document document;
     tal::Layers* layers = nullptr;
     std::shared_ptr<twa::Screen> screen;
-    TidyCard* card = nullptr;
+    twa::IntakeForm* window = nullptr;
+    std::shared_ptr<twa::Intake> intake;
 };
 
 }
@@ -171,8 +181,9 @@ TRIAL("Searching: what the sources said shown at once, a result chosen") {
 
     Shown shown{desk, scene};
 
-    OUGHT(shown.card != nullptr);
-    SAME(shown.item("Heat [1080p].mkv").known.standing, Standing::deciding);
+    OUGHT(shown.intake != nullptr);
+    SAME(shown.item("Heat [1080p].mkv").found.standing, Standing::deciding);
+    OUGHT(shown.item("Heat [1080p].mkv").undecided);
 
     const std::ptrdiff_t before = asked(desk, "query=Heat");
     SearchForm* form = shown.opened(desk, scene, "Heat [1080p].mkv");
@@ -204,19 +215,17 @@ TRIAL("Searching: what the sources said shown at once, a result chosen") {
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(shown.layers->top() == shown.window);
     SAME(shown.item("Heat [1080p].mkv").known.standing, Standing::moving);
     SAME(shown.item("Heat [1080p].mkv").known.target, std::string{"Heat (1995)/Heat (1995).mkv"});
     OUGHT(shown.item("Heat [1080p].mkv").chosen);
     OUGHT(!shown.item("Heat [1080p].mkv").manual);
 
-    shown.card->name("Heat [1080p].mkv", "Heat (1986)");
+    OUGHT(shown.intake->name(shown.at("Heat [1080p].mkv"), "Heat (1986)"));
 
     OUGHT(shown.item("Heat [1080p].mkv").manual);
 
-    const auto heat = std::find_if(shown.card->items().begin(), shown.card->items().end(), [](const TidyCard::Item& one) { return one.name == "Heat [1080p].mkv"; });
-
-    shown.card->pick(static_cast<std::size_t>(heat - shown.card->items().begin()), 0);
+    shown.intake->pick(shown.at("Heat [1080p].mkv"), 0);
 
     OUGHT(!shown.item("Heat [1080p].mkv").manual);
 }
@@ -252,6 +261,8 @@ TRIAL("Searching: asked once the typing rests, the kinds, nothing found") {
 
     SAME(asked(desk, "query=Obse&"), std::ptrdiff_t{0});
     SAME(asked(desk, "search/movie?include_adult=false&query=Obsession"), std::ptrdiff_t{1});
+    UNTIL(desk.loop, !form->searching());
+    scene.wait(0ms);
     SAME(form->order().size(), std::size_t{1});
     OUGHT(!scene.where(twa::said::search::none()).has_value());
     OUGHT(scene.where(twa::said::search::form_film()).has_value());
@@ -293,7 +304,7 @@ TRIAL("Searching: asked once the typing rests, the kinds, nothing found") {
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(shown.layers->top() == shown.window);
     SAME(shown.item("Obsesja.mkv").known.standing, was);
     OUGHT(was == Standing::unknown || was == Standing::deciding);
 }
@@ -320,8 +331,8 @@ TRIAL("Searching: chosen, then the next item") {
 
     OUGHT(next != nullptr);
     SAME(next->name(), std::string{"Obsesja.mkv"});
-    SAME(shown.card->next_open("Obsesja.mkv"), std::optional<std::string>{});
-    SAME(shown.card->next_open("Alien (1979)"), std::optional<std::string>{"Obsesja.mkv"});
+    SAME(shown.intake->next_open(shown.at("Obsesja.mkv")), std::optional<std::size_t>{});
+    SAME(shown.intake->next_open(shown.at("Alien (1979)")), std::optional<std::size_t>{shown.at("Obsesja.mkv")});
 
     next->title().text = std::string{"Obsession"};
     scene.press(Key{tal::Code::enter});
@@ -332,7 +343,7 @@ TRIAL("Searching: chosen, then the next item") {
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(shown.layers->top() == shown.window);
     SAME(shown.item("Obsesja.mkv").known.target, std::string{"Obsession (1976)/Obsession (1976).mkv"});
 }
 
@@ -447,22 +458,13 @@ TRIAL("Searching: an album of a library of music") {
 
     Shown shown{desk, scene, Path{"/Muzyka"}};
 
-    OUGHT(shown.card != nullptr);
+    OUGHT(shown.intake != nullptr);
 
-    if (shown.card == nullptr) return;
+    if (shown.intake == nullptr) return;
 
     SAME(shown.item("Pół").known.standing, Standing::deciding);
 
-    auto& view = dynamic_cast<twa::TidyView&>(*shown.screen->workspace().active()->view());
-    std::size_t row = 0;
-
-    while (row < view.lines().size() && !(view.lines()[row] && shown.card->items()[*view.lines()[row]].name == "Pół")) ++row;
-
-    view.table().current = row;
-    scene.press(tal::Key{tal::Code::enter});
-    scene.wait(0ms);
-
-    auto* form = dynamic_cast<twa::AlbumSearchForm*>(shown.layers->top());
+    auto* form = shown.opened<twa::AlbumSearchForm>(desk, scene, "Pół");
 
     OUGHT(form != nullptr);
 
@@ -479,7 +481,7 @@ TRIAL("Searching: an album of a library of music") {
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(shown.layers->top() == shown.window);
     SAME(shown.item("Pół").known.standing, Standing::moving);
     OUGHT(shown.item("Pół").known.inside.front().second.starts_with("Band/Jeden (2003)/"));
     OUGHT(!shown.item("Pół").manual);
@@ -645,7 +647,7 @@ TRIAL("Searching: the window as its design, its keys at the foot of the screen")
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(shown.layers->top() == shown.window);
     OUGHT(scene.where(twa::said::commands::palette()).has_value());
 }
 
@@ -728,7 +730,7 @@ TRIAL("Searching: nothing found, the title typed by hand over the window") {
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(shown.layers->top() == shown.window);
     OUGHT(shown.item("Obsesja.mkv").manual);
     SAME(shown.item("Obsesja.mkv").known.target, std::string{"Obsesja (1976)/Obsesja (1976).mkv"});
 }

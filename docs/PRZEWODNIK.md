@@ -142,19 +142,25 @@ TVmaze, AniList, w kolejności pierwszeństwa) są pytane o to, czego dysk nie r
 odpowiedzi zostają w `.twa`. TMDB wymaga własnego klucza (themoviedb.org → Settings → API), który
 trafia do magazynu systemu.
 
-Alt+U porządkuje folder: karta z pozycjami do decyzji, gotowymi i tymi na miejscu, każda z
-uzasadnieniem (nazwa, rok, długość wobec źródła). Spacja pomija pozycję, cyfra wybiera kandydata,
-Enter pozwala wpisać tytuł i rok. „Wykonaj” przenosi pliki krok po kroku, a każdy krok najpierw
-trafia do logu: przerwane porządkowanie albo wrzucanie (utrata sieci, brak prądu) dokończysz albo
-cofniesz z karty folderu przez kolejkę (Alt+J). Kolejka pyta, co zrobić z celem zajętym w
-międzyczasie (zastąpić, a stary trafia do kosza biblioteki; zostawić oba; pominąć), a całość jest
-jednym wpisem dziennika.
+Alt+U otwiera przegląd całej biblioteki, w której jest aktywna karta folderu: to samo okno i to
+samo sito co przy wrzucaniu, ale tylko z tym, co odstaje od zasad. Przegląd schodzi po drzewie
+folder po folderze (folder, który tylko trzyma inne, jak „Polskie” albo folder wykonawcy, nie jest
+pozycją) i zgłasza, co pozwalają przełączniki „Przegląd biblioteki zgłasza” (Opcje → Biblioteka →
+Sito): pozycję w złym miejscu albo pod złą nazwą (→, przeniesie tam, gdzie każe układ), brak
+plakatu, tła, okładki albo opisu (dopisze jak przy wrzucaniu), plakat albo okładkę węższe niż
+600 px (zastąpi większym ze źródła), śmieci i pliki zablokowane w folderach (do kosza biblioteki;
+obcy .nfo ustępuje opisowi twa) oraz dwie kopie tego samego filmu (porównanie jak przy wrzucaniu;
+o wyrzuceniu kopii decydujesz sam, więc nie jest zaznaczona). Chipy mówią, co jest nie tak, Ctrl+F
+szuka pozycji w źródłach, a „Uporządkuj N” (Ctrl+Enter) oddaje kroki kolejce. Całość jest jednym
+wpisem dziennika i Ctrl+Z cofa ją w całości. Przerwane porządkowanie albo wrzucanie (utrata sieci,
+brak prądu) dokończysz albo cofniesz z karty folderu przez kolejkę (Alt+J), która pyta, co zrobić
+z celem zajętym w międzyczasie.
 
 Wszystko, co wklejasz albo przenosisz do biblioteki spoza niej, otwiera okno wrzucania i nic się
 nie rusza przed „Wrzuć”. Z lewej pozycje w grupach: wchodzi (✔), już jest (⇄), do rozstrzygnięcia
 (?) i nie wejdzie (✗ program, ↷ album wśród filmów albo film wśród muzyki, – sam śmieć); Spacja
 włącza albo wyłącza pozycję. Z prawej pozycja pod kursorem: tytuł, co to jest i dokąd trafi;
-kandydaci ze źródeł (cyfra wybiera, Enter pozwala wpisać tytuł i rok); to, co już jest, porównane
+kandydaci ze źródeł (cyfra wybiera, Enter pozwala wpisać tytuł i rok, Ctrl+F szuka w źródłach); to, co już jest, porównane
 z tym, co wchodzi (te same bajty albo który lepszy: rozdzielczość, HDR, głębia, kodek, przepływność,
 polski dźwięk i napisy), rozstrzygane klawiszami Z zastąp, O zostaw obie, K do kosza, P pomiń;
 oraz każdy plik z tym, co mówi o nim sito bibliotek (F9, Biblioteka, Sito): wchodzi to, co ma
@@ -227,5 +233,5 @@ gdzie indziej).
 | Ctrl+E | w karcie właściwości: MediaInfo, skopiowane albo zapisane (tekst, JSON) |
 | Ctrl+D | w karcie dwóch plików: porównanie albo oba naraz |
 | Alt+D, Ctrl+O | drzewo, konsola |
-| Alt+B, Alt+U, Alt+K, Alt+L | nowa biblioteka, porządkowanie, plakat, historia biblioteki |
+| Alt+B, Alt+U, Alt+K, Alt+L | nowa biblioteka, przegląd biblioteki, plakat, historia biblioteki |
 | Ctrl+Q | wyjście |
