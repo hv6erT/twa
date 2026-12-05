@@ -1256,7 +1256,8 @@
     "bigger_poster": "a poster of {} px from {}",
     "bigger_cover": "a cover of {} px from the Cover Art Archive",
     "more_files": "… and {} more",
-    "nfo_replaced": "the description from {} in place of another film’s"
+    "nfo_replaced": "the description from {} in place of another film’s",
+    "summary_moving": "going in {} · into the library’s trash: {} · staying in {}: {} · added: {}"
   },
   "review": {
     "title": "The review of the library {}",

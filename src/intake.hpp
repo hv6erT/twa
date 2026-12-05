@@ -150,6 +150,12 @@ public:
 
     [[nodiscard]] std::size_t blocked() const;
 
+    [[nodiscard]] bool discarding(const Item& one) const;
+
+    [[nodiscard]] std::size_t discarded() const;
+
+    [[nodiscard]] std::size_t left() const;
+
     [[nodiscard]] std::size_t added() const;
 
     [[nodiscard]] std::vector<std::size_t> offered(std::size_t item) const;

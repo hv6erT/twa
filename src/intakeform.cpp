@@ -596,7 +596,8 @@ void IntakeForm::shown() {
         go_->text(said::review::go(std::to_string(intake.chosen())));
     } else {
         from_->text = intake.kind() == Operation::Kind::move ? said::intake::from_moving(intake.from().text()) : said::intake::from_copying(intake.from().text());
-        summary_->text = said::intake::summary(std::to_string(intake.chosen()), from, std::to_string(intake.junk()), std::to_string(intake.blocked()), std::to_string(intake.added()));
+        summary_->text = intake.kind() == Operation::Kind::move ? said::intake::summary_moving(std::to_string(intake.chosen()), std::to_string(intake.discarded()), from, std::to_string(intake.left()), std::to_string(intake.added()))
+                                                                : said::intake::summary(std::to_string(intake.chosen()), from, std::to_string(intake.junk()), std::to_string(intake.blocked()), std::to_string(intake.added()));
         go_->text(said::intake::go(std::to_string(intake.chosen())));
     }
 
@@ -827,6 +828,7 @@ void IntakeForm::detailed() {
     }
 
     const Settling settling = one->clash ? one->clash->settling : Settling::both;
+    const bool discarding = intake.discarding(*one);
     int widest = 0;
 
     for (const Sifted& file : one->files) widest = std::max(widest, tal::text::width(file.place));
@@ -860,6 +862,10 @@ void IntakeForm::detailed() {
             sign = "✔";
             where = said::review::unchanged();
             part = "keep";
+        } else if (file.said.lot != Lot::kept && discarding) {
+            sign = file.said.lot == Lot::blocked ? "✗" : "–";
+            where = said::review::to_trash(ground_said(file.said.ground));
+            part = file.said.lot == Lot::blocked ? "bad" : "junk";
         } else if (file.said.lot == Lot::blocked) {
             sign = "✗";
             where = said::intake::blocked_file(from, ground_said(file.said.ground));

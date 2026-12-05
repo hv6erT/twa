@@ -254,6 +254,30 @@ std::size_t Intake::blocked() const {
     return made;
 }
 
+// Whether what the sieve keeps out of `one` goes into the library's trash: it is moved in (not
+// under review), chosen, and neither skipped nor thrown away.
+bool Intake::discarding(const Item& one) const {
+    const bool settled_out = one.clash && (one.clash->settling == Settling::skip || one.clash->settling == Settling::discard);
+
+    return kind_ == Operation::Kind::move && !reviewing_ && one.kept == Kept::none && one.chosen && !settled_out;
+}
+
+// How many files the sieve keeps out of the items moved in, which go into the library's trash
+// (`discarding`).
+std::size_t Intake::discarded() const {
+    std::size_t made = 0;
+
+    for (const Item& one : items_)
+        if (discarding(one)) made += static_cast<std::size_t>(std::count_if(one.files.begin(), one.files.end(), [](const Sifted& file) { return file.said.lot != Lot::kept; }));
+
+    return made;
+}
+
+// How many items stay where they were: kept out by the sieve, not chosen, or skipped at a clash.
+std::size_t Intake::left() const {
+    return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) { return !one.chosen || (one.clash && one.clash->settling == Settling::skip); }));
+}
+
 // How many files are added to the items that go in (`Item::adds`).
 std::size_t Intake::added() const {
     std::size_t made = 0;

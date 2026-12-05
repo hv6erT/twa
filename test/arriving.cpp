@@ -399,7 +399,7 @@ TRIAL("Arriving: films pasted into a library, weighed in a window, carried in an
     OUGHT(scene.where("── " + twa::said::intake::deciding() + " ──").has_value());
     OUGHT(!scene.where("── " + twa::said::intake::out() + " ──").has_value());
     OUGHT(scene.where(twa::said::intake::go("2")).has_value());
-    SAME(window->summary(), twa::said::intake::summary("2", "Oczekujące", "0", "0", "0"));
+    SAME(window->summary(), twa::said::intake::summary_moving("2", "0", "Oczekujące", "1", "0"));
 
     window->point(shown.index("Diuna.2021.2160p.WEB-DL.mkv"));
     shown.settled();
@@ -1013,11 +1013,11 @@ TRIAL("Arriving: stopped on a trouble, then finished, each step in one record") 
 
 // W8b. A film coming in with a folder full of junk and a program beside it: the film, its
 // subtitles (those of another name named after it with their language, W8c, unless the name is
-// taken) and its poster go in; the note, the link, the sample, a picture not named as artwork
-// and the program stay where they were, and so does the folder they came in, which the move does
-// not take away. An entry not recognized goes in file by file, its folders made, its junk left; one
-// with no junk is taken away whole, its folders the deepest first.
-TRIAL("Arriving: the sieve leaves the junk and the programs where they were") {
+// taken) and its poster go in. Copied, the note, the link, the sample, a picture not named as
+// artwork and the program stay where they were; moved (W8g), they go into the library's trash and
+// the folder they came in goes too. An entry not recognized goes in file by file, its folders made,
+// its junk into the trash; one with no junk is taken away whole, its folders the deepest first.
+TRIAL("Arriving: the sieve keeps the junk and the programs out, moved into the trash") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
     const std::string film = "\x1A\x45\xDF\xA3" + std::string(4096, 'f');
@@ -1045,6 +1045,10 @@ TRIAL("Arriving: the sieve leaves the junk and the programs where they were") {
     const twa::Arrival dune{tal::wait(desk.loop, files->look(Path{"/In/Dune.2024"})), twa::Recognized{twa::Standing::moving, {}, "Dune.2024", "Dune (2024)/Dune (2024).mkv"}};
     const twa::Arrival odd{tal::wait(desk.loop, files->look(Path{"/In/Odd"})), twa::Recognized{twa::Standing::unknown}};
     const twa::Arrival clean{tal::wait(desk.loop, files->look(Path{"/In/Clean"})), twa::Recognized{twa::Standing::unknown}};
+    const twa::Operation::Shelving copied = tal::wait(desk.loop, twa::shelving_of(files, Path{"/Filmy"}, twa::Library{}, twa::Operation::Kind::copy, {dune, odd, clean}, twa::Options{}.vetting(), 2026));
+
+    OUGHT(std::none_of(copied.before.begin(), copied.before.end(), [](const twa::Operation::Trace& one) { return one.deed == twa::Operation::Deed::moved; }));
+
     const twa::Operation::Shelving made = tal::wait(desk.loop, twa::shelving_of(files, Path{"/Filmy"}, twa::Library{}, twa::Operation::Kind::move, {dune, odd, clean}, twa::Options{}.vetting(), 2026));
     std::vector<std::string> targets;
 
@@ -1062,11 +1066,21 @@ TRIAL("Arriving: the sieve leaves the junk and the programs where they were") {
 
     SAME(going->stage(), twa::Stage::done);
 
-    for (const char* in : {"/Filmy/Dune (2024)/Dune (2024).mkv", "/Filmy/Odd/sub/b.srt", "/In/Dune.2024/RARBG.txt", "/In/Dune.2024/www.YTS.url", "/In/Dune.2024/screen1.jpg", "/In/Dune.2024/setup.mkv",
-                           "/In/Dune.2024/Sample/sample.mkv", "/In/Odd/notes.txt"})
-        OUGHT(on_disk(desk, in));
+    for (const char* in : {"/Filmy/Dune (2024)/Dune (2024).mkv", "/Filmy/Odd/sub/b.srt"}) OUGHT(on_disk(desk, in));
 
-    for (const char* out : {"/In/Dune.2024/Dune.2024.mkv", "/In/Odd/sub", "/In/Clean", "/Filmy/Dune (2024)/RARBG.txt", "/Filmy/Dune (2024)/Sample", "/Filmy/Odd/notes.txt"}) OUGHT(!on_disk(desk, out));
+    for (const char* out : {"/In/Dune.2024", "/In/Odd", "/In/Clean", "/Filmy/Dune (2024)/RARBG.txt", "/Filmy/Dune (2024)/Sample", "/Filmy/Odd/notes.txt"}) OUGHT(!on_disk(desk, out));
+
+    std::vector<std::string> trashed;
+
+    for (const tal::fs::Entry& one : tal::wait(desk.loop, desk.memory->list(twa::library_trash(Path{"/Filmy"})))) {
+        const std::string name{one.where.name()};
+
+        trashed.push_back(name.substr(name.find("-was-") + 5));
+    }
+
+    std::sort(trashed.begin(), trashed.end());
+
+    SAME(trashed, (std::vector<std::string>{"RARBG.txt", "notes.txt", "sample.mkv", "screen1.jpg", "setup.mkv", "www.YTS.url"}));
 }
 
 // W8c. What does not go in stays where it was, with the reason: among films a program (blocked by
@@ -1074,9 +1088,11 @@ TRIAL("Arriving: the sieve leaves the junk and the programs where they were") {
 // its sign, the album and the films with an empty frame for their picture, the program without;
 // Space does not turn them in, nor Enter ask their title. A film coming in with junk in its folder
 // goes in without it: its files say what goes where (subtitles of another name named after the
-// film) and what stays, a program among them blocked by what it holds. The foot counts the junk (of
-// the film only while it goes in) and the blocked; carried in, all of it is where it was. A film
-// pasted into a library of music does not go in either.
+// film) and, moved (W8g), that the rest goes into the library's trash, a program among them too.
+// The foot counts what goes in, the files into the trash (of the film only while it goes in) and
+// the items staying; carried in, those are where they were, the film's junk in the trash, and
+// Ctrl+Z brings it all back where it came from. A film pasted into a library of music does not go
+// in either.
 TRIAL("Arriving: what does not go in stays where it was, with the reason") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
@@ -1130,14 +1146,14 @@ TRIAL("Arriving: what does not go in stays where it was, with the reason") {
 
     OUGHT(shown.top<twa::TitleForm>() == nullptr);
     SAME(intake.chosen(), std::size_t{1});
-    SAME(window->summary(), twa::said::intake::summary("1", "Oczekujące", "3", "2", "0"));
+    SAME(window->summary(), twa::said::intake::summary_moving("1", "3", "Oczekujące", "3", "0"));
 
     window->point(shown.index("Dune.2024"));
     shown.settled();
     scene.press(*tal::Key::from_string("Space"));
     shown.settled();
 
-    SAME(window->summary(), twa::said::intake::summary("0", "Oczekujące", "1", "2", "0"));
+    SAME(window->summary(), twa::said::intake::summary_moving("0", "0", "Oczekujące", "4", "0"));
 
     scene.press(*tal::Key::from_string("Space"));
     shown.settled();
@@ -1163,9 +1179,9 @@ TRIAL("Arriving: what does not go in stays where it was, with the reason") {
 
     OUGHT(said_so(row("✔", "Dune.2024.mkv", "→ Dune (2024).mkv")));
     OUGHT(said_so(row("✔", "Polish.pl.srt", "→ Dune (2024).pl.srt")));
-    OUGHT(said_so(row("–", "RARBG.txt", twa::said::intake::stays("Oczekujące", twa::said::vetting::note()))));
-    OUGHT(said_so(row("–", "Sample/sample.mkv", twa::said::intake::stays("Oczekujące", twa::said::vetting::sample()))));
-    OUGHT(said_so(row("✗", "setup.mkv", twa::said::intake::blocked_file("Oczekujące", twa::said::vetting::program()))));
+    OUGHT(said_so(row("–", "RARBG.txt", twa::said::review::to_trash(twa::said::vetting::note()))));
+    OUGHT(said_so(row("–", "Sample/sample.mkv", twa::said::review::to_trash(twa::said::vetting::sample()))));
+    OUGHT(said_so(row("✗", "setup.mkv", twa::said::review::to_trash(twa::said::vetting::program()))));
 
     scene.click(*scene.where(twa::said::intake::go("1")));
     shown.settled();
@@ -1173,9 +1189,29 @@ TRIAL("Arriving: what does not go in stays where it was, with the reason") {
     OUGHT(on_disk(desk, "/Filmy/Dune (2024)/Dune (2024).mkv"));
     OUGHT(on_disk(desk, "/Filmy/Dune (2024)/Dune (2024).pl.srt"));
 
-    for (const char* left : {"/Oczekujące/Avatar.2.FULL.HD.exe", "/Oczekujące/Chopin - Nocturnes/01 - Nokturn.flac", "/Oczekujące/RARBG.txt", "/Oczekujące/Dune.2024/RARBG.txt",
-                             "/Oczekujące/Dune.2024/setup.mkv", "/Oczekujące/Dune.2024/Sample/sample.mkv"})
-        OUGHT(on_disk(desk, left));
+    for (const char* left : {"/Oczekujące/Avatar.2.FULL.HD.exe", "/Oczekujące/Chopin - Nocturnes/01 - Nokturn.flac", "/Oczekujące/RARBG.txt"}) OUGHT(on_disk(desk, left));
+
+    OUGHT(!on_disk(desk, "/Oczekujące/Dune.2024"));
+
+    std::vector<std::string> trashed;
+
+    for (const tal::fs::Entry& one : tal::wait(desk.loop, desk.memory->list(twa::library_trash(Path{"/Filmy"})))) {
+        const std::string name{one.where.name()};
+
+        trashed.push_back(name.substr(name.find("-was-") + 5));
+    }
+
+    std::sort(trashed.begin(), trashed.end());
+    SAME(trashed, (std::vector<std::string>{"RARBG.txt", "sample.mkv", "setup.mkv"}));
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
+
+    for (const char* back : {"/Oczekujące/Dune.2024/Dune.2024.mkv", "/Oczekujące/Dune.2024/Polish.pl.srt", "/Oczekujące/Dune.2024/RARBG.txt", "/Oczekujące/Dune.2024/setup.mkv",
+                             "/Oczekujące/Dune.2024/Sample/sample.mkv"})
+        OUGHT(on_disk(desk, back));
+
+    OUGHT(!on_disk(desk, "/Filmy/Dune (2024)"));
 
     desk.folder("/Muzyka");
     tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{.holding = twa::Holding::music}));
@@ -1312,7 +1348,7 @@ TRIAL("Arriving: furnished with posters, backgrounds and descriptions") {
     SAME(added, (std::vector<std::string>{"/Filmy/Heat (1995)/poster.jpg", "/Filmy/Heat (1995)/fanart.jpg", "/Filmy/Heat (1995)/movie.nfo"}));
     OUGHT(scene.where("── " + twa::said::intake::adds() + " ──").has_value());
     OUGHT(scene.where(twa::said::intake::poster_from("TMDB")).has_value());
-    SAME(window->summary(), twa::said::intake::summary("1", "Oczekujące", "0", "0", "3"));
+    SAME(window->summary(), twa::said::intake::summary_moving("1", "0", "Oczekujące", "0", "3"));
     OUGHT(window->picture().held() && !window->picture().framed());
 
     scene.press(*tal::Key::from_string("Ctrl+Enter"));

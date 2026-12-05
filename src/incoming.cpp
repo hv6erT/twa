@@ -616,12 +616,14 @@ tal::Task<void> album_shelved(tal::Port<tal::fs::Files> files, tal::Path root, c
 namespace {
 
 // The placings of `made` through the sieve `rules` (`vetted`): a file the sieve keeps out (junk, or
-// blocked) is not placed and stays where it was; a folder placed whole goes file by file under its
-// target (but the subtitles `retargeted` elsewhere, beside their film), each file judged by its
-// path under the folder, the folders of the targets made first (`founded_down`). With a move, the folders left go once empty, the deepest first, so that one
-// that keeps junk stays. Every file judged is noted in `seen`, with its target when it goes in.
+// blocked) is not placed and stays where it was, or goes into the library's trash when
+// `discarding` (a move into the library, `clock` stamping it); a folder placed whole goes file by
+// file under its target (but the subtitles `retargeted` elsewhere, beside their film), each file
+// judged by its path under the folder, the folders of the targets made first (`founded_down`).
+// With a move, the folders left go once empty, the deepest first, so that one that keeps junk
+// stays. Every file judged is noted in `seen`, with its target when it goes in.
 tal::Task<void> sieved(tal::Port<tal::fs::Files> files, tal::Path root, Vetting rules, bool moving, Operation::Shelving& made, std::set<std::string>& noted, std::vector<Sifted>& seen,
-                       const std::vector<std::pair<tal::Path, tal::Path>>& retargeted = {}) {
+                       const std::vector<std::pair<tal::Path, tal::Path>>& retargeted = {}, bool discarding = false, tal::Port<tal::Clock> clock = {}) {
     std::vector<Operation::Placing> placings = std::exchange(made.placings, {});
 
     for (Operation::Placing& one : placings) {
@@ -632,6 +634,7 @@ tal::Task<void> sieved(tal::Port<tal::fs::Files> files, tal::Path root, Vetting 
             seen.push_back(Sifted{one.source.where, place, said, said.lot == Lot::kept ? one.to : tal::Path{}});
 
             if (said.lot == Lot::kept) made.placings.push_back(std::move(one));
+            else if (discarding) co_await put_aside_step(files, root, one.source.where, clock, made.before, noted);
 
             continue;
         }
@@ -659,7 +662,11 @@ tal::Task<void> sieved(tal::Port<tal::fs::Files> files, tal::Path root, Vetting 
 
             seen.push_back(Sifted{entry.where, place, said, said.lot == Lot::kept ? to : tal::Path{}});
 
-            if (said.lot != Lot::kept) continue;
+            if (said.lot != Lot::kept) {
+                if (discarding) co_await put_aside_step(files, root, entry.where, clock, made.before, noted);
+
+                continue;
+            }
 
             co_await founded_down(files, root, to.parent(), made.before, noted);
             made.placings.push_back(Operation::Placing{entry, to});
@@ -949,9 +956,10 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
 // name with the words that tell it apart (`version_label`); for a series each episode in its
 // season, those there already passed over unless they are replaced; what is not recognized into the
 // root under its own name. Every file goes through the sieve `rules` (`sieved`): what it keeps out
-// stays where it was. Then come the files that furnish them (`furnished`), but for those skipped or
-// thrown away. A move takes away the folders it leaves empty. The year `now` bounds the years of
-// names, `clock` stamps what is put aside. Items of the library itself under review (`reviewed`):
+// stays where it was when copied, and goes into the library's trash when moved in. Then come the
+// files that furnish them (`furnished`), but for those skipped or thrown away. A move takes away
+// the folders it leaves empty. The year `now` bounds the years of names, `clock` stamps what is
+// put aside. Items of the library itself under review (`reviewed`):
 // one in its place stays there (the copy of it it replaces put aside), one thrown away, and junk
 // (`junk`), go into the library's trash, and one that moves takes away the folders above it it
 // leaves empty; with `sweep`, what the sieve keeps out of their folders goes into the trash too, in
@@ -973,9 +981,11 @@ tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal:
         if (!one.clash || (one.clash->settling != Settling::skip && one.clash->settling != Settling::discard)) adds.insert(adds.end(), one.adds.begin(), one.adds.end());
 
     std::vector<std::pair<tal::Path, tal::Path>> retargeted;
+    const bool moving = kind == Operation::Kind::move;
+    const bool reviewed = std::any_of(arrivals.begin(), arrivals.end(), [](const Arrival& one) { return one.reviewed; });
 
     co_await placed_all(files, root, library, kind, std::move(arrivals), now, clock, made, noted, retargeted, rules, sweep);
-    co_await sieved(files, root, std::move(rules), kind == Operation::Kind::move, made, noted, seen, retargeted);
+    co_await sieved(files, root, std::move(rules), moving, made, noted, seen, retargeted, moving && !reviewed, clock);
     co_await furnished(files, root, kind == Operation::Kind::move, std::move(adds), clock, made, noted);
 
     co_return made;

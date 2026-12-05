@@ -1288,7 +1288,8 @@
     "bigger_poster": "plakat {} px z {}",
     "bigger_cover": "okładka {} px z Cover Art Archive",
     "more_files": "… i {} innych",
-    "nfo_replaced": "opis z {} w miejsce cudzego"
+    "nfo_replaced": "opis z {} w miejsce cudzego",
+    "summary_moving": "wejdzie {} · do kosza biblioteki: {} · zostaje w {}: {} · dopisze: {}"
   },
   "review": {
     "title": "Przegląd biblioteki {}",

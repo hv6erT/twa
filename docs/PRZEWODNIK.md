@@ -175,7 +175,8 @@ polski dźwięk i napisy), rozstrzygane klawiszami Z zastąp, O zostaw obie, K d
 oraz każdy plik z tym, co mówi o nim sito bibliotek (F9, Biblioteka, Sito): wchodzi to, co ma
 rozszerzenie z listy; śmieci (opisy, skróty do stron, próbki, sumy kontrolne, archiwa, obcy .nfo,
 obrazek bez nazwy okładki, nieznane rozszerzenie) i programy, blokowane po zawartości bez względu na
-rozszerzenie, zostają tam, gdzie były. Sekcja „Dopisze” mówi, czym pozycja zostanie uzupełniona:
+rozszerzenie, przy kopiowaniu zostają tam, gdzie były, a przy przenoszeniu idą razem z pozycją, która
+wchodzi, do kosza biblioteki. Pozycje, które nie wchodzą, zostają na miejscu. Sekcja „Dopisze” mówi, czym pozycja zostanie uzupełniona:
 plakat i tło z TMDB oraz movie.nfo albo tvshow.nfo dla filmu i serialu, okładka z Cover Art Archive
 oraz album.nfo i artist.nfo z MusicBrainz dla albumu (przełączniki „Dopisuje przy wrzucaniu” w tej
 samej grupie Sito). Własna okładka pozycji ma pierwszeństwo, a jej własny opis jest tylko
