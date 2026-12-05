@@ -27,6 +27,7 @@
 #include "forms.hpp"
 #include "going.hpp"
 #include "options.hpp"
+#include "optionsheet.hpp"
 #include "journal.hpp"
 #include "said.hpp"
 #include "screen.hpp"
@@ -653,23 +654,31 @@ TRIAL("Networking: the options of the network, the window and the places") {
 
     auto& view = dynamic_cast<twa::OptionsView&>(*shown.screen->workspace().active()->view());
 
-    OUGHT(scene.where("(•) " + twa::said::options::network_twa()).has_value());
-    OUGHT(scene.where(tal::fs::written(nas)).has_value());
-    OUGHT(view.list() != nullptr);
+    SAME(view.sheets().size(), std::size_t{2});
 
-    view.list()->focus();
-    view.list()->current = 2;
+    if (view.sheets().size() != 2) return;
+
+    twa::OptionSheet& windows = *view.sheets()[0];
+    twa::OptionSheet& places = *view.sheets()[1];
+
+    OUGHT(scene.where(twa::said::options::network_twa() + " · ").has_value());
+    OUGHT(windows.lines().at(0).on && !windows.lines().at(1).on);
+    OUGHT(scene.where(tal::fs::written(nas)).has_value());
+
+    windows.focus();
+    windows.current = 1;
     scene.press(*Key::from_string("Space"));
     settled(desk, scene);
 
     SAME(shown.screen->options().login(), twa::Login::system);
-    OUGHT(scene.where("(•) " + twa::said::options::network_system()).has_value());
+    OUGHT(!windows.lines().at(0).on && windows.lines().at(1).on);
     OUGHT(twa::trial::kept(desk, shown.screen->options().settings()).find("\"system\"") != std::string::npos);
 
     for (twa::Card* one : shown.screen->workspace().cards())
         if (auto* folder = dynamic_cast<FolderCard*>(one)) SAME(folder->login(), twa::Login::system);
 
-    view.list()->current = 4;
+    places.focus();
+    places.current = 0;
     scene.press(Key{Code::remove});
     settled(desk, scene);
 

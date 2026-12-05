@@ -140,7 +140,7 @@ Ctrl+O opens a console in the folder of the card, with the shell Options → Con
 Alt+B on a folder founds a library there: what it holds (films and series), the server whose
 layout of names it follows (Jellyfin, Plex, Kodi), whether to write NFO files, how long its trash
 keeps things. Founding writes only `.twa/library.json`; no file moves. In a folder already in a
-library, "New library" is greyed. Options → Library → "Remove the library…" asks first in a window
+library, "New library" is greyed. Options → Library → This library → "Remove the library…" asks first in a window
 of its own: the files stay, the folder `.twa` goes (the settings, the history, the prints, the
 library's trash), what the library's trash holds into the system's trash; on a share of the
 network, where there is no system trash, the window says it goes for good.
@@ -157,7 +157,7 @@ A folder of a library shows the state of every entry:
 
 The recognition goes in the background from the names, the NFO files and the lengths on the disk;
 Esc stops it. What it found is kept in `.twa/seen.json`, so a folder opened again reads only the
-entries that changed (Ctrl+R reads them all). The sources (Options → Library: TMDB, Wikidata,
+entries that changed (Ctrl+R reads them all). The sources (Options → Library → Sources: TMDB, Wikidata,
 TVmaze, AniList, in the order of their precedence) are asked of what the disk does not settle;
 their answers stay in `.twa`. TMDB wants a key of your own (themoviedb.org → Settings → API),
 which goes to the store of the system. AcoustID (tracks told by their sound) keeps its key there
@@ -167,7 +167,7 @@ lying beside twa; without either its row says what is missing, and AcoustID stay
 Alt+U opens the review of the whole library the active folder card is in: the window and the sieve
 of what comes in, showing only what stands out of the rules. It goes down the tree folder by folder
 (a folder that only holds others, such as "Polskie" or the folder of an artist, is no item) and
-reports what the switches "The review of a library reports" allow (Options → Library → Sieve): an
+reports what the switches "The review of a library reports" allow (Options → Library → Review): an
 item in a wrong place or under a wrong name (→, moved where the layout puts it), a missing poster,
 background, cover or description (added as when coming in), a poster or cover narrower than 600 px
 (replaced by a wider one of the source), junk and blocked files in the folders (into the library's
@@ -196,8 +196,8 @@ programs, blocked by what they hold whatever their ending. Copied, junk and prog
 were; moved, those of an item going in go into the library's trash. Items not going in stay put.
 "Adds" says what the item is furnished with: the poster and background from TMDB and movie.nfo or
 tvshow.nfo for a film and a series, the cover from the Cover Art Archive and album.nfo and
-artist.nfo from MusicBrainz for an album (the switches "Furnishes what comes in with" in the same
-Sieve group). An item's own cover comes first, and its own description is only completed. A
+artist.nfo from MusicBrainz for an album (the switches in Options → Library →
+Furnishing). An item's own cover comes first, and its own description is only completed. A
 description that does not fit the film (another title and year, the length of another cut or one
 far from the file's, weighed as recognition weighs) does not name the item: its numbers do not
 count, the item is not chosen, and the description of the source takes its place. Subtitles in a
@@ -259,8 +259,14 @@ Ctrl+Z writes back what was there.
 
 ## Options
 
-F9 opens the options: the look (skins), the language, the layouts, panes and cards, the trash and
-erasing, the library, the network, the keys, opening, the journal, the console and disk reading.
+F9 opens the options. On the left, the tree of the parts in groups: Look and language (the look:
+skins and icons, the language), Screen (layouts, panes and cards, keys), Files (trash and erasing,
+opening, the journal, the console), Library (this library, sources, the sieve, furnishing, review,
+disk reading) and System (the network). Ctrl+F, or a letter typed in the tree, looks for a part by
+a word; below 100 columns the tree shows the icons alone. On the right, the part: what it does, its
+settings in frames and its keys at the bottom. The arrows go along the lines and between the
+frames, Space and Enter choose, ← → change a value or a number (digits type it), Esc goes back to
+the tree. "Letters only" in Look → Icons draws everything in ASCII, for terminals without Unicode.
 Every change works at once and is kept in `settings.json` in twa's folder of settings
 (`%APPDATA%\twa` on Windows, `~/.config/twa` elsewhere).
 

@@ -47,6 +47,15 @@
       {"select": "options list::off", "style": {"ink": "lightgray"}},
       {"select": "options label.heading", "style": {"ink": "brightred", "paper": "black", "bold": true}},
       {"select": "options label.hint", "style": {"ink": "lightgray", "paper": "black"}},
+      {"select": "options group", "style": {"border": "thin", "ink": "lightgray", "paper": "black", "padding": [0, 1, 0, 1]}},
+      {"select": "options group::title", "style": {"ink": "brightred", "bold": true}},
+      {"select": "options label.title", "style": {"ink": "brightred", "paper": "black", "bold": true}},
+      {"select": "options label.keys", "style": {"ink": "lightgray", "paper": "black"}},
+      {"select": "options label.warn", "style": {"ink": "brightred"}},
+      {"select": "options list::group", "style": {"ink": "brightred", "bold": true}},
+      {"select": "options list::hint", "style": {"ink": "lightgray"}},
+      {"select": "options input", "style": {"ink": "brightgreen", "paper": "blue", "under": false}},
+      {"select": "options input::hint", "style": {"ink": "lightgray", "paper": "blue", "faint": false}},
       {"select": "tiles::tile", "style": {"ink": "lightgray", "paper": "black"}},
       {"select": "tiles:current::tile", "style": {"ink": "lightgray", "paper": "black"}},
       {"select": "tiles:focus::tile", "style": {"ink": "brightred", "paper": "black"}},
@@ -285,6 +294,6 @@
       {"select": "values table::head", "style": {"ink": "brightcyan", "paper": "blue"}},
       {"select": "values label.warn", "style": {"ink": "brightred", "paper": "blue"}}
     ],
-    "glyphs": {"button.left": "", "button.right": "", "button.primary.left": "", "button.primary.right": "", "gauge.left": "", "gauge.right": "", "gauge.rest": " ", "queue.running": {"ascii": ">", "unicode": "►"}, "queue.counting": {"ascii": "~", "unicode": "◌"}, "queue.asking": "?", "queue.paused": {"ascii": "=", "unicode": "‖"}, "queue.waiting": {"ascii": ".", "unicode": "◷"}, "queue.done": {"ascii": "+", "unicode": "✓"}, "queue.failed": {"ascii": "x", "unicode": "✗"}, "queue.cancelled": {"ascii": "#", "unicode": "■"}}
+    "glyphs": {"button.left": "", "button.right": "", "button.primary.left": "", "button.primary.right": "", "gauge.left": "", "gauge.right": "", "gauge.rest": " ", "queue.running": {"ascii": ">", "unicode": "►"}, "queue.counting": {"ascii": "~", "unicode": "◌"}, "queue.asking": "?", "queue.paused": {"ascii": "=", "unicode": "‖"}, "queue.waiting": {"ascii": ".", "unicode": "◷"}, "queue.done": {"ascii": "+", "unicode": "✓"}, "queue.failed": {"ascii": "x", "unicode": "✗"}, "queue.cancelled": {"ascii": "#", "unicode": "■"}, "options.on": {"ascii": "x", "unicode": "■"}, "options.off": {"ascii": "-", "unicode": "□"}, "options.picked": {"ascii": "*", "unicode": "◉"}, "options.unpicked": {"ascii": "-", "unicode": "○"}, "options.before": {"ascii": "<", "unicode": "‹"}, "options.after": {"ascii": ">", "unicode": "›"}, "options.open": {"ascii": ">", "unicode": "⏎"}, "options.look": {"ascii": "@", "unicode": "◐"}, "options.language": {"ascii": "A", "unicode": "¶"}, "options.layouts": {"ascii": "#", "unicode": "▦"}, "options.panes": {"ascii": "=", "unicode": "▤"}, "options.keys": {"ascii": "K", "unicode": "⌨"}, "options.removing": {"ascii": "x", "unicode": "✕"}, "options.opening": {"ascii": "^", "unicode": "↗"}, "options.journal": {"ascii": "<", "unicode": "↶"}, "options.console": {"ascii": "$", "unicode": "❯"}, "options.library": {"ascii": "B", "unicode": "◫"}, "options.reading": {"ascii": "v", "unicode": "⇊"}, "options.network": {"ascii": "~", "unicode": "⇄"}}
   }
 }

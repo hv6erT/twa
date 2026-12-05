@@ -475,17 +475,17 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
 
     SAME(examples.size(), std::size_t{3});
     SAME(examples[0].first, std::string{"Heat (1995)/Heat.1995.1080p.BluRay.x264.mkv"});
-    SAME(choice(view.choices(), 1), "  (•) " + twa::said::library::films());
-    SAME(choice(view.choices(), 2), "  ( ) " + twa::said::library::music());
+    SAME(choice(view.choices(), 1), "  ◉ " + twa::said::library::films());
+    SAME(choice(view.choices(), 2), "  ○ " + twa::said::library::music());
     SAME(view.choices().list().model().rows(), std::size_t{14});
-    SAME(choice(view.choices(), 11), "  (•) " + twa::said::library::days("30"));
+    SAME(choice(view.choices(), 11), "  ◉ " + twa::said::library::days("30"));
 
     scene.press(Key{Code::down});
     scene.press(*tal::Key::from_string("Space"));
     settled(desk, scene);
 
     OUGHT(card->library().holding == Holding::music);
-    SAME(choice(view.choices(), 2), "  (•) " + twa::said::library::music());
+    SAME(choice(view.choices(), 2), "  ◉ " + twa::said::library::music());
     OUGHT(card->examples().empty());
     OUGHT(scene.where(twa::said::library::music_later()).has_value());
 
@@ -718,7 +718,7 @@ TRIAL("Library: the options of the library of the active folder") {
     OUGHT(scene.where(twa::said::library::options_heading("/home/Filmy")).has_value());
     OUGHT(view.list() != nullptr);
     SAME(view.list()->model().rows(), std::size_t{15});
-    SAME(view.list()->model().entry(9, 0).text, "  [ ] " + twa::said::library::certain());
+    SAME(view.list()->model().entry(9, 0).text, "  □ " + twa::said::library::certain());
 
     view.list()->focus();
     view.list()->current = std::size_t{9};

@@ -63,6 +63,7 @@ private:
     std::vector<Line> lines_;
     std::shared_ptr<Rows> rows_;
     tal::Table* list_ = nullptr;
+    std::string glyphs_;
     tal::Hooks hooks_;
 };
 

@@ -533,7 +533,7 @@ TRIAL("Screen: the menu of a card on the strip of its pane") {
 // offered stays.
 TRIAL("Screen: the window of layouts, and the options of its layouts") {
     Desk desk;
-    Scene scene{{.screen = {110, 32}}};
+    Scene scene{{.screen = {110, 36}}};
 
     Shown shown{desk, scene};
     Screen& screen = *shown.screen;
@@ -692,8 +692,8 @@ TRIAL("Screen: the window of layouts, and the options of its layouts") {
 
     Spot first{-1, -1};
 
-    for (int y = 0; y < 32 && first.x < 0; ++y)
-        if (const int x = column_of(scene, y, "[ ] " + twa::named_layout("one")); x >= 0) first = Spot{x + 1, y};
+    for (int y = 0; y < 36 && first.x < 0; ++y)
+        if (const int x = column_of(scene, y, "□ " + twa::named_layout("one")); x >= 0) first = Spot{x + 1, y};
 
     OUGHT(first.x >= 0);
 

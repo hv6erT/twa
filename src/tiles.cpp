@@ -433,7 +433,7 @@ void Tiles::scrolled() {
 // The skins of `options` as tiles, in the class "skins": each a thumbnail of twa's screen in its
 // own colors (two panes, the active one with a folder, the cursor and a mark, the other with a
 // folder and a window asking with two buttons; the bar at the foot with two shortcuts), the
-// sheet's lines, its name after (•) for the skin chosen and ( ) for the others, and where it comes
+// sheet's lines, its name after the mark of the skin chosen or of the others, and where it comes
 // from as its tag ("MC"). The cursor starts on the skin shown.
 SkinTiles::SkinTiles(const Options& options) : Tiles(thumbnail), options_(options) {
     add_class("skins");
@@ -502,11 +502,12 @@ void SkinTiles::drawn(tal::Canvas& inside, std::size_t which, tal::States states
     (void)inside.put({x, 5}, said::options::sample::options(), styled(shortcut_line, {}, {}));
 }
 
-// The skin's name after (•) when it is the one chosen, ( ) otherwise.
+// The skin's name after the glyph "options.picked" when it is the one chosen, "options.unpicked"
+// otherwise.
 std::string SkinTiles::caption(std::size_t which) const {
     const std::string& name = options_.skins().all()[which].name;
 
-    return (name == options_.skins().named(options_.skin()).name ? "(•) " : "( ) ") + name;
+    return std::string{glyph(name == options_.skins().named(options_.skin()).name ? "options.picked" : "options.unpicked")} + " " + name;
 }
 
 // Where the skin comes from: "MC" for one of Midnight Commander, what its file says for another.
@@ -521,7 +522,7 @@ bool SkinTiles::marked(std::size_t which) const { return options_.skins().all()[
 
 // The layouts of `options` as tiles in their order, in the class "layouts": each a drawing of its
 // panes (the part "cell", or "off" with a light shade while the window of layouts does not offer
-// it), its number in the order, and its name after [x] when offered and [ ] when not, faded then.
+// it), its number in the order, and its name after the mark of one offered or not, faded then.
 LayoutTiles::LayoutTiles(const Options& options) : Tiles(drawing), options_(options) { add_class("layouts"); }
 
 // How many layouts there are.
@@ -550,11 +551,12 @@ void LayoutTiles::drawn(tal::Canvas& inside, std::size_t which, tal::States stat
     }
 }
 
-// The layout's name after [x] when the window of layouts offers it, [ ] when not.
+// The layout's name after the glyph "options.on" when the window of layouts offers it,
+// "options.off" when not.
 std::string LayoutTiles::caption(std::size_t which) const {
     const LayoutOption one = options_.layouts()[which];
 
-    return std::string{one.shown ? "[x] " : "[ ] "} + named_layout(one.id);
+    return std::string{glyph(one.shown ? "options.on" : "options.off")} + " " + named_layout(one.id);
 }
 
 // Whether the window of layouts offers the layout.

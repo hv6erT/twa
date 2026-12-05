@@ -1,0 +1,1847 @@
+#include "options.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <string_view>
+#include <utility>
+
+#include "tal/controls.hpp"
+#include "tal/crypto.hpp"
+#include "tal/key.hpp"
+#include "tal/layout.hpp"
+#include "tal/secrets.hpp"
+#include "tal/text.hpp"
+#include "tal/views.hpp"
+
+#include "console.hpp"
+#include "founding.hpp"
+#include "hearing.hpp"
+#include "library.hpp"
+#include "said.hpp"
+#include "optionsheet.hpp"
+#include "tiles.hpp"
+
+namespace twa {
+
+namespace {
+
+// How wide the tree of the parts is, and how wide with its icons alone.
+constexpr int parts_wide = 24;
+constexpr int parts_slim = 4;
+
+// Below how many columns the view shows the icons of the parts alone.
+constexpr int narrow_below = 100;
+
+// What a source is dragged by, before its box.
+constexpr std::string_view grip = "⠿ ";
+
+// The size the choice of sizes shows as an example.
+constexpr std::uint64_t sample_size = 1234567;
+
+// Where a part stands in the tree: its group (`group_names`), whether it is a part of the library
+// under "This library", and the glyph of its icon.
+struct PartPlace {
+    OptionsPart part;
+    std::size_t group;
+    bool sub;
+    std::string_view icon;
+};
+
+constexpr std::array<PartPlace, 16> places{{
+    {OptionsPart::look, 0, false, "options.look"},
+    {OptionsPart::language, 0, false, "options.language"},
+    {OptionsPart::layouts, 1, false, "options.layouts"},
+    {OptionsPart::panes, 1, false, "options.panes"},
+    {OptionsPart::keys, 1, false, "options.keys"},
+    {OptionsPart::removing, 2, false, "options.removing"},
+    {OptionsPart::opening, 2, false, "options.opening"},
+    {OptionsPart::journal, 2, false, "options.journal"},
+    {OptionsPart::console, 2, false, "options.console"},
+    {OptionsPart::library, 3, false, "options.library"},
+    {OptionsPart::sources, 3, true, "options.library"},
+    {OptionsPart::sieve, 3, true, "options.library"},
+    {OptionsPart::furnish, 3, true, "options.library"},
+    {OptionsPart::reports, 3, true, "options.library"},
+    {OptionsPart::reading, 3, false, "options.reading"},
+    {OptionsPart::network, 4, false, "options.network"},
+}};
+
+// The place of `one` in the tree.
+const PartPlace& place_of(OptionsPart one) {
+    for (const PartPlace& each : places)
+        if (each.part == one) return each;
+
+    return places.front();
+}
+
+// The name of the group `at` of the tree.
+std::string group_named(std::size_t at) {
+    switch (at) {
+        case 0: return said::options::groups::look();
+        case 1: return said::options::groups::screen();
+        case 2: return said::options::groups::files();
+        case 3: return said::options::groups::library();
+        default: return said::options::groups::system();
+    }
+}
+
+// The name of the part `one`.
+std::string part_named(OptionsPart one) {
+    switch (one) {
+        case OptionsPart::look: return said::options::look();
+        case OptionsPart::language: return said::options::language();
+        case OptionsPart::layouts: return said::options::layouts();
+        case OptionsPart::panes: return said::options::panes();
+        case OptionsPart::removing: return said::options::removing();
+        case OptionsPart::library: return said::options::this_library();
+        case OptionsPart::network: return said::options::network();
+        case OptionsPart::keys: return said::options::keys();
+        case OptionsPart::opening: return said::options::opening();
+        case OptionsPart::journal: return said::options::journal();
+        case OptionsPart::console: return said::options::console();
+        case OptionsPart::reading: return said::options::reading();
+        case OptionsPart::sources: return said::sources::heading();
+        case OptionsPart::sieve: return said::options::sieve::heading();
+        case OptionsPart::furnish: return said::options::furnishing();
+        case OptionsPart::reports: return said::options::reviewing();
+    }
+
+    return {};
+}
+
+// What the part `one` is for, in a sentence.
+std::string part_about(OptionsPart one) {
+    switch (one) {
+        case OptionsPart::look: return said::options::about::look();
+        case OptionsPart::language: return said::options::about::language();
+        case OptionsPart::layouts: return said::options::about::layouts();
+        case OptionsPart::panes: return said::options::about::panes();
+        case OptionsPart::removing: return said::options::about::removing();
+        case OptionsPart::library: return said::options::about::library();
+        case OptionsPart::network: return said::options::about::network();
+        case OptionsPart::keys: return said::options::about::keys();
+        case OptionsPart::opening: return said::options::about::opening();
+        case OptionsPart::journal: return said::options::about::journal();
+        case OptionsPart::console: return said::options::about::console();
+        case OptionsPart::reading: return said::options::about::reading();
+        case OptionsPart::sources: return said::options::about::sources();
+        case OptionsPart::sieve: return said::options::about::sieve();
+        case OptionsPart::furnish: return said::options::about::furnish();
+        case OptionsPart::reports: return said::options::about::reports();
+    }
+
+    return {};
+}
+
+// The keys of the part `one`, for the line at the bottom of the view.
+std::string part_keys(OptionsPart one) {
+    switch (one) {
+        case OptionsPart::look: return said::options::keyline::look();
+        case OptionsPart::language: return said::options::keyline::language();
+        case OptionsPart::layouts: return said::options::keyline::layouts();
+        case OptionsPart::panes: return said::options::keyline::panes();
+        case OptionsPart::removing: return said::options::keyline::removing();
+        case OptionsPart::library: return said::options::keyline::library();
+        case OptionsPart::network: return said::options::keyline::network();
+        case OptionsPart::keys: return said::options::keyline::keys();
+        case OptionsPart::opening: return said::options::keyline::opening();
+        case OptionsPart::journal: return said::options::keyline::journal();
+        case OptionsPart::console: return said::options::keyline::console();
+        case OptionsPart::reading: return said::options::keyline::reading();
+        case OptionsPart::sources: return said::options::keyline::sources();
+        case OptionsPart::sieve: return said::options::keyline::sieve();
+        case OptionsPart::furnish: return said::options::keyline::furnish();
+        case OptionsPart::reports: return said::options::keyline::reports();
+    }
+
+    return {};
+}
+
+// Rows of entries given whole; a new set tells `Changes`.
+class Rows : public tal::Model {
+public:
+    [[nodiscard]] std::size_t rows() const override { return rows_.size(); }
+
+    [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override {
+        const std::vector<tal::Entry>& one = rows_.at(row);
+
+        return column < one.size() ? one[column] : tal::Entry{};
+    }
+
+    // Holds `made` in place of the rows there were.
+    void set(std::vector<std::vector<tal::Entry>> made) {
+        rows_ = std::move(made);
+        told(tal::Changes{tal::Changes::Kind::reset});
+    }
+
+private:
+    std::vector<std::vector<tal::Entry>> rows_;
+};
+
+// An entry of `text` in the part `part`.
+tal::Entry entry_of(std::string text, std::string part = {}) { return tal::Entry{std::move(text), std::move(part), {}, tal::Elide::end, false}; }
+
+// A line from top to bottom, in the look of the part "edge" of the class "options", between the
+// tree of the parts and the part chosen.
+class Upright : public tal::Node {
+public:
+    Upright() { classes({"options"}); }
+
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override {
+        (void)room;
+
+        return tal::Size{1, 0};
+    }
+
+    void paint(tal::Canvas& onto) const override {
+        for (int y = 0; y < onto.size().high; ++y) (void)onto.put({0, y}, glyph("line.thin.upright"), look("edge"));
+    }
+};
+
+// A table whose click on a row also tells `Clicked` with the row and the column of the click inside
+// it, after the table made the row current; as high as it has rows.
+struct Clicked : tal::Event {
+    Clicked(std::size_t at, int across) : row(at), x(across) {}
+
+    std::size_t row;
+    int x;
+};
+
+class RowsTable : public tal::Table {
+public:
+    using tal::Table::Table;
+
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override {
+        const int high = static_cast<int>(model().rows()) + (*heading ? 1 : 0);
+
+        return tal::Size{room.least.wide, std::clamp(high, room.least.high, std::max(room.most.high, room.least.high))};
+    }
+
+    void clicked(std::size_t row, int x) override {
+        tal::Table::clicked(row, x);
+
+        Clicked made{row, x};
+
+        notified(made);
+    }
+};
+
+// The tree of the parts, in the class "parts": the names of the groups (the part "group") and under
+// each its parts, an icon before each name, the parts of a library a step in; narrow, the icons
+// alone. The rows are written again when the glyphs change, so the icons follow letters only.
+class PartsTree : public tal::List {
+public:
+    explicit PartsTree(std::shared_ptr<Rows> rows) : tal::List(rows), rows_(std::move(rows)) {
+        add_class("parts");
+
+        hooks_.add(on<tal::Arranged>([this](tal::Arranged&) {
+            if (icons_ != glyph("options.look")) filled();
+        }));
+    }
+
+    // The parts whose words hold `wanted` (folded), under their groups; all of them for nothing.
+    void narrowed(std::string wanted) {
+        wanted_ = std::move(wanted);
+        filled();
+    }
+
+    // Icons alone (`on`) or icons and names.
+    void slim(bool on) {
+        if (on == slim_) return;
+
+        slim_ = on;
+        filled();
+        relayout();
+    }
+
+    [[nodiscard]] bool slim() const { return slim_; }
+
+    // The part on `row`, none for the name of a group.
+    [[nodiscard]] std::optional<OptionsPart> part(std::size_t row) const { return row < parts_.size() ? parts_[row] : std::nullopt; }
+
+    // The row of `one`, if the tree shows it.
+    [[nodiscard]] std::optional<std::size_t> row(OptionsPart one) const {
+        for (std::size_t at = 0; at < parts_.size(); ++at)
+            if (parts_[at] == one) return at;
+
+        return std::nullopt;
+    }
+
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override { return tal::Size{slim_ ? parts_slim : parts_wide, std::max(room.least.high, static_cast<int>(parts_.size()))}; }
+
+private:
+    // Whether the words of `one` hold what is looked for.
+    [[nodiscard]] bool matches(const PartPlace& one) const {
+        if (wanted_.empty()) return true;
+
+        const std::string words = part_named(one.part) + " " + part_about(one.part) + " " + part_keys(one.part) + " " + group_named(one.group);
+
+        return tal::text::folded(words).find(wanted_) != std::string::npos;
+    }
+
+    // The rows as the parts, what is looked for and the width stand.
+    void filled() {
+        std::vector<std::vector<tal::Entry>> made;
+        std::optional<std::size_t> group;
+
+        icons_ = std::string{glyph("options.look")};
+        parts_.clear();
+
+        for (const PartPlace& one : places) {
+            if (!matches(one)) continue;
+
+            if (!slim_ && group != one.group) {
+                made.push_back({entry_of(group_named(one.group), "group")});
+                parts_.push_back(std::nullopt);
+            }
+
+            group = one.group;
+
+            const std::string icon{glyph(one.icon)};
+            std::string text = slim_ ? (one.sub ? "  " : " ") + icon : (one.sub ? "   " : " ") + icon + " " + part_named(one.part);
+
+            made.push_back({entry_of(std::move(text))});
+            parts_.push_back(one.part);
+        }
+
+        if (parts_.empty()) {
+            made.push_back({entry_of(said::options::found_none(), "hint")});
+            parts_.push_back(std::nullopt);
+        }
+
+        rows_->set(std::move(made));
+    }
+
+    std::shared_ptr<Rows> rows_;
+    std::vector<std::optional<OptionsPart>> parts_;
+    std::string wanted_;
+    std::string icons_;
+    bool slim_ = false;
+    tal::Hooks hooks_;
+};
+
+// Whether `key` is a letter typed without Ctrl and Alt.
+bool typed(const tal::Key& key) { return key.letter() != 0 && !key.mods().ctrl && !key.mods().alt; }
+
+// A step of a number set with ← and →: by ones to 99, by tens to 999, and so on.
+int step_of(int value) {
+    int step = 1;
+
+    for (int at = value; at >= 100; at /= 10) step *= 10;
+
+    return step;
+}
+
+}
+
+// A part of the view of the options: a column of groups that scrolls (`Viewport`, a bar beside
+// it), or one that fills its room without scrolling for the parts whose lists scroll themselves.
+// It knows the places of the focus in it, in order (`stop`): ↑ on the first line of a list and ↓ on
+// its last go to the place before and after, as they do in a field; the place in focus stays in
+// sight. It follows the options as they change (`refreshed`).
+class OptionsView::Part : public tal::Column {
+public:
+    Part(OptionsCard& card, bool scrolled) : card_(card) {
+        if (scrolled) {
+            tal::Row& row = children().add<tal::Row>(0);
+
+            row.share(tal::Share{1, 1});
+            viewport_ = &row.children().add<Viewport>();
+            viewport_->share(tal::Share{1, 1});
+            body_ = &viewport_->children().add<tal::Column>();
+            (void)row.children().add<tal::Scroll>(*viewport_);
+        } else {
+            body_ = this;
+        }
+
+        hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+            const tal::Code code = what.key.mods() == tal::Mods{} ? what.key.code() : tal::Code::none;
+
+            if (code != tal::Code::up && code != tal::Code::down) return;
+
+            tal::Node* from = stop_of(what.target());
+
+            if (from == nullptr || dynamic_cast<tal::List*>(from) != nullptr || dynamic_cast<Tiles*>(from) != nullptr) return;
+
+            what.take();
+            moved(*from, code == tal::Code::up);
+        }));
+    }
+
+    // The focus goes to the first place of the part, its cursor where it stood.
+    virtual void focus_in() {
+        if (!stops_.empty()) stops_.front()->focus();
+    }
+
+    virtual void refreshed() = 0;
+
+    // The list of the part in focus, else its first.
+    [[nodiscard]] tal::List* list() const { return found<tal::List>(); }
+
+    // The field of the part in focus, else its first.
+    [[nodiscard]] tal::Field* field() const { return found<tal::Field>(); }
+
+    // The tiles of the part, if it has them.
+    [[nodiscard]] Tiles* tiles() const { return found<Tiles>(); }
+
+    // The sheets of the part, in order.
+    [[nodiscard]] std::vector<OptionSheet*> sheets() const {
+        std::vector<OptionSheet*> made;
+
+        for (tal::Node* one : stops_)
+            if (auto* sheet = dynamic_cast<OptionSheet*>(one)) made.push_back(sheet);
+
+        return made;
+    }
+
+protected:
+    [[nodiscard]] Options& options() const { return card_.options(); }
+
+    // A group titled `title` at the end of the part.
+    OptionGroup& group(std::string title) { return body_->children().add<OptionGroup>(std::move(title)); }
+
+    // A sheet at the end of `in`, a place of the focus.
+    OptionSheet& sheet(tal::Node& in) {
+        OptionSheet& made = in.children().add<OptionSheet>();
+
+        stop(made);
+
+        return made;
+    }
+
+    // A hint of `text` at the end of `in`, wrapped.
+    tal::Label& hint(tal::Node& in, std::string text) {
+        tal::Label& made = in.children().add<tal::Label>(std::move(text));
+
+        made.add_class("hint");
+        made.wrap = true;
+
+        return made;
+    }
+
+    // Makes `one` a place of the focus, after those there are (`first`: before them).
+    void stop(tal::Node& one, bool first = false) {
+        if (first) stops_.insert(stops_.begin(), &one);
+        else stops_.push_back(&one);
+
+        if (viewport_ != nullptr) viewport_->watch(one);
+
+        if (auto* made = dynamic_cast<OptionSheet*>(&one)) {
+            hooks_.add(made->on<SheetLeft>([this, made](SheetLeft& what) { moved(*made, what.up); }));
+
+            return;
+        }
+
+        if (auto* list = dynamic_cast<tal::List*>(&one))
+            hooks_.add(list->on<tal::KeyEvent>([this, list](tal::KeyEvent& what) {
+                const tal::Code code = what.key.mods() == tal::Mods{} ? what.key.code() : tal::Code::none;
+                const std::size_t many = list->model().rows();
+
+                if ((code == tal::Code::up && *list->current == 0) || (code == tal::Code::down && *list->current + 1 >= many)) {
+                    what.take();
+                    moved(*list, code == tal::Code::up);
+                }
+            }));
+    }
+
+    OptionsCard& card_;
+    tal::Node* body_ = nullptr;
+    tal::Hooks hooks_;
+
+private:
+    // The place of the focus `one` lies in, if any.
+    [[nodiscard]] tal::Node* stop_of(tal::Node& one) const {
+        for (tal::Node* at = &one; at != nullptr && at != this; at = at->parent())
+            if (std::find(stops_.begin(), stops_.end(), at) != stops_.end()) return at;
+
+        return nullptr;
+    }
+
+    // The place of the focus in `T` that has the focus, else the first.
+    template <typename T>
+    [[nodiscard]] T* found() const {
+        T* first = nullptr;
+
+        for (tal::Node* one : stops_) {
+            auto* made = dynamic_cast<T*>(one);
+
+            if (made == nullptr) continue;
+
+            if (made->focused()) return made;
+
+            if (first == nullptr) first = made;
+        }
+
+        return first;
+    }
+
+    // The focus from `from` to the place before (`up`) or after it, if there is one.
+    void moved(tal::Node& from, bool up) {
+        const auto at = std::find(stops_.begin(), stops_.end(), &from);
+
+        if (at == stops_.end()) return;
+
+        const auto index = static_cast<std::size_t>(at - stops_.begin());
+
+        if ((up && index == 0) || (!up && index + 1 >= stops_.size())) return;
+
+        entered(*stops_[up ? index - 1 : index + 1], up);
+    }
+
+    // The focus on `one`, a list on its last line when it is entered from below, else its first.
+    void entered(tal::Node& one, bool below) {
+        if (auto* list = dynamic_cast<tal::List*>(&one); list != nullptr && list->model().rows() > 0) list->current = below ? list->model().rows() - 1 : 0;
+
+        one.focus();
+    }
+
+    Viewport* viewport_ = nullptr;
+    std::vector<tal::Node*> stops_;
+};
+
+// The look: the skins as thumbnails (`SkinTiles`) with a bar beside them where they do not all fit,
+// then the icons: Unicode or letters only. The cursor on a skin shows it on the whole screen on
+// trial (`Options::tried`); Enter, Space or a click chooses it. Leaving the thumbnails gives up the
+// trial, the cursor back on the skin chosen.
+class OptionsView::Look : public Part {
+public:
+    explicit Look(OptionsCard& card) : Part(card, false) {
+        OptionGroup& skins = group(said::options::skin());
+
+        skins.share(tal::Share{1, 3});
+
+        tal::Row& row = skins.children().add<tal::Row>(1);
+
+        row.share(tal::Share{1, 3});
+        tiles_ = &row.children().add<SkinTiles>(options());
+        tiles_->share(tal::Share{1, 0});
+        (void)row.children().add<tal::Scroll>(*tiles_);
+        stop(*tiles_);
+
+        OptionGroup& icons = group(said::options::icons());
+
+        icons_ = &sheet(icons);
+        hint(icons, said::options::icons_hint());
+        refreshed();
+
+        hooks_.add(tiles_->on<tal::Changed>([this](tal::Changed& what) {
+            if (!what.of(tiles_->at)) return;
+
+            const std::string& name = options().skins().all()[*tiles_->at].name;
+
+            options().tried(name == options().skins().named(options().skin()).name ? std::nullopt : std::optional<std::string>{name});
+        }));
+        hooks_.add(tiles_->on<TileChosen>([this](TileChosen& what) { options().skin(options().skins().all()[what.which].name); }));
+        hooks_.add(tiles_->on<tal::Blurred>([this](tal::Blurred&) {
+            options().tried(std::nullopt);
+            refreshed();
+        }));
+        hooks_.add(icons_->on<LineChosen>([this](LineChosen& what) { options().unicode(what.row == 0); }));
+    }
+
+    // The cursor on the skin chosen while no other is on trial, the captions and the icons as they
+    // stand.
+    void refreshed() override {
+        if (!options().tried()) {
+            const std::vector<Skin>& all = options().skins().all();
+            const std::string& chosen = options().skins().named(options().skin()).name;
+
+            for (std::size_t which = 0; which < all.size(); ++which)
+                if (all[which].name == chosen) tiles_->at = which;
+        }
+
+        tiles_->refreshed();
+
+        const bool unicode = options().unicode();
+
+        icons_->lines({OptionLine{OptionLine::Kind::pick, said::options::icons_unicode(), {}, unicode, {}}, OptionLine{OptionLine::Kind::pick, said::options::icons_letters(), {}, !unicode, {}}});
+    }
+
+private:
+    SkinTiles* tiles_ = nullptr;
+    OptionSheet* icons_ = nullptr;
+};
+
+// The language: "System" (with the language twa speaks for it now) and the languages, twa's and the
+// person's (`Options::translations`), each in its own language, the one chosen picked, with what a
+// file of the person's does to it (how much of a language of their own it translates, how many
+// texts it changes in one of twa's); the files that were not read, and why. Then the person's own
+// translations: "Save the template" and "Fill in missing" (`OptionAsked`), where the files lie and
+// what the two do.
+class OptionsView::Language : public Part {
+public:
+    explicit Language(OptionsCard& card) : Part(card, true) {
+        OptionGroup& spoken = group(said::options::language());
+
+        languages_ = &sheet(spoken);
+        hint(spoken, said::options::language_note());
+        unread_ = &body_->children().add<tal::Column>();
+
+        OptionGroup& own = group(said::options::own_texts());
+
+        actions_ = &sheet(own);
+        actions_->lines({OptionLine{OptionLine::Kind::action, said::options::keep_template(), {}, false, {}}, OptionLine{OptionLine::Kind::action, said::options::fill(), {}, false, {}}});
+        where_ = &hint(own, {});
+        hint(own, said::options::texts_english());
+        fill_hint_ = &hint(own, {});
+        refreshed();
+
+        for (std::size_t row = 0; row < codes().size(); ++row)
+            if (codes()[row] == options().language()) languages_->current = row;
+
+        hooks_.add(languages_->on<LineChosen>([this](LineChosen& what) { chosen(what.row); }));
+        hooks_.add(actions_->on<LineChosen>([this](LineChosen& what) {
+            if (what.row == 0) card_.ask(OptionAsked::What::sample, {});
+            else card_.ask(OptionAsked::What::fill, own_chosen());
+        }));
+    }
+
+    // The lines as the language chosen and the files stand, the files not read, and the hints.
+    void refreshed() override {
+        const Translations& all = options().translations();
+        const std::string now = options().language();
+        const std::string system = all.system();
+        std::string system_name = system;
+        std::vector<OptionLine> made;
+
+        for (const Translation& one : all.all())
+            if (one.code == system) system_name = one.name;
+
+        made.push_back(OptionLine{OptionLine::Kind::pick, said::options::system(system_name), {}, now == "auto", {}});
+
+        for (const Translation& one : all.all()) {
+            std::string name = one.name;
+            const std::string what = one.own ? said::options::own_share(std::to_string(share_of(one))) : !one.file.empty() ? said::options::file_changes(one.texts, one.file, std::to_string(one.texts)) : std::string{};
+
+            if (!what.empty()) name += " · " + what;
+
+            if (one.own) name += " · " + one.file;
+
+            made.push_back(OptionLine{OptionLine::Kind::pick, std::move(name), {}, now == one.code, {}});
+        }
+
+        languages_->lines(std::move(made));
+        unread_->children().clear();
+
+        if (!all.troubles().empty()) {
+            OptionGroup& troubles = unread_->children().add<OptionGroup>(said::options::unread());
+
+            for (const TranslationTrouble& one : all.troubles()) hint(troubles, said::options::unread_line(one.file, one.why)).add_class("warn");
+        }
+
+        const tal::Path folder = texts_folder(options());
+
+        where_->text = said::options::texts_hint(folder.empty() ? std::string{"texts"} : folder.text());
+
+        const std::string own = own_chosen();
+        std::size_t missing = 0;
+
+        if (!own.empty()) (void)all.filled(own, missing);
+
+        fill_hint_->text = own.empty() ? said::options::fill_none(std::string{template_file}) : said::options::fill_hint(std::string{template_file}, all.find(own)->file, std::to_string(missing));
+    }
+
+private:
+    // The codes of the lines: "auto" for the system's, then the languages'.
+    [[nodiscard]] std::vector<std::string> codes() const {
+        std::vector<std::string> made{"auto"};
+
+        for (const Translation& one : options().translations().all()) made.push_back(one.code);
+
+        return made;
+    }
+
+    // The code of the language spoken when it is one of the person's own, else empty.
+    [[nodiscard]] std::string own_chosen() const {
+        const Translations& all = options().translations();
+        const std::string now = options().language() == "auto" ? all.system() : options().language();
+        const Translation* one = all.find(now);
+
+        return one != nullptr && one->own ? now : std::string{};
+    }
+
+    // Chooses the language of the line `row`.
+    void chosen(std::size_t row) {
+        const std::vector<std::string> all = codes();
+
+        if (row < all.size()) options().language(all[row]);
+    }
+
+    OptionSheet* languages_ = nullptr;
+    OptionSheet* actions_ = nullptr;
+    tal::Column* unread_ = nullptr;
+    tal::Label* where_ = nullptr;
+    tal::Label* fill_hint_ = nullptr;
+};
+
+// The layouts: the layouts in order as tiles (`LayoutTiles`), a bar beside them where they do not
+// all fit. Enter, Space or a click offers a layout or not, Alt with an arrow moves it earlier (← ↑)
+// or later (→ ↓), and so does carrying it with the mouse (`Tiles::reorderable`).
+class OptionsView::Layouts : public Part {
+public:
+    explicit Layouts(OptionsCard& card) : Part(card, false) {
+        OptionGroup& offered = group(said::options::offered());
+
+        offered.share(tal::Share{1, 3});
+
+        tal::Row& row = offered.children().add<tal::Row>(1);
+
+        row.share(tal::Share{1, 3});
+        tiles_ = &row.children().add<LayoutTiles>(options());
+        tiles_->share(tal::Share{1, 0});
+        tiles_->reorderable = true;
+        (void)row.children().add<tal::Scroll>(*tiles_);
+        stop(*tiles_);
+
+        hooks_.add(tiles_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+            const tal::Code code = what.key.code();
+            const bool earlier = code == tal::Code::up || code == tal::Code::left;
+            const std::size_t now = *tiles_->at;
+
+            if (what.key.mods() != tal::Mods{.alt = true} || (!earlier && code != tal::Code::down && code != tal::Code::right)) return;
+
+            what.take();
+
+            if (options().shift(now, earlier)) tiles_->at = earlier ? now - 1 : now + 1;
+        }));
+        hooks_.add(tiles_->on<TileChosen>([this](TileChosen& what) { (void)options().toggle(what.which); }));
+        hooks_.add(tiles_->on<tal::Reordered>([this](tal::Reordered& what) { (void)options().move_layout(what.from, what.to); }));
+    }
+
+    // The tiles as the options give the layouts.
+    void refreshed() override { tiles_->refreshed(); }
+
+private:
+    LayoutTiles* tiles_ = nullptr;
+};
+
+// A part of choices in groups. The panes and cards: what twa restores at the start; what a new card
+// shows, its order, whether it falls and folders first; hidden files, sizes in units or bytes and
+// the columns of a folder. The trash and erasing: whether Del and Shift+Del ask, and what a place
+// without a trash does. A pick is one of its group, a toggle on or off, a choice steps through its
+// values with ← → (or Space and Enter, forward).
+class OptionsView::Choices : public Part {
+public:
+    Choices(OptionsCard& card, OptionsPart part) : Part(card, true) {
+        if (part == OptionsPart::panes) panes();
+        else removing();
+
+        for (Block& one : blocks_) {
+            hooks_.add(one.sheet->on<LineChosen>([this, &one](LineChosen& what) {
+                if (what.row < one.items.size()) chosen(one.items[what.row].pick, 1);
+            }));
+            hooks_.add(one.sheet->on<LineStepped>([this, &one](LineStepped& what) {
+                if (what.row < one.items.size()) chosen(one.items[what.row].pick, what.by);
+            }));
+        }
+
+        refreshed();
+    }
+
+    // The lines as the options stand, and the key of hidden files as the options give it.
+    void refreshed() override {
+        if (hidden_key_ != nullptr) {
+            const std::optional<tal::Key> key = options().key("hidden");
+
+            hidden_key_->text = key ? said::options::choices::hidden_key(tal::to_string(*key)) : std::string{};
+        }
+
+        for (Block& one : blocks_) {
+            std::vector<OptionLine> made;
+
+            for (const Item& item : one.items) made.push_back(OptionLine{item.kind, item.name, valued(item.pick), on(item.pick), {}});
+
+            one.sheet->lines(std::move(made));
+        }
+    }
+
+private:
+    enum class Pick {
+        restored_all,
+        restored_folders,
+        restored_none,
+        start_current,
+        start_home,
+        start_computer,
+        hidden,
+        size,
+        modified,
+        created,
+        attributes,
+        sizes,
+        order,
+        down,
+        folders_first,
+        trash_asks,
+        erase_asks,
+        trashless_ask,
+        trashless_skip,
+        trashless_erase,
+    };
+
+    struct Item {
+        OptionLine::Kind kind;
+        Pick pick;
+        std::string name;
+    };
+
+    struct Block {
+        OptionSheet* sheet;
+        std::vector<Item> items;
+    };
+
+    // `name` and `hint` joined, or `name` alone.
+    static std::string joined(std::string name, const std::string& hint) { return hint.empty() ? name : name + " · " + hint; }
+
+    // The groups of the panes and cards.
+    void panes() {
+        OptionGroup& restored = group(said::options::choices::restored());
+
+        blocks_.push_back(Block{&sheet(restored),
+                                {Item{OptionLine::Kind::pick, Pick::restored_all, joined(said::options::choices::restored_all(), said::options::choices::restored_all_hint())},
+                                 Item{OptionLine::Kind::pick, Pick::restored_folders, joined(said::options::choices::restored_folders(), said::options::choices::restored_folders_hint())},
+                                 Item{OptionLine::Kind::pick, Pick::restored_none, said::options::choices::restored_none()}}});
+        hint(restored, said::options::choices::restored_note());
+
+        OptionGroup& card = group(said::options::choices::card());
+
+        blocks_.push_back(Block{&sheet(card),
+                                {Item{OptionLine::Kind::pick, Pick::start_current, said::options::choices::card_shows(said::options::choices::start_current())},
+                                 Item{OptionLine::Kind::pick, Pick::start_home, said::options::choices::card_shows(said::options::choices::start_home())},
+                                 Item{OptionLine::Kind::pick, Pick::start_computer, said::options::choices::card_shows(said::folder::computer())},
+                                 Item{OptionLine::Kind::choice, Pick::order, said::options::choices::order_line()},
+                                 Item{OptionLine::Kind::toggle, Pick::down, said::options::choices::down()},
+                                 Item{OptionLine::Kind::toggle, Pick::folders_first, joined(said::options::choices::folders_first(), said::options::choices::folders_hint())}}});
+
+        OptionGroup& folder = group(said::options::choices::folder());
+
+        blocks_.push_back(Block{&sheet(folder),
+                                {Item{OptionLine::Kind::toggle, Pick::hidden, said::options::choices::hidden()},
+                                 Item{OptionLine::Kind::choice, Pick::sizes, said::options::choices::sizes_line()},
+                                 Item{OptionLine::Kind::toggle, Pick::size, said::options::choices::column(said::folder::size())},
+                                 Item{OptionLine::Kind::toggle, Pick::modified, said::options::choices::column(said::folder::modified())},
+                                 Item{OptionLine::Kind::toggle, Pick::created, said::options::choices::column(said::folder::created())},
+                                 Item{OptionLine::Kind::toggle, Pick::attributes, joined(said::options::choices::column(said::folder::attributes()), said::options::choices::attributes_hint())}}});
+
+        hidden_key_ = &hint(folder, {});
+        hint(folder, said::options::choices::columns_note());
+    }
+
+    // The groups of the trash and erasing, with the keys of Del and Shift+Del as the options give
+    // them.
+    void removing() {
+        const auto keyed = [this](std::string_view id) {
+            const std::optional<tal::Key> key = options().key(id);
+
+            return key ? tal::to_string(*key) : std::string{"—"};
+        };
+
+        OptionGroup& asks = group(said::options::choices::asks());
+
+        blocks_.push_back(Block{&sheet(asks),
+                                {Item{OptionLine::Kind::toggle, Pick::trash_asks, joined(said::options::choices::trash(keyed("trash")), said::options::choices::trash_asks())},
+                                 Item{OptionLine::Kind::toggle, Pick::erase_asks, joined(said::options::choices::erase(keyed("erase")), said::options::choices::erase_asks())}}});
+
+        OptionGroup& trashless = group(said::options::choices::trashless());
+
+        blocks_.push_back(Block{&sheet(trashless),
+                                {Item{OptionLine::Kind::pick, Pick::trashless_ask, said::options::choices::trashless_ask()},
+                                 Item{OptionLine::Kind::pick, Pick::trashless_skip, joined(said::options::choices::trashless_skip(), said::options::choices::skip_hint())},
+                                 Item{OptionLine::Kind::pick, Pick::trashless_erase, joined(said::options::choices::trashless_erase(), said::options::choices::erase_hint())}}});
+    }
+
+    // Whether `one` is on, as the options stand.
+    [[nodiscard]] bool on(Pick one) const {
+        const Listing shown = options().listing();
+        const Sorting order = options().sorting();
+
+        switch (one) {
+            case Pick::restored_all: return options().restored() == Restored::all;
+            case Pick::restored_folders: return options().restored() == Restored::folders;
+            case Pick::restored_none: return options().restored() == Restored::none;
+            case Pick::start_current: return options().card_start() == CardStart::current;
+            case Pick::start_home: return options().card_start() == CardStart::home;
+            case Pick::start_computer: return options().card_start() == CardStart::computer;
+            case Pick::hidden: return shown.hidden;
+            case Pick::size: return shown.columns.size;
+            case Pick::modified: return shown.columns.modified;
+            case Pick::created: return shown.columns.created;
+            case Pick::attributes: return shown.columns.attributes;
+            case Pick::down: return order.down;
+            case Pick::folders_first: return shown.folders_first;
+            case Pick::trash_asks: return options().trash_asks();
+            case Pick::erase_asks: return options().erase_asks();
+            case Pick::trashless_ask: return options().trashless() == Trashless::ask;
+            case Pick::trashless_skip: return options().trashless() == Trashless::skip;
+            case Pick::trashless_erase: return options().trashless() == Trashless::erase;
+            case Pick::sizes:
+            case Pick::order: break;
+        }
+
+        return false;
+    }
+
+    // The value of a choice: the order of a new card, or sizes in units or bytes with an example.
+    [[nodiscard]] std::string valued(Pick one) const {
+        if (one == Pick::order) {
+            switch (options().sorting().by) {
+                case Order::name: return said::options::choices::by_name();
+                case Order::size: return said::options::choices::by_size();
+                case Order::modified: return said::options::choices::by_modified();
+            }
+        }
+
+        if (one == Pick::sizes)
+            return options().listing().bytes ? said::options::choices::bytes() + " (" + tal::text::number(static_cast<double>(sample_size), 0) + ")"
+                                             : said::options::choices::units() + " (" + tal::text::size(sample_size) + ")";
+
+        return {};
+    }
+
+    // Chooses `one`: one of a group, another state of a toggle, or a choice stepped by `by`.
+    void chosen(Pick one, int by) {
+        Listing shown = options().listing();
+        Sorting order = options().sorting();
+
+        switch (one) {
+            case Pick::restored_all: options().restored(Restored::all); return;
+            case Pick::restored_folders: options().restored(Restored::folders); return;
+            case Pick::restored_none: options().restored(Restored::none); return;
+            case Pick::start_current: options().card_start(CardStart::current); return;
+            case Pick::start_home: options().card_start(CardStart::home); return;
+            case Pick::start_computer: options().card_start(CardStart::computer); return;
+            case Pick::hidden: shown.hidden = !shown.hidden; break;
+            case Pick::size: shown.columns.size = !shown.columns.size; break;
+            case Pick::modified: shown.columns.modified = !shown.columns.modified; break;
+            case Pick::created: shown.columns.created = !shown.columns.created; break;
+            case Pick::attributes: shown.columns.attributes = !shown.columns.attributes; break;
+            case Pick::sizes: shown.bytes = !shown.bytes; break;
+            case Pick::order: {
+                constexpr std::array<Order, 3> all{Order::name, Order::size, Order::modified};
+                const auto at = static_cast<int>(std::find(all.begin(), all.end(), order.by) - all.begin());
+
+                order.by = all[static_cast<std::size_t>(((at + by) % 3 + 3) % 3)];
+                options().sorting(order);
+
+                return;
+            }
+            case Pick::down: order.down = !order.down; options().sorting(order); return;
+            case Pick::folders_first: shown.folders_first = !shown.folders_first; break;
+            case Pick::trash_asks: options().trash_asks(!options().trash_asks()); return;
+            case Pick::erase_asks: options().erase_asks(!options().erase_asks()); return;
+            case Pick::trashless_ask: options().trashless(Trashless::ask); return;
+            case Pick::trashless_skip: options().trashless(Trashless::skip); return;
+            case Pick::trashless_erase: options().trashless(Trashless::erase); return;
+        }
+
+        options().listing(shown);
+    }
+
+    std::vector<Block> blocks_;
+    tal::Label* hidden_key_ = nullptr;
+};
+
+// The network: which window asks for the name and the password of a share, twa's own (one window
+// everywhere; the password goes to the system and twa keeps nothing) or the system's (Windows'
+// window of credentials, gio in a console card on Linux); then the places kept in this computer,
+// each with what it is, where Del forgets one (`PlaceForgetAsked`, asked first and undone with
+// Ctrl+Z).
+class OptionsView::Network : public Part {
+public:
+    explicit Network(OptionsCard& card) : Part(card, true) {
+        windows_ = &sheet(group(said::options::network_asks()));
+
+        OptionGroup& kept = group(said::options::network_places());
+
+        places_ = &sheet(kept);
+        hint(kept, said::options::network_kept());
+        refreshed();
+
+        hooks_.add(windows_->on<LineChosen>([this](LineChosen& what) { options().login(what.row == 0 ? Login::twa : Login::system); }));
+        hooks_.add(places_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+            if (what.key != tal::Key{tal::Code::remove}) return;
+
+            what.take();
+
+            if (*places_->current < card_.kept().size()) card_.forget(card_.kept()[*places_->current]);
+        }));
+    }
+
+    // The windows, the one chosen picked, then the places kept.
+    void refreshed() override {
+        const Login now = options().login();
+
+        windows_->lines({OptionLine{OptionLine::Kind::pick, said::options::network_twa() + " · " + said::options::network_twa_hint(), {}, now == Login::twa, {}},
+                         OptionLine{OptionLine::Kind::pick, said::options::network_system() + " · " + said::options::network_system_hint(), {}, now == Login::system, {}}});
+
+        std::vector<OptionLine> made;
+
+        for (const tal::fs::Share& one : card_.kept())
+            made.push_back(OptionLine{OptionLine::Kind::text, tal::fs::written(one), one.name.empty() ? said::options::network_server() : said::options::network_share(), false, "hint"});
+
+        if (made.empty()) made.push_back(OptionLine{OptionLine::Kind::text, said::options::network_none(), {}, false, "hint"});
+
+        places_->lines(std::move(made));
+    }
+
+private:
+    OptionSheet* windows_ = nullptr;
+    OptionSheet* places_ = nullptr;
+};
+
+// The keys: a field that narrows the list as it is typed, then every command of the catalogue with
+// its key ("—" for none) and "own" when it differs from the built-in one, the switches of the
+// filter's line after a heading row of their own (the part "group"). Enter or a double click asks
+// for a new key (`OptionAsked`), Del leaves the command without one; letters typed in the table go
+// to the field, Backspace takes the last one away, and Esc empties the field before it goes back
+// to the parts. The table fills the room, a bar beside it.
+class OptionsView::Keys : public Part {
+public:
+    explicit Keys(OptionsCard& card) : Part(card, false) {
+        tal::Row& search = children().add<tal::Row>(1);
+
+        search.children().add<tal::Label>(said::options::search()).add_class("hint");
+        field_ = &search.children().add<tal::Field>();
+        field_->share(tal::Share{1, 10});
+
+        OptionGroup& commands = group(said::options::commands());
+
+        commands.share(tal::Share{1, 3});
+
+        tal::Row& row = commands.children().add<tal::Row>(0);
+
+        row.share(tal::Share{1, 3});
+        table_ = &row.children().add<tal::Table>(rows_, std::vector<tal::Heading>{{said::options::command(), tal::Share{1, 12}, tal::Edge::start},
+                                                                                {said::options::key(), tal::Share{0, 16}, tal::Edge::start},
+                                                                                {std::string{}, tal::Share{0, 8}, tal::Edge::start}});
+        table_->share(tal::Share{1, 3});
+        (void)row.children().add<tal::Scroll>(*table_);
+        stop(*field_);
+        stop(*table_);
+        refreshed();
+
+        hooks_.add(field_->on<tal::Changed>([this](tal::Changed& what) {
+            if (what.of(field_->text)) refreshed();
+        }));
+        hooks_.add(field_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+            if (what.key == tal::Key{tal::Code::escape} && !field_->text->empty()) {
+                what.take();
+                field_->text = std::string{};
+            }
+        }));
+        hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
+            what.take();
+
+            if (const KeyEntry* one = at(what.row)) card_.ask(OptionAsked::What::key, one->id);
+        }));
+        hooks_.add(table_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+            const tal::Key key = what.key;
+
+            if (key == tal::Key{tal::Code::remove}) {
+                what.take();
+
+                if (const KeyEntry* one = at(*table_->current)) options().key(one->id, std::nullopt);
+            } else if (key == tal::Key{tal::Code::backspace}) {
+                what.take();
+
+                std::string text = *field_->text;
+
+                text.erase(text.empty() ? 0 : tal::text::before(text, text.size()));
+                field_->text = text;
+            } else if (key == tal::Key{tal::Code::escape} && !field_->text->empty()) {
+                what.take();
+                field_->text = std::string{};
+            } else if (typed(key) && key != *tal::Key::from_string("Space")) {
+                what.take();
+
+                std::string text = *field_->text;
+
+                tal::text::encoded(text, key.letter());
+                field_->text = text;
+            }
+        }));
+    }
+
+    void focus_in() override { table_->focus(); }
+
+    // The rows as the catalogue and the keys stand, narrowed by the field.
+    void refreshed() override {
+        const std::string wanted = tal::text::folded(*field_->text);
+        std::vector<std::vector<tal::Entry>> made;
+        bool lined = false;
+
+        shown_.clear();
+
+        for (const KeyEntry& one : options().catalogue()) {
+            if (!wanted.empty() && tal::text::folded(one.text).find(wanted) == std::string::npos) continue;
+
+            if (one.line && !lined && wanted.empty()) {
+                made.push_back({tal::Entry{said::options::line(), "group", {}, tal::Elide::end, true}});
+                shown_.push_back(nullptr);
+                lined = true;
+            }
+
+            const std::optional<tal::Key> key = options().key(one.id);
+            const bool own = options().key_changed(one.id);
+
+            made.push_back({entry_of(one.text), entry_of(key ? tal::to_string(*key) : std::string{"—"}, key ? "" : "none"), entry_of(own ? said::options::own() : std::string{}, "own")});
+            shown_.push_back(&one);
+        }
+
+        rows_->set(std::move(made));
+    }
+
+private:
+    // The entry of the catalogue on `row`, or none for a heading row or past the end.
+    [[nodiscard]] const KeyEntry* at(std::size_t row) const { return row < shown_.size() ? shown_[row] : nullptr; }
+
+    std::shared_ptr<Rows> rows_ = std::make_shared<Rows>();
+    std::vector<const KeyEntry*> shown_;
+    tal::Field* field_ = nullptr;
+    tal::Table* table_ = nullptr;
+};
+
+// The opening: the rules "always open with" (extension and program), or that there are none and
+// how they come about. Enter or a double click asks for another program for the rule
+// (`OptionAsked`), Del takes it away. The table fills the room, a bar beside it.
+class OptionsView::Opening : public Part {
+public:
+    explicit Opening(OptionsCard& card) : Part(card, false) {
+        OptionGroup& rules = group(said::options::rules());
+
+        rules.share(tal::Share{1, 3});
+
+        tal::Row& row = rules.children().add<tal::Row>(0);
+
+        row.share(tal::Share{1, 3});
+        table_ = &row.children().add<tal::Table>(rows_, std::vector<tal::Heading>{{said::options::extension(), tal::Share{0, 14}, tal::Edge::start},
+                                                                                {said::options::program(), tal::Share{1, 12}, tal::Edge::start}});
+        table_->share(tal::Share{1, 3});
+        (void)row.children().add<tal::Scroll>(*table_);
+        stop(*table_);
+        refreshed();
+
+        hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
+            what.take();
+
+            if (what.row < extensions_.size()) card_.ask(OptionAsked::What::rule, extensions_[what.row]);
+        }));
+        hooks_.add(table_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+            if (what.key != tal::Key{tal::Code::remove}) return;
+
+            what.take();
+
+            if (*table_->current < extensions_.size()) options().unrule(extensions_[*table_->current]);
+        }));
+    }
+
+    // The rows as the rules stand, by extension; with none, a row that says how a rule comes about.
+    void refreshed() override {
+        std::vector<std::vector<tal::Entry>> made;
+
+        extensions_.clear();
+
+        for (const auto& [extension, rule] : options().rules()) {
+            made.push_back({entry_of("." + extension), entry_of(rule.program.empty() ? rule.name : rule.name + " (" + rule.program + ")")});
+            extensions_.push_back(extension);
+        }
+
+        if (made.empty()) made.push_back({tal::Entry{said::options::no_rules(), "none", {}, tal::Elide::end, true}});
+
+        rows_->set(std::move(made));
+    }
+
+private:
+    std::shared_ptr<Rows> rows_ = std::make_shared<Rows>();
+    std::vector<std::string> extensions_;
+    tal::Table* table_ = nullptr;
+};
+
+// The numbers of the options: how many changes the journal keeps (from `fewest_kept` to
+// `most_kept`), or how many entries the recognition of a folder of a library reads at once, on this
+// computer and on the network (from `fewest_reads` to `most_reads`). ← and → step a number, digits
+// typed and Enter set it; a number out of bounds goes to the nearest bound.
+class OptionsView::Numbers : public Part {
+public:
+    Numbers(OptionsCard& card, OptionsPart part) : Part(card, true), journal_(part == OptionsPart::journal) {
+        OptionGroup& numbers = group(journal_ ? said::options::kept() : said::options::reading_heading());
+
+        sheet_ = &sheet(numbers);
+        hint(numbers, journal_ ? said::options::journal_hint() : said::options::reading_hint());
+        refreshed();
+
+        hooks_.add(sheet_->on<LineStepped>([this](LineStepped& what) {
+            const int now = value(what.row);
+
+            set(what.row, now + what.by * step_of(what.by < 0 ? std::max(now - 1, 0) : now));
+        }));
+        hooks_.add(sheet_->on<LineTyped>([this](LineTyped& what) { set(what.row, static_cast<int>(std::min<long long>(what.value, most_kept))); }));
+    }
+
+    // The numbers as the options give them.
+    void refreshed() override {
+        if (journal_) {
+            sheet_->lines({OptionLine{OptionLine::Kind::number, said::options::changes(std::to_string(fewest_kept), std::to_string(most_kept)), std::to_string(options().journal_most()), false, {}}});
+
+            return;
+        }
+
+        sheet_->lines({OptionLine{OptionLine::Kind::number, said::options::reading_local(std::to_string(fewest_reads), std::to_string(most_reads)), std::to_string(options().reads(false)), false, {}},
+                       OptionLine{OptionLine::Kind::number, said::options::reading_network(std::to_string(fewest_reads), std::to_string(most_reads)), std::to_string(options().reads(true)), false, {}}});
+    }
+
+private:
+    // The number of the line `row`.
+    [[nodiscard]] int value(std::size_t row) const { return journal_ ? options().journal_most() : options().reads(row == 1); }
+
+    // Keeps `made` for the line `row`, within its bounds.
+    void set(std::size_t row, int made) {
+        if (journal_) options().journal_most(std::clamp(made, fewest_kept, most_kept));
+        else options().reads(row == 1, std::clamp(made, fewest_reads, most_reads));
+    }
+
+    bool journal_;
+    OptionSheet* sheet_ = nullptr;
+};
+
+// The console: the field of the program a new console runs, empty for the system's shell, which the
+// hint names. Enter keeps what the field holds, as does leaving it.
+class OptionsView::Console : public Part {
+public:
+    explicit Console(OptionsCard& card) : Part(card, true) {
+        OptionGroup& shell = group(said::options::shell());
+
+        field_ = &shell.children().add<tal::Field>(options().console_shell());
+        stop(*field_);
+        hint(shell, said::options::shell_hint(system_shell().text()));
+
+        hooks_.add(field_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+            if (what.key != tal::Key{tal::Code::enter}) return;
+
+            what.take();
+            options().console_shell(*field_->text);
+        }));
+        hooks_.add(field_->on<tal::Blurred>([this](tal::Blurred&) { options().console_shell(*field_->text); }));
+    }
+
+    // The field as the options give the program, unless it is being typed.
+    void refreshed() override {
+        if (!field_->focused()) field_->text = options().console_shell();
+    }
+
+private:
+    tal::Field* field_ = nullptr;
+};
+
+// The library of the folder of the active pane (`OptionsCard::place`): its root and its choices
+// (`LibraryChoices`, put in once it is read), each change written at once to its library.json;
+// without a library a line says so and how to found one, for the old twa's or a broken one what is
+// wrong. Reading and writing go on in the background; what fails to be written is said. Last, in a
+// library, the button "Remove the library…" (class "error"), which asks for its removal
+// (`OptionAsked`): the files stay.
+class OptionsView::Library : public Part {
+public:
+    explicit Library(OptionsCard& card) : Part(card, true) {
+        group_ = &group(said::options::this_library());
+        note_ = &hint(*group_, said::library::options_reading());
+        holder_ = &group_->children().add<tal::Column>();
+        hint(*group_, said::library::options_hint());
+        removal_ = &body_->children().add<tal::Row>(2);
+        reads_.run(read());
+    }
+
+    ~Library() override {
+        works_.cancel();
+        reads_.cancel();
+    }
+
+    Library(const Library&) = delete;
+    Library& operator=(const Library&) = delete;
+
+    void refreshed() override {}
+
+private:
+    // Reads the library of the card's folder and shows it, or why there is none to show.
+    tal::Task<void> read() {
+        if (!card_.folder()) {
+            note_->text = said::library::options_none() + " " + said::library::options_found_hint();
+
+            co_return;
+        }
+
+        tal::Task<std::optional<std::pair<tal::Path, Shelf>>> looking = shelf_of(card_.files(), *card_.folder());
+        const std::optional<std::pair<tal::Path, Shelf>> found = co_await std::move(looking);
+
+        if (!found) {
+            note_->text = said::library::options_none() + " " + said::library::options_found_hint();
+        } else if (found->second.found == Found::old) {
+            note_->text = said::library::options_old();
+        } else if (found->second.found == Found::broken) {
+            note_->text = said::library::options_broken(found->second.trouble);
+        } else {
+            root_ = found->first;
+            group_->title = said::library::options_heading(root_->text());
+            note_->text = std::string{};
+            choices_ = &holder_->children().add<LibraryChoices>(true);
+            choices_->show(found->second.library, {}, {});
+            stop(choices_->list(), true);
+            hooks_.add(choices_->on<LibraryChosen>([this](LibraryChosen& what) { works_.run(written(what.library)); }));
+
+            auto removing = std::make_shared<tal::Action>(said::library::remove());
+            tal::Button& button = removal_->children().add<tal::Button>(removing);
+
+            button.add_class("error");
+            removal_->children().add<tal::Label>(said::library::remove_note()).add_class("hint");
+            stop(button);
+            hooks_.add(removing->on<tal::Run>([this](tal::Run&) { card_.ask(OptionAsked::What::unfound, std::string{root_->stored()}); }));
+        }
+    }
+
+    // Writes `library` to the library shown; what fails stays in the note.
+    tal::Task<void> written(twa::Library library) {
+        if (!root_) co_return;
+
+        std::string trouble;
+
+        try {
+            tal::Task<void> writing = rewritten(card_.files(), *root_, library);
+
+            co_await std::move(writing);
+        } catch (const tal::Trouble& why) {
+            trouble = why.what();
+        }
+
+        note_->text = trouble.empty() ? std::string{} : said::library::options_unwritten(trouble);
+    }
+
+    OptionGroup* group_ = nullptr;
+    tal::Label* note_ = nullptr;
+    tal::Column* holder_ = nullptr;
+    LibraryChoices* choices_ = nullptr;
+    tal::Row* removal_ = nullptr;
+    std::optional<tal::Path> root_;
+    tal::Scope reads_;
+    tal::Scope works_;
+};
+
+// The sources of the data (`Options::sources`), those of films and those of music each in a group,
+// in their order of precedence: each with its box, what it gives and how it stands (for TMDB and
+// AcoustID whether the system keeps the key, for AcoustID whether fpcalc is beside the program);
+// dragged by the grip (`grip`) or moved with Alt+↑ ↓ they change places within their group, Space
+// or a click on the box or the name turns one on or off, Enter on TMDB and AcoustID asks for its key
+// (`OptionAsked`). Where the keys are kept is said under them.
+class OptionsView::Sources : public Part {
+public:
+    explicit Sources(OptionsCard& card) : Part(card, true) {
+        int named = 0;
+
+        for (const std::string_view id : source_ids) named = std::max(named, tal::text::width(std::string{grip} + "[x] " + source_named(id)));
+
+        for (const bool music : {false, true}) {
+            OptionGroup& kind = group(music ? said::options::music() : said::options::films());
+            Shown& one = music ? music_ : films_;
+
+            one.table = &kind.children().add<RowsTable>(one.rows, std::vector<tal::Heading>{{std::string{}, tal::Share{0, named}, tal::Edge::start},
+                                                                                            {std::string{}, tal::Share{1, 20, 1}, tal::Edge::start},
+                                                                                            {std::string{}, tal::Share{0, 30, 2}, tal::Edge::start}});
+            one.table->heading = false;
+            one.table->reorderable = true;
+            stop(*one.table);
+            hooks_.add(one.table->on<tal::Reordered>([this, &one](tal::Reordered& what) {
+                if (std::max(what.from, what.to) < one.ids.size()) (void)options().move_source(one.ids[what.from], one.ids[what.to]);
+            }));
+            hooks_.add(one.table->on<tal::KeyEvent>([this, &one](tal::KeyEvent& what) {
+                if (what.key != *tal::Key::from_string("Space")) return;
+
+                what.take();
+
+                if (*one.table->current < one.ids.size()) switching(one.ids[*one.table->current]);
+            }));
+            hooks_.add(one.table->on<Clicked>([this, &one](Clicked& what) {
+                if (what.row >= one.ids.size()) return;
+
+                const tal::text::Rendering how = rendering();
+
+                if (what.x >= tal::text::width(grip, how) && what.x < tal::text::width(one.rows->entry(what.row, 0).text, how)) switching(one.ids[what.row]);
+            }));
+            hooks_.add(one.table->on<tal::Picked>([this, &one](tal::Picked& what) {
+                what.take();
+
+                const std::vector<SourceOption> all = options().sources();
+
+                if (what.row >= one.ids.size()) return;
+
+                const std::string& id = all[one.ids[what.row]].id;
+
+                if (id == "tmdb" || id == "acoustid") card_.ask(OptionAsked::What::secret, id);
+            }));
+        }
+
+        OptionGroup& keys = group(said::options::keys_kept());
+        const std::string store{tal::Port<tal::Secrets>{}->store()};
+
+        hint(keys, store == "file" ? said::sources::store_file() : said::sources::store(store));
+        hint(keys, said::sources::offline());
+        refreshed();
+
+        hooks_.add(on<tal::Arranged>([this](tal::Arranged&) {
+            if (glyphs_ != glyph("options.on")) shown();
+        }));
+    }
+
+    ~Sources() override { keys_.cancel(); }
+
+    Sources(const Sources&) = delete;
+    Sources& operator=(const Sources&) = delete;
+
+    // The sources as the options stand, whether the keys are kept asked anew.
+    void refreshed() override {
+        shown();
+        keys_.run(keyed());
+    }
+
+private:
+    struct Shown {
+        std::shared_ptr<Rows> rows = std::make_shared<Rows>();
+        RowsTable* table = nullptr;
+        std::vector<std::size_t> ids;
+    };
+
+    // Whether the source `id` gives music.
+    [[nodiscard]] static bool of_music(std::string_view id) { return id == "musicbrainz" || id == "acoustid" || id == "coverart"; }
+
+    // Shows the sources: "⠿ ■ TMDB", what it gives, how it stands.
+    void shown() {
+        std::vector<std::vector<tal::Entry>> films;
+        std::vector<std::vector<tal::Entry>> music;
+        const std::vector<SourceOption> all = options().sources();
+
+        films_.ids.clear();
+        music_.ids.clear();
+        glyphs_ = std::string{glyph("options.on")};
+
+        for (std::size_t at = 0; at < all.size(); ++at) {
+            const SourceOption& one = all[at];
+            std::string gives;
+
+            if (one.id == "tmdb") gives = said::sources::gives_tmdb();
+            else if (one.id == "wikidata") gives = said::sources::gives_wikidata();
+            else if (one.id == "tvmaze") gives = said::sources::gives_tvmaze();
+            else if (one.id == "anilist") gives = said::sources::gives_anilist();
+            else if (one.id == "musicbrainz") gives = said::sources::gives_musicbrainz();
+            else if (one.id == "coverart") gives = said::sources::gives_coverart();
+            else if (one.id == "acoustid") gives = said::sources::gives_acoustid();
+            else gives = said::sources::gives_imdb();
+
+            std::string state = one.on ? said::sources::on() : said::sources::off();
+            std::string marked = one.on ? std::string{} : std::string{"none"};
+            bool on = one.on;
+
+            if (one.on && one.id == "tmdb") state = !keyed_ ? said::sources::unkeyed() : *keyed_ ? said::sources::keyed() : said::sources::no_key();
+
+            if (one.id == "acoustid") {
+                on = one.on && fpcalc_ == true && heard_keyed_ == true;
+
+                if (fpcalc_ == false) state = said::sources::no_fpcalc();
+                else if (!heard_keyed_) state = said::sources::unkeyed();
+                else if (!*heard_keyed_) state = said::sources::no_key();
+                else if (one.on) state = said::sources::keyed();
+
+                if (fpcalc_ == false || heard_keyed_ == false) marked = "warn";
+            }
+
+            std::vector<tal::Entry> row{entry_of(std::string{grip} + std::string{glyph(on ? "options.on" : "options.off")} + " " + source_named(one.id)), entry_of(gives, "hint"),
+                                        entry_of(state, marked)};
+
+            if (of_music(one.id)) {
+                music.push_back(std::move(row));
+                music_.ids.push_back(at);
+            } else {
+                films.push_back(std::move(row));
+                films_.ids.push_back(at);
+            }
+        }
+
+        films_.rows->set(std::move(films));
+        music_.rows->set(std::move(music));
+    }
+
+    // Whether the system keeps the keys of TMDB and of AcoustID, none when its store cannot be asked
+    // (each key wiped at once); and whether fpcalc is beside the program.
+    tal::Task<void> keyed() {
+        const auto kept = [](std::string_view secret) -> tal::Task<std::optional<bool>> {
+            try {
+                std::optional<std::string> key = co_await tal::Port<tal::Secrets>{}->read(std::string{secret});
+                const bool found = key.has_value() && !key->empty();
+
+                if (key) tal::crypto::wiped(*key);
+
+                co_return found;
+            } catch (const tal::Trouble&) {
+            }
+
+            co_return std::nullopt;
+        };
+
+        keyed_ = co_await kept(tmdb_secret);
+        heard_keyed_ = co_await kept(acoustid_secret);
+        fpcalc_ = co_await fpcalc_present();
+        shown();
+    }
+
+    // Space (or a click on its box) on the source `at` of all: turned on or off; AcoustID only with
+    // fpcalc beside the program, and without its key the window of the key comes first.
+    void switching(std::size_t at) {
+        const std::vector<SourceOption> all = options().sources();
+
+        if (at < all.size() && all[at].id == "acoustid") {
+            if (fpcalc_ == false) return;
+
+            if (heard_keyed_ == false && !all[at].on) {
+                card_.ask(OptionAsked::What::secret, "acoustid");
+
+                return;
+            }
+        }
+
+        (void)options().switch_source(at);
+    }
+
+    Shown films_;
+    Shown music_;
+    std::string glyphs_;
+    std::optional<bool> keyed_;
+    std::optional<bool> heard_keyed_;
+    std::optional<bool> fpcalc_;
+    tal::Scope keys_;
+};
+
+// The sieve of the libraries (`Options::vetting`): the endings that go in, the junk and the blocked,
+// each a field of endings parted by commas in a group, kept on Enter or on leaving it
+// (`endings_of`), with what the sieve judges beyond the endings said under them.
+class OptionsView::Sieve : public Part {
+public:
+    explicit Sieve(OptionsCard& card) : Part(card, true) {
+        for (const Lot one : {Lot::kept, Lot::junk, Lot::blocked}) {
+            OptionGroup& lot = group(one == Lot::kept ? said::options::sieve::kept() : one == Lot::junk ? said::options::sieve::junk() : said::options::sieve::blocked());
+            tal::Field& field = lot.children().add<tal::Field>();
+
+            field.add_class("sieve");
+            fields_.push_back(&field);
+            stop(field);
+            hooks_.add(field.on<tal::KeyEvent>([this, one, &field](tal::KeyEvent& what) {
+                if (what.key != tal::Key{tal::Code::enter}) return;
+
+                what.take();
+                sifted(one, field);
+            }));
+            hooks_.add(field.on<tal::Blurred>([this, one, &field](tal::Blurred&) { sifted(one, field); }));
+
+            if (one == Lot::blocked) hint(lot, said::options::sieve::grounds());
+        }
+
+        hint(*body_, said::options::sieve::hint());
+        refreshed();
+    }
+
+    // The lists as the options keep them, but the one being typed.
+    void refreshed() override {
+        const Vetting rules = options().vetting();
+        const std::array<const std::vector<std::string>*, 3> lists{&rules.kept, &rules.junk, &rules.blocked};
+
+        for (std::size_t at = 0; at < fields_.size(); ++at)
+            if (!fields_[at]->focused()) fields_[at]->text = endings_said(*lists[at]);
+    }
+
+private:
+    // Keeps the endings `field` gives as the list `one` (`endings_of`), shown again as they were
+    // kept.
+    void sifted(Lot one, tal::Field& field) {
+        const std::vector<std::string> endings = endings_of(*field.text);
+
+        options().vetting(one, endings);
+        field.text = endings_said(endings);
+    }
+
+    std::vector<tal::Field*> fields_;
+};
+
+// Switches of the libraries: what they furnish what comes in with (`Options::furnish`: pictures
+// and descriptions of films and series, covers and descriptions of music), or what the review of
+// a library reports (`Options::reports`). Space, Enter or a click turns one.
+class OptionsView::Switches : public Part {
+public:
+    Switches(OptionsCard& card, OptionsPart part) : Part(card, true), furnish_(part == OptionsPart::furnish) {
+        if (furnish_) {
+            films_ = &sheet(group(said::options::films_series()));
+            music_ = &sheet(group(said::options::music()));
+        } else {
+            films_ = &sheet(group(said::options::reports::heading()));
+        }
+
+        for (OptionSheet* one : sheets()) hooks_.add(one->on<LineChosen>([this, one](LineChosen& what) { turned(one == music_ ? what.row + 2 : what.row); }));
+
+        refreshed();
+    }
+
+    // The switches as the options stand.
+    void refreshed() override {
+        const auto line = [](bool on, std::string name) { return OptionLine{OptionLine::Kind::toggle, std::move(name), {}, on, {}}; };
+
+        if (furnish_) {
+            const Furnish furnish = options().furnish();
+
+            films_->lines({line(furnish.artwork, said::options::furnish::artwork()), line(furnish.descriptions, said::options::furnish::descriptions())});
+            music_->lines({line(furnish.covers, said::options::furnish::covers()), line(furnish.music, said::options::furnish::music())});
+
+            return;
+        }
+
+        const Reports reports = options().reports();
+
+        films_->lines({line(reports.misplaced, said::options::reports::misplaced()), line(reports.missing, said::options::reports::missing()),
+                       line(reports.narrow, said::options::reports::narrow()), line(reports.junk, said::options::reports::junk()),
+                       line(reports.copies, said::options::reports::copies())});
+    }
+
+private:
+    // Turns the switch `at`, counted over all the switches of the part.
+    void turned(std::size_t at) {
+        if (furnish_) {
+            Furnish furnish = options().furnish();
+            const std::array<bool*, 4> switches{&furnish.artwork, &furnish.descriptions, &furnish.covers, &furnish.music};
+
+            if (at >= switches.size()) return;
+
+            *switches[at] = !*switches[at];
+            options().furnish(furnish);
+
+            return;
+        }
+
+        Reports reports = options().reports();
+        const std::array<bool*, 5> switches{&reports.misplaced, &reports.missing, &reports.narrow, &reports.junk, &reports.copies};
+
+        if (at >= switches.size()) return;
+
+        *switches[at] = !*switches[at];
+        options().reports(reports);
+    }
+
+    bool furnish_;
+    OptionSheet* films_ = nullptr;
+    OptionSheet* music_ = nullptr;
+};
+
+// The view of the options, in the class "options": on the left the field that looks for a part
+// (Ctrl+F) and the tree of the parts in their groups, the card's part current; a line; on the right
+// the part chosen under its icon, its name and what it is for, and the line of its keys at the
+// bottom. ↑ and ↓ on the tree choose a part (past the names of the groups), Enter or → goes into it,
+// a letter goes to the field; ← (outside a field and a value) or Esc in the part comes back. Below
+// `narrow_below` columns the tree shows the icons alone. The part follows the card's (`Restated`).
+OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
+    add_class("options");
+
+    tal::Row& row = children().add<tal::Row>(1);
+    tal::Column& left = row.children().add<tal::Column>();
+
+    find_ = &left.children().add<tal::Field>();
+    find_->add_class("find");
+    find_->hint = said::options::find();
+
+    tal::Row& tree = left.children().add<tal::Row>(0);
+
+    tree.share(tal::Share{1, 1});
+
+    auto* parts = &tree.children().add<PartsTree>(std::make_shared<Rows>());
+
+    parts->share(tal::Share{1, 1});
+    parts->narrowed({});
+    parts_ = parts;
+    (void)tree.children().add<tal::Scroll>(*parts_);
+    (void)row.children().add<Upright>();
+
+    tal::Column& right = row.children().add<tal::Column>();
+
+    right.share(tal::Share{1, 20});
+    title_ = &right.children().add<tal::Label>();
+    title_->add_class("title");
+    about_ = &right.children().add<tal::Label>();
+    about_->add_class("hint");
+    about_->wrap = true;
+    content_ = &right.children().add<tal::Column>();
+    content_->share(tal::Share{1, 20});
+    keyline_ = &right.children().add<tal::Label>();
+    keyline_->add_class("keys");
+    chosen();
+    shown();
+
+    hooks_.add(parts_->on<tal::Changed>([this, parts](tal::Changed& what) {
+        if (!what.of(parts_->current)) return;
+
+        const std::size_t now = *parts_->current;
+        const std::size_t was = was_;
+
+        was_ = now;
+
+        if (const std::optional<OptionsPart> one = parts->part(now)) {
+            options_card().part(*one);
+
+            return;
+        }
+
+        // The name of a group: the cursor goes on past it, the way it went, or back at the end.
+        const std::size_t many = parts_->model().rows();
+        const bool down = now >= was;
+
+        if (down && now + 1 < many && parts->part(now + 1)) parts_->current = now + 1;
+        else if (now > 0 && parts->part(now - 1)) parts_->current = now - 1;
+        else if (now + 1 < many && parts->part(now + 1)) parts_->current = now + 1;
+    }));
+    hooks_.add(card->on<Restated>([this](Restated&) {
+        chosen();
+        shown();
+    }));
+    hooks_.add(parts_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        if (what.key == tal::Key{tal::Code::enter} || what.key == tal::Key{tal::Code::right}) {
+            what.take();
+            part_->focus_in();
+        } else if (typed(what.key) && what.key != *tal::Key::from_string("Space")) {
+            what.take();
+
+            std::string text = *find_->text;
+
+            tal::text::encoded(text, what.key.letter());
+            find_->text = text;
+            find_->cursor = text.size();
+            find_->focus();
+        }
+    }));
+    hooks_.add(find_->on<tal::Changed>([this, parts](tal::Changed& what) {
+        if (!what.of(find_->text)) return;
+
+        parts->narrowed(tal::text::folded(*find_->text));
+        chosen();
+
+        if (!parts->row(options_card().part())) {
+            for (std::size_t at = 0; at < parts_->model().rows(); ++at)
+                if (const std::optional<OptionsPart> one = parts->part(at)) {
+                    options_card().part(*one);
+                    break;
+                }
+        }
+    }));
+    hooks_.add(find_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        const tal::Code code = what.key.mods() == tal::Mods{} ? what.key.code() : tal::Code::none;
+
+        if (code == tal::Code::escape && !find_->text->empty()) {
+            what.take();
+            find_->text = std::string{};
+        } else if (code == tal::Code::down || code == tal::Code::enter || code == tal::Code::escape) {
+            what.take();
+            parts_->focus();
+        }
+    }));
+    hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        if (what.key != *tal::Key::from_string("Ctrl+F")) return;
+
+        what.take();
+        find_->focus();
+    }));
+    hooks_.add(content_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        const bool back = what.key == tal::Key{tal::Code::escape} || (what.key == tal::Key{tal::Code::left} && dynamic_cast<tal::Field*>(&what.target()) == nullptr);
+
+        if (!back) return;
+
+        what.take();
+        parts_->focus();
+    }));
+    hooks_.add(on<tal::Arranged>([this, parts](tal::Arranged&) {
+        const bool slim = area().size.wide < narrow_below;
+
+        headed();
+
+        if (slim == parts->slim()) return;
+
+        parts->slim(slim);
+        find_->hint = slim ? std::string{} : said::options::find();
+        chosen();
+    }));
+    hooks_.add(card->options().on<OptionsAltered>([this](OptionsAltered&) { part_->refreshed(); }));
+    hooks_.add(card->options().on<TranslationsRead>([this](TranslationsRead&) { part_->refreshed(); }));
+}
+
+// The focus goes into the part shown.
+void OptionsView::focus_in() { part_->focus_in(); }
+
+// The list of the part shown, if it has one: the one in focus, else the first.
+tal::List* OptionsView::list() const { return part_->list(); }
+
+// The field of the part shown, if it has one: the one in focus, else the first.
+tal::Field* OptionsView::field() const { return part_->field(); }
+
+// The tiles of the part shown, if it has them.
+Tiles* OptionsView::tiles() const { return part_->tiles(); }
+
+// The sheets of the part shown, in order.
+std::vector<OptionSheet*> OptionsView::sheets() const { return part_->sheets(); }
+
+// The card shown.
+OptionsCard& OptionsView::options_card() const { return static_cast<OptionsCard&>(card()); }
+
+// The cursor of the tree on the card's part, when the tree shows it.
+void OptionsView::chosen() {
+    const auto* parts = static_cast<const PartsTree*>(parts_);
+
+    if (const std::optional<std::size_t> row = parts->row(options_card().part())) {
+        was_ = *row;
+        parts_->current = *row;
+    }
+}
+
+// The head of the card's part: its icon, its name (after its group's for a part of the library).
+void OptionsView::headed() {
+    const OptionsPart one = options_card().part();
+    const PartPlace& place = place_of(one);
+
+    title_->text = std::string{glyph(place.icon)} + " " + (place.sub ? group_named(place.group) + " · " : std::string{}) + part_named(one);
+}
+
+// Shows the card's part in place of what was shown: its head, what it holds and its keys.
+void OptionsView::shown() {
+    if (part_ != nullptr) (void)content_->children().remove(*part_);
+
+    OptionsCard& card = options_card();
+    const OptionsPart one = card.part();
+
+    headed();
+    about_->text = part_about(one);
+    keyline_->text = part_keys(one);
+
+    switch (one) {
+        case OptionsPart::keys: part_ = &content_->children().add<Keys>(card); break;
+        case OptionsPart::opening: part_ = &content_->children().add<Opening>(card); break;
+        case OptionsPart::journal: part_ = &content_->children().add<Numbers>(card, one); break;
+        case OptionsPart::console: part_ = &content_->children().add<Console>(card); break;
+        case OptionsPart::layouts: part_ = &content_->children().add<Layouts>(card); break;
+        case OptionsPart::look: part_ = &content_->children().add<Look>(card); break;
+        case OptionsPart::language: part_ = &content_->children().add<Language>(card); break;
+        case OptionsPart::panes: part_ = &content_->children().add<Choices>(card, one); break;
+        case OptionsPart::removing: part_ = &content_->children().add<Choices>(card, one); break;
+        case OptionsPart::library: part_ = &content_->children().add<Library>(card); break;
+        case OptionsPart::network: part_ = &content_->children().add<Network>(card); break;
+        case OptionsPart::reading: part_ = &content_->children().add<Numbers>(card, one); break;
+        case OptionsPart::sources: part_ = &content_->children().add<Sources>(card); break;
+        case OptionsPart::sieve: part_ = &content_->children().add<Sieve>(card); break;
+        case OptionsPart::furnish: part_ = &content_->children().add<Switches>(card, one); break;
+        case OptionsPart::reports: part_ = &content_->children().add<Switches>(card, one); break;
+    }
+
+    part_->share(tal::Share{1, 1});
+}
+
+}

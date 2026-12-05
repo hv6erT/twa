@@ -146,6 +146,8 @@ add_library(twa-core STATIC
   src/opening.cpp
   src/operations.cpp
   src/options.cpp
+  src/optionsview.cpp
+  src/optionsheet.cpp
   src/pane.cpp
   src/photos.cpp
   src/preview.cpp

@@ -218,6 +218,10 @@ public:
 
     void skin(std::string_view name);
 
+    [[nodiscard]] bool unicode() const;
+
+    void unicode(bool on);
+
     [[nodiscard]] const std::optional<std::string>& tried() const { return tried_; }
 
     void tried(std::optional<std::string> name);
@@ -247,7 +251,7 @@ private:
 
 [[nodiscard]] tal::Path texts_folder(const Options& options);
 
-enum class OptionsPart { look, language, layouts, panes, removing, library, network, keys, opening, journal, console, reading };
+enum class OptionsPart { look, language, layouts, panes, removing, library, network, keys, opening, journal, console, reading, sources, sieve, furnish, reports };
 
 class OptionsCard : public Card {
 public:
@@ -295,6 +299,8 @@ private:
     std::vector<tal::fs::Share> kept_;
 };
 
+class OptionSheet;
+
 class OptionsView : public View {
 public:
     explicit OptionsView(std::shared_ptr<OptionsCard> card);
@@ -303,11 +309,15 @@ public:
 
     [[nodiscard]] tal::List& parts() const { return *parts_; }
 
+    [[nodiscard]] tal::Field& finder() const { return *find_; }
+
     [[nodiscard]] tal::List* list() const;
 
     [[nodiscard]] tal::Field* field() const;
 
     [[nodiscard]] Tiles* tiles() const;
+
+    [[nodiscard]] std::vector<OptionSheet*> sheets() const;
 
 private:
     class Part;
@@ -315,21 +325,32 @@ private:
     class Language;
     class Layouts;
     class Choices;
-    class Library;
     class Network;
     class Keys;
     class Opening;
-    class Journal;
+    class Numbers;
     class Console;
-    class Reading;
+    class Library;
+    class Sources;
+    class Sieve;
+    class Switches;
 
     [[nodiscard]] OptionsCard& options_card() const;
+
+    void chosen();
+
+    void headed();
 
     void shown();
 
     tal::List* parts_ = nullptr;
+    tal::Field* find_ = nullptr;
+    tal::Label* title_ = nullptr;
+    tal::Label* about_ = nullptr;
+    tal::Label* keyline_ = nullptr;
     tal::Column* content_ = nullptr;
     Part* part_ = nullptr;
+    std::size_t was_ = 0;
     tal::Hooks hooks_;
 };
 

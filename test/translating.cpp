@@ -24,6 +24,7 @@
 
 #include "desk.hpp"
 #include "options.hpp"
+#include "optionsheet.hpp"
 #include "said.hpp"
 #include "screen.hpp"
 #include "speaking.hpp"
@@ -234,9 +235,9 @@ TRIAL("Languages: chosen, spoken, changed in their file, the template and the te
     shown.screen->optioned(OptionsPart::language);
     settled(desk, scene);
 
-    SAME(shown.cell(1), std::string{"( ) English"});
-    SAME(shown.cell(2), "( ) Polski   " + twa::said::options::file_changes(1, "pl-PL.json", "1"));
-    SAME(shown.cell(3), "( ) Deutsch  " + twa::said::options::own_share("0") + " · de-DE.json");
+    SAME(shown.cell(1), std::string{"English"});
+    SAME(shown.cell(2), "Polski · " + twa::said::options::file_changes(1, "pl-PL.json", "1"));
+    SAME(shown.cell(3), "Deutsch · " + twa::said::options::own_share("0") + " · de-DE.json");
     OUGHT(scene.where(twa::said::options::unread()).has_value());
     OUGHT(scene.where(twa::said::options::unread_line("eo.json", twa::said::translations::plural())).has_value());
 
@@ -270,9 +271,7 @@ TRIAL("Languages: chosen, spoken, changed in their file, the template and the te
     SAME(*shown.view().list()->current, std::size_t{3});
     scene.press(Key{Code::down});
     settled(desk, scene);
-    OUGHT(dynamic_cast<tal::Button*>(shown.document.focused()) != nullptr);
-    scene.press(Key{Code::right});
-    scene.press(Key{Code::left});
+    SAME(shown.document.focused(), static_cast<tal::Node*>(shown.view().sheets().at(1)));
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
@@ -282,7 +281,6 @@ TRIAL("Languages: chosen, spoken, changed in their file, the template and the te
     scene.press(Key{Code::enter});
     settled(desk, scene);
     scene.press(Key{Code::down});
-    scene.press(Key{Code::right});
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
@@ -298,8 +296,8 @@ TRIAL("Languages: chosen, spoken, changed in their file, the template and the te
     SAME(twa::share_of(shown.screen->options().translations().all()[2]), std::size_t{100});
 
     settled(desk, scene);
-    scene.press(Key{Code::down});
-    scene.press(Key{Code::right});
+    shown.view().sheets().at(1)->focus();
+    shown.view().sheets().at(1)->current = 1;
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
@@ -307,6 +305,7 @@ TRIAL("Languages: chosen, spoken, changed in their file, the template and the te
 
     scene.press(Key{Code::enter});
     settled(desk, scene);
+    scene.press(Key{Code::up});
     scene.press(Key{Code::up});
     settled(desk, scene);
 
@@ -353,7 +352,7 @@ TRIAL("Languages: the folder made by the template, then watched") {
     UNTIL(desk.loop, shown.screen->options().translations().find("de-DE") != nullptr);
     settled(desk, scene);
 
-    SAME(shown.cell(3), "( ) Deutsch  " + twa::said::options::own_share("0") + " · de-DE.json");
+    SAME(shown.cell(3), "Deutsch · " + twa::said::options::own_share("0") + " · de-DE.json");
 }
 
 // Where twa's folder of settings holds no folder of languages, it is watched for one: a folder of

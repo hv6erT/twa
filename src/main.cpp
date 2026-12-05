@@ -122,6 +122,24 @@ int main() {
 
     (void)layers.open(screen);
 
+    // Letters only in the options make tal draw ASCII everywhere; Unicode leaves it to the terminal.
+    const auto letters = [] {
+        tal::Setup made;
+
+        made.unicode = false;
+
+        return made;
+    };
+    bool lettered = !screen->options().unicode();
+
+    if (lettered) app.reconfigure(letters());
+
+    const tal::Hook relettering = screen->options().on<twa::OptionsAltered>([&app, &screen, &lettered, &letters](twa::OptionsAltered&) {
+        if (lettered == !screen->options().unicode()) return;
+
+        lettered = !lettered;
+        app.reconfigure(lettered ? letters() : tal::Setup{});
+    });
     const tal::Hook quitting = screen->on<twa::Quit>([&app](twa::Quit&) { app.stop(); });
     const tal::Hook ending = document.on<tal::Ended>([&screen](tal::Ended&) { screen->operations().stopped(); });
 

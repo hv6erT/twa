@@ -138,7 +138,7 @@ Ctrl+O otwiera konsolę w folderze karty, z powłoką wskazaną w Opcje → Kons
 Alt+B na folderze zakłada w nim bibliotekę: co trzyma (filmy i seriale), serwer, którego układ
 nazw stosuje (Jellyfin, Plex, Kodi), czy zapisywać pliki NFO, jak długo jej kosz trzyma pliki.
 Założenie zapisuje tylko `.twa/library.json`; żaden plik się nie przesuwa. W folderze, który już
-jest w bibliotece, „Nowa biblioteka” jest wyszarzona. Opcje → Biblioteka → „Usuń bibliotekę…”
+jest w bibliotece, „Nowa biblioteka” jest wyszarzona. Opcje → Biblioteka → Ta biblioteka → „Usuń bibliotekę…”
 pyta najpierw w osobnym oknie: pliki zostają, znika katalog `.twa` (ustawienia, historia, odciski,
 kosz biblioteki), a zawartość kosza biblioteki idzie do kosza systemu; na udziale sieciowym,
 gdzie kosza systemu nie ma, okno mówi, że zniknie na zawsze.
@@ -155,7 +155,7 @@ Folder biblioteki pokazuje stan każdej pozycji:
 
 Rozpoznanie idzie w tle, z nazw, plików NFO i długości na dysku; Esc je zatrzymuje. To, co
 ustaliło, zostaje w `.twa/seen.json`, więc przy kolejnym otwarciu folderu twa czyta tylko
-pozycje, które się zmieniły (Ctrl+R czyta wszystkie). Źródła (Opcje → Biblioteka: TMDB, Wikidata,
+pozycje, które się zmieniły (Ctrl+R czyta wszystkie). Źródła (Opcje → Biblioteka → Źródła: TMDB, Wikidata,
 TVmaze, AniList, w kolejności pierwszeństwa) są pytane o to, czego dysk nie rozstrzyga; ich
 odpowiedzi zostają w `.twa`. TMDB wymaga własnego klucza (themoviedb.org → Settings → API), który
 trafia do magazynu systemu. AcoustID (rozpoznawanie utworów po dźwięku) też ma klucz w magazynie
@@ -166,7 +166,7 @@ Alt+U otwiera przegląd całej biblioteki, w której jest aktywna karta folderu:
 samo sito co przy wrzucaniu, ale tylko z tym, co odstaje od zasad. Przegląd schodzi po drzewie
 folder po folderze (folder, który tylko trzyma inne, jak „Polskie” albo folder wykonawcy, nie jest
 pozycją) i zgłasza, co pozwalają przełączniki „Przegląd biblioteki zgłasza” (Opcje → Biblioteka →
-Sito): pozycję w złym miejscu albo pod złą nazwą (→, przeniesie tam, gdzie każe układ), brak
+Przegląd): pozycję w złym miejscu albo pod złą nazwą (→, przeniesie tam, gdzie każe układ), brak
 plakatu, tła, okładki albo opisu (dopisze jak przy wrzucaniu), plakat albo okładkę węższe niż
 600 px (zastąpi większym ze źródła), śmieci i pliki zablokowane w folderach (do kosza biblioteki;
 obcy .nfo ustępuje opisowi twa), zbędne foldery (Sample/, pusty Screens/ do kosza biblioteki w
@@ -194,8 +194,8 @@ obrazek bez nazwy okładki, nieznane rozszerzenie) i programy, blokowane po zawa
 rozszerzenie, przy kopiowaniu zostają tam, gdzie były, a przy przenoszeniu idą razem z pozycją, która
 wchodzi, do kosza biblioteki. Pozycje, które nie wchodzą, zostają na miejscu. Sekcja „Dopisze” mówi, czym pozycja zostanie uzupełniona:
 plakat i tło z TMDB oraz movie.nfo albo tvshow.nfo dla filmu i serialu, okładka z Cover Art Archive
-oraz album.nfo i artist.nfo z MusicBrainz dla albumu (przełączniki „Dopisuje przy wrzucaniu” w tej
-samej grupie Sito). Własna okładka pozycji ma pierwszeństwo, a jej własny opis jest tylko
+oraz album.nfo i artist.nfo z MusicBrainz dla albumu (przełączniki w Opcje → Biblioteka →
+Dopisywanie). Własna okładka pozycji ma pierwszeństwo, a jej własny opis jest tylko
 uzupełniany. Opis, który nie pasuje do filmu (inny tytuł i rok, długość innej wersji albo daleka od
 pliku, ważone jak przy rozpoznawaniu), nie nazywa pozycji: jego numery się nie liczą, pozycja nie
 jest zaznaczona, a opis ze źródła zajmuje jego miejsce. Napisy z podfolderu (Subs/) trafiają obok
@@ -252,10 +252,15 @@ tagu w karcie (puste pole go usuwa) jest zapisywana w plikach, a Ctrl+Z przywrac
 
 ## Opcje
 
-F9 otwiera opcje: wygląd (skórki), język, układy, panele i karty, kosz i usuwanie, bibliotekę,
-sieć, klawisze, otwieranie, dziennik, konsolę i czytanie dysku. Każda zmiana działa od razu i jest
-zapisywana w `settings.json` w folderze ustawień twa (`%APPDATA%\twa` na Windows, `~/.config/twa`
-gdzie indziej).
+F9 otwiera opcje. Z lewej drzewo części w grupach: Wygląd i język (wygląd: skórki i ikony, język),
+Ekran (układy, panele i karty, klawisze), Pliki (kosz i usuwanie, otwieranie, dziennik, konsola),
+Biblioteka (ta biblioteka, źródła, sito, dopisywanie, przegląd, czytanie dysku) i System (sieć).
+Ctrl+F albo litera wpisana w drzewie szuka części po słowie; poniżej 100 kolumn drzewo pokazuje
+same ikony. Z prawej część: co robi, jej ustawienia w ramkach i na dole jej klawisze. Strzałki
+chodzą po wierszach i między ramkami, Spacja i Enter wybierają, ← → zmieniają wartość albo liczbę
+(cyfry ją wpisują), Esc wraca do drzewa. „Same litery” w Wygląd → Ikony rysują wszystko znakami
+ASCII, dla terminali bez Unicode. Każda zmiana działa od razu i jest zapisywana w `settings.json`
+w folderze ustawień twa (`%APPDATA%\twa` na Windows, `~/.config/twa` gdzie indziej).
 
 ## Klawisze
 

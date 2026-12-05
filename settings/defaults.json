@@ -12,7 +12,8 @@
     "login": "twa"
   },
   "look": {
-    "skin": "zmierzch"
+    "skin": "zmierzch",
+    "unicode": true
   },
   "language": {
     "spoken": "auto"

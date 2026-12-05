@@ -72,6 +72,11 @@ LibraryChoices::LibraryChoices(bool certain) : certain_(certain), rows_(std::mak
         what.take();
         chosen(what.row);
     }));
+
+    // The marks are glyphs, which change with the skin and with letters only.
+    hooks_.add(on<tal::Arranged>([this](tal::Arranged&) {
+        if (glyphs_ != glyph("options.on")) show(library_, holding_why_, server_why_);
+    }));
 }
 
 // Shows `library`, with `holding_why` and `server_why` beside what it holds and its server, the
@@ -102,6 +107,8 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
 
     std::vector<std::vector<tal::Entry>> made;
 
+    glyphs_ = std::string{glyph("options.on")};
+
     for (const Line& one : lines_) {
         if (!one.pick) {
             made.push_back({entry_of(one.text, "group"), entry_of(one.hint, "hint")});
@@ -109,7 +116,7 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
             continue;
         }
 
-        const std::string mark = one.radio ? (picked(*one.pick) ? "(•) " : "( ) ") : (picked(*one.pick) ? "[x] " : "[ ] ");
+        const std::string mark = std::string{glyph(one.radio ? (picked(*one.pick) ? "options.picked" : "options.unpicked") : (picked(*one.pick) ? "options.on" : "options.off"))} + " ";
 
         made.push_back({entry_of("  " + mark + one.text), entry_of(one.hint, "hint")});
     }
