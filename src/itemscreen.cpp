@@ -38,7 +38,7 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
     bool coming = library && !entries.empty();
 
     for (const tal::fs::Entry& one : entries)
-        if (one.where.within(found->first) || !one.where.parent().same(from)) coming = false;
+        if (coming && (one.where.within(found->first) || !one.where.parent().same(from))) coming = false;
 
     if (!coming) {
         (void)operations_->add(kind, files, std::move(entries), to);
