@@ -679,7 +679,7 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 // pinned, licences and places of the network and the window "Go to" asked for, and "Open a card"
 // (told on as `FileOpenAsked`, `Filtered`, `OptionAsked`, `TaskAsked`, `SaveAsked`, `SaveEnded`,
 // `CheckAsked`, `ChecksAsked`, `ReleasesAsked`, `ReportAsked`, `SideShowAsked`, `SideTrashAsked`,
-// `ValuesAsked`, `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `CardAsked`
+// `ValuesAsked`, `TreeOpened`, `TreePinned`, `AboutAsked`, `PlaceAsked`, `GoAsked`, `CardAsked`
 // and `OpenAsked` of the workspace), and logins and places forgotten asked for and what goes to the
 // journal (`FinishAsked`, `LoginAsked`, `PlaceForgetAsked`, `Journaled`, `RevertAsked`,
 // `ReturnAsked`), and a card that follows asking for one of another kind (`RefitAsked`).
@@ -772,8 +772,8 @@ void Workspace::heard(Pane& pane) {
 
         notified(told_on);
     }));
-    hooks.add(pane.on<LicenceAsked>([this](LicenceAsked& what) {
-        LicenceAsked told_on{what.licence};
+    hooks.add(pane.on<AboutAsked>([this](AboutAsked& what) {
+        AboutAsked told_on = what.what == AboutAsked::What::licence ? AboutAsked{what.licence} : AboutAsked{what.settings};
 
         notified(told_on);
     }));

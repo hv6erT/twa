@@ -3,6 +3,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "tal/clipboard.hpp"
 #include "tal/desktop.hpp"
@@ -19,6 +20,7 @@
 
 #include "about.hpp"
 #include "desk.hpp"
+#include "folder.hpp"
 #include "said.hpp"
 #include "screen.hpp"
 
@@ -39,7 +41,7 @@ using twa::trial::Desk;
 // A screen over the disk of `desk`, home at /home, with its settings in the memory of `desk`,
 // shown on `scene` with the focus in its pane.
 struct Shown {
-    Shown(Desk& desk, Scene& scene) : document(scene.time()) {
+    Shown(Desk& desk, Scene& scene) : document(scene.time(), tal::Port<tal::Processes>{desk.processes}) {
         layers = &document.children().add<tal::Layers>();
         screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
                                                tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"}, std::nullopt, twa::trial::settings_of(desk));
@@ -64,26 +66,21 @@ void settled(Desk& desk, Scene& scene) {
     scene.wait(0ms);
 }
 
-// The row of the card `card` whose text is `text`, or the number of its rows.
-std::size_t row_of(const AboutCard& card, const std::string& text) {
-    std::size_t row = 0;
-
-    while (row < card.lines().size() && card.lines()[row].text != text) ++row;
-
-    return row;
-}
 
 }
 
-// Help → About opens the card in the active pane, the focus in its lines: the name and version, the
-// licence, what twa is built of, the sources of the data of films with the logo of TMDB and the
-// words it asks for, those of the data of music, and this copy. Enter on a licence opens its whole
-// text in a card of its own, twa's and tal's; Ctrl+C puts this copy on the clipboard (its version,
-// system and settings) and says so, or says that it did not go. About again picks the card there
-// is.
+// Help → About opens the card in the active pane, the focus in its first list: at its head the
+// icon of twa, its name and its version; this copy (the version, the system, the settings and the
+// page of the project), the licences of what this copy is built of, never a command to type (PDFium
+// only in a copy built with the renderer of PDF), and the sources of data with the logo of TMDB and
+// the words it asks for. ↓ goes from the last row of a list to the button and on to the licences.
+// Enter on a licence opens its whole text in a card of its own; on the settings their folder in a
+// folder card, the file under the cursor; on the page of the project the system opens it. Ctrl+C or
+// the button puts this copy on the clipboard (its version, system and settings) and says so, or
+// that it did not go. About again picks the card there is.
 TRIAL("About: a card of the program, its licences whole, this copy copied") {
     Desk desk;
-    Scene scene{{.screen = {120, 34}}};
+    Scene scene{{.screen = {120, 40}}};
     Shown shown{desk, scene};
 
     shown.screen->commands().find("about")->run();
@@ -92,26 +89,44 @@ TRIAL("About: a card of the program, its licences whole, this copy copied") {
     auto* card = dynamic_cast<AboutCard*>(shown.card());
 
     OUGHT(card != nullptr);
+
+    if (card == nullptr) return;
+
     SAME(card->title(), twa::said::about_card::title());
     OUGHT(!card->lasting());
     OUGHT(scene.where(twa::said::about_card::version(TWA_VERSION)).has_value());
-    OUGHT(scene.where(twa::said::about_card::tmdb_notice()).has_value());
+    OUGHT(scene.where(twa::said::about_card::author()).has_value());
+    OUGHT(scene.where(twa::said::about_card::films_sources()).has_value());
+    OUGHT(scene.where(twa::said::about_card::music_sources()).has_value());
     OUGHT(scene.where(twa::said::about_card::hint()).has_value());
-    OUGHT(row_of(*card, twa::said::about_card::music()) < card->lines().size());
-    OUGHT(row_of(*card, twa::said::about_card::musicbrainz()) == row_of(*card, twa::said::about_card::music()) + 1);
-    OUGHT(row_of(*card, twa::said::about_card::coverart()) < card->lines().size());
-    OUGHT(row_of(*card, twa::said::about_card::coverart()) == row_of(*card, twa::said::about_card::music()) + 2);
+    OUGHT(scene.where(twa::system_named()).has_value());
+    OUGHT(!scene.where("--licenses").has_value());
 
     const auto view = [&shown]() -> twa::AboutView& { return dynamic_cast<twa::AboutView&>(*shown.screen->workspace().active()->view()); };
+    const std::vector<twa::Licence> built = twa::licences_built();
 
+    SAME(view().licences().model().rows(), built.size());
+    OUGHT(built.front() == twa::Licence::twa && built.back() == twa::Licence::skins);
+    OUGHT(view().icon().held());
+    SAME(view().icon().format(), tal::media::Format::png);
     OUGHT(view().logo().held());
-    SAME(view().logo().format(), tal::media::Format::png);
     OUGHT(view().logo().size() == (tal::media::Size{240, 103}));
-    UNTIL(desk.loop, !view().logo().busy());
+    UNTIL(desk.loop, !view().logo().busy() && !view().icon().busy());
 
-    SAME(shown.document.focused(), static_cast<tal::Node*>(&view().table()));
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&view().places()));
 
-    view().table().current = row_of(*card, twa::said::about_card::gpl());
+    view().places().current = 1;
+    scene.press(Key{Code::down});
+    settled(desk, scene);
+
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&view().copying()));
+
+    scene.press(Key{Code::down});
+    settled(desk, scene);
+
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&view().licences()));
+    SAME(*view().licences().current, std::size_t{0});
+
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
@@ -127,21 +142,36 @@ TRIAL("About: a card of the program, its licences whole, this copy copied") {
 
     OUGHT(shown.card() == card);
 
-    view().table().current = row_of(*card, twa::said::about_card::pdfium());
-    scene.press(Key{Code::enter});
-    settled(desk, scene);
-
-    OUGHT(shown.card() == card);
-
-    view().table().current = row_of(*card, twa::said::about_card::tal());
+    view().licences().current = 1;
+    view().licences().focus();
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
     OUGHT(dynamic_cast<LicenceCard*>(shown.card()) != nullptr && dynamic_cast<LicenceCard*>(shown.card())->licence() == twa::Licence::tal);
+    SAME(shown.card()->title(), twa::said::about_card::licence_title(twa::said::about_card::tal()));
     OUGHT(scene.where("MIT License").has_value());
 
     shown.screen->commands().find("about")->run();
     settled(desk, scene);
+    view().places().current = 0;
+    view().places().focus();
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    const auto* folder = dynamic_cast<twa::FolderCard*>(shown.card());
+
+    OUGHT(folder != nullptr && folder->folder() == card->settings().parent());
+
+    shown.screen->commands().find("about")->run();
+    settled(desk, scene);
+    view().places().current = 1;
+    view().places().focus();
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(!desk.processes->started().empty());
+    OUGHT(!desk.processes->started().empty() && desk.processes->started().back().arguments == std::vector<std::string>{std::string{twa::project_site}});
+
     scene.press(*Key::from_string("Ctrl+C"));
     settled(desk, scene);
 
@@ -154,9 +184,31 @@ TRIAL("About: a card of the program, its licences whole, this copy copied") {
     OUGHT(scene.where(twa::said::about_card::copied()).has_value());
 
     desk.clipboard->takes = false;
-    scene.press(*Key::from_string("Ctrl+C"));
+    scene.click(view().copying());
     settled(desk, scene);
 
     SAME(card->copied(), std::optional<bool>{false});
     OUGHT(scene.where(twa::said::about_card::uncopied()).has_value());
+}
+
+// Narrower than `AboutView::sided`, "This copy" stands over "Licences"; wider, beside it.
+TRIAL("About: this copy and the licences side by side, one over the other when narrow") {
+    for (const int wide : {120, 80}) {
+        Desk desk;
+        Scene scene{{.screen = {wide, 44}}};
+        Shown shown{desk, scene};
+
+        shown.screen->commands().find("about")->run();
+        settled(desk, scene);
+
+        const std::optional<tal::Spot> copy = scene.where(twa::said::about_card::copy());
+        const std::optional<tal::Spot> licences = scene.where(twa::said::about_card::licences());
+
+        OUGHT(copy.has_value() && licences.has_value());
+
+        if (!copy || !licences) continue;
+
+        if (wide >= twa::AboutView::sided) OUGHT(copy->y == licences->y && copy->x < licences->x);
+        else OUGHT(licences->y > copy->y && licences->x == copy->x);
+    }
 }

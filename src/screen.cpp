@@ -427,7 +427,10 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     }));
     hooks_.add(workspace_->on<ValuesAsked>([this](ValuesAsked& what) { valued(what); }));
     hooks_.add(workspace_->on<TreeOpened>([this](TreeOpened& what) { tree_opened(what.where); }));
-    hooks_.add(workspace_->on<LicenceAsked>([this](LicenceAsked& what) { licenced(what.licence); }));
+    hooks_.add(workspace_->on<AboutAsked>([this](AboutAsked& what) {
+        if (what.what == AboutAsked::What::licence) licenced(what.licence);
+        else settings_shown(what.settings);
+    }));
     hooks_.add(workspace_->on<GoAsked>([this](GoAsked&) { commands_.find("folder-go")->run(); }));
     hooks_.add(workspace_->on<LoginAsked>([this](LoginAsked& what) { logins_->logging_in(what); }));
     hooks_.add(workspace_->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { logins_->forgetting(what.share); }));

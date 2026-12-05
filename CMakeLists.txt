@@ -176,13 +176,24 @@ tal_embedded(twa-core twa::skinfiles skins/zmierzch.json skins/papier.json skins
 # file of the person's keeping only what they changed.
 tal_settings(twa-core settings/defaults.json twa::preset)
 # The licences the card "About" shows whole: twa's (LICENSE) and tal's, from the checkout of
-# talcite, under names of their own (twa::licences::twa, twa::licences::tal).
+# talcite, under names of their own (twa::licences::twa, twa::licences::tal); with the renderer of
+# PDF (tal-render-pdfium) also those of PDFium and of what it holds, as tal joined them
+# (twa::licences::pdfium, and TWA_PDFIUM tells the card so).
 configure_file(LICENSE "${CMAKE_CURRENT_BINARY_DIR}/licences/twa.txt" COPYONLY)
 configure_file("${TWA_TAL}/LICENSE" "${CMAKE_CURRENT_BINARY_DIR}/licences/tal.txt" COPYONLY)
-tal_embedded(twa-core twa::licences "${CMAKE_CURRENT_BINARY_DIR}/licences/twa.txt" "${CMAKE_CURRENT_BINARY_DIR}/licences/tal.txt")
+set(twa_licences "${CMAKE_CURRENT_BINARY_DIR}/licences/twa.txt" "${CMAKE_CURRENT_BINARY_DIR}/licences/tal.txt")
+
+if(TARGET tal-render-pdfium)
+  get_target_property(twa_pdfium_built tal-render-pdfium BINARY_DIR)
+  configure_file("${twa_pdfium_built}/pdfium-licenses/licenses.txt" "${CMAKE_CURRENT_BINARY_DIR}/licences/pdfium.txt" COPYONLY)
+  list(APPEND twa_licences "${CMAKE_CURRENT_BINARY_DIR}/licences/pdfium.txt")
+  target_compile_definitions(twa-core PRIVATE TWA_PDFIUM)
+endif()
+
+tal_embedded(twa-core twa::licences ${twa_licences})
 # The pictures twa carries (twa::pictures): the logo of TMDB the card "About" shows beside the words
-# TMDB asks for, drawn from TMDB's own SVG at 240 pixels across.
-tal_embedded(twa-core twa::pictures images/tmdb.png)
+# TMDB asks for, drawn from TMDB's own SVG at 240 pixels across, and twa's own icon at its head.
+tal_embedded(twa-core twa::pictures images/tmdb.png images/twa.png)
 # The tables twa reads its knowledge from (twa::tables): the tails services add to the names of
 # the recordings they give (tables/tails.json), which a title read from a file name goes without;
 # the languages of tracks with their codes and names (tables/languages.json).

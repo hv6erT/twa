@@ -167,6 +167,8 @@ private:
 
     void licenced(Licence which);
 
+    void settings_shown(const tal::Path& file);
+
     void reported(PropertiesCard& card, std::optional<tal::Spot> at);
 
     [[nodiscard]] tal::Task<void> report_copied(std::weak_ptr<PropertiesCard> card, std::string text);

@@ -592,4 +592,10 @@ void Screen::licenced(Licence which) {
     if (Pane* pane = workspace_->active()) (void)workspace_->add(std::make_shared<LicenceCard>(which), *pane);
 }
 
+// The folder of the file of the settings `file` in a folder card of the active pane, the cursor on
+// the file.
+void Screen::settings_shown(const tal::Path& file) {
+    if (Pane* pane = workspace_->active()) (void)workspace_->add(std::make_shared<FolderCard>(files_, file.parent(), options_->sorting(), std::string{file.name()}), *pane);
+}
+
 }

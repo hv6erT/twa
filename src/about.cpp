@@ -4,9 +4,9 @@
 #include <utility>
 
 #include "tal/bytes.hpp"
-#include "tal/controls.hpp"
+#include "tal/document.hpp"
 #include "tal/key.hpp"
-#include "tal/layout.hpp"
+#include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
 #include "licences.hpp"
@@ -37,17 +37,98 @@ std::vector<std::string> lines_of(std::string_view text) {
     return made;
 }
 
-// The logo of TMDB: a picture of 18 cells by 4 at most, whatever room it is given, so that the
-// words beside it keep theirs.
-class Logo : public tal::Image {
+// A picture no larger than `wide` cells by `high`, whatever room it is given, so that the words
+// beside it keep theirs: the logo of TMDB, the icon of twa.
+class Picture : public tal::Image {
+public:
+    Picture(int wide, int high) : wide_(wide), high_(high) {}
+
 protected:
-    [[nodiscard]] tal::Size measure(tal::Limits room) const override { return tal::Size{std::min(18, room.most.wide), std::min(4, room.most.high)}; }
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override { return tal::Size{std::min(wide_, room.most.wide), std::min(high_, room.most.high)}; }
+
+private:
+    int wide_;
+    int high_;
 };
+
+// The width of the keys of the card: "Settings", "Films"…
+constexpr int key_wide = 16;
+
+// A key of a line of the card (in the class "key"), always `key_wide` cells wide and the cell a table
+// keeps between its columns, so that what the keys hold stands in one column with the lists.
+class Caption : public tal::Label {
+public:
+    explicit Caption(std::string said) : tal::Label(std::move(said)) { add_class("key"); }
+
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override { return tal::Size{std::min(key_wide + 1, room.most.wide), 1}; }
+};
+
+// A list as high as its rows, no more and no less.
+class Fitted : public tal::Table {
+public:
+    using tal::Table::Table;
+
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override { return tal::Size{room.most.wide, std::min(static_cast<int>(model().rows()), room.most.high)}; }
+};
+
+// What a licence is called, and the licence it is under: the two halves of its row.
+std::pair<std::string, std::string> licence_row(Licence which) {
+    switch (which) {
+        case Licence::twa: return {said::about_card::twa(), said::about_card::gpl()};
+        case Licence::tal: return {said::about_card::tal(), said::about_card::mit()};
+        case Licence::pdfium: return {said::about_card::pdfium(), said::about_card::bsd()};
+        case Licence::skins: return {said::about_card::skins(), said::about_card::gpl3()};
+    }
+
+    return {};
+}
+
+// A heading of a part of the card, in the class "heading".
+void headed(tal::Column& into, std::string text) { into.children().add<tal::Label>(std::move(text)).add_class("heading"); }
+
+// A line of a key (`Caption`) and what it holds, in `into`.
+void keyed(tal::Column& into, std::string key, std::string value) {
+    tal::Row& row = into.children().add<tal::Row>();
+    (void)row.children().add<Caption>(std::move(key));
+    tal::Label& held = row.children().add<tal::Label>(std::move(value));
+
+    held.elide = tal::Elide::end;
+    held.share(tal::Share{1, 0});
+}
 
 }
 
-// The whole text of the licence `which`: twa's, or tal's.
-std::string_view licence_text(Licence which) { return which == Licence::tal ? licences::tal : licences::twa; }
+// The whole text of the licence `which`: twa's (also the skins', under the same GPL), tal's, or
+// PDFium's and of what it holds, in a copy built with it.
+std::string_view licence_text(Licence which) {
+    switch (which) {
+        case Licence::tal: return licences::tal;
+#ifdef TWA_PDFIUM
+        case Licence::pdfium: return licences::pdfium;
+#else
+        case Licence::pdfium: return {};
+#endif
+        case Licence::twa:
+        case Licence::skins: return licences::twa;
+    }
+
+    return {};
+}
+
+// What the licence `which` covers, as the title of its card says it.
+std::string licence_named(Licence which) { return licence_row(which).first; }
+
+// The licences of what this copy is built of, in the order the card lists them: twa's, tal's,
+// PDFium's only in a copy built with the renderer of PDF, the skins'.
+std::vector<Licence> licences_built() {
+#ifdef TWA_PDFIUM
+    return {Licence::twa, Licence::tal, Licence::pdfium, Licence::skins};
+#else
+    return {Licence::twa, Licence::tal, Licence::skins};
+#endif
+}
 
 // The system and the processor twa was built for, as "Windows · x86-64".
 std::string system_named() {
@@ -74,30 +155,10 @@ std::string system_named() {
     return made;
 }
 
-// The card of the program: who and what twa is, its licence, what it is built of, this copy (its
-// version, system and settings), which Ctrl+C copies to be put into a report of a fault, and where
+// The card of the program: who and what twa is, this copy (its version, system and settings, which
+// Ctrl+C copies to be put into a report of a fault), the licences of what it is built of, and where
 // the data of films and of music comes from.
-AboutCard::AboutCard(tal::Port<tal::Clipboard> clipboard, tal::Path settings) : clipboard_(std::move(clipboard)) {
-    lines_ = {
-        Line{said::about_card::licence(), {}, true},
-        Line{said::about_card::gpl(), said::about_card::whole(), false, Licence::twa},
-        Line{said::about_card::built(), {}, true},
-        Line{said::about_card::tal(), said::about_card::whole(), false, Licence::tal},
-        Line{said::about_card::pdfium(), said::about_card::pdfium_where()},
-        Line{said::about_card::skins(), said::about_card::whole(), false, Licence::twa},
-        Line{said::about_card::copy(), {}, true},
-        Line{said::about_card::copy_system(TWA_VERSION, system_named()), {}, false, std::nullopt, true},
-        Line{said::about_card::copy_settings(settings.text()), {}, false, std::nullopt, true},
-        Line{said::about_card::data(), {}, true},
-        Line{said::about_card::tmdb()},
-        Line{said::about_card::wikidata()},
-        Line{said::about_card::tvmaze()},
-        Line{said::about_card::anilist()},
-        Line{said::about_card::music(), {}, true},
-        Line{said::about_card::musicbrainz()},
-        Line{said::about_card::coverart()},
-    };
-}
+AboutCard::AboutCard(tal::Port<tal::Clipboard> clipboard, tal::Path settings) : clipboard_(std::move(clipboard)), settings_(std::move(settings)) {}
 
 // "About".
 std::string AboutCard::title() const { return said::about_card::title(); }
@@ -105,22 +166,19 @@ std::string AboutCard::title() const { return said::about_card::title(); }
 // A view of the card for a pane.
 std::shared_ptr<View> AboutCard::viewed() { return std::make_shared<AboutView>(std::static_pointer_cast<AboutCard>(shared_from_this())); }
 
-// The lines of this copy, one under another, as they go into a report of a fault.
-std::string AboutCard::copy_text() const {
-    std::string made;
+// This copy as it goes into a report of a fault: the version and the system, then the settings.
+std::string AboutCard::copy_text() const { return said::about_card::copy_system(TWA_VERSION, system_named()) + "\n" + said::about_card::copy_settings(settings_.text()); }
 
-    for (const Line& one : lines_)
-        if (one.copied) made += (made.empty() ? "" : "\n") + one.text;
+// Asks for the whole text of the licence `which` (`AboutAsked`).
+void AboutCard::ask_licence(Licence which) {
+    AboutAsked asked{which};
 
-    return made;
+    told(asked);
 }
 
-// Enter or a double click on `row`: a licence asks for its whole text (`LicenceAsked`); other
-// rows do nothing.
-void AboutCard::picked(std::size_t row) {
-    if (row >= lines_.size() || !lines_[row].licence) return;
-
-    LicenceAsked asked{*lines_[row].licence};
+// Asks for the folder of the settings, the file of the settings under the cursor (`AboutAsked`).
+void AboutCard::ask_settings() {
+    AboutAsked asked{settings_};
 
     told(asked);
 }
@@ -146,7 +204,7 @@ tal::Task<void> AboutCard::copying(std::string text) {
     told(made);
 }
 
-// The rows of the card, given whole.
+// The rows of a list of the card, given whole.
 class AboutView::Rows : public tal::Model {
 public:
     [[nodiscard]] std::size_t rows() const override { return rows_.size(); }
@@ -167,41 +225,141 @@ private:
     std::vector<std::vector<tal::Entry>> rows_;
 };
 
-// The view of the card, in the class "about": the name and the version, what twa is and who made
-// it, then the lines (a heading in the part "group", a note beside a line in the part "hint"), the
-// logo of TMDB with the words TMDB asks for beside it, and a hint of the keys, which says
-// too whether this copy went to the clipboard. Enter or a double click on a licence opens it;
-// Ctrl+C copies this copy.
-AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), rows_(std::make_shared<Rows>()) {
+// Two parts side by side, halves of the width with two cells between them, from `sided` cells on;
+// narrower, the first over the second.
+class AboutView::Sides : public tal::Node {
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override {
+        const bool beside = room.most.wide >= sided;
+        const int half = (room.most.wide - 2) / 2;
+        int high = 0;
+
+        for (tal::Node& one : children()) {
+            const int wanted = one.measured(tal::Limits{{0, 0}, {beside ? half : room.most.wide, room.most.high}}).high;
+
+            high = beside ? std::max(high, wanted) : high + wanted + (high > 0 ? 1 : 0);
+        }
+
+        return tal::Size{room.most.wide, high};
+    }
+
+    void arrange(tal::Area inside) override {
+        const bool beside = inside.size.wide >= sided;
+        const int half = (inside.size.wide - 2) / 2;
+        int at = 0;
+
+        for (tal::Node& one : children()) {
+            if (beside) {
+                one.placed(tal::Area{{inside.at.x + at, inside.at.y}, {at == 0 ? half : inside.size.wide - half - 2, inside.size.high}});
+                at = half + 2;
+
+                continue;
+            }
+
+            const int high = one.measured(tal::Limits{{0, 0}, {inside.size.wide, inside.size.high}}).high;
+
+            one.placed(tal::Area{{inside.at.x, inside.at.y + at}, {inside.size.wide, std::min(high, std::max(inside.size.high - at, 0))}});
+            at += high + 1;
+        }
+    }
+};
+
+// The view of the card, in the class "about". At the head the icon of twa, its name ("twa" in the
+// part "brand"), what it is and who made it, and its version (in the class "version"). Then, side
+// by side from `sided` cells on, else one over the other: "This copy" (the version and the system,
+// the settings and the page of the project, which Enter opens, and "Copy for a report of a fault",
+// as Ctrl+C) and "Licences" (those of what this copy is built of, `licences_built`, each opened
+// whole by Enter); last the sources of the data of films and of music with the logo of TMDB and the
+// words TMDB asks for, and the line of the keys, which says too whether this copy went to the
+// clipboard. The rows a list holds all do something, each with "›"; ↓ on the last row of a list
+// and ↑ on the first go on to the next or the previous of the lists and the button.
+AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(std::make_shared<Rows>()), licence_rows_(std::make_shared<Rows>()), listed_(licences_built()) {
     add_class("about");
 
-    tal::Column& column = children().add<tal::Column>();
+    tal::Column& column = children().add<tal::Column>(1);
+    tal::Row& head = column.children().add<tal::Row>(2);
 
-    column.children().add<tal::Label>(said::about_card::name() + "  " + said::about_card::version(TWA_VERSION)).add_class("heading");
-    column.children().add<tal::Label>(said::about_card::what());
-    column.children().add<tal::Label>(said::about_card::author()).add_class("hint");
-    table_ = &column.children().add<tal::Table>(rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{1, 30}, tal::Edge::start}, {std::string{}, tal::Share{1, 20}, tal::Edge::start}});
-    table_->heading = false;
-    table_->share(tal::Share{1, 0});
-    tal::Row& tmdb = column.children().add<tal::Row>(2);
-    logo_ = &tmdb.children().add<Logo>();
+    icon_ = &head.children().add<Picture>(9, 4);
+    icon_->hold(tal::bytes(pictures::twa));
+
+    tal::Column& words = head.children().add<tal::Column>();
+    tal::Label& name = words.children().add<tal::Label>(said::about_card::name());
+    const std::string brand = "twa";
+
+    name.add_class("name");
+
+    if (said::about_card::name().starts_with(brand)) name.marks = std::vector<tal::Mark>{tal::Mark{0, brand.size(), "brand", {}}};
+
+    words.children().add<tal::Label>(said::about_card::what());
+    words.children().add<tal::Label>(said::about_card::author()).add_class("hint");
+    words.share(tal::Share{1, 0});
+    tal::Column& corner = head.children().add<tal::Column>();
+
+    corner.children().add<tal::Label>(said::about_card::version(TWA_VERSION)).add_class("version");
+
+    Sides& sides = column.children().add<Sides>();
+    tal::Column& copy = sides.children().add<tal::Column>();
+    tal::Column& licences = sides.children().add<tal::Column>();
+    const std::vector<tal::Heading> columns{{std::string{}, tal::Share{0, key_wide}, tal::Edge::start}, {std::string{}, tal::Share{1, 10}, tal::Edge::start}, {std::string{}, tal::Share{0, 1}, tal::Edge::end}};
+
+    headed(copy, said::about_card::copy());
+    keyed(copy, said::about_card::version_key(), TWA_VERSION);
+    keyed(copy, said::about_card::system_key(), system_named());
+    places_ = &copy.children().add<Fitted>(place_rows_, columns);
+    places_->heading = false;
+    copy_ = std::make_shared<tal::Action>(said::about_card::copy_button());
+
+    tal::Row& button = copy.children().add<tal::Row>(1);
+
+    copying_ = &button.children().add<tal::Button>(copy_);
+    button.children().add<tal::Label>(tal::to_string(*tal::Key::from_string("Ctrl+C"))).add_class("hint");
+    headed(licences, said::about_card::licences());
+    int named = 0;
+
+    for (const Licence one : listed_) named = std::max(named, tal::text::width(licence_named(one)));
+
+    licences_ = &licences.children().add<Fitted>(licence_rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, named}, tal::Edge::start}, columns[1], columns[2]});
+    licences_->heading = false;
+
+    tal::Column& data = column.children().add<tal::Column>();
+
+    headed(data, said::about_card::data());
+    keyed(data, said::about_card::films(), said::about_card::films_sources());
+    keyed(data, said::about_card::music(), said::about_card::music_sources());
+
+    tal::Row& tmdb = data.children().add<tal::Row>(2);
+    logo_ = &tmdb.children().add<Picture>(18, 4);
 
     tal::Label& notice = tmdb.children().add<tal::Label>(said::about_card::tmdb_notice());
 
     logo_->hold(tal::bytes(pictures::tmdb));
     notice.wrap = true;
+    notice.add_class("hint");
     notice.share(tal::Share{1, 0});
+    column.children().add<tal::Label>().share(tal::Share{1, 0});
     hint_ = &column.children().add<tal::Label>();
     hint_->add_class("hint");
-    hint_->wrap = true;
+    hint_->elide = tal::Elide::end;
     shown();
 
     hooks_.add(card->on<Restated>([this](Restated&) { shown(); }));
-    hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
+    hooks_.add(places_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
-        about_card().picked(what.row);
+
+        if (what.row == 0) about_card().ask_settings();
+        else if (tal::Document* at = document()) at->follow(std::string{project_site});
     }));
-    hooks_.add(table_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+    hooks_.add(licences_->on<tal::Picked>([this](tal::Picked& what) {
+        what.take();
+
+        if (what.row < listed_.size()) about_card().ask_licence(listed_[what.row]);
+    }));
+    hooks_.add(copy_->on<tal::Run>([this](tal::Run&) { about_card().copy(); }));
+
+    for (tal::Node* one : {static_cast<tal::Node*>(places_), static_cast<tal::Node*>(copying_), static_cast<tal::Node*>(licences_)})
+        hooks_.add(one->on<tal::KeyEvent>([this, one](tal::KeyEvent& what) { stepped(what, *one); }));
+
+    hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         if (what.key != *tal::Key::from_string("Ctrl+C")) return;
 
         what.take();
@@ -209,30 +367,63 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), rows_(std::m
     }));
 }
 
-// The focus goes to the lines.
-void AboutView::focus_in() { table_->focus(); }
+// The focus goes to the first list.
+void AboutView::focus_in() { places_->focus(); }
 
 // The card shown.
 AboutCard& AboutView::about_card() const { return static_cast<AboutCard&>(card()); }
 
-// Shows the lines of the card and the hint as it stands.
+// Shows the rows of the lists and the line of the keys as the card stands.
 void AboutView::shown() {
     const AboutCard& card = about_card();
-    std::vector<std::vector<tal::Entry>> made;
+    std::vector<std::vector<tal::Entry>> licences;
 
-    for (const AboutCard::Line& one : card.lines()) made.push_back({entry_of(one.heading ? one.text : "  " + one.text, one.heading ? "group" : std::string{}), entry_of(one.note, "hint")});
+    place_rows_->set({{entry_of(said::about_card::settings_key(), "key"), entry_of(card.settings().parent().text(), "note"), entry_of("›", "go")},
+                      {entry_of(said::about_card::site_key(), "key"), entry_of(said::about_card::site(), "note"), entry_of("›", "go")}});
 
-    rows_->set(std::move(made));
+    for (const Licence one : listed_) {
+        const auto [named, under] = licence_row(one);
+
+        licences.push_back({entry_of(named), entry_of(under, "note"), entry_of("›", "go")});
+    }
+
+    licence_rows_->set(std::move(licences));
 
     if (const std::optional<bool> went = card.copied()) hint_->text = *went ? said::about_card::copied() : said::about_card::uncopied();
     else hint_->text = said::about_card::hint();
 }
 
+// ↓ on the last row of a list (or on the button) and ↑ on the first row (or on the button) move
+// the focus on to the next or the previous of the lists and the button, from `from`.
+void AboutView::stepped(tal::KeyEvent& what, tal::Node& from) {
+    if (what.key.mods() != tal::Mods{} || (what.key.code() != tal::Code::up && what.key.code() != tal::Code::down)) return;
+
+    const bool down = what.key.code() == tal::Code::down;
+    const std::vector<tal::Node*> order{places_, copying_, licences_};
+    const auto at = static_cast<std::size_t>(std::find(order.begin(), order.end(), &from) - order.begin());
+
+    if (auto* list = dynamic_cast<tal::Table*>(&from)) {
+        const std::size_t rows = list->model().rows();
+
+        if (down ? *list->current + 1 < rows : *list->current > 0) return;
+    }
+
+    if (down ? at + 1 >= order.size() : at == 0) return;
+
+    what.take();
+
+    tal::Node& to = *order[down ? at + 1 : at - 1];
+
+    if (auto* list = dynamic_cast<tal::Table*>(&to)) list->current = down ? 0 : list->model().rows() - 1;
+
+    to.focus();
+}
+
 // The card of the whole text of the licence `which`.
 LicenceCard::LicenceCard(Licence which) : licence_(which) {}
 
-// "Licence: twa" or "Licence: tal".
-std::string LicenceCard::title() const { return said::about_card::licence_title(licence_ == Licence::tal ? "tal" : "twa"); }
+// "Licence: twa", "Licence: PDFium"…
+std::string LicenceCard::title() const { return said::about_card::licence_title(licence_named(licence_)); }
 
 // A view of the card for a pane.
 std::shared_ptr<View> LicenceCard::viewed() { return std::make_shared<LicenceView>(std::static_pointer_cast<LicenceCard>(shared_from_this())); }
