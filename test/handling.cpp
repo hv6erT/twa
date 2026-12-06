@@ -1323,17 +1323,21 @@ TRIAL("Copy, cut and paste through the clipboard") {
     scene.click(b, MouseButton::right);
     settled(desk, scene);
 
-    OUGHT(scene.where(twa::said::commands::paste()).has_value());
+    OUGHT(scene.where("⎘").has_value());
 
-    scene.press(Key{twa::trial::menu_letter("cut")});
+    scene.press(Key{U'x', Mods{.ctrl = true}});
     settled(desk, scene);
 
     OUGHT(desk.clipboard->files == (tal::Handed{{Path{"/home/b.txt"}}, tal::Handing::cut}));
+    OUGHT(!scene.where("⎘").has_value());
 
     scene.wait(1s);
     scene.click(b, MouseButton::right);
     settled(desk, scene);
-    scene.press(Key{twa::trial::menu_letter("copy")});
+    scene.press(Key{Code::end});
+    scene.press(Key{Code::down});
+    scene.press(Key{Code::right});
+    scene.press(Key{Code::enter});
     settled(desk, scene);
 
     OUGHT(desk.clipboard->files == (tal::Handed{{Path{"/home/b.txt"}}, tal::Handing::copy}));
@@ -1341,19 +1345,21 @@ TRIAL("Copy, cut and paste through the clipboard") {
     scene.wait(1s);
     scene.click(b, MouseButton::right);
     settled(desk, scene);
-    scene.press(Key{twa::trial::menu_letter("paste")});
+    scene.wait(1s);
+    scene.click(*scene.where("⎘"));
     settled(desk, scene);
 
     OUGHT(queue.all().back()->question().has_value());
 }
 
-// The menu of an entry under the right button holds the commands as the menus of the bar do: in
-// their order and groups, each with its icon, its key on the right and a letter of its own (no two
-// alike; one whose letters all went above has none, as in the bar), and Erase with the icon of danger; a folder has no "Open with". It opens under the row
-// clicked, which stays in sight, and over it where there is no room below. Below the last row the
-// folder's own menu: New folder, Paste (greyed while the clipboard holds nothing), Refresh and the
-// properties of the folder, which open in the pane beside. A name edited on the spot is given as
-// the focus leaves it (a click on the other pane).
+// The menu of an entry under the right button holds the commands as the menus of the bar do, each
+// with its icon, its key on the right and a letter of its own (no two alike): Open, Open in, Open
+// with (not for a folder), Preview, Properties; Copy to, Move to, New folder; Erase with the icon
+// of danger. At its foot the strip of icons: Cut, Copy, Paste, Rename, To the trash. It opens under
+// the row clicked, which stays in sight, and over it where there is no room below. Below the last
+// row the folder's own menu: New folder, Refresh and the properties of the folder, which open in the
+// pane beside, Paste alone in the strip (greyed while the clipboard holds nothing). A name edited
+// on the spot is given as the focus leaves it (a click on the other pane).
 TRIAL("Menus under the right button, of an entry and of the folder; a name given as the focus leaves") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
@@ -1380,27 +1386,41 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
 
     SAME(std::string{shown.folder(1).current()->where.name()}, std::string{"b.txt"});
     SAME(scene.where(twa::said::commands::open())->y, row_of("b.txt") + 2);
-    OUGHT(line_of(twa::said::commands::copy()).find("Ctrl+C") != std::string::npos);
-    OUGHT(line_of(twa::said::commands::copy()).find("⧉") != std::string::npos);
+    OUGHT(line_of(twa::said::commands::copy_to()).find("Alt+C") != std::string::npos);
+    OUGHT(line_of(twa::said::commands::copy_to()).find("⇉") != std::string::npos);
     OUGHT(line_of(twa::said::commands::erase()).find("⊘") != std::string::npos);
-    OUGHT(line_of(twa::said::commands::rename()).find("F2") != std::string::npos);
     OUGHT(scene.where(twa::said::commands::open_with()).has_value());
     OUGHT(scene.where(twa::said::commands::folder_new()).has_value());
-    OUGHT(scene.where(twa::said::commands::open())->y < scene.where(twa::said::commands::copy())->y);
-    OUGHT(scene.where(twa::said::commands::copy())->y < scene.where(twa::said::commands::folder_new())->y);
-    OUGHT(scene.where(twa::said::commands::folder_new())->y < scene.where(twa::said::commands::trash())->y);
+    OUGHT(!scene.where(twa::said::commands::rename()).has_value());
+    OUGHT(!scene.where(twa::said::commands::trash()).has_value());
+    OUGHT(scene.where(twa::said::commands::open())->y < scene.where(twa::said::commands::copy_to())->y);
+    OUGHT(scene.where(twa::said::commands::copy_to())->y < scene.where(twa::said::commands::folder_new())->y);
+    OUGHT(scene.where(twa::said::commands::folder_new())->y < scene.where(twa::said::commands::erase())->y);
+
+    const std::optional<Spot> cut = scene.where("✂");
+
+    OUGHT(cut.has_value());
+
+    if (cut) {
+        const std::string strip = scene.row(cut->y);
+        const std::vector<std::string> icons{"✂", "⧉", "⎘", "✎", "✕"};
+
+        for (std::size_t at = 1; at < icons.size(); ++at) OUGHT(strip.find(icons[at - 1]) < strip.find(icons[at]));
+
+        OUGHT(cut->y == scene.where(twa::said::commands::erase())->y + 2);
+    }
 
     std::set<char32_t> letters;
     std::size_t lettered = 0;
 
-    for (const char* id : {"open", "open-in", "open-with", "preview", "properties", "copy", "cut", "paste", "copy-to", "move-to", "folder-new", "rename", "trash", "erase"})
+    for (const char* id : {"open", "open-in", "open-with", "preview", "properties", "copy-to", "move-to", "folder-new", "erase"})
         if (const char32_t one = twa::trial::menu_letter(id); one != 0) {
             letters.insert(tal::text::lowered(one));
             ++lettered;
         }
 
     SAME(letters.size(), lettered);
-    OUGHT(lettered >= 13);
+    SAME(lettered, std::size_t{9});
 
     scene.press(Key{Code::escape});
     settled(desk, scene);
@@ -1449,17 +1469,19 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
     OUGHT(scene.where(twa::said::commands::folder_new()).has_value());
     OUGHT(scene.where(twa::said::commands::folder_refresh()).has_value());
     OUGHT(scene.where(twa::said::menu::folder_info()).has_value());
-    OUGHT(!scene.where(twa::said::commands::copy()).has_value());
+    OUGHT(!scene.where("✂").has_value());
+    OUGHT(scene.where("⎘").has_value());
 
-    const std::vector<std::optional<char32_t>> own = twa::lettered({twa::said::commands::folder_new(), twa::said::commands::paste(), twa::said::commands::folder_refresh(), twa::said::menu::folder_info()});
+    const std::vector<std::optional<char32_t>> own = twa::lettered({twa::said::commands::folder_new(), twa::said::commands::folder_refresh(), twa::said::menu::folder_info()});
     const std::size_t had = shown.screen->operations().all().size();
 
-    scene.press(Key{*own[1]});
+    scene.wait(1s);
+    scene.click(*scene.where("⎘"));
     settled(desk, scene);
 
     SAME(shown.screen->operations().all().size(), had);
 
-    scene.press(Key{*own[3]});
+    scene.press(Key{*own[2]});
     settled(desk, scene);
 
     auto* properties = dynamic_cast<twa::PropertiesCard*>(shown.screen->workspace().panes()[1]->card());
@@ -1478,6 +1500,46 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
 
     OUGHT(there(desk, "/home/b.txt2"));
     OUGHT(!there(desk, "/home/b.txt"));
+
+    const auto in_strip = [&scene](std::string_view icon) {
+        const std::optional<Spot> first = scene.where("✂");
+
+        if (!first) return Spot{0, 0};
+
+        const std::string line = scene.row(first->y);
+        const std::size_t at = line.find(icon);
+        int x = 0;
+
+        for (std::size_t byte = 0; byte < at; ++byte)
+            if ((static_cast<unsigned char>(line[byte]) & 0xC0) != 0x80) ++x;
+
+        return Spot{x, first->y};
+    };
+    const std::vector<std::string> now = shown.folder(1).names();
+    const int c_row = up->y + static_cast<int>(std::find(now.begin(), now.end(), "c.txt") - now.begin());
+
+    shown.screen->workspace().activate(*shown.screen->workspace().panes()[0]);
+    scene.wait(1s);
+    scene.click(Spot{2, c_row}, MouseButton::right);
+    settled(desk, scene);
+    scene.wait(1s);
+    scene.click(in_strip("✎"));
+    settled(desk, scene);
+
+    auto* field = dynamic_cast<tal::Field*>(shown.screen->document()->focused());
+
+    OUGHT(field != nullptr && field->has_class("editor") && *field->text == "c.txt");
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+    scene.wait(1s);
+    scene.click(Spot{2, c_row}, MouseButton::right);
+    settled(desk, scene);
+    scene.wait(1s);
+    scene.click(in_strip("✕"));
+    settled(desk, scene);
+
+    OUGHT(!there(desk, "/home/c.txt"));
 }
 
 // Where there is no trash, the short window stands on Abort: Enter keeps the file. The view of the

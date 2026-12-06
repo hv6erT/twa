@@ -101,9 +101,10 @@ Ctrl+D przełącza na oba naraz, żeby zmienić je razem, i z powrotem.
 | Alt+D | drzewo folderów |
 | Alt+H | historia karty |
 
-Prawy przycisk na pozycji otwiera jej menu pod wierszem: polecenia z menu Plik i Edycja z ikonkami
-i skrótami, jak na belce. Pod ostatnim wierszem otwiera menu samego folderu: Nowy folder, Wklej,
-Odśwież i właściwości folderu. Zmiana nazwy (F2) i nowy folder (Ctrl+N) dzieją się na miejscu, tak
+Prawy przycisk na pozycji otwiera jej menu pod wierszem: polecenia z menu Plik z ikonkami
+i skrótami, jak na belce, a na dole pasek samych ikon: Wytnij, Kopiuj, Wklej, Zmień nazwę, Do kosza
+(↓ z ostatniej pozycji prowadzi do paska, ← i → chodzą po nim). Pod ostatnim wierszem otwiera menu
+samego folderu: Nowy folder, Odśwież i właściwości folderu, z Wklej w pasku. Zmiana nazwy (F2) i nowy folder (Ctrl+N) dzieją się na miejscu, tak
 samo w karcie i w drzewie: pole na nazwie, kursor przed rozszerzeniem, a nowy folder w pustym
 wierszu pod „..”. Enter nadaje nazwę, Esc zostawia ją, jak była (nowy folder wtedy nie powstaje),
 a klik obok też ją nadaje. Nazwa zajęta albo niedozwolona podświetla pole, a dolna belka mówi

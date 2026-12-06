@@ -688,16 +688,14 @@ const tal::Button* button_said(const tal::Node& within, const std::string& said)
 }
 
 // The letter of the command `id` in the menu of an entry under the right button (of a folder, with
-// `folder`, which has no "Open with"), its positions in the order the screen gives them, each the
-// first letter free (`lettered`); 0 for none.
+// `folder`, which has no "Open with"), its positions in the order the screen gives them (the strip
+// of icons has no letters), each the first letter free (`lettered`); 0 for none.
 char32_t menu_letter(std::string_view id, bool folder) {
     namespace said = twa::said::commands;
 
-    std::vector<std::pair<std::string_view, std::string>> positions{{"open", said::open()},           {"open-in", said::open_in()},   {"open-with", said::open_with()},
-                                                                     {"preview", said::preview()},     {"properties", said::properties()}, {"copy", said::copy()},
-                                                                     {"cut", said::cut()},             {"paste", said::paste()},       {"copy-to", said::copy_to()},
-                                                                     {"move-to", said::move_to()},     {"folder-new", said::folder_new()}, {"rename", said::rename()},
-                                                                     {"trash", said::trash()},         {"erase", said::erase()}};
+    std::vector<std::pair<std::string_view, std::string>> positions{{"open", said::open()},       {"open-in", said::open_in()},       {"open-with", said::open_with()},
+                                                                     {"preview", said::preview()}, {"properties", said::properties()}, {"copy-to", said::copy_to()},
+                                                                     {"move-to", said::move_to()}, {"folder-new", said::folder_new()}, {"erase", said::erase()}};
 
     if (folder) std::erase_if(positions, [](const auto& one) { return one.first == "open-with"; });
 

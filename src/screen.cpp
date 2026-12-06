@@ -100,6 +100,17 @@ public:
     // A line between choices.
     void separator() { menu_->separator(); }
 
+    // The buttons of `actions` at the foot of the menu, their icons alone (`tal::Menu::strip`), their
+    // keys bound to the popup; run, each closes it.
+    void strip(std::vector<std::shared_ptr<tal::Action>> actions) {
+        for (const std::shared_ptr<tal::Action>& one : actions) {
+            bind(one);
+            heard_.add(one->on<tal::Run>([this](tal::Run&) { close(); }));
+        }
+
+        menu_->strip(std::move(actions));
+    }
+
 private:
     tal::Menu* menu_ = nullptr;
     std::vector<std::shared_ptr<tal::Action>> aliases_;
@@ -963,11 +974,12 @@ void Screen::layouted(std::shared_ptr<Card> carried) {
 }
 
 // The menu under the right button at `at` on the screen in the folder view `view`, of commands as
-// the menus of the bar have them (`positioned`). On an entry, which becomes current: Open, Open in,
-// Open with (not for a folder), Preview, Properties; Copy, Cut, Paste, Copy to, Move to; New
-// folder, Rename; To the trash, Erase; under its row, or over it where there is no room below. On
-// the way up or below the last row, the folder's own: New folder, Paste, Refresh; the properties
-// of the folder. Paste is greyed once the clipboard is found to hold nothing to paste.
+// the menus of the bar have them (`positioned`), with a strip of icons at its foot (`stripped`).
+// On an entry, which becomes current: Open, Open in, Open with (not for a folder), Preview,
+// Properties; Copy to, Move to, New folder; Erase; in the strip Cut, Copy, Paste, Rename, To the
+// trash; under its row, or over it where there is no room below. On the way up or below the last
+// row, the folder's own: New folder, Refresh; the properties of the folder; Paste in the strip.
+// Paste is greyed once the clipboard is found to hold nothing to paste.
 void Screen::contexted(FolderView& view, tal::Spot at) {
     FolderCard& card = view.folder();
     const std::optional<std::size_t> row = view.row_at(at);
@@ -978,12 +990,22 @@ void Screen::contexted(FolderView& view, tal::Spot at) {
     const bool own = entry == std::nullopt;
     const bool folder = entry && (entry->type == tal::fs::Type::folder || (entry->type == tal::fs::Type::link && entry->reach == tal::fs::Type::folder));
     std::vector<std::string> ids;
+    std::vector<std::string> strip;
 
-    if (own) ids = {"folder-new", "paste", "folder-refresh"};
-    else if (folder) ids = {"open", "open-in", "preview", "properties", "", "copy", "cut", "paste", "copy-to", "move-to", "", "folder-new", "rename", "", "trash", "erase"};
-    else ids = {"open", "open-in", "open-with", "preview", "properties", "", "copy", "cut", "paste", "copy-to", "move-to", "", "folder-new", "rename", "", "trash", "erase"};
+    if (own) {
+        ids = {"folder-new", "folder-refresh"};
+        strip = {"paste"};
+    } else {
+        ids = {"open", "open-in", "open-with", "preview", "properties", "", "copy-to", "move-to", "folder-new", "", "erase"};
+        strip = {"cut", "copy", "paste", "rename", "trash"};
+    }
 
-    if (card.computer()) std::erase_if(ids, [](const std::string& id) { return id == "folder-new" || id == "paste"; });
+    if (folder) std::erase(ids, std::string{"open-with"});
+
+    if (card.computer()) {
+        std::erase(ids, std::string{"folder-new"});
+        std::erase(strip, std::string{"paste"});
+    }
 
     const std::string named = own ? card.title() : entry->where.name().empty() ? entry->where.text() : std::string{entry->where.name()};
     auto popup = std::make_shared<Popup>(named);
@@ -1007,7 +1029,7 @@ void Screen::contexted(FolderView& view, tal::Spot at) {
         popup->offer(made);
     }
 
-    for (const auto& [id, one] : shown)
+    for (const auto& [id, one] : stripped(*popup, strip))
         if (id == "paste" && one->enabled()) works_.run(pastable(one));
 
     popup->anchor(row && !own ? tal::Spot{at.x, at.y + 1} : at, row && !own ? 1 : 0);
@@ -1033,24 +1055,62 @@ std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> Screen::positi
             continue;
         }
 
-        const std::shared_ptr<tal::Action> command = commands_.find(ids[at]);
-        auto one = std::make_shared<tal::Action>(command->text(), letters[at], command->key());
-        const std::weak_ptr<tal::Action> runs = command;
+        std::shared_ptr<tal::Action> one = position_of(ids[at], letters[at]);
 
-        one->icon(command->icon());
-        one->destructive(command->destructive());
-        one->enable(command->enabled());
-        hooks_.add(one->on<tal::Run>([runs](tal::Run&) {
-            if (const std::shared_ptr<tal::Action> held = runs.lock()) held->run();
-        }));
         popup.offer(one);
-        made.emplace_back(ids[at], one);
+        commanded_by(*one, ids[at]);
+        made.emplace_back(ids[at], std::move(one));
     }
 
     return made;
 }
 
-// Greys the position `paste` of a menu once the clipboard is found to hold nothing twa can paste.
+// Puts the commands `ids` in the strip at the foot of `popup`, each a button of its icon alone
+// following its command (`position_of`, without a letter); none for no ids. Gives the buttons with
+// their commands' ids.
+std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> Screen::stripped(Popup& popup, const std::vector<std::string>& ids) {
+    std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> made;
+    std::vector<std::shared_ptr<tal::Action>> buttons;
+
+    for (const std::string& id : ids) {
+        std::shared_ptr<tal::Action> one = position_of(id, std::nullopt);
+
+        buttons.push_back(one);
+        made.emplace_back(id, std::move(one));
+    }
+
+    popup.strip(std::move(buttons));
+
+    for (const auto& [id, one] : made) commanded_by(*one, id);
+
+    return made;
+}
+
+// A position of a menu for the command `id`, with `letter`: its text, icon and key, whether it is
+// destructive and enabled, as the command's.
+std::shared_ptr<tal::Action> Screen::position_of(const std::string& id, std::optional<char32_t> letter) {
+    const std::shared_ptr<tal::Action> command = commands_.find(id);
+    auto one = std::make_shared<tal::Action>(command->text(), letter, command->key());
+
+    one->icon(command->icon());
+    one->destructive(command->destructive());
+    one->enable(command->enabled());
+
+    return one;
+}
+
+// Runs the command `id` when `one` runs: hooked after the popup it stands in, so that the popup
+// closes first and the command (a name edited on the spot, a window) has the focus after it.
+void Screen::commanded_by(tal::Action& one, const std::string& id) {
+    const std::weak_ptr<tal::Action> runs = commands_.find(id);
+
+    hooks_.add(one.on<tal::Run>([runs](tal::Run&) {
+        if (const std::shared_ptr<tal::Action> held = runs.lock()) held->run();
+    }));
+}
+
+// Greys the position `paste` of a menu once the clipboard is found to hold nothing twa can paste
+// (no files, or an empty list of them).
 tal::Task<void> Screen::pastable(std::shared_ptr<tal::Action> paste) {
     const std::weak_ptr<tal::Action> held = paste;
 
@@ -1059,7 +1119,7 @@ tal::Task<void> Screen::pastable(std::shared_ptr<tal::Action> paste) {
     tal::Task<std::optional<tal::Handed>> taking = clipboard_->taken();
     const std::optional<tal::Handed> found = co_await std::move(taking);
 
-    if (const std::shared_ptr<tal::Action> one = held.lock(); one != nullptr && !found) one->enable(false);
+    if (const std::shared_ptr<tal::Action> one = held.lock(); one != nullptr && (!found || found->paths.empty())) one->enable(false);
 }
 
 // The properties of the folder `folder` itself, looked up through `files`, in a card of their own

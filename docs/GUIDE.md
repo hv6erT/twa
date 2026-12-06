@@ -101,9 +101,11 @@ and sends its file to the trash. Ctrl+D switches to both at once, to change them
 | Alt+D | the tree of folders |
 | Alt+H | the history of the card |
 
-The right button on an entry opens its menu, under the row: the commands of the File and Edit
-menus with their icons and keys, as in the bar. Below the last row it opens the folder's own:
-New folder, Paste, Refresh and the properties of the folder. Rename (F2) and New folder (Ctrl+N)
+The right button on an entry opens its menu, under the row: the commands of the File menu with
+their icons and keys, as in the bar, and at its foot a strip of icons alone: Cut, Copy, Paste,
+Rename, To the trash (↓ from the last position goes into it, ← and → along it). Below the last
+row it opens the folder's own: New folder, Refresh and the properties of the folder, with Paste
+in the strip. Rename (F2) and New folder (Ctrl+N)
 happen on the spot, in the card and in the tree alike: a field over the name, the cursor before
 the extension, a new folder in an empty row under "..". Enter gives the name, Esc leaves it as it
 was (a new folder is then not made), and a click elsewhere gives it too. A name taken or not

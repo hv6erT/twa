@@ -163,6 +163,12 @@ private:
 
     std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> positioned(Popup& popup, const std::vector<std::string>& ids);
 
+    std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> stripped(Popup& popup, const std::vector<std::string>& ids);
+
+    std::shared_ptr<tal::Action> position_of(const std::string& id, std::optional<char32_t> letter);
+
+    void commanded_by(tal::Action& one, const std::string& id);
+
     tal::Task<void> pastable(std::shared_ptr<tal::Action> paste);
 
     tal::Task<void> folder_shown(tal::Port<tal::fs::Files> files, tal::Path folder);
