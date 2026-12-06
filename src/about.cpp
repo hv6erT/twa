@@ -4,8 +4,11 @@
 #include <utility>
 
 #include "tal/bytes.hpp"
+#include "tal/capabilities.hpp"
 #include "tal/document.hpp"
 #include "tal/key.hpp"
+#include "tal/style.hpp"
+#include "tal/surface.hpp"
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
@@ -39,17 +42,86 @@ std::vector<std::string> lines_of(std::string_view text) {
 }
 
 // A picture no larger than `wide` cells by `high`, whatever room it is given, so that the words
-// beside it keep theirs: the logo of TMDB, the icon of twa.
+// beside it keep theirs: the logo of TMDB, the icon of twa. Where the terminal shows no pictures
+// (no sixel and no kitty), a mosaic of blocks would not be read at that size, so the picture is
+// its `letters` instead, in the middle of `bare` cells of the part "letters", framed in the part
+// "edge" when `framed`.
 class Picture : public tal::Image {
 public:
-    Picture(int wide, int high) : wide_(wide), high_(high) {}
+    Picture(tal::Size room, std::string letters, tal::Size bare, bool framed) : room_(room), letters_(std::move(letters)), bare_(bare), framed_(framed) {}
 
 protected:
-    [[nodiscard]] tal::Size measure(tal::Limits room) const override { return tal::Size{std::min(wide_, room.most.wide), std::min(high_, room.most.high)}; }
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override {
+        const tal::Size wanted = shown() ? room_ : bare_;
+
+        return tal::Size{std::min(wanted.wide, room.most.wide), std::min(wanted.high, room.most.high)};
+    }
+
+    void paint(tal::Canvas& onto) const override {
+        if (shown()) {
+            tal::Image::paint(onto);
+
+            return;
+        }
+
+        const tal::Size size = onto.size();
+        const tal::Look ground = look("letters");
+
+        onto.fill(tal::Area{{0, 0}, size}, ground);
+
+        if (framed_ && size.wide >= 2 && size.high >= 2)
+            onto.frame(tal::Area{{0, 0}, size}, tal::Lines{glyph("line.thin.upper.left"), glyph("line.thin.upper.right"), glyph("line.thin.lower.left"), glyph("line.thin.lower.right"),
+                                                     glyph("line.thin.across"), glyph("line.thin.upright"), glyph("line.thin.left.joint"), glyph("line.thin.right.joint")},
+                       look("edge"));
+
+        (void)onto.put({std::max((size.wide - tal::text::width(letters_, rendering())) / 2, 0), (size.high - 1) / 2}, letters_, ground);
+    }
 
 private:
-    int wide_;
-    int high_;
+    // Whether the terminal shows the picture itself.
+    [[nodiscard]] bool shown() const { return display().graphics != tal::Graphics::none; }
+
+    tal::Size room_;
+    std::string letters_;
+    tal::Size bare_;
+    bool framed_;
+};
+
+// A label with a thin line across its whole width (the part "rule"), under it (a heading of a part
+// of the card) or over it (the line of the keys). Given no room for the line, the words go without
+// it.
+class Ruled : public tal::Label {
+public:
+    Ruled(std::string said, bool over) : tal::Label(std::move(said)), over_(over) {}
+
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override {
+        const tal::Size words = tal::Label::measure(tal::Limits{room.least, {room.most.wide, std::max(room.most.high - 1, 0)}});
+
+        return tal::Size{room.most.wide, std::min(words.high + 1, std::max(room.most.high, 1))};
+    }
+
+    void paint(tal::Canvas& onto) const override {
+        const tal::Size size = onto.size();
+
+        if (size.high < 2) {
+            tal::Label::paint(onto);
+
+            return;
+        }
+
+        tal::Canvas words = onto.within(tal::Area{{0, over_ ? 1 : 0}, {size.wide, size.high - 1}});
+
+        tal::Label::paint(words);
+
+        const tal::Look line = look("rule");
+        const int y = over_ ? 0 : size.high - 1;
+
+        for (int x = 0; x < size.wide; ++x) (void)onto.put({x, y}, glyph("line.thin.across"), line);
+    }
+
+private:
+    bool over_;
 };
 
 // The width of the keys of the card: "Settings", "Films"…
@@ -88,8 +160,26 @@ std::pair<std::string, std::string> licence_row(Licence which) {
     return {};
 }
 
-// A heading of a part of the card, in the class "heading".
-void headed(tal::Column& into, std::string text) { into.children().add<tal::Label>(std::move(text)).add_class("heading"); }
+// A heading of a part of the card, in the class "heading", a line under it.
+void headed(tal::Column& into, std::string text) { into.children().add<Ruled>(std::move(text), false).add_class("heading"); }
+
+// The marks of the keys of a line of keys: the first word of each of its parts between " · ", in
+// the part "key".
+std::vector<tal::Mark> keys_marked(std::string_view line) {
+    constexpr std::string_view between = " · ";
+    std::vector<tal::Mark> made;
+
+    for (std::size_t from = 0; from < line.size();) {
+        const std::size_t end = std::min(line.find(between, from), line.size());
+        const std::size_t space = std::min(line.find(' ', from), end);
+
+        if (space > from) made.push_back(tal::Mark{from, space, "key", {}});
+
+        from = end == line.size() ? end : end + between.size();
+    }
+
+    return made;
+}
 
 // A line of a key (`Caption`) and what it holds, in `into`.
 void keyed(tal::Column& into, std::string key, std::string value) {
@@ -308,9 +398,13 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
     add_class("about");
 
     tal::Column& column = children().add<tal::Column>(1);
+
+    column.add_class("page");
+
     tal::Row& head = column.children().add<tal::Row>(2);
 
-    icon_ = &head.children().add<Picture>(9, 4);
+    icon_ = &head.children().add<Picture>(tal::Size{9, 4}, "twa", tal::Size{9, 4}, true);
+    icon_->add_class("icon");
     icon_->hold(tal::bytes(pictures::twa));
 
     tal::Column& words = head.children().add<tal::Column>();
@@ -345,11 +439,7 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
     copying_ = &button.children().add<tal::Button>(copy_);
     button.children().add<tal::Label>(tal::to_string(*tal::Key::from_string("Ctrl+C"))).add_class("hint");
     headed(licences, said::about_card::licences());
-    int named = 0;
-
-    for (const Licence one : licences_built(true)) named = std::max(named, tal::text::width(licence_named(one)));
-
-    licences_ = &licences.children().add<Fitted>(licence_rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, named}, tal::Edge::start}, columns[1], columns[2]});
+    licences_ = &licences.children().add<Fitted>(licence_rows_, std::vector<tal::Heading>{columns[1], columns[2]});
     licences_->heading = false;
 
     tal::Column& data = column.children().add<tal::Column>();
@@ -359,17 +449,18 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
     keyed(data, said::about_card::music(), said::about_card::music_sources());
 
     tal::Row& tmdb = data.children().add<tal::Row>(2);
-    logo_ = &tmdb.children().add<Picture>(18, 4);
+    logo_ = &tmdb.children().add<Picture>(tal::Size{18, 4}, "TMDB", tal::Size{18, 3}, false);
 
     tal::Label& notice = tmdb.children().add<tal::Label>(said::about_card::tmdb_notice());
 
+    logo_->add_class("logo");
     logo_->hold(tal::bytes(pictures::tmdb));
     notice.wrap = true;
-    notice.add_class("hint");
+    notice.add_class("notice");
     notice.share(tal::Share{1, 0});
     column.children().add<tal::Label>().share(tal::Share{1, 0});
-    hint_ = &column.children().add<tal::Label>();
-    hint_->add_class("hint");
+    hint_ = &column.children().add<Ruled>(std::string{}, true);
+    hint_->add_class("foot");
     hint_->elide = tal::Elide::end;
     shown();
 
@@ -424,14 +515,21 @@ void AboutView::shown() {
 
     for (const Licence one : listed_) {
         const auto [named, under] = licence_row(one);
+        tal::Entry entry = entry_of(named + " · " + under);
 
-        licences.push_back({entry_of(named), entry_of(under, "note"), entry_of("›", "go")});
+        entry.marks = {tal::Mark{named.size(), entry.text.size(), "note", {}}};
+        licences.push_back({std::move(entry), entry_of("›", "go")});
     }
 
     licence_rows_->set(std::move(licences));
 
-    if (const std::optional<bool> went = card.copied()) hint_->text = *went ? said::about_card::copied() : said::about_card::uncopied();
-    else hint_->text = said::about_card::hint();
+    if (const std::optional<bool> went = card.copied()) {
+        hint_->text = *went ? said::about_card::copied() : said::about_card::uncopied();
+        hint_->marks = std::vector<tal::Mark>{};
+    } else {
+        hint_->text = said::about_card::hint();
+        hint_->marks = keys_marked(*hint_->text);
+    }
 }
 
 // ↓ on the last row of a list (or on the button) and ↑ on the first row (or on the button) move

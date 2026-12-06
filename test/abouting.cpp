@@ -215,6 +215,47 @@ TRIAL("About: this copy and the licences side by side, one over the other when n
     }
 }
 
+// A terminal that shows no pictures gets the icon of twa and the logo of TMDB as their letters in
+// boxes, not as a mosaic of blocks; each heading of a part has a line under it, and the keys of the
+// line of keys stand out of its words.
+TRIAL("About: letters for the pictures, lines under the headings, the keys marked") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+    Shown shown{desk, scene};
+
+    shown.screen->commands().find("about")->run();
+    settled(desk, scene);
+
+    auto& view = dynamic_cast<twa::AboutView&>(*shown.screen->workspace().active()->view());
+    const auto box_of = [](const tal::Node& one) {
+        const tal::Spot inside = one.local({0, 0}).value_or(tal::Spot{});
+
+        return tal::Area{{-inside.x, -inside.y}, one.area().size};
+    };
+    const auto row_in = [&scene](const tal::Area& box, int y) {
+        std::string made;
+
+        for (int x = box.at.x; x < box.at.x + box.size.wide; ++x) made += scene.at({x, box.at.y + y}).cluster;
+
+        return made;
+    };
+    const tal::Area icon = box_of(view.icon());
+    const tal::Area logo = box_of(view.logo());
+
+    SAME(icon.size, (tal::Size{9, 4}));
+    OUGHT(row_in(icon, 0).starts_with("┌") && row_in(icon, 1).find("twa") != std::string::npos);
+    SAME(logo.size, (tal::Size{18, 3}));
+    OUGHT(row_in(logo, 1).find("TMDB") != std::string::npos);
+
+    const std::optional<tal::Spot> heading = scene.where(twa::said::about_card::licences());
+
+    OUGHT(heading.has_value() && scene.at({heading->x, heading->y + 1}).cluster == "─");
+
+    const std::optional<tal::Spot> enter = scene.where("Enter");
+
+    OUGHT(enter.has_value() && scene.at(*enter).look.ink != scene.at({enter->x + 6, enter->y}).look.ink);
+}
+
 // Chromaprint and FFmpeg (in fpcalc) are listed among the licences only when fpcalc lies beside
 // the program and their texts are built into this copy, before the skins'; never without fpcalc.
 TRIAL("About: the licences of fpcalc only with fpcalc beside the program") {
