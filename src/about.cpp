@@ -88,8 +88,8 @@ private:
 };
 
 // A label with a thin line across its whole width (the part "rule"), under it (a heading of a part
-// of the card) or over it (the line of the keys). Given no room for the line, the words go without
-// it.
+// of the card) or over it (the line of the keys, which stands at the foot of all the room it is
+// given). Given no room for the line, the words go without it.
 class Ruled : public tal::Label {
 public:
     Ruled(std::string said, bool over) : tal::Label(std::move(said)), over_(over) {}
@@ -110,12 +110,13 @@ protected:
             return;
         }
 
-        tal::Canvas words = onto.within(tal::Area{{0, over_ ? 1 : 0}, {size.wide, size.high - 1}});
+        const int high = std::clamp(tal::Label::measure(tal::Limits{{0, 0}, {size.wide, size.high - 1}}).high, 1, size.high - 1);
+        const int y = over_ ? size.high - high - 1 : high;
+        tal::Canvas words = onto.within(tal::Area{{0, over_ ? y + 1 : 0}, {size.wide, high}});
 
         tal::Label::paint(words);
 
         const tal::Look line = look("rule");
-        const int y = over_ ? 0 : size.high - 1;
 
         for (int x = 0; x < size.wide; ++x) (void)onto.put({x, y}, glyph("line.thin.across"), line);
     }
@@ -390,9 +391,9 @@ protected:
 // by side from `sided` cells on, else one over the other: "This copy" (the version and the system,
 // the settings and the page of the project, which Enter opens, and "Copy for a report of a fault",
 // as Ctrl+C) and "Licences" (those of what this copy is built of, `licences_built`, each opened
-// whole by Enter); last the sources of the data of films and of music with the logo of TMDB and the
-// words TMDB asks for, and the line of the keys, which says too whether this copy went to the
-// clipboard. The rows a list holds all do something, each with "›"; ↓ on the last row of a list
+// whole by Enter); last the sources of the data of films and of music, a line below them the logo
+// of TMDB and the words TMDB asks for, and the line of the keys, which says too whether this copy
+// went to the clipboard. The rows a list holds all do something, each with "›"; ↓ on the last row of a list
 // and ↑ on the first go on to the next or the previous of the lists and the button.
 AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(std::make_shared<Rows>()), licence_rows_(std::make_shared<Rows>()), listed_(licences_built()) {
     add_class("about");
@@ -449,6 +450,8 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
     keyed(data, said::about_card::music(), said::about_card::music_sources());
 
     tal::Row& tmdb = data.children().add<tal::Row>(2);
+
+    tmdb.add_class("tmdb");
     logo_ = &tmdb.children().add<Picture>(tal::Size{18, 4}, "TMDB", tal::Size{18, 3}, false);
 
     tal::Label& notice = tmdb.children().add<tal::Label>(said::about_card::tmdb_notice());
@@ -458,9 +461,9 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
     notice.wrap = true;
     notice.add_class("notice");
     notice.share(tal::Share{1, 0});
-    column.children().add<tal::Label>().share(tal::Share{1, 0});
     hint_ = &column.children().add<Ruled>(std::string{}, true);
     hint_->add_class("foot");
+    hint_->share(tal::Share{1, 0});
     hint_->elide = tal::Elide::end;
     shown();
 

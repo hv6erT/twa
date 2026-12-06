@@ -227,6 +227,7 @@
       {"select": "about table:focus::note", "style": {"ink": "#2b2f36", "paper": "#2d6f9c"}},
       {"select": "about table:focus::go", "style": {"ink": "#ffffff", "paper": "#2d6f9c"}},
       {"select": "about page", "style": {"padding": [1, 1, 0, 1]}},
+      {"select": "about tmdb", "style": {"padding": [1, 0, 0, 0]}},
       {"select": "about label.heading::rule", "style": {"ink": "#c9c4b8"}},
       {"select": "about label.notice", "style": {"ink": "#6b6f76", "padding": [1, 0, 0, 0]}},
       {"select": "about label.foot", "style": {"ink": "#7c7f86"}},

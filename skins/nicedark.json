@@ -228,6 +228,7 @@
       {"select": "about table:focus::note", "style": {"ink": "lightgray", "paper": "blue"}},
       {"select": "about table:focus::go", "style": {"ink": "lightgray", "paper": "blue"}},
       {"select": "about page", "style": {"padding": [1, 1, 0, 1]}},
+      {"select": "about tmdb", "style": {"padding": [1, 0, 0, 0]}},
       {"select": "about label.heading::rule", "style": {"ink": "lightgray"}},
       {"select": "about label.notice", "style": {"ink": "lightgray", "padding": [1, 0, 0, 0]}},
       {"select": "about label.foot", "style": {"ink": "lightgray"}},
