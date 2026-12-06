@@ -196,6 +196,10 @@ public:
 
     [[nodiscard]] bool empty() const { return empty_shown_; }
 
+    [[nodiscard]] const tal::Label* unnumbered() const { return unnumbered_; }
+
+    void unnumbered(std::size_t many);
+
     void seek(Seeking how);
 
     void search();
@@ -251,6 +255,7 @@ private:
     std::string name_;
     Recognized known_;
     Server server_;
+    tal::Label* unnumbered_ = nullptr;
     bool renaming_ = true;
     std::shared_ptr<Inquiry> inquiry_;
     Consulted found_;

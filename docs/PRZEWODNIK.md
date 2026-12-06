@@ -203,7 +203,13 @@ oraz każdy plik z tym, co mówi o nim sito bibliotek (F8, Biblioteka, Sito): wc
 rozszerzenie z listy; śmieci (opisy, skróty do stron, próbki, sumy kontrolne, archiwa, obcy .nfo,
 obrazek bez nazwy okładki, nieznane rozszerzenie) i programy, blokowane po zawartości bez względu na
 rozszerzenie, przy kopiowaniu zostają tam, gdzie były, a przy przenoszeniu idą razem z pozycją, która
-wchodzi, do kosza biblioteki. Pozycje, które nie wchodzą, zostają na miejscu. Sekcja „Dopisze” mówi, czym pozycja zostanie uzupełniona:
+wchodzi, do kosza biblioteki. Pozycje, które nie wchodzą, zostają na miejscu. Dwie pozycje, które
+trafiłyby pod tę samą nazwę, stoją do rozstrzygnięcia i żadna nie nadpisze drugiej. Odcinek,
+którego nazwa nie podaje zarazem sezonu i numeru („odc. 5”, „odcinek 5”, „E05”, kilka plików
+„Tytuł - 05” albo samo „odc”), stoi do rozstrzygnięcia: serial wybrany w oknie
+wyszukiwania otwiera okno przypisania odcinków wszystkim takim plikom partii, sparowanym w kolejności
+nazw (← → zmienia odcinek, Ctrl+← → przesuwa resztę, Spacja wyłącza plik, Alt+← → zmienia sezon,
+Enter przypisuje). Sekcja „Dopisze” mówi, czym pozycja zostanie uzupełniona:
 plakat i tło z TMDB oraz movie.nfo albo tvshow.nfo dla filmu i serialu, okładka z Cover Art Archive
 oraz album.nfo i artist.nfo z MusicBrainz dla albumu (przełączniki w Opcje → Biblioteka →
 Dopisywanie). Własna okładka pozycji ma pierwszeństwo, a jej własny opis jest tylko

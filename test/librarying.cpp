@@ -384,6 +384,54 @@ TRIAL("Library: the names of films and episodes, laid out for each server") {
     SAME(twa::placed(Named{"Poirot", 1989, {}, 1, 2, "Murder in the Mews?", {}}, Server::plex, "mkv"), std::string{"Poirot (1989)/Season 01/Poirot S01E02 - Murder in the Mews.mkv"});
 }
 
+// An episode named without its season, as Polish names and plain ones say it ("odc. 5",
+// "odcinek 05", "E05", "Ep05", "EP 5"), takes the title before the number and the season of a
+// folder "Season 02" above it; "odc" or "odcinek" with no number (a copy's "(1)" after it too) is an
+// episode whose number is unknown. Such episodes are of a series and have nowhere to go; a film
+// stays a film, and so does a number alone after its title.
+TRIAL("Library: episodes without their seasons, and episodes without their numbers") {
+    const auto episode = [](const char* where) { return twa::named(Path{where}, 2026); };
+
+    for (const char* one : {"/F/x/Lalka odc. 5.avi", "/F/x/Lalka - odcinek 05.avi", "/F/x/Lalka E05.avi", "/F/x/Lalka.Ep05.avi", "/F/x/Lalka EP 5.avi", "/F/x/Lalka.odc.5.avi"}) {
+        const Named made = episode(one);
+
+        SAME(made.title, std::string{"Lalka"});
+        SAME(made.episode, std::optional<int>{5});
+        OUGHT(!made.season.has_value());
+        OUGHT(!made.episodic);
+        OUGHT(made.serial() && !made.numbered());
+        SAME(twa::placed(made, Server::jellyfin, "avi"), std::string{});
+    }
+
+    const Named titled = episode("/F/x/Lalka odc. 3 - Wokulski.avi");
+
+    SAME(titled.episode, std::optional<int>{3});
+    SAME(titled.episode_title, std::string{"Wokulski"});
+
+    const Named seasoned = episode("/F/Lalka (1978)/Season 02/Lalka odc. 3.avi");
+
+    SAME(seasoned.title, std::string{"Lalka"});
+    SAME(seasoned.year, std::optional<int>{1978});
+    SAME(seasoned.season, std::optional<int>{2});
+    SAME(seasoned.episode, std::optional<int>{3});
+    SAME(twa::placed(seasoned, Server::plex, "avi"), std::string{"Lalka (1978)/Season 02/Lalka S02E03.avi"});
+
+    for (const char* one : {"/F/x/Lalka - odc.avi", "/F/x/Lalka - odc(1).avi", "/F/x/Lalka - odc (12).avi", "/F/x/Lalka odcinek.avi"}) {
+        const Named made = episode(one);
+
+        SAME(made.title, std::string{"Lalka"});
+        OUGHT(made.episodic);
+        OUGHT(!made.episode.has_value());
+        OUGHT(made.serial() && !made.numbered());
+        SAME(twa::placed(made, Server::kodi, "avi"), std::string{});
+    }
+
+    for (const char* one : {"/F/x/Odcinek z Lalki.avi", "/F/x/Lalka - 05.avi", "/F/x/Heat.1995.mkv", "/F/x/Se7en (1995).mkv"}) {
+        OUGHT(!episode(one).serial());
+        OUGHT(!twa::placed(episode(one), Server::kodi, "mkv").empty());
+    }
+}
+
 // A recording of a service goes without what the service adds to its name: the tail with the
 // phrase of the table, from the last " - " before it, and the date of the recording at the end,
 // with or without its time; the name says what went. A name without either stays as it was, its

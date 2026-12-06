@@ -200,7 +200,8 @@ void FoundingCard::library(Library given) {
 }
 
 // Up to three films or episodes counted, each as it lies now and where the layout of the server
-// chosen puts it, those that would move first; for music none, as its names come from tags.
+// chosen puts it, those that would move first (an episode with nowhere to go left out); for music
+// none, as its names come from tags.
 std::vector<std::pair<std::string, std::string>> FoundingCard::examples() const {
     std::vector<std::pair<std::string, std::string>> moving;
     std::vector<std::pair<std::string, std::string>> staying;
@@ -212,6 +213,8 @@ std::vector<std::pair<std::string, std::string>> FoundingCard::examples() const 
     for (const tal::Path& one : census_.samples) {
         const std::string now = under(root_, one);
         const std::string after = placed(named(one, year), library_.server, one.extension());
+
+        if (after.empty()) continue;
 
         (now == after ? staying : moving).emplace_back(now, after);
     }

@@ -92,6 +92,11 @@ struct Named {
     std::optional<int> part;
     std::string tail;
     bool dated = false;
+    bool episodic = false;
+
+    [[nodiscard]] bool serial() const { return season.has_value() || episode.has_value() || episodic; }
+
+    [[nodiscard]] bool numbered() const { return season.has_value() && episode.has_value(); }
 
     friend bool operator==(const Named&, const Named&) = default;
 };

@@ -204,7 +204,12 @@ libraries (F8, Library, Sieve) says of it: what goes in by its ending, junk (not
 checksums, archives, the release's own .nfo, a picture not named as artwork, an ending unknown) and
 programs, blocked by what they hold whatever their ending. Copied, junk and programs stay where they
 were; moved, those of an item going in go into the library's trash. Items not going in stay put.
-"Adds" says what the item is furnished with: the poster and background from TMDB and movie.nfo or
+Two items that would come to one name stand to be decided, and neither overwrites the other. An
+episode whose name does not say both its season and its number ("odc. 5", "E05", several files
+"Title - 05", or "odc" alone) stands to be decided: the series chosen in the search
+opens the window that gives all such files of the batch their episodes, paired in the order of
+their names (← → change an episode, Ctrl+← → move the rest, Space leaves a file out, Alt+← →
+turn the season, Enter assigns). "Adds" says what the item is furnished with: the poster and background from TMDB and movie.nfo or
 tvshow.nfo for a film and a series, the cover from the Cover Art Archive and album.nfo and
 artist.nfo from MusicBrainz for an album (the switches in Options → Library →
 Furnishing). An item's own cover comes first, and its own description is only completed. A

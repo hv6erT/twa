@@ -174,6 +174,10 @@ public:
 
     [[nodiscard]] std::vector<std::size_t> offered(std::size_t item) const;
 
+    [[nodiscard]] std::vector<std::size_t> unnumbered(std::size_t item) const;
+
+    [[nodiscard]] std::optional<std::size_t> twin(std::size_t item) const;
+
     void toggle(std::size_t item);
 
     void settle(std::size_t item, Settling how);
@@ -244,10 +248,13 @@ private:
 
     [[nodiscard]] bool current(std::size_t item, std::uint64_t turn) const;
 
+    void untwinned();
+
     void changed();
 
     tal::Port<tal::fs::Files> files_;
     tal::Path root_;
+    std::map<std::string, std::vector<std::size_t>> targets_;
     Library library_;
     Operation::Kind kind_;
     tal::Path from_;

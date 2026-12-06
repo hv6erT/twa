@@ -439,11 +439,45 @@ bool sound(std::string_view name) { return ends_in(name, sound_endings); }
 // otherwise.
 Holding guessed(const Census& census) { return census.sounds > census.videos ? Holding::music : Holding::films; }
 
+namespace {
+
+// `text` without the spaces, dots, underscores and dashes at its end.
+std::string unended(std::string text) {
+    while (!text.empty() && std::string_view{" ._-"}.find(text.back()) != std::string_view::npos) text.pop_back();
+
+    return text;
+}
+
+// The series an episode named `before` (what stands before its number in the name) in `file`
+// belongs to, in the year `now`: the folder above "Season 01" or the file's own folder when its
+// name says a year, else what stands before the number; the season the folder says, when it is
+// such a folder.
+Named series_of(const tal::Path& file, const std::string& before, int now) {
+    tal::Path series = file.parent();
+    const std::optional<int> season = season_of(series.name());
+
+    if (season) series = series.parent();
+
+    Named made = titled(series.name(), now);
+    const Named own = titled(unended(before), now);
+
+    if (!made.year && !own.title.empty()) made = own;
+
+    made.season = season;
+
+    return made;
+}
+
+}
+
 // The film or the episode `file` is by its name in the year `now`: the title and the year from the
 // name of the file, or from its folder where the file's own name has no year; an episode ("S01E05",
 // "1x05") with the title after " - " as the episode's, the series from the folder above "Season 01"
-// or from its own folder. A part at the end after a dash, a dot or an underscore ("- part1",
-// ".cd2") is kept apart; what a service adds to the name of its recording goes first (`untailed`).
+// or from its own folder. An episode without its season ("odc. 5", "odcinek 5", "E05", "Ep 5")
+// takes the season of its folder when that is "Season 01", else none; "odc" or "odcinek" without a
+// number (perhaps with a copy's "(1)" after it) is an episode whose number the name does not say
+// (`episodic`). A part at the end after a dash, a dot or an underscore ("- part1", ".cd2") is kept
+// apart; what a service adds to the name of its recording goes first (`untailed`).
 Named named(const tal::Path& file, int now) {
     Named cut;
     std::string stem = untailed(std::string{file.stem()}, cut);
@@ -473,6 +507,34 @@ Named named(const tal::Path& file, int now) {
         made.season = number_of(found.str(lettered ? 1 : 3));
         made.episode = number_of(found.str(lettered ? 2 : 4));
         made.episode_title = dash == std::string::npos ? std::string{} : trimmed(std::string_view{after}.substr(dash + 3));
+        made.part = part;
+        made.tail = cut.tail;
+        made.dated = cut.dated;
+
+        return made;
+    }
+
+    static const std::regex counted{R"((?:^|[\s._-])(?:odc(?:inek)?\.?\s*|ep\.?\s*|e)(\d{1,3})(?=$|[\s._)\]-]))", std::regex::icase};
+    static const std::regex unnumbered{R"((?:^|[\s._-])odc(?:inek)?\.?(?:\s*\(\d{1,3}\))?\s*$)", std::regex::icase};
+
+    if (std::regex_search(stem, found, counted)) {
+        const std::string after = found.suffix().str();
+        const std::size_t dash = after.find(" - ");
+        Named made = series_of(file, found.prefix().str(), now);
+
+        made.episode = number_of(found.str(1));
+        made.episode_title = dash == std::string::npos ? std::string{} : trimmed(std::string_view{after}.substr(dash + 3));
+        made.part = part;
+        made.tail = cut.tail;
+        made.dated = cut.dated;
+
+        return made;
+    }
+
+    if (std::regex_search(stem, found, unnumbered)) {
+        Named made = series_of(file, found.prefix().str(), now);
+
+        made.episodic = true;
         made.part = part;
         made.tail = cut.tail;
         made.dated = cut.dated;
@@ -525,7 +587,8 @@ std::string file_safe(std::string_view text) {
 }
 
 // Where the film or episode `name` goes under the root of a library for `server`, with the ending
-// `extension`: "Title (Year)/Title (Year).mkv" for a film on every server; an episode in its series
+// `extension`: nowhere (empty) for an episode whose name does not say both its season and its
+// number; "Title (Year)/Title (Year).mkv" for a film on every server; an episode in its series
 // folder (the years it ran on Jellyfin, the year it began elsewhere), its season folder ("Season
 // 01", season 0 "Specials" on Kodi and "Season 00" elsewhere), as "Title S01E05 - Episode.mkv"; a
 // part after the name as " - part1", which every server stacks. The titles are made safe for
@@ -537,6 +600,8 @@ std::string placed(const Named& given, Server server, std::string_view extension
     name.episode_title = file_safe(name.episode_title);
 
     const std::string ending = (name.part ? " - part" + std::to_string(*name.part) : std::string{}) + (extension.empty() ? std::string{} : "." + std::string{extension});
+
+    if (name.serial() && !name.numbered()) return {};
 
     if (!name.season || !name.episode) {
         const std::string titled = name.title + (name.year ? " (" + std::to_string(*name.year) + ")" : std::string{});

@@ -1374,6 +1374,14 @@
     "answer_replace_series": "Replace the repeated ones"
   },
   "intake": {
+    "series_chip": "series",
+    "unnumbered_chip": "episode unknown",
+    "twin_chip": "same place",
+    "unnumbered_said": {
+      "one": "a series without the episode's number in the name · Enter searches for the series, and once it is chosen you give the episode of {} file",
+      "other": "a series without the episode's number in the name · Enter searches for the series, and once it is chosen you give the episodes of {} such files"
+    },
+    "twin_said": "the same place as “{}” of this batch: neither overwrites the other · Enter searches, or give the episodes again",
     "title": "Into the library {}",
     "sieve": "the sieve of the Options card (F9 → Library → Sieve)",
     "from_moving": "from {} · moves",
@@ -1652,7 +1660,36 @@
     "program-title": "Choose a program",
     "program-hint": "↑↓ move · → opens · ← closes · Enter chooses a file"
   },
+  "episodes": {
+    "title": "Episodes: {} · {}",
+    "intro": "The files of this batch that do not say their episodes, paired in the order of their names. Check the pairs and assign them.",
+    "file": "File",
+    "length": "Length",
+    "episode": "Episode",
+    "minutes": "{} min",
+    "go": "Assign {}",
+    "season": "Season ‹ {} ›",
+    "counted": {
+      "one": "{} episode",
+      "other": "{} episodes"
+    },
+    "none_present": "in the library: none",
+    "present": "in the library: {}",
+    "nothing": "no file has an episode",
+    "summary": {
+      "one": "{} file → {}",
+      "other": "{} files → {}"
+    },
+    "once": "no episode twice",
+    "twice": "{} twice",
+    "rest": "episodes of the season without a file: {}",
+    "keys": "↑↓ file · ← → episode · Ctrl+← → moves from this file on · Space leaves out · Alt+← → season · Enter assigns · Esc closes"
+  },
   "search": {
+    "unnumbered": {
+      "one": "{} file of this batch titled “{}” does not say its episode's number: “Choose” on the series lets you give it one.",
+      "other": "{} files of this batch titled “{}” do not say their episodes' numbers: “Choose” on the series gives them."
+    },
     "title": "Search: {}",
     "title-field": "Title",
     "year-field": "Year",

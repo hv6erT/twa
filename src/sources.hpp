@@ -50,6 +50,7 @@ struct Telecast {
     int season = 0;
     int number = 0;
     std::string title{};
+    std::optional<std::chrono::minutes> runtime{};
 
     friend bool operator==(const Telecast&, const Telecast&) = default;
 };

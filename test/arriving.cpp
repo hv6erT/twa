@@ -357,6 +357,69 @@ TRIAL("Arriving: a film of the same title and another year is no clash") {
     OUGHT(tal::wait(desk.loop, twa::clash_of(files, Path{"/Filmy"}, coming, known, false, 2026)).has_value());
 }
 
+// Two items of one coming in that would go to one place stand to be decided, not chosen even by
+// Space, each saying which item it meets; neither overwrites the other. Films whose titles end in
+// a number after " - ", two or more of one title, are episodes of those numbers, to be decided; a
+// single one stays a film. An episode whose name says no number is of a series, to be decided.
+TRIAL("Arriving: two items of one place, numbered runs, episodes without numbers") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    furnished(desk);
+    desk.folder("/Oczekujące/x");
+    desk.folder("/Oczekujące/y");
+    desk.file("/Oczekujące/x/Rejs (1970).mkv", "one");
+    desk.file("/Oczekujące/y/Rejs (1970).mkv", "two");
+
+    for (const char* one : {"Lalka - 05.avi", "Lalka - 06.avi", "Rambo - 2.avi", "Kariera Nikodema Dyzmy odc.avi"}) desk.file(std::string{"/Oczekujące/"} + one, one);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.pasted({"x", "y", "Lalka - 05.avi", "Lalka - 06.avi", "Rambo - 2.avi", "Kariera Nikodema Dyzmy odc.avi"}, false);
+
+    twa::IntakeForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    const std::shared_ptr<twa::Intake> intake = window->intake();
+
+    SAME(shown.item("x").known.target, std::string{"Rejs (1970)/Rejs (1970).mkv"});
+    SAME(intake->twin(shown.index("x")), std::optional<std::size_t>{shown.index("y")});
+    SAME(intake->twin(shown.index("y")), std::optional<std::size_t>{shown.index("x")});
+    SAME(intake->bound(shown.index("x")), Bound::deciding);
+    OUGHT(!shown.item("x").chosen && !shown.item("y").chosen);
+
+    intake->toggle(shown.index("x"));
+
+    OUGHT(!shown.item("x").chosen);
+
+    window->point(shown.index("y"));
+    scene.wait(0ms);
+
+    OUGHT(scene.where(twa::said::intake::twin_chip()).has_value());
+
+    const twa::Named fifth = shown.item("Lalka - 05.avi").found.name;
+
+    SAME(fifth.title, std::string{"Lalka"});
+    SAME(fifth.episode, std::optional<int>{5});
+    SAME(shown.item("Lalka - 06.avi").found.name.episode, std::optional<int>{6});
+    SAME(intake->bound(shown.index("Lalka - 06.avi")), Bound::deciding);
+    SAME(intake->unnumbered(shown.index("Lalka - 05.avi")).size(), std::size_t{2});
+    SAME(shown.item("Rambo - 2.avi").found.name.title, std::string{"Rambo - 2"});
+    OUGHT(!shown.item("Rambo - 2.avi").found.name.serial());
+    OUGHT(shown.item("Kariera Nikodema Dyzmy odc.avi").found.name.episodic);
+    SAME(intake->bound(shown.index("Kariera Nikodema Dyzmy odc.avi")), Bound::deciding);
+    SAME(intake->unnumbered(shown.index("Kariera Nikodema Dyzmy odc.avi")), std::vector<std::size_t>{shown.index("Kariera Nikodema Dyzmy odc.avi")});
+
+    window->point(shown.index("Kariera Nikodema Dyzmy odc.avi"));
+    scene.wait(0ms);
+
+    OUGHT(scene.where(twa::said::intake::unnumbered_chip()).has_value());
+    OUGHT(scene.where(twa::said::intake::series_chip()).has_value());
+}
+
 // W8c. Films cut and pasted into the library: the window of their coming in instead of a move.
 // The certain ones are in "Coming in", with their targets, chosen; the subtitles of a film's name
 // go with it unasked, with no item of their own, a name too long cut in its middle; the one without

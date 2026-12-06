@@ -401,6 +401,21 @@ Recognized SearchForm::chosen(std::size_t candidate, const Telecast* episode) co
     return settled(std::move(base), chosen_of(found_, candidate), server_);
 }
 
+// Says over the foot that `many` files of the batch of this title (the one searched for among
+// them) do not say their episodes' numbers, so that choosing the series gives them their episodes;
+// nothing for none.
+void SearchForm::unnumbered(std::size_t many) {
+    if (many == 0) return;
+
+    if (unnumbered_ == nullptr) {
+        unnumbered_ = &body().children().add<tal::Label>();
+        unnumbered_->add_class("offer");
+        unnumbered_->elide = tal::Elide::end;
+    }
+
+    unnumbered_->text = said::search::unnumbered(many, std::to_string(many), known_.name.title);
+}
+
 // The typing changed: the sources are asked once it rests (`paused`).
 void SearchForm::typed() {
     typed_ = true;

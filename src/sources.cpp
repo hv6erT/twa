@@ -79,6 +79,15 @@ std::optional<std::int64_t> number_at(const Value& one, std::string_view name) {
     return std::nullopt;
 }
 
+// The length in minutes at `name` in `one`: none without one, or past a day (no telecast is).
+std::optional<std::chrono::minutes> minutes_at(const Value& one, std::string_view name) {
+    const std::optional<std::int64_t> said = number_at(one, name);
+
+    if (!said || *said <= 0 || *said >= 1440) return std::nullopt;
+
+    return std::chrono::minutes{*said};
+}
+
 // The array at `name` in `one`, or none.
 const Value* array_at(const Value& one, std::string_view name) {
     const Value* found = one.kind() == Kind::object ? one.find(name) : nullptr;
@@ -496,8 +505,9 @@ tal::Task<std::vector<Details>> TmdbSource::described(Form form, Identity known)
 }
 
 // The episodes of the series known by `known`, as TMDB gives them season by season (the specials
-// as season 0); a season TMDB does not give stands as one telecast numbered 0, a season whose
-// episodes are unknown, so that the seasons that came are kept. Refused without a key.
+// as season 0), with their lengths where it has them; a season TMDB does not give stands as one
+// telecast numbered 0, a season whose episodes are unknown, so that the seasons that came are
+// kept. Refused without a key.
 tal::Task<std::vector<Telecast>> TmdbSource::telecasts(Identity known) {
     std::optional<std::string> key = co_await secrets_->read(std::string{tmdb_secret});
 
@@ -522,7 +532,7 @@ tal::Task<std::vector<Telecast>> TmdbSource::telecasts(Identity known) {
         try {
             got = co_await answered(*web_, pace_, request(*key, "/tv/" + id + "/season/" + std::to_string(season)));
         } catch (const tal::Trouble&) {
-            made.push_back(Telecast{static_cast<int>(season), 0, {}});
+            made.push_back(Telecast{static_cast<int>(season), 0, {}, std::nullopt});
 
             continue;
         }
@@ -530,7 +540,7 @@ tal::Task<std::vector<Telecast>> TmdbSource::telecasts(Identity known) {
         if (const Value* episodes = array_at(got, "episodes"))
             for (std::size_t at = 0; at < episodes->size(); ++at)
                 if (const std::optional<std::int64_t> number = number_at(episodes->at(at), "episode_number"))
-                    made.push_back(Telecast{static_cast<int>(season), static_cast<int>(*number), text_at(episodes->at(at), "name")});
+                    made.push_back(Telecast{static_cast<int>(season), static_cast<int>(*number), text_at(episodes->at(at), "name"), minutes_at(episodes->at(at), "runtime")});
     }
 
     co_return made;
@@ -812,7 +822,7 @@ tal::Task<std::vector<Candidate>> TvmazeSource::sought(Query asked) {
 }
 
 // The episodes of the series TVmaze knows by `known`: its own number, or one of IMDb looked up;
-// the specials as season 0 numbered in their order.
+// the specials as season 0 numbered in their order; with their lengths where it has them.
 tal::Task<std::vector<Telecast>> TvmazeSource::telecasts(Identity known) {
     std::string id;
 
@@ -840,8 +850,8 @@ tal::Task<std::vector<Telecast>> TvmazeSource::telecasts(Identity known) {
 
             if (!season) continue;
 
-            if (extra) made.push_back(Telecast{0, ++special, text_at(one, "name")});
-            else made.push_back(Telecast{static_cast<int>(*season), static_cast<int>(*number), text_at(one, "name")});
+            if (extra) made.push_back(Telecast{0, ++special, text_at(one, "name"), minutes_at(one, "runtime")});
+            else made.push_back(Telecast{static_cast<int>(*season), static_cast<int>(*number), text_at(one, "name"), minutes_at(one, "runtime")});
         }
 
     co_return made;

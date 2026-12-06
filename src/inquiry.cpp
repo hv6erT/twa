@@ -622,7 +622,11 @@ tal::Task<std::vector<Telecast>> Inquiry::telecasts(std::vector<Identity> known)
 
                 if (season == nullptr || episode == nullptr || season->kind() != Kind::integer || episode->kind() != Kind::integer) continue;
 
-                made.push_back(Telecast{static_cast<int>(season->integer()), static_cast<int>(episode->integer()), text_at(each, "title")});
+                const Value* runtime = each.find("runtime");
+                const bool timed = runtime != nullptr && runtime->kind() == Kind::integer && runtime->integer() > 0 && runtime->integer() < 1440;
+
+                made.push_back(Telecast{static_cast<int>(season->integer()), static_cast<int>(episode->integer()), text_at(each, "title"),
+                                        timed ? std::optional<std::chrono::minutes>{runtime->integer()} : std::nullopt});
             }
 
             co_return made;
@@ -851,6 +855,9 @@ tal::Task<std::optional<Value>> Inquiry::valued(std::size_t source, std::string 
             each.put("season", one.season);
             each.put("number", one.number);
             each.put("title", one.title);
+
+            if (one.runtime) each.put("runtime", static_cast<std::int64_t>(one.runtime->count()));
+
             made.push(std::move(each));
         }
     } else {

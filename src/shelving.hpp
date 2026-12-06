@@ -57,7 +57,7 @@ struct Recognized {
 
     [[nodiscard]] Clues clues() const;
 
-    [[nodiscard]] Form form() const { return episodes > 0 || name.season ? Form::series : Form::film; }
+    [[nodiscard]] Form form() const { return episodes > 0 || name.serial() ? Form::series : Form::film; }
 
     friend bool operator==(const Recognized&, const Recognized&) = default;
 };
@@ -88,6 +88,8 @@ class Seen;
 [[nodiscard]] std::string clock_of(std::chrono::seconds length);
 
 [[nodiscard]] Recognized settled(Recognized one, Consulted said, Server server);
+
+[[nodiscard]] Recognized episode_named(const Recognized& series, Recognized file, const Telecast& episode, Server server);
 
 [[nodiscard]] tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal::Path folder, int now);
 
@@ -161,6 +163,8 @@ private:
     [[nodiscard]] tal::Task<void> finished(std::uint64_t generation);
 
     void found(const std::string& name, Recognized made);
+
+    void numbered_runs();
 
     [[nodiscard]] tal::Task<Recognized> examined(tal::fs::Entry one);
 

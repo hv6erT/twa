@@ -1414,6 +1414,15 @@
     "answer_replace_series": "Zastąp powtórzone"
   },
   "intake": {
+    "series_chip": "serial",
+    "unnumbered_chip": "odcinek nieznany",
+    "twin_chip": "ten sam cel",
+    "unnumbered_said": {
+      "one": "serial bez numeru odcinka w nazwie · Enter szuka serialu, a po jego wyborze przypiszesz odcinek {} plikowi",
+      "few": "serial bez numeru odcinka w nazwie · Enter szuka serialu, a po jego wyborze przypiszesz odcinki {} takim plikom",
+      "many": "serial bez numeru odcinka w nazwie · Enter szuka serialu, a po jego wyborze przypiszesz odcinki {} takim plikom"
+    },
+    "twin_said": "ten sam cel co „{}” z tej partii: żadna z nich nie nadpisze drugiej · Enter szuka albo przypisz odcinki znowu",
     "title": "Wrzucanie do biblioteki {}",
     "sieve": "sito z karty Opcji (F9 → Biblioteka → Sito)",
     "from_moving": "z {} · przenosi",
@@ -1693,7 +1702,39 @@
     "program-title": "Wybierz program",
     "program-hint": "↑↓ wybór · → rozwija · ← zwija · Enter wybiera plik"
   },
+  "episodes": {
+    "title": "Odcinki: {} · {}",
+    "intro": "Pliki tej partii bez numeru odcinka, sparowane w kolejności nazw. Sprawdź pary i przypisz.",
+    "file": "Plik",
+    "length": "Długość",
+    "episode": "Odcinek",
+    "minutes": "{} min",
+    "go": "Przypisz {}",
+    "season": "Sezon ‹ {} ›",
+    "counted": {
+      "one": "{} odcinek",
+      "few": "{} odcinki",
+      "many": "{} odcinków"
+    },
+    "none_present": "w bibliotece: żadnego",
+    "present": "w bibliotece: {}",
+    "nothing": "żaden plik nie ma odcinka",
+    "summary": {
+      "one": "{} plik → {}",
+      "few": "{} pliki → {}",
+      "many": "{} plików → {}"
+    },
+    "once": "żaden odcinek dwa razy",
+    "twice": "{} dwa razy",
+    "rest": "pozostałe odcinki sezonu bez pliku: {}",
+    "keys": "↑↓ plik · ← → odcinek · Ctrl+← → przesuwa od tego pliku · Spacja wyłącza · Alt+← → sezon · Enter przypisuje · Esc zamyka"
+  },
   "search": {
+    "unnumbered": {
+      "one": "{} plik tej partii o tytule „{}” nie ma numeru odcinka: „Wybierz” na serialu da mu odcinek do wyboru.",
+      "few": "{} pliki tej partii o tytule „{}” nie mają numeru odcinka: „Wybierz” na serialu je przypisze.",
+      "many": "{} plików tej partii o tytule „{}” nie ma numeru odcinka: „Wybierz” na serialu je przypisze."
+    },
     "title": "Szukaj: {}",
     "title-field": "Tytuł",
     "year-field": "Rok",

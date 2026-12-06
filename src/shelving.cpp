@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <map>
+#include <regex>
 #include <set>
 #include <utility>
 
@@ -142,8 +143,9 @@ std::pair<std::string, std::size_t> commonest(const std::vector<std::string>& va
 }
 
 // The film or the episode `name` that lies at `now` under the root, where the layout of `server`
-// puts it: in place, to be moved, or to be decided where its name says no year; unknown where it
-// is a snapshot of a camera or says no title.
+// puts it: in place, to be moved, or to be decided where its name says no year, or of an episode
+// not its season and its number (with nowhere to go); unknown where it is a snapshot of a camera
+// or says no title.
 Recognized standing_of(Named name, std::string now, const tal::Path& file, Server server) {
     Recognized made;
 
@@ -156,7 +158,7 @@ Recognized standing_of(Named name, std::string now, const tal::Path& file, Serve
     }
 
     made.target = placed(name, server, file.extension());
-    made.standing = made.now == made.target ? Standing::placed : name.year ? Standing::moving : Standing::deciding;
+    made.standing = made.target.empty() ? Standing::deciding : made.now == made.target ? Standing::placed : name.year ? Standing::moving : Standing::deciding;
     made.name = std::move(name);
     made.edition = edition_marked(file.stem());
 
@@ -319,7 +321,8 @@ Clues Recognized::clues() const {
 // certain, named by it where the layout of `server` puts it. The title stays the one the disk has
 // when it is one of the source's (or one without its subtitle), spelled as the source spells it
 // (`spelled`); else it is the source's. The year stays when it is one of the source's years, else
-// it is the first (the premiere). Its length is the source's when the disk knows none.
+// it is the first (the premiere). Its length is the source's when the disk knows none. An episode
+// whose season or number is not known goes nowhere: it stays to be decided.
 Recognized settled(Recognized one, Consulted said, Server server) {
     one.consulted = std::move(said);
 
@@ -338,12 +341,36 @@ Recognized settled(Recognized one, Consulted said, Server server) {
     if (name.title.empty()) return one;
 
     one.target = placed(name, server, extension_in(one.now));
-    one.standing = one.now == one.target ? Standing::placed : Standing::moving;
+    one.standing = one.target.empty() ? Standing::deciding : one.now == one.target ? Standing::placed : Standing::moving;
     one.name = std::move(name);
 
     if (one.length.empty() && best->runtime) one.length = clock_of(*best->runtime);
 
     return one;
+}
+
+// The file `file` as the episode `episode` of the series `series` chose (`settled`): named by the
+// series (its title, its years), what the sources said of it and the numbers they know it by, and
+// the episode's season, number and title, where the layout of `server` puts it; what the file is
+// (its length, its picture) stays its own.
+Recognized episode_named(const Recognized& series, Recognized file, const Telecast& episode, Server server) {
+    Named name = file.name;
+
+    name.title = series.name.title;
+    name.year = series.name.year;
+    name.last_year = series.name.last_year;
+    name.season = episode.season;
+    name.episode = episode.number;
+    name.episode_title = episode.title;
+    name.episodic = false;
+
+    file.consulted = series.consulted;
+    file.known = series.known;
+    file.target = placed(name, server, extension_in(file.now));
+    file.standing = file.target.empty() ? Standing::deciding : file.now == file.target ? Standing::placed : Standing::moving;
+    file.name = std::move(name);
+
+    return file;
 }
 
 // The tracks in the folder `folder` of `files` and in the folders of its discs ("Disc 2", "CD2"),
@@ -796,11 +823,12 @@ tal::Task<void> Recognition::reading(std::shared_ptr<Batch> batch, std::uint64_t
     co_await finished(generation);
 }
 
-// Ends the recognition from the disk: told, what was seen written to the library, then the sources
-// asked of what the disk does not settle. Nothing once another start or a stop came
-// (`generation`).
+// Ends the recognition from the disk: runs of numbered names taken as episodes (`numbered_runs`),
+// told, what was seen written to the library, then the sources asked of what the disk does not
+// settle. Nothing once another start or a stop came (`generation`).
 tal::Task<void> Recognition::finished(std::uint64_t generation) {
     running_ = false;
+    numbered_runs();
     rang();
 
     if (seen_ != nullptr) {
@@ -815,6 +843,50 @@ tal::Task<void> Recognition::finished(std::uint64_t generation) {
     if (generation != generation_) co_return;
 
     if (inquiry_ != nullptr) co_await consulting(generation, false);
+}
+
+// The entries named as films whose titles end in a number after a separator (" - 05", ".05",
+// "_05", or " 05" with a leading zero), two or more of one title with different numbers: each is
+// the episode of its number, its season unknown, with nowhere to go yet, to be decided. A title
+// with such a number alone stays a film ("Rambo - 2"), and so does "Rambo 2" with others.
+void Recognition::numbered_runs() {
+    static const std::regex ending{R"(^(.*?)(?:\s*-\s*|[._]|\s+(?=0))(\d{1,3})$)"};
+    std::map<std::string, std::vector<std::pair<Recognized*, int>>> runs;
+
+    for (auto& [name, one] : results_) {
+        std::smatch found;
+
+        if (one.standing == Standing::waiting || one.standing == Standing::unknown || one.episodes > 0 || one.name.serial()) continue;
+
+        if (!std::regex_match(one.name.title, found, ending)) continue;
+
+        const std::string base = found.str(1);
+
+        if (base.empty()) continue;
+
+        runs[tal::text::folded(base)].emplace_back(&one, std::stoi(found.str(2)));
+    }
+
+    for (auto& [title, run] : runs) {
+        std::vector<int> numbers;
+
+        for (const auto& [one, number] : run) numbers.push_back(number);
+
+        std::sort(numbers.begin(), numbers.end());
+
+        if (std::unique(numbers.begin(), numbers.end()) - numbers.begin() < 2) continue;
+
+        for (auto& [one, number] : run) {
+            std::smatch found;
+            const std::string title_was = one->name.title;
+
+            (void)std::regex_match(title_was, found, ending);
+            one->name.title = found.str(1);
+            one->name.episode = number;
+            one->target.clear();
+            one->standing = Standing::deciding;
+        }
+    }
 }
 
 // Puts `made` as what is recognized of the entry `name`, when it is still one of the folder.

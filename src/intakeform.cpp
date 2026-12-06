@@ -15,6 +15,7 @@
 #include "forms.hpp"
 #include "mediasaid.hpp"
 #include "options.hpp"
+#include "episodesform.hpp"
 #include "said.hpp"
 #include "tidying.hpp"
 #include "web.hpp"
@@ -27,6 +28,22 @@ namespace twa {
 std::string titled_of(const Named& name) { return name.title + (name.year ? " (" + std::to_string(*name.year) + ")" : std::string{}); }
 
 namespace {
+
+// The name of the item `one` in the list (over its detail, `detailed`): the title and the year it
+// is known by, an episode with its code ("S01E05"; over the detail its title too); an episode
+// without both its numbers, and what is kept out or has no title, by its own name, which tells it
+// from the others.
+std::string named_of(const Intake::Item& one, bool detailed) {
+    const Named& name = one.known.name;
+
+    if (one.kept != Kept::none || name.title.empty() || (name.serial() && !name.numbered())) return one.name;
+
+    if (!name.numbered()) return titled_of(name);
+
+    const std::string code = episode_code(*name.season, *name.episode);
+
+    return titled_of(name) + " · " + code + (detailed && !name.episode_title.empty() ? " · " + name.episode_title : std::string{});
+}
 
 // The names of `relative`, a path under a root parted by "/".
 std::vector<std::string> parts_of(const std::string& relative) {
@@ -147,9 +164,17 @@ std::vector<std::string> nested_folders(const Intake::Item& one) {
 // The chips of the item `one` of a library holding `holding`: under review first what it is out of
 // the rules by (`Flaw`, each saying what is wrong); of a film its picture (the tier and the codec),
 // HDR (standing out), its sound and subtitles by language, its length, and the source that named
-// it with its share; of an album its format and its tracks; of an item kept out, why.
-std::vector<SheetChip> chips_of(const Intake::Item& one, Holding holding) {
+// it with its share; of an album its format and its tracks; of an item kept out, why. Of an episode
+// first that it is one of a series, and that its number is unknown; of an item going where another
+// goes (`twinned`), that it does.
+std::vector<SheetChip> chips_of(const Intake::Item& one, Holding holding, bool twinned) {
     std::vector<SheetChip> made;
+
+    if (one.kept == Kept::none && one.known.form() == twa::Form::series && holding == Holding::films) made.push_back({said::intake::series_chip()});
+
+    if (one.kept == Kept::none && one.known.name.serial() && !one.known.name.numbered()) made.push_back({said::intake::unnumbered_chip(), false, true});
+
+    if (twinned) made.push_back({said::intake::twin_chip(), false, true});
 
     if (one.flaws.empty() && !one.known.misdescribed.empty()) made.push_back({said::review::misdescribed(), false, true});
 
@@ -242,8 +267,11 @@ std::vector<SheetChip> chips_of(const Intake::Item& one, Holding holding) {
 // The line under the chips of the item `one` (where it stands, `bound`) coming from `from` into the
 // library at `root` (holding `holding`): where it goes, what is there already, what it waits for,
 // or why it stays out and where. Under review (`reviewing`): where it lies, and where it moves to,
-// that it is in its place, the copy it is the second of, or that it goes into the trash.
-std::string standing_of(const Intake::Item& one, Bound bound, const tal::Path& root, Holding holding, const std::string& from, bool reviewing) {
+// that it is in its place, the copy it is the second of, or that it goes into the trash. An episode
+// without its number says how to give it one, to it and the `unnumbered` files like it; an item
+// going where the item named `twin` goes says so.
+std::string standing_of(const Intake::Item& one, Bound bound, const tal::Path& root, Holding holding, const std::string& from, bool reviewing, std::size_t unnumbered,
+                        const std::string& twin) {
     if (reviewing && one.kept != Kept::none) return said::review::junk_said(ground_said(one.vetted.ground));
 
     if (reviewing && one.kept == Kept::none && bound != Bound::deciding && one.found.standing != Standing::waiting) {
@@ -263,6 +291,10 @@ std::string standing_of(const Intake::Item& one, Bound bound, const tal::Path& r
     }
 
     if (one.found.standing == Standing::waiting) return said::incoming::recognizing();
+
+    if (!twin.empty()) return said::intake::twin_said(twin);
+
+    if (unnumbered > 0) return said::intake::unnumbered_said(unnumbered, std::to_string(unnumbered));
 
     if (bound == Bound::clash && one.clash) {
         const Clash& clash = *one.clash;
@@ -601,7 +633,7 @@ void IntakeForm::shown() {
             const Intake::Item& one = intake.items()[at];
             const std::string sign = bound_sign(one, group);
             const std::string sign_part = sign == "!" ? "clash" : sign == "→" ? "decide" : group == Bound::coming ? "ok" : group == Bound::clash ? "clash" : group == Bound::deciding ? "decide" : one.kept == Kept::blocked ? "bad" : "out";
-            const std::string named_as = one.kept == Kept::none && !one.known.name.title.empty() ? titled_of(one.known.name) : one.name;
+            const std::string named_as = named_of(one, false);
             const bool boxed = one.kept == Kept::none || (intake.reviewing() && !one.flaws.empty());
 
             made.push_back({tal::Entry{!boxed ? " " : one.chosen ? "■" : "□", {}, {}, tal::Elide::none, false},
@@ -762,13 +794,16 @@ void IntakeForm::detailed() {
 
     const Bound bound = intake.bound(*at);
 
-    heading_ = one->kept == Kept::none && !one->known.name.title.empty() ? titled_of(one->known.name) : one->name;
+    heading_ = named_of(*one, true);
 
     if (one->kept == Kept::none && intake.library().holding == Holding::music && one->known.albums == 0 && !one->known.name.title.empty() && !one->known.artist.empty() && one->known.artist != various_artists)
         heading_ = one->known.artist + " – " + heading_;
     title_->text = heading_;
-    chips_->set(chips_of(*one, intake.library().holding));
-    standing_->text = standing_of(*one, bound, intake.root(), intake.library().holding, from, intake.reviewing());
+    const std::optional<std::size_t> twin = intake.twin(*at);
+
+    chips_->set(chips_of(*one, intake.library().holding, twin.has_value()));
+    standing_->text = standing_of(*one, bound, intake.root(), intake.library().holding, from, intake.reviewing(), intake.unnumbered(*at).size(),
+                                  twin ? intake.items()[*twin].name : std::string{});
     pictured(*one);
     picture_->vacant = cover_of(*one, intake.library().holding);
 

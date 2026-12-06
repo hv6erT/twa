@@ -51,6 +51,8 @@ private:
 
     [[nodiscard]] tal::Task<void> searched_next(std::weak_ptr<Intake> intake, std::size_t item);
 
+    [[nodiscard]] tal::Task<void> episodes_asked(std::weak_ptr<Intake> intake, std::size_t item, Recognized series, bool next);
+
     [[nodiscard]] tal::Task<void> unfound_asked(tal::Path root);
 
     [[nodiscard]] tal::Task<void> unfounded(tal::Path root, std::vector<tal::fs::Entry> thrown, bool erasing);

@@ -217,7 +217,7 @@ Bound Intake::bound(std::size_t item) const {
 
         if (one.kept != Kept::none) return one.flaws.empty() ? Bound::fine : Bound::coming;
 
-        if (one.undecided) return Bound::deciding;
+        if (one.undecided || twin(item)) return Bound::deciding;
 
         if (one.flaws.empty()) return Bound::fine;
 
@@ -226,7 +226,7 @@ Bound Intake::bound(std::size_t item) const {
 
     if (one.kept != Kept::none) return Bound::out;
 
-    if (one.undecided || one.found.standing == Standing::waiting) return Bound::deciding;
+    if (one.undecided || one.found.standing == Standing::waiting || twin(item)) return Bound::deciding;
 
     return one.clash ? Bound::clash : Bound::coming;
 }
@@ -444,7 +444,7 @@ bool Intake::name(std::size_t item, const std::string& given, bool by_hand) {
 }
 
 // The item `item` named as the search of the sources chose (`made`): it goes where that puts it,
-// compared anew with what is there. Nothing for a choice that puts it nowhere.
+// compared anew with what is there, decided now by the person. Nothing for a choice that puts it nowhere.
 void Intake::identify(std::size_t item, Recognized made) {
     if (running_ || item >= items_.size() || items_[item].kept != Kept::none || (made.standing != Standing::moving && made.standing != Standing::placed)) return;
 
@@ -453,12 +453,76 @@ void Intake::identify(std::size_t item, Recognized made) {
     one.known = std::move(made);
     one.picked.reset();
     one.manual = false;
+    one.undecided = false;
     one.chosen = one.known.standing == Standing::moving;
     one.touched = true;
     one.toggled = false;
     one.clash.reset();
     examine(item);
     changed();
+}
+
+// The items of this coming in that are episodes of the series the item `item` is one of without
+// both their season and their number in their names: not kept out, of the same title as the disk
+// gave it (case aside), not named since, in the order people sort their names; `item` among them
+// when it is one. None for an item that is not such an episode.
+std::vector<std::size_t> Intake::unnumbered(std::size_t item) const {
+    std::vector<std::size_t> made;
+
+    if (item >= items_.size()) return made;
+
+    const auto open = [](const Item& one) { return one.kept == Kept::none && one.found.name.serial() && !one.found.name.numbered() && !one.known.name.numbered(); };
+
+    if (!open(items_[item])) return made;
+
+    const std::string title = tal::text::folded(items_[item].found.name.title);
+
+    for (std::size_t at = 0; at < items_.size(); ++at)
+        if (open(items_[at]) && tal::text::folded(items_[at].found.name.title) == title) made.push_back(at);
+
+    const tal::text::Collation collation;
+
+    std::stable_sort(made.begin(), made.end(), [this, &collation](std::size_t one, std::size_t other) {
+        return collation.compare(items_[one].entry.where.stem(), items_[other].entry.where.stem()) == std::strong_ordering::less;
+    });
+
+    return made;
+}
+
+namespace {
+
+// Whether `one` goes somewhere in the library: an item not kept out, moving to its target.
+bool going(const Intake::Item& one) { return one.kept == Kept::none && one.known.standing == Standing::moving && !one.known.target.empty(); }
+
+}
+
+// The first other item of this coming in that would go where the item `item` goes (case aside),
+// or none: neither goes in while the other is there. None for an item kept out or going nowhere.
+// As the items stood when last told (`untwinned`).
+std::optional<std::size_t> Intake::twin(std::size_t item) const {
+    if (item >= items_.size() || !going(items_[item])) return std::nullopt;
+
+    const auto found = targets_.find(tal::text::folded(items_[item].known.target));
+
+    if (found == targets_.end() || std::find(found->second.begin(), found->second.end(), item) == found->second.end()) return std::nullopt;
+
+    for (const std::size_t other : found->second)
+        if (other != item) return other;
+
+    return std::nullopt;
+}
+
+// Gathers the items by where they go (`twin`); those going where another goes are not chosen,
+// whoever chose them.
+void Intake::untwinned() {
+    targets_.clear();
+
+    for (std::size_t at = 0; at < items_.size(); ++at)
+        if (going(items_[at])) targets_[tal::text::folded(items_[at].known.target)].push_back(at);
+
+    for (const auto& [target, all] : targets_)
+        if (all.size() > 1)
+            for (const std::size_t one : all) items_[one].chosen = false;
 }
 
 // The albums offered the item `item` of music, the most certain first, at most nine, each picked
@@ -1664,6 +1728,8 @@ tal::Task<void> Intake::shelved(std::vector<Arrival> arrivals, std::size_t many)
 
 // Tells `IntakeChanged`.
 void Intake::changed() {
+    untwinned();
+
     IntakeChanged made;
 
     bell_.ring(made);
