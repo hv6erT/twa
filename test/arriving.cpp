@@ -1836,3 +1836,50 @@ TRIAL("Arriving: a description of another film left behind, the source's in its 
 
     OUGHT(trashed);
 }
+
+// A whole series coming in, a folder of five seasons of two episodes each, stands in the window as
+// the series it is: named by its title and year without the code of its first episode, its chips
+// saying it is a series of ten episodes and giving no length, going into the folder of the series,
+// its files each into its season. Carried in, every episode is in its season.
+TRIAL("Arriving: a series of five seasons comes in as one series") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    furnished(desk);
+
+    for (int season = 1; season <= 5; ++season)
+        for (int episode = 1; episode <= 2; ++episode) {
+            const std::string number = "0" + std::to_string(season);
+
+            desk.folder("/Oczekujące/Dark (2017)/Season " + number);
+            desk.file("/Oczekujące/Dark (2017)/Season " + number + "/Dark S" + number + "E0" + std::to_string(episode) + ".mkv", std::string(static_cast<std::size_t>(100 + season * 10 + episode), 'x'));
+        }
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.pasted({"Dark (2017)"}, true);
+
+    twa::IntakeForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    SAME(window->heading(), std::string{"Dark (2017)"});
+    OUGHT(!scene.where("Dark (2017) · S01E01").has_value());
+    OUGHT(scene.where(twa::said::intake::series_chip()).has_value());
+    OUGHT(scene.where(twa::said::shelf::episodes(10, "10")).has_value());
+    SAME(window->standing(), twa::said::intake::going_to("/Filmy/Dark (2017)"));
+    OUGHT(std::find(window->detail().begin(), window->detail().end(), "✔ Dark S04E02.mkv  → Season 04/Dark S04E02.mkv") != window->detail().end());
+    OUGHT(std::find(window->detail().begin(), window->detail().end(), twa::said::intake::more_files("2")) != window->detail().end());
+
+    scene.click(*scene.where(twa::said::intake::go("1")));
+    shown.settled();
+
+    for (int season = 1; season <= 5; ++season)
+        for (int episode = 1; episode <= 2; ++episode) {
+            const std::string number = "0" + std::to_string(season);
+
+            OUGHT(on_disk(desk, "/Filmy/Dark (2017)/Season " + number + "/Dark S" + number + "E0" + std::to_string(episode) + ".mkv"));
+        }
+}

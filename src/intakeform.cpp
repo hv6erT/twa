@@ -29,16 +29,20 @@ std::string titled_of(const Named& name) { return name.title + (name.year ? " ("
 
 namespace {
 
+// Whether the item `one` is a whole series coming in: a folder of seasons with their episodes,
+// recognized by its first episode (`Recognition::foldered`).
+bool whole_series(const Intake::Item& one) { return one.kept == Kept::none && one.foldered && one.known.episodes > 0; }
+
 // The name of the item `one` in the list (over its detail, `detailed`): the title and the year it
-// is known by, an episode with its code ("S01E05"; over the detail its title too); an episode
-// without both its numbers, and what is kept out or has no title, by its own name, which tells it
-// from the others.
+// is known by, a whole series by them alone, an episode with its code ("S01E05"; over the detail
+// its title too); an episode without both its numbers, and what is kept out or has no title, by its
+// own name, which tells it from the others.
 std::string named_of(const Intake::Item& one, bool detailed) {
     const Named& name = one.known.name;
 
     if (one.kept != Kept::none || name.title.empty() || (name.serial() && !name.numbered())) return one.name;
 
-    if (!name.numbered()) return titled_of(name);
+    if (!name.numbered() || whole_series(one)) return titled_of(name);
 
     const std::string code = episode_code(*name.season, *name.episode);
 
@@ -165,12 +169,15 @@ std::vector<std::string> nested_folders(const Intake::Item& one) {
 // the rules by (`Flaw`, each saying what is wrong); of a film its picture (the tier and the codec),
 // HDR (standing out), its sound and subtitles by language, its length, and the source that named
 // it with its share; of an album its format and its tracks; of an item kept out, why. Of an episode
-// first that it is one of a series, and that its number is unknown; of an item going where another
-// goes (`twinned`), that it does.
+// first that it is one of a series, and that its number is unknown; of a whole series that it is
+// one with how many episodes, its picture by its first episode but no length; of an item going
+// where another goes (`twinned`), that it does.
 std::vector<SheetChip> chips_of(const Intake::Item& one, Holding holding, bool twinned) {
     std::vector<SheetChip> made;
 
     if (one.kept == Kept::none && one.known.form() == twa::Form::series && holding == Holding::films) made.push_back({said::intake::series_chip()});
+
+    if (whole_series(one)) made.push_back({said::shelf::episodes(one.known.episodes, std::to_string(one.known.episodes))});
 
     if (one.kept == Kept::none && one.known.name.serial() && !one.known.name.numbered()) made.push_back({said::intake::unnumbered_chip(), false, true});
 
@@ -227,7 +234,7 @@ std::vector<SheetChip> chips_of(const Intake::Item& one, Holding holding, bool t
 
         if (const std::string subtitles = languages(release.subtitles); !subtitles.empty()) made.push_back({said::intake::subtitles_chip(subtitles)});
 
-        if (release.length) made.push_back({clock_of(*release.length)});
+        if (release.length && !whole_series(one)) made.push_back({clock_of(*release.length)});
     }
 
     if (!one.known.format.empty()) made.push_back({one.known.format});
@@ -265,11 +272,11 @@ std::vector<SheetChip> chips_of(const Intake::Item& one, Holding holding, bool t
 }
 
 // The line under the chips of the item `one` (where it stands, `bound`) coming from `from` into the
-// library at `root` (holding `holding`): where it goes, what is there already, what it waits for,
-// or why it stays out and where. Under review (`reviewing`): where it lies, and where it moves to,
-// that it is in its place, the copy it is the second of, or that it goes into the trash. An episode
-// without its number says how to give it one, to it and the `unnumbered` files like it; an item
-// going where the item named `twin` goes says so.
+// library at `root` (holding `holding`): where it goes (a whole series, the folder of the series),
+// what is there already, what it waits for, or why it stays out and where. Under review
+// (`reviewing`): where it lies, and where it moves to, that it is in its place, the copy it is the
+// second of, or that it goes into the trash. An episode without its number says how to give it one,
+// to it and the `unnumbered` files like it; an item going where the item named `twin` goes says so.
 std::string standing_of(const Intake::Item& one, Bound bound, const tal::Path& root, Holding holding, const std::string& from, bool reviewing, std::size_t unnumbered,
                         const std::string& twin) {
     if (reviewing && one.kept != Kept::none) return said::review::junk_said(ground_said(one.vetted.ground));
@@ -314,7 +321,8 @@ std::string standing_of(const Intake::Item& one, Bound bound, const tal::Path& r
         std::vector<std::string> parts = parts_of(one.known.target);
         tal::Path folder = root;
 
-        if (holding == Holding::films && parts.size() > 1) parts.pop_back();
+        if (whole_series(one)) parts.resize(1);
+        else if (holding == Holding::films && parts.size() > 1) parts.pop_back();
 
         for (const std::string& part : parts) folder = folder / part;
 
