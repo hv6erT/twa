@@ -440,7 +440,7 @@ TRIAL("Menu: the right button on an entry") {
     OUGHT(shown.layers->top() != shown.screen.get());
     SAME(std::string{shown.folder(1).current()->where.name()}, std::string{"b.txt"});
 
-    scene.press(Key{static_cast<char32_t>(twa::said::menu::preview::key())});
+    scene.press(Key{twa::trial::menu_letter("preview")});
     QUIETED(desk.loop);
 
     SAME(space.panes().size(), std::size_t{2});
@@ -452,7 +452,7 @@ TRIAL("Menu: the right button on an entry") {
 
     OUGHT(shown.layers->top() != shown.screen.get());
 
-    scene.press(Key{static_cast<char32_t>(twa::said::menu::open_in::key())});
+    scene.press(Key{twa::trial::menu_letter("open-in")});
 
     OUGHT(space.chosen_kind() == twa::Choice::Kind::open);
 

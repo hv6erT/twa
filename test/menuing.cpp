@@ -246,7 +246,7 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
     settled(desk, scene);
 
     OUGHT(!shown.screen->menubar().opened());
-    OUGHT(dynamic_cast<twa::NameForm*>(shown.layers->top()) != nullptr);
+    OUGHT(dynamic_cast<tal::Field*>(shown.screen->document()->focused()) != nullptr && shown.screen->document()->focused()->has_class("editor"));
 
     scene.press(Key{Code::escape});
     settled(desk, scene);

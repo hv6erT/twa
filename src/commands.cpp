@@ -1,18 +1,36 @@
 #include "commands.hpp"
 
 #include <algorithm>
+#include <array>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 
 namespace twa {
 
+namespace {
+
+// The commands that show an icon in the menus, the glyph "command.<id>" of the skin.
+constexpr std::array<std::string_view, 15> iconed{"open",    "open-in", "open-with", "preview",    "properties", "copy",  "cut",           "paste",
+                                                  "copy-to", "move-to", "folder-new", "rename", "trash",      "erase", "folder-refresh"};
+
+// The commands that cannot be undone.
+constexpr std::array<std::string_view, 1> destructive{"erase"};
+
+}
+
 // Adds the command `id`, named `text` in the language of the program, on `key` when it has one,
-// and gives its action, for the program to hook what it does. An id already taken throws
+// and gives its action, for the program to hook what it does; a command of the menus of files has
+// its icon (the glyph "command.<id>"), and Erase is destructive. An id already taken throws
 // std::logic_error: a command is one thing wherever it shows (the palette, a menu, a button).
 std::shared_ptr<tal::Action> Commands::add(std::string id, std::string text, std::optional<tal::Key> key) {
     if (find(id) != nullptr) throw std::logic_error{"twa::Commands::add: the command \"" + id + "\" is there already"};
 
     auto made = std::make_shared<tal::Action>(std::move(text), std::nullopt, key);
+
+    if (std::find(iconed.begin(), iconed.end(), id) != iconed.end()) made->icon("command." + id);
+
+    made->destructive(std::find(destructive.begin(), destructive.end(), id) != destructive.end());
 
     commands_.push_back(Command{std::move(id), made});
 

@@ -567,7 +567,7 @@ TRIAL("Open with: the programs, the rule kept, another program") {
         scene.wait(1s);
         scene.click(scene.where("notes.txt").value_or(Spot{}), tal::MouseButton::right);
         scene.wait(0ms);
-        scene.press(Key{static_cast<char32_t>(twa::said::menu::open::key())});
+        scene.press(Key{twa::trial::menu_letter("open")});
         settled(desk, scene);
 
         SAME(desk.desktop->requests.size(), std::size_t{6});
@@ -576,7 +576,7 @@ TRIAL("Open with: the programs, the rule kept, another program") {
         scene.wait(1s);
         scene.click(scene.where("notes.txt").value_or(Spot{}), tal::MouseButton::right);
         scene.wait(0ms);
-        scene.press(Key{static_cast<char32_t>(twa::said::menu::open_with::key())});
+        scene.press(Key{twa::trial::menu_letter("open-with")});
         settled(desk, scene);
 
         OUGHT(shown.top<twa::OpenWithForm>() != nullptr);

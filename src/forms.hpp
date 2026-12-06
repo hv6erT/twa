@@ -147,31 +147,6 @@ private:
     tal::Hooks heard_;
 };
 
-class NameForm : public tal::Form {
-public:
-    NameForm(std::string title, std::string answer, std::string name, std::function<void(NameForm&, std::string)> settled);
-
-    [[nodiscard]] tal::Field& field() const { return *field_; }
-
-    [[nodiscard]] tal::Label& note() const { return *note_; }
-
-    void refused(std::string why);
-
-    void focused();
-
-private:
-    void checked();
-
-    std::function<void(NameForm&, std::string)> settled_;
-    tal::Field* field_ = nullptr;
-    tal::Label* note_ = nullptr;
-    std::shared_ptr<tal::Action> go_;
-    std::shared_ptr<tal::Action> cancel_;
-    tal::Hook standing_;
-    tal::Hooks heard_;
-};
-
-
 struct ProgramChosen : tal::Event {
     ProgramChosen(tal::Application chosen, bool kept) : program(std::move(chosen)), always(kept) {}
 

@@ -79,7 +79,7 @@ struct TreePinned : tal::Event {
     tal::Path where;
 };
 
-class TreeCard : public Card {
+class TreeCard : public Card, public Nameable {
 public:
     TreeCard(tal::Port<tal::fs::Files> files, std::vector<tal::Path> favourites, bool hidden = false);
 
@@ -99,7 +99,7 @@ public:
 
     [[nodiscard]] std::shared_ptr<View> viewed() override;
 
-    [[nodiscard]] const tal::Port<tal::fs::Files>& files() const { return files_; }
+    [[nodiscard]] const tal::Port<tal::fs::Files>& files() const override { return files_; }
 
     [[nodiscard]] PlacesTree& places() const { return *places_; }
 
@@ -129,6 +129,22 @@ public:
 
     void reveal(tal::Path folder);
 
+    [[nodiscard]] const std::optional<Naming>& naming() const override { return naming_; }
+
+    bool rename() override;
+
+    bool make_folder() override;
+
+    void typed(const std::string& text);
+
+    void entered(const std::string& text, bool left);
+
+    void refused(std::string why) override;
+
+    void named() override;
+
+    void abandon() override;
+
     void open();
 
     void pin();
@@ -152,6 +168,10 @@ private:
 
     [[nodiscard]] tal::Task<std::uint64_t> summed(tal::Path folder);
 
+    [[nodiscard]] std::vector<std::string> taken() const;
+
+    void unnamed(bool back);
+
     tal::Port<tal::fs::Files> files_;
     std::shared_ptr<FolderTree> folders_;
     std::shared_ptr<PlacesTree> places_;
@@ -161,6 +181,8 @@ private:
     std::weak_ptr<Card> follower_;
     std::string follower_id_;
     std::map<std::string, std::optional<std::uint64_t>> weights_;
+    std::optional<Naming> naming_;
+    tal::Path naming_in_;
     tal::Scope reads_;
     tal::Scope looks_;
     tal::Scope weighs_;
@@ -208,9 +230,14 @@ public:
 private:
     void keyed(tal::KeyEvent& what);
 
+    void begun(const NamingBegun& what);
+
+    void flawed();
+
     PlacesView* list_ = nullptr;
     tal::Label* jump_ = nullptr;
     std::string typed_;
+    tal::Hook typing_;
     tal::Hooks hooks_;
 };
 

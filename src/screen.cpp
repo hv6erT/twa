@@ -89,6 +89,14 @@ public:
         heard_.add(one->on<tal::Run>([this](tal::Run&) { close(); }));
     }
 
+    // Adds `one` as it is, its letter marked in its text and its key on the right, as in the menus
+    // of the bar; run, it closes the popup.
+    void offer(std::shared_ptr<tal::Action> one) {
+        menu_->add(one);
+        bind(one);
+        heard_.add(one->on<tal::Run>([this](tal::Run&) { close(); }));
+    }
+
     // A line between choices.
     void separator() { menu_->separator(); }
 
@@ -175,6 +183,14 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     bar_ = &bar;
     bar.add_class("bar");
     bin_ = &foot_->children().add<Bin>();
+    naming_ = &foot_->children().add<tal::Row>(1);
+    naming_->add_class("bar");
+    naming_title_ = &naming_->children().add<tal::Label>();
+    naming_title_->add_class("naming-title");
+    naming_said_ = &naming_->children().add<tal::Label>();
+    naming_said_->add_class("naming");
+    naming_said_->elide = tal::Elide::end;
+    naming_said_->share(tal::Share{1, 0});
     foot_->choose(bar);
     commanded();
     keys_checked();
@@ -335,7 +351,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
                 what.take();
 
                 if (view->headed_at(what.screen)) columned(view->folder(), what.screen);
-                else contexted(what.screen);
+                else contexted(*view, what.screen);
 
                 return;
             }
@@ -946,46 +962,118 @@ void Screen::layouted(std::shared_ptr<Card> carried) {
     if (shown(form) != nullptr) form->focused();
 }
 
-// The menu of the entry under the cursor of the active folder view at `at` on the screen: open it
-// (a folder), open it in another place, preview it, its properties; then the commands on files,
-// Paste among them (into the folder shown).
-void Screen::contexted(tal::Spot at) {
-    FolderCard* card = folder_card();
-    const std::optional<tal::fs::Entry> entry = card != nullptr ? card->current() : std::nullopt;
+// The menu under the right button at `at` on the screen in the folder view `view`, of commands as
+// the menus of the bar have them (`positioned`). On an entry, which becomes current: Open, Open in,
+// Open with (not for a folder), Preview, Properties; Copy, Cut, Paste, Copy to, Move to; New
+// folder, Rename; To the trash, Erase; under its row, or over it where there is no room below. On
+// the way up or below the last row, the folder's own: New folder, Paste, Refresh; the properties
+// of the folder. Paste is greyed once the clipboard is found to hold nothing to paste.
+void Screen::contexted(FolderView& view, tal::Spot at) {
+    FolderCard& card = view.folder();
+    const std::optional<std::size_t> row = view.row_at(at);
 
-    if (entry == std::nullopt) return;
+    if (row) view.table().current = *row;
 
-    const std::string name = entry->where.name().empty() ? entry->where.text() : std::string{entry->where.name()};
-    auto popup = std::make_shared<Popup>(name);
-    const tal::fs::Entry chosen = *entry;
-    const auto choice = [&popup](std::string text, std::optional<char32_t> letter, auto what) {
-        auto made = std::make_shared<tal::Action>(std::move(text), letter);
+    const std::optional<tal::fs::Entry> entry = row ? card.current() : std::nullopt;
+    const bool own = entry == std::nullopt;
+    const bool folder = entry && (entry->type == tal::fs::Type::folder || (entry->type == tal::fs::Type::link && entry->reach == tal::fs::Type::folder));
+    std::vector<std::string> ids;
 
-        popup->add(made, made->on<tal::Run>([what](tal::Run&) { what(); }));
-    };
+    if (own) ids = {"folder-new", "paste", "folder-refresh"};
+    else if (folder) ids = {"open", "open-in", "preview", "properties", "", "copy", "cut", "paste", "copy-to", "move-to", "", "folder-new", "rename", "", "trash", "erase"};
+    else ids = {"open", "open-in", "open-with", "preview", "properties", "", "copy", "cut", "paste", "copy-to", "move-to", "", "folder-new", "rename", "", "trash", "erase"};
 
-    if (chosen.type == tal::fs::Type::folder || (chosen.type == tal::fs::Type::link && chosen.reach == tal::fs::Type::folder)) {
-        choice(said::menu::open::text(), said::menu::open::key(), [this, chosen] {
-            if (FolderCard* now = folder_card()) now->go(chosen.where);
-        });
-    } else {
-        choice(said::menu::open::text(), said::menu::open::key(), [this, chosen] { works_.run(launched(chosen.where)); });
-        choice(said::menu::open_with::text(), said::menu::open_with::key(), [this] { opened_with(); });
+    if (card.computer()) std::erase_if(ids, [](const std::string& id) { return id == "folder-new" || id == "paste"; });
+
+    const std::string named = own ? card.title() : entry->where.name().empty() ? entry->where.text() : std::string{entry->where.name()};
+    auto popup = std::make_shared<Popup>(named);
+    const std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> shown = positioned(*popup, ids);
+
+    if (own && !card.computer()) {
+        std::vector<std::string> texts;
+
+        for (const auto& [id, one] : shown) texts.push_back(one->text());
+
+        texts.push_back(said::menu::folder_info());
+
+        auto made = std::make_shared<tal::Action>(said::menu::folder_info(), lettered(texts).back());
+        const std::weak_ptr<FolderCard> held = std::static_pointer_cast<FolderCard>(card.shared_from_this());
+
+        made->icon("command.properties");
+        popup->separator();
+        hooks_.add(made->on<tal::Run>([this, held](tal::Run&) {
+            if (const std::shared_ptr<FolderCard> one = held.lock()) works_.run(folder_shown(one->files(), one->folder()));
+        }));
+        popup->offer(made);
     }
 
-    choice(said::menu::open_in::text(), said::menu::open_in::key(), [this] { opened_in(); });
-    choice(said::menu::preview::text(), said::menu::preview::key(), [this] { followed("preview"); });
-    choice(said::menu::info::text(), said::menu::info::key(), [this] { followed("properties"); });
-    popup->separator();
-    choice(said::menu::copy::text(), said::menu::copy::key(), [this] { actions_->handed(tal::Handing::copy); });
-    choice(said::menu::cut::text(), said::menu::cut::key(), [this] { actions_->handed(tal::Handing::cut); });
-    choice(said::menu::paste::text(), said::menu::paste::key(), [this] { actions_->pasted(); });
-    choice(said::menu::copy_to::text(), said::menu::copy_to::key(), [this] { destined(Operation::Kind::copy); });
-    choice(said::menu::move_to::text(), said::menu::move_to::key(), [this] { destined(Operation::Kind::move); });
-    choice(said::menu::rename::text(), said::menu::rename::key(), [this] { actions_->renamed(); });
-    choice(said::menu::trash::text(), said::menu::trash::key(), [this] { actions_->discarded(false); });
-    choice(said::menu::erase::text(), said::menu::erase::key(), [this] { actions_->discarded(true); });
-    popped(popup, at);
+    for (const auto& [id, one] : shown)
+        if (id == "paste" && one->enabled()) works_.run(pastable(one));
+
+    popup->anchor(row && !own ? tal::Spot{at.x, at.y + 1} : at, row && !own ? 1 : 0);
+    popped(popup, std::nullopt);
+}
+
+// Fills `popup` with the commands `ids` in order (an empty id draws a line), each a position of its
+// own following its command as the menus of the bar do: its text, icon and key, whether it is
+// enabled, its letter the first free one (`lettered`); run, it runs the command. Gives the
+// positions with their commands' ids.
+std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> Screen::positioned(Popup& popup, const std::vector<std::string>& ids) {
+    std::vector<std::string> texts;
+
+    for (const std::string& id : ids) texts.push_back(id.empty() ? std::string{} : commands_.find(id)->text());
+
+    const std::vector<std::optional<char32_t>> letters = lettered(texts);
+    std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> made;
+
+    for (std::size_t at = 0; at < ids.size(); ++at) {
+        if (ids[at].empty()) {
+            if (at + 1 < ids.size()) popup.separator();
+
+            continue;
+        }
+
+        const std::shared_ptr<tal::Action> command = commands_.find(ids[at]);
+        auto one = std::make_shared<tal::Action>(command->text(), letters[at], command->key());
+        const std::weak_ptr<tal::Action> runs = command;
+
+        one->icon(command->icon());
+        one->destructive(command->destructive());
+        one->enable(command->enabled());
+        hooks_.add(one->on<tal::Run>([runs](tal::Run&) {
+            if (const std::shared_ptr<tal::Action> held = runs.lock()) held->run();
+        }));
+        popup.offer(one);
+        made.emplace_back(ids[at], one);
+    }
+
+    return made;
+}
+
+// Greys the position `paste` of a menu once the clipboard is found to hold nothing twa can paste.
+tal::Task<void> Screen::pastable(std::shared_ptr<tal::Action> paste) {
+    const std::weak_ptr<tal::Action> held = paste;
+
+    paste.reset();
+
+    tal::Task<std::optional<tal::Handed>> taking = clipboard_->taken();
+    const std::optional<tal::Handed> found = co_await std::move(taking);
+
+    if (const std::shared_ptr<tal::Action> one = held.lock(); one != nullptr && !found) one->enable(false);
+}
+
+// The properties of the folder `folder` itself, looked up through `files`, in a card of their own
+// in the pane beside the active one.
+tal::Task<void> Screen::folder_shown(tal::Port<tal::fs::Files> files, tal::Path folder) {
+    tal::Task<tal::fs::Entry> looking = files->look(folder);
+    tal::fs::Entry entry = co_await std::move(looking);
+    Pane* from = workspace_->active();
+    Pane* other = from != nullptr ? beside(*from) : nullptr;
+
+    if (other == nullptr) co_return;
+
+    (void)workspace_->add(std::make_shared<PropertiesCard>(files, std::move(entry)), *other);
+    workspace_->activate(*from);
 }
 
 // The menu of `card`, asked for at `at` (the right button on its pane's strip): Close; Close the
@@ -2139,6 +2227,7 @@ void Screen::parted() {
     hooks_.add(actions_->on<WindowWanted>(over));
     hooks_.add(actions_->on<ArrivalAsked>([this](ArrivalAsked& what) { works_.run(arriving(what.kind, what.files, what.entries, what.to)); }));
     hooks_.add(actions_->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { logins_->forgetting(what.share); }));
+    hooks_.add(actions_->on<NamingShown>([this](NamingShown& what) { naming_shown(what); }));
 }
 
 // Ctrl+Y: the change undone last is done again, as an operation of the queue; nothing when there is
@@ -2277,6 +2366,31 @@ void Screen::popped(std::shared_ptr<Popup> popup, std::optional<tal::Spot> at) {
     if (at) popup->anchor(*at);
 
     (void)above->open(std::move(popup));
+}
+
+// How a name given on the spot stands (`what`), in the foot in place of its bar: the title of what
+// is done (class "naming-title") and the keys that work (class "naming"), or, while the name is
+// wrong, why (the title in the class "wrong" too); the bar again once the naming ends.
+void Screen::naming_shown(const NamingShown& what) {
+    if (what.what == NamingShown::What::none) {
+        if (foot_->chosen() == naming_) foot_->choose(*bar_);
+
+        return;
+    }
+
+    const bool making = what.what == NamingShown::What::making;
+
+    if (what.flaw.empty()) {
+        naming_title_->drop_class("wrong");
+        naming_title_->text = making ? said::naming::make() : said::naming::rename();
+        naming_said_->text = " · " + (making ? said::naming::make_keys(what.unnamed) : said::naming::rename_keys());
+    } else {
+        naming_title_->add_class("wrong");
+        naming_title_->text = what.flaw;
+        naming_said_->text = std::string{};
+    }
+
+    if (foot_->chosen() != naming_) foot_->choose(*naming_);
 }
 
 // The layers the screen lies in, or none.

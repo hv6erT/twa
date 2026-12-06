@@ -34,6 +34,7 @@
 #include "habits.hpp"
 #include "item.hpp"
 #include "kinds.hpp"
+#include "naming.hpp"
 #include "shelving.hpp"
 #include "tidying.hpp"
 #include "view.hpp"
@@ -54,7 +55,7 @@ struct PlaceAsked : tal::Event {
 
 struct GoAsked : tal::Event {};
 
-class FolderCard : public Card {
+class FolderCard : public Card, public Nameable {
 public:
     FolderCard(tal::Port<tal::fs::Files> files, tal::Path folder, Sorting sorting = {}, std::optional<std::string> cursor = std::nullopt);
 
@@ -156,7 +157,7 @@ public:
 
     void hold(std::shared_ptr<const std::set<std::string>> roots);
 
-    [[nodiscard]] const tal::Port<tal::fs::Files>& files() const { return files_; }
+    [[nodiscard]] const tal::Port<tal::fs::Files>& files() const override { return files_; }
 
     [[nodiscard]] std::shared_ptr<tal::Model> rows() const;
 
@@ -169,6 +170,22 @@ public:
     void cursor(std::size_t row);
 
     [[nodiscard]] std::optional<tal::fs::Entry> current() const;
+
+    [[nodiscard]] const std::optional<Naming>& naming() const override { return naming_; }
+
+    bool rename() override;
+
+    bool make_folder() override;
+
+    void typed(const std::string& text);
+
+    void entered(const std::string& text, bool left);
+
+    void refused(std::string why) override;
+
+    void named() override;
+
+    void abandon() override;
 
     [[nodiscard]] std::optional<tal::fs::Entry> subject() const;
 
@@ -280,6 +297,10 @@ private:
 
     [[nodiscard]] bool seen(const tal::fs::Entry& one) const;
 
+    [[nodiscard]] std::vector<std::string> taken() const;
+
+    void unnamed(bool back);
+
     tal::Port<tal::fs::Files> files_;
     tal::Path folder_;
     tal::Path wanted_;
@@ -310,6 +331,9 @@ private:
     tal::Scope watches_;
     std::shared_ptr<FolderReach> reach_;
     FolderShelf shelf_;
+    std::optional<Naming> naming_;
+    bool stale_ = false;
+    std::optional<std::string> stale_cursor_;
     tal::Hooks parts_;
 };
 
@@ -424,6 +448,10 @@ private:
 
     void headed();
 
+    void begun(const NamingBegun& what);
+
+    void flawed();
+
     [[nodiscard]] std::vector<Order> sortable() const;
 
     Grid* table_ = nullptr;
@@ -442,6 +470,7 @@ private:
     Filtering how_;
     bool focusing_ = false;
     tal::Hooks line_hooks_;
+    tal::Hook typing_;
     tal::Label* status_ = nullptr;
     Alternate* foot_ = nullptr;
     tal::Row* bar_ = nullptr;

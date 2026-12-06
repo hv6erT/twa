@@ -20,12 +20,9 @@ struct MainMenu::Planned {
     bool line = false;
 };
 
-namespace {
-
-using Plan = std::vector<MainMenu::Planned>;
-
 // The letters of `texts`, one menu's positions in order: for each the first letter (or digit) of
-// its text that no position above took, in either case; none when every one is taken.
+// its text that no position above took, in either case; none when every one is taken. The menus
+// under the right button choose theirs so too.
 std::vector<std::optional<char32_t>> lettered(const std::vector<std::string>& texts) {
     std::set<char32_t> taken;
     std::vector<std::optional<char32_t>> made;
@@ -47,6 +44,10 @@ std::vector<std::optional<char32_t>> lettered(const std::vector<std::string>& te
 
     return made;
 }
+
+namespace {
+
+using Plan = std::vector<MainMenu::Planned>;
 
 // The command `id`.
 MainMenu::Planned command(std::string id) { return MainMenu::Planned{std::move(id), {}, {}, false}; }
@@ -131,6 +132,8 @@ void MainMenu::filled(tal::Menu& menu, const std::vector<Planned>& plan) {
             made->shown->enable(false);
         } else {
             made->shown->key(made->command->key());
+            made->shown->icon(made->command->icon());
+            made->shown->destructive(made->command->destructive());
             made->shown->enable(made->command->enabled());
 
             const std::weak_ptr<tal::Action> runs = made->command;

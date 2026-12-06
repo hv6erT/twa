@@ -56,7 +56,7 @@ constexpr std::string_view german = R"({
   "meta": {"name": "Deutsch"},
   "commands": {"quit": "Beenden", "menu": "Menü {}"},
   "folder": {"summary": {"one": "{} Eintrag", "other": "{} Einträge"}, "marked": {"one": "{} markiert", "other": "{} markiert"}},
-  "menu": {"open": {"text": "Öffnen", "key": "Öf"}},
+  "menu": {"card-close": {"text": "Schließen", "key": "Sc"}},
   "extra": "x"
 })";
 
@@ -188,7 +188,7 @@ TRIAL("Languages: the person's files beside twa's, broken ones said") {
     SAME(filled.find("folder")->find("summary")->find("other")->string(), std::string{"{} Einträge"});
     SAME(filled.find("folder")->find("volumes")->find("one")->string(), tal::json::parsed(twa::template_text()).find("folder")->find("volumes")->find("one")->string());
     SAME(filled.find("folder")->find("volumes")->find("other")->string(), tal::json::parsed(twa::template_text()).find("folder")->find("volumes")->find("other")->string());
-    SAME(filled.find("menu")->find("open")->find("key")->string(), std::string{"Öf"});
+    SAME(filled.find("menu")->find("card-close")->find("key")->string(), std::string{"Sc"});
     SAME(filled.find("extra")->string(), std::string{"x"});
     OUGHT(!all.filled("pl-PL", added));
 

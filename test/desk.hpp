@@ -244,4 +244,6 @@ struct Desk {
 
 [[nodiscard]] const tal::Button* button_said(const tal::Node& within, const std::string& said);
 
+[[nodiscard]] char32_t menu_letter(std::string_view id, bool folder = false);
+
 }

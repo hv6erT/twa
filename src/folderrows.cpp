@@ -62,6 +62,7 @@ std::string compared(const tal::Path& one) {
 // the columns `columns`, the sizes in bytes when `bytes`.
 void FolderCard::Rows::reset(std::vector<Row> made, Filter filter, Columns columns, bool bytes) {
     rows_ = std::move(made);
+    pending_.reset();
     filter_ = std::move(filter);
     columns_ = columns;
     bytes_ = bytes;
@@ -90,6 +91,29 @@ void FolderCard::Rows::cut(std::set<std::string> paths) {
     if (!rows_.empty()) told(tal::Changes{tal::Changes::Kind::changed, 0, rows_.size()});
 }
 
+// Puts the row of a folder still to be named (`Row::pending`, empty) at `at`, the one there was
+// taken away first; none takes it away. The views hear the row come and go.
+void FolderCard::Rows::pend(std::optional<std::size_t> at) {
+    if (pending_) {
+        const std::size_t was = *pending_;
+
+        pending_.reset();
+        rows_.erase(rows_.begin() + static_cast<std::ptrdiff_t>(was));
+        told(tal::Changes{tal::Changes::Kind::removed, was, 1});
+    }
+
+    if (!at) return;
+
+    const std::size_t row = std::min(*at, rows_.size());
+    Row made;
+
+    made.entry.type = tal::fs::Type::folder;
+    made.pending = true;
+    rows_.insert(rows_.begin() + static_cast<std::ptrdiff_t>(row), std::move(made));
+    pending_ = row;
+    told(tal::Changes{tal::Changes::Kind::inserted, row, 1});
+}
+
 // The row `row`.
 const FolderCard::Rows::Row& FolderCard::Rows::at(std::size_t row) const { return rows_[row]; }
 
@@ -110,6 +134,8 @@ tal::Entry FolderCard::Rows::entry(std::size_t row, std::size_t column) const {
     const bool folder = one.up || foldered(one.entry);
 
     if (one.place) return placed(*one.place, column);
+
+    if (one.pending) return tal::Entry{std::string{}, column == (recognition_ != nullptr ? 1U : 0U) ? "folder" : "", {}, tal::Elide::none, false};
 
     if (recognition_ != nullptr && !one.volume) {
         if (column == 0) {

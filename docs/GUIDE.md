@@ -101,6 +101,15 @@ and sends its file to the trash. Ctrl+D switches to both at once, to change them
 | Alt+D | the tree of folders |
 | Alt+H | the history of the card |
 
+The right button on an entry opens its menu, under the row: the commands of the File and Edit
+menus with their icons and keys, as in the bar. Below the last row it opens the folder's own:
+New folder, Paste, Refresh and the properties of the folder. Rename (F2) and New folder (Ctrl+N)
+happen on the spot, in the card and in the tree alike: a field over the name, the cursor before
+the extension, a new folder in an empty row under "..". Enter gives the name, Esc leaves it as it
+was (a new folder is then not made), and a click elsewhere gives it too. A name taken or not
+allowed lights the field, and the foot of the screen says why; meanwhile the folder waits with
+what it reads, so the rows stay in place.
+
 A folder comes in portions: the first rows show at once, the row of state says how many have come,
 and "Stop" leaves what came with a word that the list is short. A folder that changes on the disk
 is read again by itself.

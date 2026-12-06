@@ -42,6 +42,7 @@ public:
         bool file = false;
         std::optional<Place> place{};
         std::string note{};
+        bool pending = false;
     };
 
     FolderTree(tal::Port<tal::fs::Files> files, std::vector<PaneFolder> panes, Browsing choosing = Browsing::folder, bool hidden = false);
@@ -67,6 +68,10 @@ public:
     tal::Task<std::optional<std::size_t>> revealed(tal::Path folder);
 
     tal::Task<tal::Path> created(tal::Path folder);
+
+    std::optional<std::size_t> pend(std::optional<std::size_t> under);
+
+    [[nodiscard]] std::vector<std::string> names_under(std::size_t row) const;
 
     [[nodiscard]] std::optional<std::size_t> row_of(const tal::Path& folder) const;
 

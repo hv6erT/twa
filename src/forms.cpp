@@ -479,52 +479,6 @@ void QuestionForm::focused() {
     if (first_ != nullptr) standing_ = standing(*this, *first_);
 }
 
-// The window that names an entry: the field with `name`, a note of what is wrong with the name as
-// it is typed (`flaw`), and the answer `answer`, idle while the name is wrong. Enter or the answer
-// hands the name to `settled`, which may refuse it (`refused`) and keep the window open.
-NameForm::NameForm(std::string named, std::string answered, std::string name, std::function<void(NameForm&, std::string)> settled) : Form(std::move(named)), settled_(std::move(settled)) {
-    add_class("naming");
-
-    field_ = &body().children().add<tal::Row>().children().add<tal::Field>(std::move(name));
-    field_->share(tal::Share{1, 40});
-    field_->cursor = field_->text->size();
-    note_ = &body().children().add<tal::Label>();
-    go_ = std::make_shared<tal::Action>(std::move(answered), std::nullopt, tal::Key{tal::Code::enter});
-    cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
-    answer(go_);
-    answer(cancel_);
-    primary(*this, *go_);
-
-    heard_.add(go_->on<tal::Run>([this](tal::Run&) {
-        if (flaw(*field_->text)) return;
-
-        settled_(*this, *field_->text);
-    }));
-    heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
-    heard_.add(field_->on<tal::Changed>([this](tal::Changed& what) {
-        if (what.of(field_->text)) checked();
-    }));
-    checked();
-}
-
-// Shows why the name was refused (taken, say); the window stays open.
-void NameForm::refused(std::string why) {
-    note_->text = std::move(why);
-    go_->enable(false);
-}
-
-// The focus goes to the field once the window is shown.
-void NameForm::focused() { standing_ = standing(*this, *field_); }
-
-// The note and the answer as the name stands now.
-void NameForm::checked() {
-    const std::optional<std::string> wrong = flaw(*field_->text);
-
-    note_->text = wrong.value_or(std::string{});
-    go_->enable(!wrong);
-}
-
-
 // How many rows of programs "Open with" shows at most; more scroll.
 constexpr std::size_t most_programs = 12;
 

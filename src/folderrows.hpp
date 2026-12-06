@@ -28,6 +28,7 @@ public:
         bool up = false;
         std::optional<tal::fs::Volume> volume;
         std::optional<Place> place{};
+        bool pending = false;
     };
 
     void reset(std::vector<Row> made, Filter filter, Columns columns, bool bytes);
@@ -39,6 +40,8 @@ public:
     [[nodiscard]] std::string named(std::size_t row) const;
 
     void cut(std::set<std::string> paths);
+
+    void pend(std::optional<std::size_t> at);
 
     [[nodiscard]] const Row& at(std::size_t row) const;
 
@@ -61,6 +64,7 @@ private:
     bool bytes_ = false;
     std::set<std::string> cut_;
     Filter filter_;
+    std::optional<std::size_t> pending_;
 };
 
 }

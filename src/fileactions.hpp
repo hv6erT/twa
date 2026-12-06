@@ -20,12 +20,23 @@
 #include "edits.hpp"
 #include "properties.hpp"
 #include "journal.hpp"
+#include "naming.hpp"
 #include "operations.hpp"
 #include "options.hpp"
 #include "queue.hpp"
 #include "screenpart.hpp"
 
 namespace twa {
+
+struct NamingShown : tal::Event {
+    enum class What { none, renaming, making };
+
+    NamingShown(What doing, std::string why, std::string fresh) : what(doing), flaw(std::move(why)), unnamed(std::move(fresh)) {}
+
+    What what;
+    std::string flaw;
+    std::string unnamed;
+};
 
 class FileActions : public ScreenPart {
 public:
@@ -77,7 +88,11 @@ private:
 
     void arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
 
-    [[nodiscard]] tal::Task<void> named(std::weak_ptr<NameForm> form, tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to);
+    void watched(Card& card, bool making);
+
+    void naming_told(const std::weak_ptr<Card>& card, bool making);
+
+    [[nodiscard]] tal::Task<void> given(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to);
 
     [[nodiscard]] tal::Task<std::string> renaming(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to);
 
@@ -107,6 +122,7 @@ private:
     std::weak_ptr<Operation> last_ended_;
     std::string ended_note_;
     tal::Timer ended_timer_;
+    tal::Hooks naming_;
 };
 
 }

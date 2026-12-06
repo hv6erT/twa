@@ -171,58 +171,6 @@
   },
   "history": "Historia",
   "menu": {
-    "open": {
-      "text": "Otwórz",
-      "key": "O"
-    },
-    "open-in": {
-      "text": "Otwórz w…",
-      "key": "W"
-    },
-    "open-with": {
-      "text": "Otwórz za pomocą…",
-      "key": "Z"
-    },
-    "preview": {
-      "text": "Podgląd",
-      "key": "P"
-    },
-    "info": {
-      "text": "Właściwości",
-      "key": "I"
-    },
-    "copy": {
-      "text": "Kopiuj",
-      "key": "J"
-    },
-    "cut": {
-      "text": "Wytnij",
-      "key": "Y"
-    },
-    "paste": {
-      "text": "Wklej",
-      "key": "L"
-    },
-    "copy-to": {
-      "text": "Kopiuj do…",
-      "key": "K"
-    },
-    "move-to": {
-      "text": "Przenieś do…",
-      "key": "R"
-    },
-    "rename": {
-      "text": "Zmień nazwę",
-      "key": "Z"
-    },
-    "trash": {
-      "text": "Do kosza",
-      "key": "D"
-    },
-    "erase": {
-      "text": "Usuń trwale",
-      "key": "U"
-    },
     "card-close": {
       "text": "Zamknij",
       "key": "Z"
@@ -238,7 +186,8 @@
     "card-unfollow": {
       "text": "Odłącz",
       "key": "O"
-    }
+    },
+    "folder-info": "Właściwości folderu"
   },
   "library": {
     "holds": "Co tu jest",
@@ -862,9 +811,7 @@
     "trash-title": "Wyrzucić do kosza?",
     "trash": "Do kosza",
     "remove": "Usuń",
-    "rename": "Zmień nazwę",
     "folder-new": "Nowy folder",
-    "folder-named": "Nowy folder",
     "create": "Utwórz",
     "flaw": {
       "empty": "Nazwa nie może być pusta.",
@@ -904,7 +851,6 @@
       "text": "Przenieś tutaj",
       "key": "P"
     },
-    "change": "Zmień",
     "missing": "{} nie istnieje. Utworzyć?",
     "open-card": "Otwórz kartę",
     "folder": "Folder:",
@@ -2264,5 +2210,12 @@
     "unknown": "nieznany rodzaj",
     "executable": "plik wykonywalny",
     "program": "program pod cudzą nazwą"
+  },
+  "naming": {
+    "taken": "Nazwa zajęta: „{}” już jest w tym folderze.",
+    "rename": "Zmiana nazwy",
+    "rename-keys": "Enter zmienia · Esc wraca · klik obok zatwierdza",
+    "make": "Nowy folder",
+    "make-keys": "Enter tworzy (pusto: „{}”) · Esc rezygnuje"
   }
 }

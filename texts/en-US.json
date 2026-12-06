@@ -168,58 +168,6 @@
   },
   "history": "History",
   "menu": {
-    "open": {
-      "text": "Open",
-      "key": "O"
-    },
-    "open-in": {
-      "text": "Open in…",
-      "key": "N"
-    },
-    "open-with": {
-      "text": "Open with…",
-      "key": "W"
-    },
-    "preview": {
-      "text": "Preview",
-      "key": "P"
-    },
-    "info": {
-      "text": "Properties",
-      "key": "I"
-    },
-    "copy": {
-      "text": "Copy",
-      "key": "Y"
-    },
-    "cut": {
-      "text": "Cut",
-      "key": "U"
-    },
-    "paste": {
-      "text": "Paste",
-      "key": "A"
-    },
-    "copy-to": {
-      "text": "Copy to…",
-      "key": "C"
-    },
-    "move-to": {
-      "text": "Move to…",
-      "key": "M"
-    },
-    "rename": {
-      "text": "Rename",
-      "key": "R"
-    },
-    "trash": {
-      "text": "Move to the trash",
-      "key": "T"
-    },
-    "erase": {
-      "text": "Delete permanently",
-      "key": "D"
-    },
     "card-close": {
       "text": "Close",
       "key": "C"
@@ -235,7 +183,8 @@
     "card-unfollow": {
       "text": "Stop following",
       "key": "S"
-    }
+    },
+    "folder-info": "Folder properties"
   },
   "library": {
     "holds": "What it holds",
@@ -833,9 +782,7 @@
     "trash-title": "Into the trash?",
     "trash": "Into the trash",
     "remove": "Delete",
-    "rename": "Rename",
     "folder-new": "New folder",
-    "folder-named": "New folder",
     "create": "Create",
     "flaw": {
       "empty": "A name cannot be empty.",
@@ -874,7 +821,6 @@
       "text": "Move here",
       "key": "M"
     },
-    "change": "Rename",
     "missing": "{} is not there. Create it?",
     "open-card": "Open a card",
     "folder": "Folder:",
@@ -2192,5 +2138,12 @@
     "unknown": "a kind unknown",
     "executable": "a program",
     "program": "a program under another name"
+  },
+  "naming": {
+    "taken": "Name taken: “{}” is in this folder already.",
+    "rename": "Renaming",
+    "rename-keys": "Enter renames · Esc goes back · a click beside it confirms",
+    "make": "New folder",
+    "make-keys": "Enter creates (empty: “{}”) · Esc gives up"
   }
 }

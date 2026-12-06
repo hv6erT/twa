@@ -153,6 +153,12 @@ TreeCard::~TreeCard() {
     weighs_.cancel();
     looks_.cancel();
     reads_.cancel();
+
+    if (naming_) {
+        NamingEnded told_on;
+
+        told(told_on);
+    }
 }
 
 // A tree card out of its record in a layout: its id and the folder card it led, which it leads
@@ -250,6 +256,160 @@ FolderCard* TreeCard::follower() const { return dynamic_cast<FolderCard*>(follow
 
 // Opens the folders down to `folder`, whose row becomes current.
 void TreeCard::reveal(tal::Path folder) { reads_.run(revealed(std::move(folder))); }
+
+// Asks the views to edit the name of the folder under the cursor on the spot (`NamingBegun`), the
+// cursor at its end; nothing on a favourite, this computer, a volume, a place of the network or
+// while a name is given already. Says whether it began.
+bool TreeCard::rename() {
+    if (naming_ || current_ < places_->first() || current_ >= places_->rows()) return false;
+
+    const FolderTree::Line& one = folders_->line(current_ - places_->first());
+
+    if (one.where.empty() || one.volume || one.place || one.pending || one.where.name().empty() || one.where.parent().empty()) return false;
+
+    const std::string name{one.where.name()};
+
+    naming_ = Naming{one.where, current_};
+    naming_in_ = one.where.parent();
+
+    NamingBegun told_on{name, name.size(), {}};
+
+    told(told_on);
+
+    return true;
+}
+
+// A row for a new folder first under the folder under the cursor, opened, still to be named, its
+// name edited on the spot (`NamingBegun`): empty, with the name it gets so as the hint. Nothing
+// where the cursor stands on no folder of the tree or while a name is given already. Says whether
+// it began.
+bool TreeCard::make_folder() {
+    const std::optional<tal::Path> into = place();
+
+    if (naming_ || !into || current_ < places_->first() || current_ >= places_->rows()) return false;
+
+    const std::size_t under = current_ - places_->first();
+
+    folders_->open(under, true);
+    naming_in_ = *into;
+
+    const std::optional<std::size_t> row = folders_->pend(under);
+
+    if (!row) return false;
+
+    naming_ = Naming{std::nullopt, places_->first() + *row};
+    naming_->fresh = fresh_folder(taken());
+    naming_->back = current_;
+
+    NamingBegun told_on{std::string{}, 0, naming_->fresh};
+
+    told(told_on);
+
+    return true;
+}
+
+// The name typed so far: why it cannot be given (`Naming::flaw`, nothing for an empty name of a
+// new folder), told as `NamingChanged` when that changes.
+void TreeCard::typed(const std::string& text) {
+    if (!naming_) return;
+
+    std::string flaw = text.empty() && !naming_->from ? std::string{} : naming_flaw(text, taken());
+
+    if (flaw == naming_->flaw) return;
+
+    naming_->flaw = std::move(flaw);
+
+    NamingChanged told_on;
+
+    told(told_on);
+}
+
+// The name entered, by Enter or as the focus left (`left`), as `FolderCard::entered` takes it.
+void TreeCard::entered(const std::string& text, bool left) {
+    if (!naming_) return;
+
+    typed(text);
+    naming_->left = left;
+
+    if (!naming_->flaw.empty()) {
+        if (left) abandon();
+
+        return;
+    }
+
+    if (naming_->from && text == naming_->from->name()) {
+        abandon();
+
+        return;
+    }
+
+    NameEntered told_on{naming_->from, naming_in_ / (text.empty() ? fresh_folder(taken()) : text)};
+
+    told(told_on);
+}
+
+// The name entered could not be given, for `why`: it stands as the flaw for a better one, or, the
+// focus gone, the naming ends.
+void TreeCard::refused(std::string why) {
+    if (!naming_) return;
+
+    if (naming_->left) {
+        abandon();
+
+        return;
+    }
+
+    naming_->flaw = std::move(why);
+
+    NamingChanged told_on;
+
+    told(told_on);
+}
+
+// The name was given: the naming ends.
+void TreeCard::named() { unnamed(false); }
+
+// The naming is given up: the row of a new folder goes, the cursor back on the folder it was to
+// be made in, and the name stays as it was.
+void TreeCard::abandon() { unnamed(true); }
+
+// Ends the naming: the row of a new folder goes (the cursor back where it stood before it came,
+// with `back`, the views told `Restated`) and the views hear `NamingEnded`.
+void TreeCard::unnamed(bool back) {
+    if (!naming_) return;
+
+    const bool made = !naming_->from;
+    const std::size_t was = naming_->back;
+
+    naming_.reset();
+
+    if (made) (void)folders_->pend(std::nullopt);
+
+    NamingEnded told_on;
+
+    told(told_on);
+
+    if (!made || !back || was >= places_->rows()) return;
+
+    current(was);
+
+    Restated again;
+
+    told(again);
+}
+
+// The names of the folders the tree shows in the folder named in, but the one renamed.
+std::vector<std::string> TreeCard::taken() const {
+    std::vector<std::string> made;
+    const std::optional<std::size_t> row = folders_->row_of(naming_in_);
+
+    if (!row) return made;
+
+    for (std::string& one : folders_->names_under(*row))
+        if (!naming_ || !naming_->from || one != naming_->from->name()) made.push_back(std::move(one));
+
+    return made;
+}
 
 // Enter: asks to open the folder under the cursor (`TreeOpened`); a place of the network not
 // reached opens or closes instead.
@@ -511,6 +671,51 @@ TreeView::TreeView(std::shared_ptr<TreeCard> card) : View(card) {
 
         list_->weighed();
     }));
+    hooks_.add(card->on<NamingBegun>([this](NamingBegun& what) { begun(what); }));
+    hooks_.add(card->on<NamingChanged>([this](NamingChanged&) { flawed(); }));
+    hooks_.add(card->on<NamingEnded>([this](NamingEnded&) {
+        typing_ = tal::Hook{};
+        list_->unedit();
+    }));
+    hooks_.add(list_->on<tal::Entered>([this](tal::Entered& what) {
+        what.take();
+        tree_card().entered(what.text, what.left);
+    }));
+    hooks_.add(list_->on<tal::Abandoned>([this](tal::Abandoned& what) {
+        what.take();
+        tree_card().abandon();
+    }));
+}
+
+// The card began giving a name on the spot: the row's name is edited in the tree as `what` says,
+// each change of the text going to the card (`TreeCard::typed`), Enter or the focus leaving to
+// `TreeCard::entered`, Esc to `TreeCard::abandon`.
+void TreeView::begun(const NamingBegun& what) {
+    const std::optional<Naming>& naming = tree_card().naming();
+
+    if (!naming || naming->row >= list_->extent()) return;
+
+    list_->edit(naming->row, 0, what.text, what.cursor, what.hint);
+
+    tal::Field* field = list_->editor();
+
+    if (field == nullptr) return;
+
+    typing_ = field->on<tal::Changed>([this, field](tal::Changed& changed) {
+        if (changed.of(field->text)) tree_card().typed(*field->text);
+    });
+}
+
+// The field of the name in the look of a wrong one (class "wrong") while the card finds a flaw in
+// it.
+void TreeView::flawed() {
+    tal::Field* field = list_->editor();
+    const std::optional<Naming>& naming = tree_card().naming();
+
+    if (field == nullptr) return;
+
+    if (naming && !naming->flaw.empty()) field->add_class("wrong");
+    else field->drop_class("wrong");
 }
 
 // The card shown.
@@ -522,8 +727,10 @@ void TreeView::focus_in() { list_->focus(); }
 // The keys of the places before their own: Ctrl+D pins, Alt+S weighs, Alt+. shows or hides hidden
 // folders; a letter typed adds to those typed and jumps (`PlacesTree::jumped`), the part "warn"
 // when no row begins with them; Backspace takes the last letter back, Esc forgets them; any other
-// key forgets them too and goes on to the places.
+// key forgets them too and goes on to the places. While a name is edited the keys are the field's.
 void TreeView::keyed(tal::KeyEvent& what) {
+    if (list_->editor() != nullptr) return;
+
     const tal::Mods mods = what.key.mods();
     TreeCard& card = tree_card();
 

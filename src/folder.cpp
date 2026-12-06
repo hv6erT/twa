@@ -69,6 +69,12 @@ FolderCard::~FolderCard() {
     measures_.cancel();
     rooms_.cancel();
     watches_.cancel();
+
+    if (naming_) {
+        NamingEnded told_on;
+
+        told(told_on);
+    }
 }
 
 // A card out of its record in a layout (`saved`): its id, the folder (an empty one for this
@@ -174,9 +180,168 @@ std::optional<tal::fs::Entry> FolderCard::current() const {
 
     const Rows::Row& one = rows_->at(std::min(cursor_, rows_->rows() - 1));
 
-    if (one.up || one.volume) return std::nullopt;
+    if (one.up || one.volume || one.pending) return std::nullopt;
 
     return one.entry;
+}
+
+// Asks the views to edit the name of the entry under the cursor on the spot (`NamingBegun`), the
+// cursor before its extension (`name_cursor`); nothing on the way up, on this computer or while a
+// name is given already. Says whether it began.
+bool FolderCard::rename() {
+    const std::optional<tal::fs::Entry> entry = current();
+
+    if (naming_ || computer() || !entry || entry->where.name().empty()) return false;
+
+    const std::string name{entry->where.name()};
+
+    naming_ = Naming{entry->where, std::min(cursor_, rows_->rows() - 1)};
+
+    NamingBegun told_on{name, name_cursor(name, foldered(*entry)), {}};
+
+    told(told_on);
+
+    return true;
+}
+
+// A row for a new folder under the way up, still to be named, its name edited on the spot
+// (`NamingBegun`): empty, with the name it gets so as the hint (`fresh_folder`); the marks below
+// move along. Nothing on this computer or while a name is given already. Says whether it began.
+bool FolderCard::make_folder() {
+    if (naming_ || computer()) return false;
+
+    const std::size_t row = rows_->rows() > 0 && rows_->at(0).up ? 1 : 0;
+
+    std::set<std::size_t> moved_marks;
+
+    for (const std::size_t one : marks_) moved_marks.insert(one >= row ? one + 1 : one);
+
+    marks_ = std::move(moved_marks);
+    naming_ = Naming{std::nullopt, row};
+    naming_->fresh = fresh_folder(taken());
+    naming_->back = cursor_;
+    rows_->pend(row);
+    cursor_ = row;
+
+    NamingBegun told_on{std::string{}, 0, naming_->fresh};
+
+    told(told_on);
+
+    return true;
+}
+
+// The name typed so far: why it cannot be given (`Naming::flaw`, nothing for an empty name of a
+// new folder, which gets its own), told as `NamingChanged` when that changes.
+void FolderCard::typed(const std::string& text) {
+    if (!naming_) return;
+
+    std::string flaw = text.empty() && !naming_->from ? std::string{} : naming_flaw(text, taken());
+
+    if (flaw == naming_->flaw) return;
+
+    naming_->flaw = std::move(flaw);
+
+    NamingChanged told_on;
+
+    told(told_on);
+}
+
+// The name entered, by Enter or as the focus left (`left`). A good one is asked to be given
+// (`NameEntered`: the new folder's own name for an empty one); the name it had already ends the
+// naming. A flawed one waits for a better one, or ends the naming with nothing done once the focus
+// left.
+void FolderCard::entered(const std::string& text, bool left) {
+    if (!naming_) return;
+
+    typed(text);
+    naming_->left = left;
+
+    if (!naming_->flaw.empty()) {
+        if (left) abandon();
+
+        return;
+    }
+
+    if (naming_->from && text == naming_->from->name()) {
+        abandon();
+
+        return;
+    }
+
+    NameEntered told_on{naming_->from, folder_ / (text.empty() ? fresh_folder(taken()) : text)};
+
+    told(told_on);
+}
+
+// The name entered could not be given, for `why`: it stands as the flaw (`NamingChanged`) for a
+// better one, or, the focus gone, the naming ends.
+void FolderCard::refused(std::string why) {
+    if (!naming_) return;
+
+    if (naming_->left) {
+        abandon();
+
+        return;
+    }
+
+    naming_->flaw = std::move(why);
+
+    NamingChanged told_on;
+
+    told(told_on);
+}
+
+// The name was given: the naming ends (the folder is read again by who gave it).
+void FolderCard::named() { unnamed(false); }
+
+// The naming is given up: the row of a new folder goes, the cursor back where it stood, and the
+// name stays as it was.
+void FolderCard::abandon() { unnamed(true); }
+
+// Ends the naming: the row of a new folder goes (the cursor back where it stood before it came,
+// with `back`), the views hear `NamingEnded`, and a read of the folder that came meanwhile shows
+// now.
+void FolderCard::unnamed(bool back) {
+    if (!naming_) return;
+
+    const bool made = !naming_->from;
+    const std::size_t row = naming_->row;
+    const std::size_t was = naming_->back;
+
+    naming_.reset();
+
+    if (made) {
+        std::set<std::size_t> moved_marks;
+
+        for (const std::size_t one : marks_) moved_marks.insert(one > row ? one - 1 : one);
+
+        marks_ = std::move(moved_marks);
+        rows_->pend(std::nullopt);
+
+        if (back && was < rows_->rows()) {
+            cursor_ = was;
+            moved();
+        }
+    }
+
+    NamingEnded told_on;
+
+    told(told_on);
+
+    if (!stale_) return;
+
+    stale_ = false;
+    shown(entries_, std::exchange(stale_cursor_, std::nullopt), true);
+}
+
+// The names of the folder but the one renamed: those a name given may not take.
+std::vector<std::string> FolderCard::taken() const {
+    std::vector<std::string> made;
+
+    for (const tal::fs::Entry& one : entries_)
+        if (!naming_ || !naming_->from || !one.where.same(*naming_->from)) made.emplace_back(one.where.name());
+
+    return made;
 }
 
 // What a card that follows this one shows: the entry under the cursor (`current`), the folder
@@ -658,6 +823,8 @@ void FolderCard::searched(std::string_view start) {
 // `way` says (by `steps` for a travel) once the read succeeds; `keep` keeps the cursor and marks by
 // name.
 void FolderCard::started(tal::Path to, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps) {
+    if (naming_ && !to.same(folder_)) abandon();
+
     ++generation_;
     reads_.cancel();
     shelf_.left();
@@ -961,8 +1128,17 @@ tal::Task<void> FolderCard::watched(tal::fs::Watch watch, std::uint64_t generati
 // when they are still shown; else the cursor goes to `cursor` when it names an entry, or to the
 // first row. With a filter, a cursor that would stand on ".." or on nothing goes to the first
 // entry, when one is shown. This computer shows its volumes in the system's
-// order. The views hear `Remarked` and `Moved` once the rows are in.
+// order. The views hear `Remarked` and `Moved` once the rows are in. While a name is given on the
+// spot the rows wait as they are, and these show when the naming ends (`unnamed`).
 void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::string> cursor, bool keep) {
+    if (naming_) {
+        stale_ = true;
+
+        if (cursor) stale_cursor_ = std::move(cursor);
+
+        return;
+    }
+
     std::vector<std::string> marked_names;
     std::optional<std::string> at;
 
@@ -1098,6 +1274,6 @@ std::optional<std::size_t> FolderCard::row_of(std::string_view name) const {
 
 // Whether `row` is an entry that may be marked or carried: not the way up, a volume or a place of
 // this computer.
-bool FolderCard::markable(std::size_t row) const { return row < rows_->rows() && !rows_->at(row).up && !rows_->at(row).volume && !rows_->at(row).place; }
+bool FolderCard::markable(std::size_t row) const { return row < rows_->rows() && !rows_->at(row).up && !rows_->at(row).volume && !rows_->at(row).place && !rows_->at(row).pending; }
 
 }

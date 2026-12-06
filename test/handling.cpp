@@ -2,6 +2,7 @@
 #include <chrono>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,6 +27,8 @@
 #include "folder.hpp"
 #include "forms.hpp"
 #include "journal.hpp"
+#include "mainmenu.hpp"
+#include "properties.hpp"
 #include "queue.hpp"
 #include "said.hpp"
 #include "screen.hpp"
@@ -430,10 +433,14 @@ TRIAL("Trash and erase from the keys") {
     SAME(desk.memory->trashed().size(), std::size_t{1});
 }
 
-// F2 names the entry anew with the cursor before its extension; a wrong name leaves the answer idle
-// (Enter too), a taken one is said and the window stays, the same name closes the window. Ctrl+N
-// makes a folder; the cursor lands on it. Both go into the journal of changes (a name left as it
-// was does not), which Alt+Z shows, and Ctrl+Z undoes them, the newest first; Ctrl+Y does again
+// F2 names the entry anew on the spot: a field over its name, the cursor before its extension,
+// the foot saying what works. A wrong name (a slash, a name taken) lights the field and the foot
+// says why, Enter doing nothing; a name taken on the disk meanwhile, unknown to the card (its read
+// waits while the name is given), is refused after Enter and the field stays. Esc gives up, the
+// name as it was and the read that waited shown; the same name ends with nothing done. Ctrl+N puts
+// an empty row for a new folder under "..", which Esc takes away again, nothing made; named, the
+// folder is made and the cursor lands on it. Both go into the journal of changes (a name left as
+// it was does not), which Alt+Z shows, and Ctrl+Z undoes them, the newest first; Ctrl+Y does again
 // what was undone last. Alt+Z again picks the card there is.
 TRIAL("Rename and New folder") {
     Desk desk;
@@ -442,39 +449,104 @@ TRIAL("Rename and New folder") {
     furnished(desk);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    const auto editor = [&shown] {
+        auto* field = dynamic_cast<tal::Field*>(shown.screen->document()->focused());
+
+        return field != nullptr && field->has_class("editor") ? field : nullptr;
+    };
+    const auto listed = [&shown](const std::string& name) {
+        const std::vector<std::string> names = shown.folder(1).names();
+
+        return std::find(names.begin(), names.end(), name) != names.end();
+    };
 
     shown.folder(1).point("b.txt");
     scene.press(Key{Code::f2});
     scene.wait(0ms);
 
-    auto* form = shown.top<twa::NameForm>();
+    tal::Field* field = editor();
 
-    OUGHT(form != nullptr);
-    SAME(form != nullptr ? *form->field().cursor : std::size_t{0}, std::size_t{1});
+    OUGHT(field != nullptr);
 
-    form->field().text = std::string{"a/b"};
+    if (field == nullptr) return;
 
-    OUGHT(!form->note().text->empty());
+    SAME(*field->text, std::string{"b.txt"});
+    SAME(*field->cursor, std::size_t{1});
+    OUGHT(scene.where(twa::said::naming::rename()).has_value());
+    OUGHT(scene.where(twa::said::naming::rename_keys()).has_value());
+
+    field->text = std::string{"a/b"};
+    scene.wait(0ms);
+
+    OUGHT(field->has_class("wrong"));
+    OUGHT(scene.where(*twa::flaw("a/b")).has_value());
 
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
-    OUGHT(shown.top<twa::NameForm>() == form);
+    OUGHT(editor() == field);
     OUGHT(there(desk, "/home/b.txt"));
-    SAME(*form->note().text, *twa::flaw("a/b"));
 
-    form->field().text = std::string{"c.txt"};
+    field->text = std::string{"c.txt"};
+    scene.wait(0ms);
+
+    OUGHT(field->has_class("wrong"));
+    OUGHT(scene.where(twa::said::naming::taken("c.txt")).has_value());
+
+    scene.press(Key{Code::down});
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
-    SAME(*form->note().text, twa::said::forms::flaw::taken("c.txt"));
-    OUGHT(shown.top<twa::NameForm>() == form);
+    OUGHT(editor() == field);
+    OUGHT(there(desk, "/home/b.txt"));
 
-    form->field().text = std::string{"d.txt"};
+    desk.file("/home/e.txt", "late");
+    settled(desk, scene);
+    field->text = std::string{"e.txt"};
+    scene.wait(0ms);
+
+    OUGHT(field->has_class("wrong"));
+    OUGHT(!listed("e.txt"));
+
+    field->text = std::string{"f.txt"};
+    scene.wait(0ms);
+
+    OUGHT(!field->has_class("wrong"));
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    OUGHT(editor() == nullptr);
+    OUGHT(!scene.where(twa::said::naming::rename()).has_value());
+    OUGHT(listed("e.txt"));
+    OUGHT(!there(desk, "/home/f.txt"));
+    SAME(std::string{shown.folder(1).current()->where.name()}, std::string{"b.txt"});
+
+    shown.folder(1).point("e.txt");
+    scene.press(Key{Code::f2});
+    scene.wait(0ms);
+    desk.gone("/home/e.txt");
+    settled(desk, scene);
+    editor()->text = std::string{"g.txt"};
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
-    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(editor() != nullptr && editor()->has_class("wrong"));
+    OUGHT(!there(desk, "/home/g.txt"));
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    OUGHT(!listed("e.txt"));
+
+    shown.folder(1).point("b.txt");
+    scene.press(Key{Code::f2});
+    scene.wait(0ms);
+    editor()->text = std::string{"d.txt"};
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(editor() == nullptr);
     SAME(text_of(desk, "/home/d.txt"), std::string{"bee"});
     SAME(std::string{shown.folder(1).current()->where.name()}, std::string{"d.txt"});
 
@@ -483,11 +555,28 @@ TRIAL("Rename and New folder") {
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
-    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(editor() == nullptr);
+
+    const std::size_t rows = shown.folder(1).rows()->rows();
 
     scene.press(Key{U'n', Mods{.ctrl = true}});
     scene.wait(0ms);
-    shown.top<twa::NameForm>()->field().text = std::string{"made"};
+
+    OUGHT(editor() != nullptr);
+    SAME(shown.folder(1).rows()->rows(), rows + 1);
+    SAME(*editor()->hint, twa::said::browse::new_folder());
+    OUGHT(scene.where(twa::said::naming::make_keys(twa::said::browse::new_folder())).has_value());
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    OUGHT(editor() == nullptr);
+    SAME(shown.folder(1).rows()->rows(), rows);
+    OUGHT(!there(desk, ("/home/" + twa::said::browse::new_folder()).c_str()));
+
+    scene.press(Key{U'n', Mods{.ctrl = true}});
+    scene.wait(0ms);
+    scene.type("made");
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
@@ -1234,9 +1323,9 @@ TRIAL("Copy, cut and paste through the clipboard") {
     scene.click(b, MouseButton::right);
     settled(desk, scene);
 
-    OUGHT(scene.where(twa::said::menu::paste::text()).has_value());
+    OUGHT(scene.where(twa::said::commands::paste()).has_value());
 
-    scene.press(Key{static_cast<char32_t>(twa::said::menu::cut::key())});
+    scene.press(Key{twa::trial::menu_letter("cut")});
     settled(desk, scene);
 
     OUGHT(desk.clipboard->files == (tal::Handed{{Path{"/home/b.txt"}}, tal::Handing::cut}));
@@ -1244,7 +1333,7 @@ TRIAL("Copy, cut and paste through the clipboard") {
     scene.wait(1s);
     scene.click(b, MouseButton::right);
     settled(desk, scene);
-    scene.press(Key{static_cast<char32_t>(twa::said::menu::copy::key())});
+    scene.press(Key{twa::trial::menu_letter("copy")});
     settled(desk, scene);
 
     OUGHT(desk.clipboard->files == (tal::Handed{{Path{"/home/b.txt"}}, tal::Handing::copy}));
@@ -1252,10 +1341,143 @@ TRIAL("Copy, cut and paste through the clipboard") {
     scene.wait(1s);
     scene.click(b, MouseButton::right);
     settled(desk, scene);
-    scene.press(Key{static_cast<char32_t>(twa::said::menu::paste::key())});
+    scene.press(Key{twa::trial::menu_letter("paste")});
     settled(desk, scene);
 
     OUGHT(queue.all().back()->question().has_value());
+}
+
+// The menu of an entry under the right button holds the commands as the menus of the bar do: in
+// their order and groups, each with its icon, its key on the right and a letter of its own (no two
+// alike; one whose letters all went above has none, as in the bar), and Erase with the icon of danger; a folder has no "Open with". It opens under the row
+// clicked, which stays in sight, and over it where there is no room below. Below the last row the
+// folder's own menu: New folder, Paste (greyed while the clipboard holds nothing), Refresh and the
+// properties of the folder, which open in the pane beside. A name edited on the spot is given as
+// the focus leaves it (a click on the other pane).
+TRIAL("Menus under the right button, of an entry and of the folder; a name given as the focus leaves") {
+    Desk desk;
+    Scene scene{{.screen = {100, 30}}};
+
+    furnished(desk);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    const std::optional<Spot> up = scene.where("..");
+
+    OUGHT(up.has_value());
+
+    if (!up) return;
+
+    const std::vector<std::string> names = shown.folder(1).names();
+    const auto row_of = [&](const std::string& name) { return up->y + static_cast<int>(std::find(names.begin(), names.end(), name) - names.begin()); };
+    const auto line_of = [&scene](const std::string& said) {
+        const std::optional<Spot> at = scene.where(said);
+
+        return at ? scene.row(at->y) : std::string{};
+    };
+
+    scene.click(Spot{2, row_of("b.txt")}, MouseButton::right);
+    settled(desk, scene);
+
+    SAME(std::string{shown.folder(1).current()->where.name()}, std::string{"b.txt"});
+    SAME(scene.where(twa::said::commands::open())->y, row_of("b.txt") + 2);
+    OUGHT(line_of(twa::said::commands::copy()).find("Ctrl+C") != std::string::npos);
+    OUGHT(line_of(twa::said::commands::copy()).find("⧉") != std::string::npos);
+    OUGHT(line_of(twa::said::commands::erase()).find("⊘") != std::string::npos);
+    OUGHT(line_of(twa::said::commands::rename()).find("F2") != std::string::npos);
+    OUGHT(scene.where(twa::said::commands::open_with()).has_value());
+    OUGHT(scene.where(twa::said::commands::folder_new()).has_value());
+    OUGHT(scene.where(twa::said::commands::open())->y < scene.where(twa::said::commands::copy())->y);
+    OUGHT(scene.where(twa::said::commands::copy())->y < scene.where(twa::said::commands::folder_new())->y);
+    OUGHT(scene.where(twa::said::commands::folder_new())->y < scene.where(twa::said::commands::trash())->y);
+
+    std::set<char32_t> letters;
+    std::size_t lettered = 0;
+
+    for (const char* id : {"open", "open-in", "open-with", "preview", "properties", "copy", "cut", "paste", "copy-to", "move-to", "folder-new", "rename", "trash", "erase"})
+        if (const char32_t one = twa::trial::menu_letter(id); one != 0) {
+            letters.insert(tal::text::lowered(one));
+            ++lettered;
+        }
+
+    SAME(letters.size(), lettered);
+    OUGHT(lettered >= 13);
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+    scene.wait(1s);
+    scene.click(Spot{2, row_of("A")}, MouseButton::right);
+    settled(desk, scene);
+
+    OUGHT(!scene.where(twa::said::commands::open_with()).has_value());
+    OUGHT(scene.where(twa::said::commands::preview()).has_value());
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    for (int one = 0; one < 30; ++one) desk.file("/home/z" + std::to_string(100 + one) + ".txt", "z");
+
+    settled(desk, scene);
+    shown.folder(1).point("z115.txt");
+    settled(desk, scene);
+
+    const std::optional<Spot> low = scene.where("z115.txt");
+
+    OUGHT(low.has_value());
+
+    if (low) {
+        scene.wait(1s);
+        scene.click(Spot{low->x, low->y}, MouseButton::right);
+        settled(desk, scene);
+
+        OUGHT(scene.where(twa::said::commands::erase())->y < low->y);
+        SAME(scene.row(low->y).find("z115.txt") != std::string::npos, true);
+
+        scene.press(Key{Code::escape});
+        settled(desk, scene);
+    }
+
+    for (int one = 0; one < 30; ++one) desk.gone("/home/z" + std::to_string(100 + one) + ".txt");
+
+    settled(desk, scene);
+
+    const int below = up->y + static_cast<int>(shown.folder(1).names().size()) + 1;
+
+    scene.wait(1s);
+    scene.click(Spot{2, below}, MouseButton::right);
+    settled(desk, scene);
+
+    OUGHT(scene.where(twa::said::commands::folder_new()).has_value());
+    OUGHT(scene.where(twa::said::commands::folder_refresh()).has_value());
+    OUGHT(scene.where(twa::said::menu::folder_info()).has_value());
+    OUGHT(!scene.where(twa::said::commands::copy()).has_value());
+
+    const std::vector<std::optional<char32_t>> own = twa::lettered({twa::said::commands::folder_new(), twa::said::commands::paste(), twa::said::commands::folder_refresh(), twa::said::menu::folder_info()});
+    const std::size_t had = shown.screen->operations().all().size();
+
+    scene.press(Key{*own[1]});
+    settled(desk, scene);
+
+    SAME(shown.screen->operations().all().size(), had);
+
+    scene.press(Key{*own[3]});
+    settled(desk, scene);
+
+    auto* properties = dynamic_cast<twa::PropertiesCard*>(shown.screen->workspace().panes()[1]->card());
+
+    OUGHT(properties != nullptr);
+    OUGHT(properties != nullptr && !properties->entries().empty() && properties->entries().front().where.same(Path{"/home"}));
+    OUGHT(shown.screen->workspace().active() == shown.screen->workspace().panes()[0]);
+
+    shown.folder(1).point("b.txt");
+    scene.press(Key{Code::f2});
+    scene.wait(0ms);
+    scene.press(Key{Code::end});
+    scene.type("2");
+    scene.click(Spot{70, 10});
+    settled(desk, scene);
+
+    OUGHT(there(desk, "/home/b.txt2"));
+    OUGHT(!there(desk, "/home/b.txt"));
 }
 
 // Where there is no trash, the short window stands on Abort: Enter keeps the file. The view of the

@@ -114,7 +114,7 @@ public:
 
     void optioned(OptionsPart part = OptionsPart::look);
 
-    void contexted(tal::Spot at);
+    void contexted(FolderView& view, tal::Spot at);
 
     void carded(Card& card, tal::Spot at);
 
@@ -160,6 +160,12 @@ public:
 
 private:
     class Popup;
+
+    std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> positioned(Popup& popup, const std::vector<std::string>& ids);
+
+    tal::Task<void> pastable(std::shared_ptr<tal::Action> paste);
+
+    tal::Task<void> folder_shown(tal::Port<tal::fs::Files> files, tal::Path folder);
 
     void commanded();
 
@@ -265,6 +271,8 @@ private:
 
     void popped(std::shared_ptr<Popup> popup, std::optional<tal::Spot> at);
 
+    void naming_shown(const NamingShown& what);
+
     [[nodiscard]] tal::Layers* layers() const;
 
     [[nodiscard]] FolderCard* folder_card() const;
@@ -326,6 +334,9 @@ private:
     Alternate* foot_ = nullptr;
     tal::Row* bar_ = nullptr;
     Bin* bin_ = nullptr;
+    tal::Row* naming_ = nullptr;
+    tal::Label* naming_title_ = nullptr;
+    tal::Label* naming_said_ = nullptr;
     std::shared_ptr<tal::Label> told_keys_;
     std::vector<std::shared_ptr<tal::Node>> bar_kept_;
     std::vector<std::pair<const tal::Window*, std::string>> told_;

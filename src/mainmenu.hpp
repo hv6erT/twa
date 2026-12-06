@@ -14,6 +14,8 @@
 
 namespace twa {
 
+[[nodiscard]] std::vector<std::optional<char32_t>> lettered(const std::vector<std::string>& texts);
+
 class MainMenu {
 public:
     struct Planned;

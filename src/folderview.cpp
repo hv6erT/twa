@@ -88,7 +88,7 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
     }));
 
     hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) {
-        if (what.key != tal::Key{tal::Code::escape}) return;
+        if (what.key != tal::Key{tal::Code::escape} || table_->editor() != nullptr) return;
 
         if (noticing_ && *noticing_ != Reaching::Stage::offline) {
             what.take();
@@ -153,11 +153,57 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
     hooks_.add(card->on<Remarked>([this](Remarked&) { marked(); }));
     hooks_.add(card->on<Restated>([this](Restated&) { stated(); }));
     hooks_.add(card->on<Tallied>([this](Tallied&) { tally_->retold(); }));
+    hooks_.add(card->on<NamingBegun>([this](NamingBegun& what) { begun(what); }));
+    hooks_.add(card->on<NamingChanged>([this](NamingChanged&) { flawed(); }));
+    hooks_.add(card->on<NamingEnded>([this](NamingEnded&) {
+        typing_ = tal::Hook{};
+        table_->unedit();
+    }));
+    hooks_.add(table_->on<tal::Entered>([this](tal::Entered& what) {
+        what.take();
+        folder().entered(what.text, what.left);
+    }));
+    hooks_.add(table_->on<tal::Abandoned>([this](tal::Abandoned& what) {
+        what.take();
+        folder().abandon();
+    }));
 
     headed();
     marked();
     synced();
     stated();
+}
+
+// The card began giving a name on the spot (`FolderCard::rename`, `make_folder`): its row's name
+// is edited in the table, the column of names, as `what` says; each change of the text goes to the
+// card (`FolderCard::typed`), Enter or the focus leaving to `FolderCard::entered`, Esc to
+// `FolderCard::abandon`.
+void FolderView::begun(const NamingBegun& what) {
+    const std::optional<Naming>& naming = folder().naming();
+
+    if (!naming || naming->row >= table_->extent()) return;
+
+    table_->edit(naming->row, signed_kinds() || folder().recognition() != nullptr ? 1 : 0, what.text, what.cursor, what.hint);
+
+    tal::Field* field = table_->editor();
+
+    if (field == nullptr) return;
+
+    typing_ = field->on<tal::Changed>([this, field](tal::Changed& changed) {
+        if (changed.of(field->text)) folder().typed(*field->text);
+    });
+}
+
+// The field of the name in the look of a wrong one (class "wrong") while the card finds a flaw in
+// it.
+void FolderView::flawed() {
+    tal::Field* field = table_->editor();
+    const std::optional<Naming>& naming = folder().naming();
+
+    if (field == nullptr) return;
+
+    if (naming && !naming->flaw.empty()) field->add_class("wrong");
+    else field->drop_class("wrong");
 }
 
 // The card shown.

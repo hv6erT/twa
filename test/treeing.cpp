@@ -177,14 +177,30 @@ TRIAL("Tree: a folder card led, files handled, favourites and weights, kept with
 
     SAME(shown.folder().folder(), Path{"/home/Dokumenty"});
 
+    const auto editor = [&shown] {
+        auto* field = dynamic_cast<tal::Field*>(shown.screen->document()->focused());
+
+        return field != nullptr && field->has_class("editor") ? field : nullptr;
+    };
+    auto& view = dynamic_cast<twa::TreeView&>(*space.active()->view());
+    const std::size_t rows = view.list().extent();
+
     scene.press(Key{U'n', Mods{.ctrl = true}});
     Shown::settled(desk, scene);
 
-    auto* naming = shown.top<twa::NameForm>();
+    OUGHT(editor() != nullptr);
+    SAME(view.list().edited(), std::optional<std::size_t>{dokumenty + 1});
+    SAME(view.list().extent(), rows + 1);
 
-    OUGHT(naming != nullptr);
+    scene.press(Key{Code::escape});
+    Shown::settled(desk, scene);
 
-    naming->field().text = std::string{"Nowe"};
+    OUGHT(editor() == nullptr);
+    SAME(view.list().extent(), rows);
+
+    scene.press(Key{U'n', Mods{.ctrl = true}});
+    Shown::settled(desk, scene);
+    scene.type("Nowe");
     scene.press(Key{Code::enter});
     Shown::settled(desk, scene);
 
@@ -193,11 +209,14 @@ TRIAL("Tree: a folder card led, files handled, favourites and weights, kept with
 
     scene.press(Key{Code::f2});
     Shown::settled(desk, scene);
-    naming = shown.top<twa::NameForm>();
 
-    OUGHT(naming != nullptr);
+    OUGHT(editor() != nullptr);
 
-    naming->field().text = std::string{"Inne"};
+    if (tal::Field* field = editor()) {
+        SAME(*field->text, std::string{"Nowe"});
+        field->text = std::string{"Inne"};
+    }
+
     scene.press(Key{Code::enter});
     Shown::settled(desk, scene);
 

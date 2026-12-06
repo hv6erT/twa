@@ -59,7 +59,9 @@ tal::Entry FolderTree::entry(std::size_t row, std::size_t column) const {
 
     made.elide = tal::Elide::end;
 
-    if (one.place) {
+    if (one.pending) {
+        made.text = std::string{};
+    } else if (one.place) {
         made.text = one.place->text + (one.note.empty() ? std::string{} : "  " + one.note);
         made.part = one.place->kind == Place::Kind::share ? "" : "volume";
     } else if (one.where.empty()) {
@@ -262,6 +264,46 @@ tal::Task<tal::Path> FolderTree::created(tal::Path folder) {
     co_return made;
 }
 
+// Puts the row of a folder still to be named (`Line::pending`, empty) first under the row
+// `under`, a level deeper, the one there was taken away first; none takes it away. Gives its row.
+std::optional<std::size_t> FolderTree::pend(std::optional<std::size_t> under) {
+    for (std::size_t row = 0; row < lines_.size(); ++row)
+        if (lines_[row].pending) {
+            if (under && *under > row) --*under;
+
+            lines_.erase(lines_.begin() + static_cast<std::ptrdiff_t>(row));
+            told(tal::Changes{tal::Changes::Kind::removed, row, 1});
+
+            break;
+        }
+
+    if (!under || *under >= lines_.size()) return std::nullopt;
+
+    Line made;
+
+    made.depth = lines_[*under].depth + 1;
+    made.branch = tal::Branch::leaf;
+    made.filled = true;
+    made.pending = true;
+    lines_.insert(lines_.begin() + static_cast<std::ptrdiff_t>(*under + 1), std::move(made));
+    told(tal::Changes{tal::Changes::Kind::inserted, *under + 1, 1});
+
+    return *under + 1;
+}
+
+// The names of the rows right under the row `row` (the folders it holds, as far as they were
+// read), not the one still to be named.
+std::vector<std::string> FolderTree::names_under(std::size_t row) const {
+    std::vector<std::string> made;
+
+    if (row >= lines_.size()) return made;
+
+    for (std::size_t at = row + 1; at < lines_.size() && lines_[at].depth > lines_[row].depth; ++at)
+        if (lines_[at].depth == lines_[row].depth + 1 && !lines_[at].pending) made.emplace_back(lines_[at].where.name());
+
+    return made;
+}
+
 // Shows hidden and system folders and files from now on, or not (`shown`); the rows read already
 // stay as they are until they are read again.
 void FolderTree::hidden(bool shown) { hidden_ = shown; }
@@ -287,7 +329,7 @@ std::optional<std::size_t> FolderTree::jumped(std::size_t from, std::string_view
 // The row of `folder` (this computer, for an empty path), or none.
 std::optional<std::size_t> FolderTree::row_of(const tal::Path& folder) const {
     for (std::size_t row = 0; row < lines_.size(); ++row)
-        if (lines_[row].where.same(folder)) return row;
+        if (!lines_[row].pending && lines_[row].where.same(folder)) return row;
 
     return std::nullopt;
 }

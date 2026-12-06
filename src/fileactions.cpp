@@ -129,60 +129,72 @@ void FileActions::trashing(tal::Port<tal::fs::Files> files, std::vector<tal::fs:
         if (tal::Button* kept = button_of(*question, *cancel)) hooks_.add(standing(*question, *kept));
 }
 
-// F2: the window naming the entry under the cursor (of a folder card, or the folder of a tree)
-// anew, the cursor before its extension.
+// F2: the name of the entry under the cursor of the active folder card (or of the folder under the
+// cursor of a tree) edited on the spot (`Nameable::rename`), followed until it is given
+// (`watched`).
 void FileActions::renamed() {
-    FolderCard* card = folder_card();
-    TreeCard* tree = tree_card();
-    const std::optional<tal::fs::Entry> entry = card != nullptr ? card->current() : tree != nullptr ? tree->entry() : std::nullopt;
+    Card* card = folder_card() != nullptr ? static_cast<Card*>(folder_card()) : tree_card();
+    auto* naming = dynamic_cast<Nameable*>(card);
 
-    if (entry == std::nullopt) return;
-
-    const tal::Path from = entry->where;
-    const std::string name{from.name()};
-    const tal::Port<tal::fs::Files> files = card != nullptr ? card->files() : tree->files();
-    const std::weak_ptr<Card> seen = card != nullptr ? card->weak_from_this() : tree->weak_from_this();
-    auto form = std::make_shared<NameForm>(said::forms::rename(), said::forms::change(), name, [this, files, seen, from](NameForm& asking, std::string chosen_name) {
-        works_.run(named(std::static_pointer_cast<NameForm>(asking.shared_from_this()), files, seen, from, from.parent() / chosen_name));
-    });
-    const std::size_t dot = entry->type == tal::fs::Type::folder ? std::string::npos : name.rfind('.');
-
-    form->field().cursor = dot != std::string::npos && dot > 0 ? dot : name.size();
-
-    if (shown(form)) form->focused();
+    if (naming != nullptr && naming->rename()) watched(*card, false);
 }
 
-// Ctrl+N: the window naming a new folder in the folder of the active folder card, or of the row
-// under the cursor of a tree; nothing in this computer.
+// Ctrl+N: a new folder named on the spot in the folder of the active folder card, or under the
+// folder under the cursor of a tree (`Nameable::make_folder`); nothing in this computer.
 void FileActions::created() {
-    FolderCard* card = folder_card();
-    TreeCard* tree = tree_card();
-    const std::optional<tal::Path> place = tree != nullptr ? tree->place() : std::nullopt;
+    Card* card = folder_card() != nullptr ? static_cast<Card*>(folder_card()) : tree_card();
+    auto* naming = dynamic_cast<Nameable*>(card);
 
-    if ((card == nullptr || card->computer()) && !place) return;
-
-    const tal::Path folder = card != nullptr ? card->folder() : *place;
-    const tal::Port<tal::fs::Files> files = card != nullptr ? card->files() : tree->files();
-    const std::weak_ptr<Card> seen = card != nullptr ? card->weak_from_this() : tree->weak_from_this();
-    auto form = std::make_shared<NameForm>(said::forms::folder_new(), said::forms::create(), said::forms::folder_named(), [this, files, seen, folder](NameForm& asking, std::string chosen_name) {
-        works_.run(named(std::static_pointer_cast<NameForm>(asking.shared_from_this()), files, seen, std::nullopt, folder / chosen_name));
-    });
-
-    if (shown(form)) form->focused();
+    if (naming != nullptr && naming->make_folder()) watched(*card, true);
 }
 
-// The window of a name (`form`) asked to rename `from` to `to` (or, without `from`, to make the
-// folder `to`) through `files`: done, the window closes; what stood in the way the window says,
-// staying.
-tal::Task<void> FileActions::named(std::weak_ptr<NameForm> form, tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to) {
-    tal::Task<std::string> naming = renaming(std::move(files), std::move(card), std::move(from), std::move(to));
+// Follows the name given on the spot in `card` (a new folder's, when `making`): each name entered
+// is given (`given`), and how the naming stands is told as `NamingShown`, for the foot of the
+// screen, until it ends.
+void FileActions::watched(Card& card, bool making) {
+    const std::weak_ptr<Card> held = card.weak_from_this();
+
+    naming_ = tal::Hooks{};
+    naming_.add(card.on<NameEntered>([this, held](NameEntered& what) {
+        const std::shared_ptr<Card> one = held.lock();
+
+        if (auto* naming = dynamic_cast<Nameable*>(one.get())) works_.run(given(held, naming->files(), what.from, what.to));
+    }));
+    naming_.add(card.on<NamingChanged>([this, held, making](NamingChanged&) { naming_told(held, making); }));
+    naming_.add(card.on<NamingEnded>([this](NamingEnded&) {
+        NamingShown told_on{NamingShown::What::none, {}, {}};
+
+        told(told_on);
+    }));
+    naming_told(held, making);
+}
+
+// Tells how the naming in `card` stands (`NamingShown`): what is done (a new folder's name, when
+// `making`), the flaw of the name typed, and the name a new folder left empty gets.
+void FileActions::naming_told(const std::weak_ptr<Card>& card, bool making) {
+    const std::shared_ptr<Card> one = card.lock();
+    const auto* naming = dynamic_cast<const Nameable*>(one.get());
+
+    if (naming == nullptr || !naming->naming()) return;
+
+    NamingShown told_on{making ? NamingShown::What::making : NamingShown::What::renaming, naming->naming()->flaw, naming->naming()->fresh};
+
+    told(told_on);
+}
+
+// Gives the name entered in `card`: renames `from` to `to` through `files` (or, without `from`,
+// makes the folder `to`); done, the naming ends; refused, the card hears why and the name waits
+// for a better one.
+tal::Task<void> FileActions::given(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to) {
+    tal::Task<std::string> naming = renaming(std::move(files), card, std::move(from), std::move(to));
     const std::string trouble = co_await std::move(naming);
-    const std::shared_ptr<NameForm> window = form.lock();
+    const std::shared_ptr<Card> one = card.lock();
+    auto* held = dynamic_cast<Nameable*>(one.get());
 
-    if (window == nullptr) co_return;
+    if (held == nullptr) co_return;
 
-    if (!trouble.empty()) window->refused(trouble);
-    else window->close();
+    if (trouble.empty()) held->named();
+    else held->refused(trouble);
 }
 
 // Renames `from` to `to` (or, without `from`, makes the folder `to`) through `files`, unless

@@ -9,7 +9,9 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "mainmenu.hpp"
 #include "preset.hpp"
+#include "said.hpp"
 
 namespace twa::trial {
 
@@ -683,6 +685,32 @@ const tal::Button* button_said(const tal::Node& within, const std::string& said)
     }
 
     return nullptr;
+}
+
+// The letter of the command `id` in the menu of an entry under the right button (of a folder, with
+// `folder`, which has no "Open with"), its positions in the order the screen gives them, each the
+// first letter free (`lettered`); 0 for none.
+char32_t menu_letter(std::string_view id, bool folder) {
+    namespace said = twa::said::commands;
+
+    std::vector<std::pair<std::string_view, std::string>> positions{{"open", said::open()},           {"open-in", said::open_in()},   {"open-with", said::open_with()},
+                                                                     {"preview", said::preview()},     {"properties", said::properties()}, {"copy", said::copy()},
+                                                                     {"cut", said::cut()},             {"paste", said::paste()},       {"copy-to", said::copy_to()},
+                                                                     {"move-to", said::move_to()},     {"folder-new", said::folder_new()}, {"rename", said::rename()},
+                                                                     {"trash", said::trash()},         {"erase", said::erase()}};
+
+    if (folder) std::erase_if(positions, [](const auto& one) { return one.first == "open-with"; });
+
+    std::vector<std::string> texts;
+
+    for (const auto& one : positions) texts.push_back(one.second);
+
+    const std::vector<std::optional<char32_t>> letters = lettered(texts);
+
+    for (std::size_t at = 0; at < positions.size(); ++at)
+        if (positions[at].first == id) return letters[at].value_or(0);
+
+    return 0;
 }
 
 }
