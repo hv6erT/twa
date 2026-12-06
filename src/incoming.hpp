@@ -155,4 +155,6 @@ struct Nested {
 
 [[nodiscard]] std::optional<tal::fs::Entry> largest_of(const tal::Path& folder, const std::vector<tal::fs::Entry>& laid);
 
+[[nodiscard]] std::vector<tal::fs::Entry> lying_in(const tal::Path& folder, const std::vector<tal::fs::Entry>& laid);
+
 }

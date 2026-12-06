@@ -876,9 +876,15 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
             continue;
         }
 
+        // What lies in the folder, read once for the film, its files beside it and its folders.
+        const std::vector<tal::fs::Entry> laid = folder ? co_await laid_of(files, one.entry) : std::vector<tal::fs::Entry>{};
         std::optional<tal::Path> film{one.entry.where};
 
-        if (folder) film = co_await largest_in(files, one.entry.where);
+        if (folder) {
+            const std::optional<tal::fs::Entry> largest = largest_of(one.entry.where, laid);
+
+            film = largest ? std::optional<tal::Path>{largest->where} : std::nullopt;
+        }
 
         if (!film) {
             made.placings.push_back(Operation::Placing{one.entry, root / one.entry.where.name()});
@@ -906,14 +912,14 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
 
         const std::string old_stem{film->stem()};
         const std::string new_stem{target.stem()};
-        const std::vector<tal::fs::Entry> beside = co_await listed_in(files, folder ? one.entry.where : film->parent());
+        const std::vector<tal::fs::Entry> beside = folder ? lying_in(one.entry.where, laid) : co_await listed_in(files, film->parent());
         std::set<std::string> named_so;
 
         for (const tal::fs::Entry& file : beside)
             if (!folder_like(file)) named_so.insert(tal::text::lowered(renamed_with(file.where.name(), old_stem, new_stem)));
 
         if (folder) {
-            const Nested inner = co_await nested_of(files, one.entry.where, target.parent(), new_stem, named_so, rules, co_await laid_of(files, one.entry));
+            const Nested inner = co_await nested_of(files, one.entry.where, target.parent(), new_stem, named_so, rules, laid);
 
             retargeted.insert(retargeted.end(), inner.subtitles.begin(), inner.subtitles.end());
         }
@@ -1099,6 +1105,16 @@ tal::Task<std::vector<tal::fs::Entry>> laid_of(tal::Port<tal::fs::Files> files, 
     }
 
     co_return made;
+}
+
+// What lies in `folder` itself among `laid` (`laid_of`), as a listing of it gives it.
+std::vector<tal::fs::Entry> lying_in(const tal::Path& folder, const std::vector<tal::fs::Entry>& laid) {
+    std::vector<tal::fs::Entry> made;
+
+    for (const tal::fs::Entry& one : laid)
+        if (one.where.parent().same(folder)) made.push_back(one);
+
+    return made;
 }
 
 // The entry of the largest film lying in `folder` itself among `laid` (`laid_of`), or none.
