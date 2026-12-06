@@ -9,6 +9,7 @@
 #include "tal/trouble.hpp"
 
 #include "library.hpp"
+#include "moments.hpp"
 #include "said.hpp"
 
 namespace twa {
@@ -150,8 +151,12 @@ std::optional<HistoryEntry> entry_read(const tal::json::Value& record, const tal
 
     HistoryEntry made;
 
+    const std::optional<std::chrono::system_clock::time_point> moment = moment_of(std::chrono::milliseconds{when->integer()});
+
+    if (!moment) return std::nullopt;
+
     made.number = static_cast<std::uint64_t>(number->integer());
-    made.when = std::chrono::system_clock::time_point{std::chrono::milliseconds{when->integer()}};
+    made.when = *moment;
     made.act = *done;
 
     if (const tal::json::Value* reverts = record.find("reverts"); reverts != nullptr && reverts->kind() == tal::json::Kind::integer && reverts->integer() >= 0)

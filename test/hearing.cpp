@@ -77,6 +77,7 @@ TRIAL("Music: what fpcalc writes, and the tracks listened to") {
     SAME(thrown([&] { return twa::print_read("ERROR: no audio"); }), std::optional<tal::Kind>{tal::Kind::malformed});
     SAME(thrown([&] { return twa::print_read(R"({"duration": 0, "fingerprint": "AQAB"})"); }), std::optional<tal::Kind>{tal::Kind::malformed});
     SAME(thrown([&] { return twa::print_read(R"({"duration": 20})"); }), std::optional<tal::Kind>{tal::Kind::malformed});
+    SAME(thrown([&] { return twa::print_read(R"({"duration": 1e300, "fingerprint": "AQAB"})"); }), std::optional<tal::Kind>{tal::Kind::malformed});
 
     SAME(twa::sampled(12, 3), (std::vector<std::size_t>{0, 6, 11}));
     SAME(twa::sampled(2, 3), (std::vector<std::size_t>{0, 1}));

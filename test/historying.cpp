@@ -28,6 +28,7 @@
 #include "folder.hpp"
 #include "history.hpp"
 #include "item.hpp"
+#include "moments.hpp"
 #include "historycard.hpp"
 #include "journal.hpp"
 #include "library.hpp"
@@ -408,4 +409,17 @@ TRIAL("History: the library's trash past its days, erased only with consent") {
     again.settled();
 
     OUGHT(!folder.aged().has_value());
+}
+
+// The moments of twa's files: one from the epoch to the year 9999 read as it is; one before the
+// epoch, or past that year, whose count would leave the bounds of the clock, is none.
+TRIAL("History: moments read from files within the bounds of the clock") {
+    using namespace std::chrono;
+
+    SAME(twa::moment_of(milliseconds{0}), std::optional<system_clock::time_point>{system_clock::time_point{}});
+    SAME(twa::moment_of(milliseconds{1764972000123}), std::optional<system_clock::time_point>{system_clock::time_point{milliseconds{1764972000123}}});
+    SAME(twa::moment_of(seconds{1764972000}), std::optional<system_clock::time_point>{system_clock::time_point{seconds{1764972000}}});
+    SAME(twa::moment_of(milliseconds{-1}), std::optional<system_clock::time_point>{});
+    SAME(twa::moment_of(milliseconds{9000000000000000000}), std::optional<system_clock::time_point>{});
+    SAME(twa::moment_of(seconds{253402300800}), std::optional<system_clock::time_point>{});
 }

@@ -61,7 +61,12 @@ Fingerprint print_read(std::string_view output) {
     if (length != nullptr && length->kind() == tal::json::Kind::number) seconds = length->number();
     else if (length != nullptr && length->kind() == tal::json::Kind::integer) seconds = static_cast<double>(length->integer());
 
-    if (print == nullptr || print->kind() != tal::json::Kind::string || print->string().empty() || seconds <= 0.0) throw tal::Trouble{tal::Kind::malformed, "fpcalc: no fingerprint"};
+    // A length past a week is no recording (and its milliseconds would leave the bounds of their
+    // count); it is no fingerprint either.
+    constexpr double most_seconds = 7.0 * 24 * 3600;
+
+    if (print == nullptr || print->kind() != tal::json::Kind::string || print->string().empty() || !(seconds > 0.0 && seconds <= most_seconds))
+        throw tal::Trouble{tal::Kind::malformed, "fpcalc: no fingerprint"};
 
     return Fingerprint{std::chrono::milliseconds{std::llround(seconds * 1000.0)}, print->string()};
 }

@@ -220,6 +220,11 @@ std::optional<std::chrono::system_clock::time_point> stamped(std::string_view te
         made.tm_hour != wanted.tm_hour || made.tm_min != wanted.tm_min || made.tm_sec != wanted.tm_sec)
         return std::nullopt;
 
+    // A moment the clock cannot hold (with nanoseconds, after the year 2262) is none.
+    if (moment > std::chrono::system_clock::to_time_t(std::chrono::system_clock::time_point::max()) ||
+        moment < std::chrono::system_clock::to_time_t(std::chrono::system_clock::time_point::min()))
+        return std::nullopt;
+
     return std::chrono::system_clock::from_time_t(moment);
 }
 

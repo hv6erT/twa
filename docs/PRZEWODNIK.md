@@ -159,7 +159,7 @@ pozycje, które się zmieniły (Ctrl+R czyta wszystkie). Źródła (Opcje → Bi
 TVmaze, AniList, w kolejności pierwszeństwa) są pytane o to, czego dysk nie rozstrzyga; ich
 odpowiedzi zostają w `.twa`. TMDB wymaga własnego klucza (themoviedb.org → Settings → API), który
 trafia do magazynu systemu. AcoustID (rozpoznawanie utworów po dźwięku) też ma klucz w magazynie
-systemu (acoustid.org → New application, Enter na jego wierszu) i działa tylko z programem fpcalc
+systemu (klucz aplikacji z acoustid.org/new-application, nie klucz użytkownika z acoustid.org/api-key; Enter na jego wierszu) i działa tylko z programem fpcalc
 leżącym obok twa; bez któregoś z nich wiersz mówi, czego brak, i AcoustID jest wyłączony.
 
 Alt+U otwiera przegląd całej biblioteki, w której jest aktywna karta folderu: to samo okno i to

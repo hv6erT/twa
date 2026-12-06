@@ -12,6 +12,7 @@
 #include "evidence.hpp"
 #include "incoming.hpp"
 #include "library.hpp"
+#include "moments.hpp"
 #include "shelving.hpp"
 
 namespace twa {
@@ -88,7 +89,7 @@ std::optional<Printed> printed_read(const tal::json::Value& record) {
 
     made.print.size = static_cast<std::uint64_t>(*size);
     made.print.whole = text_at(record, "whole");
-    made.when = std::chrono::system_clock::time_point{std::chrono::seconds{number_at(record, "when").value_or(0)}};
+    made.when = moment_of(std::chrono::seconds{number_at(record, "when").value_or(0)}).value_or(std::chrono::system_clock::time_point{});
     made.title = text_at(record, "title");
 
     if (const std::optional<std::int64_t> year = number_at(record, "year")) made.year = static_cast<int>(*year);

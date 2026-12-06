@@ -1,4 +1,5 @@
 #include <chrono>
+#include <cmath>
 #include <optional>
 #include <string>
 #include <utility>
@@ -428,6 +429,12 @@ TRIAL("Music: the releases of an album weighed") {
     SAME(twa::album_weighed(disk, uk).near, std::size_t{3});
     SAME(twa::album_weighed(disk, us).near, std::size_t{0});
     OUGHT(twa::album_weighed(disk, uk).by_lengths > 1000.0 * twa::album_weighed(disk, us).by_lengths);
+
+    // Lengths far from every track (a day long, against a release whose tracks are as long) weigh
+    // within bounds, never no number at all.
+    const twa::AlbumWeighing endless = twa::album_weighed(album_clues(1979, {86400, 86400, 86400}), release("day", 1979, 1979, {1, 1, 1}));
+
+    OUGHT(!std::isnan(endless.by_lengths) && endless.by_lengths > 0.0 && !std::isnan(endless.score()));
 
     const twa::AlbumWeighing reissue = twa::album_weighed(disk, release("re", 2011, 1979, {200, 180, 240}));
     const twa::AlbumWeighing near = twa::album_weighed(disk, release("near", 2011, 1978, {200, 180, 240}));

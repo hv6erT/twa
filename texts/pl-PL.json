@@ -1655,7 +1655,7 @@
     "key_label_acoustid": "Klucz aplikacji",
     "key_goes": "Trafi do: {} jako „{}”.",
     "key_free": "Klucz za darmo: themoviedb.org → Ustawienia → API",
-    "key_free_acoustid": "Klucz za darmo: acoustid.org → New application",
+    "key_free_acoustid": "Klucz aplikacji za darmo: acoustid.org/new-application (nie klucz użytkownika z acoustid.org/api-key)",
     "check_save": "Sprawdź i zapisz",
     "save_unchecked": "Zapisz bez sprawdzenia",
     "key_refused": "✘ {} odrzuca ten klucz ({}: {}). Nic nie zostało zapisane; popraw klucz albo weź nowy.",
@@ -1663,7 +1663,8 @@
     "show": "Pokaż",
     "hide": "Ukryj",
     "forget": "Usuń klucz",
-    "unsaved": "Nie zapisano: {}"
+    "unsaved": "Nie zapisano: {}",
+    "key_user_acoustid": "Klucz z acoustid.org/api-key jest kluczem użytkownika, do wysyłania odcisków; rozpoznawanie potrzebuje klucza aplikacji: acoustid.org/new-application."
   },
   "top": {
     "menu": "Menu",

@@ -72,4 +72,6 @@ TRIAL("Music: the disc ID from a log or a cue sheet") {
     SAME(twa::toc_of_cue(cue, std::nullopt), std::optional<twa::Toc>{});
     SAME(twa::toc_of_cue(std::string{cue} + "FILE \"Bonus.flac\" WAVE\n  TRACK 07 AUDIO\n    INDEX 01 00:00:00\n", 1270827ms), std::optional<twa::Toc>{});
     SAME(twa::toc_of_log("Exact Audio Copy\r\nno table\r\n"), std::optional<twa::Toc>{});
+    SAME(twa::toc_of_cue("FILE \"a.flac\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 999999999:00:00\n", 1270827ms), std::optional<twa::Toc>{});
+    SAME(twa::toc_of_cue(cue, std::chrono::milliseconds{std::chrono::hours{24 * 365}}), std::optional<twa::Toc>{});
 }

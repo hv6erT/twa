@@ -344,6 +344,7 @@ tal::Task<void> Screen::keyed(std::weak_ptr<KeyForm> form, std::string source, s
 
         if (!unreached.empty() || !*kept) {
             if (window != nullptr && !unreached.empty()) window->unreached(said::sources::key_unreached(unreached));
+            else if (window != nullptr && hearing) window->refused(said::sources::key_refused(source_named(source), std::to_string(answer.status), refusal_of(answer)) + " " + said::sources::key_user_acoustid());
             else if (window != nullptr) window->refused(said::sources::key_refused(source_named(source), std::to_string(answer.status), refusal_of(answer)));
 
             tal::crypto::wiped(*key);

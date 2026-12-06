@@ -56,8 +56,11 @@ bool recognizable(const tal::fs::Entry& one, Holding holding) {
     return folder_like(one) || (holding == Holding::music ? sound(name) : video(name));
 }
 
-// The number of the disc a folder of an album names ("Disc 2", "CD2", "Disk 1"); none for another.
+// The number of the disc a folder of an album names ("Disc 2", "CD2", "Disk 1"); none for another,
+// and none for a number past `most_discs`, which no album has.
 std::optional<int> disc_named(std::string_view name) {
+    constexpr int most_discs = 999;
+
     const std::string lowered = tal::text::lowered(name);
 
     for (const std::string_view word : {std::string_view{"disc"}, std::string_view{"disk"}, std::string_view{"cd"}}) {
@@ -72,7 +75,7 @@ std::optional<int> disc_named(std::string_view name) {
         int made = 0;
 
         for (; at < lowered.size(); ++at) {
-            if (lowered[at] < '0' || lowered[at] > '9') return std::nullopt;
+            if (lowered[at] < '0' || lowered[at] > '9' || made > most_discs) return std::nullopt;
 
             made = made * 10 + (lowered[at] - '0');
         }

@@ -280,6 +280,7 @@ TRIAL("Sourcing: AcoustID, fpcalc beside the program and its key") {
 
     OUGHT(shown.layers->top() == form);
     OUGHT(scene.where("✘ AcoustID").has_value());
+    OUGHT(scene.where("acoustid.org/api-key").has_value());
     OUGHT(!desk.secrets->held.contains("twa: AcoustID"));
     SAME(desk.web->asked.back().method, std::string{"POST"});
 

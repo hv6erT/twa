@@ -161,7 +161,7 @@ entries that changed (Ctrl+R reads them all). The sources (Options → Library �
 TVmaze, AniList, in the order of their precedence) are asked of what the disk does not settle;
 their answers stay in `.twa`. TMDB wants a key of your own (themoviedb.org → Settings → API),
 which goes to the store of the system. AcoustID (tracks told by their sound) keeps its key there
-too (acoustid.org → New application, Enter on its row) and works only with the program fpcalc
+too (an application key from acoustid.org/new-application, not the user key of acoustid.org/api-key; Enter on its row) and works only with the program fpcalc
 lying beside twa; without either its row says what is missing, and AcoustID stays off.
 
 Alt+U opens the review of the whole library the active folder card is in: the window and the sieve

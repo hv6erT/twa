@@ -70,7 +70,11 @@ std::optional<std::int64_t> number_at(const Value& one, std::string_view name) {
 
     if (found->kind() == Kind::integer) return found->integer();
 
-    if (found->kind() == Kind::number) return static_cast<std::int64_t>(found->number());
+    // A fraction is cut to its whole part; one past the bounds of the count (or no number at all)
+    // is none, as a cast of it would be undefined.
+    constexpr double bound = 9.0e18;
+
+    if (found->kind() == Kind::number && found->number() > -bound && found->number() < bound) return static_cast<std::int64_t>(found->number());
 
     return std::nullopt;
 }
@@ -84,7 +88,11 @@ const Value* array_at(const Value& one, std::string_view name) {
 
 // `minutes` as a runtime, none for none or for nothing at all.
 std::optional<std::chrono::minutes> runtime_of(std::optional<std::int64_t> minutes) {
-    return minutes && *minutes > 0 ? std::optional<std::chrono::minutes>{std::chrono::minutes{*minutes}} : std::nullopt;
+    // No film lasts a hundred days; a runtime past it is a mistake of the source, and its
+    // milliseconds would leave the bounds of their count.
+    constexpr std::int64_t most_minutes = 100 * 24 * 60;
+
+    return minutes && *minutes > 0 && *minutes <= most_minutes ? std::optional<std::chrono::minutes>{std::chrono::minutes{*minutes}} : std::nullopt;
 }
 
 // A request of `method` to the address `address`, which twa builds and which therefore parses;
@@ -1116,7 +1124,9 @@ tal::Task<std::optional<AlbumRelease>> MusicBrainzSource::released(std::string i
             released.title = text_at(one, "title");
             released.artist = credited(one);
 
-            if (const std::optional<std::int64_t> length = number_at(one, "length"); length && *length > 0) released.length = std::chrono::milliseconds{*length};
+            // A track past a day long is a mistake of the source, left out of the sums of lengths.
+            if (const std::optional<std::int64_t> length = number_at(one, "length"); length && *length > 0 && *length < 24LL * 3600 * 1000)
+                released.length = std::chrono::milliseconds{*length};
 
             if (recording != nullptr && recording->kind() == Kind::object) {
                 released.recording_id = text_at(*recording, "id");

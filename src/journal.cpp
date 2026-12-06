@@ -12,6 +12,7 @@
 #include "tal/trouble.hpp"
 
 #include "library.hpp"
+#include "moments.hpp"
 #include "said.hpp"
 
 namespace twa {
@@ -421,8 +422,12 @@ std::optional<Journal::Record> record_of(const tal::json::Value& one) {
 
     Journal::Record made;
 
+    const std::optional<std::chrono::system_clock::time_point> moment = moment_of(std::chrono::milliseconds{when->integer()});
+
+    if (!moment) return std::nullopt;
+
     made.id = static_cast<std::uint64_t>(id->integer());
-    made.when = std::chrono::system_clock::time_point{std::chrono::milliseconds{when->integer()}};
+    made.when = *moment;
     made.act = static_cast<Journal::Act>(*act);
 
     if (const tal::json::Value* dropped = one.find("dropped"); dropped != nullptr && dropped->kind() == tal::json::Kind::boolean) made.dropped = dropped->boolean();

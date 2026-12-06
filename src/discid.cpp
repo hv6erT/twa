@@ -27,6 +27,10 @@ constexpr int session_gap = 11400;
 // The most tracks a disc has.
 constexpr int most_tracks = 99;
 
+// The most minutes an image of a disc is taken to last; a sheet or a length past it is no disc
+// (and the sectors of it stay far from the bounds of int).
+constexpr int most_minutes = 999;
+
 // `text` without spaces around it.
 std::string_view trimmed(std::string_view text) {
     while (!text.empty() && (text.front() == ' ' || text.front() == '\t' || text.front() == '\r')) text.remove_prefix(1);
@@ -77,7 +81,7 @@ std::optional<int> sectors_of(std::string_view text) {
     const std::optional<int> seconds = number_in(parts[1]);
     const std::optional<int> frames = number_in(parts[2]);
 
-    if (!minutes || !seconds || !frames || *seconds >= 60 || *frames >= sectors_a_second) return std::nullopt;
+    if (!minutes || !seconds || !frames || *minutes > most_minutes || *seconds >= 60 || *frames >= sectors_a_second) return std::nullopt;
 
     return (*minutes * 60 + *seconds) * sectors_a_second + *frames;
 }
@@ -179,7 +183,7 @@ std::optional<Toc> toc_of_log(std::string_view text) {
 // at its index 1, the disc ending at the end of the image. None for a sheet of more than one file
 // (the lengths of the others are not known here), without the length, or one that is no disc.
 std::optional<Toc> toc_of_cue(std::string_view text, std::optional<std::chrono::milliseconds> length) {
-    if (!length || length->count() <= 0) return std::nullopt;
+    if (!length || length->count() <= 0 || length->count() > std::int64_t{most_minutes} * 60 * 1000) return std::nullopt;
 
     int files = 0;
     std::optional<int> track;

@@ -121,9 +121,12 @@ constexpr std::array<Mark, 14> marks_of{{
 // Words that only say that what stands near them is an edition.
 constexpr std::array<std::string_view, 5> edition_fill{"edition", "version", "ed", "remix", "mix"};
 
-// `value` within [most_weight^-pieces, most_weight^pieces].
+// `value` within [most_weight^-pieces, most_weight^pieces]; 1 for no number (NaN).
 double kept(double value, int pieces = 1) {
     const double most = std::pow(most_weight, pieces);
+
+    // No number says nothing either way.
+    if (std::isnan(value)) return 1.0;
 
     return std::clamp(value, 1.0 / most, most);
 }
@@ -170,18 +173,20 @@ bool untitled(std::string_view title) {
 }
 
 // How likely the length `rip` is when it is `release` (a Laplace curve) against when it is any
-// track at all (log-normal), within [1/most_weight, most_weight].
+// track at all (log-normal), within [1/most_weight, most_weight]. Weighed in logarithms: for a
+// length far from both the two likelihoods would vanish, and their quotient with them.
 double length_weight(std::chrono::milliseconds rip, std::chrono::milliseconds release) {
     const double seconds = static_cast<double>(rip.count()) / 1000.0;
-    const double apart = std::abs(static_cast<double>((rip - release).count())) / 1000.0;
-    const double laplace = std::exp(-apart / length_spread) / (2.0 * length_spread);
+    const double apart = std::abs(static_cast<double>(rip.count()) - static_cast<double>(release.count())) / 1000.0;
 
     if (seconds <= 0.0) return 1.0;
 
+    const double laplace = -apart / length_spread - std::log(2.0 * length_spread);
     const double spread = (std::log(seconds) - std::log(track_median)) / track_sigma;
-    const double any = std::exp(-0.5 * spread * spread) / (seconds * track_sigma * std::sqrt(2.0 * std::numbers::pi));
+    const double any = -0.5 * spread * spread - std::log(seconds * track_sigma * std::sqrt(2.0 * std::numbers::pi));
+    const double bound = std::log(most_weight);
 
-    return kept(laplace / any);
+    return std::exp(std::clamp(laplace - any, -bound, bound));
 }
 
 // The weight of the title of `track` against `released`; even without either.

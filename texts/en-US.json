@@ -1614,7 +1614,7 @@
     "key_label_acoustid": "Application key",
     "key_goes": "It goes to: {} as “{}”.",
     "key_free": "A key for free: themoviedb.org → Settings → API",
-    "key_free_acoustid": "A key for free: acoustid.org → New application",
+    "key_free_acoustid": "An application key for free: acoustid.org/new-application (not the user key of acoustid.org/api-key)",
     "check_save": "Check and save",
     "save_unchecked": "Save without checking",
     "key_refused": "✘ {} refuses this key ({}: {}). Nothing was saved; correct the key or get a new one.",
@@ -1622,7 +1622,8 @@
     "show": "Show",
     "hide": "Hide",
     "forget": "Forget the key",
-    "unsaved": "Not saved: {}"
+    "unsaved": "Not saved: {}",
+    "key_user_acoustid": "The key of acoustid.org/api-key is a user key, for submitting fingerprints; recognition needs an application key: acoustid.org/new-application."
   },
   "top": {
     "menu": "Menu",

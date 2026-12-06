@@ -17,6 +17,7 @@
 #include "tal/trouble.hpp"
 
 #include "inquiry.hpp"
+#include "moments.hpp"
 #include "soundtags.hpp"
 
 // MusicBrainz in the card of properties (W4c): a file of sound tagged with the number of its
@@ -146,7 +147,11 @@ bool Releases::read(std::string_view text) {
 
             if (id == nullptr || id->kind() != tal::json::Kind::string || id->string().empty() || when == nullptr || when->kind() != tal::json::Kind::integer) return false;
 
-            Kept kept{id->string(), Fetched{nullptr, std::chrono::system_clock::time_point{std::chrono::milliseconds{when->integer()}}}};
+            const std::optional<std::chrono::system_clock::time_point> moment = moment_of(std::chrono::milliseconds{when->integer()});
+
+            if (!moment) return false;
+
+            Kept kept{id->string(), Fetched{nullptr, *moment}};
 
             if (const tal::json::Value* release = one.find("release")) {
                 std::optional<AlbumRelease> read = release_read(*release);

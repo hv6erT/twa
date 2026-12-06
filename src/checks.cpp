@@ -19,6 +19,8 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "moments.hpp"
+
 // What twa learns by reading a file whole (Sprawdź, Alt+Y): the sums of the file and, for sound,
 // the check of tal (`tal::meta::checked`): its verdict, the damage, the samples, the MD5 of FLAC's
 // sound and its loudness. One reading gives both: the reader that tal reads through sums the bytes
@@ -145,9 +147,11 @@ std::optional<Checked> check_read(const tal::json::Value& object) {
     Checked made;
     const std::optional<std::int64_t> when = integer_in(object, "when");
 
-    if (!when) return std::nullopt;
+    const std::optional<std::chrono::system_clock::time_point> moment = when ? moment_of(std::chrono::milliseconds{*when}) : std::nullopt;
 
-    made.when = std::chrono::system_clock::time_point{std::chrono::milliseconds{*when}};
+    if (!moment) return std::nullopt;
+
+    made.when = *moment;
 
     if (const std::optional<std::int64_t> verdict = integer_in(object, "verdict"); verdict && *verdict >= 0 && *verdict <= 3) {
         made.sound = true;

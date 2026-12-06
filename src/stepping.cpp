@@ -9,6 +9,7 @@
 #include "tal/trouble.hpp"
 
 #include "library.hpp"
+#include "moments.hpp"
 
 // The steps of a tidying or of a coming in, carried out through a log in the library: written
 // before each step and after it, so that one cut short (a power cut, a share gone) is known, can be
@@ -165,7 +166,8 @@ std::optional<TidyLog> TidyLog::read(const tal::json::Value& record) {
 
     TidyLog made;
 
-    if (const tal::json::Value* at = record.find("when"); at != nullptr && at->kind() == tal::json::Kind::integer) made.when = std::chrono::system_clock::time_point{std::chrono::seconds{at->integer()}};
+    if (const tal::json::Value* at = record.find("when"); at != nullptr && at->kind() == tal::json::Kind::integer)
+        if (const std::optional<std::chrono::system_clock::time_point> moment = moment_of(std::chrono::seconds{at->integer()})) made.when = *moment;
 
     if (const tal::json::Value* why = record.find("trouble"); why != nullptr && why->kind() == tal::json::Kind::string) made.trouble = why->string();
 

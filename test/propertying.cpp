@@ -310,6 +310,7 @@ TRIAL("Properties: the rows of a file, a folder and a link, with rights or attri
     OUGHT(!twa::stamped("3/5/2024 13:07 PM"));
     OUGHT(!twa::stamped("3/5/2024 0:07 am"));
     OUGHT(!twa::stamped("tomorrow"));
+    OUGHT(!twa::stamped("3001-03-05"));
     SAME(twa::rights_text(0755), std::string{"rwxr-xr-x"});
     SAME(twa::rights_text(0), std::string{"---------"});
 }
