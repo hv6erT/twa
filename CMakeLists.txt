@@ -118,6 +118,7 @@ add_library(twa-core STATIC
   src/edits.cpp
   src/episodesform.cpp
   src/mediasaid.cpp
+  src/origin.cpp
   src/properties.cpp
   src/sheet.cpp
   src/sieve.cpp

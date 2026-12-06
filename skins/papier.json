@@ -232,6 +232,8 @@
       {"select": "album label.chip", "style": {"ink": "#111111", "paper": "#ffffff"}},
       {"select": "album label.chip.lit", "style": {"ink": "#ffffff", "paper": "#a5520a", "bold": true}},
       {"select": "properties-view label::ok", "style": {"ink": "#2e7d4f", "bold": true}},
+      {"select": "properties-view label::faint", "style": {"ink": "#7c7f86"}},
+      {"select": "properties-view label::strong", "style": {"bold": true}},
       {"select": "properties-view label.bar", "style": {"ink": "#55585e", "paper": "#ebe8df"}},
       {"select": "properties-view table.parts:current", "style": {"ink": "#ffffff", "paper": "#2d6f9c", "bold": true}},
       {"select": "table::sign", "style": {"ink": "#1f6f9a"}},

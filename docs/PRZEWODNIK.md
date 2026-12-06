@@ -45,6 +45,12 @@ Ctrl+F filtruje wiersze: słowa (wszystkie, w wierszu albo w jego sekcji), tekst
 pliku. Tab przechodzi między sekcjami, spacja zaznacza wiersze, a Ctrl+C je kopiuje (albo widoczne),
 Alt+P przenosi zaznaczone na pozycje zaznaczone w panelu.
 
+Właściwości filmu mówią też, skąd najpewniej pochodzi, w skali wydań: Remux, BluRay, WEB-DL,
+WEBRip, HDTV albo DVD, jako żeton „≈ WEB-DL” w głowie i wiersz Pochodzenie pod przepływnością, z
+dopiskiem „prawdopodobnie”. Ocena opiera się tylko na strumieniach (kodeki, dźwięk, napisy, Dolby
+Vision, ustawienia kodera, przepływność), nigdy na nazwie; gdy mówią za mało albo sobie przeczą,
+twa nie zgaduje.
+
 Alt+Y (albo „✓ Sprawdź” pod spisem sekcji) czyta pliki karty w całości, raz, i mówi: ich CRC-32,
 MD5, SHA-1, SHA-256 i SHA-512 (Sumy, w sekcji Plik jednego pliku); we FLAC MD5 dźwięku wobec
 zapisanego w pliku i każdą ramkę według jej CRC, w MP3 i Ogg sumy CRC ramek, stron i tagu LAME, z

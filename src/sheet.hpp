@@ -39,6 +39,7 @@ struct SheetRow {
     bool own = false;
     int better = 0;
     bool loading = false;
+    std::string hedge{};
 
     friend bool operator==(const SheetRow&, const SheetRow&) = default;
 };
@@ -62,6 +63,7 @@ struct SheetChip {
     std::string text;
     bool lit = false;
     bool bad = false;
+    std::string lead{};
 
     friend bool operator==(const SheetChip&, const SheetChip&) = default;
 };

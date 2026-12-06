@@ -21,6 +21,7 @@
 #include "music.hpp"
 #include "nfo.hpp"
 #include "options.hpp"
+#include "origin.hpp"
 #include "photos.hpp"
 #include "said.hpp"
 #include "shelving.hpp"
@@ -362,8 +363,9 @@ SheetGroup words_group(const Stream& one, std::size_t number) {
 }
 
 // The section General: the container with its version and its brands (the major one, the compatible
-// ones after it), the title of the file (a text), the length, size and overall bitrate, when and by
-// what it was written, its id.
+// ones after it), the title of the file (a text), the length, size and overall bitrate, where a
+// film most likely comes from (`origin_of`, hedged; "—" when it cannot be told), when and by what it
+// was written, its id.
 SheetSection general_section(const tal::fs::Entry& entry, const tal::meta::Description& one) {
     SheetGroup group{said::sheet::groups::container(), {}};
     std::vector<SheetRow>& rows = group.rows;
@@ -389,6 +391,14 @@ SheetSection general_section(const tal::fs::Entry& entry, const tal::meta::Descr
     rows.push_back(SheetRow{"general.duration", said::info::names::duration(), length ? clocked_exactly(*length) : std::string{}, length ? seconds_said(*length) : std::string{}, RowKind::read, length ? std::to_string(length->count()) : std::string{}});
     rows.push_back(SheetRow{"general.size", said::info::names::size(), brief, bytes, RowKind::read});
     rows.push_back(SheetRow{"general.bitrate", said::info::names::bitrate(), bitrate, bitrate.empty() ? std::string{} : said::sheet::overall(), RowKind::read});
+
+    if (picture_of(one) != nullptr) {
+        const std::optional<Origin> origin = origin_of(one);
+        SheetRow& said_origin = rows.emplace_back(SheetRow{"general.origin", said::origin::name(), origin ? std::string{origin_named(*origin)} : std::string{}, {}, RowKind::read});
+
+        if (origin) said_origin.hedge = said::origin::probably();
+    }
+
     rows.push_back(SheetRow{"general.encoded", said::info::names::encoded(), container.made ? tal::text::date(*container.made, tal::text::Style::stamp) : std::string{}, {}, RowKind::read});
     rows.push_back(SheetRow{"general.application", said::info::names::application(), application, container.library == application ? std::string{} : container.library, RowKind::read});
     rows.push_back(SheetRow{"general.id", said::sheet::names::id(), container.id, {}, RowKind::read});
@@ -1273,14 +1283,14 @@ std::string verdict_said(const Checked& checked, const tal::meta::Description& o
 }
 
 // The head of one entry, by what it is. A film: the title (the item's, else the file's own, else
-// its name), a line of the year, the original title and the director, its chips (`film_chips`).
-// A sound: its title, a line of the artist, the album with its year and the track; chips of its
+// its name), a line of the year, the original title and the director, its chips (`film_chips`). A
+// sound: its title, a line of the artist, the album with its year and the track; chips of its
 // codec, sampling, channels, length, bitrate with its share of PCM and ReplayGain. A photo: its
 // size and camera, the moment it was taken. A PDF: its version, pages with their size. Any other:
-// its kind. Each ends with the size (with the bitrate of a film), then the rights and the last
-// change of what is no media. The state: that of the item (✓ when in its place) with what it
-// holds, the numbers and the chapters; of a sound what its check found, what MusicBrainz says and
-// its tags.
+// its kind. Each ends with the size (with the bitrate of a film, then where it most likely comes
+// from, after a faint ≈), then the rights and the last change of what is no media. The state: that
+// of the item (✓ when in its place) with what it holds, the numbers and the chapters; of a sound
+// what its check found, what MusicBrainz says and its tags.
 SheetHead head_of(const SheetSource& source) {
     SheetHead made;
     const tal::meta::Description* one = source.described;
@@ -1310,6 +1320,9 @@ SheetHead head_of(const SheetSource& source) {
                 bitrate = bitrate_said(static_cast<std::uint32_t>(std::min(8.0 * static_cast<double>(source.entry.size) * 1000.0 / static_cast<double>(one->properties.duration->count()), 4e9)));
 
             made.chips.push_back({dotted({tal::text::size(source.entry.size), bitrate})});
+
+            if (const std::optional<Origin> origin = origin_of(*one)) made.chips.push_back(SheetChip{std::string{origin_named(*origin)}, false, false, said::origin::guess()});
+
             break;
         }
         case Medium::sound: {
@@ -1430,8 +1443,8 @@ bool own_of(std::string_view key) { return key == "tags.title" || key == "tags.t
 bool summed_of(std::string_view key) { return key == "file.size" || key == "sound.duration" || key == "general.duration"; }
 
 // One row out of the same row of every sheet (`rows`, none where a sheet lacks it): its value when
-// all share it, else `different`; each one's raw value in `values`; locked when any is. Sizes and
-// lengths are summed.
+// all share it, else `different`; each one's raw value in `values`; locked when any is; hedged as
+// the first that is. Sizes and lengths are summed.
 SheetRow merged(const std::vector<const SheetRow*>& rows) {
     const SheetRow* first = nullptr;
 
@@ -1455,6 +1468,10 @@ SheetRow merged(const std::vector<const SheetRow*>& rows) {
     }
 
     made.own = own_of(made.key);
+    made.hedge.clear();
+
+    for (const SheetRow* one : rows)
+        if (one != nullptr && made.hedge.empty()) made.hedge = one->hedge;
 
     const bool same = std::all_of(said_values.begin(), said_values.end(), [&said_values](const std::string& one) { return one == said_values.front(); });
 

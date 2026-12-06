@@ -1252,15 +1252,15 @@ void PropertiesCard::sheeted() {
 // shown, each under its title; narrowed, the groups of every section with rows in sight, each
 // titled "Section › Group", and last the groups folded for having none. A row shows at its left its
 // state (a bar in the colour of the part "state-…") or • when it is picked for copying, its name,
-// its value with a sign after it (the kind of change it takes, ✎ ⇄ ▾ # ◷, in the part "sign"; or
-// its state, ● waiting, the frame of the spinner being saved, ✓ saved, ⊘ locked, in the part of the
-// state, as is the whole value) and its aside, with where the filter found its terms; a value still
-// worked out has the frame of the spinner before it (with how far, when known), the value "—" not
-// shown while it waits for the first frame; a line says so when nothing fits the filter. Under the
-// row being changed come the lines that help: a note (the part "hint", or "warn" for why a value is
-// refused) and the choices of a list, the one chosen in the part "own". In a comparison the aside
-// is the value of B, as plain as that of A, and ▲ after a value (in the part "ok") marks the better
-// side.
+// its value (with its hedge in the part "hint") with a sign after it (the kind of change it takes,
+// ✎ ⇄ ▾ # ◷, in the part "sign"; or its state, ● waiting, the frame of the spinner being saved, ✓
+// saved, ⊘ locked, in the part of the state, as is the whole value) and its aside, with where the
+// filter found its terms; a value still worked out has the frame of the spinner before it (with how
+// far, when known), the value "—" not shown while it waits for the first frame; a line says so when
+// nothing fits the filter. Under the row being changed come the lines that help: a note (the part
+// "hint", or "warn" for why a value is refused) and the choices of a list, the one chosen in the
+// part "own". In a comparison the aside is the value of B, as plain as that of A, and ▲ after a
+// value (in the part "ok") marks the better side.
 class PropertiesView::Rows : public tal::Model {
 public:
     enum class Kind { group, row, folded, nothing, note, choice };
@@ -1381,6 +1381,11 @@ public:
                         mark.from += before.size();
                         mark.upto += before.size();
                     }
+                }
+
+                if (!shown.row.value.empty() && !shown.row.hedge.empty()) {
+                    marks.push_back(tal::Mark{text.size() + 1, text.size() + 1 + shown.row.hedge.size(), "hint", {}});
+                    text += " " + shown.row.hedge;
                 }
 
                 if (!sign.empty()) {

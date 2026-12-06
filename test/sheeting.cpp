@@ -420,7 +420,7 @@ TRIAL("Properties: the head and the sections of an item of a library") {
     OUGHT(plain.head.chips == (std::vector<twa::SheetChip>{{"3840×1600"}, {"HEVC Main 10"}, {"HDR10", true}, {said::info::frame_rate(tal::text::number(23.976, 3))}, {"2:35:29"},
                                                            {"TrueHD Atmos 7.1 · ENG"}, {"AC-3 5.1 · POL"},
                                                            {said::sheet::subtitles_chip("PL-PL " + said::info::flags::forced())},
-                                                           {tal::text::size(61'400'000'000) + " · " + said::info::megabits(tal::text::number(52.6, 1))}}));
+                                                           {tal::text::size(61'400'000'000) + " · " + said::info::megabits(tal::text::number(52.6, 1))}, {"BluRay", false, false, said::origin::guess()}}));
 
     twa::Item item;
 
@@ -583,7 +583,7 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
 
     if (titled) OUGHT(scene.at({titled->x + 6, titled->y}).look.ink != scene.at(*titled).look.ink);
 
-    SAME(view.count(), said::sheet::section(said::sheet::sections::general()) + " · " + said::sheet::parameters(9, "9"));
+    SAME(view.count(), said::sheet::section(said::sheet::sections::general()) + " · " + said::sheet::parameters(10, "10"));
     SAME(*view.field().hint, said::sheet::filter_hint());
     OUGHT(scene.where(said::sheet::filter_hint().substr(0, 10)).has_value());
 

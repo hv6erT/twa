@@ -233,6 +233,8 @@
       {"select": "album label.chip", "style": {"ink": "black", "paper": "cyan"}},
       {"select": "album label.chip.lit", "style": {"ink": "black", "paper": "yellow", "bold": true}},
       {"select": "properties-view label::ok", "style": {"ink": "color114", "bold": true}},
+      {"select": "properties-view label::faint", "style": {"ink": "lightgray"}},
+      {"select": "properties-view label::strong", "style": {"bold": true}},
       {"select": "properties-view label.bar", "style": {"ink": "black", "paper": "lightgray"}},
       {"select": "properties-view table.parts:current", "style": {"ink": "black", "paper": "cyan", "bold": true}},
       {"select": "table::sign", "style": {"ink": "yellow"}},

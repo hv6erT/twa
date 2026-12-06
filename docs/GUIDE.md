@@ -45,6 +45,12 @@ was changed, rows with a value; ⊕ (Alt+S) pins the filter, so that it stays fr
 goes from section to section, Space picks rows and Ctrl+C copies them (or the rows in sight), Alt+P
 carries those picked onto the entries marked.
 
+A film's properties also say where it most likely comes from, in the scale of releases: Remux,
+BluRay, WEB-DL, WEBRip, HDTV or DVD, as a chip "≈ WEB-DL" in the head and the row Origin under the
+bitrate, marked "probably". It is judged by the streams alone (the codecs, the sound, the subtitles,
+Dolby Vision, the encoder's settings, the bitrate), never by the name; when they say too little or
+contradict each other, twa does not guess.
+
 Alt+Y (or "✓ Check" under the sections) reads the files of the card whole, once, and tells: their
 CRC-32, MD5, SHA-1, SHA-256 and SHA-512 (Checksums, in the File section of one file); of a FLAC the
 MD5 of its sound against the one in the file and every frame by its CRC, of an MP3 or Ogg the CRCs

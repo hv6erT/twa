@@ -2171,5 +2171,10 @@
       "one": "{} frequent",
       "other": "{} frequent"
     }
+  },
+  "origin": {
+    "name": "Origin",
+    "probably": "probably",
+    "guess": "≈"
   }
 }
