@@ -553,6 +553,9 @@ Listing Options::listing() const {
     made.folders_first = settings_->get(preset::cards::folders_first);
     made.columns = Columns{on(column_names[0]), on(column_names[1]), on(column_names[2]), on(column_names[3])};
     made.bytes = settings_->get(preset::cards::bytes);
+    made.system_folders = settings_->get(preset::cards::system_folders);
+    made.frequent = settings_->get(preset::cards::frequent);
+    made.frequent_count = std::clamp(static_cast<int>(settings_->get(preset::cards::frequent_count)), 1, 12);
 
     return made;
 }
@@ -569,6 +572,9 @@ void Options::listing(const Listing& how) {
     settled(preset::cards::folders_first, how.folders_first);
     settled(preset::cards::columns, columns);
     settled(preset::cards::bytes, how.bytes);
+    settled(preset::cards::system_folders, how.system_folders);
+    settled(preset::cards::frequent, how.frequent);
+    settled(preset::cards::frequent_count, std::clamp(how.frequent_count, 1, 12));
     altered();
 }
 

@@ -70,12 +70,15 @@ void FileActions::forgetting(const std::optional<Place>& place) {
 }
 
 // Del (or, with `erase`, Shift+Del) for the entries chosen (`trashing`); in the computer, or on a
-// place of the network in a tree, the place is forgotten instead.
+// place of the network in a tree, the place is forgotten instead, and Del on a folder visited most
+// takes it off that list (`FolderCard::forget`), the folder staying on the disk.
 void FileActions::discarded(bool erase) {
     FolderCard* card = folder_card();
     const TreeCard* tree = tree_card();
 
     if (card != nullptr && card->computer()) {
+        if (!erase && card->forget(card->cursor())) return;
+
         forgetting(card->place(card->cursor()));
 
         return;
@@ -733,6 +736,8 @@ void FileActions::handed(tal::Handing how) {
     const std::vector<tal::fs::Entry> entries = chosen();
 
     if (entries.empty()) return;
+
+    if (const FolderCard* card = folder_card(); card != nullptr && card->computer() && how == tal::Handing::cut) return;
 
     tal::Handed given;
 

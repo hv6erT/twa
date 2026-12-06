@@ -721,7 +721,8 @@ private:
 
 // A part of choices in groups. The panes and cards: what twa restores at the start; what a new card
 // shows, its order, whether it falls and folders first; hidden files, sizes in units or bytes and
-// the columns of a folder. The trash and erasing: whether Del and Shift+Del ask, and what a place
+// the columns of a folder; what this computer shows (its folders, the folders visited most and how
+// many) and the folders visited most forgotten. The trash and erasing: whether Del and Shift+Del ask, and what a place
 // without a trash does. A pick is one of its group, a toggle on or off, a choice steps through its
 // values with ← → (or Space and Enter, forward).
 class OptionsView::Choices : public Part {
@@ -776,6 +777,10 @@ private:
         order,
         down,
         folders_first,
+        system_folders,
+        frequent,
+        frequent_count,
+        frequent_clear,
         trash_asks,
         erase_asks,
         trashless_ask,
@@ -829,6 +834,15 @@ private:
 
         hidden_key_ = &hint(folder, {});
         hint(folder, said::options::choices::columns_note());
+
+        OptionGroup& computer = group(said::options::choices::computer());
+
+        blocks_.push_back(Block{&sheet(computer),
+                                {Item{OptionLine::Kind::toggle, Pick::system_folders, said::options::choices::system_folders()},
+                                 Item{OptionLine::Kind::toggle, Pick::frequent, said::options::choices::frequent()},
+                                 Item{OptionLine::Kind::choice, Pick::frequent_count, said::options::choices::frequent_count()},
+                                 Item{OptionLine::Kind::action, Pick::frequent_clear, said::options::choices::frequent_clear()}}});
+        hint(computer, said::options::choices::frequent_note());
     }
 
     // The groups of the trash and erasing, with the keys of Del and Shift+Del as the options give
@@ -873,13 +887,17 @@ private:
             case Pick::attributes: return shown.columns.attributes;
             case Pick::down: return order.down;
             case Pick::folders_first: return shown.folders_first;
+            case Pick::system_folders: return shown.system_folders;
+            case Pick::frequent: return shown.frequent;
             case Pick::trash_asks: return options().trash_asks();
             case Pick::erase_asks: return options().erase_asks();
             case Pick::trashless_ask: return options().trashless() == Trashless::ask;
             case Pick::trashless_skip: return options().trashless() == Trashless::skip;
             case Pick::trashless_erase: return options().trashless() == Trashless::erase;
             case Pick::sizes:
-            case Pick::order: break;
+            case Pick::order:
+            case Pick::frequent_count:
+            case Pick::frequent_clear: break;
         }
 
         return false;
@@ -894,6 +912,8 @@ private:
                 case Order::modified: return said::options::choices::by_modified();
             }
         }
+
+        if (one == Pick::frequent_count) return std::to_string(options().listing().frequent_count);
 
         if (one == Pick::sizes)
             return options().listing().bytes ? said::options::choices::bytes() + " (" + tal::text::number(static_cast<double>(sample_size), 0) + ")"
@@ -931,6 +951,10 @@ private:
             }
             case Pick::down: order.down = !order.down; options().sorting(order); return;
             case Pick::folders_first: shown.folders_first = !shown.folders_first; break;
+            case Pick::system_folders: shown.system_folders = !shown.system_folders; break;
+            case Pick::frequent: shown.frequent = !shown.frequent; break;
+            case Pick::frequent_count: shown.frequent_count = std::clamp(shown.frequent_count + by, 1, 12); break;
+            case Pick::frequent_clear: card_.ask(OptionAsked::What::unvisited, {}); return;
             case Pick::trash_asks: options().trash_asks(!options().trash_asks()); return;
             case Pick::erase_asks: options().erase_asks(!options().erase_asks()); return;
             case Pick::trashless_ask: options().trashless(Trashless::ask); return;

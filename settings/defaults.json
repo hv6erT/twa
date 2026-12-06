@@ -26,7 +26,10 @@
     "bytes": false,
     "order": "name",
     "down": false,
-    "folders_first": true
+    "folders_first": true,
+    "system_folders": true,
+    "frequent": true,
+    "frequent_count": 6
   },
   "removing": {
     "trash_asks": false,

@@ -1,6 +1,7 @@
 #include "folder.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <compare>
 #include <string_view>
 #include <utility>
@@ -107,10 +108,34 @@ std::shared_ptr<FolderCard> FolderCard::restored(tal::Port<tal::fs::Files> files
 
 // Takes the habits of the folders from `kept` and keeps them there: a folder shown anew takes its
 // order, an order chosen goes there for its folder, and so do columns chosen for it (`columns`).
-// This computer shows the places of the network kept in `places` too.
-void FolderCard::remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places) {
+// This computer shows the places of the network kept in `places` too, and the folders visited most
+// of `visits`, where each folder gone into counts as a visit.
+void FolderCard::remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places, std::shared_ptr<Visits> visits) {
     habits_ = std::move(kept);
     reach_->places(std::move(places));
+    visits_ = std::move(visits);
+}
+
+// Holds `all` as the favourites, which this computer shows (in their order) and anew.
+void FolderCard::favourites(std::vector<tal::Path> all) {
+    if (std::equal(all.begin(), all.end(), favourites_.begin(), favourites_.end(), [](const tal::Path& one, const tal::Path& other) { return one.same(other); })) return;
+
+    favourites_ = std::move(all);
+
+    if (computer()) shown(entries_, std::nullopt, true);
+}
+
+// Forgets the folder of the row `row` among the folders visited most of this computer (not on the
+// disk): it leaves the list until it is visited often again. Says whether it was one.
+bool FolderCard::forget(std::size_t row) {
+    const std::optional<Place> one = place(row);
+
+    if (!one || one->kind != Place::Kind::frequent || visits_ == nullptr) return false;
+
+    visits_->forget(one->where);
+    shown(entries_, std::nullopt, true);
+
+    return true;
 }
 
 // The name of the folder shown, the whole path of a root, or "This computer".
@@ -152,6 +177,35 @@ std::optional<FileKind> FolderCard::kind_at(std::size_t row) const {
     return one.up ? FileKind::up : file_kind(one.entry);
 }
 
+// The name of the sign of the row `row` (the glyph "kind.<name>"): the kind of an entry, a drive for
+// a volume, the sign of a folder of this computer, "folder" for a favourite or a folder visited
+// most, "network" for a share or a server, "add" for adding a place; none for a heading.
+std::optional<std::string> FolderCard::sign_at(std::size_t row) const {
+    if (row >= rows_->rows()) return std::nullopt;
+
+    const Rows::Row& one = rows_->at(row);
+
+    if (one.volume) return std::string{"drive"};
+
+    if (one.place) {
+        switch (one.place->kind) {
+            case Place::Kind::heading: return std::nullopt;
+            case Place::Kind::share:
+            case Place::Kind::server: return std::string{"network"};
+            case Place::Kind::adding: return std::string{"add"};
+            case Place::Kind::known: return one.place->sign;
+            case Place::Kind::favourite:
+            case Place::Kind::frequent: return std::string{"folder"};
+        }
+
+        return std::nullopt;
+    }
+
+    const std::optional<FileKind> kind = kind_at(row);
+
+    return kind ? std::optional<std::string>{std::string{kind_name(*kind)}} : std::nullopt;
+}
+
 // The names of the rows in order, ".." among them (and the places of volumes): what the views show.
 std::vector<std::string> FolderCard::names() const {
     std::vector<std::string> made;
@@ -181,6 +235,8 @@ std::optional<tal::fs::Entry> FolderCard::current() const {
     const Rows::Row& one = rows_->at(std::min(cursor_, rows_->rows() - 1));
 
     if (one.up || one.volume || one.pending) return std::nullopt;
+
+    if (one.place && (one.place->kind == Place::Kind::heading || one.place->kind == Place::Kind::adding)) return std::nullopt;
 
     return one.entry;
 }
@@ -385,6 +441,17 @@ std::size_t FolderCard::count() const {
     return many;
 }
 
+// How many rows of this computer stand for places of the kind `kind` (favourites, folders visited
+// most…).
+std::size_t FolderCard::placed(Place::Kind kind) const {
+    std::size_t many = 0;
+
+    for (std::size_t row = 0; row < rows_->rows(); ++row)
+        if (rows_->at(row).place && rows_->at(row).place->kind == kind) ++many;
+
+    return many;
+}
+
 // How many entries the folder holds, those the filter hides too (volumes, in this computer).
 std::size_t FolderCard::total() const {
     if (computer()) return volumes_.size();
@@ -394,12 +461,18 @@ std::size_t FolderCard::total() const {
 
 // Shows the entries as `how` says from now on: hidden ones or not, folders first or among the
 // files, the columns, the sizes in units or in bytes; the cursor and the marks stay on what stays
-// shown, and the views take the new columns (`Restated`).
+// shown, and the views take the new columns (`Restated`). This computer showing the system's
+// folders again looks them up anew.
 void FolderCard::listing(Listing how) {
     if (how == listing_) return;
 
+    const bool known = computer() && how.system_folders && !listing_.system_folders;
+
     listing_ = how;
-    shown(entries_, std::nullopt, true);
+
+    if (known) refresh();
+    else shown(entries_, std::nullopt, true);
+
     restated();
 }
 
@@ -701,6 +774,8 @@ void FolderCard::picked(std::size_t row) {
     if (one.place) {
         if (one.place->kind == Place::Kind::share) {
             reach(one.place->share);
+        } else if (one.place->kind == Place::Kind::known || one.place->kind == Place::Kind::favourite || one.place->kind == Place::Kind::frequent) {
+            go(one.place->where);
         } else if (one.place->kind != Place::Kind::heading) {
             PlaceAsked asked{one.place->kind == Place::Kind::server ? std::optional<tal::fs::Share>{one.place->share} : std::nullopt};
 
@@ -725,6 +800,100 @@ void FolderCard::picked(std::size_t row) {
     FileOpenAsked asked{files_, one.entry};
 
     told(asked);
+}
+
+// The folders this computer knows (desktop, documents, downloads, music, pictures, videos) that
+// are there, as places with the names twa gives them and their signs.
+tal::Task<std::vector<Place>> FolderCard::known_read() {
+    struct Wanted {
+        tal::fs::Known which;
+        std::string name;
+        std::string sign;
+    };
+
+    const std::vector<Wanted> wanted{{tal::fs::Known::desktop, said::computer::desktop(), "desktop"},       {tal::fs::Known::documents, said::computer::documents(), "documents"},
+                                     {tal::fs::Known::downloads, said::computer::downloads(), "downloads"}, {tal::fs::Known::music, said::computer::music(), "music"},
+                                     {tal::fs::Known::pictures, said::computer::pictures(), "image"},       {tal::fs::Known::videos, said::computer::videos(), "film"}};
+    std::vector<Place> made;
+
+    for (const Wanted& one : wanted) {
+        try {
+            tal::Task<std::optional<tal::Path>> asking = files_->known(one.which);
+            const std::optional<tal::Path> where = co_await std::move(asking);
+
+            if (!where || where->empty()) continue;
+
+            tal::Task<tal::fs::Entry> looking = files_->look(*where);
+            const tal::fs::Entry entry = co_await std::move(looking);
+
+            if (!foldered(entry)) continue;
+
+            Place place{Place::Kind::known, one.name};
+
+            place.where = *where;
+            place.sign = one.sign;
+            made.push_back(std::move(place));
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    co_return made;
+}
+
+// The places of this computer before its volumes (none elsewhere): the folders it knows, the
+// favourites, the folders visited most (as many as the listing says, none that stands above or is
+// a volume), each group under its heading, a group with nothing leaving its heading out; then the
+// heading of the volumes.
+std::vector<Place> FolderCard::computed() const {
+    std::vector<Place> made;
+
+    if (!computer()) return made;
+
+    const auto group = [&made](std::string heading, std::vector<Place> places) {
+        if (places.empty()) return;
+
+        made.push_back(Place{Place::Kind::heading, std::move(heading)});
+
+        for (Place& one : places) made.push_back(std::move(one));
+    };
+    std::vector<tal::Path> apart;
+
+    if (listing_.system_folders) {
+        group(said::computer::folders(), known_);
+
+        for (const Place& one : known_) apart.push_back(one.where);
+    }
+
+    std::vector<Place> favourite;
+
+    for (const tal::Path& one : favourites_) {
+        Place made_one{Place::Kind::favourite, one.root() || one.name().empty() ? one.text() : std::string{one.name()}};
+
+        made_one.where = one;
+        favourite.push_back(std::move(made_one));
+        apart.push_back(one);
+    }
+
+    group(said::computer::favourites(), std::move(favourite));
+
+    for (const tal::fs::Volume& one : volumes_) apart.push_back(one.where);
+
+    if (listing_.frequent && visits_ != nullptr) {
+        std::vector<Place> often;
+
+        for (const tal::Path& one : visits_->top(static_cast<std::size_t>(std::max(listing_.frequent_count, 0)), std::chrono::system_clock::now(), apart)) {
+            Place made_one{Place::Kind::frequent, one.root() || one.name().empty() ? one.text() : std::string{one.name()}};
+
+            made_one.where = one;
+            often.push_back(std::move(made_one));
+        }
+
+        group(said::computer::frequent(), std::move(often));
+    }
+
+    made.push_back(Place{Place::Kind::heading, said::folder::drives()});
+
+    return made;
 }
 
 // The place of the network of `row` of this computer, or none.
@@ -851,9 +1020,13 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     std::string failed;
     tal::Kind kind = tal::Kind::other;
 
+    std::vector<Place> known;
+
     try {
         if (to.empty()) {
             volumes = co_await files_->volumes();
+
+            if (listing_.system_folders) known = co_await known_read();
         } else {
             listing = files_->listing(to);
             entries = co_await listing.next();
@@ -877,6 +1050,8 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     const bool offline = !failed.empty() && kind == tal::Kind::broken && !to.empty();
 
     if (!failed.empty() && !offline) {
+        if (kind == tal::Kind::missing && visits_ != nullptr) visits_->forget(to);
+
         trouble_ = said::folder::unreadable(to.text(), failed);
         restated();
 
@@ -900,6 +1075,11 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
 
     const bool moved_away = !to.same(folder_);
     const std::optional<tal::fs::Entry> was = current();
+
+    if (moved_away && !offline && visits_ != nullptr && listing_.frequent && !to.empty() && !to.root()) visits_->visited(to, std::chrono::system_clock::now());
+
+    if (to.empty()) known_ = std::move(known);
+
     const Visit left{folder_, was ? std::optional<std::string>{std::string{was->where.name()}} : std::nullopt};
 
     switch (way) {
@@ -1189,7 +1369,16 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
 
     std::vector<Rows::Row> made;
 
-    if (computer()) made.push_back(Rows::Row{{}, false, std::nullopt, Place{Place::Kind::heading, said::folder::drives()}});
+    for (Place& one : computed()) {
+        tal::fs::Entry entry;
+
+        if (one.kind != Place::Kind::heading) {
+            entry.where = one.where;
+            entry.type = tal::fs::Type::folder;
+        }
+
+        made.push_back(Rows::Row{std::move(entry), false, std::nullopt, std::move(one)});
+    }
 
     for (const tal::fs::Volume& one : volumes_) {
         tal::fs::Entry place;

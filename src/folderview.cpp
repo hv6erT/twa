@@ -392,7 +392,7 @@ void FolderView::focus_in() {
 tal::Table& FolderView::table() const { return *table_; }
 
 // Whether the table signs each entry's kind: in a plain folder, not in this computer or a library.
-bool FolderView::signed_kinds() const { return !folder().computer() && folder().recognition() == nullptr; }
+bool FolderView::signed_kinds() const { return folder().recognition() == nullptr; }
 
 // The text of the row of state.
 const std::string& FolderView::status() const { return *status_->text; }
@@ -753,7 +753,15 @@ void FolderView::told() {
     const std::vector<tal::fs::Entry> chosen = folder().marked();
 
     if (folder().computer()) {
-        status_->text = said::folder::volumes(many, std::to_string(many));
+        const std::size_t favourites = folder().placed(Place::Kind::favourite);
+        const std::size_t frequent = folder().placed(Place::Kind::frequent);
+        std::string said;
+
+        if (favourites > 0) said += said::computer::favourites_count(favourites, std::to_string(favourites)) + " · ";
+
+        if (frequent > 0) said += said::computer::frequent_count(frequent, std::to_string(frequent)) + " · ";
+
+        status_->text = said + said::folder::volumes(many, std::to_string(many));
 
         return;
     }
@@ -786,11 +794,11 @@ void FolderView::told() {
 void FolderView::headed() {
     if (folder().computer()) {
         table_->columns = std::vector<tal::Heading>{
-            tal::Heading{said::folder::volume(), tal::Share{1, 8}, tal::Edge::start},
-            tal::Heading{said::folder::label(), tal::Share{1, 8, 1}, tal::Edge::start},
-            tal::Heading{said::folder::free(), tal::Share{0, 10}, tal::Edge::end},
-            tal::Heading{said::folder::size(), tal::Share{0, 10, 2}, tal::Edge::end},
-            tal::Heading{said::folder::used(), tal::Share{0, 14, 3}, tal::Edge::start},
+            tal::Heading{{}, tal::Share{0, 1}, tal::Edge::start},
+            tal::Heading{said::folder::name(), tal::Share{1, 12}, tal::Edge::start},
+            tal::Heading{said::folder::where(), tal::Share{1, 16, 1}, tal::Edge::start},
+            tal::Heading{said::folder::free(), tal::Share{0, 9, 2}, tal::Edge::end},
+            tal::Heading{said::folder::size(), tal::Share{0, 9, 3}, tal::Edge::end},
         };
 
         return;

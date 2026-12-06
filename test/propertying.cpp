@@ -2687,7 +2687,12 @@ TRIAL("Properties: the folder itself on \"..\", renamed with the folder card in 
     folder.go(Path{});
     shown.settled();
 
-    OUGHT(folder.computer() && shown.card().entries().empty());
+    // On this computer the card shows the folder of the row under the cursor, the frequent ones
+    // among them; nothing on a heading or a drive.
+    const std::optional<tal::fs::Entry> under = folder.current();
+
+    OUGHT(folder.computer());
+    OUGHT(under ? shown.card().entries().size() == 1 && shown.card().entries().front().where.same(under->where) : shown.card().entries().empty());
 }
 
 // W7b: while the folder gone into is looked up, the card on ".." shows nothing rather than the

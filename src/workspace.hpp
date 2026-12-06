@@ -102,6 +102,12 @@ public:
 
     [[nodiscard]] Places& places() const { return *places_; }
 
+    [[nodiscard]] Visits& visits() const { return *visits_; }
+
+    void favourites(std::vector<tal::Path> all);
+
+    void unvisited();
+
     [[nodiscard]] const std::shared_ptr<Places>& places_held() const { return places_; }
 
     void choose(Choice one);
@@ -177,6 +183,8 @@ private:
     std::vector<std::weak_ptr<tal::Node>> recent_;
     std::shared_ptr<Habits> habits_ = std::make_shared<Habits>();
     std::shared_ptr<Places> places_ = std::make_shared<Places>();
+    std::shared_ptr<Visits> visits_ = std::make_shared<Visits>();
+    std::vector<tal::Path> favourites_;
     std::optional<Choice> choice_;
     std::vector<std::string> hints_;
     std::optional<Spring> spring_;

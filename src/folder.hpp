@@ -37,6 +37,7 @@
 #include "naming.hpp"
 #include "shelving.hpp"
 #include "tidying.hpp"
+#include "visits.hpp"
 #include "view.hpp"
 
 namespace twa {
@@ -63,7 +64,11 @@ public:
 
     [[nodiscard]] static std::shared_ptr<FolderCard> restored(tal::Port<tal::fs::Files> files, const tal::json::Value& record);
 
-    void remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places = nullptr);
+    void remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places = nullptr, std::shared_ptr<Visits> visits = nullptr);
+
+    void favourites(std::vector<tal::Path> all);
+
+    bool forget(std::size_t row);
 
     [[nodiscard]] std::string kind() const override { return "folder"; }
 
@@ -162,6 +167,10 @@ public:
     [[nodiscard]] std::shared_ptr<tal::Model> rows() const;
 
     [[nodiscard]] std::optional<FileKind> kind_at(std::size_t row) const;
+
+    [[nodiscard]] std::optional<std::string> sign_at(std::size_t row) const;
+
+    [[nodiscard]] std::size_t placed(Place::Kind kind) const;
 
     [[nodiscard]] std::vector<std::string> names() const;
 
@@ -299,6 +308,10 @@ private:
 
     [[nodiscard]] std::vector<std::string> taken() const;
 
+    [[nodiscard]] tal::Task<std::vector<Place>> known_read();
+
+    [[nodiscard]] std::vector<Place> computed() const;
+
     void unnamed(bool back);
 
     tal::Port<tal::fs::Files> files_;
@@ -306,6 +319,9 @@ private:
     tal::Path wanted_;
     Sorting sorting_;
     std::shared_ptr<Habits> habits_;
+    std::shared_ptr<Visits> visits_;
+    std::vector<tal::Path> favourites_;
+    std::vector<Place> known_;
     bool fresh_ = true;
     Listing listing_;
     bool listing_more_ = false;

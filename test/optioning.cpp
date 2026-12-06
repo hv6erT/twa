@@ -1847,9 +1847,9 @@ TRIAL("Options: a part taller than its room scrolls, the cursor in sight") {
     settled(desk, scene);
 
     const std::vector<twa::OptionSheet*> sheets = shown.view().sheets();
-    const std::string last = twa::said::options::choices::column(twa::said::folder::attributes());
+    const std::string last = twa::said::options::choices::frequent_clear();
 
-    SAME(sheets.size(), std::size_t{3});
+    SAME(sheets.size(), std::size_t{4});
     OUGHT(!scene.where(last).has_value());
 
     scene.press(Key{Code::down});
@@ -1870,13 +1870,13 @@ TRIAL("Options: a part taller than its room scrolls, the cursor in sight") {
 
     settled(desk, scene);
 
-    SAME(shown.document.focused(), static_cast<tal::Node*>(sheets[2]));
+    SAME(shown.document.focused(), static_cast<tal::Node*>(sheets[3]));
     OUGHT(scene.where(last).has_value());
     OUGHT(!scene.where(twa::said::options::choices::restored()).has_value());
 
     const std::optional<tal::Spot> seen = scene.where(last);
 
-    if (seen) scene.wheel(*seen, 3);
+    if (seen) scene.wheel(*seen, 10);
 
     settled(desk, scene);
 

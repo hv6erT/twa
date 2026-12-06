@@ -146,13 +146,24 @@ percent.
 Every change goes to the journal (Alt+Z). Ctrl+Z takes back the last one, Ctrl+Y does it again; an
 entry of the journal is taken back whole.
 
+## This computer
+
+"This computer" (Backspace from the root of a disk) lists, each group under its heading: the
+system's folders that are there (Desktop, Documents, Downloads, Music, Pictures, Videos), the
+favourites pinned in the tree (Ctrl+D), the folders visited most, the disks with how full they
+are, and the network. Every folder gone into counts as a visit, and a visit weighs half as much
+after a week, so what you stopped using drops off by itself; a folder already shown above, or a
+disk, is not repeated. Forget (in the right-click menu) or Del takes a folder off the frequent
+ones, never touching it on the disk. Options → Panes and cards → This computer hides the system's
+folders, stops the counting, says how many frequent folders to show and clears them; the visits
+are kept with the layout on this computer and go nowhere else.
+
 ## Network
 
-"This computer" (Backspace from the root of a disk) lists the disks and the places of the network.
-A share (`\\server\share`, `smb://server/share`) is reached with the login the system keeps, or
-one asked for: in twa's window or in the system's, as Options → Network says. twa keeps no
-password; the system does, when you ask it to remember one. A share that stops answering shows as
-unavailable, and Ctrl+R tries it again.
+"This computer" lists the disks and the places of the network. A share (`\\server\share`,
+`smb://server/share`) is reached with the login the system keeps, or one asked for: in twa's window
+or in the system's, as Options → Network says. twa keeps no password; the system does, when you ask
+it to remember one. A share that stops answering shows as unavailable, and Ctrl+R tries it again.
 
 Ctrl+O opens a console in the folder of the card, with the shell Options → Console names.
 

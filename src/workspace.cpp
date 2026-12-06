@@ -249,13 +249,34 @@ Card& Workspace::add(std::shared_ptr<Card> card, Pane& into) {
 }
 
 // Gives every folder card the habits of the folders (`habits`: the orders and the columns chosen by
-// hand in them), which it takes on as it shows a folder and keeps its own in, and the places of the
-// network kept (`places`), which this computer shows and a share gone into joins; every tree gets
+// hand in them), which it takes on as it shows a folder and keeps its own in, the places of the
+// network kept (`places`), which this computer shows and a share gone into joins, the visits of the
+// folders (`visits`), which this computer shows the most of, and the favourites; every tree gets
 // those places too, for its network.
 void Workspace::remembered() {
     for (Card* one : cards())
-        if (auto* folder = dynamic_cast<FolderCard*>(one)) folder->remember(habits_, places_);
-        else if (auto* tree = dynamic_cast<TreeCard*>(one)) tree->network(places_);
+        if (auto* folder = dynamic_cast<FolderCard*>(one)) {
+            folder->remember(habits_, places_, visits_);
+            folder->favourites(favourites_);
+        } else if (auto* tree = dynamic_cast<TreeCard*>(one)) {
+            tree->network(places_);
+        }
+}
+
+// Forgets every visit of the folders: the folder cards of this computer show none visited most.
+void Workspace::unvisited() {
+    visits_->clear();
+
+    for (Card* one : cards())
+        if (auto* folder = dynamic_cast<FolderCard*>(one); folder != nullptr && folder->computer()) folder->refresh();
+}
+
+// Holds `all` as the favourites, which every folder card of this computer shows.
+void Workspace::favourites(std::vector<tal::Path> all) {
+    favourites_ = std::move(all);
+
+    for (Card* one : cards())
+        if (auto* folder = dynamic_cast<FolderCard*>(one)) folder->favourites(favourites_);
 }
 
 // Closes `card`: its pane shows the card before it (after it, for the first), or nothing when it

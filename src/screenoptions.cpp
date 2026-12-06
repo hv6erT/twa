@@ -133,7 +133,8 @@ void Screen::catalogued() {
 }
 
 // The options changed: every command takes its key, the switches of the filter theirs, the bars
-// show them, and the journal keeps as many changes as they say.
+// show them, the journal keeps as many changes as they say, and the trees and this computer show
+// the favourites.
 void Screen::applied() {
     for (const std::string& id : commands_.ids()) commands_.find(id)->key(options_->key(id));
 
@@ -150,6 +151,8 @@ void Screen::applied() {
 
     for (Card* one : workspace_->cards())
         if (auto* tree = dynamic_cast<TreeCard*>(one); tree != nullptr && tree->places().favourites() != options_->favourites()) tree->favourites(options_->favourites());
+
+    workspace_->favourites(options_->favourites());
 
     if (options_->language() != spoken_) {
         spoken_ = options_->language();
@@ -271,7 +274,7 @@ tal::Task<void> Screen::kept_settings() {
 }
 
 // An option asked to be changed in the card of the options: a new key for a command or a switch,
-// or another program for a rule.
+// or another program for a rule; the folders visited most forgotten.
 void Screen::asked_option(const OptionAsked& what) {
     const tal::Path folder = texts_folder(*options_);
 
@@ -288,6 +291,7 @@ void Screen::asked_option(const OptionAsked& what) {
             break;
         case OptionAsked::What::secret: keying(what.id); break;
         case OptionAsked::What::unfound: library_->unfounding(tal::Path::restored(what.id)); break;
+        case OptionAsked::What::unvisited: workspace_->unvisited(); break;
     }
 }
 

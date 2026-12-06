@@ -238,8 +238,8 @@ TRIAL("FolderView: in and out, the cursor on the folder left, back and forward")
     SAME(folder.cursor(), std::size_t{1});
     OUGHT(!folder.current());
     OUGHT(scene.row(11).find(twa::said::folder::computer()) != std::string::npos);
-    OUGHT(scene.row(0).find(twa::said::folder::volume()) != std::string::npos);
-    OUGHT(scene.row(0).find(twa::said::folder::label()) != std::string::npos);
+    OUGHT(scene.row(0).find(twa::said::folder::name()) != std::string::npos);
+    OUGHT(scene.row(0).find(twa::said::folder::where()) != std::string::npos);
     OUGHT(scene.row(2).find("Memory") != std::string::npos);
     SAME(view.status(), twa::said::folder::volumes(1, "1"));
 

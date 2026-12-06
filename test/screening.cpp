@@ -423,7 +423,7 @@ TRIAL("Screen: the columns of a folder chosen on the titles of its columns") {
 
     card.go(Path{});
     calm();
-    scene.click(*scene.where(twa::said::folder::volume()), tal::MouseButton::right);
+    scene.click(*scene.where(twa::said::folder::where()), tal::MouseButton::right);
     calm();
 
     OUGHT(!scene.where(twa::said::folder::columns_options()).has_value());

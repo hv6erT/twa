@@ -255,6 +255,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
 
             if (const tal::json::Value* kept = record.kind() == tal::json::Kind::object ? record.find("places") : nullptr) workspace_->places().read(*kept);
 
+            if (const tal::json::Value* kept = record.kind() == tal::json::Kind::object ? record.find("visits") : nullptr) workspace_->visits().read(*kept);
+
             Arrangement made = arranged(record, files_, options_);
 
             if (restoring == Restored::folders) foldered(made, files_, home_, options_->sorting());
@@ -274,6 +276,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     }
 
     if (!laid) workspace_->hold({Deck{{std::make_shared<FolderCard>(files_, home_, options_->sorting())}, 0}}, "one");
+
+    workspace_->favourites(options_->favourites());
 
     panes_hinted();
 
@@ -544,6 +548,8 @@ tal::json::Value Screen::recorded() const {
     if (workspace_->habits().count() > 0) made.put("folders", workspace_->habits().saved());
 
     if (!workspace_->places().all().empty()) made.put("places", workspace_->places().saved());
+
+    if (workspace_->visits().count() > 0) made.put("visits", workspace_->visits().saved());
 
     return made;
 }
@@ -979,7 +985,9 @@ void Screen::layouted(std::shared_ptr<Card> carried) {
 // Properties; Copy to, Move to, New folder; Erase; in the strip Cut, Copy, Paste, Rename, To the
 // trash; under its row, or over it where there is no room below. On the way up or below the last
 // row, the folder's own: New folder, Refresh; the properties of the folder; Paste in the strip.
-// Paste is greyed once the clipboard is found to hold nothing to paste.
+// In this computer a folder of its own, a favourite or a folder visited most has Open, Open in,
+// Properties and Copy in the strip, the last also Forget (Del); its other rows have the folder's
+// own menu. Paste is greyed once the clipboard is found to hold nothing to paste.
 void Screen::contexted(FolderView& view, tal::Spot at) {
     FolderCard& card = view.folder();
     const std::optional<std::size_t> row = view.row_at(at);
@@ -987,7 +995,9 @@ void Screen::contexted(FolderView& view, tal::Spot at) {
     if (row) view.table().current = *row;
 
     const std::optional<tal::fs::Entry> entry = row ? card.current() : std::nullopt;
-    const bool own = entry == std::nullopt;
+    const std::optional<Place> spot = row && card.computer() ? card.place(*row) : std::nullopt;
+    const bool placed = spot && (spot->kind == Place::Kind::known || spot->kind == Place::Kind::favourite || spot->kind == Place::Kind::frequent);
+    const bool own = card.computer() ? !placed : entry == std::nullopt;
     const bool folder = entry && (entry->type == tal::fs::Type::folder || (entry->type == tal::fs::Type::link && entry->reach == tal::fs::Type::folder));
     std::vector<std::string> ids;
     std::vector<std::string> strip;
@@ -995,6 +1005,9 @@ void Screen::contexted(FolderView& view, tal::Spot at) {
     if (own) {
         ids = {"folder-new", "folder-refresh"};
         strip = {"paste"};
+    } else if (placed) {
+        ids = {"open", "open-in", "properties"};
+        strip = {"copy"};
     } else {
         ids = {"open", "open-in", "open-with", "preview", "properties", "", "copy-to", "move-to", "folder-new", "", "erase"};
         strip = {"cut", "copy", "paste", "rename", "trash"};
@@ -1027,6 +1040,25 @@ void Screen::contexted(FolderView& view, tal::Spot at) {
             if (const std::shared_ptr<FolderCard> one = held.lock()) works_.run(folder_shown(one->files(), one->folder()));
         }));
         popup->offer(made);
+    }
+
+    if (placed && spot->kind == Place::Kind::frequent) {
+        std::vector<std::string> texts;
+
+        for (const auto& [id, one] : shown) texts.push_back(one->text());
+
+        texts.push_back(said::computer::forget());
+
+        auto made = std::make_shared<tal::Action>(said::computer::forget(), lettered(texts).back(), commands_.find("trash")->key());
+        const std::weak_ptr<FolderCard> held = std::static_pointer_cast<FolderCard>(card.shared_from_this());
+        const std::size_t forgotten = *row;
+
+        made->icon("command.forget");
+        popup->separator();
+        popup->offer(made);
+        hooks_.add(made->on<tal::Run>([held, forgotten](tal::Run&) {
+            if (const std::shared_ptr<FolderCard> one = held.lock()) (void)one->forget(forgotten);
+        }));
     }
 
     for (const auto& [id, one] : stripped(*popup, strip))
@@ -2195,7 +2227,7 @@ void Screen::destined(Operation::Kind kind) {
     FolderCard* card = folder_card();
     std::vector<tal::fs::Entry> entries = actions_->chosen();
 
-    if (card == nullptr || entries.empty()) return;
+    if (card == nullptr || entries.empty() || (card->computer() && kind == Operation::Kind::move)) return;
 
     const tal::Port<tal::fs::Files> files = card->files();
     auto form = std::make_shared<DestinationForm>(kind, entries, files, offered(*card), [this, kind, files, entries](tal::Path to) {

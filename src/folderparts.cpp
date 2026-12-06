@@ -204,11 +204,11 @@ tal::Entry FolderView::Signed::entry(std::size_t row, std::size_t column) const 
 
     if (column > 0) return card->entry(row, column - 1);
 
-    const std::optional<FileKind> kind = owner_.folder().kind_at(row);
+    const std::optional<std::string> sign = owner_.folder().sign_at(row);
 
-    if (!kind) return tal::Entry{};
+    if (!sign) return tal::Entry{};
 
-    const std::string name{kind_name(*kind)};
+    const std::string& name = *sign;
     const bool plain = !owner_.folder().marked(row) && owner_.aimed() != row;
 
     return tal::Entry{std::string{owner_.glyph("kind." + name)}, plain ? "kind-" + name : std::string{}, {}, tal::Elide::none, false};

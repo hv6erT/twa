@@ -31,12 +31,14 @@ private:
 };
 
 struct Place {
-    enum class Kind { heading, share, server, adding };
+    enum class Kind { heading, share, server, adding, known, favourite, frequent };
 
     Kind kind = Kind::heading;
     std::string text;
     tal::fs::Share share{};
     bool connected = false;
+    tal::Path where{};
+    std::string sign{};
 };
 
 [[nodiscard]] bool same_share(const tal::fs::Share& one, const tal::fs::Share& other);

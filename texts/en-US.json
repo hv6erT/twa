@@ -95,7 +95,7 @@
     "server": "server in the network",
     "connects": "Enter connects",
     "lists": "Enter: shares",
-    "place_add": "＋ Add a network location…",
+    "place_add": "Add a location…",
     "name": "Name",
     "size": "Size",
     "modified": "Modified",
@@ -124,14 +124,12 @@
     "spring": "hold: going into {}…",
     "unreadable": "Cannot read {}: {}",
     "computer": "This computer",
-    "volume": "Volume",
-    "label": "Label",
     "free": "Free",
-    "used": "Used",
     "volumes": {
-      "one": "{} volume",
-      "other": "{} volumes"
-    }
+      "one": "{} drive",
+      "other": "{} drives"
+    },
+    "where": "Location"
   },
   "layout": {
     "newer": "A newer version of twa saved the layout; this one read it but will not write over it."
@@ -920,7 +918,13 @@
       "order-line": "order",
       "sizes-line": "file sizes",
       "column": "column {}",
-      "asks": "Questions"
+      "asks": "Questions",
+      "computer": "This computer",
+      "system_folders": "show the system's folders (Desktop, Documents, Downloads…)",
+      "frequent": "remember the frequent folders",
+      "frequent_count": "how many frequent",
+      "frequent_clear": "Clear the frequent folders",
+      "frequent_note": "twa counts the visits on this computer and sends them nowhere."
     },
     "offered": "The window of layouts shows",
     "keys": "Keys",
@@ -2147,5 +2151,25 @@
     "rename-keys": "Enter renames · Esc goes back · a click beside it confirms",
     "make": "New folder",
     "make-keys": "Enter creates (empty: “{}”) · Esc gives up"
+  },
+  "computer": {
+    "desktop": "Desktop",
+    "documents": "Documents",
+    "downloads": "Downloads",
+    "music": "Music",
+    "pictures": "Pictures",
+    "videos": "Videos",
+    "folders": "Folders",
+    "favourites": "Favourites",
+    "frequent": "Frequent",
+    "forget": "Forget",
+    "favourites_count": {
+      "one": "{} favourite",
+      "other": "{} favourites"
+    },
+    "frequent_count": {
+      "one": "{} frequent",
+      "other": "{} frequent"
+    }
   }
 }

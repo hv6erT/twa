@@ -33,6 +33,9 @@ struct Listing {
     bool folders_first = true;
     Columns columns;
     bool bytes = false;
+    bool system_folders = true;
+    bool frequent = true;
+    int frequent_count = 6;
 
     friend bool operator==(const Listing&, const Listing&) = default;
 };

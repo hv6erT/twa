@@ -30,6 +30,15 @@ std::string filled(const tal::fs::Volume& one) {
     return made;
 }
 
+// How full `one` is in per cents, rounded, with the sign of a per cent; nothing without a size.
+std::string used_said(const tal::fs::Volume& one) {
+    if (one.total == 0) return {};
+
+    const double used = 1.0 - static_cast<double>(one.free) / static_cast<double>(one.total);
+
+    return std::to_string(std::clamp(static_cast<int>(std::lround(used * 100)), 0, 100)) + "%";
+}
+
 // The attributes of `one` as a column shows them: its rights as rwxr-xr-x where the system gives
 // them, else R, H and S for read-only, hidden and system, "-" for each not set.
 std::string attributed(const tal::fs::Entry& one) {
@@ -78,8 +87,17 @@ void FolderCard::Rows::retold() {
     if (!rows_.empty()) told(tal::Changes{tal::Changes::Kind::changed, 0, rows_.size()});
 }
 
-// The name of the row `row`, as the column of names shows it.
-std::string FolderCard::Rows::named(std::size_t row) const { return entry(row, recognition_ != nullptr && !rows_[row].place && !rows_[row].volume ? 1 : 0).text; }
+// The name of the row `row`, as the column of names shows it; on this computer a drive and a folder
+// go by their paths, two folders of one name being told apart.
+std::string FolderCard::Rows::named(std::size_t row) const {
+    const Row& one = rows_[row];
+
+    if (one.volume) return one.volume->where.text();
+
+    if (one.place && !one.place->where.empty()) return one.place->where.text();
+
+    return entry(row, recognition_ != nullptr && !one.place ? 1 : 0).text;
+}
 
 // The entries cut to the clipboard, as the system compares their paths (`compared`); every row
 // is told changed when they change.
@@ -155,11 +173,17 @@ tal::Entry FolderCard::Rows::entry(std::size_t row, std::size_t column) const {
         const bool known = one.volume->total != 0;
 
         switch (column) {
-            case 0: return tal::Entry{one.volume->where.text(), "folder", {}, tal::Elide::end, false};
-            case 1: return tal::Entry{one.volume->label, {}, {}, tal::Elide::end, false};
+            case 0: {
+                const std::string where = one.volume->where.text();
+
+                if (one.volume->label.empty()) return tal::Entry{where, "folder", {}, tal::Elide::end, false};
+
+                return tal::Entry{where + " " + one.volume->label, {}, {tal::Mark{0, where.size(), "folder", {}}}, tal::Elide::end, false};
+            }
+            case 1: return tal::Entry{known ? filled(*one.volume) + " " + used_said(*one.volume) : std::string{}, "fill", {}, tal::Elide::end, false};
             case 2: return tal::Entry{known ? tal::text::size(one.volume->free) : std::string{}, {}, {}, tal::Elide::none, false};
             case 3: return tal::Entry{known ? tal::text::size(one.volume->total) : std::string{}, {}, {}, tal::Elide::none, false};
-            default: return tal::Entry{filled(*one.volume), "fill", {}, tal::Elide::none, false};
+            default: return tal::Entry{};
         }
     }
 
@@ -204,14 +228,19 @@ tal::Entry FolderCard::Rows::placed(const Place& one, std::size_t column) {
         case Place::Kind::adding: return column == 0 ? plain(one.text, "folder") : tal::Entry{};
         case Place::Kind::server:
             if (column == 0) return plain(one.text, "folder");
-            if (column == 1) return plain(said::folder::server());
-            if (column == 4) return plain(said::folder::lists(), "hint");
+            if (column == 1) return plain(said::folder::server() + " · " + said::folder::lists(), "hint");
 
             return tal::Entry{};
         case Place::Kind::share:
             if (column == 0) return plain(one.text, "folder");
-            if (column == 1) return plain(one.connected ? said::folder::connected() : said::folder::remembered());
-            if (column == 4 && !one.connected) return plain(said::folder::connects(), "hint");
+            if (column == 1) return plain(one.connected ? said::folder::connected() : said::folder::remembered() + " · " + said::folder::connects(), "hint");
+
+            return tal::Entry{};
+        case Place::Kind::known:
+        case Place::Kind::favourite:
+        case Place::Kind::frequent:
+            if (column == 0) return plain(one.text, "folder");
+            if (column == 1) return plain(one.where.text(), "hint");
 
             return tal::Entry{};
     }

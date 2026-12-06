@@ -95,7 +95,7 @@
     "server": "serwer w sieci",
     "connects": "Enter łączy",
     "lists": "Enter: udziały",
-    "place_add": "＋ Dodaj lokalizację sieciową…",
+    "place_add": "Dodaj lokalizację…",
     "name": "Nazwa",
     "size": "Rozmiar",
     "modified": "Modyfikacja",
@@ -126,15 +126,13 @@
     "spring": "przytrzymaj: wchodzę do {}…",
     "unreadable": "Nie można odczytać {}: {}",
     "computer": "Ten komputer",
-    "volume": "Nośnik",
-    "label": "Etykieta",
     "free": "Wolne",
-    "used": "Zajętość",
     "volumes": {
-      "one": "{} nośnik",
-      "few": "{} nośniki",
-      "many": "{} nośników"
-    }
+      "one": "{} dysk",
+      "few": "{} dyski",
+      "many": "{} dysków"
+    },
+    "where": "Miejsce"
   },
   "layout": {
     "newer": "Układ zapisała nowsza wersja twa; ta wersja go odczytała, ale nie nadpisze."
@@ -953,7 +951,13 @@
       "order-line": "porządek",
       "sizes-line": "rozmiar plików",
       "column": "kolumna {}",
-      "asks": "Pytania"
+      "asks": "Pytania",
+      "computer": "Ten komputer",
+      "system_folders": "pokazuj foldery systemu (Pulpit, Dokumenty, Pobrane…)",
+      "frequent": "pamiętaj najczęstsze foldery",
+      "frequent_count": "ile najczęstszych",
+      "frequent_clear": "Wyczyść listę najczęstszych",
+      "frequent_note": "Wizyty liczy twa na tym komputerze i nigdzie ich nie wysyła."
     },
     "offered": "Okno układów pokazuje",
     "keys": "Klawisze",
@@ -2219,5 +2223,27 @@
     "rename-keys": "Enter zmienia · Esc wraca · klik obok zatwierdza",
     "make": "Nowy folder",
     "make-keys": "Enter tworzy (pusto: „{}”) · Esc rezygnuje"
+  },
+  "computer": {
+    "desktop": "Pulpit",
+    "documents": "Dokumenty",
+    "downloads": "Pobrane",
+    "music": "Muzyka",
+    "pictures": "Obrazy",
+    "videos": "Wideo",
+    "folders": "Foldery",
+    "favourites": "Ulubione",
+    "frequent": "Najczęstsze",
+    "forget": "Zapomnij",
+    "favourites_count": {
+      "one": "{} ulubiony",
+      "few": "{} ulubione",
+      "many": "{} ulubionych"
+    },
+    "frequent_count": {
+      "one": "{} najczęstszy",
+      "few": "{} najczęstsze",
+      "many": "{} najczęstszych"
+    }
   }
 }

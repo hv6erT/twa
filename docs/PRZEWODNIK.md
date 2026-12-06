@@ -143,13 +143,25 @@ procent i liczba pozostałych, a po końcu kolejki przez chwilę jego wynik. Pas
 Każda zmiana trafia do dziennika (Alt+Z). Ctrl+Z cofa ostatnią, Ctrl+Y ją ponawia; wpis dziennika
 cofa się w całości.
 
+## Ten komputer
+
+„Ten komputer” (Backspace z katalogu głównego dysku) pokazuje, każdą grupę pod jej nagłówkiem:
+foldery systemu, które istnieją (Pulpit, Dokumenty, Pobrane, Muzyka, Obrazy, Wideo), ulubione
+przypięte w drzewie (Ctrl+D), najczęściej odwiedzane foldery, dyski z ich zapełnieniem i sieć.
+Każde wejście do folderu liczy się jako wizyta, a wizyta po tygodniu waży o połowę mniej, więc to,
+czego przestałeś używać, samo wypada; folder pokazany już wyżej ani dysk się nie powtarza.
+„Zapomnij” (w menu prawego klawisza) albo Del zdejmuje folder z najczęstszych, nie ruszając go na
+dysku. Opcje → Panele i karty → Ten komputer ukrywają foldery systemu, wyłączają liczenie, mówią,
+ile najczęstszych pokazać, i czyszczą listę; wizyty zostają w układzie na tym komputerze i nigdzie
+nie trafiają.
+
 ## Sieć
 
-„Ten komputer” (Backspace z katalogu głównego dysku) pokazuje dyski i miejsca w sieci. Udział
-(`\\serwer\udział`, `smb://serwer/udział`) twa osiąga z loginem, który trzyma system, albo z
-podanym: w okienku twa albo systemu, jak ustawiono w Opcje → Sieć. twa nie przechowuje haseł;
-robi to system, gdy poprosisz go o zapamiętanie. Udział, który przestaje odpowiadać, jest
-oznaczony jako niedostępny, a Ctrl+R próbuje ponownie.
+„Ten komputer” pokazuje dyski i miejsca w sieci. Udział (`\\serwer\udział`, `smb://serwer/udział`)
+twa osiąga z loginem, który trzyma system, albo z podanym: w okienku twa albo systemu, jak
+ustawiono w Opcje → Sieć. twa nie przechowuje haseł; robi to system, gdy poprosisz go o
+zapamiętanie. Udział, który przestaje odpowiadać, jest oznaczony jako niedostępny, a Ctrl+R próbuje
+ponownie.
 
 Ctrl+O otwiera konsolę w folderze karty, z powłoką wskazaną w Opcje → Konsola.
 
