@@ -90,7 +90,7 @@ struct Named {
     std::optional<int> episode;
     std::string episode_title;
     std::optional<int> part;
-    std::string tail;
+    std::string tail{};
     bool dated = false;
     bool episodic = false;
 

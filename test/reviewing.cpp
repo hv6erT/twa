@@ -72,6 +72,14 @@ std::string png_of(unsigned wide) {
     return made + std::string(8, '\0');
 }
 
+// The head of a picture in JPEG `wide` pixels across, its size told only after an EXIF block of
+// `exif` bytes (at most 65533).
+std::string jpeg_of(unsigned wide, std::size_t exif) {
+    const auto two = [](std::size_t value) { return std::string{static_cast<char>((value >> 8) & 0xFFU), static_cast<char>(value & 0xFFU)}; };
+
+    return "\xFF\xD8\xFF\xE1" + two(exif + 2) + std::string(exif, 'E') + "\xFF\xC0" + two(17) + "\x08" + two(400) + two(wide) + "\x03" + std::string(9, '\x01') + "\xFF\xD9";
+}
+
 // The description of a film `title` that TMDB numbers `id`.
 std::string nfo_of(const std::string& title, const std::string& id) { return R"(<?xml version="1.0"?><movie><title>)" + title + R"(</title><uniqueid type="tmdb">)" + id + "</uniqueid></movie>"; }
 
@@ -324,6 +332,27 @@ TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
 // The second copy of a film is put right only when chosen: Space chooses it as the comparison
 // proposes (the worse one thrown into the library's trash, whole); Z keeps it and throws the other
 // one away. Space leaves an item out, and with nothing chosen nothing can be put right.
+// A poster whose size stands far into it, after a large EXIF block, is measured all the same: the
+// first glance at its head does not tell it, the longer read does.
+TRIAL("Reviewing: a poster whose size lies past a large EXIF block is measured") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    library(desk);
+    desk.file("/Filmy/Heat (1995)/poster.jpg", jpeg_of(240, 40000));
+    desk.file("/Filmy/Upał (1995)/poster.jpg", jpeg_of(700, 100));
+
+    Shown shown{desk, scene};
+
+    OUGHT(shown.reviewed() != nullptr);
+
+    if (shown.intake == nullptr) return;
+
+    OUGHT(shown.flawed("Heat (1995)", Flaw::narrow));
+    SAME(shown.item("Heat (1995)").narrowest, 240);
+    OUGHT(!shown.flawed("Upał (1995)", Flaw::narrow));
+}
+
 TRIAL("Reviewing: a second copy thrown away, an item left out") {
     Desk desk;
     Scene scene{{.screen = {150, 46}}};

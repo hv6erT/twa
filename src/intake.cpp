@@ -943,22 +943,17 @@ tal::Task<void> Intake::looked_over(std::size_t item, std::uint64_t turn) {
 // `clashing`, it is compared with what is there (`clash_of`): one that meets it goes in unless the
 // comparison proposes to skip it, or as chosen by hand. A film's release is read for what it is
 // (its picture, its sound). Then every file of it is judged by the sieve, with where it goes
-// (`sifted_of`). Each step that comes too late, the item weighed anew meanwhile, is dropped.
+// (`sifted_of`). What lies in the item is read once (`laid_of`) for all of it. Each step that comes
+// too late, the item weighed anew meanwhile, is dropped.
 tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clashing) {
     const Item before = items_[item];
     const int now = this_year(clock_);
     const bool moving = kind_ == Operation::Kind::move;
+    const std::vector<tal::fs::Entry> laid = co_await laid_of(files_, before.entry);
 
     if (before.foldered && before.kept == Kept::none && !before.touched) {
-        std::vector<tal::fs::Entry> inside;
-
-        try {
-            inside = co_await files_->walk(before.entry.where);
-        } catch (const tal::Trouble&) {
-        }
-
-        const auto counted = [&inside](bool (*of)(std::string_view)) {
-            return std::count_if(inside.begin(), inside.end(), [of](const tal::fs::Entry& one) { return !folder_like(one) && of(one.where.name()); });
+        const auto counted = [&laid](bool (*of)(std::string_view)) {
+            return std::count_if(laid.begin(), laid.end(), [of](const tal::fs::Entry& one) { return !folder_like(one) && of(one.where.name()); });
         };
         const bool films = counted(&video) > 0;
         const bool sounds = counted(&sound) > 0;
@@ -1015,26 +1010,7 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
     std::optional<Release> release = clash ? std::optional<Release>{clash->coming} : before.release;
 
     if (!release && library_.holding == Holding::films) {
-        std::optional<tal::Path> film;
-
-        if (!before.foldered) {
-            film = before.entry.where;
-        } else {
-            std::vector<tal::fs::Entry> inside;
-
-            try {
-                inside = co_await files_->list(before.entry.where);
-            } catch (const tal::Trouble&) {
-            }
-
-            std::uint64_t largest = 0;
-
-            for (const tal::fs::Entry& one : inside)
-                if (!folder_like(one) && video(one.where.name()) && (!film || one.size > largest)) {
-                    film = one.where;
-                    largest = one.size;
-                }
-        }
+        const std::optional<tal::fs::Entry> film = before.foldered ? largest_of(before.entry.where, laid) : std::optional<tal::fs::Entry>{before.entry};
 
         if (film) release = co_await release_of(files_, *film);
     }
@@ -1043,8 +1019,12 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
     Nested nested;
 
     try {
-        if (reviewing_ && before.known.standing == Standing::placed) {
-            sifted = co_await sifted_in_place(files_, before.entry, rules_);
+        const bool in_place = reviewing_ && before.known.standing == Standing::placed;
+
+        if (in_place || (reviewing_ && reports_.junk && library_.holding == Holding::films)) nested = co_await nested_in_place(files_, before.entry, rules_, laid);
+
+        if (in_place) {
+            sifted = co_await sifted_in_place(files_, before.entry, rules_, laid, nested);
 
             if (!reports_.junk)
                 for (Sifted& file : sifted)
@@ -1053,7 +1033,7 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
             sifted = co_await sifted_of(files_, root_, library_, kind_, Arrival{before.entry, before.known, clash, {}, reviewing_, false}, rules_, now);
         }
 
-        if (reviewing_ && reports_.junk && library_.holding == Holding::films) nested = co_await nested_in_place(files_, before.entry, rules_);
+        if (!(reviewing_ && reports_.junk && library_.holding == Holding::films)) nested = Nested{};
     } catch (const tal::Trouble&) {
     }
 
@@ -1216,20 +1196,29 @@ constexpr int narrow_picture = 600;
 
 constexpr std::uint64_t picture_head = std::uint64_t{256} << 10;
 
-// How wide the picture at `where` on `files` is, by its first bytes; none when it cannot be read or
-// its size told.
-tal::Task<std::optional<int>> picture_wide(tal::Port<tal::fs::Files> files, tal::Path where) {
-    tal::Bytes head;
+// How much of a picture is read first: its size stands there in nearly every picture, and on a
+// share the rest of the long head would cross the network for nothing.
+constexpr std::uint64_t picture_glance = std::uint64_t{16} << 10;
 
-    try {
-        head = co_await files->read(where, tal::fs::Range{0, picture_head});
-    } catch (const tal::Trouble&) {
-        co_return std::nullopt;
+// How wide the picture at `where` on `files` is, by its first bytes: a glance first, the long head
+// only when the size lies further (behind a large EXIF block); none when it cannot be read or its
+// size told.
+tal::Task<std::optional<int>> picture_wide(tal::Port<tal::fs::Files> files, tal::Path where) {
+    for (const std::uint64_t much : {picture_glance, picture_head}) {
+        tal::Bytes head;
+
+        try {
+            head = co_await files->read(where, tal::fs::Range{0, much});
+        } catch (const tal::Trouble&) {
+            co_return std::nullopt;
+        }
+
+        if (const std::optional<tal::media::Size> size = tal::media::size_of(head)) co_return static_cast<int>(size->width);
+
+        if (head.size() < much) break;
     }
 
-    const std::optional<tal::media::Size> size = tal::media::size_of(head);
-
-    co_return size ? std::optional<int>{static_cast<int>(size->width)} : std::nullopt;
+    co_return std::nullopt;
 }
 
 // Whether `where` is on `files`.
@@ -1377,8 +1366,17 @@ tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
     const bool replacing_there = one.clash && one.clash->settling == Settling::replace && !one.clash->series;
     const bool own_poster = std::any_of(one.files.begin(), one.files.end(), [](const Sifted& file) { return goes_as(file, {"poster", "folder", "cover"}); });
     const bool own_fanart = std::any_of(one.files.begin(), one.files.end(), [](const Sifted& file) { return goes_as(file, {"fanart", "backdrop", "background", "landscape"}); });
-    const bool poster_there = co_await standing(files_, folder / "poster.jpg");
-    const bool fanart_there = co_await standing(files_, folder / "fanart.jpg");
+    // In its own folder the item's files tell what lies there, read once already (`laid_of`);
+    // elsewhere the disk is asked.
+    const bool own_folder = in_place && !loose;
+    const auto lying = [this, &one, own_folder](tal::Path where) -> tal::Task<bool> {
+        if (own_folder && where.parent().same(one.entry.where))
+            co_return std::any_of(one.files.begin(), one.files.end(), [&where](const Sifted& file) { return file.from.same(where); });
+
+        co_return co_await standing(files_, where);
+    };
+    const bool poster_there = co_await lying(folder / "poster.jpg");
+    const bool fanart_there = co_await lying(folder / "fanart.jpg");
     const NfoKind kind = series ? NfoKind::tvshow : NfoKind::movie;
     const tal::Path target = folder / (series ? "tvshow.nfo" : "movie.nfo");
     const auto own_nfo = std::find_if(one.files.begin(), one.files.end(), [](const Sifted& file) { return file.said.lot == Lot::kept && file.said.ground == Ground::description && !file.to.empty(); });
@@ -1387,7 +1385,7 @@ tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
     bool own_there = false;
     std::optional<int> wide;
 
-    if (!swept) target_there = co_await standing(files_, target);
+    if (!swept) target_there = co_await lying(target);
 
     if (both) own_there = co_await standing(files_, one.clash->present.parent() / (std::string{one.clash->present.stem()} + ".nfo"));
 

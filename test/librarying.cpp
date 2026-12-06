@@ -909,7 +909,7 @@ TRIAL("Library: removed from its options, the files kept, its trash to the syste
 
         OUGHT(shelf_in(desk, "/home/Filmy").found == Found::none);
         OUGHT(!text_at(desk, *desk.memory, "/home/Filmy/.twa/library.json").has_value());
-        SAME(desk.memory->trashed().size(), std::size_t{place == 0 ? 2 : 0});
+        SAME(desk.memory->trashed().size(), static_cast<std::size_t>(place == 0 ? 2 : 0));
         OUGHT(scene.where(twa::said::library::options_none()).has_value());
 
         shown.screen->commands().find("card-previous")->run();

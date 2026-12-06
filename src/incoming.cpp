@@ -377,14 +377,20 @@ tal::Task<Release> release_of(tal::Port<tal::fs::Files> files, tal::Path video, 
     } catch (const tal::Trouble&) {
     }
 
+    co_return co_await release_of(std::move(files), std::move(entry), std::move(beside));
+}
+
+// The release that the film of the entry `video` on `files` is, its entry known already (from a
+// listing or a walk), so that only what it holds is read.
+tal::Task<Release> release_of(tal::Port<tal::fs::Files> files, tal::fs::Entry video, std::vector<tal::Path> beside) {
     std::optional<tal::meta::Description> told;
 
     try {
-        told = co_await tal::meta::described(video, files);
+        told = co_await tal::meta::described(video.where, files);
     } catch (const tal::Trouble&) {
     }
 
-    Release made = release_from(entry, told);
+    Release made = release_from(video, told);
 
     for (const tal::Path& one : beside)
         if (std::string language = subtitle_language(one.name()); !language.empty()) made.subtitles.push_back(std::move(language));
@@ -756,11 +762,13 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
         Nested nested;
 
         if (one.reviewed && sweep) {
-            nested = co_await nested_in_place(files, one.entry, rules);
+            const std::vector<tal::fs::Entry> laid = co_await laid_of(files, one.entry);
+
+            nested = co_await nested_in_place(files, one.entry, rules, laid);
 
             for (const tal::Path& folder_of : nested.aside) co_await put_aside_step(files, root, folder_of, clock, made.before, noted);
 
-            const std::vector<Sifted> inside = co_await sifted_in_place(files, one.entry, rules);
+            const std::vector<Sifted> inside = co_await sifted_in_place(files, one.entry, rules, laid, nested);
 
             for (const Sifted& file : inside)
                 if (file.said.lot != Lot::kept && std::none_of(nested.aside.begin(), nested.aside.end(), [&file](const tal::Path& folder_of) { return file.from.within(folder_of); }))
@@ -905,7 +913,7 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
             if (!folder_like(file)) named_so.insert(tal::text::lowered(renamed_with(file.where.name(), old_stem, new_stem)));
 
         if (folder) {
-            const Nested inner = co_await nested_of(files, one.entry.where, target.parent(), new_stem, named_so, rules);
+            const Nested inner = co_await nested_of(files, one.entry.where, target.parent(), new_stem, named_so, rules, co_await laid_of(files, one.entry));
 
             retargeted.insert(retargeted.end(), inner.subtitles.begin(), inner.subtitles.end());
         }
@@ -1015,16 +1023,11 @@ std::string nested_language(std::string_view name) {
 // `stem` with its language ("Film (2020).pl.srt", `nested_language`) when no file has that name
 // (`taken`, in small letters; those that would meet stay); the folders that hold nothing the sieve
 // keeps, nor such subtitles (empty, or only junk), to go whole (`aside`, the outermost of them);
-// and the folders the subtitles leave holding nothing kept (`emptied`, the deepest first).
-tal::Task<Nested> nested_of(tal::Port<tal::fs::Files> files, tal::Path folder, tal::Path to, std::string stem, std::set<std::string> taken, Vetting rules) {
+// and the folders the subtitles leave holding nothing kept (`emptied`, the deepest first). `inside`
+// is what lies in `folder`, walked through (`laid_of`).
+tal::Task<Nested> nested_of(tal::Port<tal::fs::Files> files, tal::Path folder, tal::Path to, std::string stem, std::set<std::string> taken, Vetting rules,
+                            std::vector<tal::fs::Entry> inside) {
     Nested made;
-    std::vector<tal::fs::Entry> inside;
-
-    try {
-        inside = co_await files->walk(folder);
-    } catch (const tal::Trouble&) {
-    }
-
     std::vector<tal::Path> folders;
     std::vector<std::pair<tal::Path, bool>> kept;
 
@@ -1082,38 +1085,56 @@ tal::Task<Nested> nested_of(tal::Port<tal::fs::Files> files, tal::Path folder, t
     co_return made;
 }
 
+// What lies in `entry` as the sieve weighs it: a folder walked through (nothing when it cannot be),
+// a file alone. Read once, it serves every look at the entry that follows (`nested_in_place`,
+// `sifted_in_place`, `largest_of`).
+tal::Task<std::vector<tal::fs::Entry>> laid_of(tal::Port<tal::fs::Files> files, tal::fs::Entry entry) {
+    if (!folder_like(entry)) co_return std::vector<tal::fs::Entry>{entry};
+
+    std::vector<tal::fs::Entry> made;
+
+    try {
+        made = co_await files->walk(entry.where);
+    } catch (const tal::Trouble&) {
+    }
+
+    co_return made;
+}
+
+// The entry of the largest film lying in `folder` itself among `laid` (`laid_of`), or none.
+std::optional<tal::fs::Entry> largest_of(const tal::Path& folder, const std::vector<tal::fs::Entry>& laid) {
+    const tal::fs::Entry* largest = nullptr;
+
+    for (const tal::fs::Entry& one : laid)
+        if (!folder_like(one) && one.where.parent().same(folder) && video(one.where.name()) && (largest == nullptr || one.size > largest->size)) largest = &one;
+
+    return largest != nullptr ? std::optional<tal::fs::Entry>{*largest} : std::nullopt;
+}
+
 // The folders of the folder of a film `entry` of a library as it lies (`nested_of`), its subtitles
 // to go beside its film under the film's own name; nothing for a file or a folder without a film.
-tal::Task<Nested> nested_in_place(tal::Port<tal::fs::Files> files, tal::fs::Entry entry, Vetting rules) {
+// `laid` is what lies in it (`laid_of`).
+tal::Task<Nested> nested_in_place(tal::Port<tal::fs::Files> files, tal::fs::Entry entry, Vetting rules, std::vector<tal::fs::Entry> laid) {
     if (!folder_like(entry)) co_return Nested{};
 
-    const std::optional<tal::Path> film = co_await largest_in(files, entry.where);
+    const std::optional<tal::fs::Entry> film = largest_of(entry.where, laid);
 
     if (!film) co_return Nested{};
 
-    const std::vector<tal::fs::Entry> beside = co_await listed_in(files, entry.where);
+    std::set<std::string> taken = names_in(entry.where, laid);
 
-    co_return co_await nested_of(files, entry.where, entry.where, std::string{film->stem()}, names_in(entry.where, beside), std::move(rules));
+    co_return co_await nested_of(files, entry.where, entry.where, std::string{film->where.stem()}, std::move(taken), std::move(rules), std::move(laid));
 }
 
 // What the sieve `rules` says of each file of `entry` of a library as it lies (a folder walked
 // through, or the file alone): each that the sieve keeps stays where it is (its target its own
-// place), but subtitles in a folder of their own, which go beside the film (`nested_in_place`); the
-// rest with none. The place of each is its path under the folder.
-tal::Task<std::vector<Sifted>> sifted_in_place(tal::Port<tal::fs::Files> files, tal::fs::Entry entry, Vetting rules) {
+// place), but subtitles in a folder of their own, which go beside the film (`nested`, as
+// `nested_in_place` gives it); the rest with none. The place of each is its path under the folder.
+// `laid` is what lies in the entry (`laid_of`).
+tal::Task<std::vector<Sifted>> sifted_in_place(tal::Port<tal::fs::Files> files, tal::fs::Entry entry, Vetting rules, std::vector<tal::fs::Entry> laid, Nested nested) {
     std::vector<Sifted> made;
-    std::vector<tal::fs::Entry> inside;
 
-    if (!folder_like(entry)) {
-        inside.push_back(entry);
-    } else {
-        try {
-            inside = co_await files->walk(entry.where);
-        } catch (const tal::Trouble&) {
-        }
-    }
-
-    for (const tal::fs::Entry& one : inside) {
+    for (const tal::fs::Entry& one : laid) {
         if (folder_like(one)) continue;
 
         const std::string place = folder_like(entry) ? under(entry.where, one.where) : std::string{one.where.name()};
@@ -1121,8 +1142,6 @@ tal::Task<std::vector<Sifted>> sifted_in_place(tal::Port<tal::fs::Files> files, 
 
         made.push_back(Sifted{one.where, place, said, said.lot == Lot::kept ? one.where : tal::Path{}});
     }
-
-    const Nested nested = co_await nested_in_place(files, entry, std::move(rules));
 
     for (const auto& [from, to] : nested.subtitles)
         for (Sifted& one : made)
