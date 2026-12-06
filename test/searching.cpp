@@ -441,6 +441,109 @@ TRIAL("Searching: a series, its seasons and the episode of the file name") {
     OUGHT(layers.top() == nullptr || layers.top() != form.get());
 }
 
+// A click on the mark of a series or of a season opens it or closes it, as → and ← do; a click
+// elsewhere on the line only moves the cursor. While the source is asked for the episodes the
+// series says so under it, and a series the source gives no episodes of says that.
+TRIAL("Searching: a series opened and closed by a click on its mark, the episodes asked said") {
+    Desk desk;
+    Scene scene{{.screen = {160, 44}}};
+
+    desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+    desk.web->script = {
+        {"/search/tv?include_adult=false&query=Breaking", 200,
+         R"({"results": [{"id": 1396, "name": "Breaking Bad", "first_air_date": "2008-01-20"}, {"id": 7, "name": "Breaking Point", "first_air_date": "2011-01-01"}]})"},
+        {"/tv/1396?append_to_response=alternative_titles", 200, R"({"episode_run_time": [47]})"},
+        {"/tv/7?append_to_response=alternative_titles", 200, R"({})"},
+        {"/tv/1396/season/1?", 200, R"({"episodes": [{"episode_number": 1, "name": "Pilot"}]})"},
+        {"/tv/1396?", 200, R"({"seasons": [{"season_number": 1}]})"},
+        {"/tv/7?", 200, R"({"seasons": []})"}};
+
+    auto inquiry = std::make_shared<twa::Inquiry>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, std::vector<std::shared_ptr<twa::Source>>{std::make_shared<twa::TmdbSource>()});
+    twa::Recognized known;
+
+    known.standing = Standing::unknown;
+    known.now = "Breaking.mkv";
+    known.name = twa::named(Path{"Breaking.mkv"}, 2026);
+
+    tal::Document document{scene.time()};
+    tal::Layers& layers = document.children().add<tal::Layers>();
+    auto form = std::make_shared<SearchForm>("Breaking.mkv", known, twa::Server::jellyfin, inquiry);
+
+    (void)layers.open(form);
+    scene.show(document);
+    form->focused();
+    form->seek(twa::Seeking::series);
+    UNTIL(desk.loop, !form->searching());
+    scene.wait(0ms);
+
+    const std::optional<tal::Spot> bad = scene.where("▸ Breaking Bad");
+
+    OUGHT(bad.has_value());
+
+    if (!bad) return;
+
+    scene.click(tal::Spot{bad->x + 4, bad->y});
+    scene.wait(0ms);
+
+    OUGHT(scene.where("▸ Breaking Bad").has_value());
+    SAME(form->lines()[*form->results().current].candidate, form->lines()[0].candidate);
+
+    scene.wait(1s);
+    scene.click(*bad);
+    scene.wait(0ms);
+
+    OUGHT(scene.where("▾ Breaking Bad").has_value());
+    OUGHT(scene.where(twa::said::search::episodes_asking()).has_value());
+
+    UNTIL(desk.loop, form->lines().size() >= std::size_t{3} && !form->lines()[1].note);
+    scene.wait(0ms);
+
+    OUGHT(!scene.where(twa::said::search::episodes_asking()).has_value());
+
+    const std::optional<tal::Spot> season = scene.where("▸ " + twa::said::search::season("1"));
+
+    OUGHT(season.has_value());
+
+    if (season) {
+        scene.wait(1s);
+        scene.click(*season);
+        scene.wait(0ms);
+
+        OUGHT(scene.where("1  Pilot").has_value());
+
+        scene.wait(1s);
+        scene.click(*season);
+        scene.wait(0ms);
+
+        OUGHT(!scene.where("1  Pilot").has_value());
+    }
+
+    scene.wait(1s);
+    scene.click(*bad);
+    scene.wait(0ms);
+
+    OUGHT(scene.where("▸ Breaking Bad").has_value());
+
+    const std::optional<tal::Spot> point = scene.where("▸ Breaking Point");
+
+    OUGHT(point.has_value());
+
+    if (!point) return;
+
+    scene.wait(1s);
+    scene.click(*point);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(scene.where(twa::said::search::episodes_none()).has_value());
+
+    form->results().current = form->lines().size() - 1;
+    scene.press(tal::Key{tal::Code::right});
+    scene.wait(0ms);
+
+    OUGHT(scene.where(twa::said::search::episodes_none()).has_value());
+}
+
 // In a library of music an album whose tracks disagree is to be decided, the release the sources
 // find close for it chosen and checked already. Enter on it opens the window that searches for an
 // album, by the artist and the album of its tags, asked of MusicBrainz at once; the release chosen

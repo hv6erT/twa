@@ -36,6 +36,33 @@ constexpr auto typing_rest = 400ms;
 // How long the cursor rests on a result before its details are asked.
 constexpr auto pointing_rest = 250ms;
 
+// A click on the column of titles of a row of the results, `x` columns into it.
+struct TitleClicked : tal::Event {
+    TitleClicked(std::size_t at, int across) : row(at), x(across) {}
+
+    std::size_t row;
+    int x;
+};
+
+// The table of the results: a click in the column of titles (the second) tells `TitleClicked`
+// with where it fell in it, for the marks of the series and seasons that open and close.
+class Results : public tal::Table {
+public:
+    explicit Results(std::shared_ptr<tal::Model> model) : Table(std::move(model), {}) {}
+
+protected:
+    void clicked(std::size_t row, int x) override {
+        const tal::Sides in = inset();
+        const tal::Area title = cell(row, 1, area().size.wide - in.left - in.right);
+
+        if (x < title.at.x || x >= title.at.x + title.size.wide) return;
+
+        TitleClicked told{row, x - title.at.x};
+
+        notified(told);
+    }
+};
+
 // The year typed in `text`, or none when it is no year.
 std::optional<int> year_typed(const std::string& text) {
     int made = 0;
@@ -219,7 +246,7 @@ SearchForm::SearchForm(std::string name, Recognized known, Server server, std::s
 
     listing.share(tal::Share{3, 30});
     (void)listing.children().add<tal::Rule>();
-    results_ = &listing.children().add<tal::Table>(rows_, std::vector<tal::Heading>{});
+    results_ = &listing.children().add<Results>(rows_);
     results_->share(tal::Share{1, 0});
     (void)sides->children().add<tal::Rule>(tal::Axis::vertical);
 
@@ -323,6 +350,7 @@ SearchForm::SearchForm(std::string name, Recognized known, Server server, std::s
         what.take();
         choose(false);
     }));
+    heard_.add(results_->on<TitleClicked>([this](TitleClicked& what) { marked(what.row, what.x); }));
     heard_.add(results_->on<tal::Changed>([this](tal::Changed& what) {
         if (what.of(results_->current)) pointed();
     }));
@@ -667,7 +695,17 @@ void SearchForm::laid() {
 
         const auto held = telecasts_.find(at);
 
-        if (!open || held == telecasts_.end() || !held->second) continue;
+        if (!open) continue;
+
+        if (held == telecasts_.end() || !held->second || held->second->empty()) {
+            std::vector<tal::Entry> note(width);
+
+            note[1] = tal::Entry{"    " + (held != telecasts_.end() && held->second ? said::search::episodes_none() : said::search::episodes_asking()), "original", {}, tal::Elide::end, true};
+            lines_.push_back(Line{at, std::nullopt, std::nullopt, true});
+            made.push_back(std::move(note));
+
+            continue;
+        }
 
         const std::vector<Telecast>& episodes = *held->second;
         std::vector<int> seasons;
@@ -724,6 +762,8 @@ void SearchForm::open(std::size_t row, bool on) {
 
     const Line line = lines_[row];
 
+    if (line.note) return;
+
     if (line.episode || (!on && line.season && !seasons_.contains({line.candidate, *line.season}))) {
         if (on) return;
 
@@ -768,6 +808,20 @@ void SearchForm::open(std::size_t row, bool on) {
     results_->current = row;
 }
 
+// A click `x` columns into the title of the line `row`: on the mark of a series or of a season
+// ("▸" or "▾", or the space after it), the line opens or closes as → and ← do.
+void SearchForm::marked(std::size_t row, int x) {
+    if (row >= lines_.size() || lines_[row].note || lines_[row].episode) return;
+
+    const Line& line = lines_[row];
+    const int mark = line.season ? 4 : 0;
+
+    if (x < mark || x > mark + 1) return;
+
+    if (line.season) open(row, !seasons_.contains({line.candidate, *line.season}));
+    else open(row, !opened_.contains(line.candidate));
+}
+
 // The episodes of the series `candidate` asked of the sources (none when they fail); its season
 // the file names opened, the cursor on its episode when the series is still the line under it.
 tal::Task<void> SearchForm::telecasts_asked(std::size_t candidate) {
@@ -800,7 +854,7 @@ tal::Task<void> SearchForm::telecasts_asked(std::size_t candidate) {
     if (!under) co_return;
 
     for (std::size_t at = 0; at < lines_.size(); ++at)
-        if (lines_[at].candidate == candidate && (named ? lines_[at].episode == named : !lines_[at].season)) results_->current = at;
+        if (lines_[at].candidate == candidate && !lines_[at].note && (named ? lines_[at].episode == named : !lines_[at].season)) results_->current = at;
 }
 
 // Found nothing (`empty`) or not: the middle of the window says so, or shows the results and the

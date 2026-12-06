@@ -1687,7 +1687,9 @@
     "pick-next": "Choose and next",
     "keys": "Enter chooses · Ctrl+Enter chooses and opens the next unrecognized · ↑↓ result · Tab field/list · Ctrl+F kind · Esc closes",
     "keys-series": "Enter chooses · → opens · ← closes · ↑↓ result · Tab field/list · Esc closes",
-    "keys-none": "Enter in a field searches · Alt+R types it · Ctrl+F kind · Esc closes"
+    "keys-none": "Enter in a field searches · Alt+R types it · Ctrl+F kind · Esc closes",
+    "episodes-asking": "looking for the episodes…",
+    "episodes-none": "the source gave no episodes"
   },
   "sheet": {
     "title": "Properties",

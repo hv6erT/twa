@@ -1732,7 +1732,9 @@
     "pick-next": "Wybierz i następny",
     "keys": "Enter wybiera · Ctrl+Enter wybiera i otwiera następny nierozpoznany · ↑↓ wynik · Tab pole/lista · Ctrl+F rodzaj · Esc zamyka",
     "keys-series": "Enter wybiera · → rozwija · ← zwija · ↑↓ wynik · Tab pole/lista · Esc zamyka",
-    "keys-none": "Enter w polu szuka · Alt+R wpisuje ręcznie · Ctrl+F rodzaj · Esc zamyka"
+    "keys-none": "Enter w polu szuka · Alt+R wpisuje ręcznie · Ctrl+F rodzaj · Esc zamyka",
+    "episodes-asking": "szukam odcinków…",
+    "episodes-none": "źródło nie podało odcinków"
   },
   "sheet": {
     "title": "Właściwości",

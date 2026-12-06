@@ -146,6 +146,7 @@ public:
         std::size_t candidate = 0;
         std::optional<int> season{};
         std::optional<std::size_t> episode{};
+        bool note = false;
     };
 
     SearchForm(std::string name, Recognized known, Server server, std::shared_ptr<Inquiry> inquiry, bool renaming = true);
@@ -207,6 +208,8 @@ public:
     void choose(bool next);
 
     void open(std::size_t row, bool on);
+
+    void marked(std::size_t row, int x);
 
     void focused();
 
