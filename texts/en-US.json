@@ -118,10 +118,10 @@
       "one": "{} item",
       "other": "{} items"
     },
-    "marked": {
-      "one": "{} selected · {}",
-      "other": "{} selected · {}"
-    },
+    "marked": "{} of {} · {}",
+    "room": "{} free",
+    "drop": "drop: copy or move {} to {}",
+    "spring": "hold: going into {}…",
     "unreadable": "Cannot read {}: {}",
     "computer": "This computer",
     "volume": "Volume",
@@ -906,9 +906,6 @@
       }
     }
   },
-  "zones": {
-    "entries": "copy or move here"
-  },
   "choose": {
     "here": "Here",
     "new-card": "New card",
@@ -1627,11 +1624,22 @@
   },
   "top": {
     "menu": "Menu",
-    "layout": "Layout",
-    "close": "Close"
+    "layout": "Layout"
   },
   "panes": {
-    "open": "Open a card"
+    "open": "Open a card",
+    "new-card": "{}  a new folder card",
+    "carry": "drag a card here from another pane",
+    "layout": "{}  changes the layout of the panes"
+  },
+  "bin": {
+    "trash": "To the trash: drop here",
+    "trashing": {
+      "one": "Drop: {} item ({}) to the trash",
+      "other": "Drop: {} items ({}) to the trash"
+    },
+    "close": "Close the card: drop here",
+    "closing": "Drop: close the card “{}”"
   },
   "browse": {
     "title": "Choose a folder",

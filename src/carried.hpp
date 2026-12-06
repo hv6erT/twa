@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -20,6 +21,8 @@ struct CardCarried : tal::Carried {
 
     void landed(bool taken) override;
 
+    [[nodiscard]] std::string said() const override;
+
     std::weak_ptr<Card> card;
     std::function<void()> ending;
 };
@@ -29,6 +32,8 @@ struct EntriesCarried : tal::Carried {
         : files(std::move(given)), entries(std::move(chosen)), from(std::move(taken_from)) {}
 
     void landed(bool taken) override;
+
+    [[nodiscard]] std::string said() const override;
 
     tal::Port<tal::fs::Files> files;
     std::vector<tal::fs::Entry> entries;

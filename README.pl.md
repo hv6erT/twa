@@ -10,7 +10,7 @@ w każdym panelu, a folder, podgląd czy kartę pozycji otwierasz tam, gdzie chc
 
 - **Pliki.** Panele i karty, foldery w kolumnach, zaznaczanie, filtry (maski i wyrażenia
   regularne), podgląd tekstów, obrazów i PDF, właściwości pozycji. Kopiowanie, przenoszenie, kosz
-  i usuwanie trwałe idą przez kolejkę zadań (Alt+J), którą można zawieszać, przerywać i układać na
+  i usuwanie trwałe idą przez kolejkę zadań (F7), którą można zawieszać, przerywać i układać na
   nowo, a pasek bieżącego zadania stoi na dolnej belce; powtórzona nazwa pyta, co zrobić. Każda zmiana
   trafia do dziennika (Alt+Z), a Ctrl+Z i Ctrl+Y ją cofają i ponawiają.
 - **Sieć.** Udziały Windows i Samby w „Ten komputer”, osiągane z loginem, który trzyma system, albo

@@ -277,8 +277,9 @@ TRIAL("FolderView: in and out, the cursor on the folder left, back and forward")
 }
 
 // Space marks the entry under the cursor (or unmarks it) and moves down; marking and stepping goes
-// either way; all and none; Ctrl and a click marks one entry, Shift and a click every entry from
-// the cursor. The way up is never marked. The status row gives the count and the size of the files.
+// either way; all and none; a click marks that entry alone (none on the way up), Ctrl and a click
+// one entry more or less, Shift and a click every entry from the cursor, a click below the rows
+// none. The way up is never marked. The status row gives the count and the size of the files.
 // A new read keeps the marks and the cursor by name, also when the folder changes on disk, which
 // the view notices by itself.
 TRIAL("FolderView: marks by keys and clicks, kept over a new read and a change on disk") {
@@ -324,7 +325,7 @@ TRIAL("FolderView: marks by keys and clicks, kept over a new read and a change o
 
     scene.wait(0ms);
 
-    OUGHT(scene.row(11).find(twa::said::folder::marked(3, "3", tal::text::size(11))) != std::string::npos);
+    OUGHT(scene.row(11).find(twa::said::folder::marked("3", std::to_string(folder.count()), tal::text::size(11))) != std::string::npos);
 
     folder.select_all(false);
 
@@ -354,9 +355,24 @@ TRIAL("FolderView: marks by keys and clicks, kept over a new read and a change o
     scene.click({2, 1});
     scene.wait(1s);
 
-    SAME(marked_names(folder), (std::vector<std::string>{"b", "a9.txt", "a10.txt", "c.txt"}));
+    SAME(marked_names(folder), std::vector<std::string>{});
     SAME(under(folder), std::string{".."});
 
+    scene.click({2, 4});
+    scene.wait(1s);
+
+    SAME(marked_names(folder), std::vector<std::string>{"a9.txt"});
+    SAME(under(folder), std::string{"a9.txt"});
+
+    scene.click({2, 9});
+    scene.wait(1s);
+
+    SAME(marked_names(folder), std::vector<std::string>{});
+
+    folder.point("b");
+    document.mouse(tal::Press::down, tal::MouseButton::left, Spot{2, 6}, Mods{.shift = true});
+    document.mouse(tal::Press::up, tal::MouseButton::left, Spot{2, 6}, Mods{.shift = true});
+    scene.wait(1s);
     folder.point("b");
     folder.refresh();
     QUIETED(desk.loop);
@@ -376,6 +392,78 @@ TRIAL("FolderView: marks by keys and clicks, kept over a new read and a change o
 
     SAME(marked_names(folder), (std::vector<std::string>{"a9.txt", "a10.txt", "c.txt"}));
     SAME(under(folder), std::string{".."});
+}
+
+// The kind of an entry for its sign: a folder, or a link to one, by its type; a file by its ending,
+// in any case; anything else, a name without an ending among them, is "other".
+TRIAL("Kinds: by type and by ending") {
+    const auto kind = [](const char* where, tal::fs::Type type = tal::fs::Type::file, tal::fs::Type reach = tal::fs::Type::other) {
+        tal::fs::Entry one;
+
+        one.where = Path{where};
+        one.type = type;
+        one.reach = reach;
+
+        return twa::file_kind(one);
+    };
+
+    OUGHT(kind("/a/Filmy", tal::fs::Type::folder) == twa::FileKind::folder);
+    OUGHT(kind("/a/near", tal::fs::Type::link, tal::fs::Type::folder) == twa::FileKind::folder);
+    OUGHT(kind("/a/near.mkv", tal::fs::Type::link, tal::fs::Type::file) == twa::FileKind::film);
+    OUGHT(kind("/a/Alien.MKV") == twa::FileKind::film);
+    OUGHT(kind("/a/01 - Come Together.flac") == twa::FileKind::music);
+    OUGHT(kind("/a/okładka.jpeg") == twa::FileKind::image);
+    OUGHT(kind("/a/kopie.7z") == twa::FileKind::archive);
+    OUGHT(kind("/a/Film.pl.srt") == twa::FileKind::text);
+    OUGHT(kind("/a/dane.bin") == twa::FileKind::other);
+    OUGHT(kind("/a/README") == twa::FileKind::other);
+    OUGHT(kind("/a/.mkv") == twa::FileKind::other);
+    SAME(twa::kind_name(twa::FileKind::archive), std::string_view{"archive"});
+    SAME(twa::kind_name(twa::FileKind::up), std::string_view{"up"});
+}
+
+// A plain folder signs each entry's kind before its name (the glyphs "kind.<kind>"), the way up its
+// own. The row of state gives how many entries there are, or how many are marked of them and their
+// size, and then the room left on the volume once read. The right button on an entry not marked
+// marks it alone; on a marked one it leaves the marks as they are.
+TRIAL("FolderView: signs of kinds, the room left, the right button marking") {
+    Desk desk;
+    Scene scene{{.screen = {60, 12}}};
+    Document document{scene.time()};
+
+    furnished(desk);
+    desk.slow->volume_size = 1000000000;
+    desk.slow->volume_free = 250000000;
+
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.slow}, Path{"/home"});
+    FolderCard& folder = *card;
+    (void)viewed(document, card);
+
+    scene.show(document);
+    document.sheet(tal::StyleSheet::parsed(R"({"rules": [], "glyphs": {"kind.up": "^", "kind.folder": "/", "kind.text": "="}})"));
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    const std::string room = " · " + twa::said::folder::room(tal::text::size(250000000));
+
+    SAME(scene.row(1).substr(0, 4), std::string{"^ .."});
+    SAME(scene.row(2).substr(0, 3), std::string{"/ A"});
+    SAME(scene.row(6).substr(0, 7), std::string{"= c.txt"});
+    OUGHT(scene.row(11).find(twa::said::folder::summary(5, "5") + room) != std::string::npos);
+
+    scene.click({4, 6}, tal::MouseButton::right);
+    scene.wait(1s);
+
+    SAME(marked_names(folder), std::vector<std::string>{"c.txt"});
+    OUGHT(scene.row(11).find(twa::said::folder::marked("1", "5", tal::text::size(10)) + room) != std::string::npos);
+
+    document.mouse(tal::Press::down, tal::MouseButton::left, Spot{4, 4}, Mods{.ctrl = true});
+    document.mouse(tal::Press::up, tal::MouseButton::left, Spot{4, 4}, Mods{.ctrl = true});
+    scene.wait(1s);
+    scene.click({4, 6}, tal::MouseButton::right);
+    scene.wait(1s);
+
+    SAME(marked_names(folder), (std::vector<std::string>{"a9.txt", "c.txt"}));
 }
 
 // A read that takes more than 150 ms shows the spinner with the folder and the button "Stop";

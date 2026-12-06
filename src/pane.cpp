@@ -64,22 +64,6 @@ void centered(tal::Canvas& onto, int y, const std::string& words, const tal::Loo
 
 }
 
-// The veil over a pane that takes entries carried to it, in the class "zone" (a veil in the skin:
-// the view's letters stay, in its look), with what a drop does in the middle (the part "words").
-// The pane places it only while it takes entries (`receiving`).
-class Pane::Shade : public tal::Node {
-public:
-    // A veil in the class "zone".
-    Shade() {
-        classes({"zone"});
-        hoverable(false);
-    }
-
-protected:
-    // The words.
-    void paint(tal::Canvas& onto) const override { centered(onto, onto.size().high / 2, said::zones::entries(), look("words"), rendering()); }
-};
-
 // The veil over a pane while a pane is being chosen, in the class "target" ("target here" for the
 // pane the choice keeps things in; a veil in the skin, the view's letters staying in its look),
 // with what choosing the pane does in the middle (the part "words"). Under the pointer it is in
@@ -112,13 +96,17 @@ protected:
 // pressed and moved more than a cell away is carried (`CardLifted`, then `CardLanded` once it
 // lands), the pane's only one too; entries carried off one of its cards landing are told on as
 // `EntriesLanded`. A pane without cards shows "Open a card" in the middle, a button that tells
-// `OpenAsked`. Over the view the veil of entries carried there (`receiving`) and of a choice of
-// panes (`target`); what is dropped on the veil of a choice is told on as dropped on the pane.
+// `OpenAsked`, with `hints` under it (the part "hint"). Over the view the veil of a choice of panes
+// (`target`); what is dropped on it is told on as dropped on the pane. Along the rows of a view
+// that scrolls a list (`View::scroller`), the right edge holds the bar: its thumb (the glyph
+// "pane.thumb", in the part "thumb") as `tal::thumb_of` reckons it; a press above or below the
+// thumb moves the list a window, the thumb pressed and moved drags it, the wheel turns it. While
+// something carried makes the list move (`leaning`), "pane.up" over the bar or "pane.down" under it
+// (the part "lean").
 Pane::Pane() : open_(std::make_shared<tal::Action>(said::panes::open())) {
     add_class("pane");
     share(tal::Share{1, 0});
     opener_ = &children().add<tal::Button>(open_);
-    shade_ = &children().add<Shade>();
     mark_ = &children().add<Mark>();
 
     hooks_.add(open_->on<tal::Run>([this](tal::Run&) {
@@ -127,7 +115,11 @@ Pane::Pane() : open_(std::make_shared<tal::Action>(said::panes::open())) {
         notified(asked);
     }));
 
-    hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) { stripped(what); }));
+    hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) {
+        barred(what);
+
+        if (!what.taken()) stripped(what);
+    }));
 
     hooks_.add(mark_->on<tal::Dropped>([this](tal::Dropped& what) { notified(what); }));
 }
@@ -257,12 +249,23 @@ void Pane::target(std::optional<Target> one) {
     relayout();
 }
 
-// Whether the pane takes entries carried over it (to copy or move them there), which the veil
-// shows while it holds them.
-void Pane::receiving(bool on) {
-    if (on == receiving_) return;
+// Whether the pane takes entries carried over it (to copy or move them to its folder).
+void Pane::receiving(bool on) { receiving_ = on; }
 
-    receiving_ = on;
+// Which way the list of the view moves under something carried: down (true), up, or none; the
+// arrow at that end of the bar shows it.
+void Pane::leaning(std::optional<bool> down) {
+    if (down == leaning_) return;
+
+    leaning_ = down;
+    repaint();
+}
+
+// The lines under "Open a card" while the pane holds no card.
+void Pane::hints(std::vector<std::string> lines) {
+    if (lines == hints_) return;
+
+    hints_ = std::move(lines);
     relayout();
 }
 
@@ -325,8 +328,8 @@ bool Pane::adding_at(tal::Spot screen) const {
 // The size the view wants.
 tal::Size Pane::measure(tal::Limits room) const { return view_ != nullptr ? view_->measured(room) : tal::Size{0, 0}; }
 
-// The view over the whole inside (or, without one, "Open a card" in the middle), the veils over it
-// while they show; the strip scrolled to the shown card when that changed.
+// The view over the whole inside (or, without one, "Open a card" in the middle with the hints under
+// it), the veil over it while it shows; the strip scrolled to the shown card when that changed.
 void Pane::arrange(tal::Area inside) {
     const tal::Area none{inside.at, {0, 0}};
 
@@ -351,11 +354,12 @@ void Pane::arrange(tal::Area inside) {
     if (view_ != nullptr) view_->placed(inside);
 
     const tal::Size button = opener_->measured(tal::Limits{{0, 0}, inside.size});
-    const tal::Spot middle{inside.at.x + std::max((inside.size.wide - button.wide) / 2, 0), inside.at.y + std::max((inside.size.high - button.high) / 2, 0)};
+    const int below = hints_.empty() ? 0 : static_cast<int>(hints_.size()) + 1;
+    const tal::Spot middle{inside.at.x + std::max((inside.size.wide - button.wide) / 2, 0), inside.at.y + std::max((inside.size.high - button.high - below) / 2, 0)};
 
     opener_->placed(view_ == nullptr ? tal::Area{middle, button} : none);
-    shade_->placed(receiving_ ? inside : none);
     mark_->placed(target_ ? inside : none);
+    hinted_at_ = middle.y + button.high + 1 - inside.at.y;
 }
 
 // The strip in the top edge: the number, the pieces in their looks, a line of the edge after each,
@@ -403,6 +407,22 @@ void Pane::outline(tal::Canvas& box) const {
         (void)box.put({one.x + one.wide, 0}, "│", edge);
     }
 
+    if (const std::optional<Track> along = track()) {
+        const tal::List* list = view_->scroller();
+        const tal::Look edge_look = look("lean");
+
+        if (const std::optional<tal::Thumb> thumb = tal::thumb_of(*list, along->high)) {
+            const tal::Look grip = look("thumb");
+            const std::string_view mark = glyph("pane.thumb");
+
+            for (int y = thumb->from; y < thumb->from + thumb->length; ++y) (void)box.put({wide - 1, along->y + y}, mark, grip);
+        }
+
+        if (leaning_ && !*leaning_) (void)box.put({wide - 1, along->y - 1}, glyph("pane.up"), edge_look);
+
+        if (leaning_ && *leaning_) (void)box.put({wide - 1, along->y + along->high}, glyph("pane.down"), edge_look);
+    }
+
     if (!aim_ || !aim_->slot) return;
 
     if (cards_.empty()) (void)box.put({fitted(wide).start - 1, 0}, "▌", look("slot"));
@@ -413,6 +433,21 @@ void Pane::outline(tal::Canvas& box) const {
         if (one.card == *aim_->slot) (void)box.put({one.x - 1, 0}, "▌", look("slot"));
 
         if (one.card + 1 == *aim_->slot) (void)box.put({one.x + one.wide, 0}, "▌", look("slot"));
+    }
+}
+
+// The hints under "Open a card" while there is no view, each in the middle of its row, a row
+// below the button.
+void Pane::paint(tal::Canvas& onto) const {
+    if (view_ != nullptr || hints_.empty()) return;
+
+    const tal::Look hinted = look("hint");
+    int y = hinted_at_;
+
+    for (const std::string& one : hints_) {
+        const int wide = tal::text::width(one, rendering());
+
+        (void)onto.put({std::max((onto.size().wide - wide) / 2, 0), y++}, one, hinted);
     }
 }
 
@@ -534,6 +569,7 @@ void Pane::viewed() {
         if (view_ != nullptr) (void)children().remove(*view_);
 
         view_ = nullptr;
+        followed();
         relayout();
 
         return;
@@ -546,6 +582,7 @@ void Pane::viewed() {
 
         view_ = &static_cast<View&>(children().insert(0, card.viewed()));
         view_->share(tal::Share{1, 0});
+        followed();
     }
 
     relayout();
@@ -611,6 +648,91 @@ void Pane::scrolled(int by) {
 
     first_ = static_cast<std::size_t>(now);
     repaint();
+}
+
+// Where the bar stands on the right edge, counted from the pane's corner: the rows of the list the
+// view scrolls; none without one, or while it is not placed.
+std::optional<Pane::Track> Pane::track() const {
+    if (view_ == nullptr || view_->scroller() == nullptr) return std::nullopt;
+
+    const std::optional<tal::Area> rows = view_->scrolled_rows();
+    const std::optional<tal::Spot> here = rows ? local(rows->at) : std::nullopt;
+
+    if (!here || rows->size.high <= 0) return std::nullopt;
+
+    return Track{here->y, rows->size.high};
+}
+
+// What the mouse did on the bar (see the constructor): taken when it acted there.
+void Pane::barred(tal::MouseEvent& what) {
+    tal::List* list = view_ != nullptr ? view_->scroller() : nullptr;
+    const std::optional<Track> along = track();
+    const std::optional<tal::Spot> here = local(what.screen);
+
+    if (list == nullptr || !along || !here) {
+        grip_.reset();
+
+        return;
+    }
+
+    const int y = here->y - along->y;
+
+    if (grip_) {
+        if (what.press == tal::Press::up) {
+            grip_.reset();
+            what.take();
+        } else if (what.press == tal::Press::move) {
+            what.take();
+            list->top(tal::top_at(*list, along->high, y - *grip_));
+        }
+
+        return;
+    }
+
+    if (here->x != area().size.wide - 1 || y < 0 || y >= along->high) return;
+
+    if (what.press == tal::Press::wheel) {
+        if (what.axis != tal::Axis::vertical || what.steps == 0) return;
+
+        what.take();
+
+        const long long to = static_cast<long long>(list->top()) - 3LL * what.steps;
+
+        list->top(static_cast<std::size_t>(std::max(to, 0LL)));
+
+        return;
+    }
+
+    if (what.press != tal::Press::down || what.button != tal::MouseButton::left) return;
+
+    const std::optional<tal::Thumb> thumb = tal::thumb_of(*list, along->high);
+
+    if (!thumb) return;
+
+    what.take();
+
+    const std::size_t window = std::max<std::size_t>(list->window(), 1);
+
+    if (y < thumb->from) {
+        list->top(list->top() > window ? list->top() - window : 0);
+    } else if (y >= thumb->from + thumb->length) {
+        list->top(list->top() + window);
+    } else {
+        grip_ = y - thumb->from;
+        capture();
+    }
+}
+
+// Listens to the list the view scrolls, whose moves and changes paint the bar again.
+void Pane::followed() {
+    followed_ = tal::Hooks{};
+
+    tal::List* list = view_ != nullptr ? view_->scroller() : nullptr;
+
+    if (list == nullptr) return;
+
+    followed_.add(list->on<tal::Scrolled>([this](tal::Scrolled&) { repaint(); }));
+    followed_.add(list->model().on<tal::Changes>([this](tal::Changes&) { repaint(); }));
 }
 
 // What the mouse did on the strip: a press on a card holds it until the release, and a move more

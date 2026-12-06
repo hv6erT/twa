@@ -1,6 +1,7 @@
 #include "folderparts.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 #include "tal/text.hpp"
@@ -11,13 +12,15 @@
 namespace twa {
 
 // A table of the rows of `owner`'s card. The table of a folder view, in the class "folder" too: a
-// click with Ctrl or Shift held marks rows as the card says (`FolderCard::clicked`), which needs
-// the keys held and the row current before the click, taken on the way down to the table. The right
-// button makes the row under it current (for the menu that follows); the left one, pressed on a row
+// click marks rows as the card says (`FolderCard::clicked`: that one alone, with Ctrl one more or
+// one less, with Shift a run), which needs the keys held and the row current before the click,
+// taken on the way down to the table; a click below the last row marks none. The right button
+// makes the row under it current (for the menu that follows) and, when it is not marked, the only
+// one marked (`FolderCard::chose`); the left one, pressed on a row
 // and moved more than a cell away, carries the entries of that row as the card says
 // (`FolderCard::lifted`). The row that entries carried over it would go into (`aim`) shows in the
 // state `drag` alone, till the rows change.
-FolderView::Grid::Grid(FolderView& owner) : Table(owner.folder().rows(), std::vector<tal::Heading>{}), owner_(owner) {
+FolderView::Grid::Grid(FolderView& owner) : Table(std::make_shared<Signed>(owner), std::vector<tal::Heading>{}), owner_(owner) {
     add_class("folder");
 
     held_.add(owner.folder().rows()->on<tal::Changes>([this](tal::Changes&) { aim(std::nullopt); }));
@@ -27,6 +30,8 @@ FolderView::Grid::Grid(FolderView& owner) : Table(owner.folder().rows(), std::ve
             if (what.press == tal::Press::click) {
                 mods_ = what.mods;
                 anchor_ = *current;
+
+                if (what.button == tal::MouseButton::left && !row_at(what.screen) && below(what.screen)) owner_.folder().select_all(false);
 
                 return;
             }
@@ -38,7 +43,11 @@ FolderView::Grid::Grid(FolderView& owner) : Table(owner.folder().rows(), std::ve
 
                 if (!row) return;
 
-                if (what.button == tal::MouseButton::right) current = *row;
+                if (what.button == tal::MouseButton::right) {
+                    current = *row;
+
+                    if (!owner_.folder().marked(*row)) owner_.folder().chose(*row);
+                }
 
                 if (what.button == tal::MouseButton::left) pressed_ = Hold{what.screen, *row};
 
@@ -74,6 +83,7 @@ void FolderView::Grid::aim(std::optional<std::size_t> row) {
     const std::optional<std::size_t> was = aim_;
 
     aim_ = row;
+    spring_ = 0;
 
     if (was) redrawn(*was, 1);
 
@@ -100,6 +110,54 @@ std::optional<std::size_t> FolderView::Grid::row_at(tal::Spot screen) const {
     return row < extent() ? std::optional<std::size_t>{row} : std::nullopt;
 }
 
+// Whether `screen`, a spot of the screen, lies in the table below its last row.
+bool FolderView::Grid::below(tal::Spot screen) const {
+    const std::optional<tal::Spot> here = local(screen);
+    const tal::Sides in = inset();
+
+    if (!here || here->x < in.left || here->x >= area().size.wide - in.right) return false;
+
+    const int y = here->y - in.top - above();
+
+    return y >= 0 && y < static_cast<int>(window()) && top() + static_cast<std::size_t>(y) >= extent();
+}
+
+// Where the rows stand on the screen; none while the table is not placed.
+std::optional<tal::Area> FolderView::Grid::rows_area() const {
+    const std::optional<tal::Spot> origin = local(tal::Spot{0, 0});
+
+    if (!origin) return std::nullopt;
+
+    const tal::Sides in = inset();
+
+    return tal::Area{{in.left - origin->x, in.top + above() - origin->y}, {area().size.wide - in.left - in.right, static_cast<int>(window())}};
+}
+
+// Which way the view moves under something carried at `screen`, a spot of the screen, as a list
+// does (`tal::List`): down on the last row shown with rows below it, up on the first with rows
+// above; none elsewhere.
+std::optional<bool> FolderView::Grid::leaning_at(tal::Spot screen) const {
+    const std::optional<std::size_t> row = row_at(screen);
+
+    if (!row) return std::nullopt;
+
+    if (*row == top() && top() > 0) return false;
+
+    if (*row + 1 == top() + window() && top() + window() < extent()) return true;
+
+    return std::nullopt;
+}
+
+// How much of the wait over the row aimed at has passed, 0 to 1, shown as that much of the row from
+// the left in the part "spring".
+void FolderView::Grid::spring(double done) {
+    if (done == spring_) return;
+
+    spring_ = done;
+
+    if (aim_) redrawn(*aim_, 1);
+}
+
 // A click on `row`: the card hears of it with the keys held and the row current before.
 void FolderView::Grid::clicked(std::size_t row, int x) {
     tal::Table::clicked(row, x);
@@ -107,7 +165,7 @@ void FolderView::Grid::clicked(std::size_t row, int x) {
 }
 
 // The row `row` on `onto`; the row aimed at shows only as such (the state `drag`), whatever
-// else it is.
+// else it is, and, while the wait over it goes (`spring`), filled from the left that far.
 void FolderView::Grid::drawn(tal::Canvas& onto, std::size_t row, tal::States states) const {
     if (aim_ == row) {
         tal::States lit;
@@ -119,6 +177,41 @@ void FolderView::Grid::drawn(tal::Canvas& onto, std::size_t row, tal::States sta
     }
 
     tal::Table::drawn(onto, row, states);
+
+    if (aim_ != row || spring_ <= 0) return;
+
+    const int filled = static_cast<int>(std::lround(onto.size().wide * std::min(spring_, 1.0)));
+
+    onto.shade(tal::Area{{0, 0}, {filled, 1}}, look("spring", states));
+}
+
+// The rows of `owner`'s card as its table shows them: in a plain folder (`signed_kinds`) first a
+// column of the sign of each entry's kind (`FolderCard::kind_at`: the glyph "kind.<kind>", in the
+// part "kind-<kind>" unless the row is marked or aimed at, whose look it takes), then the card's
+// columns; elsewhere the card's columns alone. It tells what the card's rows tell.
+FolderView::Signed::Signed(FolderView& owner) : owner_(owner) {
+    told_ = owner.folder().rows()->on<tal::Changes>([this](tal::Changes& what) { told(tal::Changes{what.kind, what.from, what.count}); });
+}
+
+// As many as the card's.
+std::size_t FolderView::Signed::rows() const { return owner_.folder().rows()->rows(); }
+
+// The sign of the kind in the first column of a plain folder, the card's columns after it.
+tal::Entry FolderView::Signed::entry(std::size_t row, std::size_t column) const {
+    const std::shared_ptr<tal::Model> card = owner_.folder().rows();
+
+    if (!owner_.signed_kinds()) return card->entry(row, column);
+
+    if (column > 0) return card->entry(row, column - 1);
+
+    const std::optional<FileKind> kind = owner_.folder().kind_at(row);
+
+    if (!kind) return tal::Entry{};
+
+    const std::string name{kind_name(*kind)};
+    const bool plain = !owner_.folder().marked(row) && owner_.aimed() != row;
+
+    return tal::Entry{std::string{owner_.glyph("kind." + name)}, plain ? "kind-" + name : std::string{}, {}, tal::Elide::none, false};
 }
 
 // The path of the card of `owner`. The path of the folder shown, at the left of the row of state,

@@ -77,7 +77,9 @@ endfunction()
 # Everything of twa but its main: what the program and its trials share.
 add_library(twa-core STATIC
   src/about.cpp
+  src/alternate.cpp
   src/arrangement.cpp
+  src/bin.cpp
   src/brainz.cpp
   src/browse.cpp
   src/card.cpp
@@ -120,6 +122,7 @@ add_library(twa-core STATIC
   src/sieve.cpp
   src/compare.cpp
   src/itemforms.cpp
+  src/kinds.cpp
   src/itemscreen.cpp
   src/incoming.cpp
   src/intake.cpp

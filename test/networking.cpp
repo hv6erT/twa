@@ -643,7 +643,7 @@ TRIAL("Networking: the options of the network, the window and the places") {
     const Share nas{"nas", "Filmy", "", ""};
 
     (void)shown.screen->workspace().places().add(nas);
-    scene.press(Key{Code::f9});
+    scene.press(Key{Code::f8});
     settled(desk, scene);
 
     auto* options = dynamic_cast<twa::OptionsCard*>(shown.screen->workspace().active()->card());

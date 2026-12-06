@@ -507,7 +507,7 @@ void FileActions::journaled() {
     if (Pane* pane = workspace_.active()) (void)workspace_.add(std::make_shared<JournalCard>(journal_), *pane);
 }
 
-// Alt+J: the card of the queue, shown in its pane, which becomes active; a new card in the active
+// F7: the card of the queue, shown in its pane, which becomes active; a new card in the active
 // pane when there is none.
 void FileActions::queued() {
     for (Card* one : workspace_.cards())

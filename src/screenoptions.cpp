@@ -143,6 +143,7 @@ void Screen::applied() {
 
     menu_key_->text = menu ? " " + tal::to_string(*menu) : std::string{};
     top_->shortcut(commands_.find("layouts")->key());
+    panes_hinted();
     journal_->most(static_cast<std::size_t>(options_->journal_most()));
     showed();
     skinned();
@@ -254,6 +255,7 @@ void Screen::reworded() {
     palette_ = std::make_shared<tal::Palette>(commands_.all(), said::palette());
     catalogued();
     workspace_->respoken();
+    panes_hinted();
     top_->respoken();
     actions_->summed();
     refreshed();

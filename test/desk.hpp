@@ -66,6 +66,10 @@ public:
 
     bool volumes_held = false;
 
+    std::uint64_t volume_size = 0;
+
+    std::uint64_t volume_free = 0;
+
     bool known_held = false;
 
     bool unwatched = false;

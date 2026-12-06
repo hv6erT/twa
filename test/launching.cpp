@@ -235,7 +235,7 @@ TRIAL("Opening: Enter on a file opens it, and a program of the console runs in a
 }
 
 // Closing a console whose program still runs asks first, Back standing first: Back keeps it, End
-// ends the program with its card. The keys F1–F20 stay the screen's while the program runs (F8
+// ends the program with its card. The keys F1–F20 stay the screen's while the program runs (F9
 // shows the layouts), and none goes to the program. A program hung up says it was stopped, and
 // closes without asking. A line of the end too long for the pane is cut short with "…". A file the
 // system cannot open says why in a window.
@@ -275,7 +275,7 @@ TRIAL("Opening: closing a running console asks; a file that will not open says w
         OUGHT(!scene.where(twa::said::forms::busy_title()).has_value());
         OUGHT(shown.console() == console);
 
-        scene.press(Key{Code::f8});
+        scene.press(Key{Code::f9});
         settled(desk, scene);
 
         OUGHT(shown.top<twa::LayoutsForm>() != nullptr);

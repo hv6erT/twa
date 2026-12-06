@@ -66,7 +66,12 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
     table_ = &column_->children().add<Grid>(*this);
     table_->share(tal::Share{1, 0});
     tally_ = &column_->children().add<Tally>(*this);
-    bar_ = &column_->children().add<tal::Row>(1);
+    foot_ = &column_->children().add<Alternate>();
+    bar_ = &foot_->children().add<tal::Row>(1);
+    offering_ = &foot_->children().add<tal::Label>();
+    offering_->elide = tal::Elide::end;
+    offering_->add_class("offer");
+    foot_->choose(*bar_);
     crumbs_ = &bar_->children().add<Crumbs>(*this);
     crumbs_->share(tal::Share{1, 0});
     status_ = &bar_->children().add<tal::Label>();
@@ -132,6 +137,10 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
     }));
 
     hooks_.add(stopping_->on<tal::Run>([this](tal::Run&) { folder().stop(); }));
+
+    hooks_.add(card->rows()->on<tal::Changes>([this](tal::Changes&) {
+        if (tal::Document* in = document(); in != nullptr && in->carried() != nullptr) in->shifted();
+    }));
 
     hooks_.add(table_->on<tal::Changed>([this](tal::Changed& what) {
         if (what.of(table_->current)) folder().cursor(*table_->current);
@@ -336,6 +345,9 @@ void FolderView::focus_in() {
 // The table of the rows.
 tal::Table& FolderView::table() const { return *table_; }
 
+// Whether the table signs each entry's kind: in a plain folder, not in this computer or a library.
+bool FolderView::signed_kinds() const { return !folder().computer() && folder().recognition() == nullptr; }
+
 // The text of the row of state.
 const std::string& FolderView::status() const { return *status_->text; }
 
@@ -357,6 +369,32 @@ void FolderView::aim(std::optional<std::size_t> row) { table_->aim(row); }
 
 // The row lit as where carried entries would go, or none.
 std::optional<std::size_t> FolderView::aimed() const { return table_->aimed(); }
+
+// Which way the table moves under something carried at `screen`, a spot of the screen: down
+// (true), up, or none (`Grid::leaning_at`).
+std::optional<bool> FolderView::leaning_at(tal::Spot screen) const { return table_->leaning_at(screen); }
+
+// How much of the wait over the row aimed at has passed, 0 to 1 (`Grid::spring`).
+void FolderView::spring(double done) { table_->spring(done); }
+
+// Says in place of the row of state what a drop here would do (in the class "offer"), or, for
+// none, shows the row of state again.
+void FolderView::offered(std::optional<std::string> words) {
+    if (words == offer_) return;
+
+    offer_ = std::move(words);
+
+    if (offer_) offering_->text = *offer_;
+
+    if (offer_) foot_->choose(*offering_);
+    else foot_->choose(*bar_);
+}
+
+// The table, whose bar the pane draws.
+tal::List* FolderView::scroller() const { return table_; }
+
+// Where the rows of the table stand on the screen.
+std::optional<tal::Area> FolderView::scrolled_rows() const { return table_->rows_area(); }
 
 // The entries of `row` carried away with the mouse, as the card gives them; the card hears when
 // the carrying ends (`FolderCard::landed`).
@@ -660,7 +698,8 @@ void FolderView::spun() {
 }
 
 // The row of state: how many entries the folder holds (volumes, in this computer), with a filter
-// how many of how many it shows, or how many are marked and their size.
+// how many of how many it shows, or how many of those shown are marked and their size; then the
+// room left on the volume, once the card knows it.
 void FolderView::told() {
     if ((folder().reading() || folder().listing_more()) && stop_ != nullptr) return;
 
@@ -675,9 +714,12 @@ void FolderView::told() {
 
     if (count_ != nullptr) count_->text = said::folder::counted(std::to_string(many), std::to_string(folder().total()));
 
+    const std::string room = folder().room() ? " · " + said::folder::room(tal::text::size(*folder().room())) : std::string{};
+
     if (chosen.empty()) {
-        status_->text = folder().filter().empty() || line_ != nullptr ? said::folder::summary(many, std::to_string(many))
-                                                                      : said::folder::filtered(folder().filter().text(), std::to_string(many), std::to_string(folder().total()));
+        status_->text = (folder().filter().empty() || line_ != nullptr ? said::folder::summary(many, std::to_string(many))
+                                                                       : said::folder::filtered(folder().filter().text(), std::to_string(many), std::to_string(folder().total()))) +
+                        room;
 
         return;
     }
@@ -687,7 +729,7 @@ void FolderView::told() {
     for (const tal::fs::Entry& one : chosen)
         if (!foldered(one)) bytes += one.size;
 
-    status_->text = said::folder::marked(chosen.size(), std::to_string(chosen.size()), tal::text::size(bytes));
+    status_->text = said::folder::marked(std::to_string(chosen.size()), std::to_string(many), tal::text::size(bytes)) + room;
 }
 
 // The titles of the columns, the one the rows are sorted by with an arrow of the way; in this
@@ -737,7 +779,7 @@ void FolderView::headed() {
         return;
     }
 
-    std::vector<tal::Heading> made{tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start}};
+    std::vector<tal::Heading> made{tal::Heading{{}, tal::Share{0, 1}, tal::Edge::start}, tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start}};
 
     if (shown.size) made.push_back(tal::Heading{titled(said::folder::size(), Order::size), tal::Share{0, folder().listing().bytes ? 15 : 10, 1}, tal::Edge::end});
 
@@ -758,7 +800,7 @@ std::vector<Order> FolderView::sortable() const {
     if (folder().recognition() != nullptr) return {Order::name, Order::name};
 
     const Columns shown = folder().columns();
-    std::vector<Order> made{Order::name};
+    std::vector<Order> made{Order::name, Order::name};
 
     if (shown.size) made.push_back(Order::size);
 

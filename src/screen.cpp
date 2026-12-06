@@ -99,12 +99,13 @@ private:
 };
 
 // The screen of twa, in the class "screen", filling the terminal: the bar over the panes
-// (`TopBar`), whose "⊞ Layout" opens the window of the layouts and whose "✕ Close", there while a
-// card is carried, closes the card dropped on it; the workspace, an empty pane of which opens the
-// window of a new card's folder (`opening`); and the foot of the screen (class "bar"): the
-// commonest commands with their keys (`Shortcut`), a hint, the summary of the operations, a click
-// on which shows their view (or, while none goes on, what twa gave the clipboard), and Options at
-// the right end. Copy, Cut and Paste go through `clipboard`, the system's. The options come from
+// (`TopBar`), whose "⊞ Layout" opens the window of the layouts; the workspace, an empty pane of
+// which opens the window of a new card's folder (`opening`); and the foot of the screen (class
+// "bar"): the commonest commands with their keys (`Shortcut`), a hint, the summary of the
+// operations, a click on which shows their view (or, while none goes on, what twa gave the
+// clipboard), and the queue and Options at the right end. While folder entries or a card are
+// carried, the foot is the bin (`Bin`): entries dropped there go to the trash as by Del, a card
+// dropped there closes. Copy, Cut and Paste go through `clipboard`, the system's. The options come from
 // `settings`, the text of the saved settings, when it reads (else they stand as at first); the
 // skins they offer from `skins` (twa's own when none), those that did not read said at the start;
 // the languages from `translations` the same way (read from the folder "texts" beside the settings
@@ -123,9 +124,8 @@ private:
 // further. A click of the right button on a folder view opens the menu of the entry under it (on
 // the titles of its columns, the menu of the columns, `columned`), one on a card on a pane's strip
 // the menu of that card (`carded`). Something carried over
-// anything besides the workspace leaves its panes neither taking nor aiming, and over anything
-// besides the bar over them leaves "✕ Close" unlit, whatever takes it (the screen hears it before
-// the rest). The cards of the layout that follow others follow them again.
+// anything besides the workspace leaves its panes neither taking nor aiming, whatever takes it (the
+// screen hears it before the rest). The cards of the layout that follow others follow them again.
 Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipboard, tal::Port<tal::Processes> processes, tal::Port<tal::Desktop> desktop,
                tal::Path home, std::optional<std::string> layout, std::shared_ptr<tal::Settings> settings, std::shared_ptr<const Skins> skins,
                std::shared_ptr<const Translations> translations)
@@ -167,11 +167,15 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     over.share(tal::Share{0, 0, 2});
     workspace_ = &column.children().add<Workspace>();
 
-    tal::Row& bar = column.children().add<tal::Row>(2);
+    foot_ = &column.children().add<Alternate>();
+    foot_->share(tal::Share{0, 0, 1});
+
+    tal::Row& bar = foot_->children().add<tal::Row>(2);
 
     bar_ = &bar;
     bar.add_class("bar");
-    bar.share(tal::Share{0, 0, 1});
+    bin_ = &foot_->children().add<Bin>();
+    foot_->choose(bar);
     commanded();
     keys_checked();
     menu_ = std::make_unique<MainMenu>(*menubar_, commands_);
@@ -184,7 +188,11 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(options_->on<SkinTried>([this](SkinTried&) { skinned(); }));
     hooks_.add(on<tal::MouseEvent>(
         [this](tal::MouseEvent& what) {
-            if (what.press == tal::Press::down) refreshed();
+            if (what.press != tal::Press::down) return;
+
+            refreshed();
+
+            if (bin_->carried() != nullptr && (document() == nullptr || document()->carried() == nullptr)) binned();
         },
         tal::Phase::capture));
     palette_ = std::make_shared<tal::Palette>(commands_.all(), said::palette());
@@ -192,7 +200,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
 
     if (const std::optional<tal::Key> key = commands_.find("menu")->key()) menu_key_->text = " " + tal::to_string(*key);
 
-    for (const char* id : {"palette", "folder-go", "open-in", "queue"}) (void)bar.children().add<Shortcut>(commands_.find(id));
+
+    for (const char* id : {"palette", "folder-go"}) (void)bar.children().add<Shortcut>(commands_.find(id));
 
     hint_ = &bar.children().add<tal::Label>();
     hint_->share(tal::Share{0, 0});
@@ -205,7 +214,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     told_keys_->elide = tal::Elide::end;
     told_keys_->share(tal::Share{1, 0});
     parted();
-    (void)bar.children().add<Shortcut>(commands_.find("options"));
+
+    for (const char* id : {"queue", "options"}) (void)bar.children().add<Shortcut>(commands_.find(id));
 
     const Restored restoring = options_->restored();
     bool laid = false;
@@ -237,6 +247,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     }
 
     if (!laid) workspace_->hold({Deck{{std::make_shared<FolderCard>(files_, home_, options_->sorting())}, 0}}, "one");
+
+    panes_hinted();
 
     first_ = tal::json::written(recorded(), true);
 
@@ -370,7 +382,10 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
 
         if (!panes) workspace_->bypassed();
 
-        if (!top) top_->unlit();
+        if (Bin::throwable(what.carried.get()) && bin_->carried() != what.carried) {
+            bin_->carrying(what.carried);
+            foot_->choose(*bin_);
+        }
     }, tal::Phase::capture));
 
     journal_->follow(operations_);
@@ -460,9 +475,14 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     }));
     hooks_.add(workspace_->on<TreePinned>([this](TreePinned& what) { pinned(what.where); }));
     hooks_.add(workspace_->on<CardLifted>([this](CardLifted&) { top_->carrying(true); }));
-    hooks_.add(workspace_->on<CardLanded>([this](CardLanded&) { top_->carrying(false); }));
+    hooks_.add(workspace_->on<CardLanded>([this](CardLanded&) {
+        top_->carrying(false);
+        binned();
+    }));
+    hooks_.add(workspace_->on<EntriesLanded>([this](EntriesLanded&) { binned(); }));
     hooks_.add(top_->on<LayoutAsked>([this](LayoutAsked& what) { layouted(what.card.lock()); }));
-    hooks_.add(top_->on<CloseAsked>([this](CloseAsked& what) { (void)workspace_->close(what.card); }));
+    hooks_.add(bin_->on<CloseAsked>([this](CloseAsked& what) { (void)workspace_->close(what.card); }));
+    hooks_.add(bin_->on<EntriesThrown>([this](EntriesThrown& what) { actions_->trashing(what.files, what.entries, false, false); }));
 
     hooks_.add(tasks_->on<tal::MouseEvent>([this](tal::MouseEvent& what) {
         const std::shared_ptr<Operation> shown = tasks_->shown();
@@ -2097,7 +2117,7 @@ tal::Task<void> Screen::aimed(Operation::Kind kind, tal::Port<tal::fs::Files> fi
 // there is none left.
 void Screen::undone() { (void)journal_->undo(files_); }
 
-// Alt+J: the card of the queue, shown in its pane, which becomes active (`FileActions::queued`).
+// F7: the card of the queue, shown in its pane, which becomes active (`FileActions::queued`).
 void Screen::queued() { actions_->queued(); }
 
 // The parts of the screen, made once the line under the panes is there: the library of the active
@@ -2163,6 +2183,26 @@ void Screen::quitting() {
 
     if (shown(asking) != nullptr)
         if (tal::Button* kept = button_of(*asking, *back)) hooks_.add(standing(*asking, *kept));
+}
+
+// The hints of an empty pane with the keys bound now: a new card, carrying one there, the layout
+// (a command without a key gives no line).
+void Screen::panes_hinted() {
+    std::vector<std::string> lines;
+
+    if (const std::optional<tal::Key> key = commands_.find("card-new")->key()) lines.push_back(said::panes::new_card(tal::to_string(*key)));
+
+    lines.push_back(said::panes::carry());
+
+    if (const std::optional<tal::Key> key = commands_.find("layouts")->key()) lines.push_back(said::panes::layout(tal::to_string(*key)));
+
+    workspace_->hints(std::move(lines));
+}
+
+// The carrying ended: the foot shows its bar again in place of the bin.
+void Screen::binned() {
+    bin_->carrying(nullptr);
+    foot_->choose(*bar_);
 }
 
 // Entries carried to the middle of a folder view: a small menu where they fell, Copy here or Move

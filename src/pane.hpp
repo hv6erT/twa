@@ -106,6 +106,12 @@ public:
 
     [[nodiscard]] bool receiving() const { return receiving_; }
 
+    void leaning(std::optional<bool> down);
+
+    [[nodiscard]] std::optional<bool> leaning() const { return leaning_; }
+
+    void hints(std::vector<std::string> lines);
+
     void holding(const Card* one);
 
     [[nodiscard]] const Card* holding() const { return holding_; }
@@ -128,6 +134,8 @@ protected:
     void arrange(tal::Area inside) override;
 
     void outline(tal::Canvas& box) const override;
+
+    void paint(tal::Canvas& onto) const override;
 
 private:
     struct Piece {
@@ -153,7 +161,11 @@ private:
         tal::Spot at;
     };
 
-    class Shade;
+    struct Track {
+        int y = 0;
+        int high = 0;
+    };
+
     class Mark;
 
     [[nodiscard]] Fit fitted(int wide) const;
@@ -174,6 +186,12 @@ private:
 
     void stripped(tal::MouseEvent& what);
 
+    [[nodiscard]] std::optional<Track> track() const;
+
+    void barred(tal::MouseEvent& what);
+
+    void followed();
+
     std::vector<std::shared_ptr<Card>> cards_;
     std::size_t shown_ = 0;
     std::size_t first_ = 0;
@@ -182,11 +200,15 @@ private:
     tal::Button* opener_ = nullptr;
     std::shared_ptr<tal::Action> open_;
     std::optional<tal::Path> last_folder_;
-    Shade* shade_ = nullptr;
     Mark* mark_ = nullptr;
     std::size_t number_ = 0;
     std::optional<Target> target_;
     bool receiving_ = false;
+    std::optional<bool> leaning_;
+    std::vector<std::string> hints_;
+    int hinted_at_ = 0;
+    std::optional<int> grip_;
+    tal::Hooks followed_;
     const Card* holding_ = nullptr;
     std::optional<Aim> aim_;
     std::optional<Hold> pressed_;

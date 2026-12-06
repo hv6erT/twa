@@ -1,11 +1,14 @@
 #include "workspace.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "tal/document.hpp"
@@ -31,6 +34,17 @@ namespace {
 // The rows the workspace keeps at least: with fewer on the screen, the bars over and under it give
 // up theirs.
 constexpr int roomy = 10;
+
+// The wait over a row of a folder before the view goes into it, in steps.
+constexpr std::chrono::milliseconds spring_step{100};
+constexpr int spring_steps = 8;
+
+// The name of `folder` as the foot of a view says it: its own name, the whole path for a root.
+std::string named(const tal::Path& folder) {
+    const std::string_view name = folder.name();
+
+    return name.empty() ? folder.text() : std::string{name};
+}
 
 // The panes under `from` in the order of the tree: a split's children one after another, each
 // pane once.
@@ -73,10 +87,13 @@ bool takes(const tal::Path& folder, const EntriesCarried& entries) {
 // goes to the end of that pane's cards; a pane its last card leaves stays empty. Entries carried
 // over the row of a folder (or "..") in a view of the same files are taken to be copied or moved
 // into that folder when it takes them (`Delivered`), the row lit meanwhile; carried elsewhere over
-// a pane that shows another folder of the same files, into that folder, the pane veiled meanwhile.
-// A pane's strip picks and closes its cards; "+" on it is told on as `CardAsked`, "Open a card" of
-// an empty pane as `OpenAsked`, a card lifted off a strip and landed as `CardLifted` and
-// `CardLanded`. A focus that waits for a pane to be laid out (`activate`) goes in once the
+// a pane that shows another folder of the same files, into that folder, the pane lit meanwhile and
+// the foot of its view saying where they would go. A row of a folder that takes them, under them
+// for 800 ms, filling meanwhile, opens (`sprung`); a list under them at its first or last row moves,
+// its pane showing which way (`Pane::leaning`). A pane's strip picks and closes its cards; "+" on it
+// is told on as `CardAsked`, "Open a card" of an empty pane as `OpenAsked`, a card lifted off a
+// strip and landed as `CardLifted` and `CardLanded`, entries carried off a card landing as
+// `EntriesLanded`. A focus that waits for a pane to be laid out (`activate`) goes in once the
 // workspace is. The workspace tells `Shown` whenever which card a pane shows, the active pane, the
 // cards or the choice change.
 Workspace::Workspace() {
@@ -125,7 +142,8 @@ Workspace::Workspace() {
         bool taken = false;
         bool entries = false;
         std::optional<Pane::Aim> aim;
-        std::optional<std::size_t> row;
+        std::optional<Landing> lit;
+        std::optional<std::string> offer;
 
         if (pane != nullptr) {
             if (const auto* load = dynamic_cast<const CardCarried*>(what.carried.get())) {
@@ -135,23 +153,42 @@ Workspace::Workspace() {
 
                 if (taken) aim = pane->aim_at(what.screen, *card);
             } else if (const auto* carried = dynamic_cast<const EntriesCarried*>(what.carried.get()); carried != nullptr && !carried->entries.empty()) {
-                if (const std::optional<Landing> landed = landing(*pane, *carried, what.screen)) {
-                    if (landed->fits) row = landed->row;
+                const std::string many = std::to_string(carried->entries.size());
 
+                if (std::optional<Landing> landed = landing(*pane, *carried, what.screen)) {
                     taken = landed->fits;
-                } else {
-                    entries = taken = receives(*pane, *carried);
+
+                    if (taken) {
+                        offer = said::folder::drop(many, named(landed->folder));
+                        lit = std::move(landed);
+                    }
+                } else if (receives(*pane, *carried)) {
+                    entries = taken = true;
+
+                    if (const auto* view = dynamic_cast<const FolderView*>(pane->view())) offer = said::folder::drop(many, named(view->folder().folder()));
                 }
             }
         }
 
+        sprung(pane, lit);
+
+        if (spring_ && spring_->ticks > 0) offer = said::folder::spring(named(spring_->folder));
+
         for (Pane* one : panes()) {
+            const std::optional<std::size_t> row = one == pane && lit ? std::optional<std::size_t>{lit->row} : std::nullopt;
+
             one->receiving(one == pane && entries);
             one->aim(one == pane ? aim : std::nullopt);
 
-            if (auto* view = dynamic_cast<FolderView*>(one->view())) view->aim(one == pane ? row : std::nullopt);
+            if (auto* view = dynamic_cast<FolderView*>(one->view())) {
+                view->aim(row);
+                view->offered(one == pane ? offer : std::nullopt);
+                one->leaning(one == pane ? view->leaning_at(what.screen) : std::nullopt);
+            } else {
+                one->leaning(std::nullopt);
+            }
 
-            if (auto* view = dynamic_cast<TreeView*>(one->view())) view->aim(one == pane ? row : std::nullopt);
+            if (auto* view = dynamic_cast<TreeView*>(one->view())) view->aim(row);
         }
 
         if (taken) what.accept(pane->taker());
@@ -640,6 +677,8 @@ tal::json::Value Workspace::saved() const {
 // held, listening to what is dropped on each; `parts` gives the parts of the splits, in the order
 // `saved` keeps them, when there are as many as the splits have children.
 void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::string& layout, const std::vector<double>& parts) {
+    for (const std::shared_ptr<Pane>& one : panes) one->hints(hints_);
+
     const Layout& found = *layout_of(layout);
     std::vector<std::shared_ptr<tal::Node>> nodes(panes.begin(), panes.end());
 
@@ -696,7 +735,13 @@ void Workspace::heard(Pane& pane) {
 
         notified(told_on);
     }));
-    hooks.add(pane.on<EntriesLanded>([this](EntriesLanded&) { bypassed(); }));
+    hooks.add(pane.on<EntriesLanded>([this](EntriesLanded&) {
+        bypassed();
+
+        EntriesLanded told_on;
+
+        notified(told_on);
+    }));
     hooks.add(pane.on<FileOpenAsked>([this](FileOpenAsked& what) {
         FileOpenAsked asked{what.files, what.entry};
 
@@ -925,12 +970,79 @@ void Workspace::landed() {
 // What is carried is over something besides the panes, or landed: no pane takes entries or aims
 // a card, no row of a folder view is lit.
 void Workspace::bypassed() {
+    spring_.reset();
+
     for (Pane* one : panes()) {
         one->receiving(false);
         one->aim(std::nullopt);
+        one->leaning(std::nullopt);
 
-        if (auto* view = dynamic_cast<FolderView*>(one->view())) view->aim(std::nullopt);
+        if (auto* view = dynamic_cast<FolderView*>(one->view())) {
+            view->aim(std::nullopt);
+            view->offered(std::nullopt);
+        }
     }
+}
+
+// The lines an empty pane shows under "Open a card", for every pane now and later.
+void Workspace::hints(std::vector<std::string> lines) {
+    hints_ = std::move(lines);
+
+    for (Pane* one : panes()) one->hints(hints_);
+}
+
+// Entries carried over `landed`, a row of a folder view of `pane` that takes them (or none): a wait
+// over the same row goes on, one over another row begins, its row filling from the left a tenth
+// of the way every 100 ms (`ticked`); anything else gives it up.
+void Workspace::sprung(Pane* pane, const std::optional<Landing>& landed) {
+    if (pane == nullptr || !landed || dynamic_cast<FolderView*>(pane->view()) == nullptr) {
+        spring_.reset();
+
+        return;
+    }
+
+    if (spring_ && spring_->pane.lock().get() == pane && spring_->row == landed->row) return;
+
+    tal::Document* in = document();
+
+    spring_.reset();
+
+    if (in == nullptr) return;
+
+    spring_.emplace();
+    spring_->pane = pane->weak_from_this();
+    spring_->row = landed->row;
+    spring_->folder = landed->folder;
+    spring_->timer = in->after(spring_step, [this](tal::Timer& self) { ticked(self); });
+}
+
+// A step of the wait over a row: the row fills further and the foot of its view says the folder
+// is about to open; after the last step the view goes into it (`FolderCard::picked`), and once its
+// rows change the load is over them (`FolderView`). A row no longer aimed at ends the wait.
+void Workspace::ticked(tal::Timer& self) {
+    const std::shared_ptr<tal::Node> held = spring_ ? spring_->pane.lock() : nullptr;
+    auto* pane = dynamic_cast<Pane*>(held.get());
+    auto* view = pane != nullptr ? dynamic_cast<FolderView*>(pane->view()) : nullptr;
+
+    if (view == nullptr || view->aimed() != spring_->row) {
+        spring_.reset();
+
+        return;
+    }
+
+    if (++spring_->ticks < spring_steps) {
+        view->spring(static_cast<double>(spring_->ticks) / spring_steps);
+        view->offered(said::folder::spring(named(spring_->folder)));
+        self.again(spring_step);
+
+        return;
+    }
+
+    const std::size_t row = spring_->row;
+
+    spring_.reset();
+    view->offered(std::nullopt);
+    view->folder().picked(row);
 }
 
 // Takes `card` out of `pane` and gives it; when that leaves the pane empty, the pane remembers the

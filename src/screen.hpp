@@ -28,6 +28,8 @@
 #include "prints.hpp"
 #include "historycard.hpp"
 #include "album.hpp"
+#include "alternate.hpp"
+#include "bin.hpp"
 #include "browse.hpp"
 #include "commands.hpp"
 #include "fileactions.hpp"
@@ -277,6 +279,10 @@ private:
 
     [[nodiscard]] std::vector<Offer> offered(const FolderCard& from) const;
 
+    void panes_hinted();
+
+    void binned();
+
     void delivered(const Delivered& what);
 
     std::shared_ptr<tal::Window> shown(std::shared_ptr<tal::Window> window);
@@ -317,7 +323,9 @@ private:
     tal::Label* hint_ = nullptr;
     TaskBar* tasks_ = nullptr;
     tal::Label* summary_ = nullptr;
+    Alternate* foot_ = nullptr;
     tal::Row* bar_ = nullptr;
+    Bin* bin_ = nullptr;
     std::shared_ptr<tal::Label> told_keys_;
     std::vector<std::shared_ptr<tal::Node>> bar_kept_;
     std::vector<std::pair<const tal::Window*, std::string>> told_;

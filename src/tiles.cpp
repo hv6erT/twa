@@ -498,7 +498,7 @@ void SkinTiles::drawn(tal::Canvas& inside, std::size_t which, tal::States states
 
     x += inside.put({x, 5}, said::options::sample::help(), styled(shortcut_line, {}, {}));
     x += 1;
-    x += inside.put({x, 5}, "F9", styled(shortcut_line, {}, "key"));
+    x += inside.put({x, 5}, "F8", styled(shortcut_line, {}, "key"));
     (void)inside.put({x, 5}, said::options::sample::options(), styled(shortcut_line, {}, {}));
 }
 

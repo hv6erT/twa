@@ -575,8 +575,8 @@ TRIAL("Pane: clicks on the strip, and a card carried off it") {
     SAME(titles(here.left()), (std::vector<std::string>{"b", "d"}));
 }
 
-// A card carried over a pane (by anything, no pane being chosen) is taken by it without the veil
-// of entries, and dropped on its view goes to the end of that pane's cards, shown, the pane made
+// A card carried over a pane (by anything, no pane being chosen) is taken by it, its view saying
+// nothing of a drop of entries, and dropped on its view goes to the end of that pane's cards, shown, the pane made
 // active; a card in no pane is taken but dropped to no effect.
 TRIAL("Workspace: a card carried to a pane") {
     Desk desk;
@@ -602,7 +602,7 @@ TRIAL("Workspace: a card carried to a pane") {
 
     OUGHT(space.panes()[1]->states().has(tal::State::drag));
 
-    for (int y = 0; y < 12; ++y) OUGHT(scene.row(y).find(twa::said::zones::entries()) == std::string::npos);
+    OUGHT(!dynamic_cast<twa::FolderView&>(*space.panes()[1]->view()).offer());
 
     document.mouse(Press::up, MouseButton::left, Spot{60, 6});
 
@@ -618,6 +618,95 @@ TRIAL("Workspace: a card carried to a pane") {
 
     SAME(space.panes()[0]->cards().size(), std::size_t{1});
     SAME(space.panes()[0]->card(), a.get());
+}
+
+// A pane draws the bar of the list its view scrolls on its right edge, along the rows: the thumb
+// as long as the window is to all rows, at the top while the list is. A press under the thumb moves
+// the list a window, the wheel on the edge turns it, the thumb held and moved drags it. Something
+// carried onto the last row shown puts "pane.down" under the bar and moves the list a row every
+// 100 ms; on the first, "pane.up" over it.
+TRIAL("Pane: the bar on its edge") {
+    Desk desk;
+    Scene scene{{.screen = {40, 14}}};
+    Document document{scene.time()};
+
+    desk.folder("/many");
+
+    for (int one = 0; one < 40; ++one) desk.file((std::string{"/many/f"} + (one < 10 ? "0" : "") + std::to_string(one) + ".txt").c_str(), "x");
+
+    Workspace& space = document.children().add<Workspace>();
+
+    space.hold({twa::Deck{{folder_of(desk, "/many")}, 0}}, "one");
+    scene.show(document);
+    document.sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {"pane.thumb": "#", "pane.up": "^", "pane.down": "v"}})"));
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    auto& view = dynamic_cast<twa::FolderView&>(*space.panes()[0]->view());
+    tal::List& list = *view.scroller();
+    const tal::Area rows = *view.scrolled_rows();
+    const int high = rows.size.high;
+    const int x = 39;
+    const auto track = [&scene, &rows, x] {
+        std::string made;
+
+        for (int y = rows.at.y; y < rows.at.y + rows.size.high; ++y) made += scene.at({x, y}).cluster == "#" ? "#" : "|";
+
+        return made;
+    };
+    const tal::Thumb first = *tal::thumb_of(list, high);
+
+    OUGHT(high > 4);
+    SAME(list.extent(), std::size_t{41});
+    SAME(track(), std::string(static_cast<std::size_t>(first.length), '#') + std::string(static_cast<std::size_t>(high - first.length), '|'));
+
+    document.mouse(Press::down, MouseButton::left, Spot{x, rows.at.y + high - 1});
+    document.mouse(Press::up, MouseButton::left, Spot{x, rows.at.y + high - 1});
+    scene.wait(0ms);
+
+    SAME(list.top(), list.window());
+
+    document.mouse(Press::wheel, MouseButton::none, Spot{x, rows.at.y}, {}, 1);
+    scene.wait(0ms);
+
+    SAME(list.top(), list.window() - 3);
+
+    const tal::Thumb now = *tal::thumb_of(list, high);
+
+    document.mouse(Press::down, MouseButton::left, Spot{x, rows.at.y + now.from});
+    document.mouse(Press::move, MouseButton::left, Spot{x, rows.at.y + high + 5});
+    document.mouse(Press::up, MouseButton::left, Spot{x, rows.at.y + high + 5});
+    scene.wait(0ms);
+
+    SAME(list.top(), list.extent() - list.window());
+    SAME(track().substr(static_cast<std::size_t>(high - first.length)), std::string(static_cast<std::size_t>(first.length), '#'));
+
+    list.top(0);
+    scene.wait(0ms);
+    scene.wait(1s);
+    document.mouse(Press::down, MouseButton::left, Spot{5, rows.at.y + 2});
+    document.mouse(Press::move, MouseButton::left, Spot{5, rows.at.y + 4});
+    document.mouse(Press::move, MouseButton::left, Spot{5, rows.at.y + high - 1});
+    scene.wait(0ms);
+
+    OUGHT(document.carried() != nullptr);
+    SAME(space.panes()[0]->leaning(), std::optional<bool>{true});
+    SAME(scene.at({x, rows.at.y + high}).cluster, std::string{"v"});
+
+    scene.wait(100ms);
+
+    SAME(list.top(), std::size_t{1});
+
+    document.mouse(Press::move, MouseButton::left, Spot{5, rows.at.y});
+    scene.wait(0ms);
+
+    SAME(space.panes()[0]->leaning(), std::optional<bool>{false});
+    SAME(scene.at({x, rows.at.y - 1}).cluster, std::string{"^"});
+
+    scene.press(Key{Code::escape});
+    scene.wait(0ms);
+
+    OUGHT(!space.panes()[0]->leaning());
 }
 
 // The gallery: the cursor on the current layout, moved by the arrows (a row up and down, never off

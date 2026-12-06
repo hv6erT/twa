@@ -27,10 +27,6 @@ public:
 
     [[nodiscard]] bool carrying() const { return carrying_; }
 
-    [[nodiscard]] bool lit() const { return lit_; }
-
-    void unlit();
-
     void shortcut(std::optional<tal::Key> key);
 
     void respoken();
@@ -50,13 +46,10 @@ private:
 
     [[nodiscard]] Span layout_span() const;
 
-    [[nodiscard]] std::optional<Span> close_span() const;
-
     [[nodiscard]] static bool inside(const Span& one, int x);
 
     std::optional<tal::Key> key_;
     bool carrying_ = false;
-    bool lit_ = false;
     bool offered_ = false;
     tal::Hooks hooks_;
 };

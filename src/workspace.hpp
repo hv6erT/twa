@@ -116,6 +116,8 @@ public:
 
     void bypassed();
 
+    void hints(std::vector<std::string> lines);
+
     [[nodiscard]] tal::json::Value saved() const;
 
 private:
@@ -123,6 +125,14 @@ private:
         std::size_t row = 0;
         tal::Path folder;
         bool fits = false;
+    };
+
+    struct Spring {
+        std::weak_ptr<tal::Node> pane;
+        std::size_t row = 0;
+        tal::Path folder;
+        int ticks = 0;
+        tal::Timer timer;
     };
 
     void placed(std::vector<std::shared_ptr<Pane>> panes, const std::string& layout, const std::vector<double>& parts);
@@ -149,6 +159,10 @@ private:
 
     void touched(Pane& pane);
 
+    void sprung(Pane* pane, const std::optional<Landing>& landed);
+
+    void ticked(tal::Timer& self);
+
     [[nodiscard]] tal::Area located(const tal::Node& one) const;
 
     void targeted();
@@ -164,6 +178,8 @@ private:
     std::shared_ptr<Habits> habits_ = std::make_shared<Habits>();
     std::shared_ptr<Places> places_ = std::make_shared<Places>();
     std::optional<Choice> choice_;
+    std::vector<std::string> hints_;
+    std::optional<Spring> spring_;
     tal::Hooks hooks_;
 };
 

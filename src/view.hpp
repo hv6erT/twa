@@ -2,9 +2,12 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string_view>
 
+#include "tal/geometry.hpp"
 #include "tal/node.hpp"
+#include "tal/views.hpp"
 
 #include "card.hpp"
 
@@ -17,6 +20,10 @@ public:
     [[nodiscard]] Card& card() const { return *card_; }
 
     virtual void focus_in() = 0;
+
+    [[nodiscard]] virtual tal::List* scroller() const;
+
+    [[nodiscard]] virtual std::optional<tal::Area> scrolled_rows() const;
 
 private:
     std::shared_ptr<Card> card_;

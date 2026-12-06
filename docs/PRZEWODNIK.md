@@ -2,7 +2,7 @@
 
 [English](GUIDE.md) · [README](../README.pl.md)
 
-Podane klawisze to te, z którymi twa startuje; każdy zmienisz w Opcje → Klawisze (F9). Każde
+Podane klawisze to te, z którymi twa startuje; każdy zmienisz w Opcje → Klawisze (F8). Każde
 polecenie jest też na palecie (Ctrl+P), gdzie znajdziesz je po kilku literach, a większość w menu
 (F10).
 
@@ -11,9 +11,16 @@ polecenie jest też na palecie (Ctrl+P), gdzie znajdziesz je po kilku literach, 
 Ekran dzieli się na panele, a każdy panel trzyma karty: folder, podgląd, właściwości pozycji,
 konsolę, kartę pozycji biblioteki, kolejkę zadań, dziennik. Tab i Shift+Tab przechodzą do
 następnego i poprzedniego panelu, Alt+1 … Alt+9 do panelu o tym numerze, Ctrl+PgDn i Ctrl+PgUp do
-następnej i poprzedniej karty. Alt+T otwiera nową kartę, Alt+W ją zamyka. F8 wybiera układ (jeden
+następnej i poprzedniej karty. Alt+T otwiera nową kartę, Alt+W ją zamyka. F9 wybiera układ (jeden
 panel, dwie kolumny, siatka czterech i inne). Granicę między panelami przeciągasz myszą, a karta
-przeniesiona na krawędź panelu tworzy tam nowy panel.
+przeniesiona na krawędź panelu tworzy tam nowy panel. Kartę zamkniesz też, upuszczając ją na dolną
+belkę, która w trakcie przeciągania karty mówi „Zamknij kartę”.
+
+Kliknięcie pozycji zaznacza tylko ją, Ctrl+klik dokłada albo zdejmuje pozycję, Shift+klik zaznacza
+zakres, a klik pod ostatnim wierszem zdejmuje zaznaczenie. Przed nazwą stoi znak rodzaju pliku
+(folder, film, muzyka, obraz, archiwum, tekst), a stopka mówi, ile zaznaczono z ilu, ile to waży i
+ile miejsca zostało na woluminie. Pasek przewijania stoi na prawej ramce panelu: kliknięcie nad
+suwakiem albo pod nim przewija o stronę, suwak można ciągnąć, kółko też działa.
 
 Podgląd (Alt+V) i właściwości (Alt+I) podążają za kursorem tej karty folderu, która ostatnio była
 aktywna (w dowolnej zakładce i panelu); na „..” pokazują sam folder. W bibliotece muzyki właściwości
@@ -101,9 +108,13 @@ który zmienia się na dysku, wczytuje się sam na nowo.
 ## Zadania i dziennik
 
 Ctrl+C, Ctrl+X i Ctrl+V kopiują, wycinają i wklejają; Alt+C i Alt+M kopiują i przenoszą do
-wybranego folderu; pozycje przeciągnięte myszą do folderu idą do niego. Del wyrzuca do kosza,
-Shift+Del usuwa trwale (oba najpierw pytają, jak ustawiono w Opcje → Kosz i usuwanie). Zadania
-czekają w kolejce (Alt+J): na jednym woluminie po kolei, na różnych obok siebie. Powtórzona nazwa
+wybranego folderu; pozycje przeciągnięte myszą do folderu idą do niego, a stopka panelu mówi
+wcześniej, dokąd. W trakcie przeciągania lista przy górnym albo dolnym wierszu przewija się sama
+(strzałka na ramce), kółko też przewija, a folder albo „..” przytrzymany pod pozycjami przez chwilę
+się otwiera. Del wyrzuca do kosza, Shift+Del usuwa trwale (oba najpierw pytają, jak ustawiono w
+Opcje → Kosz i usuwanie); pozycje upuszczone na dolną belkę, która w trakcie przeciągania jest
+koszem, idą do kosza tak jak przez Del. Zadania czekają w kolejce (F7): na jednym woluminie po
+kolei, na różnych obok siebie. Powtórzona nazwa
 pyta: zastąp, zachowaj oba, scal dwa foldery, pomiń, a odpowiedź może obowiązywać dla reszty.
 
 Karta „Zadania” ma na górze bieżące zadanie: co robi, skąd, który plik teraz, pasek, ilość, tempo i
@@ -177,7 +188,7 @@ zaznaczona). Chipy mówią, co jest nie tak, Enter albo Ctrl+F szuka pozycji w �
 „Uporządkuj N” (Ctrl+Enter) oddaje kroki kolejce. Porządkowanie jest tylko tutaj: karta albumu i
 karta pozycji nie pytają źródeł. Całość jest jednym
 wpisem dziennika i Ctrl+Z cofa ją w całości. Przerwane porządkowanie albo wrzucanie (utrata sieci,
-brak prądu) dokończysz albo cofniesz z karty folderu przez kolejkę (Alt+J), która pyta, co zrobić
+brak prądu) dokończysz albo cofniesz z karty folderu przez kolejkę (F7), która pyta, co zrobić
 z celem zajętym w międzyczasie.
 
 Wszystko, co wklejasz albo przenosisz do biblioteki spoza niej, otwiera okno wrzucania i nic się
@@ -188,7 +199,7 @@ kandydaci ze źródeł (cyfra wybiera, Enter albo Ctrl+F szuka w źródłach, a 
 oknie pozwala podać tytuł i rok); to, co już jest, porównane
 z tym, co wchodzi (te same bajty albo który lepszy: rozdzielczość, HDR, głębia, kodek, przepływność,
 polski dźwięk i napisy), rozstrzygane klawiszami Z zastąp, O zostaw obie, K do kosza, P pomiń;
-oraz każdy plik z tym, co mówi o nim sito bibliotek (F9, Biblioteka, Sito): wchodzi to, co ma
+oraz każdy plik z tym, co mówi o nim sito bibliotek (F8, Biblioteka, Sito): wchodzi to, co ma
 rozszerzenie z listy; śmieci (opisy, skróty do stron, próbki, sumy kontrolne, archiwa, obcy .nfo,
 obrazek bez nazwy okładki, nieznane rozszerzenie) i programy, blokowane po zawartości bez względu na
 rozszerzenie, przy kopiowaniu zostają tam, gdzie były, a przy przenoszeniu idą razem z pozycją, która
@@ -252,7 +263,7 @@ tagu w karcie (puste pole go usuwa) jest zapisywana w plikach, a Ctrl+Z przywrac
 
 ## Opcje
 
-F9 otwiera opcje. Z lewej drzewo części w grupach: Wygląd i język (wygląd: skórki i ikony, język),
+F8 otwiera opcje. Z lewej drzewo części w grupach: Wygląd i język (wygląd: skórki i ikony, język),
 Ekran (układy, panele i karty, klawisze), Pliki (kosz i usuwanie, otwieranie, dziennik, konsola),
 Biblioteka (ta biblioteka, źródła, sito, dopisywanie, przegląd, czytanie dysku) i System (sieć).
 Ctrl+F albo litera wpisana w drzewie szuka części po słowie; poniżej 100 kolumn drzewo pokazuje
@@ -266,16 +277,16 @@ w folderze ustawień twa (`%APPDATA%\twa` na Windows, `~/.config/twa` gdzie indz
 
 | Klawisze | Polecenie |
 |---|---|
-| F10, Ctrl+P, F9 | menu, paleta, opcje |
+| F10, Ctrl+P, F8 | menu, paleta, opcje |
 | Tab, Shift+Tab, Alt+1 … Alt+9 | panele |
 | Alt+T, Alt+W, Ctrl+PgDn, Ctrl+PgUp | karty |
-| F8 | układ |
+| F9 | układ |
 | Enter, Backspace, Alt+Left, Alt+Right, Ctrl+L | poruszanie się |
 | Space, Shift+Up, Shift+Down, Ctrl+A | zaznaczanie |
 | Ctrl+F, Alt+., Ctrl+R | filtr, pliki ukryte, odświeżenie |
 | Ctrl+C, Ctrl+X, Ctrl+V, Alt+C, Alt+M | kopiuj, wytnij, wklej, kopiuj do, przenieś do |
 | Del, Shift+Del, F2, Ctrl+N | kosz, usuwanie trwałe, zmiana nazwy, nowy folder |
-| Alt+J, Alt+Z, Ctrl+Z, Ctrl+Y | kolejka, dziennik, cofnij, ponów |
+| F7, Alt+Z, Ctrl+Z, Ctrl+Y | kolejka, dziennik, cofnij, ponów |
 | Alt+V, Alt+I, Alt+O, Shift+Enter, Alt+H | podgląd, właściwości, otwórz w, otwórz za pomocą, historia |
 | Alt+Y | sprawdź pliki w całości: sumy, uszkodzenia, głośność |
 | Ctrl+B | w karcie właściwości: weź wartość z MusicBrainz |

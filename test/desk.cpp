@@ -217,7 +217,8 @@ tal::Task<std::optional<tal::Path>> Slow::known(tal::fs::Known which) {
 }
 
 // The volume of `one`: the root named in `roots` for the longest folder there that holds it, or
-// else that of the disk in memory; with `volumes_held`, once thawed.
+// else that of the disk in memory, of `volume_size` with `volume_free` left when they are given;
+// with `volumes_held`, once thawed.
 tal::Task<tal::fs::Volume> Slow::volume(const tal::Path& one) {
     const tal::Path asked = one;
 
@@ -248,6 +249,11 @@ tal::Task<tal::fs::Volume> Slow::volume(const tal::Path& one) {
     if (!root.empty()) made.where = tal::Path{root};
 
     made.remote = made.remote || remote;
+
+    if (volume_size > 0) {
+        made.total = volume_size;
+        made.free = volume_free;
+    }
 
     co_return made;
 }

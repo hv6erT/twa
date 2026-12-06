@@ -27,6 +27,14 @@ public:
 
     [[nodiscard]] std::optional<std::size_t> row_at(tal::Spot screen) const;
 
+    [[nodiscard]] bool below(tal::Spot screen) const;
+
+    [[nodiscard]] std::optional<tal::Area> rows_area() const;
+
+    [[nodiscard]] std::optional<bool> leaning_at(tal::Spot screen) const;
+
+    void spring(double done);
+
 protected:
     void clicked(std::size_t row, int x) override;
 
@@ -43,7 +51,21 @@ private:
     std::size_t anchor_ = 0;
     std::optional<Hold> pressed_;
     std::optional<std::size_t> aim_;
+    double spring_ = 0;
     tal::Hooks held_;
+};
+
+class FolderView::Signed : public tal::Model {
+public:
+    explicit Signed(FolderView& owner);
+
+    [[nodiscard]] std::size_t rows() const override;
+
+    [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override;
+
+private:
+    FolderView& owner_;
+    tal::Hook told_;
 };
 
 class FolderView::Crumbs : public tal::Node {

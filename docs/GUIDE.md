@@ -2,7 +2,7 @@
 
 [Polski](PRZEWODNIK.md) · [README](../README.md)
 
-The keys here are those twa starts with; Options → Keys (F9) changes any of them. Every command
+The keys here are those twa starts with; Options → Keys (F8) changes any of them. Every command
 is also in the palette (Ctrl+P), found by a few of its letters, and most are in the menu (F10).
 
 ## Panes and cards
@@ -10,9 +10,16 @@ is also in the palette (Ctrl+P), found by a few of its letters, and most are in 
 The screen is divided into panes, and every pane holds cards: a folder, a preview, the properties
 of an entry, a console, the card of a library item, the queue, the journal. Tab and Shift+Tab go
 to the next and the previous pane, Alt+1 … Alt+9 to the pane of that number, Ctrl+PgDn and
-Ctrl+PgUp to the next and the previous card. Alt+T opens a new card, Alt+W closes it. F8 chooses a
+Ctrl+PgUp to the next and the previous card. Alt+T opens a new card, Alt+W closes it. F9 chooses a
 layout (one pane, two columns, a grid of four and others); a border between panes drags with the
-mouse, and a card carried to the edge of a pane makes a new pane there.
+mouse, and a card carried to the edge of a pane makes a new pane there. A card also closes when
+dropped on the foot of the screen, which says "Close the card" while a card is carried.
+
+A click on an entry marks it alone, Ctrl and a click marks one more or one less, Shift and a click
+a run, and a click below the last row none. Before each name stands the sign of its kind (folder,
+film, music, image, archive, text), and the foot of a folder says how many are marked of how many,
+how large they are, and how much room the volume has left. The bar stands on the right edge of the
+pane: a click above or below the thumb moves a page, the thumb drags, and the wheel turns it.
 
 A preview (Alt+V) and the properties (Alt+I) follow the cursor of the folder card active last,
 whichever tab or pane it is in; on ".." they show the folder itself. The properties are the album
@@ -101,9 +108,12 @@ is read again by itself.
 ## Operations and the journal
 
 Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste; Alt+C and Alt+M copy and move to a folder you
-choose; entries carried with the mouse to a folder go there. Del throws into the trash, Shift+Del
-deletes for good (both ask first, as Options → Trash and erasing say). The operations wait in a
-queue (Alt+J), one at a time on a volume, side by side on different ones; a name met twice asks:
+choose; entries carried with the mouse to a folder go there, the foot of the pane saying where
+first. While they are carried a list moves by itself at its first or last row (an arrow on the
+edge says so), the wheel turns it too, and a folder or ".." held under them for a moment opens.
+Del throws into the trash, Shift+Del deletes for good (both ask first, as Options → Trash and
+erasing say); entries dropped on the foot of the screen, the trash while they are carried, go to
+the trash as by Del. The operations wait in a queue (F7), one at a time on a volume, side by side on different ones; a name met twice asks:
 replace, keep both, merge two folders, skip, and the answer may hold for the rest.
 
 The card "Operations" shows at the top the operation under way: what it does, from where, the file
@@ -179,7 +189,7 @@ throwing a copy away is yours to decide, so it is not chosen). The chips say wha
 Ctrl+F searches the sources for an item, and "Put right N" (Ctrl+Enter) hands the steps to the
 queue. Tidying is only here: the cards of an album and of an item do not ask the sources. The whole of it is one entry of the journal, and Ctrl+Z takes it back whole. A tidying or
 a coming in cut short (a lost network, a power cut) is finished or taken back from the card of the
-folder through the queue (Alt+J), which asks what to do with a target taken meanwhile.
+folder through the queue (F7), which asks what to do with a target taken meanwhile.
 
 Whatever is pasted or moved into a library from outside it opens the window of its coming in,
 and nothing moves before "Carry in". At the left the items in groups: coming in (✔), already there
@@ -190,7 +200,7 @@ Ctrl+F searches the sources, and "Type it…" there gives the title and year by 
 already compared with what comes (the same bytes, or which is
 better: resolution, HDR, depth, codec, bitrate, Polish sound and subtitles), settled by Z replace, O
 keep both, K to the trash, P skip (in English R, B, T, S); and every file with what the sieve of the
-libraries (F9, Library, Sieve) says of it: what goes in by its ending, junk (notes, links, samples,
+libraries (F8, Library, Sieve) says of it: what goes in by its ending, junk (notes, links, samples,
 checksums, archives, the release's own .nfo, a picture not named as artwork, an ending unknown) and
 programs, blocked by what they hold whatever their ending. Copied, junk and programs stay where they
 were; moved, those of an item going in go into the library's trash. Items not going in stay put.
@@ -259,7 +269,7 @@ Ctrl+Z writes back what was there.
 
 ## Options
 
-F9 opens the options. On the left, the tree of the parts in groups: Look and language (the look:
+F8 opens the options. On the left, the tree of the parts in groups: Look and language (the look:
 skins and icons, the language), Screen (layouts, panes and cards, keys), Files (trash and erasing,
 opening, the journal, the console), Library (this library, sources, the sieve, furnishing, review,
 disk reading) and System (the network). Ctrl+F, or a letter typed in the tree, looks for a part by
@@ -274,16 +284,16 @@ Every change works at once and is kept in `settings.json` in twa's folder of set
 
 | Keys | Command |
 |---|---|
-| F10, Ctrl+P, F9 | the menu, the palette, the options |
+| F10, Ctrl+P, F8 | the menu, the palette, the options |
 | Tab, Shift+Tab, Alt+1 … Alt+9 | panes |
 | Alt+T, Alt+W, Ctrl+PgDn, Ctrl+PgUp | cards |
-| F8 | the layout |
+| F9 | the layout |
 | Enter, Backspace, Alt+Left, Alt+Right, Ctrl+L | moving about |
 | Space, Shift+Up, Shift+Down, Ctrl+A | marking |
 | Ctrl+F, Alt+., Ctrl+R | the filter, hidden files, refresh |
 | Ctrl+C, Ctrl+X, Ctrl+V, Alt+C, Alt+M | copy, cut, paste, copy to, move to |
 | Del, Shift+Del, F2, Ctrl+N | trash, erase, rename, new folder |
-| Alt+J, Alt+Z, Ctrl+Z, Ctrl+Y | the queue, the journal, undo, redo |
+| F7, Alt+Z, Ctrl+Z, Ctrl+Y | the queue, the journal, undo, redo |
 | Alt+V, Alt+I, Alt+O, Shift+Enter, Alt+H | preview, properties, open in, open with, history |
 | Alt+Y | check the files whole: checksums, damage, loudness |
 | Ctrl+B | in the card of properties: take what MusicBrainz says |

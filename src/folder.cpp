@@ -67,6 +67,7 @@ FolderCard::FolderCard(tal::Port<tal::fs::Files> files, tal::Path folder, Sortin
 FolderCard::~FolderCard() {
     reads_.cancel();
     measures_.cancel();
+    rooms_.cancel();
     watches_.cancel();
 }
 
@@ -132,6 +133,18 @@ std::shared_ptr<View> FolderCard::viewed() { return std::make_shared<FolderView>
 
 // The rows, for the tables of the views.
 std::shared_ptr<tal::Model> FolderCard::rows() const { return rows_; }
+
+// The kind of the entry of `row` for its sign (`file_kind`), the way up its own; none for a volume,
+// a place of the network or a row past the end.
+std::optional<FileKind> FolderCard::kind_at(std::size_t row) const {
+    if (row >= rows_->rows()) return std::nullopt;
+
+    const Rows::Row& one = rows_->at(row);
+
+    if (one.volume || one.place) return std::nullopt;
+
+    return one.up ? FileKind::up : file_kind(one.entry);
+}
 
 // The names of the rows in order, ".." among them (and the places of volumes): what the views show.
 std::vector<std::string> FolderCard::names() const {
@@ -359,6 +372,24 @@ void FolderCard::measure() {
     measures_.run(measured(generation_));
 }
 
+// The room left on the volume of `folder`, once read (`room`), when it is still the folder shown
+// (`generation`); none when the system does not tell it (no size of the volume).
+tal::Task<void> FolderCard::roomed(tal::Path folder, std::uint64_t generation) {
+    std::optional<std::uint64_t> free;
+
+    try {
+        const tal::fs::Volume volume = co_await files_->volume(folder);
+
+        if (volume.total > 0) free = volume.free;
+    } catch (const tal::Trouble&) {
+    }
+
+    if (generation != generation_ || free == room_) co_return;
+
+    room_ = free;
+    restated();
+}
+
 // Shows the volumes the system gives now, when they are not those shown (one come or gone, the
 // room on one changed), the cursor and the marks kept by name; nothing while the read fails, or
 // once another read began (`generation`).
@@ -454,7 +485,8 @@ void FolderCard::select_all(bool on) {
 }
 
 // A click on `row` with `mods` held, `anchor` the row current before it: with Ctrl the entry is
-// marked or unmarked, with Shift every entry from `anchor` to `row` is marked.
+// marked or unmarked, with Shift every entry from `anchor` to `row` is marked; a plain click marks
+// that entry alone (`chose`).
 void FolderCard::clicked(std::size_t row, tal::Mods mods, std::size_t anchor) {
     if (row >= rows_->rows()) return;
 
@@ -464,18 +496,32 @@ void FolderCard::clicked(std::size_t row, tal::Mods mods, std::size_t anchor) {
         for (std::size_t one = std::min(anchor, row); one <= std::max(anchor, row) && one < rows_->rows(); ++one)
             if (markable(one)) marks_.insert(one);
     } else {
+        chose(row);
+
         return;
     }
 
     remarked();
 }
 
+// Marks the entry of `row` alone, so that what is done next is plainly done to it; the way up, a
+// volume or a row past the end leaves nothing marked.
+void FolderCard::chose(std::size_t row) {
+    marks_.clear();
+
+    if (row < rows_->rows() && markable(row)) marks_.insert(row);
+
+    remarked();
+}
+
 // The entries of `row` carried away with the mouse: all the marked ones when it is marked, else its
-// own; nothing from the way up or a volume.
-std::vector<tal::fs::Entry> FolderCard::lifted(std::size_t row) const {
+// own, which becomes the only one marked (`chose`); nothing from the way up or a volume.
+std::vector<tal::fs::Entry> FolderCard::lifted(std::size_t row) {
     if (!markable(row)) return {};
 
-    return marked(row) ? marked() : std::vector<tal::fs::Entry>{rows_->at(row).entry};
+    if (!marked(row)) chose(row);
+
+    return marked();
 }
 
 // Enter or a double click on `row`: into a folder or a volume, or up from ".."; into a share of
@@ -728,10 +774,17 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     if (moved_away) here_.reset();
 
     volumes_ = std::move(volumes);
+
+    if (moved_away || to.empty() || offline) room_.reset();
+
     shown(entries_, std::move(cursor), keep);
     restated();
 
     if (moved_away) retitled();
+
+    rooms_.cancel();
+
+    if (!to.empty() && !offline) rooms_.run(roomed(to, generation));
 
     if (!to.empty() && !offline) {
         std::optional<tal::fs::Entry> here;

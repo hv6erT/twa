@@ -26,12 +26,14 @@
 #include "tal/trouble.hpp"
 #include "tal/views.hpp"
 
+#include "alternate.hpp"
 #include "card.hpp"
 #include "filter.hpp"
 #include "folderreach.hpp"
 #include "foldershelf.hpp"
 #include "habits.hpp"
 #include "item.hpp"
+#include "kinds.hpp"
 #include "shelving.hpp"
 #include "tidying.hpp"
 #include "view.hpp"
@@ -75,6 +77,8 @@ public:
     [[nodiscard]] const tal::Path& folder() const { return folder_; }
 
     [[nodiscard]] bool computer() const { return folder_.empty(); }
+
+    [[nodiscard]] std::optional<std::uint64_t> room() const { return room_; }
 
     [[nodiscard]] const tal::Path& wanted() const { return wanted_; }
 
@@ -156,6 +160,8 @@ public:
 
     [[nodiscard]] std::shared_ptr<tal::Model> rows() const;
 
+    [[nodiscard]] std::optional<FileKind> kind_at(std::size_t row) const;
+
     [[nodiscard]] std::vector<std::string> names() const;
 
     [[nodiscard]] std::size_t cursor() const { return cursor_; }
@@ -222,7 +228,9 @@ public:
 
     void clicked(std::size_t row, tal::Mods mods, std::size_t anchor);
 
-    [[nodiscard]] std::vector<tal::fs::Entry> lifted(std::size_t row) const;
+    void chose(std::size_t row);
+
+    [[nodiscard]] std::vector<tal::fs::Entry> lifted(std::size_t row);
 
     void picked(std::size_t row);
 
@@ -254,6 +262,8 @@ private:
 
     [[nodiscard]] tal::Task<void> measured(std::uint64_t generation);
 
+    [[nodiscard]] tal::Task<void> roomed(tal::Path folder, std::uint64_t generation);
+
     void shown(std::vector<tal::fs::Entry> entries, std::optional<std::string> cursor, bool keep);
 
     void parted();
@@ -282,6 +292,7 @@ private:
     std::vector<tal::fs::Entry> entries_;
     std::optional<tal::fs::Entry> here_;
     std::vector<tal::fs::Volume> volumes_;
+    std::optional<std::uint64_t> room_;
     std::vector<Place> places_;
     std::shared_ptr<Rows> rows_;
     std::size_t cursor_ = 0;
@@ -295,6 +306,7 @@ private:
     bool reading_ = false;
     tal::Scope reads_;
     tal::Scope measures_;
+    tal::Scope rooms_;
     tal::Scope watches_;
     std::shared_ptr<FolderReach> reach_;
     FolderShelf shelf_;
@@ -336,6 +348,8 @@ public:
 
     [[nodiscard]] tal::Table& table() const;
 
+    [[nodiscard]] bool signed_kinds() const;
+
     [[nodiscard]] const std::string& status() const;
 
     [[nodiscard]] std::optional<std::size_t> row_at(tal::Spot screen) const;
@@ -345,6 +359,18 @@ public:
     void aim(std::optional<std::size_t> row);
 
     [[nodiscard]] std::optional<std::size_t> aimed() const;
+
+    [[nodiscard]] std::optional<bool> leaning_at(tal::Spot screen) const;
+
+    void spring(double done);
+
+    void offered(std::optional<std::string> words);
+
+    [[nodiscard]] const std::optional<std::string>& offer() const { return offer_; }
+
+    [[nodiscard]] tal::List* scroller() const override;
+
+    [[nodiscard]] std::optional<tal::Area> scrolled_rows() const override;
 
     void filtering(Filtering how, FilterKeys keys);
 
@@ -358,6 +384,8 @@ public:
 
 private:
     class Grid;
+
+    class Signed;
 
     class Crumbs;
 
@@ -415,7 +443,10 @@ private:
     bool focusing_ = false;
     tal::Hooks line_hooks_;
     tal::Label* status_ = nullptr;
+    Alternate* foot_ = nullptr;
     tal::Row* bar_ = nullptr;
+    tal::Label* offering_ = nullptr;
+    std::optional<std::string> offer_;
     std::shared_ptr<tal::Action> stopping_;
     tal::Button* stop_ = nullptr;
     std::string typed_;

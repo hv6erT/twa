@@ -373,7 +373,7 @@ TRIAL("Questions: short windows, letters, the rest, waved away and back") {
     OUGHT(shown.layers->top() == shown.screen.get());
     OUGHT(waved->stage() == Stage::asking);
 
-    scene.press(Key{U'j', Mods{.alt = true}});
+    scene.press(Key{Code::f7});
     settled(desk, scene);
 
     auto& view = dynamic_cast<twa::QueueView&>(*shown.screen->workspace().active()->view());
@@ -888,6 +888,143 @@ TRIAL("Entries dropped on a folder's row") {
     OUGHT(!scene.where(twa::said::forms::here_copy::text()).has_value());
 }
 
+// An entry carried away unmarked becomes the only one marked, its name by the pointer. While it
+// is carried the foot of the screen is the trash ("To the trash: drop here"), saying how many and
+// how large under the entry; over a folder's row, or a pane that takes the entry, the foot of that
+// view says where it would go. Dropped on the trash it goes there as by Del, and the foot of the
+// screen comes back, as it does after Esc.
+TRIAL("Entries carried: marked, named, offered, and thrown to the trash at the foot") {
+    Desk desk;
+    Scene scene{{.screen = {100, 30}}};
+
+    furnished(desk);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    twa::Workspace& space = shown.screen->workspace();
+
+    shown.beside(2);
+    QUIETED(desk.loop);
+    shown.folder(2).go(Path{"/home/A"});
+    settled(desk, scene);
+
+    auto& left = dynamic_cast<twa::FolderView&>(*space.panes()[0]->view());
+    auto& right = dynamic_cast<twa::FolderView&>(*space.panes()[1]->view());
+    const auto marked = [&shown] {
+        std::vector<std::string> made;
+
+        for (const tal::fs::Entry& one : shown.folder(1).marked()) made.emplace_back(one.where.name());
+
+        return made;
+    };
+
+    shown.folder(1).point("c.txt");
+    shown.folder(1).toggle();
+
+    const std::optional<Spot> b = scene.where("b.txt");
+
+    OUGHT(b.has_value());
+
+    const std::optional<Spot> a = Spot{b->x, b->y - 1};
+
+    shown.document.mouse(Press::down, MouseButton::left, *b);
+    shown.document.mouse(Press::move, MouseButton::left, Spot{b->x + 3, b->y + 2});
+    scene.wait(0ms);
+
+    SAME(marked(), std::vector<std::string>{"b.txt"});
+    OUGHT(scene.row(b->y + 2).find(" b.txt ") != std::string::npos);
+    OUGHT(scene.row(29).find(twa::said::bin::trash()) != std::string::npos);
+    OUGHT(scene.row(29).find("F8") == std::string::npos);
+
+    shown.document.mouse(Press::move, MouseButton::left, *a);
+
+    SAME(left.offer(), std::optional<std::string>{twa::said::folder::drop("1", "A")});
+
+    shown.document.mouse(Press::move, MouseButton::left, Spot{75, 15});
+
+    SAME(right.offer(), std::optional<std::string>{twa::said::folder::drop("1", "A")});
+    OUGHT(!left.offer());
+
+    shown.document.mouse(Press::move, MouseButton::left, Spot{5, 29});
+    scene.wait(0ms);
+
+    OUGHT(scene.row(29).find(twa::said::bin::trashing(1, "1", tal::text::size(3))) != std::string::npos);
+    OUGHT(!right.offer());
+
+    shown.document.mouse(Press::up, MouseButton::left, Spot{5, 29});
+    settled(desk, scene);
+
+    SAME(desk.memory->trashed(), std::vector<Path>{Path{"/home/b.txt"}});
+    OUGHT(scene.row(29).find("F8") != std::string::npos);
+    OUGHT(scene.row(29).find(twa::said::bin::trash()) == std::string::npos);
+
+    const std::optional<Spot> c = scene.where("c.txt");
+
+    scene.wait(1s);
+    shown.document.mouse(Press::down, MouseButton::left, *c);
+    shown.document.mouse(Press::move, MouseButton::left, Spot{c->x + 3, c->y + 2});
+    scene.wait(0ms);
+
+    OUGHT(scene.row(29).find(twa::said::bin::trash()) != std::string::npos);
+
+    scene.press(Key{Code::escape});
+    scene.wait(0ms);
+
+    OUGHT(scene.row(29).find("F8") != std::string::npos);
+    OUGHT(there(desk, "/home/c.txt"));
+}
+
+// Entries resting over a folder's row that takes them fill it from the left, the foot of the view
+// saying the folder is about to open; after 800 ms the view goes into it, the load still carried.
+// Moving to another row before that gives the wait up.
+TRIAL("Entries carried: a folder opens after a while under them") {
+    Desk desk;
+    Scene scene{{.screen = {100, 30}}};
+
+    furnished(desk);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    auto& left = dynamic_cast<twa::FolderView&>(*shown.screen->workspace().panes()[0]->view());
+    const std::optional<Spot> b = scene.where("b.txt");
+    const std::optional<Spot> a = scene.where("A");
+    const std::optional<Spot> c = scene.where("c.txt");
+
+    OUGHT(b.has_value() && a.has_value() && c.has_value());
+
+    shown.document.mouse(Press::down, MouseButton::left, *b);
+    shown.document.mouse(Press::move, MouseButton::left, Spot{b->x + 3, b->y + 2});
+    shown.document.mouse(Press::move, MouseButton::left, *a);
+    scene.wait(300ms);
+
+    SAME(left.offer(), std::optional<std::string>{twa::said::folder::spring("A")});
+
+    shown.document.mouse(Press::move, MouseButton::left, *c);
+    scene.wait(1s);
+
+    SAME(shown.folder(1).folder(), Path{"/home"});
+    OUGHT(!left.offer());
+
+    shown.document.mouse(Press::move, MouseButton::left, *a);
+
+    for (int step = 0; step < 4; ++step) scene.wait(100ms);
+
+    SAME(left.offer(), std::optional<std::string>{twa::said::folder::spring("A")});
+    SAME(scene.at(Spot{2, a->y}).look.paper, scene.at(Spot{3, a->y}).look.paper);
+    OUGHT(scene.at(Spot{80, a->y}).look.paper != scene.at(Spot{2, a->y}).look.paper);
+
+    for (int step = 0; step < 4; ++step) scene.wait(100ms);
+
+    settled(desk, scene);
+
+    SAME(shown.folder(1).folder(), Path{"/home/A"});
+    OUGHT(shown.document.carried() != nullptr);
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    OUGHT(shown.document.carried() == nullptr);
+    OUGHT(!left.offer());
+}
+
 // Copy, Cut and Paste go through the clipboard of the system: Copy gives the paths (never the way
 // up) and the foot of the screen says so, plainly, a click there opening nothing; Paste copies into
 // the folder of the active pane, and again; a copy pasted where it lies asks only Keep both, Skip
@@ -1151,7 +1288,7 @@ TRIAL("No trash: Enter aborts; in the view of the queue Del alone asks to stop")
     desk.slow->freeze();
     shown.folder(1).point("c.txt");
     scene.press(Key{Code::remove});
-    scene.press(Key{U'j', Mods{.alt = true}});
+    scene.press(Key{Code::f7});
     settled(desk, scene);
 
     auto& view = dynamic_cast<twa::QueueView&>(*shown.screen->workspace().active()->view());
@@ -1286,7 +1423,7 @@ TRIAL("The view of the queue: the top, the groups, pausing, the order and the me
     const std::shared_ptr<Operation> erase = queue.add(Operation::Kind::erase, files, {entry("/home/A")});
     const std::shared_ptr<Operation> check = queue.add(Operation::Kind::check, files, {entry("/home/b.txt")});
 
-    scene.press(Key{U'j', Mods{.alt = true}});
+    scene.press(Key{Code::f7});
     settled(desk, scene);
 
     auto& view = dynamic_cast<twa::QueueView&>(*shown.screen->workspace().active()->view());

@@ -120,11 +120,10 @@
       "few": "{} pozycje",
       "many": "{} pozycji"
     },
-    "marked": {
-      "one": "{} zaznaczona · {}",
-      "few": "{} zaznaczone · {}",
-      "many": "{} zaznaczonych · {}"
-    },
+    "marked": "{} z {} · {}",
+    "room": "wolne {}",
+    "drop": "upuść: kopiuj albo przenieś {} do {}",
+    "spring": "przytrzymaj: wchodzę do {}…",
     "unreadable": "Nie można odczytać {}: {}",
     "computer": "Ten komputer",
     "volume": "Nośnik",
@@ -940,9 +939,6 @@
       }
     }
   },
-  "zones": {
-    "entries": "kopiuj lub przenieś tutaj"
-  },
   "choose": {
     "here": "Tutaj",
     "new-card": "Nowa karta",
@@ -1668,11 +1664,23 @@
   },
   "top": {
     "menu": "Menu",
-    "layout": "Układ",
-    "close": "Zamknij"
+    "layout": "Układ"
   },
   "panes": {
-    "open": "Otwórz kartę"
+    "open": "Otwórz kartę",
+    "new-card": "{}  nowa karta folderu",
+    "carry": "przeciągnij tu kartę z innego panelu",
+    "layout": "{}  zmienia układ paneli"
+  },
+  "bin": {
+    "trash": "Do kosza: upuść tutaj",
+    "trashing": {
+      "one": "Upuść: {} pozycja ({}) do kosza",
+      "few": "Upuść: {} pozycje ({}) do kosza",
+      "many": "Upuść: {} pozycji ({}) do kosza"
+    },
+    "close": "Zamknij kartę: upuść tutaj",
+    "closing": "Upuść: zamknij kartę „{}”"
   },
   "browse": {
     "title": "Wybierz folder",

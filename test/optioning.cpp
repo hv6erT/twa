@@ -112,7 +112,7 @@ std::size_t row_of(const Shown& shown, const std::string& text) {
 
 }
 
-// F9 opens the options on the look, the focus in the thumbnails of the skins, whose buttons stay
+// F8 opens the options on the look, the focus in the thumbnails of the skins, whose buttons stay
 // inside the window drawn in them. ← goes to the parts, ↓ there shows the language, the layouts,
 // the panes and cards, the trash and erasing, the library and the keys, Enter goes into them, Esc
 // comes back. The card keeps its part in the layout and comes back on it; Help → Keyboard shortcuts
@@ -125,7 +125,7 @@ TRIAL("Options: the parts, the way between them, kept in the layout") {
     {
         Shown shown{desk, scene};
 
-        scene.press(Key{Code::f9});
+        scene.press(Key{Code::f8});
         settled(desk, scene);
 
         OptionsView& view = shown.view();
@@ -688,7 +688,7 @@ tal::Look look_in(const tal::StyleSheet& sheet, const std::vector<std::vector<st
 
 }
 
-// F9 opens the look, the cursor on the skin chosen (zmierzch), each skin a thumbnail in its own
+// F8 opens the look, the cursor on the skin chosen (zmierzch), each skin a thumbnail in its own
 // colors. The cursor on another skin shows it on the whole screen without keeping it; Esc gives the
 // trial up. Enter, a click or Space chooses a skin, which goes to the file, and zmierzch again
 // leaves the file without it.
@@ -705,7 +705,7 @@ TRIAL("Options: the skins as thumbnails, tried on the whole screen and chosen") 
     OUGHT(ground_of("zmierzch") != ground_of("papier") && ground_of("papier") != ground_of("default"));
     SAME(ground(), ground_of("zmierzch"));
 
-    scene.press(Key{Code::f9});
+    scene.press(Key{Code::f8});
     settled(desk, scene);
 
     OptionsView& view = shown.view();
@@ -811,7 +811,7 @@ TRIAL("Options: tiles move by rows, scroll and cut their captions") {
     Scene scene{{.screen = {120, 28}}};
     Shown shown{desk, scene};
 
-    scene.press(Key{Code::f9});
+    scene.press(Key{Code::f8});
     settled(desk, scene);
 
     twa::Tiles& tiles = *shown.view().tiles();
@@ -1765,7 +1765,7 @@ TRIAL("Options: the tree of the parts, looked through, narrow") {
     Scene scene{{.screen = {120, 34}}};
     Shown shown{desk, scene};
 
-    scene.press(Key{Code::f9});
+    scene.press(Key{Code::f8});
     settled(desk, scene);
 
     OptionsView& view = shown.view();
@@ -1825,7 +1825,7 @@ TRIAL("Options: the tree of the parts, looked through, narrow") {
     Scene narrow{{.screen = {90, 30}}};
     Shown slim{other, narrow};
 
-    narrow.press(Key{Code::f9});
+    narrow.press(Key{Code::f8});
     settled(other, narrow);
 
     SAME(slim.view().parts().area().size.wide, 4);
@@ -1892,7 +1892,7 @@ TRIAL("Options: the icons, Unicode or letters only") {
     Shown shown{desk, scene, twa::trial::settings_of(desk)};
     twa::Options& options = shown.screen->options();
 
-    scene.press(Key{Code::f9});
+    scene.press(Key{Code::f8});
     settled(desk, scene);
 
     twa::OptionSheet& icons = *shown.view().sheets().at(0);
