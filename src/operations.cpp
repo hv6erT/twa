@@ -96,8 +96,9 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
 
 // An operation of `queue` that carries entries into a library (`shelving`), copying or moving
 // them (`kind`) through `files`: first the steps before (the folders made, what was there put
-// aside, what came in thrown away), then each entry placed under its own name in the library, and
-// for a move the folders the entries came from taken away once empty. Into a library (`root`) its
+// aside, what came in thrown away), then each entry placed under its own name in the library (what
+// furnishes it moved out of the library's trash also in a copy), and for a move the folders the
+// entries came from taken away once empty. Into a library (`root`) its
 // steps go through a log there (`shelve_log`), so that a coming in cut short can be finished or
 // taken back. It waits until the queue starts it.
 Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, Shelving shelving)
@@ -122,7 +123,15 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
         else log_->steps.push_back(TidyStep{TidyStep::Deed::move, one.from, one.to});
     }
 
-    for (std::size_t at = 0; at < sources_.size(); ++at) log_->steps.push_back(TidyStep{kind_ == Kind::move ? TidyStep::Deed::move : TidyStep::Deed::copy, sources_[at].where, aims_[at]});
+    // What the library's trash holds for the coming in (the files that furnish it, written there
+    // first) moves out of it even in a copy, so that no copy of it stays behind in the trash.
+    const tal::Path trash = library_trash(root_);
+
+    for (std::size_t at = 0; at < sources_.size(); ++at) {
+        const bool staged = sources_[at].where.within(trash);
+
+        log_->steps.push_back(TidyStep{kind_ == Kind::move || staged ? TidyStep::Deed::move : TidyStep::Deed::copy, sources_[at].where, aims_[at]});
+    }
 
     if (kind_ == Kind::move)
         for (const tal::Path& one : emptied_) log_->steps.push_back(TidyStep{TidyStep::Deed::clear, {}, one});
@@ -907,6 +916,19 @@ tal::Task<void> Operation::placed_as(tal::fs::Entry source, tal::Path to) {
     const std::optional<tal::fs::Entry> there = co_await std::move(looking);
     tal::fs::Conflict how = tal::fs::Conflict::fail;
 
+    // What twa furnished gives way to what stands there without a question: the person never
+    // chose it, nor knows where it waited. It leaves the library's trash all the same.
+    if (there && furnishing(source)) {
+        try {
+            tal::Task<void> removing = files_->remove(source.where, tal::fs::Removing{false, false});
+
+            co_await std::move(removing);
+        } catch (const tal::Trouble&) {
+        }
+
+        co_return;
+    }
+
     if (there) {
         tal::Task<Answer> settling = settled(Question{Question::Concern::clash, source, there, {}, clash_answers(source, *there)});
         const Answer chosen = co_await std::move(settling);
@@ -1005,16 +1027,23 @@ tal::Task<void> Operation::merged(tal::fs::Entry source, tal::Path to) {
     }
 }
 
+// Whether `one` is what a coming in furnishes: written by twa into the library's trash before the
+// operation, to be placed from there.
+bool Operation::furnishing(const tal::fs::Entry& one) const { return shelving_ && !root_.empty() && one.where.within(library_trash(root_)); }
+
 // Copies or moves `source` to `to` by the rule `how`, leaving a trace; a trouble asks whether to
-// try again, skip the entry or stop.
+// try again, skip the entry or stop. What a coming in furnishes, written first into the library's
+// trash, moves out of it even in a copy, so that no copy of it stays there.
 tal::Task<void> Operation::carried(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how) {
+    const bool copying_it = kind_ == Kind::copy && !furnishing(source);
+
     for (;;) {
         std::string failed;
 
         try {
             progress_ = std::make_shared<tal::Progress>();
 
-            if (kind_ == Kind::copy) {
+            if (copying_it) {
                 tal::Task<void> copying = files_->copy(source.where, to, tal::fs::Copying{how, progress_.get(), pause_.get()});
 
                 co_await std::move(copying);
@@ -1026,7 +1055,7 @@ tal::Task<void> Operation::carried(const tal::fs::Entry& source, const tal::Path
 
             partial_ += progress_->total();
             progress_.reset();
-            traces_.push_back(Trace{kind_ == Kind::copy ? Deed::copied : Deed::moved, source.where, to, {}, {}, {}});
+            traces_.push_back(Trace{copying_it ? Deed::copied : Deed::moved, source.where, to, {}, {}, {}});
 
             co_return;
         } catch (const tal::Trouble& why) {

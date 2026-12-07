@@ -211,6 +211,9 @@ private:
 
     tal::Task<void> merged(tal::fs::Entry source, tal::Path folder);
 
+    [[nodiscard]] bool furnishing(const tal::fs::Entry& one) const;
+
+
     tal::Task<void> carried(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how);
 
     tal::Task<void> thrown(tal::fs::Entry source);

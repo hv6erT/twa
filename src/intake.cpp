@@ -287,14 +287,17 @@ std::size_t Intake::left() const {
     return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) { return !one.chosen || (one.clash && one.clash->settling == Settling::skip); }));
 }
 
-// How many files are added to the items that go in (`Item::adds`).
+// How many files are added to the items that go in (`Item::adds`), each place once: the episodes
+// of one series coming in apart all add the series' own poster, background and description, which
+// go in once.
 std::size_t Intake::added() const {
-    std::size_t made = 0;
+    std::set<std::string> places;
 
     for (const Item& one : items_)
-        if (one.chosen) made += one.adds.size();
+        if (one.chosen)
+            for (const Furnishing& add : one.adds) places.insert(add.to.text());
 
-    return made;
+    return places.size();
 }
 
 // How much junk the review puts into the library's trash: the files the sieve keeps out of the

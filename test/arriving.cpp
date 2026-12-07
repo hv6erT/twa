@@ -1372,6 +1372,97 @@ void films_scripted(Desk& desk) {
 
 }
 
+// Episodes of one series copied in apart each add the series' poster, background and description:
+// the foot counts them once, and they go in once, the rest left out without a question. What
+// furnishes them moves out of the library's trash though the episodes are copied, so nothing of it
+// stays there; Ctrl+Z takes it all back, the episodes staying where they came from.
+TRIAL("Arriving: the episodes of a series coming in apart add its poster once") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    furnished(desk);
+    films_scripted(desk);
+    desk.web->script.insert(desk.web->script.begin(),
+                            {{"/search/tv", 200, R"({"results": [{"id": 70523, "name": "Dark", "original_name": "Dark", "first_air_date": "2017-12-01"}]})"},
+                             {"/tv/70523/images", 200, R"({"posters": [{"file_path": "/p70523.jpg", "iso_639_1": "pl"}], "backdrops": [{"file_path": "/b70523.jpg", "iso_639_1": null}]})"},
+                             {"/tv/70523?append_to_response=credits", 200,
+                              R"({"id": 70523, "name": "Dark", "original_name": "Dark", "first_air_date": "2017-12-01", "overview": "O Dark.", "external_ids": {"imdb_id": "tt5753856"}})"},
+                             {"/tv/70523", 200, R"({"episode_run_time": [50]})"}});
+
+    const std::vector<std::string> names{"Dark.2017.S01E01.mkv", "Dark.2017.S01E02.mkv", "Dark.2017.S02E01.mkv"};
+
+    for (const std::string& name : names) desk.file("/Oczekujące/" + name, name);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.pasted(names, false);
+
+    twa::IntakeForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    for (const std::string& name : names) SAME(shown.item(name).adds.size(), std::size_t{3});
+
+    SAME(window->intake()->added(), std::size_t{3});
+
+    scene.click(*scene.where(twa::said::intake::go("3")));
+    shown.settled();
+
+    for (const std::shared_ptr<twa::Operation>& one : shown.screen->operations().all()) {
+        OUGHT(!one->question().has_value());
+        OUGHT(one->troubles().empty());
+    }
+
+    SAME(text_at(desk, "/Filmy/Dark (2017)/poster.jpg"), std::string{twa::pictures::tmdb});
+    SAME(text_at(desk, "/Filmy/Dark (2017)/fanart.jpg"), std::string{"fanart"});
+    OUGHT(on_disk(desk, "/Filmy/Dark (2017)/tvshow.nfo"));
+
+    for (const tal::fs::Entry& one : tal::wait(desk.loop, desk.memory->list(twa::library_trash(Path{"/Filmy"}))))
+        OUGHT(std::string{one.where.name()}.find("furnished-") == std::string::npos);
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(!on_disk(desk, "/Filmy/Dark (2017)/poster.jpg"));
+
+    for (const std::string& name : names) OUGHT(on_disk(desk, "/Oczekujące/" + name));
+}
+
+// A poster twa furnished that finds one standing where it goes (put there by someone else since
+// the window weighed it) gives way without a question: the library's poster stays, and the one
+// waiting in the library's trash goes.
+TRIAL("Arriving: a furnished poster gives way to one standing there") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    furnished(desk);
+
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    const Path staged = twa::library_trash(Path{"/Filmy"}) / "20261207-010203-004-was-furnished-1-poster.jpg";
+
+    desk.folder(twa::library_trash(Path{"/Filmy"}).text());
+    desk.file(staged.text(), "furnished");
+    desk.file("/Filmy/Alien (1979)/poster.jpg", "standing");
+
+    Shown shown{desk, scene, files};
+    twa::Operation::Shelving onto;
+
+    onto.placings.push_back(twa::Operation::Placing{tal::wait(desk.loop, files->look(staged)), Path{"/Filmy/Alien (1979)/poster.jpg"}});
+    onto.library = "Filmy";
+    onto.root = Path{"/Filmy"};
+
+    const std::shared_ptr<twa::Operation> going = shown.screen->operations().shelve(twa::Operation::Kind::copy, files, onto);
+
+    shown.settled();
+
+    OUGHT(!going->question().has_value());
+    SAME(going->stage(), twa::Stage::done);
+    SAME(text_at(desk, "/Filmy/Alien (1979)/poster.jpg"), std::string{"standing"});
+    OUGHT(!on_disk(desk, staged.text()));
+}
+
 // W8d. What comes in is furnished as it goes: a film the source names gets its poster, its
 // background and its description (Kodi's, with its directors, genres, plot and numbers at the
 // sources), each said under "Adds" and counted at the foot, the poster in the head; carried in they

@@ -696,7 +696,9 @@ namespace {
 // once into the library's trash under a name of its own, then placed from there where it goes,
 // the folders down to it made first; what it takes the place of in the library (`aside`) put into
 // the trash first; a file coming in that it takes the place of (`replacing`) not placed, and, when
-// moving, put into the trash. Taken back, each goes back into the trash.
+// moving, put into the trash. Taken back, each goes back into the trash. An add for a place that
+// something placed already takes (the poster of a series that each of its episodes coming in apart
+// adds, or one a folder brings) is left out: the same file would only meet itself there.
 tal::Task<void> furnished(tal::Port<tal::fs::Files> files, tal::Path root, bool moving, std::vector<Furnishing> adds, tal::Port<tal::Clock> clock, Operation::Shelving& made,
                           std::set<std::string>& noted) {
     if (adds.empty()) co_return;
@@ -709,6 +711,9 @@ tal::Task<void> furnished(tal::Port<tal::fs::Files> files, tal::Path root, bool 
     std::size_t number = 0;
 
     for (Furnishing& one : adds) {
+        if (std::any_of(made.placings.begin(), made.placings.end(), [&one](const Operation::Placing& placing) { return placing.to.same(one.to) && !placing.source.where.same(one.replacing); }))
+            continue;
+
         if (!one.replacing.empty()) {
             std::erase_if(made.placings, [&one](const Operation::Placing& placing) { return placing.source.where.same(one.replacing); });
 
