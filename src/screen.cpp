@@ -864,10 +864,10 @@ tal::Task<void> Screen::gone(std::weak_ptr<GoForm> form, std::string typed) {
 
     try {
         if (!there) {
-            tal::Task<tal::fs::Entry> looking = files_->look(folder);
-            const tal::fs::Entry found = co_await std::move(looking);
+            tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(folder);
+            const std::optional<tal::fs::Entry> found = co_await std::move(looking);
 
-            there = found.type == tal::fs::Type::folder || (found.type == tal::fs::Type::link && found.reach == tal::fs::Type::folder);
+            there = found && (found->type == tal::fs::Type::folder || (found->type == tal::fs::Type::link && found->reach == tal::fs::Type::folder));
         }
     } catch (const tal::Trouble&) {
     }
@@ -931,10 +931,10 @@ tal::Task<void> Screen::opened_at(std::weak_ptr<OpenForm> form, std::weak_ptr<ta
 
     try {
         if (!there) {
-            tal::Task<tal::fs::Entry> looking = files_->look(folder);
-            const tal::fs::Entry found = co_await std::move(looking);
+            tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(folder);
+            const std::optional<tal::fs::Entry> found = co_await std::move(looking);
 
-            there = found.type == tal::fs::Type::folder;
+            there = found && found->type == tal::fs::Type::folder;
         }
     } catch (const tal::Trouble&) {
     }
@@ -1163,14 +1163,14 @@ tal::Task<void> Screen::pastable(std::shared_ptr<tal::Action> paste) {
 // The properties of the folder `folder` itself, looked up through `files`, in a card of their own
 // in the pane beside the active one.
 tal::Task<void> Screen::folder_shown(tal::Port<tal::fs::Files> files, tal::Path folder) {
-    tal::Task<tal::fs::Entry> looking = files->look(folder);
-    tal::fs::Entry entry = co_await std::move(looking);
+    tal::Task<std::optional<tal::fs::Entry>> looking = files->look(folder);
+    std::optional<tal::fs::Entry> entry = co_await std::move(looking);
     Pane* from = workspace_->active();
     Pane* other = from != nullptr ? beside(*from) : nullptr;
 
-    if (other == nullptr) co_return;
+    if (other == nullptr || !entry) co_return;
 
-    (void)workspace_->add(std::make_shared<PropertiesCard>(files, std::move(entry)), *other);
+    (void)workspace_->add(std::make_shared<PropertiesCard>(files, std::move(*entry)), *other);
     workspace_->activate(*from);
 }
 
@@ -1928,10 +1928,9 @@ tal::Task<void> Screen::report_saved(std::weak_ptr<PropertiesCard> card, tal::Po
 
     if (!over) {
         try {
-            tal::Task<tal::fs::Entry> looking = files->look(where);
+            tal::Task<std::optional<tal::fs::Entry>> looking = files->look(where);
 
-            (void)co_await std::move(looking);
-            there = true;
+            there = (co_await std::move(looking)).has_value();
         } catch (const tal::Trouble&) {
         }
     }
@@ -2256,14 +2255,13 @@ void Screen::destined(Operation::Kind kind) {
 // Puts the copy or move (`kind`) of `entries` into `to` in the queue, keeping `to` among the
 // earlier targets. A folder that is not there is made first when the person says so.
 tal::Task<void> Screen::aimed(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
-    bool there = true;
+    bool there = false;
 
     try {
-        tal::Task<tal::fs::Entry> looking = files->look(to);
+        tal::Task<std::optional<tal::fs::Entry>> looking = files->look(to);
 
-        (void)co_await std::move(looking);
+        there = (co_await std::move(looking)).has_value();
     } catch (const tal::Trouble&) {
-        there = false;
     }
 
     const auto queued_now = [this, kind, files, entries, to] {

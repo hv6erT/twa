@@ -522,7 +522,7 @@ tal::Task<void> TreeCard::looked(tal::Path folder, std::size_t generation) {
     std::optional<tal::fs::Entry> found;
 
     try {
-        tal::Task<tal::fs::Entry> looking = files_->look(folder);
+        tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(folder);
 
         found = co_await std::move(looking);
     } catch (const tal::Trouble&) {

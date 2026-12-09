@@ -1098,9 +1098,11 @@ tal::Task<void> Recognition::described(Recognized& one, tal::Path video, std::ve
         std::string text;
 
         try {
-            const tal::Bytes bytes = co_await files_->read(nfo);
+            const std::optional<tal::Bytes> bytes = co_await files_->read(nfo);
 
-            text = tal::text::of(bytes);
+            if (!bytes) continue;
+
+            text = tal::text::of(*bytes);
         } catch (const tal::Trouble&) {
             continue;
         }
@@ -1223,9 +1225,11 @@ tal::Task<std::optional<std::uint64_t>> Recognition::reprinted(tal::fs::Entry on
     if (folder_like(one) && inner) {
         size = *inner;
     } else if (folder_like(one)) {
-        const tal::fs::Entry entry = co_await files_->look(file);
+        const std::optional<tal::fs::Entry> entry = co_await files_->look(file);
 
-        size = entry.size;
+        if (!entry) throw tal::Trouble{tal::Kind::missing, "There is no " + file.text() + ".", file.text()};
+
+        size = entry->size;
     }
 
     const std::optional<std::uint64_t> sized = folder_like(one) ? std::optional<std::uint64_t>{size} : std::nullopt;
@@ -1253,12 +1257,13 @@ tal::Task<std::optional<std::uint64_t>> Recognition::reprinted(tal::fs::Entry on
         at = slash + 1;
     }
 
-    bool standing = true;
+    bool standing = false;
 
     try {
-        (void)co_await files_->look(there_now);
+        const std::optional<tal::fs::Entry> twin = co_await files_->look(there_now);
+
+        standing = twin.has_value();
     } catch (const tal::Trouble&) {
-        standing = false;
     }
 
     if (standing) {

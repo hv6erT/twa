@@ -123,7 +123,7 @@ tal::fs::Listing Slow::listing(const tal::Path& folder, std::size_t most) {
 
 // The bytes `part` of `file` of the disk in memory, after `late`; once released when the file is
 // one of `held_files`.
-tal::Task<tal::Bytes> Slow::read(const tal::Path& file, tal::fs::Range part) {
+tal::Task<std::optional<tal::Bytes>> Slow::read(const tal::Path& file, tal::fs::Range part) {
     const tal::Path wanted = file;
 
     if (held_files.contains(wanted.text())) {
@@ -140,7 +140,7 @@ tal::Task<tal::Bytes> Slow::read(const tal::Path& file, tal::fs::Range part) {
 
     if (late.count() > 0) co_await tal::after(late);
 
-    tal::Task<tal::Bytes> reading = memory_->read(wanted, part);
+    tal::Task<std::optional<tal::Bytes>> reading = memory_->read(wanted, part);
 
     co_return co_await std::move(reading);
 }
@@ -189,14 +189,14 @@ tal::Task<std::vector<tal::fs::Entry>> Slow::walk(const tal::Path& folder) {
 }
 
 // The entry at `one` on the disk in memory, without rights when `rightless`, as on Windows.
-tal::Task<tal::fs::Entry> Slow::look(const tal::Path& one) {
+tal::Task<std::optional<tal::fs::Entry>> Slow::look(const tal::Path& one) {
     const tal::Path wanted = one;
     if (late.count() > 0) co_await tal::after(late);
 
-    tal::Task<tal::fs::Entry> looking = memory_->look(wanted);
-    tal::fs::Entry made = co_await std::move(looking);
+    tal::Task<std::optional<tal::fs::Entry>> looking = memory_->look(wanted);
+    std::optional<tal::fs::Entry> made = co_await std::move(looking);
 
-    if (rightless) made.rights.reset();
+    if (made && rightless) made->rights.reset();
 
     co_return made;
 }
@@ -480,7 +480,7 @@ std::string kept(Desk& desk, const tal::Settings& settings) {
     placed(desk);
     tal::wait(desk.loop, settings.write());
 
-    return tal::text::of(tal::wait(desk.loop, desk.memory->read(tal::Path{settings_file})));
+    return tal::text::of(tal::wait(desk.loop, desk.memory->read(tal::Path{settings_file})).value());
 }
 
 // The connections set (`connected`).

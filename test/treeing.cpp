@@ -94,13 +94,7 @@ struct Shown {
 
 // Whether `where` is on the disk of `desk`.
 bool there(Desk& desk, const char* where) {
-    try {
-        (void)tal::wait(desk.loop, desk.memory->look(Path{where}));
-
-        return true;
-    } catch (const tal::Trouble&) {
-        return false;
-    }
+    return tal::wait(desk.loop, desk.memory->look(Path{where})).has_value();
 }
 
 }

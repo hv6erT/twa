@@ -666,13 +666,17 @@ tal::Task<void> imdb_built(tal::Port<tal::fs::Files> files, tal::Path folder, st
 // The date of the files the index in `folder` was made of, read from its head alone; none without
 // an index there, or for a file that is not one.
 tal::Task<std::optional<std::string>> imdb_dated(tal::Port<tal::fs::Files> files, tal::Path folder) {
-    tal::Bytes head;
+    std::optional<tal::Bytes> got;
 
     try {
-        head = co_await files->read(folder / std::string{imdb_index_name}, tal::fs::Range{0, head_size});
+        got = co_await files->read(folder / std::string{imdb_index_name}, tal::fs::Range{0, head_size});
     } catch (const tal::Trouble&) {
         co_return std::nullopt;
     }
+
+    if (!got) co_return std::nullopt;
+
+    const tal::Bytes& head = *got;
 
     if (head.size() < head_size || std::memcmp(head.data(), magic.data(), magic.size()) != 0) co_return std::nullopt;
 

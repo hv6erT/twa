@@ -56,17 +56,11 @@ using twa::Operation;
 using twa::trial::Desk;
 
 // The text of the file `where` on the disk of `desk`.
-std::string text_at(Desk& desk, const std::string& where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where}))); }
+std::string text_at(Desk& desk, const std::string& where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where})).value()); }
 
 // Whether `where` is on the disk of `desk`.
 bool on_disk(Desk& desk, const std::string& where) {
-    try {
-        (void)tal::wait(desk.loop, desk.memory->look(Path{where}));
-    } catch (const tal::Trouble&) {
-        return false;
-    }
-
-    return true;
+    return tal::wait(desk.loop, desk.memory->look(Path{where})).has_value();
 }
 
 // A move of `from` to `to`, as the journal traces it.

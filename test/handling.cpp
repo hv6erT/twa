@@ -69,17 +69,11 @@ void furnished(Desk& desk) {
 
 // Whether something stands at `where` on the disk of `desk`.
 bool there(Desk& desk, const char* where) {
-    try {
-        (void)tal::wait(desk.loop, desk.memory->look(Path{where}));
-
-        return true;
-    } catch (const tal::Trouble&) {
-        return false;
-    }
+    return tal::wait(desk.loop, desk.memory->look(Path{where})).has_value();
 }
 
 // The text of the file `where` on the disk of `desk`.
-std::string text_of(Desk& desk, const char* where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where}))); }
+std::string text_of(Desk& desk, const char* where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where})).value()); }
 
 // A screen over `files`, home at /home, shown on `scene` with the focus in its pane.
 struct Shown {
@@ -341,7 +335,7 @@ TRIAL("Questions: short windows, letters, the rest, waved away and back") {
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
     const tal::Port<tal::fs::Files> files{desk.memory};
     twa::Operations& queue = shown.screen->operations();
-    const auto entry = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})); };
+    const auto entry = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})).value(); };
 
     (void)queue.add(Operation::Kind::copy, files, {entry("/home/b.txt")}, Path{"/work"});
     settled(desk, scene);
@@ -1647,7 +1641,7 @@ TRIAL("Handling: folder cards go along with the folder twa moves") {
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
     const tal::Port<tal::fs::Files> files{desk.memory};
     twa::Operations& queue = shown.screen->operations();
-    const auto entry = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})); };
+    const auto entry = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})).value(); };
 
     shown.beside(2);
     shown.folder(1).go(Path{"/home/A"});
@@ -1700,7 +1694,7 @@ TRIAL("The view of the queue: the top, the groups, pausing, the order and the me
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
     const tal::Port<tal::fs::Files> files{desk.slow};
     twa::Operations& queue = shown.screen->operations();
-    const auto entry = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})); };
+    const auto entry = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})).value(); };
     const std::shared_ptr<Operation> going = queue.add(Operation::Kind::copy, files, {entry("/home/b.txt")}, Path{"/work"});
     const std::shared_ptr<Operation> trash = queue.add(Operation::Kind::trash, files, {entry("/home/c.txt")});
     const std::shared_ptr<Operation> copy = queue.add(Operation::Kind::copy, files, {entry("/home/A")}, Path{"/work"});
@@ -1814,7 +1808,7 @@ TRIAL("The view of the queue: the percent keeps its cells as a digit comes") {
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
     const tal::Port<tal::fs::Files> files{desk.slow};
-    const auto entry = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})); };
+    const auto entry = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})).value(); };
     const std::shared_ptr<Operation> going = shown.screen->operations().add(Operation::Kind::copy, files, {entry("/home/S/a.mkv"), entry("/home/S/b.mkv"), entry("/home/S/c.mkv")}, Path{"/work"});
     // Lets the copy of one more file through.
     const auto stepped = [&] {

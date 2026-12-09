@@ -476,7 +476,7 @@ TRIAL("Asking: the answers kept, asked once, asked again") {
         tal::wait(loop, inquiry.kept());
     }
 
-    const tal::json::Value written = tal::json::parsed(tal::text::of(tal::wait(loop, files->read(file))));
+    const tal::json::Value written = tal::json::parsed(tal::text::of(tal::wait(loop, files->read(file)).value()));
 
     OUGHT(written.find("asked")->find("film:heat") != nullptr);
     SAME(written.find("asked")->find("film:heat")->find("asked")->string().size(), std::size_t{10});
@@ -501,10 +501,10 @@ TRIAL("Asking: the answers kept, asked once, asked again") {
 
         tal::wait(loop, anew.kept());
 
-        OUGHT(tal::json::parsed(tal::text::of(tal::wait(loop, files->read(file)))).find("asked")->find("film:heat") != nullptr);
+        OUGHT(tal::json::parsed(tal::text::of(tal::wait(loop, files->read(file)).value())).find("asked")->find("film:heat") != nullptr);
     }
 
-    const tal::Bytes before = tal::wait(loop, files->read(file));
+    const tal::Bytes before = tal::wait(loop, files->read(file)).value();
 
     tal::wait(loop, files->remove(root / ".twa" / "sources", tal::fs::Removing{false, true}));
     tal::wait(loop, files->write(root / ".twa" / "sources", tal::bytes("a file in the way")));
@@ -514,7 +514,7 @@ TRIAL("Asking: the answers kept, asked once, asked again") {
     (void)tal::wait(loop, blocked.consulted(clues_of("Heat", 1995), Form::film, {}, false));
     tal::wait(loop, blocked.kept());
 
-    SAME(tal::text::of(tal::wait(loop, files->read(root / ".twa" / "sources"))), std::string{"a file in the way"});
+    SAME(tal::text::of(tal::wait(loop, files->read(root / ".twa" / "sources")).value()), std::string{"a file in the way"});
     OUGHT(!before.empty());
 }
 

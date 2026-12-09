@@ -62,17 +62,11 @@ using twa::Kept;
 using twa::trial::Desk;
 
 // The text of the file `where` on the disk of `desk`.
-std::string text_at(Desk& desk, const std::string& where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where}))); }
+std::string text_at(Desk& desk, const std::string& where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where})).value()); }
 
 // Whether `where` is on the disk of `desk`.
 bool on_disk(Desk& desk, const std::string& where) {
-    try {
-        (void)tal::wait(desk.loop, desk.memory->look(Path{where}));
-    } catch (const tal::Trouble&) {
-        return false;
-    }
-
-    return true;
+    return tal::wait(desk.loop, desk.memory->look(Path{where})).has_value();
 }
 
 // A release of `wide` by `high` in `codec`, with `sounds` and `subtitles` by language, `minutes`
@@ -344,7 +338,7 @@ TRIAL("Arriving: a film of the same title and another year is no clash") {
     furnished(desk);
     desk.file("/Filmy/Heat (1986).mkv", "old heat");
 
-    tal::fs::Entry coming = tal::wait(desk.loop, desk.memory->look(Path{"/Oczekujące/Heat [1080p].mkv"}));
+    tal::fs::Entry coming = tal::wait(desk.loop, desk.memory->look(Path{"/Oczekujące/Heat [1080p].mkv"})).value();
     twa::Recognized known{Standing::moving, {}, "Heat [1080p].mkv", "Heat (1995)/Heat (1995).mkv"};
 
     known.name.title = "Heat";
@@ -879,8 +873,8 @@ twa::Operation::Shelving diuna_coming(Desk& desk, const tal::Port<tal::fs::Files
     twa::Operation::Shelving made;
 
     made.before.push_back(twa::Operation::Trace{twa::Operation::Deed::made, {}, Path{"/Filmy/Diuna (2021)"}, {}, {}, {}});
-    made.placings.push_back(twa::Operation::Placing{tal::wait(desk.loop, files->look(Path{"/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv"})), Path{"/Filmy/Diuna (2021)/Diuna (2021).mkv"}});
-    made.placings.push_back(twa::Operation::Placing{tal::wait(desk.loop, files->look(Path{"/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt"})), Path{"/Filmy/Diuna (2021)/Diuna (2021).pl.srt"}});
+    made.placings.push_back(twa::Operation::Placing{tal::wait(desk.loop, files->look(Path{"/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv"})).value(), Path{"/Filmy/Diuna (2021)/Diuna (2021).mkv"}});
+    made.placings.push_back(twa::Operation::Placing{tal::wait(desk.loop, files->look(Path{"/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt"})).value(), Path{"/Filmy/Diuna (2021)/Diuna (2021).pl.srt"}});
     made.library = "Filmy";
     made.root = Path{"/Filmy"};
 
@@ -931,11 +925,9 @@ TRIAL("Arriving: cut short past the trash, taken back with the film there was") 
     (void)queue->shelve(twa::Operation::Kind::move, files, coming);
 
     const auto arrived = [&desk] {
-        try {
-            return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Diuna (2021)/Diuna (2021).mkv"}))) == "dddd";
-        } catch (const tal::Trouble&) {
-            return false;
-        }
+        const std::optional<tal::Bytes> got = tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Diuna (2021)/Diuna (2021).mkv"}));
+
+        return got && tal::text::of(*got) == "dddd";
     };
 
     for (int turns = 0; turns < 40 && !arrived(); ++turns) {
@@ -959,7 +951,7 @@ TRIAL("Arriving: cut short past the trash, taken back with the film there was") 
 
     tal::wait(desk.loop, twa::taken_back(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, std::make_shared<twa::TidyLog>(*log)));
 
-    SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Diuna (2021)/Diuna (2021).mkv"}))), std::string{"stary"});
+    SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Diuna (2021)/Diuna (2021).mkv"})).value()), std::string{"stary"});
     OUGHT(on_disk(desk, "/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv"));
 
     twa::Operation::Shelving onto = diuna_coming(desk, tal::Port<tal::fs::Files>{desk.memory});
@@ -1152,9 +1144,9 @@ TRIAL("Arriving: the sieve keeps the junk and the programs out, moved into the t
     desk.folder("/In/Clean/sub");
     desk.file("/In/Clean/sub/c.srt", "1");
 
-    const twa::Arrival dune{tal::wait(desk.loop, files->look(Path{"/In/Dune.2024"})), twa::Recognized{twa::Standing::moving, {}, "Dune.2024", "Dune (2024)/Dune (2024).mkv"}};
-    const twa::Arrival odd{tal::wait(desk.loop, files->look(Path{"/In/Odd"})), twa::Recognized{twa::Standing::unknown}};
-    const twa::Arrival clean{tal::wait(desk.loop, files->look(Path{"/In/Clean"})), twa::Recognized{twa::Standing::unknown}};
+    const twa::Arrival dune{tal::wait(desk.loop, files->look(Path{"/In/Dune.2024"})).value(), twa::Recognized{twa::Standing::moving, {}, "Dune.2024", "Dune (2024)/Dune (2024).mkv"}};
+    const twa::Arrival odd{tal::wait(desk.loop, files->look(Path{"/In/Odd"})).value(), twa::Recognized{twa::Standing::unknown}};
+    const twa::Arrival clean{tal::wait(desk.loop, files->look(Path{"/In/Clean"})).value(), twa::Recognized{twa::Standing::unknown}};
     const twa::Operation::Shelving copied = tal::wait(desk.loop, twa::shelving_of(files, Path{"/Filmy"}, twa::Library{}, twa::Operation::Kind::copy, {dune, odd, clean}, twa::Options{}.vetting(), 2026));
 
     OUGHT(std::none_of(copied.before.begin(), copied.before.end(), [](const twa::Operation::Trace& one) { return one.deed == twa::Operation::Deed::moved; }));
@@ -1498,7 +1490,7 @@ TRIAL("Arriving: a furnished poster gives way to one standing there") {
     Shown shown{desk, scene, files};
     twa::Operation::Shelving onto;
 
-    onto.placings.push_back(twa::Operation::Placing{tal::wait(desk.loop, files->look(staged)), Path{"/Filmy/Alien (1979)/poster.jpg"}});
+    onto.placings.push_back(twa::Operation::Placing{tal::wait(desk.loop, files->look(staged)).value(), Path{"/Filmy/Alien (1979)/poster.jpg"}});
     onto.library = "Filmy";
     onto.root = Path{"/Filmy"};
 

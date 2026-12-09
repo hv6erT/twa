@@ -738,12 +738,12 @@ tal::Task<Operation::Passage> Operation::unblocked(std::size_t at) {
 
     if ((step.deed != TidyStep::Deed::move && step.deed != TidyStep::Deed::copy) || step.to.empty() || (step.doing && step.deed == TidyStep::Deed::copy)) co_return Passage::go;
 
-    tal::Task<std::optional<tal::fs::Entry>> looking = looked(step.to);
+    tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(step.to);
     const std::optional<tal::fs::Entry> there = co_await std::move(looking);
 
     if (!there) co_return Passage::go;
 
-    tal::Task<std::optional<tal::fs::Entry>> finding = looked(step.from);
+    tal::Task<std::optional<tal::fs::Entry>> finding = files_->look(step.from);
     const std::optional<tal::fs::Entry> source = co_await std::move(finding);
 
     if (!source) co_return Passage::go;
@@ -1027,7 +1027,7 @@ tal::Task<void> Operation::placed_as(tal::fs::Entry source, tal::Path to) {
         co_return;
     }
 
-    tal::Task<std::optional<tal::fs::Entry>> looking = looked(to);
+    tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(to);
     const std::optional<tal::fs::Entry> there = co_await std::move(looking);
     tal::fs::Conflict how = tal::fs::Conflict::fail;
 
@@ -1511,26 +1511,11 @@ tal::Task<tal::Path> Operation::vacant(tal::Path taken) {
 
     for (int number = 2;; ++number) {
         const tal::Path free = taken.parent() / (stem + " (" + std::to_string(number) + ")" + extension);
-        tal::Task<std::optional<tal::fs::Entry>> looking = looked(free);
+        tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(free);
         const std::optional<tal::fs::Entry> there = co_await std::move(looking);
 
         if (!there) co_return free;
     }
-}
-
-// The entry at `where`, or none when nothing stands there.
-tal::Task<std::optional<tal::fs::Entry>> Operation::looked(tal::Path where) {
-    std::optional<tal::fs::Entry> found;
-
-    try {
-        tal::Task<tal::fs::Entry> looking = files_->look(where);
-
-        found = co_await std::move(looking);
-    } catch (const tal::Trouble& why) {
-        if (why.kind() != tal::Kind::missing) throw;
-    }
-
-    co_return found;
 }
 
 // The answer kept for questions of the sort of `one`, when `one` offers it.

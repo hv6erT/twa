@@ -65,7 +65,7 @@ void furnished(Desk& desk) {
 }
 
 // The entry at `where` on the disk of `desk`.
-tal::fs::Entry entry_of(Desk& desk, const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})); }
+tal::fs::Entry entry_of(Desk& desk, const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})).value(); }
 
 // A screen over the disk of `desk`, home at /home, shown on `scene` with the focus in its pane.
 struct Shown {

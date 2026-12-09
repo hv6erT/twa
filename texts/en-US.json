@@ -313,7 +313,8 @@
     "empty": "{} is empty.",
     "large": "{} is too large to show ({}).",
     "unreadable": "Cannot read {}: {}",
-    "binary": "{} holds more than text ({})."
+    "binary": "{} holds more than text ({}).",
+    "gone": "the file is gone"
   },
   "info": {
     "title": "Properties",

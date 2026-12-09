@@ -162,7 +162,7 @@ tal::Task<Vetted> vetted(tal::Port<tal::fs::Files> files, tal::Path file, std::s
     tal::Bytes head;
 
     try {
-        head = co_await files->read(file, tal::fs::Range{0, head_bytes});
+        head = (co_await files->read(file, tal::fs::Range{0, head_bytes})).value_or(tal::Bytes{});
     } catch (const tal::Trouble&) {
     }
 

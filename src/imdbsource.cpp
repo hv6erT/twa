@@ -72,7 +72,12 @@ tal::Task<std::shared_ptr<ImdbIndex>> ImdbSource::index() {
     if (index_ != nullptr || missing_ || folder_.empty()) co_return index_;
 
     try {
-        index_ = co_await ImdbIndex::opened(files_, folder_ / std::string{imdb_index_name});
+        const tal::Path file = folder_ / std::string{imdb_index_name};
+        const std::optional<tal::fs::Entry> there = co_await files_->look(file);
+
+        if (there) index_ = co_await ImdbIndex::opened(files_, file);
+
+        missing_ = !there;
     } catch (const tal::Trouble&) {
         missing_ = true;
     }

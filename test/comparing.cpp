@@ -244,7 +244,7 @@ TRIAL("Comparison: the release of a film from the card, as the library reads it"
     tal::wait(loop, memory->make(Path{"/m"}));
     tal::wait(loop, memory->write(where, tal::bytes(twa::media::matroska)));
 
-    const tal::fs::Entry entry = tal::wait(loop, memory->look(where));
+    const tal::fs::Entry entry = tal::wait(loop, memory->look(where)).value();
     const tal::meta::Description told = tal::wait(loop, tal::meta::described(where, files));
     const twa::Release read = tal::wait(loop, twa::release_of(files, where));
 

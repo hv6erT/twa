@@ -402,10 +402,14 @@ tal::Task<void> LibraryDesk::unfound_asked(tal::Path root) {
     bool erasing = false;
 
     try {
-        thrown = co_await files_->list(library_trash(root));
+        const std::optional<tal::fs::Entry> there = co_await files_->look(library_trash(root));
 
-        for (const tal::fs::Entry& one : co_await files_->walk(library_trash(root)))
-            if (one.type == tal::fs::Type::file) bytes += one.size;
+        if (there) {
+            thrown = co_await files_->list(library_trash(root));
+
+            for (const tal::fs::Entry& one : co_await files_->walk(library_trash(root)))
+                if (one.type == tal::fs::Type::file) bytes += one.size;
+        }
     } catch (const tal::Trouble&) {
         thrown.clear();
     }

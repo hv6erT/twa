@@ -41,12 +41,12 @@ bool among(std::string_view text, const std::array<std::string_view, N>& all) {
 // Whether `where` is on `files`.
 tal::Task<bool> there(tal::Port<tal::fs::Files> files, tal::Path where) {
     try {
-        (void)co_await files->look(where);
+        const std::optional<tal::fs::Entry> found = co_await files->look(where);
+
+        co_return found.has_value();
     } catch (const tal::Trouble&) {
         co_return false;
     }
-
-    co_return true;
 }
 
 // The moment of `clock` as the start of the name of a version put aside: "20261128-153012-417".
@@ -132,6 +132,10 @@ tal::Task<Aged> aged_in_trash(tal::Port<tal::fs::Files> files, tal::Path root, i
     std::vector<tal::fs::Entry> inside;
 
     try {
+        const std::optional<tal::fs::Entry> there = co_await files->look(library_trash(root));
+
+        if (!there) co_return made;
+
         inside = co_await files->list(library_trash(root));
     } catch (const tal::Trouble&) {
         co_return made;
@@ -390,10 +394,11 @@ tal::Task<std::optional<Item>> item_of(tal::Port<tal::fs::Files> files, tal::fs:
     std::string text;
 
     try {
-        const tal::Bytes bytes = co_await files->read(made.nfo);
+        const std::optional<tal::Bytes> bytes = co_await files->read(made.nfo);
 
-        text = tal::text::of(bytes);
-        made.nfo_there = true;
+        if (bytes) text = tal::text::of(*bytes);
+
+        made.nfo_there = bytes.has_value();
     } catch (const tal::Trouble&) {
     }
 

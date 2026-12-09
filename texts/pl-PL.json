@@ -316,7 +316,8 @@
     "empty": "„{}” jest pusty.",
     "large": "„{}” jest za duży do pokazania ({}).",
     "unreadable": "Nie można odczytać „{}”: {}",
-    "binary": "„{}” zawiera nie tylko tekst ({})."
+    "binary": "„{}” zawiera nie tylko tekst ({}).",
+    "gone": "pliku już nie ma"
   },
   "info": {
     "title": "Właściwości",

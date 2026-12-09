@@ -585,10 +585,10 @@ tal::Task<std::vector<Beside>> sums_beside(tal::Port<tal::fs::Files> files, tal:
             if (one.type != tal::fs::Type::file || one.size > largest_sums || kind_of_sums(one.where.name()).empty()) continue;
 
             try {
-                tal::Task<tal::Bytes> reading = files->read(one.where);
-                const tal::Bytes text = co_await std::move(reading);
+                tal::Task<std::optional<tal::Bytes>> reading = files->read(one.where);
+                const std::optional<tal::Bytes> text = co_await std::move(reading);
 
-                texts.emplace_back(std::string{one.where.name()}, std::string{reinterpret_cast<const char*>(text.data()), text.size()});
+                if (text) texts.emplace_back(std::string{one.where.name()}, std::string{reinterpret_cast<const char*>(text->data()), text->size()});
             } catch (const tal::Trouble&) {
             }
         }

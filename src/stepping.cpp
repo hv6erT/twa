@@ -24,12 +24,12 @@ constexpr std::array<std::string_view, 5> deed_names{"make", "move", "clear", "c
 // Whether `where` is there on `files`.
 tal::Task<bool> there(tal::Port<tal::fs::Files> files, tal::Path where) {
     try {
-        (void)co_await files->look(where);
+        const std::optional<tal::fs::Entry> found = co_await files->look(where);
+
+        co_return found.has_value();
     } catch (const tal::Trouble&) {
         co_return false;
     }
-
-    co_return true;
 }
 
 // The log at `file` of `files`, or none when it is not there or not a log.
@@ -37,9 +37,11 @@ tal::Task<std::optional<TidyLog>> log_at(tal::Port<tal::fs::Files> files, tal::P
     std::string text;
 
     try {
-        const tal::Bytes bytes = co_await files->read(file);
+        const std::optional<tal::Bytes> bytes = co_await files->read(file);
 
-        text = tal::text::of(bytes);
+        if (!bytes) co_return std::nullopt;
+
+        text = tal::text::of(*bytes);
     } catch (const tal::Trouble&) {
         co_return std::nullopt;
     }

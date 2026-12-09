@@ -326,9 +326,11 @@ tal::Task<void> Replies::read() {
     Value record;
 
     try {
-        const tal::Bytes bytes = co_await files_->read(replies_file(root_, source_));
+        const std::optional<tal::Bytes> bytes = co_await files_->read(replies_file(root_, source_));
 
-        record = tal::json::parsed(tal::text::of(bytes));
+        if (!bytes) co_return;
+
+        record = tal::json::parsed(tal::text::of(*bytes));
     } catch (const tal::Trouble&) {
         co_return;
     }

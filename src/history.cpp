@@ -74,12 +74,12 @@ std::optional<std::uint64_t> number_named(std::string_view name) {
 // Whether `place` is on `files`.
 tal::Task<bool> there(tal::Port<tal::fs::Files> files, tal::Path place) {
     try {
-        (void)co_await files->look(place);
+        const std::optional<tal::fs::Entry> found = co_await files->look(place);
+
+        co_return found.has_value();
     } catch (const tal::Trouble&) {
         co_return false;
     }
-
-    co_return true;
 }
 
 }
@@ -233,6 +233,10 @@ tal::Task<std::vector<HistoryEntry>> chronicle_of(tal::Port<tal::fs::Files> file
     std::vector<tal::fs::Entry> listed;
 
     try {
+        const std::optional<tal::fs::Entry> there = co_await files->look(history_folder(root));
+
+        if (!there) co_return made;
+
         listed = co_await files->list(history_folder(root));
     } catch (const tal::Trouble&) {
         co_return made;
@@ -244,9 +248,9 @@ tal::Task<std::vector<HistoryEntry>> chronicle_of(tal::Port<tal::fs::Files> file
         std::optional<HistoryEntry> entry;
 
         try {
-            const tal::Bytes bytes = co_await files->read(one.where);
+            const std::optional<tal::Bytes> bytes = co_await files->read(one.where);
 
-            entry = entry_read(tal::json::parsed(tal::text::of(bytes)), root);
+            if (bytes) entry = entry_read(tal::json::parsed(tal::text::of(*bytes)), root);
         } catch (const tal::Trouble&) {
         }
 

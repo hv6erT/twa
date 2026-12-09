@@ -44,21 +44,15 @@ void furnished(Desk& desk) {
 }
 
 // The entry at `where` on `files`.
-tal::fs::Entry entry_of(Desk& desk, const tal::Port<tal::fs::Files>& files, const char* where) { return tal::wait(desk.loop, files->look(Path{where})); }
+tal::fs::Entry entry_of(Desk& desk, const tal::Port<tal::fs::Files>& files, const char* where) { return tal::wait(desk.loop, files->look(Path{where})).value(); }
 
 // Whether something stands at `where` on the disk of `desk`.
 bool there(Desk& desk, const char* where) {
-    try {
-        (void)tal::wait(desk.loop, desk.memory->look(Path{where}));
-
-        return true;
-    } catch (const tal::Trouble&) {
-        return false;
-    }
+    return tal::wait(desk.loop, desk.memory->look(Path{where})).has_value();
 }
 
 // The text of the file `where` on the disk of `desk`.
-std::string text_of(Desk& desk, const char* where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where}))); }
+std::string text_of(Desk& desk, const char* where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where})).value()); }
 
 // The deeds of the steps of `one`, in order.
 std::vector<Operation::Deed> deeds_of(const Journal::Record& one) {

@@ -126,13 +126,7 @@ twa::AlbumClues album_clues(std::optional<int> year, std::vector<int> lengths) {
 
 // Whether `where` is on the disk of `desk`.
 bool on_disk(Desk& desk, const std::string& where) {
-    try {
-        (void)tal::wait(desk.loop, desk.memory->look(Path{where}));
-    } catch (const tal::Trouble&) {
-        return false;
-    }
-
-    return true;
+    return tal::wait(desk.loop, desk.memory->look(Path{where})).has_value();
 }
 
 }
@@ -403,7 +397,7 @@ TRIAL("Music: an album coming into the library") {
 
     twa::Arrival coming;
 
-    coming.entry = tal::wait(desk.loop, desk.memory->look(Path{"/Pobrane/Spokojnie"}));
+    coming.entry = tal::wait(desk.loop, desk.memory->look(Path{"/Pobrane/Spokojnie"})).value();
     coming.known = *album;
     OUGHT(!tal::wait(desk.loop, twa::clash_of(files, Path{"/Muzyka"}, coming.entry, coming.known, true, 2026)).has_value());
 

@@ -823,10 +823,10 @@ tal::Task<std::vector<Place>> FolderCard::known_read() {
 
             if (!where || where->empty()) continue;
 
-            tal::Task<tal::fs::Entry> looking = files_->look(*where);
-            const tal::fs::Entry entry = co_await std::move(looking);
+            tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(*where);
+            const std::optional<tal::fs::Entry> entry = co_await std::move(looking);
 
-            if (!foldered(entry)) continue;
+            if (!entry || !foldered(*entry)) continue;
 
             Place place{Place::Kind::known, one.name};
 

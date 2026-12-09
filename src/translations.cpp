@@ -202,6 +202,10 @@ tal::Task<void> Translations::read(tal::Port<tal::fs::Files> files, tal::Path fo
     std::vector<tal::fs::Entry> found_here;
 
     try {
+        const std::optional<tal::fs::Entry> there = co_await files->look(folder);
+
+        if (!there) co_return;
+
         found_here = co_await files->list(folder);
     } catch (const tal::Trouble&) {
         co_return;
@@ -232,7 +236,11 @@ tal::Task<void> Translations::read(tal::Port<tal::fs::Files> files, tal::Path fo
         tal::json::Value document;
 
         try {
-            text = tal::text::of(co_await files->read(one.where, tal::fs::Range{0, tal::json::Limits{}.bytes + 1}));
+            const std::optional<tal::Bytes> bytes = co_await files->read(one.where, tal::fs::Range{0, tal::json::Limits{}.bytes + 1});
+
+            if (!bytes) continue;
+
+            text = tal::text::of(*bytes);
             document = tal::json::parsed(text);
         } catch (const tal::Trouble& why) {
             troubles_.push_back(TranslationTrouble{file, why.what()});

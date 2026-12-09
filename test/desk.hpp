@@ -114,11 +114,11 @@ public:
 
     [[nodiscard]] tal::Task<std::vector<tal::fs::Entry>> walk(const tal::Path& folder) override;
 
-    [[nodiscard]] tal::Task<tal::fs::Entry> look(const tal::Path& one) override;
+    [[nodiscard]] tal::Task<std::optional<tal::fs::Entry>> look(const tal::Path& one) override;
 
     [[nodiscard]] tal::fs::Listing listing(const tal::Path& folder, std::size_t most = 256) override;
 
-    [[nodiscard]] tal::Task<tal::Bytes> read(const tal::Path& file, tal::fs::Range part = {}) override;
+    [[nodiscard]] tal::Task<std::optional<tal::Bytes>> read(const tal::Path& file, tal::fs::Range part = {}) override;
 
     [[nodiscard]] tal::Task<void> write(const tal::Path& file, tal::Bytes what, tal::fs::Writing how = {}) override;
 

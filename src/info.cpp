@@ -321,9 +321,9 @@ tal::Task<tal::Bytes> poster_read(tal::Port<tal::fs::Files> files, Item item) {
     if (!item.poster_there) co_return made;
 
     try {
-        tal::Task<tal::Bytes> drawing = files->read(item.poster);
+        tal::Task<std::optional<tal::Bytes>> drawing = files->read(item.poster);
 
-        made = co_await std::move(drawing);
+        if (std::optional<tal::Bytes> got = co_await std::move(drawing)) made = std::move(*got);
     } catch (const tal::Trouble&) {
     }
 

@@ -49,17 +49,11 @@ using twa::Standing;
 using twa::trial::Desk;
 
 // What is at `where` on the disk of `desk`, as text.
-std::string text_at(Desk& desk, const std::string& where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where}))); }
+std::string text_at(Desk& desk, const std::string& where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where})).value()); }
 
 // Whether `where` is on the disk of `desk`.
 bool on_disk(Desk& desk, const std::string& where) {
-    try {
-        (void)tal::wait(desk.loop, desk.memory->look(Path{where}));
-    } catch (const tal::Trouble&) {
-        return false;
-    }
-
-    return true;
+    return tal::wait(desk.loop, desk.memory->look(Path{where})).has_value();
 }
 
 // The head of a picture in PNG `wide` pixels across: as much as tells its size.

@@ -261,8 +261,6 @@ private:
 
     tal::Task<tal::Path> vacant(tal::Path taken);
 
-    tal::Task<std::optional<tal::fs::Entry>> looked(tal::Path where);
-
     [[nodiscard]] std::optional<Answer> remembered(const Question& one) const;
 
     void remember(const Question& one, Answer chosen);

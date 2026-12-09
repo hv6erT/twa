@@ -933,9 +933,9 @@ tal::Task<void> PropertiesCard::looked(std::vector<tal::Path> where, std::uint64
 
     for (const tal::Path& one : where) {
         try {
-            tal::Task<tal::fs::Entry> looking = files_->look(one);
+            tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(one);
 
-            found.push_back(co_await std::move(looking));
+            if (std::optional<tal::fs::Entry> entry = co_await std::move(looking)) found.push_back(std::move(*entry));
         } catch (const tal::Trouble&) {
         }
     }

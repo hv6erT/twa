@@ -34,9 +34,9 @@ tal::Task<bool> fpcalc_present(tal::Port<tal::fs::Files> files) {
     if (program.empty()) co_return false;
 
     try {
-        const tal::fs::Entry entry = co_await files->look(program);
+        const std::optional<tal::fs::Entry> entry = co_await files->look(program);
 
-        co_return entry.type == tal::fs::Type::file || entry.reach == tal::fs::Type::file;
+        co_return entry && (entry->type == tal::fs::Type::file || entry->reach == tal::fs::Type::file);
     } catch (const tal::Trouble&) {
     }
 

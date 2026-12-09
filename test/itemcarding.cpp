@@ -69,17 +69,11 @@ constexpr std::string_view blade_nfo = "<?xml version=\"1.0\"?>\n<movie>\n  <!--
                                        "  <rating max=\"10\">8.1</rating>\n  <uniqueid type=\"tmdb\">78</uniqueid>\n</movie>\n";
 
 // The text of the file `where` on the disk of `desk`.
-std::string text_at(Desk& desk, const std::string& where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where}))); }
+std::string text_at(Desk& desk, const std::string& where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where})).value()); }
 
 // Whether `where` is on the disk of `desk`.
 bool on_disk(Desk& desk, const std::string& where) {
-    try {
-        (void)tal::wait(desk.loop, desk.memory->look(Path{where}));
-    } catch (const tal::Trouble&) {
-        return false;
-    }
-
-    return true;
+    return tal::wait(desk.loop, desk.memory->look(Path{where})).has_value();
 }
 
 // The names in the folder `where` of the disk of `desk`.

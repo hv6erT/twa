@@ -70,12 +70,12 @@ tal::Task<std::vector<tal::fs::Entry>> Measured::walk(const tal::Path& folder) {
 }
 
 // The entry `one`, counted.
-tal::Task<tal::fs::Entry> Measured::look(const tal::Path& one) {
+tal::Task<std::optional<tal::fs::Entry>> Measured::look(const tal::Path& one) {
     ++counts_.looks;
     begun();
 
     try {
-        tal::fs::Entry made = co_await inner_->look(one);
+        std::optional<tal::fs::Entry> made = co_await inner_->look(one);
 
         ended();
         co_return made;
@@ -86,15 +86,17 @@ tal::Task<tal::fs::Entry> Measured::look(const tal::Path& one) {
 }
 
 // The bytes `part` of `file`, counted with their number.
-tal::Task<tal::Bytes> Measured::read(const tal::Path& file, tal::fs::Range part) {
+tal::Task<std::optional<tal::Bytes>> Measured::read(const tal::Path& file, tal::fs::Range part) {
     ++counts_.reads;
     begun();
 
     try {
-        tal::Bytes made = co_await inner_->read(file, part);
+        std::optional<tal::Bytes> made = co_await inner_->read(file, part);
 
         ended();
-        counts_.bytes += made.size();
+
+        if (made) counts_.bytes += made->size();
+
         co_return made;
     } catch (...) {
         ended();

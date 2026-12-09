@@ -67,6 +67,10 @@ tal::Task<void> Skins::read(tal::Port<tal::fs::Files> files, tal::Path folder) {
     std::vector<tal::fs::Entry> found;
 
     try {
+        const std::optional<tal::fs::Entry> there = co_await files->look(folder);
+
+        if (!there) co_return;
+
         found = co_await files->list(folder);
     } catch (const tal::Trouble&) {
         co_return;
@@ -80,9 +84,9 @@ tal::Task<void> Skins::read(tal::Port<tal::fs::Files> files, tal::Path folder) {
         if (one.reach != tal::fs::Type::file || !file.ends_with(ending) || file.size() == ending.size()) continue;
 
         try {
-            const tal::Bytes bytes = co_await files->read(one.where, tal::fs::Range{0, tal::json::Limits{}.bytes + 1});
+            const std::optional<tal::Bytes> bytes = co_await files->read(one.where, tal::fs::Range{0, tal::json::Limits{}.bytes + 1});
 
-            put(skin_of(std::string{file.substr(0, file.size() - ending.size())}, tal::text::of(bytes)));
+            if (bytes) put(skin_of(std::string{file.substr(0, file.size() - ending.size())}, tal::text::of(*bytes)));
         } catch (const tal::Trouble& why) {
             troubles_.push_back(SkinTrouble{std::string{file}, why.what()});
         }

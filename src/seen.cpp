@@ -354,9 +354,11 @@ tal::Task<std::map<std::string, Glimpse>> Seen::on_disk() const {
     tal::json::Value record;
 
     try {
-        const tal::Bytes bytes = co_await files_->read(seen_file(root_));
+        const std::optional<tal::Bytes> bytes = co_await files_->read(seen_file(root_));
 
-        record = tal::json::parsed(tal::text::of(bytes), seen_limits);
+        if (!bytes) co_return made;
+
+        record = tal::json::parsed(tal::text::of(*bytes), seen_limits);
     } catch (const tal::Trouble&) {
         co_return made;
     }

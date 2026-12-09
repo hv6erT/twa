@@ -110,10 +110,13 @@ tal::Path prints_file(const tal::Path& root) { return root / std::string{den} / 
 // bytes are told in B6 (`same_bytes`: the start, the middle and the end, 1 MiB each; a small file
 // whole); with `whole`, also the SHA-256 of all of it, read a piece at a time.
 tal::Task<Print> print_of(tal::Port<tal::fs::Files> files, tal::Path file, bool whole) {
-    const tal::fs::Entry entry = co_await files->look(file);
+    const std::optional<tal::fs::Entry> entry = co_await files->look(file);
+
+    if (!entry) throw tal::Trouble{tal::Kind::missing, "There is no " + file.text() + ".", file.text()};
+
     Print made;
 
-    made.size = entry.size;
+    made.size = entry->size;
 
     std::vector<std::pair<std::uint64_t, std::uint64_t>> pieces;
 
@@ -123,9 +126,11 @@ tal::Task<Print> print_of(tal::Port<tal::fs::Files> files, tal::Path file, bool 
     tal::crypto::Summing samples{tal::crypto::Sum::sha256};
 
     for (const auto& [from, much] : pieces) {
-        const tal::Bytes part = co_await files->read(file, tal::fs::Range{from, much});
+        const std::optional<tal::Bytes> part = co_await files->read(file, tal::fs::Range{from, much});
 
-        samples.feed(part);
+        if (!part) throw tal::Trouble{tal::Kind::missing, "There is no " + file.text() + ".", file.text()};
+
+        samples.feed(*part);
     }
 
     made.samples = hexed(samples.done());
@@ -135,9 +140,11 @@ tal::Task<Print> print_of(tal::Port<tal::fs::Files> files, tal::Path file, bool 
     tal::crypto::Summing all{tal::crypto::Sum::sha256};
 
     for (std::uint64_t at = 0; at < made.size; at += whole_piece) {
-        const tal::Bytes part = co_await files->read(file, tal::fs::Range{at, std::min(whole_piece, made.size - at)});
+        const std::optional<tal::Bytes> part = co_await files->read(file, tal::fs::Range{at, std::min(whole_piece, made.size - at)});
 
-        all.feed(part);
+        if (!part) throw tal::Trouble{tal::Kind::missing, "There is no " + file.text() + ".", file.text()};
+
+        all.feed(*part);
     }
 
     made.whole = hexed(all.done());
@@ -244,9 +251,11 @@ tal::Task<std::vector<Printed>> Prints::on_disk() const {
     tal::json::Value record;
 
     try {
-        const tal::Bytes bytes = co_await files_->read(prints_file(root_));
+        const std::optional<tal::Bytes> bytes = co_await files_->read(prints_file(root_));
 
-        record = tal::json::parsed(tal::text::of(bytes));
+        if (!bytes) co_return made;
+
+        record = tal::json::parsed(tal::text::of(*bytes));
     } catch (const tal::Trouble&) {
         co_return made;
     }

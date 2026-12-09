@@ -169,7 +169,7 @@ public:
 
     tal::wait(loop, memory->write(Path{"/s"}, raw));
 
-    const tal::fs::Entry entry = tal::wait(loop, memory->look(Path{"/s"}));
+    const tal::fs::Entry entry = tal::wait(loop, memory->look(Path{"/s"})).value();
 
     return tal::wait(loop, twa::checked_whole(files, entry, sound, progress != nullptr ? *progress : own));
 }
@@ -359,7 +359,7 @@ TRIAL("Checked whole: a tag at the end read first adds no reading for the sums")
     mp3.insert(mp3.end(), v1.begin(), v1.end());
     tal::wait(loop, memory->write(Path{"/s.mp3"}, mp3));
 
-    const tal::fs::Entry entry = tal::wait(loop, memory->look(Path{"/s.mp3"}));
+    const tal::fs::Entry entry = tal::wait(loop, memory->look(Path{"/s.mp3"})).value();
     tal::Progress aside;
     const tal::meta::Check alone = tal::wait(loop, tal::meta::checked(Path{"/s.mp3"}, aside, files));
     const std::uint64_t own = *tallying->read;
@@ -383,8 +383,8 @@ TRIAL("Checked whole: through the queue, each file with its check, one that is g
     tal::wait(loop, memory->write(Path{"/a.flac"}, bytes_of(twa::sounds::tone)));
     tal::wait(loop, memory->write(Path{"/b.txt"}, bytes_of("abc")));
 
-    const tal::fs::Entry flac = tal::wait(loop, memory->look(Path{"/a.flac"}));
-    const tal::fs::Entry text = tal::wait(loop, memory->look(Path{"/b.txt"}));
+    const tal::fs::Entry flac = tal::wait(loop, memory->look(Path{"/a.flac"})).value();
+    const tal::fs::Entry text = tal::wait(loop, memory->look(Path{"/b.txt"})).value();
     tal::fs::Entry gone = text;
 
     gone.where = Path{"/c.txt"};

@@ -38,7 +38,7 @@ std::vector<Belonging> belongings(const twa::Item& item) {
 }
 
 // The text of the file `where` of the disk of `desk`.
-std::string text_at(Desk& desk, const std::string& where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where}))); }
+std::string text_at(Desk& desk, const std::string& where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where})).value()); }
 
 }
 
@@ -137,7 +137,7 @@ TRIAL("Itemizing: films, series and episodes of a library") {
     tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 
     const tal::Port<tal::fs::Files> files{desk.memory};
-    const auto item = [&desk, &files](const std::string& where) { return tal::wait(desk.loop, twa::item_of(files, tal::wait(desk.loop, desk.memory->look(Path{where})), 2026)); };
+    const auto item = [&desk, &files](const std::string& where) { return tal::wait(desk.loop, twa::item_of(files, tal::wait(desk.loop, desk.memory->look(Path{where})).value(), 2026)); };
     const std::optional<twa::Item> blade = item("/Filmy/Blade Runner (1982)");
 
     OUGHT(blade.has_value());

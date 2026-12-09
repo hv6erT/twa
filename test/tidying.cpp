@@ -57,13 +57,7 @@ using twa::trial::Desk;
 
 // Whether `where` is on the disk of `desk`.
 bool on_disk(Desk& desk, const std::string& where) {
-    try {
-        (void)tal::wait(desk.loop, desk.memory->look(Path{where}));
-    } catch (const tal::Trouble&) {
-        return false;
-    }
-
-    return true;
+    return tal::wait(desk.loop, desk.memory->look(Path{where})).has_value();
 }
 
 // The library of films /Filmy of the disk of `desk`, for Jellyfin: a film to be moved, one in a
@@ -219,7 +213,7 @@ TRIAL("Tidying: carried out through a log, stopped, finished and taken back") {
     copied->steps = {TidyStep{TidyStep::Deed::copy, root / "Heat (1995)" / "Heat (1995).mkv", root / "Kopia (2000)" / "Kopia (2000).mkv", true, false}};
 
     SAME(tal::wait(desk.loop, twa::carried_out(files, root, copied)).size(), std::size_t{1});
-    SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Kopia (2000)/Kopia (2000).mkv"}))), std::string{"h"});
+    SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Kopia (2000)/Kopia (2000).mkv"})).value()), std::string{"h"});
 
     tal::wait(desk.loop, twa::taken_back(files, root, again));
 
@@ -415,7 +409,7 @@ TRIAL("Tidying: finished through the queue, the target taken asked about") {
             QUIETED(desk.loop);
 
             SAME(going->stage(), Stage::done);
-            SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Heat (1995)/Heat (1995).mkv"}))), std::string{"h"});
+            SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Heat (1995)/Heat (1995).mkv"})).value()), std::string{"h"});
 
             continue;
         }
@@ -469,11 +463,11 @@ TRIAL("Tidying: finished through the queue, the target taken asked about") {
         if (way == 0) {
             const std::vector<tal::fs::Entry> aside = tal::wait(desk.loop, desk.memory->list(twa::library_trash(Path{"/Filmy"})));
 
-            SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Heat (1995)/Heat (1995).mkv"}))), std::string{"h"});
+            SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Heat (1995)/Heat (1995).mkv"})).value()), std::string{"h"});
             OUGHT(aside.size() == 1 && std::string{aside.front().where.name()}.ends_with("-was-Heat (1995).mkv"));
         } else if (way == 1) {
             OUGHT(on_disk(desk, "/Filmy/Heat (1995)/Heat (1995) (2).mkv") && !on_disk(desk, "/Filmy/Heat [1080p].mkv"));
-            SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Heat (1995)/Heat (1995).mkv"}))), std::string{"taken"});
+            SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Heat (1995)/Heat (1995).mkv"})).value()), std::string{"taken"});
         } else {
             OUGHT(on_disk(desk, "/Filmy/Heat [1080p].mkv"));
             SAME(going->skipped().size(), std::size_t{1});
@@ -535,7 +529,7 @@ TRIAL("Tidying: a log finished by the queue, its steps following, skipped and ma
     desk.file("/Lib/b.mkv", "there");
 
     twa::Operations queue;
-    const std::shared_ptr<Operation> holding = queue.add(Operation::Kind::copy, files, {tal::wait(desk.loop, files->look(Path{"/In/b.mkv"}))}, Path{"/Lib"});
+    const std::shared_ptr<Operation> holding = queue.add(Operation::Kind::copy, files, {tal::wait(desk.loop, files->look(Path{"/In/b.mkv"})).value()}, Path{"/Lib"});
 
     UNTIL(desk.loop, holding->stage() == Stage::asking);
 
@@ -553,7 +547,7 @@ TRIAL("Tidying: a log finished by the queue, its steps following, skipped and ma
     QUIETED(desk.loop);
 
     SAME(going->stage(), Stage::done);
-    SAME(tal::text::of(tal::wait(desk.loop, files->read(Path{"/Lib/a.mkv"}))), std::string{"full"});
+    SAME(tal::text::of(tal::wait(desk.loop, files->read(Path{"/Lib/a.mkv"})).value()), std::string{"full"});
 
     TidyLog flagged;
     TidyStep skipped{TidyStep::Deed::move, Path{"/a"}, Path{"/b"}};

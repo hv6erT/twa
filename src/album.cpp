@@ -387,8 +387,11 @@ tal::Task<void> AlbumCard::read(tal::fs::Entry entry, std::uint64_t generation) 
     bool there = false;
 
     try {
-        picture = co_await files_->read(place / cover_name);
-        there = true;
+        std::optional<tal::Bytes> got = co_await files_->read(place / cover_name);
+
+        there = got.has_value();
+
+        if (got) picture = std::move(*got);
     } catch (const tal::Trouble&) {
     }
 

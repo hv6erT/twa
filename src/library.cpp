@@ -295,11 +295,11 @@ tal::Task<Shelf> shelf_at(tal::Port<tal::fs::Files> files, tal::Path root) {
     std::string trouble;
 
     try {
-        tal::Task<tal::Bytes> reading = files->read(file);
+        tal::Task<std::optional<tal::Bytes>> reading = files->read(file);
 
         bytes = co_await std::move(reading);
     } catch (const tal::Trouble& why) {
-        if (why.kind() != tal::Kind::missing) trouble = why.what();
+        trouble = why.what();
     }
 
     if (!trouble.empty()) co_return Shelf{Found::broken, {}, broken_at(trouble)};
@@ -352,9 +352,12 @@ tal::Task<void> founded(tal::Port<tal::fs::Files> files, tal::Path root, Library
     }
 
 #ifdef _WIN32
-    tal::Task<tal::fs::Entry> looking = files->look(folder);
-    const tal::fs::Entry entry = co_await std::move(looking);
-    tal::fs::Attributes attributes = entry.attributes;
+    tal::Task<std::optional<tal::fs::Entry>> looking = files->look(folder);
+    const std::optional<tal::fs::Entry> entry = co_await std::move(looking);
+
+    if (!entry) throw tal::Trouble{tal::Kind::missing, "There is no " + folder.text() + ".", folder.text()};
+
+    tal::fs::Attributes attributes = entry->attributes;
 
     attributes.hidden = true;
 

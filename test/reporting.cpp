@@ -107,7 +107,7 @@ twa::Report report_at(std::string_view name, std::string_view bytes) {
     tal::wait(loop, memory->make(Path{"/m"}));
     tal::wait(loop, memory->write(where, tal::bytes(bytes)));
 
-    const tal::fs::Entry entry = tal::wait(loop, memory->look(where));
+    const tal::fs::Entry entry = tal::wait(loop, memory->look(where)).value();
 
     return twa::report_of(entry, tal::wait(loop, tal::meta::described(where, files)));
 }

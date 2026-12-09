@@ -30,9 +30,9 @@ tal::Task<std::optional<std::string>> text_of(tal::Port<tal::fs::Files> files, t
     std::optional<std::string> made;
 
     try {
-        const tal::Bytes read = co_await files->read(file);
+        const std::optional<tal::Bytes> read = co_await files->read(file);
 
-        made = std::string{reinterpret_cast<const char*>(read.data()), read.size()};
+        if (read) made = std::string{reinterpret_cast<const char*>(read->data()), read->size()};
     } catch (const tal::Trouble&) {
     }
 

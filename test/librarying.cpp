@@ -86,11 +86,11 @@ private:
 
 // The text of `file` in `files`, or nothing when there is no such file.
 std::optional<std::string> text_at(Desk& desk, tal::fs::Files& files, std::string_view file) {
-    try {
-        return tal::text::of(tal::wait(desk.loop, files.read(Path{std::string{file}})));
-    } catch (const tal::Trouble&) {
-        return std::nullopt;
-    }
+    const std::optional<tal::Bytes> got = tal::wait(desk.loop, files.read(Path{std::string{file}}));
+
+    if (!got) return std::nullopt;
+
+    return tal::text::of(*got);
 }
 
 // What `.twa` at `root` of the memory of `desk` says.

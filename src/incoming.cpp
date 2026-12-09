@@ -94,12 +94,12 @@ tal::Path joined_under(const tal::Path& root, std::string_view relative) {
 // Whether `where` is on `files`.
 tal::Task<bool> there(tal::Port<tal::fs::Files> files, tal::Path where) {
     try {
-        (void)co_await files->look(where);
+        const std::optional<tal::fs::Entry> found = co_await files->look(where);
+
+        co_return found.has_value();
     } catch (const tal::Trouble&) {
         co_return false;
     }
-
-    co_return true;
 }
 
 // What lies in `folder` of `files`; nothing for a folder that cannot be listed.
@@ -107,7 +107,9 @@ tal::Task<std::vector<tal::fs::Entry>> listed_in(tal::Port<tal::fs::Files> files
     std::vector<tal::fs::Entry> made;
 
     try {
-        made = co_await files->list(folder);
+        const std::optional<tal::fs::Entry> there = co_await files->look(folder);
+
+        if (there) made = co_await files->list(folder);
     } catch (const tal::Trouble&) {
     }
 
@@ -204,12 +206,14 @@ tal::Task<void> film_aside(tal::Port<tal::fs::Files> files, tal::Path root, tal:
     for (const Companion& one : companions(present, beside, false)) co_await put_aside_step(files, root, one.where, clock, before, noted);
 }
 
-// The bytes `much` from `from` of the file `where` on `files`.
+// The bytes `much` from `from` of the file `where` on `files`; missing when the file went.
 tal::Task<tal::Bytes> sampled(tal::Port<tal::fs::Files> files, tal::Path where, std::uint64_t from, std::uint64_t much) {
     const tal::fs::Range part{from, much};
-    tal::Bytes made = co_await files->read(where, part);
+    std::optional<tal::Bytes> made = co_await files->read(where, part);
 
-    co_return made;
+    if (!made) throw tal::Trouble{tal::Kind::missing, "There is no " + where.text() + ".", where.text()};
+
+    co_return std::move(*made);
 }
 
 }
@@ -373,7 +377,7 @@ tal::Task<Release> release_of(tal::Port<tal::fs::Files> files, tal::Path video, 
     entry.where = video;
 
     try {
-        entry = co_await files->look(video);
+        if (std::optional<tal::fs::Entry> found = co_await files->look(video)) entry = std::move(*found);
     } catch (const tal::Trouble&) {
     }
 
@@ -405,12 +409,12 @@ tal::Task<bool> same_bytes(tal::Port<tal::fs::Files> files, tal::Path one, tal::
     std::uint64_t size = 0;
 
     try {
-        const tal::fs::Entry first = co_await files->look(one);
-        const tal::fs::Entry second = co_await files->look(other);
+        const std::optional<tal::fs::Entry> first = co_await files->look(one);
+        const std::optional<tal::fs::Entry> second = co_await files->look(other);
 
-        if (first.size != second.size) co_return false;
+        if (!first || !second || first->size != second->size) co_return false;
 
-        size = first.size;
+        size = first->size;
     } catch (const tal::Trouble&) {
         co_return false;
     }
@@ -602,7 +606,7 @@ tal::Task<void> album_shelved(tal::Port<tal::fs::Files> files, tal::Path root, c
         entry.type = tal::fs::Type::file;
 
         try {
-            entry = co_await files->look(source);
+            if (std::optional<tal::fs::Entry> found = co_await files->look(source)) entry = std::move(*found);
         } catch (const tal::Trouble&) {
         }
 

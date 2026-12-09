@@ -93,11 +93,9 @@ void settled(Desk& desk, Scene& scene) {
 
 // The text of the settings file in the memory of `desk`, or nothing while there is none.
 std::string settings_text(Desk& desk) {
-    try {
-        return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/settings/twa/settings.json"})));
-    } catch (const tal::Trouble&) {
-        return {};
-    }
+    const std::optional<tal::Bytes> got = tal::wait(desk.loop, desk.memory->read(Path{"/settings/twa/settings.json"}));
+
+    return got ? tal::text::of(*got) : std::string{};
 }
 
 // The row of the command `text` in the list of the part shown, or the number of rows.
@@ -1210,13 +1208,13 @@ TRIAL("Options: panes and cards chosen, the folder cards following at once") {
     picked(shown, desk, scene, 2, 1);
 
     SAME(column_of(home, 1)[1], tal::text::number(1500, 0));
-    SAME(column_of(home, 3)[1], tal::text::date(*tal::wait(desk.loop, desk.memory->look(Path{"/home/a.txt"})).created, tal::text::Style::date));
+    SAME(column_of(home, 3)[1], tal::text::date(*tal::wait(desk.loop, desk.memory->look(Path{"/home/a.txt"})).value().created, tal::text::Style::date));
     SAME(column_of(home, 4)[1], std::string{"rw-r--r--"});
 
     picked(shown, desk, scene, 2, 2);
     picked(shown, desk, scene, 2, 1, Key{Code::left});
 
-    SAME(column_of(home, 1)[1], tal::text::date(tal::wait(desk.loop, desk.memory->look(Path{"/home/a.txt"})).modified, tal::text::Style::date));
+    SAME(column_of(home, 1)[1], tal::text::date(tal::wait(desk.loop, desk.memory->look(Path{"/home/a.txt"})).value().modified, tal::text::Style::date));
     OUGHT(settings_text(desk).find(R"("created")") != std::string::npos);
     OUGHT(settings_text(desk).find(R"("size")") == std::string::npos);
 
@@ -1274,15 +1272,7 @@ TRIAL("Options: the trash and erasing ask or not, and a place without a trash") 
     Shown shown{desk, scene, twa::trial::settings_of(desk, "{}"), desk.slow};
     twa::Options& options = shown.screen->options();
     auto& home = dynamic_cast<twa::FolderCard&>(*shown.screen->workspace().active()->card());
-    const auto there = [&desk](const char* name) {
-        try {
-            (void)tal::wait(desk.loop, desk.memory->look(Path{"/home"} / name));
-
-            return true;
-        } catch (const tal::Trouble&) {
-            return false;
-        }
-    };
+    const auto there = [&desk](const char* name) { return tal::wait(desk.loop, desk.memory->look(Path{"/home"} / name)).has_value(); };
     const auto pressed = [&](const char* name, Key key) {
         home.point(name);
         scene.press(key);

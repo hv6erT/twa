@@ -53,10 +53,10 @@ using twa::trial::Desk;
 class Counting final : public tal::fs::Memory {
 public:
     // Reads as memory does, counting a read of the middle sample.
-    tal::Task<tal::Bytes> read(const tal::Path& file, tal::fs::Range part) override {
-        const tal::fs::Entry entry = co_await look(file);
+    tal::Task<std::optional<tal::Bytes>> read(const tal::Path& file, tal::fs::Range part) override {
+        const std::optional<tal::fs::Entry> entry = co_await look(file);
 
-        if (entry.size > 3 * twa::sample_bytes && part.from == entry.size / 2 - twa::sample_bytes / 2) ++sampled[file.text()];
+        if (entry && entry->size > 3 * twa::sample_bytes && part.from == entry->size / 2 - twa::sample_bytes / 2) ++sampled[file.text()];
 
         co_return co_await Memory::read(file, part);
     }

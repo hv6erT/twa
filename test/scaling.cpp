@@ -79,13 +79,7 @@ void settled(Desk& desk, Scene& scene) {
 
 // Whether the library /Filmy of `desk` keeps what was seen of its disk.
 bool kept(Desk& desk) {
-    try {
-        (void)tal::wait(desk.loop, desk.memory->look(twa::seen_file(Path{"/Filmy"})));
-    } catch (const tal::Trouble&) {
-        return false;
-    }
-
-    return true;
+    return tal::wait(desk.loop, desk.memory->look(twa::seen_file(Path{"/Filmy"}))).has_value();
 }
 
 // A card of the folder /Filmy on `files`, shown in `document` of `scene`, reading `reads` at once.
@@ -254,7 +248,8 @@ TRIAL("Scaling: a listing stopped or broken past its first portion says the list
 }
 
 // Forty films on a disk that answers late: the recognition reads four at once on this computer and
-// never more, eight on the network, and none twice; what it read is the same either way.
+// never more, eight on the network, and none twice; what it read is the same either way. The card
+// looks once at the library's trash beside them, which may make one more at once.
 TRIAL("Scaling: as many read at once as the options say, more on the network") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
@@ -270,7 +265,7 @@ TRIAL("Scaling: as many read at once as the options say, more on the network") {
     QUIETED(desk.loop);
     UNTIL(desk.loop, kept(desk));
 
-    SAME(local->counts().most_at_once, std::uint64_t{4});
+    OUGHT(local->counts().most_at_once >= std::uint64_t{4} && local->counts().most_at_once <= std::uint64_t{5});
     OUGHT(local->counts().looks <= std::size_t{4});
     SAME(card->recognition()->counted(Standing::placed), std::size_t{36});
 
@@ -284,7 +279,7 @@ TRIAL("Scaling: as many read at once as the options say, more on the network") {
     recognized(desk, *second, 60s);
     QUIETED(desk.loop);
 
-    SAME(network->counts().most_at_once, std::uint64_t{8});
+    OUGHT(network->counts().most_at_once >= std::uint64_t{8} && network->counts().most_at_once <= std::uint64_t{9});
     SAME(second->recognition()->counted(Standing::placed), std::size_t{36});
     SAME(second->recognition()->all(), card->recognition()->all());
 }

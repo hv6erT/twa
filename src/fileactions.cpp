@@ -208,16 +208,8 @@ tal::Task<std::string> FileActions::renaming(tal::Port<tal::fs::Files> files, st
     std::string trouble;
 
     try {
-        bool taken = false;
-
-        try {
-            tal::Task<tal::fs::Entry> looking = files->look(to);
-
-            (void)co_await std::move(looking);
-            taken = !from || !to.same(*from);
-        } catch (const tal::Trouble& why) {
-            if (why.kind() != tal::Kind::missing) throw;
-        }
+        tal::Task<std::optional<tal::fs::Entry>> looking = files->look(to);
+        const bool taken = (co_await std::move(looking)).has_value() && (!from || !to.same(*from));
 
         if (taken) {
             trouble = said::forms::flaw::taken(std::string{to.name()});
@@ -346,10 +338,10 @@ tal::Task<void> FileActions::saved(std::weak_ptr<PropertiesCard> card, tal::Port
             if (before == targets_before.end()) continue;
 
             try {
-                tal::Task<tal::fs::Entry> looking = files->look(step.from);
-                const tal::fs::Entry after = co_await std::move(looking);
+                tal::Task<std::optional<tal::fs::Entry>> looking = files->look(step.from);
+                const std::optional<tal::fs::Entry> after = co_await std::move(looking);
 
-                checks_->carry(*before, after);
+                if (after) checks_->carry(*before, *after);
             } catch (const tal::Trouble&) {
             }
         }
@@ -802,9 +794,9 @@ tal::Task<void> FileActions::pasting(tal::Port<tal::fs::Files> files, tal::Path 
         entry.where = one;
 
         try {
-            tal::Task<tal::fs::Entry> looking = files->look(one);
+            tal::Task<std::optional<tal::fs::Entry>> looking = files->look(one);
 
-            entry = co_await std::move(looking);
+            if (std::optional<tal::fs::Entry> found = co_await std::move(looking)) entry = std::move(*found);
         } catch (const tal::Trouble&) {
         }
 

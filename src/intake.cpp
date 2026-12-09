@@ -878,13 +878,17 @@ tal::Task<std::string> Intake::disc_read(std::vector<tal::fs::Entry> rest, std::
 
             if (folder_like(one) || extension != (logs ? ".log" : ".cue")) continue;
 
-            std::string text;
+            std::optional<tal::Bytes> got;
 
             try {
-                text = text_decoded(co_await files_->read(one.where, tal::fs::Range{0, most_read_of_disc}));
+                got = co_await files_->read(one.where, tal::fs::Range{0, most_read_of_disc});
             } catch (const tal::Trouble&) {
                 continue;
             }
+
+            if (!got) continue;
+
+            const std::string text = text_decoded(*got);
 
             const std::optional<Toc> toc = logs ? toc_of_log(text) : toc_of_cue(text, length);
 
@@ -1208,13 +1212,17 @@ constexpr std::uint64_t picture_glance = std::uint64_t{16} << 10;
 // size told.
 tal::Task<std::optional<int>> picture_wide(tal::Port<tal::fs::Files> files, tal::Path where) {
     for (const std::uint64_t much : {picture_glance, picture_head}) {
-        tal::Bytes head;
+        std::optional<tal::Bytes> got;
 
         try {
-            head = co_await files->read(where, tal::fs::Range{0, much});
+            got = co_await files->read(where, tal::fs::Range{0, much});
         } catch (const tal::Trouble&) {
             co_return std::nullopt;
         }
+
+        if (!got) co_return std::nullopt;
+
+        const tal::Bytes& head = *got;
 
         if (const std::optional<tal::media::Size> size = tal::media::size_of(head)) co_return static_cast<int>(size->width);
 
@@ -1224,28 +1232,30 @@ tal::Task<std::optional<int>> picture_wide(tal::Port<tal::fs::Files> files, tal:
     co_return std::nullopt;
 }
 
-// Whether `where` is on `files`.
+// Whether `where` is on `files`; not when it cannot be looked at.
 tal::Task<bool> standing(tal::Port<tal::fs::Files> files, tal::Path where) {
     try {
-        (void)co_await files->look(where);
+        const std::optional<tal::fs::Entry> found = co_await files->look(where);
+
+        co_return found.has_value();
     } catch (const tal::Trouble&) {
         co_return false;
     }
-
-    co_return true;
 }
 
 // The description at `where` on `files`, or none when there is none or it is none of Kodi.
 tal::Task<std::optional<Nfo>> read_nfo(tal::Port<tal::fs::Files> files, tal::Path where) {
-    std::string text;
+    std::optional<tal::Bytes> got;
 
     try {
-        text = tal::text::of(co_await files->read(where));
+        got = co_await files->read(where);
     } catch (const tal::Trouble&) {
         co_return std::nullopt;
     }
 
-    co_return Nfo::read(text);
+    if (!got) co_return std::nullopt;
+
+    co_return Nfo::read(tal::text::of(*got));
 }
 
 // `nfo` with the fields of `kind` its source says (`details`) where it has none, and the numbers of

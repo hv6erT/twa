@@ -1180,7 +1180,7 @@ tal::Task<void> IntakeForm::picture_fetched(std::string key, bool disk) {
     tal::Bytes picture;
 
     try {
-        if (disk) picture = co_await intake_->files()->read(tal::Path{key});
+        if (disk) picture = (co_await intake_->files()->read(tal::Path{key})).value_or(tal::Bytes{});
         else picture = co_await picture_from(tal::Port<Web>{}, key);
     } catch (const tal::Trouble&) {
         picture.clear();

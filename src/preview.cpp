@@ -127,7 +127,8 @@ tal::Task<void> PreviewCard::looked(tal::Path where) {
     std::optional<tal::fs::Entry> found;
 
     try {
-        tal::Task<tal::fs::Entry> looking = files_->look(where);
+        tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(where);
+
         found = co_await std::move(looking);
     } catch (const tal::Trouble&) {
     }
@@ -207,9 +208,11 @@ tal::Task<void> PreviewView::loaded(tal::fs::Entry entry, std::uint64_t generati
         tal::Bytes bytes;
 
         try {
-            tal::Task<tal::Bytes> reading = files->read(where);
+            tal::Task<std::optional<tal::Bytes>> reading = files->read(where);
+            std::optional<tal::Bytes> got = co_await std::move(reading);
 
-            bytes = co_await std::move(reading);
+            if (got) bytes = std::move(*got);
+            else failed = said::preview::gone();
         } catch (const tal::Trouble& one) {
             failed = one.what();
         }

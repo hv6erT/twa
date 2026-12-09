@@ -540,14 +540,13 @@ tal::Task<void> Screen::translated(tal::Path folder, bool first) {
     }
 
     while (true) {
-        bool there = true;
+        bool there = false;
 
         try {
-            tal::Task<tal::fs::Entry> looking = files_->look(folder);
+            tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(folder);
 
-            (void)co_await std::move(looking);
+            there = (co_await std::move(looking)).has_value();
         } catch (const tal::Trouble&) {
-            there = false;
         }
 
         tal::fs::Watch watch;
@@ -605,14 +604,13 @@ tal::Task<void> Screen::sampled(tal::Path folder) {
 
     try {
         for (const tal::Path& one : {folder.parent(), folder}) {
-            bool there = true;
+            bool there = false;
 
             try {
-                tal::Task<tal::fs::Entry> looking = files_->look(one);
+                tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(one);
 
-                (void)co_await std::move(looking);
+                there = (co_await std::move(looking)).has_value();
             } catch (const tal::Trouble&) {
-                there = false;
             }
 
             if (there) continue;

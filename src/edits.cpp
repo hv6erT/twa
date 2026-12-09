@@ -224,15 +224,11 @@ bool touches(const Change& change, const tal::Path& where) {
 
 // The bytes of `where` as text; none when it is not there.
 tal::Task<std::optional<std::string>> read_text(tal::Port<tal::fs::Files> files, tal::Path where) {
-    try {
-        const tal::Bytes bytes = co_await files->read(where);
+    const std::optional<tal::Bytes> bytes = co_await files->read(where);
 
-        co_return std::optional<std::string>{tal::text::of(bytes)};
-    } catch (const tal::Trouble& why) {
-        if (why.kind() != tal::Kind::missing) throw;
-    }
+    if (!bytes) co_return std::nullopt;
 
-    co_return std::nullopt;
+    co_return std::optional<std::string>{tal::text::of(*bytes)};
 }
 
 // The steps of a plan in the making, each with the changes it carries.

@@ -380,7 +380,7 @@ TRIAL("Shelving: the sources asked of what the disk does not settle") {
     SAME(cruise.consulted->judged.verdict, twa::Verdict::certain);
     SAME(cruise.consulted->best()->id, std::string{"101"});
     SAME(cruise.name.year, std::optional<int>{1970});
-    OUGHT(tal::wait(desk.loop, desk.memory->look(Path{"/Filmy/.twa/sources/tmdb.json"})).type == tal::fs::Type::file);
+    OUGHT(tal::wait(desk.loop, desk.memory->look(Path{"/Filmy/.twa/sources/tmdb.json"})).value().type == tal::fs::Type::file);
 
     const std::size_t asked = desk.web->asked.size();
     const auto again = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});

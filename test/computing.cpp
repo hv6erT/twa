@@ -88,13 +88,7 @@ void visited(Visits& visits, std::string_view folder, int many) {
 
 // Whether something stands at `where` on the disk of `desk`.
 bool there(Desk& desk, std::string_view where) {
-    try {
-        (void)tal::wait(desk.loop, desk.memory->look(Path{where}));
-
-        return true;
-    } catch (const tal::Trouble&) {
-        return false;
-    }
+    return tal::wait(desk.loop, desk.memory->look(Path{where})).has_value();
 }
 
 // What this computer shows of the drives and the network, after its folders.

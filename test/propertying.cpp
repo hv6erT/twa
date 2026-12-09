@@ -87,7 +87,7 @@ void furnished(Desk& desk) {
 }
 
 // The entry at `where` on the disk of `desk`.
-tal::fs::Entry entry_of(Desk& desk, const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})); }
+tal::fs::Entry entry_of(Desk& desk, const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})).value(); }
 
 // The moment written in local time at year `year`, month `month`, day `day`, `hour`:`minute`.
 std::chrono::system_clock::time_point local(int year, int month, int day, int hour, int minute) {
@@ -292,7 +292,7 @@ TRIAL("Properties: the rows of a file, a folder and a link, with rights or attri
 
     desk.slow->rightless = true;
 
-    const PropertySheet bare = sheet_of(tal::wait(desk.loop, desk.slow->look(Path{"/home/b.txt"})));
+    const PropertySheet bare = sheet_of(tal::wait(desk.loop, desk.slow->look(Path{"/home/b.txt"})).value());
 
     OUGHT(row_of(bare, "file.readonly").kind == RowKind::flag);
     SAME(row_of(bare, "file.hidden").value, said::info::no());
@@ -636,7 +636,7 @@ TRIAL("Properties: a step that fails ends the save, what was written stays in th
     OUGHT(shown.view().bar().text->starts_with(said::sheet::bars::failed("").substr(0, 4)));
     SAME(shown.screen->journal().records().size(), std::size_t{1});
     SAME(shown.screen->journal().records()[0].steps.size(), std::size_t{1});
-    SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/home/c.txt"}))), std::string{"sea!"});
+    SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/home/c.txt"})).value()), std::string{"sea!"});
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
     shown.settled();
@@ -2104,7 +2104,7 @@ TRIAL("Properties: MediaInfo copied and saved from the card") {
         scene.press(Key{letter});
         shown.settled();
     };
-    const auto held = [&desk](const char* path) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{path}))); };
+    const auto held = [&desk](const char* path) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{path})).value()); };
 
     shown.folder().point("A");
     shown.settled();

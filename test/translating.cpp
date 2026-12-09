@@ -120,7 +120,7 @@ void settled(Desk& desk, Scene& scene) {
 }
 
 // The text of the file `where` on the disk of `desk`.
-std::string text_of(Desk& desk, std::string_view where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{std::string{where}}))); }
+std::string text_of(Desk& desk, std::string_view where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{std::string{where}})).value()); }
 
 }
 
