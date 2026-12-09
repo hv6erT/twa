@@ -40,8 +40,13 @@ void restaged(tal::Node& node, std::optional<Stage> stage) {
     if (stage) node.add_class(std::string{stage_name(*stage)});
 }
 
-// Whole percents of `part`, rounded down, so that 100% means done.
-std::string percent_of(double part) { return std::to_string(static_cast<int>(std::floor(std::clamp(part, 0.0, 1.0) * 100.0 + 1e-9))) + "%"; }
+// Whole percents of `part`, rounded down, so that 100% means done; in four cells, the number on
+// the right ("  9%", " 10%", "100%"), so that what stands beside it keeps its place.
+std::string percent_of(double part) {
+    std::string made = std::to_string(static_cast<int>(std::floor(std::clamp(part, 0.0, 1.0) * 100.0 + 1e-9))) + "%";
+
+    return std::string(4 - made.size(), ' ') + made;
+}
 
 // Whether `one` is under way: counting, running or asking.
 bool going(const Operation& one) { return one.stage() == Stage::counting || one.stage() == Stage::running || one.stage() == Stage::asking; }

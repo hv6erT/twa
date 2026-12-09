@@ -1797,3 +1797,83 @@ TRIAL("The view of the queue: the top, the groups, pausing, the order and the me
 
     OUGHT(!queue.busy());
 }
+
+// W8t. The percent beside a bar keeps four cells, the number on the right ("  9%", " 10%"): when a
+// digit comes, the bar at the top of the view of the queue keeps its length and what the bar at the
+// foot of the screen says keeps its cells. A sheet without brackets gives the bar the whole room.
+TRIAL("The view of the queue: the percent keeps its cells as a digit comes") {
+    Desk desk;
+    Scene scene{{.screen = {110, 30}}};
+
+    desk.folder("/home/S");
+    desk.folder("/work");
+    desk.file("/home/S/a.mkv", std::string(9, 'a'));
+    desk.file("/home/S/b.mkv", std::string(1, 'b'));
+    desk.file("/home/S/c.mkv", std::string(90, 'c'));
+    desk.slow->freeze();
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
+    const tal::Port<tal::fs::Files> files{desk.slow};
+    const auto entry = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})); };
+    const std::shared_ptr<Operation> going = shown.screen->operations().add(Operation::Kind::copy, files, {entry("/home/S/a.mkv"), entry("/home/S/b.mkv"), entry("/home/S/c.mkv")}, Path{"/work"});
+    // Lets the copy of one more file through.
+    const auto stepped = [&] {
+        UNTIL(desk.loop, desk.slow->stalled() > 0);
+        desk.slow->thaw();
+        desk.slow->freeze();
+        settled(desk, scene);
+    };
+    // The papers of the cells of row `y`, where the bars and the labels stand.
+    const auto papers = [&scene](int y) {
+        std::vector<std::optional<tal::Color>> made;
+
+        for (int x = 0; x < 110; ++x) made.push_back(scene.at({x, y}).look.paper);
+
+        return made;
+    };
+    // What row `y` says up to `upto`.
+    const auto before = [&scene](int y, const std::string& upto) {
+        const std::string row = scene.row(y);
+
+        return row.substr(0, row.find(upto));
+    };
+
+    scene.press(Key{Code::f7});
+    settled(desk, scene);
+    stepped();
+
+    const std::optional<Spot> nine = scene.where("  9%");
+
+    OUGHT(nine.has_value() && going->stage() == Stage::running);
+
+    if (!nine) return;
+
+    const auto top = papers(nine->y);
+    const auto foot = papers(29);
+    const std::string said = before(29, "/work");
+
+    OUGHT(scene.row(29).find("  9%") != std::string::npos);
+    OUGHT(scene.at({nine->x - 1, nine->y}).look.paper != scene.at({nine->x - 2, nine->y}).look.paper);
+
+    // The skin leaves the brackets of a bar empty: its first cell is lit at 9%.
+    const std::optional<tal::Color> track = scene.at({nine->x - 2, nine->y}).look.paper;
+    int first = 0;
+
+    while (first < nine->x && scene.at({first, nine->y}).look.paper != track) ++first;
+
+    SAME(scene.at({first, nine->y}).cluster, std::string{"\xe2\x96\x88"});
+
+    stepped();
+
+    const std::optional<Spot> ten = scene.where(" 10%");
+
+    OUGHT(ten.has_value() && ten->x == nine->x && ten->y == nine->y);
+    OUGHT(papers(nine->y) == top);
+    OUGHT(papers(29) == foot);
+    SAME(before(29, "/work"), said);
+
+    desk.slow->thaw();
+    settled(desk, scene);
+
+    OUGHT(going->stage() == Stage::done);
+}
