@@ -1,6 +1,7 @@
 #include "itemforms.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -8,8 +9,11 @@
 #include "tal/text.hpp"
 
 #include "said.hpp"
+#include "view.hpp"
 
 namespace twa {
+
+using namespace std::chrono_literals;
 
 // As the picture held fits in a thumbnail of 16 cells by 11, or in the room if smaller; nothing
 // before one is held.
@@ -24,11 +28,46 @@ tal::Size PosterPicture::measure(tal::Limits room) const {
 // The picture in the head of a card (a poster, a cover), in the class "head-picture": a poster with
 // an empty line above it and one below, apart from the strip of the pane and from what goes under
 // the head. While it holds no picture, nothing; but for an item that has a picture of its own (a
-// film, an album, a track: `vacant`), an empty frame of its shape with "no cover" in it (`framed`).
+// film, an album, a track: `vacant`), a frame of its shape (`framed`) that says what is the matter:
+// the picture is on its way (`loading`), it is not there, or it could not be read (`failed`).
 HeadPicture::HeadPicture() { add_class("head-picture"); }
 
-// Whether it shows the empty frame: it holds no picture and its item wants one.
+// Whether it shows the frame: it holds no picture and its item wants one.
 bool HeadPicture::framed() const { return !held() && *vacant != Cover::none; }
+
+// Whether the picture is on its way (`on`), as its owner knows: while it is, the frame stays empty
+// for 300 ms, so that a quick disk does not flash, then a spinner turns in it, a frame every tenth
+// of a second (`spun`). The room of the frame is kept all along, so nothing moves. Out of a
+// document the wait starts once the picture is laid out in one.
+void HeadPicture::loading(bool on) {
+    if (on == loading_) return;
+
+    loading_ = on;
+    spin_ = 0;
+    spinner_ = tal::Timer{};
+
+    waited();
+    repaint();
+}
+
+// The wait for the spinner, while loading in a document and not yet waiting nor turning.
+void HeadPicture::waited() {
+    if (!loading_ || spin_ > 0 || spinner_.waiting()) return;
+
+    if (tal::Document* in = document()) {
+        spinner_ = in->after(300ms, [this](tal::Timer& again) {
+            spun();
+            again.again(100ms);
+        });
+    }
+}
+
+// The next frame of the spinner, painted only while the frame is shown.
+void HeadPicture::spun() {
+    ++spin_;
+
+    if (framed()) repaint();
+}
 
 // As big as the picture held and the two empty lines, at most `tallest` rows high; the frame as big
 // as a poster (narrower when lower), or as high as a square cover (`square_high`), or as the room
@@ -52,11 +91,17 @@ tal::Size HeadPicture::measure(tal::Limits room) const {
     return made;
 }
 
-// The picture fitted to the room between the two empty lines; it is painted in the middle.
-void HeadPicture::arrange(tal::Area inside) { PosterPicture::arrange(tal::Area{inside.at, tal::Size{inside.size.wide, std::max(inside.size.high - 2, 0)}}); }
+// The picture fitted to the room between the two empty lines; it is painted in the middle. A
+// picture loading since before it was in a document starts its wait now.
+void HeadPicture::arrange(tal::Area inside) {
+    PosterPicture::arrange(tal::Area{inside.at, tal::Size{inside.size.wide, std::max(inside.size.high - 2, 0)}});
+    waited();
+}
 
-// The picture held; else the empty frame (the part "frame") with "no cover" in its middle (the part
-// "empty"), its words a line each when they do not fit across.
+// The picture held; else the frame (the part "frame") with what is the matter in its middle, its
+// words a line each when they do not fit across: while loading, nothing in its first 300 ms, not
+// even the frame, then the spinner (the part "spin") over "loading…"; "unreadable cover" (the part
+// "warn") for a picture that failed; else "no cover" (the part "empty").
 void HeadPicture::paint(tal::Canvas& onto) const {
     if (!framed()) {
         PosterPicture::paint(onto);
@@ -68,8 +113,9 @@ void HeadPicture::paint(tal::Canvas& onto) const {
 
     if (size.wide < 2 || size.high < 2) return;
 
+    if (loading_ && spin_ == 0) return;
+
     const tal::Look frame = look("frame");
-    const tal::Look empty = look("empty");
     std::string across;
 
     for (int x = 1; x + 1 < size.wide; ++x) across += glyph("line.thin.across");
@@ -82,8 +128,12 @@ void HeadPicture::paint(tal::Canvas& onto) const {
         (void)onto.put({size.wide - 1, y}, glyph("line.thin.upright"), frame);
     }
 
-    const std::string said = said::item::no_cover();
+    const std::string said = loading_ ? said::item::loading_cover() : failed() ? said::item::unreadable_cover() : said::item::no_cover();
+    const tal::Look spin = look("spin");
+    const tal::Look written = look(!loading_ && failed() ? "warn" : "empty");
     std::vector<std::string> lines;
+
+    if (loading_) lines.emplace_back(spinner_frame(spin_ - 1));
 
     if (tal::text::width(said) <= size.wide - 2) {
         lines.push_back(said);
@@ -104,7 +154,9 @@ void HeadPicture::paint(tal::Canvas& onto) const {
     for (std::size_t at = 0; at < lines.size(); ++at) {
         const int wide = tal::text::width(lines[at]);
 
-        (void)onto.put({std::max((size.wide - wide) / 2, 1), top + static_cast<int>(at)}, lines[at], empty);
+        const tal::Look& in = loading_ && at == 0 ? spin : written;
+
+        (void)onto.put({std::max((size.wide - wide) / 2, 1), top + static_cast<int>(at)}, lines[at], in);
     }
 }
 

@@ -335,6 +335,8 @@
       {"select": "intake button.chosen", "style": {"ink": "blue", "paper": "cyan", "bold": true}},
       {"select": "head-picture::frame", "style": {"ink": "brightcyan"}},
       {"select": "head-picture::empty", "style": {"ink": "brightcyan"}},
+      {"select": "head-picture::spin", "style": {"ink": "yellow", "bold": true}},
+      {"select": "head-picture::warn", "style": {"ink": "brightred"}},
       {"select": "properties-view table::changed", "style": {"ink": "yellow", "paper": "black"}},
       {"select": "properties-view table::saving", "style": {"ink": "yellow", "paper": "cyan"}},
       {"select": "properties-view table::saved", "style": {"ink": "brightgreen", "paper": "black"}},

@@ -89,11 +89,14 @@ void scripted(Desk& desk) {
     };
 }
 
-// A screen over the disk of `desk`, home at /Muzyka/Chopin, in two columns, shown on `scene`.
+// A screen over the disk of `desk` (its slow one, when `slow`), home at /Muzyka/Chopin, in two
+// columns, shown on `scene`.
 struct Shown {
-    Shown(Desk& desk, Scene& scene) : document(scene.time()), desk_(desk), scene_(scene) {
+    Shown(Desk& desk, Scene& scene, bool slow = false) : document(scene.time()), desk_(desk), scene_(scene) {
+        const tal::Port<tal::fs::Files> files = slow ? tal::Port<tal::fs::Files>{desk.slow} : tal::Port<tal::fs::Files>{desk.memory};
+
         layers = &document.children().add<tal::Layers>();
-        screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
+        screen = std::make_shared<twa::Screen>(files, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
                                                tal::Port<tal::Desktop>{desk.desktop}, Path{"/Muzyka/Chopin"}, std::nullopt, twa::trial::settings_of(desk));
         (void)layers->open(screen);
         scene.show(document);
@@ -571,4 +574,49 @@ TRIAL("Album: the head with the cover at the left, as the properties of a film")
 
     OUGHT(view.title().text->empty() && view.chips().texts().empty() && view.lines().empty());
     SAME(*view.standing().text, twa::said::album::none());
+}
+
+// W8s: while the album is read off a slow disk, its cover's frame stays empty, then turns a spinner
+// over "loading…"; a cover.jpg that is no picture then says "unreadable cover".
+TRIAL("Album: the cover loads in its frame, then says it cannot be read") {
+    Desk desk;
+    Scene scene{{.screen = {180, 44}}};
+
+    stocked(desk);
+    desk.file("/Muzyka/Chopin/Nokturny (1996)/cover.jpg", "torn");
+
+    Shown shown{desk, scene, true};
+
+    desk.slow->held_files = {Path{"/Muzyka/Chopin/Nokturny (1996)/cover.jpg"}.text()};
+    shown.folder().point("Nokturny (1996)");
+    shown.settled();
+    scene.press(Key{U'i', Mods{.alt = true}});
+    shown.settled();
+
+    AlbumCard* card = shown.album();
+
+    OUGHT(card != nullptr);
+
+    if (card == nullptr) return;
+
+    const twa::AlbumView& view = shown.view();
+
+    OUGHT(card->stage() == AlbumCard::Stage::reading && desk.slow->waiting() > 0);
+    OUGHT(view.picture().loading() && view.picture().framed());
+    OUGHT(!scene.where(twa::said::item::loading_cover()).has_value() && !scene.where(twa::said::item::no_cover()).has_value());
+
+    scene.wait(300ms);
+
+    OUGHT(scene.where(twa::said::item::loading_cover()).has_value());
+
+    desk.slow->held_files.clear();
+    desk.slow->release();
+    UNTIL(desk.loop, card->stage() == AlbumCard::Stage::ready);
+    shown.settled();
+
+    const std::string unreadable = twa::said::item::unreadable_cover();
+
+    OUGHT(!view.picture().loading() && view.picture().failed());
+    OUGHT(!scene.where(twa::said::item::loading_cover()).has_value() && !scene.where(twa::said::item::no_cover()).has_value());
+    OUGHT(scene.where(unreadable.substr(0, unreadable.find(' '))).has_value());
 }

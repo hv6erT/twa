@@ -15,7 +15,7 @@
 
 namespace twa::trial {
 
-// Lets every list held so far go on, and stops holding the next ones.
+// Lets every list and read held so far go on, and stops holding the next lists.
 void Slow::release() {
     held_ = false;
 
@@ -121,9 +121,22 @@ tal::fs::Listing Slow::listing(const tal::Path& folder, std::size_t most) {
     return tal::fs::Listing{std::make_shared<Parted>(*this, folder)};
 }
 
-// The bytes `part` of `file` of the disk in memory, after `late`.
+// The bytes `part` of `file` of the disk in memory, after `late`; once released when the file is
+// one of `held_files`.
 tal::Task<tal::Bytes> Slow::read(const tal::Path& file, tal::fs::Range part) {
     const tal::Path wanted = file;
+
+    if (held_files.contains(wanted.text())) {
+        tal::Pending<void> gate;
+
+        gates_.push_back(gate);
+        ++waiting_;
+
+        tal::Task<void> waited = gate.task();
+
+        co_await std::move(waited);
+        --waiting_;
+    }
 
     if (late.count() > 0) co_await tal::after(late);
 

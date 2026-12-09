@@ -90,6 +90,8 @@ public:
 
     std::set<std::string> held_folders;
 
+    std::set<std::string> held_files;
+
     bool admits = true;
 
     bool windowless = false;

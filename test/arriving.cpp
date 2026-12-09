@@ -517,6 +517,55 @@ TRIAL("Arriving: films pasted into a library, weighed in a window, carried in an
     OUGHT(!on_disk(desk, "/Filmy/Solaris (1972)"));
 }
 
+// W8s: the poster of an item read off a slow disk in the window: its frame empty at first, then a
+// spinner over "loading…"; a poster that is no picture then says "unreadable cover", and an item
+// whose poster was read before shows it at once.
+TRIAL("Arriving: a poster loads in its frame in the window, then says it cannot be read") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    furnished(desk);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
+
+    shown.pasted({"Diuna.2021.2160p.WEB-DL.mkv", "Diuna.2021.2160p.WEB-DL.pl.srt", "Solaris.1972.DVD", "Heat [1080p].mkv"}, true);
+
+    twa::IntakeForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    desk.slow->held_files = {Path{"/Oczekujące/Solaris.1972.DVD/poster.jpg"}.text()};
+    window->point(shown.index("Solaris.1972.DVD"));
+    shown.settled();
+
+    const std::string unreadable = twa::said::item::unreadable_cover();
+    const auto broken = [&] { return scene.where(unreadable.substr(0, unreadable.find(' '))).has_value(); };
+
+    OUGHT(desk.slow->waiting() > 0);
+    OUGHT(window->picture().loading() && window->picture().framed());
+    OUGHT(!scene.where(twa::said::item::loading_cover()).has_value() && !scene.where(twa::said::item::no_cover()).has_value());
+
+    scene.wait(300ms);
+
+    OUGHT(scene.where(twa::said::item::loading_cover()).has_value());
+
+    desk.slow->held_files.clear();
+    desk.slow->release();
+    shown.settled();
+
+    OUGHT(!window->picture().loading() && window->picture().failed());
+    OUGHT(!scene.where(twa::said::item::loading_cover()).has_value() && broken());
+
+    window->point(shown.index("Heat [1080p].mkv"));
+    shown.settled();
+    window->point(shown.index("Solaris.1972.DVD"));
+    shown.settled();
+
+    OUGHT(!window->picture().loading() && broken());
+}
+
 // W8c. Copied in: Enter on the film without a year opens the search of the sources over the window
 // (W8f), and "Type it…" (Alt+R) there asks its title; a title without
 // a year is refused there, the window staying, and one with a year names the film, chosen, and it

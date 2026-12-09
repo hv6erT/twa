@@ -983,6 +983,7 @@ void PropertiesCard::held(std::vector<tal::fs::Entry> entries) {
     beside_.assign(entries_.size(), {});
     album_whole_ = false;
     brainz_.resize(entries_.size());
+    poster_loading_ = entries_.size() == 1;
     ++generation_;
 
     if (!same) sieving_.differing = comparing();
@@ -1033,24 +1034,42 @@ tal::Task<void> PropertiesCard::read(std::uint64_t generation) {
     told(asked);
 }
 
-// The item of `entry` read in the background with its poster's picture (`item_read`), as long as
-// nothing else is shown meanwhile (`generation`); for a series, then its episodes as the sources
-// give them. The sheet follows each.
+// The item of `entry` read in the background (`item_of`), then its poster's picture
+// (`poster_read`), as long as nothing else is shown meanwhile (`generation`); the poster is loading
+// till then (`poster_loading`). For a series, then its episodes as the sources give them. The sheet
+// follows each.
 tal::Task<void> PropertiesCard::itemized(tal::fs::Entry entry, std::uint64_t generation) {
-    tal::Task<Itemized> reading = item_read(files_, std::move(entry));
-    Itemized found = co_await std::move(reading);
+    tal::Task<std::optional<Item>> finding = item_of(files_, std::move(entry), this_year(tal::Port<tal::Clock>{}));
+    std::optional<Item> found = co_await std::move(finding);
 
     if (generation != generation_) co_return;
 
-    item_ = std::move(found.item);
+    item_ = std::move(found);
     telecasts_.clear();
+    poster_loading_ = item_ && item_->poster_there;
 
-    if (found.poster != poster_picture_) {
-        poster_picture_ = std::move(found.poster);
+    if (!poster_loading_ && !poster_picture_.empty()) {
+        poster_picture_.clear();
         ++pictured_;
     }
 
     sheeted();
+
+    if (poster_loading_) {
+        tal::Task<tal::Bytes> drawing = poster_read(files_, *item_);
+        tal::Bytes poster = co_await std::move(drawing);
+
+        if (generation != generation_) co_return;
+
+        poster_loading_ = false;
+
+        if (poster != poster_picture_) {
+            poster_picture_ = std::move(poster);
+            ++pictured_;
+        }
+
+        sheeted();
+    }
 
     const std::shared_ptr<Inquiry> asking = inquiry();
 
@@ -2044,6 +2063,7 @@ void PropertiesView::reshown() {
     reshowing_ = false;
     barred();
     poster_->vacant = cover_of(card);
+    poster_->loading(card.poster_loading());
 
     if (card.pictured() == pictured_) return;
 

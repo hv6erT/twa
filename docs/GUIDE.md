@@ -248,7 +248,9 @@ folder of their own (Subs/) go beside the film under its name with their languag
 N" (Ctrl+Enter) closes the window, the queue does the rest and the foot of the screen says how it
 went; Ctrl+Z takes the carrying in back with the files added (they go to the library's trash). Esc
 changes nothing. A film, an album and a track without a picture have an empty frame, "no cover", in
-the head of their card.
+the head of their card. While the cover is still loading (a slow disk, the network), the frame stays
+empty for a moment, then a spinner turns in it over "loading…"; a cover file that cannot be read
+says "unreadable cover".
 
 An album coming into a library of music is shown to the sources as a film is: MusicBrainz is asked
 for its title and artist (without a title, for the titles of its tracks), for the releases the

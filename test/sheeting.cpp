@@ -23,6 +23,7 @@
 #include "desk.hpp"
 #include "folder.hpp"
 #include "info.hpp"
+#include "itemforms.hpp"
 #include "journal.hpp"
 #include "languagenames.hpp"
 #include "library.hpp"
@@ -34,6 +35,7 @@
 #include "screen.hpp"
 #include "sheet.hpp"
 #include "sieve.hpp"
+#include "view.hpp"
 #include "workspace.hpp"
 
 // W3b: the card of media properties. Its sheet is made from descriptions put together here, as
@@ -736,6 +738,86 @@ TRIAL("Properties: the chips of the head, whole on their lines") {
     OUGHT(lit == (std::vector<bool>{false, true, false}));
 }
 
+// The frame of a head's picture says what is the matter (W8s): while the picture loads, nothing
+// for 300 ms, its room kept, then a spinner over "loading…", turning a frame every tenth of a
+// second; "no cover" once nothing came, "unreadable cover" for bytes that are no picture; the
+// picture itself once one is held. The frame keeps its size throughout.
+TRIAL("Properties: the head's picture says whether it loads, is missing or cannot be read") {
+    Scene scene{{.screen = {20, 15}}};
+    tal::Document document{scene.time()};
+    twa::HeadPicture& picture = document.children().add<twa::HeadPicture>();
+    const auto seen = [&scene](const std::string& said) { return scene.where(said).has_value(); };
+    const auto seen_all = [&seen](const std::string& said) {
+        bool all = true;
+
+        for (std::size_t from = 0; from < said.size();) {
+            const std::size_t space = std::min(said.find(' ', from), said.size());
+
+            all = all && seen(said.substr(from, space - from));
+            from = space + 1;
+        }
+
+        return all;
+    };
+
+    picture.vacant = twa::Cover::poster;
+    scene.show(document);
+    scene.wait(0ms);
+
+    const tal::Size framed = picture.measured(tal::Limits{{0, 0}, {20, 15}});
+
+    OUGHT(seen(twa::said::item::no_cover()));
+
+    picture.loading(true);
+    scene.wait(0ms);
+
+    OUGHT(picture.loading());
+    OUGHT(!picture.spinning());
+    OUGHT(!seen(twa::said::item::no_cover()) && !seen(twa::said::item::loading_cover()));
+    OUGHT(!seen("┌"));
+    OUGHT(picture.measured(tal::Limits{{0, 0}, {20, 15}}) == framed);
+
+    scene.wait(299ms);
+
+    OUGHT(!picture.spinning());
+
+    scene.wait(1ms);
+
+    OUGHT(picture.spinning());
+    OUGHT(seen("┌"));
+    OUGHT(seen(twa::said::item::loading_cover()));
+    OUGHT(seen(std::string{twa::spinner_frame(0)}));
+    OUGHT(picture.measured(tal::Limits{{0, 0}, {20, 15}}) == framed);
+
+    scene.wait(100ms);
+
+    OUGHT(seen(std::string{twa::spinner_frame(1)}) && !seen(std::string{twa::spinner_frame(0)}));
+
+    picture.loading(false);
+    scene.wait(0ms);
+
+    OUGHT(!picture.spinning());
+    OUGHT(seen(twa::said::item::no_cover()) && !seen(twa::said::item::loading_cover()));
+
+    picture.hold(tal::bytes("not a picture"));
+    scene.wait(0ms);
+
+    OUGHT(picture.failed());
+    OUGHT(seen_all(twa::said::item::unreadable_cover()) && !seen(twa::said::item::no_cover()));
+    OUGHT(picture.measured(tal::Limits{{0, 0}, {20, 15}}) == framed);
+
+    picture.hold(tal::media::Pixels{{2, 2}, {tal::media::Still{tal::Bytes(16, std::byte{200}), 0ms}}});
+    scene.wait(0ms);
+
+    OUGHT(!picture.framed());
+    OUGHT(!seen("┌") && !seen_all(twa::said::item::unreadable_cover()));
+
+    picture.loading(true);
+    scene.wait(400ms);
+
+    OUGHT(!seen("┌") && !seen(twa::said::item::loading_cover()));
+}
+
 // The card over a film of a library, a folder with its description and poster: the poster in
 // the head, the title of the description, its state with a ✓ (in the part "ok") before what it
 // holds, and the section of the description.
@@ -781,6 +863,56 @@ TRIAL("Properties: the card of an item of a library") {
         SAME(standing.substr(one.from, one.upto - one.from), std::string{"✓"});
         SAME(one.part, std::string{"ok"});
     }
+}
+
+// The poster of an item read off a slow disk (W8s): while it is read, the head keeps the poster's
+// room empty, then turns a spinner over "loading…"; bytes that are no picture then say "unreadable
+// cover".
+TRIAL("Properties: the poster of an item loads in its frame, then says it cannot be read") {
+    Desk desk;
+    Scene scene{{.screen = {140, 40}}};
+
+    desk.folder("/Filmy/Blade Runner (1982)");
+    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).mkv", twa::trial::film_mkv());
+    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo", "<movie><title>Łowca androidów</title><year>1982</year></movie>");
+    desk.file("/Filmy/Blade Runner (1982)/poster.jpg", "poster");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+
+    tal::Document document{scene.time()};
+    tal::Layers* layers = &document.children().add<tal::Layers>();
+    auto screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{desk.slow}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
+                                                tal::Port<tal::Desktop>{desk.desktop}, Path{"/Filmy"});
+
+    (void)layers->open(screen);
+    scene.show(document);
+    screen->begun();
+    Shown::settled(desk, scene);
+    desk.slow->held_files = {Path{"/Filmy/Blade Runner (1982)/poster.jpg"}.text()};
+    dynamic_cast<twa::FolderCard&>(*screen->workspace().panes()[0]->card()).point("Blade Runner (1982)");
+    screen->commands().find("properties")->run();
+    Shown::settled(desk, scene);
+
+    auto& card = dynamic_cast<twa::PropertiesCard&>(*screen->workspace().panes()[1]->card());
+
+    OUGHT(desk.slow->waiting() > 0);
+    OUGHT(card.poster_loading());
+    OUGHT(!scene.where(said::item::no_cover()).has_value() && !scene.where(said::item::loading_cover()).has_value());
+
+    scene.wait(300ms);
+
+    OUGHT(scene.where(said::item::loading_cover()).has_value());
+
+    desk.slow->held_files.clear();
+    desk.slow->release();
+    Shown::settled(desk, scene);
+    Shown::settled(desk, scene);
+
+    OUGHT(!card.poster_loading());
+    OUGHT(!card.poster_picture().empty());
+    OUGHT(!scene.where(said::item::loading_cover()).has_value() && !scene.where(said::item::no_cover()).has_value());
+    const std::string unreadable = said::item::unreadable_cover();
+
+    OUGHT(scene.where(unreadable.substr(0, unreadable.find(' '))).has_value());
 }
 
 // The film of ffmpeg changed in its rows: the language of a sound chosen from its list (narrowed by

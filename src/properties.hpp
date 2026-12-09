@@ -168,6 +168,8 @@ public:
 
     [[nodiscard]] std::uint64_t pictured() const { return pictured_; }
 
+    [[nodiscard]] bool poster_loading() const { return poster_loading_; }
+
     [[nodiscard]] std::vector<std::string> lines() const;
 
     void back();
@@ -341,6 +343,7 @@ private:
     bool waiting_ = false;
     tal::Bytes poster_picture_;
     std::uint64_t pictured_ = 0;
+    bool poster_loading_ = false;
     std::uint64_t generation_ = 0;
     std::vector<std::optional<Checked>> checked_;
     std::vector<std::vector<Beside>> beside_;

@@ -245,7 +245,9 @@ pliku, ważone jak przy rozpoznawaniu), nie nazywa pozycji: jego numery się nie
 jest zaznaczona, a opis ze źródła zajmuje jego miejsce. Napisy z podfolderu (Subs/) trafiają obok
 filmu pod jego nazwą z językiem. „Wrzuć N” (Ctrl+Enter) zamyka okno, resztę robi kolejka, a pasek na dole mówi, jak
 poszło; Ctrl+Z cofa wrzucenie razem z dopisanymi plikami (trafiają do kosza biblioteki). Esc niczego
-nie zmienia. Film, album i utwór bez obrazka mają w głowie karty pustą ramkę „brak okładki”.
+nie zmienia. Film, album i utwór bez obrazka mają w głowie karty pustą ramkę „brak okładki”. Gdy
+okładka dopiero się wczytuje (wolny dysk, sieć), ramka chwilę stoi pusta, potem kręci się w niej
+wskaźnik z napisem „wczytuję…”; plik okładki, którego nie da się odczytać, daje „nieczytelna okładka”.
 
 Album wrzucany do biblioteki muzyki twa pokazuje źródłom jak film: MusicBrainz pytamy o tytuł i
 wykonawcę (a bez tytułu o tytuły utworów), o wydania wskazane numerami MusicBrainz w tagach, o

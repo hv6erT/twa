@@ -1534,7 +1534,9 @@
     "year_wrong": "A year is four digits, from 1888 to now.",
     "runtime_wrong": "A length is a number of minutes.",
     "fill_none": "The sources know no details of this item.",
-    "no_cover": "no cover"
+    "no_cover": "no cover",
+    "loading_cover": "loading…",
+    "unreadable_cover": "unreadable cover"
   },
   "sources": {
     "heading": "Sources",

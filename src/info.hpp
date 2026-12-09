@@ -65,11 +65,6 @@ struct Journaled : tal::Event {
 
 [[nodiscard]] bool item_placed(const Item& item, const Recognition* known);
 
-struct Itemized {
-    std::optional<Item> item;
-    tal::Bytes poster;
-};
-
-[[nodiscard]] tal::Task<Itemized> item_read(tal::Port<tal::fs::Files> files, tal::fs::Entry entry);
+[[nodiscard]] tal::Task<tal::Bytes> poster_read(tal::Port<tal::fs::Files> files, Item item);
 
 }

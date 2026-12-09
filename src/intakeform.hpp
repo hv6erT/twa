@@ -4,6 +4,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -96,6 +97,7 @@ private:
     std::vector<std::string> detail_;
     std::string picture_key_;
     std::map<std::string, tal::Bytes> pictures_;
+    std::set<std::string> fetching_;
     tal::Label* from_ = nullptr;
     tal::Label* busy_ = nullptr;
     tal::Table* list_ = nullptr;

@@ -794,6 +794,7 @@ void IntakeForm::detailed() {
         chips_->set({});
         standing_->text = std::string{};
         picture_->clear();
+        picture_->loading(false);
         picture_->vacant = Cover::none;
         picture_key_.clear();
 
@@ -1166,12 +1167,15 @@ void IntakeForm::pictured(const Intake::Item& one) {
 
     if (!key.empty() && held == pictures_.end()) {
         pictures_.emplace(key, tal::Bytes{});
+        fetching_.insert(key);
         fetches_.run(picture_fetched(key, disk));
     }
+
+    picture_->loading(fetching_.contains(key));
 }
 
 // The picture `key` (a file of the disk, when `disk`, else an address on the web) fetched and
-// kept; shown when it is still the one wanted. One that fails stays blank.
+// kept; shown when it is still the one wanted, which loads till then. One that fails stays blank.
 tal::Task<void> IntakeForm::picture_fetched(std::string key, bool disk) {
     tal::Bytes picture;
 
@@ -1179,12 +1183,17 @@ tal::Task<void> IntakeForm::picture_fetched(std::string key, bool disk) {
         if (disk) picture = co_await intake_->files()->read(tal::Path{key});
         else picture = co_await picture_from(tal::Port<Web>{}, key);
     } catch (const tal::Trouble&) {
-        co_return;
+        picture.clear();
     }
 
+    fetching_.erase(key);
     pictures_[key] = picture;
 
-    if (key == picture_key_) picture_->hold(std::move(picture));
+    if (key != picture_key_) co_return;
+
+    picture_->loading(false);
+
+    if (!picture.empty()) picture_->hold(std::move(picture));
 }
 
 }

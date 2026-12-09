@@ -1575,7 +1575,9 @@
     "year_wrong": "Rok to cztery cyfry, od 1888 do dziś.",
     "runtime_wrong": "Czas to liczba minut.",
     "fill_none": "Źródła nie znają szczegółów tej pozycji.",
-    "no_cover": "brak okładki"
+    "no_cover": "brak okładki",
+    "loading_cover": "wczytuję…",
+    "unreadable_cover": "nieczytelna okładka"
   },
   "sources": {
     "heading": "Źródła",

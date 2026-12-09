@@ -313,24 +313,21 @@ std::vector<Identity> item_identities(const Item& item, const Recognition* known
     return made;
 }
 
-// The item of `entry` (`item_of`), with the picture of its poster when it has one that weighs no
-// more than `poster_bytes`; a poster that cannot be read is none.
-tal::Task<Itemized> item_read(tal::Port<tal::fs::Files> files, tal::fs::Entry entry) {
-    Itemized made;
-    tal::Task<std::optional<Item>> finding = item_of(files, std::move(entry), this_year(tal::Port<tal::Clock>{}));
+// The picture of the poster of `item`, when it has one that weighs no more than `poster_bytes`; a
+// poster that cannot be read is none.
+tal::Task<tal::Bytes> poster_read(tal::Port<tal::fs::Files> files, Item item) {
+    tal::Bytes made;
 
-    made.item = co_await std::move(finding);
-
-    if (!made.item || !made.item->poster_there) co_return made;
+    if (!item.poster_there) co_return made;
 
     try {
-        tal::Task<tal::Bytes> drawing = files->read(made.item->poster);
+        tal::Task<tal::Bytes> drawing = files->read(item.poster);
 
-        made.poster = co_await std::move(drawing);
+        made = co_await std::move(drawing);
     } catch (const tal::Trouble&) {
     }
 
-    if (made.poster.size() > poster_bytes) made.poster.clear();
+    if (made.size() > poster_bytes) made.clear();
 
     co_return made;
 }

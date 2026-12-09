@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstddef>
+
+#include "tal/document.hpp"
 #include "tal/geometry.hpp"
 #include "tal/image.hpp"
 #include "tal/node.hpp"
@@ -26,6 +29,12 @@ public:
 
     [[nodiscard]] bool framed() const;
 
+    void loading(bool on);
+
+    [[nodiscard]] bool loading() const { return loading_; }
+
+    [[nodiscard]] bool spinning() const { return spin_ > 0; }
+
     static constexpr int square_high = 8;
 
 protected:
@@ -34,6 +43,15 @@ protected:
     void arrange(tal::Area inside) override;
 
     void paint(tal::Canvas& onto) const override;
+
+private:
+    void waited();
+
+    void spun();
+
+    bool loading_ = false;
+    std::size_t spin_ = 0;
+    tal::Timer spinner_;
 };
 
 }

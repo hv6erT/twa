@@ -334,6 +334,8 @@
       {"select": "intake button.chosen", "style": {"ink": "#ffffff", "paper": "#1f6f9a", "bold": true}},
       {"select": "head-picture::frame", "style": {"ink": "#c9c4b8"}},
       {"select": "head-picture::empty", "style": {"ink": "#7c7f86"}},
+      {"select": "head-picture::spin", "style": {"ink": "#1f6f9a", "bold": true}},
+      {"select": "head-picture::warn", "style": {"ink": "#a8481a"}},
       {"select": "properties-view table::changed", "style": {"ink": "#1f6f9a", "paper": "#dbe9f5"}},
       {"select": "properties-view table::saving", "style": {"ink": "#1f6f9a", "paper": "#d7e7f1"}},
       {"select": "properties-view table::saved", "style": {"ink": "#2e7d4f", "paper": "#dcefe1"}},
