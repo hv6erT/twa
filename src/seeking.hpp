@@ -11,6 +11,7 @@
 #include "tal/event.hpp"
 #include "tal/task.hpp"
 
+#include "albums.hpp"
 #include "inquiry.hpp"
 #include "library.hpp"
 #include "links.hpp"
@@ -146,6 +147,70 @@ private:
     tal::Scope searches_;
     tal::Scope details_pauses_;
     tal::Scope details_asks_;
+};
+
+class AlbumSeeking {
+public:
+    AlbumSeeking(AlbumClues clues, std::shared_ptr<Inquiry> inquiry, std::optional<std::vector<AlbumRelease>> found);
+
+    AlbumSeeking(const AlbumSeeking&) = delete;
+    AlbumSeeking& operator=(const AlbumSeeking&) = delete;
+
+    [[nodiscard]] const std::string& artist() const { return artist_; }
+
+    [[nodiscard]] const std::string& album() const { return album_; }
+
+    [[nodiscard]] bool searching() const { return searching_; }
+
+    [[nodiscard]] std::size_t searches() const { return searches_made_; }
+
+    [[nodiscard]] bool answered() const { return answered_; }
+
+    [[nodiscard]] const std::vector<AlbumRelease>& found() const { return found_; }
+
+    [[nodiscard]] const AlbumJudged& judged() const { return judged_; }
+
+    [[nodiscard]] const std::vector<std::size_t>& order() const { return order_; }
+
+    [[nodiscard]] const std::string& linked() const { return linked_; }
+
+    [[nodiscard]] AlbumClues clues() const;
+
+    void typed(std::string artist, std::string album);
+
+    void search();
+
+    void search_for(std::string typed);
+
+    template <typename E>
+    [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
+        return bell_.on<E>(std::move(what));
+    }
+
+private:
+    [[nodiscard]] tal::Task<void> paused();
+
+    [[nodiscard]] tal::Task<void> sought();
+
+    void held(std::vector<AlbumRelease> releases);
+
+    void rang(SeekingChanged::Part part);
+
+    AlbumClues clues_;
+    std::shared_ptr<Inquiry> inquiry_;
+    std::string artist_;
+    std::string album_;
+    std::vector<AlbumRelease> found_;
+    AlbumJudged judged_;
+    std::vector<std::size_t> order_;
+    std::string linked_;
+    bool searching_ = false;
+    bool wanted_ = false;
+    bool answered_ = false;
+    std::size_t searches_made_ = 0;
+    tal::Bell bell_;
+    tal::Scope pauses_;
+    tal::Scope searches_;
 };
 
 }

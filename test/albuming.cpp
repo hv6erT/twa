@@ -36,7 +36,7 @@
 #include "sheet.hpp"
 #include "sieve.hpp"
 #include "workspace.hpp"
-#include "searching.hpp"
+#include "seeking.hpp"
 
 // The card of an album of a library of music: how it lies, its releases from MusicBrainz weighed
 // and chosen by a digit, its tracks now and after the tags, a title changed in its row, the tags

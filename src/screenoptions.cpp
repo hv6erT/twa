@@ -174,8 +174,6 @@ void Screen::showed() {
     const std::vector<std::shared_ptr<Source>> sources = consulted(false);
     const std::vector<std::shared_ptr<Source>> music = consulted(true);
 
-    library_->consult(music);
-
     for (Card* one : workspace_->cards())
         if (auto* folder = dynamic_cast<FolderCard*>(one)) {
             folder->listing(how);

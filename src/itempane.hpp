@@ -30,6 +30,10 @@ class EpisodesSection;
 class SeekSection;
 class ResultsSection;
 class DetailSection;
+class AlbumSeeking;
+class AlbumSeekSection;
+class ReleasesSection;
+class TracksSection;
 
 [[nodiscard]] std::string titled_of(const Named& name);
 
@@ -134,6 +138,13 @@ struct WorkChosen : tal::Event {
     bool next;
 };
 
+struct ReleaseChosen : tal::Event {
+    ReleaseChosen(AlbumRelease chosen, bool onward) : release(std::move(chosen)), next(onward) {}
+
+    AlbumRelease release;
+    bool next;
+};
+
 class ItemPane : public tal::Row {
 public:
     using Settles = std::vector<std::pair<Settling, std::shared_ptr<tal::Action>>>;
@@ -173,6 +184,14 @@ public:
 
     [[nodiscard]] const EpisodesSection& episodes() const { return *episodes_; }
 
+    [[nodiscard]] AlbumSeeking* album() const { return album_; }
+
+    [[nodiscard]] const AlbumSeekSection& album_seek() const { return *album_seek_; }
+
+    [[nodiscard]] const ReleasesSection& releases() const { return *releases_; }
+
+    [[nodiscard]] const TracksSection& tracks() const { return *tracks_; }
+
     [[nodiscard]] Part focused() const;
 
     [[nodiscard]] bool scrolls() const { return view_->extent() > view_->window(); }
@@ -189,8 +208,11 @@ public:
 
     void paired(Recognized series);
 
+    bool pick(std::size_t place);
+
+    void refused(std::string why);
+
 private:
-    void albums_listed(const Intake::Item& one, std::size_t item);
 
     void clashed(const Intake::Item& one, const std::vector<Settling>& offered);
 
@@ -208,6 +230,10 @@ private:
 
     void seekings(const Intake::Item* one);
 
+    void albums(const Intake::Item* one);
+
+    void released();
+
     void pairings();
 
     void filed();
@@ -216,11 +242,16 @@ private:
 
     [[nodiscard]] std::optional<Identity> chosen() const;
 
+    [[nodiscard]] std::optional<Identity> chosen_release() const;
+
     std::shared_ptr<Intake> intake_;
     std::map<std::string, std::unique_ptr<WorkSeeking>> seekings_;
     WorkSeeking* seeking_ = nullptr;
     std::vector<std::unique_ptr<EpisodesPairing>> pairings_;
     EpisodesPairing* pairing_ = nullptr;
+    std::map<std::string, std::unique_ptr<AlbumSeeking>> albums_;
+    AlbumSeeking* album_ = nullptr;
+    bool album_asking_ = false;
     std::optional<std::size_t> item_;
     bool picking_ = false;
     bool linked_ = false;
@@ -240,12 +271,15 @@ private:
     std::shared_ptr<ResultsSection> results_;
     std::shared_ptr<DetailSection> result_;
     std::shared_ptr<EpisodesSection> episodes_;
+    std::shared_ptr<AlbumSeekSection> album_seek_;
+    std::shared_ptr<ReleasesSection> releases_;
+    std::shared_ptr<TracksSection> tracks_;
     Settles settles_;
     tal::Hook seeking_heard_;
     tal::Hook pairing_heard_;
+    tal::Hook album_heard_;
     tal::Hook focusing_;
     tal::Hooks heard_;
-    tal::Hooks picks_;
     tal::Scope fetches_;
 };
 

@@ -36,7 +36,7 @@
 #include "said.hpp"
 #include "screen.hpp"
 #include "shelving.hpp"
-#include "searching.hpp"
+#include "seeking.hpp"
 #include "tidying.hpp"
 
 // Tidying a library: the steps that put films where the layout of the server wants them, carried

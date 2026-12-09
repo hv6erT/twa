@@ -28,7 +28,6 @@
 #include "said.hpp"
 #include "screen.hpp"
 #include "itempane.hpp"
-#include "searching.hpp"
 #include "seeking.hpp"
 #include "seeksections.hpp"
 #include "shelving.hpp"
@@ -134,19 +133,6 @@ struct Shown {
         scene.wait(0ms);
 
         return &window->pane();
-    }
-
-    // Enter on the item named `name` that its pane does not search: the window it opens on top, or
-    // none.
-    template <typename F>
-    F* opened(Desk& desk, Scene& scene, const std::string& name) {
-        window->point(at(name));
-        scene.wait(0ms);
-        scene.press(Key{tal::Code::enter});
-        QUIETED(desk.loop);
-        scene.wait(0ms);
-
-        return dynamic_cast<F*>(layers->top());
     }
 
     tal::Document document;
@@ -452,9 +438,11 @@ TRIAL("Searching: a series chosen takes the episode its file names") {
 }
 
 // In a library of music an album whose tracks disagree is to be decided, the release the sources
-// find close for it chosen and checked already. Enter on it opens the window that searches for an
-// album (its pane does not search), by the artist and the album of its tags, asked of MusicBrainz at once; the release chosen
-// names the album "Artist - Album (Year)" and its tracks, not marked as named by hand.
+// find close for it chosen and checked already. Its pane seeks it (W9d): the artist and the album of
+// its tags in the fields, the release in "Wydania" marked ✔, its tracks paired with the files
+// under it with what speaks for it. Enter on the item takes the focus to the album, Tab on to the
+// releases; Enter there names the album "Artist - Album (Year)" and its tracks, not by hand. A digit
+// on the list chooses a release too; Enter in a field searches again.
 TRIAL("Searching: an album of a library of music") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
@@ -466,8 +454,8 @@ TRIAL("Searching: an album of a library of music") {
     desk.web->script = {
         {"/ws/2/release/?", 200, R"({"releases": [{"id": "r-9"}]})"},
         {"/ws/2/release/r-9?", 200,
-         R"({"id": "r-9", "title": "Jeden", "date": "2003", "artist-credit": [{"name": "Band"}], "release-group": {"id": "g-9", "first-release-date": "2003"},
-             "media": [{"position": 1, "format": "CD", "tracks": [{"position": 1, "title": "a", "recording": {"id": "x-1"}}, {"position": 2, "title": "b", "recording": {"id": "x-2"}}]}]})"}};
+         R"({"id": "r-9", "title": "Jeden", "date": "2003", "country": "PL", "artist-credit": [{"name": "Band"}], "release-group": {"id": "g-9", "first-release-date": "2003"},
+             "media": [{"position": 1, "format": "CD", "tracks": [{"position": 1, "title": "a", "length": 192000, "recording": {"id": "x-1"}}, {"position": 2, "title": "b", "recording": {"id": "x-2"}}]}]})"}};
 
     Shown shown{desk, scene, Path{"/Muzyka"}};
 
@@ -479,20 +467,38 @@ TRIAL("Searching: an album of a library of music") {
     SAME(shown.item("Pół").known.standing, Standing::moving);
     OUGHT(shown.item("Pół").chosen);
 
-    auto* form = shown.opened<twa::AlbumSearchForm>(desk, scene, "Pół");
+    const twa::ItemPane* pane = shown.sought(desk, scene, "Pół");
+    twa::AlbumSeeking* seeking = pane->album();
 
-    OUGHT(form != nullptr);
+    OUGHT(seeking != nullptr);
+    OUGHT(pane->seeking() == nullptr);
 
-    if (form == nullptr) return;
+    if (seeking == nullptr) return;
 
-    UNTIL(desk.loop, !form->searching());
+    SAME(*pane->album_seek().artist().text, std::string{"Band"});
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&pane->album_seek().album()));
+    SAME(seeking->found().size(), std::size_t{1});
+    SAME(seeking->searches(), std::size_t{0});
+
+    const tal::Table& releases = pane->releases().results();
+
+    SAME(releases.model().rows(), std::size_t{1});
+    SAME(releases.model().entry(0, 1).text, std::string{"✔"});
+    SAME(releases.model().entry(0, 2).text, std::string{"Jeden · Band"});
+    SAME(releases.model().entry(0, 5).text, std::string{"CD · PL"});
+    SAME(pane->tracks().named(), "── " + twa::said::search::tracks("1") + " ");
+    SAME(pane->tracks().tracks().model().rows(), std::size_t{2});
+    SAME(pane->tracks().tracks().model().entry(0, 0).text, std::string{"✓"});
+    SAME(pane->tracks().tracks().model().entry(0, 1).text, std::string{"a.mp3"});
+    SAME(pane->tracks().tracks().model().entry(0, 4).text, std::string{"3:12"});
+    OUGHT(pane->tracks().evidence().starts_with(twa::said::search::evidence()));
+
+    scene.press(Key{tal::Code::tab});
     scene.wait(0ms);
 
-    SAME(*form->artist().text, std::string{"Band"});
-    SAME(form->found().size(), std::size_t{1});
-    SAME(shown.document.focused(), static_cast<tal::Node*>(&form->results()));
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&pane->releases().results()));
 
-    scene.press(tal::Key{tal::Code::enter});
+    scene.press(Key{tal::Code::enter});
     QUIETED(desk.loop);
     scene.wait(0ms);
 
@@ -500,6 +506,21 @@ TRIAL("Searching: an album of a library of music") {
     SAME(shown.item("Pół").known.standing, Standing::moving);
     OUGHT(shown.item("Pół").known.inside.front().second.starts_with("Band/Jeden (2003)/"));
     OUGHT(!shown.item("Pół").manual);
+    OUGHT(!shown.item("Pół").undecided);
+
+    shown.window->list().focus();
+    scene.press(Key{U'1'});
+    QUIETED(desk.loop);
+
+    OUGHT(shown.item("Pół").known.inside.front().second.starts_with("Band/Jeden (2003)/"));
+
+    (void)shown.sought(desk, scene, "Pół");
+    scene.press(Key{tal::Code::enter});
+    UNTIL(desk.loop, !seeking->searching());
+    scene.wait(0ms);
+
+    SAME(seeking->searches(), std::size_t{1});
+    SAME(releases.model().rows(), std::size_t{1});
 }
 
 // A search under way is not asked again while it goes: what is typed meanwhile is asked once it

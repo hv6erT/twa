@@ -30,7 +30,8 @@
 #include "pictures.hpp"
 #include "said.hpp"
 #include "screen.hpp"
-#include "searching.hpp"
+#include "seeking.hpp"
+#include "seeksections.hpp"
 
 // The review of a library (Alt+U): the window of what comes in over the whole library, only what
 // stands out of the rules in it, put right through the queue and taken back as one.
@@ -478,8 +479,8 @@ TRIAL("Reviewing: an album in its place, its cover too small, its descriptions m
 }
 
 // An album in its place the sources are not sure of: furnished with nothing, not chosen. Its
-// release chosen in the window of the search: one without tracks is refused there, the window
-// saying why and staying; another of its albums names it in its place, and since that release
+// release chosen among the releases in its pane: one without tracks is refused there, the line
+// under them saying why; another of its albums names it in its place, and since that release
 // gives it a cover and a description, it is chosen.
 TRIAL("Reviewing: an album in its place chosen in the search, checked for what it adds") {
     Desk desk;
@@ -520,27 +521,36 @@ TRIAL("Reviewing: an album in its place chosen in the search, checked for what i
     scene.press(Key{Code::enter});
     shown.settled();
 
-    auto* form = dynamic_cast<twa::AlbumSearchForm*>(shown.layers->top());
+    const twa::ItemPane& pane = window->pane();
+    const twa::AlbumSeeking* seeking = pane.album();
 
-    OUGHT(form != nullptr);
+    OUGHT(seeking != nullptr);
 
-    if (form == nullptr) return;
+    if (seeking == nullptr) return;
 
-    UNTIL(desk.loop, !form->searching());
-    scene.wait(0ms);
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&pane.album_seek().album()));
 
-    const auto chosen = [form](const std::string& id) {
-        for (std::size_t at = 0; at < form->order().size(); ++at)
-            if (form->found()[form->order()[at]].id == id) form->results().current = at;
+    scene.press(Key{Code::enter});
+    UNTIL(desk.loop, !seeking->searching());
+    shown.settled();
 
-        form->choose(false);
+    SAME(seeking->found().size(), std::size_t{3});
+
+    const auto chosen = [&](const std::string& id) {
+        tal::Table& releases = pane.releases().results();
+
+        for (std::size_t at = 0; at < seeking->order().size(); ++at)
+            if (seeking->found()[seeking->order()[at]].id == id) releases.current = at;
+
+        releases.focus();
+        scene.press(Key{Code::enter});
     };
 
     chosen("r-c");
     shown.settled();
 
-    OUGHT(shown.layers->top() == form);
-    SAME(*form->said().text, twa::said::intake::release_trackless());
+    OUGHT(shown.layers->top() == window);
+    SAME(*pane.releases().note().text, twa::said::intake::release_trackless());
 
     chosen("r-b");
     UNTIL(desk.loop, !shown.intake->recognizing());

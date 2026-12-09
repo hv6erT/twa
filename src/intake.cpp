@@ -18,7 +18,7 @@
 #include "nfo.hpp"
 #include "options.hpp"
 #include "said.hpp"
-#include "searching.hpp"
+#include "seeking.hpp"
 #include "tidying.hpp"
 #include "web.hpp"
 
@@ -33,7 +33,6 @@ namespace {
 bool folder_like(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder); }
 
 // The most albums offered an item, each picked by a digit.
-constexpr std::size_t most_albums = 9;
 
 // The most of a log or a cue sheet read for the table of contents of its disc.
 constexpr std::uint64_t most_read_of_disc = std::uint64_t{1} << 20;
@@ -390,25 +389,9 @@ void Intake::settle(std::size_t item, Settling how) {
 
 // The candidate at `place` of those offered the item `item` (`offered`), picked by hand: the item
 // named by it (`settled`) goes in, and is compared anew with what is there; nothing for a place
-// there is not, or a candidate that leaves it unnamed. Of music the album at `place`
-// (`album_offered`), its best edition that can name the tracks (`album_chosen`).
+// there is not, or a candidate that leaves it unnamed.
 void Intake::pick(std::size_t item, std::size_t place) {
     if (running_ || item >= items_.size() || items_[item].kept != Kept::none) return;
-
-    if (library_.holding == Holding::music) {
-        const std::vector<std::size_t> groups = album_offered(item);
-
-        if (place >= groups.size()) return;
-
-        for (const std::size_t edition : items_[item].album->judged.groups[groups[place]].editions)
-            if (album_chosen(item, edition)) {
-                changed();
-
-                return;
-            }
-
-        return;
-    }
 
     const std::vector<std::size_t> order = offered(item);
 
@@ -557,50 +540,10 @@ void Intake::untwinned() {
             for (const std::size_t one : all) items_[one].chosen = false;
 }
 
-// The albums offered the item `item` of music, the most certain first, at most nine, each picked
-// by its place (`pick`); none before the sources answered or when they gave none.
-std::vector<std::size_t> Intake::album_offered(std::size_t item) const {
-    const Item& one = items_.at(item);
-    std::vector<std::size_t> made;
-
-    if (!one.album || !one.album->done) return made;
-
-    for (std::size_t at = 0; at < one.album->judged.groups.size() && at < most_albums; ++at) made.push_back(at);
-
-    return made;
-}
-
-// Tab: the next edition of the album chosen for the item `item` that can name its tracks
-// (`album_chosen`), after the last one back to the first; nothing without an album chosen.
-void Intake::edition(std::size_t item) {
-    if (running_ || item >= items_.size() || items_[item].kept != Kept::none || !items_[item].album || !items_[item].album->release) return;
-
-    const AlbumInquired& album = *items_[item].album;
-    const std::size_t now = *album.release;
-
-    for (const AlbumGroup& group : album.judged.groups) {
-        const auto at = std::find(group.editions.begin(), group.editions.end(), now);
-
-        if (at == group.editions.end()) continue;
-
-        const std::vector<std::size_t> editions = group.editions;
-        const auto start = static_cast<std::size_t>(at - group.editions.begin());
-
-        for (std::size_t step = 1; step < editions.size(); ++step)
-            if (album_chosen(item, editions[(start + step) % editions.size()])) {
-                changed();
-
-                return;
-            }
-
-        return;
-    }
-}
-
-// The release `release` chosen in the window of the search for the item `item` of music: weighed
-// with the others the sources gave it (so its evidence shows), and it names the album and its
-// tracks (`album_chosen`). Before the sources answered it waits for them. Empty when it was taken;
-// else why it cannot be: it has no tracks to pair, or the item has none.
+// The release `release` chosen in the pane of the item `item` of music: weighed with the others the
+// sources gave it (so its evidence shows), and it names the album and its tracks (`album_chosen`),
+// decided now by the person. Before the sources answered it waits for them. Empty when it was
+// taken; else why it cannot be: it has no tracks to pair, or the item has none.
 std::string Intake::release_chosen(std::size_t item, AlbumRelease release) {
     if (running_ || item >= items_.size() || items_[item].kept != Kept::none) return {};
 
@@ -633,6 +576,7 @@ std::string Intake::release_chosen(std::size_t item, AlbumRelease release) {
 
     if (!album_chosen(item, at)) return said::intake::release_unpaired();
 
+    items_[item].undecided = false;
     changed();
 
     return {};

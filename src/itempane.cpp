@@ -703,21 +703,25 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
     results_ = std::make_shared<ResultsSection>();
     result_ = std::make_shared<DetailSection>();
     episodes_ = std::make_shared<EpisodesSection>();
+    album_seek_ = std::make_shared<AlbumSeekSection>();
+    releases_ = std::make_shared<ReleasesSection>();
+    tracks_ = std::make_shared<TracksSection>();
     (void)children().add<PaneScroll>(*view_);
 
     tal::Table& table = results_->results();
+    tal::Table& listed = releases_->results();
 
-    for (tal::Node* one : std::initializer_list<tal::Node*>{&seek_->title(), &seek_->year(), &table, &episodes_->files()}) {
+    for (tal::Node* one : std::initializer_list<tal::Node*>{&seek_->title(), &seek_->year(), &table, &episodes_->files(), &album_seek_->artist(), &album_seek_->album(), &listed}) {
         view_->watch(*one);
         heard_.add(one->on<tal::Focused>([this](tal::Focused&) {
             PaneFocused told;
 
             notified(told);
         }));
-        heard_.add(one->on<tal::KeyEvent>([this, one, &table](tal::KeyEvent& what) {
+        heard_.add(one->on<tal::KeyEvent>([this, one](tal::KeyEvent& what) {
             const bool back = what.key == *tal::Key::from_string("Shift+Tab");
 
-            if (one != &table && (what.key == tal::Key{tal::Code::pageup} || what.key == tal::Key{tal::Code::pagedown})) {
+            if (dynamic_cast<tal::Field*>(one) != nullptr && (what.key == tal::Key{tal::Code::pageup} || what.key == tal::Key{tal::Code::pagedown})) {
                 what.take();
                 paged(what.key == tal::Key{tal::Code::pageup} ? -1 : 1);
 
@@ -743,6 +747,16 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
         if (seeking_ == nullptr) return;
 
         WorkChosen chosen_one{seeking_->chosen(what.candidate), what.next};
+
+        notified(chosen_one);
+    }));
+    heard_.add(listed.on<tal::Changed>([this, &listed](tal::Changed& what) {
+        if (what.of(listed.current)) released();
+    }));
+    heard_.add(releases_->on<ResultPicked>([this](ResultPicked& what) {
+        if (album_ == nullptr || what.candidate >= album_->found().size()) return;
+
+        ReleaseChosen chosen_one{album_->found()[what.candidate], what.next};
 
         notified(chosen_one);
     }));
@@ -849,6 +863,137 @@ void ItemPane::seekings(const Intake::Item* one) {
     detailed();
 }
 
+// The seeking of the album `one` in the pane (none for no item): an album or a track that can go
+// in, of a library of music with its sources, is sought at MusicBrainz (`AlbumSeeking`, by the
+// clues its recognition asked by, else by its artist and title, weighed by its tracks; kept by the
+// place of the item, made anew while it was not searched yet and the releases its recognition found
+// changed), its parts shown under the head (`AlbumSeekSection`, `ReleasesSection`,
+// `TracksSection`); for anything else they are not there.
+void ItemPane::albums(const Intake::Item* one) {
+    Intake& intake = *intake_;
+    const bool wanted_here = one != nullptr && one->kept == Kept::none && intake.library().holding == Holding::music && one->known.albums == 0;
+    const std::shared_ptr<Inquiry> inquiry = wanted_here ? intake.music_inquiry() : nullptr;
+    AlbumSeeking* wanted = nullptr;
+
+    album_asking_ = false;
+
+    if (inquiry != nullptr) {
+        std::unique_ptr<AlbumSeeking>& held = albums_[one->entry.where.text()];
+        const bool done = one->album && one->album->done;
+        const std::size_t releases = done ? one->album->releases.size() : 0;
+        const bool stale = held != nullptr && held->searches() == 0 && !held->searching() && (held->answered() != done || held->found().size() != releases);
+
+        album_asking_ = one->album && !done;
+
+        if (held == nullptr || stale) {
+            if (held.get() == album_) {
+                album_heard_ = tal::Hook{};
+                album_ = nullptr;
+            }
+
+            AlbumClues clues;
+
+            if (one->album) {
+                clues = one->album->clues;
+            } else {
+                clues.artist = one->known.artist;
+                clues.album = one->known.name.title;
+                clues.year = one->known.name.year;
+            }
+
+            held = std::make_unique<AlbumSeeking>(std::move(clues), inquiry, done ? std::optional<std::vector<AlbumRelease>>{one->album->releases} : std::nullopt);
+        }
+
+        wanted = held.get();
+    }
+
+    if (wanted != album_) {
+        album_ = wanted;
+        album_heard_ = tal::Hook{};
+        album_seek_->bind(album_);
+        releases_->bind(album_);
+
+        if (album_ != nullptr)
+            album_heard_ = album_->on<SeekingChanged>([this](SeekingChanged& what) {
+                if (what.part == SeekingChanged::Part::results) {
+                    releases_->refused({});
+                    releases_->bind(album_);
+                }
+
+                album_seek_->shown();
+                releases_->shown(chosen_release(), album_asking_);
+                picking_ = !album_->order().empty();
+
+                if (what.part == SeekingChanged::Part::results && !album_->order().empty() && (linked_ || focused() == Part::seek) && !album_->linked().empty()) focused_soon(releases_->results());
+
+                if (what.part == SeekingChanged::Part::results) linked_ = false;
+
+                released();
+            });
+    }
+
+    const bool there = album_seek_->parent() == content_;
+
+    if (album_ != nullptr && !there) {
+        (void)content_->children().insert(1, album_seek_);
+        (void)content_->children().insert(2, releases_);
+    } else if (album_ == nullptr && there) {
+        for (const std::shared_ptr<tal::Node>& part : std::initializer_list<std::shared_ptr<tal::Node>>{album_seek_, releases_}) (void)content_->children().remove(*part);
+    }
+
+    album_seek_->shown();
+    releases_->shown(chosen_release(), album_asking_);
+    picking_ = album_ != nullptr && !album_->order().empty();
+    released();
+}
+
+// The tracks of the release under the cursor, with what speaks for it, after the releases; not
+// there while there is none.
+void ItemPane::released() {
+    const bool wanted = album_ != nullptr && releases_->candidate().has_value();
+    const bool there = tracks_->parent() == content_;
+
+    if (wanted && !there) {
+        std::size_t at = 0;
+
+        for (const tal::Node& one : content_->children()) {
+            ++at;
+
+            if (&one == releases_.get()) break;
+        }
+
+        (void)content_->children().insert(at, tracks_);
+    } else if (!wanted && there) {
+        (void)content_->children().remove(*tracks_);
+    }
+
+    if (wanted) tracks_->shown(*album_, releases_->candidate(), releases_->place());
+}
+
+// The release at `place` among the releases chosen (`ReleaseChosen`), the cursor there; false when
+// the pane lists no releases of an album, or none there.
+bool ItemPane::pick(std::size_t place) {
+    if (album_ == nullptr) return false;
+
+    if (place >= album_->order().size()) return true;
+
+    releases_->results().current = place;
+
+    ReleaseChosen chosen_one{album_->found()[album_->order()[place]], false};
+
+    notified(chosen_one);
+
+    return true;
+}
+
+// Says under the releases why the one chosen was not taken (`why`).
+void ItemPane::refused(std::string why) {
+    if (album_ == nullptr) return;
+
+    releases_->refused(std::move(why));
+    releases_->shown(chosen_release(), album_asking_);
+}
+
 // The pairing that holds the item in the pane, its episodes shown before the sections of the clash
 // and the files (`EpisodesSection`); none, and no such part, for an item that no pairing holds.
 void ItemPane::pairings() {
@@ -946,22 +1091,43 @@ std::optional<Identity> ItemPane::chosen() const {
     return best == nullptr ? std::nullopt : std::optional<Identity>{Identity{best->source, best->id}};
 }
 
-// The part of the pane that has the focus: the fields of the search, the results, or another.
+// The release the album in the pane is named by, by its number at its source; none while none is.
+std::optional<Identity> ItemPane::chosen_release() const {
+    if (!item_) return std::nullopt;
+
+    const Intake::Item& one = intake_->items()[*item_];
+
+    if (!one.album || !one.album->release || *one.album->release >= one.album->releases.size()) return std::nullopt;
+
+    const AlbumRelease& release = one.album->releases[*one.album->release];
+
+    return Identity{release.source, release.id};
+}
+
+// The part of the pane that has the focus: the fields of the search, the results (or the releases),
+// or another.
 ItemPane::Part ItemPane::focused() const {
     const tal::Document* in = document();
     const tal::Node* at = in != nullptr ? in->focused() : nullptr;
 
-    if (at == &seek_->title() || at == &seek_->year()) return Part::seek;
+    if (at == &seek_->title() || at == &seek_->year() || at == &album_seek_->artist() || at == &album_seek_->album()) return Part::seek;
 
-    if (at == &results_->results()) return Part::results;
+    if (at == &results_->results() || at == &releases_->results()) return Part::results;
 
     if (at == &episodes_->files()) return Part::episodes;
 
     return Part::other;
 }
 
-// The focus to the title of the search; false when the item in the pane is not sought.
+// The focus to the title of the search (the album of an album); false when the item in the pane
+// is not sought.
 bool ItemPane::sought() {
+    if (album_ != nullptr) {
+        focused_soon(album_seek_->album());
+
+        return true;
+    }
+
     if (seeking_ == nullptr) return false;
 
     focused_soon(seek_->title());
@@ -972,6 +1138,15 @@ bool ItemPane::sought() {
 // The address or the title `typed` searched at once for the item in the pane, the focus on its
 // title, and on the results once a work is found by it as a link; nothing when it is not sought.
 void ItemPane::sought(std::string typed) {
+    if (album_ != nullptr) {
+        linked_ = true;
+        album_->search_for(std::move(typed));
+        album_seek_->shown();
+        focused_soon(album_seek_->album());
+
+        return;
+    }
+
     if (seeking_ == nullptr) return;
 
     linked_ = true;
@@ -1014,11 +1189,19 @@ void ItemPane::focused_soon(tal::Node& one) {
 // The focus on the next part of the search (`back`: the one before): the title, the year, the
 // results while there are any. False when it goes out of them, the focus where it was.
 bool ItemPane::tabbed(bool back) {
-    if (seeking_ == nullptr) return false;
+    std::vector<tal::Node*> order;
 
-    std::vector<tal::Node*> order{&seek_->title(), &seek_->year()};
+    if (album_ != nullptr) {
+        order = {&album_seek_->artist(), &album_seek_->album()};
 
-    if (!seeking_->order().empty()) order.push_back(&results_->results());
+        if (!album_->order().empty()) order.push_back(&releases_->results());
+    } else if (seeking_ != nullptr) {
+        order = {&seek_->title(), &seek_->year()};
+
+        if (!seeking_->order().empty()) order.push_back(&results_->results());
+    } else {
+        return false;
+    }
 
     if (pairing_ != nullptr) order.push_back(&episodes_->files());
 
@@ -1037,8 +1220,8 @@ bool ItemPane::tabbed(bool back) {
     return true;
 }
 
-// The item `item` of the intake in the pane, or nothing: its head, then its sections (candidates,
-// albums, the clash, another description, the files, what it is furnished with); the answers to a
+// The item `item` of the intake in the pane, or nothing: its head, then its search (of a work or of
+// an album), the clash, another description, the files, what it is furnished with; the answers to a
 // clash enabled only for one that has it; whether a digit picks a candidate (`picking`). Another
 // item than before is shown from the top.
 void ItemPane::shown(std::optional<std::size_t> item) {
@@ -1052,7 +1235,6 @@ void ItemPane::shown(std::optional<std::size_t> item) {
     sections_->cleared();
     files_->cleared();
     adds_->cleared();
-    picks_ = tal::Hooks{};
 
     const Intake::Item* one = item ? &intake.items()[*item] : nullptr;
     const std::vector<Settling> offered = one != nullptr && one->kept == Kept::none ? settlings_of(*one, moving) : std::vector<Settling>{};
@@ -1067,6 +1249,7 @@ void ItemPane::shown(std::optional<std::size_t> item) {
 
     if (one == nullptr) {
         seekings(nullptr);
+        albums(nullptr);
         pairings();
         heading_.clear();
         detail_.clear();
@@ -1094,14 +1277,8 @@ void ItemPane::shown(std::optional<std::size_t> item) {
     pictured(*one);
     head_->picture().vacant = cover_of(*one, intake.library().holding);
     seekings(one);
+    albums(one);
     pairings();
-
-    if (one->kept == Kept::none && one->album && !one->album->done) {
-        sections_->heading(said::intake::album_candidates());
-        sections_->line(said::intake::asking_album(), "hint");
-    } else if (one->kept == Kept::none && one->album && (one->undecided || one->album->release) && !one->album->judged.groups.empty()) {
-        albums_listed(*one, *item);
-    }
 
     if (one->kept == Kept::none && one->clash) clashed(*one, offered);
 
@@ -1112,61 +1289,6 @@ void ItemPane::shown(std::optional<std::size_t> item) {
     detail_ = sections_->lines();
     detail_.insert(detail_.end(), files_->lines().begin(), files_->lines().end());
     detail_.insert(detail_.end(), adds_->lines().begin(), adds_->lines().end());
-}
-
-// The albums the sources offer the item `one` (at `item`): each in two lines, a digit and the
-// album with its share (the one chosen marked "●", in the class "picked"), then the edition of it
-// that stands for it (the one chosen, else its best); a click picks it. Then what speaks for the
-// edition chosen, else for the best one, each piece with its arrow (`album_evidence`).
-void ItemPane::albums_listed(const Intake::Item& one, std::size_t item) {
-    const AlbumInquired& album = *one.album;
-    const std::vector<std::size_t> order = intake_->album_offered(item);
-    std::optional<std::size_t> shown_group;
-
-    picking_ = true;
-    sections_->heading(said::intake::album_candidates());
-
-    for (std::size_t place = 0; place < order.size(); ++place) {
-        const AlbumGroup& group = album.judged.groups[order[place]];
-        const bool picked = album.release && std::find(group.editions.begin(), group.editions.end(), *album.release) != group.editions.end();
-        const std::size_t edition = picked ? *album.release : group.editions.front();
-        const AlbumRelease& release = album.releases[edition];
-        const std::string share = std::to_string(std::lround(group.share * 100.0)) + "%";
-        tal::Label& head = sections_->line(std::string{picked ? "●" : " "} + std::to_string(place + 1) + "  " + group_said(group) + " · " + (place == 0 ? source_named(release.source) + " " : std::string{}) + share,
-                                           picked ? "picked" : "");
-        tal::Label& under = sections_->line("    " + said::intake::edition(edition_said(release, album.judged.weighings[edition])), picked ? "picked" : "hint");
-
-        if (picked) shown_group = place;
-
-        for (tal::Label* clicked : {&head, &under})
-            picks_.add(clicked->on<tal::MouseEvent>([this, item, place](tal::MouseEvent& what) {
-                if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
-
-                what.take();
-                intake_->pick(item, place);
-            }));
-    }
-
-    sections_->line(said::intake::album_hint(), "hint");
-
-    const std::size_t place = shown_group.value_or(0);
-    const std::size_t edition = album.release.value_or(album.judged.groups[order[place]].editions.front());
-    const std::vector<Evidence> evidence = album_evidence(album.clues, album.releases[edition], album.judged.weighings[edition]);
-    int widest = 0;
-
-    sections_->heading(said::intake::evidence(std::to_string(place + 1)));
-
-    for (const Evidence& piece : evidence) widest = std::max(widest, tal::text::width(piece.what));
-
-    for (const Evidence& piece : evidence) {
-        const std::string start = padded(piece.what, widest + 2) + piece.said + "  ";
-        const std::string arrow = weight_said(piece.weight);
-        tal::Label& made = sections_->line(start + arrow);
-
-        const std::string lit = piece.weight > 0 ? "better" : piece.weight < 0 ? "worse" : "why";
-
-        made.marks = std::vector<tal::Mark>{tal::Mark{0, piece.what.size(), "why", {}}, tal::Mark{start.size(), start.size() + arrow.size(), lit, {}}};
-    }
 }
 
 // What is there already beside the item `one` that comes (of a copy under review, which film it is

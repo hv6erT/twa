@@ -151,6 +151,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
     heard_.add(pane_->on<PaneFocused>([this](PaneFocused&) { keyed(); }));
     heard_.add(pane_->on<PaneLeft>([this](PaneLeft&) { list_->focus(); }));
     heard_.add(pane_->on<WorkChosen>([this](WorkChosen& what) { chosen(std::move(what.known), what.next); }));
+    heard_.add(pane_->on<ReleaseChosen>([this](ReleaseChosen& what) { released(what.release, what.next); }));
     heard_.add(manual_->on<tal::Run>([this](tal::Run&) {
         const std::optional<std::size_t> at = item();
 
@@ -177,7 +178,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
         if (letter >= U'1' && letter <= U'9' && what.key.mods() == tal::Mods{}) {
             what.take();
 
-            if (at) intake_->pick(*at, static_cast<std::size_t>(letter - U'1'));
+            if (at && !pane_->pick(static_cast<std::size_t>(letter - U'1'))) intake_->pick(*at, static_cast<std::size_t>(letter - U'1'));
 
             return;
         }
@@ -185,13 +186,6 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
         if (what.key == tal::Key{tal::Code::pageup} || what.key == tal::Key{tal::Code::pagedown}) {
             what.take();
             pane_->paged(what.key == tal::Key{tal::Code::pageup} ? -1 : 1);
-
-            return;
-        }
-
-        if (what.key == tal::Key{tal::Code::tab} && at && intake_->items()[*at].album && intake_->items()[*at].album->release) {
-            what.take();
-            intake_->edition(*at);
 
             return;
         }
@@ -234,15 +228,17 @@ void IntakeForm::sought(std::size_t item, std::string typed) {
     pane_->sought(std::move(typed));
 }
 
-// Enter or Ctrl+F on the item `item`: the focus to the title of its search in the pane; an item
-// the pane does not seek (of music, or without a source) is searched for in a window of its own,
-// or its title asked by hand (`SearchAsked`); nothing for one that does not go in.
+// Enter or Ctrl+F on the item `item`: the focus to the title (the album) of its search in the
+// pane; for an item the pane does not seek (without a source, or the albums of an artist) its
+// title is asked by hand (`TitlingAsked`); nothing for one that does not go in.
 void IntakeForm::asked(std::size_t item) {
-    if (intake_->items()[item].kept != Kept::none || pane_->sought()) return;
+    const Intake::Item& one = intake_->items()[item];
 
-    SearchAsked searched{item};
+    if (one.kept != Kept::none || pane_->sought()) return;
 
-    notified(searched);
+    TitlingAsked titling{item, one.known.name.title.empty() ? std::string{} : titled_of(one.known.name)};
+
+    notified(titling);
 }
 
 // The item under the cursor named as `made` (a result chosen in its pane): a series chosen for a
@@ -263,9 +259,38 @@ void IntakeForm::chosen(Recognized made, bool next) {
 
     intake_->identify(*at, std::move(made));
 
-    if (!next) return;
+    if (next) onward(*at);
+}
 
-    if (const std::optional<std::size_t> later = intake_->next_open(*at)) {
+// The item under the cursor named by the release `release` (chosen in its pane): an album names
+// its folder and its tracks by it (`Intake::release_chosen`), or the pane says why it cannot; a
+// track alone is named "Artist - Album (Year)" (`Intake::name`). With `next` the cursor goes on as
+// for a work (`onward`).
+void IntakeForm::released(const AlbumRelease& release, bool next) {
+    const std::optional<std::size_t> at = item();
+
+    if (!at) return;
+
+    if (intake_->items()[*at].foldered) {
+        std::string why = intake_->release_chosen(*at, release);
+
+        if (!why.empty()) {
+            pane_->refused(std::move(why));
+
+            return;
+        }
+    } else {
+        const std::optional<int> year = release.first_year ? release.first_year : release.year;
+
+        (void)intake_->name(*at, release.artist + " - " + release.title + (year ? " (" + std::to_string(*year) + ")" : std::string{}), false);
+    }
+
+    if (next) onward(*at);
+}
+
+// The cursor to the next item after `item` still to be decided, the focus to its search.
+void IntakeForm::onward(std::size_t item) {
+    if (const std::optional<std::size_t> later = intake_->next_open(item)) {
         point(*later);
         (void)pane_->sought();
     }
@@ -400,11 +425,13 @@ void IntakeForm::keyed() {
     std::vector<std::string> parts;
 
     if (part == ItemPane::Part::seek) {
-        parts = {said::intake::keys_seek(), said::intake::keys_kind(), said::intake::keys_tab(), said::intake::keys_manual()};
+        parts = {said::intake::keys_seek(), said::intake::keys_tab(), said::intake::keys_manual()};
+
+        if (pane_->album() == nullptr) parts.insert(parts.begin() + 1, said::intake::keys_kind());
     } else if (part == ItemPane::Part::episodes) {
         parts = {said::intake::keys_file(), said::intake::keys_step(), said::intake::keys_season(), said::intake::keys_digits(), said::intake::keys_skip(), said::intake::keys_numbered()};
     } else if (part == ItemPane::Part::results) {
-        parts = {said::intake::keys_result(), said::intake::keys_choose(), said::intake::keys_choose_next(), said::intake::keys_pick(), said::intake::keys_tab(), said::intake::keys_manual()};
+        parts = {pane_->album() != nullptr ? said::intake::keys_release() : said::intake::keys_result(), said::intake::keys_choose(), said::intake::keys_choose_next(), said::intake::keys_pick(), said::intake::keys_tab(), said::intake::keys_manual()};
     } else {
         parts.push_back(said::intake::keys_items());
 
@@ -413,8 +440,6 @@ void IntakeForm::keyed() {
         if (one != nullptr && (one->kept == Kept::none || (intake.reviewing() && !one->flaws.empty()))) parts.push_back(said::intake::keys_toggle());
 
         if (pane_->picking()) parts.push_back(said::intake::keys_pick());
-
-        if (one != nullptr && one->kept == Kept::none && one->album && one->album->release) parts.push_back(said::intake::keys_edition());
 
         if (std::any_of(pane_->settles().begin(), pane_->settles().end(), [](const auto& settle) { return settle.second->enabled(); })) {
             std::string letters;

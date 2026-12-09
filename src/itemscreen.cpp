@@ -16,7 +16,7 @@
 #include "item.hpp"
 #include "nfo.hpp"
 #include "said.hpp"
-#include "searching.hpp"
+#include "seeking.hpp"
 #include "web.hpp"
 
 namespace twa {
@@ -59,9 +59,8 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
     intaken(intake);
 }
 
-// The window of the coming in `intake` (or of the review of a library), the one made: an item it
-// does not search for in its pane is searched for in a window of its own (`SearchAsked`,
-// `LibraryDesk::searched`), and a title is asked by hand (`TitlingAsked`, `LibraryDesk::titling`).
+// The window of the coming in `intake` (or of the review of a library), the one made: a title is
+// asked by hand (`TitlingAsked`, `LibraryDesk::titling`).
 // The intake is held while the window is open and, once it carries in, until its steps go to the
 // queue, the foot of the screen saying how it goes (`FileActions::shelving`), or why they could
 // not be worked out.
@@ -69,7 +68,6 @@ std::shared_ptr<IntakeForm> Screen::intaken(const std::shared_ptr<Intake>& intak
     auto form = std::make_shared<IntakeForm>(intake);
     const std::weak_ptr<Intake> held = intake;
 
-    hooks_.add(form->on<SearchAsked>([this, held](SearchAsked& what) { library_->searched(held.lock(), what.item); }));
     hooks_.add(form->on<TitlingAsked>([this, held](TitlingAsked& what) { library_->titling(held, what.item, what.typed); }));
     hooks_.add(intake->on<ShelveAsked>([this, held](ShelveAsked& what) {
         const std::shared_ptr<Operation> made = operations_->shelve(what.kind, what.files, what.shelving);
@@ -111,9 +109,8 @@ tal::Task<void> Screen::intake_let_go(std::weak_ptr<Intake> intake) {
 
 // The address `typed` given for the item at `where` in its card (`LinkGiven`): the review of the
 // library it is in opens (as Alt+U does), and once it has recognized its items the address is
-// searched for that item, in its pane (`IntakeForm::sought`) or, for an album, in the window that
-// searches for it (`LibraryDesk::searched`); nothing outside a library, and nothing for an item the
-// review does not hold.
+// searched for that item in its pane (`IntakeForm::sought`); nothing outside a library, and nothing
+// for an item the review does not hold.
 tal::Task<void> Screen::linked(tal::Path where, std::string typed) {
     std::optional<std::pair<tal::Path, Shelf>> found;
 
@@ -129,7 +126,7 @@ tal::Task<void> Screen::linked(tal::Path where, std::string typed) {
                                            music ? std::vector<std::shared_ptr<Source>>{} : consulted(false), music ? consulted(true) : std::vector<std::shared_ptr<Source>>{});
     const std::weak_ptr<Intake> held = intake;
     const std::weak_ptr<IntakeForm> window = intaken(intake);
-    const auto searching = [this, held, window, where, typed, music] {
+    const auto searching = [held, window, where, typed] {
         const std::shared_ptr<Intake> one = held.lock();
 
         if (one == nullptr || one->recognizing()) return false;
@@ -137,8 +134,7 @@ tal::Task<void> Screen::linked(tal::Path where, std::string typed) {
         for (std::size_t at = 0; at < one->items().size(); ++at) {
             if (!one->items()[at].entry.where.same(where)) continue;
 
-            if (const std::shared_ptr<IntakeForm> form = window.lock(); form != nullptr && !music) form->sought(at, typed);
-            else library_->searched(one, at, typed);
+            if (const std::shared_ptr<IntakeForm> form = window.lock()) form->sought(at, typed);
         }
 
         return true;

@@ -10,6 +10,7 @@
 #include "tal/layout.hpp"
 #include "tal/text.hpp"
 
+#include "albumsaid.hpp"
 #include "nfo.hpp"
 #include "options.hpp"
 #include "mediasaid.hpp"
@@ -59,10 +60,11 @@ std::string code_of(int season, int number) {
 }
 
 // The table of the results, as high as its rows and its titles, none without rows: it lies in a
-// view that scrolls (`ItemPane`), which keeps its current row in sight.
+// view that scrolls (`ItemPane`), which keeps its current row in sight. One that only shows
+// (`focusing` false) takes no focus.
 class ResultTable : public tal::Table {
 public:
-    explicit ResultTable(std::shared_ptr<tal::Model> model) : Table(std::move(model), {}) {}
+    explicit ResultTable(std::shared_ptr<tal::Model> model, bool focusing = true) : Table(std::move(model), {}) { focusable(focusing); }
 
 protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override {
@@ -262,7 +264,7 @@ void SeekSection::sourced() {
 }
 
 // The lines of the results as the table shows them.
-class ResultsSection::Rows : public tal::Model {
+class ResultList::Rows : public tal::Model {
 public:
     [[nodiscard]] std::size_t rows() const override { return rows_.size(); }
 
@@ -284,12 +286,13 @@ private:
     std::vector<std::vector<tal::Entry>> rows_;
 };
 
-// What the sources found, in the class "results": the heading "Wyniki", the table of the results
-// (in the class "results") and a line under it while they are asked, when they found nothing or
-// before they were asked; without such a line, none takes its room.
-ResultsSection::ResultsSection() : rows_(std::make_shared<Rows>()) {
+// A list of what the sources found, in the class "results": the heading `name`, the table of what
+// was found (in the class "results") and a line under it only while there is something to say.
+// Enter chooses the one under the cursor (`ResultPicked`), Ctrl+Enter chooses it and goes on, a
+// digit chooses one by its place at once.
+ResultList::ResultList(const std::string& name) : rows_(std::make_shared<Rows>()) {
     add_class("results");
-    heading(said::search::results());
+    heading(name);
     results_ = &children().add<ResultTable>(rows_);
     results_->add_class("results");
     note_ = &children().add<tal::Label>();
@@ -314,33 +317,61 @@ ResultsSection::ResultsSection() : rows_(std::make_shared<Rows>()) {
 
                 notified(picked);
             }
-        } else if (letter >= U'1' && letter <= U'9' && what.key.mods() == tal::Mods{} && seeking_ != nullptr) {
+        } else if (letter >= U'1' && letter <= U'9' && what.key.mods() == tal::Mods{} && order_ != nullptr) {
             what.take();
 
             const auto place = static_cast<std::size_t>(letter - U'1');
 
-            if (place >= seeking_->order().size()) return;
+            if (place >= order_->size()) return;
 
             results_->current = place;
 
-            ResultPicked picked{seeking_->order()[place], false};
+            ResultPicked picked{(*order_)[place], false};
 
             notified(picked);
         }
     }));
 }
 
-// The candidate under the cursor, or none.
-std::optional<std::size_t> ResultsSection::candidate() const {
-    if (seeking_ == nullptr || *results_->current >= seeking_->order().size()) return std::nullopt;
+// What is found under the cursor, by its place in what was found, or none.
+std::optional<std::size_t> ResultList::candidate() const {
+    if (order_ == nullptr || *results_->current >= order_->size()) return std::nullopt;
 
-    return seeking_->order()[*results_->current];
+    return (*order_)[*results_->current];
 }
+
+// What was found in `order` (none: nothing), the cursor on the first.
+void ResultList::ordered(const std::vector<std::size_t>* order) {
+    order_ = order;
+    results_->current = 0;
+}
+
+// The table in the columns `columns` with the rows `rows`.
+void ResultList::laid(std::vector<tal::Heading> columns, std::vector<std::vector<tal::Entry>> rows) {
+    if (*results_->columns != columns) results_->columns = std::move(columns);
+
+    rows_->set(std::move(rows));
+}
+
+// The line under the table set to `text`, its sign or all of it in the part `kind` (a busy sign, or
+// faint, or a warning); none taking room when `text` is empty.
+void ResultList::noted(std::string text, std::string kind) {
+    if (text.empty() && note_->parent() == this) note_held_ = children().remove(*note_);
+    else if (!text.empty() && note_->parent() != this) (void)children().add(std::move(note_held_));
+
+    const std::size_t upto = kind == "busy" ? std::string_view{"⠸"}.size() : text.size();
+
+    note_->marks = kind.empty() ? std::vector<tal::Mark>{} : std::vector<tal::Mark>{tal::Mark{0, upto, kind, {}}};
+    note_->text = std::move(text);
+}
+
+// What the sources found of a film or a series: the heading "Wyniki".
+ResultsSection::ResultsSection() : ResultList(said::search::results()) {}
 
 // Shows the results of `seeking` (none: nothing bound), the cursor on the first.
 void ResultsSection::bind(WorkSeeking* seeking) {
     seeking_ = seeking;
-    results_->current = 0;
+    ordered(seeking != nullptr ? &seeking->order() : nullptr);
 }
 
 // The results as the seeking has them, in the columns of the kind sought (the count of episodes in
@@ -363,8 +394,6 @@ void ResultsSection::shown(const std::optional<Identity>& chosen) {
     if (!series_only) columns.push_back({said::search::column_form(), tal::Share{0, 7}, tal::Edge::start});
 
     columns.push_back({said::search::column_source(), tal::Share{0, 7}, tal::Edge::start});
-
-    if (*results_->columns != columns) results_->columns = columns;
 
     const std::size_t width = columns.size();
     const Consulted& found = seeking.found();
@@ -395,7 +424,7 @@ void ResultsSection::shown(const std::optional<Identity>& chosen) {
         made.push_back(std::move(row));
     }
 
-    rows_->set(std::move(made));
+    laid(std::move(columns), std::move(made));
 
     std::string note;
     std::string kind;
@@ -407,11 +436,206 @@ void ResultsSection::shown(const std::optional<Identity>& chosen) {
     if (seeking.searching()) kind = "busy";
     else if (seeking.order().empty() && !seeking.answered()) kind = "faint";
 
-    if (note.empty() && note_->parent() == this) note_held_ = children().remove(*note_);
-    else if (!note.empty() && note_->parent() != this) (void)children().add(std::move(note_held_));
+    noted(std::move(note), std::move(kind));
+}
 
-    note_->text = note;
-    note_->marks = kind.empty() ? std::vector<tal::Mark>{} : std::vector<tal::Mark>{tal::Mark{0, kind == "busy" ? std::string_view{"⠸"}.size() : note.size(), kind, {}}};
+// What the sources of music found of an album: the heading "Wydania".
+ReleasesSection::ReleasesSection() : ResultList(said::search::releases()) {}
+
+// Shows the releases of `seeking` (none: nothing bound), the cursor on the first.
+void ReleasesSection::bind(AlbumSeeking* seeking) {
+    seeking_ = seeking;
+    refusal_.clear();
+    ordered(seeking != nullptr ? &seeking->order() : nullptr);
+}
+
+// The releases as the seeking has them: the fit in dots, the digit that chooses one (✔ for the one
+// `chosen`), the album with its artist, the year, the count of tracks, the medium with the country,
+// the source (MusicBrainz as "MB"). Under them "⠸ pytam źródła…" while they are asked (`asking`:
+// the album is still recognized), why the release chosen was not taken (`refused`), that nothing
+// was found, or, before the sources were ever asked, that Enter in the album asks.
+void ReleasesSection::shown(const std::optional<Identity>& chosen, bool asking) {
+    if (seeking_ == nullptr) return;
+
+    const AlbumSeeking& seeking = *seeking_;
+    const AlbumJudged& judged = seeking.judged();
+    std::vector<std::vector<tal::Entry>> made;
+
+    for (std::size_t place = 0; place < seeking.order().size(); ++place) {
+        const std::size_t at = seeking.order()[place];
+        const AlbumRelease& one = seeking.found()[at];
+        const double share = at < judged.certainties.size() ? judged.certainties[at] : 0.0;
+        const bool picked = chosen && chosen->kind == one.source && chosen->id == one.id;
+        const auto plain = [](std::string text) { return tal::Entry{std::move(text), {}, {}, tal::Elide::end, false}; };
+
+        made.push_back({tal::Entry{fit_said(share), "fit", {}, tal::Elide::end, false},
+                        picked ? tal::Entry{"✔", "ok", {}, tal::Elide::none, false} : tal::Entry{place < 9 ? std::to_string(place + 1) : std::string{}, "original", {}, tal::Elide::none, false},
+                        plain(one.title + " · " + one.artist), plain(one.year ? std::to_string(*one.year) : std::string{"—"}), plain(std::to_string(one.tracks.size())),
+                        plain(one.medium + (one.medium.empty() || one.country.empty() ? "" : " · ") + one.country), plain(one.source == "musicbrainz" ? "MB" : source_named(one.source))});
+    }
+
+    laid({{said::search::column_fit(), tal::Share{0, 5}, tal::Edge::start},
+          {std::string{}, tal::Share{0, 1}, tal::Edge::start},
+          {said::search::column_album(), tal::Share{1, 20}, tal::Edge::start},
+          {said::search::column_year(), tal::Share{0, 5}, tal::Edge::start},
+          {said::search::column_tracks(), tal::Share{0, 7}, tal::Edge::start},
+          {said::search::column_release(), tal::Share{0, 10}, tal::Edge::start},
+          {said::search::column_source(), tal::Share{0, 7}, tal::Edge::start}},
+         std::move(made));
+
+    if (seeking.searching() || (asking && seeking.order().empty())) noted("⠸ " + said::search::asking_all(), "busy");
+    else if (!refusal_.empty()) noted(refusal_, "warn");
+    else if (seeking.order().empty()) noted(seeking.answered() ? said::search::none() : said::search::unasked_album(), seeking.answered() ? std::string{} : std::string{"faint"});
+    else noted({}, {});
+}
+
+// Says under the releases why the one chosen was not taken (`why`; empty: nothing), until another
+// is bound or this is said again.
+void ReleasesSection::refused(std::string why) { refusal_ = std::move(why); }
+
+// What to search the sources of music for, in the class "seek": the heading "Szukaj", the artist
+// and the album (fields); under them how MusicBrainz answered, with what an address typed in place
+// of the album gives. What is typed goes to the seeking bound, which asks once the typing rests;
+// Enter in a field asks at once.
+AlbumSeekSection::AlbumSeekSection() {
+    add_class("seek");
+    heading(said::search::seek());
+
+    tal::Row& asking = children().add<tal::Row>(1);
+
+    (void)asking.children().add<tal::Label>(said::search::artist_field()).add_class("hint");
+    artist_ = &asking.children().add<tal::Field>();
+    artist_->share(tal::Share{1, 16});
+    (void)asking.children().add<tal::Label>(said::search::album_field()).add_class("hint");
+    album_ = &asking.children().add<tal::Field>();
+    album_->share(tal::Share{1, 16});
+    sources_ = &children().add<tal::Label>();
+    sources_->elide = tal::Elide::end;
+
+    for (tal::Field* one : {artist_, album_}) {
+        heard_.add(one->on<tal::Changed>([this, one](tal::Changed& what) {
+            if (what.of(one->text) && !filling_ && seeking_ != nullptr) seeking_->typed(*artist_->text, *album_->text);
+        }));
+        heard_.add(one->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+            if (seeking_ == nullptr || what.key != tal::Key{tal::Code::enter}) return;
+
+            what.take();
+            seeking_->typed(*artist_->text, *album_->text);
+            seeking_->search();
+        }));
+    }
+}
+
+// Shows the seeking `seeking` (none: nothing bound).
+void AlbumSeekSection::bind(AlbumSeeking* seeking) {
+    seeking_ = seeking;
+    shown();
+}
+
+// The fields as the seeking has them (set without asking anew), and the line of MusicBrainz: "⠸
+// MusicBrainz…" while it is asked, "✓ MusicBrainz 2" with how many releases it gave, its name faint
+// before it was asked; then what the address typed gives.
+void AlbumSeekSection::shown() {
+    if (seeking_ == nullptr) return;
+
+    const AlbumSeeking& seeking = *seeking_;
+
+    filling_ = true;
+
+    if (*artist_->text != seeking.artist()) artist_->text = seeking.artist();
+
+    if (*album_->text != seeking.album()) album_->text = seeking.album();
+
+    filling_ = false;
+
+    const std::string named = source_named("musicbrainz");
+    std::string made;
+    std::vector<tal::Mark> marks;
+
+    if (seeking.searching()) {
+        made = said::search::asking(named);
+        marks.push_back(tal::Mark{0, made.find(' '), "busy", {}});
+    } else if (seeking.answered()) {
+        made = said::search::answered(named, std::to_string(seeking.found().size()));
+        marks.push_back(tal::Mark{0, made.find(' '), "ok", {}});
+    } else {
+        made = named;
+        marks.push_back(tal::Mark{0, made.size(), "faint", {}});
+    }
+
+    if (!seeking.linked().empty()) {
+        made += " · ";
+        marks.push_back(tal::Mark{made.size(), made.size() + seeking.linked().size(), "faint", {}});
+        made += seeking.linked();
+    }
+
+    sources_->text = made;
+    sources_->marks = marks;
+}
+
+// The tracks of the release under the cursor, in the class "tracks": a table of the files, each
+// paired with a track of the release (✓) or not (?), with the number, the title and the length of
+// that track; it takes no focus. Under it what speaks for the release in one line.
+TracksSection::TracksSection() : rows_(std::make_shared<ResultList::Rows>()) {
+    add_class("tracks");
+    named_ = &heading(said::search::tracks(std::string{}));
+    tracks_ = &children().add<ResultTable>(rows_, false);
+    tracks_->add_class("results");
+    tracks_->columns = std::vector<tal::Heading>{{std::string{}, tal::Share{0, 1}, tal::Edge::start},
+                                                 {said::search::column_file(), tal::Share{1, 12}, tal::Edge::start},
+                                                 {said::search::column_number(), tal::Share{0, 3}, tal::Edge::start},
+                                                 {said::search::column_track(), tal::Share{2, 16}, tal::Edge::start},
+                                                 {said::search::column_length(), tal::Share{0, 6}, tal::Edge::start}};
+    evidenced_ = &children().add<tal::Label>();
+    evidenced_->elide = tal::Elide::end;
+}
+
+// The files of `seeking` paired with the tracks of its release `release` (at `place` among the
+// releases), with the heading "Utwory · wydanie N", and what speaks for it: ✓ for what fits, ✗ for
+// what does not, · for the rest. No rows without a release.
+void TracksSection::shown(const AlbumSeeking& seeking, std::optional<std::size_t> release, std::size_t place) {
+    evidence_.clear();
+
+    if (!release || *release >= seeking.found().size()) {
+        rows_->set({});
+        evidenced_->text = std::string{};
+
+        return;
+    }
+
+    const AlbumRelease& one = seeking.found()[*release];
+    const AlbumClues clues = seeking.clues();
+    const std::vector<std::optional<std::size_t>> pairs = paired(clues.tracks, one);
+    const auto plain = [](std::string text, std::string part = {}) { return tal::Entry{std::move(text), std::move(part), {}, tal::Elide::end, false}; };
+    std::vector<std::vector<tal::Entry>> made;
+
+    named_->text = "── " + said::search::tracks(std::to_string(place + 1)) + " ";
+
+    for (std::size_t at = 0; at < clues.tracks.size(); ++at) {
+        const std::optional<std::size_t> to = at < pairs.size() ? pairs[at] : std::nullopt;
+        const Released* track = to && *to < one.tracks.size() ? &one.tracks[*to] : nullptr;
+
+        made.push_back({track != nullptr ? plain("✓", "ok") : plain("?", "warn"), plain(std::string{clues.tracks[at].where.name()}), plain(track != nullptr ? std::to_string(track->number) : std::string{}),
+                        plain(track != nullptr ? track->title : std::string{}), plain(track != nullptr && track->length ? clocked(*track->length) : std::string{})});
+    }
+
+    rows_->set(std::move(made));
+
+    const std::vector<Evidence> pieces = album_evidence(clues, one, *release < seeking.judged().weighings.size() ? seeking.judged().weighings[*release] : AlbumWeighing{});
+    std::string text = said::search::evidence();
+    std::vector<tal::Mark> signs{tal::Mark{0, text.size(), "faint", {}}};
+
+    for (const Evidence& piece : pieces) {
+        const std::string sign = piece.weight > 0 ? "✓" : piece.weight < 0 ? "✗" : "·";
+
+        text += "  ";
+        signs.push_back(tal::Mark{text.size(), text.size() + sign.size(), piece.weight > 0 ? "ok" : piece.weight < 0 ? "bad" : "faint", {}});
+        text += sign + " " + piece.what;
+    }
+
+    evidence_ = pieces.empty() ? std::string{} : text;
+    evidenced_->text = evidence_;
+    evidenced_->marks = pieces.empty() ? std::vector<tal::Mark>{} : signs;
 }
 
 // The details of the candidate `candidate` of `seeking` (at `place` among the results), in the class

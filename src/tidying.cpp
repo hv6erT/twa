@@ -16,7 +16,7 @@
 #include "forms.hpp"
 #include "options.hpp"
 #include "said.hpp"
-#include "searching.hpp"
+#include "seeking.hpp"
 #include "web.hpp"
 
 namespace twa {

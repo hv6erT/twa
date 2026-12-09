@@ -19,10 +19,6 @@ struct Evidence {
 
 [[nodiscard]] std::string weight_said(int weight);
 
-[[nodiscard]] std::string group_said(const AlbumGroup& group);
-
-[[nodiscard]] std::string edition_said(const AlbumRelease& one, const AlbumWeighing& weighing);
-
 [[nodiscard]] std::vector<Evidence> album_evidence(const AlbumClues& clues, const AlbumRelease& one, const AlbumWeighing& weighing);
 
 }

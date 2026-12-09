@@ -17,7 +17,6 @@
 #include "library.hpp"
 #include "options.hpp"
 #include "said.hpp"
-#include "searching.hpp"
 #include "intake.hpp"
 #include "intakeform.hpp"
 #include "episodes.hpp"
@@ -137,90 +136,6 @@ tal::Task<void> LibraryDesk::reverting(std::weak_ptr<HistoryCard> card, std::vec
     }
 
     if (const std::shared_ptr<HistoryCard> one = card.lock()) one->reverted(why);
-}
-
-// The search for the item `item` of `intake` that its pane does not hold (Enter or Ctrl+F in the
-// window of the intake): an album is searched for as an album (`album_searched`, of the sources of
-// music the screen gives, `consult`); without a source, or for the albums of an artist, or for a
-// film without the sources of films, the title is asked by hand at once, from what is known of the
-// item (`titling`). With `typed` (the address of a link given in the card of the item) the album
-// window searches that at once.
-void LibraryDesk::searched(const std::shared_ptr<Intake>& intake, std::size_t item, std::string typed) {
-    if (intake == nullptr || item >= intake->items().size()) return;
-
-    const Intake::Item& one = intake->items()[item];
-
-    if (intake->library().holding == Holding::music && !music_.empty() && one.known.albums == 0) {
-        album_searched(intake, item, std::move(typed));
-
-        return;
-    }
-
-    titling(intake, item, one.known.name.title.empty() ? std::string{} : titled_of(one.known.name));
-}
-
-// The window that searches the sources of music for the album `item` of `intake`, by its artist
-// and title, weighed by its tracks as the window knows them: the release chosen names its folder
-// and its tracks (`Intake::release_chosen`), or says why it cannot, the window staying open; a
-// track alone is named "Artist - Album (Year)" (`Intake::name`). The rest as for a film
-// (`searched`), the address `typed` searched at once in place of the album.
-void LibraryDesk::album_searched(const std::shared_ptr<Intake>& intake, std::size_t item, std::string typed) {
-    const Intake::Item& one = intake->items()[item];
-    AlbumClues clues = one.album ? one.album->clues : AlbumClues{};
-
-    clues.artist = one.known.artist;
-    clues.album = one.known.name.title;
-    clues.year = one.known.name.year;
-
-    auto form = std::make_shared<AlbumSearchForm>(one.name, std::move(clues), intake->music_inquiry());
-    const std::weak_ptr<AlbumSearchForm> held = form;
-    const std::weak_ptr<Intake> asking = intake;
-
-    hooks_.add(form->on<AlbumIdentified>([this, held, asking, item](AlbumIdentified& what) {
-        const std::shared_ptr<Intake> owner = asking.lock();
-        const std::shared_ptr<AlbumSearchForm> window = held.lock();
-
-        if (owner == nullptr) return;
-
-        const AlbumRelease& release = what.release;
-        const std::optional<int> year = release.first_year ? release.first_year : release.year;
-
-        if (owner->items()[item].foldered) {
-            const std::string why = owner->release_chosen(item, release);
-
-            if (!why.empty()) {
-                if (window != nullptr) window->refused(why);
-
-                return;
-            }
-        } else {
-            (void)owner->name(item, release.artist + " - " + release.title + (year ? " (" + std::to_string(*year) + ")" : std::string{}), false);
-        }
-
-        if (window != nullptr) window->close();
-
-        if (!what.next) return;
-
-        if (const std::optional<std::size_t> next = owner->next_open(item)) works_.run(searched_next(asking, *next));
-    }));
-    hooks_.add(form->on<ManualAsked>([this, held, asking, item](ManualAsked&) {
-        if (const std::shared_ptr<AlbumSearchForm> window = held.lock()) window->close();
-
-        titling(asking, item);
-    }));
-
-    if (!shown(form)) return;
-
-    form->focused();
-
-    if (!typed.empty()) form->search_for(std::move(typed));
-}
-
-// The window that searches the sources for the item `item` of `intake`, once the one before closed.
-tal::Task<void> LibraryDesk::searched_next(std::weak_ptr<Intake> intake, std::size_t item) {
-    co_await tal::after(std::chrono::milliseconds{0});
-
-    if (const std::shared_ptr<Intake> one = intake.lock()) searched(one, item);
 }
 
 // The title and year of the item `item` of `intake` asked by hand (Enter in its window without a

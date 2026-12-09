@@ -7,15 +7,17 @@
 #include <utility>
 
 #include "tal/clock.hpp"
+#include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
 #include "options.hpp"
 #include "said.hpp"
 #include "tidying.hpp"
 
-// What the sources say of a film or a series being sought, without a view of it: what is typed and
-// the kind sought, how each source answers, the results in order and the details of the one
-// pointed at. Each change is told (`SeekingChanged`), for the parts of a pane that show it.
+// What the sources say of a film or a series being sought (`WorkSeeking`), or of an album
+// (`AlbumSeeking`), without a view of it: what is typed, how the sources answer, the results in
+// order and the details of the one pointed at. Each change is told (`SeekingChanged`), for the
+// parts of a pane that show it.
 namespace twa {
 
 namespace {
@@ -537,6 +539,150 @@ tal::Task<std::vector<Candidate>> WorkSeeking::number_asked(std::size_t at, twa:
 
 // Tells that the part `part` changed.
 void WorkSeeking::rang(SeekingChanged::Part part) {
+    SeekingChanged told{part};
+
+    bell_.ring(told);
+}
+
+// The seeking of the album whose tracks say `clues`, asked through `inquiry` (`Inquiry::releases`):
+// the artist and the album from them; the releases the sources gave it already (`found`, when they
+// were asked) are what it has found, unasked.
+AlbumSeeking::AlbumSeeking(AlbumClues clues, std::shared_ptr<Inquiry> inquiry, std::optional<std::vector<AlbumRelease>> found)
+    : clues_(std::move(clues)), inquiry_(std::move(inquiry)), artist_(clues_.artist), album_(clues_.album) {
+    if (!found) return;
+
+    answered_ = true;
+    held(std::move(*found));
+}
+
+// What is typed, as the clues of the album: the artist and the album typed, the rest of its tracks;
+// with an address typed in place of the album, the album its tracks say.
+AlbumClues AlbumSeeking::clues() const {
+    AlbumClues made = clues_;
+
+    if (!address_like(album_)) made.album = album_;
+
+    made.artist = artist_;
+
+    return made;
+}
+
+// The artist and the album typed set to `artist` and `album`: the sources are asked once the typing
+// rests (`paused`).
+void AlbumSeeking::typed(std::string artist, std::string album) {
+    if (artist == artist_ && album == album_) return;
+
+    artist_ = std::move(artist);
+    album_ = std::move(album);
+    pauses_.cancel();
+    pauses_.run(paused());
+}
+
+// Asks the sources once the typing rested for a while.
+tal::Task<void> AlbumSeeking::paused() {
+    co_await tal::after(typing_rest);
+
+    search();
+}
+
+// Asks the sources at once (`sought`), unless a search is under way: that one is asked once more
+// after it ends. Nothing without an album.
+void AlbumSeeking::search() {
+    pauses_.cancel();
+
+    if (album_.empty()) return;
+
+    if (searching_) {
+        wanted_ = true;
+
+        return;
+    }
+
+    searching_ = true;
+    wanted_ = false;
+    rang(SeekingChanged::Part::asking);
+    searches_.run(sought());
+}
+
+// The album typed set to `typed` and searched at once (`search`).
+void AlbumSeeking::search_for(std::string typed) {
+    album_ = std::move(typed);
+    search();
+}
+
+// Asks the sources the releases of what is typed, again while more was typed meanwhile, weighed by
+// the tracks: of the artist and the album, or of the address typed in place of the album (a release
+// or a group of releases of MusicBrainz, or a page of another site MusicBrainz links to one, which
+// `linked` says); then keeps the answers in the library and holds them.
+tal::Task<void> AlbumSeeking::sought() {
+    const std::shared_ptr<Inquiry> asking = inquiry_;
+    std::vector<AlbumRelease> made;
+
+    do {
+        wanted_ = false;
+
+        const AlbumClues now = clues();
+        const std::string typed = album_;
+        const std::optional<Link> link = link_of(typed);
+        AlbumAsked asked{now.artist, now.album};
+
+        linked_.clear();
+
+        if (link && link->number.kind == "musicbrainz") {
+            asked = AlbumAsked{};
+            asked.releases.push_back(link->number.id);
+            linked_ = said::search::from_link_release(link->site);
+        } else if (link && link->number.kind == "musicbrainz-group") {
+            asked = AlbumAsked{};
+            asked.groups.push_back(link->number.id);
+            linked_ = said::search::from_link_group(link->site);
+        } else if (address_like(typed)) {
+            asked = AlbumAsked{};
+            asked.addresses.push_back(std::string{tal::text::trimmed(typed)});
+            linked_ = said::search::from_link_page(site_of(typed));
+        }
+
+        rang(SeekingChanged::Part::asking);
+
+        try {
+            tal::Task<std::vector<AlbumRelease>> asking_now = asking->releases(std::move(asked));
+
+            made = co_await std::move(asking_now);
+        } catch (const tal::Trouble&) {
+            made.clear();
+        }
+    } while (wanted_);
+
+    try {
+        tal::Task<void> keeping = asking->kept();
+
+        co_await std::move(keeping);
+    } catch (const tal::Trouble&) {
+    }
+
+    searching_ = false;
+    answered_ = true;
+    ++searches_made_;
+    held(std::move(made));
+    rang(SeekingChanged::Part::results);
+}
+
+// Holds the releases `releases`, weighed by the tracks (`albums_judged`), in order of what speaks
+// for them.
+void AlbumSeeking::held(std::vector<AlbumRelease> releases) {
+    found_ = std::move(releases);
+    judged_ = albums_judged(clues(), found_);
+    order_.clear();
+
+    for (std::size_t at = 0; at < found_.size(); ++at) order_.push_back(at);
+
+    const auto share = [this](std::size_t at) { return at < judged_.certainties.size() ? judged_.certainties[at] : 0.0; };
+
+    std::stable_sort(order_.begin(), order_.end(), [&share](std::size_t one, std::size_t other) { return share(one) > share(other); });
+}
+
+// Tells that the part `part` changed.
+void AlbumSeeking::rang(SeekingChanged::Part part) {
     SeekingChanged told{part};
 
     bell_.ring(told);

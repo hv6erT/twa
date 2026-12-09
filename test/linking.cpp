@@ -29,7 +29,6 @@
 #include "properties.hpp"
 #include "said.hpp"
 #include "screen.hpp"
-#include "searching.hpp"
 #include "seeking.hpp"
 #include "seeksections.hpp"
 #include "shelving.hpp"
@@ -412,7 +411,7 @@ TRIAL("Linking: TVmaze, AniList and Wikidata find works by their numbers") {
     OUGHT(wikidata.knows("filmweb") && wikidata.knows("letterboxd") && wikidata.knows("wikipedia") && !wikidata.knows("tvmaze"));
 }
 
-// The window of an album with an address typed in place of the album: a release of MusicBrainz is
+// The search of an album with an address typed in place of the album: a release of MusicBrainz is
 // asked for by its number, a group of releases by its releases, the page of another site by what
 // MusicBrainz links it to; the line over the results says what the address gave, the album and
 // the artist typed are not searched.
@@ -441,44 +440,54 @@ TRIAL("Linking: an album by the address of its release, of its group, of a page 
     clues.artist = "Band";
     clues.album = "Jeden";
 
+    twa::AlbumSeeking seeking{clues, inquiry, std::nullopt};
     tal::Document document{scene.time()};
-    tal::Layers& layers = document.children().add<tal::Layers>();
-    auto form = std::make_shared<twa::AlbumSearchForm>("Pół", clues, inquiry);
+    auto form = std::make_shared<tal::Form>("seek");
+    auto& seek = form->body().children().add<twa::AlbumSeekSection>();
+    auto& releases = form->body().children().add<twa::ReleasesSection>();
+    const tal::Hook heard = seeking.on<twa::SeekingChanged>([&](twa::SeekingChanged&) {
+        seek.shown();
+        releases.bind(&seeking);
+        releases.shown(std::nullopt, false);
+    });
     const auto typed = [&](const std::string& text) {
-        form->search_for(text);
-        UNTIL(desk.loop, !form->searching());
+        seeking.search_for(text);
+        UNTIL(desk.loop, !seeking.searching());
         QUIETED(desk.loop);
         scene.wait(0ms);
     };
 
-    (void)layers.open(form);
+    seek.bind(&seeking);
+    releases.bind(&seeking);
+    (void)document.children().add<tal::Layers>().open(form);
     scene.show(document);
-    UNTIL(desk.loop, !form->searching());
+    seeking.search();
+    UNTIL(desk.loop, !seeking.searching());
     scene.wait(0ms);
 
-    SAME(form->found().size(), std::size_t{0});
+    SAME(seeking.found().size(), std::size_t{0});
 
     typed("https://musicbrainz.org/release/" + release);
 
-    SAME(form->found().size(), std::size_t{1});
-    SAME(form->found().empty() ? std::string{} : form->found().front().title, std::string{"Jeden"});
+    SAME(seeking.found().size(), std::size_t{1});
+    SAME(seeking.found().empty() ? std::string{} : seeking.found().front().title, std::string{"Jeden"});
     OUGHT(scene.where(twa::said::search::from_link_release("MusicBrainz")).has_value());
 
     typed("https://musicbrainz.org/release-group/" + group);
 
-    SAME(form->found().size(), std::size_t{1});
-    SAME(form->found().empty() ? std::string{} : form->found().front().id, other);
+    SAME(seeking.found().size(), std::size_t{1});
+    SAME(seeking.found().empty() ? std::string{} : seeking.found().front().id, other);
     OUGHT(scene.where(twa::said::search::from_link_group("MusicBrainz")).has_value());
 
     typed("https://www.discogs.com/release/123-Band-Jeden");
 
-    SAME(form->found().size(), std::size_t{1});
-    SAME(form->found().empty() ? std::string{} : form->found().front().id, release);
+    SAME(seeking.found().size(), std::size_t{1});
+    SAME(seeking.found().empty() ? std::string{} : seeking.found().front().id, release);
     OUGHT(scene.where(twa::said::search::from_link_page("Discogs")).has_value());
 
     typed("https://band.bandcamp.com/album/nic");
 
-    SAME(form->found().size(), std::size_t{0});
+    SAME(seeking.found().size(), std::size_t{0});
     OUGHT(scene.where(twa::said::search::none()).has_value());
     SAME(asked(desk, "query="), std::ptrdiff_t{1});
 }

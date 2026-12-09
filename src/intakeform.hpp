@@ -22,12 +22,6 @@
 
 namespace twa {
 
-struct SearchAsked : tal::Event {
-    explicit SearchAsked(std::size_t which) : item(which) {}
-
-    std::size_t item;
-};
-
 struct TitlingAsked : tal::Event {
     TitlingAsked(std::size_t which, std::string given) : item(which), typed(std::move(given)) {}
 
@@ -88,6 +82,10 @@ private:
     void asked(std::size_t item);
 
     void chosen(Recognized made, bool next);
+
+    void released(const AlbumRelease& release, bool next);
+
+    void onward(std::size_t item);
 
     std::shared_ptr<Intake> intake_;
     std::shared_ptr<Rows> rows_;

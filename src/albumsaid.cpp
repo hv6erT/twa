@@ -1,8 +1,6 @@
 #include "albumsaid.hpp"
 
-#include <chrono>
 
-#include "mediasaid.hpp"
 #include "said.hpp"
 
 // What speaks for an album the sources give, in words: its edition in a line and each piece of
@@ -50,51 +48,6 @@ std::string weight_said(int weight) {
         case -2: return said::intake::ev_strong_down();
         default: return said::intake::ev_even();
     }
-}
-
-// The album `group` as a line: "Artist – Title (Year)".
-std::string group_said(const AlbumGroup& group) {
-    return (group.artist.empty() ? std::string{} : group.artist + " – ") + group.title + (group.year ? " (" + std::to_string(*group.year) + ")" : std::string{});
-}
-
-// The edition `one` in a line: its medium (and discs), its country and year, its tracks and their
-// length together, and how many lengths of the files `weighing` found near, with the tracks it
-// has more and the files it has not: "CD · GB 1997 · 12 utworów · 53:21 · długości 12 z 12".
-std::string edition_said(const AlbumRelease& one, const AlbumWeighing& weighing) {
-    std::vector<std::string> parts;
-    std::chrono::milliseconds length{};
-    bool timed = !one.tracks.empty();
-
-    if (!one.medium.empty()) parts.push_back(one.medium + (one.discs > 1 ? " ×" + std::to_string(one.discs) : std::string{}));
-
-    const std::string when = one.country + (one.country.empty() || !one.year ? "" : " ") + (one.year ? std::to_string(*one.year) : std::string{});
-
-    if (!when.empty()) parts.push_back(when);
-
-    parts.push_back(said::shelf::tracks(one.tracks.size(), std::to_string(one.tracks.size())));
-
-    for (const Released& track : one.tracks) {
-        if (!track.length) timed = false;
-        else length += *track.length;
-    }
-
-    if (timed) parts.push_back(clocked(length));
-
-    if (weighing.timed > 0) {
-        std::string lengths = said::intake::edition_lengths(std::to_string(weighing.near), std::to_string(weighing.timed));
-
-        if (weighing.missing > 0) lengths += ", " + said::intake::edition_surplus(std::to_string(weighing.missing));
-
-        if (weighing.extra > 0) lengths += ", " + said::intake::edition_alien(std::to_string(weighing.extra));
-
-        parts.push_back(lengths);
-    }
-
-    std::string made;
-
-    for (const std::string& part : parts) made += (made.empty() ? "" : " · ") + part;
-
-    return made;
 }
 
 // What speaks for `one` and against it in words, by its weighing `weighing` against the album on

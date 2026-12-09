@@ -38,19 +38,11 @@ public:
 
     void unfounding(tal::Path root);
 
-    void searched(const std::shared_ptr<Intake>& intake, std::size_t item, std::string typed = {});
-
-    void consult(std::vector<std::shared_ptr<Source>> music) { music_ = std::move(music); }
-
     void titling(std::weak_ptr<Intake> intake, std::size_t item, std::string typed = {}, std::weak_ptr<tal::Window> over = {});
 
     void revert(std::shared_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
 
 private:
-    void album_searched(const std::shared_ptr<Intake>& intake, std::size_t item, std::string typed);
-
-    [[nodiscard]] tal::Task<void> searched_next(std::weak_ptr<Intake> intake, std::size_t item);
-
     [[nodiscard]] tal::Task<void> unfound_asked(tal::Path root);
 
     [[nodiscard]] tal::Task<void> unfounded(tal::Path root, std::vector<tal::fs::Entry> thrown, bool erasing);
@@ -59,7 +51,6 @@ private:
 
     tal::Port<tal::fs::Files> files_;
     std::shared_ptr<Operations> operations_;
-    std::vector<std::shared_ptr<Source>> music_;
 };
 
 }

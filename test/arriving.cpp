@@ -35,7 +35,7 @@
 #include "pictures.hpp"
 #include "said.hpp"
 #include "screen.hpp"
-#include "searching.hpp"
+#include "seeking.hpp"
 #include "seeksections.hpp"
 #include "tidying.hpp"
 
@@ -1835,10 +1835,10 @@ std::string ok_release(const std::string& id, const std::string& group, const st
 
 // An album without tags, named by its folder alone: MusicBrainz is asked by that name, and of the
 // albums it gives the one whose tracks are as long as the files is certain, chosen at once, its
-// first country's CD the edition; the folder and the tracks named by it. A digit picks another
-// album, its best edition, the tracks it lacks left out of it; Tab goes from one edition of the
-// album to the next and back. The window lists the albums with their shares and editions, and
-// what speaks for the one chosen.
+// first country's CD the edition; the folder and the tracks named by it. Its pane lists the
+// releases with their fit, the tracks of the one under the cursor paired with the files and what
+// speaks for it (W9d); a digit on the list picks another release, the tracks it lacks left out of
+// it, or back.
 TRIAL("Arriving: an album without tags told by the lengths of its tracks") {
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
@@ -1889,42 +1889,56 @@ TRIAL("Arriving: an album without tags told by the lengths of its tracks") {
     window->point(shown.index("ok_computer_rip"));
     scene.wait(0ms);
 
-    const std::vector<std::string>& detail = window->detail();
-    const auto shows = [&detail](const std::string& text) { return std::find(detail.begin(), detail.end(), text) != detail.end(); };
+    const twa::AlbumSeeking* seeking = window->pane().album();
 
-    OUGHT(shows("── " + twa::said::intake::album_candidates()));
-    const auto begins = [&detail](const std::string& text) { return std::any_of(detail.begin(), detail.end(), [&text](const std::string& one) { return one.starts_with(text); }); };
+    OUGHT(seeking != nullptr);
 
-    OUGHT(begins("●1  Radiohead – OK Computer (1997) · MusicBrainz 9"));
-    OUGHT(shows("    " + twa::said::intake::edition("CD · GB 1997 · " + twa::said::shelf::tracks(3, "3") + " · 10:20 · " + twa::said::intake::edition_lengths("3", "3"))));
-    OUGHT(begins(" 2  Radiohead – OK Computer OKNOTOK 1997 2017 (2017) · "));
-    OUGHT(begins(twa::said::intake::ev_year()));
-    OUGHT(!begins(twa::said::intake::ev_artist()));
-    OUGHT(shows("── " + twa::said::intake::evidence("1")));
-    OUGHT(std::any_of(detail.begin(), detail.end(), [](const std::string& one) {
-        return one.starts_with(twa::said::intake::ev_lengths()) && one.ends_with(twa::said::intake::ev_lengths_said("3", "3") + "  " + twa::said::intake::ev_strong_up());
-    }));
+    if (seeking == nullptr) return;
+
+    const tal::Table& releases = window->pane().releases().results();
+    const auto place_of = [seeking](const std::string& id) {
+        for (std::size_t at = 0; at < seeking->order().size(); ++at)
+            if (seeking->found()[seeking->order()[at]].id == id) return at;
+
+        return seeking->order().size();
+    };
+    const auto digit = [&](const std::string& id) {
+        window->list().focus();
+        scene.press(Key{static_cast<char32_t>(U'1' + place_of(id))});
+        shown.settled();
+    };
+
+    SAME(releases.model().rows(), std::size_t{3});
+    SAME(place_of("r-gb"), std::size_t{0});
+    SAME(releases.model().entry(0, 1).text, std::string{"✔"});
+    SAME(releases.model().entry(0, 2).text, std::string{"OK Computer · Radiohead"});
+    SAME(releases.model().entry(0, 5).text, std::string{"CD · GB"});
+    SAME(window->pane().tracks().named(), "── " + twa::said::search::tracks("1") + " ");
+    SAME(window->pane().tracks().tracks().model().rows(), std::size_t{3});
+    SAME(window->pane().tracks().tracks().model().entry(2, 3).text, std::string{"Subterranean Homesick Alien"});
+
+    const std::string& evidence = window->pane().tracks().evidence();
+
+    OUGHT(evidence.find("✓ " + twa::said::intake::ev_lengths()) != std::string::npos);
+    OUGHT(evidence.find(twa::said::intake::ev_year()) != std::string::npos);
+    OUGHT(evidence.find(twa::said::intake::ev_artist()) == std::string::npos);
     OUGHT(scene.where(twa::said::intake::untagged()).has_value());
 
-    scene.press(Key{U'2'});
-    shown.settled();
+    digit("r-ox");
 
     SAME(release(), std::string{"r-ox"});
     SAME(shown.item("ok_computer_rip").known.target, std::string{"Radiohead/OK Computer OKNOTOK 1997 2017 (2017)"});
 
-    scene.press(Key{U'1'});
-    shown.settled();
+    digit("r-gb");
 
     SAME(release(), std::string{"r-gb"});
 
-    scene.press(Key{tal::Code::tab});
-    shown.settled();
+    digit("r-us");
 
     SAME(release(), std::string{"r-us"});
     OUGHT(shown.item("ok_computer_rip").chosen);
 
-    scene.press(Key{tal::Code::tab});
-    shown.settled();
+    digit("r-gb");
 
     SAME(release(), std::string{"r-gb"});
 }
