@@ -1089,12 +1089,13 @@ SheetSection nfo_section(const Item& item) {
     return SheetSection{"nfo", said::sheet::sections::nfo(), {std::move(group)}};
 }
 
-// The section of the numbers of an item at the sources, each an action that opens its page; that
-// there is none without one.
-SheetSection identity_section(const std::vector<Identity>& identities) {
+// The section of the numbers of an item at the sources, each an action that opens its page, that of
+// IMDb with its rating beside (`imdb_rating`) when the files of IMDb give one; that there is none
+// without one.
+SheetSection identity_section(const std::vector<Identity>& identities, const std::string& imdb_rating) {
     SheetGroup group{said::sheet::groups::numbers(), {}};
 
-    for (const Identity& one : identities) group.rows.push_back(SheetRow{"identity." + one.kind, source_named(one.kind), one.id, {}, RowKind::action, one.kind + ":" + one.id});
+    for (const Identity& one : identities) group.rows.push_back(SheetRow{"identity." + one.kind, source_named(one.kind), one.id, one.kind == "imdb" ? imdb_rating : std::string{}, RowKind::action, one.kind + ":" + one.id});
 
     if (identities.empty()) group.rows.push_back(SheetRow{"identity", {}, said::item::no_numbers(), {}, RowKind::read});
 
@@ -1790,7 +1791,7 @@ PropertySheet sheet_of(const SheetSource& source) {
 
     if (source.item != nullptr) {
         made.sections.push_back(nfo_section(*source.item));
-        made.sections.push_back(identity_section(source.identities));
+        made.sections.push_back(identity_section(source.identities, source.imdb_rating));
 
         for (SheetSection& section : files_sections(*source.item)) made.sections.push_back(std::move(section));
 

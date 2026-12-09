@@ -558,6 +558,7 @@ void QueueView::headed(const std::shared_ptr<Operation>& one) {
     std::string from;
 
     if (!one->sources().empty()) from = said::operations::from(one->sources().front().where.parent().text());
+    else if (one->fetching() != nullptr) from = said::operations::from(one->fetching()->origin());
 
     title_->text = sign(stage) + " " + twa::described(*one);
     restaged(*title_, stage);
@@ -582,7 +583,15 @@ void QueueView::headed(const std::shared_ptr<Operation>& one) {
         if (const std::optional<std::chrono::seconds> left = one->remaining()) said.push_back(said::operations::left(lasting(*left)));
     }
 
-    if (one->total() > 1) {
+    if (const Fetching* fetching = one->fetching()) {
+        std::size_t files = 0;
+
+        for (std::size_t at = 0; at < one->total(); ++at)
+            if (fetching->cut(at)) ++files;
+
+        if (one->done() < one->total() && fetching->cut(one->done())) said.push_back(said::operations::fetch_file(std::to_string(one->done() + 1), std::to_string(files)));
+        else if (one->done() < one->total()) said.push_back(said::operations::fetch_index());
+    } else if (one->total() > 1) {
         const std::string at = std::to_string(std::min(one->done() + 1, one->total()));
         const std::string of = std::to_string(one->total());
 

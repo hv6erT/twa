@@ -261,6 +261,7 @@
       {"select": "about label.version", "style": {"ink": "black", "paper": "rgb452", "padding": [0, 1, 0, 1]}},
       {"select": "about label.heading", "style": {"ink": "red", "bold": true}},
       {"select": "about label.key", "style": {"ink": "black"}},
+      {"select": "about label.named", "style": {"ink": "black", "padding": [1, 0, 0, 0]}},
       {"select": "about label.hint", "style": {"ink": "black"}},
       {"select": "about table::key", "style": {"ink": "black"}},
       {"select": "about table::note", "style": {"ink": "black"}},

@@ -79,6 +79,7 @@ std::string title_of(const Question& one, Operation::Kind kind) {
         case Operation::Kind::check: return said::forms::cannot::check();
         case Operation::Kind::finish: return said::forms::cannot::finish();
         case Operation::Kind::take_back: return said::forms::cannot::take_back();
+        case Operation::Kind::fetch: return said::forms::cannot::fetch();
     }
 
     return {};
@@ -683,6 +684,47 @@ KeyForm::KeyForm(std::string_view store, const KeyAbout& about) : Form(said::sou
         notified(forgotten);
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
+}
+
+// The window of IMDb's files (in the class "imdb"): how much there is to download, said once the
+// server told it (`sized`), and "Download" (Enter), which tells `ImdbFetchAsked`; with the files
+// there (`held`), "Refresh" in its place and "Remove files", which tells `ImdbRemoveAsked`.
+// Without the sizes the download waits; when the server does not answer, the window says so.
+ImdbForm::ImdbForm(bool held) : Form(said::sources::imdb_title()) {
+    add_class("imdb");
+
+    size_ = &body().children().add<tal::Label>(said::sources::imdb_asking());
+    fetch_ = std::make_shared<tal::Action>(held ? said::sources::imdb_refresh() : said::sources::imdb_download(), std::nullopt, tal::Key{tal::Code::enter});
+    remove_ = std::make_shared<tal::Action>(said::sources::imdb_remove());
+    cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
+    fetch_->enable(false);
+    answer(fetch_);
+    primary(*this, *fetch_);
+
+    if (held) answer(remove_);
+
+    answer(cancel_);
+
+    heard_.add(fetch_->on<tal::Run>([this](tal::Run&) {
+        ImdbFetchAsked asked;
+
+        notified(asked);
+    }));
+    heard_.add(remove_->on<tal::Run>([this](tal::Run&) {
+        ImdbRemoveAsked asked;
+
+        notified(asked);
+    }));
+    heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
+}
+
+// How many `bytes` there are to download, the download offered from now on and its button focused
+// (it could not be while it was off); none when the server did not answer.
+void ImdbForm::sized(std::optional<std::uint64_t> bytes) {
+    size_->text = bytes ? said::sources::imdb_size(tal::text::size(*bytes)) : said::sources::imdb_unreached();
+    fetch_->enable(bytes.has_value());
+
+    if (tal::Button* fetching = button_of(*this, *fetch_); bytes && fetching != nullptr) fetching->focus();
 }
 
 // The window of the login of a share (in the class "login"), `address`, of `server`: what the

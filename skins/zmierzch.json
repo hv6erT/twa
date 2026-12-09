@@ -260,6 +260,7 @@
       {"select": "about label.version", "style": {"ink": "#d4ecf8", "paper": "#1d2c3a", "padding": [0, 1, 0, 1]}},
       {"select": "about label.heading", "style": {"ink": "#8a93a3", "bold": true}},
       {"select": "about label.key", "style": {"ink": "#6f7684"}},
+      {"select": "about label.named", "style": {"ink": "#6f7684", "padding": [1, 0, 0, 0]}},
       {"select": "about label.hint", "style": {"ink": "#6f7684"}},
       {"select": "about table::key", "style": {"ink": "#6f7684"}},
       {"select": "about table::note", "style": {"ink": "#9aa3b2"}},

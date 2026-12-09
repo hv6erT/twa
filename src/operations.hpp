@@ -59,9 +59,26 @@ class Operations;
 
 struct TidyLog;
 
+class Fetching {
+public:
+    virtual ~Fetching() = default;
+
+    [[nodiscard]] virtual std::string name() const = 0;
+
+    [[nodiscard]] virtual std::string origin() const = 0;
+
+    [[nodiscard]] virtual std::vector<std::string> steps() const = 0;
+
+    [[nodiscard]] virtual std::vector<std::uint64_t> sizes() const = 0;
+
+    [[nodiscard]] virtual bool cut(std::size_t step) const = 0;
+
+    [[nodiscard]] virtual tal::Task<void> step(std::size_t at, std::shared_ptr<tal::Progress> progress, std::shared_ptr<tal::Pause> pause) = 0;
+};
+
 class Operation : public std::enable_shared_from_this<Operation> {
 public:
-    enum class Kind { copy, move, trash, erase, undo, redo, alter, check, finish, take_back };
+    enum class Kind { copy, move, trash, erase, undo, redo, alter, check, finish, take_back, fetch };
 
     enum class Deed { copied, moved, trashed, erased, made, altered };
 
@@ -97,6 +114,8 @@ public:
 
     Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log);
 
+    Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::shared_ptr<Fetching> fetching, tal::Path folder);
+
     Operation(const Operation&) = delete;
     Operation& operator=(const Operation&) = delete;
 
@@ -131,6 +150,8 @@ public:
     [[nodiscard]] bool finishing() const { return kind_ == Kind::finish || kind_ == Kind::take_back; }
 
     [[nodiscard]] const tal::Path& root() const { return root_; }
+
+    [[nodiscard]] const Fetching* fetching() const { return fetching_.get(); }
 
     [[nodiscard]] const std::string& current() const { return current_; }
 
@@ -230,6 +251,10 @@ private:
 
     tal::Task<void> checked(std::size_t at);
 
+    tal::Task<void> fetched(std::size_t at);
+
+    tal::Task<void> fetching(std::size_t at, tal::Pending<bool> outcome);
+
     tal::Task<Answer> asked(Question one);
 
     tal::Task<Answer> settled(Question one);
@@ -283,7 +308,10 @@ private:
     std::vector<std::pair<int, Answer>> always_;
     std::vector<bool> sounds_;
     std::vector<std::pair<tal::fs::Entry, Checked>> checks_;
+    std::shared_ptr<Fetching> fetching_;
+    std::optional<tal::Pending<bool>> cutting_;
     tal::Scope scope_;
+    tal::Scope fetch_scope_;
 };
 
 class Operations : public tal::Model {
@@ -301,6 +329,8 @@ public:
     std::shared_ptr<Operation> replay(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<Operation::Trace> steps, std::string label);
 
     std::shared_ptr<Operation> check(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::vector<bool> sounds);
+
+    std::shared_ptr<Operation> fetch(tal::Port<tal::fs::Files> files, std::shared_ptr<Fetching> fetching, tal::Path folder);
 
     [[nodiscard]] const std::vector<std::shared_ptr<Operation>>& all() const { return held_; }
 

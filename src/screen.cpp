@@ -171,6 +171,10 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     if (const tal::Path folder = texts_folder(*options_); !folder.empty()) works_.run(translated(folder, translations == nullptr));
 
     spoken_ = options_->language();
+    imdb_ = std::make_shared<ImdbSource>(files_);
+    imdb_->place(imdb_folder(options_->settings().where()));
+    every_source_.push_back(imdb_);
+    works_.run(imdb_dated_again());
 
     tal::Column& column = children().add<tal::Column>();
     tal::Row& over = column.children().add<tal::Row>();
@@ -376,6 +380,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         actions_->asked();
         actions_->summed();
         logs_held();
+        imdb_followed();
 
         if (quitting_ && !operations_->busy()) {
             quitting_ = false;

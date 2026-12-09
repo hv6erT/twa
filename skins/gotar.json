@@ -261,6 +261,7 @@
       {"select": "about label.version", "style": {"ink": "white", "paper": "blue", "padding": [0, 1, 0, 1]}},
       {"select": "about label.heading", "style": {"ink": "brightred", "bold": true}},
       {"select": "about label.key", "style": {"ink": "lightgray"}},
+      {"select": "about label.named", "style": {"ink": "lightgray", "padding": [1, 0, 0, 0]}},
       {"select": "about label.hint", "style": {"ink": "lightgray"}},
       {"select": "about table::key", "style": {"ink": "lightgray"}},
       {"select": "about table::note", "style": {"ink": "lightgray"}},

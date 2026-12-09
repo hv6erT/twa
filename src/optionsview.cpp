@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <string_view>
 #include <utility>
 
@@ -25,6 +26,17 @@
 namespace twa {
 
 namespace {
+
+// The day and the month of a date written "2026-12-09", as "9.12"; the date itself for anything
+// else.
+std::string day_month(const std::string& date) {
+    if (date.size() != 10 || date[4] != '-' || date[7] != '-') return date;
+
+    const int month = std::atoi(date.substr(5, 2).c_str());
+    const int day = std::atoi(date.substr(8, 2).c_str());
+
+    return month > 0 && day > 0 ? std::to_string(day) + "." + std::to_string(month) : date;
+}
 
 // How wide the tree of the parts is, and how wide with its icons alone.
 constexpr int parts_wide = 24;
@@ -1402,6 +1414,7 @@ public:
                 const std::string& id = all[one.ids[what.row]].id;
 
                 if (id == "tmdb" || id == "acoustid") card_.ask(OptionAsked::What::secret, id);
+                else if (id == "imdb") card_.ask(OptionAsked::What::imdb, id);
             }));
         }
 
@@ -1466,6 +1479,16 @@ private:
             bool on = one.on;
 
             if (one.on && one.id == "tmdb") state = !keyed_ ? said::sources::unkeyed() : *keyed_ ? said::sources::keyed() : said::sources::no_key();
+
+            if (one.id == "imdb") {
+                const ImdbState& imdb = options().imdb();
+
+                if (imdb.loading) state = said::sources::imdb_loading(std::to_string(*imdb.loading));
+                else if (imdb.date) state = said::sources::imdb_dated(day_month(*imdb.date));
+                else state = said::sources::imdb_none();
+
+                if (!imdb.loading && !imdb.date) marked = "warn";
+            }
 
             if (one.id == "acoustid") {
                 on = one.on && fpcalc_ == true && heard_keyed_ == true;
@@ -1797,6 +1820,7 @@ OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
     }));
     hooks_.add(card->options().on<OptionsAltered>([this](OptionsAltered&) { part_->refreshed(); }));
     hooks_.add(card->options().on<TranslationsRead>([this](TranslationsRead&) { part_->refreshed(); }));
+    hooks_.add(card->options().on<ImdbChanged>([this](ImdbChanged&) { part_->refreshed(); }));
 }
 
 // The focus goes into the part shown.

@@ -194,11 +194,17 @@ Folder biblioteki pokazuje stan każdej pozycji:
 Rozpoznanie idzie w tle, z nazw, plików NFO i długości na dysku; Esc je zatrzymuje. To, co
 ustaliło, zostaje w `.twa/seen.json`, więc przy kolejnym otwarciu folderu twa czyta tylko
 pozycje, które się zmieniły (Ctrl+R czyta wszystkie). Źródła (Opcje → Biblioteka → Źródła: TMDB, Wikidata,
-TVmaze, AniList, w kolejności pierwszeństwa) są pytane o to, czego dysk nie rozstrzyga; ich
+TVmaze, AniList, IMDb, w kolejności pierwszeństwa) są pytane o to, czego dysk nie rozstrzyga; ich
 odpowiedzi zostają w `.twa`. TMDB wymaga własnego klucza (themoviedb.org → Settings → API), który
 trafia do magazynu systemu. AcoustID (rozpoznawanie utworów po dźwięku) też ma klucz w magazynie
 systemu (klucz aplikacji z acoustid.org/new-application, nie klucz użytkownika z acoustid.org/api-key; Enter na jego wierszu) i działa tylko z programem fpcalc
 leżącym obok twa; bez któregoś z nich wiersz mówi, czego brak, i AcoustID jest wyłączony.
+IMDb to pliki pobierane raz (datasets.imdbws.com, do użytku osobistego): Enter na jego wierszu
+mówi, ile jest do pobrania, i stawia pobieranie w kolejce zadań (F7), gdzie można je zawiesić i
+wznowić w miejscu przerwania. Z plików twa robi własny indeks w folderze ustawień (`imdb`) i usuwa
+pobrane archiwa; odtąd wyszukiwanie filmów i seriali (tytuły, lata, odcinki) działa bez sieci,
+a karta pozycji pokazuje ocenę IMDb z liczbą głosów. Wiersz podaje dzień plików; Enter odświeża je
+albo usuwa.
 
 Alt+U otwiera przegląd całej biblioteki, w której jest aktywna karta folderu: to samo okno i to
 samo sito co przy wrzucaniu, ale tylko z tym, co odstaje od zasad. Przegląd schodzi po drzewie

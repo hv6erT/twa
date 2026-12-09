@@ -521,6 +521,18 @@ void Options::translations(std::shared_ptr<const Translations> given) {
     bell_.ring(made);
 }
 
+// How IMDb's files stand: the date of the index, and how far a fetching of them is; tells
+// `ImdbChanged` when that changed.
+void Options::imdb(ImdbState given) {
+    if (given == imdb_) return;
+
+    imdb_ = std::move(given);
+
+    ImdbChanged made;
+
+    bell_.ring(made);
+}
+
 // What a new card shows: the folder of the card shown, the home folder or this computer; a name the
 // settings give that twa does not know is the first.
 CardStart Options::card_start() const { return static_cast<CardStart>(named_at(start_names, settings_->get(preset::cards::start), 0)); }

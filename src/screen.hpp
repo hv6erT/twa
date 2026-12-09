@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -36,6 +37,7 @@
 #include "console.hpp"
 #include "folder.hpp"
 #include "forms.hpp"
+#include "imdbsource.hpp"
 #include "going.hpp"
 #include "tidying.hpp"
 #include "gallery.hpp"
@@ -110,6 +112,16 @@ public:
 
     tal::Task<void> keyed(std::weak_ptr<KeyForm> form, std::string source, std::optional<std::string> key, bool checked);
 
+    void imdb_asked();
+
+    tal::Task<void> imdb_sized(std::weak_ptr<ImdbForm> form);
+
+    tal::Task<void> imdb_removed();
+
+    tal::Task<void> imdb_dated_again();
+
+    void imdb_followed();
+
     [[nodiscard]] static std::string refusal_of(const tal::net::Response& answer);
 
     void optioned(OptionsPart part = OptionsPart::look);
@@ -141,6 +153,8 @@ public:
     [[nodiscard]] bool properties_copied();
 
     [[nodiscard]] Operations& operations() const { return *operations_; }
+
+    [[nodiscard]] ImdbSource& imdb() const { return *imdb_; }
 
     [[nodiscard]] Journal& journal() const { return *journal_; }
 
@@ -324,6 +338,9 @@ private:
     std::vector<std::pair<std::string, std::function<std::string()>>> wording_;
     std::shared_ptr<Options> options_;
     std::vector<std::shared_ptr<Source>> every_source_;
+    std::shared_ptr<ImdbSource> imdb_;
+    std::optional<std::vector<std::uint64_t>> imdb_sizes_;
+    std::weak_ptr<Operation> imdb_fetch_;
     TopBar* top_ = nullptr;
     tal::MenuBar* menubar_ = nullptr;
     tal::Label* menu_key_ = nullptr;

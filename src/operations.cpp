@@ -146,10 +146,21 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
     done_ = kind_ == Kind::finish ? log_->done() : 0;
 }
 
+// An operation of `queue` that fetches what `fetching` fetches into `folder`, through `files` for
+// the volume it claims: its steps in turn, each with its size in bytes (`fetched`). It waits until
+// the queue starts it.
+Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::shared_ptr<Fetching> fetching, tal::Path folder)
+    : queue_(&queue), kind_(Kind::fetch), files_(std::move(files)), target_(std::move(folder)), fetching_(std::move(fetching)) {
+    label_ = fetching_->name();
+    sizes_.assign(fetching_->steps().size(), 0);
+}
+
 // How many steps or sources the operation goes through: the steps of a log it finishes or takes
-// back, the steps it replays, else its sources.
+// back, the steps it replays or fetches, else its sources.
 std::size_t Operation::total() const {
     if (finishing()) return log_->steps.size();
+
+    if (fetching_ != nullptr) return sizes_.size();
 
     return replaying() ? steps_.size() : sources_.size();
 }
@@ -160,7 +171,7 @@ bool Operation::finished() const { return stage_ == Stage::done || stage_ == Sta
 // The bytes done so far: those of the sources finished and of the one under way, never more than
 // that one was counted to have.
 std::uint64_t Operation::bytes() const {
-    if (done_ >= sources_.size()) return banked_;
+    if (done_ >= sizes_.size()) return banked_;
 
     const std::uint64_t going = partial_ + (progress_ != nullptr ? progress_->done() : 0);
 
@@ -193,7 +204,10 @@ void Operation::answer(Answer chosen, bool always) {
 void Operation::cancel() {
     if (finished()) return;
 
-    if (started()) scope_.cancel();
+    if (started()) {
+        fetch_scope_.cancel();
+        scope_.cancel();
+    }
 
     answering_.reset();
     question_.reset();
@@ -230,6 +244,16 @@ void Operation::pause() {
     stage_ = Stage::paused;
 
     if (paused_from_ != Stage::waiting) pause_->hold();
+
+    // A step that a pause cuts short (a download) stops now; it goes on from where it stood once
+    // resumed.
+    if (cutting_) {
+        tal::Pending<bool> cut = *cutting_;
+
+        cutting_.reset();
+        fetch_scope_.cancel();
+        cut.settle(false);
+    }
 
     samples_.clear();
     changed();
@@ -457,6 +481,17 @@ tal::Task<void> Operation::ran() {
             tal::Task<void> ending = logged(step, false);
 
             co_await std::move(ending);
+        }
+
+        for (std::size_t at = 0; fetching_ != nullptr && at < sizes_.size(); ++at) {
+            tal::Task<void> fetching_step = fetched(at);
+
+            co_await std::move(fetching_step);
+
+            banked_ += sizes_[done_];
+            partial_ = 0;
+            progress_.reset();
+            ++done_;
         }
 
         for (std::size_t at = 0; at < sources_.size(); ++at) {
@@ -843,6 +878,15 @@ tal::Task<void> Operation::checked(std::size_t at) {
 // Only a copy and a move between volumes count; a move on one volume is a rename. What cannot be
 // read counts as nothing.
 tal::Task<void> Operation::counted() {
+    if (fetching_ != nullptr) {
+        sizes_ = fetching_->sizes();
+        sizes_.resize(fetching_->steps().size(), 0);
+
+        for (const std::uint64_t one : sizes_) size_ += one;
+
+        co_return;
+    }
+
     if (kind_ != Kind::copy && kind_ != Kind::move && kind_ != Kind::check) co_return;
 
     for (std::size_t at = 0; at < sources_.size(); ++at) {
@@ -880,6 +924,77 @@ tal::Task<void> Operation::counted() {
 
         size_ += sizes_[at];
     }
+}
+
+// The step `at` of what the operation fetches, its bytes counted as they come. A step a pause cuts
+// short (`Fetching::cut`, a download) runs on its own and stops at the pause; once resumed it runs
+// again and goes on from where it stood. Another rests inside while paused. A trouble ends the
+// operation as failed, with why.
+tal::Task<void> Operation::fetched(std::size_t at) {
+    const std::vector<std::string> names = fetching_->steps();
+
+    for (;;) {
+        tal::Task<void> resting = rest();
+
+        co_await std::move(resting);
+
+        current_ = at < names.size() ? names[at] : std::string{};
+        progress_ = std::make_shared<tal::Progress>();
+        changed();
+
+        if (!fetching_->cut(at)) {
+            try {
+                tal::Task<void> stepping = fetching_->step(at, progress_, pause_);
+
+                co_await std::move(stepping);
+            } catch (const tal::Trouble& why) {
+                troubles_.push_back(why.what());
+
+                throw Halted{true};
+            }
+
+            co_return;
+        }
+
+        tal::Pending<bool> outcome;
+
+        cutting_ = outcome;
+        fetch_scope_.run(fetching(at, outcome));
+
+        tal::Task<bool> waiting = outcome.task();
+        bool whole = false;
+
+        try {
+            whole = co_await std::move(waiting);
+        } catch (const tal::Trouble& why) {
+            cutting_.reset();
+            troubles_.push_back(why.what());
+
+            throw Halted{true};
+        }
+
+        cutting_.reset();
+
+        if (whole) co_return;
+    }
+}
+
+// The step `at`, cut short by a pause, run on its own: `outcome` settles true once it is done,
+// fails with its trouble, and is left alone when the step is cancelled.
+tal::Task<void> Operation::fetching(std::size_t at, tal::Pending<bool> outcome) {
+    try {
+        tal::Task<void> stepping = fetching_->step(at, progress_, pause_);
+
+        co_await std::move(stepping);
+    } catch (const tal::Trouble&) {
+        cutting_.reset();
+        outcome.fail(std::current_exception());
+
+        co_return;
+    }
+
+    cutting_.reset();
+    outcome.settle(true);
 }
 
 // Copies or moves `source` into the folder `into`. A folder never goes into itself, nor a move
@@ -1493,6 +1608,18 @@ std::shared_ptr<Operation> Operations::check(tal::Port<tal::fs::Files> files, st
     return made;
 }
 
+// Puts at the end of the queue an operation that fetches what `fetching` fetches into `folder`
+// (whose volume it claims through `files`). It starts once no earlier one holds that volume.
+std::shared_ptr<Operation> Operations::fetch(tal::Port<tal::fs::Files> files, std::shared_ptr<Fetching> fetching, tal::Path folder) {
+    auto made = std::make_shared<Operation>(*this, std::move(files), std::move(fetching), std::move(folder));
+
+    held_.push_back(made);
+    told(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    made->scope_.run(made->claimed());
+
+    return made;
+}
+
 // Puts at the end of the queue an operation that carries entries into a library (`shelving`),
 // copying or moving them (`kind`) through `files`. It starts once no earlier one holds its
 // volumes.
@@ -1766,6 +1893,7 @@ std::string described(const Operation& one) {
         case Operation::Kind::check: return many == 1 ? said::operations::check_named(name) : said::operations::check(many, counted);
         case Operation::Kind::finish: return one.shelving() ? said::operations::finish_in(one.label()) : said::operations::finish_tidy(one.label());
         case Operation::Kind::take_back: return one.shelving() ? said::operations::back_in(one.label()) : said::operations::back_tidy(one.label());
+        case Operation::Kind::fetch: return said::operations::fetch(one.label());
     }
 
     return {};
@@ -1817,6 +1945,7 @@ std::string ended_said(const Operation& one) {
         case Operation::Kind::check: return many == 1 ? said::operations::ended_check_named(name) : said::operations::ended_check(many, counted);
         case Operation::Kind::finish: return one.shelving() ? said::operations::ended_finish_in(one.label()) : said::operations::ended_finish_tidy(one.label());
         case Operation::Kind::take_back: return one.shelving() ? said::operations::ended_back_in(one.label()) : said::operations::ended_back_tidy(one.label());
+        case Operation::Kind::fetch: return said::operations::ended_fetch(one.label());
     }
 
     return {};

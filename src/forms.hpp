@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -236,6 +237,28 @@ private:
     std::shared_ptr<tal::Action> forget_;
     std::shared_ptr<tal::Action> cancel_;
     tal::Hook standing_;
+    tal::Hooks heard_;
+};
+
+struct ImdbFetchAsked : tal::Event {};
+
+struct ImdbRemoveAsked : tal::Event {};
+
+class ImdbForm : public tal::Form {
+public:
+    explicit ImdbForm(bool held);
+
+    void sized(std::optional<std::uint64_t> bytes);
+
+    [[nodiscard]] std::string said() const { return *size_->text; }
+
+    [[nodiscard]] bool ready() const { return fetch_->enabled(); }
+
+private:
+    tal::Label* size_ = nullptr;
+    std::shared_ptr<tal::Action> fetch_;
+    std::shared_ptr<tal::Action> remove_;
+    std::shared_ptr<tal::Action> cancel_;
     tal::Hooks heard_;
 };
 

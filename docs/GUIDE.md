@@ -196,11 +196,17 @@ A folder of a library shows the state of every entry:
 The recognition goes in the background from the names, the NFO files and the lengths on the disk;
 Esc stops it. What it found is kept in `.twa/seen.json`, so a folder opened again reads only the
 entries that changed (Ctrl+R reads them all). The sources (Options → Library → Sources: TMDB, Wikidata,
-TVmaze, AniList, in the order of their precedence) are asked of what the disk does not settle;
+TVmaze, AniList, IMDb, in the order of their precedence) are asked of what the disk does not settle;
 their answers stay in `.twa`. TMDB wants a key of your own (themoviedb.org → Settings → API),
 which goes to the store of the system. AcoustID (tracks told by their sound) keeps its key there
 too (an application key from acoustid.org/new-application, not the user key of acoustid.org/api-key; Enter on its row) and works only with the program fpcalc
 lying beside twa; without either its row says what is missing, and AcoustID stays off.
+IMDb is files fetched once (datasets.imdbws.com, for personal use): Enter on its row says how much
+there is to download and puts the download in the queue of tasks (F7), where it can be paused and
+resumed where it stopped. From the files twa makes its own index in the folder of settings (`imdb`)
+and removes the archives; from then on films and series are sought (titles, years, episodes)
+without the network, and the item card shows the rating of IMDb with its votes. The row gives the
+day of the files; Enter refreshes or removes them.
 
 Alt+U opens the review of the whole library the active folder card is in: the window and the sieve
 of what comes in, showing only what stands out of the rules. It goes down the tree folder by folder

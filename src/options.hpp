@@ -38,6 +38,15 @@ struct SkinTried : tal::Event {};
 
 struct TranslationsRead : tal::Event {};
 
+struct ImdbChanged : tal::Event {};
+
+struct ImdbState {
+    std::optional<std::string> date{};
+    std::optional<int> loading{};
+
+    friend bool operator==(const ImdbState&, const ImdbState&) = default;
+};
+
 struct LayoutOption {
     std::string id;
     bool shown = true;
@@ -228,6 +237,10 @@ public:
 
     [[nodiscard]] const Skin& shown_skin() const;
 
+    [[nodiscard]] const ImdbState& imdb() const { return imdb_; }
+
+    void imdb(ImdbState given);
+
     template <typename E>
     [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
         return bell_.on<E>(std::move(what));
@@ -246,6 +259,7 @@ private:
     std::shared_ptr<const Skins> skins_;
     std::shared_ptr<const Translations> translations_;
     std::optional<std::string> tried_;
+    ImdbState imdb_;
     tal::Bell bell_;
 };
 

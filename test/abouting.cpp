@@ -71,15 +71,15 @@ void settled(Desk& desk, Scene& scene) {
 
 }
 
-// Help → About opens the card in the active pane, the focus in its first list: at its head the
-// icon of twa, its name and its version; this copy (the version, the system, the settings and the
-// page of the project), the licences of what this copy is built of, never a command to type (PDFium
-// only in a copy built with the renderer of PDF), and the sources of data with the logo of TMDB and
-// the words it asks for. ↓ goes from the last row of a list to the button and on to the licences.
-// Enter on a licence opens its whole text in a card of its own; on the settings their folder in a
-// folder card, the file under the cursor; on the page of the project the system opens it. Ctrl+C or
-// the button puts this copy on the clipboard (its version, system and settings) and says so, or
-// that it did not go. About again picks the card there is.
+// Help → About opens the card in the active pane, the focus in its first list: at its head the icon
+// of twa, its name and its version; this copy (the version, the system, the settings and the page
+// of the project), the licences of what this copy is built of, never a command to type (PDFium only
+// in a copy built with the renderer of PDF), and the sources of data with the logo of TMDB and the
+// words it asks for, and the words IMDb asks for under its name. ↓ goes from the last row of a list
+// to the button and on to the licences. Enter on a licence opens its whole text in a card of its
+// own; on the settings their folder in a folder card, the file under the cursor; on the page of the
+// project the system opens it. Ctrl+C or the button puts this copy on the clipboard (its version,
+// system and settings) and says so, or that it did not go. About again picks the card there is.
 TRIAL("About: a card of the program, its licences whole, this copy copied") {
     Desk desk;
     Scene scene{{.screen = {120, 40}}};
@@ -99,6 +99,8 @@ TRIAL("About: a card of the program, its licences whole, this copy copied") {
     OUGHT(scene.where(twa::said::about_card::version(TWA_VERSION)).has_value());
     OUGHT(scene.where(twa::said::about_card::author()).has_value());
     OUGHT(scene.where(twa::said::about_card::films_sources()).has_value());
+    OUGHT(scene.where("Information courtesy of IMDb").has_value());
+    OUGHT(scene.where(twa::said::sources::imdb()).has_value());
     OUGHT(scene.where(twa::said::about_card::music_sources()).has_value());
     OUGHT(scene.where(twa::said::about_card::hint()).has_value());
     OUGHT(scene.where(twa::system_named()).has_value());

@@ -18,7 +18,7 @@ w każdym panelu, a folder, podgląd czy kartę pozycji otwierasz tam, gdzie chc
   czekania.
 - **Biblioteki filmów.** Folder założony jako biblioteka (Alt+B) mówi o każdym filmie i serialu,
   czy jest na miejscu, do przeniesienia, do decyzji czy nierozpoznany. Bierze to z nazw na dysku,
-  plików NFO i, na życzenie, ze źródeł (TMDB, Wikidata, TVmaze, AniList). Przegląd (Alt+U)
+  plików NFO i, na życzenie, ze źródeł (TMDB, Wikidata, TVmaze, AniList, IMDb). Przegląd (Alt+U)
   pokazuje, co odstaje od zasad, porządkuje to przez kolejkę i cofa w całości. Filmy wklejone do
   biblioteki wchodzą pod właściwymi nazwami, porównane z tym, co już jest. Karta pozycji (Alt+I),
   historia biblioteki (Alt+L), jej kosz, odciski filmów (bliźniaki, pliki przeniesione poza twa).
@@ -84,7 +84,8 @@ twa: GNU General Public License w wersji 3 lub późniejszej (`LICENSE`). tal, P
 PDFium się składa, mają własne licencje (`licences/`), w całości w Pomoc → O programie.
 
 Dane o filmach: TMDB (ten program korzysta z API TMDB, ale nie jest przez TMDB popierany ani
-certyfikowany), Wikidata (CC0), TVmaze (CC BY-SA 4.0), AniList. Dane o muzyce: MusicBrainz (CC0),
+certyfikowany), Wikidata (CC0), TVmaze (CC BY-SA 4.0), AniList, IMDb (Information courtesy of IMDb
+(https://www.imdb.com). Used with permission.). Dane o muzyce: MusicBrainz (CC0),
 AcoustID, Cover Art Archive.
 
 Współtworzone przez Claude AI (Anthropic).

@@ -138,6 +138,15 @@ protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override { return tal::Size{std::min(key_wide + 1, room.most.wide), 1}; }
 };
 
+// A name as wide as the logo of TMDB, for the notice of its source to stand where TMDB's does.
+class Beside : public tal::Label {
+public:
+    explicit Beside(std::string said) : tal::Label(std::move(said)) {}
+
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override { return tal::Size{std::min(18, room.most.wide), 1}; }
+};
+
 // A list as high as its rows, no more and no less.
 class Fitted : public tal::Table {
 public:
@@ -392,9 +401,10 @@ protected:
 // the settings and the page of the project, which Enter opens, and "Copy for a report of a fault",
 // as Ctrl+C) and "Licences" (those of what this copy is built of, `licences_built`, each opened
 // whole by Enter); last the sources of the data of films and of music, a line below them the logo
-// of TMDB and the words TMDB asks for, and the line of the keys, which says too whether this copy
-// went to the clipboard. The rows a list holds all do something, each with "›"; ↓ on the last row of a list
-// and ↑ on the first go on to the next or the previous of the lists and the button.
+// of TMDB and the words TMDB asks for, under them the words IMDb asks for, and the line of the
+// keys, which says too whether this copy went to the clipboard. The rows a list holds all do
+// something, each with "›"; ↓ on the last row of a list and ↑ on the first go on to the next or
+// the previous of the lists and the button.
 AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(std::make_shared<Rows>()), licence_rows_(std::make_shared<Rows>()), listed_(licences_built()) {
     add_class("about");
 
@@ -461,6 +471,18 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
     notice.wrap = true;
     notice.add_class("notice");
     notice.share(tal::Share{1, 0});
+
+    // The words IMDb asks for beside what twa takes of its files, under its name where the logo of
+    // TMDB stands, as IMDb gives them.
+    tal::Row& imdb = data.children().add<tal::Row>(2);
+    tal::Label& named = imdb.children().add<Beside>(said::sources::imdb());
+    tal::Label& courtesy = imdb.children().add<tal::Label>(said::about_card::imdb_notice());
+
+    imdb.add_class("imdb");
+    named.add_class("named");
+    courtesy.wrap = true;
+    courtesy.add_class("notice");
+    courtesy.share(tal::Share{1, 0});
     hint_ = &column.children().add<Ruled>(std::string{}, true);
     hint_->add_class("foot");
     hint_->share(tal::Share{1, 0});

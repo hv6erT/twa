@@ -6,7 +6,7 @@
   },
   "sources": {
     "order": ["tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "acoustid", "coverart"],
-    "off": ["imdb", "acoustid"]
+    "off": ["acoustid"]
   },
   "network": {
     "login": "twa"

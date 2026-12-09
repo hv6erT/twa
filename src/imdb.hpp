@@ -1,0 +1,127 @@
+#pragma once
+
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "tal/bytes.hpp"
+#include "tal/fs.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/progress.hpp"
+#include "tal/task.hpp"
+
+#include "evidence.hpp"
+
+namespace twa {
+
+inline constexpr std::array<std::string_view, 4> imdb_files{"title.ratings.tsv.gz", "title.episode.tsv.gz", "title.basics.tsv.gz", "title.akas.tsv.gz"};
+
+inline constexpr std::string_view imdb_address = "https://datasets.imdbws.com/";
+
+inline constexpr std::string_view imdb_index_name = "index.bin";
+
+struct ImdbTitle {
+    std::string id{};
+    Form form = Form::film;
+    std::string title{};
+    std::string original{};
+    std::vector<std::string> others{};
+    std::optional<int> start{};
+    std::optional<int> end{};
+    std::optional<std::chrono::minutes> runtime{};
+    std::optional<double> rating{};
+    std::uint32_t votes = 0;
+    std::uint32_t episodes = 0;
+
+    friend bool operator==(const ImdbTitle&, const ImdbTitle&) = default;
+};
+
+struct ImdbEpisode {
+    int season = 0;
+    int number = 0;
+    std::string title{};
+    std::optional<std::chrono::minutes> runtime{};
+
+    friend bool operator==(const ImdbEpisode&, const ImdbEpisode&) = default;
+};
+
+[[nodiscard]] tal::Path imdb_folder(const tal::Path& settings_file);
+
+[[nodiscard]] std::optional<std::uint32_t> imdb_number(std::string_view id);
+
+[[nodiscard]] std::string imdb_id(std::uint32_t number);
+
+class ImdbBuilding {
+public:
+    ImdbBuilding();
+
+    ~ImdbBuilding();
+
+    ImdbBuilding(const ImdbBuilding&) = delete;
+    ImdbBuilding& operator=(const ImdbBuilding&) = delete;
+
+    void rated(std::string_view line);
+
+    void numbered(std::string_view line);
+
+    void described(std::string_view line);
+
+    void titled(std::string_view line);
+
+    [[nodiscard]] std::size_t titles() const;
+
+    [[nodiscard]] tal::Task<void> written(tal::fs::File into, std::string date);
+
+private:
+    struct Held;
+
+    std::unique_ptr<Held> held_;
+};
+
+[[nodiscard]] tal::Task<std::optional<std::string>> imdb_dated(tal::Port<tal::fs::Files> files, tal::Path folder);
+
+[[nodiscard]] tal::Task<void> imdb_built(tal::Port<tal::fs::Files> files, tal::Path folder, std::string date, tal::Progress* progress, const tal::Pause* pause);
+
+class ImdbIndex {
+public:
+    [[nodiscard]] static tal::Task<std::shared_ptr<ImdbIndex>> opened(tal::Port<tal::fs::Files> files, tal::Path file);
+
+    ImdbIndex(const ImdbIndex&) = delete;
+    ImdbIndex& operator=(const ImdbIndex&) = delete;
+
+    ~ImdbIndex();
+
+    [[nodiscard]] const std::string& date() const;
+
+    [[nodiscard]] std::size_t size() const;
+
+    [[nodiscard]] tal::Task<std::vector<ImdbTitle>> sought(Form form, std::string title, std::optional<int> year, std::size_t most);
+
+    [[nodiscard]] tal::Task<std::optional<ImdbTitle>> found(std::string id);
+
+    [[nodiscard]] tal::Task<std::vector<ImdbEpisode>> episodes(std::string id);
+
+    struct Held;
+
+    explicit ImdbIndex(std::unique_ptr<Held> held);
+
+private:
+    [[nodiscard]] tal::Task<ImdbTitle> title_at(std::uint32_t at);
+
+    [[nodiscard]] tal::Task<std::string> text_at(std::uint32_t at);
+
+    [[nodiscard]] tal::Task<std::vector<std::uint32_t>> posted(std::uint64_t word);
+
+    [[nodiscard]] tal::Task<std::vector<ImdbTitle>> fitting(Form form, std::optional<int> year, std::vector<std::uint32_t> places, std::size_t most);
+
+    std::unique_ptr<Held> held_;
+};
+
+}

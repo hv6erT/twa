@@ -113,6 +113,8 @@ add_library(twa-core STATIC
   src/tidying.cpp
   src/stepping.cpp
   src/gallery.cpp
+  src/imdb.cpp
+  src/imdbsource.cpp
   src/info.cpp
   src/languagenames.cpp
   src/edits.cpp

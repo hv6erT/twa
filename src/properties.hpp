@@ -306,6 +306,8 @@ private:
 
     [[nodiscard]] tal::Task<void> itemized(tal::fs::Entry entry, std::uint64_t generation);
 
+    [[nodiscard]] tal::Task<void> rated(std::shared_ptr<Inquiry> asking, std::uint64_t generation);
+
     [[nodiscard]] tal::Task<void> sampled(tal::Path one, tal::Path other, std::uint64_t generation);
 
     [[nodiscard]] std::string row_said(const SheetRow& row) const;
@@ -326,6 +328,7 @@ private:
     std::size_t read_ = 0;
     std::optional<Item> item_;
     std::vector<Telecast> telecasts_;
+    std::string imdb_rating_;
     std::set<int> open_seasons_;
     PropertySheet base_;
     PropertySheet sheet_;

@@ -19,6 +19,7 @@
 #include "evidence.hpp"
 #include "folder.hpp"
 #include "forms.hpp"
+#include "imdbsource.hpp"
 #include "incoming.hpp"
 #include "itemforms.hpp"
 #include "languagenames.hpp"
@@ -1034,6 +1035,37 @@ tal::Task<void> PropertiesCard::read(std::uint64_t generation) {
     told(asked);
 }
 
+// The rating IMDb's files give the item shown, by its number of IMDb, through the source of IMDb
+// among those `asking` consults: "8,7 (2,1 mln głosów)" beside the number; nothing without either.
+tal::Task<void> PropertiesCard::rated(std::shared_ptr<Inquiry> asking, std::uint64_t generation) {
+    imdb_rating_.clear();
+
+    if (asking == nullptr) co_return;
+
+    const std::vector<Identity> known = identities();
+    const auto number = std::find_if(known.begin(), known.end(), [](const Identity& one) { return one.kind == "imdb"; });
+    std::shared_ptr<ImdbSource> imdb;
+
+    for (const std::shared_ptr<Source>& one : asking->sources())
+        if (auto found = std::dynamic_pointer_cast<ImdbSource>(one)) imdb = found;
+
+    if (number == known.end() || imdb == nullptr) co_return;
+
+    const std::optional<ImdbTitle> title = co_await imdb->titled(number->id);
+
+    if (generation != generation_ || !title || !title->rating) co_return;
+
+    const std::uint32_t votes = title->votes;
+    std::string counted;
+
+    if (votes >= 1'000'000) counted = said::sheet::votes_millions(tal::text::number(static_cast<double>(votes) / 1'000'000.0, 1));
+    else if (votes >= 1'000) counted = said::sheet::votes_thousands(std::to_string(votes / 1'000));
+    else counted = std::to_string(votes);
+
+    imdb_rating_ = said::sheet::imdb_rating(votes >= 1'000 ? 5 : votes, tal::text::number(*title->rating, 1), counted);
+    sheeted();
+}
+
 // The item of `entry` read in the background (`item_of`), then its poster's picture
 // (`poster_read`), as long as nothing else is shown meanwhile (`generation`); the poster is loading
 // till then (`poster_loading`). For a series, then its episodes as the sources give them. The sheet
@@ -1046,6 +1078,7 @@ tal::Task<void> PropertiesCard::itemized(tal::fs::Entry entry, std::uint64_t gen
 
     item_ = std::move(found);
     telecasts_.clear();
+    imdb_rating_.clear();
     poster_loading_ = item_ && item_->poster_there;
 
     if (!poster_loading_ && !poster_picture_.empty()) {
@@ -1072,6 +1105,11 @@ tal::Task<void> PropertiesCard::itemized(tal::fs::Entry entry, std::uint64_t gen
     }
 
     const std::shared_ptr<Inquiry> asking = inquiry();
+
+    co_await rated(asking, generation);
+
+    if (generation != generation_) co_return;
+
 
     if (!item_ || item_->kind != NfoKind::tvshow || asking == nullptr) co_return;
 
@@ -1187,6 +1225,7 @@ void PropertiesCard::sheeted() {
 
             one.item = &*item_;
             one.identities = item_identities(*item_, known);
+            one.imdb_rating = imdb_rating_;
             one.standing = item_standing(*item_, known);
             one.placed = item_placed(*item_, known);
             one.telecasts = &telecasts_;

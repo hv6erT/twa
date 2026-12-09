@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "tal/archive.hpp"
 #include "tal/document.hpp"
 #include "tal/fs.hpp"
 #include "tal/key.hpp"
@@ -22,6 +23,7 @@
 
 #include "desk.hpp"
 #include "folder.hpp"
+#include "imdb.hpp"
 #include "info.hpp"
 #include "itemforms.hpp"
 #include "journal.hpp"
@@ -913,6 +915,54 @@ TRIAL("Properties: the poster of an item loads in its frame, then says it cannot
     const std::string unreadable = said::item::unreadable_cover();
 
     OUGHT(scene.where(unreadable.substr(0, unreadable.find(' '))).has_value());
+}
+
+// W8u. With IMDb's files made into the index, the number of IMDb in the card of an item has its
+// rating beside it: the mark and how many voted.
+TRIAL("Properties: the number of IMDb with its rating from IMDb's files") {
+    Desk desk;
+    Scene scene{{.screen = {140, 40}}};
+    const Path imdb{"/settings/twa/imdb"};
+    const std::vector<std::string> texts{
+        "tconst\taverageRating\tnumVotes\ntt1160419\t8.0\t953000\n",
+        "tconst\tparentTconst\tseasonNumber\tepisodeNumber\n",
+        "tconst\ttitleType\tprimaryTitle\toriginalTitle\tisAdult\tstartYear\tendYear\truntimeMinutes\tgenres\n"
+        "tt1160419\tmovie\tDune: Part One\tDune\t0\t2021\t\\N\t155\tAction\n",
+        "titleId\tordering\ttitle\tregion\tlanguage\ttypes\tattributes\tisOriginalTitle\n"};
+
+    tal::wait(desk.loop, desk.memory->make(imdb));
+
+    for (std::size_t at = 0; at < twa::imdb_files.size(); ++at) tal::wait(desk.loop, desk.memory->write(imdb / std::string{twa::imdb_files[at]}, tal::archive::gzipped(tal::bytes(texts[at]))));
+
+    tal::wait(desk.loop, twa::imdb_built(tal::Port<tal::fs::Files>{desk.memory}, imdb, "2026-12-09", nullptr, nullptr));
+    desk.folder("/Filmy/Diuna (2021)");
+    desk.file("/Filmy/Diuna (2021)/Diuna (2021).mkv", twa::trial::film_mkv());
+    desk.file("/Filmy/Diuna (2021)/Diuna (2021).nfo", "<movie><title>Diuna</title><year>2021</year><imdbid>tt1160419</imdbid></movie>");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+
+    tal::Document document{scene.time()};
+    tal::Layers* layers = &document.children().add<tal::Layers>();
+    auto screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
+                                                tal::Port<tal::Desktop>{desk.desktop}, Path{"/Filmy"}, std::nullopt, twa::trial::settings_of(desk));
+
+    (void)layers->open(screen);
+    scene.show(document);
+    screen->begun();
+    Shown::settled(desk, scene);
+    dynamic_cast<twa::FolderCard&>(*screen->workspace().panes()[0]->card()).point("Diuna (2021)");
+    screen->commands().find("properties")->run();
+    Shown::settled(desk, scene);
+    Shown::settled(desk, scene);
+
+    auto& card = dynamic_cast<twa::PropertiesCard&>(*screen->workspace().panes()[1]->card());
+    const SheetRow* number = twa::row_in(card.sheet(), "identity.imdb");
+
+    OUGHT(number != nullptr);
+
+    if (number == nullptr) return;
+
+    SAME(number->value, std::string{"tt1160419"});
+    SAME(number->aside, said::sheet::imdb_rating(5, tal::text::number(8.0, 1), said::sheet::votes_thousands("953")));
 }
 
 // The film of ffmpeg changed in its rows: the language of a sound chosen from its list (narrowed by

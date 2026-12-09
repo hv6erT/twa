@@ -4,16 +4,19 @@
 #include <string>
 #include <vector>
 
+#include "tal/archive.hpp"
 #include "tal/clipboard.hpp"
 #include "tal/controls.hpp"
 #include "tal/desktop.hpp"
 #include "tal/document.hpp"
 #include "tal/fs.hpp"
+#include "tal/http.hpp"
 #include "tal/key.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/process.hpp"
 #include "tal/scene.hpp"
+#include "tal/text.hpp"
 #include "tal/window.hpp"
 
 #include "tal/testing.hpp"
@@ -21,6 +24,7 @@
 #include "desk.hpp"
 #include "forms.hpp"
 #include "hearing.hpp"
+#include "imdbsource.hpp"
 #include "options.hpp"
 #include "said.hpp"
 #include "screen.hpp"
@@ -85,6 +89,29 @@ bool pressed(tal::Node& from, const std::string& text) {
     return false;
 }
 
+// IMDb's four files, small, packed as IMDb packs them.
+const std::vector<std::string> imdb_texts{
+    "tconst\taverageRating\tnumVotes\ntt1160419\t8.0\t950000\n",
+    "tconst\tparentTconst\tseasonNumber\tepisodeNumber\n",
+    "tconst\ttitleType\tprimaryTitle\toriginalTitle\tisAdult\tstartYear\tendYear\truntimeMinutes\tgenres\n"
+    "tt1160419\tmovie\tDune: Part One\tDune\t0\t2021\t\\N\t155\tAction\n",
+    "titleId\tordering\ttitle\tregion\tlanguage\ttypes\tattributes\tisOriginalTitle\n"
+    "tt1160419\t1\tDiuna\tPL\t\\N\t\\N\t\\N\t0\n"};
+
+// The web of `desk` serving IMDb's files with their sizes, to HEAD and to GET; their size in all.
+std::uint64_t imdb_served(Desk& desk) {
+    std::uint64_t made = 0;
+
+    for (std::size_t at = 0; at < twa::imdb_files.size(); ++at) {
+        const tal::Bytes packed = tal::archive::gzipped(tal::bytes(imdb_texts[at]));
+
+        made += packed.size();
+        desk.web->script.push_back(twa::trial::ScriptedWeb::Line{std::string{twa::imdb_files[at]}, 200, tal::text::of(packed), {tal::net::Header{"Content-Length", std::to_string(packed.size())}}});
+    }
+
+    return made;
+}
+
 // Settles the loop of `desk` and then the scene.
 void settled(Desk& desk, Scene& scene) {
     QUIETED(desk.loop);
@@ -93,13 +120,14 @@ void settled(Desk& desk, Scene& scene) {
 
 }
 
-// The library's options show the sources in their order, IMDb off, TMDB without a key, and where
-// keys are kept. Alt+↓ moves TMDB down, a drag moves it back; Space turns one off, a click on the
-// box or the name too, one on the grip or what it gives only makes it current; the order and what
-// is off are kept in the settings. Enter on TMDB asks for its key, hidden as it is typed, checked
-// with TMDB before it is kept: refused (401), nothing is kept and the window says why; TMDB not
-// reached, it can be saved without checking; a store that refuses keeps the window open saying
-// why; saved, the system keeps it as "twa: TMDB" and TMDB says so; "Forget the key" takes it out.
+// The library's options show the sources in their order, IMDb on without its files, TMDB without a
+// key, and where keys are kept. Alt+↓ moves TMDB down, a drag moves it back; Space turns one off, a
+// click on the box or the name too, one on the grip or what it gives only makes it current; the
+// order and what is off are kept in the settings. Enter on TMDB asks for its key, hidden as it is
+// typed, checked with TMDB before it is kept: refused (401), nothing is kept and the window says
+// why; TMDB not reached, it can be saved without checking; a store that refuses keeps the window
+// open saying why; saved, the system keeps it as "twa: TMDB" and TMDB says so; "Forget the key"
+// takes it out.
 TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the system's store") {
     Desk desk;
     Scene scene{{.screen = {140, 34}}};
@@ -110,10 +138,11 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     dynamic_cast<twa::OptionsCard&>(*shown.screen->workspace().active()->card()).part(twa::OptionsPart::sources);
     settled(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "wikidata", "tvmaze", "anilist", "-imdb", "musicbrainz", "-acoustid", "coverart"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
 
     OUGHT(scene.where("⠿ ■ " + twa::said::sources::tmdb()).has_value());
-    OUGHT(scene.where("⠿ □ " + twa::said::sources::imdb()).has_value());
+    OUGHT(scene.where("⠿ ■ " + twa::said::sources::imdb()).has_value());
+    OUGHT(scene.where(twa::said::sources::imdb_none()).has_value());
     OUGHT(scene.where(twa::said::sources::no_key()).has_value());
     OUGHT(scene.where(twa::said::sources::store("memory")).has_value());
 
@@ -124,7 +153,7 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     scene.press(*Key::from_string("Alt+Down"));
     settled(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"wikidata", "tmdb", "tvmaze", "anilist", "-imdb", "musicbrainz", "-acoustid", "coverart"}));
+    SAME(shown.sources(), (std::vector<std::string>{"wikidata", "tmdb", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
 
     const std::optional<tal::Spot> moved = scene.where("⠿ ■ " + twa::said::sources::tmdb());
 
@@ -133,27 +162,27 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     shown.document.mouse(tal::Press::up, tal::MouseButton::left, tal::Spot{moved->x, moved->y - 1});
     settled(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "wikidata", "tvmaze", "anilist", "-imdb", "musicbrainz", "-acoustid", "coverart"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
 
     scene.press(Key{tal::Code::down});
     scene.press(*Key::from_string("Space"));
     settled(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "-imdb", "musicbrainz", "-acoustid", "coverart"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
     OUGHT(twa::trial::kept(desk, shown.screen->options().settings()).find("wikidata") != std::string::npos);
 
-    const std::optional<tal::Spot> imdb = scene.where("⠿ □ " + twa::said::sources::imdb());
+    const std::optional<tal::Spot> imdb = scene.where("⠿ ■ " + twa::said::sources::imdb());
 
     scene.click(tal::Spot{imdb->x + 3, imdb->y});
     settled(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "-imdb", "musicbrainz", "-acoustid", "coverart"}));
 
     scene.wait(1s);
     scene.click(tal::Spot{imdb->x + 6, imdb->y});
     settled(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "-imdb", "musicbrainz", "-acoustid", "coverart"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
 
     scene.wait(1s);
     scene.click(*imdb);
@@ -161,7 +190,7 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     scene.click(tal::Spot{imdb->x + 40, imdb->y});
     settled(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "-imdb", "musicbrainz", "-acoustid", "coverart"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
 
     scene.wait(1s);
     scene.click(*scene.where("⠿ ■ " + twa::said::sources::tmdb()));
@@ -298,4 +327,119 @@ TRIAL("Sourcing: AcoustID, fpcalc beside the program and its key") {
 
     OUGHT(scene.where("⠿ ■ " + twa::said::sources::acoustid()).has_value());
     OUGHT(scene.where(twa::said::sources::keyed()).has_value());
+}
+
+// W8u. IMDb on, without its files, says so; Enter on it opens the window of its files, which asks
+// IMDb's server their size and offers the download. The queue fetches the four files and makes the
+// index, the files going after; IMDb then says the date of its files and answers. Paused while a
+// file comes, the download stops, and resumed it comes again. The window over files there offers
+// a refresh and their removal; removed, IMDb answers nothing. A server that does not answer is
+// said, and nothing is offered.
+TRIAL("Sourcing: IMDb's files fetched through the queue into its index, then removed") {
+    Desk desk;
+    Scene scene{{.screen = {140, 34}}};
+    const std::uint64_t packed = imdb_served(desk);
+    Shown shown{desk, scene};
+    const Path folder{"/settings/twa/imdb"};
+
+    shown.screen->commands().find("options")->run();
+    settled(desk, scene);
+    dynamic_cast<twa::OptionsCard&>(*shown.screen->workspace().active()->card()).part(twa::OptionsPart::sources);
+    settled(desk, scene);
+
+    SAME(shown.screen->imdb().folder(), folder);
+    OUGHT(scene.where(twa::said::sources::imdb_none()).has_value());
+
+    // Enter on IMDb's row opens the window of its files.
+    const auto opened = [&]() -> twa::ImdbForm* {
+        scene.wait(1s);
+        scene.click(*scene.where("⠿ ■ " + twa::said::sources::imdb()));
+        scene.wait(1s);
+        scene.press(Key{tal::Code::enter});
+        settled(desk, scene);
+
+        return dynamic_cast<twa::ImdbForm*>(shown.layers->top());
+    };
+
+    twa::ImdbForm* form = opened();
+
+    OUGHT(form != nullptr);
+
+    if (form == nullptr) return;
+
+    SAME(form->said(), twa::said::sources::imdb_size(tal::text::size(packed)));
+    OUGHT(form->ready());
+
+    // The first file held at the server: paused, its download stops; resumed, it comes again.
+    desk.web->hold();
+    scene.press(Key{tal::Code::enter});
+    settled(desk, scene);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    SAME(shown.screen->operations().all().size(), std::size_t{1});
+
+    const std::shared_ptr<twa::Operation> going = shown.screen->operations().all().front();
+    const auto gets = [&desk](std::string_view name) {
+        std::size_t made = 0;
+
+        for (const tal::net::Request& one : desk.web->asked)
+            if (one.method == "GET" && one.url.target.ends_with(name)) ++made;
+
+        return made;
+    };
+
+    UNTIL(desk.loop, gets(twa::imdb_files[0]) == 1);
+    OUGHT(shown.screen->options().imdb().loading.has_value());
+
+    going->pause();
+    settled(desk, scene);
+
+    SAME(going->stage(), twa::Stage::paused);
+
+    desk.web->release();
+    going->resume();
+    UNTIL(desk.loop, going->finished());
+    settled(desk, scene);
+
+    SAME(going->stage(), twa::Stage::done);
+    SAME(gets(twa::imdb_files[0]), std::size_t{2});
+    OUGHT(shown.screen->options().imdb().date.has_value());
+    OUGHT(!shown.screen->options().imdb().loading.has_value());
+    OUGHT(!scene.where(twa::said::sources::imdb_none()).has_value());
+
+    std::vector<std::string> names;
+
+    for (const tal::fs::Entry& one : tal::wait(desk.loop, desk.memory->list(folder))) names.emplace_back(one.where.name());
+
+    OUGHT(names == (std::vector<std::string>{std::string{twa::imdb_index_name}}));
+
+    const std::vector<twa::Candidate> found = tal::wait(desk.loop, shown.screen->imdb().sought(twa::Query{twa::Form::film, "Diuna", 2021}));
+
+    SAME(found.size(), std::size_t{1});
+
+    if (!found.empty()) {
+        SAME(found.front().source, std::string{"imdb"});
+        SAME(found.front().id, std::string{"tt1160419"});
+        SAME(found.front().original, std::string{"Dune"});
+    }
+
+    // Over files there, the window offers a refresh and their removal.
+    form = opened();
+
+    OUGHT(form != nullptr);
+
+    if (form == nullptr) return;
+
+    OUGHT(pressed(*form, twa::said::sources::imdb_remove()));
+    settled(desk, scene);
+
+    OUGHT(!shown.screen->options().imdb().date.has_value());
+    OUGHT(scene.where(twa::said::sources::imdb_none()).has_value());
+    OUGHT(tal::wait(desk.loop, shown.screen->imdb().sought(twa::Query{twa::Form::film, "Diuna", 2021})).empty());
+
+    // The server does not answer: the window says so and offers nothing.
+    desk.web->script.clear();
+    form = opened();
+
+    OUGHT(form != nullptr && form->said() == twa::said::sources::imdb_unreached() && !form->ready());
 }
