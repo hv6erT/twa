@@ -20,7 +20,7 @@
 #include "searching.hpp"
 #include "intake.hpp"
 #include "intakeform.hpp"
-#include "episodesform.hpp"
+#include "episodes.hpp"
 #include "tidying.hpp"
 
 namespace twa {
@@ -214,84 +214,6 @@ void LibraryDesk::album_searched(const std::shared_ptr<Intake>& intake, std::siz
     form->focused();
 
     if (!typed.empty()) form->search_for(std::move(typed));
-}
-
-// The series `series` chosen for the item `item` of `intake` (`EpisodesAsked`), an episode whose
-// name does not say its number: its episodes are asked (`episodes_asked`).
-void LibraryDesk::episodes(const std::shared_ptr<Intake>& intake, std::size_t item, Recognized series) { works_.run(episodes_asked(intake, item, std::move(series))); }
-
-// The episodes of the series `series` chosen for the item `item` of `intake` asked of the sources
-// (`Inquiry::telecasts`) and those the library holds of it read, the window that gives the files of
-// the batch like it (`Intake::unnumbered`) their episodes opens (`EpisodesForm`); each file given
-// one is named by it (`episode_named`, `Intake::identify`).
-tal::Task<void> LibraryDesk::episodes_asked(std::weak_ptr<Intake> intake, std::size_t item, Recognized series) {
-    std::shared_ptr<Intake> owner = intake.lock();
-    const std::shared_ptr<Inquiry> inquiry = owner != nullptr && owner->recognition() != nullptr ? owner->recognition()->inquiry() : nullptr;
-    const Candidate* best = series.consulted->best();
-
-    if (inquiry == nullptr || best == nullptr) co_return;
-
-    const Identity number{best->source, best->id};
-    const std::string source = source_named(best->source);
-    const tal::Port<tal::fs::Files> files = owner->files();
-    const Server server = owner->library().server;
-    const tal::Path root = owner->root();
-    const int now = this_year(tal::Port<tal::Clock>{});
-    std::vector<Telecast> telecasts;
-    Aired present;
-
-    owner.reset();
-
-    try {
-        tal::Task<std::vector<Telecast>> asking = inquiry->telecasts(std::vector<Identity>{number});
-
-        telecasts = co_await std::move(asking);
-    } catch (const tal::Trouble&) {
-    }
-
-    Named first = series.name;
-
-    first.season = 1;
-    first.episode = 1;
-    first.episodic = false;
-
-    const std::string place = placed(first, server, {});
-
-    if (!place.empty()) {
-        tal::Task<std::vector<DiskEpisode>> reading = episodes_of(files, root / place.substr(0, place.find('/')), now);
-        const std::vector<DiskEpisode> held = co_await std::move(reading);
-
-        for (const DiskEpisode& one : held) present.insert({one.season, one.number});
-    }
-
-    owner = intake.lock();
-
-    if (owner == nullptr || owner->running() || item >= owner->items().size()) co_return;
-
-    std::vector<EpisodeFile> made;
-
-    for (const std::size_t at : owner->unnumbered(item)) {
-        const Intake::Item& one = owner->items()[at];
-
-        made.push_back(EpisodeFile{at, one.name, one.release ? one.release->length : one.known.duration, one.found.name.season, one.found.name.episode});
-    }
-
-    const std::string title = series.name.title + (series.name.year ? " (" + std::to_string(*series.name.year) + ")" : std::string{});
-    auto form = std::make_shared<EpisodesForm>(title, source, std::move(made), std::move(telecasts), std::move(present));
-
-    hooks_.add(form->on<EpisodesAssigned>([intake, series, server](EpisodesAssigned& what) {
-        const std::shared_ptr<Intake> held = intake.lock();
-
-        if (held == nullptr) return;
-
-        for (const auto& [at, episode] : what.pairs) {
-            const Intake::Item& one = held->items()[at];
-
-            held->identify(at, episode_named(series, one.undecided ? one.found : one.known, episode, server));
-        }
-    }));
-
-    if (shown(form)) form->focused();
 }
 
 // The window that searches the sources for the item `item` of `intake`, once the one before closed.

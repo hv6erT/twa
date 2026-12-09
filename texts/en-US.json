@@ -1469,7 +1469,13 @@
     "keys_back": "Esc items",
     "keys_result": "↑↓ result",
     "keys_choose": "Enter chooses",
-    "keys_choose_next": "Ctrl+Enter chooses and goes on"
+    "keys_choose_next": "Ctrl+Enter chooses and goes on",
+    "keys_file": "↑↓ file",
+    "keys_step": "← → episode",
+    "keys_season": "Alt+← → season",
+    "keys_digits": "digits type the number",
+    "keys_skip": "Space leaves the file out",
+    "keys_numbered": "Alt+N numbers one after another"
   },
   "review": {
     "title": "The review of the library {}",
@@ -1640,13 +1646,7 @@
     "program-hint": "↑↓ move · → opens · ← closes · Enter chooses a file"
   },
   "episodes": {
-    "title": "Episodes: {} · {}",
-    "intro": "The files of this batch that do not say their episodes, paired in the order of their names. Check the pairs and assign them.",
-    "file": "File",
-    "length": "Length",
-    "episode": "Episode",
     "minutes": "{} min",
-    "go": "Assign {}",
     "season": "Season ‹ {} ›",
     "counted": {
       "one": "{} episode",
@@ -1661,8 +1661,18 @@
     },
     "once": "no episode twice",
     "twice": "{} twice",
-    "rest": "episodes of the season without a file: {}",
-    "keys": "↑↓ file · ← → episode · Ctrl+← → moves from this file on · Space leaves out · Alt+← → season · Enter assigns · Esc closes"
+    "rest": "no file: {}",
+    "heading": "Episodes · {}",
+    "by_hand": "by hand",
+    "asking": "loading the episodes",
+    "unlisted": "the source gives no episodes, type the numbers",
+    "column_file": "file",
+    "column_season": "seas.",
+    "column_number": "ep.",
+    "column_title": "title of the episode",
+    "column_length": "length",
+    "numbered": "numbered: {} of {}",
+    "waiting": "waits for its episode's number"
   },
   "search": {
     "title": "Search: {}",

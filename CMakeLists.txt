@@ -119,7 +119,7 @@ add_library(twa-core STATIC
   src/info.cpp
   src/languagenames.cpp
   src/edits.cpp
-  src/episodesform.cpp
+  src/episodes.cpp
   src/mediasaid.cpp
   src/origin.cpp
   src/properties.cpp

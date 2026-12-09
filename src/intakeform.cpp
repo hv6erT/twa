@@ -246,21 +246,22 @@ void IntakeForm::asked(std::size_t item) {
 }
 
 // The item under the cursor named as `made` (a result chosen in its pane): a series chosen for a
-// file whose name does not say its episode, while files of the batch are such, asks for their
-// episodes (`EpisodesAsked`); anything else names the item (`Intake::identify`). With `next`, the
-// cursor goes to the next item still to be decided, the focus to its search.
+// file whose name does not say its episode, while files of the batch are such, pairs them with its
+// episodes in the pane (`ItemPane::paired`), the focus going there; anything else names the item
+// (`Intake::identify`), and with `next` the cursor goes to the next item still to be decided, the
+// focus to its search.
 void IntakeForm::chosen(Recognized made, bool next) {
     const std::optional<std::size_t> at = item();
 
     if (!at) return;
 
     if (made.form() == twa::Form::series && !made.name.numbered() && made.consulted && made.consulted->best() != nullptr && !intake_->unnumbered(*at).empty()) {
-        EpisodesAsked asking{*at, std::move(made)};
+        pane_->paired(std::move(made));
 
-        notified(asking);
-    } else {
-        intake_->identify(*at, std::move(made));
+        return;
     }
+
+    intake_->identify(*at, std::move(made));
 
     if (!next) return;
 
@@ -386,11 +387,11 @@ void IntakeForm::detailed() {
 
 // The line of the keys where the focus is. In the fields of the search: Enter that searches, Ctrl+F
 // the kind, Tab onward, Alt+R by hand, Esc back to the items. In the results: the cursor, Enter
-// that chooses, Ctrl+Enter that chooses and goes on, a digit, Tab and Alt+R, Esc. In the list of the
-// items, as the item under the cursor takes them: the cursor, Enter that searches and Space that
-// turns it in or out (for one that can go in), a digit that picks a candidate (when the pane lists
-// them), Tab for the edition of an album, the letters of a clash, Ctrl+Enter and Esc. PgUp and PgDn
-// while the pane scrolls.
+// that chooses, Ctrl+Enter that chooses and goes on, a digit, Tab and Alt+R, Esc. In the episodes:
+// the cursor, ← →, Alt+← →, digits, Space, Alt+N, Esc. In the list of the items, as the item under
+// the cursor takes them: the cursor, Enter that searches and Space that turns it in or out (for one
+// that can go in), a digit that picks a candidate (when the pane lists them), Tab for the edition
+// of an album, the letters of a clash, PgUp and PgDn while the pane scrolls, Ctrl+Enter and Esc.
 void IntakeForm::keyed() {
     const Intake& intake = *intake_;
     const std::optional<std::size_t> at = item();
@@ -400,6 +401,8 @@ void IntakeForm::keyed() {
 
     if (part == ItemPane::Part::seek) {
         parts = {said::intake::keys_seek(), said::intake::keys_kind(), said::intake::keys_tab(), said::intake::keys_manual()};
+    } else if (part == ItemPane::Part::episodes) {
+        parts = {said::intake::keys_file(), said::intake::keys_step(), said::intake::keys_season(), said::intake::keys_digits(), said::intake::keys_skip(), said::intake::keys_numbered()};
     } else if (part == ItemPane::Part::results) {
         parts = {said::intake::keys_result(), said::intake::keys_choose(), said::intake::keys_choose_next(), said::intake::keys_pick(), said::intake::keys_tab(), said::intake::keys_manual()};
     } else {
@@ -428,7 +431,7 @@ void IntakeForm::keyed() {
         }
     }
 
-    if (pane_->scrolls()) parts.push_back(said::intake::keys_page());
+    if (part == ItemPane::Part::other && pane_->scrolls()) parts.push_back(said::intake::keys_page());
 
     if (part == ItemPane::Part::other) {
         parts.push_back(intake.reviewing() ? said::review::keys_go() : said::intake::keys_go());

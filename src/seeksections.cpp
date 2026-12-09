@@ -12,6 +12,7 @@
 
 #include "nfo.hpp"
 #include "options.hpp"
+#include "mediasaid.hpp"
 #include "said.hpp"
 
 // The parts of the pane of an item that seek it at the sources (`WorkSeeking`): what to search for
@@ -487,6 +488,175 @@ void DetailSection::shown(const WorkSeeking& seeking, std::optional<std::size_t>
 
     evidence_ = text;
     line(text).marks = signs;
+}
+
+// The rows of the episodes: each file with its box, name, the season and the number it is given
+// (in the part "warn" when another file has that number too), the title of its episode and its
+// length.
+class EpisodesSection::Rows : public tal::Model {
+public:
+    // A file a row.
+    [[nodiscard]] std::size_t rows() const override { return pairing_ != nullptr ? pairing_->files().size() : 0; }
+
+    // The columns of the row of the file `row`.
+    [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override {
+        const EpisodesPairing& pairing = *pairing_;
+        const EpisodeFile& file = pairing.files()[row];
+        const EpisodesPairing::Pair& pair = pairing.pairs()[row];
+        const Telecast* episode = pairing.listed_of(row);
+        const auto plain = [](std::string text, std::string part = {}) { return tal::Entry{std::move(text), std::move(part), {}, tal::Elide::end, false}; };
+
+        switch (column) {
+            case 0: return plain(pair.on ? "■" : "□", pair.on ? "on" : "original");
+            case 1: return plain(file.name);
+            case 2: return plain(pair.number ? std::to_string(pairing.season()) : std::string{"—"}, "code");
+            case 3: return plain(pair.number ? std::to_string(*pair.number) : std::string{}, pairing.doubled(row) ? "warn" : "code");
+            case 4: return episode != nullptr ? plain(episode->title) : plain("—", "original");
+            default:
+                if (episode != nullptr && episode->runtime) return plain(said::episodes::minutes(std::to_string(episode->runtime->count())), "original");
+
+                return plain(file.length ? clock_of(*file.length) : std::string{}, "original");
+        }
+    }
+
+    // Shows the files of `pairing` (none: nothing).
+    void bind(const EpisodesPairing* pairing) { pairing_ = pairing; }
+
+    // The rows changed.
+    void retold() { told(tal::Changes{tal::Changes::Kind::reset}); }
+
+private:
+    const EpisodesPairing* pairing_ = nullptr;
+};
+
+// The files of a batch given the episodes of a series (`EpisodesPairing`), in the class "episodes":
+// the heading "Odcinki · TMDB" ("· ręcznie" without a list), the line of the season shown ("Sezon ‹
+// 1 ›" with how many episodes it has and those the library holds, or that the numbers are typed),
+// "⠸ wczytuję odcinki" while they are asked; a row a file (`Rows`); under them what is given and
+// whether a number stands twice, and the episodes of the season no file has. ← and → give the
+// file under the cursor the episode before or after, digits type its number, Alt+← → turn the
+// season, Space leaves it out or takes it back, Alt+N numbers it and those under it one after
+// another.
+EpisodesSection::EpisodesSection() : rows_(std::make_shared<Rows>()) {
+    add_class("episodes");
+    named_ = &heading(said::episodes::heading(std::string{}));
+    season_ = &children().add<tal::Label>();
+    season_->elide = tal::Elide::end;
+    files_ = &children().add<ResultTable>(rows_);
+    files_->add_class("results");
+    files_->columns = std::vector<tal::Heading>{{std::string{}, tal::Share{0, 1}, tal::Edge::start},          {said::episodes::column_file(), tal::Share{3, 16}, tal::Edge::start},
+                                                {said::episodes::column_season(), tal::Share{0, 5}, tal::Edge::start}, {said::episodes::column_number(), tal::Share{0, 5}, tal::Edge::start},
+                                                {said::episodes::column_title(), tal::Share{2, 10, 1}, tal::Edge::start}, {said::episodes::column_length(), tal::Share{0, 8, 2}, tal::Edge::end}};
+    summary_ = &children().add<tal::Label>();
+    summary_->elide = tal::Elide::end;
+    heard_.add(files_->on<tal::Changed>([this](tal::Changed& what) {
+        if (what.of(files_->current)) typing_.reset();
+    }));
+    heard_.add(files_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        if (pairing_ == nullptr) return;
+
+        const tal::Mods mods = what.key.mods();
+        const tal::Code code = what.key.code();
+        const char32_t letter = what.key.letter();
+        const int by = code == tal::Code::left ? -1 : code == tal::Code::right ? 1 : 0;
+        const std::size_t file = *files_->current;
+
+        if (letter >= U'0' && letter <= U'9' && mods == tal::Mods{}) {
+            what.take();
+            typed(static_cast<int>(letter - U'0'));
+
+            return;
+        }
+
+        typing_.reset();
+
+        if (by != 0 && mods == tal::Mods{}) pairing_->step(file, by);
+        else if (by != 0 && mods == tal::Mods{.alt = true}) pairing_->turn(by);
+        else if (letter == U' ' && mods == tal::Mods{}) pairing_->toggle(file);
+        else if (what.key == *tal::Key::from_string("Alt+N")) pairing_->numbered(file);
+        else return;
+
+        what.take();
+    }));
+}
+
+// The digit `digit` typed on the file under the cursor: its number, or, right after another digit
+// on it, the number with the digit after it.
+void EpisodesSection::typed(int digit) {
+    const std::size_t file = *files_->current;
+
+    if (file >= pairing_->pairs().size()) return;
+
+    const std::optional<int> was = pairing_->pairs()[file].number;
+    const int made = typing_ == file && was ? *was * 10 + digit : digit;
+
+    typing_ = file;
+
+    if (made < 1000) pairing_->number(file, made);
+}
+
+// Shows the files of `pairing` (none: nothing), the cursor on the first.
+void EpisodesSection::bind(EpisodesPairing* pairing) {
+    pairing_ = pairing;
+    rows_->bind(pairing);
+    files_->current = 0;
+    typing_.reset();
+}
+
+// The section as the pairing stands.
+void EpisodesSection::shown() {
+    if (pairing_ == nullptr) return;
+
+    const EpisodesPairing& pairing = *pairing_;
+
+    rows_->retold();
+    named_->text = "── " + said::episodes::heading(pairing.asking() || pairing.listed() ? pairing.source() : said::episodes::by_hand()) + " ";
+
+    if (pairing.asking()) {
+        const std::string text = "⠸ " + said::episodes::asking();
+
+        season_->text = text;
+        season_->marks = std::vector<tal::Mark>{tal::Mark{0, std::string_view{"⠸"}.size(), "busy", {}}};
+        summary_->text = std::string{};
+
+        return;
+    }
+
+    const std::string season = said::episodes::season(std::to_string(pairing.season()));
+    std::string line = season;
+
+    if (pairing.listed()) {
+        std::size_t aired = 0;
+        std::vector<std::pair<int, int>> there;
+
+        for (const Telecast& one : pairing.telecasts()) {
+            if (one.season != pairing.season()) continue;
+
+            ++aired;
+
+            if (pairing.present().contains({one.season, one.number})) there.emplace_back(one.season, one.number);
+        }
+
+        line += " · " + said::episodes::counted(aired, std::to_string(aired)) + " · " + (there.empty() ? said::episodes::none_present() : said::episodes::present(runs_said(there)));
+    } else {
+        line += " · " + said::episodes::unlisted();
+    }
+
+    season_->text = line;
+    season_->marks = std::vector<tal::Mark>{tal::Mark{season.size(), line.size(), "faint", {}}};
+
+    const std::vector<std::pair<int, int>> given = pairing.given();
+    const std::vector<std::pair<int, int>> twice = pairing.twice();
+    const std::vector<std::pair<int, int>> rest = pairing.unfiled();
+    std::string said = pairing.listed() ? (given.empty() ? said::episodes::nothing() : said::episodes::summary(given.size(), std::to_string(given.size()), runs_said(given)))
+                                        : said::episodes::numbered(std::to_string(given.size()), std::to_string(pairing.files().size()));
+
+    said += " · " + (twice.empty() ? said::episodes::once() : said::episodes::twice(runs_said(twice)));
+
+    if (!rest.empty()) said += " · " + said::episodes::rest(runs_said(rest));
+
+    summary_->text = said;
+    summary_->marks = twice.empty() ? std::vector<tal::Mark>{} : std::vector<tal::Mark>{tal::Mark{0, said.size(), "warn", {}}};
 }
 
 }

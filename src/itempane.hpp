@@ -25,6 +25,8 @@
 namespace twa {
 
 class WorkSeeking;
+class EpisodesPairing;
+class EpisodesSection;
 class SeekSection;
 class ResultsSection;
 class DetailSection;
@@ -41,7 +43,7 @@ public:
 
     void cleared();
 
-    void heading(const std::string& name);
+    tal::Label& heading(const std::string& name);
 
     tal::Label& line(std::string text, std::string kind = {});
 
@@ -56,6 +58,8 @@ private:
 class FilesSection : public Section {
 public:
     void shown(const Intake& intake, std::size_t item);
+
+    void paired(const Intake& intake, const EpisodesPairing& pairing);
 
 private:
     void folders_listed(const Intake::Item& one, int widest);
@@ -134,7 +138,7 @@ class ItemPane : public tal::Row {
 public:
     using Settles = std::vector<std::pair<Settling, std::shared_ptr<tal::Action>>>;
 
-    enum class Part { other, seek, results };
+    enum class Part { other, seek, results, episodes };
 
     explicit ItemPane(std::shared_ptr<Intake> intake);
 
@@ -165,6 +169,10 @@ public:
 
     [[nodiscard]] const DetailSection& result() const { return *result_; }
 
+    [[nodiscard]] EpisodesPairing* pairing() const { return pairing_; }
+
+    [[nodiscard]] const EpisodesSection& episodes() const { return *episodes_; }
+
     [[nodiscard]] Part focused() const;
 
     [[nodiscard]] bool scrolls() const { return view_->extent() > view_->window(); }
@@ -178,6 +186,8 @@ public:
     void sought(std::string typed);
 
     bool tabbed(bool back);
+
+    void paired(Recognized series);
 
 private:
     void albums_listed(const Intake::Item& one, std::size_t item);
@@ -198,6 +208,10 @@ private:
 
     void seekings(const Intake::Item* one);
 
+    void pairings();
+
+    void filed();
+
     void detailed();
 
     [[nodiscard]] std::optional<Identity> chosen() const;
@@ -205,6 +219,8 @@ private:
     std::shared_ptr<Intake> intake_;
     std::map<std::string, std::unique_ptr<WorkSeeking>> seekings_;
     WorkSeeking* seeking_ = nullptr;
+    std::vector<std::unique_ptr<EpisodesPairing>> pairings_;
+    EpisodesPairing* pairing_ = nullptr;
     std::optional<std::size_t> item_;
     bool picking_ = false;
     bool linked_ = false;
@@ -223,8 +239,10 @@ private:
     std::shared_ptr<SeekSection> seek_;
     std::shared_ptr<ResultsSection> results_;
     std::shared_ptr<DetailSection> result_;
+    std::shared_ptr<EpisodesSection> episodes_;
     Settles settles_;
     tal::Hook seeking_heard_;
+    tal::Hook pairing_heard_;
     tal::Hook focusing_;
     tal::Hooks heard_;
     tal::Hooks picks_;

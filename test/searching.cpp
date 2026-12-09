@@ -23,7 +23,7 @@
 #include "tal/testing.hpp"
 
 #include "desk.hpp"
-#include "episodesform.hpp"
+#include "episodes.hpp"
 #include "library.hpp"
 #include "said.hpp"
 #include "screen.hpp"
@@ -865,15 +865,12 @@ TRIAL("Episodes: the first pairs, the first season, runs of episodes") {
     SAME(twa::episode_code(12, 105), std::string{"S12E105"});
 }
 
-// Files of a review whose names do not say their episodes ("Lalka - odc", "Lalka - odc(1)") are of
-// a series with nowhere to go, to be decided, their chips saying how many such files there are. The
-// series chosen in the search of one opens the window of their episodes, paired in the order of
-// their names: ← and → change an episode (one standing twice holds "Assign" back), Ctrl moves the
-// rest with it, Space leaves a file out. Assigned, each goes as its episode of the series.
-TRIAL("Searching: a series chosen for files without their episodes gives them their episodes") {
-    Desk desk;
-    Scene scene{{.screen = {160, 44}}};
+namespace {
 
+// The library /Filmy of `desk`, Alien (1979) in its place and three files of the series "Lalka"
+// whose names do not say their episodes; TMDB, with a key, knows the series, its first season with
+// four episodes (two with their lengths) when it is `listed`, without its episodes otherwise.
+void lalka(Desk& desk, bool listed) {
     desk.folder("/Filmy/Alien (1979)");
     desk.file("/Filmy/Alien (1979)/Alien (1979).mkv", "a");
 
@@ -881,13 +878,76 @@ TRIAL("Searching: a series chosen for files without their episodes gives them th
 
     tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
-    desk.web->script = {
-        {"/search/tv?include_adult=false&query=Lalka", 200, R"({"results": [{"id": 500, "name": "Lalka", "first_air_date": "1978-01-15"}]})"},
-        {"/search/movie?include_adult=false&query=Lalka", 200, R"({"results": []})"},
-        {"/tv/500?", 200, R"({"episode_run_time": [60], "seasons": [{"season_number": 1}]})"},
-        {"/tv/500/season/1?", 200,
-         R"({"episodes": [{"episode_number": 1, "name": "Odcinek 1", "runtime": 61}, {"episode_number": 2, "name": "Odcinek 2", "runtime": 60},
-                          {"episode_number": 3, "name": "Odcinek 3"}, {"episode_number": 4, "name": "Odcinek 4"}]})"}};
+    desk.web->script = {{"/search/tv?include_adult=false&query=Lalka", 200, R"({"results": [{"id": 500, "name": "Lalka", "first_air_date": "1978-01-15"}]})"},
+                        {"/search/movie?include_adult=false&query=Lalka", 200, R"({"results": []})"}};
+
+    if (!listed) {
+        desk.web->script.push_back({"/tv/500?", 200, R"({"episode_run_time": [60], "seasons": []})"});
+
+        return;
+    }
+
+    desk.web->script.push_back({"/tv/500?", 200, R"({"episode_run_time": [60], "seasons": [{"season_number": 1}]})"});
+    desk.web->script.push_back({"/tv/500/season/1?", 200,
+                                R"({"episodes": [{"episode_number": 1, "name": "Odcinek 1", "runtime": 61}, {"episode_number": 2, "name": "Odcinek 2", "runtime": 60},
+                                                 {"episode_number": 3, "name": "Odcinek 3"}, {"episode_number": 4, "name": "Odcinek 4"}]})"});
+}
+
+// The numbers the files of `pairing` are given, 0 for one left out or without a number.
+std::vector<int> numbers_of(const twa::EpisodesPairing& pairing) {
+    std::vector<int> made;
+
+    for (const twa::EpisodesPairing::Pair& one : pairing.pairs()) made.push_back(one.on && one.number ? *one.number : 0);
+
+    return made;
+}
+
+// In the review `shown` on `scene`, the series Lalka chosen in the search of the first of its files
+// (asked when its sources did not say it yet): the pairing of the pane, or none.
+twa::EpisodesPairing* lalka_chosen(Desk& desk, Scene& scene, Shown& shown) {
+    const twa::ItemPane* pane = shown.sought(desk, scene, "Lalka - odc.avi");
+    const twa::WorkSeeking* seeking = pane->seeking();
+
+    if (seeking == nullptr) return nullptr;
+
+    if (seeking->order().empty()) {
+        scene.press(Key{tal::Code::enter});
+        UNTIL(desk.loop, !seeking->searching());
+        scene.wait(0ms);
+    }
+
+    for (std::size_t at = 0; at < seeking->order().size(); ++at)
+        if (seeking->found().candidates[seeking->order()[at]].id == "500") pane->results().results().current = at;
+
+    pane->results().results().focus();
+    scene.press(Key{tal::Code::enter});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    return pane->pairing();
+}
+
+// Whether `line` is among the lines of the pane of the window of `shown`.
+bool detailed(const Shown& shown, const std::string& line) {
+    const std::vector<std::string>& detail = shown.window->detail();
+
+    return std::any_of(detail.begin(), detail.end(), [&line](const std::string& one) { return one.find(line) != std::string::npos; });
+}
+
+}
+
+// Files of a review whose names do not say their episodes ("Lalka - odc", "Lalka - odc(1)") are of
+// a series with nowhere to go, to be decided, their chips saying how many such files there are. The
+// series chosen in the search of one pairs them in its pane with its episodes, in the order of
+// their names, the focus there and the keys saying how; each file is given its episode at once,
+// the files of the pane showing where they go. ← and → change an episode: one standing twice is
+// given to neither, which wait for their numbers; digits type a number, Alt+N numbers the files
+// from the cursor on, Space leaves a file out, taken back as it was found.
+TRIAL("Searching: a series chosen for files without their episodes pairs them in the pane") {
+    Desk desk;
+    Scene scene{{.screen = {160, 44}}};
+
+    lalka(desk, true);
 
     Shown shown{desk, scene};
 
@@ -899,86 +959,70 @@ TRIAL("Searching: a series chosen for files without their episodes gives them th
          (std::vector<std::size_t>{shown.at("Lalka - odc.avi"), shown.at("Lalka - odc(1).avi"), shown.at("Lalka - odc(2).avi")}));
     OUGHT(shown.intake->unnumbered(shown.at("Alien (1979)")).empty());
 
-    const twa::ItemPane* pane = shown.sought(desk, scene, "Lalka - odc.avi");
-    const twa::WorkSeeking* seeking = pane->seeking();
+    shown.window->point(shown.at("Lalka - odc.avi"));
+    scene.wait(0ms);
 
-    OUGHT(seeking != nullptr);
-
-    if (seeking == nullptr) return;
-
-    const std::vector<std::string> chips = pane->head().chips();
+    const std::vector<std::string> chips = shown.window->pane().head().chips();
 
     OUGHT(std::find(chips.begin(), chips.end(), twa::said::intake::unnumbered_chip(3, "3")) != chips.end());
 
-    if (seeking->order().empty()) {
-        scene.press(Key{tal::Code::enter});
-        UNTIL(desk.loop, !seeking->searching());
-        scene.wait(0ms);
-    }
+    twa::EpisodesPairing* pairing = lalka_chosen(desk, scene, shown);
 
-    std::optional<std::size_t> row;
+    OUGHT(pairing != nullptr);
 
-    for (std::size_t at = 0; at < seeking->order().size(); ++at)
-        if (seeking->found().candidates[seeking->order()[at]].id == "500") row = at;
+    if (pairing == nullptr) return;
 
-    OUGHT(row.has_value());
-
-    if (!row) return;
-
-    pane->results().results().current = *row;
-    pane->results().results().focus();
-    scene.press(Key{tal::Code::enter});
+    UNTIL(desk.loop, !pairing->asking());
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    auto* episodes = dynamic_cast<twa::EpisodesForm*>(shown.layers->top());
+    const twa::ItemPane& pane = shown.window->pane();
+    tal::Table& files = pane.episodes().files();
 
-    OUGHT(episodes != nullptr);
-
-    if (episodes == nullptr) return;
-    const auto numbers = [episodes] {
-        std::vector<int> made;
-
-        for (std::size_t file = 0; file < episodes->pairs().size(); ++file)
-            made.push_back(episodes->switched()[file] && episodes->pairs()[file] ? episodes->telecasts()[*episodes->pairs()[file]].number : 0);
-
-        return made;
-    };
-
-    SAME(episodes->season(), 1);
-    SAME(numbers(), (std::vector<int>{1, 2, 3}));
-    OUGHT(episodes->summary().find("S01E01–S01E03") != std::string::npos);
-    OUGHT(episodes->go().enabled());
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&files));
+    OUGHT(shown.window->keys().starts_with(twa::said::intake::keys_file()));
+    SAME(pane.episodes().named(), "── " + twa::said::episodes::heading("TMDB") + " ");
+    SAME(pairing->season(), 1);
+    SAME(numbers_of(*pairing), (std::vector<int>{1, 2, 3}));
+    OUGHT(pane.episodes().summary().text->find("S01E01–S01E03") != std::string::npos);
     OUGHT(scene.where(twa::said::episodes::minutes("61")).has_value());
+    SAME(shown.item("Lalka - odc.avi").known.target, std::string{"Lalka (1978)/Season 01/Lalka S01E01 - Odcinek 1.avi"});
+    SAME(shown.item("Lalka - odc(2).avi").known.target, std::string{"Lalka (1978)/Season 01/Lalka S01E03 - Odcinek 3.avi"});
+    OUGHT(detailed(shown, "→ Lalka (1978)/Season 01/Lalka S01E02 - Odcinek 2.avi"));
 
-    episodes->list().current = 1;
+    files.current = 1;
     scene.press(Key{tal::Code::right});
     scene.wait(0ms);
 
-    SAME(numbers(), (std::vector<int>{1, 3, 3}));
-    OUGHT(episodes->doubled(1) && episodes->doubled(2));
-    OUGHT(!episodes->go().enabled());
+    SAME(numbers_of(*pairing), (std::vector<int>{1, 3, 3}));
+    OUGHT(pairing->doubled(1) && pairing->doubled(2));
+    OUGHT(!shown.item("Lalka - odc(1).avi").known.name.numbered());
+    OUGHT(detailed(shown, twa::said::episodes::waiting()));
 
     scene.press(Key{tal::Code::left});
-    episodes->list().current = 0;
-    scene.press(Key{tal::Code::right, tal::Mods{.ctrl = true}});
+    files.current = 0;
+    scene.press(Key{U'2'});
+    scene.press(*Key::from_string("Alt+N"));
     scene.wait(0ms);
 
-    SAME(numbers(), (std::vector<int>{2, 3, 4}));
+    SAME(numbers_of(*pairing), (std::vector<int>{2, 3, 4}));
 
-    scene.press(Key{tal::Code::left, tal::Mods{.ctrl = true}});
-    episodes->list().current = 2;
+    files.current = 2;
     scene.press(Key{U' '});
     scene.wait(0ms);
 
-    SAME(numbers(), (std::vector<int>{1, 2, 0}));
+    SAME(numbers_of(*pairing), (std::vector<int>{2, 3, 0}));
+    OUGHT(!shown.item("Lalka - odc(2).avi").known.name.numbered());
+    OUGHT(!shown.item("Lalka - odc(2).avi").chosen);
 
     scene.press(Key{U' '});
-    scene.press(Key{tal::Code::enter});
+    files.current = 0;
+    scene.press(Key{U'1'});
+    scene.press(*Key::from_string("Alt+N"));
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    OUGHT(dynamic_cast<twa::EpisodesForm*>(shown.layers->top()) == nullptr);
+    SAME(numbers_of(*pairing), (std::vector<int>{1, 2, 3}));
     SAME(shown.item("Lalka - odc.avi").known.target, std::string{"Lalka (1978)/Season 01/Lalka S01E01 - Odcinek 1.avi"});
     SAME(shown.item("Lalka - odc(1).avi").known.target, std::string{"Lalka (1978)/Season 01/Lalka S01E02 - Odcinek 2.avi"});
     SAME(shown.item("Lalka - odc(2).avi").known.target, std::string{"Lalka (1978)/Season 01/Lalka S01E03 - Odcinek 3.avi"});
@@ -987,4 +1031,73 @@ TRIAL("Searching: a series chosen for files without their episodes gives them th
     OUGHT(shown.intake->unnumbered(shown.at("Lalka - odc.avi")).empty());
     OUGHT(!shown.item("Lalka - odc(1).avi").undecided);
     SAME(shown.intake->bound(shown.at("Lalka - odc(1).avi")), twa::Bound::coming);
+
+    scene.press(Key{tal::Code::escape});
+    scene.wait(0ms);
+
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&shown.window->list()));
+}
+
+// A series whose source gives no episodes: while the episodes are asked the pane says so; then the
+// files are numbered by hand, in a season of their own, the episodes named by their codes alone:
+// digits give a file its number, Alt+N numbers the rest after it, Alt+→ turns the season.
+TRIAL("Searching: episodes the source does not give, numbered by hand") {
+    Desk desk;
+    Scene scene{{.screen = {160, 44}}};
+
+    lalka(desk, false);
+
+    Shown shown{desk, scene};
+
+    OUGHT(shown.intake != nullptr);
+
+    const twa::ItemPane* pane = shown.sought(desk, scene, "Lalka - odc.avi");
+
+    if (pane->seeking() != nullptr && pane->seeking()->order().empty()) {
+        scene.press(Key{tal::Code::enter});
+        UNTIL(desk.loop, !pane->seeking()->searching());
+        scene.wait(0ms);
+    }
+
+    pane->results().results().focus();
+    desk.web->hold();
+    scene.press(Key{tal::Code::enter});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    twa::EpisodesPairing* pairing = pane->pairing();
+
+    OUGHT(pairing != nullptr && pairing->asking());
+    OUGHT(scene.where("⠸ " + twa::said::episodes::asking()).has_value());
+
+    desk.web->release();
+
+    if (pairing == nullptr) return;
+
+    UNTIL(desk.loop, !pairing->asking());
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(!pairing->listed());
+    SAME(pane->episodes().named(), "── " + twa::said::episodes::heading(twa::said::episodes::by_hand()) + " ");
+    SAME(numbers_of(*pairing), (std::vector<int>{0, 0, 0}));
+    OUGHT(pane->episodes().season().text->find(twa::said::episodes::unlisted()) != std::string::npos);
+
+    pane->episodes().files().current = 0;
+    scene.press(Key{U'1'});
+    scene.wait(0ms);
+
+    SAME(numbers_of(*pairing), (std::vector<int>{1, 0, 0}));
+    SAME(shown.item("Lalka - odc.avi").known.target, std::string{"Lalka (1978)/Season 01/Lalka S01E01.avi"});
+    OUGHT(!shown.item("Lalka - odc(1).avi").known.name.numbered());
+
+    scene.press(*Key::from_string("Alt+N"));
+    scene.press(Key{tal::Code::right, tal::Mods{.alt = true}});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    SAME(numbers_of(*pairing), (std::vector<int>{1, 2, 3}));
+    SAME(pairing->season(), 2);
+    SAME(*pane->episodes().summary().text, twa::said::episodes::numbered("3", "3") + " · " + twa::said::episodes::once());
+    SAME(shown.item("Lalka - odc(2).avi").known.target, std::string{"Lalka (1978)/Season 02/Lalka S02E03.avi"});
 }

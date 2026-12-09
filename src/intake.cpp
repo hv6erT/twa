@@ -456,6 +456,25 @@ bool Intake::name(std::size_t item, const std::string& given, bool by_hand) {
     return true;
 }
 
+// The item `item` back to what was found of it, undecided and not chosen, as if nothing had named
+// it since: an episode whose number was given and is taken back.
+void Intake::restore(std::size_t item) {
+    if (running_ || item >= items_.size() || items_[item].kept != Kept::none) return;
+
+    Item& one = items_[item];
+
+    one.known = one.found;
+    one.picked.reset();
+    one.manual = false;
+    one.undecided = true;
+    one.chosen = false;
+    one.touched = true;
+    one.toggled = false;
+    one.clash.reset();
+    examine(item);
+    changed();
+}
+
 // The item `item` named as the search of the sources chose (`made`): it goes where that puts it,
 // compared anew with what is there, decided now by the person. Nothing for a choice that puts it nowhere.
 void Intake::identify(std::size_t item, Recognized made) {

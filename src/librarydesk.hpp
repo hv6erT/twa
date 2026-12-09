@@ -44,16 +44,12 @@ public:
 
     void titling(std::weak_ptr<Intake> intake, std::size_t item, std::string typed = {}, std::weak_ptr<tal::Window> over = {});
 
-    void episodes(const std::shared_ptr<Intake>& intake, std::size_t item, Recognized series);
-
     void revert(std::shared_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
 
 private:
     void album_searched(const std::shared_ptr<Intake>& intake, std::size_t item, std::string typed);
 
     [[nodiscard]] tal::Task<void> searched_next(std::weak_ptr<Intake> intake, std::size_t item);
-
-    [[nodiscard]] tal::Task<void> episodes_asked(std::weak_ptr<Intake> intake, std::size_t item, Recognized series);
 
     [[nodiscard]] tal::Task<void> unfound_asked(tal::Path root);
 

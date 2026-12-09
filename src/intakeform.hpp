@@ -35,13 +35,6 @@ struct TitlingAsked : tal::Event {
     std::string typed;
 };
 
-struct EpisodesAsked : tal::Event {
-    EpisodesAsked(std::size_t which, Recognized series) : item(which), known(std::move(series)) {}
-
-    std::size_t item;
-    Recognized known;
-};
-
 [[nodiscard]] std::string bound_sign(const Intake& intake, std::size_t item);
 
 class IntakeForm : public tal::Form {

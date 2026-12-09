@@ -61,18 +61,16 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
 
 // The window of the coming in `intake` (or of the review of a library), the one made: an item it
 // does not search for in its pane is searched for in a window of its own (`SearchAsked`,
-// `LibraryDesk::searched`), a title is asked by hand (`TitlingAsked`, `LibraryDesk::titling`), and
-// a series chosen for files without their episodes asks for them (`EpisodesAsked`,
-// `LibraryDesk::episodes`). The intake is held while the window is open and, once it carries in,
-// until its steps go to the queue, the foot of the screen saying how it goes
-// (`FileActions::shelving`), or why they could not be worked out.
+// `LibraryDesk::searched`), and a title is asked by hand (`TitlingAsked`, `LibraryDesk::titling`).
+// The intake is held while the window is open and, once it carries in, until its steps go to the
+// queue, the foot of the screen saying how it goes (`FileActions::shelving`), or why they could
+// not be worked out.
 std::shared_ptr<IntakeForm> Screen::intaken(const std::shared_ptr<Intake>& intake) {
     auto form = std::make_shared<IntakeForm>(intake);
     const std::weak_ptr<Intake> held = intake;
 
     hooks_.add(form->on<SearchAsked>([this, held](SearchAsked& what) { library_->searched(held.lock(), what.item); }));
     hooks_.add(form->on<TitlingAsked>([this, held](TitlingAsked& what) { library_->titling(held, what.item, what.typed); }));
-    hooks_.add(form->on<EpisodesAsked>([this, held](EpisodesAsked& what) { library_->episodes(held.lock(), what.item, std::move(what.known)); }));
     hooks_.add(intake->on<ShelveAsked>([this, held](ShelveAsked& what) {
         const std::shared_ptr<Operation> made = operations_->shelve(what.kind, what.files, what.shelving);
         const std::shared_ptr<Intake> one = held.lock();

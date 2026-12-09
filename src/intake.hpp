@@ -190,6 +190,8 @@ public:
 
     void identify(std::size_t item, Recognized made);
 
+    void restore(std::size_t item);
+
     [[nodiscard]] std::vector<std::size_t> album_offered(std::size_t item) const;
 
     void edition(std::size_t item);

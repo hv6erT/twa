@@ -1510,7 +1510,13 @@
     "keys_back": "Esc pozycje",
     "keys_result": "↑↓ wynik",
     "keys_choose": "Enter wybiera",
-    "keys_choose_next": "Ctrl+Enter wybiera i następny"
+    "keys_choose_next": "Ctrl+Enter wybiera i następny",
+    "keys_file": "↑↓ plik",
+    "keys_step": "← → odcinek",
+    "keys_season": "Alt+← → sezon",
+    "keys_digits": "cyfry wpisują numer",
+    "keys_skip": "Spacja pomija plik",
+    "keys_numbered": "Alt+N numeruje kolejno"
   },
   "review": {
     "title": "Przegląd biblioteki {}",
@@ -1682,13 +1688,7 @@
     "program-hint": "↑↓ wybór · → rozwija · ← zwija · Enter wybiera plik"
   },
   "episodes": {
-    "title": "Odcinki: {} · {}",
-    "intro": "Pliki tej partii bez numeru odcinka, sparowane w kolejności nazw. Sprawdź pary i przypisz.",
-    "file": "Plik",
-    "length": "Długość",
-    "episode": "Odcinek",
     "minutes": "{} min",
-    "go": "Przypisz {}",
     "season": "Sezon ‹ {} ›",
     "counted": {
       "one": "{} odcinek",
@@ -1705,8 +1705,18 @@
     },
     "once": "żaden odcinek dwa razy",
     "twice": "{} dwa razy",
-    "rest": "pozostałe odcinki sezonu bez pliku: {}",
-    "keys": "↑↓ plik · ← → odcinek · Ctrl+← → przesuwa od tego pliku · Spacja wyłącza · Alt+← → sezon · Enter przypisuje · Esc zamyka"
+    "rest": "bez pliku: {}",
+    "heading": "Odcinki · {}",
+    "by_hand": "ręcznie",
+    "asking": "wczytuję odcinki",
+    "unlisted": "źródło nie podaje odcinków, wpisz numery",
+    "column_file": "plik",
+    "column_season": "sez.",
+    "column_number": "odc.",
+    "column_title": "tytuł odcinka",
+    "column_length": "czas",
+    "numbered": "z numerem: {} z {}",
+    "waiting": "czeka na numer odcinka"
   },
   "search": {
     "title": "Szukaj: {}",

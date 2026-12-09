@@ -14,7 +14,7 @@
 #include "tal/window.hpp"
 
 #include "albumsaid.hpp"
-#include "episodesform.hpp"
+#include "episodes.hpp"
 #include "forms.hpp"
 #include "mediasaid.hpp"
 #include "options.hpp"
@@ -393,8 +393,8 @@ void Section::cleared() {
 }
 
 // Starts the section with the heading `name`, a line apart from what is above it: "── Pliki " in
-// the class "section" and a rule of that class across the rest of the row.
-void Section::heading(const std::string& name) {
+// the class "section" and a rule of that class across the rest of the row; the label of the name.
+tal::Label& Section::heading(const std::string& name) {
     (void)children().add<tal::Label>();
 
     tal::Row& row = children().add<tal::Row>();
@@ -408,6 +408,8 @@ void Section::heading(const std::string& name) {
     rule.add_class("section");
     rule.share(tal::Share{1, 0});
     lines_.push_back(text);
+
+    return named;
 }
 
 // Adds a line `text` in the class `kind`; the line made.
@@ -561,6 +563,34 @@ void FilesSection::folders_listed(const Intake::Item& one, int widest) {
     for (const tal::Path& folder : one.nested.emptied) listed(folder, said::review::emptied());
 }
 
+// The files of the batch `pairing` gives episodes to, each with where it goes as its episode (✔),
+// or, without one yet, that it waits for its number (?), in the place of the files of the item.
+void FilesSection::paired(const Intake& intake, const EpisodesPairing& pairing) {
+    cleared();
+    heading(said::intake::files());
+
+    int widest = 0;
+
+    for (const EpisodeFile& file : pairing.files()) widest = std::max(widest, tal::text::width(file.name));
+
+    widest = std::min(widest, most_named);
+
+    for (std::size_t file = 0; file < pairing.files().size(); ++file) {
+        const std::size_t at = pairing.files()[file].item;
+
+        if (at >= intake.items().size()) continue;
+
+        const Intake::Item& one = intake.items()[at];
+        const bool given = pairing.episode(file).has_value() && one.known.name.numbered() && !one.known.target.empty();
+        const std::string sign = given ? "✔" : "?";
+        const std::string where = given ? "→ " + one.known.target : said::episodes::waiting();
+        const std::string start = sign + " " + padded(fitted(pairing.files()[file].name, widest), widest) + "  ";
+
+        line(start + where).marks = given ? std::vector<tal::Mark>{tal::Mark{0, sign.size(), "keep", {}}}
+                                          : std::vector<tal::Mark>{tal::Mark{0, sign.size(), "decide", {}}, tal::Mark{start.size(), start.size() + where.size(), "why", {}}};
+    }
+}
+
 // The head of the pane, in the class "pane-head": the picture of the item at the left, beside it
 // its title (in the class "title"), its chips, and two lines: "z" where it lies and "do" where it
 // goes (the words faint, in the class "hint", as wide as the wider and a space), the place cut in
@@ -672,11 +702,12 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
     seek_ = std::make_shared<SeekSection>();
     results_ = std::make_shared<ResultsSection>();
     result_ = std::make_shared<DetailSection>();
+    episodes_ = std::make_shared<EpisodesSection>();
     (void)children().add<PaneScroll>(*view_);
 
     tal::Table& table = results_->results();
 
-    for (tal::Node* one : std::initializer_list<tal::Node*>{&seek_->title(), &seek_->year(), &table}) {
+    for (tal::Node* one : std::initializer_list<tal::Node*>{&seek_->title(), &seek_->year(), &table, &episodes_->files()}) {
         view_->watch(*one);
         heard_.add(one->on<tal::Focused>([this](tal::Focused&) {
             PaneFocused told;
@@ -818,6 +849,81 @@ void ItemPane::seekings(const Intake::Item* one) {
     detailed();
 }
 
+// The pairing that holds the item in the pane, its episodes shown before the sections of the clash
+// and the files (`EpisodesSection`); none, and no such part, for an item that no pairing holds.
+void ItemPane::pairings() {
+    EpisodesPairing* wanted = nullptr;
+
+    for (const std::unique_ptr<EpisodesPairing>& one : pairings_)
+        if (item_ && one->place_of(*item_)) wanted = one.get();
+
+    if (wanted != pairing_) {
+        pairing_ = wanted;
+        pairing_heard_ = tal::Hook{};
+        episodes_->bind(pairing_);
+
+        if (pairing_ != nullptr)
+            pairing_heard_ = pairing_->on<PairingChanged>([this](PairingChanged&) {
+                episodes_->shown();
+                filed();
+            });
+    }
+
+    const bool there = episodes_->parent() == content_;
+
+    if (pairing_ != nullptr && !there) {
+        std::size_t at = 0;
+
+        for (const tal::Node& one : content_->children()) {
+            if (&one == sections_) break;
+
+            ++at;
+        }
+
+        (void)content_->children().insert(at, episodes_);
+    } else if (pairing_ == nullptr && there) {
+        (void)content_->children().remove(*episodes_);
+    }
+
+    if (pairing_ != nullptr) episodes_->shown();
+}
+
+// The files in the pane: of the batch of the pairing that holds the item, else of the item.
+void ItemPane::filed() {
+    if (!item_) return;
+
+    if (pairing_ != nullptr) files_->paired(*intake_, *pairing_);
+    else files_->shown(*intake_, *item_);
+
+    detail_ = sections_->lines();
+    detail_.insert(detail_.end(), files_->lines().begin(), files_->lines().end());
+    detail_.insert(detail_.end(), adds_->lines().begin(), adds_->lines().end());
+}
+
+// The files of the batch the item in the pane is one of paired with the episodes of `series`
+// (`EpisodesPairing`), in place of any pairing that held the item; the focus goes to them.
+void ItemPane::paired(Recognized series) {
+    if (!item_) return;
+
+    const std::size_t item = *item_;
+
+    std::erase_if(pairings_, [item, this](const std::unique_ptr<EpisodesPairing>& one) {
+        if (!one->place_of(item)) return false;
+
+        if (one.get() == pairing_) {
+            pairing_heard_ = tal::Hook{};
+            pairing_ = nullptr;
+            episodes_->bind(nullptr);
+        }
+
+        return true;
+    });
+    pairings_.push_back(std::make_unique<EpisodesPairing>(intake_, item, std::move(series)));
+    pairings();
+    filed();
+    focused_soon(episodes_->files());
+}
+
 // The details of the result under the cursor, which the seeking is told to point at.
 void ItemPane::detailed() {
     if (seeking_ == nullptr) return;
@@ -848,6 +954,8 @@ ItemPane::Part ItemPane::focused() const {
     if (at == &seek_->title() || at == &seek_->year()) return Part::seek;
 
     if (at == &results_->results()) return Part::results;
+
+    if (at == &episodes_->files()) return Part::episodes;
 
     return Part::other;
 }
@@ -912,6 +1020,8 @@ bool ItemPane::tabbed(bool back) {
 
     if (!seeking_->order().empty()) order.push_back(&results_->results());
 
+    if (pairing_ != nullptr) order.push_back(&episodes_->files());
+
     const tal::Document* in = document();
     const tal::Node* at = in != nullptr ? in->focused() : nullptr;
     const auto here = std::find(order.begin(), order.end(), at);
@@ -957,6 +1067,7 @@ void ItemPane::shown(std::optional<std::size_t> item) {
 
     if (one == nullptr) {
         seekings(nullptr);
+        pairings();
         heading_.clear();
         detail_.clear();
         head_->shown({}, {}, {}, {});
@@ -983,6 +1094,7 @@ void ItemPane::shown(std::optional<std::size_t> item) {
     pictured(*one);
     head_->picture().vacant = cover_of(*one, intake.library().holding);
     seekings(one);
+    pairings();
 
     if (one->kept == Kept::none && one->album && !one->album->done) {
         sections_->heading(said::intake::album_candidates());
@@ -994,7 +1106,7 @@ void ItemPane::shown(std::optional<std::size_t> item) {
     if (one->kept == Kept::none && one->clash) clashed(*one, offered);
 
     redescribed(*one);
-    files_->shown(intake, *item);
+    filed();
     added(*one);
 
     detail_ = sections_->lines();
