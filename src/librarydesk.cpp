@@ -17,16 +17,11 @@
 #include "library.hpp"
 #include "options.hpp"
 #include "said.hpp"
-#include "intake.hpp"
-#include "intakeform.hpp"
-#include "episodes.hpp"
-#include "tidying.hpp"
 
 namespace twa {
 
 // The library of the active folder card, for the screen, through `files`: its review, the card of
-// its history, a search of the sources or a title asked for an item of a window of what comes in
-// or of the review, a library founded, and entries of its history taken back through the queue
+// its history, a library founded, and entries of its history taken back through the queue
 // `operations`.
 LibraryDesk::LibraryDesk(tal::Port<tal::fs::Files> files, Workspace& workspace, std::shared_ptr<Operations> operations)
     : ScreenPart(workspace), files_(std::move(files)), operations_(std::move(operations)) {}
@@ -136,38 +131,6 @@ tal::Task<void> LibraryDesk::reverting(std::weak_ptr<HistoryCard> card, std::vec
     }
 
     if (const std::shared_ptr<HistoryCard> one = card.lock()) one->reverted(why);
-}
-
-// The title and year of the item `item` of `intake` asked by hand (Enter in its window without a
-// source to search, or "Type it…" of the search over it, `over`), holding `typed`: set there (`Intake::name`), or the window
-// says that it wants a year and stays (an album wants none). Over the search, it goes back to it in
-// place of cancelling, and setting the title closes that too.
-void LibraryDesk::titling(std::weak_ptr<Intake> intake, std::size_t item, std::string typed, std::weak_ptr<tal::Window> over) {
-    const std::shared_ptr<Intake> one = intake.lock();
-
-    if (one == nullptr || item >= one->items().size()) return;
-
-    auto form = std::make_shared<TitleForm>(one->items()[item].name, std::move(typed), !over.expired());
-    const std::weak_ptr<TitleForm> held = form;
-
-    hooks_.add(form->on<TitleGiven>([intake, held, item, over](TitleGiven& what) {
-        const std::shared_ptr<TitleForm> window = held.lock();
-        const std::shared_ptr<Intake> asked = intake.lock();
-
-        if (window == nullptr || asked == nullptr) return;
-
-        if (!asked->name(item, what.text)) {
-            window->refused(said::tidy::unparsed());
-
-            return;
-        }
-
-        window->close();
-
-        if (const std::shared_ptr<tal::Window> searching = over.lock()) searching->close();
-    }));
-
-    if (shown(form)) form->focused();
 }
 
 // Alt+B: a card in the active pane that founds a library on the folder of its folder card (none

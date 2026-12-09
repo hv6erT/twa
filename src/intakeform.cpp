@@ -81,8 +81,8 @@ private:
 // the cursor (`ItemPane`). At the foot how many go in and how many files stay behind, "Cancel" and
 // "Carry in N" (Ctrl+Enter), and the line of the keys where the focus is (`keyed`). Space turns the
 // item in or out, Enter (as Ctrl+F) or Tab goes to its search (`asked`), Esc there comes back, a
-// result chosen names it (`chosen`), Alt+R asks for its title by hand (`TitlingAsked`, from what is
-// typed), PgUp and PgDn scroll the pane; the window closes as "Carry in" starts (`Intake::run`).
+// result chosen names it (`chosen`), Alt+R asks for its name by hand in the pane (`name_offered`,
+// `named`), PgUp and PgDn scroll the pane; the window closes as "Carry in" starts (`Intake::run`).
 IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
     : Form(intake->reviewing() ? said::review::title(library_name(intake->root())) : said::intake::title(library_name(intake->root()))), intake_(std::move(intake)), rows_(std::make_shared<Rows>()) {
     add_class("intake");
@@ -155,14 +155,9 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
     heard_.add(manual_->on<tal::Run>([this](tal::Run&) {
         const std::optional<std::size_t> at = item();
 
-        if (!at || intake_->items()[*at].kept != Kept::none) return;
-
-        const WorkSeeking* seeking = pane_->seeking();
-        const Named& name = intake_->items()[*at].known.name;
-        TitlingAsked titling{*at, seeking != nullptr ? seeking->title() + (seeking->year().empty() ? std::string{} : " (" + seeking->year() + ")") : name.title.empty() ? std::string{} : titled_of(name)};
-
-        notified(titling);
+        if (at && intake_->items()[*at].kept == Kept::none) pane_->naming(name_offered(*at));
     }));
+    heard_.add(pane_->on<NameGiven>([this](NameGiven& what) { named(what.text); }));
     heard_.add(list_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         const std::optional<std::size_t> at = item();
         const char32_t letter = what.key.letter();
@@ -230,15 +225,43 @@ void IntakeForm::sought(std::size_t item, std::string typed) {
 
 // Enter or Ctrl+F on the item `item`: the focus to the title (the album) of its search in the
 // pane; for an item the pane does not seek (without a source, or the albums of an artist) its
-// title is asked by hand (`TitlingAsked`); nothing for one that does not go in.
+// name is asked by hand in the pane (`ItemPane::naming`); nothing for one that does not go in.
 void IntakeForm::asked(std::size_t item) {
+    if (intake_->items()[item].kept != Kept::none || pane_->sought()) return;
+
+    pane_->naming(name_offered(item));
+}
+
+// The name of the item `item` to start from by hand: what is typed in its search ("Title (Year)"),
+// else what is known of it, of an album with its artist ("Artist - Album (Year)").
+std::string IntakeForm::name_offered(std::size_t item) const {
     const Intake::Item& one = intake_->items()[item];
 
-    if (one.kept != Kept::none || pane_->sought()) return;
+    if (const WorkSeeking* seeking = pane_->seeking()) return seeking->title() + (seeking->year().empty() ? std::string{} : " (" + seeking->year() + ")");
 
-    TitlingAsked titling{item, one.known.name.title.empty() ? std::string{} : titled_of(one.known.name)};
+    if (one.known.name.title.empty()) return {};
 
-    notified(titling);
+    const bool artist = intake_->library().holding == Holding::music && !one.known.artist.empty() && one.known.artist != various_artists;
+
+    return (artist ? one.known.artist + " - " : std::string{}) + titled_of(one.known.name);
+}
+
+// The name `text` typed by hand for the item under the cursor: it goes in under it (`Intake::name`),
+// marked as named by hand, the pane back to its search and the focus to the list; or the pane says
+// what a name wants.
+void IntakeForm::named(const std::string& text) {
+    const std::optional<std::size_t> at = item();
+
+    if (!at) return;
+
+    if (!intake_->name(*at, text)) {
+        pane_->name_refused(intake_->library().holding == Holding::music ? said::search::manual_unparsed_music() : said::search::manual_unparsed());
+
+        return;
+    }
+
+    (void)pane_->named_back();
+    list_->focus();
 }
 
 // The item under the cursor named as `made` (a result chosen in its pane): a series chosen for a
@@ -410,13 +433,14 @@ void IntakeForm::detailed() {
     keyed();
 }
 
-// The line of the keys where the focus is. In the fields of the search: Enter that searches, Ctrl+F
-// the kind, Tab onward, Alt+R by hand, Esc back to the items. In the results: the cursor, Enter
-// that chooses, Ctrl+Enter that chooses and goes on, a digit, Tab and Alt+R, Esc. In the episodes:
-// the cursor, ← →, Alt+← →, digits, Space, Alt+N, Esc. In the list of the items, as the item under
-// the cursor takes them: the cursor, Enter that searches and Space that turns it in or out (for one
-// that can go in), a digit that picks a candidate (when the pane lists them), Tab for the edition
-// of an album, the letters of a clash, PgUp and PgDn while the pane scrolls, Ctrl+Enter and Esc.
+// The line of the keys where the focus is. In the name by hand: Enter that sets it, Esc back to the
+// results (to the items without a search). In the fields of the search: Enter that searches,
+// Ctrl+F the kind (not of an album), Tab onward, Alt+R by hand. In the results (the releases): the
+// cursor, Enter that chooses, Ctrl+Enter that chooses and goes on, a digit, Tab and Alt+R. In the
+// episodes: the cursor, ← →, Alt+← →, digits, Space, Alt+N. In the list of the items, as the item
+// under the cursor takes them: the cursor, Enter that searches and Space that turns it in or out
+// (for one that can go in), a digit that picks a result (when the pane lists them), the letters of
+// a clash, PgUp and PgDn while the pane scrolls, Ctrl+Enter and Esc.
 void IntakeForm::keyed() {
     const Intake& intake = *intake_;
     const std::optional<std::size_t> at = item();
@@ -424,7 +448,9 @@ void IntakeForm::keyed() {
     const ItemPane::Part part = pane_->focused();
     std::vector<std::string> parts;
 
-    if (part == ItemPane::Part::seek) {
+    if (part == ItemPane::Part::manual) {
+        parts = {said::intake::keys_name()};
+    } else if (part == ItemPane::Part::seek) {
         parts = {said::intake::keys_seek(), said::intake::keys_tab(), said::intake::keys_manual()};
 
         if (pane_->album() == nullptr) parts.insert(parts.begin() + 1, said::intake::keys_kind());
@@ -461,6 +487,8 @@ void IntakeForm::keyed() {
     if (part == ItemPane::Part::other) {
         parts.push_back(intake.reviewing() ? said::review::keys_go() : said::intake::keys_go());
         parts.push_back(said::intake::keys_close());
+    } else if (part == ItemPane::Part::manual && (pane_->seeking() != nullptr || pane_->album() != nullptr)) {
+        parts.push_back(said::intake::keys_return());
     } else {
         parts.push_back(said::intake::keys_back());
     }

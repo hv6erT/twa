@@ -665,9 +665,10 @@ TRIAL("Searching: the search as its design, its keys at the foot of the window")
 }
 
 // Found nothing: the results say so in one line, no table, the keys say how to name it by hand.
-// Alt+R asks for the title over the window, from what is typed in the search; Esc goes back, and
-// the title set there names the item by hand.
-TRIAL("Searching: nothing found, the title typed by hand over the window") {
+// Alt+R asks for the name in the pane in place of the search (W9e), from what is typed in the
+// search, the results staying under it; Esc goes back to the search, and the name set there names
+// the item by hand, the search back in its place.
+TRIAL("Searching: nothing found, the name typed by hand in the pane") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
 
@@ -685,37 +686,37 @@ TRIAL("Searching: nothing found, the title typed by hand over the window") {
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    auto* titling = dynamic_cast<twa::TitleForm*>(shown.layers->top());
+    tal::Field& named = pane->manual().field();
 
-    OUGHT(titling != nullptr);
-
-    if (titling == nullptr) return;
-
-    SAME(*titling->field().text, std::string{"Obsesja"});
+    OUGHT(pane->naming());
+    SAME(*named.text, std::string{"Obsesja"});
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&named));
+    OUGHT(scene.where("── " + twa::said::search::manual_heading()).has_value());
+    OUGHT(!scene.where("── " + twa::said::search::seek()).has_value());
+    OUGHT(scene.where(twa::said::search::none()).has_value());
+    SAME(shown.window->keys(), twa::said::intake::keys_name() + " · " + twa::said::intake::keys_return());
 
     scene.press(Key{tal::Code::escape});
     QUIETED(desk.loop);
     scene.wait(0ms);
 
+    OUGHT(!pane->naming());
     OUGHT(shown.layers->top() == shown.window);
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&pane->seek().title()));
 
     pane->seek().year().text = std::string{"1976"};
     scene.press(*Key::from_string("Alt+R"));
     QUIETED(desk.loop);
     scene.wait(0ms);
-    titling = dynamic_cast<twa::TitleForm*>(shown.layers->top());
 
-    OUGHT(titling != nullptr);
-
-    if (titling == nullptr) return;
-
-    SAME(*titling->field().text, std::string{"Obsesja (1976)"});
+    SAME(*named.text, std::string{"Obsesja (1976)"});
 
     scene.press(Key{tal::Code::enter});
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    OUGHT(shown.layers->top() == shown.window);
+    OUGHT(!pane->naming());
+    OUGHT(scene.where("── " + twa::said::search::seek()).has_value());
     OUGHT(shown.item("Obsesja.mkv").manual);
     SAME(shown.item("Obsesja.mkv").known.target, std::string{"Obsesja (1976)/Obsesja (1976).mkv"});
 }

@@ -42,32 +42,4 @@ namespace twa {
 
 [[nodiscard]] std::optional<Recognized> retitled(const tal::Path& root, const Library& library, const tal::Path& where, bool foldered, Recognized known, const std::string& given, int now);
 
-struct TitleGiven : tal::Event {
-    explicit TitleGiven(std::string typed) : text(std::move(typed)) {}
-
-    std::string text;
-};
-
-class TitleForm : public tal::Form {
-public:
-    explicit TitleForm(std::string name, std::string typed = {}, bool returning = false);
-
-    [[nodiscard]] tal::Field& field() const { return *field_; }
-
-    [[nodiscard]] const std::string& name() const { return name_; }
-
-    void refused(std::string why);
-
-    void focused();
-
-private:
-    std::string name_;
-    tal::Field* field_ = nullptr;
-    tal::Label* note_ = nullptr;
-    std::shared_ptr<tal::Action> go_;
-    std::shared_ptr<tal::Action> cancel_;
-    tal::Hook standing_;
-    tal::Hooks heard_;
-};
-
 }

@@ -706,6 +706,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
     album_seek_ = std::make_shared<AlbumSeekSection>();
     releases_ = std::make_shared<ReleasesSection>();
     tracks_ = std::make_shared<TracksSection>();
+    manual_ = std::make_shared<ManualSection>();
     (void)children().add<PaneScroll>(*view_);
 
     tal::Table& table = results_->results();
@@ -740,6 +741,42 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
         }));
     }
 
+    tal::Field& named = manual_->field();
+
+    view_->watch(named);
+    heard_.add(named.on<tal::Focused>([this](tal::Focused&) {
+        PaneFocused told;
+
+        notified(told);
+    }));
+    heard_.add(named.on<tal::KeyEvent>([this, &named](tal::KeyEvent& what) {
+        if (what.key == tal::Key{tal::Code::enter}) {
+            what.take();
+
+            if (named.text->empty()) return;
+
+            NameGiven given{*named.text};
+
+            notified(given);
+        } else if (what.key == tal::Key{tal::Code::escape}) {
+            what.take();
+
+            if (named_back()) {
+                search_focused();
+
+                return;
+            }
+
+            PaneLeft left;
+
+            notified(left);
+        } else if (what.key == tal::Key{tal::Code::tab} || what.key == *tal::Key::from_string("Shift+Tab")) {
+            what.take();
+        } else if (what.key == tal::Key{tal::Code::pageup} || what.key == tal::Key{tal::Code::pagedown}) {
+            what.take();
+            paged(what.key == tal::Key{tal::Code::pageup} ? -1 : 1);
+        }
+    }));
     heard_.add(table.on<tal::Changed>([this, &table](tal::Changed& what) {
         if (what.of(table.current)) detailed();
     }));
@@ -846,14 +883,16 @@ void ItemPane::seekings(const Intake::Item* one) {
             });
     }
 
-    const bool there = seek_->parent() == content_;
+    const bool there = results_->parent() == content_;
 
     if (seeking_ != nullptr && !there) {
-        (void)content_->children().insert(1, seek_);
-        (void)content_->children().insert(2, results_);
-        (void)content_->children().insert(3, result_);
+        (void)content_->children().insert(1, results_);
+        (void)content_->children().insert(2, result_);
+
+        if (!naming()) (void)content_->children().insert(1, seek_);
     } else if (seeking_ == nullptr && there) {
-        for (const std::shared_ptr<tal::Node>& part : std::initializer_list<std::shared_ptr<tal::Node>>{seek_, results_, result_}) (void)content_->children().remove(*part);
+        for (const std::shared_ptr<tal::Node>& part : std::initializer_list<std::shared_ptr<tal::Node>>{seek_, results_, result_})
+            if (part->parent() == content_) (void)content_->children().remove(*part);
     }
 
     if (seeking_ == nullptr) return;
@@ -932,13 +971,15 @@ void ItemPane::albums(const Intake::Item* one) {
             });
     }
 
-    const bool there = album_seek_->parent() == content_;
+    const bool there = releases_->parent() == content_;
 
     if (album_ != nullptr && !there) {
-        (void)content_->children().insert(1, album_seek_);
-        (void)content_->children().insert(2, releases_);
+        (void)content_->children().insert(1, releases_);
+
+        if (!naming()) (void)content_->children().insert(1, album_seek_);
     } else if (album_ == nullptr && there) {
-        for (const std::shared_ptr<tal::Node>& part : std::initializer_list<std::shared_ptr<tal::Node>>{album_seek_, releases_}) (void)content_->children().remove(*part);
+        for (const std::shared_ptr<tal::Node>& part : std::initializer_list<std::shared_ptr<tal::Node>>{album_seek_, releases_})
+            if (part->parent() == content_) (void)content_->children().remove(*part);
     }
 
     album_seek_->shown();
@@ -993,6 +1034,49 @@ void ItemPane::refused(std::string why) {
     releases_->refused(std::move(why));
     releases_->shown(chosen_release(), album_asking_);
 }
+
+// Whether the name of the item in the pane is asked by hand (`naming`).
+bool ItemPane::naming() const { return manual_->parent() == content_; }
+
+// The name of the item in the pane asked by hand, holding `typed`: the field of the name in place
+// of what to search for (`ManualSection`), the results staying under it; the focus there. Enter in
+// it tells `NameGiven`, Esc goes back (`named_back`).
+void ItemPane::naming(std::string typed) {
+    if (!item_) return;
+
+    manual_->shown(std::move(typed), intake_->library().holding == Holding::music);
+
+    if (!naming()) {
+        for (const std::shared_ptr<tal::Node>& part : std::initializer_list<std::shared_ptr<tal::Node>>{seek_, album_seek_})
+            if (part->parent() == content_) (void)content_->children().remove(*part);
+
+        (void)content_->children().insert(1, manual_);
+    }
+
+    focused_soon(manual_->field());
+}
+
+// Back from the name asked by hand to what to search for; false, and nothing in place of the name,
+// for an item the pane does not search.
+bool ItemPane::named_back() {
+    if (naming()) (void)content_->children().remove(*manual_);
+
+    if (seeking_ != nullptr && seek_->parent() != content_) (void)content_->children().insert(1, seek_);
+
+    if (album_ != nullptr && album_seek_->parent() != content_) (void)content_->children().insert(1, album_seek_);
+
+    return seeking_ != nullptr || album_ != nullptr;
+}
+
+// The focus back on the search: on the results (the releases) while there are any, else on the
+// title (the album).
+void ItemPane::search_focused() {
+    if (seeking_ != nullptr) focused_soon(seeking_->order().empty() ? static_cast<tal::Node&>(seek_->title()) : results_->results());
+    else if (album_ != nullptr) focused_soon(album_->order().empty() ? static_cast<tal::Node&>(album_seek_->album()) : releases_->results());
+}
+
+// Says under the field of the name why what was typed was refused (`why`).
+void ItemPane::name_refused(std::string why) { manual_->refused(std::move(why)); }
 
 // The pairing that holds the item in the pane, its episodes shown before the sections of the clash
 // and the files (`EpisodesSection`); none, and no such part, for an item that no pairing holds.
@@ -1116,6 +1200,8 @@ ItemPane::Part ItemPane::focused() const {
 
     if (at == &episodes_->files()) return Part::episodes;
 
+    if (at == &manual_->field()) return Part::manual;
+
     return Part::other;
 }
 
@@ -1228,7 +1314,16 @@ void ItemPane::shown(std::optional<std::size_t> item) {
     const Intake& intake = *intake_;
     const bool moving = intake.kind() == Operation::Kind::move;
 
-    if (item != item_) view_->top(0);
+    if (item != item_) {
+        view_->top(0);
+
+        if (naming()) {
+            (void)content_->children().remove(*manual_);
+
+            if (seeking_ != nullptr) (void)content_->children().insert(1, seek_);
+            else if (album_ != nullptr) (void)content_->children().insert(1, album_seek_);
+        }
+    }
 
     item_ = item;
     picking_ = false;

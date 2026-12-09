@@ -638,6 +638,39 @@ void TracksSection::shown(const AlbumSeeking& seeking, std::optional<std::size_t
     evidenced_->marks = pieces.empty() ? std::vector<tal::Mark>{} : signs;
 }
 
+// The name of an item given by hand, in the class "seek", in place of what to search for: the
+// heading "Nazwa ręcznie", the field of the title and year (of an album: the artist and the album),
+// under it an example of what it wants, or why what was typed was refused.
+ManualSection::ManualSection() {
+    add_class("seek");
+    heading(said::search::manual_heading());
+
+    tal::Row& asking = children().add<tal::Row>(1);
+
+    named_ = &asking.children().add<tal::Label>();
+    named_->add_class("hint");
+    field_ = &asking.children().add<tal::Field>();
+    field_->share(tal::Share{1, 30});
+    note_ = &children().add<tal::Label>();
+    note_->add_class("hint");
+    note_->elide = tal::Elide::end;
+}
+
+// The field holding `typed`, named for an album when `music`, the example under it.
+void ManualSection::shown(std::string typed, bool music) {
+    music_ = music;
+    named_->text = music ? said::search::manual_field_music() : said::search::manual_field();
+    field_->text = std::move(typed);
+    note_->text = music ? said::search::manual_example_music() : said::search::manual_example();
+    note_->marks = std::vector<tal::Mark>{};
+}
+
+// Says under the field why what was typed was refused (`why`), in the part "warn".
+void ManualSection::refused(std::string why) {
+    note_->marks = std::vector<tal::Mark>{tal::Mark{0, why.size(), "warn", {}}};
+    note_->text = std::move(why);
+}
+
 // The details of the candidate `candidate` of `seeking` (at `place` among the results), in the class
 // "detail": the heading "Wynik N · Title (Year)"; who directed it with its genres faint, and two lines
 // of what it is about, once its details came, "⠸ wczytuję opis" while they are asked; then what

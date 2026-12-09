@@ -562,9 +562,9 @@ TRIAL("Arriving: a poster loads in its frame in the window, then says it cannot 
 }
 
 // W8c. Copied in: Enter on the film without a year goes to its search in the pane (W9b), and
-// "Type it…" (Alt+R) there asks its title; a title without
-// a year is refused there, the window staying, and one with a year names the film, chosen, and it
-// goes in under it (Ctrl+Enter); the copy keeps what it came from. Esc closes the window and
+// Alt+R there asks its name in the pane in place of the search (W9e); a title without a year is
+// refused there, the pane saying what it wants, and one with a year names the film, chosen, the
+// focus back on the list, and it goes in under it (Ctrl+Enter); the copy keeps what it came from. Esc closes the window and
 // nothing moves. Entries from inside the library move as they always did, without a window. A film
 // the disk knows nothing of waits, not chosen, until Space turns it in.
 TRIAL("Arriving: copied in, a title given in the window, from inside the library as before") {
@@ -596,23 +596,25 @@ TRIAL("Arriving: copied in, a title given in the window, from inside the library
     scene.press(*tal::Key::from_string("Alt+R"));
     shown.settled();
 
-    twa::TitleForm* titling = shown.top<twa::TitleForm>();
+    OUGHT(window->pane().naming());
 
-    OUGHT(titling != nullptr);
+    tal::Field& named = window->pane().manual().field();
 
-    if (titling == nullptr) return;
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&named));
 
-    titling->field().text = std::string{"Heat"};
+    named.text = std::string{"Heat"};
     scene.press(Key{Code::enter});
     shown.settled();
 
-    OUGHT(shown.top<twa::TitleForm>() == titling);
-    OUGHT(scene.where(twa::said::tidy::unparsed()).has_value());
+    OUGHT(window->pane().naming());
+    SAME(*window->pane().manual().note().text, twa::said::search::manual_unparsed());
 
-    titling->field().text = std::string{"Heat (1995)"};
+    named.text = std::string{"Heat (1995)"};
     scene.press(Key{Code::enter});
     shown.settled();
 
+    OUGHT(!window->pane().naming());
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&window->list()));
     OUGHT(shown.top<twa::IntakeForm>() == window);
     SAME(shown.item("Heat [1080p].mkv").known.target, std::string{"Heat (1995)/Heat (1995).mkv"});
     OUGHT(shown.item("Heat [1080p].mkv").chosen && shown.item("Heat [1080p].mkv").manual);
@@ -1253,7 +1255,7 @@ TRIAL("Arriving: what does not go in stays where it was, with the reason") {
     scene.press(Key{Code::enter});
     shown.settled();
 
-    OUGHT(shown.top<twa::TitleForm>() == nullptr);
+    OUGHT(!window->pane().naming());
     SAME(intake.chosen(), std::size_t{1});
     SAME(window->summary(), twa::said::intake::summary_moving("1", "3", "Oczekujące", "3", "0"));
 

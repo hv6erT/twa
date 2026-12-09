@@ -1329,11 +1329,6 @@
     "done": "Zrobione: {} z {} kroków · {}",
     "broken": "Przerwane po {} z {} krokach: {}",
     "left": "Zostało",
-    "ask": "Tytuł i rok, ręcznie: {}",
-    "example": "np. Heat (1995) · pozycja zostaje oznaczona jako nadana ręcznie",
-    "back": "Wróć do wyszukiwania",
-    "set": "Ustaw",
-    "unparsed": "Podaj tytuł i rok, np. Heat (1995).",
     "interrupted": "Porządkowanie z {} przerwane po {} z {} krokach ({}).",
     "whole": "Pliki są całe: każdy krok jest zapisany, zanim się wykona. Wybierz, co dalej:",
     "finish": "Dokończ {}",
@@ -1510,7 +1505,9 @@
     "keys_season": "Alt+← → sezon",
     "keys_digits": "cyfry wpisują numer",
     "keys_skip": "Spacja pomija plik",
-    "keys_numbered": "Alt+N numeruje kolejno"
+    "keys_numbered": "Alt+N numeruje kolejno",
+    "keys_name": "Enter ustawia nazwę",
+    "keys_return": "Esc wraca do wyników"
   },
   "review": {
     "title": "Przegląd biblioteki {}",
@@ -1774,7 +1771,14 @@
     "column-number": "nr",
     "column-track": "tytuł utworu",
     "column-length": "czas",
-    "unasked-album": "Enter w polu Album pyta MusicBrainz"
+    "unasked-album": "Enter w polu Album pyta MusicBrainz",
+    "manual-heading": "Nazwa ręcznie",
+    "manual-field": "Tytuł i rok",
+    "manual-field-music": "Wykonawca i album",
+    "manual-example": "np. Heat (1995) · pozycja zostaje oznaczona jako nadana ręcznie",
+    "manual-example-music": "np. Band - Jeden (2003) · pozycja zostaje oznaczona jako nadana ręcznie",
+    "manual-unparsed": "Podaj tytuł i rok, np. Heat (1995).",
+    "manual-unparsed-music": "Podaj wykonawcę i album, np. Band - Jeden (2003)."
   },
   "sheet": {
     "title": "Właściwości",

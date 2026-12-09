@@ -294,37 +294,4 @@ std::optional<Recognized> retitled(const tal::Path& root, const Library& library
     return known;
 }
 
-// The window asking the title and year of `name` (in the class "titling"), a field holding `typed`
-// and a note of what it wants; Enter or "OK" tells `TitleGiven` with the text, which may be
-// refused (`refused`), the window staying open. Opened over the search (`returning`), it goes
-// back to it in place of cancelling.
-TitleForm::TitleForm(std::string name, std::string typed, bool returning) : Form(said::tidy::ask(name)), name_(std::move(name)) {
-    add_class("titling");
-
-    field_ = &body().children().add<tal::Row>().children().add<tal::Field>();
-    field_->share(tal::Share{1, 40});
-    field_->text = std::move(typed);
-    note_ = &body().children().add<tal::Label>(said::tidy::example());
-    note_->add_class("hint");
-    go_ = std::make_shared<tal::Action>(said::tidy::set(), std::nullopt, tal::Key{tal::Code::enter});
-    cancel_ = std::make_shared<tal::Action>(returning ? said::tidy::back() : said::forms::cancel());
-    answer(go_);
-    answer(cancel_);
-
-    heard_.add(go_->on<tal::Run>([this](tal::Run&) {
-        if (field_->text->empty()) return;
-
-        TitleGiven given{*field_->text};
-
-        notified(given);
-    }));
-    heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
-}
-
-// Says why the text was refused; the window stays open.
-void TitleForm::refused(std::string why) { note_->text = std::move(why); }
-
-// The focus goes to the field once the window is shown.
-void TitleForm::focused() { standing_ = standing(*this, *field_); }
-
 }

@@ -17,7 +17,6 @@
 #include "operations.hpp"
 #include "screenpart.hpp"
 #include "sources.hpp"
-#include "intake.hpp"
 #include "library.hpp"
 
 namespace twa {
@@ -37,8 +36,6 @@ public:
     void founding();
 
     void unfounding(tal::Path root);
-
-    void titling(std::weak_ptr<Intake> intake, std::size_t item, std::string typed = {}, std::weak_ptr<tal::Window> over = {});
 
     void revert(std::shared_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
 

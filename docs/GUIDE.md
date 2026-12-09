@@ -220,13 +220,13 @@ Screens/ into the library's trash whole; the subtitles of Subs/ beside the film,
 then, goes), a description of another film (replaced by the source's, the old one into the trash;
 yours to decide, so not chosen) and two copies of the same film (compared as when coming in;
 throwing a copy away is yours to decide, so it is not chosen). The chips say what is wrong, Enter or
-Ctrl+F searches the sources for an item, and "Put right N" (Ctrl+Enter) hands the steps to the
+Ctrl+F goes to the search of an item in its pane, and "Put right N" (Ctrl+Enter) hands the steps to the
 queue. Tidying is only here: the cards of an album and of an item do not ask the sources. The whole of it is one entry of the journal, and Ctrl+Z takes it back whole. A tidying or
 a coming in cut short (a lost network, a power cut) is finished or taken back from the card of the
 folder through the queue (F7), which asks what to do with a target taken meanwhile.
 
-In the window that searches the sources a link to the page of a film, a series or an album can be
-pasted in place of the title. An address of TMDB, IMDb, Wikidata, TVmaze, AniList or MusicBrainz is
+In the search of an item a link to the page of a film, a series or an album can be pasted in place
+of the title (of an album, in place of the album). An address of TMDB, IMDb, Wikidata, TVmaze, AniList or MusicBrainz is
 asked of that source by its number. Filmweb, Letterboxd, Rotten Tomatoes, Metacritic, Trakt,
 MyAnimeList, TheTVDB, Kinopoisk, AlloCiné, Douban and the articles of Wikipedia go through the
 numbers of those sites that Wikidata keeps, and the pages of albums (Discogs, Bandcamp, Spotify)
@@ -234,15 +234,18 @@ through what MusicBrainz links to them. twa fetches nothing from the pages of th
 source knows the number, the title and the year the address spells are searched; an address off
 the list is not searched, and twa says "Address not recognized". A link of TMDB to an episode opens
 the series on that episode. In the card of an item (Alt+I) the row "Link" among the numbers takes
-such an address and opens the tidying of the library with the window searching that item.
+such an address and opens the tidying of the library with that item searched in its pane.
 
 Whatever is pasted or moved into a library from outside it opens the window of its coming in,
 and nothing moves before "Carry in". At the left the items in groups: coming in (✔), already there
 (⇄), to be decided (?) and not going in (✗ a program, ↷ an album among films or a film among music,
 – junk on its own); Space turns an item in or out. At the right the item under the cursor: its
-title, what it is and where it goes; the candidates of the sources (a digit picks one, Enter or
-Ctrl+F searches the sources, and "Type it…" there gives the title and year by hand); what is there
-already compared with what comes (the same bytes, or which is
+title, what it is and where it goes; its search (Enter or Ctrl+F takes the focus there, Tab goes
+on, Esc back to the items): the title and year asked (film, series or both, Ctrl+F), the results of
+the sources in order of their fit (Enter or a digit chooses one, Ctrl+Enter chooses it and goes to
+the next item to be decided) and the details of the one under the cursor; Alt+R gives the name by
+hand in place of the search (Enter sets it, Esc goes back); what is there already compared with
+what comes (the same bytes, or which is
 better: resolution, HDR, depth, codec, bitrate, Polish sound and subtitles), settled by Z replace, O
 keep both, K to the trash, P skip (in English R, B, T, S); and every file with what the sieve of the
 libraries (F8, Library, Sieve) says of it: what goes in by its ending, junk (notes, links, samples,
@@ -251,10 +254,10 @@ programs, blocked by what they hold whatever their ending. Copied, junk and prog
 were; moved, those of an item going in go into the library's trash. Items not going in stay put.
 Two items that would come to one name stand to be decided, and neither overwrites the other. An
 episode whose name does not say both its season and its number ("odc. 5", "E05", several files
-"Title - 05", or "odc" alone) stands to be decided: the series chosen in the search
-opens the window that gives all such files of the batch their episodes, paired in the order of
-their names (← → change an episode, Ctrl+← → move the rest, Space leaves a file out, Alt+← →
-turn the season, Enter assigns). "Adds" says what the item is furnished with: the poster and background from TMDB and movie.nfo or
+"Title - 05", or "odc" alone) stands to be decided: the series chosen in the search pairs all such
+files of the batch with its episodes in the pane, in the order of their names (← → change an
+episode, Alt+← → the season, digits type a number, Space leaves a file out, Alt+N numbers them in
+order); each pair names its file at once. "Adds" says what the item is furnished with: the poster and background from TMDB and movie.nfo or
 tvshow.nfo for a film and a series, the cover from the Cover Art Archive and album.nfo and
 artist.nfo from MusicBrainz for an album (the switches in Options → Library →
 Furnishing). An item's own cover comes first, and its own description is only completed. A
@@ -276,16 +279,16 @@ sheet of one image of the disc, and, without numbers in its tags, AcoustID for a
 (when it is on). The releases are weighed as films are: the lengths of the tracks, their number and
 titles, the title of the album without the words of an edition (Deluxe, Remaster), the artist, the
 year, the discs, the marks of the edition, the numbers of the tags, the disc and AcoustID, each
-with a weight of its own. The candidates are albums (groups of releases) with their shares, each
-with a line of its best edition: medium, country and year, tracks, length, how many lengths agree.
-A digit picks the album, Tab steps through its editions, and "What speaks for" shows the evidence
-of the edition chosen with arrows up and down. An album the sources are certain of is chosen by
+with a weight of its own. Its pane searches it by the artist and the album; under them the releases
+with their fit, year, tracks, medium and country (Enter or a digit picks one, Ctrl+Enter picks it
+and goes on), then the tracks of the release under the cursor paired with the files and what speaks
+for it in one line (✓ for, ✗ against). An album the sources are certain of is chosen by
 itself; one named by its folder alone (no album tags) they are not certain of is to be decided.
 The release chosen stays with the item: it names the folder (the year the album first came out)
 and the tracks and gives the cover and album.nfo, and the item is chosen when it moves or the
 release has something to add to it, also when the album lies in its place already. A release
-chosen in the window of the search does the same; one that cannot be used (without a list of
-tracks) the window does not take, and says why.
+picked in the pane does the same and decides the album; one that cannot be used (without a list of
+tracks) is not taken, and the pane says why under the releases.
 
 | Keys | What |
 |---|---|

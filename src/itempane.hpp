@@ -34,6 +34,7 @@ class AlbumSeeking;
 class AlbumSeekSection;
 class ReleasesSection;
 class TracksSection;
+class ManualSection;
 
 [[nodiscard]] std::string titled_of(const Named& name);
 
@@ -138,6 +139,12 @@ struct WorkChosen : tal::Event {
     bool next;
 };
 
+struct NameGiven : tal::Event {
+    explicit NameGiven(std::string typed) : text(std::move(typed)) {}
+
+    std::string text;
+};
+
 struct ReleaseChosen : tal::Event {
     ReleaseChosen(AlbumRelease chosen, bool onward) : release(std::move(chosen)), next(onward) {}
 
@@ -149,7 +156,7 @@ class ItemPane : public tal::Row {
 public:
     using Settles = std::vector<std::pair<Settling, std::shared_ptr<tal::Action>>>;
 
-    enum class Part { other, seek, results, episodes };
+    enum class Part { other, seek, results, episodes, manual };
 
     explicit ItemPane(std::shared_ptr<Intake> intake);
 
@@ -192,6 +199,10 @@ public:
 
     [[nodiscard]] const TracksSection& tracks() const { return *tracks_; }
 
+    [[nodiscard]] const ManualSection& manual() const { return *manual_; }
+
+    [[nodiscard]] bool naming() const;
+
     [[nodiscard]] Part focused() const;
 
     [[nodiscard]] bool scrolls() const { return view_->extent() > view_->window(); }
@@ -211,6 +222,12 @@ public:
     bool pick(std::size_t place);
 
     void refused(std::string why);
+
+    void naming(std::string typed);
+
+    bool named_back();
+
+    void name_refused(std::string why);
 
 private:
 
@@ -233,6 +250,8 @@ private:
     void albums(const Intake::Item* one);
 
     void released();
+
+    void search_focused();
 
     void pairings();
 
@@ -274,6 +293,7 @@ private:
     std::shared_ptr<AlbumSeekSection> album_seek_;
     std::shared_ptr<ReleasesSection> releases_;
     std::shared_ptr<TracksSection> tracks_;
+    std::shared_ptr<ManualSection> manual_;
     Settles settles_;
     tal::Hook seeking_heard_;
     tal::Hook pairing_heard_;

@@ -22,13 +22,6 @@
 
 namespace twa {
 
-struct TitlingAsked : tal::Event {
-    TitlingAsked(std::size_t which, std::string given) : item(which), typed(std::move(given)) {}
-
-    std::size_t item;
-    std::string typed;
-};
-
 [[nodiscard]] std::string bound_sign(const Intake& intake, std::size_t item);
 
 class IntakeForm : public tal::Form {
@@ -86,6 +79,10 @@ private:
     void released(const AlbumRelease& release, bool next);
 
     void onward(std::size_t item);
+
+    void named(const std::string& text);
+
+    [[nodiscard]] std::string name_offered(std::size_t item) const;
 
     std::shared_ptr<Intake> intake_;
     std::shared_ptr<Rows> rows_;

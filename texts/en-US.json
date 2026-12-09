@@ -1289,11 +1289,6 @@
     "done": "Done: {} of {} steps · {}",
     "broken": "Stopped after {} of {} steps: {}",
     "left": "Left",
-    "ask": "Title and year, by hand: {}",
-    "example": "e.g. Heat (1995) · the item is marked as named by hand",
-    "back": "Back to the search",
-    "set": "Set",
-    "unparsed": "Give a title and a year, e.g. Heat (1995).",
     "interrupted": "The tidying of {} stopped after {} of {} steps ({}).",
     "whole": "The files are whole: each step is written down before it is done. Choose what next:",
     "finish": "Finish {}",
@@ -1469,7 +1464,9 @@
     "keys_season": "Alt+← → season",
     "keys_digits": "digits type the number",
     "keys_skip": "Space leaves the file out",
-    "keys_numbered": "Alt+N numbers one after another"
+    "keys_numbered": "Alt+N numbers one after another",
+    "keys_name": "Enter sets the name",
+    "keys_return": "Esc back to the results"
   },
   "review": {
     "title": "The review of the library {}",
@@ -1729,7 +1726,14 @@
     "column-number": "no.",
     "column-track": "track title",
     "column-length": "length",
-    "unasked-album": "Enter in the Album field asks MusicBrainz"
+    "unasked-album": "Enter in the Album field asks MusicBrainz",
+    "manual-heading": "Name by hand",
+    "manual-field": "Title and year",
+    "manual-field-music": "Artist and album",
+    "manual-example": "e.g. Heat (1995) · the item is marked as named by hand",
+    "manual-example-music": "e.g. Band - One (2003) · the item is marked as named by hand",
+    "manual-unparsed": "Give a title and a year, e.g. Heat (1995).",
+    "manual-unparsed-music": "Give the artist and the album, e.g. Band - One (2003)."
   },
   "sheet": {
     "title": "Properties",

@@ -156,6 +156,25 @@ private:
     std::string evidence_;
 };
 
+class ManualSection : public Section {
+public:
+    ManualSection();
+
+    [[nodiscard]] tal::Field& field() const { return *field_; }
+
+    [[nodiscard]] const tal::Label& note() const { return *note_; }
+
+    void shown(std::string typed, bool music);
+
+    void refused(std::string why);
+
+private:
+    bool music_ = false;
+    tal::Label* named_ = nullptr;
+    tal::Field* field_ = nullptr;
+    tal::Label* note_ = nullptr;
+};
+
 class DetailSection : public Section {
 public:
     void shown(const WorkSeeking& seeking, std::optional<std::size_t> candidate, std::size_t place);

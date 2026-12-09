@@ -217,14 +217,16 @@ obcy .nfo ustępuje opisowi twa), zbędne foldery (Sample/, pusty Screens/ do ko
 całości; napisy z Subs/ obok filmu, a pusty już Subs/ znika), opis innego filmu (zastąpiony opisem
 ze źródła, stary do kosza; o tym decydujesz sam, więc nie jest zaznaczony) oraz dwie kopie tego
 samego filmu (porównanie jak przy wrzucaniu; o wyrzuceniu kopii decydujesz sam, więc nie jest
-zaznaczona). Chipy mówią, co jest nie tak, Enter albo Ctrl+F szuka pozycji w źródłach, a
+zaznaczona). Chipy mówią, co jest nie tak, Enter albo Ctrl+F przenosi do szukania pozycji w jej
+panelu, a
 „Uporządkuj N” (Ctrl+Enter) oddaje kroki kolejce. Porządkowanie jest tylko tutaj: karta albumu i
 karta pozycji nie pytają źródeł. Całość jest jednym
 wpisem dziennika i Ctrl+Z cofa ją w całości. Przerwane porządkowanie albo wrzucanie (utrata sieci,
 brak prądu) dokończysz albo cofniesz z karty folderu przez kolejkę (F7), która pyta, co zrobić
 z celem zajętym w międzyczasie.
 
-W oknie szukania zamiast tytułu można wkleić link do strony filmu, serialu albo albumu. O pozycję
+W szukaniu pozycji zamiast tytułu (przy albumie: zamiast albumu) można wkleić link do strony
+filmu, serialu albo albumu. O pozycję
 z adresu TMDB, IMDb, Wikidaty, TVmaze, AniList i MusicBrainz twa pyta wprost to źródło. Filmweb,
 Letterboxd, Rotten Tomatoes, Metacritic, Trakt, MyAnimeList, TheTVDB, Kinopoisk, AlloCiné, Douban i
 artykuły Wikipedii idą przez numery tych serwisów, które przechowuje Wikidata, a strony albumów
@@ -232,14 +234,17 @@ artykuły Wikipedii idą przez numery tych serwisów, które przechowuje Wikidat
 niczego nie pobiera. Gdy żadne źródło nie zna numeru, twa szuka po tytule i roku zapisanych w
 adresie; adresu spoza listy nie szuka i mówi „Adres nierozpoznany”. Link TMDB do odcinka otwiera
 serial na tym odcinku. W karcie pozycji (Alt+I) wiersz „Link” w numerach przyjmuje taki adres i
-otwiera porządkowanie biblioteki z oknem szukania tej pozycji.
+otwiera porządkowanie biblioteki z tą pozycją szukaną w jej panelu.
 
 Wszystko, co wklejasz albo przenosisz do biblioteki spoza niej, otwiera okno wrzucania i nic się
 nie rusza przed „Wrzuć”. Z lewej pozycje w grupach: wchodzi (✔), już jest (⇄), do rozstrzygnięcia
 (?) i nie wejdzie (✗ program, ↷ album wśród filmów albo film wśród muzyki, – sam śmieć); Spacja
 włącza albo wyłącza pozycję. Z prawej pozycja pod kursorem: tytuł, co to jest i dokąd trafi;
-kandydaci ze źródeł (cyfra wybiera, Enter albo Ctrl+F szuka w źródłach, a „Wpisz ręcznie…” w tym
-oknie pozwala podać tytuł i rok); to, co już jest, porównane
+jej szukanie (Enter albo Ctrl+F przenosi tam kursor, Tab idzie dalej, Esc wraca do pozycji): tytuł
+i rok, o które pytamy (film, serial albo wszystko, Ctrl+F), wyniki źródeł w kolejności zgodności
+(Enter albo cyfra wybiera, Ctrl+Enter wybiera i przechodzi do następnej pozycji do rozstrzygnięcia)
+i szczegóły wyniku pod kursorem; Alt+R pozwala podać nazwę ręcznie w miejscu szukania (Enter
+ustawia, Esc wraca); to, co już jest, porównane
 z tym, co wchodzi (te same bajty albo który lepszy: rozdzielczość, HDR, głębia, kodek, przepływność,
 polski dźwięk i napisy), rozstrzygane klawiszami Z zastąp, O zostaw obie, K do kosza, P pomiń;
 oraz każdy plik z tym, co mówi o nim sito bibliotek (F8, Biblioteka, Sito): wchodzi to, co ma
@@ -249,10 +254,9 @@ rozszerzenie, przy kopiowaniu zostają tam, gdzie były, a przy przenoszeniu id�
 wchodzi, do kosza biblioteki. Pozycje, które nie wchodzą, zostają na miejscu. Dwie pozycje, które
 trafiłyby pod tę samą nazwę, stoją do rozstrzygnięcia i żadna nie nadpisze drugiej. Odcinek,
 którego nazwa nie podaje zarazem sezonu i numeru („odc. 5”, „odcinek 5”, „E05”, kilka plików
-„Tytuł - 05” albo samo „odc”), stoi do rozstrzygnięcia: serial wybrany w oknie
-wyszukiwania otwiera okno przypisania odcinków wszystkim takim plikom partii, sparowanym w kolejności
-nazw (← → zmienia odcinek, Ctrl+← → przesuwa resztę, Spacja wyłącza plik, Alt+← → zmienia sezon,
-Enter przypisuje). Sekcja „Dopisze” mówi, czym pozycja zostanie uzupełniona:
+„Tytuł - 05” albo samo „odc”), stoi do rozstrzygnięcia: serial wybrany w szukaniu paruje wszystkie
+takie pliki partii z odcinkami w panelu, w kolejności nazw (← → zmienia odcinek, Alt+← → sezon,
+cyfry wpisują numer, Spacja pomija plik, Alt+N numeruje kolejno); każda para od razu nazywa plik. Sekcja „Dopisze” mówi, czym pozycja zostanie uzupełniona:
 plakat i tło z TMDB oraz movie.nfo albo tvshow.nfo dla filmu i serialu, okładka z Cover Art Archive
 oraz album.nfo i artist.nfo z MusicBrainz dla albumu (przełączniki w Opcje → Biblioteka →
 Dopisywanie). Własna okładka pozycji ma pierwszeństwo, a jej własny opis jest tylko
@@ -270,16 +274,16 @@ wykonawcę (a bez tytułu o tytuły utworów), o wydania wskazane numerami Music
 płytę z logu zgrania (EAC, XLD) albo z arkusza .cue jednego obrazu płyty, a bez numerów w tagach
 także AcoustID o kilka utworów (gdy jest włączony). Wydania są ważone jak filmy: długości utworów,
 ich liczba i tytuły, tytuł albumu bez dopisków edycji (Deluxe, Remaster), wykonawca, rok, płyty,
-oznaczenia edycji, numery z tagów, płyta i AcoustID, każde z własną wagą. Kandydaci to albumy
-(grupy wydań) z udziałami, każdy z linią najlepszej edycji: nośnik, kraj i rok, utwory, czas, ile
-długości się zgadza. Cyfra wybiera album, Tab przełącza edycję w jego obrębie, a sekcja „Co
-przemawia” pokazuje dowody wybranej edycji ze strzałkami w górę i w dół. Album, którego źródła
+oznaczenia edycji, numery z tagów, płyta i AcoustID, każde z własną wagą. Panel szuka go po
+wykonawcy i albumie; pod nimi Wydania ze zgodnością, rokiem, liczbą utworów, nośnikiem i krajem
+(Enter albo cyfra wybiera, Ctrl+Enter wybiera i idzie dalej), a niżej Utwory wydania pod kursorem
+sparowane z plikami i jedna linia „Co przemawia” (✓ za, ✗ przeciw). Album, którego źródła
 są pewne, wybiera się sam; album nazwany tylko folderem (bez tagów albumu), którego pewne nie są,
 trafia do rozstrzygnięcia. Wybrane wydanie zostaje przy pozycji: nadaje nazwy folderowi (rok
 pierwszego wydania albumu) i utworom, daje okładkę i album.nfo, a pozycja jest zaznaczona, gdy się
 przenosi albo gdy wydanie ma jej coś do dopisania, także gdy album leży już na miejscu. Wydanie
-wybrane w oknie szukania działa tak samo; takiego, którego nie da się użyć (bez listy utworów),
-okno nie przyjmuje i mówi dlaczego.
+wybrane w panelu działa tak samo i rozstrzyga album; takiego, którego nie da się użyć (bez listy
+utworów), panel nie przyjmuje i mówi pod Wydaniami dlaczego.
 
 | Klawisze | Co |
 |---|---|
