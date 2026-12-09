@@ -1,0 +1,180 @@
+#pragma once
+
+#include <cstddef>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "tal/action.hpp"
+#include "tal/bytes.hpp"
+#include "tal/controls.hpp"
+#include "tal/event.hpp"
+#include "tal/layout.hpp"
+#include "tal/task.hpp"
+#include "tal/views.hpp"
+
+#include "chips.hpp"
+#include "intake.hpp"
+#include "itemforms.hpp"
+#include "viewport.hpp"
+
+namespace twa {
+
+[[nodiscard]] std::string titled_of(const Named& name);
+
+[[nodiscard]] std::string named_of(const Intake::Item& one, bool detailed);
+
+class Section : public tal::Column {
+public:
+    Section();
+
+    [[nodiscard]] const std::vector<std::string>& lines() const { return lines_; }
+
+    void cleared();
+
+    void heading(const std::string& name);
+
+    tal::Label& line(std::string text, std::string kind = {});
+
+    void noted(std::string text);
+
+private:
+    std::vector<std::string> lines_;
+    std::vector<std::shared_ptr<tal::Node>> retired_;
+    tal::Hook arranged_;
+};
+
+class FilesSection : public Section {
+public:
+    void shown(const Intake& intake, std::size_t item);
+
+private:
+    void folders_listed(const Intake::Item& one, int widest);
+};
+
+class PaneHead : public tal::Row {
+public:
+    PaneHead();
+
+    [[nodiscard]] HeadPicture& picture() const { return *picture_; }
+
+    [[nodiscard]] const std::string& title() const { return *title_->text; }
+
+    [[nodiscard]] std::vector<std::string> chips() const { return chips_->texts(); }
+
+    [[nodiscard]] const std::string& whence() const { return *whence_->text; }
+
+    [[nodiscard]] const std::string& whither() const { return *whither_->text; }
+
+    void shown(const std::string& title, const std::vector<SheetChip>& chips, const std::string& whence, const std::string& whither);
+
+private:
+    HeadPicture* picture_ = nullptr;
+    tal::Label* title_ = nullptr;
+    ChipFlow* chips_ = nullptr;
+    tal::Label* whence_ = nullptr;
+    tal::Label* whither_ = nullptr;
+};
+
+class PaneBar : public tal::Column {
+public:
+    PaneBar();
+
+    [[nodiscard]] bool raised() const { return raised_; }
+
+    [[nodiscard]] const std::string& title() const { return *title_->text; }
+
+    void raise(bool on);
+
+    void shown(const std::string& title, const std::vector<SheetChip>& chips);
+
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override;
+
+private:
+    tal::Label* title_ = nullptr;
+    ChipFlow* chips_ = nullptr;
+    bool raised_ = false;
+};
+
+class PaneScroll : public tal::Scroll {
+public:
+    explicit PaneScroll(Viewport& view);
+
+protected:
+    void paint(tal::Canvas& onto) const override;
+
+private:
+    const Viewport* view_;
+};
+
+struct PaneScrolled : tal::Event {};
+
+class ItemPane : public tal::Row {
+public:
+    using Settles = std::vector<std::pair<Settling, std::shared_ptr<tal::Action>>>;
+
+    explicit ItemPane(std::shared_ptr<Intake> intake);
+
+    [[nodiscard]] const std::string& heading() const { return heading_; }
+
+    [[nodiscard]] const PaneHead& head() const { return *head_; }
+
+    [[nodiscard]] const PaneBar& bar() const { return *bar_; }
+
+    [[nodiscard]] const Viewport& view() const { return *view_; }
+
+    [[nodiscard]] const std::vector<std::string>& detail() const { return detail_; }
+
+    [[nodiscard]] const Settles& settles() const { return settles_; }
+
+    [[nodiscard]] bool picking() const { return picking_; }
+
+    [[nodiscard]] bool scrolls() const { return view_->extent() > view_->window(); }
+
+    void shown(std::optional<std::size_t> item);
+
+    void paged(int pages);
+
+private:
+    void listed(const Intake::Item& one, std::size_t item);
+
+    void albums_listed(const Intake::Item& one, std::size_t item);
+
+    void clashed(const Intake::Item& one, const std::vector<Settling>& offered);
+
+    void redescribed(const Intake::Item& one);
+
+    void added(const Intake::Item& one);
+
+    void pictured(const Intake::Item& one);
+
+    [[nodiscard]] tal::Task<void> picture_fetched(std::string key, bool disk);
+
+    void moved();
+
+    std::shared_ptr<Intake> intake_;
+    std::optional<std::size_t> item_;
+    bool picking_ = false;
+    std::string heading_;
+    std::vector<std::string> detail_;
+    std::string picture_key_;
+    std::map<std::string, tal::Bytes> pictures_;
+    std::set<std::string> fetching_;
+    PaneBar* bar_ = nullptr;
+    Viewport* view_ = nullptr;
+    PaneHead* head_ = nullptr;
+    Section* sections_ = nullptr;
+    FilesSection* files_ = nullptr;
+    Section* adds_ = nullptr;
+    Settles settles_;
+    tal::Hooks heard_;
+    tal::Hooks picks_;
+    tal::Scope fetches_;
+};
+
+}

@@ -240,7 +240,7 @@ TRIAL("Library: founded with the markers and library.json last, within a library
     SAME(text_at(desk, *kept, "/Filmy/.twa/library.json"), std::optional<std::string>{twa::written(one)});
 
 #ifdef _WIN32
-    OUGHT(tal::wait(desk.loop, kept->look(Path{"/Filmy/.twa"})).attributes.hidden);
+    OUGHT(tal::wait(desk.loop, kept->look(Path{"/Filmy/.twa"})).value().attributes.hidden);
 #endif
 
     const auto found = tal::wait(desk.loop, twa::shelf_of(files, Path{"/Filmy/Heat (1995)"}));

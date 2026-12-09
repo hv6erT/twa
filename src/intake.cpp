@@ -235,6 +235,16 @@ Bound Intake::bound(std::size_t item) const {
 // or the sources still asked of albums.
 bool Intake::recognizing() const { return surveying_ || examining_ > 0 || inquiring_ > 0 || (recognition_ != nullptr && (recognition_->running() || recognition_->asking())); }
 
+// Whether the item `item` waits to be known: read from the disk still, or to be asked of the
+// sources while they are asked, or its album asked of them.
+bool Intake::waiting(std::size_t item) const {
+    if (item >= items_.size() || items_[item].kept != Kept::none) return false;
+
+    const Item& one = items_[item];
+
+    return one.found.standing == Standing::waiting || (recognition_ != nullptr && recognition_->asking() && one.found.askable()) || (one.album && !one.album->done);
+}
+
 // How many items go in (an item kept out is never chosen).
 std::size_t Intake::chosen() const {
     return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) { return one.chosen; }));

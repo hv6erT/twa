@@ -410,7 +410,7 @@ TRIAL("Arriving: two items of one place, numbered runs, episodes without numbers
     window->point(shown.index("Kariera Nikodema Dyzmy odc.avi"));
     scene.wait(0ms);
 
-    OUGHT(scene.where(twa::said::intake::unnumbered_chip()).has_value());
+    OUGHT(scene.where(twa::said::intake::unnumbered_chip(1, "1")).has_value());
     OUGHT(scene.where(twa::said::intake::series_chip()).has_value());
 }
 
@@ -670,7 +670,10 @@ TRIAL("Arriving: copied in, a title given in the window, from inside the library
     SAME(shown.item("VID_2024_wesele.mp4").known.standing, Standing::unknown);
     SAME(window->intake()->bound(0), Bound::deciding);
     OUGHT(!shown.item("VID_2024_wesele.mp4").chosen);
-    SAME(window->standing(), twa::said::intake::unknown_said());
+    const std::vector<std::string> chips = window->pane().head().chips();
+
+    OUGHT(std::find(chips.begin(), chips.end(), twa::said::intake::unknown_chip()) != chips.end());
+    SAME(window->pane().head().whither(), std::string{"—"});
 
     scene.press(*tal::Key::from_string("Space"));
     shown.settled();
@@ -715,7 +718,10 @@ TRIAL("Arriving: a film or a series already there, settled in the window") {
     SAME(coming.clash->settling, Settling::both);
     SAME(window->intake()->bound(0), Bound::clash);
     OUGHT(scene.where("── " + twa::said::intake::clashing() + " ──").has_value());
-    SAME(window->standing(), twa::said::intake::clash_said("Solaris (1972).mkv"));
+    const std::vector<std::string> chips = window->pane().head().chips();
+
+    OUGHT(std::find(chips.begin(), chips.end(), twa::said::intake::clash_chip()) != chips.end());
+    SAME(window->pane().head().whither(), std::string{"Solaris (1972)/Solaris (1972).mkv"});
     OUGHT(scene.where(twa::said::intake::there_column()).has_value());
     OUGHT(std::find(window->detail().begin(), window->detail().end(), twa::said::intake::now_settled(twa::settling_said(Settling::both, false))) != window->detail().end());
 
@@ -1229,9 +1235,9 @@ TRIAL("Arriving: what does not go in stays where it was, with the reason") {
     SAME(shown.item("RARBG.txt").kept, Kept::junk);
     SAME(shown.item("Dune.2024").kept, Kept::none);
     SAME(intake.bound(shown.index("Avatar.2.FULL.HD.exe")), Bound::out);
-    SAME(twa::bound_sign(shown.item("Avatar.2.FULL.HD.exe"), Bound::out), std::string{"✗"});
-    SAME(twa::bound_sign(shown.item("Chopin - Nocturnes"), Bound::out), std::string{"↷"});
-    SAME(twa::bound_sign(shown.item("RARBG.txt"), Bound::out), std::string{"–"});
+    SAME(twa::bound_sign(*window->intake(), shown.index("Avatar.2.FULL.HD.exe")), std::string{"✗"});
+    SAME(twa::bound_sign(*window->intake(), shown.index("Chopin - Nocturnes")), std::string{"↷"});
+    SAME(twa::bound_sign(*window->intake(), shown.index("RARBG.txt")), std::string{"–"});
     OUGHT(scene.where("── " + twa::said::intake::out() + " ──").has_value());
 
     window->point(shown.index("Chopin - Nocturnes"));
@@ -1879,7 +1885,7 @@ TRIAL("Arriving: an album without tags told by the lengths of its tracks") {
     const std::vector<std::string>& detail = window->detail();
     const auto shows = [&detail](const std::string& text) { return std::find(detail.begin(), detail.end(), text) != detail.end(); };
 
-    OUGHT(shows("── " + twa::said::intake::album_candidates() + " ──"));
+    OUGHT(shows("── " + twa::said::intake::album_candidates()));
     const auto begins = [&detail](const std::string& text) { return std::any_of(detail.begin(), detail.end(), [&text](const std::string& one) { return one.starts_with(text); }); };
 
     OUGHT(begins("●1  Radiohead – OK Computer (1997) · MusicBrainz 9"));
@@ -1887,7 +1893,7 @@ TRIAL("Arriving: an album without tags told by the lengths of its tracks") {
     OUGHT(begins(" 2  Radiohead – OK Computer OKNOTOK 1997 2017 (2017) · "));
     OUGHT(begins(twa::said::intake::ev_year()));
     OUGHT(!begins(twa::said::intake::ev_artist()));
-    OUGHT(shows("── " + twa::said::intake::evidence("1") + " ──"));
+    OUGHT(shows("── " + twa::said::intake::evidence("1")));
     OUGHT(std::any_of(detail.begin(), detail.end(), [](const std::string& one) {
         return one.starts_with(twa::said::intake::ev_lengths()) && one.ends_with(twa::said::intake::ev_lengths_said("3", "3") + "  " + twa::said::intake::ev_strong_up());
     }));
@@ -1969,6 +1975,97 @@ TRIAL("Arriving: a description of another film left behind, the source's in its 
     OUGHT(trashed);
 }
 
+// W9a: the pane of an item longer than its room scrolls with PgDn and PgUp, its bar drawn at its
+// right and the keys saying so; scrolled from its top, the head stays over the pane in one line, the
+// title and the chips.
+TRIAL("Arriving: the pane of an item scrolls, its head staying over it in one line") {
+    Desk desk;
+    Scene scene{{.screen = {140, 24}}};
+
+    furnished(desk);
+
+    for (int season = 1; season <= 5; ++season)
+        for (int episode = 1; episode <= 2; ++episode) {
+            const std::string number = "0" + std::to_string(season);
+
+            desk.folder("/Oczekujące/Dark (2017)/Season " + number);
+            desk.file("/Oczekujące/Dark (2017)/Season " + number + "/Dark S" + number + "E0" + std::to_string(episode) + ".mkv", std::string(static_cast<std::size_t>(100 + season * 10 + episode), 'x'));
+        }
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.pasted({"Dark (2017)"}, true);
+
+    twa::IntakeForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    const twa::ItemPane& pane = window->pane();
+    const std::string episodes = " " + twa::said::shelf::episodes(10, "10") + " ";
+
+    OUGHT(pane.scrolls());
+    OUGHT(!pane.bar().raised());
+    OUGHT(window->keys().find(twa::said::intake::keys_page()) != std::string::npos);
+    OUGHT(scene.where(twa::said::intake::whither()).has_value());
+
+    scene.press(Key{Code::pagedown});
+    shown.settled();
+
+    OUGHT(pane.view().top() > 0);
+    OUGHT(pane.bar().raised());
+    SAME(pane.bar().title(), std::string{"Dark (2017)"});
+    OUGHT(scene.where(episodes).has_value() && scene.where(episodes)->y < scene.where("── " + twa::said::intake::files())->y);
+
+    scene.press(Key{Code::pageup});
+    shown.settled();
+
+    SAME(pane.view().top(), std::size_t{0});
+    OUGHT(!pane.bar().raised());
+}
+
+// W9a: while the sources are asked, an item not yet recognized says "⠸" in the list and in its
+// chips, and the top of the window how far the recognizing got; once they answer, none of it.
+TRIAL("Arriving: an item being recognized says so with ⠸") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    furnished(desk);
+    desk.web->hold();
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.pasted({"Heat [1080p].mkv", "Solaris.1972.DVD"}, true);
+
+    twa::IntakeForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    const twa::Intake& intake = *window->intake();
+    const std::size_t heat = shown.index("Heat [1080p].mkv");
+
+    OUGHT(intake.recognizing());
+    OUGHT(window->busy().starts_with("⠸ "));
+    SAME(twa::bound_sign(intake, heat), std::string{"⠸"});
+
+    window->point(heat);
+    shown.settled();
+
+    const std::vector<std::string> chips = window->pane().head().chips();
+
+    OUGHT(std::find(chips.begin(), chips.end(), twa::said::intake::waiting_chip()) != chips.end());
+
+    desk.web->release();
+    shown.settled();
+
+    OUGHT(!intake.recognizing());
+    SAME(window->busy(), std::string{});
+    OUGHT(twa::bound_sign(intake, heat) != "⠸");
+}
+
 // A whole series coming in, a folder of five seasons of two episodes each, stands in the window as
 // the series it is: named by its title and year without the code of its first episode, its chips
 // saying it is a series of ten episodes and giving no length, going into the folder of the series,
@@ -2001,7 +2098,7 @@ TRIAL("Arriving: a series of five seasons comes in as one series") {
     OUGHT(!scene.where("Dark (2017) · S01E01").has_value());
     OUGHT(scene.where(twa::said::intake::series_chip()).has_value());
     OUGHT(scene.where(twa::said::shelf::episodes(10, "10")).has_value());
-    SAME(window->standing(), twa::said::intake::going_to("/Filmy/Dark (2017)"));
+    SAME(window->pane().head().whither(), std::string{"Dark (2017)/"});
     OUGHT(std::find(window->detail().begin(), window->detail().end(), "✔ Dark S04E02.mkv  → Season 04/Dark S04E02.mkv") != window->detail().end());
     OUGHT(std::find(window->detail().begin(), window->detail().end(), twa::said::intake::more_files("2")) != window->detail().end());
 

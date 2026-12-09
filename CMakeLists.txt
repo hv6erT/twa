@@ -134,6 +134,7 @@ add_library(twa-core STATIC
   src/incoming.cpp
   src/intake.cpp
   src/intakeform.cpp
+  src/itempane.cpp
   src/music.cpp
   src/albums.cpp
   src/hearing.cpp
@@ -158,6 +159,7 @@ add_library(twa-core STATIC
   src/options.cpp
   src/optionsview.cpp
   src/optionsheet.cpp
+  src/viewport.cpp
   src/pane.cpp
   src/photos.cpp
   src/preview.cpp

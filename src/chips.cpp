@@ -7,9 +7,10 @@
 namespace twa {
 
 // A row of chips, in the class "chips": each chip a label of the class "chip" ("chip lit" for one
-// that stands out, "chip bad" for one that says what is wrong), with a space on both sides and its
-// lead, if any, before its text in the part "faint" (the text then in the part "strong"); they go
-// on side by side a cell apart, and one that does not fit goes whole to the next line.
+// that stands out, "chip bad" for one that says what is wrong; of the class "busy" instead for what
+// is under way), with a space on both sides and its lead, if any, before its text in the part
+// "faint" (the text then in the part "strong"); they go on side by side a cell apart, and one that
+// does not fit goes whole to the next line.
 ChipFlow::ChipFlow() { add_class("chips"); }
 
 // Shows `chips` in place of those there were.
@@ -22,7 +23,7 @@ void ChipFlow::set(const std::vector<SheetChip>& chips) {
         const std::string lead = one.lead.empty() ? std::string{} : one.lead + " ";
         tal::Label& made = children().add<tal::Label>(" " + lead + one.text + " ");
 
-        made.add_class("chip");
+        made.add_class(one.busy ? "busy" : "chip");
 
         if (!lead.empty()) made.marks = std::vector<tal::Mark>{tal::Mark{1, lead.size(), "faint", {}}, tal::Mark{1 + lead.size(), 1 + lead.size() + one.text.size(), "strong", {}}};
 

@@ -156,6 +156,8 @@ public:
 
     [[nodiscard]] bool recognizing() const;
 
+    [[nodiscard]] bool waiting(std::size_t item) const;
+
     [[nodiscard]] bool running() const { return running_; }
 
     [[nodiscard]] std::size_t chosen() const;

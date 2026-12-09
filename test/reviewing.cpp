@@ -245,20 +245,21 @@ TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
 
     SAME(asked("query=Diuna"), std::ptrdiff_t{0});
     SAME(asked("/movie/1/images"), std::ptrdiff_t{0});
-    SAME(twa::bound_sign(shown.item("Solaris 1972"), Bound::coming), std::string{"→"});
-    SAME(twa::bound_sign(shown.item("Alien (1979)"), Bound::coming), std::string{"!"});
+    SAME(twa::bound_sign(*shown.intake, shown.at("Solaris 1972")), std::string{"→"});
+    SAME(twa::bound_sign(*shown.intake, shown.at("Alien (1979)")), std::string{"!"});
 
     window->point(shown.at("Solaris 1972"));
     scene.wait(0ms);
 
     OUGHT(scene.where(twa::said::review::misplaced()).has_value());
-    SAME(window->standing(), twa::said::review::moves("/Filmy/Polskie/Solaris 1972", "/Filmy/Solaris (1972)"));
+    SAME(window->pane().head().whence(), std::string{"Polskie/Solaris 1972/"});
+    SAME(window->pane().head().whither(), std::string{"Solaris (1972)/Solaris (1972).mkv"});
 
     window->point(shown.at("Alien (1979)"));
     scene.wait(0ms);
 
     OUGHT(scene.where(twa::said::review::junk()).has_value());
-    SAME(window->standing(), twa::said::review::in_place("/Filmy/Alien (1979)"));
+    SAME(window->pane().head().whither(), twa::said::review::unchanged());
     OUGHT(scene.where(twa::said::review::unchanged()).has_value());
     OUGHT(scene.where(twa::said::review::to_trash(twa::said::vetting::executable())).has_value());
 
@@ -277,14 +278,16 @@ TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
 
     OUGHT(scene.where("── " + twa::said::review::copies() + " ──").has_value());
     OUGHT(scene.where(" " + twa::said::review::copy() + " ").has_value() && scene.where(" " + twa::said::review::copy() + " ")->y == scene.where(twa::said::review::lacks_fanart())->y);
-    OUGHT(window->standing().find("/Filmy/Heat (1995)") != std::string::npos);
+    OUGHT(scene.where(twa::said::review::copy_of("Heat (1995)/")).has_value());
     OUGHT(!shown.flawed("Upał (1995)", Flaw::narrow));
 
     window->point(shown.at("Thumbs.db"));
     scene.wait(0ms);
 
     OUGHT(scene.where("■ ! Thumbs.db").has_value());
-    SAME(window->standing(), twa::said::review::junk_said(twa::said::vetting::system()));
+    const std::vector<std::string> chips = window->pane().head().chips();
+
+    OUGHT(std::find(chips.begin(), chips.end(), twa::said::vetting::system()) != chips.end());
 
     const std::size_t records = shown.screen->journal().records().size();
 
@@ -791,7 +794,7 @@ TRIAL("Reviewing: a description of another film, replaced from the source") {
     scene.wait(0ms);
 
     OUGHT(scene.where(twa::said::review::misdescribed()).has_value());
-    SAME(window->standing(), twa::said::review::in_place_misdescribed("/Filmy/Seksmisja (1984)"));
+    SAME(window->pane().head().whither(), twa::said::review::unchanged());
     OUGHT(scene.where(twa::said::review::redescribed("movie.nfo")).has_value());
     OUGHT(scene.where(twa::said::review::to_trash(twa::said::review::misdescribed_said()).substr(0, 36)).has_value());
     OUGHT(scene.where(twa::said::intake::nfo_replaced("TMDB")).has_value());
