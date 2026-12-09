@@ -139,66 +139,24 @@ tal::Task<void> LibraryDesk::reverting(std::weak_ptr<HistoryCard> card, std::vec
     if (const std::shared_ptr<HistoryCard> one = card.lock()) one->reverted(why);
 }
 
-// The window that searches the sources for the item `item` of `intake` (Enter or Ctrl+F in its
-// window), from what its files say while it is still to be decided, what they said of it already
-// shown at once: the result chosen names the item (`Intake::identify`), and with "Choose and next" the window opens for the next item still to be
-// decided, once this one closed (`searched_next`). For an episode whose name does not say its
-// number the window says how many files of the batch are such (`Intake::unnumbered`), and a series
-// chosen for it opens the window of their episodes instead (`episodes_asked`); "Type it…" asks for the title by hand over it,
-// from what is typed in it (`titling`). An album is searched for as an album (`album_searched`, of
-// the sources of music the screen gives, `consult`); without a source, or for the albums of an
-// artist, the title is asked by hand at once, from what is known of the item. With `typed` (the
-// address of a link given in the card of the item) the window searches that at once.
+// The search for the item `item` of `intake` that its pane does not hold (Enter or Ctrl+F in the
+// window of the intake): an album is searched for as an album (`album_searched`, of the sources of
+// music the screen gives, `consult`); without a source, or for the albums of an artist, or for a
+// film without the sources of films, the title is asked by hand at once, from what is known of the
+// item (`titling`). With `typed` (the address of a link given in the card of the item) the album
+// window searches that at once.
 void LibraryDesk::searched(const std::shared_ptr<Intake>& intake, std::size_t item, std::string typed) {
     if (intake == nullptr || item >= intake->items().size()) return;
 
     const Intake::Item& one = intake->items()[item];
-    const bool music = intake->library().holding == Holding::music;
-    const std::shared_ptr<Inquiry> inquiry = intake->recognition() != nullptr ? intake->recognition()->inquiry() : nullptr;
 
-    if (music ? music_.empty() || one.known.albums > 0 : inquiry == nullptr) {
-        titling(intake, item, one.known.name.title.empty() ? std::string{} : titled_of(one.known.name));
-
-        return;
-    }
-
-    if (music) {
+    if (intake->library().holding == Holding::music && !music_.empty() && one.known.albums == 0) {
         album_searched(intake, item, std::move(typed));
 
         return;
     }
 
-    auto form = std::make_shared<SearchForm>(one.name, one.undecided ? one.found : one.known, intake->library().server, inquiry);
-    const std::weak_ptr<SearchForm> held = form;
-    const std::weak_ptr<Intake> asking = intake;
-
-    form->unnumbered(intake->unnumbered(item).size());
-
-    hooks_.add(form->on<Identified>([this, asking, item](Identified& what) {
-        const std::shared_ptr<Intake> owner = asking.lock();
-
-        if (owner == nullptr) return;
-
-        if (what.known.form() == twa::Form::series && !what.known.name.numbered() && what.known.consulted && what.known.consulted->best() != nullptr &&
-            !owner->unnumbered(item).empty()) {
-            works_.run(episodes_asked(asking, item, std::move(what.known), what.next));
-
-            return;
-        }
-
-        owner->identify(item, std::move(what.known));
-
-        if (!what.next) return;
-
-        if (const std::optional<std::size_t> next = owner->next_open(item)) works_.run(searched_next(asking, *next));
-    }));
-    hooks_.add(form->on<ManualAsked>([this, held, asking, item](ManualAsked& what) { titling(asking, item, what.typed, held); }));
-
-    if (!shown(form)) return;
-
-    form->focused();
-
-    if (!typed.empty()) form->search_for(std::move(typed));
+    titling(intake, item, one.known.name.title.empty() ? std::string{} : titled_of(one.known.name));
 }
 
 // The window that searches the sources of music for the album `item` of `intake`, by its artist
@@ -258,12 +216,15 @@ void LibraryDesk::album_searched(const std::shared_ptr<Intake>& intake, std::siz
     if (!typed.empty()) form->search_for(std::move(typed));
 }
 
-// The series `series` chosen for the item `item` of `intake`, an episode whose name does not say
-// its number: its episodes asked of the sources (`Inquiry::telecasts`) and those the library holds
-// of it read, the window that gives the files of the batch like it (`Intake::unnumbered`) their
-// episodes opens (`EpisodesForm`); each file given one is named by it (`episode_named`,
-// `Intake::identify`), and with `next` the search goes on with the next item still to be decided.
-tal::Task<void> LibraryDesk::episodes_asked(std::weak_ptr<Intake> intake, std::size_t item, Recognized series, bool next) {
+// The series `series` chosen for the item `item` of `intake` (`EpisodesAsked`), an episode whose
+// name does not say its number: its episodes are asked (`episodes_asked`).
+void LibraryDesk::episodes(const std::shared_ptr<Intake>& intake, std::size_t item, Recognized series) { works_.run(episodes_asked(intake, item, std::move(series))); }
+
+// The episodes of the series `series` chosen for the item `item` of `intake` asked of the sources
+// (`Inquiry::telecasts`) and those the library holds of it read, the window that gives the files of
+// the batch like it (`Intake::unnumbered`) their episodes opens (`EpisodesForm`); each file given
+// one is named by it (`episode_named`, `Intake::identify`).
+tal::Task<void> LibraryDesk::episodes_asked(std::weak_ptr<Intake> intake, std::size_t item, Recognized series) {
     std::shared_ptr<Intake> owner = intake.lock();
     const std::shared_ptr<Inquiry> inquiry = owner != nullptr && owner->recognition() != nullptr ? owner->recognition()->inquiry() : nullptr;
     const Candidate* best = series.consulted->best();
@@ -318,7 +279,7 @@ tal::Task<void> LibraryDesk::episodes_asked(std::weak_ptr<Intake> intake, std::s
     const std::string title = series.name.title + (series.name.year ? " (" + std::to_string(*series.name.year) + ")" : std::string{});
     auto form = std::make_shared<EpisodesForm>(title, source, std::move(made), std::move(telecasts), std::move(present));
 
-    hooks_.add(form->on<EpisodesAssigned>([this, intake, item, series, next, server](EpisodesAssigned& what) {
+    hooks_.add(form->on<EpisodesAssigned>([intake, series, server](EpisodesAssigned& what) {
         const std::shared_ptr<Intake> held = intake.lock();
 
         if (held == nullptr) return;
@@ -328,10 +289,6 @@ tal::Task<void> LibraryDesk::episodes_asked(std::weak_ptr<Intake> intake, std::s
 
             held->identify(at, episode_named(series, one.undecided ? one.found : one.known, episode, server));
         }
-
-        if (!next) return;
-
-        if (const std::optional<std::size_t> later = held->next_open(item)) works_.run(searched_next(intake, *later));
     }));
 
     if (shown(form)) form->focused();

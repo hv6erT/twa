@@ -30,6 +30,8 @@
 #include "said.hpp"
 #include "screen.hpp"
 #include "searching.hpp"
+#include "seeking.hpp"
+#include "seeksections.hpp"
 #include "shelving.hpp"
 #include "sources.hpp"
 #include "tidying.hpp"
@@ -46,45 +48,63 @@ using namespace std::chrono_literals;
 using tal::Path;
 using tal::testing::Scene;
 using twa::Link;
-using twa::SearchForm;
 using twa::trial::Desk;
 
 // The work the address `text` names, with what the trials look at: its kind and number, its site,
 // its form, its season and episode, its title and year.
 Link linked(const std::string& text) { return twa::link_of(text).value_or(Link{{"none", "none"}}); }
 
-// A window that searches the sources `sources` for the file `name`, shown on `scene`, the result
-// chosen kept in `named`.
+// The search of the sources `sources` for the file `name` (`WorkSeeking`), its parts shown in a
+// window of their own on `scene`, as the pane shows them.
 struct Searching {
-    Searching(Desk& desk, Scene& scene, std::vector<std::shared_ptr<twa::Source>> sources, const std::string& name) : document(scene.time()) {
-        auto inquiry = std::make_shared<twa::Inquiry>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, std::move(sources));
-        twa::Recognized known;
+    Searching(Desk& desk, Scene& scene, std::vector<std::shared_ptr<twa::Source>> sources, const std::string& name)
+        : document(scene.time()), seeking(known_of(name), twa::Server::jellyfin, std::make_shared<twa::Inquiry>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, std::move(sources))) {
+        auto form = std::make_shared<tal::Form>("seek");
 
-        known.standing = twa::Standing::unknown;
-        known.now = name;
-        known.name = twa::named(Path{name}, 2026);
-        layers = &document.children().add<tal::Layers>();
-        form = std::make_shared<SearchForm>(name, known, twa::Server::jellyfin, inquiry);
-        heard = form->on<twa::Identified>([this](twa::Identified& what) { named = what.known; });
-        (void)layers->open(form);
+        seek = &form->body().children().add<twa::SeekSection>();
+        results = &form->body().children().add<twa::ResultsSection>();
+        detail = &form->body().children().add<twa::DetailSection>();
+        seek->bind(&seeking);
+        results->bind(&seeking);
+        heard = seeking.on<twa::SeekingChanged>([this](twa::SeekingChanged&) { shown(); });
+        (void)document.children().add<tal::Layers>().open(form);
         scene.show(document);
-        form->focused();
-        UNTIL(desk.loop, !form->searching());
+        seeking.search();
+        UNTIL(desk.loop, !seeking.searching());
         scene.wait(0ms);
+    }
+
+    // What the disk says of a file named `name`, nothing settled.
+    static twa::Recognized known_of(const std::string& name) {
+        twa::Recognized made;
+
+        made.standing = twa::Standing::unknown;
+        made.now = name;
+        made.name = twa::named(Path{name}, 2026);
+
+        return made;
+    }
+
+    // Every part as the seeking stands.
+    void shown() {
+        seek->shown();
+        results->shown(std::nullopt);
+        detail->shown(seeking, results->candidate(), results->place());
     }
 
     // `typed` searched in place of the title, once it is.
     void typed(Desk& desk, Scene& scene, std::string text) {
-        form->search_for(std::move(text));
-        UNTIL(desk.loop, !form->searching());
+        seeking.search_for(std::move(text));
+        UNTIL(desk.loop, !seeking.searching());
         QUIETED(desk.loop);
         scene.wait(0ms);
     }
 
     tal::Document document;
-    tal::Layers* layers = nullptr;
-    std::shared_ptr<SearchForm> form;
-    std::optional<twa::Recognized> named;
+    twa::WorkSeeking seeking;
+    twa::SeekSection* seek = nullptr;
+    twa::ResultsSection* results = nullptr;
+    twa::DetailSection* detail = nullptr;
     tal::Hook heard;
 };
 
@@ -198,8 +218,7 @@ TRIAL("Links: the address of a work at each site, its number, form, title and ye
 // A link of TMDB typed in place of the title: TMDB alone is asked, by the number, not by the title
 // (the line of the sources says so, Wikidata, which knows numbers of TMDB too, not asked); the
 // line under the title says what the address gives, the work is certain, the address speaks for
-// it beside what the file says, and the focus is on it, so that Enter chooses it, named by its own
-// title and year.
+// it beside what the file says; chosen, it names the file by its own title and year.
 TRIAL("Linking: a link of TMDB asks TMDB for its work, chosen by Enter") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
@@ -214,31 +233,26 @@ TRIAL("Linking: a link of TMDB asks TMDB for its work, chosen by Enter") {
     const std::ptrdiff_t titled = asked(desk, "query=");
     const std::ptrdiff_t wikidata = asked(desk, "wikidata");
 
-    OUGHT(shown.form->found().candidates.empty());
+    OUGHT(shown.seeking.found().candidates.empty());
 
     shown.typed(desk, scene, "https://www.themoviedb.org/movie/4780-obsession");
 
     SAME(asked(desk, "query="), titled);
     SAME(asked(desk, "wikidata"), wikidata);
-    SAME(*shown.form->clues().text, twa::said::search::from_link_film("TMDB", "4780"));
-    SAME(*shown.form->sources().text, twa::said::search::answered("TMDB", "1") + " · " + twa::said::search::by_link());
-    SAME(shown.form->found().candidates.size(), std::size_t{1});
-    SAME(shown.form->found().judged.verdict, twa::Verdict::certain);
-    OUGHT(shown.form->found().identified);
-    OUGHT(shown.form->evidence().text->find(twa::said::search::link_evidence("TMDB", "4780")) != std::string::npos);
-    OUGHT(shown.form->results().states().has(tal::State::focus));
+    SAME(*shown.seek->clues().text, twa::said::search::from_link_film("TMDB", "4780"));
+    SAME(*shown.seek->sources().text, twa::said::search::answered("TMDB", "1") + " · " + twa::said::search::by_link());
+    SAME(shown.seeking.found().candidates.size(), std::size_t{1});
+    SAME(shown.seeking.found().judged.verdict, twa::Verdict::certain);
+    OUGHT(shown.seeking.found().identified);
+    OUGHT(shown.detail->evidence().find(twa::said::search::link_evidence("TMDB", "4780")) != std::string::npos);
 
-    scene.press(tal::Key{tal::Code::enter});
-    QUIETED(desk.loop);
-    scene.wait(0ms);
+    if (shown.seeking.order().empty()) return;
 
-    OUGHT(shown.named.has_value());
+    const twa::Recognized named = shown.seeking.chosen(shown.seeking.order().front());
 
-    if (!shown.named) return;
-
-    SAME(shown.named->name.title, std::string{"Obsesja"});
-    SAME(shown.named->name.year, std::optional<int>{1976});
-    SAME(shown.named->consulted->best()->id, std::string{"4780"});
+    SAME(named.name.title, std::string{"Obsesja"});
+    SAME(named.name.year, std::optional<int>{1976});
+    SAME(named.consulted->best()->id, std::string{"4780"});
 }
 
 // A link of Filmweb: Wikidata finds the film by the number of Filmweb (P5032) and gives its numbers
@@ -266,65 +280,56 @@ TRIAL("Linking: Filmweb through Wikidata, then TMDB by its number; unknown, by i
 
     shown.typed(desk, scene, "https://www.filmweb.pl/film/Obsesja-1976-4880");
 
-    SAME(*shown.form->clues().text, twa::said::search::from_link_film("Filmweb", "4880"));
-    SAME(shown.form->found().candidates.size(), std::size_t{1});
+    SAME(*shown.seek->clues().text, twa::said::search::from_link_film("Filmweb", "4880"));
+    SAME(shown.seeking.found().candidates.size(), std::size_t{1});
 
-    if (shown.form->found().candidates.empty()) return;
+    if (shown.seeking.found().candidates.empty()) return;
 
-    const twa::Candidate& one = shown.form->found().candidates.front();
+    const twa::Candidate& one = shown.seeking.found().candidates.front();
 
     SAME(one.source, std::string{"tmdb"});
     SAME(one.id, std::string{"4780"});
     SAME(one.also_at, std::vector<std::string>{"wikidata"});
     SAME(asked(desk, "/find/"), std::ptrdiff_t{0});
-    SAME(*shown.form->sources().text,
+    SAME(*shown.seek->sources().text,
          twa::said::search::answered("TMDB", "1") + "   " + twa::said::search::answered("Wikidata", "1") + " · " + twa::said::search::by_link());
-    OUGHT(shown.form->evidence().text->find(twa::said::search::link_evidence("Filmweb", "4880")) != std::string::npos);
+    OUGHT(shown.detail->evidence().find(twa::said::search::link_evidence("Filmweb", "4880")) != std::string::npos);
 
     shown.typed(desk, scene, "https://www.filmweb.pl/film/Nieznany-1999-5");
 
-    SAME(*shown.form->year().text, std::string{"1999"});
-    SAME(*shown.form->clues().text, twa::said::search::from_link_title_year("Filmweb", "Nieznany", "1999") + " · " + twa::said::search::link_unknown(1, "Wikidata"));
+    SAME(*shown.seek->year().text, std::string{"1999"});
+    SAME(*shown.seek->clues().text, twa::said::search::from_link_title_year("Filmweb", "Nieznany", "1999") + " · " + twa::said::search::link_unknown(1, "Wikidata"));
     SAME(asked(desk, "query=Nieznany"), std::ptrdiff_t{1});
-    OUGHT(shown.form->found().candidates.empty());
-    OUGHT(shown.form->empty());
+    OUGHT(shown.seeking.found().candidates.empty());
+    OUGHT(scene.where(twa::said::search::none()).has_value());
 }
 
-// A link of TMDB to an episode: the series found opens on its season, the cursor on the episode, so
-// that Enter names the file by it.
-TRIAL("Linking: a link of an episode opens its series on it") {
+// A link of TMDB to an episode: the series found is sought as a series, the line under the title
+// saying the episode, which names the file once the series is chosen.
+TRIAL("Linking: a link of an episode names the file by that episode") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
 
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     desk.web->script = {{"/search/tv?include_adult=false&query=Gra", 200, R"({"results": []})"},
                         {"/search/movie?include_adult=false&query=Gra", 200, R"({"results": []})"},
-                        {"/tv/1399?append_to_response=alternative_titles", 200, R"({"id": 1399, "name": "Gra o tron", "first_air_date": "2011-04-17", "episode_run_time": [55]})"},
-                        {"/tv/1399/season/1?", 200, R"({"episodes": [{"episode_number": 1, "name": "Winter Is Coming"}, {"episode_number": 2, "name": "The Kingsroad"}]})"},
-                        {"/tv/1399?", 200, R"({"seasons": [{"season_number": 1}]})"}};
+                        {"/tv/1399?append_to_response=alternative_titles", 200, R"({"id": 1399, "name": "Gra o tron", "first_air_date": "2011-04-17", "episode_run_time": [55]})"}};
 
     Searching shown{desk, scene, {std::make_shared<twa::TmdbSource>()}, "Gra.mkv"};
 
     shown.typed(desk, scene, "https://www.themoviedb.org/tv/1399-game-of-thrones/season/1/episode/2");
-    UNTIL(desk.loop, shown.form->lines().size() == std::size_t{4});
-    scene.wait(0ms);
 
-    SAME(shown.form->seeking(), twa::Seeking::series);
-    OUGHT(shown.form->clues().text->ends_with(" · S01E02"));
-    SAME(shown.form->lines()[*shown.form->results().current].episode, std::optional<std::size_t>{1});
-    OUGHT(scene.where("2  The Kingsroad  " + twa::said::search::from_name()).has_value());
-    OUGHT(shown.form->results().states().has(tal::State::focus));
+    SAME(shown.seeking.seeking(), twa::Seeking::series);
+    OUGHT(shown.seek->clues().text->ends_with(" · S01E02"));
+    SAME(shown.seeking.order().size(), std::size_t{1});
 
-    scene.press(tal::Key{tal::Code::enter});
-    QUIETED(desk.loop);
-    scene.wait(0ms);
+    if (shown.seeking.order().empty()) return;
 
-    OUGHT(shown.named.has_value());
+    const twa::Recognized named = shown.seeking.chosen(shown.seeking.order().front());
 
-    if (!shown.named) return;
-
-    SAME(shown.named->name.episode, std::optional<int>{2});
-    OUGHT(shown.named->target.find("S01E02") != std::string::npos);
+    SAME(named.name.season, std::optional<int>{1});
+    SAME(named.name.episode, std::optional<int>{2});
+    OUGHT(named.target.find("S01E02") != std::string::npos);
 }
 
 // An address of a site twa does not know, or of music, typed in place of the title: the line under
@@ -341,16 +346,15 @@ TRIAL("Linking: an address twa does not know is said to be such, nothing asked")
     Searching shown{desk, scene, {std::make_shared<twa::TmdbSource>()}, "Heat.mkv"};
     const std::size_t before = desk.web->asked.size();
 
-    SAME(shown.form->found().candidates.size(), std::size_t{1});
+    SAME(shown.seeking.found().candidates.size(), std::size_t{1});
 
     for (const std::string text : {"https://www.rottentomatoes.com/", "https://musicbrainz.org/release/5f1a92c4-8d3e-4b7a-9c21-0e6d3f8b2a10"}) {
         shown.typed(desk, scene, text);
 
-        SAME(*shown.form->clues().text, twa::said::search::unrecognized());
-        SAME(shown.form->clues().marks->front().part, std::string{"bad"});
-        SAME(*shown.form->sources().text, std::string{});
-        OUGHT(shown.form->found().candidates.empty());
-        OUGHT(!shown.form->empty());
+        SAME(*shown.seek->clues().text, twa::said::search::unrecognized());
+        SAME(shown.seek->clues().marks->front().part, std::string{"bad"});
+        SAME(*shown.seek->sources().text, std::string{});
+        OUGHT(shown.seeking.found().candidates.empty());
         OUGHT(!scene.where(twa::said::search::none()).has_value());
     }
 
@@ -358,8 +362,8 @@ TRIAL("Linking: an address twa does not know is said to be such, nothing asked")
 
     shown.typed(desk, scene, "Heat");
 
-    SAME(shown.form->found().candidates.size(), std::size_t{1});
-    OUGHT(!shown.form->clues().text->starts_with(twa::said::search::unrecognized()));
+    SAME(shown.seeking.found().candidates.size(), std::size_t{1});
+    OUGHT(!shown.seek->clues().text->starts_with(twa::said::search::unrecognized()));
 }
 
 // The numbers of the sources asked by `identified`: TVmaze by its own and by those of IMDb and
@@ -481,7 +485,7 @@ TRIAL("Linking: an album by the address of its release, of its group, of a page 
 
 // The row of the link in the card of a film of a library: an address twa does not know is refused
 // as such; a link of TMDB opens the review of the library and, once it recognized its items, the
-// window that searches the sources for the film with the link, which finds it by its number.
+// search of the film in its pane with the link, which finds it by its number, the focus on it.
 TRIAL("Linking: a link given in the card of a film searches it in the review") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
@@ -527,20 +531,23 @@ TRIAL("Linking: a link given in the card of a film searches it in the review") {
     OUGHT(dynamic_cast<twa::IntakeForm*>(layers->top()) == nullptr);
     SAME(card.give(*row, " https://www.themoviedb.org/movie/4780 "), std::optional<std::string>{});
     settled();
-    UNTIL(desk.loop, dynamic_cast<SearchForm*>(layers->top()) != nullptr);
+    UNTIL(desk.loop, dynamic_cast<twa::IntakeForm*>(layers->top()) != nullptr && dynamic_cast<twa::IntakeForm*>(layers->top())->pane().seeking() != nullptr);
     settled();
 
-    auto* form = dynamic_cast<SearchForm*>(layers->top());
+    auto* window = dynamic_cast<twa::IntakeForm*>(layers->top());
 
-    OUGHT(form != nullptr);
+    OUGHT(window != nullptr);
 
-    if (form == nullptr) return;
+    if (window == nullptr) return;
 
-    UNTIL(desk.loop, !form->searching());
+    const twa::WorkSeeking* seeking = window->pane().seeking();
+
+    UNTIL(desk.loop, !seeking->searching());
     settled();
 
-    SAME(*form->title().text, std::string{"https://www.themoviedb.org/movie/4780"});
-    SAME(form->link() ? form->link()->number : twa::Identity{}, (twa::Identity{"tmdb", "4780"}));
-    SAME(form->found().candidates.size(), std::size_t{1});
-    OUGHT(form->target().text->find("Obsesja (1976)") != std::string::npos);
+    SAME(*window->pane().seek().title().text, std::string{"https://www.themoviedb.org/movie/4780"});
+    SAME(seeking->link() ? seeking->link()->number : twa::Identity{}, (twa::Identity{"tmdb", "4780"}));
+    SAME(seeking->found().candidates.size(), std::size_t{1});
+    SAME(document.focused(), static_cast<tal::Node*>(&window->pane().results().results()));
+    OUGHT(seeking->chosen(seeking->order().front()).target.find("Obsesja (1976)") != std::string::npos);
 }

@@ -1354,9 +1354,6 @@
     "sound_chip": "sound {}",
     "subtitles_chip": "subtitles {}",
     "answer_both": "Keep both",
-    "candidates": "Candidates (a digit picks)",
-    "minutes": "{} min",
-    "type_hint": "Enter: type the title and year yourself",
     "there_already": "Already in the library",
     "picture_row": "Picture",
     "sound_row": "Sound",
@@ -1464,7 +1461,15 @@
     "keys_clash": "{} clash",
     "keys_page": "PgUp/PgDn scroll",
     "keys_go": "Ctrl+Enter carries in",
-    "keys_close": "Esc closes"
+    "keys_close": "Esc closes",
+    "keys_seek": "Enter searches",
+    "keys_kind": "Ctrl+F kind",
+    "keys_tab": "Tab onward",
+    "keys_manual": "Alt+R by hand",
+    "keys_back": "Esc items",
+    "keys_result": "↑↓ result",
+    "keys_choose": "Enter chooses",
+    "keys_choose_next": "Ctrl+Enter chooses and goes on"
   },
   "review": {
     "title": "The review of the library {}",
@@ -1501,7 +1506,8 @@
     "field_runtime": "length (min)",
     "redescribed": "Description: {} now → from the source",
     "keys_go": "Ctrl+Enter puts right",
-    "copy_of": "the second copy of the film in {}"
+    "copy_of": "the second copy of the film in {}",
+    "fine": "In place"
   },
   "item": {
     "file": "File",
@@ -1659,10 +1665,6 @@
     "keys": "↑↓ file · ← → episode · Ctrl+← → moves from this file on · Space leaves out · Alt+← → season · Enter assigns · Esc closes"
   },
   "search": {
-    "unnumbered": {
-      "one": "{} file of this batch titled “{}” does not say its episode's number: “Choose” on the series lets you give it one.",
-      "other": "{} files of this batch titled “{}” do not say their episodes' numbers: “Choose” on the series gives them."
-    },
     "title": "Search: {}",
     "title-field": "Title",
     "year-field": "Year",
@@ -1676,8 +1678,8 @@
     "searching": "Asking the sources…",
     "answered": "✓ {} {}",
     "asking": "⠸ {}…",
-    "silent": "✗ {} without an answer",
-    "unasked": "{} not asked",
+    "silent": "✗ {}",
+    "unasked": "Enter in the title asks the sources",
     "column-fit": "fit",
     "column-title": "title · original",
     "column-year": "year",
@@ -1690,9 +1692,6 @@
     "form-series": "series",
     "directed": "dir. {}",
     "evidence": "What speaks for it",
-    "target": "Name once chosen:",
-    "more": "the rest with Ctrl+I in the card of the item",
-    "turning": "→ and ← open and close; choose the series itself (the episode of the name) or an episode outright.",
     "none": "The sources know no such item.",
     "none-hint": "Change the title or the year and search again (Enter in a field), or name it by hand.",
     "again": "Search again",
@@ -1700,11 +1699,6 @@
     "leave": "Leave unrecognized",
     "back": "Back to the results",
     "pick": "Choose",
-    "season": "Season {}",
-    "episodes": "{} ep.",
-    "episodes-unknown": "episodes unknown",
-    "from-name": "← from the file name",
-    "episode": "{} · {}",
     "artist-field": "Artist",
     "album-field": "Album",
     "column-album": "album · artist",
@@ -1712,11 +1706,6 @@
     "column-release": "release",
     "album-hint": "Enter in the results chooses · Ctrl+Enter chooses and opens the next · Enter in a field searches · Tab field/list · Esc closes",
     "pick-next": "Choose and next",
-    "keys": "Enter chooses · Ctrl+Enter chooses and opens the next unrecognized · ↑↓ result · Tab field/list · Ctrl+F kind · Esc closes",
-    "keys-series": "Enter chooses · → opens · ← closes · ↑↓ result · Tab field/list · Esc closes",
-    "keys-none": "Enter in a field searches · Alt+R types it · Ctrl+F kind · Esc closes",
-    "episodes-asking": "looking for the episodes…",
-    "episodes-none": "the source gave no episodes",
     "by-link": "by the address",
     "from-link": "From the address: {}, number {}",
     "from-link-film": "From the address: {}, film number {}",
@@ -1732,7 +1721,13 @@
     "unrecognized": "Address not recognized",
     "from-link-release": "From the address: {}, a release",
     "from-link-group": "From the address: {}, a group of releases",
-    "from-link-page": "From the address: {}"
+    "from-link-page": "From the address: {}",
+    "seek": "Search",
+    "results": "Results",
+    "result": "Result {} · {}",
+    "asking_all": "asking the sources…",
+    "asking_rest": "asking the other sources",
+    "loading": "loading the description"
   },
   "sheet": {
     "title": "Properties",

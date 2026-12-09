@@ -36,6 +36,7 @@
 #include "said.hpp"
 #include "screen.hpp"
 #include "searching.hpp"
+#include "seeksections.hpp"
 #include "tidying.hpp"
 
 // Films coming into a library: the releases of a film compared from many factors, the same bytes
@@ -560,8 +561,8 @@ TRIAL("Arriving: a poster loads in its frame in the window, then says it cannot 
     OUGHT(!window->picture().loading() && broken());
 }
 
-// W8c. Copied in: Enter on the film without a year opens the search of the sources over the window
-// (W8f), and "Type it…" (Alt+R) there asks its title; a title without
+// W8c. Copied in: Enter on the film without a year goes to its search in the pane (W9b), and
+// "Type it…" (Alt+R) there asks its title; a title without
 // a year is refused there, the window staying, and one with a year names the film, chosen, and it
 // goes in under it (Ctrl+Enter); the copy keeps what it came from. Esc closes the window and
 // nothing moves. Entries from inside the library move as they always did, without a window. A film
@@ -590,7 +591,7 @@ TRIAL("Arriving: copied in, a title given in the window, from inside the library
     scene.press(Key{Code::enter});
     shown.settled();
 
-    OUGHT(shown.top<twa::SearchForm>() != nullptr);
+    OUGHT(window->pane().seeking() != nullptr);
 
     scene.press(*tal::Key::from_string("Alt+R"));
     shown.settled();
@@ -1339,8 +1340,9 @@ TRIAL("Arriving: what does not go in stays where it was, with the reason") {
 }
 
 // W8c. A film the sources are unsure of waits in "To be decided", yet goes in under the candidate
-// they give most, its candidates listed with their shares and the one picked marked; a digit past
-// them does nothing, one of them picks another, which names the film, and it goes in under it.
+// they give most, marked ✔ among the results of its pane, the others numbered; a digit past them
+// does nothing, one of them picks another, marked ✔ then, which names the film, and it goes in
+// under it.
 TRIAL("Arriving: the candidates of the sources picked by a digit in the window") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
@@ -1365,9 +1367,13 @@ TRIAL("Arriving: the candidates of the sources picked by a digit in the window")
     SAME(window->intake()->bound(0), Bound::deciding);
     OUGHT(shown.item("Heat [1080p].mkv").chosen);
     SAME(shown.item("Heat [1080p].mkv").known.target, std::string{"Heat (1995)/Heat (1995).mkv"});
-    OUGHT(scene.where(twa::said::intake::candidates()).has_value());
-    OUGHT(scene.where("● 1  Heat (1995)").has_value());
-    OUGHT(scene.where("  2  Heat (1986)").has_value());
+    const tal::Table& results = window->pane().results().results();
+
+    OUGHT(scene.where("── " + twa::said::search::results()).has_value());
+    SAME(results.model().rows(), std::size_t{2});
+    SAME(results.model().entry(0, 1).text, std::string{"✔"});
+    SAME(results.model().entry(1, 1).text, std::string{"2"});
+    SAME(results.model().entry(1, 3).text, std::string{"1986"});
 
     scene.press(Key{U'3'});
     shown.settled();
@@ -1378,7 +1384,8 @@ TRIAL("Arriving: the candidates of the sources picked by a digit in the window")
     shown.settled();
 
     SAME(shown.item("Heat [1080p].mkv").known.target, std::string{"Heat (1986)/Heat (1986).mkv"});
-    OUGHT(scene.where("● 2  Heat (1986)").has_value());
+    SAME(results.model().entry(0, 1).text, std::string{"1"});
+    SAME(results.model().entry(1, 1).text, std::string{"✔"});
     SAME(window->heading(), std::string{"Heat (1986)"});
 
     scene.click(*scene.where(twa::said::intake::go("1")));

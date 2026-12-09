@@ -1,0 +1,545 @@
+#include "seeking.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <chrono>
+#include <cmath>
+#include <utility>
+
+#include "tal/clock.hpp"
+#include "tal/trouble.hpp"
+
+#include "options.hpp"
+#include "said.hpp"
+#include "tidying.hpp"
+
+// What the sources say of a film or a series being sought, without a view of it: what is typed and
+// the kind sought, how each source answers, the results in order and the details of the one
+// pointed at. Each change is told (`SeekingChanged`), for the parts of a pane that show it.
+namespace twa {
+
+namespace {
+
+using namespace std::chrono_literals;
+
+// How long the typing rests before the sources are asked.
+constexpr auto typing_rest = 400ms;
+
+// How long a result stays pointed at before its details are asked.
+constexpr auto pointing_rest = 250ms;
+
+// The year typed in `text`, or none when it is no year.
+std::optional<int> year_typed(const std::string& text) {
+    int made = 0;
+    const auto [end, fault] = std::from_chars(text.data(), text.data() + text.size(), made);
+
+    if (text.empty() || fault != std::errc{} || end != text.data() + text.size() || made < 1800 || made > 3000) return std::nullopt;
+
+    return made;
+}
+
+// The numbers of `one` at the sources: its own, then those its source knows elsewhere.
+std::vector<Identity> numbers_of(const Candidate& one) {
+    std::vector<Identity> made{Identity{one.source, one.id}};
+
+    for (const Identity& number : one.numbers)
+        if (std::find(made.begin(), made.end(), number) == made.end()) made.push_back(number);
+
+    return made;
+}
+
+}
+
+// `said` with its candidate `candidate` chosen by hand: certain, with its own share.
+Consulted chosen_of(Consulted said, std::size_t candidate) {
+    said.judged.best = candidate;
+    said.judged.verdict = Verdict::certain;
+    said.judged.certainty = candidate < said.judged.certainties.size() ? said.judged.certainties[candidate] : 0.0;
+
+    return said;
+}
+
+// The candidates of `said`, the one the most speaks for first (`Judged::certainties`).
+std::vector<std::size_t> ordered(const Consulted& said) {
+    std::vector<std::size_t> made;
+
+    for (std::size_t at = 0; at < said.candidates.size(); ++at) made.push_back(at);
+
+    const auto share = [&said](std::size_t at) { return at < said.judged.certainties.size() ? said.judged.certainties[at] : 0.0; };
+
+    std::stable_sort(made.begin(), made.end(), [&share](std::size_t one, std::size_t other) { return share(one) > share(other); });
+
+    return made;
+}
+
+// How much a share `certainty` speaks for a candidate, in three dots: "●●○".
+std::string fit_said(double certainty) {
+    const int full = std::clamp(static_cast<int>(std::lround(certainty * 3.0)), 0, 3);
+    std::string made;
+
+    for (int at = 0; at < 3; ++at) made += at < full ? "●" : "○";
+
+    return made;
+}
+
+// The seeking of the item recognized as `known`, its name once chosen laid out for `server`, asked
+// through `inquiry`: the title and the year from its name, the kind its form is (a series sought as
+// series, else films); what the sources said of it already (`answered`, even when it was nothing)
+// is what it has found, unasked.
+WorkSeeking::WorkSeeking(Recognized known, Server server, std::shared_ptr<Inquiry> inquiry)
+    : known_(std::move(known)),
+      server_(server),
+      inquiry_(std::move(inquiry)),
+      seeking_(known_.form() == twa::Form::series ? Seeking::series : Seeking::films),
+      heard_from_(inquiry_->sources().size(), Heard::waiting),
+      counted_(inquiry_->sources().size(), 0) {
+    const Clues clues = known_.clues();
+
+    title_ = clues.title;
+    year_ = clues.year ? std::to_string(*clues.year) : std::string{};
+
+    if (!known_.consulted) return;
+
+    found_ = *known_.consulted;
+    order_ = ordered(found_);
+
+    for (std::size_t at = 0; at < heard_from_.size(); ++at) {
+        const std::string id{inquiry_->sources()[at]->id()};
+        const auto said_by = [&id](const std::vector<std::string>& ids) { return std::find(ids.begin(), ids.end(), id) != ids.end(); };
+
+        heard_from_[at] = said_by(found_.answered) ? Heard::answered : said_by(found_.silent) ? Heard::silent : Heard::waiting;
+        counted_[at] = static_cast<std::size_t>(std::count_if(found_.candidates.begin(), found_.candidates.end(), [&id, &said_by](const Candidate& one) { return one.source == id || said_by(one.also_at); }));
+    }
+}
+
+// What the file says beside its name: the size of its picture, its length, what went from its name
+// (`Named::tail`, `Named::dated`); empty when it says nothing.
+std::string WorkSeeking::file_said() const {
+    const Clues clues = known_.clues();
+    std::vector<std::string> from;
+
+    if (!clues.picture.empty()) from.push_back(clues.picture);
+
+    if (clues.length) from.push_back(clock_of(*clues.length));
+
+    if (!known_.name.tail.empty()) from.push_back(known_.name.dated ? said::search::without_both(known_.name.tail) : said::search::without_tail(known_.name.tail));
+    else if (known_.name.dated) from.push_back(said::search::without_date());
+
+    std::string made;
+
+    for (const std::string& one : from) made += (made.empty() ? "" : " · ") + one;
+
+    return made.empty() ? std::string{} : said::search::from_file(made);
+}
+
+// The details the sources gave of the candidate `candidate`: none when it was not asked yet, an
+// empty one when they gave nothing.
+const std::optional<Details>* WorkSeeking::details(std::size_t candidate) const {
+    const auto held = details_.find(candidate);
+
+    return held == details_.end() ? nullptr : &held->second;
+}
+
+// What is typed, as the clues of a search: the title and the year typed, the rest of the file. With
+// a link typed in place of the title, the file's own title (the work is asked by its number), or
+// the title the address spells when it is searched by its name (`link_named`).
+Clues WorkSeeking::clues() const {
+    Clues made = known_.clues();
+    const std::optional<int> year = year_typed(year_);
+
+    if (!link_) {
+        made.title = title_;
+        made.year = year;
+    } else if (link_named_) {
+        made.title = link_->title;
+        made.year = year ? year : link_->year;
+    } else if (year) {
+        made.year = year;
+    }
+
+    return made;
+}
+
+// The item as it stands once the candidate `candidate` is chosen: named by the title and the year
+// typed where the candidate bears them out, else by the candidate's (`settled`), by the season and
+// the episode of the link when it names one, its name laid out for the server.
+Recognized WorkSeeking::chosen(std::size_t candidate) const {
+    Recognized base = known_;
+    const Clues typed = clues();
+
+    base.name.title = typed.title;
+    base.name.year = typed.year;
+    base.described_year.reset();
+
+    if (link_ && link_->episode) {
+        base.name.season = link_->season;
+        base.name.episode = link_->episode;
+        base.name.episode_title.clear();
+    }
+
+    return settled(std::move(base), chosen_of(found_, candidate), server_);
+}
+
+// What speaks for the candidate `candidate` and against it (`evidence_said`), weighed against what
+// is typed (against the file, for a work found by a link, the link first); empty without its
+// weighing.
+std::string WorkSeeking::evidence(std::size_t candidate) const {
+    if (candidate >= found_.candidates.size() || candidate >= found_.judged.weighings.size()) return {};
+
+    std::string made = evidence_said(by_link() ? known_.clues() : clues(), found_.candidates[candidate], found_.judged.weighings[candidate]);
+
+    if (by_link()) made = said::search::link_evidence(link_->site, link_->number.id) + " ✔" + (made.empty() ? std::string{} : " · " + made);
+
+    return made;
+}
+
+// The title and the year typed set to `title` and `year`: the sources are asked once the typing
+// rests (`paused`).
+void WorkSeeking::typed(std::string title, std::string year) {
+    if (title == title_ && year == year_) return;
+
+    title_ = std::move(title);
+    year_ = std::move(year);
+    pauses_.cancel();
+    pauses_.run(paused());
+}
+
+// Asks the sources once the typing rested for a while.
+tal::Task<void> WorkSeeking::paused() {
+    co_await tal::after(typing_rest);
+
+    search();
+}
+
+// Asks the sources at once (`sought`), unless a search is under way: that one is asked once more
+// after it ends. Nothing without a title; an address twa does not know (`address_like`, or one of
+// music) is said to be such, and nothing is asked.
+void WorkSeeking::search() {
+    pauses_.cancel();
+
+    if (title_.empty()) return;
+
+    const std::optional<Link> parsed = link_of(title_);
+
+    unrecognized_ = parsed ? parsed->music : address_like(title_);
+
+    if (unrecognized_) {
+        searches_.cancel();
+        searching_ = false;
+        wanted_ = false;
+        link_.reset();
+        link_named_ = false;
+        found_ = Consulted{};
+        order_.clear();
+        details_.clear();
+        heard_from_.assign(heard_from_.size(), Heard::waiting);
+        rang(SeekingChanged::Part::results);
+
+        return;
+    }
+
+    if (searching_) {
+        wanted_ = true;
+
+        return;
+    }
+
+    searching_ = true;
+    wanted_ = false;
+    rang(SeekingChanged::Part::asking);
+    searches_.run(sought());
+}
+
+// The title typed set to `typed` and searched at once (`search`).
+void WorkSeeking::search_for(std::string typed) {
+    title_ = std::move(typed);
+    search();
+}
+
+// Seeks the kind `how` from now on, the sources asked again when it changed.
+void WorkSeeking::seek(Seeking how) {
+    if (how == seeking_) return;
+
+    seeking_ = how;
+    rang(SeekingChanged::Part::asking);
+    search();
+}
+
+// Points at the candidate `candidate`, or at none: its details are asked once it stays pointed at a
+// while, unless they are known or asked already.
+void WorkSeeking::point(std::optional<std::size_t> candidate) {
+    pointed_ = candidate;
+    details_pauses_.cancel();
+
+    if (!candidate || details_.contains(*candidate) || detailing_) return;
+
+    details_pauses_.run(details_paused());
+}
+
+// Asks the details of the candidate pointed at once it stayed so (`details_asked`).
+tal::Task<void> WorkSeeking::details_paused() {
+    co_await tal::after(pointing_rest);
+
+    if (!pointed_ || details_.contains(*pointed_) || detailing_) co_return;
+
+    detailing_ = pointed_;
+    rang(SeekingChanged::Part::details);
+    details_asks_.run(details_asked(*pointed_));
+}
+
+// What the sources say in detail of the candidate `candidate` (by its numbers), kept for it; none
+// when they fail; nothing kept when the results changed meanwhile. Then the candidate pointed at
+// now, which may be another, is asked for in turn.
+tal::Task<void> WorkSeeking::details_asked(std::size_t candidate) {
+    const std::shared_ptr<Inquiry> asking = inquiry_;
+    const Candidate one = found_.candidates[candidate];
+    const Consulted was = found_;
+    std::optional<Details> got;
+
+    try {
+        tal::Task<std::optional<Details>> asking_details = asking->details(one.form, numbers_of(one));
+
+        got = co_await std::move(asking_details);
+    } catch (const tal::Trouble&) {
+    }
+
+    detailing_.reset();
+
+    if (found_ == was) details_[candidate] = std::move(got);
+
+    rang(SeekingChanged::Part::details);
+    point(pointed_);
+}
+
+// Asks the sources what is typed (`asked`), again while more was typed meanwhile; then keeps the
+// answers in the library and holds the results. A link typed asks for its work by its number
+// (`linked_asked`), the kind sought following what the address tells; when no source knows the
+// number, or the address gives no number, the title and the year it spells are searched (the year
+// set when none is typed).
+tal::Task<void> WorkSeeking::sought() {
+    const std::shared_ptr<Inquiry> asking = inquiry_;
+    Consulted made;
+
+    do {
+        wanted_ = false;
+        link_ = link_of(title_);
+        link_named_ = false;
+        unknown_to_.clear();
+
+        if (link_ && link_->form) seeking_ = *link_->form == twa::Form::film ? Seeking::films : Seeking::series;
+
+        rang(SeekingChanged::Part::asking);
+
+        try {
+            if (link_ && !link_->number.kind.empty()) {
+                tal::Task<Consulted> asking_link = linked_asked(*link_, seeking_);
+
+                made = co_await std::move(asking_link);
+            }
+
+            if (link_ && made.candidates.empty() && !link_->title.empty()) {
+                link_named_ = true;
+
+                if (link_->year && year_.empty()) year_ = std::to_string(*link_->year);
+
+                rang(SeekingChanged::Part::asking);
+            }
+
+            if (!link_ || link_named_) {
+                tal::Task<Consulted> asking_now = asked(clues(), seeking_);
+
+                made = co_await std::move(asking_now);
+            }
+        } catch (const tal::Trouble&) {
+            made = Consulted{};
+        }
+    } while (wanted_);
+
+    try {
+        tal::Task<void> keeping = asking->kept();
+
+        co_await std::move(keeping);
+    } catch (const tal::Trouble&) {
+    }
+
+    found_ = std::move(made);
+    order_ = ordered(found_);
+    details_.clear();
+    searching_ = false;
+    ++searches_made_;
+    rang(SeekingChanged::Part::results);
+}
+
+// What the sources say of `clues` for the kind `how`: each source asked in turn
+// (`Inquiry::heard`), its answer joined to those before (`Inquiry::joined`), how it answers told as
+// it comes; once one is certain the sources after are not asked. Films or series as asked, or both,
+// the candidates of both together (a film and a series are never the same) and weighed together.
+tal::Task<Consulted> WorkSeeking::asked(Clues clues, Seeking how) {
+    const std::shared_ptr<Inquiry> asking = inquiry_;
+    const std::size_t many = asking->sources().size();
+    std::vector<twa::Form> forms;
+    Consulted made;
+
+    if (how != Seeking::series) forms.push_back(twa::Form::film);
+
+    if (how != Seeking::films) forms.push_back(twa::Form::series);
+
+    heard_from_.assign(many, Heard::waiting);
+    counted_.assign(many, 0);
+
+    for (const twa::Form form : forms) {
+        Consulted one;
+
+        for (std::size_t at = 0; at < many; ++at) {
+            const Heard before = heard_from_[at];
+
+            heard_from_[at] = Heard::asking;
+            rang(SeekingChanged::Part::asking);
+
+            try {
+                tal::Task<std::vector<Candidate>> hearing = asking->heard(at, clues, form, false);
+                const std::vector<Candidate> found = co_await std::move(hearing);
+
+                asking->joined(one, at, found, clues);
+                heard_from_[at] = Heard::answered;
+                counted_[at] += found.size();
+            } catch (const tal::Trouble&) {
+                one.silent.push_back(std::string{asking->sources()[at]->id()});
+                heard_from_[at] = before == Heard::answered ? Heard::answered : Heard::silent;
+            }
+
+            rang(SeekingChanged::Part::asking);
+
+            if (one.judged.verdict == Verdict::certain) break;
+        }
+
+        made.candidates.insert(made.candidates.end(), one.candidates.begin(), one.candidates.end());
+
+        for (const std::string& id : one.answered)
+            if (std::find(made.answered.begin(), made.answered.end(), id) == made.answered.end()) made.answered.push_back(id);
+
+        for (const std::string& id : one.silent)
+            if (std::find(made.silent.begin(), made.silent.end(), id) == made.silent.end()) made.silent.push_back(id);
+    }
+
+    made.judged = judged(clues, made.candidates, this_year(tal::Port<tal::Clock>{}));
+    made.identified = false;
+
+    co_return made;
+}
+
+// What the sources say of the work `link` names by its number, for the kind `how` (or the form the
+// address tells): the sources that know numbers of its kind (`Source::knows`) asked in turn
+// (`Inquiry::identified`) until one finds it. What a source of less precedence found by the number
+// of another site (Wikidata by that of Filmweb) is asked again of the sources before it by the
+// numbers it gives (TMDB by its own first, then by that of IMDb), the two joined. The work found is
+// certain, weighed against what the file says; nothing found, the sources asked are those that do
+// not know the number (`unknown_to`).
+tal::Task<Consulted> WorkSeeking::linked_asked(Link link, Seeking how) {
+    const std::shared_ptr<Inquiry> asking = inquiry_;
+    const std::vector<std::shared_ptr<Source>>& all = asking->sources();
+    std::vector<twa::Form> forms;
+    std::optional<std::size_t> first;
+    Candidate found;
+    Consulted made;
+
+    if (link.form) forms.push_back(*link.form);
+    else if (how != Seeking::series) forms.push_back(twa::Form::film);
+
+    if (!link.form && how != Seeking::films) forms.push_back(twa::Form::series);
+
+    heard_from_.assign(all.size(), Heard::waiting);
+    counted_.assign(all.size(), 0);
+
+    for (const twa::Form form : forms) {
+        for (std::size_t at = 0; at < all.size() && !first; ++at) {
+            if (!all[at]->knows(link.number.kind)) continue;
+
+            tal::Task<std::vector<Candidate>> hearing = number_asked(at, form, link.number, made);
+            const std::vector<Candidate> got = co_await std::move(hearing);
+
+            if (got.empty()) continue;
+
+            found = got.front();
+            first = at;
+        }
+
+        if (first) break;
+    }
+
+    if (!first) {
+        for (std::size_t at = 0; at < all.size(); ++at)
+            if (heard_from_[at] == Heard::answered) unknown_to_.push_back(source_named(all[at]->id()));
+
+        co_return made;
+    }
+
+    bool joined = false;
+
+    for (std::size_t at = 0; at < *first && !joined; ++at) {
+        std::vector<Identity> elsewhere = found.numbers;
+
+        std::stable_partition(elsewhere.begin(), elsewhere.end(), [&all, at](const Identity& number) { return number.kind == all[at]->id(); });
+
+        for (const Identity& number : elsewhere) {
+            if (!all[at]->knows(number.kind)) continue;
+
+            tal::Task<std::vector<Candidate>> hearing = number_asked(at, found.form, number, made);
+            const std::vector<Candidate> got = co_await std::move(hearing);
+
+            if (got.empty()) continue;
+
+            found = merged(got.front(), found);
+            joined = true;
+
+            break;
+        }
+    }
+
+    const tal::Port<tal::Clock> clock{};
+
+    made.candidates = {found};
+    made.judged = Judged{0, 1.0, {1.0}, {weighed(known_.clues(), found, this_year(clock))}, Verdict::certain};
+    made.identified = true;
+
+    co_return made;
+}
+
+// What the source at `at` finds by `number` for the form `form` (`Inquiry::identified`), how it
+// answers told as it is asked and as it answers, and `made` told whether it answered.
+tal::Task<std::vector<Candidate>> WorkSeeking::number_asked(std::size_t at, twa::Form form, Identity number, Consulted& made) {
+    const std::shared_ptr<Inquiry> asking = inquiry_;
+    const std::string id{asking->sources()[at]->id()};
+    const Heard before = heard_from_[at];
+    std::vector<Candidate> got;
+
+    heard_from_[at] = Heard::asking;
+    rang(SeekingChanged::Part::asking);
+
+    try {
+        tal::Task<std::vector<Candidate>> hearing = asking->identified(at, form, std::move(number), false);
+
+        got = co_await std::move(hearing);
+        heard_from_[at] = Heard::answered;
+        counted_[at] += got.size();
+
+        if (std::find(made.answered.begin(), made.answered.end(), id) == made.answered.end()) made.answered.push_back(id);
+    } catch (const tal::Trouble&) {
+        heard_from_[at] = before == Heard::answered ? Heard::answered : Heard::silent;
+
+        made.silent.push_back(id);
+    }
+
+    rang(SeekingChanged::Part::asking);
+
+    co_return got;
+}
+
+// Tells that the part `part` changed.
+void WorkSeeking::rang(SeekingChanged::Part part) {
+    SeekingChanged told{part};
+
+    bell_.ring(told);
+}
+
+}

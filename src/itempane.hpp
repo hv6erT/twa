@@ -24,6 +24,11 @@
 
 namespace twa {
 
+class WorkSeeking;
+class SeekSection;
+class ResultsSection;
+class DetailSection;
+
 [[nodiscard]] std::string titled_of(const Named& name);
 
 [[nodiscard]] std::string named_of(const Intake::Item& one, bool detailed);
@@ -114,11 +119,29 @@ private:
 
 struct PaneScrolled : tal::Event {};
 
+struct PaneFocused : tal::Event {};
+
+struct PaneLeft : tal::Event {};
+
+struct WorkChosen : tal::Event {
+    WorkChosen(Recognized made, bool onward) : known(std::move(made)), next(onward) {}
+
+    Recognized known;
+    bool next;
+};
+
 class ItemPane : public tal::Row {
 public:
     using Settles = std::vector<std::pair<Settling, std::shared_ptr<tal::Action>>>;
 
+    enum class Part { other, seek, results };
+
     explicit ItemPane(std::shared_ptr<Intake> intake);
+
+    ~ItemPane() override;
+
+    ItemPane(const ItemPane&) = delete;
+    ItemPane& operator=(const ItemPane&) = delete;
 
     [[nodiscard]] const std::string& heading() const { return heading_; }
 
@@ -134,15 +157,29 @@ public:
 
     [[nodiscard]] bool picking() const { return picking_; }
 
+    [[nodiscard]] WorkSeeking* seeking() const { return seeking_; }
+
+    [[nodiscard]] const SeekSection& seek() const { return *seek_; }
+
+    [[nodiscard]] const ResultsSection& results() const { return *results_; }
+
+    [[nodiscard]] const DetailSection& result() const { return *result_; }
+
+    [[nodiscard]] Part focused() const;
+
     [[nodiscard]] bool scrolls() const { return view_->extent() > view_->window(); }
 
     void shown(std::optional<std::size_t> item);
 
     void paged(int pages);
 
-private:
-    void listed(const Intake::Item& one, std::size_t item);
+    bool sought();
 
+    void sought(std::string typed);
+
+    bool tabbed(bool back);
+
+private:
     void albums_listed(const Intake::Item& one, std::size_t item);
 
     void clashed(const Intake::Item& one, const std::vector<Settling>& offered);
@@ -157,9 +194,20 @@ private:
 
     void moved();
 
+    void focused_soon(tal::Node& one);
+
+    void seekings(const Intake::Item* one);
+
+    void detailed();
+
+    [[nodiscard]] std::optional<Identity> chosen() const;
+
     std::shared_ptr<Intake> intake_;
+    std::map<std::string, std::unique_ptr<WorkSeeking>> seekings_;
+    WorkSeeking* seeking_ = nullptr;
     std::optional<std::size_t> item_;
     bool picking_ = false;
+    bool linked_ = false;
     std::string heading_;
     std::vector<std::string> detail_;
     std::string picture_key_;
@@ -171,7 +219,13 @@ private:
     Section* sections_ = nullptr;
     FilesSection* files_ = nullptr;
     Section* adds_ = nullptr;
+    tal::Column* content_ = nullptr;
+    std::shared_ptr<SeekSection> seek_;
+    std::shared_ptr<ResultsSection> results_;
+    std::shared_ptr<DetailSection> result_;
     Settles settles_;
+    tal::Hook seeking_heard_;
+    tal::Hook focusing_;
     tal::Hooks heard_;
     tal::Hooks picks_;
     tal::Scope fetches_;

@@ -28,6 +28,20 @@ struct SearchAsked : tal::Event {
     std::size_t item;
 };
 
+struct TitlingAsked : tal::Event {
+    TitlingAsked(std::size_t which, std::string given) : item(which), typed(std::move(given)) {}
+
+    std::size_t item;
+    std::string typed;
+};
+
+struct EpisodesAsked : tal::Event {
+    EpisodesAsked(std::size_t which, Recognized series) : item(which), known(std::move(series)) {}
+
+    std::size_t item;
+    Recognized known;
+};
+
 [[nodiscard]] std::string bound_sign(const Intake& intake, std::size_t item);
 
 class IntakeForm : public tal::Form {
@@ -60,6 +74,8 @@ public:
 
     void point(std::size_t item);
 
+    void sought(std::size_t item, std::string typed);
+
     void focused();
 
 protected:
@@ -76,6 +92,10 @@ private:
 
     void keyed();
 
+    void asked(std::size_t item);
+
+    void chosen(Recognized made, bool next);
+
     std::shared_ptr<Intake> intake_;
     std::shared_ptr<Rows> rows_;
     std::vector<std::optional<std::size_t>> items_of_;
@@ -87,6 +107,7 @@ private:
     tal::Label* summary_ = nullptr;
     std::shared_ptr<tal::Action> go_;
     std::shared_ptr<tal::Action> cancel_;
+    std::shared_ptr<tal::Action> manual_;
     tal::Label* keys_ = nullptr;
     tal::Hook standing_focus_;
     tal::Hook changed_;

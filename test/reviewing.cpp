@@ -191,7 +191,7 @@ private:
 }
 
 // W8e. Alt+U reviews the whole library in the window of what comes in: every item found folder by
-// folder, "Polskie" only a folder of others; the items in the rules (Diuna) not shown. Heat has a
+// folder, "Polskie" only a folder of others; the items in the rules (Diuna) last, in their place. Heat has a
 // poster too small, which a wider one of TMDB replaces; Upał is a second copy of it, compared, not
 // chosen; Solaris lies out of place and moves to its folder at the root, "Polskie" going once
 // empty; Alien keeps junk and a program, Thumbs.db is junk at the root: into the library's trash;
@@ -219,7 +219,7 @@ TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
     SAME(intake.deviating(), std::size_t{7});
     OUGHT(scene.where(twa::said::review::deviating("7", "8")).has_value());
     SAME(intake.bound(shown.at("Diuna (2021)")), Bound::fine);
-    OUGHT(!scene.where("Diuna (2021)").has_value());
+    OUGHT(scene.where("── " + twa::said::review::fine() + " ──").has_value() && scene.where("Diuna (2021)").has_value());
     OUGHT(shown.flawed("Heat (1995)", Flaw::narrow));
     SAME(shown.item("Heat (1995)").narrowest, 240);
     OUGHT(shown.flawed("Upał (1995)", Flaw::copy));
@@ -796,8 +796,12 @@ TRIAL("Reviewing: a description of another film, replaced from the source") {
     OUGHT(scene.where(twa::said::review::misdescribed()).has_value());
     SAME(window->pane().head().whither(), twa::said::review::unchanged());
     OUGHT(scene.where(twa::said::review::redescribed("movie.nfo")).has_value());
-    OUGHT(scene.where(twa::said::review::to_trash(twa::said::review::misdescribed_said()).substr(0, 36)).has_value());
-    OUGHT(scene.where(twa::said::intake::nfo_replaced("TMDB")).has_value());
+    const auto said_so = [window](const std::string& text) {
+        return std::any_of(window->detail().begin(), window->detail().end(), [&text](const std::string& line) { return line.find(text) != std::string::npos; });
+    };
+
+    OUGHT(said_so(twa::said::review::to_trash(twa::said::review::misdescribed_said())));
+    OUGHT(said_so(twa::said::intake::nfo_replaced("TMDB")));
 
     scene.press(Key{U' '});
     scene.wait(0ms);

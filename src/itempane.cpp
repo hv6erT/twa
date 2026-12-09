@@ -4,10 +4,14 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <initializer_list>
 #include <utility>
 
+#include "tal/document.hpp"
+#include "tal/key.hpp"
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
+#include "tal/window.hpp"
 
 #include "albumsaid.hpp"
 #include "episodesform.hpp"
@@ -15,6 +19,8 @@
 #include "mediasaid.hpp"
 #include "options.hpp"
 #include "said.hpp"
+#include "seeking.hpp"
+#include "seeksections.hpp"
 #include "tidying.hpp"
 #include "web.hpp"
 
@@ -644,8 +650,10 @@ void PaneScroll::paint(tal::Canvas& onto) const {
 
 // The pane of the item under the cursor of the window of `intake`, in the class "item-pane": the
 // bar of its head (`PaneBar`), the view of its head and sections (`Viewport`), a scroll bar at the
-// right. It owns the answers to a clash (`settles`, the window binds their letters), and hears
-// `PaneScrolled` as the view moves.
+// right. It owns the answers to a clash (`settles`, the window binds their letters), and tells
+// `PaneScrolled` as the view moves. In the search Tab and Shift+Tab go between its parts and out
+// of them, Esc out of them (`PaneLeft`), PgUp and PgDn in its fields scroll the pane, the focus on one of them telling `PaneFocused`; a result
+// chosen tells the item named by it (`WorkChosen`).
 ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) {
     add_class("item-pane");
 
@@ -656,13 +664,57 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
     view_ = &column.children().add<Viewport>();
     view_->share(tal::Share{1, 0});
 
-    tal::Column& content = view_->children().add<tal::Column>();
-
-    head_ = &content.children().add<PaneHead>();
-    sections_ = &content.children().add<Section>();
-    files_ = &content.children().add<FilesSection>();
-    adds_ = &content.children().add<Section>();
+    content_ = &view_->children().add<tal::Column>();
+    head_ = &content_->children().add<PaneHead>();
+    sections_ = &content_->children().add<Section>();
+    files_ = &content_->children().add<FilesSection>();
+    adds_ = &content_->children().add<Section>();
+    seek_ = std::make_shared<SeekSection>();
+    results_ = std::make_shared<ResultsSection>();
+    result_ = std::make_shared<DetailSection>();
     (void)children().add<PaneScroll>(*view_);
+
+    tal::Table& table = results_->results();
+
+    for (tal::Node* one : std::initializer_list<tal::Node*>{&seek_->title(), &seek_->year(), &table}) {
+        view_->watch(*one);
+        heard_.add(one->on<tal::Focused>([this](tal::Focused&) {
+            PaneFocused told;
+
+            notified(told);
+        }));
+        heard_.add(one->on<tal::KeyEvent>([this, one, &table](tal::KeyEvent& what) {
+            const bool back = what.key == *tal::Key::from_string("Shift+Tab");
+
+            if (one != &table && (what.key == tal::Key{tal::Code::pageup} || what.key == tal::Key{tal::Code::pagedown})) {
+                what.take();
+                paged(what.key == tal::Key{tal::Code::pageup} ? -1 : 1);
+
+                return;
+            }
+
+            if (what.key != tal::Key{tal::Code::escape} && what.key != tal::Key{tal::Code::tab} && !back) return;
+
+            what.take();
+
+            if (what.key != tal::Key{tal::Code::escape} && tabbed(back)) return;
+
+            PaneLeft left;
+
+            notified(left);
+        }));
+    }
+
+    heard_.add(table.on<tal::Changed>([this, &table](tal::Changed& what) {
+        if (what.of(table.current)) detailed();
+    }));
+    heard_.add(results_->on<ResultPicked>([this](ResultPicked& what) {
+        if (seeking_ == nullptr) return;
+
+        WorkChosen chosen_one{seeking_->chosen(what.candidate), what.next};
+
+        notified(chosen_one);
+    }));
 
     for (const Settling one : {Settling::replace, Settling::both, Settling::discard, Settling::skip}) {
         auto made = std::make_shared<tal::Action>(answer_said(one, false), answer_letter(one));
@@ -676,6 +728,8 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
     heard_.add(view_->on<tal::Scrolled>([this](tal::Scrolled&) { moved(); }));
 }
 
+ItemPane::~ItemPane() = default;
+
 // The view moved, or its room or its extent changed: the bar raised once the title of the head is
 // out of sight, and `PaneScrolled` told.
 void ItemPane::moved() {
@@ -686,12 +740,191 @@ void ItemPane::moved() {
     notified(told);
 }
 
-// Moves the view by `pages` of its rows (up when negative), a row of each kept for context.
+// Moves the view by `pages` of its rows (up when negative), a row of each kept for context; a page
+// counts the rows of the bar over it too, so that PgUp goes back where PgDn came from.
 void ItemPane::paged(int pages) {
-    const long long step = std::max<long long>(static_cast<long long>(view_->window()) - 1, 1);
+    const long long whole = static_cast<long long>(view_->window()) + (bar_->raised() ? bar_->area().size.high : 0);
+    const long long step = std::max<long long>(whole - 1, 1);
     const long long made = static_cast<long long>(view_->top()) + step * pages;
 
     view_->top(made < 0 ? 0 : static_cast<std::size_t>(made));
+}
+
+// The seeking of the item `one` in the pane (none for no item): a film or a series that can go in,
+// of a library of films whose sources are known, is sought at them (`WorkSeeking`, kept by the
+// place of the item so that going back to it finds it as it was left, made anew while it was not
+// searched yet and what the sources said of the item changed), its parts shown under the
+// head (`SeekSection`, `ResultsSection`, `DetailSection`); for anything else they are not there. A
+// work found by a link typed in the search takes the focus to the results, for Enter to choose it.
+void ItemPane::seekings(const Intake::Item* one) {
+    const Intake& intake = *intake_;
+    const Recognition* recognition = intake.recognition().get();
+    const std::shared_ptr<Inquiry> inquiry = recognition != nullptr ? recognition->inquiry() : nullptr;
+    WorkSeeking* wanted = nullptr;
+
+    if (one != nullptr && one->kept == Kept::none && intake.library().holding == Holding::films && inquiry != nullptr) {
+        std::unique_ptr<WorkSeeking>& held = seekings_[one->entry.where.text()];
+        const Recognized& known = one->undecided ? one->found : one->known;
+        const bool stale = held != nullptr && held->searches() == 0 && !held->searching() && held->known().consulted != known.consulted;
+
+        if (held == nullptr || stale) {
+            if (held.get() == seeking_) {
+                seeking_heard_ = tal::Hook{};
+                seeking_ = nullptr;
+            }
+
+            held = std::make_unique<WorkSeeking>(known, intake.library().server, inquiry);
+        }
+
+        wanted = held.get();
+    }
+
+    if (wanted != seeking_) {
+        seeking_ = wanted;
+        seeking_heard_ = tal::Hook{};
+        seek_->bind(seeking_);
+        results_->bind(seeking_);
+
+        if (seeking_ != nullptr)
+            seeking_heard_ = seeking_->on<SeekingChanged>([this](SeekingChanged& what) {
+                if (what.part != SeekingChanged::Part::details) {
+                    seek_->shown();
+                    results_->shown(chosen());
+                    picking_ = !seeking_->order().empty();
+                }
+
+                if (what.part == SeekingChanged::Part::results && seeking_->by_link() && !seeking_->order().empty() && (linked_ || focused() == Part::seek)) focused_soon(results_->results());
+
+                if (what.part == SeekingChanged::Part::results) linked_ = false;
+
+                detailed();
+            });
+    }
+
+    const bool there = seek_->parent() == content_;
+
+    if (seeking_ != nullptr && !there) {
+        (void)content_->children().insert(1, seek_);
+        (void)content_->children().insert(2, results_);
+        (void)content_->children().insert(3, result_);
+    } else if (seeking_ == nullptr && there) {
+        for (const std::shared_ptr<tal::Node>& part : std::initializer_list<std::shared_ptr<tal::Node>>{seek_, results_, result_}) (void)content_->children().remove(*part);
+    }
+
+    if (seeking_ == nullptr) return;
+
+    results_->shown(chosen());
+    picking_ = !seeking_->order().empty();
+    detailed();
+}
+
+// The details of the result under the cursor, which the seeking is told to point at.
+void ItemPane::detailed() {
+    if (seeking_ == nullptr) return;
+
+    seeking_->point(results_->candidate());
+    result_->shown(*seeking_, results_->candidate(), results_->place());
+}
+
+// The work the item in the pane is named by, by its number at its source: the candidate it was
+// picked by or the best its sources gave, once it is not undecided; none otherwise.
+std::optional<Identity> ItemPane::chosen() const {
+    if (!item_) return std::nullopt;
+
+    const Intake::Item& one = intake_->items()[*item_];
+
+    if (one.undecided && !one.picked) return std::nullopt;
+
+    const Candidate* best = one.known.consulted ? one.known.consulted->best() : nullptr;
+
+    return best == nullptr ? std::nullopt : std::optional<Identity>{Identity{best->source, best->id}};
+}
+
+// The part of the pane that has the focus: the fields of the search, the results, or another.
+ItemPane::Part ItemPane::focused() const {
+    const tal::Document* in = document();
+    const tal::Node* at = in != nullptr ? in->focused() : nullptr;
+
+    if (at == &seek_->title() || at == &seek_->year()) return Part::seek;
+
+    if (at == &results_->results()) return Part::results;
+
+    return Part::other;
+}
+
+// The focus to the title of the search; false when the item in the pane is not sought.
+bool ItemPane::sought() {
+    if (seeking_ == nullptr) return false;
+
+    focused_soon(seek_->title());
+
+    return true;
+}
+
+// The address or the title `typed` searched at once for the item in the pane, the focus on its
+// title, and on the results once a work is found by it as a link; nothing when it is not sought.
+void ItemPane::sought(std::string typed) {
+    if (seeking_ == nullptr) return;
+
+    linked_ = true;
+    seeking_->search_for(std::move(typed));
+    seek_->shown();
+    focused_soon(seek_->title());
+}
+
+// The focus to `one` at once, or, while it has no place yet (a part of the pane just put in it),
+// once the window is laid out with it: after the window, opening, has put the focus where it
+// puts it, which a request on `one` itself would come before.
+void ItemPane::focused_soon(tal::Node& one) {
+    focusing_ = tal::Hook{};
+
+    if (one.focusable()) {
+        one.focus();
+
+        return;
+    }
+
+    tal::Window* window = nullptr;
+
+    for (tal::Node* at = parent(); at != nullptr && window == nullptr; at = at->parent()) window = dynamic_cast<tal::Window*>(at);
+
+    if (window == nullptr) return;
+
+    auto done = std::make_shared<bool>(false);
+    const std::weak_ptr<tal::Node> wanted = one.weak_from_this();
+
+    focusing_ = window->on<tal::Arranged>([done, wanted](tal::Arranged&) {
+        const std::shared_ptr<tal::Node> held = wanted.lock();
+
+        if (*done || held == nullptr || !held->focusable()) return;
+
+        *done = true;
+        held->focus();
+    });
+}
+
+// The focus on the next part of the search (`back`: the one before): the title, the year, the
+// results while there are any. False when it goes out of them, the focus where it was.
+bool ItemPane::tabbed(bool back) {
+    if (seeking_ == nullptr) return false;
+
+    std::vector<tal::Node*> order{&seek_->title(), &seek_->year()};
+
+    if (!seeking_->order().empty()) order.push_back(&results_->results());
+
+    const tal::Document* in = document();
+    const tal::Node* at = in != nullptr ? in->focused() : nullptr;
+    const auto here = std::find(order.begin(), order.end(), at);
+
+    if (here == order.end()) return false;
+
+    const auto place = static_cast<std::size_t>(here - order.begin());
+
+    if (back ? place == 0 : place + 1 == order.size()) return false;
+
+    order[back ? place - 1 : place + 1]->focus();
+
+    return true;
 }
 
 // The item `item` of the intake in the pane, or nothing: its head, then its sections (candidates,
@@ -723,6 +956,7 @@ void ItemPane::shown(std::optional<std::size_t> item) {
     }
 
     if (one == nullptr) {
+        seekings(nullptr);
         heading_.clear();
         detail_.clear();
         head_->shown({}, {}, {}, {});
@@ -748,7 +982,7 @@ void ItemPane::shown(std::optional<std::size_t> item) {
     bar_->shown(heading_, chips);
     pictured(*one);
     head_->picture().vacant = cover_of(*one, intake.library().holding);
-    listed(*one, *item);
+    seekings(one);
 
     if (one->kept == Kept::none && one->album && !one->album->done) {
         sections_->heading(said::intake::album_candidates());
@@ -766,40 +1000,6 @@ void ItemPane::shown(std::optional<std::size_t> item) {
     detail_ = sections_->lines();
     detail_.insert(detail_.end(), files_->lines().begin(), files_->lines().end());
     detail_.insert(detail_.end(), adds_->lines().begin(), adds_->lines().end());
-}
-
-// The candidates of the sources for the item `one` (at `item`) when it is undecided or one was
-// picked: each with a digit that picks it (the one picked marked "●", in the class "picked"), its
-// title, year, length, source and share; a click picks it.
-void ItemPane::listed(const Intake::Item& one, std::size_t item) {
-    if (one.kept != Kept::none || !one.found.consulted || (!one.undecided && !one.picked)) return;
-
-    const std::vector<std::size_t> order = intake_->offered(item);
-
-    if (order.empty()) return;
-
-    picking_ = true;
-    sections_->heading(said::intake::candidates());
-
-    for (std::size_t place = 0; place < order.size(); ++place) {
-        const Candidate& candidate = one.found.consulted->candidates[order[place]];
-        const bool picked = one.picked == order[place];
-        std::string text = std::to_string(place + 1) + "  " + candidate.title + (candidate.years.empty() ? std::string{} : " (" + std::to_string(candidate.years.front()) + ")");
-
-        if (candidate.runtime) text += " · " + said::intake::minutes(std::to_string(candidate.runtime->count()));
-
-        text += " · " + source_named(candidate.source) + " " + share_said(*one.found.consulted, order[place]);
-        tal::Label& made = sections_->line((picked ? "● " : "  ") + text, picked ? "picked" : "");
-
-        picks_.add(made.on<tal::MouseEvent>([this, item, place](tal::MouseEvent& what) {
-            if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
-
-            what.take();
-            intake_->pick(item, place);
-        }));
-    }
-
-    sections_->line(said::intake::type_hint(), "hint");
 }
 
 // The albums the sources offer the item `one` (at `item`): each in two lines, a digit and the

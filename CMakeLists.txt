@@ -168,6 +168,8 @@ add_library(twa-core STATIC
   src/report.cpp
   src/screen.cpp
   src/searching.cpp
+  src/seeking.cpp
+  src/seeksections.cpp
   src/screenoptions.cpp
   src/screenpart.cpp
   src/sharelogins.cpp

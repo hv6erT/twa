@@ -9,6 +9,7 @@
 
 #include "forms.hpp"
 #include "said.hpp"
+#include "seeking.hpp"
 
 // The window of what comes into a library (`Intake`): the items in groups at the left, the one
 // under the cursor in detail at the right (`ItemPane`), how many go in and what stays behind at the
@@ -23,9 +24,9 @@ std::string library_name(const tal::Path& root) { return root.name().empty() ? r
 }
 
 // The sign of the item `item` of `intake` where it stands (`Intake::bound`): ⠸ while it waits to be
-// known (`Intake::waiting`), ✔ coming in, ⇄ meeting what is there, ? to be decided, ✗ blocked, ↷ of
-// the other library, – junk or a file on its own; under review, to be put right: → out of its
-// place, ! for anything else.
+// known (`Intake::waiting`), ✔ coming in, or in its place under review, ⇄ meeting what is there, ?
+// to be decided, ✗ blocked, ↷ of the other library, – junk or a file on its own; under review, to be
+// put right: → out of its place, ! for anything else.
 std::string bound_sign(const Intake& intake, std::size_t item) {
     const Intake::Item& one = intake.items()[item];
 
@@ -38,8 +39,11 @@ std::string bound_sign(const Intake& intake, std::size_t item) {
             return std::find(one.flaws.begin(), one.flaws.end(), Flaw::misplaced) != one.flaws.end() ? "→" : "!";
         case Bound::clash: return "⇄";
         case Bound::deciding: return "?";
-        case Bound::out:
-        case Bound::fine: break;
+        case Bound::fine:
+            if (one.kept == Kept::none) return "✔";
+
+            break;
+        case Bound::out: break;
     }
 
     return one.kept == Kept::blocked ? "✗" : one.kept == Kept::kind ? "↷" : "–";
@@ -71,13 +75,14 @@ private:
 // The window of the entries `intake` weighs, in the class "intake", titled with the library they go
 // into. Under the title where they come from and whether they are copied or moved, and while they
 // are weighed, "⠸" and how far it got. At the left the items in groups (coming in, there already,
-// to be decided, not going in), each with its box (■ in, □ not, none for one that cannot go in),
-// its sign (`bound_sign`) and its name (faint when it does not go in). At the right the item under
+// to be decided, not going in; under review last those in their place, faint), each with its box
+// (■ in, □ not, none for one that cannot go in or is in its place), its sign (`bound_sign`) and its
+// name (crossed when it does not go in). At the right the item under
 // the cursor (`ItemPane`). At the foot how many go in and how many files stay behind, "Cancel" and
-// "Carry in N" (Ctrl+Enter), and the line of the keys the item under the cursor takes (`keyed`).
-// Space turns the item in or out, Enter (as Ctrl+F) searches the sources for it, the title typed by
-// hand in that window (`SearchAsked`), PgUp and PgDn scroll the pane; the window closes as "Carry
-// in" starts (`Intake::run`).
+// "Carry in N" (Ctrl+Enter), and the line of the keys where the focus is (`keyed`). Space turns the
+// item in or out, Enter (as Ctrl+F) or Tab goes to its search (`asked`), Esc there comes back, a
+// result chosen names it (`chosen`), Alt+R asks for its title by hand (`TitlingAsked`, from what is
+// typed), PgUp and PgDn scroll the pane; the window closes as "Carry in" starts (`Intake::run`).
 IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
     : Form(intake->reviewing() ? said::review::title(library_name(intake->root())) : said::intake::title(library_name(intake->root()))), intake_(std::move(intake)), rows_(std::make_shared<Rows>()) {
     add_class("intake");
@@ -113,6 +118,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
     summary_->share(tal::Share{1, 10});
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     go_ = std::make_shared<tal::Action>(said::intake::go("0"), std::nullopt, *tal::Key::from_string("Ctrl+Enter"));
+    manual_ = std::make_shared<tal::Action>(said::search::manual(), std::nullopt, *tal::Key::from_string("Alt+R"));
     (void)foot.children().add<tal::Button>(cancel_);
     foot.children().add<tal::Button>(go_).primary = true;
 
@@ -124,6 +130,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
 
     bind(go_);
     bind(cancel_);
+    bind(manual_);
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {
         if (intake_->running() || intake_->recognizing() || intake_->chosen() == 0) return;
 
@@ -138,13 +145,22 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
     heard_.add(list_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
 
+        if (const std::optional<std::size_t> at = item()) asked(*at);
+    }));
+    heard_.add(list_->on<tal::Focused>([this](tal::Focused&) { keyed(); }));
+    heard_.add(pane_->on<PaneFocused>([this](PaneFocused&) { keyed(); }));
+    heard_.add(pane_->on<PaneLeft>([this](PaneLeft&) { list_->focus(); }));
+    heard_.add(pane_->on<WorkChosen>([this](WorkChosen& what) { chosen(std::move(what.known), what.next); }));
+    heard_.add(manual_->on<tal::Run>([this](tal::Run&) {
         const std::optional<std::size_t> at = item();
 
         if (!at || intake_->items()[*at].kept != Kept::none) return;
 
-        SearchAsked asked{*at};
+        const WorkSeeking* seeking = pane_->seeking();
+        const Named& name = intake_->items()[*at].known.name;
+        TitlingAsked titling{*at, seeking != nullptr ? seeking->title() + (seeking->year().empty() ? std::string{} : " (" + seeking->year() + ")") : name.title.empty() ? std::string{} : titled_of(name)};
 
-        notified(asked);
+        notified(titling);
     }));
     heard_.add(list_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         const std::optional<std::size_t> at = item();
@@ -153,11 +169,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
         if (what.key == *tal::Key::from_string("Ctrl+F")) {
             what.take();
 
-            if (at && intake_->items()[*at].kept == Kept::none) {
-                SearchAsked asked{*at};
-
-                notified(asked);
-            }
+            if (at) asked(*at);
 
             return;
         }
@@ -180,6 +192,12 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
         if (what.key == tal::Key{tal::Code::tab} && at && intake_->items()[*at].album && intake_->items()[*at].album->release) {
             what.take();
             intake_->edition(*at);
+
+            return;
+        }
+
+        if (what.key == tal::Key{tal::Code::tab} && pane_->sought()) {
+            what.take();
 
             return;
         }
@@ -208,6 +226,50 @@ void IntakeForm::point(std::size_t item) {
     if (found != items_of_.end()) list_->current = static_cast<std::size_t>(found - items_of_.begin());
 }
 
+// The item `item` under the cursor, the address or title `typed` searched for it at once in its
+// pane (a link given in the card of the item), the focus there, not on the list as the window opens.
+void IntakeForm::sought(std::size_t item, std::string typed) {
+    standing_focus_ = tal::Hook{};
+    point(item);
+    pane_->sought(std::move(typed));
+}
+
+// Enter or Ctrl+F on the item `item`: the focus to the title of its search in the pane; an item
+// the pane does not seek (of music, or without a source) is searched for in a window of its own,
+// or its title asked by hand (`SearchAsked`); nothing for one that does not go in.
+void IntakeForm::asked(std::size_t item) {
+    if (intake_->items()[item].kept != Kept::none || pane_->sought()) return;
+
+    SearchAsked searched{item};
+
+    notified(searched);
+}
+
+// The item under the cursor named as `made` (a result chosen in its pane): a series chosen for a
+// file whose name does not say its episode, while files of the batch are such, asks for their
+// episodes (`EpisodesAsked`); anything else names the item (`Intake::identify`). With `next`, the
+// cursor goes to the next item still to be decided, the focus to its search.
+void IntakeForm::chosen(Recognized made, bool next) {
+    const std::optional<std::size_t> at = item();
+
+    if (!at) return;
+
+    if (made.form() == twa::Form::series && !made.name.numbered() && made.consulted && made.consulted->best() != nullptr && !intake_->unnumbered(*at).empty()) {
+        EpisodesAsked asking{*at, std::move(made)};
+
+        notified(asking);
+    } else {
+        intake_->identify(*at, std::move(made));
+    }
+
+    if (!next) return;
+
+    if (const std::optional<std::size_t> later = intake_->next_open(*at)) {
+        point(*later);
+        (void)pane_->sought();
+    }
+}
+
 // The focus goes to the list once the window is shown.
 void IntakeForm::focused() { standing_focus_ = twa::standing(*this, *list_); }
 
@@ -228,11 +290,13 @@ void IntakeForm::shown() {
     std::vector<std::vector<tal::Entry>> made;
     std::vector<std::optional<std::size_t>> items;
 
-    for (const Bound group : {Bound::coming, Bound::clash, Bound::deciding, Bound::out}) {
+    for (const Bound group : {Bound::coming, Bound::clash, Bound::deciding, Bound::out, Bound::fine}) {
         bool headed = false;
 
         for (std::size_t at = 0; at < intake.items().size(); ++at) {
             if (intake.bound(at) != group) continue;
+
+            if (group == Bound::fine && (intake.items()[at].container || intake.items()[at].kept != Kept::none)) continue;
 
             if (!headed) {
                 std::string named;
@@ -241,8 +305,8 @@ void IntakeForm::shown() {
                     case Bound::coming: named = intake.reviewing() ? said::review::fix() : said::intake::coming(); break;
                     case Bound::clash: named = said::intake::clashing(); break;
                     case Bound::deciding: named = said::intake::deciding(); break;
-                    case Bound::out:
-                    case Bound::fine: named = said::intake::out(); break;
+                    case Bound::out: named = said::intake::out(); break;
+                    case Bound::fine: named = said::review::fine(); break;
                 }
 
                 made.push_back({tal::Entry{"── " + named + " ──", "group", {}, tal::Elide::end, true}});
@@ -252,13 +316,15 @@ void IntakeForm::shown() {
 
             const Intake::Item& one = intake.items()[at];
             const std::string sign = bound_sign(intake, at);
-            const std::string sign_part = sign == "⠸" ? "busy" : sign == "!" ? "clash" : sign == "→" ? "decide" : group == Bound::coming ? "ok" : group == Bound::clash ? "clash" : group == Bound::deciding ? "decide" : one.kept == Kept::blocked ? "bad" : "out";
+            const std::string sign_part = sign == "⠸" ? "busy" : sign == "!" ? "clash" : sign == "→" ? "decide" : group == Bound::coming || group == Bound::fine ? "ok" : group == Bound::clash ? "clash" : group == Bound::deciding ? "decide" : one.kept == Kept::blocked ? "bad" : "out";
             const std::string named_as = named_of(one, false);
-            const bool boxed = one.kept == Kept::none || (intake.reviewing() && !one.flaws.empty());
+            const bool placed = group == Bound::fine;
+            const bool boxed = !placed && (one.kept == Kept::none || (intake.reviewing() && !one.flaws.empty()));
+            const std::string faint = placed ? "out" : one.chosen ? std::string{} : "off";
 
             made.push_back({tal::Entry{!boxed ? " " : one.chosen ? "■" : "□", {}, {}, tal::Elide::none, false},
                             tal::Entry{sign, sign_part, {}, tal::Elide::none, false},
-                            tal::Entry{named_as, {}, one.chosen ? std::vector<tal::Mark>{} : std::vector<tal::Mark>{tal::Mark{0, named_as.size(), "off", {}}}, tal::Elide::end, false}});
+                            tal::Entry{named_as, {}, faint.empty() ? std::vector<tal::Mark>{} : std::vector<tal::Mark>{tal::Mark{0, named_as.size(), faint, {}}}, tal::Elide::end, false}});
             items.push_back(at);
         }
     }
@@ -318,46 +384,62 @@ void IntakeForm::detailed() {
     keyed();
 }
 
-// The line of the keys, as the item under the cursor takes them: the cursor, Enter that searches
-// and Space that turns it in or out (for one that can go in), a digit that picks a candidate (when
-// the pane lists them), Tab for the edition of an album, the letters of a clash, PgUp and PgDn
-// while the pane scrolls, Ctrl+Enter and Esc.
+// The line of the keys where the focus is. In the fields of the search: Enter that searches, Ctrl+F
+// the kind, Tab onward, Alt+R by hand, Esc back to the items. In the results: the cursor, Enter
+// that chooses, Ctrl+Enter that chooses and goes on, a digit, Tab and Alt+R, Esc. In the list of the
+// items, as the item under the cursor takes them: the cursor, Enter that searches and Space that
+// turns it in or out (for one that can go in), a digit that picks a candidate (when the pane lists
+// them), Tab for the edition of an album, the letters of a clash, Ctrl+Enter and Esc. PgUp and PgDn
+// while the pane scrolls.
 void IntakeForm::keyed() {
     const Intake& intake = *intake_;
     const std::optional<std::size_t> at = item();
     const Intake::Item* one = at ? &intake.items()[*at] : nullptr;
-    std::vector<std::string> parts{said::intake::keys_items()};
+    const ItemPane::Part part = pane_->focused();
+    std::vector<std::string> parts;
 
-    if (one != nullptr && one->kept == Kept::none) parts.push_back(said::intake::keys_search());
+    if (part == ItemPane::Part::seek) {
+        parts = {said::intake::keys_seek(), said::intake::keys_kind(), said::intake::keys_tab(), said::intake::keys_manual()};
+    } else if (part == ItemPane::Part::results) {
+        parts = {said::intake::keys_result(), said::intake::keys_choose(), said::intake::keys_choose_next(), said::intake::keys_pick(), said::intake::keys_tab(), said::intake::keys_manual()};
+    } else {
+        parts.push_back(said::intake::keys_items());
 
-    if (one != nullptr && (one->kept == Kept::none || (intake.reviewing() && !one->flaws.empty()))) parts.push_back(said::intake::keys_toggle());
+        if (one != nullptr && one->kept == Kept::none) parts.push_back(said::intake::keys_search());
 
-    if (pane_->picking()) parts.push_back(said::intake::keys_pick());
+        if (one != nullptr && (one->kept == Kept::none || (intake.reviewing() && !one->flaws.empty()))) parts.push_back(said::intake::keys_toggle());
 
-    if (one != nullptr && one->kept == Kept::none && one->album && one->album->release) parts.push_back(said::intake::keys_edition());
+        if (pane_->picking()) parts.push_back(said::intake::keys_pick());
 
-    if (std::any_of(pane_->settles().begin(), pane_->settles().end(), [](const auto& settle) { return settle.second->enabled(); })) {
-        std::string letters;
+        if (one != nullptr && one->kept == Kept::none && one->album && one->album->release) parts.push_back(said::intake::keys_edition());
 
-        for (const auto& [how, action] : pane_->settles()) {
-            if (!action->enabled()) continue;
+        if (std::any_of(pane_->settles().begin(), pane_->settles().end(), [](const auto& settle) { return settle.second->enabled(); })) {
+            std::string letters;
 
-            if (!letters.empty()) letters += "/";
+            for (const auto& [how, action] : pane_->settles()) {
+                if (!action->enabled()) continue;
 
-            letters += action->text().substr(0, action->text().find(' '));
+                if (!letters.empty()) letters += "/";
+
+                letters += action->text().substr(0, action->text().find(' '));
+            }
+
+            parts.push_back(said::intake::keys_clash(letters));
         }
-
-        parts.push_back(said::intake::keys_clash(letters));
     }
 
     if (pane_->scrolls()) parts.push_back(said::intake::keys_page());
 
-    parts.push_back(intake.reviewing() ? said::review::keys_go() : said::intake::keys_go());
-    parts.push_back(said::intake::keys_close());
+    if (part == ItemPane::Part::other) {
+        parts.push_back(intake.reviewing() ? said::review::keys_go() : said::intake::keys_go());
+        parts.push_back(said::intake::keys_close());
+    } else {
+        parts.push_back(said::intake::keys_back());
+    }
 
     std::string made;
 
-    for (const std::string& part : parts) made += (made.empty() ? "" : " · ") + part;
+    for (const std::string& piece : parts) made += (made.empty() ? "" : " · ") + piece;
 
     keys_->text = made;
 }

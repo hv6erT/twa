@@ -1395,9 +1395,6 @@
     "sound_chip": "dźwięk {}",
     "subtitles_chip": "napisy {}",
     "answer_both": "Zostaw obie",
-    "candidates": "Kandydaci (cyfra wybiera)",
-    "minutes": "{} min",
-    "type_hint": "Enter: wpisz sam tytuł i rok",
     "there_already": "Już jest w bibliotece",
     "picture_row": "Obraz",
     "sound_row": "Dźwięk",
@@ -1505,7 +1502,15 @@
     "keys_clash": "{} zderzenie",
     "keys_page": "PgUp/PgDn przewija",
     "keys_go": "Ctrl+Enter wrzuca",
-    "keys_close": "Esc zamyka"
+    "keys_close": "Esc zamyka",
+    "keys_seek": "Enter szuka",
+    "keys_kind": "Ctrl+F rodzaj",
+    "keys_tab": "Tab dalej",
+    "keys_manual": "Alt+R ręcznie",
+    "keys_back": "Esc pozycje",
+    "keys_result": "↑↓ wynik",
+    "keys_choose": "Enter wybiera",
+    "keys_choose_next": "Ctrl+Enter wybiera i następny"
   },
   "review": {
     "title": "Przegląd biblioteki {}",
@@ -1542,7 +1547,8 @@
     "field_runtime": "długość (min)",
     "redescribed": "Opis: {} teraz → ze źródła",
     "keys_go": "Ctrl+Enter porządkuje",
-    "copy_of": "druga kopia filmu z {}"
+    "copy_of": "druga kopia filmu z {}",
+    "fine": "Na miejscu"
   },
   "item": {
     "file": "Plik",
@@ -1703,11 +1709,6 @@
     "keys": "↑↓ plik · ← → odcinek · Ctrl+← → przesuwa od tego pliku · Spacja wyłącza · Alt+← → sezon · Enter przypisuje · Esc zamyka"
   },
   "search": {
-    "unnumbered": {
-      "one": "{} plik tej partii o tytule „{}” nie ma numeru odcinka: „Wybierz” na serialu da mu odcinek do wyboru.",
-      "few": "{} pliki tej partii o tytule „{}” nie mają numeru odcinka: „Wybierz” na serialu je przypisze.",
-      "many": "{} plików tej partii o tytule „{}” nie ma numeru odcinka: „Wybierz” na serialu je przypisze."
-    },
     "title": "Szukaj: {}",
     "title-field": "Tytuł",
     "year-field": "Rok",
@@ -1721,8 +1722,8 @@
     "searching": "Pytam źródła…",
     "answered": "✓ {} {}",
     "asking": "⠸ {}…",
-    "silent": "✗ {} bez odpowiedzi",
-    "unasked": "{} niepytany",
+    "silent": "✗ {}",
+    "unasked": "Enter w polu Tytuł pyta źródła",
     "column-fit": "zgod.",
     "column-title": "tytuł · oryginalny",
     "column-year": "rok",
@@ -1735,9 +1736,6 @@
     "form-series": "serial",
     "directed": "reż. {}",
     "evidence": "Co przemawia",
-    "target": "Nazwa po wybraniu:",
-    "more": "reszta po Ctrl+I w karcie pozycji",
-    "turning": "→ i ← zwijają i rozwijają; wybrać można sam serial (odcinek z nazwy) albo odcinek wprost.",
     "none": "Źródła nie znają takiej pozycji.",
     "none-hint": "Zmień tytuł lub rok i szukaj znowu (Enter w polu), albo nadaj nazwę ręcznie.",
     "again": "Szukaj znowu",
@@ -1745,11 +1743,6 @@
     "leave": "Zostaw nierozpoznany",
     "back": "Wróć do wyników",
     "pick": "Wybierz",
-    "season": "Sezon {}",
-    "episodes": "{} odc.",
-    "episodes-unknown": "odc. nieznane",
-    "from-name": "← z nazwy pliku",
-    "episode": "{} · {}",
     "artist-field": "Wykonawca",
     "album-field": "Album",
     "column-album": "album · wykonawca",
@@ -1757,11 +1750,6 @@
     "column-release": "wydanie",
     "album-hint": "Enter w wynikach wybiera · Ctrl+Enter wybiera i otwiera następny · Enter w polu szuka · Tab pole/lista · Esc zamyka",
     "pick-next": "Wybierz i następny",
-    "keys": "Enter wybiera · Ctrl+Enter wybiera i otwiera następny nierozpoznany · ↑↓ wynik · Tab pole/lista · Ctrl+F rodzaj · Esc zamyka",
-    "keys-series": "Enter wybiera · → rozwija · ← zwija · ↑↓ wynik · Tab pole/lista · Esc zamyka",
-    "keys-none": "Enter w polu szuka · Alt+R wpisuje ręcznie · Ctrl+F rodzaj · Esc zamyka",
-    "episodes-asking": "szukam odcinków…",
-    "episodes-none": "źródło nie podało odcinków",
     "by-link": "według adresu",
     "from-link": "Z adresu: {}, nr {}",
     "from-link-film": "Z adresu: {}, film nr {}",
@@ -1778,7 +1766,13 @@
     "unrecognized": "Adres nierozpoznany",
     "from-link-release": "Z adresu: {}, wydanie",
     "from-link-group": "Z adresu: {}, grupa wydań",
-    "from-link-page": "Z adresu: {}"
+    "from-link-page": "Z adresu: {}",
+    "seek": "Szukaj",
+    "results": "Wyniki",
+    "result": "Wynik {} · {}",
+    "asking_all": "pytam źródła…",
+    "asking_rest": "pytam pozostałe źródła",
+    "loading": "wczytuję opis"
   },
   "sheet": {
     "title": "Właściwości",

@@ -59,15 +59,20 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
     intaken(intake);
 }
 
-// The window of the coming in `intake` (or of the review of a library): Enter or Ctrl+F on an item
-// searches the sources for it, its title typed by hand there (`LibraryDesk::searched`). The intake is held while the window is open and, once it carries in, until
-// its steps go to the queue, the foot of the screen saying how it goes (`FileActions::shelving`),
-// or why they could not be worked out.
-void Screen::intaken(const std::shared_ptr<Intake>& intake) {
+// The window of the coming in `intake` (or of the review of a library), the one made: an item it
+// does not search for in its pane is searched for in a window of its own (`SearchAsked`,
+// `LibraryDesk::searched`), a title is asked by hand (`TitlingAsked`, `LibraryDesk::titling`), and
+// a series chosen for files without their episodes asks for them (`EpisodesAsked`,
+// `LibraryDesk::episodes`). The intake is held while the window is open and, once it carries in,
+// until its steps go to the queue, the foot of the screen saying how it goes
+// (`FileActions::shelving`), or why they could not be worked out.
+std::shared_ptr<IntakeForm> Screen::intaken(const std::shared_ptr<Intake>& intake) {
     auto form = std::make_shared<IntakeForm>(intake);
     const std::weak_ptr<Intake> held = intake;
 
     hooks_.add(form->on<SearchAsked>([this, held](SearchAsked& what) { library_->searched(held.lock(), what.item); }));
+    hooks_.add(form->on<TitlingAsked>([this, held](TitlingAsked& what) { library_->titling(held, what.item, what.typed); }));
+    hooks_.add(form->on<EpisodesAsked>([this, held](EpisodesAsked& what) { library_->episodes(held.lock(), what.item, std::move(what.known)); }));
     hooks_.add(intake->on<ShelveAsked>([this, held](ShelveAsked& what) {
         const std::shared_ptr<Operation> made = operations_->shelve(what.kind, what.files, what.shelving);
         const std::shared_ptr<Intake> one = held.lock();
@@ -90,6 +95,8 @@ void Screen::intaken(const std::shared_ptr<Intake>& intake) {
         (void)above->open(form);
         form->focused();
     }
+
+    return form;
 }
 
 // The coming in `intake` let go, once its steps are told, in a turn of its own: it is telling them.
@@ -105,9 +112,10 @@ tal::Task<void> Screen::intake_let_go(std::weak_ptr<Intake> intake) {
 }
 
 // The address `typed` given for the item at `where` in its card (`LinkGiven`): the review of the
-// library it is in opens (as Alt+U does), and once it has recognized its items the window that
-// searches the sources opens for that item with the address (`LibraryDesk::searched`); nothing
-// outside a library, and no window for an item the review does not hold.
+// library it is in opens (as Alt+U does), and once it has recognized its items the address is
+// searched for that item, in its pane (`IntakeForm::sought`) or, for an album, in the window that
+// searches for it (`LibraryDesk::searched`); nothing outside a library, and nothing for an item the
+// review does not hold.
 tal::Task<void> Screen::linked(tal::Path where, std::string typed) {
     std::optional<std::pair<tal::Path, Shelf>> found;
 
@@ -122,18 +130,21 @@ tal::Task<void> Screen::linked(tal::Path where, std::string typed) {
     auto intake = std::make_shared<Intake>(files_, found->first, found->second.library, options_->vetting(), options_->furnish(), options_->reports(),
                                            music ? std::vector<std::shared_ptr<Source>>{} : consulted(false), music ? consulted(true) : std::vector<std::shared_ptr<Source>>{});
     const std::weak_ptr<Intake> held = intake;
-    const auto searching = [this, held, where, typed] {
+    const std::weak_ptr<IntakeForm> window = intaken(intake);
+    const auto searching = [this, held, window, where, typed, music] {
         const std::shared_ptr<Intake> one = held.lock();
 
         if (one == nullptr || one->recognizing()) return false;
 
-        for (std::size_t at = 0; at < one->items().size(); ++at)
-            if (one->items()[at].entry.where.same(where)) library_->searched(one, at, typed);
+        for (std::size_t at = 0; at < one->items().size(); ++at) {
+            if (!one->items()[at].entry.where.same(where)) continue;
+
+            if (const std::shared_ptr<IntakeForm> form = window.lock(); form != nullptr && !music) form->sought(at, typed);
+            else library_->searched(one, at, typed);
+        }
 
         return true;
     };
-
-    intaken(intake);
 
     if (searching()) co_return;
 

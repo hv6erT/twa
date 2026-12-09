@@ -239,7 +239,7 @@ private:
 
     [[nodiscard]] tal::Task<void> arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
 
-    void intaken(const std::shared_ptr<Intake>& intake);
+    std::shared_ptr<IntakeForm> intaken(const std::shared_ptr<Intake>& intake);
 
     void intake_done(std::weak_ptr<Intake> intake);
 
