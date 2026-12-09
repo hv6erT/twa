@@ -105,6 +105,14 @@ Value candidate_saved(const Candidate& one) {
 
     if (!one.also_at.empty()) made.put("also_at", strings(one.also_at));
 
+    if (!one.numbers.empty()) {
+        std::vector<std::string> numbers;
+
+        for (const Identity& number : one.numbers) numbers.push_back(number.kind + ":" + number.id);
+
+        made.put("numbers", strings(numbers));
+    }
+
     return made;
 }
 
@@ -123,6 +131,10 @@ std::optional<Candidate> candidate_read(const Value& record) {
     made.others = strings_at(record, "others");
     made.thumbnail = text_at(record, "thumbnail");
     made.also_at = strings_at(record, "also_at");
+
+    for (const std::string& number : strings_at(record, "numbers"))
+        if (const std::size_t colon = number.find(':'); colon != std::string::npos && colon > 0 && colon + 1 < number.size())
+            made.numbers.push_back(Identity{number.substr(0, colon), number.substr(colon + 1)});
 
     if (const Value* episodes = record.find("episodes"); episodes != nullptr && episodes->kind() == Kind::integer && episodes->integer() > 0 && episodes->integer() < 100000)
         made.episodes = static_cast<int>(episodes->integer());
@@ -416,8 +428,9 @@ bool same_film(const Candidate& one, const Candidate& other) {
 }
 
 // `one` with what `other` (the same film, of a source asked later) adds: the titles and years it
-// lacks, its runtime, its picture and its count of episodes where it has none, and the sources
-// that know it besides its own (`also_at`); its source and number stay its own.
+// lacks, its runtime, its picture and its count of episodes where it has none, the sources that
+// know it besides its own (`also_at`) and the numbers it has elsewhere; its source and number stay
+// its own.
 Candidate merged(Candidate one, const Candidate& other) {
     std::vector<std::string> known = titles_of(one);
 
@@ -450,6 +463,9 @@ Candidate merged(Candidate one, const Candidate& other) {
 
     for (const std::string& source : theirs)
         if (source != one.source && std::find(one.also_at.begin(), one.also_at.end(), source) == one.also_at.end()) one.also_at.push_back(source);
+
+    for (const Identity& number : other.numbers)
+        if (std::find(one.numbers.begin(), one.numbers.end(), number) == one.numbers.end()) one.numbers.push_back(number);
 
     return one;
 }
@@ -525,6 +541,17 @@ tal::Task<Consulted> Inquiry::consulted(Clues clues, Form form, std::vector<Iden
     }
 
     co_return made;
+}
+
+// What the source at `source` finds by the number `number` of a work of the form `form`
+// (`Source::identified`): its answer kept when there is one and not `again`, else asked and kept.
+// Its trouble passes on (the source is silent then).
+tal::Task<std::vector<Candidate>> Inquiry::identified(std::size_t source, Form form, Identity number, bool again) {
+    co_await opened();
+
+    tal::Task<std::vector<Candidate>> asking = answer_of(source, asked_key(form, number), form, std::nullopt, number, again);
+
+    co_return co_await std::move(asking);
 }
 
 // What the source at `source` gives for the title and the year `clues` tell of, of the form
@@ -700,6 +727,10 @@ tal::Task<std::vector<AlbumRelease>> Inquiry::releases(AlbumAsked asked) {
     if (!asked.disc.empty()) key += "#disc:" + asked.disc;
 
     for (const std::string& id : asked.releases) key += "#" + id;
+
+    for (const std::string& id : asked.groups) key += "#group:" + id;
+
+    for (const std::string& address : asked.addresses) key += "#address:" + address;
     std::optional<tal::Trouble> failed;
 
     for (std::size_t at = 0; at < sources_.size(); ++at) {

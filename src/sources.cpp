@@ -55,6 +55,31 @@ constexpr std::array<std::string_view, 3> series_classes{"Q5398426", "Q1259759",
 // The minute as Wikidata's unit of a duration.
 constexpr std::string_view minute_unit = "http://www.wikidata.org/entity/Q7727";
 
+// The properties of Wikidata that hold the numbers of a work at other sites, by the kind of the
+// number (`Identity::kind`); those of TMDB differ for a film and a series (`wikidata_property`).
+constexpr std::array<std::pair<std::string_view, std::string_view>, 11> wikidata_properties{{{"imdb", "P345"},
+                                                                                             {"filmweb", "P5032"},
+                                                                                             {"letterboxd", "P6127"},
+                                                                                             {"rottentomatoes", "P1258"},
+                                                                                             {"metacritic", "P1712"},
+                                                                                             {"trakt", "P8013"},
+                                                                                             {"myanimelist", "P4086"},
+                                                                                             {"thetvdb", "P4835"},
+                                                                                             {"kinopoisk", "P2603"},
+                                                                                             {"allocine", "P1265"},
+                                                                                             {"douban", "P4529"}}};
+
+// The property of Wikidata that holds a number of the kind `kind` of a work of the form `form`;
+// nothing for a kind it does not hold.
+std::string_view wikidata_property(std::string_view kind, Form form) {
+    if (kind == "tmdb") return form == Form::series ? "P4983" : "P4947";
+
+    for (const auto& [one, property] : wikidata_properties)
+        if (one == kind) return property;
+
+    return {};
+}
+
 // The string at `name` in `one`, or empty.
 std::string text_at(const Value& one, std::string_view name) {
     const Value* found = one.kind() == Kind::object ? one.find(name) : nullptr;
@@ -139,6 +164,67 @@ private:
 // Whether `key` of TMDB is a key of the API v3 (32 hexadecimal digits) rather than a token v4.
 bool key_v3(std::string_view key) {
     return key.size() == 32 && std::all_of(key.begin(), key.end(), [](char one) { return std::isxdigit(static_cast<unsigned char>(one)) != 0; });
+}
+
+
+// The series of TVmaze `show` (a show of its answers), with its first date and the runtime of an
+// episode; none without a number.
+std::optional<Candidate> tvmaze_candidate(const Value& show) {
+    const std::optional<std::int64_t> number = number_at(show, "id");
+
+    if (!number) return std::nullopt;
+
+    Candidate made;
+
+    made.source = "tvmaze";
+    made.id = std::to_string(*number);
+    made.form = Form::series;
+    made.title = text_at(show, "name");
+    made.years = years_in({text_at(show, "premiered")});
+    made.runtime = runtime_of(number_at(show, "runtime"));
+
+    if (!made.runtime) made.runtime = runtime_of(number_at(show, "averageRuntime"));
+
+    if (const Value* image = show.find("image"); image != nullptr && image->kind() == Kind::object) made.thumbnail = text_at(*image, "medium");
+
+    return made;
+}
+
+// The anime of AniList `one` (a medium of its answers) when it is of the form `form` (a film for a
+// MOVIE, a series for the rest): its titles (English, native, romaji), the year it began, the
+// length of an episode or of the film and its cover; none without a number or a title.
+std::optional<Candidate> anilist_candidate(const Value& one, Form form) {
+    const std::optional<std::int64_t> number = number_at(one, "id");
+
+    if (!number || (text_at(one, "format") == "MOVIE" ? Form::film : Form::series) != form) return std::nullopt;
+
+    Candidate made;
+    const Value* titles = one.find("title");
+
+    made.source = "anilist";
+    made.id = std::to_string(*number);
+    made.form = form;
+
+    if (titles != nullptr) {
+        made.title = text_at(*titles, "english");
+        made.original = text_at(*titles, "native");
+
+        if (std::string romaji = text_at(*titles, "romaji"); !romaji.empty()) {
+            if (made.title.empty()) made.title = romaji;
+            else made.others.push_back(std::move(romaji));
+        }
+    }
+
+    if (const Value* start = one.find("startDate"); start != nullptr)
+        if (const std::optional<std::int64_t> year = number_at(*start, "year")) made.years.push_back(static_cast<int>(*year));
+
+    made.runtime = runtime_of(number_at(one, "duration"));
+
+    if (const Value* cover = one.find("coverImage"); cover != nullptr) made.thumbnail = text_at(*cover, "medium");
+
+    if (made.title.empty()) return std::nullopt;
+
+    return made;
 }
 
 }
@@ -265,6 +351,9 @@ tal::Task<Value> Source::answered(Web& web, Pacer& pace, tal::net::Request one) 
 // The film or the series the source knows by `known`, a number of its own or of another source:
 // none for a source that is not asked by numbers.
 tal::Task<std::vector<Candidate>> Source::identified(Form, Identity) { co_return std::vector<Candidate>{}; }
+
+// Whether the source finds a work by a number of the kind `kind` (`identified`): none by default.
+bool Source::knows(std::string_view) const { return false; }
 
 // The details of the film or the series the source knows by `known`: unsupported by a source that
 // gives no details.
@@ -412,6 +501,9 @@ tal::Task<std::vector<Candidate>> TmdbSource::identified(Form form, Identity kno
 
     co_return made;
 }
+
+// TMDB finds a work by its own number and by one of IMDb.
+bool TmdbSource::knows(std::string_view kind) const { return kind == "tmdb" || kind == "imdb"; }
 
 // A film or a series of the form `form` as a search of TMDB (or its details) gives it: its number,
 // its titles, the year of its release and its poster; no number for what is not one.
@@ -658,36 +750,58 @@ tal::Task<std::vector<Candidate>> WikidataSource::sought(Query asked) {
     co_return co_await std::move(reading);
 }
 
-// The film or the series Wikidata knows by `known`: the item that holds the number of IMDb (P345)
-// or of TMDB (P4947 for a film, P4983 for a series), found by its statement; nothing for another
-// kind of number.
+// The film or the series Wikidata knows by `known`: the item of its own number ("Q…"), the item of
+// an article of Wikipedia ("pl:Title", by the link of the article), or the item that holds a number
+// of another site (`wikidata_property`: IMDb, TMDB, Filmweb, Letterboxd…), found by its statement;
+// nothing for another kind of number.
 tal::Task<std::vector<Candidate>> WikidataSource::identified(Form form, Identity known) {
-    std::string property;
-
-    if (known.kind == "imdb") property = "P345";
-    else if (known.kind == "tmdb") property = form == Form::series ? "P4983" : "P4947";
-
-    if (property.empty() || known.id.empty()) co_return std::vector<Candidate>{};
-
-    const Value found = co_await answered(*web_, pace_,
-                                          request_to("https://www.wikidata.org/w/api.php?action=query&format=json&list=search&srlimit=3&srsearch=" +
-                                                     query_encoded("haswbstatement:" + property + "=" + known.id)));
-    const Value* query = found.find("query");
-    const Value* search = query != nullptr ? array_at(*query, "search") : nullptr;
     std::vector<std::string> ids;
 
-    if (search != nullptr)
-        for (std::size_t at = 0; at < search->size(); ++at)
-            if (std::string id = text_at(search->at(at), "title"); !id.empty()) ids.push_back(std::move(id));
+    if (known.id.empty()) co_return std::vector<Candidate>{};
+
+    if (known.kind == "wikidata") {
+        ids.push_back(known.id);
+    } else if (known.kind == "wikipedia") {
+        const std::size_t colon = known.id.find(':');
+
+        if (colon == std::string::npos) co_return std::vector<Candidate>{};
+
+        const Value found = co_await answered(*web_, pace_,
+                                              request_to("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=info&sites=" +
+                                                         query_encoded(known.id.substr(0, colon) + "wiki") + "&titles=" + query_encoded(known.id.substr(colon + 1))));
+        const Value* entities = found.find("entities");
+
+        if (entities != nullptr && entities->kind() == Kind::object)
+            for (const std::string& id : entities->names())
+                if (!id.empty() && id.front() == 'Q') ids.push_back(id);
+    } else {
+        const std::string_view property = wikidata_property(known.kind, form);
+
+        if (property.empty()) co_return std::vector<Candidate>{};
+
+        const Value found = co_await answered(*web_, pace_,
+                                              request_to("https://www.wikidata.org/w/api.php?action=query&format=json&list=search&srlimit=3&srsearch=" +
+                                                         query_encoded("haswbstatement:" + std::string{property} + "=" + known.id)));
+        const Value* query = found.find("query");
+        const Value* search = query != nullptr ? array_at(*query, "search") : nullptr;
+
+        if (search != nullptr)
+            for (std::size_t at = 0; at < search->size(); ++at)
+                if (std::string id = text_at(search->at(at), "title"); !id.empty()) ids.push_back(std::move(id));
+    }
 
     tal::Task<std::vector<Candidate>> reading = entities(std::move(ids), form);
 
     co_return co_await std::move(reading);
 }
 
+// Wikidata finds a work by its own number, by an article of Wikipedia and by the numbers of the
+// sites it keeps (`wikidata_property`).
+bool WikidataSource::knows(std::string_view kind) const { return kind == "wikidata" || kind == "wikipedia" || !wikidata_property(kind, Form::film).empty(); }
+
 // The items `ids` of Wikidata that are films or series of the form `form`, in the order of `ids`:
 // each with its labels in Polish and English, its title, its other names, every date of its
-// publication and its duration in minutes.
+// publication, its duration in minutes and its numbers at IMDb and TMDB.
 tal::Task<std::vector<Candidate>> WikidataSource::entities(std::vector<std::string> ids, Form form) {
     std::string listed;
 
@@ -777,6 +891,11 @@ tal::Task<std::vector<Candidate>> WikidataSource::entities(std::vector<std::stri
                 if (std::sscanf(amount.c_str(), "%lf", &minutes) == 1) candidate.runtime = runtime_of(static_cast<std::int64_t>(std::llround(minutes)));
             }
 
+        for (const auto& [kind, property] : {std::pair{std::string_view{"imdb"}, std::string_view{"P345"}}, std::pair{std::string_view{"tmdb"}, wikidata_property("tmdb", form)}})
+            if (const Value* claims = claims_of(entity, property); claims != nullptr && claims->size() > 0)
+                if (const Value* value = value_of(claims->at(0)); value != nullptr && value->kind() == Kind::string && !value->string().empty())
+                    candidate.numbers.push_back(Identity{std::string{kind}, value->string()});
+
         if (!candidate.title.empty()) made.push_back(std::move(candidate));
     }
 
@@ -798,28 +917,42 @@ tal::Task<std::vector<Candidate>> TvmazeSource::sought(Query asked) {
 
     for (std::size_t at = 0; at < found.size() && made.size() < kept_found; ++at) {
         const Value* show = found.at(at).kind() == Kind::object ? found.at(at).find("show") : nullptr;
-        const std::optional<std::int64_t> number = show != nullptr ? number_at(*show, "id") : std::nullopt;
 
-        if (!number) continue;
+        if (show == nullptr) continue;
 
-        Candidate candidate;
-
-        candidate.source = "tvmaze";
-        candidate.id = std::to_string(*number);
-        candidate.form = Form::series;
-        candidate.title = text_at(*show, "name");
-        candidate.years = years_in({text_at(*show, "premiered")});
-        candidate.runtime = runtime_of(number_at(*show, "runtime"));
-
-        if (!candidate.runtime) candidate.runtime = runtime_of(number_at(*show, "averageRuntime"));
-
-        if (const Value* image = show->find("image"); image != nullptr && image->kind() == Kind::object) candidate.thumbnail = text_at(*image, "medium");
-
-        made.push_back(std::move(candidate));
+        if (std::optional<Candidate> candidate = tvmaze_candidate(*show)) made.push_back(std::move(*candidate));
     }
 
     co_return made;
 }
+
+// The series TVmaze knows by `known`: its own number, or one of IMDb or of TheTVDB looked up; none
+// for a film, for another kind of number or for one TVmaze does not know.
+tal::Task<std::vector<Candidate>> TvmazeSource::identified(Form form, Identity known) {
+    std::vector<Candidate> made;
+    std::string target;
+
+    if (form != Form::series || known.id.empty()) co_return made;
+
+    if (known.kind == "tvmaze") target = "/shows/" + query_encoded(known.id);
+    else if (known.kind == "imdb" || known.kind == "thetvdb") target = "/lookup/shows?" + known.kind + "=" + query_encoded(known.id);
+    else co_return made;
+
+    Value show;
+
+    try {
+        show = co_await answered(*web_, pace_, request_to("https://api.tvmaze.com" + target));
+    } catch (const tal::Trouble& why) {
+        if (why.kind() != tal::Kind::broken || why.code() != 404) throw;
+    }
+
+    if (std::optional<Candidate> candidate = show.kind() == Kind::object ? tvmaze_candidate(show) : std::nullopt) made.push_back(std::move(*candidate));
+
+    co_return made;
+}
+
+// TVmaze finds a series by its own number and by one of IMDb or of TheTVDB.
+bool TvmazeSource::knows(std::string_view kind) const { return kind == "tvmaze" || kind == "imdb" || kind == "thetvdb"; }
 
 // The episodes of the series TVmaze knows by `known`: its own number, or one of IMDb looked up;
 // the specials as season 0 numbered in their order; with their lengths where it has them.
@@ -884,42 +1017,54 @@ tal::Task<std::vector<Candidate>> AnilistSource::sought(Query asked) {
 
     if (media == nullptr) co_return made;
 
-    for (std::size_t at = 0; at < media->size(); ++at) {
-        const Value& one = media->at(at);
-        const std::optional<std::int64_t> number = number_at(one, "id");
-        const Form form = text_at(one, "format") == "MOVIE" ? Form::film : Form::series;
-
-        if (!number || form != asked.form) continue;
-
-        Candidate candidate;
-        const Value* titles = one.find("title");
-
-        candidate.source = "anilist";
-        candidate.id = std::to_string(*number);
-        candidate.form = form;
-
-        if (titles != nullptr) {
-            candidate.title = text_at(*titles, "english");
-            candidate.original = text_at(*titles, "native");
-
-            if (std::string romaji = text_at(*titles, "romaji"); !romaji.empty()) {
-                if (candidate.title.empty()) candidate.title = romaji;
-                else candidate.others.push_back(std::move(romaji));
-            }
-        }
-
-        if (const Value* start = one.find("startDate"); start != nullptr)
-            if (const std::optional<std::int64_t> year = number_at(*start, "year")) candidate.years.push_back(static_cast<int>(*year));
-
-        candidate.runtime = runtime_of(number_at(one, "duration"));
-
-        if (const Value* cover = one.find("coverImage"); cover != nullptr) candidate.thumbnail = text_at(*cover, "medium");
-
-        if (!candidate.title.empty()) made.push_back(std::move(candidate));
-    }
+    for (std::size_t at = 0; at < media->size(); ++at)
+        if (std::optional<Candidate> candidate = anilist_candidate(media->at(at), asked.form)) made.push_back(std::move(*candidate));
 
     co_return made;
 }
+
+// The anime AniList knows by `known`: its own number, or one of MyAnimeList; none of another form,
+// for another kind of number or for one AniList does not know.
+tal::Task<std::vector<Candidate>> AnilistSource::identified(Form form, Identity known) {
+    std::vector<Candidate> made;
+    const std::optional<std::int64_t> number = known.id.empty() || !std::all_of(known.id.begin(), known.id.end(), [](char one) { return one >= '0' && one <= '9'; }) || known.id.size() > 9
+                                                   ? std::nullopt
+                                                   : std::optional<std::int64_t>{std::stoll(known.id)};
+
+    if (!number || (known.kind != "anilist" && known.kind != "myanimelist")) co_return made;
+
+    const std::string field = known.kind == "anilist" ? "id" : "idMal";
+    Value variables = Value::object();
+    Value body = Value::object();
+
+    variables.put("id", *number);
+    body.put("query", "query($id:Int){Media(" + field + ":$id,type:ANIME){id format title{romaji english native} startDate{year} duration coverImage{medium}}}");
+    body.put("variables", std::move(variables));
+
+    tal::net::Request request = request_to("https://graphql.anilist.co", "POST");
+
+    request.headers.push_back(tal::net::Header{"Content-Type", "application/json"});
+    request.body = tal::bytes(tal::json::written(body));
+
+    Value found;
+
+    try {
+        found = co_await answered(*web_, pace_, std::move(request));
+    } catch (const tal::Trouble& why) {
+        if (why.kind() != tal::Kind::broken || why.code() != 404) throw;
+    }
+
+    const Value* data = found.find("data");
+    const Value* one = data != nullptr ? data->find("Media") : nullptr;
+
+    if (one != nullptr && one->kind() == Kind::object)
+        if (std::optional<Candidate> candidate = anilist_candidate(*one, form)) made.push_back(std::move(*candidate));
+
+    co_return made;
+}
+
+// AniList finds an anime by its own number and by one of MyAnimeList.
+bool AnilistSource::knows(std::string_view kind) const { return kind == "anilist" || kind == "myanimelist"; }
 
 // MusicBrainz through `web`: one request a second, as it asks of every program, one at a time.
 MusicBrainzSource::MusicBrainzSource(tal::Port<Web> web) : web_(std::move(web)), pace_(1, 1, std::chrono::milliseconds{1000}) {}
@@ -973,7 +1118,10 @@ std::string MusicBrainzSource::searched(const AlbumAsked& asked) {
 
 // The releases MusicBrainz has for the album `asked`, each looked up for its tracks
 // (`released`): first those it is named by (the numbers in its tags, what AcoustID heard), then
-// those of its table of contents (`disc`, none where MusicBrainz does not know it), then the first
+// those of its table of contents (`disc`, none where MusicBrainz does not know it), then those of
+// the addresses of pages of the album at other sites (`addresses`: Discogs, Bandcamp…, as
+// MusicBrainz links them to a release or a group) and of the groups of releases (`groups`, a few
+// of each), then the first
 // few its search finds (`searched`) — of releases by their title in the order of the score, of
 // recordings by their titles the releases most of them are on. Each once; one that cannot be
 // looked up is passed, unless MusicBrainz refuses; a search that fails with releases named
@@ -995,6 +1143,37 @@ tal::Task<std::vector<AlbumRelease>> MusicBrainzSource::releases(AlbumAsked aske
         } catch (const tal::Trouble& why) {
             if (why.kind() != tal::Kind::broken || why.code() != 404) throw;
         }
+    }
+
+    std::vector<std::string> groups = asked.groups;
+
+    for (std::size_t at = 0; at < asked.addresses.size() && at < named_found; ++at) {
+        Value found;
+
+        try {
+            found = co_await answered(*web_, pace_, request_to("https://musicbrainz.org/ws/2/url?fmt=json&inc=release-rels+release-group-rels&resource=" + query_encoded(asked.addresses[at])));
+        } catch (const tal::Trouble& why) {
+            if (why.kind() != tal::Kind::broken || why.code() != 404) throw;
+        }
+
+        const Value* relations = array_at(found, "relations");
+
+        for (std::size_t one = 0; relations != nullptr && one < relations->size(); ++one) {
+            const Value& relation = relations->at(one);
+
+            if (const Value* release = relation.find("release"); release != nullptr && release->kind() == Kind::object) add(text_at(*release, "id"));
+
+            if (const Value* group = relation.find("release-group"); group != nullptr && group->kind() == Kind::object)
+                if (std::string id = text_at(*group, "id"); !id.empty() && std::find(groups.begin(), groups.end(), id) == groups.end()) groups.push_back(std::move(id));
+        }
+    }
+
+    for (std::size_t at = 0; at < groups.size() && at < named_found; ++at) {
+        const Value found = co_await answered(*web_, pace_,
+                                              request_to("https://musicbrainz.org/ws/2/release?fmt=json&limit=" + std::to_string(named_found) + "&release-group=" + query_encoded(groups[at])));
+        const Value* list = array_at(found, "releases");
+
+        for (std::size_t one = 0; list != nullptr && one < list->size() && ids.size() < named_found; ++one) add(text_at(list->at(one), "id"));
     }
 
     const std::string query = searched(asked);

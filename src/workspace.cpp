@@ -733,16 +733,17 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 // Listens to `pane`: what is dropped on it, its strip picking, closing, asking for, lifting and
 // landing cards and asking for the menu of one (told on as `CardMenuAsked`), entries carried from
 // it landing, files asked to be opened, filters given, options asked to be changed, operations of
-// the queue asked about, changes of properties asked to be saved and saved, their files asked to be
-// checked, their checks looked up, their releases and their reports asked for, the card or the
-// trash of a side of a comparison asked for, their values asked for, places of a tree opened and
-// pinned, licences and places of the network and the window "Go to" asked for, and "Open a card"
-// (told on as `FileOpenAsked`, `Filtered`, `OptionAsked`, `TaskAsked`, `SaveAsked`, `SaveEnded`,
-// `CheckAsked`, `ChecksAsked`, `ReleasesAsked`, `ReportAsked`, `SideShowAsked`, `SideTrashAsked`,
-// `ValuesAsked`, `TreeOpened`, `TreePinned`, `AboutAsked`, `PlaceAsked`, `GoAsked`, `CardAsked`
-// and `OpenAsked` of the workspace), and logins and places forgotten asked for and what goes to the
-// journal (`FinishAsked`, `LoginAsked`, `PlaceForgetAsked`, `Journaled`, `RevertAsked`,
-// `ReturnAsked`), and a card that follows asking for one of another kind (`RefitAsked`).
+// the queue asked about, changes of properties asked to be saved and saved, a link given for an
+// item, their files asked to be checked, their checks looked up, their releases and their reports
+// asked for, the card or the trash of a side of a comparison asked for, their values asked for,
+// places of a tree opened and pinned, licences and places of the network and the window "Go to"
+// asked for, and "Open a card" (told on as `FileOpenAsked`, `Filtered`, `OptionAsked`, `TaskAsked`,
+// `SaveAsked`, `LinkGiven`, `SaveEnded`, `CheckAsked`, `ChecksAsked`, `ReleasesAsked`,
+// `ReportAsked`, `SideShowAsked`, `SideTrashAsked`, `ValuesAsked`, `TreeOpened`, `TreePinned`,
+// `AboutAsked`, `PlaceAsked`, `GoAsked`, `CardAsked` and `OpenAsked` of the workspace), and logins
+// and places forgotten asked for and what goes to the journal (`FinishAsked`, `LoginAsked`,
+// `PlaceForgetAsked`, `Journaled`, `RevertAsked`, `ReturnAsked`), and a card that follows asking
+// for one of another kind (`RefitAsked`).
 void Workspace::heard(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -785,6 +786,11 @@ void Workspace::heard(Pane& pane) {
     }));
     hooks.add(pane.on<SaveAsked>([this](SaveAsked& what) {
         SaveAsked told_on{what.card, what.changes};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<LinkGiven>([this](LinkGiven& what) {
+        LinkGiven told_on{what.card, what.where, what.typed};
 
         notified(told_on);
     }));

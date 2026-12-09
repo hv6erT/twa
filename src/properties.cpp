@@ -23,6 +23,7 @@
 #include "incoming.hpp"
 #include "itemforms.hpp"
 #include "languagenames.hpp"
+#include "links.hpp"
 #include "music.hpp"
 #include "options.hpp"
 #include "photos.hpp"
@@ -362,14 +363,33 @@ RowState PropertiesCard::state_of(const SheetRow& row) const {
 
 // Gives the row `row` the value `raw` for every entry shown (a row of the item, for the item), a
 // change that waits (`pended`), or why it cannot be: the row is locked, or the value is refused
-// (`refusal`). A moment is written as the language writes it. The value they all hold already is
-// no change: what waited for the row goes.
+// (`refusal`). The address pasted in the row of the link of an item asks for the item to be
+// searched by it (`LinkGiven`), or is refused as one twa does not know. A moment is written as the
+// language writes it. The value they all hold already is no change: what waited for the row goes.
 std::optional<std::string> PropertiesCard::give(const SheetRow& row, std::string raw) {
     if (row.key == "sums.compare") {
         compared_ = std::move(raw);
         sheeted();
 
         if (!compared_.empty() && (checked_.empty() || !checked_.front())) check();
+
+        return std::nullopt;
+    }
+
+    if (row.key == "identity.link") {
+        const std::string typed{tal::text::trimmed(raw)};
+        const std::optional<Link> link = link_of(typed);
+        const bool music = item_ && item_->kind == NfoKind::album;
+
+        if (typed.empty()) return std::nullopt;
+
+        if (!item_) return said::sheet::locked::off();
+
+        if (music ? !link && !address_like(typed) : !link || link->music) return said::search::unrecognized();
+
+        LinkGiven given{*this, item_->where, typed};
+
+        told(given);
 
         return std::nullopt;
     }

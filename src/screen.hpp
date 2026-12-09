@@ -247,6 +247,8 @@ private:
 
     void reviewing();
 
+    [[nodiscard]] tal::Task<void> linked(tal::Path where, std::string typed);
+
     void recording(const std::string& id);
 
     void valued(const ValuesAsked& what);
@@ -392,6 +394,7 @@ private:
     bool texts_watched_ = false;
     std::size_t starting_ = 1;
     tal::Hooks hooks_;
+    tal::Hook linking_;
 };
 
 }

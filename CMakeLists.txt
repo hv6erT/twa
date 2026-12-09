@@ -115,6 +115,7 @@ add_library(twa-core STATIC
   src/gallery.cpp
   src/imdb.cpp
   src/imdbsource.cpp
+  src/links.cpp
   src/info.cpp
   src/languagenames.cpp
   src/edits.cpp

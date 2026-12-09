@@ -38,6 +38,8 @@ public:
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> identified(Form form, Identity known) override;
 
+    [[nodiscard]] bool knows(std::string_view kind) const override { return kind == "imdb"; }
+
     [[nodiscard]] tal::Task<std::vector<Telecast>> telecasts(Identity known) override;
 
     [[nodiscard]] tal::Task<std::optional<ImdbTitle>> titled(std::string id);

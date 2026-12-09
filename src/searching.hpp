@@ -7,6 +7,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "tal/action.hpp"
@@ -22,6 +23,7 @@
 #include "albums.hpp"
 #include "inquiry.hpp"
 #include "library.hpp"
+#include "links.hpp"
 #include "shelving.hpp"
 
 namespace twa {
@@ -78,6 +80,8 @@ public:
 
     void search();
 
+    void search_for(std::string typed);
+
     void choose(bool next);
 
     void refused(std::string why);
@@ -109,12 +113,14 @@ private:
     std::string name_;
     AlbumClues clues_;
     std::shared_ptr<Inquiry> inquiry_;
+    std::string linked_;
     std::vector<AlbumRelease> found_;
     AlbumJudged judged_;
     std::vector<std::size_t> order_;
     bool searching_ = false;
     bool wanted_ = false;
     bool typed_ = false;
+    bool filling_ = false;
     std::size_t searches_made_ = 0;
     std::shared_ptr<Rows> rows_;
     tal::Field* artist_ = nullptr;
@@ -205,6 +211,10 @@ public:
 
     void search();
 
+    void search_for(std::string typed);
+
+    [[nodiscard]] const std::optional<Link>& link() const { return link_; }
+
     void choose(bool next);
 
     void open(std::size_t row, bool on);
@@ -235,7 +245,15 @@ private:
 
     [[nodiscard]] tal::Task<Consulted> asked(Clues clues, Seeking how);
 
+    [[nodiscard]] tal::Task<Consulted> linked_asked(Link link, Seeking how);
+
+    [[nodiscard]] tal::Task<std::vector<Candidate>> number_asked(std::size_t at, twa::Form form, Identity number, Consulted& made);
+
+    [[nodiscard]] std::pair<std::optional<int>, std::optional<int>> episode_wanted() const;
+
     void shown();
+
+    void clued();
 
     void sourced();
 
@@ -271,6 +289,12 @@ private:
     bool searching_ = false;
     bool wanted_ = false;
     bool typed_ = false;
+    bool filling_ = false;
+    bool unrecognized_ = false;
+    std::optional<Link> link_;
+    bool link_named_ = false;
+    std::vector<std::string> unknown_to_;
+    std::string file_said_;
     bool empty_shown_ = false;
     std::size_t searches_made_ = 0;
     std::vector<Heard> heard_from_;

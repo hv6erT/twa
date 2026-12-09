@@ -1758,7 +1758,24 @@
     "keys-series": "Enter wybiera · → rozwija · ← zwija · ↑↓ wynik · Tab pole/lista · Esc zamyka",
     "keys-none": "Enter w polu szuka · Alt+R wpisuje ręcznie · Ctrl+F rodzaj · Esc zamyka",
     "episodes-asking": "szukam odcinków…",
-    "episodes-none": "źródło nie podało odcinków"
+    "episodes-none": "źródło nie podało odcinków",
+    "by-link": "według adresu",
+    "from-link": "Z adresu: {}, nr {}",
+    "from-link-film": "Z adresu: {}, film nr {}",
+    "from-link-series": "Z adresu: {}, serial nr {}",
+    "from-link-named": "Z adresu: {}, „{}”",
+    "from-link-title": "Z adresu: {}, tytuł „{}”",
+    "from-link-title-year": "Z adresu: {}, tytuł „{}”, rok {}",
+    "link-evidence": "adres: {} {}",
+    "link-unknown": {
+      "one": "{} nie zna tego numeru",
+      "few": "{} nie znają tego numeru",
+      "many": "{} nie znają tego numeru"
+    },
+    "unrecognized": "Adres nierozpoznany",
+    "from-link-release": "Z adresu: {}, wydanie",
+    "from-link-group": "Z adresu: {}, grupa wydań",
+    "from-link-page": "Z adresu: {}"
   },
   "sheet": {
     "title": "Właściwości",
@@ -2199,7 +2216,9 @@
       "compared": "⇄ Porównanie",
       "both-key": "Ctrl+D"
     },
-    "save": "Zapisz"
+    "save": "Zapisz",
+    "link": "Link",
+    "link-hint": "wklej adres"
   },
   "report": {
     "title": "MediaInfo",

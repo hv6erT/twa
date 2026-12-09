@@ -102,6 +102,23 @@ std::string letters_of(const Candidate& one) {
     return made;
 }
 
+// The numbers of `one` at the sources: its own, then those its source knows elsewhere.
+std::vector<Identity> numbers_of(const Candidate& one) {
+    std::vector<Identity> made{Identity{one.source, one.id}};
+
+    for (const Identity& number : one.numbers)
+        if (std::find(made.begin(), made.end(), number) == made.end()) made.push_back(number);
+
+    return made;
+}
+
+// Whether `id` is written as a number ("4780", "tt0074554", "Q123"), not as a name.
+bool numeral(std::string_view id) {
+    const std::size_t from = id.starts_with("tt") ? 2 : id.starts_with("Q") ? 1 : 0;
+
+    return id.size() > from && std::all_of(id.begin() + static_cast<std::ptrdiff_t>(from), id.end(), [](char one) { return one >= '0' && one <= '9'; });
+}
+
 }
 
 // `said` with its candidate `candidate` chosen by hand: certain, with its own share.
@@ -230,7 +247,8 @@ SearchForm::SearchForm(std::string name, Recognized known, Server server, std::s
 
     for (const std::string& one : from) file_said += (file_said.empty() ? "" : " · ") + one;
 
-    clues_ = &body().children().add<tal::Label>(file_said.empty() ? std::string{} : said::search::from_file(file_said));
+    file_said_ = file_said.empty() ? std::string{} : said::search::from_file(file_said);
+    clues_ = &body().children().add<tal::Label>(file_said_);
     clues_->add_class("hint");
     clues_->elide = tal::Elide::end;
     sources_ = &body().children().add<tal::Label>();
@@ -327,7 +345,7 @@ SearchForm::SearchForm(std::string name, Recognized known, Server server, std::s
 
     for (tal::Field* one : {title_, year_}) {
         heard_.add(one->on<tal::Changed>([this, one](tal::Changed& what) {
-            if (what.of(one->text)) typed();
+            if (what.of(one->text) && !filling_) typed();
         }));
         heard_.add(one->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
             if (what.key != tal::Key{tal::Code::enter}) return;
@@ -400,12 +418,22 @@ void SearchForm::seek(Seeking how) {
     search();
 }
 
-// What is typed, as the clues of a search: the title and the year typed, the rest of the file.
+// What is typed, as the clues of a search: the title and the year typed, the rest of the file. With
+// a link typed in place of the title, the file's own title (the work is asked by its number), or
+// the title the address spells when it is searched by its name (`link_named_`).
 Clues SearchForm::clues_now() const {
     Clues made = known_.clues();
+    const std::optional<int> year = year_typed(*year_->text);
 
-    made.title = *title_->text;
-    made.year = year_typed(*year_->text);
+    if (!link_) {
+        made.title = *title_->text;
+        made.year = year;
+    } else if (link_named_) {
+        made.title = link_->title;
+        made.year = year ? year : link_->year;
+    } else if (year) {
+        made.year = year;
+    }
 
     return made;
 }
@@ -415,9 +443,10 @@ Clues SearchForm::clues_now() const {
 // episode `episode` when one is chosen, its name laid out for the server.
 Recognized SearchForm::chosen(std::size_t candidate, const Telecast* episode) const {
     Recognized base = known_;
+    const Clues typed = clues_now();
 
-    base.name.title = *title_->text;
-    base.name.year = year_typed(*year_->text);
+    base.name.title = typed.title;
+    base.name.year = typed.year;
     base.described_year.reset();
 
     if (episode != nullptr) {
@@ -459,11 +488,33 @@ tal::Task<void> SearchForm::paused() {
 }
 
 // Asks the sources at once (`sought`), unless a search is under way: that one is asked once more
-// after it ends. Nothing without a title.
+// after it ends. Nothing without a title; an address twa does not know (`address_like`, or one of
+// music) is said to be such, and nothing is asked.
 void SearchForm::search() {
     pauses_.cancel();
 
     if (title_->text->empty()) return;
+
+    const std::optional<Link> parsed = link_of(*title_->text);
+
+    unrecognized_ = parsed ? parsed->music : address_like(*title_->text);
+
+    if (unrecognized_) {
+        searches_.cancel();
+        searching_ = false;
+        wanted_ = false;
+        link_.reset();
+        link_named_ = false;
+        found_ = Consulted{};
+        details_.clear();
+        telecasts_.clear();
+        opened_.clear();
+        seasons_.clear();
+        heard_from_.assign(heard_from_.size(), Heard::waiting);
+        shown();
+
+        return;
+    }
 
     if (searching_) {
         wanted_ = true;
@@ -477,20 +528,59 @@ void SearchForm::search() {
     searches_.run(sought());
 }
 
+// The title typed set to `typed` and searched at once (`search`).
+void SearchForm::search_for(std::string typed) {
+    filling_ = true;
+    title_->text = std::move(typed);
+    filling_ = false;
+    search();
+}
+
 // Asks the sources what is typed (`asked`), again while more was typed meanwhile; then keeps the
-// answers in the library and shows the results, the focus going to them after the first search
-// when nothing was typed before it.
+// answers in the library and shows the results, the focus going to them after the first search when
+// nothing was typed before it, and after a work found by a link (its episode opened, when the
+// address names one). A link typed asks for its work by its number (`linked_asked`), the kind
+// sought following what the address tells; when no source knows the number, or the address gives no
+// number, the title and the year it spells are searched (the year set in its field when none is
+// typed).
 tal::Task<void> SearchForm::sought() {
     const std::shared_ptr<Inquiry> asking = inquiry_;
     Consulted made;
 
     do {
         wanted_ = false;
+        link_ = link_of(*title_->text);
+        link_named_ = false;
+        unknown_to_.clear();
+
+        if (link_ && link_->form) seeking_ = *link_->form == twa::Form::film ? Seeking::films : Seeking::series;
+
+        clued();
 
         try {
-            tal::Task<Consulted> asking_now = asked(clues_now(), seeking_);
+            if (link_ && !link_->number.kind.empty()) {
+                tal::Task<Consulted> asking_link = linked_asked(*link_, seeking_);
 
-            made = co_await std::move(asking_now);
+                made = co_await std::move(asking_link);
+            }
+
+            if (link_ && made.candidates.empty() && !link_->title.empty()) {
+                link_named_ = true;
+
+                if (link_->year && year_->text->empty()) {
+                    filling_ = true;
+                    year_->text = std::to_string(*link_->year);
+                    filling_ = false;
+                }
+
+                clued();
+            }
+
+            if (!link_ || link_named_) {
+                tal::Task<Consulted> asking_now = asked(clues_now(), seeking_);
+
+                made = co_await std::move(asking_now);
+            }
         } catch (const tal::Trouble&) {
             made = Consulted{};
         }
@@ -517,6 +607,13 @@ tal::Task<void> SearchForm::sought() {
     results_->current = 0;
 
     if (!typed_ && searches_made_ == 1) results_->focus();
+
+    if (link_ && !link_named_) {
+        results_->focus();
+        standing_ = standing(*this, *results_);
+    }
+
+    if (link_ && !link_named_ && link_->episode && found_.candidates[order_.front()].form == twa::Form::series) open(0, true);
 }
 
 // What the sources say of `clues` for the kind `how`: each source asked in turn
@@ -578,6 +675,121 @@ tal::Task<Consulted> SearchForm::asked(Clues clues, Seeking how) {
     co_return made;
 }
 
+// What the sources say of the work `link` names by its number, for the kind `how` (or the form the
+// address tells): the sources that know numbers of its kind (`Source::knows`) asked in turn
+// (`Inquiry::identified`) until one finds it, the line of the sources shown anew as they answer.
+// What a source of less precedence found by the number of another site (Wikidata by that of
+// Filmweb) is asked again of the sources before it by the numbers it gives (TMDB by its own first,
+// then by that of IMDb), the two joined. The work found is certain, weighed against what the file
+// says; nothing found, the sources asked are those that do not know the number (`unknown_to_`).
+tal::Task<Consulted> SearchForm::linked_asked(Link link, Seeking how) {
+    const std::shared_ptr<Inquiry> asking = inquiry_;
+    const std::vector<std::shared_ptr<Source>>& all = asking->sources();
+    std::vector<twa::Form> forms;
+    std::optional<std::size_t> first;
+    Candidate found;
+    Consulted made;
+
+    if (link.form) forms.push_back(*link.form);
+    else if (how != Seeking::series) forms.push_back(twa::Form::film);
+
+    if (!link.form && how != Seeking::films) forms.push_back(twa::Form::series);
+
+    heard_from_.assign(all.size(), Heard::waiting);
+    counted_.assign(all.size(), 0);
+
+    for (const twa::Form form : forms) {
+        for (std::size_t at = 0; at < all.size() && !first; ++at) {
+            if (!all[at]->knows(link.number.kind)) continue;
+
+            tal::Task<std::vector<Candidate>> hearing = number_asked(at, form, link.number, made);
+            const std::vector<Candidate> got = co_await std::move(hearing);
+
+            if (got.empty()) continue;
+
+            found = got.front();
+            first = at;
+        }
+
+        if (first) break;
+    }
+
+    if (!first) {
+        for (std::size_t at = 0; at < all.size(); ++at)
+            if (heard_from_[at] == Heard::answered) unknown_to_.push_back(source_named(all[at]->id()));
+
+        co_return made;
+    }
+
+    bool joined = false;
+
+    for (std::size_t at = 0; at < *first && !joined; ++at) {
+        std::vector<Identity> elsewhere = found.numbers;
+
+        std::stable_partition(elsewhere.begin(), elsewhere.end(), [&all, at](const Identity& number) { return number.kind == all[at]->id(); });
+
+        for (const Identity& number : elsewhere) {
+            if (!all[at]->knows(number.kind)) continue;
+
+            tal::Task<std::vector<Candidate>> hearing = number_asked(at, found.form, number, made);
+            const std::vector<Candidate> got = co_await std::move(hearing);
+
+            if (got.empty()) continue;
+
+            found = merged(got.front(), found);
+            joined = true;
+
+            break;
+        }
+    }
+
+    const tal::Port<tal::Clock> clock{};
+
+    made.candidates = {found};
+    made.judged = Judged{0, 1.0, {1.0}, {weighed(known_.clues(), found, this_year(clock))}, Verdict::certain};
+    made.identified = true;
+
+    co_return made;
+}
+
+// What the source at `at` finds by `number` for the form `form` (`Inquiry::identified`), the line
+// of the sources shown as it is asked and as it answers, and `made` told whether it answered.
+tal::Task<std::vector<Candidate>> SearchForm::number_asked(std::size_t at, twa::Form form, Identity number, Consulted& made) {
+    const std::shared_ptr<Inquiry> asking = inquiry_;
+    const std::string id{asking->sources()[at]->id()};
+    const Heard before = heard_from_[at];
+    std::vector<Candidate> got;
+
+    heard_from_[at] = Heard::asking;
+    sourced();
+
+    try {
+        tal::Task<std::vector<Candidate>> hearing = asking->identified(at, form, std::move(number), false);
+
+        got = co_await std::move(hearing);
+        heard_from_[at] = Heard::answered;
+        counted_[at] += got.size();
+
+        if (std::find(made.answered.begin(), made.answered.end(), id) == made.answered.end()) made.answered.push_back(id);
+    } catch (const tal::Trouble&) {
+        heard_from_[at] = before == Heard::answered ? Heard::answered : Heard::silent;
+
+        made.silent.push_back(id);
+    }
+
+    sourced();
+
+    co_return got;
+}
+
+// The season and the episode the item is wanted as: those of the link typed, else those its name
+// says.
+std::pair<std::optional<int>, std::optional<int>> SearchForm::episode_wanted() const {
+    if (link_ && link_->episode) return {link_->season, link_->episode};
+
+    return {known_.name.season, known_.name.episode};
+}
+
 // Shows the window as it stands: the chip of the kind sought lit, how the sources answered, the
 // results in order, and, found nothing, why and what to do then.
 void SearchForm::shown() {
@@ -589,9 +801,10 @@ void SearchForm::shown() {
     }
 
     sourced();
+    clued();
     order_ = ordered(found_);
     laid();
-    answered(order_.empty() && !searching_ && searches_made_ > 0);
+    answered(order_.empty() && !searching_ && searches_made_ > 0 && !unrecognized_);
     pick_->enable(!order_.empty());
     pick_next_->enable(!order_.empty());
     pointed();
@@ -599,13 +812,18 @@ void SearchForm::shown() {
 
 // The line of the sources, each as it stands (`heard_from_`): "✓ TMDB 6" with how many results it
 // gave, "⠸ TVmaze…" while it is asked, "✗ Wikidata without an answer", and, faint, one not asked
-// (the search ended before it, being certain).
+// (the search ended before it, being certain). A work asked by the number of a link shows the
+// sources asked only, "by the address" after them; an address twa does not know, none.
 void SearchForm::sourced() {
     const std::vector<std::shared_ptr<Source>>& all = inquiry_->sources();
     std::string made;
     std::vector<tal::Mark> marks;
 
+    const bool by_link = link_ && !link_named_;
+
     for (std::size_t at = 0; at < all.size() && at < heard_from_.size(); ++at) {
+        if (by_link && heard_from_[at] == Heard::waiting) continue;
+
         const std::string named = source_named(all[at]->id());
         std::string piece;
         std::string part;
@@ -640,8 +858,53 @@ void SearchForm::sourced() {
         marks.push_back(tal::Mark{from, whole || sign == std::string::npos ? made.size() : from + sign, part, {}});
     }
 
+    if (by_link && !made.empty()) {
+        made += " · ";
+        marks.push_back(tal::Mark{made.size(), made.size() + said::search::by_link().size(), "faint", {}});
+        made += said::search::by_link();
+    }
+
+    if (unrecognized_) {
+        made.clear();
+        marks.clear();
+    }
+
     sources_->text = made;
     sources_->marks = marks;
+}
+
+// The line under the title: what the file says, or, with a link typed, what the address gives (its
+// site and number, or the title and the year it spells with the sources that do not know its
+// number), or that the address is one twa does not know.
+void SearchForm::clued() {
+    std::string said = file_said_;
+    std::vector<tal::Mark> marks;
+
+    if (unrecognized_) {
+        said = said::search::unrecognized();
+        marks.push_back(tal::Mark{0, said.size(), "bad", {}});
+    } else if (link_ && link_named_) {
+        said = link_->year ? said::search::from_link_title_year(link_->site, link_->title, std::to_string(*link_->year)) : said::search::from_link_title(link_->site, link_->title);
+
+        std::string unknown;
+
+        for (const std::string& one : unknown_to_) unknown += (unknown.empty() ? "" : ", ") + one;
+
+        if (!unknown.empty()) said += " · " + said::search::link_unknown(unknown_to_.size(), unknown);
+    } else if (link_) {
+        const std::string& id = link_->number.id;
+
+        if (!numeral(id) && !link_->title.empty()) said = said::search::from_link_named(link_->site, link_->title);
+        else if (link_->form == twa::Form::film) said = said::search::from_link_film(link_->site, id);
+        else if (link_->form == twa::Form::series) said = said::search::from_link_series(link_->site, id);
+        else said = said::search::from_link(link_->site, id);
+
+        if (link_->episode) said += " · " + episode_code(Telecast{*link_->season, *link_->episode, {}, {}});
+    }
+
+    if (*clues_->text != said) clues_->text = said;
+
+    if (*clues_->marks != marks) clues_->marks = marks;
 }
 
 // The lines of the results, in the columns of the kind sought (the count of episodes in place of
@@ -663,6 +926,7 @@ void SearchForm::laid() {
     if (*results_->columns != columns) results_->columns = columns;
 
     const std::size_t width = columns.size();
+    const std::pair<std::optional<int>, std::optional<int>> wanted = episode_wanted();
     std::vector<std::vector<tal::Entry>> made;
 
     lines_.clear();
@@ -731,7 +995,7 @@ void SearchForm::laid() {
 
                 if (each.season != season || each.number == 0) continue;
 
-                const bool named = known_.name.season == each.season && known_.name.episode == each.number;
+                const bool named = wanted.first == each.season && wanted.second == each.number;
                 std::vector<tal::Entry> episode_row(width);
                 tal::Entry& said = episode_row[1];
 
@@ -831,7 +1095,7 @@ tal::Task<void> SearchForm::telecasts_asked(std::size_t candidate) {
     std::vector<Telecast> got;
 
     try {
-        tal::Task<std::vector<Telecast>> asking_episodes = asking->telecasts({Identity{one.source, one.id}});
+        tal::Task<std::vector<Telecast>> asking_episodes = asking->telecasts(numbers_of(one));
 
         got = co_await std::move(asking_episodes);
     } catch (const tal::Trouble&) {
@@ -841,10 +1105,11 @@ tal::Task<void> SearchForm::telecasts_asked(std::size_t candidate) {
 
     const std::size_t row = *results_->current;
     const bool under = row < lines_.size() && lines_[row].candidate == candidate && !lines_[row].season;
+    const std::pair<std::optional<int>, std::optional<int>> wanted = episode_wanted();
     std::optional<std::size_t> named;
 
     for (std::size_t at = 0; at < got.size(); ++at)
-        if (got[at].number > 0 && known_.name.season == got[at].season && known_.name.episode == got[at].number) named = at;
+        if (got[at].number > 0 && wanted.first == got[at].season && wanted.second == got[at].number) named = at;
 
     if (named) seasons_.insert({candidate, got[*named].season});
 
@@ -956,7 +1221,9 @@ void SearchForm::pointed() {
     facts_->marks = faint;
     about_->text = about;
 
-    const std::string why = at < judged.weighings.size() ? evidence_said(clues_now(), one, judged.weighings[at]) : std::string{};
+    std::string why = at < judged.weighings.size() ? evidence_said(link_ && !link_named_ ? known_.clues() : clues_now(), one, judged.weighings[at]) : std::string{};
+
+    if (link_ && !link_named_) why = said::search::link_evidence(link_->site, link_->number.id) + " ✔" + (why.empty() ? std::string{} : " · " + why);
     std::string evidence;
     std::vector<tal::Mark> signs;
 
@@ -964,8 +1231,10 @@ void SearchForm::pointed() {
         evidence = said::search::evidence();
         signs.push_back(tal::Mark{0, evidence.size(), "faint", {}});
 
+        const std::string_view apart = " · ";
+
         for (std::size_t from = 0; from <= why.size();) {
-            const std::size_t upto = std::min(why.find(" · ", from), why.size());
+            const std::size_t upto = std::min(why.find(apart, from), why.size());
             std::string part = why.substr(from, upto - from);
             std::string sign = "·";
             std::string look = "faint";
@@ -980,7 +1249,7 @@ void SearchForm::pointed() {
             evidence += "\n";
             signs.push_back(tal::Mark{evidence.size(), evidence.size() + sign.size(), look, {}});
             evidence += sign + " " + part;
-            from = upto + 3;
+            from = upto + apart.size();
         }
     }
 
@@ -1069,7 +1338,7 @@ tal::Task<void> SearchForm::details_asked(std::size_t candidate) {
     std::optional<Details> got;
 
     try {
-        tal::Task<std::optional<Details>> asking_details = asking->details(one.form, {Identity{one.source, one.id}});
+        tal::Task<std::optional<Details>> asking_details = asking->details(one.form, numbers_of(one));
 
         got = co_await std::move(asking_details);
     } catch (const tal::Trouble&) {
@@ -1217,7 +1486,7 @@ AlbumSearchForm::AlbumSearchForm(std::string name, AlbumClues clues, std::shared
 
     for (tal::Field* one : {artist_, album_}) {
         heard_.add(one->on<tal::Changed>([this, one](tal::Changed& what) {
-            if (what.of(one->text)) typed();
+            if (what.of(one->text) && !filling_) typed();
         }));
         heard_.add(one->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
             if (what.key != tal::Key{tal::Code::enter}) return;
@@ -1256,12 +1525,14 @@ tal::Size AlbumSearchForm::measure(tal::Limits room) const {
     return tal::Size{std::clamp(wide, room.least.wide, std::max(room.most.wide, room.least.wide)), std::clamp(high, room.least.high, std::max(room.most.high, room.least.high))};
 }
 
-// What is typed, as the clues of the album: the artist and the album typed, the rest of its tracks.
+// What is typed, as the clues of the album: the artist and the album typed, the rest of its tracks;
+// with an address typed in place of the album, the album its tracks say.
 AlbumClues AlbumSearchForm::clues_now() const {
     AlbumClues made = clues_;
 
+    if (!address_like(*album_->text)) made.album = *album_->text;
+
     made.artist = *artist_->text;
-    made.album = *album_->text;
 
     return made;
 }
@@ -1299,9 +1570,19 @@ void AlbumSearchForm::search() {
     searches_.run(sought());
 }
 
+// The album typed set to `typed` and searched at once (`search`).
+void AlbumSearchForm::search_for(std::string typed) {
+    filling_ = true;
+    album_->text = std::move(typed);
+    filling_ = false;
+    search();
+}
+
 // Asks the sources the releases of what is typed, again while more was typed meanwhile, weighed by
-// the tracks; then keeps the answers in the library and shows them, the focus going to them after
-// the first search when nothing was typed before it.
+// the tracks: of the artist and the album, or of the address typed in place of the album (a release
+// or a group of releases of MusicBrainz, or a page of another site MusicBrainz links to one, said
+// over the results); then keeps the answers in the library and shows them, the focus going to them
+// after the first search when nothing was typed before it.
 tal::Task<void> AlbumSearchForm::sought() {
     const std::shared_ptr<Inquiry> asking = inquiry_;
     std::vector<AlbumRelease> made;
@@ -1311,8 +1592,28 @@ tal::Task<void> AlbumSearchForm::sought() {
         wanted_ = false;
         clues = clues_now();
 
+        const std::string typed = *album_->text;
+        const std::optional<Link> link = link_of(typed);
+        AlbumAsked asked{clues.artist, clues.album};
+
+        linked_.clear();
+
+        if (link && link->number.kind == "musicbrainz") {
+            asked = AlbumAsked{};
+            asked.releases.push_back(link->number.id);
+            linked_ = said::search::from_link_release(link->site);
+        } else if (link && link->number.kind == "musicbrainz-group") {
+            asked = AlbumAsked{};
+            asked.groups.push_back(link->number.id);
+            linked_ = said::search::from_link_group(link->site);
+        } else if (address_like(typed)) {
+            asked = AlbumAsked{};
+            asked.addresses.push_back(std::string{tal::text::trimmed(typed)});
+            linked_ = said::search::from_link_page(site_of(typed));
+        }
+
         try {
-            tal::Task<std::vector<AlbumRelease>> asking_now = asking->releases(AlbumAsked{clues.artist, clues.album});
+            tal::Task<std::vector<AlbumRelease>> asking_now = asking->releases(std::move(asked));
 
             made = co_await std::move(asking_now);
         } catch (const tal::Trouble&) {
@@ -1362,7 +1663,7 @@ void AlbumSearchForm::shown() {
     }
 
     rows_->set(std::move(made));
-    sources_->text = searching_ ? said::search::searching() : std::string{};
+    sources_->text = searching_ ? said::search::searching() : linked_;
     answered(order_.empty() && !searching_ && searches_made_ > 0);
     pick_->enable(!order_.empty());
     pick_next_->enable(!order_.empty());

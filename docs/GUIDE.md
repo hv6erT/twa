@@ -225,6 +225,17 @@ queue. Tidying is only here: the cards of an album and of an item do not ask the
 a coming in cut short (a lost network, a power cut) is finished or taken back from the card of the
 folder through the queue (F7), which asks what to do with a target taken meanwhile.
 
+In the window that searches the sources a link to the page of a film, a series or an album can be
+pasted in place of the title. An address of TMDB, IMDb, Wikidata, TVmaze, AniList or MusicBrainz is
+asked of that source by its number. Filmweb, Letterboxd, Rotten Tomatoes, Metacritic, Trakt,
+MyAnimeList, TheTVDB, Kinopoisk, AlloCiné, Douban and the articles of Wikipedia go through the
+numbers of those sites that Wikidata keeps, and the pages of albums (Discogs, Bandcamp, Spotify)
+through what MusicBrainz links to them. twa fetches nothing from the pages of those sites. When no
+source knows the number, the title and the year the address spells are searched; an address off
+the list is not searched, and twa says "Address not recognized". A link of TMDB to an episode opens
+the series on that episode. In the card of an item (Alt+I) the row "Link" among the numbers takes
+such an address and opens the tidying of the library with the window searching that item.
+
 Whatever is pasted or moved into a library from outside it opens the window of its coming in,
 and nothing moves before "Carry in". At the left the items in groups: coming in (✔), already there
 (⇄), to be decided (?) and not going in (✗ a program, ↷ an album among films or a film among music,

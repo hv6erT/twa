@@ -56,6 +56,14 @@ struct SaveAsked : tal::Event {
     std::vector<Change> changes;
 };
 
+struct LinkGiven : tal::Event {
+    LinkGiven(PropertiesCard& from, tal::Path at, std::string given) : card(from), where(std::move(at)), typed(std::move(given)) {}
+
+    PropertiesCard& card;
+    tal::Path where;
+    std::string typed;
+};
+
 struct SaveEnded : tal::Event {
     SaveEnded(PropertiesCard& from, bool whole) : card(from), done(whole) {}
 

@@ -1091,13 +1091,16 @@ SheetSection nfo_section(const Item& item) {
 
 // The section of the numbers of an item at the sources, each an action that opens its page, that of
 // IMDb with its rating beside (`imdb_rating`) when the files of IMDb give one; that there is none
-// without one.
-SheetSection identity_section(const std::vector<Identity>& identities, const std::string& imdb_rating) {
+// without one; and, for an item that can be `linked` (a film, a series, an album), the row where
+// the address of its page at a site is pasted (`PropertiesCard::give`).
+SheetSection identity_section(const std::vector<Identity>& identities, const std::string& imdb_rating, bool linked) {
     SheetGroup group{said::sheet::groups::numbers(), {}};
 
     for (const Identity& one : identities) group.rows.push_back(SheetRow{"identity." + one.kind, source_named(one.kind), one.id, one.kind == "imdb" ? imdb_rating : std::string{}, RowKind::action, one.kind + ":" + one.id});
 
     if (identities.empty()) group.rows.push_back(SheetRow{"identity", {}, said::item::no_numbers(), {}, RowKind::read});
+
+    if (linked) group.rows.push_back(SheetRow{"identity.link", said::sheet::link(), {}, said::sheet::link_hint(), RowKind::text});
 
     return SheetSection{"identity", said::sheet::sections::identity(), {std::move(group)}};
 }
@@ -1791,7 +1794,7 @@ PropertySheet sheet_of(const SheetSource& source) {
 
     if (source.item != nullptr) {
         made.sections.push_back(nfo_section(*source.item));
-        made.sections.push_back(identity_section(source.identities, source.imdb_rating));
+        made.sections.push_back(identity_section(source.identities, source.imdb_rating, source.item->kind != NfoKind::episode && source.item->kind != NfoKind::artist));
 
         for (SheetSection& section : files_sections(*source.item)) made.sections.push_back(std::move(section));
 

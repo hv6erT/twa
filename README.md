@@ -18,7 +18,8 @@ A file manager for the terminal that keeps libraries of films and music in order
   keeps or one asked for in a window; a share that stops answering is said, not waited for.
 - **Libraries of films.** A folder founded as a library (Alt+B) says of every film and series
   whether it is in place, to be moved, to be decided or not recognized, from the names on the
-  disk, the NFO files and, when asked, the sources (TMDB, Wikidata, TVmaze, AniList, IMDb). The review
+  disk, the NFO files and, when asked, the sources (TMDB, Wikidata, TVmaze, AniList, IMDb),
+  also by a link to its page (TMDB, IMDb, Filmweb, Letterboxd…). The review
   (Alt+U) shows what stands out of the rules, puts it right through the queue and takes it back
   whole. Films pasted into a library come in under their right names, compared with what is
   there. The card of an item (Alt+I), the history of a library (Alt+L), its trash, the prints of

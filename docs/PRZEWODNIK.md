@@ -224,6 +224,16 @@ wpisem dziennika i Ctrl+Z cofa ją w całości. Przerwane porządkowanie albo wr
 brak prądu) dokończysz albo cofniesz z karty folderu przez kolejkę (F7), która pyta, co zrobić
 z celem zajętym w międzyczasie.
 
+W oknie szukania zamiast tytułu można wkleić link do strony filmu, serialu albo albumu. O pozycję
+z adresu TMDB, IMDb, Wikidaty, TVmaze, AniList i MusicBrainz twa pyta wprost to źródło. Filmweb,
+Letterboxd, Rotten Tomatoes, Metacritic, Trakt, MyAnimeList, TheTVDB, Kinopoisk, AlloCiné, Douban i
+artykuły Wikipedii idą przez numery tych serwisów, które przechowuje Wikidata, a strony albumów
+(Discogs, Bandcamp, Spotify) przez to, co przypina do nich MusicBrainz. Ze stron tych serwisów twa
+niczego nie pobiera. Gdy żadne źródło nie zna numeru, twa szuka po tytule i roku zapisanych w
+adresie; adresu spoza listy nie szuka i mówi „Adres nierozpoznany”. Link TMDB do odcinka otwiera
+serial na tym odcinku. W karcie pozycji (Alt+I) wiersz „Link” w numerach przyjmuje taki adres i
+otwiera porządkowanie biblioteki z oknem szukania tej pozycji.
+
 Wszystko, co wklejasz albo przenosisz do biblioteki spoza niej, otwiera okno wrzucania i nic się
 nie rusza przed „Wrzuć”. Z lewej pozycje w grupach: wchodzi (✔), już jest (⇄), do rozstrzygnięcia
 (?) i nie wejdzie (✗ program, ↷ album wśród filmów albo film wśród muzyki, – sam śmieć); Spacja

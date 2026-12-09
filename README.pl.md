@@ -18,7 +18,8 @@ w każdym panelu, a folder, podgląd czy kartę pozycji otwierasz tam, gdzie chc
   czekania.
 - **Biblioteki filmów.** Folder założony jako biblioteka (Alt+B) mówi o każdym filmie i serialu,
   czy jest na miejscu, do przeniesienia, do decyzji czy nierozpoznany. Bierze to z nazw na dysku,
-  plików NFO i, na życzenie, ze źródeł (TMDB, Wikidata, TVmaze, AniList, IMDb). Przegląd (Alt+U)
+  plików NFO i, na życzenie, ze źródeł (TMDB, Wikidata, TVmaze, AniList, IMDb),
+  także po linku do jego strony (TMDB, IMDb, Filmweb, Letterboxd…). Przegląd (Alt+U)
   pokazuje, co odstaje od zasad, porządkuje to przez kolejkę i cofa w całości. Filmy wklejone do
   biblioteki wchodzą pod właściwymi nazwami, porównane z tym, co już jest. Karta pozycji (Alt+I),
   historia biblioteki (Alt+L), jej kosz, odciski filmów (bliźniaki, pliki przeniesione poza twa).

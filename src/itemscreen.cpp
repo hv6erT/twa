@@ -1,6 +1,7 @@
 #include "screen.hpp"
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 
 #include "tal/clock.hpp"
@@ -101,6 +102,46 @@ tal::Task<void> Screen::intake_let_go(std::weak_ptr<Intake> intake) {
     const std::shared_ptr<Intake> one = intake.lock();
 
     std::erase(intakes_, one);
+}
+
+// The address `typed` given for the item at `where` in its card (`LinkGiven`): the review of the
+// library it is in opens (as Alt+U does), and once it has recognized its items the window that
+// searches the sources opens for that item with the address (`LibraryDesk::searched`); nothing
+// outside a library, and no window for an item the review does not hold.
+tal::Task<void> Screen::linked(tal::Path where, std::string typed) {
+    std::optional<std::pair<tal::Path, Shelf>> found;
+
+    try {
+        found = co_await shelf_of(files_, where.parent());
+    } catch (const tal::Trouble&) {
+    }
+
+    if (!found || found->second.found != Found::library) co_return;
+
+    const bool music = found->second.library.holding == Holding::music;
+    auto intake = std::make_shared<Intake>(files_, found->first, found->second.library, options_->vetting(), options_->furnish(), options_->reports(),
+                                           music ? std::vector<std::shared_ptr<Source>>{} : consulted(false), music ? consulted(true) : std::vector<std::shared_ptr<Source>>{});
+    const std::weak_ptr<Intake> held = intake;
+    const auto searching = [this, held, where, typed] {
+        const std::shared_ptr<Intake> one = held.lock();
+
+        if (one == nullptr || one->recognizing()) return false;
+
+        for (std::size_t at = 0; at < one->items().size(); ++at)
+            if (one->items()[at].entry.where.same(where)) library_->searched(one, at, typed);
+
+        return true;
+    };
+
+    intaken(intake);
+
+    if (searching()) co_return;
+
+    auto done = std::make_shared<bool>(false);
+
+    linking_ = intake->on<IntakeChanged>([searching, done](IntakeChanged&) {
+        if (!*done) *done = searching();
+    });
 }
 
 // Alt+U: the review of the whole library the active folder card is in (`Intake` under review), in

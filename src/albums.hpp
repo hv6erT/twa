@@ -55,6 +55,8 @@ struct AlbumAsked {
     std::vector<std::string> titles{};
     std::string disc{};
     std::vector<std::string> releases{};
+    std::vector<std::string> groups{};
+    std::vector<std::string> addresses{};
 
     friend bool operator==(const AlbumAsked&, const AlbumAsked&) = default;
 };

@@ -147,8 +147,9 @@ tal::Task<void> LibraryDesk::reverting(std::weak_ptr<HistoryCard> card, std::vec
 // chosen for it opens the window of their episodes instead (`episodes_asked`); "Type it…" asks for the title by hand over it,
 // from what is typed in it (`titling`). An album is searched for as an album (`album_searched`, of
 // the sources of music the screen gives, `consult`); without a source, or for the albums of an
-// artist, the title is asked by hand at once, from what is known of the item.
-void LibraryDesk::searched(const std::shared_ptr<Intake>& intake, std::size_t item) {
+// artist, the title is asked by hand at once, from what is known of the item. With `typed` (the
+// address of a link given in the card of the item) the window searches that at once.
+void LibraryDesk::searched(const std::shared_ptr<Intake>& intake, std::size_t item, std::string typed) {
     if (intake == nullptr || item >= intake->items().size()) return;
 
     const Intake::Item& one = intake->items()[item];
@@ -162,7 +163,7 @@ void LibraryDesk::searched(const std::shared_ptr<Intake>& intake, std::size_t it
     }
 
     if (music) {
-        album_searched(intake, item);
+        album_searched(intake, item, std::move(typed));
 
         return;
     }
@@ -193,15 +194,19 @@ void LibraryDesk::searched(const std::shared_ptr<Intake>& intake, std::size_t it
     }));
     hooks_.add(form->on<ManualAsked>([this, held, asking, item](ManualAsked& what) { titling(asking, item, what.typed, held); }));
 
-    if (shown(form)) form->focused();
+    if (!shown(form)) return;
+
+    form->focused();
+
+    if (!typed.empty()) form->search_for(std::move(typed));
 }
 
 // The window that searches the sources of music for the album `item` of `intake`, by its artist
 // and title, weighed by its tracks as the window knows them: the release chosen names its folder
 // and its tracks (`Intake::release_chosen`), or says why it cannot, the window staying open; a
 // track alone is named "Artist - Album (Year)" (`Intake::name`). The rest as for a film
-// (`searched`).
-void LibraryDesk::album_searched(const std::shared_ptr<Intake>& intake, std::size_t item) {
+// (`searched`), the address `typed` searched at once in place of the album.
+void LibraryDesk::album_searched(const std::shared_ptr<Intake>& intake, std::size_t item, std::string typed) {
     const Intake::Item& one = intake->items()[item];
     AlbumClues clues = one.album ? one.album->clues : AlbumClues{};
 
@@ -246,7 +251,11 @@ void LibraryDesk::album_searched(const std::shared_ptr<Intake>& intake, std::siz
         titling(asking, item);
     }));
 
-    if (shown(form)) form->focused();
+    if (!shown(form)) return;
+
+    form->focused();
+
+    if (!typed.empty()) form->search_for(std::move(typed));
 }
 
 // The series `series` chosen for the item `item` of `intake`, an episode whose name does not say

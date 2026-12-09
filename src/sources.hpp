@@ -29,13 +29,6 @@ struct Query {
     friend bool operator==(const Query&, const Query&) = default;
 };
 
-struct Identity {
-    std::string kind{};
-    std::string id{};
-
-    friend bool operator==(const Identity&, const Identity&) = default;
-};
-
 struct Details {
     Candidate film{};
     std::vector<std::string> directors{};
@@ -101,6 +94,8 @@ public:
 
     [[nodiscard]] virtual tal::Task<std::vector<Candidate>> identified(Form form, Identity known);
 
+    [[nodiscard]] virtual bool knows(std::string_view kind) const;
+
     [[nodiscard]] virtual tal::Task<std::vector<Details>> described(Form form, Identity known);
 
     [[nodiscard]] virtual tal::Task<std::vector<Telecast>> telecasts(Identity known);
@@ -130,6 +125,8 @@ public:
     [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> identified(Form form, Identity known) override;
+
+    [[nodiscard]] bool knows(std::string_view kind) const override;
 
     [[nodiscard]] tal::Task<std::vector<Details>> described(Form form, Identity known) override;
 
@@ -167,6 +164,8 @@ public:
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> identified(Form form, Identity known) override;
 
+    [[nodiscard]] bool knows(std::string_view kind) const override;
+
 private:
     [[nodiscard]] tal::Task<std::vector<Candidate>> entities(std::vector<std::string> ids, Form form);
 
@@ -182,6 +181,10 @@ public:
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
 
+    [[nodiscard]] tal::Task<std::vector<Candidate>> identified(Form form, Identity known) override;
+
+    [[nodiscard]] bool knows(std::string_view kind) const override;
+
     [[nodiscard]] tal::Task<std::vector<Telecast>> telecasts(Identity known) override;
 
 private:
@@ -196,6 +199,10 @@ public:
     [[nodiscard]] std::string_view id() const override { return "anilist"; }
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
+
+    [[nodiscard]] tal::Task<std::vector<Candidate>> identified(Form form, Identity known) override;
+
+    [[nodiscard]] bool knows(std::string_view kind) const override;
 
 private:
     tal::Port<Web> web_;
