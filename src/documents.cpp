@@ -367,7 +367,13 @@ void DocumentView::given() {
 // current one. When `keeping`, as the text of more pages comes, the current place stays where it
 // is and the view does not move.
 void DocumentView::sought(bool keeping) {
-    const std::optional<Finding> was = finding_ ? std::optional<Finding>{findings_[*finding_]} : std::nullopt;
+    // Where the current place stood, its page and range: all it takes to find it again.
+    struct Stood {
+        std::size_t page;
+        tal::Range range;
+    };
+
+    const std::optional<Stood> was = finding_ ? std::optional<Stood>{Stood{findings_[*finding_].page, findings_[*finding_].range}} : std::nullopt;
 
     sought_ = field_ != nullptr ? *field_->text : sought_;
     findings_.clear();

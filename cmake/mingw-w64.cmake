@@ -1,6 +1,6 @@
-# Building twa for 64-bit Windows from Linux with MinGW-w64 (the packages g++-mingw-w64-x86-64
-# and binutils-mingw-w64-x86-64): the compilers of that prefix, the program linked whole, so that
-# it needs no DLL of GCC beside it.
+# Building twa for 64-bit Windows from Linux with MinGW-w64 of GCC 14 or newer (tal refuses GCC 13,
+# the one of the packages g++-mingw-w64-x86-64 of Ubuntu 24.04): the compilers of that prefix, the
+# program linked whole, so that it needs no DLL of GCC beside it.
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR x86_64)
 

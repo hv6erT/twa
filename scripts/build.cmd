@@ -1,7 +1,7 @@
 @echo off
 rem Builds twa on Windows: configures with CMake, builds the program (and its trials), runs the
 rem trials and makes a zip, as the words after it ask. Run it in "x64 Native Tools Command Prompt
-rem for VS 2022" for MSVC, or with MinGW-w64 (g++ 13 or later) on the PATH.
+rem for VS 2022" for MSVC, or with MinGW-w64 (g++ 14 or later) on the PATH.
 rem
 rem   scripts\build.cmd [debug] [tests] [package] [strict] [pdfium [<archive>]] [tal <folder>] [version <text>]
 rem

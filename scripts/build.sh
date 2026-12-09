@@ -22,8 +22,10 @@
 #   --build DIR      where to build (else build/<system>-<type>)
 #   --help           this text
 #
-# Needs CMake 3.21 or later, a C++20 compiler (GCC 13, Clang 17) and, when it is there, Ninja. For
-# Windows the generators of tal (tal-texts, tal-settings) are built for this system first.
+# Needs CMake 3.21 or later, a C++20 compiler (GCC 14, Clang 17) and, when it is there, Ninja. tal
+# refuses GCC 13, which miscompiles its coroutines: where CXX is not set and the system's c++ is an
+# older GCC, a g++-14 (or newer) beside it is taken. For Windows the generators of tal (tal-texts,
+# tal-settings) are built for this system first, with MinGW-w64 of GCC 14 or newer.
 set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -72,7 +74,7 @@ done
 command -v cmake > /dev/null || fail "CMake is not installed"
 
 if [ "$windows" = 1 ]; then
-  command -v x86_64-w64-mingw32-g++ > /dev/null || fail "MinGW-w64 is not installed (g++-mingw-w64-x86-64)"
+  command -v x86_64-w64-mingw32-g++ > /dev/null || fail "MinGW-w64 of GCC 14 or newer is not installed"
   [ "$tests" = 0 ] || fail "--tests runs the trials here; build them for Windows with --windows alone and run twa-test.exe there"
   system=windows
 else
@@ -97,6 +99,22 @@ talcite="$here/external/talcite"
 
 generator=
 if command -v ninja > /dev/null; then generator="-G Ninja"; fi
+
+# The system's c++ when it is a GCC tal takes, else the newest g++-N beside it (N from 14 on).
+if [ -z "${CXX:-}" ] && command -v c++ > /dev/null && c++ --version 2> /dev/null | grep -q "Free Software Foundation"; then
+  major=$(c++ -dumpversion | cut -d. -f1)
+
+  if [ "$major" -lt 14 ]; then
+    for one in 16 15 14; do
+      if command -v "g++-$one" > /dev/null; then
+        CXX="g++-$one"
+        export CXX
+        say "compiler: $CXX (the system's c++ is GCC $major, which tal refuses)"
+        break
+      fi
+    done
+  fi
+fi
 
 if [ "$windows" = 1 ]; then
   host="$build-host"

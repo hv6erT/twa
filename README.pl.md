@@ -60,7 +60,7 @@ który wskazują opcje.
 
 ## Budowa
 
-twa buduje się CMake 3.21 lub nowszym i kompilatorem C++20 (MSVC 2022, GCC 13, Clang 17). talcite
+twa buduje się CMake 3.21 lub nowszym i kompilatorem C++20 (MSVC 2022, GCC 14, Clang 17; tal odmawia GCC 13, który źle kompiluje jego korutyny). talcite
 jest podmodułem gita (`external/talcite`), przypiętym do commitu, z którym twa sprawdzono.
 
 ```

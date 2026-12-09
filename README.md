@@ -58,7 +58,7 @@ elsewhere): start it with `twa`. It opens where it was left, or in the folder th
 
 ## Building
 
-twa builds with CMake 3.21 or later and a C++20 compiler (MSVC 2022, GCC 13, Clang 17). talcite
+twa builds with CMake 3.21 or later and a C++20 compiler (MSVC 2022, GCC 14, Clang 17; tal refuses GCC 13, which miscompiles its coroutines). talcite
 comes as a git submodule (`external/talcite`), pinned to the commit twa was tried with.
 
 ```
