@@ -1,6 +1,7 @@
 #include "music.hpp"
 
 #include <charconv>
+#include <regex>
 #include <cstdio>
 #include <utility>
 #include <variant>
@@ -115,6 +116,82 @@ Track track_of(const tal::Path& where, const tal::meta::Description& told, int n
     }
 
     return made;
+}
+
+// The number of the disc a folder of an album names ("Disc 2", "CD2", "CD 1", "Disk 1", "Dysk 1",
+// "Płyta 1", also with a title after it: "CD1 - Live"); none for another, and none for a number
+// past `most_discs`, which no album has, or for 0.
+std::optional<int> disc_named(std::string_view name) {
+    constexpr int most_discs = 999;
+    static const std::regex disc{R"(^\s*(?:disc|disk|cd|dysk|p(?:ł|Ł|l)yta)\s*(\d{1,3})(?:\s*(?:[-–:._]|\().*)?$)", std::regex::icase};
+    const std::string text{name};
+    std::smatch found;
+
+    if (!std::regex_match(text, found, disc)) return std::nullopt;
+
+    const int made = std::stoi(found.str(1));
+
+    return made > 0 && made <= most_discs ? std::optional<int>{made} : std::nullopt;
+}
+
+// `one` with what its name says where its tags say nothing, and its title without the disc a tag
+// puts before it. A title tag "CD1 - Title" ("Disc 1 - ", "CD 1 - ") gives its disc and keeps
+// "Title". Without a title tag the name of the file gives it: a disc before it ("CD1 - "), a disc
+// and a number ("1-01 Title"), or a number ("01 - Title", "01. Title", "01 Title"); then "Artist -
+// Title" gives the artist when the tags have none, and the title alone when the artist is the one of
+// the tags. A disc or a number the tags give stays.
+Track track_tidied(Track one) {
+    static const std::regex disc_first{R"(^\s*(?:cd|disc|disk|dysk)\s*(\d{1,3})\s*[-–._]\s*(.+)$)", std::regex::icase};
+    static const std::regex disc_track{R"(^\s*(\d{1,2})-(\d{1,3})(?:\s*[-.]\s*|[\s_]+)(.+)$)"};
+    static const std::regex track_first{R"(^\s*(\d{1,3})(?:\s*[-.]\s*|[\s_]+)(.+)$)"};
+    std::smatch found;
+
+    const auto disc_given = [&one](const std::string& digits) {
+        if (!one.disc) one.disc = std::stoi(digits);
+    };
+
+    if (!one.title.empty()) {
+        if (std::regex_match(one.title, found, disc_first)) {
+            disc_given(found.str(1));
+            one.title = found.str(2);
+        }
+
+        return one;
+    }
+
+    std::string rest{one.where.stem()};
+
+    if (std::regex_match(rest, found, disc_first)) {
+        disc_given(found.str(1));
+        rest = found.str(2);
+    }
+
+    if (std::regex_match(rest, found, disc_track)) {
+        disc_given(found.str(1));
+
+        if (!one.number) one.number = std::stoi(found.str(2));
+
+        rest = found.str(3);
+    } else if (std::regex_match(rest, found, track_first)) {
+        if (!one.number) one.number = std::stoi(found.str(1));
+
+        rest = found.str(2);
+    }
+
+    if (const std::size_t dash = rest.find(" - "); dash != std::string::npos && dash > 0) {
+        const std::string who = rest.substr(0, dash);
+
+        if (one.artist.empty()) {
+            one.artist = who;
+            rest = rest.substr(dash + 3);
+        } else if (tal::text::lowered(who) == tal::text::lowered(one.artist) || tal::text::lowered(who) == tal::text::lowered(one.album_artist)) {
+            rest = rest.substr(dash + 3);
+        }
+    }
+
+    one.title = rest;
+
+    return one;
 }
 
 // The folder of an album under the root: "Artist/Album (Year)", each part made safe for every

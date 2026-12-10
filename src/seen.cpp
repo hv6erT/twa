@@ -12,8 +12,9 @@ namespace twa {
 
 namespace {
 
-// The version of seen.json this twa writes.
-constexpr std::int64_t seen_version = 2;
+// The version of seen.json this twa writes: 3 since names are read with their other titles and
+// editions (W10c), so that what an older reading said is read again.
+constexpr std::int64_t seen_version = 3;
 
 // How much of seen.json is read: room for a library of a hundred thousand entries and more.
 constexpr tal::json::Limits seen_limits{std::size_t{256} << 20, 64, std::size_t{32} << 20, 400};
@@ -125,6 +126,17 @@ tal::json::Value recognized_saved(const Recognized& one) {
 
     if (one.name.episodic) name.put("episodic", true);
 
+    put_some(name, "last_episode", one.name.last_episode);
+    put_text(name, "edition", one.name.edition);
+
+    if (!one.name.also.empty()) {
+        tal::json::Value also = tal::json::Value::array();
+
+        for (const std::string& title : one.name.also) also.push(tal::json::Value{title});
+
+        name.put("also", std::move(also));
+    }
+
     made.put("name", std::move(name));
     put_text(made, "now", one.now);
     put_text(made, "target", one.target);
@@ -199,6 +211,12 @@ std::optional<Recognized> recognized_read(const tal::json::Value& record) {
     made.name.tail = text_at(*name, "tail");
     made.name.dated = yes_at(*name, "dated");
     made.name.episodic = yes_at(*name, "episodic");
+    made.name.last_episode = small_at(*name, "last_episode");
+    made.name.edition = text_at(*name, "edition");
+
+    if (const tal::json::Value* also = name->find("also"); also != nullptr && also->kind() == tal::json::Kind::array)
+        for (std::size_t at = 0; at < also->size(); ++at)
+            if (also->at(at).kind() == tal::json::Kind::string) made.name.also.push_back(also->at(at).string());
     made.now = text_at(record, "now");
     made.target = text_at(record, "target");
     made.length = text_at(record, "length");

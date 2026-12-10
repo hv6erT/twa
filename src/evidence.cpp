@@ -76,8 +76,6 @@ constexpr std::array<std::string_view, 19> romans{"ii", "iii", "iv", "v", "vi", 
 
 // The marks of another cut in the name of a release, in small letters: words of their own, and
 // phrases with their words run together ("Director's Cut" as "directorscut").
-constexpr std::array<std::string_view, 5> edition_words{"dc", "extended", "unrated", "uncut", "redux"};
-constexpr std::array<std::string_view, 5> edition_phrases{"directorscut", "directorcut", "finalcut", "ultimatecut", "extendedcut"};
 
 // `value` within [1/most_weight, most_weight].
 double kept(double value) { return std::clamp(value, 1.0 / most_weight, most_weight); }
@@ -306,41 +304,29 @@ int this_year(const tal::Port<tal::Clock>& clock) {
 // Whether `year` can be the year of a film on the disk `now`: from the first films to this year.
 bool plausible_year(int year, int now) { return year >= first_film_year && year <= now; }
 
-// Whether the name of a release `stem` marks another cut than the cinema's (DC, Director's Cut,
-// Extended, Unrated…), case aside.
-bool edition_marked(std::string_view stem) {
-    const std::vector<std::string> words = words_of(tal::text::folded(stem));
-    std::string together;
-
-    for (const std::string& word : words) {
-        if (std::find(edition_words.begin(), edition_words.end(), word) != edition_words.end()) return true;
-
-        together += word;
-    }
-
-    return std::any_of(edition_phrases.begin(), edition_phrases.end(), [&together](std::string_view phrase) { return together.find(phrase) != std::string::npos; });
-}
-
-// What speaks for and against the candidate `one` given `clues`, `now` the year: the name against
-// each of its titles (the best one), the year against each of its dates up to now (the best one),
+// What speaks for and against the candidate `one` given `clues`, `now` the year: the name (and the
+// other titles of the name, `also`) against each of its titles (the best one), the year against each of its dates up to now (the best one),
 // the length of the file against its runtime.
 Weighing weighed(const Clues& clues, const Candidate& one, int now) {
     Weighing made;
-    const std::string clue = normalized(clues.title);
+    std::vector<std::string> clued{normalized(clues.title)};
     std::vector<std::string_view> titles{one.title, one.original};
+
+    for (const std::string& other : clues.also) clued.push_back(normalized(other));
 
     for (const std::string& other : one.others) titles.push_back(other);
 
-    for (const std::string_view title : titles) {
-        const auto [fit, weight] = name_against(clue, title);
+    for (const std::string& clue : clued)
+        for (const std::string_view title : titles) {
+            const auto [fit, weight] = name_against(clue, title);
 
-        if (fit == NameFit::none) continue;
+            if (fit == NameFit::none) continue;
 
-        if (made.name_fit == NameFit::none || weight > made.by_name) {
-            made.name_fit = fit;
-            made.by_name = weight;
+            if (made.name_fit == NameFit::none || weight > made.by_name) {
+                made.name_fit = fit;
+                made.by_name = weight;
+            }
         }
-    }
 
     if (clues.year && plausible_year(*clues.year, now)) {
         for (const int year : one.years) {

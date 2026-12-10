@@ -20,6 +20,7 @@ struct Clues {
     bool edition = false;
     std::optional<std::chrono::seconds> length{};
     std::string picture{};
+    std::vector<std::string> also{};
 };
 
 // The number of a work at a source or another site: the kind of the number (the id of a source,

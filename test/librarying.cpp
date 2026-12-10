@@ -29,6 +29,9 @@
 #include "folder.hpp"
 #include "founding.hpp"
 #include "library.hpp"
+#include "evidence.hpp"
+#include "shelving.hpp"
+#include "music.hpp"
 #include "options.hpp"
 #include "said.hpp"
 #include "screen.hpp"
@@ -382,6 +385,140 @@ TRIAL("Library: the names of films and episodes, laid out for each server") {
     SAME(twa::file_safe("10:30 PM"), std::string{"10-30 PM"});
     SAME(twa::placed(Named{"2001: A Space Odyssey", 1968, {}, {}, {}, {}, {}}, Server::jellyfin, "mkv"), std::string{"2001 - A Space Odyssey (1968)/2001 - A Space Odyssey (1968).mkv"});
     SAME(twa::placed(Named{"Poirot", 1989, {}, 1, 2, "Murder in the Mews?", {}}, Server::plex, "mkv"), std::string{"Poirot (1989)/Season 01/Poirot S01E02 - Murder in the Mews.mkv"});
+}
+
+// W10c. A name read past what a release adds to it: a part in parentheses after the title is another
+// title ("Obsesja (Obsession)") or tags alone ("(Lektor PL)"), as is a title after " aka "; a
+// parenthesis that starts the name stays; a name without a year ends before its tags when one of
+// them marks a release beyond doubt ("1080p", "x264"), not before a word a title may hold ("The
+// Web", "Heat Lektor PL"); a year in square brackets is a year; the address of a site before the
+// name goes; an edition past the title is kept apart, one in the title ("The Final Cut") is none. Episodes as "S01 E05", "S01.E05", "Season 1 Episode 5",
+// "sezon 1 odcinek 5", two at once ("S01E05E06", "S01E05-E06", placed as "S01E05-E06"), of a
+// miniseries "1of6" or "Part 2 of 6".
+TRIAL("Library: names past their tags, other titles and editions, more episodes") {
+    const auto read = [](const char* where) { return twa::named(Path{where}, 2026); };
+    const auto titled = [&read](const char* where, const char* title, std::optional<int> year, std::vector<std::string> also = {}, const char* edition = "") {
+        const Named made = read(where);
+
+        SAME(made.title, std::string{title});
+        SAME(made.year, year);
+        SAME(made.also, also);
+        SAME(made.edition, std::string{edition});
+    };
+
+    titled("/F/x/Obsesja (Obsession) 1976.mkv", "Obsesja", 1976, {"Obsession"});
+    titled("/F/x/Obsesja (Obsession) (1976).mkv", "Obsesja", 1976, {"Obsession"});
+    titled("/F/x/Film (Lektor PL).mkv", "Film", std::nullopt);
+    titled("/F/x/Heat 1080p BluRay x264-GRUPA.mkv", "Heat", std::nullopt);
+    titled("/F/x/Heat.1080p.WEB-DL.mkv", "Heat", std::nullopt);
+    titled("/F/x/Heat [1995].mkv", "Heat", 1995);
+    titled("/F/x/www.example.pl - Heat (1995).mkv", "Heat", 1995);
+    titled("/F/x/[www.example.com] Heat (1995).mkv", "Heat", 1995);
+    titled("/F/x/Heat aka Gorączka (1995).mkv", "Heat", 1995, {"Gorączka"});
+    titled("/F/x/(500) Days of Summer (2009).mkv", "(500) Days of Summer", 2009);
+    titled("/F/x/The Web.mkv", "The Web", std::nullopt);
+    titled("/F/x/Heat Lektor PL.mkv", "Heat Lektor PL", std::nullopt);
+    titled("/F/x/Lektor (2008).mkv", "Lektor", 2008);
+    titled("/F/x/Solaris (1972) Director's Cut 1080p.mkv", "Solaris", 1972, {}, "Director's Cut");
+    titled("/F/x/Blade.Runner.1982.Final.Cut.1080p.mkv", "Blade Runner", 1982, {}, "Final Cut");
+    titled("/F/x/Solaris (Director's Cut) (1972).mkv", "Solaris", 1972, {}, "Director's Cut");
+    titled("/F/x/The Final Cut (1995).mkv", "The Final Cut", 1995);
+    titled("/F/x/Dr. Strangelove or - How I Learned to Stop Worrying and Love the Bomb (1964).mkv", "Dr. Strangelove or - How I Learned to Stop Worrying and Love the Bomb", 1964);
+
+    for (const char* one : {"/F/x/Poirot S01 E05.mkv", "/F/x/Poirot.S01.E05.mkv", "/F/x/Poirot Season 1 Episode 5.mkv", "/F/x/Poirot sezon 1 odcinek 5.mkv"}) {
+        const Named made = read(one);
+
+        SAME(made.title, std::string{"Poirot"});
+        SAME(made.season, std::optional<int>{1});
+        SAME(made.episode, std::optional<int>{5});
+        SAME(made.last_episode, std::optional<int>{});
+    }
+
+    for (const char* one : {"/F/x/Poirot S01E05E06.mkv", "/F/x/Poirot S01E05-E06 - Dwa.mkv"}) {
+        const Named made = read(one);
+
+        SAME(made.episode, std::optional<int>{5});
+        SAME(made.last_episode, std::optional<int>{6});
+    }
+
+    SAME(read("/F/x/Mini 1of6.mkv").episode, std::optional<int>{1});
+    SAME(read("/F/x/Mini Part 2 of 6.mkv").episode, std::optional<int>{2});
+    SAME(read("/F/x/Mini Part 2 of 6.mkv").title, std::string{"Mini"});
+
+    Named two{"Poirot", 1989, {}, 1, 5, "Dwa", {}};
+
+    two.last_episode = 6;
+
+    SAME(twa::placed(two, Server::plex, "mkv"), std::string{"Poirot (1989)/Season 01/Poirot S01E05-E06 - Dwa.mkv"});
+    OUGHT(twa::edition_marked("Solaris.Directors.Cut") && twa::edition_marked("Film DC") && twa::edition_marked("Film.Extended.1080p"));
+    OUGHT(!twa::edition_marked("Film.Remastered") && !twa::edition_marked("Film.IMAX") && !twa::edition_marked("Heat 1995"));
+}
+
+// W10c. What the name of a track says where its tags say nothing: a disc before the title of a tag
+// ("CD1 - Title") or of the name ("CD1 - Title", "1-01 Title"), a number ("01 - Title", "01.
+// Title"), the artist before the title ("Band - Song") when the tags have none, or the title alone
+// when the artist is the one of the tags; a disc or a number of the tags stays. A folder of a disc
+// named "CD1 - Live", "Dysk 2" or "Płyta 3"; an album folder "Artist - Year - Album", or "Year -
+// Album" in its artist's folder.
+TRIAL("Library: tracks and albums named past their numbers and discs") {
+    const auto track = [](const char* where, const char* title = "", std::optional<int> number = std::nullopt, const char* artist = "") {
+        twa::Track made;
+
+        made.where = Path{where};
+        made.title = title;
+        made.number = number;
+        made.artist = artist;
+
+        return twa::track_tidied(made);
+    };
+
+    const twa::Track first = track("/M/A/CD1 - Title.mp3");
+
+    SAME(first.title, std::string{"Title"});
+    SAME(first.disc, std::optional<int>{1});
+
+    const twa::Track tagged = track("/M/A/x.mp3", "CD 2 - Title");
+
+    SAME(tagged.title, std::string{"Title"});
+    SAME(tagged.disc, std::optional<int>{2});
+
+    const twa::Track both = track("/M/A/1-07 Title.flac");
+
+    SAME(both.disc, std::optional<int>{1});
+    SAME(both.number, std::optional<int>{7});
+    SAME(both.title, std::string{"Title"});
+
+    const twa::Track credited = track("/M/A/01 - Band - Song.mp3");
+
+    SAME(credited.number, std::optional<int>{1});
+    SAME(credited.artist, std::string{"Band"});
+    SAME(credited.title, std::string{"Song"});
+    SAME(track("/M/A/01. Band - Song.mp3", "", std::nullopt, "Band").title, std::string{"Song"});
+    SAME(track("/M/A/01. Other - Song.mp3", "", std::nullopt, "Band").title, std::string{"Other - Song"});
+    SAME(track("/M/A/01 - Song.mp3", "", 3).number, std::optional<int>{3});
+    SAME(track("/M/A/x.mp3", "Real - Title").title, std::string{"Real - Title"});
+
+    SAME(twa::disc_named("CD1 - Live"), std::optional<int>{1});
+    SAME(twa::disc_named("CD 1"), std::optional<int>{1});
+    SAME(twa::disc_named("Dysk 2"), std::optional<int>{2});
+    SAME(twa::disc_named("Płyta 3"), std::optional<int>{3});
+    SAME(twa::disc_named("Disc 0"), std::optional<int>{});
+    SAME(twa::disc_named("CDs"), std::optional<int>{});
+    SAME(twa::disc_named("Cdrom 1"), std::optional<int>{});
+
+    const auto album = [](const char* folder) {
+        twa::Track one;
+
+        one.where = Path{folder} / "a.mp3";
+        one.title = "a";
+        one.number = 1;
+
+        return twa::album_named(Path{"/M"}, Path{folder}, {one}, {}, 2026);
+    };
+
+    SAME(album("/M/Band - 2003 - Jeden").target, std::string{"Band/Jeden (2003)"});
+    SAME(album("/M/Band/2003 - Jeden").target, std::string{"Band/Jeden (2003)"});
+    SAME(album("/M/Band - Jeden (2003) [FLAC]").target, std::string{"Band/Jeden (2003)"});
 }
 
 // An episode named without its season, as Polish names and plain ones say it ("odc. 5",

@@ -472,10 +472,13 @@ tal::Task<bool> same_as_there(tal::Port<tal::fs::Files> files, tal::Path root, t
 }
 
 // The words that tell a second version of a film from the first, for its name ("Solaris (1972) -
-// 1080p"): what the name `stem` of the one coming says after its last " - ", else the tier of its
-// picture where that differs from the one there, else "2".
+// 1080p"): what the name `stem` of the one coming says after its last " - ", else the edition its
+// name names ("Director's Cut", `edition_of`), else the tier of its picture where that differs
+// from the one there, else "2".
 std::string version_label(const Clash& clash, std::string_view stem) {
     if (const std::size_t dash = stem.rfind(" - "); dash != std::string_view::npos && dash + 3 < stem.size()) return std::string{stem.substr(dash + 3)};
+
+    if (std::string edition = edition_of(stem); !edition.empty()) return edition;
 
     const std::string coming = resolution_said(clash.coming);
 

@@ -57,36 +57,6 @@ bool recognizable(const tal::fs::Entry& one, Holding holding) {
     return folder_like(one) || (holding == Holding::music ? sound(name) : video(name));
 }
 
-// The number of the disc a folder of an album names ("Disc 2", "CD2", "Disk 1"); none for another,
-// and none for a number past `most_discs`, which no album has.
-std::optional<int> disc_named(std::string_view name) {
-    constexpr int most_discs = 999;
-
-    const std::string lowered = tal::text::lowered(name);
-
-    for (const std::string_view word : {std::string_view{"disc"}, std::string_view{"disk"}, std::string_view{"cd"}}) {
-        if (lowered.size() <= word.size() || lowered.compare(0, word.size(), word) != 0) continue;
-
-        std::size_t at = word.size();
-
-        while (at < lowered.size() && lowered[at] == ' ') ++at;
-
-        if (at == lowered.size()) return std::nullopt;
-
-        int made = 0;
-
-        for (; at < lowered.size(); ++at) {
-            if (lowered[at] < '0' || lowered[at] > '9' || made > most_discs) return std::nullopt;
-
-            made = made * 10 + (lowered[at] - '0');
-        }
-
-        return made > 0 ? std::optional<int>{made} : std::nullopt;
-    }
-
-    return std::nullopt;
-}
-
 // The formats `one` and `other` ("FLAC", "FLAC+MP3") together, each once, in the order met.
 std::string joined_formats(const std::string& one, const std::string& other) {
     std::vector<std::string> made;
@@ -159,8 +129,8 @@ Recognized standing_of(Named name, std::string now, const tal::Path& file, Serve
 
     made.target = placed(name, server, file.extension());
     made.standing = made.target.empty() ? Standing::deciding : made.now == made.target ? Standing::placed : name.year ? Standing::moving : Standing::deciding;
+    made.edition = edition_marked(name.edition);
     made.name = std::move(name);
-    made.edition = edition_marked(file.stem());
 
     return made;
 }
@@ -300,13 +270,15 @@ bool Recognized::askable() const {
     return standing == Standing::deciding || (standing == Standing::moving && known.empty()) || (standing == Standing::placed && !misdescribed.empty());
 }
 
-// What the disk says of the film, for weighing what the sources say: its title, its year (the one
+// What the disk says of the film, for weighing what the sources say: its title and the other titles
+// of its name, its year (the one
 // of its description before the one of its name, counted once), whether its name marks another cut,
 // its length (the file's own, else the runtime of its description) and the size of its picture.
 Clues Recognized::clues() const {
     Clues made;
 
     made.title = name.title;
+    made.also = name.also;
     made.year = described_year ? described_year : name.year;
     made.edition = edition;
     made.length = duration;
@@ -426,7 +398,7 @@ tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal:
 
         if (!one.disc && disc) one.disc = disc;
 
-        made.push_back(std::move(one));
+        made.push_back(track_tidied(std::move(one)));
     }
 
     co_return made;
@@ -435,7 +407,8 @@ tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal:
 // The album in `folder` of `tracks`, under the root `root` of `files` (`now` the year), as the
 // layout of the servers wants it: its artist, title and year the commonest of its tracks' (Various
 // Artists when no artist holds three in five of them; else what the name of its folder says:
-// "Artist - Album (Year)", or "Album (Year)" in the folder of its artist within the library),
+// "Artist - Album (Year)", "Artist - Year - Album", or "Album (Year)" and "Year - Album" in the
+// folder of its artist within the library),
 // every file of it with
 // its place under that one artist (the tracks named by their numbers and titles, in folders of
 // discs when it has many; the rest of the folder beside them). In place when nothing moves; to be
@@ -475,7 +448,18 @@ Recognized album_named(const tal::Path& root, const tal::Path& folder, std::vect
     std::optional<int> year = year_text.empty() ? std::nullopt : year_said(year_text, now);
 
     if (album.empty()) {
-        Named name = named(tal::Path{std::string{folder.name()} + ".flac"}, now);
+        static const std::regex dated{R"(^(?:(.+?)\s+-\s+)?(\d{4})\s+-\s+(.+)$)"};
+        const std::string folder_name{folder.name()};
+        std::smatch found;
+        Named name = named(tal::Path{folder_name + ".flac"}, now);
+
+        if (std::regex_match(folder_name, found, dated) && plausible_year(std::stoi(found.str(2)), now)) {
+            const Named album_name = named(tal::Path{found.str(3) + ".flac"}, now);
+
+            name.title = (found[1].matched ? found.str(1) + " - " : std::string{}) + album_name.title;
+            name.year = std::stoi(found.str(2));
+        }
+
         const std::string title = name.title;
         const std::size_t dash = title.find(" - ");
 
@@ -1143,6 +1127,8 @@ tal::Task<Recognized> Recognition::sounded(tal::fs::Entry one) {
             track = track_of(one.where, told, now_);
         } catch (const tal::Trouble&) {
         }
+
+        track = track_tidied(std::move(track));
 
         if (track.album.empty()) co_return Recognized{Standing::unknown};
 

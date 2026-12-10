@@ -285,6 +285,7 @@ TRIAL("Arriving: releases compared from many factors") {
 
     SAME(twa::version_label(clash, "Solaris.1972.1080p"), std::string{"1080p"});
     SAME(twa::version_label(clash, "Solaris (1972) - Director's Cut"), std::string{"Director's Cut"});
+    SAME(twa::version_label(clash, "Solaris.1972.Directors.Cut.1080p"), std::string{"Director's Cut"});
 
     clash.there = release(1920, 1080, "hevc");
 

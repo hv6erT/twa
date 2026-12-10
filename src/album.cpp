@@ -363,7 +363,7 @@ tal::Task<void> AlbumCard::read(tal::fs::Entry entry, std::uint64_t generation) 
         } catch (const tal::Trouble&) {
         }
 
-        tracks.push_back(std::move(one));
+        tracks.push_back(track_tidied(std::move(one)));
     }
 
     if (generation != generation_) co_return;

@@ -307,11 +307,15 @@ public:
 
     [[nodiscard]] std::string_view id() const override { return name_; }
 
-    // The films of the source, every time; a trouble when it is broken.
-    [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query) override {
+    // The films of the source, every time (only for the title `answering` when that is given), the
+    // titles asked kept; a trouble when it is broken.
+    [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override {
         ++questions;
+        titles.push_back(asked.title);
 
         if (broken) throw tal::Trouble{tal::Kind::broken, "no network"};
+
+        if (!answering.empty() && asked.title != answering) co_return std::vector<Candidate>{};
 
         co_return films_;
     }
@@ -329,6 +333,8 @@ public:
 
     int questions = 0;
     bool broken = false;
+    std::string answering;
+    std::vector<std::string> titles;
 
 private:
     std::string name_;
@@ -446,6 +452,28 @@ TRIAL("Asking: the sources in their order, the silent ones passed") {
     OUGHT(numbered.identified);
     SAME(numbered.judged.verdict, twa::Verdict::certain);
     SAME(numbered.best()->id, std::string{"949"});
+}
+
+// W10c. A title the source does not know is asked again by the other title of the name, at that
+// source; the name weighs by the better of its two titles.
+TRIAL("Asking: the other title of a name asked when the title finds nothing") {
+    tal::Loop loop;
+    const auto files = std::make_shared<tal::fs::Memory>();
+    const auto tmdb = std::make_shared<Canned>("tmdb", std::vector<Candidate>{film_of("tmdb", "4780", "Obsession", {1976}, 98min)});
+
+    tmdb->answering = "Obsession";
+    tal::wait(loop, files->make(tal::Path{"/Filmy/.twa"}));
+
+    twa::Inquiry inquiry{tal::Port<tal::fs::Files>{files}, tal::Path{"/Filmy"}, {tmdb}};
+    twa::Clues clues = clues_of("Obsesja", 1976, 98min);
+
+    clues.also = {"Obsession"};
+
+    const twa::Consulted made = tal::wait(loop, inquiry.consulted(clues, Form::film, {}, false));
+
+    SAME(tmdb->titles, (std::vector<std::string>{"Obsesja", "Obsession"}));
+    OUGHT(made.best() != nullptr && made.best()->id == "4780");
+    SAME(made.judged.weighings.front().name_fit, twa::NameFit::same);
 }
 
 // What was answered is kept in the library: the same question again asks no source; "again" asks;

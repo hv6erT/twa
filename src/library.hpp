@@ -93,6 +93,9 @@ struct Named {
     std::string tail{};
     bool dated = false;
     bool episodic = false;
+    std::optional<int> last_episode{};
+    std::vector<std::string> also{};
+    std::string edition{};
 
     [[nodiscard]] bool serial() const { return season.has_value() || episode.has_value() || episodic; }
 
@@ -102,6 +105,8 @@ struct Named {
 };
 
 [[nodiscard]] Named named(const tal::Path& file, int now);
+
+[[nodiscard]] std::string edition_of(std::string_view text);
 
 [[nodiscard]] std::string file_safe(std::string_view text);
 

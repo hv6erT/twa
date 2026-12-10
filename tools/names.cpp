@@ -31,7 +31,7 @@ std::vector<std::string> worded(int count, char** given);
 using Row = std::map<std::string, std::string>;
 
 // The columns of the table, the kind and the path first.
-const std::vector<std::string> columns{"kind", "path", "title", "year", "last_year", "season", "episode", "episode_title", "part", "tail", "dated", "episodic"};
+const std::vector<std::string> columns{"kind", "path", "title", "also", "year", "last_year", "season", "episode", "last_episode", "episode_title", "part", "edition", "tail", "dated", "episodic"};
 
 // Writes `line` and an end of line.
 void said(const std::string& line) {
@@ -116,9 +116,16 @@ std::optional<Row> row_of(const std::string& line, int now) {
         return std::nullopt;
     }
 
+    std::string also;
+
+    for (const std::string& one : made.also) also += (also.empty() ? "" : " | ") + one;
+
     return Row{{"kind", kind},
                {"path", line},
                {"title", made.title},
+               {"also", also},
+               {"last_episode", written(made.last_episode)},
+               {"edition", made.edition},
                {"year", written(made.year)},
                {"last_year", written(made.last_year)},
                {"season", written(made.season)},

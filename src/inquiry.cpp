@@ -490,7 +490,8 @@ std::size_t Inquiry::asked(std::string_view source) const {
 
 // What the sources say of the film on the disk of which `clues` tell, of the form `form`. Numbers
 // of it the disk knows (`known`, from its description) are asked first, source by source, and the
-// first that a source knows settles it. Else its title is asked, source after source; the
+// first that a source knows settles it. Else its title is asked, source after source (its other
+// title, `also`, when the title finds nothing there); the
 // candidates of each join those of the sources before (the same film of two sources counting once,
 // `same_film`), weighed together with "none of them" (`judged`), and once one is certain the
 // sources after are not asked. A source that fails (no network, a key refused, too many questions)
@@ -531,6 +532,16 @@ tal::Task<Consulted> Inquiry::consulted(Clues clues, Form form, std::vector<Iden
             tal::Task<std::vector<Candidate>> asking = heard(at, clues, form, again);
 
             found = co_await std::move(asking);
+
+            if (found.empty() && !clues.also.empty()) {
+                Clues other = clues;
+
+                other.title = clues.also.front();
+
+                tal::Task<std::vector<Candidate>> asking_again = heard(at, std::move(other), form, again);
+
+                found = co_await std::move(asking_again);
+            }
         } catch (const tal::Trouble&) {
             made.silent.push_back(std::string{sources_[at]->id()});
 

@@ -234,8 +234,9 @@ tal_embedded(twa-core twa::licences ${twa_licences})
 tal_embedded(twa-core twa::pictures images/tmdb.png images/twa.png)
 # The tables twa reads its knowledge from (twa::tables): the tails services add to the names of
 # the recordings they give (tables/tails.json), which a title read from a file name goes without;
-# the languages of tracks with their codes and names (tables/languages.json).
-tal_embedded(twa-core twa::tables tables/tails.json tables/languages.json)
+# the languages of tracks with their codes and names (tables/languages.json); the tags of releases
+# a title read from a name goes without, the editions among them (tables/tags.json).
+tal_embedded(twa-core twa::tables tables/tails.json tables/languages.json tables/tags.json)
 # The version twa says: TWA_VERSION_TEXT when given, else the version of the project alone when it
 # is built from a clean tree on its tag ("1.0.0" on v1.0.0), else with the commit of git it was
 # built from ("1.0.0+1f1d6dc", "-dirty" with changes not committed), else the version alone.

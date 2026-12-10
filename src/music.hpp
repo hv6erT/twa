@@ -38,6 +38,10 @@ inline constexpr std::string_view various_artists = "Various Artists";
 
 [[nodiscard]] Track track_of(const tal::Path& where, const tal::meta::Description& told, int now);
 
+[[nodiscard]] Track track_tidied(Track one);
+
+[[nodiscard]] std::optional<int> disc_named(std::string_view name);
+
 [[nodiscard]] std::optional<int> year_said(std::string_view date, int now);
 
 [[nodiscard]] std::pair<std::optional<int>, std::optional<int>> numbers_said(std::string_view text);

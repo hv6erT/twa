@@ -123,16 +123,132 @@ std::string untailed(std::string stem, Named& into) {
     return stem;
 }
 
-// `stem` read as a name of a release in the year `now`: its dots and underscores as spaces when it
-// has no spaces, the tags in brackets left out, then the title up to the year in parentheses
-// ("Heat (1995)", "Poirot (1989-2013)") or up to the last lone year after it ("Diuna.2021.2160p",
-// "1917.2019"), the year and the year it ended taken from there. Only a year a film can have, from
-// 1888 to `now`, is a year; another number stays in the title ("Blade Runner 2049 (2017)", "Blade
-// Runner 2049"). A name without a year is all title.
+// A tag of a release from the table of tags (`tables::tags`): what it is (quality, source, codec,
+// sound, language, release, format, edition), the words it matches as a whole word of a name, case
+// aside, whether it marks a release beyond doubt (`strong`, as "1080p" or "x264" do, unlike "web"
+// or "pl", which a title may hold), the label of an edition and whether that is another cut than
+// the cinema's (`cut`).
+struct Tag {
+    std::string kind;
+    std::regex pattern;
+    bool strong = false;
+    std::string label;
+    bool cut = false;
+};
+
+// What stands between the words of a name.
+constexpr std::string_view apart = R"([\s._\-\[\](),])";
+
+// The tags of the table, read once.
+const std::vector<Tag>& tags() {
+    static const std::vector<Tag> made = [] {
+        std::vector<Tag> all;
+        const tal::json::Value table = tal::json::parsed(tables::tags);
+
+        if (const tal::json::Value* listed = table.find("tags"); listed != nullptr && listed->kind() == tal::json::Kind::array)
+            for (std::size_t at = 0; at < listed->size(); ++at) {
+                const tal::json::Value& one = listed->at(at);
+                const tal::json::Value* kind = one.find("kind");
+                const tal::json::Value* pattern = one.find("pattern");
+                const tal::json::Value* strong = one.find("strong");
+                const tal::json::Value* label = one.find("label");
+                const tal::json::Value* cut = one.find("cut");
+
+                if (kind == nullptr || pattern == nullptr || kind->kind() != tal::json::Kind::string || pattern->kind() != tal::json::Kind::string) continue;
+
+                all.push_back(Tag{kind->string(), std::regex{"(?:^|" + std::string{apart} + ")(" + pattern->string() + ")(?=$|" + std::string{apart} + ")", std::regex::icase},
+                                  strong != nullptr && strong->kind() == tal::json::Kind::boolean && strong->boolean(),
+                                  label != nullptr && label->kind() == tal::json::Kind::string ? label->string() : std::string{},
+                                  cut != nullptr && cut->kind() == tal::json::Kind::boolean && cut->boolean()});
+            }
+
+        return all;
+    }();
+
+    return made;
+}
+
+// A tag found in a name: where its word starts and ends, and which tag it is.
+struct Tagged {
+    std::size_t from = 0;
+    std::size_t upto = 0;
+    const Tag* tag = nullptr;
+};
+
+// Every tag of `text`, in the order they stand; of two that start at one place, the longer.
+std::vector<Tagged> tagged(const std::string& text) {
+    std::vector<Tagged> made;
+
+    for (const Tag& tag : tags())
+        for (auto at = std::sregex_iterator{text.begin(), text.end(), tag.pattern}; at != std::sregex_iterator{}; ++at) {
+            const auto from = static_cast<std::size_t>(at->position(1));
+
+            made.push_back(Tagged{from, from + static_cast<std::size_t>(at->length(1)), &tag});
+        }
+
+    std::sort(made.begin(), made.end(), [](const Tagged& one, const Tagged& other) { return one.from != other.from ? one.from < other.from : one.upto > other.upto; });
+
+    return made;
+}
+
+// Whether `text` holds a letter or a digit.
+bool worded(std::string_view text) {
+    return std::any_of(text.begin(), text.end(), [](char one) { return std::isalnum(static_cast<unsigned char>(one)) != 0 || static_cast<unsigned char>(one) >= 0x80; });
+}
+
+// Whether `text` is made of tags alone ("Lektor PL", "1080p BluRay"): nothing worded is left once
+// they are out.
+bool tags_only(const std::string& text) {
+    std::string rest = text;
+    std::size_t taken = 0;
+
+    for (const Tagged& one : tagged(text)) {
+        if (one.from < taken) continue;
+
+        std::fill(rest.begin() + static_cast<std::ptrdiff_t>(one.from), rest.begin() + static_cast<std::ptrdiff_t>(one.upto), ' ');
+        taken = one.upto;
+    }
+
+    return worded(text) && !worded(rest);
+}
+
+// Where the title of `text`, a name without a year, ends: at the first tag after a word that is
+// none, when a tag beyond doubt (`strong`) stands from there on ("Heat 1080p BluRay x264-GRUPA"
+// ends before "1080p"); the end of `text` otherwise ("The Web", "Heat Lektor PL").
+std::size_t title_end(const std::string& text) {
+    const std::vector<Tagged> found = tagged(text);
+
+    for (std::size_t at = 0; at < found.size(); ++at) {
+        if (!worded(std::string_view{text}.substr(0, found[at].from))) continue;
+
+        const bool sure = std::any_of(found.begin() + static_cast<std::ptrdiff_t>(at), found.end(), [](const Tagged& one) { return one.tag->strong; });
+
+        if (sure) return found[at].from;
+    }
+
+    return text.size();
+}
+
+// `stem` read as a name of a release in the year `now`. Its dots and underscores are spaces when it
+// has no spaces, an address of a site before it goes ("www.example.pl - Heat"). The title runs up
+// to the year in parentheses ("Heat (1995)", "Poirot (1989-2013)"), else up to the last lone year
+// after it ("Diuna.2021.2160p", "1917.2019"), else up to a year in square brackets ("Heat [1995]");
+// the year and the year it ended are taken from there. Only a year a film can have, from 1888 to
+// `now`, is a year; another number stays in the title ("Blade Runner 2049 (2017)"). A name without
+// a year ends before its tags of a release (`title_end`). The tags in square brackets go; a part in
+// parentheses after the title is left out, as tags alone ("(Lektor PL)") or as another title
+// ("Obsesja (Obsession)", `also`), as is a title after " / " or " aka "; a parenthesis that starts
+// the name stays ("(500) Days of Summer"), and so does a number in parentheses that is no year
+// ("Kosmos (2056)" before 2056). An edition the name names past its title ("Director's Cut") is
+// kept apart (`edition`); one in the title itself ("The Final Cut (1995)") is none.
 Named titled(std::string_view stem, int now) {
     std::string text{stem};
 
     if (text.find(' ') == std::string::npos) std::replace_if(text.begin(), text.end(), [](char one) { return one == '.' || one == '_'; }, ' ');
+
+    static const std::regex site{R"(^\s*\[?\s*www\.[^\s\]]+\s*\]?\s*(?:-\s*)?)", std::regex::icase};
+
+    text = std::regex_replace(text, site, "");
 
     Named made;
     std::smatch found;
@@ -143,6 +259,7 @@ Named titled(std::string_view stem, int now) {
         return year && plausible_year(*year, now);
     };
     static const std::regex bracketed{R"(\((\d{4})(?:\s*(?:-|–)\s*(\d{4}))?\))"};
+    static const std::regex boxed{R"(\[(\d{4})\])"};
     static const std::regex squared{R"(\s*\[[^\]]*\]\s*)"};
     std::optional<std::smatch> last;
 
@@ -150,19 +267,65 @@ Named titled(std::string_view stem, int now) {
         if (at->position(1) > 0 && year_like(at->str(1))) last = *at;
 
     if (std::regex_search(text, found, bracketed) && year_like(found.str(1))) {
-        made.title = trimmed(std::string_view{text}.substr(0, static_cast<std::size_t>(found.position(0))));
+        made.title = std::string{std::string_view{text}.substr(0, static_cast<std::size_t>(found.position(0)))};
         made.year = number_of(found.str(1));
 
         if (found[2].matched) made.last_year = number_of(found.str(2));
     } else if (last) {
-        made.title = trimmed(std::string_view{text}.substr(0, static_cast<std::size_t>(last->position(1))));
+        made.title = std::string{std::string_view{text}.substr(0, static_cast<std::size_t>(last->position(1)))};
         made.year = number_of(last->str(1));
+    } else if (std::regex_search(text, found, boxed) && found.position(0) > 0 && year_like(found.str(1))) {
+        made.title = std::string{std::string_view{text}.substr(0, static_cast<std::size_t>(found.position(0)))};
+        made.year = number_of(found.str(1));
     } else {
-        made.title = trimmed(text);
+        made.title = text;
     }
 
     made.title = std::regex_replace(made.title, squared, " ");
-    made.title = trimmed(made.title);
+
+    static const std::regex parenthesis{R"(\(([^()]*)\))"};
+    std::string kept;
+    std::size_t from = 0;
+
+    for (auto at = std::sregex_iterator{made.title.begin(), made.title.end(), parenthesis}; at != std::sregex_iterator{}; ++at) {
+        const auto where = static_cast<std::size_t>(at->position(0));
+        const std::string inner = trimmed(at->str(1));
+        static const std::regex numeral{R"(^\d+(?:\s*(?:-|–)\s*\d+)?$)"};
+
+        if (!worded(std::string_view{made.title}.substr(0, where)) || std::regex_match(inner, numeral)) continue;
+
+        kept += made.title.substr(from, where - from) + " ";
+        from = where + static_cast<std::size_t>(at->length(0));
+
+        if (!inner.empty() && !tags_only(inner)) made.also.push_back(inner);
+    }
+
+    made.title = kept + made.title.substr(from);
+
+    static const std::regex other{R"(\s+/\s+|\s+aka\s+)", std::regex::icase};
+    std::vector<std::string> titles;
+
+    for (auto at = std::sregex_token_iterator{made.title.begin(), made.title.end(), other, -1}; at != std::sregex_token_iterator{}; ++at)
+        if (std::string one = trimmed(at->str()); !one.empty()) titles.push_back(std::move(one));
+
+    if (titles.size() > 1) {
+        made.title = titles.front();
+        made.also.insert(made.also.begin(), titles.begin() + 1, titles.end());
+    }
+
+    if (!made.year) made.title = made.title.substr(0, title_end(made.title));
+
+    made.title = trimmed(std::regex_replace(made.title, std::regex{R"(\s{2,})"}, " "));
+
+    std::string rest = text;
+
+    if (const std::size_t at = rest.find(made.title); !made.title.empty() && at != std::string::npos) rest.erase(at, made.title.size());
+
+    made.edition = edition_of(rest);
+
+    for (std::string& one : made.also) one = trimmed(one.substr(0, title_end(one)));
+
+    std::erase_if(made.also, [](const std::string& one) { return one.empty(); });
 
     return made;
 }
@@ -401,6 +564,23 @@ tal::Task<tal::Path> set_aside(tal::Port<tal::fs::Files> files, tal::Path root) 
     }
 }
 
+// The label of the edition `text` names ("Director's Cut", "Extended"), the first one in it, by the
+// table of tags; empty for none.
+std::string edition_of(std::string_view text) {
+    for (const Tagged& one : tagged(std::string{text}))
+        if (one.tag->kind == "edition") return one.tag->label;
+
+    return {};
+}
+
+// Whether the name of a release `stem` marks another cut than the cinema's (DC, Director's Cut,
+// Extended, Unrated…), case aside, by the table of tags.
+bool edition_marked(std::string_view stem) {
+    const std::vector<Tagged> found = tagged(std::string{stem});
+
+    return std::any_of(found.begin(), found.end(), [](const Tagged& one) { return one.tag->cut; });
+}
+
 // Whether `name` is a film by its ending.
 bool video(std::string_view name) { return ends_in(name, film_endings); }
 
@@ -475,9 +655,11 @@ Named series_of(const tal::Path& file, const std::string& before, int now) {
 
 // The film or the episode `file` is by its name in the year `now`: the title and the year from the
 // name of the file, or from its folder where the file's own name has no year; an episode ("S01E05",
-// "1x05") with the title after " - " as the episode's, the series from the folder above "Season 01"
-// or from its own folder. An episode without its season ("odc. 5", "odcinek 5", "E05", "Ep 5")
-// takes the season of its folder when that is "Season 01", else none; "odc" or "odcinek" without a
+// "S01 E05", "S01.E05", "1x05", "Season 1 Episode 5", "sezon 1 odcinek 5"; two at once,
+// "S01E05E06" or "S01E05-E06", up to `last_episode`) with the title after " - " as the episode's,
+// the series from the folder above "Season 01" or from its own folder. An episode without its
+// season ("odc. 5", "odcinek 5", "E05", "Ep 5", of a miniseries "1of6" or "Part 1 of 6") takes the
+// season of its folder when that is "Season 01", else none; "odc" or "odcinek" without a
 // number (perhaps with a copy's "(1)" after it) is an episode whose number the name does not say
 // (`episodic`). A part at the end after a dash, a dot or an underscore ("- part1", ".cd2") is kept
 // apart; what a service adds to the name of its recording goes first (`untailed`).
@@ -487,7 +669,9 @@ Named named(const tal::Path& file, int now) {
     std::optional<int> part;
     std::smatch found;
     static const std::regex parted{R"((?:\s*-\s*|[._])(?:part|pt|cd|disc|disk)[\s._-]?(\d{1,2})$)", std::regex::icase};
-    static const std::regex episodic{R"([Ss](\d{1,2})[Ee](\d{1,3})|(?:^|[\s._])(\d{1,2})x(\d{2,3})(?=$|[\s._]))"};
+    static const std::regex episodic{
+        R"([Ss](\d{1,2})[\s._-]?[Ee](\d{1,3})(?:-?[Ee](\d{1,3}))?|(?:^|[\s._])(\d{1,2})x(\d{2,3})(?=$|[\s._])|(?:^|[\s._-])(?:season|sezon)[\s._]*(\d{1,2})[\s._,-]*(?:episode|odcinek|ep|odc)\.?[\s._]*(\d{1,3})(?=$|[\s._)\]-]))",
+        std::regex::icase};
 
     if (std::regex_search(stem, found, parted)) {
         part = number_of(found.str(1));
@@ -495,7 +679,7 @@ Named named(const tal::Path& file, int now) {
     }
 
     if (std::regex_search(stem, found, episodic)) {
-        const bool lettered = found[1].matched;
+        const std::size_t form = found[1].matched ? 1 : found[4].matched ? 4 : 6;
         const std::string after = found.suffix().str();
         const std::size_t dash = after.find(" - ");
         tal::Path series = file.parent();
@@ -507,8 +691,26 @@ Named named(const tal::Path& file, int now) {
 
         if (!made.year && !own.title.empty()) made = own;
 
-        made.season = number_of(found.str(lettered ? 1 : 3));
-        made.episode = number_of(found.str(lettered ? 2 : 4));
+        made.season = number_of(found.str(form));
+        made.episode = number_of(found.str(form + 1));
+
+        if (form == 1 && found[3].matched) made.last_episode = number_of(found.str(3));
+        made.episode_title = dash == std::string::npos ? std::string{} : trimmed(std::string_view{after}.substr(dash + 3));
+        made.part = part;
+        made.tail = cut.tail;
+        made.dated = cut.dated;
+
+        return made;
+    }
+
+    static const std::regex miniseries{R"((?:^|[\s._-])(?:part[\s._]*)?(\d{1,2})[\s._]*of[\s._]*\d{1,2}(?=$|[\s._)\]-]))", std::regex::icase};
+
+    if (std::regex_search(stem, found, miniseries)) {
+        const std::string after = found.suffix().str();
+        const std::size_t dash = after.find(" - ");
+        Named made = series_of(file, found.prefix().str(), now);
+
+        made.episode = number_of(found.str(1));
         made.episode_title = dash == std::string::npos ? std::string{} : trimmed(std::string_view{after}.substr(dash + 3));
         made.part = part;
         made.tail = cut.tail;
@@ -593,8 +795,9 @@ std::string file_safe(std::string_view text) {
 // `extension`: nowhere (empty) for an episode whose name does not say both its season and its
 // number; "Title (Year)/Title (Year).mkv" for a film on every server; an episode in its series
 // folder (the years it ran on Jellyfin, the year it began elsewhere), its season folder ("Season
-// 01", season 0 "Specials" on Kodi and "Season 00" elsewhere), as "Title S01E05 - Episode.mkv"; a
-// part after the name as " - part1", which every server stacks. The titles are made safe for
+// 01", season 0 "Specials" on Kodi and "Season 00" elsewhere), as "Title S01E05 - Episode.mkv" (two
+// episodes at once as "S01E05-E06", which every server reads); a part after the name as " - part1",
+// which every server stacks. The titles are made safe for
 // every system first (`file_safe`): a title of a source may hold a colon or a slash.
 std::string placed(const Named& given, Server server, std::string_view extension) {
     Named name = given;
@@ -617,7 +820,8 @@ std::string placed(const Named& given, Server server, std::string_view extension
     if (name.year) years = " (" + std::to_string(*name.year) + (server == Server::jellyfin && name.last_year ? "-" + std::to_string(*name.last_year) : std::string{}) + ")";
 
     const std::string season = *name.season == 0 && server == Server::kodi ? std::string{"Specials"} : "Season " + two(*name.season);
-    const std::string episode = name.title + " S" + two(*name.season) + "E" + two(*name.episode) + (name.episode_title.empty() ? std::string{} : " - " + name.episode_title);
+    const std::string range = name.last_episode && *name.last_episode > *name.episode ? "-E" + two(*name.last_episode) : std::string{};
+    const std::string episode = name.title + " S" + two(*name.season) + "E" + two(*name.episode) + range + (name.episode_title.empty() ? std::string{} : " - " + name.episode_title);
 
     return name.title + years + "/" + season + "/" + episode + ending;
 }
