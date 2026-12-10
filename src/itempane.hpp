@@ -93,6 +93,9 @@ private:
     ChipFlow* chips_ = nullptr;
     tal::Label* whence_ = nullptr;
     tal::Label* whither_ = nullptr;
+    tal::Label* whence_word_ = nullptr;
+    tal::Label* whither_word_ = nullptr;
+    int wide_ = 0;
 };
 
 class PaneBar : public tal::Column {

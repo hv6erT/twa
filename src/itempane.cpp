@@ -684,8 +684,8 @@ void FilesSection::paired(const Intake& intake, const EpisodesPairing& pairing) 
 
 // The head of the pane, in the class "pane-head": the picture of the item at the left, beside it
 // its title (in the class "title"), its chips, and two lines: "z" where it lies and "do" where it
-// goes (the words faint, in the class "hint", as wide as the wider and a space), the place cut in
-// the middle when it is too long.
+// goes (the words faint, in the class "hint", as wide as the wider and a space, shown with a place
+// only), the place cut in the middle when it is too long.
 PaneHead::PaneHead() : Row(1) {
     add_class("pane-head");
     picture_ = &children().add<HeadPicture>();
@@ -699,11 +699,13 @@ PaneHead::PaneHead() : Row(1) {
     title_->elide = tal::Elide::end;
     chips_ = &words.children().add<ChipFlow>();
 
-    const int wide = std::max(tal::text::width(said::intake::whence()), tal::text::width(said::intake::whither())) + 1;
-    const auto placed = [&words, wide](const std::string& word) -> tal::Label& {
+    wide_ = std::max(tal::text::width(said::intake::whence()), tal::text::width(said::intake::whither())) + 1;
+
+    const auto placed = [&words](tal::Label*& word) -> tal::Label& {
         tal::Row& row = words.children().add<tal::Row>();
 
-        row.children().add<tal::Label>(padded(word, wide)).add_class("hint");
+        word = &row.children().add<tal::Label>();
+        word->add_class("hint");
 
         tal::Label& place = row.children().add<tal::Label>();
 
@@ -713,16 +715,19 @@ PaneHead::PaneHead() : Row(1) {
         return place;
     };
 
-    whence_ = &placed(said::intake::whence());
-    whither_ = &placed(said::intake::whither());
+    whence_ = &placed(whence_word_);
+    whither_ = &placed(whither_word_);
 }
 
-// Shows `title`, `chips`, where the item lies (`whence`) and where it goes (`whither`).
+// Shows `title`, `chips`, where the item lies (`whence`) and where it goes (`whither`); the words
+// "z" and "do" only before a place, so that a head of no item says nothing.
 void PaneHead::shown(const std::string& title, const std::vector<SheetChip>& chips, const std::string& whence, const std::string& whither) {
     title_->text = title;
     chips_->set(chips);
     whence_->text = whence;
     whither_->text = whither;
+    whence_word_->text = whence.empty() ? std::string{} : padded(said::intake::whence(), wide_);
+    whither_word_->text = whither.empty() ? std::string{} : padded(said::intake::whither(), wide_);
 }
 
 // The head in one line over the view, in the class "pane-bar": the title and the chips, a rule of

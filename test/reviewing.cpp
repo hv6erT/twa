@@ -24,6 +24,7 @@
 #include "desk.hpp"
 #include "intake.hpp"
 #include "intakeform.hpp"
+#include "itempane.hpp"
 #include "journal.hpp"
 #include "library.hpp"
 #include "options.hpp"
@@ -903,4 +904,25 @@ TRIAL("Reviewing: an album with a gap and a track in two formats, its twins sett
     OUGHT(!quiet.flawed("Spokojnie (1988)", Flaw::uneven));
     OUGHT(!quiet.flawed("Spokojnie (1988)", Flaw::twin));
     SAME(quiet.intake->trashed(), std::size_t{0});
+}
+
+// The head of the pane says "from" and "to" only before a place: a head of no item (the review
+// still finding its items) says nothing.
+TRIAL("Reviewing: the head of no item without its words") {
+    Scene scene{{.screen = {60, 6}}};
+    tal::Document document{scene.time()};
+    twa::PaneHead& head = document.children().add<twa::PaneHead>();
+
+    scene.show(document);
+    head.shown({}, {}, {}, {});
+    scene.wait(0ms);
+
+    OUGHT(!scene.where(twa::said::intake::whence()).has_value());
+    OUGHT(!scene.where(twa::said::intake::whither()).has_value());
+
+    head.shown("Heat (1995)", {}, "Heat/", "Heat (1995)/");
+    scene.wait(0ms);
+
+    OUGHT(scene.where(twa::said::intake::whence() + " Heat/").has_value());
+    OUGHT(scene.where(twa::said::intake::whither() + "   Heat (1995)/").has_value());
 }
