@@ -15,9 +15,12 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 # The runtime of C++ of MSVC linked in statically, as talcite links it: one runtime in the whole
 # program (two would each keep their own heap, and what one gave the other could not take back),
-# and twa.exe needs no redistributable of Visual C++ on the machine it runs on.
+# and twa.exe needs no redistributable of Visual C++ on the machine it runs on. The sources are
+# UTF-8, as talcite's are (/utf-8): without it MSVC reads them in the code page of Windows, and a
+# letter beyond ASCII in a literal of char32_t is several characters.
 if(MSVC)
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+  add_compile_options(/utf-8)
 endif()
 
 get_property(multi GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
