@@ -713,7 +713,9 @@ void Intake::arrived() {
 }
 
 // The sources asked of the album of the item `item` (`AlbumInquired`), in the background: its
-// tracks read with the rest of its folder (its artist a clue only when its tags credit one); the disc ID of its log or cue sheet (`disc_read`) and
+// tracks read with the rest of its folder (its artist a clue only when its tags credit one); its
+// barcode and catalogue number, and the numbers of MusicBrainz its album.nfo gives (W10b); the
+// disc ID of its log or cue sheet (`disc_read`) and
 // the releases MusicBrainz names for it; without numbers of MusicBrainz in its tags, what AcoustID
 // hears of a few of its tracks when it is on and fpcalc is beside the program (`listened`); then
 // the releases of its artist and title (else of the titles of its tracks; neither when its tags
@@ -751,6 +753,43 @@ tal::Task<void> Intake::album_inquired(std::size_t item) {
         if (!one.title.empty()) asked.titles.push_back(one.title);
 
         if (!one.release_id.empty() && std::find(asked.releases.begin(), asked.releases.end(), one.release_id) == asked.releases.end()) asked.releases.push_back(one.release_id);
+    }
+
+    // W10b: the barcode and the catalogue number of the tags (the first track that has one), the
+    // catalogue number else of the name of the folder; the numbers of MusicBrainz of album.nfo.
+    for (const Track& one : clues.tracks) {
+        if (clues.barcode.empty()) clues.barcode = one.barcode;
+
+        if (clues.catalog.empty()) clues.catalog = one.catalog;
+    }
+
+    if (clues.catalog.empty()) clues.catalog = catalog_named(before.entry.where.name());
+
+    asked.barcode = clues.barcode;
+    asked.catalog = clues.catalog;
+
+    const auto described = std::find_if(made.rest.begin(), made.rest.end(), [](const tal::fs::Entry& one) { return tal::text::lowered(std::string{one.where.name()}) == "album.nfo"; });
+
+    if (described != made.rest.end()) {
+        std::optional<tal::Bytes> bytes;
+
+        try {
+            bytes = co_await files_->read(described->where);
+        } catch (const tal::Trouble&) {
+        }
+
+        if (const std::optional<Nfo> nfo = bytes ? Nfo::read(tal::text::of(*bytes)) : std::nullopt; nfo && nfo->kind() == NfoKind::album) {
+            if (std::string id = tal::text::lowered(nfo->value("musicbrainzalbumid")); !id.empty()) {
+                clues.described.insert(id);
+
+                if (std::find(asked.releases.begin(), asked.releases.end(), id) == asked.releases.end()) asked.releases.insert(asked.releases.begin(), std::move(id));
+            }
+
+            if (std::string id = tal::text::lowered(nfo->value("musicbrainzreleasegroupid")); !id.empty()) {
+                clues.described.insert(id);
+                asked.groups.push_back(std::move(id));
+            }
+        }
     }
 
     asked.artist = clues.artist == various_artists ? std::string{} : clues.artist;

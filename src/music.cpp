@@ -1,6 +1,7 @@
 #include "music.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <cstdio>
 #include <regex>
@@ -115,6 +116,10 @@ Track track_of(const tal::Path& where, const tal::meta::Description& told, int n
             first(made.release_id, value);
         } else if (named_as(key, {"UFID:http://musicbrainz.org", "MUSICBRAINZ_TRACKID", "----:com.apple.iTunes:MusicBrainz Track Id"})) {
             first(made.recording_id, value);
+        } else if (named_as(key, {"BARCODE", "UPC", "EAN", "TXXX:BARCODE", "TXXX:UPC", "TXXX:EAN", "----:com.apple.iTunes:BARCODE", "----:com.apple.iTunes:UPC"})) {
+            first(made.barcode, value);
+        } else if (named_as(key, {"CATALOGNUMBER", "TXXX:CATALOGNUMBER", "----:com.apple.iTunes:CATALOGNUMBER"})) {
+            first(made.catalog, value);
         }
     }
 
@@ -124,8 +129,8 @@ Track track_of(const tal::Path& where, const tal::meta::Description& told, int n
 namespace {
 
 // `title`, a title of `track`, without the number of the track before it ("01 - Title", "1.
-// Title", "01 Title" of track 1; not "3 Libras", whose number may be its own), without the artist of the track or of its album before it
-// ("Band - Title"), without an ending of sound after it ("Title.mp3"), its underscores as spaces
+// Title", "01 Title" of track 1; not "3 Libras", whose number may be its own), without the artist
+// of the track or of its album before it ("Band - Title"), without an ending of sound after it ("Title.mp3"), its underscores as spaces
 // when it has no spaces and its spaces single; `title` as it is where nothing would be left.
 std::string title_cleaned(std::string title, const Track& track) {
     static const std::regex numbered{R"(^\s*(?:(\d{1,3})\s*[-.]\s*|(0\d)\s+)(.+)$)"};
@@ -170,6 +175,128 @@ std::optional<int> disc_named(std::string_view name) {
     const int made = std::stoi(found.str(1));
 
     return made > 0 && made <= most_discs ? std::optional<int>{made} : std::nullopt;
+}
+
+// The text of a playlist of `bytes`: of an .m3u8 (`eight`) UTF-8; of an .m3u UTF-8 where it is
+// that, else Windows-1250. A mark of UTF-8 before it goes.
+std::string listing_decoded(std::string_view bytes, bool eight) {
+    if (bytes.starts_with("\xEF\xBB\xBF")) bytes.remove_prefix(3);
+
+    return eight || tal::text::valid(bytes) ? std::string{bytes} : decoded_1250(bytes);
+}
+
+// The tracks a playlist of `text` lists, in its order (W10b): the path of each relative to the
+// playlist, its backslashes as slashes and without "./" before it, with the artist and the title
+// of "#EXTINF:seconds,Artist - Title" before it (the title alone without " - "). The other lines
+// beginning with "#", addresses ("http://…") and paths from the root of a disk ("/…", "C:\…",
+// "\\server\…") are passed, as no folder of an album holds them.
+std::vector<Listed> listing_read(std::string_view text) {
+    std::vector<Listed> made;
+    Listed next;
+    std::size_t at = 0;
+
+    while (at <= text.size()) {
+        const std::size_t end = std::min(text.find('\n', at), text.size());
+        std::string line{text.substr(at, end - at)};
+
+        at = end + 1;
+
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t')) line.pop_back();
+
+        line.erase(0, std::min(line.find_first_not_of(" \t"), line.size()));
+
+        if (line.empty()) continue;
+
+        if (line.starts_with('#')) {
+            if (line.size() > 8 && tal::text::lowered(line.substr(0, 8)) == "#extinf:") {
+                const std::size_t comma = line.find(',');
+                const std::string said = comma == std::string::npos ? std::string{} : line.substr(comma + 1);
+                const std::size_t dash = said.find(" - ");
+
+                next = Listed{};
+
+                if (dash != std::string::npos && dash > 0) {
+                    next.artist = said.substr(0, dash);
+                    next.title = said.substr(dash + 3);
+                } else {
+                    next.title = said;
+                }
+            }
+
+            continue;
+        }
+
+        std::replace(line.begin(), line.end(), '\\', '/');
+
+        while (line.starts_with("./")) line.erase(0, 2);
+
+        const bool rooted = line.starts_with('/') || (line.size() > 1 && line[1] == ':') || line.find("://") != std::string::npos;
+
+        if (!rooted) {
+            next.path = line;
+            made.push_back(std::move(next));
+        }
+
+        next = Listed{};
+    }
+
+    return made;
+}
+
+// The artist and the album the name of a playlist (its stem) says, as the name of a folder of an
+// album says them ("Band - Album (1997)"), without a number before it ("00 - Band - Album",
+// "00-band-album") — empty for a name of a disc ("CD1") or of nothing but a number.
+std::string listing_named(std::string_view stem) {
+    static const std::regex numbered{R"(^\s*\d{1,3}\s*[-._ ]\s*(.+)$)"};
+    std::string made{stem};
+    std::smatch found;
+
+    if (std::regex_match(made, found, numbered)) made = found.str(1);
+
+    if (disc_named(made) || made.find_first_not_of("0123456789 -_.") == std::string::npos) return {};
+
+    return made;
+}
+
+// The catalogue number the name of a folder of an album gives in brackets (W10b): the first part in
+// square or round brackets that holds letters and digits and is not all of formats, qualities,
+// kinds of release and numbers, word by word ("[SRCS-9431]", "(ECM 1064)"; not "[FLAC 24-96]",
+// "(2LP)", "[MP3@320]", "[24bit-96kHz]", "(1997)"); empty without one.
+std::string catalog_named(std::string_view name) {
+    static const std::regex bracketed{R"([\[(]([^\])]+)[\])])"};
+    static const std::regex formal{
+        R"(^(?:flac|mp3|aac|alac|ogg|opus|wav|ape|wv|m4a|web|webrip|cd|cdm|cds|cdr|ep|lp|vinyl|sacd|dsd\d*|hdcd|hi|res|hires|lossless|lossy|cbr|vbr|v0|v2|kbps|khz|bit|remaster(?:ed)?|deluxe|edition|bonus|single|vol\.?|volume|part|pt\.?|\d*(?:cd|lp|ep)s?|(?:cd|disc|disk)\d+|\d+(?:\.\d+)?(?:bit|khz|kbps|k)?)$)",
+        std::regex::icase};
+    const std::string text{name};
+
+    for (auto at = std::sregex_iterator{text.begin(), text.end(), bracketed}; at != std::sregex_iterator{}; ++at) {
+        const std::string inside = at->str(1);
+        const bool letters = std::any_of(inside.begin(), inside.end(), [](unsigned char one) { return std::isalpha(one) != 0; });
+        const bool digits = std::any_of(inside.begin(), inside.end(), [](unsigned char one) { return std::isdigit(one) != 0; });
+
+        if (!letters || !digits) continue;
+
+        bool alien = false;
+        std::size_t from = 0;
+
+        while (from < inside.size()) {
+            const std::size_t end = std::min(inside.find_first_of(" ,;-_/@", from), inside.size());
+            const std::string word = inside.substr(from, end - from);
+
+            if (!word.empty() && !std::regex_match(word, formal)) alien = true;
+
+            from = end + 1;
+        }
+
+        if (alien) {
+            const std::size_t first = inside.find_first_not_of(' ');
+            const std::size_t last = inside.find_last_not_of(' ');
+
+            return inside.substr(first, last - first + 1);
+        }
+    }
+
+    return {};
 }
 
 // `one` as its tags mean it, for naming it (W10c, W10d). Its title, artist, album and the artist of

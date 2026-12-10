@@ -1137,7 +1137,7 @@ std::string MusicBrainzSource::searched(const AlbumAsked& asked) {
 // those of its table of contents (`disc`, none where MusicBrainz does not know it), then those of
 // the addresses of pages of the album at other sites (`addresses`: Discogs, Bandcamp…, as
 // MusicBrainz links them to a release or a group) and of the groups of releases (`groups`, a few
-// of each), then the first
+// of each), then those of its barcode and its catalogue number (a few of each), then the first
 // few its search finds (`searched`) — of releases by their title in the order of the score, of
 // recordings by their titles the releases most of them are on. Each once; one that cannot be
 // looked up is passed, unless MusicBrainz refuses; a search that fails with releases named
@@ -1190,6 +1190,21 @@ tal::Task<std::vector<AlbumRelease>> MusicBrainzSource::releases(AlbumAsked aske
         const Value* list = array_at(found, "releases");
 
         for (std::size_t one = 0; list != nullptr && one < list->size() && ids.size() < named_found; ++one) add(text_at(list->at(one), "id"));
+    }
+
+    // The barcode and the catalogue number (W10b), each a search of releases by that field alone.
+    std::string barcode;
+
+    for (const char one : asked.barcode)
+        if (one >= '0' && one <= '9') barcode += one;
+
+    for (const auto& [field, code] : {std::pair{std::string_view{"barcode"}, barcode}, std::pair{std::string_view{"catno"}, asked.catalog}}) {
+        if (code.empty()) continue;
+
+        const Value found = co_await answered(*web_, pace_, request_to("https://musicbrainz.org/ws/2/release/?fmt=json&limit=" + std::to_string(named_found) + "&query=" + query_encoded(std::string{field} + ":" + phrased(code))));
+        const Value* list = array_at(found, "releases");
+
+        for (std::size_t at = 0; list != nullptr && at < list->size() && at < named_found; ++at) add(text_at(list->at(at), "id"));
     }
 
     const std::string query = searched(asked);

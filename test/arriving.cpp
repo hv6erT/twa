@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -1974,6 +1975,71 @@ TRIAL("Arriving: an album without tags told by the lengths of its tracks") {
     digit("r-gb");
 
     SAME(release(), std::string{"r-gb"});
+}
+
+// W10b. An album without tags with its album.nfo: MusicBrainz is asked for the release it names and
+// for the releases of the group it names, and for the catalogue number the name of its folder
+// gives; the release album.nfo names is chosen, and what speaks for it says album.nfo.
+TRIAL("Arriving: an album named by its album.nfo and the catalogue number of its folder") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+    const std::vector<std::string> names{"Airbag", "Paranoid Android", "Subterranean Homesick Alien"};
+    const std::string folder = "/Oczekujące/Radiohead - OK Computer [NODATA 02]";
+
+    furnished(desk);
+    desk.folder("/Muzyka");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    desk.folder(folder);
+    desk.file(folder + "/track01.mp3", twa::trial::mp3({}, 201000ms));
+    desk.file(folder + "/track02.mp3", twa::trial::mp3({}, 179200ms));
+    desk.file(folder + "/track03.mp3", twa::trial::mp3({}, 240600ms));
+    desk.file(folder + "/album.nfo", R"(<?xml version="1.0"?><album><title>OK Computer</title><musicbrainzalbumid>R-US</musicbrainzalbumid>
+                                         <musicbrainzreleasegroupid>g-ok</musicbrainzreleasegroupid></album>)");
+    desk.web->script = {
+        {"&release-group=g-ok", 200, R"({"releases": [{"id": "r-gb"}, {"id": "r-us"}]})"},
+        {"query=catno", 200, R"({"releases": [{"id": "r-ox"}]})"},
+        {"/ws/2/release/r-gb?", 200, ok_release("r-gb", "g-ok", "OK Computer", "OK Computer", 1997, 1997, "GB", {2004, 1796, 2401}, names)},
+        {"/ws/2/release/r-us?", 200, ok_release("r-us", "g-ok", "OK Computer", "OK Computer", 1997, 1997, "US", {2004, 1796, 2401}, names)},
+        {"/ws/2/release/r-ox?", 200, ok_release("r-ox", "g-ox", "OK Computer OKNOTOK 1997 2017", "OK Computer OKNOTOK 1997 2017", 2017, 2017, "GB", {2004, 1796, 2401, 3000}, names)}};
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.folder(2).go(Path{"/Muzyka"});
+    shown.settled();
+    shown.pasted({"Radiohead - OK Computer [NODATA 02]"}, false);
+
+    twa::IntakeForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    UNTIL(desk.loop, !window->intake()->recognizing());
+    shown.settled();
+
+    const twa::Intake::Item& one = shown.item("Radiohead - OK Computer [NODATA 02]");
+    const auto asked = [&desk](const std::string& piece) {
+        return std::count_if(desk.web->asked.begin(), desk.web->asked.end(), [&piece](const tal::net::Request& each) { return each.url.text().find(piece) != std::string::npos; });
+    };
+
+    OUGHT(one.album.has_value() && one.album->release.has_value());
+
+    if (!one.album || !one.album->release) return;
+
+    SAME(one.album->releases[*one.album->release].id, std::string{"r-us"});
+    SAME(one.album->judged.verdict, twa::Verdict::certain);
+    SAME(one.album->clues.catalog, std::string{"NODATA 02"});
+    SAME(one.album->clues.described, (std::set<std::string>{"r-us", "g-ok"}));
+    SAME(one.known.target, std::string{"Radiohead/OK Computer (1997)"});
+    SAME(asked("catno%3A%22NODATA%2002%22"), std::ptrdiff_t{1});
+    SAME(asked("/ws/2/recording/"), std::ptrdiff_t{0});
+
+    window->point(shown.index("Radiohead - OK Computer [NODATA 02]"));
+    scene.wait(0ms);
+
+    const std::string& evidence = window->pane().tracks().evidence();
+
+    OUGHT(evidence.find("✓ " + twa::said::intake::ev_nfo()) != std::string::npos);
 }
 
 // W8f: what comes in with a description of another film (Ronin bringing Heat's: another title,

@@ -728,7 +728,9 @@ tal::Task<std::vector<Poster>> Inquiry::pictures(Form form, std::vector<Identity
 }
 
 // The releases of the album `asked` (its artist and title, else the titles of its tracks; its
-// table of contents, the releases it is named by) from the first source that knows albums, the answer kept with the others; none when it has none; the last trouble when every source that knows albums failed.
+// table of contents, the releases it is named by, its barcode and catalogue number) from the first
+// source that knows albums, the answer kept with the others; none when it has none; the last
+// trouble when every source that knows albums failed.
 tal::Task<std::vector<AlbumRelease>> Inquiry::releases(AlbumAsked asked) {
     co_await opened();
 
@@ -744,6 +746,11 @@ tal::Task<std::vector<AlbumRelease>> Inquiry::releases(AlbumAsked asked) {
     for (const std::string& id : asked.groups) key += "#group:" + id;
 
     for (const std::string& address : asked.addresses) key += "#address:" + address;
+
+    if (!asked.barcode.empty()) key += "#barcode:" + barcode_normalized(asked.barcode);
+
+    if (!asked.catalog.empty()) key += "#catalog:" + catalog_normalized(asked.catalog);
+
     std::optional<tal::Trouble> failed;
 
     for (std::size_t at = 0; at < sources_.size(); ++at) {

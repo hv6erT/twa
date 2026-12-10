@@ -347,10 +347,14 @@ Recognized episode_named(const Recognized& series, Recognized file, const Teleca
 
 // The tracks in the folder `folder` of `files` and in the folders of its discs ("Disc 2", "CD2"),
 // as their tags say them (`now` the year), the disc of a folder taken where the tags say none; in
-// order of their paths. What cannot be read is a track of its name alone.
+// order of their paths. What cannot be read is a track of its name alone. A playlist in the folder
+// (.m3u8, .m3u: `listing_read`), the one of them that lists most of its tracks, adds (W10b): the
+// tracks in other folders within it that it lists, each such folder a disc in the order it lists
+// them (after the tracks of the folder itself); a number by its order on its disc where the tags give none; the artist and the title of
+// its "#EXTINF" where the tags give no title; and its name, which may name the album
+// (`Track::listed`, `listing_named`).
 tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal::Path folder, int now) {
     std::vector<Track> made;
-    std::vector<std::pair<tal::Path, std::optional<int>>> sounds;
     std::vector<tal::fs::Entry> inside;
 
     try {
@@ -359,44 +363,158 @@ tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal:
         co_return made;
     }
 
+    // The sound files that may be tracks, by their paths within the folder in small letters: where
+    // each is, the disc its folder names, and the folder it is in ("" for the folder itself).
+    struct Sound {
+        tal::Path where{};
+        std::optional<int> disc{};
+        std::string within{};
+        bool taken = false;
+    };
+
+    std::map<std::string, Sound> sounds;
+    std::map<std::string, tal::Path> others;
+    std::vector<tal::fs::Entry> playlists;
+
+    const auto listed_in = [&sounds](const std::vector<tal::fs::Entry>& entries, std::optional<int> disc, const std::string& within, bool taken) {
+        for (const tal::fs::Entry& one : entries)
+            if (!folder_like(one) && sound(one.where.name()))
+                sounds.emplace(tal::text::lowered((within.empty() ? std::string{} : within + "/") + std::string{one.where.name()}), Sound{one.where, disc, within, taken});
+    };
+
+    listed_in(inside, std::nullopt, {}, true);
+
     for (const tal::fs::Entry& one : inside) {
+        const std::string name{one.where.name()};
+
         if (!folder_like(one)) {
-            if (sound(one.where.name())) sounds.emplace_back(one.where, std::nullopt);
+            const std::string lowered = tal::text::lowered(name);
+
+            if (lowered.ends_with(".m3u") || lowered.ends_with(".m3u8")) playlists.push_back(one);
 
             continue;
         }
 
-        const std::optional<int> disc = disc_named(one.where.name());
+        const std::optional<int> disc = disc_named(name);
 
-        if (!disc) continue;
+        if (!disc) {
+            others.emplace(tal::text::lowered(name), one.where);
 
-        std::vector<tal::fs::Entry> disc_inside;
+            continue;
+        }
 
         try {
-            disc_inside = co_await files->list(one.where);
+            listed_in(co_await files->list(one.where), disc, name, true);
         } catch (const tal::Trouble&) {
-            continue;
         }
-
-        for (const tal::fs::Entry& track : disc_inside)
-            if (!folder_like(track) && sound(track.where.name())) sounds.emplace_back(track.where, disc);
     }
 
-    std::sort(sounds.begin(), sounds.end(), [](const auto& one, const auto& other) { return one.first.text() < other.first.text(); });
+    std::sort(playlists.begin(), playlists.end(), [](const tal::fs::Entry& one, const tal::fs::Entry& other) { return one.where.text() < other.where.text(); });
 
-    for (const auto& [where, disc] : sounds) {
-        Track one;
+    std::vector<Listed> listing;
+    std::string listing_name;
+    std::size_t most = 0;
 
-        one.where = where;
+    for (const tal::fs::Entry& one : playlists) {
+        std::optional<tal::Bytes> bytes;
 
         try {
-            const tal::meta::Description told = co_await tal::meta::described(where, files);
-
-            one = track_of(where, told, now);
+            bytes = co_await files->read(one.where);
         } catch (const tal::Trouble&) {
         }
 
-        if (!one.disc && disc) one.disc = disc;
+        if (!bytes) continue;
+
+        const std::string text = tal::text::of(*bytes);
+        std::vector<Listed> read = listing_read(listing_decoded(text, tal::text::lowered(std::string{one.where.name()}).ends_with(".m3u8")));
+        std::size_t covered = 0;
+
+        for (const Listed& entry : read) {
+            const std::string path = tal::text::lowered(entry.path);
+            const std::size_t slash = path.find('/');
+
+            if (slash != std::string::npos && path.find('/', slash + 1) == std::string::npos && !sounds.contains(path)) {
+                const auto other = others.find(path.substr(0, slash));
+
+                if (other != others.end()) {
+                    try {
+                        listed_in(co_await files->list(other->second), std::nullopt, std::string{other->second.name()}, false);
+                    } catch (const tal::Trouble&) {
+                    }
+
+                    others.erase(other);
+                }
+            }
+
+            if (sounds.contains(path)) ++covered;
+        }
+
+        if (covered > most) {
+            most = covered;
+            listing = std::move(read);
+            listing_name = listing_named(one.where.stem());
+        }
+    }
+
+    // What the playlist says of each track it lists: its number on its disc, its artist and title.
+    // The other folders it lists are discs after the tracks of the folder itself, which are disc 1.
+    const bool loose = std::any_of(sounds.begin(), sounds.end(), [](const auto& one) { return one.second.taken && one.second.within.empty(); });
+    std::map<std::string, std::pair<int, Listed>> listed_as;
+    std::map<std::string, int> on_disc;
+    std::vector<std::string> other_discs;
+
+    for (Listed& entry : listing) {
+        const auto found = sounds.find(tal::text::lowered(entry.path));
+
+        if (found == sounds.end() || listed_as.contains(found->first)) continue;
+
+        Sound& one = found->second;
+
+        if (!one.taken) {
+            if (std::find(other_discs.begin(), other_discs.end(), one.within) == other_discs.end()) other_discs.push_back(one.within);
+
+            one.disc = static_cast<int>(std::find(other_discs.begin(), other_discs.end(), one.within) - other_discs.begin()) + (loose ? 2 : 1);
+            one.taken = true;
+        }
+
+        listed_as.emplace(found->first, std::pair{++on_disc[one.within], std::move(entry)});
+    }
+
+    std::vector<const std::pair<const std::string, Sound>*> ordered;
+
+    for (const auto& one : sounds)
+        if (one.second.taken) ordered.push_back(&one);
+
+    std::sort(ordered.begin(), ordered.end(), [](const auto* one, const auto* other) { return one->second.where.text() < other->second.where.text(); });
+
+    for (const auto* entry : ordered) {
+        const Sound& sounded = entry->second;
+        Track one;
+
+        one.where = sounded.where;
+
+        try {
+            const tal::meta::Description told = co_await tal::meta::described(sounded.where, files);
+
+            one = track_of(sounded.where, told, now);
+        } catch (const tal::Trouble&) {
+        }
+
+        if (!one.disc && sounded.disc) one.disc = sounded.disc;
+
+        if (const auto listed = listed_as.find(entry->first); listed != listed_as.end()) {
+            const Listed& line = listed->second.second;
+
+            if (!one.number) one.number = listed->second.first;
+
+            if (one.title.empty() && !line.title.empty()) {
+                one.title = line.title;
+
+                if (one.artist.empty()) one.artist = line.artist;
+            }
+
+            one.listed = listing_name;
+        }
 
         made.push_back(track_tidied(std::move(one)));
     }
@@ -406,9 +524,10 @@ tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal:
 
 // The album in `folder` of `tracks`, under the root `root` of `files` (`now` the year), as the
 // layout of the servers wants it: its artist, title and year the commonest of its tracks' (Various
-// Artists when no artist holds three in five of them; else what the name of its folder says:
-// "Artist - Album (Year)", "Artist - Year - Album", or "Album (Year)" and "Year - Album" in the
-// folder of its artist within the library),
+// Artists when no artist holds three in five of them; else what the name of its playlist says when
+// it names an artist and an album, else the name of its folder: "Artist - Album (Year)", "Artist
+// - Year - Album", or "Album (Year)" and "Year - Album" in the folder of its artist within the
+// library),
 // every file of it with
 // its place under that one artist (the tracks named by their numbers and titles, in folders of
 // discs when it has many; the rest of the folder beside them). In place when nothing moves; to be
@@ -449,7 +568,12 @@ Recognized album_named(const tal::Path& root, const tal::Path& folder, std::vect
 
     if (album.empty()) {
         static const std::regex dated{R"(^(?:(.+?)\s+-\s+)?(\d{4})\s+-\s+(.+)$)"};
-        const std::string folder_name{folder.name()};
+        std::vector<std::string> listings;
+
+        for (const Track& one : tracks) listings.push_back(one.listed);
+
+        const std::string listing = commonest(listings).first;
+        const std::string folder_name = listing.find(" - ") != std::string::npos ? listing : std::string{folder.name()};
         std::smatch found;
         Named name = named(tal::Path{folder_name + ".flac"}, now);
 

@@ -28,6 +28,9 @@ struct Track {
     std::optional<std::chrono::milliseconds> length{};
     std::string release_id{};
     std::string recording_id{};
+    std::string barcode{};
+    std::string catalog{};
+    std::string listed{};
 
     [[nodiscard]] std::string credited() const { return album_artist.empty() ? artist : album_artist; }
 
@@ -36,11 +39,27 @@ struct Track {
 
 inline constexpr std::string_view various_artists = "Various Artists";
 
+struct Listed {
+    std::string path{};
+    std::string artist{};
+    std::string title{};
+
+    friend bool operator==(const Listed&, const Listed&) = default;
+};
+
 [[nodiscard]] Track track_of(const tal::Path& where, const tal::meta::Description& told, int now);
 
 [[nodiscard]] Track track_tidied(Track one);
 
 [[nodiscard]] std::optional<int> disc_named(std::string_view name);
+
+[[nodiscard]] std::string listing_decoded(std::string_view bytes, bool eight);
+
+[[nodiscard]] std::vector<Listed> listing_read(std::string_view text);
+
+[[nodiscard]] std::string listing_named(std::string_view stem);
+
+[[nodiscard]] std::string catalog_named(std::string_view name);
 
 [[nodiscard]] std::optional<int> year_said(std::string_view date, int now);
 

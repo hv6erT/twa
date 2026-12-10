@@ -57,6 +57,8 @@ struct AlbumAsked {
     std::vector<std::string> releases{};
     std::vector<std::string> groups{};
     std::vector<std::string> addresses{};
+    std::string barcode{};
+    std::string catalog{};
 
     friend bool operator==(const AlbumAsked&, const AlbumAsked&) = default;
 };
@@ -90,6 +92,12 @@ struct AlbumWeighing {
     double by_discs = 1.0;
     double by_edition = 1.0;
     double by_status = 1.0;
+    bool described = false;
+    bool barcoded = false;
+    bool catalogued = false;
+    double by_described = 1.0;
+    double by_barcode = 1.0;
+    double by_catalog = 1.0;
 
     [[nodiscard]] double score() const;
 
@@ -129,11 +137,18 @@ struct AlbumClues {
     std::set<std::string> read{};
     std::map<std::string, std::size_t> heard{};
     std::size_t printed = 0;
+    std::set<std::string> described{};
+    std::string barcode{};
+    std::string catalog{};
 };
 
 [[nodiscard]] std::vector<std::string> edition_marks(std::string_view name);
 
 [[nodiscard]] std::string album_title_normalized(std::string_view title);
+
+[[nodiscard]] std::string barcode_normalized(std::string_view code);
+
+[[nodiscard]] std::string catalog_normalized(std::string_view code);
 
 [[nodiscard]] AlbumWeighing album_weighed(const AlbumClues& clues, const AlbumRelease& one);
 

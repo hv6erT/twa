@@ -51,7 +51,8 @@ std::string weight_said(int weight) {
 }
 
 // What speaks for `one` and against it in words, by its weighing `weighing` against the album on
-// the disk (`clues`): the numbers in the tags, the table of the disc, AcoustID, the lengths, the
+// the disk (`clues`): the numbers in the tags and in album.nfo, the barcode and the catalogue
+// number, the table of the disc, AcoustID, the lengths, the
 // count, the titles of the tracks, the title of the album, the artist, the year, the discs, the
 // marks of the edition and the status; the title and the year said even when the disk has none,
 // the rest only when they weigh anything.
@@ -60,6 +61,12 @@ std::vector<Evidence> album_evidence(const AlbumClues& clues, const AlbumRelease
     const auto add = [&made](std::string what, std::string text, double factor) { made.push_back(Evidence{std::move(what), std::move(text), weight_of(factor)}); };
 
     if (weighing.by_ids != 1.0) add(said::intake::ev_tags(), weighing.tagged ? said::intake::ev_tags_release() : weighing.by_ids > 1.0 ? said::intake::ev_tags_in() : said::intake::ev_tags_out(), weighing.by_ids);
+
+    if (weighing.by_described != 1.0) add(said::intake::ev_nfo(), weighing.described ? said::intake::ev_nfo_release() : said::intake::ev_nfo_group(), weighing.by_described);
+
+    if (weighing.barcoded) add(said::intake::ev_barcode(), said::intake::ev_code_same(), weighing.by_barcode);
+
+    if (weighing.catalogued) add(said::intake::ev_catalog(), said::intake::ev_code_same(), weighing.by_catalog);
 
     if (weighing.by_disc != 1.0) add(said::intake::ev_disc(), weighing.read ? said::intake::ev_disc_in() : said::intake::ev_disc_out(), weighing.by_disc);
 

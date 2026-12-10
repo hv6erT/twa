@@ -90,6 +90,14 @@ constexpr double unread_disc = 0.5;
 constexpr double each_heard = 5.0;
 constexpr double each_unheard = 0.5;
 
+// The numbers of MusicBrainz in album.nfo beside the album: the release, its group (W10b). The
+// barcode and the catalogue number of the tags or the name of its folder, the same as the
+// release's; another says nothing, as one barcode goes on many pressings and back.
+constexpr double described_release = 50.0;
+constexpr double described_group = 10.0;
+constexpr double same_barcode = 30.0;
+constexpr double same_catalog = 5.0;
+
 // The weight of "none of them": certain at 0.95 and more, close from 0.2, as for films.
 constexpr double unknown_weight = 20.0;
 constexpr double certain_share = 0.95;
@@ -363,7 +371,9 @@ std::vector<std::optional<std::size_t>> aligned(const std::vector<Track>& tracks
 }
 
 // The weight of the release: every factor together.
-double AlbumWeighing::score() const { return by_ids * by_disc * by_heard * by_lengths * by_count * by_title * by_tracks * by_artist * by_year * by_discs * by_edition * by_status; }
+double AlbumWeighing::score() const {
+    return by_ids * by_disc * by_heard * by_lengths * by_count * by_title * by_tracks * by_artist * by_year * by_discs * by_edition * by_status * by_described * by_barcode * by_catalog;
+}
 
 // The marks of an edition in `name` ("Deluxe Edition", "2011 Remaster"), each once, in order.
 std::vector<std::string> edition_marks(std::string_view name) {
@@ -374,6 +384,29 @@ std::vector<std::string> edition_marks(std::string_view name) {
 
         if (!mark.empty() && std::find(made.begin(), made.end(), mark) == made.end()) made.emplace_back(mark);
     }
+
+    return made;
+}
+
+// A barcode as its digits alone, without the zeros before them, so that a UPC (12 digits) and the
+// EAN of it (a 0 before) are one; empty without digits.
+std::string barcode_normalized(std::string_view code) {
+    std::string made;
+
+    for (const char one : code)
+        if (one >= '0' && one <= '9' && (!made.empty() || one != '0')) made += one;
+
+    return made;
+}
+
+// A catalogue number as its letters (small) and digits alone: "SRCS-9431", "srcs 9431" and
+// "SRCS9431" are one.
+std::string catalog_normalized(std::string_view code) {
+    std::string made;
+
+    for (const char one : code)
+        if ((one >= '0' && one <= '9') || (one >= 'a' && one <= 'z')) made += one;
+        else if (one >= 'A' && one <= 'Z') made += static_cast<char>(one - 'A' + 'a');
 
     return made;
 }
@@ -475,6 +508,24 @@ AlbumWeighing album_weighed(const AlbumClues& clues, const AlbumRelease& one) {
     }
 
     made.by_ids = kept(made.by_ids, 2);
+
+    // The numbers of album.nfo, the barcode and the catalogue number.
+    if (!clues.described.empty()) {
+        made.described = clues.described.contains(one.id);
+
+        if (made.described) made.by_described = described_release;
+        else if (!one.group_id.empty() && clues.described.contains(one.group_id)) made.by_described = described_group;
+    }
+
+    if (const std::string mine_code = barcode_normalized(clues.barcode); !mine_code.empty() && mine_code == barcode_normalized(one.barcode)) {
+        made.barcoded = true;
+        made.by_barcode = same_barcode;
+    }
+
+    if (const std::string mine_code = catalog_normalized(clues.catalog); !mine_code.empty() && mine_code == catalog_normalized(one.catalog)) {
+        made.catalogued = true;
+        made.by_catalog = same_catalog;
+    }
 
     // The table of contents and AcoustID.
     if (!clues.read.empty()) {

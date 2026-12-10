@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -15,6 +17,7 @@
 #include "tal/testing.hpp"
 
 #include "albums.hpp"
+#include "albumsaid.hpp"
 #include "desk.hpp"
 #include "folder.hpp"
 #include "incoming.hpp"
@@ -660,4 +663,158 @@ TRIAL("Music: MusicBrainz by the table of contents and by the titles of tracks")
     SAME(desk.web->asked.size(), asked);
     SAME(ids(tal::wait(desk.loop, inquiry.releases(twa::AlbumAsked{"Band", "", {"One", "Two"}}))), (std::vector<std::string>{"r-5", "r-4"}));
     OUGHT(tal::wait(desk.loop, inquiry.releases(twa::AlbumAsked{{}, {}, {}, "unknown"})).empty());
+}
+
+// W10b. A playlist as it is written: the paths of its tracks (backslashes, "./"), the artist and
+// the title of "#EXTINF", the lines of other kinds and the paths beyond the folder passed; an .m3u
+// in Windows-1250 read as that. Its name says an album without its number, nothing as a disc's.
+// The catalogue number of the name of a folder; the formats and the qualities are none. The
+// barcode and the catalogue number of the tags.
+TRIAL("Music: playlists read, their names, catalogue numbers in the names of folders") {
+    const std::vector<twa::Listed> read = twa::listing_read(
+        "#EXTM3U\r\n#EXTINF:215,Kult - Hurra\r\nb.mp3\r\n\r\n#EXTINF:200,Wódka\r\n.\\a.mp3\r\n# a note\r\nBonus\\c.mp3\r\nhttp://x/y.mp3\r\nC:\\Muzyka\\z.mp3\r\n/z.mp3\r\n  d.mp3  ");
+
+    SAME(read, (std::vector<twa::Listed>{{"b.mp3", "Kult", "Hurra"}, {"a.mp3", "", "Wódka"}, {"Bonus/c.mp3", "", ""}, {"d.mp3", "", ""}}));
+    SAME(twa::listing_decoded("W\xF3" "dka", false), std::string{"Wódka"});
+    SAME(twa::listing_decoded("W\xC3\xB3" "dka", false), std::string{"Wódka"});
+    SAME(twa::listing_decoded("\xEF\xBB\xBF" "a.mp3", true), std::string{"a.mp3"});
+    SAME(twa::listing_named("00 - Kult - Spokojnie (1988)"), std::string{"Kult - Spokojnie (1988)"});
+    SAME(twa::listing_named("00-kult-spokojnie"), std::string{"kult-spokojnie"});
+    SAME(twa::listing_named("CD1"), std::string{});
+    SAME(twa::listing_named("01"), std::string{});
+    SAME(twa::catalog_named("Kult - Spokojnie (1988) [SRCS-9431]"), std::string{"SRCS-9431"});
+    SAME(twa::catalog_named("Keith Jarrett - The Köln Concert (ECM 1064)"), std::string{"ECM 1064"});
+    SAME(twa::catalog_named("Album [FLAC 24-96] (2LP) [MP3@320] [24bit-96kHz] (1997) [CD1] [Hi-Res] (Vol. 2)"), std::string{});
+    SAME(twa::catalog_named("Album (Deluxe Edition)"), std::string{});
+
+    const Track coded = twa::track_of(Path{"/a.flac"}, told({Field{Scheme::vorbis, "BARCODE", std::string{"0724384260927"}}, Field{Scheme::id3v2, "TXXX:CATALOGNUMBER", std::string{"SRCS-9431"}}}), 2026);
+
+    SAME(coded.barcode, std::string{"0724384260927"});
+    SAME(coded.catalog, std::string{"SRCS-9431"});
+}
+
+// W10b. The tracks of an album without tags as its playlist lists them: the one of two playlists
+// that lists more of them; a number by its order on its disc, the artist and the title of
+// "#EXTINF", a folder within it the playlist lists a disc after those of the folder itself; the
+// name of the playlist names the album where the folder does not.
+TRIAL("Music: an album without tags numbered, titled and named by its playlist") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+
+    desk.folder("/Muzyka/rip/Bonus");
+    desk.file("/Muzyka/rip/a.mp3", "bez tagów");
+    desk.file("/Muzyka/rip/b.mp3", "bez tagów");
+    desk.file("/Muzyka/rip/Bonus/c.mp3", "bez tagów");
+    desk.file("/Muzyka/rip/00 - Kult - Spokojnie (1988).m3u", "#EXTM3U\r\n#EXTINF:215,Kult - Hurra\r\nb.mp3\r\n#EXTINF:200,Kult - W\xF3" "dka\r\n.\\a.mp3\r\nBonus\\c.mp3\r\n");
+    desk.file("/Muzyka/rip/CD1.m3u8", "a.mp3\n");
+
+    const std::vector<Track> tracks = tal::wait(desk.loop, twa::album_tracks(files, Path{"/Muzyka/rip"}, 2026));
+
+    SAME(tracks.size(), std::size_t{3});
+
+    if (tracks.size() != 3) return;
+
+    SAME(tracks[0].where.text(), std::string{"/Muzyka/rip/Bonus/c.mp3"});
+    SAME(tracks[0].disc, std::optional<int>{2});
+    SAME(tracks[0].number, std::optional<int>{1});
+    SAME(tracks[1].title, std::string{"Wódka"});
+    SAME(tracks[1].artist, std::string{"Kult"});
+    SAME(tracks[1].number, std::optional<int>{2});
+    SAME(tracks[2].title, std::string{"Hurra"});
+    SAME(tracks[2].number, std::optional<int>{1});
+    SAME(tracks[2].listed, std::string{"Kult - Spokojnie (1988)"});
+
+    const Recognized album = tal::wait(desk.loop, twa::album_recognized(files, Path{"/Muzyka"}, Path{"/Muzyka/rip"}, tracks, 2026));
+
+    SAME(album.target, std::string{"Kult/Spokojnie (1988)"});
+    SAME(album.standing, Standing::moving);
+    OUGHT(std::find(album.inside.begin(), album.inside.end(), std::pair<std::string, std::string>{"rip/b.mp3", "Kult/Spokojnie (1988)/Disc 1/01 - Hurra.mp3"}) != album.inside.end());
+    OUGHT(std::find(album.inside.begin(), album.inside.end(), std::pair<std::string, std::string>{"rip/Bonus/c.mp3", "Kult/Spokojnie (1988)/Disc 2/01 - c.mp3"}) != album.inside.end());
+
+    desk.file("/Muzyka/rip/a.mp3", tagged("Kult", "Spokojnie", "Wódka", "5", "1988"));
+
+    const std::vector<Track> tagged_tracks = tal::wait(desk.loop, twa::album_tracks(files, Path{"/Muzyka/rip"}, 2026));
+
+    SAME(tagged_tracks[1].number, std::optional<int>{5});
+}
+
+// W10b. The numbers of album.nfo, the barcode and the catalogue number weighed: the release it
+// names much for it, a release of the group it names for it; the same barcode (a UPC and its EAN
+// one) and the same catalogue number (written otherwise) for it, others saying nothing; each said.
+TRIAL("Music: album.nfo, the barcode and the catalogue number weighed") {
+    twa::AlbumClues disk = album_clues(1979, {201, 179, 241});
+    twa::AlbumRelease uk = release("uk", 1979, 1979, {200, 180, 240});
+    twa::AlbumRelease other = release("other", 1979, 1979, {200, 180, 240});
+
+    other.group_id = "g-other";
+    disk.described = {"uk", "g"};
+
+    SAME(twa::album_weighed(disk, uk).by_described, 50.0);
+    OUGHT(twa::album_weighed(disk, uk).described);
+    SAME(twa::album_weighed(disk, release("us", 1979, 1979, {200, 180, 240})).by_described, 10.0);
+    SAME(twa::album_weighed(disk, other).by_described, 1.0);
+
+    disk.described.clear();
+    disk.barcode = "724384260927";
+    disk.catalog = "srcs 9431";
+    uk.barcode = "0724384260927";
+    uk.catalog = "SRCS-9431";
+    other.barcode = "5099902987422";
+
+    const twa::AlbumWeighing coded = twa::album_weighed(disk, uk);
+
+    SAME(coded.by_barcode, 30.0);
+    SAME(coded.by_catalog, 5.0);
+    SAME(twa::album_weighed(disk, other).by_barcode, 1.0);
+    SAME(twa::album_weighed(disk, other).by_catalog, 1.0);
+    OUGHT(coded.score() > twa::album_weighed(disk, other).score());
+    SAME(twa::barcode_normalized("0 724384 260927"), std::string{"724384260927"});
+    SAME(twa::catalog_normalized("SRCS-9431"), std::string{"srcs9431"});
+
+    const std::vector<twa::Evidence> spoken = twa::album_evidence(disk, uk, coded);
+    const auto has = [&spoken](const std::string& what, const std::string& text) {
+        return std::any_of(spoken.begin(), spoken.end(), [&](const twa::Evidence& one) { return one.what == what && one.said == text && one.weight > 0; });
+    };
+
+    OUGHT(has(twa::said::intake::ev_barcode(), twa::said::intake::ev_code_same()));
+    OUGHT(has(twa::said::intake::ev_catalog(), twa::said::intake::ev_code_same()));
+
+    disk.described = {"g"};
+
+    const std::vector<twa::Evidence> grouped = twa::album_evidence(disk, uk, twa::album_weighed(disk, uk));
+
+    OUGHT(std::any_of(grouped.begin(), grouped.end(), [](const twa::Evidence& one) { return one.what == twa::said::intake::ev_nfo() && one.said == twa::said::intake::ev_nfo_group(); }));
+}
+
+// W10b. MusicBrainz asked by the barcode (its digits) and by the catalogue number, a few releases
+// of each, the answer kept by them.
+TRIAL("Music: MusicBrainz by the barcode and by the catalogue number") {
+    Desk desk;
+    using Line = twa::trial::ScriptedWeb::Line;
+
+    desk.folder("/Muzyka");
+    desk.web->script = {
+        Line{"query=barcode%3A%220724384260927%22", 200, R"({"releases": [{"id": "r-1"}]})"},
+        Line{"query=catno%3A%22SRCS-9431%22", 200, R"({"releases": [{"id": "r-2"}, {"id": "r-1"}]})"},
+        Line{"/ws/2/release/r-1?", 200, R"({"id": "r-1", "title": "One", "barcode": "0724384260927", "media": []})"},
+        Line{"/ws/2/release/r-2?", 200, R"({"id": "r-2", "title": "Two", "media": []})"},
+    };
+
+    const std::vector<std::shared_ptr<twa::Source>> sources{std::make_shared<twa::MusicBrainzSource>()};
+    twa::Inquiry inquiry{tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, sources};
+    twa::AlbumAsked asked;
+
+    asked.barcode = "0 724384 260927";
+    asked.catalog = "SRCS-9431";
+
+    std::vector<std::string> ids;
+
+    for (const twa::AlbumRelease& one : tal::wait(desk.loop, inquiry.releases(asked))) ids.push_back(one.id);
+
+    SAME(ids, (std::vector<std::string>{"r-1", "r-2"}));
+
+    const std::size_t before = desk.web->asked.size();
+
+    (void)tal::wait(desk.loop, inquiry.releases(asked));
+    SAME(desk.web->asked.size(), before);
 }
