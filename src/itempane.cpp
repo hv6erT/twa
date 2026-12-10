@@ -807,14 +807,23 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
         settles_.emplace_back(one, std::move(made));
     }
 
-    heard_.add(view_->on<tal::Scrolled>([this](tal::Scrolled&) { moved(); }));
+    heard_.add(view_->on<tal::Arranged>([this](tal::Arranged& what) {
+        if (&what.target() == view_) moved();
+    }));
 }
 
 ItemPane::~ItemPane() = default;
 
-// The view moved, or its room or its extent changed: the bar raised once the title of the head is
-// out of sight, and `PaneScrolled` told.
+// The view laid out anew, once the frame is laid out (the view tells `Scrolled` while it is laid
+// out, when nothing may change yet; moving it lays it out anew too): when it moved, or its room or
+// its extent changed, the bar raised once the title of the head is out of sight, and
+// `PaneScrolled` told.
 void ItemPane::moved() {
+    const std::array<std::size_t, 3> now{view_->top(), view_->extent(), view_->window()};
+
+    if (now == seen_) return;
+
+    seen_ = now;
     bar_->raise(view_->top() > 0);
 
     PaneScrolled told;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <map>
 #include <memory>
@@ -274,6 +275,7 @@ private:
     std::optional<std::size_t> item_;
     bool picking_ = false;
     bool linked_ = false;
+    std::array<std::size_t, 3> seen_{};
     std::string heading_;
     std::vector<std::string> detail_;
     std::string picture_key_;
