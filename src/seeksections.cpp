@@ -748,8 +748,8 @@ void DetailSection::shown(const WorkSeeking& seeking, std::optional<std::size_t>
 }
 
 // The rows of the episodes: each file with its box, name, the season and the number it is given
-// (in the part "warn" when another file has that number too), the title of its episode and its
-// length.
+// (both in the part "field", as fields to type in; "field-warn" when another file has that number
+// too), the title of its episode and its length.
 class EpisodesSection::Rows : public tal::Model {
 public:
     // A file a row.
@@ -766,8 +766,8 @@ public:
         switch (column) {
             case 0: return plain(pair.on ? "■" : "□", pair.on ? "on" : "original");
             case 1: return plain(file.name);
-            case 2: return plain(pair.number ? std::to_string(pairing.season()) : std::string{"—"}, "code");
-            case 3: return plain(pair.number ? std::to_string(*pair.number) : std::string{}, pairing.doubled(row) ? "warn" : "code");
+            case 2: return plain(" " + std::to_string(pairing.season()), "field");
+            case 3: return plain(" " + (pair.number ? std::to_string(*pair.number) : std::string{}), pairing.doubled(row) ? "field-warn" : "field");
             case 4: return episode != nullptr ? plain(episode->title) : plain("—", "original");
             default:
                 if (episode != nullptr && episode->runtime) return plain(said::episodes::minutes(std::to_string(episode->runtime->count())), "original");
@@ -794,20 +794,61 @@ private:
 // file under the cursor the episode before or after, digits type its number, Alt+← → turn the
 // season, Space leaves it out or takes it back, Alt+N numbers it and those under it one after
 // another.
+// The table of the files of the episodes, as high as its rows: with the focus, the caret stands in
+// the number of the file under the cursor while one is typed there (`typing`, after its digits)
+// or while it has none (at its start), as in a field.
+class EpisodesSection::Files : public ResultTable {
+public:
+    explicit Files(std::shared_ptr<tal::Model> model) : ResultTable(std::move(model)) {}
+
+    // Shows the files of `pairing` (none: nothing).
+    void bind(const EpisodesPairing* pairing) {
+        pairing_ = pairing;
+        typing_.reset();
+    }
+
+    // The file whose number is typed now (none: no number typed).
+    [[nodiscard]] std::optional<std::size_t> typing() const { return typing_; }
+
+    // The number of the file `file` typed now (none: no number typed).
+    void typing(std::optional<std::size_t> file) { typing_ = file; }
+
+    // Where the caret stands, inside the box: in the cell of the number of the current row.
+    [[nodiscard]] std::optional<tal::Caret> caret() const override {
+        const std::size_t row = shown();
+
+        if (pairing_ == nullptr || row >= pairing_->pairs().size() || row < top() || row >= top() + window()) return std::nullopt;
+
+        const std::optional<int> number = pairing_->pairs()[row].number;
+
+        if (number && typing_ != row) return std::nullopt;
+
+        const tal::Sides in = inset();
+        const tal::Area at = cell(row, 3, area().size.wide - in.left - in.right);
+        const int digits = number ? static_cast<int>(std::to_string(*number).size()) : 0;
+
+        return tal::Caret{{at.at.x + 1 + digits, above() + static_cast<int>(row - top())}};
+    }
+
+private:
+    const EpisodesPairing* pairing_ = nullptr;
+    std::optional<std::size_t> typing_;
+};
+
 EpisodesSection::EpisodesSection() : rows_(std::make_shared<Rows>()) {
     add_class("episodes");
     named_ = &heading(said::episodes::heading(std::string{}));
     season_ = &children().add<tal::Label>();
     season_->elide = tal::Elide::end;
-    files_ = &children().add<ResultTable>(rows_);
+    files_ = &children().add<Files>(rows_);
     files_->add_class("results");
     files_->columns = std::vector<tal::Heading>{{std::string{}, tal::Share{0, 1}, tal::Edge::start},          {said::episodes::column_file(), tal::Share{3, 16}, tal::Edge::start},
-                                                {said::episodes::column_season(), tal::Share{0, 5}, tal::Edge::start}, {said::episodes::column_number(), tal::Share{0, 5}, tal::Edge::start},
+                                                {said::episodes::column_season(), tal::Share{0, 4}, tal::Edge::start}, {said::episodes::column_number(), tal::Share{0, 4}, tal::Edge::start},
                                                 {said::episodes::column_title(), tal::Share{2, 10, 1}, tal::Edge::start}, {said::episodes::column_length(), tal::Share{0, 8, 2}, tal::Edge::end}};
     summary_ = &children().add<tal::Label>();
     summary_->elide = tal::Elide::end;
     heard_.add(files_->on<tal::Changed>([this](tal::Changed& what) {
-        if (what.of(files_->current)) typing_.reset();
+        if (what.of(files_->current)) files_->typing(std::nullopt);
     }));
     heard_.add(files_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         if (pairing_ == nullptr) return;
@@ -825,7 +866,7 @@ EpisodesSection::EpisodesSection() : rows_(std::make_shared<Rows>()) {
             return;
         }
 
-        typing_.reset();
+        files_->typing(std::nullopt);
 
         if (by != 0 && mods == tal::Mods{}) pairing_->step(file, by);
         else if (by != 0 && mods == tal::Mods{.alt = true}) pairing_->turn(by);
@@ -845,9 +886,9 @@ void EpisodesSection::typed(int digit) {
     if (file >= pairing_->pairs().size()) return;
 
     const std::optional<int> was = pairing_->pairs()[file].number;
-    const int made = typing_ == file && was ? *was * 10 + digit : digit;
+    const int made = files_->typing() == file && was ? *was * 10 + digit : digit;
 
-    typing_ = file;
+    files_->typing(file);
 
     if (made < 1000) pairing_->number(file, made);
 }
@@ -856,9 +897,12 @@ void EpisodesSection::typed(int digit) {
 void EpisodesSection::bind(EpisodesPairing* pairing) {
     pairing_ = pairing;
     rows_->bind(pairing);
+    files_->bind(pairing);
     files_->current = 0;
-    typing_.reset();
 }
+
+// The table of the files.
+tal::Table& EpisodesSection::files() const { return *files_; }
 
 // The section as the pairing stands.
 void EpisodesSection::shown() {

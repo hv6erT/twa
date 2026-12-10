@@ -195,7 +195,7 @@ class EpisodesSection : public Section {
 public:
     EpisodesSection();
 
-    [[nodiscard]] tal::Table& files() const { return *files_; }
+    [[nodiscard]] tal::Table& files() const;
 
     [[nodiscard]] const tal::Label& season() const { return *season_; }
 
@@ -209,6 +209,7 @@ public:
 
 private:
     class Rows;
+    class Files;
 
     void typed(int digit);
 
@@ -216,9 +217,8 @@ private:
     std::shared_ptr<Rows> rows_;
     tal::Label* named_ = nullptr;
     tal::Label* season_ = nullptr;
-    tal::Table* files_ = nullptr;
+    Files* files_ = nullptr;
     tal::Label* summary_ = nullptr;
-    std::optional<std::size_t> typing_;
     tal::Hooks heard_;
 };
 

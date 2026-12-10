@@ -1062,7 +1062,9 @@ TRIAL("Searching: a series chosen for files without their episodes pairs them in
 
 // A series whose source gives no episodes: while the episodes are asked the pane says so; then the
 // files are numbered by hand, in a season of their own, the episodes named by their codes alone:
-// digits give a file its number, Alt+N numbers the rest after it, Alt+→ turns the season.
+// the season and the number stand as fields, the caret in the number of the current file while it
+// has none or one is typed there; digits give a file its number, Alt+N numbers the rest after it,
+// Alt+→ turns the season.
 TRIAL("Searching: episodes the source does not give, numbered by hand") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
@@ -1105,11 +1107,26 @@ TRIAL("Searching: episodes the source does not give, numbered by hand") {
     SAME(numbers_of(*pairing), (std::vector<int>{0, 0, 0}));
     OUGHT(pane->episodes().season().text->find(twa::said::episodes::unlisted()) != std::string::npos);
 
-    pane->episodes().files().current = 0;
+    tal::Table& files = pane->episodes().files();
+
+    files.current = 0;
+    scene.wait(0ms);
+
+    const std::optional<tal::Caret> empty = scene.caret();
+
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&files));
+    SAME(files.model().entry(0, 2), (tal::Entry{" 1", "field", {}, tal::Elide::end, false}));
+    SAME(files.model().entry(0, 3), (tal::Entry{" ", "field", {}, tal::Elide::end, false}));
+    OUGHT(empty.has_value());
+
     scene.press(Key{U'1'});
     scene.wait(0ms);
 
+    const std::optional<tal::Caret> typing = scene.caret();
+
     SAME(numbers_of(*pairing), (std::vector<int>{1, 0, 0}));
+    SAME(files.model().entry(0, 3).text, std::string{" 1"});
+    OUGHT(empty && typing && typing->at.y == empty->at.y && typing->at.x == empty->at.x + 1);
     SAME(shown.item("Lalka - odc.avi").known.target, std::string{"Lalka (1978)/Season 01/Lalka S01E01.avi"});
     OUGHT(!shown.item("Lalka - odc(1).avi").known.name.numbered());
 
@@ -1119,6 +1136,7 @@ TRIAL("Searching: episodes the source does not give, numbered by hand") {
     scene.wait(0ms);
 
     SAME(numbers_of(*pairing), (std::vector<int>{1, 2, 3}));
+    OUGHT(!scene.caret().has_value());
     SAME(pairing->season(), 2);
     SAME(*pane->episodes().summary().text, twa::said::episodes::numbered("3", "3") + " · " + twa::said::episodes::once());
     SAME(shown.item("Lalka - odc(2).avi").known.target, std::string{"Lalka (1978)/Season 02/Lalka S02E03.avi"});
