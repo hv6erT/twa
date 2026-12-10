@@ -408,6 +408,12 @@ add_executable(twa-measure tools/measure.cpp)
 target_link_libraries(twa-measure PRIVATE twa-core)
 twa_warned(twa-measure)
 
+# The corpus of names (tools/names.cpp): what twa reads from the names of a list of paths, or how
+# that differs from a table made before; a tool for development, outside the release.
+add_executable(twa-names tools/names.cpp)
+target_link_libraries(twa-names PRIVATE twa-core)
+twa_warned(twa-names)
+
 if(TWA_TESTS)
   file(GLOB TWA_TEST_SOURCES CONFIGURE_DEPENDS "test/*.cpp")
   add_executable(twa-test ${TWA_TEST_SOURCES})
