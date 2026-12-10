@@ -1,12 +1,15 @@
 #include "music.hpp"
 
+#include <algorithm>
 #include <charconv>
-#include <regex>
 #include <cstdio>
+#include <regex>
 #include <utility>
 #include <variant>
 
 #include "tal/text.hpp"
+
+#include "codepages.hpp"
 
 // The music of a library: a track as its tags say it (whatever scheme holds them: ID3, Vorbis,
 // iTunes, APE, ID3v1), and where the layout of the servers puts it: the artist of the album, the
@@ -118,6 +121,41 @@ Track track_of(const tal::Path& where, const tal::meta::Description& told, int n
     return made;
 }
 
+namespace {
+
+// `title`, a title of `track`, without the number of the track before it ("01 - Title", "1.
+// Title", "01 Title" of track 1; not "3 Libras", whose number may be its own), without the artist of the track or of its album before it
+// ("Band - Title"), without an ending of sound after it ("Title.mp3"), its underscores as spaces
+// when it has no spaces and its spaces single; `title` as it is where nothing would be left.
+std::string title_cleaned(std::string title, const Track& track) {
+    static const std::regex numbered{R"(^\s*(?:(\d{1,3})\s*[-.]\s*|(0\d)\s+)(.+)$)"};
+    static const std::regex ended{R"(^(.+)\.(?:mp3|flac|m4a|ogg|opus|wav|wma|aac|ape|wv)$)", std::regex::icase};
+    static const std::regex spaces{R"(\s{2,})"};
+    const std::string given = title;
+    std::smatch found;
+
+    if (track.number && std::regex_match(title, found, numbered) && std::stoi(found.str(found[1].matched ? 1 : 2)) == *track.number) title = found.str(3);
+
+    if (const std::size_t dash = title.find(" - "); dash != std::string::npos && dash > 0) {
+        const std::string who = tal::text::lowered(title.substr(0, dash));
+
+        if ((!track.artist.empty() && who == tal::text::lowered(track.artist)) || (!track.album_artist.empty() && who == tal::text::lowered(track.album_artist))) title = title.substr(dash + 3);
+    }
+
+    if (std::regex_match(title, found, ended)) title = found.str(1);
+
+    if (title.find(' ') == std::string::npos) std::replace(title.begin(), title.end(), '_', ' ');
+
+    title = std::regex_replace(title, spaces, " ");
+
+    const std::size_t first = title.find_first_not_of(' ');
+    const std::size_t last = title.find_last_not_of(' ');
+
+    return first == std::string::npos ? given : title.substr(first, last - first + 1);
+}
+
+}
+
 // The number of the disc a folder of an album names ("Disc 2", "CD2", "CD 1", "Disk 1", "Dysk 1",
 // "Płyta 1", also with a title after it: "CD1 - Live"); none for another, and none for a number
 // past `most_discs`, which no album has, or for 0.
@@ -134,12 +172,15 @@ std::optional<int> disc_named(std::string_view name) {
     return made > 0 && made <= most_discs ? std::optional<int>{made} : std::nullopt;
 }
 
-// `one` with what its name says where its tags say nothing, and its title without the disc a tag
-// puts before it. A title tag "CD1 - Title" ("Disc 1 - ", "CD 1 - ") gives its disc and keeps
-// "Title". Without a title tag the name of the file gives it: a disc before it ("CD1 - "), a disc
-// and a number ("1-01 Title"), or a number ("01 - Title", "01. Title", "01 Title"); then "Artist -
-// Title" gives the artist when the tags have none, and the title alone when the artist is the one of
-// the tags. A disc or a number the tags give stays.
+// `one` as its tags mean it, for naming it (W10c, W10d). Its title, artist, album and the artist of
+// its album put right where they are UTF-8 once read as Windows-1250 or -1252 (`unmangled`). A
+// title tag "CD1 - Title" ("Disc 1 - ", "CD 1 - ") gives its disc and keeps "Title". Without a
+// title tag the name of the file gives it: a disc before it ("CD1 - "), a disc and a number ("1-01
+// Title"), or a number ("01 - Title", "01. Title", "01 Title"); then "Artist - Title" gives the
+// artist when the tags have none. The title then goes without the number of the track before it
+// ("01 - Title" of track 1), without the artist of the tags before it ("Band - Title"), without
+// an ending of sound after it ("Title.mp3"), its underscores as spaces when it has no spaces and
+// its spaces single. A disc or a number the tags give stays.
 Track track_tidied(Track one) {
     static const std::regex disc_first{R"(^\s*(?:cd|disc|disk|dysk)\s*(\d{1,3})\s*[-–._]\s*(.+)$)", std::regex::icase};
     static const std::regex disc_track{R"(^\s*(\d{1,2})-(\d{1,3})(?:\s*[-.]\s*|[\s_]+)(.+)$)"};
@@ -150,11 +191,15 @@ Track track_tidied(Track one) {
         if (!one.disc) one.disc = std::stoi(digits);
     };
 
+    for (std::string* text : {&one.title, &one.artist, &one.album, &one.album_artist}) *text = unmangled(*text);
+
     if (!one.title.empty()) {
         if (std::regex_match(one.title, found, disc_first)) {
             disc_given(found.str(1));
             one.title = found.str(2);
         }
+
+        one.title = title_cleaned(one.title, one);
 
         return one;
     }
@@ -189,7 +234,7 @@ Track track_tidied(Track one) {
         }
     }
 
-    one.title = rest;
+    one.title = title_cleaned(rest, one);
 
     return one;
 }

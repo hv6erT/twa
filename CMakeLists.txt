@@ -86,6 +86,7 @@ add_library(twa-core STATIC
   src/carried.cpp
   src/checks.cpp
   src/chips.cpp
+  src/codepages.cpp
   src/commands.cpp
   src/console.cpp
   src/folder.cpp

@@ -25,6 +25,7 @@
 
 #include "tal/testing.hpp"
 
+#include "codepages.hpp"
 #include "desk.hpp"
 #include "folder.hpp"
 #include "founding.hpp"
@@ -519,6 +520,56 @@ TRIAL("Library: tracks and albums named past their numbers and discs") {
     SAME(album("/M/Band - 2003 - Jeden").target, std::string{"Band/Jeden (2003)"});
     SAME(album("/M/Band/2003 - Jeden").target, std::string{"Band/Jeden (2003)"});
     SAME(album("/M/Band - Jeden (2003) [FLAC]").target, std::string{"Band/Jeden (2003)"});
+}
+
+// W10d. A title of a track as its tags mean it: without its number ("01 - Title", "1. Title", "01
+// Title" of track 1, not "3 Libras" of track 3), without the artist of the tags before it, without
+// an ending of sound, its underscores as spaces and its spaces single; a real dash in it stays. Its
+// tags put right where UTF-8 was read as Windows-1252 or -1250; a name of letters of either page
+// that is no such thing stays.
+TRIAL("Library: titles of tracks as their tags mean them, the code pages put right") {
+    const auto cleaned = [](const char* title, std::optional<int> number = std::nullopt, const char* artist = "") {
+        twa::Track made;
+
+        made.where = Path{"/M/A/x.mp3"};
+        made.title = title;
+        made.number = number;
+        made.artist = artist;
+
+        return twa::track_tidied(made).title;
+    };
+
+    SAME(cleaned("01 - Title", 1), std::string{"Title"});
+    SAME(cleaned("1. Title", 1), std::string{"Title"});
+    SAME(cleaned("01 Title", 1), std::string{"Title"});
+    SAME(cleaned("02 - Title", 1), std::string{"02 - Title"});
+    SAME(cleaned("3 Libras", 3), std::string{"3 Libras"});
+    SAME(cleaned("Band - Title", 1, "Band"), std::string{"Title"});
+    SAME(cleaned("band - Title", std::nullopt, "Band"), std::string{"Title"});
+    SAME(cleaned("Other - Title", 1, "Band"), std::string{"Other - Title"});
+    SAME(cleaned("Title.mp3"), std::string{"Title"});
+    SAME(cleaned("Some_Title"), std::string{"Some Title"});
+    SAME(cleaned("Some_Title  Two"), std::string{"Some_Title Two"});
+    SAME(cleaned("01"), std::string{"01"});
+
+    SAME(twa::unmangled("KrakÃ³w"), std::string{"Kraków"});
+    SAME(twa::unmangled("KrakĂłw"), std::string{"Kraków"});
+    SAME(twa::unmangled("Å‚Ã³dÅº"), std::string{"łódź"});
+    SAME(twa::unmangled("Mötley Crüe"), std::string{"Mötley Crüe"});
+    SAME(twa::unmangled("Łódź"), std::string{"Łódź"});
+    SAME(twa::unmangled("plain"), std::string{"plain"});
+    SAME(twa::decoded_1250("\xA3\xF3\x64\x9F"), std::string{"Łódź"});
+
+    twa::Track mangled;
+
+    mangled.where = Path{"/M/A/x.mp3"};
+    mangled.title = "Ä†ma";
+    mangled.album = "ZÅ‚oto";
+
+    const twa::Track repaired = twa::track_tidied(mangled);
+
+    SAME(repaired.title, std::string{"Ćma"});
+    SAME(repaired.album, std::string{"Złoto"});
 }
 
 // An episode named without its season, as Polish names and plain ones say it ("odc. 5",
