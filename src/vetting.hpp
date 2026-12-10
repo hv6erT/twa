@@ -53,6 +53,8 @@ struct Reports {
 
 inline constexpr std::size_t head_bytes = 64;
 
+[[nodiscard]] bool artwork_named(std::string_view stem);
+
 [[nodiscard]] Vetted vetted(std::string_view place, const tal::Bytes& head, const Vetting& rules);
 
 [[nodiscard]] tal::Task<Vetted> vetted(tal::Port<tal::fs::Files> files, tal::Path file, std::string place, Vetting rules);

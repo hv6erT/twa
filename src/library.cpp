@@ -41,9 +41,12 @@ constexpr std::array<std::string_view, 14> film_endings{"mkv", "mp4", "avi", "m4
 constexpr std::array<std::string_view, 10> sound_endings{"mp3", "flac", "m4a", "ogg", "opus", "wav", "wma", "aac", "ape", "wv"};
 
 // The words of `Holding` and `Server` as library.json writes them.
-constexpr std::array<std::pair<Holding, std::string_view>, 2> holding_words{{{Holding::films, "films"}, {Holding::music, "music"}}};
+constexpr std::array<std::pair<Holding, std::string_view>, 3> holding_words{{{Holding::films, "films"}, {Holding::music, "music"}, {Holding::memories, "memories"}}};
 
 constexpr std::array<std::pair<Server, std::string_view>, 3> server_words{{{Server::jellyfin, "jellyfin"}, {Server::plex, "plex"}, {Server::kodi, "kodi"}}};
+
+// The words of `MemoryLayout` as library.json writes them.
+constexpr std::array<std::pair<MemoryLayout, std::string_view>, 4> layout_words{{{MemoryLayout::days, "days"}, {MemoryLayout::months, "months"}, {MemoryLayout::events, "events"}, {MemoryLayout::kept, "kept"}}};
 
 // Whether the ending of `name`, case aside, is one of `endings`.
 template <std::size_t N>
@@ -379,6 +382,14 @@ std::string_view server_word(Server one) {
     return "jellyfin";
 }
 
+// The word of `one` in library.json.
+std::string_view layout_word(MemoryLayout one) {
+    for (const auto& [value, word] : layout_words)
+        if (value == one) return word;
+
+    return "days";
+}
+
 // library.json of `one`, its version first.
 std::string written(const Library& one) {
     tal::json::Value made = tal::json::Value::object();
@@ -391,6 +402,8 @@ std::string written(const Library& one) {
     made.put("trash_days", tal::json::Value{static_cast<std::int64_t>(one.trash_days)});
     made.put("retag", tal::json::Value{one.retag});
     made.put("choosing", tal::json::Value{static_cast<std::int64_t>(one.choosing)});
+    made.put("layout", tal::json::Value{std::string{layout_word(one.layout)}});
+    made.put("dated_names", tal::json::Value{one.dated_names});
 
     return tal::json::written(made, true) + "\n";
 }
@@ -398,7 +411,8 @@ std::string written(const Library& one) {
 // What library.json `text` says: a library of this twa; one of the old twa (a version before this
 // one, or none); or broken, with why and where, for a text that is not JSON, not an object, or
 // whose fields are missing or unknown. Its tags written from MusicBrainz (`retag`) and the threshold
-// of choosing alone (`choosing`, one of `choosing_thresholds`) may be missing: off.
+// of choosing alone (`choosing`, one of `choosing_thresholds`) may be missing: off; so may the
+// layout of memories (`layout`: by days) and their names by the moment taken (`dated_names`: on).
 Shelf read_shelf(std::string_view text) {
     Shelf made;
     tal::json::Value document;
@@ -466,6 +480,20 @@ Shelf read_shelf(std::string_view text) {
             return wrong("choosing", choosing);
 
         made.library.choosing = static_cast<int>(choosing->integer());
+    }
+
+    if (const tal::json::Value* layout = document.find("layout")) {
+        const auto laid = std::find_if(layout_words.begin(), layout_words.end(), [layout](const auto& one) { return layout->kind() == tal::json::Kind::string && one.second == layout->string(); });
+
+        if (laid == layout_words.end()) return wrong("layout", layout);
+
+        made.library.layout = laid->first;
+    }
+
+    if (const tal::json::Value* dated = document.find("dated_names")) {
+        if (dated->kind() != tal::json::Kind::boolean) return wrong("dated_names", dated);
+
+        made.library.dated_names = dated->boolean();
     }
 
     return made;
@@ -639,9 +667,17 @@ std::string under(const tal::Path& root, const tal::Path& file) {
 // Whether `name` is sound by its ending.
 bool sound(std::string_view name) { return ends_in(name, sound_endings); }
 
-// What a library of what `census` counted holds: music where sound outnumbers films, films
-// otherwise.
-Holding guessed(const Census& census) { return census.sounds > census.videos ? Holding::music : Holding::films; }
+// What a library of what `census` counted holds, films being the videos whose names say no moment
+// they were taken: music where sound outnumbers films and is at least as much as the photos and the
+// recordings so named; memories where those outnumber films; films otherwise.
+Holding guessed(const Census& census) {
+    const std::size_t films = census.videos - std::min(census.dated, census.videos);
+    const std::size_t memories = census.photos + census.dated;
+
+    if (census.sounds > films && census.sounds >= memories) return Holding::music;
+
+    return memories > films ? Holding::memories : Holding::films;
+}
 
 namespace {
 

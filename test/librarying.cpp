@@ -175,7 +175,7 @@ std::ostream& operator<<(std::ostream& into, const Named& one) {
 // a text that is not JSON or not an object, and a field missing or unknown are broken, with why
 // and where.
 TRIAL("Library: library.json written and read back, the old and the broken told apart") {
-    for (const Holding holding : {Holding::films, Holding::music})
+    for (const Holding holding : {Holding::films, Holding::music, Holding::memories})
         for (const Server server : {Server::jellyfin, Server::plex, Server::kodi})
             for (const bool nfo : {false, true})
                 for (const bool certain : {false, true}) {
@@ -196,6 +196,23 @@ TRIAL("Library: library.json written and read back, the old and the broken told 
          twa::said::library::broken(twa::said::library::field("choosing") + twa::said::library::place("1", "93")));
     SAME(twa::read_shelf(R"({"version": 2, "kind": "films", "server": "plex", "nfo": true, "certain": true, "retag": 1})").trouble,
          twa::said::library::broken(twa::said::library::field("retag") + twa::said::library::place("1", "90")));
+
+    for (const twa::MemoryLayout layout : {twa::MemoryLayout::days, twa::MemoryLayout::months, twa::MemoryLayout::events, twa::MemoryLayout::kept})
+        for (const bool dated : {false, true}) {
+            Library memories{Holding::memories};
+
+            memories.layout = layout;
+            memories.dated_names = dated;
+            OUGHT(twa::read_shelf(twa::written(memories)).library == memories);
+        }
+
+    const Library bare = twa::read_shelf(R"({"version": 2, "kind": "memories", "server": "jellyfin", "nfo": false, "certain": false})").library;
+
+    OUGHT(bare.holding == Holding::memories && bare.layout == twa::MemoryLayout::days && bare.dated_names);
+    SAME(twa::read_shelf(R"({"version": 2, "kind": "memories", "server": "plex", "nfo": true, "certain": true, "layout": "weeks"})").trouble,
+         twa::said::library::broken(twa::said::library::field("layout") + twa::said::library::place("1", "94")));
+    SAME(twa::read_shelf(R"({"version": 2, "kind": "memories", "server": "plex", "nfo": true, "certain": true, "dated_names": "yes"})").trouble,
+         twa::said::library::broken(twa::said::library::field("dated_names") + twa::said::library::place("1", "99")));
 
     const std::string text = twa::written(Library{Holding::music, Server::kodi, false, true});
 
@@ -328,7 +345,9 @@ TRIAL("Library: the old .twa set aside whole, an unreadable library.json broken"
     OUGHT(broken.trouble.size() > said.size() && broken.trouble.starts_with(said));
 }
 
-// Films and sound by their endings, case aside; music is guessed where sound outnumbers films.
+// Films and sound by their endings, case aside; music is guessed where sound outnumbers films and
+// is at least as much as the memories (photos, and videos whose names say when they were taken,
+// which are no films), memories where they outnumber films.
 TRIAL("Library: films and sound by their endings, what a folder holds guessed") {
     for (const std::string_view one : {"a.mkv", "a.MP4", "a.avi", "a.m4v", "a.ts", "a.webm"}) OUGHT(twa::video(one) && !twa::sound(one));
     for (const std::string_view one : {"a.mp3", "a.FLAC", "a.m4a", "a.opus", "a.wv"}) OUGHT(twa::sound(one) && !twa::video(one));
@@ -338,6 +357,23 @@ TRIAL("Library: films and sound by their endings, what a folder holds guessed") 
     OUGHT(twa::guessed(Census{0, 2, 2, 0, {}}) == Holding::films);
     OUGHT(twa::guessed(Census{0, 2, 3, 0, {}}) == Holding::music);
     OUGHT(twa::guessed(Census{0, 3, 2, 0, {}}) == Holding::films);
+
+    const auto counted = [](std::size_t videos, std::size_t sounds, std::size_t photos, std::size_t dated) {
+        Census made{0, videos, sounds, 0, {}};
+
+        made.photos = photos;
+        made.dated = dated;
+
+        return twa::guessed(made);
+    };
+
+    OUGHT(counted(0, 0, 5, 0) == Holding::memories);
+    OUGHT(counted(3, 0, 2, 0) == Holding::films);
+    OUGHT(counted(3, 0, 2, 2) == Holding::memories);
+    OUGHT(counted(3, 0, 0, 3) == Holding::memories);
+    OUGHT(counted(0, 4, 4, 0) == Holding::music);
+    OUGHT(counted(0, 4, 5, 0) == Holding::memories);
+    OUGHT(counted(1, 0, 1, 0) == Holding::films);
 }
 
 // The names: a release with its tags ("Heat.1995.1080p.BluRay", "[YTS]"), a title that is a year
@@ -724,8 +760,8 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
     FoundingView& view = shown.founding_view();
 
     SAME(shown.document.focused(), static_cast<tal::Node*>(&view.choices().list()));
-    OUGHT(scene.where(twa::said::library::new_heading("/home/Filmy")).has_value());
-    OUGHT(scene.where(twa::said::library::counted("3", "0", "1")).has_value());
+    OUGHT(scene.where("/home/Filmy").has_value());
+    OUGHT(scene.where(twa::said::library::counted("3", "0", "0", "1")).has_value());
     OUGHT(scene.where(twa::said::library::nfo_seen()).has_value());
     OUGHT(scene.where("→ Heat (1995)/Heat (1995).mkv").has_value());
     OUGHT(scene.where("✔ Dług (1999)/Dług (1999).mp4").has_value());
@@ -736,8 +772,9 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
     SAME(examples[0].first, std::string{"Heat (1995)/Heat.1995.1080p.BluRay.x264.mkv"});
     SAME(choice(view.choices(), 1), "  ◉ " + twa::said::library::films());
     SAME(choice(view.choices(), 2), "  ○ " + twa::said::library::music());
-    SAME(view.choices().list().model().rows(), std::size_t{14});
-    SAME(choice(view.choices(), 11), "  ◉ " + twa::said::library::days("30"));
+    SAME(choice(view.choices(), 3), "  ○ " + twa::said::library::memories());
+    SAME(view.choices().list().model().rows(), std::size_t{22});
+    SAME(choice(view.choices(), 19), "  ◉ " + twa::said::library::days("30"));
 
     scene.press(Key{Code::down});
     scene.press(*tal::Key::from_string("Space"));
@@ -746,7 +783,7 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
     OUGHT(card->library().holding == Holding::music);
     SAME(choice(view.choices(), 2), "  ◉ " + twa::said::library::music());
     OUGHT(card->examples().empty());
-    OUGHT(scene.where(twa::said::library::music_later()).has_value());
+    OUGHT(scene.where(twa::said::library::no_music()).has_value());
 
     scene.press(Key{Code::up});
     scene.press(Key{Code::enter});
@@ -754,7 +791,7 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
 
     OUGHT(card->library().holding == Holding::films);
 
-    for (int step = 0; step < 5; ++step) scene.press(Key{Code::down});
+    for (int step = 0; step < 6; ++step) scene.press(Key{Code::down});
 
     scene.press(*tal::Key::from_string("Space"));
     settled(desk, scene);
@@ -769,7 +806,7 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
 
     OUGHT(!card->library().nfo);
 
-    view.choices().list().current = std::size_t{13};
+    view.choices().list().current = std::size_t{21};
     scene.press(Key{Code::down});
     settled(desk, scene);
 
@@ -850,6 +887,86 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
     settled(desk, scene);
 
     OUGHT(shown.founding() == nullptr);
+}
+
+// A folder of photos is guessed memories, artwork aside: one founding card for every kind, with the
+// layout of folders and the names of memories in place of the server and NFO, and no choosing
+// alone; the examples show where the first photos go by the layout chosen, a photo nothing dates
+// staying. Films chosen show their own groups, the layout kept for when memories come back. Found,
+// the library is written as chosen, its folder card shows when each memory was taken, and Library
+// → Review does not go there.
+TRIAL("Library: memories guessed, laid out and founded on the one founding card") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    desk.folder("/home/Zdjęcia/DCIM");
+    desk.folder("/home/Zdjęcia/Skany");
+    desk.file("/home/Zdjęcia/IMG-20240715-WA0003.jpg", "");
+    desk.file("/home/Zdjęcia/folder.jpg", "");
+    desk.file("/home/Zdjęcia/DCIM/IMG_20240714_183205.jpg", "");
+    desk.file("/home/Zdjęcia/Skany/babcia 1985.jpg", "");
+
+    Shown shown{desk, scene};
+
+    shown.folder().go(Path{"/home/Zdjęcia"});
+    settled(desk, scene);
+    scene.press(*tal::Key::from_string("Alt+B"));
+    settled(desk, scene);
+
+    FoundingCard* card = shown.founding();
+
+    OUGHT(card != nullptr);
+    SAME(card->census().photos, std::size_t{3});
+    OUGHT(card->library().holding == Holding::memories);
+
+    FoundingView& view = shown.founding_view();
+
+    OUGHT(scene.where(twa::said::library::counted("0", "0", "3", "0")).has_value());
+    SAME(view.choices().list().model().rows(), std::size_t{18});
+    SAME(choice(view.choices(), 3), "  ◉ " + twa::said::library::memories());
+    SAME(choice(view.choices(), 4), twa::said::library::layout());
+    SAME(choice(view.choices(), 5), "  ◉ " + twa::said::library::by_days());
+    SAME(choice(view.choices(), 10), "  ■ " + twa::said::library::dated_names());
+    SAME(choice(view.choices(), 11), twa::said::library::tidying());
+    OUGHT(!scene.where(twa::said::library::choosing()).has_value());
+    OUGHT(!scene.where(twa::said::library::server()).has_value());
+    OUGHT(scene.where("→ 2024/2024-07-15/2024-07-15 WA0003.jpg").has_value());
+    OUGHT(scene.where("→ 2024/2024-07-14/2024-07-14 18.32.05.jpg").has_value());
+    OUGHT(scene.where("· " + twa::said::library::undated()).has_value());
+
+    view.choices().list().current = std::size_t{6};
+    scene.press(*tal::Key::from_string("Space"));
+    settled(desk, scene);
+
+    OUGHT(card->library().layout == twa::MemoryLayout::months);
+    OUGHT(scene.where("→ 2024/07/2024-07-14 18.32.05.jpg").has_value());
+
+    view.choices().list().current = std::size_t{1};
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(card->library().holding == Holding::films);
+    OUGHT(scene.where(twa::said::library::server()).has_value());
+    OUGHT(!scene.where(twa::said::library::layout()).has_value());
+    OUGHT(scene.where(twa::said::library::no_films()).has_value());
+
+    view.choices().list().current = std::size_t{3};
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(choice(view.choices(), 6), "  ◉ " + twa::said::library::by_months());
+
+    view.found().action().run();
+    settled(desk, scene);
+
+    Library wanted{Holding::memories};
+
+    wanted.layout = twa::MemoryLayout::months;
+
+    OUGHT(shown.founding() == nullptr);
+    OUGHT(shelf_in(desk, "/home/Zdjęcia").library == wanted);
+    OUGHT(scene.where(twa::said::shelf::taken()).has_value());
+    OUGHT(!shown.screen->commands().find("library-tidy")->enabled());
 }
 
 // A folder of music is guessed music. The old twa's `.twa` is told, and the button that founds says
@@ -977,30 +1094,30 @@ TRIAL("Library: the options of the library of the active folder") {
     OUGHT(dynamic_cast<twa::OptionsCard&>(*shown.card()).part() == twa::OptionsPart::library);
     OUGHT(scene.where(twa::said::library::options_heading("/home/Filmy")).has_value());
     OUGHT(view.list() != nullptr);
-    SAME(view.list()->model().rows(), std::size_t{20});
-    SAME(view.list()->model().entry(9, 0).text, "  □ " + twa::said::library::certain());
+    SAME(view.list()->model().rows(), std::size_t{22});
+    SAME(view.list()->model().entry(11, 0).text, "  □ " + twa::said::library::certain());
 
     view.list()->focus();
-    view.list()->current = std::size_t{9};
+    view.list()->current = std::size_t{11};
     scene.press(*tal::Key::from_string("Space"));
     settled(desk, scene);
 
     OUGHT(shelf_in(desk, "/home/Filmy").library == (Library{Holding::films, Server::jellyfin, true, true}));
 
-    view.list()->current = std::size_t{5};
+    view.list()->current = std::size_t{6};
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
     OUGHT(shelf_in(desk, "/home/Filmy").library == (Library{Holding::films, Server::plex, true, true}));
 
-    view.list()->current = std::size_t{19};
+    view.list()->current = std::size_t{21};
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
     SAME(shelf_in(desk, "/home/Filmy").library.trash_days, 0);
-    SAME(view.list()->model().entry(10, 0).text, twa::said::library::choosing());
+    SAME(view.list()->model().entry(12, 0).text, twa::said::library::choosing());
 
-    view.list()->current = std::size_t{13};
+    view.list()->current = std::size_t{15};
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
@@ -1010,10 +1127,10 @@ TRIAL("Library: the options of the library of the active folder") {
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
-    SAME(view.list()->model().rows(), std::size_t{21});
-    SAME(view.list()->model().entry(10, 0).text, "  □ " + twa::said::library::retag());
+    SAME(view.list()->model().rows(), std::size_t{23});
+    SAME(view.list()->model().entry(12, 0).text, "  □ " + twa::said::library::retag());
 
-    view.list()->current = std::size_t{10};
+    view.list()->current = std::size_t{12};
     scene.press(Key{Code::enter});
     settled(desk, scene);
 

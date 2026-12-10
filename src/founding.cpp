@@ -10,7 +10,9 @@
 #include "tal/trouble.hpp"
 
 #include "evidence.hpp"
+#include "music.hpp"
 #include "said.hpp"
+#include "vetting.hpp"
 
 namespace twa {
 
@@ -24,6 +26,14 @@ constexpr std::size_t shown_examples = 3;
 
 // How many folders the count reads between two tellings of how far it is.
 constexpr std::size_t told_every = 25;
+
+// Whether a folder named `name` holds the extra artwork of a film (Kodi's "extrafanart",
+// "extrathumbs"), case aside.
+bool extra_artwork(std::string_view name) {
+    const std::string lowered = tal::text::lowered(name);
+
+    return lowered == "extrafanart" || lowered == "extrathumbs";
+}
 
 // An entry of `text` in the part `part`.
 tal::Entry entry_of(std::string text, std::string part = {}) { return tal::Entry{std::move(text), std::move(part), {}, tal::Elide::end, false}; }
@@ -51,15 +61,19 @@ private:
     std::vector<std::vector<tal::Entry>> rows_;
 };
 
-// The choices of a library, in the class "library": what it holds (films and series, music), the
-// server whose layout of names it keeps (Jellyfin, Plex, Kodi), whether descriptions go to NFO
-// files, and with `certain` whether what is certain is carried without a plan, of music whether
-// tidying writes the tags of the release chosen (`retag`), and the threshold of choosing alone
-// (off, 70, 80, 90%); each group under its heading, with why where it was guessed. Space, Enter or a pick changes a choice and tells
+// The choices of a library, in the class "library", the same where it is founded and in its options:
+// what it holds (films and series, music, memories); for films and music the server whose layout of
+// names it keeps (Jellyfin, Plex, Kodi) and whether descriptions go to NFO files, for memories the
+// layout of their folders (by days, months or events, or in place) and whether they are named by
+// the moment they were taken; then tidying: whether what is certain is carried without a plan, of
+// music whether the tags of the release chosen are written (`retag`); the threshold of choosing
+// alone (off, 70, 80, 90%) where sources are asked, of films and music; last the days of the
+// library's trash. Each group under its heading, with why where it was guessed; the groups of
+// another kind are not shown, their choices kept. Space, Enter or a pick changes a choice and tells
 // `LibraryChosen`.
-LibraryChoices::LibraryChoices(bool certain) : certain_(certain), rows_(std::make_shared<Rows>()) {
+LibraryChoices::LibraryChoices() : rows_(std::make_shared<Rows>()) {
     add_class("library");
-    list_ = &children().add<tal::Table>(rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, 36}, tal::Edge::start}, {std::string{}, tal::Share{1, 10}, tal::Edge::start}});
+    list_ = &children().add<tal::Table>(rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, 40}, tal::Edge::start}, {std::string{}, tal::Share{1, 10}, tal::Edge::start}});
     list_->heading = false;
     show(library_, {}, {});
 
@@ -87,22 +101,37 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
     holding_why_ = std::move(holding_why);
     server_why_ = std::move(server_why);
     lines_ = {
-        Line{std::nullopt, said::library::holds(), {}},
-        Line{Pick::films, said::library::films(), holding_why_, true},
+        Line{std::nullopt, said::library::holds(), holding_why_},
+        Line{Pick::films, said::library::films(), {}, true},
         Line{Pick::music, said::library::music(), {}, true},
-        Line{std::nullopt, said::library::server(), said::library::server_hint()},
-        Line{Pick::jellyfin, "Jellyfin", server_why_, true},
-        Line{Pick::plex, "Plex", {}, true},
-        Line{Pick::kodi, "Kodi", {}, true},
-        Line{std::nullopt, said::library::description(), {}},
-        Line{Pick::nfo, said::library::nfo(), said::library::nfo_hint()},
+        Line{Pick::memories, said::library::memories(), said::library::memories_hint(), true},
     };
 
-    if (certain_) {
-        lines_.push_back(Line{Pick::certain, said::library::certain(), said::library::certain_hint()});
+    const bool memories = library_.holding == Holding::memories;
 
-        if (library_.holding == Holding::music) lines_.push_back(Line{Pick::retag, said::library::retag(), said::library::retag_hint()});
+    if (memories) {
+        lines_.push_back(Line{std::nullopt, said::library::layout(), {}});
+        lines_.push_back(Line{Pick::by_days, said::library::by_days(), said::library::by_days_hint(), true});
+        lines_.push_back(Line{Pick::by_months, said::library::by_months(), said::library::by_months_hint(), true});
+        lines_.push_back(Line{Pick::by_events, said::library::by_events(), said::library::by_events_hint(), true});
+        lines_.push_back(Line{Pick::in_place, said::library::in_place(), said::library::in_place_hint(), true});
+        lines_.push_back(Line{std::nullopt, said::library::names(), {}});
+        lines_.push_back(Line{Pick::dated_names, said::library::dated_names(), said::library::dated_names_hint()});
+    } else {
+        lines_.push_back(Line{std::nullopt, said::library::server(), said::library::server_hint()});
+        lines_.push_back(Line{Pick::jellyfin, "Jellyfin", server_why_, true});
+        lines_.push_back(Line{Pick::plex, "Plex", {}, true});
+        lines_.push_back(Line{Pick::kodi, "Kodi", {}, true});
+        lines_.push_back(Line{std::nullopt, said::library::description(), {}});
+        lines_.push_back(Line{Pick::nfo, said::library::nfo(), said::library::nfo_hint()});
+    }
 
+    lines_.push_back(Line{std::nullopt, said::library::tidying(), {}});
+    lines_.push_back(Line{Pick::certain, said::library::certain(), said::library::certain_hint()});
+
+    if (library_.holding == Holding::music) lines_.push_back(Line{Pick::retag, said::library::retag(), said::library::retag_hint()});
+
+    if (!memories) {
         lines_.push_back(Line{std::nullopt, said::library::choosing(), said::library::choosing_hint()});
         lines_.push_back(Line{Pick::choose_off, said::library::choosing_off(), {}, true});
 
@@ -139,6 +168,16 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
     if (at == 0 || at >= lines_.size()) list_->current = std::size_t{1};
 }
 
+// The cursor on the kind picked, when it stands on a kind.
+void LibraryChoices::point_at_kind() {
+    const std::size_t at = *list_->current;
+
+    if (at == 0 || at >= lines_.size() || !lines_[at].pick || *lines_[at].pick > Pick::memories) return;
+
+    for (std::size_t row = 1; row < lines_.size(); ++row)
+        if (lines_[row].pick && *lines_[row].pick <= Pick::memories && picked(*lines_[row].pick)) list_->current = row;
+}
+
 // The threshold of choosing alone that the choice `one` sets: 70, 80 or 90; 0 (off) for the rest.
 int LibraryChoices::threshold_of(Pick one) {
     if (one == Pick::choose70) return choosing_thresholds[1];
@@ -153,10 +192,16 @@ bool LibraryChoices::picked(Pick one) const {
     switch (one) {
         case Pick::films: return library_.holding == Holding::films;
         case Pick::music: return library_.holding == Holding::music;
+        case Pick::memories: return library_.holding == Holding::memories;
         case Pick::jellyfin: return library_.server == Server::jellyfin;
         case Pick::plex: return library_.server == Server::plex;
         case Pick::kodi: return library_.server == Server::kodi;
         case Pick::nfo: return library_.nfo;
+        case Pick::by_days: return library_.layout == MemoryLayout::days;
+        case Pick::by_months: return library_.layout == MemoryLayout::months;
+        case Pick::by_events: return library_.layout == MemoryLayout::events;
+        case Pick::in_place: return library_.layout == MemoryLayout::kept;
+        case Pick::dated_names: return library_.dated_names;
         case Pick::certain: return library_.certain;
         case Pick::retag: return library_.retag;
         case Pick::choose_off:
@@ -172,7 +217,8 @@ bool LibraryChoices::picked(Pick one) const {
     return false;
 }
 
-// The choice on `row` taken: a kind or a server chosen, a box turned over; a heading does nothing.
+// The choice on `row` taken: a kind, a server or a layout chosen, a box turned over; a heading does
+// nothing. A kind chosen shows its own groups, the cursor staying on it.
 void LibraryChoices::chosen(std::size_t row) {
     if (row >= lines_.size() || !lines_[row].pick) return;
 
@@ -181,10 +227,16 @@ void LibraryChoices::chosen(std::size_t row) {
     switch (*lines_[row].pick) {
         case Pick::films: made.holding = Holding::films; break;
         case Pick::music: made.holding = Holding::music; break;
+        case Pick::memories: made.holding = Holding::memories; break;
         case Pick::jellyfin: made.server = Server::jellyfin; break;
         case Pick::plex: made.server = Server::plex; break;
         case Pick::kodi: made.server = Server::kodi; break;
         case Pick::nfo: made.nfo = !made.nfo; break;
+        case Pick::by_days: made.layout = MemoryLayout::days; break;
+        case Pick::by_months: made.layout = MemoryLayout::months; break;
+        case Pick::by_events: made.layout = MemoryLayout::events; break;
+        case Pick::in_place: made.layout = MemoryLayout::kept; break;
+        case Pick::dated_names: made.dated_names = !made.dated_names; break;
         case Pick::certain: made.certain = !made.certain; break;
         case Pick::retag: made.retag = !made.retag; break;
         case Pick::choose_off:
@@ -228,16 +280,33 @@ void FoundingCard::library(Library given) {
     restated();
 }
 
-// Up to three films or episodes counted, each as it lies now and where the layout of the server
-// chosen puts it, those that would move first (an episode with nowhere to go left out); for music
-// none, as its names come from tags.
+// Up to three examples of names, each as it lies now and where tidying puts it as chosen: of films
+// and episodes counted, where the layout of the server puts them, those that would move first (an
+// episode with nowhere to go left out); of music, the first tracks read, where their tags put them;
+// of memories, the first photos read, where their layout and names put them by when they were
+// taken, or nowhere (an empty place) where nothing says it.
 std::vector<std::pair<std::string, std::string>> FoundingCard::examples() const {
     std::vector<std::pair<std::string, std::string>> moving;
     std::vector<std::pair<std::string, std::string>> staying;
-
-    if (library_.holding == Holding::music) return moving;
-
     const int year = this_year(tal::Port<tal::Clock>{});
+
+    if (library_.holding != Holding::films) {
+        for (const auto& [one, told] : described_) {
+            const std::string now = under(root_, one);
+
+            if (library_.holding == Holding::music && sound(one.name())) {
+                const Track track = track_tidied(track_of(one, told, year));
+
+                moving.emplace_back(now, track_placed(track, track.discs.value_or(1) > 1 || track.disc.value_or(1) > 1, tal::text::lowered(one.extension())));
+            } else if (library_.holding == Holding::memories && photo(one.name())) {
+                const std::optional<Taken> taken = taken_of(told, one.stem(), 0);
+
+                moving.emplace_back(now, taken ? memory_placed(now, taken->at, library_.layout, library_.dated_names) : std::string{});
+            }
+        }
+
+        return moving;
+    }
 
     for (const tal::Path& one : census_.samples) {
         const std::string now = under(root_, one);
@@ -293,9 +362,11 @@ tal::Task<void> FoundingCard::looked() {
     co_await std::move(counting);
 }
 
-// Counts the folders, films, sound and NFO files under the root, folder after folder, `.twa` and
-// what is hidden aside; a folder that cannot be read is passed by. The guess of what the library
-// holds follows the count until a choice is made by hand.
+// Counts the folders, films, sound, photos and NFO files under the root, folder after folder, `.twa`
+// and what is hidden aside, the videos whose names say when they were taken among the films, and
+// neither the artwork of films nor of music among the photos; a folder that cannot be read is
+// passed by. The guess of what the library holds follows the count until a choice is made by hand.
+// Last, the first photos and sound files are read for the examples of names.
 tal::Task<void> FoundingCard::counted() {
     std::deque<tal::Path> waiting{root_};
 
@@ -324,9 +395,17 @@ tal::Task<void> FoundingCard::counted() {
             } else if (video(name)) {
                 ++census_.videos;
 
+                if (moment_named(one.where.stem())) ++census_.dated;
+
                 if (census_.samples.size() < kept_samples) census_.samples.push_back(one.where);
             } else if (sound(name)) {
                 ++census_.sounds;
+
+                if (census_.songs.size() < shown_examples) census_.songs.push_back(one.where);
+            } else if (photo(name) && !artwork_named(tal::text::lowered(one.where.stem())) && !extra_artwork(here.name())) {
+                ++census_.photos;
+
+                if (census_.pictures.size() < shown_examples) census_.pictures.push_back(one.where);
             } else if (tal::text::lowered(one.where.extension()) == "nfo") {
                 ++census_.nfos;
             }
@@ -337,6 +416,18 @@ tal::Task<void> FoundingCard::counted() {
         if (!chosen_ && shelf_.found != Found::library) library_.holding = guessed(census_);
 
         if (census_.folders % told_every == 0) restated();
+    }
+
+    for (const std::vector<tal::Path>* samples : {&census_.pictures, &census_.songs}) {
+        for (const tal::Path& one : *samples) {
+            try {
+                tal::Task<tal::meta::Description> reading = tal::meta::described(one, files_);
+
+                described_.emplace_back(one, co_await std::move(reading));
+            } catch (const tal::Trouble&) {
+                described_.emplace_back(one, tal::meta::Description{});
+            }
+        }
     }
 
     counting_ = false;
@@ -392,7 +483,7 @@ FoundingView::FoundingView(std::shared_ptr<FoundingCard> card) : View(card) {
     heading_->add_class("heading");
     note_ = &column.children().add<tal::Label>();
     note_->wrap = true;
-    choices_ = &column.children().add<LibraryChoices>(false);
+    choices_ = &column.children().add<LibraryChoices>();
     examples_heading_ = &column.children().add<tal::Label>(said::library::examples());
     examples_heading_->add_class("heading");
     examples_ = &column.children().add<tal::Column>();
@@ -437,14 +528,15 @@ void FoundingView::focus_in() { choices_->list().focus(); }
 FoundingCard& FoundingView::founding_card() const { return static_cast<FoundingCard&>(card()); }
 
 // Shows the card as it stands: the heading, the note of what is there or of the count, the
-// choices with why, the examples, the button that founds (disabled for a library already, or
+// choices with why (once counted, the cursor on the kind guessed where it stands on a kind and
+// nothing was chosen by hand), the examples, the button that founds (disabled for a library already, or
 // while founding) and a trouble when founding failed.
 void FoundingView::shown() {
     const FoundingCard& card = founding_card();
     const Census& census = card.census();
     const Shelf& shelf = card.shelf();
 
-    heading_->text = said::library::new_heading(card.root().text());
+    heading_->text = card.root().text();
 
     std::string note;
 
@@ -456,22 +548,34 @@ void FoundingView::shown() {
 
     note_->text = note;
 
-    const std::string counted = said::library::counted(std::to_string(census.videos), std::to_string(census.sounds), std::to_string(census.nfos));
+    const std::string counted = said::library::counted(std::to_string(census.videos), std::to_string(census.sounds), std::to_string(census.photos), std::to_string(census.nfos));
     const std::string holding_why = card.counting() ? said::library::counting(std::to_string(census.folders)) + " · " + counted : counted;
     const std::string server_why = census.nfos > 0 ? said::library::nfo_seen() : said::library::server_default();
 
     choices_->show(card.library(), holding_why, server_why);
+
+    if (!card.counting() && !pointed_) {
+        pointed_ = true;
+
+        if (!card.chosen()) choices_->point_at_kind();
+    }
+
     examples_->children().clear();
 
     const std::vector<std::pair<std::string, std::string>> examples = card.examples();
 
-    if (examples.empty()) {
-        examples_->children().add<tal::Label>(card.library().holding == Holding::music ? said::library::music_later() : said::library::no_films()).add_class("hint");
+    const Holding holding = card.library().holding;
+
+    if (examples.empty() && (holding == Holding::films || !card.counting())) {
+        examples_->children().add<tal::Label>(holding == Holding::music ? said::library::no_music() : holding == Holding::memories ? said::library::no_memories() : said::library::no_films())
+            .add_class("hint");
     }
 
     for (const auto& [now, after] : examples) {
         examples_->children().add<tal::Label>("  " + now).add_class("hint");
-        examples_->children().add<tal::Label>((now == after ? "  ✔ " : "  → ") + after);
+
+        if (after.empty()) examples_->children().add<tal::Label>("  · " + said::library::undated()).add_class("hint");
+        else examples_->children().add<tal::Label>((now == after ? "  ✔ " : "  → ") + after);
     }
 
     found_->action().text(shelf.found == Found::old ? said::library::set_aside_and_found() : said::library::found());

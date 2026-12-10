@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -193,6 +194,18 @@ private:
 
     [[nodiscard]] tal::Task<Recognized> sounded(tal::fs::Entry one);
 
+    [[nodiscard]] tal::Task<Recognized> remembered(tal::fs::Entry one);
+
+    [[nodiscard]] tal::Task<Recognized> memory_recognized(tal::Path file);
+
+    [[nodiscard]] tal::Task<std::string> unclashed(std::string now, std::string wanted);
+
+    [[nodiscard]] tal::Task<std::string> evented(std::string wanted);
+
+    [[nodiscard]] tal::Task<void> folder_listed(std::string folder);
+
+    void claim(const Recognized& one);
+
     [[nodiscard]] tal::Task<std::optional<std::uint64_t>> reprinted(tal::fs::Entry one, Recognized& made, std::optional<std::uint64_t> inner);
 
     [[nodiscard]] tal::Task<void> described(Recognized& one, tal::Path video, std::vector<tal::Path> parts);
@@ -221,6 +234,9 @@ private:
     std::size_t asked_ = 0;
     tal::Path folder_;
     std::map<std::string, Recognized> results_;
+    std::set<std::string> claimed_;
+    std::map<std::string, std::set<std::string>> occupied_;
+    std::map<std::string, std::vector<tal::fs::Entry>> listed_;
     bool running_ = false;
     std::uint64_t generation_ = 0;
     tal::Bell bell_;

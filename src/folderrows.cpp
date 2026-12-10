@@ -265,7 +265,9 @@ FolderCard::Rows::Column FolderCard::Rows::column_at(std::size_t column) const {
 
 // The title, the year and the length the recognition gives `one` in the column `column` of a
 // library; a title to be decided with "?". In a library of music the title of an album is its
-// artist and title, the length its tracks (an artist's, its albums), and the formats follow.
+// artist and title, the length its tracks (an artist's, its albums), and the formats follow. In one
+// of memories the title is when it was taken (a folder's, the days), then the length of a recording
+// (a folder's, how many memories it holds) and the format, without the year.
 tal::Entry FolderCard::Rows::shelved(const Row& one, std::size_t column) const {
     const Recognized* known = one.up ? nullptr : recognition_->of(one.entry.where.name());
 
@@ -275,9 +277,12 @@ tal::Entry FolderCard::Rows::shelved(const Row& one, std::size_t column) const {
     std::string text;
 
     const bool music = recognition_->library().holding == Holding::music;
+    const bool memories = recognition_->library().holding == Holding::memories;
     const std::string title = music && known->albums == 0 && !known->artist.empty() ? known->artist + " – " + name.title : name.title;
 
     if (column == 2) text = known->standing == Standing::deciding ? said::shelf::undecided(title) : title;
+    else if (memories && column == 3) text = known->length;
+    else if (memories && column == 4) text = known->format;
     else if (column == 3 && name.year) text = std::to_string(*name.year) + (name.last_year ? "–" + std::to_string(*name.last_year) : std::string{});
     else if (column == 4) text = known->length;
     else if (column == 5) text = known->format;

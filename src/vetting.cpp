@@ -99,15 +99,15 @@ bool worded(std::string_view text, std::string_view word) {
     return false;
 }
 
+}
+
 // Whether the picture named `stem` (in lower case) is artwork: a word of `artwork_words` alone, or
 // after the last "-", or a season's ("season01-poster").
-bool artwork(std::string_view stem) {
+bool artwork_named(std::string_view stem) {
     const std::size_t dash = stem.rfind('-');
     const std::string_view word = dash == std::string_view::npos ? stem : stem.substr(dash + 1);
 
     return among(word, artwork_words);
-}
-
 }
 
 // What the sieve `rules` says of the file at `place` (its path under what comes in, parted by "/",
@@ -136,7 +136,7 @@ Vetted vetted(std::string_view place, const tal::Bytes& head, const Vetting& rul
     if (archive(ending)) return Vetted{Lot::junk, Ground::archive};
 
     if (among(ending, rules.kept)) {
-        if (among(std::string_view{ending}, picture_endings) && !artwork(path.stem())) return Vetted{Lot::junk, Ground::picture};
+        if (among(std::string_view{ending}, picture_endings) && !artwork_named(path.stem())) return Vetted{Lot::junk, Ground::picture};
 
         return Vetted{Lot::kept, Ground::kind};
     }

@@ -821,6 +821,18 @@ void FolderView::headed() {
         return;
     }
 
+    if (folder().recognition() != nullptr && folder().recognition()->library().holding == Holding::memories) {
+        table_->columns = std::vector<tal::Heading>{
+            tal::Heading{said::shelf::state(), tal::Share{0, 2}, tal::Edge::start},
+            tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start},
+            tal::Heading{said::shelf::taken(), tal::Share{1, 16, 1}, tal::Edge::start},
+            tal::Heading{said::shelf::extent(), tal::Share{0, 14, 2}, tal::Edge::end},
+            tal::Heading{said::shelf::format(), tal::Share{0, 9, 3}, tal::Edge::start},
+        };
+
+        return;
+    }
+
     if (folder().recognition() != nullptr) {
         table_->columns = std::vector<tal::Heading>{
             tal::Heading{said::shelf::state(), tal::Share{0, 2}, tal::Edge::start},

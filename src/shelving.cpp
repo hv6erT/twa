@@ -1,6 +1,7 @@
 #include "shelving.hpp"
 
 #include <algorithm>
+#include <deque>
 #include <map>
 #include <regex>
 #include <set>
@@ -48,13 +49,36 @@ std::string spelled(const std::string& disk, const Candidate& best, NameFit fit)
 bool folder_like(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder); }
 
 // Whether `one` is recognized at all in a library holding `holding`: a folder, or a film (sound in
-// a library of music), but not the folders of twa itself.
+// a library of music, a photo or a recording in one of memories), but not the folders of twa
+// itself.
 bool recognizable(const tal::fs::Entry& one, Holding holding) {
     const std::string_view name = one.where.name();
 
     if (name == den || name == aside) return false;
 
-    return folder_like(one) || (holding == Holding::music ? sound(name) : video(name));
+    if (folder_like(one)) return true;
+
+    if (holding == Holding::memories) return photo(name) || recording(name);
+
+    return holding == Holding::music ? sound(name) : video(name);
+}
+
+// The length `length` of a recording to the second: "0:42", "1:02:03".
+std::string seconds_clock(std::chrono::seconds length) {
+    const long long all = length.count();
+    const long long hours = all / 3600;
+    const long long minutes = all / 60 % 60;
+    const long long seconds = all % 60;
+    const auto two = [](long long value) { return std::string{value < 10 ? "0" : ""} + std::to_string(value); };
+
+    return hours > 0 ? std::to_string(hours) + ":" + two(minutes) + ":" + two(seconds) : std::to_string(minutes) + ":" + two(seconds);
+}
+
+// The moment `at` as a row shows it: "2024-07-14 18:32:05", or the day alone.
+std::string moment_shown(const Moment& at) {
+    const std::string text = moment_text(at);
+
+    return at.timed ? text.substr(0, 10) + " " + text.substr(11, 8) : text;
 }
 
 // The formats `one` and `other` ("FLAC", "FLAC+MP3") together, each once, in the order met.
@@ -81,18 +105,21 @@ std::string joined_formats(const std::string& one, const std::string& other) {
     return text;
 }
 
+// The format the ending `extension` names, in capitals: "FLAC", "JPG".
+std::string format_of(std::string_view extension) {
+    std::string made{extension};
+
+    for (char& letter : made)
+        if (letter >= 'a' && letter <= 'z') letter = static_cast<char>(letter - 'a' + 'A');
+
+    return made;
+}
+
 // The formats of `tracks` by their endings, upper-case, each once ("FLAC", "MP3+M4A").
 std::string formats_of(const std::vector<Track>& tracks) {
     std::string made;
 
-    for (const Track& one : tracks) {
-        std::string format{one.where.extension()};
-
-        for (char& letter : format)
-            if (letter >= 'a' && letter <= 'z') letter = static_cast<char>(letter - 'a' + 'A');
-
-        made = joined_formats(made, format);
-    }
+    for (const Track& one : tracks) made = joined_formats(made, format_of(one.where.extension()));
 
     return made;
 }
@@ -688,7 +715,8 @@ tal::Task<void> seen_written(std::shared_ptr<Seen> seen) {
 // Recognizes the entries of `folder`, `entries` as they stand: what was recognized of them before
 // stays while they stay as they were (the same size and time of change; another folder starts
 // anew), those gone go, and the rest wait for their turn, which comes in the background (with
-// `again`, every one: "Refresh" reads the disk anew past what was seen of it).
+// `again`, every one: "Refresh" reads the disk anew past what was seen of it). In a library of
+// memories the places those staying go to are claimed again, the folders listed anew.
 void Recognition::start(const tal::Path& folder, const std::vector<tal::fs::Entry>& entries, bool again) {
     if (!folder.same(folder_)) {
         results_.clear();
@@ -720,6 +748,12 @@ void Recognition::start(const tal::Path& folder, const std::vector<tal::fs::Entr
 
     results_ = std::move(kept);
     stamps_ = std::move(stamped);
+    claimed_.clear();
+    occupied_.clear();
+    listed_.clear();
+
+    for (const auto& [name, one] : results_) claim(one);
+
     keep_replies();
     ++generation_;
     works_.cancel();
@@ -829,8 +863,8 @@ struct Recognition::Batch {
 };
 
 // Recognizes `waiting`: first from what was seen of the disk before (`Seen`, unless `again`), for
-// the entries still as they were then, the prints of the library read anew; the rest from the
-// disk, several at once (`Reads`: more on the network, where every operation waits on the server),
+// the entries still as they were then, the prints of the library read anew, the places of memories
+// claimed; the rest from the disk, several at once (`Reads`: more on the network, where every operation waits on the server),
 // each told as it is recognized. Nothing once another start or a stop came (`generation`).
 tal::Task<void> Recognition::recognizing(std::vector<tal::fs::Entry> waiting, std::uint64_t generation, bool again) {
     if (seen_ == nullptr) seen_ = std::make_shared<Seen>(files_, root_, library_);
@@ -875,6 +909,7 @@ tal::Task<void> Recognition::recognizing(std::vector<tal::fs::Entry> waiting, st
 
         if (generation != generation_) co_return;
 
+        claim(made);
         found(std::string{one.where.name()}, std::move(made));
     }
 
@@ -944,12 +979,14 @@ tal::Task<void> Recognition::reading(std::shared_ptr<Batch> batch, std::uint64_t
     co_await finished(generation);
 }
 
-// Ends the recognition from the disk: runs of numbered names taken as episodes (`numbered_runs`),
-// told, what was seen written to the library, then the sources asked of what the disk does not
-// settle. Nothing once another start or a stop came (`generation`).
+// Ends the recognition from the disk: in a library of films runs of numbered names taken as
+// episodes (`numbered_runs`), told, what was seen written to the library, then the sources asked of
+// what the disk does not settle. Nothing once another start or a stop came (`generation`).
 tal::Task<void> Recognition::finished(std::uint64_t generation) {
     running_ = false;
-    numbered_runs();
+
+    if (library_.holding == Holding::films) numbered_runs();
+
     rang();
 
     if (seen_ != nullptr) {
@@ -1070,10 +1107,13 @@ tal::Task<void> Recognition::consulting(std::uint64_t generation, bool again) {
     rang();
 }
 
-// What the disk says of `one`: in a library of music its album or artist (`sounded`); else a folder
-// by the film or the series in it, a film by its name.
+// What the disk says of `one`: in a library of music its album or artist (`sounded`), in one of
+// memories when they were taken (`remembered`); else a folder by the film or the series in it, a
+// film by its name.
 tal::Task<Recognized> Recognition::examined(tal::fs::Entry one) {
     if (library_.holding == Holding::music) co_return co_await sounded(std::move(one));
+
+    if (library_.holding == Holding::memories) co_return co_await remembered(std::move(one));
 
     if (folder_like(one)) co_return co_await foldered(one.where);
 
@@ -1336,6 +1376,214 @@ tal::Task<Recognized> Recognition::sounded(tal::fs::Entry one) {
     made.length = said::shelf::albums(made.albums, std::to_string(made.albums));
 
     co_return made;
+}
+
+// What the disk says of `one` in a library of memories: of a photo or a recording, when it was
+// taken and where its layout and names put it (`memory_recognized`); of a folder, every memory in
+// it and in its folders, each with where it goes (`inside`), the days they were taken, how many
+// they are and their formats; in place when all that say when they were taken are, unknown when
+// none says it. What is hidden and the folders of twa are passed by.
+tal::Task<Recognized> Recognition::remembered(tal::fs::Entry one) {
+    if (!folder_like(one)) co_return co_await memory_recognized(one.where);
+
+    Recognized made;
+    std::deque<tal::Path> waiting{one.where};
+    std::optional<Moment> first;
+    std::optional<Moment> last;
+    std::size_t counted = 0;
+    bool moving = false;
+
+    made.now = under(root_, one.where);
+
+    while (!waiting.empty()) {
+        const tal::Path here = std::move(waiting.front());
+
+        waiting.pop_front();
+
+        std::vector<tal::fs::Entry> inside = co_await files_->list(here);
+
+        std::sort(inside.begin(), inside.end(), [](const tal::fs::Entry& left, const tal::fs::Entry& right) { return left.where.text() < right.where.text(); });
+
+        for (const tal::fs::Entry& sub : inside) {
+            const std::string_view name = sub.where.name();
+
+            if (name.starts_with(".") || name == den || name == aside) continue;
+
+            if (folder_like(sub)) {
+                waiting.push_back(sub.where);
+
+                continue;
+            }
+
+            if (!photo(name) && !recording(name)) continue;
+
+            const Recognized file = co_await memory_recognized(sub.where);
+
+            ++counted;
+            made.format = joined_formats(made.format, file.format);
+
+            if (file.target.empty()) continue;
+
+            const Moment day = *moment_written(file.name.title.substr(0, 10));
+
+            if (!first || day < *first) first = day;
+
+            if (!last || *last < day) last = day;
+
+            moving = moving || file.standing == Standing::moving;
+            made.inside.emplace_back(file.now, file.target);
+        }
+    }
+
+    if (!first) co_return Recognized{Standing::unknown, {}, made.now};
+
+    made.standing = moving ? Standing::moving : Standing::placed;
+    made.name.title = moment_text(*first) + (*last == *first ? std::string{} : " – " + moment_text(*last));
+    made.name.year = first->year;
+    made.length = said::shelf::memories(counted, std::to_string(counted));
+
+    co_return made;
+}
+
+// What the disk says of the photo or the recording at `file`: when it was taken, by its metadata
+// (of a recording, on the clock of the system's zone then), else by its name (`taken_of`), shown as
+// its title, with its year, the length of a recording and its format; where its layout and names
+// put it (by days into the folder of its day that has an event, `evented`), a number after the name
+// where another memory is there or goes there (`unclashed`), in place when that is where it lies. Unknown, with no target, when nothing says when it was taken.
+tal::Task<Recognized> Recognition::memory_recognized(tal::Path file) {
+    Recognized made;
+    tal::meta::Description told;
+
+    made.now = under(root_, file);
+    made.format = format_of(file.extension());
+
+    try {
+        told = co_await tal::meta::described(file, files_);
+    } catch (const tal::Trouble&) {
+    }
+
+    if (told.properties.duration && recording(file.name())) made.length = seconds_clock(std::chrono::duration_cast<std::chrono::seconds>(*told.properties.duration));
+
+    const int offset = told.container && told.container->made ? system_offset(*told.container->made) : 0;
+    const std::optional<Taken> taken = taken_of(told, file.stem(), offset);
+
+    if (!taken) {
+        made.standing = Standing::unknown;
+
+        co_return made;
+    }
+
+    made.name.title = moment_shown(taken->at);
+    made.name.year = taken->at.year;
+    std::string wanted = memory_placed(made.now, taken->at, library_.layout, library_.dated_names);
+
+    if (library_.layout == MemoryLayout::days) wanted = co_await evented(std::move(wanted));
+
+    made.target = co_await unclashed(made.now, std::move(wanted));
+    made.standing = made.target == made.now ? Standing::placed : Standing::moving;
+
+    co_return made;
+}
+
+// `wanted`, where a memory now lying at `now` (both under the root, parted by "/") is to go, made
+// free: with "-2", "-3"… after its name where a file of that name lies in that folder already or
+// another memory of this recognition goes there, case aside; itself where it lies there already. The
+// place taken is claimed (`claim`).
+tal::Task<std::string> Recognition::unclashed(std::string now, std::string wanted) {
+    const std::string own = tal::text::lowered(now);
+
+    if (tal::text::lowered(wanted) == own) {
+        claimed_.insert(own);
+
+        co_return wanted;
+    }
+
+    const std::size_t slash = wanted.rfind('/');
+    const std::string folder = slash == std::string::npos ? std::string{} : wanted.substr(0, slash);
+
+    co_await folder_listed(folder);
+
+    const std::set<std::string>& names = occupied_.at(folder);
+    const tal::Path named{wanted.substr(slash == std::string::npos ? 0 : slash + 1)};
+    const std::string stem{named.stem()};
+    const std::string ending = named.extension().empty() ? std::string{} : "." + std::string{named.extension()};
+    std::string made = wanted;
+
+    for (int number = 2;; ++number) {
+        const std::string lowered = tal::text::lowered(made);
+        const std::string name = lowered.substr(slash == std::string::npos ? 0 : slash + 1);
+
+        if (lowered == own || (!names.contains(name) && !claimed_.contains(lowered))) break;
+
+        made = (folder.empty() ? std::string{} : folder + "/") + stem + "-" + std::to_string(number) + ending;
+    }
+
+    claimed_.insert(tal::text::lowered(made));
+
+    co_return made;
+}
+
+// `wanted`, a place by days with no event after the day ("2024/2024-07-14/…"), in the folder of that
+// day with an event when its year has one ("2024/2024-07-14 Hel/…"), the first by name where it
+// has several; else as it is.
+tal::Task<std::string> Recognition::evented(std::string wanted) {
+    const std::size_t name = wanted.rfind('/');
+    const std::size_t day = name == std::string::npos ? std::string::npos : wanted.rfind('/', name - 1);
+
+    if (day == std::string::npos || name - day - 1 != 10) co_return wanted;
+
+    const std::string year = wanted.substr(0, day);
+    const std::string own = tal::text::lowered(wanted.substr(day + 1, 10)) + " ";
+    co_await folder_listed(year);
+
+    const std::set<std::string>& names = occupied_.at(year);
+    const auto found = names.lower_bound(own);
+
+    if (found == names.end() || !found->starts_with(own)) co_return wanted;
+
+    const std::vector<tal::fs::Entry>& listed = listed_.at(year);
+    const auto named = std::find_if(listed.begin(), listed.end(), [&found](const tal::fs::Entry& one) { return tal::text::lowered(one.where.name()) == *found; });
+
+    co_return year + "/" + std::string{named->where.name()} + wanted.substr(name);
+}
+
+// The folder `folder` under the root (parted by "/") listed, the first time it is asked in this
+// recognition: its entries and their names, case aside; none where it cannot be listed.
+tal::Task<void> Recognition::folder_listed(std::string folder) {
+    if (!occupied_.contains(folder)) {
+        std::set<std::string> names;
+        std::vector<tal::fs::Entry> listed;
+
+        try {
+            tal::Path place = root_;
+            std::size_t at = 0;
+
+            while (at < folder.size()) {
+                const std::size_t end = std::min(folder.find('/', at), folder.size());
+
+                place = place / folder.substr(at, end - at);
+                at = end + 1;
+            }
+
+            listed = co_await files_->list(place);
+        } catch (const tal::Trouble&) {
+        }
+
+        for (const tal::fs::Entry& one : listed) names.insert(tal::text::lowered(one.where.name()));
+
+        occupied_.try_emplace(folder, std::move(names));
+        listed_.try_emplace(folder, std::move(listed));
+    }
+}
+
+// The places the memories `one` recognized go to claimed, so no other memory of this recognition
+// goes there (`unclashed`): its target, or those of the memories in it.
+void Recognition::claim(const Recognized& one) {
+    if (library_.holding != Holding::memories) return;
+
+    if (!one.target.empty()) claimed_.insert(tal::text::lowered(one.target));
+
+    for (const auto& [from, to] : one.inside) claimed_.insert(tal::text::lowered(to));
 }
 
 // What the prints of the library (`Prints`) say of the film `made` recognized of `one`, in a

@@ -1322,7 +1322,7 @@ private:
             root_ = found->first;
             group_->title = said::library::options_heading(root_->text());
             note_->text = std::string{};
-            choices_ = &holder_->children().add<LibraryChoices>(true);
+            choices_ = &holder_->children().add<LibraryChoices>();
             choices_->show(found->second.library, {}, {});
             stop(choices_->list(), true);
             hooks_.add(choices_->on<LibraryChosen>([this](LibraryChosen& what) { works_.run(written(what.library)); }));

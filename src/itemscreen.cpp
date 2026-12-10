@@ -23,8 +23,8 @@ namespace twa {
 
 // Entries `entries` copied or moved (`kind`) through `files` into the folder `to`: into a library
 // (of films, asking the sources; of music, by the tags), from one folder outside it, the window of
-// their coming in (`IntakeForm`), every entry weighed there before anything moves; anything else
-// straight into the queue as before.
+// their coming in (`IntakeForm`), every entry weighed there before anything moves; anything else,
+// and what goes into a library of memories, straight into the queue as before.
 tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
     std::optional<std::pair<tal::Path, Shelf>> found;
 
@@ -33,7 +33,7 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
     } catch (const tal::Trouble&) {
     }
 
-    const bool library = found && found->second.found == Found::library;
+    const bool library = found && found->second.found == Found::library && found->second.library.holding != Holding::memories;
     const bool music = library && found->second.library.holding == Holding::music;
     const tal::Path from = entries.empty() ? tal::Path{} : entries.front().where.parent();
     bool coming = library && !entries.empty();
@@ -106,8 +106,8 @@ tal::Task<void> Screen::intake_let_go(std::weak_ptr<Intake> intake) {
 
 // The address `typed` given for the item at `where` in its card (`LinkGiven`): the review of the
 // library it is in opens (as Alt+U does), and once it has recognized its items the address is
-// searched for that item in its pane (`IntakeForm::sought`); nothing outside a library, and nothing
-// for an item the review does not hold.
+// searched for that item in its pane (`IntakeForm::sought`); nothing outside a library or in one of
+// memories, and nothing for an item the review does not hold.
 tal::Task<void> Screen::linked(tal::Path where, std::string typed) {
     std::optional<std::pair<tal::Path, Shelf>> found;
 
@@ -116,7 +116,7 @@ tal::Task<void> Screen::linked(tal::Path where, std::string typed) {
     } catch (const tal::Trouble&) {
     }
 
-    if (!found || found->second.found != Found::library) co_return;
+    if (!found || found->second.found != Found::library || found->second.library.holding == Holding::memories) co_return;
 
     const bool music = found->second.library.holding == Holding::music;
     auto intake = std::make_shared<Intake>(files_, found->first, found->second.library, options_->vetting(), options_->furnish(), options_->reports(),

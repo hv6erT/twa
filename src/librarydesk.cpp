@@ -34,11 +34,12 @@ bool LibraryDesk::shelved() const {
     return card != nullptr && card->shelf() != Found::none;
 }
 
-// Whether the active card is a folder card in a library twa reads: Library → Review goes only there.
+// Whether the active card is a folder card in a library twa reads, not one of memories: Library →
+// Review goes only there.
 bool LibraryDesk::reviewable() const {
     const FolderCard* card = folder_card();
 
-    return card != nullptr && card->recognition() != nullptr;
+    return card != nullptr && card->recognition() != nullptr && card->recognition()->library().holding != Holding::memories;
 }
 
 // The library the active folder card is in, to be reviewed whole (Alt+U): its root and what it

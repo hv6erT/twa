@@ -13,9 +13,11 @@
 #include "tal/port.hpp"
 #include "tal/task.hpp"
 
+#include "memories.hpp"
+
 namespace twa {
 
-enum class Holding { films, music };
+enum class Holding { films, music, memories };
 
 enum class Server { jellyfin, plex, kodi };
 
@@ -27,6 +29,8 @@ struct Library {
     int trash_days = 30;
     bool retag = false;
     int choosing = 0;
+    MemoryLayout layout = MemoryLayout::days;
+    bool dated_names = true;
 
     friend bool operator==(const Library&, const Library&) = default;
 };
@@ -52,6 +56,8 @@ inline constexpr std::string_view aside = ".twa-stara";
 [[nodiscard]] std::string_view holding_word(Holding one);
 
 [[nodiscard]] std::string_view server_word(Server one);
+
+[[nodiscard]] std::string_view layout_word(MemoryLayout one);
 
 [[nodiscard]] std::string written(const Library& one);
 
@@ -81,6 +87,10 @@ struct Census {
     std::size_t sounds = 0;
     std::size_t nfos = 0;
     std::vector<tal::Path> samples;
+    std::size_t photos = 0;
+    std::size_t dated = 0;
+    std::vector<tal::Path> pictures{};
+    std::vector<tal::Path> songs{};
 
     friend bool operator==(const Census&, const Census&) = default;
 };

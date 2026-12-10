@@ -12,6 +12,7 @@
 #include "tal/fs.hpp"
 #include "tal/json.hpp"
 #include "tal/layout.hpp"
+#include "tal/meta.hpp"
 #include "tal/model.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
@@ -32,7 +33,7 @@ struct LibraryChosen : tal::Event {
 
 class LibraryChoices : public tal::Column {
 public:
-    explicit LibraryChoices(bool certain);
+    LibraryChoices();
 
     void show(const Library& library, std::string holding_why, std::string server_why);
 
@@ -40,8 +41,33 @@ public:
 
     [[nodiscard]] tal::Table& list() const { return *list_; }
 
+    void point_at_kind();
+
 private:
-    enum class Pick { films, music, jellyfin, plex, kodi, nfo, certain, retag, choose_off, choose70, choose80, choose90, trash7, trash30, trash90, trash_never };
+    enum class Pick {
+        films,
+        music,
+        memories,
+        jellyfin,
+        plex,
+        kodi,
+        nfo,
+        by_days,
+        by_months,
+        by_events,
+        in_place,
+        dated_names,
+        certain,
+        retag,
+        choose_off,
+        choose70,
+        choose80,
+        choose90,
+        trash7,
+        trash30,
+        trash90,
+        trash_never
+    };
 
     [[nodiscard]] static int threshold_of(Pick one);
 
@@ -58,7 +84,6 @@ private:
 
     [[nodiscard]] bool picked(Pick one) const;
 
-    bool certain_;
     Library library_;
     std::string holding_why_;
     std::string server_why_;
@@ -97,6 +122,8 @@ public:
 
     [[nodiscard]] bool counting() const { return counting_; }
 
+    [[nodiscard]] bool chosen() const { return chosen_; }
+
     [[nodiscard]] const Library& library() const { return library_; }
 
     void library(Library given);
@@ -122,6 +149,7 @@ private:
     tal::Path root_;
     Shelf shelf_;
     Census census_;
+    std::vector<std::pair<tal::Path, tal::meta::Description>> described_;
     Library library_;
     bool chosen_ = false;
     bool counting_ = true;
@@ -156,6 +184,7 @@ private:
     tal::Label* hint_ = nullptr;
     tal::Button* found_ = nullptr;
     tal::Button* cancel_ = nullptr;
+    bool pointed_ = false;
     tal::Hooks hooks_;
 };
 

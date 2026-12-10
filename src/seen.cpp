@@ -320,11 +320,12 @@ Glimpse glimpsed(const tal::Path& root, const tal::fs::Entry& entry) {
 }
 
 // What the disk said of the entries of the library at `root` of `files`, of the kind and for the
-// server of `library`, read once asked (`read`).
+// server of `library` (of memories, for its layout and names), read once asked (`read`).
 Seen::Seen(tal::Port<tal::fs::Files> files, tal::Path root, Library library) : files_(std::move(files)), root_(std::move(root)), library_(library) {}
 
 // Reads what the library's file holds, the first time it is asked; a file that is not there, not
-// one of glimpses, or one of another kind of library or another server, gives none (what is seen
+// one of glimpses, or one of another kind of library or another server (of memories, another layout
+// or naming), gives none (what is seen
 // is a cache of what the disk says, read again whenever it is not there).
 tal::Task<void> Seen::read() {
     if (read_) co_return;
@@ -406,6 +407,8 @@ tal::Task<void> Seen::written() {
         record.put("version", seen_version);
         record.put("holding", static_cast<std::int64_t>(library_.holding));
         record.put("server", static_cast<std::int64_t>(library_.server));
+        record.put("layout", static_cast<std::int64_t>(library_.layout));
+        record.put("dated_names", library_.dated_names);
         record.put("seen", std::move(list));
 
         const tal::Path file = seen_file(root_);
@@ -441,6 +444,8 @@ tal::Task<std::map<std::string, Glimpse>> Seen::on_disk() const {
     if (record.kind() != tal::json::Kind::object || number_at(record, "version") != seen_version) co_return made;
 
     if (number_at(record, "holding") != static_cast<std::int64_t>(library_.holding) || number_at(record, "server") != static_cast<std::int64_t>(library_.server)) co_return made;
+
+    if (library_.holding == Holding::memories && (number_at(record, "layout") != static_cast<std::int64_t>(library_.layout) || yes_at(record, "dated_names") != library_.dated_names)) co_return made;
 
     const tal::json::Value* list = record.find("seen");
 
