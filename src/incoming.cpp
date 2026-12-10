@@ -488,7 +488,9 @@ std::string version_label(const Clash& clash, std::string_view stem) {
 // copied) meets what is there already: for a series, its folder there, with the episodes there,
 // coming and in both counted (both stay, the missing ones added); for a film, the file of its
 // target, else the film in the folder of its target, else a film of the same title and year in
-// the root, compared (`compared`, the bytes `same_as_there`), settled as the comparison proposes.
+// the root; for an episode alone, the file of its target only (the other episodes of its season and
+// the folder of its series are no clash). What is met is compared (`compared`, the bytes
+// `same_as_there`) and settled as the comparison proposes.
 // None where nothing is there, for what is not recognized, and for music, whose files there
 // already stay (`album_shelved`).
 tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, Recognized known, bool moving, int now) {
@@ -532,10 +534,12 @@ tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::P
     const bool taken = co_await there(files, target);
     std::optional<tal::Path> present;
 
-    if (taken) present = target;
-    else if (parts.size() > 1) present = co_await largest_in(files, target.parent());
+    const bool episode = known.name.episode.has_value();
 
-    if (!present) {
+    if (taken) present = target;
+    else if (parts.size() > 1 && !episode) present = co_await largest_in(files, target.parent());
+
+    if (!present && !episode) {
         const std::vector<tal::fs::Entry> all = co_await listed_in(files, root);
         const std::string title = tal::text::lowered(known.name.title);
 

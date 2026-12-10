@@ -352,6 +352,36 @@ TRIAL("Arriving: a film of the same title and another year is no clash") {
     OUGHT(tal::wait(desk.loop, twa::clash_of(files, Path{"/Filmy"}, coming, known, false, 2026)).has_value());
 }
 
+// An episode coming into a series there clashes only with that same episode: another episode of its
+// season, or the folder of the series in the root, is no clash (it would be put in as a second
+// version, " - 2"); the same episode there is one.
+TRIAL("Arriving: an episode clashes only with the same episode there") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+
+    furnished(desk);
+    desk.folder("/Filmy/Lalka (1978)/Season 01");
+    desk.file("/Filmy/Lalka (1978)/Season 01/Lalka S01E03.avi", "three");
+    desk.file("/Oczekujące/Lalka - odc.avi", "coming");
+
+    tal::fs::Entry coming = tal::wait(desk.loop, desk.memory->look(Path{"/Oczekujące/Lalka - odc.avi"})).value();
+    twa::Recognized known{Standing::moving, {}, "Lalka - odc.avi", "Lalka (1978)/Season 01/Lalka S01E06.avi"};
+
+    known.name.title = "Lalka";
+    known.name.year = 1978;
+    known.name.season = 1;
+    known.name.episode = 6;
+
+    OUGHT(!tal::wait(desk.loop, twa::clash_of(files, Path{"/Filmy"}, coming, known, false, 2026)).has_value());
+
+    known.target = "Lalka (1978)/Season 01/Lalka S01E03.avi";
+    known.name.episode = 3;
+
+    const std::optional<twa::Clash> met = tal::wait(desk.loop, twa::clash_of(files, Path{"/Filmy"}, coming, known, false, 2026));
+
+    OUGHT(met.has_value() && met->present.same(Path{"/Filmy/Lalka (1978)/Season 01/Lalka S01E03.avi"}));
+}
+
 // Two items of one coming in that would go to one place stand to be decided, not chosen even by
 // Space, each saying which item it meets; neither overwrites the other. Films whose titles end in
 // a number after " - ", two or more of one title, are episodes of those numbers, to be decided; a
