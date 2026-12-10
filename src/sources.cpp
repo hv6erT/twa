@@ -29,6 +29,50 @@ std::string spoken_language() {
     return code.empty() ? std::string{"en-US"} : code;
 }
 
+// The titles of the translations of a film or a `series` in `details` of TMDB (`translations`) in
+// English and in the language twa speaks (W10a), each once: of a language the one of its own
+// country first ("en-US": US), else the first that has one. A translation with an empty title has
+// none of its own (the title of the original stands for it).
+std::vector<std::string> translated_titles(const tal::json::Value& details, bool series) {
+    const std::string own = spoken_language();
+    std::vector<std::string> made;
+    const tal::json::Value* translations = details.find("translations");
+    const tal::json::Value* all = translations != nullptr && translations->kind() == tal::json::Kind::object ? translations->find("translations") : nullptr;
+
+    if (all == nullptr || all->kind() != tal::json::Kind::array) return made;
+
+    for (const std::string& code : {std::string{"en-US"}, own}) {
+        const std::string language = code.substr(0, 2);
+        const std::string country = code.size() > 3 ? code.substr(3) : std::string{};
+        std::string found;
+
+        for (std::size_t at = 0; at < all->size(); ++at) {
+            const tal::json::Value& one = all->at(at);
+            const tal::json::Value* data = one.find("data");
+            const tal::json::Value* title = data != nullptr && data->kind() == tal::json::Kind::object ? data->find(series ? "name" : "title") : nullptr;
+
+            if (title == nullptr || title->kind() != tal::json::Kind::string || title->string().empty()) continue;
+
+            const tal::json::Value* tongue = one.find("iso_639_1");
+            const tal::json::Value* land = one.find("iso_3166_1");
+
+            if (tongue == nullptr || tongue->kind() != tal::json::Kind::string || tongue->string() != language) continue;
+
+            if (found.empty()) found = title->string();
+
+            if (land != nullptr && land->kind() == tal::json::Kind::string && land->string() == country) {
+                found = title->string();
+
+                break;
+            }
+        }
+
+        if (!found.empty() && std::find(made.begin(), made.end(), found) == made.end()) made.push_back(std::move(found));
+    }
+
+    return made;
+}
+
 using tal::json::Kind;
 using tal::json::Value;
 
@@ -699,11 +743,12 @@ tal::Task<std::vector<Poster>> TmdbSource::imaged(Form form, Identity known, std
 // `one` with what TMDB says of it in detail: the runtime (of an episode, for a series, with the
 // count of its episodes), the dates it came out in cinemas in every country (premieres and
 // releases in cinemas; not those on discs, on the web or on television, which come years later)
-// and every other title; its titles, year and poster too where `one` has none yet.
+// and every other title, the English one and the one in the language twa speaks among them
+// (`translated_titles`); its titles, year and poster too where `one` has none yet.
 tal::Task<Candidate> TmdbSource::detailed(std::string key, Candidate one) {
     const Wiping forgotten{key};
     const bool series = one.form == Form::series;
-    const Value got = co_await answered(*web_, pace_, request(key, std::string{series ? "/tv/" : "/movie/"} + one.id + "?append_to_response=" + (series ? "alternative_titles" : "release_dates,alternative_titles")));
+    const Value got = co_await answered(*web_, pace_, request(key, std::string{series ? "/tv/" : "/movie/"} + one.id + "?append_to_response=" + (series ? "alternative_titles,translations" : "release_dates,alternative_titles,translations")));
     std::vector<std::string> dates;
 
     if (one.title.empty()) {
@@ -742,6 +787,9 @@ tal::Task<Candidate> TmdbSource::detailed(std::string key, Candidate one) {
         if (const Value* titles = array_at(*alternative, series ? "results" : "titles"))
             for (std::size_t at = 0; at < titles->size(); ++at)
                 if (std::string title = text_at(titles->at(at), "title"); !title.empty()) one.others.push_back(std::move(title));
+
+    for (std::string title : translated_titles(got, series))
+        if (title != one.title && title != one.original && std::find(one.others.begin(), one.others.end(), title) == one.others.end()) one.others.push_back(std::move(title));
 
     co_return one;
 }

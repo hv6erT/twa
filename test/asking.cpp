@@ -194,6 +194,35 @@ TRIAL("Asking: TMDB posters in the language spoken first, then without words") {
     OUGHT(web->asked[0].url.text().find("include_image_language=" + own + ",null,en") != std::string::npos);
 }
 
+// W10a. The titles of a film's translations join its other titles: the English one and the one
+// in the language spoken, of its own country first; a translation without a title of its own adds
+// nothing, nor does a title it has already.
+TRIAL("Asking: TMDB adds the English title of a film and the one in the language spoken") {
+    tal::Loop loop;
+    const auto web = std::make_shared<Scripted>();
+    const auto secrets = std::make_shared<tal::MemorySecrets>();
+    twa::TmdbSource tmdb{tal::Port<twa::Web>{web}, tal::Port<tal::Secrets>{secrets}};
+    const std::string own = spoken().substr(0, 2);
+    const std::string land = spoken().substr(3);
+
+    secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+    web->script.push_back({"/search/movie", 200, R"({"results": [{"id": 5, "title": "Popiół i diament", "original_title": "Popiół i diament", "release_date": "1958-10-03"}]})"});
+    web->script.push_back({"/movie/5?", 200, R"({"runtime": 103, "alternative_titles": {"titles": [{"title": "Ashes and Diamonds"}]},
+                                                 "translations": {"translations": [
+                                                     {"iso_639_1": "en", "iso_3166_1": "GB", "data": {"title": "Ashes & Diamonds"}},
+                                                     {"iso_639_1": "en", "iso_3166_1": "US", "data": {"title": "Ashes and Diamonds"}},
+                                                     {"iso_639_1": "de", "iso_3166_1": "DE", "data": {"title": "Asche und Diamant"}},
+                                                     {"iso_639_1": ")" + own + R"(", "iso_3166_1": "XX", "data": {"title": "Ein anderer"}},
+                                                     {"iso_639_1": ")" + own + R"(", "iso_3166_1": ")" + land + R"(", "data": {"title": "Popiół i diament"}},
+                                                     {"iso_639_1": "fr", "iso_3166_1": "FR", "data": {"title": ""}}]}})"});
+
+    const std::vector<Candidate> found = tal::wait(loop, tmdb.sought(Query{Form::film, "Popiół i diament", 1958}));
+
+    SAME(found.size(), std::size_t{1});
+    SAME(found[0].others, std::vector<std::string>{"Ashes and Diamonds"});
+    OUGHT(web->asked[1].url.text().find("append_to_response=release_dates,alternative_titles,translations") != std::string::npos);
+}
+
 // Every source meets the same failures the same way: 401 refused; 429 waited out as long as the
 // source says, then answered; 500 broken; an answer that is no JSON malformed; the network gone
 // broken.
