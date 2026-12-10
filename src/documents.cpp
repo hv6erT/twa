@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <chrono>
 #include <system_error>
 #include <utility>
 
@@ -67,8 +68,11 @@ DocumentView::DocumentView(std::shared_ptr<tal::meta::Reader> from, std::shared_
     reads_.run(opened());
 }
 
-// Its reading ends with it.
-DocumentView::~DocumentView() { reads_.cancel(); }
+// Its reading, and a foot waiting to be said, end with it.
+DocumentView::~DocumentView() {
+    reads_.cancel();
+    feet_.cancel();
+}
 
 // The page shown: of the drawn pages, the one in the view; of the text, the one whose text the top
 // line belongs to.
@@ -161,7 +165,10 @@ tal::Task<void> DocumentView::opened() {
     text_ = &body_->children().add<PagesText>(text);
     text_->share(tal::Share{1, 0});
     text_->wrap = true;
-    shown_.add(text_->on<tal::Scrolled>([this](tal::Scrolled&) { footed(); }));
+    shown_.add(text_->on<tal::Scrolled>([this](tal::Scrolled&) {
+        feet_.cancel();
+        feet_.run(footed_soon());
+    }));
     keys_->text = said::documents::keys_text();
     footed();
 
@@ -468,6 +475,14 @@ void DocumentView::footed() {
     if (asking_ == Asking::words) made += " · " + said::documents::find_keys();
 
     foot_->text = made;
+}
+
+// The foot as the text stands, once the turn that moved it is over: the text tells `Scrolled` while
+// it is laid out too, when nothing may change yet.
+tal::Task<void> DocumentView::footed_soon() {
+    co_await tal::after(std::chrono::milliseconds{0});
+
+    footed();
 }
 
 // Where the place `hit` in the text of the drawn page `page` stands: the boxes of its letters,

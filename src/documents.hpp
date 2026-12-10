@@ -95,6 +95,8 @@ private:
 
     void footed();
 
+    [[nodiscard]] tal::Task<void> footed_soon();
+
     [[nodiscard]] std::vector<tal::docs::Region> boxed(std::size_t page, const tal::Hit& hit) const;
 
     void lit();
@@ -126,6 +128,7 @@ private:
     std::optional<std::size_t> finding_;
     std::string sought_;
     tal::Scope reads_;
+    tal::Scope feet_;
     tal::Hooks hooks_;
     tal::Hooks shown_;
 };

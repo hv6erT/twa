@@ -507,6 +507,36 @@ TRIAL("Preview: a PDF by the text of its pages, a page to go to, words lit") {
     OUGHT(other.where(twa::said::documents::unread("").substr(0, 20)).has_value());
 }
 
+// The text of a PDF at its end, then given more room: laid out anew, the text tells `Scrolled`
+// while it is laid out, when nothing may change yet; the foot says the page shown once the turn is
+// over, as after a key.
+TRIAL("Preview: the text of a PDF given more room, its page at the foot") {
+    Desk desk;
+    Scene scene{{.screen = {80, 24}}};
+
+    std::string many;
+
+    for (int line = 0; line < 25; ++line) many += "\nline " + std::to_string(line);
+
+    desk.file("/home/plan.pdf", pdf_of({"Alfa beta" + many, "beta gamma" + many, "delta" + many}));
+
+    Shown shown{desk, scene, "/home/plan.pdf", std::make_shared<Engineless>()};
+    DocumentView& pdf = shown.shown();
+
+    UNTIL(desk.loop, pdf.ready());
+    Shown::settled(desk, scene);
+    scene.press(Key{Code::end});
+    Shown::settled(desk, scene);
+
+    SAME(pdf.page(), std::size_t{2});
+    SAME(*pdf.foot().text, twa::said::documents::page("3", "3") + " · " + twa::said::documents::text());
+
+    scene.resize(tal::Size{80, 60});
+    Shown::settled(desk, scene);
+
+    SAME(*pdf.foot().text, twa::said::documents::page(std::to_string(pdf.page() + 1), "3") + " · " + twa::said::documents::text());
+}
+
 // A song shows its cover beside what it is; a file of the name of a song that holds none is shown
 // as other bytes.
 TRIAL("Preview: a song by its cover and what it is") {
