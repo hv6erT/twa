@@ -1,9 +1,12 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "tal/meta.hpp"
@@ -31,6 +34,7 @@ struct Track {
     std::string barcode{};
     std::string catalog{};
     std::string listed{};
+    std::optional<std::uint32_t> bitrate{};
 
     [[nodiscard]] std::string credited() const { return album_artist.empty() ? artist : album_artist; }
 
@@ -47,11 +51,24 @@ struct Listed {
     friend bool operator==(const Listed&, const Listed&) = default;
 };
 
+struct TrackOrder {
+    std::vector<std::pair<int, int>> missing{};
+    std::vector<std::pair<int, int>> repeated{};
+    std::vector<std::pair<std::size_t, std::size_t>> twins{};
+    std::vector<bool> lossless{};
+
+    friend bool operator==(const TrackOrder&, const TrackOrder&) = default;
+};
+
 [[nodiscard]] Track track_of(const tal::Path& where, const tal::meta::Description& told, int now);
 
 [[nodiscard]] Track track_tidied(Track one);
 
 [[nodiscard]] std::optional<int> disc_named(std::string_view name);
+
+[[nodiscard]] TrackOrder track_order(const std::vector<Track>& tracks);
+
+[[nodiscard]] bool lossless_sound(std::string_view extension);
 
 [[nodiscard]] std::string listing_decoded(std::string_view bytes, bool eight);
 

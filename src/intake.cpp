@@ -311,7 +311,8 @@ std::size_t Intake::added() const {
 
 // How much junk the review puts into the library's trash: the files the sieve keeps out of the
 // items chosen (an item kept out as junk or blocked is its one file) and the folders in them that
-// go whole (`Nested::aside`, each one thing with what it holds), when junk is reported.
+// go whole (`Nested::aside`, each one thing with what it holds), when junk is reported; and the
+// tracks of albums that go as their twins are settled (`twins_aside`).
 std::size_t Intake::trashed() const {
     std::size_t made = 0;
 
@@ -323,6 +324,25 @@ std::size_t Intake::trashed() const {
         };
 
         made += static_cast<std::size_t>(std::count_if(one.files.begin(), one.files.end(), apart)) + one.nested.aside.size();
+    }
+
+    for (const Item& one : items_)
+        if (one.chosen) made += twins_aside(one).size();
+
+    return made;
+}
+
+// The files of the album `one` under review (under the root) that go into the library's trash as
+// its twins are settled (`Item::twinning`): the worse of each (discard), the better (replace),
+// none (both, skip); none when its twins are not reported.
+std::vector<std::string> Intake::twins_aside(const Item& one) const {
+    std::vector<std::string> made;
+
+    if (!reviewing_ || !reports_.albums || library_.holding != Holding::music) return made;
+
+    for (const TrackTwin& twin : one.known.order.twins) {
+        if (one.twinning == Settling::discard) made.push_back(twin.worse);
+        else if (one.twinning == Settling::replace) made.push_back(twin.better);
     }
 
     return made;
@@ -372,11 +392,26 @@ void Intake::toggle(std::size_t item) {
 }
 
 // How the item `item` that meets what is there is to be settled: it goes in unless skipped, and its
-// files are judged anew for where they go.
+// files are judged anew for where they go. Under review, an album with a track in two formats
+// (`Flaw::twin`) and nothing to meet settles its twins so (`twins_aside`): the worse into the
+// library's trash (discard, as proposed), the better there (replace), both kept or left (both,
+// skip); it goes to be put right when that leaves something to do.
 void Intake::settle(std::size_t item, Settling how) {
-    if (running_ || item >= items_.size() || !items_[item].clash || items_[item].kept != Kept::none) return;
+    if (running_ || item >= items_.size() || items_[item].kept != Kept::none) return;
 
     Item& one = items_[item];
+
+    if (!one.clash) {
+        if (std::find(one.flaws.begin(), one.flaws.end(), Flaw::twin) == one.flaws.end() || one.twinning == how) return;
+
+        one.twinning = how;
+        one.touched = false;
+        flawed(item);
+        one.touched = true;
+        changed();
+
+        return;
+    }
 
     if (one.clash->settling == how) return;
 
@@ -639,15 +674,35 @@ std::optional<std::size_t> Intake::next_open(std::size_t after) const {
 }
 
 // "Carry in": once all is weighed, the steps that carry the chosen items in (`shelving_of`, through
-// the sieve) are told for the queue (`shelved`); nothing while weighing, with nothing chosen, or a
-// second time.
+// the sieve) are told for the queue (`shelved`), the tracks of an album that go as its twins are
+// settled put aside and not placed; nothing while weighing, with nothing chosen, or a second time.
 void Intake::run() {
     if (running_ || recognizing() || chosen() == 0) return;
 
     std::vector<Arrival> arrivals;
 
-    for (const Item& one : items_)
-        if (one.chosen) arrivals.push_back(Arrival{one.entry, one.known, one.clash, one.adds, reviewing_, one.kept == Kept::junk || one.kept == Kept::blocked});
+    for (const Item& one : items_) {
+        if (!one.chosen) continue;
+
+        Arrival made{one.entry, one.known, one.clash, one.adds, reviewing_, one.kept == Kept::junk || one.kept == Kept::blocked};
+
+        for (const std::string& file : twins_aside(one)) {
+            tal::Path where = root_;
+
+            for (std::size_t from = 0; from < file.size();) {
+                const std::size_t end = std::min(file.find('/', from), file.size());
+
+                if (end > from) where = where / file.substr(from, end - from);
+
+                from = end + 1;
+            }
+
+            made.aside.push_back(std::move(where));
+            std::erase_if(made.known.inside, [&file](const std::pair<std::string, std::string>& pair) { return pair.first == file; });
+        }
+
+        arrivals.push_back(std::move(made));
+    }
 
     running_ = true;
     works_.run(shelved(std::move(arrivals), chosen()));
@@ -1085,8 +1140,11 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
 // as junk or blocked; out of its place; a description of another film (`misdescribed`, never
 // chosen at first: the person decides); junk among its files; folders in it that are not needed
 // (`nested`: one holding nothing kept, subtitles in a folder of their own); a picture or
-// description missing, or a picture too small (its adds); another copy of a film there. It goes to be put right when it is
-// out of them, unless it is a copy or still to be decided, or was chosen by hand.
+// description missing, or a picture too small (its adds); another copy of a film there; of an
+// album, when reported, its tracks out of order (`uneven`: a gap, a number held twice) and a track
+// in two formats (`twin`). It goes to be put right when it is out of them and something is to be
+// done (a gap alone is only said), unless it is a copy or still to be decided, or was chosen by
+// hand.
 void Intake::flawed(std::size_t item) {
     Item& one = items_[item];
 
@@ -1108,10 +1166,14 @@ void Intake::flawed(std::size_t item) {
         if (one.narrowest > 0) one.flaws.push_back(Flaw::narrow);
 
         if (one.copy) one.flaws.push_back(Flaw::copy);
+
+        if (reviewing_ && reports_.albums && library_.holding == Holding::music && one.known.order.uneven()) one.flaws.push_back(Flaw::uneven);
+
+        if (reviewing_ && reports_.albums && library_.holding == Holding::music && !one.known.order.twins.empty()) one.flaws.push_back(Flaw::twin);
     }
 
     const auto flawed_by = [&one](Flaw flaw) { return std::find(one.flaws.begin(), one.flaws.end(), flaw) != one.flaws.end(); };
-    const bool doing = one.kept != Kept::none || one.known.standing == Standing::moving || !one.adds.empty() || flawed_by(Flaw::junk) || flawed_by(Flaw::nested);
+    const bool doing = one.kept != Kept::none || one.known.standing == Standing::moving || !one.adds.empty() || flawed_by(Flaw::junk) || flawed_by(Flaw::nested) || !twins_aside(one).empty();
 
     if (!one.touched) one.chosen = !one.flaws.empty() && doing && !one.copy && !one.undecided && one.known.misdescribed.empty();
 }
@@ -1193,6 +1255,7 @@ tal::Task<void> Intake::furnished(std::size_t item, std::uint64_t turn) {
     one.narrowest = made.narrow;
     one.lacking = std::move(made.lacking);
     one.redescribed = std::move(made.redescribed);
+    one.release_tracks = made.release_tracks;
 }
 
 namespace {
@@ -1693,6 +1756,8 @@ tal::Task<void> Intake::album_adds(Item one, Furnished& made) {
     }
 
     if (!release) co_return;
+
+    made.release_tracks = release->tracks.size();
 
     const std::vector<Identity> numbers{Identity{"musicbrainz", release->id}, Identity{"musicbrainz-group", release->group_id}};
 

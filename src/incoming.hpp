@@ -110,6 +110,7 @@ struct Arrival {
     std::vector<Furnishing> adds{};
     bool reviewed = false;
     bool junk = false;
+    std::vector<tal::Path> aside{};
 };
 
 [[nodiscard]] tal::Task<bool> same_as_there(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path one, tal::Path there);

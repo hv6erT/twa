@@ -1623,8 +1623,9 @@ TRIAL("Options: what the libraries furnish, switched in their part") {
     OUGHT(on_line(shown, twa::said::options::furnish::artwork()) == false);
 }
 
-// W8e. What the review of a library reports: five switches in a group, all on at first;
-// a click turns one off and keeps it in settings.json, Space on again; set from outside, shown.
+// W8e. What the review of a library reports: six switches in a group (W10e: uneven albums), all on
+// at first; a click turns one off and keeps it in settings.json, Space on again; set from outside,
+// shown.
 TRIAL("Options: what the review of a library reports, switched in its part") {
     Desk desk;
     Scene scene{{.screen = {120, 90}}};
@@ -1637,7 +1638,7 @@ TRIAL("Options: what the review of a library reports, switched in its part") {
     OUGHT(scene.where(twa::said::options::reports::heading()).has_value());
 
     for (const std::string& one : {twa::said::options::reports::misplaced(), twa::said::options::reports::missing(), twa::said::options::reports::narrow(), twa::said::options::reports::junk(),
-                                   twa::said::options::reports::copies()})
+                                   twa::said::options::reports::copies(), twa::said::options::reports::albums()})
         OUGHT(on_line(shown, one) == true);
 
     scene.click(*scene.where(twa::said::options::reports::copies()));

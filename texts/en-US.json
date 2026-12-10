@@ -960,7 +960,8 @@
       "missing": "a missing poster, cover or description",
       "narrow": "a poster or cover narrower than 600 px",
       "junk": "junk and blocked files in the folders",
-      "copies": "two copies of the same film"
+      "copies": "two copies of the same film",
+      "albums": "uneven albums: gaps, repeats, two formats"
     },
     "network": "Network",
     "network_asks": "The name and the password of a share are asked by",
@@ -1509,6 +1510,19 @@
     "field_runtime": "length (min)",
     "redescribed": "Description: {} now → from the source",
     "keys_go": "Ctrl+Enter puts right",
+    "gap": {
+      "one": "track {} missing",
+      "other": "tracks {} missing"
+    },
+    "repeated": "no. {} twice",
+    "twin": "{} in {} and {}",
+    "twins": {
+      "one": "{} track in two formats",
+      "other": "{} tracks in two formats"
+    },
+    "better_lossless": "lossless, better",
+    "better": "better",
+    "release_tracks": "{} of {} tracks of the release",
     "copy_of": "the second copy of the film in {}",
     "fine": "In place"
   },

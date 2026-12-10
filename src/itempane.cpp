@@ -149,6 +149,52 @@ std::vector<std::string> nested_folders(const Intake::Item& one) {
     return made;
 }
 
+// The numbers of tracks `missing` or held twice as a chip says them: "3", "3, 5", a track of an
+// album of many discs with its disc ("2-3"); at most `most_said` of them, then "…".
+std::string numbers_said(const std::vector<std::pair<int, int>>& numbers, bool discs) {
+    constexpr std::size_t most_said = 3;
+    std::string made;
+
+    for (std::size_t at = 0; at < numbers.size() && at < most_said; ++at)
+        made += (made.empty() ? "" : ", ") + (discs ? std::to_string(numbers[at].first) + "-" : std::string{}) + std::to_string(numbers[at].second);
+
+    return made + (numbers.size() > most_said ? ", …" : "");
+}
+
+// The chips of an album whose tracks do not keep their order (W10e): "brak utworu 3" (or of many,
+// "brak utworów 3, 5"), "nr 3 dwa razy".
+std::vector<std::string> order_said(const AlbumOrder& order) {
+    std::vector<std::string> made;
+    const bool discs = order.discs > 1;
+
+    if (!order.missing.empty()) made.push_back(said::review::gap(order.missing.size(), numbers_said(order.missing, discs)));
+
+    if (!order.repeated.empty()) made.push_back(said::review::repeated(numbers_said(order.repeated, discs)));
+
+    return made;
+}
+
+// The format of a track at `place` as a chip says it: its ending in capitals ("FLAC").
+std::string format_said(const std::string& place) {
+    const std::size_t dot = place.rfind('.');
+
+    return dot == std::string::npos ? std::string{} : upper(place.substr(dot + 1));
+}
+
+// The chips of the tracks of an album in two formats (W10e): one for each of at most two ("Wódka
+// w FLAC i MP3"), else how many there are.
+std::vector<std::string> twins_said(const AlbumOrder& order) {
+    constexpr std::size_t most_named_twins = 2;
+
+    if (order.twins.size() > most_named_twins) return {said::review::twins(order.twins.size(), std::to_string(order.twins.size()))};
+
+    std::vector<std::string> made;
+
+    for (const TrackTwin& twin : order.twins) made.push_back(said::review::twin(twin.title, format_said(twin.better), format_said(twin.worse)));
+
+    return made;
+}
+
 // The chips of the item `one` (at `item` of `intake`, where it stands `bound`), in place of a
 // sentence of where it stands: first what it is out of the rules by under review (`Flaw`, each
 // saying what is wrong); then what it is (a film, a series with how many episodes, an album); then
@@ -182,6 +228,12 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
                 break;
             case Flaw::missing:
                 for (const std::string& name : one.lacking) made.push_back({lacking_said(name), false, true});
+                break;
+            case Flaw::uneven:
+                for (std::string chip : order_said(one.known.order)) made.push_back({std::move(chip), false, true});
+                break;
+            case Flaw::twin:
+                for (std::string chip : twins_said(one.known.order)) made.push_back({std::move(chip), false, true});
                 break;
         }
     }
@@ -238,7 +290,11 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
 
     if (!one.known.format.empty()) made.push_back({one.known.format});
 
-    if (!one.known.inside.empty()) made.push_back({said::shelf::tracks(one.known.inside.size(), std::to_string(one.known.inside.size()))});
+    const std::size_t sounds = static_cast<std::size_t>(std::count_if(one.known.inside.begin(), one.known.inside.end(), [](const auto& pair) { return sound(pair.first); }));
+    const std::size_t of_release = one.album && one.album->release ? one.album->releases[*one.album->release].tracks.size() : one.release_tracks;
+
+    if (sounds > 0 && of_release > sounds) made.push_back({said::review::release_tracks(std::to_string(sounds), std::to_string(of_release))});
+    else if (sounds > 0) made.push_back({said::shelf::tracks(sounds, std::to_string(sounds))});
 
     if (one.album && !one.album->clues.tracks.empty()) {
         const std::vector<Track>& tracks = one.album->clues.tracks;
@@ -315,8 +371,11 @@ Cover cover_of(const Intake::Item& one, Holding holding) {
 }
 
 // The settlings offered to the item `one` that meets what is there: replace, keep both (of a
-// series, add what it misses), throw the one coming away (only for a film moved in), skip.
+// series, add what it misses), throw the one coming away (only for a film moved in), skip; all
+// four to an album under review with a track in two formats (`Flaw::twin`), for its twins.
 std::vector<Settling> settlings_of(const Intake::Item& one, bool moving) {
+    if (!one.clash && std::find(one.flaws.begin(), one.flaws.end(), Flaw::twin) != one.flaws.end()) return {Settling::replace, Settling::both, Settling::discard, Settling::skip};
+
     if (!one.clash) return {};
 
     if (one.clash->series) return {Settling::replace, Settling::both, Settling::skip};
@@ -430,7 +489,8 @@ void Section::noted(std::string text) { lines_.push_back(std::move(text)); }
 
 // The files of the item `item` of `intake`, each with its sign (✔ goes in, – stays or goes to the
 // trash, ✗ blocked) and where it goes, or why it does not; at most `most_files`, then how many
-// more. Of an item of the other library's kind one line of where it belongs; under review the
+// more. Of an album under review with a track in two formats, the one that goes into the trash
+// and why the one that stays stays, as its twins are settled, and the keys that settle them. Of an item of the other library's kind one line of where it belongs; under review the
 // folders in it that are not needed.
 void FilesSection::shown(const Intake& intake, std::size_t item) {
     const Intake::Item& one = intake.items()[item];
@@ -459,6 +519,7 @@ void FilesSection::shown(const Intake& intake, std::size_t item) {
 
     const Settling settling = one.clash ? one.clash->settling : Settling::both;
     const bool discarding = intake.discarding(one);
+    const bool twinning = !one.clash && std::find(one.flaws.begin(), one.flaws.end(), Flaw::twin) != one.flaws.end();
     int widest = 0;
 
     for (const Sifted& file : one.files) widest = std::max(widest, tal::text::width(file.place));
@@ -479,8 +540,20 @@ void FilesSection::shown(const Intake& intake, std::size_t item) {
         std::string part;
 
         const bool replaced = std::any_of(one.adds.begin(), one.adds.end(), [&file](const Furnishing& add) { return add.aside.same(file.from) || add.replacing.same(file.from); });
+        const std::string placed_as = under(intake.root(), file.from);
+        const auto twin = std::find_if(one.known.order.twins.begin(), one.known.order.twins.end(), [&placed_as](const TrackTwin& each) { return each.better == placed_as || each.worse == placed_as; });
+        const bool twinned = twin != one.known.order.twins.end() && twinning && (one.twinning == Settling::discard || one.twinning == Settling::replace);
+        const bool going = twinned && (one.twinning == Settling::discard) == (twin->worse == placed_as);
 
-        if (replaced) {
+        if (going) {
+            sign = "–";
+            where = said::review::to_trash(said::review::copy());
+            part = "junk";
+        } else if (twinned && !file.to.empty() && file.to.same(file.from)) {
+            sign = "✔";
+            where = said::review::kept_junk(twin->lossless && twin->better == placed_as ? said::review::better_lossless() : said::review::better());
+            part = "keep";
+        } else if (replaced) {
             sign = "–";
             where = intake.reviewing() || intake.kind() == Operation::Kind::move ? said::review::to_trash(said::review::misdescribed_said()) : said::intake::stays(from, said::review::misdescribed_said());
             part = "junk";
@@ -540,6 +613,20 @@ void FilesSection::shown(const Intake& intake, std::size_t item) {
         if (part != "keep") marks.push_back(tal::Mark{start.size(), start.size() + where.size(), "why", {}});
 
         made.marks = std::move(marks);
+    }
+
+    if (twinning) {
+        const std::vector<std::string> named = twins_said(one.known.order);
+        std::string keys = (one.known.order.twins.size() == 1 ? one.known.order.twins.front().title : named.front()) + ":";
+
+        for (const Settling how : {Settling::replace, Settling::both, Settling::discard, Settling::skip}) {
+            std::string letter;
+
+            tal::text::encoded(letter, answer_letter(how));
+            keys += (how == Settling::replace ? " " : " · ") + upper(letter) + " " + tal::text::lowered(answer_said(how, false));
+        }
+
+        line(keys, "hint");
     }
 
     if (intake.reviewing()) folders_listed(one, widest);

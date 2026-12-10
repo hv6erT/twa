@@ -31,6 +31,26 @@ enum class Standing { waiting, placed, moving, deciding, unknown };
 
 inline constexpr std::array<Standing, 4> tallied{Standing::placed, Standing::moving, Standing::deciding, Standing::unknown};
 
+struct TrackTwin {
+    std::string title{};
+    std::string better{};
+    std::string worse{};
+    bool lossless = false;
+
+    friend bool operator==(const TrackTwin&, const TrackTwin&) = default;
+};
+
+struct AlbumOrder {
+    std::vector<std::pair<int, int>> missing{};
+    std::vector<std::pair<int, int>> repeated{};
+    std::vector<TrackTwin> twins{};
+    int discs = 1;
+
+    [[nodiscard]] bool uneven() const { return !missing.empty() || !repeated.empty(); }
+
+    friend bool operator==(const AlbumOrder&, const AlbumOrder&) = default;
+};
+
 struct Recognized {
     Standing standing = Standing::waiting;
     Named name{};
@@ -52,6 +72,7 @@ struct Recognized {
     std::string twin{};
     std::string picture{};
     std::string misdescribed{};
+    AlbumOrder order{};
 
     [[nodiscard]] bool askable() const;
 

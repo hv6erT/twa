@@ -532,7 +532,8 @@ tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal:
 // its place under that one artist (the tracks named by their numbers and titles, in folders of
 // discs when it has many; the rest of the folder beside them). In place when nothing moves; to be
 // decided when its tracks disagree on the album or two of its files would come to one name (any
-// case); unknown without an album. The rest of the folder is read from `files`
+// case); unknown without an album. How its tracks keep their order goes with it (`track_order`,
+// `AlbumOrder`: gaps, numbers held twice, a track in two formats). The rest of the folder is read from `files`
 // (`album_named`).
 tal::Task<Recognized> album_recognized(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Track> tracks, int now) {
     std::vector<tal::fs::Entry> rest;
@@ -636,6 +637,18 @@ Recognized album_named(const tal::Path& root, const tal::Path& folder, std::vect
 
         still = still && from == to;
         made.inside.emplace_back(from, to);
+    }
+
+    const TrackOrder order = track_order(tracks);
+
+    made.order.missing = order.missing;
+    made.order.repeated = order.repeated;
+    made.order.discs = many_discs ? std::max(1, std::max_element(tracks.begin(), tracks.end(), [](const Track& one, const Track& other) { return one.disc.value_or(1) < other.disc.value_or(1); })->disc.value_or(1)) : 1;
+
+    for (std::size_t at = 0; at < order.twins.size(); ++at) {
+        const auto [better, worse] = order.twins[at];
+
+        made.order.twins.push_back(TrackTwin{tracks[better].title, under(root, tracks[better].where), under(root, tracks[worse].where), order.lossless[at]});
     }
 
     std::set<std::string> aims;

@@ -993,7 +993,8 @@
       "missing": "brak plakatu, okładki albo opisu",
       "narrow": "plakat albo okładkę węższe niż 600 px",
       "junk": "śmieci i pliki zablokowane w folderach",
-      "copies": "dwie kopie tego samego filmu"
+      "copies": "dwie kopie tego samego filmu",
+      "albums": "niespójne albumy: luki, powtórzenia, dwa formaty"
     },
     "network": "Sieć",
     "network_asks": "O nazwę i hasło udziału pyta",
@@ -1551,6 +1552,21 @@
     "redescribed": "Opis: {} teraz → ze źródła",
     "keys_go": "Ctrl+Enter porządkuje",
     "copy_of": "druga kopia filmu z {}",
+    "gap": {
+      "one": "brak utworu {}",
+      "few": "brak utworów {}",
+      "many": "brak utworów {}"
+    },
+    "repeated": "nr {} dwa razy",
+    "twin": "{} w {} i {}",
+    "twins": {
+      "one": "{} utwór w dwóch formatach",
+      "few": "{} utwory w dwóch formatach",
+      "many": "{} utworów w dwóch formatach"
+    },
+    "better_lossless": "bezstratny, lepszy",
+    "better": "lepszy",
+    "release_tracks": "{} z {} utworów wydania",
     "fine": "Na miejscu"
   },
   "item": {

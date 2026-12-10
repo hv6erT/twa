@@ -12,9 +12,10 @@ namespace twa {
 
 namespace {
 
-// The version of seen.json this twa writes: 3 since names are read with their other titles and
-// editions (W10c), so that what an older reading said is read again.
-constexpr std::int64_t seen_version = 3;
+// The version of seen.json this twa writes: 4 since albums keep how their tracks keep their order
+// (W10e; 3 since names are read with their other titles and editions, W10c), so that what an older
+// reading said is read again.
+constexpr std::int64_t seen_version = 4;
 
 // How much of seen.json is read: room for a library of a hundred thousand entries and more.
 constexpr tal::json::Limits seen_limits{std::size_t{256} << 20, 64, std::size_t{32} << 20, 400};
@@ -183,6 +184,40 @@ tal::json::Value recognized_saved(const Recognized& one) {
     put_text(made, "artist", one.artist);
     put_text(made, "format", one.format);
 
+    if (one.order != AlbumOrder{}) {
+        tal::json::Value order = tal::json::Value::object();
+        const auto pairs = [](const std::vector<std::pair<int, int>>& all) {
+            tal::json::Value list = tal::json::Value::array();
+
+            for (const auto& [disc, number] : all) {
+                tal::json::Value pair = tal::json::Value::array();
+
+                pair.push(static_cast<std::int64_t>(disc));
+                pair.push(static_cast<std::int64_t>(number));
+                list.push(std::move(pair));
+            }
+
+            return list;
+        };
+        tal::json::Value twins = tal::json::Value::array();
+
+        for (const TrackTwin& twin : one.order.twins) {
+            tal::json::Value each = tal::json::Value::object();
+
+            each.put("title", twin.title);
+            each.put("better", twin.better);
+            each.put("worse", twin.worse);
+            each.put("lossless", twin.lossless);
+            twins.push(std::move(each));
+        }
+
+        order.put("missing", pairs(one.order.missing));
+        order.put("repeated", pairs(one.order.repeated));
+        order.put("twins", std::move(twins));
+        order.put("discs", static_cast<std::int64_t>(one.order.discs));
+        made.put("order", std::move(order));
+    }
+
     return made;
 }
 
@@ -245,6 +280,28 @@ std::optional<Recognized> recognized_read(const tal::json::Value& record) {
     made.albums = static_cast<std::size_t>(std::max<std::int64_t>(number_at(record, "albums").value_or(0), 0));
     made.artist = text_at(record, "artist");
     made.format = text_at(record, "format");
+
+    if (const tal::json::Value* order = record.find("order"); order != nullptr && order->kind() == tal::json::Kind::object) {
+        const auto pairs = [order](std::string_view key, std::vector<std::pair<int, int>>& into) {
+            const tal::json::Value* list = order->find(key);
+
+            for (std::size_t at = 0; list != nullptr && list->kind() == tal::json::Kind::array && at < list->size(); ++at) {
+                const tal::json::Value& pair = list->at(at);
+
+                if (pair.kind() == tal::json::Kind::array && pair.size() == 2 && pair.at(0).kind() == tal::json::Kind::integer && pair.at(1).kind() == tal::json::Kind::integer)
+                    into.emplace_back(static_cast<int>(pair.at(0).integer()), static_cast<int>(pair.at(1).integer()));
+            }
+        };
+
+        pairs("missing", made.order.missing);
+        pairs("repeated", made.order.repeated);
+        made.order.discs = small_at(*order, "discs").value_or(1);
+
+        if (const tal::json::Value* twins = order->find("twins"); twins != nullptr && twins->kind() == tal::json::Kind::array)
+            for (std::size_t at = 0; at < twins->size(); ++at)
+                if (twins->at(at).kind() == tal::json::Kind::object)
+                    made.order.twins.push_back(TrackTwin{text_at(twins->at(at), "title"), text_at(twins->at(at), "better"), text_at(twins->at(at), "worse"), yes_at(twins->at(at), "lossless")});
+    }
 
     return made;
 }

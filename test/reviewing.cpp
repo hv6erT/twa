@@ -834,3 +834,73 @@ TRIAL("Reviewing: a description of another film, replaced from the source") {
 
     SAME(text_at(desk, "/Filmy/Seksmisja (1984)/movie.nfo"), rejs);
 }
+
+// W10e. An album in its place whose tracks do not keep their order: track 3 missing and track 2 in
+// FLAC and MP3. The chips say both; the gap is only said, the worse of the twins goes into the
+// library's trash as proposed, said in its files with the keys that settle it. The key of
+// replacing keeps the worse in place of the better, and that is what Ctrl+Enter does. Not reported, none of it is said.
+TRIAL("Reviewing: an album with a gap and a track in two formats, its twins settled") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+    const std::string album = "/Muzyka/Kult/Spokojnie (1988)";
+    const auto tagged = [](const std::string& title, const std::string& number) {
+        return twa::trial::mp3({{"TPE2", "Kult"}, {"TALB", "Spokojnie"}, {"TIT2", title}, {"TRCK", number}, {"TDRC", "1988"}});
+    };
+
+    desk.folder("/Muzyka");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    desk.folder(album);
+    desk.file(album + "/01 - Hej.mp3", tagged("Hej", "1"));
+    desk.file(album + "/02 - Wódka.mp3", tagged("Wódka", "2"));
+    desk.file(album + "/02 - Wódka.flac", "fLaC");
+    desk.file(album + "/04 - Arahja.mp3", tagged("Arahja", "4"));
+
+    {
+        Shown shown{desk, scene, Path{"/Muzyka"}};
+
+        OUGHT(shown.reviewed() != nullptr);
+
+        if (shown.intake == nullptr) return;
+
+        OUGHT(shown.flawed("Spokojnie (1988)", Flaw::uneven));
+        OUGHT(shown.flawed("Spokojnie (1988)", Flaw::twin));
+        OUGHT(shown.item("Spokojnie (1988)").chosen);
+        SAME(shown.intake->trashed(), std::size_t{1});
+
+        shown.window->point(shown.at("Spokojnie (1988)"));
+        scene.wait(0ms);
+
+        const std::vector<std::string> chips = shown.window->pane().head().chips();
+
+        OUGHT(std::find(chips.begin(), chips.end(), twa::said::review::gap(1, "3")) != chips.end());
+        OUGHT(std::find(chips.begin(), chips.end(), twa::said::review::twin("Wódka", "FLAC", "MP3")) != chips.end());
+        OUGHT(scene.where(twa::said::review::kept_junk(twa::said::review::better_lossless())).has_value());
+        OUGHT(scene.where(twa::said::review::to_trash(twa::said::review::copy())).has_value());
+        OUGHT(scene.where("Wódka: ").has_value());
+
+        scene.press(Key{static_cast<char32_t>(twa::said::intake::letters().at(static_cast<std::size_t>(twa::Settling::replace)))});
+        shown.settled();
+
+        SAME(shown.item("Spokojnie (1988)").twinning, twa::Settling::replace);
+        OUGHT(shown.item("Spokojnie (1988)").chosen);
+
+        scene.press(*Key::from_string("Ctrl+Enter"));
+        shown.settled();
+
+        OUGHT(!on_disk(desk, album + "/02 - Wódka.flac"));
+        OUGHT(on_disk(desk, album + "/02 - Wódka.mp3"));
+        OUGHT(on_disk(desk, album + "/01 - Hej.mp3"));
+    }
+
+    desk.file(album + "/02 - Wódka.flac", "fLaC");
+
+    Shown quiet{desk, scene, Path{"/Muzyka"}, R"({"reports": {"albums": false}})"};
+
+    OUGHT(quiet.reviewed() != nullptr);
+
+    if (quiet.intake == nullptr) return;
+
+    OUGHT(!quiet.flawed("Spokojnie (1988)", Flaw::uneven));
+    OUGHT(!quiet.flawed("Spokojnie (1988)", Flaw::twin));
+    SAME(quiet.intake->trashed(), std::size_t{0});
+}

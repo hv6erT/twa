@@ -775,6 +775,8 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
 
         if (one.reviewed && (one.known.target.empty() || one.known.standing == Standing::unknown)) continue;
 
+        for (const tal::Path& file : one.aside) co_await put_aside_step(files, root, file, clock, made.before, noted);
+
         Nested nested;
 
         if (one.reviewed && sweep) {

@@ -4,6 +4,7 @@
 #include <cctype>
 #include <charconv>
 #include <cstdio>
+#include <map>
 #include <regex>
 #include <utility>
 #include <variant>
@@ -81,6 +82,8 @@ Track track_of(const tal::Path& where, const tal::meta::Description& told, int n
     made.where = where;
 
     if (told.properties.duration) made.length = *told.properties.duration;
+
+    if (told.properties.bitrate) made.bitrate = *told.properties.bitrate;
 
     const auto first = [](std::string& into, const std::string& value) {
         if (into.empty() && !value.empty()) into = value;
@@ -175,6 +178,82 @@ std::optional<int> disc_named(std::string_view name) {
     const int made = std::stoi(found.str(1));
 
     return made > 0 && made <= most_discs ? std::optional<int>{made} : std::nullopt;
+}
+
+// Whether a file of sound of the ending `extension` (without its dot, any case) holds its sound
+// without loss: FLAC, WAV, AIFF, APE, WavPack, DSD. ALAC hides in .m4a among AAC, so .m4a is not.
+bool lossless_sound(std::string_view extension) {
+    const std::string lowered = tal::text::lowered(extension);
+
+    for (const std::string_view one : {"flac", "wav", "aiff", "aif", "ape", "wv", "dsf", "dff"})
+        if (lowered == one) return true;
+
+    return false;
+}
+
+// How the tracks of an album keep their order (W10e), each disc on its own (a track without a
+// disc on the first), of the tracks that have numbers: the numbers missing below the highest one
+// (a gap: disc and number); one track in two formats (the same disc, number and title, another
+// ending: `twins`, the better first: lossless before lossy, then the higher bitrate, then the
+// first by path), whether the better is lossless where the worse is not (`lossless`, one for each
+// twin); a number held twice otherwise (`repeated`).
+TrackOrder track_order(const std::vector<Track>& tracks) {
+    TrackOrder made;
+    std::map<int, std::map<int, std::vector<std::size_t>>> discs;
+
+    for (std::size_t at = 0; at < tracks.size(); ++at)
+        if (tracks[at].number) discs[tracks[at].disc.value_or(1)][*tracks[at].number].push_back(at);
+
+    const auto better = [&tracks](std::size_t one, std::size_t other) {
+        const bool lossless = lossless_sound(tracks[one].where.extension());
+
+        if (lossless != lossless_sound(tracks[other].where.extension())) return lossless;
+
+        if (tracks[one].bitrate.value_or(0) != tracks[other].bitrate.value_or(0)) return tracks[one].bitrate.value_or(0) > tracks[other].bitrate.value_or(0);
+
+        return tracks[one].where.text() < tracks[other].where.text();
+    };
+
+    for (const auto& [disc, numbers] : discs) {
+        int highest = 0;
+
+        for (const auto& [number, held] : numbers) {
+            highest = std::max(highest, number);
+
+            std::vector<std::size_t> rest = held;
+
+            while (!rest.empty()) {
+                const std::size_t first = rest.front();
+                const std::string title = tal::text::lowered(tracks[first].title);
+                std::vector<std::size_t> same{first};
+                std::vector<std::size_t> other;
+
+                for (std::size_t at = 1; at < rest.size(); ++at) {
+                    const std::size_t one = rest[at];
+                    const bool alike = !title.empty() && tal::text::lowered(tracks[one].title) == title;
+                    const bool new_ending = std::none_of(same.begin(), same.end(), [&](std::size_t kept) { return tal::text::lowered(tracks[kept].where.extension()) == tal::text::lowered(tracks[one].where.extension()); });
+
+                    (alike && new_ending ? same : other).push_back(one);
+                }
+
+                std::sort(same.begin(), same.end(), better);
+
+                for (std::size_t at = 1; at < same.size(); ++at) {
+                    made.twins.emplace_back(same.front(), same[at]);
+                    made.lossless.push_back(lossless_sound(tracks[same.front()].where.extension()) && !lossless_sound(tracks[same[at]].where.extension()));
+                }
+
+                if (!other.empty() && std::find(made.repeated.begin(), made.repeated.end(), std::pair{disc, number}) == made.repeated.end()) made.repeated.emplace_back(disc, number);
+
+                rest = std::move(other);
+            }
+        }
+
+        for (int number = 1; number < highest; ++number)
+            if (!numbers.contains(number)) made.missing.emplace_back(disc, number);
+    }
+
+    return made;
 }
 
 // The text of a playlist of `bytes`: of an .m3u8 (`eight`) UTF-8; of an .m3u UTF-8 where it is

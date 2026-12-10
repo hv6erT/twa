@@ -1652,7 +1652,7 @@ public:
 
         films_->lines({line(reports.misplaced, said::options::reports::misplaced()), line(reports.missing, said::options::reports::missing()),
                        line(reports.narrow, said::options::reports::narrow()), line(reports.junk, said::options::reports::junk()),
-                       line(reports.copies, said::options::reports::copies())});
+                       line(reports.copies, said::options::reports::copies()), line(reports.albums, said::options::reports::albums())});
     }
 
 private:
@@ -1671,7 +1671,7 @@ private:
         }
 
         Reports reports = options().reports();
-        const std::array<bool*, 5> switches{&reports.misplaced, &reports.missing, &reports.narrow, &reports.junk, &reports.copies};
+        const std::array<bool*, 6> switches{&reports.misplaced, &reports.missing, &reports.narrow, &reports.junk, &reports.copies, &reports.albums};
 
         if (at >= switches.size()) return;
 

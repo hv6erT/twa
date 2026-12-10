@@ -63,7 +63,8 @@
     "missing": true,
     "narrow": true,
     "junk": true,
-    "copies": true
+    "copies": true,
+    "albums": true
   },
   "tree": {
     "favourites": []

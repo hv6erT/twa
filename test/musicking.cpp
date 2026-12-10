@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -26,6 +27,7 @@
 #include "music.hpp"
 #include "options.hpp"
 #include "said.hpp"
+#include "seen.hpp"
 #include "shelving.hpp"
 #include "sources.hpp"
 #include "tidying.hpp"
@@ -817,4 +819,48 @@ TRIAL("Music: MusicBrainz by the barcode and by the catalogue number") {
 
     (void)tal::wait(desk.loop, inquiry.releases(asked));
     SAME(desk.web->asked.size(), before);
+}
+
+// W10e. How the tracks of an album keep their order, disc by disc: a number missing below the
+// highest; one track in two formats, the lossless one better, of two lossy ones the one of the
+// higher bitrate; a number held by two other tracks. Recognized, the album keeps it under the
+// root, and seen.json keeps it.
+TRIAL("Music: the order of the tracks of an album: gaps, numbers twice, two formats") {
+    const auto track = [](const std::string& where, std::optional<int> disc, int number, const std::string& title, std::optional<std::uint32_t> bitrate = std::nullopt) {
+        Track made;
+
+        made.where = Path{where};
+        made.disc = disc;
+        made.number = number;
+        made.title = title;
+        made.bitrate = bitrate;
+
+        return made;
+    };
+    const std::vector<Track> tracks{track("/M/a/01 - Hej.mp3", 1, 1, "Hej"),          track("/M/a/02 - Wódka.mp3", 1, 2, "Wódka"),         track("/M/a/02 - Wódka.flac", 1, 2, "wódka"),
+                                    track("/M/a/04 - Arahja.mp3", 1, 4, "Arahja"),    track("/M/a/2-01 - Celina.ogg", 2, 1, "Celina", 160), track("/M/a/2-01 - Celina.mp3", 2, 1, "Celina", 320),
+                                    track("/M/a/2-02 - Inna.mp3", 2, 2, "Inna"),      track("/M/a/2-02 - Obca.mp3", 2, 2, "Obca")};
+    const twa::TrackOrder order = twa::track_order(tracks);
+
+    SAME(order.missing, (std::vector<std::pair<int, int>>{{1, 3}}));
+    SAME(order.repeated, (std::vector<std::pair<int, int>>{{2, 2}}));
+    SAME(order.twins, (std::vector<std::pair<std::size_t, std::size_t>>{{2, 1}, {5, 4}}));
+    SAME(order.lossless, (std::vector<bool>{true, false}));
+    OUGHT(twa::lossless_sound("FLAC") && twa::lossless_sound("wv") && !twa::lossless_sound("m4a") && !twa::lossless_sound("mp3"));
+    SAME(twa::track_order({track("/M/a/1.mp3", std::nullopt, 1, ""), track("/M/a/1b.mp3", std::nullopt, 1, "")}).repeated, (std::vector<std::pair<int, int>>{{1, 1}}));
+
+    std::vector<Track> named = tracks;
+
+    for (Track& one : named) {
+        one.album = "Spokojnie";
+        one.album_artist = "Kult";
+        one.year = 1988;
+    }
+
+    const Recognized album = twa::album_named(Path{"/M"}, Path{"/M/a"}, named, {}, 2026);
+
+    SAME(album.order.missing, order.missing);
+    SAME(album.order.discs, 2);
+    SAME(album.order.twins.front(), (twa::TrackTwin{"wódka", "a/02 - Wódka.flac", "a/02 - Wódka.mp3", true}));
+    SAME(twa::recognized_read(twa::recognized_saved(album)).value_or(Recognized{}).order, album.order);
 }

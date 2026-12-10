@@ -48,7 +48,7 @@ enum class Bound { coming, clash, deciding, out, fine };
 
 enum class Kept { none, blocked, kind, junk, loose };
 
-enum class Flaw { misplaced, misdescribed, missing, narrow, junk, nested, copy };
+enum class Flaw { misplaced, misdescribed, missing, narrow, junk, nested, copy, uneven, twin };
 
 struct Redescribed {
     std::string field{};
@@ -64,6 +64,7 @@ struct Furnished {
     int narrow = 0;
     std::vector<std::string> lacking{};
     std::vector<Redescribed> redescribed{};
+    std::size_t release_tracks = 0;
 };
 
 struct AlbumInquired {
@@ -109,6 +110,8 @@ public:
         std::vector<std::string> lacking{};
         std::vector<Redescribed> redescribed{};
         std::optional<AlbumInquired> album{};
+        Settling twinning = Settling::discard;
+        std::size_t release_tracks = 0;
         bool toggled = false;
         bool copy = false;
         bool container = false;
@@ -167,6 +170,8 @@ public:
     [[nodiscard]] std::size_t blocked() const;
 
     [[nodiscard]] bool discarding(const Item& one) const;
+
+    [[nodiscard]] std::vector<std::string> twins_aside(const Item& one) const;
 
     [[nodiscard]] std::size_t discarded() const;
 
