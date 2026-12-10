@@ -65,6 +65,7 @@ struct SheetChip {
     bool bad = false;
     std::string lead{};
     bool busy = false;
+    bool good = false;
 
     friend bool operator==(const SheetChip&, const SheetChip&) = default;
 };

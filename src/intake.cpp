@@ -1,6 +1,8 @@
 #include "intake.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <functional>
 #include <set>
 #include <utility>
 
@@ -39,6 +41,25 @@ constexpr std::uint64_t most_read_of_disc = std::uint64_t{1} << 20;
 
 // Whether the library holding `holding` recognizes `one`: a folder, or a film (of music, a sound).
 bool recognizable_in(const tal::fs::Entry& one, Holding holding) { return folder_like(one) || (holding == Holding::music ? sound(one.where.name()) : video(one.where.name())); }
+
+// How far the best result has to stand before the second to choose alone (W10f).
+constexpr double alone_lead = 0.20;
+
+// The share of the best of `shares` (shares of certainty, in any order), in whole percent, when it
+// chooses alone at `threshold` (percent; 0 is off): over the threshold, and `alone_lead` before the
+// second; none otherwise.
+std::optional<int> alone_at(std::vector<double> shares, int threshold) {
+    if (threshold <= 0 || shares.empty()) return std::nullopt;
+
+    std::sort(shares.begin(), shares.end(), std::greater<>{});
+
+    const double best = shares.front();
+    const double second = shares.size() > 1 ? shares[1] : 0.0;
+
+    if (best * 100.0 <= threshold || best - second < alone_lead) return std::nullopt;
+
+    return static_cast<int>(std::lround(best * 100.0));
+}
 
 }
 
@@ -439,6 +460,7 @@ void Intake::pick(std::size_t item, std::size_t place) {
 
     one.known = std::move(made);
     one.picked = order[place];
+    one.alone.reset();
     one.manual = false;
     one.chosen = one.known.standing == Standing::moving;
     one.touched = true;
@@ -460,6 +482,7 @@ bool Intake::name(std::size_t item, const std::string& given, bool by_hand) {
 
     one.known = std::move(*made);
     one.picked.reset();
+    one.alone.reset();
     one.manual = by_hand;
     one.chosen = one.known.standing == Standing::moving;
     one.touched = true;
@@ -502,6 +525,7 @@ void Intake::identify(std::size_t item, Recognized made) {
 
     one.known = std::move(made);
     one.picked.reset();
+    one.alone.reset();
     one.manual = false;
     one.undecided = false;
     one.chosen = one.known.standing == Standing::moving;
@@ -612,6 +636,7 @@ std::string Intake::release_chosen(std::size_t item, AlbumRelease release) {
     if (!album_chosen(item, at)) return said::intake::release_unpaired();
 
     items_[item].undecided = false;
+    items_[item].alone.reset();
     changed();
 
     return {};
@@ -675,7 +700,9 @@ std::optional<std::size_t> Intake::next_open(std::size_t after) const {
 
 // "Carry in": once all is weighed, the steps that carry the chosen items in (`shelving_of`, through
 // the sieve) are told for the queue (`shelved`), the tracks of an album that go as its twins are
-// settled put aside and not placed; nothing while weighing, with nothing chosen, or a second time.
+// settled put aside and not placed, and, when the library corrects tags (`Library::retag`), an
+// album's tags written from its release (chosen, or found to furnish it); nothing while weighing,
+// with nothing chosen, or a second time.
 void Intake::run() {
     if (running_ || recognizing() || chosen() == 0) return;
 
@@ -685,6 +712,8 @@ void Intake::run() {
         if (!one.chosen) continue;
 
         Arrival made{one.entry, one.known, one.clash, one.adds, reviewing_, one.kept == Kept::junk || one.kept == Kept::blocked};
+
+        if (library_.retag && library_.holding == Holding::music && one.kept == Kept::none) made.retag = one.album && one.album->release ? one.album->releases[*one.album->release] : one.tagging;
 
         for (const std::string& file : twins_aside(one)) {
             tal::Path where = root_;
@@ -710,9 +739,11 @@ void Intake::run() {
 
 // The items as the recognition has them now: one recognized for the first time, or anew while
 // nobody touched it, takes what it says. One the sources are unsure of goes in under the candidate
-// they give most, to be decided; one unrecognized waits for a title, not chosen. Then each is
-// weighed (`examine`). Under review, only the items of the folder the recognition holds, a folder
-// that holds others passed over; one out of place stays where it is when that is not reported.
+// they give most, to be decided, unless it chooses alone: over the library's threshold
+// (`Library::choosing`) and well before the second (`alone_at`); one unrecognized waits for a
+// title, not chosen. Then each is weighed (`examine`). Under review, only the items of the folder
+// the recognition holds, a folder that holds others passed over; one out of place stays where it
+// is when that is not reported.
 void Intake::arrived() {
     if (recognition_ == nullptr || running_) return;
 
@@ -730,6 +761,7 @@ void Intake::arrived() {
         one.found = *said;
         one.known = *said;
         one.picked.reset();
+        one.alone.reset();
         one.clash.reset();
         one.examined = true;
         one.undecided = said->standing == Standing::deciding || said->standing == Standing::unknown;
@@ -751,6 +783,9 @@ void Intake::arrived() {
                     one.known = std::move(made);
                     one.picked = order.front();
                     one.chosen = one.known.standing == Standing::moving && one.known.misdescribed.empty();
+                    one.alone = alone_at(said->consulted->judged.certainties, library_.choosing);
+
+                    if (one.alone) one.undecided = false;
                 }
             }
         }
@@ -779,7 +814,8 @@ void Intake::arrived() {
 // meanwhile takes it (`release_chosen`); else one nobody touched takes the best album, when it is
 // certain or, the disk unsure of it, close (`album_chosen`); one named by its folder alone (no
 // album in its tags) the sources answered for, not certain, is to be decided and goes in only as
-// chosen. One left as it was is weighed anew (`examine`), for what it is furnished with. The
+// chosen, unless its album chooses alone (`alone_at`, by the shares of the albums). One left as it
+// was is weighed anew (`examine`), for what it is furnished with. The
 // trouble of a source is kept to say.
 tal::Task<void> Intake::album_inquired(std::size_t item) {
     const Item before = items_[item];
@@ -927,6 +963,17 @@ tal::Task<void> Intake::album_inquired(std::size_t item) {
         }
 
         if (verdict == Verdict::certain || (verdict == Verdict::close && one.undecided)) named = album_chosen(item, one.album->judged.best);
+
+        std::vector<double> shares;
+
+        for (const AlbumGroup& group : one.album->judged.groups) shares.push_back(group.share);
+
+        if (named && one.undecided) one.alone = alone_at(std::move(shares), library_.choosing);
+
+        if (one.alone) {
+            one.undecided = false;
+            one.chosen = one.known.standing == Standing::moving;
+        }
     }
 
     if (!named && one.kept == Kept::none) examine(item);
@@ -1256,6 +1303,7 @@ tal::Task<void> Intake::furnished(std::size_t item, std::uint64_t turn) {
     one.lacking = std::move(made.lacking);
     one.redescribed = std::move(made.redescribed);
     one.release_tracks = made.release_tracks;
+    one.tagging = std::move(made.release);
 }
 
 namespace {
@@ -1651,7 +1699,8 @@ tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
 // says what could not be had, `lacking` what it lacks all the same. Under review, an album in its
 // place is furnished in its own folder; a cover too small there gives way to a wider one (`narrow`,
 // how wide it was); only what is reported is sought, and the sources are asked only when the album
-// lacks anything.
+// lacks anything, or when the library corrects tags (`Library::retag`). The release found goes with
+// what it is furnished with (`Furnished::release`), with its count of tracks.
 tal::Task<void> Intake::album_adds(Item one, Furnished& made) {
     const bool in_place = reviewing_ && one.known.standing == Standing::placed;
     const bool missing = !reviewing_ || reports_.missing;
@@ -1694,7 +1743,7 @@ tal::Task<void> Intake::album_adds(Item one, Furnished& made) {
 
     if (artist_wanted) made.lacking.emplace_back("artist.nfo");
 
-    if (reviewing_ && made.lacking.empty() && !narrow_cover) co_return;
+    if (reviewing_ && made.lacking.empty() && !narrow_cover && !library_.retag) co_return;
 
     const std::shared_ptr<Inquiry> inquiry = music_inquiry();
     std::optional<AlbumRelease> release;
@@ -1758,6 +1807,7 @@ tal::Task<void> Intake::album_adds(Item one, Furnished& made) {
     if (!release) co_return;
 
     made.release_tracks = release->tracks.size();
+    made.release = release;
 
     const std::vector<Identity> numbers{Identity{"musicbrainz", release->id}, Identity{"musicbrainz-group", release->group_id}};
 

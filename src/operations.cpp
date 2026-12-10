@@ -120,6 +120,7 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
     for (const Trace& one : steps_) {
         if (one.deed == Deed::made) log_->steps.push_back(TidyStep{TidyStep::Deed::make, {}, one.to});
         else if (one.deed == Deed::trashed) log_->steps.push_back(TidyStep{TidyStep::Deed::trash, one.from, {}});
+        else if (one.deed == Deed::altered) log_->steps.push_back(TidyStep{TidyStep::Deed::tag, one.from, {}});
         else log_->steps.push_back(TidyStep{TidyStep::Deed::move, one.from, one.to});
     }
 

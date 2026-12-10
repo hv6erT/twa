@@ -1977,6 +1977,120 @@ TRIAL("Arriving: an album without tags told by the lengths of its tracks") {
     SAME(release(), std::string{"r-gb"});
 }
 
+// W10f. A film without a year that the sources are nearly sure of: under the library's threshold of
+// choosing alone (off at first) it waits to be decided; over it, well before anything else, it
+// chooses itself, chosen, and its chip says so with its share. A pick by hand takes its place.
+TRIAL("Arriving: a film the sources are nearly sure of chosen alone over the library's threshold") {
+    for (const int threshold : {0, 70, 80}) {
+        Desk desk;
+        Scene scene{{.screen = {140, 44}}};
+        twa::Library library;
+
+        library.choosing = threshold;
+        furnished(desk);
+        films_scripted(desk);
+        desk.file("/Filmy/.twa/library.json", twa::written(library));
+
+        Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+        shown.pasted({"Heat [1080p].mkv"}, true);
+
+        twa::IntakeForm* window = shown.window();
+
+        OUGHT(window != nullptr);
+
+        if (window == nullptr) return;
+
+        const std::size_t heat = shown.index("Heat [1080p].mkv");
+
+        if (threshold != 70) {
+            OUGHT(!shown.item("Heat [1080p].mkv").alone.has_value());
+            SAME(window->intake()->bound(heat), Bound::deciding);
+
+            continue;
+        }
+
+        SAME(shown.item("Heat [1080p].mkv").alone, std::optional<int>{71});
+        SAME(window->intake()->bound(heat), Bound::coming);
+        OUGHT(shown.item("Heat [1080p].mkv").chosen);
+
+        window->point(heat);
+        shown.settled();
+
+        const std::vector<std::string> chips = window->pane().head().chips();
+
+        OUGHT(std::find(chips.begin(), chips.end(), twa::said::intake::alone_chip("71")) != chips.end());
+
+        window->intake()->pick(heat, 0);
+        shown.settled();
+
+        OUGHT(!shown.item("Heat [1080p].mkv").alone.has_value());
+    }
+}
+
+// W10f. In a library that corrects tags, an album without tags carried in has the tags of its
+// tracks written from the release chosen for it before it moves (its title, artist, album, numbers
+// and the numbers of MusicBrainz); undone, the files go back without them. Off, no tag is written.
+TRIAL("Arriving: an album carried in with its tags written from its release, and taken back") {
+    for (const bool retag : {true, false}) {
+        Desk desk;
+        Scene scene{{.screen = {150, 46}}};
+        const std::vector<std::string> names{"Airbag", "Paranoid Android", "Subterranean Homesick Alien"};
+        twa::Library library{twa::Holding::music};
+
+        library.retag = retag;
+        furnished(desk);
+        desk.folder("/Muzyka");
+        tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, library));
+        desk.folder("/Oczekujące/ok_computer_rip");
+        desk.file("/Oczekujące/ok_computer_rip/track01.mp3", twa::trial::mp3({}, 201000ms));
+        desk.file("/Oczekujące/ok_computer_rip/track02.mp3", twa::trial::mp3({}, 179200ms));
+        desk.file("/Oczekujące/ok_computer_rip/track03.mp3", twa::trial::mp3({}, 240600ms));
+        desk.web->script = {{"/ws/2/release/?", 200, R"({"releases": [{"id": "r-gb"}]})"},
+                            {"/ws/2/release/r-gb?", 200, ok_release("r-gb", "g-ok", "OK Computer", "OK Computer", 1997, 1997, "GB", {2004, 1796, 2401}, names)}};
+
+        Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+        shown.screen->options().furnish(twa::Furnish{false, false, false, false});
+        shown.folder(2).go(Path{"/Muzyka"});
+        shown.settled();
+        shown.pasted({"ok_computer_rip"}, true);
+
+        twa::IntakeForm* window = shown.window();
+
+        OUGHT(window != nullptr);
+
+        if (window == nullptr) return;
+
+        UNTIL(desk.loop, !window->intake()->recognizing());
+        shown.settled();
+
+        OUGHT(shown.item("ok_computer_rip").chosen);
+
+        scene.press(*tal::Key::from_string("Ctrl+Enter"));
+        shown.settled();
+
+        const Path placed{"/Muzyka/Radiohead/OK Computer (1997)/01 - Airbag.mp3"};
+        const twa::Track tagged = twa::track_of(placed, tal::wait(desk.loop, tal::meta::described(placed, tal::Port<tal::fs::Files>{desk.memory})), 2026);
+
+        SAME(tagged.title, std::string{retag ? "Airbag" : ""});
+        SAME(tagged.album, std::string{retag ? "OK Computer" : ""});
+        SAME(tagged.number, retag ? std::optional<int>{1} : std::nullopt);
+        SAME(tagged.release_id, std::string{retag ? "r-gb" : ""});
+
+        if (!retag) continue;
+
+        shown.screen->commands().find("undo")->run();
+        shown.settled();
+
+        const Path back{"/Oczekujące/ok_computer_rip/track01.mp3"};
+        const twa::Track untagged = twa::track_of(back, tal::wait(desk.loop, tal::meta::described(back, tal::Port<tal::fs::Files>{desk.memory})), 2026);
+
+        SAME(untagged.title, std::string{});
+        SAME(untagged.release_id, std::string{});
+    }
+}
+
 // W10b. An album without tags with its album.nfo: MusicBrainz is asked for the release it names and
 // for the releases of the group it names, and for the catalogue number the name of its folder
 // gives; the release album.nfo names is chosen, and what speaks for it says album.nfo.

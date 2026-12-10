@@ -41,7 +41,9 @@ public:
     [[nodiscard]] tal::Table& list() const { return *list_; }
 
 private:
-    enum class Pick { films, music, jellyfin, plex, kodi, nfo, certain, trash7, trash30, trash90, trash_never };
+    enum class Pick { films, music, jellyfin, plex, kodi, nfo, certain, retag, choose_off, choose70, choose80, choose90, trash7, trash30, trash90, trash_never };
+
+    [[nodiscard]] static int threshold_of(Pick one);
 
     struct Line {
         std::optional<Pick> pick;

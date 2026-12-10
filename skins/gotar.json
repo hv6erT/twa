@@ -318,6 +318,7 @@
       {"select": "intake label.chip", "style": {"ink": "brightgreen", "paper": "blue"}},
       {"select": "intake label.chip.lit", "style": {"ink": "white", "paper": "brightred", "bold": true}},
       {"select": "intake label.chip.bad", "style": {"ink": "white", "paper": "red"}},
+      {"select": "intake label.chip.good", "style": {"ink": "white", "paper": "green"}},
       {"select": "intake label.busy", "style": {"ink": "brightred"}},
       {"select": "intake table::ok", "style": {"ink": "green"}},
       {"select": "intake table::clash", "style": {"ink": "brightred"}},

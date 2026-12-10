@@ -389,13 +389,16 @@ std::string written(const Library& one) {
     made.put("nfo", tal::json::Value{one.nfo});
     made.put("certain", tal::json::Value{one.certain});
     made.put("trash_days", tal::json::Value{static_cast<std::int64_t>(one.trash_days)});
+    made.put("retag", tal::json::Value{one.retag});
+    made.put("choosing", tal::json::Value{static_cast<std::int64_t>(one.choosing)});
 
     return tal::json::written(made, true) + "\n";
 }
 
 // What library.json `text` says: a library of this twa; one of the old twa (a version before this
 // one, or none); or broken, with why and where, for a text that is not JSON, not an object, or
-// whose fields are missing or unknown.
+// whose fields are missing or unknown. Its tags written from MusicBrainz (`retag`) and the threshold
+// of choosing alone (`choosing`, one of `choosing_thresholds`) may be missing: off.
 Shelf read_shelf(std::string_view text) {
     Shelf made;
     tal::json::Value document;
@@ -450,6 +453,19 @@ Shelf read_shelf(std::string_view text) {
         if (days->kind() != tal::json::Kind::integer || days->integer() < 0 || days->integer() > 3650) return wrong("trash_days", days);
 
         made.library.trash_days = static_cast<int>(days->integer());
+    }
+
+    if (const tal::json::Value* retag = document.find("retag")) {
+        if (retag->kind() != tal::json::Kind::boolean) return wrong("retag", retag);
+
+        made.library.retag = retag->boolean();
+    }
+
+    if (const tal::json::Value* choosing = document.find("choosing")) {
+        if (choosing->kind() != tal::json::Kind::integer || std::find(choosing_thresholds.begin(), choosing_thresholds.end(), choosing->integer()) == choosing_thresholds.end())
+            return wrong("choosing", choosing);
+
+        made.library.choosing = static_cast<int>(choosing->integer());
     }
 
     return made;

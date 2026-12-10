@@ -19,7 +19,7 @@ namespace twa {
 
 namespace {
 
-constexpr std::array<std::string_view, 5> deed_names{"make", "move", "clear", "copy", "trash"};
+constexpr std::array<std::string_view, 6> deed_names{"make", "move", "clear", "copy", "trash", "tag"};
 
 // Whether `where` is there on `files`.
 tal::Task<bool> there(tal::Port<tal::fs::Files> files, tal::Path where) {
@@ -69,10 +69,12 @@ tal::Task<void> log_written(tal::Port<tal::fs::Files> files, tal::Path root, con
 }
 
 // The trace of `step`, done, as the journal keeps it (a thing thrown into the trash with where the
-// trash keeps it); none for a folder cleared, a move taken back making its folder again.
+// trash keeps it); none for a folder cleared, a move taken back making its folder again, or tags
+// written (the log does not keep them).
 std::optional<Operation::Trace> trace_of(const TidyStep& step) {
     switch (step.deed) {
-        case TidyStep::Deed::clear: break;
+        case TidyStep::Deed::clear:
+        case TidyStep::Deed::tag: break;
         case TidyStep::Deed::move: return Operation::Trace{Operation::Deed::moved, step.from, step.to, {}, {}, {}};
         case TidyStep::Deed::copy: return Operation::Trace{Operation::Deed::copied, step.from, step.to, {}, {}, {}};
         case TidyStep::Deed::trash: return Operation::Trace{Operation::Deed::trashed, step.from, {}, step.to, {}, {}};
@@ -221,7 +223,8 @@ tal::Task<std::optional<TidyLog>> pending_tidy(tal::Port<tal::fs::Files> files, 
 
 // Whether `step` of `log` under `root` turns out done already, and is noted so (the log written):
 // a move begun whose result is there and whose source is gone, a folder there already, a thing to
-// be thrown into the trash that is gone.
+// be thrown into the trash that is gone; tags written, which the log cannot write again (it does
+// not keep them), are passed as done.
 tal::Task<bool> found_done(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog& log, TidyStep& step) {
     bool source = false;
     bool reached = false;
@@ -234,6 +237,14 @@ tal::Task<bool> found_done(tal::Port<tal::fs::Files> files, tal::Path root, Tidy
     const bool made_already = step.deed == TidyStep::Deed::make;
 
     if ((step.doing && reached && (moved_already || made_already)) || (step.deed == TidyStep::Deed::trash && !source)) {
+        step.done = true;
+        step.doing = false;
+        co_await log_written(files, root, log);
+
+        co_return true;
+    }
+
+    if (step.deed == TidyStep::Deed::tag) {
         step.done = true;
         step.doing = false;
         co_await log_written(files, root, log);
@@ -278,6 +289,7 @@ tal::Task<void> stepped(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog
             }
             case TidyStep::Deed::move:
             case TidyStep::Deed::clear: co_await files->move(step.from, step.to, tal::fs::Moving{tal::fs::Conflict::fail}); break;
+            case TidyStep::Deed::tag: break;
         }
     } catch (const tal::Trouble& why) {
         failed = why;

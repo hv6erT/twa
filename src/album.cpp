@@ -78,67 +78,6 @@ std::string year_said_of(const AlbumRelease& one) {
 // `share` as a percent: "97%".
 std::string percent(double share) { return std::to_string(std::lround(share * 100.0)) + "%"; }
 
-// The number `value` as an edit writes it; nought takes it away.
-std::uint32_t written_number(const std::optional<int>& value) { return value && *value > 0 ? static_cast<std::uint32_t>(*value) : 0U; }
-
-}
-
-// What writing the tags of `after` over those of `now` changes: each field that differs, an empty
-// text or a nought taking one away; the date given as the year (the date as the file has it kept
-// when the year stays).
-tal::meta::Edit tags_edit(const Track& now, const Track& after) {
-    tal::meta::Edit made;
-    const auto text = [](std::optional<std::string>& into, const std::string& was, const std::string& is) {
-        if (was != is) into = is;
-    };
-    const auto number = [](std::optional<std::uint32_t>& into, const std::optional<int>& was, const std::optional<int>& is) {
-        if (written_number(was) != written_number(is)) into = written_number(is);
-    };
-
-    text(made.title, now.title, after.title);
-    text(made.artist, now.artist, after.artist);
-    text(made.album_artist, now.album_artist, after.album_artist);
-    text(made.album, now.album, after.album);
-    text(made.recording_id, now.recording_id, after.recording_id);
-    text(made.release_id, now.release_id, after.release_id);
-
-    if (now.year != after.year) made.date = after.year ? std::to_string(*after.year) : std::string{};
-
-    number(made.track, now.number, after.number);
-    number(made.tracks, now.numbers, after.numbers);
-    number(made.disc, now.disc, after.disc);
-    number(made.discs, now.discs, after.discs);
-
-    return made;
-}
-
-// The tags of `now` that `after` (`tags_edit`) changes, as they are: what writes them back.
-tal::meta::Edit tags_before(const Track& now, const tal::meta::Edit& after) {
-    tal::meta::Edit made;
-
-    if (after.title) made.title = now.title;
-
-    if (after.artist) made.artist = now.artist;
-
-    if (after.album_artist) made.album_artist = now.album_artist;
-
-    if (after.album) made.album = now.album;
-
-    if (after.recording_id) made.recording_id = now.recording_id;
-
-    if (after.release_id) made.release_id = now.release_id;
-
-    if (after.date) made.date = now.date.empty() && now.year ? std::to_string(*now.year) : now.date;
-
-    if (after.track) made.track = written_number(now.number);
-
-    if (after.tracks) made.tracks = written_number(now.numbers);
-
-    if (after.disc) made.disc = written_number(now.disc);
-
-    if (after.discs) made.discs = written_number(now.discs);
-
-    return made;
 }
 
 // An album card on `files`, asking `sources` (those that know albums answer); it shows nothing
@@ -469,31 +408,40 @@ tal::Task<void> AlbumCard::asked(std::uint64_t generation) {
     restated();
 }
 
-// Writes the tags `after` into every track they change, one by one: each change noted with the
-// tags before it, so that the journal writes them back; the journal gets what was written as one
+// Writes the tags `after` into every track they change, one by one, against the tags the file
+// holds: each change noted with the tags before it, so that the journal writes them back; the journal gets what was written as one
 // entry (`Journaled`), even when a file fails (which stops it, its trouble kept), and the album is
 // read again.
 tal::Task<void> AlbumCard::writing(std::vector<Track> after) {
     std::vector<Operation::Trace> traces;
     std::string failed;
-    const std::vector<Track> before = tracks_;
+    const std::vector<Track> read = tracks_;
+    const int now = this_year(tal::Port<tal::Clock>{});
 
-    for (std::size_t at = 0; at < before.size() && at < after.size(); ++at) {
-        const tal::meta::Edit edit = tags_edit(before[at], after[at]);
+    for (std::size_t at = 0; at < read.size() && at < after.size(); ++at) {
+        // The tags as the file holds them, not as they are read for naming (`track_tidied`).
+        Track held = read[at];
+
+        try {
+            held = track_of(read[at].where, co_await tal::meta::described(read[at].where, files_), now);
+        } catch (const tal::Trouble&) {
+        }
+
+        const tal::meta::Edit edit = tags_edit(held, after[at]);
 
         if (edit == tal::meta::Edit{}) continue;
 
         try {
-            co_await tal::meta::written(before[at].where, edit, {}, files_);
+            co_await tal::meta::written(held.where, edit, {}, files_);
         } catch (const tal::Trouble& why) {
             failed = why.what();
         }
 
         if (!failed.empty()) break;
 
-        Operation::Trace trace{Operation::Deed::altered, before[at].where, before[at].where, {}, {}, {}};
+        Operation::Trace trace{Operation::Deed::altered, held.where, held.where, {}, {}, {}};
 
-        trace.before.tags = tags_before(before[at], edit);
+        trace.before.tags = tags_before(held, edit);
         trace.after.tags = edit;
         traces.push_back(std::move(trace));
         ++written_;

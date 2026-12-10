@@ -32,10 +32,6 @@ namespace twa {
 
 class AlbumCard;
 
-[[nodiscard]] tal::meta::Edit tags_edit(const Track& now, const Track& after);
-
-[[nodiscard]] tal::meta::Edit tags_before(const Track& now, const tal::meta::Edit& after);
-
 class AlbumCard : public Following {
 public:
     enum class Stage { none, reading, ready, writing };

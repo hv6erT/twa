@@ -18,7 +18,7 @@
 namespace twa {
 
 struct TidyStep {
-    enum class Deed { make, move, clear, copy, trash };
+    enum class Deed { make, move, clear, copy, trash, tag };
 
     Deed deed = Deed::move;
     tal::Path from{};

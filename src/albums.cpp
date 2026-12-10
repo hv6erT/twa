@@ -14,6 +14,9 @@ namespace twa {
 
 namespace {
 
+// The number `value` as an edit writes it; nought takes it away.
+std::uint32_t written_number(const std::optional<int>& value) { return value && *value > 0 ? static_cast<std::uint32_t>(*value) : 0U; }
+
 // Every weight of one piece of evidence lies within [1/most_weight, most_weight], as the weights
 // of films do; a weight made of many (the lengths, the titles of the tracks) within the cube.
 constexpr double most_weight = 50.0;
@@ -724,6 +727,64 @@ std::vector<Track> retagged(const std::vector<Track>& tracks, const AlbumRelease
         track.disc = one.discs > 1 ? std::optional<int>{released.disc} : std::nullopt;
         track.recording_id = released.recording_id;
     }
+
+    return made;
+}
+
+// What writing the tags of `after` over those of `now` changes: each field that differs, an empty
+// text or a nought taking one away; the date given as the year (the date as the file has it kept
+// when the year stays).
+tal::meta::Edit tags_edit(const Track& now, const Track& after) {
+    tal::meta::Edit made;
+    const auto text = [](std::optional<std::string>& into, const std::string& was, const std::string& is) {
+        if (was != is) into = is;
+    };
+    const auto number = [](std::optional<std::uint32_t>& into, const std::optional<int>& was, const std::optional<int>& is) {
+        if (written_number(was) != written_number(is)) into = written_number(is);
+    };
+
+    text(made.title, now.title, after.title);
+    text(made.artist, now.artist, after.artist);
+    text(made.album_artist, now.album_artist, after.album_artist);
+    text(made.album, now.album, after.album);
+    text(made.recording_id, now.recording_id, after.recording_id);
+    text(made.release_id, now.release_id, after.release_id);
+
+    if (now.year != after.year) made.date = after.year ? std::to_string(*after.year) : std::string{};
+
+    number(made.track, now.number, after.number);
+    number(made.tracks, now.numbers, after.numbers);
+    number(made.disc, now.disc, after.disc);
+    number(made.discs, now.discs, after.discs);
+
+    return made;
+}
+
+// The tags of `now` that `after` (`tags_edit`) changes, as they are: what writes them back.
+tal::meta::Edit tags_before(const Track& now, const tal::meta::Edit& after) {
+    tal::meta::Edit made;
+
+    if (after.title) made.title = now.title;
+
+    if (after.artist) made.artist = now.artist;
+
+    if (after.album_artist) made.album_artist = now.album_artist;
+
+    if (after.album) made.album = now.album;
+
+    if (after.recording_id) made.recording_id = now.recording_id;
+
+    if (after.release_id) made.release_id = now.release_id;
+
+    if (after.date) made.date = now.date.empty() && now.year ? std::to_string(*now.year) : now.date;
+
+    if (after.track) made.track = written_number(now.number);
+
+    if (after.tracks) made.tracks = written_number(now.numbers);
+
+    if (after.disc) made.disc = written_number(now.disc);
+
+    if (after.discs) made.discs = written_number(now.discs);
 
     return made;
 }

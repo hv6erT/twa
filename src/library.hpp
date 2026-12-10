@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -24,6 +25,8 @@ struct Library {
     bool nfo = true;
     bool certain = false;
     int trash_days = 30;
+    bool retag = false;
+    int choosing = 0;
 
     friend bool operator==(const Library&, const Library&) = default;
 };
@@ -37,6 +40,8 @@ struct Shelf {
 
     friend bool operator==(const Shelf&, const Shelf&) = default;
 };
+
+inline constexpr std::array<int, 4> choosing_thresholds{0, 70, 80, 90};
 
 inline constexpr std::string_view den = ".twa";
 

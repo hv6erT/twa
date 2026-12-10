@@ -65,6 +65,7 @@ struct Furnished {
     std::vector<std::string> lacking{};
     std::vector<Redescribed> redescribed{};
     std::size_t release_tracks = 0;
+    std::optional<AlbumRelease> release{};
 };
 
 struct AlbumInquired {
@@ -112,6 +113,8 @@ public:
         std::optional<AlbumInquired> album{};
         Settling twinning = Settling::discard;
         std::size_t release_tracks = 0;
+        std::optional<int> alone{};
+        std::optional<AlbumRelease> tagging{};
         bool toggled = false;
         bool copy = false;
         bool container = false;

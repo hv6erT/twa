@@ -186,6 +186,16 @@ TRIAL("Library: library.json written and read back, the old and the broken told 
                     SAME(read.trouble, std::string{});
                 }
 
+    Library tagging{Holding::music, Server::kodi, false, true};
+
+    tagging.retag = true;
+    tagging.choosing = 90;
+    OUGHT(twa::read_shelf(twa::written(tagging)).library == tagging);
+    SAME(twa::read_shelf(R"({"version": 2, "kind": "films", "server": "plex", "nfo": true, "certain": true, "choosing": 75})").trouble,
+         twa::said::library::broken(twa::said::library::field("choosing") + twa::said::library::place("1", "93")));
+    SAME(twa::read_shelf(R"({"version": 2, "kind": "films", "server": "plex", "nfo": true, "certain": true, "retag": 1})").trouble,
+         twa::said::library::broken(twa::said::library::field("retag") + twa::said::library::place("1", "90")));
+
     const std::string text = twa::written(Library{Holding::music, Server::kodi, false, true});
 
     OUGHT(text.find(R"("version": 2)") < text.find(R"("kind": "music")"));
@@ -933,7 +943,8 @@ TRIAL("Library: a choice made while counting outlasts the guess") {
 // among the choices there; a change written at once. Without a library, with the old twa's or a
 // broken one, a line says so; the card already open follows the folder it is opened from. Library
 // → Options of the library is grey, and does nothing, outside a library, Library → Tidy outside
-// one of films that has recognized everything.
+// one of films that has recognized everything. W10f: the threshold of choosing alone among the
+// choices; of music, the switch that corrects tags.
 TRIAL("Library: the options of the library of the active folder") {
     Desk desk;
     Scene scene{{.screen = {120, 40}}};
@@ -965,7 +976,7 @@ TRIAL("Library: the options of the library of the active folder") {
     OUGHT(dynamic_cast<twa::OptionsCard&>(*shown.card()).part() == twa::OptionsPart::library);
     OUGHT(scene.where(twa::said::library::options_heading("/home/Filmy")).has_value());
     OUGHT(view.list() != nullptr);
-    SAME(view.list()->model().rows(), std::size_t{15});
+    SAME(view.list()->model().rows(), std::size_t{20});
     SAME(view.list()->model().entry(9, 0).text, "  □ " + twa::said::library::certain());
 
     view.list()->focus();
@@ -981,11 +992,31 @@ TRIAL("Library: the options of the library of the active folder") {
 
     OUGHT(shelf_in(desk, "/home/Filmy").library == (Library{Holding::films, Server::plex, true, true}));
 
-    view.list()->current = std::size_t{14};
+    view.list()->current = std::size_t{19};
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
     SAME(shelf_in(desk, "/home/Filmy").library.trash_days, 0);
+    SAME(view.list()->model().entry(10, 0).text, twa::said::library::choosing());
+
+    view.list()->current = std::size_t{13};
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(shelf_in(desk, "/home/Filmy").library.choosing, 80);
+
+    view.list()->current = std::size_t{2};
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(view.list()->model().rows(), std::size_t{21});
+    SAME(view.list()->model().entry(10, 0).text, "  □ " + twa::said::library::retag());
+
+    view.list()->current = std::size_t{10};
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(shelf_in(desk, "/home/Filmy").library.retag);
 
     shown.screen->commands().find("card-previous")->run();
     settled(desk, scene);

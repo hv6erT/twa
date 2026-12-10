@@ -53,8 +53,9 @@ private:
 
 // The choices of a library, in the class "library": what it holds (films and series, music), the
 // server whose layout of names it keeps (Jellyfin, Plex, Kodi), whether descriptions go to NFO
-// files, and with `certain` whether what is certain is carried without a plan; each group under
-// its heading, with why where it was guessed. Space, Enter or a pick changes a choice and tells
+// files, and with `certain` whether what is certain is carried without a plan, of music whether
+// tidying writes the tags of the release chosen (`retag`), and the threshold of choosing alone
+// (off, 70, 80, 90%); each group under its heading, with why where it was guessed. Space, Enter or a pick changes a choice and tells
 // `LibraryChosen`.
 LibraryChoices::LibraryChoices(bool certain) : certain_(certain), rows_(std::make_shared<Rows>()) {
     add_class("library");
@@ -97,7 +98,16 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
         Line{Pick::nfo, said::library::nfo(), said::library::nfo_hint()},
     };
 
-    if (certain_) lines_.push_back(Line{Pick::certain, said::library::certain(), said::library::certain_hint()});
+    if (certain_) {
+        lines_.push_back(Line{Pick::certain, said::library::certain(), said::library::certain_hint()});
+
+        if (library_.holding == Holding::music) lines_.push_back(Line{Pick::retag, said::library::retag(), said::library::retag_hint()});
+
+        lines_.push_back(Line{std::nullopt, said::library::choosing(), said::library::choosing_hint()});
+        lines_.push_back(Line{Pick::choose_off, said::library::choosing_off(), {}, true});
+
+        for (const Pick one : {Pick::choose70, Pick::choose80, Pick::choose90}) lines_.push_back(Line{one, std::to_string(threshold_of(one)) + "%", {}, true});
+    }
 
     lines_.push_back(Line{std::nullopt, said::library::trash(), said::library::trash_hint()});
     lines_.push_back(Line{Pick::trash7, said::library::days("7"), {}, true});
@@ -129,6 +139,15 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
     if (at == 0 || at >= lines_.size()) list_->current = std::size_t{1};
 }
 
+// The threshold of choosing alone that the choice `one` sets: 70, 80 or 90; 0 (off) for the rest.
+int LibraryChoices::threshold_of(Pick one) {
+    if (one == Pick::choose70) return choosing_thresholds[1];
+
+    if (one == Pick::choose80) return choosing_thresholds[2];
+
+    return one == Pick::choose90 ? choosing_thresholds[3] : choosing_thresholds[0];
+}
+
 // Whether the choice `one` is on.
 bool LibraryChoices::picked(Pick one) const {
     switch (one) {
@@ -139,6 +158,11 @@ bool LibraryChoices::picked(Pick one) const {
         case Pick::kodi: return library_.server == Server::kodi;
         case Pick::nfo: return library_.nfo;
         case Pick::certain: return library_.certain;
+        case Pick::retag: return library_.retag;
+        case Pick::choose_off:
+        case Pick::choose70:
+        case Pick::choose80:
+        case Pick::choose90: return library_.choosing == threshold_of(one);
         case Pick::trash7: return library_.trash_days == 7;
         case Pick::trash30: return library_.trash_days == 30;
         case Pick::trash90: return library_.trash_days == 90;
@@ -162,6 +186,11 @@ void LibraryChoices::chosen(std::size_t row) {
         case Pick::kodi: made.server = Server::kodi; break;
         case Pick::nfo: made.nfo = !made.nfo; break;
         case Pick::certain: made.certain = !made.certain; break;
+        case Pick::retag: made.retag = !made.retag; break;
+        case Pick::choose_off:
+        case Pick::choose70:
+        case Pick::choose80:
+        case Pick::choose90: made.choosing = threshold_of(*lines_[row].pick); break;
         case Pick::trash7: made.trash_days = 7; break;
         case Pick::trash30: made.trash_days = 30; break;
         case Pick::trash90: made.trash_days = 90; break;

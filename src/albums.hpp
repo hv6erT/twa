@@ -158,4 +158,8 @@ struct AlbumClues {
 
 [[nodiscard]] std::vector<Track> retagged(const std::vector<Track>& tracks, const AlbumRelease& one);
 
+[[nodiscard]] tal::meta::Edit tags_edit(const Track& now, const Track& after);
+
+[[nodiscard]] tal::meta::Edit tags_before(const Track& now, const tal::meta::Edit& after);
+
 }

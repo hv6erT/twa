@@ -777,6 +777,36 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
 
         for (const tal::Path& file : one.aside) co_await put_aside_step(files, root, file, clock, made.before, noted);
 
+        if (one.retag && folder) {
+            const std::vector<Track> tracks = co_await album_tracks(files, one.entry.where, now);
+            const std::vector<Track> after = retagged(tracks, *one.retag);
+
+            for (std::size_t at = 0; at < tracks.size() && at < after.size(); ++at) {
+                if (std::any_of(one.aside.begin(), one.aside.end(), [&](const tal::Path& gone) { return gone.same(tracks[at].where); })) continue;
+
+                // The tags as the file holds them, not as they are read for naming (`track_tidied`).
+                Track held;
+
+                held.where = tracks[at].where;
+
+                try {
+                    held = track_of(tracks[at].where, co_await tal::meta::described(tracks[at].where, files), now);
+                } catch (const tal::Trouble&) {
+                    continue;
+                }
+
+                const tal::meta::Edit edit = tags_edit(held, after[at]);
+
+                if (edit == tal::meta::Edit{}) continue;
+
+                Operation::Trace trace{Operation::Deed::altered, tracks[at].where, tracks[at].where, {}, {}, {}};
+
+                trace.before.tags = tags_before(held, edit);
+                trace.after.tags = edit;
+                made.before.push_back(std::move(trace));
+            }
+        }
+
         Nested nested;
 
         if (one.reviewed && sweep) {
@@ -991,7 +1021,9 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
 // stays where it was when copied, and goes into the library's trash when moved in. Then come the
 // files that furnish them (`furnished`), but for those skipped or thrown away. A move takes away
 // the folders it leaves empty. The year `now` bounds the years of names, `clock` stamps what is
-// put aside. Items of the library itself under review (`reviewed`):
+// put aside. An album with a release to retag by (`Arrival::retag`) has the tags of its tracks
+// written from it first, each an altered step that keeps the tags before it. Items of the library
+// itself under review (`reviewed`):
 // one in its place stays there (the copy of it it replaces put aside), one thrown away, and junk
 // (`junk`), go into the library's trash, and one that moves takes away the folders above it it
 // leaves empty; with `sweep`, what the sieve keeps out of their folders goes into the trash too, in

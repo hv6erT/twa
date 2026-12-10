@@ -18,6 +18,7 @@
 #include "tal/port.hpp"
 #include "tal/task.hpp"
 
+#include "albums.hpp"
 #include "library.hpp"
 #include "operations.hpp"
 #include "shelving.hpp"
@@ -111,6 +112,7 @@ struct Arrival {
     bool reviewed = false;
     bool junk = false;
     std::vector<tal::Path> aside{};
+    std::optional<AlbumRelease> retag{};
 };
 
 [[nodiscard]] tal::Task<bool> same_as_there(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path one, tal::Path there);
