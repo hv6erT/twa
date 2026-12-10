@@ -266,6 +266,8 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
 
     if (one.alone) made.push_back({said::intake::alone_chip(std::to_string(*one.alone)), false, false, {}, false, true});
 
+    if (one.remembered) made.push_back({said::intake::remembered_chip(), false, false, {}, false, true});
+
     if (one.release) {
         const Release& release = *one.release;
         const std::string tier = resolution_tier(release) >= 0 ? resolution_said(release) : std::string{};

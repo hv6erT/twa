@@ -26,6 +26,7 @@
 #include "tal/testing.hpp"
 
 #include "codepages.hpp"
+#include "decisions.hpp"
 #include "desk.hpp"
 #include "folder.hpp"
 #include "founding.hpp"
@@ -1155,4 +1156,20 @@ TRIAL("Library: removed from its options, the files kept, its trash to the syste
 
         scene.press(Key{Code::escape});
     }
+}
+
+// W10f. A decision is kept by what the name says past its tags and tails, with how much there is
+// of it; decisions.json written and read back, one of another version or broken read as none.
+TRIAL("Library: decisions kept by the name and the size, written and read back") {
+    SAME(twa::decision_key(Path{"/x/Heat.1995.1080p.BluRay.mkv"}, false, 1234, 2026), std::string{"heat|1995#1234"});
+    SAME(twa::decision_key(Path{"/x/Heat (1995) [1080p]"}, true, 12, 2026), std::string{"heat|1995#12"});
+    SAME(twa::decision_key(Path{"/x/Poirot S01E02.mkv"}, false, 7, 2026), std::string{"poirot||1x2#7"});
+
+    const twa::Decisions all{{"heat|1995#1234", twa::Decision{"tmdb", "949", {}, false, {}}},
+                             {"nagranie|2026#5", twa::Decision{{}, {}, "Nagranie (2026)", true, {}}},
+                             {"ok computer|1997#12", twa::Decision{{}, {}, {}, false, "r-gb"}}};
+
+    SAME(twa::decisions_read(twa::decisions_written(all)), all);
+    OUGHT(twa::decisions_read(R"({"version": 2, "decisions": {"a#1": {"id": "1"}}})").empty());
+    OUGHT(twa::decisions_read("{").empty());
 }

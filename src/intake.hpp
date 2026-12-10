@@ -17,6 +17,7 @@
 #include "tal/port.hpp"
 #include "tal/task.hpp"
 
+#include "decisions.hpp"
 #include "incoming.hpp"
 #include "library.hpp"
 #include "inquiry.hpp"
@@ -115,6 +116,8 @@ public:
         std::size_t release_tracks = 0;
         std::optional<int> alone{};
         std::optional<AlbumRelease> tagging{};
+        std::optional<Decision> decided{};
+        bool remembered = false;
         bool toggled = false;
         bool copy = false;
         bool container = false;
@@ -256,6 +259,12 @@ private:
 
     [[nodiscard]] tal::Task<void> shelved(std::vector<Arrival> arrivals, std::size_t many);
 
+    [[nodiscard]] std::optional<std::string> decision_key_of(const Item& one) const;
+
+    void recalled(std::size_t item);
+
+    [[nodiscard]] tal::Task<void> decisions_recalled();
+
     [[nodiscard]] bool current(std::size_t item, std::uint64_t turn) const;
 
     void untwinned();
@@ -282,6 +291,9 @@ private:
     std::map<std::string, std::pair<std::optional<tal::Bytes>, std::string>> drawn_;
     std::map<std::string, std::pair<std::optional<Details>, std::string>> described_;
     std::map<std::string, std::pair<std::optional<AlbumRelease>, std::string>> released_;
+    Decisions decisions_{};
+    bool decisions_read_ = false;
+    bool decisions_changed_ = false;
     tal::Port<tal::Clock> clock_;
     std::vector<Item> items_;
     std::size_t examining_ = 0;

@@ -1339,6 +1339,7 @@
     },
     "twin_chip": "same place",
     "alone_chip": "chosen alone · {}%",
+    "remembered_chip": "as before",
     "title": "Into the library {}",
     "sieve": "Sieve: F9 → Library",
     "from_moving": "from {} · moves",

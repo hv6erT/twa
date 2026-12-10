@@ -86,6 +86,7 @@ Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library,
     if (recognition_ != nullptr) heard_ = recognition_->on<Recognizing>([this](Recognizing&) { arrived(); });
 
     arrived();
+    works_.run(decisions_recalled());
 }
 
 // The review of the library at `root` of `files` (holding as `library` says): every item of it,
@@ -118,6 +119,7 @@ Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library,
         waiting_.reset();
         done.settle();
     });
+    works_.run(decisions_recalled());
     works_.run(surveyed());
 }
 
@@ -458,6 +460,10 @@ void Intake::pick(std::size_t item, std::size_t place) {
 
     if (made.standing != Standing::moving && made.standing != Standing::placed) return;
 
+    const Candidate& candidate = one.found.consulted->candidates[order[place]];
+
+    one.decided = Decision{candidate.source, candidate.id, {}, false, {}};
+    one.remembered = false;
     one.known = std::move(made);
     one.picked = order[place];
     one.alone.reset();
@@ -483,6 +489,8 @@ bool Intake::name(std::size_t item, const std::string& given, bool by_hand) {
     one.known = std::move(*made);
     one.picked.reset();
     one.alone.reset();
+    one.decided = Decision{{}, {}, given, by_hand, {}};
+    one.remembered = false;
     one.manual = by_hand;
     one.chosen = one.known.standing == Standing::moving;
     one.touched = true;
@@ -523,6 +531,8 @@ void Intake::identify(std::size_t item, Recognized made) {
 
     Item& one = items_[item];
 
+    one.decided = Decision{{}, {}, made.name.title + (made.name.year ? " (" + std::to_string(*made.name.year) + ")" : std::string{}), false, {}};
+    one.remembered = false;
     one.known = std::move(made);
     one.picked.reset();
     one.alone.reset();
@@ -637,6 +647,8 @@ std::string Intake::release_chosen(std::size_t item, AlbumRelease release) {
 
     items_[item].undecided = false;
     items_[item].alone.reset();
+    items_[item].decided = Decision{{}, {}, {}, false, album.releases[at].id};
+    items_[item].remembered = false;
     changed();
 
     return {};
@@ -707,6 +719,15 @@ void Intake::run() {
     if (running_ || recognizing() || chosen() == 0) return;
 
     std::vector<Arrival> arrivals;
+
+    for (const Item& one : items_) {
+        if (!one.chosen || !one.decided) continue;
+
+        if (const std::optional<std::string> key = decision_key_of(one); key && decisions_[*key] != *one.decided) {
+            decisions_[*key] = *one.decided;
+            decisions_changed_ = true;
+        }
+    }
 
     for (const Item& one : items_) {
         if (!one.chosen) continue;
@@ -979,6 +1000,7 @@ tal::Task<void> Intake::album_inquired(std::size_t item) {
     if (!named && one.kept == Kept::none) examine(item);
 
     --inquiring_;
+    recalled(item);
     changed();
 }
 
@@ -1176,7 +1198,11 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
         }
     }
 
+    const bool weighed = current(item, turn);
+
     --examining_;
+
+    if (weighed) recalled(item);
 
     if (reviewing_ && !surveying_ && examining_ == 0 && !copied_) copies();
 
@@ -1845,6 +1871,13 @@ tal::Task<void> Intake::shelved(std::vector<Arrival> arrivals, std::size_t many)
     Operation::Shelving made;
     std::string trouble;
 
+    if (decisions_changed_) {
+        try {
+            co_await files_->write(root_ / den / decisions_file, tal::bytes(decisions_written(decisions_)), tal::fs::Writing{tal::fs::Conflict::replace, true});
+        } catch (const tal::Trouble&) {
+        }
+    }
+
     try {
         made = co_await shelving_of(files_, root_, library_, kind_, std::move(arrivals), rules_, this_year(clock_), clock_, reviewing_ && reports_.junk);
     } catch (const tal::Trouble& one) {
@@ -1862,6 +1895,91 @@ tal::Task<void> Intake::shelved(std::vector<Arrival> arrivals, std::size_t many)
     ShelveAsked asked{kind_, files_, std::move(made), many};
 
     bell_.ring(asked);
+}
+
+// What a decision about the item `one` is kept by (`decision_key`): its name and how much of it
+// there is, the size of a film's file (once read) or of a file of sound, the count of an album's
+// tracks (once read); none before that is known.
+std::optional<std::string> Intake::decision_key_of(const Item& one) const {
+    std::uint64_t measure = 0;
+
+    if (library_.holding == Holding::films) measure = one.release ? one.release->size : (one.foldered ? 0 : one.entry.size);
+    else if (one.foldered) measure = one.album && one.album->done ? one.album->clues.tracks.size() : 0;
+    else measure = one.entry.size;
+
+    if (measure == 0) return std::nullopt;
+
+    return decision_key(one.entry.where, one.foldered, measure, this_year(clock_));
+}
+
+// The item `item` given what the person decided for the same item before (W10f: `decisions_`, the
+// same name and as much of it), at once, as they did it: the same result of the sources picked,
+// the same name, the same release of its album. Only for one still to be decided (or chosen alone)
+// that nobody touched; one whose decision cannot be given again (that result or release is not
+// offered now) stays as it is. Its chip says "jak wcześniej".
+void Intake::recalled(std::size_t item) {
+    if (!decisions_read_ || running_ || item >= items_.size()) return;
+
+    const Item& one = items_[item];
+
+    if (one.touched || one.remembered || one.kept != Kept::none || (!one.undecided && !one.alone)) return;
+
+    const std::optional<std::string> key = decision_key_of(one);
+    const auto found = key ? decisions_.find(*key) : decisions_.end();
+
+    if (found == decisions_.end()) return;
+
+    const Decision decision = found->second;
+    bool given = false;
+
+    if (!decision.release.empty() && one.album) {
+        const std::vector<AlbumRelease>& releases = one.album->releases;
+        const auto at = std::find_if(releases.begin(), releases.end(), [&decision](const AlbumRelease& other) { return other.id == decision.release; });
+
+        given = at != releases.end() && album_chosen(item, static_cast<std::size_t>(at - releases.begin()));
+    } else if (!decision.id.empty() && one.found.consulted) {
+        const std::vector<std::size_t> order = offered(item);
+
+        for (std::size_t place = 0; place < order.size() && !given; ++place) {
+            const Candidate& candidate = one.found.consulted->candidates[order[place]];
+
+            if (candidate.source != decision.source || candidate.id != decision.id) continue;
+
+            pick(item, place);
+            given = items_[item].picked == order[place];
+        }
+    } else if (!decision.title.empty()) {
+        given = name(item, decision.title, decision.by_hand);
+    }
+
+    if (!given) return;
+
+    Item& after = items_[item];
+
+    after.undecided = false;
+    after.alone.reset();
+    after.decided = decision;
+    after.remembered = true;
+    changed();
+}
+
+// What the person decided before, read from the library's decisions.json (`decisions_read`), then
+// given to the items read so far (`recalled`); what cannot be read is none.
+tal::Task<void> Intake::decisions_recalled() {
+    std::optional<tal::Bytes> bytes;
+
+    try {
+        bytes = co_await files_->read(root_ / den / decisions_file);
+    } catch (const tal::Trouble&) {
+    }
+
+    if (bytes) decisions_ = decisions_read(tal::text::of(*bytes));
+
+    decisions_read_ = true;
+
+    for (std::size_t at = 0; at < items_.size(); ++at) recalled(at);
+
+    changed();
 }
 
 // Tells `IntakeChanged`.

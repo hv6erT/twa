@@ -24,6 +24,7 @@
 
 #include "tal/testing.hpp"
 
+#include "decisions.hpp"
 #include "desk.hpp"
 #include "folder.hpp"
 #include "incoming.hpp"
@@ -2088,6 +2089,80 @@ TRIAL("Arriving: an album carried in with its tags written from its release, and
 
         SAME(untagged.title, std::string{});
         SAME(untagged.release_id, std::string{});
+    }
+}
+
+// W10f. What the person decided is remembered in the library (decisions.json), by the name and the
+// size of the film: the same film coming again is given it at once, its chip saying so; one of
+// another size is not.
+TRIAL("Arriving: a film picked by hand, the same film coming again picked as before") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    furnished(desk);
+    films_scripted(desk);
+
+    {
+        Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+        shown.pasted({"Heat [1080p].mkv"}, false);
+
+        twa::IntakeForm* window = shown.window();
+
+        OUGHT(window != nullptr);
+
+        if (window == nullptr) return;
+
+        const std::size_t heat = shown.index("Heat [1080p].mkv");
+
+        SAME(window->intake()->bound(heat), Bound::deciding);
+
+        window->intake()->pick(heat, 0);
+        shown.settled();
+        scene.press(*tal::Key::from_string("Ctrl+Enter"));
+        shown.settled();
+    }
+
+    const std::string kept = tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/.twa/decisions.json"})).value_or(tal::Bytes{}));
+    const twa::Decisions read = twa::decisions_read(kept);
+
+    SAME(read.size(), std::size_t{1});
+    SAME(read.begin()->first, twa::decision_key(Path{"/Oczekujące/Heat [1080p].mkv"}, false, 1, 2026));
+    SAME(read.begin()->second, (twa::Decision{"tmdb", "949", {}, false, {}}));
+
+    for (const bool same : {true, false}) {
+        Scene again{{.screen = {140, 44}}};
+
+        desk.file("/Oczekujące/Heat [1080p].mkv", same ? "h" : "hh");
+
+        Shown shown{desk, again, tal::Port<tal::fs::Files>{desk.memory}};
+
+        shown.pasted({"Heat [1080p].mkv"}, false);
+
+        twa::IntakeForm* window = shown.window();
+
+        OUGHT(window != nullptr);
+
+        if (window == nullptr) return;
+
+        const std::size_t heat = shown.index("Heat [1080p].mkv");
+
+        SAME(shown.item("Heat [1080p].mkv").remembered, same);
+
+        if (!same) {
+            SAME(window->intake()->bound(heat), Bound::deciding);
+
+            continue;
+        }
+
+        SAME(shown.item("Heat [1080p].mkv").picked, std::optional<std::size_t>{0});
+
+        window->point(heat);
+        shown.settled();
+
+        const std::vector<std::string> chips = window->pane().head().chips();
+
+        OUGHT(std::find(chips.begin(), chips.end(), twa::said::intake::remembered_chip()) != chips.end());
     }
 }
 

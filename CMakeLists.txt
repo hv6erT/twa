@@ -89,6 +89,7 @@ add_library(twa-core STATIC
   src/codepages.cpp
   src/commands.cpp
   src/console.cpp
+  src/decisions.cpp
   src/folder.cpp
   src/folderparts.cpp
   src/computer.cpp

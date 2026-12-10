@@ -1380,6 +1380,7 @@
     },
     "twin_chip": "ten sam cel",
     "alone_chip": "wybrane samo · {}%",
+    "remembered_chip": "jak wcześniej",
     "title": "Wrzucanie do biblioteki {}",
     "sieve": "Sito: F9 → Biblioteka",
     "from_moving": "z {} · przenosi",
