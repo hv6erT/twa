@@ -257,7 +257,8 @@ TRIAL("Linking: a link of TMDB asks TMDB for its work, chosen by Enter") {
 // A link of Filmweb: Wikidata finds the film by the number of Filmweb (P5032) and gives its numbers
 // at IMDb and TMDB, and TMDB, before it, is asked by its own; the two are one result, of TMDB,
 // that both know. A number Wikidata does not know: the title and the year the address spells are
-// searched (the year in its field), the line under the title saying so with who did not know it.
+// searched (the year in its field; of that year, then of every year), the line under the title
+// saying so with who did not know it.
 TRIAL("Linking: Filmweb through Wikidata, then TMDB by its number; unknown, by its title") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
@@ -298,7 +299,8 @@ TRIAL("Linking: Filmweb through Wikidata, then TMDB by its number; unknown, by i
 
     SAME(*shown.seek->year().text, std::string{"1999"});
     SAME(*shown.seek->clues().text, twa::said::search::from_link_title_year("Filmweb", "Nieznany", "1999") + " · " + twa::said::search::link_unknown(1, "Wikidata"));
-    SAME(asked(desk, "query=Nieznany"), std::ptrdiff_t{1});
+    SAME(asked(desk, "query=Nieznany&year=1999"), std::ptrdiff_t{1});
+    SAME(asked(desk, "query=Nieznany"), std::ptrdiff_t{2});
     OUGHT(shown.seeking.found().candidates.empty());
     OUGHT(scene.where(twa::said::search::none()).has_value());
 }

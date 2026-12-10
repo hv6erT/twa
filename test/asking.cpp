@@ -21,6 +21,7 @@
 #include "desk.hpp"
 #include "inquiry.hpp"
 #include "options.hpp"
+#include "said.hpp"
 #include "sources.hpp"
 
 // The sources of the data of films asked through a web of the trials, which answers from a script
@@ -54,6 +55,13 @@ std::string kind_of(tal::Loop& loop, tal::Task<T> work) {
     }
 
     return "none";
+}
+
+// The language TMDB is asked in: the one twa speaks, English while none is spoken.
+std::string spoken() {
+    const std::string code = twa::said::dictionary().code();
+
+    return code.empty() ? std::string{"en-US"} : code;
 }
 
 // What TMDB says of Heat: two films found, the details of each with its runtime, the dates of its
@@ -109,7 +117,8 @@ TRIAL("Asking: TMDB finds films with a key of each kind, refused without one") {
     SAME(web->asked.size(), std::size_t{3});
     OUGHT(web->asked[0].url.text().find("query=Heat") != std::string::npos);
     OUGHT(web->asked[0].url.text().find("api_key=0123456789abcdef0123456789abcdef") != std::string::npos);
-    OUGHT(web->asked[0].url.text().find("language=pl-PL") != std::string::npos);
+    OUGHT(web->asked[0].url.text().find("&year=1995") != std::string::npos);
+    OUGHT(web->asked[0].url.text().find("language=" + spoken()) != std::string::npos);
     OUGHT(!header_of(web->asked[0], "Authorization"));
     SAME(header_of(web->asked[0], "User-Agent").value_or("").rfind("twa/", 0), std::size_t{0});
 
@@ -124,6 +133,65 @@ TRIAL("Asking: TMDB finds films with a key of each kind, refused without one") {
 
     SAME(check.url.text(), std::string{"https://api.themoviedb.org/3/authentication?api_key=0123456789abcdef0123456789abcdef"});
     SAME(header_of(twa::TmdbSource::checking("eyJ.token"), "Authorization"), std::optional<std::string>{"Bearer eyJ.token"});
+}
+
+// TMDB is asked of the year a name gives (of a film its release, of a series its first episode);
+// when that finds nothing, of every year, as a name may give a year a year off. Without a year it
+// is asked once.
+TRIAL("Asking: TMDB asked of the year, then of every year") {
+    tal::Loop loop;
+    const auto web = std::make_shared<Scripted>();
+    const auto secrets = std::make_shared<tal::MemorySecrets>();
+    twa::TmdbSource tmdb{tal::Port<twa::Web>{web}, tal::Port<tal::Secrets>{secrets}};
+
+    secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+    web->script.push_back({"&year=1994", 200, R"({"results": []})"});
+    web->script.push_back({"&first_air_date_year=1989", 200, R"({"results": [{"id": 790, "name": "Poirot", "original_name": "Agatha Christie's Poirot", "first_air_date": "1989-01-08"}]})"});
+    heats(*web);
+
+    const std::vector<Candidate> heat = tal::wait(loop, tmdb.sought(Query{Form::film, "Heat", 1994}));
+
+    SAME(heat.size(), std::size_t{2});
+    SAME(heat[0].id, std::string{"949"});
+    OUGHT(web->asked[0].url.text().find("/search/movie?") != std::string::npos);
+    OUGHT(web->asked[0].url.text().find("&year=1994") != std::string::npos);
+    OUGHT(web->asked[1].url.text().find("/search/movie?") != std::string::npos);
+    OUGHT(web->asked[1].url.text().find("year=") == std::string::npos);
+
+    web->asked.clear();
+    web->script.push_back({"/tv/790", 200, R"({"episode_run_time": [50]})"});
+
+    const std::vector<Candidate> poirot = tal::wait(loop, tmdb.sought(Query{Form::series, "Poirot", 1989}));
+
+    SAME(poirot.size(), std::size_t{1});
+    SAME(poirot[0].title, std::string{"Poirot"});
+    SAME(web->asked.size(), std::size_t{2});
+    OUGHT(web->asked[0].url.text().find("/search/tv?") != std::string::npos);
+    OUGHT(web->asked[0].url.text().find("&first_air_date_year=1989") != std::string::npos);
+    OUGHT(web->asked[1].url.text().find("/tv/790") != std::string::npos);
+}
+
+// The posters of TMDB asked in the language twa speaks, without words and in English, and given in
+// that order, each kind in TMDB's own.
+TRIAL("Asking: TMDB posters in the language spoken first, then without words") {
+    tal::Loop loop;
+    const auto web = std::make_shared<Scripted>();
+    const auto secrets = std::make_shared<tal::MemorySecrets>();
+    twa::TmdbSource tmdb{tal::Port<twa::Web>{web}, tal::Port<tal::Secrets>{secrets}};
+    const std::string own = spoken().substr(0, 2);
+
+    secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+    web->script.push_back({"/movie/949/images", 200,
+                           R"({"posters": [{"file_path": "/de.jpg", "iso_639_1": "de"}, {"file_path": "/none.jpg", "iso_639_1": null},
+                                           {"file_path": "/own.jpg", "iso_639_1": ")" + own + R"("}]})"});
+
+    const std::vector<twa::Poster> posters = tal::wait(loop, tmdb.posters(Form::film, twa::Identity{"tmdb", "949"}));
+
+    SAME(posters.size(), std::size_t{3});
+    SAME(posters[0].language, own);
+    SAME(posters[1].language, std::string{});
+    SAME(posters[2].language, std::string{"de"});
+    OUGHT(web->asked[0].url.text().find("include_image_language=" + own + ",null,en") != std::string::npos);
 }
 
 // Every source meets the same failures the same way: 401 refused; 429 waited out as long as the

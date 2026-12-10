@@ -220,7 +220,8 @@ TRIAL("Shelving: the recognition waits on the disk and stops with Esc") {
 
 // What a description of a film (.nfo) says besides its runtime: its year (<year>, else the year of
 // <premiered>), and the numbers of its film at TMDB and IMDb, in the tags of Kodi or in the
-// addresses of their pages; lengths as hours and minutes.
+// addresses of their pages; lengths as hours and minutes. The numbers a name gives in brackets of
+// Jellyfin and Plex ("[tmdbid-949]", "{imdb-tt0113277}").
 TRIAL("Shelving: the year and the numbers of a description") {
     SAME(twa::year_of("<movie><year>1995</year></movie>", 2026), std::optional<int>{1995});
     SAME(twa::year_of("<movie><premiered>1995-12-15</premiered></movie>", 2026), std::optional<int>{1995});
@@ -238,6 +239,10 @@ TRIAL("Shelving: the year and the numbers of a description") {
     SAME(twa::identities_of("Heat.1995.1080p\r\nhttps://www.imdb.com/title/tt0113277/\r\n"), (std::vector<twa::Identity>{{"imdb", "tt0113277"}}));
     SAME(twa::identities_of("https://www.themoviedb.org/movie/949-heat"), (std::vector<twa::Identity>{{"tmdb", "949"}}));
     SAME(twa::identities_of("<movie><id>tt12</id><title>Heat</title></movie>"), std::vector<twa::Identity>{});
+    SAME(twa::identities_named("Heat (1995) [tmdbid-949]"), (std::vector<twa::Identity>{{"tmdb", "949"}}));
+    SAME(twa::identities_named("Heat (1995) {tmdb-949} [imdbid-tt0113277]"), (std::vector<twa::Identity>{{"tmdb", "949"}, {"imdb", "tt0113277"}}));
+    SAME(twa::identities_named("Heat (1995) {IMDB-tt0113277}.mkv"), (std::vector<twa::Identity>{{"imdb", "tt0113277"}}));
+    SAME(twa::identities_named("Heat tmdb-949 [imdb-tt12]"), std::vector<twa::Identity>{});
 }
 
 // W8f: a description beside a film that cannot be of it, weighed as the sources are: another
@@ -396,6 +401,40 @@ TRIAL("Shelving: the sources asked of what the disk does not settle") {
     QUIETED(desk.loop);
 
     OUGHT(desk.web->asked.size() - asked > 2);
+}
+
+// A film without a description is known by the number the name of its folder or file gives:
+// with a year it is not asked, and its folder keeps the number where it goes; without one it is
+// found by it at the source and keeps it on its file.
+TRIAL("Shelving: a film known by the number in its name, the number kept") {
+    Desk desk;
+
+    desk.folder("/Filmy/Upał (1995) [tmdbid-949]");
+    desk.file("/Filmy/Upał (1995) [tmdbid-949]/Upał (1995).mkv", "u");
+    desk.folder("/Filmy/Upal.1995 {tmdb-949}");
+    desk.file("/Filmy/Upal.1995 {tmdb-949}/Upal.1995.1080p.mkv", "u");
+    desk.file("/Filmy/Gorączka {imdb-tt0113277}.mkv", "g");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    answering(desk);
+
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});
+
+    card->consult(sources_of(desk));
+    QUIETED(desk.loop);
+
+    const twa::Recognized& heat = *card->recognition()->of("Upał (1995) [tmdbid-949]");
+    const twa::Recognized& moved = *card->recognition()->of("Upal.1995 {tmdb-949}");
+    const twa::Recognized& fever = *card->recognition()->of("Gorączka {imdb-tt0113277}.mkv");
+
+    SAME(heat.known, (std::vector<twa::Identity>{{"tmdb", "949"}}));
+    SAME(heat.standing, Standing::placed);
+    OUGHT(!heat.consulted.has_value());
+    SAME(moved.known, (std::vector<twa::Identity>{{"tmdb", "949"}}));
+    SAME(moved.standing, Standing::moving);
+    SAME(moved.target, std::string{"Upal (1995) {tmdb-949}/Upal (1995).mkv"});
+    SAME(fever.known, (std::vector<twa::Identity>{{"imdb", "tt0113277"}}));
+    OUGHT(fever.consulted->identified);
+    SAME(fever.target, std::string{"Gorączka (1995)/Gorączka (1995) {imdb-tt0113277}.mkv"});
 }
 
 // Without a network and without a key, the sources are silent: the entries stand as the disk says

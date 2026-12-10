@@ -115,7 +115,7 @@ std::pair<std::string, std::size_t> commonest(const std::vector<std::string>& va
 // The film or the episode `name` that lies at `now` under the root, where the layout of `server`
 // puts it: in place, to be moved, or to be decided where its name says no year, or of an episode
 // not its season and its number (with nowhere to go); unknown where it is a snapshot of a camera
-// or says no title.
+// or says no title. The numbers of the sources its name gives in brackets stay (`marks_kept`).
 Recognized standing_of(Named name, std::string now, const tal::Path& file, Server server) {
     Recognized made;
 
@@ -127,7 +127,7 @@ Recognized standing_of(Named name, std::string now, const tal::Path& file, Serve
         return made;
     }
 
-    made.target = placed(name, server, file.extension());
+    made.target = marks_kept(placed(name, server, file.extension()), made.now);
     made.standing = made.target.empty() ? Standing::deciding : made.now == made.target ? Standing::placed : name.year ? Standing::moving : Standing::deciding;
     made.edition = edition_marked(name.edition);
     made.name = std::move(name);
@@ -312,7 +312,7 @@ Recognized settled(Recognized one, Consulted said, Server server) {
 
     if (name.title.empty()) return one;
 
-    one.target = placed(name, server, extension_in(one.now));
+    one.target = marks_kept(placed(name, server, extension_in(one.now)), one.now);
     one.standing = one.target.empty() ? Standing::deciding : one.now == one.target ? Standing::placed : Standing::moving;
     one.name = std::move(name);
 
@@ -338,7 +338,7 @@ Recognized episode_named(const Recognized& series, Recognized file, const Teleca
 
     file.consulted = series.consulted;
     file.known = series.known;
-    file.target = placed(name, server, extension_in(file.now));
+    file.target = marks_kept(placed(name, server, extension_in(file.now)), file.now);
     file.standing = file.target.empty() ? Standing::deciding : file.now == file.target ? Standing::placed : Standing::moving;
     file.name = std::move(name);
 
@@ -1049,10 +1049,12 @@ bool described_fits(const Recognized& one, std::string_view text, int now) {
 
 // What `one`, the film `video` (of the parts `parts`, a film cut onto several files), learns of
 // the files themselves, their length summed, and of its description beside it (the one of its
-// name, else movie.nfo): its runtime, its year and the numbers of its film at the sources. A
-// description of a film that cannot be of this one (`described_fits`) says nothing of it: its
-// name is kept as `misdescribed`, its numbers do not name the film. Its length is the
-// description's, else the files'. What cannot be read says nothing.
+// name, else movie.nfo): its runtime, its year and the numbers of its film at the sources; without
+// a description that gives them, the numbers the names of its folder and file give
+// (`identities_named`, "[tmdbid-4780]"). A description of a film that cannot be of this one
+// (`described_fits`) says nothing of it: its name is kept as `misdescribed`, its numbers do not
+// name the film. Its length is the description's, else the files'. What cannot be read says
+// nothing.
 tal::Task<void> Recognition::described(Recognized& one, tal::Path video, std::vector<tal::Path> parts) {
     std::chrono::milliseconds summed{0};
     bool whole = !parts.empty();
@@ -1102,6 +1104,13 @@ tal::Task<void> Recognition::described(Recognized& one, tal::Path video, std::ve
         one.known = identities_of(text);
 
         break;
+    }
+
+    if (one.known.empty() && one.misdescribed.empty()) {
+        one.known = identities_named(video.parent().name());
+
+        for (Identity& number : identities_named(video.name()))
+            if (std::find(one.known.begin(), one.known.end(), number) == one.known.end()) one.known.push_back(std::move(number));
     }
 
     if (one.runtime) one.length = clock_of(*one.runtime);

@@ -235,12 +235,13 @@ std::size_t title_end(const std::string& text) {
 // after it ("Diuna.2021.2160p", "1917.2019"), else up to a year in square brackets ("Heat [1995]");
 // the year and the year it ended are taken from there. Only a year a film can have, from 1888 to
 // `now`, is a year; another number stays in the title ("Blade Runner 2049 (2017)"). A name without
-// a year ends before its tags of a release (`title_end`). The tags in square brackets go; a part in
-// parentheses after the title is left out, as tags alone ("(Lektor PL)") or as another title
-// ("Obsesja (Obsession)", `also`), as is a title after " / " or " aka "; a parenthesis that starts
-// the name stays ("(500) Days of Summer"), and so does a number in parentheses that is no year
-// ("Kosmos (2056)" before 2056). An edition the name names past its title ("Director's Cut") is
-// kept apart (`edition`); one in the title itself ("The Final Cut (1995)") is none.
+// a year ends before its tags of a release (`title_end`). The tags in square and curly brackets go
+// ("[1080p]", "{tmdb-4780}"); a part in parentheses after the title is left out, as tags alone
+// ("(Lektor PL)") or as another title ("Obsesja (Obsession)", `also`), as is a title after " / " or
+// " aka "; a parenthesis that starts the name stays ("(500) Days of Summer"), and so does a number
+// in parentheses that is no year ("Kosmos (2056)" before 2056). An edition the name names past its
+// title ("Director's Cut") is kept apart (`edition`); one in the title itself ("The Final Cut
+// (1995)") is none.
 Named titled(std::string_view stem, int now) {
     std::string text{stem};
 
@@ -282,6 +283,10 @@ Named titled(std::string_view stem, int now) {
     }
 
     made.title = std::regex_replace(made.title, squared, " ");
+
+    static const std::regex braced{R"(\s*\{[^}]*\}\s*)"};
+
+    made.title = std::regex_replace(made.title, braced, " ");
 
     static const std::regex parenthesis{R"(\(([^()]*)\))"};
     std::string kept;
@@ -824,6 +829,46 @@ std::string placed(const Named& given, Server server, std::string_view extension
     const std::string episode = name.title + " S" + two(*name.season) + "E" + two(*name.episode) + range + (name.episode_title.empty() ? std::string{} : " - " + name.episode_title);
 
     return name.title + years + "/" + season + "/" + episode + ending;
+}
+
+// The numbers of the sources the name `name` gives in brackets of Jellyfin or Plex
+// ("[tmdbid-949]", "{imdb-tt0113277}", "[tvdbid-76107]"), as written, each after a space.
+std::string marks_of(std::string_view name) {
+    static const std::regex mark{R"([\[{](?:tmdb|imdb|tvdb)(?:id)?-[0-9a-z]+[\]}])", std::regex::icase};
+    const std::string text{name};
+    std::string made;
+
+    for (auto at = std::sregex_iterator{text.begin(), text.end(), mark}; at != std::sregex_iterator{}; ++at) made += " " + at->str();
+
+    return made;
+}
+
+// `target` (where `placed` puts a work) keeping the numbers of the sources the name `now` (where
+// it lies) gives in brackets: those of its first folder on the first folder, those of its file on
+// the file, before the ending the two share. Empty stays empty.
+std::string marks_kept(std::string target, std::string_view now) {
+    const std::size_t parted = now.find('/');
+    const std::size_t last = now.rfind('/');
+    std::string_view file = last == std::string_view::npos ? now : now.substr(last + 1);
+    std::string_view extension;
+
+    if (const std::size_t dot = file.rfind('.'); dot != std::string_view::npos && dot > 0) {
+        extension = file.substr(dot);
+        file = file.substr(0, dot);
+    }
+
+    const std::string folder_marks = parted == std::string_view::npos ? std::string{} : marks_of(now.substr(0, parted));
+    const std::string file_marks = marks_of(file);
+    const std::size_t target_parted = target.find('/');
+
+    if (target.empty() || target_parted == std::string::npos) return target;
+
+    const std::size_t ending = !extension.empty() && target.ends_with(extension) ? target.size() - extension.size() : target.size();
+
+    target.insert(ending, file_marks);
+    target.insert(target_parted, folder_marks);
+
+    return target;
 }
 
 }

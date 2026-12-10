@@ -16,10 +16,18 @@
 
 #include "music.hpp"
 #include "options.hpp"
+#include "said.hpp"
 
 namespace twa {
 
 namespace {
+
+// The language twa speaks, as TMDB takes it ("pl-PL"); English while none is spoken yet.
+std::string spoken_language() {
+    std::string code = said::dictionary().code();
+
+    return code.empty() ? std::string{"en-US"} : code;
+}
 
 using tal::json::Kind;
 using tal::json::Value;
@@ -414,12 +422,12 @@ tal::Task<std::vector<Heard>> Source::heard(Fingerprint) {
 TmdbSource::TmdbSource(tal::Port<Web> web, tal::Port<tal::Secrets> secrets) : web_(std::move(web)), secrets_(std::move(secrets)), pace_(4, 40, std::chrono::milliseconds{1000}) {}
 
 // A request of `target` (a path of the API v3 with its query) with `key`: in the query as api_key
-// for a key v3, as a bearer for a token v4; the answers in Polish.
+// for a key v3, as a bearer for a token v4; the answers in the language twa speaks.
 tal::net::Request TmdbSource::request(std::string_view key, std::string target) const {
     const bool v3 = key_v3(key);
     const char joiner = target.find('?') == std::string::npos ? '?' : '&';
 
-    target += joiner + std::string{"language=pl-PL"} + (v3 ? "&api_key=" + std::string{key} : std::string{});
+    target += joiner + std::string{"language="} + spoken_language() + (v3 ? "&api_key=" + std::string{key} : std::string{});
 
     tal::net::Request made = request_to("https://api.themoviedb.org/3" + target);
 
@@ -439,8 +447,9 @@ tal::net::Request TmdbSource::checking(std::string_view key) {
     return made;
 }
 
-// The films or the series TMDB finds for `asked`, the first `detailed_found` of them with their
-// runtime, the dates of their release in every country and their other titles. Without a key it is
+// The films or the series TMDB finds for `asked` (of its year when it has one, every year when
+// that finds nothing), the first `detailed_found` of them with their runtime, the dates of their
+// release in every country and their other titles. Without a key it is
 // refused, as TMDB answers nothing without one. The key is wiped from memory once it was used.
 tal::Task<std::vector<Candidate>> TmdbSource::sought(Query asked) {
     std::optional<std::string> key = co_await secrets_->read(std::string{tmdb_secret});
@@ -449,7 +458,12 @@ tal::Task<std::vector<Candidate>> TmdbSource::sought(Query asked) {
 
     const Wiping forgotten{*key};
     const bool series = asked.form == Form::series;
-    const Value found = co_await answered(*web_, pace_, request(*key, std::string{series ? "/search/tv" : "/search/movie"} + "?include_adult=false&query=" + query_encoded(asked.title)));
+    const std::string searched = std::string{series ? "/search/tv" : "/search/movie"} + "?include_adult=false&query=" + query_encoded(asked.title);
+    Value found = asked.year ? co_await answered(*web_, pace_, request(*key, searched + (series ? "&first_air_date_year=" : "&year=") + std::to_string(*asked.year))) : Value{};
+    const Value* dated = array_at(found, "results");
+
+    if (!asked.year || dated == nullptr || dated->size() == 0) found = co_await answered(*web_, pace_, request(*key, searched));
+
     std::vector<Candidate> made;
 
     if (const Value* results = array_at(found, "results"))
@@ -647,8 +661,9 @@ tal::Task<std::vector<Poster>> TmdbSource::posters(Form form, Identity known) { 
 tal::Task<std::vector<Poster>> TmdbSource::backdrops(Form form, Identity known) { co_return co_await imaged(form, known, "backdrops", "w300", "w1280"); }
 
 // The pictures of `kind` ("posters", "backdrops") TMDB has of the film or the series known by
-// `known`: those in Polish first, then those without words, then those in English, each kind in
-// TMDB's own order; each in the sizes `small` and `large`. Refused without a key.
+// `known`: those in the language twa speaks first, then those without words, then those in
+// English, each kind in TMDB's own order; each in the sizes `small` and `large`. Refused without
+// a key.
 tal::Task<std::vector<Poster>> TmdbSource::imaged(Form form, Identity known, std::string_view kind, std::string_view small, std::string_view large) {
     std::optional<std::string> key = co_await secrets_->read(std::string{tmdb_secret});
 
@@ -660,7 +675,7 @@ tal::Task<std::vector<Poster>> TmdbSource::imaged(Form form, Identity known, std
 
     if (id.empty()) co_return made;
 
-    const Value got = co_await answered(*web_, pace_, request(*key, std::string{form == Form::series ? "/tv/" : "/movie/"} + id + "/images?include_image_language=pl,null,en"));
+    const Value got = co_await answered(*web_, pace_, request(*key, std::string{form == Form::series ? "/tv/" : "/movie/"} + id + "/images?include_image_language=" + spoken_language().substr(0, 2) + ",null,en"));
 
     if (const Value* all = array_at(got, kind))
         for (std::size_t at = 0; at < all->size(); ++at) {
@@ -673,7 +688,8 @@ tal::Task<std::vector<Poster>> TmdbSource::imaged(Form form, Identity known, std
                                   static_cast<int>(number_at(one, "width").value_or(0)), static_cast<int>(number_at(one, "height").value_or(0))});
         }
 
-    const auto rank = [](const Poster& one) { return one.language == "pl" ? 0 : one.language.empty() ? 1 : one.language == "en" ? 2 : 3; };
+    const std::string own = spoken_language().substr(0, 2);
+    const auto rank = [&own](const Poster& one) { return one.language == own ? 0 : one.language.empty() ? 1 : one.language == "en" ? 2 : 3; };
 
     std::stable_sort(made.begin(), made.end(), [&rank](const Poster& one, const Poster& other) { return rank(one) < rank(other); });
 

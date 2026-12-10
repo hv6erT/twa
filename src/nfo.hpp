@@ -56,6 +56,8 @@ private:
 
 [[nodiscard]] std::vector<Identity> identities_of(std::string_view nfo);
 
+[[nodiscard]] std::vector<Identity> identities_named(std::string_view name);
+
 [[nodiscard]] Nfo album_nfo(const AlbumRelease& one);
 
 [[nodiscard]] Nfo artist_nfo(const std::string& name, const std::string& id);

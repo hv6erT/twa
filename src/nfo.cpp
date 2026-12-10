@@ -93,6 +93,25 @@ std::vector<Identity> identities_of(std::string_view nfo) {
     return made;
 }
 
+// The numbers of the film at the sources its name gives, as Jellyfin and Plex name folders and
+// files: "[tmdbid-4780]", "{tmdb-4780}", "[imdbid-tt0074554]", "{imdb-tt0074554}", case aside;
+// each once, of TMDB before IMDb.
+std::vector<Identity> identities_named(std::string_view name) {
+    const std::string text{name};
+    std::vector<Identity> made;
+    static const std::regex tmdb{R"([\[{]tmdb(?:id)?-(\d{1,9})[\]}])", std::regex::icase};
+    static const std::regex imdb{R"([\[{]imdb(?:id)?-(tt\d{7,9})[\]}])", std::regex::icase};
+
+    for (const auto& [pattern, kind] : {std::pair{&tmdb, "tmdb"}, std::pair{&imdb, "imdb"}})
+        for (auto at = std::sregex_iterator{text.begin(), text.end(), *pattern}; at != std::sregex_iterator{}; ++at) {
+            Identity one{kind, tal::text::lowered(at->str(1))};
+
+            if (std::find(made.begin(), made.end(), one) == made.end()) made.push_back(std::move(one));
+        }
+
+    return made;
+}
+
 // `values` as one text, parted by ", ".
 std::string joined(const std::vector<std::string>& values) {
     std::string made;
@@ -112,8 +131,8 @@ Nfo::Nfo(NfoKind kind) : kind_(kind) {
 }
 
 // The description of Kodi in `text` (a film, a series, an episode, an album or an artist), every
-// node of it kept as it is; none for text that is no such description, as the descriptions of releases are (plain text
-// with the address of a page).
+// node of it kept as it is; none for text that is no such description, as the descriptions of
+// releases are (plain text with the address of a page).
 std::optional<Nfo> Nfo::read(std::string_view text) {
     tal::xml::Document document;
 

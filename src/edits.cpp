@@ -531,7 +531,7 @@ tal::Task<Plan> planned(tal::Port<tal::fs::Files> files, std::vector<Change> cha
 
             name.episode_title = change.raw;
 
-            const std::string target = placed(name, item->library.server, from.extension());
+            const std::string target = marks_kept(placed(name, item->library.server, from.extension()), from.name());
             const tal::Path to = from.parent() / target.substr(target.rfind('/') + 1);
 
             if (to.same(from)) continue;

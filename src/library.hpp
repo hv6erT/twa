@@ -112,4 +112,6 @@ struct Named {
 
 [[nodiscard]] std::string placed(const Named& name, Server server, std::string_view extension);
 
+[[nodiscard]] std::string marks_kept(std::string target, std::string_view now);
+
 }

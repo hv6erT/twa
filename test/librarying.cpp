@@ -386,6 +386,15 @@ TRIAL("Library: the names of films and episodes, laid out for each server") {
     SAME(twa::file_safe("10:30 PM"), std::string{"10-30 PM"});
     SAME(twa::placed(Named{"2001: A Space Odyssey", 1968, {}, {}, {}, {}, {}}, Server::jellyfin, "mkv"), std::string{"2001 - A Space Odyssey (1968)/2001 - A Space Odyssey (1968).mkv"});
     SAME(twa::placed(Named{"Poirot", 1989, {}, 1, 2, "Murder in the Mews?", {}}, Server::plex, "mkv"), std::string{"Poirot (1989)/Season 01/Poirot S01E02 - Murder in the Mews.mkv"});
+
+    // W10a: the numbers of the sources a name gives in brackets stay where they were.
+    SAME(twa::marks_kept("Heat (1995)/Heat (1995).mkv", "Heat [tmdbid-949]/heat.mkv"), std::string{"Heat (1995) [tmdbid-949]/Heat (1995).mkv"});
+    SAME(twa::marks_kept("Heat (1995)/Heat (1995).mkv", "Heat {imdb-tt0113277} {tmdb-949}.mkv"), std::string{"Heat (1995)/Heat (1995) {imdb-tt0113277} {tmdb-949}.mkv"});
+    SAME(twa::marks_kept("Poirot (1989)/Season 01/Poirot S01E02.mkv", "Poirot [tvdbid-76133]/S1/Poirot S01E02 [imdbid-tt0676133].mkv"),
+         std::string{"Poirot (1989) [tvdbid-76133]/Season 01/Poirot S01E02 [imdbid-tt0676133].mkv"});
+    SAME(twa::marks_kept("Mr. Robot (2015)/Season 01", "Mr. Robot [tvdbid-289590]/S1"), std::string{"Mr. Robot (2015) [tvdbid-289590]/Season 01"});
+    SAME(twa::marks_kept("Heat (1995)/Heat (1995).mkv", "Heat [1080p]/Heat.mkv"), std::string{"Heat (1995)/Heat (1995).mkv"});
+    SAME(twa::marks_kept("", "Heat [tmdbid-949]/heat.mkv"), std::string{});
 }
 
 // W10c. A name read past what a release adds to it: a part in parentheses after the title is another
@@ -393,9 +402,10 @@ TRIAL("Library: the names of films and episodes, laid out for each server") {
 // parenthesis that starts the name stays; a name without a year ends before its tags when one of
 // them marks a release beyond doubt ("1080p", "x264"), not before a word a title may hold ("The
 // Web", "Heat Lektor PL"); a year in square brackets is a year; the address of a site before the
-// name goes; an edition past the title is kept apart, one in the title ("The Final Cut") is none. Episodes as "S01 E05", "S01.E05", "Season 1 Episode 5",
-// "sezon 1 odcinek 5", two at once ("S01E05E06", "S01E05-E06", placed as "S01E05-E06"), of a
-// miniseries "1of6" or "Part 2 of 6".
+// name goes; an edition past the title is kept apart, one in the title ("The Final Cut") is none.
+// Episodes as "S01 E05", "S01.E05", "Season 1 Episode 5", "sezon 1 odcinek 5", two at once
+// ("S01E05E06", "S01E05-E06", placed as "S01E05-E06"), of a miniseries "1of6" or "Part 2 of 6".
+// W10a: what curly brackets hold goes as what square ones hold.
 TRIAL("Library: names past their tags, other titles and editions, more episodes") {
     const auto read = [](const char* where) { return twa::named(Path{where}, 2026); };
     const auto titled = [&read](const char* where, const char* title, std::optional<int> year, std::vector<std::string> also = {}, const char* edition = "") {
@@ -413,6 +423,8 @@ TRIAL("Library: names past their tags, other titles and editions, more episodes"
     titled("/F/x/Heat 1080p BluRay x264-GRUPA.mkv", "Heat", std::nullopt);
     titled("/F/x/Heat.1080p.WEB-DL.mkv", "Heat", std::nullopt);
     titled("/F/x/Heat [1995].mkv", "Heat", 1995);
+    titled("/F/x/Heat (1995) {tmdb-949}.mkv", "Heat", 1995);
+    titled("/F/x/Heat {imdb-tt0113277} 1080p.mkv", "Heat", std::nullopt);
     titled("/F/x/www.example.pl - Heat (1995).mkv", "Heat", 1995);
     titled("/F/x/[www.example.com] Heat (1995).mkv", "Heat", 1995);
     titled("/F/x/Heat aka Gorączka (1995).mkv", "Heat", 1995, {"Gorączka"});

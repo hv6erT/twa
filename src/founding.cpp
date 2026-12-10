@@ -212,7 +212,7 @@ std::vector<std::pair<std::string, std::string>> FoundingCard::examples() const 
 
     for (const tal::Path& one : census_.samples) {
         const std::string now = under(root_, one);
-        const std::string after = placed(named(one, year), library_.server, one.extension());
+        const std::string after = marks_kept(placed(named(one, year), library_.server, one.extension()), now);
 
         if (after.empty()) continue;
 
