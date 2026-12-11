@@ -1638,11 +1638,6 @@
     "redescribed": "Opis: {} teraz → ze źródła",
     "keys_go": "Ctrl+Enter porządkuje",
     "copy_of": "druga kopia filmu z {}",
-    "gap": {
-      "one": "brak utworu {}",
-      "few": "brak utworów {}",
-      "many": "brak utworów {}"
-    },
     "repeated": "nr {} dwa razy",
     "twin": "{} w {} i {}",
     "twins": {
@@ -1664,6 +1659,7 @@
     "mark-skip": "pominięte",
     "mark-keep": "zostaje",
     "mark-best": "najlepsza dostępna",
+    "mark-complete": "pełne, co mam",
     "suggesting": "sugestie: {} z {}",
     "seasons": "Sezony",
     "lacking": "Brakuje",
@@ -1716,7 +1712,27 @@
     "classic": "klasyk",
     "ceiling": "Pułap Q {} · zysk {} pkt.",
     "outlier": "Q {} · mediana sezonu {}.",
-    "bootleg": "nagranie z kina"
+    "bootleg": "nagranie z kina",
+    "album-gaps": "brak {}",
+    "album-disc": "brak CD{}",
+    "track-cut": "urwana",
+    "keys-album": "{} pełne, co mam · {} pomiń · Ctrl+C lista brakujących · {} pokaż w panelu",
+    "editions-chip": "grupa: {} wyd.",
+    "missing-chip": "brak {}",
+    "cut-chip": "urwane {}",
+    "tagged-chip": "z tagów",
+    "album-tracks": "ścieżki: {} · {}",
+    "fit-heading": "Dopasowanie do wydań",
+    "fit-edition": "wydanie",
+    "fit-tracks": "ścieżek",
+    "fit-matched": "zgodne",
+    "fit-score": "wynik",
+    "fit-best": "← najlepsze",
+    "edition-tracks": "Ścieżki wydania {}",
+    "tagged-heading": "Numery w tagach",
+    "tagged-missing": "brak: {}",
+    "tagged-note": "Wydanie nierozpoznane: luki według numerów w tagach.",
+    "album-covered": "masz {}% albumu"
   },
   "item": {
     "file": "Plik",

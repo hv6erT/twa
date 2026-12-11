@@ -120,6 +120,8 @@ public:
 
     [[nodiscard]] tal::Task<std::vector<AlbumRelease>> releases(AlbumAsked asked);
 
+    [[nodiscard]] tal::Task<std::vector<AlbumRelease>> editions(std::string group, std::chrono::days fresh);
+
     [[nodiscard]] tal::Task<std::vector<Poster>> covers(std::vector<Identity> known);
 
     [[nodiscard]] tal::Task<void> kept();

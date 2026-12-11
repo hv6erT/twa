@@ -162,13 +162,11 @@ std::string numbers_said(const std::vector<std::pair<int, int>>& numbers, bool d
     return made + (numbers.size() > most_said ? ", …" : "");
 }
 
-// The chips of an album whose tracks do not keep their order (W10e): "brak utworu 3" (or of many,
-// "brak utworów 3, 5"), "nr 3 dwa razy".
+// The chips of an album whose tracks do not keep their order (W10e): "nr 3 dwa razy" (its gaps the
+// suggestions tell, W12c).
 std::vector<std::string> order_said(const AlbumOrder& order) {
     std::vector<std::string> made;
     const bool discs = order.discs > 1;
-
-    if (!order.missing.empty()) made.push_back(said::review::gap(order.missing.size(), numbers_said(order.missing, discs)));
 
     if (!order.repeated.empty()) made.push_back(said::review::repeated(numbers_said(order.repeated, discs)));
 
@@ -1504,6 +1502,12 @@ void ItemPane::suggested(const Suggestion& one) {
         return;
     }
 
+    if (one.album) {
+        gapped(one);
+
+        return;
+    }
+
     if (!one.series) return;
 
     const SeriesGaps& series = *one.series;
@@ -1554,6 +1558,133 @@ void ItemPane::suggested(const Suggestion& one) {
         sections_->line(said::review::weighed(tal::text::number(series.weighted, 1), tal::text::number(series.prior.mean, 1), std::to_string(static_cast<long long>(series.prior.votes))), "hint");
 
     sections_->line(said::review::covered(std::to_string(static_cast<int>(series.covered() * 100.0 + 0.5))), "hint");
+    detail_ = sections_->lines();
+}
+
+// The suggestion `one` of an album that misses tracks in the pane: its name with chips (how many
+// editions its group has, how many tracks it misses and how many are cut short, or that its gaps are
+// by its tags) and its place with its tracks and their length. Fitted to an edition: each edition by
+// its score (at most `most_editions`, the best marked), then the tracks of the best (✔ owned, with
+// its file's number and length; ✕ missing; ✂ cut short). By its tags: the numbers they skip. Then
+// how much of it is owned.
+void ItemPane::gapped(const Suggestion& one) {
+    constexpr std::size_t most_editions = 5;
+    const AlbumGaps& album = *one.album;
+    const AlbumRelease* release = album.fit.recognized ? album.release() : nullptr;
+    std::vector<SheetChip> chips;
+    std::size_t missing = 0;
+    std::size_t cut = 0;
+
+    if (release != nullptr)
+        for (const PairedTrack& track : album.fit.best->tracks) {
+            if (!track.local) ++missing;
+
+            if (track.cut) ++cut;
+        }
+    else missing = album.tagged.size();
+
+    if (!album.editions.empty()) chips.push_back(SheetChip{said::review::editions_chip(std::to_string(album.editions.size()))});
+
+    if (missing > 0) chips.push_back(SheetChip{said::review::missing_chip(std::to_string(missing)), false, true});
+
+    if (cut > 0) chips.push_back(SheetChip{said::review::cut_chip(std::to_string(cut)), false, true});
+
+    if (release == nullptr) chips.push_back(SheetChip{said::review::tagged_chip()});
+
+    std::chrono::milliseconds length{0};
+
+    for (const Track& track : album.local) length += track.length.value_or(std::chrono::milliseconds{0});
+
+    heading_ = one.name;
+    head_->shown(heading_, chips, one.place + "/ · " + said::review::album_tracks(std::to_string(album.local.size()), clocked(length)), {});
+    bar_->shown(heading_, chips);
+
+    const auto edition_said = [](const AlbumRelease& edition) {
+        std::string made = edition.year ? std::to_string(*edition.year) : std::string{"—"};
+
+        for (const std::string& part : {edition.medium, edition.country, edition.disambiguation})
+            if (!part.empty()) made += " · " + part;
+
+        return made;
+    };
+
+    if (release != nullptr) {
+        std::vector<EditionFit> ranked = album.fit.editions;
+
+        std::stable_sort(ranked.begin(), ranked.end(), [](const EditionFit& a, const EditionFit& b) { return a.score > b.score; });
+
+        if (ranked.size() > most_editions) ranked.resize(most_editions);
+
+        if (std::none_of(ranked.begin(), ranked.end(), [&album](const EditionFit& fit) { return fit.release == album.fit.best->fit.release; })) ranked.back() = album.fit.best->fit;
+
+        int wide = tal::text::width(said::review::fit_edition());
+
+        for (const EditionFit& fit : ranked) wide = std::max(wide, std::min(tal::text::width(edition_said(album.editions[fit.release])), 34));
+
+        const int tracks_wide = std::max(tal::text::width(said::review::fit_tracks()), 3) + 2;
+        const int matched_wide = std::max(tal::text::width(said::review::fit_matched()), 3) + 2;
+
+        sections_->heading(said::review::fit_heading());
+        sections_->line(padded(said::review::fit_edition(), wide + 2) + padded(said::review::fit_tracks(), tracks_wide) + padded(said::review::fit_matched(), matched_wide) + said::review::fit_score(), "hint");
+
+        for (const EditionFit& fit : ranked) {
+            const bool best = fit.release == album.fit.best->fit.release;
+            tal::Label& made = sections_->line(padded(edition_said(album.editions[fit.release]), wide + 2) + padded(std::to_string(fit.tracks), tracks_wide) + padded(std::to_string(fit.matched), matched_wide) +
+                                                   tal::text::number(fit.score, 2) + (best ? "  " + said::review::fit_best() : std::string{}),
+                                               best ? std::string{} : "hint");
+
+            if (best) made.add_class("title");
+        }
+
+        sections_->heading(said::review::edition_tracks(edition_said(*release)));
+
+        const bool discs = release->discs > 1;
+        int title_wide = 0;
+
+        for (const Released& track : release->tracks) title_wide = std::max(title_wide, tal::text::width(track.title));
+
+        title_wide = std::min(title_wide, 34);
+
+        for (const PairedTrack& track : album.fit.best->tracks) {
+            const Released& released = release->tracks[track.released];
+            const std::string sign = !track.local ? "✕" : track.cut ? "✂" : "✔";
+            const std::string start = sign + " " + padded(track_code(released.disc, released.number, discs), discs ? 6 : 4);
+            const std::string title = padded(released.title, title_wide + 2);
+            std::string local = "—";
+
+            if (track.local && *track.local < album.local.size()) {
+                const Track& mine = album.local[*track.local];
+
+                local = mine.number ? track_code(mine.disc.value_or(1), *mine.number, discs) : std::string{"·"};
+
+                if (mine.length) local += " · " + clocked(*mine.length);
+            }
+
+            const std::string middle = padded(local, discs ? 14 : 12);
+            const std::string text = start + title + middle + (released.length ? clocked(*released.length) : std::string{});
+            tal::Label& made = sections_->line(text);
+            std::vector<tal::Mark> marks;
+
+            marks.push_back(tal::Mark{0, sign.size(), !track.local ? "bad" : track.cut ? "warn" : "ok", {}});
+
+            if (!track.local) marks.push_back(tal::Mark{start.size(), start.size() + released.title.size(), "bad", {}});
+
+            marks.push_back(tal::Mark{start.size() + title.size(), text.size(), "faint", {}});
+            made.marks = std::move(marks);
+        }
+    } else {
+        std::string numbers;
+        const bool discs = std::any_of(album.tagged.begin(), album.tagged.end(), [](const std::pair<int, int>& gap) { return gap.first > 1; });
+
+        for (const auto& [disc, number] : album.tagged) numbers += (numbers.empty() ? "" : ", ") + track_code(disc, number, discs);
+
+        sections_->heading(said::review::tagged_heading());
+        sections_->line(said::review::tagged_missing(numbers));
+        sections_->line(said::review::tagged_note(), "hint");
+    }
+
+    (void)sections_->children().add<tal::Label>();
+    sections_->line(said::review::album_covered(std::to_string(static_cast<int>(one.priority * 100.0 + 0.5))), "hint");
     detail_ = sections_->lines();
 }
 

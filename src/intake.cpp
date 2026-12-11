@@ -1234,7 +1234,8 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
 // chosen at first: the person decides); junk among its files; folders in it that are not needed
 // (`nested`: one holding nothing kept, subtitles in a folder of their own); a picture or
 // description missing, or a picture too small (its adds); of an album, when reported, its tracks
-// out of order (`uneven`: a gap, a number held twice) and a track in two formats (`twin`). It goes
+// out of order (`uneven`: a number held twice; its gaps the suggestions tell) and a track in two
+// formats (`twin`). It goes
 // to be put right when it is out of them and something is to be done (a gap alone is only said),
 // unless it is still to be decided, or was chosen by hand.
 void Intake::flawed(std::size_t item) {
@@ -1257,7 +1258,7 @@ void Intake::flawed(std::size_t item) {
 
         if (one.narrowest > 0) one.flaws.push_back(Flaw::narrow);
 
-        if (reviewing_ && reports_.albums && library_.holding == Holding::music && one.known.order.uneven()) one.flaws.push_back(Flaw::uneven);
+        if (reviewing_ && reports_.albums && library_.holding == Holding::music && !one.known.order.repeated.empty()) one.flaws.push_back(Flaw::uneven);
 
         if (reviewing_ && reports_.albums && library_.holding == Holding::music && !one.known.order.twins.empty()) one.flaws.push_back(Flaw::twin);
     }

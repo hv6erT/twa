@@ -173,6 +173,7 @@ add_library(twa-core STATIC
   src/memoryform.cpp
   src/suggestions.cpp
   src/quality.cpp
+  src/albumgaps.cpp
   src/preview.cpp
   src/documents.cpp
   src/queue.cpp

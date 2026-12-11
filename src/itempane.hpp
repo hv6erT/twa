@@ -242,6 +242,8 @@ private:
 
     void assessed(const Suggestion& one);
 
+    void gapped(const Suggestion& one);
+
     void redescribed(const Intake::Item& one);
 
     void added(const Intake::Item& one);

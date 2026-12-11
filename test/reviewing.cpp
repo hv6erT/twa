@@ -889,10 +889,11 @@ TRIAL("Reviewing: a description of another film, replaced from the source") {
     SAME(text_at(desk, "/Filmy/Seksmisja (1984)/movie.nfo"), rejs);
 }
 
-// W10e. An album in its place whose tracks do not keep their order: track 3 missing and track 2 in
-// FLAC and MP3. The chips say both; the gap is only said, the worse of the twins goes into the
-// library's trash as proposed, said in its files with the keys that settle it. The key of
-// replacing keeps the worse in place of the better, and that is what Ctrl+Enter does. Not reported, none of it is said.
+// W10e, W12c. An album in its place whose tracks do not keep their order: track 3 missing and track
+// 2 in FLAC and MP3. The gap is no flaw but a suggestion, by its tags (no release known); the chip
+// says the twins, the worse of them goes into the library's trash as proposed, said in its files
+// with the keys that settle it. The key of replacing keeps the worse in place of the better, and
+// that is what Ctrl+Enter does. Not reported, none of it is said, nor suggested.
 TRIAL("Reviewing: an album with a gap and a track in two formats, its twins settled") {
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
@@ -916,7 +917,7 @@ TRIAL("Reviewing: an album with a gap and a track in two formats, its twins sett
 
         if (shown.intake == nullptr) return;
 
-        OUGHT(shown.flawed("Spokojnie (1988)", Flaw::uneven));
+        OUGHT(!shown.flawed("Spokojnie (1988)", Flaw::uneven));
         OUGHT(shown.flawed("Spokojnie (1988)", Flaw::twin));
         OUGHT(shown.item("Spokojnie (1988)").chosen);
         SAME(shown.intake->trashed(), std::size_t{1});
@@ -926,7 +927,19 @@ TRIAL("Reviewing: an album with a gap and a track in two formats, its twins sett
 
         const std::vector<std::string> chips = shown.window->pane().head().chips();
 
-        OUGHT(std::find(chips.begin(), chips.end(), twa::said::review::gap(1, "3")) != chips.end());
+        UNTIL(desk.loop, !shown.window->suggestions()->counting());
+
+        const std::vector<twa::Suggestion>& suggestions = shown.window->suggestions()->all();
+
+        SAME(suggestions.size(), std::size_t{1});
+
+        if (suggestions.size() == 1) {
+            SAME(suggestions.front().key, std::string{"album:Kult/Spokojnie (1988)"});
+            OUGHT(suggestions.front().album.has_value());
+
+            if (suggestions.front().album) SAME(suggestions.front().album->tagged, (std::vector<std::pair<int, int>>{{1, 3}}));
+        }
+
         OUGHT(std::find(chips.begin(), chips.end(), twa::said::review::twin("Wódka", "FLAC", "MP3")) != chips.end());
         OUGHT(scene.where(twa::said::review::kept_junk(twa::said::review::better_lossless())).has_value());
         OUGHT(scene.where(twa::said::review::to_trash(twa::said::review::copy())).has_value());
@@ -959,6 +972,10 @@ TRIAL("Reviewing: an album with a gap and a track in two formats, its twins sett
     OUGHT(!quiet.flawed("Spokojnie (1988)", Flaw::uneven));
     OUGHT(!quiet.flawed("Spokojnie (1988)", Flaw::twin));
     SAME(quiet.intake->trashed(), std::size_t{0});
+
+    UNTIL(desk.loop, !quiet.window->suggestions()->counting());
+
+    OUGHT(quiet.window->suggestions()->all().empty());
 }
 
 // The head of the pane says "from" and "to" only before a place: a head of no item (the review

@@ -454,6 +454,183 @@ TRIAL("Suggestions: a library weighed, copies, bootlegs, replacing and an episod
 
 namespace {
 
+// The track `number` of the disc `disc` titled `title`, lasting `seconds`.
+twa::Track track(int number, const std::string& title, int seconds, std::optional<int> disc = std::nullopt) {
+    twa::Track made;
+
+    made.where = Path{"/Muzyka/Album/" + std::to_string(number) + ".flac"};
+    made.title = title;
+    made.number = number;
+    made.disc = disc;
+    made.length = std::chrono::milliseconds{seconds * 1000};
+
+    return made;
+}
+
+// A release `id` of the year `year` holding the tracks `tracks` (title and seconds), on as many
+// discs as `discs` cuts them into (the tracks of each in turn).
+twa::AlbumRelease edition(const std::string& id, int year, const std::vector<std::pair<std::string, int>>& tracks, std::vector<std::size_t> discs = {}, const std::string& status = "Official") {
+    twa::AlbumRelease made;
+
+    made.id = id;
+    made.group_id = "g-ok";
+    made.title = "OK Computer";
+    made.artist = "Radiohead";
+    made.year = year;
+    made.medium = "CD";
+    made.status = status;
+
+    if (discs.empty()) discs = {tracks.size()};
+
+    made.discs = static_cast<int>(discs.size());
+
+    std::size_t at = 0;
+
+    for (std::size_t disc = 0; disc < discs.size(); ++disc)
+        for (std::size_t number = 1; number <= discs[disc] && at < tracks.size(); ++number, ++at)
+            made.tracks.push_back(twa::Released{static_cast<int>(disc + 1), static_cast<int>(number), tracks[at].first, {}, std::chrono::milliseconds{tracks[at].second * 1000}, {}, {}});
+
+    return made;
+}
+
+// The tracks of OK Computer as its first CD has them.
+const std::vector<std::pair<std::string, int>> computer{{"Airbag", 284}, {"Paranoid Android", 383}, {"Subterranean Homesick Alien", 267}, {"Exit Music (For a Film)", 264},
+                                                        {"Let Down", 299}, {"Karma Police", 261}};
+
+}
+
+// W12c. The titles of tracks without what marks a version; the tracks of an album fitted to the
+// editions of its group: the standard edition rather than the one with eleven tracks over or the
+// Japanese with a bonus, a gap in the middle and a track cut short told, a disc missing whole, the
+// unknown not recognized, a tie broken by the official then the oldest. The gaps of the tags alone;
+// the suggestion made of it all; the tracks measured written and read.
+TRIAL("Suggestions: the tracks of an album fitted to the editions of its group") {
+    SAME(twa::track_title_normalized("Airbag (Remastered)"), std::string{"airbag"});
+    SAME(twa::track_title_normalized("Paranoid Android - 2009 Remaster"), std::string{"paranoid android"});
+    SAME(twa::track_title_normalized("Exit Music (For a Film)"), std::string{"exit music for a film"});
+    SAME(twa::track_title_normalized("Wódka feat. Kayah"), std::string{"wodka"});
+    SAME(twa::title_likeness("Karma Police", "Karma Police (Live)"), 1.0 - 5.0 / 17.0);
+
+    std::vector<std::pair<std::string, int>> deluxe = computer;
+
+    for (const std::string& title : {"Lift", "I Promise", "Man of War", "Lull", "Pearly"}) deluxe.emplace_back(title, 200);
+
+    std::vector<std::pair<std::string, int>> japanese = computer;
+
+    japanese.emplace_back("Polyethylene (Parts 1 & 2)", 263);
+
+    const std::vector<twa::AlbumRelease> editions{edition("r-ox", 2017, deluxe), edition("r-gb", 1997, computer), edition("r-jp", 1998, japanese)};
+    const std::vector<twa::Track> owned{track(1, "Airbag", 284), track(2, "Paranoid Android (Remastered)", 383), track(3, "Subterranean Homesick Alien", 267), track(5, "Let Down", 299),
+                                        track(6, "Karma Police", 150)};
+    const twa::AlbumFit fitted = twa::album_fitted(owned, editions);
+
+    OUGHT(fitted.recognized && fitted.best.has_value());
+    SAME(fitted.editions.size(), std::size_t{3});
+
+    if (!fitted.best) return;
+
+    SAME(fitted.best->fit.release, std::size_t{1});
+    SAME(fitted.best->fit.matched, std::size_t{5});
+    SAME(fitted.editions[1].release, std::size_t{2});
+    SAME(fitted.editions[2].release, std::size_t{0});
+    OUGHT(!fitted.best->tracks[3].local.has_value());
+    OUGHT(fitted.best->tracks[5].local == std::optional<std::size_t>{4} && fitted.best->tracks[5].cut);
+    OUGHT(fitted.best->tracks[4].local == std::optional<std::size_t>{3} && !fitted.best->tracks[4].cut);
+    OUGHT(fitted.best->extra.empty());
+
+    const std::vector<twa::AlbumRelease> two{edition("r-2cd", 1999, computer, {3, 3})};
+    std::vector<twa::Track> first;
+
+    for (int number = 1; number <= 3; ++number) first.push_back(track(number, computer[static_cast<std::size_t>(number - 1)].first, computer[static_cast<std::size_t>(number - 1)].second, 1));
+
+    const twa::AlbumFit halved = twa::album_fitted(first, two);
+
+    OUGHT(halved.recognized && halved.best.has_value());
+
+    if (halved.best) {
+        SAME(halved.best->fit.matched, std::size_t{3});
+        OUGHT(std::none_of(halved.best->tracks.begin() + 3, halved.best->tracks.end(), [](const twa::PairedTrack& one) { return one.local.has_value(); }));
+    }
+
+    const twa::AlbumFit unknown = twa::album_fitted({track(1, "Hej", 200), track(2, "Wódka", 180)}, editions);
+
+    OUGHT(!unknown.recognized);
+    OUGHT(twa::album_fitted({}, editions).editions.empty());
+
+    const std::vector<twa::AlbumRelease> tied{edition("r-late", 1999, computer), edition("r-boot", 1990, computer, {}, "Bootleg"), edition("r-early", 1997, computer)};
+    const twa::AlbumFit broken = twa::album_fitted(owned, tied);
+
+    OUGHT(broken.best.has_value() && broken.best->fit.release == 2);
+
+    std::vector<twa::Track> tagged{track(1, "Hej", 200), track(2, "Wódka", 180), track(4, "Arahja", 240), track(1, "Ballada", 200, 2), track(3, "Koniec", 200, 2)};
+
+    tagged[0].numbers = 5;
+    SAME(twa::gaps_tagged(tagged), (std::vector<std::pair<int, int>>{{1, 3}, {1, 5}, {2, 2}}));
+    OUGHT(twa::gaps_tagged({track(1, "Hej", 200), track(2, "Wódka", 180)}).empty());
+    SAME(twa::track_code(2, 4, true), std::string{"2-04"});
+    SAME(twa::track_code(1, 12, false), std::string{"12"});
+
+    twa::AlbumGaps gaps;
+
+    gaps.artist = "radiohead";
+    gaps.title = "ok computer";
+    gaps.local = owned;
+    gaps.editions = editions;
+    gaps.fit = fitted;
+    gaps.tagged = twa::gaps_tagged(owned);
+
+    const std::optional<Suggestion> made = twa::album_suggested("Radiohead/OK Computer (1997)", gaps);
+
+    OUGHT(made.has_value());
+
+    if (made) {
+        SAME(made->key, std::string{"album:Radiohead/OK Computer (1997)"});
+        SAME(made->name, std::string{"Radiohead · OK Computer"});
+        SAME(made->group, Suggested::complete);
+        OUGHT(made->album && made->album->owned == 4 && made->album->total == 6);
+        SAME(made->priority, 4.0 / 6.0);
+    }
+
+    twa::AlbumGaps whole = gaps;
+
+    whole.local.insert(whole.local.begin() + 3, track(4, "Exit Music", 264));
+    whole.local.back().length = std::chrono::milliseconds{261000};
+    whole.fit = twa::album_fitted(whole.local, editions);
+    whole.tagged.clear();
+    OUGHT(!twa::album_suggested("Radiohead/OK Computer (1997)", whole).has_value());
+
+    twa::AlbumGaps by_tags;
+
+    by_tags.artist = "Kult";
+    by_tags.title = "Spokojnie";
+    by_tags.local = {track(1, "Hej", 200), track(2, "Wódka", 180), track(4, "Arahja", 240)};
+    by_tags.fit = twa::album_fitted(by_tags.local, editions);
+    by_tags.tagged = twa::gaps_tagged(by_tags.local);
+
+    const std::optional<Suggestion> told = twa::album_suggested("Kult/Spokojnie (1988)", by_tags);
+
+    OUGHT(told && told->name == "Kult · Spokojnie" && told->album && told->album->owned == 3 && told->album->total == 4);
+
+    twa::AlbumMeasured measured{"Kult/Spokojnie (1988)", "abc", by_tags.local, {"01 Hej.mp3", "CD2/02 Wódka.mp3", "04 Arahja.mp3"}};
+
+    measured.tracks[1].numbers = 9;
+    measured.tracks[1].release_id = "r-1";
+    measured.tracks[1].bitrate = 320000;
+
+    for (twa::Track& one : measured.tracks) one.where = Path{};
+
+    const std::vector<twa::AlbumMeasured> back = twa::albums_measured_read(twa::measured_written({}, {measured}));
+
+    SAME(back.size(), std::size_t{1});
+
+    if (!back.empty()) SAME(back.front(), measured);
+
+    OUGHT(twa::albums_measured_read("{}").empty());
+    OUGHT(twa::albums_measured_read(twa::measured_written({})).empty());
+}
+
+namespace {
+
 // A library of series at /Seriale: The Wire, numbered 1438 at TMDB by its description, of whose
 // three seasons TMDB lists four, two and three episodes, all aired; the folder holds the first
 // season but its third episode, the second whole and nothing of the third.
@@ -488,12 +665,12 @@ void series(Desk& desk) {
                         {"/tv/1438", 200, R"({"id": 1438, "name": "The Wire", "first_air_date": "2002-06-02", "seasons": [{"season_number": 1}, {"season_number": 2}, {"season_number": 3}]})"}};
 }
 
-// A screen over the disk of `desk`, home at /Seriale, shown on `scene`.
+// A screen over the disk of `desk`, home at `home`, shown on `scene`.
 struct Shown {
-    Shown(Desk& desk, Scene& scene) : document(scene.time()), desk_(desk), scene_(scene) {
+    Shown(Desk& desk, Scene& scene, Path home = Path{"/Seriale"}) : document(scene.time()), desk_(desk), scene_(scene) {
         layers = &document.children().add<tal::Layers>();
         screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
-                                               tal::Port<tal::Desktop>{desk.desktop}, Path{"/Seriale"}, std::nullopt, twa::trial::settings_of(desk));
+                                               tal::Port<tal::Desktop>{desk.desktop}, std::move(home), std::nullopt, twa::trial::settings_of(desk));
         (void)layers->open(screen);
         scene.show(document);
         screen->begun();
@@ -674,3 +851,162 @@ TRIAL("Reviewing: the gaps of a series suggested, folded, skipped, copied and sh
     SAME(shown.folder().folder().text(), Path{"/Seriale"}.text());
     SAME(shown.folder().current()->where.name(), std::string_view{"The Wire (2002)"});
 }
+
+namespace {
+
+// A release of OK Computer `id` as MusicBrainz tells it, of the year `year` and the country
+// `country`, in the group g-ok, its tracks `tracks` (title and seconds).
+std::string brainz_edition(const std::string& id, int year, const std::string& country, const std::vector<std::pair<std::string, int>>& tracks) {
+    std::string listed;
+
+    for (std::size_t at = 0; at < tracks.size(); ++at)
+        listed += (listed.empty() ? "" : ", ") + std::string{R"({"position": )"} + std::to_string(at + 1) + R"(, "number": ")" + std::to_string(at + 1) + R"(", "title": ")" + tracks[at].first +
+                  R"(", "length": )" + std::to_string(tracks[at].second * 1000) + R"(, "recording": {"id": "rec-)" + std::to_string(at + 1) + "\"}}";
+
+    return R"({"id": ")" + id + R"(", "title": "OK Computer", "date": ")" + std::to_string(year) + R"(", "country": ")" + country + R"(", "status": "Official",
+               "artist-credit": [{"name": "Radiohead", "artist": {"id": "a-r"}}], "release-group": {"id": "g-ok", "title": "OK Computer", "first-release-date": "1997"},
+               "media": [{"position": 1, "format": "CD", "tracks": [)" + listed + "]}]}";
+}
+
+// A library of music at /Muzyka: OK Computer, its tracks naming the release r-gb, without its
+// fourth track and its sixth cut short, the group of r-gb having three editions; Spokojnie, known by
+// its tags alone, without its third track.
+void albums(Desk& desk) {
+    desk.folder("/Muzyka");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+
+    const std::string computer_at = "/Muzyka/Radiohead/OK Computer (1997)";
+    const std::string spokojnie_at = "/Muzyka/Kult/Spokojnie (1988)";
+
+    desk.folder(computer_at);
+    desk.folder(spokojnie_at);
+
+    for (const std::size_t at : {std::size_t{0}, std::size_t{1}, std::size_t{2}, std::size_t{4}, std::size_t{5}}) {
+        const std::string number = std::to_string(at + 1);
+        const std::chrono::milliseconds length{(at == 5 ? 150 : computer[at].second) * 1000};
+
+        desk.file(computer_at + "/0" + number + " - " + computer[at].first + ".mp3",
+                  twa::trial::mp3({{"TPE2", "Radiohead"}, {"TALB", "OK Computer"}, {"TIT2", computer[at].first}, {"TRCK", number}, {"TDRC", "1997"}, {"TXXX", std::string{"MusicBrainz Album Id\0r-gb", 25}}},
+                                  length));
+    }
+
+    for (const auto& [number, title] : std::vector<std::pair<std::string, std::string>>{{"1", "Hej"}, {"2", "Wódka"}, {"4", "Arahja"}})
+        desk.file(spokojnie_at + "/0" + number + " - " + title + ".mp3",
+                  twa::trial::mp3({{"TPE2", "Kult"}, {"TALB", "Spokojnie"}, {"TIT2", title}, {"TRCK", number}, {"TDRC", "1988"}}, 200000ms));
+
+    std::vector<std::pair<std::string, int>> japanese = computer;
+    std::vector<std::pair<std::string, int>> deluxe = computer;
+
+    japanese.emplace_back("Polyethylene (Parts 1 & 2)", 263);
+
+    for (const std::string title : {"Lift", "I Promise", "Man of War", "Lull", "Pearly"}) deluxe.emplace_back(title, 200);
+
+    desk.web->script = {{"/ws/2/release/r-gb?", 200, brainz_edition("r-gb", 1997, "GB", computer)},
+                        {"release-group=g-ok", 200,
+                         R"({"release-count": 3, "releases": [)" + brainz_edition("r-ox", 2017, "XW", deluxe) + ", " + brainz_edition("r-gb", 1997, "GB", computer) + ", " +
+                             brainz_edition("r-jp", 1998, "JP", japanese) + "]}"}};
+}
+
+}
+
+// W12c. The review of a library of music suggests what its albums lack: Spokojnie by its tags (it
+// has the more of itself, first), OK Computer by the edition its tracks fit best among those of its
+// group, each a line with its figure. The pane of OK Computer weighs the editions and lists the
+// tracks of the best, the missing and the cut marked; Ctrl+C copies them. The letter of the best
+// marks it complete as it can be; the tracks and the editions are kept, a second review not asking
+// for the editions anew.
+TRIAL("Reviewing: the gaps of albums suggested by their editions and by their tags") {
+    Desk desk;
+    Scene scene{{.screen = {160, 46}}};
+
+    albums(desk);
+
+    Shown shown{desk, scene, Path{"/Muzyka"}};
+    twa::IntakeForm* window = shown.reviewed();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    const twa::Suggestions& suggestions = *window->suggestions();
+
+    SAME(suggestions.all().size(), std::size_t{2});
+
+    if (suggestions.all().size() != 2) return;
+
+    SAME(suggestions.all()[0].key, std::string{"album:Kult/Spokojnie (1988)"});
+    SAME(suggestions.all()[1].key, std::string{"album:Radiohead/OK Computer (1997)"});
+    OUGHT(scene.where("Kult · Spokojnie · " + twa::said::review::album_gaps("3")).has_value());
+    OUGHT(scene.where("75%").has_value());
+    OUGHT(scene.where("Radiohead · OK Computer · 4/6").has_value());
+    OUGHT(scene.where("67%").has_value());
+
+    const std::optional<std::size_t> first = shown.row(twa::IntakeForm::Line::Kind::suggestion);
+
+    OUGHT(first.has_value());
+
+    if (!first) return;
+
+    shown.at(*first);
+
+    const auto has = [&window](const std::string& start, const std::string& inside) {
+        return std::any_of(window->detail().begin(), window->detail().end(), [&](const std::string& line) { return line.starts_with(start) && line.find(inside) != std::string::npos; });
+    };
+
+    OUGHT(has(twa::said::review::tagged_missing("03"), ""));
+    OUGHT(has(twa::said::review::tagged_note(), ""));
+
+    shown.at(*first + 1);
+
+    SAME(window->heading(), std::string{"Radiohead · OK Computer"});
+    OUGHT(has("── " + twa::said::review::fit_heading(), ""));
+    OUGHT(has("1997 · CD · GB", twa::said::review::fit_best()));
+    OUGHT(has("1998 · CD · JP", "7"));
+    OUGHT(has("✕ 04", "Exit Music (For a Film)"));
+    OUGHT(has("✂ 06", "Karma Police"));
+    OUGHT(has("✔ 05", "Let Down"));
+
+    const std::string letters = twa::said::review::letters();
+    const auto upper = [&letters](std::size_t at) { return std::string(1, static_cast<char>(letters.at(at) - 'a' + 'A')); };
+
+    OUGHT(scene.where(twa::said::review::keys_album(upper(0), upper(2), upper(3)).substr(0, 10)).has_value());
+
+    scene.press(*Key::from_string("Ctrl+C"));
+    shown.settled();
+
+    SAME(desk.clipboard->held.value_or(""), "Radiohead · OK Computer – 04 Exit Music (For a Film)\nRadiohead · OK Computer – 06 Karma Police (" + twa::said::review::track_cut() + ")\n");
+
+    scene.press(Key{static_cast<char32_t>(letters.at(0))});
+    shown.settled();
+
+    SAME(suggestions.all().size(), std::size_t{1});
+    SAME(suggestions.marks().size(), std::size_t{1});
+
+    if (!suggestions.marks().empty()) SAME(suggestions.marks().front().mark, Mark::best);
+
+    OUGHT(scene.where(("Radiohead · OK Computer · " + twa::said::review::mark_complete()).substr(0, 32)).has_value());
+
+    const std::string cache = text_of(desk, "/Muzyka/.twa/suggestions-cache.json");
+
+    OUGHT(cache.find("Radiohead/OK Computer (1997)") != std::string::npos && cache.find("Karma Police") != std::string::npos);
+
+    const std::size_t asked = desk.web->asked.size();
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+
+    window = shown.reviewed();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    SAME(window->suggestions()->all().size(), std::size_t{1});
+
+    const std::size_t asked_after = static_cast<std::size_t>(std::count_if(desk.web->asked.begin() + static_cast<std::ptrdiff_t>(asked), desk.web->asked.end(), [](const tal::net::Request& one) {
+        return one.url.text().find("release-group=") != std::string::npos;
+    }));
+
+    SAME(asked_after, std::size_t{0});
+}
+

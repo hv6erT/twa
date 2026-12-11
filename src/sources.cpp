@@ -441,6 +441,12 @@ tal::Task<std::optional<AlbumRelease>> Source::released(std::string) {
     co_return std::nullopt;
 }
 
+// The releases of a group of releases, with their tracks: unsupported but by a source of albums.
+tal::Task<std::vector<AlbumRelease>> Source::editions(std::string) {
+    throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no albums"};
+    co_return std::vector<AlbumRelease>{};
+}
+
 // The backgrounds of the film or the series the source knows by `known`: unsupported by a source
 // without pictures.
 tal::Task<std::vector<Poster>> Source::backdrops(Form, Identity) {
@@ -1321,13 +1327,12 @@ tal::Task<std::vector<AlbumRelease>> MusicBrainzSource::releases(AlbumAsked aske
     co_return made;
 }
 
-// The release `id` of MusicBrainz with its group, its artists, its labels and every track of every
-// medium: the title, the artist (credited as MusicBrainz joins the names), the date and year of the
-// release and the year of the first of its group, the first label with its catalogue number, the
-// country, the format of the first medium, the discs, and each track with its disc, number, title,
-// artist, length, recording and the ISRCs of the recording. None for an answer that is no release.
-tal::Task<std::optional<AlbumRelease>> MusicBrainzSource::released(std::string id) {
-    const Value got = co_await answered(*web_, pace_, request_to("https://musicbrainz.org/ws/2/release/" + query_encoded(id) + "?fmt=json&inc=recordings+artist-credits+release-groups+labels+isrcs"));
+namespace {
+
+// The release MusicBrainz says in `got` (as it answers for a release, or each of a browse of a
+// group): its group, its artists, its labels and every track of every medium; none for what is no
+// release.
+std::optional<AlbumRelease> brainz_release_read(const Value& got) {
     const auto credited = [](const Value& one) {
         std::string made;
         const Value* credit = array_at(one, "artist-credit");
@@ -1342,7 +1347,7 @@ tal::Task<std::optional<AlbumRelease>> MusicBrainzSource::released(std::string i
         return years.empty() ? std::nullopt : std::optional<int>{years.front()};
     };
 
-    if (text_at(got, "id").empty()) co_return std::nullopt;
+    if (text_at(got, "id").empty()) return std::nullopt;
 
     AlbumRelease made;
 
@@ -1411,7 +1416,46 @@ tal::Task<std::optional<AlbumRelease>> MusicBrainzSource::released(std::string i
 
     made.discs = std::max(disc, 1);
 
-    co_return std::optional<AlbumRelease>{std::move(made)};
+    return made;
+}
+
+}
+
+// The release `id` of MusicBrainz with its group, its artists, its labels and every track of every
+// medium: the title, the artist (credited as MusicBrainz joins the names), the date and year of the
+// release and the year of the first of its group, the first label with its catalogue number, the
+// country, the format of the first medium, the discs, and each track with its disc, number, title,
+// artist, length, recording and the ISRCs of the recording. None for an answer that is no release.
+tal::Task<std::optional<AlbumRelease>> MusicBrainzSource::released(std::string id) {
+    const Value got = co_await answered(*web_, pace_, request_to("https://musicbrainz.org/ws/2/release/" + query_encoded(id) + "?fmt=json&inc=recordings+artist-credits+release-groups+labels+isrcs"));
+
+    co_return brainz_release_read(got);
+}
+
+// Every release of the group `group` with its tracks, a page of a hundred at a time, as
+// MusicBrainz browses them; each knows its group.
+tal::Task<std::vector<AlbumRelease>> MusicBrainzSource::editions(std::string group) {
+    std::vector<AlbumRelease> made;
+
+    for (std::size_t offset = 0;;) {
+        const Value got = co_await answered(*web_, pace_,
+                                            request_to("https://musicbrainz.org/ws/2/release?fmt=json&limit=100&offset=" + std::to_string(offset) + "&inc=recordings+media+artist-credits&release-group=" + query_encoded(group)));
+        const Value* list = array_at(got, "releases");
+        const std::size_t count = static_cast<std::size_t>(number_at(got, "release-count").value_or(0));
+
+        for (std::size_t at = 0; list != nullptr && at < list->size(); ++at)
+            if (std::optional<AlbumRelease> one = brainz_release_read(list->at(at))) {
+                if (one->group_id.empty()) one->group_id = group;
+
+                made.push_back(std::move(*one));
+            }
+
+        offset += list == nullptr ? 0 : list->size();
+
+        if (list == nullptr || list->size() == 0 || offset >= count) break;
+    }
+
+    co_return made;
 }
 
 // The Cover Art Archive through `web`: ten requests a second, two at once.

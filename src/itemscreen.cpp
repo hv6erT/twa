@@ -227,7 +227,7 @@ void Screen::reviewing() {
     for (const std::shared_ptr<Source>& one : every_source_)
         if (auto found_imdb = std::dynamic_pointer_cast<ImdbSource>(one)) imdb = found_imdb;
 
-    intaken(intake, music ? nullptr : std::make_shared<Suggestions>(intake, imdb));
+    intaken(intake, std::make_shared<Suggestions>(intake, music ? nullptr : imdb));
 }
 
 // Puts `text` (what suggestions miss) on the clipboard, the foot saying whether it went there.

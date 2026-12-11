@@ -678,6 +678,56 @@ tal::Task<std::vector<Telecast>> Inquiry::telecasts(std::vector<Identity> known,
     co_return std::vector<Telecast>{};
 }
 
+// Every release of the group `group` with its tracks, from the first source that has them, kept
+// with the answers and asked anew when those kept are older than `fresh`; none when none has them;
+// the last trouble when every source failed.
+tal::Task<std::vector<AlbumRelease>> Inquiry::editions(std::string group, std::chrono::days fresh) {
+    co_await opened();
+
+    const std::string key = "editions:" + group;
+    const std::chrono::sys_days now = std::chrono::floor<std::chrono::days>(clock_->calendar());
+    std::optional<tal::Trouble> failed;
+
+    for (std::size_t at = 0; at < sources_.size(); ++at) {
+        const Reply* kept_before = replies_[at]->of(key);
+        const std::optional<std::chrono::sys_days> asked = kept_before != nullptr ? day_read(kept_before->asked) : std::nullopt;
+        Value got = kept_before != nullptr ? kept_before->value : Value{};
+
+        if (kept_before == nullptr || !asked || now - *asked > fresh) {
+            std::vector<AlbumRelease> found;
+
+            try {
+                tal::Task<std::vector<AlbumRelease>> asking = sources_[at]->editions(group);
+
+                found = co_await std::move(asking);
+            } catch (const tal::Trouble& why) {
+                if (why.kind() != tal::Kind::unsupported) failed = why;
+
+                continue;
+            }
+
+            got = Value::array();
+
+            for (const AlbumRelease& one : found) got.push(release_saved(one));
+
+            replies_[at]->keep(key, Reply{{}, today(), got});
+        }
+
+        ++asked_[at];
+
+        std::vector<AlbumRelease> made;
+
+        for (std::size_t one = 0; got.kind() == Kind::array && one < got.size(); ++one)
+            if (std::optional<AlbumRelease> release = release_read(got.at(one))) made.push_back(std::move(*release));
+
+        co_return made;
+    }
+
+    if (failed) throw *failed;
+
+    co_return std::vector<AlbumRelease>{};
+}
+
 // The posters of the film or the series (`form`) known by `known` (`pictures`).
 tal::Task<std::vector<Poster>> Inquiry::posters(Form form, std::vector<Identity> known) { co_return co_await pictures(form, std::move(known), Asking::posters); }
 

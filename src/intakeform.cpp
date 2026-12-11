@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <map>
 #include <utility>
 
 #include "tal/key.hpp"
@@ -79,11 +80,54 @@ std::string release_said(const Release& one) {
     return origin + (origin.empty() || tier.empty() ? "" : " ") + tier;
 }
 
+// Whether the tags of the album `one` give it more discs than one.
+bool tagged_discs(const AlbumGaps& one) {
+    return std::any_of(one.local.begin(), one.local.end(), [](const Track& track) { return track.disc.value_or(1) > 1 || track.discs.value_or(1) > 1; }) ||
+           std::any_of(one.tagged.begin(), one.tagged.end(), [](const std::pair<int, int>& gap) { return gap.first > 1; });
+}
+
+// What an album that misses tracks `one` lacks in short: by its edition, the disc it misses whole
+// ("brak CD2"), else how many of its tracks are owned of how many ("10/12"); by its tags, the
+// numbers they skip ("brak 3, 7").
+std::string album_said(const AlbumGaps& one) {
+    const AlbumRelease* release = one.fit.recognized ? one.release() : nullptr;
+
+    if (release == nullptr) {
+        std::string numbers;
+        const bool discs = tagged_discs(one);
+
+        for (std::size_t at = 0; at < one.tagged.size() && at < 3; ++at)
+            numbers += (numbers.empty() ? "" : ", ") + (discs ? std::to_string(one.tagged[at].first) + "-" : std::string{}) + std::to_string(one.tagged[at].second);
+
+        if (one.tagged.size() > 3) numbers += ", …";
+
+        return said::review::album_gaps(numbers);
+    }
+
+    std::map<int, std::pair<std::size_t, std::size_t>> discs;
+
+    for (const PairedTrack& track : one.fit.best->tracks) {
+        auto& [owned, all] = discs[release->tracks[track.released].disc];
+
+        ++all;
+
+        if (track.local) ++owned;
+    }
+
+    if (discs.size() > 1)
+        for (const auto& [disc, counted] : discs)
+            if (counted.first == 0) return said::review::album_disc(std::to_string(disc));
+
+    return std::to_string(one.owned) + "/" + std::to_string(one.total);
+}
+
 // The line of the suggestion `one` in the list: of a season missing whole "Fargo · brak sezonu 3",
 // of episodes missing "The Wire · S03: brak 2 z 12"; to remove, why ("drugi egzemplarz", "nagranie
 // z kina", its rating when its value is below the library's mean, else its poor quality); to
 // replace, its release in short, of an episode that it stands out.
 std::string suggestion_named(const Suggestion& one) {
+    if (one.album) return one.name + " · " + album_said(*one.album);
+
     if (one.assessed) {
         const Assessed& assessed = *one.assessed;
 
@@ -117,6 +161,8 @@ std::string suggestion_named(const Suggestion& one) {
 // missing whole, how many seasons of the series have anything owned out of how many; of episodes
 // missing, how much of the season is owned.
 std::string suggestion_figure(const Suggestion& one) {
+    if (one.album) return one.album->total > 0 ? std::to_string((one.album->owned * 100 + one.album->total / 2) / one.album->total) + "%" : std::string{};
+
     if (one.assessed) return one.group == Suggested::remove ? tal::text::size(one.assessed->bytes) : said::review::figure_quality(std::to_string(static_cast<int>(one.assessed->quality.score + 0.5)));
 
     const SeasonGaps* season = season_of(one);
@@ -132,10 +178,11 @@ std::string suggestion_figure(const Suggestion& one) {
     return std::to_string((season->owned * 100 + season->expected / 2) / season->expected) + "%";
 }
 
-// What the mark `one` says of what it put away.
-std::string mark_said(Mark one) {
-    switch (one) {
-        case Mark::best: return said::review::mark_best();
+// What the mark `one` says of what it put away: of an album at its best, that it is complete as it
+// can be.
+std::string mark_said(const Marked& one) {
+    switch (one.mark) {
+        case Mark::best: return one.suggestion.starts_with("album:") ? said::review::mark_complete() : said::review::mark_best();
         case Mark::keep: return said::review::mark_keep();
         case Mark::skip: return said::review::mark_skip();
     }
@@ -173,11 +220,33 @@ std::string letter_said(std::size_t place) {
 }
 
 // The missing of the suggestions `suggestions` as text, a line each: an episode by its series, code
-// and title ("The Wire S03E05 – Title"), a season missing whole as such ("Fargo S03 – cały sezon").
+// and title ("The Wire S03E05 – Title"), a season missing whole as such ("Fargo S03 – cały sezon"),
+// a track by its album, number and title ("Kult · Spokojnie – 04 Title", of a cut one that it is),
+// a number its tags skip by its album ("Kult · Spokojnie – 2-03").
 std::string missing_listed(const std::vector<Suggestion>& suggestions) {
     std::string made;
 
     for (const Suggestion& one : suggestions) {
+        if (one.album) {
+            const AlbumRelease* release = one.album->fit.recognized ? one.album->release() : nullptr;
+
+            if (release == nullptr) {
+                for (const auto& [disc, number] : one.album->tagged) made += one.name + " – " + track_code(disc, number, tagged_discs(*one.album)) + "\n";
+
+                continue;
+            }
+
+            for (const PairedTrack& track : one.album->fit.best->tracks) {
+                if (track.local && !track.cut) continue;
+
+                const Released& released = release->tracks[track.released];
+
+                made += one.name + " – " + track_code(released.disc, released.number, release->discs > 1) + " " + released.title + (track.cut ? " (" + said::review::track_cut() + ")" : std::string{}) + "\n";
+            }
+
+            continue;
+        }
+
         const SeasonGaps* season = season_of(one);
 
         if (season == nullptr) continue;
@@ -434,7 +503,8 @@ tal::Task<void> IntakeForm::folds_kept(std::vector<std::string> folded) {
 // asks for its item in the panel (`PlaceShown`); of what to complete Ctrl+C copies what it misses
 // (`MissingCopied`, `missing_listed`); of what to remove Space or Del marks its item to go into the
 // library's trash (`Intake::remove`) and the letter of keeping marks it kept; of what to replace
-// the letter of the best marks it at its best. On the heading of the group of what to complete, Ctrl+C copies what all of them
+// the letter of the best marks it at its best, as it does an album that misses tracks (complete as it
+// can be, while its files stay as they are). On the heading of the group of what to complete, Ctrl+C copies what all of them
 // miss. On a mark, Space takes it off.
 bool IntakeForm::suggestion_keyed(const tal::Key& key) {
     const Line* at = line();
@@ -491,12 +561,12 @@ bool IntakeForm::suggestion_keyed(const tal::Key& key) {
 
     if (key.mods() != tal::Mods{} || letter == 0) return false;
 
-    if ((letter == suggestion_letter(0) && one->group == Suggested::upgrade) || (letter == suggestion_letter(1) && one->group == Suggested::remove)) {
+    if ((letter == suggestion_letter(0) && (one->group == Suggested::upgrade || one->album)) || (letter == suggestion_letter(1) && one->group == Suggested::remove)) {
         const Suggestion marked = *one;
 
         if (removing) intake_->remove(*one->item, false);
 
-        suggestions_->mark(marked, one->group == Suggested::upgrade ? Mark::best : Mark::keep);
+        suggestions_->mark(marked, one->group == Suggested::remove ? Mark::keep : Mark::best);
 
         return true;
     }
@@ -759,7 +829,7 @@ void IntakeForm::shown() {
         if (!marks.empty() && headed("marked", said::review::marked(), marks.size()))
             for (std::size_t at = 0; at < marks.size(); ++at) {
                 made.push_back({tal::Entry{" ", {}, {}, tal::Elide::none, false}, tal::Entry{"·", "out", {}, tal::Elide::none, false},
-                                tal::Entry{marks[at].name + " · " + mark_said(marks[at].mark), {}, {}, tal::Elide::end, false}});
+                                tal::Entry{marks[at].name + " · " + mark_said(marks[at]), {}, {}, tal::Elide::end, false}});
                 lines.push_back(Line{Line::Kind::mark, at, "marked"});
                 items.push_back(std::nullopt);
             }
@@ -890,6 +960,7 @@ void IntakeForm::keyed() {
         if (here->kind == Line::Kind::group) parts.push_back(said::review::keys_fold());
         else if (here->kind == Line::Kind::suggestion && suggestion() != nullptr && suggestion()->group == Suggested::remove) parts.push_back(said::review::keys_remove(letter_said(1), letter_said(2), letter_said(3)));
         else if (here->kind == Line::Kind::suggestion && suggestion() != nullptr && suggestion()->group == Suggested::upgrade) parts.push_back(said::review::keys_upgrade(letter_said(0), letter_said(2), letter_said(3)));
+        else if (here->kind == Line::Kind::suggestion && suggestion() != nullptr && suggestion()->album) parts.push_back(said::review::keys_album(letter_said(0), letter_said(2), letter_said(3)));
         else if (here->kind == Line::Kind::suggestion) parts.push_back(said::review::keys_suggestion(letter_said(2), letter_said(3)));
         else parts.push_back(said::review::keys_unmark());
     } else {

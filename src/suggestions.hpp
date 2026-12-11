@@ -17,6 +17,7 @@
 #include "tal/port.hpp"
 #include "tal/task.hpp"
 
+#include "albumgaps.hpp"
 #include "episodes.hpp"
 #include "imdb.hpp"
 #include "intake.hpp"
@@ -95,6 +96,30 @@ struct Assessed {
     friend bool operator==(const Assessed&, const Assessed&) = default;
 };
 
+struct AlbumGaps {
+    std::string artist{};
+    std::string title{};
+    std::vector<Track> local{};
+    std::vector<AlbumRelease> editions{};
+    AlbumFit fit{};
+    std::vector<std::pair<int, int>> tagged{};
+    std::size_t owned = 0;
+    std::size_t total = 0;
+
+    [[nodiscard]] const AlbumRelease* release() const;
+
+    friend bool operator==(const AlbumGaps&, const AlbumGaps&) = default;
+};
+
+struct AlbumMeasured {
+    std::string place{};
+    std::string print{};
+    std::vector<Track> tracks{};
+    std::vector<std::string> within{};
+
+    friend bool operator==(const AlbumMeasured&, const AlbumMeasured&) = default;
+};
+
 struct Suggestion {
     Suggested group = Suggested::complete;
     std::string key{};
@@ -106,6 +131,7 @@ struct Suggestion {
     std::optional<std::size_t> item{};
     std::optional<SeriesGaps> series{};
     std::optional<Assessed> assessed{};
+    std::optional<AlbumGaps> album{};
 
     friend bool operator==(const Suggestion&, const Suggestion&) = default;
 };
@@ -162,7 +188,11 @@ struct SuggestionsChanged : tal::Event {};
 
 [[nodiscard]] std::vector<Suggestion> appraisals_suggested(const std::vector<Appraised>& titles, const RatingPrior& prior, const std::vector<std::uint32_t>& counted, int now);
 
-[[nodiscard]] std::string measured_written(const std::vector<MeasuredRelease>& all);
+[[nodiscard]] std::string measured_written(const std::vector<MeasuredRelease>& all, const std::vector<AlbumMeasured>& albums = {});
+
+[[nodiscard]] std::vector<AlbumMeasured> albums_measured_read(std::string_view text);
+
+[[nodiscard]] std::optional<Suggestion> album_suggested(const std::string& place, AlbumGaps album);
 
 [[nodiscard]] std::vector<MeasuredRelease> measured_read(std::string_view text);
 
@@ -243,6 +273,12 @@ private:
 
     [[nodiscard]] tal::Task<void> gapped(Series one, RatingPrior prior);
 
+    [[nodiscard]] tal::Task<void> albums_counted(std::vector<std::size_t> placed);
+
+    [[nodiscard]] tal::Task<std::vector<Track>> album_measured(tal::Path folder, std::string place, std::string print, int now);
+
+    [[nodiscard]] tal::Task<std::vector<AlbumRelease>> album_editions(std::optional<AlbumRelease> chosen, std::vector<Track> tracks, std::vector<tal::fs::Entry> files);
+
     [[nodiscard]] tal::Task<void> marks_kept();
 
     void sifted();
@@ -256,6 +292,7 @@ private:
     std::vector<Suggestion> shown_;
     std::vector<Marked> marks_;
     std::map<std::string, MeasuredRelease> measured_;
+    std::map<std::string, AlbumMeasured> albums_;
     bool measured_changed_ = false;
     bool started_ = false;
     bool counted_ = false;

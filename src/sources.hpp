@@ -109,6 +109,8 @@ public:
 
     [[nodiscard]] virtual tal::Task<std::optional<AlbumRelease>> released(std::string id);
 
+    [[nodiscard]] virtual tal::Task<std::vector<AlbumRelease>> editions(std::string group);
+
     [[nodiscard]] virtual tal::Task<std::vector<Poster>> covers(Identity known);
 
     [[nodiscard]] virtual tal::Task<std::vector<Heard>> heard(Fingerprint print);
@@ -219,6 +221,8 @@ public:
     [[nodiscard]] bool music() const override { return true; }
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
+
+    [[nodiscard]] tal::Task<std::vector<AlbumRelease>> editions(std::string group) override;
 
     [[nodiscard]] tal::Task<std::vector<AlbumRelease>> releases(AlbumAsked asked) override;
 

@@ -1592,10 +1592,6 @@
     "field_runtime": "length (min)",
     "redescribed": "Description: {} now → from the source",
     "keys_go": "Ctrl+Enter puts right",
-    "gap": {
-      "one": "track {} missing",
-      "other": "tracks {} missing"
-    },
     "repeated": "no. {} twice",
     "twin": "{} in {} and {}",
     "twins": {
@@ -1617,6 +1613,7 @@
     "mark-skip": "skipped",
     "mark-keep": "kept",
     "mark-best": "best available",
+    "mark-complete": "complete as it can be",
     "suggesting": "suggestions: {} of {}",
     "seasons": "Seasons",
     "lacking": "Missing",
@@ -1669,7 +1666,27 @@
     "classic": "a classic",
     "ceiling": "Ceiling Q {} · a gain of {} points.",
     "outlier": "Q {} · the season median {}.",
-    "bootleg": "recorded in a cinema"
+    "bootleg": "recorded in a cinema",
+    "album-gaps": "{} missing",
+    "album-disc": "CD{} missing",
+    "track-cut": "cut short",
+    "keys-album": "{} complete as it can be · {} skip · Ctrl+C the list of missing · {} show in the panel",
+    "editions-chip": "group: {} editions",
+    "missing-chip": "{} missing",
+    "cut-chip": "{} cut short",
+    "tagged-chip": "from tags",
+    "album-tracks": "tracks: {} · {}",
+    "fit-heading": "Fit to editions",
+    "fit-edition": "edition",
+    "fit-tracks": "tracks",
+    "fit-matched": "matched",
+    "fit-score": "score",
+    "fit-best": "← best",
+    "edition-tracks": "Tracks of {}",
+    "tagged-heading": "Numbers in tags",
+    "tagged-missing": "missing: {}",
+    "tagged-note": "Release not recognized: gaps by the numbers in the tags.",
+    "album-covered": "you have {}% of the album"
   },
   "item": {
     "file": "File",
