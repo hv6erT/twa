@@ -930,6 +930,12 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
             continue;
         }
 
+        // A series: each episode, with what is its own, named by the series as it is recognized (its
+        // title and years, not those of the episode's file) into the series' folder; one already
+        // there stays unless it is replaced. Under review, where the series joins another folder of
+        // itself, an episode both hold is settled alone by their releases (`compared`): the worse,
+        // or the same bytes, goes into the library's trash; both stay when neither wins. What else
+        // lies in the folder goes into the series'.
         if (one.known.episodes > 0 && folder) {
             const tal::Path series = root / parts_of(one.known.target).front();
             const std::vector<DiskEpisode> coming = co_await episodes_of(files, one.entry.where, now);
@@ -937,22 +943,50 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
 
             if (one.clash) present = co_await episodes_of(files, series, now);
             std::vector<tal::Path> seasons;
+            std::vector<tal::Path> taken;
 
             for (const DiskEpisode& episode : coming) {
                 const auto standing = std::find_if(present.begin(), present.end(), [&episode](const DiskEpisode& other) { return other.season == episode.season && other.number == episode.number; });
+                const std::vector<tal::fs::Entry> beside = co_await listed_in(files, episode.where.parent());
+                const std::vector<Companion> own = companions(episode.where, beside, false);
 
-                if (standing != present.end()) {
+                for (const Companion& file : own) taken.push_back(file.where);
+
+                if (standing != present.end() && one.reviewed && settling == Settling::both) {
+                    const Release coming_release = co_await release_of(files, episode.where, co_await subtitles_of(files, episode.where));
+                    const Release there_release = co_await release_of(files, standing->where, co_await subtitles_of(files, standing->where));
+                    const bool same = co_await same_as_there(files, root, episode.where, standing->where);
+                    const Settling proposed = compared(coming_release, there_release, same, true).proposed;
+
+                    if (proposed == Settling::discard || proposed == Settling::skip) {
+                        co_await film_aside(files, root, episode.where, clock, made.before, noted);
+
+                        continue;
+                    }
+
+                    if (proposed == Settling::both) continue;
+
+                    co_await film_aside(files, root, standing->where, clock, made.before, noted);
+                } else if (standing != present.end()) {
                     if (settling != Settling::replace) continue;
 
                     co_await film_aside(files, root, standing->where, clock, made.before, noted);
                 }
 
-                const tal::Path to = joined_under(root, placed(named(episode.where, now), library.server, episode.where.extension()));
-                const std::vector<tal::fs::Entry> beside = co_await listed_in(files, episode.where.parent());
+                Named name = named(episode.where, now);
+
+                name.title = one.known.name.title;
+                name.year = one.known.name.year;
+                name.last_year = one.known.name.last_year;
+
+                const std::vector<std::string> parts = parts_of(placed(name, library.server, episode.where.extension()));
+                tal::Path to = series;
+
+                for (std::size_t at = 1; at < parts.size(); ++at) to = to / parts[at];
 
                 co_await founded_down(files, root, to.parent(), made.before, noted);
 
-                for (const Companion& file : companions(episode.where, beside, false)) {
+                for (const Companion& file : own) {
                     tal::fs::Entry entry;
 
                     entry.where = file.where;
@@ -964,7 +998,10 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
                     made.placings.push_back(Operation::Placing{entry, to.parent() / renamed_with(file.where.name(), episode.where.stem(), to.stem())});
                 }
 
-                if (std::find_if(seasons.begin(), seasons.end(), [&episode](const tal::Path& held) { return held.same(episode.where.parent()); }) == seasons.end()) seasons.push_back(episode.where.parent());
+                const tal::Path season = episode.where.parent();
+
+                if (!season.same(one.entry.where) && std::find_if(seasons.begin(), seasons.end(), [&season](const tal::Path& held) { return held.same(season); }) == seasons.end())
+                    seasons.push_back(season);
             }
 
             co_await founded_down(files, root, series, made.before, noted);
@@ -972,7 +1009,7 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
             const std::vector<tal::fs::Entry> loose = co_await listed_in(files, one.entry.where);
 
             for (const tal::fs::Entry& file : loose) {
-                if (folder_like(file)) continue;
+                if (folder_like(file) || std::any_of(taken.begin(), taken.end(), [&file](const tal::Path& placed) { return placed.same(file.where); })) continue;
 
                 const tal::Path to = series / file.where.name();
                 const bool standing = co_await there(files, to);

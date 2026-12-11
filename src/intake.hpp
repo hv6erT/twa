@@ -120,6 +120,7 @@ public:
         bool remembered = false;
         bool toggled = false;
         bool removed = false;
+        bool joined = false;
         bool container = false;
         bool examined = false;
         bool touched = false;
@@ -224,6 +225,8 @@ public:
 
 private:
     void arrived();
+
+    void twins_joined();
 
     void add_items(const std::vector<tal::fs::Entry>& entries);
 

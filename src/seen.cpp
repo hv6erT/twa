@@ -12,10 +12,11 @@ namespace twa {
 
 namespace {
 
-// The version of seen.json this twa writes: 4 since albums keep how their tracks keep their order
-// (W10e; 3 since names are read with their other titles and editions, W10c), so that what an older
-// reading said is read again.
-constexpr std::int64_t seen_version = 4;
+// The version of seen.json this twa writes: 5 since a folder of episodes is a series and a title
+// takes the spelling of its NFO (4 since albums keep how their tracks keep their order, W10e; 3
+// since names are read with their other titles and editions, W10c), so that what an older reading
+// said is read again.
+constexpr std::int64_t seen_version = 5;
 
 // How much of seen.json is read: room for a library of a hundred thousand entries and more.
 constexpr tal::json::Limits seen_limits{std::size_t{256} << 20, 64, std::size_t{32} << 20, 400};

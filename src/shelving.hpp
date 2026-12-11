@@ -112,6 +112,12 @@ class Seen;
 
 [[nodiscard]] Recognized settled(Recognized one, Consulted said, Server server);
 
+[[nodiscard]] Recognized nfo_spelled(Recognized one, std::string_view text, Server server);
+
+[[nodiscard]] std::vector<std::optional<std::size_t>> series_twins(const std::vector<Recognized>& all);
+
+[[nodiscard]] Recognized twin_joined(Recognized one, const Recognized& joined, Server server);
+
 [[nodiscard]] Recognized episode_named(const Recognized& series, Recognized file, const Telecast& episode, Server server);
 
 [[nodiscard]] tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal::Path folder, int now);

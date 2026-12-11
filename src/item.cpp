@@ -181,10 +181,10 @@ tal::Task<std::size_t> trash_emptied(tal::Port<tal::fs::Files> files, Aged aged)
     co_return made;
 }
 
-// The episodes of the series in the folder `folder` of `files`: those of the folders in it (its
-// seasons), in the order of their seasons and numbers. The year `now` bounds the years of names.
+// The episodes of the series in the folder `folder` of `files`: those lying in it and those of the
+// folders in it (its seasons), in the order of their seasons and numbers. The year `now` bounds the years of names.
 tal::Task<std::vector<DiskEpisode>> episodes_of(tal::Port<tal::fs::Files> files, tal::Path folder, int now) {
-    std::vector<DiskEpisode> made;
+    std::vector<DiskEpisode> made = co_await episodes_in(files, folder, now);
     std::vector<tal::fs::Entry> inside;
 
     try {

@@ -2421,3 +2421,48 @@ TRIAL("Arriving: a series of five seasons comes in as one series") {
             OUGHT(on_disk(desk, "/Filmy/Dark (2017)/Season " + number + "/Dark S" + number + "E0" + std::to_string(episode) + ".mkv"));
         }
 }
+
+// W12c fix. A folder of one season, its episodes lying in it under a title without Polish letters,
+// is a series TMDB spells with them: every episode goes into that series' folder, named by it,
+// its subtitles with it, nothing left under the other spelling.
+TRIAL("Arriving: a season's folder named without marks goes in as the series the source spells") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    furnished(desk);
+    desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+    desk.web->script = {{"/search/tv", 200, R"({"results": [{"id": 83941, "name": "Ślepnąc od świateł", "original_name": "Ślepnąc od świateł", "first_air_date": "2018-10-26"}]})"},
+                        {"/tv/83941", 200, R"({"episode_run_time": [50]})"}};
+
+    const std::string from = "/Oczekujące/Slepnac.od.swiatel.2018.S01";
+
+    desk.folder(from);
+    desk.file(from + "/Slepnac.od.swiatel.2018.S01E04.mkv", "e4");
+    desk.file(from + "/Slepnac.od.swiatel.2018.S01E05.mkv", "e5");
+    desk.file(from + "/Slepnac.od.swiatel.2018.S01E05.pl.srt", "1");
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.pasted({"Slepnac.od.swiatel.2018.S01"}, true);
+
+    twa::IntakeForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    SAME(window->pane().head().whither(), std::string{"Ślepnąc od świateł (2018)/"});
+    OUGHT(scene.where(twa::said::intake::series_chip()).has_value());
+
+    scene.click(*scene.where(twa::said::intake::go("1")));
+    shown.settled();
+
+    const std::string series = "/Filmy/Ślepnąc od świateł (2018)";
+
+    OUGHT(on_disk(desk, series + "/Season 01/Ślepnąc od świateł S01E04.mkv"));
+    OUGHT(on_disk(desk, series + "/Season 01/Ślepnąc od świateł S01E05.mkv"));
+    OUGHT(on_disk(desk, series + "/Season 01/Ślepnąc od świateł S01E05.pl.srt"));
+    OUGHT(!on_disk(desk, series + "/Slepnac.od.swiatel.2018.S01E05.mkv"));
+    OUGHT(!on_disk(desk, "/Filmy/Slepnac od swiatel (2018)"));
+    OUGHT(!on_disk(desk, from));
+}

@@ -23,26 +23,44 @@ namespace {
 // How many films are asked of the sources between two writings of what they answered.
 constexpr std::size_t kept_every = 25;
 
+// How many letters of `text` are not plain ASCII: the more, the more of its marks it keeps.
+std::size_t marked_letters(std::string_view text) {
+    std::size_t made = 0;
+
+    for (std::size_t at = 0; at < text.size();) {
+        const std::optional<char32_t> one = tal::text::decoded(text, at);
+
+        if (!one) break;
+
+        if (*one >= 0x80) ++made;
+    }
+
+    return made;
+}
+
 // The title of an item named by the candidate `best`, the disk calling it `disk` and the two
-// fitting as `fit` says: the disk's title as one of the candidate's titles (its title, its
-// original one or another) spells it when the two differ only in the case of their letters, that
-// title's part before its subtitle when the disk has only that; the disk's own when they differ
-// in more (its marks kept where the source leaves them out); else the candidate's title.
+// fitting as `fit` says. Among the candidate's titles (its title, its original one, the others;
+// of each the part before its subtitle when the disk has only that) those that differ from the
+// disk's only in the case of their letters and in their marks spell it: the one keeping the most
+// marks, the first of them on a tie; the disk's own when it keeps more marks than any (its marks
+// kept where the source leaves them out). The disk's own when none is such; the candidate's title
+// when the two do not fit.
 std::string spelled(const std::string& disk, const Candidate& best, NameFit fit) {
     if (disk.empty() || (fit != NameFit::same && fit != NameFit::shortened)) return best.title;
 
-    const std::string wanted = tal::text::folded(disk);
+    const std::string wanted = tal::text::folded(tal::text::unmarked(disk));
     std::vector<std::string_view> titles{best.title, best.original};
+    std::optional<std::string_view> chosen;
 
     for (const std::string& other : best.others) titles.push_back(other);
 
     for (const std::string_view title : titles) {
         const std::string_view part = fit == NameFit::same ? title : main_part(title);
 
-        if (!part.empty() && tal::text::folded(part) == wanted) return std::string{part};
+        if (!part.empty() && tal::text::folded(tal::text::unmarked(part)) == wanted && (!chosen || marked_letters(part) > marked_letters(*chosen))) chosen = part;
     }
 
-    return disk;
+    return chosen && marked_letters(*chosen) >= marked_letters(disk) ? std::string{*chosen} : disk;
 }
 
 // Whether `one` is a folder or a link to one.
@@ -344,6 +362,121 @@ Recognized settled(Recognized one, Consulted said, Server server) {
     one.name = std::move(name);
 
     if (one.length.empty() && best->runtime) one.length = clock_of(*best->runtime);
+
+    return one;
+}
+
+// `one` with the title its description `text` gives (an .nfo's <title>) when the two differ only in
+// the case of their letters and in their marks and the description keeps no fewer marks: its
+// target named anew where the layout of `server` puts it, out of place when it lies elsewhere. As
+// it was for any other title, or one with no place yet.
+Recognized nfo_spelled(Recognized one, std::string_view text, Server server) {
+    const std::string title = element_of(text, "title");
+    const bool placing = one.standing == Standing::placed || one.standing == Standing::moving;
+
+    if (!placing || title.empty() || title == one.name.title || tal::text::folded(tal::text::unmarked(title)) != tal::text::folded(tal::text::unmarked(one.name.title)) ||
+        marked_letters(title) < marked_letters(one.name.title))
+        return one;
+
+    Named name = one.name;
+
+    name.title = title;
+
+    const std::string target = marks_kept(placed(name, server, extension_in(one.now)), one.now);
+
+    if (target.empty()) return one;
+
+    one.name = std::move(name);
+    one.target = target;
+    one.standing = one.now == one.target ? Standing::placed : Standing::moving;
+
+    return one;
+}
+
+// Of the items `all`, those that are another folder of a series one of them is (each to join that
+// one), by index: series in or out of place whose titles differ only in the case of their letters
+// and in their marks, of the same year or one of them of none, or known by the same number at a
+// source; never two a source knows by different numbers. Of such twins the one joined is the one known by a number, then the one whose folder
+// keeps the most marks, then the one of the most episodes, then the first.
+std::vector<std::optional<std::size_t>> series_twins(const std::vector<Recognized>& all) {
+    std::vector<std::optional<std::size_t>> made(all.size());
+    std::vector<std::size_t> group(all.size());
+    const auto series = [](const Recognized& one) {
+        return one.episodes > 0 && (one.standing == Standing::placed || one.standing == Standing::moving) && !one.target.empty() && !one.name.title.empty();
+    };
+    const auto twins = [](const Recognized& one, const Recognized& other) {
+        const bool titled = tal::text::folded(tal::text::unmarked(one.name.title)) == tal::text::folded(tal::text::unmarked(other.name.title));
+        const bool dated = !one.name.year || !other.name.year || *one.name.year == *other.name.year;
+        const bool numbered = std::any_of(one.known.begin(), one.known.end(), [&other](const Identity& number) { return std::find(other.known.begin(), other.known.end(), number) != other.known.end(); });
+        const bool apart = std::any_of(one.known.begin(), one.known.end(), [&other](const Identity& number) {
+            return std::any_of(other.known.begin(), other.known.end(), [&number](const Identity& theirs) { return theirs.kind == number.kind && theirs.id != number.id; });
+        });
+
+        return numbered || (titled && dated && !apart);
+    };
+    const auto folder_of = [](const Recognized& one) { return one.now.substr(0, one.now.find('/')); };
+    const auto before = [&](std::size_t one, std::size_t other) {
+        const Recognized& a = all[one];
+        const Recognized& b = all[other];
+
+        if (a.known.empty() != b.known.empty()) return !a.known.empty();
+
+        if (marked_letters(folder_of(a)) != marked_letters(folder_of(b))) return marked_letters(folder_of(a)) > marked_letters(folder_of(b));
+
+        if (a.episodes != b.episodes) return a.episodes > b.episodes;
+
+        return one < other;
+    };
+
+    for (std::size_t at = 0; at < all.size(); ++at) group[at] = at;
+
+    const auto root = [&group](std::size_t at) {
+        while (group[at] != at) at = group[at];
+
+        return at;
+    };
+
+    for (std::size_t one = 0; one < all.size(); ++one)
+        for (std::size_t other = one + 1; other < all.size(); ++other)
+            if (series(all[one]) && series(all[other]) && folder_of(all[one]) != folder_of(all[other]) && twins(all[one], all[other])) group[root(other)] = root(one);
+
+    std::map<std::size_t, std::vector<std::size_t>> groups;
+
+    for (std::size_t at = 0; at < all.size(); ++at)
+        if (series(all[at])) groups[root(at)].push_back(at);
+
+    for (const auto& [first, members] : groups) {
+        if (members.size() < 2) continue;
+
+        const std::size_t joined = *std::min_element(members.begin(), members.end(), before);
+
+        for (const std::size_t at : members)
+            if (at != joined) made[at] = joined;
+    }
+
+    return made;
+}
+
+// The series `one` as another folder of the series `joined` (`series_twins`): its episodes named by
+// that one (its title and years), going into the folder that one goes to, where the layout of
+// `server` puts them; known by its numbers when it knows none.
+Recognized twin_joined(Recognized one, const Recognized& joined, Server server) {
+    Named name = one.name;
+
+    name.title = joined.name.title;
+    name.year = joined.name.year;
+    name.last_year = joined.name.last_year;
+
+    const std::string placed_as = placed(name, server, extension_in(one.now));
+    const std::size_t rest = placed_as.find('/');
+
+    if (placed_as.empty() || rest == std::string::npos) return one;
+
+    one.name = std::move(name);
+    one.target = joined.target.substr(0, joined.target.find('/')) + placed_as.substr(rest);
+    one.standing = one.now == one.target ? Standing::placed : Standing::moving;
+
+    if (one.known.empty()) one.known = joined.known;
 
     return one;
 }
@@ -1124,18 +1257,29 @@ tal::Task<Recognized> Recognition::examined(tal::fs::Entry one) {
     co_return made;
 }
 
-// What the disk says of the folder `folder`: the largest film in it, by its name and its folder's;
-// else the episodes in the folders in it (its seasons), counted, the first by its name, the
-// numbers of the series those its tvshow.nfo gives (over those of the episode's description);
-// else nothing known.
+// What the disk says of the folder `folder`: the largest film in it, by its name and its folder's,
+// unless the films in it are two or more episodes (a season lying in it); else the episodes in it
+// and in the folders in it (its seasons), counted, the first by its name, the numbers of the
+// series those its tvshow.nfo gives (over those of the episode's description); else nothing known.
 tal::Task<Recognized> Recognition::foldered(tal::Path folder) {
     const std::vector<tal::fs::Entry> inside = co_await files_->list(folder);
     std::optional<tal::fs::Entry> largest;
+    std::vector<tal::Path> loose;
 
     for (const tal::fs::Entry& one : inside)
-        if (!folder_like(one) && video(one.where.name()) && (!largest || one.size > largest->size)) largest = one;
+        if (!folder_like(one) && video(one.where.name())) {
+            loose.push_back(one.where);
 
-    if (largest) {
+            if (!largest || one.size > largest->size) largest = one;
+        }
+
+    const bool episodic = loose.size() >= 2 && std::all_of(loose.begin(), loose.end(), [this](const tal::Path& one) {
+        const Named name = named(one, now_);
+
+        return name.season.has_value() && name.episode.has_value();
+    });
+
+    if (largest && !episodic) {
         Recognized made = standing_of(named(largest->where, now_), under(root_, largest->where), largest->where, library_.server);
         std::vector<tal::Path> parts{largest->where};
 
@@ -1161,6 +1305,12 @@ tal::Task<Recognized> Recognition::foldered(tal::Path folder) {
 
     std::optional<tal::Path> first;
     std::size_t episodes = 0;
+
+    if (episodic) {
+        std::sort(loose.begin(), loose.end(), [](const tal::Path& one, const tal::Path& other) { return one.text() < other.text(); });
+        first = loose.front();
+        episodes = loose.size();
+    }
 
     for (const tal::Path& season : seasons) {
         const std::vector<tal::fs::Entry> found = co_await files_->list(season);
@@ -1198,8 +1348,13 @@ tal::Task<Recognized> Recognition::foldered(tal::Path folder) {
         } catch (const tal::Trouble&) {
         }
 
-        if (shown)
-            if (std::vector<Identity> known = identities_of(tal::text::of(*shown)); !known.empty()) made.known = std::move(known);
+        if (shown) {
+            const std::string text = tal::text::of(*shown);
+
+            if (std::vector<Identity> known = identities_of(text); !known.empty()) made.known = std::move(known);
+
+            made = nfo_spelled(std::move(made), text, library_.server);
+        }
     }
 
     co_return made;
@@ -1288,6 +1443,8 @@ tal::Task<void> Recognition::described(Recognized& one, tal::Path video, std::ve
         one.runtime = minutes_of(text);
         one.described_year = year_of(text, now_);
         one.known = identities_of(text);
+
+        if (one.episodes == 0 && !one.name.season) one = nfo_spelled(std::move(one), text, library_.server);
 
         break;
     }

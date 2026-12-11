@@ -841,7 +841,42 @@ void Intake::arrived() {
         }
     }
 
+    twins_joined();
     changed();
+}
+
+// Under review of a library of films, when out of place is reported: each folder of a series that
+// another is too (`series_twins`) joins it (`twin_joined`), as it was recognized and while nobody
+// touched it, and is weighed anew; one no longer a twin goes back to what it was recognized as.
+void Intake::twins_joined() {
+    if (!reviewing_ || !reports_.misplaced || library_.holding != Holding::films) return;
+
+    std::vector<std::size_t> places;
+    std::vector<Recognized> found;
+
+    for (std::size_t at = 0; at < items_.size(); ++at) {
+        const Item& one = items_[at];
+
+        if (one.examined && !one.touched && one.kept == Kept::none && !one.container) {
+            places.push_back(at);
+            found.push_back(one.found);
+        }
+    }
+
+    const std::vector<std::optional<std::size_t>> joined = series_twins(found);
+
+    for (std::size_t at = 0; at < places.size(); ++at) {
+        Item& one = items_[places[at]];
+        const Recognized wanted = joined[at] ? twin_joined(one.found, found[*joined[at]], library_.server) : one.found;
+
+        if (one.known == wanted || (one.known != one.found && !one.joined)) continue;
+
+        one.known = wanted;
+        one.joined = joined[at].has_value();
+        one.clash.reset();
+        one.chosen = one.known.standing == Standing::moving && one.known.misdescribed.empty();
+        examine(places[at]);
+    }
 }
 
 // The sources asked of the album of the item `item` (`AlbumInquired`), in the background: its

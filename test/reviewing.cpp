@@ -978,6 +978,66 @@ TRIAL("Reviewing: an album with a gap and a track in two formats, its twins sett
     OUGHT(quiet.window->suggestions()->all().empty());
 }
 
+// W12c fix. A series lies in two folders, one spelled with Polish letters and known by its
+// tvshow.nfo, the other without them; a film's folder lacks the letters its movie.nfo has. The
+// review sends the twin into the series' folder, its episodes named by the series; the episode both
+// hold, the same bytes, goes into the library's trash, and the twin's folder goes. The film goes
+// under the spelling of its description.
+TRIAL("Reviewing: a series in two folders joined, a film spelled by its description") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+    const std::string proper = "/Filmy/Ślepnąc od świateł (2018)";
+    const std::string twin = "/Filmy/Slepnac od swiatel (2018)";
+
+    desk.folder("/Filmy");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    desk.folder(proper + "/Season 01");
+    desk.file(proper + "/tvshow.nfo", R"(<?xml version="1.0"?><tvshow><title>Ślepnąc od świateł</title><uniqueid type="tmdb">83941</uniqueid></tvshow>)");
+
+    for (const std::string number : {"1", "2", "3"}) desk.file(proper + "/Season 01/Ślepnąc od świateł S01E0" + number + ".mkv", "episode " + number);
+
+    desk.folder(twin + "/Season 01");
+
+    for (const std::string number : {"4", "5"}) desk.file(twin + "/Season 01/Slepnac od swiatel S01E0" + number + ".mkv", "the twin's episode " + number);
+
+    desk.file(twin + "/Season 01/Slepnac od swiatel S01E03.mkv", "episode 3");
+
+    desk.folder("/Filmy/Zycie jest piekne (1997)");
+    desk.file("/Filmy/Zycie jest piekne (1997)/Zycie jest piekne (1997).mkv", "life");
+    desk.file("/Filmy/Zycie jest piekne (1997)/movie.nfo", R"(<?xml version="1.0"?><movie><title>Życie jest piękne</title><year>1997</year></movie>)");
+
+    Shown shown{desk, scene};
+
+    if (shown.reviewed() == nullptr) {
+        OUGHT(false);
+
+        return;
+    }
+
+    shown.settled();
+
+    const twa::Intake::Item& joining = shown.item("Slepnac od swiatel (2018)");
+
+    OUGHT(joining.known.target.starts_with("Ślepnąc od świateł (2018)/Season 01/Ślepnąc od świateł S01E0"));
+    OUGHT(shown.flawed("Slepnac od swiatel (2018)", Flaw::misplaced));
+    OUGHT(joining.clash.has_value() && joining.clash->series);
+    OUGHT(joining.chosen);
+    OUGHT(!shown.flawed("Ślepnąc od świateł (2018)", Flaw::misplaced));
+    SAME(shown.item("Zycie jest piekne (1997)").known.target, std::string{"Życie jest piękne (1997)/Życie jest piękne (1997).mkv"});
+    OUGHT(shown.flawed("Zycie jest piekne (1997)", Flaw::misplaced));
+
+    scene.press(*Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    OUGHT(on_disk(desk, proper + "/Season 01/Ślepnąc od świateł S01E03.mkv"));
+    OUGHT(on_disk(desk, proper + "/Season 01/Ślepnąc od świateł S01E04.mkv"));
+    OUGHT(on_disk(desk, proper + "/Season 01/Ślepnąc od świateł S01E05.mkv"));
+    OUGHT(!on_disk(desk, twin + "/Season 01/Slepnac od swiatel S01E04.mkv"));
+    OUGHT(!on_disk(desk, twin));
+    OUGHT(on_disk(desk, "/Filmy/Życie jest piękne (1997)/Życie jest piękne (1997).mkv"));
+    OUGHT(!on_disk(desk, "/Filmy/Zycie jest piekne (1997)"));
+}
+
 // The head of the pane says "from" and "to" only before a place: a head of no item (the review
 // still finding its items) says nothing.
 TRIAL("Reviewing: the head of no item without its words") {
