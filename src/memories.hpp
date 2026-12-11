@@ -54,10 +54,14 @@ struct Taken {
 
 [[nodiscard]] std::string memory_folder(const Moment& at, MemoryLayout layout, std::string_view event);
 
+[[nodiscard]] bool companion_of(std::string_view companion, std::string_view memory);
+
+[[nodiscard]] std::string companion_named(std::string_view companion, std::string_view was, std::string_view now);
+
 [[nodiscard]] int system_offset(std::chrono::system_clock::time_point at);
 
 [[nodiscard]] std::optional<Taken> taken_of(const tal::meta::Description& told, std::string_view stem, int offset);
 
-[[nodiscard]] std::string memory_placed(std::string_view now, const Moment& at, MemoryLayout layout, bool dated_names);
+[[nodiscard]] std::string memory_placed(std::string_view now, const Moment& at, MemoryLayout layout, bool dated_names, const std::optional<std::string>& event = std::nullopt);
 
 }

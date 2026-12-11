@@ -1504,6 +1504,35 @@
     "keys_name": "Enter sets the name",
     "keys_return": "Esc back to the results"
   },
+  "memories": {
+    "photos": {
+      "one": "{} photo",
+      "other": "{} photos"
+    },
+    "recordings": {
+      "one": "{} recording",
+      "other": "{} recordings"
+    },
+    "dated": "dates: {}",
+    "by_metadata": "metadata {}",
+    "by_recording": "recording {}",
+    "by_name": "name {}",
+    "undated": "no date",
+    "others": "other files",
+    "many_folders": "several folders",
+    "event": "Event",
+    "event_field": "Name",
+    "event_days": "empty: the day alone",
+    "event_events": "empty: the day's folder",
+    "from_recording": "time of the recording",
+    "undated_why": "stays: nothing says when it was taken",
+    "stays": "stays",
+    "kept": "Staying",
+    "reading": "⠸ reading {} of {}…",
+    "summary": "going in {} · no date: {} · other files stay in {}: {}",
+    "review_summary": "tidies {} · no date: {} · in place: {}",
+    "keys_event": "Enter the name of the event"
+  },
   "review": {
     "title": "The review of the library {}",
     "deviating": "{} of {} items stand out of the rules",

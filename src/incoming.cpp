@@ -162,24 +162,6 @@ std::string renamed_with(std::string_view name, std::string_view old_stem, std::
     return std::string{new_stem} + std::string{name.substr(old_stem.size())};
 }
 
-// Notes the folders from `root` down to `folder` that are not on `files` as made, before the
-// rest, each once (`noted`).
-tal::Task<void> founded_down(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Operation::Trace>& before, std::set<std::string>& noted) {
-    std::vector<tal::Path> chain;
-
-    for (tal::Path at = folder; at.within(root) && !at.same(root); at = at.parent()) chain.push_back(at);
-
-    for (auto at = chain.rbegin(); at != chain.rend(); ++at) {
-        if (noted.contains(at->text())) continue;
-
-        const bool standing = co_await there(files, *at);
-
-        noted.insert(at->text());
-
-        if (!standing) before.push_back(Operation::Trace{Operation::Deed::made, {}, *at, {}, {}, {}});
-    }
-}
-
 // Notes `what` of the library at `root` as put aside into its trash, before the rest, once: under
 // a name of its own there (`put_aside`), "name (2)" and on when another put aside by the same steps
 // took that name (`noted`).
@@ -216,6 +198,24 @@ tal::Task<tal::Bytes> sampled(tal::Port<tal::fs::Files> files, tal::Path where, 
     co_return std::move(*made);
 }
 
+}
+
+// Notes the folders from `root` down to `folder` that are not on `files` as made, before the
+// rest, each once (`noted`).
+tal::Task<void> founded_down(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Operation::Trace>& before, std::set<std::string>& noted) {
+    std::vector<tal::Path> chain;
+
+    for (tal::Path at = folder; at.within(root) && !at.same(root); at = at.parent()) chain.push_back(at);
+
+    for (auto at = chain.rbegin(); at != chain.rend(); ++at) {
+        if (noted.contains(at->text())) continue;
+
+        const bool standing = co_await there(files, *at);
+
+        noted.insert(at->text());
+
+        if (!standing) before.push_back(Operation::Trace{Operation::Deed::made, {}, *at, {}, {}, {}});
+    }
 }
 
 // The language `said` names, as a code of two letters where twa knows it ("pol", "Polish", "pl-PL":

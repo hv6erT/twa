@@ -44,6 +44,8 @@
 #include "info.hpp"
 #include "intake.hpp"
 #include "intakeform.hpp"
+#include "memoryform.hpp"
+#include "memoryintake.hpp"
 #include "itemforms.hpp"
 #include "journal.hpp"
 #include "librarydesk.hpp"
@@ -241,6 +243,12 @@ private:
 
     std::shared_ptr<IntakeForm> intaken(const std::shared_ptr<Intake>& intake);
 
+    std::shared_ptr<MemoryForm> gathered(const std::shared_ptr<MemoryIntake>& intake);
+
+    void gathering_done(std::weak_ptr<MemoryIntake> intake);
+
+    [[nodiscard]] tal::Task<void> gathering_let_go(std::weak_ptr<MemoryIntake> intake);
+
     void intake_done(std::weak_ptr<Intake> intake);
 
     [[nodiscard]] tal::Task<void> intake_let_go(std::weak_ptr<Intake> intake);
@@ -384,6 +392,7 @@ private:
     std::unique_ptr<FileActions> actions_;
     std::unique_ptr<ReleaseLookups> lookups_;
     std::vector<std::shared_ptr<Intake>> intakes_;
+    std::vector<std::shared_ptr<MemoryIntake>> gatherings_;
     tal::Scope works_;
     std::string broken_;
     std::string first_;

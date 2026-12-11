@@ -697,7 +697,7 @@ Recognized album_named(const tal::Path& root, const tal::Path& folder, std::vect
 // does not settle (`Recognized::askable`, `Inquiry`). It goes in the background and tells
 // `Recognizing` as it goes and when it ends.
 Recognition::Recognition(tal::Port<tal::fs::Files> files, tal::Path root, Library library, tal::Port<tal::Clock> clock)
-    : files_(std::move(files)), root_(std::move(root)), library_(library), clock_(std::move(clock)), now_(this_year(clock_)) {}
+    : files_(std::move(files)), root_(std::move(root)), library_(library), clock_(std::move(clock)), now_(this_year(clock_)), places_(files_, root_) {}
 
 namespace {
 
@@ -748,9 +748,7 @@ void Recognition::start(const tal::Path& folder, const std::vector<tal::fs::Entr
 
     results_ = std::move(kept);
     stamps_ = std::move(stamped);
-    claimed_.clear();
-    occupied_.clear();
-    listed_.clear();
+    places_.forget();
 
     for (const auto& [name, one] : results_) claim(one);
 
@@ -1448,8 +1446,9 @@ tal::Task<Recognized> Recognition::remembered(tal::fs::Entry one) {
 // What the disk says of the photo or the recording at `file`: when it was taken, by its metadata
 // (of a recording, on the clock of the system's zone then), else by its name (`taken_of`), shown as
 // its title, with its year, the length of a recording and its format; where its layout and names
-// put it (by days into the folder of its day that has an event, `evented`), a number after the name
-// where another memory is there or goes there (`unclashed`), in place when that is where it lies. Unknown, with no target, when nothing says when it was taken.
+// put it (by days into the folder of its day that has an event), a number after the name where
+// another memory is there or goes there (`MemoryPlaces`), in place when that is where it lies.
+// Unknown, with no target, when nothing says when it was taken.
 tal::Task<Recognized> Recognition::memory_recognized(tal::Path file) {
     Recognized made;
     tal::meta::Description told;
@@ -1477,113 +1476,22 @@ tal::Task<Recognized> Recognition::memory_recognized(tal::Path file) {
     made.name.year = taken->at.year;
     std::string wanted = memory_placed(made.now, taken->at, library_.layout, library_.dated_names);
 
-    if (library_.layout == MemoryLayout::days) wanted = co_await evented(std::move(wanted));
+    if (library_.layout == MemoryLayout::days) wanted = co_await places_.evented(std::move(wanted));
 
-    made.target = co_await unclashed(made.now, std::move(wanted));
+    made.target = co_await places_.unclashed(made.now, std::move(wanted));
     made.standing = made.target == made.now ? Standing::placed : Standing::moving;
 
     co_return made;
 }
 
-// `wanted`, where a memory now lying at `now` (both under the root, parted by "/") is to go, made
-// free: with "-2", "-3"… after its name where a file of that name lies in that folder already or
-// another memory of this recognition goes there, case aside; itself where it lies there already. The
-// place taken is claimed (`claim`).
-tal::Task<std::string> Recognition::unclashed(std::string now, std::string wanted) {
-    const std::string own = tal::text::lowered(now);
-
-    if (tal::text::lowered(wanted) == own) {
-        claimed_.insert(own);
-
-        co_return wanted;
-    }
-
-    const std::size_t slash = wanted.rfind('/');
-    const std::string folder = slash == std::string::npos ? std::string{} : wanted.substr(0, slash);
-
-    co_await folder_listed(folder);
-
-    const std::set<std::string>& names = occupied_.at(folder);
-    const tal::Path named{wanted.substr(slash == std::string::npos ? 0 : slash + 1)};
-    const std::string stem{named.stem()};
-    const std::string ending = named.extension().empty() ? std::string{} : "." + std::string{named.extension()};
-    std::string made = wanted;
-
-    for (int number = 2;; ++number) {
-        const std::string lowered = tal::text::lowered(made);
-        const std::string name = lowered.substr(slash == std::string::npos ? 0 : slash + 1);
-
-        if (lowered == own || (!names.contains(name) && !claimed_.contains(lowered))) break;
-
-        made = (folder.empty() ? std::string{} : folder + "/") + stem + "-" + std::to_string(number) + ending;
-    }
-
-    claimed_.insert(tal::text::lowered(made));
-
-    co_return made;
-}
-
-// `wanted`, a place by days with no event after the day ("2024/2024-07-14/…"), in the folder of that
-// day with an event when its year has one ("2024/2024-07-14 Hel/…"), the first by name where it
-// has several; else as it is.
-tal::Task<std::string> Recognition::evented(std::string wanted) {
-    const std::size_t name = wanted.rfind('/');
-    const std::size_t day = name == std::string::npos ? std::string::npos : wanted.rfind('/', name - 1);
-
-    if (day == std::string::npos || name - day - 1 != 10) co_return wanted;
-
-    const std::string year = wanted.substr(0, day);
-    const std::string own = tal::text::lowered(wanted.substr(day + 1, 10)) + " ";
-    co_await folder_listed(year);
-
-    const std::set<std::string>& names = occupied_.at(year);
-    const auto found = names.lower_bound(own);
-
-    if (found == names.end() || !found->starts_with(own)) co_return wanted;
-
-    const std::vector<tal::fs::Entry>& listed = listed_.at(year);
-    const auto named = std::find_if(listed.begin(), listed.end(), [&found](const tal::fs::Entry& one) { return tal::text::lowered(one.where.name()) == *found; });
-
-    co_return year + "/" + std::string{named->where.name()} + wanted.substr(name);
-}
-
-// The folder `folder` under the root (parted by "/") listed, the first time it is asked in this
-// recognition: its entries and their names, case aside; none where it cannot be listed.
-tal::Task<void> Recognition::folder_listed(std::string folder) {
-    if (!occupied_.contains(folder)) {
-        std::set<std::string> names;
-        std::vector<tal::fs::Entry> listed;
-
-        try {
-            tal::Path place = root_;
-            std::size_t at = 0;
-
-            while (at < folder.size()) {
-                const std::size_t end = std::min(folder.find('/', at), folder.size());
-
-                place = place / folder.substr(at, end - at);
-                at = end + 1;
-            }
-
-            listed = co_await files_->list(place);
-        } catch (const tal::Trouble&) {
-        }
-
-        for (const tal::fs::Entry& one : listed) names.insert(tal::text::lowered(one.where.name()));
-
-        occupied_.try_emplace(folder, std::move(names));
-        listed_.try_emplace(folder, std::move(listed));
-    }
-}
-
 // The places the memories `one` recognized go to claimed, so no other memory of this recognition
-// goes there (`unclashed`): its target, or those of the memories in it.
+// goes there (`MemoryPlaces::unclashed`): its target, or those of the memories in it.
 void Recognition::claim(const Recognized& one) {
     if (library_.holding != Holding::memories) return;
 
-    if (!one.target.empty()) claimed_.insert(tal::text::lowered(one.target));
+    places_.claim(one.target);
 
-    for (const auto& [from, to] : one.inside) claimed_.insert(tal::text::lowered(to));
+    for (const auto& [from, to] : one.inside) places_.claim(to);
 }
 
 // What the prints of the library (`Prints`) say of the film `made` recognized of `one`, in a

@@ -1,0 +1,145 @@
+#pragma once
+
+#include <cstddef>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "tal/action.hpp"
+#include "tal/bytes.hpp"
+#include "tal/controls.hpp"
+#include "tal/event.hpp"
+#include "tal/model.hpp"
+#include "tal/task.hpp"
+#include "tal/views.hpp"
+#include "tal/window.hpp"
+
+#include "itempane.hpp"
+#include "memoryintake.hpp"
+#include "viewport.hpp"
+
+namespace twa {
+
+struct Gathered {
+    enum class Lot { day, undated, others };
+
+    Lot lot = Lot::day;
+    std::size_t day = 0;
+
+    friend bool operator==(const Gathered&, const Gathered&) = default;
+};
+
+struct EventGiven : tal::Event {
+    explicit EventGiven(std::string given) : text(std::move(given)) {}
+
+    std::string text;
+};
+
+class DayPane : public tal::Row {
+public:
+    explicit DayPane(std::shared_ptr<MemoryIntake> intake);
+
+    ~DayPane() override;
+
+    DayPane(const DayPane&) = delete;
+    DayPane& operator=(const DayPane&) = delete;
+
+    [[nodiscard]] const PaneHead& head() const { return *head_; }
+
+    [[nodiscard]] const std::vector<std::string>& files() const { return files_->lines(); }
+
+    [[nodiscard]] tal::Field& event() const { return *event_; }
+
+    [[nodiscard]] bool eventful() const { return events_->parent() != nullptr; }
+
+    void shown(std::optional<Gathered> one);
+
+    void naming();
+
+    void paged(int pages);
+
+private:
+    void day_shown(std::size_t day);
+
+    void undated_shown();
+
+    void others_shown();
+
+    void pictured(std::optional<tal::Path> where);
+
+    [[nodiscard]] tal::Task<void> picture_read(tal::Path where);
+
+    std::shared_ptr<MemoryIntake> intake_;
+    tal::Column* content_ = nullptr;
+    Viewport* view_ = nullptr;
+    PaneHead* head_ = nullptr;
+    std::shared_ptr<Section> events_;
+    tal::Field* event_ = nullptr;
+    tal::Label* event_hint_ = nullptr;
+    Section* files_ = nullptr;
+    std::optional<Gathered> shown_;
+    std::string picture_key_;
+    std::map<std::string, tal::Bytes> pictures_;
+    tal::Hooks heard_;
+    tal::Scope fetches_;
+};
+
+class MemoryForm : public tal::Form {
+public:
+    explicit MemoryForm(std::shared_ptr<MemoryIntake> intake);
+
+    [[nodiscard]] const std::shared_ptr<MemoryIntake>& intake() const { return intake_; }
+
+    [[nodiscard]] tal::Table& list() const { return *list_; }
+
+    [[nodiscard]] const std::vector<std::optional<Gathered>>& rows() const { return picks_; }
+
+    [[nodiscard]] std::optional<Gathered> picked() const;
+
+    [[nodiscard]] DayPane& pane() const { return *pane_; }
+
+    [[nodiscard]] std::string summary() const { return *summary_->text; }
+
+    [[nodiscard]] std::string busy() const { return *busy_->text; }
+
+    [[nodiscard]] std::string keys() const { return *keys_->text; }
+
+    [[nodiscard]] const tal::Action& go() const { return *go_; }
+
+    void focused();
+
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override;
+
+private:
+    class Rows;
+
+    void shown();
+
+    void stepped(std::size_t row);
+
+    void detailed();
+
+    void keyed();
+
+    std::shared_ptr<MemoryIntake> intake_;
+    std::shared_ptr<Rows> rows_;
+    std::vector<std::optional<Gathered>> picks_;
+    std::size_t last_row_ = 0;
+    bool gathered_ = false;
+    tal::Label* from_ = nullptr;
+    tal::Label* busy_ = nullptr;
+    tal::Table* list_ = nullptr;
+    DayPane* pane_ = nullptr;
+    tal::Label* summary_ = nullptr;
+    std::shared_ptr<tal::Action> go_;
+    std::shared_ptr<tal::Action> cancel_;
+    tal::Label* keys_ = nullptr;
+    tal::Hook standing_focus_;
+    tal::Hook changed_;
+    tal::Hooks heard_;
+};
+
+}

@@ -168,6 +168,9 @@ add_library(twa-core STATIC
   src/pane.cpp
   src/photos.cpp
   src/memories.cpp
+  src/memoryplaces.cpp
+  src/memoryintake.cpp
+  src/memoryform.cpp
   src/preview.cpp
   src/documents.cpp
   src/queue.cpp

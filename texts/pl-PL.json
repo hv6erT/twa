@@ -1546,6 +1546,37 @@
     "keys_name": "Enter ustawia nazwę",
     "keys_return": "Esc wraca do wyników"
   },
+  "memories": {
+    "photos": {
+      "one": "{} zdjęcie",
+      "few": "{} zdjęcia",
+      "many": "{} zdjęć"
+    },
+    "recordings": {
+      "one": "{} nagranie",
+      "few": "{} nagrania",
+      "many": "{} nagrań"
+    },
+    "dated": "daty: {}",
+    "by_metadata": "metadane {}",
+    "by_recording": "nagranie {}",
+    "by_name": "nazwa {}",
+    "undated": "bez daty",
+    "others": "inne pliki",
+    "many_folders": "kilka folderów",
+    "event": "Wydarzenie",
+    "event_field": "Nazwa",
+    "event_days": "puste: sam dzień",
+    "event_events": "puste: folder dnia",
+    "from_recording": "czas z nagrania",
+    "undated_why": "zostaje: nic nie mówi, kiedy je zrobiono",
+    "stays": "zostaje",
+    "kept": "Zostaje",
+    "reading": "⠸ czytam {} z {}…",
+    "summary": "wejdzie {} · bez daty: {} · inne pliki zostają w {}: {}",
+    "review_summary": "uporządkuje {} · bez daty: {} · na miejscu: {}",
+    "keys_event": "Enter nazwa wydarzenia"
+  },
   "review": {
     "title": "Przegląd biblioteki {}",
     "deviating": "{} z {} pozycji odstaje od zasad",

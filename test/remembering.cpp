@@ -6,17 +6,28 @@
 #include <utility>
 #include <vector>
 
+#include "tal/clipboard.hpp"
+#include "tal/desktop.hpp"
+#include "tal/document.hpp"
 #include "tal/fs.hpp"
+#include "tal/key.hpp"
 #include "tal/meta.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
+#include "tal/process.hpp"
+#include "tal/scene.hpp"
+#include "tal/window.hpp"
 #include "tal/testing.hpp"
 
 #include "desk.hpp"
+#include "folder.hpp"
 #include "library.hpp"
 #include "media.hpp"
 #include "memories.hpp"
+#include "memoryform.hpp"
+#include "memoryintake.hpp"
 #include "said.hpp"
+#include "screen.hpp"
 #include "shelving.hpp"
 
 // The memories of a library: photos and recordings of one's own, the moment each was taken from its
@@ -25,12 +36,21 @@
 
 namespace {
 
+using namespace std::chrono_literals;
 using tal::Path;
+using tal::testing::Scene;
 using twa::MemoryLayout;
 using twa::Moment;
 using twa::Recognized;
 using twa::Standing;
 using twa::trial::Desk;
+
+// What an intake asked the queue to carry (`ShelveAsked`).
+struct Carried {
+    twa::Operation::Kind kind;
+    twa::Operation::Shelving shelving;
+    std::size_t items;
+};
 
 // The moment the name `stem` says, written as metadata write it; "none" where it says none.
 std::string named(std::string_view stem) {
@@ -318,4 +338,280 @@ TRIAL("Memories: folders in place, undated, and laid out by months") {
     SAME(months.of("2024")->standing, Standing::moving);
     SAME(months.of("2024")->inside, (std::vector<std::pair<std::string, std::string>>{{"2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg", "2024/07/2024-07-14 18.32.05.jpg"},
                                                                                      {"2024/2024-07-14 Hel/2024-07-14 19.00.00.mp4", "2024/07/2024-07-14 19.00.00.mp4"}}));
+}
+
+// The companions of a memory beside it, named after its whole name or its stem, case aside: its XMP,
+// AAE and what Google Takeout writes; under the memory's new name they keep what follows it.
+TRIAL("Memories: the companions of a memory") {
+    OUGHT(twa::companion_of("IMG_1.jpg.xmp", "IMG_1.jpg"));
+    OUGHT(twa::companion_of("img_1.XMP", "IMG_1.jpg"));
+    OUGHT(twa::companion_of("IMG_1.AAE", "IMG_1.HEIC"));
+    OUGHT(twa::companion_of("IMG_1.jpg.json", "IMG_1.jpg"));
+    OUGHT(twa::companion_of("IMG_1.jpg.supplemental-metadata.json", "IMG_1.jpg"));
+    OUGHT(!twa::companion_of("IMG_1.json", "IMG_1.jpg"));
+    OUGHT(!twa::companion_of("IMG_12.xmp", "IMG_1.jpg"));
+    OUGHT(!twa::companion_of("IMG_1.txt", "IMG_1.jpg"));
+
+    SAME(twa::companion_named("IMG_1.jpg.xmp", "IMG_1.jpg", "2024-07-14 18.32.05.jpg"), std::string{"2024-07-14 18.32.05.jpg.xmp"});
+    SAME(twa::companion_named("img_1.XMP", "IMG_1.jpg", "2024-07-14 18.32.05.jpg"), std::string{"2024-07-14 18.32.05.XMP"});
+    SAME(twa::companion_named("IMG_1.jpg.supplemental-metadata.json", "IMG_1.jpg", "2024-07-14 18.32.05-2.jpg"), std::string{"2024-07-14 18.32.05-2.jpg.supplemental-metadata.json"});
+}
+
+// Memories coming into a library by days: each day's memories go into one folder, of the event a
+// folder of theirs names, else of the folder of that day the library has with an event; a name
+// taken there gets "-2", a companion goes beside its memory under its new name; what nothing dates
+// waits aside, other files stay, what is hidden is not met. The event named by hand moves a day's
+// memories to a folder of that name; a day turned out stays out. Carried in, the steps make the new
+// folder and copy every memory chosen with its companion.
+TRIAL("Memories: coming into a library by days") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+
+    for (const char* one : {"/T/DCIM", "/T/2024-07-14 Hel", "/Z/.twa", "/Z/2024/2024-07-14 Hel", "/Z/2024/2024-07-15 Plaża"}) desk.folder(one);
+
+    desk.file("/T/DCIM/IMG_20240714_183205.jpg", "");
+    desk.file("/T/DCIM/IMG_20240714_183205.jpg.xmp", "");
+    desk.file("/T/DCIM/VID_20240714_190000.mp4", "");
+    desk.file("/T/DCIM/IMG-20240715-WA0003.jpg", "");
+    desk.file("/T/2024-07-14 Hel/IMG_20240714_200000.jpg", "");
+    desk.file("/T/skan.jpg", "");
+    desk.file("/T/Thumbs.db", "");
+    desk.file("/T/.nomedia", "");
+    desk.file("/Z/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg", "");
+
+    twa::MemoryIntake intake{files, Path{"/Z"}, twa::Library{twa::Holding::memories}, twa::Operation::Kind::copy, Path{"/T"}, tal::wait(desk.loop, desk.memory->list(Path{"/T"}))};
+    std::optional<Carried> asked;
+    const tal::Hook heard = intake.on<twa::ShelveAsked>([&asked](twa::ShelveAsked& what) { asked = Carried{what.kind, what.shelving, what.items}; });
+
+    QUIETED(desk.loop);
+
+    OUGHT(!intake.gathering());
+    SAME(intake.days().size(), std::size_t{2});
+    SAME(intake.days()[0].event, std::string{"Hel"});
+    SAME(intake.days()[1].event, std::string{"Plaża"});
+
+    const auto targets = [&intake](std::size_t day) {
+        std::vector<std::string> made;
+
+        for (const std::size_t at : intake.days()[day].memories) made.push_back(intake.memories()[at].target);
+
+        return made;
+    };
+
+    SAME(targets(0), (std::vector<std::string>{"2024/2024-07-14 Hel/2024-07-14 18.32.05-2.jpg", "2024/2024-07-14 Hel/2024-07-14 19.00.00.mp4", "2024/2024-07-14 Hel/2024-07-14 20.00.00.jpg"}));
+    SAME(targets(1), (std::vector<std::string>{"2024/2024-07-15 Plaża/2024-07-15 WA0003.jpg"}));
+    SAME(intake.memories()[intake.days()[0].memories[0]].companions.size(), std::size_t{1});
+    SAME(intake.undated().size(), std::size_t{1});
+    SAME(intake.memories()[intake.undated()[0]].now, std::string{"skan.jpg"});
+    SAME(intake.staying().size(), std::size_t{1});
+    SAME(intake.staying()[0].where.name(), std::string_view{"Thumbs.db"});
+    SAME(intake.chosen(), std::size_t{4});
+
+    intake.name(0, "Hel: Jastarnia");
+    intake.toggle(1);
+    QUIETED(desk.loop);
+
+    SAME(intake.days()[0].event, std::string{"Hel - Jastarnia"});
+    SAME(targets(0).front(), std::string{"2024/2024-07-14 Hel - Jastarnia/2024-07-14 18.32.05.jpg"});
+    SAME(intake.chosen(), std::size_t{3});
+
+    intake.run();
+    QUIETED(desk.loop);
+
+    OUGHT(asked.has_value());
+    SAME(asked->items, std::size_t{3});
+    OUGHT(asked->kind == twa::Operation::Kind::copy);
+    SAME(asked->shelving.placings.size(), std::size_t{4});
+    SAME(asked->shelving.placings[1].to.text(), std::string{"/Z/2024/2024-07-14 Hel - Jastarnia/2024-07-14 18.32.05.jpg.xmp"});
+    SAME(asked->shelving.before.size(), std::size_t{1});
+    SAME(asked->shelving.before[0].to.text(), std::string{"/Z/2024/2024-07-14 Hel - Jastarnia"});
+    OUGHT(asked->shelving.emptied.empty());
+}
+
+// A library of memories reviewed whole: a day all in place stays in place; a day out of it moves,
+// its memories into the folder of the day, the folders they leave taken away when empty; moved
+// from the library's own folders, the review does not take away folders it did not leave.
+TRIAL("Memories: a library of them reviewed by days") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+
+    for (const char* one : {"/Z/.twa", "/Z/2024/2024-07-14 Hel", "/Z/Telefon/DCIM", "/Z/Puste"}) desk.folder(one);
+
+    desk.file("/Z/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg", "");
+    desk.file("/Z/Telefon/DCIM/IMG_20240716_090000.jpg", "");
+    desk.file("/Z/Telefon/notatka.txt", "");
+
+    twa::MemoryIntake intake{files, Path{"/Z"}, twa::Library{twa::Holding::memories}};
+    std::optional<Carried> asked;
+    const tal::Hook heard = intake.on<twa::ShelveAsked>([&asked](twa::ShelveAsked& what) { asked = Carried{what.kind, what.shelving, what.items}; });
+
+    QUIETED(desk.loop);
+
+    OUGHT(intake.reviewing());
+    SAME(intake.days().size(), std::size_t{2});
+    OUGHT(intake.in_place(0));
+    OUGHT(!intake.in_place(1));
+    SAME(intake.memories()[intake.days()[1].memories[0]].target, std::string{"2024/2024-07-16/2024-07-16 09.00.00.jpg"});
+    SAME(intake.chosen(), std::size_t{1});
+
+    intake.run();
+    QUIETED(desk.loop);
+
+    OUGHT(asked.has_value());
+    OUGHT(asked->kind == twa::Operation::Kind::move);
+    SAME(asked->shelving.placings.size(), std::size_t{1});
+
+    std::vector<std::string> emptied;
+
+    for (const Path& one : asked->shelving.emptied) emptied.push_back(one.text());
+
+    SAME(emptied, (std::vector<std::string>{"/Z/Telefon/DCIM", "/Z/Telefon"}));
+}
+
+namespace {
+
+// A screen over the disk of `desk` in two columns, home at /Telefon, the second at the library of
+// memories /Zdjęcia, shown on `scene`.
+struct Shown {
+    Shown(Desk& desk, Scene& scene) : document(scene.time()), desk_(desk), scene_(scene) {
+        const tal::Port<tal::fs::Files> files{desk.memory};
+
+        layers = &document.children().add<tal::Layers>();
+        screen = std::make_shared<twa::Screen>(files, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes}, tal::Port<tal::Desktop>{desk.desktop}, Path{"/Telefon"}, std::nullopt,
+                                               twa::trial::settings_of(desk));
+        (void)layers->open(screen);
+        scene.show(document);
+        screen->begun();
+        settled();
+        screen->workspace().lay("cols2");
+
+        for (twa::Pane* one : screen->workspace().panes())
+            if (one->cards().empty()) (void)screen->workspace().add(std::make_shared<twa::FolderCard>(files, Path{"/Zdjęcia"}), *one);
+
+        settled();
+    }
+
+    // Settles the loop of the desk and then the scene, twice.
+    void settled() const {
+        QUIETED(desk_.loop);
+        scene_.wait(0ms);
+        QUIETED(desk_.loop);
+        scene_.wait(0ms);
+    }
+
+    // The window of memories on top, or none.
+    [[nodiscard]] twa::MemoryForm* window() const { return dynamic_cast<twa::MemoryForm*>(layers->top()); }
+
+    tal::Document document;
+    tal::Layers* layers = nullptr;
+    std::shared_ptr<twa::Screen> screen;
+
+private:
+    Desk& desk_;
+    Scene& scene_;
+};
+
+// Whether `where` is on the disk of `desk`.
+bool on_disk(Desk& desk, const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})).has_value(); }
+
+}
+
+// Photos of a phone copied into a library of memories: the window of memories by days, the days in
+// "Coming in" with how many memories each holds, those without a date to be decided and the other
+// files not going in; the pane shows the day, its chips, where its memories lie and go, the name of
+// its event and its files. "Carry in 2" copies them with their companions into their folders and
+// Ctrl+Z takes it back. The review of the library (Alt+U) then has the days in their place; a
+// memory moved out of place is put right under the event named by hand.
+TRIAL("Memories: copied in by days in their window, taken back, then reviewed") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    desk.folder("/Telefon/DCIM");
+    desk.folder("/Zdjęcia");
+    desk.file("/Telefon/DCIM/IMG_20240714_183205.jpg", "a");
+    desk.file("/Telefon/DCIM/IMG_20240714_183205.jpg.xmp", "x");
+    desk.file("/Telefon/DCIM/VID_20240715_090000.mp4", "b");
+    desk.file("/Telefon/DCIM/skan.jpg", "c");
+    desk.file("/Telefon/DCIM/Thumbs.db", "t");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Zdjęcia"}, twa::Library{twa::Holding::memories}));
+
+    Shown shown{desk, scene};
+    tal::Handed held;
+
+    held.paths.push_back(Path{"/Telefon/DCIM"});
+    held.how = tal::Handing::copy;
+    desk.clipboard->files = held;
+    shown.screen->workspace().activate(*shown.screen->workspace().panes()[1]);
+    scene.press(tal::Key{U'v', tal::Mods{.ctrl = true}});
+    shown.settled();
+
+    twa::MemoryForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+    OUGHT(scene.where(twa::said::intake::title("Zdjęcia")).has_value());
+    OUGHT(scene.where(twa::said::intake::coming()).has_value());
+    OUGHT(scene.where(twa::said::intake::deciding()).has_value());
+    OUGHT(scene.where(twa::said::intake::out()).has_value());
+    SAME(window->rows().size(), std::size_t{7});
+    SAME(*window->list().current, std::size_t{1});
+    OUGHT(window->picked() == (twa::Gathered{twa::Gathered::Lot::day, 0}));
+    SAME(window->pane().head().title(), std::string{"2024-07-14"});
+    OUGHT(scene.where(twa::said::memories::photos(1, "1")).has_value());
+    OUGHT(scene.where(twa::said::memories::dated(twa::said::memories::by_name("1"))).has_value());
+    SAME(window->pane().head().whither(), std::string{"2024/2024-07-14/"});
+    OUGHT(window->pane().eventful());
+    OUGHT(scene.where("+ IMG_20240714_183205.jpg.xmp").has_value());
+    SAME(window->summary(), twa::said::memories::summary("2", "1", "Telefon", "1"));
+    SAME(window->go().text(), twa::said::intake::go("2"));
+
+    scene.press(*tal::Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    OUGHT(shown.window() == nullptr);
+    OUGHT(on_disk(desk, "/Zdjęcia/2024/2024-07-14/2024-07-14 18.32.05.jpg"));
+    OUGHT(on_disk(desk, "/Zdjęcia/2024/2024-07-14/2024-07-14 18.32.05.jpg.xmp"));
+    OUGHT(on_disk(desk, "/Zdjęcia/2024/2024-07-15/2024-07-15 09.00.00.mp4"));
+    OUGHT(on_disk(desk, "/Telefon/DCIM/IMG_20240714_183205.jpg"));
+    OUGHT(!on_disk(desk, "/Zdjęcia/skan.jpg"));
+
+    scene.press(tal::Key{U'z', tal::Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(!on_disk(desk, "/Zdjęcia/2024"));
+    OUGHT(on_disk(desk, "/Telefon/DCIM/IMG_20240714_183205.jpg"));
+
+    desk.folder("/Zdjęcia/2024/2024-07-14 Hel");
+    desk.folder("/Zdjęcia/Inne");
+    desk.file("/Zdjęcia/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg", "a");
+    desk.file("/Zdjęcia/Inne/IMG_20240716_090000.jpg", "d");
+    scene.press(*tal::Key::from_string("Alt+U"));
+    shown.settled();
+    window = shown.window();
+
+    OUGHT(window != nullptr);
+    OUGHT(scene.where(twa::said::review::title("Zdjęcia")).has_value());
+    OUGHT(scene.where(twa::said::review::fix()).has_value());
+    OUGHT(scene.where(twa::said::review::fine()).has_value());
+    SAME(window->pane().head().title(), std::string{"2024-07-16"});
+
+    scene.press(tal::Key{tal::Code::enter});
+    shown.settled();
+
+    OUGHT(window->pane().event().focused());
+    SAME(window->keys(), twa::said::intake::keys_name() + " · " + twa::said::intake::keys_back());
+
+    scene.type("Sopot");
+    scene.press(tal::Key{tal::Code::enter});
+    shown.settled();
+
+    SAME(window->pane().head().title(), std::string{"2024-07-16 · Sopot"});
+    SAME(window->pane().head().whither(), std::string{"2024/2024-07-16 Sopot/"});
+    OUGHT(window->list().focused());
+
+    scene.press(*tal::Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    OUGHT(on_disk(desk, "/Zdjęcia/2024/2024-07-16 Sopot/2024-07-16 09.00.00.jpg"));
+    OUGHT(!on_disk(desk, "/Zdjęcia/Inne"));
+    OUGHT(on_disk(desk, "/Zdjęcia/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg"));
 }

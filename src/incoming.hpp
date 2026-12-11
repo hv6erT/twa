@@ -115,6 +115,8 @@ struct Arrival {
     std::optional<AlbumRelease> retag{};
 };
 
+[[nodiscard]] tal::Task<void> founded_down(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Operation::Trace>& before, std::set<std::string>& noted);
+
 [[nodiscard]] tal::Task<bool> same_as_there(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path one, tal::Path there);
 
 [[nodiscard]] std::string version_label(const Clash& clash, std::string_view stem);

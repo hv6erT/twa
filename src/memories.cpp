@@ -394,6 +394,41 @@ std::string memory_folder(const Moment& at, MemoryLayout layout, std::string_vie
     return {};
 }
 
+// Whether the file named `companion` goes with the memory named `memory` beside it, case aside: its
+// XMP, its edits of iOS (AAE) or what Google Takeout writes of it (JSON), named after the whole
+// name of the memory ("IMG_1.jpg.xmp", "IMG_1.jpg.supplemental-metadata.json") or after its stem
+// ("IMG_1.xmp", "IMG_1.aae").
+bool companion_of(std::string_view companion, std::string_view memory) {
+    const std::string name = tal::text::lowered(companion);
+    const std::string whole = tal::text::lowered(memory);
+    const std::string stem = tal::text::lowered(tal::Path{std::string{memory}}.stem());
+
+    for (const std::string_view ending : {std::string_view{".xmp"}, std::string_view{".aae"}, std::string_view{".json"}, std::string_view{".supplemental-metadata.json"}}) {
+        if (name == whole + std::string{ending}) return true;
+
+        if (ending != ".supplemental-metadata.json" && ending != ".json" && name == stem + std::string{ending}) return true;
+    }
+
+    return false;
+}
+
+// The name of the companion `companion` of a memory named `was` once the memory is named `now`: the
+// part after the memory's name (or after its stem, case aside) kept: "IMG_1.jpg.xmp" →
+// "2024-07-14 18.32.05.jpg.xmp", "IMG_1.xmp" → "2024-07-14 18.32.05.xmp".
+std::string companion_named(std::string_view companion, std::string_view was, std::string_view now) {
+    const std::string name = tal::text::lowered(companion);
+    const tal::Path was_path{std::string{was}};
+    const tal::Path now_path{std::string{now}};
+    const std::string_view was_stem = was_path.stem();
+    const std::string now_stem{now_path.stem()};
+
+    if (name.starts_with(tal::text::lowered(was))) return std::string{now} + std::string{companion.substr(was.size())};
+
+    if (name.starts_with(tal::text::lowered(was_stem))) return now_stem + std::string{companion.substr(was_stem.size())};
+
+    return std::string{companion};
+}
+
 // How many minutes east of UTC the clock of the system's own zone stands at `at`: it reads the zone
 // of the system, summer time and all.
 int system_offset(std::chrono::system_clock::time_point at) {
@@ -434,9 +469,11 @@ std::optional<Taken> taken_of(const tal::meta::Description& told, std::string_vi
 
 // Where the memory lying at `now` under the root of a library (parted by "/") goes when it was taken
 // at `at`: into the folder of `layout` (in place, its own folder), named by that moment when
-// `dated_names`, else by its own name. A folder of its day keeps the event its name says after the
-// day ("2024/2024-07-14 Hel"); by events, a folder of its year keeps the memory in it.
-std::string memory_placed(std::string_view now, const Moment& at, MemoryLayout layout, bool dated_names) {
+// `dated_names`, else by its own name. The event `event`, when given, names the folder by days or
+// by events ("2024/2024-07-14 Hel", "2024/Hel"; empty, the day alone). Else a folder of its day
+// keeps the event its name says after the day; by events, a folder of its year keeps the memory in
+// it.
+std::string memory_placed(std::string_view now, const Moment& at, MemoryLayout layout, bool dated_names, const std::optional<std::string>& event) {
     const std::size_t slash = now.rfind('/');
     const std::string folder{slash == std::string_view::npos ? std::string_view{} : now.substr(0, slash)};
     const std::string_view file = slash == std::string_view::npos ? now : now.substr(slash + 1);
@@ -449,6 +486,8 @@ std::string memory_placed(std::string_view now, const Moment& at, MemoryLayout l
 
     if (layout == MemoryLayout::kept) {
         placed = folder;
+    } else if (event && (layout == MemoryLayout::days || layout == MemoryLayout::events)) {
+        placed = memory_folder(at, layout, *event);
     } else if (layout == MemoryLayout::days && own.starts_with(day_text(at)) && (own.size() == 10 || own[10] == ' ')) {
         placed = memory_folder(at, layout, own.size() > 10 ? std::string_view{own}.substr(11) : std::string_view{});
     } else if (layout == MemoryLayout::events && above == padded(at.year, 4) && !own.empty()) {

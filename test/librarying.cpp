@@ -893,8 +893,7 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
 // layout of folders and the names of memories in place of the server and NFO, and no choosing
 // alone; the examples show where the first photos go by the layout chosen, a photo nothing dates
 // staying. Films chosen show their own groups, the layout kept for when memories come back. Found,
-// the library is written as chosen, its folder card shows when each memory was taken, and Library
-// → Review does not go there.
+// the library is written as chosen, and its folder card shows when each memory was taken.
 TRIAL("Library: memories guessed, laid out and founded on the one founding card") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
@@ -966,7 +965,6 @@ TRIAL("Library: memories guessed, laid out and founded on the one founding card"
     OUGHT(shown.founding() == nullptr);
     OUGHT(shelf_in(desk, "/home/Zdjęcia").library == wanted);
     OUGHT(scene.where(twa::said::shelf::taken()).has_value());
-    OUGHT(!shown.screen->commands().find("library-tidy")->enabled());
 }
 
 // A folder of music is guessed music. The old twa's `.twa` is told, and the button that founds says
