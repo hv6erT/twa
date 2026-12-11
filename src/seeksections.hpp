@@ -191,6 +191,35 @@ private:
     std::string evidence_;
 };
 
+struct DoubledRow {
+    std::string place{};
+    std::string track{};
+    std::string there{};
+    std::string q{};
+    std::string size{};
+
+    friend bool operator==(const DoubledRow&, const DoubledRow&) = default;
+};
+
+class DoublesSection : public Section {
+public:
+    DoublesSection();
+
+    [[nodiscard]] tal::Table& tracks() const;
+
+    void bind(std::shared_ptr<Intake> intake, std::optional<std::size_t> item, std::vector<DoubledRow> rows);
+
+private:
+    class Rows;
+
+    std::shared_ptr<Rows> rows_;
+    tal::Table* tracks_ = nullptr;
+    std::shared_ptr<Intake> intake_;
+    std::optional<std::size_t> item_;
+    std::vector<DoubledRow> listed_;
+    tal::Hooks heard_;
+};
+
 class EpisodesSection : public Section {
 public:
     EpisodesSection();

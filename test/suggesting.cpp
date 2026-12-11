@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <stdexcept>
 #include <cstddef>
@@ -616,6 +617,14 @@ TRIAL("Suggestions: the tracks of an album fitted to the editions of its group")
     measured.tracks[1].numbers = 9;
     measured.tracks[1].release_id = "r-1";
     measured.tracks[1].bitrate = 320000;
+    measured.tracks[1].codec = "mp3";
+    measured.tracks[1].rate = 44100;
+    measured.tracks[1].encoder = "LAME3.100";
+    measured.tracks[1].lowpass = 19500;
+    measured.tracks[1].recording_id = "rec-2";
+    measured.tracks[2].codec = "aac";
+    measured.tracks[2].profile = "HE-AAC";
+    measured.tracks[0].lossless = true;
 
     for (twa::Track& one : measured.tracks) one.where = Path{};
 
@@ -627,6 +636,145 @@ TRIAL("Suggestions: the tracks of an album fitted to the editions of its group")
 
     OUGHT(twa::albums_measured_read("{}").empty());
     OUGHT(twa::albums_measured_read(twa::measured_written({})).empty());
+}
+
+namespace {
+
+// A track `title` by `artist` of the recording `recording`, `seconds` long, in `codec` at `kilobits`
+// (lossless for FLAC), its encoder `encoder` with the lowpass `lowpass` (Hz) when given.
+twa::Track sounding(const std::string& title, const std::string& codec, unsigned kilobits, const std::string& recording, int seconds, const std::string& artist = "Queen",
+                    std::optional<std::uint32_t> lowpass = std::nullopt, const std::string& encoder = "LAME3.100") {
+    twa::Track made;
+
+    made.where = Path{"/Muzyka/" + artist + "/" + title + "." + (codec == "flac" ? "flac" : "mp3")};
+    made.title = title;
+    made.artist = artist;
+    made.codec = codec;
+    made.lossless = codec == "flac";
+    made.bitrate = kilobits * 1000;
+    made.rate = 44100;
+    made.encoder = codec == "flac" ? std::string{} : encoder;
+    made.lowpass = lowpass;
+    made.recording_id = recording;
+    made.length = std::chrono::milliseconds{seconds * 1000};
+
+    return made;
+}
+
+}
+
+// W12d. The lowpass of an encoder's settings; the q of a bitrate and of a lowpass; of a track by
+// its codec (AAC by its profile, Opus, lossless) bounded by its lowpass; an album mixed of sources
+// or not, its weakest; compilations; recordings doubled on two albums, a remaster of another length
+// apart. Then what the sound of a library suggests: a compilation held whole elsewhere to remove,
+// an album partly doubled (weaker than the library usually is, so also to replace), a weak album to
+// replace, not one as good as the library usually is nor a lossless one. An album marked complete
+// as it can be is not marked at its best, nor the other way round.
+TRIAL("Suggestions: the quality of music, albums mixed, recordings doubled") {
+    SAME(twa::lowpass_read("-V 0 -q 0 -lowpass 19.5"), std::optional<std::uint32_t>{19500});
+    SAME(twa::lowpass_read("-b 128 -lowpass 17"), std::optional<std::uint32_t>{17000});
+    OUGHT(!twa::lowpass_read("-b 320").has_value());
+    OUGHT(std::abs(twa::bitrate_q(128.0) - 0.6097) < 0.001);
+    OUGHT(std::abs(twa::bitrate_q(320.0) - 0.9592) < 0.001);
+    SAME(twa::bitrate_q(10.0), 0.05);
+    SAME(twa::lowpass_kilobits(16000), 128.0);
+    OUGHT(std::abs(twa::lowpass_kilobits(18000) - (160.0 + 32.0 / 1.5)) < 1e-9);
+    SAME(twa::lowpass_kilobits(21000), 320.0);
+    SAME(twa::lowpass_kilobits(5500), 32.0);
+
+    twa::Track aac = sounding("A", "aac", 96, "", 200);
+    twa::Track he = aac;
+
+    he.profile = "HE-AAC";
+    SAME(twa::track_q(sounding("F", "flac", 900, "", 200)), std::optional<double>{1.0});
+    SAME(twa::track_q(sounding("L", "mp3", 320, "", 200, "Queen", 16000)), std::optional<double>{twa::bitrate_q(128.0)});
+    SAME(twa::track_q(aac), std::optional<double>{twa::bitrate_q(96.0 * 1.3)});
+    SAME(twa::track_q(he), std::optional<double>{twa::bitrate_q(96.0 * 1.8)});
+    SAME(twa::track_q(sounding("O", "opus", 96, "", 200)), std::optional<double>{twa::bitrate_q(96.0 * 1.9)});
+
+    twa::Track unknown = aac;
+
+    unknown.bitrate.reset();
+    OUGHT(!twa::track_q(unknown).has_value());
+
+    const twa::AlbumSound mixed = twa::album_sounded({sounding("Pigs", "mp3", 320, "", 200, "Pink Floyd", 20500, "LAME3.99"), sounding("Dogs", "mp3", 320, "", 200, "Pink Floyd", 16000, "LAME3.90"),
+                                                      sounding("Sheep", "flac", 900, "", 200, "Pink Floyd")});
+
+    OUGHT(mixed.mixed);
+    SAME(mixed.sources.size(), std::size_t{3});
+    SAME(mixed.weakest, std::vector<std::size_t>{1});
+    OUGHT(mixed.q && std::abs(*mixed.q - twa::bitrate_q(320.0)) < 1e-9);
+    OUGHT(std::abs(mixed.spread - (1.0 - twa::bitrate_q(320.0))) < 1e-9);
+
+    const twa::AlbumSound plain = twa::album_sounded({sounding("Hej", "mp3", 128, "", 200, "Kult"), sounding("Arahja", "mp3", 128, "", 200, "Kult")});
+
+    OUGHT(!plain.mixed && plain.weakest.empty() && plain.q && std::abs(*plain.q - twa::bitrate_q(128.0)) < 1e-9);
+    OUGHT(!twa::album_sounded({unknown}).q.has_value());
+    OUGHT(twa::compilation({sounding("A", "mp3", 192, "", 200, "Queen"), sounding("B", "mp3", 192, "", 200, "Kult")}));
+    OUGHT(!twa::compilation({sounding("A", "mp3", 192, "", 200, "Queen"), sounding("B", "mp3", 192, "", 200, "queen")}));
+
+    const std::vector<twa::Track> studio{sounding("Bohemian Rhapsody", "flac", 900, "r1", 355), sounding("Killer Queen", "flac", 900, "r2", 180), sounding("Love of My Life", "flac", 900, "r3", 219)};
+    std::vector<twa::Track> hits{sounding("Bohemian Rhapsody", "mp3", 192, "r1", 356), sounding("Killer Queen", "mp3", 192, "r2", 181)};
+
+    hits[1].artist = "Queen & Friends";
+
+    const std::vector<twa::Track> live{sounding("Bohemian Rhapsody", "mp3", 320, "r1", 362)};
+    const std::vector<twa::Track> partly{sounding("Love of My Life", "mp3", 192, "r3", 220), sounding("Mustapha", "mp3", 192, "r4", 180)};
+    const std::vector<twa::Track> weak{sounding("Hej", "mp3", 128, "", 200, "Kult"), sounding("Arahja", "mp3", 128, "", 200, "Kult")};
+    const std::vector<twa::Track> good{sounding("Pigs", "flac", 900, "", 200, "Pink Floyd"), sounding("Dogs", "flac", 900, "", 200, "Pink Floyd")};
+    const std::vector<twa::Track> fair{sounding("Teo", "mp3", 320, "", 200, "Myslovitz"), sounding("Peggy", "mp3", 320, "", 200, "Myslovitz")};
+    const std::vector<std::vector<twa::RecordingDouble>> doubled =
+        twa::recordings_doubled({studio, hits, live, partly}, {twa::album_sounded(studio), twa::album_sounded(hits), twa::album_sounded(live), twa::album_sounded(partly)});
+
+    SAME(doubled[0], std::vector<twa::RecordingDouble>{});
+    SAME(doubled[1], (std::vector<twa::RecordingDouble>{{0, 0, 0}, {1, 0, 1}}));
+    SAME(doubled[2], std::vector<twa::RecordingDouble>{});
+    SAME(doubled[3], (std::vector<twa::RecordingDouble>{{0, 0, 2}}));
+
+    const auto album = [](std::size_t item, const std::string& place, const std::vector<twa::Track>& tracks, std::optional<std::size_t> editions = std::nullopt) {
+        twa::MusicAlbum made;
+
+        made.item = item;
+        made.place = place;
+        made.print = "p" + place;
+        made.name = place;
+        made.tracks = tracks;
+        made.sizes = std::vector<std::uint64_t>(tracks.size(), 10'000'000);
+        made.editions = editions;
+
+        return made;
+    };
+    const std::vector<Suggestion> made = twa::music_suggested({album(0, "Studio", studio, 20), album(1, "Hits", hits, 3), album(2, "Partly", partly), album(3, "Weak", weak, 1),
+                                                               album(4, "Good", good, 5), album(5, "Fair", fair, 2)});
+    std::vector<std::string> keys;
+
+    for (const Suggestion& one : made) keys.push_back(one.key);
+
+    SAME(keys, (std::vector<std::string>{"remove:Hits", "doubles:Partly", "upgrade:Partly", "upgrade:Weak"}));
+
+    if (made.size() == 4) {
+        OUGHT(made[0].group == Suggested::remove && made[0].sounded && made[0].sounded->doubled.size() == 2 && made[0].item == std::optional<std::size_t>{1});
+        SAME(made[0].sounded->doubled[0].place, std::string{"Studio"});
+        SAME(made[0].priority, 0.02);
+        SAME(made[1].sounded->doubled_bytes(), std::uint64_t{10'000'000});
+        SAME(made[1].priority, 0.01);
+        OUGHT(made[3].group == Suggested::upgrade && made[3].sounded && made[3].sounded->library_q);
+        OUGHT(made[3].priority > 0.0 && made[3].sounded->value_z < 0.0);
+        OUGHT(made[2].sounded && made[2].sounded->value_z == 0.0);
+        SAME(twa::doubled_places(Path{"/Muzyka"}, *made[1].sounded), std::vector<std::string>{"Queen/Love of My Life.mp3"});
+
+        Suggestion gapped;
+
+        gapped.key = "album:Weak";
+        gapped.place = "Weak";
+        gapped.album = twa::AlbumGaps{};
+
+        const std::vector<Marked> complete{{"Weak", Mark::best, "pWeak", "album:Weak", "Weak"}};
+        const std::vector<Marked> best{{"Weak", Mark::best, "pWeak", {}, "Weak"}};
+
+        OUGHT(twa::marked_away(complete, gapped, "pWeak") && !twa::marked_away(complete, made[3], "pWeak"));
+        OUGHT(twa::marked_away(best, made[3], "pWeak") && !twa::marked_away(best, gapped, "pWeak"));
+    }
 }
 
 namespace {
@@ -929,25 +1077,30 @@ TRIAL("Reviewing: the gaps of albums suggested by their editions and by their ta
     if (window == nullptr) return;
 
     const twa::Suggestions& suggestions = *window->suggestions();
+    const auto completing = [&suggestions] {
+        std::vector<std::string> made;
 
-    SAME(suggestions.all().size(), std::size_t{2});
+        for (const Suggestion& one : suggestions.all())
+            if (one.group == Suggested::complete) made.push_back(one.key);
 
-    if (suggestions.all().size() != 2) return;
+        return made;
+    };
+    const auto row_of = [&window, &suggestions](const std::string& key) {
+        for (std::size_t at = 0; at < window->lines().size(); ++at)
+            if (window->lines()[at].kind == twa::IntakeForm::Line::Kind::suggestion && suggestions.all()[window->lines()[at].at].key == key) return at;
 
-    SAME(suggestions.all()[0].key, std::string{"album:Kult/Spokojnie (1988)"});
-    SAME(suggestions.all()[1].key, std::string{"album:Radiohead/OK Computer (1997)"});
+        return window->lines().size();
+    };
+
+    SAME(completing(), (std::vector<std::string>{"album:Kult/Spokojnie (1988)", "album:Radiohead/OK Computer (1997)"}));
     OUGHT(scene.where("Kult · Spokojnie · " + twa::said::review::album_gaps("3")).has_value());
     OUGHT(scene.where("75%").has_value());
     OUGHT(scene.where("Radiohead · OK Computer · 4/6").has_value());
     OUGHT(scene.where("67%").has_value());
 
-    const std::optional<std::size_t> first = shown.row(twa::IntakeForm::Line::Kind::suggestion);
+    if (completing().size() != 2) return;
 
-    OUGHT(first.has_value());
-
-    if (!first) return;
-
-    shown.at(*first);
+    shown.at(row_of("album:Kult/Spokojnie (1988)"));
 
     const auto has = [&window](const std::string& start, const std::string& inside) {
         return std::any_of(window->detail().begin(), window->detail().end(), [&](const std::string& line) { return line.starts_with(start) && line.find(inside) != std::string::npos; });
@@ -956,7 +1109,7 @@ TRIAL("Reviewing: the gaps of albums suggested by their editions and by their ta
     OUGHT(has(twa::said::review::tagged_missing("03"), ""));
     OUGHT(has(twa::said::review::tagged_note(), ""));
 
-    shown.at(*first + 1);
+    shown.at(row_of("album:Radiohead/OK Computer (1997)"));
 
     SAME(window->heading(), std::string{"Radiohead · OK Computer"});
     OUGHT(has("── " + twa::said::review::fit_heading(), ""));
@@ -979,7 +1132,8 @@ TRIAL("Reviewing: the gaps of albums suggested by their editions and by their ta
     scene.press(Key{static_cast<char32_t>(letters.at(0))});
     shown.settled();
 
-    SAME(suggestions.all().size(), std::size_t{1});
+    SAME(completing(), std::vector<std::string>{"album:Kult/Spokojnie (1988)"});
+    OUGHT(std::any_of(suggestions.all().begin(), suggestions.all().end(), [](const Suggestion& one) { return one.key == "upgrade:Radiohead/OK Computer (1997)"; }));
     SAME(suggestions.marks().size(), std::size_t{1});
 
     if (!suggestions.marks().empty()) SAME(suggestions.marks().front().mark, Mark::best);
@@ -1001,7 +1155,7 @@ TRIAL("Reviewing: the gaps of albums suggested by their editions and by their ta
 
     if (window == nullptr) return;
 
-    SAME(window->suggestions()->all().size(), std::size_t{1});
+    SAME(std::count_if(window->suggestions()->all().begin(), window->suggestions()->all().end(), [](const Suggestion& one) { return one.group == Suggested::complete; }), std::ptrdiff_t{1});
 
     const std::size_t asked_after = static_cast<std::size_t>(std::count_if(desk.web->asked.begin() + static_cast<std::ptrdiff_t>(asked), desk.web->asked.end(), [](const tal::net::Request& one) {
         return one.url.text().find("release-group=") != std::string::npos;
@@ -1010,3 +1164,124 @@ TRIAL("Reviewing: the gaps of albums suggested by their editions and by their ta
     SAME(asked_after, std::size_t{0});
 }
 
+namespace {
+
+// A library of music at /Muzyka of three albums of Queen in MP3 128 (their tracks shortened), their
+// recordings named by MusicBrainz: A Night at the Opera (1975) with Bohemian Rhapsody and Love of
+// My Life; Greatest Hits (1981) with Bohemian Rhapsody alone; Live Killers (1979) with Love of My
+// Life and Mustapha.
+void queen(Desk& desk) {
+    desk.folder("/Muzyka");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+
+    const auto track = [&desk](const std::string& album, int year, const std::string& number, const std::string& title, const std::string& recording, int seconds) {
+        const std::string folder = "/Muzyka/Queen/" + album + " (" + std::to_string(year) + ")";
+
+        desk.folder(folder);
+
+        const std::string sound = twa::trial::mp3({{"TPE2", "Queen"}, {"TPE1", "Queen"}, {"TALB", album}, {"TIT2", title}, {"TRCK", number}, {"TDRC", std::to_string(year)},
+                                                   {"UFID", std::string{"http://musicbrainz.org"} + std::string(1, '\0') + recording}},
+                                                  std::chrono::milliseconds{seconds * 1000});
+
+        desk.file(folder + "/0" + number + " - " + title + ".mp3", sound + std::string(static_cast<std::size_t>(seconds) * 16000, '\0'));
+    };
+
+    track("A Night at the Opera", 1975, "1", "Bohemian Rhapsody", "r1", 35);
+    track("A Night at the Opera", 1975, "2", "Love of My Life", "r3", 21);
+    track("Greatest Hits", 1981, "1", "Bohemian Rhapsody", "r1", 36);
+    track("Live Killers", 1979, "1", "Love of My Life", "r3", 22);
+    track("Live Killers", 1979, "2", "Mustapha", "r4", 18);
+}
+
+}
+
+// W12d. The review of a library of music suggests removing Greatest Hits, whose one recording A
+// Night at the Opera holds as well, and the double of Live Killers; and replacing the albums in MP3
+// 128. The pane of Live Killers lists its double: Tab goes to it, Space marks it, Esc goes back;
+// Space on Greatest Hits marks it whole. Put right, Greatest Hits and the double go into the
+// library's trash, the rest of Live Killers stays.
+TRIAL("Reviewing: music to replace and recordings doubled, removed whole and in part") {
+    Desk desk;
+    Scene scene{{.screen = {160, 46}}};
+
+    queen(desk);
+
+    Shown shown{desk, scene, Path{"/Muzyka"}};
+    twa::IntakeForm* window = shown.reviewed();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    const twa::Suggestions& suggestions = *window->suggestions();
+    std::vector<std::string> keys;
+
+    for (const Suggestion& one : suggestions.all()) keys.push_back(one.key);
+
+    SAME(keys, (std::vector<std::string>{"remove:Queen/Greatest Hits (1981)", "doubles:Queen/Live Killers (1979)", "upgrade:Queen/Live Killers (1979)",
+                                         "upgrade:Queen/A Night at the Opera (1975)"}));
+    OUGHT(scene.where("Queen · Greatest Hits · " + twa::said::review::doubles(1, "1")).has_value());
+    OUGHT(scene.where("Queen · A Night at the Opera · MP3 128").has_value());
+    OUGHT(scene.where(twa::said::review::figure_q("61")).has_value());
+
+    const auto row_of = [&window, &suggestions](const std::string& key) {
+        for (std::size_t at = 0; at < window->lines().size(); ++at)
+            if (window->lines()[at].kind == twa::IntakeForm::Line::Kind::suggestion && suggestions.all()[window->lines()[at].at].key == key) return at;
+
+        return window->lines().size();
+    };
+
+    if (keys.size() != 4) return;
+
+    shown.at(row_of("doubles:Queen/Live Killers (1979)"));
+
+    SAME(window->heading(), std::string{"Queen · Live Killers"});
+    OUGHT(scene.where(twa::said::review::partly_doubled("1", "").substr(0, 12)).has_value());
+
+    scene.press(Key{Code::tab});
+    shown.settled();
+
+    SAME(window->pane().focused(), twa::ItemPane::Part::doubles);
+    OUGHT(scene.where(twa::said::review::keys_doubled()).has_value());
+
+    scene.press(*Key::from_string("Space"));
+    shown.settled();
+
+    const twa::Intake::Item& live = window->intake()->items()[*suggestions.all()[1].item];
+
+    SAME(live.doubled, std::vector<std::string>{"Queen/Live Killers (1979)/01 - Love of My Life.mp3"});
+    OUGHT(live.chosen);
+
+    OUGHT(shown.layers->top() == window);
+    SAME(window->pane().focused(), twa::ItemPane::Part::doubles);
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+
+    if (shown.layers->top() != window) {
+        OUGHT(false);
+
+        return;
+    }
+
+    SAME(window->pane().focused(), twa::ItemPane::Part::other);
+
+    shown.at(row_of("upgrade:Queen/A Night at the Opera (1975)"));
+
+    SAME(window->heading(), std::string{"Queen · A Night at the Opera"});
+    OUGHT(std::any_of(window->detail().begin(), window->detail().end(), [](const std::string& line) { return line.starts_with(twa::said::review::upgrade_priority("").substr(0, 8)); }));
+
+    shown.at(row_of("remove:Queen/Greatest Hits (1981)"));
+    scene.press(*Key::from_string("Space"));
+    shown.settled();
+
+    OUGHT(window->intake()->items()[*suggestions.all()[0].item].removed);
+
+    scene.press(*Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    OUGHT(!tal::wait(desk.loop, desk.memory->look(Path{"/Muzyka/Queen/Greatest Hits (1981)"})).has_value());
+    OUGHT(!tal::wait(desk.loop, desk.memory->look(Path{"/Muzyka/Queen/Live Killers (1979)/01 - Love of My Life.mp3"})).has_value());
+    OUGHT(tal::wait(desk.loop, desk.memory->look(Path{"/Muzyka/Queen/Live Killers (1979)/02 - Mustapha.mp3"})).has_value());
+    OUGHT(tal::wait(desk.loop, desk.memory->look(Path{"/Muzyka/Queen/A Night at the Opera (1975)/01 - Bohemian Rhapsody.mp3"})).has_value());
+}

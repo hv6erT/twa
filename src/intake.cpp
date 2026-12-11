@@ -273,6 +273,31 @@ void Intake::remove(std::size_t item, bool on) {
     changed();
 }
 
+// The tracks `places` (under the root) of the album `item` under review marked to go into the
+// library's trash as another album's doubles (`on`), or not: it goes to be put right while any is
+// marked, and is chosen again as it was once none is.
+void Intake::doubled(std::size_t item, const std::vector<std::string>& places, bool on) {
+    if (!reviewing_ || running_ || item >= items_.size() || items_[item].kept != Kept::none) return;
+
+    Item& one = items_[item];
+
+    if (one.doubled.empty() && on) one.chosen_before = one.chosen;
+
+    for (const std::string& place : places) {
+        const auto found = std::find(one.doubled.begin(), one.doubled.end(), place);
+
+        if (on && found == one.doubled.end()) one.doubled.push_back(place);
+        else if (!on && found != one.doubled.end()) one.doubled.erase(found);
+    }
+
+    if (!one.doubled.empty()) one.chosen = true;
+    else if (one.chosen_before) one.chosen = *one.chosen_before;
+
+    if (one.doubled.empty()) one.chosen_before.reset();
+
+    changed();
+}
+
 // How many items under review go whole into the library's trash (`remove`).
 std::size_t Intake::removed() const {
     return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) { return one.removed; }));
@@ -346,7 +371,7 @@ std::size_t Intake::added() const {
 // How much junk the review puts into the library's trash: the files the sieve keeps out of the
 // items chosen (an item kept out as junk or blocked is its one file) and the folders in them that
 // go whole (`Nested::aside`, each one thing with what it holds), when junk is reported; and the
-// tracks of albums that go as their twins are settled (`twins_aside`).
+// tracks of albums that go as their twins are settled (`tracks_aside`).
 std::size_t Intake::trashed() const {
     std::size_t made = 0;
 
@@ -361,16 +386,17 @@ std::size_t Intake::trashed() const {
     }
 
     for (const Item& one : items_)
-        if (one.chosen) made += twins_aside(one).size();
+        if (one.chosen) made += tracks_aside(one).size();
 
     return made;
 }
 
-// The files of the album `one` under review (under the root) that go into the library's trash as
-// its twins are settled (`Item::twinning`): the worse of each (discard), the better (replace),
-// none (both, skip); none when its twins are not reported.
-std::vector<std::string> Intake::twins_aside(const Item& one) const {
-    std::vector<std::string> made;
+// The files of the album `one` under review (under the root) that go into the library's trash: the
+// tracks marked as another album's doubles (`doubled`), and as its twins are settled
+// (`Item::twinning`) the worse of each (discard), the better (replace), none (both, skip); not its
+// twins when they are not reported.
+std::vector<std::string> Intake::tracks_aside(const Item& one) const {
+    std::vector<std::string> made = one.doubled;
 
     if (!reviewing_ || !reports_.albums || library_.holding != Holding::music) return made;
 
@@ -427,7 +453,7 @@ void Intake::toggle(std::size_t item) {
 
 // How the item `item` that meets what is there is to be settled: it goes in unless skipped, and its
 // files are judged anew for where they go. Under review, an album with a track in two formats
-// (`Flaw::twin`) and nothing to meet settles its twins so (`twins_aside`): the worse into the
+// (`Flaw::twin`) and nothing to meet settles its twins so (`tracks_aside`): the worse into the
 // library's trash (discard, as proposed), the better there (replace), both kept or left (both,
 // skip); it goes to be put right when that leaves something to do.
 void Intake::settle(std::size_t item, Settling how) {
@@ -757,7 +783,7 @@ void Intake::run() {
 
         if (library_.retag && library_.holding == Holding::music && one.kept == Kept::none) made.retag = one.album && one.album->release ? one.album->releases[*one.album->release] : one.tagging;
 
-        for (const std::string& file : twins_aside(one)) {
+        for (const std::string& file : tracks_aside(one)) {
             tal::Path where = root_;
 
             for (std::size_t from = 0; from < file.size();) {
@@ -1299,7 +1325,7 @@ void Intake::flawed(std::size_t item) {
     }
 
     const auto flawed_by = [&one](Flaw flaw) { return std::find(one.flaws.begin(), one.flaws.end(), flaw) != one.flaws.end(); };
-    const bool doing = one.kept != Kept::none || one.known.standing == Standing::moving || !one.adds.empty() || flawed_by(Flaw::junk) || flawed_by(Flaw::nested) || !twins_aside(one).empty();
+    const bool doing = one.kept != Kept::none || one.known.standing == Standing::moving || !one.adds.empty() || flawed_by(Flaw::junk) || flawed_by(Flaw::nested) || !tracks_aside(one).empty();
 
     if (!one.touched) one.chosen = !one.flaws.empty() && doing && !one.undecided && one.known.misdescribed.empty();
 }

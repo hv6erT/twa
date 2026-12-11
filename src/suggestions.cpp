@@ -28,7 +28,12 @@ namespace twa {
 namespace {
 
 constexpr std::int64_t marks_version = 1;
-constexpr std::int64_t measured_version = 1;
+constexpr std::int64_t measured_version = 2;
+
+// The q under which an album is suggested to be replaced, whatever the library holds; and the
+// least spread of the values of albums.
+constexpr double weak_album_q = 0.80;
+constexpr double least_value_spread = 0.25;
 
 // The share of its seasons' coverage a missing season must stand among for the whole of it to be
 // suggested, and the coverage from which a season's missing episodes are.
@@ -620,6 +625,16 @@ std::string measured_written(const std::vector<MeasuredRelease>& all, const std:
 
             if (one.bitrate) track.put("bitrate", static_cast<std::int64_t>(*one.bitrate));
 
+            if (one.rate) track.put("rate", static_cast<std::int64_t>(*one.rate));
+
+            if (one.lowpass) track.put("lowpass", static_cast<std::int64_t>(*one.lowpass));
+
+            track.put("recording", one.recording_id);
+            track.put("codec", one.codec);
+            track.put("profile", one.profile);
+            track.put("encoder", one.encoder);
+            track.put("lossless", one.lossless);
+
             tracks.push(std::move(track));
         }
 
@@ -703,11 +718,135 @@ std::vector<AlbumMeasured> albums_measured_read(std::string_view text) {
 
             if (const std::optional<std::int64_t> bitrate = number(each, "bitrate")) read.bitrate = static_cast<std::uint32_t>(*bitrate);
 
+            if (const std::optional<std::int64_t> rate = number(each, "rate")) read.rate = static_cast<std::uint32_t>(*rate);
+
+            if (const std::optional<std::int64_t> lowpass = number(each, "lowpass")) read.lowpass = static_cast<std::uint32_t>(*lowpass);
+
+            read.recording_id = word(each, "recording");
+            read.codec = word(each, "codec");
+            read.profile = word(each, "profile");
+            read.encoder = word(each, "encoder");
+
+            if (const tal::json::Value* lossless = each.find("lossless"); lossless != nullptr && lossless->kind() == tal::json::Kind::boolean) read.lossless = lossless->boolean();
+
             album.tracks.push_back(std::move(read));
             album.within.push_back(word(each, "file"));
         }
 
         made.push_back(std::move(album));
+    }
+
+    return made;
+}
+
+// The places under the library at `root` of the tracks of the album `one` other albums hold.
+std::vector<std::string> doubled_places(const tal::Path& root, const AlbumSounded& one) {
+    std::vector<std::string> made;
+
+    for (const DoubledTrack& doubled : one.doubled)
+        if (doubled.track < one.local.size()) made.push_back(under(root, one.local[doubled.track].where));
+
+    return made;
+}
+
+// The bytes of the album's tracks.
+std::uint64_t AlbumSounded::bytes() const { return std::accumulate(sizes.begin(), sizes.end(), std::uint64_t{0}); }
+
+// The bytes of its tracks another album holds the same.
+std::uint64_t AlbumSounded::doubled_bytes() const {
+    std::uint64_t made = 0;
+
+    for (const DoubledTrack& one : doubled) made += one.bytes;
+
+    return made;
+}
+
+// What the sound of the albums `albums` of a library of music suggests (`album_sounded`,
+// `recordings_doubled`), the other album of a double named without the artist they share. To
+// remove: an album every track of which another album holds no worse
+// ("remove:<place>"), else one with some such tracks ("doubles:<place>"), by the gigabytes they
+// free. To replace, unless it goes whole: an album of mixed sources with a track not lossless, and
+// one whose q is under `weak_album_q` or under the library's median, by (1 − q) · σ(z(V)) · its
+// tracks; V = ln(1 + the editions of its group), z robust over the albums whose editions are
+// known, 0 without them.
+std::vector<Suggestion> music_suggested(const std::vector<MusicAlbum>& albums) {
+    std::vector<Suggestion> made;
+    std::vector<AlbumSound> sounds;
+    std::vector<std::vector<Track>> tracks;
+    std::vector<double> qualities;
+    std::vector<double> values;
+
+    for (const MusicAlbum& one : albums) {
+        sounds.push_back(album_sounded(one.tracks));
+        tracks.push_back(one.tracks);
+
+        if (sounds.back().q) qualities.push_back(*sounds.back().q);
+
+        if (one.editions) values.push_back(std::log1p(static_cast<double>(*one.editions)));
+    }
+
+    const std::optional<double> library_q = qualities.empty() ? std::nullopt : std::optional<double>{median_of(qualities)};
+    const Spread value_spread = spread_of(values, least_value_spread);
+    const std::vector<std::vector<RecordingDouble>> doubles = recordings_doubled(tracks, sounds);
+
+    for (std::size_t at = 0; at < albums.size(); ++at) {
+        const MusicAlbum& one = albums[at];
+        const AlbumSound& sound = sounds[at];
+        AlbumSounded weighed;
+
+        weighed.local = one.tracks;
+        weighed.sizes = one.sizes;
+        weighed.sound = sound;
+        weighed.editions = one.editions;
+        weighed.value_z = one.editions && !values.empty() ? robust_z(std::log1p(static_cast<double>(*one.editions)), value_spread) : 0.0;
+        weighed.library_q = library_q;
+
+        for (const RecordingDouble& twin : doubles[at]) {
+            DoubledTrack doubled;
+
+            doubled.track = twin.track;
+            doubled.place = albums[twin.album].place;
+            const std::size_t parted = one.name.find(" · ");
+            const std::string artist = parted == std::string::npos ? std::string{} : one.name.substr(0, parted + 3);
+            const std::string& other = albums[twin.album].name;
+
+            doubled.album = !artist.empty() && other.starts_with(artist) ? other.substr(artist.size()) : other;
+            doubled.other = albums[twin.album].tracks[twin.other];
+            doubled.other_q = sounds[twin.album].tracks[twin.other];
+            doubled.bytes = twin.track < one.sizes.size() ? one.sizes[twin.track] : 0;
+            weighed.doubled.push_back(std::move(doubled));
+        }
+
+        const bool whole = !one.tracks.empty() && weighed.doubled.size() == one.tracks.size();
+        Suggestion suggested;
+
+        suggested.place = one.place;
+        suggested.name = one.name;
+        suggested.print = one.print;
+        suggested.item = one.item;
+
+        if (!weighed.doubled.empty()) {
+            Suggestion removing = suggested;
+
+            removing.group = Suggested::remove;
+            removing.key = (whole ? "remove:" : "doubles:") + one.place;
+            removing.priority = static_cast<double>(whole ? weighed.bytes() : weighed.doubled_bytes()) / 1e9;
+            removing.sounded = weighed;
+            made.push_back(std::move(removing));
+        }
+
+        if (whole || !sound.q) continue;
+
+        const bool lossy = std::any_of(sound.tracks.begin(), sound.tracks.end(), [](const std::optional<double>& q) { return q && *q < 1.0; });
+        const bool weak = *sound.q < weak_album_q || (library_q && *sound.q < *library_q);
+
+        if (!lossy || !(sound.mixed || weak)) continue;
+
+        suggested.group = Suggested::upgrade;
+        suggested.key = "upgrade:" + one.place;
+        suggested.priority = (1.0 - *sound.q) / (1.0 + std::exp(-weighed.value_z)) * static_cast<double>(one.tracks.size());
+        suggested.sounded = std::move(weighed);
+        made.push_back(std::move(suggested));
     }
 
     return made;
@@ -964,13 +1103,15 @@ std::vector<Marked> marks_read(std::string_view text) {
 
 // Whether `marks` put the suggestion `one` (of an item whose print is `print`) away: skipped, by
 // its key; an item kept, of a suggestion to remove it; an item at its best, while its print stays,
-// of a suggestion to change it for a better one or to complete its album.
+// of a suggestion to change it for a better one, or of one to complete its album when the mark is
+// of that (its key "album:…").
 bool marked_away(const std::vector<Marked>& marks, const Suggestion& one, const std::string& print) {
     return std::any_of(marks.begin(), marks.end(), [&one, &print](const Marked& mark) {
         switch (mark.mark) {
             case Mark::skip: return mark.suggestion == one.key;
             case Mark::keep: return one.group == Suggested::remove && mark.place == one.place;
-            case Mark::best: return (one.group == Suggested::upgrade || one.album) && mark.place == one.place && mark.print == print;
+            case Mark::best:
+                return (mark.suggestion.starts_with("album:") ? one.album.has_value() : one.group == Suggested::upgrade) && mark.place == one.place && mark.print == print;
         }
 
         return false;
@@ -1256,17 +1397,19 @@ tal::Task<void> Suggestions::measured_recalled() {
 }
 
 // The albums among the items `placed` of a library of music weighed in turn, told as each comes: the
-// tracks of each folder of one album (`album_measured`), fitted to the editions of its release group
-// (`album_editions`, `album_fitted`) and to the numbers its tags give (`gaps_tagged`); what lacks
-// tracks is suggested (`album_suggested`) as soon as it is found. None when the library does not
-// report its albums.
+// tracks of each folder of one album (`album_measured`) with the sizes of their files; when the
+// library reports its albums, fitted to the editions of its release group (`album_editions`,
+// `album_fitted`) and to the numbers its tags give (`gaps_tagged`), what lacks tracks suggested
+// (`album_suggested`) as soon as it is found. Then what their sound suggests together
+// (`music_suggested`).
 tal::Task<void> Suggestions::albums_counted(std::vector<std::size_t> placed) {
     const int now = year_now();
+    std::vector<MusicAlbum> weighed;
 
     for (const std::size_t at : placed) {
         const Intake::Item one = intake_->items()[at];
 
-        if (intake_->reports().albums && one.foldered && one.known.albums == 0) {
+        if (one.foldered && one.known.albums == 0) {
             std::vector<tal::fs::Entry> files;
 
             try {
@@ -1304,23 +1447,48 @@ tal::Task<void> Suggestions::albums_counted(std::vector<std::size_t> placed) {
 
                 if (gaps.title.empty()) gaps.title = one.known.name.title.empty() ? one.name : one.known.name.title;
 
-                gaps.editions = co_await album_editions(std::move(chosen), tracks, files);
-                gaps.fit = album_fitted(tracks, gaps.editions);
-                gaps.tagged = gaps_tagged(tracks);
-                gaps.local = std::move(tracks);
+                MusicAlbum album;
 
-                if (std::optional<Suggestion> made = album_suggested(place, std::move(gaps))) {
-                    made->item = at;
-                    made->print = print;
-                    found_.push_back(std::move(*made));
-                    sifted();
+                album.item = at;
+                album.place = place;
+                album.print = print;
+                album.name = gaps.artist.empty() ? gaps.title : gaps.artist + " · " + gaps.title;
+                album.tracks = tracks;
+
+                for (const Track& track : tracks) {
+                    const auto file = std::find_if(files.begin(), files.end(), [&track](const tal::fs::Entry& entry) { return entry.where.same(track.where); });
+
+                    album.sizes.push_back(file != files.end() ? file->size : 0);
                 }
+
+                if (intake_->reports().albums) {
+                    gaps.editions = co_await album_editions(std::move(chosen), tracks, files);
+                    gaps.fit = album_fitted(tracks, gaps.editions);
+                    gaps.tagged = gaps_tagged(tracks);
+                    gaps.local = std::move(tracks);
+
+                    if (!gaps.editions.empty()) album.editions = gaps.editions.size();
+
+                    if (std::optional<Suggestion> made = album_suggested(place, std::move(gaps))) {
+                        made->item = at;
+                        made->print = print;
+                        found_.push_back(std::move(*made));
+                        sifted();
+                    }
+                }
+
+                weighed.push_back(std::move(album));
             }
         }
 
         ++done_;
         told();
     }
+
+    for (Suggestion& made : music_suggested(weighed)) found_.push_back(std::move(made));
+
+    sifted();
+    told();
 }
 
 // The tracks of the album in `folder` (at `place` under the library, its files printed `print`, `now`

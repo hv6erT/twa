@@ -121,6 +121,8 @@ public:
         bool toggled = false;
         bool removed = false;
         bool joined = false;
+        std::vector<std::string> doubled{};
+        std::optional<bool> chosen_before{};
         bool container = false;
         bool examined = false;
         bool touched = false;
@@ -178,7 +180,7 @@ public:
 
     [[nodiscard]] bool discarding(const Item& one) const;
 
-    [[nodiscard]] std::vector<std::string> twins_aside(const Item& one) const;
+    [[nodiscard]] std::vector<std::string> tracks_aside(const Item& one) const;
 
     [[nodiscard]] std::size_t discarded() const;
 
@@ -195,6 +197,8 @@ public:
     void toggle(std::size_t item);
 
     void remove(std::size_t item, bool on);
+
+    void doubled(std::size_t item, const std::vector<std::string>& places, bool on);
 
     [[nodiscard]] std::size_t removed() const;
 

@@ -20,6 +20,7 @@
 #include "albumgaps.hpp"
 #include "episodes.hpp"
 #include "imdb.hpp"
+#include "musicsound.hpp"
 #include "intake.hpp"
 #include "quality.hpp"
 #include "sources.hpp"
@@ -120,6 +121,45 @@ struct AlbumMeasured {
     friend bool operator==(const AlbumMeasured&, const AlbumMeasured&) = default;
 };
 
+struct DoubledTrack {
+    std::size_t track = 0;
+    std::string place{};
+    std::string album{};
+    Track other{};
+    std::optional<double> other_q{};
+    std::uint64_t bytes = 0;
+
+    friend bool operator==(const DoubledTrack&, const DoubledTrack&) = default;
+};
+
+struct AlbumSounded {
+    std::vector<Track> local{};
+    std::vector<std::uint64_t> sizes{};
+    AlbumSound sound{};
+    std::optional<std::size_t> editions{};
+    double value_z = 0.0;
+    std::optional<double> library_q{};
+    std::vector<DoubledTrack> doubled{};
+
+    [[nodiscard]] std::uint64_t bytes() const;
+
+    [[nodiscard]] std::uint64_t doubled_bytes() const;
+
+    friend bool operator==(const AlbumSounded&, const AlbumSounded&) = default;
+};
+
+struct MusicAlbum {
+    std::size_t item = 0;
+    std::string place{};
+    std::string print{};
+    std::string name{};
+    std::vector<Track> tracks{};
+    std::vector<std::uint64_t> sizes{};
+    std::optional<std::size_t> editions{};
+
+    friend bool operator==(const MusicAlbum&, const MusicAlbum&) = default;
+};
+
 struct Suggestion {
     Suggested group = Suggested::complete;
     std::string key{};
@@ -132,6 +172,7 @@ struct Suggestion {
     std::optional<SeriesGaps> series{};
     std::optional<Assessed> assessed{};
     std::optional<AlbumGaps> album{};
+    std::optional<AlbumSounded> sounded{};
 
     friend bool operator==(const Suggestion&, const Suggestion&) = default;
 };
@@ -193,6 +234,10 @@ struct SuggestionsChanged : tal::Event {};
 [[nodiscard]] std::vector<AlbumMeasured> albums_measured_read(std::string_view text);
 
 [[nodiscard]] std::optional<Suggestion> album_suggested(const std::string& place, AlbumGaps album);
+
+[[nodiscard]] std::vector<Suggestion> music_suggested(const std::vector<MusicAlbum>& albums);
+
+[[nodiscard]] std::vector<std::string> doubled_places(const tal::Path& root, const AlbumSounded& one);
 
 [[nodiscard]] std::vector<MeasuredRelease> measured_read(std::string_view text);
 

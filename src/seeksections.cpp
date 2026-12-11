@@ -878,6 +878,84 @@ EpisodesSection::EpisodesSection() : rows_(std::make_shared<Rows>()) {
     }));
 }
 
+// The tracks of an album another album holds the same, a row each: the box (■ marked to go into
+// the library's trash), the track, where the other is, its q there and the size of this one.
+class DoublesSection::Rows : public tal::Model {
+public:
+    [[nodiscard]] std::size_t rows() const override { return rows_.size(); }
+
+    [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override {
+        const DoubledRow& one = rows_[row];
+        const bool marked = std::find(marked_.begin(), marked_.end(), one.place) != marked_.end();
+        const auto plain = [](std::string text, std::string part = {}) { return tal::Entry{std::move(text), std::move(part), {}, tal::Elide::end, false}; };
+
+        switch (column) {
+            case 0: return plain(marked ? "■" : "□", marked ? "on" : "original");
+            case 1: return plain(one.track);
+            case 2: return plain(one.there, "original");
+            case 3: return plain(one.q, "original");
+            default: return plain(one.size, "original");
+        }
+    }
+
+    // Shows `rows`, those of `marked` marked.
+    void bind(std::vector<DoubledRow> rows, std::vector<std::string> marked) {
+        rows_ = std::move(rows);
+        marked_ = std::move(marked);
+        told(tal::Changes{tal::Changes::Kind::reset});
+    }
+
+private:
+    std::vector<DoubledRow> rows_;
+    std::vector<std::string> marked_;
+};
+
+// The tracks of an album some of whose tracks other albums hold (`DoubledRow`), in the class
+// "doubles": the heading, then a row a track; Space marks the one under the cursor to go into the
+// library's trash with the album put right, or takes it back (`Intake::doubled`).
+DoublesSection::DoublesSection() : rows_(std::make_shared<Rows>()) {
+    add_class("doubles");
+    heading(said::review::doubles_heading());
+    tracks_ = &children().add<ResultTable>(rows_);
+    tracks_->add_class("results");
+    tracks_->columns = std::vector<tal::Heading>{{std::string{}, tal::Share{0, 1}, tal::Edge::start},
+                                                 {said::review::doubles_track(), tal::Share{3, 14}, tal::Edge::start},
+                                                 {said::review::doubles_there(), tal::Share{3, 14}, tal::Edge::start},
+                                                 {said::review::doubles_q(), tal::Share{0, 6}, tal::Edge::end},
+                                                 {said::review::doubles_size(), tal::Share{0, 8}, tal::Edge::end}};
+    heard_.add(tracks_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        if (what.key != *tal::Key::from_string("Space") || intake_ == nullptr || !item_ || *item_ >= intake_->items().size()) return;
+
+        what.take();
+
+        const std::size_t row = *tracks_->current;
+
+        if (row >= listed_.size()) return;
+
+        const std::vector<std::string>& marked = intake_->items()[*item_].doubled;
+        const std::string& place = listed_[row].place;
+
+        intake_->doubled(*item_, {place}, std::find(marked.begin(), marked.end(), place) == marked.end());
+    }));
+}
+
+// The table of the tracks.
+tal::Table& DoublesSection::tracks() const { return *tracks_; }
+
+// Shows `rows` of the album `item` of `intake`, those it marks marked; the cursor stays where it
+// was while the album is the same.
+void DoublesSection::bind(std::shared_ptr<Intake> intake, std::optional<std::size_t> item, std::vector<DoubledRow> rows) {
+    const bool same = item == item_ && intake == intake_;
+    std::vector<std::string> marked = intake != nullptr && item && *item < intake->items().size() ? intake->items()[*item].doubled : std::vector<std::string>{};
+
+    intake_ = std::move(intake);
+    item_ = item;
+    listed_ = rows;
+    rows_->bind(std::move(rows), std::move(marked));
+
+    if (!same || *tracks_->current >= listed_.size()) tracks_->current = 0;
+}
+
 // The digit `digit` typed on the file under the cursor: its number, or, right after another digit
 // on it, the number with the digit after it.
 void EpisodesSection::typed(int digit) {

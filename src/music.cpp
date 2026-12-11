@@ -75,7 +75,10 @@ std::pair<std::optional<int>, std::optional<int>> numbers_said(std::string_view 
 
 // The track at `where` as the tags of `told` say it: the first value of each field in the order of
 // the schemes the file holds (ID3v2, Vorbis, iTunes, APE before ID3v1), its length from the file;
-// the year bounded by `now`, the date kept as the tag writes it.
+// the year bounded by `now`, the date kept as the tag writes it. Its sound as its first stream of
+// sound has it: the codec with its profile, the bitrate (the file's when the stream knows none), the
+// rate, the encoder and the lowpass of its settings, whether it is lossless (by its ending when the
+// stream does not say).
 Track track_of(const tal::Path& where, const tal::meta::Description& told, int now) {
     Track made;
 
@@ -84,6 +87,20 @@ Track track_of(const tal::Path& where, const tal::meta::Description& told, int n
     if (told.properties.duration) made.length = *told.properties.duration;
 
     if (told.properties.bitrate) made.bitrate = *told.properties.bitrate;
+
+    const auto sound = std::find_if(told.streams.begin(), told.streams.end(), [](const tal::meta::Stream& one) { return one.kind == tal::meta::Stream::Kind::audio; });
+
+    if (sound != told.streams.end()) {
+        made.codec = sound->codec;
+        made.profile = sound->profile;
+        made.rate = sound->rate;
+        made.encoder = sound->encoder;
+        made.lowpass = lowpass_read(sound->settings);
+
+        if (sound->bitrate) made.bitrate = *sound->bitrate;
+    }
+
+    made.lossless = sound != told.streams.end() && sound->lossless ? *sound->lossless : lossless_sound(where.extension());
 
     const auto first = [](std::string& into, const std::string& value) {
         if (into.empty() && !value.empty()) into = value;
@@ -189,6 +206,29 @@ bool lossless_sound(std::string_view extension) {
         if (lowered == one) return true;
 
     return false;
+}
+
+// The lowpass of an encoder's settings as MediaInfo writes them ("-V 0 -q 0 -lowpass 19.5"), in
+// hertz; none when they name none.
+std::optional<std::uint32_t> lowpass_read(std::string_view settings) {
+    constexpr std::string_view mark = "-lowpass ";
+    const std::size_t at = settings.find(mark);
+
+    if (at == std::string_view::npos) return std::nullopt;
+
+    std::string_view rest = settings.substr(at + mark.size());
+    unsigned whole = 0;
+    const auto [end, trouble] = std::from_chars(rest.data(), rest.data() + rest.size(), whole);
+
+    if (trouble != std::errc{} || whole == 0 || whole > 48) return std::nullopt;
+
+    std::uint32_t hertz = whole * 1000;
+
+    rest = rest.substr(static_cast<std::size_t>(end - rest.data()));
+
+    if (rest.size() >= 2 && rest[0] == '.' && rest[1] >= '0' && rest[1] <= '9') hertz += static_cast<std::uint32_t>(rest[1] - '0') * 100;
+
+    return hertz;
 }
 
 // How the tracks of an album keep their order (W10e), each disc on its own (a track without a

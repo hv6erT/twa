@@ -35,6 +35,12 @@ struct Track {
     std::string catalog{};
     std::string listed{};
     std::optional<std::uint32_t> bitrate{};
+    std::string codec{};
+    std::string profile{};
+    std::optional<std::uint32_t> rate{};
+    bool lossless = false;
+    std::string encoder{};
+    std::optional<std::uint32_t> lowpass{};
 
     [[nodiscard]] std::string credited() const { return album_artist.empty() ? artist : album_artist; }
 
@@ -69,6 +75,8 @@ struct TrackOrder {
 [[nodiscard]] TrackOrder track_order(const std::vector<Track>& tracks);
 
 [[nodiscard]] bool lossless_sound(std::string_view extension);
+
+[[nodiscard]] std::optional<std::uint32_t> lowpass_read(std::string_view settings);
 
 [[nodiscard]] std::string listing_decoded(std::string_view bytes, bool eight);
 

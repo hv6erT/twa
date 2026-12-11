@@ -13,6 +13,7 @@
 #include "episodes.hpp"
 #include "forms.hpp"
 #include "library.hpp"
+#include "mediasaid.hpp"
 #include "said.hpp"
 #include "seeking.hpp"
 
@@ -121,12 +122,47 @@ std::string album_said(const AlbumGaps& one) {
     return std::to_string(one.owned) + "/" + std::to_string(one.total);
 }
 
+// The sound of the album `one` in short, by its commonest source: its codec and its bitrate
+// ("MP3 128"), the codec alone without a bitrate.
+std::string sound_said(const AlbumSounded& one) {
+    std::vector<std::size_t> counted(one.sound.sources.size(), 0);
+
+    for (const std::size_t source : one.sound.source_of)
+        if (source < counted.size()) ++counted[source];
+
+    const auto commonest = static_cast<std::size_t>(std::max_element(counted.begin(), counted.end()) - counted.begin());
+
+    for (std::size_t at = 0; at < one.local.size() && at < one.sound.source_of.size(); ++at) {
+        if (one.sound.source_of[at] != commonest) continue;
+
+        const Track& track = one.local[at];
+        const std::string codec = codec_short(tal::text::lowered(track.codec));
+
+        return track.bitrate ? codec + " " + std::to_string((*track.bitrate + 500) / 1000) : codec;
+    }
+
+    return {};
+}
+
 // The line of the suggestion `one` in the list: of a season missing whole "Fargo · brak sezonu 3",
 // of episodes missing "The Wire · S03: brak 2 z 12"; to remove, why ("drugi egzemplarz", "nagranie
-// z kina", its rating when its value is below the library's mean, else its poor quality); to
-// replace, its release in short, of an episode that it stands out.
+// z kina", its rating when its value is below the library's mean, else its poor quality; an album
+// how many of its tracks other albums hold); to replace, its release in short, of an episode that it
+// stands out, of an album its sound ("MP3 128") or how many sources it is mixed of.
 std::string suggestion_named(const Suggestion& one) {
     if (one.album) return one.name + " · " + album_said(*one.album);
+
+    if (one.sounded) {
+        const AlbumSounded& sounded = *one.sounded;
+
+        if (one.group == Suggested::remove) return one.name + " · " + said::review::doubles(sounded.doubled.size(), std::to_string(sounded.doubled.size()));
+
+        if (sounded.sound.mixed) return one.name + " · " + said::review::sources(sounded.sound.sources.size(), std::to_string(sounded.sound.sources.size()));
+
+        const std::string sound = sound_said(sounded);
+
+        return sound.empty() ? one.name : one.name + " · " + sound;
+    }
 
     if (one.assessed) {
         const Assessed& assessed = *one.assessed;
@@ -157,11 +193,22 @@ std::string suggestion_named(const Suggestion& one) {
     return one.name + " · " + said::review::missing_episodes(season_code(season->season), std::to_string(season->missing.size()), std::to_string(season->expected));
 }
 
-// The figure beside the suggestion `one`: to remove, its size; to replace, its quality; of a season
+// The figure beside the suggestion `one`: to remove, its size (of an album only partly doubled, of
+// its doubles); to replace, its quality ("Q 41", of an album "q 61" or "mix"); of a season
 // missing whole, how many seasons of the series have anything owned out of how many; of episodes
 // missing, how much of the season is owned.
 std::string suggestion_figure(const Suggestion& one) {
     if (one.album) return one.album->total > 0 ? std::to_string((one.album->owned * 100 + one.album->total / 2) / one.album->total) + "%" : std::string{};
+
+    if (one.sounded) {
+        const AlbumSounded& sounded = *one.sounded;
+
+        if (one.group == Suggested::remove) return tal::text::size(one.key.starts_with("remove:") ? sounded.bytes() : sounded.doubled_bytes());
+
+        if (sounded.sound.mixed) return said::review::figure_mixed();
+
+        return sounded.sound.q ? said::review::figure_q(std::to_string(static_cast<int>(*sounded.sound.q * 100.0 + 0.5))) : std::string{};
+    }
 
     if (one.assessed) return one.group == Suggested::remove ? tal::text::size(one.assessed->bytes) : said::review::figure_quality(std::to_string(static_cast<int>(one.assessed->quality.score + 0.5)));
 
@@ -502,7 +549,9 @@ tal::Task<void> IntakeForm::folds_kept(std::vector<std::string> folded) {
 // the letter of skip marks it skipped (`Suggestions::mark`), that of showing closes the window and
 // asks for its item in the panel (`PlaceShown`); of what to complete Ctrl+C copies what it misses
 // (`MissingCopied`, `missing_listed`); of what to remove Space or Del marks its item to go into the
-// library's trash (`Intake::remove`) and the letter of keeping marks it kept; of what to replace
+// library's trash (`Intake::remove`), of an album partly doubled all its doubles or none
+// (`Intake::doubled`, Tab to them in the pane), and the letter of keeping marks it kept; of what
+// to replace
 // the letter of the best marks it at its best, as it does an album that misses tracks (complete as it
 // can be, while its files stay as they are). On the heading of the group of what to complete, Ctrl+C copies what all of them
 // miss. On a mark, Space takes it off.
@@ -550,9 +599,24 @@ bool IntakeForm::suggestion_keyed(const tal::Key& key) {
     }
 
     const bool removing = one->group == Suggested::remove && one->item && *one->item < intake_->items().size();
+    const bool partly = removing && one->sounded && one->key.starts_with("doubles:");
+
+    if (partly && key == tal::Key{tal::Code::tab}) {
+        pane_->doubles_focused();
+
+        return true;
+    }
 
     if (removing && (key == *tal::Key::from_string("Space") || key == tal::Key{tal::Code::remove})) {
-        intake_->remove(*one->item, !intake_->items()[*one->item].removed);
+        if (partly) {
+            const std::vector<std::string> places = doubled_places(intake_->root(), *one->sounded);
+            const std::vector<std::string>& marked = intake_->items()[*one->item].doubled;
+            const bool all = std::all_of(places.begin(), places.end(), [&marked](const std::string& place) { return std::find(marked.begin(), marked.end(), place) != marked.end(); });
+
+            intake_->doubled(*one->item, places, !all);
+        } else {
+            intake_->remove(*one->item, !intake_->items()[*one->item].removed);
+        }
 
         return true;
     }
@@ -564,7 +628,8 @@ bool IntakeForm::suggestion_keyed(const tal::Key& key) {
     if ((letter == suggestion_letter(0) && (one->group == Suggested::upgrade || one->album)) || (letter == suggestion_letter(1) && one->group == Suggested::remove)) {
         const Suggestion marked = *one;
 
-        if (removing) intake_->remove(*one->item, false);
+        if (removing && partly) intake_->doubled(*one->item, doubled_places(intake_->root(), *one->sounded), false);
+        else if (removing) intake_->remove(*one->item, false);
 
         suggestions_->mark(marked, one->group == Suggested::remove ? Mark::keep : Mark::best);
 
@@ -813,7 +878,9 @@ void IntakeForm::shown() {
                 if (all[at].group != group) continue;
 
                 const bool removing = group == Suggested::remove && all[at].item && *all[at].item < intake.items().size();
-                const std::string box = !removing ? " " : intake.items()[*all[at].item].removed ? "■" : "□";
+                const bool partly = removing && all[at].sounded && all[at].key.starts_with("doubles:");
+                const bool marked = removing && (partly ? !intake.items()[*all[at].item].doubled.empty() : intake.items()[*all[at].item].removed);
+                const std::string box = !removing ? " " : marked ? "■" : "□";
                 const std::string sign = group == Suggested::remove ? "✕" : group == Suggested::upgrade ? "▲" : "◌";
                 const std::string sign_part = group == Suggested::remove ? "bad" : "decide";
 
@@ -952,12 +1019,16 @@ void IntakeForm::keyed() {
         if (pane_->album() == nullptr) parts.insert(parts.begin() + 1, said::intake::keys_kind());
     } else if (part == ItemPane::Part::episodes) {
         parts = {said::intake::keys_file(), said::intake::keys_step(), said::intake::keys_season(), said::intake::keys_digits(), said::intake::keys_skip(), said::intake::keys_numbered()};
+    } else if (part == ItemPane::Part::doubles) {
+        parts = {said::review::keys_doubled()};
     } else if (part == ItemPane::Part::results) {
         parts = {pane_->album() != nullptr ? said::intake::keys_release() : said::intake::keys_result(), said::intake::keys_choose(), said::intake::keys_choose_next(), said::intake::keys_pick(), said::intake::keys_tab(), said::intake::keys_manual()};
     } else if (const Line* here = line(); intake.reviewing() && here != nullptr && here->kind != Line::Kind::item) {
         parts.push_back(said::intake::keys_items());
 
         if (here->kind == Line::Kind::group) parts.push_back(said::review::keys_fold());
+        else if (here->kind == Line::Kind::suggestion && suggestion() != nullptr && suggestion()->group == Suggested::remove && suggestion()->key.starts_with("doubles:"))
+            parts.push_back(said::review::keys_doubles(letter_said(1), letter_said(2), letter_said(3)));
         else if (here->kind == Line::Kind::suggestion && suggestion() != nullptr && suggestion()->group == Suggested::remove) parts.push_back(said::review::keys_remove(letter_said(1), letter_said(2), letter_said(3)));
         else if (here->kind == Line::Kind::suggestion && suggestion() != nullptr && suggestion()->group == Suggested::upgrade) parts.push_back(said::review::keys_upgrade(letter_said(0), letter_said(2), letter_said(3)));
         else if (here->kind == Line::Kind::suggestion && suggestion() != nullptr && suggestion()->album) parts.push_back(said::review::keys_album(letter_said(0), letter_said(2), letter_said(3)));

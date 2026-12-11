@@ -797,6 +797,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
     results_ = std::make_shared<ResultsSection>();
     result_ = std::make_shared<DetailSection>();
     episodes_ = std::make_shared<EpisodesSection>();
+    doubles_ = std::make_shared<DoublesSection>();
     album_seek_ = std::make_shared<AlbumSeekSection>();
     releases_ = std::make_shared<ReleasesSection>();
     tracks_ = std::make_shared<TracksSection>();
@@ -806,7 +807,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
     tal::Table& table = results_->results();
     tal::Table& listed = releases_->results();
 
-    for (tal::Node* one : std::initializer_list<tal::Node*>{&seek_->title(), &seek_->year(), &table, &episodes_->files(), &album_seek_->artist(), &album_seek_->album(), &listed}) {
+    for (tal::Node* one : std::initializer_list<tal::Node*>{&seek_->title(), &seek_->year(), &table, &episodes_->files(), &doubles_->tracks(), &album_seek_->artist(), &album_seek_->album(), &listed}) {
         view_->watch(*one);
         heard_.add(one->on<tal::Focused>([this](tal::Focused&) {
             PaneFocused told;
@@ -1303,6 +1304,8 @@ ItemPane::Part ItemPane::focused() const {
 
     if (at == &episodes_->files()) return Part::episodes;
 
+    if (at == &doubles_->tracks()) return Part::doubles;
+
     if (at == &manual_->field()) return Part::manual;
 
     return Part::other;
@@ -1412,7 +1415,8 @@ bool ItemPane::tabbed(bool back) {
 // The item `item` of the intake in the pane, or nothing: its head, then its search (of a work or of
 // an album), the clash, another description, the files, what it is furnished with; the answers to a
 // clash enabled only for one that has it; whether a digit picks a candidate (`picking`). Another
-// item than before is shown from the top.
+// item than before is shown from the top. The doubles of an album go, held in mind when they had
+// the focus, which they take back as they are shown again (`sounded`).
 void ItemPane::shown(std::optional<std::size_t> item) {
     const Intake& intake = *intake_;
     const bool moving = intake.kind() == Operation::Kind::move;
@@ -1430,6 +1434,14 @@ void ItemPane::shown(std::optional<std::size_t> item) {
 
     item_ = item;
     picking_ = false;
+
+    if (doubles_->parent() == content_) {
+        doubles_held_ = document() != nullptr && document()->focused() == &doubles_->tracks();
+        (void)content_->children().remove(*doubles_);
+    }
+
+    if (item) doubles_held_ = false;
+
     sections_->cleared();
     files_->cleared();
     adds_->cleared();
@@ -1496,6 +1508,8 @@ void ItemPane::shown(std::optional<std::size_t> item) {
 void ItemPane::suggested(const Suggestion& one) {
     shown(std::nullopt);
 
+    if (!one.sounded) doubles_held_ = false;
+
     if (one.assessed) {
         assessed(one);
 
@@ -1504,6 +1518,13 @@ void ItemPane::suggested(const Suggestion& one) {
 
     if (one.album) {
         gapped(one);
+
+        return;
+    }
+
+    if (one.sounded) {
+        sounded(one);
+        doubles_held_ = false;
 
         return;
     }
@@ -1685,6 +1706,162 @@ void ItemPane::gapped(const Suggestion& one) {
 
     (void)sections_->children().add<tal::Label>();
     sections_->line(said::review::album_covered(std::to_string(static_cast<int>(one.priority * 100.0 + 0.5))), "hint");
+    detail_ = sections_->lines();
+}
+
+// The focus to the tracks of an album partly doubled in the pane; false when the pane shows none.
+bool ItemPane::doubles_focused() {
+    if (doubles_->parent() != content_) return false;
+
+    focused_soon(doubles_->tracks());
+
+    return true;
+}
+
+// The suggestion `one` of the sound of an album in the pane. To replace: its name with chips (how
+// many sources it is mixed of, its q and spread), its place with its tracks, their length and its
+// editions; each track's q with its source (a letter when there are more), codec, bitrate, the
+// lowpass its encoder wrote and a bar, the weakest of a mixed album marked; the album's q against
+// the library's and its value (its editions, z); the verdict and its priority. To remove: how many
+// of its tracks other albums hold and its size; each such track with where the other is and the q
+// of both; of an album held whole the verdict and what removing it frees, else its doubles to mark
+// one by one (`DoublesSection`).
+void ItemPane::sounded(const Suggestion& one) {
+    const AlbumSounded& weighed = *one.sounded;
+    const AlbumSound& sound = weighed.sound;
+    const auto q_said = [](const std::optional<double>& q) { return q ? tal::text::number(*q, 2) : std::string{"—"}; };
+    const bool discs = std::any_of(weighed.local.begin(), weighed.local.end(), [](const Track& track) { return track.disc.value_or(1) > 1; });
+    const auto track_said = [&](std::size_t at) {
+        const Track& track = weighed.local[at];
+
+        return (track.number ? track_code(track.disc.value_or(1), *track.number, discs) : std::string{"··"}) + "  " + track.title;
+    };
+    std::vector<SheetChip> chips;
+    std::chrono::milliseconds length{0};
+
+    for (const Track& track : weighed.local) length += track.length.value_or(std::chrono::milliseconds{0});
+
+    std::string place = one.place + "/ · " + said::review::album_tracks(std::to_string(weighed.local.size()), clocked(length));
+
+    if (weighed.editions) place += " · " + said::review::editions_chip(std::to_string(*weighed.editions));
+
+    if (one.group == Suggested::remove) {
+        chips.push_back(SheetChip{said::review::doubled_chip(std::to_string(weighed.doubled.size()), std::to_string(weighed.local.size())), false, true});
+        chips.push_back(SheetChip{tal::text::size(weighed.bytes())});
+    } else {
+        if (sound.mixed) chips.push_back(SheetChip{said::review::sources(sound.sources.size(), std::to_string(sound.sources.size())), false, true});
+
+        chips.push_back(SheetChip{said::review::q_chip(q_said(sound.q), tal::text::number(sound.spread, 2))});
+    }
+
+    heading_ = one.name;
+    head_->shown(heading_, chips, place, {});
+    bar_->shown(heading_, chips);
+
+    int wide = 0;
+
+    for (std::size_t at = 0; at < weighed.local.size(); ++at) wide = std::max(wide, std::min(tal::text::width(track_said(at)), 34));
+
+    if (one.group == Suggested::remove) {
+        const bool whole = weighed.doubled.size() == weighed.local.size();
+
+        if (whole) {
+            int there = 0;
+
+            sections_->heading(said::review::doubles_heading());
+
+            for (const DoubledTrack& doubled : weighed.doubled) there = std::max(there, std::min(tal::text::width(doubled.album), 24) + 5);
+
+            sections_->line(padded({}, wide + 2) + padded(said::review::doubles_there(), there + 2) + padded(said::review::doubles_here(), 6) + said::review::doubles_q(), "hint");
+
+            for (const DoubledTrack& doubled : weighed.doubled) {
+                const std::optional<double> here = doubled.track < sound.tracks.size() ? sound.tracks[doubled.track] : std::nullopt;
+                const std::string where = doubled.album + (doubled.other.number ? " · " + track_code(doubled.other.disc.value_or(1), *doubled.other.number, false) : std::string{});
+
+                sections_->line(padded(fitted(track_said(doubled.track), wide), wide + 2) + padded(fitted(where, there), there + 2) + padded(q_said(here), 6) + q_said(doubled.other_q));
+            }
+
+            sections_->heading(said::review::verdict());
+            sections_->line(said::review::whole_doubled());
+            sections_->line(said::review::reclaim_item(tal::text::size(weighed.bytes())), "title");
+            sections_->line(said::review::doubles_rule(), "hint");
+            detail_ = sections_->lines();
+
+            return;
+        }
+
+        sections_->heading(said::review::verdict());
+        sections_->line(said::review::partly_doubled(std::to_string(weighed.doubled.size()), tal::text::size(weighed.doubled_bytes())));
+        sections_->line(said::review::doubles_rule(), "hint");
+
+        std::vector<DoubledRow> rows;
+
+        for (const DoubledTrack& doubled : weighed.doubled) {
+            const std::string where = doubled.album + (doubled.other.number ? " · " + track_code(doubled.other.disc.value_or(1), *doubled.other.number, false) : std::string{});
+
+            rows.push_back(DoubledRow{doubled.track < weighed.local.size() ? under(intake_->root(), weighed.local[doubled.track].where) : std::string{}, track_said(doubled.track), where,
+                                      q_said(doubled.other_q), tal::text::size(doubled.bytes)});
+        }
+
+        doubles_->bind(intake_, one.item, std::move(rows));
+
+        std::size_t at = 0;
+
+        for (const tal::Node& node : content_->children()) {
+            if (&node == sections_) break;
+
+            ++at;
+        }
+
+        (void)content_->children().insert(at, doubles_);
+
+        if (doubles_held_) focused_soon(doubles_->tracks());
+
+        detail_ = sections_->lines();
+
+        return;
+    }
+
+    sections_->heading(said::review::q_heading());
+
+    const bool lettered = sound.sources.size() > 1;
+    const bool filtered = std::any_of(weighed.local.begin(), weighed.local.end(), [](const Track& track) { return track.lowpass.has_value(); });
+
+    for (std::size_t at = 0; at < weighed.local.size(); ++at) {
+        const Track& track = weighed.local[at];
+        const std::optional<double> q = at < sound.tracks.size() ? sound.tracks[at] : std::nullopt;
+        const std::size_t source = at < sound.source_of.size() ? sound.source_of[at] : 0;
+        const std::string letter = lettered ? std::string(1, static_cast<char>('A' + std::min<std::size_t>(source, 25))) : std::string{};
+        const std::string bits = track.bitrate ? std::to_string((*track.bitrate + 500) / 1000) : std::string{};
+        const std::string lowpass = track.lowpass ? said::review::lowpass(tal::text::number(static_cast<double>(*track.lowpass) / 1000.0, 1)) : std::string{};
+        constexpr std::size_t bar = 8;
+        const auto full = static_cast<std::size_t>(std::clamp(q.value_or(0.0), 0.0, 1.0) * static_cast<double>(bar) + 0.5);
+        std::string drawn;
+
+        for (std::size_t cell = 0; cell < bar; ++cell) drawn += cell < full ? "█" : "░";
+
+        const bool weakest = std::find(sound.weakest.begin(), sound.weakest.end(), at) != sound.weakest.end();
+        const std::string start = padded(track_said(at), wide + 2) + padded(letter, lettered ? 3 : 0) + padded(codec_short(tal::text::lowered(track.codec)), 6) + padded(bits, 6) + padded(lowpass, filtered ? 11 : 0);
+        const std::string text = start + drawn + " " + q_said(q) + (weakest ? "  " + said::review::weakest() : std::string{});
+        tal::Label& made = sections_->line(text);
+
+        if (weakest) made.marks = {tal::Mark{text.size() - said::review::weakest().size(), text.size(), "worse", {}}};
+    }
+
+    if (lettered || filtered) sections_->line(said::review::sound_note(), "hint");
+
+    sections_->heading(said::review::album_heading());
+    sections_->line(said::review::album_q(q_said(sound.q), tal::text::number(sound.spread, 2)) + (sound.mixed ? "  " + said::review::album_mixed() : std::string{}));
+
+    if (weighed.library_q) sections_->line(said::review::library_q(q_said(weighed.library_q)), "hint");
+
+    if (weighed.editions) sections_->line(said::review::album_value(std::to_string(*weighed.editions), tal::text::number(weighed.value_z, 1)));
+    else sections_->line(said::review::album_value_none(), "hint");
+
+    sections_->heading(said::review::verdict());
+    sections_->line(sound.mixed ? said::review::mixed_verdict(std::to_string(sound.sources.size())) : said::review::weak_verdict(q_said(sound.q)));
+    sections_->line(said::review::upgrade_priority(tal::text::number(one.priority, 1)), "title");
+    sections_->line(said::review::upgrade_hint(), "hint");
     detail_ = sections_->lines();
 }
 

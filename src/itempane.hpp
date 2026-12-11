@@ -28,6 +28,7 @@ namespace twa {
 class WorkSeeking;
 class EpisodesPairing;
 class EpisodesSection;
+class DoublesSection;
 class SeekSection;
 class ResultsSection;
 class DetailSection;
@@ -161,7 +162,7 @@ class ItemPane : public tal::Row {
 public:
     using Settles = std::vector<std::pair<Settling, std::shared_ptr<tal::Action>>>;
 
-    enum class Part { other, seek, results, episodes, manual };
+    enum class Part { other, seek, results, episodes, doubles, manual };
 
     explicit ItemPane(std::shared_ptr<Intake> intake);
 
@@ -216,6 +217,8 @@ public:
 
     void suggested(const Suggestion& one);
 
+    bool doubles_focused();
+
     void paged(int pages);
 
     bool sought();
@@ -243,6 +246,8 @@ private:
     void assessed(const Suggestion& one);
 
     void gapped(const Suggestion& one);
+
+    void sounded(const Suggestion& one);
 
     void redescribed(const Intake::Item& one);
 
@@ -302,6 +307,8 @@ private:
     std::shared_ptr<ResultsSection> results_;
     std::shared_ptr<DetailSection> result_;
     std::shared_ptr<EpisodesSection> episodes_;
+    std::shared_ptr<DoublesSection> doubles_;
+    bool doubles_held_ = false;
     std::shared_ptr<AlbumSeekSection> album_seek_;
     std::shared_ptr<ReleasesSection> releases_;
     std::shared_ptr<TracksSection> tracks_;

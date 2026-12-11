@@ -636,8 +636,9 @@ std::string lump(std::string_view hex) {
 // The film of ffmpeg (`ffmpeg_film`) as bytes.
 std::string film_mkv() { return lump(ffmpeg_film); }
 
-// An MP3 of an ID3v2.4 tag holding the text `frames` (UTF-8), each size in seven bits a byte, then
-// bytes standing for the sound.
+// An MP3 of an ID3v2.4 tag holding the text `frames` (UTF-8; a UFID frame as it is, owner and
+// identifier, for it has no encoding), each size in seven bits a byte, then bytes standing for the
+// sound.
 std::string mp3(const std::vector<std::pair<std::string, std::string>>& frames) {
     const auto synchsafe = [](std::size_t size) {
         std::string made(4, '\0');
@@ -648,7 +649,8 @@ std::string mp3(const std::vector<std::pair<std::string, std::string>>& frames) 
     };
     std::string body;
 
-    for (const auto& [id, text] : frames) body += id + synchsafe(text.size() + 1) + std::string(2, '\0') + '\x03' + text;
+    for (const auto& [id, text] : frames)
+        body += id == "UFID" ? id + synchsafe(text.size()) + std::string(2, '\0') + text : id + synchsafe(text.size() + 1) + std::string(2, '\0') + '\x03' + text;
 
     return std::string{"ID3\x04\x00\x00", 6} + synchsafe(body.size()) + body + std::string(64, 'm');
 }
