@@ -281,7 +281,8 @@ TRIAL("FolderView: in and out, the cursor on the folder left, back and forward")
 // one entry more or less, Shift and a click every entry from the cursor, a click below the rows
 // none. The way up is never marked. The status row gives the count and the size of the files.
 // A new read keeps the marks and the cursor by name, also when the folder changes on disk, which
-// the view notices by itself.
+// the view notices by itself; the cursor of an entry that went goes to the entry below it, and of
+// the last entry to the one above it.
 TRIAL("FolderView: marks by keys and clicks, kept over a new read and a change on disk") {
     Desk desk;
     Scene scene{{.screen = {60, 12}}};
@@ -391,7 +392,20 @@ TRIAL("FolderView: marks by keys and clicks, kept over a new read and a change o
     QUIETED(desk.loop);
 
     SAME(marked_names(folder), (std::vector<std::string>{"a9.txt", "a10.txt", "c.txt"}));
-    SAME(under(folder), std::string{".."});
+    SAME(under(folder), std::string{"a1.txt"});
+
+    folder.point("c.txt");
+    desk.gone("/home/c.txt");
+    QUIETED(desk.loop);
+
+    SAME(under(folder), std::string{"a10.txt"});
+
+    folder.point("a9.txt");
+    desk.gone("/home/a9.txt");
+    desk.gone("/home/a10.txt");
+    QUIETED(desk.loop);
+
+    SAME(under(folder), std::string{"a1.txt"});
 }
 
 // The kind of an entry for its sign: a folder, or a link to one, by its type; a file by its ending,

@@ -4,6 +4,7 @@
 #include <chrono>
 #include <compare>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 
 #include "tal/trouble.hpp"
@@ -1305,8 +1306,9 @@ tal::Task<void> FolderCard::watched(tal::fs::Watch watch, std::uint64_t generati
 // Shows the entries of `entries` the filter admits in the order of the card: folders first, then
 // files, each by the order's key and then by name, as people sort names (case aside, numbers by
 // value); the way up first. With `keep` the cursor and the marks stay on the names they were on,
-// when they are still shown; else the cursor goes to `cursor` when it names an entry, or to the
-// first row. With a filter, a cursor that would stand on ".." or on nothing goes to the first
+// when they are still shown; a cursor whose entry went (deleted, moved away) goes to the nearest
+// entry still shown that was below it, else to the nearest that was above it; else the cursor goes
+// to `cursor` when it names an entry, or to the first row. With a filter, a cursor that would stand on ".." or on nothing goes to the first
 // entry, when one is shown. This computer shows its volumes in the system's
 // order. The views hear `Remarked` and `Moved` once the rows are in. While a name is given on the
 // spot the rows wait as they are, and these show when the naming ends (`unnamed`).
@@ -1321,11 +1323,21 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
 
     std::vector<std::string> marked_names;
     std::optional<std::string> at;
+    std::vector<std::string> below;
+    std::vector<std::string> above;
 
     if (keep) {
         for (const tal::fs::Entry& one : marked()) marked_names.emplace_back(one.where.name());
 
-        if (rows_->rows() != 0) at = rows_->named(std::min(cursor_, rows_->rows() - 1));
+        if (rows_->rows() != 0) {
+            const std::size_t now = std::min(cursor_, rows_->rows() - 1);
+
+            at = rows_->named(now);
+
+            for (std::size_t row = now + 1; row < rows_->rows(); ++row) below.push_back(rows_->named(row));
+
+            for (std::size_t row = now; row > 0; --row) above.push_back(rows_->named(row - 1));
+        }
     }
 
     if (cursor) at = cursor;
@@ -1415,6 +1427,22 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
         if (const std::optional<std::size_t> row = row_of(name)) marks_.insert(*row);
 
     std::optional<std::size_t> row = at ? row_of(*at) : std::nullopt;
+
+    if (!row && (!below.empty() || !above.empty())) {
+        std::unordered_map<std::string, std::size_t> rows;
+
+        for (std::size_t one = 0; one < rows_->rows(); ++one) rows.try_emplace(rows_->named(one), one);
+
+        for (const std::vector<std::string>* side : {&below, &above}) {
+            const auto found = std::find_if(side->begin(), side->end(), [&rows](const std::string& name) { return rows.contains(name); });
+
+            if (found != side->end()) {
+                row = rows.at(*found);
+
+                break;
+            }
+        }
+    }
 
     if (!row && computer() && rows_->rows() > 1) row = 1;
 
