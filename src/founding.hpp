@@ -64,7 +64,6 @@ private:
         report_missing,
         report_narrow,
         report_junk,
-        report_copies,
         report_albums,
         choose_off,
         choose70,

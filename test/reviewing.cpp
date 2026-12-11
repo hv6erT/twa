@@ -202,10 +202,10 @@ private:
 
 // W8e. Alt+U reviews the whole library in the window of what comes in: every item found folder by
 // folder, "Polskie" only a folder of others; the items in the rules (Diuna) last, in their place. Heat has a
-// poster too small, which a wider one of TMDB replaces; Upał is a second copy of it, compared, not
-// chosen; Solaris lies out of place and moves to its folder at the root, "Polskie" going once
+// poster too small, which a wider one of TMDB replaces; Upał, a second copy of it (which the
+// suggestions tell, W12b), lacks its background; Solaris lies out of place and moves to its folder at the root, "Polskie" going once
 // empty; Alien keeps junk and a program, Thumbs.db is junk at the root: into the library's trash;
-// Ronin lacks its background, added. The chips say what is wrong, the head where it lies. Put right,
+// Ronin and Upał lack their backgrounds, added. The chips say what is wrong, the head where it lies. Put right,
 // it is one entry of the journal, and Ctrl+Z takes it all back.
 TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
     Desk desk;
@@ -232,11 +232,8 @@ TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
     OUGHT(scene.where("▾ " + twa::said::review::fine() + " · 1").has_value() && scene.where("Diuna (2021)").has_value());
     OUGHT(shown.flawed("Heat (1995)", Flaw::narrow));
     SAME(shown.item("Heat (1995)").narrowest, 240);
-    OUGHT(shown.flawed("Upał (1995)", Flaw::copy));
     OUGHT(shown.flawed("Upał (1995)", Flaw::missing));
-    OUGHT(!shown.item("Upał (1995)").chosen);
-    SAME(intake.bound(shown.at("Upał (1995)")), Bound::clash);
-    SAME(shown.item("Upał (1995)").clash->settling, Settling::discard);
+    OUGHT(!shown.item("Upał (1995)").clash);
     OUGHT(!shown.flawed("Ronin (1998)", Flaw::narrow));
     OUGHT(shown.flawed("Obsesja (1976)", Flaw::missing));
     OUGHT(shown.item("Obsesja (1976)").adds.empty() && !shown.item("Obsesja (1976)").unfurnished.empty());
@@ -247,8 +244,8 @@ TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
     SAME(shown.item("Ronin (1998)").lacking, (std::vector<std::string>{"fanart.jpg"}));
     OUGHT(shown.flawed("Thumbs.db", Flaw::junk));
     OUGHT(scene.where("▾ " + twa::said::review::fix() + " · ").has_value());
-    SAME(window->go().text(), twa::said::review::go("5"));
-    SAME(window->summary(), twa::said::review::summary("5", "4", "2"));
+    SAME(window->go().text(), twa::said::review::go("6"));
+    SAME(window->summary(), twa::said::review::summary("6", "4", "3"));
     const auto asked = [&desk](const std::string& piece) {
         return std::count_if(desk.web->asked.begin(), desk.web->asked.end(), [&piece](const tal::net::Request& one) { return one.url.text().find(piece) != std::string::npos; });
     };
@@ -283,12 +280,6 @@ TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
 
     OUGHT(scene.where(twa::said::review::lacks_fanart()).has_value());
 
-    window->point(shown.at("Upał (1995)"));
-    scene.wait(0ms);
-
-    OUGHT(scene.where("── " + twa::said::review::copies() + " ──").has_value());
-    OUGHT(scene.where(" " + twa::said::review::copy() + " ").has_value() && scene.where(" " + twa::said::review::copy() + " ")->y == scene.where(twa::said::review::lacks_fanart())->y);
-    OUGHT(scene.where(twa::said::review::copy_of("Heat (1995)/")).has_value());
     OUGHT(!shown.flawed("Upał (1995)", Flaw::narrow));
 
     window->point(shown.at("Thumbs.db"));
@@ -308,13 +299,14 @@ TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
     OUGHT(on_disk(desk, "/Filmy/Solaris (1972)/Solaris (1972).mkv"));
     OUGHT(on_disk(desk, "/Filmy/Solaris (1972)/poster.jpg"));
     OUGHT(!on_disk(desk, "/Filmy/Polskie"));
-    OUGHT(scene.where(twa::said::review::done("5")).has_value());
+    OUGHT(scene.where(twa::said::review::done("6")).has_value());
     OUGHT(!on_disk(desk, "/Filmy/Alien (1979)/setup.exe"));
     OUGHT(!on_disk(desk, "/Filmy/Alien (1979)/Torrent downloaded from.txt"));
     OUGHT(!on_disk(desk, "/Filmy/Thumbs.db"));
     SAME(text_at(desk, "/Filmy/Ronin (1998)/fanart.jpg"), std::string{"the background of Ronin"});
     SAME(text_at(desk, "/Filmy/Heat (1995)/poster.jpg"), png_of(1000));
     OUGHT(on_disk(desk, "/Filmy/Upał (1995)/Upał (1995).mkv"));
+    SAME(text_at(desk, "/Filmy/Upał (1995)/fanart.jpg"), std::string{"the background of Heat"});
     SAME(shown.screen->journal().records().size(), records + 1);
 
     std::size_t trashed = 0;
@@ -360,7 +352,12 @@ TRIAL("Reviewing: a poster whose size lies past a large EXIF block is measured")
     OUGHT(!shown.flawed("Upał (1995)", Flaw::narrow));
 }
 
-TRIAL("Reviewing: a second copy thrown away, an item left out") {
+// W12b. A second copy of a film is suggested to remove, its pane showing the factors of its
+// quality, where the better copy lies and the chance it is kept: Space on the suggestion marks it, the
+// count of the button and the foot say so, and putting right throws it whole into the library's
+// trash with nothing else chosen; Ctrl+Z brings it back. In another review the letter of keeping
+// marks it kept and the suggestion goes.
+TRIAL("Reviewing: a second copy suggested to remove, thrown away and taken back") {
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
 
@@ -374,7 +371,10 @@ TRIAL("Reviewing: a second copy thrown away, an item left out") {
         return;
     }
 
-    for (const std::string name : {"Heat (1995)", "Solaris 1972", "Alien (1979)", "Ronin (1998)", "Thumbs.db"}) {
+    UNTIL(desk.loop, !shown.window->suggestions()->counting());
+    shown.settled();
+
+    for (const std::string name : {"Heat (1995)", "Upał (1995)", "Solaris 1972", "Alien (1979)", "Ronin (1998)", "Thumbs.db"}) {
         shown.intake->toggle(shown.at(name));
 
         OUGHT(!shown.item(name).chosen);
@@ -383,12 +383,52 @@ TRIAL("Reviewing: a second copy thrown away, an item left out") {
     SAME(shown.intake->chosen(), std::size_t{0});
     OUGHT(!shown.window->go().enabled());
 
-    shown.intake->toggle(shown.at("Upał (1995)"));
+    const auto row_of = [&shown](const std::string& key) -> std::optional<std::size_t> {
+        for (std::size_t at = 0; at < shown.window->lines().size(); ++at) {
+            const twa::IntakeForm::Line& line = shown.window->lines()[at];
+
+            if (line.kind == twa::IntakeForm::Line::Kind::suggestion && shown.window->suggestions()->all()[line.at].key == key) return at;
+        }
+
+        return std::nullopt;
+    };
+    const std::optional<std::size_t> row = row_of("remove:Upał (1995)");
+
+    OUGHT(row.has_value());
+
+    if (!row) return;
+
+    shown.window->list().focus();
+    shown.window->list().current = *row;
     shown.settled();
 
-    OUGHT(shown.item("Upał (1995)").chosen);
-    SAME(shown.item("Upał (1995)").clash->settling, Settling::discard);
-    SAME(shown.intake->trashed(), std::size_t{0});
+    const twa::Suggestion* suggestion = shown.window->suggestion();
+
+    OUGHT(suggestion != nullptr && suggestion->assessed && suggestion->assessed->copy && suggestion->assessed->copy_of == "Heat (1995)");
+    OUGHT(scene.where("□ ✕ Upał (1995) · " + twa::said::review::reason_copy()).has_value());
+
+    const std::vector<std::string>& detail = shown.window->detail();
+    const auto begins = [&detail](const std::string& start) { return std::any_of(detail.begin(), detail.end(), [&start](const std::string& line) { return line.starts_with(start); }); };
+
+    SAME(shown.window->heading(), std::string{"Upał (1995)"});
+
+    for (const std::string& factor : {twa::said::review::factor_picture(), twa::said::review::factor_bits(), twa::said::review::factor_origin(), twa::said::review::factor_sound(),
+                                      twa::said::review::factor_whole(), twa::said::review::factor_range()})
+        OUGHT(begins(factor));
+
+    const std::string better = twa::said::review::copy_better("Heat (1995)/", "");
+
+    OUGHT(begins(better.substr(0, better.find("Heat (1995)/") + std::string{"Heat (1995)/"}.size())));
+    OUGHT(begins(twa::said::review::keep_chance("").substr(0, 10)));
+
+    scene.press(*Key::from_string("Space"));
+    shown.settled();
+
+    OUGHT(shown.item("Upał (1995)").removed);
+    OUGHT(scene.where("■ ✕ Upał (1995) · " + twa::said::review::reason_copy()).has_value());
+    SAME(shown.window->go().text(), twa::said::review::go("1"));
+    OUGHT(shown.window->go().enabled());
+    OUGHT(shown.window->summary().find(twa::said::review::removing("1", tal::text::size(suggestion->assessed->bytes))) != std::string::npos);
 
     scene.press(*Key::from_string("Ctrl+Enter"));
     shown.settled();
@@ -397,6 +437,36 @@ TRIAL("Reviewing: a second copy thrown away, an item left out") {
     OUGHT(on_disk(desk, "/Filmy/Heat (1995)/Heat (1995).mkv"));
     OUGHT(on_disk(desk, "/Filmy/Polskie/Solaris 1972/Solaris 1972.mkv"));
     OUGHT(on_disk(desk, "/Filmy/Thumbs.db"));
+
+    scene.press(Key{U'z', tal::Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(on_disk(desk, "/Filmy/Upał (1995)/Upał (1995).mkv"));
+
+    if (shown.reviewed() == nullptr) {
+        OUGHT(false);
+
+        return;
+    }
+
+    UNTIL(desk.loop, !shown.window->suggestions()->counting());
+    shown.settled();
+
+    const std::optional<std::size_t> again = row_of("remove:Upał (1995)");
+
+    OUGHT(again.has_value());
+
+    if (!again) return;
+
+    shown.window->list().focus();
+    shown.window->list().current = *again;
+    shown.settled();
+    scene.press(Key{static_cast<char32_t>(twa::said::review::letters().at(1))});
+    shown.settled();
+
+    OUGHT(!row_of("remove:Upał (1995)").has_value());
+    SAME(shown.window->suggestions()->marks().size(), std::size_t{1});
+    SAME(shown.window->suggestions()->marks().front().mark, twa::Mark::keep);
 }
 
 // What the options do not report stays out of the window: with every report off nothing stands
@@ -410,7 +480,7 @@ TRIAL("Reviewing: the reports switched off, the network gone") {
     library(desk);
 
     {
-        reporting(desk, "/Filmy", twa::Holding::films, twa::Reports{false, false, false, false, false, true});
+        reporting(desk, "/Filmy", twa::Holding::films, twa::Reports{false, false, false, false, true});
 
         Shown shown{desk, scene, Path{"/Filmy"}};
 
@@ -424,7 +494,7 @@ TRIAL("Reviewing: the reports switched off, the network gone") {
     }
 
     {
-        reporting(desk, "/Filmy", twa::Holding::films, twa::Reports{true, true, true, false, true, true});
+        reporting(desk, "/Filmy", twa::Holding::films, twa::Reports{true, true, true, false, true});
 
         Shown shown{desk, scene, Path{"/Filmy"}};
 
@@ -600,37 +670,6 @@ TRIAL("Reviewing: closed while it goes") {
     OUGHT(on_disk(desk, "/Filmy/Thumbs.db"));
 }
 
-// Z on the second copy keeps it in its place and throws the first one, whole, into the library's
-// trash.
-TRIAL("Reviewing: a second copy kept in place of the first") {
-    Desk desk;
-    Scene scene{{.screen = {150, 46}}};
-
-    library(desk);
-
-    Shown shown{desk, scene};
-
-    if (shown.reviewed() == nullptr) {
-        OUGHT(false);
-
-        return;
-    }
-
-    for (const std::string name : {"Heat (1995)", "Solaris 1972", "Alien (1979)", "Ronin (1998)", "Thumbs.db"}) shown.intake->toggle(shown.at(name));
-
-    shown.window->point(shown.at("Upał (1995)"));
-    scene.press(Key{static_cast<char32_t>(twa::said::intake::letters().at(static_cast<std::size_t>(Settling::replace)))});
-    shown.settled();
-
-    OUGHT(shown.item("Upał (1995)").chosen);
-
-    scene.press(*Key::from_string("Ctrl+Enter"));
-    shown.settled();
-
-    OUGHT(!on_disk(desk, "/Filmy/Heat (1995)"));
-    OUGHT(on_disk(desk, "/Filmy/Upał (1995)/Upał (1995).mkv"));
-}
-
 // One name in two folders: the film in place at the root and another of its name in "Stare", which
 // would go where the first is; neither takes what the other is. A folder the library does not
 // recognize, with a film and a folder in it ("Nieznany"), is an item, not a folder of others; one
@@ -706,7 +745,7 @@ TRIAL("Reviewing: folders not needed, the subtitles beside the film") {
         desk.folder("/Filmy/Polskie/Solaris 1972/Subs");
         desk.file("/Filmy/Polskie/Solaris 1972/Subs/pol.srt", "napisy Solaris");
 
-        if (!junk) reporting(desk, "/Filmy", twa::Holding::films, twa::Reports{true, true, true, false, true, true});
+        if (!junk) reporting(desk, "/Filmy", twa::Holding::films, twa::Reports{true, true, true, false, true});
 
         Shown shown{desk, scene, Path{"/Filmy"}};
         twa::IntakeForm* window = shown.reviewed();
@@ -909,7 +948,7 @@ TRIAL("Reviewing: an album with a gap and a track in two formats, its twins sett
 
     desk.file(album + "/02 - Wódka.flac", "fLaC");
 
-    reporting(desk, "/Muzyka", twa::Holding::music, twa::Reports{true, true, true, true, true, false});
+    reporting(desk, "/Muzyka", twa::Holding::music, twa::Reports{true, true, true, true, false});
 
     Shown quiet{desk, scene, Path{"/Muzyka"}};
 

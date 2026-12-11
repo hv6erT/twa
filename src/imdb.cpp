@@ -18,18 +18,24 @@
 // whole titles and of words, both as 64-bit hashes of the normalized text, come into memory; the
 // titles, their texts and their episodes are read from the file as they are asked for.
 //
-// The file, little-endian: a head of 104 bytes ("TWAIMDB1", the counts of titles, keys and words,
-// the place of each section, the date of the files); the numbers of the titles in order (u32);
-// the titles (48 bytes each); the keys (hash u64, title u32); the words (hash u64, start u32, count
-// u32); the postings of the words (title u32, in order); the episodes (season, number, minutes
-// u16, a padding u16, title text u32); the other titles of each title (text u32); the texts (length
-// u16, then the bytes), the empty text first.
+// The file, little-endian: a head of 112 bytes ("TWAIMDB1", the counts of titles, keys and words,
+// the version 2, the place of each section, the date of the files); the numbers of the titles in
+// order (u32); the titles (48 bytes each, their genres a mask of `imdb_genres` in the last four);
+// the keys (hash u64, title u32); the words (hash u64, start u32, count u32); the postings of the
+// words (title u32, in order); the episodes (season, number, minutes u16, a padding u16, title
+// text u32); the other titles of each title (text u32); the genres (how many titles have 10 000
+// votes and more, then how many of them have each genre, u32 each); the texts (length u16, then
+// the bytes), the empty text first. An index of version 1 has a head of 104 bytes without the
+// place of the genres, and titles without them; it is read as it is.
 namespace twa {
 
 namespace {
 
 constexpr std::string_view magic = "TWAIMDB1";
-constexpr std::size_t head_size = 104;
+constexpr std::size_t head_size = 112;
+constexpr std::size_t first_head_size = 104;
+constexpr std::uint32_t index_version = 2;
+constexpr std::uint32_t counted_votes = 10'000;
 constexpr std::size_t title_size = 48;
 constexpr std::size_t key_size = 12;
 constexpr std::size_t word_size = 16;
@@ -158,8 +164,26 @@ struct Places {
     std::uint64_t postings = 0;
     std::uint64_t episodes = 0;
     std::uint64_t others = 0;
+    std::uint64_t genres = 0;
     std::uint64_t texts = 0;
 };
+
+// The mask of the genres IMDb lists in `field` ("Crime,Drama"), those of `imdb_genres`.
+std::uint32_t genres_masked(std::string_view field) {
+    std::uint32_t made = 0;
+
+    for (std::size_t from = 0; from <= field.size();) {
+        const std::size_t to = std::min(field.find(',', from), field.size());
+        const std::string_view one = field.substr(from, to - from);
+        const auto found = std::find(imdb_genres.begin(), imdb_genres.end(), one);
+
+        if (found != imdb_genres.end()) made |= std::uint32_t{1} << static_cast<std::uint32_t>(found - imdb_genres.begin());
+
+        from = to + 1;
+    }
+
+    return made;
+}
 
 }
 
@@ -213,6 +237,7 @@ struct ImdbBuilding::Held {
         std::uint32_t others = 0;
         std::uint32_t episodes_at = 0;
         std::uint32_t episodes = 0;
+        std::uint32_t genres = 0;
     };
 
     struct Episode {
@@ -345,6 +370,9 @@ void ImdbBuilding::described(std::string_view line) {
     made.runtime = small(fields[7]);
     made.primary = held_->kept(text_of(fields[2]));
     made.original = text_of(fields[3]) == text_of(fields[2]) ? made.primary : held_->kept(text_of(fields[3]));
+
+    if (fields.size() > 8) made.genres = genres_masked(fields[8]);
+
     held_->titles.push_back(made);
 }
 
@@ -401,6 +429,18 @@ tal::Task<void> ImdbBuilding::written(tal::fs::File into, std::string date) {
 
     held.ratings = {};
     held.numbered = {};
+
+    // How many titles much voted for have each genre.
+    std::vector<std::uint32_t> genres(imdb_genres.size() + 1, 0);
+
+    for (const Held::Title& one : held.titles) {
+        if (one.votes < counted_votes) continue;
+
+        ++genres[0];
+
+        for (std::size_t genre = 0; genre < imdb_genres.size(); ++genre)
+            if ((one.genres >> genre) & 1U) ++genres[genre + 1];
+    }
 
     // The other titles, grouped by title, each text once.
     std::sort(held.others.begin(), held.others.end(), [&held](const auto& one, const auto& other) {
@@ -491,7 +531,8 @@ tal::Task<void> ImdbBuilding::written(tal::fs::File into, std::string date) {
     places.postings = places.words + word_size * distinct;
     places.episodes = places.postings + 4 * words.size();
     places.others = places.episodes + episode_size * episodes.size();
-    places.texts = places.others + 4 * held.others.size();
+    places.genres = places.others + 4 * held.others.size();
+    places.texts = places.genres + 4 * genres.size();
 
     tal::Bytes out;
     std::uint64_t at_file = 0;
@@ -509,9 +550,9 @@ tal::Task<void> ImdbBuilding::written(tal::fs::File into, std::string date) {
     put(out, held.titles.size(), 4);
     put(out, keys.size(), 4);
     put(out, distinct, 4);
-    put(out, 1, 4);
+    put(out, index_version, 4);
 
-    for (const std::uint64_t place : {places.numbers, places.titles, places.keys, places.words, places.postings, places.episodes, places.others, places.texts}) put(out, place, 8);
+    for (const std::uint64_t place : {places.numbers, places.titles, places.keys, places.words, places.postings, places.episodes, places.others, places.genres, places.texts}) put(out, place, 8);
 
     std::string dated = date.substr(0, 16);
 
@@ -539,7 +580,7 @@ tal::Task<void> ImdbBuilding::written(tal::fs::File into, std::string date) {
         put(out, one.others, 4);
         put(out, one.episodes_at, 4);
         put(out, one.episodes, 4);
-        put(out, 0, 4);
+        put(out, one.genres, 4);
         co_await flush(false);
     }
 
@@ -579,6 +620,8 @@ tal::Task<void> ImdbBuilding::written(tal::fs::File into, std::string date) {
         put(out, one.second, 4);
         co_await flush(false);
     }
+
+    for (const std::uint32_t count : genres) put(out, count, 4);
 
     co_await flush(true);
 
@@ -666,21 +709,25 @@ tal::Task<void> imdb_built(tal::Port<tal::fs::Files> files, tal::Path folder, st
 // The date of the files the index in `folder` was made of, read from its head alone; none without
 // an index there, or for a file that is not one.
 tal::Task<std::optional<std::string>> imdb_dated(tal::Port<tal::fs::Files> files, tal::Path folder) {
-    std::optional<tal::Bytes> got;
+    std::optional<tal::Bytes> head_read;
 
     try {
-        got = co_await files->read(folder / std::string{imdb_index_name}, tal::fs::Range{0, head_size});
+        head_read = co_await files->read(folder / std::string{imdb_index_name}, tal::fs::Range{0, head_size});
     } catch (const tal::Trouble&) {
         co_return std::nullopt;
     }
 
-    if (!got) co_return std::nullopt;
+    if (!head_read) co_return std::nullopt;
 
-    const tal::Bytes& head = *got;
+    const tal::Bytes& head = *head_read;
 
-    if (head.size() < head_size || std::memcmp(head.data(), magic.data(), magic.size()) != 0) co_return std::nullopt;
+    if (head.size() < first_head_size || std::memcmp(head.data(), magic.data(), magic.size()) != 0) co_return std::nullopt;
 
-    std::string date{reinterpret_cast<const char*>(head.data()) + 88, 16};
+    const std::uint64_t version = got(head, 20, 4);
+
+    if ((version != 1 && version != index_version) || (version == index_version && head.size() < head_size)) co_return std::nullopt;
+
+    std::string date{reinterpret_cast<const char*>(head.data()) + (version == 1 ? 88 : 96), 16};
 
     date.resize(date.find('\0') == std::string::npos ? date.size() : date.find('\0'));
 
@@ -704,6 +751,7 @@ struct ImdbIndex::Held {
     tal::fs::File file;
     Places places;
     std::string date;
+    std::vector<std::uint32_t> genres;
     std::vector<std::uint32_t> numbers;
     std::vector<Key> keys;
     std::vector<Word> words;
@@ -713,26 +761,32 @@ ImdbIndex::ImdbIndex(std::unique_ptr<Held> held) : held_(std::move(held)) {}
 
 ImdbIndex::~ImdbIndex() = default;
 
-// The index in `file` opened: its head, then the numbers, the keys and the words read into memory.
-// Throws `Trouble`: not found, or malformed for a file that is not twa's index of IMDb.
+// The index in `file` opened: its head, then the numbers, the keys, the words and (of version 2)
+// the counts of the genres read into memory. Throws `Trouble`: not found, or malformed for a file
+// that is not twa's index of IMDb.
 tal::Task<std::shared_ptr<ImdbIndex>> ImdbIndex::opened(tal::Port<tal::fs::Files> files, tal::Path file) {
     auto held = std::make_unique<Held>();
 
     held->file = co_await files->open(file, tal::fs::Mode::read);
 
     const tal::Bytes head = co_await held->file.read(0, head_size);
+    const std::uint64_t version = head.size() >= first_head_size ? got(head, 20, 4) : 0;
 
-    if (head.size() != head_size || std::memcmp(head.data(), magic.data(), magic.size()) != 0 || got(head, 20, 4) != 1)
+    if (head.size() < first_head_size || std::memcmp(head.data(), magic.data(), magic.size()) != 0 || (version != 1 && version != index_version) || (version == index_version && head.size() != head_size))
         throw tal::Trouble{tal::Kind::malformed, "Not twa's index of IMDb.", file.text()};
 
     const auto titles = static_cast<std::size_t>(got(head, 8, 4));
     const auto keys = static_cast<std::size_t>(got(head, 12, 4));
     const auto words = static_cast<std::size_t>(got(head, 16, 4));
-    std::uint64_t* const places[] = {&held->places.numbers, &held->places.titles, &held->places.keys, &held->places.words, &held->places.postings, &held->places.episodes, &held->places.others, &held->places.texts};
+    std::vector<std::uint64_t*> places{&held->places.numbers, &held->places.titles, &held->places.keys, &held->places.words, &held->places.postings, &held->places.episodes, &held->places.others};
 
-    for (std::size_t at = 0; at < std::size(places); ++at) *places[at] = got(head, 24 + 8 * at, 8);
+    if (version == index_version) places.push_back(&held->places.genres);
 
-    held->date = std::string{reinterpret_cast<const char*>(head.data()) + 88, 16};
+    places.push_back(&held->places.texts);
+
+    for (std::size_t at = 0; at < places.size(); ++at) *places[at] = got(head, 24 + 8 * at, 8);
+
+    held->date = std::string{reinterpret_cast<const char*>(head.data()) + 24 + 8 * places.size(), 16};
     held->date.resize(held->date.find('\0') == std::string::npos ? held->date.size() : held->date.find('\0'));
 
     const tal::Bytes numbers = co_await whole_read(held->file, held->places.numbers, 4 * titles);
@@ -754,11 +808,21 @@ tal::Task<std::shared_ptr<ImdbIndex>> ImdbIndex::opened(tal::Port<tal::fs::Files
     for (std::size_t at = 0; at < words; ++at)
         held->words.push_back(Held::Word{got(worded, word_size * at, 8), static_cast<std::uint32_t>(got(worded, word_size * at + 8, 4)), static_cast<std::uint32_t>(got(worded, word_size * at + 12, 4))});
 
+    if (version == index_version) {
+        const tal::Bytes counted = co_await whole_read(held->file, held->places.genres, 4 * (imdb_genres.size() + 1));
+
+        for (std::size_t at = 0; at <= imdb_genres.size(); ++at) held->genres.push_back(static_cast<std::uint32_t>(got(counted, 4 * at, 4)));
+    }
+
     co_return std::make_shared<ImdbIndex>(std::move(held));
 }
 
 // The date of the files the index was made of.
 const std::string& ImdbIndex::date() const { return held_->date; }
+
+// How many titles with 10 000 votes and more the index holds, then how many of them have each of
+// `imdb_genres`; none of an index of version 1.
+const std::vector<std::uint32_t>& ImdbIndex::genres() const { return held_->genres; }
 
 // How many titles the index holds.
 std::size_t ImdbIndex::size() const { return held_->numbers.size(); }
@@ -800,6 +864,7 @@ tal::Task<ImdbTitle> ImdbIndex::title_at(std::uint32_t at) {
 
     made.votes = static_cast<std::uint32_t>(got(record, 16, 4));
     made.episodes = static_cast<std::uint32_t>(got(record, 40, 4));
+    made.genres = static_cast<std::uint32_t>(got(record, 44, 4));
     made.title = co_await text_at(primary);
     made.original = original == primary ? made.title : co_await text_at(original);
 

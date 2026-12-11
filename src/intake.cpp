@@ -152,7 +152,7 @@ void Intake::add_items(const std::vector<tal::fs::Entry>& entries) {
 
 // The review going down the library folder by folder from its root: the items of each recognized
 // (`idle`), each folder that only holds others (`container_of`) gone into in turn, the rest weighed
-// (`arrived`). Once all are found and weighed, the copies are told apart (`copies`).
+// (`arrived`).
 tal::Task<void> Intake::surveyed() {
     std::vector<tal::Path> folders{root_};
 
@@ -186,9 +186,6 @@ tal::Task<void> Intake::surveyed() {
     }
 
     surveying_ = false;
-
-    if (examining_ == 0) copies();
-
     changed();
 }
 
@@ -265,6 +262,20 @@ bool Intake::waiting(std::size_t item) const {
     const Item& one = items_[item];
 
     return one.found.standing == Standing::waiting || (recognition_ != nullptr && recognition_->asking() && one.found.askable()) || (one.album && !one.album->done);
+}
+
+// The item `item` under review going whole into the library's trash as it is put right (`on`), or
+// not; it goes in place of what it would be put right by.
+void Intake::remove(std::size_t item, bool on) {
+    if (!reviewing_ || item >= items_.size() || items_[item].removed == on) return;
+
+    items_[item].removed = on;
+    changed();
+}
+
+// How many items under review go whole into the library's trash (`remove`).
+std::size_t Intake::removed() const {
+    return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) { return one.removed; }));
 }
 
 // How many items go in (an item kept out is never chosen).
@@ -716,7 +727,7 @@ std::optional<std::size_t> Intake::next_open(std::size_t after) const {
 // album's tags written from its release (chosen, or found to furnish it); nothing while weighing,
 // with nothing chosen, or a second time.
 void Intake::run() {
-    if (running_ || recognizing() || chosen() == 0) return;
+    if (running_ || recognizing() || chosen() + removed() == 0) return;
 
     std::vector<Arrival> arrivals;
 
@@ -730,6 +741,16 @@ void Intake::run() {
     }
 
     for (const Item& one : items_) {
+        if (one.removed) {
+            Arrival made{one.entry, one.known};
+
+            made.reviewed = true;
+            made.removed = true;
+            arrivals.push_back(std::move(made));
+
+            continue;
+        }
+
         if (!one.chosen) continue;
 
         Arrival made{one.entry, one.known, one.clash, one.adds, reviewing_, one.kept == Kept::junk || one.kept == Kept::blocked};
@@ -755,7 +776,7 @@ void Intake::run() {
     }
 
     running_ = true;
-    works_.run(shelved(std::move(arrivals), chosen()));
+    works_.run(shelved(std::move(arrivals), chosen() + removed()));
 }
 
 // The items as the recognition has them now: one recognized for the first time, or anew while
@@ -1204,7 +1225,6 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
 
     if (weighed) recalled(item);
 
-    if (reviewing_ && !surveying_ && examining_ == 0 && !copied_) copies();
 
     changed();
 }
@@ -1213,11 +1233,10 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
 // as junk or blocked; out of its place; a description of another film (`misdescribed`, never
 // chosen at first: the person decides); junk among its files; folders in it that are not needed
 // (`nested`: one holding nothing kept, subtitles in a folder of their own); a picture or
-// description missing, or a picture too small (its adds); another copy of a film there; of an
-// album, when reported, its tracks out of order (`uneven`: a gap, a number held twice) and a track
-// in two formats (`twin`). It goes to be put right when it is out of them and something is to be
-// done (a gap alone is only said), unless it is a copy or still to be decided, or was chosen by
-// hand.
+// description missing, or a picture too small (its adds); of an album, when reported, its tracks
+// out of order (`uneven`: a gap, a number held twice) and a track in two formats (`twin`). It goes
+// to be put right when it is out of them and something is to be done (a gap alone is only said),
+// unless it is still to be decided, or was chosen by hand.
 void Intake::flawed(std::size_t item) {
     Item& one = items_[item];
 
@@ -1238,8 +1257,6 @@ void Intake::flawed(std::size_t item) {
 
         if (one.narrowest > 0) one.flaws.push_back(Flaw::narrow);
 
-        if (one.copy) one.flaws.push_back(Flaw::copy);
-
         if (reviewing_ && reports_.albums && library_.holding == Holding::music && one.known.order.uneven()) one.flaws.push_back(Flaw::uneven);
 
         if (reviewing_ && reports_.albums && library_.holding == Holding::music && !one.known.order.twins.empty()) one.flaws.push_back(Flaw::twin);
@@ -1248,57 +1265,7 @@ void Intake::flawed(std::size_t item) {
     const auto flawed_by = [&one](Flaw flaw) { return std::find(one.flaws.begin(), one.flaws.end(), flaw) != one.flaws.end(); };
     const bool doing = one.kept != Kept::none || one.known.standing == Standing::moving || !one.adds.empty() || flawed_by(Flaw::junk) || flawed_by(Flaw::nested) || !twins_aside(one).empty();
 
-    if (!one.touched) one.chosen = !one.flaws.empty() && doing && !one.copy && !one.undecided && one.known.misdescribed.empty();
-}
-
-// The copies under review of one film, each in its place: two that the same number of a source
-// names (the numbers of their descriptions, or the source that named them). The second meets the
-// first as what comes in meets what is there (`Clash`, the comparison of the two), the better one
-// to stay and the worse to go into the trash as the comparison proposes, not chosen: that is for
-// the person to decide. Once, and only when reported, in a library of films.
-void Intake::copies() {
-    copied_ = true;
-
-    if (!reports_.copies || library_.holding != Holding::films) return;
-
-    std::map<std::string, std::size_t> first;
-
-    for (std::size_t at = 0; at < items_.size(); ++at) {
-        Item& one = items_[at];
-
-        if (one.kept != Kept::none || one.container || one.copy || one.known.standing != Standing::placed || one.known.form() != twa::Form::film || !one.release) continue;
-
-        std::vector<std::string> keys;
-
-        for (const Identity& number : one.known.known)
-            if (number.kind == "tmdb" || number.kind == "imdb") keys.push_back(number.kind + ":" + number.id);
-
-        const Candidate* best = one.known.consulted ? one.known.consulted->best() : nullptr;
-
-        if (best != nullptr && !one.manual && one.known.consulted->judged.verdict == Verdict::certain) keys.push_back(best->source + ":" + best->id);
-
-        const auto met = std::find_if(keys.begin(), keys.end(), [&first](const std::string& key) { return first.contains(key); });
-
-        if (met == keys.end()) {
-            for (const std::string& key : keys) first.emplace(key, at);
-
-            continue;
-        }
-
-        const Item& other = items_[first.at(*met)];
-        Clash clash;
-
-        clash.present = other.release->where;
-        clash.coming = *one.release;
-        clash.there = *other.release;
-        clash.comparison = compared(*one.release, *other.release, false, true);
-        clash.settling = clash.comparison.proposed == Settling::skip ? Settling::discard : clash.comparison.proposed;
-        one.clash = clash;
-        one.copy = true;
-        flawed(at);
-    }
-
-    changed();
+    if (!one.touched) one.chosen = !one.flaws.empty() && doing && !one.undecided && one.known.misdescribed.empty();
 }
 
 // What the item `item` is furnished with, as it stands after its weighing `turn` (`film_adds`,

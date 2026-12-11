@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -17,7 +18,9 @@
 #include "tal/task.hpp"
 
 #include "episodes.hpp"
+#include "imdb.hpp"
 #include "intake.hpp"
+#include "quality.hpp"
 #include "sources.hpp"
 
 namespace twa {
@@ -25,6 +28,8 @@ namespace twa {
 class ImdbSource;
 
 inline constexpr std::string_view suggestions_name = "suggestions.json";
+
+inline constexpr std::string_view measured_name = "suggestions-cache.json";
 
 enum class Suggested { remove, upgrade, complete, add };
 
@@ -67,6 +72,29 @@ struct SeriesGaps {
     friend bool operator==(const SeriesGaps&, const SeriesGaps&) = default;
 };
 
+struct Assessed {
+    Quality quality{};
+    std::array<double, factors> usual{};
+    std::optional<Release> release{};
+    std::optional<Rated> rated{};
+    RatingPrior prior{};
+    double value = 0.0;
+    double lift = 0.0;
+    bool genres_known = false;
+    double keep = 1.0;
+    KeepFeatures features{};
+    std::optional<double> ceiling{};
+    std::uint64_t bytes = 0;
+    bool classic = false;
+    bool copy = false;
+    std::string copy_of{};
+    std::optional<double> copy_quality{};
+    std::string episode{};
+    std::optional<double> season_quality{};
+
+    friend bool operator==(const Assessed&, const Assessed&) = default;
+};
+
 struct Suggestion {
     Suggested group = Suggested::complete;
     std::string key{};
@@ -75,7 +103,9 @@ struct Suggestion {
     int season = 0;
     double priority = 0.0;
     std::string print{};
+    std::optional<std::size_t> item{};
     std::optional<SeriesGaps> series{};
+    std::optional<Assessed> assessed{};
 
     friend bool operator==(const Suggestion&, const Suggestion&) = default;
 };
@@ -96,7 +126,45 @@ struct PrintedFile {
     std::int64_t modified = 0;
 };
 
+struct Episodic {
+    std::string place{};
+    int season = 0;
+    int number = 0;
+    std::string print{};
+    Release release{};
+};
+
+struct Appraised {
+    std::size_t item = 0;
+    std::string place{};
+    std::string name{};
+    std::string print{};
+    Form form = Form::film;
+    std::vector<std::string> keys{};
+    std::optional<int> year{};
+    std::optional<std::chrono::minutes> reference{};
+    std::optional<Rated> rated{};
+    std::uint32_t genres = 0;
+    std::optional<Release> release{};
+    std::vector<Episodic> episodes{};
+};
+
+struct MeasuredRelease {
+    std::string place{};
+    std::uint64_t size = 0;
+    std::int64_t modified = 0;
+    Release release{};
+
+    friend bool operator==(const MeasuredRelease&, const MeasuredRelease&) = default;
+};
+
 struct SuggestionsChanged : tal::Event {};
+
+[[nodiscard]] std::vector<Suggestion> appraisals_suggested(const std::vector<Appraised>& titles, const RatingPrior& prior, const std::vector<std::uint32_t>& counted, int now);
+
+[[nodiscard]] std::string measured_written(const std::vector<MeasuredRelease>& all);
+
+[[nodiscard]] std::vector<MeasuredRelease> measured_read(std::string_view text);
 
 [[nodiscard]] std::string season_code(int season);
 
@@ -154,11 +222,24 @@ private:
         std::string place{};
         std::string name{};
         std::vector<Identity> known{};
+        std::vector<tal::fs::Entry> files{};
+        std::string print{};
+        std::optional<ImdbTitle> title{};
     };
 
     [[nodiscard]] tal::Task<void> marks_recalled();
 
     [[nodiscard]] tal::Task<void> counted();
+
+    [[nodiscard]] tal::Task<std::vector<Episodic>> episodes_measured(std::vector<tal::fs::Entry> files, int now);
+
+    [[nodiscard]] tal::Task<void> measured_recalled();
+
+    [[nodiscard]] tal::Task<void> measured_kept();
+
+    [[nodiscard]] std::string printed_of(const std::vector<tal::fs::Entry>& files) const;
+
+    [[nodiscard]] int year_now() const;
 
     [[nodiscard]] tal::Task<void> gapped(Series one, RatingPrior prior);
 
@@ -174,6 +255,8 @@ private:
     std::vector<Suggestion> found_;
     std::vector<Suggestion> shown_;
     std::vector<Marked> marks_;
+    std::map<std::string, MeasuredRelease> measured_;
+    bool measured_changed_ = false;
     bool started_ = false;
     bool counted_ = false;
     bool recalled_ = false;

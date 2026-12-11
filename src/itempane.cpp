@@ -223,7 +223,6 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
             case Flaw::nested:
                 for (const std::string& folder : nested_folders(one)) made.push_back({said::review::nested(folder), false, true});
                 break;
-            case Flaw::copy: made.push_back({said::review::copy(), false, true}); break;
             case Flaw::narrow:
                 made.push_back({holding == Holding::films ? said::review::small_poster(std::to_string(one.narrowest)) : said::review::small_cover(std::to_string(one.narrowest)), false, true});
                 break;
@@ -347,7 +346,7 @@ std::string whence_of(const Intake& intake, const Intake::Item& one) {
 std::string whither_of(const Intake& intake, const Intake::Item& one, Bound bound) {
     if (one.kept != Kept::none || one.found.standing == Standing::waiting) return "—";
 
-    if (intake.reviewing() && bound != Bound::deciding && one.known.standing == Standing::placed && !one.copy) return said::review::unchanged();
+    if (intake.reviewing() && bound != Bound::deciding && one.known.standing == Standing::placed) return said::review::unchanged();
 
     if (bound == Bound::deciding && !one.picked && !one.manual && one.known.target.empty()) return "—";
 
@@ -1499,6 +1498,12 @@ void ItemPane::shown(std::optional<std::size_t> item) {
 void ItemPane::suggested(const Suggestion& one) {
     shown(std::nullopt);
 
+    if (one.assessed) {
+        assessed(one);
+
+        return;
+    }
+
     if (!one.series) return;
 
     const SeriesGaps& series = *one.series;
@@ -1552,16 +1557,127 @@ void ItemPane::suggested(const Suggestion& one) {
     detail_ = sections_->lines();
 }
 
-// What is there already beside the item `one` that comes (of a copy under review, which film it is
-// a copy of): of a film its picture, sound, subtitles, length and size side by side, the better
+// The suggestion `one` to remove or to replace a title in the pane: its name with chips (a copy,
+// recorded in a cinema, a classic, its IMDb rating) and its place; the six factors of its quality,
+// each its value, a bar of its factor, ▲ or ▼ by its share against what is usual in the library
+// (unknown ones said so, taken as usual); its value (the rating weighed, the genres); and the
+// verdict: the chance it is kept and what removing it frees, the better copy; the ceiling and the
+// gain; of an episode, how it stands against its season.
+void ItemPane::assessed(const Suggestion& one) {
+    const Assessed& weighed = *one.assessed;
+    std::vector<SheetChip> chips;
+
+    if (weighed.copy) chips.push_back(SheetChip{said::review::reason_copy(), false, true});
+
+    if (weighed.release && weighed.release->bootleg) chips.push_back(SheetChip{said::review::bootleg(), false, true});
+
+    if (weighed.classic) chips.push_back(SheetChip{said::review::classic(), false, false, {}, false, true});
+
+    if (weighed.rated) {
+        const std::uint32_t votes = weighed.rated->votes;
+        std::string counted;
+
+        if (votes >= 1'000'000) counted = said::sheet::votes_millions(tal::text::number(static_cast<double>(votes) / 1'000'000.0, 1));
+        else if (votes >= 1'000) counted = said::sheet::votes_thousands(std::to_string(votes / 1'000));
+        else counted = std::to_string(votes);
+
+        chips.push_back(SheetChip{"IMDb " + said::sheet::imdb_rating(votes >= 1'000 ? 5 : votes, tal::text::number(weighed.rated->rating, 1), counted)});
+    }
+
+    heading_ = one.name;
+    head_->shown(heading_, chips, weighed.episode.empty() ? one.place : weighed.episode, {});
+    bar_->shown(heading_, chips);
+
+    const int score = static_cast<int>(weighed.quality.score + 0.5);
+
+    sections_->heading(said::review::quality_heading() + " · " + said::review::quality_this(std::to_string(score)));
+
+    const std::array<std::string, factors> names{said::review::factor_picture(), said::review::factor_bits(), said::review::factor_origin(),
+                                                 said::review::factor_sound(), said::review::factor_whole(), said::review::factor_range()};
+    int wide = 0;
+
+    for (const std::string& name : names) wide = std::max(wide, tal::text::width(name));
+
+    for (std::size_t at = 0; at < factors; ++at) {
+        std::string value = said::review::unknown();
+
+        if (weighed.release && weighed.quality.known[at]) {
+            const Release& release = *weighed.release;
+
+            switch (static_cast<Factor>(at)) {
+                case Factor::picture: value = std::to_string(release.wide) + "×" + std::to_string(release.high) + (release.codec.empty() ? "" : " · " + upper(release.codec)); break;
+                case Factor::bits: {
+                    const double frames = release.frames > 0.0 ? release.frames : 24000.0 / 1001.0;
+                    const double per_pixel = static_cast<double>(release.picture_bitrate) / (static_cast<double>(release.wide) * static_cast<double>(release.high) * frames);
+                    const std::string megabits = tal::text::number(static_cast<double>(release.picture_bitrate) / 1e6, 1);
+
+                    value = release.picture_guessed ? said::review::bits_guessed(tal::text::number(per_pixel, 3), megabits) : said::review::bits_value(tal::text::number(per_pixel, 3), megabits);
+
+                    break;
+                }
+                case Factor::origin: value = release.bootleg ? said::review::bootleg() : release.origin ? std::string{origin_named(*release.origin)} : said::review::unknown(); break;
+                case Factor::sound:
+                    if (release.sound) {
+                        const std::uint16_t channels = release.sound->channels;
+                        const std::string layout = channels >= 8 ? "7.1" : channels >= 6 ? "5.1" : channels == 1 ? "1.0" : "2.0";
+
+                        value = upper(release.sound->codec) + " " + layout + (release.sound->bitrate > 0 ? " · " + std::to_string(release.sound->bitrate / 1000) + " kb/s" : std::string{});
+                    }
+                    break;
+                case Factor::whole: value = release.length ? said::review::whole_alone(std::to_string(release.length->count() / 60)) : said::review::unknown(); break;
+                case Factor::range: value = release.hdr ? std::string{"HDR"} : std::to_string(release.depth > 0 ? release.depth : 8) + " bit"; break;
+            }
+        }
+
+        constexpr std::size_t bar = 10;
+        const double part = weighed.quality.parts[at];
+        const auto full = static_cast<std::size_t>(std::clamp(part, 0.0, 1.0) * static_cast<double>(bar) + 0.5);
+        std::string drawn;
+
+        for (std::size_t cell = 0; cell < bar; ++cell) drawn += cell < full ? "█" : "░";
+
+        const double usual = weighed.usual[at];
+        const double share = usual > 0.0 && part > 0.0 ? factor_weights[at] * std::log(part / usual) : 0.0;
+        const std::string sign = !weighed.quality.known[at] ? "·" : share > 0.01 ? "▲" : share < -0.01 ? "▼" : "·";
+
+        sections_->line(padded(names[at], wide + 2) + padded(value, 30) + drawn + " " + sign, weighed.quality.known[at] ? std::string{} : "hint");
+    }
+
+    if (std::find(weighed.quality.known.begin(), weighed.quality.known.end(), false) != weighed.quality.known.end()) sections_->line(said::review::unknown_note(), "hint");
+
+    sections_->heading(said::review::value_heading());
+
+    if (weighed.rated)
+        sections_->line(said::review::rating_line(tal::text::number(weighed.rated->rating, 1), tal::text::number(weighed.value - weighed.lift, 2), tal::text::number(weighed.prior.mean, 1),
+                                                  std::to_string(static_cast<long long>(weighed.prior.votes))));
+    else sections_->line(weighed.prior.mean > 0.0 ? said::review::unrated(tal::text::number(weighed.prior.mean, 1)) : said::review::unrated_alone(), "hint");
+
+    if (weighed.genres_known) sections_->line(said::review::genres_lift(tal::text::number(weighed.lift, 2)));
+    else sections_->line(said::review::genres_none(), "hint");
+
+    sections_->heading(said::review::verdict());
+
+    if (one.group == Suggested::remove) {
+        if (weighed.copy && weighed.copy_quality) sections_->line(said::review::copy_better(weighed.copy_of + "/", std::to_string(static_cast<int>(*weighed.copy_quality + 0.5))));
+
+        sections_->line(said::review::keep_chance(std::to_string(static_cast<int>(weighed.keep * 100.0 + 0.5))));
+        sections_->line(said::review::reclaim_item(tal::text::size(weighed.bytes)), "hint");
+    } else if (!weighed.episode.empty() && weighed.season_quality) {
+        sections_->line(said::review::outlier(std::to_string(score), std::to_string(static_cast<int>(*weighed.season_quality + 0.5))));
+    } else if (weighed.ceiling) {
+        sections_->line(said::review::ceiling(std::to_string(static_cast<int>(*weighed.ceiling + 0.5)), std::to_string(static_cast<int>(*weighed.ceiling - weighed.quality.score + 0.5))));
+    }
+
+    detail_ = sections_->lines();
+}
+
+// What is there already beside the item `one` that comes: of a film its picture, sound, subtitles, length and size side by side, the better
 // standing out, and what is proposed; of a series how many episodes are there and come. Then the
 // answers `offered`, the one chosen marked.
 void ItemPane::clashed(const Intake::Item& one, const std::vector<Settling>& offered) {
     const Clash& clash = *one.clash;
 
-    sections_->heading(one.copy ? said::review::copies() : said::intake::there_already());
-
-    if (one.copy) sections_->line(said::review::copy_of(under(intake_->root(), clash.present.parent()) + "/"), "hint");
+    sections_->heading(said::intake::there_already());
 
     if (!clash.series) {
         const auto picture = [](const Release& release) {
@@ -1597,8 +1713,8 @@ void ItemPane::clashed(const Intake::Item& one, const std::vector<Settling>& off
             {said::intake::length_row(), clash.there.length ? clock_of(*clash.there.length) : std::string{"—"}, clash.coming.length ? clock_of(*clash.coming.length) : std::string{"—"}, {}},
             {said::intake::size_row(), tal::text::size(clash.there.size), tal::text::size(clash.coming.size), {}},
         }};
-        const std::string there_column = one.copy ? said::review::other_column() : said::intake::there_column();
-        const std::string coming_column = one.copy ? said::review::this_column() : said::intake::coming_column();
+        const std::string there_column = said::intake::there_column();
+        const std::string coming_column = said::intake::coming_column();
         int first = 0;
         int second = tal::text::width(there_column);
 

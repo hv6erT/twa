@@ -71,9 +71,39 @@ const SeasonGaps* season_of(const Suggestion& one) {
     return found == one.series->seasons.end() ? nullptr : &*found;
 }
 
+// What the release `one` is in short: its origin and the tier of its picture ("DVD 576p").
+std::string release_said(const Release& one) {
+    const std::string origin = one.bootleg ? said::review::bootleg() : one.origin ? std::string{origin_named(*one.origin)} : std::string{};
+    const std::string tier = resolution_tier(one) >= 0 ? resolution_said(one) : std::string{};
+
+    return origin + (origin.empty() || tier.empty() ? "" : " ") + tier;
+}
+
 // The line of the suggestion `one` in the list: of a season missing whole "Fargo · brak sezonu 3",
-// of episodes missing "The Wire · S03: brak 2 z 12".
+// of episodes missing "The Wire · S03: brak 2 z 12"; to remove, why ("drugi egzemplarz", "nagranie
+// z kina", its rating when its value is below the library's mean, else its poor quality); to
+// replace, its release in short, of an episode that it stands out.
 std::string suggestion_named(const Suggestion& one) {
+    if (one.assessed) {
+        const Assessed& assessed = *one.assessed;
+
+        if (one.group == Suggested::remove) {
+            std::string why = said::review::reason_quality();
+
+            if (assessed.copy) why = said::review::reason_copy();
+            else if (assessed.release && assessed.release->bootleg) why = said::review::reason_bootleg();
+            else if (assessed.features.value * 1.6 < assessed.features.quality * 0.9 && assessed.rated) why = said::review::reason_value(tal::text::number(assessed.rated->rating, 1));
+
+            return one.name + " · " + why;
+        }
+
+        if (!assessed.episode.empty()) return one.name + " · " + said::review::outlying();
+
+        const std::string release = assessed.release ? release_said(*assessed.release) : std::string{};
+
+        return release.empty() ? one.name : one.name + " · " + release;
+    }
+
     const SeasonGaps* season = season_of(one);
 
     if (season == nullptr) return one.name;
@@ -83,9 +113,12 @@ std::string suggestion_named(const Suggestion& one) {
     return one.name + " · " + said::review::missing_episodes(season_code(season->season), std::to_string(season->missing.size()), std::to_string(season->expected));
 }
 
-// The figure beside the suggestion `one`: of a season missing whole, how many seasons of the series
-// have anything owned out of how many; of episodes missing, how much of the season is owned.
+// The figure beside the suggestion `one`: to remove, its size; to replace, its quality; of a season
+// missing whole, how many seasons of the series have anything owned out of how many; of episodes
+// missing, how much of the season is owned.
 std::string suggestion_figure(const Suggestion& one) {
+    if (one.assessed) return one.group == Suggested::remove ? tal::text::size(one.assessed->bytes) : said::review::figure_quality(std::to_string(static_cast<int>(one.assessed->quality.score + 0.5)));
+
     const SeasonGaps* season = season_of(one);
 
     if (season == nullptr) return {};
@@ -251,7 +284,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
 
     sides.share(tal::Share{1, 0});
     list_ = &sides.children().add<tal::Table>(
-        rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, 1}}, {std::string{}, tal::Share{0, 1}}, {std::string{}, tal::Share{1, 20}}, {std::string{}, tal::Share{0, 4}, tal::Edge::end}});
+        rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, 1}}, {std::string{}, tal::Share{0, 1}}, {std::string{}, tal::Share{1, 20}}, {std::string{}, tal::Share{0, 8}, tal::Edge::end}});
     list_->heading = false;
     list_->share(tal::Share{2, 28});
     (void)sides.children().add<tal::Rule>(tal::Axis::vertical);
@@ -280,7 +313,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
     bind(cancel_);
     bind(manual_);
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {
-        if (intake_->running() || intake_->recognizing() || intake_->chosen() == 0) return;
+        if (intake_->running() || intake_->recognizing() || intake_->chosen() + intake_->removed() == 0) return;
 
         intake_->run();
         close();
@@ -398,8 +431,10 @@ tal::Task<void> IntakeForm::folds_kept(std::vector<std::string> folded) {
 
 // The key `key` on the list as a suggestion or a mark takes it, whether it did. On a suggestion:
 // the letter of skip marks it skipped (`Suggestions::mark`), that of showing closes the window and
-// asks for its item in the panel (`PlaceShown`), Ctrl+C copies what it misses (`MissingCopied`,
-// `missing_listed`). On the heading of the group of what to complete, Ctrl+C copies what all of them
+// asks for its item in the panel (`PlaceShown`); of what to complete Ctrl+C copies what it misses
+// (`MissingCopied`, `missing_listed`); of what to remove Space or Del marks its item to go into the
+// library's trash (`Intake::remove`) and the letter of keeping marks it kept; of what to replace
+// the letter of the best marks it at its best. On the heading of the group of what to complete, Ctrl+C copies what all of them
 // miss. On a mark, Space takes it off.
 bool IntakeForm::suggestion_keyed(const tal::Key& key) {
     const Line* at = line();
@@ -435,6 +470,8 @@ bool IntakeForm::suggestion_keyed(const tal::Key& key) {
     if (one == nullptr) return false;
 
     if (copying) {
+        if (one->group != Suggested::complete) return false;
+
         MissingCopied telling{missing_listed({*one})};
 
         notified(telling);
@@ -442,9 +479,27 @@ bool IntakeForm::suggestion_keyed(const tal::Key& key) {
         return true;
     }
 
+    const bool removing = one->group == Suggested::remove && one->item && *one->item < intake_->items().size();
+
+    if (removing && (key == *tal::Key::from_string("Space") || key == tal::Key{tal::Code::remove})) {
+        intake_->remove(*one->item, !intake_->items()[*one->item].removed);
+
+        return true;
+    }
+
     const char32_t letter = tal::text::lowered(key.letter());
 
     if (key.mods() != tal::Mods{} || letter == 0) return false;
+
+    if ((letter == suggestion_letter(0) && one->group == Suggested::upgrade) || (letter == suggestion_letter(1) && one->group == Suggested::remove)) {
+        const Suggestion marked = *one;
+
+        if (removing) intake_->remove(*one->item, false);
+
+        suggestions_->mark(marked, one->group == Suggested::upgrade ? Mark::best : Mark::keep);
+
+        return true;
+    }
 
     if (letter == suggestion_letter(2)) {
         const Suggestion marked = *one;
@@ -687,7 +742,12 @@ void IntakeForm::shown() {
             for (std::size_t at = 0; at < all.size(); ++at) {
                 if (all[at].group != group) continue;
 
-                made.push_back({tal::Entry{" ", {}, {}, tal::Elide::none, false}, tal::Entry{"◌", "decide", {}, tal::Elide::none, false},
+                const bool removing = group == Suggested::remove && all[at].item && *all[at].item < intake.items().size();
+                const std::string box = !removing ? " " : intake.items()[*all[at].item].removed ? "■" : "□";
+                const std::string sign = group == Suggested::remove ? "✕" : group == Suggested::upgrade ? "▲" : "◌";
+                const std::string sign_part = group == Suggested::remove ? "bad" : "decide";
+
+                made.push_back({tal::Entry{box, {}, {}, tal::Elide::none, false}, tal::Entry{sign, sign_part, {}, tal::Elide::none, false},
                                 tal::Entry{suggestion_named(all[at]), {}, {}, tal::Elide::end, false}, tal::Entry{suggestion_figure(all[at]), "hint", {}, tal::Elide::none, false}});
                 lines.push_back(Line{Line::Kind::suggestion, at, group_word(group)});
                 items.push_back(std::nullopt);
@@ -730,8 +790,23 @@ void IntakeForm::shown() {
 
     if (intake.reviewing()) {
         from_->text = intake.surveying() ? said::review::surveying(std::to_string(intake.reviewed())) : said::review::deviating(std::to_string(intake.deviating()), std::to_string(intake.reviewed()));
-        summary_->text = said::review::summary(std::to_string(intake.chosen()), std::to_string(intake.trashed()), std::to_string(intake.added()));
-        go_->text(said::review::go(std::to_string(intake.chosen())));
+        std::uint64_t removing = 0;
+        std::uint64_t reclaimable = 0;
+
+        if (suggestions_ != nullptr)
+            for (const Suggestion& one : suggestions_->all()) {
+                if (one.group != Suggested::remove || !one.assessed) continue;
+
+                reclaimable += one.assessed->bytes;
+
+                if (one.item && *one.item < intake.items().size() && intake.items()[*one.item].removed) removing += one.assessed->bytes;
+            }
+
+        if (reclaimable > 0) from_->text = *from_->text + " · " + said::review::reclaim(tal::text::size(reclaimable));
+
+        summary_->text = said::review::summary(std::to_string(intake.chosen()), std::to_string(intake.trashed()), std::to_string(intake.added())) +
+                         (intake.removed() > 0 ? " · " + said::review::removing(std::to_string(intake.removed()), tal::text::size(removing)) : std::string{});
+        go_->text(said::review::go(std::to_string(intake.chosen() + intake.removed())));
     } else {
         const std::string from = intake.from().name().empty() ? intake.from().text() : std::string{intake.from().name()};
 
@@ -753,7 +828,7 @@ void IntakeForm::shown() {
     else if (waiting == 0 || all == 0) busy_->text = "⠸ " + said::incoming::recognizing();
     else busy_->text = said::intake::recognizing_of(std::to_string(all - waiting + 1), std::to_string(all));
 
-    go_->enable(!intake.recognizing() && intake.chosen() > 0);
+    go_->enable(!intake.recognizing() && intake.chosen() + intake.removed() > 0);
     detailed();
 }
 
@@ -813,6 +888,8 @@ void IntakeForm::keyed() {
         parts.push_back(said::intake::keys_items());
 
         if (here->kind == Line::Kind::group) parts.push_back(said::review::keys_fold());
+        else if (here->kind == Line::Kind::suggestion && suggestion() != nullptr && suggestion()->group == Suggested::remove) parts.push_back(said::review::keys_remove(letter_said(1), letter_said(2), letter_said(3)));
+        else if (here->kind == Line::Kind::suggestion && suggestion() != nullptr && suggestion()->group == Suggested::upgrade) parts.push_back(said::review::keys_upgrade(letter_said(0), letter_said(2), letter_said(3)));
         else if (here->kind == Line::Kind::suggestion) parts.push_back(said::review::keys_suggestion(letter_said(2), letter_said(3)));
         else parts.push_back(said::review::keys_unmark());
     } else {

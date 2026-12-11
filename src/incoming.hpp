@@ -21,10 +21,20 @@
 #include "albums.hpp"
 #include "library.hpp"
 #include "operations.hpp"
+#include "origin.hpp"
 #include "shelving.hpp"
 #include "vetting.hpp"
 
 namespace twa {
+
+struct Sound {
+    std::string codec{};
+    std::uint16_t channels = 0;
+    bool lossless = false;
+    std::uint32_t bitrate = 0;
+
+    friend bool operator==(const Sound&, const Sound&) = default;
+};
 
 struct Release {
     tal::Path where{};
@@ -39,6 +49,13 @@ struct Release {
     std::vector<std::string> sounds{};
     std::vector<std::string> subtitles{};
     std::optional<std::chrono::seconds> length{};
+    double frames = 0.0;
+    std::uint32_t picture_bitrate = 0;
+    bool picture_guessed = false;
+    std::optional<Sound> sound{};
+    std::uint32_t sounds_bitrate = 0;
+    std::optional<Origin> origin{};
+    bool bootleg = false;
 
     friend bool operator==(const Release&, const Release&) = default;
 };
@@ -71,6 +88,10 @@ inline constexpr std::chrono::seconds version_gap{180};
 [[nodiscard]] std::string resolution_said(const Release& one);
 
 [[nodiscard]] Comparison compared(const Release& coming, const Release& present, bool same, bool moving);
+
+[[nodiscard]] bool bootleg_named(std::string_view name);
+
+[[nodiscard]] bool lossless_stream(const tal::meta::Stream& one);
 
 [[nodiscard]] Release release_from(const tal::fs::Entry& entry, const std::optional<tal::meta::Description>& told);
 
@@ -113,6 +134,7 @@ struct Arrival {
     bool junk = false;
     std::vector<tal::Path> aside{};
     std::optional<AlbumRelease> retag{};
+    bool removed = false;
 };
 
 [[nodiscard]] tal::Task<void> founded_down(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Operation::Trace>& before, std::set<std::string>& noted);

@@ -136,6 +136,16 @@ tal::Task<std::optional<ImdbTitle>> ImdbSource::titled(std::string id) {
     co_return co_await held->found(std::move(id));
 }
 
+// How many titles of the index have 10 000 votes and more, then how many of them have each genre
+// (`ImdbIndex::genres`); none without an index or of one without genres.
+tal::Task<std::vector<std::uint32_t>> ImdbSource::genres_counted() {
+    const std::shared_ptr<ImdbIndex> held = co_await index();
+
+    if (held == nullptr) co_return std::vector<std::uint32_t>{};
+
+    co_return held->genres();
+}
+
 // The sizes of IMDb's four files, as its server says them to HEAD; none when it does not answer
 // with all four.
 tal::Task<std::optional<std::vector<std::uint64_t>>> imdb_sizes(tal::Port<Web> web) {

@@ -241,6 +241,219 @@ TRIAL("Suggestions: marks written and read, what they put away") {
 
 namespace {
 
+// A release of a film `wide` by `high`, its picture of `codec` at `megabits` a second, its origin
+// `origin`, its sound `sound`, `minutes` long, of `gigabytes`.
+twa::Release release(std::uint32_t wide, std::uint32_t high, std::string codec, double megabits, std::optional<twa::Origin> origin, twa::Sound sound, int minutes, double gigabytes) {
+    twa::Release made;
+
+    made.wide = wide;
+    made.high = high;
+    made.depth = 8;
+    made.codec = std::move(codec);
+    made.picture_bitrate = static_cast<std::uint32_t>(megabits * 1e6);
+    made.frames = 24000.0 / 1001.0;
+    made.origin = origin;
+    made.sound = sound;
+    made.length = std::chrono::seconds{minutes * 60};
+    made.size = static_cast<std::uint64_t>(gigabytes * 1e9);
+
+    return made;
+}
+
+}
+
+// The quality of a release: a remux of UHD near the top, a WEB-DL of 1080p below it, a DVD lower,
+// a recording in a cinema lowest (its origin 0.08); a film cut to half costs the share to the fourth
+// power, one at PAL's speed nothing. A factor not known is left out, then taken as is usual. The
+// ceiling of a film from 2014 is a remux of UHD; of a series before 2005 a DVD.
+TRIAL("Suggestions: the quality of a release, its factors and its ceiling") {
+    const twa::Sound lossless{"truehd", 8, true, 0};
+    const twa::Sound stereo{"aac", 2, false, 128'000};
+    const twa::Quality remux = twa::quality_of(release(3840, 2160, "hevc", 60, twa::Origin::remux, lossless, 120, 60), std::chrono::minutes{120});
+    const twa::Quality web = twa::quality_of(release(1920, 1080, "h264", 6, twa::Origin::web_dl, twa::Sound{"eac3", 6, false, 640'000}, 120, 6), std::chrono::minutes{120});
+    const twa::Quality dvd = twa::quality_of(release(720, 576, "mpeg2", 5, twa::Origin::dvd, twa::Sound{"ac3", 2, false, 192'000}, 120, 4), std::chrono::minutes{120});
+    twa::Release cam_release = release(1280, 720, "h264", 2, std::nullopt, stereo, 120, 1);
+
+    cam_release.bootleg = true;
+
+    const twa::Quality cam = twa::quality_of(cam_release, std::chrono::minutes{120});
+
+    OUGHT(remux.score > 95.0);
+    OUGHT(web.score > dvd.score && web.score < remux.score);
+    OUGHT(dvd.score > cam.score);
+    OUGHT(cam.score < 40.0);
+    SAME(cam.parts[static_cast<std::size_t>(twa::Factor::origin)], 0.08);
+
+    const twa::Quality cut = twa::quality_of(release(1920, 1080, "h264", 6, twa::Origin::web_dl, stereo, 60, 3), std::chrono::minutes{120});
+    const twa::Quality pal = twa::quality_of(release(1920, 1080, "h264", 6, twa::Origin::web_dl, stereo, 115, 3), std::chrono::minutes{120});
+
+    SAME(cut.parts[static_cast<std::size_t>(twa::Factor::whole)], 0.0625);
+    SAME(pal.parts[static_cast<std::size_t>(twa::Factor::whole)], 1.0);
+
+    twa::Release bare;
+
+    bare.wide = 1920;
+    bare.high = 1080;
+
+    const twa::Quality known_little = twa::quality_of(bare, std::nullopt);
+
+    OUGHT(known_little.known[static_cast<std::size_t>(twa::Factor::picture)] && !known_little.known[static_cast<std::size_t>(twa::Factor::bits)]);
+
+    const std::array<double, twa::factors> usual = twa::factors_usual({remux, web, dvd});
+    const twa::Quality filled = twa::quality_filled(known_little, usual);
+
+    SAME(filled.parts[static_cast<std::size_t>(twa::Factor::bits)], usual[static_cast<std::size_t>(twa::Factor::bits)]);
+    OUGHT(!filled.known[static_cast<std::size_t>(twa::Factor::bits)]);
+
+    const twa::Release top = twa::ceiling_of(twa::Form::film, 2016);
+    const twa::Release old = twa::ceiling_of(twa::Form::series, 1999);
+
+    OUGHT(top.wide == 3840 && top.hdr && top.origin == twa::Origin::remux);
+    OUGHT(old.wide == 720 && old.origin == twa::Origin::dvd);
+}
+
+// The robust median and spread, the spread kept from nought; the chance of keeping falling with a
+// copy and a recording in a cinema and rising with a classic; the genres a library leans to against
+// IMDb's shares, nought without them; a classic by its age, rating and votes.
+TRIAL("Suggestions: spreads, the chance of keeping, genres and classics") {
+    SAME(twa::median_of({3.0, 1.0, 2.0}), 2.0);
+    SAME(twa::median_of({4.0, 1.0, 2.0, 3.0}), 2.5);
+
+    const twa::Spread spread = twa::spread_of({1.0, 2.0, 3.0, 4.0, 100.0}, 0.1);
+
+    SAME(spread.median, 3.0);
+    SAME(spread.scale, 1.4826);
+    SAME(twa::spread_of({5.0, 5.0, 5.0}, 0.25).scale, 0.25);
+    SAME(twa::robust_z(6.0, twa::Spread{3.0, 1.5}), 2.0);
+
+    const double plain = twa::keep_chance(twa::KeepFeatures{});
+
+    OUGHT(plain > 0.85);
+    OUGHT(twa::keep_chance(twa::KeepFeatures{0.0, 0.0, 0.0, true, false, false}) < 0.3);
+    OUGHT(twa::keep_chance(twa::KeepFeatures{0.0, 0.0, 0.0, false, true, false}) < 0.3);
+    OUGHT(twa::keep_chance(twa::KeepFeatures{0.0, 0.0, 0.0, false, false, true}) > plain);
+    OUGHT(twa::keep_chance(twa::KeepFeatures{-2.0, -2.0, 1.0, false, false, false}) < 0.3);
+
+    std::vector<std::uint32_t> counted(29, 10);
+
+    counted[0] = 1000;
+
+    const std::uint32_t horror = std::uint32_t{1} << 14;
+    const std::uint32_t drama = std::uint32_t{1} << 8;
+    const std::array<double, 28> affinity = twa::genre_affinity({horror, horror, horror, drama}, counted);
+
+    OUGHT(affinity[14] > affinity[8] && affinity[8] > affinity[0]);
+    OUGHT(twa::genre_lift(horror | drama, affinity) == 0.4 * affinity[14]);
+    SAME(twa::genre_lift(0, affinity), 0.0);
+    SAME(twa::genre_affinity({horror}, {})[14], 0.0);
+    OUGHT(twa::classic_title(1972, 2026, 8.9, 2'000'000));
+    OUGHT(!twa::classic_title(2010, 2026, 8.9, 2'000'000));
+    OUGHT(!twa::classic_title(1972, 2026, 7.0, 2'000'000));
+    OUGHT(!twa::classic_title(1972, 2026, 8.9, 1'000));
+}
+
+// A library weighed together: of two copies of Heat the one without Polish sound is the copy,
+// suggested to remove with where the better lies; a recording in a cinema to remove; a film on DVD
+// of 2010 to replace, its ceiling above it; the series Lost, its seventh episode of season 1 far
+// below the rest, to replace on its own; the releases measured written and read back.
+TRIAL("Suggestions: a library weighed, copies, bootlegs, replacing and an episode out of line") {
+    const twa::Sound polish{"ac3", 6, false, 448'000};
+    std::vector<twa::Appraised> titles;
+    const auto film = [&titles](std::string place, std::vector<std::string> keys, twa::Release one, std::optional<int> year) {
+        twa::Appraised made;
+
+        made.item = titles.size();
+        made.place = place;
+        made.name = place;
+        made.keys = std::move(keys);
+        made.year = year;
+        made.reference = std::chrono::minutes{120};
+        made.rated = twa::Rated{7.5, 200'000};
+        made.release = std::move(one);
+        titles.push_back(std::move(made));
+    };
+    twa::Release heat = release(1920, 1080, "h264", 12, twa::Origin::bluray, polish, 120, 12);
+    twa::Release upal = heat;
+
+    heat.sounds = {"pl", "en"};
+    upal.sounds = {"en"};
+    upal.size += 1'000'000;
+
+    twa::Release cam = release(1280, 720, "h264", 2, std::nullopt, polish, 120, 2);
+
+    cam.bootleg = true;
+    film("Heat (1995)", {"tmdb:949"}, heat, 1995);
+    film("Upał (1995)", {"tmdb:949"}, upal, 1995);
+    film("Wróg (2010)", {"tmdb:1"}, cam, 2010);
+    film("Incepcja (2010)", {"tmdb:2"}, release(720, 576, "mpeg2", 4, twa::Origin::dvd, twa::Sound{"ac3", 2, false, 192'000}, 120, 4), 2010);
+
+    for (int at = 0; at < 6; ++at) film("Film " + std::to_string(at), {"tmdb:" + std::to_string(100 + at)}, release(1920, 1080, "h264", 12, twa::Origin::bluray, polish, 120, 12), 2000);
+
+    twa::Appraised lost;
+
+    lost.item = titles.size();
+    lost.place = "Lost (2004)";
+    lost.name = "Lost";
+    lost.form = twa::Form::series;
+    lost.year = 2004;
+    lost.rated = twa::Rated{8.3, 600'000};
+
+    for (int number = 1; number <= 10; ++number) {
+        twa::Episodic episode;
+
+        episode.place = "Lost (2004)/Season 01/Lost S01E" + std::string{number < 10 ? "0" : ""} + std::to_string(number) + ".mkv";
+        episode.season = 1;
+        episode.number = number;
+        episode.release = number == 7 ? release(720, 404, "mpeg4", 1, twa::Origin::hdtv, twa::Sound{"mp3", 2, false, 128'000}, 42, 0.3)
+                                      : release(1920, 1080, "h264", 8, twa::Origin::web_dl, polish, 42, 2);
+        lost.episodes.push_back(episode);
+    }
+
+    titles.push_back(lost);
+
+    const std::vector<twa::Suggestion> made = twa::appraisals_suggested(titles, twa::RatingPrior{7.5, 1000}, {}, 2026);
+    const auto find = [&made](const std::string& key) -> const twa::Suggestion* {
+        for (const twa::Suggestion& one : made)
+            if (one.key == key) return &one;
+
+        return nullptr;
+    };
+    const twa::Suggestion* copy = find("remove:Upał (1995)");
+
+    OUGHT(copy != nullptr && copy->assessed && copy->assessed->copy && copy->assessed->copy_of == "Heat (1995)" && copy->group == Suggested::remove);
+    OUGHT(find("remove:Heat (1995)") == nullptr);
+    OUGHT(find("remove:Wróg (2010)") != nullptr);
+
+    const twa::Suggestion* dvd = find("upgrade:Incepcja (2010)");
+
+    OUGHT(dvd != nullptr && dvd->assessed && dvd->assessed->ceiling && *dvd->assessed->ceiling - dvd->assessed->quality.score >= 15.0);
+    OUGHT(find("upgrade:Film 0") == nullptr);
+
+    const twa::Suggestion* outlying = find("upgrade:Lost (2004)/Season 01/Lost S01E07.mkv");
+
+    OUGHT(outlying != nullptr && outlying->assessed && outlying->assessed->episode == "Lost (2004)/Season 01/Lost S01E07.mkv" && outlying->name == "Lost · S01E07");
+    OUGHT(outlying != nullptr && outlying->place == "Lost (2004)" && outlying->item == lost.item);
+    OUGHT(find("upgrade:Lost (2004)/Season 01/Lost S01E06.mkv") == nullptr);
+
+    const std::vector<twa::MeasuredRelease> measured{{"Lost (2004)/Season 01/Lost S01E07.mkv", 300, 42, lost.episodes[6].release}};
+    std::vector<twa::MeasuredRelease> back = twa::measured_read(twa::measured_written(measured));
+
+    SAME(back.size(), std::size_t{1});
+
+    if (!back.empty()) {
+        twa::Release expected = lost.episodes[6].release;
+
+        expected.size = 300;
+        SAME(back[0].release, expected);
+        SAME(back[0].modified, std::int64_t{42});
+    }
+
+    OUGHT(twa::measured_read("{}").empty());
+    OUGHT(twa::bootleg_named("Film.2024.HDCAM.x264") && twa::bootleg_named("Film TS") && !twa::bootleg_named("Stats") && !twa::bootleg_named("Film.2024.1080p"));
+}
+
+namespace {
+
 // A library of series at /Seriale: The Wire, numbered 1438 at TMDB by its description, of whose
 // three seasons TMDB lists four, two and three episodes, all aired; the folder holds the first
 // season but its third episode, the second whole and nothing of the third.

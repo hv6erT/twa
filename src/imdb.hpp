@@ -27,6 +27,10 @@ inline constexpr std::string_view imdb_address = "https://datasets.imdbws.com/";
 
 inline constexpr std::string_view imdb_index_name = "index.bin";
 
+inline constexpr std::array<std::string_view, 28> imdb_genres{"Action",  "Adult",   "Adventure", "Animation", "Biography", "Comedy",     "Crime",   "Documentary", "Drama",    "Family",
+                                                               "Fantasy", "Film-Noir", "Game-Show", "History",   "Horror",    "Music",      "Musical", "Mystery",     "News",     "Reality-TV",
+                                                               "Romance", "Sci-Fi",  "Short",     "Sport",     "Talk-Show", "Thriller",   "War",     "Western"};
+
 struct ImdbTitle {
     std::string id{};
     Form form = Form::film;
@@ -39,6 +43,7 @@ struct ImdbTitle {
     std::optional<double> rating{};
     std::uint32_t votes = 0;
     std::uint32_t episodes = 0;
+    std::uint32_t genres = 0;
 
     friend bool operator==(const ImdbTitle&, const ImdbTitle&) = default;
 };
@@ -101,6 +106,8 @@ public:
     [[nodiscard]] const std::string& date() const;
 
     [[nodiscard]] std::size_t size() const;
+
+    [[nodiscard]] const std::vector<std::uint32_t>& genres() const;
 
     [[nodiscard]] tal::Task<std::vector<ImdbTitle>> sought(Form form, std::string title, std::optional<int> year, std::size_t most);
 

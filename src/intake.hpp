@@ -49,7 +49,7 @@ enum class Bound { coming, clash, deciding, out, fine };
 
 enum class Kept { none, blocked, kind, junk, loose };
 
-enum class Flaw { misplaced, misdescribed, missing, narrow, junk, nested, copy, uneven, twin };
+enum class Flaw { misplaced, misdescribed, missing, narrow, junk, nested, uneven, twin };
 
 struct Redescribed {
     std::string field{};
@@ -119,7 +119,7 @@ public:
         std::optional<Decision> decided{};
         bool remembered = false;
         bool toggled = false;
-        bool copy = false;
+        bool removed = false;
         bool container = false;
         bool examined = false;
         bool touched = false;
@@ -193,6 +193,10 @@ public:
 
     void toggle(std::size_t item);
 
+    void remove(std::size_t item, bool on);
+
+    [[nodiscard]] std::size_t removed() const;
+
     void settle(std::size_t item, Settling how);
 
     void pick(std::size_t item, std::size_t place);
@@ -230,8 +234,6 @@ private:
     [[nodiscard]] tal::Task<std::optional<tal::Path>> container_of(std::size_t item);
 
     void flawed(std::size_t item);
-
-    void copies();
 
     void examine(std::size_t item, bool clashing = true);
 
@@ -282,7 +284,6 @@ private:
     Reports reports_{};
     bool reviewing_ = false;
     bool surveying_ = false;
-    bool copied_ = false;
     std::optional<tal::Pending<void>> waiting_{};
     std::shared_ptr<Recognition> recognition_;
     std::vector<std::shared_ptr<Source>> music_;

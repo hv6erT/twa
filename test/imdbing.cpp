@@ -88,7 +88,8 @@ std::vector<std::string> ids(const std::vector<ImdbTitle>& found) {
 }
 
 // The index made of the four files: films and series kept, a short, an adult title and episodes
-// aside; their counted bytes those of the packed files.
+// aside; their counted bytes those of the packed files. W12b: the genres of each title kept, and
+// how many titles of 10 000 votes and more have each.
 TRIAL("IMDb: the index made of its files keeps the films and the series, their ratings and episodes") {
     Desk desk;
     const Path folder{"/cfg/imdb"};
@@ -118,6 +119,25 @@ TRIAL("IMDb: the index made of its files keeps the films and the series, their r
     OUGHT(matrix->rating == 8.7);
     SAME(matrix->votes, std::uint32_t{2100000});
     OUGHT(matrix->others == (std::vector<std::string>{"Matrix"}));
+
+    const auto mask = [](std::initializer_list<std::string_view> names) {
+        std::uint32_t made = 0;
+
+        for (const std::string_view name : names) made |= std::uint32_t{1} << static_cast<std::uint32_t>(std::find(twa::imdb_genres.begin(), twa::imdb_genres.end(), name) - twa::imdb_genres.begin());
+
+        return made;
+    };
+
+    SAME(matrix->genres, mask({"Action", "Sci-Fi"}));
+
+    std::vector<std::uint32_t> counted(twa::imdb_genres.size() + 1, 0);
+
+    counted[0] = 3;
+
+    for (const std::string_view name : {"Action", "Action", "Sci-Fi", "Sci-Fi", "Crime", "Drama"})
+        ++counted[1 + static_cast<std::size_t>(std::find(twa::imdb_genres.begin(), twa::imdb_genres.end(), name) - twa::imdb_genres.begin())];
+
+    SAME(index->genres(), counted);
 
     const std::optional<ImdbTitle> dune = tal::wait(desk.loop, index->found("tt1160419"));
 

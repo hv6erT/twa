@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdlib>
 #include <set>
+#include <tuple>
 #include <utility>
 
 #include "tal/bytes.hpp"
@@ -328,19 +329,55 @@ Comparison compared(const Release& coming, const Release& present, bool same, bo
     return made;
 }
 
+// Whether the name `name` (without its ending) marks a recording made in a cinema or a copy for the
+// press: a word of it CAM, HDCAM, CAMRIP, TS, HDTS, TELESYNC, TC, HDTC, TELECINE, SCR, SCREENER or
+// DVDSCR, of any case.
+bool bootleg_named(std::string_view name) {
+    static constexpr std::array<std::string_view, 12> marks{"cam", "hdcam", "camrip", "ts", "hdts", "telesync", "tc", "hdtc", "telecine", "scr", "screener", "dvdscr"};
+    std::string word;
+
+    for (std::size_t at = 0; at <= name.size(); ++at) {
+        const char one = at < name.size() ? name[at] : ' ';
+
+        if ((one >= 'a' && one <= 'z') || (one >= 'A' && one <= 'Z') || (one >= '0' && one <= '9')) {
+            word += static_cast<char>(one >= 'A' && one <= 'Z' ? one - 'A' + 'a' : one);
+
+            continue;
+        }
+
+        if (std::find(marks.begin(), marks.end(), word) != marks.end()) return true;
+
+        word.clear();
+    }
+
+    return false;
+}
+
+// Whether the sound `one` keeps all it was made of: as its file says, else by its codec (TrueHD,
+// FLAC, ALAC, PCM, WavPack).
+bool lossless_stream(const tal::meta::Stream& one) {
+    if (one.lossless) return *one.lossless;
+
+    return one.codec == "truehd" || one.codec == "flac" || one.codec == "alac" || one.codec == "pcm" || one.codec == "wavpack";
+}
+
 // The release that the film `entry` is by what `told` says of it: its size and last change, its
-// picture (the first stream of video), its sounds and subtitles by language, its length. What is
-// not told stays unknown.
+// picture (the first stream of video: its frames a second, its bitrate, else the whole's less the
+// sounds', guessed), its sounds and subtitles by language and its best sound (lossless first, then
+// more channels, then more bits), its length, its origin (`origin_of`) and whether its name marks
+// it a bootleg (`bootleg_named`). What is not told stays unknown.
 Release release_from(const tal::fs::Entry& entry, const std::optional<tal::meta::Description>& told) {
     Release made;
 
     made.where = entry.where;
     made.size = entry.size;
     made.modified = entry.modified;
+    made.bootleg = bootleg_named(entry.where.stem());
 
     if (!told) return made;
 
     bool pictured = false;
+    std::uint32_t pictured_bitrate = 0;
 
     for (const tal::meta::Stream& one : told->streams) {
         switch (one.kind) {
@@ -354,9 +391,22 @@ Release release_from(const tal::fs::Entry& entry, const std::optional<tal::meta:
                 made.hdr = one.transfer && *one.transfer != tal::meta::Transfer::standard;
                 made.codec = one.codec;
                 made.bitrate = one.bitrate.value_or(0);
+                pictured_bitrate = made.bitrate;
+
+                if (one.frame_rate && one.frame_rate->denominator != 0) made.frames = static_cast<double>(one.frame_rate->numerator) / static_cast<double>(one.frame_rate->denominator);
 
                 break;
-            case tal::meta::Stream::Kind::audio: made.sounds.push_back(language_of(one.language)); break;
+            case tal::meta::Stream::Kind::audio: {
+                made.sounds.push_back(language_of(one.language));
+
+                const Sound heard{one.codec, one.channels.value_or(0), lossless_stream(one), one.bitrate.value_or(0)};
+
+                made.sounds_bitrate += heard.bitrate;
+
+                if (!made.sound || std::tie(heard.lossless, heard.channels, heard.bitrate) > std::tie(made.sound->lossless, made.sound->channels, made.sound->bitrate)) made.sound = heard;
+
+                break;
+            }
             case tal::meta::Stream::Kind::subtitle: made.subtitles.push_back(language_of(one.language)); break;
         }
     }
@@ -364,6 +414,20 @@ Release release_from(const tal::fs::Entry& entry, const std::optional<tal::meta:
     if (made.bitrate == 0) made.bitrate = told->properties.bitrate.value_or(0);
 
     if (told->properties.duration) made.length = std::chrono::duration_cast<std::chrono::seconds>(*told->properties.duration);
+
+    made.origin = origin_of(*told);
+    made.picture_bitrate = pictured_bitrate;
+
+    if (made.picture_bitrate == 0) {
+        std::uint64_t whole = told->properties.bitrate.value_or(0);
+
+        if (whole == 0 && made.length && made.length->count() > 0) whole = entry.size * 8 / static_cast<std::uint64_t>(made.length->count());
+
+        if (whole > made.sounds_bitrate) {
+            made.picture_bitrate = static_cast<std::uint32_t>(std::min<std::uint64_t>(whole - made.sounds_bitrate, 0xFFFFFFFFU));
+            made.picture_guessed = true;
+        }
+    }
 
     return made;
 }
@@ -767,8 +831,8 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
 
         if (one.clash && settling == Settling::skip) continue;
 
-        if (one.reviewed && (one.junk || (one.clash && settling == Settling::discard))) {
-            if (!one.junk || sweep) co_await put_aside_step(files, root, one.entry.where, clock, made.before, noted);
+        if (one.reviewed && (one.removed || one.junk || (one.clash && settling == Settling::discard))) {
+            if (one.removed || !one.junk || sweep) co_await put_aside_step(files, root, one.entry.where, clock, made.before, noted);
 
             continue;
         }

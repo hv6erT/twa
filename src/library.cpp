@@ -46,12 +46,8 @@ constexpr std::array<std::pair<Holding, std::string_view>, 3> holding_words{{{Ho
 constexpr std::array<std::pair<Server, std::string_view>, 3> server_words{{{Server::jellyfin, "jellyfin"}, {Server::plex, "plex"}, {Server::kodi, "kodi"}}};
 
 // The switches of what the review reports, by their names in library.json.
-constexpr std::array<std::pair<std::string_view, bool Reports::*>, 6> report_fields{{{"misplaced", &Reports::misplaced},
-                                                                                   {"missing", &Reports::missing},
-                                                                                   {"narrow", &Reports::narrow},
-                                                                                   {"junk", &Reports::junk},
-                                                                                   {"copies", &Reports::copies},
-                                                                                   {"albums", &Reports::albums}}};
+constexpr std::array<std::pair<std::string_view, bool Reports::*>, 5> report_fields{
+    {{"misplaced", &Reports::misplaced}, {"missing", &Reports::missing}, {"narrow", &Reports::narrow}, {"junk", &Reports::junk}, {"albums", &Reports::albums}}};
 
 // The words of `MemoryLayout` as library.json writes them.
 constexpr std::array<std::pair<MemoryLayout, std::string_view>, 4> layout_words{{{MemoryLayout::days, "days"}, {MemoryLayout::months, "months"}, {MemoryLayout::events, "events"}, {MemoryLayout::kept, "kept"}}};

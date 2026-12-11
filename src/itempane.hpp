@@ -240,6 +240,8 @@ private:
 
     void clashed(const Intake::Item& one, const std::vector<Settling>& offered);
 
+    void assessed(const Suggestion& one);
+
     void redescribed(const Intake::Item& one);
 
     void added(const Intake::Item& one);

@@ -1,6 +1,7 @@
 #include "suggestions.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <map>
 #include <numeric>
@@ -10,6 +11,7 @@
 #include "tal/bytes.hpp"
 #include "tal/crypto.hpp"
 #include "tal/json.hpp"
+#include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
 #include "imdb.hpp"
@@ -24,6 +26,7 @@ namespace twa {
 namespace {
 
 constexpr std::int64_t marks_version = 1;
+constexpr std::int64_t measured_version = 1;
 
 // The share of its seasons' coverage a missing season must stand among for the whole of it to be
 // suggested, and the coverage from which a season's missing episodes are.
@@ -47,6 +50,19 @@ std::optional<std::string> imdb_of(const std::vector<Identity>& known) {
         if (one.kind == "imdb") return one.id;
 
     return std::nullopt;
+}
+
+// The time `one` was last changed, in nanoseconds since the epoch.
+std::int64_t nanoseconds_of(const tal::fs::Entry& one) { return static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(one.modified.time_since_epoch()).count()); }
+
+// The largest video among `files`, or none.
+std::optional<tal::fs::Entry> largest_video(const std::vector<tal::fs::Entry>& files) {
+    std::optional<tal::fs::Entry> made;
+
+    for (const tal::fs::Entry& one : files)
+        if (one.type != tal::fs::Type::folder && video(one.where.name()) && (!made || one.size > made->size)) made = one;
+
+    return made;
 }
 
 // The numbers a recognized item is known by: its own, then those of the best candidate the sources
@@ -224,6 +240,454 @@ std::vector<Suggestion> gaps_suggested(const std::string& place, const std::stri
     return made;
 }
 
+namespace {
+
+// The share of its library's median below which no spread of a feature is taken, and the least
+// spread of the qualities of the episodes of a season.
+constexpr double least_spread_share = 0.05;
+constexpr double least_season_spread = 2.0;
+
+// The chance of keeping below which a title is suggested to remove, the points of quality to gain
+// from which one is suggested to replace, and how far below its season an episode stands out.
+constexpr double removing_below = 0.3;
+constexpr double replacing_from = 15.0;
+constexpr double outlying_below = -2.5;
+
+// The difference of quality within which two copies are told apart by their sound and subtitles.
+constexpr double copies_alike = 5.0;
+
+// What a title came to, as `appraisals_suggested` weighs it.
+struct Weighed {
+    std::optional<Quality> quality{};
+    std::vector<Quality> episodes{};
+    std::optional<Release> release{};
+    double value = 0.0;
+    double lift = 0.0;
+    double weighted = 0.0;
+    std::uint64_t bytes = 0;
+    double hours = 0.0;
+    bool bootleg = false;
+    bool polish_sound = false;
+    bool polish_subtitles = false;
+    bool copy = false;
+    std::string copy_of{};
+    std::optional<double> copy_quality{};
+};
+
+// Whether `languages` hold Polish.
+bool polish_in(const std::vector<std::string>& languages) { return std::find(languages.begin(), languages.end(), "pl") != languages.end(); }
+
+// The spread of `values` with a least scale of a twentieth of their median.
+Spread spread_with_floor(const std::vector<double>& values) {
+    const double middle = median_of(values);
+
+    return spread_of(values, std::max(std::abs(middle) * least_spread_share, 1e-3));
+}
+
+// The quality of a series of the episodes `episodes`: each factor the median of theirs, its score
+// the median of theirs.
+Quality series_quality(const std::vector<Quality>& episodes) {
+    Quality made;
+    std::vector<double> scores;
+
+    for (const Quality& one : episodes) scores.push_back(one.score);
+
+    for (std::size_t at = 0; at < factors; ++at) {
+        std::vector<double> parts;
+
+        for (const Quality& one : episodes)
+            if (one.known[at]) parts.push_back(one.parts[at]);
+
+        made.parts[at] = median_of(parts);
+        made.known[at] = !parts.empty();
+    }
+
+    made.score = median_of(std::move(scores));
+
+    return made;
+}
+
+}
+
+// What the titles `titles` of a library suggest, weighed together against the ratings of the
+// library (`prior`) and IMDb's counts of genres (`counted`), by the year `now`. Each film by the
+// quality of its release, each series by the median of its episodes' (`series_quality`), a factor
+// not known taken as is usual in the library (`quality_filled`); its value its weighted rating
+// lifted by the genres the library leans to (`genre_affinity`, `genre_lift`). Of the films known by
+// the same number, all but the best are copies: the best by quality, or within five points by
+// Polish sound, then Polish subtitles, then the smaller (a copy is no classic: the title stays in the
+// better one). A title whose chance of being kept
+// (`keep_chance`, by how its value, quality and gigabytes an hour stand against the library's,
+// `robust_z`) is below 0.3 is suggested to remove ("remove:<place>", ranked by the gigabytes it
+// frees times the chance it goes); another whose picture is known and whose quality lies 15 points
+// and more below the best it can be had in (`ceiling_of`) to replace ("upgrade:<place>", ranked by the points times how its
+// value stands, σ(z)); of a series not to remove, an episode 2.5 spreads and more below the median
+// of its season to replace ("upgrade:<place of the episode>").
+std::vector<Suggestion> appraisals_suggested(const std::vector<Appraised>& titles, const RatingPrior& prior, const std::vector<std::uint32_t>& counted, int now) {
+    std::vector<Weighed> weighed(titles.size());
+    std::vector<Quality> library;
+    std::vector<std::uint32_t> genres;
+
+    for (std::size_t at = 0; at < titles.size(); ++at) {
+        const Appraised& one = titles[at];
+        Weighed& made = weighed[at];
+
+        if (one.form == Form::film && one.release) {
+            made.quality = quality_of(*one.release, one.reference);
+            made.release = one.release;
+            made.bytes = one.release->size;
+            made.hours = one.release->length ? static_cast<double>(one.release->length->count()) / 3600.0 : 0.0;
+            made.bootleg = one.release->bootleg;
+            made.polish_sound = polish_in(one.release->sounds);
+            made.polish_subtitles = polish_in(one.release->subtitles);
+            library.push_back(*made.quality);
+        }
+
+        for (const Episodic& episode : one.episodes) {
+            made.episodes.push_back(quality_of(episode.release, std::nullopt));
+            made.bytes += episode.release.size;
+            made.hours += episode.release.length ? static_cast<double>(episode.release.length->count()) / 3600.0 : 0.0;
+            made.bootleg = made.bootleg || episode.release.bootleg;
+            library.push_back(made.episodes.back());
+
+            if (!made.release) made.release = episode.release;
+        }
+
+        if (one.genres != 0) genres.push_back(one.genres);
+    }
+
+    const std::array<double, factors> usual = factors_usual(library);
+    const std::array<double, 28> affinity = genre_affinity(genres, counted);
+    const bool genres_known = counted.size() == affinity.size() + 1;
+
+    for (std::size_t at = 0; at < titles.size(); ++at) {
+        Weighed& made = weighed[at];
+
+        if (made.quality) made.quality = quality_filled(*made.quality, usual);
+
+        for (Quality& episode : made.episodes) episode = quality_filled(episode, usual);
+
+        if (!made.episodes.empty()) made.quality = series_quality(made.episodes);
+
+        made.weighted = weighted_rating(titles[at].rated, prior);
+        made.lift = genre_lift(titles[at].genres, affinity);
+        made.value = made.weighted + made.lift;
+    }
+
+    // The copies: the films known by the same number, the best of each kept apart.
+    std::map<std::string, std::vector<std::size_t>> by_key;
+
+    for (std::size_t at = 0; at < titles.size(); ++at)
+        if (titles[at].form == Form::film && weighed[at].quality)
+            for (const std::string& key : titles[at].keys) by_key[key].push_back(at);
+
+    const auto better = [&](std::size_t one, std::size_t other) {
+        const double apart = weighed[one].quality->score - weighed[other].quality->score;
+
+        if (std::abs(apart) >= copies_alike) return apart > 0.0;
+
+        if (weighed[one].polish_sound != weighed[other].polish_sound) return weighed[one].polish_sound;
+
+        if (weighed[one].polish_subtitles != weighed[other].polish_subtitles) return weighed[one].polish_subtitles;
+
+        if (weighed[one].bytes != weighed[other].bytes) return weighed[one].bytes < weighed[other].bytes;
+
+        return titles[one].place < titles[other].place;
+    };
+
+    for (const auto& [key, same] : by_key) {
+        if (same.size() < 2) continue;
+
+        const std::size_t best = *std::min_element(same.begin(), same.end(), [&better](std::size_t one, std::size_t other) { return better(one, other); });
+
+        for (const std::size_t at : same) {
+            if (at == best || weighed[at].copy) continue;
+
+            weighed[at].copy = true;
+            weighed[at].copy_of = titles[best].place;
+            weighed[at].copy_quality = weighed[best].quality->score;
+        }
+    }
+
+    std::vector<double> values;
+    std::vector<double> qualities;
+    std::vector<double> sizes;
+
+    for (const Weighed& made : weighed) {
+        if (!made.quality) continue;
+
+        values.push_back(made.value);
+        qualities.push_back(made.quality->score);
+
+        if (made.hours > 0.0) sizes.push_back(static_cast<double>(made.bytes) / 1e9 / made.hours);
+    }
+
+    const Spread value_spread = spread_with_floor(values);
+    const Spread quality_spread = spread_with_floor(qualities);
+    const Spread size_spread = spread_with_floor(sizes);
+    std::vector<Suggestion> made_all;
+
+    for (std::size_t at = 0; at < titles.size(); ++at) {
+        const Appraised& one = titles[at];
+        const Weighed& made = weighed[at];
+
+        if (!made.quality) continue;
+
+        KeepFeatures features;
+
+        features.value = robust_z(made.value, value_spread);
+        features.quality = robust_z(made.quality->score, quality_spread);
+        features.size = made.hours > 0.0 ? robust_z(static_cast<double>(made.bytes) / 1e9 / made.hours, size_spread) : 0.0;
+        features.copy = made.copy;
+        features.bootleg = made.bootleg;
+        features.classic = !made.copy && classic_title(one.year, now, made.weighted, one.rated ? one.rated->votes : 0);
+
+        Assessed assessed;
+
+        assessed.quality = *made.quality;
+        assessed.usual = usual;
+        assessed.release = made.release;
+        assessed.rated = one.rated;
+        assessed.prior = prior;
+        assessed.value = made.value;
+        assessed.lift = made.lift;
+        assessed.genres_known = genres_known;
+        assessed.keep = keep_chance(features);
+        assessed.features = features;
+        assessed.bytes = made.bytes;
+        assessed.classic = features.classic;
+        assessed.copy = made.copy;
+        assessed.copy_of = made.copy_of;
+        assessed.copy_quality = made.copy_quality;
+
+        Suggestion suggested;
+
+        suggested.place = one.place;
+        suggested.name = one.name;
+        suggested.print = one.print;
+        suggested.item = one.item;
+
+        if (1.0 - assessed.keep >= 1.0 - removing_below) {
+            suggested.group = Suggested::remove;
+            suggested.key = "remove:" + one.place;
+            suggested.priority = static_cast<double>(made.bytes) / 1e9 * (1.0 - assessed.keep);
+            suggested.assessed = assessed;
+            made_all.push_back(std::move(suggested));
+
+            continue;
+        }
+
+        Quality ceiling = quality_of(ceiling_of(one.form, one.year), std::nullopt);
+
+        ceiling.parts[static_cast<std::size_t>(Factor::whole)] = 1.0;
+        ceiling.known[static_cast<std::size_t>(Factor::whole)] = true;
+        ceiling.score = quality_scored(ceiling.parts, ceiling.known);
+        assessed.ceiling = ceiling.score;
+
+        const double sigma = 1.0 / (1.0 + std::exp(-features.value));
+
+        if (made.quality->known[static_cast<std::size_t>(Factor::picture)] && ceiling.score - made.quality->score >= replacing_from) {
+            suggested.group = Suggested::upgrade;
+            suggested.key = "upgrade:" + one.place;
+            suggested.priority = (ceiling.score - made.quality->score) / 100.0 * sigma;
+            suggested.assessed = assessed;
+            made_all.push_back(suggested);
+        }
+
+        std::map<int, std::vector<std::size_t>> seasons;
+
+        for (std::size_t episode = 0; episode < one.episodes.size(); ++episode) seasons[one.episodes[episode].season].push_back(episode);
+
+        for (const auto& [season, in_season] : seasons) {
+            std::vector<double> scores;
+
+            for (const std::size_t episode : in_season) scores.push_back(made.episodes[episode].score);
+
+            const Spread spread = spread_of(scores, least_season_spread);
+
+            for (const std::size_t episode : in_season) {
+                const double z = robust_z(made.episodes[episode].score, spread);
+
+                if (z >= outlying_below) continue;
+
+                const Episodic& file = one.episodes[episode];
+                Suggestion outlying;
+                Assessed of_episode = assessed;
+
+                of_episode.quality = made.episodes[episode];
+                of_episode.release = file.release;
+                of_episode.bytes = file.release.size;
+                of_episode.episode = file.place;
+                of_episode.season_quality = spread.median;
+                of_episode.ceiling.reset();
+                outlying.group = Suggested::upgrade;
+                outlying.key = "upgrade:" + file.place;
+                outlying.place = one.place;
+                outlying.name = one.name + " · " + episode_code(file.season, file.number);
+                outlying.season = file.season;
+                outlying.print = file.print;
+                outlying.item = one.item;
+                outlying.priority = (spread.median - made.episodes[episode].score) / 100.0 * sigma;
+                outlying.assessed = of_episode;
+                made_all.push_back(std::move(outlying));
+            }
+        }
+    }
+
+    return made_all;
+}
+
+// suggestions-cache.json of the releases measured `all`, its version first.
+std::string measured_written(const std::vector<MeasuredRelease>& all) {
+    tal::json::Value list = tal::json::Value::array();
+
+    for (const MeasuredRelease& one : all) {
+        const Release& release = one.release;
+        tal::json::Value each = tal::json::Value::object();
+        tal::json::Value sounds = tal::json::Value::array();
+        tal::json::Value subtitles = tal::json::Value::array();
+
+        for (const std::string& language : release.sounds) sounds.push(tal::json::Value{language});
+
+        for (const std::string& language : release.subtitles) subtitles.push(tal::json::Value{language});
+
+        each.put("place", one.place);
+        each.put("size", static_cast<std::int64_t>(one.size));
+        each.put("modified", one.modified);
+        each.put("wide", static_cast<std::int64_t>(release.wide));
+        each.put("high", static_cast<std::int64_t>(release.high));
+        each.put("depth", static_cast<std::int64_t>(release.depth));
+        each.put("hdr", release.hdr);
+        each.put("codec", release.codec);
+        each.put("bitrate", static_cast<std::int64_t>(release.bitrate));
+        each.put("picture_bitrate", static_cast<std::int64_t>(release.picture_bitrate));
+        each.put("picture_guessed", release.picture_guessed);
+        each.put("frames", release.frames);
+        each.put("sounds", std::move(sounds));
+        each.put("subtitles", std::move(subtitles));
+        each.put("sounds_bitrate", static_cast<std::int64_t>(release.sounds_bitrate));
+        each.put("bootleg", release.bootleg);
+
+        if (release.length) each.put("length", static_cast<std::int64_t>(release.length->count()));
+
+        if (release.origin) each.put("origin", static_cast<std::int64_t>(*release.origin));
+
+        if (release.sound) {
+            tal::json::Value sound = tal::json::Value::object();
+
+            sound.put("codec", release.sound->codec);
+            sound.put("channels", static_cast<std::int64_t>(release.sound->channels));
+            sound.put("lossless", release.sound->lossless);
+            sound.put("bitrate", static_cast<std::int64_t>(release.sound->bitrate));
+            each.put("sound", std::move(sound));
+        }
+
+        list.push(std::move(each));
+    }
+
+    tal::json::Value made = tal::json::Value::object();
+
+    made.put("version", measured_version);
+    made.put("measured", std::move(list));
+
+    return tal::json::written(made, false) + "\n";
+}
+
+// The releases measured that suggestions-cache.json `text` holds, each with its place under the
+// library; none of a text that is not one of this version, and an entry without a place or a size
+// passes. The release's own place is left empty: the place says it.
+std::vector<MeasuredRelease> measured_read(std::string_view text) {
+    std::vector<MeasuredRelease> made;
+    tal::json::Value document;
+
+    try {
+        document = tal::json::parsed(text);
+    } catch (const tal::Trouble&) {
+        return made;
+    }
+
+    const tal::json::Value* version = document.kind() == tal::json::Kind::object ? document.find("version") : nullptr;
+    const tal::json::Value* all = version != nullptr ? document.find("measured") : nullptr;
+
+    if (version == nullptr || version->kind() != tal::json::Kind::integer || version->integer() != measured_version || all == nullptr || all->kind() != tal::json::Kind::array) return made;
+
+    const auto number = [](const tal::json::Value& one, std::string_view name) -> std::int64_t {
+        const tal::json::Value* field = one.find(name);
+
+        return field != nullptr && field->kind() == tal::json::Kind::integer ? field->integer() : 0;
+    };
+    const auto flag = [](const tal::json::Value& one, std::string_view name) {
+        const tal::json::Value* field = one.find(name);
+
+        return field != nullptr && field->kind() == tal::json::Kind::boolean && field->boolean();
+    };
+    const auto words = [](const tal::json::Value& one, std::string_view name) {
+        std::vector<std::string> list;
+        const tal::json::Value* field = one.find(name);
+
+        if (field != nullptr && field->kind() == tal::json::Kind::array)
+            for (std::size_t at = 0; at < field->size(); ++at)
+                if (field->at(at).kind() == tal::json::Kind::string) list.push_back(field->at(at).string());
+
+        return list;
+    };
+
+    for (std::size_t at = 0; at < all->size(); ++at) {
+        const tal::json::Value& one = all->at(at);
+
+        if (one.kind() != tal::json::Kind::object) continue;
+
+        const tal::json::Value* place = one.find("place");
+        const tal::json::Value* size = one.find("size");
+
+        if (place == nullptr || place->kind() != tal::json::Kind::string || size == nullptr || size->kind() != tal::json::Kind::integer) continue;
+
+        MeasuredRelease each;
+        Release& release = each.release;
+
+        each.place = place->string();
+        each.size = static_cast<std::uint64_t>(size->integer());
+        each.modified = number(one, "modified");
+        release.size = each.size;
+        release.wide = static_cast<std::uint32_t>(number(one, "wide"));
+        release.high = static_cast<std::uint32_t>(number(one, "high"));
+        release.depth = static_cast<std::uint16_t>(number(one, "depth"));
+        release.hdr = flag(one, "hdr");
+        release.bitrate = static_cast<std::uint32_t>(number(one, "bitrate"));
+        release.picture_bitrate = static_cast<std::uint32_t>(number(one, "picture_bitrate"));
+        release.picture_guessed = flag(one, "picture_guessed");
+        release.sounds = words(one, "sounds");
+        release.subtitles = words(one, "subtitles");
+        release.sounds_bitrate = static_cast<std::uint32_t>(number(one, "sounds_bitrate"));
+        release.bootleg = flag(one, "bootleg");
+
+        if (const tal::json::Value* codec = one.find("codec"); codec != nullptr && codec->kind() == tal::json::Kind::string) release.codec = codec->string();
+
+        if (const tal::json::Value* frames = one.find("frames"); frames != nullptr && (frames->kind() == tal::json::Kind::number || frames->kind() == tal::json::Kind::integer))
+            release.frames = frames->kind() == tal::json::Kind::integer ? static_cast<double>(frames->integer()) : frames->number();
+
+        if (one.find("length") != nullptr) release.length = std::chrono::seconds{number(one, "length")};
+
+        if (const tal::json::Value* origin = one.find("origin"); origin != nullptr && origin->kind() == tal::json::Kind::integer && origin->integer() >= 0 && origin->integer() <= static_cast<std::int64_t>(Origin::dvd))
+            release.origin = static_cast<Origin>(origin->integer());
+
+        if (const tal::json::Value* sound = one.find("sound"); sound != nullptr && sound->kind() == tal::json::Kind::object) {
+            Sound heard;
+
+            if (const tal::json::Value* codec = sound->find("codec"); codec != nullptr && codec->kind() == tal::json::Kind::string) heard.codec = codec->string();
+
+            heard.channels = static_cast<std::uint16_t>(number(*sound, "channels"));
+            heard.lossless = flag(*sound, "lossless");
+            heard.bitrate = static_cast<std::uint32_t>(number(*sound, "bitrate"));
+            release.sound = heard;
+        }
+
+        made.push_back(std::move(each));
+    }
+
+    return made;
+}
+
 // The episodes the video files among `files` are by their names (`named`, `now` the year), a file of
 // several ("S01E01-E02") counting for each.
 Aired episodes_owned(const std::vector<tal::fs::Entry>& files, int now) {
@@ -383,7 +847,7 @@ void Suggestions::mark(const Suggestion& one, Mark how) {
     made.mark = how;
     made.print = how == Mark::best ? one.print : std::string{};
     made.suggestion = how == Mark::skip ? one.key : std::string{};
-    made.name = one.season > 0 ? one.name + " · " + season_code(one.season) : one.name;
+    made.name = one.season > 0 && one.series ? one.name + " · " + season_code(one.season) : one.name;
     marks_.push_back(std::move(made));
     sifted();
     told();
@@ -443,48 +907,114 @@ tal::Task<void> Suggestions::marks_kept() {
     writing_ = false;
 }
 
-// The counting, once the review has recognized the library: the series among the items in their
-// places (with what they are known by), the ratings of all its titles weighed together (`rating_prior`), then the
-// gaps of each series in turn (`gapped`), told as each comes; the episodes asked of the sources kept.
+// The print of the entries `files` under the library at `root`: of the files among them.
+std::string Suggestions::printed_of(const std::vector<tal::fs::Entry>& files) const {
+    std::vector<PrintedFile> printed;
+
+    for (const tal::fs::Entry& file : files)
+        if (file.type != tal::fs::Type::folder) printed.push_back(PrintedFile{under(intake_->root(), file.where), file.size, nanoseconds_of(file)});
+
+    return item_print(std::move(printed));
+}
+
+// The counting, once the review has recognized the library: each film and series in its place
+// appraised in turn (its files walked and printed, a film by the release the review read, a series
+// by the releases of its episodes, `episodes_measured`; its IMDb title with its rating and genres),
+// told as each comes; then what they suggest together (`appraisals_suggested`), and the gaps of each
+// series known by a number (`gapped`). The releases measured and the episodes asked of the sources
+// are kept.
 tal::Task<void> Suggestions::counted() {
-    std::vector<Series> series;
-    std::vector<std::vector<Identity>> titles;
+    co_await measured_recalled();
 
-    for (const Intake::Item& one : intake_->items()) {
-        if (one.container || one.kept != Kept::none || one.known.standing != Standing::placed) continue;
+    std::vector<std::size_t> placed;
 
-        std::vector<Identity> known = numbers_of(one.known);
+    for (std::size_t at = 0; at < intake_->items().size(); ++at) {
+        const Intake::Item& one = intake_->items()[at];
 
-        if (known.empty()) continue;
-
-        titles.push_back(known);
-
-        if (one.known.form() == Form::series) series.push_back(Series{one.entry.where, under(intake_->root(), one.entry.where), one.known.name.title, std::move(known)});
+        if (!one.container && one.kept == Kept::none && one.known.standing == Standing::placed) placed.push_back(at);
     }
 
-    total_ = series.size();
+    total_ = placed.size();
     told();
 
+    std::vector<Appraised> titles;
+    std::vector<Series> series;
     std::vector<Rated> rated;
+    const int now = year_now();
 
-    if (imdb_ != nullptr)
-        for (const std::vector<Identity>& known : titles) {
-            const std::optional<std::string> id = imdb_of(known);
+    for (const std::size_t at : placed) {
+        const Intake::Item one = intake_->items()[at];
+        Appraised made;
 
-            if (!id) continue;
+        made.item = at;
+        made.place = under(intake_->root(), one.entry.where);
+        made.form = one.known.form();
+        made.year = one.known.name.year ? one.known.name.year : one.known.described_year;
+        made.name = one.known.name.title.empty() ? one.name : one.known.name.title;
 
-            const std::optional<ImdbTitle> title = co_await imdb_->titled(*id);
+        if (made.form == Form::film && made.year && !one.known.name.title.empty()) made.name += " (" + std::to_string(*made.year) + ")";
+        made.reference = one.known.runtime;
 
-            if (title && title->rating) rated.push_back(Rated{*title->rating, title->votes});
+        const std::vector<Identity> known = numbers_of(one.known);
+
+        for (const Identity& number : known) made.keys.push_back(number.kind + ":" + number.id);
+
+        std::vector<tal::fs::Entry> files;
+
+        try {
+            files = one.foldered ? co_await intake_->files()->walk(one.entry.where) : std::vector<tal::fs::Entry>{one.entry};
+        } catch (const tal::Trouble&) {
         }
 
-    const RatingPrior prior = rating_prior(std::move(rated));
+        made.print = printed_of(files);
 
-    for (const Series& one : series) {
-        co_await gapped(one, prior);
+        std::optional<ImdbTitle> title;
+
+        if (const std::optional<std::string> id = imdb_of(known); imdb_ != nullptr && id) title = co_await imdb_->titled(*id);
+
+        if (title) {
+            if (title->rating) made.rated = Rated{*title->rating, title->votes};
+
+            made.genres = title->genres;
+
+            if (!made.year) made.year = title->start;
+
+            if (!made.reference) made.reference = title->runtime;
+        }
+
+        if (made.rated) rated.push_back(*made.rated);
+
+        if (made.form == Form::series) {
+            made.episodes = co_await episodes_measured(files, now);
+
+            if (!known.empty()) series.push_back(Series{one.entry.where, made.place, made.name, known, files, made.print, title});
+        } else {
+            made.release = one.release;
+
+            if (!made.release) {
+                const std::optional<tal::fs::Entry> film = largest_video(files);
+
+                if (film) made.release = co_await release_of(intake_->files(), *film);
+            }
+        }
+
+        titles.push_back(std::move(made));
         ++done_;
         told();
     }
+
+    const RatingPrior prior = rating_prior(std::move(rated));
+    std::vector<std::uint32_t> counted;
+
+    if (imdb_ != nullptr) counted = co_await imdb_->genres_counted();
+
+    found_ = appraisals_suggested(titles, prior, counted, now);
+    sifted();
+    told();
+
+    for (const Series& one : series) co_await gapped(one, prior);
+
+    co_await measured_kept();
 
     if (const std::shared_ptr<Recognition>& recognition = intake_->recognition(); recognition != nullptr && recognition->inquiry() != nullptr) {
         try {
@@ -497,59 +1027,112 @@ tal::Task<void> Suggestions::counted() {
     told();
 }
 
+// The episodes among `files` of a series (video files named with their season and episode, `now`
+// the year), each with its print and its release: as kept when its size and time of change are as
+// they were, else read (`release_of`) and kept anew.
+tal::Task<std::vector<Episodic>> Suggestions::episodes_measured(std::vector<tal::fs::Entry> files, int now) {
+    std::vector<Episodic> made;
+
+    for (const tal::fs::Entry& file : files) {
+        if (file.type == tal::fs::Type::folder || !video(file.where.name())) continue;
+
+        const Named name = named(file.where, now);
+
+        if (!name.season || !name.episode) continue;
+
+        Episodic one;
+
+        one.place = under(intake_->root(), file.where);
+        one.season = *name.season;
+        one.number = *name.episode;
+        one.print = item_print({PrintedFile{one.place, file.size, nanoseconds_of(file)}});
+
+        const auto kept = measured_.find(one.place);
+
+        if (kept != measured_.end() && kept->second.size == file.size && kept->second.modified == nanoseconds_of(file)) {
+            one.release = kept->second.release;
+        } else {
+            one.release = co_await release_of(intake_->files(), file);
+            measured_[one.place] = MeasuredRelease{one.place, file.size, nanoseconds_of(file), one.release};
+            measured_changed_ = true;
+        }
+
+        made.push_back(std::move(one));
+    }
+
+    co_return made;
+}
+
+// The releases measured before, read once from the library's suggestions-cache.json; none when it
+// cannot be read.
+tal::Task<void> Suggestions::measured_recalled() {
+    try {
+        const std::optional<tal::Bytes> bytes = co_await intake_->files()->read(intake_->root() / den / measured_name);
+
+        if (bytes)
+            for (MeasuredRelease& one : measured_read(tal::text::of(*bytes))) measured_[one.place] = std::move(one);
+    } catch (const tal::Trouble&) {
+    }
+}
+
+// The releases measured written to the library's suggestions-cache.json when they changed, those
+// of files no longer there left out; a write that fails is passed.
+tal::Task<void> Suggestions::measured_kept() {
+    if (!measured_changed_) co_return;
+
+    std::vector<MeasuredRelease> all;
+
+    for (const auto& [place, one] : measured_) all.push_back(one);
+
+    try {
+        const tal::Path file = intake_->root() / den / measured_name;
+
+        co_await intake_->files()->make(file.parent());
+        co_await intake_->files()->write(file, tal::bytes(measured_written(all)), tal::fs::Writing{tal::fs::Conflict::replace, true});
+        measured_changed_ = false;
+    } catch (const tal::Trouble&) {
+    }
+}
+
+// The year by the clock.
+int Suggestions::year_now() const { return static_cast<int>(std::chrono::year_month_day{std::chrono::floor<std::chrono::days>(clock_->calendar())}.year()); }
+
 // The gaps of the series `one`, weighed against the library's ratings `prior`: its episodes as the
 // sources list them (asked anew after 30 days for a series that ended by IMDb, after 7 for another),
-// those its folder holds, and what of them is suggested. Nothing without sources, or when they or
-// the folder fail.
+// those its folder holds, and what of them is suggested. Nothing without sources, or when they fail.
 tal::Task<void> Suggestions::gapped(Series one, RatingPrior prior) {
     const std::shared_ptr<Recognition>& recognition = intake_->recognition();
     const std::shared_ptr<Inquiry> inquiry = recognition != nullptr ? recognition->inquiry() : nullptr;
 
     if (inquiry == nullptr) co_return;
 
-    std::optional<ImdbTitle> title;
-    const std::optional<std::string> id = imdb_of(one.known);
-
-    if (imdb_ != nullptr && id) title = co_await imdb_->titled(*id);
-
-    const bool ended = title && title->end.has_value();
+    const bool ended = one.title && one.title->end.has_value();
     std::vector<Telecast> listed;
-    std::vector<tal::fs::Entry> files;
 
     try {
         listed = co_await inquiry->telecasts(one.known, ended ? ended_fresh : running_fresh);
-        files = co_await intake_->files()->walk(one.where);
     } catch (const tal::Trouble&) {
         co_return;
     }
 
-    const auto now = clock_->calendar();
-    const std::chrono::sys_days today = std::chrono::floor<std::chrono::days>(now);
-    const int year = static_cast<int>(std::chrono::year_month_day{today}.year());
+    const std::chrono::sys_days today = std::chrono::floor<std::chrono::days>(clock_->calendar());
     SeriesGaps gaps;
 
-    gaps.id = id.value_or(one.known.front().kind + ":" + one.known.front().id);
-    gaps.seasons = season_gaps(listed, episodes_owned(files, year), ended, today);
+    gaps.id = imdb_of(one.known).value_or(one.known.front().kind + ":" + one.known.front().id);
+    gaps.seasons = season_gaps(listed, episodes_owned(one.files, year_now()), ended, today);
 
-    if (title && title->rating) gaps.rated = Rated{*title->rating, title->votes};
+    if (one.title && one.title->rating) gaps.rated = Rated{*one.title->rating, one.title->votes};
 
     gaps.prior = prior;
     gaps.weighted = weighted_rating(gaps.rated, prior);
 
-    std::vector<PrintedFile> printed;
-
-    for (const tal::fs::Entry& file : files)
-        if (file.type != tal::fs::Type::folder)
-            printed.push_back(PrintedFile{under(intake_->root(), file.where), file.size, static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(file.modified.time_since_epoch()).count())});
-
-    const std::string print = item_print(std::move(printed));
-
     for (Suggestion& suggested : gaps_suggested(one.place, one.name, gaps)) {
-        suggested.print = print;
+        suggested.print = one.print;
         found_.push_back(std::move(suggested));
     }
 
     sifted();
+    told();
 }
 
 // The suggestions shown: those found that no mark puts away, by group, then the highest first (then

@@ -44,6 +44,8 @@ public:
 
     [[nodiscard]] tal::Task<std::optional<ImdbTitle>> titled(std::string id);
 
+    [[nodiscard]] tal::Task<std::vector<std::uint32_t>> genres_counted();
+
 private:
     [[nodiscard]] tal::Task<std::shared_ptr<ImdbIndex>> index();
 

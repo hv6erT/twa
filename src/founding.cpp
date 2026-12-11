@@ -69,8 +69,8 @@ private:
 // layout of their folders (by days, months or events, or in place), whether they are named by the
 // moment they were taken and whether their dates set right are written; then the review: whether
 // what is certain is carried without a plan, of music whether the tags of the release chosen are
-// written (`retag`), of films and music what it reports, under a line of its own (`Reports`, only
-// what the kind has: no albums of films, no copies of music); the threshold of choosing
+// written (`retag`), of films and music what it reports, under a line of its own (`Reports`, the
+// albums only of music); the threshold of choosing
 // alone (off, 70, 80, 90%) where sources are asked, of films and music; last the days of the
 // library's trash. Each group under its heading, with why where it was guessed; the groups of
 // another kind are not shown, their choices kept. Space, Enter or a pick changes a choice and tells
@@ -143,8 +143,8 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
         lines_.push_back(Line{Pick::report_missing, said::library::report_missing(), {}});
         lines_.push_back(Line{Pick::report_narrow, said::library::report_narrow(), said::library::report_narrow_hint()});
         lines_.push_back(Line{Pick::report_junk, said::library::report_junk(), said::library::report_junk_hint()});
-        lines_.push_back(library_.holding == Holding::music ? Line{Pick::report_albums, said::library::report_albums(), said::library::report_albums_hint()}
-                                                            : Line{Pick::report_copies, said::library::report_copies(), {}});
+
+        if (library_.holding == Holding::music) lines_.push_back(Line{Pick::report_albums, said::library::report_albums(), said::library::report_albums_hint()});
     }
 
     if (!memories) {
@@ -225,7 +225,6 @@ bool LibraryChoices::picked(Pick one) const {
         case Pick::report_missing: return library_.reports.missing;
         case Pick::report_narrow: return library_.reports.narrow;
         case Pick::report_junk: return library_.reports.junk;
-        case Pick::report_copies: return library_.reports.copies;
         case Pick::report_albums: return library_.reports.albums;
         case Pick::choose_off:
         case Pick::choose70:
@@ -267,7 +266,6 @@ void LibraryChoices::chosen(std::size_t row) {
         case Pick::report_missing: made.reports.missing = !made.reports.missing; break;
         case Pick::report_narrow: made.reports.narrow = !made.reports.narrow; break;
         case Pick::report_junk: made.reports.junk = !made.reports.junk; break;
-        case Pick::report_copies: made.reports.copies = !made.reports.copies; break;
         case Pick::report_albums: made.reports.albums = !made.reports.albums; break;
         case Pick::choose_off:
         case Pick::choose70:

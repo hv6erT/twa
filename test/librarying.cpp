@@ -774,8 +774,8 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
     SAME(choice(view.choices(), 1), "  ◉ " + twa::said::library::films());
     SAME(choice(view.choices(), 2), "  ○ " + twa::said::library::music());
     SAME(choice(view.choices(), 3), "  ○ " + twa::said::library::memories());
-    SAME(view.choices().list().model().rows(), std::size_t{28});
-    SAME(choice(view.choices(), 25), "  ◉ " + twa::said::library::days("30"));
+    SAME(view.choices().list().model().rows(), std::size_t{27});
+    SAME(choice(view.choices(), 24), "  ◉ " + twa::said::library::days("30"));
 
     scene.press(Key{Code::down});
     scene.press(*tal::Key::from_string("Space"));
@@ -807,7 +807,7 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
 
     OUGHT(!card->library().nfo);
 
-    view.choices().list().current = std::size_t{27};
+    view.choices().list().current = std::size_t{26};
     scene.press(Key{Code::down});
     settled(desk, scene);
 
@@ -1064,7 +1064,7 @@ TRIAL("Library: a choice made while counting outlasts the guess") {
 // → Options of the library is grey, and does nothing, outside a library, Library → Tidy outside
 // one of films that has recognized everything. W10f: the threshold of choosing alone among the
 // choices; of music, the switch that corrects tags. W12a: what the review reports among the
-// choices, under its own line, kept in library.json; of films the copies, of music the albums.
+// choices, under its own line, kept in library.json; the albums only of music.
 TRIAL("Library: the options of the library of the active folder") {
     Desk desk;
     Scene scene{{.screen = {120, 40}}};
@@ -1096,7 +1096,7 @@ TRIAL("Library: the options of the library of the active folder") {
     OUGHT(dynamic_cast<twa::OptionsCard&>(*shown.card()).part() == twa::OptionsPart::library);
     OUGHT(scene.where(twa::said::library::options_heading("/home/Filmy")).has_value());
     OUGHT(view.list() != nullptr);
-    SAME(view.list()->model().rows(), std::size_t{28});
+    SAME(view.list()->model().rows(), std::size_t{27});
     SAME(view.list()->model().entry(11, 0).text, "  □ " + twa::said::library::certain());
 
     view.list()->focus();
@@ -1112,24 +1112,24 @@ TRIAL("Library: the options of the library of the active folder") {
 
     OUGHT(shelf_in(desk, "/home/Filmy").library == (Library{Holding::films, Server::plex, true, true}));
 
-    view.list()->current = std::size_t{27};
+    view.list()->current = std::size_t{26};
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
     SAME(shelf_in(desk, "/home/Filmy").library.trash_days, 0);
     SAME(view.list()->model().entry(12, 0).text, "  " + twa::said::library::reports());
-    SAME(view.list()->model().entry(17, 0).text, "  ■ " + twa::said::library::report_copies());
-    SAME(view.list()->model().entry(18, 0).text, twa::said::library::choosing());
+    SAME(view.list()->model().entry(16, 0).text, "  ■ " + twa::said::library::report_junk());
+    SAME(view.list()->model().entry(17, 0).text, twa::said::library::choosing());
 
-    view.list()->current = std::size_t{17};
+    view.list()->current = std::size_t{16};
     scene.press(*tal::Key::from_string("Space"));
     settled(desk, scene);
 
-    OUGHT(!shelf_in(desk, "/home/Filmy").library.reports.copies);
+    OUGHT(!shelf_in(desk, "/home/Filmy").library.reports.junk);
     OUGHT(shelf_in(desk, "/home/Filmy").library.reports.misplaced);
-    SAME(view.list()->model().entry(17, 0).text, "  □ " + twa::said::library::report_copies());
+    SAME(view.list()->model().entry(16, 0).text, "  □ " + twa::said::library::report_junk());
 
-    view.list()->current = std::size_t{21};
+    view.list()->current = std::size_t{20};
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
