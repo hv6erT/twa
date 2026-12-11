@@ -404,6 +404,7 @@ std::string written(const Library& one) {
     made.put("choosing", tal::json::Value{static_cast<std::int64_t>(one.choosing)});
     made.put("layout", tal::json::Value{std::string{layout_word(one.layout)}});
     made.put("dated_names", tal::json::Value{one.dated_names});
+    made.put("write_dates", tal::json::Value{one.write_dates});
 
     return tal::json::written(made, true) + "\n";
 }
@@ -412,7 +413,8 @@ std::string written(const Library& one) {
 // one, or none); or broken, with why and where, for a text that is not JSON, not an object, or
 // whose fields are missing or unknown. Its tags written from MusicBrainz (`retag`) and the threshold
 // of choosing alone (`choosing`, one of `choosing_thresholds`) may be missing: off; so may the
-// layout of memories (`layout`: by days) and their names by the moment taken (`dated_names`: on).
+// layout of memories (`layout`: by days), their names by the moment taken (`dated_names`: on) and
+// the writing of their dates set right (`write_dates`: on).
 Shelf read_shelf(std::string_view text) {
     Shelf made;
     tal::json::Value document;
@@ -494,6 +496,12 @@ Shelf read_shelf(std::string_view text) {
         if (dated->kind() != tal::json::Kind::boolean) return wrong("dated_names", dated);
 
         made.library.dated_names = dated->boolean();
+    }
+
+    if (const tal::json::Value* writing = document.find("write_dates")) {
+        if (writing->kind() != tal::json::Kind::boolean) return wrong("write_dates", writing);
+
+        made.library.write_dates = writing->boolean();
     }
 
     return made;

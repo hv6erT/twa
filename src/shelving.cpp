@@ -1444,11 +1444,11 @@ tal::Task<Recognized> Recognition::remembered(tal::fs::Entry one) {
 }
 
 // What the disk says of the photo or the recording at `file`: when it was taken, by its metadata
-// (of a recording, on the clock of the system's zone then), else by its name (`taken_of`), shown as
-// its title, with its year, the length of a recording and its format; where its layout and names
-// put it (by days into the folder of its day that has an event), a number after the name where
-// another memory is there or goes there (`MemoryPlaces`), in place when that is where it lies.
-// Unknown, with no target, when nothing says when it was taken.
+// (of a recording, on the clock it writes or of the system's zone then), else by its name
+// (`witnesses_local`, `taken_from`), shown as its title, with its year, the length of a recording
+// and its format; where its layout and names put it (by days into the folder of its day that has an
+// event), a number after the name where another memory is there or goes there (`MemoryPlaces`), in
+// place when that is where it lies. Unknown, with no target, when nothing says when it was taken.
 tal::Task<Recognized> Recognition::memory_recognized(tal::Path file) {
     Recognized made;
     tal::meta::Description told;
@@ -1463,8 +1463,7 @@ tal::Task<Recognized> Recognition::memory_recognized(tal::Path file) {
 
     if (told.properties.duration && recording(file.name())) made.length = seconds_clock(std::chrono::duration_cast<std::chrono::seconds>(*told.properties.duration));
 
-    const int offset = told.container && told.container->made ? system_offset(*told.container->made) : 0;
-    const std::optional<Taken> taken = taken_of(told, file.stem(), offset);
+    const std::optional<Taken> taken = taken_from(witnesses_local(told, file.stem()));
 
     if (!taken) {
         made.standing = Standing::unknown;

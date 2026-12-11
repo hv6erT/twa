@@ -31,6 +31,7 @@ struct Library {
     int choosing = 0;
     MemoryLayout layout = MemoryLayout::days;
     bool dated_names = true;
+    bool write_dates = true;
 
     friend bool operator==(const Library&, const Library&) = default;
 };

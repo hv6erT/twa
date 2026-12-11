@@ -4,7 +4,9 @@
 #include <array>
 #include <charconv>
 #include <cstddef>
+#include <cstdlib>
 #include <ctime>
+#include <utility>
 #include <vector>
 
 #include "tal/json.hpp"
@@ -447,24 +449,102 @@ int system_offset(std::chrono::system_clock::time_point at) {
     return static_cast<int>(std::chrono::duration_cast<std::chrono::minutes>(wall - std::chrono::floor<std::chrono::seconds>(at)).count());
 }
 
-// When the memory `told` describes, named `stem` (without its ending), was taken, and what says it:
-// its metadata (EXIF, XMP or IPTC of a photo); the time a recording was made, in UTC, on the clock
-// `offset` minutes east of it (none before 1971, which a camera writes when its clock was not set);
-// else its name. None where none of them says it.
-std::optional<Taken> taken_of(const tal::meta::Description& told, std::string_view stem, int offset) {
-    if (told.photo && !told.photo->taken.empty()) {
-        if (const std::optional<Moment> at = moment_written(told.photo->taken)) return Taken{*at, Whence::metadata};
-    }
+// The moment `at` on the clock of the system's own zone then, with its offset: it reads the zone of
+// the system.
+Moment moment_local(std::chrono::system_clock::time_point at) { return moment_at(at, system_offset(at)); }
+
+// What the memory `told` describes, named `stem` (without its ending), says of when it was taken:
+// its metadata (EXIF, XMP or IPTC of a photo); the time a recording was made, in UTC, on the clock of
+// the offset it writes beside it, else of the system's zone then (none before 1971, which a camera
+// writes when its clock was not set); its name. It reads the zone of the system.
+Witnesses witnesses_local(const tal::meta::Description& told, std::string_view stem) {
+    Witnesses made;
+
+    if (told.photo && !told.photo->taken.empty()) made.metadata = moment_written(told.photo->taken);
 
     if (told.container && told.container->made) {
-        const Moment at = moment_at(*told.container->made, offset);
+        const Moment at = told.container->offset ? moment_at(*told.container->made, *told.container->offset) : moment_local(*told.container->made);
 
-        if (at.year > 1970) return Taken{at, Whence::recording};
+        if (at.year > 1970) made.recorded = at;
     }
 
-    if (const std::optional<Moment> at = moment_named(stem)) return Taken{*at, Whence::name};
+    made.named = moment_named(stem);
+
+    return made;
+}
+
+// When a memory was taken by what `said` holds, each trusted before the next: its metadata, its
+// sidecar of XMP, the time it was recorded, what Google Takeout wrote, its name, and last the time
+// its file was changed; none where none says it.
+std::optional<Taken> taken_from(const Witnesses& said) {
+    const std::pair<const std::optional<Moment>*, Whence> order[] = {{&said.metadata, Whence::metadata}, {&said.sidecar, Whence::sidecar}, {&said.recorded, Whence::recording},
+                                                                     {&said.takeout, Whence::takeout},   {&said.named, Whence::name},       {&said.modified, Whence::file}};
+
+    for (const auto& [at, whence] : order)
+        if (*at) return Taken{**at, whence};
 
     return std::nullopt;
+}
+
+// Whether what `said` holds disagrees with `taken`, when it was taken by the most trusted of it: the
+// name says a time more than two minutes away (a whole number of hours away is mostly another
+// zone; a day alone, another day), or the memory was taken more than a day after its file was last
+// changed.
+bool dates_differ(const Witnesses& said, const Taken& taken) {
+    if (taken.whence != Whence::name && said.named) {
+        const Moment& named = *said.named;
+
+        if (!named.timed && (named.year != taken.at.year || named.month != taken.at.month || named.day != taken.at.day)) return true;
+
+        if (named.timed && std::llabs(seconds_between(named, taken.at)) > 120) return true;
+    }
+
+    return taken.whence != Whence::file && said.modified && seconds_between(*said.modified, taken.at) > 86'400;
+}
+
+// The seconds from `from` to `to` on the wall clock, their offsets aside; a day alone counts from
+// its midnight.
+std::int64_t seconds_between(const Moment& from, const Moment& to) {
+    const auto seconds = [](const Moment& at) {
+        const std::chrono::sys_days day{std::chrono::year{at.year} / at.month / at.day};
+
+        return std::chrono::duration_cast<std::chrono::seconds>(day.time_since_epoch()).count() + at.hour * 3600LL + at.minute * 60LL + at.second;
+    };
+
+    return seconds(to) - seconds(from);
+}
+
+// `at` moved by `seconds` on its wall clock, its offset kept; a day alone becomes timed at its
+// midnight first.
+Moment moment_shifted(const Moment& at, std::int64_t seconds) {
+    const std::chrono::sys_days day{std::chrono::year{at.year} / at.month / at.day};
+    const auto moved = std::chrono::sys_seconds{day} + std::chrono::seconds{at.hour * 3600LL + at.minute * 60LL + at.second + seconds};
+    Moment made = moment_at(moved, 0);
+
+    made.offset = at.offset;
+
+    return made;
+}
+
+// The moment typed by hand: "2024-07-14 08.15.00" as twa names memories, or with ":" in the time,
+// "2024-07-14 08.15" without the seconds, or a day alone; none for other text.
+std::optional<Moment> moment_typed(std::string_view text) {
+    std::string made{text};
+
+    while (!made.empty() && made.back() == ' ') made.pop_back();
+
+    while (!made.empty() && made.front() == ' ') made.erase(made.begin());
+
+    if (made.size() == 16) made += ":00";
+
+    for (std::size_t at = 11; at < made.size(); ++at)
+        if (made[at] == '.') made[at] = ':';
+
+    if (made.size() > 10 && made[10] == ' ') made[10] = 'T';
+
+    if (made.size() != 10 && made.size() != 19) return std::nullopt;
+
+    return moment_written(made);
 }
 
 // Where the memory lying at `now` under the root of a library (parted by "/") goes when it was taken

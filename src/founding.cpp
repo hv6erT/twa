@@ -64,8 +64,8 @@ private:
 // The choices of a library, in the class "library", the same where it is founded and in its options:
 // what it holds (films and series, music, memories); for films and music the server whose layout of
 // names it keeps (Jellyfin, Plex, Kodi) and whether descriptions go to NFO files, for memories the
-// layout of their folders (by days, months or events, or in place) and whether they are named by
-// the moment they were taken; then tidying: whether what is certain is carried without a plan, of
+// layout of their folders (by days, months or events, or in place), whether they are named by the
+// moment they were taken and whether their dates set right are written; then tidying: whether what is certain is carried without a plan, of
 // music whether the tags of the release chosen are written (`retag`); the threshold of choosing
 // alone (off, 70, 80, 90%) where sources are asked, of films and music; last the days of the
 // library's trash. Each group under its heading, with why where it was guessed; the groups of
@@ -117,6 +117,8 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
         lines_.push_back(Line{Pick::in_place, said::library::in_place(), said::library::in_place_hint(), true});
         lines_.push_back(Line{std::nullopt, said::library::names(), {}});
         lines_.push_back(Line{Pick::dated_names, said::library::dated_names(), said::library::dated_names_hint()});
+        lines_.push_back(Line{std::nullopt, said::library::dates(), {}});
+        lines_.push_back(Line{Pick::write_dates, said::library::write_dates(), said::library::write_dates_hint()});
     } else {
         lines_.push_back(Line{std::nullopt, said::library::server(), said::library::server_hint()});
         lines_.push_back(Line{Pick::jellyfin, "Jellyfin", server_why_, true});
@@ -202,6 +204,7 @@ bool LibraryChoices::picked(Pick one) const {
         case Pick::by_events: return library_.layout == MemoryLayout::events;
         case Pick::in_place: return library_.layout == MemoryLayout::kept;
         case Pick::dated_names: return library_.dated_names;
+        case Pick::write_dates: return library_.write_dates;
         case Pick::certain: return library_.certain;
         case Pick::retag: return library_.retag;
         case Pick::choose_off:
@@ -237,6 +240,7 @@ void LibraryChoices::chosen(std::size_t row) {
         case Pick::by_events: made.layout = MemoryLayout::events; break;
         case Pick::in_place: made.layout = MemoryLayout::kept; break;
         case Pick::dated_names: made.dated_names = !made.dated_names; break;
+        case Pick::write_dates: made.write_dates = !made.write_dates; break;
         case Pick::certain: made.certain = !made.certain; break;
         case Pick::retag: made.retag = !made.retag; break;
         case Pick::choose_off:
@@ -299,7 +303,7 @@ std::vector<std::pair<std::string, std::string>> FoundingCard::examples() const 
 
                 moving.emplace_back(now, track_placed(track, track.discs.value_or(1) > 1 || track.disc.value_or(1) > 1, tal::text::lowered(one.extension())));
             } else if (library_.holding == Holding::memories && photo(one.name())) {
-                const std::optional<Taken> taken = taken_of(told, one.stem(), 0);
+                const std::optional<Taken> taken = taken_from(witnesses_local(told, one.stem()));
 
                 moving.emplace_back(now, taken ? memory_placed(now, taken->at, library_.layout, library_.dated_names) : std::string{});
             }

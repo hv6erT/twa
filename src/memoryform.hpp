@@ -22,13 +22,36 @@
 
 namespace twa {
 
-struct Gathered {
-    enum class Lot { day, undated, others };
+struct ShiftAsked : tal::Event {
+    explicit ShiftAsked(Moment given) : real(given) {}
 
-    Lot lot = Lot::day;
-    std::size_t day = 0;
+    Moment real;
+};
 
-    friend bool operator==(const Gathered&, const Gathered&) = default;
+class TimeShiftForm : public tal::Form {
+public:
+    TimeShiftForm(std::shared_ptr<MemoryIntake> intake, Gathered pick);
+
+    [[nodiscard]] tal::Field& field() const { return *field_; }
+
+    [[nodiscard]] std::string said() const { return *said_->text; }
+
+    [[nodiscard]] std::string shifting() const { return *shifting_->text; }
+
+    void focused();
+
+private:
+    void typed();
+
+    std::shared_ptr<MemoryIntake> intake_;
+    Gathered pick_;
+    tal::Label* said_ = nullptr;
+    tal::Field* field_ = nullptr;
+    tal::Label* shifting_ = nullptr;
+    std::shared_ptr<tal::Action> go_;
+    std::shared_ptr<tal::Action> cancel_;
+    tal::Hook standing_;
+    tal::Hooks heard_;
 };
 
 struct EventGiven : tal::Event {
@@ -63,7 +86,7 @@ public:
 private:
     void day_shown(std::size_t day);
 
-    void undated_shown();
+    void aside_shown(Gathered::Lot lot);
 
     void others_shown();
 
@@ -109,6 +132,8 @@ public:
     [[nodiscard]] const tal::Action& go() const { return *go_; }
 
     void focused();
+
+    void shifting();
 
 protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override;

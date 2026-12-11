@@ -180,40 +180,106 @@ TRIAL("Memories: the folder of a memory in each layout") {
     SAME(twa::memory_folder(at, MemoryLayout::kept, "Hel"), std::string{});
 }
 
-// When a memory was taken: by the metadata of a photo, with its offset; by the time a recording was
-// made, in UTC on the clock given (none before 1971, a clock never set); else by its name; none
-// where nothing says it.
-TRIAL("Memories: when a memory was taken, and what says it") {
+// What says when a memory was taken: the metadata of a photo, with its offset; the time a recording
+// was made, in UTC, on the clock of the offset it writes (none before 1971, a clock never set); its
+// name. Trusted in order: metadata, sidecar, recording, Takeout, name, the file's time of change
+// last.
+TRIAL("Memories: what says when a memory was taken, trusted in order") {
     tal::meta::Description photo;
 
     photo.photo = tal::meta::Photo{};
     photo.photo->taken = "2024-07-14T18:32:05+02:00";
 
-    const std::optional<twa::Taken> shot = twa::taken_of(photo, "IMG_20200101_000000", 0);
+    const twa::Witnesses shot = twa::witnesses_local(photo, "IMG_20200101_000000");
 
-    OUGHT(shot && shot->whence == twa::Whence::metadata);
-    SAME(twa::moment_text(shot->at), std::string{"2024-07-14T18:32:05+02:00"});
+    SAME(twa::moment_text(shot.metadata.value()), std::string{"2024-07-14T18:32:05+02:00"});
+    SAME(twa::moment_text(shot.named.value()), std::string{"2020-01-01T00:00:00"});
+    OUGHT(twa::taken_from(shot)->whence == twa::Whence::metadata);
 
     tal::meta::Description clip;
 
     clip.container = tal::meta::Container{};
     clip.container->made = std::chrono::sys_days{std::chrono::year{2024} / 7 / 14} + std::chrono::hours{17};
+    clip.container->offset = -300;
 
-    const std::optional<twa::Taken> recorded = twa::taken_of(clip, "VID_20240714_190000", 120);
+    const twa::Witnesses recorded = twa::witnesses_local(clip, "VID_20240714_120000");
 
-    OUGHT(recorded && recorded->whence == twa::Whence::recording);
-    SAME(twa::moment_text(recorded->at), std::string{"2024-07-14T19:00:00+02:00"});
+    SAME(twa::moment_text(recorded.recorded.value()), std::string{"2024-07-14T12:00:00-05:00"});
+    OUGHT(twa::taken_from(recorded)->whence == twa::Whence::recording);
 
     clip.container->made = std::chrono::sys_days{std::chrono::year{1904} / 1 / 1};
-
-    const std::optional<twa::Taken> unset = twa::taken_of(clip, "VID_20240714_190000", 120);
-
-    OUGHT(unset && unset->whence == twa::Whence::name);
-    SAME(twa::moment_text(unset->at), std::string{"2024-07-14T19:00:00"});
+    OUGHT(!twa::witnesses_local(clip, "x").recorded);
 
     photo.photo->taken = "nieznana";
-    OUGHT(!twa::taken_of(photo, "babcia 1985", 0).has_value());
-    OUGHT(!twa::taken_of(tal::meta::Description{}, "skan", 0).has_value());
+    OUGHT(twa::witnesses_local(photo, "babcia 1985") == twa::Witnesses{});
+    OUGHT(!twa::taken_from(twa::Witnesses{}).has_value());
+
+    const Moment at = *twa::moment_written("2024-07-14T10:00:00");
+    twa::Witnesses all{at, at, at, at, at, at};
+    const std::vector<twa::Whence> order{twa::Whence::metadata, twa::Whence::sidecar, twa::Whence::recording, twa::Whence::takeout, twa::Whence::name, twa::Whence::file};
+
+    for (const twa::Whence one : order) {
+        SAME(static_cast<int>(twa::taken_from(all)->whence), static_cast<int>(one));
+
+        switch (one) {
+            case twa::Whence::metadata: all.metadata.reset(); break;
+            case twa::Whence::sidecar: all.sidecar.reset(); break;
+            case twa::Whence::recording: all.recorded.reset(); break;
+            case twa::Whence::takeout: all.takeout.reset(); break;
+            case twa::Whence::name: all.named.reset(); break;
+            default: break;
+        }
+    }
+}
+
+// Dates that differ: a name more than two minutes away from the date taken (a whole hour away
+// too), a day alone that is another day, a memory taken more than a day after its file was last
+// changed (by its name too); two minutes, the same day, a camera set in the past, and the time of
+// the file that dated it itself do not.
+TRIAL("Memories: dates that differ") {
+    const auto at = [](std::string_view text) { return *twa::moment_written(text); };
+    const auto differ = [&at](std::optional<std::string_view> named, std::optional<std::string_view> modified, std::string_view taken, twa::Whence whence) {
+        twa::Witnesses said;
+
+        if (named) said.named = *twa::moment_written(*named);
+
+        if (modified) said.modified = *twa::moment_written(*modified);
+
+        return twa::dates_differ(said, twa::Taken{at(taken), whence});
+    };
+
+    OUGHT(differ("2024-07-14T18:32:05", std::nullopt, "2024-07-14T17:32:05", twa::Whence::metadata));
+    OUGHT(differ("2024-07-14T18:32:05", std::nullopt, "2024-07-14T18:35:06", twa::Whence::metadata));
+    OUGHT(!differ("2024-07-14T18:32:05", std::nullopt, "2024-07-14T18:34:05", twa::Whence::metadata));
+    OUGHT(differ("2024-07-15", std::nullopt, "2024-07-14T18:00:00", twa::Whence::recording));
+    OUGHT(!differ("2024-07-14", std::nullopt, "2024-07-14T18:00:00", twa::Whence::recording));
+    OUGHT(differ(std::nullopt, "2024-07-14T08:00:00", "2024-07-15T08:00:01", twa::Whence::metadata));
+    OUGHT(!differ(std::nullopt, "2024-07-14T08:00:00", "2024-07-15T08:00:00", twa::Whence::metadata));
+    OUGHT(!differ(std::nullopt, "2024-07-14T08:00:00", "2019-01-01T00:03:12", twa::Whence::metadata));
+    OUGHT(!differ("2024-07-14T18:32:05", "2025-01-01T00:00:00", "2024-07-14T18:32:05", twa::Whence::name));
+    OUGHT(differ("2024-07-14T18:32:05", "2020-01-01T00:00:00", "2024-07-14T18:32:05", twa::Whence::name));
+    OUGHT(!differ(std::nullopt, "2024-07-14T08:00:00", "2024-07-14T08:00:00", twa::Whence::file));
+}
+
+// The seconds between moments on the wall clock, a moment shifted by them across days and back,
+// and the times typed by hand: as twa names memories, with colons, without the seconds, a day
+// alone; anything else none.
+TRIAL("Memories: moments between, shifted and typed") {
+    const Moment from = *twa::moment_written("2019-01-01T00:03:12");
+    const Moment to = *twa::moment_written("2024-07-14T08:15:00+02:00");
+    const std::int64_t by = twa::seconds_between(from, to);
+
+    SAME(twa::moment_text(twa::moment_shifted(*twa::moment_written("2019-01-01T00:09:40"), by)), std::string{"2024-07-14T08:21:28"});
+    SAME(twa::moment_text(twa::moment_shifted(to, -by)), std::string{"2019-01-01T00:03:12+02:00"});
+    SAME(twa::seconds_between(to, from), -by);
+    SAME(twa::moment_text(twa::moment_shifted(*twa::moment_written("2024-02-28T23:30:00"), 3600)), std::string{"2024-02-29T00:30:00"});
+
+    for (const auto& [typed, made] : {std::pair{"2024-07-14 08.15.00", "2024-07-14T08:15:00"}, std::pair{" 2024-07-14 08:15:00 ", "2024-07-14T08:15:00"},
+                                      std::pair{"2024-07-14 08.15", "2024-07-14T08:15:00"}, std::pair{"2024-07-14", "2024-07-14"}}) {
+        SAME(twa::moment_text(twa::moment_typed(typed).value()), std::string{made});
+    }
+
+    for (const std::string_view one : {"", "14.07.2024", "2024-07-14 8.15", "2024-07-14 25.00.00", "jutro"}) OUGHT(!twa::moment_typed(one).has_value());
 }
 
 // Where a memory goes in each layout, named by when it was taken or by its own name: a folder of
@@ -359,8 +425,8 @@ TRIAL("Memories: the companions of a memory") {
 
 // Memories coming into a library by days: each day's memories go into one folder, of the event a
 // folder of theirs names, else of the folder of that day the library has with an event; a name
-// taken there gets "-2", a companion goes beside its memory under its new name; what nothing dates
-// waits aside, other files stay, what is hidden is not met. The event named by hand moves a day's
+// taken there gets "-2", a companion goes beside its memory under its new name; what its file alone
+// dates waits aside, other files stay, what is hidden is not met. The event named by hand moves a day's
 // memories to a folder of that name; a day turned out stays out. Carried in, the steps make the new
 // folder and copy every memory chosen with its companion.
 TRIAL("Memories: coming into a library by days") {
@@ -379,7 +445,11 @@ TRIAL("Memories: coming into a library by days") {
     desk.file("/T/.nomedia", "");
     desk.file("/Z/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg", "");
 
-    twa::MemoryIntake intake{files, Path{"/Z"}, twa::Library{twa::Holding::memories}, twa::Operation::Kind::copy, Path{"/T"}, tal::wait(desk.loop, desk.memory->list(Path{"/T"}))};
+    twa::Library library{twa::Holding::memories};
+
+    library.write_dates = false;
+
+    twa::MemoryIntake intake{files, Path{"/Z"}, library, twa::Operation::Kind::copy, Path{"/T"}, tal::wait(desk.loop, desk.memory->list(Path{"/T"}))};
     std::optional<Carried> asked;
     const tal::Hook heard = intake.on<twa::ShelveAsked>([&asked](twa::ShelveAsked& what) { asked = Carried{what.kind, what.shelving, what.items}; });
 
@@ -401,8 +471,8 @@ TRIAL("Memories: coming into a library by days") {
     SAME(targets(0), (std::vector<std::string>{"2024/2024-07-14 Hel/2024-07-14 18.32.05-2.jpg", "2024/2024-07-14 Hel/2024-07-14 19.00.00.mp4", "2024/2024-07-14 Hel/2024-07-14 20.00.00.jpg"}));
     SAME(targets(1), (std::vector<std::string>{"2024/2024-07-15 Plaża/2024-07-15 WA0003.jpg"}));
     SAME(intake.memories()[intake.days()[0].memories[0]].companions.size(), std::size_t{1});
-    SAME(intake.undated().size(), std::size_t{1});
-    SAME(intake.memories()[intake.undated()[0]].now, std::string{"skan.jpg"});
+    SAME(intake.aside(twa::Gathered::Lot::modified).size(), std::size_t{1});
+    SAME(intake.memories()[intake.aside(twa::Gathered::Lot::modified)[0]].now, std::string{"skan.jpg"});
     SAME(intake.staying().size(), std::size_t{1});
     SAME(intake.staying()[0].where.name(), std::string_view{"Thumbs.db"});
     SAME(intake.chosen(), std::size_t{4});
@@ -441,7 +511,11 @@ TRIAL("Memories: a library of them reviewed by days") {
     desk.file("/Z/Telefon/DCIM/IMG_20240716_090000.jpg", "");
     desk.file("/Z/Telefon/notatka.txt", "");
 
-    twa::MemoryIntake intake{files, Path{"/Z"}, twa::Library{twa::Holding::memories}};
+    twa::Library library{twa::Holding::memories};
+
+    library.write_dates = false;
+
+    twa::MemoryIntake intake{files, Path{"/Z"}, library};
     std::optional<Carried> asked;
     const tal::Hook heard = intake.on<twa::ShelveAsked>([&asked](twa::ShelveAsked& what) { asked = Carried{what.kind, what.shelving, what.items}; });
 
@@ -533,7 +607,10 @@ TRIAL("Memories: copied in by days in their window, taken back, then reviewed") 
     desk.file("/Telefon/DCIM/VID_20240715_090000.mp4", "b");
     desk.file("/Telefon/DCIM/skan.jpg", "c");
     desk.file("/Telefon/DCIM/Thumbs.db", "t");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Zdjęcia"}, twa::Library{twa::Holding::memories}));
+    twa::Library library{twa::Holding::memories};
+
+    library.write_dates = false;
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Zdjęcia"}, library));
 
     Shown shown{desk, scene};
     tal::Handed held;
@@ -557,7 +634,7 @@ TRIAL("Memories: copied in by days in their window, taken back, then reviewed") 
     OUGHT(window->picked() == (twa::Gathered{twa::Gathered::Lot::day, 0}));
     SAME(window->pane().head().title(), std::string{"2024-07-14"});
     OUGHT(scene.where(twa::said::memories::photos(1, "1")).has_value());
-    OUGHT(scene.where(twa::said::memories::dated(twa::said::memories::by_name("1"))).has_value());
+    OUGHT(scene.where(twa::said::memories::dated(twa::said::memories::whence_name() + " 1")).has_value());
     SAME(window->pane().head().whither(), std::string{"2024/2024-07-14/"});
     OUGHT(window->pane().eventful());
     OUGHT(scene.where("+ IMG_20240714_183205.jpg.xmp").has_value());
@@ -614,4 +691,221 @@ TRIAL("Memories: copied in by days in their window, taken back, then reviewed") 
     OUGHT(on_disk(desk, "/Zdjęcia/2024/2024-07-16 Sopot/2024-07-16 09.00.00.jpg"));
     OUGHT(!on_disk(desk, "/Zdjęcia/Inne"));
     OUGHT(on_disk(desk, "/Zdjęcia/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg"));
+}
+
+namespace {
+
+// A JPEG at `where` on the disk of `desk`, taken (by its EXIF) at `taken` with the camera `model`
+// of Sony, or without either where they are empty.
+void jpeg_at(Desk& desk, const char* where, std::string_view taken = {}, std::string_view model = {}) {
+    desk.file(where, std::string{twa::media::jpeg});
+
+    tal::meta::Edit edit;
+    std::vector<tal::meta::Change> changes;
+
+    if (!taken.empty()) edit.taken = std::string{taken};
+
+    if (!model.empty()) {
+        changes.push_back({tal::meta::Scheme::xmp, "Xmp.tiff.Make", {std::string{"Sony"}}});
+        changes.push_back({tal::meta::Scheme::xmp, "Xmp.tiff.Model", {std::string{model}}});
+    }
+
+    if (!taken.empty() || !model.empty()) tal::wait(desk.loop, tal::meta::written(Path{where}, edit, changes, tal::Port<tal::fs::Files>{desk.memory}));
+}
+
+// When the photo at `where` on the disk of `desk` was taken, by its metadata; "none" without.
+std::string taken_at(Desk& desk, const char* where) {
+    const tal::meta::Description told = tal::wait(desk.loop, tal::meta::described(Path{where}, tal::Port<tal::fs::Files>{desk.memory}));
+
+    return told.photo && !told.photo->taken.empty() ? told.photo->taken : std::string{"none"};
+}
+
+}
+
+// Dates set right as memories come in: a photo whose EXIF and name differ by an hour waits aside
+// until its date is taken as it is; a camera set in the past moves, both its photos, by the real
+// time of the first, into another day; a photo its file alone dates takes the real time typed.
+// Carried in, a memory dated by its name, by hand or by its file goes in ahead, its date written:
+// into EXIF with what it was (none) kept, into a new sidecar beside a recording, into the sidecar
+// it has; one dated by its metadata simply goes in.
+TRIAL("Memories: dates set right as they come in, and written") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+
+    for (const char* one : {"/T", "/Z/.twa"}) desk.folder(one);
+
+    jpeg_at(desk, "/T/IMG_20240714_183205.jpg", "2024-07-14T17:32:05");
+    jpeg_at(desk, "/T/DSC00012.JPG", "2019-01-01T00:03:12", "ILCE-6000");
+    jpeg_at(desk, "/T/DSC00013.JPG", "2019-01-01T00:09:40", "ILCE-6000");
+    jpeg_at(desk, "/T/skan.jpg");
+    jpeg_at(desk, "/T/IMG_20240716_120000.jpg");
+    desk.file("/T/IMG_20240716_120000.jpg.xmp", "");
+    desk.file("/T/VID_20240716_130000.mp4", "v");
+
+    twa::MemoryIntake intake{files, Path{"/Z"}, twa::Library{twa::Holding::memories}, twa::Operation::Kind::copy, Path{"/T"}, tal::wait(desk.loop, desk.memory->list(Path{"/T"}))};
+    std::optional<Carried> asked;
+    const tal::Hook heard = intake.on<twa::ShelveAsked>([&asked](twa::ShelveAsked& what) { asked = Carried{what.kind, what.shelving, what.items}; });
+
+    QUIETED(desk.loop);
+
+    const auto named = [&intake](const std::vector<std::size_t>& all) {
+        std::vector<std::string> made;
+
+        for (const std::size_t at : all) made.push_back(intake.memories()[at].now);
+
+        return made;
+    };
+    const auto day_of = [&intake](std::string_view text) {
+        for (std::size_t at = 0; at < intake.days().size(); ++at)
+            if (twa::moment_text(intake.days()[at].day) == text) return at;
+
+        return intake.days().size();
+    };
+
+    SAME(named(intake.aside(twa::Gathered::Lot::differing)), std::vector<std::string>{"IMG_20240714_183205.jpg"});
+    SAME(named(intake.aside(twa::Gathered::Lot::modified)), std::vector<std::string>{"skan.jpg"});
+    OUGHT(intake.aside(twa::Gathered::Lot::undated).empty());
+    SAME(named(intake.days()[day_of("2019-01-01")].memories), (std::vector<std::string>{"DSC00012.JPG", "DSC00013.JPG"}));
+    SAME(intake.memories()[intake.days()[day_of("2019-01-01")].memories[0]].camera, std::string{"Sony ILCE-6000"});
+    SAME(intake.shifted_with(twa::Gathered{twa::Gathered::Lot::day, day_of("2019-01-01")}).size(), std::size_t{2});
+
+    intake.accept(twa::Gathered{twa::Gathered::Lot::differing});
+    QUIETED(desk.loop);
+
+    OUGHT(intake.aside(twa::Gathered::Lot::differing).empty());
+    SAME(named(intake.days()[day_of("2024-07-14")].memories), std::vector<std::string>{"IMG_20240714_183205.jpg"});
+
+    intake.shift(twa::Gathered{twa::Gathered::Lot::day, day_of("2019-01-01")}, *twa::moment_typed("2024-07-14 08.15.00"));
+    QUIETED(desk.loop);
+
+    SAME(day_of("2019-01-01"), intake.days().size());
+    SAME(named(intake.days()[day_of("2024-07-14")].memories), (std::vector<std::string>{"DSC00012.JPG", "DSC00013.JPG", "IMG_20240714_183205.jpg"}));
+
+    intake.shift(twa::Gathered{twa::Gathered::Lot::modified}, *twa::moment_typed("2024-07-15 10.00.00"));
+    QUIETED(desk.loop);
+
+    OUGHT(intake.aside(twa::Gathered::Lot::modified).empty());
+    SAME(named(intake.days()[day_of("2024-07-15")].memories), std::vector<std::string>{"skan.jpg"});
+    SAME(intake.chosen(), std::size_t{6});
+
+    intake.run();
+    QUIETED(desk.loop);
+
+    OUGHT(asked.has_value());
+
+    std::vector<std::string> placed;
+
+    for (const twa::Operation::Placing& one : asked->shelving.placings) placed.push_back(one.to.text());
+
+    SAME(placed, std::vector<std::string>{"/Z/2024/2024-07-14/2024-07-14 17.32.05.jpg"});
+
+    std::vector<std::string> altered;
+
+    for (const twa::Operation::Trace& one : asked->shelving.before)
+        if (one.deed == twa::Operation::Deed::altered) altered.push_back(one.from.text());
+
+    SAME(altered, (std::vector<std::string>{"/Z/2024/2024-07-14/2024-07-14 08.15.00.jpg", "/Z/2024/2024-07-14/2024-07-14 08.21.28.jpg", "/Z/2024/2024-07-15/2024-07-15 10.00.00.jpg",
+                                            "/Z/2024/2024-07-16/2024-07-16 12.00.00.jpg.xmp", "/Z/2024/2024-07-16/2024-07-16 13.00.00.mp4.xmp"}));
+
+    const auto trace_of = [&asked](std::string_view path) {
+        for (const twa::Operation::Trace& one : asked->shelving.before)
+            if (one.deed == twa::Operation::Deed::altered && one.from.text() == path) return one;
+
+        return twa::Operation::Trace{};
+    };
+    const twa::Operation::Trace first = trace_of("/Z/2024/2024-07-14/2024-07-14 08.15.00.jpg");
+
+    OUGHT(first.after.photo && first.after.photo->set.taken == std::optional<std::string>{"2024-07-14T08:15:00"});
+    OUGHT(first.before.photo && first.before.photo->set.taken == std::optional<std::string>{"2019-01-01T00:03:12"});
+
+    const twa::Operation::Trace made = trace_of("/Z/2024/2024-07-16/2024-07-16 13.00.00.mp4.xmp");
+
+    OUGHT(made.after.content == std::optional<std::optional<std::string>>{std::string{}});
+    OUGHT(made.before.content == std::optional<std::optional<std::string>>{std::optional<std::string>{}});
+    OUGHT(made.after.tags && made.after.tags->taken == std::optional<std::string>{"2024-07-16T13:00:00"});
+
+    const twa::Operation::Trace beside = trace_of("/Z/2024/2024-07-16/2024-07-16 12.00.00.jpg.xmp");
+
+    OUGHT(beside.after.tags && beside.after.tags->taken == std::optional<std::string>{"2024-07-16T12:00:00"});
+    OUGHT(beside.before.fields && beside.before.fields->size() == 2);
+}
+
+// Dates written as memories are copied in, and taken back: Ctrl+T on the photo its file alone dates
+// opens the window that shifts the time, which says what it has and what the time typed makes;
+// "Shift" moves it into its day. Carried in, the copies have their dates in EXIF (the photo of the
+// phone dated by its name too), a recording gets a sidecar beside it, the originals stay as they
+// were; Ctrl+Z takes it all back, the sidecar too.
+TRIAL("Memories: dates shifted in their window, written as they are copied in, taken back") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    desk.folder("/Telefon/DCIM");
+    desk.folder("/Zdjęcia");
+    jpeg_at(desk, "/Telefon/DCIM/IMG_20240714_183205.jpg");
+    jpeg_at(desk, "/Telefon/DCIM/skan.jpg");
+    desk.file("/Telefon/DCIM/VID_20240714_190000.mp4", "v");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Zdjęcia"}, twa::Library{twa::Holding::memories}));
+
+    Shown shown{desk, scene};
+    tal::Handed held;
+
+    held.paths.push_back(Path{"/Telefon/DCIM"});
+    held.how = tal::Handing::copy;
+    desk.clipboard->files = held;
+    shown.screen->workspace().activate(*shown.screen->workspace().panes()[1]);
+    scene.press(tal::Key{U'v', tal::Mods{.ctrl = true}});
+    shown.settled();
+
+    twa::MemoryForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+    OUGHT(scene.where(twa::said::memories::modified()).has_value());
+    OUGHT(std::any_of(window->pane().files().begin(), window->pane().files().end(), [](const std::string& one) { return one.ends_with(twa::said::memories::written()); }));
+
+    const auto row = std::find(window->rows().begin(), window->rows().end(), std::optional<twa::Gathered>{twa::Gathered{twa::Gathered::Lot::modified}});
+
+    OUGHT(row != window->rows().end());
+    window->list().current = static_cast<std::size_t>(row - window->rows().begin());
+    shown.settled();
+
+    SAME(window->pane().head().title(), twa::said::memories::modified());
+    OUGHT(window->keys().find(twa::said::memories::keys_shift()) != std::string::npos);
+
+    scene.press(*tal::Key::from_string("Ctrl+T"));
+    shown.settled();
+
+    auto* shift = dynamic_cast<twa::TimeShiftForm*>(shown.layers->top());
+
+    OUGHT(shift != nullptr);
+    OUGHT(shift->said().starts_with("skan.jpg"));
+    OUGHT(shift->field().focused());
+
+    shift->field().text = std::string{"2024-07-15 10.00.00"};
+    shown.settled();
+
+    OUGHT(shift->shifting().find(twa::said::memories::photos(1, "1")) != std::string::npos);
+
+    scene.press(tal::Key{tal::Code::enter});
+    shown.settled();
+
+    OUGHT(shown.window() == window);
+    OUGHT(window->intake()->aside(twa::Gathered::Lot::modified).empty());
+    SAME(window->intake()->days().size(), std::size_t{2});
+
+    scene.press(*tal::Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    SAME(taken_at(desk, "/Zdjęcia/2024/2024-07-14/2024-07-14 18.32.05.jpg"), std::string{"2024-07-14T18:32:05"});
+    SAME(taken_at(desk, "/Zdjęcia/2024/2024-07-15/2024-07-15 10.00.00.jpg"), std::string{"2024-07-15T10:00:00"});
+    SAME(taken_at(desk, "/Zdjęcia/2024/2024-07-14/2024-07-14 19.00.00.mp4.xmp"), std::string{"2024-07-14T19:00:00"});
+    SAME(taken_at(desk, "/Telefon/DCIM/IMG_20240714_183205.jpg"), std::string{"none"});
+    SAME(taken_at(desk, "/Telefon/DCIM/skan.jpg"), std::string{"none"});
+
+    scene.press(tal::Key{U'z', tal::Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(!on_disk(desk, "/Zdjęcia/2024/2024-07-14/2024-07-14 18.32.05.jpg"));
+    OUGHT(!on_disk(desk, "/Zdjęcia/2024/2024-07-14/2024-07-14 19.00.00.mp4.xmp"));
+    OUGHT(!on_disk(desk, "/Zdjęcia/2024"));
+    OUGHT(on_disk(desk, "/Telefon/DCIM/skan.jpg"));
 }

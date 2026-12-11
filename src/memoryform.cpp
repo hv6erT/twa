@@ -1,7 +1,10 @@
 #include "memoryform.hpp"
 
 #include <algorithm>
+#include <cstdint>
+#include <map>
 #include <set>
+#include <tuple>
 #include <utility>
 
 #include "tal/key.hpp"
@@ -89,6 +92,49 @@ std::string one_of(const std::string& base, const std::set<std::string>& all) {
     if (all.empty()) return {};
 
     return all.size() == 1 ? base + *all.begin() : base + (base.empty() ? "" : " · ") + said::memories::many_folders();
+}
+
+// The word of what dated a memory: "metadata", "name", "file"…
+std::string whence_word(Whence whence) {
+    switch (whence) {
+        case Whence::metadata: return said::memories::whence_metadata();
+        case Whence::sidecar: return said::memories::whence_sidecar();
+        case Whence::recording: return said::memories::whence_recording();
+        case Whence::takeout: return said::memories::whence_takeout();
+        case Whence::name: return said::memories::whence_name();
+        case Whence::file: return said::memories::whence_file();
+        case Whence::given: return said::memories::whence_given();
+    }
+
+    return {};
+}
+
+// `at` as twa names memories: "2024-07-14 18.32.05", or the day alone.
+std::string moment_named_as(const Moment& at) {
+    const std::string text = moment_text(at);
+
+    if (!at.timed) return text;
+
+    std::string clock = text.substr(11, 8);
+
+    std::replace(clock.begin(), clock.end(), ':', '.');
+
+    return text.substr(0, 10) + " " + clock;
+}
+
+// What disagrees with when the memory `one` was taken: the name, else the time of its file, with
+// the moment it says ("name 2024-07-14 08.15.00"); none where nothing does.
+std::string disagreeing(const MemoryIntake::Memory& one) {
+    const Witnesses& said = one.witnesses;
+
+    if (!one.taken) return {};
+
+    if (one.taken->whence != Whence::name && said.named && (seconds_between(*said.named, one.taken->at) > 120 || seconds_between(*said.named, one.taken->at) < -120))
+        return whence_word(Whence::name) + " " + moment_named_as(*said.named);
+
+    if (said.modified) return whence_word(Whence::file) + " " + moment_named_as(*said.modified);
+
+    return {};
 }
 
 // The day `day` of `intake` as its row and its head name it: "2024-07-14 · Hel", or the day alone.
@@ -202,7 +248,9 @@ void DayPane::shown(std::optional<Gathered> one) {
 
     switch (one->lot) {
         case Gathered::Lot::day: day_shown(one->day); break;
-        case Gathered::Lot::undated: undated_shown(); break;
+        case Gathered::Lot::differing:
+        case Gathered::Lot::modified:
+        case Gathered::Lot::undated: aside_shown(one->lot); break;
         case Gathered::Lot::others: others_shown(); break;
     }
 }
@@ -230,7 +278,7 @@ void DayPane::day_shown(std::size_t day) {
     const MemoryIntake::Day& one = intake.days()[day];
     std::size_t photos = 0;
     std::size_t recordings = 0;
-    std::size_t by[3] = {0, 0, 0};
+    std::map<Whence, std::size_t> by;
     std::set<std::string> whence;
     std::set<std::string> whither;
     std::optional<tal::Path> drawn;
@@ -240,7 +288,7 @@ void DayPane::day_shown(std::size_t day) {
         const std::string ending = tal::text::lowered(memory.entry.where.extension());
 
         (recording(memory.entry.where.name()) ? recordings : photos) += 1;
-        by[static_cast<std::size_t>(memory.taken->whence)] += 1;
+        ++by[memory.taken->whence];
         whence.insert(folder_of(memory.now));
 
         if (!memory.target.empty()) whither.insert(folder_of(memory.target));
@@ -256,9 +304,7 @@ void DayPane::day_shown(std::size_t day) {
 
     std::string dated;
 
-    for (const auto& [whence_of, text] : {std::pair{Whence::metadata, said::memories::by_metadata(std::to_string(by[0]))}, std::pair{Whence::recording, said::memories::by_recording(std::to_string(by[1]))},
-                                         std::pair{Whence::name, said::memories::by_name(std::to_string(by[2]))}})
-        if (by[static_cast<std::size_t>(whence_of)] > 0) dated += (dated.empty() ? "" : " · ") + text;
+    for (const auto& [source, many] : by) dated += (dated.empty() ? "" : " · ") + whence_word(source) + " " + std::to_string(many);
 
     chips.push_back({said::memories::dated(dated)});
 
@@ -306,7 +352,9 @@ void DayPane::day_shown(std::size_t day) {
         const bool placed = intake.reviewing() && memory.target == memory.now;
         const std::string sign = placed || !intake.reviewing() ? "✔" : "→";
         const std::string where = placed ? said::review::unchanged() : "→ " + (whither.size() == 1 ? name_of(memory.target) : memory.target);
-        const std::string why = memory.taken->whence == Whence::recording ? said::memories::from_recording() : std::string{};
+        std::string why = memory.taken->whence == Whence::recording ? said::memories::from_recording() : std::string{};
+
+        if (intake.rewritten(memory)) why += (why.empty() ? "" : " · ") + said::memories::written();
         const std::string start = sign + " " + padded(fitted(name_of(memory.now), widest), widest) + "  ";
         tal::Label& made = files_->line(start + where + (why.empty() ? std::string{} : "  " + why));
         std::vector<tal::Mark> marks{tal::Mark{0, sign.size(), "keep", {}}};
@@ -324,20 +372,25 @@ void DayPane::day_shown(std::size_t day) {
     }
 }
 
-// The memories nothing dates: how many there are, each staying where it lies, and why.
-void DayPane::undated_shown() {
+// The memories waiting aside in `lot`: how many there are, of what camera when of one, and for
+// those whose dates differ how the first one's do; each with its date and what dated it, and what
+// disagrees with it (a date of the file alone; none, staying where it lies).
+void DayPane::aside_shown(Gathered::Lot lot) {
     const MemoryIntake& intake = *intake_;
+    const std::vector<std::size_t>& all = intake.aside(lot);
     std::size_t photos = 0;
     std::size_t recordings = 0;
     std::set<std::string> whence;
+    std::set<std::string> cameras;
     std::optional<tal::Path> drawn;
 
-    for (const std::size_t at : intake.undated()) {
+    for (const std::size_t at : all) {
         const MemoryIntake::Memory& memory = intake.memories()[at];
         const std::string ending = tal::text::lowered(memory.entry.where.extension());
 
         (recording(memory.entry.where.name()) ? recordings : photos) += 1;
         whence.insert(folder_of(memory.now));
+        cameras.insert(memory.camera);
 
         if (!drawn && std::find(drawn_endings.begin(), drawn_endings.end(), ending) != drawn_endings.end()) drawn = memory.entry.where;
     }
@@ -348,27 +401,50 @@ void DayPane::undated_shown() {
 
     if (recordings > 0) chips.push_back({said::memories::recordings(recordings, std::to_string(recordings))});
 
-    const std::string from = intake.reviewing() ? std::string{} : named_folder(intake.from()) + "/";
+    if (lot == Gathered::Lot::differing && !all.empty()) {
+        const MemoryIntake::Memory& first = intake.memories()[all.front()];
 
-    head_->shown(said::memories::undated(), chips, one_of(from, whence), {});
+        chips.push_back({whence_word(first.taken->whence) + " " + moment_named_as(first.taken->at) + " · " + disagreeing(first), false, true});
+    }
+
+    if (cameras.size() == 1 && !cameras.begin()->empty()) chips.push_back({said::memories::camera(*cameras.begin())});
+
+    const std::string from = intake.reviewing() ? std::string{} : named_folder(intake.from()) + "/";
+    const std::string title = lot == Gathered::Lot::differing ? said::memories::differing() : lot == Gathered::Lot::modified ? said::memories::modified() : said::memories::undated();
+
+    head_->shown(title, chips, one_of(from, whence), {});
     pictured(drawn);
     files_->cleared();
     files_->heading(said::intake::files());
 
+    int widest = 0;
+
+    for (const std::size_t at : all) widest = std::max(widest, tal::text::width(name_of(intake.memories()[at].now)));
+
+    widest = std::min(widest, most_named);
+
     std::size_t listed = 0;
 
-    for (const std::size_t at : intake.undated()) {
+    for (const std::size_t at : all) {
         if (listed++ == most_files) {
-            files_->line(said::intake::more_files(std::to_string(intake.undated().size() - most_files)), "hint");
+            files_->line(said::intake::more_files(std::to_string(all.size() - most_files)), "hint");
 
             break;
         }
 
-        const std::string start = "? " + padded(fitted(name_of(intake.memories()[at].now), most_named), most_named) + "  ";
-        const std::string why = said::memories::undated_why();
+        const MemoryIntake::Memory& memory = intake.memories()[at];
+        const std::string sign = lot == Gathered::Lot::differing ? "!" : "?";
+        const std::string start = sign + " " + padded(fitted(name_of(memory.now), widest), widest) + "  ";
+        std::string why = said::memories::undated_why();
 
-        files_->line(start + why).marks = std::vector<tal::Mark>{tal::Mark{0, 1, "decide", {}}, tal::Mark{start.size(), start.size() + why.size(), "why", {}}};
+        if (lot == Gathered::Lot::differing) why = whence_word(memory.taken->whence) + " " + moment_named_as(memory.taken->at) + "  " + disagreeing(memory);
+        else if (lot == Gathered::Lot::modified) why = whence_word(Whence::file) + " " + moment_named_as(memory.taken->at);
+
+        files_->line(start + why).marks = std::vector<tal::Mark>{tal::Mark{0, sign.size(), "decide", {}}, tal::Mark{start.size(), start.size() + why.size(), "why", {}}};
     }
+
+    if (lot != Gathered::Lot::undated) files_->line(said::memories::accept() + " · " + said::memories::keys_shift(), "hint");
+    else files_->line(said::memories::keys_shift(), "hint");
 }
 
 // The files that are neither photos nor recordings nor their companions: each stays where it lies.
@@ -536,6 +612,13 @@ MemoryForm::MemoryForm(std::shared_ptr<MemoryIntake> intake)
             return;
         }
 
+        if (what.key == *tal::Key::from_string("Ctrl+T")) {
+            what.take();
+            shifting();
+
+            return;
+        }
+
         if (what.key != *tal::Key::from_string("Space")) return;
 
         what.take();
@@ -543,6 +626,7 @@ MemoryForm::MemoryForm(std::shared_ptr<MemoryIntake> intake)
         const std::optional<Gathered> at = picked();
 
         if (at && at->lot == Gathered::Lot::day && !intake_->in_place(at->day)) intake_->toggle(at->day);
+        else if (at && (at->lot == Gathered::Lot::differing || at->lot == Gathered::Lot::modified)) intake_->accept(*at);
     }));
     changed_ = intake_->on<IntakeChanged>([this](IntakeChanged&) { shown(); });
     shown();
@@ -607,9 +691,18 @@ void MemoryForm::shown() {
         }
     }
 
-    if (!intake.undated().empty()) {
-        group(said::intake::deciding());
-        row(" ", "?", "decide", said::memories::undated(), "off", intake.undated().size(), Gathered{Gathered::Lot::undated});
+    bool deciding = false;
+
+    for (const auto& [lot, sign, named] : {std::tuple{Gathered::Lot::differing, "!", said::memories::differing()}, std::tuple{Gathered::Lot::modified, "?", said::memories::modified()},
+                                           std::tuple{Gathered::Lot::undated, "?", said::memories::undated()}}) {
+        const std::size_t many = intake.aside(lot).size();
+
+        if (many == 0) continue;
+
+        if (!deciding) group(said::intake::deciding());
+
+        deciding = true;
+        row(lot == Gathered::Lot::undated ? " " : "□", sign, "decide", named, "off", many, Gathered{lot});
     }
 
     if (!intake.staying().empty()) {
@@ -631,14 +724,15 @@ void MemoryForm::shown() {
 
     const std::string from = named_folder(intake.from());
     const std::string chosen = std::to_string(intake.chosen());
+    const std::size_t waiting = intake.aside(Gathered::Lot::differing).size() + intake.aside(Gathered::Lot::modified).size() + intake.aside(Gathered::Lot::undated).size();
 
     if (intake.reviewing()) {
         from_->text = std::string{};
-        summary_->text = said::memories::review_summary(chosen, std::to_string(intake.undated().size()), std::to_string(placed));
+        summary_->text = said::memories::review_summary(chosen, std::to_string(waiting), std::to_string(placed));
         go_->text(said::review::go(chosen));
     } else {
         from_->text = intake.kind() == Operation::Kind::move ? said::intake::from_moving(intake.from().text()) : said::intake::from_copying(intake.from().text());
-        summary_->text = said::memories::summary(chosen, std::to_string(intake.undated().size()), from, std::to_string(intake.staying().size()));
+        summary_->text = said::memories::summary(chosen, std::to_string(waiting), from, std::to_string(intake.staying().size()));
         go_->text(said::intake::go(chosen));
     }
 
@@ -672,7 +766,8 @@ void MemoryForm::detailed() {
 
 // The line of the keys where the focus is: in the name of the event, Enter that sets it and Esc
 // back to the list; in the list, the cursor, Enter that names the event of a day (where the layout
-// takes one), Space that turns a day out of its place in or out, PgUp and PgDn, Ctrl+Enter and Esc.
+// takes one), Space that turns a day out of its place in or out or takes the dates waiting aside,
+// Ctrl+T that shifts the time, PgUp and PgDn, Ctrl+Enter and Esc.
 void MemoryForm::keyed() {
     std::vector<std::string> parts;
 
@@ -688,6 +783,10 @@ void MemoryForm::keyed() {
 
         if (day && !intake_->in_place(at->day)) parts.push_back(said::intake::keys_toggle());
 
+        if (at && (at->lot == Gathered::Lot::differing || at->lot == Gathered::Lot::modified)) parts.push_back(said::memories::accept());
+
+        if (at && at->lot != Gathered::Lot::others) parts.push_back(said::memories::keys_shift());
+
         parts.push_back(said::intake::keys_page());
         parts.push_back(intake_->reviewing() ? said::review::keys_go() : said::intake::keys_go());
         parts.push_back(said::intake::keys_close());
@@ -698,6 +797,119 @@ void MemoryForm::keyed() {
     for (const std::string& one : parts) made += (made.empty() ? "" : " · ") + one;
 
     keys_->text = made;
+}
+
+// Ctrl+T: the window that shifts the time of the day or of the memories waiting aside under the
+// cursor (`TimeShiftForm`), over this one; nothing while it is read, and nothing for the other files.
+void MemoryForm::shifting() {
+    const std::optional<Gathered> at = picked();
+
+    if (!at || at->lot == Gathered::Lot::others || intake_->gathering() || intake_->held(*at).empty()) return;
+
+    auto* above = dynamic_cast<tal::Layers*>(parent());
+
+    if (above == nullptr) return;
+
+    auto form = std::make_shared<TimeShiftForm>(intake_, *at);
+    const Gathered pick = *at;
+
+    heard_.add(form->on<ShiftAsked>([this, pick](ShiftAsked& what) { intake_->shift(pick, what.real); }));
+    (void)above->open(form);
+    form->focused();
+}
+
+namespace {
+
+// `seconds` as a shift says it: "+5 days 08:11:48", "−00:01:00".
+std::string shift_said(std::int64_t seconds) {
+    const bool back = seconds < 0;
+    const std::int64_t all = back ? -seconds : seconds;
+    const std::int64_t days = all / 86'400;
+    const std::int64_t rest = all % 86'400;
+    const auto two = [](std::int64_t value) { return std::string{value < 10 ? "0" : ""} + std::to_string(value); };
+    const std::string clock = two(rest / 3600) + ":" + two(rest / 60 % 60) + ":" + two(rest % 60);
+
+    return std::string{back ? "−" : "+"} + (days > 0 ? said::memories::days(static_cast<std::size_t>(days), std::to_string(days)) + " " : std::string{}) + clock;
+}
+
+}
+
+// The small window that shifts the time of the memories of `pick` in `intake`, in the class
+// "shift": what the first of them has as its date and what dated it (or how many have none), the
+// real time typed (starting from the date it has), under it the shift that makes and how many
+// memories move with it, of what camera (`MemoryIntake::shifted_with`), or what a time wants, and
+// whether the dates are written into the files; "Shift" (Enter), which tells `ShiftAsked` and
+// closes, and "Cancel".
+TimeShiftForm::TimeShiftForm(std::shared_ptr<MemoryIntake> intake, Gathered pick) : Form(said::memories::shift_title()), intake_(std::move(intake)), pick_(pick) {
+    add_class("shift");
+
+    const std::vector<std::size_t> moving = intake_->shifted_with(pick_);
+    const MemoryIntake::Memory& first = intake_->memories()[moving.front()];
+
+    said_ = &body().children().add<tal::Label>(first.taken ? said::memories::shift_has(std::string{first.entry.where.name()}, whence_word(first.taken->whence), moment_named_as(first.taken->at))
+                                                         : said::memories::shift_none(std::to_string(moving.size())));
+    said_->wrap = true;
+
+    tal::Row& row = body().children().add<tal::Row>(1);
+
+    row.children().add<tal::Label>(said::memories::shift_field()).add_class("hint");
+    field_ = &row.children().add<tal::Field>(first.taken ? moment_named_as(first.taken->at) : std::string{});
+    field_->share(tal::Share{1, 24});
+    shifting_ = &body().children().add<tal::Label>();
+    shifting_->add_class("hint");
+    shifting_->elide = tal::Elide::end;
+    body().children().add<tal::Label>(intake_->library().write_dates ? said::memories::shift_written() : said::memories::shift_unwritten()).add_class("hint");
+
+    go_ = std::make_shared<tal::Action>(said::memories::shift_go(), std::nullopt, tal::Key{tal::Code::enter});
+    cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
+    answer(go_);
+    answer(cancel_);
+    primary(*this, *go_);
+
+    heard_.add(go_->on<tal::Run>([this](tal::Run&) {
+        const std::optional<Moment> real = moment_typed(*field_->text);
+
+        if (!real) return;
+
+        ShiftAsked asked{*real};
+
+        notified(asked);
+        close();
+    }));
+    heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
+    heard_.add(field_->on<tal::Changed>([this](tal::Changed&) { typed(); }));
+    typed();
+}
+
+// The focus goes to the time once the window is shown.
+void TimeShiftForm::focused() { standing_ = twa::standing(*this, *field_); }
+
+// What the time typed makes: the shift and the memories it moves, or what a time wants.
+void TimeShiftForm::typed() {
+    const std::optional<Moment> real = moment_typed(*field_->text);
+    const std::vector<std::size_t> moving = intake_->shifted_with(pick_);
+    const MemoryIntake::Memory& first = intake_->memories()[moving.front()];
+
+    go_->enable(real.has_value());
+
+    if (!real) {
+        shifting_->text = said::memories::shift_wrong();
+
+        return;
+    }
+
+    std::size_t photos = 0;
+
+    for (const std::size_t at : moving) photos += recording(intake_->memories()[at].entry.where.name()) ? 0U : 1U;
+
+    const std::size_t recordings = moving.size() - photos;
+    std::string many = photos > 0 ? said::memories::photos(photos, std::to_string(photos)) : std::string{};
+
+    if (recordings > 0) many += (many.empty() ? "" : ", ") + said::memories::recordings(recordings, std::to_string(recordings));
+
+    if (!first.camera.empty()) many = said::memories::shift_from(many, first.camera);
+
+    shifting_->text = first.taken ? said::memories::shift_by(shift_said(seconds_between(first.taken->at, *real)), many) : many;
 }
 
 }

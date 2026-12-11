@@ -96,11 +96,11 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
 
 // An operation of `queue` that carries entries into a library (`shelving`), copying or moving
 // them (`kind`) through `files`: first the steps before (the folders made, what was there put
-// aside, what came in thrown away), then each entry placed under its own name in the library (what
-// furnishes it moved out of the library's trash also in a copy), and for a move the folders the
-// entries came from taken away once empty. Into a library (`root`) its
-// steps go through a log there (`shelve_log`), so that a coming in cut short can be finished or
-// taken back. It waits until the queue starts it.
+// aside, what came in thrown away, what goes in ahead with its metadata written), then each entry
+// placed under its own name in the library (what furnishes it moved out of the library's trash
+// also in a copy), and for a move the folders the entries came from taken away once empty. Into a
+// library (`root`) its steps go through a log there (`shelve_log`), so that a coming in cut short
+// can be finished or taken back. It waits until the queue starts it.
 Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, Shelving shelving)
     : queue_(&queue), kind_(kind), files_(std::move(files)), emptied_(std::move(shelving.emptied)), shelving_(true), steps_(std::move(shelving.before)), label_(std::move(shelving.library)) {
     for (Placing& one : shelving.placings) {
@@ -121,6 +121,7 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
         if (one.deed == Deed::made) log_->steps.push_back(TidyStep{TidyStep::Deed::make, {}, one.to});
         else if (one.deed == Deed::trashed) log_->steps.push_back(TidyStep{TidyStep::Deed::trash, one.from, {}});
         else if (one.deed == Deed::altered) log_->steps.push_back(TidyStep{TidyStep::Deed::tag, one.from, {}});
+        else if (one.deed == Deed::copied) log_->steps.push_back(TidyStep{TidyStep::Deed::copy, one.from, one.to});
         else log_->steps.push_back(TidyStep{TidyStep::Deed::move, one.from, one.to});
     }
 

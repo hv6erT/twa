@@ -203,6 +203,7 @@ TRIAL("Library: library.json written and read back, the old and the broken told 
 
             memories.layout = layout;
             memories.dated_names = dated;
+            memories.write_dates = !dated;
             OUGHT(twa::read_shelf(twa::written(memories)).library == memories);
         }
 
@@ -890,10 +891,10 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
 }
 
 // A folder of photos is guessed memories, artwork aside: one founding card for every kind, with the
-// layout of folders and the names of memories in place of the server and NFO, and no choosing
-// alone; the examples show where the first photos go by the layout chosen, a photo nothing dates
-// staying. Films chosen show their own groups, the layout kept for when memories come back. Found,
-// the library is written as chosen, and its folder card shows when each memory was taken.
+// layout of folders, the names and the dates of memories in place of the server and NFO, and no
+// choosing alone; the examples show where the first photos go by the layout chosen, a photo nothing
+// dates staying. Films chosen show their own groups, the layout kept for when memories come back.
+// Found, the library is written as chosen, and its folder card shows when each memory was taken.
 TRIAL("Library: memories guessed, laid out and founded on the one founding card") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
@@ -921,12 +922,14 @@ TRIAL("Library: memories guessed, laid out and founded on the one founding card"
     FoundingView& view = shown.founding_view();
 
     OUGHT(scene.where(twa::said::library::counted("0", "0", "3", "0")).has_value());
-    SAME(view.choices().list().model().rows(), std::size_t{18});
+    SAME(view.choices().list().model().rows(), std::size_t{20});
     SAME(choice(view.choices(), 3), "  ◉ " + twa::said::library::memories());
     SAME(choice(view.choices(), 4), twa::said::library::layout());
     SAME(choice(view.choices(), 5), "  ◉ " + twa::said::library::by_days());
     SAME(choice(view.choices(), 10), "  ■ " + twa::said::library::dated_names());
-    SAME(choice(view.choices(), 11), twa::said::library::tidying());
+    SAME(choice(view.choices(), 11), twa::said::library::dates());
+    SAME(choice(view.choices(), 12), "  ■ " + twa::said::library::write_dates());
+    SAME(choice(view.choices(), 13), twa::said::library::tidying());
     OUGHT(!scene.where(twa::said::library::choosing()).has_value());
     OUGHT(!scene.where(twa::said::library::server()).has_value());
     OUGHT(scene.where("→ 2024/2024-07-15/2024-07-15 WA0003.jpg").has_value());

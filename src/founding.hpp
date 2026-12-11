@@ -57,6 +57,7 @@ private:
         by_events,
         in_place,
         dated_names,
+        write_dates,
         certain,
         retag,
         choose_off,

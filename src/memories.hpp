@@ -27,7 +27,18 @@ struct Moment {
     friend auto operator<=>(const Moment&, const Moment&) = default;
 };
 
-enum class Whence { metadata, recording, name };
+enum class Whence { metadata, sidecar, recording, takeout, name, file, given };
+
+struct Witnesses {
+    std::optional<Moment> metadata{};
+    std::optional<Moment> sidecar{};
+    std::optional<Moment> recorded{};
+    std::optional<Moment> takeout{};
+    std::optional<Moment> named{};
+    std::optional<Moment> modified{};
+
+    friend bool operator==(const Witnesses&, const Witnesses&) = default;
+};
 
 struct Taken {
     Moment at{};
@@ -60,7 +71,19 @@ struct Taken {
 
 [[nodiscard]] int system_offset(std::chrono::system_clock::time_point at);
 
-[[nodiscard]] std::optional<Taken> taken_of(const tal::meta::Description& told, std::string_view stem, int offset);
+[[nodiscard]] Moment moment_local(std::chrono::system_clock::time_point at);
+
+[[nodiscard]] Witnesses witnesses_local(const tal::meta::Description& told, std::string_view stem);
+
+[[nodiscard]] std::optional<Taken> taken_from(const Witnesses& said);
+
+[[nodiscard]] bool dates_differ(const Witnesses& said, const Taken& taken);
+
+[[nodiscard]] std::int64_t seconds_between(const Moment& from, const Moment& to);
+
+[[nodiscard]] Moment moment_shifted(const Moment& at, std::int64_t seconds);
+
+[[nodiscard]] std::optional<Moment> moment_typed(std::string_view text);
 
 [[nodiscard]] std::string memory_placed(std::string_view now, const Moment& at, MemoryLayout layout, bool dated_names, const std::optional<std::string>& event = std::nullopt);
 

@@ -24,13 +24,26 @@
 
 namespace twa {
 
+struct Gathered {
+    enum class Lot { day, differing, modified, undated, others };
+
+    Lot lot = Lot::day;
+    std::size_t day = 0;
+
+    friend bool operator==(const Gathered&, const Gathered&) = default;
+};
+
 class MemoryIntake {
 public:
     struct Memory {
         tal::fs::Entry entry{};
         std::string now{};
+        Witnesses witnesses{};
         std::optional<Taken> taken{};
         std::optional<std::chrono::seconds> length{};
+        std::string camera{};
+        bool differs = false;
+        bool accepted = false;
         std::string target{};
         std::vector<tal::fs::Entry> companions{};
     };
@@ -74,9 +87,11 @@ public:
 
     [[nodiscard]] const std::vector<Day>& days() const { return days_; }
 
-    [[nodiscard]] const std::vector<std::size_t>& undated() const { return undated_; }
+    [[nodiscard]] const std::vector<std::size_t>& aside(Gathered::Lot lot) const;
 
     [[nodiscard]] const std::vector<tal::fs::Entry>& staying() const { return staying_; }
+
+    [[nodiscard]] std::vector<std::size_t> held(Gathered pick) const;
 
     [[nodiscard]] bool settled() const;
 
@@ -84,13 +99,21 @@ public:
 
     [[nodiscard]] bool evented() const;
 
+    [[nodiscard]] bool rewritten(const Memory& one) const;
+
     [[nodiscard]] std::size_t chosen() const;
 
     [[nodiscard]] bool running() const { return running_; }
 
+    [[nodiscard]] std::vector<std::size_t> shifted_with(Gathered pick) const;
+
     void toggle(std::size_t day);
 
     void name(std::size_t day, std::string event);
+
+    void accept(Gathered pick);
+
+    void shift(Gathered pick, Moment real);
 
     void run();
 
@@ -104,13 +127,19 @@ private:
 
     [[nodiscard]] tal::Task<void> reading(std::shared_ptr<std::size_t> next, std::shared_ptr<std::size_t> left);
 
-    [[nodiscard]] tal::Task<void> arranged();
+    void arranged();
 
-    [[nodiscard]] tal::Task<void> placed(std::size_t day, std::uint64_t turn);
+    [[nodiscard]] tal::Task<void> placed_all(std::uint64_t generation);
+
+    [[nodiscard]] tal::Task<void> placed(std::size_t day, std::uint64_t turn, std::uint64_t generation);
 
     [[nodiscard]] std::string own(const Memory& one) const;
 
+    [[nodiscard]] bool pending(const Memory& one) const;
+
     [[nodiscard]] tal::Task<void> shelved();
+
+    [[nodiscard]] tal::Task<void> rewriting(const Memory& one, tal::Path to, std::vector<Operation::Trace>& before);
 
     void changed();
 
@@ -124,8 +153,11 @@ private:
     bool gathering_ = true;
     bool running_ = false;
     std::size_t read_ = 0;
+    std::uint64_t generation_ = 0;
     std::vector<Memory> memories_;
     std::vector<Day> days_;
+    std::vector<std::size_t> differing_;
+    std::vector<std::size_t> modified_;
     std::vector<std::size_t> undated_;
     std::vector<tal::fs::Entry> staying_;
     std::vector<tal::Path> folders_;
