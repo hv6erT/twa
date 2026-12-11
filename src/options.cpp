@@ -33,7 +33,7 @@ namespace twa {
 namespace {
 
 // The names of the parts in the settings of a layout, in the order of `OptionsPart`.
-constexpr std::array<std::string_view, 16> part_ids{"look", "language", "layouts", "panes", "removing", "library", "network", "keys", "opening", "journal", "console", "reading", "sources", "sieve", "furnish", "reports"};
+constexpr std::array<std::string_view, 15> part_ids{"look", "language", "layouts", "panes", "removing", "library", "network", "keys", "opening", "journal", "console", "reading", "sources", "sieve", "furnish"};
 
 // The names of the starts of a new card, the columns, the orders and the ways where there is no
 // trash, as the settings write them, in the order of their enums.
@@ -480,26 +480,6 @@ void Options::furnish(const Furnish& one) {
     settled(preset::furnish::descriptions, one.descriptions);
     settled(preset::furnish::covers, one.covers);
     settled(preset::furnish::music, one.music);
-    altered();
-}
-
-// What the review of a library reports: what lies out of place or under a wrong name, what lacks
-// its poster, cover or description, a poster or cover too small, junk and blocked files in the
-// folders of its items, two copies of one film, and albums whose tracks do not keep their order
-// (gaps, numbers held twice, a track in two formats).
-Reports Options::reports() const {
-    return Reports{settings_->get(preset::reports::misplaced), settings_->get(preset::reports::missing), settings_->get(preset::reports::narrow), settings_->get(preset::reports::junk),
-                   settings_->get(preset::reports::copies), settings_->get(preset::reports::albums)};
-}
-
-// Keeps what the review of a library reports (`one`).
-void Options::reports(const Reports& one) {
-    settled(preset::reports::misplaced, one.misplaced);
-    settled(preset::reports::missing, one.missing);
-    settled(preset::reports::narrow, one.narrow);
-    settled(preset::reports::junk, one.junk);
-    settled(preset::reports::copies, one.copies);
-    settled(preset::reports::albums, one.albums);
     altered();
 }
 

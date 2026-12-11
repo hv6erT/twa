@@ -503,7 +503,11 @@ TRIAL("Linking: a link given in the card of a film searches it in the review") {
 
     desk.folder("/Filmy/Obsesja (1976)");
     desk.file("/Filmy/Obsesja (1976)/Obsesja (1976).mkv", twa::trial::film_mkv());
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    twa::Library quiet{};
+
+    quiet.reports.missing = false;
+    quiet.reports.narrow = false;
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, quiet));
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     desk.web->script = {{"/search/", 200, R"({"results": []})"},
                         {"/movie/4780?append_to_response=release_dates", 200,
@@ -513,7 +517,7 @@ TRIAL("Linking: a link given in the card of a film searches it in the review") {
     tal::Layers* layers = &document.children().add<tal::Layers>();
     auto screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
                                                 tal::Port<tal::Desktop>{desk.desktop}, Path{"/Filmy"}, std::nullopt,
-                                                twa::trial::settings_of(desk, R"({"reports": {"missing": false, "narrow": false}})"));
+                                                twa::trial::settings_of(desk));
     const auto settled = [&] {
         QUIETED(desk.loop);
         scene.wait(0ms);

@@ -171,6 +171,7 @@ add_library(twa-core STATIC
   src/memoryplaces.cpp
   src/memoryintake.cpp
   src/memoryform.cpp
+  src/suggestions.cpp
   src/preview.cpp
   src/documents.cpp
   src/queue.cpp

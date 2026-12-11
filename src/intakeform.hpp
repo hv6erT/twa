@@ -6,29 +6,69 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "tal/action.hpp"
 #include "tal/bytes.hpp"
 #include "tal/controls.hpp"
 #include "tal/event.hpp"
+#include "tal/key.hpp"
+#include "tal/path.hpp"
 #include "tal/model.hpp"
 #include "tal/task.hpp"
 #include "tal/views.hpp"
 #include "tal/window.hpp"
 
 #include "intake.hpp"
+#include "suggestions.hpp"
 #include "itempane.hpp"
 
 namespace twa {
 
+struct MissingCopied : tal::Event {
+    explicit MissingCopied(std::string said) : text(std::move(said)) {}
+
+    std::string text;
+};
+
+struct PlaceShown : tal::Event {
+    explicit PlaceShown(tal::Path at) : where(std::move(at)) {}
+
+    tal::Path where;
+};
+
 [[nodiscard]] std::string bound_sign(const Intake& intake, std::size_t item);
+
+[[nodiscard]] std::string missing_listed(const std::vector<Suggestion>& suggestions);
 
 class IntakeForm : public tal::Form {
 public:
-    explicit IntakeForm(std::shared_ptr<Intake> intake);
+    struct Line {
+        enum class Kind { group, item, suggestion, mark };
+
+        Kind kind = Kind::group;
+        std::size_t at = 0;
+        std::string group{};
+
+        friend bool operator==(const Line&, const Line&) = default;
+    };
+
+    explicit IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestions> suggestions = nullptr);
 
     [[nodiscard]] const std::shared_ptr<Intake>& intake() const { return intake_; }
+
+    [[nodiscard]] const std::shared_ptr<Suggestions>& suggestions() const { return suggestions_; }
+
+    [[nodiscard]] const std::vector<Line>& lines() const { return lines_; }
+
+    [[nodiscard]] const Line* line() const;
+
+    [[nodiscard]] const Suggestion* suggestion() const;
+
+    [[nodiscard]] const std::vector<std::string>& folded() const { return folded_; }
+
+    void fold(const std::string& group);
 
     [[nodiscard]] tal::Table& list() const { return *list_; }
 
@@ -84,8 +124,15 @@ private:
 
     [[nodiscard]] std::string name_offered(std::size_t item) const;
 
+    [[nodiscard]] bool suggestion_keyed(const tal::Key& key);
+
+    [[nodiscard]] tal::Task<void> folds_kept(std::vector<std::string> folded);
+
     std::shared_ptr<Intake> intake_;
+    std::shared_ptr<Suggestions> suggestions_;
     std::shared_ptr<Rows> rows_;
+    std::vector<Line> lines_;
+    std::vector<std::string> folded_;
     std::vector<std::optional<std::size_t>> items_of_;
     std::size_t last_row_ = 0;
     tal::Label* from_ = nullptr;
@@ -99,7 +146,9 @@ private:
     tal::Label* keys_ = nullptr;
     tal::Hook standing_focus_;
     tal::Hook changed_;
+    tal::Hook suggested_;
     tal::Hooks heard_;
+    tal::Scope works_;
 };
 
 }

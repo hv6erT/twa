@@ -9,6 +9,7 @@
 #include "tal/trouble.hpp"
 
 #include "evidence.hpp"
+#include "imdbsource.hpp"
 #include "library.hpp"
 #include "mediasaid.hpp"
 #include "shelving.hpp"
@@ -65,12 +66,19 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
     intaken(intake);
 }
 
-// The window of the coming in `intake` (or of the review of a library), the one made. The intake is
-// held while the window is open and, once it carries in, until its steps go to the queue, the foot
-// of the screen saying how it goes (`FileActions::shelving`), or why they could not be worked out.
-std::shared_ptr<IntakeForm> Screen::intaken(const std::shared_ptr<Intake>& intake) {
-    auto form = std::make_shared<IntakeForm>(intake);
+// The window of the coming in `intake` (or of the review of a library, with its `suggestions`), the
+// one made. The intake is held while the window is open and, once it carries in, until its steps go
+// to the queue, the foot of the screen saying how it goes (`FileActions::shelving`), or why they
+// could not be worked out. What a suggestion misses goes to the clipboard (`missing_copied`), and
+// its item asked for in the panel is shown in the active folder card, the cursor on it.
+std::shared_ptr<IntakeForm> Screen::intaken(const std::shared_ptr<Intake>& intake, std::shared_ptr<Suggestions> suggestions) {
+    auto form = std::make_shared<IntakeForm>(intake, std::move(suggestions));
     const std::weak_ptr<Intake> held = intake;
+
+    hooks_.add(form->on<MissingCopied>([this](MissingCopied& what) { works_.run(missing_copied(std::move(what.text))); }));
+    hooks_.add(form->on<PlaceShown>([this](PlaceShown& what) {
+        if (FolderCard* card = folder_card()) card->go_to(what.where);
+    }));
 
     hooks_.add(intake->on<ShelveAsked>([this, held](ShelveAsked& what) {
         const std::shared_ptr<Operation> made = operations_->shelve(what.kind, what.files, what.shelving);
@@ -169,7 +177,7 @@ tal::Task<void> Screen::linked(tal::Path where, std::string typed) {
     if (!found || found->second.found != Found::library || found->second.library.holding == Holding::memories) co_return;
 
     const bool music = found->second.library.holding == Holding::music;
-    auto intake = std::make_shared<Intake>(files_, found->first, found->second.library, options_->vetting(), options_->furnish(), options_->reports(),
+    auto intake = std::make_shared<Intake>(files_, found->first, found->second.library, options_->vetting(), options_->furnish(),
                                            music ? std::vector<std::shared_ptr<Source>>{} : consulted(false), music ? consulted(true) : std::vector<std::shared_ptr<Source>>{});
     const std::weak_ptr<Intake> held = intake;
     const std::weak_ptr<IntakeForm> window = intaken(intake);
@@ -197,8 +205,8 @@ tal::Task<void> Screen::linked(tal::Path where, std::string typed) {
 }
 
 // Alt+U: the review of the whole library the active folder card is in (`Intake` under review), in
-// the window of what comes in (`intaken`), by the sieve, the furnishing and the reports of the
-// options; of a library of memories, by days (`MemoryIntake`, `gathered`); nothing outside a
+// the window of what comes in (`intaken`), by the sieve and the furnishing of the options and what
+// the library asks to report, with its suggestions (`Suggestions`); of a library of memories, by days (`MemoryIntake`, `gathered`); nothing outside a
 // library.
 void Screen::reviewing() {
     const std::optional<std::pair<tal::Path, Library>> found = library_->reviewed();
@@ -212,9 +220,28 @@ void Screen::reviewing() {
     }
 
     const bool music = found->second.holding == Holding::music;
+    const std::vector<std::shared_ptr<Source>> films = music ? std::vector<std::shared_ptr<Source>>{} : consulted(false);
+    auto intake = std::make_shared<Intake>(files_, found->first, found->second, options_->vetting(), options_->furnish(), films, music ? consulted(true) : std::vector<std::shared_ptr<Source>>{});
+    std::shared_ptr<ImdbSource> imdb;
 
-    intaken(std::make_shared<Intake>(files_, found->first, found->second, options_->vetting(), options_->furnish(), options_->reports(),
-                                     music ? std::vector<std::shared_ptr<Source>>{} : consulted(false), music ? consulted(true) : std::vector<std::shared_ptr<Source>>{}));
+    for (const std::shared_ptr<Source>& one : every_source_)
+        if (auto found_imdb = std::dynamic_pointer_cast<ImdbSource>(one)) imdb = found_imdb;
+
+    intaken(intake, music ? nullptr : std::make_shared<Suggestions>(intake, imdb));
+}
+
+// Puts `text` (what suggestions miss) on the clipboard, the foot saying whether it went there.
+tal::Task<void> Screen::missing_copied(std::string text) {
+    bool went = false;
+
+    try {
+        tal::Task<bool> giving = clipboard_->copy(std::move(text));
+
+        went = co_await std::move(giving);
+    } catch (const tal::Trouble&) {
+    }
+
+    actions_->noted(went ? said::review::copied() : said::review::uncopied());
 }
 
 }

@@ -214,6 +214,8 @@ public:
 
     void go(tal::Path to);
 
+    void go_to(const tal::Path& entry);
+
     void up();
 
     void back();

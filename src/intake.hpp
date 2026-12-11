@@ -129,7 +129,7 @@ public:
     Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, tal::Path from, std::vector<tal::fs::Entry> entries, Vetting rules, Furnish furnish,
            std::shared_ptr<Recognition> recognition, std::vector<std::shared_ptr<Source>> music = {}, tal::Port<tal::Clock> clock = {});
 
-    Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Vetting rules, Furnish furnish, Reports reports, std::vector<std::shared_ptr<Source>> films,
+    Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Vetting rules, Furnish furnish, std::vector<std::shared_ptr<Source>> films,
            std::vector<std::shared_ptr<Source>> music = {}, tal::Port<tal::Clock> clock = {});
 
     Intake(const Intake&) = delete;

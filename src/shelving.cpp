@@ -1125,8 +1125,9 @@ tal::Task<Recognized> Recognition::examined(tal::fs::Entry one) {
 }
 
 // What the disk says of the folder `folder`: the largest film in it, by its name and its folder's;
-// else the episodes in the folders in it (its seasons), counted, the first by its name; else
-// nothing known.
+// else the episodes in the folders in it (its seasons), counted, the first by its name, the
+// numbers of the series those its tvshow.nfo gives (over those of the episode's description);
+// else nothing known.
 tal::Task<Recognized> Recognition::foldered(tal::Path folder) {
     const std::vector<tal::fs::Entry> inside = co_await files_->list(folder);
     std::optional<tal::fs::Entry> largest;
@@ -1189,6 +1190,16 @@ tal::Task<Recognized> Recognition::foldered(tal::Path folder) {
 
         co_await described(made, *first, std::move(parts));
         made.length = said::shelf::episodes(episodes, std::to_string(episodes));
+
+        std::optional<tal::Bytes> shown;
+
+        try {
+            shown = co_await files_->read(folder / "tvshow.nfo");
+        } catch (const tal::Trouble&) {
+        }
+
+        if (shown)
+            if (std::vector<Identity> known = identities_of(tal::text::of(*shown)); !known.empty()) made.known = std::move(known);
     }
 
     co_return made;

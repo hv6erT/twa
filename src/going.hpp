@@ -20,7 +20,7 @@
 
 namespace twa {
 
-struct Suggestion {
+struct Completion {
     std::string text;
     std::string note;
 };
@@ -39,7 +39,7 @@ public:
 
     [[nodiscard]] tal::Field& field() const { return *field_; }
 
-    [[nodiscard]] const std::vector<Suggestion>& suggestions() const { return suggestions_; }
+    [[nodiscard]] const std::vector<Completion>& suggestions() const { return suggestions_; }
 
     [[nodiscard]] tal::Table& list() const { return *list_; }
 
@@ -60,7 +60,7 @@ private:
 
     tal::Port<tal::fs::Files> files_;
     bool adding_;
-    std::vector<Suggestion> suggestions_;
+    std::vector<Completion> suggestions_;
     std::shared_ptr<Rows> rows_;
     tal::Field* field_ = nullptr;
     tal::Table* list_ = nullptr;

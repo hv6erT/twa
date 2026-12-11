@@ -54,19 +54,19 @@ public:
     [[nodiscard]] std::size_t rows() const override { return shown_.size(); }
 
     [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override {
-        const Suggestion& one = shown_.at(row);
+        const Completion& one = shown_.at(row);
 
         return column == 0 ? tal::Entry{one.text, "folder", {}, tal::Elide::middle, false} : tal::Entry{one.note, "hint", {}, tal::Elide::end, false};
     }
 
     // Shows `made` in place of what it showed.
-    void set(std::vector<Suggestion> made) {
+    void set(std::vector<Completion> made) {
         shown_ = std::move(made);
         told(tal::Changes{tal::Changes::Kind::reset});
     }
 
 private:
-    std::vector<Suggestion> shown_;
+    std::vector<Completion> shown_;
 };
 
 // The window "Go to" (or, `adding`, "Add a network location"), in the class "going": a field
@@ -155,7 +155,7 @@ void GoForm::completed() {
 // names begin as its last name. Nothing once the text changed again (`generation`), or for what is
 // not there.
 tal::Task<void> GoForm::suggested(std::string typed, std::uint64_t generation) {
-    std::vector<Suggestion> made;
+    std::vector<Completion> made;
     const std::optional<tal::fs::Share> share = share_of(typed);
 
     try {
@@ -178,7 +178,7 @@ tal::Task<void> GoForm::suggested(std::string typed, std::uint64_t generation) {
                     return there.connected && same(there.share.server, one.server) && same(there.share.name, one.name);
                 });
 
-                made.push_back(Suggestion{tal::fs::written(one), connected ? said::network::share_on() : said::network::share_off()});
+                made.push_back(Completion{tal::fs::written(one), connected ? said::network::share_on() : said::network::share_off()});
             }
         } else if (!typed.empty() && !share) {
             const std::size_t cut = typed.find_last_of("/\\");
@@ -191,12 +191,12 @@ tal::Task<void> GoForm::suggested(std::string typed, std::uint64_t generation) {
                 for (const tal::fs::Entry& one : entries) {
                     const bool foldered = one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder);
 
-                    if (foldered && begins(one.where.name(), start)) made.push_back(Suggestion{folder + std::string{one.where.name()}, said::network::folder()});
+                    if (foldered && begins(one.where.name(), start)) made.push_back(Completion{folder + std::string{one.where.name()}, said::network::folder()});
                 }
 
                 const tal::text::Collation collation;
 
-                std::sort(made.begin(), made.end(), [&collation](const Suggestion& one, const Suggestion& other) { return collation.compare(one.text, other.text) < 0; });
+                std::sort(made.begin(), made.end(), [&collation](const Completion& one, const Completion& other) { return collation.compare(one.text, other.text) < 0; });
             }
         }
     } catch (const tal::Trouble&) {

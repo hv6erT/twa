@@ -112,7 +112,7 @@ public:
 
     [[nodiscard]] tal::Task<std::optional<Details>> details(Form form, std::vector<Identity> known);
 
-    [[nodiscard]] tal::Task<std::vector<Telecast>> telecasts(std::vector<Identity> known);
+    [[nodiscard]] tal::Task<std::vector<Telecast>> telecasts(std::vector<Identity> known, std::optional<std::chrono::days> fresh = std::nullopt);
 
     [[nodiscard]] tal::Task<std::vector<Poster>> posters(Form form, std::vector<Identity> known);
 
@@ -133,7 +133,8 @@ private:
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> answer_of(std::size_t source, std::string key, Form form, std::optional<Query> query, std::optional<Identity> known, bool again);
 
-    [[nodiscard]] tal::Task<std::optional<tal::json::Value>> valued(std::size_t source, std::string key, Asking what, Form form, Identity known);
+    [[nodiscard]] tal::Task<std::optional<tal::json::Value>> valued(std::size_t source, std::string key, Asking what, Form form, Identity known,
+                                                                    std::optional<std::chrono::days> fresh = std::nullopt);
 
     [[nodiscard]] std::string today() const;
 

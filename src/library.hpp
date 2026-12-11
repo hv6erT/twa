@@ -21,6 +21,17 @@ enum class Holding { films, music, memories };
 
 enum class Server { jellyfin, plex, kodi };
 
+struct Reports {
+    bool misplaced = true;
+    bool missing = true;
+    bool narrow = true;
+    bool junk = true;
+    bool copies = true;
+    bool albums = true;
+
+    friend bool operator==(const Reports&, const Reports&) = default;
+};
+
 struct Library {
     Holding holding = Holding::films;
     Server server = Server::jellyfin;
@@ -32,6 +43,8 @@ struct Library {
     MemoryLayout layout = MemoryLayout::days;
     bool dated_names = true;
     bool write_dates = true;
+    Reports reports{};
+    std::vector<std::string> folded{};
 
     friend bool operator==(const Library&, const Library&) = default;
 };

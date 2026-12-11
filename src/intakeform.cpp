@@ -1,13 +1,17 @@
 #include "intakeform.hpp"
 
 #include <algorithm>
+#include <array>
 #include <utility>
 
 #include "tal/key.hpp"
 #include "tal/layout.hpp"
 #include "tal/text.hpp"
+#include "tal/trouble.hpp"
 
+#include "episodes.hpp"
 #include "forms.hpp"
+#include "library.hpp"
 #include "said.hpp"
 #include "seeking.hpp"
 
@@ -21,6 +25,140 @@ namespace {
 // The library at `root` by its name, or its path when it has none.
 std::string library_name(const tal::Path& root) { return root.name().empty() ? root.text() : std::string{root.name()}; }
 
+// The word of the group `one` of items, as library.json keeps it folded.
+std::string group_word(Bound one) {
+    switch (one) {
+        case Bound::coming: return "fix";
+        case Bound::clash: return "clash";
+        case Bound::deciding: return "deciding";
+        case Bound::out: return "out";
+        case Bound::fine: return "fine";
+    }
+
+    return {};
+}
+
+// The word of the group `one` of suggestions, as library.json keeps it folded.
+std::string group_word(Suggested one) {
+    switch (one) {
+        case Suggested::remove: return "remove";
+        case Suggested::upgrade: return "upgrade";
+        case Suggested::complete: return "complete";
+        case Suggested::add: return "add";
+    }
+
+    return {};
+}
+
+// The name of the group `one` of suggestions.
+std::string group_named(Suggested one) {
+    switch (one) {
+        case Suggested::remove: return said::review::remove();
+        case Suggested::upgrade: return said::review::upgrade();
+        case Suggested::complete: return said::review::complete();
+        case Suggested::add: return said::review::add();
+    }
+
+    return {};
+}
+
+// The season of `one` its gaps are about, or none.
+const SeasonGaps* season_of(const Suggestion& one) {
+    if (!one.series) return nullptr;
+
+    const auto found = std::find_if(one.series->seasons.begin(), one.series->seasons.end(), [&one](const SeasonGaps& season) { return season.season == one.season; });
+
+    return found == one.series->seasons.end() ? nullptr : &*found;
+}
+
+// The line of the suggestion `one` in the list: of a season missing whole "Fargo · brak sezonu 3",
+// of episodes missing "The Wire · S03: brak 2 z 12".
+std::string suggestion_named(const Suggestion& one) {
+    const SeasonGaps* season = season_of(one);
+
+    if (season == nullptr) return one.name;
+
+    if (season->whole) return one.name + " · " + said::review::missing_season(std::to_string(season->season));
+
+    return one.name + " · " + said::review::missing_episodes(season_code(season->season), std::to_string(season->missing.size()), std::to_string(season->expected));
+}
+
+// The figure beside the suggestion `one`: of a season missing whole, how many seasons of the series
+// have anything owned out of how many; of episodes missing, how much of the season is owned.
+std::string suggestion_figure(const Suggestion& one) {
+    const SeasonGaps* season = season_of(one);
+
+    if (season == nullptr) return {};
+
+    if (season->whole) {
+        const auto any = std::count_if(one.series->seasons.begin(), one.series->seasons.end(), [](const SeasonGaps& each) { return each.owned > 0; });
+
+        return std::to_string(any) + "/" + std::to_string(one.series->seasons.size());
+    }
+
+    return std::to_string((season->owned * 100 + season->expected / 2) / season->expected) + "%";
+}
+
+// What the mark `one` says of what it put away.
+std::string mark_said(Mark one) {
+    switch (one) {
+        case Mark::best: return said::review::mark_best();
+        case Mark::keep: return said::review::mark_keep();
+        case Mark::skip: return said::review::mark_skip();
+    }
+
+    return {};
+}
+
+// The letter of the key of a suggestion at `place` of the letters of the language: best, keep,
+// skip, shown in the panel.
+char32_t suggestion_letter(std::size_t place) {
+    const std::string letters = said::review::letters();
+    std::size_t at = 0;
+
+    for (std::size_t one = 0; at < letters.size(); ++one) {
+        const std::optional<char32_t> letter = tal::text::decoded(letters, at);
+
+        if (!letter) break;
+
+        if (one == place) return *letter;
+    }
+
+    return U'?';
+}
+
+// That letter as text, upper.
+std::string letter_said(std::size_t place) {
+    const char32_t letter = suggestion_letter(place);
+    std::string made;
+
+    tal::text::encoded(made, letter >= U'a' && letter <= U'z' ? letter - U'a' + U'A' : letter);
+
+    return made;
+}
+
+}
+
+// The missing of the suggestions `suggestions` as text, a line each: an episode by its series, code
+// and title ("The Wire S03E05 – Title"), a season missing whole as such ("Fargo S03 – cały sezon").
+std::string missing_listed(const std::vector<Suggestion>& suggestions) {
+    std::string made;
+
+    for (const Suggestion& one : suggestions) {
+        const SeasonGaps* season = season_of(one);
+
+        if (season == nullptr) continue;
+
+        if (season->whole) {
+            made += said::review::whole_listed(one.name + " " + season_code(season->season)) + "\n";
+
+            continue;
+        }
+
+        for (const Telecast& episode : season->missing) made += one.name + " " + episode_code(episode.season, episode.number) + (episode.title.empty() ? std::string{} : " – " + episode.title) + "\n";
+    }
+
+    return made;
 }
 
 // The sign of the item `item` of `intake` where it stands (`Intake::bound`): ⠸ while it waits to be
@@ -83,9 +221,18 @@ private:
 // item in or out, Enter (as Ctrl+F) or Tab goes to its search (`asked`), Esc there comes back, a
 // result chosen names it (`chosen`), Alt+R asks for its name by hand in the pane (`name_offered`,
 // `named`), PgUp and PgDn scroll the pane; the window closes as "Carry in" starts (`Intake::run`).
-IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
-    : Form(intake->reviewing() ? said::review::title(library_name(intake->root())) : said::intake::title(library_name(intake->root()))), intake_(std::move(intake)), rows_(std::make_shared<Rows>()) {
+// Under review, with the library's `suggestions`: their groups follow those to be put right, each
+// suggestion a line with its figure at the right and in detail in the pane (`ItemPane::suggested`),
+// the marks last; Enter on the heading of a group folds or unfolds it, the library keeping the
+// groups folded (`folds_kept`); the keys of a suggestion as `suggestion_keyed` says.
+IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestions> suggestions)
+    : Form(intake->reviewing() ? said::review::title(library_name(intake->root())) : said::intake::title(library_name(intake->root()))),
+      intake_(std::move(intake)),
+      suggestions_(std::move(suggestions)),
+      rows_(std::make_shared<Rows>()) {
     add_class("intake");
+
+    if (intake_->reviewing()) folded_ = intake_->library().folded;
 
     tal::Row& top = body().children().add<tal::Row>(2);
 
@@ -103,7 +250,8 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
     tal::Row& sides = body().children().add<tal::Row>(1);
 
     sides.share(tal::Share{1, 0});
-    list_ = &sides.children().add<tal::Table>(rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, 1}}, {std::string{}, tal::Share{0, 1}}, {std::string{}, tal::Share{1, 20}}});
+    list_ = &sides.children().add<tal::Table>(
+        rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, 1}}, {std::string{}, tal::Share{0, 1}}, {std::string{}, tal::Share{1, 20}}, {std::string{}, tal::Share{0, 4}, tal::Edge::end}});
     list_->heading = false;
     list_->share(tal::Share{2, 28});
     (void)sides.children().add<tal::Rule>(tal::Axis::vertical);
@@ -145,7 +293,8 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
     heard_.add(list_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
 
-        if (const std::optional<std::size_t> at = item()) asked(*at);
+        if (const Line* at = line(); at != nullptr && at->kind == Line::Kind::group && intake_->reviewing()) fold(at->group);
+        else if (const std::optional<std::size_t> one = item()) asked(*one);
     }));
     heard_.add(list_->on<tal::Focused>([this](tal::Focused&) { keyed(); }));
     heard_.add(pane_->on<PaneFocused>([this](PaneFocused&) { keyed(); }));
@@ -159,6 +308,12 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
     }));
     heard_.add(pane_->on<NameGiven>([this](NameGiven& what) { named(what.text); }));
     heard_.add(list_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        if (suggestion_keyed(what.key)) {
+            what.take();
+
+            return;
+        }
+
         const std::optional<std::size_t> at = item();
         const char32_t letter = what.key.letter();
 
@@ -198,7 +353,127 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake)
         if (at) intake_->toggle(*at);
     }));
     changed_ = intake_->on<IntakeChanged>([this](IntakeChanged&) { shown(); });
+
+    if (suggestions_ != nullptr) suggested_ = suggestions_->on<SuggestionsChanged>([this](SuggestionsChanged&) { shown(); });
+
     shown();
+}
+
+// The line under the cursor, or none.
+const IntakeForm::Line* IntakeForm::line() const {
+    const std::size_t row = *list_->current;
+
+    return row < lines_.size() ? &lines_[row] : nullptr;
+}
+
+// The suggestion under the cursor, or none.
+const Suggestion* IntakeForm::suggestion() const {
+    const Line* at = line();
+
+    return at != nullptr && at->kind == Line::Kind::suggestion && suggestions_ != nullptr && at->at < suggestions_->all().size() ? &suggestions_->all()[at->at] : nullptr;
+}
+
+// The group `group` folded when it was open, opened when it was folded; the library keeps it.
+void IntakeForm::fold(const std::string& group) {
+    if (const auto found = std::find(folded_.begin(), folded_.end(), group); found != folded_.end()) folded_.erase(found);
+    else folded_.push_back(group);
+
+    works_.run(folds_kept(folded_));
+    shown();
+}
+
+// The groups `folded` written into the library's library.json as it stands on the disk; a library
+// that cannot be read or written keeps what it had.
+tal::Task<void> IntakeForm::folds_kept(std::vector<std::string> folded) {
+    try {
+        Shelf shelf = co_await shelf_at(intake_->files(), intake_->root());
+
+        if (shelf.found != Found::library) co_return;
+
+        shelf.library.folded = std::move(folded);
+        co_await rewritten(intake_->files(), intake_->root(), shelf.library);
+    } catch (const tal::Trouble&) {
+    }
+}
+
+// The key `key` on the list as a suggestion or a mark takes it, whether it did. On a suggestion:
+// the letter of skip marks it skipped (`Suggestions::mark`), that of showing closes the window and
+// asks for its item in the panel (`PlaceShown`), Ctrl+C copies what it misses (`MissingCopied`,
+// `missing_listed`). On the heading of the group of what to complete, Ctrl+C copies what all of them
+// miss. On a mark, Space takes it off.
+bool IntakeForm::suggestion_keyed(const tal::Key& key) {
+    const Line* at = line();
+
+    if (at == nullptr || suggestions_ == nullptr) return false;
+
+    const bool copying = key == *tal::Key::from_string("Ctrl+C");
+
+    if (at->kind == Line::Kind::mark) {
+        if (key != *tal::Key::from_string("Space")) return false;
+
+        suggestions_->unmark(at->at);
+
+        return true;
+    }
+
+    if (at->kind == Line::Kind::group) {
+        if (!copying || at->group != group_word(Suggested::complete)) return false;
+
+        std::vector<Suggestion> all;
+
+        std::copy_if(suggestions_->all().begin(), suggestions_->all().end(), std::back_inserter(all), [](const Suggestion& one) { return one.group == Suggested::complete; });
+
+        MissingCopied telling{missing_listed(all)};
+
+        notified(telling);
+
+        return true;
+    }
+
+    const Suggestion* one = suggestion();
+
+    if (one == nullptr) return false;
+
+    if (copying) {
+        MissingCopied telling{missing_listed({*one})};
+
+        notified(telling);
+
+        return true;
+    }
+
+    const char32_t letter = tal::text::lowered(key.letter());
+
+    if (key.mods() != tal::Mods{} || letter == 0) return false;
+
+    if (letter == suggestion_letter(2)) {
+        const Suggestion marked = *one;
+
+        suggestions_->mark(marked, Mark::skip);
+
+        return true;
+    }
+
+    if (letter == suggestion_letter(3)) {
+        tal::Path where = intake_->root();
+
+        for (std::size_t from = 0; from <= one->place.size();) {
+            const std::size_t to = std::min(one->place.find('/', from), one->place.size());
+
+            if (to > from) where = where / std::string_view{one->place}.substr(from, to - from);
+
+            from = to + 1;
+        }
+
+        PlaceShown telling{where};
+
+        notified(telling);
+        close();
+
+        return true;
+    }
+
+    return false;
 }
 
 // The item under the cursor, or none.
@@ -330,65 +605,136 @@ tal::Size IntakeForm::measure(tal::Limits room) const {
     return tal::Size{std::clamp(wide, room.least.wide, std::max(room.most.wide, room.least.wide)), std::clamp(high, room.least.high, std::max(room.most.high, room.least.high))};
 }
 
-// The list, the foot and the detail as the intake stands: the items by group in their order, the
-// cursor staying on the item it was on.
+// The list, the foot and the detail as the intake stands: the items by group in their order (under
+// review the suggestions by group after those to be put right and the marks after them, a group
+// folded showing its heading alone, with how many it holds), the cursor staying on the line it was
+// on (an item, a suggestion by its key, a group, a mark by its place).
 void IntakeForm::shown() {
     const Intake& intake = *intake_;
-    const std::optional<std::size_t> was = item();
-    const std::string from = intake.from().name().empty() ? intake.from().text() : std::string{intake.from().name()};
+    const std::optional<Line> was = line() != nullptr ? std::optional<Line>{*line()} : std::nullopt;
+    const std::string was_key = suggestion() != nullptr ? suggestion()->key : std::string{};
+    const bool review = intake.reviewing();
     std::vector<std::vector<tal::Entry>> made;
+    std::vector<Line> lines;
     std::vector<std::optional<std::size_t>> items;
+    const auto headed = [&](const std::string& group, const std::string& named, std::size_t count) {
+        const bool folded = review && std::find(folded_.begin(), folded_.end(), group) != folded_.end();
+        const std::string text = review ? std::string{folded ? "▸ " : "▾ "} + named + " · " + std::to_string(count) : "── " + named + " ──";
 
-    for (const Bound group : {Bound::coming, Bound::clash, Bound::deciding, Bound::out, Bound::fine}) {
-        bool headed = false;
+        made.push_back({tal::Entry{text, "group", {}, tal::Elide::end, true}});
+        lines.push_back(Line{Line::Kind::group, 0, group});
+        items.push_back(std::nullopt);
+
+        return !folded;
+    };
+    const auto bound_items = [&](Bound group) {
+        std::vector<std::size_t> made_of;
 
         for (std::size_t at = 0; at < intake.items().size(); ++at) {
             if (intake.bound(at) != group) continue;
 
             if (group == Bound::fine && (intake.items()[at].container || intake.items()[at].kept != Kept::none)) continue;
 
-            if (!headed) {
-                std::string named;
+            made_of.push_back(at);
+        }
 
-                switch (group) {
-                    case Bound::coming: named = intake.reviewing() ? said::review::fix() : said::intake::coming(); break;
-                    case Bound::clash: named = said::intake::clashing(); break;
-                    case Bound::deciding: named = said::intake::deciding(); break;
-                    case Bound::out: named = said::intake::out(); break;
-                    case Bound::fine: named = said::review::fine(); break;
-                }
+        return made_of;
+    };
+    const auto listed = [&](Bound group) {
+        const std::vector<std::size_t> of = bound_items(group);
 
-                made.push_back({tal::Entry{"── " + named + " ──", "group", {}, tal::Elide::end, true}});
-                items.push_back(std::nullopt);
-                headed = true;
-            }
+        if (of.empty()) return;
 
+        std::string named;
+
+        switch (group) {
+            case Bound::coming: named = review ? said::review::fix() : said::intake::coming(); break;
+            case Bound::clash: named = said::intake::clashing(); break;
+            case Bound::deciding: named = said::intake::deciding(); break;
+            case Bound::out: named = said::intake::out(); break;
+            case Bound::fine: named = said::review::fine(); break;
+        }
+
+        if (!headed(group_word(group), named, of.size())) return;
+
+        for (const std::size_t at : of) {
             const Intake::Item& one = intake.items()[at];
             const std::string sign = bound_sign(intake, at);
             const std::string sign_part = sign == "⠸" ? "busy" : sign == "!" ? "clash" : sign == "→" ? "decide" : group == Bound::coming || group == Bound::fine ? "ok" : group == Bound::clash ? "clash" : group == Bound::deciding ? "decide" : one.kept == Kept::blocked ? "bad" : "out";
             const std::string named_as = named_of(one, false);
             const bool placed = group == Bound::fine;
-            const bool boxed = !placed && (one.kept == Kept::none || (intake.reviewing() && !one.flaws.empty()));
+            const bool boxed = !placed && (one.kept == Kept::none || (review && !one.flaws.empty()));
             const std::string faint = placed ? "out" : one.chosen ? std::string{} : "off";
 
             made.push_back({tal::Entry{!boxed ? " " : one.chosen ? "■" : "□", {}, {}, tal::Elide::none, false},
                             tal::Entry{sign, sign_part, {}, tal::Elide::none, false},
                             tal::Entry{named_as, {}, faint.empty() ? std::vector<tal::Mark>{} : std::vector<tal::Mark>{tal::Mark{0, named_as.size(), faint, {}}}, tal::Elide::end, false}});
+            lines.push_back(Line{Line::Kind::item, at, group_word(group)});
             items.push_back(at);
         }
+    };
+
+    for (const Bound group : {Bound::coming, Bound::clash, Bound::deciding}) listed(group);
+
+    if (review && suggestions_ != nullptr) {
+        const std::vector<Suggestion>& all = suggestions_->all();
+
+        for (const Suggested group : {Suggested::remove, Suggested::upgrade, Suggested::complete, Suggested::add}) {
+            const auto count = static_cast<std::size_t>(std::count_if(all.begin(), all.end(), [group](const Suggestion& one) { return one.group == group; }));
+
+            if (count == 0 || !headed(group_word(group), group_named(group), count)) continue;
+
+            for (std::size_t at = 0; at < all.size(); ++at) {
+                if (all[at].group != group) continue;
+
+                made.push_back({tal::Entry{" ", {}, {}, tal::Elide::none, false}, tal::Entry{"◌", "decide", {}, tal::Elide::none, false},
+                                tal::Entry{suggestion_named(all[at]), {}, {}, tal::Elide::end, false}, tal::Entry{suggestion_figure(all[at]), "hint", {}, tal::Elide::none, false}});
+                lines.push_back(Line{Line::Kind::suggestion, at, group_word(group)});
+                items.push_back(std::nullopt);
+            }
+        }
+
+        const std::vector<Marked>& marks = suggestions_->marks();
+
+        if (!marks.empty() && headed("marked", said::review::marked(), marks.size()))
+            for (std::size_t at = 0; at < marks.size(); ++at) {
+                made.push_back({tal::Entry{" ", {}, {}, tal::Elide::none, false}, tal::Entry{"·", "out", {}, tal::Elide::none, false},
+                                tal::Entry{marks[at].name + " · " + mark_said(marks[at].mark), {}, {}, tal::Elide::end, false}});
+                lines.push_back(Line{Line::Kind::mark, at, "marked"});
+                items.push_back(std::nullopt);
+            }
     }
 
+    for (const Bound group : {Bound::out, Bound::fine}) listed(group);
+
     items_of_ = std::move(items);
+    lines_ = std::move(lines);
     rows_->set(std::move(made));
 
-    if (was) point(*was);
-    else if (*list_->current < items_of_.size() && !items_of_[*list_->current] && *list_->current + 1 < items_of_.size()) list_->current = *list_->current + 1;
+    std::optional<std::size_t> back;
+
+    for (std::size_t row = 0; was && row < lines_.size() && !back; ++row) {
+        const Line& one = lines_[row];
+
+        if (one.kind != was->kind) continue;
+
+        if (one.kind == Line::Kind::item && one.at == was->at) back = row;
+        else if (one.kind == Line::Kind::suggestion && suggestions_->all()[one.at].key == was_key) back = row;
+        else if (one.kind == Line::Kind::group && one.group == was->group) back = row;
+        else if (one.kind == Line::Kind::mark && one.at >= std::min(was->at, suggestions_->marks().size() - 1)) back = row;
+    }
+
+    if (back) list_->current = *back;
+    else if (!review && *list_->current < items_of_.size() && !items_of_[*list_->current] && *list_->current + 1 < items_of_.size()) list_->current = *list_->current + 1;
+    else if (!was && review && lines_.size() > 1 && lines_.front().kind == Line::Kind::group && lines_[1].kind != Line::Kind::group) list_->current = std::size_t{1};
 
     if (intake.reviewing()) {
         from_->text = intake.surveying() ? said::review::surveying(std::to_string(intake.reviewed())) : said::review::deviating(std::to_string(intake.deviating()), std::to_string(intake.reviewed()));
         summary_->text = said::review::summary(std::to_string(intake.chosen()), std::to_string(intake.trashed()), std::to_string(intake.added()));
         go_->text(said::review::go(std::to_string(intake.chosen())));
     } else {
+        const std::string from = intake.from().name().empty() ? intake.from().text() : std::string{intake.from().name()};
+
         from_->text = intake.kind() == Operation::Kind::move ? said::intake::from_moving(intake.from().text()) : said::intake::from_copying(intake.from().text());
         summary_->text = intake.kind() == Operation::Kind::move ? said::intake::summary_moving(std::to_string(intake.chosen()), std::to_string(intake.discarded()), from, std::to_string(intake.left()), std::to_string(intake.added()))
                                                                 : said::intake::summary(std::to_string(intake.chosen()), from, std::to_string(intake.junk()), std::to_string(intake.blocked()), std::to_string(intake.added()));
@@ -401,7 +747,9 @@ void IntakeForm::shown() {
 
     const std::size_t all = intake.items().size();
 
-    if (!intake.recognizing()) busy_->text = std::string{};
+    if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->counting())
+        busy_->text = "⠸ " + said::review::suggesting(std::to_string(std::min(suggestions_->done() + 1, suggestions_->total())), std::to_string(suggestions_->total()));
+    else if (!intake.recognizing()) busy_->text = std::string{};
     else if (waiting == 0 || all == 0) busy_->text = "⠸ " + said::incoming::recognizing();
     else busy_->text = said::intake::recognizing_of(std::to_string(all - waiting + 1), std::to_string(all));
 
@@ -410,13 +758,13 @@ void IntakeForm::shown() {
 }
 
 // The cursor came to the line `row`: past a group, to the item after it (before it, when it came
-// up), and the item in detail.
+// up), and the item in detail; under review a group stays under the cursor, to be folded.
 void IntakeForm::stepped(std::size_t row) {
     const bool up = row < last_row_;
 
     last_row_ = row;
 
-    if (row < items_of_.size() && !items_of_[row]) {
+    if (!intake_->reviewing() && row < items_of_.size() && !items_of_[row]) {
         if (up && row > 0) list_->current = row - 1;
         else if (row + 1 < items_of_.size()) list_->current = row + 1;
 
@@ -427,9 +775,11 @@ void IntakeForm::stepped(std::size_t row) {
 }
 
 
-// The item under the cursor in the pane, and the keys it takes.
+// The item under the cursor in the pane (or the suggestion), and the keys it takes.
 void IntakeForm::detailed() {
-    pane_->shown(item());
+    if (const Suggestion* one = suggestion()) pane_->suggested(*one);
+    else pane_->shown(item());
+
     keyed();
 }
 
@@ -440,7 +790,8 @@ void IntakeForm::detailed() {
 // episodes: the cursor, ← →, Alt+← →, digits, Space, Alt+N. In the list of the items, as the item
 // under the cursor takes them: the cursor, Enter that searches and Space that turns it in or out
 // (for one that can go in), a digit that picks a result (when the pane lists them), the letters of
-// a clash, PgUp and PgDn while the pane scrolls, Ctrl+Enter and Esc.
+// a clash, PgUp and PgDn while the pane scrolls, Ctrl+Enter and Esc. Under review, on the heading
+// of a group Enter that folds it, on a suggestion its keys, on a mark Space that takes it off.
 void IntakeForm::keyed() {
     const Intake& intake = *intake_;
     const std::optional<std::size_t> at = item();
@@ -458,6 +809,12 @@ void IntakeForm::keyed() {
         parts = {said::intake::keys_file(), said::intake::keys_step(), said::intake::keys_season(), said::intake::keys_digits(), said::intake::keys_skip(), said::intake::keys_numbered()};
     } else if (part == ItemPane::Part::results) {
         parts = {pane_->album() != nullptr ? said::intake::keys_release() : said::intake::keys_result(), said::intake::keys_choose(), said::intake::keys_choose_next(), said::intake::keys_pick(), said::intake::keys_tab(), said::intake::keys_manual()};
+    } else if (const Line* here = line(); intake.reviewing() && here != nullptr && here->kind != Line::Kind::item) {
+        parts.push_back(said::intake::keys_items());
+
+        if (here->kind == Line::Kind::group) parts.push_back(said::review::keys_fold());
+        else if (here->kind == Line::Kind::suggestion) parts.push_back(said::review::keys_suggestion(letter_said(2), letter_said(3)));
+        else parts.push_back(said::review::keys_unmark());
     } else {
         parts.push_back(said::intake::keys_items());
 

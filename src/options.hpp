@@ -171,10 +171,6 @@ public:
 
     void furnish(const Furnish& one);
 
-    [[nodiscard]] Reports reports() const;
-
-    void reports(const Reports& one);
-
     void console_shell(std::string_view program);
 
     [[nodiscard]] CardStart card_start() const;
@@ -265,7 +261,7 @@ private:
 
 [[nodiscard]] tal::Path texts_folder(const Options& options);
 
-enum class OptionsPart { look, language, layouts, panes, removing, library, network, keys, opening, journal, console, reading, sources, sieve, furnish, reports };
+enum class OptionsPart { look, language, layouts, panes, removing, library, network, keys, opening, journal, console, reading, sources, sieve, furnish };
 
 class OptionsCard : public Card {
 public:

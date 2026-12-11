@@ -60,7 +60,7 @@ struct PartPlace {
     std::string_view icon;
 };
 
-constexpr std::array<PartPlace, 16> places{{
+constexpr std::array<PartPlace, 15> places{{
     {OptionsPart::look, 0, false, "options.look"},
     {OptionsPart::language, 0, false, "options.language"},
     {OptionsPart::layouts, 1, false, "options.layouts"},
@@ -74,7 +74,6 @@ constexpr std::array<PartPlace, 16> places{{
     {OptionsPart::sources, 3, true, "options.library"},
     {OptionsPart::sieve, 3, true, "options.library"},
     {OptionsPart::furnish, 3, true, "options.library"},
-    {OptionsPart::reports, 3, true, "options.library"},
     {OptionsPart::reading, 3, false, "options.reading"},
     {OptionsPart::network, 4, false, "options.network"},
 }};
@@ -116,7 +115,6 @@ std::string part_named(OptionsPart one) {
         case OptionsPart::sources: return said::sources::heading();
         case OptionsPart::sieve: return said::options::sieve::heading();
         case OptionsPart::furnish: return said::options::furnishing();
-        case OptionsPart::reports: return said::options::reviewing();
     }
 
     return {};
@@ -140,7 +138,6 @@ std::string part_about(OptionsPart one) {
         case OptionsPart::sources: return said::options::about::sources();
         case OptionsPart::sieve: return said::options::about::sieve();
         case OptionsPart::furnish: return said::options::about::furnish();
-        case OptionsPart::reports: return said::options::about::reports();
     }
 
     return {};
@@ -164,7 +161,6 @@ std::string part_keys(OptionsPart one) {
         case OptionsPart::sources: return said::options::keyline::sources();
         case OptionsPart::sieve: return said::options::keyline::sieve();
         case OptionsPart::furnish: return said::options::keyline::furnish();
-        case OptionsPart::reports: return said::options::keyline::reports();
     }
 
     return {};
@@ -1618,17 +1614,13 @@ private:
 };
 
 // Switches of the libraries: what they furnish what comes in with (`Options::furnish`: pictures
-// and descriptions of films and series, covers and descriptions of music), or what the review of
-// a library reports (`Options::reports`). Space, Enter or a click turns one.
+// and descriptions of films and series, covers and descriptions of music). Space, Enter or a click
+// turns one.
 class OptionsView::Switches : public Part {
 public:
-    Switches(OptionsCard& card, OptionsPart part) : Part(card, true), furnish_(part == OptionsPart::furnish) {
-        if (furnish_) {
-            films_ = &sheet(group(said::options::films_series()));
-            music_ = &sheet(group(said::options::music()));
-        } else {
-            films_ = &sheet(group(said::options::reports::heading()));
-        }
+    explicit Switches(OptionsCard& card) : Part(card, true) {
+        films_ = &sheet(group(said::options::films_series()));
+        music_ = &sheet(group(said::options::music()));
 
         for (OptionSheet* one : sheets()) hooks_.add(one->on<LineChosen>([this, one](LineChosen& what) { turned(one == music_ ? what.row + 2 : what.row); }));
 
@@ -1638,48 +1630,24 @@ public:
     // The switches as the options stand.
     void refreshed() override {
         const auto line = [](bool on, std::string name) { return OptionLine{OptionLine::Kind::toggle, std::move(name), {}, on, {}}; };
+        const Furnish furnish = options().furnish();
 
-        if (furnish_) {
-            const Furnish furnish = options().furnish();
-
-            films_->lines({line(furnish.artwork, said::options::furnish::artwork()), line(furnish.descriptions, said::options::furnish::descriptions())});
-            music_->lines({line(furnish.covers, said::options::furnish::covers()), line(furnish.music, said::options::furnish::music())});
-
-            return;
-        }
-
-        const Reports reports = options().reports();
-
-        films_->lines({line(reports.misplaced, said::options::reports::misplaced()), line(reports.missing, said::options::reports::missing()),
-                       line(reports.narrow, said::options::reports::narrow()), line(reports.junk, said::options::reports::junk()),
-                       line(reports.copies, said::options::reports::copies()), line(reports.albums, said::options::reports::albums())});
+        films_->lines({line(furnish.artwork, said::options::furnish::artwork()), line(furnish.descriptions, said::options::furnish::descriptions())});
+        music_->lines({line(furnish.covers, said::options::furnish::covers()), line(furnish.music, said::options::furnish::music())});
     }
 
 private:
     // Turns the switch `at`, counted over all the switches of the part.
     void turned(std::size_t at) {
-        if (furnish_) {
-            Furnish furnish = options().furnish();
-            const std::array<bool*, 4> switches{&furnish.artwork, &furnish.descriptions, &furnish.covers, &furnish.music};
-
-            if (at >= switches.size()) return;
-
-            *switches[at] = !*switches[at];
-            options().furnish(furnish);
-
-            return;
-        }
-
-        Reports reports = options().reports();
-        const std::array<bool*, 6> switches{&reports.misplaced, &reports.missing, &reports.narrow, &reports.junk, &reports.copies, &reports.albums};
+        Furnish furnish = options().furnish();
+        const std::array<bool*, 4> switches{&furnish.artwork, &furnish.descriptions, &furnish.covers, &furnish.music};
 
         if (at >= switches.size()) return;
 
         *switches[at] = !*switches[at];
-        options().reports(reports);
+        options().furnish(furnish);
     }
 
-    bool furnish_;
     OptionSheet* films_ = nullptr;
     OptionSheet* music_ = nullptr;
 };
@@ -1885,8 +1853,7 @@ void OptionsView::shown() {
         case OptionsPart::reading: part_ = &content_->children().add<Numbers>(card, one); break;
         case OptionsPart::sources: part_ = &content_->children().add<Sources>(card); break;
         case OptionsPart::sieve: part_ = &content_->children().add<Sieve>(card); break;
-        case OptionsPart::furnish: part_ = &content_->children().add<Switches>(card, one); break;
-        case OptionsPart::reports: part_ = &content_->children().add<Switches>(card, one); break;
+        case OptionsPart::furnish: part_ = &content_->children().add<Switches>(card); break;
     }
 
     part_->share(tal::Share{1, 1});

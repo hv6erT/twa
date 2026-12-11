@@ -524,6 +524,9 @@ void FolderCard::filter(Filter one) {
 // history.
 void FolderCard::go(tal::Path to) { started(std::move(to), std::nullopt, Way::go, false); }
 
+// Shows the folder `entry` lies in, the cursor on it.
+void FolderCard::go_to(const tal::Path& entry) { started(entry.parent(), std::string{entry.name()}, Way::go, false); }
+
 // Shows the folder above, the cursor on the folder left; from a root, this computer, the cursor on
 // that root's volume; nothing in this computer.
 void FolderCard::up() {

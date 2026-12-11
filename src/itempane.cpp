@@ -21,6 +21,7 @@
 #include "said.hpp"
 #include "seeking.hpp"
 #include "seeksections.hpp"
+#include "suggestions.hpp"
 #include "tidying.hpp"
 #include "web.hpp"
 
@@ -1489,6 +1490,66 @@ void ItemPane::shown(std::optional<std::size_t> item) {
     detail_ = sections_->lines();
     detail_.insert(detail_.end(), files_->lines().begin(), files_->lines().end());
     detail_.insert(detail_.end(), adds_->lines().begin(), adds_->lines().end());
+}
+
+// The suggestion `one` in the pane in place of an item: what it is about with how many are missing
+// and its rating; of the gaps of a series, each of its seasons with a bar of what of it is owned,
+// what is missing (the episodes by code and title, or a season whole), how it was weighed (when
+// the library has ratings) and how much of the series is owned; the seasons owned whole faint.
+void ItemPane::suggested(const Suggestion& one) {
+    shown(std::nullopt);
+
+    if (!one.series) return;
+
+    const SeriesGaps& series = *one.series;
+    const auto season = std::find_if(series.seasons.begin(), series.seasons.end(), [&one](const SeasonGaps& each) { return each.season == one.season; });
+    std::vector<SheetChip> chips;
+
+    if (season != series.seasons.end()) chips.push_back(SheetChip{said::review::lacking_chip(std::to_string(season->missing.size()), std::to_string(season->expected)), false, true});
+
+    if (series.rated) {
+        const std::uint32_t votes = series.rated->votes;
+        std::string counted;
+
+        if (votes >= 1'000'000) counted = said::sheet::votes_millions(tal::text::number(static_cast<double>(votes) / 1'000'000.0, 1));
+        else if (votes >= 1'000) counted = said::sheet::votes_thousands(std::to_string(votes / 1'000));
+        else counted = std::to_string(votes);
+
+        chips.push_back(SheetChip{"IMDb " + said::sheet::imdb_rating(votes >= 1'000 ? 5 : votes, tal::text::number(series.rated->rating, 1), counted)});
+    }
+
+    heading_ = one.name;
+    head_->shown(heading_, chips, one.place, {});
+    bar_->shown(heading_, chips);
+    sections_->heading(said::review::seasons());
+
+    for (const SeasonGaps& each : series.seasons) {
+        constexpr std::size_t bar = 10;
+        const std::size_t full = (each.owned * bar + each.expected / 2) / each.expected;
+        std::string drawn;
+
+        for (std::size_t at = 0; at < bar; ++at) drawn += at < full ? "█" : "░";
+
+        const std::string code = season_code(each.season);
+
+        sections_->line(code + "  " + drawn + "  " + said::review::season_owned(std::to_string(each.owned), std::to_string(each.expected)), each.owned == each.expected && each.season != one.season ? "hint" : std::string{});
+    }
+
+    sections_->heading(said::review::lacking());
+
+    if (season != series.seasons.end()) {
+        if (season->whole) sections_->line(season_code(season->season) + "  " + said::review::whole_season(std::to_string(season->expected)));
+        else
+            for (const Telecast& episode : season->missing) sections_->line(episode_code(episode.season, episode.number) + (episode.title.empty() ? std::string{} : "  " + episode.title));
+    }
+
+    (void)sections_->children().add<tal::Label>();
+
+    if (series.rated || series.prior.mean > 0.0)
+        sections_->line(said::review::weighed(tal::text::number(series.weighted, 1), tal::text::number(series.prior.mean, 1), std::to_string(static_cast<long long>(series.prior.votes))), "hint");
+
+    sections_->line(said::review::covered(std::to_string(static_cast<int>(series.covered() * 100.0 + 0.5))), "hint");
+    detail_ = sections_->lines();
 }
 
 // What is there already beside the item `one` that comes (of a copy under review, which film it is

@@ -10,9 +10,11 @@
 #include "tal/trouble.hpp"
 
 #include "evidence.hpp"
+#include "itempane.hpp"
 #include "music.hpp"
 #include "said.hpp"
 #include "vetting.hpp"
+#include "viewport.hpp"
 
 namespace twa {
 
@@ -65,8 +67,10 @@ private:
 // what it holds (films and series, music, memories); for films and music the server whose layout of
 // names it keeps (Jellyfin, Plex, Kodi) and whether descriptions go to NFO files, for memories the
 // layout of their folders (by days, months or events, or in place), whether they are named by the
-// moment they were taken and whether their dates set right are written; then tidying: whether what is certain is carried without a plan, of
-// music whether the tags of the release chosen are written (`retag`); the threshold of choosing
+// moment they were taken and whether their dates set right are written; then the review: whether
+// what is certain is carried without a plan, of music whether the tags of the release chosen are
+// written (`retag`), of films and music what it reports, under a line of its own (`Reports`, only
+// what the kind has: no albums of films, no copies of music); the threshold of choosing
 // alone (off, 70, 80, 90%) where sources are asked, of films and music; last the days of the
 // library's trash. Each group under its heading, with why where it was guessed; the groups of
 // another kind are not shown, their choices kept. Space, Enter or a pick changes a choice and tells
@@ -134,6 +138,16 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
     if (library_.holding == Holding::music) lines_.push_back(Line{Pick::retag, said::library::retag(), said::library::retag_hint()});
 
     if (!memories) {
+        lines_.push_back(Line{std::nullopt, said::library::reports(), {}, false, true});
+        lines_.push_back(Line{Pick::report_misplaced, said::library::report_misplaced(), {}});
+        lines_.push_back(Line{Pick::report_missing, said::library::report_missing(), {}});
+        lines_.push_back(Line{Pick::report_narrow, said::library::report_narrow(), said::library::report_narrow_hint()});
+        lines_.push_back(Line{Pick::report_junk, said::library::report_junk(), said::library::report_junk_hint()});
+        lines_.push_back(library_.holding == Holding::music ? Line{Pick::report_albums, said::library::report_albums(), said::library::report_albums_hint()}
+                                                            : Line{Pick::report_copies, said::library::report_copies(), {}});
+    }
+
+    if (!memories) {
         lines_.push_back(Line{std::nullopt, said::library::choosing(), said::library::choosing_hint()});
         lines_.push_back(Line{Pick::choose_off, said::library::choosing_off(), {}, true});
 
@@ -152,7 +166,7 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
 
     for (const Line& one : lines_) {
         if (!one.pick) {
-            made.push_back({entry_of(one.text, "group"), entry_of(one.hint, "hint")});
+            made.push_back({one.sub ? entry_of("  " + one.text, "hint") : entry_of(one.text, "group"), entry_of(one.hint, "hint")});
 
             continue;
         }
@@ -207,6 +221,12 @@ bool LibraryChoices::picked(Pick one) const {
         case Pick::write_dates: return library_.write_dates;
         case Pick::certain: return library_.certain;
         case Pick::retag: return library_.retag;
+        case Pick::report_misplaced: return library_.reports.misplaced;
+        case Pick::report_missing: return library_.reports.missing;
+        case Pick::report_narrow: return library_.reports.narrow;
+        case Pick::report_junk: return library_.reports.junk;
+        case Pick::report_copies: return library_.reports.copies;
+        case Pick::report_albums: return library_.reports.albums;
         case Pick::choose_off:
         case Pick::choose70:
         case Pick::choose80:
@@ -243,6 +263,12 @@ void LibraryChoices::chosen(std::size_t row) {
         case Pick::write_dates: made.write_dates = !made.write_dates; break;
         case Pick::certain: made.certain = !made.certain; break;
         case Pick::retag: made.retag = !made.retag; break;
+        case Pick::report_misplaced: made.reports.misplaced = !made.reports.misplaced; break;
+        case Pick::report_missing: made.reports.missing = !made.reports.missing; break;
+        case Pick::report_narrow: made.reports.narrow = !made.reports.narrow; break;
+        case Pick::report_junk: made.reports.junk = !made.reports.junk; break;
+        case Pick::report_copies: made.reports.copies = !made.reports.copies; break;
+        case Pick::report_albums: made.reports.albums = !made.reports.albums; break;
         case Pick::choose_off:
         case Pick::choose70:
         case Pick::choose80:
@@ -477,11 +503,17 @@ void FoundingCard::restated() {
 // (the old twa's, set aside on founding; a library already, whose settings are in the options; a
 // broken one, written anew), the choices, the examples of names and the buttons "Found" (or "Set
 // aside and found") and "Cancel". ↓ off the last choice goes to the buttons, ↑ back, ← → between
-// them.
+// them. All of it scrolls in a view taller than the room, following the cursor of the choices and
+// the button with the focus, a bar beside it.
 FoundingView::FoundingView(std::shared_ptr<FoundingCard> card) : View(card) {
     add_class("founding");
 
-    tal::Column& column = children().add<tal::Column>();
+    tal::Row& row = children().add<tal::Row>();
+    Viewport& view = row.children().add<Viewport>();
+
+    view.share(tal::Share{1, 0});
+
+    tal::Column& column = view.children().add<tal::Column>();
 
     heading_ = &column.children().add<tal::Label>();
     heading_->add_class("heading");
@@ -500,6 +532,10 @@ FoundingView::FoundingView(std::shared_ptr<FoundingCard> card) : View(card) {
     found_ = &buttons.children().add<tal::Button>(std::make_shared<tal::Action>(said::library::found()));
     found_->primary = true;
     cancel_ = &buttons.children().add<tal::Button>(std::make_shared<tal::Action>(said::library::cancel()));
+    (void)row.children().add<PaneScroll>(view);
+    view.watch(choices_->list());
+    view.watch(*found_);
+    view.watch(*cancel_);
     shown();
 
     hooks_.add(card->on<Restated>([this](Restated&) { shown(); }));

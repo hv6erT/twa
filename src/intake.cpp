@@ -92,9 +92,9 @@ Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library,
 // The review of the library at `root` of `files` (holding as `library` says): every item of it,
 // found folder by folder down from the root (`surveyed`), weighed as what comes in is, by the
 // sieve `rules`, furnished as `furnish` says (films from the sources `films`, music from `music`),
-// and listed only when it is out of the rules in a way `reports` asks to report. What it puts
+// and listed only when it is out of the rules in a way the library asks to report (`reports`). What it puts
 // right is moved within the library. `clock` gives the year.
-Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Vetting rules, Furnish furnish, Reports reports, std::vector<std::shared_ptr<Source>> films,
+Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Vetting rules, Furnish furnish, std::vector<std::shared_ptr<Source>> films,
                std::vector<std::shared_ptr<Source>> music, tal::Port<tal::Clock> clock)
     : files_(std::move(files)),
       root_(std::move(root)),
@@ -103,7 +103,7 @@ Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library,
       from_(root_),
       rules_(std::move(rules)),
       furnish_(furnish),
-      reports_(reports),
+      reports_(library_.reports),
       reviewing_(true),
       surveying_(true),
       recognition_(std::make_shared<Recognition>(files_, root_, library_, clock)),

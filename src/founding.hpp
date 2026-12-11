@@ -60,6 +60,12 @@ private:
         write_dates,
         certain,
         retag,
+        report_misplaced,
+        report_missing,
+        report_narrow,
+        report_junk,
+        report_copies,
+        report_albums,
         choose_off,
         choose70,
         choose80,
@@ -77,6 +83,7 @@ private:
         std::string text;
         std::string hint;
         bool radio = false;
+        bool sub = false;
     };
 
     class Rows;

@@ -45,6 +45,14 @@ constexpr std::array<std::pair<Holding, std::string_view>, 3> holding_words{{{Ho
 
 constexpr std::array<std::pair<Server, std::string_view>, 3> server_words{{{Server::jellyfin, "jellyfin"}, {Server::plex, "plex"}, {Server::kodi, "kodi"}}};
 
+// The switches of what the review reports, by their names in library.json.
+constexpr std::array<std::pair<std::string_view, bool Reports::*>, 6> report_fields{{{"misplaced", &Reports::misplaced},
+                                                                                   {"missing", &Reports::missing},
+                                                                                   {"narrow", &Reports::narrow},
+                                                                                   {"junk", &Reports::junk},
+                                                                                   {"copies", &Reports::copies},
+                                                                                   {"albums", &Reports::albums}}};
+
 // The words of `MemoryLayout` as library.json writes them.
 constexpr std::array<std::pair<MemoryLayout, std::string_view>, 4> layout_words{{{MemoryLayout::days, "days"}, {MemoryLayout::months, "months"}, {MemoryLayout::events, "events"}, {MemoryLayout::kept, "kept"}}};
 
@@ -406,6 +414,18 @@ std::string written(const Library& one) {
     made.put("dated_names", tal::json::Value{one.dated_names});
     made.put("write_dates", tal::json::Value{one.write_dates});
 
+    tal::json::Value reports = tal::json::Value::object();
+
+    for (const auto& [name, member] : report_fields) reports.put(std::string{name}, tal::json::Value{one.reports.*member});
+
+    made.put("reports", std::move(reports));
+
+    tal::json::Value folded = tal::json::Value::array();
+
+    for (const std::string& group : one.folded) folded.push(tal::json::Value{group});
+
+    made.put("folded", std::move(folded));
+
     return tal::json::written(made, true) + "\n";
 }
 
@@ -414,7 +434,8 @@ std::string written(const Library& one) {
 // whose fields are missing or unknown. Its tags written from MusicBrainz (`retag`) and the threshold
 // of choosing alone (`choosing`, one of `choosing_thresholds`) may be missing: off; so may the
 // layout of memories (`layout`: by days), their names by the moment taken (`dated_names`: on) and
-// the writing of their dates set right (`write_dates`: on).
+// the writing of their dates set right (`write_dates`: on), what the review reports (`reports`, an
+// object of switches, each missing on) and the groups folded in its window (`folded`: none).
 Shelf read_shelf(std::string_view text) {
     Shelf made;
     tal::json::Value document;
@@ -502,6 +523,30 @@ Shelf read_shelf(std::string_view text) {
         if (writing->kind() != tal::json::Kind::boolean) return wrong("write_dates", writing);
 
         made.library.write_dates = writing->boolean();
+    }
+
+    if (const tal::json::Value* reports = document.find("reports")) {
+        if (reports->kind() != tal::json::Kind::object) return wrong("reports", reports);
+
+        for (const auto& [name, member] : report_fields) {
+            const tal::json::Value* one = reports->find(name);
+
+            if (one == nullptr) continue;
+
+            if (one->kind() != tal::json::Kind::boolean) return wrong(std::string{"reports."} + std::string{name}, one);
+
+            made.library.reports.*member = one->boolean();
+        }
+    }
+
+    if (const tal::json::Value* folded = document.find("folded")) {
+        if (folded->kind() != tal::json::Kind::array) return wrong("folded", folded);
+
+        for (std::size_t at = 0; at < folded->size(); ++at) {
+            if (folded->at(at).kind() != tal::json::Kind::string) return wrong("folded", &folded->at(at));
+
+            made.library.folded.push_back(folded->at(at).string());
+        }
     }
 
     return made;

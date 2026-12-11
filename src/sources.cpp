@@ -655,7 +655,7 @@ tal::Task<std::vector<Details>> TmdbSource::described(Form form, Identity known)
 }
 
 // The episodes of the series known by `known`, as TMDB gives them season by season (the specials
-// as season 0), with their lengths where it has them; a season TMDB does not give stands as one
+// as season 0), with their lengths and the days they were first aired where it has them; a season TMDB does not give stands as one
 // telecast numbered 0, a season whose episodes are unknown, so that the seasons that came are
 // kept. Refused without a key.
 tal::Task<std::vector<Telecast>> TmdbSource::telecasts(Identity known) {
@@ -690,7 +690,8 @@ tal::Task<std::vector<Telecast>> TmdbSource::telecasts(Identity known) {
         if (const Value* episodes = array_at(got, "episodes"))
             for (std::size_t at = 0; at < episodes->size(); ++at)
                 if (const std::optional<std::int64_t> number = number_at(episodes->at(at), "episode_number"))
-                    made.push_back(Telecast{static_cast<int>(season), static_cast<int>(*number), text_at(episodes->at(at), "name"), minutes_at(episodes->at(at), "runtime")});
+                    made.push_back(Telecast{static_cast<int>(season), static_cast<int>(*number), text_at(episodes->at(at), "name"), minutes_at(episodes->at(at), "runtime"),
+                                            day_read(text_at(episodes->at(at), "air_date"))});
     }
 
     co_return made;
@@ -1595,6 +1596,38 @@ std::vector<int> years_in(const std::vector<std::string>& dates) {
     }
 
     return {made.begin(), made.end()};
+}
+
+// The day "2008-01-20" says; none for a text of another shape or a day that is not one.
+std::optional<std::chrono::sys_days> day_read(std::string_view text) {
+    if (text.size() != 10 || text[4] != '-' || text[7] != '-') return std::nullopt;
+
+    int year = 0;
+    unsigned month = 0;
+    unsigned day = 0;
+    const auto number = [text](std::size_t from, std::size_t size, auto& into) {
+        const auto [end, fault] = std::from_chars(text.data() + from, text.data() + from + size, into);
+
+        return fault == std::errc{} && end == text.data() + from + size;
+    };
+
+    if (!number(0, 4, year) || !number(5, 2, month) || !number(8, 2, day)) return std::nullopt;
+
+    const std::chrono::year_month_day made{std::chrono::year{year}, std::chrono::month{month}, std::chrono::day{day}};
+
+    if (!made.ok()) return std::nullopt;
+
+    return std::chrono::sys_days{made};
+}
+
+// The day `day` as "2008-01-20".
+std::string day_written(std::chrono::sys_days day) {
+    const std::chrono::year_month_day made{day};
+    char text[16];
+
+    (void)std::snprintf(text, sizeof text, "%04d-%02u-%02u", static_cast<int>(made.year()), static_cast<unsigned>(made.month()), static_cast<unsigned>(made.day()));
+
+    return text;
 }
 
 }

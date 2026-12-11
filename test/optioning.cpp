@@ -1623,44 +1623,6 @@ TRIAL("Options: what the libraries furnish, switched in their part") {
     OUGHT(on_line(shown, twa::said::options::furnish::artwork()) == false);
 }
 
-// W8e. What the review of a library reports: six switches in a group (W10e: uneven albums), all on
-// at first; a click turns one off and keeps it in settings.json, Space on again; set from outside,
-// shown.
-TRIAL("Options: what the review of a library reports, switched in its part") {
-    Desk desk;
-    Scene scene{{.screen = {120, 90}}};
-    Shown shown{desk, scene, twa::trial::settings_of(desk)};
-    twa::Options& options = shown.screen->options();
-
-    shown.screen->optioned(OptionsPart::reports);
-    settled(desk, scene);
-
-    OUGHT(scene.where(twa::said::options::reports::heading()).has_value());
-
-    for (const std::string& one : {twa::said::options::reports::misplaced(), twa::said::options::reports::missing(), twa::said::options::reports::narrow(), twa::said::options::reports::junk(),
-                                   twa::said::options::reports::copies(), twa::said::options::reports::albums()})
-        OUGHT(on_line(shown, one) == true);
-
-    scene.click(*scene.where(twa::said::options::reports::copies()));
-    settled(desk, scene);
-
-    SAME(options.reports(), (twa::Reports{true, true, true, true, false}));
-    OUGHT(on_line(shown, twa::said::options::reports::copies()) == false);
-    UNTIL(desk.loop, settings_text(desk).find(R"("copies": false)") != std::string::npos);
-
-    scene.press(*Key::from_string("Space"));
-    settled(desk, scene);
-
-    SAME(options.reports(), twa::Reports{});
-
-    options.reports(twa::Reports{false, true, false, true, true});
-    settled(desk, scene);
-
-    SAME(options.reports(), (twa::Reports{false, true, false, true, true}));
-    OUGHT(on_line(shown, twa::said::options::reports::misplaced()) == false);
-    OUGHT(on_line(shown, twa::said::options::reports::narrow()) == false);
-}
-
 // W8l. A sheet: a line to a row, its name on the left and its value on the right in the glyphs of
 // its kind (on and off, one picked of a group, a value stepped through, a number, a window, a bare
 // text). Space and Enter choose a line that can be chosen, ← → step a choice or a number, as does
@@ -1763,7 +1725,7 @@ TRIAL("Options: the tree of the parts, looked through, narrow") {
     const tal::Model& tree = view.parts().model();
     const std::size_t all = tree.rows();
 
-    SAME(all, std::size_t{21});
+    SAME(all, std::size_t{20});
     SAME(tree.entry(0, 0).text, twa::said::options::groups::look());
     SAME(tree.entry(0, 0).part, std::string{"group"});
     SAME(*view.parts().current, std::size_t{1});
@@ -1821,7 +1783,7 @@ TRIAL("Options: the tree of the parts, looked through, narrow") {
 
     SAME(slim.view().parts().area().size.wide, 4);
     SAME(slim.view().parts().model().entry(0, 0).text, std::string{" ◐"});
-    SAME(slim.view().parts().model().rows(), std::size_t{16});
+    SAME(slim.view().parts().model().rows(), std::size_t{15});
 }
 
 // W8l. A part taller than its room scrolls: the cursor going down the sheets of the panes and cards

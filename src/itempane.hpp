@@ -36,6 +36,7 @@ class AlbumSeekSection;
 class ReleasesSection;
 class TracksSection;
 class ManualSection;
+struct Suggestion;
 
 [[nodiscard]] std::string titled_of(const Named& name);
 
@@ -212,6 +213,8 @@ public:
     [[nodiscard]] bool scrolls() const { return view_->extent() > view_->window(); }
 
     void shown(std::optional<std::size_t> item);
+
+    void suggested(const Suggestion& one);
 
     void paged(int pages);
 

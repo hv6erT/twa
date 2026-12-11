@@ -44,6 +44,7 @@ struct Telecast {
     int number = 0;
     std::string title{};
     std::optional<std::chrono::minutes> runtime{};
+    std::optional<std::chrono::sys_days> aired{};
 
     friend bool operator==(const Telecast&, const Telecast&) = default;
 };
@@ -274,5 +275,9 @@ private:
 [[nodiscard]] std::string query_encoded(std::string_view text);
 
 [[nodiscard]] std::vector<int> years_in(const std::vector<std::string>& dates);
+
+[[nodiscard]] std::optional<std::chrono::sys_days> day_read(std::string_view text);
+
+[[nodiscard]] std::string day_written(std::chrono::sys_days day);
 
 }

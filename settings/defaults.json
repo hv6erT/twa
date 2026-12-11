@@ -58,14 +58,6 @@
     "covers": true,
     "music": true
   },
-  "reports": {
-    "misplaced": true,
-    "missing": true,
-    "narrow": true,
-    "junk": true,
-    "copies": true,
-    "albums": true
-  },
   "tree": {
     "favourites": []
   },

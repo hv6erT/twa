@@ -126,6 +126,14 @@ void library(Desk& desk) {
 }
 
 // A screen over the disk of `desk`, home at `home`, its settings `settings`, shown on `scene`.
+// The library at `root`, holding `holding`, written anew to report what `reports` says.
+void reporting(Desk& desk, const std::string& root, twa::Holding holding, twa::Reports reports) {
+    twa::Library made{holding};
+
+    made.reports = reports;
+    tal::wait(desk.loop, twa::rewritten(tal::Port<tal::fs::Files>{desk.memory}, Path{root}, made));
+}
+
 struct Shown {
     Shown(Desk& desk, Scene& scene, Path home = Path{"/Filmy"}, std::optional<std::string_view> settings = std::nullopt) : document(scene.time()), desk_(desk), scene_(scene) {
         layers = &document.children().add<tal::Layers>();
@@ -221,7 +229,7 @@ TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
     SAME(intake.deviating(), std::size_t{7});
     OUGHT(scene.where(twa::said::review::deviating("7", "8")).has_value());
     SAME(intake.bound(shown.at("Diuna (2021)")), Bound::fine);
-    OUGHT(scene.where("── " + twa::said::review::fine() + " ──").has_value() && scene.where("Diuna (2021)").has_value());
+    OUGHT(scene.where("▾ " + twa::said::review::fine() + " · 1").has_value() && scene.where("Diuna (2021)").has_value());
     OUGHT(shown.flawed("Heat (1995)", Flaw::narrow));
     SAME(shown.item("Heat (1995)").narrowest, 240);
     OUGHT(shown.flawed("Upał (1995)", Flaw::copy));
@@ -238,7 +246,7 @@ TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
     OUGHT(shown.flawed("Ronin (1998)", Flaw::missing));
     SAME(shown.item("Ronin (1998)").lacking, (std::vector<std::string>{"fanart.jpg"}));
     OUGHT(shown.flawed("Thumbs.db", Flaw::junk));
-    OUGHT(scene.where("── " + twa::said::review::fix() + " ──").has_value());
+    OUGHT(scene.where("▾ " + twa::said::review::fix() + " · ").has_value());
     SAME(window->go().text(), twa::said::review::go("5"));
     SAME(window->summary(), twa::said::review::summary("5", "4", "2"));
     const auto asked = [&desk](const std::string& piece) {
@@ -402,7 +410,9 @@ TRIAL("Reviewing: the reports switched off, the network gone") {
     library(desk);
 
     {
-        Shown shown{desk, scene, Path{"/Filmy"}, R"({"reports": {"misplaced": false, "missing": false, "narrow": false, "junk": false, "copies": false}})"};
+        reporting(desk, "/Filmy", twa::Holding::films, twa::Reports{false, false, false, false, false, true});
+
+        Shown shown{desk, scene, Path{"/Filmy"}};
 
         OUGHT(shown.reviewed() != nullptr);
         SAME(shown.intake->deviating(), std::size_t{0});
@@ -414,7 +424,9 @@ TRIAL("Reviewing: the reports switched off, the network gone") {
     }
 
     {
-        Shown shown{desk, scene, Path{"/Filmy"}, R"({"reports": {"junk": false}})"};
+        reporting(desk, "/Filmy", twa::Holding::films, twa::Reports{true, true, true, false, true, true});
+
+        Shown shown{desk, scene, Path{"/Filmy"}};
 
         OUGHT(shown.reviewed() != nullptr);
         OUGHT(!shown.flawed("Alien (1979)", Flaw::junk));
@@ -694,7 +706,9 @@ TRIAL("Reviewing: folders not needed, the subtitles beside the film") {
         desk.folder("/Filmy/Polskie/Solaris 1972/Subs");
         desk.file("/Filmy/Polskie/Solaris 1972/Subs/pol.srt", "napisy Solaris");
 
-        Shown shown{desk, scene, Path{"/Filmy"}, junk ? std::nullopt : std::optional<std::string_view>{R"({"reports": {"junk": false}})"}};
+        if (!junk) reporting(desk, "/Filmy", twa::Holding::films, twa::Reports{true, true, true, false, true, true});
+
+        Shown shown{desk, scene, Path{"/Filmy"}};
         twa::IntakeForm* window = shown.reviewed();
 
         OUGHT(window != nullptr);
@@ -895,7 +909,9 @@ TRIAL("Reviewing: an album with a gap and a track in two formats, its twins sett
 
     desk.file(album + "/02 - Wódka.flac", "fLaC");
 
-    Shown quiet{desk, scene, Path{"/Muzyka"}, R"({"reports": {"albums": false}})"};
+    reporting(desk, "/Muzyka", twa::Holding::music, twa::Reports{true, true, true, true, true, false});
+
+    Shown quiet{desk, scene, Path{"/Muzyka"}};
 
     OUGHT(quiet.reviewed() != nullptr);
 

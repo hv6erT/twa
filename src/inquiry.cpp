@@ -630,8 +630,9 @@ tal::Task<std::optional<Details>> Inquiry::details(Form form, std::vector<Identi
 }
 
 // The episodes of the series known by `known`, from the first source that has them, kept with the
-// answers; none when none has them; the last trouble when every source failed.
-tal::Task<std::vector<Telecast>> Inquiry::telecasts(std::vector<Identity> known) {
+// answers (asked anew when those kept are older than `fresh` days, given); none when none has them;
+// the last trouble when every source failed.
+tal::Task<std::vector<Telecast>> Inquiry::telecasts(std::vector<Identity> known, std::optional<std::chrono::days> fresh) {
     co_await opened();
 
     std::optional<tal::Trouble> failed;
@@ -642,7 +643,7 @@ tal::Task<std::vector<Telecast>> Inquiry::telecasts(std::vector<Identity> known)
             std::optional<Value> got;
 
             try {
-                got = co_await valued(at, asked_key(Form::series, number) + "#episodes", Asking::telecasts, Form::series, number);
+                got = co_await valued(at, asked_key(Form::series, number) + "#episodes", Asking::telecasts, Form::series, number, fresh);
             } catch (const tal::Trouble& why) {
                 if (why.kind() != tal::Kind::unsupported) failed = why;
 
@@ -666,7 +667,7 @@ tal::Task<std::vector<Telecast>> Inquiry::telecasts(std::vector<Identity> known)
                 const bool timed = runtime != nullptr && runtime->kind() == Kind::integer && runtime->integer() > 0 && runtime->integer() < 1440;
 
                 made.push_back(Telecast{static_cast<int>(season->integer()), static_cast<int>(episode->integer()), text_at(each, "title"),
-                                        timed ? std::optional<std::chrono::minutes>{runtime->integer()} : std::nullopt});
+                                        timed ? std::optional<std::chrono::minutes>{runtime->integer()} : std::nullopt, day_read(text_at(each, "aired"))});
             }
 
             co_return made;
@@ -880,11 +881,17 @@ tal::Task<std::vector<Candidate>> Inquiry::answer_of(std::size_t source, std::st
 
 // What the source at `source` answers to the question `key` of what `what` asks (the details, the
 // episodes, the posters or the covers) of `known` (a film or a series, `form`; an album), as JSON:
-// the answer kept when there is one, else asked and kept with the day. Its trouble passes on, and
+// the answer kept when there is one (and, with `fresh`, kept no more than that many days ago), else
+// asked and kept with the day. Its trouble passes on, and
 // nothing is kept then; nor are episodes with a season whose episodes are unknown (a telecast
 // numbered 0), so that it is asked again.
-tal::Task<std::optional<Value>> Inquiry::valued(std::size_t source, std::string key, Asking what, Form form, Identity known) {
-    if (const Reply* kept_before = replies_[source]->of(key)) co_return std::optional<Value>{kept_before->value};
+tal::Task<std::optional<Value>> Inquiry::valued(std::size_t source, std::string key, Asking what, Form form, Identity known, std::optional<std::chrono::days> fresh) {
+    if (const Reply* kept_before = replies_[source]->of(key)) {
+        const std::optional<std::chrono::sys_days> asked = day_read(kept_before->asked);
+        const bool stale = fresh && (!asked || std::chrono::floor<std::chrono::days>(clock_->calendar()) - *asked > *fresh);
+
+        if (!stale) co_return std::optional<Value>{kept_before->value};
+    }
 
     Value made = Value::array();
     bool whole = true;
@@ -908,6 +915,8 @@ tal::Task<std::optional<Value>> Inquiry::valued(std::size_t source, std::string 
             each.put("title", one.title);
 
             if (one.runtime) each.put("runtime", static_cast<std::int64_t>(one.runtime->count()));
+
+            if (one.aired) each.put("aired", day_written(*one.aired));
 
             made.push(std::move(each));
         }
