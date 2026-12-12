@@ -493,7 +493,7 @@ void Intake::pick(std::size_t item, std::size_t place) {
     if (place >= order.size()) return;
 
     Item& one = items_[item];
-    Recognized made = settled(one.found, chosen_of(*one.found.consulted, order[place]), library_.server);
+    Recognized made = settled(one.found, chosen_of(*one.found.consulted, order[place]), library_.server, library_.titling);
 
     if (made.standing != Standing::moving && made.standing != Standing::placed) return;
 
@@ -845,7 +845,7 @@ void Intake::arrived() {
             const std::vector<std::size_t> order = offered(at);
 
             if (!order.empty()) {
-                Recognized made = settled(one.found, chosen_of(*one.found.consulted, order.front()), library_.server);
+                Recognized made = settled(one.found, chosen_of(*one.found.consulted, order.front()), library_.server, library_.titling);
 
                 if (made.standing == Standing::moving || made.standing == Standing::placed) {
                     one.known = std::move(made);

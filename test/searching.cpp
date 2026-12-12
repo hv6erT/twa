@@ -146,7 +146,7 @@ struct Shown {
 // recognized as `known`, asked through `inquiry` (as the pane shows them): the fields, the results
 // and the details of the result under the cursor, all shown anew as the seeking changes.
 struct Seen {
-    Seen(Scene& scene, twa::Recognized known, std::shared_ptr<twa::Inquiry> inquiry) : document(scene.time()), seeking(std::move(known), twa::Server::jellyfin, std::move(inquiry)) {
+    Seen(Scene& scene, twa::Recognized known, std::shared_ptr<twa::Inquiry> inquiry) : document(scene.time()), seeking(std::move(known), twa::Server::jellyfin, twa::Titling::original_latin, std::move(inquiry)) {
         auto form = std::make_shared<tal::Form>("seek");
 
         seek = &form->body().children().add<twa::SeekSection>();
@@ -419,7 +419,7 @@ TRIAL("Searching: a series chosen takes the episode its file names") {
     known.now = "Breaking.Bad.S02E05.mkv";
     known.name = twa::named(Path{"Breaking.Bad.S02E05.mkv"}, 2026);
 
-    twa::WorkSeeking seeking{known, twa::Server::jellyfin, inquiry};
+    twa::WorkSeeking seeking{known, twa::Server::jellyfin, twa::Titling::original_latin, inquiry};
 
     SAME(seeking.seeking(), twa::Seeking::series);
     OUGHT(!seeking.answered());
@@ -548,7 +548,7 @@ TRIAL("Searching: what is typed while the sources are asked, asked after") {
     known.name = twa::named(Path{"Gorączka.mkv"}, 2026);
     desk.web->hold();
 
-    twa::WorkSeeking seeking{known, twa::Server::jellyfin, inquiry};
+    twa::WorkSeeking seeking{known, twa::Server::jellyfin, twa::Titling::original_latin, inquiry};
 
     seeking.search();
     QUIETED(desk.loop);

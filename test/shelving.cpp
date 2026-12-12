@@ -319,7 +319,7 @@ std::vector<std::shared_ptr<twa::Source>> sources_of(Desk& desk) {
 }
 
 // After the disk, the sources are asked of what it does not settle: a film without a year finds two
-// Heats and stays to be decided with them; one to be moved is confirmed and keeps its name; one
+// Heats and stays to be decided with them; one to be moved is confirmed and takes its original title; one
 // whose description gives its number of IMDb is found by it and gets its year, and its length from
 // the source; one of two of a name is told apart by the length of its file, and gets the source's
 // year in place of one a year off; another by the year of its description; a name typed wrong
@@ -358,13 +358,13 @@ TRIAL("Shelving: the sources asked of what the disk does not settle") {
     SAME(heat.consulted->silent, std::vector<std::string>{"wikidata"});
     SAME(dune.standing, Standing::moving);
     SAME(dune.consulted->judged.verdict, twa::Verdict::certain);
-    SAME(dune.name.title, std::string{"Diuna"});
+    SAME(dune.name.title, std::string{"Dune"});
     SAME(dune.name.year, std::optional<int>{2021});
     SAME(fever.known, (std::vector<twa::Identity>{{"imdb", "tt0113277"}}));
     OUGHT(fever.consulted->identified);
     SAME(fever.standing, Standing::moving);
     SAME(fever.name.year, std::optional<int>{1995});
-    SAME(fever.target, std::string{"Gorączka (1995)/Gorączka (1995).mkv"});
+    SAME(fever.target, std::string{"Heat (1995)/Heat (1995).mkv"});
     SAME(fever.length, std::string{"2:50"});
     OUGHT(!known.of("Alien (1979)")->consulted.has_value());
 
@@ -379,8 +379,8 @@ TRIAL("Shelving: the sources asked of what the disk does not settle") {
     SAME(ronin.length, std::string{"2:02"});
     SAME(ronin.consulted->judged.weighings[ronin.consulted->judged.best].year_fit, twa::YearFit::abroad);
     SAME(everything.consulted->judged.verdict, twa::Verdict::certain);
-    SAME(everything.name.title, std::string{"Wszystko wszędzie naraz"});
-    SAME(everything.target, std::string{"Wszystko wszędzie naraz (2022)/Wszystko wszędzie naraz (2022).mkv"});
+    SAME(everything.name.title, std::string{"Everything Everywhere All at Once"});
+    SAME(everything.target, std::string{"Everything Everywhere All at Once (2022)/Everything Everywhere All at Once (2022).mkv"});
     SAME(cruise.described_year, std::optional<int>{1970});
     SAME(cruise.consulted->judged.verdict, twa::Verdict::certain);
     SAME(cruise.consulted->best()->id, std::string{"101"});
@@ -434,7 +434,7 @@ TRIAL("Shelving: a film known by the number in its name, the number kept") {
     SAME(moved.target, std::string{"Upal (1995) {tmdb-949}/Upal (1995).mkv"});
     SAME(fever.known, (std::vector<twa::Identity>{{"imdb", "tt0113277"}}));
     OUGHT(fever.consulted->identified);
-    SAME(fever.target, std::string{"Gorączka (1995)/Gorączka (1995) {imdb-tt0113277}.mkv"});
+    SAME(fever.target, std::string{"Heat (1995)/Heat (1995) {imdb-tt0113277}.mkv"});
 }
 
 // Without a network and without a key, the sources are silent: the entries stand as the disk says
@@ -481,13 +481,12 @@ TRIAL("Shelving: a source silent beside one answering is not silence") {
     OUGHT(!card->recognition()->silent());
 }
 
-// An item named by a source that is certain of it takes the title the disk has as the source
-// spells it when the two differ only in the case of their letters and in their marks, whichever
-// of the source's titles it is (the original or another one; the one keeping the most marks) and
-// the main title alone when the disk has only that; marks the disk has and the source leaves out
-// stay.
-TRIAL("Shelving: the title the disk has, spelled as the source spells it") {
-    const auto named_by = [](const std::string& disk, const twa::Candidate& one) {
+// An item named by a source that is certain of it takes the title the library's rule gives, whatever
+// the disk calls it: by default the original one when it is in the Latin script, else the one in
+// twa's language; always that one, or always the original, as the library says. The main title alone
+// when the disk has only that; marks the disk has and the source leaves out stay.
+TRIAL("Shelving: the title the library's rule gives, whatever the disk calls it") {
+    const auto named_by = [](const std::string& disk, const twa::Candidate& one, twa::Titling titling = twa::Titling::original_latin) {
         twa::Recognized known;
 
         known.now = disk + " (1995).mkv";
@@ -498,32 +497,49 @@ TRIAL("Shelving: the title the disk has, spelled as the source spells it") {
         said.candidates = {one};
         said.judged = twa::judged(known.clues(), said.candidates, 2026);
 
-        return twa::settled(known, said, twa::Server::jellyfin);
+        return twa::settled(known, said, twa::Server::jellyfin, titling);
     };
-    const twa::Candidate heat{"tmdb", "949", twa::Form::film, "Heat", "Heat", {"Goraczka", "Gorączka Miasta"}, {1995}};
+    const twa::Candidate heat{"tmdb", "949", twa::Form::film, "Gorączka", "Heat", {"Goraczka", "Gorączka Miasta"}, {1995}};
     const twa::Candidate alien{"tmdb", "348", twa::Form::film, "Alien: Ósmy pasażer Nostromo", {}, {}, {1995}};
     const twa::Candidate french{"tmdb", "348", twa::Form::film, "Alien : le huitième passager", {}, {}, {1995}};
 
     SAME(named_by("heat", heat).target, std::string{"Heat (1995)/Heat (1995).mkv"});
-    SAME(named_by("gorączka miasta", heat).name.title, std::string{"Gorączka Miasta"});
-    SAME(named_by("Gorączka", heat).name.title, std::string{"Gorączka"});
+    SAME(named_by("gorączka miasta", heat).name.title, std::string{"Heat"});
+    SAME(named_by("Goraczka", heat).name.title, std::string{"Heat"});
+    SAME(named_by("heat", heat, twa::Titling::own).target, std::string{"Gorączka (1995)/Gorączka (1995).mkv"});
+    SAME(named_by("goraczka", heat, twa::Titling::own).name.title, std::string{"Gorączka"});
+    SAME(named_by("Gorączka", heat, twa::Titling::original).name.title, std::string{"Heat"});
     SAME(named_by("alien", alien).name.title, std::string{"Alien"});
     SAME(named_by("alien", french).name.title, std::string{"Alien"});
+    SAME(named_by("alien", alien, twa::Titling::original).name.title, std::string{"Alien"});
 
     const twa::Candidate blinded{"tmdb", "83941", twa::Form::film, "Blinded by the Lights", "Ślepnąc od świateł", {"Slepnac od swiatel"}, {1995}};
 
     SAME(named_by("Slepnac od swiatel", blinded).target, std::string{"Ślepnąc od świateł (1995)/Ślepnąc od świateł (1995).mkv"});
     SAME(named_by("SLEPNAC OD ŚWIATEŁ", blinded).name.title, std::string{"Ślepnąc od świateł"});
-    SAME(named_by("goraczka", heat).name.title, std::string{"Goraczka"});
+    SAME(named_by("Blinded by the Lights", blinded).name.title, std::string{"Ślepnąc od świateł"});
+
+    const twa::Candidate seven{"tmdb", "346", twa::Form::film, "Siedmiu samurajów", "七人の侍", {"Seven Samurai"}, {1995}};
+
+    SAME(named_by("Seven Samurai", seven).name.title, std::string{"Siedmiu samurajów"});
+    SAME(named_by("Siedmiu samurajow", seven).name.title, std::string{"Siedmiu samurajów"});
+    SAME(named_by("Seven Samurai", seven, twa::Titling::original).name.title, std::string{"七人の侍"});
+
+    const twa::Candidate amelie{"tmdb", "194", twa::Form::film, "Amelia", "Le Fabuleux Destin d'Amélie Poulain", {}, {1995}};
+
+    SAME(named_by("Le fabuleux destin d'Amelie Poulain", amelie).name.title, std::string{"Le Fabuleux Destin d'Amélie Poulain"});
+    SAME(twa::ruled_title(amelie, twa::Titling::original_latin), std::string{"Le Fabuleux Destin d'Amélie Poulain"});
+    SAME(twa::ruled_title(twa::Candidate{"tmdb", "1", twa::Form::film, "Ondine", {}, {}, {}}, twa::Titling::original), std::string{"Ondine"});
 }
 
 // W12c fix. A title its description spells the same but for the case of its letters and its marks
 // takes that spelling, the description keeping no fewer marks: out of place where it lies under the
-// other. Another title, fewer marks, or an item with no place stay as they are. Folders of one
-// series under two spellings, or known by one number, are twins: the one known by a number is
-// joined, else the one whose folder keeps the most marks, else the one of the most episodes; never
-// two series of different years or numbers, though one of no year joins one of a number. A twin goes into the folder of the one it joins, its
-// episodes named by it.
+// other. A folder titled as its description says, but not as the library's rule gives, takes the
+// title the rule gives. Another title, fewer marks, or an item with no place stay as they are.
+// Folders of one series under two spellings, or known by one number, are twins: the one known by a
+// number is joined, else the one whose folder keeps the most marks, else the one of the most
+// episodes; never two series of different years or numbers, though one of no year joins one of a
+// number. A twin goes into the folder of the one it joins, its episodes named by it.
 TRIAL("Shelving: titles spelled by their descriptions, twin folders of a series joined") {
     const auto film = [](const std::string& now) {
         twa::Recognized made;
@@ -536,18 +552,33 @@ TRIAL("Shelving: titles spelled by their descriptions, twin folders of a series 
         return made;
     };
     const twa::Recognized life = film("Zycie jest piekne (1997)/Zycie jest piekne (1997).mkv");
-    const twa::Recognized spelled = twa::nfo_spelled(life, "<movie><title>Życie jest piękne</title></movie>", twa::Server::jellyfin);
+    const twa::Recognized spelled = twa::nfo_spelled(life, "<movie><title>Życie jest piękne</title></movie>", twa::Server::jellyfin, twa::Titling::original_latin);
 
     SAME(spelled.target, std::string{"Życie jest piękne (1997)/Życie jest piękne (1997).mkv"});
     SAME(spelled.standing, twa::Standing::moving);
-    SAME(twa::nfo_spelled(life, "<movie><title>Life Is Beautiful</title></movie>", twa::Server::jellyfin), life);
-    SAME(twa::nfo_spelled(film("Gorączka (1995)/Gorączka (1995).mkv"), "<movie><title>Goraczka</title></movie>", twa::Server::jellyfin).name.title, std::string{"Gorączka"});
-    SAME(twa::nfo_spelled(film("heat (1995)/heat (1995).mkv"), "<movie><title>Heat</title></movie>", twa::Server::jellyfin).target, std::string{"Heat (1995)/Heat (1995).mkv"});
+    SAME(twa::nfo_spelled(life, "<movie><title>Life Is Beautiful</title></movie>", twa::Server::jellyfin, twa::Titling::original_latin), life);
+    SAME(twa::nfo_spelled(film("Gorączka (1995)/Gorączka (1995).mkv"), "<movie><title>Goraczka</title></movie>", twa::Server::jellyfin, twa::Titling::original_latin).name.title, std::string{"Gorączka"});
+    SAME(twa::nfo_spelled(film("heat (1995)/heat (1995).mkv"), "<movie><title>Heat</title></movie>", twa::Server::jellyfin, twa::Titling::original_latin).target, std::string{"Heat (1995)/Heat (1995).mkv"});
+
+    const twa::Recognized america = film("Dawno temu w Ameryce (1984)/Dawno temu w Ameryce (1984).mkv");
+    const std::string told = "<movie><title>Dawno temu w Ameryce</title><originaltitle>Once Upon a Time in America</originaltitle></movie>";
+    const twa::Recognized retitled = twa::nfo_spelled(america, told, twa::Server::jellyfin, twa::Titling::original_latin);
+
+    SAME(retitled.target, std::string{"Once Upon a Time in America (1984)/Once Upon a Time in America (1984).mkv"});
+    SAME(retitled.standing, twa::Standing::moving);
+    SAME(twa::nfo_spelled(america, told, twa::Server::jellyfin, twa::Titling::own), america);
+    SAME(twa::nfo_spelled(film("once upon a time in america (1984)/once upon a time in america (1984).mkv"), told, twa::Server::jellyfin, twa::Titling::own).name.title,
+         std::string{"Dawno temu w Ameryce"});
+    SAME(twa::nfo_spelled(film("Ameryka (1984)/Ameryka (1984).mkv"), told, twa::Server::jellyfin, twa::Titling::original_latin).name.title, std::string{"Ameryka"});
+    SAME(twa::nfo_spelled(film("Siedmiu samurajow (1954)/Siedmiu samurajow (1954).mkv"), "<movie><title>Siedmiu samurajów</title><originaltitle>七人の侍</originaltitle></movie>",
+                          twa::Server::jellyfin, twa::Titling::original_latin)
+             .name.title,
+         std::string{"Siedmiu samurajów"});
 
     twa::Recognized waiting = life;
 
     waiting.standing = twa::Standing::deciding;
-    SAME(twa::nfo_spelled(waiting, "<movie><title>Życie jest piękne</title></movie>", twa::Server::jellyfin), waiting);
+    SAME(twa::nfo_spelled(waiting, "<movie><title>Życie jest piękne</title></movie>", twa::Server::jellyfin, twa::Titling::original_latin), waiting);
 
     const auto series = [](const std::string& folder, const std::string& title, std::optional<int> year, std::size_t episodes, std::vector<twa::Identity> known = {}) {
         twa::Recognized made;

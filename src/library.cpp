@@ -43,6 +43,9 @@ constexpr std::array<std::string_view, 10> sound_endings{"mp3", "flac", "m4a", "
 // The words of `Holding` and `Server` as library.json writes them.
 constexpr std::array<std::pair<Holding, std::string_view>, 3> holding_words{{{Holding::films, "films"}, {Holding::music, "music"}, {Holding::memories, "memories"}}};
 
+// The words of `Titling` as library.json writes them.
+constexpr std::array<std::pair<Titling, std::string_view>, 3> titling_words{{{Titling::original_latin, "original-latin"}, {Titling::own, "own"}, {Titling::original, "original"}}};
+
 constexpr std::array<std::pair<Server, std::string_view>, 3> server_words{{{Server::jellyfin, "jellyfin"}, {Server::plex, "plex"}, {Server::kodi, "kodi"}}};
 
 // The switches of what the review reports, by their names in library.json.
@@ -391,6 +394,13 @@ std::string_view server_word(Server one) {
 }
 
 // The word of `one` in library.json.
+std::string_view titling_word(Titling one) {
+    for (const auto& [value, word] : titling_words)
+        if (value == one) return word;
+
+    return "original-latin";
+}
+
 std::string_view layout_word(MemoryLayout one) {
     for (const auto& [value, word] : layout_words)
         if (value == one) return word;
@@ -413,6 +423,8 @@ std::string written(const Library& one) {
     made.put("layout", tal::json::Value{std::string{layout_word(one.layout)}});
     made.put("dated_names", tal::json::Value{one.dated_names});
     made.put("write_dates", tal::json::Value{one.write_dates});
+
+    made.put("titling", tal::json::Value{std::string{titling_word(one.titling)}});
 
     tal::json::Value reports = tal::json::Value::object();
 
@@ -503,6 +515,14 @@ Shelf read_shelf(std::string_view text) {
             return wrong("choosing", choosing);
 
         made.library.choosing = static_cast<int>(choosing->integer());
+    }
+
+    if (const tal::json::Value* titling = document.find("titling")) {
+        const auto named = std::find_if(titling_words.begin(), titling_words.end(), [titling](const auto& one) { return titling->kind() == tal::json::Kind::string && one.second == titling->string(); });
+
+        if (named == titling_words.end()) return wrong("titling", titling);
+
+        made.library.titling = named->first;
     }
 
     if (const tal::json::Value* layout = document.find("layout")) {

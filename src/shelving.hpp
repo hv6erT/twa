@@ -110,9 +110,11 @@ class Seen;
 
 [[nodiscard]] std::string clock_of(std::chrono::seconds length);
 
-[[nodiscard]] Recognized settled(Recognized one, Consulted said, Server server);
+[[nodiscard]] std::string ruled_title(const Candidate& best, Titling titling);
 
-[[nodiscard]] Recognized nfo_spelled(Recognized one, std::string_view text, Server server);
+[[nodiscard]] Recognized settled(Recognized one, Consulted said, Server server, Titling titling);
+
+[[nodiscard]] Recognized nfo_spelled(Recognized one, std::string_view text, Server server, Titling titling);
 
 [[nodiscard]] std::vector<std::optional<std::size_t>> series_twins(const std::vector<Recognized>& all);
 

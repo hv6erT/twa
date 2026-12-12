@@ -2466,3 +2466,41 @@ TRIAL("Arriving: a season's folder named without marks goes in as the series the
     OUGHT(!on_disk(desk, "/Filmy/Slepnac od swiatel (2018)"));
     OUGHT(!on_disk(desk, from));
 }
+
+// A film that comes in under its Polish title while it lies in the library under its original
+// one is named by the library's rule (the original, in the Latin script) and meets the film there.
+TRIAL("Arriving: a film under its Polish title meets the one under its original title") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    furnished(desk);
+    desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+    desk.web->script = {{"/search/movie", 200, R"({"results": [{"id": 311, "title": "Dawno temu w Ameryce", "original_title": "Once Upon a Time in America", "release_date": "1984-05-23"}]})"},
+                        {"/movie/311", 200, R"({"runtime": 229, "release_dates": {"results": []}, "alternative_titles": {"titles": []}})"}};
+
+    const std::string there = "/Filmy/Once Upon a Time in America (1984)/Once Upon a Time in America (1984).mkv";
+
+    desk.folder("/Filmy/Once Upon a Time in America (1984)");
+    desk.file(there, "old");
+    desk.file("/Oczekujące/Dawno.temu.w.Ameryce.1984.mkv", "new release");
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.pasted({"Dawno.temu.w.Ameryce.1984.mkv"}, true);
+
+    twa::IntakeForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    const twa::Intake::Item& coming = shown.item("Dawno.temu.w.Ameryce.1984.mkv");
+
+    SAME(window->pane().head().whither(), std::string{"Once Upon a Time in America (1984)/Once Upon a Time in America (1984).mkv"});
+    OUGHT(coming.clash.has_value());
+
+    if (!coming.clash) return;
+
+    SAME(coming.clash->present.text(), Path{there}.text());
+    SAME(window->intake()->bound(0), Bound::clash);
+}

@@ -12,11 +12,11 @@ namespace twa {
 
 namespace {
 
-// The version of seen.json this twa writes: 5 since a folder of episodes is a series and a title
-// takes the spelling of its NFO (4 since albums keep how their tracks keep their order, W10e; 3
-// since names are read with their other titles and editions, W10c), so that what an older reading
-// said is read again.
-constexpr std::int64_t seen_version = 5;
+// The version of seen.json this twa writes: 6 since a title is the one the library's rule gives (5
+// since a folder of episodes is a series and a title takes the spelling of its NFO; 4 since albums
+// keep how their tracks keep their order, W10e; 3 since names are read with their other titles and
+// editions, W10c), so that what an older reading said is read again.
+constexpr std::int64_t seen_version = 6;
 
 // How much of seen.json is read: room for a library of a hundred thousand entries and more.
 constexpr tal::json::Limits seen_limits{std::size_t{256} << 20, 64, std::size_t{32} << 20, 400};
@@ -325,8 +325,8 @@ Glimpse glimpsed(const tal::Path& root, const tal::fs::Entry& entry) {
 Seen::Seen(tal::Port<tal::fs::Files> files, tal::Path root, Library library) : files_(std::move(files)), root_(std::move(root)), library_(library) {}
 
 // Reads what the library's file holds, the first time it is asked; a file that is not there, not
-// one of glimpses, or one of another kind of library or another server (of memories, another layout
-// or naming), gives none (what is seen
+// one of glimpses, or one of another kind of library or another server (of films, another titling;
+// of memories, another layout or naming), gives none (what is seen
 // is a cache of what the disk says, read again whenever it is not there).
 tal::Task<void> Seen::read() {
     if (read_) co_return;
@@ -410,6 +410,7 @@ tal::Task<void> Seen::written() {
         record.put("server", static_cast<std::int64_t>(library_.server));
         record.put("layout", static_cast<std::int64_t>(library_.layout));
         record.put("dated_names", library_.dated_names);
+        record.put("titling", static_cast<std::int64_t>(library_.titling));
         record.put("seen", std::move(list));
 
         const tal::Path file = seen_file(root_);
@@ -427,7 +428,7 @@ tal::Task<void> Seen::written() {
 
 // What the library's file holds now; none when there is none, it is not one, or it was written
 // by another version of it (what the disk says has grown since) or for another kind of library or
-// another server.
+// another server (of films, titled otherwise; of memories, laid out or named otherwise).
 tal::Task<std::map<std::string, Glimpse>> Seen::on_disk() const {
     std::map<std::string, Glimpse> made;
     tal::json::Value record;
@@ -445,6 +446,8 @@ tal::Task<std::map<std::string, Glimpse>> Seen::on_disk() const {
     if (record.kind() != tal::json::Kind::object || number_at(record, "version") != seen_version) co_return made;
 
     if (number_at(record, "holding") != static_cast<std::int64_t>(library_.holding) || number_at(record, "server") != static_cast<std::int64_t>(library_.server)) co_return made;
+
+    if (library_.holding == Holding::films && number_at(record, "titling") != static_cast<std::int64_t>(library_.titling)) co_return made;
 
     if (library_.holding == Holding::memories && (number_at(record, "layout") != static_cast<std::int64_t>(library_.layout) || yes_at(record, "dated_names") != library_.dated_names)) co_return made;
 

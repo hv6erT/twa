@@ -150,6 +150,13 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
         }
     }
 
+    if (library_.holding == Holding::films) {
+        lines_.push_back(Line{std::nullopt, said::library::titling(), said::library::titling_hint()});
+        lines_.push_back(Line{Pick::titling_latin, said::library::titling_latin(), said::library::titling_latin_hint(), true});
+        lines_.push_back(Line{Pick::titling_own, said::library::titling_own(), {}, true});
+        lines_.push_back(Line{Pick::titling_original, said::library::titling_original(), {}, true});
+    }
+
     if (!memories) {
         lines_.push_back(Line{std::nullopt, said::library::choosing(), said::library::choosing_hint()});
         lines_.push_back(Line{Pick::choose_off, said::library::choosing_off(), {}, true});
@@ -234,6 +241,9 @@ bool LibraryChoices::picked(Pick one) const {
         case Pick::choose70:
         case Pick::choose80:
         case Pick::choose90: return library_.choosing == threshold_of(one);
+        case Pick::titling_latin: return library_.titling == Titling::original_latin;
+        case Pick::titling_own: return library_.titling == Titling::own;
+        case Pick::titling_original: return library_.titling == Titling::original;
         case Pick::trash7: return library_.trash_days == 7;
         case Pick::trash30: return library_.trash_days == 30;
         case Pick::trash90: return library_.trash_days == 90;
@@ -276,6 +286,9 @@ void LibraryChoices::chosen(std::size_t row) {
         case Pick::choose70:
         case Pick::choose80:
         case Pick::choose90: made.choosing = threshold_of(*lines_[row].pick); break;
+        case Pick::titling_latin: made.titling = Titling::original_latin; break;
+        case Pick::titling_own: made.titling = Titling::own; break;
+        case Pick::titling_original: made.titling = Titling::original; break;
         case Pick::trash7: made.trash_days = 7; break;
         case Pick::trash30: made.trash_days = 30; break;
         case Pick::trash90: made.trash_days = 90; break;

@@ -57,7 +57,7 @@ Link linked(const std::string& text) { return twa::link_of(text).value_or(Link{{
 // window of their own on `scene`, as the pane shows them.
 struct Searching {
     Searching(Desk& desk, Scene& scene, std::vector<std::shared_ptr<twa::Source>> sources, const std::string& name)
-        : document(scene.time()), seeking(known_of(name), twa::Server::jellyfin, std::make_shared<twa::Inquiry>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, std::move(sources))) {
+        : document(scene.time()), seeking(known_of(name), twa::Server::jellyfin, twa::Titling::original_latin, std::make_shared<twa::Inquiry>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, std::move(sources))) {
         auto form = std::make_shared<tal::Form>("seek");
 
         seek = &form->body().children().add<twa::SeekSection>();
@@ -249,7 +249,7 @@ TRIAL("Linking: a link of TMDB asks TMDB for its work, chosen by Enter") {
 
     const twa::Recognized named = shown.seeking.chosen(shown.seeking.order().front());
 
-    SAME(named.name.title, std::string{"Obsesja"});
+    SAME(named.name.title, std::string{"Obsession"});
     SAME(named.name.year, std::optional<int>{1976});
     SAME(named.consulted->best()->id, std::string{"4780"});
 }
@@ -564,5 +564,5 @@ TRIAL("Linking: a link given in the card of a film searches it in the review") {
     SAME(seeking->link() ? seeking->link()->number : twa::Identity{}, (twa::Identity{"tmdb", "4780"}));
     SAME(seeking->found().candidates.size(), std::size_t{1});
     SAME(document.focused(), static_cast<tal::Node*>(&window->pane().results().results()));
-    OUGHT(seeking->chosen(seeking->order().front()).target.find("Obsesja (1976)") != std::string::npos);
+    OUGHT(seeking->chosen(seeking->order().front()).target.find("Obsession (1976)") != std::string::npos);
 }

@@ -192,6 +192,17 @@ TRIAL("Library: library.json written and read back, the old and the broken told 
     tagging.retag = true;
     tagging.choosing = 90;
     OUGHT(twa::read_shelf(twa::written(tagging)).library == tagging);
+
+    for (const twa::Titling titling : {twa::Titling::original_latin, twa::Titling::own, twa::Titling::original}) {
+        Library titled{Holding::films, Server::plex, true, true};
+
+        titled.titling = titling;
+        OUGHT(twa::read_shelf(twa::written(titled)).library == titled);
+    }
+
+    SAME(twa::read_shelf(R"({"version": 2, "kind": "films", "server": "plex", "nfo": true, "certain": true})").library.titling, twa::Titling::original_latin);
+    SAME(twa::read_shelf(R"({"version": 2, "kind": "films", "server": "plex", "nfo": true, "certain": true, "titling": "polish"})").trouble,
+         twa::said::library::broken(twa::said::library::field("titling") + twa::said::library::place("1", "92")));
     SAME(twa::read_shelf(R"({"version": 2, "kind": "films", "server": "plex", "nfo": true, "certain": true, "choosing": 75})").trouble,
          twa::said::library::broken(twa::said::library::field("choosing") + twa::said::library::place("1", "93")));
     SAME(twa::read_shelf(R"({"version": 2, "kind": "films", "server": "plex", "nfo": true, "certain": true, "retag": 1})").trouble,
@@ -729,7 +740,7 @@ TRIAL("Library: the tail of a service and the date of a recording left out of a 
 // computer nothing comes.
 TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
     Desk desk;
-    Scene scene{{.screen = {120, 40}}};
+    Scene scene{{.screen = {120, 44}}};
 
     filmed(desk);
     desk.folder("/home/Filmy/.ukryte");
@@ -774,8 +785,10 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
     SAME(choice(view.choices(), 1), "  ◉ " + twa::said::library::films());
     SAME(choice(view.choices(), 2), "  ○ " + twa::said::library::music());
     SAME(choice(view.choices(), 3), "  ○ " + twa::said::library::memories());
-    SAME(view.choices().list().model().rows(), std::size_t{27});
-    SAME(choice(view.choices(), 24), "  ◉ " + twa::said::library::days("30"));
+    SAME(view.choices().list().model().rows(), std::size_t{31});
+    SAME(choice(view.choices(), 17), twa::said::library::titling());
+    SAME(choice(view.choices(), 18), "  ◉ " + twa::said::library::titling_latin());
+    SAME(choice(view.choices(), 28), "  ◉ " + twa::said::library::days("30"));
 
     scene.press(Key{Code::down});
     scene.press(*tal::Key::from_string("Space"));
@@ -807,7 +820,7 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
 
     OUGHT(!card->library().nfo);
 
-    view.choices().list().current = std::size_t{26};
+    view.choices().list().current = std::size_t{30};
     scene.press(Key{Code::down});
     settled(desk, scene);
 
@@ -975,7 +988,7 @@ TRIAL("Library: memories guessed, laid out and founded on the one founding card"
 // why and written anew.
 TRIAL("Library: music guessed, the old .twa set aside on founding, a broken one written anew") {
     Desk desk;
-    Scene scene{{.screen = {120, 40}}};
+    Scene scene{{.screen = {120, 44}}};
 
     desk.folder("/home/Muzyka/Album");
     desk.file("/home/Muzyka/Album/01.flac", "");
@@ -1096,7 +1109,7 @@ TRIAL("Library: the options of the library of the active folder") {
     OUGHT(dynamic_cast<twa::OptionsCard&>(*shown.card()).part() == twa::OptionsPart::library);
     OUGHT(scene.where(twa::said::library::options_heading("/home/Filmy")).has_value());
     OUGHT(view.list() != nullptr);
-    SAME(view.list()->model().rows(), std::size_t{27});
+    SAME(view.list()->model().rows(), std::size_t{31});
     SAME(view.list()->model().entry(11, 0).text, "  □ " + twa::said::library::certain());
 
     view.list()->focus();
@@ -1112,14 +1125,15 @@ TRIAL("Library: the options of the library of the active folder") {
 
     OUGHT(shelf_in(desk, "/home/Filmy").library == (Library{Holding::films, Server::plex, true, true}));
 
-    view.list()->current = std::size_t{26};
+    view.list()->current = std::size_t{30};
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
     SAME(shelf_in(desk, "/home/Filmy").library.trash_days, 0);
     SAME(view.list()->model().entry(12, 0).text, "  " + twa::said::library::reports());
     SAME(view.list()->model().entry(16, 0).text, "  ■ " + twa::said::library::report_junk());
-    SAME(view.list()->model().entry(17, 0).text, twa::said::library::choosing());
+    SAME(view.list()->model().entry(17, 0).text, twa::said::library::titling());
+    SAME(view.list()->model().entry(21, 0).text, twa::said::library::choosing());
 
     view.list()->current = std::size_t{16};
     scene.press(*tal::Key::from_string("Space"));
@@ -1129,7 +1143,15 @@ TRIAL("Library: the options of the library of the active folder") {
     OUGHT(shelf_in(desk, "/home/Filmy").library.reports.misplaced);
     SAME(view.list()->model().entry(16, 0).text, "  □ " + twa::said::library::report_junk());
 
-    view.list()->current = std::size_t{20};
+    view.list()->current = std::size_t{19};
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(shelf_in(desk, "/home/Filmy").library.titling, twa::Titling::own);
+    SAME(view.list()->model().entry(18, 0).text, "  ○ " + twa::said::library::titling_latin());
+    SAME(view.list()->model().entry(19, 0).text, "  ◉ " + twa::said::library::titling_own());
+
+    view.list()->current = std::size_t{24};
     scene.press(Key{Code::enter});
     settled(desk, scene);
 

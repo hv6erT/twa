@@ -1058,3 +1058,49 @@ TRIAL("Reviewing: the head of no item without its words") {
     OUGHT(scene.where(twa::said::intake::whence() + " Heat/").has_value());
     OUGHT(scene.where(twa::said::intake::whither() + "   Heat (1995)/").has_value());
 }
+
+// A film lies in two folders: under its original title and under its Polish one, both described
+// by the same movie.nfo. The review titles the Polish folder by the library's rule (the original
+// title, from the description): it meets the film there, the copies to be compared. Titled in twa's
+// language, the original folder goes under the Polish title instead.
+TRIAL("Reviewing: one film in two folders, titled by the library's rule") {
+    for (const twa::Titling titling : {twa::Titling::original_latin, twa::Titling::own}) {
+        Desk desk;
+        Scene scene{{.screen = {150, 46}}};
+        const std::string original = "/Filmy/Once Upon a Time in America (1984)";
+        const std::string polish = "/Filmy/Dawno temu w Ameryce (1984)";
+        const std::string told =
+            R"(<?xml version="1.0"?><movie><title>Dawno temu w Ameryce</title><originaltitle>Once Upon a Time in America</originaltitle><year>1984</year><uniqueid type="imdb">tt0087843</uniqueid></movie>)";
+        twa::Library library;
+
+        library.titling = titling;
+        desk.folder("/Filmy");
+        tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, library));
+        desk.folder(original);
+        desk.file(original + "/Once Upon a Time in America (1984).mkv", "the original");
+        desk.file(original + "/movie.nfo", told);
+        desk.folder(polish);
+        desk.file(polish + "/Dawno temu w Ameryce (1984).mkv", "the polish one");
+        desk.file(polish + "/movie.nfo", told);
+
+        Shown shown{desk, scene};
+
+        if (shown.reviewed() == nullptr) {
+            OUGHT(false);
+
+            return;
+        }
+
+        shown.settled();
+
+        const bool latin = titling == twa::Titling::original_latin;
+        const std::string moving = latin ? "Dawno temu w Ameryce (1984)" : "Once Upon a Time in America (1984)";
+        const std::string staying = latin ? "Once Upon a Time in America (1984)" : "Dawno temu w Ameryce (1984)";
+        const twa::Intake::Item& retitled = shown.item(moving);
+
+        SAME(retitled.known.target, staying + "/" + staying + ".mkv");
+        OUGHT(shown.flawed(moving, Flaw::misplaced));
+        OUGHT(retitled.clash.has_value());
+        OUGHT(!shown.flawed(staying, Flaw::misplaced));
+    }
+}

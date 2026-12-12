@@ -32,6 +32,8 @@ struct Reports {
     friend bool operator==(const Reports&, const Reports&) = default;
 };
 
+enum class Titling { original_latin, own, original };
+
 struct Library {
     Holding holding = Holding::films;
     Server server = Server::jellyfin;
@@ -43,6 +45,7 @@ struct Library {
     MemoryLayout layout = MemoryLayout::days;
     bool dated_names = true;
     bool write_dates = true;
+    Titling titling = Titling::original_latin;
     Reports reports{};
     std::vector<std::string> folded{};
 
@@ -70,6 +73,8 @@ inline constexpr std::string_view aside = ".twa-stara";
 [[nodiscard]] std::string_view holding_word(Holding one);
 
 [[nodiscard]] std::string_view server_word(Server one);
+
+[[nodiscard]] std::string_view titling_word(Titling one);
 
 [[nodiscard]] std::string_view layout_word(MemoryLayout one);
 

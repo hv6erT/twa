@@ -38,29 +38,52 @@ std::size_t marked_letters(std::string_view text) {
     return made;
 }
 
-// The title of an item named by the candidate `best`, the disk calling it `disk` and the two
-// fitting as `fit` says. Among the candidate's titles (its title, its original one, the others;
-// of each the part before its subtitle when the disk has only that) those that differ from the
-// disk's only in the case of their letters and in their marks spell it: the one keeping the most
-// marks, the first of them on a tie; the disk's own when it keeps more marks than any (its marks
-// kept where the source leaves them out). The disk's own when none is such; the candidate's title
-// when the two do not fit.
-std::string spelled(const std::string& disk, const Candidate& best, NameFit fit) {
-    if (disk.empty() || (fit != NameFit::same && fit != NameFit::shortened)) return best.title;
+// Whether `text` is written in the Latin script: no letter of it from another (digits, punctuation
+// and symbols are of every script).
+bool latin_written(std::string_view text) {
+    for (std::size_t at = 0; at < text.size();) {
+        const std::optional<char32_t> one = tal::text::decoded(text, at);
 
-    const std::string wanted = tal::text::folded(tal::text::unmarked(disk));
-    std::vector<std::string_view> titles{best.title, best.original};
-    std::optional<std::string_view> chosen;
+        if (!one) return false;
 
-    for (const std::string& other : best.others) titles.push_back(other);
-
-    for (const std::string_view title : titles) {
-        const std::string_view part = fit == NameFit::same ? title : main_part(title);
-
-        if (!part.empty() && tal::text::folded(tal::text::unmarked(part)) == wanted && (!chosen || marked_letters(part) > marked_letters(*chosen))) chosen = part;
+        if (*one >= 0x370 && !(*one >= 0x1E00 && *one < 0x1F00) && !(*one >= 0x2000 && *one < 0x2C00)) return false;
     }
 
-    return chosen && marked_letters(*chosen) >= marked_letters(disk) ? std::string{*chosen} : disk;
+    return true;
+}
+
+// The same text with no case and no marks: what two spellings of one title share.
+std::string plain(std::string_view text) { return tal::text::folded(tal::text::unmarked(text)); }
+
+}
+
+// The title the candidate `best` gives a folder when the library titles as `titling` says: its
+// original one (when in the Latin script, for `original_latin`) or else its title, the one in
+// twa's language.
+std::string ruled_title(const Candidate& best, Titling titling) {
+    const bool original = !best.original.empty() && (titling == Titling::original || (titling == Titling::original_latin && latin_written(best.original)));
+
+    return original ? best.original : best.title;
+}
+
+namespace {
+
+// The title of an item named by the candidate `best`, the disk calling it `disk` and the two
+// fitting as `fit` says, in a library titling as `titling` says: the title it rules
+// (`ruled_title`), or of it the part before its subtitle when the disk has only that. The disk's
+// own when the two differ only in the case of their letters and in their marks and the disk keeps
+// more marks (its marks kept where the source leaves them out). One film is titled one way however
+// its copies are named, so that two never land in two folders.
+std::string spelled(const std::string& disk, const Candidate& best, NameFit fit, Titling titling) {
+    std::string ruled = ruled_title(best, titling);
+
+    if (disk.empty() || (fit != NameFit::same && fit != NameFit::shortened)) return ruled;
+
+    const std::string_view part = fit == NameFit::same ? std::string_view{ruled} : main_part(ruled);
+
+    if (part.empty() || plain(part) != plain(disk)) return ruled;
+
+    return marked_letters(disk) > marked_letters(part) ? disk : std::string{part};
 }
 
 // Whether `one` is a folder or a link to one.
@@ -335,12 +358,11 @@ Clues Recognized::clues() const {
 }
 
 // `one` with what the sources said of it (`said`): kept for the decision, and when one film is
-// certain, named by it where the layout of `server` puts it. The title stays the one the disk has
-// when it is one of the source's (or one without its subtitle), spelled as the source spells it
-// (`spelled`); else it is the source's. The year stays when it is one of the source's years, else
-// it is the first (the premiere). Its length is the source's when the disk knows none. An episode
+// certain, named by it where the layout of `server` puts it. The title is the one the library's
+// `titling` rules (`spelled`), whatever the disk calls it. The year stays when it is one of the
+// source's years, else it is the first (the premiere). Its length is the source's when the disk knows none. An episode
 // whose season or number is not known goes nowhere: it stays to be decided.
-Recognized settled(Recognized one, Consulted said, Server server) {
+Recognized settled(Recognized one, Consulted said, Server server, Titling titling) {
     one.consulted = std::move(said);
 
     const Consulted& known = *one.consulted;
@@ -351,7 +373,7 @@ Recognized settled(Recognized one, Consulted said, Server server) {
     const Weighing& weighing = known.judged.weighings[known.judged.best];
     Named name = one.name;
 
-    name.title = spelled(name.title, *best, weighing.name_fit);
+    name.title = spelled(name.title, *best, weighing.name_fit, titling);
 
     if (!(name.year && weighing.year_fit == YearFit::same) && !best->years.empty()) name.year = best->years.front();
 
@@ -366,21 +388,30 @@ Recognized settled(Recognized one, Consulted said, Server server) {
     return one;
 }
 
-// `one` with the title its description `text` gives (an .nfo's <title>) when the two differ only in
-// the case of their letters and in their marks and the description keeps no fewer marks: its
+// `one` with the title its description `text` gives (an .nfo's <title> and <originaltitle>), as
+// the library's `titling` rules it (`ruled_title`): when its own title is one of the description's
+// (in any case and marks), or the ruled one spelled otherwise and keeping no more marks. Its
 // target named anew where the layout of `server` puts it, out of place when it lies elsewhere. As
 // it was for any other title, or one with no place yet.
-Recognized nfo_spelled(Recognized one, std::string_view text, Server server) {
-    const std::string title = element_of(text, "title");
-    const bool placing = one.standing == Standing::placed || one.standing == Standing::moving;
+Recognized nfo_spelled(Recognized one, std::string_view text, Server server, Titling titling) {
+    Candidate told;
 
-    if (!placing || title.empty() || title == one.name.title || tal::text::folded(tal::text::unmarked(title)) != tal::text::folded(tal::text::unmarked(one.name.title)) ||
-        marked_letters(title) < marked_letters(one.name.title))
-        return one;
+    told.title = element_of(text, "title");
+    told.original = element_of(text, "originaltitle");
+
+    if (told.title.empty()) told.title = told.original;
+
+    const std::string ruled = ruled_title(told, titling);
+    const bool placing = one.standing == Standing::placed || one.standing == Standing::moving;
+    const std::string own = plain(one.name.title);
+
+    if (!placing || ruled.empty() || ruled == one.name.title) return one;
+
+    if (plain(ruled) == own ? marked_letters(ruled) < marked_letters(one.name.title) : own != plain(told.title) && own != plain(told.original)) return one;
 
     Named name = one.name;
 
-    name.title = title;
+    name.title = ruled;
 
     const std::string target = marks_kept(placed(name, server, extension_in(one.now)), one.now);
 
@@ -396,8 +427,9 @@ Recognized nfo_spelled(Recognized one, std::string_view text, Server server) {
 // Of the items `all`, those that are another folder of a series one of them is (each to join that
 // one), by index: series in or out of place whose titles differ only in the case of their letters
 // and in their marks, of the same year or one of them of none, or known by the same number at a
-// source; never two a source knows by different numbers. Of such twins the one joined is the one known by a number, then the one whose folder
-// keeps the most marks, then the one of the most episodes, then the first.
+// source; never two a source knows by different numbers. Of such twins the one joined is the one
+// known by a number, then the one whose folder keeps the most marks, then the one of the most
+// episodes, then the first. (Films known by one number in two folders are copies, `Suggestions`.)
 std::vector<std::optional<std::size_t>> series_twins(const std::vector<Recognized>& all) {
     std::vector<std::optional<std::size_t>> made(all.size());
     std::vector<std::size_t> group(all.size());
@@ -1219,7 +1251,7 @@ tal::Task<void> Recognition::consulting(std::uint64_t generation, bool again) {
 
         if (generation != generation_) co_return;
 
-        if (const auto still = results_.find(name); still != results_.end()) still->second = settled(before, std::move(said), library_.server);
+        if (const auto still = results_.find(name); still != results_.end()) still->second = settled(before, std::move(said), library_.server, library_.titling);
 
         ++asked_;
 
@@ -1353,7 +1385,7 @@ tal::Task<Recognized> Recognition::foldered(tal::Path folder) {
 
             if (std::vector<Identity> known = identities_of(text); !known.empty()) made.known = std::move(known);
 
-            made = nfo_spelled(std::move(made), text, library_.server);
+            made = nfo_spelled(std::move(made), text, library_.server, library_.titling);
         }
     }
 
@@ -1444,7 +1476,7 @@ tal::Task<void> Recognition::described(Recognized& one, tal::Path video, std::ve
         one.described_year = year_of(text, now_);
         one.known = identities_of(text);
 
-        if (one.episodes == 0 && !one.name.season) one = nfo_spelled(std::move(one), text, library_.server);
+        if (one.episodes == 0 && !one.name.season) one = nfo_spelled(std::move(one), text, library_.server, library_.titling);
 
         break;
     }

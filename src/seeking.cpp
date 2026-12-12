@@ -85,12 +85,13 @@ std::string fit_said(double certainty) {
 }
 
 // The seeking of the item recognized as `known`, its name once chosen laid out for `server`, asked
-// through `inquiry`: the title and the year from its name, the kind its form is (a series sought as
-// series, else films); what the sources said of it already (`answered`, even when it was nothing)
-// is what it has found, unasked.
-WorkSeeking::WorkSeeking(Recognized known, Server server, std::shared_ptr<Inquiry> inquiry)
+// through `inquiry` and titled as `titling` rules: the title and the year from its name, the kind
+// its form is (a series sought as series, else films); what the sources said of it already
+// (`answered`, even when it was nothing) is what it has found, unasked.
+WorkSeeking::WorkSeeking(Recognized known, Server server, Titling titling, std::shared_ptr<Inquiry> inquiry)
     : known_(std::move(known)),
       server_(server),
+      titling_(titling),
       inquiry_(std::move(inquiry)),
       seeking_(known_.form() == twa::Form::series ? Seeking::series : Seeking::films),
       heard_from_(inquiry_->sources().size(), Heard::waiting),
@@ -179,7 +180,7 @@ Recognized WorkSeeking::chosen(std::size_t candidate) const {
         base.name.episode_title.clear();
     }
 
-    return settled(std::move(base), chosen_of(found_, candidate), server_);
+    return settled(std::move(base), chosen_of(found_, candidate), server_, titling_);
 }
 
 // What speaks for the candidate `candidate` and against it (`evidence_said`), weighed against what

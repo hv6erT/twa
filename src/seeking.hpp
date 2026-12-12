@@ -39,7 +39,7 @@ class WorkSeeking {
 public:
     enum class Heard { waiting, asking, answered, silent };
 
-    WorkSeeking(Recognized known, Server server, std::shared_ptr<Inquiry> inquiry);
+    WorkSeeking(Recognized known, Server server, Titling titling, std::shared_ptr<Inquiry> inquiry);
 
     WorkSeeking(const WorkSeeking&) = delete;
     WorkSeeking& operator=(const WorkSeeking&) = delete;
@@ -124,6 +124,7 @@ private:
 
     Recognized known_;
     Server server_;
+    Titling titling_;
     std::shared_ptr<Inquiry> inquiry_;
     std::string title_;
     std::string year_;

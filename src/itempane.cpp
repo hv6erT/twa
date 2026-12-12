@@ -959,7 +959,7 @@ void ItemPane::seekings(const Intake::Item* one) {
                 seeking_ = nullptr;
             }
 
-            held = std::make_unique<WorkSeeking>(known, intake.library().server, inquiry);
+            held = std::make_unique<WorkSeeking>(known, intake.library().server, intake.library().titling, inquiry);
         }
 
         wanted = held.get();
