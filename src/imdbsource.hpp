@@ -46,20 +46,24 @@ public:
 
     [[nodiscard]] tal::Task<std::vector<std::uint32_t>> genres_counted();
 
+    [[nodiscard]] tal::Task<std::shared_ptr<ImdbCrew>> crew();
+
 private:
     [[nodiscard]] tal::Task<std::shared_ptr<ImdbIndex>> index();
 
     tal::Port<tal::fs::Files> files_;
     tal::Path folder_;
     std::shared_ptr<ImdbIndex> index_;
+    std::shared_ptr<ImdbCrew> crew_;
     bool missing_ = false;
+    bool crew_missing_ = false;
 };
 
-[[nodiscard]] tal::Task<std::optional<std::vector<std::uint64_t>>> imdb_sizes(tal::Port<Web> web);
+[[nodiscard]] tal::Task<std::optional<std::vector<std::uint64_t>>> imdb_sizes(tal::Port<Web> web, std::vector<std::string_view> names);
 
 class ImdbFetching : public Fetching {
 public:
-    ImdbFetching(tal::Port<Web> web, tal::Port<tal::fs::Files> files, tal::Path folder, std::vector<std::uint64_t> sizes, std::string date);
+    ImdbFetching(tal::Port<Web> web, tal::Port<tal::fs::Files> files, tal::Path folder, std::vector<std::string_view> names, std::vector<std::uint64_t> sizes, std::string date);
 
     [[nodiscard]] std::string name() const override;
 
@@ -77,6 +81,7 @@ private:
     tal::Port<Web> web_;
     tal::Port<tal::fs::Files> files_;
     tal::Path folder_;
+    std::vector<std::string_view> names_;
     std::vector<std::uint64_t> sizes_;
     std::string date_;
 };

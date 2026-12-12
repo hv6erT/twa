@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <map>
 #include <numeric>
 #include <set>
@@ -313,6 +314,205 @@ std::optional<Suggestion> collection_suggested(const FilmCollection& collection,
     made.name = collection.name.empty() ? first->place : collection_title(collection.name);
     made.priority = gaps.owned_mean * static_cast<double>(count) / static_cast<double>(gaps.parts.size());
     made.collection = std::move(gaps);
+
+    return made;
+}
+
+// A name in short, each word but the last by its first letter ("Francis Ford Coppola" is "F. F.
+// Coppola"); a name of one word as it is.
+std::string name_short(std::string_view name) {
+    std::vector<std::string_view> words;
+
+    for (std::size_t from = 0; from < name.size();) {
+        const std::size_t space = std::min(name.find(' ', from), name.size());
+
+        if (space > from) words.push_back(name.substr(from, space - from));
+
+        from = space + 1;
+    }
+
+    if (words.size() < 2) return std::string{name};
+
+    std::string made;
+
+    for (std::size_t at = 0; at + 1 < words.size(); ++at) {
+        std::size_t end = 0;
+        const std::optional<char32_t> first = tal::text::decoded(words[at], end);
+
+        if (!first) continue;
+
+        made += std::string{words[at].substr(0, end)} + ". ";
+    }
+
+    return made + std::string{words.back()};
+}
+
+// The creators the library likes, of the films it owns (`owned`, each weighed against `prior`):
+// each who directed or wrote two of them or more, by ln(1 + n) times how far the mean of their
+// ratings stands above the library's (`affinity`), those above it alone, the most liked first.
+std::vector<CreatorShare> creators_liked(const std::vector<OwnedFilm>& owned, const RatingPrior& prior) {
+    std::map<std::uint32_t, CreatorShare> shares;
+
+    for (const OwnedFilm& film : owned)
+        for (const Creator& one : film.creators) {
+            CreatorShare& share = shares[one.person];
+
+            share.person = one.person;
+            share.directed = share.directed || one.directed;
+            share.wrote = share.wrote || one.wrote;
+            share.owned.push_back(film.name);
+            share.weighted.push_back(film.weighted);
+        }
+
+    std::vector<CreatorShare> made;
+
+    for (auto& [person, share] : shares) {
+        if (share.owned.size() < 2) continue;
+
+        share.mean = std::accumulate(share.weighted.begin(), share.weighted.end(), 0.0) / static_cast<double>(share.weighted.size());
+        share.affinity = std::log(1.0 + static_cast<double>(share.owned.size())) * std::max(0.0, share.mean - prior.mean);
+
+        if (share.affinity > 0.0) made.push_back(std::move(share));
+    }
+
+    std::stable_sort(made.begin(), made.end(), [](const CreatorShare& a, const CreatorShare& b) { return a.affinity > b.affinity; });
+
+    return made;
+}
+
+// The films worth adding of `candidates` (films the library lacks, each with who of the creators it
+// likes, `liked`, made it): of as many votes as weigh like the library's (`prior`) and rated, so
+// weighed, no lower than its mean; scored by that rating times 1 plus the affinities of their
+// creators, times 1 plus what their genres add (`genre_lift`, of the library's `affinity`), the
+// best first ("add:<id>"); at most three of the creator who weighs most in each and fifty in all.
+std::vector<Suggestion> additions_suggested(const std::vector<CreatorShare>& liked, const std::vector<AddedFilm>& candidates, const RatingPrior& prior, const std::array<double, 28>& affinity) {
+    constexpr std::size_t most_of_one = 3;
+    constexpr std::size_t most = 50;
+    std::vector<WorthAdding> worth;
+
+    for (const AddedFilm& one : candidates) {
+        if (one.title.form != Form::film || !one.title.rating || static_cast<double>(one.title.votes) < prior.votes) continue;
+
+        WorthAdding made;
+
+        made.title = one.title;
+        made.weighted = weighted_rating(Rated{*one.title.rating, one.title.votes}, prior);
+
+        if (made.weighted < prior.mean) continue;
+
+        double lifted = 0.0;
+
+        for (const CreatorShare& share : liked)
+            if (std::find(one.creators.begin(), one.creators.end(), share.person) != one.creators.end()) {
+                made.creators.push_back(share);
+                lifted += share.affinity;
+            }
+
+        if (made.creators.empty()) continue;
+
+        made.lift = genre_lift(one.title.genres, affinity);
+        made.score = made.weighted * (1.0 + lifted) * (1.0 + made.lift);
+        made.prior = prior;
+        worth.push_back(std::move(made));
+    }
+
+    std::stable_sort(worth.begin(), worth.end(), [](const WorthAdding& a, const WorthAdding& b) {
+        if (a.score != b.score) return a.score > b.score;
+
+        return a.title.id < b.title.id;
+    });
+
+    std::map<std::uint32_t, std::size_t> of_one;
+    std::vector<Suggestion> made;
+
+    for (WorthAdding& one : worth) {
+        if (made.size() >= most) break;
+
+        std::size_t& counted = of_one[one.creators.front().person];
+
+        if (counted >= most_of_one) continue;
+
+        ++counted;
+
+        Suggestion suggested;
+
+        suggested.group = Suggested::add;
+        suggested.key = "add:" + one.title.id;
+        suggested.name = one.title.start ? one.title.title + " (" + std::to_string(*one.title.start) + ")" : one.title.title;
+        suggested.priority = one.score;
+        suggested.adding = std::move(one);
+        made.push_back(std::move(suggested));
+    }
+
+    return made;
+}
+
+// The studio albums of `artist` (`all`, at MusicBrainz) the library lacks, of those it owns
+// (`owned`, by their groups of releases or, without one, a title alike) in the year `year`: of an
+// artist of three albums owned or more, each album out by `year` and not owned, rated as
+// v/(v+5)·R + 5/(v+5)·C (C the mean of the artist's albums rated, 1 without any) and scored by that
+// rating times ln(1 + its releases) times 1 + ln of the albums owned; the three best suggested
+// ("discography:<group>"), the best first, each with the whole discography.
+std::vector<Suggestion> discography_suggested(const std::string& artist, const std::vector<StudioAlbum>& all, const std::vector<OwnedAlbum>& owned, int year) {
+    constexpr std::size_t least_owned = 3;
+    constexpr std::size_t most = 3;
+    constexpr double alike = 0.9;
+    constexpr double weight = 5.0;
+    std::vector<Suggestion> made;
+
+    if (owned.size() < least_owned) return made;
+
+    Discography discography;
+    double rated_sum = 0.0;
+    std::size_t rated = 0;
+
+    for (const StudioAlbum& one : all)
+        if (one.votes > 0) {
+            rated_sum += one.rating;
+            ++rated;
+        }
+
+    const double mean = rated > 0 ? rated_sum / static_cast<double>(rated) : 1.0;
+
+    discography.artist = artist;
+    discography.owned = owned.size();
+
+    for (const StudioAlbum& one : all) {
+        AlbumOwned entry;
+        const double votes = static_cast<double>(one.votes);
+
+        entry.album = one;
+        entry.owned = std::any_of(owned.begin(), owned.end(), [&one](const OwnedAlbum& mine) { return (!mine.group.empty() && mine.group == one.id) || title_likeness(mine.title, one.title) >= alike; });
+        entry.weighted = votes / (votes + weight) * one.rating + weight / (votes + weight) * mean;
+        entry.score = entry.weighted * std::log(1.0 + static_cast<double>(one.releases)) * (1.0 + std::log(static_cast<double>(owned.size())));
+        discography.albums.push_back(std::move(entry));
+    }
+
+    std::stable_sort(discography.albums.begin(), discography.albums.end(), [](const AlbumOwned& a, const AlbumOwned& b) { return a.album.year.value_or(9999) < b.album.year.value_or(9999); });
+
+    std::vector<std::size_t> missing;
+
+    for (std::size_t at = 0; at < discography.albums.size(); ++at)
+        if (!discography.albums[at].owned && discography.albums[at].album.year && *discography.albums[at].album.year <= year) missing.push_back(at);
+
+    std::stable_sort(missing.begin(), missing.end(), [&discography](std::size_t a, std::size_t b) { return discography.albums[a].score > discography.albums[b].score; });
+
+    if (missing.size() > most) missing.resize(most);
+
+    for (const std::size_t at : missing) discography.albums[at].suggested = true;
+
+    for (const std::size_t at : missing) {
+        const AlbumOwned& one = discography.albums[at];
+        Suggestion suggested;
+
+        suggested.group = Suggested::add;
+        suggested.key = "discography:" + one.album.id;
+        suggested.name = artist + " · " + one.album.title + " (" + std::to_string(*one.album.year) + ")";
+        suggested.priority = one.score;
+        suggested.discography = discography;
+        suggested.discography->chosen = one.album.id;
+        made.push_back(std::move(suggested));
+    }
 
     return made;
 }
@@ -1445,6 +1645,7 @@ tal::Task<void> Suggestions::counted() {
 
     if (intake_->library().holding == Holding::music) {
         co_await albums_counted(std::move(placed));
+        co_await discographies_found();
         co_await measured_kept();
 
         try {
@@ -1537,7 +1738,8 @@ tal::Task<void> Suggestions::counted() {
 
     for (const Series& one : series) co_await gapped(one, prior);
 
-    co_await collections_found(std::move(titles), prior);
+    co_await collections_found(titles, prior);
+    co_await creators_found(std::move(titles), prior, std::move(counted));
     co_await measured_kept();
 
     if (const std::shared_ptr<Recognition>& recognition = intake_->recognition(); recognition != nullptr && recognition->inquiry() != nullptr) {
@@ -1661,6 +1863,8 @@ tal::Task<void> Suggestions::albums_counted(std::vector<std::size_t> placed) {
                 album.place = place;
                 album.print = print;
                 album.name = gaps.artist.empty() ? gaps.title : gaps.artist + " · " + gaps.title;
+                album.artist = gaps.artist;
+                album.title = gaps.title;
                 album.tracks = tracks;
 
                 for (const Track& track : tracks) {
@@ -1675,7 +1879,11 @@ tal::Task<void> Suggestions::albums_counted(std::vector<std::size_t> placed) {
                     gaps.tagged = gaps_tagged(tracks);
                     gaps.local = std::move(tracks);
 
-                    if (!gaps.editions.empty()) album.editions = gaps.editions.size();
+                    if (!gaps.editions.empty()) {
+                        album.editions = gaps.editions.size();
+                        album.artist_id = gaps.editions.front().artist_id;
+                        album.group_id = gaps.editions.front().group_id;
+                    }
 
                     if (std::optional<Suggestion> made = album_suggested(place, std::move(gaps))) {
                         made->item = at;
@@ -1970,7 +2178,7 @@ void Suggestions::sifted() {
 // The parts the library lacks of the collections its films (`titles`) belong to, ratings weighed
 // against `prior` (`collection_suggested`): each film known by a number asked for its collection,
 // each collection of two films or more for its parts, through the recognition's inquiry with its
-// answers kept for 30 days; counted as it goes (`collected`). Without a key the asking stops, and
+// answers kept for 30 days; counted as it goes (`inquired`). Without a key the asking stops, and
 // what was not asked is said (`unasked`).
 tal::Task<void> Suggestions::collections_found(std::vector<Appraised> titles, RatingPrior prior) {
     constexpr std::chrono::days fresh{30};
@@ -1984,9 +2192,9 @@ tal::Task<void> Suggestions::collections_found(std::vector<Appraised> titles, Ra
     for (const Appraised& one : titles)
         if (one.form == Form::film && !one.keys.empty()) films.push_back(&one);
 
-    collecting_ = true;
-    collected_ = 0;
-    to_collect_ = films.size();
+    inquiring_ = Inquiring::collections;
+    inquired_ = 0;
+    to_inquire_ = films.size();
     unasked_ = Unasked::none;
     told();
 
@@ -2016,7 +2224,7 @@ tal::Task<void> Suggestions::collections_found(std::vector<Appraised> titles, Ra
             }
         }
 
-        ++collected_;
+        ++inquired_;
         told();
     }
 
@@ -2040,7 +2248,155 @@ tal::Task<void> Suggestions::collections_found(std::vector<Appraised> titles, Ra
         if (std::optional<Suggestion> made = collection_suggested(*collection, parts, prior, today)) found_.push_back(std::move(*made));
     }
 
-    collecting_ = false;
+    inquiring_ = Inquiring::none;
+    sifted();
+    told();
+}
+
+// The studio albums the library lacks of the artists it holds three albums of or more
+// (`discography_suggested`), each artist known by MusicBrainz through the editions of its albums,
+// asked through the inquiry of music with its answers kept for 30 days, counted as it goes
+// (`inquired`). Various artists pass.
+tal::Task<void> Suggestions::discographies_found() {
+    constexpr std::chrono::days fresh{30};
+    constexpr std::string_view various_id = "89ad4ac3-39f7-470e-963a-56509c546377";
+    std::map<std::string, std::vector<const MusicAlbum*>> by_artist;
+
+    for (const MusicAlbum& one : music_)
+        if (!one.artist_id.empty() && one.artist_id != various_id) by_artist[one.artist_id].push_back(&one);
+
+    std::erase_if(by_artist, [](const auto& one) { return one.second.size() < 3; });
+
+    if (by_artist.empty()) co_return;
+
+    const std::shared_ptr<Inquiry> inquiry = intake_->music_inquiry();
+
+    inquiring_ = Inquiring::discographies;
+    inquired_ = 0;
+    to_inquire_ = by_artist.size();
+    told();
+
+    for (const auto& [id, albums] : by_artist) {
+        std::vector<StudioAlbum> all;
+
+        try {
+            all = co_await inquiry->discography(id, fresh);
+        } catch (const tal::Trouble&) {
+        }
+
+        std::vector<OwnedAlbum> owned;
+
+        for (const MusicAlbum* one : albums) owned.push_back(OwnedAlbum{one->group_id, one->title});
+
+        for (Suggestion& made : discography_suggested(albums.front()->artist, all, owned, year_now())) found_.push_back(std::move(made));
+
+        ++inquired_;
+        sifted();
+        told();
+    }
+
+    inquiring_ = Inquiring::none;
+    told();
+}
+
+// The films worth adding by the creators the library likes (`creators_liked`,
+// `additions_suggested`), of the films of `titles` IMDb rates, weighed against `prior`, their
+// genres against IMDb's (`counted`): through the crew of IMDb's films; without it, when IMDb's
+// index is there, a suggestion asking for it (`crew_wanted_key`). The films the creators made read
+// from the index as it goes (`inquired`); the names of the creators of the films suggested from the
+// crew when it has them, else from the sources (asked no more without a key).
+tal::Task<void> Suggestions::creators_found(std::vector<Appraised> titles, RatingPrior prior, std::vector<std::uint32_t> counted) {
+    constexpr std::chrono::days fresh{30};
+
+    if (imdb_ == nullptr) co_return;
+
+    const std::shared_ptr<ImdbCrew> crew = co_await imdb_->crew();
+
+    if (crew == nullptr) {
+        if (counted.empty()) co_return;
+
+        Suggestion wanted;
+
+        wanted.group = Suggested::add;
+        wanted.key = std::string{crew_wanted_key};
+        wanted.priority = std::numeric_limits<double>::max();
+        found_.push_back(std::move(wanted));
+        sifted();
+        told();
+
+        co_return;
+    }
+
+    std::vector<OwnedFilm> owned;
+    std::set<std::uint32_t> numbers;
+    std::vector<std::uint32_t> genres;
+
+    for (const Appraised& one : titles) {
+        if (one.genres != 0) genres.push_back(one.genres);
+
+        if (one.form != Form::film) continue;
+
+        for (const std::string& key : one.keys)
+            if (key.starts_with("imdb:"))
+                if (const std::optional<std::uint32_t> number = imdb_number(key.substr(5))) {
+                    numbers.insert(*number);
+
+                    if (one.rated) owned.push_back(OwnedFilm{one.name, weighted_rating(one.rated, prior), crew->creators(*number)});
+                }
+    }
+
+    const std::vector<CreatorShare> liked = creators_liked(owned, prior);
+    std::map<std::uint32_t, std::vector<std::uint32_t>> made_by;
+
+    for (const CreatorShare& share : liked)
+        for (const std::uint32_t film : crew->works(share.person))
+            if (!numbers.contains(film)) made_by[film].push_back(share.person);
+
+    inquiring_ = Inquiring::creators;
+    inquired_ = 0;
+    to_inquire_ = made_by.size();
+    told();
+
+    std::vector<AddedFilm> candidates;
+
+    for (const auto& [film, people] : made_by) {
+        if (std::optional<ImdbTitle> title = co_await imdb_->titled(imdb_id(film))) candidates.push_back(AddedFilm{std::move(*title), people});
+
+        ++inquired_;
+
+        if (inquired_ % 64 == 0) told();
+    }
+
+    std::vector<Suggestion> worth = additions_suggested(liked, candidates, prior, genre_affinity(genres, counted));
+    const std::shared_ptr<Recognition>& recognition = intake_->recognition();
+    const std::shared_ptr<Inquiry> inquiry = recognition != nullptr ? recognition->inquiry() : nullptr;
+    std::map<std::uint32_t, std::string> names;
+    bool asking = !crew->named() && inquiry != nullptr;
+
+    for (Suggestion& one : worth)
+        for (CreatorShare& share : one.adding->creators) {
+            if (const auto known = names.find(share.person); known != names.end()) {
+                share.name = known->second;
+
+                continue;
+            }
+
+            share.name = crew->name(share.person);
+
+            if (share.name.empty() && asking) {
+                try {
+                    share.name = co_await inquiry->person_named(Identity{"imdb", person_id(share.person)}, fresh);
+                } catch (const tal::Trouble&) {
+                    asking = false;
+                }
+            }
+
+            names[share.person] = share.name;
+        }
+
+    for (Suggestion& one : worth) found_.push_back(std::move(one));
+
+    inquiring_ = Inquiring::none;
     sifted();
     told();
 }

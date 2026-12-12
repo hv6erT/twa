@@ -128,6 +128,10 @@ public:
 
     [[nodiscard]] tal::Task<std::optional<FilmCollection>> collection(std::string id, std::chrono::days fresh);
 
+    [[nodiscard]] tal::Task<std::string> person_named(Identity person, std::chrono::days fresh);
+
+    [[nodiscard]] tal::Task<std::vector<StudioAlbum>> discography(std::string artist, std::chrono::days fresh);
+
     [[nodiscard]] tal::Task<void> kept();
 
 private:

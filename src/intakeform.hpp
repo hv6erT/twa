@@ -32,6 +32,8 @@ struct MissingCopied : tal::Event {
     std::string text;
 };
 
+struct CrewWanted : tal::Event {};
+
 struct PlaceShown : tal::Event {
     explicit PlaceShown(tal::Path at) : where(std::move(at)) {}
 

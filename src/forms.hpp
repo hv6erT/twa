@@ -240,25 +240,43 @@ private:
     tal::Hooks heard_;
 };
 
-struct ImdbFetchAsked : tal::Event {};
+struct ImdbFetchAsked : tal::Event {
+    ImdbFetchAsked(bool with_crew, bool with_names) : crew(with_crew), names(with_names) {}
+
+    bool crew;
+    bool names;
+};
 
 struct ImdbRemoveAsked : tal::Event {};
 
 class ImdbForm : public tal::Form {
 public:
-    explicit ImdbForm(bool held);
+    ImdbForm(bool held, bool crew, bool named, bool adding = false);
 
-    void sized(std::optional<std::uint64_t> bytes);
+    void sized(std::optional<std::uint64_t> files, std::optional<std::uint64_t> crew, std::optional<std::uint64_t> names);
 
     [[nodiscard]] std::string said() const { return *size_->text; }
 
     [[nodiscard]] bool ready() const { return fetch_->enabled(); }
 
+    [[nodiscard]] tal::Tick& crew() const { return *crew_; }
+
+    [[nodiscard]] tal::Tick& names() const { return *names_; }
+
 private:
+    void summed();
+
     tal::Label* size_ = nullptr;
+    tal::Tick* crew_ = nullptr;
+    tal::Tick* names_ = nullptr;
     std::shared_ptr<tal::Action> fetch_;
     std::shared_ptr<tal::Action> remove_;
     std::shared_ptr<tal::Action> cancel_;
+    std::optional<std::uint64_t> files_bytes_;
+    std::optional<std::uint64_t> crew_bytes_;
+    std::optional<std::uint64_t> names_bytes_;
+    bool sized_ = false;
+    bool adding_ = false;
     tal::Hooks heard_;
 };
 

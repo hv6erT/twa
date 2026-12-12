@@ -687,26 +687,48 @@ KeyForm::KeyForm(std::string_view store, const KeyAbout& about) : Form(said::sou
 }
 
 // The window of IMDb's files (in the class "imdb"): how much there is to download, said once the
-// server told it (`sized`), and "Download" (Enter), which tells `ImdbFetchAsked`; with the files
-// there (`held`), "Refresh" in its place and "Remove files", which tells `ImdbRemoveAsked`.
-// Without the sizes the download waits; when the server does not answer, the window says so.
-ImdbForm::ImdbForm(bool held) : Form(said::sources::imdb_title()) {
+// server told it (`sized`), what to fetch besides IMDb's four files (the crew of films from
+// title.crew, ticked when it is there; its names from name.basics, ticked when it has them, which
+// go with the crew) and "Download" (Enter), which tells `ImdbFetchAsked` with them; with the files
+// there (`held`), "Refresh" in its place and "Remove files", which tells `ImdbRemoveAsked`. To add
+// the crew to files there (`adding`), the crew ticked, "Download" fetches the ticked alone, none
+// ticked offering nothing. Without the sizes the download and the ticks wait; when the server does
+// not answer, the window says so.
+ImdbForm::ImdbForm(bool held, bool crew, bool named, bool adding) : Form(said::sources::imdb_title()), adding_(adding) {
     add_class("imdb");
 
     size_ = &body().children().add<tal::Label>(said::sources::imdb_asking());
-    fetch_ = std::make_shared<tal::Action>(held ? said::sources::imdb_refresh() : said::sources::imdb_download(), std::nullopt, tal::Key{tal::Code::enter});
+
+    auto crewing = std::make_shared<tal::Action>(said::sources::imdb_crew_tick());
+    auto naming = std::make_shared<tal::Action>(said::sources::imdb_names_tick());
+
+    crew_ = &body().children().add<tal::Tick>(crewing, crew || adding);
+    names_ = &body().children().add<tal::Tick>(naming, named);
+    crewing->enable(false);
+    naming->enable(false);
+    fetch_ = std::make_shared<tal::Action>(held && !adding ? said::sources::imdb_refresh() : said::sources::imdb_download(), std::nullopt, tal::Key{tal::Code::enter});
     remove_ = std::make_shared<tal::Action>(said::sources::imdb_remove());
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     fetch_->enable(false);
     answer(fetch_);
     primary(*this, *fetch_);
 
-    if (held) answer(remove_);
+    if (held && !adding) answer(remove_);
 
     answer(cancel_);
 
+    heard_.add(crewing->on<tal::Run>([this](tal::Run&) {
+        if (!*crew_->ticked) names_->ticked = false;
+
+        summed();
+    }));
+    heard_.add(naming->on<tal::Run>([this](tal::Run&) {
+        if (*names_->ticked) crew_->ticked = true;
+
+        summed();
+    }));
     heard_.add(fetch_->on<tal::Run>([this](tal::Run&) {
-        ImdbFetchAsked asked;
+        ImdbFetchAsked asked{*crew_->ticked, *names_->ticked};
 
         notified(asked);
     }));
@@ -718,13 +740,46 @@ ImdbForm::ImdbForm(bool held) : Form(said::sources::imdb_title()) {
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
 }
 
-// How many `bytes` there are to download, the download offered from now on and its button focused
-// (it could not be while it was off); none when the server did not answer.
-void ImdbForm::sized(std::optional<std::uint64_t> bytes) {
-    size_->text = bytes ? said::sources::imdb_size(tal::text::size(*bytes)) : said::sources::imdb_unreached();
-    fetch_->enable(bytes.has_value());
+// How many bytes IMDb's four files (`files`), title.crew (`crew`) and name.basics (`names`) have,
+// as the server told them (none for one it did not): the ticks offered with their sizes, the
+// download from now on, its button focused (it could not be while it was off).
+void ImdbForm::sized(std::optional<std::uint64_t> files, std::optional<std::uint64_t> crew, std::optional<std::uint64_t> names) {
+    files_bytes_ = files;
+    crew_bytes_ = crew;
+    names_bytes_ = names;
+    sized_ = true;
 
-    if (tal::Button* fetching = button_of(*this, *fetch_); bytes && fetching != nullptr) fetching->focus();
+    if (crew) crew_->action().text(said::sources::imdb_crew_sized(tal::text::size(*crew)));
+
+    if (names) names_->action().text(said::sources::imdb_names_sized(tal::text::size(*names)));
+
+    crew_->action().enable(crew.has_value());
+    names_->action().enable(crew.has_value() && names.has_value());
+
+    summed();
+
+    if (tal::Button* fetching = button_of(*this, *fetch_); fetch_->enabled() && fetching != nullptr) fetching->focus();
+}
+
+// The bytes of what is ticked said, IMDb's four files with them unless only adding; the download
+// offered when there is something to fetch; that the server did not answer when it did not.
+void ImdbForm::summed() {
+    if (!sized_) return;
+
+    const bool crew = *crew_->ticked && crew_bytes_;
+    const bool names = *names_->ticked && names_bytes_;
+
+    if ((!adding_ && !files_bytes_) || (adding_ && !crew_bytes_)) {
+        size_->text = said::sources::imdb_unreached();
+        fetch_->enable(false);
+
+        return;
+    }
+
+    const std::uint64_t all = (adding_ ? 0 : *files_bytes_) + (crew ? *crew_bytes_ : 0) + (names ? *names_bytes_ : 0);
+
+    size_->text = said::sources::imdb_size(tal::text::size(all));
+    fetch_->enable(!adding_ || crew || names);
 }
 
 // The window of the login of a share (in the class "login"), `address`, of `server`: what the

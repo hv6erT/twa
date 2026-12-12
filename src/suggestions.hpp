@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -165,6 +166,10 @@ struct MusicAlbum {
     std::vector<std::uint64_t> sizes{};
     std::optional<std::size_t> editions{};
     std::vector<SpectrumJudged> heard{};
+    std::string artist{};
+    std::string artist_id{};
+    std::string title{};
+    std::string group_id{};
 
     friend bool operator==(const MusicAlbum&, const MusicAlbum&) = default;
 };
@@ -197,6 +202,67 @@ struct OwnedPart {
 
 enum class Unasked { none, keyless, unanswered };
 
+enum class Inquiring { none, collections, creators, discographies };
+
+struct AlbumOwned {
+    StudioAlbum album{};
+    bool owned = false;
+    double weighted = 0.0;
+    double score = 0.0;
+    bool suggested = false;
+
+    friend bool operator==(const AlbumOwned&, const AlbumOwned&) = default;
+};
+
+struct Discography {
+    std::string artist{};
+    std::vector<AlbumOwned> albums{};
+    std::size_t owned = 0;
+    std::string chosen{};
+
+    friend bool operator==(const Discography&, const Discography&) = default;
+};
+
+struct OwnedAlbum {
+    std::string group{};
+    std::string title{};
+};
+
+struct CreatorShare {
+    std::uint32_t person = 0;
+    std::string name{};
+    bool directed = false;
+    bool wrote = false;
+    std::vector<std::string> owned{};
+    std::vector<double> weighted{};
+    double mean = 0.0;
+    double affinity = 0.0;
+
+    friend bool operator==(const CreatorShare&, const CreatorShare&) = default;
+};
+
+struct OwnedFilm {
+    std::string name{};
+    double weighted = 0.0;
+    std::vector<Creator> creators{};
+};
+
+struct AddedFilm {
+    ImdbTitle title{};
+    std::vector<std::uint32_t> creators{};
+};
+
+struct WorthAdding {
+    ImdbTitle title{};
+    double weighted = 0.0;
+    double lift = 0.0;
+    double score = 0.0;
+    std::vector<CreatorShare> creators{};
+    RatingPrior prior{};
+
+    friend bool operator==(const WorthAdding&, const WorthAdding&) = default;
+};
+
 struct Suggestion {
     Suggested group = Suggested::complete;
     std::string key{};
@@ -211,6 +277,8 @@ struct Suggestion {
     std::optional<AlbumGaps> album{};
     std::optional<AlbumSounded> sounded{};
     std::optional<CollectionGaps> collection{};
+    std::optional<WorthAdding> adding{};
+    std::optional<Discography> discography{};
 
     friend bool operator==(const Suggestion&, const Suggestion&) = default;
 };
@@ -289,6 +357,16 @@ struct SuggestionsChanged : tal::Event {};
 
 [[nodiscard]] std::string collection_title(std::string_view name);
 
+[[nodiscard]] std::string name_short(std::string_view name);
+
+[[nodiscard]] std::vector<CreatorShare> creators_liked(const std::vector<OwnedFilm>& owned, const RatingPrior& prior);
+
+[[nodiscard]] std::vector<Suggestion> additions_suggested(const std::vector<CreatorShare>& liked, const std::vector<AddedFilm>& candidates, const RatingPrior& prior, const std::array<double, 28>& affinity);
+
+inline constexpr std::string_view crew_wanted_key = "crew:wanted";
+
+[[nodiscard]] std::vector<Suggestion> discography_suggested(const std::string& artist, const std::vector<StudioAlbum>& all, const std::vector<OwnedAlbum>& owned, int year);
+
 [[nodiscard]] std::optional<Suggestion> collection_suggested(const FilmCollection& collection, const std::vector<OwnedPart>& owned, const RatingPrior& prior, std::chrono::sys_days today);
 
 [[nodiscard]] std::vector<Suggestion> gaps_suggested(const std::string& place, const std::string& name, const SeriesGaps& series);
@@ -330,11 +408,11 @@ public:
 
     [[nodiscard]] std::size_t to_hear() const { return to_hear_; }
 
-    [[nodiscard]] bool collecting() const { return collecting_; }
+    [[nodiscard]] Inquiring inquiring() const { return inquiring_; }
 
-    [[nodiscard]] std::size_t collected() const { return collected_; }
+    [[nodiscard]] std::size_t inquired() const { return inquired_; }
 
-    [[nodiscard]] std::size_t to_collect() const { return to_collect_; }
+    [[nodiscard]] std::size_t to_inquire() const { return to_inquire_; }
 
     [[nodiscard]] Unasked unasked() const { return unasked_; }
 
@@ -388,6 +466,10 @@ private:
 
     [[nodiscard]] tal::Task<void> collections_found(std::vector<Appraised> titles, RatingPrior prior);
 
+    [[nodiscard]] tal::Task<void> discographies_found();
+
+    [[nodiscard]] tal::Task<void> creators_found(std::vector<Appraised> titles, RatingPrior prior, std::vector<std::uint32_t> counted);
+
     void sifted();
 
     void told();
@@ -401,9 +483,9 @@ private:
     std::map<std::string, MeasuredRelease> measured_;
     std::map<std::string, AlbumMeasured> albums_;
     std::vector<MusicAlbum> music_;
-    bool collecting_ = false;
-    std::size_t collected_ = 0;
-    std::size_t to_collect_ = 0;
+    Inquiring inquiring_ = Inquiring::none;
+    std::size_t inquired_ = 0;
+    std::size_t to_inquire_ = 0;
     Unasked unasked_ = Unasked::none;
     bool listening_ = false;
     std::size_t heard_albums_ = 0;

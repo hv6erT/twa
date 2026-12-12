@@ -144,7 +144,9 @@ std::string sound_said(const AlbumSounded& one) {
     return {};
 }
 
-// The line of the suggestion `one` in the list: of a collection how many of its parts are missing
+// The line of the suggestion `one` in the list: that the crew of IMDb's films is wanted; of a film
+// worth adding its title and year with its first creator in short ("Rozmowa (1974) · F. F.
+// Coppola"); of a collection how many of its parts are missing
 // ("Powrót do przyszłości · brak 1"), of a season missing whole "Fargo · brak sezonu 3",
 // of episodes missing "The Wire · S03: brak 2 z 12"; to remove, why ("drugi egzemplarz", "nagranie
 // z kina", its rating when its value is below the library's mean, else its poor quality; an album
@@ -152,6 +154,10 @@ std::string sound_said(const AlbumSounded& one) {
 // stands out, of an album its sound ("MP3 128"), how many sources it is mixed of, that its FLAC was
 // lossy once ("podróbka") or that its hi-res is not ("fałszywe 24/96").
 std::string suggestion_named(const Suggestion& one) {
+    if (one.key == crew_wanted_key) return said::review::crew_wanted();
+
+    if (one.adding) return one.adding->creators.empty() || one.adding->creators.front().name.empty() ? one.name : one.name + " · " + name_short(one.adding->creators.front().name);
+
     if (one.collection) {
         const auto missing = std::count_if(one.collection->parts.begin(), one.collection->parts.end(), [](const PartOwned& part) { return part.missing; });
 
@@ -206,13 +212,23 @@ std::string suggestion_named(const Suggestion& one) {
     return one.name + " · " + said::review::missing_episodes(season_code(season->season), std::to_string(season->missing.size()), std::to_string(season->expected));
 }
 
-// The figure beside the suggestion `one`: of the parts of a collection, how many are owned of how
+// The figure beside the suggestion `one`: of an album worth adding its rating at MusicBrainz
+// ("★4,6"); of a film worth adding its rating at IMDb; of the parts of
+// a collection, how many are owned of how
 // many are out ("2/3"); to remove, its size (of an album only partly doubled, of
 // its doubles); to replace, its quality ("Q 41", of an album "q 61" or "mix", "FLAC?" of one lossy
 // once, what a false hi-res would free); of a season
 // missing whole, how many seasons of the series have anything owned out of how many; of episodes
 // missing, how much of the season is owned.
 std::string suggestion_figure(const Suggestion& one) {
+    if (one.discography) {
+        const auto chosen = std::find_if(one.discography->albums.begin(), one.discography->albums.end(), [&one](const AlbumOwned& album) { return album.album.id == one.discography->chosen; });
+
+        return chosen != one.discography->albums.end() && chosen->album.votes > 0 ? "★" + tal::text::number(chosen->album.rating, 1) : std::string{};
+    }
+
+    if (one.adding) return one.adding->title.rating ? tal::text::number(*one.adding->title.rating, 1) : std::string{};
+
     if (one.collection) return std::to_string(one.collection->owned()) + "/" + std::to_string(one.collection->parts.size());
 
     if (one.album) return one.album->total > 0 ? std::to_string((one.album->owned * 100 + one.album->total / 2) / one.album->total) + "%" : std::string{};
@@ -291,11 +307,17 @@ std::string letter_said(std::size_t place) {
 // and title ("The Wire S03E05 – Title"), a season missing whole as such ("Fargo S03 – cały sezon"),
 // a track by its album, number and title ("Kult · Spokojnie – 04 Title", of a cut one that it is),
 // a number its tags skip by its album ("Kult · Spokojnie – 2-03"), a part of a collection by its
-// title and year ("Powrót do przyszłości III (1990)").
+// title and year ("Powrót do przyszłości III (1990)"), a film worth adding by its title and year.
 std::string missing_listed(const std::vector<Suggestion>& suggestions) {
     std::string made;
 
     for (const Suggestion& one : suggestions) {
+        if (one.adding || one.discography) {
+            made += one.name + "\n";
+
+            continue;
+        }
+
         if (one.album) {
             const AlbumRelease* release = one.album->fit.recognized ? one.album->release() : nullptr;
 
@@ -472,7 +494,11 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
         what.take();
 
         if (const Line* at = line(); at != nullptr && at->kind == Line::Kind::group && intake_->reviewing()) fold(at->group);
-        else if (const std::optional<std::size_t> one = item()) asked(*one);
+        else if (const Suggestion* wanted = suggestion(); wanted != nullptr && wanted->key == crew_wanted_key) {
+            CrewWanted asked;
+
+            notified(asked);
+        } else if (const std::optional<std::size_t> one = item()) asked(*one);
     }));
     heard_.add(list_->on<tal::Focused>([this](tal::Focused&) { keyed(); }));
     heard_.add(pane_->on<PaneFocused>([this](PaneFocused&) { keyed(); }));
@@ -576,14 +602,14 @@ tal::Task<void> IntakeForm::folds_kept(std::vector<std::string> folded) {
 
 // The key `key` on the list as a suggestion or a mark takes it, whether it did. On a suggestion:
 // the letter of skip marks it skipped (`Suggestions::mark`), that of showing closes the window and
-// asks for its item in the panel (`PlaceShown`); of what to complete Ctrl+C copies what it misses
-// (`MissingCopied`, `missing_listed`); of what to remove Space or Del marks its item to go into the
-// library's trash (`Intake::remove`), of an album partly doubled all its doubles or none
-// (`Intake::doubled`, Tab to them in the pane), and the letter of keeping marks it kept; of what
-// to replace
-// the letter of the best marks it at its best, as it does an album that misses tracks (complete as it
-// can be, while its files stay as they are). On the heading of the group of what to complete, Ctrl+C copies what all of them
-// miss. On a mark, Space takes it off.
+// asks for its item in the panel (`PlaceShown`); of what to complete or to add Ctrl+C copies what
+// it misses or the film (`MissingCopied`, `missing_listed`); of what to remove Space or Del marks
+// its item to go into the library's trash (`Intake::remove`), of an album partly doubled all its
+// doubles or none (`Intake::doubled`, Tab to them in the pane), and the letter of keeping marks it
+// kept; of what to replace the letter of the best marks it at its best, as it does an album that
+// misses tracks (complete as it can be, while its files stay as they are). On the crew wanted,
+// Enter asks for it (`CrewWanted`). On the heading of the group of what to complete or to add,
+// Ctrl+C copies what all of them miss or the films. On a mark, Space takes it off.
 bool IntakeForm::suggestion_keyed(const tal::Key& key) {
     const Line* at = line();
 
@@ -600,11 +626,12 @@ bool IntakeForm::suggestion_keyed(const tal::Key& key) {
     }
 
     if (at->kind == Line::Kind::group) {
-        if (!copying || at->group != group_word(Suggested::complete)) return false;
+        if (!copying || (at->group != group_word(Suggested::complete) && at->group != group_word(Suggested::add))) return false;
 
+        const Suggested group = at->group == group_word(Suggested::add) ? Suggested::add : Suggested::complete;
         std::vector<Suggestion> all;
 
-        std::copy_if(suggestions_->all().begin(), suggestions_->all().end(), std::back_inserter(all), [](const Suggestion& one) { return one.group == Suggested::complete; });
+        std::copy_if(suggestions_->all().begin(), suggestions_->all().end(), std::back_inserter(all), [group](const Suggestion& one) { return one.group == group && one.key != crew_wanted_key; });
 
         MissingCopied telling{missing_listed(all)};
 
@@ -617,8 +644,18 @@ bool IntakeForm::suggestion_keyed(const tal::Key& key) {
 
     if (one == nullptr) return false;
 
+    if (one->key == crew_wanted_key) {
+        if (key != tal::Key{tal::Code::enter}) return false;
+
+        CrewWanted asked;
+
+        notified(asked);
+
+        return true;
+    }
+
     if (copying) {
-        if (one->group != Suggested::complete) return false;
+        if (one->group != Suggested::complete && one->group != Suggested::add) return false;
 
         MissingCopied telling{missing_listed({*one})};
 
@@ -910,8 +947,8 @@ void IntakeForm::shown() {
                 const bool partly = removing && all[at].sounded && all[at].key.starts_with("doubles:");
                 const bool marked = removing && (partly ? !intake.items()[*all[at].item].doubled.empty() : intake.items()[*all[at].item].removed);
                 const std::string box = !removing ? " " : marked ? "■" : "□";
-                const std::string sign = group == Suggested::remove ? "✕" : group == Suggested::upgrade ? "▲" : "◌";
-                const std::string sign_part = group == Suggested::remove ? "bad" : "decide";
+                const std::string sign = group == Suggested::remove ? "✕" : group == Suggested::upgrade ? "▲" : group == Suggested::add ? (all[at].key == crew_wanted_key ? "⤓" : "+") : "◌";
+                const std::string sign_part = group == Suggested::remove ? "bad" : group == Suggested::add ? "ok" : "decide";
 
                 made.push_back({tal::Entry{box, {}, {}, tal::Elide::none, false}, tal::Entry{sign, sign_part, {}, tal::Elide::none, false},
                                 tal::Entry{suggestion_named(all[at]), {}, {}, tal::Elide::end, false}, tal::Entry{suggestion_figure(all[at]), "hint", {}, tal::Elide::none, false}});
@@ -988,8 +1025,14 @@ void IntakeForm::shown() {
 
     const std::size_t all = intake.items().size();
 
-    if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->collecting())
-        busy_->text = "⠸ " + said::review::collecting(std::to_string(std::min(suggestions_->collected() + 1, suggestions_->to_collect())), std::to_string(suggestions_->to_collect()));
+    if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->inquiring() != Inquiring::none) {
+        const std::string done = std::to_string(std::min(suggestions_->inquired() + 1, suggestions_->to_inquire()));
+        const std::string asking = std::to_string(suggestions_->to_inquire());
+
+        busy_->text = "⠸ " + (suggestions_->inquiring() == Inquiring::collections ? said::review::collecting(done, asking)
+                              : suggestions_->inquiring() == Inquiring::creators  ? said::review::crediting(done, asking)
+                                                                                  : said::review::discographing(done, asking));
+    }
     else if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->counting())
         busy_->text = "⠸ " + said::review::suggesting(std::to_string(std::min(suggestions_->done() + 1, suggestions_->total())), std::to_string(suggestions_->total()));
     else if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->listening())

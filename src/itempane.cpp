@@ -1528,6 +1528,24 @@ void ItemPane::suggested(const Suggestion& one) {
         return;
     }
 
+    if (one.adding) {
+        adding_shown(one);
+
+        return;
+    }
+
+    if (one.key == crew_wanted_key) {
+        crew_wanted_shown();
+
+        return;
+    }
+
+    if (one.discography) {
+        discography_shown(one);
+
+        return;
+    }
+
     if (one.sounded) {
         sounded(one);
         doubles_held_ = false;
@@ -1629,6 +1647,131 @@ void ItemPane::collection_shown(const Suggestion& one) {
     sections_->line(said::review::parts_verdict(std::to_string(collection.owned()), std::to_string(collection.parts.size()), tal::text::number(collection.owned_mean, 2)));
     sections_->line(said::review::parts_rule(), "hint");
     sections_->line(said::review::parts_weighed(tal::text::number(collection.prior.mean, 1), std::to_string(static_cast<long long>(collection.prior.votes))), "hint");
+    detail_ = sections_->lines();
+}
+
+// The suggestion `one` of a film worth adding in the pane: its title and year with its rating at
+// IMDb and its score, its genres and length; each creator of it the library likes, with their roles,
+// how many of their films it owns, their mean and affinity, and those films; its rating weighed
+// against the library and what its genres add; then how it was scored and IMDb's notice (in two
+// lines, as it is).
+void ItemPane::adding_shown(const Suggestion& one) {
+    constexpr std::size_t owned_shown = 3;
+    const WorthAdding& adding = *one.adding;
+    const std::uint32_t votes = adding.title.votes;
+    std::string counted;
+    std::vector<SheetChip> chips;
+
+    if (votes >= 1'000'000) counted = said::sheet::votes_millions(tal::text::number(static_cast<double>(votes) / 1'000'000.0, 1));
+    else if (votes >= 1'000) counted = said::sheet::votes_thousands(std::to_string(votes / 1'000));
+    else counted = std::to_string(votes);
+
+    if (adding.title.rating) chips.push_back(SheetChip{"IMDb " + said::sheet::imdb_rating(votes >= 1'000 ? 5 : votes, tal::text::number(*adding.title.rating, 1), counted)});
+
+    chips.push_back(SheetChip{said::review::score_chip(tal::text::number(adding.score, 1)), true});
+
+    std::string about = adding.title.id;
+
+    if (adding.title.runtime) about += " · " + said::review::minutes(std::to_string(adding.title.runtime->count()));
+
+    heading_ = one.name;
+    head_->shown(heading_, chips, {}, {});
+    bar_->shown(heading_, chips);
+    sections_->line(about, "hint");
+    sections_->heading(said::review::creators_heading());
+
+    double lifted = 0.0;
+
+    for (const CreatorShare& share : adding.creators) {
+        const std::string roles = share.directed && share.wrote ? said::review::role_both() : share.directed ? said::review::role_directed() : said::review::role_wrote();
+        std::string owned;
+
+        lifted += share.affinity;
+
+        for (std::size_t at = 0; at < share.owned.size() && at < owned_shown; ++at) owned += (owned.empty() ? "" : " · ") + share.owned[at];
+
+        if (share.owned.size() > owned_shown) owned += " · …";
+
+        sections_->line((share.name.empty() ? person_id(share.person) : share.name) + " · " + roles);
+        sections_->line("   " + said::review::creator_owned(std::to_string(share.owned.size()), tal::text::number(share.mean, 2), tal::text::number(share.affinity, 2)));
+        sections_->line("   " + owned, "hint");
+    }
+
+    sections_->heading(said::review::rating_heading());
+    sections_->line(said::review::weighed(tal::text::number(adding.weighted, 2), tal::text::number(adding.prior.mean, 1), std::to_string(static_cast<long long>(adding.prior.votes))));
+
+    if (adding.lift > 0.0) sections_->line(said::review::genres_lift(tal::text::number(adding.lift, 2)), "hint");
+
+    sections_->heading(said::review::verdict());
+    sections_->line(said::review::adding_score(tal::text::number(adding.weighted, 2), tal::text::number(lifted, 2), tal::text::number(adding.lift, 2), tal::text::number(adding.score, 1)));
+    sections_->line(said::review::adding_rule(), "hint");
+    const std::string notice = said::about_card::imdb_notice();
+    const std::size_t parted = notice.find(". ");
+
+    sections_->line(parted == std::string::npos ? notice : notice.substr(0, parted + 1), "hint");
+
+    if (parted != std::string::npos) sections_->line(notice.substr(parted + 2), "hint");
+
+    detail_ = sections_->lines();
+}
+
+// The suggestion `one` of an album worth adding in the pane: its artist, title and year with how
+// many releases it has and its rating at MusicBrainz; the artist's studio albums by year (✔ owned,
+// ◌ missing, with its score; one not among those suggested faint), what was left out; then why and
+// how it was scored.
+void ItemPane::discography_shown(const Suggestion& one) {
+    const Discography& discography = *one.discography;
+    const auto chosen = std::find_if(discography.albums.begin(), discography.albums.end(), [&discography](const AlbumOwned& album) { return album.album.id == discography.chosen; });
+    std::vector<SheetChip> chips;
+    int title_wide = 0;
+    std::size_t owned = 0;
+    std::size_t missing = 0;
+
+    if (chosen != discography.albums.end()) {
+        chips.push_back(SheetChip{said::review::album_releases(std::to_string(chosen->album.releases))});
+
+        if (chosen->album.votes > 0) chips.push_back(SheetChip{said::review::album_rated(tal::text::number(chosen->album.rating, 1), std::to_string(chosen->album.votes))});
+    }
+
+    for (const AlbumOwned& album : discography.albums) {
+        title_wide = std::max(title_wide, std::min(tal::text::width(album.album.title), 30));
+        owned += album.owned ? 1 : 0;
+        missing += !album.owned && album.score > 0.0 ? 1 : 0;
+    }
+
+    heading_ = one.name;
+    head_->shown(heading_, chips, {}, {});
+    bar_->shown(heading_, chips);
+    sections_->heading(said::review::discography_heading(discography.artist, std::to_string(owned), std::to_string(discography.albums.size())));
+
+    for (const AlbumOwned& album : discography.albums) {
+        const std::string sign = album.owned ? "✔" : "◌";
+        const std::string year = album.album.year ? std::to_string(*album.album.year) : std::string{"————"};
+        std::string text = sign + " " + year + "  " + padded(album.album.title, title_wide + 2) + padded(said::review::releases_count(std::to_string(album.album.releases)), 12) +
+                           (album.album.votes > 0 ? "★ " + tal::text::number(album.album.rating, 1) : std::string{"     "});
+
+        if (!album.owned) text += "   " + said::review::score_chip(tal::text::number(album.score, 1));
+
+        tal::Label& made = sections_->line(text, !album.owned && !album.suggested ? "hint" : std::string{});
+
+        if (album.album.id == discography.chosen) made.add_class("title");
+    }
+
+    sections_->line(said::review::discography_rule(), "hint");
+    sections_->heading(said::review::verdict());
+    sections_->line(said::review::discography_verdict(std::to_string(discography.owned), std::to_string(missing)));
+    sections_->line(said::review::discography_score(std::to_string(discography.owned)), "hint");
+    sections_->line(said::review::discography_unrated(), "hint");
+    detail_ = sections_->lines();
+}
+
+// The suggestion asking for the crew of IMDb's films in the pane: what it is for and how to get it.
+void ItemPane::crew_wanted_shown() {
+    heading_ = said::review::crew_wanted();
+    head_->shown(heading_, {}, {}, {});
+    bar_->shown(heading_, {});
+    sections_->line(said::review::crew_why());
+    sections_->line(said::review::crew_how(), "hint");
     detail_ = sections_->lines();
 }
 

@@ -8,8 +8,10 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <vector>
 
+#include "tal/archive.hpp"
 #include "tal/bytes.hpp"
 #include "tal/clipboard.hpp"
 #include "tal/desktop.hpp"
@@ -28,6 +30,8 @@
 
 #include "desk.hpp"
 #include "folder.hpp"
+#include "forms.hpp"
+#include "imdb.hpp"
 #include "intakeform.hpp"
 #include "itempane.hpp"
 #include "library.hpp"
@@ -1650,4 +1654,377 @@ TRIAL("Reviewing: collections without a key of TMDB") {
     OUGHT(shown.reviewed() != nullptr);
     SAME(asked(desk, "/movie/"), std::size_t{0});
     OUGHT(scene.where(twa::said::review::unasked_keyless()).has_value());
+}
+
+// W12f. Names in short; the creators a library likes, of two of its films or more above its mean;
+// the films of theirs it lacks worth adding, of votes enough and rated no lower than its mean,
+// scored by the affinities of their creators and their genres, at most three of one creator.
+TRIAL("Suggestions: the creators a library likes and their films worth adding") {
+    SAME(twa::name_short("Francis Ford Coppola"), std::string{"F. F. Coppola"});
+    SAME(twa::name_short("Żuławski"), std::string{"Żuławski"});
+    SAME(twa::name_short("Andrzej Żuławski"), std::string{"A. Żuławski"});
+
+    const twa::RatingPrior prior{7.0, 1'000.0};
+    const std::vector<twa::OwnedFilm> owned{{"Ojciec chrzestny (1972)", 9.0, {{338, true, true}, {1, false, true}}},
+                                            {"Ojciec chrzestny II (1974)", 8.8, {{338, true, true}}},
+                                            {"Jack (1996)", 6.0, {{338, true, false}, {2, true, false}}},
+                                            {"Heat (1995)", 8.2, {{520, true, true}}},
+                                            {"Cobra (1986)", 5.8, {{2, true, false}}}};
+    const std::vector<twa::CreatorShare> liked = twa::creators_liked(owned, prior);
+
+    SAME(liked.size(), std::size_t{1});
+
+    if (liked.empty()) return;
+
+    SAME(liked.front().person, std::uint32_t{338});
+    OUGHT(liked.front().directed && liked.front().wrote);
+    SAME(liked.front().owned.size(), std::size_t{3});
+    OUGHT(std::abs(liked.front().affinity - std::log(4.0) * ((9.0 + 8.8 + 6.0) / 3.0 - 7.0)) < 1e-9);
+
+    const auto film = [](std::uint32_t number, const std::string& title, double rating, std::uint32_t votes, std::uint32_t genres = 0, twa::Form form = twa::Form::film) {
+        twa::ImdbTitle made;
+
+        made.id = twa::imdb_id(number);
+        made.title = title;
+        made.start = 1974;
+        made.rating = rating;
+        made.votes = votes;
+        made.genres = genres;
+        made.form = form;
+
+        return twa::AddedFilm{made, {338}};
+    };
+    std::array<double, 28> affinity{};
+
+    affinity[25] = 0.5;
+
+    const std::vector<twa::AddedFilm> candidates{film(71360, "The Conversation", 7.8, 120'000, 1U << 25), film(78788, "Apocalypse Now", 8.4, 700'000), film(1, "Few", 9.0, 900),
+                                                 film(2, "Weak", 6.5, 50'000),          film(3, "Rumble Fish", 7.2, 80'000),     film(4, "Tetro", 7.1, 30'000),
+                                                 film(5, "Series", 8.0, 90'000, 0, twa::Form::series)};
+    const std::vector<twa::Suggestion> made = twa::additions_suggested(liked, candidates, prior, affinity);
+
+    SAME(made.size(), std::size_t{3});
+
+    if (made.size() != 3 || !made[0].adding) return;
+
+    SAME(made[0].key, std::string{"add:tt0071360"});
+    SAME(made[0].name, std::string{"The Conversation (1974)"});
+    SAME(made[0].group, Suggested::add);
+    SAME(made[1].key, std::string{"add:tt0078788"});
+    SAME(made[2].key, std::string{"add:tt0000003"});
+
+    const double weighted = (120'000.0 * 7.8 + 1'000.0 * 7.0) / 121'000.0;
+
+    OUGHT(std::abs(made[0].adding->score - weighted * (1.0 + liked.front().affinity) * 1.2) < 1e-9);
+    OUGHT(std::abs(made[0].adding->lift - 0.2) < 1e-9);
+}
+
+namespace {
+
+// IMDb's index and the crew of its films at /settings/twa/imdb (the crew without name.basics when
+// not `named`, none when not `crewed`), of the films of /Filmy: three of Coppola's, Heat and Cobra
+// owned; The Conversation, Jack and Tetro of his not.
+void credited(Desk& desk, bool crewed, bool named) {
+    const Path imdb{"/settings/twa/imdb"};
+    const std::vector<std::string> texts{"tconst\taverageRating\tnumVotes\n"
+                                         "tt0068646\t9.2\t2000000\ntt0071562\t9.0\t1400000\ntt0078788\t8.4\t700000\ntt0113277\t8.3\t700000\n"
+                                         "tt0090859\t5.8\t50000\ntt0071360\t8.5\t900000\ntt0116669\t5.0\t900000\ntt1002439\t6.9\t300\n",
+                                         "tconst\tparentTconst\tseasonNumber\tepisodeNumber\n",
+                                         "tconst\ttitleType\tprimaryTitle\toriginalTitle\tisAdult\tstartYear\tendYear\truntimeMinutes\tgenres\n"
+                                         "tt0068646\tmovie\tThe Godfather\tThe Godfather\t0\t1972\t\\N\t175\tCrime,Drama\n"
+                                         "tt0071562\tmovie\tThe Godfather Part II\tThe Godfather Part II\t0\t1974\t\\N\t202\tCrime,Drama\n"
+                                         "tt0078788\tmovie\tApocalypse Now\tApocalypse Now\t0\t1979\t\\N\t147\tDrama,War\n"
+                                         "tt0113277\tmovie\tHeat\tHeat\t0\t1995\t\\N\t170\tCrime,Drama\n"
+                                         "tt0090859\tmovie\tCobra\tCobra\t0\t1986\t\\N\t87\tAction\n"
+                                         "tt0071360\tmovie\tThe Conversation\tThe Conversation\t0\t1974\t\\N\t113\tDrama,Mystery\n"
+                                         "tt0116669\tmovie\tJack\tJack\t0\t1996\t\\N\t113\tComedy\n"
+                                         "tt1002439\tmovie\tTetro\tTetro\t0\t2009\t\\N\t127\tDrama\n",
+                                         "titleId\tordering\ttitle\tregion\tlanguage\ttypes\tattributes\tisOriginalTitle\n"};
+
+    tal::wait(desk.loop, desk.memory->make(imdb));
+
+    for (std::size_t at = 0; at < twa::imdb_files.size(); ++at) tal::wait(desk.loop, desk.memory->write(imdb / std::string{twa::imdb_files[at]}, tal::archive::gzipped(tal::bytes(texts[at]))));
+
+    tal::wait(desk.loop, twa::imdb_built(tal::Port<tal::fs::Files>{desk.memory}, imdb, "2026-12-09", nullptr, nullptr));
+
+    if (crewed) {
+        const std::string crew = "tconst\tdirectors\twriters\n"
+                                 "tt0068646\tnm0000338\tnm0000338\ntt0071562\tnm0000338\tnm0000338\ntt0078788\tnm0000338\tnm0000338\n"
+                                 "tt0113277\tnm0000520\tnm0000520\ntt0090859\tnm0001074\t\\N\n"
+                                 "tt0071360\tnm0000338\tnm0000338\ntt0116669\tnm0000338\t\\N\ntt1002439\tnm0000338\tnm0000338\n";
+
+        tal::wait(desk.loop, desk.memory->write(imdb / std::string{twa::imdb_crew_file}, tal::archive::gzipped(tal::bytes(crew))));
+
+        if (named)
+            tal::wait(desk.loop, desk.memory->write(imdb / std::string{twa::imdb_names_file},
+                                                    tal::archive::gzipped(tal::bytes("nconst\tprimaryName\tbirthYear\tdeathYear\tprimaryProfession\tknownForTitles\n"
+                                                                                     "nm0000338\tFrancis Ford Coppola\t1939\t\\N\tdirector\ttt0068646\n"))));
+
+        tal::wait(desk.loop, twa::imdb_crew_built(tal::Port<tal::fs::Files>{desk.memory}, imdb, "2026-12-09", named, nullptr, nullptr));
+    }
+
+    desk.folder("/Filmy");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+
+    for (const auto& [name, id] : std::vector<std::pair<std::string, std::string>>{
+             {"Ojciec chrzestny (1972)", "tt0068646"}, {"Ojciec chrzestny II (1974)", "tt0071562"}, {"Czas apokalipsy (1979)", "tt0078788"}, {"Heat (1995)", "tt0113277"}, {"Cobra (1986)", "tt0090859"}}) {
+        desk.folder("/Filmy/" + name);
+        desk.file("/Filmy/" + name + "/" + name + ".mkv", "film " + name);
+        desk.file("/Filmy/" + name + "/movie.nfo", R"(<?xml version="1.0"?><movie><title>)" + name.substr(0, name.size() - 7) + R"(</title><uniqueid type="imdb">)" + id + "</uniqueid></movie>");
+    }
+}
+
+}
+
+// The review of a library of films with the crew of IMDb's films suggests The Conversation, by
+// Coppola whose three films it owns, with his name in short; Jack, rated below the library, and
+// Tetro, of few votes, are not. The pane shows Coppola with his films; Ctrl+C copies its title.
+TRIAL("Reviewing: films worth adding by the creators the library likes") {
+    Desk desk;
+    Scene scene{{.screen = {160, 46}}};
+
+    credited(desk, true, true);
+
+    Shown shown{desk, scene, Path{"/Filmy"}};
+    twa::IntakeForm* window = shown.reviewed();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    std::vector<std::string> added;
+
+    for (const twa::Suggestion& one : window->suggestions()->all())
+        if (one.group == Suggested::add) added.push_back(one.key);
+
+    SAME(added, std::vector<std::string>{"add:tt0071360"});
+    OUGHT(scene.where("The Conversation (1974) · F. F. Coppola").has_value());
+    OUGHT(scene.where(tal::text::number(8.5, 1)).has_value());
+
+    shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "add"));
+
+    SAME(window->heading(), std::string{"The Conversation (1974)"});
+    OUGHT(std::any_of(window->detail().begin(), window->detail().end(), [](const std::string& line) { return line.starts_with("Francis Ford Coppola"); }));
+
+    scene.press(*Key::from_string("Ctrl+C"));
+    shown.settled();
+
+    SAME(desk.clipboard->held.value_or(""), std::string{"The Conversation (1974)\n"});
+}
+
+// Without the crew of IMDb's films, the review asks for it in a line of its own; Enter on it opens
+// the window of IMDb's files to add the crew, ticked, which says nothing to fetch while the server
+// does not answer. Answering, it says the size of title.crew, with name.basics once ticked; the
+// download fetches the two alone and makes the crew, with names, and the next review suggests The
+// Conversation.
+TRIAL("Reviewing: the crew of IMDb's films asked for") {
+    Desk desk;
+    Scene scene{{.screen = {160, 46}}};
+
+    credited(desk, false, false);
+
+    Shown shown{desk, scene, Path{"/Filmy"}};
+    twa::IntakeForm* window = shown.reviewed();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    OUGHT(scene.where(twa::said::review::crew_wanted()).has_value());
+
+    shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "add"));
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    auto* form = dynamic_cast<twa::ImdbForm*>(shown.layers->top());
+
+    OUGHT(form != nullptr && *form->crew().ticked && !*form->names().ticked);
+    OUGHT(form != nullptr && form->said() == twa::said::sources::imdb_unreached() && !form->ready());
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+
+    const tal::Bytes crew = tal::archive::gzipped(tal::bytes("tconst\tdirectors\twriters\n"
+                                                             "tt0068646\tnm0000338\tnm0000338\ntt0071562\tnm0000338\tnm0000338\ntt0078788\tnm0000338\tnm0000338\n"
+                                                             "tt0071360\tnm0000338\tnm0000338\n"));
+    const tal::Bytes names = tal::archive::gzipped(tal::bytes("nconst\tprimaryName\tbirthYear\tdeathYear\tprimaryProfession\tknownForTitles\n"
+                                                              "nm0000338\tFrancis Ford Coppola\t1939\t\\N\tdirector\ttt0068646\n"));
+
+    for (const auto& [name, packed] : std::vector<std::pair<std::string_view, tal::Bytes>>{{twa::imdb_crew_file, crew}, {twa::imdb_names_file, names}})
+        desk.web->script.push_back(twa::trial::ScriptedWeb::Line{std::string{name}, 200, tal::text::of(packed), {tal::net::Header{"Content-Length", std::to_string(packed.size())}}});
+
+    shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "add"));
+    scene.press(Key{Code::enter});
+    shown.settled();
+    form = dynamic_cast<twa::ImdbForm*>(shown.layers->top());
+
+    OUGHT(form != nullptr);
+
+    if (form == nullptr) return;
+
+    SAME(form->said(), twa::said::sources::imdb_size(tal::text::size(crew.size())));
+
+    form->names().ticked = true;
+    form->names().action().run();
+    shown.settled();
+
+    OUGHT(*form->names().ticked);
+    SAME(form->said(), twa::said::sources::imdb_size(tal::text::size(crew.size() + names.size())));
+
+    scene.press(Key{Code::enter});
+    shown.settled();
+    UNTIL(desk.loop, !shown.screen->operations().all().empty() && shown.screen->operations().all().back()->finished());
+    shown.settled();
+
+    const std::shared_ptr<twa::ImdbCrew> made = tal::wait(desk.loop, twa::ImdbCrew::opened(tal::Port<tal::fs::Files>{desk.memory}, Path{"/settings/twa/imdb"} / std::string{twa::imdb_crew_name}));
+
+    OUGHT(made->named());
+    SAME(made->works(338).size(), std::size_t{4});
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+    window = shown.reviewed();
+
+    OUGHT(window != nullptr);
+    OUGHT(scene.where("The Conversation (1974) · F. F. Coppola").has_value());
+}
+
+// W12f. Of an artist of three albums owned or more, the studio albums out and not owned scored by
+// their rating (weighed to the artist's mean, the mean of those rated), their releases and the
+// albums owned, the three best suggested with the whole discography; an album owned by its group
+// or by a title alike; one not out yet, or an artist of two albums, suggests nothing.
+TRIAL("Suggestions: the albums an artist's discography adds") {
+    const auto album = [](const std::string& id, const std::string& title, int year, double rating, std::uint32_t votes, std::uint32_t releases) {
+        return twa::StudioAlbum{id, title, year, rating, votes, releases};
+    };
+    const std::vector<twa::StudioAlbum> all{album("g-pablo", "Pablo Honey", 1993, 3.6, 10, 14),       album("g-bends", "The Bends", 1995, 4.3, 12, 19),
+                                            album("g-ok", "OK Computer", 1997, 4.7, 40, 29),           album("g-kida", "Kid A", 2000, 4.6, 38, 21),
+                                            album("g-amn", "Amnesiac", 2001, 4.1, 9, 13),              album("g-hail", "Hail to the Thief", 2003, 4.0, 8, 12),
+                                            album("g-rain", "In Rainbows", 2007, 4.5, 20, 18),         album("g-moon", "A Moon Shaped Pool", 2016, 0.0, 0, 11),
+                                            album("g-next", "Next", 2030, 0.0, 0, 1)};
+    const std::vector<twa::OwnedAlbum> owned{{"g-pablo", "Pablo Honey"}, {"g-bends", "The Bends"}, {"g-ok", "OK Computer"}, {"", "the king of limbs"}};
+    const std::vector<twa::Suggestion> made = twa::discography_suggested("Radiohead", all, owned, 2026);
+
+    SAME(made.size(), std::size_t{3});
+
+    if (made.size() != 3 || !made[0].discography) return;
+
+    SAME(made[0].key, std::string{"discography:g-kida"});
+    SAME(made[0].name, std::string{"Radiohead · Kid A (2000)"});
+    SAME(made[0].group, Suggested::add);
+    SAME(made[1].key, std::string{"discography:g-rain"});
+    SAME(made[0].discography->chosen, std::string{"g-kida"});
+    SAME(made[0].discography->owned, std::size_t{4});
+    SAME(made[0].discography->albums.size(), std::size_t{9});
+
+    const twa::Discography& listed = *made[0].discography;
+    const double mean = (3.6 + 4.3 + 4.7 + 4.6 + 4.1 + 4.0 + 4.5) / 7.0;
+    const auto of = [&listed](const std::string& id) { return *std::find_if(listed.albums.begin(), listed.albums.end(), [&id](const twa::AlbumOwned& one) { return one.album.id == id; }); };
+
+    OUGHT(of("g-ok").owned && !of("g-kida").owned);
+    OUGHT(of("g-kida").suggested && !of("g-next").suggested && !of("g-ok").suggested);
+    OUGHT(std::abs(of("g-moon").weighted - mean) < 1e-9);
+    OUGHT(std::abs(of("g-kida").score - (38.0 / 43.0 * 4.6 + 5.0 / 43.0 * mean) * std::log(22.0) * (1.0 + std::log(4.0))) < 1e-9);
+    OUGHT(twa::discography_suggested("Radiohead", all, {owned[0], owned[1]}, 2026).empty());
+
+    const std::vector<twa::Suggestion> titled = twa::discography_suggested("Radiohead", all, {{"", "kid a"}, {"", "Pablo Honey"}, {"", "THE BENDS"}}, 2026);
+
+    OUGHT(std::none_of(titled.begin(), titled.end(), [](const twa::Suggestion& one) { return one.key == "discography:g-kida"; }));
+}
+
+namespace {
+
+// A release `id` of the album `title` (group `group`) by Radiohead (a-r), of the year `year`, its one
+// track `track` of 200 s.
+std::string brainz_album(const std::string& id, const std::string& group, const std::string& title, int year, const std::string& track) {
+    return R"({"id": ")" + id + R"(", "title": ")" + title + R"(", "date": ")" + std::to_string(year) + R"(", "country": "GB", "status": "Official",
+               "artist-credit": [{"name": "Radiohead", "artist": {"id": "a-r"}}], "release-group": {"id": ")" + group + R"(", "title": ")" + title + R"(", "first-release-date": ")" +
+           std::to_string(year) + R"("}, "media": [{"position": 1, "format": "CD", "tracks": [{"position": 1, "number": "1", "title": ")" + track +
+           R"(", "length": 200000, "recording": {"id": "rec-)" + id + R"("}}]}]})";
+}
+
+// A library of music at /Muzyka with three albums of Radiohead of one track each, their tracks
+// naming their releases; MusicBrainz knows their groups and Radiohead's studio albums: those three,
+// Kid A and In Rainbows, and a live album.
+void discographed(Desk& desk) {
+    desk.folder("/Muzyka");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+
+    const std::vector<std::tuple<std::string, std::string, std::string, int, std::string>> owned{
+        {"r-pablo", "g-pablo", "Pablo Honey", 1993, "Creep"}, {"r-bends", "g-bends", "The Bends", 1995, "Fake Plastic Trees"}, {"r-ok", "g-ok", "OK Computer", 1997, "Airbag"}};
+
+    for (const auto& [release, group, title, year, track] : owned) {
+        const std::string at = "/Muzyka/Radiohead/" + title + " (" + std::to_string(year) + ")";
+
+        desk.folder(at);
+        desk.file(at + "/01 - " + track + ".mp3",
+                  twa::trial::mp3({{"TPE2", "Radiohead"}, {"TALB", title}, {"TIT2", track}, {"TRCK", "1"}, {"TDRC", std::to_string(year)}, {"TXXX", "MusicBrainz Album Id" + std::string(1, '\0') + release}},
+                                  200000ms));
+        desk.web->script.push_back({"/ws/2/release/" + release + "?", 200, brainz_album(release, group, title, year, track)});
+        desk.web->script.push_back({"release-group=" + group, 200, R"({"release-count": 1, "releases": [)" + brainz_album(release, group, title, year, track) + "]}"});
+    }
+
+    desk.web->script.push_back({"release-group?fmt=json&limit=100&type=album&inc=ratings&artist=a-r", 200,
+                                R"({"release-groups": [
+                                    {"id": "g-pablo", "title": "Pablo Honey", "primary-type": "Album", "secondary-types": [], "first-release-date": "1993-02-22", "rating": {"value": 3.6, "votes-count": 10}},
+                                    {"id": "g-bends", "title": "The Bends", "primary-type": "Album", "secondary-types": [], "first-release-date": "1995-03-13", "rating": {"value": 4.3, "votes-count": 12}},
+                                    {"id": "g-ok", "title": "OK Computer", "primary-type": "Album", "secondary-types": [], "first-release-date": "1997-05-21", "rating": {"value": 4.7, "votes-count": 40}},
+                                    {"id": "g-kida", "title": "Kid A", "primary-type": "Album", "secondary-types": [], "first-release-date": "2000-10-02", "rating": {"value": 4.6, "votes-count": 38}},
+                                    {"id": "g-rain", "title": "In Rainbows", "primary-type": "Album", "secondary-types": [], "first-release-date": "2007-10-10", "rating": {"value": 4.5, "votes-count": 20}},
+                                    {"id": "g-live", "title": "I Might Be Wrong", "primary-type": "Album", "secondary-types": ["Live"], "first-release-date": "2001-11-12", "rating": {"value": 4.0, "votes-count": 5}}]})"});
+    desk.web->script.push_back({"release-group/?fmt=json&limit=100&query=", 200,
+                                R"({"release-groups": [{"id": "g-pablo", "count": 14}, {"id": "g-bends", "count": 19}, {"id": "g-ok", "count": 29}, {"id": "g-kida", "count": 21},
+                                                       {"id": "g-rain", "count": 18}, {"id": "g-live", "count": 4}]})"});
+}
+
+}
+
+// The review of a library of music holding three albums of Radiohead suggests the two studio albums
+// it lacks, Kid A first, each a line with its rating; the live album is not one. The pane lists the
+// discography, the albums owned and missing; Ctrl+C copies the album.
+TRIAL("Reviewing: the albums missing of an artist's discography suggested") {
+    Desk desk;
+    Scene scene{{.screen = {160, 46}}};
+
+    discographed(desk);
+
+    Shown shown{desk, scene, Path{"/Muzyka"}};
+
+    scene.press(*Key::from_string("Alt+U"));
+    shown.settled();
+
+    twa::IntakeForm* window = dynamic_cast<twa::IntakeForm*>(shown.layers->top());
+
+    shown.window = window;
+    OUGHT(window != nullptr && window->suggestions() != nullptr);
+
+    if (window == nullptr || window->suggestions() == nullptr) return;
+
+    // MusicBrainz is asked once a second: eight times here.
+    tal::testing::waited(__FILE__, __LINE__, "never came: the suggestions counted", desk.loop, [&] { return !window->intake()->recognizing() && !window->suggestions()->counting(); },
+                         std::chrono::seconds{30});
+    shown.settled();
+
+    std::vector<std::string> added;
+
+    for (const Suggestion& one : window->suggestions()->all())
+        if (one.group == Suggested::add) added.push_back(one.key);
+
+    SAME(added, (std::vector<std::string>{"discography:g-kida", "discography:g-rain"}));
+    OUGHT(scene.where("Radiohead · Kid A (2000)").has_value());
+    OUGHT(scene.where("★" + tal::text::number(4.6, 1)).has_value());
+
+    if (added.empty()) return;
+
+    shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "add"));
+
+    SAME(window->heading(), std::string{"Radiohead · Kid A (2000)"});
+    OUGHT(std::any_of(window->detail().begin(), window->detail().end(), [](const std::string& line) { return line.starts_with("✔ 1997  OK Computer"); }));
+    OUGHT(std::any_of(window->detail().begin(), window->detail().end(), [](const std::string& line) { return line.starts_with("◌ 2000  Kid A"); }));
+    OUGHT(std::none_of(window->detail().begin(), window->detail().end(), [](const std::string& line) { return line.find("I Might Be Wrong") != std::string::npos; }));
+
+    scene.press(*Key::from_string("Ctrl+C"));
+    shown.settled();
+
+    SAME(desk.clipboard->held.value_or(""), std::string{"Radiohead · Kid A (2000)\n"});
 }

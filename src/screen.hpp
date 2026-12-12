@@ -114,7 +114,7 @@ public:
 
     tal::Task<void> keyed(std::weak_ptr<KeyForm> form, std::string source, std::optional<std::string> key, bool checked);
 
-    void imdb_asked();
+    void imdb_asked(bool adding = false);
 
     tal::Task<void> imdb_sized(std::weak_ptr<ImdbForm> form);
 
@@ -352,6 +352,8 @@ private:
     std::vector<std::shared_ptr<Source>> every_source_;
     std::shared_ptr<ImdbSource> imdb_;
     std::optional<std::vector<std::uint64_t>> imdb_sizes_;
+    std::optional<std::uint64_t> crew_size_;
+    std::optional<std::uint64_t> names_size_;
     std::weak_ptr<Operation> imdb_fetch_;
     TopBar* top_ = nullptr;
     tal::MenuBar* menubar_ = nullptr;

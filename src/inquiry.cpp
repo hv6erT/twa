@@ -775,6 +775,128 @@ tal::Task<Collected> Inquiry::collected(std::vector<Identity> known, std::chrono
     co_return Collected{};
 }
 
+// The studio albums of the artist `artist` (`Source::discography`), from the first source of albums,
+// kept with the answers and asked again once older than `fresh`; none when no source has albums;
+// the last trouble when every source failed.
+tal::Task<std::vector<StudioAlbum>> Inquiry::discography(std::string artist, std::chrono::days fresh) {
+    co_await opened();
+
+    const std::string key = "discography:" + artist;
+    const std::chrono::sys_days now = std::chrono::floor<std::chrono::days>(clock_->calendar());
+    std::optional<tal::Trouble> failed;
+
+    for (std::size_t at = 0; at < sources_.size(); ++at) {
+        const Reply* kept_before = replies_[at]->of(key);
+        const std::optional<std::chrono::sys_days> asked = kept_before != nullptr ? day_read(kept_before->asked) : std::nullopt;
+        Value got = kept_before != nullptr ? kept_before->value : Value{};
+
+        if (kept_before == nullptr || !asked || now - *asked > fresh) {
+            std::vector<StudioAlbum> found;
+
+            try {
+                tal::Task<std::vector<StudioAlbum>> asking = sources_[at]->discography(artist);
+
+                found = co_await std::move(asking);
+            } catch (const tal::Trouble& why) {
+                if (why.kind() != tal::Kind::unsupported) failed = why;
+
+                continue;
+            }
+
+            got = Value::array();
+
+            for (const StudioAlbum& one : found) {
+                Value each = Value::object();
+
+                each.put("id", one.id);
+                each.put("title", one.title);
+
+                if (one.year) each.put("year", static_cast<std::int64_t>(*one.year));
+
+                each.put("rating", one.rating);
+                each.put("votes", static_cast<std::int64_t>(one.votes));
+                each.put("releases", static_cast<std::int64_t>(one.releases));
+                got.push(std::move(each));
+            }
+
+            replies_[at]->keep(key, Reply{{}, today(), got});
+        }
+
+        ++asked_[at];
+
+        std::vector<StudioAlbum> made;
+
+        for (std::size_t one = 0; got.kind() == Kind::array && one < got.size(); ++one) {
+            const Value& each = got.at(one);
+            StudioAlbum album;
+
+            album.id = text_at(each, "id");
+            album.title = text_at(each, "title");
+
+            if (const Value* year = each.find("year"); year != nullptr && year->kind() == Kind::integer) album.year = static_cast<int>(year->integer());
+
+            if (const Value* rating = each.find("rating"); rating != nullptr && (rating->kind() == Kind::number || rating->kind() == Kind::integer))
+                album.rating = rating->kind() == Kind::number ? rating->number() : static_cast<double>(rating->integer());
+
+            if (const Value* votes = each.find("votes"); votes != nullptr && votes->kind() == Kind::integer && votes->integer() > 0) album.votes = static_cast<std::uint32_t>(votes->integer());
+
+            if (const Value* releases = each.find("releases"); releases != nullptr && releases->kind() == Kind::integer && releases->integer() > 0)
+                album.releases = static_cast<std::uint32_t>(releases->integer());
+
+            if (!album.id.empty()) made.push_back(std::move(album));
+        }
+
+        co_return made;
+    }
+
+    if (failed) throw *failed;
+
+    co_return std::vector<StudioAlbum>{};
+}
+
+// The name of the person known by `person` (`Source::person_named`), from the first source that
+// knows people and names them, kept with the answers and asked again once older than `fresh`; none
+// when none names them; the last trouble when every source failed.
+tal::Task<std::string> Inquiry::person_named(Identity person, std::chrono::days fresh) {
+    co_await opened();
+
+    const std::string key = "person:" + person.kind + ":" + person.id;
+    const std::chrono::sys_days now = std::chrono::floor<std::chrono::days>(clock_->calendar());
+    std::optional<tal::Trouble> failed;
+
+    for (std::size_t at = 0; at < sources_.size(); ++at) {
+        const Reply* kept_before = replies_[at]->of(key);
+        const std::optional<std::chrono::sys_days> asked = kept_before != nullptr ? day_read(kept_before->asked) : std::nullopt;
+        Value got = kept_before != nullptr ? kept_before->value : Value{};
+
+        if (kept_before == nullptr || !asked || now - *asked > fresh) {
+            std::string found;
+
+            try {
+                tal::Task<std::string> asking = sources_[at]->person_named(person);
+
+                found = co_await std::move(asking);
+            } catch (const tal::Trouble& why) {
+                if (why.kind() != tal::Kind::unsupported) failed = why;
+
+                continue;
+            }
+
+            got = Value::object();
+            got.put("name", found);
+            replies_[at]->keep(key, Reply{{}, today(), got});
+        }
+
+        ++asked_[at];
+
+        if (std::string name = text_at(got, "name"); !name.empty()) co_return name;
+    }
+
+    if (failed) throw *failed;
+
+    co_return std::string{};
+}
+
 // The collection numbered `id` with its parts (`Source::collection`), from the first source that
 // knows it, kept with the answers and asked again once older than `fresh`; none when none knows
 // it; the last trouble when every source failed.

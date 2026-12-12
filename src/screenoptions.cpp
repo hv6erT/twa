@@ -299,17 +299,22 @@ void Screen::asked_option(const OptionAsked& what) {
     }
 }
 
-// The window of IMDb's files: the server asked how big they are (`imdb_sized`); "Download" (or
-// "Refresh") puts the fetching of them and the making of the index in the queue, turning IMDb on
-// among the sources, unless a fetching of them is under way already; "Remove files" takes the
-// index away (`imdb_removed`).
-void Screen::imdb_asked() {
-    auto form = std::make_shared<ImdbForm>(options_->imdb().date.has_value());
+// The window of IMDb's files, to add the crew to files there when `adding`: the server asked how big
+// they are (`imdb_sized`); "Download" (or "Refresh") puts the fetching of them and the making of the
+// index in the queue (of IMDb's four files unless adding, title.crew and name.basics as ticked),
+// turning IMDb on among the sources, unless a fetching of them is under way already; "Remove files"
+// takes the index away (`imdb_removed`).
+void Screen::imdb_asked(bool adding) {
+    const ImdbState state = options_->imdb();
+    auto form = std::make_shared<ImdbForm>(state.date.has_value(), state.crew, state.named, adding && state.date.has_value());
     const std::weak_ptr<ImdbForm> held = form;
+    const bool adding_only = adding && state.date.has_value();
 
     imdb_sizes_.reset();
-    hooks_.add(form->on<ImdbFetchAsked>([this, held](ImdbFetchAsked&) {
-        if (!imdb_sizes_ || imdb_->folder().empty()) return;
+    crew_size_.reset();
+    names_size_.reset();
+    hooks_.add(form->on<ImdbFetchAsked>([this, held, adding_only](ImdbFetchAsked& asked) {
+        if ((!adding_only && !imdb_sizes_) || imdb_->folder().empty()) return;
 
         const std::shared_ptr<Operation> going = imdb_fetch_.lock();
 
@@ -321,10 +326,30 @@ void Screen::imdb_asked() {
 
             const std::chrono::year_month_day day{std::chrono::floor<std::chrono::days>(tal::Port<tal::Clock>{}->calendar())};
             char date[16];
+            std::vector<std::string_view> names;
+            std::vector<std::uint64_t> sizes;
 
             (void)std::snprintf(date, sizeof date, "%04d-%02u-%02u", static_cast<int>(day.year()), static_cast<unsigned>(day.month()), static_cast<unsigned>(day.day()));
-            imdb_fetch_ = operations_->fetch(files_, std::make_shared<ImdbFetching>(tal::Port<Web>{}, files_, imdb_->folder(), *imdb_sizes_, date), imdb_->folder());
-            imdb_followed();
+
+            if (!adding_only) {
+                names.assign(imdb_files.begin(), imdb_files.end());
+                sizes = *imdb_sizes_;
+            }
+
+            if (asked.crew && crew_size_) {
+                names.push_back(imdb_crew_file);
+                sizes.push_back(*crew_size_);
+            }
+
+            if (asked.crew && asked.names && names_size_) {
+                names.push_back(imdb_names_file);
+                sizes.push_back(*names_size_);
+            }
+
+            if (!names.empty()) {
+                imdb_fetch_ = operations_->fetch(files_, std::make_shared<ImdbFetching>(tal::Port<Web>{}, files_, imdb_->folder(), std::move(names), std::move(sizes), date), imdb_->folder());
+                imdb_followed();
+            }
         }
 
         if (const std::shared_ptr<ImdbForm> open = held.lock()) open->close();
@@ -338,14 +363,19 @@ void Screen::imdb_asked() {
     if (shown(form) != nullptr) works_.run(imdb_sized(held));
 }
 
-// The sizes of IMDb's files asked of its server, said in the window `form` while it is open.
+// The sizes of IMDb's files asked of its server, said in the window `form` while it is open: its
+// four files together, title.crew and name.basics each on its own.
 tal::Task<void> Screen::imdb_sized(std::weak_ptr<ImdbForm> form) {
-    const std::optional<std::vector<std::uint64_t>> sizes = co_await imdb_sizes(tal::Port<Web>{});
+    const std::optional<std::vector<std::uint64_t>> sizes = co_await imdb_sizes(tal::Port<Web>{}, std::vector<std::string_view>{imdb_files.begin(), imdb_files.end()});
+    const std::optional<std::vector<std::uint64_t>> crew = co_await imdb_sizes(tal::Port<Web>{}, std::vector<std::string_view>{imdb_crew_file});
+    const std::optional<std::vector<std::uint64_t>> names = co_await imdb_sizes(tal::Port<Web>{}, std::vector<std::string_view>{imdb_names_file});
     const std::shared_ptr<ImdbForm> open = form.lock();
 
     if (open == nullptr) co_return;
 
     imdb_sizes_ = sizes;
+    crew_size_ = crew ? std::optional<std::uint64_t>{crew->front()} : std::nullopt;
+    names_size_ = names ? std::optional<std::uint64_t>{names->front()} : std::nullopt;
 
     std::optional<std::uint64_t> all;
 
@@ -355,18 +385,23 @@ tal::Task<void> Screen::imdb_sized(std::weak_ptr<ImdbForm> form) {
         for (const std::uint64_t one : *sizes) *all += one;
     }
 
-    open->sized(all);
+    open->sized(all, crew_size_, names_size_);
 }
 
-// The index of IMDb and what is left of its files taken away; IMDb answers nothing from now on.
+// The index of IMDb and its crew, and what is left of their files, taken away; IMDb answers
+// nothing from now on.
 tal::Task<void> Screen::imdb_removed() {
     const tal::Path folder = imdb_->folder();
 
     if (folder.empty()) co_return;
 
-    std::vector<std::string> names{std::string{imdb_index_name}, std::string{imdb_index_name} + ".part"};
+    std::vector<std::string> names{std::string{imdb_index_name}, std::string{imdb_index_name} + ".part", std::string{imdb_crew_name}, std::string{imdb_crew_name} + ".part"};
+    std::vector<std::string_view> fetched{imdb_files.begin(), imdb_files.end()};
 
-    for (const std::string_view one : imdb_files) {
+    fetched.push_back(imdb_crew_file);
+    fetched.push_back(imdb_names_file);
+
+    for (const std::string_view one : fetched) {
         names.emplace_back(one);
         names.push_back(std::string{one} + ".part");
         names.push_back(std::string{one} + ".part.tag");
@@ -383,15 +418,21 @@ tal::Task<void> Screen::imdb_removed() {
     co_await imdb_dated_again();
 }
 
-// The date of IMDb's index read again for the options, and how far a fetching of it is.
+// The date of IMDb's index read again for the options, and whether its crew is there, with names.
 tal::Task<void> Screen::imdb_dated_again() {
     std::optional<std::string> date;
+    std::shared_ptr<ImdbCrew> crew;
 
-    if (!imdb_->folder().empty()) date = co_await imdb_dated(files_, imdb_->folder());
+    if (!imdb_->folder().empty()) {
+        date = co_await imdb_dated(files_, imdb_->folder());
+        crew = co_await imdb_->crew();
+    }
 
     ImdbState state = options_->imdb();
 
     state.date = std::move(date);
+    state.crew = crew != nullptr;
+    state.named = crew != nullptr && crew->named();
     options_->imdb(std::move(state));
 }
 

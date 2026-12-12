@@ -27,6 +27,14 @@ inline constexpr std::string_view imdb_address = "https://datasets.imdbws.com/";
 
 inline constexpr std::string_view imdb_index_name = "index.bin";
 
+inline constexpr std::string_view imdb_crew_file = "title.crew.tsv.gz";
+
+inline constexpr std::string_view imdb_names_file = "name.basics.tsv.gz";
+
+inline constexpr std::string_view imdb_crew_name = "crew.bin";
+
+inline constexpr std::uint32_t crew_least_votes = 500;
+
 inline constexpr std::array<std::string_view, 28> imdb_genres{"Action",  "Adult",   "Adventure", "Animation", "Biography", "Comedy",     "Crime",   "Documentary", "Drama",    "Family",
                                                                "Fantasy", "Film-Noir", "Game-Show", "History",   "Horror",    "Music",      "Musical", "Mystery",     "News",     "Reality-TV",
                                                                "Romance", "Sci-Fi",  "Short",     "Sport",     "Talk-Show", "Thriller",   "War",     "Western"};
@@ -57,11 +65,23 @@ struct ImdbEpisode {
     friend bool operator==(const ImdbEpisode&, const ImdbEpisode&) = default;
 };
 
+struct Creator {
+    std::uint32_t person = 0;
+    bool directed = false;
+    bool wrote = false;
+
+    friend bool operator==(const Creator&, const Creator&) = default;
+};
+
 [[nodiscard]] tal::Path imdb_folder(const tal::Path& settings_file);
 
 [[nodiscard]] std::optional<std::uint32_t> imdb_number(std::string_view id);
 
 [[nodiscard]] std::string imdb_id(std::uint32_t number);
+
+[[nodiscard]] std::optional<std::uint32_t> person_number(std::string_view id);
+
+[[nodiscard]] std::string person_id(std::uint32_t number);
 
 class ImdbBuilding {
 public:
@@ -80,6 +100,8 @@ public:
 
     void titled(std::string_view line);
 
+    void fed(std::size_t which, std::string_view line);
+
     [[nodiscard]] std::size_t titles() const;
 
     [[nodiscard]] tal::Task<void> written(tal::fs::File into, std::string date);
@@ -89,6 +111,31 @@ private:
 
     std::unique_ptr<Held> held_;
 };
+
+class CrewBuilding {
+public:
+    explicit CrewBuilding(std::vector<std::uint32_t> films);
+
+    ~CrewBuilding();
+
+    CrewBuilding(const CrewBuilding&) = delete;
+    CrewBuilding& operator=(const CrewBuilding&) = delete;
+
+    void crewed(std::string_view line);
+
+    void named(std::string_view line);
+
+    void fed(std::size_t which, std::string_view line);
+
+    [[nodiscard]] tal::Task<void> written(tal::fs::File into, std::string date);
+
+private:
+    struct Held;
+
+    std::unique_ptr<Held> held_;
+};
+
+[[nodiscard]] tal::Task<void> imdb_crew_built(tal::Port<tal::fs::Files> files, tal::Path folder, std::string date, bool names, tal::Progress* progress, const tal::Pause* pause);
 
 [[nodiscard]] tal::Task<std::optional<std::string>> imdb_dated(tal::Port<tal::fs::Files> files, tal::Path folder);
 
@@ -115,6 +162,8 @@ public:
 
     [[nodiscard]] tal::Task<std::vector<ImdbEpisode>> episodes(std::string id);
 
+    [[nodiscard]] tal::Task<std::vector<std::uint32_t>> films_voted(std::uint32_t least);
+
     struct Held;
 
     explicit ImdbIndex(std::unique_ptr<Held> held);
@@ -128,6 +177,33 @@ private:
 
     [[nodiscard]] tal::Task<std::vector<ImdbTitle>> fitting(Form form, std::optional<int> year, std::vector<std::uint32_t> places, std::size_t most);
 
+    std::unique_ptr<Held> held_;
+};
+
+class ImdbCrew {
+public:
+    [[nodiscard]] static tal::Task<std::shared_ptr<ImdbCrew>> opened(tal::Port<tal::fs::Files> files, tal::Path file);
+
+    ImdbCrew(const ImdbCrew&) = delete;
+    ImdbCrew& operator=(const ImdbCrew&) = delete;
+
+    ~ImdbCrew();
+
+    [[nodiscard]] const std::string& date() const;
+
+    [[nodiscard]] bool named() const;
+
+    [[nodiscard]] std::vector<Creator> creators(std::uint32_t film) const;
+
+    [[nodiscard]] std::vector<std::uint32_t> works(std::uint32_t person) const;
+
+    [[nodiscard]] std::string name(std::uint32_t person) const;
+
+    struct Held;
+
+    explicit ImdbCrew(std::unique_ptr<Held> held);
+
+private:
     std::unique_ptr<Held> held_;
 };
 

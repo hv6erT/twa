@@ -6,6 +6,7 @@
 #include <cctype>
 #include <charconv>
 #include <cstdio>
+#include <map>
 #include <set>
 #include <utility>
 
@@ -475,6 +476,18 @@ tal::Task<std::optional<FilmCollection>> Source::collection(std::string) {
     co_return std::nullopt;
 }
 
+// The name of the person the source knows by `person`: unsupported by a source without people.
+tal::Task<std::string> Source::person_named(Identity) {
+    throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no people"};
+    co_return std::string{};
+}
+
+// The studio albums of the artist `artist`: unsupported but by a source of albums.
+tal::Task<std::vector<StudioAlbum>> Source::discography(std::string) {
+    throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no albums"};
+    co_return std::vector<StudioAlbum>{};
+}
+
 // The recordings the source hears in `print`: unsupported by a source that does not listen.
 tal::Task<std::vector<Heard>> Source::heard(Fingerprint) {
     throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": does not listen"};
@@ -745,6 +758,24 @@ tal::Task<Collected> TmdbSource::collected(Identity known) {
         if (const std::optional<std::int64_t> number = number_at(*belongs, "id")) made.collection = std::to_string(*number);
 
     co_return made;
+}
+
+// The name TMDB gives the person IMDb numbers `person` ("nm0000338"); none for a person it does not
+// know, or another kind of number. Refused without a key.
+tal::Task<std::string> TmdbSource::person_named(Identity person) {
+    if (person.kind != "imdb" || !person.id.starts_with("nm")) co_return std::string{};
+
+    std::optional<std::string> key = co_await secrets_->read(std::string{tmdb_secret});
+
+    if (!key || key->empty()) throw tal::Trouble{tal::Kind::refused, "tmdb: no key"};
+
+    const Wiping forgotten{*key};
+    const Value found = co_await answered(*web_, pace_, request(*key, "/find/" + query_encoded(person.id) + "?external_source=imdb_id"));
+    const Value* results = array_at(found, "person_results");
+
+    if (results == nullptr || results->size() == 0) co_return std::string{};
+
+    co_return text_at(results->at(0), "name");
 }
 
 // The collection numbered `id` at TMDB, its name and its parts (their numbers, titles, days of
@@ -1537,6 +1568,56 @@ tal::Task<std::vector<AlbumRelease>> MusicBrainzSource::editions(std::string gro
 
         if (list == nullptr || list->size() == 0 || offset >= count) break;
     }
+
+    co_return made;
+}
+
+// The studio albums of the artist `artist` at MusicBrainz: the groups of releases of the type
+// Album without other types (compilations, live recordings, soundtracks, remixes, demos and the
+// like) and with an official release, their titles, first years and ratings, and how many releases
+// each has; the first hundred of each.
+tal::Task<std::vector<StudioAlbum>> MusicBrainzSource::discography(std::string artist) {
+    const Value browsed = co_await answered(*web_, pace_, request_to("https://musicbrainz.org/ws/2/release-group?fmt=json&limit=100&type=album&inc=ratings&artist=" + query_encoded(artist)));
+    const Value searched = co_await answered(*web_, pace_,
+                                             request_to("https://musicbrainz.org/ws/2/release-group/?fmt=json&limit=100&query=" + query_encoded("arid:" + artist + " AND primarytype:album AND status:official")));
+    std::map<std::string, std::uint32_t> official;
+    std::vector<StudioAlbum> made;
+
+    if (const Value* list = array_at(searched, "release-groups"))
+        for (std::size_t at = 0; at < list->size(); ++at)
+            if (std::string id = text_at(list->at(at), "id"); !id.empty()) official[id] = static_cast<std::uint32_t>(std::max<std::int64_t>(number_at(list->at(at), "count").value_or(0), 0));
+
+    if (const Value* list = array_at(browsed, "release-groups"))
+        for (std::size_t at = 0; at < list->size(); ++at) {
+            const Value& each = list->at(at);
+            const Value* other = each.find("secondary-types");
+            StudioAlbum one;
+
+            one.id = text_at(each, "id");
+
+            const auto counted = official.find(one.id);
+
+            if (counted == official.end() || text_at(each, "primary-type") != "Album" || (other != nullptr && other->kind() == Kind::array && other->size() > 0)) continue;
+
+            one.title = text_at(each, "title");
+            one.releases = counted->second;
+
+            if (const std::string first = text_at(each, "first-release-date"); first.size() >= 4) {
+                int year = 0;
+                const auto [end, why] = std::from_chars(first.data(), first.data() + 4, year);
+
+                if (why == std::errc{} && end == first.data() + 4 && year > 0) one.year = year;
+            }
+
+            if (const Value* rating = each.find("rating"); rating != nullptr && rating->kind() == Kind::object) {
+                if (const Value* value = rating->find("value"); value != nullptr && (value->kind() == Kind::number || value->kind() == Kind::integer))
+                    one.rating = value->kind() == Kind::number ? value->number() : static_cast<double>(value->integer());
+
+                one.votes = static_cast<std::uint32_t>(std::max<std::int64_t>(number_at(*rating, "votes-count").value_or(0), 0));
+            }
+
+            made.push_back(std::move(one));
+        }
 
     co_return made;
 }

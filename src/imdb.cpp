@@ -207,6 +207,22 @@ std::string imdb_id(std::uint32_t number) {
     return "tt" + digits;
 }
 
+// The number of an IMDb person ("nm0000338" is 338), none for anything else.
+std::optional<std::uint32_t> person_number(std::string_view id) {
+    if (!id.starts_with("nm") || id.size() < 3) return std::nullopt;
+
+    return whole(id.substr(2));
+}
+
+// The IMDb person of `number`, at least seven digits after "nm".
+std::string person_id(std::uint32_t number) {
+    std::string digits = std::to_string(number);
+
+    if (digits.size() < 7) digits.insert(0, 7 - digits.size(), '0');
+
+    return "nm" + digits;
+}
+
 // What the index is made of while IMDb's files are read: the ratings, the numbers of the episodes,
 // the titles kept and their episodes, the other titles, and their texts in one pool.
 struct ImdbBuilding::Held {
@@ -405,6 +421,17 @@ void ImdbBuilding::titled(std::string_view line) {
     if (title == held_->text(one.primary) || title == held_->text(one.original)) return;
 
     held_->others.emplace_back(static_cast<std::uint32_t>(*at), held_->kept(title));
+}
+
+// A line of the file `which` of `imdb_files`: the ratings, the episodes, the titles, the other
+// titles.
+void ImdbBuilding::fed(std::size_t which, std::string_view line) {
+    switch (which) {
+        case 0: rated(line); break;
+        case 1: numbered(line); break;
+        case 2: described(line); break;
+        default: titled(line); break;
+    }
 }
 
 // How many titles were kept.
@@ -635,17 +662,17 @@ tal::Task<void> ImdbBuilding::written(tal::fs::File into, std::string date) {
     co_await into.flush();
 }
 
-// IMDb's four files in `folder` read in turn, each unpacked as it comes, its first line (the
-// names of the fields) passed, the bytes counted in `progress`, resting while `pause` is held; the
-// index written beside them through a file of its own, which takes the old one's place only once it
-// is whole. The work goes on the pool.
-tal::Task<void> imdb_built(tal::Port<tal::fs::Files> files, tal::Path folder, std::string date, tal::Progress* progress, const tal::Pause* pause) {
-    ImdbBuilding building;
+namespace {
 
+// The files `names` in `folder` read in turn into `building` (`fed`, by the place of the file among
+// `names`), each unpacked as it comes, its first line (the names of the fields) passed, the bytes
+// counted in `progress`, resting while `pause` is held. The work goes on the pool.
+template <typename Building>
+tal::Task<void> lines_fed(tal::Port<tal::fs::Files> files, tal::Path folder, std::vector<std::string_view> names, Building& building, tal::Progress* progress, const tal::Pause* pause) {
     co_await tal::to(tal::pool());
 
-    for (std::size_t which = 0; which < imdb_files.size(); ++which) {
-        const tal::fs::File file = co_await files->open(folder / std::string{imdb_files[which]}, tal::fs::Mode::read);
+    for (std::size_t which = 0; which < names.size(); ++which) {
+        const tal::fs::File file = co_await files->open(folder / std::string{names[which]}, tal::fs::Mode::read);
         const std::uint64_t size = co_await file.size();
         tal::archive::Gunzip unpacking;
         std::string rest;
@@ -656,7 +683,7 @@ tal::Task<void> imdb_built(tal::Port<tal::fs::Files> files, tal::Path folder, st
 
             co_await tal::to(tal::pool());
 
-            if (part.empty()) throw tal::Trouble{tal::Kind::malformed, "The file ends before its size.", std::string{imdb_files[which]}};
+            if (part.empty()) throw tal::Trouble{tal::Kind::malformed, "The file ends before its size.", std::string{names[which]}};
 
             at += part.size();
 
@@ -683,19 +710,24 @@ tal::Task<void> imdb_built(tal::Port<tal::fs::Files> files, tal::Path folder, st
                     continue;
                 }
 
-                switch (which) {
-                    case 0: building.rated(line); break;
-                    case 1: building.numbered(line); break;
-                    case 2: building.described(line); break;
-                    default: building.titled(line); break;
-                }
+                building.fed(which, line);
             }
 
             rest.erase(0, from);
         }
 
-        if (!unpacking.ended()) throw tal::Trouble{tal::Kind::malformed, "The file is cut short.", std::string{imdb_files[which]}};
+        if (!unpacking.ended()) throw tal::Trouble{tal::Kind::malformed, "The file is cut short.", std::string{names[which]}};
     }
+}
+
+}
+
+// IMDb's four files in `folder` read in turn (`lines_fed`); the index written beside them through a
+// file of its own, which takes the old one's place only once it is whole.
+tal::Task<void> imdb_built(tal::Port<tal::fs::Files> files, tal::Path folder, std::string date, tal::Progress* progress, const tal::Pause* pause) {
+    ImdbBuilding building;
+
+    co_await lines_fed(files, folder, std::vector<std::string_view>{imdb_files.begin(), imdb_files.end()}, building, progress, pause);
 
     const tal::Path index = folder / std::string{imdb_index_name};
     const tal::Path part = folder / (std::string{imdb_index_name} + ".part");
@@ -1028,4 +1060,349 @@ tal::Task<std::vector<ImdbEpisode>> ImdbIndex::episodes(std::string id) {
     co_return made;
 }
 
+// The numbers of the films of the index with at least `least` votes, in order, read from its
+// titles section by section.
+tal::Task<std::vector<std::uint32_t>> ImdbIndex::films_voted(std::uint32_t least) {
+    constexpr std::size_t titles_at_once = 4096;
+    std::vector<std::uint32_t> made;
+
+    for (std::size_t at = 0; at < held_->numbers.size(); at += titles_at_once) {
+        const std::size_t much = std::min(titles_at_once, held_->numbers.size() - at);
+        const tal::Bytes records = co_await whole_read(held_->file, held_->places.titles + title_size * static_cast<std::uint64_t>(at), title_size * much);
+
+        for (std::size_t one = 0; one < much; ++one)
+            if (got(records, title_size * one + 4, 1) == 0 && got(records, title_size * one + 16, 4) >= least) made.push_back(static_cast<std::uint32_t>(got(records, title_size * one, 4)));
+    }
+
+    co_return made;
 }
+
+// The file of the crew, little-endian: a head of 48 bytes ("TWACREW1", the version 1, the counts of
+// films, of their creators, of the people and of the bytes of their names, the date of the files);
+// the films in order (number, start and count of their creators, u32 each); their creators
+// (person u32, roles u32: 1 directed, 2 wrote); the people in order (person, start and count of
+// their works, place of their name or 0xFFFFFFFF, u32 each); their works (film u32, in order);
+// their names (length u16, then the bytes).
+namespace {
+
+constexpr std::string_view crew_magic = "TWACREW1";
+constexpr std::uint32_t crew_version = 1;
+constexpr std::size_t crew_head_size = 48;
+constexpr std::uint32_t directing = 1;
+constexpr std::uint32_t writing = 2;
+
+// The people a field of title.crew names ("nm0000338,nm0001104"), none for "\N".
+std::vector<std::uint32_t> people_of(std::string_view field) {
+    std::vector<std::uint32_t> made;
+
+    for (std::size_t from = 0; from < field.size();) {
+        const std::size_t comma = std::min(field.find(',', from), field.size());
+
+        if (const std::optional<std::uint32_t> one = person_number(field.substr(from, comma - from))) made.push_back(*one);
+
+        from = comma + 1;
+    }
+
+    return made;
+}
+
+}
+
+// What the file of the crew is made of while title.crew and name.basics are read: the films it
+// keeps, who made each in which role, and the names of those people.
+struct CrewBuilding::Held {
+    struct Made {
+        std::uint32_t film = 0;
+        std::uint32_t person = 0;
+        std::uint32_t roles = 0;
+    };
+
+    std::vector<std::uint32_t> films;
+    std::vector<Made> made;
+    std::vector<std::uint32_t> people;
+    std::vector<std::pair<std::uint32_t, std::string>> names;
+    bool people_known = false;
+};
+
+// The building of the file of the crew of `films` (numbers of IMDb titles) alone.
+CrewBuilding::CrewBuilding(std::vector<std::uint32_t> films) : held_(std::make_unique<Held>()) {
+    std::sort(films.begin(), films.end());
+    held_->films = std::move(films);
+}
+
+CrewBuilding::~CrewBuilding() = default;
+
+// A line of title.crew: tconst, directors, writers. Of a film kept, each who directed or wrote it.
+void CrewBuilding::crewed(std::string_view line) {
+    const std::vector<std::string_view> fields = fields_of(line);
+
+    if (fields.size() < 3) return;
+
+    const std::optional<std::uint32_t> film = imdb_number(fields[0]);
+
+    if (!film || !std::binary_search(held_->films.begin(), held_->films.end(), *film)) return;
+
+    for (const std::uint32_t person : people_of(fields[1])) held_->made.push_back(Held::Made{*film, person, directing});
+
+    for (const std::uint32_t person : people_of(fields[2])) held_->made.push_back(Held::Made{*film, person, writing});
+}
+
+// A line of name.basics: nconst, primaryName, and more. The name of one who made a film kept.
+void CrewBuilding::named(std::string_view line) {
+    if (!held_->people_known) {
+        held_->people.clear();
+
+        for (const Held::Made& one : held_->made) held_->people.push_back(one.person);
+
+        std::sort(held_->people.begin(), held_->people.end());
+        held_->people.erase(std::unique(held_->people.begin(), held_->people.end()), held_->people.end());
+        held_->people_known = true;
+    }
+
+    const std::vector<std::string_view> fields = fields_of(line);
+
+    if (fields.size() < 2) return;
+
+    const std::optional<std::uint32_t> person = person_number(fields[0]);
+    const std::string_view name = text_of(fields[1]);
+
+    if (!person || name.empty() || !std::binary_search(held_->people.begin(), held_->people.end(), *person)) return;
+
+    held_->names.emplace_back(*person, std::string{name.substr(0, 0xFFFF)});
+}
+
+// A line of the file `which`: title.crew, then name.basics.
+void CrewBuilding::fed(std::size_t which, std::string_view line) {
+    if (which == 0) crewed(line);
+    else named(line);
+}
+
+// The file of the crew written into `into`, its files dated `date`: one who did two things on a
+// film once, with both.
+tal::Task<void> CrewBuilding::written(tal::fs::File into, std::string date) {
+    Held& held = *held_;
+
+    std::sort(held.made.begin(), held.made.end(), [](const Held::Made& one, const Held::Made& other) { return std::tie(one.film, one.person) < std::tie(other.film, other.person); });
+
+    std::vector<Held::Made> joined;
+
+    for (const Held::Made& one : held.made) {
+        if (!joined.empty() && joined.back().film == one.film && joined.back().person == one.person) joined.back().roles |= one.roles;
+        else joined.push_back(one);
+    }
+
+    std::sort(held.names.begin(), held.names.end());
+
+    std::vector<Held::Made> by_person = joined;
+
+    std::sort(by_person.begin(), by_person.end(), [](const Held::Made& one, const Held::Made& other) { return std::tie(one.person, one.film) < std::tie(other.person, other.film); });
+
+    tal::Bytes out;
+    std::vector<std::uint32_t> films;
+    std::vector<std::uint32_t> people;
+    std::string pool;
+
+    for (const Held::Made& one : joined)
+        if (films.empty() || films.back() != one.film) films.push_back(one.film);
+
+    for (const Held::Made& one : by_person)
+        if (people.empty() || people.back() != one.person) people.push_back(one.person);
+
+    out.insert(out.end(), reinterpret_cast<const std::byte*>(crew_magic.data()), reinterpret_cast<const std::byte*>(crew_magic.data()) + crew_magic.size());
+    put(out, crew_version, 4);
+    put(out, films.size(), 4);
+    put(out, joined.size(), 4);
+    put(out, people.size(), 4);
+
+    std::vector<std::uint32_t> name_at(people.size(), no_text);
+
+    for (std::size_t at = 0; at < people.size(); ++at) {
+        const auto named = std::lower_bound(held.names.begin(), held.names.end(), people[at], [](const auto& one, std::uint32_t wanted) { return one.first < wanted; });
+
+        if (named == held.names.end() || named->first != people[at]) continue;
+
+        name_at[at] = static_cast<std::uint32_t>(pool.size());
+        pool.push_back(static_cast<char>(named->second.size() & 0xFFU));
+        pool.push_back(static_cast<char>((named->second.size() >> 8) & 0xFFU));
+        pool += named->second;
+    }
+
+    put(out, pool.size(), 4);
+
+    std::string dated = date.substr(0, 16);
+
+    dated.resize(16, '\0');
+    out.insert(out.end(), reinterpret_cast<const std::byte*>(dated.data()), reinterpret_cast<const std::byte*>(dated.data()) + dated.size());
+    out.resize(crew_head_size);
+
+    for (std::size_t at = 0; at < joined.size();) {
+        std::size_t upto = at;
+
+        while (upto < joined.size() && joined[upto].film == joined[at].film) ++upto;
+
+        put(out, joined[at].film, 4);
+        put(out, at, 4);
+        put(out, upto - at, 4);
+        at = upto;
+    }
+
+    for (const Held::Made& one : joined) {
+        put(out, one.person, 4);
+        put(out, one.roles, 4);
+    }
+
+    for (std::size_t at = 0, person = 0; at < by_person.size(); ++person) {
+        std::size_t upto = at;
+
+        while (upto < by_person.size() && by_person[upto].person == by_person[at].person) ++upto;
+
+        put(out, by_person[at].person, 4);
+        put(out, at, 4);
+        put(out, upto - at, 4);
+        put(out, name_at[person], 4);
+        at = upto;
+    }
+
+    for (const Held::Made& one : by_person) put(out, one.film, 4);
+
+    out.insert(out.end(), reinterpret_cast<const std::byte*>(pool.data()), reinterpret_cast<const std::byte*>(pool.data()) + pool.size());
+
+    for (std::size_t at = 0; at < out.size(); at += piece) co_await into.write(at, tal::Bytes{out.begin() + static_cast<std::ptrdiff_t>(at), out.begin() + static_cast<std::ptrdiff_t>(std::min(out.size(), at + piece))});
+
+    co_await into.flush();
+}
+
+// IMDb's title.crew in `folder` (and name.basics there, with `names`) read for the films of the
+// index there with at least `crew_least_votes` votes (`lines_fed`); the file of the crew written
+// beside them through a file of its own, which takes the old one's place only once it is whole.
+tal::Task<void> imdb_crew_built(tal::Port<tal::fs::Files> files, tal::Path folder, std::string date, bool names, tal::Progress* progress, const tal::Pause* pause) {
+    const std::shared_ptr<ImdbIndex> index = co_await ImdbIndex::opened(files, folder / std::string{imdb_index_name});
+    CrewBuilding building{co_await index->films_voted(crew_least_votes)};
+    std::vector<std::string_view> read{imdb_crew_file};
+
+    if (names) read.push_back(imdb_names_file);
+
+    co_await lines_fed(files, folder, std::move(read), building, progress, pause);
+
+    const tal::Path crew = folder / std::string{imdb_crew_name};
+    const tal::Path part = folder / (std::string{imdb_crew_name} + ".part");
+    tal::fs::File into = co_await files->open(part, tal::fs::Mode::truncate);
+
+    co_await building.written(into, std::move(date));
+    into.close();
+    co_await files->move(part, crew, tal::fs::Moving{tal::fs::Conflict::replace});
+}
+
+// The file of the crew, held whole in memory.
+struct ImdbCrew::Held {
+    struct Film {
+        std::uint32_t number = 0;
+        std::uint32_t start = 0;
+        std::uint32_t count = 0;
+    };
+
+    struct Person {
+        std::uint32_t number = 0;
+        std::uint32_t start = 0;
+        std::uint32_t count = 0;
+        std::uint32_t name = 0;
+    };
+
+    std::string date;
+    std::vector<Film> films;
+    std::vector<Creator> creators;
+    std::vector<Person> people;
+    std::vector<std::uint32_t> works;
+    std::string names;
+};
+
+ImdbCrew::ImdbCrew(std::unique_ptr<Held> held) : held_(std::move(held)) {}
+
+ImdbCrew::~ImdbCrew() = default;
+
+// The file of the crew `file` read whole. Throws `Trouble`: not found, or malformed for a file
+// that is not twa's file of the crew or does not hold what its head says.
+tal::Task<std::shared_ptr<ImdbCrew>> ImdbCrew::opened(tal::Port<tal::fs::Files> files, tal::Path file) {
+    tal::fs::File reading = co_await files->open(file, tal::fs::Mode::read);
+    const std::uint64_t size = co_await reading.size();
+
+    if (size < crew_head_size) throw tal::Trouble{tal::Kind::malformed, "Not twa's file of the crew of IMDb.", file.text()};
+
+    const tal::Bytes all = co_await whole_read(reading, 0, size);
+
+    if (std::memcmp(all.data(), crew_magic.data(), crew_magic.size()) != 0 || got(all, 8, 4) != crew_version) throw tal::Trouble{tal::Kind::malformed, "Not twa's file of the crew of IMDb.", file.text()};
+
+    const std::uint64_t films = got(all, 12, 4);
+    const std::uint64_t creators = got(all, 16, 4);
+    const std::uint64_t people = got(all, 20, 4);
+    const std::uint64_t names = got(all, 24, 4);
+
+    if (crew_head_size + 12 * films + 8 * creators + 16 * people + 4 * creators + names != size) throw tal::Trouble{tal::Kind::malformed, "The file of the crew of IMDb is cut short.", file.text()};
+
+    auto held = std::make_unique<Held>();
+    std::size_t at = crew_head_size;
+
+    held->date = std::string{reinterpret_cast<const char*>(all.data()) + 28, 16};
+    held->date.resize(held->date.find('\0') == std::string::npos ? held->date.size() : held->date.find('\0'));
+
+    for (std::uint64_t one = 0; one < films; ++one, at += 12)
+        held->films.push_back(Held::Film{static_cast<std::uint32_t>(got(all, at, 4)), static_cast<std::uint32_t>(got(all, at + 4, 4)), static_cast<std::uint32_t>(got(all, at + 8, 4))});
+
+    for (std::uint64_t one = 0; one < creators; ++one, at += 8) {
+        const auto roles = static_cast<std::uint32_t>(got(all, at + 4, 4));
+
+        held->creators.push_back(Creator{static_cast<std::uint32_t>(got(all, at, 4)), (roles & directing) != 0, (roles & writing) != 0});
+    }
+
+    for (std::uint64_t one = 0; one < people; ++one, at += 16)
+        held->people.push_back(Held::Person{static_cast<std::uint32_t>(got(all, at, 4)), static_cast<std::uint32_t>(got(all, at + 4, 4)), static_cast<std::uint32_t>(got(all, at + 8, 4)),
+                                            static_cast<std::uint32_t>(got(all, at + 12, 4))});
+
+    for (std::uint64_t one = 0; one < creators; ++one, at += 4) held->works.push_back(static_cast<std::uint32_t>(got(all, at, 4)));
+
+    held->names.assign(reinterpret_cast<const char*>(all.data()) + at, static_cast<std::size_t>(names));
+
+    co_return std::make_shared<ImdbCrew>(std::move(held));
+}
+
+// The date of the files the crew was made of.
+const std::string& ImdbCrew::date() const { return held_->date; }
+
+// Whether the crew knows the names of its people (name.basics was read).
+bool ImdbCrew::named() const { return !held_->names.empty(); }
+
+// Who made the film `film` (a number of an IMDb title), in order of their numbers; none of a film
+// the crew does not hold.
+std::vector<Creator> ImdbCrew::creators(std::uint32_t film) const {
+    const auto found = std::lower_bound(held_->films.begin(), held_->films.end(), film, [](const Held::Film& one, std::uint32_t wanted) { return one.number < wanted; });
+
+    if (found == held_->films.end() || found->number != film || found->start + found->count > held_->creators.size()) return {};
+
+    return {held_->creators.begin() + found->start, held_->creators.begin() + found->start + found->count};
+}
+
+// The films the person `person` made, in order; none of one the crew does not hold.
+std::vector<std::uint32_t> ImdbCrew::works(std::uint32_t person) const {
+    const auto found = std::lower_bound(held_->people.begin(), held_->people.end(), person, [](const Held::Person& one, std::uint32_t wanted) { return one.number < wanted; });
+
+    if (found == held_->people.end() || found->number != person || found->start + found->count > held_->works.size()) return {};
+
+    return {held_->works.begin() + found->start, held_->works.begin() + found->start + found->count};
+}
+
+// The name of the person `person`; none without one.
+std::string ImdbCrew::name(std::uint32_t person) const {
+    const auto found = std::lower_bound(held_->people.begin(), held_->people.end(), person, [](const Held::Person& one, std::uint32_t wanted) { return one.number < wanted; });
+
+    if (found == held_->people.end() || found->number != person || found->name == no_text || std::size_t{found->name} + 2 > held_->names.size()) return {};
+
+    const std::size_t at = found->name;
+    const std::size_t much = static_cast<std::uint8_t>(held_->names[at]) | (std::size_t{static_cast<std::uint8_t>(held_->names[at + 1])} << 8);
+
+    if (at + 2 + much > held_->names.size()) return {};
+
+    return held_->names.substr(at + 2, much);
+}
+
+}
+

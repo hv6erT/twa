@@ -43,6 +43,8 @@ struct ImdbChanged : tal::Event {};
 struct ImdbState {
     std::optional<std::string> date{};
     std::optional<int> loading{};
+    bool crew = false;
+    bool named = false;
 
     friend bool operator==(const ImdbState&, const ImdbState&) = default;
 };

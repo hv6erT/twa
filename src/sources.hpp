@@ -57,6 +57,17 @@ struct FilmCollection {
     friend bool operator==(const FilmCollection&, const FilmCollection&) = default;
 };
 
+struct StudioAlbum {
+    std::string id{};
+    std::string title{};
+    std::optional<int> year{};
+    double rating = 0.0;
+    std::uint32_t votes = 0;
+    std::uint32_t releases = 0;
+
+    friend bool operator==(const StudioAlbum&, const StudioAlbum&) = default;
+};
+
 struct Collected {
     std::string film{};
     std::string collection{};
@@ -142,6 +153,10 @@ public:
 
     [[nodiscard]] virtual tal::Task<std::optional<FilmCollection>> collection(std::string id);
 
+    [[nodiscard]] virtual tal::Task<std::string> person_named(Identity person);
+
+    [[nodiscard]] virtual tal::Task<std::vector<StudioAlbum>> discography(std::string artist);
+
     [[nodiscard]] virtual tal::Task<std::vector<Heard>> heard(Fingerprint print);
 
 protected:
@@ -171,6 +186,8 @@ public:
     [[nodiscard]] tal::Task<Collected> collected(Identity known) override;
 
     [[nodiscard]] tal::Task<std::optional<FilmCollection>> collection(std::string id) override;
+
+    [[nodiscard]] tal::Task<std::string> person_named(Identity person) override;
 
     [[nodiscard]] static tal::net::Request checking(std::string_view key);
 
@@ -256,6 +273,8 @@ public:
     [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
 
     [[nodiscard]] tal::Task<std::vector<AlbumRelease>> editions(std::string group) override;
+
+    [[nodiscard]] tal::Task<std::vector<StudioAlbum>> discography(std::string artist) override;
 
     [[nodiscard]] tal::Task<std::vector<AlbumRelease>> releases(AlbumAsked asked) override;
 

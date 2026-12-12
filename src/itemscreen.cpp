@@ -70,12 +70,14 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
 // one made. The intake is held while the window is open and, once it carries in, until its steps go
 // to the queue, the foot of the screen saying how it goes (`FileActions::shelving`), or why they
 // could not be worked out. What a suggestion misses goes to the clipboard (`missing_copied`), and
-// its item asked for in the panel is shown in the active folder card, the cursor on it.
+// its item asked for in the panel is shown in the active folder card, the cursor on it; the crew of
+// IMDb's films asked for opens the window of IMDb's files to add it (`imdb_asked`).
 std::shared_ptr<IntakeForm> Screen::intaken(const std::shared_ptr<Intake>& intake, std::shared_ptr<Suggestions> suggestions) {
     auto form = std::make_shared<IntakeForm>(intake, std::move(suggestions));
     const std::weak_ptr<Intake> held = intake;
 
     hooks_.add(form->on<MissingCopied>([this](MissingCopied& what) { works_.run(missing_copied(std::move(what.text))); }));
+    hooks_.add(form->on<CrewWanted>([this](CrewWanted&) { imdb_asked(true); }));
     hooks_.add(form->on<PlaceShown>([this](PlaceShown& what) {
         if (FolderCard* card = folder_card()) card->go_to(what.where);
     }));

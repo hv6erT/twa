@@ -219,3 +219,57 @@ TRIAL("IMDb: an index written anew replaces the old once whole; another file is 
 
     OUGHT(std::find(names.begin(), names.end(), std::string{twa::imdb_index_name} + ".part") == names.end());
 }
+
+// W12f. The crew of IMDb's films made of title.crew and name.basics beside the index: of the films
+// of the index with 500 votes or more alone (a film without votes and a series pass), who directed
+// and who wrote each, one who did both once; what each made; the names of those people alone.
+// Made without name.basics, it has no names.
+TRIAL("IMDb: the crew of its films, who made what, and their names") {
+    Desk desk;
+    const Path folder{"/cfg/imdb"};
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    const std::string crew = "tconst\tdirectors\twriters\n"
+                             "tt0133093\tnm0905154,nm0905152\tnm0905152,nm0905154\n"
+                             "tt0234215\tnm0905154,nm0905152\tnm0905154\n"
+                             "tt0903747\t\\N\tnm0319213\n"
+                             "tt1160419\tnm0898288\tnm0898288,nm0123785\n";
+    const std::string names = "nconst\tprimaryName\tbirthYear\tdeathYear\tprimaryProfession\tknownForTitles\n"
+                              "nm0000001\tFred Astaire\t1899\t1987\tactor\ttt0050419\n"
+                              "nm0898288\tDenis Villeneuve\t1967\t\\N\tdirector\ttt1160419\n"
+                              "nm0905152\tLilly Wachowski\t1967\t\\N\twriter\ttt0133093\n"
+                              "nm0905154\tLana Wachowski\t1965\t\\N\twriter\ttt0133093\n";
+
+    (void)laid(desk, folder);
+    tal::wait(desk.loop, twa::imdb_built(files, folder, "2026-12-09", nullptr, nullptr));
+    tal::wait(desk.loop, desk.memory->write(folder / std::string{twa::imdb_crew_file}, tal::archive::gzipped(tal::bytes(crew))));
+    tal::wait(desk.loop, desk.memory->write(folder / std::string{twa::imdb_names_file}, tal::archive::gzipped(tal::bytes(names))));
+
+    tal::Progress progress;
+
+    tal::wait(desk.loop, twa::imdb_crew_built(files, folder, "2026-12-12", true, &progress, nullptr));
+
+    const std::shared_ptr<twa::ImdbCrew> made = tal::wait(desk.loop, twa::ImdbCrew::opened(files, folder / std::string{twa::imdb_crew_name}));
+
+    SAME(made->date(), std::string{"2026-12-12"});
+    OUGHT(made->named());
+    SAME(made->creators(133093), (std::vector<twa::Creator>{{905152, true, true}, {905154, true, true}}));
+    SAME(made->creators(234215), (std::vector<twa::Creator>{{905152, true, false}, {905154, true, true}}));
+    OUGHT(made->creators(1160419).empty());
+    OUGHT(made->creators(903747).empty());
+    SAME(made->works(905154), (std::vector<std::uint32_t>{133093, 234215}));
+    OUGHT(made->works(898288).empty());
+    SAME(made->name(905154), std::string{"Lana Wachowski"});
+    SAME(made->name(905152), std::string{"Lilly Wachowski"});
+    SAME(made->name(1), std::string{});
+    SAME(twa::person_id(905154), std::string{"nm0905154"});
+    SAME(twa::person_number("nm0905154"), std::optional<std::uint32_t>{905154});
+    OUGHT(!twa::person_number("tt0133093").has_value());
+
+    tal::wait(desk.loop, twa::imdb_crew_built(files, folder, "2026-12-12", false, nullptr, nullptr));
+
+    const std::shared_ptr<twa::ImdbCrew> nameless = tal::wait(desk.loop, twa::ImdbCrew::opened(files, folder / std::string{twa::imdb_crew_name}));
+
+    OUGHT(!nameless->named());
+    SAME(nameless->name(905154), std::string{});
+    SAME(nameless->works(905152), (std::vector<std::uint32_t>{133093, 234215}));
+}

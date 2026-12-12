@@ -249,6 +249,12 @@ private:
 
     void collection_shown(const Suggestion& one);
 
+    void adding_shown(const Suggestion& one);
+
+    void crew_wanted_shown();
+
+    void discography_shown(const Suggestion& one);
+
     void sounded(const Suggestion& one);
 
     void heard(const Suggestion& one);
