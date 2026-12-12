@@ -1499,3 +1499,155 @@ TRIAL("Reviewing: FLAC heard, a fake one suggested to replace with its spectrum"
     SAME(window->suggestions()->all().size(), std::size_t{1});
 }
 
+
+// W12f. A collection of three parts, two owned: the third, out and rated within 1,0 of the mean of
+// the two, is missing ("collection:264"), ranked by that mean times the share owned; a weaker
+// third is no gap, nor one not out yet; one part owned is not enough. Of a library without ratings
+// the parts are weighed against their own mean. TMDB's word for a collection goes from its name.
+TRIAL("Suggestions: the parts of a collection the library lacks") {
+    const std::chrono::sys_days today = day("2026-12-11");
+    const twa::RatingPrior prior{7.0, 500.0};
+    const auto part = [](const std::string& id, const std::string& title, std::optional<std::chrono::sys_days> out, double rating, std::uint32_t votes) {
+        return twa::CollectionPart{id, title, out, rating, votes};
+    };
+    twa::FilmCollection future{"264", "Powrót do przyszłości - Kolekcja",
+                               {part("105", "Powrót do przyszłości", day("1985-07-03"), 8.3, 20'000), part("165", "Powrót do przyszłości II", day("1989-11-22"), 7.8, 13'000),
+                                part("196", "Powrót do przyszłości III", day("1990-05-25"), 7.5, 11'000), part("999", "Powrót do przyszłości IV", day("2027-07-01"), 0.0, 0)}};
+    const std::vector<twa::OwnedPart> owned{{"105", "Powrót do przyszłości (1985)", 3}, {"165", "Powrót do przyszłości II (1989)", 5}};
+    const std::optional<twa::Suggestion> made = twa::collection_suggested(future, owned, prior, today);
+
+    OUGHT(made.has_value());
+
+    if (!made || !made->collection) return;
+
+    const twa::CollectionGaps& gaps = *made->collection;
+
+    SAME(made->key, std::string{"collection:264"});
+    SAME(made->group, twa::Suggested::complete);
+    SAME(made->name, std::string{"Powrót do przyszłości"});
+    SAME(made->place, std::string{"Powrót do przyszłości (1985)"});
+    SAME(made->item, std::optional<std::size_t>{3});
+    SAME(gaps.parts.size(), std::size_t{3});
+    SAME(gaps.owned(), std::size_t{2});
+    OUGHT(!gaps.parts[0].missing && !gaps.parts[1].missing && gaps.parts[2].missing);
+    SAME(gaps.parts[1].place, std::string{"Powrót do przyszłości II (1989)"});
+
+    const double first = (20'000.0 * 8.3 + 500.0 * 7.0) / 20'500.0;
+    const double second = (13'000.0 * 7.8 + 500.0 * 7.0) / 13'500.0;
+
+    OUGHT(std::abs(gaps.owned_mean - (first + second) / 2.0) < 1e-9);
+    OUGHT(std::abs(made->priority - gaps.owned_mean * 2.0 / 3.0) < 1e-9);
+
+    const std::optional<twa::Suggestion> unrated = twa::collection_suggested(future, owned, twa::RatingPrior{0.0, 500.0}, today);
+
+    OUGHT(unrated && unrated->collection && std::abs(unrated->collection->prior.mean - (8.3 + 7.8 + 7.5) / 3.0) < 1e-9);
+
+    future.parts[2].rating = 6.0;
+    OUGHT(!twa::collection_suggested(future, owned, prior, today).has_value());
+    OUGHT(!twa::collection_suggested(future, {owned.front()}, prior, today).has_value());
+
+    future.parts[2].released.reset();
+    OUGHT(!twa::collection_suggested(future, owned, prior, today).has_value());
+
+    SAME(twa::collection_title("Back to the Future Collection"), std::string{"Back to the Future"});
+    SAME(twa::collection_title("Ojciec chrzestny – kolekcja"), std::string{"Ojciec chrzestny"});
+    SAME(twa::collection_title("Kolekcja"), std::string{"Kolekcja"});
+}
+
+namespace {
+
+// A library of films at /Filmy: Back to the Future and its second part, numbered 105 and 165 at
+// TMDB by their descriptions, and Heat (949) of no collection; TMDB puts the two in its collection
+// 264 of three parts.
+void collected(Desk& desk) {
+    desk.folder("/Filmy");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+
+    for (const auto& [name, id] : std::vector<std::pair<std::string, std::string>>{{"Powrót do przyszłości (1985)", "105"}, {"Powrót do przyszłości II (1989)", "165"}, {"Heat (1995)", "949"}}) {
+        desk.folder("/Filmy/" + name);
+        desk.file("/Filmy/" + name + "/" + name + ".mkv", "film " + name);
+        desk.file("/Filmy/" + name + "/movie.nfo", R"(<?xml version="1.0"?><movie><title>)" + name.substr(0, name.size() - 7) + R"(</title><uniqueid type="tmdb">)" + id + "</uniqueid></movie>");
+    }
+
+    desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+    desk.web->script = {{"/movie/105?", 200, R"({"id": 105, "belongs_to_collection": {"id": 264, "name": "Powrót do przyszłości - Kolekcja"}})"},
+                        {"/movie/165?", 200, R"({"id": 165, "belongs_to_collection": {"id": 264, "name": "Powrót do przyszłości - Kolekcja"}})"},
+                        {"/movie/949?", 200, R"({"id": 949, "belongs_to_collection": null})"},
+                        {"/collection/264?", 200,
+                         R"({"id": 264, "name": "Powrót do przyszłości - Kolekcja", "parts": [
+                             {"id": 105, "title": "Powrót do przyszłości", "release_date": "1985-07-03", "vote_average": 8.3, "vote_count": 20000},
+                             {"id": 165, "title": "Powrót do przyszłości II", "release_date": "1989-11-22", "vote_average": 7.8, "vote_count": 13000},
+                             {"id": 196, "title": "Powrót do przyszłości III", "release_date": "1990-05-25", "vote_average": 7.5, "vote_count": 11000}]})"}};
+}
+
+// How many questions to the web `desk` holds whose address holds `piece`.
+std::size_t asked(Desk& desk, std::string_view piece) {
+    return static_cast<std::size_t>(std::count_if(desk.web->asked.begin(), desk.web->asked.end(), [piece](const tal::net::Request& one) { return one.url.text().find(piece) != std::string::npos; }));
+}
+
+}
+
+// The review of a library of films asks TMDB for the collection of each film and for each
+// collection of two of them for its parts: the third part of Back to the Future is missing, a
+// line of its own with the parts owned out of three, the pane showing each part. Ctrl+C copies its
+// title and year. A review again asks nothing anew.
+TRIAL("Reviewing: the parts a collection misses suggested and copied") {
+    Desk desk;
+    Scene scene{{.screen = {160, 46}}};
+
+    collected(desk);
+
+    Shown shown{desk, scene, Path{"/Filmy"}};
+    twa::IntakeForm* window = shown.reviewed();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    const std::vector<twa::Suggestion>& all = window->suggestions()->all();
+    const auto found = std::find_if(all.begin(), all.end(), [](const twa::Suggestion& one) { return one.key == "collection:264"; });
+
+    OUGHT(found != all.end());
+    SAME(asked(desk, "/collection/264"), std::size_t{1});
+    SAME(asked(desk, "/movie/949?"), std::size_t{1});
+    OUGHT(scene.where("Powrót do przyszłości · " + twa::said::review::parts_missing("1")).has_value());
+
+    if (found == all.end()) return;
+
+    shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "complete"));
+
+    SAME(window->suggestion()->key, std::string{"collection:264"});
+    SAME(window->heading(), std::string{"Powrót do przyszłości"});
+    OUGHT(std::any_of(window->detail().begin(), window->detail().end(), [](const std::string& line) { return line.starts_with("◌ 1990  Powrót do przyszłości III"); }));
+    OUGHT(std::any_of(window->detail().begin(), window->detail().end(), [](const std::string& line) { return line.starts_with("✔ 1985  Powrót do przyszłości "); }));
+
+    scene.press(*Key::from_string("Ctrl+C"));
+    shown.settled();
+
+    SAME(desk.clipboard->held.value_or(""), std::string{"Powrót do przyszłości III (1990)\n"});
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+    window = shown.reviewed();
+
+    OUGHT(window != nullptr);
+    SAME(asked(desk, "/collection/264"), std::size_t{1});
+
+    if (window == nullptr) return;
+
+}
+
+// Without a key TMDB is asked nothing, and the head of the review says so.
+TRIAL("Reviewing: collections without a key of TMDB") {
+    Desk desk;
+    Scene scene{{.screen = {160, 46}}};
+
+    collected(desk);
+    desk.secrets->held.clear();
+
+    Shown shown{desk, scene, Path{"/Filmy"}};
+
+    OUGHT(shown.reviewed() != nullptr);
+    SAME(asked(desk, "/movie/"), std::size_t{0});
+    OUGHT(scene.where(twa::said::review::unasked_keyless()).has_value());
+}

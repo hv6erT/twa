@@ -728,6 +728,143 @@ tal::Task<std::vector<AlbumRelease>> Inquiry::editions(std::string group, std::c
     co_return std::vector<AlbumRelease>{};
 }
 
+// The numbers of the film known by `known` and of its collection (`Source::collected`), from the
+// first source that knows collections and the film, kept with the answers and asked again once
+// older than `fresh`; none when none does; the last trouble when every source failed.
+tal::Task<Collected> Inquiry::collected(std::vector<Identity> known, std::chrono::days fresh) {
+    co_await opened();
+
+    const std::chrono::sys_days now = std::chrono::floor<std::chrono::days>(clock_->calendar());
+    std::optional<tal::Trouble> failed;
+
+    for (const Identity& number : known)
+        for (std::size_t at = 0; at < sources_.size(); ++at) {
+            const std::string key = "collected:" + number.kind + ":" + number.id;
+            const Reply* kept_before = replies_[at]->of(key);
+            const std::optional<std::chrono::sys_days> asked = kept_before != nullptr ? day_read(kept_before->asked) : std::nullopt;
+            Value got = kept_before != nullptr ? kept_before->value : Value{};
+
+            if (kept_before == nullptr || !asked || now - *asked > fresh) {
+                Collected found;
+
+                try {
+                    tal::Task<Collected> asking = sources_[at]->collected(number);
+
+                    found = co_await std::move(asking);
+                } catch (const tal::Trouble& why) {
+                    if (why.kind() != tal::Kind::unsupported) failed = why;
+
+                    continue;
+                }
+
+                got = Value::object();
+                got.put("film", found.film);
+                got.put("collection", found.collection);
+                replies_[at]->keep(key, Reply{{}, today(), got});
+            }
+
+            ++asked_[at];
+
+            Collected made{text_at(got, "film"), text_at(got, "collection")};
+
+            if (!made.film.empty()) co_return made;
+        }
+
+    if (failed) throw *failed;
+
+    co_return Collected{};
+}
+
+// The collection numbered `id` with its parts (`Source::collection`), from the first source that
+// knows it, kept with the answers and asked again once older than `fresh`; none when none knows
+// it; the last trouble when every source failed.
+tal::Task<std::optional<FilmCollection>> Inquiry::collection(std::string id, std::chrono::days fresh) {
+    co_await opened();
+
+    const std::string key = "collection:" + id;
+    const std::chrono::sys_days now = std::chrono::floor<std::chrono::days>(clock_->calendar());
+    std::optional<tal::Trouble> failed;
+
+    for (std::size_t at = 0; at < sources_.size(); ++at) {
+        const Reply* kept_before = replies_[at]->of(key);
+        const std::optional<std::chrono::sys_days> asked = kept_before != nullptr ? day_read(kept_before->asked) : std::nullopt;
+        Value got = kept_before != nullptr ? kept_before->value : Value{};
+
+        if (kept_before == nullptr || !asked || now - *asked > fresh) {
+            std::optional<FilmCollection> found;
+
+            try {
+                tal::Task<std::optional<FilmCollection>> asking = sources_[at]->collection(id);
+
+                found = co_await std::move(asking);
+            } catch (const tal::Trouble& why) {
+                if (why.kind() != tal::Kind::unsupported) failed = why;
+
+                continue;
+            }
+
+            got = Value{};
+
+            if (found) {
+                got = Value::object();
+                got.put("name", found->name);
+
+                Value parts = Value::array();
+
+                for (const CollectionPart& part : found->parts) {
+                    Value each = Value::object();
+
+                    each.put("id", part.id);
+                    each.put("title", part.title);
+
+                    if (part.released) each.put("released", day_written(*part.released));
+
+                    each.put("rating", part.rating);
+                    each.put("votes", static_cast<std::int64_t>(part.votes));
+                    parts.push(std::move(each));
+                }
+
+                got.put("parts", std::move(parts));
+            }
+
+            replies_[at]->keep(key, Reply{{}, today(), got});
+        }
+
+        ++asked_[at];
+
+        if (got.kind() != Kind::object) continue;
+
+        FilmCollection made;
+
+        made.id = id;
+        made.name = text_at(got, "name");
+
+        if (const Value* parts = got.find("parts"); parts != nullptr && parts->kind() == Kind::array)
+            for (std::size_t one = 0; one < parts->size(); ++one) {
+                const Value& each = parts->at(one);
+                CollectionPart part;
+
+                part.id = text_at(each, "id");
+                part.title = text_at(each, "title");
+                part.released = day_read(text_at(each, "released"));
+
+                if (const Value* rating = each.find("rating"); rating != nullptr && (rating->kind() == Kind::number || rating->kind() == Kind::integer))
+                    part.rating = rating->kind() == Kind::number ? rating->number() : static_cast<double>(rating->integer());
+
+                if (const Value* votes = each.find("votes"); votes != nullptr && votes->kind() == Kind::integer && votes->integer() > 0)
+                    part.votes = static_cast<std::uint32_t>(std::min<std::int64_t>(votes->integer(), 0xFFFFFFFF));
+
+                if (!part.id.empty()) made.parts.push_back(std::move(part));
+            }
+
+        co_return made;
+    }
+
+    if (failed) throw *failed;
+
+    co_return std::nullopt;
+}
+
 // The posters of the film or the series (`form`) known by `known` (`pictures`).
 tal::Task<std::vector<Poster>> Inquiry::posters(Form form, std::vector<Identity> known) { co_return co_await pictures(form, std::move(known), Asking::posters); }
 

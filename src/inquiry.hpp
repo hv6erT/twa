@@ -124,6 +124,10 @@ public:
 
     [[nodiscard]] tal::Task<std::vector<Poster>> covers(std::vector<Identity> known);
 
+    [[nodiscard]] tal::Task<Collected> collected(std::vector<Identity> known, std::chrono::days fresh);
+
+    [[nodiscard]] tal::Task<std::optional<FilmCollection>> collection(std::string id, std::chrono::days fresh);
+
     [[nodiscard]] tal::Task<void> kept();
 
 private:

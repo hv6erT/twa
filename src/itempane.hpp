@@ -247,6 +247,8 @@ private:
 
     void gapped(const Suggestion& one);
 
+    void collection_shown(const Suggestion& one);
+
     void sounded(const Suggestion& one);
 
     void heard(const Suggestion& one);

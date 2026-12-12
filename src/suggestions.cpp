@@ -228,6 +228,95 @@ double weighted_rating(const std::optional<Rated>& one, const RatingPrior& prior
     return votes / (votes + prior.votes) * one->rating + prior.votes / (votes + prior.votes) * prior.mean;
 }
 
+// How many of the parts of the collection are owned.
+std::size_t CollectionGaps::owned() const { return static_cast<std::size_t>(std::count_if(parts.begin(), parts.end(), [](const PartOwned& one) { return !one.place.empty(); })); }
+
+// The name of a collection without the word that says it is one, as TMDB adds it ("Powrót do
+// przyszłości - Kolekcja", "Back to the Future Collection").
+std::string collection_title(std::string_view name) {
+    const std::string lowered = tal::text::lowered(name);
+
+    for (const std::string_view word : {" - kolekcja", " – kolekcja", " — kolekcja", " (kolekcja)", " kolekcja", " collection", " (collection)"})
+        if (lowered.size() > word.size() && lowered.size() == name.size() && lowered.ends_with(word)) return std::string{name.substr(0, name.size() - word.size())};
+
+    return std::string{name};
+}
+
+// The suggestion of the parts of `collection` the library lacks, of the parts it owns (`owned`, by
+// their numbers at the source) on `today`: when it owns two of its parts or more, each part out
+// before `today` and not owned whose rating weighed against the library's (`prior`; of a library
+// without ratings, against the mean of the parts' own) is at most 1,0 below the mean of the parts
+// owned is missing ("collection:<id>"); ranked by that mean times how much of the collection is
+// owned. None when it owns fewer or misses none such; parts not out
+// yet are not counted.
+std::optional<Suggestion> collection_suggested(const FilmCollection& collection, const std::vector<OwnedPart>& owned, const RatingPrior& prior, std::chrono::sys_days today) {
+    constexpr double weaker_by = 1.0;
+    CollectionGaps gaps;
+    const OwnedPart* first = nullptr;
+    double sum = 0.0;
+
+    gaps.id = collection.id;
+    gaps.prior = prior;
+
+    if (gaps.prior.mean <= 0.0) {
+        double sum_rated = 0.0;
+        std::size_t rated = 0;
+
+        for (const CollectionPart& part : collection.parts)
+            if (part.votes > 0) {
+                sum_rated += part.rating;
+                ++rated;
+            }
+
+        if (rated > 0) gaps.prior.mean = sum_rated / static_cast<double>(rated);
+    }
+
+    for (const CollectionPart& part : collection.parts) {
+        if (!part.released || *part.released > today) continue;
+
+        PartOwned made{part};
+
+        made.weighted = weighted_rating(part.votes > 0 ? std::optional<Rated>{Rated{part.rating, part.votes}} : std::nullopt, gaps.prior);
+
+        if (const auto found = std::find_if(owned.begin(), owned.end(), [&part](const OwnedPart& one) { return one.film == part.id; }); found != owned.end()) {
+            made.place = found->place;
+            sum += made.weighted;
+
+            if (first == nullptr) first = &*found;
+        }
+
+        gaps.parts.push_back(std::move(made));
+    }
+
+    const std::size_t count = gaps.owned();
+
+    if (count < 2 || first == nullptr) return std::nullopt;
+
+    gaps.owned_mean = sum / static_cast<double>(count);
+
+    bool missing = false;
+
+    for (PartOwned& one : gaps.parts)
+        if (one.place.empty() && one.weighted >= gaps.owned_mean - weaker_by) {
+            one.missing = true;
+            missing = true;
+        }
+
+    if (!missing) return std::nullopt;
+
+    Suggestion made;
+
+    made.group = Suggested::complete;
+    made.key = "collection:" + collection.id;
+    made.place = first->place;
+    made.item = first->item;
+    made.name = collection.name.empty() ? first->place : collection_title(collection.name);
+    made.priority = gaps.owned_mean * static_cast<double>(count) / static_cast<double>(gaps.parts.size());
+    made.collection = std::move(gaps);
+
+    return made;
+}
+
 // The suggestions of the series `name` at `place` lacking what `series` says: one for each season
 // whose missing episodes are suggested ("missing:<id>:S03"), one for each season suggested whole
 // ("season:<id>:3"); each ranked by the series' weighted rating times how much of it is owned.
@@ -1448,6 +1537,7 @@ tal::Task<void> Suggestions::counted() {
 
     for (const Series& one : series) co_await gapped(one, prior);
 
+    co_await collections_found(std::move(titles), prior);
     co_await measured_kept();
 
     if (const std::shared_ptr<Recognition>& recognition = intake_->recognition(); recognition != nullptr && recognition->inquiry() != nullptr) {
@@ -1848,13 +1938,19 @@ void Suggestions::sifted() {
     const auto missing = [](const Suggestion& one) {
         if (one.album) return one.album->total - one.album->owned;
 
+        if (one.collection) return one.collection->parts.size() - one.collection->owned();
+
         if (!one.series) return std::size_t{0};
 
         const auto found = std::find_if(one.series->seasons.begin(), one.series->seasons.end(), [&one](const SeasonGaps& season) { return season.season == one.season; });
 
         return found == one.series->seasons.end() ? std::size_t{0} : found->missing.size();
     };
-    const auto covered = [](const Suggestion& one) { return one.series ? one.series->covered() : 0.0; };
+    const auto covered = [](const Suggestion& one) {
+        if (one.collection) return static_cast<double>(one.collection->owned()) / static_cast<double>(one.collection->parts.size());
+
+        return one.series ? one.series->covered() : 0.0;
+    };
 
     std::stable_sort(shown_.begin(), shown_.end(), [&](const Suggestion& a, const Suggestion& b) {
         if (a.group != b.group) return a.group < b.group;
@@ -1869,6 +1965,84 @@ void Suggestions::sifted() {
 
         return a.season < b.season;
     });
+}
+
+// The parts the library lacks of the collections its films (`titles`) belong to, ratings weighed
+// against `prior` (`collection_suggested`): each film known by a number asked for its collection,
+// each collection of two films or more for its parts, through the recognition's inquiry with its
+// answers kept for 30 days; counted as it goes (`collected`). Without a key the asking stops, and
+// what was not asked is said (`unasked`).
+tal::Task<void> Suggestions::collections_found(std::vector<Appraised> titles, RatingPrior prior) {
+    constexpr std::chrono::days fresh{30};
+    const std::shared_ptr<Recognition>& recognition = intake_->recognition();
+
+    if (recognition == nullptr || recognition->inquiry() == nullptr) co_return;
+
+    const std::shared_ptr<Inquiry> inquiry = recognition->inquiry();
+    std::vector<const Appraised*> films;
+
+    for (const Appraised& one : titles)
+        if (one.form == Form::film && !one.keys.empty()) films.push_back(&one);
+
+    collecting_ = true;
+    collected_ = 0;
+    to_collect_ = films.size();
+    unasked_ = Unasked::none;
+    told();
+
+    std::map<std::string, std::vector<OwnedPart>> owned;
+    std::size_t answered = 0;
+    std::size_t failed = 0;
+
+    for (const Appraised* one : films) {
+        std::vector<Identity> known;
+
+        for (const std::string& key : one->keys)
+            if (const std::size_t colon = key.find(':'); colon != std::string::npos) known.push_back(Identity{key.substr(0, colon), key.substr(colon + 1)});
+
+        try {
+            const Collected found = co_await inquiry->collected(std::move(known), fresh);
+
+            ++answered;
+
+            if (!found.collection.empty()) owned[found.collection].push_back(OwnedPart{found.film, one->place, one->item});
+        } catch (const tal::Trouble& why) {
+            ++failed;
+
+            if (why.kind() == tal::Kind::refused) {
+                unasked_ = Unasked::keyless;
+
+                break;
+            }
+        }
+
+        ++collected_;
+        told();
+    }
+
+    if (unasked_ == Unasked::none && answered == 0 && failed > 0) unasked_ = Unasked::unanswered;
+
+    const std::chrono::sys_days today = std::chrono::floor<std::chrono::days>(clock_->calendar());
+
+    for (const auto& [id, parts] : owned) {
+        if (parts.size() < 2 || unasked_ == Unasked::keyless) continue;
+
+        std::optional<FilmCollection> collection;
+
+        try {
+            collection = co_await inquiry->collection(id, fresh);
+        } catch (const tal::Trouble&) {
+            continue;
+        }
+
+        if (!collection) continue;
+
+        if (std::optional<Suggestion> made = collection_suggested(*collection, parts, prior, today)) found_.push_back(std::move(*made));
+    }
+
+    collecting_ = false;
+    sifted();
+    told();
 }
 
 // Tells that the suggestions or the counting changed.

@@ -461,6 +461,20 @@ tal::Task<std::vector<Poster>> Source::covers(Identity) {
     co_return std::vector<Poster>{};
 }
 
+// The numbers of the film the source knows by `known` and of the collection of films it belongs
+// to: unsupported by a source without collections.
+tal::Task<Collected> Source::collected(Identity) {
+    throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no collections"};
+    co_return Collected{};
+}
+
+// The collection of films numbered `id` with its parts: unsupported by a source without
+// collections.
+tal::Task<std::optional<FilmCollection>> Source::collection(std::string) {
+    throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no collections"};
+    co_return std::nullopt;
+}
+
 // The recordings the source hears in `print`: unsupported by a source that does not listen.
 tal::Task<std::vector<Heard>> Source::heard(Fingerprint) {
     throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": does not listen"};
@@ -710,6 +724,75 @@ tal::Task<std::vector<Poster>> TmdbSource::posters(Form form, Identity known) { 
 // The backgrounds TMDB has of the film or the series known by `known` (`imaged`): small, 300 wide,
 // and large for keeping, 1280 wide.
 tal::Task<std::vector<Poster>> TmdbSource::backdrops(Form form, Identity known) { co_return co_await imaged(form, known, "backdrops", "w300", "w1280"); }
+
+// The number at TMDB of the film known by `known` and of the collection it belongs to (none when
+// it belongs to none, both none when TMDB does not know it). Refused without a key.
+tal::Task<Collected> TmdbSource::collected(Identity known) {
+    std::optional<std::string> key = co_await secrets_->read(std::string{tmdb_secret});
+
+    if (!key || key->empty()) throw tal::Trouble{tal::Kind::refused, "tmdb: no key"};
+
+    const Wiping forgotten{*key};
+    Collected made;
+
+    made.film = co_await numbered(*key, Form::film, known);
+
+    if (made.film.empty()) co_return made;
+
+    const Value got = co_await answered(*web_, pace_, request(*key, "/movie/" + made.film));
+
+    if (const Value* belongs = got.find("belongs_to_collection"); belongs != nullptr && belongs->kind() == Kind::object)
+        if (const std::optional<std::int64_t> number = number_at(*belongs, "id")) made.collection = std::to_string(*number);
+
+    co_return made;
+}
+
+// The collection numbered `id` at TMDB, its name and its parts (their numbers, titles, days of
+// release and votes) in TMDB's order; none when TMDB does not know it. Refused without a key.
+tal::Task<std::optional<FilmCollection>> TmdbSource::collection(std::string id) {
+    std::optional<std::string> key = co_await secrets_->read(std::string{tmdb_secret});
+
+    if (!key || key->empty()) throw tal::Trouble{tal::Kind::refused, "tmdb: no key"};
+
+    const Wiping forgotten{*key};
+    Value got;
+
+    try {
+        got = co_await answered(*web_, pace_, request(*key, "/collection/" + query_encoded(id)));
+    } catch (const tal::Trouble& why) {
+        if (why.kind() != tal::Kind::broken || why.code() != 404) throw;
+
+        co_return std::nullopt;
+    }
+
+    FilmCollection made;
+
+    made.id = id;
+    made.name = text_at(got, "name");
+
+    if (const Value* parts = array_at(got, "parts"))
+        for (std::size_t at = 0; at < parts->size(); ++at) {
+            const Value& each = parts->at(at);
+            const std::optional<std::int64_t> number = number_at(each, "id");
+
+            if (!number) continue;
+
+            CollectionPart part;
+
+            part.id = std::to_string(*number);
+            part.title = text_at(each, "title");
+            part.released = day_read(text_at(each, "release_date"));
+
+            if (const Value* average = each.find("vote_average"); average != nullptr && (average->kind() == Kind::number || average->kind() == Kind::integer))
+                part.rating = average->kind() == Kind::number ? average->number() : static_cast<double>(average->integer());
+
+            if (const std::optional<std::int64_t> votes = number_at(each, "vote_count"); votes && *votes > 0) part.votes = static_cast<std::uint32_t>(std::min<std::int64_t>(*votes, 0xFFFFFFFF));
+
+            made.parts.push_back(std::move(part));
+        }
+
+    co_return made;
+}
 
 // The pictures of `kind` ("posters", "backdrops") TMDB has of the film or the series known by
 // `known`: those in the language twa speaks first, then those without words, then those in

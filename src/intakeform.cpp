@@ -144,13 +144,20 @@ std::string sound_said(const AlbumSounded& one) {
     return {};
 }
 
-// The line of the suggestion `one` in the list: of a season missing whole "Fargo · brak sezonu 3",
+// The line of the suggestion `one` in the list: of a collection how many of its parts are missing
+// ("Powrót do przyszłości · brak 1"), of a season missing whole "Fargo · brak sezonu 3",
 // of episodes missing "The Wire · S03: brak 2 z 12"; to remove, why ("drugi egzemplarz", "nagranie
 // z kina", its rating when its value is below the library's mean, else its poor quality; an album
 // how many of its tracks other albums hold); to replace, its release in short, of an episode that it
 // stands out, of an album its sound ("MP3 128"), how many sources it is mixed of, that its FLAC was
 // lossy once ("podróbka") or that its hi-res is not ("fałszywe 24/96").
 std::string suggestion_named(const Suggestion& one) {
+    if (one.collection) {
+        const auto missing = std::count_if(one.collection->parts.begin(), one.collection->parts.end(), [](const PartOwned& part) { return part.missing; });
+
+        return one.name + " · " + said::review::parts_missing(std::to_string(missing));
+    }
+
     if (one.album) return one.name + " · " + album_said(*one.album);
 
     if (one.sounded) {
@@ -199,12 +206,15 @@ std::string suggestion_named(const Suggestion& one) {
     return one.name + " · " + said::review::missing_episodes(season_code(season->season), std::to_string(season->missing.size()), std::to_string(season->expected));
 }
 
-// The figure beside the suggestion `one`: to remove, its size (of an album only partly doubled, of
+// The figure beside the suggestion `one`: of the parts of a collection, how many are owned of how
+// many are out ("2/3"); to remove, its size (of an album only partly doubled, of
 // its doubles); to replace, its quality ("Q 41", of an album "q 61" or "mix", "FLAC?" of one lossy
 // once, what a false hi-res would free); of a season
 // missing whole, how many seasons of the series have anything owned out of how many; of episodes
 // missing, how much of the season is owned.
 std::string suggestion_figure(const Suggestion& one) {
+    if (one.collection) return std::to_string(one.collection->owned()) + "/" + std::to_string(one.collection->parts.size());
+
     if (one.album) return one.album->total > 0 ? std::to_string((one.album->owned * 100 + one.album->total / 2) / one.album->total) + "%" : std::string{};
 
     if (one.sounded) {
@@ -280,7 +290,8 @@ std::string letter_said(std::size_t place) {
 // The missing of the suggestions `suggestions` as text, a line each: an episode by its series, code
 // and title ("The Wire S03E05 – Title"), a season missing whole as such ("Fargo S03 – cały sezon"),
 // a track by its album, number and title ("Kult · Spokojnie – 04 Title", of a cut one that it is),
-// a number its tags skip by its album ("Kult · Spokojnie – 2-03").
+// a number its tags skip by its album ("Kult · Spokojnie – 2-03"), a part of a collection by its
+// title and year ("Powrót do przyszłości III (1990)").
 std::string missing_listed(const std::vector<Suggestion>& suggestions) {
     std::string made;
 
@@ -301,6 +312,13 @@ std::string missing_listed(const std::vector<Suggestion>& suggestions) {
 
                 made += one.name + " – " + track_code(released.disc, released.number, release->discs > 1) + " " + released.title + (track.cut ? " (" + said::review::track_cut() + ")" : std::string{}) + "\n";
             }
+
+            continue;
+        }
+
+        if (one.collection) {
+            for (const PartOwned& part : one.collection->parts)
+                if (part.missing) made += part.part.title + (part.part.released ? " (" + std::to_string(static_cast<int>(std::chrono::year_month_day{*part.part.released}.year())) + ")" : std::string{}) + "\n";
 
             continue;
         }
@@ -970,10 +988,14 @@ void IntakeForm::shown() {
 
     const std::size_t all = intake.items().size();
 
-    if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->counting())
+    if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->collecting())
+        busy_->text = "⠸ " + said::review::collecting(std::to_string(std::min(suggestions_->collected() + 1, suggestions_->to_collect())), std::to_string(suggestions_->to_collect()));
+    else if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->counting())
         busy_->text = "⠸ " + said::review::suggesting(std::to_string(std::min(suggestions_->done() + 1, suggestions_->total())), std::to_string(suggestions_->total()));
     else if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->listening())
         busy_->text = "⠸ " + said::review::listening(std::to_string(std::min(suggestions_->heard() + 1, suggestions_->to_hear())), std::to_string(suggestions_->to_hear()));
+    else if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->unasked() == Unasked::keyless) busy_->text = said::review::unasked_keyless();
+    else if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->unasked() == Unasked::unanswered) busy_->text = said::review::unasked_unanswered();
     else if (!intake.recognizing()) busy_->text = std::string{};
     else if (waiting == 0 || all == 0) busy_->text = "⠸ " + said::incoming::recognizing();
     else busy_->text = said::intake::recognizing_of(std::to_string(all - waiting + 1), std::to_string(all));

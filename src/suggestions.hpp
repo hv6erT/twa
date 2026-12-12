@@ -169,6 +169,34 @@ struct MusicAlbum {
     friend bool operator==(const MusicAlbum&, const MusicAlbum&) = default;
 };
 
+struct PartOwned {
+    CollectionPart part{};
+    std::string place{};
+    double weighted = 0.0;
+    bool missing = false;
+
+    friend bool operator==(const PartOwned&, const PartOwned&) = default;
+};
+
+struct CollectionGaps {
+    std::string id{};
+    std::vector<PartOwned> parts{};
+    double owned_mean = 0.0;
+    RatingPrior prior{};
+
+    [[nodiscard]] std::size_t owned() const;
+
+    friend bool operator==(const CollectionGaps&, const CollectionGaps&) = default;
+};
+
+struct OwnedPart {
+    std::string film{};
+    std::string place{};
+    std::size_t item = 0;
+};
+
+enum class Unasked { none, keyless, unanswered };
+
 struct Suggestion {
     Suggested group = Suggested::complete;
     std::string key{};
@@ -182,6 +210,7 @@ struct Suggestion {
     std::optional<Assessed> assessed{};
     std::optional<AlbumGaps> album{};
     std::optional<AlbumSounded> sounded{};
+    std::optional<CollectionGaps> collection{};
 
     friend bool operator==(const Suggestion&, const Suggestion&) = default;
 };
@@ -258,6 +287,10 @@ struct SuggestionsChanged : tal::Event {};
 
 [[nodiscard]] double weighted_rating(const std::optional<Rated>& one, const RatingPrior& prior);
 
+[[nodiscard]] std::string collection_title(std::string_view name);
+
+[[nodiscard]] std::optional<Suggestion> collection_suggested(const FilmCollection& collection, const std::vector<OwnedPart>& owned, const RatingPrior& prior, std::chrono::sys_days today);
+
 [[nodiscard]] std::vector<Suggestion> gaps_suggested(const std::string& place, const std::string& name, const SeriesGaps& series);
 
 [[nodiscard]] Aired episodes_owned(const std::vector<tal::fs::Entry>& files, int now);
@@ -296,6 +329,14 @@ public:
     [[nodiscard]] std::size_t heard() const { return heard_albums_; }
 
     [[nodiscard]] std::size_t to_hear() const { return to_hear_; }
+
+    [[nodiscard]] bool collecting() const { return collecting_; }
+
+    [[nodiscard]] std::size_t collected() const { return collected_; }
+
+    [[nodiscard]] std::size_t to_collect() const { return to_collect_; }
+
+    [[nodiscard]] Unasked unasked() const { return unasked_; }
 
     void mark(const Suggestion& one, Mark how);
 
@@ -345,6 +386,8 @@ private:
 
     [[nodiscard]] tal::Task<void> marks_kept();
 
+    [[nodiscard]] tal::Task<void> collections_found(std::vector<Appraised> titles, RatingPrior prior);
+
     void sifted();
 
     void told();
@@ -358,6 +401,10 @@ private:
     std::map<std::string, MeasuredRelease> measured_;
     std::map<std::string, AlbumMeasured> albums_;
     std::vector<MusicAlbum> music_;
+    bool collecting_ = false;
+    std::size_t collected_ = 0;
+    std::size_t to_collect_ = 0;
+    Unasked unasked_ = Unasked::none;
     bool listening_ = false;
     std::size_t heard_albums_ = 0;
     std::size_t to_hear_ = 0;

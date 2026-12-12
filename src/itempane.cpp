@@ -1522,6 +1522,12 @@ void ItemPane::suggested(const Suggestion& one) {
         return;
     }
 
+    if (one.collection) {
+        collection_shown(one);
+
+        return;
+    }
+
     if (one.sounded) {
         sounded(one);
         doubles_held_ = false;
@@ -1579,6 +1585,50 @@ void ItemPane::suggested(const Suggestion& one) {
         sections_->line(said::review::weighed(tal::text::number(series.weighted, 1), tal::text::number(series.prior.mean, 1), std::to_string(static_cast<long long>(series.prior.votes))), "hint");
 
     sections_->line(said::review::covered(std::to_string(static_cast<int>(series.covered() * 100.0 + 0.5))), "hint");
+    detail_ = sections_->lines();
+}
+
+// The suggestion `one` of the parts a collection of films misses in the pane: its name with how
+// many are missing and the place of the first part owned; each part out by its year, title,
+// rating and votes at the source and its rating weighed against the library (✔ owned, ◌ missing,
+// · a weaker one not counted as missing, faint); then why, and how the ratings were weighed.
+void ItemPane::collection_shown(const Suggestion& one) {
+    const CollectionGaps& collection = *one.collection;
+    const auto missing = static_cast<std::size_t>(std::count_if(collection.parts.begin(), collection.parts.end(), [](const PartOwned& part) { return part.missing; }));
+    const std::vector<SheetChip> chips{SheetChip{said::review::lacking_chip(std::to_string(missing), std::to_string(collection.parts.size())), false, true}};
+    const auto votes_said = [](std::uint32_t votes) {
+        if (votes >= 1'000'000) return said::sheet::votes_millions(tal::text::number(static_cast<double>(votes) / 1'000'000.0, 1));
+
+        if (votes >= 1'000) return said::sheet::votes_thousands(std::to_string(votes / 1'000));
+
+        return std::to_string(votes);
+    };
+    int title_wide = 0;
+    int votes_wide = 0;
+
+    for (const PartOwned& part : collection.parts) {
+        title_wide = std::max(title_wide, std::min(tal::text::width(part.part.title), 34));
+        votes_wide = std::max(votes_wide, tal::text::width(votes_said(part.part.votes)));
+    }
+
+    heading_ = one.name;
+    head_->shown(heading_, chips, one.place + "/", {});
+    bar_->shown(heading_, chips);
+    sections_->heading(said::review::parts_heading());
+
+    for (const PartOwned& part : collection.parts) {
+        const std::string sign = !part.place.empty() ? "✔" : part.missing ? "◌" : "·";
+        const std::string year = part.part.released ? std::to_string(static_cast<int>(std::chrono::year_month_day{*part.part.released}.year())) : std::string{"————"};
+        const std::string text = sign + " " + year + "  " + padded(part.part.title, title_wide + 2) + tal::text::number(part.part.rating, 1) + "  " + padded(votes_said(part.part.votes), votes_wide + 2) +
+                                 said::review::weighed_short(tal::text::number(part.weighted, 2));
+
+        sections_->line(text, part.place.empty() && !part.missing ? "hint" : std::string{});
+    }
+
+    sections_->heading(said::review::verdict());
+    sections_->line(said::review::parts_verdict(std::to_string(collection.owned()), std::to_string(collection.parts.size()), tal::text::number(collection.owned_mean, 2)));
+    sections_->line(said::review::parts_rule(), "hint");
+    sections_->line(said::review::parts_weighed(tal::text::number(collection.prior.mean, 1), std::to_string(static_cast<long long>(collection.prior.votes))), "hint");
     detail_ = sections_->lines();
 }
 

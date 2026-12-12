@@ -39,6 +39,31 @@ struct Details {
     friend bool operator==(const Details&, const Details&) = default;
 };
 
+struct CollectionPart {
+    std::string id{};
+    std::string title{};
+    std::optional<std::chrono::sys_days> released{};
+    double rating = 0.0;
+    std::uint32_t votes = 0;
+
+    friend bool operator==(const CollectionPart&, const CollectionPart&) = default;
+};
+
+struct FilmCollection {
+    std::string id{};
+    std::string name{};
+    std::vector<CollectionPart> parts{};
+
+    friend bool operator==(const FilmCollection&, const FilmCollection&) = default;
+};
+
+struct Collected {
+    std::string film{};
+    std::string collection{};
+
+    friend bool operator==(const Collected&, const Collected&) = default;
+};
+
 struct Telecast {
     int season = 0;
     int number = 0;
@@ -113,6 +138,10 @@ public:
 
     [[nodiscard]] virtual tal::Task<std::vector<Poster>> covers(Identity known);
 
+    [[nodiscard]] virtual tal::Task<Collected> collected(Identity known);
+
+    [[nodiscard]] virtual tal::Task<std::optional<FilmCollection>> collection(std::string id);
+
     [[nodiscard]] virtual tal::Task<std::vector<Heard>> heard(Fingerprint print);
 
 protected:
@@ -138,6 +167,10 @@ public:
     [[nodiscard]] tal::Task<std::vector<Poster>> posters(Form form, Identity known) override;
 
     [[nodiscard]] tal::Task<std::vector<Poster>> backdrops(Form form, Identity known) override;
+
+    [[nodiscard]] tal::Task<Collected> collected(Identity known) override;
+
+    [[nodiscard]] tal::Task<std::optional<FilmCollection>> collection(std::string id) override;
 
     [[nodiscard]] static tal::net::Request checking(std::string_view key);
 
