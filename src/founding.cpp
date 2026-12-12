@@ -82,10 +82,20 @@ LibraryChoices::LibraryChoices() : rows_(std::make_shared<Rows>()) {
     show(library_, {}, {});
 
     hooks_.add(list_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        if (forgetting_ && what.key == tal::Key{tal::Code::escape}) {
+            what.take();
+            unasked();
+
+            return;
+        }
+
         if (what.key != *tal::Key::from_string("Space")) return;
 
         what.take();
         chosen(*list_->current);
+    }));
+    hooks_.add(list_->on<tal::Changed>([this](tal::Changed& what) {
+        if (what.of(list_->current) && forgetting_ && (*list_->current >= lines_.size() || lines_[*list_->current].pick != Pick::forget)) unasked();
     }));
     hooks_.add(list_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
@@ -144,6 +154,15 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
         lines_.push_back(Line{Pick::report_narrow, said::library::report_narrow(), said::library::report_narrow_hint()});
         lines_.push_back(Line{Pick::report_junk, said::library::report_junk(), said::library::report_junk_hint()});
 
+        if (library_.holding == Holding::films && lessons_) {
+            const std::size_t taught = lessons_->first + lessons_->second;
+
+            lines_.push_back(Line{std::nullopt, said::library::lessons(),
+                                  taught > 0 ? said::library::lessons_hint(taught, std::to_string(taught), std::to_string(lessons_->first), std::to_string(lessons_->second)) : said::library::lessons_none(), false, true});
+            lines_.push_back(Line{Pick::forget, forgetting_ ? said::library::forget_sure(taught, std::to_string(taught)) : said::library::forget(),
+                                  forgetting_ ? said::library::forget_sure_hint() : said::library::forget_hint()});
+        }
+
         if (library_.holding == Holding::music) {
             lines_.push_back(Line{Pick::report_albums, said::library::report_albums(), said::library::report_albums_hint()});
             lines_.push_back(Line{Pick::report_lossless, said::library::report_lossless(), said::library::report_lossless_hint()});
@@ -177,6 +196,14 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
     for (const Line& one : lines_) {
         if (!one.pick) {
             made.push_back({one.sub ? entry_of("  " + one.text, "hint") : entry_of(one.text, "group"), entry_of(one.hint, "hint")});
+
+            continue;
+        }
+
+        if (*one.pick == Pick::forget) {
+            const bool none = !lessons_ || lessons_->first + lessons_->second == 0;
+
+            made.push_back({entry_of("  ↺ " + one.text, none ? "hint" : std::string{}), entry_of(one.hint, "hint")});
 
             continue;
         }
@@ -248,15 +275,51 @@ bool LibraryChoices::picked(Pick one) const {
         case Pick::trash30: return library_.trash_days == 30;
         case Pick::trash90: return library_.trash_days == 90;
         case Pick::trash_never: return library_.trash_days == 0;
+        case Pick::forget: return false;
     }
 
     return false;
 }
 
+// How many lessons the review of the library learned, that it keeps and that it removes: shown
+// under its reports, with the row that forgets them (a library of films only).
+void LibraryChoices::learned(std::size_t kept, std::size_t removed) {
+    lessons_ = {kept, removed};
+    forgetting_ = false;
+    show(library_, holding_why_, server_why_);
+}
+
+// The question whether to forget the lessons taken back, the row as it was.
+void LibraryChoices::unasked() {
+    forgetting_ = false;
+    show(library_, holding_why_, server_why_);
+}
+
 // The choice on `row` taken: a kind, a server or a layout chosen, a box turned over; a heading does
-// nothing. A kind chosen shows its own groups, the cursor staying on it.
+// nothing. A kind chosen shows its own groups, the cursor staying on it. Forgetting the lessons
+// asks first, in its row; taken again, it is told (`LessonsForgotten`); without lessons it does
+// nothing.
 void LibraryChoices::chosen(std::size_t row) {
     if (row >= lines_.size() || !lines_[row].pick) return;
+
+    if (*lines_[row].pick == Pick::forget) {
+        if (!lessons_ || lessons_->first + lessons_->second == 0) return;
+
+        if (!forgetting_) {
+            forgetting_ = true;
+            show(library_, holding_why_, server_why_);
+
+            return;
+        }
+
+        forgetting_ = false;
+
+        LessonsForgotten telling;
+
+        notified(telling);
+
+        return;
+    }
 
     Library made = library_;
 
@@ -293,6 +356,7 @@ void LibraryChoices::chosen(std::size_t row) {
         case Pick::trash30: made.trash_days = 30; break;
         case Pick::trash90: made.trash_days = 90; break;
         case Pick::trash_never: made.trash_days = 0; break;
+        case Pick::forget: break;
     }
 
     show(made, holding_why_, server_why_);

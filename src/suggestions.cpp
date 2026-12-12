@@ -29,7 +29,7 @@ namespace twa {
 
 namespace {
 
-constexpr std::int64_t marks_version = 1;
+constexpr std::int64_t review_memory_version = 2;
 constexpr std::int64_t measured_version = 2;
 
 // The q under which an album is suggested to be replaced, whatever the library holds; and the
@@ -67,6 +67,17 @@ std::optional<std::string> imdb_of(const std::vector<Identity>& known) {
 
 // The time `one` was last changed, in nanoseconds since the epoch.
 std::int64_t nanoseconds_of(const tal::fs::Entry& one) { return static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(one.modified.time_since_epoch()).count()); }
+
+// The print of the entries `files` under the library at `root` (`item_print`): of the files among
+// them, by their places in it.
+std::string entries_printed(const tal::Path& root, const std::vector<tal::fs::Entry>& files) {
+    std::vector<PrintedFile> printed;
+
+    for (const tal::fs::Entry& file : files)
+        if (file.type != tal::fs::Type::folder) printed.push_back(PrintedFile{under(root, file.where), file.size, nanoseconds_of(file)});
+
+    return item_print(std::move(printed));
+}
 
 // The largest video among `files`, or none.
 std::optional<tal::fs::Entry> largest_video(const std::vector<tal::fs::Entry>& files) {
@@ -619,12 +630,12 @@ Quality series_quality(const std::vector<Quality>& episodes) {
 // Polish sound, then Polish subtitles, then the smaller (a copy is no classic: the title stays in the
 // better one). A title whose chance of being kept
 // (`keep_chance`, by how its value, quality and gigabytes an hour stand against the library's,
-// `robust_z`) is below 0.3 is suggested to remove ("remove:<place>", ranked by the gigabytes it
+// `robust_z`, weighed as the decisions `lessons` teach, `keep_learned`) is below 0.3 is suggested to remove ("remove:<place>", ranked by the gigabytes it
 // frees times the chance it goes); another whose picture is known and whose quality lies 15 points
 // and more below the best it can be had in (`ceiling_of`) to replace ("upgrade:<place>", ranked by the points times how its
 // value stands, σ(z)); of a series not to remove, an episode 2.5 spreads and more below the median
 // of its season to replace ("upgrade:<place of the episode>").
-std::vector<Suggestion> appraisals_suggested(const std::vector<Appraised>& titles, const RatingPrior& prior, const std::vector<std::uint32_t>& counted, int now) {
+std::vector<Suggestion> appraisals_suggested(const std::vector<Appraised>& titles, const RatingPrior& prior, const std::vector<std::uint32_t>& counted, const std::vector<KeepLesson>& lessons, int now) {
     std::vector<Weighed> weighed(titles.size());
     std::vector<Quality> library;
     std::vector<std::uint32_t> genres;
@@ -723,6 +734,7 @@ std::vector<Suggestion> appraisals_suggested(const std::vector<Appraised>& title
         if (made.hours > 0.0) sizes.push_back(static_cast<double>(made.bytes) / 1e9 / made.hours);
     }
 
+    const KeepWeights weights = keep_learned(lessons);
     const Spread value_spread = spread_with_floor(values);
     const Spread quality_spread = spread_with_floor(qualities);
     const Spread size_spread = spread_with_floor(sizes);
@@ -753,7 +765,8 @@ std::vector<Suggestion> appraisals_suggested(const std::vector<Appraised>& title
         assessed.value = made.value;
         assessed.lift = made.lift;
         assessed.genres_known = genres_known;
-        assessed.keep = keep_chance(features);
+        assessed.keep = keep_chance(features, weights);
+        assessed.taught = lessons.size();
         assessed.features = features;
         assessed.bytes = made.bytes;
         assessed.classic = features.classic;
@@ -1433,11 +1446,12 @@ std::string item_print(std::vector<PrintedFile> files) {
 // Where the library at `root` keeps the marks of its suggestions.
 tal::Path suggestions_file(const tal::Path& root) { return root / den / suggestions_name; }
 
-// suggestions.json of `marks`, its version first.
-std::string marks_written(const std::vector<Marked>& marks) {
+// suggestions.json of `memory`, its version first: the marks, then the lessons of keeping, each
+// with its features.
+std::string review_memory_written(const ReviewMemory& memory) {
     tal::json::Value list = tal::json::Value::array();
 
-    for (const Marked& one : marks) {
+    for (const Marked& one : memory.marks) {
         tal::json::Value each = tal::json::Value::object();
         const auto word = std::find_if(mark_words.begin(), mark_words.end(), [&one](const auto& pair) { return pair.first == one.mark; });
 
@@ -1452,18 +1466,39 @@ std::string marks_written(const std::vector<Marked>& marks) {
         list.push(std::move(each));
     }
 
+    tal::json::Value lessons = tal::json::Value::array();
+
+    for (const KeepLesson& one : memory.lessons) {
+        tal::json::Value each = tal::json::Value::object();
+        tal::json::Value features = tal::json::Value::object();
+
+        each.put("place", one.place);
+        each.put("name", one.name);
+        each.put("kept", one.kept);
+        features.put("value", one.features.value);
+        features.put("quality", one.features.quality);
+        features.put("size", one.features.size);
+        features.put("copy", one.features.copy);
+        features.put("bootleg", one.features.bootleg);
+        features.put("classic", one.features.classic);
+        each.put("features", std::move(features));
+        lessons.push(std::move(each));
+    }
+
     tal::json::Value made = tal::json::Value::object();
 
-    made.put("version", marks_version);
+    made.put("version", review_memory_version);
     made.put("marks", std::move(list));
+    made.put("lessons", std::move(lessons));
 
     return tal::json::written(made, true) + "\n";
 }
 
-// The marks suggestions.json `text` holds; none of a text that is not one of this version, and a
-// mark without a place or of an unknown word passes.
-std::vector<Marked> marks_read(std::string_view text) {
-    std::vector<Marked> made;
+// The marks and the lessons suggestions.json `text` holds (version 1 has marks alone); none of a
+// text that is not one of these versions. A mark without a place or of an unknown word passes, and
+// a lesson without a place or its features.
+ReviewMemory review_memory_read(std::string_view text) {
+    ReviewMemory made;
     tal::json::Value document;
 
     try {
@@ -1475,7 +1510,9 @@ std::vector<Marked> marks_read(std::string_view text) {
     const tal::json::Value* version = document.kind() == tal::json::Kind::object ? document.find("version") : nullptr;
     const tal::json::Value* marks = version != nullptr ? document.find("marks") : nullptr;
 
-    if (version == nullptr || version->kind() != tal::json::Kind::integer || version->integer() != marks_version || marks == nullptr || marks->kind() != tal::json::Kind::array) return made;
+    if (version == nullptr || version->kind() != tal::json::Kind::integer || version->integer() < 1 || version->integer() > review_memory_version || marks == nullptr ||
+        marks->kind() != tal::json::Kind::array)
+        return made;
 
     const auto text_of = [](const tal::json::Value& one, std::string_view name) {
         const tal::json::Value* field = one.find(name);
@@ -1500,10 +1537,93 @@ std::vector<Marked> marks_read(std::string_view text) {
         if (each.place.empty() || found == mark_words.end()) continue;
 
         each.mark = found->first;
-        made.push_back(std::move(each));
+        made.marks.push_back(std::move(each));
+    }
+
+    const tal::json::Value* lessons = document.find("lessons");
+
+    if (lessons == nullptr || lessons->kind() != tal::json::Kind::array) return made;
+
+    const auto number_of = [](const tal::json::Value& one, std::string_view name) -> std::optional<double> {
+        const tal::json::Value* field = one.find(name);
+
+        if (field == nullptr || (field->kind() != tal::json::Kind::number && field->kind() != tal::json::Kind::integer)) return std::nullopt;
+
+        return field->number();
+    };
+    const auto flag_of = [](const tal::json::Value& one, std::string_view name) -> std::optional<bool> {
+        const tal::json::Value* field = one.find(name);
+
+        if (field == nullptr || field->kind() != tal::json::Kind::boolean) return std::nullopt;
+
+        return field->boolean();
+    };
+
+    for (std::size_t at = 0; at < lessons->size(); ++at) {
+        const tal::json::Value& one = lessons->at(at);
+        const tal::json::Value* features = one.kind() == tal::json::Kind::object ? one.find("features") : nullptr;
+
+        if (features == nullptr || features->kind() != tal::json::Kind::object) continue;
+
+        const std::optional<bool> kept = flag_of(one, "kept");
+        const std::optional<double> value = number_of(*features, "value");
+        const std::optional<double> quality = number_of(*features, "quality");
+        const std::optional<double> size = number_of(*features, "size");
+        const std::optional<bool> copy = flag_of(*features, "copy");
+        const std::optional<bool> bootleg = flag_of(*features, "bootleg");
+        const std::optional<bool> classic = flag_of(*features, "classic");
+        KeepLesson each;
+
+        each.place = text_of(one, "place");
+        each.name = text_of(one, "name");
+
+        if (each.place.empty() || !kept || !value || !quality || !size || !copy || !bootleg || !classic) continue;
+
+        each.kept = *kept;
+        each.features = KeepFeatures{*value, *quality, *size, *copy, *bootleg, *classic};
+        made.lessons.push_back(std::move(each));
     }
 
     return made;
+}
+
+// The marks and the lessons of the library at `root`: none when it has no suggestions.json or it
+// cannot be read.
+tal::Task<ReviewMemory> review_memory_at(tal::Port<tal::fs::Files> files, tal::Path root) {
+    std::optional<tal::Bytes> bytes;
+
+    try {
+        bytes = co_await files->read(suggestions_file(root));
+    } catch (const tal::Trouble&) {
+    }
+
+    co_return bytes ? review_memory_read(tal::text::of(*bytes)) : ReviewMemory{};
+}
+
+// `memory` written as suggestions.json of the library at `root` (its den made when missing); the
+// trouble of the disk thrown.
+tal::Task<void> review_memory_kept(tal::Port<tal::fs::Files> files, tal::Path root, ReviewMemory memory) {
+    const tal::Path file = suggestions_file(root);
+
+    co_await files->make(file.parent());
+    co_await files->write(file, tal::bytes(review_memory_written(memory)), tal::fs::Writing{tal::fs::Conflict::replace, true});
+}
+
+// The print of the item at `where` of the library at `root` as the review takes it: of the files
+// within its folder (`foldered`), else of its own file; of nothing when it cannot be read.
+tal::Task<std::string> item_printed(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path where, bool foldered) {
+    std::vector<tal::fs::Entry> entries;
+
+    try {
+        if (foldered) {
+            entries = co_await files->walk(where);
+        } else if (const std::optional<tal::fs::Entry> one = co_await files->look(where)) {
+            entries.push_back(*one);
+        }
+    } catch (const tal::Trouble&) {
+    }
+
+    co_return entries_printed(root, entries);
 }
 
 // Whether `marks` put the suggestion `one` (of an item whose print is `print`) away: skipped, by
@@ -1523,29 +1643,62 @@ bool marked_away(const std::vector<Marked>& marks, const Suggestion& one, const 
     });
 }
 
+// Whether `marks` hold the best possible of the item at `place` whose files print `print` (a mark
+// of an album complete, with the key of its suggestion, is another).
+bool marked_best(const std::vector<Marked>& marks, const std::string& place, const std::string& print) {
+    return std::any_of(marks.begin(), marks.end(), [&](const Marked& one) { return one.mark == Mark::best && one.place == place && one.print == print && one.suggestion.empty(); });
+}
+
+// Whether the item at `where` of the library at `root` is marked the best possible as its files
+// are now (`item_printed`, of the files within it when `foldered`).
+tal::Task<bool> best_marked(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path where, bool foldered) {
+    const ReviewMemory memory = co_await review_memory_at(files, root);
+    const std::string print = co_await item_printed(files, root, where, foldered);
+
+    co_return marked_best(memory.marks, under(root, where), print);
+}
+
+// The mark of the best possible of the item at `where` of the library at `root` switched: taken
+// off (each of its place) when it is on as its files are now, else put on with their print; the
+// memory written (its trouble thrown). Whether it is on now.
+tal::Task<bool> best_switched(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path where, bool foldered) {
+    const std::string place = under(root, where);
+    ReviewMemory memory = co_await review_memory_at(files, root);
+    const std::string print = co_await item_printed(files, root, where, foldered);
+    const bool on = !marked_best(memory.marks, place, print);
+
+    std::erase_if(memory.marks, [&place](const Marked& one) { return one.mark == Mark::best && one.place == place && one.suggestion.empty(); });
+
+    if (on) memory.marks.push_back(Marked{place, Mark::best, print, {}, std::string{where.name()}});
+
+    co_await review_memory_kept(std::move(files), std::move(root), std::move(memory));
+
+    co_return on;
+}
+
 // The suggestions of the library `intake` reviews, counted once the review has recognized it all
-// (the ratings of its titles from `imdb`, when there is an index), by the day of `clock`; its marks
-// read at once.
+// and its marks and lessons are read (the ratings of its titles from `imdb`, when there is an
+// index), by the day of `clock`.
 Suggestions::Suggestions(std::shared_ptr<Intake> intake, std::shared_ptr<ImdbSource> imdb, tal::Port<tal::Clock> clock)
     : intake_(std::move(intake)), imdb_(std::move(imdb)), clock_(std::move(clock)) {
-    const auto start = [this] {
-        if (started_ || intake_->recognizing()) return;
-
-        started_ = true;
-        works_.run(counted());
-    };
-
-    heard_ = intake_->on<IntakeChanged>([start](IntakeChanged&) { start(); });
-    works_.run(marks_recalled());
-    start();
+    heard_ = intake_->on<IntakeChanged>([this](IntakeChanged&) { begun(); });
+    works_.run(memory_recalled());
 }
 
 // Its counting and writing end with it.
 Suggestions::~Suggestions() { works_.cancel(); }
 
-// The mark `how` put on the suggestion `one`: on it alone (skip), on its item (keep), on its item
-// as its files are now (best, which of an album keeps the suggestion's key to say so); it goes away
-// and the marks are kept.
+// The counting started, once: when the memory is read and the review has recognized the library.
+void Suggestions::begun() {
+    if (started_ || !recalled_ || intake_->recognizing()) return;
+
+    started_ = true;
+    works_.run(counted());
+}
+
+// The mark `how` put on the suggestion `one`: on it alone (skip), on its item (keep, which of a
+// title weighed is a lesson that it is kept), on its item as its files are now (best, which of an
+// album keeps the suggestion's key to say so); it goes away and the memory is kept.
 void Suggestions::mark(const Suggestion& one, Mark how) {
     Marked made;
 
@@ -1554,42 +1707,73 @@ void Suggestions::mark(const Suggestion& one, Mark how) {
     made.print = how == Mark::best ? one.print : std::string{};
     made.suggestion = how == Mark::skip || (how == Mark::best && one.album) ? one.key : std::string{};
     made.name = one.season > 0 && one.series ? one.name + " · " + season_code(one.season) : one.name;
-    marks_.push_back(std::move(made));
+
+    if (how == Mark::keep && one.group == Suggested::remove && one.assessed) memory_.lessons.push_back(KeepLesson{one.assessed->features, true, one.place, made.name});
+
+    memory_.marks.push_back(std::move(made));
     sifted();
     told();
-    works_.run(marks_kept());
+    works_.run(memory_kept());
 }
 
-// The mark `at` taken away: what it put away comes back, and the marks are kept.
+// The mark `at` taken away: what it put away comes back, a keep its lesson with it (the last
+// lesson that the item is kept), and the memory is kept.
 void Suggestions::unmark(std::size_t at) {
-    if (at >= marks_.size()) return;
+    if (at >= memory_.marks.size()) return;
 
-    marks_.erase(marks_.begin() + static_cast<std::ptrdiff_t>(at));
-    sifted();
-    told();
-    works_.run(marks_kept());
-}
+    const Marked gone = memory_.marks[at];
 
-// The marks of the library, read once: none when it has no suggestions.json or it cannot be read.
-tal::Task<void> Suggestions::marks_recalled() {
-    std::vector<Marked> read;
+    memory_.marks.erase(memory_.marks.begin() + static_cast<std::ptrdiff_t>(at));
 
-    try {
-        const std::optional<tal::Bytes> bytes = co_await intake_->files()->read(suggestions_file(intake_->root()));
+    if (gone.mark == Mark::keep) {
+        const auto lesson = std::find_if(memory_.lessons.rbegin(), memory_.lessons.rend(), [&gone](const KeepLesson& one) { return one.kept && one.place == gone.place; });
 
-        if (bytes) read = marks_read(tal::text::of(*bytes));
-    } catch (const tal::Trouble&) {
+        if (lesson != memory_.lessons.rend()) memory_.lessons.erase(std::next(lesson).base());
     }
 
-    read.insert(read.end(), marks_.begin(), marks_.end());
-    marks_ = std::move(read);
+    sifted();
+    told();
+    works_.run(memory_kept());
+}
+
+// The lessons that the titles suggested to remove and chosen to go are not kept, learned, and the
+// memory kept: done once it is written (or its writing failed).
+tal::Task<void> Suggestions::removals_learned() {
+    bool learned = false;
+
+    for (const Suggestion& one : shown_) {
+        if (one.group != Suggested::remove || !one.assessed || !one.item || *one.item >= intake_->items().size() || !intake_->items()[*one.item].removed) continue;
+
+        memory_.lessons.push_back(KeepLesson{one.assessed->features, false, one.place, one.name});
+        learned = true;
+    }
+
+    if (!learned) co_return;
+
+    tal::Pending<void> written;
+
+    kept_waiting_.push_back(written);
+    works_.run(memory_kept());
+    co_await written.task();
+}
+
+// The marks and the lessons of the library, read once (`review_memory_at`), those made meanwhile
+// after them; the counting may start then.
+tal::Task<void> Suggestions::memory_recalled() {
+    ReviewMemory read = co_await review_memory_at(intake_->files(), intake_->root());
+
+    read.marks.insert(read.marks.end(), memory_.marks.begin(), memory_.marks.end());
+    read.lessons.insert(read.lessons.end(), memory_.lessons.begin(), memory_.lessons.end());
+    memory_ = std::move(read);
     recalled_ = true;
     sifted();
     told();
+    begun();
 }
 
-// Writes the marks, once at a time (a write asked meanwhile follows); a write that fails is passed.
-tal::Task<void> Suggestions::marks_kept() {
+// Writes the memory, once at a time (a write asked meanwhile follows); a write that fails is
+// passed. Those waiting for it are told once the last is done.
+tal::Task<void> Suggestions::memory_kept() {
     if (writing_) {
         again_ = true;
 
@@ -1602,26 +1786,22 @@ tal::Task<void> Suggestions::marks_kept() {
         again_ = false;
 
         try {
-            const tal::Path file = suggestions_file(intake_->root());
-
-            co_await intake_->files()->make(file.parent());
-            co_await intake_->files()->write(file, tal::bytes(marks_written(marks_)), tal::fs::Writing{tal::fs::Conflict::replace, true});
+            co_await review_memory_kept(intake_->files(), intake_->root(), memory_);
         } catch (const tal::Trouble&) {
         }
     } while (again_);
 
     writing_ = false;
+
+    std::vector<tal::Pending<void>> waiting;
+
+    waiting.swap(kept_waiting_);
+
+    for (tal::Pending<void>& one : waiting) one.settle();
 }
 
-// The print of the entries `files` under the library at `root`: of the files among them.
-std::string Suggestions::printed_of(const std::vector<tal::fs::Entry>& files) const {
-    std::vector<PrintedFile> printed;
-
-    for (const tal::fs::Entry& file : files)
-        if (file.type != tal::fs::Type::folder) printed.push_back(PrintedFile{under(intake_->root(), file.where), file.size, nanoseconds_of(file)});
-
-    return item_print(std::move(printed));
-}
+// The print of the entries `files` under the library (`entries_printed`).
+std::string Suggestions::printed_of(const std::vector<tal::fs::Entry>& files) const { return entries_printed(intake_->root(), files); }
 
 // The counting, once the review has recognized the library: each film and series in its place
 // appraised in turn (its files walked and printed, a film by the release the review read, a series
@@ -1732,7 +1912,7 @@ tal::Task<void> Suggestions::counted() {
 
     if (imdb_ != nullptr) counted = co_await imdb_->genres_counted();
 
-    found_ = appraisals_suggested(titles, prior, counted, now);
+    found_ = appraisals_suggested(titles, prior, counted, memory_.lessons, now);
     sifted();
     told();
 
@@ -2141,7 +2321,7 @@ void Suggestions::sifted() {
     shown_.clear();
 
     for (const Suggestion& one : found_)
-        if (!marked_away(marks_, one, one.print)) shown_.push_back(one);
+        if (!marked_away(memory_.marks, one, one.print)) shown_.push_back(one);
 
     const auto missing = [](const Suggestion& one) {
         if (one.album) return one.album->total - one.album->owned;

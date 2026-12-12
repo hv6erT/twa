@@ -274,26 +274,9 @@ std::string mark_said(const Marked& one) {
     return {};
 }
 
-// The letter of the key of a suggestion at `place` of the letters of the language: best, keep,
-// skip, shown in the panel.
-char32_t suggestion_letter(std::size_t place) {
-    const std::string letters = said::review::letters();
-    std::size_t at = 0;
-
-    for (std::size_t one = 0; at < letters.size(); ++one) {
-        const std::optional<char32_t> letter = tal::text::decoded(letters, at);
-
-        if (!letter) break;
-
-        if (one == place) return *letter;
-    }
-
-    return U'?';
-}
-
 // That letter as text, upper.
 std::string letter_said(std::size_t place) {
-    const char32_t letter = suggestion_letter(place);
+    const char32_t letter = review_letter(place);
     std::string made;
 
     tal::text::encoded(made, letter >= U'a' && letter <= U'z' ? letter - U'a' + U'A' : letter);
@@ -477,14 +460,16 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
 
     for (const auto& [how, action] : pane_->settles()) bind(action);
 
+    for (const auto& [how, action] : pane_->marks()) heard_.add(action->on<tal::Run>([this, how](tal::Run&) { (void)suggestion_marked(how); }));
+
     bind(go_);
     bind(cancel_);
     bind(manual_);
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {
-        if (intake_->running() || intake_->recognizing() || intake_->chosen() + intake_->removed() == 0) return;
+        if (going_ || intake_->running() || intake_->recognizing() || intake_->chosen() + intake_->removed() == 0) return;
 
-        intake_->run();
-        close();
+        going_ = true;
+        works_.run(gone());
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
     heard_.add(pane_->on<PaneScrolled>([this](PaneScrolled&) { keyed(); }));
@@ -705,26 +690,13 @@ bool IntakeForm::suggestion_keyed(const tal::Key& key) {
 
     if (key.mods() != tal::Mods{} || letter == 0) return false;
 
-    if ((letter == suggestion_letter(0) && (one->group == Suggested::upgrade || one->album)) || (letter == suggestion_letter(1) && one->group == Suggested::remove)) {
-        const Suggestion marked = *one;
+    if (letter == review_letter(0)) return suggestion_marked(Mark::best);
 
-        if (removing && partly) intake_->doubled(*one->item, doubled_places(intake_->root(), *one->sounded), false);
-        else if (removing) intake_->remove(*one->item, false);
+    if (letter == review_letter(1)) return suggestion_marked(Mark::keep);
 
-        suggestions_->mark(marked, one->group == Suggested::remove ? Mark::keep : Mark::best);
+    if (letter == review_letter(2)) return suggestion_marked(Mark::skip);
 
-        return true;
-    }
-
-    if (letter == suggestion_letter(2)) {
-        const Suggestion marked = *one;
-
-        suggestions_->mark(marked, Mark::skip);
-
-        return true;
-    }
-
-    if (letter == suggestion_letter(3)) {
+    if (letter == review_letter(3)) {
         tal::Path where = intake_->root();
 
         for (std::size_t from = 0; from <= one->place.size();) {
@@ -744,6 +716,37 @@ bool IntakeForm::suggestion_keyed(const tal::Key& key) {
     }
 
     return false;
+}
+
+// The review carried out: the lessons of the titles chosen to go learned and written first
+// (`Suggestions::removals_learned`), as the window takes its suggestions with it; then the
+// intake runs and the window closes.
+tal::Task<void> IntakeForm::gone() {
+    if (suggestions_ != nullptr) co_await suggestions_->removals_learned();
+
+    intake_->run();
+    close();
+}
+
+// The mark `how` put on the suggestion under the cursor, when it takes it (the best possible of one
+// to replace or of an album, keep of one to remove, skip of each but the crew wanted); an item kept
+// is no longer chosen to go, whole or in its doubles. Whether it was put.
+bool IntakeForm::suggestion_marked(Mark how) {
+    const Suggestion* one = suggestion();
+
+    if (one == nullptr || one->key == crew_wanted_key) return false;
+
+    if ((how == Mark::best && one->group != Suggested::upgrade && !one->album) || (how == Mark::keep && one->group != Suggested::remove)) return false;
+
+    const Suggestion marked = *one;
+    const bool removing = one->group == Suggested::remove && one->item && *one->item < intake_->items().size();
+
+    if (how == Mark::keep && removing && one->sounded && one->key.starts_with("doubles:")) intake_->doubled(*one->item, doubled_places(intake_->root(), *one->sounded), false);
+    else if (how == Mark::keep && removing) intake_->remove(*one->item, false);
+
+    suggestions_->mark(marked, how);
+
+    return true;
 }
 
 // The item under the cursor, or none.

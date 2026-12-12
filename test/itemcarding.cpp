@@ -39,6 +39,7 @@
 #include "screen.hpp"
 #include "seeking.hpp"
 #include "sources.hpp"
+#include "suggestions.hpp"
 
 // The card of an item of a library of films: its description changed in its rows, written by Ctrl+S
 // with what twa does not know kept and taken back by the journal; made where the library keeps
@@ -517,4 +518,55 @@ TRIAL("Item: the print of a film, its whole counted from the card") {
     shown.opened("Poirot (1989)");
 
     OUGHT(!shown.has("print.whole") && !shown.view().counting_shown());
+}
+
+// The version of a film in its place marked the best possible from its card: Enter puts the mark
+// on, by the print the review takes of its folder, and takes it off; once a file of it changes the
+// mark no longer holds, and Enter marks it anew in place of the old. A series in its place has the
+// row too; a film loose in the library, not in its place, has none.
+TRIAL("Item: the version of a film marked the best possible from its card") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    shelved(desk);
+
+    Shown shown{desk, scene};
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    const auto marks = [&desk] { return twa::review_memory_read(on_disk(desk, "/Filmy/.twa/suggestions.json") ? text_at(desk, "/Filmy/.twa/suggestions.json") : std::string{}).marks; };
+
+    shown.opened("Blade Runner (1982)");
+
+    SAME(shown.row("review.best").value, twa::said::info::no());
+    SAME(shown.row("review.best").aside, twa::said::sheet::best_mark());
+
+    shown.picked("review.best");
+
+    const std::string print = tal::wait(desk.loop, twa::item_printed(files, Path{"/Filmy"}, Path{"/Filmy/Blade Runner (1982)"}, true));
+
+    SAME(shown.row("review.best").value, twa::said::info::yes());
+    SAME(shown.row("review.best").aside, twa::said::sheet::best_unmark());
+    SAME(marks().size(), std::size_t{1});
+    OUGHT(marks().front().mark == twa::Mark::best && marks().front().place == "Blade Runner (1982)" && marks().front().print == print && marks().front().suggestion.empty());
+
+    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).pl.srt", "12");
+    shown.opened("Ronin (1998)");
+    shown.opened("Blade Runner (1982)");
+
+    SAME(shown.row("review.best").value, twa::said::info::no());
+
+    shown.picked("review.best");
+
+    SAME(shown.row("review.best").value, twa::said::info::yes());
+    SAME(marks().size(), std::size_t{1});
+    OUGHT(marks().front().print != print);
+
+    shown.picked("review.best");
+
+    SAME(shown.row("review.best").value, twa::said::info::no());
+    OUGHT(marks().empty());
+
+    shown.opened("Heat (1995).mkv");
+
+    OUGHT(shown.card().item().has_value());
+    OUGHT(!shown.has("review.best"));
 }

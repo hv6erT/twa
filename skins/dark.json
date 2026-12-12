@@ -337,6 +337,7 @@
       {"select": "intake label::why", "style": {"ink": "brightcyan"}},
       {"select": "intake label.picked", "style": {"ink": "yellow", "bold": true}},
       {"select": "intake button.chosen", "style": {"ink": "blue", "paper": "cyan", "bold": true}},
+      {"select": "album button.chosen", "style": {"ink": "blue", "paper": "cyan", "bold": true}},
       {"select": "intake table::on", "style": {"ink": "yellow"}},
       {"select": "intake table::code", "style": {"ink": "black", "bold": true}},
       {"select": "intake table::warn", "style": {"ink": "brightred", "bold": true}},

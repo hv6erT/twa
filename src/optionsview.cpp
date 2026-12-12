@@ -19,13 +19,19 @@
 #include "founding.hpp"
 #include "hearing.hpp"
 #include "library.hpp"
-#include "said.hpp"
 #include "optionsheet.hpp"
+#include "said.hpp"
+#include "suggestions.hpp"
 #include "tiles.hpp"
 
 namespace twa {
 
 namespace {
+
+// How many of `lessons` say that a title is kept.
+std::size_t lessons_kept(const std::vector<KeepLesson>& lessons) {
+    return static_cast<std::size_t>(std::count_if(lessons.begin(), lessons.end(), [](const KeepLesson& one) { return one.kept; }));
+}
 
 // The day and the month of a date written "2026-12-09", as "9.12"; the date itself for anything
 // else.
@@ -1322,6 +1328,13 @@ private:
             choices_->show(found->second.library, {}, {});
             stop(choices_->list(), true);
             hooks_.add(choices_->on<LibraryChosen>([this](LibraryChosen& what) { works_.run(written(what.library)); }));
+            hooks_.add(choices_->on<LessonsForgotten>([this](LessonsForgotten&) { works_.run(forgotten()); }));
+
+            if (found->second.library.holding == Holding::films) {
+                const ReviewMemory memory = co_await review_memory_at(card_.files(), *root_);
+
+                choices_->learned(lessons_kept(memory.lessons), memory.lessons.size() - lessons_kept(memory.lessons));
+            }
 
             auto removing = std::make_shared<tal::Action>(said::library::remove());
             tal::Button& button = removal_->children().add<tal::Button>(removing);
@@ -1348,6 +1361,26 @@ private:
         }
 
         note_->text = trouble.empty() ? std::string{} : said::library::options_unwritten(trouble);
+    }
+
+    // The lessons of the review of the library shown forgotten: its suggestions.json written without
+    // them (its marks stay); what fails stays in the note.
+    tal::Task<void> forgotten() {
+        if (!root_) co_return;
+
+        try {
+            ReviewMemory memory = co_await review_memory_at(card_.files(), *root_);
+
+            memory.lessons.clear();
+            co_await review_memory_kept(card_.files(), *root_, std::move(memory));
+        } catch (const tal::Trouble& why) {
+            note_->text = said::library::options_unwritten(why.what());
+
+            co_return;
+        }
+
+        note_->text = std::string{};
+        choices_->learned(0, 0);
     }
 
     OptionGroup* group_ = nullptr;

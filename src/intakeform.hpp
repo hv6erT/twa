@@ -156,6 +156,10 @@ private:
 
     [[nodiscard]] bool suggestion_keyed(const tal::Key& key);
 
+    bool suggestion_marked(Mark how);
+
+    [[nodiscard]] tal::Task<void> gone();
+
     [[nodiscard]] tal::Task<void> folds_kept(std::vector<std::string> folded);
 
     std::shared_ptr<Intake> intake_;
@@ -178,6 +182,7 @@ private:
     tal::Hook standing_focus_;
     tal::Hook changed_;
     tal::Hook suggested_;
+    bool going_ = false;
     tal::Hooks heard_;
     std::chrono::steady_clock::time_point last_shown_{};
     std::chrono::steady_clock::duration rebuilt_{};

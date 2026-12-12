@@ -36,6 +36,7 @@
 #include "music.hpp"
 #include "options.hpp"
 #include "said.hpp"
+#include "suggestions.hpp"
 #include "screen.hpp"
 
 // A library: library.json written and read back, the old twa's and a broken one told apart; the
@@ -1072,13 +1073,91 @@ TRIAL("Library: a choice made while counting outlasts the guess") {
     desk.slow->release();
 }
 
+// Options → Library of films: under the reports, how many lessons the review learned of keeping
+// and removing, and the row that forgets them. Enter asks in the row, Esc takes the question back,
+// Enter twice forgets: suggestions.json keeps its marks, without the lessons, and the line says
+// the weights are the starting ones; the row is grey then and does nothing.
+TRIAL("Library: the lessons of the review forgotten from its options") {
+    Desk desk;
+    Scene scene{{.screen = {120, 40}}};
+
+    filmed(desk);
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
+
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    const twa::ReviewMemory memory{{twa::Marked{"Heat (1995)", twa::Mark::keep, {}, {}, "Heat"}},
+                                   {twa::KeepLesson{twa::KeepFeatures{}, true, "Heat (1995)", "Heat"}, twa::KeepLesson{twa::KeepFeatures{}, false, "Upał (1995)", "Upał"}}};
+
+    tal::wait(desk.loop, twa::review_memory_kept(files, Path{"/home/Filmy"}, memory));
+
+    Shown shown{desk, scene};
+
+    shown.folder().go(Path{"/home/Filmy/Heat (1995)"});
+    settled(desk, scene);
+    shown.screen->commands().find("menu")->run();
+    settled(desk, scene);
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+    shown.screen->commands().find("library-options")->run();
+    settled(desk, scene);
+
+    auto& view = dynamic_cast<twa::OptionsView&>(*shown.screen->workspace().active()->view());
+    const auto row_of = [&view](const std::string& text) -> std::optional<std::size_t> {
+        for (std::size_t at = 0; at < view.list()->model().rows(); ++at)
+            if (view.list()->model().entry(at, 0).text == text) return at;
+
+        return std::nullopt;
+    };
+    const std::optional<std::size_t> lessons = row_of("  " + twa::said::library::lessons());
+    const std::optional<std::size_t> forget = row_of("  ↺ " + twa::said::library::forget());
+
+    OUGHT(lessons.has_value() && forget.has_value() && *forget == *lessons + 1);
+
+    if (!forget) return;
+
+    SAME(view.list()->model().entry(*lessons, 1).text, twa::said::library::lessons_hint(2, "2", "1", "1"));
+    SAME(view.list()->model().entry(*forget, 1).text, twa::said::library::forget_hint());
+
+    view.list()->focus();
+    view.list()->current = *forget;
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(view.list()->model().entry(*forget, 0).text, "  ↺ " + twa::said::library::forget_sure(2, "2"));
+    SAME(view.list()->model().entry(*forget, 1).text, twa::said::library::forget_sure_hint());
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    SAME(view.list()->model().entry(*forget, 0).text, "  ↺ " + twa::said::library::forget());
+    SAME(tal::wait(desk.loop, twa::review_memory_at(files, Path{"/home/Filmy"})), memory);
+
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    const twa::ReviewMemory kept = tal::wait(desk.loop, twa::review_memory_at(files, Path{"/home/Filmy"}));
+
+    SAME(kept.marks, memory.marks);
+    OUGHT(kept.lessons.empty());
+    SAME(view.list()->model().entry(*lessons, 1).text, twa::said::library::lessons_none());
+    SAME(view.list()->model().entry(*forget, 0).text, "  ↺ " + twa::said::library::forget());
+
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(view.list()->model().entry(*forget, 0).text, "  ↺ " + twa::said::library::forget());
+}
+
 // Options → Library: of the folder of the active pane, from any depth in the library; "certain"
 // among the choices there; a change written at once. Without a library, with the old twa's or a
 // broken one, a line says so; the card already open follows the folder it is opened from. Library
 // → Options of the library is grey, and does nothing, outside a library, Library → Tidy outside
 // one of films that has recognized everything. W10f: the threshold of choosing alone among the
 // choices; of music, the switch that corrects tags. W12a: what the review reports among the
-// choices, under its own line, kept in library.json; the albums only of music.
+// choices, under its own line, kept in library.json; the albums only of music. W12g: of films,
+// the weights learned under the reports, the starting ones in a library that learned none.
 TRIAL("Library: the options of the library of the active folder") {
     Desk desk;
     Scene scene{{.screen = {120, 40}}};
@@ -1110,7 +1189,7 @@ TRIAL("Library: the options of the library of the active folder") {
     OUGHT(dynamic_cast<twa::OptionsCard&>(*shown.card()).part() == twa::OptionsPart::library);
     OUGHT(scene.where(twa::said::library::options_heading("/home/Filmy")).has_value());
     OUGHT(view.list() != nullptr);
-    SAME(view.list()->model().rows(), std::size_t{31});
+    SAME(view.list()->model().rows(), std::size_t{33});
     SAME(view.list()->model().entry(11, 0).text, "  □ " + twa::said::library::certain());
 
     view.list()->focus();
@@ -1126,15 +1205,18 @@ TRIAL("Library: the options of the library of the active folder") {
 
     OUGHT(shelf_in(desk, "/home/Filmy").library == (Library{Holding::films, Server::plex, true, true}));
 
-    view.list()->current = std::size_t{30};
+    view.list()->current = std::size_t{32};
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
     SAME(shelf_in(desk, "/home/Filmy").library.trash_days, 0);
     SAME(view.list()->model().entry(12, 0).text, "  " + twa::said::library::reports());
     SAME(view.list()->model().entry(16, 0).text, "  ■ " + twa::said::library::report_junk());
-    SAME(view.list()->model().entry(17, 0).text, twa::said::library::titling());
-    SAME(view.list()->model().entry(21, 0).text, twa::said::library::choosing());
+    SAME(view.list()->model().entry(17, 0).text, "  " + twa::said::library::lessons());
+    SAME(view.list()->model().entry(17, 1).text, twa::said::library::lessons_none());
+    SAME(view.list()->model().entry(18, 0).text, "  ↺ " + twa::said::library::forget());
+    SAME(view.list()->model().entry(19, 0).text, twa::said::library::titling());
+    SAME(view.list()->model().entry(23, 0).text, twa::said::library::choosing());
 
     view.list()->current = std::size_t{16};
     scene.press(*tal::Key::from_string("Space"));
@@ -1144,15 +1226,15 @@ TRIAL("Library: the options of the library of the active folder") {
     OUGHT(shelf_in(desk, "/home/Filmy").library.reports.misplaced);
     SAME(view.list()->model().entry(16, 0).text, "  □ " + twa::said::library::report_junk());
 
-    view.list()->current = std::size_t{19};
+    view.list()->current = std::size_t{21};
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
     SAME(shelf_in(desk, "/home/Filmy").library.titling, twa::Titling::own);
-    SAME(view.list()->model().entry(18, 0).text, "  ○ " + twa::said::library::titling_latin());
-    SAME(view.list()->model().entry(19, 0).text, "  ◉ " + twa::said::library::titling_own());
+    SAME(view.list()->model().entry(20, 0).text, "  ○ " + twa::said::library::titling_latin());
+    SAME(view.list()->model().entry(21, 0).text, "  ◉ " + twa::said::library::titling_own());
 
-    view.list()->current = std::size_t{24};
+    view.list()->current = std::size_t{26};
     scene.press(Key{Code::enter});
     settled(desk, scene);
 

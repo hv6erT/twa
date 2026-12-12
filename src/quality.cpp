@@ -270,12 +270,122 @@ Spread spread_of(const std::vector<double>& values, double least_scale) {
 // How many spreads `value` lies from the median, below it negative.
 double robust_z(double value, const Spread& spread) { return (value - spread.median) / spread.scale; }
 
-// The chance a title of `one` is kept: σ(2.0 + 1.6·z(V) + 0.9·z(Q) − 0.4·z(GB/h) − 4.0·copy − 3.0·bootleg
-// + 1.2·classic), the z robust over the library.
-double keep_chance(const KeepFeatures& one) {
-    const double sum = 2.0 + 1.6 * one.value + 0.9 * one.quality - 0.4 * one.size - (one.copy ? 4.0 : 0.0) - (one.bootleg ? 3.0 : 0.0) + (one.classic ? 1.2 : 0.0);
+namespace {
+
+constexpr std::size_t keep_terms = 7;
+
+// The terms of the chance of keeping `one`: one for the bias, then its features in the order of
+// `KeepWeights`, a flag one when set.
+std::array<double, keep_terms> keep_terms_of(const KeepFeatures& one) {
+    return {1.0, one.value, one.quality, one.size, one.copy ? 1.0 : 0.0, one.bootleg ? 1.0 : 0.0, one.classic ? 1.0 : 0.0};
+}
+
+// `weights` as the terms go, and back.
+std::array<double, keep_terms> keep_terms_of(const KeepWeights& weights) {
+    return {weights.bias, weights.value, weights.quality, weights.size, weights.copy, weights.bootleg, weights.classic};
+}
+
+KeepWeights keep_weights_of(const std::array<double, keep_terms>& terms) { return KeepWeights{terms[0], terms[1], terms[2], terms[3], terms[4], terms[5], terms[6]}; }
+
+// σ(w·x).
+double keep_sigmoid(const std::array<double, keep_terms>& weights, const std::array<double, keep_terms>& terms) {
+    double sum = 0.0;
+
+    for (std::size_t at = 0; at < keep_terms; ++at) sum += weights[at] * terms[at];
 
     return 1.0 / (1.0 + std::exp(-sum));
+}
+
+// The x of A·x = b for `a` symmetric and positive definite (Cholesky: A = L·Lᵀ, then two
+// substitutions).
+std::array<double, keep_terms> keep_solved(std::array<std::array<double, keep_terms>, keep_terms> a, std::array<double, keep_terms> b) {
+    for (std::size_t column = 0; column < keep_terms; ++column) {
+        double diagonal = a[column][column];
+
+        for (std::size_t k = 0; k < column; ++k) diagonal -= a[column][k] * a[column][k];
+
+        a[column][column] = std::sqrt(diagonal);
+
+        for (std::size_t row = column + 1; row < keep_terms; ++row) {
+            double sum = a[row][column];
+
+            for (std::size_t k = 0; k < column; ++k) sum -= a[row][k] * a[column][k];
+
+            a[row][column] = sum / a[column][column];
+        }
+    }
+
+    for (std::size_t row = 0; row < keep_terms; ++row) {
+        for (std::size_t k = 0; k < row; ++k) b[row] -= a[row][k] * b[k];
+
+        b[row] /= a[row][row];
+    }
+
+    for (std::size_t row = keep_terms; row-- > 0;) {
+        for (std::size_t k = row + 1; k < keep_terms; ++k) b[row] -= a[k][row] * b[k];
+
+        b[row] /= a[row][row];
+    }
+
+    return b;
+}
+
+// How firmly the learned weights hold to `keep_start` (λ of ½λ‖w − w₀‖²), and when Newton's steps
+// end.
+constexpr double keep_hold = 1.0;
+constexpr double keep_settled = 1e-10;
+constexpr int keep_steps = 50;
+
+}
+
+// The chance a title of `one` is kept: σ(w·x) over a bias and its features (z robust over the
+// library: of value, quality and gigabytes an hour; copy, bootleg, classic), by `weights`.
+double keep_chance(const KeepFeatures& one, const KeepWeights& weights) { return keep_sigmoid(keep_terms_of(weights), keep_terms_of(one)); }
+
+// The weights that the decisions `lessons` teach: the logistic regression of kept on the features,
+// held to `keep_start` by a Gaussian prior (the most probable w of Σ log-likelihood − ½λ‖w − w₀‖²,
+// λ = 1), by Newton's steps from w₀; `keep_start` without lessons. The order of the lessons does
+// not matter.
+KeepWeights keep_learned(const std::vector<KeepLesson>& lessons) {
+    const std::array<double, keep_terms> start = keep_terms_of(keep_start);
+    std::array<double, keep_terms> weights = start;
+
+    if (lessons.empty()) return keep_start;
+
+    for (int step = 0; step < keep_steps; ++step) {
+        std::array<double, keep_terms> gradient{};
+        std::array<std::array<double, keep_terms>, keep_terms> hessian{};
+
+        for (std::size_t at = 0; at < keep_terms; ++at) {
+            gradient[at] = keep_hold * (weights[at] - start[at]);
+            hessian[at][at] = keep_hold;
+        }
+
+        for (const KeepLesson& one : lessons) {
+            const std::array<double, keep_terms> terms = keep_terms_of(one.features);
+            const double chance = keep_sigmoid(weights, terms);
+            const double apart = chance - (one.kept ? 1.0 : 0.0);
+            const double bend = chance * (1.0 - chance);
+
+            for (std::size_t row = 0; row < keep_terms; ++row) {
+                gradient[row] += apart * terms[row];
+
+                for (std::size_t column = 0; column < keep_terms; ++column) hessian[row][column] += bend * terms[row] * terms[column];
+            }
+        }
+
+        const std::array<double, keep_terms> moved = keep_solved(hessian, gradient);
+        double largest = 0.0;
+
+        for (std::size_t at = 0; at < keep_terms; ++at) {
+            weights[at] -= moved[at];
+            largest = std::max(largest, std::abs(moved[at]));
+        }
+
+        if (largest < keep_settled) break;
+    }
+
+    return keep_weights_of(weights);
 }
 
 // How much more the library of the titles of the genres `library` (a mask of `imdb_genres` each)

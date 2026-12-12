@@ -438,6 +438,23 @@ std::string named_of(const Intake::Item& one, bool detailed) {
     return titled_of(name) + " · " + code + (detailed && !name.episode_title.empty() ? " · " + name.episode_title : std::string{});
 }
 
+// The letter of the key of a suggestion at `place` of the letters of the language
+// (`said::review::letters`, in the order best, keep, skip, shown in the panel: "nzpf" in Polish).
+char32_t review_letter(std::size_t place) {
+    const std::string letters = said::review::letters();
+    std::size_t at = 0;
+
+    for (std::size_t one = 0; at < letters.size(); ++one) {
+        const std::optional<char32_t> letter = tal::text::decoded(letters, at);
+
+        if (!letter) break;
+
+        if (one == place) return *letter;
+    }
+
+    return U'?';
+}
+
 // A part of the pane, in the class "section": its lines under its heading, as they are also kept in
 // words (`lines`). The lines it leaves stay alive till it is arranged again, as one of them may be
 // what was clicked.
@@ -901,6 +918,10 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
         }));
         settles_.emplace_back(one, std::move(made));
     }
+
+    for (const Mark one : {Mark::best, Mark::keep, Mark::skip})
+        marks_.emplace_back(one, std::make_shared<tal::Action>(one == Mark::keep ? said::review::button_keep() : one == Mark::skip ? said::review::button_skip() : said::review::button_best(),
+                                                               review_letter(static_cast<std::size_t>(one))));
 
     heard_.add(view_->on<tal::Arranged>([this](tal::Arranged& what) {
         if (&what.target() == view_) moved();
@@ -1501,11 +1522,46 @@ void ItemPane::shown(std::optional<std::size_t> item) {
     detail_.insert(detail_.end(), adds_->lines().begin(), adds_->lines().end());
 }
 
+// The suggestion `one` in the pane in place of an item (`suggestion_shown`), the buttons of its
+// marks under it (`marks_shown`).
+void ItemPane::suggested(const Suggestion& one) {
+    suggestion_shown(one);
+    marks_shown(one);
+}
+
+// The marks the suggestion `one` takes as buttons, each running as its letter does: the best
+// possible of one to replace (of an album to complete: complete as it can be), keep of one to
+// remove, skip of each; under them what they do, faint. None of the crew wanted.
+void ItemPane::marks_shown(const Suggestion& one) {
+    if (one.key == crew_wanted_key) return;
+
+    const bool best = one.group == Suggested::upgrade || one.album.has_value();
+    const bool keep = one.group == Suggested::remove;
+    (void)sections_->children().add<tal::Label>();
+
+    tal::Row& row = sections_->children().add<tal::Row>(1);
+
+    for (auto& [how, action] : marks_) {
+        if ((how == Mark::best && !best) || (how == Mark::keep && !keep)) continue;
+
+        if (how == Mark::best) action->text(one.group == Suggested::complete ? said::review::button_complete() : said::review::button_best());
+
+        (void)row.children().add<tal::Button>(action);
+    }
+
+    (void)sections_->children().add<tal::Label>();
+
+    if (keep && one.assessed) sections_->line(said::review::lessons_hint(), "hint");
+    else if (best && one.group == Suggested::upgrade) sections_->line(said::review::best_hint(), "hint");
+
+    detail_ = sections_->lines();
+}
+
 // The suggestion `one` in the pane in place of an item: what it is about with how many are missing
 // and its rating; of the gaps of a series, each of its seasons with a bar of what of it is owned,
 // what is missing (the episodes by code and title, or a season whole), how it was weighed (when
 // the library has ratings) and how much of the series is owned; the seasons owned whole faint.
-void ItemPane::suggested(const Suggestion& one) {
+void ItemPane::suggestion_shown(const Suggestion& one) {
     shown(std::nullopt);
 
     if (!one.sounded) doubles_held_ = false;
@@ -2298,7 +2354,9 @@ void ItemPane::assessed(const Suggestion& one) {
     if (one.group == Suggested::remove) {
         if (weighed.copy && weighed.copy_quality) sections_->line(said::review::copy_better(weighed.copy_of + "/", std::to_string(static_cast<int>(*weighed.copy_quality + 0.5))));
 
-        sections_->line(said::review::keep_chance(std::to_string(static_cast<int>(weighed.keep * 100.0 + 0.5))));
+        const std::string chance = std::to_string(static_cast<int>(weighed.keep * 100.0 + 0.5));
+
+        sections_->line(weighed.taught > 0 ? said::review::keep_chance_taught(weighed.taught, chance, std::to_string(weighed.taught)) : said::review::keep_chance(chance));
         sections_->line(said::review::reclaim_item(tal::text::size(weighed.bytes)), "hint");
     } else if (!weighed.episode.empty() && weighed.season_quality) {
         sections_->line(said::review::outlier(std::to_string(score), std::to_string(static_cast<int>(*weighed.season_quality + 0.5))));

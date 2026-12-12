@@ -94,6 +94,8 @@ public:
 
     [[nodiscard]] std::size_t written() const { return written_; }
 
+    [[nodiscard]] const std::optional<bool>& best() const { return best_; }
+
     void consult(std::vector<std::shared_ptr<Source>> sources);
 
     void pick(std::size_t release);
@@ -103,6 +105,8 @@ public:
     void write();
 
     void relook();
+
+    void toggle_best();
 
 protected:
     void shown(std::optional<tal::fs::Entry> entry) override;
@@ -117,6 +121,10 @@ private:
     [[nodiscard]] tal::Task<void> asked(std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> writing(std::vector<Track> after);
+
+    [[nodiscard]] tal::Task<void> best_looked(tal::Path folder, std::uint64_t generation);
+
+    [[nodiscard]] tal::Task<void> best_toggled(tal::Path folder, std::uint64_t generation);
 
     tal::Port<tal::fs::Files> files_;
     std::vector<std::shared_ptr<Source>> sources_;
@@ -138,9 +146,11 @@ private:
     bool cover_there_ = false;
     std::uint64_t pictured_ = 0;
     std::size_t written_ = 0;
+    std::optional<bool> best_;
     std::uint64_t generation_ = 0;
     tal::Scope looks_;
     tal::Scope writes_;
+    tal::Scope bests_;
 };
 
 class AlbumView : public View {
@@ -187,6 +197,7 @@ private:
     tal::Label* hint_ = nullptr;
     tal::Row* answers_ = nullptr;
     std::shared_ptr<tal::Action> save_;
+    std::shared_ptr<tal::Action> best_;
     std::vector<std::optional<std::size_t>> tracks_of_;
     std::vector<std::shared_ptr<tal::Node>> retired_;
     tal::Field* editor_ = nullptr;

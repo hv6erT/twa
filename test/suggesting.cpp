@@ -210,11 +210,11 @@ TRIAL("Suggestions: marks written and read, what they put away") {
                                     {"Alien (1979)", Mark::best, "0123456789abcdef", {}, "Alien"},
                                     {"The Wire (2002)", Mark::skip, {}, "missing:tt0306414:S02", "The Wire · S02"}};
 
-    SAME(twa::marks_read(twa::marks_written(marks)), marks);
-    OUGHT(twa::marks_read("[]").empty());
-    OUGHT(twa::marks_read("not json").empty());
-    OUGHT(twa::marks_read(R"({"version": 2, "marks": [{"place": "a", "mark": "keep"}]})").empty());
-    SAME(twa::marks_read(R"({"version": 1, "marks": [{"place": "a", "mark": "love"}, {"mark": "keep"}, {"place": "b", "mark": "skip", "suggestion": "x"}]})").size(), std::size_t{1});
+    SAME(twa::review_memory_read(twa::review_memory_written(twa::ReviewMemory{marks, {}})).marks, marks);
+    OUGHT(twa::review_memory_read("[]").marks.empty());
+    OUGHT(twa::review_memory_read("not json").marks.empty());
+    OUGHT(twa::review_memory_read(R"({"version": 3, "marks": [{"place": "a", "mark": "keep"}]})").marks.empty());
+    SAME(twa::review_memory_read(R"({"version": 1, "marks": [{"place": "a", "mark": "love"}, {"mark": "keep"}, {"place": "b", "mark": "skip", "suggestion": "x"}]})").marks.size(), std::size_t{1});
 
     Suggestion gap;
 
@@ -334,13 +334,13 @@ TRIAL("Suggestions: spreads, the chance of keeping, genres and classics") {
     SAME(twa::spread_of({5.0, 5.0, 5.0}, 0.25).scale, 0.25);
     SAME(twa::robust_z(6.0, twa::Spread{3.0, 1.5}), 2.0);
 
-    const double plain = twa::keep_chance(twa::KeepFeatures{});
+    const double plain = twa::keep_chance(twa::KeepFeatures{}, twa::keep_start);
 
     OUGHT(plain > 0.85);
-    OUGHT(twa::keep_chance(twa::KeepFeatures{0.0, 0.0, 0.0, true, false, false}) < 0.3);
-    OUGHT(twa::keep_chance(twa::KeepFeatures{0.0, 0.0, 0.0, false, true, false}) < 0.3);
-    OUGHT(twa::keep_chance(twa::KeepFeatures{0.0, 0.0, 0.0, false, false, true}) > plain);
-    OUGHT(twa::keep_chance(twa::KeepFeatures{-2.0, -2.0, 1.0, false, false, false}) < 0.3);
+    OUGHT(twa::keep_chance(twa::KeepFeatures{0.0, 0.0, 0.0, true, false, false}, twa::keep_start) < 0.3);
+    OUGHT(twa::keep_chance(twa::KeepFeatures{0.0, 0.0, 0.0, false, true, false}, twa::keep_start) < 0.3);
+    OUGHT(twa::keep_chance(twa::KeepFeatures{0.0, 0.0, 0.0, false, false, true}, twa::keep_start) > plain);
+    OUGHT(twa::keep_chance(twa::KeepFeatures{-2.0, -2.0, 1.0, false, false, false}, twa::keep_start) < 0.3);
 
     std::vector<std::uint32_t> counted(29, 10);
 
@@ -358,6 +358,55 @@ TRIAL("Suggestions: spreads, the chance of keeping, genres and classics") {
     OUGHT(!twa::classic_title(2010, 2026, 8.9, 2'000'000));
     OUGHT(!twa::classic_title(1972, 2026, 7.0, 2'000'000));
     OUGHT(!twa::classic_title(1972, 2026, 8.9, 1'000));
+}
+
+// The weights of keeping as the decisions teach them: the starting ones without any; copies kept
+// raise the weight of a copy, plain titles removed lower the bias, one decision moves them little;
+// the order of the decisions does not matter. The lessons written with the marks and read back,
+// one without its features left out; a memory of version 1 read with its marks alone.
+TRIAL("Suggestions: the weights of keeping learned from decisions, written and read") {
+    using twa::KeepFeatures;
+    using twa::KeepLesson;
+
+    SAME(twa::keep_learned({}), twa::keep_start);
+
+    const KeepFeatures copy{0.0, 0.0, 0.0, true, false, false};
+    const KeepFeatures plain{};
+    std::vector<KeepLesson> lessons;
+
+    for (int at = 0; at < 6; ++at) lessons.push_back(KeepLesson{copy, true, "Copy " + std::to_string(at), {}});
+
+    const twa::KeepWeights copies = twa::keep_learned(lessons);
+
+    OUGHT(copies.copy > twa::keep_start.copy + 1.0);
+    OUGHT(twa::keep_chance(copy, copies) > twa::keep_chance(copy, twa::keep_start));
+    OUGHT(std::abs(copies.value - twa::keep_start.value) < 1e-9 && std::abs(copies.classic - twa::keep_start.classic) < 1e-9);
+
+    for (int at = 0; at < 6; ++at) lessons.push_back(KeepLesson{plain, false, "Plain " + std::to_string(at), {}});
+
+    const twa::KeepWeights both = twa::keep_learned(lessons);
+
+    OUGHT(both.bias < twa::keep_start.bias);
+    OUGHT(twa::keep_chance(plain, both) < twa::keep_chance(plain, twa::keep_start));
+
+    std::vector<KeepLesson> reversed(lessons.rbegin(), lessons.rend());
+    const twa::KeepWeights again = twa::keep_learned(reversed);
+
+    OUGHT(std::abs(again.bias - both.bias) < 1e-9 && std::abs(again.copy - both.copy) < 1e-9 && std::abs(again.value - both.value) < 1e-9);
+
+    const twa::KeepWeights one = twa::keep_learned({KeepLesson{plain, false, "Plain", {}}});
+
+    OUGHT(one.bias < twa::keep_start.bias && one.bias > twa::keep_start.bias - 1.0);
+
+    const twa::ReviewMemory memory{{twa::Marked{"Heat (1995)", twa::Mark::keep, {}, {}, "Heat"}},
+                                   {KeepLesson{KeepFeatures{1.25, -0.5, 0.75, true, false, true}, true, "Heat (1995)", "Heat"}, KeepLesson{plain, false, "Upał (1995)", "Upał"}}};
+
+    SAME(twa::review_memory_read(twa::review_memory_written(memory)), memory);
+    SAME(twa::review_memory_read(R"({"version": 2, "marks": [], "lessons": [{"place": "a", "kept": true}, {"place": "b", "kept": false, "features": {"value": 1, "quality": 0, "size": 0, "copy": false, "bootleg": false, "classic": false}}]})").lessons.size(), std::size_t{1});
+
+    const twa::ReviewMemory first = twa::review_memory_read(R"({"version": 1, "marks": [{"place": "a", "mark": "keep"}]})");
+
+    OUGHT(first.marks.size() == 1 && first.lessons.empty());
 }
 
 // A library weighed together: of two copies of Heat the one without Polish sound is the copy,
@@ -419,7 +468,7 @@ TRIAL("Suggestions: a library weighed, copies, bootlegs, replacing and an episod
 
     titles.push_back(lost);
 
-    const std::vector<twa::Suggestion> made = twa::appraisals_suggested(titles, twa::RatingPrior{7.5, 1000}, {}, 2026);
+    const std::vector<twa::Suggestion> made = twa::appraisals_suggested(titles, twa::RatingPrior{7.5, 1000}, {}, {}, 2026);
     const auto find = [&made](const std::string& key) -> const twa::Suggestion* {
         for (const twa::Suggestion& one : made)
             if (one.key == key) return &one;

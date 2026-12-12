@@ -39,9 +39,13 @@ class TracksSection;
 class ManualSection;
 struct Suggestion;
 
+enum class Mark;
+
 [[nodiscard]] std::string titled_of(const Named& name);
 
 [[nodiscard]] std::string named_of(const Intake::Item& one, bool detailed);
+
+[[nodiscard]] char32_t review_letter(std::size_t place);
 
 class Section : public tal::Column {
 public:
@@ -162,6 +166,8 @@ class ItemPane : public tal::Row {
 public:
     using Settles = std::vector<std::pair<Settling, std::shared_ptr<tal::Action>>>;
 
+    using Marks = std::vector<std::pair<Mark, std::shared_ptr<tal::Action>>>;
+
     enum class Part { other, seek, results, episodes, doubles, manual };
 
     explicit ItemPane(std::shared_ptr<Intake> intake);
@@ -182,6 +188,8 @@ public:
     [[nodiscard]] const std::vector<std::string>& detail() const { return detail_; }
 
     [[nodiscard]] const Settles& settles() const { return settles_; }
+
+    [[nodiscard]] const Marks& marks() const { return marks_; }
 
     [[nodiscard]] bool picking() const { return picking_; }
 
@@ -246,6 +254,10 @@ private:
     void clashed(const Intake::Item& one, const std::vector<Settling>& offered);
 
     void assessed(const Suggestion& one);
+
+    void suggestion_shown(const Suggestion& one);
+
+    void marks_shown(const Suggestion& one);
 
     void gapped(const Suggestion& one);
 
@@ -326,6 +338,7 @@ private:
     std::shared_ptr<TracksSection> tracks_;
     std::shared_ptr<ManualSection> manual_;
     Settles settles_;
+    Marks marks_;
     tal::Hook seeking_heard_;
     tal::Hook pairing_heard_;
     tal::Hook album_heard_;

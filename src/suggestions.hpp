@@ -87,6 +87,7 @@ struct Assessed {
     bool genres_known = false;
     double keep = 1.0;
     KeepFeatures features{};
+    std::size_t taught = 0;
     std::optional<double> ceiling{};
     std::uint64_t bytes = 0;
     bool classic = false;
@@ -293,6 +294,13 @@ struct Marked {
     friend bool operator==(const Marked&, const Marked&) = default;
 };
 
+struct ReviewMemory {
+    std::vector<Marked> marks{};
+    std::vector<KeepLesson> lessons{};
+
+    friend bool operator==(const ReviewMemory&, const ReviewMemory&) = default;
+};
+
 struct PrintedFile {
     std::string place{};
     std::uint64_t size = 0;
@@ -333,7 +341,7 @@ struct MeasuredRelease {
 
 struct SuggestionsChanged : tal::Event {};
 
-[[nodiscard]] std::vector<Suggestion> appraisals_suggested(const std::vector<Appraised>& titles, const RatingPrior& prior, const std::vector<std::uint32_t>& counted, int now);
+[[nodiscard]] std::vector<Suggestion> appraisals_suggested(const std::vector<Appraised>& titles, const RatingPrior& prior, const std::vector<std::uint32_t>& counted, const std::vector<KeepLesson>& lessons, int now);
 
 [[nodiscard]] std::string measured_written(const std::vector<MeasuredRelease>& all, const std::vector<AlbumMeasured>& albums = {});
 
@@ -377,11 +385,23 @@ inline constexpr std::string_view crew_wanted_key = "crew:wanted";
 
 [[nodiscard]] tal::Path suggestions_file(const tal::Path& root);
 
-[[nodiscard]] std::string marks_written(const std::vector<Marked>& marks);
+[[nodiscard]] std::string review_memory_written(const ReviewMemory& memory);
 
-[[nodiscard]] std::vector<Marked> marks_read(std::string_view text);
+[[nodiscard]] ReviewMemory review_memory_read(std::string_view text);
+
+[[nodiscard]] tal::Task<ReviewMemory> review_memory_at(tal::Port<tal::fs::Files> files, tal::Path root);
+
+[[nodiscard]] tal::Task<void> review_memory_kept(tal::Port<tal::fs::Files> files, tal::Path root, ReviewMemory memory);
+
+[[nodiscard]] tal::Task<std::string> item_printed(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path where, bool foldered);
 
 [[nodiscard]] bool marked_away(const std::vector<Marked>& marks, const Suggestion& one, const std::string& print);
+
+[[nodiscard]] bool marked_best(const std::vector<Marked>& marks, const std::string& place, const std::string& print);
+
+[[nodiscard]] tal::Task<bool> best_marked(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path where, bool foldered);
+
+[[nodiscard]] tal::Task<bool> best_switched(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path where, bool foldered);
 
 class Suggestions {
 public:
@@ -394,7 +414,11 @@ public:
 
     [[nodiscard]] const std::vector<Suggestion>& all() const { return shown_; }
 
-    [[nodiscard]] const std::vector<Marked>& marks() const { return marks_; }
+    [[nodiscard]] const std::vector<Marked>& marks() const { return memory_.marks; }
+
+    [[nodiscard]] const std::vector<KeepLesson>& lessons() const { return memory_.lessons; }
+
+    [[nodiscard]] KeepWeights weights() const { return keep_learned(memory_.lessons); }
 
     [[nodiscard]] bool counting() const { return !counted_; }
 
@@ -420,6 +444,8 @@ public:
 
     void unmark(std::size_t at);
 
+    [[nodiscard]] tal::Task<void> removals_learned();
+
     template <typename E>
     [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
         return bell_.on<E>(std::move(what));
@@ -436,7 +462,9 @@ private:
         std::optional<ImdbTitle> title{};
     };
 
-    [[nodiscard]] tal::Task<void> marks_recalled();
+    void begun();
+
+    [[nodiscard]] tal::Task<void> memory_recalled();
 
     [[nodiscard]] tal::Task<void> counted();
 
@@ -462,7 +490,7 @@ private:
 
     [[nodiscard]] tal::Task<std::vector<AlbumRelease>> album_editions(std::optional<AlbumRelease> chosen, std::vector<Track> tracks, std::vector<tal::fs::Entry> files);
 
-    [[nodiscard]] tal::Task<void> marks_kept();
+    [[nodiscard]] tal::Task<void> memory_kept();
 
     [[nodiscard]] tal::Task<void> collections_found(std::vector<Appraised> titles, RatingPrior prior);
 
@@ -479,7 +507,8 @@ private:
     tal::Port<tal::Clock> clock_;
     std::vector<Suggestion> found_;
     std::vector<Suggestion> shown_;
-    std::vector<Marked> marks_;
+    ReviewMemory memory_;
+    std::vector<tal::Pending<void>> kept_waiting_;
     std::map<std::string, MeasuredRelease> measured_;
     std::map<std::string, AlbumMeasured> albums_;
     std::vector<MusicAlbum> music_;

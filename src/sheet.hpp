@@ -110,6 +110,7 @@ struct SheetSource {
     bool album_whole = false;
     const Brainz* brainz = nullptr;
     std::string imdb_rating{};
+    std::optional<bool> best{};
 };
 
 [[nodiscard]] PropertySheet sheet_of(const SheetSource& source);

@@ -258,6 +258,10 @@ public:
 
     void toggle_others();
 
+    void toggle_best();
+
+    [[nodiscard]] const std::optional<bool>& best() const { return best_; }
+
     [[nodiscard]] bool measured_taken(bool album);
 
     [[nodiscard]] std::vector<std::optional<Track>> released_tracks() const;
@@ -313,6 +317,10 @@ private:
     [[nodiscard]] tal::Task<void> read(std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> itemized(tal::fs::Entry entry, std::uint64_t generation);
+
+    [[nodiscard]] tal::Task<void> best_looked(Item item, std::uint64_t generation);
+
+    [[nodiscard]] tal::Task<void> best_toggled(Item item, std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> rated(std::shared_ptr<Inquiry> asking, std::uint64_t generation);
 
@@ -375,8 +383,10 @@ private:
     std::optional<Print> kept_print_;
     std::optional<Printed> counted_;
     bool printing_ = false;
+    std::optional<bool> best_;
     tal::Scope looks_;
     tal::Scope wholes_;
+    tal::Scope bests_;
 };
 
 class PropertiesView : public View {

@@ -336,6 +336,7 @@
       {"select": "intake label::why", "style": {"ink": "#6f7684"}},
       {"select": "intake label.picked", "style": {"ink": "#b39ddb", "bold": true}},
       {"select": "intake button.chosen", "style": {"ink": "#0d1117", "paper": "#5cb8e0", "bold": true}},
+      {"select": "album button.chosen", "style": {"ink": "#0d1117", "paper": "#5cb8e0", "bold": true}},
       {"select": "intake table::on", "style": {"ink": "#e8c26e"}},
       {"select": "intake table::code", "style": {"ink": "#c9b6f2", "bold": true}},
       {"select": "intake table::warn", "style": {"ink": "#f0a070", "bold": true}},

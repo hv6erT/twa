@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "evidence.hpp"
@@ -44,6 +45,29 @@ struct KeepFeatures {
     friend bool operator==(const KeepFeatures&, const KeepFeatures&) = default;
 };
 
+struct KeepWeights {
+    double bias = 2.0;
+    double value = 1.6;
+    double quality = 0.9;
+    double size = -0.4;
+    double copy = -4.0;
+    double bootleg = -3.0;
+    double classic = 1.2;
+
+    friend bool operator==(const KeepWeights&, const KeepWeights&) = default;
+};
+
+inline constexpr KeepWeights keep_start{};
+
+struct KeepLesson {
+    KeepFeatures features{};
+    bool kept = false;
+    std::string place{};
+    std::string name{};
+
+    friend bool operator==(const KeepLesson&, const KeepLesson&) = default;
+};
+
 [[nodiscard]] Quality quality_of(const Release& one, std::optional<std::chrono::minutes> reference);
 
 [[nodiscard]] Quality quality_filled(Quality one, const std::array<double, factors>& usual);
@@ -60,7 +84,9 @@ struct KeepFeatures {
 
 [[nodiscard]] double robust_z(double value, const Spread& spread);
 
-[[nodiscard]] double keep_chance(const KeepFeatures& one);
+[[nodiscard]] double keep_chance(const KeepFeatures& one, const KeepWeights& weights);
+
+[[nodiscard]] KeepWeights keep_learned(const std::vector<KeepLesson>& lessons);
 
 [[nodiscard]] std::array<double, 28> genre_affinity(const std::vector<std::uint32_t>& library, const std::vector<std::uint32_t>& counted);
 

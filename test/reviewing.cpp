@@ -469,6 +469,165 @@ TRIAL("Reviewing: a second copy suggested to remove, thrown away and taken back"
     SAME(shown.window->suggestions()->marks().front().mark, twa::Mark::keep);
 }
 
+// The marks of a suggestion as buttons under it, a click as its key: Keep on a copy to remove
+// is a lesson that it is kept, taken back with its mark. Removing it by Ctrl+Enter is a lesson that
+// it goes, written into suggestions.json before the window closes; the review after the removal
+// taken back weighs it by what it learned and says so.
+TRIAL("Reviewing: the buttons of marks, the lessons of keeping and removing learned") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    library(desk);
+
+    Shown shown{desk, scene};
+
+    if (shown.reviewed() == nullptr) {
+        OUGHT(false);
+
+        return;
+    }
+
+    UNTIL(desk.loop, !shown.window->suggestions()->counting());
+    shown.settled();
+
+    for (const std::string name : {"Heat (1995)", "Upał (1995)", "Solaris 1972", "Alien (1979)", "Ronin (1998)", "Thumbs.db"}) shown.intake->toggle(shown.at(name));
+
+    const auto row_of = [&shown](const std::string& key) -> std::optional<std::size_t> {
+        for (std::size_t at = 0; at < shown.window->lines().size(); ++at) {
+            const twa::IntakeForm::Line& line = shown.window->lines()[at];
+
+            if (line.kind == twa::IntakeForm::Line::Kind::suggestion && shown.window->suggestions()->all()[line.at].key == key) return at;
+        }
+
+        return std::nullopt;
+    };
+    const auto focused = [&](const std::string& key) {
+        const std::optional<std::size_t> row = row_of(key);
+
+        if (row) {
+            shown.window->list().focus();
+            shown.window->list().current = *row;
+            shown.settled();
+        }
+
+        return row.has_value();
+    };
+
+    OUGHT(focused("remove:Upał (1995)"));
+    OUGHT(scene.where(twa::said::review::button_keep()).has_value());
+    OUGHT(scene.where(twa::said::review::button_skip()).has_value());
+    OUGHT(!scene.where(twa::said::review::button_best()).has_value());
+    OUGHT(scene.where(twa::said::review::lessons_hint()).has_value());
+    OUGHT(scene.where(twa::said::review::keep_chance("").substr(0, 10)).has_value());
+
+    scene.click(*scene.where(twa::said::review::button_keep()));
+    shown.settled();
+
+    const twa::Suggestions& suggestions = *shown.window->suggestions();
+
+    OUGHT(!row_of("remove:Upał (1995)").has_value());
+    SAME(suggestions.marks().size(), std::size_t{1});
+    SAME(suggestions.lessons().size(), std::size_t{1});
+    OUGHT(suggestions.lessons().front().kept && suggestions.lessons().front().place == "Upał (1995)" && suggestions.lessons().front().features.copy);
+    SAME(twa::review_memory_read(text_at(desk, "/Filmy/.twa/suggestions.json")).lessons, suggestions.lessons());
+
+    shown.window->suggestions()->unmark(0);
+    shown.settled();
+
+    OUGHT(suggestions.lessons().empty());
+    OUGHT(focused("remove:Upał (1995)"));
+
+    scene.press(*Key::from_string("Space"));
+    shown.settled();
+    scene.press(*Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    OUGHT(!on_disk(desk, "/Filmy/Upał (1995)"));
+
+    const twa::ReviewMemory kept = twa::review_memory_read(text_at(desk, "/Filmy/.twa/suggestions.json"));
+
+    SAME(kept.lessons.size(), std::size_t{1});
+    OUGHT(!kept.lessons.front().kept && kept.lessons.front().place == "Upał (1995)");
+
+    scene.press(Key{U'z', tal::Mods{.ctrl = true}});
+    shown.settled();
+
+    if (shown.reviewed() == nullptr) {
+        OUGHT(false);
+
+        return;
+    }
+
+    UNTIL(desk.loop, !shown.window->suggestions()->counting());
+    shown.settled();
+
+    OUGHT(focused("remove:Upał (1995)"));
+
+    const twa::Suggestion* again = shown.window->suggestion();
+
+    OUGHT(again != nullptr && again->assessed && again->assessed->taught == 1);
+    OUGHT(scene.where(twa::said::review::keep_chance_taught(1, "", "1").substr(0, 10)).has_value());
+
+    const std::string chance = std::to_string(static_cast<int>(again->assessed->keep * 100.0 + 0.5));
+
+    OUGHT(scene.where(twa::said::review::keep_chance_taught(1, chance, "1")).has_value());
+}
+
+// A film to replace offers the best possible as a button, its key the same: either puts it away
+// while its files stay as they are.
+TRIAL("Reviewing: the best possible version as a button") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    library(desk);
+
+    Shown shown{desk, scene};
+
+    if (shown.reviewed() == nullptr) {
+        OUGHT(false);
+
+        return;
+    }
+
+    UNTIL(desk.loop, !shown.window->suggestions()->counting());
+    shown.settled();
+
+    std::optional<std::size_t> row;
+
+    for (std::size_t at = 0; at < shown.window->lines().size(); ++at) {
+        const twa::IntakeForm::Line& line = shown.window->lines()[at];
+
+        if (line.kind == twa::IntakeForm::Line::Kind::suggestion && shown.window->suggestions()->all()[line.at].group == twa::Suggested::upgrade) row = at;
+    }
+
+    OUGHT(row.has_value());
+
+    if (!row) return;
+
+    shown.window->list().focus();
+    shown.window->list().current = *row;
+    shown.settled();
+
+    const twa::Suggestion upgrade = *shown.window->suggestion();
+
+    SAME(tal::wait(desk.loop, twa::item_printed(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, Path{"/Filmy/" + upgrade.place}, true)), upgrade.print);
+
+    OUGHT(scene.where(twa::said::review::button_best()).has_value());
+    OUGHT(!scene.where(twa::said::review::button_keep()).has_value());
+    OUGHT(scene.where(twa::said::review::best_hint()).has_value());
+
+    scene.click(*scene.where(twa::said::review::button_best()));
+    shown.settled();
+
+    const twa::Suggestions& suggestions = *shown.window->suggestions();
+
+    SAME(suggestions.marks().size(), std::size_t{1});
+    OUGHT(suggestions.marks().front().mark == twa::Mark::best && suggestions.marks().front().print == upgrade.print);
+    OUGHT(suggestions.lessons().empty());
+    OUGHT(std::none_of(suggestions.all().begin(), suggestions.all().end(), [&upgrade](const twa::Suggestion& one) { return one.key == upgrade.key; }));
+    OUGHT(scene.where(twa::said::review::mark_best()).has_value());
+}
+
 // What the options do not report stays out of the window: with every report off nothing stands
 // out; without junk reported, no junk goes to the trash. Without the network the review says what lies on the disk all the same: Ronin lacks its
 // background, said, but nothing is added, so it is not chosen; the poster too small of Heat is not

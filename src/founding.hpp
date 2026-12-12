@@ -31,6 +31,8 @@ struct LibraryChosen : tal::Event {
     Library library;
 };
 
+struct LessonsForgotten : tal::Event {};
+
 class LibraryChoices : public tal::Column {
 public:
     LibraryChoices();
@@ -42,6 +44,8 @@ public:
     [[nodiscard]] tal::Table& list() const { return *list_; }
 
     void point_at_kind();
+
+    void learned(std::size_t kept, std::size_t removed);
 
 private:
     enum class Pick {
@@ -76,7 +80,8 @@ private:
         trash7,
         trash30,
         trash90,
-        trash_never
+        trash_never,
+        forget
     };
 
     [[nodiscard]] static int threshold_of(Pick one);
@@ -93,6 +98,8 @@ private:
 
     void chosen(std::size_t row);
 
+    void unasked();
+
     [[nodiscard]] bool picked(Pick one) const;
 
     Library library_;
@@ -102,6 +109,8 @@ private:
     std::shared_ptr<Rows> rows_;
     tal::Table* list_ = nullptr;
     std::string glyphs_;
+    std::optional<std::pair<std::size_t, std::size_t>> lessons_;
+    bool forgetting_ = false;
     tal::Hooks hooks_;
 };
 

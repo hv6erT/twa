@@ -15,11 +15,24 @@
 #include "item.hpp"
 #include "itemforms.hpp"
 #include "journal.hpp"
+#include "itempane.hpp"
 #include "said.hpp"
+#include "suggestions.hpp"
 
 namespace twa {
 
 namespace {
+
+// The key of the best possible version as the panel says it: the first letter of the review
+// (`review_letter`), upper.
+std::string best_key() {
+    const char32_t letter = review_letter(0);
+    std::string made;
+
+    tal::text::encoded(made, letter >= U'a' && letter <= U'z' ? letter - U'a' + U'A' : letter);
+
+    return made;
+}
 
 // The largest cover read from the disk or a file for the picture of the card.
 constexpr std::size_t cover_bytes = std::size_t{8} << 20;
@@ -88,6 +101,7 @@ AlbumCard::AlbumCard(tal::Port<tal::fs::Files> files, std::vector<std::shared_pt
 AlbumCard::~AlbumCard() {
     looks_.cancel();
     writes_.cancel();
+    bests_.cancel();
 }
 
 // An album card out of its record in a layout: its id and the card it follows.
@@ -235,6 +249,7 @@ void AlbumCard::shown(std::optional<tal::fs::Entry> entry) {
     picked_.reset();
     asking_ = false;
     silent_ = false;
+    best_.reset();
     cover_.clear();
     cover_there_ = false;
     ++pictured_;
@@ -358,7 +373,50 @@ tal::Task<void> AlbumCard::read(tal::fs::Entry entry, std::uint64_t generation) 
     restated();
     retitled();
 
+    if (folder && known_.standing == Standing::placed) bests_.run(best_looked(place, generation));
+
     if (!tracks_.empty()) co_await asked(generation);
+}
+
+// N or its button on an album in its place: its mark of the best possible put on or taken off
+// (`best_toggled`), once what it is is known.
+void AlbumCard::toggle_best() {
+    if (!best_ || !folder_) return;
+
+    bests_.run(best_toggled(*folder_, generation_));
+}
+
+// Whether the album in `folder` is marked the best possible in the review of its library, as its
+// files are now (`best_marked`), as long as nothing else is shown meanwhile (`generation`).
+tal::Task<void> AlbumCard::best_looked(tal::Path folder, std::uint64_t generation) {
+    const bool marked = co_await best_marked(files_, root_, std::move(folder), true);
+
+    if (generation != generation_) co_return;
+
+    best_ = marked;
+    restated();
+}
+
+// The mark of the best possible of the album in `folder` switched (`best_switched`), as long as
+// nothing else is shown meanwhile (`generation`); a trouble of the disk is said, the mark as it was.
+tal::Task<void> AlbumCard::best_toggled(tal::Path folder, std::uint64_t generation) {
+    bool on = false;
+
+    try {
+        on = co_await best_switched(files_, root_, std::move(folder), true);
+    } catch (const tal::Trouble& why) {
+        if (generation != generation_) co_return;
+
+        trouble_ = why.what();
+        restated();
+
+        co_return;
+    }
+
+    if (generation != generation_) co_return;
+
+    best_ = on;
+    restated();
 }
 
 // The releases of the album from the sources, weighed against the album on the disk (`albums_judged`); the best one chosen when it is certain or close. The
@@ -549,13 +607,15 @@ AlbumView::AlbumView(std::shared_ptr<AlbumCard> card) : View(card), lines_(std::
     sheet_ = &column.children().add<Sheet>(lines_);
     sheet_->heading = false;
     sheet_->share(tal::Share{1, 0});
-    hint_ = &column.children().add<tal::Label>(said::album::hint());
+    hint_ = &column.children().add<tal::Label>(said::album::hint(best_key()));
     hint_->add_class("hint");
     hint_->wrap = true;
     answers_ = &column.children().add<tal::Row>(2);
     save_ = std::make_shared<tal::Action>(said::album::save("0"));
+    best_ = std::make_shared<tal::Action>(said::album::best_button(), review_letter(0));
 
     hooks_.add(save_->on<tal::Run>([this](tal::Run&) { album().write(); }));
+    hooks_.add(best_->on<tal::Run>([this](tal::Run&) { album().toggle_best(); }));
     hooks_.add(card->on<Restated>([this](Restated&) { shown(); }));
     hooks_.add(on<tal::Arranged>([this](tal::Arranged&) { retired_.clear(); }));
     hooks_.add(sheet_->on<tal::Picked>([this](tal::Picked& what) {
@@ -578,6 +638,13 @@ AlbumView::AlbumView(std::shared_ptr<AlbumCard> card) : View(card), lines_(std::
         if (what.key == *tal::Key::from_string("Ctrl+S")) {
             what.take();
             album().write();
+
+            return;
+        }
+
+        if (what.key.mods() == tal::Mods{} && letter != 0 && tal::text::lowered(letter) == review_letter(0)) {
+            what.take();
+            album().toggle_best();
         }
     }));
     shown();
@@ -642,6 +709,8 @@ void AlbumView::shown() {
         else if (card.silent()) standing += said::album::silent();
         else if (card.releases().empty()) standing += said::album::unknown();
         else standing += said::album::releases(card.releases().size(), many);
+
+        if (card.best().value_or(false)) standing += " · " + said::album::best();
 
         if (card.stage() == AlbumCard::Stage::writing) standing += " · " + said::album::writing(std::to_string(card.written()), std::to_string(card.changes() + card.written()));
         else if (!card.trouble().empty()) standing += " · " + said::album::failed(card.trouble());
@@ -716,6 +785,12 @@ void AlbumView::shown() {
         save_->text(said::album::save(std::to_string(card.changes())));
         (void)answers_->children().add<tal::Button>(save_);
     }
+
+    if (ready && card.best()) {
+        tal::Button& button = answers_->children().add<tal::Button>(best_);
+
+        if (*card.best()) button.add_class("chosen");
+    }
 }
 
 // Changes the title of `track` in its row: a field over its title after the arrow, with the title
@@ -771,7 +846,7 @@ void AlbumView::ended(bool taking) {
     editing_.reset();
     sheet_->covered.reset();
     sheet_->focusing = false;
-    hint_->text = said::album::hint();
+    hint_->text = said::album::hint(best_key());
     retired_.push_back(sheet_->children().remove(*going));
     sheet_->focus();
 

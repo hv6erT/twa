@@ -1194,6 +1194,18 @@ std::string print_said(const std::string& sum) {
     return made;
 }
 
+// The section of the review of an item in its place (`best`, once read): whether its version is
+// the best possible, an action (Enter puts the mark on or takes it off). None before that is known.
+std::optional<SheetSection> review_section(const SheetSource& source) {
+    if (!source.best) return std::nullopt;
+
+    SheetGroup group{said::sheet::groups::version(), {}};
+
+    group.rows.push_back(SheetRow{"review.best", said::sheet::names::best(), flag_said(*source.best), *source.best ? said::sheet::best_unmark() : said::sheet::best_mark(), RowKind::action});
+
+    return SheetSection{"review", said::sheet::sections::review(), {std::move(group)}};
+}
+
 // The section of the print of the film of an item in a library of films (`printable`): its samples
 // as the library keeps them (none yet before a review or an intake prints it), the print of all its
 // bytes, or that it is not counted yet (an action: Enter counts it, reading the whole file) or is
@@ -1806,6 +1818,8 @@ PropertySheet sheet_of(const SheetSource& source) {
         }
 
         if (std::optional<SheetSection> print = print_section(source)) made.sections.push_back(std::move(*print));
+
+        if (std::optional<SheetSection> review = review_section(source)) made.sections.push_back(std::move(*review));
     }
 
     made.sections.push_back(file_section(source.entry, source.described));

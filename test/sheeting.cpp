@@ -854,7 +854,7 @@ TRIAL("Properties: the card of an item of a library") {
     OUGHT(!card.poster_picture().empty());
     SAME(view.head().front(), std::string{"Łowca androidów"});
     SAME(view.head()[1], std::string{"(1982)"});
-    OUGHT(ids_of(card.sheet()) == (std::vector<std::string>{"nfo", "identity", "files", "poster", "print", "file"}));
+    OUGHT(ids_of(card.sheet()) == (std::vector<std::string>{"nfo", "identity", "files", "poster", "print", "review", "file"}));
 
     const std::string standing = *view.standing().text;
 

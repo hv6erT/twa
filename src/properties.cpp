@@ -30,6 +30,7 @@
 #include "said.hpp"
 #include "shelving.hpp"
 #include "soundtags.hpp"
+#include "suggestions.hpp"
 
 // The card of properties: what any entry is, alone or with others marked beside it, and what its
 // media are, as a sheet of sections (`sheet_of`), with a filter and switches that narrow what is in
@@ -43,6 +44,18 @@ namespace twa {
 using namespace std::chrono_literals;
 
 namespace {
+
+// Where the review of a library takes the item `one`: a series by its folder, a film in a folder of
+// its own by that folder, a film loose in the library by its file.
+tal::Path reviewed_place(const Item& one) {
+    if (one.kind == NfoKind::tvshow) return one.where;
+
+    return one.foldered ? one.video.parent() : one.video;
+}
+
+// Whether the review prints the item `one` by the files within its place (`reviewed_place`).
+bool reviewed_whole(const Item& one) { return one.kind == NfoKind::tvshow || one.foldered; }
+
 
 // The picture that the head of `card` keeps room for: a poster for a film or a series (an item of
 // a library, or a film alone), a square cover for a track alone; none for anything else.
@@ -691,6 +704,49 @@ void PropertiesCard::toggle_others() {
     sheeted();
 }
 
+// Enter on the version of an item: its mark of the best possible put on or taken off
+// (`best_toggled`), once what it is is known.
+void PropertiesCard::toggle_best() {
+    if (!item_ || !best_) return;
+
+    bests_.run(best_toggled(*item_, generation_));
+}
+
+// Whether the item `item` is marked the best possible in the review of its library, as its files
+// are now (`best_marked`), as long as nothing else is shown meanwhile (`generation`); the sheet
+// follows.
+tal::Task<void> PropertiesCard::best_looked(Item item, std::uint64_t generation) {
+    const bool marked = co_await best_marked(files_, item.root, reviewed_place(item), reviewed_whole(item));
+
+    if (generation != generation_) co_return;
+
+    best_ = marked;
+    sheeted();
+}
+
+// The mark of the best possible of the item `item` switched (`best_switched`), the sheet following
+// as long as nothing else is shown meanwhile (`generation`). A trouble of the disk leaves it as it
+// was, said.
+tal::Task<void> PropertiesCard::best_toggled(Item item, std::uint64_t generation) {
+    bool on = false;
+
+    try {
+        on = co_await best_switched(files_, item.root, reviewed_place(item), reviewed_whole(item));
+    } catch (const tal::Trouble& why) {
+        if (generation != generation_) co_return;
+
+        trouble_ = why.what();
+        sheeted();
+
+        co_return;
+    }
+
+    if (generation != generation_) co_return;
+
+    best_ = on;
+    sheeted();
+}
+
 // Enter on the loudness measured (`album` for the album's): the gain and the peak of each track as
 // changes that wait, and those of the album shared by all; false when nothing was measured.
 bool PropertiesCard::measured_taken(bool album) {
@@ -1097,6 +1153,7 @@ tal::Task<void> PropertiesCard::itemized(tal::fs::Entry entry, std::uint64_t gen
     if (generation != generation_) co_return;
 
     item_ = std::move(found);
+    best_.reset();
     telecasts_.clear();
     imdb_rating_.clear();
     poster_loading_ = item_ && item_->poster_there;
@@ -1107,6 +1164,8 @@ tal::Task<void> PropertiesCard::itemized(tal::fs::Entry entry, std::uint64_t gen
     }
 
     sheeted();
+
+    if (item_ && item_->kind != NfoKind::episode) bests_.run(best_looked(*item_, generation));
 
     if (poster_loading_) {
         tal::Task<tal::Bytes> drawing = poster_read(files_, *item_);
@@ -1250,6 +1309,7 @@ void PropertiesCard::sheeted() {
             one.placed = item_placed(*item_, known);
             one.telecasts = &telecasts_;
             one.open_seasons = &open_seasons_;
+            one.best = one.placed && item_->kind != NfoKind::episode ? best_ : std::nullopt;
 
             if (seen != nullptr) {
                 one.sign = std::string{standing_sign(seen->standing)};
@@ -2489,7 +2549,7 @@ void PropertiesView::entered() {
 
 // Enter on a row that does something other than change: a number opens the page of the item at
 // its source, a file opens, the print of the whole film is counted, a season opens or closes, the
-// other fields of the tags fold out or back, the loudness measured goes into the tags (of the
+// other fields of the tags fold out or back, the mark of the best possible version goes on or off, the loudness measured goes into the tags (of the
 // album too), a row of MusicBrainz opens its page; whether it was such.
 bool PropertiesView::acted(const SheetRow& row) {
     PropertiesCard& card = properties();
@@ -2518,6 +2578,8 @@ bool PropertiesView::acted(const SheetRow& row) {
         card.toggle_season(std::stoi(row.raw));
     } else if (row.key == "tags.others") {
         card.toggle_others();
+    } else if (row.key == "review.best") {
+        card.toggle_best();
     } else if (row.key == "loud.measured" || row.key == "loud.album") {
         (void)card.measured_taken(row.key == "loud.album");
     } else if (row.key.starts_with("mb.") && !row.raw.empty()) {

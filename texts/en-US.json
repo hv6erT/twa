@@ -222,6 +222,19 @@
     "report-narrow-hint": "under 600 px",
     "report-junk": "junk in the folders",
     "report-junk-hint": "and blocked files",
+    "lessons": "removal weights",
+    "lessons-hint": {
+      "one": "from {} decision: keep {} · remove {}",
+      "other": "from {} decisions: keep {} · remove {}"
+    },
+    "lessons-none": "the starting ones",
+    "forget": "Forget what I learned",
+    "forget-hint": "the weights go back to the starting ones",
+    "forget-sure": {
+      "one": "Forget {} decision?",
+      "other": "Forget {} decisions?"
+    },
+    "forget-sure-hint": "Enter forgets · Esc keeps",
     "report-albums": "uneven albums",
     "report-albums-hint": "gaps, repeats, two formats",
     "report-lossless": "fake lossless",
@@ -1203,7 +1216,9 @@
     "cover_there": "cover.jpg in the album",
     "cover_embedded": "cover from a file, not saved on the disk",
     "cover_none": "no cover",
-    "hint": "a digit picks the release · Enter on a track changes its title in the row · Ctrl+S writes the tags · Ctrl+Z undoes · the cover and the sources come from the library review (Alt+U)",
+    "hint": "a digit picks the release · Enter on a track changes its title in the row · Ctrl+S writes the tags · Ctrl+Z undoes · {} best possible · the cover and the sources come from the library review (Alt+U)",
+    "best": "best possible",
+    "best-button": "Best possible",
     "editing": "Enter takes the title · Esc leaves it",
     "save": "Write tags ({})",
     "writing": "Writing the tags: {} of {}…",
@@ -1620,8 +1635,14 @@
     "missing-season": "season {} missing",
     "mark-skip": "skipped",
     "mark-keep": "kept",
-    "mark-best": "best available",
+    "mark-best": "best possible",
     "mark-complete": "complete as it can be",
+    "button-best": "Best possible",
+    "button-complete": "Complete as it can be",
+    "button-keep": "Keep",
+    "button-skip": "Skip",
+    "lessons-hint": "K and removing by Ctrl+Enter teach this library's weights.",
+    "best-hint": "The best mark lapses once the files change.",
     "suggesting": "suggestions: {} of {}",
     "listening": "suggestions: spectrum {} of {}",
     "collecting": "suggestions: collections {} of {}",
@@ -1687,7 +1708,7 @@
     "removing": "removes {} ({})",
     "reclaim": "to reclaim: {}",
     "keys-remove": "Space or Del marks · {} keep · {} skip · {} show in the panel",
-    "keys-upgrade": "{} best available · {} skip · {} show in the panel",
+    "keys-upgrade": "{} best possible · {} skip · {} show in the panel",
     "quality-heading": "Quality Q",
     "quality-this": "Q {}",
     "value-heading": "Value V",
@@ -1710,6 +1731,10 @@
     "genres-lift": "genres: affinity +{}",
     "genres-none": "genres: the IMDb index has none · refresh it in the Options",
     "keep-chance": "The chance you keep it: {}%.",
+    "keep-chance-taught": {
+      "one": "The chance you keep it: {}% · weights learned from {} decision.",
+      "other": "The chance you keep it: {}% · weights learned from {} decisions."
+    },
     "reclaim-item": "You reclaim {}.",
     "copy-better": "The better copy: {} (Q {}).",
     "classic": "a classic",
@@ -2052,6 +2077,8 @@
     "directed": "dir. {}",
     "subtitles-chip": "subtitles {}",
     "described": "description (NFO)",
+    "best-mark": "Enter marks it",
+    "best-unmark": "Enter takes it off",
     "chapters-note": {
       "one": "{} chapter",
       "other": "{} chapters"
@@ -2075,6 +2102,7 @@
       "poster": "Poster",
       "seasons": "Seasons",
       "print": "Print",
+      "review": "Review",
       "loudness": "Loudness",
       "musicbrainz": "MusicBrainz"
     },
@@ -2097,6 +2125,7 @@
       "poster": "Poster",
       "seasons": "Seasons",
       "print": "Print of the file",
+      "version": "Version",
       "shared": "{} shared",
       "each": "{} of each one",
       "loudness": "Loudness",
@@ -2148,7 +2177,8 @@
       "brands": "Brands",
       "print-samples": "Samples",
       "print-whole": "Whole",
-      "print-twin": "Twin"
+      "print-twin": "Twin",
+      "best": "Best possible"
     },
     "drawn": "{} (picture)",
     "filter": "Filter",

@@ -34,7 +34,9 @@
 #include "said.hpp"
 #include "screen.hpp"
 #include "sheet.hpp"
+#include "itempane.hpp"
 #include "sieve.hpp"
+#include "suggestions.hpp"
 #include "workspace.hpp"
 #include "seeking.hpp"
 
@@ -619,4 +621,56 @@ TRIAL("Album: the cover loads in its frame, then says it cannot be read") {
     OUGHT(!view.picture().loading() && view.picture().failed());
     OUGHT(!scene.where(twa::said::item::loading_cover()).has_value() && !scene.where(twa::said::item::no_cover()).has_value());
     OUGHT(scene.where(unreadable.substr(0, unreadable.find(' '))).has_value());
+}
+
+// An album in its place marked the best possible from its card: its key (N in Polish) in its lines
+// puts the mark on, by the print the review takes of its folder, the state says so and its button
+// is lit; a click on the button takes it off. The hint says the key.
+TRIAL("Album: the best possible version marked by N and by its button") {
+    Desk desk;
+    Scene scene{{.screen = {180, 44}}};
+
+    stocked(desk);
+    scripted(desk);
+
+    Shown shown{desk, scene};
+
+    shown.opened("Nokturny (1996)");
+
+    AlbumCard* card = shown.album();
+
+    OUGHT(card != nullptr);
+
+    if (card == nullptr) return;
+
+    UNTIL(desk.loop, card->best().has_value());
+    shown.settled();
+
+    const twa::AlbumView& view = shown.view();
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    const auto marks = [&desk, &files] { return tal::wait(desk.loop, twa::review_memory_at(files, Path{"/Muzyka"})).marks; };
+
+    OUGHT(!*card->best());
+    OUGHT(scene.where(twa::said::album::best_button()).has_value());
+    const char32_t key = twa::review_letter(0);
+
+    OUGHT(view.table().focused());
+    OUGHT(scene.where(twa::said::album::hint(std::string(1, static_cast<char>(key - U'a' + U'A'))).substr(0, 20)).has_value());
+    OUGHT(view.standing().text->find(twa::said::album::best()) == std::string::npos);
+
+    scene.press(Key{key});
+    shown.settled();
+
+    const std::string print = tal::wait(desk.loop, twa::item_printed(files, Path{"/Muzyka"}, Path{"/Muzyka/Chopin/Nokturny (1996)"}, true));
+
+    OUGHT(card->best().value_or(false));
+    OUGHT(view.standing().text->find(twa::said::album::best()) != std::string::npos);
+    SAME(marks().size(), std::size_t{1});
+    OUGHT(marks().front().mark == twa::Mark::best && marks().front().place == "Chopin/Nokturny (1996)" && marks().front().print == print);
+
+    scene.click(*scene.where(twa::said::album::best_button()));
+    shown.settled();
+
+    OUGHT(!card->best().value_or(true));
+    OUGHT(marks().empty());
 }
