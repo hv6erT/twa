@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <stdexcept>
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -18,6 +19,7 @@
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/process.hpp"
+#include "tal/meta.hpp"
 #include "tal/scene.hpp"
 #include "tal/text.hpp"
 #include "tal/window.hpp"
@@ -31,6 +33,7 @@
 #include "library.hpp"
 #include "said.hpp"
 #include "screen.hpp"
+#include "sounds.hpp"
 #include "suggestions.hpp"
 
 // W12a. What the review suggests: the gaps of a series by its seasons, the ratings of the library
@@ -779,6 +782,117 @@ TRIAL("Suggestions: the quality of music, albums mixed, recordings doubled") {
 
 namespace {
 
+// Spectra at `rate` of `frames` frames of 4096 samples, each bin's power in dB as `power` says of
+// its frequency and its frame.
+tal::meta::Spectra spectra_of(std::uint32_t rate, std::size_t frames, const std::function<double(double, std::size_t)>& power, std::uint16_t depth = 16, std::uint16_t used = 16) {
+    tal::meta::Spectra made;
+
+    made.rate = rate;
+    made.depth = depth;
+    made.used = used;
+    made.size = 4096;
+
+    for (std::size_t frame = 0; frame < frames; ++frame) {
+        std::vector<float> bins(2049);
+
+        for (std::size_t at = 0; at < bins.size(); ++at) bins[at] = static_cast<float>(power(static_cast<double>(at) * rate / 4096.0, frame));
+
+        made.frames.push_back(std::move(bins));
+    }
+
+    return made;
+}
+
+}
+
+// W12e. What spectra tell: a band whole, the wall of an encoder at 16 kHz with the band over it
+// gone in every frame, a gentle analogue fall, a CD's own filter near 22 kHz, sound resampled up to
+// 96 kHz and 16 bits written as 24; albums by their tracks' logits and their bands together. Then
+// a library's albums heard: a FLAC album lossy once is to replace (its q from its cutoff), a false
+// hi-res one when it takes over twice what it needs, not a true one; and what was heard is kept.
+TRIAL("Suggestions: spectra judged, albums lossy once and false hi-res") {
+    const twa::SpectrumJudged whole = twa::spectrum_judged(spectra_of(44100, 6, [](double, std::size_t frame) { return -60.0 + static_cast<double>(frame % 2); }));
+
+    OUGHT(!whole.cutoff.has_value() && whole.slope == 0.0 && whole.lossy < 0.15 && !whole.upsampled && !whole.padded);
+    SAME(whole.bands.size(), twa::spectrum_bands);
+
+    const twa::SpectrumJudged wall = twa::spectrum_judged(spectra_of(44100, 6, [](double hertz, std::size_t) { return hertz < 16000.0 ? -60.0 : -160.0; }));
+
+    OUGHT(wall.cutoff && std::abs(*wall.cutoff - 16000.0) < 300.0);
+    OUGHT(wall.marked && wall.slope > 60.0 && wall.holes == 1.0 && wall.lossy > twa::lossy_from);
+
+    const twa::SpectrumJudged analogue = twa::spectrum_judged(spectra_of(44100, 6, [](double hertz, std::size_t) { return -60.0 - 50.0 * hertz / 22050.0; }));
+
+    OUGHT(analogue.lossy < 0.3);
+
+    const twa::SpectrumJudged cd = twa::spectrum_judged(spectra_of(44100, 6, [](double hertz, std::size_t) { return hertz < 21500.0 ? -60.0 : -160.0; }));
+
+    OUGHT(cd.slope == 0.0 && cd.lossy < 0.15);
+
+    const twa::SpectrumJudged upsampled = twa::spectrum_judged(spectra_of(96000, 6, [](double hertz, std::size_t) { return hertz < 22050.0 ? -60.0 : -160.0; }, 24, 24));
+
+    OUGHT(upsampled.upsampled && !upsampled.padded);
+
+    const twa::SpectrumJudged padded = twa::spectrum_judged(spectra_of(44100, 6, [](double, std::size_t) { return -60.0; }, 24, 16));
+
+    OUGHT(padded.padded && !padded.upsampled);
+    OUGHT(twa::lossy_together({wall, wall, whole}) > 0.5 && twa::lossy_together({wall, whole, whole}) < 0.5);
+    SAME(twa::lossy_together({}), 0.0);
+    SAME(twa::bands_together({whole, whole}).size(), twa::spectrum_bands);
+    OUGHT(twa::bands_together({}).empty());
+
+    twa::Track flac = sounding("One More Time", "flac", 900, "", 320, "Daft Punk");
+
+    flac.where = Path{"/Muzyka/Daft Punk/Discovery (2001)/01.flac"};
+
+    twa::Track hires = flac;
+
+    hires.where = Path{"/Muzyka/Daft Punk/Alive (2007)/01.flac"};
+
+    const auto album = [](const std::string& place, const twa::Track& track, std::vector<twa::SpectrumJudged> heard) {
+        twa::MusicAlbum made;
+
+        made.place = place;
+        made.print = "p" + place;
+        made.name = place;
+        made.tracks = {track, track};
+        made.sizes = {40'000'000, 40'000'000};
+        made.heard = std::move(heard);
+
+        return made;
+    };
+    const std::vector<Suggestion> made =
+        twa::music_suggested({album("Discovery", flac, {wall, wall}), album("Alive", hires, {upsampled, upsampled}), album("True", flac, {whole}), album("Padded", flac, {padded})});
+    std::vector<std::string> keys;
+
+    for (const Suggestion& one : made) keys.push_back(one.key);
+
+    SAME(keys, (std::vector<std::string>{"upgrade:Discovery", "upgrade:Alive"}));
+
+    if (made.size() == 2) {
+        OUGHT(made[0].sounded && made[0].sounded->lossy && *made[0].sounded->lossy > twa::lossy_from);
+        OUGHT(made[0].sounded->sound.q && std::abs(*made[0].sounded->sound.q - twa::bitrate_q(twa::lowpass_kilobits(16000))) < 0.02);
+        OUGHT(made[1].sounded && made[1].sounded->upsampled && made[1].sounded->reclaim > 40'000'000);
+    }
+
+    twa::AlbumMeasured measured{"Discovery", "p", {flac}, {"01.flac"}, {0}, {wall}};
+    const std::vector<twa::AlbumMeasured> back = twa::albums_measured_read(twa::measured_written({}, {measured}));
+
+    SAME(back.size(), std::size_t{1});
+
+    if (!back.empty()) {
+        SAME(back.front().heard_tracks, std::vector<std::size_t>{0});
+        SAME(back.front().heard.size(), std::size_t{1});
+
+        if (!back.front().heard.empty()) {
+            OUGHT(back.front().heard.front().cutoff == wall.cutoff && back.front().heard.front().marked && back.front().heard.front().bands.size() == twa::spectrum_bands);
+            OUGHT(std::abs(back.front().heard.front().lossy - wall.lossy) < 1e-9);
+        }
+    }
+}
+
+namespace {
+
 // A library of series at /Seriale: The Wire, numbered 1438 at TMDB by its description, of whose
 // three seasons TMDB lists four, two and three episodes, all aired; the folder holds the first
 // season but its third episode, the second whole and nothing of the third.
@@ -1285,3 +1399,103 @@ TRIAL("Reviewing: music to replace and recordings doubled, removed whole and in 
     OUGHT(tal::wait(desk.loop, desk.memory->look(Path{"/Muzyka/Queen/Live Killers (1979)/02 - Mustapha.mp3"})).has_value());
     OUGHT(tal::wait(desk.loop, desk.memory->look(Path{"/Muzyka/Queen/A Night at the Opera (1975)/01 - Bohemian Rhapsody.mp3"})).has_value());
 }
+
+namespace {
+
+// A library of music at /Muzyka of two albums of FLAC, four tracks each, tagged: Discovery (2001)
+// by Daft Punk, white noise that went through MP3 at 64 kb/s on the way; Homework (1997), white
+// noise whole to 22 kHz.
+void flacs(Desk& desk) {
+    desk.folder("/Muzyka");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+
+    const auto album = [&desk](const std::string& title, int year, std::string_view sound) {
+        const std::string folder = "/Muzyka/Daft Punk/" + title + " (" + std::to_string(year) + ")";
+
+        desk.folder(folder);
+
+        for (std::uint32_t number = 1; number <= 4; ++number) {
+            const std::string name = "Track " + std::to_string(number);
+            const Path file{folder + "/0" + std::to_string(number) + " - " + name + ".flac"};
+            tal::meta::Edit edit;
+
+            desk.file(file.text(), std::string{sound});
+            edit.title = name;
+            edit.artist = "Daft Punk";
+            edit.album_artist = "Daft Punk";
+            edit.album = title;
+            edit.date = std::to_string(year);
+            edit.track = number;
+            tal::wait(desk.loop, tal::meta::written(file, edit, {}, tal::Port<tal::fs::Files>{desk.memory}));
+        }
+    };
+
+    album("Discovery", 2001, twa::sounds::lossy);
+    album("Homework", 1997, twa::sounds::band);
+}
+
+}
+
+// W12e. The review of a library of FLAC listens to its albums after counting: Discovery, whose
+// spectrum is cut where MP3 cut it, is suggested to replace as fake, with its spectrum and the
+// evidence in the pane; Homework, whole to 22 kHz, is not. What was heard is kept, so a second
+// review hears nothing anew.
+TRIAL("Reviewing: FLAC heard, a fake one suggested to replace with its spectrum") {
+    Desk desk;
+    Scene scene{{.screen = {160, 46}}};
+
+    flacs(desk);
+
+    Shown shown{desk, scene, Path{"/Muzyka"}};
+    twa::IntakeForm* window = shown.reviewed();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    UNTIL(desk.loop, !window->suggestions()->listening());
+    shown.settled();
+
+    const twa::Suggestions& suggestions = *window->suggestions();
+    std::vector<std::string> keys;
+
+    for (const Suggestion& one : suggestions.all()) keys.push_back(one.key);
+
+    SAME(keys, std::vector<std::string>{"upgrade:Daft Punk/Discovery (2001)"});
+    SAME(suggestions.to_hear(), std::size_t{2});
+    OUGHT(scene.where("Daft Punk · Discovery · " + twa::said::review::fake_lossless()).has_value());
+    OUGHT(scene.where(twa::said::review::figure_fake()).has_value());
+
+    if (keys.size() != 1) return;
+
+    shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion));
+
+    SAME(window->heading(), std::string{"Daft Punk · Discovery"});
+
+    const auto has = [&window](const std::string& start) {
+        return std::any_of(window->detail().begin(), window->detail().end(), [&start](const std::string& line) { return line.starts_with(start); });
+    };
+
+    OUGHT(has("── " + twa::said::review::spectrum_heading()));
+    OUGHT(has("── " + twa::said::review::evidence_heading()));
+    OUGHT(has(twa::said::review::evidence_slope()));
+    OUGHT(has(twa::said::review::lossy_verdict("").substr(0, 12)));
+
+    const std::string cache = text_of(desk, "/Muzyka/.twa/suggestions-cache.json");
+
+    OUGHT(cache.find("\"heard\"") != std::string::npos && cache.find("\"lossy\"") != std::string::npos);
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+
+    window = shown.reviewed();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    UNTIL(desk.loop, !window->suggestions()->listening());
+
+    SAME(window->suggestions()->all().size(), std::size_t{1});
+}
+

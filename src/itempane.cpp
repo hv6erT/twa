@@ -1745,6 +1745,14 @@ void ItemPane::sounded(const Suggestion& one) {
 
     if (weighed.editions) place += " · " + said::review::editions_chip(std::to_string(*weighed.editions));
 
+    const bool once_lossy = weighed.lossy && *weighed.lossy >= lossy_from;
+
+    if (one.group == Suggested::upgrade && (once_lossy || weighed.reclaim > 0) && !weighed.heard.empty()) {
+        heard(one);
+
+        return;
+    }
+
     if (one.group == Suggested::remove) {
         chips.push_back(SheetChip{said::review::doubled_chip(std::to_string(weighed.doubled.size()), std::to_string(weighed.local.size())), false, true});
         chips.push_back(SheetChip{tal::text::size(weighed.bytes())});
@@ -1862,6 +1870,118 @@ void ItemPane::sounded(const Suggestion& one) {
     sections_->line(sound.mixed ? said::review::mixed_verdict(std::to_string(sound.sources.size())) : said::review::weak_verdict(q_said(sound.q)));
     sections_->line(said::review::upgrade_priority(tal::text::number(one.priority, 1)), "title");
     sections_->line(said::review::upgrade_hint(), "hint");
+    detail_ = sections_->lines();
+}
+
+// The suggestion `one` of an album whose FLAC was lossy once or whose hi-res is not in the pane, as
+// its spectra tell (`SpectrumJudged`): its name with chips (its format, where the spectrum is cut),
+// its place with how many tracks were heard; the mean spectrum of the tracks heard in 48 columns
+// from 0 to half the rate (the bands of each together) and a row 11 dB, the loudest band on top (█ the upper half of a row, ▄ the
+// lower), the kilohertz under it; the evidence (the cutoff and the encoder it is typical of, the
+// slope, the holes over 16 kHz, the tracks heard that tell it; or that it is resampled up, or its
+// bits); and the verdict with what replacing it would free.
+void ItemPane::heard(const Suggestion& one) {
+    constexpr int rows = 9;
+    constexpr std::size_t spectrum_columns = 48;
+    constexpr double row_db = 11.0;
+    const AlbumSounded& weighed = *one.sounded;
+    const SpectrumJudged& first = weighed.heard.front();
+    const bool once_lossy = weighed.lossy && *weighed.lossy >= lossy_from;
+    std::vector<double> cutoffs;
+
+    for (const SpectrumJudged& spectrum : weighed.heard)
+        if (spectrum.cutoff) cutoffs.push_back(*spectrum.cutoff);
+
+    const std::optional<double> cutoff = cutoffs.empty() ? std::nullopt : std::optional<double>{median_of(cutoffs)};
+    const std::string kilohertz = cutoff ? tal::text::number(*cutoff / 1000.0, 1) : std::string{};
+    std::vector<SheetChip> chips{SheetChip{"FLAC " + std::to_string(first.depth) + "/" + tal::text::number(static_cast<double>(first.rate) / 1000.0, 1)}};
+
+    if (once_lossy && cutoff) chips.push_back(SheetChip{said::review::spectrum_chip(kilohertz), false, true});
+
+    heading_ = one.name;
+    head_->shown(heading_, chips, one.place + "/ · " + said::review::spectrum_place(std::to_string(weighed.heard.size())), {});
+    bar_->shown(heading_, chips);
+
+    const std::vector<float> together = bands_together(weighed.heard);
+    std::vector<double> bands;
+
+    for (std::size_t column = 0; column < spectrum_columns && !together.empty(); ++column) {
+        const std::size_t from = column * together.size() / spectrum_columns;
+        const std::size_t to = std::max(from + 1, (column + 1) * together.size() / spectrum_columns);
+        double power = 0;
+
+        for (std::size_t band = from; band < to; ++band) power += std::pow(10.0, static_cast<double>(together[band]) / 10.0);
+
+        bands.push_back(10.0 * std::log10(power / static_cast<double>(to - from)));
+    }
+
+    if (!bands.empty()) {
+        const double top = *std::max_element(bands.begin(), bands.end());
+
+        sections_->heading(said::review::spectrum_heading());
+
+        for (int row = 0; row < rows; ++row) {
+            const double upper = top - row_db * row;
+            std::string drawn;
+
+            for (const double band : bands) drawn += band >= upper - row_db / 2 ? "█" : band >= upper - row_db ? "▄" : " ";
+
+            sections_->line(padded(std::to_string(static_cast<int>(-row_db * row)) + " dB", 8) + drawn, row < rows - 3 ? std::string{} : "hint");
+        }
+
+        const double nyquist = static_cast<double>(first.rate) / 2000.0;
+        std::string axis(bands.size(), ' ');
+
+        for (int mark = 0; mark <= static_cast<int>(nyquist); mark += nyquist > 30.0 ? 8 : 4) {
+            const std::string label = std::to_string(mark);
+            const auto column = static_cast<std::size_t>(static_cast<double>(mark) / nyquist * static_cast<double>(bands.size()));
+
+            if (column + label.size() <= axis.size()) axis.replace(column, label.size(), label);
+        }
+
+        sections_->line(padded({}, 8) + axis + " kHz", "hint");
+    }
+
+    sections_->heading(said::review::evidence_heading());
+
+    const auto evidence = [this](const std::string& name, const std::string& value, const std::string& why) {
+        const std::string start = padded(name, 14) + padded(value, 18);
+        tal::Label& made = sections_->line(start + why);
+
+        made.marks = {tal::Mark{0, name.size(), "faint", {}}, tal::Mark{start.size(), start.size() + why.size(), "faint", {}}};
+    };
+
+    if (once_lossy) {
+        double slope = 0;
+        double holes = 0;
+
+        for (const SpectrumJudged& spectrum : weighed.heard) {
+            slope += spectrum.slope;
+            holes += spectrum.holes;
+        }
+
+        slope /= static_cast<double>(weighed.heard.size());
+        holes /= static_cast<double>(weighed.heard.size());
+
+        const auto telling = std::count_if(weighed.heard.begin(), weighed.heard.end(), [](const SpectrumJudged& spectrum) { return spectrum.lossy >= lossy_from; });
+
+        if (cutoff) evidence(said::review::evidence_cutoff(), kilohertz + " kHz", said::review::evidence_cutoff_why(std::to_string(static_cast<int>(lowpass_kilobits(static_cast<std::uint32_t>(*cutoff)) + 0.5))));
+        else evidence(said::review::evidence_cutoff(), said::review::evidence_whole(), {});
+
+        evidence(said::review::evidence_slope(), said::review::evidence_slope_value(std::to_string(static_cast<int>(slope + 0.5))), said::review::evidence_slope_why());
+        evidence(said::review::evidence_holes(), said::review::evidence_holes_value(std::to_string(static_cast<int>(holes * 100.0 + 0.5))), said::review::evidence_holes_why());
+        evidence(said::review::evidence_tracks(), said::review::evidence_tracks_value(std::to_string(telling), std::to_string(weighed.heard.size())), {});
+        sections_->line(said::review::lossy_verdict(tal::text::number(*weighed.lossy, 2)), "title");
+        sections_->line(said::review::lossy_hint(), "hint");
+    } else {
+        if (weighed.upsampled) evidence(said::review::evidence_upsampled(), tal::text::number(static_cast<double>(first.rate) / 1000.0, 1) + " kHz", said::review::evidence_upsampled_why());
+
+        if (weighed.padded) evidence(said::review::evidence_padded(), said::review::evidence_padded_value(std::to_string(first.used), std::to_string(first.depth)), said::review::evidence_padded_why());
+
+        sections_->line(said::review::hires_verdict(), "title");
+        sections_->line(said::review::hires_reclaim(tal::text::size(weighed.reclaim)), "hint");
+    }
+
     detail_ = sections_->lines();
 }
 

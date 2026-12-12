@@ -21,6 +21,7 @@
 #include "episodes.hpp"
 #include "imdb.hpp"
 #include "musicsound.hpp"
+#include "spectrum.hpp"
 #include "intake.hpp"
 #include "quality.hpp"
 #include "sources.hpp"
@@ -117,6 +118,8 @@ struct AlbumMeasured {
     std::string print{};
     std::vector<Track> tracks{};
     std::vector<std::string> within{};
+    std::vector<std::size_t> heard_tracks{};
+    std::vector<SpectrumJudged> heard{};
 
     friend bool operator==(const AlbumMeasured&, const AlbumMeasured&) = default;
 };
@@ -140,6 +143,11 @@ struct AlbumSounded {
     double value_z = 0.0;
     std::optional<double> library_q{};
     std::vector<DoubledTrack> doubled{};
+    std::vector<SpectrumJudged> heard{};
+    std::optional<double> lossy{};
+    bool upsampled = false;
+    bool padded = false;
+    std::uint64_t reclaim = 0;
 
     [[nodiscard]] std::uint64_t bytes() const;
 
@@ -156,6 +164,7 @@ struct MusicAlbum {
     std::vector<Track> tracks{};
     std::vector<std::uint64_t> sizes{};
     std::optional<std::size_t> editions{};
+    std::vector<SpectrumJudged> heard{};
 
     friend bool operator==(const MusicAlbum&, const MusicAlbum&) = default;
 };
@@ -282,6 +291,12 @@ public:
 
     [[nodiscard]] std::size_t total() const { return total_; }
 
+    [[nodiscard]] bool listening() const { return listening_; }
+
+    [[nodiscard]] std::size_t heard() const { return heard_albums_; }
+
+    [[nodiscard]] std::size_t to_hear() const { return to_hear_; }
+
     void mark(const Suggestion& one, Mark how);
 
     void unmark(std::size_t at);
@@ -320,6 +335,10 @@ private:
 
     [[nodiscard]] tal::Task<void> albums_counted(std::vector<std::size_t> placed);
 
+    [[nodiscard]] tal::Task<void> albums_heard();
+
+    void music_found();
+
     [[nodiscard]] tal::Task<std::vector<Track>> album_measured(tal::Path folder, std::string place, std::string print, int now);
 
     [[nodiscard]] tal::Task<std::vector<AlbumRelease>> album_editions(std::optional<AlbumRelease> chosen, std::vector<Track> tracks, std::vector<tal::fs::Entry> files);
@@ -338,6 +357,10 @@ private:
     std::vector<Marked> marks_;
     std::map<std::string, MeasuredRelease> measured_;
     std::map<std::string, AlbumMeasured> albums_;
+    std::vector<MusicAlbum> music_;
+    bool listening_ = false;
+    std::size_t heard_albums_ = 0;
+    std::size_t to_hear_ = 0;
     bool measured_changed_ = false;
     bool started_ = false;
     bool counted_ = false;

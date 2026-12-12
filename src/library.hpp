@@ -27,6 +27,7 @@ struct Reports {
     bool narrow = true;
     bool junk = true;
     bool albums = true;
+    bool lossless = true;
 
     friend bool operator==(const Reports&, const Reports&) = default;
 };

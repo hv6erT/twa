@@ -41,6 +41,7 @@ struct Track {
     bool lossless = false;
     std::string encoder{};
     std::optional<std::uint32_t> lowpass{};
+    std::optional<std::uint32_t> cutoff{};
 
     [[nodiscard]] std::string credited() const { return album_artist.empty() ? artist : album_artist; }
 

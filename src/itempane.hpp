@@ -249,6 +249,8 @@ private:
 
     void sounded(const Suggestion& one);
 
+    void heard(const Suggestion& one);
+
     void redescribed(const Intake::Item& one);
 
     void added(const Intake::Item& one);

@@ -148,7 +148,8 @@ std::string sound_said(const AlbumSounded& one) {
 // of episodes missing "The Wire · S03: brak 2 z 12"; to remove, why ("drugi egzemplarz", "nagranie
 // z kina", its rating when its value is below the library's mean, else its poor quality; an album
 // how many of its tracks other albums hold); to replace, its release in short, of an episode that it
-// stands out, of an album its sound ("MP3 128") or how many sources it is mixed of.
+// stands out, of an album its sound ("MP3 128"), how many sources it is mixed of, that its FLAC was
+// lossy once ("podróbka") or that its hi-res is not ("fałszywe 24/96").
 std::string suggestion_named(const Suggestion& one) {
     if (one.album) return one.name + " · " + album_said(*one.album);
 
@@ -156,6 +157,11 @@ std::string suggestion_named(const Suggestion& one) {
         const AlbumSounded& sounded = *one.sounded;
 
         if (one.group == Suggested::remove) return one.name + " · " + said::review::doubles(sounded.doubled.size(), std::to_string(sounded.doubled.size()));
+
+        if (sounded.lossy && *sounded.lossy >= lossy_from) return one.name + " · " + said::review::fake_lossless();
+
+        if (sounded.reclaim > 0 && !sounded.heard.empty())
+            return one.name + " · " + said::review::fake_hires(std::to_string(sounded.heard.front().depth), tal::text::number(static_cast<double>(sounded.heard.front().rate) / 1000.0, 1));
 
         if (sounded.sound.mixed) return one.name + " · " + said::review::sources(sounded.sound.sources.size(), std::to_string(sounded.sound.sources.size()));
 
@@ -194,7 +200,8 @@ std::string suggestion_named(const Suggestion& one) {
 }
 
 // The figure beside the suggestion `one`: to remove, its size (of an album only partly doubled, of
-// its doubles); to replace, its quality ("Q 41", of an album "q 61" or "mix"); of a season
+// its doubles); to replace, its quality ("Q 41", of an album "q 61" or "mix", "FLAC?" of one lossy
+// once, what a false hi-res would free); of a season
 // missing whole, how many seasons of the series have anything owned out of how many; of episodes
 // missing, how much of the season is owned.
 std::string suggestion_figure(const Suggestion& one) {
@@ -204,6 +211,10 @@ std::string suggestion_figure(const Suggestion& one) {
         const AlbumSounded& sounded = *one.sounded;
 
         if (one.group == Suggested::remove) return tal::text::size(one.key.starts_with("remove:") ? sounded.bytes() : sounded.doubled_bytes());
+
+        if (sounded.lossy && *sounded.lossy >= lossy_from) return said::review::figure_fake();
+
+        if (sounded.reclaim > 0) return tal::text::size(sounded.reclaim);
 
         if (sounded.sound.mixed) return said::review::figure_mixed();
 
@@ -961,6 +972,8 @@ void IntakeForm::shown() {
 
     if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->counting())
         busy_->text = "⠸ " + said::review::suggesting(std::to_string(std::min(suggestions_->done() + 1, suggestions_->total())), std::to_string(suggestions_->total()));
+    else if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->listening())
+        busy_->text = "⠸ " + said::review::listening(std::to_string(std::min(suggestions_->heard() + 1, suggestions_->to_hear())), std::to_string(suggestions_->to_hear()));
     else if (!intake.recognizing()) busy_->text = std::string{};
     else if (waiting == 0 || all == 0) busy_->text = "⠸ " + said::incoming::recognizing();
     else busy_->text = said::intake::recognizing_of(std::to_string(all - waiting + 1), std::to_string(all));

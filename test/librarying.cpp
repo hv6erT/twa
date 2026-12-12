@@ -1139,9 +1139,10 @@ TRIAL("Library: the options of the library of the active folder") {
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
-    SAME(view.list()->model().rows(), std::size_t{29});
+    SAME(view.list()->model().rows(), std::size_t{30});
     SAME(view.list()->model().entry(12, 0).text, "  □ " + twa::said::library::retag());
     SAME(view.list()->model().entry(18, 0).text, "  ■ " + twa::said::library::report_albums());
+    SAME(view.list()->model().entry(19, 0).text, "  ■ " + twa::said::library::report_lossless());
 
     view.list()->current = std::size_t{12};
     scene.press(Key{Code::enter});

@@ -174,6 +174,7 @@ add_library(twa-core STATIC
   src/suggestions.cpp
   src/quality.cpp
   src/musicsound.cpp
+  src/spectrum.cpp
   src/albumgaps.cpp
   src/preview.cpp
   src/documents.cpp
@@ -433,8 +434,9 @@ if(TWA_TESTS)
   add_executable(twa-test ${TWA_TEST_SOURCES})
   target_link_libraries(twa-test PRIVATE twa-core tal-testing tal-scene)
   twa_warned(twa-test)
-  # Sounds that ffmpeg made, from the trials of tal, for checking files whole.
-  tal_embedded(twa-test twa::sounds "${TWA_TAL}/tal/test/sounds/stereo.flac" "${TWA_TAL}/tal/test/sounds/tone.flac" "${TWA_TAL}/tal/test/sounds/vbr.mp3")
+  # Sounds that ffmpeg made, from the trials of tal, for checking files whole and for their spectra.
+  tal_embedded(twa-test twa::sounds "${TWA_TAL}/tal/test/sounds/stereo.flac" "${TWA_TAL}/tal/test/sounds/tone.flac" "${TWA_TAL}/tal/test/sounds/vbr.mp3"
+    "${TWA_TAL}/tal/test/sounds/band.flac" "${TWA_TAL}/tal/test/sounds/lossy.flac" "${TWA_TAL}/tal/test/sounds/upsampled.flac")
   # Media that ffmpeg made (the Dolby Vision configuration put in by hand), and what MediaInfo 24.01
   # says of them, for the full report.
   tal_embedded(twa-test twa::media test/media/matroska.mkv test/media/mpeg4.mp4 test/media/jpeg.jpg test/media/flac.flac test/media/mpeg_audio.mp3 test/media/dolby_vision.mp4

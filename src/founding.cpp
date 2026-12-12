@@ -144,7 +144,10 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
         lines_.push_back(Line{Pick::report_narrow, said::library::report_narrow(), said::library::report_narrow_hint()});
         lines_.push_back(Line{Pick::report_junk, said::library::report_junk(), said::library::report_junk_hint()});
 
-        if (library_.holding == Holding::music) lines_.push_back(Line{Pick::report_albums, said::library::report_albums(), said::library::report_albums_hint()});
+        if (library_.holding == Holding::music) {
+            lines_.push_back(Line{Pick::report_albums, said::library::report_albums(), said::library::report_albums_hint()});
+            lines_.push_back(Line{Pick::report_lossless, said::library::report_lossless(), said::library::report_lossless_hint()});
+        }
     }
 
     if (!memories) {
@@ -226,6 +229,7 @@ bool LibraryChoices::picked(Pick one) const {
         case Pick::report_narrow: return library_.reports.narrow;
         case Pick::report_junk: return library_.reports.junk;
         case Pick::report_albums: return library_.reports.albums;
+        case Pick::report_lossless: return library_.reports.lossless;
         case Pick::choose_off:
         case Pick::choose70:
         case Pick::choose80:
@@ -267,6 +271,7 @@ void LibraryChoices::chosen(std::size_t row) {
         case Pick::report_narrow: made.reports.narrow = !made.reports.narrow; break;
         case Pick::report_junk: made.reports.junk = !made.reports.junk; break;
         case Pick::report_albums: made.reports.albums = !made.reports.albums; break;
+        case Pick::report_lossless: made.reports.lossless = !made.reports.lossless; break;
         case Pick::choose_off:
         case Pick::choose70:
         case Pick::choose80:

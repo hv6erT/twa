@@ -11,6 +11,7 @@
 #include "tal/bytes.hpp"
 #include "tal/crypto.hpp"
 #include "tal/json.hpp"
+#include "tal/meta.hpp"
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
@@ -34,6 +35,9 @@ constexpr std::int64_t measured_version = 2;
 // least spread of the values of albums.
 constexpr double weak_album_q = 0.80;
 constexpr double least_value_spread = 0.25;
+
+// How many tracks of an album its spectrum is heard from.
+constexpr std::size_t tracks_heard = 4;
 
 // The share of its seasons' coverage a missing season must stand among for the whole of it to be
 // suggested, and the coverage from which a season's missing episodes are.
@@ -638,9 +642,36 @@ std::string measured_written(const std::vector<MeasuredRelease>& all, const std:
             tracks.push(std::move(track));
         }
 
+        tal::json::Value heard = tal::json::Value::array();
+
+        for (std::size_t at = 0; at < album.heard.size() && at < album.heard_tracks.size(); ++at) {
+            const SpectrumJudged& one = album.heard[at];
+            tal::json::Value spectrum = tal::json::Value::object();
+            tal::json::Value bands = tal::json::Value::array();
+
+            for (const float band : one.bands) bands.push(tal::json::Value{std::round(static_cast<double>(band) * 10.0) / 10.0});
+
+            spectrum.put("track", static_cast<std::int64_t>(album.heard_tracks[at]));
+            spectrum.put("rate", static_cast<std::int64_t>(one.rate));
+            spectrum.put("depth", static_cast<std::int64_t>(one.depth));
+            spectrum.put("used", static_cast<std::int64_t>(one.used));
+
+            if (one.cutoff) spectrum.put("cutoff", *one.cutoff);
+
+            spectrum.put("slope", one.slope);
+            spectrum.put("holes", one.holes);
+            spectrum.put("marked", one.marked);
+            spectrum.put("lossy", one.lossy);
+            spectrum.put("upsampled", one.upsampled);
+            spectrum.put("padded", one.padded);
+            spectrum.put("bands", std::move(bands));
+            heard.push(std::move(spectrum));
+        }
+
         each.put("place", album.place);
         each.put("print", album.print);
         each.put("tracks", std::move(tracks));
+        each.put("heard", std::move(heard));
         folders.push(std::move(each));
     }
 
@@ -652,7 +683,8 @@ std::string measured_written(const std::vector<MeasuredRelease>& all, const std:
 }
 
 // The albums measured that suggestions-cache.json `text` holds, each with its place, its print and
-// its tracks (their paths empty, each file within the album's folder in `within`); none of a text
+// its tracks (their paths empty, each file within the album's folder in `within`), and what the
+// spectra of some of its tracks said (`heard`, by the tracks' places in `heard_tracks`); none of a text
 // that is not one of this version, and an entry without a place or a print passes.
 std::vector<AlbumMeasured> albums_measured_read(std::string_view text) {
     std::vector<AlbumMeasured> made;
@@ -733,6 +765,54 @@ std::vector<AlbumMeasured> albums_measured_read(std::string_view text) {
             album.within.push_back(word(each, "file"));
         }
 
+        const tal::json::Value* heard = one.find("heard");
+        const auto real = [](const tal::json::Value& value, std::string_view name) -> std::optional<double> {
+            const tal::json::Value* field = value.find(name);
+
+            if (field == nullptr) return std::nullopt;
+
+            if (field->kind() == tal::json::Kind::number) return field->number();
+
+            if (field->kind() == tal::json::Kind::integer) return static_cast<double>(field->integer());
+
+            return std::nullopt;
+        };
+        const auto flag = [](const tal::json::Value& value, std::string_view name) {
+            const tal::json::Value* field = value.find(name);
+
+            return field != nullptr && field->kind() == tal::json::Kind::boolean && field->boolean();
+        };
+
+        for (std::size_t spectrum = 0; heard != nullptr && heard->kind() == tal::json::Kind::array && spectrum < heard->size(); ++spectrum) {
+            const tal::json::Value& each = heard->at(spectrum);
+            const std::optional<std::int64_t> track = each.kind() == tal::json::Kind::object ? number(each, "track") : std::nullopt;
+
+            if (!track || *track < 0) continue;
+
+            SpectrumJudged read;
+
+            read.rate = static_cast<std::uint32_t>(number(each, "rate").value_or(0));
+            read.depth = static_cast<std::uint16_t>(number(each, "depth").value_or(0));
+            read.used = static_cast<std::uint16_t>(number(each, "used").value_or(0));
+            read.cutoff = real(each, "cutoff");
+            read.slope = real(each, "slope").value_or(0.0);
+            read.holes = real(each, "holes").value_or(0.0);
+            read.marked = flag(each, "marked");
+            read.lossy = real(each, "lossy").value_or(0.0);
+            read.upsampled = flag(each, "upsampled");
+            read.padded = flag(each, "padded");
+
+            if (const tal::json::Value* bands = each.find("bands"); bands != nullptr && bands->kind() == tal::json::Kind::array)
+                for (std::size_t band = 0; band < bands->size(); ++band)
+                    if (const std::optional<double> value = bands->at(band).kind() == tal::json::Kind::number ? std::optional<double>{bands->at(band).number()}
+                                                            : bands->at(band).kind() == tal::json::Kind::integer ? std::optional<double>{static_cast<double>(bands->at(band).integer())}
+                                                                                                                 : std::nullopt)
+                        read.bands.push_back(static_cast<float>(*value));
+
+            album.heard_tracks.push_back(static_cast<std::size_t>(*track));
+            album.heard.push_back(std::move(read));
+        }
+
         made.push_back(std::move(album));
     }
 
@@ -768,7 +848,10 @@ std::uint64_t AlbumSounded::doubled_bytes() const {
 // free. To replace, unless it goes whole: an album of mixed sources with a track not lossless, and
 // one whose q is under `weak_album_q` or under the library's median, by (1 − q) · σ(z(V)) · its
 // tracks; V = ln(1 + the editions of its group), z robust over the albums whose editions are
-// known, 0 without them.
+// known, 0 without them. What the spectra of an album's tracks said (`heard`) counts: lossless
+// tracks of an album that was lossy once (`lossy_together` from `lossy_from`) take the median
+// cutoff, so their q falls, and the album is to replace; one resampled up or written in 24 bits
+// of 16 used is to replace when it takes over twice what it needs, by the gigabytes it would free.
 std::vector<Suggestion> music_suggested(const std::vector<MusicAlbum>& albums) {
     std::vector<Suggestion> made;
     std::vector<AlbumSound> sounds;
@@ -776,9 +859,27 @@ std::vector<Suggestion> music_suggested(const std::vector<MusicAlbum>& albums) {
     std::vector<double> qualities;
     std::vector<double> values;
 
-    for (const MusicAlbum& one : albums) {
-        sounds.push_back(album_sounded(one.tracks));
-        tracks.push_back(one.tracks);
+    std::vector<std::optional<double>> lossy(albums.size());
+
+    for (std::size_t at = 0; at < albums.size(); ++at) {
+        const MusicAlbum& one = albums[at];
+        std::vector<Track> heard_as = one.tracks;
+
+        if (!one.heard.empty()) {
+            lossy[at] = lossy_together(one.heard);
+
+            std::vector<double> cutoffs;
+
+            for (const SpectrumJudged& spectrum : one.heard)
+                if (spectrum.cutoff) cutoffs.push_back(*spectrum.cutoff);
+
+            if (*lossy[at] >= lossy_from && !cutoffs.empty())
+                for (Track& track : heard_as)
+                    if (lossless_codec(track)) track.cutoff = static_cast<std::uint32_t>(median_of(cutoffs));
+        }
+
+        sounds.push_back(album_sounded(heard_as));
+        tracks.push_back(std::move(heard_as));
 
         if (sounds.back().q) qualities.push_back(*sounds.back().q);
 
@@ -794,8 +895,21 @@ std::vector<Suggestion> music_suggested(const std::vector<MusicAlbum>& albums) {
         const AlbumSound& sound = sounds[at];
         AlbumSounded weighed;
 
-        weighed.local = one.tracks;
+        weighed.local = tracks[at];
         weighed.sizes = one.sizes;
+        weighed.heard = one.heard;
+        weighed.lossy = lossy[at];
+        weighed.upsampled = !one.heard.empty() && std::all_of(one.heard.begin(), one.heard.end(), [](const SpectrumJudged& spectrum) { return spectrum.upsampled; });
+        weighed.padded = !one.heard.empty() && std::all_of(one.heard.begin(), one.heard.end(), [](const SpectrumJudged& spectrum) { return spectrum.padded; });
+
+        if ((weighed.upsampled || weighed.padded) && !one.heard.empty()) {
+            const double rate = weighed.upsampled ? 44100.0 : static_cast<double>(one.heard.front().rate);
+            const double depth = weighed.padded ? 16.0 : static_cast<double>(one.heard.front().depth);
+            const double needed = rate * depth / (static_cast<double>(one.heard.front().rate) * static_cast<double>(one.heard.front().depth));
+
+            if (needed < 0.5) weighed.reclaim = static_cast<std::uint64_t>(static_cast<double>(weighed.bytes()) * (1.0 - needed));
+        }
+
         weighed.sound = sound;
         weighed.editions = one.editions;
         weighed.value_z = one.editions && !values.empty() ? robust_z(std::log1p(static_cast<double>(*one.editions)), value_spread) : 0.0;
@@ -837,14 +951,16 @@ std::vector<Suggestion> music_suggested(const std::vector<MusicAlbum>& albums) {
 
         if (whole || !sound.q) continue;
 
-        const bool lossy = std::any_of(sound.tracks.begin(), sound.tracks.end(), [](const std::optional<double>& q) { return q && *q < 1.0; });
+        const bool once_lossy = lossy[at] && *lossy[at] >= lossy_from;
+        const bool lossy_tracks = std::any_of(sound.tracks.begin(), sound.tracks.end(), [](const std::optional<double>& q) { return q && *q < 1.0; });
         const bool weak = *sound.q < weak_album_q || (library_q && *sound.q < *library_q);
 
-        if (!lossy || !(sound.mixed || weak)) continue;
+        if (!once_lossy && weighed.reclaim == 0 && (!lossy_tracks || !(sound.mixed || weak))) continue;
 
         suggested.group = Suggested::upgrade;
         suggested.key = "upgrade:" + one.place;
-        suggested.priority = (1.0 - *sound.q) / (1.0 + std::exp(-weighed.value_z)) * static_cast<double>(one.tracks.size());
+        suggested.priority = weighed.reclaim > 0 && !once_lossy ? static_cast<double>(weighed.reclaim) / 1e9
+                                                               : (1.0 - *sound.q) / (1.0 + std::exp(-weighed.value_z)) * static_cast<double>(one.tracks.size());
         suggested.sounded = std::move(weighed);
         made.push_back(std::move(suggested));
     }
@@ -1250,6 +1366,8 @@ tal::Task<void> Suggestions::counted() {
         counted_ = true;
         told();
 
+        if (intake_->reports().lossless) co_await albums_heard();
+
         co_return;
     }
 
@@ -1477,6 +1595,9 @@ tal::Task<void> Suggestions::albums_counted(std::vector<std::size_t> placed) {
                     }
                 }
 
+                if (const auto kept = albums_.find(place); kept != albums_.end())
+                    album.heard = kept->second.heard;
+
                 weighed.push_back(std::move(album));
             }
         }
@@ -1485,10 +1606,74 @@ tal::Task<void> Suggestions::albums_counted(std::vector<std::size_t> placed) {
         told();
     }
 
-    for (Suggestion& made : music_suggested(weighed)) found_.push_back(std::move(made));
+    music_ = std::move(weighed);
+    music_found();
+}
+
+// The suggestions of the sound of the albums weighed (`music_suggested`) in place of those found
+// before, told.
+void Suggestions::music_found() {
+    std::erase_if(found_, [](const Suggestion& one) { return one.sounded.has_value(); });
+
+    for (Suggestion& made : music_suggested(music_)) found_.push_back(std::move(made));
 
     sifted();
     told();
+}
+
+// The albums weighed that hold lossless tracks listened to in turn (`tal::meta::spectra`, three
+// windows of 4 s), told as each is: at most `tracks_heard` of each, spread over it evenly, those
+// heard before for its print kept as they were (`AlbumMeasured::heard`); a track that cannot be
+// heard is passed. Their suggestions found anew after each album; what was heard is kept.
+tal::Task<void> Suggestions::albums_heard() {
+    std::vector<std::size_t> hearing;
+
+    for (std::size_t at = 0; at < music_.size(); ++at)
+        if (std::any_of(music_[at].tracks.begin(), music_[at].tracks.end(), [](const Track& one) { return lossless_codec(one) && tal::text::lowered(one.where.extension()) == "flac"; }))
+            hearing.push_back(at);
+
+    listening_ = !hearing.empty();
+    to_hear_ = hearing.size();
+    heard_albums_ = 0;
+    told();
+
+    for (const std::size_t at : hearing) {
+        MusicAlbum& album = music_[at];
+        AlbumMeasured& kept = albums_[album.place];
+        std::vector<std::size_t> flacs;
+
+        for (std::size_t track = 0; track < album.tracks.size(); ++track)
+            if (lossless_codec(album.tracks[track]) && tal::text::lowered(album.tracks[track].where.extension()) == "flac") flacs.push_back(track);
+
+        std::vector<std::size_t> chosen;
+
+        for (std::size_t pick = 0; pick < std::min(flacs.size(), tracks_heard); ++pick) chosen.push_back(flacs[pick * flacs.size() / std::min(flacs.size(), tracks_heard)]);
+
+        if (kept.print != album.print || kept.heard_tracks != chosen) {
+            kept.heard.clear();
+            kept.heard_tracks.clear();
+
+            for (const std::size_t track : chosen) {
+                try {
+                    const tal::meta::Spectra spectra = co_await tal::meta::spectra(album.tracks[track].where, tal::meta::Listening{}, intake_->files());
+
+                    kept.heard.push_back(spectrum_judged(spectra));
+                    kept.heard_tracks.push_back(track);
+                } catch (const tal::Trouble&) {
+                }
+            }
+
+            measured_changed_ = true;
+        }
+
+        album.heard = kept.heard;
+        ++heard_albums_;
+        music_found();
+    }
+
+    listening_ = false;
+    told();
+    co_await measured_kept();
 }
 
 // The tracks of the album in `folder` (at `place` under the library, its files printed `print`, `now`

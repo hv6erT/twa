@@ -65,6 +65,7 @@ private:
         report_narrow,
         report_junk,
         report_albums,
+        report_lossless,
         choose_off,
         choose70,
         choose80,

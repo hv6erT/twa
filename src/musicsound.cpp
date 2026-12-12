@@ -95,10 +95,11 @@ double lowpass_kilobits(std::uint32_t hertz) {
     return lowpass_steps.back().second;
 }
 
-// The q of the track `one`: 1 when lossless; of lossy sound the q of its bitrate as MP3
-// (`bitrate_q`), no more than that of its lowpass (`lowpass_kilobits`); none without a bitrate.
+// The q of the track `one`: 1 when lossless, but that of its cutoff (`lowpass_kilobits`) when its
+// spectrum tells it was lossy once; of lossy sound the q of its bitrate as MP3 (`bitrate_q`), no
+// more than that of its lowpass; none without a bitrate.
 std::optional<double> track_q(const Track& one) {
-    if (lossless_codec(one)) return 1.0;
+    if (lossless_codec(one)) return one.cutoff ? bitrate_q(lowpass_kilobits(*one.cutoff)) : 1.0;
 
     if (!one.bitrate || *one.bitrate == 0) return std::nullopt;
 
