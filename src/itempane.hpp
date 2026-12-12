@@ -217,6 +217,8 @@ public:
 
     void suggested(const Suggestion& one);
 
+    void grouped(const std::string& name, std::size_t count);
+
     bool doubles_focused();
 
     void paged(int pages);

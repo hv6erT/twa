@@ -1663,7 +1663,15 @@
     "weighed": "weighted rating {} (library: {}, weight {} votes)",
     "covered": "you have {}% of the series",
     "lacking-chip": "{} of {} missing",
-    "keys-fold": "Enter folds or unfolds the group",
+    "keys-fold": "Enter or ← folds the group · → unfolds · Ctrl+← folds all · Ctrl+→ unfolds all",
+    "group-count": {
+      "one": "{} item",
+      "other": "{} items"
+    },
+    "fold-one": "Enter or ← folds this group; → unfolds it.",
+    "fold-all": "Ctrl+← folds all groups, Ctrl+→ unfolds them all.",
+    "fold-click": "A click on ▾ or ▸ folds and unfolds too.",
+    "fold-kept": "The library keeps the groups folded.",
     "keys-suggestion": "{} skip · Ctrl+C the list of missing · {} show in the panel",
     "keys-unmark": "Space takes the mark off",
     "letters": "bksf",

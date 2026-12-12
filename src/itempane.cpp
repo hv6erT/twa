@@ -1765,6 +1765,23 @@ void ItemPane::discography_shown(const Suggestion& one) {
     detail_ = sections_->lines();
 }
 
+// The heading of a group of the review in the pane: its name, how many it holds, and the keys that
+// fold and unfold the groups.
+void ItemPane::grouped(const std::string& name, std::size_t count) {
+    shown(std::nullopt);
+
+    const std::vector<SheetChip> chips{SheetChip{said::review::group_count(count, std::to_string(count))}};
+
+    heading_ = name;
+    head_->shown(heading_, chips, {}, {});
+    bar_->shown(heading_, chips);
+    sections_->line(said::review::fold_one(), "hint");
+    sections_->line(said::review::fold_all(), "hint");
+    sections_->line(said::review::fold_click(), "hint");
+    sections_->line(said::review::fold_kept(), "hint");
+    detail_ = sections_->lines();
+}
+
 // The suggestion asking for the crew of IMDb's films in the pane: what it is for and how to get it.
 void ItemPane::crew_wanted_shown() {
     heading_ = said::review::crew_wanted();

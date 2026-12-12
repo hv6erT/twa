@@ -1104,3 +1104,128 @@ TRIAL("Reviewing: one film in two folders, titled by the library's rule") {
         OUGHT(!shown.flawed(staying, Flaw::misplaced));
     }
 }
+
+// Under review, ← folds the group of the row under the cursor, which goes to its heading, and →
+// unfolds it; Ctrl+← folds every group and Ctrl+→ unfolds them all, the library keeping what is
+// folded; a click on ▾ or ▸ of a heading folds and unfolds it. Over a heading the pane says the
+// group with how many it holds and the keys.
+TRIAL("Reviewing: groups folded by the arrows, all at once and by a click") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    library(desk);
+
+    Shown shown{desk, scene};
+    twa::IntakeForm* window = shown.reviewed();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    const auto heading = [&window](const std::string& group) {
+        for (std::size_t at = 0; at < window->lines().size(); ++at)
+            if (window->lines()[at].kind == twa::IntakeForm::Line::Kind::group && window->lines()[at].group == group) return at;
+
+        return window->lines().size();
+    };
+    const auto items_of = [&window](const std::string& group) {
+        std::size_t made = 0;
+        bool in = false;
+
+        for (const twa::IntakeForm::Line& one : window->lines()) {
+            if (one.kind == twa::IntakeForm::Line::Kind::group) in = one.group == group;
+            else if (in) ++made;
+        }
+
+        return made;
+    };
+    const auto folded = [&desk] { return tal::wait(desk.loop, twa::shelf_at(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"})).library.folded; };
+    const std::string fix = window->lines().front().group;
+
+    OUGHT(items_of(fix) > 0);
+
+    window->list().focus();
+    window->list().current = heading(fix) + 1;
+    shown.settled();
+    scene.press(tal::Key{tal::Code::left});
+    shown.settled();
+
+    SAME(items_of(fix), std::size_t{0});
+    SAME(*window->list().current, heading(fix));
+    SAME(folded(), std::vector<std::string>{fix});
+    OUGHT(std::find(window->detail().begin(), window->detail().end(), twa::said::review::fold_one()) != window->detail().end());
+
+    scene.press(tal::Key{tal::Code::right});
+    shown.settled();
+
+    OUGHT(items_of(fix) > 0);
+    OUGHT(folded().empty());
+
+    scene.press(*tal::Key::from_string("Ctrl+Left"));
+    shown.settled();
+
+    for (const twa::IntakeForm::Line& one : window->lines()) OUGHT(one.kind == twa::IntakeForm::Line::Kind::group);
+
+    SAME(folded().size(), window->lines().size());
+
+    scene.press(*tal::Key::from_string("Ctrl+Right"));
+    shown.settled();
+
+    OUGHT(folded().empty());
+    OUGHT(items_of(fix) > 0);
+
+    const std::optional<tal::Spot> sign = scene.where("▾ " + twa::said::review::fix());
+
+    OUGHT(sign.has_value());
+
+    if (!sign) return;
+
+    scene.click(*sign);
+    shown.settled();
+
+    SAME(items_of(fix), std::size_t{0});
+    OUGHT(scene.where("▸ " + twa::said::review::fix()).has_value());
+}
+
+// A thousand films, known by their numbers, reviewed: the list is not built anew for every item
+// weighed, only now and then while the review works (a pause of nine times what building it took),
+// and whole once it is done.
+TRIAL("Reviewing: a thousand items, the list built now and then while they are weighed") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    desk.folder("/Filmy");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+
+    for (int at = 0; at < 1000; ++at) {
+        const std::string title = "Film " + std::to_string(at) + " (" + std::to_string(1950 + at % 70) + ")";
+
+        desk.folder("/Filmy/" + title);
+        desk.file("/Filmy/" + title + "/" + title + ".mkv", "film");
+        desk.file("/Filmy/" + title + "/movie.nfo", "<movie><title>Film " + std::to_string(at) + "</title><year>" + std::to_string(1950 + at % 70) + "</year><uniqueid type=\"imdb\">tt" +
+                                                        std::to_string(1'000'000 + at) + "</uniqueid></movie>");
+    }
+
+    Shown shown{desk, scene};
+
+    scene.press(*tal::Key::from_string("Alt+U"));
+    shown.settled();
+
+    auto* window = dynamic_cast<twa::IntakeForm*>(shown.layers->top());
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    tal::testing::waited(__FILE__, __LINE__, "never came: the review weighed", desk.loop, [&window] { return !window->intake()->recognizing() && !window->suggestions()->counting(); },
+                         std::chrono::minutes{2});
+    shown.settled();
+
+    OUGHT(window->showings() < 300);
+
+    std::size_t listed = 0;
+
+    for (const twa::IntakeForm::Line& one : window->lines()) listed += one.kind == twa::IntakeForm::Line::Kind::item ? 1 : 0;
+
+    SAME(listed, std::size_t{1000});
+}

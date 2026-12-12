@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <map>
 #include <memory>
@@ -40,6 +41,21 @@ struct PlaceShown : tal::Event {
     tal::Path where;
 };
 
+struct RowClicked : tal::Event {
+    RowClicked(std::size_t at, int column) : row(at), x(column) {}
+
+    std::size_t row;
+    int x;
+};
+
+class GroupedTable : public tal::Table {
+public:
+    using tal::Table::Table;
+
+protected:
+    void clicked(std::size_t row, int x) override;
+};
+
 [[nodiscard]] std::string bound_sign(const Intake& intake, std::size_t item);
 
 [[nodiscard]] std::string missing_listed(const std::vector<Suggestion>& suggestions);
@@ -73,6 +89,8 @@ public:
     void fold(const std::string& group);
 
     [[nodiscard]] tal::Table& list() const { return *list_; }
+
+    [[nodiscard]] std::size_t showings() const { return showings_; }
 
     [[nodiscard]] const std::vector<std::optional<std::size_t>>& rows() const { return items_of_; }
 
@@ -108,6 +126,16 @@ private:
 
     void shown();
 
+    void changed();
+
+    [[nodiscard]] bool working() const;
+
+    [[nodiscard]] tal::Task<void> shown_later(std::chrono::steady_clock::duration wait);
+
+    [[nodiscard]] std::optional<std::size_t> heading_of(std::size_t row) const;
+
+    [[nodiscard]] bool folding_keyed(const tal::Key& key);
+
     void detailed();
 
     void stepped(std::size_t row);
@@ -135,11 +163,12 @@ private:
     std::shared_ptr<Rows> rows_;
     std::vector<Line> lines_;
     std::vector<std::string> folded_;
+    std::map<std::string, std::pair<std::string, std::size_t>> headings_;
     std::vector<std::optional<std::size_t>> items_of_;
     std::size_t last_row_ = 0;
     tal::Label* from_ = nullptr;
     tal::Label* busy_ = nullptr;
-    tal::Table* list_ = nullptr;
+    GroupedTable* list_ = nullptr;
     ItemPane* pane_ = nullptr;
     tal::Label* summary_ = nullptr;
     std::shared_ptr<tal::Action> go_;
@@ -150,6 +179,10 @@ private:
     tal::Hook changed_;
     tal::Hook suggested_;
     tal::Hooks heard_;
+    std::chrono::steady_clock::time_point last_shown_{};
+    std::chrono::steady_clock::duration rebuilt_{};
+    bool due_ = false;
+    std::size_t showings_ = 0;
     tal::Scope works_;
 };
 

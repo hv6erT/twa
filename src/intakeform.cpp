@@ -450,10 +450,11 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
     tal::Row& sides = body().children().add<tal::Row>(1);
 
     sides.share(tal::Share{1, 0});
-    list_ = &sides.children().add<tal::Table>(
+    list_ = &sides.children().add<GroupedTable>(
         rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, 1}}, {std::string{}, tal::Share{0, 1}}, {std::string{}, tal::Share{1, 20}}, {std::string{}, tal::Share{0, 8}, tal::Edge::end}});
     list_->heading = false;
     list_->share(tal::Share{2, 28});
+    (void)sides.children().add<tal::Scroll>(*list_);
     (void)sides.children().add<tal::Rule>(tal::Axis::vertical);
     pane_ = &sides.children().add<ItemPane>(intake_);
     pane_->share(tal::Share{3, 36});
@@ -511,8 +512,21 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
         if (at && intake_->items()[*at].kept == Kept::none) pane_->naming(name_offered(*at));
     }));
     heard_.add(pane_->on<NameGiven>([this](NameGiven& what) { named(what.text); }));
+    heard_.add(on<tal::KeyEvent>(
+        [this](tal::KeyEvent&) {
+            if (due_) shown();
+        },
+        tal::Phase::capture));
+    heard_.add(on<tal::MouseEvent>(
+        [this](tal::MouseEvent& what) {
+            if (due_ && what.press != tal::Press::move && what.press != tal::Press::wheel) shown();
+        },
+        tal::Phase::capture));
+    heard_.add(list_->on<RowClicked>([this](RowClicked& what) {
+        if (what.x <= 1 && intake_->reviewing() && what.row < lines_.size() && lines_[what.row].kind == Line::Kind::group) fold(lines_[what.row].group);
+    }));
     heard_.add(list_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
-        if (suggestion_keyed(what.key)) {
+        if (folding_keyed(what.key) || suggestion_keyed(what.key)) {
             what.take();
 
             return;
@@ -556,9 +570,9 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
 
         if (at) intake_->toggle(*at);
     }));
-    changed_ = intake_->on<IntakeChanged>([this](IntakeChanged&) { shown(); });
+    changed_ = intake_->on<IntakeChanged>([this](IntakeChanged&) { changed(); });
 
-    if (suggestions_ != nullptr) suggested_ = suggestions_->on<SuggestionsChanged>([this](SuggestionsChanged&) { shown(); });
+    if (suggestions_ != nullptr) suggested_ = suggestions_->on<SuggestionsChanged>([this](SuggestionsChanged&) { changed(); });
 
     shown();
 }
@@ -861,11 +875,114 @@ tal::Size IntakeForm::measure(tal::Limits room) const {
     return tal::Size{std::clamp(wide, room.least.wide, std::max(room.most.wide, room.least.wide)), std::clamp(high, room.least.high, std::max(room.most.high, room.least.high))};
 }
 
+// A click on the row `row` at the column `x` told (`RowClicked`) after the list took it.
+void GroupedTable::clicked(std::size_t row, int x) {
+    RowClicked telling{row, x};
+
+    notified(telling);
+}
+
+// Whether the intake or its suggestions are at work: recognizing, weighing, counting, listening or
+// asking the sources.
+bool IntakeForm::working() const {
+    return intake_->recognizing() || (suggestions_ != nullptr && (suggestions_->counting() || suggestions_->listening() || suggestions_->inquiring() != Inquiring::none));
+}
+
+// The intake or its suggestions changed: the list shown anew at once when nothing is at work or the
+// last showing is long enough ago; while they work, at most once in a pause of nine times what the
+// last showing took (no less than 30 ms, no more than half a second), the changes meanwhile shown
+// together at its end (`shown_later`), so that showing takes about a tenth of the loop at most. A
+// key or a click on the window shows what waits first, so that it acts on the list as it stands.
+void IntakeForm::changed() {
+    constexpr std::chrono::steady_clock::duration least = std::chrono::milliseconds{30};
+    constexpr std::chrono::steady_clock::duration most = std::chrono::milliseconds{500};
+
+    if (!working()) {
+        shown();
+
+        return;
+    }
+
+    if (due_) return;
+
+    const std::chrono::steady_clock::duration pause = std::clamp(rebuilt_ * 9, least, most);
+    const std::chrono::steady_clock::duration since = std::chrono::steady_clock::now() - last_shown_;
+
+    if (since >= pause) {
+        shown();
+
+        return;
+    }
+
+    due_ = true;
+    works_.run(shown_later(pause - since));
+}
+
+// The list shown once `wait` passed, unless it was shown meanwhile.
+tal::Task<void> IntakeForm::shown_later(std::chrono::steady_clock::duration wait) {
+    co_await tal::after(std::chrono::duration_cast<std::chrono::milliseconds>(wait) + std::chrono::milliseconds{1});
+
+    if (due_) shown();
+}
+
+// The row of the heading of the group the row `row` is in, or none.
+std::optional<std::size_t> IntakeForm::heading_of(std::size_t row) const {
+    for (std::size_t at = std::min(row, lines_.size()); at-- > 0;)
+        if (lines_[at].kind == Line::Kind::group) return at;
+
+    return std::nullopt;
+}
+
+// The key `key` on the list as a folding of the groups under review takes it, whether it did: ←
+// folds the group of the row (the cursor to its heading), → unfolds the group of a heading,
+// Ctrl+← folds them all, Ctrl+→ unfolds them all; the library keeps what is folded.
+bool IntakeForm::folding_keyed(const tal::Key& key) {
+    if (!intake_->reviewing() || lines_.empty()) return false;
+
+    if (key == *tal::Key::from_string("Ctrl+Left") || key == *tal::Key::from_string("Ctrl+Right")) {
+        std::vector<std::string> folded;
+
+        if (key == *tal::Key::from_string("Ctrl+Left"))
+            for (const Line& one : lines_)
+                if (one.kind == Line::Kind::group) folded.push_back(one.group);
+
+        const std::optional<std::size_t> heading = heading_of(*list_->current + 1);
+        const std::string kept = heading ? lines_[*heading].group : std::string{};
+
+        folded_ = std::move(folded);
+        works_.run(folds_kept(folded_));
+        shown();
+
+        for (std::size_t at = 0; at < lines_.size(); ++at)
+            if (lines_[at].kind == Line::Kind::group && lines_[at].group == kept) list_->current = at;
+
+        return true;
+    }
+
+    const bool folding = key == tal::Key{tal::Code::left};
+
+    if (!folding && key != tal::Key{tal::Code::right}) return false;
+
+    const std::optional<std::size_t> heading = heading_of(*list_->current + 1);
+
+    if (!heading) return false;
+
+    const std::string& group = lines_[*heading].group;
+    const bool folded = std::find(folded_.begin(), folded_.end(), group) != folded_.end();
+
+    if (folding) list_->current = *heading;
+
+    if (folded != folding) fold(group);
+
+    return true;
+}
+
 // The list, the foot and the detail as the intake stands: the items by group in their order (under
 // review the suggestions by group after those to be put right and the marks after them, a group
 // folded showing its heading alone, with how many it holds), the cursor staying on the line it was
 // on (an item, a suggestion by its key, a group, a mark by its place).
 void IntakeForm::shown() {
+    const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
     const Intake& intake = *intake_;
     const std::optional<Line> was = line() != nullptr ? std::optional<Line>{*line()} : std::nullopt;
     const std::string was_key = suggestion() != nullptr ? suggestion()->key : std::string{};
@@ -879,6 +996,7 @@ void IntakeForm::shown() {
 
         made.push_back({tal::Entry{text, "group", {}, tal::Elide::end, true}});
         lines.push_back(Line{Line::Kind::group, 0, group});
+        headings_[group] = {named, count};
         items.push_back(std::nullopt);
 
         return !folded;
@@ -1045,6 +1163,10 @@ void IntakeForm::shown() {
 
     go_->enable(!intake.recognizing() && intake.chosen() + intake.removed() > 0);
     detailed();
+    due_ = false;
+    ++showings_;
+    last_shown_ = std::chrono::steady_clock::now();
+    rebuilt_ = last_shown_ - started;
 }
 
 // The cursor came to the line `row`: past a group, to the item after it (before it, when it came
@@ -1067,7 +1189,11 @@ void IntakeForm::stepped(std::size_t row) {
 
 // The item under the cursor in the pane (or the suggestion), and the keys it takes.
 void IntakeForm::detailed() {
+    const Line* at = line();
+
     if (const Suggestion* one = suggestion()) pane_->suggested(*one);
+    else if (at != nullptr && at->kind == Line::Kind::group && intake_->reviewing() && headings_.contains(at->group))
+        pane_->grouped(headings_.at(at->group).first, headings_.at(at->group).second);
     else pane_->shown(item());
 
     keyed();

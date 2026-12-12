@@ -1709,7 +1709,16 @@
     "weighed": "ocena ważona {} (biblioteka: {}, waga {} gł.)",
     "covered": "masz {}% serialu",
     "lacking-chip": "brak {} z {}",
-    "keys-fold": "Enter zwija albo rozwija grupę",
+    "keys-fold": "Enter albo ← zwija grupę · → rozwija · Ctrl+← zwija wszystkie · Ctrl+→ rozwija wszystkie",
+    "group-count": {
+      "one": "{} pozycja",
+      "few": "{} pozycje",
+      "many": "{} pozycji"
+    },
+    "fold-one": "Enter albo ← zwija tę grupę; → ją rozwija.",
+    "fold-all": "Ctrl+← zwija wszystkie grupy, Ctrl+→ rozwija wszystkie.",
+    "fold-click": "Klik na ▾ albo ▸ też zwija i rozwija.",
+    "fold-kept": "Zwinięte grupy biblioteka pamięta.",
     "keys-suggestion": "{} pomiń · Ctrl+C lista brakujących · {} pokaż w panelu",
     "keys-unmark": "Spacja zdejmuje znacznik",
     "letters": "nzpf",
