@@ -408,6 +408,7 @@ TRIAL("Library: the names of films and episodes, laid out for each server") {
     SAME(twa::named(Path{"/F/x/Liczby 1887.mkv"}, 2026), (Named{"Liczby 1887", {}, {}, {}, {}, {}, {}}));
     SAME(twa::named(Path{"/F/x/[YTS] Diuna (2021) [1080p].mkv"}, 2026), (Named{"Diuna", 2021, {}, {}, {}, {}, {}}));
     SAME(twa::named(Path{"/F/Dług (1999)/dlug.mp4"}, 2026), (Named{"Dług", 1999, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/x/Gorączka \t  Miasta  (1995).mkv"}, 2026), (Named{"Gorączka Miasta", 1995, {}, {}, {}, {}, {}}));
     SAME(twa::named(Path{"/F/Nowe/Rejs.mp4"}, 2026), (Named{"Rejs", {}, {}, {}, {}, {}, {}}));
     SAME(twa::named(Path{"/F/Potop (1974)/Potop (1974) - part2.mp4"}, 2026), (Named{"Potop", 1974, {}, {}, {}, {}, 2}));
     SAME(twa::named(Path{"/F/x/Potop.1974.CD1.avi"}, 2026), (Named{"Potop", 1974, {}, {}, {}, {}, 1}));

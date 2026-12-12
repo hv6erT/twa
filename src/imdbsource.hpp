@@ -40,6 +40,8 @@ public:
 
     [[nodiscard]] bool knows(std::string_view kind) const override { return kind == "imdb"; }
 
+    [[nodiscard]] bool offers(Offering what) const override { return what == Offering::telecasts; }
+
     [[nodiscard]] tal::Task<std::vector<Telecast>> telecasts(Identity known) override;
 
     [[nodiscard]] tal::Task<std::optional<ImdbTitle>> titled(std::string id);

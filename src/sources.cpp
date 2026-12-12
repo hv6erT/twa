@@ -462,6 +462,9 @@ tal::Task<std::vector<Poster>> Source::covers(Identity) {
     co_return std::vector<Poster>{};
 }
 
+// What the source offers besides finding works (`sought`, `identified`): nothing, unless it says.
+bool Source::offers(Offering) const { return false; }
+
 // The numbers of the film the source knows by `known` and of the collection of films it belongs
 // to: unsupported by a source without collections.
 tal::Task<Collected> Source::collected(Identity) {
@@ -492,6 +495,12 @@ tal::Task<std::vector<StudioAlbum>> Source::discography(std::string) {
 tal::Task<std::vector<Heard>> Source::heard(Fingerprint) {
     throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": does not listen"};
     co_return std::vector<Heard>{};
+}
+
+// TMDB offers the details, episodes, posters and backgrounds of films and series, their
+// collections and the names of people.
+bool TmdbSource::offers(Offering what) const {
+    return what == Offering::details || what == Offering::telecasts || what == Offering::posters || what == Offering::backdrops || what == Offering::collections || what == Offering::people;
 }
 
 // TMDB through `web`, with the key the system keeps in `secrets`: up to 40 requests a second, four
@@ -1087,6 +1096,9 @@ tal::Task<std::vector<Candidate>> WikidataSource::entities(std::vector<std::stri
     co_return made;
 }
 
+// TVmaze offers the episodes of series.
+bool TvmazeSource::offers(Offering what) const { return what == Offering::telecasts; }
+
 // TVmaze through `web`: twenty requests in ten seconds, two at once.
 TvmazeSource::TvmazeSource(tal::Port<Web> web) : web_(std::move(web)), pace_(2, 20, std::chrono::milliseconds{10000}) {}
 
@@ -1250,6 +1262,9 @@ tal::Task<std::vector<Candidate>> AnilistSource::identified(Form form, Identity 
 
 // AniList finds an anime by its own number and by one of MyAnimeList.
 bool AnilistSource::knows(std::string_view kind) const { return kind == "anilist" || kind == "myanimelist"; }
+
+// MusicBrainz offers releases, the editions of their groups and the discographies of artists.
+bool MusicBrainzSource::offers(Offering what) const { return what == Offering::releases || what == Offering::editions || what == Offering::discographies; }
 
 // MusicBrainz through `web`: one request a second, as it asks of every program, one at a time.
 MusicBrainzSource::MusicBrainzSource(tal::Port<Web> web) : web_(std::move(web)), pace_(1, 1, std::chrono::milliseconds{1000}) {}
@@ -1622,6 +1637,9 @@ tal::Task<std::vector<StudioAlbum>> MusicBrainzSource::discography(std::string a
     co_return made;
 }
 
+// The Cover Art Archive offers covers.
+bool CoverArtSource::offers(Offering what) const { return what == Offering::covers; }
+
 // The Cover Art Archive through `web`: ten requests a second, two at once.
 CoverArtSource::CoverArtSource(tal::Port<Web> web) : web_(std::move(web)), pace_(2, 10, std::chrono::milliseconds{1000}) {}
 
@@ -1675,6 +1693,9 @@ tal::Task<std::vector<Poster>> CoverArtSource::covers(Identity known) {
 
     co_return made;
 }
+
+// AcoustID offers what it hears in prints.
+bool AcoustidSource::offers(Offering what) const { return what == Offering::hearing; }
 
 // AcoustID through `web`, with the key of the application the system keeps in `secrets`: three
 // requests a second, as it asks of every program, one at a time.

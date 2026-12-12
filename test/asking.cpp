@@ -19,6 +19,7 @@
 #include "tal/testing.hpp"
 
 #include "desk.hpp"
+#include "imdbsource.hpp"
 #include "inquiry.hpp"
 #include "options.hpp"
 #include "said.hpp"
@@ -665,3 +666,97 @@ TRIAL("Asking: what a source does not give is passed, a source that cannot answe
     THREW(tal::wait(loop, keyless.details(Form::film, known)));
 }
 
+
+namespace {
+
+// A source of the trials that offers posters alone (as `offering` says) and counts what it is
+// asked; `refusing` makes it refuse as a source without a key does (no server behind it), or as a
+// server that turns the key away (`status`).
+class Pictured : public twa::Source {
+public:
+    [[nodiscard]] std::string_view id() const override { return "pictured"; }
+
+    [[nodiscard]] bool offers(twa::Offering what) const override { return offering && what == twa::Offering::posters; }
+
+    [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query) override { co_return std::vector<Candidate>{}; }
+
+    // A poster, or the refusal.
+    [[nodiscard]] tal::Task<std::vector<twa::Poster>> posters(Form, twa::Identity) override {
+        ++posters_asked;
+
+        if (refusing) throw tal::Trouble{tal::Kind::refused, "pictured: no key", {}, status};
+
+        co_return std::vector<twa::Poster>{twa::Poster{"small", "large", "pl", 500, 750}};
+    }
+
+    // Backgrounds it does not offer: never to be asked.
+    [[nodiscard]] tal::Task<std::vector<twa::Poster>> backdrops(Form, twa::Identity) override {
+        ++backdrops_asked;
+
+        co_return std::vector<twa::Poster>{};
+    }
+
+    bool offering = true;
+    bool refusing = false;
+    int status = 0;
+    int posters_asked = 0;
+    int backdrops_asked = 0;
+};
+
+}
+
+// What each source offers besides finding works. A source is asked only for what it offers: its
+// posters, never its backgrounds. One that refused for want of a key is asked once in an inquiry,
+// its refusal standing for later questions; one a server turned away is asked every time.
+TRIAL("Asking: a source asked only for what it offers, one without a key asked once") {
+    OUGHT(twa::TmdbSource{}.offers(twa::Offering::posters) && twa::TmdbSource{}.offers(twa::Offering::collections) && !twa::TmdbSource{}.offers(twa::Offering::covers));
+    OUGHT(twa::TvmazeSource{}.offers(twa::Offering::telecasts) && !twa::TvmazeSource{}.offers(twa::Offering::posters));
+    OUGHT(!twa::WikidataSource{}.offers(twa::Offering::details) && !twa::AnilistSource{}.offers(twa::Offering::posters));
+    OUGHT(twa::MusicBrainzSource{}.offers(twa::Offering::discographies) && !twa::MusicBrainzSource{}.offers(twa::Offering::covers));
+    OUGHT(twa::CoverArtSource{}.offers(twa::Offering::covers) && twa::AcoustidSource{}.offers(twa::Offering::hearing));
+    OUGHT(twa::ImdbSource{}.offers(twa::Offering::telecasts) && !twa::ImdbSource{}.offers(twa::Offering::posters));
+
+    tal::Loop loop;
+    const auto files = std::make_shared<tal::fs::Memory>();
+    const std::vector<twa::Identity> known{{"tmdb", "78"}};
+
+    for (const char* root : {"/Filmy/.twa", "/Seriale/.twa", "/Muzyka/.twa", "/Inne/.twa"}) tal::wait(loop, files->make(tal::Path{root}));
+
+    const auto giving = std::make_shared<Pictured>();
+    twa::Inquiry asking{tal::Port<tal::fs::Files>{files}, tal::Path{"/Filmy"}, {giving}};
+
+    SAME(tal::wait(loop, asking.posters(Form::film, known)).size(), std::size_t{1});
+    OUGHT(tal::wait(loop, asking.backdrops(Form::film, known)).empty());
+    SAME(giving->posters_asked, 1);
+    SAME(giving->backdrops_asked, 0);
+
+    const auto silent = std::make_shared<Pictured>();
+
+    silent->offering = false;
+
+    twa::Inquiry passing{tal::Port<tal::fs::Files>{files}, tal::Path{"/Seriale"}, {silent}};
+
+    OUGHT(tal::wait(loop, passing.posters(Form::film, known)).empty());
+    SAME(silent->posters_asked, 0);
+
+    const auto keyless = std::make_shared<Pictured>();
+
+    keyless->refusing = true;
+
+    twa::Inquiry refused{tal::Port<tal::fs::Files>{files}, tal::Path{"/Muzyka"}, {keyless}};
+
+    THREW(tal::wait(loop, refused.posters(Form::film, known)));
+    THREW(tal::wait(loop, refused.posters(Form::film, {{"tmdb", "79"}})));
+    SAME(keyless->posters_asked, 1);
+
+    const auto turned = std::make_shared<Pictured>();
+
+    turned->refusing = true;
+    turned->status = 401;
+
+    twa::Inquiry away{tal::Port<tal::fs::Files>{files}, tal::Path{"/Inne"}, {turned}};
+
+    THREW(tal::wait(loop, away.posters(Form::film, known)));
+    THREW(tal::wait(loop, away.posters(Form::film, {{"tmdb", "79"}})));
+    SAME(turned->posters_asked, 2);
+}

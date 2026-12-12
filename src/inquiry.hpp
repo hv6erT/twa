@@ -141,6 +141,10 @@ private:
 
     [[nodiscard]] tal::Task<void> opened();
 
+    [[nodiscard]] bool askable(std::size_t at, Offering what, std::optional<tal::Trouble>& failed) const;
+
+    void failed_by(std::size_t at, const tal::Trouble& why, std::optional<tal::Trouble>& failed);
+
     [[nodiscard]] tal::Task<std::vector<Candidate>> answer_of(std::size_t source, std::string key, Form form, std::optional<Query> query, std::optional<Identity> known, bool again);
 
     [[nodiscard]] tal::Task<std::optional<tal::json::Value>> valued(std::size_t source, std::string key, Asking what, Form form, Identity known,
@@ -155,6 +159,7 @@ private:
     int now_;
     std::vector<std::unique_ptr<Replies>> replies_;
     std::vector<std::size_t> asked_;
+    std::vector<std::optional<tal::Trouble>> refused_;
     bool opened_ = false;
 };
 

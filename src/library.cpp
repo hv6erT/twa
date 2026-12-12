@@ -137,6 +137,22 @@ std::string untailed(std::string stem, Named& into) {
     return stem;
 }
 
+// `text` with each run of white space (space, tab, line ends) made one space.
+std::string single_spaced(std::string_view text) {
+    std::string made;
+
+    made.reserve(text.size());
+
+    for (const char one : text) {
+        const bool blank = one == ' ' || one == '\t' || one == '\n' || one == '\r' || one == '\f' || one == '\v';
+
+        if (!blank) made.push_back(one);
+        else if (made.empty() || made.back() != ' ') made.push_back(' ');
+    }
+
+    return made;
+}
+
 // A tag of a release from the table of tags (`tables::tags`): what it is (quality, source, codec,
 // sound, language, release, format, edition), the words it matches as a whole word of a name, case
 // aside, whether it marks a release beyond doubt (`strong`, as "1080p" or "x264" do, unlike "web"
@@ -334,7 +350,7 @@ Named titled(std::string_view stem, int now) {
 
     if (!made.year) made.title = made.title.substr(0, title_end(made.title));
 
-    made.title = trimmed(std::regex_replace(made.title, std::regex{R"(\s{2,})"}, " "));
+    made.title = trimmed(single_spaced(made.title));
 
     std::string rest = text;
 

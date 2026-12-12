@@ -119,6 +119,8 @@ private:
     std::chrono::steady_clock::time_point held_until_{};
 };
 
+enum class Offering { details, telecasts, posters, backdrops, releases, editions, covers, hearing, collections, people, discographies };
+
 class Source {
 public:
     virtual ~Source() = default;
@@ -132,6 +134,8 @@ public:
     [[nodiscard]] virtual tal::Task<std::vector<Candidate>> identified(Form form, Identity known);
 
     [[nodiscard]] virtual bool knows(std::string_view kind) const;
+
+    [[nodiscard]] virtual bool offers(Offering what) const;
 
     [[nodiscard]] virtual tal::Task<std::vector<Details>> described(Form form, Identity known);
 
@@ -168,6 +172,8 @@ public:
     explicit TmdbSource(tal::Port<Web> web = {}, tal::Port<tal::Secrets> secrets = {});
 
     [[nodiscard]] std::string_view id() const override { return "tmdb"; }
+
+    [[nodiscard]] bool offers(Offering what) const override;
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
 
@@ -232,6 +238,8 @@ public:
 
     [[nodiscard]] std::string_view id() const override { return "tvmaze"; }
 
+    [[nodiscard]] bool offers(Offering what) const override;
+
     [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> identified(Form form, Identity known) override;
@@ -268,6 +276,8 @@ public:
 
     [[nodiscard]] std::string_view id() const override { return "musicbrainz"; }
 
+    [[nodiscard]] bool offers(Offering what) const override;
+
     [[nodiscard]] bool music() const override { return true; }
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
@@ -293,6 +303,8 @@ public:
 
     [[nodiscard]] std::string_view id() const override { return "coverart"; }
 
+    [[nodiscard]] bool offers(Offering what) const override;
+
     [[nodiscard]] bool music() const override { return true; }
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
@@ -309,6 +321,8 @@ public:
     explicit AcoustidSource(tal::Port<Web> web = {}, tal::Port<tal::Secrets> secrets = {});
 
     [[nodiscard]] std::string_view id() const override { return "acoustid"; }
+
+    [[nodiscard]] bool offers(Offering what) const override;
 
     [[nodiscard]] bool music() const override { return true; }
 

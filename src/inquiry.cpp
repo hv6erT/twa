@@ -476,8 +476,33 @@ Candidate merged(Candidate one, const Candidate& other) {
 // order (the first the most trusted) and kept in the library (`Replies`), so that a question is
 // asked once; the year of `clock` bounds the years a file can have.
 Inquiry::Inquiry(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<std::shared_ptr<Source>> sources, tal::Port<tal::Clock> clock)
-    : files_(std::move(files)), root_(std::move(root)), sources_(std::move(sources)), clock_(std::move(clock)), now_(this_year(clock_)), asked_(sources_.size(), 0) {
+    : files_(std::move(files)), root_(std::move(root)), sources_(std::move(sources)), clock_(std::move(clock)), now_(this_year(clock_)), asked_(sources_.size(), 0), refused_(sources_.size()) {
     for (const std::shared_ptr<Source>& one : sources_) replies_.push_back(std::make_unique<Replies>(files_, root_, std::string{one->id()}));
+}
+
+// Whether the source `at` is asked for `what`: when it offers it and has not refused for want of a
+// key; the refusal it gave then stands for its failure (`failed`).
+bool Inquiry::askable(std::size_t at, Offering what, std::optional<tal::Trouble>& failed) const {
+    if (!sources_[at]->offers(what)) return false;
+
+    if (refused_[at]) {
+        failed = *refused_[at];
+
+        return false;
+    }
+
+    return true;
+}
+
+// The trouble `why` of the source `at` as a failure (`failed`), but for what it does not support;
+// a refusal for want of a key (no answer of a server behind it) kept, so that the source is asked
+// no more.
+void Inquiry::failed_by(std::size_t at, const tal::Trouble& why, std::optional<tal::Trouble>& failed) {
+    if (why.kind() == tal::Kind::unsupported) return;
+
+    failed = why;
+
+    if (why.kind() == tal::Kind::refused && why.code() == 0) refused_[at] = why;
 }
 
 // How many questions the source `source` answered so far, from its answers kept or anew.
@@ -607,12 +632,14 @@ tal::Task<std::optional<Details>> Inquiry::details(Form form, std::vector<Identi
 
     for (const Identity& number : known)
         for (std::size_t at = 0; at < sources_.size(); ++at) {
+            if (!askable(at, Offering::details, failed)) continue;
+
             std::optional<Value> got;
 
             try {
                 got = co_await valued(at, asked_key(form, number) + "#details", Asking::details, form, number);
             } catch (const tal::Trouble& why) {
-                if (why.kind() != tal::Kind::unsupported) failed = why;
+                failed_by(at, why, failed);
 
                 continue;
             }
@@ -640,12 +667,14 @@ tal::Task<std::vector<Telecast>> Inquiry::telecasts(std::vector<Identity> known,
 
     for (const Identity& number : known)
         for (std::size_t at = 0; at < sources_.size(); ++at) {
+            if (!askable(at, Offering::telecasts, failed)) continue;
+
             std::optional<Value> got;
 
             try {
                 got = co_await valued(at, asked_key(Form::series, number) + "#episodes", Asking::telecasts, Form::series, number, fresh);
             } catch (const tal::Trouble& why) {
-                if (why.kind() != tal::Kind::unsupported) failed = why;
+                failed_by(at, why, failed);
 
                 continue;
             }
@@ -689,6 +718,8 @@ tal::Task<std::vector<AlbumRelease>> Inquiry::editions(std::string group, std::c
     std::optional<tal::Trouble> failed;
 
     for (std::size_t at = 0; at < sources_.size(); ++at) {
+        if (!askable(at, Offering::editions, failed)) continue;
+
         const Reply* kept_before = replies_[at]->of(key);
         const std::optional<std::chrono::sys_days> asked = kept_before != nullptr ? day_read(kept_before->asked) : std::nullopt;
         Value got = kept_before != nullptr ? kept_before->value : Value{};
@@ -701,7 +732,7 @@ tal::Task<std::vector<AlbumRelease>> Inquiry::editions(std::string group, std::c
 
                 found = co_await std::move(asking);
             } catch (const tal::Trouble& why) {
-                if (why.kind() != tal::Kind::unsupported) failed = why;
+                failed_by(at, why, failed);
 
                 continue;
             }
@@ -739,6 +770,8 @@ tal::Task<Collected> Inquiry::collected(std::vector<Identity> known, std::chrono
 
     for (const Identity& number : known)
         for (std::size_t at = 0; at < sources_.size(); ++at) {
+            if (!askable(at, Offering::collections, failed)) continue;
+
             const std::string key = "collected:" + number.kind + ":" + number.id;
             const Reply* kept_before = replies_[at]->of(key);
             const std::optional<std::chrono::sys_days> asked = kept_before != nullptr ? day_read(kept_before->asked) : std::nullopt;
@@ -752,7 +785,7 @@ tal::Task<Collected> Inquiry::collected(std::vector<Identity> known, std::chrono
 
                     found = co_await std::move(asking);
                 } catch (const tal::Trouble& why) {
-                    if (why.kind() != tal::Kind::unsupported) failed = why;
+                    failed_by(at, why, failed);
 
                     continue;
                 }
@@ -786,6 +819,8 @@ tal::Task<std::vector<StudioAlbum>> Inquiry::discography(std::string artist, std
     std::optional<tal::Trouble> failed;
 
     for (std::size_t at = 0; at < sources_.size(); ++at) {
+        if (!askable(at, Offering::discographies, failed)) continue;
+
         const Reply* kept_before = replies_[at]->of(key);
         const std::optional<std::chrono::sys_days> asked = kept_before != nullptr ? day_read(kept_before->asked) : std::nullopt;
         Value got = kept_before != nullptr ? kept_before->value : Value{};
@@ -798,7 +833,7 @@ tal::Task<std::vector<StudioAlbum>> Inquiry::discography(std::string artist, std
 
                 found = co_await std::move(asking);
             } catch (const tal::Trouble& why) {
-                if (why.kind() != tal::Kind::unsupported) failed = why;
+                failed_by(at, why, failed);
 
                 continue;
             }
@@ -865,6 +900,8 @@ tal::Task<std::string> Inquiry::person_named(Identity person, std::chrono::days 
     std::optional<tal::Trouble> failed;
 
     for (std::size_t at = 0; at < sources_.size(); ++at) {
+        if (!askable(at, Offering::people, failed)) continue;
+
         const Reply* kept_before = replies_[at]->of(key);
         const std::optional<std::chrono::sys_days> asked = kept_before != nullptr ? day_read(kept_before->asked) : std::nullopt;
         Value got = kept_before != nullptr ? kept_before->value : Value{};
@@ -877,7 +914,7 @@ tal::Task<std::string> Inquiry::person_named(Identity person, std::chrono::days 
 
                 found = co_await std::move(asking);
             } catch (const tal::Trouble& why) {
-                if (why.kind() != tal::Kind::unsupported) failed = why;
+                failed_by(at, why, failed);
 
                 continue;
             }
@@ -908,6 +945,8 @@ tal::Task<std::optional<FilmCollection>> Inquiry::collection(std::string id, std
     std::optional<tal::Trouble> failed;
 
     for (std::size_t at = 0; at < sources_.size(); ++at) {
+        if (!askable(at, Offering::collections, failed)) continue;
+
         const Reply* kept_before = replies_[at]->of(key);
         const std::optional<std::chrono::sys_days> asked = kept_before != nullptr ? day_read(kept_before->asked) : std::nullopt;
         Value got = kept_before != nullptr ? kept_before->value : Value{};
@@ -920,7 +959,7 @@ tal::Task<std::optional<FilmCollection>> Inquiry::collection(std::string id, std
 
                 found = co_await std::move(asking);
             } catch (const tal::Trouble& why) {
-                if (why.kind() != tal::Kind::unsupported) failed = why;
+                failed_by(at, why, failed);
 
                 continue;
             }
@@ -1004,12 +1043,14 @@ tal::Task<std::vector<Poster>> Inquiry::pictures(Form form, std::vector<Identity
 
     for (const Identity& number : known)
         for (std::size_t at = 0; at < sources_.size(); ++at) {
+            if (!askable(at, what == Asking::backdrops ? Offering::backdrops : Offering::posters, failed)) continue;
+
             std::optional<Value> got;
 
             try {
                 got = co_await valued(at, asked_key(form, number) + (what == Asking::backdrops ? "#backdrops" : "#posters"), what, form, number);
             } catch (const tal::Trouble& why) {
-                if (why.kind() != tal::Kind::unsupported) failed = why;
+                failed_by(at, why, failed);
 
                 continue;
             }
@@ -1064,6 +1105,8 @@ tal::Task<std::vector<AlbumRelease>> Inquiry::releases(AlbumAsked asked) {
     std::optional<tal::Trouble> failed;
 
     for (std::size_t at = 0; at < sources_.size(); ++at) {
+        if (!askable(at, Offering::releases, failed)) continue;
+
         const Reply* kept_before = replies_[at]->of(key);
         Value got = kept_before != nullptr ? kept_before->value : Value{};
 
@@ -1075,7 +1118,7 @@ tal::Task<std::vector<AlbumRelease>> Inquiry::releases(AlbumAsked asked) {
 
                 found = co_await std::move(asking);
             } catch (const tal::Trouble& why) {
-                if (why.kind() != tal::Kind::unsupported) failed = why;
+                failed_by(at, why, failed);
 
                 continue;
             }
@@ -1113,12 +1156,14 @@ tal::Task<std::vector<Poster>> Inquiry::covers(std::vector<Identity> known) {
 
     for (const Identity& number : known)
         for (std::size_t at = 0; at < sources_.size(); ++at) {
+            if (!askable(at, Offering::covers, failed)) continue;
+
             std::optional<Value> got;
 
             try {
                 got = co_await valued(at, "cover#" + number.kind + ":" + number.id, Asking::covers, Form::film, number);
             } catch (const tal::Trouble& why) {
-                if (why.kind() != tal::Kind::unsupported) failed = why;
+                failed_by(at, why, failed);
 
                 continue;
             }
