@@ -135,9 +135,10 @@ void reporting(Desk& desk, const std::string& root, twa::Holding holding, twa::R
 }
 
 struct Shown {
-    Shown(Desk& desk, Scene& scene, Path home = Path{"/Filmy"}, std::optional<std::string_view> settings = std::nullopt) : document(scene.time()), desk_(desk), scene_(scene) {
+    Shown(Desk& desk, Scene& scene, Path home = Path{"/Filmy"}, std::optional<std::string_view> settings = std::nullopt, bool counted = false)
+        : document(scene.time()), desk_(desk), scene_(scene) {
         layers = &document.children().add<tal::Layers>();
-        screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
+        screen = std::make_shared<twa::Screen>(counted ? tal::Port<tal::fs::Files>{desk.slow} : tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
                                                tal::Port<tal::Desktop>{desk.desktop}, std::move(home), std::nullopt, twa::trial::settings_of(desk, settings));
         (void)layers->open(screen);
         scene.show(document);
@@ -332,7 +333,8 @@ TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
 // proposes (the worse one thrown into the library's trash, whole); Z keeps it and throws the other
 // one away. Space leaves an item out, and with nothing chosen nothing can be put right.
 // A poster whose size stands far into it, after a large EXIF block, is measured all the same: the
-// first glance at its head does not tell it, the longer read does.
+// first glance at its head does not tell it, the longer read does. A poster whose size the sieve's
+// glance tells (W1) is read once.
 TRIAL("Reviewing: a poster whose size lies past a large EXIF block is measured") {
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
@@ -341,15 +343,21 @@ TRIAL("Reviewing: a poster whose size lies past a large EXIF block is measured")
     desk.file("/Filmy/Heat (1995)/poster.jpg", jpeg_of(240, 40000));
     desk.file("/Filmy/Upał (1995)/poster.jpg", jpeg_of(700, 100));
 
-    Shown shown{desk, scene};
+    Shown shown{desk, scene, Path{"/Filmy"}, std::nullopt, true};
 
     OUGHT(shown.reviewed() != nullptr);
 
     if (shown.intake == nullptr) return;
 
+    const auto heads_of = [&desk](const std::string& where) {
+        return std::count_if(desk.slow->reads.begin(), desk.slow->reads.end(), [&where](const auto& one) { return one.first == where && one.second.much.has_value(); });
+    };
+
     OUGHT(shown.flawed("Heat (1995)", Flaw::narrow));
     SAME(shown.item("Heat (1995)").narrowest, 240);
     OUGHT(!shown.flawed("Upał (1995)", Flaw::narrow));
+    SAME(heads_of("/Filmy/Upał (1995)/poster.jpg"), std::ptrdiff_t{1});
+    OUGHT(heads_of("/Filmy/Heat (1995)/poster.jpg") > 1);
 }
 
 // W12b. A second copy of a film is suggested to remove, its pane showing the factors of its

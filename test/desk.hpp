@@ -44,6 +44,8 @@ public:
 
     std::map<std::string, std::uint64_t> sizes;
 
+    std::vector<std::pair<std::string, tal::fs::Range>> reads;
+
     void release();
 
     void freeze() { frozen_ = true; }

@@ -287,6 +287,7 @@ private:
     Operation::Kind kind_;
     tal::Path from_;
     Vetting rules_;
+    std::shared_ptr<SieveMemory> sieve_ = std::make_shared<SieveMemory>();
     Furnish furnish_;
     Reports reports_{};
     bool reviewing_ = false;

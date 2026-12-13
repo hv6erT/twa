@@ -1155,6 +1155,57 @@ TRIAL("Arriving: stopped on a trouble, then finished, each step in one record") 
     SAME(shown.screen->journal().records().back().steps.front().trace.to.text(), std::string{"/Filmy/Diuna (2021)/Diuna (2021).pl.srt"});
 }
 
+// W: the sieve of one window reads each file once: what it read weighing a film coming in
+// (`sifted_of`) serves when the film is put in (`shelving_of`), the sample in its folder too. A file
+// changed meanwhile is read again, and what it is now decides: a subtitle become a program stays
+// out.
+TRIAL("Arriving: the sieve reads each file once, again one changed since") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.slow};
+    const std::string film = "\x1A\x45\xDF\xA3" + std::string(4096, 'f');
+    const auto memory = std::make_shared<twa::SieveMemory>();
+
+    desk.folder("/Filmy");
+    tal::wait(desk.loop, twa::founded(files, Path{"/Filmy"}, twa::Library{}));
+    desk.folder("/In/Dune.2024/Sample");
+    desk.file("/In/Dune.2024/Dune.2024.mkv", film);
+    desk.file("/In/Dune.2024/Other.pl.srt", "2");
+    desk.file("/In/Dune.2024/poster.jpg", "p");
+    desk.file("/In/Dune.2024/Sample/sample.mkv", film);
+
+    const auto read_of = [&desk](const std::string& where) {
+        return std::count_if(desk.slow->reads.begin(), desk.slow->reads.end(), [&where](const auto& one) { return one.first == where && one.second.much.has_value(); });
+    };
+    const auto arrival = [&desk, &files] {
+        return twa::Arrival{tal::wait(desk.loop, files->look(Path{"/In/Dune.2024"})).value(), twa::Recognized{twa::Standing::moving, {}, "Dune.2024", "Dune (2024)/Dune (2024).mkv"}};
+    };
+    const auto targets_of = [](const twa::Operation::Shelving& made) {
+        std::vector<std::string> made_to;
+
+        for (const twa::Operation::Placing& one : made.placings) made_to.push_back(one.to.text());
+
+        std::sort(made_to.begin(), made_to.end());
+
+        return made_to;
+    };
+
+    (void)tal::wait(desk.loop, twa::sifted_of(files, Path{"/Filmy"}, twa::Library{}, twa::Operation::Kind::copy, arrival(), twa::Options{}.vetting(), memory, 2026));
+
+    const twa::Operation::Shelving first = tal::wait(desk.loop, twa::shelving_of(files, Path{"/Filmy"}, twa::Library{}, twa::Operation::Kind::copy, {arrival()}, twa::Options{}.vetting(), memory, 2026));
+
+    for (const char* one : {"/In/Dune.2024/Dune.2024.mkv", "/In/Dune.2024/Other.pl.srt", "/In/Dune.2024/poster.jpg", "/In/Dune.2024/Sample/sample.mkv"}) SAME(read_of(one), std::ptrdiff_t{1});
+
+    SAME(targets_of(first), (std::vector<std::string>{"/Filmy/Dune (2024)/Dune (2024).mkv", "/Filmy/Dune (2024)/Dune (2024).pl.srt", "/Filmy/Dune (2024)/poster.jpg"}));
+
+    desk.file("/In/Dune.2024/Other.pl.srt", "MZ program");
+
+    const twa::Operation::Shelving again = tal::wait(desk.loop, twa::shelving_of(files, Path{"/Filmy"}, twa::Library{}, twa::Operation::Kind::copy, {arrival()}, twa::Options{}.vetting(), memory, 2026));
+
+    SAME(read_of("/In/Dune.2024/Other.pl.srt"), std::ptrdiff_t{2});
+    SAME(read_of("/In/Dune.2024/Dune.2024.mkv"), std::ptrdiff_t{1});
+    SAME(targets_of(again), (std::vector<std::string>{"/Filmy/Dune (2024)/Dune (2024).mkv", "/Filmy/Dune (2024)/poster.jpg"}));
+}
+
 // W8b. A film coming in with a folder full of junk and a program beside it: the film, its
 // subtitles (those of another name named after it with their language, W8c, unless the name is
 // taken) and its poster go in. Copied, the note, the link, the sample, a picture not named as
@@ -1189,11 +1240,11 @@ TRIAL("Arriving: the sieve keeps the junk and the programs out, moved into the t
     const twa::Arrival dune{tal::wait(desk.loop, files->look(Path{"/In/Dune.2024"})).value(), twa::Recognized{twa::Standing::moving, {}, "Dune.2024", "Dune (2024)/Dune (2024).mkv"}};
     const twa::Arrival odd{tal::wait(desk.loop, files->look(Path{"/In/Odd"})).value(), twa::Recognized{twa::Standing::unknown}};
     const twa::Arrival clean{tal::wait(desk.loop, files->look(Path{"/In/Clean"})).value(), twa::Recognized{twa::Standing::unknown}};
-    const twa::Operation::Shelving copied = tal::wait(desk.loop, twa::shelving_of(files, Path{"/Filmy"}, twa::Library{}, twa::Operation::Kind::copy, {dune, odd, clean}, twa::Options{}.vetting(), 2026));
+    const twa::Operation::Shelving copied = tal::wait(desk.loop, twa::shelving_of(files, Path{"/Filmy"}, twa::Library{}, twa::Operation::Kind::copy, {dune, odd, clean}, twa::Options{}.vetting(), std::make_shared<twa::SieveMemory>(), 2026));
 
     OUGHT(std::none_of(copied.before.begin(), copied.before.end(), [](const twa::Operation::Trace& one) { return one.deed == twa::Operation::Deed::moved; }));
 
-    const twa::Operation::Shelving made = tal::wait(desk.loop, twa::shelving_of(files, Path{"/Filmy"}, twa::Library{}, twa::Operation::Kind::move, {dune, odd, clean}, twa::Options{}.vetting(), 2026));
+    const twa::Operation::Shelving made = tal::wait(desk.loop, twa::shelving_of(files, Path{"/Filmy"}, twa::Library{}, twa::Operation::Kind::move, {dune, odd, clean}, twa::Options{}.vetting(), std::make_shared<twa::SieveMemory>(), 2026));
     std::vector<std::string> targets;
 
     for (const twa::Operation::Placing& one : made.placings) targets.push_back(one.to.text());

@@ -1140,7 +1140,7 @@ bool Intake::current(std::size_t item, std::uint64_t turn) const { return item <
 tal::Task<void> Intake::looked_over(std::size_t item, std::uint64_t turn) {
     const tal::fs::Entry entry = items_[item].entry;
     const std::string place{entry.where.name()};
-    const Vetted said = co_await vetted(files_, entry.where, place, rules_);
+    const Vetted said = co_await vetted(files_, entry, place, rules_, sieve_);
 
     --examining_;
 
@@ -1246,16 +1246,16 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
     try {
         const bool in_place = reviewing_ && before.known.standing == Standing::placed;
 
-        if (in_place || (reviewing_ && reports_.junk && library_.holding == Holding::films)) nested = co_await nested_in_place(files_, before.entry, rules_, laid);
+        if (in_place || (reviewing_ && reports_.junk && library_.holding == Holding::films)) nested = co_await nested_in_place(files_, before.entry, rules_, sieve_, laid);
 
         if (in_place) {
-            sifted = co_await sifted_in_place(files_, before.entry, rules_, laid, nested);
+            sifted = co_await sifted_in_place(files_, before.entry, rules_, sieve_, laid, nested);
 
             if (!reports_.junk)
                 for (Sifted& file : sifted)
                     if (!file.to.empty()) file.to = file.from;
         } else {
-            sifted = co_await sifted_of(files_, root_, library_, kind_, Arrival{before.entry, before.known, clash, {}, reviewing_, false}, rules_, now);
+            sifted = co_await sifted_of(files_, root_, library_, kind_, Arrival{before.entry, before.known, clash, {}, reviewing_, false}, rules_, sieve_, now);
         }
 
         if (!(reviewing_ && reports_.junk && library_.holding == Holding::films)) nested = Nested{};
@@ -1381,13 +1381,9 @@ constexpr int narrow_picture = 600;
 
 constexpr std::uint64_t picture_head = std::uint64_t{256} << 10;
 
-// How much of a picture is read first: its size stands there in nearly every picture, and on a
-// share the rest of the long head would cross the network for nothing.
-constexpr std::uint64_t picture_glance = std::uint64_t{16} << 10;
-
-// How wide the picture at `where` on `files` is, by its first bytes: a glance first, the long head
-// only when the size lies further (behind a large EXIF block); none when it cannot be read or its
-// size told.
+// How wide the picture at `where` on `files` is, by its first bytes: a glance first
+// (`picture_glance`), the long head only when the size lies further (behind a large EXIF block);
+// none when it cannot be read or its size told.
 tal::Task<std::optional<int>> picture_wide(tal::Port<tal::fs::Files> files, tal::Path where) {
     for (const std::uint64_t much : {picture_glance, picture_head}) {
         std::optional<tal::Bytes> got;
@@ -1408,6 +1404,14 @@ tal::Task<std::optional<int>> picture_wide(tal::Port<tal::fs::Files> files, tal:
     }
 
     co_return std::nullopt;
+}
+
+// The width of the picture at `where` among the files `sifted` of an item, as the sieve read it
+// (`Sifted::wide`); none when it is not among them or its head did not tell.
+std::optional<int> sifted_wide(const std::vector<Sifted>& sifted, const tal::Path& where) {
+    const auto found = std::find_if(sifted.begin(), sifted.end(), [&where](const Sifted& one) { return one.from.same(where); });
+
+    return found != sifted.end() ? found->wide : std::nullopt;
 }
 
 // Whether `where` is on `files`; not when it cannot be looked at.
@@ -1580,7 +1584,11 @@ tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
 
     if (both) own_there = co_await standing(files_, one.clash->present.parent() / (std::string{one.clash->present.stem()} + ".nfo"));
 
-    if (furnish_.artwork && poster_there && narrowing && !loose) wide = co_await picture_wide(files_, folder / "poster.jpg");
+    if (furnish_.artwork && poster_there && narrowing && !loose) {
+        wide = sifted_wide(one.files, folder / "poster.jpg");
+
+        if (!wide) wide = co_await picture_wide(files_, folder / "poster.jpg");
+    }
 
     const bool narrow_poster = wide && *wide < narrow_picture;
     const bool poster_wanted = furnish_.artwork && missing && !loose && !own_poster && !poster_there;
@@ -1785,7 +1793,11 @@ tal::Task<void> Intake::album_adds(Item one, Furnished& made) {
     const bool artist_there = co_await standing(files_, artist);
     std::optional<int> wide;
 
-    if (furnish_.covers && cover_there && narrowing) wide = co_await picture_wide(files_, folder / "cover.jpg");
+    if (furnish_.covers && cover_there && narrowing) {
+        wide = sifted_wide(one.files, folder / "cover.jpg");
+
+        if (!wide) wide = co_await picture_wide(files_, folder / "cover.jpg");
+    }
 
     const bool narrow_cover = wide && *wide < narrow_picture;
     const bool cover_wanted = furnish_.covers && missing && !own_cover && !cover_there;
@@ -1908,7 +1920,7 @@ tal::Task<void> Intake::shelved(std::vector<Arrival> arrivals, std::size_t many)
     }
 
     try {
-        made = co_await shelving_of(files_, root_, library_, kind_, std::move(arrivals), rules_, this_year(clock_), clock_, reviewing_ && reports_.junk);
+        made = co_await shelving_of(files_, root_, library_, kind_, std::move(arrivals), rules_, sieve_, this_year(clock_), clock_, reviewing_ && reports_.junk);
     } catch (const tal::Trouble& one) {
         trouble = one.what();
     }

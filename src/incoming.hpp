@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -150,20 +151,23 @@ struct Sifted {
     std::string place{};
     Vetted said{};
     tal::Path to{};
+    std::optional<int> wide{};
 
     friend bool operator==(const Sifted&, const Sifted&) = default;
 };
 
-[[nodiscard]] tal::Task<std::vector<Sifted>> sifted_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, Arrival one, Vetting rules, int now);
+[[nodiscard]] tal::Task<std::vector<Sifted>> sifted_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, Arrival one, Vetting rules, std::shared_ptr<SieveMemory> memory,
+                                                       int now);
 
-[[nodiscard]] tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, Vetting rules, int now,
-                                                         tal::Port<tal::Clock> clock = {}, bool sweep = false);
+[[nodiscard]] tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, Vetting rules,
+                                                         std::shared_ptr<SieveMemory> memory, int now, tal::Port<tal::Clock> clock = {}, bool sweep = false);
 
 [[nodiscard]] tal::Task<std::vector<tal::fs::Entry>> laid_of(tal::Port<tal::fs::Files> files, tal::fs::Entry entry);
 
 struct Nested;
 
-[[nodiscard]] tal::Task<std::vector<Sifted>> sifted_in_place(tal::Port<tal::fs::Files> files, tal::fs::Entry entry, Vetting rules, std::vector<tal::fs::Entry> laid, Nested nested);
+[[nodiscard]] tal::Task<std::vector<Sifted>> sifted_in_place(tal::Port<tal::fs::Files> files, tal::fs::Entry entry, Vetting rules, std::shared_ptr<SieveMemory> memory,
+                                                             std::vector<tal::fs::Entry> laid, Nested nested);
 
 struct Nested {
     std::vector<std::pair<tal::Path, tal::Path>> subtitles{};
@@ -175,10 +179,11 @@ struct Nested {
 
 [[nodiscard]] std::string nested_language(std::string_view name);
 
-[[nodiscard]] tal::Task<Nested> nested_in_place(tal::Port<tal::fs::Files> files, tal::fs::Entry entry, Vetting rules, std::vector<tal::fs::Entry> laid);
+[[nodiscard]] tal::Task<Nested> nested_in_place(tal::Port<tal::fs::Files> files, tal::fs::Entry entry, Vetting rules, std::shared_ptr<SieveMemory> memory,
+                                                 std::vector<tal::fs::Entry> laid);
 
 [[nodiscard]] tal::Task<Nested> nested_of(tal::Port<tal::fs::Files> files, tal::Path folder, tal::Path to, std::string stem, std::set<std::string> taken, Vetting rules,
-                                          std::vector<tal::fs::Entry> inside);
+                                          std::shared_ptr<SieveMemory> memory, std::vector<tal::fs::Entry> inside);
 
 [[nodiscard]] std::optional<tal::fs::Entry> largest_of(const tal::Path& folder, const std::vector<tal::fs::Entry>& laid);
 

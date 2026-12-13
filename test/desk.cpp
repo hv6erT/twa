@@ -122,9 +122,11 @@ tal::fs::Listing Slow::listing(const tal::Path& folder, std::size_t most) {
 }
 
 // The bytes `part` of `file` of the disk in memory, after `late`; once released when the file is
-// one of `held_files`.
+// one of `held_files`. Each read is noted in `reads`.
 tal::Task<std::optional<tal::Bytes>> Slow::read(const tal::Path& file, tal::fs::Range part) {
     const tal::Path wanted = file;
+
+    reads.emplace_back(wanted.text(), part);
 
     if (held_files.contains(wanted.text())) {
         tal::Pending<void> gate;

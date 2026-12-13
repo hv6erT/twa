@@ -1,3 +1,8 @@
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -109,7 +114,65 @@ TRIAL("Vetting: a file of a disk judged by what it holds") {
     desk.file("/In/Dune.mkv", "MZ and the rest of a program");
     desk.file("/In/Heat.mkv", "\x1A\x45\xDF\xA3 a film");
 
-    SAME(tal::wait(desk.loop, twa::vetted(files, Path{"/In/Dune.mkv"}, "Dune.mkv", twa::Options{}.vetting())), (Vetted{Lot::blocked, Ground::program}));
-    SAME(tal::wait(desk.loop, twa::vetted(files, Path{"/In/Heat.mkv"}, "Heat.mkv", twa::Options{}.vetting())), (Vetted{Lot::kept, Ground::kind}));
-    SAME(tal::wait(desk.loop, twa::vetted(files, Path{"/In/gone.mkv"}, "gone.mkv", twa::Options{}.vetting())), (Vetted{Lot::kept, Ground::kind}));
+    const auto memory = std::make_shared<twa::SieveMemory>();
+    const auto entry = [&desk](const char* where) {
+        tal::fs::Entry made;
+
+        made.where = Path{where};
+
+        return tal::wait(desk.loop, desk.memory->look(Path{where})).value_or(made);
+    };
+
+    SAME(tal::wait(desk.loop, twa::vetted(files, entry("/In/Dune.mkv"), "Dune.mkv", twa::Options{}.vetting(), memory)), (Vetted{Lot::blocked, Ground::program}));
+    SAME(tal::wait(desk.loop, twa::vetted(files, entry("/In/Heat.mkv"), "Heat.mkv", twa::Options{}.vetting(), memory)), (Vetted{Lot::kept, Ground::kind}));
+    SAME(tal::wait(desk.loop, twa::vetted(files, entry("/In/gone.mkv"), "gone.mkv", twa::Options{}.vetting(), memory)), (Vetted{Lot::kept, Ground::kind}));
+}
+
+// W1, W2: the head the sieve reads is kept while the file stays as it is: judged twice, a file is
+// read once, and again once it changes. A picture is read at once as far as its size, and its
+// width kept with its head; a file that cannot be read is not kept.
+TRIAL("Vetting: the head of a file read once while it is unchanged, a picture's width with it") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.slow};
+    const auto memory = std::make_shared<twa::SieveMemory>();
+    const auto entry = [&desk](const char* where) {
+        tal::fs::Entry made;
+
+        made.where = Path{where};
+
+        return tal::wait(desk.loop, desk.memory->look(Path{where})).value_or(made);
+    };
+    const auto reads_of = [&desk](const std::string& where) {
+        return std::count_if(desk.slow->reads.begin(), desk.slow->reads.end(), [&where](const auto& one) { return one.first == where; });
+    };
+    std::string png{"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR", 16};
+
+    for (const unsigned value : {1000U, 1500U})
+        for (int shift = 24; shift >= 0; shift -= 8) png += static_cast<char>((value >> shift) & 0xFFU);
+
+    desk.folder("/In");
+    desk.file("/In/Heat.mkv", "\x1A\x45\xDF\xA3 a film");
+    desk.file("/In/poster.png", png + std::string(100, '\0'));
+
+    for (int one = 0; one < 2; ++one) SAME(tal::wait(desk.loop, twa::vetted(files, entry("/In/Heat.mkv"), "Heat.mkv", twa::Options{}.vetting(), memory)), (Vetted{Lot::kept, Ground::kind}));
+
+    SAME(reads_of("/In/Heat.mkv"), std::ptrdiff_t{1});
+    SAME(desk.slow->reads.front().second.much, std::optional<std::uint64_t>{twa::head_bytes});
+
+    desk.file("/In/Heat.mkv", "MZ and now a program");
+
+    SAME(tal::wait(desk.loop, twa::vetted(files, entry("/In/Heat.mkv"), "Heat.mkv", twa::Options{}.vetting(), memory)), (Vetted{Lot::blocked, Ground::program}));
+    SAME(reads_of("/In/Heat.mkv"), std::ptrdiff_t{2});
+
+    const twa::FileHead poster = tal::wait(desk.loop, twa::head_read(files, entry("/In/poster.png"), memory));
+
+    SAME(poster.wide, std::optional<int>{1000});
+    SAME(poster.bytes.size(), twa::head_bytes);
+    SAME(desk.slow->reads.back().second.much, std::optional<std::uint64_t>{twa::picture_glance});
+    OUGHT(twa::picture_named("Poster.JPG") && !twa::picture_named("movie.nfo"));
+
+    (void)tal::wait(desk.loop, twa::head_read(files, entry("/In/gone.mkv"), memory));
+    (void)tal::wait(desk.loop, twa::head_read(files, entry("/In/gone.mkv"), memory));
+
+    SAME(reads_of("/In/gone.mkv"), std::ptrdiff_t{2});
 }

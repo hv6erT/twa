@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <utility>
 
+#include "tal/pixels.hpp"
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
@@ -156,17 +157,62 @@ Vetted vetted(std::string_view place, const tal::Bytes& head, const Vetting& rul
     return Vetted{Lot::junk, Ground::unknown};
 }
 
-// What the sieve `rules` says of `file` of `files` at `place` (`vetted`), by its first
-// `head_bytes`; one that cannot be read is judged by its name alone.
-tal::Task<Vetted> vetted(tal::Port<tal::fs::Files> files, tal::Path file, std::string place, Vetting rules) {
-    tal::Bytes head;
+// Whether `name` is of a picture by its ending (in any case).
+bool picture_named(std::string_view name) {
+    const tal::Path path{tal::text::lowered(name)};
+
+    return among(std::string_view{path.extension()}, picture_endings);
+}
+
+// The head of the file `one` held in the memory, while its size and its time of change are as
+// they were when it was kept; none of a file not kept, or changed since.
+const FileHead* SieveMemory::recalled(const tal::fs::Entry& one) const {
+    const auto found = held_.find(std::string{one.where.stored()});
+
+    if (found == held_.end() || found->second.size != one.size || found->second.modified != one.modified) return nullptr;
+
+    return &found->second.head;
+}
+
+// `head` kept as the head of the file `one` as it is now, in place of what was kept of it.
+void SieveMemory::kept(const tal::fs::Entry& one, FileHead head) { held_[std::string{one.where.stored()}] = Held{one.size, one.modified, std::move(head)}; }
+
+// The head of the file `one` of `files` that the sieve reads: its first `head_bytes`, and of a
+// picture (`picture_named`) its width out of its first `picture_glance`, read at once (the size
+// stands there in nearly every picture, and a second trip across a share is spared). As `memory`
+// holds it while the file has not changed, else read and kept there; empty, and not kept, when it
+// cannot be read.
+tal::Task<FileHead> head_read(tal::Port<tal::fs::Files> files, tal::fs::Entry one, std::shared_ptr<SieveMemory> memory) {
+    if (const FileHead* held = memory->recalled(one)) co_return *held;
+
+    const bool picture = picture_named(one.where.name());
+    std::optional<tal::Bytes> read;
+    FileHead made;
 
     try {
-        head = (co_await files->read(file, tal::fs::Range{0, head_bytes})).value_or(tal::Bytes{});
+        read = co_await files->read(one.where, tal::fs::Range{0, picture ? picture_glance : head_bytes});
     } catch (const tal::Trouble&) {
     }
 
-    co_return vetted(place, head, rules);
+    if (!read) co_return made;
+
+    if (picture)
+        if (const std::optional<tal::media::Size> size = tal::media::size_of(*read)) made.wide = static_cast<int>(size->width);
+
+    if (read->size() > head_bytes) read->resize(head_bytes);
+
+    made.bytes = std::move(*read);
+    memory->kept(one, made);
+
+    co_return made;
+}
+
+// What the sieve `rules` says of the file `one` of `files` at `place` (`vetted`), by its head
+// (`head_read`, through `memory`); one that cannot be read is judged by its name alone.
+tal::Task<Vetted> vetted(tal::Port<tal::fs::Files> files, tal::fs::Entry one, std::string place, Vetting rules, std::shared_ptr<SieveMemory> memory) {
+    const FileHead head = co_await head_read(std::move(files), std::move(one), std::move(memory));
+
+    co_return vetted(place, head.bytes, rules);
 }
 
 // Why the sieve kept a file out, or took it in, in words.

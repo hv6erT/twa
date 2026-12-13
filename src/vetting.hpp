@@ -1,5 +1,11 @@
 #pragma once
 
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -42,11 +48,40 @@ struct Furnish {
 
 inline constexpr std::size_t head_bytes = 64;
 
+inline constexpr std::uint64_t picture_glance = std::uint64_t{16} << 10;
+
+struct FileHead {
+    tal::Bytes bytes{};
+    std::optional<int> wide{};
+
+    friend bool operator==(const FileHead&, const FileHead&) = default;
+};
+
+class SieveMemory {
+public:
+    [[nodiscard]] const FileHead* recalled(const tal::fs::Entry& one) const;
+
+    void kept(const tal::fs::Entry& one, FileHead head);
+
+private:
+    struct Held {
+        std::uint64_t size = 0;
+        std::chrono::system_clock::time_point modified{};
+        FileHead head{};
+    };
+
+    std::map<std::string, Held> held_;
+};
+
 [[nodiscard]] bool artwork_named(std::string_view stem);
 
 [[nodiscard]] Vetted vetted(std::string_view place, const tal::Bytes& head, const Vetting& rules);
 
-[[nodiscard]] tal::Task<Vetted> vetted(tal::Port<tal::fs::Files> files, tal::Path file, std::string place, Vetting rules);
+[[nodiscard]] bool picture_named(std::string_view name);
+
+[[nodiscard]] tal::Task<FileHead> head_read(tal::Port<tal::fs::Files> files, tal::fs::Entry one, std::shared_ptr<SieveMemory> memory);
+
+[[nodiscard]] tal::Task<Vetted> vetted(tal::Port<tal::fs::Files> files, tal::fs::Entry one, std::string place, Vetting rules, std::shared_ptr<SieveMemory> memory);
 
 [[nodiscard]] std::string ground_said(Ground one);
 
