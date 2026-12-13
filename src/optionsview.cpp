@@ -1285,7 +1285,8 @@ private:
 // without a library a line says so and how to found one, for the old twa's or a broken one what is
 // wrong. Reading and writing go on in the background; what fails to be written is said. Last, in a
 // library, the button "Remove the library…" (class "error"), which asks for its removal
-// (`OptionAsked`): the files stay.
+// (`OptionAsked`): the files stay; it takes the focus when the card is shown for the removal
+// (`OptionsCard::removal`).
 class OptionsView::Library : public Part {
 public:
     explicit Library(OptionsCard& card) : Part(card, true) {
@@ -1347,6 +1348,17 @@ private:
             button.add_class("error");
             removal_->children().add<tal::Label>(said::library::remove_note()).add_class("hint");
             stop(button);
+
+            if (card_.removal()) {
+                focusing_ = true;
+                hooks_.add(button.on<tal::Arranged>([this, &button](tal::Arranged&) {
+                    if (!focusing_ || !button.focusable()) return;
+
+                    focusing_ = false;
+                    button.focus();
+                }));
+            }
+
             hooks_.add(removing->on<tal::Run>([this](tal::Run&) { card_.ask(OptionAsked::What::unfound, std::string{root_->stored()}); }));
         }
     }
@@ -1393,6 +1405,7 @@ private:
     tal::Column* holder_ = nullptr;
     LibraryChoices* choices_ = nullptr;
     tal::Row* removal_ = nullptr;
+    bool focusing_ = false;
     std::optional<tal::Path> root_;
     tal::Scope reads_;
     tal::Scope works_;
@@ -1865,7 +1878,8 @@ void OptionsView::headed() {
     title_->text = std::string{glyph(place.icon)} + " " + (place.sub ? group_named(place.group) + " · " : std::string{}) + part_named(one);
 }
 
-// Shows the card's part in place of what was shown: its head, what it holds and its keys.
+// Shows the card's part in place of what was shown: its head, what it holds and its keys; the
+// part of the library shown for a removal (`OptionsCard::removal`) says above how it goes, warned.
 void OptionsView::shown() {
     if (part_ != nullptr) (void)content_->children().remove(*part_);
 
@@ -1873,7 +1887,19 @@ void OptionsView::shown() {
     const OptionsPart one = card.part();
 
     headed();
-    about_->text = part_about(one);
+
+    const bool removal = one == OptionsPart::library && card.removal();
+
+    about_->text = removal ? said::library::options_removal() : part_about(one);
+
+    if (removal) {
+        about_->drop_class("hint");
+        about_->add_class("warned");
+    } else {
+        about_->drop_class("warned");
+        about_->add_class("hint");
+    }
+
     keyline_->text = part_keys(one);
 
     switch (one) {

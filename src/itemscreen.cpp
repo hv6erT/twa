@@ -26,8 +26,25 @@ namespace twa {
 // Entries `entries` copied or moved (`kind`) through `files` into the folder `to`: into a library
 // (of films, asking the sources; of music, by the tags), from one folder outside it, the window of
 // their coming in (`IntakeForm`; of memories, by days, `MemoryForm`), every entry weighed there
-// before anything moves; anything else straight into the queue as before.
+// before anything moves; anything else straight into the queue as before. A move of the `.twa`
+// of a library asks first (`FileActions::den_asked`).
 tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
+    if (const std::optional<std::size_t> at = den_of(entries); at && kind == Operation::Kind::move) {
+        const tal::Path root = entries[*at].where.parent();
+        bool library = false;
+
+        try {
+            library = (co_await shelf_at(files, root)).found == Found::library;
+        } catch (const tal::Trouble&) {
+        }
+
+        if (library) {
+            actions_->den_asked(std::move(files), root, std::move(entries), Leaving::move, std::move(to));
+
+            co_return;
+        }
+    }
+
     std::optional<std::pair<tal::Path, Shelf>> found;
 
     try {

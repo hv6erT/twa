@@ -240,6 +240,27 @@ private:
     tal::Hooks heard_;
 };
 
+struct RemovalConfirmed : tal::Event {};
+
+class RemovalForm : public tal::Form {
+public:
+    RemovalForm(std::string name, const std::vector<std::string>& lines);
+
+    [[nodiscard]] tal::Field& field() const { return *field_; }
+
+    [[nodiscard]] const tal::Action& removing() const { return *remove_; }
+
+    void focused();
+
+private:
+    std::string name_;
+    tal::Field* field_ = nullptr;
+    std::shared_ptr<tal::Action> remove_;
+    std::shared_ptr<tal::Action> cancel_;
+    tal::Hook standing_;
+    tal::Hooks heard_;
+};
+
 struct ImdbFetchAsked : tal::Event {
     ImdbFetchAsked(bool with_crew, bool with_names) : crew(with_crew), names(with_names) {}
 

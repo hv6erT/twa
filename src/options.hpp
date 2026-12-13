@@ -287,6 +287,10 @@ public:
 
     void part(OptionsPart one);
 
+    [[nodiscard]] bool removal() const { return removal_; }
+
+    void removal(bool asked);
+
     void ask(OptionAsked::What what, std::string id) const;
 
     void place(tal::Port<tal::fs::Files> files, tal::Path folder);
@@ -309,6 +313,7 @@ private:
     tal::Port<tal::fs::Files> files_;
     std::optional<tal::Path> folder_;
     std::vector<tal::fs::Share> kept_;
+    bool removal_ = false;
 };
 
 class OptionSheet;

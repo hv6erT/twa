@@ -2339,7 +2339,8 @@ void Screen::queued() { actions_->queued(); }
 // (`FileActions`) and the releases of MusicBrainz the cards of properties ask for
 // (`ReleaseLookups`). A window any of them wants opens over the screen (`WindowWanted`); a copy or
 // move the commands on files ask for goes into the queue as it comes into a library (`arriving`),
-// and a place they ask to forget is forgotten by the places of the network.
+// a place they ask to forget is forgotten by the places of the network, and a library whose
+// removal they ask for is shown in the options for it (`removal_shown`).
 void Screen::parted() {
     library_ = std::make_unique<LibraryDesk>(files_, *workspace_, operations_);
     logins_ = std::make_unique<ShareLogins>(*workspace_, journal_, processes_, clipboard_);
@@ -2352,6 +2353,7 @@ void Screen::parted() {
     hooks_.add(logins_->on<WindowWanted>(over));
     hooks_.add(actions_->on<WindowWanted>(over));
     hooks_.add(actions_->on<ArrivalAsked>([this](ArrivalAsked& what) { works_.run(arriving(what.kind, what.files, what.entries, what.to)); }));
+    hooks_.add(actions_->on<LibraryRemovalAsked>([this](LibraryRemovalAsked& what) { removal_shown(what.root); }));
     hooks_.add(actions_->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { logins_->forgetting(what.share); }));
     hooks_.add(actions_->on<NamingShown>([this](NamingShown& what) { naming_shown(what); }));
 }

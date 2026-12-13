@@ -1302,13 +1302,14 @@ TRIAL("Library: the options of the library of the active folder") {
     }
 }
 
-// W8f: "Remove the library…" in the options of a library (a button of the class "error") asks
-// first, in a window of an error whose Cancel stands first and whose Remove is the primary button:
-// the files stay, `.twa` goes, its trash into the trash of the system. Cancel leaves it all; Remove
-// takes it, the folder card no longer shows a library and the options say there is none. On the
-// network the window says the trash goes for good, and it does; where the system's trash refuses,
-// a window says why and `.twa` stays.
-TRIAL("Library: removed from its options, the files kept, its trash to the system's or for good") {
+// W8f, K: "Remove the library…" in the options of a library (a button of the class "error") asks
+// last, in a window of an error with a field for the library's name in focus: the files stay,
+// `.twa` goes whole into the trash of the system, what the library's trash holds said. Remove (the
+// primary button) stays off until the name is typed; Esc leaves it all; with the name, Remove takes
+// it, the folder card no longer shows a library and the options say there is none. On the network
+// the window says `.twa` goes for good, and it does; where the system's trash refuses, a window
+// says why and `.twa` stays.
+TRIAL("Library: removed from its options by its name, the files kept, .twa to the system's trash or for good") {
     for (const int place : {0, 1, 2}) {
         Desk desk;
         Scene scene{{.screen = {140, 44}}};
@@ -1336,33 +1337,43 @@ TRIAL("Library: removed from its options, the files kept, its trash to the syste
 
         if (removing == nullptr) return;
 
-        const std::string many = twa::said::aged::count(2, "2");
-        const std::string said = place == 1 ? twa::said::library::remove_erase(many, tal::text::size(6)) : twa::said::library::remove_trash(many, tal::text::size(6));
+        const std::string held = twa::said::library::remove_held(twa::said::aged::count(2, "2"), tal::text::size(6));
+        const std::string said = place == 1 ? twa::said::library::remove_erase() : twa::said::library::remove_trash();
 
         for (const bool taking : {false, true}) {
             removing->action().run();
             settled(desk, scene);
 
-            tal::Window* asking = shown.top();
+            auto* asking = dynamic_cast<twa::RemovalForm*>(shown.top());
 
             OUGHT(asking != nullptr && asking->has_class("error"));
 
             if (asking == nullptr) return;
 
             OUGHT(scene.where(twa::said::library::remove_title()).has_value());
+            OUGHT(scene.where(held).has_value());
             OUGHT(scene.where(said.substr(0, 24)).has_value());
+            OUGHT(asking->field().focused() && !asking->removing().enabled());
 
-            const tal::Button* remove = button_said(*asking, twa::said::forms::remove());
-            const tal::Button* cancel = button_said(*asking, twa::said::forms::cancel());
+            if (!taking) {
+                scene.type("Film");
+                settled(desk, scene);
+                OUGHT(!asking->removing().enabled());
+                scene.press(Key{Code::enter});
+                settled(desk, scene);
+                OUGHT(shown.top() == asking);
+                scene.press(Key{Code::escape});
+                settled(desk, scene);
+                OUGHT(shelf_in(desk, "/home/Filmy").found == Found::library);
 
-            OUGHT(remove != nullptr && *remove->primary && cancel != nullptr && cancel->focused());
+                continue;
+            }
 
-            if (taking && remove != nullptr) scene.click(spot_of(*remove));
-            else scene.press(Key{Code::enter});
-
+            scene.type("Filmy");
             settled(desk, scene);
-
-            if (!taking) OUGHT(shelf_in(desk, "/home/Filmy").found == Found::library);
+            OUGHT(asking->removing().enabled());
+            scene.press(Key{Code::enter});
+            settled(desk, scene);
         }
 
         OUGHT(text_at(desk, *desk.memory, "/home/Filmy/Heat (1995)/Heat.1995.1080p.BluRay.x264.mkv").has_value());
@@ -1377,7 +1388,7 @@ TRIAL("Library: removed from its options, the files kept, its trash to the syste
 
         OUGHT(shelf_in(desk, "/home/Filmy").found == Found::none);
         OUGHT(!text_at(desk, *desk.memory, "/home/Filmy/.twa/library.json").has_value());
-        SAME(desk.memory->trashed().size(), static_cast<std::size_t>(place == 0 ? 2 : 0));
+        SAME(desk.memory->trashed().size(), static_cast<std::size_t>(place == 0 ? 1 : 0));
         OUGHT(scene.where(twa::said::library::options_none()).has_value());
 
         shown.screen->commands().find("card-previous")->run();
@@ -1392,6 +1403,188 @@ TRIAL("Library: removed from its options, the files kept, its trash to the syste
 
         scene.press(Key{Code::escape});
     }
+}
+
+// K. `.twa` among entries: the first folder (or link to one) of that name, a file of it no; the
+// name typed to remove a library: exact, spaces around it aside, an empty name never.
+TRIAL("Library: the den among entries and the name that confirms a removal") {
+    const auto entry = [](std::string where, tal::fs::Type type) {
+        tal::fs::Entry made;
+
+        made.where = Path{std::move(where)};
+        made.type = type;
+
+        return made;
+    };
+
+    SAME(twa::den_of({}), std::optional<std::size_t>{});
+    SAME(twa::den_of({entry("/a/.twa", tal::fs::Type::file), entry("/a/b", tal::fs::Type::folder)}), std::optional<std::size_t>{});
+    SAME(twa::den_of({entry("/a/Thumbs.db", tal::fs::Type::file), entry("/a/.twa", tal::fs::Type::folder)}), std::optional<std::size_t>{1});
+    SAME(twa::den_of({entry("/a/.twa", tal::fs::Type::link)}), std::optional<std::size_t>{});
+
+    tal::fs::Entry linked = entry("/a/.twa", tal::fs::Type::link);
+
+    linked.reach = tal::fs::Type::folder;
+
+    SAME(twa::den_of({linked}), std::optional<std::size_t>{0});
+    OUGHT(twa::removal_confirmed("Filmy", "Filmy"));
+    OUGHT(twa::removal_confirmed("  Filmy ", "Filmy"));
+    OUGHT(!twa::removal_confirmed("filmy", "Filmy"));
+    OUGHT(!twa::removal_confirmed("Film", "Filmy"));
+    OUGHT(!twa::removal_confirmed("", ""));
+}
+
+// K. Del on `.twa` alone in a library: a window of an error says what it is and asks; "No, keep
+// it" stands first, and Enter on it lets nothing go. Among other entries "No, remove the rest (1)"
+// stands first and lets the rest go without `.twa`. "Yes, go on to removing it…" shows the part of
+// the library in the options, its note warned and its button in focus. Outside a library `.twa` is
+// any folder.
+TRIAL("Library: Del on its .twa asks, keeps it, lets the rest go or goes on to the removal") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    filmed(desk);
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
+    desk.file("/home/Filmy/Thumbs.db", "");
+    desk.folder("/home/Inne/.twa");
+    desk.file("/home/Inne/.twa/x.txt", "x");
+
+    Shown shown{desk, scene};
+
+    shown.folder().go(Path{"/home/Filmy"});
+    settled(desk, scene);
+    shown.folder().point(".twa");
+    scene.press(Key{Code::remove});
+    settled(desk, scene);
+
+    tal::Window* asking = shown.top();
+
+    OUGHT(asking != nullptr && asking->has_class("error"));
+    OUGHT(scene.where(twa::said::library::den_title()).has_value());
+    OUGHT(scene.where(twa::said::library::den_asked("Filmy")).has_value());
+
+    if (asking == nullptr) return;
+
+    const tal::Button* keep = button_said(*asking, twa::said::library::den_keep());
+
+    OUGHT(keep != nullptr && *keep->primary && keep->focused());
+    OUGHT(button_said(*asking, twa::said::forms::cancel()) == nullptr);
+
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(desk.memory->trashed().empty());
+    OUGHT(shelf_in(desk, "/home/Filmy").found == Found::library);
+
+    shown.folder().point(".twa");
+    shown.folder().toggle();
+    shown.folder().point("Thumbs.db");
+    shown.folder().toggle();
+    scene.press(Key{Code::remove});
+    settled(desk, scene);
+
+    asking = shown.top();
+
+    OUGHT(asking != nullptr && scene.where(twa::said::library::den_rest_removed("1")).has_value());
+
+    if (asking == nullptr) return;
+
+    OUGHT(button_said(*asking, twa::said::forms::cancel()) != nullptr);
+
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(desk.memory->trashed(), std::vector<Path>{Path{"/home/Filmy/Thumbs.db"}});
+    OUGHT(shown.folder().marked().empty());
+    OUGHT(shelf_in(desk, "/home/Filmy").found == Found::library);
+
+    shown.folder().point(".twa");
+    scene.press(Key{Code::remove});
+    settled(desk, scene);
+
+    asking = shown.top();
+
+    const tal::Button* removal = asking != nullptr ? button_said(*asking, twa::said::library::den_remove()) : nullptr;
+
+    OUGHT(removal != nullptr);
+
+    if (removal == nullptr) return;
+
+    scene.click(spot_of(*removal));
+    settled(desk, scene);
+
+    auto* options = dynamic_cast<twa::OptionsCard*>(shown.screen->workspace().active()->card());
+
+    OUGHT(options != nullptr && options->part() == twa::OptionsPart::library && options->removal());
+    OUGHT(scene.where(twa::said::library::options_removal()).has_value());
+
+    const tal::Button* removing = button_said(*shown.screen->workspace().active()->view(), twa::said::library::remove());
+
+    OUGHT(removing != nullptr && removing->focused());
+
+    if (removing != nullptr) scene.press(Key{Code::enter});
+
+    settled(desk, scene);
+
+    OUGHT(dynamic_cast<twa::RemovalForm*>(shown.top()) != nullptr);
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    if (options != nullptr) options->part(twa::OptionsPart::look);
+
+    OUGHT(options == nullptr || !options->removal());
+    OUGHT(shelf_in(desk, "/home/Filmy").found == Found::library);
+
+    shown.screen->commands().find("card-previous")->run();
+    settled(desk, scene);
+    shown.folder().go(Path{"/home/Inne"});
+    settled(desk, scene);
+    shown.folder().point(".twa");
+    scene.press(Key{Code::remove});
+    settled(desk, scene);
+
+    OUGHT(shown.top() == shown.screen.get());
+    SAME(desk.memory->trashed().size(), std::size_t{2});
+}
+
+// K. `.twa` cut and pasted elsewhere asks as Del does; with Thumbs.db beside it, "No, move the rest
+// (1)" moves Thumbs.db alone and `.twa` stays.
+TRIAL("Library: its .twa cut and pasted asks first, the rest moved without it") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    filmed(desk);
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
+    desk.file("/home/Filmy/Thumbs.db", "");
+    desk.folder("/home/Inne");
+
+    Shown shown{desk, scene};
+
+    shown.folder().go(Path{"/home/Filmy"});
+    settled(desk, scene);
+    shown.folder().point(".twa");
+    shown.folder().toggle();
+    shown.folder().point("Thumbs.db");
+    shown.folder().toggle();
+    shown.screen->commands().find("cut")->run();
+    shown.folder().go(Path{"/home/Inne"});
+    settled(desk, scene);
+    shown.screen->commands().find("paste")->run();
+    settled(desk, scene);
+
+    tal::Window* asking = shown.top();
+
+    OUGHT(asking != nullptr && asking->has_class("error"));
+    OUGHT(scene.where(twa::said::library::den_rest_moved("1")).has_value());
+
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(text_at(desk, *desk.memory, "/home/Inne/Thumbs.db").has_value());
+    OUGHT(!text_at(desk, *desk.memory, "/home/Filmy/Thumbs.db").has_value());
+    OUGHT(shelf_in(desk, "/home/Filmy").found == Found::library);
+    OUGHT(!text_at(desk, *desk.memory, "/home/Inne/.twa/library.json").has_value());
 }
 
 // W10f. A decision is kept by what the name says past its tags and tails, with how much there is

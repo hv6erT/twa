@@ -5,6 +5,7 @@
 #include <charconv>
 #include <chrono>
 #include <ctime>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -22,6 +23,7 @@
 #include "folderrows.hpp"
 #include "forms.hpp"
 #include "info.hpp"
+#include "library.hpp"
 #include "music.hpp"
 #include "queue.hpp"
 #include "said.hpp"
@@ -97,11 +99,98 @@ void FileActions::discarded(bool erase) {
     trashing(card != nullptr ? card->files() : tree->files(), std::move(entries), erase, false);
 }
 
+// `entries` to go into the trash (for good: `erase`; `asking` always) among which stands a `.twa`:
+// in a library, the window that asks whether it is to be removed (`den_asked`); anywhere else they
+// go as any others (`thrown`).
+tal::Task<void> FileActions::den_weighed(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking) {
+    const tal::Path root = entries[*den_of(entries)].where.parent();
+    bool library = false;
+
+    try {
+        library = (co_await shelf_at(files, root)).found == Found::library;
+    } catch (const tal::Trouble&) {
+    }
+
+    if (library) den_asked(std::move(files), root, std::move(entries), erase ? Leaving::erase : Leaving::trash);
+    else thrown(std::move(files), std::move(entries), erase, asking);
+}
+
+// `entries` on `files`, among which stands the `.twa` of the library at `root`, about to leave
+// (`how`; a move into `to`): the window (class "error") that says what `.twa` is and asks whether
+// the library is to be removed. Alone, "No, keep it" stands first and nothing goes; among others,
+// "No, remove (move) the rest" stands first, takes `.twa` off the marks and lets the rest go
+// without it (`thrown`, or a move told by `ArrivalAsked`), and Cancel lets nothing go. "Yes"
+// goes on to the removal in the options of the library, which asks for its name
+// (`LibraryRemovalAsked`).
+void FileActions::den_asked(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<tal::fs::Entry> entries, Leaving how, tal::Path to) {
+    const std::optional<std::size_t> at = den_of(entries);
+
+    if (!at) return;
+
+    const std::string name{root.name()};
+    const bool alone = entries.size() == 1;
+    std::vector<tal::fs::Entry> rest = entries;
+
+    rest.erase(rest.begin() + static_cast<std::ptrdiff_t>(*at));
+
+    const std::string text = (alone ? said::library::den_alone(name) : said::library::den_among(name)) + "\n" + said::library::den_without() + "\n" + said::library::den_asked(name);
+    const std::string many = std::to_string(rest.size());
+    auto kept = std::make_shared<tal::Action>(alone ? said::library::den_keep() : how == Leaving::move ? said::library::den_rest_moved(many) : said::library::den_rest_removed(many));
+    auto removal = std::make_shared<tal::Action>(said::library::den_remove());
+    std::vector<std::shared_ptr<tal::Action>> actions{kept, removal};
+
+    if (!alone) actions.push_back(std::make_shared<tal::Action>(said::forms::cancel()));
+
+    auto question = std::make_shared<tal::Message>(said::library::den_title(), text, std::move(actions));
+
+    question->add_class("error");
+    primary(*question, *kept);
+
+    if (!alone)
+        hooks_.add(kept->on<tal::Run>([this, files, rest, how, to, den = entries[*at].where](tal::Run&) {
+            for (Card* one : workspace_.cards())
+                if (auto* card = dynamic_cast<FolderCard*>(one)) card->unmark(den);
+
+            if (how != Leaving::move) {
+                thrown(files, rest, how == Leaving::erase, false);
+
+                return;
+            }
+
+            ArrivalAsked arrival{Operation::Kind::move, files, rest, to};
+
+            told(arrival);
+        }));
+
+    hooks_.add(removal->on<tal::Run>([this, root](tal::Run&) {
+        LibraryRemovalAsked asked{root};
+
+        told(asked);
+    }));
+
+    if (shown(question))
+        if (tal::Button* first = button_of(*question, *kept)) hooks_.add(standing(*question, *first));
+}
+
+// The entries `entries` on `files` into the trash, or for good (`erase`), as `thrown` says; the
+// `.twa` of a library among them is weighed first (`den_weighed`).
+void FileActions::trashing(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking) {
+    if (entries.empty()) return;
+
+    if (den_of(entries)) {
+        works_.run(den_weighed(std::move(files), std::move(entries), erase, asking));
+
+        return;
+    }
+
+    thrown(std::move(files), std::move(entries), erase, asking);
+}
+
 // The entries `entries` on `files` into the trash, or for good (`erase`), at once or, as the
 // options say or always when `asking`, after a confirmation that says what and how much (for good
 // in the class "error"), Cancel standing first. Where there is no trash, the operation skips or
 // erases unasked when the options say so.
-void FileActions::trashing(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking) {
+void FileActions::thrown(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking) {
     if (entries.empty()) return;
 
     const Trashless trashless = options_->trashless();

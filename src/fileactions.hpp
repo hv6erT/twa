@@ -38,6 +38,14 @@ struct NamingShown : tal::Event {
     std::string unnamed;
 };
 
+struct LibraryRemovalAsked : tal::Event {
+    explicit LibraryRemovalAsked(tal::Path where) : root(std::move(where)) {}
+
+    tal::Path root;
+};
+
+enum class Leaving { trash, erase, move };
+
 class FileActions : public ScreenPart {
 public:
     FileActions(Workspace& workspace, std::shared_ptr<Operations> operations, std::shared_ptr<Journal> journal, std::shared_ptr<Checks> checks, std::shared_ptr<Options> options,
@@ -48,6 +56,8 @@ public:
     void discarded(bool erase);
 
     void trashing(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
+
+    void den_asked(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<tal::fs::Entry> entries, Leaving how, tal::Path to = {});
 
     void renamed();
 
@@ -87,6 +97,10 @@ private:
     void forgetting(const std::optional<Place>& place);
 
     void arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
+
+    void thrown(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
+
+    [[nodiscard]] tal::Task<void> den_weighed(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
 
     void watched(Card& card, bool making);
 

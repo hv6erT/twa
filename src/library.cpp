@@ -680,6 +680,29 @@ tal::Task<void> rewritten(tal::Port<tal::fs::Files> files, tal::Path root, Libra
     co_await std::move(writing);
 }
 
+// Which of `entries` is the folder `.twa` (of a library, when the folder it lies in is one), if any:
+// the first.
+std::optional<std::size_t> den_of(const std::vector<tal::fs::Entry>& entries) {
+    for (std::size_t at = 0; at < entries.size(); ++at) {
+        const tal::fs::Entry& one = entries[at];
+        const bool folder = one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder);
+
+        if (folder && one.where.name() == den) return at;
+    }
+
+    return std::nullopt;
+}
+
+// Whether `typed` confirms the removal of the library named `name`: that very name, letter by
+// letter (case and marks counting), around which spaces are let be.
+bool removal_confirmed(std::string_view typed, std::string_view name) {
+    const auto first = typed.find_first_not_of(' ');
+    const auto last = typed.find_last_not_of(' ');
+    const std::string_view kept = first == std::string_view::npos ? std::string_view{} : typed.substr(first, last - first + 1);
+
+    return !name.empty() && kept == name;
+}
+
 // Moves `.twa` at `root` of `files` aside, as `.twa-stara`, or `.twa-stara-2` and on when that is
 // taken; nothing is deleted. The place it went to.
 tal::Task<tal::Path> set_aside(tal::Port<tal::fs::Files> files, tal::Path root) {

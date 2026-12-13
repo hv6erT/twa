@@ -12,6 +12,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "library.hpp"
 #include "said.hpp"
 
 namespace twa {
@@ -686,6 +687,42 @@ KeyForm::KeyForm(std::string_view store, const KeyAbout& about) : Form(said::sou
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
 }
+
+// The last window before a library goes (in the class "error"), named `name`: what goes and where
+// (`lines`), then a field where its name is typed. Remove (the primary button, Enter) is enabled
+// only once the field holds that name (`removal_confirmed`), and then tells `RemovalConfirmed` and
+// closes; Cancel and Esc close it.
+RemovalForm::RemovalForm(std::string name, const std::vector<std::string>& lines) : Form(said::library::remove_title()), name_(std::move(name)) {
+    add_class("error");
+
+    for (const std::string& line : lines) body().children().add<tal::Label>(line).wrap = true;
+
+    (void)body().children().add<tal::Label>(said::library::remove_typed());
+    field_ = &body().children().add<tal::Row>().children().add<tal::Field>();
+    field_->share(tal::Share{1, 30});
+    remove_ = std::make_shared<tal::Action>(said::forms::remove(), std::nullopt, tal::Key{tal::Code::enter});
+    cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
+    remove_->enable(false);
+    answer(remove_);
+    primary(*this, *remove_);
+    answer(cancel_);
+
+    heard_.add(field_->on<tal::Changed>([this](tal::Changed& what) {
+        if (what.of(field_->text)) remove_->enable(removal_confirmed(*field_->text, name_));
+    }));
+    heard_.add(remove_->on<tal::Run>([this](tal::Run&) {
+        if (!removal_confirmed(*field_->text, name_)) return;
+
+        RemovalConfirmed confirmed;
+
+        notified(confirmed);
+        close();
+    }));
+    heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
+}
+
+// The focus in the field of the name, where it stays as the window opens.
+void RemovalForm::focused() { standing_ = standing(*this, *field_); }
 
 // The window of IMDb's files (in the class "imdb"): how much there is to download, said once the
 // server told it (`sized`), what to fetch besides IMDb's four files (the crew of films from

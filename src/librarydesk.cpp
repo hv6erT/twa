@@ -144,17 +144,17 @@ void LibraryDesk::founding() {
     (void)workspace_.add(std::make_shared<FoundingCard>(files_, card->folder()), *pane);
 }
 
-// "Remove the library…" in the options of the library at `root`: the window that asks first, once
-// what lies in its trash is known (`unfound_asked`).
+// "Remove the library…" in the options of the library at `root`: the last window, once what lies
+// in its trash is known (`unfound_asked`).
 void LibraryDesk::unfounding(tal::Path root) { works_.run(unfound_asked(std::move(root))); }
 
 // What the trash of the library at `root` holds (how many things, how many bytes) and whether its
-// place is on the network, where there is no trash of the system; then the window (class "error")
-// that asks whether to remove the library: the files stay, `.twa` goes, its trash into the trash of
-// the system, or for good where there is none, as the window says. Remove (the primary button)
-// removes it (`unfounded`); Cancel stands first.
+// place is on the network, where there is no trash of the system; then the last window
+// (`RemovalForm`, class "error"): the files stay, the library goes, `.twa` into the trash of the
+// system (whence it can be brought back), or for good where there is none, as the window says. Only
+// the library's name typed lets Remove remove it (`unfounded`).
 tal::Task<void> LibraryDesk::unfound_asked(tal::Path root) {
-    std::vector<tal::fs::Entry> thrown;
+    std::size_t thrown = 0;
     std::uint64_t bytes = 0;
     bool erasing = false;
 
@@ -162,13 +162,13 @@ tal::Task<void> LibraryDesk::unfound_asked(tal::Path root) {
         const std::optional<tal::fs::Entry> there = co_await files_->look(library_trash(root));
 
         if (there) {
-            thrown = co_await files_->list(library_trash(root));
+            thrown = (co_await files_->list(library_trash(root))).size();
 
             for (const tal::fs::Entry& one : co_await files_->walk(library_trash(root)))
                 if (one.type == tal::fs::Type::file) bytes += one.size;
         }
     } catch (const tal::Trouble&) {
-        thrown.clear();
+        thrown = 0;
     }
 
     try {
@@ -176,40 +176,30 @@ tal::Task<void> LibraryDesk::unfound_asked(tal::Path root) {
     } catch (const tal::Trouble&) {
     }
 
-    std::string text = said::library::remove_asked(std::string{root.name()});
+    const std::string name{root.name()};
+    std::vector<std::string> lines{said::library::remove_asked(name)};
 
-    if (!thrown.empty()) {
-        const std::string many = said::aged::count(thrown.size(), std::to_string(thrown.size()));
+    if (thrown > 0) lines.push_back(said::library::remove_held(said::aged::count(thrown, std::to_string(thrown)), tal::text::size(bytes)));
 
-        text += "\n" + (erasing ? said::library::remove_erase(many, tal::text::size(bytes)) : said::library::remove_trash(many, tal::text::size(bytes)));
-    }
+    lines.push_back(erasing ? said::library::remove_erase() : said::library::remove_trash());
 
-    auto remove = std::make_shared<tal::Action>(said::forms::remove());
-    auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
-    auto question = std::make_shared<tal::Message>(said::library::remove_title(), text, std::vector<std::shared_ptr<tal::Action>>{remove, cancel});
+    auto form = std::make_shared<RemovalForm>(name, lines);
 
-    question->add_class("error");
-    primary(*question, *remove);
-    hooks_.add(remove->on<tal::Run>([this, root, thrown, erasing](tal::Run&) { works_.run(unfounded(root, thrown, erasing)); }));
+    hooks_.add(form->on<RemovalConfirmed>([this, root, erasing](RemovalConfirmed&) { works_.run(unfounded(root, erasing)); }));
 
-    if (shown(question))
-        if (tal::Button* kept = button_of(*question, *cancel)) hooks_.add(standing(*question, *kept));
+    if (shown(form)) form->focused();
 }
 
-// Removes the library at `root`: what its trash held (`thrown`) into the trash of the system, or
-// for good when `erasing`, then `.twa` with all it holds; the files of the library stay. The
+// Removes the library at `root`: `.twa` with all it holds (its settings, history, prints and trash)
+// into the trash of the system, or for good when `erasing`; the files of the library stay. The
 // folder cards in it read it again and no longer show a library, and the options look at it anew.
-// What fails stops the rest and is said in a window; the library stays as far as it was not taken.
-tal::Task<void> LibraryDesk::unfounded(tal::Path root, std::vector<tal::fs::Entry> thrown, bool erasing) {
+// What fails is said in a window, and the library stays.
+tal::Task<void> LibraryDesk::unfounded(tal::Path root, bool erasing) {
     std::string trouble;
 
     try {
-        for (const tal::fs::Entry& one : thrown) {
-            if (erasing) co_await files_->remove(one.where, tal::fs::Removing{false, true});
-            else (void)co_await files_->trash(one.where);
-        }
-
-        co_await files_->remove(root / std::string{den}, tal::fs::Removing{false, true});
+        if (erasing) co_await files_->remove(root / std::string{den}, tal::fs::Removing{false, true});
+        else (void)co_await files_->trash(root / std::string{den});
     } catch (const tal::Trouble& why) {
         trouble = why.what();
     }

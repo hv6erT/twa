@@ -429,6 +429,16 @@ std::vector<tal::fs::Entry> FolderCard::marked() const {
     return made;
 }
 
+// The entry at `where` no longer marked, where it is.
+void FolderCard::unmark(const tal::Path& where) {
+    const auto at = std::find_if(marks_.begin(), marks_.end(), [this, &where](std::size_t row) { return row < rows_->rows() && rows_->at(row).entry.where.same(where); });
+
+    if (at == marks_.end()) return;
+
+    marks_.erase(at);
+    remarked();
+}
+
 // How many entries the card shows (".." and the places of the network of this computer aside).
 std::size_t FolderCard::count() const {
     std::size_t many = 0;

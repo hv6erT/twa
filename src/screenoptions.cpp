@@ -58,6 +58,18 @@ void Screen::optioned(OptionsPart part) {
     }
 }
 
+// "Yes, go on to removing it…" for the `.twa` of the library at `root`: the part of the library in
+// the options, on that library, shown for its removal (`OptionsCard::removal`).
+void Screen::removal_shown(const tal::Path& root) {
+    optioned(OptionsPart::library);
+
+    for (Card* one : workspace_->cards())
+        if (auto* card = dynamic_cast<OptionsCard*>(one)) {
+            card->place(files_, root);
+            card->removal(true);
+        }
+}
+
 // The keys of the commands and of the filter's switches checked once they are given out: a key of
 // the person's that does not read as one, and one of theirs that another command (another switch)
 // has already, give way to the built-in one, which the settings keep from now on; a notice at the

@@ -715,11 +715,13 @@ tal::json::Value OptionsCard::saved() const {
 // A view of the card for a pane.
 std::shared_ptr<View> OptionsCard::viewed() { return std::make_shared<OptionsView>(std::static_pointer_cast<OptionsCard>(shared_from_this())); }
 
-// Shows the part `one` from now on; a change tells `Restated`.
+// Shows the part `one` from now on, the removal of a library forgotten (`removal`); a change
+// tells `Restated`.
 void OptionsCard::part(OptionsPart one) {
     if (one == part_) return;
 
     part_ = one;
+    removal_ = false;
 
     Restated made;
 
@@ -740,6 +742,19 @@ void OptionsCard::place(tal::Port<tal::fs::Files> files, tal::Path folder) {
 }
 
 // The library of the folder shown looked at again, as one was removed (`Restated`).
+// Whether the part of the library is shown for the removal of its library, asked elsewhere (Del on
+// its `.twa`): the part says how it goes and stands on its button; another part forgets it. A
+// change tells `Restated`.
+void OptionsCard::removal(bool asked) {
+    if (asked == removal_) return;
+
+    removal_ = asked;
+
+    Restated made;
+
+    told(made);
+}
+
 void OptionsCard::relook() {
     Restated made;
 

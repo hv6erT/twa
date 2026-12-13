@@ -210,6 +210,8 @@ public:
 
     [[nodiscard]] std::vector<tal::fs::Entry> marked() const;
 
+    void unmark(const tal::Path& where);
+
     [[nodiscard]] std::size_t count() const;
 
     [[nodiscard]] std::size_t total() const;

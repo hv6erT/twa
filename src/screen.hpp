@@ -128,6 +128,8 @@ public:
 
     void optioned(OptionsPart part = OptionsPart::look);
 
+    void removal_shown(const tal::Path& root);
+
     void contexted(FolderView& view, tal::Spot at);
 
     void carded(Card& card, tal::Spot at);

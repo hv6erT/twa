@@ -92,6 +92,10 @@ inline constexpr std::string_view aside = ".twa-stara";
 
 [[nodiscard]] tal::Task<tal::Path> set_aside(tal::Port<tal::fs::Files> files, tal::Path root);
 
+[[nodiscard]] std::optional<std::size_t> den_of(const std::vector<tal::fs::Entry>& entries);
+
+[[nodiscard]] bool removal_confirmed(std::string_view typed, std::string_view name);
+
 [[nodiscard]] std::string under(const tal::Path& root, const tal::Path& file);
 
 [[nodiscard]] tal::Path rebased(const tal::Path& place, const tal::Path& from, const tal::Path& to);
