@@ -32,4 +32,6 @@ struct Link {
 
 [[nodiscard]] std::string site_of(std::string_view typed);
 
+[[nodiscard]] std::string site_genitive(std::string_view site);
+
 }

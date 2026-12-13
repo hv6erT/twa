@@ -632,15 +632,15 @@ tal::Task<void> AlbumSeeking::sought() {
         if (link && link->number.kind == "musicbrainz") {
             asked = AlbumAsked{};
             asked.releases.push_back(link->number.id);
-            linked_ = said::search::from_link_release(link->site);
+            linked_ = said::search::from_link_release(site_genitive(link->site));
         } else if (link && link->number.kind == "musicbrainz-group") {
             asked = AlbumAsked{};
             asked.groups.push_back(link->number.id);
-            linked_ = said::search::from_link_group(link->site);
+            linked_ = said::search::from_link_group(site_genitive(link->site));
         } else if (address_like(typed)) {
             asked = AlbumAsked{};
             asked.addresses.push_back(std::string{tal::text::trimmed(typed)});
-            linked_ = said::search::from_link_page(site_of(typed));
+            linked_ = said::search::from_link_page(site_genitive(site_of(typed)));
         }
 
         rang(SeekingChanged::Part::asking);
@@ -680,6 +680,17 @@ void AlbumSeeking::held(std::vector<AlbumRelease> releases) {
     const auto share = [this](std::size_t at) { return at < judged_.certainties.size() ? judged_.certainties[at] : 0.0; };
 
     std::stable_sort(order_.begin(), order_.end(), [&share](std::size_t one, std::size_t other) { return share(one) > share(other); });
+}
+
+// The tracks of the album on the disk, read after the seeking began (`tracks`): the clues take
+// them and the releases found are weighed again, by the lengths too.
+void AlbumSeeking::tracked(std::vector<Track> tracks) {
+    clues_.tracks = std::move(tracks);
+
+    if (found_.empty()) return;
+
+    held(std::move(found_));
+    rang(SeekingChanged::Part::results);
 }
 
 // Tells that the part `part` changed.

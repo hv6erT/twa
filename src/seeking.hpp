@@ -183,6 +183,8 @@ public:
 
     void search_for(std::string typed);
 
+    void tracked(std::vector<Track> tracks);
+
     template <typename E>
     [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
         return bell_.on<E>(std::move(what));

@@ -15,6 +15,7 @@
 
 #include "tal/text.hpp"
 
+#include "countrynames.hpp"
 #include "info.hpp"
 #include "languagenames.hpp"
 #include "mediasaid.hpp"
@@ -896,7 +897,7 @@ SheetSection brainz_section(const Brainz& one) {
         group.rows.push_back(SheetRow{"mb.recording", said::sheet::names::recording(), said::sheet::brainz::unmatched(), {}, RowKind::read});
     }
 
-    paged("mb.release", said::sheet::names::release(), dotted({release.title, release.country, release.date, release.medium}), "release", release.id);
+    paged("mb.release", said::sheet::names::release(), dotted({release.title, release.country.empty() ? std::string{} : country_named(release.country), release.date, release.medium}), "release", release.id);
     paged("mb.group", said::sheet::names::release_group(), release.first_year ? said::sheet::brainz::first(std::to_string(*release.first_year)) : std::string{}, "release-group", release.group_id);
     paged("mb.artist", said::sheet::names::album_artist(), release.artist, "artist", release.artist_id);
 

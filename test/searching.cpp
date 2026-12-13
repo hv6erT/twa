@@ -22,6 +22,7 @@
 
 #include "tal/testing.hpp"
 
+#include "countrynames.hpp"
 #include "desk.hpp"
 #include "episodes.hpp"
 #include "library.hpp"
@@ -485,7 +486,7 @@ TRIAL("Searching: an album of a library of music") {
     SAME(releases.model().rows(), std::size_t{1});
     SAME(releases.model().entry(0, 1).text, std::string{"✔"});
     SAME(releases.model().entry(0, 2).text, std::string{"Jeden · Band"});
-    SAME(releases.model().entry(0, 5).text, std::string{"CD · PL"});
+    SAME(releases.model().entry(0, 5).text, "CD · " + twa::country_named("PL"));
     SAME(pane->tracks().named(), "── " + twa::said::search::tracks("1") + " ");
     SAME(pane->tracks().tracks().model().rows(), std::size_t{2});
     SAME(pane->tracks().tracks().model().entry(0, 0).text, std::string{"✓"});

@@ -10,6 +10,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "countrynames.hpp"
 #include "evidence.hpp"
 #include "info.hpp"
 #include "item.hpp"
@@ -721,7 +722,8 @@ void AlbumView::shown() {
 
             for (std::size_t at = 0; at < card.releases().size() && at < 9; ++at) {
                 const AlbumRelease& one = card.releases()[at];
-                const std::string where = one.country + (one.country.empty() || one.medium.empty() ? "" : " ") + one.medium;
+                const std::string country = one.country.empty() ? std::string{} : country_named(one.country);
+                const std::string where = country + (country.empty() || one.medium.empty() ? "" : " · ") + one.medium;
                 const std::string counted = said::shelf::tracks(one.tracks.size(), std::to_string(one.tracks.size()));
                 const bool chosen = card.picked() == at;
 

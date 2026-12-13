@@ -7,6 +7,7 @@
 #include <initializer_list>
 #include <utility>
 
+#include "tal/clock.hpp"
 #include "tal/document.hpp"
 #include "tal/key.hpp"
 #include "tal/text.hpp"
@@ -14,13 +15,16 @@
 #include "tal/window.hpp"
 
 #include "albumsaid.hpp"
+#include "countrynames.hpp"
 #include "episodes.hpp"
+#include "evidence.hpp"
 #include "forms.hpp"
 #include "mediasaid.hpp"
 #include "options.hpp"
 #include "said.hpp"
 #include "seeking.hpp"
 #include "seeksections.hpp"
+#include "shelving.hpp"
 #include "suggestions.hpp"
 #include "tidying.hpp"
 #include "web.hpp"
@@ -1065,7 +1069,11 @@ void ItemPane::albums(const Intake::Item* one) {
                 clues.year = one->known.name.year;
             }
 
+            const bool untracked = clues.tracks.empty() && one->foldered;
+
             held = std::make_unique<AlbumSeeking>(std::move(clues), inquiry, done ? std::optional<std::vector<AlbumRelease>>{one->album->releases} : std::nullopt);
+
+            if (untracked) fetches_.run(album_tracked(one->entry.where));
         }
 
         wanted = held.get();
@@ -1889,7 +1897,7 @@ void ItemPane::gapped(const Suggestion& one) {
     const auto edition_said = [](const AlbumRelease& edition) {
         std::string made = edition.year ? std::to_string(*edition.year) : std::string{"—"};
 
-        for (const std::string& part : {edition.medium, edition.country, edition.disambiguation})
+        for (const std::string& part : {edition.medium, edition.country.empty() ? std::string{} : country_named(edition.country), edition.disambiguation})
             if (!part.empty()) made += " · " + part;
 
         return made;
@@ -2585,4 +2593,16 @@ tal::Task<void> ItemPane::picture_fetched(std::string key, bool disk) {
     if (!picture.empty()) head_->picture().hold(std::move(picture));
 }
 
+
+// The tracks of the album in `folder` read (`album_tracks`) for its seeking, which began without
+// them (an album in its place, sure of its tags, was not asked about): it weighs its releases by
+// them too (`AlbumSeeking::tracked`), while it is still the seeking of that place.
+tal::Task<void> ItemPane::album_tracked(tal::Path folder) {
+    std::vector<Track> tracks = co_await album_tracks(intake_->files(), folder, this_year(tal::Port<tal::Clock>{}));
+    const auto found = albums_.find(folder.text());
+
+    if (tracks.empty() || found == albums_.end() || found->second == nullptr || !found->second->clues().tracks.empty()) co_return;
+
+    found->second->tracked(std::move(tracks));
+}
 }

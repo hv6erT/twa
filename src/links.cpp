@@ -7,6 +7,8 @@
 
 #include "tal/text.hpp"
 
+#include "said.hpp"
+
 namespace twa {
 
 namespace {
@@ -507,6 +509,24 @@ std::string site_of(std::string_view typed) {
     if (at("youtube.com") || at("youtu.be")) return "YouTube";
 
     return host;
+}
+
+// The name of the site `site` (as `link_of` and `site_of` give it) in the genitive, as the language
+// of the program declines it ("Z adresu Filmwebu"); a name that does not change, as it is.
+std::string site_genitive(std::string_view site) {
+    if (site == "Filmweb") return said::search::site_filmweb();
+
+    if (site == "Wikidata") return said::search::site_wikidata();
+
+    if (site == "Wikipedia") return said::search::site_wikipedia();
+
+    if (site == "Kinopoisk") return said::search::site_kinopoisk();
+
+    if (site == "Trakt") return said::search::site_trakt();
+
+    if (site == "Douban") return said::search::site_douban();
+
+    return std::string{site};
 }
 
 }

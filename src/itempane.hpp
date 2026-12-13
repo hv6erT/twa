@@ -281,6 +281,8 @@ private:
 
     [[nodiscard]] tal::Task<void> picture_fetched(std::string key, bool disk);
 
+    [[nodiscard]] tal::Task<void> album_tracked(tal::Path folder);
+
     void moved();
 
     void focused_soon(tal::Node& one);

@@ -28,6 +28,7 @@
 
 #include "tal/testing.hpp"
 
+#include "countrynames.hpp"
 #include "desk.hpp"
 #include "folder.hpp"
 #include "forms.hpp"
@@ -1280,8 +1281,8 @@ TRIAL("Reviewing: the gaps of albums suggested by their editions and by their ta
 
     SAME(window->heading(), std::string{"Radiohead · OK Computer"});
     OUGHT(has("── " + twa::said::review::fit_heading(), ""));
-    OUGHT(has("1997 · CD · GB", twa::said::review::fit_best()));
-    OUGHT(has("1998 · CD · JP", "7"));
+    OUGHT(has("1997 · CD · " + twa::country_named("GB"), twa::said::review::fit_best()));
+    OUGHT(has("1998 · CD · " + twa::country_named("JP"), "7"));
     OUGHT(has("✕ 04", "Exit Music (For a Film)"));
     OUGHT(has("✂ 06", "Karma Police"));
     OUGHT(has("✔ 05", "Let Down"));

@@ -728,7 +728,8 @@ TRIAL("Reviewing: an album in its place, its cover too small, its descriptions m
     OUGHT(text_at(desk, "/Muzyka/Chopin/artist.nfo").find("<name>Chopin</name>") != std::string::npos);
 }
 
-// An album in its place the sources are not sure of: furnished with nothing, not chosen. Its
+// An album in its place the sources are not sure of: furnished with nothing, not chosen. Its pane,
+// without a question of its own to the sources, reads its tracks to weigh what it finds (U3). Its
 // release chosen among the releases in its pane: one without tracks is refused there, the line
 // under them saying why; another of its albums names it in its place, and since that release
 // gives it a cover and a description, it is chosen.
@@ -785,6 +786,9 @@ TRIAL("Reviewing: an album in its place chosen in the search, checked for what i
     shown.settled();
 
     SAME(seeking->found().size(), std::size_t{3});
+    OUGHT(!shown.item("Spokojnie (1988)").album.has_value());
+    SAME(seeking->clues().tracks.size(), std::size_t{2});
+    SAME(seeking->found()[seeking->order().back()].id, std::string{"r-c"});
 
     const auto chosen = [&](const std::string& id) {
         tal::Table& releases = pane.releases().results();

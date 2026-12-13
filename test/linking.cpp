@@ -120,7 +120,8 @@ std::ptrdiff_t asked(const Desk& desk, const std::string& piece) {
 // number or by its name only, Kinopoisk, AlloCiné, Douban, an article of Wikipedia (escaped, with
 // what its brackets say); MusicBrainz, music. What is no address of a work is none: a title, a
 // name of a file, the front page of a site, another site; of these the addresses are told apart,
-// and the sites of music are named.
+// and the sites of music are named. U4: a site declined in the line of an address ("Z adresu
+// Filmwebu"), one that does not change as it is.
 TRIAL("Links: the address of a work at each site, its number, form, title and year") {
     const Link tmdb = linked("https://www.themoviedb.org/movie/4780-obsession");
 
@@ -212,6 +213,10 @@ TRIAL("Links: the address of a work at each site, its number, form, title and ye
     SAME(twa::site_of("https://open.spotify.com/album/x"), std::string{"Spotify"});
     SAME(twa::site_of("https://www.example.com/x"), std::string{"example.com"});
     SAME(twa::site_of("https://www.themoviedb.org/movie/4780"), std::string{"TMDB"});
+
+    SAME(twa::site_genitive("IMDb"), std::string{"IMDb"});
+    SAME(twa::site_genitive("Filmweb"), twa::said::search::site_filmweb());
+    SAME(twa::said::search::from_link_film(twa::site_genitive("Filmweb"), "123"), std::string{"From the Filmweb address: film number 123"});
 }
 
 // A link of TMDB typed in place of the title: TMDB alone is asked, by the number, not by the title
@@ -280,7 +285,7 @@ TRIAL("Linking: Filmweb through Wikidata, then TMDB by its number; unknown, by i
 
     shown.typed(desk, scene, "https://www.filmweb.pl/film/Obsesja-1976-4880");
 
-    SAME(*shown.seek->clues().text, twa::said::search::from_link_film("Filmweb", "4880"));
+    SAME(*shown.seek->clues().text, twa::said::search::from_link_film(twa::site_genitive("Filmweb"), "4880"));
     SAME(shown.seeking.found().candidates.size(), std::size_t{1});
 
     if (shown.seeking.found().candidates.empty()) return;
@@ -298,7 +303,7 @@ TRIAL("Linking: Filmweb through Wikidata, then TMDB by its number; unknown, by i
     shown.typed(desk, scene, "https://www.filmweb.pl/film/Nieznany-1999-5");
 
     SAME(*shown.seek->year().text, std::string{"1999"});
-    SAME(*shown.seek->clues().text, twa::said::search::from_link_title_year("Filmweb", "Nieznany", "1999") + " · " + twa::said::search::link_unknown(1, "Wikidata"));
+    SAME(*shown.seek->clues().text, twa::said::search::from_link_title_year(twa::site_genitive("Filmweb"), "Nieznany", "1999") + " · " + twa::said::search::link_unknown(1, "Wikidata"));
     SAME(asked(desk, "query=Nieznany&year=1999"), std::ptrdiff_t{1});
     SAME(asked(desk, "query=Nieznany"), std::ptrdiff_t{2});
     OUGHT(shown.seeking.found().candidates.empty());

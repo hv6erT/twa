@@ -23,6 +23,7 @@
 #include "tal/testing.hpp"
 
 #include "album.hpp"
+#include "countrynames.hpp"
 #include "desk.hpp"
 #include "folder.hpp"
 #include "following.hpp"
@@ -538,6 +539,7 @@ TRIAL("Album: the head with the cover at the left, as the properties of a film")
     SAME(view.chips().lit(), (std::vector<bool>{false, false, false}));
     SAME(*view.standing().text, placed + " · " + twa::said::album::releases(1, "1"));
     SAME(view.lines().front(), twa::said::album::release_group());
+    OUGHT(shown.line_with(twa::country_named("DE") + " · CD · ").has_value());
 
     const tal::Size cover = view.picture().area().size;
     const tal::Spot title = scene.where("Chopin · Nokturny").value_or(tal::Spot{});
@@ -673,4 +675,28 @@ TRIAL("Album: the best possible version marked by N and by its button") {
 
     OUGHT(!card->best().value_or(true));
     OUGHT(marks().empty());
+}
+
+// U1: the country of a release by its name in the language of the program, in any case of its
+// code; the codes of MusicBrainz beyond ISO 3166-1 (the world, Europe) and of countries that are no
+// more named too, in Polish as in English; a code the table does not know as it is, in capitals.
+TRIAL("Album: the countries of releases by their names") {
+    SAME(twa::country_named("DE"), std::string{"Germany"});
+    SAME(twa::country_named("gb"), std::string{"United Kingdom"});
+    SAME(twa::country_named("XW"), std::string{"Worldwide"});
+    SAME(twa::country_named("XE"), std::string{"Europe"});
+    SAME(twa::country_named("SU"), std::string{"Soviet Union"});
+    SAME(twa::country_named("qq"), std::string{"QQ"});
+
+    const auto polish = [](std::string_view code) {
+        const auto& all = twa::country_names();
+        const auto found = std::find_if(all.begin(), all.end(), [&code](const twa::CountryName& one) { return one.code == code; });
+
+        return found != all.end() ? found->polish : std::string{};
+    };
+
+    SAME(polish("DE"), std::string{"Niemcy"});
+    SAME(polish("XW"), std::string{"Świat"});
+    SAME(polish("YU"), std::string{"Jugosławia"});
+    OUGHT(std::is_sorted(twa::country_names().begin(), twa::country_names().end(), [](const twa::CountryName& a, const twa::CountryName& b) { return a.code < b.code; }));
 }

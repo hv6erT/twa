@@ -24,6 +24,7 @@
 
 #include "tal/testing.hpp"
 
+#include "countrynames.hpp"
 #include "decisions.hpp"
 #include "desk.hpp"
 #include "folder.hpp"
@@ -1998,7 +1999,7 @@ TRIAL("Arriving: an album without tags told by the lengths of its tracks") {
     SAME(place_of("r-gb"), std::size_t{0});
     SAME(releases.model().entry(0, 1).text, std::string{"✔"});
     SAME(releases.model().entry(0, 2).text, std::string{"OK Computer · Radiohead"});
-    SAME(releases.model().entry(0, 5).text, std::string{"CD · GB"});
+    SAME(releases.model().entry(0, 5).text, "CD · " + twa::country_named("GB"));
     SAME(window->pane().tracks().named(), "── " + twa::said::search::tracks("1") + " ");
     SAME(window->pane().tracks().tracks().model().rows(), std::size_t{3});
     SAME(window->pane().tracks().tracks().model().entry(2, 3).text, std::string{"Subterranean Homesick Alien"});

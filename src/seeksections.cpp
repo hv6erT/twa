@@ -11,6 +11,7 @@
 #include "tal/text.hpp"
 
 #include "albumsaid.hpp"
+#include "countrynames.hpp"
 #include "nfo.hpp"
 #include "options.hpp"
 #include "mediasaid.hpp"
@@ -178,7 +179,7 @@ void SeekSection::clued() {
         said = said::search::unrecognized();
         marks.push_back(tal::Mark{0, said.size(), "bad", {}});
     } else if (link && seeking.link_named()) {
-        said = link->year ? said::search::from_link_title_year(link->site, link->title, std::to_string(*link->year)) : said::search::from_link_title(link->site, link->title);
+        said = link->year ? said::search::from_link_title_year(site_genitive(link->site), link->title, std::to_string(*link->year)) : said::search::from_link_title(site_genitive(link->site), link->title);
 
         std::string unknown;
 
@@ -188,10 +189,10 @@ void SeekSection::clued() {
     } else if (link) {
         const std::string& id = link->number.id;
 
-        if (!numeral(id) && !link->title.empty()) said = said::search::from_link_named(link->site, link->title);
-        else if (link->form == twa::Form::film) said = said::search::from_link_film(link->site, id);
-        else if (link->form == twa::Form::series) said = said::search::from_link_series(link->site, id);
-        else said = said::search::from_link(link->site, id);
+        if (!numeral(id) && !link->title.empty()) said = said::search::from_link_named(site_genitive(link->site), link->title);
+        else if (link->form == twa::Form::film) said = said::search::from_link_film(site_genitive(link->site), id);
+        else if (link->form == twa::Form::series) said = said::search::from_link_series(site_genitive(link->site), id);
+        else said = said::search::from_link(site_genitive(link->site), id);
 
         if (link->episode) said += " · " + code_of(*link->season, *link->episode);
     }
@@ -471,7 +472,7 @@ void ReleasesSection::shown(const std::optional<Identity>& chosen, bool asking) 
         made.push_back({tal::Entry{fit_said(share), "fit", {}, tal::Elide::end, false},
                         picked ? tal::Entry{"✔", "ok", {}, tal::Elide::none, false} : tal::Entry{place < 9 ? std::to_string(place + 1) : std::string{}, "original", {}, tal::Elide::none, false},
                         plain(one.title + " · " + one.artist), plain(one.year ? std::to_string(*one.year) : std::string{"—"}), plain(std::to_string(one.tracks.size())),
-                        plain(one.medium + (one.medium.empty() || one.country.empty() ? "" : " · ") + one.country), plain(one.source == "musicbrainz" ? "MB" : source_named(one.source))});
+                        plain(one.medium + (one.medium.empty() || one.country.empty() ? "" : " · ") + (one.country.empty() ? std::string{} : country_named(one.country))), plain(one.source == "musicbrainz" ? "MB" : source_named(one.source))});
     }
 
     laid({{said::search::column_fit(), tal::Share{0, 5}, tal::Edge::start},
