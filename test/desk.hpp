@@ -44,6 +44,8 @@ public:
 
     std::map<std::string, std::uint64_t> sizes;
 
+    std::map<std::string, std::optional<std::chrono::system_clock::time_point>> born;
+
     std::vector<std::pair<std::string, tal::fs::Range>> reads;
 
     void release();

@@ -291,7 +291,7 @@ tal::Task<void> PreviewView::loaded(tal::fs::Entry entry, std::uint64_t generati
             for (const SheetSection& section : sheet_of(SheetSource{entry, &*described, nullptr, {}, {}}).sections)
                 for (const SheetGroup& group : section.groups)
                     for (const SheetRow& one : group.rows)
-                        if (section.id != "file" && !one.value.empty()) lines.push_back(one.label + ": " + one.value);
+                        if (section.id != "file" && section.id != "mediainfo" && !one.value.empty()) lines.push_back(one.label + ": " + one.value);
 
         if (!lines.empty()) {
             body_->children().clear();

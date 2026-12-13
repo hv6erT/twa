@@ -10,7 +10,7 @@
 
 namespace twa {
 
-enum class Order { name, size, modified };
+enum class Order { name, size, modified, created, title, year, extent, format };
 
 struct Sorting {
     Order by = Order::name;
@@ -73,5 +73,9 @@ private:
 };
 
 [[nodiscard]] std::string_view order_name(Order one);
+
+[[nodiscard]] std::optional<Order> order_named(std::string_view name);
+
+[[nodiscard]] bool shelf_order(Order one);
 
 }

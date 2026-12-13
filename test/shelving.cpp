@@ -158,6 +158,57 @@ TRIAL("Shelving: a folder of a library, its entries recognized and counted") {
     OUGHT(!scene.where(twa::said::shelf::state()).has_value());
 }
 
+// A library sorts by what its columns show: by the year as the recognition goes on (the rows
+// sorted anew as it tells more), those without one last either way and by name among themselves;
+// the heading has the arrow and the path bar says the order is this card's; the length puts the
+// clocks before the counts; a click on the heading of the title sorts by it.
+TRIAL("Shelving: a library sorted by its columns") {
+    Desk desk;
+    Scene scene{{.screen = {120, 20}}};
+    tal::Document document{scene.time()};
+
+    shelved(desk);
+
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});
+    FolderCard& folder = *card;
+
+    (void)viewed(document, card);
+    folder.sort(twa::Sorting{twa::Order::year, false});
+    scene.show(document);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    SAME(folder.names(), (std::vector<std::string>{"..", "Alien (1979)", "Poirot (1989-2013)", ".twa", "Diuna.2021.2160p.WEB-DL.mkv", "Heat [1080p].mkv", "notatki.txt", "VID_2024_wesele.mp4"}));
+    OUGHT(scene.where(twa::said::shelf::year() + " ↑").has_value());
+    OUGHT(scene.where(twa::said::folder::ordered(twa::said::shelf::year() + " ↑")).has_value());
+
+    folder.sort(twa::Sorting{twa::Order::year, true});
+
+    SAME(folder.names(), (std::vector<std::string>{"..", "Poirot (1989-2013)", "Alien (1979)", ".twa", "Diuna.2021.2160p.WEB-DL.mkv", "VID_2024_wesele.mp4", "notatki.txt", "Heat [1080p].mkv"}));
+
+    folder.sort(twa::Sorting{twa::Order::extent, false});
+
+    SAME(folder.names()[1], std::string{"Alien (1979)"});
+    SAME(folder.names()[2], std::string{"Poirot (1989-2013)"});
+
+    const std::optional<tal::Spot> title = scene.where(twa::said::shelf::title());
+
+    OUGHT(title.has_value());
+
+    if (title) scene.click(*title);
+
+    scene.wait(0ms);
+
+    OUGHT(folder.sorting() == (twa::Sorting{twa::Order::title, false}));
+    SAME(folder.names()[4], std::string{"Diuna.2021.2160p.WEB-DL.mkv"});
+    SAME(folder.names()[5], std::string{"Heat [1080p].mkv"});
+
+    folder.sort(twa::Sorting{});
+    scene.wait(0ms);
+
+    OUGHT(!scene.where(twa::said::folder::ordered(twa::said::folder::name() + " ↑")).has_value());
+}
+
 // The recognition goes in the background: while a folder of a film is read, the entries wait (⧗)
 // and the row under the counts says how far it is; Esc stops it, what waits staying so, and a new
 // read starts it again, keeping what was recognized.

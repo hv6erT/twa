@@ -27,8 +27,8 @@ void Slow::release() {
 }
 
 // The entries of `folder` from the disk in memory, once released while lists are held, each named
-// in `sizes` of that size (as some disks give folders sizes of their own), without rights when
-// `rightless`.
+// in `sizes` of that size (as some disks give folders sizes of their own) and in `born` of that day
+// of birth (none for a disk that keeps none), without rights when `rightless`.
 tal::Task<std::vector<tal::fs::Entry>> Slow::list(const tal::Path& folder) {
     const tal::Path wanted = folder;
 
@@ -50,8 +50,11 @@ tal::Task<std::vector<tal::fs::Entry>> Slow::list(const tal::Path& folder) {
     tal::Task<std::vector<tal::fs::Entry>> listing = memory_->list(wanted);
     std::vector<tal::fs::Entry> made = co_await std::move(listing);
 
-    for (tal::fs::Entry& one : made)
+    for (tal::fs::Entry& one : made) {
         if (const auto size = sizes.find(std::string{one.where.name()}); size != sizes.end()) one.size = size->second;
+
+        if (const auto day = born.find(std::string{one.where.name()}); day != born.end()) one.created = day->second;
+    }
 
     if (rightless)
         for (tal::fs::Entry& one : made) one.rights.reset();

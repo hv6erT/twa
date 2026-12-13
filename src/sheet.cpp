@@ -24,6 +24,7 @@
 #include "options.hpp"
 #include "origin.hpp"
 #include "photos.hpp"
+#include "report.hpp"
 #include "said.hpp"
 #include "shelving.hpp"
 #include "soundtags.hpp"
@@ -1766,6 +1767,25 @@ std::vector<SheetSection> media_sections(const SheetSource& source) {
     return made;
 }
 
+// The section MediaInfo of `entry` described by `one`: a group for each section of its report
+// (`report_of`) under its heading, a row for each field the text has, as the text says it.
+SheetSection mediainfo_section(const tal::fs::Entry& entry, const tal::meta::Description& one) {
+    const Report report = report_of(entry, one);
+    SheetSection made{"mediainfo", said::sheet::sections::mediainfo(), {}};
+
+    for (std::size_t at = 0; at < report.sections.size(); ++at) {
+        const ReportSection& section = report.sections[at];
+        SheetGroup group{section_title(section), {}};
+
+        for (const ReportField& field : section.fields)
+            if (!field.text.empty()) group.rows.push_back(SheetRow{"mediainfo." + std::to_string(at) + "." + field.key, field_name(field.key), field.text, {}, RowKind::read});
+
+        if (!group.rows.empty()) made.groups.push_back(std::move(group));
+    }
+
+    return made;
+}
+
 }
 
 // What several values that differ are, as a row says them (`differing_values`).
@@ -1795,8 +1815,8 @@ const SheetRow* row_in(const PropertySheet& sheet, const std::string& key) {
 
 // The sheet of `source`: its head (`head_of`), the sections of its media as far as its
 // description tells them (`media_sections`), those of its item when it is one (the description,
-// the numbers, the files and the poster, the seasons of a series, the twins), and the file on the
-// disk.
+// the numbers, the files and the poster, the seasons of a series, the twins), the file on the disk,
+// and what MediaInfo would say of it (`mediainfo_section`).
 PropertySheet sheet_of(const SheetSource& source) {
     PropertySheet made;
 
@@ -1826,6 +1846,8 @@ PropertySheet sheet_of(const SheetSource& source) {
     made.sections.push_back(file_section(source.entry, source.described));
 
     if (!foldered(source.entry)) made.sections.back().groups.push_back(sums_group(source));
+
+    if (source.described != nullptr && !foldered(source.entry)) made.sections.push_back(mediainfo_section(source.entry, *source.described));
 
     return made;
 }

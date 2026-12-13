@@ -177,6 +177,7 @@ void Screen::showed() {
     for (Card* one : workspace_->cards())
         if (auto* folder = dynamic_cast<FolderCard*>(one)) {
             folder->listing(how);
+            folder->usual(options_->sorting());
             folder->reading(Reads{options_->reads(false), options_->reads(true)});
             folder->consult(sources);
             folder->login(options_->login());

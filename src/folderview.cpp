@@ -74,6 +74,8 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
     foot_->choose(*bar_);
     crumbs_ = &bar_->children().add<Crumbs>(*this);
     crumbs_->share(tal::Share{1, 0});
+    ordered_ = &bar_->children().add<tal::Label>();
+    ordered_->add_class("status");
     status_ = &bar_->children().add<tal::Label>();
     status_->elide = tal::Elide::end;
     status_->add_class("status");
@@ -109,7 +111,7 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
 
         if (folder().computer()) return;
 
-        const std::vector<Order> orders = sortable();
+        const std::vector<Order> orders = folder().sortable();
 
         if (what.column >= orders.size()) return;
 
@@ -485,6 +487,7 @@ void FolderView::marked() {
 // titles of the columns show the order; what the card says of the network shows (`noticed`).
 void FolderView::stated() {
     headed();
+    ordered();
     noticed();
     bannered();
     crumbs_->set(folder().folder());
@@ -812,10 +815,10 @@ void FolderView::headed() {
         table_->columns = std::vector<tal::Heading>{
             tal::Heading{said::shelf::state(), tal::Share{0, 2}, tal::Edge::start},
             tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start},
-            tal::Heading{said::shelf::album(), tal::Share{1, 20, 1}, tal::Edge::start},
-            tal::Heading{said::shelf::year(), tal::Share{0, 6, 2}, tal::Edge::start},
-            tal::Heading{said::shelf::count(), tal::Share{0, 11, 3}, tal::Edge::end},
-            tal::Heading{said::shelf::format(), tal::Share{0, 9, 4}, tal::Edge::start},
+            tal::Heading{titled(said::shelf::album(), Order::title), tal::Share{1, 20, 1}, tal::Edge::start},
+            tal::Heading{titled(said::shelf::year(), Order::year), tal::Share{0, 6, 2}, tal::Edge::start},
+            tal::Heading{titled(said::shelf::count(), Order::extent), tal::Share{0, 11, 3}, tal::Edge::end},
+            tal::Heading{titled(said::shelf::format(), Order::format), tal::Share{0, 9, 4}, tal::Edge::start},
         };
 
         return;
@@ -825,9 +828,9 @@ void FolderView::headed() {
         table_->columns = std::vector<tal::Heading>{
             tal::Heading{said::shelf::state(), tal::Share{0, 2}, tal::Edge::start},
             tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start},
-            tal::Heading{said::shelf::taken(), tal::Share{1, 16, 1}, tal::Edge::start},
-            tal::Heading{said::shelf::extent(), tal::Share{0, 14, 2}, tal::Edge::end},
-            tal::Heading{said::shelf::format(), tal::Share{0, 9, 3}, tal::Edge::start},
+            tal::Heading{titled(said::shelf::taken(), Order::title), tal::Share{1, 16, 1}, tal::Edge::start},
+            tal::Heading{titled(said::shelf::extent(), Order::extent), tal::Share{0, 14, 2}, tal::Edge::end},
+            tal::Heading{titled(said::shelf::format(), Order::format), tal::Share{0, 9, 3}, tal::Edge::start},
         };
 
         return;
@@ -837,9 +840,9 @@ void FolderView::headed() {
         table_->columns = std::vector<tal::Heading>{
             tal::Heading{said::shelf::state(), tal::Share{0, 2}, tal::Edge::start},
             tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start},
-            tal::Heading{said::shelf::title(), tal::Share{1, 16, 1}, tal::Edge::start},
-            tal::Heading{said::shelf::year(), tal::Share{0, 9, 2}, tal::Edge::start},
-            tal::Heading{said::shelf::length(), tal::Share{0, 8, 3}, tal::Edge::end},
+            tal::Heading{titled(said::shelf::title(), Order::title), tal::Share{1, 16, 1}, tal::Edge::start},
+            tal::Heading{titled(said::shelf::year(), Order::year), tal::Share{0, 9, 2}, tal::Edge::start},
+            tal::Heading{titled(said::shelf::length(), Order::extent), tal::Share{0, 8, 3}, tal::Edge::end},
         };
 
         return;
@@ -851,28 +854,20 @@ void FolderView::headed() {
 
     if (shown.modified) made.push_back(tal::Heading{titled(said::folder::modified(), Order::modified), tal::Share{0, 12, 2}, tal::Edge::end});
 
-    if (shown.created) made.push_back(tal::Heading{said::folder::created(), tal::Share{0, 12, 3}, tal::Edge::end});
+    if (shown.created) made.push_back(tal::Heading{titled(said::folder::created(), Order::created), tal::Share{0, 12, 3}, tal::Edge::end});
 
     if (shown.attributes) made.push_back(tal::Heading{said::folder::attributes(), tal::Share{0, 10, 4}, tal::Edge::start});
 
     table_->columns = std::move(made);
 }
 
-// The order each column of the table sorts by when its title is clicked, as the card shows its
-// columns: the name, then the size and the day of change when shown; those after them (the day of
-// birth, the attributes) do not sort. In a library the state and the name sort by the name, and
-// what the recognition gives does not sort.
-std::vector<Order> FolderView::sortable() const {
-    if (folder().recognition() != nullptr) return {Order::name, Order::name};
+// What the path bar says of the order when it is not that of the options (`FolderCard::usual`),
+// before the count: the title of its column with the arrow of its way, the order of this card.
+void FolderView::ordered() {
+    const Sorting now = folder().sorting();
+    const std::optional<Holding> library = folder().recognition() != nullptr ? std::optional<Holding>{folder().recognition()->library().holding} : std::nullopt;
 
-    const Columns shown = folder().columns();
-    std::vector<Order> made{Order::name, Order::name};
-
-    if (shown.size) made.push_back(Order::size);
-
-    if (shown.modified) made.push_back(Order::modified);
-
-    return made;
+    ordered_->text = folder().computer() || now == folder().usual() ? std::string{} : said::folder::ordered(order_title(now.by, library) + (now.down ? " ↓" : " ↑")) + " ·";
 }
 
 }

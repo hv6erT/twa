@@ -29,6 +29,10 @@
     "sort-name": "Sortuj według nazwy",
     "sort-size": "Sortuj według rozmiaru",
     "sort-modified": "Sortuj według daty modyfikacji",
+    "sort-created": "Sortuj według daty utworzenia",
+    "sort-column": "Sortuj według kolumny {}",
+    "sort-next": "Sortuj według następnej kolumny",
+    "sort-reverse": "Odwróć kolejność sortowania",
     "open-in": "Otwórz w…",
     "open-with": "Otwórz za pomocą…",
     "filter": "Filtr",
@@ -88,6 +92,7 @@
     "wrong": "Błędne wyrażenie"
   },
   "folder": {
+    "ordered": "{} w tej karcie",
     "drives": "Dyski",
     "network": "Sieć",
     "connected": "połączony",
@@ -2168,7 +2173,8 @@
       "print": "Odcisk",
       "review": "Przegląd",
       "loudness": "Głośność",
-      "musicbrainz": "MusicBrainz"
+      "musicbrainz": "MusicBrainz",
+      "mediainfo": "MediaInfo"
     },
     "groups": {
       "container": "Kontener",

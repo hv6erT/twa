@@ -29,6 +29,10 @@
     "sort-name": "Sort by name",
     "sort-size": "Sort by size",
     "sort-modified": "Sort by date modified",
+    "sort-created": "Sort by date created",
+    "sort-column": "Sort by the {} column",
+    "sort-next": "Sort by the next column",
+    "sort-reverse": "Reverse the sort order",
     "open-in": "Open in…",
     "open-with": "Open with…",
     "filter": "Filter",
@@ -88,6 +92,7 @@
     "wrong": "A wrong expression"
   },
   "folder": {
+    "ordered": "{} in this card",
     "drives": "Drives",
     "network": "Network",
     "connected": "connected",
@@ -2110,7 +2115,8 @@
       "print": "Print",
       "review": "Review",
       "loudness": "Loudness",
-      "musicbrainz": "MusicBrainz"
+      "musicbrainz": "MusicBrainz",
+      "mediainfo": "MediaInfo"
     },
     "groups": {
       "container": "Container",

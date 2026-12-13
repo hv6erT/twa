@@ -878,7 +878,7 @@ TRIAL("Properties: the sheets of a photo, a sound, a PDF and several together") 
 
     for (const twa::SheetSection& one : songs.sections) ids.push_back(one.id);
 
-    OUGHT(ids == (std::vector<std::string>{"tags", "sound", "loudness", "covers", "file"}));
+    OUGHT(ids == (std::vector<std::string>{"tags", "sound", "loudness", "covers", "file", "mediainfo"}));
     SAME(row_of(songs, "tags.title").value, std::string{"Nokturny"});
     SAME(row_of(songs, "tags.artist").value, std::string{"Pires"});
     SAME(row_of(songs, "tags.date").value, std::string{"1996"});
@@ -2328,7 +2328,7 @@ TRIAL("Properties: the spinner under the sections while the file is read") {
     shown.settled();
 
     OUGHT(!shown.view().spinning());
-    SAME(parts.entry(parts.rows() - 1, 0).text, said::sheet::sections::file());
+    SAME(parts.entry(parts.rows() - 1, 0).text, said::sheet::sections::mediainfo());
     SAME(shown.view().sections().area().size.high, static_cast<int>(parts.rows()));
 
     desk.file("/home/m.flac", std::string{twa::sounds::stereo});

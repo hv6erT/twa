@@ -89,10 +89,7 @@ std::shared_ptr<FolderCard> FolderCard::restored(tal::Port<tal::fs::Files> files
 
     Sorting sorting;
 
-    if (const tal::json::Value* by = record.find("sort"); by != nullptr && by->kind() == tal::json::Kind::string) {
-        if (by->string() == "size") sorting.by = Order::size;
-        else if (by->string() == "modified") sorting.by = Order::modified;
-    }
+    if (const tal::json::Value* by = record.find("sort"); by != nullptr && by->kind() == tal::json::Kind::string) sorting.by = order_named(by->string()).value_or(Order::name);
 
     if (const tal::json::Value* down = record.find("down"); down != nullptr && down->kind() == tal::json::Kind::boolean) sorting.down = down->boolean();
 
@@ -663,6 +660,20 @@ void FolderCard::stop() {
     reads_.cancel();
     reading_ = false;
     listing_more_ = false;
+    restated();
+}
+
+// The order each column of the card sorts by, as it shows them (`column_orders`): those of its
+// library when the folder is in one.
+std::vector<Order> FolderCard::sortable() const {
+    return column_orders(recognition() != nullptr ? std::optional<Holding>{recognition()->library().holding} : std::nullopt, columns());
+}
+
+// Takes `how` as the usual order, that of the options, which the path bar does not tell.
+void FolderCard::usual(Sorting how) {
+    if (usual_ == how) return;
+
+    usual_ = how;
     restated();
 }
 
@@ -1272,7 +1283,11 @@ void FolderCard::parted() {
     parts_.add(shelf_.on<Reshelved>([this](Reshelved& one) {
         switch (one.what) {
             case Reshelved::What::rows: shown(entries_, std::nullopt, true); break;
-            case Reshelved::What::retold: rows_->retold(); break;
+            case Reshelved::What::retold:
+                if (shelf_order(sorting_.by)) shown(entries_, std::nullopt, true);
+                else rows_->retold();
+
+                break;
             case Reshelved::What::folder: refresh(); break;
         }
     }));
@@ -1308,7 +1323,8 @@ tal::Task<void> FolderCard::watched(tal::fs::Watch watch, std::uint64_t generati
 
 // Shows the entries of `entries` the filter admits in the order of the card: folders first, then
 // files, each by the order's key and then by name, as people sort names (case aside, numbers by
-// value); the way up first. With `keep` the cursor and the marks stay on the names they were on,
+// value); by what the recognition of a library gives (`shelf_text`, `shown_key`) or by the day of
+// birth, those without one last either way; the way up first. With `keep` the cursor and the marks stay on the names they were on,
 // when they are still shown; a cursor whose entry went (deleted, moved away) goes to the nearest
 // entry still shown that was below it, else to the nearest that was above it; else the cursor goes
 // to `cursor` when it names an entry, or to the first row. With a filter, a cursor that would stand on ".." or on nothing goes to the first
@@ -1348,12 +1364,24 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
     const tal::text::Collation collation;
     const Sorting how = sorting_;
     const bool folders_first = listing_.folders_first;
+    const Recognition* known = shelf_order(how.by) ? recognition() : nullptr;
 
     std::vector<std::pair<std::string, std::size_t>> keyed;
+    std::vector<std::string> shelved;
 
     keyed.reserve(entries.size());
 
     for (std::size_t index = 0; index < entries.size(); ++index) keyed.emplace_back(collation.key(entries[index].where.name()), index);
+
+    if (known != nullptr) {
+        shelved.reserve(entries.size());
+
+        for (const tal::fs::Entry& one : entries) {
+            const Recognized* got = known->of(one.where.name());
+
+            shelved.push_back(got != nullptr && !got->name.title.empty() ? shown_key(shelf_text(*got, known->library().holding, how.by), collation) : std::string{});
+        }
+    }
 
     std::stable_sort(keyed.begin(), keyed.end(), [&](const std::pair<std::string, std::size_t>& left, const std::pair<std::string, std::size_t>& right) {
         const tal::fs::Entry& one = entries[left.second];
@@ -1363,11 +1391,17 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
 
         if (first != second && folders_first) return first;
 
+        if (how.by == Order::created && one.created.has_value() != two.created.has_value()) return one.created.has_value();
+
+        if (known != nullptr && shelved[left.second].empty() != shelved[right.second].empty()) return shelved[right.second].empty();
+
         std::strong_ordering order = std::strong_ordering::equal;
 
         if (how.by == Order::size && !first && !second) order = one.size <=> two.size;
         else if (how.by == Order::size && first != second) order = first ? std::strong_ordering::less : std::strong_ordering::greater;
         else if (how.by == Order::modified) order = one.modified <=> two.modified;
+        else if (how.by == Order::created && one.created && two.created) order = *one.created <=> *two.created;
+        else if (known != nullptr) order = shelved[left.second] <=> shelved[right.second];
 
         if (order == std::strong_ordering::equal) order = left.first <=> right.first;
 

@@ -23,6 +23,8 @@
 
 #include "desk.hpp"
 #include "folder.hpp"
+#include "habits.hpp"
+#include "shelving.hpp"
 #include "said.hpp"
 
 // A folder view: the entries of a folder in order under the way up, going in and out with the
@@ -134,6 +136,99 @@ TRIAL("FolderView: entries in order, folders first, the way up first") {
     QUIETED(desk.loop);
 
     SAME(sized->names(), (std::vector<std::string>{"..", "A", "b", "a10.txt", "a9.txt", "c.txt"}));
+}
+
+// What each column sorts by: in a library what the recognition gives, among files the size and the
+// days shown (the attributes do not sort); the next column passes those that sort alike and comes
+// round; the orders keep their names. A column's text sorts with the clocks first, aligned from the
+// right, then the rest with numbers by value, an empty text having no key. The day of birth puts
+// the entries without one last either way, and the path bar tells an order other than the usual.
+TRIAL("FolderView: every column sorts, the next one in turn") {
+    using twa::Holding;
+
+    SAME(twa::column_orders(Holding::films, {}), (std::vector<Order>{Order::name, Order::name, Order::title, Order::year, Order::extent}));
+    SAME(twa::column_orders(Holding::memories, {}), (std::vector<Order>{Order::name, Order::name, Order::title, Order::extent, Order::format}));
+    SAME(twa::column_orders(std::nullopt, twa::Columns{true, false, true, true}), (std::vector<Order>{Order::name, Order::name, Order::size, Order::created}));
+    SAME(twa::order_after({Order::name, Order::name, Order::size, Order::created}, Order::name), Order::size);
+    SAME(twa::order_after({Order::name, Order::name, Order::size, Order::created}, Order::created), Order::name);
+    SAME(twa::order_after({Order::name, Order::name, Order::title}, Order::modified), Order::name);
+    SAME(twa::order_title(Order::title, Holding::music), twa::said::shelf::album());
+    SAME(twa::order_title(Order::extent, Holding::films), twa::said::shelf::length());
+
+    for (const Order one : {Order::name, Order::size, Order::modified, Order::created, Order::title, Order::year, Order::extent, Order::format})
+        SAME(twa::order_named(twa::order_name(one)), std::optional<Order>{one});
+
+    OUGHT(!twa::order_named("rating"));
+
+    twa::Recognized album;
+
+    album.name.title = "Kind of Blue";
+    album.name.year = 1959;
+    album.artist = "Miles Davis";
+    album.length = "5 tracks";
+    album.format = "FLAC";
+
+    SAME(twa::shelf_text(album, Holding::music, Order::title), std::string{"Miles Davis – Kind of Blue"});
+    SAME(twa::shelf_text(album, Holding::films, Order::title), std::string{"Kind of Blue"});
+    SAME(twa::shelf_text(album, Holding::music, Order::extent), std::string{"5 tracks"});
+    OUGHT(twa::shelf_text(album, Holding::music, Order::size).empty());
+
+    album.name.last_year = 1961;
+
+    SAME(twa::shelf_text(album, Holding::music, Order::year), std::string{"1959–1961"});
+
+    const tal::text::Collation collation{tal::text::Language{"en-US"}};
+    const auto before = [&collation](std::string_view one, std::string_view two) { return twa::shown_key(one, collation) < twa::shown_key(two, collation); };
+
+    OUGHT(before("58:00", "1:02:03"));
+    OUGHT(before("1:57", "2:05"));
+    OUGHT(before("9:59", "10:00"));
+    OUGHT(before("2:15", "2 episodes"));
+    OUGHT(before("9 tracks", "12 tracks"));
+    OUGHT(before("alien", "Blade"));
+    OUGHT(before("1989", "1989–2013"));
+    OUGHT(twa::shown_key("", collation).empty());
+    OUGHT(!twa::shown_key("1:", collation).empty());
+
+    Desk desk;
+    Scene scene{{.screen = {72, 12}}};
+    Document document{scene.time()};
+
+    desk.file("/home/a.txt", "a");
+    desk.file("/home/b.txt", "b");
+    desk.file("/home/c.txt", "c");
+    desk.slow->born = {{"a.txt", std::chrono::system_clock::time_point{2h}}, {"b.txt", std::nullopt}, {"c.txt", std::chrono::system_clock::time_point{1h}}};
+
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.slow}, Path{"/home"});
+    FolderCard& folder = *card;
+
+    (void)viewed(document, card);
+    twa::Listing listing;
+
+    listing.columns = twa::Columns{true, true, true, false};
+    folder.listing(listing);
+    scene.show(document);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    SAME(folder.sortable(), (std::vector<Order>{Order::name, Order::name, Order::size, Order::modified, Order::created}));
+    OUGHT(scene.row(11).find(twa::said::folder::ordered("")) == std::string::npos);
+
+    folder.sort(Sorting{Order::created, false});
+    scene.wait(0ms);
+
+    SAME(folder.names(), (std::vector<std::string>{"..", "c.txt", "a.txt", "b.txt"}));
+    OUGHT(scene.row(0).find(twa::said::folder::created() + " ↑") != std::string::npos);
+    OUGHT(scene.row(11).find(twa::said::folder::ordered(twa::said::folder::created() + " ↑")) != std::string::npos);
+
+    folder.sort(Sorting{Order::created, true});
+
+    SAME(folder.names(), (std::vector<std::string>{"..", "a.txt", "c.txt", "b.txt"}));
+
+    folder.usual(Sorting{Order::created, true});
+    scene.wait(0ms);
+
+    OUGHT(scene.row(11).find(twa::said::folder::ordered(twa::said::folder::created() + " ↓")) == std::string::npos);
 }
 
 // Enter on a folder goes in, the cursor on the first row; going up puts the cursor on the folder

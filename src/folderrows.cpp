@@ -1,6 +1,7 @@
 #include "folderrows.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <utility>
 
@@ -263,31 +264,132 @@ FolderCard::Rows::Column FolderCard::Rows::column_at(std::size_t column) const {
     return column - 1 < shown.size() ? shown[column - 1] : Column::attributes;
 }
 
-// The title, the year and the length the recognition gives `one` in the column `column` of a
-// library; a title to be decided with "?". In a library of music the title of an album is its
-// artist and title, the length its tracks (an artist's, its albums), and the formats follow. In one
-// of memories the title is when it was taken (a folder's, the days), then the length of a recording
-// (a folder's, how many memories it holds) and the format, without the year.
+// What the recognition gives `one` in the column `column` of a library (`shelf_text`); a title to
+// be decided with "?".
 tal::Entry FolderCard::Rows::shelved(const Row& one, std::size_t column) const {
     const Recognized* known = one.up ? nullptr : recognition_->of(one.entry.where.name());
 
     if (known == nullptr || known->name.title.empty()) return tal::Entry{};
 
-    const Named& name = known->name;
-    std::string text;
+    const Holding holding = recognition_->library().holding;
+    const std::vector<Order> orders = column_orders(holding, {});
+    const Order by = column < orders.size() ? orders[column] : Order::name;
 
-    const bool music = recognition_->library().holding == Holding::music;
-    const bool memories = recognition_->library().holding == Holding::memories;
-    const std::string title = music && known->albums == 0 && !known->artist.empty() ? known->artist + " – " + name.title : name.title;
+    if (!shelf_order(by)) return tal::Entry{};
 
-    if (column == 2) text = known->standing == Standing::deciding ? said::shelf::undecided(title) : title;
-    else if (memories && column == 3) text = known->length;
-    else if (memories && column == 4) text = known->format;
-    else if (column == 3 && name.year) text = std::to_string(*name.year) + (name.last_year ? "–" + std::to_string(*name.last_year) : std::string{});
-    else if (column == 4) text = known->length;
-    else if (column == 5) text = known->format;
+    std::string text = shelf_text(*known, holding, by);
+
+    if (by == Order::title && known->standing == Standing::deciding) text = said::shelf::undecided(text);
 
     return tal::Entry{std::move(text), column == 2 ? "" : "hint", {}, column == 2 ? tal::Elide::end : tal::Elide::none, false};
+}
+
+// The order each column of a card sorts by, as it shows them: in a library (`library`) the state
+// and the name by the name, then what the recognition gives (the title, the year and the length of
+// films; the artist and album, the year, the tracks and the formats of music; when memories were
+// taken, what they hold and their formats); elsewhere the sign and the name by the name, then the
+// size, the day of change and the day of birth as shown (`shown`); the attributes do not sort.
+std::vector<Order> column_orders(std::optional<Holding> library, const Columns& shown) {
+    if (library == Holding::films) return {Order::name, Order::name, Order::title, Order::year, Order::extent};
+
+    if (library == Holding::music) return {Order::name, Order::name, Order::title, Order::year, Order::extent, Order::format};
+
+    if (library == Holding::memories) return {Order::name, Order::name, Order::title, Order::extent, Order::format};
+
+    std::vector<Order> made{Order::name, Order::name};
+
+    if (shown.size) made.push_back(Order::size);
+
+    if (shown.modified) made.push_back(Order::modified);
+
+    if (shown.created) made.push_back(Order::created);
+
+    return made;
+}
+
+// The order of the column after the first that sorts by `now` among `orders` (`column_orders`),
+// passing those that sort as it does; after the last, the first; the first when none sorts by `now`.
+Order order_after(const std::vector<Order>& orders, Order now) {
+    const auto at = std::find(orders.begin(), orders.end(), now);
+
+    if (at == orders.end()) return orders.empty() ? now : orders.front();
+
+    const auto next = std::find_if(at, orders.end(), [now](Order one) { return one != now; });
+
+    return next != orders.end() ? *next : orders.front();
+}
+
+// The title of the column that sorts by `by`, in a library of `library` or among files.
+std::string order_title(Order by, std::optional<Holding> library) {
+    switch (by) {
+        case Order::name: return said::folder::name();
+        case Order::size: return said::folder::size();
+        case Order::modified: return said::folder::modified();
+        case Order::created: return said::folder::created();
+        case Order::title: return library == Holding::music ? said::shelf::album() : library == Holding::memories ? said::shelf::taken() : said::shelf::title();
+        case Order::year: return said::shelf::year();
+        case Order::extent: return library == Holding::music ? said::shelf::count() : library == Holding::memories ? said::shelf::extent() : said::shelf::length();
+        case Order::format: return said::shelf::format();
+    }
+
+    return said::folder::name();
+}
+
+// What the recognition `known` gives in a library of `holding` for the order `by`: the title (of an
+// album of music its artist and title; of memories when they were taken), the year (a run of years
+// as "1989–2013"), the length or the count (`length`) and the formats; nothing for an order of the
+// disk.
+std::string shelf_text(const Recognized& known, Holding holding, Order by) {
+    const Named& name = known.name;
+
+    switch (by) {
+        case Order::title: return holding == Holding::music && known.albums == 0 && !known.artist.empty() ? known.artist + " – " + name.title : name.title;
+        case Order::year:
+            if (!name.year) return {};
+
+            return std::to_string(*name.year) + (name.last_year ? "–" + std::to_string(*name.last_year) : std::string{});
+        case Order::extent: return known.length;
+        case Order::format: return known.format;
+        case Order::name:
+        case Order::size:
+        case Order::modified:
+        case Order::created: break;
+    }
+
+    return {};
+}
+
+// The key by which the text `shown` of a column sorts, its keys compared as bytes: a clock ("1:58",
+// "58:00", "1:02:03") before any other text, the clocks by their value with the groups aligned from
+// the right; another text as `collation` orders it (numbers by value, "9 tracks" before "12
+// tracks"). An empty text has an empty key.
+std::string shown_key(std::string_view shown, const tal::text::Collation& collation) {
+    if (shown.empty()) return {};
+
+    const bool clock = std::isdigit(static_cast<unsigned char>(shown.front())) != 0 && std::isdigit(static_cast<unsigned char>(shown.back())) != 0 &&
+                       std::all_of(shown.begin(), shown.end(), [](char one) { return one == ':' || std::isdigit(static_cast<unsigned char>(one)) != 0; }) &&
+                       shown.find("::") == std::string_view::npos && shown.find(':') != std::string_view::npos;
+
+    if (!clock) return "\x02" + collation.key(shown);
+
+    std::vector<std::string> groups;
+
+    for (std::size_t from = 0; from <= shown.size();) {
+        const std::size_t to = std::min(shown.find(':', from), shown.size());
+        std::string group{shown.substr(from, to - from)};
+
+        group.erase(0, std::min(group.find_first_not_of('0'), group.size()));
+        groups.push_back(std::string(group.size() < 12 ? 12 - group.size() : 0, '0') + group);
+        from = to + 1;
+    }
+
+    std::string made = "\x01";
+
+    for (std::size_t pad = groups.size(); pad < 4; ++pad) made += std::string(12, '0');
+
+    for (const std::string& group : groups) made += group;
+
+    return made;
 }
 
 }

@@ -1350,7 +1350,8 @@ TRIAL("Options: the trash and erasing ask or not, and a place without a trash") 
 
 // Settings twa does not know give the first choice; a new card, the first one and one opened in
 // another pane, starts in the order chosen; a system file hides with the hidden ones; the columns
-// shown go in their order, a title that does not sort does nothing when clicked; the main menu
+// shown go in their order, the title of the attributes, which do not sort, does nothing when
+// clicked; the main menu
 // checks hidden files while they show; a choice takes a click, and the key named in a note follows
 // the key of its command.
 TRIAL("Options: cards in the order chosen, columns, the menu, clicks and settings twa does not know") {
@@ -1382,11 +1383,12 @@ TRIAL("Options: cards in the order chosen, columns, the menu, clicks and setting
     options.listing(listing);
     settled(desk, scene);
 
-    const std::optional<tal::Spot> created = scene.where(twa::said::folder::created());
+    const std::optional<tal::Spot> attributes = scene.where(twa::said::folder::attributes());
 
-    OUGHT(created.has_value());
+    OUGHT(scene.where(twa::said::folder::created()).has_value());
+    OUGHT(attributes.has_value());
 
-    if (created) scene.click(*created);
+    if (attributes) scene.click(*attributes);
 
     settled(desk, scene);
 

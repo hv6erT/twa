@@ -753,8 +753,21 @@ void Screen::commanded() {
     added("queue-clear", [=] { return said::commands::queue_clear(); }, [this] { operations_->cleared(); });
 
     for (const auto& [id, text, by] : {std::tuple{"sort-name", &said::commands::sort_name, Order::name}, std::tuple{"sort-size", &said::commands::sort_size, Order::size},
-                                       std::tuple{"sort-modified", &said::commands::sort_modified, Order::modified}})
+                                       std::tuple{"sort-modified", &said::commands::sort_modified, Order::modified}, std::tuple{"sort-created", &said::commands::sort_created, Order::created}})
         added(id, text, with_folder([by](FolderCard& card) { card.sort(Sorting{by, card.sorting().by == by && !card.sorting().down}); }));
+
+    for (const auto& [id, by] : {std::pair{"sort-title", Order::title}, std::pair{"sort-year", Order::year}, std::pair{"sort-extent", Order::extent}, std::pair{"sort-format", Order::format}})
+        added(id,
+              [this, by] {
+                  const FolderCard* card = folder_card();
+                  const Recognition* known = card != nullptr ? card->recognition() : nullptr;
+
+                  return said::commands::sort_column(order_title(by, known != nullptr ? std::optional<Holding>{known->library().holding} : std::nullopt));
+              },
+              with_folder([by](FolderCard& card) { card.sort(Sorting{by, card.sorting().by == by && !card.sorting().down}); }));
+
+    added("sort-next", [=] { return said::commands::sort_next(); }, with_folder([](FolderCard& card) { card.sort(Sorting{order_after(card.sortable(), card.sorting().by), false}); }));
+    added("sort-reverse", [=] { return said::commands::sort_reverse(); }, with_folder([](FolderCard& card) { card.sort(Sorting{card.sorting().by, !card.sorting().down}); }));
 }
 
 // "Open in…" for the entry under the cursor of the active folder card: the panes are chosen. The
@@ -1753,13 +1766,18 @@ void Screen::refreshed() {
 
     menu_->check("hidden", options_->listing().hidden);
 
-    for (const auto& [id, by] : {std::pair{"sort-name", Order::name}, std::pair{"sort-size", Order::size}, std::pair{"sort-modified", Order::modified}}) {
-        enable(id, card != nullptr && !card->computer());
+    const std::vector<Order> sortable = card != nullptr && !card->computer() ? card->sortable() : std::vector<Order>{};
 
-        const bool on = card != nullptr && card->sorting().by == by;
+    for (const auto& [id, by] : {std::pair{"sort-name", Order::name}, std::pair{"sort-size", Order::size}, std::pair{"sort-modified", Order::modified}, std::pair{"sort-created", Order::created},
+                                 std::pair{"sort-title", Order::title}, std::pair{"sort-year", Order::year}, std::pair{"sort-extent", Order::extent}, std::pair{"sort-format", Order::format}}) {
+        enable(id, std::find(sortable.begin(), sortable.end(), by) != sortable.end());
+
+        const bool on = card != nullptr && !card->computer() && card->sorting().by == by;
 
         menu_->check(id, on, on ? (card->sorting().down ? "↓" : "↑") : "");
     }
+
+    for (const std::string_view id : {"sort-next", "sort-reverse"}) enable(id, !sortable.empty());
 
     for (std::size_t number = 1; number <= 9; ++number) {
         const std::string id = "pane-" + std::to_string(number);

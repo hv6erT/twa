@@ -108,7 +108,9 @@ bool lettered(const tal::Action& one) {
 // they stand each time the menu opens: "Open" only on an entry, "Open with" only on a file, Back
 // only with a way back (its command, and so the palette and its key, too), Paste on any folder, as
 // another program may have handed files; Help waits for twa to have it, the list of keys is there;
-// the sorting of the card is checked with its way, and the active pane among the panes there are. A
+// the sorting of the card is checked with its way, the columns of a library and those not shown do
+// not sort, Ctrl+F3 goes to the next column and Ctrl+F4 the other way; the active pane among the
+// panes there are. A
 // press on a title opens its menu as things stand too. About opens the card of the program, which
 // tells twa's version. View holds Go and Window, Window holds the panes. A key the command takes
 // later shows on its position.
@@ -210,6 +212,20 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
     looked(desk, scene);
 
     OUGHT(shown.at("sort-size").text().ends_with(" ↓"));
+    OUGHT(!shown.at("sort-title").enabled());
+    OUGHT(!shown.at("sort-created").enabled());
+    OUGHT(shown.at("sort-next").enabled());
+
+    shown.at("sort-next").run();
+    settled(desk, scene);
+
+    OUGHT(shown.folder().sorting() == (twa::Sorting{twa::Order::modified, false}));
+
+    shown.at("sort-reverse").run();
+    settled(desk, scene);
+
+    OUGHT(shown.folder().sorting() == (twa::Sorting{twa::Order::modified, true}));
+    OUGHT(shown.screen->commands().find("sort-next")->key() == (tal::Key{tal::Code::f3, tal::Mods{.ctrl = true}}));
 
     shown.folder().point("B");
     scene.click(scene.where(twa::said::mainmenu::view()).value_or(tal::Spot{}));

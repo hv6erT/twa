@@ -92,6 +92,12 @@ public:
 
     [[nodiscard]] Sorting sorting() const { return sorting_; }
 
+    [[nodiscard]] std::vector<Order> sortable() const;
+
+    [[nodiscard]] Sorting usual() const { return usual_; }
+
+    void usual(Sorting how);
+
     [[nodiscard]] const Listing& listing() const { return listing_; }
 
     void listing(Listing how);
@@ -326,6 +332,7 @@ private:
     std::vector<Place> known_;
     bool fresh_ = true;
     Listing listing_;
+    Sorting usual_;
     bool listing_more_ = false;
     Filter filter_;
     std::vector<tal::fs::Entry> entries_;
@@ -354,6 +361,16 @@ private:
     std::optional<std::string> stale_cursor_;
     tal::Hooks parts_;
 };
+
+[[nodiscard]] std::vector<Order> column_orders(std::optional<Holding> library, const Columns& shown);
+
+[[nodiscard]] Order order_after(const std::vector<Order>& orders, Order now);
+
+[[nodiscard]] std::string order_title(Order by, std::optional<Holding> library);
+
+[[nodiscard]] std::string shelf_text(const Recognized& known, Holding holding, Order by);
+
+[[nodiscard]] std::string shown_key(std::string_view shown, const tal::text::Collation& collation);
 
 using FilterKeys = std::array<std::optional<tal::Key>, 6>;
 
@@ -470,7 +487,7 @@ private:
 
     void flawed();
 
-    [[nodiscard]] std::vector<Order> sortable() const;
+    void ordered();
 
     Grid* table_ = nullptr;
     Crumbs* crumbs_ = nullptr;
@@ -490,6 +507,7 @@ private:
     tal::Hooks line_hooks_;
     tal::Hook typing_;
     tal::Label* status_ = nullptr;
+    tal::Label* ordered_ = nullptr;
     Alternate* foot_ = nullptr;
     tal::Row* bar_ = nullptr;
     tal::Label* offering_ = nullptr;

@@ -924,6 +924,11 @@ private:
                 case Order::name: return said::options::choices::by_name();
                 case Order::size: return said::options::choices::by_size();
                 case Order::modified: return said::options::choices::by_modified();
+                case Order::created:
+                case Order::title:
+                case Order::year:
+                case Order::extent:
+                case Order::format: break;
             }
         }
 

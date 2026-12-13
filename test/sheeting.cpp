@@ -33,6 +33,7 @@
 #include "nfo.hpp"
 #include "options.hpp"
 #include "properties.hpp"
+#include "report.hpp"
 #include "said.hpp"
 #include "screen.hpp"
 #include "sheet.hpp"
@@ -152,12 +153,16 @@ std::vector<std::string> keys_of(const twa::SievedSheet& sifted) {
     return made;
 }
 
-// What of the sheet of `film` the filter `text` leaves in sight, with the switches `how`.
-twa::SievedSheet sifted(const std::string& text, Sieving how = {}, const std::set<std::string>& changed = {}) {
+// What of the sheet of `film` the filter `text` leaves in sight, with the switches `how`; without
+// the section MediaInfo, which says again what the others do, unless `whole`.
+twa::SievedSheet sifted(const std::string& text, Sieving how = {}, const std::set<std::string>& changed = {}, bool whole = false) {
     const tal::fs::Entry entry = film_entry();
     const tal::meta::Description one = film();
+    PropertySheet sheet = twa::sheet_of({entry, &one, nullptr, {}, {}});
 
-    return twa::sieved(twa::sheet_of({entry, &one, nullptr, {}, {}}), PropertyFilter{text}, how, changed);
+    if (!whole) std::erase_if(sheet.sections, [](const twa::SheetSection& section) { return section.id == "mediainfo"; });
+
+    return twa::sieved(sheet, PropertyFilter{text}, how, changed);
 }
 
 // A screen over the disk of `desk`, home at /home, shown on `scene`, the cursor of its folder card
@@ -218,7 +223,7 @@ TRIAL("Properties: the sheet of a film, section by section") {
     const tal::meta::Description one = film();
     const PropertySheet sheet = twa::sheet_of({entry, &one, nullptr, {}, {}});
 
-    OUGHT(ids_of(sheet) == (std::vector<std::string>{"general", "video", "audio", "subtitles", "chapters", "attachments", "file"}));
+    OUGHT(ids_of(sheet) == (std::vector<std::string>{"general", "video", "audio", "subtitles", "chapters", "attachments", "file", "mediainfo"}));
     SAME(sheet.sections[2].groups.size(), std::size_t{2});
     SAME(sheet.sections[1].groups[0].title, said::sheet::sections::video() + " #1 · HEVC · HDR10");
     SAME(sheet.sections[2].groups[0].title, said::sheet::sections::audio() + " #1 · eng · TrueHD Atmos 7.1");
@@ -332,6 +337,50 @@ TRIAL("Properties: the sheet of a film, section by section") {
     SAME(twa::codec_named("xyz"), std::string{"xyz"});
 }
 
+// The last section of a file: what MediaInfo would say of it, a group for each section of its
+// report under its heading and a row for each field of the text, as the text says it, read only,
+// which the filter finds; the sheet of several files has none.
+TRIAL("Properties: the section MediaInfo of a film, as its report says it") {
+    const tal::fs::Entry entry = film_entry();
+    const tal::meta::Description one = film();
+    const PropertySheet sheet = twa::sheet_of({entry, &one, nullptr, {}, {}});
+    const twa::Report report = twa::report_of(entry, one);
+    const twa::SheetSection& last = sheet.sections.back();
+
+    SAME(last.id, std::string{"mediainfo"});
+    SAME(last.name, said::sheet::sections::mediainfo());
+    SAME(last.groups.front().title, std::string{"General"});
+    SAME(row_of(sheet, "mediainfo.0.Format").value, std::string{"Matroska"});
+    SAME(row_of(sheet, "mediainfo.0.Format").label, std::string{"Format"});
+
+    std::vector<twa::ReportLine> said;
+    std::vector<twa::ReportLine> shown;
+
+    for (const twa::ReportLine& line : twa::report_lines({report}))
+        if (!line.text.empty()) said.push_back(line);
+
+    for (const twa::SheetGroup& group : last.groups) {
+        shown.push_back(twa::ReportLine{group.title, true, 0, 0});
+
+        for (const SheetRow& row : group.rows) {
+            shown.push_back(twa::ReportLine{twa::report_line(row.label, row.value), false, 0, 0});
+            OUGHT(row.kind == twa::RowKind::read);
+        }
+    }
+
+    SAME(shown.size(), said.size());
+
+    for (std::size_t at = 0; at < said.size() && at < shown.size(); ++at) {
+        SAME(shown[at].text, said[at].text);
+        SAME(shown[at].heading, said[at].heading);
+    }
+
+    const std::vector<std::string> found = keys_of(sifted("matroska", {}, {}, true));
+
+    OUGHT(std::find(found.begin(), found.end(), "mediainfo.0.Format") != found.end());
+    OUGHT(ids_of(twa::sheet_of(std::vector<twa::SheetSource>{{entry, &one, nullptr, {}, {}}, {entry, &one, nullptr, {}, {}}})).back() != "mediainfo");
+}
+
 // What the streams say of themselves: the length of each track (with its seconds aside), the
 // coding of H.264 (CABAC or CAVLC, the frames of reference), the scan of a picture, the brands of
 // an MP4 (the major one, then the compatible ones in brackets) and the modes of joint stereo of an
@@ -440,7 +489,7 @@ TRIAL("Properties: the head and the sections of an item of a library") {
     SAME(held.head.line, "(2021) · Dune: Part One · " + said::sheet::directed("Denis Villeneuve"));
     SAME(held.head.standing, "✓ Diuna (2021) · " + said::item::placed() + " · ✓ " + said::sheet::described() + " · " + twa::source_named("tmdb") + " 438631 · " +
                                  twa::source_named("imdb") + " tt1160419 · " + said::sheet::chapters_note(2, "2"));
-    OUGHT(ids_of(held) == (std::vector<std::string>{"general", "video", "audio", "subtitles", "chapters", "attachments", "nfo", "identity", "files", "poster", "file"}));
+    OUGHT(ids_of(held) == (std::vector<std::string>{"general", "video", "audio", "subtitles", "chapters", "attachments", "nfo", "identity", "files", "poster", "file", "mediainfo"}));
     SAME(held.sections[6].groups[0].title, said::sheet::groups::nfo("Diuna.nfo"));
     SAME(held.sections[6].groups[0].rows.front().value, std::string{"Diuna"});
     OUGHT(held.sections[6].groups[0].rows.front().kind == RowKind::text);
@@ -454,8 +503,8 @@ TRIAL("Properties: the head and the sections of an item of a library") {
 
     const PropertySheet twins = twa::sheet_of(twinned);
 
-    SAME(ids_of(twins).back(), std::string{"file"});
-    SAME(twins.sections[twins.sections.size() - 2].id, std::string{"print"});
+    SAME(ids_of(twins).back(), std::string{"mediainfo"});
+    SAME(twins.sections[twins.sections.size() - 3].id, std::string{"print"});
     SAME(row_of(twins, "print.twin").value, said::prints::twin("Diuna (2021) [2160p].mkv"));
     SAME(row_of(twins, "print.printed").value, said::prints::from("/Stare/Diuna"));
 
@@ -573,10 +622,10 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
     Shown::settled(desk, scene);
     twa::PropertiesView& view = shown.view();
 
-    OUGHT(ids_of(shown.card().sheet()) == (std::vector<std::string>{"general", "video", "audio", "subtitles", "chapters", "file"}));
+    OUGHT(ids_of(shown.card().sheet()) == (std::vector<std::string>{"general", "video", "audio", "subtitles", "chapters", "file", "mediainfo"}));
     SAME(view.head().front(), std::string{"Stary"});
     OUGHT(view.head()[2].find(" │ " + said::info::frame_rate(tal::text::number(1, 0)) + " │ ") != std::string::npos);
-    SAME(view.sections().model().rows(), std::size_t{6});
+    SAME(view.sections().model().rows(), std::size_t{7});
     SAME(view.section(), std::size_t{0});
     SAME(view.lines().front(), said::sheet::groups::container());
     OUGHT(view.lines()[*view.table().current].find(" | ") != std::string::npos);
@@ -641,7 +690,7 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
     SAME(view.section(), std::size_t{0});
     scene.press(Key{Code::tab, Mods{.shift = true}});
     Shown::settled(desk, scene);
-    SAME(view.section(), std::size_t{5});
+    SAME(view.section(), std::size_t{6});
 
     const std::optional<tal::Spot> chapters = scene.where(said::sheet::sections::chapters());
 

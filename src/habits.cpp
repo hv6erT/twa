@@ -1,21 +1,41 @@
 #include "habits.hpp"
 
 #include <algorithm>
+#include <array>
 #include <string>
 #include <utility>
 
 namespace twa {
 
+// The orders, each by its name in the layout's record.
+constexpr std::array<std::pair<Order, std::string_view>, 8> orders{{{Order::name, "name"},
+                                                                    {Order::size, "size"},
+                                                                    {Order::modified, "modified"},
+                                                                    {Order::created, "created"},
+                                                                    {Order::title, "title"},
+                                                                    {Order::year, "year"},
+                                                                    {Order::extent, "extent"},
+                                                                    {Order::format, "format"}}};
+
 // The name of an order in the layout's record.
 std::string_view order_name(Order one) {
-    switch (one) {
-        case Order::size: return "size";
-        case Order::modified: return "modified";
-        case Order::name: break;
-    }
+    for (const auto& [order, name] : orders)
+        if (order == one) return name;
 
     return "name";
 }
+
+// The order named `name` in a record (`order_name`), or none for a name twa does not know.
+std::optional<Order> order_named(std::string_view name) {
+    for (const auto& [order, named] : orders)
+        if (named == name) return order;
+
+    return std::nullopt;
+}
+
+// Whether `one` sorts by what the recognition of a library gives (the title, the year, the length
+// or count, the format) rather than by what the disk says.
+bool shelf_order(Order one) { return one == Order::title || one == Order::year || one == Order::extent || one == Order::format; }
 
 // The habit of `folder` kept, or none.
 const Habits::Habit* Habits::of(const tal::Path& folder) const {
@@ -117,10 +137,7 @@ void Habits::read(const tal::json::Value& record) {
         Habit made{tal::Path::restored(path->string())};
 
         if (const tal::json::Value* by = one.find("sort"); by != nullptr && by->kind() == tal::json::Kind::string) {
-            Sorting how;
-
-            if (by->string() == "size") how.by = Order::size;
-            else if (by->string() == "modified") how.by = Order::modified;
+            Sorting how{order_named(by->string()).value_or(Order::name)};
 
             if (const tal::json::Value* down = one.find("down"); down != nullptr && down->kind() == tal::json::Kind::boolean) how.down = down->boolean();
 
