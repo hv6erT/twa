@@ -1,12 +1,57 @@
 {
-    "version": 3,
+    "version": 6,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 25,
+        "patch": 0
+    },
     "configurePresets": [
         {
-            "name": "windows-base",
+            "name": "base",
             "hidden": true,
             "generator": "Ninja",
-            "binaryDir": "${sourceDir}/out/build/${presetName}",
-            "installDir": "${sourceDir}/out/install/${presetName}",
+            "binaryDir": "${sourceDir}/build/${presetName}"
+        },
+        {
+            "name": "debug",
+            "hidden": true,
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "TWA_TESTS": "ON"
+            }
+        },
+        {
+            "name": "release",
+            "hidden": true,
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "TWA_TESTS": "OFF"
+            }
+        },
+        {
+            "name": "package",
+            "hidden": true,
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "TWA_TESTS": "OFF",
+                "TWA_RELEASE": "ON"
+            }
+        },
+        {
+            "name": "libstdcxx-debug",
+            "hidden": true,
+            "cacheVariables": {
+                "CMAKE_CXX_FLAGS": "-D_GLIBCXX_ASSERTIONS"
+            }
+        },
+        {
+            "name": "msvc",
+            "hidden": true,
+            "inherits": "base",
+            "architecture": {
+                "value": "x64",
+                "strategy": "external"
+            },
             "cacheVariables": {
                 "CMAKE_C_COMPILER": "cl.exe",
                 "CMAKE_CXX_COMPILER": "cl.exe"
@@ -18,36 +63,235 @@
             }
         },
         {
-            "name": "x64-debug",
-            "displayName": "x64 Debug",
-            "inherits": "windows-base",
-            "architecture": {
-                "value": "x64",
-                "strategy": "external"
-            },
+            "name": "mingw",
+            "hidden": true,
+            "inherits": "base",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug",
-                "TWA_TESTS": "ON"
+                "CMAKE_C_COMPILER": "gcc",
+                "CMAKE_CXX_COMPILER": "g++",
+                "CMAKE_EXE_LINKER_FLAGS": "-static"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
             }
         },
         {
-            "name": "x64-release",
-            "displayName": "x64 Release",
-            "inherits": "x64-debug",
-            "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Release",
-                "TWA_TESTS": "OFF"
+            "name": "linux",
+            "hidden": true,
+            "inherits": "base",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
             }
+        },
+        {
+            "name": "cross-windows",
+            "hidden": true,
+            "inherits": "base",
+            "toolchainFile": "${sourceDir}/cmake/mingw-w64.cmake",
+            "cacheVariables": {
+                "TAL_TEXTS": "${sourceDir}/build/host/bin/tal-texts",
+                "TAL_SETTINGS": "${sourceDir}/build/host/bin/tal-settings"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            }
+        },
+        {
+            "name": "x64-debug",
+            "displayName": "x64 Debug (MSVC)",
+            "inherits": [
+                "msvc",
+                "debug"
+            ]
+        },
+        {
+            "name": "x64-release",
+            "displayName": "x64 Release (MSVC)",
+            "inherits": [
+                "msvc",
+                "release"
+            ]
+        },
+        {
+            "name": "x64-package",
+            "displayName": "x64 package (MSVC)",
+            "inherits": [
+                "msvc",
+                "package"
+            ]
+        },
+        {
+            "name": "mingw-debug",
+            "displayName": "MinGW Debug",
+            "inherits": [
+                "mingw",
+                "libstdcxx-debug",
+                "debug"
+            ]
+        },
+        {
+            "name": "mingw-release",
+            "displayName": "MinGW Release",
+            "inherits": [
+                "mingw",
+                "release"
+            ]
+        },
+        {
+            "name": "mingw-package",
+            "displayName": "MinGW package",
+            "inherits": [
+                "mingw",
+                "package"
+            ]
+        },
+        {
+            "name": "linux-debug",
+            "displayName": "Linux Debug",
+            "inherits": [
+                "linux",
+                "libstdcxx-debug",
+                "debug"
+            ]
+        },
+        {
+            "name": "linux-release",
+            "displayName": "Linux Release",
+            "inherits": [
+                "linux",
+                "release"
+            ]
+        },
+        {
+            "name": "linux-package",
+            "displayName": "Linux package",
+            "inherits": [
+                "linux",
+                "package"
+            ]
+        },
+        {
+            "name": "cross-windows-release",
+            "displayName": "Windows from Linux, Release (MinGW-w64)",
+            "inherits": [
+                "cross-windows",
+                "release"
+            ]
+        },
+        {
+            "name": "cross-windows-package",
+            "displayName": "Windows from Linux, package (MinGW-w64)",
+            "inherits": [
+                "cross-windows",
+                "package"
+            ]
         }
     ],
     "buildPresets": [
         {
             "name": "x64-debug",
-            "configurePreset": "x64-debug"
+            "configurePreset": "x64-debug",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
         },
         {
             "name": "x64-release",
-            "configurePreset": "x64-release"
+            "configurePreset": "x64-release",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
+        },
+        {
+            "name": "x64-package",
+            "configurePreset": "x64-package",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
+        },
+        {
+            "name": "mingw-debug",
+            "configurePreset": "mingw-debug",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
+        },
+        {
+            "name": "mingw-release",
+            "configurePreset": "mingw-release",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
+        },
+        {
+            "name": "mingw-package",
+            "configurePreset": "mingw-package",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
+        },
+        {
+            "name": "linux-debug",
+            "configurePreset": "linux-debug",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            }
+        },
+        {
+            "name": "linux-release",
+            "configurePreset": "linux-release",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            }
+        },
+        {
+            "name": "linux-package",
+            "configurePreset": "linux-package",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            }
+        },
+        {
+            "name": "cross-windows-release",
+            "configurePreset": "cross-windows-release",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            }
+        },
+        {
+            "name": "cross-windows-package",
+            "configurePreset": "cross-windows-package",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            }
         }
     ],
     "testPresets": [
@@ -56,6 +300,14 @@
             "configurePreset": "x64-debug",
             "output": {
                 "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
             }
         },
         {
@@ -63,7 +315,266 @@
             "configurePreset": "x64-release",
             "output": {
                 "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
             }
+        },
+        {
+            "name": "x64-package",
+            "configurePreset": "x64-package",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
+        },
+        {
+            "name": "mingw-debug",
+            "configurePreset": "mingw-debug",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
+        },
+        {
+            "name": "mingw-release",
+            "configurePreset": "mingw-release",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
+        },
+        {
+            "name": "mingw-package",
+            "configurePreset": "mingw-package",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
+        },
+        {
+            "name": "linux-debug",
+            "configurePreset": "linux-debug",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            }
+        },
+        {
+            "name": "linux-release",
+            "configurePreset": "linux-release",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            }
+        },
+        {
+            "name": "linux-package",
+            "configurePreset": "linux-package",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            }
+        }
+    ],
+    "packagePresets": [
+        {
+            "name": "x64-package",
+            "configurePreset": "x64-package",
+            "packageDirectory": "${sourceDir}/dist",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
+        },
+        {
+            "name": "mingw-package",
+            "configurePreset": "mingw-package",
+            "packageDirectory": "${sourceDir}/dist",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
+        },
+        {
+            "name": "linux-package",
+            "configurePreset": "linux-package",
+            "packageDirectory": "${sourceDir}/dist",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            }
+        },
+        {
+            "name": "cross-windows-package",
+            "configurePreset": "cross-windows-package",
+            "packageDirectory": "${sourceDir}/dist",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            }
+        }
+    ],
+    "workflowPresets": [
+        {
+            "name": "x64-check",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "x64-debug"
+                },
+                {
+                    "type": "build",
+                    "name": "x64-debug"
+                },
+                {
+                    "type": "test",
+                    "name": "x64-debug"
+                }
+            ]
+        },
+        {
+            "name": "x64-package",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "x64-package"
+                },
+                {
+                    "type": "build",
+                    "name": "x64-package"
+                },
+                {
+                    "type": "package",
+                    "name": "x64-package"
+                }
+            ]
+        },
+        {
+            "name": "mingw-check",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "mingw-debug"
+                },
+                {
+                    "type": "build",
+                    "name": "mingw-debug"
+                },
+                {
+                    "type": "test",
+                    "name": "mingw-debug"
+                }
+            ]
+        },
+        {
+            "name": "mingw-package",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "mingw-package"
+                },
+                {
+                    "type": "build",
+                    "name": "mingw-package"
+                },
+                {
+                    "type": "package",
+                    "name": "mingw-package"
+                }
+            ]
+        },
+        {
+            "name": "linux-check",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "linux-debug"
+                },
+                {
+                    "type": "build",
+                    "name": "linux-debug"
+                },
+                {
+                    "type": "test",
+                    "name": "linux-debug"
+                }
+            ]
+        },
+        {
+            "name": "linux-package",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "linux-package"
+                },
+                {
+                    "type": "build",
+                    "name": "linux-package"
+                },
+                {
+                    "type": "package",
+                    "name": "linux-package"
+                }
+            ]
         }
     ]
 }

@@ -1,6 +1,6 @@
 ; The installer of twa for Windows, for one person: twa goes into %LOCALAPPDATA%\Programs\twa
 ; without the rights of an administrator, with an entry in the menu Start and its uninstaller in
-; "Apps", all under HKEY_CURRENT_USER. scripts/build.sh makes it with makensis from the files of the
+; "Apps", all under HKEY_CURRENT_USER. cmake/package.cmake makes it with makensis from the files of the
 ; zip (STAGE), its version (VERSION, of four numbers in NUMBERS) and where it goes (OUT).
 Unicode true
 SetCompressor /SOLID lzma

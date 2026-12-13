@@ -59,21 +59,25 @@ elsewhere): start it with `twa`. It opens where it was left, or in the folder th
 
 ## Building
 
-twa builds with CMake 3.21 or later and a C++20 compiler (MSVC 2022, GCC 14, Clang 17; tal refuses GCC 13, which miscompiles its coroutines). talcite
+twa builds with CMake 3.25 or later, Ninja and a C++20 compiler (MSVC 2022, GCC 14, Clang 17; tal refuses GCC 13, which miscompiles its coroutines). talcite
 comes as a git submodule (`external/talcite`), pinned to the commit twa was tried with.
 
 ```
 git clone --recursive https://github.com/hv6erT/twa
 cd twa
-scripts/build.sh --tests                     # Linux: build and run the trials
-scripts/build.sh --package --pdfium          # Linux: the tarball (and --appimage TOOL RUNTIME)
-scripts/build.sh --windows --package --pdfium  # Windows from Linux: zip and installer
-scripts\build.cmd tests package pdfium       # Windows itself
+cmake -P scripts/build.cmake tests                   # build and run the trials
+cmake -P scripts/build.cmake package pdfium          # the tarball, or on Windows the zip and installer
+cmake -P scripts/build.cmake windows package pdfium  # Windows from Linux: zip and installer
 ```
 
-`scripts/build.sh --help` and `scripts\build.cmd help` say every option. The installer needs
+The same script runs on Linux and on Windows (there in the x64 Native Tools prompt of VS 2022 for
+MSVC, or with MinGW-w64 on the PATH); `cmake -P scripts/build.cmake help` says every word. It
+chooses a preset of `CMakePresets.json`, which IDEs (Visual Studio, VS Code, CLion) offer too, and
+`cmake --workflow --preset linux-check` (or `x64-check`, `mingw-check`) builds and tries without the
+script. PDFium comes only with the word `pdfium`. The installer needs
 makensis (NSIS 3), the AppImage appimagetool and the runtime of AppImage (`runtime-x86_64` of
-AppImage/type2-runtime), given to the script so that nothing is fetched while it builds. The version
+AppImage/type2-runtime), given to the script (`appimage TOOL RUNTIME`) so that nothing is fetched
+while it builds. The version
 twa says is the project's on its tag (`1.0.0` on `v1.0.0`), else with the commit it was built from
 (`1.0.0+1f1d6dc`). [docs/RELEASE.md](docs/RELEASE.md) is the list of what a release goes through.
 

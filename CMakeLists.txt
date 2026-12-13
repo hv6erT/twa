@@ -289,6 +289,12 @@ add_executable(twa src/main.cpp)
 target_link_libraries(twa PRIVATE twa-core)
 twa_warned(twa)
 
+# The renderer of PDF (tal-render-pdfium, with TAL_PDFIUM) is built with the program, which looks
+# for it beside itself; talcite's targets are otherwise built only when something needs them.
+if(TARGET tal-render-pdfium)
+  add_dependencies(twa tal-render-pdfium)
+endif()
+
 # A release for Linux carries the C++ library of GCC inside (as the one of Windows does), so that it
 # needs of the system only its C library (glibc 2.38 or later) and OpenSSL 3.
 if(TWA_RELEASE AND NOT WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
@@ -313,8 +319,8 @@ endif()
 # What a package holds (cpack): the program, its licence, the licence of tal and, with PDFium, the
 # licences of PDFium and of what it holds; the READMEs and the guides in English and Polish;
 # elsewhere than on Windows also its entry for the menus of the desktop and its icon. A zip on
-# Windows, a tarball elsewhere, named after the version and the system (scripts/build.sh adds the
-# sums, the installer of Windows and the AppImage).
+# Windows, a tarball elsewhere, named after the version and the system (cmake/package.cmake, which
+# scripts/build.cmake runs after it, adds the sums, the installer of Windows and the AppImage).
 include(GNUInstallDirs)
 
 set(twa_documents README.md README.pl.md docs/GUIDE.md docs/PRZEWODNIK.md)
@@ -450,6 +456,25 @@ if(TWA_TESTS)
                test/mediainfo/mpeg_audio_json.json test/mediainfo/dolby_vision_text.txt test/mediainfo/dolby_vision_json.json
                test/mediainfo/hdr10_text.txt test/mediainfo/hdr10_json.json test/mediainfo/mbaff_text.txt test/mediainfo/mbaff_json.json test/mediainfo/baseline_text.txt
                test/mediainfo/baseline_json.json)
+
+  # The trials run by CTest (and so by the test presets and the IDEs), from the sources; on Linux
+  # also the script of building said dry: a package for Windows with PDFium from an archive (the
+  # generators of tal first, every switch said, the packages made), a strict debugging build with
+  # its trials, and a word it does not know refused.
+  enable_testing()
+  add_test(NAME twa-test COMMAND twa-test WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+
+  if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+    set(twa_script "${CMAKE_CURRENT_SOURCE_DIR}/scripts/build.cmake")
+
+    add_test(NAME build-script-windows COMMAND "${CMAKE_COMMAND}" -P "${twa_script}" dry windows package pdfium "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" tal "${TWA_TAL}" jobs 3)
+    set_tests_properties(build-script-windows PROPERTIES
+      PASS_REGULAR_EXPRESSION "-B [^\n]*/build/host [^\n]*-DTALCITE_TESTS=OFF.*--target tal-texts tal-settings --parallel 3.*--preset cross-windows-package -DTWA_TESTS=OFF -DTWA_WERROR=OFF -DTAL_PDFIUM=ON -DTAL_PDFIUM_ARCHIVE=[^\n]*/LICENSE.*--build --preset cross-windows-package --parallel 3.*cpack --preset cross-windows-package.*-DDIST=[^\n]*/dist [^\n]*package\\.cmake")
+    add_test(NAME build-script-debug COMMAND "${CMAKE_COMMAND}" -P "${twa_script}" dry debug strict tests tal "${TWA_TAL}")
+    set_tests_properties(build-script-debug PROPERTIES PASS_REGULAR_EXPRESSION "--preset linux-debug -DTWA_TESTS=ON -DTWA_WERROR=ON -DTAL_PDFIUM=OFF.*--build --preset linux-debug.*ctest --preset linux-debug")
+    add_test(NAME build-script-unknown COMMAND "${CMAKE_COMMAND}" -P "${twa_script}" dry bogus)
+    set_tests_properties(build-script-unknown PROPERTIES WILL_FAIL TRUE)
+  endif()
 endif()
 
 # The fuzzer of the reading of a layout (fuzz/arrangement.cpp), with libFuzzer.

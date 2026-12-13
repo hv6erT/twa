@@ -61,21 +61,25 @@ który wskazują opcje.
 
 ## Budowa
 
-twa buduje się CMake 3.21 lub nowszym i kompilatorem C++20 (MSVC 2022, GCC 14, Clang 17; tal odmawia GCC 13, który źle kompiluje jego korutyny). talcite
+twa buduje się CMake 3.25 lub nowszym, Ninją i kompilatorem C++20 (MSVC 2022, GCC 14, Clang 17; tal odmawia GCC 13, który źle kompiluje jego korutyny). talcite
 jest podmodułem gita (`external/talcite`), przypiętym do commitu, z którym twa sprawdzono.
 
 ```
 git clone --recursive https://github.com/hv6erT/twa
 cd twa
-scripts/build.sh --tests                       # Linux: budowa i próby
-scripts/build.sh --package --pdfium            # Linux: tarball (i --appimage NARZĘDZIE RUNTIME)
-scripts/build.sh --windows --package --pdfium  # Windows z Linuksa: zip i instalator
-scripts\build.cmd tests package pdfium         # na samym Windows
+cmake -P scripts/build.cmake tests                   # budowa i próby
+cmake -P scripts/build.cmake package pdfium          # tarball, a na Windows zip i instalator
+cmake -P scripts/build.cmake windows package pdfium  # Windows z Linuksa: zip i instalator
 ```
 
-`scripts/build.sh --help` i `scripts\build.cmd help` opisują wszystkie opcje. Instalator wymaga
+Ten sam skrypt działa na Linuksie i na Windows (tam w „x64 Native Tools Prompt” VS 2022 dla MSVC
+albo z MinGW-w64 na PATH); `cmake -P scripts/build.cmake help` opisuje wszystkie słowa. Skrypt
+wybiera preset z `CMakePresets.json`, który podsuwają też IDE (Visual Studio, VS Code, CLion), a
+`cmake --workflow --preset linux-check` (albo `x64-check`, `mingw-check`) buduje i sprawdza bez
+skryptu. PDFium wchodzi tylko ze słowem `pdfium`. Instalator wymaga
 makensis (NSIS 3), AppImage — appimagetool i runtime AppImage (`runtime-x86_64` z
-AppImage/type2-runtime), podane skryptowi, żeby podczas budowy nic nie było pobierane. Wersja, którą
+AppImage/type2-runtime), podane skryptowi (`appimage NARZĘDZIE RUNTIME`), żeby podczas budowy nic nie
+było pobierane. Wersja, którą
 podaje twa, to wersja projektu na jego tagu (`1.0.0` na `v1.0.0`), a poza nim z commitem, z którego
 zbudowano (`1.0.0+1f1d6dc`). Lista kroków wydania jest w [docs/RELEASE.md](docs/RELEASE.md).
 

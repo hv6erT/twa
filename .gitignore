@@ -1,8 +1,8 @@
-# Build output: CMakePresets sends it to out/, manual configurations usually to build*/.
+# Build output: CMakePresets and scripts/build.cmake send it to build/<preset>/; older ones went to out/.
 /out/
 /build*/
 
-# Packages made by scripts/build.sh and scripts/build.cmd.
+# Packages made by scripts/build.cmake.
 /dist/
 
 # Editor and tool state. CMakeUserPresets.json is personal by design.

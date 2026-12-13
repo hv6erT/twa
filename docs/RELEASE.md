@@ -32,8 +32,8 @@ The tools besides the compilers, each checked by its SHA-256 before use:
 From a clean checkout (`git clone --recursive`), on Linux:
 
 ```
-scripts/build.sh --package --pdfium --appimage <appimagetool> <runtime-x86_64>
-scripts/build.sh --windows --package --pdfium
+cmake -P scripts/build.cmake package pdfium appimage <appimagetool> <runtime-x86_64>
+cmake -P scripts/build.cmake windows package pdfium
 ```
 
 - Both refuse to build with a switch of tal that weakens security (`TAL_OWN_SUMS`,
