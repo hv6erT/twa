@@ -39,6 +39,10 @@ constexpr double century_slip = 0.01;
 constexpr double digits_swapped = 0.005;
 constexpr double year_otherwise = 1.0 - same_year - year_abroad - year_late - century_slip - digits_swapped;
 
+// The year of a series: how often a release of one of its later seasons is named with the year that
+// season came out rather than the year the series began, any year of its run as likely.
+constexpr double later_season_year = 0.3;
+
 // The first year of films; no year before it, and none after this one, is a year of a film.
 constexpr int first_film_year = 1888;
 
@@ -304,9 +308,32 @@ int this_year(const tal::Port<tal::Clock>& clock) {
 // Whether `year` can be the year of a film on the disk `now`: from the first films to this year.
 bool plausible_year(int year, int now) { return year >= first_film_year && year <= now; }
 
+// How well the year `clue` fits the run of a series that the source dates `years` (its first year
+// to its last, or to `now` when it gives one alone), past its first year: a later season named by
+// the year it came out (`later_season_year`), every year of the run alike. The first year of the
+// run with the weight, or none for a year outside the run or its first year.
+std::optional<std::pair<int, double>> season_against(int clue, const std::vector<int>& years, int now) {
+    std::vector<int> run;
+
+    for (const int year : years)
+        if (plausible_year(year, now)) run.push_back(year);
+
+    if (run.empty()) return std::nullopt;
+
+    const int first = *std::min_element(run.begin(), run.end());
+    const int last = run.size() > 1 ? *std::max_element(run.begin(), run.end()) : now;
+
+    if (clue <= first || clue > last) return std::nullopt;
+
+    const double random = 1.0 / static_cast<double>(now - first_film_year + 1);
+
+    return std::pair{first, kept(later_season_year / static_cast<double>(last - first) / random)};
+}
+
 // What speaks for and against the candidate `one` given `clues`, `now` the year: the name (and the
 // other titles of the name, `also`) against each of its titles (the best one), the year against each of its dates up to now (the best one),
-// the length of the file against its runtime.
+// for a series also against the years of its run past the first (`season_against`), the length of
+// the file against its runtime.
 Weighing weighed(const Clues& clues, const Candidate& one, int now) {
     Weighing made;
     std::vector<std::string> clued{normalized(clues.title)};
@@ -340,6 +367,13 @@ Weighing weighed(const Clues& clues, const Candidate& one, int now) {
                 made.year = year;
             }
         }
+
+        if (one.form == Form::series)
+            if (const std::optional<std::pair<int, double>> run = season_against(*clues.year, one.years, now); run && (made.year_fit == YearFit::none || run->second > made.by_year)) {
+                made.year_fit = YearFit::season;
+                made.by_year = run->second;
+                made.year = run->first;
+            }
     }
 
     if (clues.length && one.runtime && one.runtime->count() > 0 && clues.length->count() > 0) {

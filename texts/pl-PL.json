@@ -1382,6 +1382,7 @@
     "year_same": "rok {} ✔",
     "year_abroad": "rok {}, premiera {} ✔",
     "year_late": "rok {}, premiera {}",
+    "year_season": "rok {} — sezon serialu z {} ✔",
     "year_slip": "rok {} — pomyłka? źródło: {}",
     "year_other": "rok {}, źródło: {} ✘",
     "length_same": "czas {} = {} min ✔",

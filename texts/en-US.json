@@ -1338,6 +1338,7 @@
     "year_same": "year {} ✔",
     "year_abroad": "year {}, premiere {} ✔",
     "year_late": "year {}, premiere {}",
+    "year_season": "year {} — a season of the series of {} ✔",
     "year_slip": "year {} — a slip? the source: {}",
     "year_other": "year {}, the source: {} ✘",
     "length_same": "length {} = {} min ✔",

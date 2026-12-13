@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "tal/clock.hpp"
@@ -51,7 +52,7 @@ struct Candidate {
 
 enum class NameFit { same, shortened, near, far, numbered, none };
 
-enum class YearFit { same, abroad, late, century, swapped, other, none };
+enum class YearFit { same, abroad, late, century, swapped, season, other, none };
 
 enum class LengthFit { same, pal, cut, sample, other, none };
 
@@ -92,6 +93,8 @@ struct Judged {
 [[nodiscard]] int this_year(const tal::Port<tal::Clock>& clock);
 
 [[nodiscard]] bool plausible_year(int year, int now);
+
+[[nodiscard]] std::optional<std::pair<int, double>> season_against(int clue, const std::vector<int>& years, int now);
 
 [[nodiscard]] bool edition_marked(std::string_view stem);
 

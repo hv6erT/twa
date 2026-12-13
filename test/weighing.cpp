@@ -145,6 +145,37 @@ TRIAL("Weighing: the year with the slips of people") {
     SAME(twa::weighed(clues("Heat", 2026), film("Heat", {2026}), 2025).year_fit, YearFit::none);
 }
 
+// A series named by the year one of its later seasons came out: the year speaks for it when it
+// falls in its run (past its first year, up to its last or now), the series dated by its first year;
+// a film of that year, a year before the run or after its end, do not; a remake of that very year
+// weighs more. A series named so alone is close, not certain (any year of a run of ten as likely);
+// one named by a year before it began is none.
+TRIAL("Weighing: a series named by the year of a later season") {
+    Candidate series = film("Nazwa", {2016});
+
+    series.form = twa::Form::series;
+
+    const twa::Weighing seasoned = twa::weighed(clues("Nazwa", 2020), series, now);
+
+    SAME(seasoned.year_fit, YearFit::season);
+    SAME(seasoned.year, std::optional<int>{2016});
+    OUGHT(seasoned.by_year > 2.0);
+    SAME(twa::weighed(clues("Nazwa", 2020), film("Nazwa", {2016}), now).year_fit, YearFit::other);
+    SAME(twa::weighed(clues("Nazwa", 2016), series, now).year_fit, YearFit::same);
+    SAME(twa::weighed(clues("Nazwa", 2010), series, now).year_fit, YearFit::other);
+    SAME(twa::season_against(2020, {2016, 2019}, now), std::nullopt);
+    OUGHT(twa::season_against(2018, {2016, 2019}, now).has_value());
+    SAME(twa::season_against(2016, {2016}, now), std::nullopt);
+
+    Candidate remake = film("Nazwa", {2022});
+
+    remake.form = twa::Form::series;
+
+    SAME(twa::judged(clues("Nazwa", 2022), {series, remake}, now).best, std::size_t{1});
+    SAME(twa::judged(clues("Nazwa", 2020), {series}, now).verdict, Verdict::close);
+    SAME(twa::judged(clues("Nazwa", 2010), {series}, now).verdict, Verdict::none);
+}
+
 // The length against the runtime: the same cut strongly for, a PAL release (4% shorter) for,
 // another cut for when the name marks one and less without; a file under a fifth of the runtime
 // a sample, a length far off against; none without either.

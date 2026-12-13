@@ -12,11 +12,12 @@ namespace twa {
 
 namespace {
 
-// The version of seen.json this twa writes: 6 since a title is the one the library's rule gives (5
-// since a folder of episodes is a series and a title takes the spelling of its NFO; 4 since albums
-// keep how their tracks keep their order, W10e; 3 since names are read with their other titles and
-// editions, W10c), so that what an older reading said is read again.
-constexpr std::int64_t seen_version = 6;
+// The version of seen.json this twa writes: 7 since a series keeps the seasons of its episodes (6
+// since a title is the one the library's rule gives; 5 since a folder of episodes is a series and a
+// title takes the spelling of its NFO; 4 since albums keep how their tracks keep their order,
+// W10e; 3 since names are read with their other titles and editions, W10c), so that what an older
+// reading said is read again.
+constexpr std::int64_t seen_version = 7;
 
 // How much of seen.json is read: room for a library of a hundred thousand entries and more.
 constexpr tal::json::Limits seen_limits{std::size_t{256} << 20, 64, std::size_t{32} << 20, 400};
@@ -146,6 +147,14 @@ tal::json::Value recognized_saved(const Recognized& one) {
 
     if (one.episodes > 0) made.put("episodes", static_cast<std::int64_t>(one.episodes));
 
+    if (!one.seasons.empty()) {
+        tal::json::Value seasons = tal::json::Value::array();
+
+        for (const int season : one.seasons) seasons.push(tal::json::Value{static_cast<std::int64_t>(season)});
+
+        made.put("seasons", std::move(seasons));
+    }
+
     if (one.runtime) made.put("runtime", static_cast<std::int64_t>(one.runtime->count()));
 
     if (one.duration) made.put("duration", static_cast<std::int64_t>(one.duration->count()));
@@ -257,6 +266,11 @@ std::optional<Recognized> recognized_read(const tal::json::Value& record) {
     made.target = text_at(record, "target");
     made.length = text_at(record, "length");
     made.episodes = static_cast<std::size_t>(std::max<std::int64_t>(number_at(record, "episodes").value_or(0), 0));
+
+    if (const tal::json::Value* seasons = record.find("seasons"); seasons != nullptr && seasons->kind() == tal::json::Kind::array)
+        for (std::size_t at = 0; at < seasons->size(); ++at)
+            if (seasons->at(at).kind() == tal::json::Kind::integer && seasons->at(at).integer() >= 0 && seasons->at(at).integer() < 10000)
+                made.seasons.push_back(static_cast<int>(seasons->at(at).integer()));
 
     if (const std::optional<std::int64_t> runtime = number_at(record, "runtime")) made.runtime = std::chrono::minutes{*runtime};
 

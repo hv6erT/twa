@@ -93,6 +93,7 @@ std::string evidence_said(const Clues& clues, const Candidate& candidate, const 
             case YearFit::late: parts.push_back(said::tidy::year_late(mine, theirs)); break;
             case YearFit::century:
             case YearFit::swapped: parts.push_back(said::tidy::year_slip(mine, theirs)); break;
+            case YearFit::season: parts.push_back(said::tidy::year_season(mine, theirs)); break;
             case YearFit::other: parts.push_back(said::tidy::year_other(mine, theirs)); break;
             case YearFit::none: break;
         }

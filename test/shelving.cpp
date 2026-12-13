@@ -158,6 +158,63 @@ TRIAL("Shelving: a folder of a library, its entries recognized and counted") {
     OUGHT(!scene.where(twa::said::shelf::state()).has_value());
 }
 
+// One series in folders of the years its seasons came out: of one series when the seasons of the
+// earlier year all come before those of the later, joined into the folder of the first year; a
+// remake (its first season again) is another, and so is one a source knows by another number.
+// Coming in, a later season finds the series in the library; one of its own folder finds none.
+TRIAL("Shelving: one series under the years of its seasons") {
+    const auto series = [](const std::string& folder, int year, std::vector<int> seasons) {
+        twa::Recognized made{Standing::placed, {}, folder + "/Season 01/Nazwa S01E01.mkv", folder + "/Season 01/Nazwa S01E01.mkv"};
+
+        made.name.title = "Nazwa";
+        made.name.year = year;
+        made.episodes = seasons.size();
+        made.seasons = std::move(seasons);
+
+        return made;
+    };
+    const twa::Recognized first = series("Nazwa (2016)", 2016, {1, 2});
+    const twa::Recognized third = series("Nazwa (2020)", 2020, {3, 4});
+    const twa::Recognized fifth = series("Nazwa (2022)", 2022, {5});
+    const twa::Recognized remake = series("Nazwa (2024)", 2024, {1});
+
+    OUGHT(twa::same_series(first, third));
+    OUGHT(twa::same_series(fifth, first));
+    OUGHT(!twa::same_series(first, remake));
+    OUGHT(!twa::same_series(series("Nazwa (2020)", 2020, {2, 3}), first));
+
+    twa::Recognized numbered = third;
+
+    numbered.known = {{"tmdb", "1"}};
+
+    twa::Recognized other = first;
+
+    other.known = {{"tmdb", "2"}};
+
+    OUGHT(!twa::same_series(other, numbered));
+
+    const std::vector<std::optional<std::size_t>> joined = twa::series_twins({third, fifth, first, remake});
+
+    SAME(joined[0], std::optional<std::size_t>{2});
+    SAME(joined[1], std::optional<std::size_t>{2});
+    OUGHT(!joined[2] && !joined[3]);
+
+    twa::Recognized coming{Standing::moving, {}, "Nazwa.2020.S03E01.mkv", "Nazwa (2020)/Season 03/Nazwa S03E01.mkv"};
+
+    coming.name.title = "Nazwa";
+    coming.name.year = 2020;
+    coming.name.season = 3;
+    coming.name.episode = 1;
+
+    const std::vector<twa::Recognized> there{remake, first};
+
+    SAME(twa::series_home(coming, there), std::optional<std::size_t>{1});
+
+    coming.name.season = 1;
+
+    SAME(twa::series_home(coming, there), std::nullopt);
+}
+
 // A library sorts by what its columns show: by the year as the recognition goes on (the rows
 // sorted anew as it tells more), those without one last either way and by name among themselves;
 // the heading has the arrow and the path bar says the order is this card's; the length puts the

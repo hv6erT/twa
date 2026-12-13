@@ -1306,6 +1306,57 @@ TRIAL("Reviewing: an album with a gap and a track in two formats, its twins sett
     OUGHT(quiet.window->suggestions()->all().empty());
 }
 
+// A series in folders of the years its seasons came out, Nazwa (2016), (2020) and (2022): the
+// review joins the later ones into the first, each season into its folder there, the folders left
+// going; a remake, Inna (2019) beside Inna (2010), both with their first season, stays apart.
+TRIAL("Reviewing: one series under the years of its seasons joined in the first") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    desk.folder("/Filmy");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+
+    for (const auto& [year, season] : std::vector<std::pair<std::string, std::string>>{{"2016", "01"}, {"2016", "02"}, {"2020", "03"}, {"2022", "05"}}) {
+        desk.folder("/Filmy/Nazwa (" + year + ")/Season " + season);
+
+        for (const std::string episode : {"1", "2"})
+            desk.file("/Filmy/Nazwa (" + year + ")/Season " + season + "/Nazwa S" + season + "E0" + episode + ".mkv", "Nazwa " + season + episode);
+    }
+
+    for (const std::string year : {"2010", "2019"}) {
+        desk.folder("/Filmy/Inna (" + year + ")/Season 01");
+        desk.file("/Filmy/Inna (" + year + ")/Season 01/Inna S01E01.mkv", "Inna " + year);
+        desk.file("/Filmy/Inna (" + year + ")/Season 01/Inna S01E02.mkv", "Inna " + year + " 2");
+    }
+
+    Shown shown{desk, scene};
+
+    if (shown.reviewed() == nullptr) {
+        OUGHT(false);
+
+        return;
+    }
+
+    shown.settled();
+
+    OUGHT(shown.item("Nazwa (2020)").known.target.starts_with("Nazwa (2016)/Season 03/Nazwa S03E0"));
+    OUGHT(shown.item("Nazwa (2022)").known.target.starts_with("Nazwa (2016)/Season 05/Nazwa S05E0"));
+    OUGHT(shown.flawed("Nazwa (2020)", Flaw::misplaced));
+    OUGHT(!shown.flawed("Nazwa (2016)", Flaw::misplaced));
+    OUGHT(!shown.flawed("Inna (2019)", Flaw::misplaced));
+    OUGHT(!shown.flawed("Inna (2010)", Flaw::misplaced));
+
+    scene.press(*Key::from_string("Ctrl+Enter"));
+    shown.settled();
+
+    for (const std::string season : {"01", "02", "03", "05"})
+        for (const std::string episode : {"1", "2"}) OUGHT(on_disk(desk, "/Filmy/Nazwa (2016)/Season " + season + "/Nazwa S" + season + "E0" + episode + ".mkv"));
+
+    OUGHT(!on_disk(desk, "/Filmy/Nazwa (2020)"));
+    OUGHT(!on_disk(desk, "/Filmy/Nazwa (2022)"));
+    OUGHT(on_disk(desk, "/Filmy/Inna (2019)/Season 01/Inna S01E01.mkv"));
+}
+
 // W12c fix. A series lies in two folders, one spelled with Polish letters and known by its
 // tvshow.nfo, the other without them; a film's folder lacks the letters its movie.nfo has. The
 // review sends the twin into the series' folder, its episodes named by the series; the episode both

@@ -1171,8 +1171,10 @@ tal::Task<void> Intake::looked_over(std::size_t item, std::uint64_t turn) {
     changed();
 }
 
-// An item the library recognizes, weighed: a folder whose files belong to the other library (sound
-// and no film in one of films, films and no sound in one of music) stays out. Else, when
+// An item the library recognizes, weighed: a series coming in goes into the folder of the series it
+// belongs to in the library, of another year (`series_home`: its later seasons named by the years
+// they came out). A folder whose files belong to the other library (sound and no film in one of
+// films, films and no sound in one of music) stays out. Else, when
 // `clashing`, it is compared with what is there (`clash_of`): one that meets it goes in unless the
 // comparison proposes to skip it, or as chosen by hand. A film's release is read for what it is
 // (its picture, its sound). Then every file of it is judged by the sieve, with where it goes
@@ -1181,10 +1183,27 @@ tal::Task<void> Intake::looked_over(std::size_t item, std::uint64_t turn) {
 tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clashing) {
     co_await gate_->passed();
 
-    const Item before = items_[item];
+    Item before = items_[item];
     const int now = this_year(clock_);
     const bool moving = kind_ == Operation::Kind::move;
     const std::vector<tal::fs::Entry> laid = co_await laid_of(files_, before.entry);
+
+    if (!reviewing_ && library_.holding == Holding::films && !before.touched && before.kept == Kept::none && before.known.form() == Form::series &&
+        (before.known.standing == Standing::moving || before.known.standing == Standing::placed)) {
+        const std::vector<Recognized> there = co_await series_there(files_, root_, before.known.name.title, now);
+
+        if (!current(item, turn)) {
+            --examining_;
+            changed();
+
+            co_return;
+        }
+
+        if (const std::optional<std::size_t> home = series_home(before.known, there)) {
+            before.known = twin_joined(before.known, there[*home], library_.server);
+            items_[item].known = before.known;
+        }
+    }
 
     if (before.foldered && before.kept == Kept::none && !before.touched) {
         const auto counted = [&laid](bool (*of)(std::string_view)) {

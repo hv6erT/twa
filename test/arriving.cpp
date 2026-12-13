@@ -2519,6 +2519,42 @@ TRIAL("Arriving: a season's folder named without marks goes in as the series the
     OUGHT(!on_disk(desk, from));
 }
 
+// A later season of a series named by the year it came out goes into the series the library holds
+// under the year it began, as its season there; a remake of that title (its first season again)
+// keeps a folder of its own.
+TRIAL("Arriving: a later season under the year it came out joins the series there") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    furnished(desk);
+    desk.folder("/Filmy/Nazwa (2016)/Season 01");
+    desk.file("/Filmy/Nazwa (2016)/Season 01/Nazwa S01E01.mkv", "one");
+
+    const std::string from = "/Oczekujące/Nazwa.2020.S03";
+
+    desk.folder(from);
+    desk.file(from + "/Nazwa.2020.S03E01.mkv", "three one");
+    desk.file(from + "/Nazwa.2020.S03E02.mkv", "three two");
+    desk.folder("/Oczekujące/Nazwa.2024.S01");
+    desk.file("/Oczekujące/Nazwa.2024.S01/Nazwa.2024.S01E01.mkv", "remake one");
+    desk.file("/Oczekujące/Nazwa.2024.S01/Nazwa.2024.S01E02.mkv", "remake two");
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.pasted({"Nazwa.2020.S03", "Nazwa.2024.S01"}, true);
+
+    OUGHT(shown.item("Nazwa.2020.S03").known.target.starts_with("Nazwa (2016)/Season 03/"));
+    OUGHT(shown.item("Nazwa.2024.S01").known.target.starts_with("Nazwa (2024)/Season 01/"));
+
+    scene.click(*scene.where(twa::said::intake::go("2")));
+    shown.settled();
+
+    OUGHT(on_disk(desk, "/Filmy/Nazwa (2016)/Season 03/Nazwa S03E01.mkv"));
+    OUGHT(on_disk(desk, "/Filmy/Nazwa (2016)/Season 03/Nazwa S03E02.mkv"));
+    OUGHT(on_disk(desk, "/Filmy/Nazwa (2024)/Season 01/Nazwa S01E01.mkv"));
+    OUGHT(!on_disk(desk, "/Filmy/Nazwa (2020)"));
+}
+
 // A film that comes in under its Polish title while it lies in the library under its original
 // one is named by the library's rule (the original, in the Latin script) and meets the film there.
 TRIAL("Arriving: a film under its Polish title meets the one under its original title") {

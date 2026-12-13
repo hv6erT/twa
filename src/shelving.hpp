@@ -61,6 +61,7 @@ struct Recognized {
     std::string target{};
     std::string length{};
     std::size_t episodes = 0;
+    std::vector<int> seasons{};
     std::optional<std::chrono::minutes> runtime{};
     std::optional<std::chrono::seconds> duration{};
     std::optional<int> described_year{};
@@ -117,7 +118,13 @@ class Seen;
 
 [[nodiscard]] Recognized nfo_spelled(Recognized one, std::string_view text, Server server, Titling titling);
 
+[[nodiscard]] bool same_series(const Recognized& one, const Recognized& other);
+
 [[nodiscard]] std::vector<std::optional<std::size_t>> series_twins(const std::vector<Recognized>& all);
+
+[[nodiscard]] std::optional<std::size_t> series_home(const Recognized& coming, const std::vector<Recognized>& there);
+
+[[nodiscard]] tal::Task<std::vector<Recognized>> series_there(tal::Port<tal::fs::Files> files, tal::Path root, std::string title, int now);
 
 [[nodiscard]] Recognized twin_joined(Recognized one, const Recognized& joined, Server server);
 

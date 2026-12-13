@@ -424,38 +424,83 @@ Recognized nfo_spelled(Recognized one, std::string_view text, Server server, Tit
     return one;
 }
 
+namespace {
+
+// The seasons of `one`: those its episodes are of, else the one its name gives (an episode alone).
+std::vector<int> seasons_of(const Recognized& one) {
+    if (!one.seasons.empty()) return one.seasons;
+
+    return one.name.season ? std::vector<int>{*one.name.season} : std::vector<int>{};
+}
+
+// Whether the seasons of `earlier` all come before those of `later`, the year of `earlier` before
+// the year of `later`: the later seasons of one series, named by the years they came out.
+bool seasons_follow(const Recognized& earlier, const Recognized& later) {
+    const std::vector<int> before = seasons_of(earlier);
+    const std::vector<int> after = seasons_of(later);
+
+    if (before.empty() || after.empty() || !earlier.name.year || !later.name.year || *earlier.name.year >= *later.name.year) return false;
+
+    return *std::max_element(before.begin(), before.end()) < *std::min_element(after.begin(), after.end());
+}
+
+}
+
+// Whether `one` and `other` are of one series: known by the same number at a source; else, never
+// when a source knows them by different numbers, of titles that differ only in the case of their
+// letters and in their marks, and of the same year (or one of them of none), or of years that their
+// seasons follow, the earlier seasons of the earlier year (a series whose seasons are named by the
+// years they came out). A remake, which has its first season too, is another.
+bool same_series(const Recognized& one, const Recognized& other) {
+    const bool numbered = std::any_of(one.known.begin(), one.known.end(), [&other](const Identity& number) { return std::find(other.known.begin(), other.known.end(), number) != other.known.end(); });
+
+    if (numbered) return true;
+
+    const bool apart = std::any_of(one.known.begin(), one.known.end(), [&other](const Identity& number) {
+        return std::any_of(other.known.begin(), other.known.end(), [&number](const Identity& theirs) { return theirs.kind == number.kind && theirs.id != number.id; });
+    });
+
+    if (apart || tal::text::folded(tal::text::unmarked(one.name.title)) != tal::text::folded(tal::text::unmarked(other.name.title))) return false;
+
+    if (!one.name.year || !other.name.year || *one.name.year == *other.name.year) return true;
+
+    return seasons_follow(one, other) || seasons_follow(other, one);
+}
+
+namespace {
+
+// Whether, of two series of one, `one` is the one the other joins: the one known by a number, then
+// the one of the earlier year (the premiere), then the one whose folder keeps the most marks, then
+// the one of the most episodes.
+bool joined_first(const Recognized& one, const Recognized& other) {
+    const auto folder_of = [](const Recognized& series) { return series.now.substr(0, series.now.find('/')); };
+
+    if (one.known.empty() != other.known.empty()) return !one.known.empty();
+
+    if (one.name.year && other.name.year && *one.name.year != *other.name.year) return *one.name.year < *other.name.year;
+
+    if (marked_letters(folder_of(one)) != marked_letters(folder_of(other))) return marked_letters(folder_of(one)) > marked_letters(folder_of(other));
+
+    return one.episodes > other.episodes;
+}
+
+}
+
 // Of the items `all`, those that are another folder of a series one of them is (each to join that
-// one), by index: series in or out of place whose titles differ only in the case of their letters
-// and in their marks, of the same year or one of them of none, or known by the same number at a
-// source; never two a source knows by different numbers. Of such twins the one joined is the one
-// known by a number, then the one whose folder keeps the most marks, then the one of the most
-// episodes, then the first. (Films known by one number in two folders are copies, `Suggestions`.)
+// one), by index: series in or out of place of one series (`same_series`). Of such twins the one
+// joined is the first by `joined_first`, else the first of them. (Films known by one number in two
+// folders are copies, `Suggestions`.)
 std::vector<std::optional<std::size_t>> series_twins(const std::vector<Recognized>& all) {
     std::vector<std::optional<std::size_t>> made(all.size());
     std::vector<std::size_t> group(all.size());
     const auto series = [](const Recognized& one) {
         return one.episodes > 0 && (one.standing == Standing::placed || one.standing == Standing::moving) && !one.target.empty() && !one.name.title.empty();
     };
-    const auto twins = [](const Recognized& one, const Recognized& other) {
-        const bool titled = tal::text::folded(tal::text::unmarked(one.name.title)) == tal::text::folded(tal::text::unmarked(other.name.title));
-        const bool dated = !one.name.year || !other.name.year || *one.name.year == *other.name.year;
-        const bool numbered = std::any_of(one.known.begin(), one.known.end(), [&other](const Identity& number) { return std::find(other.known.begin(), other.known.end(), number) != other.known.end(); });
-        const bool apart = std::any_of(one.known.begin(), one.known.end(), [&other](const Identity& number) {
-            return std::any_of(other.known.begin(), other.known.end(), [&number](const Identity& theirs) { return theirs.kind == number.kind && theirs.id != number.id; });
-        });
-
-        return numbered || (titled && dated && !apart);
-    };
     const auto folder_of = [](const Recognized& one) { return one.now.substr(0, one.now.find('/')); };
     const auto before = [&](std::size_t one, std::size_t other) {
-        const Recognized& a = all[one];
-        const Recognized& b = all[other];
+        if (joined_first(all[one], all[other])) return true;
 
-        if (a.known.empty() != b.known.empty()) return !a.known.empty();
-
-        if (marked_letters(folder_of(a)) != marked_letters(folder_of(b))) return marked_letters(folder_of(a)) > marked_letters(folder_of(b));
-
-        if (a.episodes != b.episodes) return a.episodes > b.episodes;
+        if (joined_first(all[other], all[one])) return false;
 
         return one < other;
     };
@@ -470,7 +515,7 @@ std::vector<std::optional<std::size_t>> series_twins(const std::vector<Recognize
 
     for (std::size_t one = 0; one < all.size(); ++one)
         for (std::size_t other = one + 1; other < all.size(); ++other)
-            if (series(all[one]) && series(all[other]) && folder_of(all[one]) != folder_of(all[other]) && twins(all[one], all[other])) group[root(other)] = root(one);
+            if (series(all[one]) && series(all[other]) && folder_of(all[one]) != folder_of(all[other]) && same_series(all[one], all[other])) group[root(other)] = root(one);
 
     std::map<std::size_t, std::vector<std::size_t>> groups;
 
@@ -511,6 +556,97 @@ Recognized twin_joined(Recognized one, const Recognized& joined, Server server) 
     if (one.known.empty()) one.known = joined.known;
 
     return one;
+}
+
+// Of the series `there` in a library, the one the series `coming` belongs to (`same_series`), of
+// another folder: the earliest of them (`joined_first`); none for one of no series there.
+std::optional<std::size_t> series_home(const Recognized& coming, const std::vector<Recognized>& there) {
+    std::optional<std::size_t> made;
+
+    if (coming.form() != Form::series || coming.name.title.empty()) return made;
+
+    const std::string own = coming.target.substr(0, coming.target.find('/'));
+
+    for (std::size_t at = 0; at < there.size(); ++at) {
+        const Recognized& one = there[at];
+
+        if (one.now.substr(0, one.now.find('/')) == own || !same_series(coming, one)) continue;
+
+        if (!made || joined_first(one, there[*made])) made = at;
+    }
+
+    return made;
+}
+
+// The series in the library at `root` of `files` whose folders' names give the title `title` (case
+// and marks aside), `now` the year: each in its place, by its folder's name (its title and year),
+// with the seasons its episodes are of (lying in it or in its folders), how many they are, and the
+// numbers its tvshow.nfo gives. A folder that cannot be read is passed.
+tal::Task<std::vector<Recognized>> series_there(tal::Port<tal::fs::Files> files, tal::Path root, std::string title, int now) {
+    std::vector<Recognized> made;
+    const std::string wanted = tal::text::folded(tal::text::unmarked(title));
+    std::vector<tal::fs::Entry> all;
+
+    try {
+        all = co_await files->list(root);
+    } catch (const tal::Trouble&) {
+        co_return made;
+    }
+
+    for (const tal::fs::Entry& folder : all) {
+        if (!folder_like(folder)) continue;
+
+        Named name = named(folder.where, now);
+
+        if (name.title.empty() || tal::text::folded(tal::text::unmarked(name.title)) != wanted) continue;
+
+        std::set<int> seasons;
+        std::size_t episodes = 0;
+        std::vector<tal::fs::Entry> inside;
+
+        try {
+            inside = co_await files->list(folder.where);
+
+            for (const tal::fs::Entry& one : std::vector<tal::fs::Entry>{inside}) {
+                if (!folder_like(one)) continue;
+
+                const std::vector<tal::fs::Entry> season = co_await files->list(one.where);
+
+                inside.insert(inside.end(), season.begin(), season.end());
+            }
+        } catch (const tal::Trouble&) {
+            continue;
+        }
+
+        for (const tal::fs::Entry& one : inside)
+            if (!folder_like(one) && video(one.where.name()))
+                if (const std::optional<int> season = named(one.where, now).season) {
+                    seasons.insert(*season);
+                    ++episodes;
+                }
+
+        if (seasons.empty()) continue;
+
+        Recognized one;
+
+        one.standing = Standing::placed;
+        one.now = std::string{folder.where.name()};
+        one.target = one.now + "/";
+        name.season.reset();
+        name.episode.reset();
+        one.name = std::move(name);
+        one.episodes = episodes;
+        one.seasons.assign(seasons.begin(), seasons.end());
+
+        try {
+            if (const std::optional<tal::Bytes> shown = co_await files->read(folder.where / "tvshow.nfo")) one.known = identities_of(tal::text::of(*shown));
+        } catch (const tal::Trouble&) {
+        }
+
+        made.push_back(std::move(one));
+    }
+
+    co_return made;
 }
 
 // The file `file` as the episode `episode` of the series `series` chose (`settled`): named by the
@@ -1302,8 +1438,9 @@ tal::Task<Recognized> Recognition::examined(tal::fs::Entry one) {
 
 // What the disk says of the folder `folder`: the largest film in it, by its name and its folder's,
 // unless the films in it are two or more episodes (a season lying in it); else the episodes in it
-// and in the folders in it (its seasons), counted, the first by its name, the numbers of the
-// series those its tvshow.nfo gives (over those of the episode's description); else nothing known.
+// and in the folders in it (its seasons), counted, the seasons their names give, the first by its
+// name, the numbers of the series those its tvshow.nfo gives (over those of the episode's
+// description); else nothing known.
 tal::Task<Recognized> Recognition::foldered(tal::Path folder) {
     const std::vector<tal::fs::Entry> inside = co_await files_->list(folder);
     std::optional<tal::fs::Entry> largest;
@@ -1348,11 +1485,17 @@ tal::Task<Recognized> Recognition::foldered(tal::Path folder) {
 
     std::optional<tal::Path> first;
     std::size_t episodes = 0;
+    std::set<int> numbers;
+    const auto seasoned = [this, &numbers](const std::vector<tal::Path>& files) {
+        for (const tal::Path& one : files)
+            if (const std::optional<int> season = named(one, now_).season) numbers.insert(*season);
+    };
 
     if (episodic) {
         std::sort(loose.begin(), loose.end(), [](const tal::Path& one, const tal::Path& other) { return one.text() < other.text(); });
         first = loose.front();
         episodes = loose.size();
+        seasoned(loose);
     }
 
     for (const tal::Path& season : seasons) {
@@ -1364,6 +1507,7 @@ tal::Task<Recognized> Recognition::foldered(tal::Path folder) {
 
         std::sort(films.begin(), films.end(), [](const tal::Path& one, const tal::Path& other) { return one.text() < other.text(); });
         episodes += films.size();
+        seasoned(films);
 
         if (!first && !films.empty()) first = films.front();
     }
@@ -1377,6 +1521,7 @@ tal::Task<Recognized> Recognition::foldered(tal::Path folder) {
     Recognized made = standing_of(std::move(name), under(root_, *first), *first, library_.server);
 
     made.episodes = episodes;
+    made.seasons.assign(numbers.begin(), numbers.end());
 
     if (made.standing != Standing::unknown) {
         std::vector<tal::Path> parts{*first};
