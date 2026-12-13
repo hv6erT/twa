@@ -26,10 +26,6 @@ namespace {
 // How many candidates of the sources a decision offers, each picked by its digit.
 constexpr std::size_t most_offered = 9;
 
-// The share of the certainty from which a candidate is the sources' own choice, not one picked by
-// hand among several (the threshold of `judged`).
-constexpr double certain_share = 0.95;
-
 // The names of `relative`, a path under a root parted by "/".
 std::vector<std::string> names_of(const std::string& relative) {
     std::vector<std::string> made;

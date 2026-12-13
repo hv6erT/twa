@@ -570,7 +570,7 @@ TRIAL("Suggestions: the tracks of an album fitted to the editions of its group")
 
     std::vector<std::pair<std::string, int>> deluxe = computer;
 
-    for (const std::string& title : {"Lift", "I Promise", "Man of War", "Lull", "Pearly"}) deluxe.emplace_back(title, 200);
+    for (const char* title : {"Lift", "I Promise", "Man of War", "Lull", "Pearly"}) deluxe.emplace_back(title, 200);
 
     std::vector<std::pair<std::string, int>> japanese = computer;
 

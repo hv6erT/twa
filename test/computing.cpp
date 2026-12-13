@@ -107,7 +107,8 @@ std::vector<std::string> then_drives(std::vector<std::string> first) {
 // week ago stands below one visited twice now, and above one visited once. The most visited come
 // first, as many as asked, but those set apart. Two hundred at most are kept, the one with the
 // lowest score now going; one forgotten scores nothing. The visits are written and read back the
-// same, those that cannot be read left out.
+// same (to the millisecond, so two in one second keep their order; older settings by the second),
+// those that cannot be read left out.
 TRIAL("Visits: a score halved each week, the most visited first, two hundred at most, kept") {
     const Visits::Time now{std::chrono::seconds{1'800'000'000}};
     Visits visits;
@@ -146,6 +147,14 @@ TRIAL("Visits: a score halved each week, the most visited first, two hundred at 
 
     SAME(again.top(6, now, {}), (std::vector<Path>{Path{"/d"}}));
 
+    Visits quick;
+
+    quick.visited(Path{"/p"}, now + std::chrono::milliseconds{100});
+    quick.visited(Path{"/q"}, now + std::chrono::milliseconds{700});
+    again.read(quick.saved());
+
+    SAME(again.top(6, now + std::chrono::seconds{1}, {}), (std::vector<Path>{Path{"/q"}, Path{"/p"}}));
+
     visits.forget(Path{"/a"});
 
     SAME(visits.score(Path{"/a"}, now), 0.0);
@@ -174,7 +183,8 @@ TRIAL("Visits: a score halved each week, the most visited first, two hundred at 
 // carry their signs; the foot counts the favourites, the frequent folders and the drives. Enter
 // goes into a folder, counting a visit; the folder read again does not count, nor does this
 // computer or the root of a drive, but a folder gone up into does. The visits are kept with the
-// layout to the second, and a screen begun on it shows them.
+// layout to the millisecond, and a screen begun on it shows them: of two visited once, the one
+// visited last first.
 TRIAL("This computer: the system's folders, the favourites and the frequent ones, visits counted") {
     std::optional<std::string> layout;
 
@@ -262,7 +272,7 @@ TRIAL("This computer: the system's folders, the favourites and the frequent ones
 
     SAME(later.visits().count(), std::size_t{6});
     SAME(later.card().names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::said::computer::frequent(), "/home/Projekty",
-                                            "/home/Filmy", "/home/Stare", "/home"}));
+                                            "/home/Filmy", "/home", "/home/Stare"}));
 }
 
 // W8q. The options leave the system's folders out, give fewer frequent folders, and none: a group

@@ -646,8 +646,8 @@ TRIAL("Pane: the bar on its edge") {
     tal::List& list = *view.scroller();
     const tal::Area rows = *view.scrolled_rows();
     const int high = rows.size.high;
-    const int x = 39;
-    const auto track = [&scene, &rows, x] {
+    constexpr int x = 39;
+    const auto track = [&scene, &rows] {
         std::string made;
 
         for (int y = rows.at.y; y < rows.at.y + rows.size.high; ++y) made += scene.at({x, y}).cluster == "#" ? "#" : "|";

@@ -68,8 +68,8 @@ std::vector<tal::Path> Visits::top(std::size_t many, Time now, const std::vector
     return made;
 }
 
-// The visits as the settings keep them: for each folder its path, its score and the second of its
-// last visit.
+// The visits as the settings keep them: for each folder its path, its score and the millisecond of
+// its last visit, so that visits in one second keep their order.
 tal::json::Value Visits::saved() const {
     tal::json::Value made = tal::json::Value::array();
 
@@ -78,15 +78,15 @@ tal::json::Value Visits::saved() const {
 
         kept.put("path", std::string{one.folder.stored()});
         kept.put("score", one.score);
-        kept.put("at", static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::seconds>(one.at.time_since_epoch()).count()));
+        kept.put("at_ms", static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(one.at.time_since_epoch()).count()));
         made.push(std::move(kept));
     }
 
     return made;
 }
 
-// Takes the visits of `record` as `saved` writes them, those it cannot read left out, `most` at
-// most.
+// Takes the visits of `record` as `saved` writes them (the millisecond of the last visit; the second
+// of it, as older settings have it), those it cannot read left out, `most` at most.
 void Visits::read(const tal::json::Value& record) {
     kept_.clear();
 
@@ -99,15 +99,19 @@ void Visits::read(const tal::json::Value& record) {
 
         const tal::json::Value* path = one.find("path");
         const tal::json::Value* score = one.find("score");
-        const tal::json::Value* when = one.find("at");
+        const tal::json::Value* millisecond = one.find("at_ms");
+        const tal::json::Value* second = one.find("at");
+        const bool exact = millisecond != nullptr && millisecond->kind() == tal::json::Kind::integer;
 
-        if (path == nullptr || path->kind() != tal::json::Kind::string || score == nullptr || when == nullptr || when->kind() != tal::json::Kind::integer) continue;
+        if (path == nullptr || path->kind() != tal::json::Kind::string || score == nullptr || (!exact && (second == nullptr || second->kind() != tal::json::Kind::integer))) continue;
 
         const double kept = score->kind() == tal::json::Kind::number ? score->number() : score->kind() == tal::json::Kind::integer ? static_cast<double>(score->integer()) : -1;
 
         if (!(kept > 0) || !std::isfinite(kept)) continue;
 
-        kept_.push_back(Visit{tal::Path::restored(path->string()), kept, Time{std::chrono::seconds{when->integer()}}});
+        const Time last = exact ? Time{std::chrono::milliseconds{millisecond->integer()}} : Time{std::chrono::seconds{second->integer()}};
+
+        kept_.push_back(Visit{tal::Path::restored(path->string()), kept, last});
     }
 }
 
