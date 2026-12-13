@@ -15,7 +15,7 @@
 
 namespace twa {
 
-enum class ReviewPhase { recognizing, suggesting, listening, collecting, crediting, discographing, gathering };
+enum class ReviewPhase { recognizing, weighing, surveying, suggesting, listening, collecting, crediting, discographing, gathering };
 
 struct ReviewStep {
     ReviewPhase phase = ReviewPhase::recognizing;

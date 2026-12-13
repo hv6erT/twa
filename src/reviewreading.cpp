@@ -15,9 +15,11 @@ std::string named(const tal::Path& root) { return root.name().empty() ? root.tex
 }
 
 // What the review `intake` with its `suggestions` does now, as its window says it, or nothing once
-// all is read: the recognition, with the item weighed now of how many once they are known; then,
-// the recognition over, the sources asked of collections, creators or discographies, the counting
-// of the suggestions or the listening to the albums, each with the one under way of how many.
+// all is read: the recognition, with the item weighed now of how many once they are known, or,
+// with none waiting, the comparing with what is there or the folders gone through, each of how
+// many; then, the recognition over, the sources asked of collections, creators or discographies,
+// the counting of the suggestions or the listening to the albums, each with the one under way of
+// how many.
 std::optional<ReviewStep> review_step(const Intake& intake, const Suggestions* suggestions) {
     if (intake.recognizing()) {
         std::size_t waiting = 0;
@@ -25,9 +27,13 @@ std::optional<ReviewStep> review_step(const Intake& intake, const Suggestions* s
 
         for (std::size_t at = 0; at < all; ++at) waiting += intake.waiting(at) ? 1U : 0U;
 
-        if (waiting == 0 || all == 0) return ReviewStep{ReviewPhase::recognizing, 0, 0};
+        if (waiting > 0 && all > 0) return ReviewStep{ReviewPhase::recognizing, all - waiting + 1, all};
 
-        return ReviewStep{ReviewPhase::recognizing, all - waiting + 1, all};
+        if (intake.weighing()) return ReviewStep{ReviewPhase::weighing, std::min(intake.weighed() + 1, intake.to_weigh()), intake.to_weigh()};
+
+        if (intake.surveying() && intake.folders_known() > 0) return ReviewStep{ReviewPhase::surveying, intake.folders_seen(), intake.folders_known()};
+
+        return ReviewStep{ReviewPhase::recognizing, 0, 0};
     }
 
     if (suggestions == nullptr) return std::nullopt;
@@ -59,6 +65,8 @@ std::optional<ReviewStep> review_step(const MemoryIntake& intake) {
 std::string phase_said(ReviewPhase one) {
     switch (one) {
         case ReviewPhase::recognizing: return said::review::phases::recognizing();
+        case ReviewPhase::weighing: return said::review::phases::weighing();
+        case ReviewPhase::surveying: return said::review::phases::surveying();
         case ReviewPhase::suggesting: return said::review::phases::suggesting();
         case ReviewPhase::listening: return said::review::phases::listening();
         case ReviewPhase::collecting: return said::review::phases::collecting();

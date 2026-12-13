@@ -7,12 +7,14 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "tal/action.hpp"
 #include "tal/bytes.hpp"
 #include "tal/controls.hpp"
+#include "tal/document.hpp"
 #include "tal/event.hpp"
 #include "tal/key.hpp"
 #include "tal/path.hpp"
@@ -56,7 +58,7 @@ protected:
     void clicked(std::size_t row, int x) override;
 };
 
-[[nodiscard]] std::string bound_sign(const Intake& intake, std::size_t item);
+[[nodiscard]] std::string bound_sign(const Intake& intake, std::size_t item, std::string_view frame);
 
 [[nodiscard]] std::string missing_listed(const std::vector<Suggestion>& suggestions);
 
@@ -138,6 +140,10 @@ private:
 
     void detailed();
 
+    void spinning();
+
+    bool spun();
+
     void stepped(std::size_t row);
 
     void keyed();
@@ -189,6 +195,7 @@ private:
     bool due_ = false;
     std::size_t showings_ = 0;
     tal::Scope works_;
+    tal::Timer spinner_;
 };
 
 }

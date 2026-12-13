@@ -191,6 +191,7 @@ add_library(twa-core STATIC
   src/sharelogins.cpp
   src/shortcut.cpp
   src/speaking.cpp
+  src/spinner.cpp
   src/translations.cpp
   src/tree.cpp
   src/topbar.cpp

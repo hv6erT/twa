@@ -25,6 +25,7 @@
 #include "seeking.hpp"
 #include "seeksections.hpp"
 #include "shelving.hpp"
+#include "spinner.hpp"
 #include "suggestions.hpp"
 #include "tidying.hpp"
 #include "web.hpp"
@@ -201,14 +202,14 @@ std::vector<std::string> twins_said(const AlbumOrder& order) {
 // The chips of the item `one` (at `item` of `intake`, where it stands `bound`), in place of a
 // sentence of where it stands: first what it is out of the rules by under review (`Flaw`, each
 // saying what is wrong); then what it is (a film, a series with how many episodes, an album); then
-// what it waits for, standing out: that it is being recognized (busy), why it stays out (and no
-// more chips then), that it meets what is there, that it is unknown or the sources are unsure, how
-// many files of its series have no number, that it goes where another goes, that it is named by
-// hand; then of a film its picture (the tier and the codec), HDR (lit), its sound and subtitles by
-// language and its length (not of a whole series); of an album its format, its tracks, their
-// length and the source of the edition chosen with its share; last the source that named it with
-// its share.
-std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bound) {
+// what it waits for, standing out: that it is being recognized (busy, after the spinner's `frame`),
+// why it stays out (and no more chips then), that it meets what is there, that it is unknown or the
+// sources are unsure, how many files of its series have no number, that it goes where another
+// goes, that it is named by hand; then of a film its picture (the tier and the codec), HDR (lit),
+// its sound and subtitles by language and its length (not of a whole series); of an album its
+// format, its tracks, their length and the source of the edition chosen with its share; last the
+// source that named it with its share.
+std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bound, std::string_view frame) {
     const Intake::Item& one = intake.items()[item];
     const Holding holding = intake.library().holding;
     std::vector<SheetChip> made;
@@ -255,7 +256,7 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
 
     const std::size_t unnumbered = intake.unnumbered(item).size();
 
-    if (intake.waiting(item)) made.push_back({said::intake::waiting_chip(), false, false, {}, true});
+    if (intake.waiting(item)) made.push_back({std::string{frame} + " " + said::intake::waiting_chip(), false, false, {}, true});
     else if (bound == Bound::clash) made.push_back({said::intake::clash_chip(), false, true});
     else if (bound == Bound::deciding && !one.picked && !one.manual && one.known.target.empty()) made.push_back({said::intake::unknown_chip(), false, true});
     else if (bound == Bound::deciding) made.push_back({said::intake::uncertain_chip(), false, true});
@@ -951,6 +952,14 @@ void ItemPane::moved() {
     notified(told);
 }
 
+// What the pane shows changed by itself (a search, an album or episodes answered): `PaneRestated`
+// told, so that its spinners turn.
+void ItemPane::restated() {
+    PaneRestated told;
+
+    notified(told);
+}
+
 // Moves the view by `pages` of its rows (up when negative), a row of each kept for context; a page
 // counts the rows of the bar over it too, so that PgUp goes back where PgDn came from.
 void ItemPane::paged(int pages) {
@@ -1009,6 +1018,7 @@ void ItemPane::seekings(const Intake::Item* one) {
                 if (what.part == SeekingChanged::Part::results) linked_ = false;
 
                 detailed();
+                restated();
             });
     }
 
@@ -1101,6 +1111,7 @@ void ItemPane::albums(const Intake::Item* one) {
                 if (what.part == SeekingChanged::Part::results) linked_ = false;
 
                 released();
+                restated();
             });
     }
 
@@ -1228,6 +1239,7 @@ void ItemPane::pairings() {
             pairing_heard_ = pairing_->on<PairingChanged>([this](PairingChanged&) {
                 episodes_->shown();
                 filed();
+                restated();
             });
     }
 
@@ -1509,7 +1521,7 @@ void ItemPane::shown(std::optional<std::size_t> item) {
     if (one->kept == Kept::none && intake.library().holding == Holding::music && one->known.albums == 0 && !one->known.name.title.empty() && !one->known.artist.empty() && one->known.artist != various_artists)
         heading_ = one->known.artist + " – " + heading_;
 
-    const std::vector<SheetChip> chips = chips_of(intake, *item, bound);
+    const std::vector<SheetChip> chips = chips_of(intake, *item, bound, spinner_now(*this));
 
     head_->shown(heading_, chips, whence_of(intake, *one), whither_of(intake, *one, bound));
     bar_->shown(heading_, chips);

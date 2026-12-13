@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <map>
+#include <string_view>
 #include <utility>
 
 #include "tal/key.hpp"
@@ -17,6 +19,7 @@
 #include "reviewreading.hpp"
 #include "said.hpp"
 #include "seeking.hpp"
+#include "spinner.hpp"
 
 // The window of what comes into a library (`Intake`): the items in groups at the left, the one
 // under the cursor in detail at the right (`ItemPane`), how many go in and what stays behind at the
@@ -28,19 +31,23 @@ namespace {
 // The library at `root` by its name, or its path when it has none.
 std::string library_name(const tal::Path& root) { return root.name().empty() ? root.text() : std::string{root.name()}; }
 
-// What the top of the window says the intake is busy with (`review_step`), after the spinner.
-std::string busy_said(const ReviewStep& one) {
+// What the top of the window says the intake is busy with (`review_step`), after the spinner's
+// `frame`.
+std::string busy_said(const ReviewStep& one, std::string_view frame) {
     const std::string done = std::to_string(one.done);
     const std::string total = std::to_string(one.total);
+    const std::string spinner = std::string{frame} + " ";
 
     switch (one.phase) {
-        case ReviewPhase::recognizing: return one.total == 0 ? "⠸ " + said::incoming::recognizing() : said::intake::recognizing_of(done, total);
-        case ReviewPhase::suggesting: return "⠸ " + said::review::suggesting(done, total);
-        case ReviewPhase::listening: return "⠸ " + said::review::listening(done, total);
-        case ReviewPhase::collecting: return "⠸ " + said::review::collecting(done, total);
-        case ReviewPhase::crediting: return "⠸ " + said::review::crediting(done, total);
-        case ReviewPhase::discographing: return "⠸ " + said::review::discographing(done, total);
-        case ReviewPhase::gathering: return said::memories::reading(done, total);
+        case ReviewPhase::recognizing: return spinner + (one.total == 0 ? said::incoming::recognizing() : said::intake::recognizing_of(done, total));
+        case ReviewPhase::weighing: return spinner + said::intake::weighing_of(done, total);
+        case ReviewPhase::surveying: return spinner + said::intake::surveying_of(done, total);
+        case ReviewPhase::suggesting: return spinner + said::review::suggesting(done, total);
+        case ReviewPhase::listening: return spinner + said::review::listening(done, total);
+        case ReviewPhase::collecting: return spinner + said::review::collecting(done, total);
+        case ReviewPhase::crediting: return spinner + said::review::crediting(done, total);
+        case ReviewPhase::discographing: return spinner + said::review::discographing(done, total);
+        case ReviewPhase::gathering: return spinner + said::memories::reading(done, total);
     }
 
     return {};
@@ -363,14 +370,14 @@ std::string missing_listed(const std::vector<Suggestion>& suggestions) {
     return made;
 }
 
-// The sign of the item `item` of `intake` where it stands (`Intake::bound`): ⠸ while it waits to be
-// known (`Intake::waiting`), ✔ coming in, or in its place under review, ⇄ meeting what is there, ?
+// The sign of the item `item` of `intake` where it stands (`Intake::bound`): the spinner's `frame`
+// while it waits to be known (`Intake::waiting`), ✔ coming in, or in its place under review, ⇄ meeting what is there, ?
 // to be decided, ✗ blocked, ↷ of the other library, – junk or a file on its own; under review, to be
 // put right: → out of its place, ! for anything else.
-std::string bound_sign(const Intake& intake, std::size_t item) {
+std::string bound_sign(const Intake& intake, std::size_t item, std::string_view frame) {
     const Intake::Item& one = intake.items()[item];
 
-    if (intake.waiting(item)) return "⠸";
+    if (intake.waiting(item)) return std::string{frame};
 
     switch (intake.bound(item)) {
         case Bound::coming:
@@ -408,13 +415,23 @@ public:
         told(tal::Changes{tal::Changes::Kind::reset});
     }
 
+    // The spinners among the signs turned to `frame` (`rows_turned`), the lines they stand on told
+    // changed; whether there was any.
+    bool spun(std::string_view frame) {
+        const std::optional<std::pair<std::size_t, std::size_t>> turned = rows_turned(rows_, frame);
+
+        if (turned) told(tal::Changes{tal::Changes::Kind::changed, turned->first, turned->second});
+
+        return turned.has_value();
+    }
+
 private:
     std::vector<std::vector<tal::Entry>> rows_;
 };
 
 // The window of the entries `intake` weighs, in the class "intake", titled with the library they go
 // into. Under the title where they come from and whether they are copied or moved, and while they
-// are weighed, "⠸" and how far it got. At the left the items in groups (coming in, there already,
+// are weighed, a spinner and how far it got. At the left the items in groups (coming in, there already,
 // to be decided, not going in; under review last those in their place, faint), each with its box
 // (■ in, □ not, none for one that cannot go in or is in its place), its sign (`bound_sign`) and its
 // name (crossed when it does not go in). At the right the item under
@@ -492,6 +509,8 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
     heard_.add(pane_->on<PaneScrolled>([this](PaneScrolled&) { keyed(); }));
+    heard_.add(pane_->on<PaneRestated>([this](PaneRestated&) { spinning(); }));
+    heard_.add(on<tal::Arranged>([this](tal::Arranged&) { spinning(); }));
     heard_.add(list_->on<tal::Changed>([this](tal::Changed& what) {
         if (what.of(list_->current)) stepped(*list_->current);
     }));
@@ -1053,8 +1072,8 @@ void IntakeForm::shown() {
 
         for (const std::size_t at : of) {
             const Intake::Item& one = intake.items()[at];
-            const std::string sign = bound_sign(intake, at);
-            const std::string sign_part = sign == "⠸" ? "busy" : sign == "!" ? "clash" : sign == "→" ? "decide" : group == Bound::coming || group == Bound::fine ? "ok" : group == Bound::clash ? "clash" : group == Bound::deciding ? "decide" : one.kept == Kept::blocked ? "bad" : "out";
+            const std::string sign = bound_sign(intake, at, spinner_now(*this));
+            const std::string sign_part = intake.waiting(at) ? "busy" : sign == "!" ? "clash" : sign == "→" ? "decide" : group == Bound::coming || group == Bound::fine ? "ok" : group == Bound::clash ? "clash" : group == Bound::deciding ? "decide" : one.kept == Kept::blocked ? "bad" : "out";
             const std::string named_as = named_of(one, false);
             const bool placed = group == Bound::fine;
             const bool boxed = !placed && (one.kept == Kept::none || (review && !one.flaws.empty()));
@@ -1162,7 +1181,7 @@ void IntakeForm::shown() {
     if (!step && suggestions_ != nullptr && suggestions_->unasked() == Unasked::keyless) busy_->text = said::review::unasked_keyless();
     else if (!step && suggestions_ != nullptr && suggestions_->unasked() == Unasked::unanswered) busy_->text = said::review::unasked_unanswered();
     else if (!step) busy_->text = std::string{};
-    else busy_->text = busy_said(*step);
+    else busy_->text = busy_said(*step, spinner_now(*this));
 
     go_->enable(!intake.recognizing() && intake.chosen() + intake.removed() > 0);
     detailed();
@@ -1200,6 +1219,28 @@ void IntakeForm::detailed() {
     else pane_->shown(item());
 
     keyed();
+    spinning();
+}
+
+// The spinners of the window turning while anything in it is under way: the next frame every tenth
+// of a second (`spun`), the clock standing once none is left, till the window shows anew.
+void IntakeForm::spinning() {
+    tal::Document* in = document();
+
+    if (spinner_.waiting() || in == nullptr) return;
+
+    spinner_ = in->after(std::chrono::milliseconds{100}, [this](tal::Timer& again) {
+        if (spun()) again.again(std::chrono::milliseconds{100});
+    });
+}
+
+// The spinners of the window turned to the frame of now: the signs of the list, the line at the
+// top, the chips and the lines of the pane; whether any is left.
+bool IntakeForm::spun() {
+    const std::string_view frame = spinner_now(*this);
+    const bool listed = rows_->spun(frame);
+
+    return spinners_turned(*this, frame) || listed;
 }
 
 // The line of the keys where the focus is. In the name by hand: Enter that sets it, Esc back to the

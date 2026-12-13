@@ -35,6 +35,7 @@
 #include "sources.hpp"
 #include "intake.hpp"
 #include "intakeform.hpp"
+#include "spinner.hpp"
 #include "tidying.hpp"
 
 // The search for an item of a library in its pane (W9b): what the sources said already shown at
@@ -51,6 +52,7 @@ using tal::testing::Scene;
 using twa::Standing;
 using twa::trial::Desk;
 using twa::trial::button_said;
+using twa::trial::spinner_first;
 
 // The library of films /Filmy of the disk of `desk`, for Jellyfin, TMDB on with a key: "Heat"
 // without a year (two films of the name at the source), "Obsesja" the source knows nothing of, a
@@ -787,9 +789,9 @@ TRIAL("Searching: the line of the sources as they answer") {
 
     SAME(seen.seeking.heard().front(), twa::WorkSeeking::Heard::asking);
     SAME(seen.seeking.heard().back(), twa::WorkSeeking::Heard::waiting);
-    OUGHT(seen.seek->sources().text->starts_with(twa::said::search::asking(twa::said::sources::tmdb()) + "   "));
+    OUGHT(spinner_first(*seen.seek->sources().text) && seen.seek->sources().text->substr(twa::spinner_frame(0).size() + 1).starts_with(twa::said::search::asking(twa::said::sources::tmdb()) + "   "));
     SAME(seen.seek->sources().marks->front().part, std::string{"busy"});
-    SAME(*seen.results->note().text, "⠸ " + twa::said::search::asking_all());
+    OUGHT(spinner_first(*seen.results->note().text) && seen.results->note().text->ends_with(" " + twa::said::search::asking_all()));
 
     desk.web->release();
     UNTIL(desk.loop, !seen.seeking.searching());
@@ -1093,7 +1095,9 @@ TRIAL("Searching: episodes the source does not give, numbered by hand") {
     twa::EpisodesPairing* pairing = pane->pairing();
 
     OUGHT(pairing != nullptr && pairing->asking());
-    OUGHT(scene.where("⠸ " + twa::said::episodes::asking()).has_value());
+    const std::optional<tal::Spot> asking = scene.where(twa::said::episodes::asking());
+
+    OUGHT(asking.has_value() && spinner_first(scene.at(tal::Spot{asking->x - 2, asking->y}).cluster));
 
     desk.web->release();
 

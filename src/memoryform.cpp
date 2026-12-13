@@ -1,9 +1,11 @@
 #include "memoryform.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <map>
 #include <set>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -16,6 +18,7 @@
 #include "chips.hpp"
 #include "forms.hpp"
 #include "said.hpp"
+#include "spinner.hpp"
 
 namespace twa {
 
@@ -163,6 +166,16 @@ public:
 
         rows_ = std::move(made);
         told(tal::Changes{tal::Changes::Kind::reset});
+    }
+
+    // The spinners among the signs turned to `frame` (`rows_turned`), the lines they stand on told
+    // changed; whether there was any.
+    bool spun(std::string_view frame) {
+        const std::optional<std::pair<std::size_t, std::size_t>> turned = rows_turned(rows_, frame);
+
+        if (turned) told(tal::Changes{tal::Changes::Kind::changed, turned->first, turned->second});
+
+        return turned.has_value();
     }
 
 private:
@@ -530,7 +543,7 @@ tal::Task<void> DayPane::picture_read(tal::Path where) {
 
 // The window of the memories `intake` gathers, in the class "intake", titled with the library they
 // go into (or its review). Under the title where they come from and whether they are copied or
-// moved, and while they are read, "⠸" and how far it got. At the left the days in groups (coming
+// moved, and while they are read, a spinner and how far it got. At the left the days in groups (coming
 // in, or to be put right and in their place under review; to be decided: those without a date;
 // staying: the other files), each with its box, its sign and how many memories it holds; at the
 // right what is under the cursor (`DayPane`). At the foot how many go in and how many stay, "Cancel"
@@ -577,6 +590,7 @@ MemoryForm::MemoryForm(std::shared_ptr<MemoryIntake> intake)
 
     bind(go_);
     bind(cancel_);
+    heard_.add(on<tal::Arranged>([this](tal::Arranged&) { spinning(); }));
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {
         if (intake_->running() || intake_->gathering() || intake_->chosen() == 0) return;
 
@@ -684,7 +698,7 @@ void MemoryForm::shown() {
             }
 
             const MemoryIntake::Day& one = intake.days()[at];
-            const std::string sign = one.placing ? "⠸" : intake.reviewing() && !fine ? "→" : "✔";
+            const std::string sign = one.placing ? std::string{spinner_now(*this)} : intake.reviewing() && !fine ? "→" : "✔";
 
             row(fine ? " " : one.chosen ? "■" : "□", sign, one.placing ? "busy" : "ok", day_named(intake, at), fine ? "out" : one.chosen ? std::string{} : "off", one.memories.size(), Gathered{Gathered::Lot::day, at});
             placed += fine ? one.memories.size() : 0;
@@ -736,7 +750,7 @@ void MemoryForm::shown() {
         go_->text(said::intake::go(chosen));
     }
 
-    busy_->text = intake.gathering() ? said::memories::reading(std::to_string(intake.read()), std::to_string(intake.found())) : std::string{};
+    busy_->text = intake.gathering() ? std::string{spinner_now(*this)} + " " + said::memories::reading(std::to_string(intake.read()), std::to_string(intake.found())) : std::string{};
     go_->enable(!intake.gathering() && intake.chosen() > 0);
     detailed();
 }
@@ -758,10 +772,32 @@ void MemoryForm::stepped(std::size_t row) {
     detailed();
 }
 
-// The pick under the cursor in the pane, and the keys it takes.
+// The pick under the cursor in the pane, and the keys it takes; the spinners turning.
 void MemoryForm::detailed() {
     pane_->shown(picked());
     keyed();
+    spinning();
+}
+
+// The spinners of the window turning while anything in it is under way: the next frame every tenth
+// of a second (`spun`), the clock standing once none is left, till the window shows anew.
+void MemoryForm::spinning() {
+    tal::Document* in = document();
+
+    if (spinner_.waiting() || in == nullptr) return;
+
+    spinner_ = in->after(std::chrono::milliseconds{100}, [this](tal::Timer& again) {
+        if (spun()) again.again(std::chrono::milliseconds{100});
+    });
+}
+
+// The spinners of the window turned to the frame of now: the signs of the list and the line at the
+// top; whether any is left.
+bool MemoryForm::spun() {
+    const std::string_view frame = spinner_now(*this);
+    const bool listed = rows_->spun(frame);
+
+    return spinners_turned(*this, frame) || listed;
 }
 
 // The line of the keys where the focus is: in the name of the event, Enter that sets it and Esc

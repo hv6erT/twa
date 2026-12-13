@@ -12,6 +12,7 @@
 #include "mainmenu.hpp"
 #include "preset.hpp"
 #include "said.hpp"
+#include "spinner.hpp"
 
 namespace twa::trial {
 
@@ -694,6 +695,14 @@ tal::Spot spot_of(const tal::Node& one) {
     for (const tal::Node* above = one.parent(); above != nullptr; above = above->parent()) at = tal::Spot{at.x + above->area().at.x, at.y + above->area().at.y};
 
     return at;
+}
+
+// Whether `text` starts with a frame of the spinner.
+bool spinner_first(std::string_view text) {
+    for (std::size_t tick = 0; tick < 10; ++tick)
+        if (text.starts_with(twa::spinner_frame(tick))) return true;
+
+    return false;
 }
 
 // The button inside `within` whose action says `said`, or none.

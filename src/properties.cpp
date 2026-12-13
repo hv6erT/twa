@@ -30,6 +30,7 @@
 #include "said.hpp"
 #include "shelving.hpp"
 #include "soundtags.hpp"
+#include "spinner.hpp"
 #include "suggestions.hpp"
 
 // The card of properties: what any entry is, alone or with others marked beside it, and what its

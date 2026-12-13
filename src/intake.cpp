@@ -154,12 +154,17 @@ void Intake::add_items(const std::vector<tal::fs::Entry>& entries) {
 
 // The review going down the library folder by folder from its root, each folder waiting at the
 // gate first (`gate`): the items of each recognized (`idle`), each folder that only holds others
-// (`container_of`) gone into in turn, the rest weighed (`arrived`).
+// (`container_of`) gone into in turn, the rest weighed (`arrived`); the folder looked at and the
+// folders known so far are counted.
 tal::Task<void> Intake::surveyed() {
     std::vector<tal::Path> folders{root_};
 
     for (std::size_t at = 0; at < folders.size(); ++at) {
         co_await gate_->passed();
+
+        folders_seen_ = at + 1;
+        folders_known_ = folders.size();
+        changed();
 
         const tal::Path folder = folders[at];
         std::vector<tal::fs::Entry> entries;
@@ -184,6 +189,7 @@ tal::Task<void> Intake::surveyed() {
 
             items_[item].container = true;
             folders.push_back(*inside);
+            folders_known_ = folders.size();
         }
 
         arrived();
@@ -1126,12 +1132,20 @@ tal::Task<std::string> Intake::disc_read(std::vector<tal::fs::Entry> rest, std::
 // Weighs the item `item` anew in the background: an entry the library does not recognize by the
 // sieve alone (`looked_over`), any other by what it holds, what is there and its files
 // (`examined`), compared again with what is there when `clashing`, waiting at the gate first
-// (`gate`). What was being weighed of it before counts no more.
+// (`gate`). What was being weighed of it before counts no more. A wave of weighing, from the
+// first started while none was under way, is counted: those weighed of those to weigh.
 void Intake::examine(std::size_t item, bool clashing) {
     Item& one = items_[item];
 
     one.turn = ++turns_;
+
+    if (examining_ == 0) {
+        weighed_ = 0;
+        to_weigh_ = 0;
+    }
+
     ++examining_;
+    ++to_weigh_;
 
     if (!recognizable_in(one.entry, library_.holding)) works_.run(looked_over(item, one.turn));
     else works_.run(examined(item, one.turn, clashing));
@@ -1151,6 +1165,8 @@ tal::Task<void> Intake::looked_over(std::size_t item, std::uint64_t turn) {
     const Vetted said = co_await vetted(files_, entry, place, rules_, sieve_);
 
     --examining_;
+
+    ++weighed_;
 
     if (!current(item, turn)) {
         changed();
@@ -1194,6 +1210,7 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
 
         if (!current(item, turn)) {
             --examining_;
+            ++weighed_;
             changed();
 
             co_return;
@@ -1215,6 +1232,7 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
 
         if (!current(item, turn)) {
             --examining_;
+            ++weighed_;
             changed();
 
             co_return;
@@ -1227,6 +1245,7 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
             one.chosen = false;
             one.files.clear();
             --examining_;
+            ++weighed_;
             changed();
 
             co_return;
@@ -1247,6 +1266,7 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
 
         if (!current(item, turn)) {
             --examining_;
+            ++weighed_;
             changed();
 
             co_return;
@@ -1312,6 +1332,8 @@ tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clas
     const bool weighed = current(item, turn);
 
     --examining_;
+
+    ++weighed_;
 
     if (weighed) recalled(item);
 

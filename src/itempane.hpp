@@ -140,6 +140,8 @@ struct PaneScrolled : tal::Event {};
 
 struct PaneFocused : tal::Event {};
 
+struct PaneRestated : tal::Event {};
+
 struct PaneLeft : tal::Event {};
 
 struct WorkChosen : tal::Event {
@@ -284,6 +286,8 @@ private:
     [[nodiscard]] tal::Task<void> album_tracked(tal::Path folder);
 
     void moved();
+
+    void restated();
 
     void focused_soon(tal::Node& one);
 

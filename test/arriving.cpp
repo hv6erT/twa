@@ -40,6 +40,7 @@
 #include "screen.hpp"
 #include "seeking.hpp"
 #include "seeksections.hpp"
+#include "spinner.hpp"
 #include "tidying.hpp"
 
 // Films coming into a library: the releases of a film compared from many factors, the same bytes
@@ -64,6 +65,7 @@ using twa::Standing;
 using twa::Bound;
 using twa::Kept;
 using twa::trial::Desk;
+using twa::trial::spinner_first;
 
 // The text of the file `where` on the disk of `desk`.
 std::string text_at(Desk& desk, const std::string& where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where})).value()); }
@@ -1323,9 +1325,9 @@ TRIAL("Arriving: what does not go in stays where it was, with the reason") {
     SAME(shown.item("RARBG.txt").kept, Kept::junk);
     SAME(shown.item("Dune.2024").kept, Kept::none);
     SAME(intake.bound(shown.index("Avatar.2.FULL.HD.exe")), Bound::out);
-    SAME(twa::bound_sign(*window->intake(), shown.index("Avatar.2.FULL.HD.exe")), std::string{"✗"});
-    SAME(twa::bound_sign(*window->intake(), shown.index("Chopin - Nocturnes")), std::string{"↷"});
-    SAME(twa::bound_sign(*window->intake(), shown.index("RARBG.txt")), std::string{"–"});
+    SAME(twa::bound_sign(*window->intake(), shown.index("Avatar.2.FULL.HD.exe"), twa::spinner_frame(0)), std::string{"✗"});
+    SAME(twa::bound_sign(*window->intake(), shown.index("Chopin - Nocturnes"), twa::spinner_frame(0)), std::string{"↷"});
+    SAME(twa::bound_sign(*window->intake(), shown.index("RARBG.txt"), twa::spinner_frame(0)), std::string{"–"});
     OUGHT(scene.where("── " + twa::said::intake::out() + " ──").has_value());
 
     window->point(shown.index("Chopin - Nocturnes"));
@@ -2386,9 +2388,10 @@ TRIAL("Arriving: the pane of an item scrolls, its head staying over it in one li
     OUGHT(!pane.bar().raised());
 }
 
-// W9a: while the sources are asked, an item not yet recognized says "⠸" in the list and in its
-// chips, and the top of the window how far the recognizing got; once they answer, none of it.
-TRIAL("Arriving: an item being recognized says so with ⠸") {
+// W9a, R: while the sources are asked, an item not yet recognized says so with the spinner in the
+// list and in its chips, and the top of the window how far the recognizing got; the spinner turns
+// a frame every tenth of a second, all in step; once the sources answer, none of it.
+TRIAL("Arriving: an item being recognized says so with a turning spinner") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
@@ -2409,22 +2412,35 @@ TRIAL("Arriving: an item being recognized says so with ⠸") {
     const std::size_t heat = shown.index("Heat [1080p].mkv");
 
     OUGHT(intake.recognizing());
-    OUGHT(window->busy().starts_with("⠸ "));
-    SAME(twa::bound_sign(intake, heat), std::string{"⠸"});
+    OUGHT(spinner_first(window->busy()));
+    SAME(twa::bound_sign(intake, heat, twa::spinner_frame(3)), std::string{twa::spinner_frame(3)});
 
     window->point(heat);
     shown.settled();
 
     const std::vector<std::string> chips = window->pane().head().chips();
+    const auto waiting = std::find_if(chips.begin(), chips.end(), [](const std::string& one) { return one.ends_with(" " + twa::said::intake::waiting_chip()); });
 
-    OUGHT(std::find(chips.begin(), chips.end(), twa::said::intake::waiting_chip()) != chips.end());
+    OUGHT(waiting != chips.end() && spinner_first(*waiting));
+
+    const std::string before = window->busy().substr(0, twa::spinner_frame(0).size());
+    const std::optional<tal::Spot> sign = scene.where(before + " ");
+
+    scene.wait(100ms);
+
+    const std::string after = window->busy().substr(0, twa::spinner_frame(0).size());
+    const std::vector<std::string> turned = window->pane().head().chips();
+
+    OUGHT(after != before && spinner_first(after));
+    OUGHT(std::find(turned.begin(), turned.end(), after + " " + twa::said::intake::waiting_chip()) != turned.end());
+    OUGHT(sign.has_value());
 
     desk.web->release();
     shown.settled();
 
     OUGHT(!intake.recognizing());
     SAME(window->busy(), std::string{});
-    OUGHT(twa::bound_sign(intake, heat) != "⠸");
+    OUGHT(!spinner_first(twa::bound_sign(intake, heat, twa::spinner_frame(0))));
 }
 
 // A whole series coming in, a folder of five seasons of two episodes each, stands in the window as

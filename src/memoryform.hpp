@@ -10,6 +10,7 @@
 #include "tal/action.hpp"
 #include "tal/bytes.hpp"
 #include "tal/controls.hpp"
+#include "tal/document.hpp"
 #include "tal/event.hpp"
 #include "tal/model.hpp"
 #include "tal/task.hpp"
@@ -147,6 +148,10 @@ private:
 
     void detailed();
 
+    void spinning();
+
+    bool spun();
+
     void keyed();
 
     std::shared_ptr<MemoryIntake> intake_;
@@ -165,6 +170,7 @@ private:
     tal::Hook standing_focus_;
     tal::Hook changed_;
     tal::Hooks heard_;
+    tal::Timer spinner_;
 };
 
 }

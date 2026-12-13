@@ -252,4 +252,6 @@ struct Desk {
 
 [[nodiscard]] char32_t menu_letter(std::string_view id, bool folder = false);
 
+[[nodiscard]] bool spinner_first(std::string_view text);
+
 }

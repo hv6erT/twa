@@ -1,9 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <memory>
 #include <optional>
-#include <string_view>
 
 #include "tal/geometry.hpp"
 #include "tal/node.hpp"
@@ -28,7 +26,5 @@ public:
 private:
     std::shared_ptr<Card> card_;
 };
-
-[[nodiscard]] std::string_view spinner_frame(std::size_t tick);
 
 }

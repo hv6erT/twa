@@ -40,6 +40,7 @@
 #include "sheet.hpp"
 #include "soundtags.hpp"
 #include "sounds.hpp"
+#include "spinner.hpp"
 #include "workspace.hpp"
 
 // W3c: the card of properties of any entry, alone or several marked together, with every value

@@ -157,6 +157,16 @@ public:
 
     [[nodiscard]] bool surveying() const { return surveying_; }
 
+    [[nodiscard]] std::size_t folders_seen() const { return folders_seen_; }
+
+    [[nodiscard]] std::size_t folders_known() const { return folders_known_; }
+
+    [[nodiscard]] bool weighing() const { return examining_ > 0; }
+
+    [[nodiscard]] std::size_t weighed() const { return weighed_; }
+
+    [[nodiscard]] std::size_t to_weigh() const { return to_weigh_; }
+
     [[nodiscard]] std::size_t reviewed() const;
 
     [[nodiscard]] std::size_t deviating() const;
@@ -310,6 +320,10 @@ private:
     tal::Port<tal::Clock> clock_;
     std::vector<Item> items_;
     std::size_t examining_ = 0;
+    std::size_t weighed_ = 0;
+    std::size_t to_weigh_ = 0;
+    std::size_t folders_seen_ = 0;
+    std::size_t folders_known_ = 0;
     std::size_t inquiring_ = 0;
     std::uint64_t turns_ = 0;
     bool running_ = false;

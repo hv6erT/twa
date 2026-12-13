@@ -38,6 +38,7 @@
 #include "screen.hpp"
 #include "sheet.hpp"
 #include "sieve.hpp"
+#include "spinner.hpp"
 #include "view.hpp"
 #include "workspace.hpp"
 

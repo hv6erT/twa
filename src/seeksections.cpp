@@ -16,6 +16,7 @@
 #include "options.hpp"
 #include "mediasaid.hpp"
 #include "said.hpp"
+#include "spinner.hpp"
 
 // The parts of the pane of an item that seek it at the sources (`WorkSeeking`): what to search for
 // (`SeekSection`), what was found (`ResultsSection`) and the details of the result under the cursor
@@ -226,7 +227,7 @@ void SeekSection::sourced() {
                 part = "ok";
                 break;
             case WorkSeeking::Heard::asking:
-                piece = said::search::asking(named);
+                piece = std::string{spinner_now(*this)} + " " + said::search::asking(named);
                 part = "busy";
                 break;
             case WorkSeeking::Heard::silent:
@@ -360,7 +361,7 @@ void ResultList::noted(std::string text, std::string kind) {
     if (text.empty() && note_->parent() == this) note_held_ = children().remove(*note_);
     else if (!text.empty() && note_->parent() != this) (void)children().add(std::move(note_held_));
 
-    const std::size_t upto = kind == "busy" ? std::string_view{"⠸"}.size() : text.size();
+    const std::size_t upto = kind == "busy" ? spinner_frame(0).size() : text.size();
 
     note_->marks = kind.empty() ? std::vector<tal::Mark>{} : std::vector<tal::Mark>{tal::Mark{0, upto, kind, {}}};
     note_->text = std::move(text);
@@ -431,7 +432,7 @@ void ResultsSection::shown(const std::optional<Identity>& chosen) {
     std::string kind;
 
     if (seeking.unrecognized()) note.clear();
-    else if (seeking.searching()) note = seeking.order().empty() ? "⠸ " + said::search::asking_all() : "⠸ " + said::search::asking_rest();
+    else if (seeking.searching()) note = std::string{spinner_now(*this)} + " " + (seeking.order().empty() ? said::search::asking_all() : said::search::asking_rest());
     else if (seeking.order().empty()) note = seeking.answered() ? said::search::none() : said::search::unasked();
 
     if (seeking.searching()) kind = "busy";
@@ -484,7 +485,7 @@ void ReleasesSection::shown(const std::optional<Identity>& chosen, bool asking) 
           {said::search::column_source(), tal::Share{0, 7}, tal::Edge::start}},
          std::move(made));
 
-    if (seeking.searching() || (asking && seeking.order().empty())) noted("⠸ " + said::search::asking_all(), "busy");
+    if (seeking.searching() || (asking && seeking.order().empty())) noted(std::string{spinner_now(*this)} + " " + said::search::asking_all(), "busy");
     else if (!refusal_.empty()) noted(refusal_, "warn");
     else if (seeking.order().empty()) noted(seeking.answered() ? said::search::none() : said::search::unasked_album(), seeking.answered() ? std::string{} : std::string{"faint"});
     else noted({}, {});
@@ -554,7 +555,7 @@ void AlbumSeekSection::shown() {
     std::vector<tal::Mark> marks;
 
     if (seeking.searching()) {
-        made = said::search::asking(named);
+        made = std::string{spinner_now(*this)} + " " + said::search::asking(named);
         marks.push_back(tal::Mark{0, made.find(' '), "busy", {}});
     } else if (seeking.answered()) {
         made = said::search::answered(named, std::to_string(seeking.found().size()));
@@ -692,7 +693,7 @@ void DetailSection::shown(const WorkSeeking& seeking, std::optional<std::size_t>
     heading(said::search::result(std::to_string(place + 1), one.title + " (" + year_of(one) + ")"));
 
     if (told == nullptr) {
-        line("⠸ " + said::search::loading()).marks = std::vector<tal::Mark>{tal::Mark{0, std::string_view{"⠸"}.size(), "busy", {}}};
+        line(std::string{spinner_now(*this)} + " " + said::search::loading()).marks = std::vector<tal::Mark>{tal::Mark{0, spinner_frame(0).size(), "busy", {}}};
     } else if (told->has_value()) {
         const Details& details = **told;
         std::string genres;
@@ -993,10 +994,10 @@ void EpisodesSection::shown() {
     named_->text = "── " + said::episodes::heading(pairing.asking() || pairing.listed() ? pairing.source() : said::episodes::by_hand()) + " ";
 
     if (pairing.asking()) {
-        const std::string text = "⠸ " + said::episodes::asking();
+        const std::string text = std::string{spinner_now(*this)} + " " + said::episodes::asking();
 
         season_->text = text;
-        season_->marks = std::vector<tal::Mark>{tal::Mark{0, std::string_view{"⠸"}.size(), "busy", {}}};
+        season_->marks = std::vector<tal::Mark>{tal::Mark{0, spinner_frame(0).size(), "busy", {}}};
         summary_->text = std::string{};
 
         return;

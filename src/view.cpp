@@ -1,6 +1,5 @@
 #include "view.hpp"
 
-#include <array>
 #include <utility>
 
 namespace twa {
@@ -14,13 +13,5 @@ tal::List* View::scroller() const { return nullptr; }
 // Where the rows of the list the view scrolls stand on the screen, along which the pane draws its
 // bar; none by default.
 std::optional<tal::Area> View::scrolled_rows() const { return std::nullopt; }
-
-// The frame `tick` of the spinner of work under way, the frames turning one every tenth of a
-// second as the views that show it step `tick`.
-std::string_view spinner_frame(std::size_t tick) {
-    static constexpr std::array<std::string_view, 10> frames{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"};
-
-    return frames[tick % frames.size()];
-}
 
 }

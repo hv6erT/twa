@@ -9,6 +9,7 @@
 #include "tal/text.hpp"
 
 #include "said.hpp"
+#include "spinner.hpp"
 #include "view.hpp"
 
 namespace twa {

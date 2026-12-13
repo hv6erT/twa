@@ -38,6 +38,7 @@
 #include "screen.hpp"
 #include "seeking.hpp"
 #include "seeksections.hpp"
+#include "spinner.hpp"
 
 // The review of a library (Alt+U): the window of what comes in over the whole library, only what
 // stands out of the rules in it, put right through the queue and taken back as one.
@@ -54,6 +55,7 @@ using twa::Flaw;
 using twa::Settling;
 using twa::Standing;
 using twa::trial::Desk;
+using twa::trial::spinner_first;
 
 // What is at `where` on the disk of `desk`, as text.
 std::string text_at(Desk& desk, const std::string& where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where})).value()); }
@@ -212,6 +214,55 @@ private:
 
 }
 
+// R. The top of the review's window counts what it does after the spinner: the folders gone through
+// of those found so far while the disk is listed (the root, its list held); then, all along, every
+// step says how far of how many (the item recognized, the item compared with what is there, the
+// folder gone through), never more than there are.
+TRIAL("Reviewing: the top of the window counts the folders gone through and the items compared") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    library(desk);
+
+    Shown shown{desk, scene, Path{"/Filmy"}, std::nullopt, true};
+
+    desk.slow->hold();
+    scene.press(*Key::from_string("Alt+U"));
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    auto* window = dynamic_cast<twa::IntakeForm*>(shown.layers->top());
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    const twa::Intake& intake = *window->intake();
+
+    UNTIL(desk.loop, window->busy().ends_with(" " + twa::said::intake::surveying_of("1", "1")));
+    OUGHT(spinner_first(window->busy()));
+    SAME(twa::review_step(intake, nullptr), (std::optional<twa::ReviewStep>{twa::ReviewStep{twa::ReviewPhase::surveying, 1, 1}}));
+
+    bool counted = true;
+    std::size_t steps = 0;
+
+    const auto sampled = [&] {
+        const std::optional<twa::ReviewStep> step = twa::review_step(intake, nullptr);
+
+        if (!step) return;
+
+        ++steps;
+        counted = counted && step->total > 0 && step->done >= 1 && step->done <= step->total;
+    };
+
+    desk.slow->late = 5ms;
+    desk.slow->release();
+    UNTIL(desk.loop, (sampled(), !intake.recognizing()));
+
+    OUGHT(counted);
+    OUGHT(steps > 0);
+}
+
 // W8e. Alt+U reviews the whole library in the window of what comes in: every item found folder by
 // folder, "Polskie" only a folder of others; the items in the rules (Diuna) last, in their place. Heat has a
 // poster too small, which a wider one of TMDB replaces; Upał, a second copy of it (which the
@@ -264,8 +315,8 @@ TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
 
     SAME(asked("query=Diuna"), std::ptrdiff_t{0});
     SAME(asked("/movie/1/images"), std::ptrdiff_t{0});
-    SAME(twa::bound_sign(*shown.intake, shown.at("Solaris 1972")), std::string{"→"});
-    SAME(twa::bound_sign(*shown.intake, shown.at("Alien (1979)")), std::string{"!"});
+    SAME(twa::bound_sign(*shown.intake, shown.at("Solaris 1972"), twa::spinner_frame(0)), std::string{"→"});
+    SAME(twa::bound_sign(*shown.intake, shown.at("Alien (1979)"), twa::spinner_frame(0)), std::string{"!"});
 
     window->point(shown.at("Solaris 1972"));
     scene.wait(0ms);

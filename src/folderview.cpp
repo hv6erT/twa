@@ -13,6 +13,7 @@
 #include "folderrows.hpp"
 #include "options.hpp"
 #include "said.hpp"
+#include "spinner.hpp"
 
 namespace twa {
 
