@@ -1865,8 +1865,8 @@ TRIAL("Reviewing: films worth adding by the creators the library likes") {
 // Without the crew of IMDb's films, the review asks for it in a line of its own; Enter on it opens
 // the window of IMDb's files to add the crew, ticked, which says nothing to fetch while the server
 // does not answer. Answering, it says the size of title.crew, with name.basics once ticked; the
-// download fetches the two alone and makes the crew, with names, and the next review suggests The
-// Conversation.
+// download fetches the two alone and makes the crew, with names, and the review held, its window
+// shown again, suggests The Conversation without reading the library anew.
 TRIAL("Reviewing: the crew of IMDb's films asked for") {
     Desk desk;
     Scene scene{{.screen = {160, 46}}};

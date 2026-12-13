@@ -657,8 +657,11 @@ void FileActions::shelving(const std::shared_ptr<Operation>& one, std::size_t it
 // Del on the operation `one` in the queue: one that has not begun goes at once; one under way or
 // paused is asked about first in a window in the class "error", since a stopped operation cannot
 // be resumed: what it did so far stays (Ctrl+Z takes it back), a file copied halfway goes. "Back"
-// keeps it as it is, "Pause" pauses it (for one that can be), "Stop" (the primary) stops it.
+// keeps it as it is, "Pause" pauses it (for one that can be), "Stop" (the primary) stops it. A
+// review read already goes off the list, with what it read.
 void FileActions::stopping(const std::shared_ptr<Operation>& one) {
+    if (one != nullptr && one->finished() && one->kind() == Operation::Kind::review) operations_->forget(*one);
+
     if (one == nullptr || one->finished()) return;
 
     if (!one->started()) {

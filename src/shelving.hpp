@@ -20,6 +20,7 @@
 #include "tal/port.hpp"
 #include "tal/task.hpp"
 
+#include "gate.hpp"
 #include "inquiry.hpp"
 #include "library.hpp"
 #include "memoryplaces.hpp"
@@ -151,6 +152,8 @@ public:
 
     void reads(Reads how) { reads_ = how; }
 
+    void gate(std::shared_ptr<Gate> one) { gate_ = std::move(one); }
+
     [[nodiscard]] const Reads& reads() const { return reads_; }
 
     void stop();
@@ -231,6 +234,7 @@ private:
     std::shared_ptr<Prints> prints_;
     std::shared_ptr<Seen> seen_;
     Reads reads_;
+    std::shared_ptr<Gate> gate_ = std::make_shared<Gate>();
     std::map<std::string, std::pair<std::uint64_t, std::chrono::system_clock::time_point>> stamps_;
     bool asking_ = false;
     std::size_t to_ask_ = 0;

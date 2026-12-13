@@ -568,7 +568,7 @@
     "stage": "Stage",
     "what": "Operation",
     "progress": "Progress",
-    "keys": "Space pauses and resumes · Del stops · Alt+↑ ↓ reorders · Enter opens the question · Ctrl+Del clears the finished",
+    "keys": "Space pauses and resumes · Del stops · Alt+↑ ↓ reorders · Enter opens the question or the review · Ctrl+Del clears the finished",
     "alter": "Properties: {}",
     "finish_in": "Finishing the coming in to {}",
     "finish_tidy": "Finishing the tidying of {}",
@@ -660,6 +660,15 @@
     },
     "ended-check-named": "Checked: {}",
     "ended-fetch": "Downloaded the {} files",
+    "review": "Review: {}",
+    "ended-review": "Review read: {}",
+    "review-read": "waits for a decision · Enter opens the window",
+    "review-open": "Enter opens the review's window · Esc there leaves the work here",
+    "review-fix": "{} to put right",
+    "review-suggested": {
+      "one": "{} suggestion",
+      "other": "{} suggestions"
+    },
     "ended-undo": "Undone: {}",
     "ended-redo": "Redone: {}",
     "ended-alter": "Properties changed: {}",
@@ -694,6 +703,7 @@
         "text": "To the front of the queue",
         "key": "F"
       },
+      "open-review": {"text": "Open the review", "key": "O"},
       "show": {
         "text": "Show the target in the pane",
         "key": "T"
@@ -801,7 +811,8 @@
       "check": "Cannot be checked",
       "finish": "Cannot finish",
       "take_back": "Cannot take back",
-      "fetch": "Cannot download"
+      "fetch": "Cannot download",
+      "review": "Cannot read the review"
     },
     "trashless": "No trash",
     "trashless-said": "This medium has no trash; deleting cannot be undone.",
@@ -1649,6 +1660,15 @@
     "lessons-hint": "K and removing by Ctrl+Enter teach this library's weights.",
     "best-hint": "The best mark lapses once the files change.",
     "suggesting": "suggestions: {} of {}",
+    "phases": {
+      "recognizing": "recognition",
+      "suggesting": "weighing and suggestions",
+      "listening": "sound spectra",
+      "collecting": "collections",
+      "crediting": "creators",
+      "discographing": "discographies",
+      "gathering": "reading memories"
+    },
     "listening": "suggestions: spectrum {} of {}",
     "collecting": "suggestions: collections {} of {}",
     "discographing": "suggestions: discographies {} of {}",

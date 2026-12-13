@@ -1,5 +1,8 @@
+#include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -26,6 +29,7 @@
 #include "memories.hpp"
 #include "memoryform.hpp"
 #include "memoryintake.hpp"
+#include "operations.hpp"
 #include "said.hpp"
 #include "screen.hpp"
 #include "shelving.hpp"
@@ -498,7 +502,8 @@ TRIAL("Memories: coming into a library by days") {
     OUGHT(asked->shelving.emptied.empty());
 }
 
-// A library of memories reviewed whole: a day all in place stays in place; a day out of it moves,
+// A library of memories reviewed whole, resting at its gate while it is closed: a day all in place
+// stays in place; a day out of it moves,
 // its memories into the folder of the day, the folders they leave taken away when empty; moved
 // from the library's own folders, the review does not take away folders it did not leave.
 TRIAL("Memories: a library of them reviewed by days") {
@@ -519,8 +524,16 @@ TRIAL("Memories: a library of them reviewed by days") {
     std::optional<Carried> asked;
     const tal::Hook heard = intake.on<twa::ShelveAsked>([&asked](twa::ShelveAsked& what) { asked = Carried{what.kind, what.shelving, what.items}; });
 
+    intake.gate()->close();
     QUIETED(desk.loop);
 
+    OUGHT(intake.gathering());
+    SAME(intake.read(), std::size_t{0});
+
+    intake.gate()->open();
+    QUIETED(desk.loop);
+
+    OUGHT(!intake.gathering());
     OUGHT(intake.reviewing());
     SAME(intake.days().size(), std::size_t{2});
     OUGHT(intake.in_place(0));
@@ -594,8 +607,9 @@ bool on_disk(Desk& desk, const char* where) { return tal::wait(desk.loop, desk.m
 // "Coming in" with how many memories each holds, those without a date to be decided and the other
 // files not going in; the pane shows the day, its chips, where its memories lie and go, the name of
 // its event and its files. "Carry in 2" copies them with their companions into their folders and
-// Ctrl+Z takes it back. The review of the library (Alt+U) then has the days in their place; a
-// memory moved out of place is put right under the event named by hand.
+// Ctrl+Z takes it back. The review of the library (Alt+U), a task of its own read at once, then has
+// the days in their place; a memory moved out of place is put right under the event named by hand,
+// and the review leaves the list of tasks.
 TRIAL("Memories: copied in by days in their window, taken back, then reviewed") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
@@ -665,7 +679,15 @@ TRIAL("Memories: copied in by days in their window, taken back, then reviewed") 
     shown.settled();
     window = shown.window();
 
+    const auto reviews = [&shown] {
+        const auto& all = shown.screen->operations().all();
+
+        return std::count_if(all.begin(), all.end(), [](const std::shared_ptr<twa::Operation>& one) { return one->kind() == twa::Operation::Kind::review; });
+    };
+
     OUGHT(window != nullptr);
+    SAME(reviews(), std::ptrdiff_t{1});
+    OUGHT(shown.screen->operations().all().back()->stage() == twa::Stage::done);
     OUGHT(scene.where(twa::said::review::title("Zdjęcia")).has_value());
     OUGHT(scene.where(twa::said::review::fix()).has_value());
     OUGHT(scene.where(twa::said::review::fine()).has_value());
@@ -690,6 +712,7 @@ TRIAL("Memories: copied in by days in their window, taken back, then reviewed") 
 
     OUGHT(on_disk(desk, "/Zdjęcia/2024/2024-07-16 Sopot/2024-07-16 09.00.00.jpg"));
     OUGHT(!on_disk(desk, "/Zdjęcia/Inne"));
+    SAME(reviews(), std::ptrdiff_t{0});
     OUGHT(on_disk(desk, "/Zdjęcia/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg"));
 }
 

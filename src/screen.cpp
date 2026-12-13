@@ -463,6 +463,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<Filtered>([this](Filtered& what) { options_->filtering(what.how); }));
     hooks_.add(workspace_->on<OptionAsked>([this](OptionAsked& what) { asked_option(what); }));
     hooks_.add(workspace_->on<TaskAsked>([this](TaskAsked& what) { tasked(what); }));
+    hooks_.add(operations_->on<tal::Changes>([this](tal::Changes&) { reviews_pruned(); }));
     hooks_.add(workspace_->on<SaveAsked>([this](SaveAsked& what) { actions_->saving(what.card, what.changes); }));
     hooks_.add(workspace_->on<LinkGiven>([this](LinkGiven& what) { works_.run(linked(what.where, what.typed)); }));
     hooks_.add(workspace_->on<SaveEnded>([this](SaveEnded& what) { save_ended(what.card); }));
@@ -1808,7 +1809,8 @@ void Screen::side_shown(PropertiesCard& card, const tal::fs::Entry& entry) {
 }
 
 // An operation of the queue asked about in its card (`TaskAsked`): stopping it (`stopping`), its
-// menu (`task_menu`), or its target (`Operation::destination`) as a folder card in the active pane.
+// menu (`task_menu`), its target (`Operation::destination`) as a folder card in the active pane, or
+// the window of a review (`review_shown`).
 void Screen::tasked(const TaskAsked& what) {
     if (what.operation == nullptr) return;
 
@@ -1823,13 +1825,15 @@ void Screen::tasked(const TaskAsked& what) {
 
             return;
         }
+        case TaskAsked::What::open: (void)review_shown(what.operation); return;
     }
 }
 
-// The menu of the operation `one` of the queue, shown `at` that place: Pause or Resume and Stop…;
-// Up, Down and To the front of the queue for one waiting, each only where it may go (never past
-// one it depends on, `Operations::depended`); Show the target in the pane; Pause all or Resume all
-// (as Ctrl+Space); Clear the finished. What does not apply is greyed.
+// The menu of the operation `one` of the queue, shown `at` that place: Pause or Resume and Stop…
+// (of a review read, too, which takes it off the list); Up, Down and To the front of the queue for
+// one waiting, each only where it may go (never past one it depends on, `Operations::depended`);
+// Show the target in the pane, of a review Open the review; Pause all or Resume all (as
+// Ctrl+Space); Clear the finished. What does not apply is greyed.
 void Screen::task_menu(const std::shared_ptr<Operation>& one, std::optional<tal::Spot> at) {
     namespace menu = said::operations::menu;
 
@@ -1864,19 +1868,27 @@ void Screen::task_menu(const std::shared_ptr<Operation>& one, std::optional<tal:
         });
     }
 
-    choice(menu::stop::text(), menu::stop::key(), !one->finished(), [this, held] { actions_->stopping(held.lock()); });
+    const bool review = one->kind() == Operation::Kind::review;
+
+    choice(menu::stop::text(), menu::stop::key(), !one->finished() || (review && one->stage() == Stage::done), [this, held] { actions_->stopping(held.lock()); });
     popup->separator();
     choice(menu::up::text(), menu::up::key(), index > 0 && may(index - 1), [placed, index] { placed(index - 1); });
     choice(menu::down::text(), menu::down::key(), may(index + 1), [placed, index] { placed(index + 1); });
     choice(menu::first::text(), menu::first::key(), index > 0 && may(0), [placed] { placed(0); });
     popup->separator();
-    choice(menu::show::text(), menu::show::key(), !one->destination().empty(), [this, held] {
-        if (const std::shared_ptr<Operation> shown = held.lock()) {
-            const TaskAsked asked{TaskAsked::What::target, shown};
+    if (review) {
+        choice(menu::open_review::text(), menu::open_review::key(), one->stage() != Stage::cancelled, [this, held] {
+            if (const std::shared_ptr<Operation> shown = held.lock()) (void)review_shown(shown);
+        });
+    } else {
+        choice(menu::show::text(), menu::show::key(), !one->destination().empty(), [this, held] {
+            if (const std::shared_ptr<Operation> shown = held.lock()) {
+                const TaskAsked asked{TaskAsked::What::target, shown};
 
-            tasked(asked);
-        }
-    });
+                tasked(asked);
+            }
+        });
+    }
 
     if (any_going) choice(menu::pause_all::text(), menu::pause_all::key(), true, [this] { operations_->paused_all(); });
     else choice(menu::resume_all::text(), menu::resume_all::key(), std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& other) { return other->stage() == Stage::paused; }), [this] { operations_->resumed_all(); });

@@ -76,9 +76,34 @@ public:
     [[nodiscard]] virtual tal::Task<void> step(std::size_t at, std::shared_ptr<tal::Progress> progress, std::shared_ptr<tal::Pause> pause) = 0;
 };
 
+class Reading {
+public:
+    virtual ~Reading() = default;
+
+    [[nodiscard]] virtual std::string name() const = 0;
+
+    [[nodiscard]] virtual std::string origin() const = 0;
+
+    [[nodiscard]] virtual std::string step() const = 0;
+
+    [[nodiscard]] virtual std::size_t done() const = 0;
+
+    [[nodiscard]] virtual std::size_t total() const = 0;
+
+    [[nodiscard]] virtual std::string summary() const = 0;
+
+    [[nodiscard]] virtual tal::Task<void> read() = 0;
+
+    virtual void hold() = 0;
+
+    virtual void go_on() = 0;
+
+    virtual void stop() = 0;
+};
+
 class Operation : public std::enable_shared_from_this<Operation> {
 public:
-    enum class Kind { copy, move, trash, erase, undo, redo, alter, check, finish, take_back, fetch };
+    enum class Kind { copy, move, trash, erase, undo, redo, alter, check, finish, take_back, fetch, review };
 
     enum class Deed { copied, moved, trashed, erased, made, altered };
 
@@ -116,6 +141,8 @@ public:
 
     Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::shared_ptr<Fetching> fetching, tal::Path folder);
 
+    Operation(Operations& queue, std::shared_ptr<Reading> reading);
+
     Operation(const Operation&) = delete;
     Operation& operator=(const Operation&) = delete;
 
@@ -133,7 +160,7 @@ public:
 
     [[nodiscard]] std::uint64_t size() const { return size_; }
 
-    [[nodiscard]] std::size_t done() const { return done_; }
+    [[nodiscard]] std::size_t done() const { return reading_ != nullptr ? reading_->done() : done_; }
 
     [[nodiscard]] std::size_t total() const;
 
@@ -153,7 +180,9 @@ public:
 
     [[nodiscard]] const Fetching* fetching() const { return fetching_.get(); }
 
-    [[nodiscard]] const std::string& current() const { return current_; }
+    [[nodiscard]] const std::shared_ptr<Reading>& reading() const { return reading_; }
+
+    [[nodiscard]] std::string current() const { return reading_ != nullptr ? reading_->step() : current_; }
 
     [[nodiscard]] const std::vector<std::string>& troubles() const { return troubles_; }
 
@@ -203,6 +232,8 @@ private:
     void start();
 
     void resumed();
+
+    void dropped();
 
     void sampled(std::chrono::steady_clock::time_point now);
 
@@ -307,6 +338,7 @@ private:
     std::vector<bool> sounds_;
     std::vector<std::pair<tal::fs::Entry, Checked>> checks_;
     std::shared_ptr<Fetching> fetching_;
+    std::shared_ptr<Reading> reading_;
     std::optional<tal::Pending<bool>> cutting_;
     tal::Scope scope_;
     tal::Scope fetch_scope_;
@@ -330,11 +362,15 @@ public:
 
     std::shared_ptr<Operation> fetch(tal::Port<tal::fs::Files> files, std::shared_ptr<Fetching> fetching, tal::Path folder);
 
+    std::shared_ptr<Operation> review(std::shared_ptr<Reading> reading);
+
     [[nodiscard]] const std::vector<std::shared_ptr<Operation>>& all() const { return held_; }
 
     [[nodiscard]] bool busy() const;
 
     void cleared();
+
+    void forget(const Operation& one);
 
     void stopped();
 

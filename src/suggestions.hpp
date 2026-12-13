@@ -446,6 +446,8 @@ public:
 
     [[nodiscard]] tal::Task<void> removals_learned();
 
+    void crew_renewed();
+
     template <typename E>
     [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
         return bell_.on<E>(std::move(what));
@@ -512,6 +514,9 @@ private:
     std::map<std::string, MeasuredRelease> measured_;
     std::map<std::string, AlbumMeasured> albums_;
     std::vector<MusicAlbum> music_;
+    std::vector<Appraised> titles_;
+    RatingPrior prior_{};
+    std::vector<std::uint32_t> genres_;
     Inquiring inquiring_ = Inquiring::none;
     std::size_t inquired_ = 0;
     std::size_t to_inquire_ = 0;

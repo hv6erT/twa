@@ -1106,9 +1106,16 @@ tal::Task<void> Recognition::recognizing(std::vector<tal::fs::Entry> waiting, st
 // Reads from the disk the entries of `batch` one after another, the next one not taken yet each
 // time, telling each and keeping what the disk said of it (`Seen`; not of an entry that could not
 // be read, which is unknown for now); the last reader to end ends the recognition (`finished`).
-// Nothing once another start or a stop came (`generation`).
+// Each entry waits at the gate first (`gate`). Nothing once another start or a stop came
+// (`generation`).
 tal::Task<void> Recognition::reading(std::shared_ptr<Batch> batch, std::uint64_t generation) {
-    while (batch->next < batch->entries.size()) {
+    while (true) {
+        co_await gate_->passed();
+
+        if (generation != generation_) co_return;
+
+        if (batch->next >= batch->entries.size()) break;
+
         const tal::fs::Entry one = batch->entries[batch->next++];
         Recognized made;
         bool failed = false;
@@ -1217,8 +1224,8 @@ void Recognition::found(const std::string& name, Recognized made) {
 
 // Asks the sources of every entry the disk does not settle (`Recognized::askable`; `again`: of
 // every one not certain, past the answers kept), one after another, each settled by what they said
-// (`settled`) and told; what was answered is written to the library now and then and at the end.
-// Nothing once another start or a stop came (`generation`).
+// (`settled`) and told, each waiting at the gate first; what was answered is written to the library
+// now and then and at the end. Nothing once another start or a stop came (`generation`).
 tal::Task<void> Recognition::consulting(std::uint64_t generation, bool again) {
     const std::shared_ptr<Inquiry> inquiry = inquiry_;
     std::vector<std::string> names;
@@ -1237,6 +1244,10 @@ tal::Task<void> Recognition::consulting(std::uint64_t generation, bool again) {
     rang();
 
     for (const std::string& name : names) {
+        co_await gate_->passed();
+
+        if (generation != generation_) co_return;
+
         const auto found = results_.find(name);
 
         if (found == results_.end()) continue;

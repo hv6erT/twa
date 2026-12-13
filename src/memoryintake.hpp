@@ -16,6 +16,7 @@
 #include "tal/task.hpp"
 
 #include "intake.hpp"
+#include "gate.hpp"
 #include "library.hpp"
 #include "memories.hpp"
 #include "memoryplaces.hpp"
@@ -105,6 +106,8 @@ public:
 
     [[nodiscard]] bool running() const { return running_; }
 
+    [[nodiscard]] const std::shared_ptr<Gate>& gate() const { return gate_; }
+
     [[nodiscard]] std::vector<std::size_t> shifted_with(Gathered pick) const;
 
     void toggle(std::size_t day);
@@ -162,6 +165,7 @@ private:
     std::vector<tal::fs::Entry> staying_;
     std::vector<tal::Path> folders_;
     MemoryPlaces places_;
+    std::shared_ptr<Gate> gate_ = std::make_shared<Gate>();
     tal::Bell bell_;
     tal::Scope works_;
 };

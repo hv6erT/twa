@@ -138,6 +138,7 @@ add_library(twa-core STATIC
   src/visits.cpp
   src/itemscreen.cpp
   src/incoming.cpp
+  src/gate.cpp
   src/intake.cpp
   src/intakeform.cpp
   src/itempane.cpp
@@ -181,6 +182,7 @@ add_library(twa-core STATIC
   src/documents.cpp
   src/queue.cpp
   src/report.cpp
+  src/reviewreading.cpp
   src/screen.cpp
   src/seeking.cpp
   src/seeksections.cpp

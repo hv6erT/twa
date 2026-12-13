@@ -255,7 +255,21 @@ private:
 
     [[nodiscard]] tal::Task<void> intake_let_go(std::weak_ptr<Intake> intake);
 
+    void intake_heard(const std::shared_ptr<Intake>& intake);
+
+    void gathering_heard(const std::shared_ptr<MemoryIntake>& intake);
+
     void reviewing();
+
+    std::shared_ptr<Operation> review_begun(const tal::Path& root, const Library& library);
+
+    std::shared_ptr<tal::Form> review_shown(const std::shared_ptr<Operation>& one);
+
+    [[nodiscard]] std::shared_ptr<Operation> review_of(const tal::Path& root) const;
+
+    void review_forgotten(const tal::Path& root);
+
+    void reviews_pruned();
 
     [[nodiscard]] tal::Task<void> linked(tal::Path where, std::string typed);
 
@@ -397,6 +411,7 @@ private:
     std::unique_ptr<ReleaseLookups> lookups_;
     std::vector<std::shared_ptr<Intake>> intakes_;
     std::vector<std::shared_ptr<MemoryIntake>> gatherings_;
+    std::vector<std::pair<std::weak_ptr<Operation>, std::weak_ptr<tal::Form>>> review_windows_;
     tal::Scope works_;
     std::string broken_;
     std::string first_;
@@ -407,7 +422,7 @@ private:
     bool texts_watched_ = false;
     std::size_t starting_ = 1;
     tal::Hooks hooks_;
-    tal::Hook linking_;
+    tal::Hooks linking_;
 };
 
 }

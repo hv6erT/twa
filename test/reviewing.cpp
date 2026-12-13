@@ -16,19 +16,24 @@
 #include "tal/port.hpp"
 #include "tal/process.hpp"
 #include "tal/scene.hpp"
+#include "tal/task.hpp"
 #include "tal/text.hpp"
 #include "tal/window.hpp"
 
 #include "tal/testing.hpp"
 
 #include "desk.hpp"
+#include "gate.hpp"
 #include "intake.hpp"
 #include "intakeform.hpp"
 #include "itempane.hpp"
 #include "journal.hpp"
 #include "library.hpp"
+#include "operations.hpp"
 #include "options.hpp"
 #include "pictures.hpp"
+#include "queue.hpp"
+#include "reviewreading.hpp"
 #include "said.hpp"
 #include "screen.hpp"
 #include "seeking.hpp"
@@ -125,6 +130,12 @@ void library(Desk& desk) {
                         {"/movie/1?", 200, R"({"runtime": 98})"}};
 }
 
+// Goes through `gate`, then notes `number` in `passed`.
+tal::Task<void> through(twa::Gate& gate, std::vector<int>& passed, int number) {
+    co_await gate.passed();
+    passed.push_back(number);
+}
+
 // A screen over the disk of `desk`, home at `home`, its settings `settings`, shown on `scene`.
 // The library at `root`, holding `holding`, written anew to report what `reports` says.
 void reporting(Desk& desk, const std::string& root, twa::Holding holding, twa::Reports reports) {
@@ -207,7 +218,7 @@ private:
 // suggestions tell, W12b), lacks its background; Solaris lies out of place and moves to its folder at the root, "Polskie" going once
 // empty; Alien keeps junk and a program, Thumbs.db is junk at the root: into the library's trash;
 // Ronin and Upał lack their backgrounds, added. The chips say what is wrong, the head where it lies. Put right,
-// it is one entry of the journal, and Ctrl+Z takes it all back.
+// it is one entry of the journal, the review leaving the list of tasks, and Ctrl+Z takes it all back.
 TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
@@ -297,6 +308,8 @@ TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
     shown.settled();
 
     OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(std::none_of(shown.screen->operations().all().begin(), shown.screen->operations().all().end(),
+                       [](const std::shared_ptr<twa::Operation>& one) { return one->kind() == twa::Operation::Kind::review; }));
     OUGHT(on_disk(desk, "/Filmy/Solaris (1972)/Solaris (1972).mkv"));
     OUGHT(on_disk(desk, "/Filmy/Solaris (1972)/poster.jpg"));
     OUGHT(!on_disk(desk, "/Filmy/Polskie"));
@@ -839,6 +852,150 @@ TRIAL("Reviewing: closed while it goes") {
     OUGHT(shown.layers->top() == shown.screen.get());
     OUGHT(on_disk(desk, "/Filmy/Polskie/Solaris 1972/Solaris 1972.mkv"));
     OUGHT(on_disk(desk, "/Filmy/Thumbs.db"));
+}
+
+// F1. An open gate lets the work through at once; closed, it holds what comes to it, which goes on
+// in the order it came once the gate opens.
+TRIAL("Reviewing: a gate holds the work while it is closed") {
+    Desk desk;
+    twa::Gate gate;
+    std::vector<int> passed;
+    tal::Scope works;
+
+    works.run(through(gate, passed, 1));
+    QUIETED(desk.loop);
+
+    SAME(passed, (std::vector<int>{1}));
+
+    gate.close();
+    works.run(through(gate, passed, 2));
+    works.run(through(gate, passed, 3));
+    QUIETED(desk.loop);
+
+    OUGHT(gate.closed());
+    SAME(passed, (std::vector<int>{1}));
+
+    gate.open();
+    QUIETED(desk.loop);
+
+    SAME(passed, (std::vector<int>{1, 2, 3}));
+}
+
+// F1. The review is a task in F7 from Alt+U: closed while it goes, it reads on and waits read among
+// the finished, saying what it found; Alt+U, and Enter on the task, show its window again on what it read,
+// with no new task and nothing of the library read anew (only the pictures the window shows); Del
+// takes it off the list.
+TRIAL("Reviewing: a task in F7, read with its window closed, shown again") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    library(desk);
+
+    Shown shown{desk, scene, Path{"/Filmy"}, std::nullopt, true};
+
+    scene.press(*Key::from_string("Alt+U"));
+    scene.press(Key{Code::escape});
+    shown.settled();
+
+    const twa::Operations& tasks = shown.screen->operations();
+
+    SAME(tasks.all().size(), std::size_t{1});
+
+    if (tasks.all().empty()) return;
+
+    const std::shared_ptr<twa::Operation> review = tasks.all().front();
+    const auto reading = std::dynamic_pointer_cast<twa::IntakeReading>(review->reading());
+
+    OUGHT(review->kind() == twa::Operation::Kind::review);
+    OUGHT(review->stage() == twa::Stage::done);
+    SAME(twa::described(*review), twa::said::operations::review("Filmy"));
+    OUGHT(reading != nullptr && reading->intake() != nullptr && !reading->intake()->recognizing());
+
+    if (reading == nullptr || reading->intake() == nullptr) return;
+
+    OUGHT(reading->summary().starts_with(twa::said::operations::review_fix("7") + " · "));
+    SAME(twa::reasoned(*review, tasks), reading->summary() + " · " + twa::said::operations::review_read());
+    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(on_disk(desk, "/Filmy/Thumbs.db"));
+
+    const auto read = [&desk] {
+        return std::count_if(desk.slow->reads.begin(), desk.slow->reads.end(), [](const auto& one) { return !one.first.ends_with(".jpg") && !one.first.ends_with(".png"); });
+    };
+    const std::ptrdiff_t reads = read();
+    twa::IntakeForm* window = shown.reviewed();
+
+    OUGHT(window != nullptr);
+    SAME(tasks.all().size(), std::size_t{1});
+    OUGHT(reading != nullptr && shown.intake == reading->intake());
+    SAME(read(), reads);
+    OUGHT(scene.where(twa::said::review::deviating("7", "8")).has_value());
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+    scene.press(Key{Code::f7});
+    shown.settled();
+
+    auto& view = dynamic_cast<twa::QueueView&>(*shown.screen->workspace().active()->view());
+
+    view.table()->current = view.line_of(*review);
+    view.focus_in();
+    scene.press(Key{Code::enter});
+    shown.settled();
+
+    OUGHT(dynamic_cast<twa::IntakeForm*>(shown.layers->top()) != nullptr);
+    SAME(read(), reads);
+
+    scene.press(Key{Code::escape});
+    shown.settled();
+    view.focus_in();
+    scene.press(Key{Code::remove});
+    shown.settled();
+
+    OUGHT(tasks.all().empty());
+}
+
+// F1. Paused in F7, the review rests at its gate, reading nothing more, its line saying that Enter
+// opens its window; resumed, it reads to the end.
+TRIAL("Reviewing: paused in F7, it rests and goes on") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    library(desk);
+
+    Shown shown{desk, scene, Path{"/Filmy"}, std::nullopt, true};
+
+    scene.press(*Key::from_string("Alt+U"));
+    scene.press(Key{Code::escape});
+
+    const std::shared_ptr<twa::Operation> review = shown.screen->operations().all().empty() ? nullptr : shown.screen->operations().all().front();
+
+    OUGHT(review != nullptr);
+
+    if (review == nullptr) return;
+
+    const auto reading = std::dynamic_pointer_cast<twa::IntakeReading>(review->reading());
+
+    review->pause();
+    shown.settled();
+
+    const std::size_t reads = desk.slow->reads.size();
+
+    OUGHT(review->stage() == twa::Stage::paused);
+    SAME(twa::reasoned(*review, shown.screen->operations()), twa::said::operations::review_open());
+    OUGHT(reading->intake()->gate()->closed());
+    OUGHT(reading->intake()->recognizing());
+
+    shown.settled();
+
+    SAME(desk.slow->reads.size(), reads);
+
+    review->resume();
+    shown.settled();
+
+    OUGHT(review->stage() == twa::Stage::done);
+    OUGHT(!reading->intake()->gate()->closed());
+    OUGHT(!reading->intake()->recognizing());
+    OUGHT(!reading->suggestions()->counting());
 }
 
 // One name in two folders: the film in place at the root and another of its name in "Stare", which

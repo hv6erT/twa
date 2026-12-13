@@ -157,10 +157,17 @@ Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::sh
     sizes_.assign(fetching_->steps().size(), 0);
 }
 
+// An operation of `queue` that reads what `reading` reads (the review of a library), on no volume
+// of its own, so that it goes beside the others; it ends once all is read, and what was read stays
+// with it till it is taken off the list.
+Operation::Operation(Operations& queue, std::shared_ptr<Reading> reading) : queue_(&queue), kind_(Kind::review), reading_(std::move(reading)) { label_ = reading_->name(); }
+
 // How many steps or sources the operation goes through: the steps of a log it finishes or takes
-// back, the steps it replays or fetches, else its sources.
+// back, the steps it replays or fetches, what it reads now, else its sources.
 std::size_t Operation::total() const {
     if (finishing()) return log_->steps.size();
+
+    if (reading_ != nullptr) return reading_->total();
 
     if (fetching_ != nullptr) return sizes_.size();
 
@@ -202,7 +209,8 @@ void Operation::answer(Answer chosen, bool always) {
 }
 
 // Stops the operation: a waiting one goes without starting, one under way is cancelled, and tal
-// takes back what it had half written. A finished one stays as it is.
+// takes back what it had half written; a reading stops and lets go of what it read. A finished one
+// stays as it is.
 void Operation::cancel() {
     if (finished()) return;
 
@@ -216,6 +224,9 @@ void Operation::cancel() {
     resting_.reset();
     resuming_ = false;
     pause_->release();
+
+    if (reading_ != nullptr) reading_->stop();
+
     ended(Stage::cancelled);
 }
 
@@ -236,7 +247,8 @@ bool Operation::started() const {
 }
 
 // Pauses the operation: one waiting does not start, one under way rests where it is (inside a file
-// that is copied, else before its next entry or step). A paused operation gives its volumes free,
+// that is copied, else before its next entry or step); a reading, which goes from its start, rests
+// at its next piece either way. A paused operation gives its volumes free,
 // so that those behind it may go; its pace is forgotten.
 void Operation::pause() {
     if (!pausable() || stage_ == Stage::paused) return;
@@ -246,6 +258,8 @@ void Operation::pause() {
     stage_ = Stage::paused;
 
     if (paused_from_ != Stage::waiting) pause_->hold();
+
+    if (reading_ != nullptr) reading_->hold();
 
     // A step that a pause cuts short (a download) stops now; it goes on from where it stood once
     // resumed.
@@ -263,6 +277,16 @@ void Operation::pause() {
     if (queue_ != nullptr) queue_->dispatched();
 }
 
+// Stops the work without ending it, as the queue takes the operation off its list: its scopes
+// cancelled, its reading let go.
+void Operation::dropped() {
+    fetch_scope_.cancel();
+    scope_.cancel();
+    pause_->release();
+
+    if (reading_ != nullptr) reading_->stop();
+}
+
 // Asks to resume the paused operation: it goes on as soon as its volumes are free, in its place in
 // the queue (`resumed`).
 void Operation::resume() {
@@ -274,10 +298,12 @@ void Operation::resume() {
     if (queue_ != nullptr) queue_->dispatched();
 }
 
-// Goes on where the pause found it: one paused before it began starts; one under way takes up its
-// stage again and its work goes on.
+// Goes on where the pause found it, a reading too: one paused before it began starts; one under way
+// takes up its stage again and its work goes on.
 void Operation::resumed() {
     resuming_ = false;
+
+    if (reading_ != nullptr) reading_->go_on();
 
     if (paused_from_ == Stage::waiting) {
         start();
@@ -483,6 +509,12 @@ tal::Task<void> Operation::ran() {
             tal::Task<void> ending = logged(step, false);
 
             co_await std::move(ending);
+        }
+
+        if (reading_ != nullptr) {
+            tal::Task<void> reading = reading_->read();
+
+            co_await std::move(reading);
         }
 
         for (std::size_t at = 0; fetching_ != nullptr && at < sizes_.size(); ++at) {
@@ -1607,6 +1639,18 @@ std::shared_ptr<Operation> Operations::fetch(tal::Port<tal::fs::Files> files, st
     return made;
 }
 
+// Puts at the end of the list an operation that reads what `reading` reads (the review of a
+// library); it claims no volume, so it starts at once beside the others.
+std::shared_ptr<Operation> Operations::review(std::shared_ptr<Reading> reading) {
+    auto made = std::make_shared<Operation>(*this, std::move(reading));
+
+    held_.push_back(made);
+    told(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    made->scope_.run(made->claimed());
+
+    return made;
+}
+
 // Puts at the end of the queue an operation that carries entries into a library (`shelving`),
 // copying or moving them (`kind`) through `files`. It starts once no earlier one holds its
 // volumes.
@@ -1653,6 +1697,18 @@ bool Operations::busy() const {
 // Takes the finished operations off the list.
 void Operations::cleared() {
     std::erase_if(held_, [](const std::shared_ptr<Operation>& one) { return one->finished(); });
+    told(tal::Changes{tal::Changes::Kind::reset});
+}
+
+// Takes `one` off the list: one not finished stops first without a word of its end (`dropped`).
+void Operations::forget(const Operation& one) {
+    const auto at = std::find_if(held_.begin(), held_.end(), [&one](const std::shared_ptr<Operation>& held) { return held.get() == &one; });
+
+    if (at == held_.end()) return;
+
+    if (!one.finished()) (*at)->dropped();
+
+    std::erase_if(held_, [&one](const std::shared_ptr<Operation>& held) { return held.get() == &one; });
     told(tal::Changes{tal::Changes::Kind::reset});
 }
 
@@ -1881,6 +1937,7 @@ std::string described(const Operation& one) {
         case Operation::Kind::finish: return one.shelving() ? said::operations::finish_in(one.label()) : said::operations::finish_tidy(one.label());
         case Operation::Kind::take_back: return one.shelving() ? said::operations::back_in(one.label()) : said::operations::back_tidy(one.label());
         case Operation::Kind::fetch: return said::operations::fetch(one.label());
+        case Operation::Kind::review: return said::operations::review(one.label());
     }
 
     return {};
@@ -1933,6 +1990,7 @@ std::string ended_said(const Operation& one) {
         case Operation::Kind::finish: return one.shelving() ? said::operations::ended_finish_in(one.label()) : said::operations::ended_finish_tidy(one.label());
         case Operation::Kind::take_back: return one.shelving() ? said::operations::ended_back_in(one.label()) : said::operations::ended_back_tidy(one.label());
         case Operation::Kind::fetch: return said::operations::ended_fetch(one.label());
+        case Operation::Kind::review: return said::operations::ended_review(one.label());
     }
 
     return {};
@@ -1950,8 +2008,18 @@ std::string questioned(const Operation& one) {
 
 // Why `one` stands as it does, a line under its row: what holds a waiting one or one resuming back
 // (the place of its volume ahead in `queue`), what a question asks, why one failed, how far one
-// cut short came (Ctrl+Z takes it back), how many entries a finished one skipped. Nothing else.
+// cut short came (Ctrl+Z takes it back), how many entries a finished one skipped; of a review, that
+// Enter opens its window while it reads, and what it found once it waits to be decided. Nothing
+// else.
 std::string reasoned(const Operation& one, const Operations& queue) {
+    if (one.reading() != nullptr && one.stage() == Stage::done) {
+        const std::string summary = one.reading()->summary();
+
+        return summary.empty() ? said::operations::review_read() : summary + " · " + said::operations::review_read();
+    }
+
+    if (one.reading() != nullptr && one.stage() != Stage::cancelled && !(one.stage() == Stage::paused && one.resuming())) return said::operations::review_open();
+
     switch (one.stage()) {
         case Stage::waiting:
         case Stage::paused: {

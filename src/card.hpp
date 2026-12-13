@@ -54,7 +54,7 @@ struct OptionAsked : tal::Event {
 };
 
 struct TaskAsked : tal::Event {
-    enum class What { stop, menu, target };
+    enum class What { stop, menu, target, open };
 
     TaskAsked(What asked, std::shared_ptr<Operation> one, std::optional<tal::Spot> where = std::nullopt) : what(asked), operation(std::move(one)), at(where) {}
 

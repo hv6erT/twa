@@ -1688,6 +1688,21 @@ Suggestions::Suggestions(std::shared_ptr<Intake> intake, std::shared_ptr<ImdbSou
 // Its counting and writing end with it.
 Suggestions::~Suggestions() { works_.cancel(); }
 
+// The crew of IMDb's films came: once the films are counted, the suggestion that asked for it gives
+// way to the films of their creators (`creators_found`), weighed from the titles counted.
+void Suggestions::crew_renewed() {
+    if (!counted_ || imdb_ == nullptr) return;
+
+    const auto wanted = std::find_if(found_.begin(), found_.end(), [](const Suggestion& one) { return one.key == crew_wanted_key; });
+
+    if (wanted == found_.end()) return;
+
+    found_.erase(wanted);
+    sifted();
+    told();
+    works_.run(creators_found(titles_, prior_, genres_));
+}
+
 // The counting started, once: when the memory is read and the review has recognized the library.
 void Suggestions::begun() {
     if (started_ || !recalled_ || intake_->recognizing()) return;
@@ -1808,7 +1823,8 @@ std::string Suggestions::printed_of(const std::vector<tal::fs::Entry>& files) co
 // by the releases of its episodes, `episodes_measured`; its IMDb title with its rating and genres),
 // told as each comes; then what they suggest together (`appraisals_suggested`), and the gaps of each
 // series known by a number (`gapped`). The releases measured and the episodes asked of the sources
-// are kept.
+// are kept. Each title, album, series, collection, artist and creator waits at the gate of the
+// review first (`Intake::gate`), so that the review rests while it is paused.
 tal::Task<void> Suggestions::counted() {
     co_await measured_recalled();
 
@@ -1847,6 +1863,8 @@ tal::Task<void> Suggestions::counted() {
     const int now = year_now();
 
     for (const std::size_t at : placed) {
+        co_await intake_->gate()->passed();
+
         const Intake::Item one = intake_->items()[at];
         Appraised made;
 
@@ -1917,6 +1935,10 @@ tal::Task<void> Suggestions::counted() {
     told();
 
     for (const Series& one : series) co_await gapped(one, prior);
+
+    titles_ = titles;
+    prior_ = prior;
+    genres_ = counted;
 
     co_await collections_found(titles, prior);
     co_await creators_found(std::move(titles), prior, std::move(counted));
@@ -1997,6 +2019,8 @@ tal::Task<void> Suggestions::albums_counted(std::vector<std::size_t> placed) {
     std::vector<MusicAlbum> weighed;
 
     for (const std::size_t at : placed) {
+        co_await intake_->gate()->passed();
+
         const Intake::Item one = intake_->items()[at];
 
         if (one.foldered && one.known.albums == 0) {
@@ -2116,6 +2140,8 @@ tal::Task<void> Suggestions::albums_heard() {
     told();
 
     for (const std::size_t at : hearing) {
+        co_await intake_->gate()->passed();
+
         MusicAlbum& album = music_[at];
         AlbumMeasured& kept = albums_[album.place];
         std::vector<std::size_t> flacs;
@@ -2281,6 +2307,8 @@ int Suggestions::year_now() const { return static_cast<int>(std::chrono::year_mo
 // sources list them (asked anew after 30 days for a series that ended by IMDb, after 7 for another),
 // those its folder holds, and what of them is suggested. Nothing without sources, or when they fail.
 tal::Task<void> Suggestions::gapped(Series one, RatingPrior prior) {
+    co_await intake_->gate()->passed();
+
     const std::shared_ptr<Recognition>& recognition = intake_->recognition();
     const std::shared_ptr<Inquiry> inquiry = recognition != nullptr ? recognition->inquiry() : nullptr;
 
@@ -2383,6 +2411,8 @@ tal::Task<void> Suggestions::collections_found(std::vector<Appraised> titles, Ra
     std::size_t failed = 0;
 
     for (const Appraised* one : films) {
+        co_await intake_->gate()->passed();
+
         std::vector<Identity> known;
 
         for (const std::string& key : one->keys)
@@ -2413,6 +2443,8 @@ tal::Task<void> Suggestions::collections_found(std::vector<Appraised> titles, Ra
     const std::chrono::sys_days today = std::chrono::floor<std::chrono::days>(clock_->calendar());
 
     for (const auto& [id, parts] : owned) {
+        co_await intake_->gate()->passed();
+
         if (parts.size() < 2 || unasked_ == Unasked::keyless) continue;
 
         std::optional<FilmCollection> collection;
@@ -2457,6 +2489,8 @@ tal::Task<void> Suggestions::discographies_found() {
     told();
 
     for (const auto& [id, albums] : by_artist) {
+        co_await intake_->gate()->passed();
+
         std::vector<StudioAlbum> all;
 
         try {
@@ -2540,6 +2574,8 @@ tal::Task<void> Suggestions::creators_found(std::vector<Appraised> titles, Ratin
     std::vector<AddedFilm> candidates;
 
     for (const auto& [film, people] : made_by) {
+        co_await intake_->gate()->passed();
+
         if (std::optional<ImdbTitle> title = co_await imdb_->titled(imdb_id(film))) candidates.push_back(AddedFilm{std::move(*title), people});
 
         ++inquired_;

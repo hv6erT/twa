@@ -18,6 +18,7 @@
 #include "tal/task.hpp"
 
 #include "decisions.hpp"
+#include "gate.hpp"
 #include "incoming.hpp"
 #include "library.hpp"
 #include "inquiry.hpp"
@@ -164,6 +165,8 @@ public:
 
     [[nodiscard]] const std::shared_ptr<Recognition>& recognition() const { return recognition_; }
 
+    [[nodiscard]] const std::shared_ptr<Gate>& gate() const { return gate_; }
+
     [[nodiscard]] Bound bound(std::size_t item) const;
 
     [[nodiscard]] bool recognizing() const;
@@ -293,6 +296,7 @@ private:
     bool reviewing_ = false;
     bool surveying_ = false;
     std::optional<tal::Pending<void>> waiting_{};
+    std::shared_ptr<Gate> gate_ = std::make_shared<Gate>();
     std::shared_ptr<Recognition> recognition_;
     std::vector<std::shared_ptr<Source>> music_;
     std::shared_ptr<Inquiry> music_inquiry_;

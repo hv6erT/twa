@@ -581,7 +581,7 @@
     "stage": "Stan",
     "what": "Zadanie",
     "progress": "Postęp",
-    "keys": "Spacja zawiesza i wznawia · Del przerywa · Alt+↑ ↓ zmienia kolejność · Enter otwiera pytanie · Ctrl+Del czyści zakończone",
+    "keys": "Spacja zawiesza i wznawia · Del przerywa · Alt+↑ ↓ zmienia kolejność · Enter otwiera pytanie albo przegląd · Ctrl+Del czyści zakończone",
     "alter": "Właściwości: {}",
     "finish_in": "Dokańczanie wrzucania do {}",
     "finish_tidy": "Dokańczanie porządkowania {}",
@@ -683,6 +683,16 @@
     },
     "ended-check-named": "Sprawdzono: {}",
     "ended-fetch": "Pobrano pliki {}",
+    "review": "Przegląd: {}",
+    "ended-review": "Przeczytano przegląd: {}",
+    "review-read": "czeka na decyzję · Enter otwiera okno",
+    "review-open": "Enter otwiera okno przeglądu · Esc w nim zostawia pracę tutaj",
+    "review-fix": "{} do poprawy",
+    "review-suggested": {
+      "one": "{} sugestia",
+      "few": "{} sugestie",
+      "many": "{} sugestii"
+    },
     "ended-undo": "Cofnięto: {}",
     "ended-redo": "Ponowiono: {}",
     "ended-alter": "Zmieniono właściwości: {}",
@@ -717,6 +727,7 @@
         "text": "Na początek kolejki",
         "key": "A"
       },
+      "open-review": {"text": "Otwórz przegląd", "key": "O"},
       "show": {
         "text": "Pokaż cel w panelu",
         "key": "C"
@@ -832,7 +843,8 @@
       "check": "Nie da się sprawdzić",
       "finish": "Nie da się dokończyć",
       "take_back": "Nie da się cofnąć kroku",
-      "fetch": "Nie da się pobrać"
+      "fetch": "Nie da się pobrać",
+      "review": "Nie da się przeczytać przeglądu"
     },
     "trashless": "Brak kosza",
     "trashless-said": "Ten nośnik nie ma kosza; usunięcia nie da się cofnąć.",
@@ -1697,6 +1709,15 @@
     "lessons-hint": "Z i usunięcie po Ctrl+Enter uczą wagi tej biblioteki.",
     "best-hint": "Znacznik najlepszej wygasa, gdy pliki się zmienią.",
     "suggesting": "sugestie: {} z {}",
+    "phases": {
+      "recognizing": "rozpoznawanie",
+      "suggesting": "ocena i sugestie",
+      "listening": "widmo dźwięku",
+      "collecting": "kolekcje",
+      "crediting": "twórcy",
+      "discographing": "dyskografie",
+      "gathering": "czytanie wspomnień"
+    },
     "listening": "sugestie: widmo {} z {}",
     "collecting": "sugestie: kolekcje {} z {}",
     "discographing": "sugestie: dyskografie {} z {}",

@@ -379,7 +379,7 @@ std::optional<std::size_t> place_of(const std::array<std::string_view, N>& names
 }
 
 // What the journal calls an operation of the kind `kind`; none for an undo or a redo, which leave
-// no record of their own, nor for a check, which changes nothing.
+// no record of their own, nor for a check or a review, which change nothing.
 std::optional<Journal::Act> act_of(Operation::Kind kind) {
     switch (kind) {
         case Operation::Kind::copy: return Journal::Act::copy;
@@ -392,7 +392,8 @@ std::optional<Journal::Act> act_of(Operation::Kind kind) {
         case Operation::Kind::redo:
         case Operation::Kind::check:
         case Operation::Kind::take_back:
-        case Operation::Kind::fetch: break;
+        case Operation::Kind::fetch:
+        case Operation::Kind::review: break;
     }
 
     return std::nullopt;

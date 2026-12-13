@@ -230,7 +230,8 @@ void MemoryIntake::run() {
 // Finds the memories of `entries` (under review, of the whole library), each folder in turn, what
 // is hidden and the folders of twa passed by: what is neither a photo nor a recording stays, but
 // the companions of a memory beside it (`companion_of`: its XMP, AAE, JSON), which go with it; then
-// reads them, several at once, and gathers them by days (`arranged`).
+// reads them, several at once, and gathers them by days (`arranged`). Each folder waits at the gate
+// first (`gate`).
 tal::Task<void> MemoryIntake::gathered(std::vector<tal::fs::Entry> entries) {
     std::deque<tal::Path> waiting;
 
@@ -257,6 +258,8 @@ tal::Task<void> MemoryIntake::gathered(std::vector<tal::fs::Entry> entries) {
     for (const tal::fs::Entry& one : entries) met(one);
 
     while (!waiting.empty()) {
+        co_await gate_->passed();
+
         const tal::Path here = std::move(waiting.front());
         std::vector<tal::fs::Entry> inside;
 
@@ -313,10 +316,14 @@ tal::Task<void> MemoryIntake::gathered(std::vector<tal::fs::Entry> entries) {
 // Reads the memories one after another, the next one not read yet each time: what says when each
 // was taken (`witnesses_local`; its sidecar of XMP, what Google Takeout wrote beside it, its file's
 // time of change, on the clock of the system's zone then), the most trusted of it (`taken_from`)
-// and whether the rest disagrees (`dates_differ`), its camera and the length of a recording; the
-// last reader to end gathers them (`arranged`).
+// and whether the rest disagrees (`dates_differ`), its camera and the length of a recording, each
+// waiting at the gate first (`gate`); the last reader to end gathers them (`arranged`).
 tal::Task<void> MemoryIntake::reading(std::shared_ptr<std::size_t> next, std::shared_ptr<std::size_t> left) {
-    while (*next < memories_.size()) {
+    while (true) {
+        co_await gate_->passed();
+
+        if (*next >= memories_.size()) break;
+
         const std::size_t at = (*next)++;
         const tal::fs::Entry entry = memories_[at].entry;
         const std::vector<tal::fs::Entry> companions = memories_[at].companions;

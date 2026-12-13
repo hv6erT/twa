@@ -109,6 +109,8 @@ Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library,
       recognition_(std::make_shared<Recognition>(files_, root_, library_, clock)),
       music_(std::move(music)),
       clock_(std::move(clock)) {
+    recognition_->gate(gate_);
+
     if (library_.holding == Holding::films) recognition_->consult(std::move(films));
 
     heard_ = recognition_->on<Recognizing>([this](Recognizing&) {
@@ -150,13 +152,15 @@ void Intake::add_items(const std::vector<tal::fs::Entry>& entries) {
         if (!recognizable_in(items_[at].entry, library_.holding)) examine(at);
 }
 
-// The review going down the library folder by folder from its root: the items of each recognized
-// (`idle`), each folder that only holds others (`container_of`) gone into in turn, the rest weighed
-// (`arrived`).
+// The review going down the library folder by folder from its root, each folder waiting at the
+// gate first (`gate`): the items of each recognized (`idle`), each folder that only holds others
+// (`container_of`) gone into in turn, the rest weighed (`arrived`).
 tal::Task<void> Intake::surveyed() {
     std::vector<tal::Path> folders{root_};
 
     for (std::size_t at = 0; at < folders.size(); ++at) {
+        co_await gate_->passed();
+
         const tal::Path folder = folders[at];
         std::vector<tal::fs::Entry> entries;
 
@@ -921,6 +925,8 @@ void Intake::twins_joined() {
 // was is weighed anew (`examine`), for what it is furnished with. The
 // trouble of a source is kept to say.
 tal::Task<void> Intake::album_inquired(std::size_t item) {
+    co_await gate_->passed();
+
     const Item before = items_[item];
     const int now = this_year(clock_);
     const std::shared_ptr<Inquiry> inquiry = music_inquiry();
@@ -1119,8 +1125,8 @@ tal::Task<std::string> Intake::disc_read(std::vector<tal::fs::Entry> rest, std::
 
 // Weighs the item `item` anew in the background: an entry the library does not recognize by the
 // sieve alone (`looked_over`), any other by what it holds, what is there and its files
-// (`examined`), compared again with what is there when `clashing`. What was being weighed of it
-// before counts no more.
+// (`examined`), compared again with what is there when `clashing`, waiting at the gate first
+// (`gate`). What was being weighed of it before counts no more.
 void Intake::examine(std::size_t item, bool clashing) {
     Item& one = items_[item];
 
@@ -1138,6 +1144,8 @@ bool Intake::current(std::size_t item, std::uint64_t turn) const { return item <
 // of films, or a film in one of music, belongs to the other library; junk stays where it was; a
 // file the sieve keeps stays too, since it goes with nothing coming in.
 tal::Task<void> Intake::looked_over(std::size_t item, std::uint64_t turn) {
+    co_await gate_->passed();
+
     const tal::fs::Entry entry = items_[item].entry;
     const std::string place{entry.where.name()};
     const Vetted said = co_await vetted(files_, entry, place, rules_, sieve_);
@@ -1171,6 +1179,8 @@ tal::Task<void> Intake::looked_over(std::size_t item, std::uint64_t turn) {
 // (`sifted_of`). What lies in the item is read once (`laid_of`) for all of it. Each step that comes
 // too late, the item weighed anew meanwhile, is dropped.
 tal::Task<void> Intake::examined(std::size_t item, std::uint64_t turn, bool clashing) {
+    co_await gate_->passed();
+
     const Item before = items_[item];
     const int now = this_year(clock_);
     const bool moving = kind_ == Operation::Kind::move;
@@ -1335,6 +1345,8 @@ void Intake::flawed(std::size_t item) {
 // place either) or meets what is there and is skipped or thrown away, and nothing kept when it was
 // weighed anew meanwhile.
 tal::Task<void> Intake::furnished(std::size_t item, std::uint64_t turn) {
+    co_await gate_->passed();
+
     const Item before = items_[item];
     Furnished made;
 

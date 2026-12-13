@@ -21,6 +21,7 @@
 #include "about.hpp"
 #include "hearing.hpp"
 #include "imdbsource.hpp"
+#include "reviewreading.hpp"
 #include "said.hpp"
 #include "speaking.hpp"
 
@@ -438,7 +439,8 @@ tal::Task<void> Screen::imdb_dated_again() {
 }
 
 // How the fetching of IMDb's files stands, for the options: its share while it goes; once it is
-// done the index opens anew and its date is read.
+// done the index opens anew, its date is read, and the reviews held weigh the films of creators
+// that waited for its crew (`Suggestions::crew_renewed`).
 void Screen::imdb_followed() {
     const std::shared_ptr<Operation> going = imdb_fetch_.lock();
     ImdbState state = options_->imdb();
@@ -461,10 +463,13 @@ void Screen::imdb_followed() {
     state.loading.reset();
     options_->imdb(std::move(state));
 
-    if (going->stage() == Stage::done) {
-        imdb_->renewed();
-        works_.run(imdb_dated_again());
-    }
+    if (going->stage() != Stage::done) return;
+
+    imdb_->renewed();
+    works_.run(imdb_dated_again());
+
+    for (const std::shared_ptr<Operation>& one : operations_->all())
+        if (const auto reading = std::dynamic_pointer_cast<IntakeReading>(one->reading()); reading != nullptr && reading->suggestions() != nullptr) reading->suggestions()->crew_renewed();
 }
 
 // The window of the key of the source `source` (TMDB, AcoustID): a key given is checked with the

@@ -282,8 +282,9 @@ private:
 // pauses or resumes the operation under the cursor, Ctrl+Space all of them; Del asks to stop it
 // (`TaskAsked`), Ctrl+Del clears the finished; Alt+↑ ↓, Alt+Home and dragging move one waiting in
 // the queue, never past one it depends on (the line of the keys says so); Ctrl+Enter asks for its
-// target in a pane and the right button for its menu (Enter on one that asks is left to the
-// screen, which shows its question again). Until the card has the queue it shows nothing.
+// target in a pane and the right button for its menu; Enter on a review asks for its window (Enter
+// on one that asks is left to the screen, which shows its question again). Until the card has the
+// queue it shows nothing.
 QueueView::QueueView(std::shared_ptr<QueueCard> card) : View(card), rows_(std::make_shared<Rows>()) {
     add_class("queue");
     hooks_.add(card->on<Restated>([this](Restated&) { built(); }));
@@ -559,6 +560,7 @@ void QueueView::headed(const std::shared_ptr<Operation>& one) {
 
     if (!one->sources().empty()) from = said::operations::from(one->sources().front().where.parent().text());
     else if (one->fetching() != nullptr) from = said::operations::from(one->fetching()->origin());
+    else if (one->reading() != nullptr) from = said::operations::from(one->reading()->origin());
 
     title_->text = sign(stage) + " " + twa::described(*one);
     restaged(*title_, stage);
@@ -591,6 +593,8 @@ void QueueView::headed(const std::shared_ptr<Operation>& one) {
 
         if (one->done() < one->total() && fetching->cut(one->done())) said.push_back(said::operations::fetch_file(std::to_string(one->done() + 1), std::to_string(files)));
         else if (one->done() < one->total()) said.push_back(said::operations::fetch_index());
+    } else if (one->reading() != nullptr && one->total() > 0) {
+        said.push_back(said::operations::items(std::to_string(std::min(one->done(), one->total())), std::to_string(one->total())));
     } else if (one->total() > 1) {
         const std::string at = std::to_string(std::min(one->done() + 1, one->total()));
         const std::string of = std::to_string(one->total());
@@ -690,6 +694,13 @@ void QueueView::keyed(tal::KeyEvent& what) {
     if (code == tal::Code::enter && mods == tal::Mods{.ctrl = true}) {
         what.take();
         queue().ask(TaskAsked::What::target, under);
+
+        return;
+    }
+
+    if (code == tal::Code::enter && mods == tal::Mods{} && under->kind() == Operation::Kind::review && under->stage() != Stage::cancelled) {
+        what.take();
+        queue().ask(TaskAsked::What::open, under);
     }
 }
 

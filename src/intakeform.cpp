@@ -14,6 +14,7 @@
 #include "forms.hpp"
 #include "library.hpp"
 #include "mediasaid.hpp"
+#include "reviewreading.hpp"
 #include "said.hpp"
 #include "seeking.hpp"
 
@@ -26,6 +27,24 @@ namespace {
 
 // The library at `root` by its name, or its path when it has none.
 std::string library_name(const tal::Path& root) { return root.name().empty() ? root.text() : std::string{root.name()}; }
+
+// What the top of the window says the intake is busy with (`review_step`), after the spinner.
+std::string busy_said(const ReviewStep& one) {
+    const std::string done = std::to_string(one.done);
+    const std::string total = std::to_string(one.total);
+
+    switch (one.phase) {
+        case ReviewPhase::recognizing: return one.total == 0 ? "⠸ " + said::incoming::recognizing() : said::intake::recognizing_of(done, total);
+        case ReviewPhase::suggesting: return "⠸ " + said::review::suggesting(done, total);
+        case ReviewPhase::listening: return "⠸ " + said::review::listening(done, total);
+        case ReviewPhase::collecting: return "⠸ " + said::review::collecting(done, total);
+        case ReviewPhase::crediting: return "⠸ " + said::review::crediting(done, total);
+        case ReviewPhase::discographing: return "⠸ " + said::review::discographing(done, total);
+        case ReviewPhase::gathering: return said::memories::reading(done, total);
+    }
+
+    return {};
+}
 
 // The word of the group `one` of items, as library.json keeps it folded.
 std::string group_word(Bound one) {
@@ -887,9 +906,7 @@ void GroupedTable::clicked(std::size_t row, int x) {
 
 // Whether the intake or its suggestions are at work: recognizing, weighing, counting, listening or
 // asking the sources.
-bool IntakeForm::working() const {
-    return intake_->recognizing() || (suggestions_ != nullptr && (suggestions_->counting() || suggestions_->listening() || suggestions_->inquiring() != Inquiring::none));
-}
+bool IntakeForm::working() const { return review_step(*intake_, suggestions_.get()).has_value(); }
 
 // The intake or its suggestions changed: the list shown anew at once when nothing is at work or the
 // last showing is long enough ago; while they work, at most once in a pause of nine times what the
@@ -1140,29 +1157,12 @@ void IntakeForm::shown() {
         go_->text(said::intake::go(std::to_string(intake.chosen())));
     }
 
-    std::size_t waiting = 0;
+    const std::optional<ReviewStep> step = review_step(intake, suggestions_.get());
 
-    for (std::size_t at = 0; at < intake.items().size(); ++at) waiting += intake.waiting(at) ? 1U : 0U;
-
-    const std::size_t all = intake.items().size();
-
-    if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->inquiring() != Inquiring::none) {
-        const std::string done = std::to_string(std::min(suggestions_->inquired() + 1, suggestions_->to_inquire()));
-        const std::string asking = std::to_string(suggestions_->to_inquire());
-
-        busy_->text = "⠸ " + (suggestions_->inquiring() == Inquiring::collections ? said::review::collecting(done, asking)
-                              : suggestions_->inquiring() == Inquiring::creators  ? said::review::crediting(done, asking)
-                                                                                  : said::review::discographing(done, asking));
-    }
-    else if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->counting())
-        busy_->text = "⠸ " + said::review::suggesting(std::to_string(std::min(suggestions_->done() + 1, suggestions_->total())), std::to_string(suggestions_->total()));
-    else if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->listening())
-        busy_->text = "⠸ " + said::review::listening(std::to_string(std::min(suggestions_->heard() + 1, suggestions_->to_hear())), std::to_string(suggestions_->to_hear()));
-    else if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->unasked() == Unasked::keyless) busy_->text = said::review::unasked_keyless();
-    else if (!intake.recognizing() && suggestions_ != nullptr && suggestions_->unasked() == Unasked::unanswered) busy_->text = said::review::unasked_unanswered();
-    else if (!intake.recognizing()) busy_->text = std::string{};
-    else if (waiting == 0 || all == 0) busy_->text = "⠸ " + said::incoming::recognizing();
-    else busy_->text = said::intake::recognizing_of(std::to_string(all - waiting + 1), std::to_string(all));
+    if (!step && suggestions_ != nullptr && suggestions_->unasked() == Unasked::keyless) busy_->text = said::review::unasked_keyless();
+    else if (!step && suggestions_ != nullptr && suggestions_->unasked() == Unasked::unanswered) busy_->text = said::review::unasked_unanswered();
+    else if (!step) busy_->text = std::string{};
+    else busy_->text = busy_said(*step);
 
     go_->enable(!intake.recognizing() && intake.chosen() + intake.removed() > 0);
     detailed();

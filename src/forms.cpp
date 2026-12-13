@@ -80,6 +80,7 @@ std::string title_of(const Question& one, Operation::Kind kind) {
         case Operation::Kind::finish: return said::forms::cannot::finish();
         case Operation::Kind::take_back: return said::forms::cannot::take_back();
         case Operation::Kind::fetch: return said::forms::cannot::fetch();
+        case Operation::Kind::review: return said::forms::cannot::review();
     }
 
     return {};
