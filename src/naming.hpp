@@ -57,9 +57,9 @@ public:
 
     virtual bool make_folder() = 0;
 
-    virtual void refused(std::string why) = 0;
+    virtual void answer_refusal(std::string why) = 0;
 
-    virtual void named() = 0;
+    virtual void answer_given() = 0;
 
     virtual void abandon() = 0;
 

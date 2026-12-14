@@ -49,7 +49,7 @@ protected:
     void show(std::optional<tal::fs::Entry> entry) override;
 
 private:
-    [[nodiscard]] tal::Task<void> looked(tal::Path where);
+    [[nodiscard]] tal::Task<void> look_up(tal::Path where);
 
     tal::Port<tal::fs::Files> files_;
     std::shared_ptr<tal::docs::Renderer> renderer_;
@@ -72,9 +72,9 @@ public:
 private:
     void reshown();
 
-    [[nodiscard]] tal::Task<void> loaded(tal::fs::Entry entry, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> load(tal::fs::Entry entry, std::uint64_t generation);
 
-    void noted(Showing what, std::string said);
+    void show_note(Showing what, std::string said);
 
     tal::Column* body_ = nullptr;
     Showing showing_ = Showing::nothing;

@@ -91,7 +91,7 @@ struct Shown {
 std::optional<Recalled> kept_of(Desk& desk, const Path& folder) {
     twa::ListingRecall recall;
 
-    recall.kept_in(tal::Port<tal::fs::Files>{desk.memory}, Path{"/cfg/listings"});
+    recall.keep_in(tal::Port<tal::fs::Files>{desk.memory}, Path{"/cfg/listings"});
 
     return tal::wait(desk.loop, recall.recalled(folder));
 }
@@ -101,13 +101,13 @@ void remembered(Desk& desk, const Path& folder, const std::vector<std::string>& 
     twa::ListingRecall recall;
     Recalled made;
 
-    recall.kept_in(tal::Port<tal::fs::Files>{desk.memory}, Path{"/cfg/listings"});
+    recall.keep_in(tal::Port<tal::fs::Files>{desk.memory}, Path{"/cfg/listings"});
 
     for (const std::string& one : names) made.entries.push_back(entry_of(folder, one, one != "Sub", 1));
 
     made.taken = std::chrono::system_clock::time_point{std::chrono::seconds{1'765'000'000}};
     made.cursor = std::move(cursor);
-    tal::wait(desk.loop, recall.remembered(folder, std::move(made)));
+    tal::wait(desk.loop, recall.remember(folder, std::move(made)));
 }
 
 }
@@ -182,12 +182,12 @@ TRIAL("Recall: at most 200 folders kept, the oldest going") {
     const tal::Port<tal::fs::Files> memory{std::make_shared<tal::fs::Memory>(tal::Port<tal::Clock>{clock})};
     twa::ListingRecall recall;
 
-    recall.kept_in(memory, Path{"/cfg/listings"});
+    recall.keep_in(memory, Path{"/cfg/listings"});
 
     for (std::size_t at = 0; at <= twa::recalled_folders_most; ++at) {
         const Path folder{"/f" + std::to_string(at)};
 
-        tal::wait(loop, recall.remembered(folder, Recalled{{entry_of(folder, "a", true)}, {}, std::nullopt}));
+        tal::wait(loop, recall.remember(folder, Recalled{{entry_of(folder, "a", true)}, {}, std::nullopt}));
         clock->advance(1s);
     }
 

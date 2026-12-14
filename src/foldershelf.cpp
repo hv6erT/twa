@@ -16,15 +16,15 @@ namespace twa {
 // is to be finished or taken back.
 FolderShelf::FolderShelf(tal::Port<tal::fs::Files> files, const std::vector<tal::fs::Entry>& entries) : files_(std::move(files)), entries_(entries) {}
 
-// Finds whether `folder`, just read, lies in a library (`shelved`), what was found before given up.
+// Finds whether `folder`, just read, lies in a library (`find_library`), what was found before given up.
 void FolderShelf::shelve(tal::Path folder) {
     ++generation_;
     folder_ = folder;
-    shelves_.run(shelved(std::move(folder), generation_));
+    shelves_.run(find_library(std::move(folder), generation_));
 }
 
 // The card goes to another folder: what was being found of the one before is given up.
-void FolderShelf::left() { ++generation_; }
+void FolderShelf::leave() { ++generation_; }
 
 // Whether the card shows `one`: every entry, or with a state sifted (`sift`) those that stand so.
 bool FolderShelf::admits(const tal::fs::Entry& one) const {
@@ -65,7 +65,7 @@ void FolderShelf::reading(Reads how) {
 // library (`Reshelved`) and telling `Tallied` as the recognition goes; else the card shows plain
 // entries again. Then finds a tidying that stopped there and what lies in its trash past its days.
 // Nothing once the card went elsewhere (`generation`).
-tal::Task<void> FolderShelf::shelved(tal::Path folder, std::uint64_t generation) {
+tal::Task<void> FolderShelf::find_library(tal::Path folder, std::uint64_t generation) {
     std::optional<std::pair<tal::Path, Shelf>> found;
 
     if (!folder.empty()) {
@@ -90,8 +90,8 @@ tal::Task<void> FolderShelf::shelved(tal::Path folder, std::uint64_t generation)
         recognizing_ = tal::Hook{};
         sift_.reset();
         rang(Reshelved::What::rows);
-        restated();
-        tallied();
+        tell_restated();
+        tell_tallied();
 
         co_return;
     }
@@ -99,7 +99,7 @@ tal::Task<void> FolderShelf::shelved(tal::Path folder, std::uint64_t generation)
     if (recognition_ == nullptr || !recognition_->root().same(found->first)) {
         recognition_ = std::make_shared<Recognition>(files_, found->first, found->second.library);
         recognition_->reads(at_once_);
-        recognizing_ = recognition_->on<Recognizing>([this](Recognizing&) { recognized(); });
+        recognizing_ = recognition_->on<Recognizing>([this](Recognizing&) { take_recognition(); });
         sift_.reset();
 
         if (found->second.library.holding == Holding::films) recognition_->consult(sources_);
@@ -107,7 +107,7 @@ tal::Task<void> FolderShelf::shelved(tal::Path folder, std::uint64_t generation)
 
     recognition_->start(folder_, entries_, std::exchange(again_, false));
     rang(Reshelved::What::rows);
-    restated();
+    tell_restated();
 
     if (postponed_) co_return;
 
@@ -117,14 +117,14 @@ tal::Task<void> FolderShelf::shelved(tal::Path folder, std::uint64_t generation)
     if (generation != generation_ || recognition_ == nullptr || !recognition_->root().same(root)) co_return;
 
     interrupted_ = log && !held_->contains(root.text()) ? std::make_shared<TidyLog>(std::move(*log)) : nullptr;
-    restated();
+    tell_restated();
 
     const int days = found->second.library.trash_days;
 
     if (interrupted_ != nullptr || spared_->contains(root.text()) || days <= 0) {
         if (aged_) {
             aged_.reset();
-            restated();
+            tell_restated();
         }
 
         co_return;
@@ -135,16 +135,16 @@ tal::Task<void> FolderShelf::shelved(tal::Path folder, std::uint64_t generation)
     if (generation != generation_ || recognition_ == nullptr || !recognition_->root().same(root)) co_return;
 
     aged_ = aged.entries.empty() ? std::nullopt : std::optional<Aged>{std::move(aged)};
-    restated();
+    tell_restated();
 }
 
-// "Erase for good": what lay in the library's trash past its days goes for good (`erased_aged`).
+// "Erase for good": what lay in the library's trash past its days goes for good (`erase_for_good`).
 void FolderShelf::erase_aged() {
     if (!aged_ || erasing_) return;
 
     erasing_ = true;
-    restated();
-    erases_.run(erased_aged(*aged_));
+    tell_restated();
+    erases_.run(erase_for_good(*aged_));
 }
 
 // "Later": the card no longer says what lies in the library's trash, and no card asks again of
@@ -154,7 +154,7 @@ void FolderShelf::spare_aged() {
 
     spared_->insert(recognition_->root().text());
     aged_.reset();
-    restated();
+    tell_restated();
 }
 
 // The libraries whose trash no card asks about any more in this run, `roots`, shared with the other
@@ -170,12 +170,12 @@ void FolderShelf::hold(std::shared_ptr<const std::set<std::string>> roots) {
 }
 
 // Erases `aged` for good (`trash_emptied`), then the card says nothing more of it.
-tal::Task<void> FolderShelf::erased_aged(Aged aged) {
+tal::Task<void> FolderShelf::erase_for_good(Aged aged) {
     (void)co_await trash_emptied(files_, std::move(aged));
 
     erasing_ = false;
     aged_.reset();
-    restated();
+    tell_restated();
 }
 
 // "Finish": asks for the rest of the tidying or the coming in that stopped to be carried out by
@@ -185,7 +185,7 @@ void FolderShelf::resume() {
 
     FinishAsked asked{files_, recognition_->root(), std::exchange(interrupted_, nullptr), true};
 
-    restated();
+    tell_restated();
     bell_.ring(asked);
 }
 
@@ -196,7 +196,7 @@ void FolderShelf::take_back() {
 
     FinishAsked asked{files_, recognition_->root(), std::exchange(interrupted_, nullptr), false};
 
-    restated();
+    tell_restated();
     bell_.ring(asked);
 }
 
@@ -206,14 +206,14 @@ void FolderShelf::postpone() {
 
     interrupted_.reset();
     postponed_ = true;
-    restated();
+    tell_restated();
 }
 
 // The recognition went on: every row shows anew, the rows sifted by a state sifted again, and
 // `Tallied` is told.
-void FolderShelf::recognized() {
+void FolderShelf::take_recognition() {
     rang(sift_ ? Reshelved::What::rows : Reshelved::What::retold);
-    tallied();
+    tell_tallied();
 }
 
 // Shows only the entries that stand as `one` (a click on a count of the library), or all again
@@ -223,12 +223,12 @@ void FolderShelf::sift(std::optional<Standing> one) {
 
     sift_ = one == sift_ ? std::nullopt : one;
     rang(Reshelved::What::rows);
-    tallied();
+    tell_tallied();
 }
 
 // Gives up the recognition in the background, or asking the sources; what waits stays waiting, what
 // the sources answered stays.
-void FolderShelf::unrecognized() {
+void FolderShelf::give_up_recognition() {
     if (recognition_ != nullptr) recognition_->stop();
 }
 
@@ -240,14 +240,14 @@ void FolderShelf::rang(Reshelved::What what) {
 }
 
 // Tells `Restated`.
-void FolderShelf::restated() {
+void FolderShelf::tell_restated() {
     Restated made;
 
     bell_.ring(made);
 }
 
 // Tells `Tallied`.
-void FolderShelf::tallied() {
+void FolderShelf::tell_tallied() {
     Tallied made;
 
     bell_.ring(made);

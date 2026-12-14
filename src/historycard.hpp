@@ -75,12 +75,12 @@ public:
 
     void return_to(std::uint64_t number);
 
-    void reverted(std::string why);
+    void take_revert(std::string why);
 
     void relook();
 
 private:
-    void restated();
+    void tell_restated();
 
     [[nodiscard]] tal::Task<void> read(std::uint64_t generation);
 
@@ -113,7 +113,7 @@ public:
 private:
     class Lines;
 
-    void shown();
+    void show();
 
     [[nodiscard]] std::optional<std::uint64_t> current() const;
 

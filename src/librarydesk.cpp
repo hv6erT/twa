@@ -130,7 +130,7 @@ tal::Task<void> LibraryDesk::reverting(std::weak_ptr<HistoryCard> card, std::vec
         if (!why.empty()) break;
     }
 
-    if (const std::shared_ptr<HistoryCard> one = card.lock()) one->reverted(why);
+    if (const std::shared_ptr<HistoryCard> one = card.lock()) one->take_revert(why);
 }
 
 // Alt+B: a card in the active pane that founds a library on the folder of its folder card (none

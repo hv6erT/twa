@@ -133,7 +133,7 @@ TRIAL("Folder parts: the library of a folder told in order, sifted, given up for
 
     listened(shelf, heard, hooks);
     shelf.shelve(Path{"/Filmy"});
-    shelf.left();
+    shelf.leave();
     QUIETED(desk.loop);
 
     OUGHT(heard.empty());
@@ -388,7 +388,7 @@ TRIAL("Folder parts: a share reached with the login held, or with one typed in t
     reach.places(places);
     listened(reach, heard, hooks);
     reach.reach(Share{"teka", "Biblioteka", "", ""});
-    reach.left();
+    reach.leave();
     QUIETED(desk.loop);
 
     OUGHT(heard.empty());
@@ -483,12 +483,12 @@ TRIAL("Folder parts: a share through the system's window, failed, asked again, g
 
     heard.clear();
     reach.relogin();
-    reach.unreached();
+    reach.give_up();
 
     SAME(heard, (std::vector<std::string>{"restated"}));
     OUGHT(reach.reaching().stage == Reaching::Stage::none);
 
-    reach.unreached();
+    reach.give_up();
     reach.relogin();
     QUIETED(desk.loop);
 
@@ -503,12 +503,12 @@ TRIAL("Folder parts: a share through the system's window, failed, asked again, g
     OUGHT(reach.reaching().kind == tal::Kind::missing);
     SAME(desk.slow->prompted, 3);
 
-    reach.left();
+    reach.leave();
 
     OUGHT(reach.reaching().stage == Reaching::Stage::none);
 
     reach.stand(Reaching{Reaching::Stage::offline, "/net/teka/Biblioteka"});
-    reach.left();
+    reach.leave();
 
     OUGHT(reach.reaching().stage == Reaching::Stage::offline);
 }

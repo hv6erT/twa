@@ -228,7 +228,7 @@ public:
 
     [[nodiscard]] std::vector<Edited> targets() const;
 
-    void saved_as(std::vector<std::size_t> done, std::size_t total, std::string trouble);
+    void take_save(std::vector<std::size_t> done, std::size_t total, std::string trouble);
 
     void relook();
 
@@ -246,7 +246,7 @@ public:
 
     [[nodiscard]] std::vector<bool> sounds() const;
 
-    void checked_in(std::vector<std::optional<Checked>> found, std::vector<std::vector<Beside>> beside, bool album_whole);
+    void take_checks(std::vector<std::optional<Checked>> found, std::vector<std::vector<Beside>> beside, bool album_whole);
 
     void checking(std::optional<int> percent);
 
@@ -266,7 +266,7 @@ public:
 
     [[nodiscard]] std::vector<std::optional<Track>> released_tracks() const;
 
-    void brainzed_in(std::vector<Brainz> found);
+    void take_releases(std::vector<Brainz> found);
 
     [[nodiscard]] const std::vector<Brainz>& brainz() const { return brainz_; }
 
@@ -278,7 +278,7 @@ public:
 
     void report(std::optional<tal::Spot> at = std::nullopt);
 
-    void reported_as(std::string said, bool good, std::optional<tal::Path> asking = std::nullopt);
+    void take_report(std::string said, bool good, std::optional<tal::Path> asking = std::nullopt);
 
     [[nodiscard]] const std::string& reported() const { return reported_; }
 
@@ -303,40 +303,40 @@ public:
 protected:
     void show(std::optional<tal::fs::Entry> entry) override;
 
-    void marked() override;
+    void follow_marks() override;
 
     [[nodiscard]] bool fitting(const FolderCard& source) const override;
 
 private:
-    void held(std::vector<tal::fs::Entry> entries);
+    void hold(std::vector<tal::fs::Entry> entries);
 
-    void released();
+    void release();
 
-    [[nodiscard]] tal::Task<void> looked(std::vector<tal::Path> where, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> show_looked(std::vector<tal::Path> where, std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> read(std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> itemized(tal::fs::Entry entry, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> read_item(tal::fs::Entry entry, std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> best_looked(Item item, std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> best_toggled(Item item, std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> rated(std::shared_ptr<Inquiry> asking, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> read_rating(std::shared_ptr<Inquiry> asking, std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> sampled(tal::Path one, tal::Path other, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> compare_bytes(tal::Path one, tal::Path other, std::uint64_t generation);
 
     [[nodiscard]] std::string row_said(const SheetRow& row) const;
 
-    [[nodiscard]] tal::Task<void> carried(tal::fs::Entry from, std::vector<tal::fs::Entry> onto, std::vector<std::string> keys);
+    [[nodiscard]] tal::Task<void> carry_values(tal::fs::Entry from, std::vector<tal::fs::Entry> onto, std::vector<std::string> keys);
 
-    void pended(std::vector<Change> changes);
+    void pend(std::vector<Change> changes);
 
-    void sheeted();
+    void make_sheet();
 
     [[nodiscard]] std::vector<tal::Path> paths() const;
 
-    [[nodiscard]] tal::Task<void> printed_whole(tal::Path root, std::string place);
+    [[nodiscard]] tal::Task<void> print_bytes(tal::Path root, std::string place);
 
     tal::Port<tal::fs::Files> files_;
     std::vector<tal::fs::Entry> entries_;
@@ -454,7 +454,7 @@ private:
 
     void reshown();
 
-    void sided();
+    void set_columns();
 
     void acts_shown();
 
@@ -462,37 +462,37 @@ private:
 
     void spin(bool loading);
 
-    void spun();
+    void turn_spinner();
 
     [[nodiscard]] std::string spinning_after(const std::string& text) const;
 
     void standing_shown(const std::string& said);
 
-    void barred();
+    void show_bar();
 
-    void switched(std::size_t which);
+    void turn_switch(std::size_t which);
 
-    void stepped(bool forward);
+    void step_section(bool forward);
 
-    void reached(std::size_t section, bool focusing);
+    void reach(std::size_t section, bool focusing);
 
-    void keyed(tal::KeyEvent& what);
+    void answer_key(tal::KeyEvent& what);
 
-    void entered();
+    void enter();
 
     [[nodiscard]] bool acted(const SheetRow& row);
 
     void edit(const SheetRow& row);
 
-    void edited(tal::KeyEvent& what);
+    void answer_field_key(tal::KeyEvent& what);
 
     [[nodiscard]] bool given();
 
-    void ended();
+    void end_change();
 
-    void noted();
+    void show_notes();
 
-    void stepped_date(bool up);
+    void step_date(bool up);
 
     [[nodiscard]] const SheetRow* row_under() const;
 
@@ -555,7 +555,7 @@ public:
 
     [[nodiscard]] const std::vector<std::string>& values() const;
 
-    void refused(std::string why);
+    void refuse(std::string why);
 
     void focused();
 

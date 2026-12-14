@@ -17,19 +17,19 @@ namespace twa {
 // The card of a `shell` can run it again once it ended (`again`).
 ConsoleCard::ConsoleCard(tal::Command command, std::string name, tal::Port<tal::Processes> processes, tal::Port<tal::Clipboard> clipboard, bool shell)
     : command_(std::move(command)), name_(std::move(name)), processes_(std::move(processes)), clipboard_(std::move(clipboard)), shell_(shell) {
-    made();
+    take_terminal();
 }
 
 // A terminal of the command, heard to end: then how it ended is kept and the views hear
 // `Restated`.
-void ConsoleCard::made() {
+void ConsoleCard::take_terminal() {
     terminal_ = std::make_shared<tal::Terminal>(command_, 5000, processes_, clipboard_);
     finished_ = terminal_->on<tal::Finished>([this](tal::Finished& what) {
         exit_ = what.exit;
 
         Restated told_on;
 
-        told(told_on);
+        tell(told_on);
     });
 }
 
@@ -54,11 +54,11 @@ void ConsoleCard::again() {
     if (!shell_ || !exit_) return;
 
     exit_.reset();
-    made();
+    take_terminal();
 
     Restated told_on;
 
-    told(told_on);
+    tell(told_on);
     run();
 }
 
@@ -66,7 +66,7 @@ void ConsoleCard::again() {
 void ConsoleCard::close() {
     CloseAsked asked{*this};
 
-    told(asked);
+    tell(asked);
 }
 
 // How the program ended, for the line under its screen; of a `shell`, with how to run it again.
@@ -104,10 +104,10 @@ ConsoleView::ConsoleView(std::shared_ptr<ConsoleCard> card) : View(card) {
 
     column_ = &children().add<tal::Column>();
 
-    hooks_.add(card->on<Restated>([this](Restated&) { stated(); }));
-    hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) { keyed(what); }, tal::Phase::capture));
+    hooks_.add(card->on<Restated>([this](Restated&) { show_state(); }));
+    hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) { answer_key(what); }, tal::Phase::capture));
 
-    stated();
+    show_state();
 }
 
 // The card shown.
@@ -124,7 +124,7 @@ void ConsoleView::focus_in() {
 // The terminal of the card, and once the program has ended the line of how it ended under it, cut
 // short with "…" when it is too long. A new terminal of the card (`ConsoleCard::again`) takes the
 // place of the one before, and the focus when the view held it.
-void ConsoleView::stated() {
+void ConsoleView::show_state() {
     const std::shared_ptr<tal::Terminal>& terminal = console().terminal();
 
     if (status_ != nullptr) {
@@ -158,7 +158,7 @@ void ConsoleView::stated() {
 
 // Once the program has ended: Enter closes the card, or runs the shell again; Ctrl+W closes the
 // card of a shell.
-void ConsoleView::keyed(tal::KeyEvent& what) {
+void ConsoleView::answer_key(tal::KeyEvent& what) {
     if (!console().exit()) return;
 
     if (what.key == tal::Key{tal::Code::enter}) {

@@ -137,7 +137,7 @@ PropertiesCard::PropertiesCard(tal::Port<tal::fs::Files> files, std::optional<ta
 
     if (entry) one.push_back(std::move(*entry));
 
-    held(std::move(one));
+    hold(std::move(one));
 }
 
 // Stops the reading before the rest goes.
@@ -148,14 +148,14 @@ PropertiesCard::~PropertiesCard() { looks_.cancel(); }
 std::shared_ptr<PropertiesCard> PropertiesCard::restored(tal::Port<tal::fs::Files> files, const tal::json::Value& record) {
     auto made = std::make_shared<PropertiesCard>(std::move(files));
 
-    made->named_from(record);
-    made->followed_from(record);
+    made->take_id(record);
+    made->take_followed(record);
     made->filter_ = PropertyFilter{text_of(record, "filter")};
     made->sieving_ = Sieving{flag_of(record, "editable", true), flag_of(record, "changed"), flag_of(record, "filled")};
     made->pinned_ = flag_of(record, "pinned");
 
     if (const std::string path = text_of(record, "path"); !path.empty())
-        if (const std::optional<tal::Path> where = tal::Path::restored(path)) made->looks_.run(made->looked({*where}, made->generation_));
+        if (const std::optional<tal::Path> where = tal::Path::restored(path)) made->looks_.run(made->show_looked({*where}, made->generation_));
 
     return made;
 }
@@ -182,7 +182,7 @@ tal::json::Value PropertiesCard::saved() const {
     made.put("changed", sieving_.changed);
     made.put("filled", sieving_.filled);
     made.put("pinned", pinned_);
-    followed_into(made);
+    put_followed(made);
 
     return made;
 }
@@ -204,7 +204,7 @@ void PropertiesCard::filter(PropertyFilter one) {
 
     Moved made;
 
-    told(made);
+    tell(made);
 }
 
 // Narrows the sheet by the switches `how` (`Moved`).
@@ -213,7 +213,7 @@ void PropertiesCard::sieving(Sieving how) {
 
     Moved made;
 
-    told(made);
+    tell(made);
 }
 
 // Pins the filter, so that it stays when the card shows another entry, or unpins it (`Moved`).
@@ -222,7 +222,7 @@ void PropertiesCard::pin(bool on) {
 
     Moved made;
 
-    told(made);
+    tell(made);
 }
 
 // The rows in sight as lines of text, "name: value" (`row_said`), each group under its title; that
@@ -248,14 +248,14 @@ void PropertiesCard::back() {
     if (passing_) {
         CloseAsked made{*this};
 
-        told(made);
+        tell(made);
 
         return;
     }
 
     ReturnAsked made{*this};
 
-    told(made);
+    tell(made);
 }
 
 // The card shows one side of a comparison: it does not last in the layout, and Esc closes it.
@@ -286,7 +286,7 @@ std::vector<Identity> PropertiesCard::identities() const {
 void PropertiesCard::toggle_season(int season) {
     if (!open_seasons_.erase(season)) open_seasons_.insert(season);
 
-    sheeted();
+    make_sheet();
 }
 
 // Asks for the file of the item at `path` to be opened (`FileOpenAsked`), as a folder card opens
@@ -303,7 +303,7 @@ void PropertiesCard::open(const std::string& path) {
 
             FileOpenAsked asked{files_, std::move(entry)};
 
-            told(asked);
+            tell(asked);
 
             return;
         }
@@ -315,7 +315,7 @@ void PropertiesCard::pick(const std::string& key) {
 
     Moved made;
 
-    told(made);
+    tell(made);
 }
 
 // What Ctrl+C copies: the rows picked, a value alone or several as "name: value" lines
@@ -376,14 +376,14 @@ RowState PropertiesCard::state_of(const SheetRow& row) const {
 }
 
 // Gives the row `row` the value `raw` for every entry shown (a row of the item, for the item), a
-// change that waits (`pended`), or why it cannot be: the row is locked, or the value is refused
+// change that waits (`pend`), or why it cannot be: the row is locked, or the value is refused
 // (`refusal`). The address pasted in the row of the link of an item asks for the item to be
 // searched by it (`LinkGiven`), or is refused as one twa does not know. A moment is written as the
 // language writes it. The value they all hold already is no change: what waited for the row goes.
 std::optional<std::string> PropertiesCard::give(const SheetRow& row, std::string raw) {
     if (row.key == "sums.compare") {
         compared_ = std::move(raw);
-        sheeted();
+        make_sheet();
 
         if (!compared_.empty() && (checked_.empty() || !checked_.front())) check();
 
@@ -403,7 +403,7 @@ std::optional<std::string> PropertiesCard::give(const SheetRow& row, std::string
 
         LinkGiven given{*this, item_->where, typed};
 
-        told(given);
+        tell(given);
 
         return std::nullopt;
     }
@@ -425,13 +425,13 @@ std::optional<std::string> PropertiesCard::give(const SheetRow& row, std::string
     if (same) {
         std::erase_if(pending_, [&row, &to](const Change& one) { return one.key == row.key && std::any_of(to.begin(), to.end(), [&one](const tal::Path& where) { return touches(one, where); }); });
 
-        if (pending_.empty()) released();
-        else sheeted();
+        if (pending_.empty()) release();
+        else make_sheet();
 
         return std::nullopt;
     }
 
-    pended({Change{row.key, row.label, std::move(raw), was != nullptr ? was->value : std::string{}, to, 0}});
+    pend({Change{row.key, row.label, std::move(raw), was != nullptr ? was->value : std::string{}, to, 0}});
 
     return std::nullopt;
 }
@@ -453,14 +453,14 @@ std::optional<std::string> PropertiesCard::give_each(const SheetRow& row, std::v
         if (held != raws[at]) made.push_back(Change{row.key, row.label, raws[at], held, {entries_[at].where}, 0});
     }
 
-    pended(std::move(made));
+    pend(std::move(made));
 
     return std::nullopt;
 }
 
 // Puts `changes` among those waiting as one batch, each in place of one waiting for the same row
 // of the same entries, and shows them.
-void PropertiesCard::pended(std::vector<Change> changes) {
+void PropertiesCard::pend(std::vector<Change> changes) {
     if (!changes.empty()) ++batch_;
 
     for (Change& one : changes) {
@@ -471,7 +471,7 @@ void PropertiesCard::pended(std::vector<Change> changes) {
 
     saved_.clear();
     trouble_.clear();
-    sheeted();
+    make_sheet();
 }
 
 // Ctrl+Z before saving: the last batch of changes waiting goes; whether there was one.
@@ -482,8 +482,8 @@ bool PropertiesCard::take_back() {
 
     std::erase_if(pending_, [last](const Change& one) { return one.batch == last; });
 
-    if (pending_.empty()) released();
-    else sheeted();
+    if (pending_.empty()) release();
+    else make_sheet();
 
     return true;
 }
@@ -494,7 +494,7 @@ void PropertiesCard::discard() {
 
     pending_.clear();
     carried_.clear();
-    released();
+    release();
 }
 
 // Ctrl+S: asks to save every change waiting (`SaveAsked`); the rows they change are being saved
@@ -504,11 +504,11 @@ void PropertiesCard::save() {
 
     saving_ = true;
     trouble_.clear();
-    sheeted();
+    make_sheet();
 
     SaveAsked asked{*this, pending_};
 
-    told(asked);
+    tell(asked);
 }
 
 // Asks for the values of the row of `key`, each entry's own, to be shown in a table
@@ -516,7 +516,7 @@ void PropertiesCard::save() {
 void PropertiesCard::ask_values(const std::string& key) {
     ValuesAsked asked{*this, key};
 
-    told(asked);
+    tell(asked);
 }
 
 // The saved rows lose their sign, and what was done with MediaInfo (with the question of writing
@@ -530,7 +530,7 @@ void PropertiesCard::calm() {
 
     Moved made;
 
-    told(made);
+    tell(made);
 }
 
 // The entries the changes waiting are of, with what was read of them: those shown, and those the
@@ -550,7 +550,7 @@ std::vector<Edited> PropertiesCard::targets() const {
 // waiting, with `trouble` why. The rows written are saved until the next move, the entries are
 // looked up again (at their new names), and with nothing waiting the card follows the cursor
 // again (`SaveEnded`), or asks for the album card in a library of music (`refitted`).
-void PropertiesCard::saved_as(std::vector<std::size_t> done, std::size_t total, std::string trouble) {
+void PropertiesCard::take_save(std::vector<std::size_t> done, std::size_t total, std::string trouble) {
     if (!saving_) return;
 
     const bool describing = pending_.size() != total || total == 0;
@@ -575,12 +575,12 @@ void PropertiesCard::saved_as(std::vector<std::size_t> done, std::size_t total, 
 
     for (const tal::fs::Entry& one : entries_) paths.push_back(renamed_to(written, one.where).value_or(one.where));
 
-    looks_.run(looked(std::move(paths), ++generation_));
+    looks_.run(show_looked(std::move(paths), ++generation_));
 
     SaveEnded ended{*this, trouble_.empty()};
 
-    told(ended);
-    refitted();
+    tell(ended);
+    ask_refit();
 }
 
 // Looks the entries shown up again, after their properties changed.
@@ -589,11 +589,11 @@ void PropertiesCard::relook() {
 
     for (const tal::fs::Entry& one : entries_) paths.push_back(one.where);
 
-    looks_.run(looked(std::move(paths), ++generation_));
+    looks_.run(show_looked(std::move(paths), ++generation_));
 }
 
 // Shows the entry at `where`, looked up, in the place of those shown.
-void PropertiesCard::look(tal::Path where) { looks_.run(looked({std::move(where)}, ++generation_)); }
+void PropertiesCard::look(tal::Path where) { looks_.run(show_looked({std::move(where)}, ++generation_)); }
 
 // Alt+Y (Sprawdź): asks that the files shown be read whole (`CheckAsked`), for their sums and the
 // check of their sound; nothing while they are checked or when only folders are shown.
@@ -602,7 +602,7 @@ void PropertiesCard::check() {
 
     CheckAsked made{*this};
 
-    told(made);
+    tell(made);
 }
 
 // Whether the film of the item shown has the print of all its bytes.
@@ -615,20 +615,20 @@ bool PropertiesCard::counted() const {
 }
 
 // "Count the whole": the print of all the bytes of the film of the item shown, in the background
-// (`printed_whole`); nothing where there is no such film, or while it is counted or once it is.
+// (`print_bytes`); nothing where there is no such film, or while it is counted or once it is.
 void PropertiesCard::print_whole() {
     if (!printable_ || printing_ || counted()) return;
 
     printing_ = true;
     trouble_.clear();
-    sheeted();
-    wholes_.run(printed_whole(printable_->first, printable_->second));
+    make_sheet();
+    wholes_.run(print_bytes(printable_->first, printable_->second));
 }
 
 // The print of all the bytes of the film at `place` of the library at `root`, kept in the prints
 // of the library with what it knew of the film (else what its name says) and written; the sheet
 // shows it, or the trouble that stopped it.
-tal::Task<void> PropertiesCard::printed_whole(tal::Path root, std::string place) {
+tal::Task<void> PropertiesCard::print_bytes(tal::Path root, std::string place) {
     Prints prints{files_, root};
     Printed made;
 
@@ -640,7 +640,7 @@ tal::Task<void> PropertiesCard::printed_whole(tal::Path root, std::string place)
     } catch (const tal::Trouble& why) {
         printing_ = false;
         trouble_ = why.what();
-        sheeted();
+        make_sheet();
 
         co_return;
     }
@@ -668,7 +668,7 @@ tal::Task<void> PropertiesCard::printed_whole(tal::Path root, std::string place)
 
     counted_ = std::move(made);
     printing_ = false;
-    sheeted();
+    make_sheet();
 }
 
 // Which of the entries shown are sound, by what they were read to be.
@@ -682,13 +682,13 @@ std::vector<bool> PropertiesCard::sounds() const {
 
 // The checks kept of the entries shown (`found`, one for each, in their order), the sums beside
 // them and whether they are one whole album; the sheet follows.
-void PropertiesCard::checked_in(std::vector<std::optional<Checked>> found, std::vector<std::vector<Beside>> beside, bool album_whole) {
+void PropertiesCard::take_checks(std::vector<std::optional<Checked>> found, std::vector<std::vector<Beside>> beside, bool album_whole) {
     checked_ = std::move(found);
     beside_ = std::move(beside);
     album_whole_ = album_whole;
     checked_.resize(entries_.size());
     beside_.resize(entries_.size());
-    sheeted();
+    make_sheet();
 }
 
 // How far the check of the entries shown is, in percent; none once it ended. The sheet follows.
@@ -696,13 +696,13 @@ void PropertiesCard::checking(std::optional<int> percent) {
     if (checking_ == percent) return;
 
     checking_ = percent;
-    sheeted();
+    make_sheet();
 }
 
 // Folds the other fields of the tags out, or back (Inne pola).
 void PropertiesCard::toggle_others() {
     others_open_ = !others_open_;
-    sheeted();
+    make_sheet();
 }
 
 // Enter on the version of an item: its mark of the best possible put on or taken off
@@ -722,7 +722,7 @@ tal::Task<void> PropertiesCard::best_looked(Item item, std::uint64_t generation)
     if (generation != generation_) co_return;
 
     best_ = marked;
-    sheeted();
+    make_sheet();
 }
 
 // The mark of the best possible of the item `item` switched (`best_switched`), the sheet following
@@ -737,7 +737,7 @@ tal::Task<void> PropertiesCard::best_toggled(Item item, std::uint64_t generation
         if (generation != generation_) co_return;
 
         trouble_ = why.what();
-        sheeted();
+        make_sheet();
 
         co_return;
     }
@@ -745,7 +745,7 @@ tal::Task<void> PropertiesCard::best_toggled(Item item, std::uint64_t generation
     if (generation != generation_) co_return;
 
     best_ = on;
-    sheeted();
+    make_sheet();
 }
 
 // Enter on the loudness measured (`album` for the album's): the gain and the peak of each track as
@@ -779,7 +779,7 @@ bool PropertiesCard::measured_taken(bool album) {
         made.push_back(Change{"tags.album_peak", album_peak != nullptr ? album_peak->label : std::string{}, peak_written(together.peak), {}, paths(), 0});
     }
 
-    pended(std::move(made));
+    pend(std::move(made));
 
     return true;
 }
@@ -801,10 +801,10 @@ std::vector<std::optional<Track>> PropertiesCard::released_tracks() const {
 }
 
 // What MusicBrainz says of each entry shown (`ReleaseLookups`); the sheet follows.
-void PropertiesCard::brainzed_in(std::vector<Brainz> found) {
+void PropertiesCard::take_releases(std::vector<Brainz> found) {
     brainz_ = std::move(found);
     brainz_.resize(entries_.size());
-    sheeted();
+    make_sheet();
 }
 
 // What Ctrl+B on the row of `key` changes: the value MusicBrainz says, each entry its own, for the
@@ -835,7 +835,7 @@ bool PropertiesCard::brainz_taken(const std::string& key) {
 
     if (made.empty()) return false;
 
-    pended(std::move(made));
+    pend(std::move(made));
 
     return true;
 }
@@ -848,19 +848,19 @@ void PropertiesCard::report(std::optional<tal::Spot> at) {
 
     ReportAsked made{*this, at};
 
-    told(made);
+    tell(made);
 }
 
 // What was done with the report: `said`, which went (`good`) or not; `asking` the file that is
 // there already, which the next save of the report there writes over (`overwrites`).
-void PropertiesCard::reported_as(std::string said, bool good, std::optional<tal::Path> asking) {
+void PropertiesCard::take_report(std::string said, bool good, std::optional<tal::Path> asking) {
     reported_ = std::move(said);
     reported_good_ = good;
     overwriting_ = std::move(asking);
 
     Moved made;
 
-    told(made);
+    tell(made);
 }
 
 // Ctrl+R: the entries shown read again, and MusicBrainz asked again for their releases.
@@ -870,7 +870,7 @@ void PropertiesCard::refresh() {
 }
 
 // Alt+P: the rows picked that change, as the entry under the cursor of the folder card followed has
-// them, carried onto the others marked there, as changes that wait (`carried`); false when there is
+// them, carried onto the others marked there, as changes that wait (`carry_values`); false when there is
 // nothing to carry or nothing to take it.
 bool PropertiesCard::carry() {
     FolderCard* from = source();
@@ -888,7 +888,7 @@ bool PropertiesCard::carry() {
 
     if (keys.empty() || onto.empty() || saving_) return false;
 
-    looks_.run(carried(*current, std::move(onto), std::move(keys)));
+    looks_.run(carry_values(*current, std::move(onto), std::move(keys)));
 
     return true;
 }
@@ -896,7 +896,7 @@ bool PropertiesCard::carry() {
 // Reads what `from` and the entries `onto` are, then puts the values of the rows `keys` of `from`
 // onto them as changes waiting, one batch; a row that `from` lacks, or one locked on an entry, is
 // passed over there.
-tal::Task<void> PropertiesCard::carried(tal::fs::Entry from, std::vector<tal::fs::Entry> onto, std::vector<std::string> keys) {
+tal::Task<void> PropertiesCard::carry_values(tal::fs::Entry from, std::vector<tal::fs::Entry> onto, std::vector<std::string> keys) {
     const auto reading = [this](const tal::fs::Entry& entry) -> tal::Task<std::optional<tal::meta::Description>> {
         if (foldered(entry)) co_return std::nullopt;
 
@@ -931,7 +931,7 @@ tal::Task<void> PropertiesCard::carried(tal::fs::Entry from, std::vector<tal::fs
         carried_.push_back(Edited{one, std::move(described)});
     }
 
-    pended(std::move(made));
+    pend(std::move(made));
 }
 
 // Shows `entry` (and those marked beside it, when several are marked in the card followed); while
@@ -947,7 +947,7 @@ void PropertiesCard::show(std::optional<tal::fs::Entry> entry) {
     std::vector<tal::fs::Entry> marked = from != nullptr ? from->marked() : std::vector<tal::fs::Entry>{};
 
     if (marked.size() > 1) {
-        held(std::move(marked));
+        hold(std::move(marked));
 
         return;
     }
@@ -956,26 +956,26 @@ void PropertiesCard::show(std::optional<tal::fs::Entry> entry) {
 
     if (entry) one.push_back(std::move(*entry));
 
-    held(std::move(one));
+    hold(std::move(one));
 }
 
 // The marks of the card followed changed: the entries shown follow.
-void PropertiesCard::marked() {
+void PropertiesCard::follow_marks() {
     if (const FolderCard* from = source()) show(from->subject());
 }
 
 // Nothing waits any more: the card follows the cursor again when it moved meanwhile, else shows its
 // entries anew; then it asks for the album card when it follows a folder of a library of music
 // (`refitted`).
-void PropertiesCard::released() {
+void PropertiesCard::release() {
     saved_.clear();
 
     const FolderCard* from = std::exchange(waiting_, false) ? source() : nullptr;
 
     if (from != nullptr) show(from->subject());
-    else sheeted();
+    else make_sheet();
 
-    refitted();
+    ask_refit();
 }
 
 // The properties fit any folder but one of a library of music, where the album card shows what is
@@ -985,7 +985,7 @@ bool PropertiesCard::fitting(const FolderCard& source) const { return busy() || 
 // Shows the entries at `where` looked up anew, as long as nothing else was shown meanwhile
 // (`generation`); one no longer there is left out. After a save, the card follows the cursor when
 // it moved meanwhile.
-tal::Task<void> PropertiesCard::looked(std::vector<tal::Path> where, std::uint64_t generation) {
+tal::Task<void> PropertiesCard::show_looked(std::vector<tal::Path> where, std::uint64_t generation) {
     std::vector<tal::fs::Entry> found;
 
     for (const tal::Path& one : where) {
@@ -1011,16 +1011,16 @@ tal::Task<void> PropertiesCard::looked(std::vector<tal::Path> where, std::uint64
 
     const std::set<std::string> kept = saved_;
 
-    held(std::move(found));
+    hold(std::move(found));
     saved_ = kept;
 }
 
 // Holds `entries` as those shown: the filter goes unless it is pinned (for others), the title
 // follows, and what they are is read anew (`read`), a single one also as an item of a library
-// (`itemized`); an entry shown before keeps what it was meanwhile, so that its rows stay put. Two
+// (`read_item`); an entry shown before keeps what it was meanwhile, so that its rows stay put. Two
 // files other than before are compared, only their different rows in sight, side A chosen, and when
-// they are of one size, whether their bytes are the same is found (`sampled`).
-void PropertiesCard::held(std::vector<tal::fs::Entry> entries) {
+// they are of one size, whether their bytes are the same is found (`compare_bytes`).
+void PropertiesCard::hold(std::vector<tal::fs::Entry> entries) {
     std::vector<std::optional<tal::meta::Description>> kept(entries.size());
     const bool same = entries.size() == entries_.size() && std::equal(entries.begin(), entries.end(), entries_.begin(), [](const tal::fs::Entry& left, const tal::fs::Entry& right) { return left.where.same(right.where); });
 
@@ -1066,13 +1066,13 @@ void PropertiesCard::held(std::vector<tal::fs::Entry> entries) {
 
     if (!same) sieving_.differing = comparing();
 
-    retitled();
-    sheeted();
+    tell_retitled();
+    make_sheet();
     looks_.run(read(generation_));
 
-    if (entries_.size() == 1) looks_.run(itemized(entries_.front(), generation_));
+    if (entries_.size() == 1) looks_.run(read_item(entries_.front(), generation_));
 
-    if (comparing() && !same_bytes_ && entries_[0].size == entries_[1].size) looks_.run(sampled(entries_[0].where, entries_[1].where, generation_));
+    if (comparing() && !same_bytes_ && entries_[0].size == entries_[1].size) looks_.run(compare_bytes(entries_[0].where, entries_[1].where, generation_));
 }
 
 // Reads what the files shown are (`tal::meta::described`), one after another, as long as nothing
@@ -1099,22 +1099,22 @@ tal::Task<void> PropertiesCard::read(std::uint64_t generation) {
         described_[at] = std::move(found);
         ++read_;
 
-        if (read_ == 1 || read_ % 25 == 0 || !reading()) sheeted();
+        if (read_ == 1 || read_ % 25 == 0 || !reading()) make_sheet();
     }
 
     ChecksAsked made{*this};
 
-    told(made);
+    tell(made);
 
     ReleasesAsked asked{*this, refreshing_};
 
     refreshing_ = false;
-    told(asked);
+    tell(asked);
 }
 
 // The rating IMDb's files give the item shown, by its number of IMDb, through the source of IMDb
 // among those `asking` consults: "8,7 (2,1 mln głosów)" beside the number; nothing without either.
-tal::Task<void> PropertiesCard::rated(std::shared_ptr<Inquiry> asking, std::uint64_t generation) {
+tal::Task<void> PropertiesCard::read_rating(std::shared_ptr<Inquiry> asking, std::uint64_t generation) {
     imdb_rating_.clear();
 
     if (asking == nullptr) co_return;
@@ -1140,14 +1140,14 @@ tal::Task<void> PropertiesCard::rated(std::shared_ptr<Inquiry> asking, std::uint
     else counted = std::to_string(votes);
 
     imdb_rating_ = said::sheet::imdb_rating(votes >= 1'000 ? 5 : votes, tal::text::number(*title->rating, 1), counted);
-    sheeted();
+    make_sheet();
 }
 
 // The item of `entry` read in the background (`item_of`), then its poster's picture
 // (`poster_read`), as long as nothing else is shown meanwhile (`generation`); the poster is loading
 // till then (`poster_loading`). For a series, then its episodes as the sources give them. The sheet
 // follows each.
-tal::Task<void> PropertiesCard::itemized(tal::fs::Entry entry, std::uint64_t generation) {
+tal::Task<void> PropertiesCard::read_item(tal::fs::Entry entry, std::uint64_t generation) {
     tal::Task<std::optional<Item>> finding = item_of(files_, std::move(entry), this_year(tal::Port<tal::Clock>{}));
     std::optional<Item> found = co_await std::move(finding);
 
@@ -1164,7 +1164,7 @@ tal::Task<void> PropertiesCard::itemized(tal::fs::Entry entry, std::uint64_t gen
         ++pictured_;
     }
 
-    sheeted();
+    make_sheet();
 
     if (item_ && item_->kind != NfoKind::episode) bests_.run(best_looked(*item_, generation));
 
@@ -1181,12 +1181,12 @@ tal::Task<void> PropertiesCard::itemized(tal::fs::Entry entry, std::uint64_t gen
             ++pictured_;
         }
 
-        sheeted();
+        make_sheet();
     }
 
     const std::shared_ptr<Inquiry> asking = inquiry();
 
-    co_await rated(asking, generation);
+    co_await read_rating(asking, generation);
 
     if (generation != generation_) co_return;
 
@@ -1203,20 +1203,20 @@ tal::Task<void> PropertiesCard::itemized(tal::fs::Entry entry, std::uint64_t gen
     if (generation != generation_) co_return;
 
     telecasts_ = std::move(got);
-    sheeted();
+    make_sheet();
 }
 
 // Whether the two files shown, at `one` and `other`, hold the same bytes (`same_bytes`), as long as
 // nothing else is shown meanwhile (`generation`); the sheet follows. The paths are taken when the
 // work is asked for, since it starts later, when the card may show others.
-tal::Task<void> PropertiesCard::sampled(tal::Path one, tal::Path other, std::uint64_t generation) {
+tal::Task<void> PropertiesCard::compare_bytes(tal::Path one, tal::Path other, std::uint64_t generation) {
     tal::Task<bool> sampling = same_bytes(files_, one, other);
     const bool same = co_await std::move(sampling);
 
     if (generation != generation_) co_return;
 
     same_bytes_ = same;
-    sheeted();
+    make_sheet();
 }
 
 // Whether the card compares the two files it shows: exactly two, none a folder, not shown as many
@@ -1237,7 +1237,7 @@ bool PropertiesCard::toggle_comparison() {
 
     merged_ = !merged_;
     sieving_.differing = !merged_;
-    sheeted();
+    make_sheet();
 
     return true;
 }
@@ -1248,7 +1248,7 @@ void PropertiesCard::choose(std::size_t side) {
 
     Moved made;
 
-    told(made);
+    tell(made);
 }
 
 // Enter in a comparison: asks for the card of the file of the side chosen (`SideShowAsked`).
@@ -1257,7 +1257,7 @@ void PropertiesCard::show_side() {
 
     SideShowAsked made{*this, entries_[side_]};
 
-    told(made);
+    tell(made);
 }
 
 // Del in a comparison: asks for the file of the side chosen to go to the trash (`SideTrashAsked`).
@@ -1266,7 +1266,7 @@ void PropertiesCard::discard_side() {
 
     SideTrashAsked made{*this, entries_[side_]};
 
-    told(made);
+    tell(made);
 }
 
 // The paths of the entries shown.
@@ -1282,7 +1282,7 @@ std::vector<tal::Path> PropertiesCard::paths() const {
 // `comparison_of`, with what is known of their bytes), with the numbers of an item and its state as
 // the recognition of the folder card followed has them; then the changes waiting put into it: each
 // row changed says its new value, and what it was beside it (`Moved`).
-void PropertiesCard::sheeted() {
+void PropertiesCard::make_sheet() {
     const FolderCard* from = source();
     const Recognition* known = from != nullptr ? from->recognition() : nullptr;
     std::vector<SheetSource> sources;
@@ -1384,7 +1384,7 @@ void PropertiesCard::sheeted() {
 
     Moved made;
 
-    told(made);
+    tell(made);
 }
 
 // The lines of the table of a view. With nothing narrowing the sheet, the groups of the section
@@ -1775,7 +1775,7 @@ private:
 //
 // A letter typed in the field narrows the rows at once; Enter or Tab goes to the rows, ↑ and ↓ move
 // their cursor, Esc clears the filter (in an empty field, goes to the rows). In the rows: Enter or
-// F2 changes the row (`entered`); Space picks it for copying (Ctrl+C copies, `copied`); Ctrl+S
+// F2 changes the row (`enter`); Space picks it for copying (Ctrl+C copies, `copied`); Ctrl+S
 // saves what waits, Ctrl+Z takes back the last change waiting (with none, the journal undoes), Esc
 // throws away what waits (with nothing waiting, clears the filter, and with none asks to go back to
 // the list followed); a digit rates a photo, ← and → turn it or close and open a season, P asks for
@@ -1824,7 +1824,7 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
 
         made.share(tal::Share{0, 0, static_cast<int>(which + 1)});
         switches_.push_back(&made);
-        hooks_.add(made.on<Switched>([this, which](Switched&) { switched(which); }));
+        hooks_.add(made.on<Switched>([this, which](Switched&) { turn_switch(which); }));
     }
 
     count_ = &filter.children().add<tal::Label>();
@@ -1892,7 +1892,7 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
             table_->current = code == tal::Code::up ? (*table_->current == 0 ? 0 : *table_->current - 1) : std::min(*table_->current + 1, rows_->rows() - 1);
         }
     }));
-    hooks_.add(table_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { keyed(what); }));
+    hooks_.add(table_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { answer_key(what); }));
     hooks_.add(actions_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
         act(what.row, std::nullopt);
@@ -1910,7 +1910,7 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
     hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
 
-        if (editor_ == nullptr) entered();
+        if (editor_ == nullptr) enter();
     }));
     hooks_.add(table_->on<tal::Changed>([this](tal::Changed& what) {
         if (!what.of(table_->current)) return;
@@ -1938,7 +1938,7 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
         }
 
         properties().calm();
-        barred();
+        show_bar();
         acts_shown();
 
         if (!narrowed()) return;
@@ -1951,10 +1951,10 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
     }));
     hooks_.add(sections_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
-        reached(what.row, true);
+        reach(what.row, true);
     }));
     hooks_.add(sections_->on<tal::Changed>([this](tal::Changed& what) {
-        if (what.of(sections_->current) && !reshowing_) reached(*sections_->current, false);
+        if (what.of(sections_->current) && !reshowing_) reach(*sections_->current, false);
     }));
     reshown();
 }
@@ -2149,7 +2149,7 @@ void PropertiesView::reshown() {
 
     parts_->set(sifted, narrow, std::move(busy), card.reading());
     rows_->set(sifted, narrow, section_, card);
-    sided();
+    set_columns();
     acts_shown();
     spin(loading);
 
@@ -2172,16 +2172,16 @@ void PropertiesView::reshown() {
         const std::optional<std::size_t> row = rows_->row_of(key_);
 
         if (!row || card.state_of(rows_->at(*row)->row.row) == RowState::locked || card.state_of(rows_->at(*row)->row.row) == RowState::saving) {
-            ended();
+            end_change();
         } else {
             table_->covered = *row;
             table_->current = *row;
-            noted();
+            show_notes();
         }
     }
 
     reshowing_ = false;
-    barred();
+    show_bar();
     poster_->vacant = cover_of(card);
     poster_->loading(card.poster_loading());
 
@@ -2244,7 +2244,7 @@ void PropertiesView::act(std::size_t row, std::optional<tal::Spot> at) {
 }
 
 // The spinner while something is `loading`: its first frame after 150 ms (once the view is in a
-// document), then a frame every tenth of a second (`spun`); when nothing loads, it stops and its
+// document), then a frame every tenth of a second (`turn_spinner`); when nothing loads, it stops and its
 // frames go.
 void PropertiesView::spin(bool loading) {
     if (loading) {
@@ -2254,7 +2254,7 @@ void PropertiesView::spin(bool loading) {
 
         if (tal::Document* in = document()) {
             spinner_ = in->after(150ms, [this](tal::Timer& again) {
-                spun();
+                turn_spinner();
                 again.again(100ms);
             });
         }
@@ -2271,7 +2271,7 @@ void PropertiesView::spin(bool loading) {
 }
 
 // The next frame of the spinner in the rows, the sections and the head.
-void PropertiesView::spun() {
+void PropertiesView::turn_spinner() {
     ++spin_;
 
     const std::string_view frame = spinner_frame(spin_ - 1);
@@ -2294,7 +2294,7 @@ std::string PropertiesView::spinning_after(const std::string& text) const {
 
 // The columns of the rows as the card is: of a comparison, A and B headed by the names of their
 // files, the side chosen with ▸ before it; else those of a card, without a heading.
-void PropertiesView::sided() {
+void PropertiesView::set_columns() {
     const PropertiesCard& card = properties();
 
     if (!card.comparing()) {
@@ -2335,7 +2335,7 @@ void PropertiesView::standing_shown(const std::string& said) {
 // none, in a comparison what its keys do, else what the signs mean. While changes wait (and no row
 // changes), the button "Save" stands at its right, as Ctrl+S; while the film of an item has no
 // print of all its bytes, the button "Count the whole" stands before it.
-void PropertiesView::barred() {
+void PropertiesView::show_bar() {
     const PropertiesCard& card = properties();
     const SheetRow* row = row_under();
     const std::size_t waiting = card.pending().size();
@@ -2396,7 +2396,7 @@ void PropertiesView::barred() {
 }
 
 // Turns the switch `which` (in the order of `switch_texts`).
-void PropertiesView::switched(std::size_t which) {
+void PropertiesView::turn_switch(std::size_t which) {
     PropertiesCard& card = properties();
     Sieving how = card.sieving();
 
@@ -2414,7 +2414,7 @@ void PropertiesView::switched(std::size_t which) {
 // The next section (`forward`) or the one before: shown in place of the one shown, the cursor at
 // its top; while the sheet is narrowed, the cursor goes to the first line of the next section in
 // sight.
-void PropertiesView::stepped(bool forward) {
+void PropertiesView::step_section(bool forward) {
     const std::size_t count = parts_->rows();
 
     if (count == 0) return;
@@ -2443,7 +2443,7 @@ void PropertiesView::stepped(bool forward) {
 
 // The section `section` shown, the cursor at its top (while the sheet is narrowed, the cursor at
 // its first line, when it has any in sight); the focus goes to the rows when `focusing`.
-void PropertiesView::reached(std::size_t section, bool focusing) {
+void PropertiesView::reach(std::size_t section, bool focusing) {
     if (!narrowed()) {
         if (section != section_) {
             section_ = section;
@@ -2458,7 +2458,7 @@ void PropertiesView::reached(std::size_t section, bool focusing) {
 }
 
 // The keys of the rows (see the view).
-void PropertiesView::keyed(tal::KeyEvent& what) {
+void PropertiesView::answer_key(tal::KeyEvent& what) {
     if (editor_ != nullptr) return;
 
     PropertiesCard& card = properties();
@@ -2470,7 +2470,7 @@ void PropertiesView::keyed(tal::KeyEvent& what) {
 
     if (code == tal::Code::tab && (plain || what.key.mods() == tal::Mods{.shift = true})) {
         what.take();
-        stepped(plain);
+        step_section(plain);
     } else if (card.comparing() && plain && (code == tal::Code::left || code == tal::Code::right)) {
         what.take();
         card.choose(code == tal::Code::left ? 0 : 1);
@@ -2479,7 +2479,7 @@ void PropertiesView::keyed(tal::KeyEvent& what) {
         card.discard_side();
     } else if (plain && code == tal::Code::f2) {
         what.take();
-        entered();
+        enter();
     } else if (ctrl && what.key.letter() == U's') {
         what.take();
         card.save();
@@ -2516,7 +2516,7 @@ void PropertiesView::keyed(tal::KeyEvent& what) {
 // action is taken (`acted`); a flag turns at once; a value of several that differ and is each one's
 // own opens the table of their values; any other value that changes opens its field (`edit`). A
 // row locked does nothing (the bar says why).
-void PropertiesView::entered() {
+void PropertiesView::enter() {
     if (properties().comparing()) {
         properties().show_side();
 
@@ -2594,7 +2594,7 @@ bool PropertiesView::acted(const SheetRow& row) {
 // several that differ), the cursor before the extension of a name; under the row the note of how it
 // goes, or the choices of a list.
 void PropertiesView::edit(const SheetRow& row) {
-    if (editor_ != nullptr) ended();
+    if (editor_ != nullptr) end_change();
 
     const std::optional<std::size_t> line = rows_->row_of(row.key);
 
@@ -2615,7 +2615,7 @@ void PropertiesView::edit(const SheetRow& row) {
     const std::size_t dot = row.key == "file.name" && !properties().entries().empty() && properties().entries().front().type != tal::fs::Type::folder ? shown.rfind('.') : std::string::npos;
 
     editor_->cursor = dot != std::string::npos && dot > 0 ? dot : shown.size();
-    editing_.add(editor_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { edited(what); }));
+    editing_.add(editor_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { answer_field_key(what); }));
     editing_.add(editor_->on<tal::Arranged>([this](tal::Arranged&) {
         if (editor_ == nullptr || !table_->focusing || !editor_->focusable()) return;
 
@@ -2628,18 +2628,18 @@ void PropertiesView::edit(const SheetRow& row) {
         wrong_.clear();
         editor_->drop_class("wrong");
         chosen_ = 0;
-        noted();
-        barred();
+        show_notes();
+        show_bar();
     }));
     table_->focusing = true;
-    noted();
-    barred();
+    show_notes();
+    show_bar();
 }
 
 // The lines under the row being changed: the choices of a list that the letters typed name (some
 // of them, the one chosen lit), else why the value is refused, else how the value goes (the rights
 // with their letters, a moment with how it is written).
-void PropertiesView::noted() {
+void PropertiesView::show_notes() {
     if (editor_ == nullptr || !table_->covered) return;
 
     const Rows::Line* line = rows_->at(*table_->covered);
@@ -2699,7 +2699,7 @@ void PropertiesView::noted() {
 // the row as it was, Tab takes it and changes the next row that changes; ↑ and ↓ move the choice of
 // a list, step the part of a moment under the cursor, or take the value and go on; Ctrl+N writes
 // now into a moment.
-void PropertiesView::edited(tal::KeyEvent& what) {
+void PropertiesView::answer_field_key(tal::KeyEvent& what) {
     if (editor_ == nullptr) return;
 
     const tal::Code code = what.key.code();
@@ -2718,7 +2718,7 @@ void PropertiesView::edited(tal::KeyEvent& what) {
 
     if (plain && code == tal::Code::escape) {
         what.take();
-        ended();
+        end_change();
 
         return;
     }
@@ -2749,14 +2749,14 @@ void PropertiesView::edited(tal::KeyEvent& what) {
         if (code == tal::Code::up && chosen_ > 0) --chosen_;
         else if (code == tal::Code::down) ++chosen_;
 
-        noted();
+        show_notes();
 
         return;
     }
 
     if (row->kind == RowKind::date && plain && (code == tal::Code::up || code == tal::Code::down)) {
         what.take();
-        stepped_date(code == tal::Code::up);
+        step_date(code == tal::Code::up);
 
         return;
     }
@@ -2784,7 +2784,7 @@ void PropertiesView::edited(tal::KeyEvent& what) {
 // ↑ or ↓ in the field of a moment: the part of it under the cursor (the year, the month, the day,
 // the hour, the minute, the second, in the order the language writes them) one more or one less,
 // the rest following as the calendar goes; a text that is no moment stays.
-void PropertiesView::stepped_date(bool up) {
+void PropertiesView::step_date(bool up) {
     const std::string text = *editor_->text;
     const std::optional<std::chrono::system_clock::time_point> when = stamped(text);
 
@@ -2857,7 +2857,7 @@ bool PropertiesView::given() {
     const Rows::Line* line = rows_->at(*table_->covered);
 
     if (line == nullptr || line->kind != Rows::Kind::row) {
-        ended();
+        end_change();
 
         return true;
     }
@@ -2875,7 +2875,7 @@ bool PropertiesView::given() {
         }
 
         if (chosen == nullptr) {
-            ended();
+            end_change();
 
             return true;
         }
@@ -2884,7 +2884,7 @@ bool PropertiesView::given() {
     }
 
     if (text == first_ && row.values.empty()) {
-        ended();
+        end_change();
 
         return true;
     }
@@ -2892,13 +2892,13 @@ bool PropertiesView::given() {
     if (std::optional<std::string> why = properties().give(row, text)) {
         wrong_ = *why;
         editor_->add_class("wrong");
-        noted();
-        barred();
+        show_notes();
+        show_bar();
 
         return false;
     }
 
-    ended();
+    end_change();
 
     return true;
 }
@@ -2906,7 +2906,7 @@ bool PropertiesView::given() {
 // Ends the change in the row: the field and the lines under the row go, the focus back to the
 // table. The field is kept until the next change ends, since this may run in a handler of its own
 // events.
-void PropertiesView::ended() {
+void PropertiesView::end_change() {
     if (editor_ == nullptr) return;
 
     editing_ = tal::Hooks{};
@@ -2922,7 +2922,7 @@ void PropertiesView::ended() {
     rows_->aided(std::nullopt);
     gone_ = table_->children().remove(*going);
     table_->focus();
-    barred();
+    show_bar();
 }
 
 // The rows of the table of values: each entry's name with its value.
@@ -2969,7 +2969,7 @@ private:
 // table of their names and values, a field that changes the value of the entry under the cursor of
 // the table (Enter there takes it and goes to the next), a note; "Number from 1" (Alt+N) for the
 // track numbers (`numbering`), each "n/count" in the order of the panel; "Take" (Ctrl+Enter) tells
-// `ValuesGiven` with every value, which may be refused (`refused`), the window staying open.
+// `ValuesGiven` with every value, which may be refused (`refuse`), the window staying open.
 ValuesForm::ValuesForm(std::string label, std::vector<std::string> names, std::vector<std::string> values, bool numbering)
     : Form(said::sheet::values::title(label)), rows_(std::make_shared<Rows>(std::move(names), std::move(values))) {
     add_class("values");
@@ -3025,7 +3025,7 @@ ValuesForm::ValuesForm(std::string label, std::vector<std::string> names, std::v
 const std::vector<std::string>& ValuesForm::values() const { return rows_->values(); }
 
 // Says why the values were refused; the window stays open.
-void ValuesForm::refused(std::string why) {
+void ValuesForm::refuse(std::string why) {
     note_->text = std::move(why);
     note_->add_class("warn");
 }

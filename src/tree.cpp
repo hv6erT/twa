@@ -13,11 +13,11 @@
 
 namespace twa {
 
-// The places of a tree card: the favourites, the known folders (`known`) and then the pinned ones
+// The places of a tree card: the favourites, the known folders (`hold_known`) and then the pinned ones
 // `favourites`, under a heading (none without favourites), then the folders of `folders`, whose
 // changes it tells on in its own rows.
 PlacesTree::PlacesTree(std::shared_ptr<FolderTree> folders, std::vector<tal::Path> favourites) : folders_(std::move(folders)), favourites_(std::move(favourites)) {
-    listed();
+    list_favourites();
     heard_ = folders_->on<tal::Changes>([this](tal::Changes& what) {
         if (what.kind == tal::Changes::Kind::reset) {
             told(tal::Changes{tal::Changes::Kind::reset});
@@ -88,14 +88,14 @@ std::optional<tal::Path> PlacesTree::place(std::size_t row) const {
 // Holds `given` as the pinned favourites, the rows told anew.
 void PlacesTree::favourites(std::vector<tal::Path> given) {
     favourites_ = std::move(given);
-    listed();
+    list_favourites();
     told(tal::Changes{tal::Changes::Kind::reset});
 }
 
 // Holds `given` as the known folders, each with the name it is shown by, the rows told anew.
-void PlacesTree::known(std::vector<std::pair<tal::Path, std::string>> given) {
+void PlacesTree::hold_known(std::vector<std::pair<tal::Path, std::string>> given) {
     known_ = std::move(given);
-    listed();
+    list_favourites();
     told(tal::Changes{tal::Changes::Kind::reset});
 }
 
@@ -106,7 +106,7 @@ bool PlacesTree::knows(const tal::Path& folder) const {
 
 // Lists the favourites: the known folders, then the pinned ones that are not among them, by name
 // (a root by its whole path).
-void PlacesTree::listed() {
+void PlacesTree::list_favourites() {
     listed_ = known_;
 
     for (const tal::Path& one : favourites_)
@@ -142,7 +142,7 @@ TreeCard::TreeCard(tal::Port<tal::fs::Files> files, std::vector<tal::Path> favou
     asking_ = folders_->reach()->on<LoginWanted>([this](LoginWanted& what) {
         LoginAsked asked{folders_->reach(), weak_from_this(), what.share, what.system};
 
-        told(asked);
+        tell(asked);
     });
     reads_.run(folders_->read());
     reads_.run(knew());
@@ -157,7 +157,7 @@ TreeCard::~TreeCard() {
     if (naming_) {
         NamingEnded told_on;
 
-        told(told_on);
+        tell(told_on);
     }
 }
 
@@ -166,7 +166,7 @@ TreeCard::~TreeCard() {
 std::shared_ptr<TreeCard> TreeCard::restored(tal::Port<tal::fs::Files> files, std::vector<tal::Path> favourites, bool hidden, const tal::json::Value& record) {
     auto made = std::make_shared<TreeCard>(std::move(files), std::move(favourites), hidden);
 
-    made->named_from(record);
+    made->take_id(record);
 
     if (record.kind() == tal::json::Kind::object)
         if (const tal::json::Value* led = record.find("leads"); led != nullptr && led->kind() == tal::json::Kind::string) made->follower_id_ = led->string();
@@ -202,7 +202,7 @@ void TreeCard::current(std::size_t row) {
 
     if (FolderCard* led = follower(); led != nullptr && !led->folder().same(*where)) led->go(*where);
 
-    looks_.run(looked(*where, generation_));
+    looks_.run(look_up(*where, generation_));
 }
 
 // The folder under the cursor, or none.
@@ -223,13 +223,13 @@ void TreeCard::favourites(std::vector<tal::Path> given) {
     const bool among = current_ >= places_->first();
 
     places_->favourites(std::move(given));
-    kept(was, among);
+    keep_cursor(was, among);
 }
 
 // Puts the cursor back on the folder `was` after the favourites changed: among the folders when it
 // stood there (`among`), else on its favourite while that one stays, else where it was; the views
 // are told (`Restated`).
-void TreeCard::kept(const std::optional<tal::Path>& was, bool among) {
+void TreeCard::keep_cursor(const std::optional<tal::Path>& was, bool among) {
     std::optional<std::size_t> row;
 
     if (was && among)
@@ -242,7 +242,7 @@ void TreeCard::kept(const std::optional<tal::Path>& was, bool among) {
 
     Restated made;
 
-    told(made);
+    tell(made);
 }
 
 // Leads `follower`: it shows the folder under the cursor from now on; the record keeps its id.
@@ -255,7 +255,7 @@ void TreeCard::lead(FolderCard& follower) {
 FolderCard* TreeCard::follower() const { return dynamic_cast<FolderCard*>(follower_.lock().get()); }
 
 // Opens the folders down to `folder`, whose row becomes current.
-void TreeCard::reveal(tal::Path folder) { reads_.run(revealed(std::move(folder))); }
+void TreeCard::reveal(tal::Path folder) { reads_.run(open_down_to(std::move(folder))); }
 
 // Asks the views to edit the name of the folder under the cursor on the spot (`NamingBegun`), the
 // cursor at its end; nothing on a favourite, this computer, a volume, a place of the network or
@@ -274,7 +274,7 @@ bool TreeCard::rename() {
 
     NamingBegun told_on{name, name.size(), {}};
 
-    told(told_on);
+    tell(told_on);
 
     return true;
 }
@@ -303,14 +303,14 @@ bool TreeCard::make_folder() {
 
     NamingBegun told_on{std::string{}, 0, naming_->fresh};
 
-    told(told_on);
+    tell(told_on);
 
     return true;
 }
 
 // The name typed so far: why it cannot be given (`Naming::flaw`, nothing for an empty name of a
 // new folder), told as `NamingChanged` when that changes.
-void TreeCard::typed(const std::string& text) {
+void TreeCard::take_typed(const std::string& text) {
     if (!naming_) return;
 
     std::string flaw = text.empty() && !naming_->from ? std::string{} : naming_flaw(text, taken());
@@ -321,14 +321,14 @@ void TreeCard::typed(const std::string& text) {
 
     NamingChanged told_on;
 
-    told(told_on);
+    tell(told_on);
 }
 
-// The name entered, by Enter or as the focus left (`left`), as `FolderCard::entered` takes it.
-void TreeCard::entered(const std::string& text, bool left) {
+// The name entered, by Enter or as the focus left (`left`), as `FolderCard::take_entered` takes it.
+void TreeCard::take_entered(const std::string& text, bool left) {
     if (!naming_) return;
 
-    typed(text);
+    take_typed(text);
     naming_->left = left;
 
     if (!naming_->flaw.empty()) {
@@ -345,12 +345,12 @@ void TreeCard::entered(const std::string& text, bool left) {
 
     NameEntered told_on{naming_->from, naming_in_ / (text.empty() ? fresh_folder(taken()) : text)};
 
-    told(told_on);
+    tell(told_on);
 }
 
 // The name entered could not be given, for `why`: it stands as the flaw for a better one, or, the
 // focus gone, the naming ends.
-void TreeCard::refused(std::string why) {
+void TreeCard::answer_refusal(std::string why) {
     if (!naming_) return;
 
     if (naming_->left) {
@@ -363,19 +363,19 @@ void TreeCard::refused(std::string why) {
 
     NamingChanged told_on;
 
-    told(told_on);
+    tell(told_on);
 }
 
 // The name was given: the naming ends.
-void TreeCard::named() { unnamed(false); }
+void TreeCard::answer_given() { end_naming(false); }
 
 // The naming is given up: the row of a new folder goes, the cursor back on the folder it was to
 // be made in, and the name stays as it was.
-void TreeCard::abandon() { unnamed(true); }
+void TreeCard::abandon() { end_naming(true); }
 
 // Ends the naming: the row of a new folder goes (the cursor back where it stood before it came,
 // with `back`, the views told `Restated`) and the views hear `NamingEnded`.
-void TreeCard::unnamed(bool back) {
+void TreeCard::end_naming(bool back) {
     if (!naming_) return;
 
     const bool made = !naming_->from;
@@ -387,7 +387,7 @@ void TreeCard::unnamed(bool back) {
 
     NamingEnded told_on;
 
-    told(told_on);
+    tell(told_on);
 
     if (!made || !back || was >= places_->rows()) return;
 
@@ -395,7 +395,7 @@ void TreeCard::unnamed(bool back) {
 
     Restated again;
 
-    told(again);
+    tell(again);
 }
 
 // The names of the folders the tree shows in the folder named in, but the one renamed.
@@ -417,7 +417,7 @@ void TreeCard::open() {
     if (const std::optional<tal::Path> where = place()) {
         TreeOpened made{*where};
 
-        told(made);
+        tell(made);
 
         return;
     }
@@ -435,7 +435,7 @@ void TreeCard::pin() {
     if (const std::optional<tal::Path> where = place(); where && !places_->knows(*where)) {
         TreePinned made{*where};
 
-        told(made);
+        tell(made);
     }
 }
 
@@ -459,7 +459,7 @@ void TreeCard::weigh() {
     }
 
     weighs_.cancel();
-    weighs_.run(weighed(std::move(folders)));
+    weighs_.run(weigh_each(std::move(folders)));
 }
 
 // How much the folder `folder` holds: none when it was not weighed, an empty value while it is.
@@ -497,12 +497,12 @@ tal::Task<void> TreeCard::knew() {
     const std::optional<tal::Path> was = place();
     const bool among = current_ >= places_->first();
 
-    places_->known(std::move(found));
-    kept(was, among);
+    places_->hold_known(std::move(found));
+    keep_cursor(was, among);
 }
 
 // Opens the folders down to `folder` and puts the cursor on its row.
-tal::Task<void> TreeCard::revealed(tal::Path folder) {
+tal::Task<void> TreeCard::open_down_to(tal::Path folder) {
     tal::Task<void> reading = folders_->read();
 
     co_await std::move(reading);
@@ -514,11 +514,11 @@ tal::Task<void> TreeCard::revealed(tal::Path folder) {
 
     Restated made;
 
-    told(made);
+    tell(made);
 }
 
 // Looks up the entry of `folder`, as long as the cursor stayed (`generation`).
-tal::Task<void> TreeCard::looked(tal::Path folder, std::size_t generation) {
+tal::Task<void> TreeCard::look_up(tal::Path folder, std::size_t generation) {
     std::optional<tal::fs::Entry> found;
 
     try {
@@ -532,7 +532,7 @@ tal::Task<void> TreeCard::looked(tal::Path folder, std::size_t generation) {
 }
 
 // Weighs `folders` one after another; the rows show each weight as it comes.
-tal::Task<void> TreeCard::weighed(std::vector<tal::Path> folders) {
+tal::Task<void> TreeCard::weigh_each(std::vector<tal::Path> folders) {
     for (const tal::Path& one : folders) {
         tal::Task<std::uint64_t> summing = summed(one);
         const std::uint64_t total = co_await std::move(summing);
@@ -541,7 +541,7 @@ tal::Task<void> TreeCard::weighed(std::vector<tal::Path> folders) {
 
         Restated made;
 
-        told(made);
+        tell(made);
     }
 }
 
@@ -608,7 +608,7 @@ std::optional<std::size_t> PlacesView::row_at(tal::Spot screen) const {
 }
 
 // The weights came: the rows are drawn again.
-void PlacesView::weighed() { repaint(); }
+void PlacesView::show_weights() { repaint(); }
 
 // The row as a tree draws it, then from the right end the weight of a folder weighed; the row aimed
 // at shows only as such (the state `drag`).
@@ -665,21 +665,21 @@ TreeView::TreeView(std::shared_ptr<TreeCard> card) : View(card) {
         what.take();
         tree_card().open();
     }));
-    hooks_.add(list_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { keyed(what); }));
+    hooks_.add(list_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { answer_key(what); }));
     hooks_.add(card->on<Restated>([this](Restated&) {
         if (*list_->current != tree_card().current()) list_->current = tree_card().current();
 
-        list_->weighed();
+        list_->show_weights();
     }));
-    hooks_.add(card->on<NamingBegun>([this](NamingBegun& what) { begun(what); }));
-    hooks_.add(card->on<NamingChanged>([this](NamingChanged&) { flawed(); }));
+    hooks_.add(card->on<NamingBegun>([this](NamingBegun& what) { begin_naming(what); }));
+    hooks_.add(card->on<NamingChanged>([this](NamingChanged&) { show_flaw(); }));
     hooks_.add(card->on<NamingEnded>([this](NamingEnded&) {
         typing_ = tal::Hook{};
         list_->unedit();
     }));
     hooks_.add(list_->on<tal::Entered>([this](tal::Entered& what) {
         what.take();
-        tree_card().entered(what.text, what.left);
+        tree_card().take_entered(what.text, what.left);
     }));
     hooks_.add(list_->on<tal::Abandoned>([this](tal::Abandoned& what) {
         what.take();
@@ -688,9 +688,9 @@ TreeView::TreeView(std::shared_ptr<TreeCard> card) : View(card) {
 }
 
 // The card began giving a name on the spot: the row's name is edited in the tree as `what` says,
-// each change of the text going to the card (`TreeCard::typed`), Enter or the focus leaving to
-// `TreeCard::entered`, Esc to `TreeCard::abandon`.
-void TreeView::begun(const NamingBegun& what) {
+// each change of the text going to the card (`TreeCard::take_typed`), Enter or the focus leaving to
+// `TreeCard::take_entered`, Esc to `TreeCard::abandon`.
+void TreeView::begin_naming(const NamingBegun& what) {
     const std::optional<Naming>& naming = tree_card().naming();
 
     if (!naming || naming->row >= list_->extent()) return;
@@ -702,13 +702,13 @@ void TreeView::begun(const NamingBegun& what) {
     if (field == nullptr) return;
 
     typing_ = field->on<tal::Changed>([this, field](tal::Changed& changed) {
-        if (changed.of(field->text)) tree_card().typed(*field->text);
+        if (changed.of(field->text)) tree_card().take_typed(*field->text);
     });
 }
 
 // The field of the name in the look of a wrong one (class "wrong") while the card finds a flaw in
 // it.
-void TreeView::flawed() {
+void TreeView::show_flaw() {
     tal::Field* field = list_->editor();
     const std::optional<Naming>& naming = tree_card().naming();
 
@@ -728,7 +728,7 @@ void TreeView::focus_in() { list_->focus(); }
 // folders; a letter typed adds to those typed and jumps (`PlacesTree::jumped`), the part "warn"
 // when no row begins with them; Backspace takes the last letter back, Esc forgets them; any other
 // key forgets them too and goes on to the places. While a name is edited the keys are the field's.
-void TreeView::keyed(tal::KeyEvent& what) {
+void TreeView::answer_key(tal::KeyEvent& what) {
     if (list_->editor() != nullptr) return;
 
     const tal::Mods mods = what.key.mods();

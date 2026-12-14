@@ -83,7 +83,7 @@ void furnished(Desk& desk) {
 
 // `folder` visited `many` times now in `visits`.
 void visited(Visits& visits, std::string_view folder, int many) {
-    for (int one = 0; one < many; ++one) visits.visited(Path{folder}, std::chrono::system_clock::now());
+    for (int one = 0; one < many; ++one) visits.visit(Path{folder}, std::chrono::system_clock::now());
 }
 
 // Whether something stands at `where` on the disk of `desk`.
@@ -113,11 +113,11 @@ TRIAL("Visits: a score halved each week, the most visited first, two hundred at 
     const Visits::Time now{std::chrono::seconds{1'800'000'000}};
     Visits visits;
 
-    for (int one = 0; one < 3; ++one) visits.visited(Path{"/a"}, now - Visits::half);
+    for (int one = 0; one < 3; ++one) visits.visit(Path{"/a"}, now - Visits::half);
 
-    visits.visited(Path{"/b"}, now);
-    visits.visited(Path{"/b"}, now);
-    visits.visited(Path{"/c"}, now);
+    visits.visit(Path{"/b"}, now);
+    visits.visit(Path{"/b"}, now);
+    visits.visit(Path{"/c"}, now);
 
     SAME(visits.score(Path{"/a"}, now - Visits::half), 3.0);
     SAME(visits.score(Path{"/a"}, now), 1.5);
@@ -129,7 +129,7 @@ TRIAL("Visits: a score halved each week, the most visited first, two hundred at 
     SAME(visits.top(2, now, {}), (std::vector<Path>{Path{"/b"}, Path{"/a"}}));
     SAME(visits.top(6, now, {Path{"/b"}}), (std::vector<Path>{Path{"/a"}, Path{"/c"}}));
 
-    visits.visited(Path{"/a"}, now);
+    visits.visit(Path{"/a"}, now);
 
     SAME(visits.score(Path{"/a"}, now), 2.5);
     SAME(visits.top(1, now, {}), (std::vector<Path>{Path{"/a"}}));
@@ -149,8 +149,8 @@ TRIAL("Visits: a score halved each week, the most visited first, two hundred at 
 
     Visits quick;
 
-    quick.visited(Path{"/p"}, now + std::chrono::milliseconds{100});
-    quick.visited(Path{"/q"}, now + std::chrono::milliseconds{700});
+    quick.visit(Path{"/p"}, now + std::chrono::milliseconds{100});
+    quick.visit(Path{"/q"}, now + std::chrono::milliseconds{700});
     again.read(quick.saved());
 
     SAME(again.top(6, now + std::chrono::seconds{1}, {}), (std::vector<Path>{Path{"/q"}, Path{"/p"}}));
@@ -162,10 +162,10 @@ TRIAL("Visits: a score halved each week, the most visited first, two hundred at 
 
     Visits many;
 
-    many.visited(Path{"/f0"}, now);
-    many.visited(Path{"/f0"}, now);
+    many.visit(Path{"/f0"}, now);
+    many.visit(Path{"/f0"}, now);
 
-    for (int one = 1; one <= 200; ++one) many.visited(Path{"/f" + std::to_string(one)}, now + std::chrono::minutes{one});
+    for (int one = 1; one <= 200; ++one) many.visit(Path{"/f" + std::to_string(one)}, now + std::chrono::minutes{one});
 
     SAME(many.count(), Visits::most);
     SAME(many.score(Path{"/f1"}, now), 0.0);

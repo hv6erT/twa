@@ -285,8 +285,8 @@ tal::Task<void> FileActions::given(std::weak_ptr<Card> card, tal::Port<tal::fs::
 
     if (held == nullptr) co_return;
 
-    if (trouble.empty()) held->named();
-    else held->refused(trouble);
+    if (trouble.empty()) held->answer_given();
+    else held->answer_refusal(trouble);
 }
 
 // Renames `from` to `to` (or, without `from`, makes the folder `to`) through `files`, unless
@@ -359,7 +359,7 @@ void FileActions::saving(PropertiesCard& card, std::vector<Change> changes) {
 // (`planned`, which may refuse), then an operation of the queue that alters them step by step, the
 // first step that fails ending it; the journal notes what it did as one record. The folder card
 // the card `card` follows keeps its cursor on the entry under it renamed. The card, while it
-// lives, hears which changes were written and why the rest were not (`PropertiesCard::saved_as`).
+// lives, hears which changes were written and why the rest were not (`PropertiesCard::take_save`).
 // The checks of files whose tags were written pass to them as they are now (`Checks::carry`).
 tal::Task<void> FileActions::saved(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<Change> changes, std::vector<Edited> targets, std::optional<Item> item) {
     Plan plan;
@@ -438,7 +438,7 @@ tal::Task<void> FileActions::saved(std::weak_ptr<PropertiesCard> card, tal::Port
         for (std::size_t change = 0; change < changes.size(); ++change) done.push_back(change);
     }
 
-    if (const std::shared_ptr<PropertiesCard> held = card.lock()) held->saved_as(std::move(done), changes.size(), std::move(why));
+    if (const std::shared_ptr<PropertiesCard> held = card.lock()) held->take_save(std::move(done), changes.size(), std::move(why));
 }
 
 // Alt+Y in a card of properties (`CheckAsked`): its files checked whole, as one operation of the
@@ -467,7 +467,7 @@ void FileActions::looked_up(PropertiesCard& card) {
 
     for (const tal::fs::Entry& one : card.entries()) kept.push_back(foldered(one) ? std::nullopt : checks_->find(one));
 
-    card.checked_in(kept, {}, false);
+    card.take_checks(kept, {}, false);
     works_.run(found(std::static_pointer_cast<PropertiesCard>(card.shared_from_this()), card.files(), card.entries(), card.described()));
 }
 
@@ -587,7 +587,7 @@ tal::Task<void> FileActions::found(std::weak_ptr<PropertiesCard> card, tal::Port
 
     for (const tal::fs::Entry& one : held->entries()) kept.push_back(foldered(one) ? std::nullopt : checks_->find(one));
 
-    held->checked_in(std::move(kept), std::move(beside), whole);
+    held->take_checks(std::move(kept), std::move(beside), whole);
 }
 
 // Alt+Z: the card of the journal of changes, shown in its pane, which becomes active; a new card in

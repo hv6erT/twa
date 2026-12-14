@@ -182,7 +182,7 @@ Workspace::Workspace() {
 
             if (auto* view = dynamic_cast<FolderView*>(one->view())) {
                 view->aim(row);
-                view->offered(one == pane ? offer : std::nullopt);
+                view->offer_drop(one == pane ? offer : std::nullopt);
                 one->leaning(one == pane ? view->leaning_at(what.screen) : std::nullopt);
             } else {
                 one->leaning(std::nullopt);
@@ -251,7 +251,7 @@ Card& Workspace::add(std::shared_ptr<Card> card, Pane& into) {
 // Keeps the memory of the lists of folders on the network in the folder `place` of `files` from
 // now on; the folder cards reading take it at once (`FolderCard::remember`).
 void Workspace::recall_in(tal::Port<tal::fs::Files> files, tal::Path place) {
-    recall_->kept_in(std::move(files), std::move(place));
+    recall_->keep_in(std::move(files), std::move(place));
     remembered();
 }
 
@@ -875,7 +875,7 @@ void Workspace::bypassed() {
 
         if (auto* view = dynamic_cast<FolderView*>(one->view())) {
             view->aim(std::nullopt);
-            view->offered(std::nullopt);
+            view->offer_drop(std::nullopt);
         }
     }
 }
@@ -913,7 +913,7 @@ void Workspace::sprung(Pane* pane, const std::optional<Landing>& landed) {
 }
 
 // A step of the wait over a row: the row fills further and the foot of its view says the folder
-// is about to open; after the last step the view goes into it (`FolderCard::picked`), and once its
+// is about to open; after the last step the view goes into it (`FolderCard::pick`), and once its
 // rows change the load is over them (`FolderView`). A row no longer aimed at ends the wait.
 void Workspace::ticked(tal::Timer& self) {
     const std::shared_ptr<tal::Node> held = spring_ ? spring_->pane.lock() : nullptr;
@@ -928,7 +928,7 @@ void Workspace::ticked(tal::Timer& self) {
 
     if (++spring_->ticks < spring_steps) {
         view->spring(static_cast<double>(spring_->ticks) / spring_steps);
-        view->offered(said::folder::spring(named(spring_->folder)));
+        view->offer_drop(said::folder::spring(named(spring_->folder)));
         self.again(spring_step);
 
         return;
@@ -937,8 +937,8 @@ void Workspace::ticked(tal::Timer& self) {
     const std::size_t row = spring_->row;
 
     spring_.reset();
-    view->offered(std::nullopt);
-    view->folder().picked(row);
+    view->offer_drop(std::nullopt);
+    view->folder().pick(row);
 }
 
 // Takes `card` out of `pane` and gives it; when that leaves the pane empty, the pane remembers the

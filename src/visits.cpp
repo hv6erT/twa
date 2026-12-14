@@ -17,7 +17,7 @@ double Visits::now_of(const Visit& one, Time now) {
 
 // A visit of `folder` at `now`: its score as it stands then, and one more. The folders past `most`
 // with the lowest scores now are forgotten.
-void Visits::visited(const tal::Path& folder, Time now) {
+void Visits::visit(const tal::Path& folder, Time now) {
     const auto found = std::find_if(kept_.begin(), kept_.end(), [&folder](const Visit& one) { return one.folder.same(folder); });
 
     if (found != kept_.end()) {

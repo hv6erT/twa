@@ -17,7 +17,7 @@ public:
 
     static constexpr std::chrono::hours half{24 * 7};
 
-    void visited(const tal::Path& folder, Time now);
+    void visit(const tal::Path& folder, Time now);
 
     void forget(const tal::Path& folder);
 

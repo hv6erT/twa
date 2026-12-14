@@ -205,7 +205,7 @@ std::string recalled_name(const tal::Path& folder) {
 }
 
 // The memory kept from now on in the folder `place` of `files`; without it nothing is kept.
-void ListingRecall::kept_in(tal::Port<tal::fs::Files> files, tal::Path place) {
+void ListingRecall::keep_in(tal::Port<tal::fs::Files> files, tal::Path place) {
     files_ = std::move(files);
     place_ = std::move(place);
 }
@@ -232,7 +232,7 @@ tal::Task<std::optional<Recalled>> ListingRecall::recalled(tal::Path folder) con
 // Keeps `one` as what `folder` holds, written whole or not at all; then, past
 // `recalled_folders_most` files, the ones written longest ago go. What fails is let be: the memory
 // only spares a wait.
-tal::Task<void> ListingRecall::remembered(tal::Path folder, Recalled one) const {
+tal::Task<void> ListingRecall::remember(tal::Path folder, Recalled one) const {
     if (!place_) co_return;
 
     try {

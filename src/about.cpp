@@ -233,7 +233,7 @@ std::string licence_named(Licence which) { return licence_row(which).first; }
 
 // The licences of what this copy is built of, in the order the card lists them: twa's, tal's,
 // PDFium's only in a copy built with the renderer of PDF, Chromaprint's and FFmpeg's only when
-// fpcalc lies beside the program (`heard`) and their texts are built in (`hearing_built`), the
+// fpcalc lies beside the program (`hear_fpcalc`) and their texts are built in (`hearing_built`), the
 // skins'.
 std::vector<Licence> licences_built(bool heard) {
     std::vector<Licence> made{Licence::twa, Licence::tal};
@@ -304,14 +304,14 @@ std::string AboutCard::copy_text() const { return said::about_card::copy_system(
 void AboutCard::ask_licence(Licence which) {
     AboutAsked asked{which};
 
-    told(asked);
+    tell(asked);
 }
 
 // Asks for the folder of the settings, the file of the settings under the cursor (`AboutAsked`).
 void AboutCard::ask_settings() {
     AboutAsked asked{settings_};
 
-    told(asked);
+    tell(asked);
 }
 
 // Copies this copy to the clipboard (`copy_text`); whether it went is said (`copied`).
@@ -332,7 +332,7 @@ tal::Task<void> AboutCard::copying(std::string text) {
 
     Restated made;
 
-    told(made);
+    tell(made);
 }
 
 // The rows of a list of the card, given whole.
@@ -487,10 +487,10 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
     hint_->add_class("foot");
     hint_->share(tal::Share{1, 0});
     hint_->elide = tal::Elide::end;
-    shown();
+    show();
 
-    hooks_.add(card->on<Restated>([this](Restated&) { shown(); }));
-    looks_.run(heard());
+    hooks_.add(card->on<Restated>([this](Restated&) { show(); }));
+    looks_.run(hear_fpcalc());
     hooks_.add(places_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
 
@@ -505,7 +505,7 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
     hooks_.add(copy_->on<tal::Run>([this](tal::Run&) { about_card().copy(); }));
 
     for (tal::Node* one : {static_cast<tal::Node*>(places_), static_cast<tal::Node*>(copying_), static_cast<tal::Node*>(licences_)})
-        hooks_.add(one->on<tal::KeyEvent>([this, one](tal::KeyEvent& what) { stepped(what, *one); }));
+        hooks_.add(one->on<tal::KeyEvent>([this, one](tal::KeyEvent& what) { step_list(what, *one); }));
 
     hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         if (what.key != *tal::Key::from_string("Ctrl+C")) return;
@@ -520,18 +520,18 @@ void AboutView::focus_in() { places_->focus(); }
 
 // Whether fpcalc lies beside the program: then the licences of Chromaprint and of FFmpeg are
 // listed too (`licences_built`).
-tal::Task<void> AboutView::heard() {
+tal::Task<void> AboutView::hear_fpcalc() {
     if (!hearing_built() || !co_await fpcalc_present()) co_return;
 
     listed_ = licences_built(true);
-    shown();
+    show();
 }
 
 // The card shown.
 AboutCard& AboutView::about_card() const { return static_cast<AboutCard&>(card()); }
 
 // Shows the rows of the lists and the line of the keys as the card stands.
-void AboutView::shown() {
+void AboutView::show() {
     const AboutCard& card = about_card();
     std::vector<std::vector<tal::Entry>> licences;
 
@@ -559,7 +559,7 @@ void AboutView::shown() {
 
 // ↓ on the last row of a list (or on the button) and ↑ on the first row (or on the button) move
 // the focus on to the next or the previous of the lists and the button, from `from`.
-void AboutView::stepped(tal::KeyEvent& what, tal::Node& from) {
+void AboutView::step_list(tal::KeyEvent& what, tal::Node& from) {
     if (what.key.mods() != tal::Mods{} || (what.key.code() != tal::Code::up && what.key.code() != tal::Code::down)) return;
 
     const bool down = what.key.code() == tal::Code::down;

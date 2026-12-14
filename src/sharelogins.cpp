@@ -66,7 +66,7 @@ void ShareLogins::logging_in(const LoginAsked& asked) {
         tal::crypto::wiped(what.password);
     }));
     hooks_.add(form->on<tal::Closed>([asking](tal::Closed&) {
-        if (const std::shared_ptr<FolderReach> one = asking.lock(); one != nullptr && one->reaching().stage == Reaching::Stage::asking) one->unreached();
+        if (const std::shared_ptr<FolderReach> one = asking.lock(); one != nullptr && one->reaching().stage == Reaching::Stage::asking) one->give_up();
     }));
     hooks_.add(reach->on<LoginAnswered>([held](LoginAnswered& what) {
         const std::shared_ptr<LoginForm> window = held.lock();
@@ -135,7 +135,7 @@ void ShareLogins::placed_anew() {
     for (Card* one : workspace_.cards()) {
         if (auto* folder = dynamic_cast<FolderCard*>(one); folder != nullptr && folder->computer()) folder->refresh();
 
-        if (auto* tree = dynamic_cast<TreeCard*>(one)) tree->renetworked();
+        if (auto* tree = dynamic_cast<TreeCard*>(one)) tree->refresh_network();
 
         if (auto* options = dynamic_cast<OptionsCard*>(one)) options->kept(workspace_.places().all());
     }

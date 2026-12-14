@@ -51,14 +51,14 @@ public:
 
     void favourites(std::vector<tal::Path> given);
 
-    void known(std::vector<std::pair<tal::Path, std::string>> given);
+    void hold_known(std::vector<std::pair<tal::Path, std::string>> given);
 
     [[nodiscard]] bool knows(const tal::Path& folder) const;
 
     [[nodiscard]] std::optional<std::size_t> jumped(std::size_t from, std::string_view typed) const;
 
 private:
-    void listed();
+    void list_favourites();
 
     std::shared_ptr<FolderTree> folders_;
     std::vector<tal::Path> favourites_;
@@ -115,7 +115,7 @@ public:
 
     void network(std::shared_ptr<Places> kept) { folders_->network(std::move(kept)); }
 
-    void renetworked() { folders_->renetworked(); }
+    void refresh_network() { folders_->renetworked(); }
 
     [[nodiscard]] std::optional<tal::fs::Entry> entry() const { return entry_; }
 
@@ -135,13 +135,13 @@ public:
 
     bool make_folder() override;
 
-    void typed(const std::string& text);
+    void take_typed(const std::string& text);
 
-    void entered(const std::string& text, bool left);
+    void take_entered(const std::string& text, bool left);
 
-    void refused(std::string why) override;
+    void answer_refusal(std::string why) override;
 
-    void named() override;
+    void answer_given() override;
 
     void abandon() override;
 
@@ -156,21 +156,21 @@ public:
     [[nodiscard]] std::optional<std::optional<std::uint64_t>> weight(const tal::Path& folder) const;
 
 private:
-    void kept(const std::optional<tal::Path>& was, bool among);
+    void keep_cursor(const std::optional<tal::Path>& was, bool among);
 
     [[nodiscard]] tal::Task<void> knew();
 
-    [[nodiscard]] tal::Task<void> revealed(tal::Path folder);
+    [[nodiscard]] tal::Task<void> open_down_to(tal::Path folder);
 
-    [[nodiscard]] tal::Task<void> looked(tal::Path folder, std::size_t generation);
+    [[nodiscard]] tal::Task<void> look_up(tal::Path folder, std::size_t generation);
 
-    [[nodiscard]] tal::Task<void> weighed(std::vector<tal::Path> folders);
+    [[nodiscard]] tal::Task<void> weigh_each(std::vector<tal::Path> folders);
 
     [[nodiscard]] tal::Task<std::uint64_t> summed(tal::Path folder);
 
     [[nodiscard]] std::vector<std::string> taken() const;
 
-    void unnamed(bool back);
+    void end_naming(bool back);
 
     tal::Port<tal::fs::Files> files_;
     std::shared_ptr<FolderTree> folders_;
@@ -199,7 +199,7 @@ public:
 
     [[nodiscard]] std::optional<std::size_t> row_at(tal::Spot screen) const;
 
-    void weighed();
+    void show_weights();
 
 protected:
     void drawn(tal::Canvas& onto, std::size_t row, tal::States states) const override;
@@ -228,11 +228,11 @@ public:
     [[nodiscard]] std::optional<std::size_t> aimed() const { return list_->aimed(); }
 
 private:
-    void keyed(tal::KeyEvent& what);
+    void answer_key(tal::KeyEvent& what);
 
-    void begun(const NamingBegun& what);
+    void begin_naming(const NamingBegun& what);
 
-    void flawed();
+    void show_flaw();
 
     PlacesView* list_ = nullptr;
     tal::Label* jump_ = nullptr;

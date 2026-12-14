@@ -52,7 +52,7 @@ public:
     [[nodiscard]] const std::optional<tal::Exit>& exit() const { return exit_; }
 
 private:
-    void made();
+    void take_terminal();
 
     tal::Command command_;
     std::string name_;
@@ -79,9 +79,9 @@ public:
     [[nodiscard]] tal::Label* status() const { return status_; }
 
 private:
-    void stated();
+    void show_state();
 
-    void keyed(tal::KeyEvent& what);
+    void answer_key(tal::KeyEvent& what);
 
     tal::Column* column_ = nullptr;
     tal::Label* status_ = nullptr;

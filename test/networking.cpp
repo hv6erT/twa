@@ -168,12 +168,12 @@ TRIAL("Networking: the shares of this computer, reached with the login held or a
     OUGHT(scene.where(twa::said::folder::connects()).has_value());
     OUGHT(!card.marked(row_of(card, library)));
 
-    card.picked(row_of(card, twa::said::folder::network()));
+    card.pick(row_of(card, twa::said::folder::network()));
     settled(desk, scene);
 
     OUGHT(card.computer());
 
-    card.picked(row_of(card, library));
+    card.pick(row_of(card, library));
     settled(desk, scene);
 
     OUGHT(card.folder().same(Path{"/net/teka/Biblioteka"}));
@@ -181,7 +181,7 @@ TRIAL("Networking: the shares of this computer, reached with the login held or a
 
     card.go(Path{});
     settled(desk, scene);
-    card.picked(row_of(card, waiting));
+    card.pick(row_of(card, waiting));
     settled(desk, scene);
 
     OUGHT(card.folder().same(Path{"/net/teka/Oczekujace"}));
@@ -203,7 +203,7 @@ TRIAL("Networking: the shares of this computer, reached with the login held or a
     desk.slow->admits = false;
     card.go(Path{});
     settled(desk, scene);
-    card.picked(row_of(card, library));
+    card.pick(row_of(card, library));
     settled(desk, scene);
 
     OUGHT(card.computer());
@@ -373,7 +373,7 @@ TRIAL("Networking: Go to takes paths and shares and suggests; places are added")
 
     card.go(Path{});
     settled(desk, scene);
-    card.picked(row_of(card, twa::said::folder::place_add()));
+    card.pick(row_of(card, twa::said::folder::place_add()));
     settled(desk, scene);
     form = shown.going();
 
@@ -394,7 +394,7 @@ TRIAL("Networking: Go to takes paths and shares and suggests; places are added")
     OUGHT(row_of(card, "nas") < card.names().size());
     OUGHT(scene.where(twa::said::folder::server()).has_value());
 
-    card.picked(row_of(card, "nas"));
+    card.pick(row_of(card, "nas"));
     settled(desk, scene);
     form = shown.going();
 
@@ -536,7 +536,7 @@ TRIAL("Networking: the login asked in twa's window, refused and given") {
 
     card.go(Path{});
     settled(desk, scene);
-    card.picked(row_of(card, waiting));
+    card.pick(row_of(card, waiting));
     settled(desk, scene);
 
     twa::LoginForm* form = login_of(*shown.layers);
@@ -575,7 +575,7 @@ TRIAL("Networking: the login asked in twa's window, refused and given") {
     desk.slow->locked = {"teka/biblioteka"};
     card.go(Path{});
     settled(desk, scene);
-    card.picked(row_of(card, tal::fs::written(Share{"teka", "Biblioteka", "", ""})));
+    card.pick(row_of(card, tal::fs::written(Share{"teka", "Biblioteka", "", ""})));
     settled(desk, scene);
 
     OUGHT(login_of(*shown.layers) != nullptr);
@@ -610,7 +610,7 @@ TRIAL("Networking: another login through gio in a console card") {
 
     card.go(Path{});
     settled(desk, scene);
-    card.picked(row_of(card, waiting));
+    card.pick(row_of(card, waiting));
     settled(desk, scene);
 
     SAME(card.reaching().stage, Reaching::Stage::failed);

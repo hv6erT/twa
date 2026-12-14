@@ -34,13 +34,13 @@ void Card::id(std::string given) {
 }
 
 // Tells `one` to the card's handlers: its views, the bar of cards, the cards that follow it.
-void Card::told(tal::Event& one) const { bell_.ring(one); }
+void Card::tell(tal::Event& one) const { bell_.ring(one); }
 
 // Tells `Retitled`: the title changed, and the bar and the panes showing the card take the new one.
-void Card::retitled() const {
+void Card::tell_retitled() const {
     Retitled made;
 
-    told(made);
+    tell(made);
 }
 
 // The start of the card's record in a layout: its kind and id.
@@ -54,7 +54,7 @@ tal::json::Value Card::recorded() const {
 }
 
 // Takes the id of `record`, a card's record in a layout, when it has one.
-void Card::named_from(const tal::json::Value& record) {
+void Card::take_id(const tal::json::Value& record) {
     if (record.kind() != tal::json::Kind::object) return;
 
     if (const tal::json::Value* given = record.find("id"); given != nullptr && given->kind() == tal::json::Kind::string && !given->string().empty())
@@ -67,7 +67,7 @@ void Card::arrow(std::optional<std::size_t> pane) {
     if (pane == arrow_) return;
 
     arrow_ = pane;
-    retitled();
+    tell_retitled();
 }
 
 // `base` with an arrow to the pane of the card pointed at, as in "Preview → 1"; `base` alone when

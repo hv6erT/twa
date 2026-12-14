@@ -124,7 +124,7 @@ TRIAL("FolderView: entries in order, folders first, the way up first") {
 
     SAME(root->names(), (std::vector<std::string>{"..", "home"}));
 
-    root->picked(0);
+    root->pick(0);
     QUIETED(desk.loop);
 
     OUGHT(root->computer());
@@ -340,7 +340,7 @@ TRIAL("FolderView: in and out, the cursor on the folder left, back and forward")
 
     folder.toggle();
     folder.select_all(true);
-    folder.clicked(0, tal::Mods{.ctrl = true}, 0);
+    folder.click_row(0, tal::Mods{.ctrl = true}, 0);
 
     OUGHT(folder.marks().empty());
     OUGHT(folder.lifted(0).empty());
@@ -413,8 +413,8 @@ TRIAL("FolderView: marks by keys and clicks, kept over a new read and a change o
     SAME(marked_names(folder), (std::vector<std::string>{"A"}));
 
     folder.point("c.txt");
-    folder.stepped(true);
-    folder.stepped(true);
+    folder.mark_and_step(true);
+    folder.mark_and_step(true);
 
     SAME(marked_names(folder), (std::vector<std::string>{"A", "a10.txt", "c.txt"}));
     SAME(under(folder), std::string{"a9.txt"});

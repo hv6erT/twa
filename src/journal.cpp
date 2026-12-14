@@ -1025,7 +1025,7 @@ JournalCard::JournalCard(std::shared_ptr<Journal> journal) : journal_(std::move(
 std::shared_ptr<JournalCard> JournalCard::restored(const tal::json::Value& record) {
     auto made = std::make_shared<JournalCard>();
 
-    made->named_from(record);
+    made->take_id(record);
 
     return made;
 }
@@ -1047,7 +1047,7 @@ void JournalCard::show(std::shared_ptr<Journal> journal) {
 
     Restated made;
 
-    told(made);
+    tell(made);
 }
 
 // A view of the journal, in the class "journal": a row a record, the newest first, with when it

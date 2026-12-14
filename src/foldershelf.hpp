@@ -50,7 +50,7 @@ public:
 
     void shelve(tal::Path folder);
 
-    void left();
+    void leave();
 
     void again() { again_ = true; }
 
@@ -74,7 +74,7 @@ public:
 
     void sift(std::optional<Standing> one);
 
-    void unrecognized();
+    void give_up_recognition();
 
     [[nodiscard]] const TidyLog* interrupted() const { return interrupted_.get(); }
 
@@ -102,17 +102,17 @@ public:
     }
 
 private:
-    [[nodiscard]] tal::Task<void> shelved(tal::Path folder, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> find_library(tal::Path folder, std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> erased_aged(Aged aged);
+    [[nodiscard]] tal::Task<void> erase_for_good(Aged aged);
 
-    void recognized();
+    void take_recognition();
 
     void rang(Reshelved::What what);
 
-    void restated();
+    void tell_restated();
 
-    void tallied();
+    void tell_tallied();
 
     tal::Port<tal::fs::Files> files_;
     const std::vector<tal::fs::Entry>& entries_;

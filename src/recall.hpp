@@ -33,13 +33,13 @@ class ListingRecall {
 public:
     ListingRecall() = default;
 
-    void kept_in(tal::Port<tal::fs::Files> files, tal::Path place);
+    void keep_in(tal::Port<tal::fs::Files> files, tal::Path place);
 
     [[nodiscard]] bool kept() const { return place_.has_value(); }
 
     [[nodiscard]] tal::Task<std::optional<Recalled>> recalled(tal::Path folder) const;
 
-    [[nodiscard]] tal::Task<void> remembered(tal::Path folder, Recalled one) const;
+    [[nodiscard]] tal::Task<void> remember(tal::Path folder, Recalled one) const;
 
 private:
     tal::Port<tal::fs::Files> files_;

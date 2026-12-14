@@ -31,7 +31,7 @@ std::string EntriesCarried::said() const {
 void EntriesCarried::landed(bool taken) {
     (void)taken;
 
-    if (const std::shared_ptr<FolderCard> card = from.lock()) card->landed();
+    if (const std::shared_ptr<FolderCard> card = from.lock()) card->tell_landed();
 }
 
 }

@@ -568,7 +568,7 @@ public:
                 if (all[which].name == chosen) tiles_->at = which;
         }
 
-        tiles_->refreshed();
+        tiles_->refresh();
 
         const bool unicode = options().unicode();
 
@@ -727,7 +727,7 @@ public:
     }
 
     // The tiles as the options give the layouts.
-    void refreshed() override { tiles_->refreshed(); }
+    void refreshed() override { tiles_->refresh(); }
 
 private:
     LayoutTiles* tiles_ = nullptr;

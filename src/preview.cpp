@@ -83,10 +83,10 @@ PreviewCard::~PreviewCard() { looks_.cancel(); }
 std::shared_ptr<PreviewCard> PreviewCard::restored(tal::Port<tal::fs::Files> files, const tal::json::Value& record) {
     auto made = std::make_shared<PreviewCard>(std::move(files));
 
-    made->named_from(record);
-    made->followed_from(record);
+    made->take_id(record);
+    made->take_followed(record);
 
-    if (const std::optional<tal::Path> path = path_of(record)) made->looks_.run(made->looked(*path));
+    if (const std::optional<tal::Path> path = path_of(record)) made->looks_.run(made->look_up(*path));
 
     return made;
 }
@@ -104,7 +104,7 @@ tal::json::Value PreviewCard::saved() const {
 
     if (entry_) made.put("path", std::string{entry_->where.stored()});
 
-    followed_into(made);
+    put_followed(made);
 
     return made;
 }
@@ -115,15 +115,15 @@ std::shared_ptr<View> PreviewCard::viewed() { return std::make_shared<PreviewVie
 // Shows `entry`: the title follows, and the views read it.
 void PreviewCard::show(std::optional<tal::fs::Entry> entry) {
     entry_ = std::move(entry);
-    retitled();
+    tell_retitled();
 
     Moved made;
 
-    told(made);
+    tell(made);
 }
 
 // Shows the entry at `where`, looked up first; nothing, when it is not there.
-tal::Task<void> PreviewCard::looked(tal::Path where) {
+tal::Task<void> PreviewCard::look_up(tal::Path where) {
     std::optional<tal::fs::Entry> found;
 
     try {
@@ -172,35 +172,35 @@ void PreviewView::reshown() {
     loads_.cancel();
 
     if (!entry) {
-        noted(Showing::nothing, said::preview::nothing());
+        show_note(Showing::nothing, said::preview::nothing());
 
         return;
     }
 
     if (foldered(*entry)) {
-        noted(Showing::folder, said::preview::folder(named(*entry)));
+        show_note(Showing::folder, said::preview::folder(named(*entry)));
 
         return;
     }
 
     if (entry->size == 0) {
-        noted(Showing::empty, said::preview::empty(named(*entry)));
+        show_note(Showing::empty, said::preview::empty(named(*entry)));
 
         return;
     }
 
-    loads_.run(loaded(*entry, generation_));
+    loads_.run(load(*entry, generation_));
 }
 
 // Reads `entry` and shows it, unless another entry came meanwhile (`generation`).
-tal::Task<void> PreviewView::loaded(tal::fs::Entry entry, std::uint64_t generation) {
+tal::Task<void> PreviewView::load(tal::fs::Entry entry, std::uint64_t generation) {
     const tal::Path where = entry.where;
     const tal::Port<tal::fs::Files> files = preview().files();
     std::string failed;
 
     if (pictured(where.name())) {
         if (entry.size > largest) {
-            noted(Showing::large, said::preview::large(named(entry), tal::text::size(entry.size)));
+            show_note(Showing::large, said::preview::large(named(entry), tal::text::size(entry.size)));
 
             co_return;
         }
@@ -220,7 +220,7 @@ tal::Task<void> PreviewView::loaded(tal::fs::Entry entry, std::uint64_t generati
         if (generation != generation_) co_return;
 
         if (!failed.empty()) {
-            noted(Showing::trouble, said::preview::unreadable(named(entry), failed));
+            show_note(Showing::trouble, said::preview::unreadable(named(entry), failed));
 
             co_return;
         }
@@ -254,7 +254,7 @@ tal::Task<void> PreviewView::loaded(tal::fs::Entry entry, std::uint64_t generati
     if (generation != generation_) co_return;
 
     if (!failed.empty()) {
-        noted(Showing::trouble, said::preview::unreadable(named(entry), failed));
+        show_note(Showing::trouble, said::preview::unreadable(named(entry), failed));
 
         co_return;
     }
@@ -306,7 +306,7 @@ tal::Task<void> PreviewView::loaded(tal::fs::Entry entry, std::uint64_t generati
     }
 
     if (std::find(start.begin(), start.end(), std::byte{0}) != start.end()) {
-        noted(Showing::binary, said::preview::binary(named(entry), tal::text::size(entry.size)));
+        show_note(Showing::binary, said::preview::binary(named(entry), tal::text::size(entry.size)));
 
         co_return;
     }
@@ -320,7 +320,7 @@ tal::Task<void> PreviewView::loaded(tal::fs::Entry entry, std::uint64_t generati
 }
 
 // A note in place of the file, `said`, of the kind `what`.
-void PreviewView::noted(Showing what, std::string said) {
+void PreviewView::show_note(Showing what, std::string said) {
     body_->children().clear();
 
     tal::Label& note = body_->children().add<tal::Label>(std::move(said));

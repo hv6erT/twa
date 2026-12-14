@@ -41,7 +41,7 @@ tal::Task<tal::Bytes> FileReader::read(std::uint64_t at, std::size_t much) {
 PagesText::PagesText(std::shared_ptr<tal::Text> text) : Pager(std::move(text)) {}
 
 // Lights the stretches `all` and brings `here` into the view.
-void PagesText::found(std::vector<tal::Range> all, std::optional<tal::Range> here) {
+void PagesText::light(std::vector<tal::Range> all, std::optional<tal::Range> here) {
     lit(std::move(all));
 
     if (here) show(here->from);
@@ -64,8 +64,8 @@ DocumentView::DocumentView(std::shared_ptr<tal::meta::Reader> from, std::shared_
     foot_ = &children().add<tal::Label>(said::documents::reading());
     keys_ = &children().add<tal::Label>();
     keys_->add_class("hint");
-    hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) { keyed(what); }));
-    reads_.run(opened());
+    hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) { answer_key(what); }));
+    reads_.run(open());
 }
 
 // Its reading, and a foot waiting to be said, end with it.
@@ -103,7 +103,7 @@ void DocumentView::focus_in() {
 // Opens the document: its pages drawn when the renderer opens it; when it refuses for want of an
 // engine, the text of its pages, read one by one and added as they come; a document that cannot
 // be read either says why in place of it.
-tal::Task<void> DocumentView::opened() {
+tal::Task<void> DocumentView::open() {
     std::shared_ptr<tal::docs::Document> document;
     std::string refused;
     std::string failed;
@@ -124,13 +124,13 @@ tal::Task<void> DocumentView::opened() {
         document_ = document;
         leaves_ = &body_->children().add<tal::Leaves>(std::move(document));
         leaves_->share(tal::Share{1, 0});
-        shown_.add(leaves_->on<tal::Turned>([this](tal::Turned&) { footed(); }));
+        shown_.add(leaves_->on<tal::Turned>([this](tal::Turned&) { show_foot(); }));
         shown_.add(leaves_->on<tal::Changed>([this](tal::Changed& what) {
-            if (what.of(leaves_->zoom)) footed();
+            if (what.of(leaves_->zoom)) show_foot();
         }));
         keys_->text = said::documents::keys_pages();
         ready_ = true;
-        footed();
+        show_foot();
 
         if (focused) leaves_->focus();
 
@@ -167,10 +167,10 @@ tal::Task<void> DocumentView::opened() {
     text_->wrap = true;
     shown_.add(text_->on<tal::Scrolled>([this](tal::Scrolled&) {
         feet_.cancel();
-        feet_.run(footed_soon());
+        feet_.run(show_foot_soon());
     }));
     keys_->text = said::documents::keys_text();
-    footed();
+    show_foot();
 
     for (std::size_t which = 0; which < pages_; ++which) {
         tal::docs::Plain page;
@@ -191,19 +191,19 @@ tal::Task<void> DocumentView::opened() {
         starts_.push_back(first ? 0 : last + 2);
         (void)text->insert(tal::Place{last, text->line(last).size()}, first ? piece : "\n\n" + piece);
         words_.push_back(std::move(piece));
-        footed();
+        show_foot();
     }
 
     ready_ = true;
 
-    if (asking_ == Asking::words) sought();
+    if (asking_ == Asking::words) seek();
 }
 
 // The text of every page, for finding words in drawn pages: read once, then the words asked are
 // sought again. The letters the renderer gives come with where they stand, so what is found can
 // be lit; a renderer that gives none leaves the text of the pages as tal reads it, without places.
 // A page whose letters cannot be read has no text.
-tal::Task<void> DocumentView::worded() {
+tal::Task<void> DocumentView::read_words() {
     bool lettered = true;
 
     for (std::size_t which = 0; lettered && which < pages_; ++which) {
@@ -231,7 +231,7 @@ tal::Task<void> DocumentView::worded() {
         letter_starts_.push_back(std::move(starts));
         letters_.push_back(std::move(got));
 
-        if (asking_ == Asking::words) sought(true);
+        if (asking_ == Asking::words) seek(true);
     }
 
     if (lettered) co_return;
@@ -262,15 +262,15 @@ tal::Task<void> DocumentView::worded() {
         words_.push_back(std::move(piece));
     }
 
-    if (asking_ == Asking::words) sought();
+    if (asking_ == Asking::words) seek();
 }
 
 // The keys before those of the pages: Ctrl+G and Ctrl+F ask; in the field of a question Enter takes
 // the page or goes to the next place found, Shift+Enter to the one before, Esc gives up.
-void DocumentView::keyed(tal::KeyEvent& what) {
+void DocumentView::answer_key(tal::KeyEvent& what) {
     if (what.key == tal::Key{U'g', tal::Mods{.ctrl = true}} || what.key == tal::Key{U'f', tal::Mods{.ctrl = true}}) {
         what.take();
-        asked(what.key.letter() == U'g' ? Asking::page : Asking::words);
+        ask(what.key.letter() == U'g' ? Asking::page : Asking::words);
 
         return;
     }
@@ -279,19 +279,19 @@ void DocumentView::keyed(tal::KeyEvent& what) {
 
     if (what.key == tal::Key{tal::Code::enter}) {
         what.take();
-        given();
+        take_answer();
     } else if (what.key == tal::Key{tal::Code::enter, tal::Mods{.shift = true}} && asking_ == Asking::words) {
         what.take();
-        stepped(true);
+        step_found(true);
     } else if (what.key == tal::Key{tal::Code::escape}) {
         what.take();
-        asked(Asking::none);
+        ask(Asking::none);
     }
 }
 
 // Asks `what` (a page, words) in a field over the foot, its focus there once it is laid out; none
 // takes the question away, the focus back on the document. Words keep what was sought last.
-void DocumentView::asked(Asking what) {
+void DocumentView::ask(Asking what) {
     if (ask_ != nullptr) {
         gone_ = children().remove(*ask_);
         ask_ = nullptr;
@@ -300,11 +300,11 @@ void DocumentView::asked(Asking what) {
     }
 
     if (what == Asking::none) {
-        if (text_ != nullptr) text_->found({}, std::nullopt);
+        if (text_ != nullptr) text_->light({}, std::nullopt);
 
         if (leaves_ != nullptr) leaves_->lights({});
 
-        footed();
+        show_foot();
         focus_in();
 
         return;
@@ -337,24 +337,24 @@ void DocumentView::asked(Asking what) {
         field_->focus();
     }));
     shown_.add(field_->on<tal::Changed>([this](tal::Changed& changed) {
-        if (field_ != nullptr && asking_ == Asking::words && changed.of(field_->text)) sought();
+        if (field_ != nullptr && asking_ == Asking::words && changed.of(field_->text)) seek();
     }));
 
     if (what == Asking::words && !wording_ && leaves_ != nullptr) {
         wording_ = true;
-        reads_.run(worded());
+        reads_.run(read_words());
     }
 
-    if (what == Asking::words) sought();
+    if (what == Asking::words) seek();
 
-    footed();
+    show_foot();
 }
 
 // The answer given: a page number goes to that page (the first or the last for one beyond them)
 // and the question goes; words go to the next place found.
-void DocumentView::given() {
+void DocumentView::take_answer() {
     if (asking_ == Asking::words) {
-        stepped(false);
+        step_found(false);
 
         return;
     }
@@ -365,7 +365,7 @@ void DocumentView::given() {
 
     if (fault == std::errc{} && end == text.data() + text.size() && pages_ > 0) went(std::clamp<std::size_t>(number, 1, pages_) - 1);
 
-    asked(Asking::none);
+    ask(Asking::none);
 }
 
 // Seeks the words of the field, case aside, in the text of every page: in the text version each
@@ -373,7 +373,7 @@ void DocumentView::given() {
 // letters stand when the renderer told it; the first place from the page shown on becomes the
 // current one. When `keeping`, as the text of more pages comes, the current place stays where it
 // is and the view does not move.
-void DocumentView::sought(bool keeping) {
+void DocumentView::seek(bool keeping) {
     // Where the current place stood, its page and range: all it takes to find it again.
     struct Stood {
         std::size_t page;
@@ -413,9 +413,9 @@ void DocumentView::sought(bool keeping) {
             if (findings_[at].page == was->page && findings_[at].range == was->range) finding_ = at;
 
         if (finding_) {
-            if (leaves_ != nullptr) lit();
+            if (leaves_ != nullptr) light_found();
 
-            footed();
+            show_foot();
 
             return;
         }
@@ -428,12 +428,12 @@ void DocumentView::sought(bool keeping) {
 
     if (!finding_ && !findings_.empty()) finding_ = 0;
 
-    stepped(false, true);
+    step_found(false, true);
 }
 
 // Goes to the next place found (the one before, `back`), round from the end to the start; `staying`
 // shows the current one again.
-void DocumentView::stepped(bool back, bool staying) {
+void DocumentView::step_found(bool back, bool staying) {
     if (!findings_.empty() && !staying) finding_ = back ? (*finding_ + findings_.size() - 1) % findings_.size() : (*finding_ + 1) % findings_.size();
 
     if (text_ != nullptr) {
@@ -441,14 +441,14 @@ void DocumentView::stepped(bool back, bool staying) {
 
         for (const Finding& one : findings_) all.push_back(one.range);
 
-        text_->found(std::move(all), finding_ ? std::optional<tal::Range>{findings_[*finding_].range} : std::nullopt);
+        text_->light(std::move(all), finding_ ? std::optional<tal::Range>{findings_[*finding_].range} : std::nullopt);
     } else if (leaves_ != nullptr) {
         if (finding_) leaves_->page(findings_[*finding_].page);
 
-        lit();
+        light_found();
     }
 
-    footed();
+    show_foot();
 }
 
 // Goes to the page `which`.
@@ -456,12 +456,12 @@ void DocumentView::went(std::size_t which) {
     if (leaves_ != nullptr) leaves_->page(which);
     else if (text_ != nullptr && which < starts_.size()) text_->first(starts_[which]);
 
-    footed();
+    show_foot();
 }
 
 // The foot: the page shown of how many, the zoom of drawn pages or that it is text, and while words
 // are sought the place found of how many, or that there is none.
-void DocumentView::footed() {
+void DocumentView::show_foot() {
     if (pages_ == 0 && !ready_) return;
 
     std::string made = said::documents::page(std::to_string(page() + 1), std::to_string(pages_));
@@ -479,10 +479,10 @@ void DocumentView::footed() {
 
 // The foot as the text stands, once the turn that moved it is over: the text tells `Scrolled` while
 // it is laid out too, when nothing may change yet.
-tal::Task<void> DocumentView::footed_soon() {
+tal::Task<void> DocumentView::show_foot_soon() {
     co_await tal::after(std::chrono::milliseconds{0});
 
-    footed();
+    show_foot();
 }
 
 // Where the place `hit` in the text of the drawn page `page` stands: the boxes of its letters,
@@ -517,7 +517,7 @@ std::vector<tal::docs::Region> DocumentView::boxed(std::size_t page, const tal::
 }
 
 // Lights on the drawn pages what was found, the current place most.
-void DocumentView::lit() {
+void DocumentView::light_found() {
     std::vector<tal::Light> all;
 
     for (std::size_t at = 0; at < findings_.size(); ++at)
@@ -539,11 +539,11 @@ MediaView::MediaView(std::shared_ptr<tal::meta::Reader> from, std::vector<std::s
 
     for (std::string& one : lines) rows.children().add<tal::Label>(std::move(one));
 
-    reads_.run(pictured());
+    reads_.run(read_cover());
 }
 
 // Reads the first picture into the cover; without one the cover stays empty.
-tal::Task<void> MediaView::pictured() {
+tal::Task<void> MediaView::read_cover() {
     tal::Bytes bytes;
 
     try {

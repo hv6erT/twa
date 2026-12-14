@@ -37,7 +37,7 @@ public:
 
     [[nodiscard]] tal::Area tile(std::size_t which) const;
 
-    void refreshed();
+    void refresh();
 
     [[nodiscard]] std::size_t extent() const override;
 
@@ -75,9 +75,9 @@ private:
 
     bool carried(const tal::MouseEvent& what);
 
-    void followed();
+    void follow_cursor();
 
-    void scrolled();
+    void tell_scrolled();
 
     tal::Size inside_;
     std::size_t top_ = 0;

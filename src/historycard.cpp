@@ -23,7 +23,7 @@ std::shared_ptr<HistoryCard> HistoryCard::restored(tal::Port<tal::fs::Files> fil
     const tal::Path where = root != nullptr && root->kind() == tal::json::Kind::string ? tal::Path::restored(root->string()) : tal::Path{};
     auto made = std::make_shared<HistoryCard>(std::move(files), where);
 
-    made->named_from(record);
+    made->take_id(record);
 
     return made;
 }
@@ -56,7 +56,7 @@ void HistoryCard::toggle(std::uint64_t number) {
 
     if (!open_.erase(number)) open_.insert(number);
 
-    restated();
+    tell_restated();
 }
 
 // Asks for the entry `number` to be taken back (`RevertAsked`); nothing for one undone already, one
@@ -68,11 +68,11 @@ void HistoryCard::revert(std::uint64_t number) {
 
     reverting_ = true;
     note_ = said::chronicle::reverting();
-    restated();
+    tell_restated();
 
     RevertAsked asked{*this, {number}};
 
-    told(asked);
+    tell(asked);
 }
 
 // Asks for every entry newer than `number` that is not undone and reverts nothing to be taken back,
@@ -89,16 +89,16 @@ void HistoryCard::return_to(std::uint64_t number) {
 
     reverting_ = true;
     note_ = said::chronicle::reverting();
-    restated();
+    tell_restated();
 
     RevertAsked asked{*this, std::move(newer)};
 
-    told(asked);
+    tell(asked);
 }
 
 // The taking back asked for ended: well (`why` empty), or stopped by `why`; the history is read
 // again.
-void HistoryCard::reverted(std::string why) {
+void HistoryCard::take_revert(std::string why) {
     reverting_ = false;
     note_ = why.empty() ? std::string{} : said::chronicle::refused(why);
     relook();
@@ -108,15 +108,15 @@ void HistoryCard::reverted(std::string why) {
 void HistoryCard::relook() {
     ++generation_;
     reading_ = true;
-    restated();
+    tell_restated();
     reads_.run(read(generation_));
 }
 
 // Tells the views to show the card anew.
-void HistoryCard::restated() {
+void HistoryCard::tell_restated() {
     Restated made;
 
-    told(made);
+    tell(made);
 }
 
 // The entries of the history (`chronicle_of`) and which are undone (`undone_in`); nothing once it
@@ -129,7 +129,7 @@ tal::Task<void> HistoryCard::read(std::uint64_t generation) {
     undone_ = undone_in(got);
     entries_ = std::move(got);
     reading_ = false;
-    restated();
+    tell_restated();
 }
 
 // The lines of the card, given whole.
@@ -177,7 +177,7 @@ HistoryView::HistoryView(std::shared_ptr<HistoryCard> card) : View(card), lines_
     hooks_.add(back_->on<tal::Run>([this](tal::Run&) {
         if (const std::optional<std::uint64_t> number = current()) history().return_to(*number);
     }));
-    hooks_.add(card->on<Restated>([this](Restated&) { shown(); }));
+    hooks_.add(card->on<Restated>([this](Restated&) { show(); }));
     hooks_.add(on<tal::Arranged>([this](tal::Arranged&) { retired_.clear(); }));
     hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
@@ -191,7 +191,7 @@ HistoryView::HistoryView(std::shared_ptr<HistoryCard> card) : View(card), lines_
 
         if (const std::optional<std::uint64_t> number = current()) history().revert(*number);
     }));
-    shown();
+    show();
 }
 
 // The focus goes to the lines.
@@ -217,7 +217,7 @@ std::optional<std::uint64_t> HistoryView::current() const {
 }
 
 // Shows the lines, the note and the answers as the card stands.
-void HistoryView::shown() {
+void HistoryView::show() {
     const HistoryCard& card = history();
     std::vector<tal::Entry> made;
     std::vector<std::optional<std::uint64_t>> numbers;

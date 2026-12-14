@@ -37,7 +37,7 @@ class PagesText : public tal::Pager {
 public:
     explicit PagesText(std::shared_ptr<tal::Text> text);
 
-    void found(std::vector<tal::Range> all, std::optional<tal::Range> here);
+    void light(std::vector<tal::Range> all, std::optional<tal::Range> here);
 };
 
 struct Finding {
@@ -77,29 +77,29 @@ public:
 private:
     enum class Asking { none, page, words };
 
-    [[nodiscard]] tal::Task<void> opened();
+    [[nodiscard]] tal::Task<void> open();
 
-    [[nodiscard]] tal::Task<void> worded();
+    [[nodiscard]] tal::Task<void> read_words();
 
-    void keyed(tal::KeyEvent& what);
+    void answer_key(tal::KeyEvent& what);
 
-    void asked(Asking what);
+    void ask(Asking what);
 
-    void given();
+    void take_answer();
 
-    void sought(bool keeping = false);
+    void seek(bool keeping = false);
 
-    void stepped(bool back, bool staying = false);
+    void step_found(bool back, bool staying = false);
 
     void went(std::size_t which);
 
-    void footed();
+    void show_foot();
 
-    [[nodiscard]] tal::Task<void> footed_soon();
+    [[nodiscard]] tal::Task<void> show_foot_soon();
 
     [[nodiscard]] std::vector<tal::docs::Region> boxed(std::size_t page, const tal::Hit& hit) const;
 
-    void lit();
+    void light_found();
 
     std::shared_ptr<tal::meta::Reader> from_;
     std::shared_ptr<tal::docs::Renderer> renderer_;
@@ -140,7 +140,7 @@ public:
     [[nodiscard]] tal::Image* cover() const { return cover_; }
 
 private:
-    [[nodiscard]] tal::Task<void> pictured();
+    [[nodiscard]] tal::Task<void> read_cover();
 
     std::shared_ptr<tal::meta::Reader> from_;
     tal::Image* cover_ = nullptr;

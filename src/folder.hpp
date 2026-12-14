@@ -133,7 +133,7 @@ public:
 
     void log_in(std::string user, std::string password, bool remember);
 
-    void unreached();
+    void give_up_reach();
 
     [[nodiscard]] Login login() const { return reach_->login(); }
 
@@ -153,7 +153,7 @@ public:
 
     void sift(std::optional<Standing> one);
 
-    void unrecognized();
+    void give_up_recognition();
 
     [[nodiscard]] const TidyLog* interrupted() const { return shelf_.interrupted(); }
 
@@ -199,13 +199,13 @@ public:
 
     bool make_folder() override;
 
-    void typed(const std::string& text);
+    void take_typed(const std::string& text);
 
-    void entered(const std::string& text, bool left);
+    void take_entered(const std::string& text, bool left);
 
-    void refused(std::string why) override;
+    void answer_refusal(std::string why) override;
 
-    void named() override;
+    void answer_given() override;
 
     void abandon() override;
 
@@ -245,7 +245,7 @@ public:
 
     void refresh(std::optional<std::string> cursor = std::nullopt);
 
-    void relocated(const tal::Path& from, const tal::Path& to);
+    void relocate(const tal::Path& from, const tal::Path& to);
 
     void reread();
 
@@ -265,25 +265,25 @@ public:
 
     void toggle();
 
-    void stepped(bool upward);
+    void mark_and_step(bool upward);
 
     void select_all(bool on);
 
-    void clicked(std::size_t row, tal::Mods mods, std::size_t anchor);
+    void click_row(std::size_t row, tal::Mods mods, std::size_t anchor);
 
     void chose(std::size_t row);
 
     [[nodiscard]] std::vector<tal::fs::Entry> lifted(std::size_t row);
 
-    void picked(std::size_t row);
+    void pick(std::size_t row);
 
-    void landed() const;
+    void tell_landed() const;
 
     void cut(const std::vector<tal::Path>& paths);
 
     [[nodiscard]] std::optional<tal::Path> destination(std::size_t row) const;
 
-    void searched(std::string_view start);
+    void search(std::string_view start);
 
 private:
     class Rows;
@@ -302,7 +302,7 @@ private:
         std::optional<std::string> before_cursor;
     };
 
-    void started(tal::Path to, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps = 0);
+    void start_reading(tal::Path to, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps = 0);
 
     [[nodiscard]] tal::Task<bool> listed_rest(tal::fs::Listing listing, std::uint64_t generation);
 
@@ -316,7 +316,7 @@ private:
 
     void keep_watch(bool unwatched, bool offline, std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> watched(tal::Path folder, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> watch(tal::Path folder, std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> recalling(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor);
 
@@ -326,21 +326,21 @@ private:
 
     [[nodiscard]] std::optional<std::string> cursor_name() const;
 
-    [[nodiscard]] tal::Task<void> measured(std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> measure_volumes(std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> roomed(tal::Path folder, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> read_room(tal::Path folder, std::uint64_t generation);
 
-    void shown(std::vector<tal::fs::Entry> entries, std::optional<std::string> cursor, bool keep);
+    void show(std::vector<tal::fs::Entry> entries, std::optional<std::string> cursor, bool keep);
 
-    void parted();
+    void hear_parts();
 
-    void unrecalled();
+    void drop_recall();
 
-    void restated() const;
+    void tell_restated() const;
 
-    void remarked() const;
+    void tell_remarked() const;
 
-    void moved() const;
+    void tell_moved() const;
 
     [[nodiscard]] std::optional<std::size_t> row_of(std::string_view name) const;
 
@@ -360,7 +360,7 @@ private:
 
     [[nodiscard]] std::optional<std::size_t> row_near(const std::vector<std::string>& below, const std::vector<std::string>& above) const;
 
-    void unnamed(bool back);
+    void end_naming(bool back);
 
     tal::Port<tal::fs::Files> files_;
     tal::Path folder_;
@@ -470,7 +470,7 @@ public:
 
     void spring(double done);
 
-    void offered(std::optional<std::string> words);
+    void offer_drop(std::optional<std::string> words);
 
     [[nodiscard]] const std::optional<std::string>& offer() const { return offer_; }
 
@@ -497,44 +497,44 @@ private:
 
     class Tally;
 
-    void applied();
+    void apply_filter();
 
-    void closed(bool keep);
+    void close_filter(bool keep);
 
-    void toggled(std::size_t which);
+    void toggle_option(std::size_t which);
 
-    void switched();
+    void light_switches();
 
-    void lifted(std::size_t row);
+    void lift(std::size_t row);
 
-    void searched(char32_t letter);
+    void jump_to_typed(char32_t letter);
 
-    void synced();
+    void sync_cursor();
 
-    void marked();
+    void sync_marks();
 
-    void stated();
+    void show_state();
 
-    void noticed();
+    void show_notice();
 
-    void bannered();
+    void show_banner();
 
     template <typename L>
-    void aged_bannered(const L& line);
+    void show_aged_banner(const L& line);
 
-    void retired(std::vector<std::shared_ptr<tal::Action>> answers, std::vector<std::shared_ptr<tal::Node>> nodes);
+    void retire(std::vector<std::shared_ptr<tal::Action>> answers, std::vector<std::shared_ptr<tal::Node>> nodes);
 
-    void spun();
+    void turn_spinner();
 
-    void told();
+    void show_count();
 
-    void headed();
+    void show_headings();
 
-    void begun(const NamingBegun& what);
+    void begin_naming(const NamingBegun& what);
 
-    void flawed();
+    void show_flaw();
 
-    void ordered();
+    void show_order();
 
     Grid* table_ = nullptr;
     Crumbs* crumbs_ = nullptr;

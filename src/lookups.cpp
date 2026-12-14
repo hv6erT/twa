@@ -30,7 +30,7 @@ void ReleaseLookups::asked(PropertiesCard& card, std::shared_ptr<Source> source,
         for (const std::optional<Track>& one : card.released_tracks())
             if (one) offline_.erase(one->release_id);
 
-    card.brainzed_in(assembled(card, source != nullptr, again, wanted));
+    card.take_releases(assembled(card, source != nullptr, again, wanted));
 
     if (wanted.empty()) return;
 

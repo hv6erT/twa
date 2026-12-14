@@ -41,15 +41,15 @@ public:
 protected:
     virtual void show(std::optional<tal::fs::Entry> entry) = 0;
 
-    virtual void marked();
+    virtual void follow_marks();
 
     [[nodiscard]] virtual bool fitting(const FolderCard& source) const;
 
-    void refitted();
+    void ask_refit();
 
-    void followed_into(tal::json::Value& record) const;
+    void put_followed(tal::json::Value& record) const;
 
-    void followed_from(const tal::json::Value& record);
+    void take_followed(const tal::json::Value& record);
 
 private:
     std::weak_ptr<Card> source_;

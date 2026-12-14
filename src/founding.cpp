@@ -454,7 +454,7 @@ void FoundingCard::found() {
 void FoundingCard::cancel() {
     CloseAsked asked{*this};
 
-    told(asked);
+    tell(asked);
 }
 
 // What `.twa` at the root says, then the count.
@@ -576,7 +576,7 @@ tal::Task<void> FoundingCard::founding() {
 void FoundingCard::restated() {
     Restated made;
 
-    told(made);
+    tell(made);
 }
 
 // The view of founding a library, in the class "founding": its heading, what `.twa` there says

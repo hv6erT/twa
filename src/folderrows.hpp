@@ -33,7 +33,7 @@ public:
 
     void reset(std::vector<Row> made, Filter filter, Columns columns, bool bytes);
 
-    void recognized(std::shared_ptr<const Recognition> one);
+    void take_recognition(std::shared_ptr<const Recognition> one);
 
     void retold();
 

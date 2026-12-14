@@ -77,7 +77,7 @@ QueueCard::QueueCard(std::shared_ptr<Operations> queue) : queue_(std::move(queue
 std::shared_ptr<QueueCard> QueueCard::restored(const tal::json::Value& record) {
     auto made = std::make_shared<QueueCard>();
 
-    made->named_from(record);
+    made->take_id(record);
 
     return made;
 }
@@ -99,7 +99,7 @@ void QueueCard::show(std::shared_ptr<Operations> queue) {
 
     Restated made;
 
-    told(made);
+    tell(made);
 }
 
 // Puts the cursor on `one` (a view moved it there), telling `Moved`.
@@ -110,7 +110,7 @@ void QueueCard::point(const std::shared_ptr<Operation>& one) {
 
     Moved made;
 
-    told(made);
+    tell(made);
 }
 
 // Asks the screen about the operation `one` (`TaskAsked`): to stop it, for its menu `at` a place,
@@ -118,7 +118,7 @@ void QueueCard::point(const std::shared_ptr<Operation>& one) {
 void QueueCard::ask(TaskAsked::What what, std::shared_ptr<Operation> one, std::optional<tal::Spot> at) const {
     TaskAsked made{what, std::move(one), at};
 
-    told(made);
+    tell(made);
 }
 
 // The operation the queue is about now: the first under way (counting or running), else the first

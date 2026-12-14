@@ -81,7 +81,7 @@ void FolderCard::Rows::reset(std::vector<Row> made, Filter filter, Columns colum
 
 // Shows the rows as `one` recognizes them, in the columns of a library (the state first), or as
 // plain entries without it.
-void FolderCard::Rows::recognized(std::shared_ptr<const Recognition> one) { recognition_ = std::move(one); }
+void FolderCard::Rows::take_recognition(std::shared_ptr<const Recognition> one) { recognition_ = std::move(one); }
 
 // Every row told changed, as the recognition went on.
 void FolderCard::Rows::retold() {

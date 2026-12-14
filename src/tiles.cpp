@@ -125,7 +125,7 @@ Tiles::Tiles(tal::Size inside) : inside_(inside) {
     }));
 
     hooks_.add(on<tal::Changed>([this](tal::Changed& what) {
-        if (what.of(at)) followed();
+        if (what.of(at)) follow_cursor();
     }));
 
     hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) {
@@ -287,7 +287,7 @@ tal::Area Tiles::tile(std::size_t which) const {
 }
 
 // Paints the tiles again, after what they show changed.
-void Tiles::refreshed() { repaint(); }
+void Tiles::refresh() { repaint(); }
 
 // As many tiles across as `room` allows (at least one, at most all), in as many rows as they need.
 tal::Size Tiles::measure(tal::Limits room) const {
@@ -391,7 +391,7 @@ void Tiles::top(std::size_t row) {
 
     top_ = made;
     repaint();
-    scrolled();
+    tell_scrolled();
 }
 
 // Takes how many rows of tiles show whole in the new size, keeps the view inside the rows and the
@@ -410,11 +410,11 @@ void Tiles::arrange(tal::Area inside) {
 
     if (row >= top_ + window_) top_ = row - window_ + 1;
 
-    if (window_ != was || top_ != from) scrolled();
+    if (window_ != was || top_ != from) tell_scrolled();
 }
 
 // The cursor moved: its row comes into the view, the view moving as little as it can.
-void Tiles::followed() {
+void Tiles::follow_cursor() {
     if (count() == 0) return;
 
     const std::size_t row = *at / across();
@@ -424,7 +424,7 @@ void Tiles::followed() {
 }
 
 // Tells the bar beside the tiles that the rows, the window or the view moved.
-void Tiles::scrolled() {
+void Tiles::tell_scrolled() {
     tal::Scrolled one;
 
     notified(one);

@@ -18,7 +18,7 @@ FolderReach::FolderReach(tal::Port<tal::fs::Files> files) : files_(std::move(fil
 
 // The card reads another folder: a share being reached is given up, and so is the stage, unless
 // the folder is said to be unavailable (`Reaching::Stage::offline`) until a read of it goes.
-void FolderReach::left() {
+void FolderReach::leave() {
     ++generation_;
 
     if (reaching_.stage != Reaching::Stage::offline) reaching_ = Reaching{};
@@ -36,7 +36,7 @@ void FolderReach::reach(tal::fs::Share one) {
     ++generation_;
     reaches_.cancel();
     reaching_ = Reaching{Reaching::Stage::none, tal::fs::written(one), one};
-    reaches_.run(joined(std::move(one), false, generation_));
+    reaches_.run(join(std::move(one), false, generation_));
 }
 
 // Connects to the share that failed with another login: asked in twa's window, or the system's,
@@ -45,15 +45,15 @@ void FolderReach::relogin() {
     if (reaching_.stage != Reaching::Stage::failed) return;
 
     ++generation_;
-    asked_login(true);
+    ask_login(true);
 }
 
 // Asks for a login of the share being reached (`again`: another one than the system holds): twa's
 // window is asked for (`LoginWanted`), or the system's, as the options say (`login`).
-void FolderReach::asked_login(bool again) {
+void FolderReach::ask_login(bool again) {
     if (login_ == Login::twa) {
         reaching_.stage = Reaching::Stage::asking;
-        restated();
+        tell_restated();
 
         LoginWanted asked{reaching_.share, false};
 
@@ -63,8 +63,8 @@ void FolderReach::asked_login(bool again) {
     }
 
     reaching_.stage = Reaching::Stage::connecting;
-    restated();
-    reaches_.run(joined(reaching_.share, again, generation_));
+    tell_restated();
+    reaches_.run(join(reaching_.share, again, generation_));
 }
 
 // The login typed in twa's window for the share asked about: `user` (with its domain, as
@@ -80,27 +80,27 @@ void FolderReach::log_in(std::string user, std::string password, bool remember) 
 
     ++generation_;
     reaching_.stage = Reaching::Stage::connecting;
-    restated();
+    tell_restated();
     reaches_.run(logging_in(reaching_.share, std::move(user), std::move(password), remember, generation_));
 }
 
 // Gives up a share being connected to, asked a login for, or one that failed: the card shows what
 // it showed.
-void FolderReach::unreached() {
+void FolderReach::give_up() {
     if (reaching_.stage != Reaching::Stage::connecting && reaching_.stage != Reaching::Stage::asking && reaching_.stage != Reaching::Stage::failed) return;
 
     ++generation_;
     reaches_.cancel();
     reaching_ = Reaching{};
-    restated();
+    tell_restated();
 }
 
 // Reaches `one` with the login held, unless `again`; where that is refused, or with `again`, asks
-// for a login in twa's window (`asked_login`) or connects through the system's; a system with no
+// for a login in twa's window (`ask_login`) or connects through the system's; a system with no
 // window for another login (gio on Linux) lets the screen ask in a console (`LoginWanted`, of the
 // system). Then the card goes into it (`Reached`), the place kept, or it shows why not; nothing
 // once the card read elsewhere or another reach began (`generation`).
-tal::Task<void> FolderReach::joined(tal::fs::Share one, bool again, std::uint64_t generation) {
+tal::Task<void> FolderReach::join(tal::fs::Share one, bool again, std::uint64_t generation) {
     std::optional<tal::Path> path;
     tal::Kind kind = tal::Kind::other;
     std::string why;
@@ -117,14 +117,14 @@ tal::Task<void> FolderReach::joined(tal::fs::Share one, bool again, std::uint64_
     if (generation != generation_) co_return;
 
     if (!path && !again && kind == tal::Kind::denied && login_ == Login::twa) {
-        asked_login(false);
+        ask_login(false);
 
         co_return;
     }
 
     if (!path && (again || kind == tal::Kind::denied)) {
         reaching_.stage = Reaching::Stage::connecting;
-        restated();
+        tell_restated();
 
         try {
             path = co_await files_->connect(one, again);
@@ -137,7 +137,7 @@ tal::Task<void> FolderReach::joined(tal::fs::Share one, bool again, std::uint64_
 
         if (!path && again && kind == tal::Kind::unsupported) {
             reaching_.stage = Reaching::Stage::asking;
-            restated();
+            tell_restated();
 
             LoginWanted asked{one, true};
 
@@ -149,7 +149,7 @@ tal::Task<void> FolderReach::joined(tal::fs::Share one, bool again, std::uint64_
 
     if (!path) {
         reaching_ = Reaching{Reaching::Stage::failed, tal::fs::written(one), one, kind, why};
-        restated();
+        tell_restated();
 
         co_return;
     }
@@ -183,7 +183,7 @@ tal::Task<void> FolderReach::logging_in(tal::fs::Share one, std::string user, st
 
     if (!path) {
         reaching_.stage = Reaching::Stage::asking;
-        restated();
+        tell_restated();
 
         LoginAnswered refused{why.empty() ? said::network::denied() : why};
 
@@ -219,7 +219,7 @@ std::string trouble_of(const Reaching& failed) {
 }
 
 // Tells `Restated`.
-void FolderReach::restated() const {
+void FolderReach::tell_restated() const {
     Restated made;
 
     bell_.ring(made);

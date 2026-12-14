@@ -117,7 +117,7 @@ void FolderTree::open(std::size_t row, bool on) {
     if (reaching_ && reaching_row() == row) {
         reaching_.reset();
         one.note.clear();
-        reach_->unreached();
+        reach_->give_up();
     }
 
     std::size_t end = row + 1;

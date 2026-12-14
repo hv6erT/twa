@@ -12,7 +12,7 @@
 namespace twa {
 
 // A table of the rows of `owner`'s card. The table of a folder view, in the class "folder" too: a
-// click marks rows as the card says (`FolderCard::clicked`: that one alone, with Ctrl one more or
+// click marks rows as the card says (`FolderCard::click_row`: that one alone, with Ctrl one more or
 // one less, with Shift a run), which needs the keys held and the row current before the click,
 // taken on the way down to the table; a click below the last row marks none. The right button
 // makes the row under it current (for the menu that follows) and, when it is not marked, the only
@@ -68,7 +68,7 @@ FolderView::Grid::Grid(FolderView& owner) : Table(std::make_shared<Signed>(owner
 
             pressed_.reset();
             what.take();
-            owner_.lifted(row);
+            owner_.lift(row);
         },
         tal::Phase::capture));
 }
@@ -161,7 +161,7 @@ void FolderView::Grid::spring(double done) {
 // A click on `row`: the card hears of it with the keys held and the row current before.
 void FolderView::Grid::clicked(std::size_t row, int x) {
     tal::Table::clicked(row, x);
-    owner_.folder().clicked(row, mods_, anchor_);
+    owner_.folder().click_row(row, mods_, anchor_);
 }
 
 // The row `row` on `onto`; the row aimed at shows only as such (the state `drag`), whatever

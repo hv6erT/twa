@@ -104,13 +104,13 @@ public:
     }
 
 protected:
-    void told(tal::Event& one) const;
+    void tell(tal::Event& one) const;
 
-    void retitled() const;
+    void tell_retitled() const;
 
     [[nodiscard]] tal::json::Value recorded() const;
 
-    void named_from(const tal::json::Value& record);
+    void take_id(const tal::json::Value& record);
 
     [[nodiscard]] std::string arrowed(std::string base) const;
 

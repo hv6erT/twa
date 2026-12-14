@@ -683,12 +683,12 @@ void Screen::add_folder_commands() {
         else if (FolderCard* folder = folder_card()) folder->reread();
     });
     add_folder_command("select-toggle", [=] { return said::commands::select_toggle(); }, [](FolderCard& card) { card.toggle(); });
-    add_folder_command("select-up", [=] { return said::commands::select_up(); }, [](FolderCard& card) { card.stepped(true); });
-    add_folder_command("select-down", [=] { return said::commands::select_down(); }, [](FolderCard& card) { card.stepped(false); });
+    add_folder_command("select-up", [=] { return said::commands::select_up(); }, [](FolderCard& card) { card.mark_and_step(true); });
+    add_folder_command("select-down", [=] { return said::commands::select_down(); }, [](FolderCard& card) { card.mark_and_step(false); });
     add_folder_command("select-all", [=] { return said::commands::select_all(); }, [](FolderCard& card) { card.select_all(true); });
     add_folder_command("select-none", [=] { return said::commands::select_none(); }, [](FolderCard& card) { card.select_all(false); });
 
-    add_folder_command("open", [=] { return said::commands::open(); }, [](FolderCard& card) { card.picked(card.cursor()); });
+    add_folder_command("open", [=] { return said::commands::open(); }, [](FolderCard& card) { card.pick(card.cursor()); });
     add_command("open-in", [=] { return said::commands::open_in(); }, [this] { opened_in(); });
     add_command("open-with", [=] { return said::commands::open_with(); }, [this] { opened_with(); });
     add_command("filter", [=] { return said::commands::filter(); }, [this] { filtered(); });
@@ -1481,13 +1481,13 @@ void Screen::logs_held() {
 }
 
 // The folder cards go along with the folders twa moved (`traces`, taken back when `undoing`): one
-// in a folder moved, or below it, goes to the same place where it went (`FolderCard::relocated`).
+// in a folder moved, or below it, goes to the same place where it went (`FolderCard::relocate`).
 void Screen::relocated(const std::vector<Operation::Trace>& traces, bool undoing) {
     for (const Operation::Trace& one : traces) {
         if (one.deed != Operation::Deed::moved) continue;
 
         for (Card* card : workspace_->cards())
-            if (auto* folder = dynamic_cast<FolderCard*>(card)) folder->relocated(undoing ? one.to : one.from, undoing ? one.from : one.to);
+            if (auto* folder = dynamic_cast<FolderCard*>(card)) folder->relocate(undoing ? one.to : one.from, undoing ? one.from : one.to);
     }
 }
 
@@ -1989,7 +1989,7 @@ tal::Task<void> Screen::report_copied(std::weak_ptr<PropertiesCard> card, std::s
     } catch (const tal::Trouble&) {
     }
 
-    if (const std::shared_ptr<PropertiesCard> held = card.lock()) held->reported_as(went ? said::report::copied() : said::report::uncopied(), went);
+    if (const std::shared_ptr<PropertiesCard> held = card.lock()) held->take_report(went ? said::report::copied() : said::report::uncopied(), went);
 }
 
 // Writes `text` to `where` through `files`; a file there already is not written over unless the
@@ -2027,8 +2027,8 @@ tal::Task<void> Screen::report_saved(std::weak_ptr<PropertiesCard> card, tal::Po
 
     if (held == nullptr) co_return;
 
-    if (there) held->reported_as(said::report::overwrite(name), false, where);
-    else held->reported_as(written ? said::report::saved(name) : said::report::unsaved(name), written);
+    if (there) held->take_report(said::report::overwrite(name), false, where);
+    else held->take_report(written ? said::report::saved(name) : said::report::unsaved(name), written);
 }
 
 // Ctrl+C in a card of properties: the rows picked, or else those in sight, copied to the clipboard
@@ -2076,7 +2076,7 @@ void Screen::valued(const ValuesAsked& what) {
 
         if (one == nullptr || window == nullptr) return;
 
-        if (const std::optional<std::string> why = one->give_each(given, told.values)) window->refused(*why);
+        if (const std::optional<std::string> why = one->give_each(given, told.values)) window->refuse(*why);
         else window->close();
     }));
 

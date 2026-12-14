@@ -112,11 +112,11 @@ private:
 
     [[nodiscard]] AboutCard& about_card() const;
 
-    void shown();
+    void show();
 
-    [[nodiscard]] tal::Task<void> heard();
+    [[nodiscard]] tal::Task<void> hear_fpcalc();
 
-    void stepped(tal::KeyEvent& what, tal::Node& from);
+    void step_list(tal::KeyEvent& what, tal::Node& from);
 
     std::shared_ptr<Rows> place_rows_;
     std::shared_ptr<Rows> licence_rows_;

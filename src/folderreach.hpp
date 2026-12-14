@@ -80,7 +80,7 @@ public:
 
     void stand(Reaching now) { reaching_ = std::move(now); }
 
-    void left();
+    void leave();
 
     [[nodiscard]] Login login() const { return login_; }
 
@@ -96,7 +96,7 @@ public:
 
     void log_in(std::string user, std::string password, bool remember);
 
-    void unreached();
+    void give_up();
 
     template <typename E>
     [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
@@ -104,13 +104,13 @@ public:
     }
 
 private:
-    void asked_login(bool again);
+    void ask_login(bool again);
 
-    [[nodiscard]] tal::Task<void> joined(tal::fs::Share one, bool again, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> join(tal::fs::Share one, bool again, std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> logging_in(tal::fs::Share one, std::string user, std::string password, bool remember, std::uint64_t generation);
 
-    void restated() const;
+    void tell_restated() const;
 
     tal::Port<tal::fs::Files> files_;
     Reaching reaching_;

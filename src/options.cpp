@@ -695,7 +695,7 @@ std::shared_ptr<OptionsCard> OptionsCard::restored(std::shared_ptr<Options> opti
 
     auto made = std::make_shared<OptionsCard>(std::move(options), part);
 
-    made->named_from(record);
+    made->take_id(record);
 
     return made;
 }
@@ -725,7 +725,7 @@ void OptionsCard::part(OptionsPart one) {
 
     Restated made;
 
-    told(made);
+    tell(made);
 }
 
 // Shows the library of `folder` of `files` in the part of the library, as the folder of the active
@@ -738,7 +738,7 @@ void OptionsCard::place(tal::Port<tal::fs::Files> files, tal::Path folder) {
 
     Restated made;
 
-    told(made);
+    tell(made);
 }
 
 // The library of the folder shown looked at again, as one was removed (`Restated`).
@@ -752,13 +752,13 @@ void OptionsCard::removal(bool asked) {
 
     Restated made;
 
-    told(made);
+    tell(made);
 }
 
 void OptionsCard::relook() {
     Restated made;
 
-    told(made);
+    tell(made);
 }
 
 // The places of the network kept in this computer, as the part "Network" shows them; the views
@@ -770,21 +770,21 @@ void OptionsCard::kept(std::vector<tal::fs::Share> places) {
 
     Restated made;
 
-    told(made);
+    tell(made);
 }
 
 // Asks for the place `one` to be forgotten (`PlaceForgetAsked`).
 void OptionsCard::forget(const tal::fs::Share& one) const {
     PlaceForgetAsked asked{one};
 
-    told(asked);
+    tell(asked);
 }
 
 // Tells `OptionAsked`: the program is to change the option `what` for `id` (a key or a rule).
 void OptionsCard::ask(OptionAsked::What what, std::string id) const {
     OptionAsked made{what, std::move(id)};
 
-    told(made);
+    tell(made);
 }
 
 }

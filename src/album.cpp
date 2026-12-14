@@ -109,8 +109,8 @@ AlbumCard::~AlbumCard() {
 std::shared_ptr<AlbumCard> AlbumCard::restored(tal::Port<tal::fs::Files> files, const tal::json::Value& record) {
     auto made = std::make_shared<AlbumCard>(std::move(files));
 
-    made->named_from(record);
-    made->followed_from(record);
+    made->take_id(record);
+    made->take_followed(record);
 
     return made;
 }
@@ -129,7 +129,7 @@ std::string AlbumCard::title() const {
 tal::json::Value AlbumCard::saved() const {
     tal::json::Value made = recorded();
 
-    followed_into(made);
+    put_followed(made);
 
     return made;
 }
@@ -258,7 +258,7 @@ void AlbumCard::show(std::optional<tal::fs::Entry> entry) {
     if (stage_ != Stage::writing) stage_ = entry ? Stage::reading : Stage::none;
 
     tell_restated();
-    retitled();
+    tell_retitled();
 
     if (entry) looks_.run(read(std::move(*entry), generation_));
 }
@@ -267,7 +267,7 @@ void AlbumCard::show(std::optional<tal::fs::Entry> entry) {
 void AlbumCard::tell_restated() {
     Restated made;
 
-    told(made);
+    tell(made);
 }
 
 // The album of `entry` read: the folder of an album (its tracks and discs, `album_tracks`), or a
@@ -372,7 +372,7 @@ tal::Task<void> AlbumCard::read(tal::fs::Entry entry, std::uint64_t generation) 
     if (stage_ == Stage::reading) stage_ = Stage::ready;
 
     tell_restated();
-    retitled();
+    tell_retitled();
 
     if (folder && known_.standing == Standing::placed) bests_.run(best_looked(place, generation));
 
@@ -510,7 +510,7 @@ tal::Task<void> AlbumCard::writing(std::vector<Track> after) {
     if (!traces.empty()) {
         Journaled made{Journal::Act::alter, std::move(traces)};
 
-        told(made);
+        tell(made);
     }
 
     stage_ = Stage::ready;
