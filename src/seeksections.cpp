@@ -117,14 +117,14 @@ SeekSection::SeekSection() {
 
     for (tal::Field* one : {title_, year_}) {
         heard_.add(one->on<tal::Changed>([this, one](tal::Changed& what) {
-            if (what.of(one->text) && !filling_ && seeking_ != nullptr) seeking_->typed(*title_->text, *year_->text);
+            if (what.of(one->text) && !filling_ && seeking_ != nullptr) seeking_->take_typed(*title_->text, *year_->text);
         }));
         heard_.add(one->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
             if (seeking_ == nullptr) return;
 
             if (what.key == tal::Key{tal::Code::enter}) {
                 what.take();
-                seeking_->typed(*title_->text, *year_->text);
+                seeking_->take_typed(*title_->text, *year_->text);
                 seeking_->search();
             } else if (what.key == *tal::Key::from_string("Ctrl+F")) {
                 what.take();
@@ -516,13 +516,13 @@ AlbumSeekSection::AlbumSeekSection() {
 
     for (tal::Field* one : {artist_, album_}) {
         heard_.add(one->on<tal::Changed>([this, one](tal::Changed& what) {
-            if (what.of(one->text) && !filling_ && seeking_ != nullptr) seeking_->typed(*artist_->text, *album_->text);
+            if (what.of(one->text) && !filling_ && seeking_ != nullptr) seeking_->take_typed(*artist_->text, *album_->text);
         }));
         heard_.add(one->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
             if (seeking_ == nullptr || what.key != tal::Key{tal::Code::enter}) return;
 
             what.take();
-            seeking_->typed(*artist_->text, *album_->text);
+            seeking_->take_typed(*artist_->text, *album_->text);
             seeking_->search();
         }));
     }
@@ -873,7 +873,7 @@ EpisodesSection::EpisodesSection() : rows_(std::make_shared<Rows>()) {
         if (by != 0 && mods == tal::Mods{}) pairing_->step(file, by);
         else if (by != 0 && mods == tal::Mods{.alt = true}) pairing_->turn(by);
         else if (letter == U' ' && mods == tal::Mods{}) pairing_->toggle(file);
-        else if (what.key == *tal::Key::from_string("Alt+N")) pairing_->numbered(file);
+        else if (what.key == *tal::Key::from_string("Alt+N")) pairing_->number_from(file);
         else return;
 
         what.take();
@@ -914,7 +914,7 @@ private:
 
 // The tracks of an album some of whose tracks other albums hold (`DoubledRow`), in the class
 // "doubles": the heading, then a row a track; Space marks the one under the cursor to go into the
-// library's trash with the album put right, or takes it back (`Intake::doubled`).
+// library's trash with the album put right, or takes it back (`Intake::mark_doubles`).
 DoublesSection::DoublesSection() : rows_(std::make_shared<Rows>()) {
     add_class("doubles");
     heading(said::review::doubles_heading());
@@ -937,7 +937,7 @@ DoublesSection::DoublesSection() : rows_(std::make_shared<Rows>()) {
         const std::vector<std::string>& marked = intake_->items()[*item_].doubled;
         const std::string& place = listed_[row].place;
 
-        intake_->doubled(*item_, {place}, std::find(marked.begin(), marked.end(), place) == marked.end());
+        intake_->mark_doubles(*item_, {place}, std::find(marked.begin(), marked.end(), place) == marked.end());
     }));
 }
 

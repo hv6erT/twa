@@ -84,7 +84,7 @@ private:
 
     [[nodiscard]] const Kept* found(const tal::fs::Entry& one) const;
 
-    void stored(std::string where, Kept made);
+    void store(std::string where, Kept made);
 
     void log_check(const std::string& where);
 

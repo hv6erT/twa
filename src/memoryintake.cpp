@@ -69,14 +69,14 @@ std::string event_of(const std::string& target, const Moment& day) {
 // taken.
 MemoryIntake::MemoryIntake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, tal::Path from, std::vector<tal::fs::Entry> entries, Reads reads)
     : files_(std::move(files)), root_(std::move(root)), library_(library), kind_(kind), from_(std::move(from)), reads_(reads), places_(files_, root_) {
-    works_.run(gathered(std::move(entries)));
+    works_.run(gather(std::move(entries)));
 }
 
 // The review of the whole library of memories `library` at `root` of `files`: every memory in it
 // read as above and gathered by days, those out of their place to be moved.
 MemoryIntake::MemoryIntake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Reads reads)
     : files_(std::move(files)), root_(std::move(root)), library_(library), from_(root_), reads_(reads), reviewing_(true), places_(files_, root_) {
-    works_.run(gathered({}));
+    works_.run(gather({}));
 }
 
 // The memories waiting aside in `lot`: those whose dates differ, those dated by their files alone,
@@ -164,10 +164,10 @@ void MemoryIntake::toggle(std::size_t day) {
     if (running_ || day >= days_.size()) return;
 
     days_[day].chosen = !days_[day].chosen;
-    changed();
+    tell_changed();
 }
 
-// The day `day` named by hand as the event `event`, its memories placed anew (`placed`); nothing
+// The day `day` named by hand as the event `event`, its memories placed anew (`place_day`); nothing
 // where the layout takes no event, or while it is run.
 void MemoryIntake::name(std::size_t day, std::string event) {
     if (running_ || day >= days_.size() || !evented()) return;
@@ -177,18 +177,18 @@ void MemoryIntake::name(std::size_t day, std::string event) {
     one.event = file_safe(event);
     one.by_hand = true;
     one.placing = true;
-    changed();
-    works_.run(placed(day, ++one.turn, generation_));
+    tell_changed();
+    works_.run(place_day(day, ++one.turn, generation_));
 }
 
 // The dates of the memories of `pick` (those whose dates differ, or are their files') taken as
-// they are: they join their days, which are gathered and placed anew (`arranged`).
+// they are: they join their days, which are gathered and placed anew (`arrange`).
 void MemoryIntake::accept(Gathered pick) {
     if (running_ || gathering_ || (pick.lot != Gathered::Lot::differing && pick.lot != Gathered::Lot::modified)) return;
 
     for (const std::size_t at : aside(pick.lot)) memories_[at].accepted = true;
 
-    arranged();
+    arrange();
 }
 
 // The time of the memories of `pick` set right by the real time `real` of its first memory: those
@@ -215,7 +215,7 @@ void MemoryIntake::shift(Gathered pick, Moment real) {
         one.accepted = true;
     }
 
-    arranged();
+    arrange();
 }
 
 // The memories chosen carried into the library: the steps worked out in the background, then told
@@ -224,15 +224,15 @@ void MemoryIntake::run() {
     if (running_ || gathering_ || chosen() == 0) return;
 
     running_ = true;
-    works_.run(shelved());
+    works_.run(shelve());
 }
 
 // Finds the memories of `entries` (under review, of the whole library), each folder in turn, what
 // is hidden and the folders of twa passed by: what is neither a photo nor a recording stays, but
 // the companions of a memory beside it (`companion_of`: its XMP, AAE, JSON), which go with it; then
-// reads them, several at once, and gathers them by days (`arranged`). Each folder waits at the gate
+// reads them, several at once, and gathers them by days (`arrange`). Each folder waits at the gate
 // first (`gate`).
-tal::Task<void> MemoryIntake::gathered(std::vector<tal::fs::Entry> entries) {
+tal::Task<void> MemoryIntake::gather(std::vector<tal::fs::Entry> entries) {
     std::deque<tal::Path> waiting;
 
     if (reviewing_) waiting.push_back(root_);
@@ -291,7 +291,7 @@ tal::Task<void> MemoryIntake::gathered(std::vector<tal::fs::Entry> entries) {
     }
 
     staying_ = std::move(others);
-    changed();
+    tell_changed();
 
     bool remote = false;
 
@@ -305,7 +305,7 @@ tal::Task<void> MemoryIntake::gathered(std::vector<tal::fs::Entry> entries) {
 
     if (*left == 0) {
         gathering_ = false;
-        arranged();
+        arrange();
 
         co_return;
     }
@@ -317,7 +317,7 @@ tal::Task<void> MemoryIntake::gathered(std::vector<tal::fs::Entry> entries) {
 // was taken (`witnesses_local`; its sidecar of XMP, what Google Takeout wrote beside it, its file's
 // time of change, on the clock of the system's zone then), the most trusted of it (`taken_from`)
 // and whether the rest disagrees (`dates_differ`), its camera and the length of a recording, each
-// waiting at the gate first (`gate`); the last reader to end gathers them (`arranged`).
+// waiting at the gate first (`gate`); the last reader to end gathers them (`arrange`).
 tal::Task<void> MemoryIntake::reading(std::shared_ptr<std::size_t> next, std::shared_ptr<std::size_t> left) {
     while (true) {
         co_await gate_->passed();
@@ -370,21 +370,21 @@ tal::Task<void> MemoryIntake::reading(std::shared_ptr<std::size_t> next, std::sh
 
         if (told.properties.duration && recording(entry.where.name())) one.length = std::chrono::duration_cast<std::chrono::seconds>(*told.properties.duration);
 
-        if (++read_ % told_every == 0) changed();
+        if (++read_ % told_every == 0) tell_changed();
     }
 
     if (--*left > 0) co_return;
 
     gathering_ = false;
-    arranged();
+    arrange();
 }
 
 // The memories read gathered anew, the places they had given back: aside those whose dates differ,
 // those dated by their files alone (unless their dates were taken as they are) and those nothing
 // dates; the rest by the days they were taken, in order, each day's in the order they were taken,
 // a day keeping the event named by hand and its choice from before. Then every day is placed in the
-// background (`placed_all`).
-void MemoryIntake::arranged() {
+// background (`place_all`).
+void MemoryIntake::arrange() {
     std::map<std::tuple<int, int, int>, Day> kept;
 
     for (const Day& one : days_) kept.emplace(std::tuple{one.day.year, one.day.month, one.day.day}, one);
@@ -448,14 +448,14 @@ void MemoryIntake::arranged() {
             return std::tie(memories_[left].taken->at, memories_[left].now) < std::tie(memories_[right].taken->at, memories_[right].now);
         });
 
-    changed();
-    works_.run(placed_all(generation_));
+    tell_changed();
+    works_.run(place_all(generation_));
 }
 
-// Every day placed (`placed`), one after another, so that the numbers after names come out the same
+// Every day placed (`place_day`), one after another, so that the numbers after names come out the same
 // every time; nothing once the memories were gathered anew (`generation`).
-tal::Task<void> MemoryIntake::placed_all(std::uint64_t generation) {
-    for (std::size_t day = 0; generation == generation_ && day < days_.size(); ++day) co_await placed(day, days_[day].turn, generation);
+tal::Task<void> MemoryIntake::place_all(std::uint64_t generation) {
+    for (std::size_t day = 0; generation == generation_ && day < days_.size(); ++day) co_await place_day(day, days_[day].turn, generation);
 }
 
 // Where each memory of the day `day` goes (`memory_placed`, `MemoryPlaces`), the places it had
@@ -464,7 +464,7 @@ tal::Task<void> MemoryIntake::placed_all(std::uint64_t generation) {
 // event the library has, else of the day alone. By events, one named by hand takes the day; else
 // each memory keeps the folder of its year. Nothing once the day was named again (`turn`) or the
 // memories were gathered anew (`generation`).
-tal::Task<void> MemoryIntake::placed(std::size_t day, std::uint64_t turn, std::uint64_t generation) {
+tal::Task<void> MemoryIntake::place_day(std::size_t day, std::uint64_t turn, std::uint64_t generation) {
     const auto stale = [this, day, turn, generation] { return generation != generation_ || turn != days_[day].turn; };
 
     for (const std::size_t at : days_[day].memories) {
@@ -513,7 +513,7 @@ tal::Task<void> MemoryIntake::placed(std::size_t day, std::uint64_t turn, std::u
     }
 
     days_[day].placing = false;
-    changed();
+    tell_changed();
 }
 
 // Where the memory `one` lies under the root of the library: under review, where it is now; coming
@@ -529,7 +529,7 @@ bool MemoryIntake::pending(const Memory& one) const { return !one.target.empty()
 // with its companions among the first steps, followed by the writing (`rewriting`). A move takes
 // away the folders it leaves empty, the deepest first: coming in, those it came from; under review,
 // those above a memory up to the root. Why, when they cannot be worked out (`IntakeStopped`).
-tal::Task<void> MemoryIntake::shelved() {
+tal::Task<void> MemoryIntake::shelve() {
     Operation::Shelving made;
     std::set<std::string> noted;
     std::set<std::string> left;
@@ -673,7 +673,7 @@ tal::Task<void> MemoryIntake::rewriting(const Memory& one, tal::Path to, std::ve
 }
 
 // The window is told the intake changed (`IntakeChanged`).
-void MemoryIntake::changed() {
+void MemoryIntake::tell_changed() {
     IntakeChanged made;
 
     bell_.ring(made);

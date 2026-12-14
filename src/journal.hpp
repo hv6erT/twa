@@ -65,7 +65,7 @@ public:
 
     void follow(std::shared_ptr<Operations> queue);
 
-    void noted(Act act, std::vector<Operation::Trace> traces);
+    void note(Act act, std::vector<Operation::Trace> traces);
 
     void forgot(std::string address);
 
@@ -106,11 +106,11 @@ private:
         std::vector<std::size_t> at;
     };
 
-    void heard();
+    void record_ended();
 
-    void settled(const Operation& one, const Running& running);
+    void settle(const Operation& one, const Running& running);
 
-    void added(Record made);
+    void add_record(Record made);
 
     void keep_record(const Record& one);
 
@@ -195,7 +195,7 @@ public:
     [[nodiscard]] tal::Table* table() const { return table_; }
 
 private:
-    void built();
+    void build();
 
     tal::Table* table_ = nullptr;
     tal::Hooks hooks_;

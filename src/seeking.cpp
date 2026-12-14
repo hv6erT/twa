@@ -197,24 +197,24 @@ std::string WorkSeeking::evidence(std::size_t candidate) const {
 }
 
 // The title and the year typed set to `title` and `year`: the sources are asked once the typing
-// rests (`paused`).
-void WorkSeeking::typed(std::string title, std::string year) {
+// rests (`search_after_rest`).
+void WorkSeeking::take_typed(std::string title, std::string year) {
     if (title == title_ && year == year_) return;
 
     title_ = std::move(title);
     year_ = std::move(year);
     pauses_.cancel();
-    pauses_.run(paused());
+    pauses_.run(search_after_rest());
 }
 
 // Asks the sources once the typing rested for a while.
-tal::Task<void> WorkSeeking::paused() {
+tal::Task<void> WorkSeeking::search_after_rest() {
     co_await tal::after(typing_rest);
 
     search();
 }
 
-// Asks the sources at once (`sought`), unless a search is under way: that one is asked once more
+// Asks the sources at once (`ask_sources`), unless a search is under way: that one is asked once more
 // after it ends. Nothing without a title; an address twa does not know (`address_like`, or one of
 // music) is said to be such, and nothing is asked.
 void WorkSeeking::search() {
@@ -250,7 +250,7 @@ void WorkSeeking::search() {
     searching_ = true;
     wanted_ = false;
     rang(SeekingChanged::Part::asking);
-    searches_.run(sought());
+    searches_.run(ask_sources());
 }
 
 // The title typed set to `typed` and searched at once (`search`).
@@ -319,7 +319,7 @@ tal::Task<void> WorkSeeking::details_asked(std::size_t candidate) {
 // (`linked_asked`), the kind sought following what the address tells; when no source knows the
 // number, or the address gives no number, the title and the year it spells are searched (the year
 // set when none is typed).
-tal::Task<void> WorkSeeking::sought() {
+tal::Task<void> WorkSeeking::ask_sources() {
     const std::shared_ptr<Inquiry> asking = inquiry_;
     Consulted made;
 
@@ -359,7 +359,7 @@ tal::Task<void> WorkSeeking::sought() {
     } while (wanted_);
 
     try {
-        tal::Task<void> keeping = asking->kept();
+        tal::Task<void> keeping = asking->keep();
 
         co_await std::move(keeping);
     } catch (const tal::Trouble&) {
@@ -374,7 +374,7 @@ tal::Task<void> WorkSeeking::sought() {
 }
 
 // What the sources say of `clues` for the kind `how`: each source asked in turn
-// (`Inquiry::heard`), its answer joined to those before (`Inquiry::joined`), how it answers told as
+// (`Inquiry::heard`), its answer joined to those before (`Inquiry::join`), how it answers told as
 // it comes; once one is certain the sources after are not asked. Films or series as asked, or both,
 // the candidates of both together (a film and a series are never the same) and weighed together.
 tal::Task<Consulted> WorkSeeking::asked(Clues clues, Seeking how) {
@@ -403,7 +403,7 @@ tal::Task<Consulted> WorkSeeking::asked(Clues clues, Seeking how) {
                 tal::Task<std::vector<Candidate>> hearing = asking->heard(at, clues, form, false);
                 const std::vector<Candidate> found = co_await std::move(hearing);
 
-                asking->joined(one, at, found, clues);
+                asking->join(one, at, found, clues);
                 heard_from_[at] = Heard::answered;
                 counted_[at] += found.size();
             } catch (const tal::Trouble&) {
@@ -553,7 +553,7 @@ AlbumSeeking::AlbumSeeking(AlbumClues clues, std::shared_ptr<Inquiry> inquiry, s
     if (!found) return;
 
     answered_ = true;
-    held(std::move(*found));
+    hold(std::move(*found));
 }
 
 // What is typed, as the clues of the album: the artist and the album typed, the rest of its tracks;
@@ -569,24 +569,24 @@ AlbumClues AlbumSeeking::clues() const {
 }
 
 // The artist and the album typed set to `artist` and `album`: the sources are asked once the typing
-// rests (`paused`).
-void AlbumSeeking::typed(std::string artist, std::string album) {
+// rests (`search_after_rest`).
+void AlbumSeeking::take_typed(std::string artist, std::string album) {
     if (artist == artist_ && album == album_) return;
 
     artist_ = std::move(artist);
     album_ = std::move(album);
     pauses_.cancel();
-    pauses_.run(paused());
+    pauses_.run(search_after_rest());
 }
 
 // Asks the sources once the typing rested for a while.
-tal::Task<void> AlbumSeeking::paused() {
+tal::Task<void> AlbumSeeking::search_after_rest() {
     co_await tal::after(typing_rest);
 
     search();
 }
 
-// Asks the sources at once (`sought`), unless a search is under way: that one is asked once more
+// Asks the sources at once (`ask_sources`), unless a search is under way: that one is asked once more
 // after it ends. Nothing without an album.
 void AlbumSeeking::search() {
     pauses_.cancel();
@@ -602,7 +602,7 @@ void AlbumSeeking::search() {
     searching_ = true;
     wanted_ = false;
     rang(SeekingChanged::Part::asking);
-    searches_.run(sought());
+    searches_.run(ask_sources());
 }
 
 // The album typed set to `typed` and searched at once (`search`).
@@ -615,7 +615,7 @@ void AlbumSeeking::search_for(std::string typed) {
 // the tracks: of the artist and the album, or of the address typed in place of the album (a release
 // or a group of releases of MusicBrainz, or a page of another site MusicBrainz links to one, which
 // `linked` says); then keeps the answers in the library and holds them.
-tal::Task<void> AlbumSeeking::sought() {
+tal::Task<void> AlbumSeeking::ask_sources() {
     const std::shared_ptr<Inquiry> asking = inquiry_;
     std::vector<AlbumRelease> made;
 
@@ -655,7 +655,7 @@ tal::Task<void> AlbumSeeking::sought() {
     } while (wanted_);
 
     try {
-        tal::Task<void> keeping = asking->kept();
+        tal::Task<void> keeping = asking->keep();
 
         co_await std::move(keeping);
     } catch (const tal::Trouble&) {
@@ -664,13 +664,13 @@ tal::Task<void> AlbumSeeking::sought() {
     searching_ = false;
     answered_ = true;
     ++searches_made_;
-    held(std::move(made));
+    hold(std::move(made));
     rang(SeekingChanged::Part::results);
 }
 
 // Holds the releases `releases`, weighed by the tracks (`albums_judged`), in order of what speaks
 // for them.
-void AlbumSeeking::held(std::vector<AlbumRelease> releases) {
+void AlbumSeeking::hold(std::vector<AlbumRelease> releases) {
     found_ = std::move(releases);
     judged_ = albums_judged(clues(), found_);
     order_.clear();
@@ -684,12 +684,12 @@ void AlbumSeeking::held(std::vector<AlbumRelease> releases) {
 
 // The tracks of the album on the disk, read after the seeking began (`tracks`): the clues take
 // them and the releases found are weighed again, by the lengths too.
-void AlbumSeeking::tracked(std::vector<Track> tracks) {
+void AlbumSeeking::take_tracks(std::vector<Track> tracks) {
     clues_.tracks = std::move(tracks);
 
     if (found_.empty()) return;
 
-    held(std::move(found_));
+    hold(std::move(found_));
     rang(SeekingChanged::Part::results);
 }
 

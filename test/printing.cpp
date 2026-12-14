@@ -215,10 +215,10 @@ TRIAL("Prints: films put in a library printed with what their place says") {
     twa::Printer printer{files};
 
     printer.follow(journal);
-    journal->noted(twa::Journal::Act::move, {twa::Operation::Trace{twa::Operation::Deed::moved, Path{"/Inne/Heat.1995.mkv"}, Path{"/Filmy/Heat (1995)/Heat (1995).mkv"}, {}, {}, {}}});
-    journal->noted(twa::Journal::Act::move, {twa::Operation::Trace{twa::Operation::Deed::moved, Path{"/Inne/y.mkv"}, Path{"/Inne/x.mkv"}, {}, {}, {}}});
-    journal->noted(twa::Journal::Act::copy, {twa::Operation::Trace{twa::Operation::Deed::copied, Path{"/Inne/x.mkv"}, Path{"/Filmy/Alien (1979).mkv"}, {}, {}, {}}});
-    journal->noted(twa::Journal::Act::copy, {twa::Operation::Trace{twa::Operation::Deed::copied, Path{"/Inne/x.mkv"}, Path{"/Muzyka/x.mkv"}, {}, {}, {}}});
+    journal->note(twa::Journal::Act::move, {twa::Operation::Trace{twa::Operation::Deed::moved, Path{"/Inne/Heat.1995.mkv"}, Path{"/Filmy/Heat (1995)/Heat (1995).mkv"}, {}, {}, {}}});
+    journal->note(twa::Journal::Act::move, {twa::Operation::Trace{twa::Operation::Deed::moved, Path{"/Inne/y.mkv"}, Path{"/Inne/x.mkv"}, {}, {}, {}}});
+    journal->note(twa::Journal::Act::copy, {twa::Operation::Trace{twa::Operation::Deed::copied, Path{"/Inne/x.mkv"}, Path{"/Filmy/Alien (1979).mkv"}, {}, {}, {}}});
+    journal->note(twa::Journal::Act::copy, {twa::Operation::Trace{twa::Operation::Deed::copied, Path{"/Inne/x.mkv"}, Path{"/Muzyka/x.mkv"}, {}, {}, {}}});
     QUIETED(desk.loop);
 
     twa::Prints prints{files, Path{"/Filmy"}};

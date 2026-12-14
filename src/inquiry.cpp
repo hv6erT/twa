@@ -497,7 +497,7 @@ bool Inquiry::askable(std::size_t at, Offering what, std::optional<tal::Trouble>
 // The trouble `why` of the source `at` as a failure (`failed`), but for what it does not support;
 // a refusal for want of a key (no answer of a server behind it) kept, so that the source is asked
 // no more.
-void Inquiry::failed_by(std::size_t at, const tal::Trouble& why, std::optional<tal::Trouble>& failed) {
+void Inquiry::note_failure(std::size_t at, const tal::Trouble& why, std::optional<tal::Trouble>& failed) {
     if (why.kind() == tal::Kind::unsupported) return;
 
     failed = why;
@@ -522,7 +522,7 @@ std::size_t Inquiry::asked(std::string_view source) const {
 // sources after are not asked. A source that fails (no network, a key refused, too many questions)
 // is silent and the next one is asked; `again` asks anew what was answered before.
 tal::Task<Consulted> Inquiry::consulted(Clues clues, Form form, std::vector<Identity> known, bool again) {
-    co_await opened();
+    co_await open_kept();
 
     Consulted made;
 
@@ -573,7 +573,7 @@ tal::Task<Consulted> Inquiry::consulted(Clues clues, Form form, std::vector<Iden
             continue;
         }
 
-        joined(made, at, found, clues);
+        join(made, at, found, clues);
 
         if (made.judged.verdict == Verdict::certain) break;
     }
@@ -585,7 +585,7 @@ tal::Task<Consulted> Inquiry::consulted(Clues clues, Form form, std::vector<Iden
 // (`Source::identified`): its answer kept when there is one and not `again`, else asked and kept.
 // Its trouble passes on (the source is silent then).
 tal::Task<std::vector<Candidate>> Inquiry::identified(std::size_t source, Form form, Identity number, bool again) {
-    co_await opened();
+    co_await open_kept();
 
     tal::Task<std::vector<Candidate>> asking = answer_of(source, asked_key(form, number), form, std::nullopt, number, again);
 
@@ -596,7 +596,7 @@ tal::Task<std::vector<Candidate>> Inquiry::identified(std::size_t source, Form f
 // `form`: its answer kept when there is one and not `again`, else asked and kept. Its trouble
 // passes on (the source is silent then).
 tal::Task<std::vector<Candidate>> Inquiry::heard(std::size_t source, Clues clues, Form form, bool again) {
-    co_await opened();
+    co_await open_kept();
 
     const Query query{form, clues.title, clues.year};
     tal::Task<std::vector<Candidate>> asking = answer_of(source, asked_key(query), form, query, std::nullopt, again);
@@ -607,7 +607,7 @@ tal::Task<std::vector<Candidate>> Inquiry::heard(std::size_t source, Clues clues
 // `made` with the answer `found` of the source at `source`: the source answered, its candidates
 // joined to those of the sources before (the same film of two sources counting once, `same_film`,
 // `merged`), all weighed anew against `clues` (`judged`).
-void Inquiry::joined(Consulted& made, std::size_t source, const std::vector<Candidate>& found, const Clues& clues) const {
+void Inquiry::join(Consulted& made, std::size_t source, const std::vector<Candidate>& found, const Clues& clues) const {
     made.answered.push_back(std::string{sources_[source]->id()});
 
     for (const Candidate& one : found) {
@@ -625,7 +625,7 @@ void Inquiry::joined(Consulted& made, std::size_t source, const std::vector<Cand
 // knows it; a source that fails or gives no details is passed; when every one asked failed, the
 // last trouble is thrown.
 tal::Task<std::optional<Details>> Inquiry::details(Form form, std::vector<Identity> known) {
-    co_await opened();
+    co_await open_kept();
 
     std::optional<tal::Trouble> failed;
     bool answered = false;
@@ -639,7 +639,7 @@ tal::Task<std::optional<Details>> Inquiry::details(Form form, std::vector<Identi
             try {
                 got = co_await valued(at, asked_key(form, number) + "#details", Asking::details, form, number);
             } catch (const tal::Trouble& why) {
-                failed_by(at, why, failed);
+                note_failure(at, why, failed);
 
                 continue;
             }
@@ -660,7 +660,7 @@ tal::Task<std::optional<Details>> Inquiry::details(Form form, std::vector<Identi
 // answers (asked anew when those kept are older than `fresh` days, given); none when none has them;
 // the last trouble when every source failed.
 tal::Task<std::vector<Telecast>> Inquiry::telecasts(std::vector<Identity> known, std::optional<std::chrono::days> fresh) {
-    co_await opened();
+    co_await open_kept();
 
     std::optional<tal::Trouble> failed;
     bool answered = false;
@@ -674,7 +674,7 @@ tal::Task<std::vector<Telecast>> Inquiry::telecasts(std::vector<Identity> known,
             try {
                 got = co_await valued(at, asked_key(Form::series, number) + "#episodes", Asking::telecasts, Form::series, number, fresh);
             } catch (const tal::Trouble& why) {
-                failed_by(at, why, failed);
+                note_failure(at, why, failed);
 
                 continue;
             }
@@ -711,7 +711,7 @@ tal::Task<std::vector<Telecast>> Inquiry::telecasts(std::vector<Identity> known,
 // with the answers and asked anew when those kept are older than `fresh`; none when none has them;
 // the last trouble when every source failed.
 tal::Task<std::vector<AlbumRelease>> Inquiry::editions(std::string group, std::chrono::days fresh) {
-    co_await opened();
+    co_await open_kept();
 
     const std::string key = "editions:" + group;
     const std::chrono::sys_days now = std::chrono::floor<std::chrono::days>(clock_->calendar());
@@ -732,7 +732,7 @@ tal::Task<std::vector<AlbumRelease>> Inquiry::editions(std::string group, std::c
 
                 found = co_await std::move(asking);
             } catch (const tal::Trouble& why) {
-                failed_by(at, why, failed);
+                note_failure(at, why, failed);
 
                 continue;
             }
@@ -763,7 +763,7 @@ tal::Task<std::vector<AlbumRelease>> Inquiry::editions(std::string group, std::c
 // first source that knows collections and the film, kept with the answers and asked again once
 // older than `fresh`; none when none does; the last trouble when every source failed.
 tal::Task<Collected> Inquiry::collected(std::vector<Identity> known, std::chrono::days fresh) {
-    co_await opened();
+    co_await open_kept();
 
     const std::chrono::sys_days now = std::chrono::floor<std::chrono::days>(clock_->calendar());
     std::optional<tal::Trouble> failed;
@@ -785,7 +785,7 @@ tal::Task<Collected> Inquiry::collected(std::vector<Identity> known, std::chrono
 
                     found = co_await std::move(asking);
                 } catch (const tal::Trouble& why) {
-                    failed_by(at, why, failed);
+                    note_failure(at, why, failed);
 
                     continue;
                 }
@@ -812,7 +812,7 @@ tal::Task<Collected> Inquiry::collected(std::vector<Identity> known, std::chrono
 // kept with the answers and asked again once older than `fresh`; none when no source has albums;
 // the last trouble when every source failed.
 tal::Task<std::vector<StudioAlbum>> Inquiry::discography(std::string artist, std::chrono::days fresh) {
-    co_await opened();
+    co_await open_kept();
 
     const std::string key = "discography:" + artist;
     const std::chrono::sys_days now = std::chrono::floor<std::chrono::days>(clock_->calendar());
@@ -833,7 +833,7 @@ tal::Task<std::vector<StudioAlbum>> Inquiry::discography(std::string artist, std
 
                 found = co_await std::move(asking);
             } catch (const tal::Trouble& why) {
-                failed_by(at, why, failed);
+                note_failure(at, why, failed);
 
                 continue;
             }
@@ -893,7 +893,7 @@ tal::Task<std::vector<StudioAlbum>> Inquiry::discography(std::string artist, std
 // knows people and names them, kept with the answers and asked again once older than `fresh`; none
 // when none names them; the last trouble when every source failed.
 tal::Task<std::string> Inquiry::person_named(Identity person, std::chrono::days fresh) {
-    co_await opened();
+    co_await open_kept();
 
     const std::string key = "person:" + person.kind + ":" + person.id;
     const std::chrono::sys_days now = std::chrono::floor<std::chrono::days>(clock_->calendar());
@@ -914,7 +914,7 @@ tal::Task<std::string> Inquiry::person_named(Identity person, std::chrono::days 
 
                 found = co_await std::move(asking);
             } catch (const tal::Trouble& why) {
-                failed_by(at, why, failed);
+                note_failure(at, why, failed);
 
                 continue;
             }
@@ -938,7 +938,7 @@ tal::Task<std::string> Inquiry::person_named(Identity person, std::chrono::days 
 // knows it, kept with the answers and asked again once older than `fresh`; none when none knows
 // it; the last trouble when every source failed.
 tal::Task<std::optional<FilmCollection>> Inquiry::collection(std::string id, std::chrono::days fresh) {
-    co_await opened();
+    co_await open_kept();
 
     const std::string key = "collection:" + id;
     const std::chrono::sys_days now = std::chrono::floor<std::chrono::days>(clock_->calendar());
@@ -959,7 +959,7 @@ tal::Task<std::optional<FilmCollection>> Inquiry::collection(std::string id, std
 
                 found = co_await std::move(asking);
             } catch (const tal::Trouble& why) {
-                failed_by(at, why, failed);
+                note_failure(at, why, failed);
 
                 continue;
             }
@@ -1036,7 +1036,7 @@ tal::Task<std::vector<Poster>> Inquiry::backdrops(Form form, std::vector<Identit
 // `known`, from the first source that has any, kept with the answers; none when none has them; the
 // last trouble when every source failed.
 tal::Task<std::vector<Poster>> Inquiry::pictures(Form form, std::vector<Identity> known, Asking what) {
-    co_await opened();
+    co_await open_kept();
 
     std::optional<tal::Trouble> failed;
     bool answered = false;
@@ -1050,7 +1050,7 @@ tal::Task<std::vector<Poster>> Inquiry::pictures(Form form, std::vector<Identity
             try {
                 got = co_await valued(at, asked_key(form, number) + (what == Asking::backdrops ? "#backdrops" : "#posters"), what, form, number);
             } catch (const tal::Trouble& why) {
-                failed_by(at, why, failed);
+                note_failure(at, why, failed);
 
                 continue;
             }
@@ -1083,7 +1083,7 @@ tal::Task<std::vector<Poster>> Inquiry::pictures(Form form, std::vector<Identity
 // source that knows albums, the answer kept with the others; none when it has none; the last
 // trouble when every source that knows albums failed.
 tal::Task<std::vector<AlbumRelease>> Inquiry::releases(AlbumAsked asked) {
-    co_await opened();
+    co_await open_kept();
 
     std::string key = "album:" + normalized(asked.artist) + "/" + normalized(asked.album);
 
@@ -1118,7 +1118,7 @@ tal::Task<std::vector<AlbumRelease>> Inquiry::releases(AlbumAsked asked) {
 
                 found = co_await std::move(asking);
             } catch (const tal::Trouble& why) {
-                failed_by(at, why, failed);
+                note_failure(at, why, failed);
 
                 continue;
             }
@@ -1149,7 +1149,7 @@ tal::Task<std::vector<AlbumRelease>> Inquiry::releases(AlbumAsked asked) {
 // the first source that has any, kept with the answers; none when none has them; the last trouble
 // when every source failed.
 tal::Task<std::vector<Poster>> Inquiry::covers(std::vector<Identity> known) {
-    co_await opened();
+    co_await open_kept();
 
     std::optional<tal::Trouble> failed;
     bool answered = false;
@@ -1163,7 +1163,7 @@ tal::Task<std::vector<Poster>> Inquiry::covers(std::vector<Identity> known) {
             try {
                 got = co_await valued(at, "cover#" + number.kind + ":" + number.id, Asking::covers, Form::film, number);
             } catch (const tal::Trouble& why) {
-                failed_by(at, why, failed);
+                note_failure(at, why, failed);
 
                 continue;
             }
@@ -1186,7 +1186,7 @@ tal::Task<std::vector<Poster>> Inquiry::covers(std::vector<Identity> known) {
 
 // Writes what the sources answered anew to the files of the library; a file that cannot be written
 // is passed (the answers are asked again another time).
-tal::Task<void> Inquiry::kept() {
+tal::Task<void> Inquiry::keep() {
     for (const std::unique_ptr<Replies>& one : replies_) {
         try {
             co_await one->write();
@@ -1196,7 +1196,7 @@ tal::Task<void> Inquiry::kept() {
 }
 
 // Reads the answers kept, the first time it is asked.
-tal::Task<void> Inquiry::opened() {
+tal::Task<void> Inquiry::open_kept() {
     if (opened_) co_return;
 
     opened_ = true;

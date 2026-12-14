@@ -201,11 +201,11 @@ private:
 
     [[nodiscard]] tal::Task<void> reading(std::shared_ptr<Batch> batch, std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> finished(std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> finish(std::uint64_t generation);
 
-    void found(const std::string& name, Recognized made);
+    void put(const std::string& name, Recognized made);
 
-    void numbered_runs();
+    void number_runs();
 
     [[nodiscard]] tal::Task<Recognized> examined(tal::fs::Entry one);
 
@@ -221,7 +221,7 @@ private:
 
     [[nodiscard]] tal::Task<std::optional<std::uint64_t>> reprinted(tal::fs::Entry one, Recognized& made, std::optional<std::uint64_t> inner);
 
-    [[nodiscard]] tal::Task<void> described(Recognized& one, tal::Path video, std::vector<tal::Path> parts);
+    [[nodiscard]] tal::Task<void> describe(Recognized& one, tal::Path video, std::vector<tal::Path> parts);
 
     [[nodiscard]] tal::Task<void> consulting(std::uint64_t generation, bool again);
 

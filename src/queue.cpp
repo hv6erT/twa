@@ -158,7 +158,7 @@ void TaskBar::show(const Operations& queue) {
     shown_ = barred(queue);
 
     if (shown_ == nullptr) {
-        held(false);
+        hold(false);
 
         return;
     }
@@ -167,7 +167,7 @@ void TaskBar::show(const Operations& queue) {
     const auto unfinished = static_cast<std::size_t>(std::count_if(queue.all().begin(), queue.all().end(), [](const std::shared_ptr<Operation>& one) { return !one->finished(); }));
     const bool asks = stage == Stage::asking;
 
-    held(true);
+    hold(true);
 
     if (gauged_ == asks) {
         if (asks) {
@@ -214,7 +214,7 @@ std::string TaskBar::line() const {
 }
 
 // Puts the parts of the bar in (`on`) or takes them out.
-void TaskBar::held(bool on) {
+void TaskBar::hold(bool on) {
     if (on == on_) return;
 
     on_ = on;
@@ -287,7 +287,7 @@ private:
 // queue it shows nothing.
 QueueView::QueueView(std::shared_ptr<QueueCard> card) : View(card), rows_(std::make_shared<Rows>()) {
     add_class("queue");
-    hooks_.add(card->on<Restated>([this](Restated&) { built(); }));
+    hooks_.add(card->on<Restated>([this](Restated&) { build(); }));
     // The signs and the bars are the glyphs of the sheet: laid out under another sheet (or first
     // in a document at all), the list is made anew.
     hooks_.add(on<tal::Arranged>([this](tal::Arranged&) {
@@ -298,7 +298,7 @@ QueueView::QueueView(std::shared_ptr<QueueCard> card) : View(card), rows_(std::m
         if (now == glyphs_) return;
 
         glyphs_ = std::move(now);
-        refreshed();
+        refresh();
     }));
     hooks_.add(card->on<Moved>([this](Moved&) {
         const std::shared_ptr<Operation> one = queue().current();
@@ -309,7 +309,7 @@ QueueView::QueueView(std::shared_ptr<QueueCard> card) : View(card), rows_(std::m
 
         if (row < lines_.size() && *table_->current != row) table_->current = row;
     }));
-    built();
+    build();
 }
 
 // The card shown.
@@ -357,7 +357,7 @@ std::string QueueView::sign(Stage stage) const { return std::string{glyph("queue
 
 // The top, the list over the line of its keys and the foot, in a column, once the card has the
 // queue.
-void QueueView::built() {
+void QueueView::build() {
     if (table_ != nullptr || queue().queue() == nullptr) return;
 
     column_ = &children().add<tal::Column>();
@@ -420,10 +420,10 @@ void QueueView::built() {
         if (shown_ != nullptr) queue().ask(TaskAsked::What::stop, shown_);
     }));
     hooks_.add(table_->on<tal::Changed>([this](tal::Changed& what) {
-        if (what.of(table_->current)) stepped(*table_->current);
+        if (what.of(table_->current)) step_to(*table_->current);
     }));
-    hooks_.add(table_->on<tal::Reordered>([this](tal::Reordered& what) { reordered(what.from, what.to); }));
-    hooks_.add(table_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { keyed(what); }));
+    hooks_.add(table_->on<tal::Reordered>([this](tal::Reordered& what) { reorder(what.from, what.to); }));
+    hooks_.add(table_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { answer_key(what); }));
     hooks_.add(table_->on<tal::MouseEvent>([this](tal::MouseEvent& what) {
         if (what.press != tal::Press::click || what.button != tal::MouseButton::right) return;
 
@@ -436,13 +436,13 @@ void QueueView::built() {
         table_->current = static_cast<std::size_t>(row);
         queue().ask(TaskAsked::What::menu, lines_[static_cast<std::size_t>(row)], what.screen);
     }));
-    hooks_.add(queue().queue()->on<tal::Changes>([this](tal::Changes&) { refreshed(); }));
-    refreshed();
+    hooks_.add(queue().queue()->on<tal::Changes>([this](tal::Changes&) { refresh(); }));
+    refresh();
 }
 
 // The list, the top and the foot as the queue stands: the groups in their order, the cursor kept
 // on the operation it was on (else the first).
-void QueueView::refreshed() {
+void QueueView::refresh() {
     if (table_ == nullptr) return;
 
     const Operations& all = *queue().queue();
@@ -533,7 +533,7 @@ void QueueView::refreshed() {
 
     if (*table_->current != row) table_->current = row;
 
-    headed(featured(all));
+    show_head(featured(all));
 
     counts_->text = joined({running > 0 ? said::operations::count_running(running, std::to_string(running)) : std::string{},
                             asking > 0 ? said::operations::count_asking(asking, std::to_string(asking)) : std::string{},
@@ -543,7 +543,7 @@ void QueueView::refreshed() {
 }
 
 // The top about `one`, or an empty top for none.
-void QueueView::headed(const std::shared_ptr<Operation>& one) {
+void QueueView::show_head(const std::shared_ptr<Operation>& one) {
     shown_ = one;
 
     if (one == nullptr) {
@@ -607,7 +607,7 @@ void QueueView::headed(const std::shared_ptr<Operation>& one) {
 
 // The cursor came to the line `row`: past a group or a reason, to the operation after it (before
 // it, when it came up); the card's cursor follows, and a word of the line of the keys goes.
-void QueueView::stepped(std::size_t row) {
+void QueueView::step_to(std::size_t row) {
     const bool up = row < last_row_;
 
     last_row_ = row;
@@ -634,13 +634,13 @@ void QueueView::stepped(std::size_t row) {
         return;
     }
 
-    if (warned_) told(said::operations::keys(), false);
+    if (warned_) say(said::operations::keys(), false);
 
     if (row < lines_.size()) queue().point(lines_[row]);
 }
 
 // The keys of the list: Space, Ctrl+Space, Del, Ctrl+Del, Alt+Home and Ctrl+Enter.
-void QueueView::keyed(tal::KeyEvent& what) {
+void QueueView::answer_key(tal::KeyEvent& what) {
     const std::shared_ptr<Operation> under = queue().current();
     const tal::Mods mods = what.key.mods();
     const tal::Code code = what.key.code();
@@ -653,15 +653,15 @@ void QueueView::keyed(tal::KeyEvent& what) {
         const auto& all = queue().queue()->all();
         const bool any = std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& one) { return one->pausable() && one->stage() != Stage::paused; });
 
-        if (any) queue().queue()->paused_all();
-        else queue().queue()->resumed_all();
+        if (any) queue().queue()->pause_all();
+        else queue().queue()->resume_all();
 
         return;
     }
 
     if (code == tal::Code::remove && mods == tal::Mods{.ctrl = true}) {
         what.take();
-        queue().queue()->cleared();
+        queue().queue()->clear_finished();
 
         return;
     }
@@ -686,7 +686,7 @@ void QueueView::keyed(tal::KeyEvent& what) {
 
     if (code == tal::Code::home && mods == tal::Mods{.alt = true}) {
         what.take();
-        moved_to(under, 0);
+        move_to(under, 0);
 
         return;
     }
@@ -706,9 +706,9 @@ void QueueView::keyed(tal::KeyEvent& what) {
 
 // A line carried from the line `from` to `to` (Alt+↑ ↓ or dragged): a waiting operation goes to
 // the place among the waiting that the line `to` is at; any other stays.
-void QueueView::reordered(std::size_t from, std::size_t to) {
+void QueueView::reorder(std::size_t from, std::size_t to) {
     if (from >= lines_.size() || lines_[from] == nullptr || lines_[from]->stage() != Stage::waiting) {
-        refreshed();
+        refresh();
 
         return;
     }
@@ -735,18 +735,18 @@ void QueueView::reordered(std::size_t from, std::size_t to) {
         place = at + std::max<std::size_t>(passed, 1);
     }
 
-    moved_to(moving, place);
+    move_to(moving, place);
 }
 
 // Puts the waiting operation `one` at `place` among the waiting; when it depends on one it would
 // pass, it stays, and the line of the keys says on which (by its number).
-void QueueView::moved_to(const std::shared_ptr<Operation>& one, std::size_t place) {
+void QueueView::move_to(const std::shared_ptr<Operation>& one, std::size_t place) {
     Operations& all = *queue().queue();
     const std::vector<std::shared_ptr<Operation>> queued = all.waiting();
     const auto here = std::find(queued.begin(), queued.end(), one);
 
     if (here == queued.end() || place >= queued.size() + 1) {
-        refreshed();
+        refresh();
 
         return;
     }
@@ -755,17 +755,17 @@ void QueueView::moved_to(const std::shared_ptr<Operation>& one, std::size_t plac
         const auto blocking = std::find(queued.begin(), queued.end(), blocker);
         const std::string number = std::to_string(static_cast<std::size_t>(blocking - queued.begin()) + 1);
 
-        refreshed();
-        told(blocking < here ? said::operations::depends_before(number) : said::operations::depends_after(number), true);
+        refresh();
+        say(blocking < here ? said::operations::depends_before(number) : said::operations::depends_after(number), true);
 
         return;
     }
 
-    if (!all.reorder(*one, place)) refreshed();
+    if (!all.reorder(*one, place)) refresh();
 }
 
 // Says `text` in the line of the keys, as a warning (class "warn") when `warning`.
-void QueueView::told(std::string text, bool warning) {
+void QueueView::say(std::string text, bool warning) {
     warned_ = warning;
     keys_->text = std::move(text);
 

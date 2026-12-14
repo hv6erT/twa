@@ -1785,7 +1785,7 @@ TRIAL("The view of the queue: the top, the groups, pausing, the order and the me
 
     OUGHT(shown_folder != nullptr && shown_folder->folder() == Path{"/home"});
 
-    queue.stopped();
+    queue.stop_all();
     desk.slow->thaw();
     settled(desk, scene);
 

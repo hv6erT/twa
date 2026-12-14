@@ -168,7 +168,7 @@ int main() {
         app.reconfigure(lettered ? letters() : tal::Setup{});
     });
     const tal::Hook quitting = screen->on<twa::Quit>([&app](twa::Quit&) { app.stop(); });
-    const tal::Hook ending = document.on<tal::Ended>([&screen](tal::Ended&) { screen->operations().stopped(); });
+    const tal::Hook ending = document.on<tal::Ended>([&screen](tal::Ended&) { screen->operations().stop_all(); });
 
     app.show(document);
     screen->begun();

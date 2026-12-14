@@ -96,7 +96,7 @@ public:
 
     void number(std::size_t file, int value);
 
-    void numbered(std::size_t from);
+    void number_from(std::size_t from);
 
     void toggle(std::size_t file);
 
@@ -108,13 +108,13 @@ public:
     }
 
 private:
-    [[nodiscard]] tal::Task<void> asked();
+    [[nodiscard]] tal::Task<void> ask_sources();
 
     [[nodiscard]] std::vector<int> aired_in(int season) const;
 
-    void paired_anew();
+    void pair_anew();
 
-    void applied();
+    void apply();
 
     std::weak_ptr<Intake> intake_;
     Recognized series_;

@@ -188,7 +188,7 @@ void AlbumCard::consult(std::vector<std::shared_ptr<Source>> sources) {
     sources_ = std::move(sources);
     inquiry_.reset();
 
-    if (stage_ == Stage::ready) looks_.run(asked(generation_));
+    if (stage_ == Stage::ready) looks_.run(ask_sources(generation_));
 }
 
 // Chooses the release `release` for the tags; again, chooses none.
@@ -196,7 +196,7 @@ void AlbumCard::pick(std::size_t release) {
     if (release >= releases_.size() || stage_ == Stage::writing) return;
 
     picked_ = picked_ == release ? std::nullopt : std::optional<std::size_t>{release};
-    restated();
+    tell_restated();
 }
 
 // The title `title` for the track `track`, over the one the release gives.
@@ -204,7 +204,7 @@ void AlbumCard::retitle(std::size_t track, std::string title) {
     if (track >= tracks_.size() || stage_ == Stage::writing) return;
 
     typed_[track] = std::move(title);
-    restated();
+    tell_restated();
 }
 
 // Writes the tags of every track they change, in the background (`writing`).
@@ -215,13 +215,13 @@ void AlbumCard::write() {
 
     stage_ = Stage::writing;
     written_ = 0;
-    restated();
+    tell_restated();
     writes_.run(writing(planned()));
 }
 
 // Reads the album shown again, as the disk has it now.
 void AlbumCard::relook() {
-    if (entry_) shown(entry_);
+    if (entry_) show(entry_);
 }
 
 // The album card fits a folder of a library of music; while it writes, any.
@@ -229,7 +229,7 @@ bool AlbumCard::fitting(const FolderCard& source) const { return busy() || sourc
 
 // Shows the album of `entry`: read in the background (`read`); nothing for no entry. The titles
 // typed and what the last writing did stay while the same entry is shown again.
-void AlbumCard::shown(std::optional<tal::fs::Entry> entry) {
+void AlbumCard::show(std::optional<tal::fs::Entry> entry) {
     const bool same = entry && entry_ && entry->where.same(entry_->where);
 
     ++generation_;
@@ -257,14 +257,14 @@ void AlbumCard::shown(std::optional<tal::fs::Entry> entry) {
 
     if (stage_ != Stage::writing) stage_ = entry ? Stage::reading : Stage::none;
 
-    restated();
+    tell_restated();
     retitled();
 
     if (entry) looks_.run(read(std::move(*entry), generation_));
 }
 
 // Tells the views to show the card anew.
-void AlbumCard::restated() {
+void AlbumCard::tell_restated() {
     Restated made;
 
     told(made);
@@ -273,7 +273,7 @@ void AlbumCard::restated() {
 // The album of `entry` read: the folder of an album (its tracks and discs, `album_tracks`), or a
 // track alone; nothing outside a library of music, nor for a folder without tracks (the library
 // itself, an artist's folder). Then how it lies (`album_recognized`), its cover (cover.jpg, else
-// the picture in its first track) and, from the sources, its releases (`asked`). Nothing once
+// the picture in its first track) and, from the sources, its releases (`ask_sources`). Nothing once
 // another entry is shown (`generation`).
 tal::Task<void> AlbumCard::read(tal::fs::Entry entry, std::uint64_t generation) {
     const bool folder = entry.type == tal::fs::Type::folder || (entry.type == tal::fs::Type::link && entry.reach == tal::fs::Type::folder);
@@ -283,7 +283,7 @@ tal::Task<void> AlbumCard::read(tal::fs::Entry entry, std::uint64_t generation) 
 
     if (!folder && !sound(entry.where.name())) {
         stage_ = Stage::none;
-        restated();
+        tell_restated();
 
         co_return;
     }
@@ -297,7 +297,7 @@ tal::Task<void> AlbumCard::read(tal::fs::Entry entry, std::uint64_t generation) 
 
     if (!shelf || shelf->second.found != Found::library || shelf->second.library.holding != Holding::music) {
         stage_ = Stage::none;
-        restated();
+        tell_restated();
 
         co_return;
     }
@@ -325,7 +325,7 @@ tal::Task<void> AlbumCard::read(tal::fs::Entry entry, std::uint64_t generation) 
 
     if (tracks.empty()) {
         stage_ = Stage::none;
-        restated();
+        tell_restated();
 
         co_return;
     }
@@ -371,12 +371,12 @@ tal::Task<void> AlbumCard::read(tal::fs::Entry entry, std::uint64_t generation) 
 
     if (stage_ == Stage::reading) stage_ = Stage::ready;
 
-    restated();
+    tell_restated();
     retitled();
 
     if (folder && known_.standing == Standing::placed) bests_.run(best_looked(place, generation));
 
-    if (!tracks_.empty()) co_await asked(generation);
+    if (!tracks_.empty()) co_await ask_sources(generation);
 }
 
 // N or its button on an album in its place: its mark of the best possible put on or taken off
@@ -395,7 +395,7 @@ tal::Task<void> AlbumCard::best_looked(tal::Path folder, std::uint64_t generatio
     if (generation != generation_) co_return;
 
     best_ = marked;
-    restated();
+    tell_restated();
 }
 
 // The mark of the best possible of the album in `folder` switched (`best_switched`), as long as
@@ -409,7 +409,7 @@ tal::Task<void> AlbumCard::best_toggled(tal::Path folder, std::uint64_t generati
         if (generation != generation_) co_return;
 
         trouble_ = why.what();
-        restated();
+        tell_restated();
 
         co_return;
     }
@@ -417,27 +417,27 @@ tal::Task<void> AlbumCard::best_toggled(tal::Path folder, std::uint64_t generati
     if (generation != generation_) co_return;
 
     best_ = on;
-    restated();
+    tell_restated();
 }
 
 // The releases of the album from the sources, weighed against the album on the disk (`albums_judged`); the best one chosen when it is certain or close. The
 // sources are silent without an inquiry or when every one failed. Nothing once another album is
 // shown.
-tal::Task<void> AlbumCard::asked(std::uint64_t generation) {
+tal::Task<void> AlbumCard::ask_sources(std::uint64_t generation) {
     if (inquiry_ == nullptr && !sources_.empty()) inquiry_ = std::make_shared<Inquiry>(files_, root_, sources_);
 
     const std::shared_ptr<Inquiry> asking = inquiry_;
 
     if (asking == nullptr) {
         silent_ = true;
-        restated();
+        tell_restated();
 
         co_return;
     }
 
     asking_ = true;
     silent_ = false;
-    restated();
+    tell_restated();
 
     std::vector<AlbumRelease> got;
     bool failed = false;
@@ -453,7 +453,7 @@ tal::Task<void> AlbumCard::asked(std::uint64_t generation) {
     }
 
     try {
-        co_await asking->kept();
+        co_await asking->keep();
     } catch (const tal::Trouble&) {
     }
 
@@ -464,7 +464,7 @@ tal::Task<void> AlbumCard::asked(std::uint64_t generation) {
     releases_ = std::move(got);
     judged_ = albums_judged(AlbumClues{artist, album, known_.name.year, tracks_}, releases_);
     picked_ = !releases_.empty() && judged_.verdict != Verdict::none ? std::optional<std::size_t>{judged_.best} : std::nullopt;
-    restated();
+    tell_restated();
 }
 
 // Writes the tags `after` into every track they change, one by one, against the tags the file
@@ -504,7 +504,7 @@ tal::Task<void> AlbumCard::writing(std::vector<Track> after) {
         trace.after.tags = edit;
         traces.push_back(std::move(trace));
         ++written_;
-        restated();
+        tell_restated();
     }
 
     if (!traces.empty()) {
@@ -516,8 +516,8 @@ tal::Task<void> AlbumCard::writing(std::vector<Track> after) {
     stage_ = Stage::ready;
     trouble_ = failed;
 
-    if (entry_) shown(entry_);
-    else restated();
+    if (entry_) show(entry_);
+    else tell_restated();
 }
 
 // The lines of the card, given whole.
@@ -617,7 +617,7 @@ AlbumView::AlbumView(std::shared_ptr<AlbumCard> card) : View(card), lines_(std::
 
     hooks_.add(save_->on<tal::Run>([this](tal::Run&) { album().write(); }));
     hooks_.add(best_->on<tal::Run>([this](tal::Run&) { album().toggle_best(); }));
-    hooks_.add(card->on<Restated>([this](Restated&) { shown(); }));
+    hooks_.add(card->on<Restated>([this](Restated&) { show(); }));
     hooks_.add(on<tal::Arranged>([this](tal::Arranged&) { retired_.clear(); }));
     hooks_.add(sheet_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
@@ -648,7 +648,7 @@ AlbumView::AlbumView(std::shared_ptr<AlbumCard> card) : View(card), lines_(std::
             album().toggle_best();
         }
     }));
-    shown();
+    show();
 }
 
 // The focus goes to the lines.
@@ -670,7 +670,7 @@ std::vector<std::string> AlbumView::lines() const {
 }
 
 // Shows the head, the lines, the cover and the answers as the card stands.
-void AlbumView::shown() {
+void AlbumView::show() {
     const AlbumCard& card = album();
     std::vector<tal::Entry> made;
     std::vector<std::optional<std::size_t>> tracks;
@@ -679,7 +679,7 @@ void AlbumView::shown() {
         tracks.push_back(track);
     };
 
-    if (editor_ != nullptr) ended(false);
+    if (editor_ != nullptr) end_edit(false);
 
     while (!answers_->children().empty()) retired_.push_back(answers_->children().remove(*answers_->children().begin()));
 
@@ -820,10 +820,10 @@ void AlbumView::edit(std::size_t track) {
     edits_.add(editor_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         if (what.key == *tal::Key::from_string("Enter")) {
             what.take();
-            ended(true);
+            end_edit(true);
         } else if (what.key == *tal::Key::from_string("Escape")) {
             what.take();
-            ended(false);
+            end_edit(false);
         }
     }));
     edits_.add(editor_->on<tal::Arranged>([this](tal::Arranged&) {
@@ -836,7 +836,7 @@ void AlbumView::edit(std::size_t track) {
 }
 
 // Ends the change of a title: taken (`taking`) into the card, or left; the field goes.
-void AlbumView::ended(bool taking) {
+void AlbumView::end_edit(bool taking) {
     if (editor_ == nullptr) return;
 
     const std::string text = *editor_->text;

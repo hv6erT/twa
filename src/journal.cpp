@@ -509,24 +509,24 @@ Journal::Journal(std::size_t most) : most_(most) {}
 // Stops saving.
 Journal::~Journal() = default;
 
-// Hears `queue`: every operation that ends having done something becomes a record (`added`), and an
-// undo or a redo the journal started settles its record (`settled`). It also undoes and redoes
+// Hears `queue`: every operation that ends having done something becomes a record (`add_record`), and an
+// undo or a redo the journal started settles its record (`settle`). It also undoes and redoes
 // through it.
 void Journal::follow(std::shared_ptr<Operations> queue) {
     queue_ = std::move(queue);
     seen_.clear();
-    heard_ = queue_ != nullptr ? queue_->on<tal::Changes>([this](tal::Changes&) { heard(); }) : tal::Hook{};
+    heard_ = queue_ != nullptr ? queue_->on<tal::Changes>([this](tal::Changes&) { record_ended(); }) : tal::Hook{};
 }
 
 // A record of what was done outside the queue (a rename, a new folder): `act` by `traces`.
-void Journal::noted(Act act, std::vector<Operation::Trace> traces) {
+void Journal::note(Act act, std::vector<Operation::Trace> traces) {
     Record made;
 
     made.act = act;
 
     for (Operation::Trace& one : traces) made.steps.push_back(Step{std::move(one), false});
 
-    added(std::move(made));
+    add_record(std::move(made));
 }
 
 // Undoes the newest record that has steps still to undo and is not being replayed: an operation
@@ -778,7 +778,7 @@ tal::Entry Journal::entry(std::size_t row, std::size_t column) const {
 
 // The queue changed: operations that ended and were not seen ended yet become records, or settle
 // the record they replayed.
-void Journal::heard() {
+void Journal::record_ended() {
     std::erase_if(seen_, [](const std::weak_ptr<Operation>& one) { return one.expired(); });
 
     for (const std::shared_ptr<Operation>& one : queue_->all()) {
@@ -794,7 +794,7 @@ void Journal::heard() {
             const Running running = *replaying;
 
             running_.erase(replaying);
-            settled(*one, running);
+            settle(*one, running);
 
             continue;
         }
@@ -809,13 +809,13 @@ void Journal::heard() {
 
         for (const Operation::Trace& trace : one->traces()) made.steps.push_back(Step{trace, false});
 
-        added(std::move(made));
+        add_record(std::move(made));
     }
 }
 
 // The undo or redo `one` ended: the steps it replayed are undone, or done again (a step thrown into
 // the trash again keeps where the trash keeps it now); `Replayed` tells which.
-void Journal::settled(const Operation& one, const Running& running) {
+void Journal::settle(const Operation& one, const Running& running) {
     Record* record = found(running.id);
 
     if (record == nullptr) return;
@@ -857,12 +857,12 @@ void Journal::forgot(std::string address) {
 
     made.act = Act::place;
     made.place = std::move(address);
-    added(std::move(made));
+    add_record(std::move(made));
 }
 
 // Adds `made` as the newest record, now: what was undone before it can no longer be redone
 // (`dropped`), and the oldest records go past the most kept; then tells `Noted`.
-void Journal::added(Record made) {
+void Journal::add_record(Record made) {
     bool reset = false;
 
     for (Record& one : records_)
@@ -1055,8 +1055,8 @@ void JournalCard::show(std::shared_ptr<Journal> journal) {
 // journal it shows nothing.
 JournalView::JournalView(std::shared_ptr<JournalCard> card) : View(card) {
     add_class("journal");
-    hooks_.add(card->on<Restated>([this](Restated&) { built(); }));
-    built();
+    hooks_.add(card->on<Restated>([this](Restated&) { build(); }));
+    build();
 }
 
 // The card shown.
@@ -1068,7 +1068,7 @@ void JournalView::focus_in() {
 }
 
 // The table of the journal over the line of its keys, in a column, once the card has the journal.
-void JournalView::built() {
+void JournalView::build() {
     if (table_ != nullptr || journal().journal() == nullptr) return;
 
     tal::Column& column = children().add<tal::Column>();

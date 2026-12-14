@@ -380,7 +380,7 @@ bool Checks::read(std::string_view text) {
     kept_.clear();
     aged_.clear();
 
-    for (auto& [where, one] : made) stored(std::move(where), std::move(one));
+    for (auto& [where, one] : made) store(std::move(where), std::move(one));
 
     return true;
 }
@@ -420,7 +420,7 @@ std::optional<Checked> Checks::find(const tal::fs::Entry& one) const {
 void Checks::put(const tal::fs::Entry& one, Checked made) {
     std::string where{one.where.stored()};
 
-    stored(where, Kept{one.size, millis(one.modified), std::move(made), 0});
+    store(where, Kept{one.size, millis(one.modified), std::move(made), 0});
     log_check(where);
 }
 
@@ -440,7 +440,7 @@ void Checks::carry(const tal::fs::Entry& before, const tal::fs::Entry& after) {
     made.sha512.clear();
     std::string where{after.where.stored()};
 
-    stored(where, Kept{after.size, millis(after.modified), std::move(made), 0});
+    store(where, Kept{after.size, millis(after.modified), std::move(made), 0});
     log_check(where);
 }
 
@@ -455,7 +455,7 @@ const Checks::Kept* Checks::found(const tal::fs::Entry& one) const {
 
 // Keeps `made` as the check of `where` in place of any check of it, dropping the oldest checks
 // past the most (the first kept first among checks of the same time).
-void Checks::stored(std::string where, Kept made) {
+void Checks::store(std::string where, Kept made) {
     if (const auto at = kept_.find(where); at != kept_.end()) {
         aged_.erase(Age{at->second.checked.when, at->second.order});
         kept_.erase(at);

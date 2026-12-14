@@ -599,7 +599,7 @@ TRIAL("Asking: the answers kept, asked once, asked again") {
 
         SAME(tmdb->questions, 2);
 
-        tal::wait(loop, inquiry.kept());
+        tal::wait(loop, inquiry.keep());
     }
 
     const tal::json::Value written = tal::json::parsed(tal::text::of(tal::wait(loop, files->read(file)).value()));
@@ -625,7 +625,7 @@ TRIAL("Asking: the answers kept, asked once, asked again") {
 
         SAME(tmdb->questions, before + 1);
 
-        tal::wait(loop, anew.kept());
+        tal::wait(loop, anew.keep());
 
         OUGHT(tal::json::parsed(tal::text::of(tal::wait(loop, files->read(file)).value())).find("asked")->find("film:heat") != nullptr);
     }
@@ -638,7 +638,7 @@ TRIAL("Asking: the answers kept, asked once, asked again") {
     twa::Inquiry blocked{tal::Port<tal::fs::Files>{files}, root, {tmdb}};
 
     (void)tal::wait(loop, blocked.consulted(clues_of("Heat", 1995), Form::film, {}, false));
-    tal::wait(loop, blocked.kept());
+    tal::wait(loop, blocked.keep());
 
     SAME(tal::text::of(tal::wait(loop, files->read(root / ".twa" / "sources")).value()), std::string{"a file in the way"});
     OUGHT(!before.empty());

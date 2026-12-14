@@ -490,7 +490,7 @@ TRIAL("Options: how many changes the journal keeps") {
     Shown shown{desk, scene, twa::trial::settings_of(desk)};
 
     for (int one = 0; one < 15; ++one)
-        shown.screen->journal().noted(twa::Journal::Act::make, {twa::Operation::Trace{twa::Operation::Deed::made, {}, Path{"/home/new" + std::to_string(one)}, {}, {}, {}}});
+        shown.screen->journal().note(twa::Journal::Act::make, {twa::Operation::Trace{twa::Operation::Deed::made, {}, Path{"/home/new" + std::to_string(one)}, {}, {}, {}}});
 
     shown.screen->optioned(OptionsPart::journal);
     settled(desk, scene);

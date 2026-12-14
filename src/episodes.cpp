@@ -153,9 +153,9 @@ std::string runs_said(std::vector<std::pair<int, int>> episodes) {
 // The pairing of the files of `intake` like the item `item` (an episode whose name does not say its
 // number, `Intake::unnumbered`, the batch kept as it is now) with the episodes of the series
 // `series` chosen for it. Its episodes are asked of the sources (`Inquiry::telecasts`) and those the
-// library holds of it read (`asked`, `asking` till then); the files are paired then in the season
+// library holds of it read (`ask_sources`, `asking` till then); the files are paired then in the season
 // `first_season` chooses, as `paired` says; without a list, by hand, a file whose name says its
-// number keeping it. Every change gives each file its episode at once (`applied`).
+// number keeping it. Every change gives each file its episode at once (`apply`).
 EpisodesPairing::EpisodesPairing(std::shared_ptr<Intake> intake, std::size_t item, Recognized series) : intake_(intake), series_(std::move(series)), server_(intake->library().server) {
     const Candidate* best = series_.consulted ? series_.consulted->best() : nullptr;
 
@@ -169,7 +169,7 @@ EpisodesPairing::EpisodesPairing(std::shared_ptr<Intake> intake, std::size_t ite
 
     pairs_.assign(files_.size(), Pair{});
     given_.assign(files_.size(), std::nullopt);
-    asks_.run(asked());
+    asks_.run(ask_sources());
 }
 
 // The place among the files of the item `item`, or none.
@@ -273,7 +273,7 @@ void EpisodesPairing::step(std::size_t file, int by) {
     }
 
     one.on = true;
-    applied();
+    apply();
 }
 
 // The file `file` takes the number `value` (none under 1), and is taken.
@@ -282,12 +282,12 @@ void EpisodesPairing::number(std::size_t file, int value) {
 
     pairs_[file].number = value > 0 ? std::optional<int>{value} : std::nullopt;
     pairs_[file].on = true;
-    applied();
+    apply();
 }
 
 // The files from `from` on, those taken, numbered one after another from the number of `from` (1
 // without one): of the list, its next episodes in order, none past its end.
-void EpisodesPairing::numbered(std::size_t from) {
+void EpisodesPairing::number_from(std::size_t from) {
     if (from >= pairs_.size() || asking_) return;
 
     const std::vector<int> aired = aired_in(season_);
@@ -310,7 +310,7 @@ void EpisodesPairing::numbered(std::size_t from) {
         if (at != aired.end()) ++at;
     }
 
-    applied();
+    apply();
 }
 
 // The file `file` left out, or taken back.
@@ -318,7 +318,7 @@ void EpisodesPairing::toggle(std::size_t file) {
     if (file >= pairs_.size() || asking_) return;
 
     pairs_[file].on = !pairs_[file].on;
-    applied();
+    apply();
 }
 
 // The season `by` after the one shown (before, for a negative one), the files paired in it anew:
@@ -328,7 +328,7 @@ void EpisodesPairing::turn(int by) {
 
     if (!listed()) {
         season_ = std::max(season_ + by, 1);
-        applied();
+        apply();
 
         return;
     }
@@ -339,21 +339,21 @@ void EpisodesPairing::turn(int by) {
     if (at + by < 0 || at + by >= static_cast<std::ptrdiff_t>(seasons.size())) return;
 
     season_ = seasons[static_cast<std::size_t>(at + by)];
-    paired_anew();
-    applied();
+    pair_anew();
+    apply();
 }
 
 // The files paired in the season shown, as `paired` says, each taken; one without an episode waits
 // for its number.
-void EpisodesPairing::paired_anew() {
+void EpisodesPairing::pair_anew() {
     const std::vector<std::optional<std::size_t>> made = paired(files_, telecasts_, season_, present_);
 
     for (std::size_t file = 0; file < files_.size(); ++file) pairs_[file] = Pair{made[file] ? std::optional<int>{telecasts_[*made[file]].number} : std::nullopt, true};
 }
 
 // The episodes of the series asked of the sources and those the library holds of it read; then
-// the files paired (`paired_anew`), or, without a list, each whose name says its number given it.
-tal::Task<void> EpisodesPairing::asked() {
+// the files paired (`pair_anew`), or, without a list, each whose name says its number given it.
+tal::Task<void> EpisodesPairing::ask_sources() {
     const std::shared_ptr<Intake> owner = intake_.lock();
     const Recognition* recognition = owner != nullptr ? owner->recognition().get() : nullptr;
     const std::shared_ptr<Inquiry> inquiry = recognition != nullptr ? recognition->inquiry() : nullptr;
@@ -392,7 +392,7 @@ tal::Task<void> EpisodesPairing::asked() {
 
     if (listed()) {
         season_ = first_season(files_, telecasts_, present_);
-        paired_anew();
+        pair_anew();
     } else {
         season_ = 1;
 
@@ -402,12 +402,12 @@ tal::Task<void> EpisodesPairing::asked() {
         for (std::size_t file = 0; file < files_.size(); ++file) pairs_[file] = Pair{files_[file].episode, true};
     }
 
-    applied();
+    apply();
 }
 
 // Each file given its episode (`episode_named`, `Intake::identify`) when it changed, one that has
 // none any more taken back to what was found of it (`Intake::restore`); then the change told.
-void EpisodesPairing::applied() {
+void EpisodesPairing::apply() {
     const std::shared_ptr<Intake> owner = intake_.lock();
 
     for (std::size_t file = 0; file < files_.size() && owner != nullptr; ++file) {

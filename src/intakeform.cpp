@@ -642,7 +642,7 @@ tal::Task<void> IntakeForm::folds_kept(std::vector<std::string> folded) {
 // asks for its item in the panel (`PlaceShown`); of what to complete or to add Ctrl+C copies what
 // it misses or the film (`MissingCopied`, `missing_listed`); of what to remove Space or Del marks
 // its item to go into the library's trash (`Intake::remove`), of an album partly doubled all its
-// doubles or none (`Intake::doubled`, Tab to them in the pane), and the letter of keeping marks it
+// doubles or none (`Intake::mark_doubles`, Tab to them in the pane), and the letter of keeping marks it
 // kept; of what to replace the letter of the best marks it at its best, as it does an album that
 // misses tracks (complete as it can be, while its files stay as they are). On the crew wanted,
 // Enter asks for it (`CrewWanted`). On the heading of the group of what to complete or to add,
@@ -716,7 +716,7 @@ bool IntakeForm::suggestion_keyed(const tal::Key& key) {
             const std::vector<std::string>& marked = intake_->items()[*one->item].doubled;
             const bool all = std::all_of(places.begin(), places.end(), [&marked](const std::string& place) { return std::find(marked.begin(), marked.end(), place) != marked.end(); });
 
-            intake_->doubled(*one->item, places, !all);
+            intake_->mark_doubles(*one->item, places, !all);
         } else {
             intake_->remove(*one->item, !intake_->items()[*one->item].removed);
         }
@@ -779,7 +779,7 @@ bool IntakeForm::suggestion_marked(Mark how) {
     const Suggestion marked = *one;
     const bool removing = one->group == Suggested::remove && one->item && *one->item < intake_->items().size();
 
-    if (how == Mark::keep && removing && one->sounded && one->key.starts_with("doubles:")) intake_->doubled(*one->item, doubled_places(intake_->root(), *one->sounded), false);
+    if (how == Mark::keep && removing && one->sounded && one->key.starts_with("doubles:")) intake_->mark_doubles(*one->item, doubled_places(intake_->root(), *one->sounded), false);
     else if (how == Mark::keep && removing) intake_->remove(*one->item, false);
 
     suggestions_->mark(marked, how);

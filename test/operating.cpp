@@ -94,7 +94,7 @@ TRIAL("Operations: a copy and a move, counted and traced") {
     SAME(queue.rows(), std::size_t{2});
     OUGHT(!queue.busy());
 
-    queue.cleared();
+    queue.clear_finished();
 
     SAME(queue.rows(), std::size_t{0});
 }
@@ -370,7 +370,7 @@ TRIAL("Operations: one at a time on a volume, side by side on two, cancelled") {
 
     OUGHT(fourth->stage() == Stage::running);
 
-    queue.stopped();
+    queue.stop_all();
     QUIETED(desk.loop);
 
     OUGHT(fourth->stage() == Stage::cancelled);
@@ -509,7 +509,7 @@ TRIAL("Operations: no passing, unknown volumes, stopping without starting") {
     std::vector<Stage> seen;
     const tal::Hook watching = queue.on<tal::Changes>([&seen, &both](tal::Changes&) { seen.push_back(both->stage()); });
 
-    queue.stopped();
+    queue.stop_all();
     QUIETED(desk.loop);
 
     OUGHT(std::find(seen.begin(), seen.end(), Stage::counting) == seen.end());
@@ -660,12 +660,12 @@ TRIAL("Operations: the waiting reordered, never past one they depend on") {
     SAME(queue.waiting(), (std::vector<std::shared_ptr<Operation>>{copy, check, trash, gone}));
     OUGHT(!queue.reorder(*going, 0));
 
-    queue.paused_all();
+    queue.pause_all();
 
     OUGHT(std::all_of(queue.all().begin(), queue.all().end(), [](const std::shared_ptr<Operation>& one) { return one->stage() == Stage::paused; }));
 
-    queue.resumed_all();
-    queue.stopped();
+    queue.resume_all();
+    queue.stop_all();
     desk.slow->thaw();
     QUIETED(desk.loop);
 

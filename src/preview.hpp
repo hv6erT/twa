@@ -46,7 +46,7 @@ public:
     void renderer(std::shared_ptr<tal::docs::Renderer> given);
 
 protected:
-    void shown(std::optional<tal::fs::Entry> entry) override;
+    void show(std::optional<tal::fs::Entry> entry) override;
 
 private:
     [[nodiscard]] tal::Task<void> looked(tal::Path where);

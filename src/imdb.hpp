@@ -92,19 +92,19 @@ public:
     ImdbBuilding(const ImdbBuilding&) = delete;
     ImdbBuilding& operator=(const ImdbBuilding&) = delete;
 
-    void rated(std::string_view line);
+    void take_rating(std::string_view line);
 
-    void numbered(std::string_view line);
+    void take_episode(std::string_view line);
 
-    void described(std::string_view line);
+    void take_title(std::string_view line);
 
-    void titled(std::string_view line);
+    void take_other_title(std::string_view line);
 
-    void fed(std::size_t which, std::string_view line);
+    void feed(std::size_t which, std::string_view line);
 
     [[nodiscard]] std::size_t titles() const;
 
-    [[nodiscard]] tal::Task<void> written(tal::fs::File into, std::string date);
+    [[nodiscard]] tal::Task<void> write(tal::fs::File into, std::string date);
 
 private:
     struct Held;
@@ -121,13 +121,13 @@ public:
     CrewBuilding(const CrewBuilding&) = delete;
     CrewBuilding& operator=(const CrewBuilding&) = delete;
 
-    void crewed(std::string_view line);
+    void take_crew(std::string_view line);
 
-    void named(std::string_view line);
+    void take_name(std::string_view line);
 
-    void fed(std::size_t which, std::string_view line);
+    void feed(std::size_t which, std::string_view line);
 
-    [[nodiscard]] tal::Task<void> written(tal::fs::File into, std::string date);
+    [[nodiscard]] tal::Task<void> write(tal::fs::File into, std::string date);
 
 private:
     struct Held;

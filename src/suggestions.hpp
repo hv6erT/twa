@@ -464,23 +464,23 @@ private:
         std::optional<ImdbTitle> title{};
     };
 
-    void begun();
+    void begin();
 
     [[nodiscard]] tal::Task<void> memory_recalled();
 
-    [[nodiscard]] tal::Task<void> counted();
+    [[nodiscard]] tal::Task<void> appraise();
 
     [[nodiscard]] tal::Task<std::vector<Episodic>> episodes_measured(std::vector<tal::fs::Entry> files, int now);
 
-    [[nodiscard]] tal::Task<void> measured_recalled();
+    [[nodiscard]] tal::Task<void> recall_measured();
 
-    [[nodiscard]] tal::Task<void> measured_kept();
+    [[nodiscard]] tal::Task<void> keep_measured();
 
     [[nodiscard]] std::string printed_of(const std::vector<tal::fs::Entry>& files) const;
 
     [[nodiscard]] int year_now() const;
 
-    [[nodiscard]] tal::Task<void> gapped(Series one, RatingPrior prior);
+    [[nodiscard]] tal::Task<void> find_gaps(Series one, RatingPrior prior);
 
     [[nodiscard]] tal::Task<void> albums_counted(std::vector<std::size_t> placed);
 
@@ -500,9 +500,9 @@ private:
 
     [[nodiscard]] tal::Task<void> creators_found(std::vector<Appraised> titles, RatingPrior prior, std::vector<std::uint32_t> counted);
 
-    void sifted();
+    void sift();
 
-    void told();
+    void tell_changed();
 
     std::shared_ptr<Intake> intake_;
     std::shared_ptr<ImdbSource> imdb_;

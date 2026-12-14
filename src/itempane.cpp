@@ -2608,13 +2608,13 @@ tal::Task<void> ItemPane::picture_fetched(std::string key, bool disk) {
 
 // The tracks of the album in `folder` read (`album_tracks`) for its seeking, which began without
 // them (an album in its place, sure of its tags, was not asked about): it weighs its releases by
-// them too (`AlbumSeeking::tracked`), while it is still the seeking of that place.
+// them too (`AlbumSeeking::take_tracks`), while it is still the seeking of that place.
 tal::Task<void> ItemPane::album_tracked(tal::Path folder) {
     std::vector<Track> tracks = co_await album_tracks(intake_->files(), folder, this_year(tal::Port<tal::Clock>{}));
     const auto found = albums_.find(folder.text());
 
     if (tracks.empty() || found == albums_.end() || found->second == nullptr || !found->second->clues().tracks.empty()) co_return;
 
-    found->second->tracked(std::move(tracks));
+    found->second->take_tracks(std::move(tracks));
 }
 }

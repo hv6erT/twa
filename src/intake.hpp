@@ -211,7 +211,7 @@ public:
 
     void remove(std::size_t item, bool on);
 
-    void doubled(std::size_t item, const std::vector<std::string>& places, bool on);
+    void mark_doubles(std::size_t item, const std::vector<std::string>& places, bool on);
 
     [[nodiscard]] std::size_t removed() const;
 
@@ -241,27 +241,27 @@ public:
     }
 
 private:
-    void arrived();
+    void take_recognized();
 
     void twins_joined();
 
     void add_items(const std::vector<tal::fs::Entry>& entries);
 
-    [[nodiscard]] tal::Task<void> surveyed();
+    [[nodiscard]] tal::Task<void> survey();
 
     [[nodiscard]] tal::Task<void> idle();
 
     [[nodiscard]] tal::Task<std::optional<tal::Path>> container_of(std::size_t item);
 
-    void flawed(std::size_t item);
+    void note_flaws(std::size_t item);
 
     void examine(std::size_t item, bool clashing = true);
 
-    [[nodiscard]] tal::Task<void> looked_over(std::size_t item, std::uint64_t turn);
+    [[nodiscard]] tal::Task<void> look_over(std::size_t item, std::uint64_t turn);
 
-    [[nodiscard]] tal::Task<void> examined(std::size_t item, std::uint64_t turn, bool clashing);
+    [[nodiscard]] tal::Task<void> weigh(std::size_t item, std::uint64_t turn, bool clashing);
 
-    [[nodiscard]] tal::Task<void> furnished(std::size_t item, std::uint64_t turn);
+    [[nodiscard]] tal::Task<void> furnish(std::size_t item, std::uint64_t turn);
 
     enum class Picturing { posters, backdrops, covers };
 
@@ -312,21 +312,21 @@ private:
 
     bool album_chosen(std::size_t item, std::size_t release);
 
-    [[nodiscard]] tal::Task<void> shelved(std::vector<Arrival> arrivals, std::size_t many);
+    [[nodiscard]] tal::Task<void> shelve(std::vector<Arrival> arrivals, std::size_t many);
 
     [[nodiscard]] std::optional<std::string> decision_key_of(const Item& one) const;
 
-    void recalled(std::size_t item);
+    void recall(std::size_t item);
 
     [[nodiscard]] tal::Task<void> decisions_recalled();
 
     [[nodiscard]] bool current(std::size_t item, std::uint64_t turn) const;
 
-    void untwinned();
+    void untwin();
 
     [[nodiscard]] const std::string& folded_target(std::size_t item) const;
 
-    void changed();
+    void tell_changed();
 
     tal::Port<tal::fs::Files> files_;
     tal::Path root_;

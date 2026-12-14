@@ -47,12 +47,12 @@ void LogFile::write() {
     if (writing_) return;
 
     writing_ = true;
-    scope_.run(written());
+    scope_.run(write_waiting());
 }
 
 // Writes what waits, whole first when it is to be, the lines appended after, for as long as more
 // comes; a write that fails is told by `whole_wanted`, so that the next change writes it whole.
-tal::Task<void> LogFile::written() {
+tal::Task<void> LogFile::write_waiting() {
     while (whole_ || !appended_.empty()) {
         if (whole_) {
             const std::string text = std::move(*whole_);

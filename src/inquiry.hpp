@@ -108,7 +108,7 @@ public:
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> identified(std::size_t source, Form form, Identity number, bool again);
 
-    void joined(Consulted& made, std::size_t source, const std::vector<Candidate>& found, const Clues& clues) const;
+    void join(Consulted& made, std::size_t source, const std::vector<Candidate>& found, const Clues& clues) const;
 
     [[nodiscard]] tal::Task<std::optional<Details>> details(Form form, std::vector<Identity> known);
 
@@ -132,18 +132,18 @@ public:
 
     [[nodiscard]] tal::Task<std::vector<StudioAlbum>> discography(std::string artist, std::chrono::days fresh);
 
-    [[nodiscard]] tal::Task<void> kept();
+    [[nodiscard]] tal::Task<void> keep();
 
 private:
     enum class Asking { details, telecasts, posters, backdrops, covers };
 
     [[nodiscard]] tal::Task<std::vector<Poster>> pictures(Form form, std::vector<Identity> known, Asking what);
 
-    [[nodiscard]] tal::Task<void> opened();
+    [[nodiscard]] tal::Task<void> open_kept();
 
     [[nodiscard]] bool askable(std::size_t at, Offering what, std::optional<tal::Trouble>& failed) const;
 
-    void failed_by(std::size_t at, const tal::Trouble& why, std::optional<tal::Trouble>& failed);
+    void note_failure(std::size_t at, const tal::Trouble& why, std::optional<tal::Trouble>& failed);
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> answer_of(std::size_t source, std::string key, Form form, std::optional<Query> query, std::optional<Identity> known, bool again);
 

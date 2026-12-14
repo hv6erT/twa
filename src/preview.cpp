@@ -113,7 +113,7 @@ tal::json::Value PreviewCard::saved() const {
 std::shared_ptr<View> PreviewCard::viewed() { return std::make_shared<PreviewView>(std::static_pointer_cast<PreviewCard>(shared_from_this())); }
 
 // Shows `entry`: the title follows, and the views read it.
-void PreviewCard::shown(std::optional<tal::fs::Entry> entry) {
+void PreviewCard::show(std::optional<tal::fs::Entry> entry) {
     entry_ = std::move(entry);
     retitled();
 
@@ -135,7 +135,7 @@ tal::Task<void> PreviewCard::looked(tal::Path where) {
 
     if (!source_id().empty() && source() != nullptr) co_return;
 
-    shown(std::move(found));
+    show(std::move(found));
 }
 
 // A view of a preview card, in the class "preview-view": what the card shows, read anew whenever it

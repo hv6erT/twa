@@ -451,7 +451,7 @@ ImdbBuilding::ImdbBuilding() : held_(std::make_unique<Held>()) {}
 ImdbBuilding::~ImdbBuilding() = default;
 
 // A line of title.ratings: tconst, averageRating, numVotes.
-void ImdbBuilding::rated(std::string_view line) {
+void ImdbBuilding::take_rating(std::string_view line) {
     const std::vector<std::string_view> fields = fields_of(line);
 
     if (fields.size() < 3) return;
@@ -467,7 +467,7 @@ void ImdbBuilding::rated(std::string_view line) {
 
 // A line of title.episode: tconst, parentTconst, seasonNumber, episodeNumber; one without its season
 // or its number is left out.
-void ImdbBuilding::numbered(std::string_view line) {
+void ImdbBuilding::take_episode(std::string_view line) {
     const std::vector<std::string_view> fields = fields_of(line);
 
     if (fields.size() < 4) return;
@@ -485,7 +485,7 @@ void ImdbBuilding::numbered(std::string_view line) {
 // A line of title.basics: tconst, titleType, primaryTitle, originalTitle, isAdult, startYear,
 // endYear, runtimeMinutes, genres. A film or a series is kept with its rating; an episode numbered
 // in title.episode is kept with its title (none where IMDb only numbers it) and length.
-void ImdbBuilding::described(std::string_view line) {
+void ImdbBuilding::take_title(std::string_view line) {
     const std::vector<std::string_view> fields = fields_of(line);
 
     if (fields.size() < 8 || fields[4] == "1") return;
@@ -536,7 +536,7 @@ void ImdbBuilding::described(std::string_view line) {
 // A line of title.akas: titleId, ordering, title, region, language, types, attributes,
 // isOriginalTitle. A title of a region twa keeps, or the original, of a title kept and other than
 // its own titles, is kept among its other titles.
-void ImdbBuilding::titled(std::string_view line) {
+void ImdbBuilding::take_other_title(std::string_view line) {
     const std::vector<std::string_view> fields = fields_of(line);
 
     if (fields.size() < 8) return;
@@ -566,12 +566,12 @@ void ImdbBuilding::titled(std::string_view line) {
 
 // A line of the file `which` of `imdb_files`: the ratings, the episodes, the titles, the other
 // titles.
-void ImdbBuilding::fed(std::size_t which, std::string_view line) {
+void ImdbBuilding::feed(std::size_t which, std::string_view line) {
     switch (which) {
-        case 0: rated(line); break;
-        case 1: numbered(line); break;
-        case 2: described(line); break;
-        default: titled(line); break;
+        case 0: take_rating(line); break;
+        case 1: take_episode(line); break;
+        case 2: take_title(line); break;
+        default: take_other_title(line); break;
     }
 }
 
@@ -580,7 +580,7 @@ std::size_t ImdbBuilding::titles() const { return held_->titles.size(); }
 
 // The index written into `into`, its files dated `date`: the titles in order with their ratings,
 // other titles and episodes, the keys of every title they go by, the words, then the texts.
-tal::Task<void> ImdbBuilding::written(tal::fs::File into, std::string date) {
+tal::Task<void> ImdbBuilding::write(tal::fs::File into, std::string date) {
     Held& held = *held_;
 
     held.rate();
@@ -711,7 +711,7 @@ tal::Task<void> ImdbBuilding::written(tal::fs::File into, std::string date) {
 
 namespace {
 
-// The files `names` in `folder` read in turn into `building` (`fed`, by the place of the file among
+// The files `names` in `folder` read in turn into `building` (`feed`, by the place of the file among
 // `names`), each unpacked as it comes, its first line (the names of the fields) passed, the bytes
 // counted in `progress`, resting while `pause` is held. The work goes on the pool.
 template <typename Building>
@@ -757,7 +757,7 @@ tal::Task<void> lines_fed(tal::Port<tal::fs::Files> files, tal::Path folder, std
                     continue;
                 }
 
-                building.fed(which, line);
+                building.feed(which, line);
             }
 
             rest.erase(0, from);
@@ -780,7 +780,7 @@ tal::Task<void> imdb_built(tal::Port<tal::fs::Files> files, tal::Path folder, st
     const tal::Path part = folder / (std::string{imdb_index_name} + ".part");
     tal::fs::File into = co_await files->open(part, tal::fs::Mode::truncate);
 
-    co_await building.written(into, std::move(date));
+    co_await building.write(into, std::move(date));
     into.close();
     co_await files->move(part, index, tal::fs::Moving{tal::fs::Conflict::replace});
 }
@@ -1180,7 +1180,7 @@ CrewBuilding::CrewBuilding(std::vector<std::uint32_t> films) : held_(std::make_u
 CrewBuilding::~CrewBuilding() = default;
 
 // A line of title.crew: tconst, directors, writers. Of a film kept, each who directed or wrote it.
-void CrewBuilding::crewed(std::string_view line) {
+void CrewBuilding::take_crew(std::string_view line) {
     const std::vector<std::string_view> fields = fields_of(line);
 
     if (fields.size() < 3) return;
@@ -1195,7 +1195,7 @@ void CrewBuilding::crewed(std::string_view line) {
 }
 
 // A line of name.basics: nconst, primaryName, and more. The name of one who made a film kept.
-void CrewBuilding::named(std::string_view line) {
+void CrewBuilding::take_name(std::string_view line) {
     if (!held_->people_known) {
         held_->people.clear();
 
@@ -1219,14 +1219,14 @@ void CrewBuilding::named(std::string_view line) {
 }
 
 // A line of the file `which`: title.crew, then name.basics.
-void CrewBuilding::fed(std::size_t which, std::string_view line) {
-    if (which == 0) crewed(line);
-    else named(line);
+void CrewBuilding::feed(std::size_t which, std::string_view line) {
+    if (which == 0) take_crew(line);
+    else take_name(line);
 }
 
 // The file of the crew written into `into`, its files dated `date`: one who did two things on a
 // film once, with both.
-tal::Task<void> CrewBuilding::written(tal::fs::File into, std::string date) {
+tal::Task<void> CrewBuilding::write(tal::fs::File into, std::string date) {
     Held& held = *held_;
 
     std::sort(held.made.begin(), held.made.end(), [](const Held::Made& one, const Held::Made& other) { return std::tie(one.film, one.person) < std::tie(other.film, other.person); });
@@ -1335,7 +1335,7 @@ tal::Task<void> imdb_crew_built(tal::Port<tal::fs::Files> files, tal::Path folde
     const tal::Path part = folder / (std::string{imdb_crew_name} + ".part");
     tal::fs::File into = co_await files->open(part, tal::fs::Mode::truncate);
 
-    co_await building.written(into, std::move(date));
+    co_await building.write(into, std::move(date));
     into.close();
     co_await files->move(part, crew, tal::fs::Moving{tal::fs::Conflict::replace});
 }

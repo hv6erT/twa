@@ -126,25 +126,25 @@ public:
     }
 
 private:
-    [[nodiscard]] tal::Task<void> gathered(std::vector<tal::fs::Entry> entries);
+    [[nodiscard]] tal::Task<void> gather(std::vector<tal::fs::Entry> entries);
 
     [[nodiscard]] tal::Task<void> reading(std::shared_ptr<std::size_t> next, std::shared_ptr<std::size_t> left);
 
-    void arranged();
+    void arrange();
 
-    [[nodiscard]] tal::Task<void> placed_all(std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> place_all(std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> placed(std::size_t day, std::uint64_t turn, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> place_day(std::size_t day, std::uint64_t turn, std::uint64_t generation);
 
     [[nodiscard]] std::string own(const Memory& one) const;
 
     [[nodiscard]] bool pending(const Memory& one) const;
 
-    [[nodiscard]] tal::Task<void> shelved();
+    [[nodiscard]] tal::Task<void> shelve();
 
     [[nodiscard]] tal::Task<void> rewriting(const Memory& one, tal::Path to, std::vector<Operation::Trace>& before);
 
-    void changed();
+    void tell_changed();
 
     tal::Port<tal::fs::Files> files_;
     tal::Path root_;

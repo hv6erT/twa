@@ -68,7 +68,7 @@ public:
     [[nodiscard]] std::string sign(Stage stage) const;
 
 private:
-    void held(bool on);
+    void hold(bool on);
 
     std::shared_ptr<Operation> shown_;
     std::shared_ptr<tal::Label> sign_ = std::make_shared<tal::Label>();
@@ -103,21 +103,21 @@ public:
 private:
     class Rows;
 
-    void built();
+    void build();
 
-    void refreshed();
+    void refresh();
 
-    void headed(const std::shared_ptr<Operation>& one);
+    void show_head(const std::shared_ptr<Operation>& one);
 
-    void stepped(std::size_t row);
+    void step_to(std::size_t row);
 
-    void keyed(tal::KeyEvent& what);
+    void answer_key(tal::KeyEvent& what);
 
-    void reordered(std::size_t from, std::size_t to);
+    void reorder(std::size_t from, std::size_t to);
 
-    void moved_to(const std::shared_ptr<Operation>& one, std::size_t place);
+    void move_to(const std::shared_ptr<Operation>& one, std::size_t place);
 
-    void told(std::string text, bool warning);
+    void say(std::string text, bool warning);
 
     std::shared_ptr<Rows> rows_;
     std::vector<std::shared_ptr<Operation>> lines_;

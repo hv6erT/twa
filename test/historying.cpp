@@ -221,9 +221,9 @@ TRIAL("History: the journal written into the library, undo and redo as reverts")
 
     journal->follow(queue);
     chronicle.follow(journal);
-    journal->noted(Journal::Act::rename, {moved("/Inne/x.txt", "/Inne/y.txt")});
+    journal->note(Journal::Act::rename, {moved("/Inne/x.txt", "/Inne/y.txt")});
     tal::wait(desk.loop, desk.memory->move(Path{"/Filmy/Heat (1995)/Heat (1995).mkv"}, Path{"/Filmy/Heat (1995)/Gorączka.mkv"}));
-    journal->noted(Journal::Act::rename, {moved("/Filmy/Heat (1995)/Heat (1995).mkv", "/Filmy/Heat (1995)/Gorączka.mkv")});
+    journal->note(Journal::Act::rename, {moved("/Filmy/Heat (1995)/Heat (1995).mkv", "/Filmy/Heat (1995)/Gorączka.mkv")});
     QUIETED(desk.loop);
 
     std::vector<HistoryEntry> all = tal::wait(desk.loop, twa::chronicle_of(files, Path{"/Filmy"}));

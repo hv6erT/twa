@@ -242,7 +242,7 @@ std::string_view extension_in(std::string_view relative) {
 }
 
 // Writes what the sources answered to `one`, which lives as long as the writing goes.
-tal::Task<void> keeping(std::shared_ptr<Inquiry> one) { co_await one->kept(); }
+tal::Task<void> keeping(std::shared_ptr<Inquiry> one) { co_await one->keep(); }
 
 }
 
@@ -1252,13 +1252,13 @@ tal::Task<void> Recognition::recognizing(std::vector<tal::fs::Entry> waiting, st
         if (generation != generation_) co_return;
 
         claim(made);
-        found(std::string{one.where.name()}, std::move(made));
+        put(std::string{one.where.name()}, std::move(made));
     }
 
     rang();
 
     if (batch->entries.empty()) {
-        co_await finished(generation);
+        co_await finish(generation);
 
         co_return;
     }
@@ -1284,7 +1284,7 @@ tal::Task<void> Recognition::recognizing(std::vector<tal::fs::Entry> waiting, st
 
 // Reads from the disk the entries of `batch` one after another, the next one not taken yet each
 // time, telling each and keeping what the disk said of it (`Seen`; not of an entry that could not
-// be read, which is unknown for now); the last reader to end ends the recognition (`finished`).
+// be read, which is unknown for now); the last reader to end ends the recognition (`finish`).
 // Each entry waits at the gate first (`gate`). Nothing once another start or a stop came
 // (`generation`).
 tal::Task<void> Recognition::reading(std::shared_ptr<Batch> batch, std::uint64_t generation) {
@@ -1319,22 +1319,22 @@ tal::Task<void> Recognition::reading(std::shared_ptr<Batch> batch, std::uint64_t
 
         if (!failed && seen_ != nullptr) seen_->keep(std::move(glimpse));
 
-        found(std::string{one.where.name()}, std::move(made));
+        put(std::string{one.where.name()}, std::move(made));
         rang();
     }
 
     if (--batch->left > 0) co_return;
 
-    co_await finished(generation);
+    co_await finish(generation);
 }
 
 // Ends the recognition from the disk: in a library of films runs of numbered names taken as
-// episodes (`numbered_runs`), told, what was seen written to the library, then the sources asked of
+// episodes (`number_runs`), told, what was seen written to the library, then the sources asked of
 // what the disk does not settle. Nothing once another start or a stop came (`generation`).
-tal::Task<void> Recognition::finished(std::uint64_t generation) {
+tal::Task<void> Recognition::finish(std::uint64_t generation) {
     running_ = false;
 
-    if (library_.holding == Holding::films) numbered_runs();
+    if (library_.holding == Holding::films) number_runs();
 
     rang();
 
@@ -1356,7 +1356,7 @@ tal::Task<void> Recognition::finished(std::uint64_t generation) {
 // "_05", or " 05" with a leading zero), two or more of one title with different numbers: each is
 // the episode of its number, its season unknown, with nowhere to go yet, to be decided. A title
 // with such a number alone stays a film ("Rambo - 2"), and so does "Rambo 2" with others.
-void Recognition::numbered_runs() {
+void Recognition::number_runs() {
     static const std::regex ending{R"(^(.*?)(?:\s*-\s*|[._]|\s+(?=0))(\d{1,3})$)"};
     std::map<std::string, std::vector<std::pair<Recognized*, int>>> runs;
 
@@ -1397,7 +1397,7 @@ void Recognition::numbered_runs() {
 }
 
 // Puts `made` as what is recognized of the entry `name`, when it is still one of the folder.
-void Recognition::found(const std::string& name, Recognized made) {
+void Recognition::put(const std::string& name, Recognized made) {
     if (const auto at = results_.find(name); at != results_.end()) at->second = std::move(made);
 }
 
@@ -1445,14 +1445,14 @@ tal::Task<void> Recognition::consulting(std::uint64_t generation, bool again) {
 
         ++asked_;
 
-        if (asked_ % kept_every == 0) co_await inquiry->kept();
+        if (asked_ % kept_every == 0) co_await inquiry->keep();
 
         if (generation != generation_) co_return;
 
         rang();
     }
 
-    co_await inquiry->kept();
+    co_await inquiry->keep();
 
     if (generation != generation_) co_return;
 
@@ -1474,7 +1474,7 @@ tal::Task<Recognized> Recognition::examined(tal::fs::Entry one) {
 
     std::vector<tal::Path> parts{one.where};
 
-    if (made.standing != Standing::unknown) co_await described(made, one.where, std::move(parts));
+    if (made.standing != Standing::unknown) co_await describe(made, one.where, std::move(parts));
 
     co_return made;
 }
@@ -1514,7 +1514,7 @@ tal::Task<Recognized> Recognition::foldered(tal::Path folder) {
                     if (const Named other = named(one.where, now_); other.part && other.title == made.name.title) parts.push_back(one.where);
         }
 
-        if (made.standing != Standing::unknown) co_await described(made, largest->where, std::move(parts));
+        if (made.standing != Standing::unknown) co_await describe(made, largest->where, std::move(parts));
 
         co_return made;
     }
@@ -1569,7 +1569,7 @@ tal::Task<Recognized> Recognition::foldered(tal::Path folder) {
     if (made.standing != Standing::unknown) {
         std::vector<tal::Path> parts{*first};
 
-        co_await described(made, *first, std::move(parts));
+        co_await describe(made, *first, std::move(parts));
         made.length = said::shelf::episodes(episodes, std::to_string(episodes));
 
         std::optional<tal::Bytes> shown;
@@ -1627,7 +1627,7 @@ bool described_fits(const Recognized& one, std::string_view text, int now) {
 // (`described_fits`) says nothing of it: its name is kept as `misdescribed`, its numbers do not
 // name the film. Its length is the description's, else the files'. What cannot be read says
 // nothing.
-tal::Task<void> Recognition::described(Recognized& one, tal::Path video, std::vector<tal::Path> parts) {
+tal::Task<void> Recognition::describe(Recognized& one, tal::Path video, std::vector<tal::Path> parts) {
     std::chrono::milliseconds summed{0};
     bool whole = !parts.empty();
 

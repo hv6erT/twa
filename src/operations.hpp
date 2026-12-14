@@ -212,7 +212,7 @@ public:
 
     void answer(Answer chosen, bool always = false);
 
-    void answered(Question::Concern concern, Answer chosen);
+    void answer_all(Question::Concern concern, Answer chosen);
 
     void cancel();
 
@@ -231,44 +231,44 @@ private:
 
     void start();
 
-    void resumed();
+    void go_on();
 
-    void dropped();
+    void drop();
 
-    void sampled(std::chrono::steady_clock::time_point now);
+    void sample(std::chrono::steady_clock::time_point now);
 
     tal::Task<void> rest();
 
-    tal::Task<void> claimed();
+    tal::Task<void> claim_volumes();
 
     tal::Task<void> ran();
 
-    tal::Task<void> logged(std::size_t step, bool doing);
+    tal::Task<void> log_step(std::size_t step, bool doing);
 
-    tal::Task<void> counted();
+    tal::Task<void> count_bytes();
 
-    tal::Task<void> placed(tal::fs::Entry source, tal::Path folder);
+    tal::Task<void> place(tal::fs::Entry source, tal::Path folder);
 
-    tal::Task<void> placed_as(tal::fs::Entry source, tal::Path to);
+    tal::Task<void> place_as(tal::fs::Entry source, tal::Path to);
 
-    tal::Task<void> emptied();
+    tal::Task<void> remove_emptied();
 
-    tal::Task<void> finished_log();
+    tal::Task<void> finish_log();
 
     tal::Task<Passage> unblocked(std::size_t at);
 
     void skip_from(std::size_t at);
 
-    tal::Task<void> taken_back_log();
+    tal::Task<void> take_back_log();
 
-    tal::Task<void> merged(tal::fs::Entry source, tal::Path folder);
+    tal::Task<void> merge(tal::fs::Entry source, tal::Path folder);
 
     [[nodiscard]] bool furnishing(const tal::fs::Entry& one) const;
 
 
-    tal::Task<void> carried(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how);
+    tal::Task<void> carry(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how);
 
-    tal::Task<void> thrown(tal::fs::Entry source);
+    tal::Task<void> throw_away(tal::fs::Entry source);
 
     tal::Task<bool> displaced(tal::fs::Entry target);
 
@@ -278,11 +278,11 @@ private:
 
     tal::Task<void> redone(Trace& step);
 
-    tal::Task<void> altered(tal::Path where, Alteration one);
+    tal::Task<void> alter(tal::Path where, Alteration one);
 
-    tal::Task<void> checked(std::size_t at);
+    tal::Task<void> check(std::size_t at);
 
-    tal::Task<void> fetched(std::size_t at);
+    tal::Task<void> fetch(std::size_t at);
 
     tal::Task<void> fetching(std::size_t at, tal::Pending<bool> outcome);
 
@@ -296,9 +296,9 @@ private:
 
     void remember(const Question& one, Answer chosen);
 
-    void ended(Stage how);
+    void end(Stage how);
 
-    void changed();
+    void tell_changed();
 
     Operations* queue_;
     Kind kind_;
@@ -368,15 +368,15 @@ public:
 
     [[nodiscard]] bool busy() const;
 
-    void cleared();
+    void clear_finished();
 
     void forget(const Operation& one);
 
-    void stopped();
+    void stop_all();
 
-    void paused_all();
+    void pause_all();
 
-    void resumed_all();
+    void resume_all();
 
     [[nodiscard]] std::vector<std::shared_ptr<Operation>> waiting() const;
 
@@ -393,9 +393,9 @@ public:
 private:
     friend class Operation;
 
-    void dispatched();
+    void dispatch();
 
-    void changed(const Operation& one);
+    void tell_changed(const Operation& one);
 
     tal::Task<void> beating();
 

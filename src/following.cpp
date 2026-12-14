@@ -14,14 +14,14 @@ void Following::follow(FolderCard& source) {
     source_ = source.weak_from_this();
     source_id_ = source.id();
     moved_ = source.on<Moved>([this](Moved&) {
-        if (FolderCard* from = this->source()) shown(from->subject());
+        if (FolderCard* from = this->source()) show(from->subject());
     });
     remarked_ = source.on<Remarked>([this](Remarked&) { marked(); });
     restated_ = source.on<Restated>([this](Restated&) { refitted(); });
     situated_ = source.on<Situated>([this](Situated&) {
-        if (FolderCard* from = this->source(); from != nullptr && !from->current()) shown(from->subject());
+        if (FolderCard* from = this->source(); from != nullptr && !from->current()) show(from->subject());
     });
-    shown(source.subject());
+    show(source.subject());
     retitled();
     refitted();
 }

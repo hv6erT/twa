@@ -197,7 +197,7 @@ void FileActions::thrown(tal::Port<tal::fs::Files> files, std::vector<tal::fs::E
     const auto discarding = [this, files, erase, trashless](std::vector<tal::fs::Entry> which) {
         const std::shared_ptr<Operation> made = operations_->add(erase ? Operation::Kind::erase : Operation::Kind::trash, files, std::move(which));
 
-        if (trashless != Trashless::ask) made->answered(Question::Concern::trashless, trashless == Trashless::skip ? Answer::skip : Answer::erase);
+        if (trashless != Trashless::ask) made->answer_all(Question::Concern::trashless, trashless == Trashless::skip ? Answer::skip : Answer::erase);
     };
 
     if (!asking && !(erase ? options_->erase_asks() : options_->trash_asks())) {
@@ -318,9 +318,9 @@ tal::Task<std::string> FileActions::renaming(tal::Port<tal::fs::Files> files, st
     if (!trouble.empty()) co_return trouble;
 
     if (from) {
-        if (!to.same(*from)) journal_->noted(Journal::Act::rename, {Operation::Trace{Operation::Deed::moved, *from, to, {}, {}, {}}});
+        if (!to.same(*from)) journal_->note(Journal::Act::rename, {Operation::Trace{Operation::Deed::moved, *from, to, {}, {}, {}}});
     } else {
-        journal_->noted(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, to, {}, {}, {}}});
+        journal_->note(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, to, {}, {}, {}}});
     }
 
     if (auto* folder = dynamic_cast<FolderCard*>(card.lock().get())) folder->refresh(std::string{to.name()});

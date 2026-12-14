@@ -37,7 +37,7 @@ public:
 private:
     void write();
 
-    [[nodiscard]] tal::Task<void> written();
+    [[nodiscard]] tal::Task<void> write_waiting();
 
     std::optional<tal::Port<tal::fs::Files>> files_;
     tal::Path file_;

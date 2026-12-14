@@ -559,7 +559,7 @@ TRIAL("Searching: what is typed while the sources are asked, asked after") {
     OUGHT(seeking.searching());
     SAME(asked(desk, "query=Gor"), std::ptrdiff_t{1});
 
-    seeking.typed("Heat", "");
+    seeking.take_typed("Heat", "");
     seeking.search();
     QUIETED(desk.loop);
 
@@ -580,7 +580,7 @@ TRIAL("Searching: what is typed while the sources are asked, asked after") {
     OUGHT(seeking.detailing());
 
     desk.web->pass();
-    seeking.typed("Obsession", "");
+    seeking.take_typed("Obsession", "");
     seeking.search();
     UNTIL(desk.loop, !seeking.searching());
     desk.web->release();

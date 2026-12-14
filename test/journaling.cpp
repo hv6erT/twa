@@ -305,12 +305,12 @@ TRIAL("Journal: written, read back, kept in its file, no more than the most") {
     (void)queue->add(Operation::Kind::copy, files, {entry_of(desk, files, "/home/b.txt")}, Path{"/work"});
     QUIETED(desk.loop);
     desk.folder("/work/new");
-    journal.noted(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/new"}, {}, {}, {}}});
+    journal.note(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/new"}, {}, {}, {}}});
     QUIETED(desk.loop);
     (void)journal.undo(files);
     QUIETED(desk.loop);
-    journal.noted(Journal::Act::rename, {Operation::Trace{Operation::Deed::moved, Path{"/home/c.txt"}, Path{"/home/d.txt"}, {}, {}, {}}});
-    journal.noted(Journal::Act::rename, {Operation::Trace{Operation::Deed::moved, Path{"/home/d.txt"}, Path{"/home/c.txt"}, {}, {}, {}}});
+    journal.note(Journal::Act::rename, {Operation::Trace{Operation::Deed::moved, Path{"/home/c.txt"}, Path{"/home/d.txt"}, {}, {}, {}}});
+    journal.note(Journal::Act::rename, {Operation::Trace{Operation::Deed::moved, Path{"/home/d.txt"}, Path{"/home/c.txt"}, {}, {}, {}}});
     QUIETED(desk.loop);
 
     SAME(journal.records().size(), std::size_t{2});
@@ -329,7 +329,7 @@ TRIAL("Journal: written, read back, kept in its file, no more than the most") {
     OUGHT(!read.read("not json"));
     SAME(read.records().size(), std::size_t{2});
 
-    read.noted(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/other"}, {}, {}, {}}});
+    read.note(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/other"}, {}, {}, {}}});
 
     SAME(read.records().size(), std::size_t{3});
     OUGHT(read.records()[2].id > read.records()[1].id && read.records()[1].id > read.records()[0].id);
@@ -342,7 +342,7 @@ TRIAL("Journal: written, read back, kept in its file, no more than the most") {
     tagged.before.tags->title = "Przed";
     tagged.after.tags = tal::meta::Edit{};
     tagged.after.tags->title = "Po";
-    altered.noted(Journal::Act::alter, {tagged});
+    altered.note(Journal::Act::alter, {tagged});
 
     OUGHT(back.read(altered.written()));
     OUGHT(back.records().size() == 1 && back.records()[0].steps.front().trace.before.tags == tagged.before.tags);
@@ -352,10 +352,10 @@ TRIAL("Journal: written, read back, kept in its file, no more than the most") {
     const tal::Port<tal::fs::Files> slow{desk.slow};
 
     kept.keep(slow, Path{"/settings/twa/kept.log"});
-    kept.noted(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/one"}, {}, {}, {}}});
+    kept.note(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/one"}, {}, {}, {}}});
     desk.slow->freeze();
     QUIETED(desk.loop);
-    kept.noted(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/two"}, {}, {}, {}}});
+    kept.note(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/two"}, {}, {}, {}}});
     desk.slow->thaw();
     QUIETED(desk.loop);
 
@@ -389,7 +389,7 @@ TRIAL("Journal: a journal of a newer twa is read but not written over") {
     OUGHT(journal.newer());
 
     journal.keep(files, Path{"/settings/twa/journal.json"});
-    journal.noted(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/one"}, {}, {}, {}}});
+    journal.note(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/one"}, {}, {}, {}}});
     QUIETED(desk.loop);
 
     SAME(text_of(desk, "/settings/twa/journal.json"), newer);
@@ -398,7 +398,7 @@ TRIAL("Journal: a journal of a newer twa is read but not written over") {
     OUGHT(journal.read(R"({"version": 1, "records": []})"));
     OUGHT(!journal.newer());
 
-    journal.noted(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/two"}, {}, {}, {}}});
+    journal.note(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/two"}, {}, {}, {}}});
     QUIETED(desk.loop);
 
     SAME(text_of(desk, "/settings/twa/journal.json"), journal.written());
@@ -422,12 +422,12 @@ TRIAL("Journal: kept as a log, a change added at its end, folded when it grew") 
     Journal journal{4};
 
     journal.keep(files, Path{"/settings/twa/journal.log"});
-    journal.noted(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/one"}, {}, {}, {}}});
+    journal.note(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/one"}, {}, {}, {}}});
     QUIETED(desk.loop);
 
     SAME(text_of(desk, "/settings/twa/journal.log"), journal.written());
 
-    journal.noted(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/two"}, {}, {}, {}}});
+    journal.note(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/two"}, {}, {}, {}}});
     QUIETED(desk.loop);
 
     SAME(lines(), std::size_t{3});
@@ -454,7 +454,7 @@ TRIAL("Journal: kept as a log, a change added at its end, folded when it grew") 
     OUGHT(!broken.read(R"({"version":2})" "\n" R"({"id":)" "\n" + whole.substr(whole.find('\n') + 1)));
 
     for (int at = 0; at < 40; ++at) {
-        journal.noted(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/" + std::to_string(at)}, {}, {}, {}}});
+        journal.note(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/" + std::to_string(at)}, {}, {}, {}}});
         QUIETED(desk.loop);
     }
 

@@ -39,7 +39,7 @@ public:
     [[nodiscard]] bool fits() const;
 
 protected:
-    virtual void shown(std::optional<tal::fs::Entry> entry) = 0;
+    virtual void show(std::optional<tal::fs::Entry> entry) = 0;
 
     virtual void marked();
 

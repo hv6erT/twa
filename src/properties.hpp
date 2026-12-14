@@ -301,7 +301,7 @@ public:
     void discard_side();
 
 protected:
-    void shown(std::optional<tal::fs::Entry> entry) override;
+    void show(std::optional<tal::fs::Entry> entry) override;
 
     void marked() override;
 

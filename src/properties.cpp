@@ -936,7 +936,7 @@ tal::Task<void> PropertiesCard::carried(tal::fs::Entry from, std::vector<tal::fs
 
 // Shows `entry` (and those marked beside it, when several are marked in the card followed); while
 // changes wait, the card keeps its entries and follows later.
-void PropertiesCard::shown(std::optional<tal::fs::Entry> entry) {
+void PropertiesCard::show(std::optional<tal::fs::Entry> entry) {
     if (busy()) {
         waiting_ = true;
 
@@ -961,7 +961,7 @@ void PropertiesCard::shown(std::optional<tal::fs::Entry> entry) {
 
 // The marks of the card followed changed: the entries shown follow.
 void PropertiesCard::marked() {
-    if (const FolderCard* from = source()) shown(from->subject());
+    if (const FolderCard* from = source()) show(from->subject());
 }
 
 // Nothing waits any more: the card follows the cursor again when it moved meanwhile, else shows its
@@ -972,7 +972,7 @@ void PropertiesCard::released() {
 
     const FolderCard* from = std::exchange(waiting_, false) ? source() : nullptr;
 
-    if (from != nullptr) shown(from->subject());
+    if (from != nullptr) show(from->subject());
     else sheeted();
 
     refitted();
@@ -1003,7 +1003,7 @@ tal::Task<void> PropertiesCard::looked(std::vector<tal::Path> where, std::uint64
         if (const FolderCard* from = source()) {
             const std::set<std::string> kept = std::move(saved_);
 
-            shown(from->subject());
+            show(from->subject());
             saved_ = kept;
 
             co_return;

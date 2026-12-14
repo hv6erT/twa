@@ -491,7 +491,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         (void)operations_->finish(what.forward ? Operation::Kind::finish : Operation::Kind::take_back, what.files, what.root, what.log);
     }));
     hooks_.add(workspace_->on<Journaled>([this](Journaled& what) {
-        if (!what.traces.empty()) journal_->noted(what.act, what.traces);
+        if (!what.traces.empty()) journal_->note(what.act, what.traces);
     }));
     hooks_.add(workspace_->on<ReturnAsked>([this](ReturnAsked& what) {
         const auto* following = dynamic_cast<const Following*>(&what.card);
@@ -781,7 +781,7 @@ void Screen::add_file_commands() {
     add_command("journal", [=] { return said::commands::journal(); }, [this] { actions_->journaled(); });
     add_command("options", [=] { return said::commands::options(); }, [this] { optioned(); });
     add_command("keys", [=] { return said::commands::keys(); }, [this] { optioned(OptionsPart::keys); });
-    add_command("queue-clear", [=] { return said::commands::queue_clear(); }, [this] { operations_->cleared(); });
+    add_command("queue-clear", [=] { return said::commands::queue_clear(); }, [this] { operations_->clear_finished(); });
 }
 
 // The commands of sorting a folder: by each order (again, the other way), the next, reversed.
@@ -1936,10 +1936,10 @@ void Screen::task_menu(const std::shared_ptr<Operation>& one, std::optional<tal:
         });
     }
 
-    if (any_going) choice(menu::pause_all::text(), menu::pause_all::key(), true, [this] { operations_->paused_all(); });
-    else choice(menu::resume_all::text(), menu::resume_all::key(), std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& other) { return other->stage() == Stage::paused; }), [this] { operations_->resumed_all(); });
+    if (any_going) choice(menu::pause_all::text(), menu::pause_all::key(), true, [this] { operations_->pause_all(); });
+    else choice(menu::resume_all::text(), menu::resume_all::key(), std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& other) { return other->stage() == Stage::paused; }), [this] { operations_->resume_all(); });
 
-    choice(menu::clear::text(), menu::clear::key(), any_ended, [this] { operations_->cleared(); });
+    choice(menu::clear::text(), menu::clear::key(), any_ended, [this] { operations_->clear_finished(); });
     popped(popup, at);
 }
 
@@ -2436,7 +2436,7 @@ void Screen::quitting() {
     primary(*asking, *stop);
 
     hooks_.add(stop->on<tal::Run>([this](tal::Run&) {
-        operations_->stopped();
+        operations_->stop_all();
 
         Quit told;
 
@@ -2444,7 +2444,7 @@ void Screen::quitting() {
     }));
     hooks_.add(wait->on<tal::Run>([this](tal::Run&) {
         quitting_ = true;
-        operations_->resumed_all();
+        operations_->resume_all();
     }));
 
     if (shown(asking) != nullptr)

@@ -90,7 +90,7 @@ public:
 
     [[nodiscard]] std::string evidence(std::size_t candidate) const;
 
-    void typed(std::string title, std::string year);
+    void take_typed(std::string title, std::string year);
 
     void search();
 
@@ -106,9 +106,9 @@ public:
     }
 
 private:
-    [[nodiscard]] tal::Task<void> paused();
+    [[nodiscard]] tal::Task<void> search_after_rest();
 
-    [[nodiscard]] tal::Task<void> sought();
+    [[nodiscard]] tal::Task<void> ask_sources();
 
     [[nodiscard]] tal::Task<Consulted> asked(Clues clues, Seeking how);
 
@@ -177,13 +177,13 @@ public:
 
     [[nodiscard]] AlbumClues clues() const;
 
-    void typed(std::string artist, std::string album);
+    void take_typed(std::string artist, std::string album);
 
     void search();
 
     void search_for(std::string typed);
 
-    void tracked(std::vector<Track> tracks);
+    void take_tracks(std::vector<Track> tracks);
 
     template <typename E>
     [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
@@ -191,11 +191,11 @@ public:
     }
 
 private:
-    [[nodiscard]] tal::Task<void> paused();
+    [[nodiscard]] tal::Task<void> search_after_rest();
 
-    [[nodiscard]] tal::Task<void> sought();
+    [[nodiscard]] tal::Task<void> ask_sources();
 
-    void held(std::vector<AlbumRelease> releases);
+    void hold(std::vector<AlbumRelease> releases);
 
     void rang(SeekingChanged::Part part);
 

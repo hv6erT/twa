@@ -109,16 +109,16 @@ public:
     void toggle_best();
 
 protected:
-    void shown(std::optional<tal::fs::Entry> entry) override;
+    void show(std::optional<tal::fs::Entry> entry) override;
 
     [[nodiscard]] bool fitting(const FolderCard& source) const override;
 
 private:
-    void restated();
+    void tell_restated();
 
     [[nodiscard]] tal::Task<void> read(tal::fs::Entry entry, std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> asked(std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> ask_sources(std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> writing(std::vector<Track> after);
 
@@ -181,11 +181,11 @@ private:
     class Lines;
     class Sheet;
 
-    void shown();
+    void show();
 
     void edit(std::size_t track);
 
-    void ended(bool taking);
+    void end_edit(bool taking);
 
     std::shared_ptr<Lines> lines_;
     Sheet* sheet_ = nullptr;
