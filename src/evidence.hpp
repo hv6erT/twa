@@ -24,8 +24,6 @@ struct Clues {
     std::vector<std::string> also{};
 };
 
-// The number of a work at a source or another site: the kind of the number (the id of a source,
-// "imdb", or of a site, "filmweb") and the number as the site writes it.
 struct Identity {
     std::string kind{};
     std::string id{};

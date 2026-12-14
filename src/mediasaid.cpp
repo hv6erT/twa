@@ -139,16 +139,6 @@ std::string bitrate_said(std::uint32_t bits) {
     return said::info::megabits(tal::text::number(bits / 1e6, 1));
 }
 
-// A frame rate in frames a second, whole or to three places, with the fraction it is when it is
-// not whole (24000/1001).
-std::string rate_said(const tal::meta::Ratio& rate) {
-    const double frames = static_cast<double>(rate.numerator) / rate.denominator;
-
-    if (rate.denominator == 1) return said::info::frame_rate(tal::text::number(frames, 0));
-
-    return said::info::frame_rate_exact(tal::text::number(frames, 3), std::to_string(rate.numerator) + "/" + std::to_string(rate.denominator));
-}
-
 // A display aspect as MediaInfo writes it: the common ones as a ratio (16:9, 4:3), the others as
 // a number to one (2,40:1).
 std::string aspect_said(const tal::meta::Ratio& aspect) {
@@ -176,76 +166,6 @@ std::string vision_said(const tal::meta::DolbyVision& vision) {
 
     for (const auto& [code, name] : compatible)
         if (vision.compatibility == code) made += " · " + said::info::compatible(std::string{name});
-
-    return made;
-}
-
-// The HDR of a picture: Dolby Vision (`vision_said`), the transfer (PQ, HLG), the mastering display
-// (its primaries when known, its luminance) and the light levels; empty for a picture that says
-// none of them.
-std::string hdr_said(const tal::meta::Stream& stream) {
-    std::vector<std::string> parts;
-
-    if (stream.dolby_vision) parts.push_back(vision_said(*stream.dolby_vision));
-
-    if (stream.transfer == tal::meta::Transfer::pq) parts.emplace_back("PQ");
-    else if (stream.transfer == tal::meta::Transfer::hlg) parts.emplace_back("HLG");
-
-    if (stream.colour && stream.colour->mastering) {
-        const tal::meta::Mastering& display = *stream.colour->mastering;
-        const std::string darkest = tal::text::number(display.darkest, display.darkest < 1 ? 4 : 0);
-        const std::string brightest = tal::text::number(display.brightest, 0);
-        const std::optional<std::string> name = display_named(display);
-
-        parts.push_back(name ? said::info::display(*name, darkest, brightest) : said::info::display_plain(darkest, brightest));
-    }
-
-    if (stream.colour && stream.colour->brightest_content && stream.colour->brightest_frame)
-        parts.push_back(said::info::light(std::to_string(*stream.colour->brightest_content), std::to_string(*stream.colour->brightest_frame)));
-
-    std::string made;
-
-    for (const std::string& part : parts) made += (made.empty() ? "" : " · ") + part;
-
-    return made;
-}
-
-// The colours of a picture by their names: the primaries, the transfer, the matrix and the range.
-std::string colours_said(const tal::meta::Stream& stream) {
-    if (!stream.colour) return {};
-
-    const tal::meta::Colour& colour = *stream.colour;
-    std::vector<std::string> parts;
-
-    if (colour.primaries) parts.push_back(primaries_named(*colour.primaries));
-
-    if (colour.transfer) parts.push_back(transfer_named(*colour.transfer));
-
-    if (colour.matrix) parts.push_back(matrix_named(*colour.matrix));
-
-    if (colour.full_range) parts.push_back(*colour.full_range ? said::info::range_full() : said::info::range_limited());
-
-    std::string made;
-
-    for (const std::string& part : parts)
-        if (!part.empty()) made += (made.empty() ? "" : " · ") + part;
-
-    return made;
-}
-
-// The frames of a picture: the rate, whether it is constant, and how many there are.
-std::string frames_said(const tal::meta::Stream& stream) {
-    std::vector<std::string> parts;
-
-    if (stream.frame_rate) parts.push_back(rate_said(*stream.frame_rate));
-
-    if (stream.constant_rate) parts.push_back(*stream.constant_rate ? said::info::constant() : said::info::varying());
-
-    if (stream.frames) parts.push_back(said::info::frames_count(*stream.frames, tal::text::number(static_cast<double>(*stream.frames), 0)));
-
-    std::string made;
-
-    for (const std::string& part : parts) made += (made.empty() ? "" : " · ") + part;
 
     return made;
 }

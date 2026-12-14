@@ -421,8 +421,6 @@ public:
 
     [[nodiscard]] bool saving_shown() const { return save_kept_ == nullptr; }
 
-    [[nodiscard]] tal::Action& save_action() const { return *save_; }
-
     [[nodiscard]] const tal::Button& save_button() const { return *save_button_; }
 
     [[nodiscard]] bool counting_shown() const { return whole_kept_ == nullptr; }

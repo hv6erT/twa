@@ -17,8 +17,6 @@ struct Evidence {
 
 [[nodiscard]] int weight_of(double factor);
 
-[[nodiscard]] std::string weight_said(int weight);
-
 [[nodiscard]] std::vector<Evidence> album_evidence(const AlbumClues& clues, const AlbumRelease& one, const AlbumWeighing& weighing);
 
 }

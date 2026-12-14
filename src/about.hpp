@@ -48,7 +48,6 @@ struct AboutAsked : tal::Event {
 
 [[nodiscard]] std::string system_named();
 
-// The address of the page of the project.
 inline constexpr std::string_view project_site = "https://github.com/hv6erT/twa";
 
 class AboutCard : public Card {

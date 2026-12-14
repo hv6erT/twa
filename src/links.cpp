@@ -9,6 +9,11 @@
 
 #include "said.hpp"
 
+// `Link` is what the address of the page of a film, a series or an album tells, read from the
+// address alone (`link_of`): the number of the work at its site (`number`, of the kind of the site;
+// empty when the address names the work by a name only), the site as it is called, the form when
+// the address tells it, the season and the episode of the page of an episode, the title and the
+// year when the address spells them, and whether it is a page of music.
 namespace twa {
 
 namespace {

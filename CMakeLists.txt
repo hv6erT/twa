@@ -134,6 +134,7 @@ add_library(twa-core STATIC
   src/compare.cpp
   src/itemforms.cpp
   src/kinds.cpp
+  src/moments.cpp
   src/naming.cpp
   src/visits.cpp
   src/itemscreen.cpp

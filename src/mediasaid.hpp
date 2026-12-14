@@ -23,19 +23,11 @@ namespace twa {
 
 [[nodiscard]] std::string bitrate_said(std::uint32_t bits);
 
-[[nodiscard]] std::string rate_said(const tal::meta::Ratio& rate);
-
 [[nodiscard]] std::string aspect_said(const tal::meta::Ratio& aspect);
 
 [[nodiscard]] std::optional<std::string> display_named(const tal::meta::Mastering& display);
 
 [[nodiscard]] std::string vision_said(const tal::meta::DolbyVision& vision);
-
-[[nodiscard]] std::string hdr_said(const tal::meta::Stream& stream);
-
-[[nodiscard]] std::string colours_said(const tal::meta::Stream& stream);
-
-[[nodiscard]] std::string frames_said(const tal::meta::Stream& stream);
 
 [[nodiscard]] std::string track_said(const tal::meta::Stream& stream);
 

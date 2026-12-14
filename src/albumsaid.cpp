@@ -39,17 +39,6 @@ int weight_of(double factor) {
     return factor < against_it ? -1 : 0;
 }
 
-// `weight` (`weight_of`) as an arrow: "▲ mocno", "▲", "—", "▼", "▼ mocno".
-std::string weight_said(int weight) {
-    switch (weight) {
-        case 2: return said::intake::ev_strong_up();
-        case 1: return said::intake::ev_up();
-        case -1: return said::intake::ev_down();
-        case -2: return said::intake::ev_strong_down();
-        default: return said::intake::ev_even();
-    }
-}
-
 // What speaks for `one` and against it in words, by its weighing `weighing` against the album on
 // the disk (`clues`): the numbers in the tags and in album.nfo, the barcode and the catalogue
 // number, the table of the disc, AcoustID, the lengths, the
