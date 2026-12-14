@@ -3,9 +3,12 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "tal/checksums.hpp"
@@ -70,22 +73,26 @@ public:
 
 private:
     struct Kept {
-        std::string where;
         std::uint64_t size = 0;
         std::int64_t modified = 0;
         Checked checked;
+        std::uint64_t order = 0;
     };
+
+    using Age = std::pair<std::chrono::system_clock::time_point, std::uint64_t>;
 
     [[nodiscard]] const Kept* found(const tal::fs::Entry& one) const;
 
-    void stored(Kept made);
+    void stored(std::string where, Kept made);
 
     void save();
 
     [[nodiscard]] tal::Task<void> saved();
 
     std::size_t most_;
-    std::vector<Kept> kept_;
+    std::map<std::string, Kept, std::less<>> kept_;
+    std::map<Age, std::string> aged_;
+    std::uint64_t order_ = 0;
     tal::Port<tal::fs::Files> files_;
     tal::Path file_;
     bool keeping_ = false;

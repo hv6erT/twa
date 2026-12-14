@@ -633,7 +633,7 @@ bool going(const Intake::Item& one) { return one.kept == Kept::none && one.known
 std::optional<std::size_t> Intake::twin(std::size_t item) const {
     if (item >= items_.size() || !going(items_[item])) return std::nullopt;
 
-    const auto found = targets_.find(tal::text::folded(items_[item].known.target));
+    const auto found = targets_.find(folded_target(item));
 
     if (found == targets_.end() || std::find(found->second.begin(), found->second.end(), item) == found->second.end()) return std::nullopt;
 
@@ -649,11 +649,25 @@ void Intake::untwinned() {
     targets_.clear();
 
     for (std::size_t at = 0; at < items_.size(); ++at)
-        if (going(items_[at])) targets_[tal::text::folded(items_[at].known.target)].push_back(at);
+        if (going(items_[at])) targets_[folded_target(at)].push_back(at);
 
     for (const auto& [target, all] : targets_)
         if (all.size() > 1)
             for (const std::size_t one : all) items_[one].chosen = false;
+}
+
+// Where the item `item` goes, case aside (`tal::text::folded`), folded anew only when its target
+// changed since it was last folded: `untwinned` runs at every change of the intake, over all its
+// items.
+const std::string& Intake::folded_target(std::size_t item) const {
+    if (folded_targets_.size() < items_.size()) folded_targets_.resize(items_.size());
+
+    std::pair<std::string, std::string>& kept = folded_targets_[item];
+    const std::string& target = items_[item].known.target;
+
+    if (kept.first != target) kept = {target, tal::text::folded(target)};
+
+    return kept.second;
 }
 
 // The release `release` chosen in the pane of the item `item` of music: weighed with the others the

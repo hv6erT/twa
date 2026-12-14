@@ -324,11 +324,14 @@ private:
 
     void untwinned();
 
+    [[nodiscard]] const std::string& folded_target(std::size_t item) const;
+
     void changed();
 
     tal::Port<tal::fs::Files> files_;
     tal::Path root_;
     std::map<std::string, std::vector<std::size_t>> targets_;
+    mutable std::vector<std::pair<std::string, std::string>> folded_targets_;
     Library library_;
     Operation::Kind kind_;
     tal::Path from_;

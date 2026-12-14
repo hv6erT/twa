@@ -1065,8 +1065,11 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
         const std::vector<tal::fs::Entry> beside = folder ? lying_in(one.entry.where, laid) : co_await listed_in(files, film->parent());
         std::set<std::string> named_so;
 
-        for (const tal::fs::Entry& file : beside)
-            if (!folder_like(file)) named_so.insert(tal::text::lowered(renamed_with(file.where.name(), old_stem, new_stem)));
+        // The names taken matter only to a film in a folder; a loose one beside many others would
+        // lower every name for nothing.
+        if (folder)
+            for (const tal::fs::Entry& file : beside)
+                if (!folder_like(file)) named_so.insert(tal::text::lowered(renamed_with(file.where.name(), old_stem, new_stem)));
 
         if (folder) {
             const Nested inner = co_await nested_of(files, one.entry.where, target.parent(), new_stem, named_so, rules, memory, laid);

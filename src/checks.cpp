@@ -298,9 +298,10 @@ const std::string& sum_of(const Checked& one, tal::checksums::Kind kind) {
 // A keeper of at most `most` checks.
 Checks::Checks(std::size_t most) : most_(most) {}
 
-// The checks of `text` in place of those kept; false, keeping them, when it is not checks.json.
+// The checks of `text` in place of those kept (no more than the most, the newest kept); false,
+// keeping them, when it is not checks.json.
 bool Checks::read(std::string_view text) {
-    std::vector<Kept> made;
+    std::vector<std::pair<std::string, Kept>> made;
 
     try {
         const tal::json::Value whole = tal::json::parsed(text);
@@ -321,26 +322,30 @@ bool Checks::read(std::string_view text) {
 
             if (where.empty() || !size || !modified || !checked) return false;
 
-            made.push_back(Kept{where, static_cast<std::uint64_t>(*size), *modified, std::move(*checked)});
+            made.emplace_back(where, Kept{static_cast<std::uint64_t>(*size), *modified, std::move(*checked), 0});
         }
     } catch (const tal::Trouble&) {
         return false;
     }
 
-    kept_ = std::move(made);
+    kept_.clear();
+    aged_.clear();
+
+    for (auto& [where, one] : made) stored(std::move(where), std::move(one));
 
     return true;
 }
 
-// The checks kept, as checks.json.
+// The checks kept, as checks.json, the oldest first.
 std::string Checks::written() const {
     tal::json::Value made = tal::json::Value::object();
     tal::json::Value files = tal::json::Value::array();
 
-    for (const Kept& one : kept_) {
+    for (const auto& [age, where] : aged_) {
+        const Kept& one = kept_.find(where)->second;
         tal::json::Value file = tal::json::Value::object();
 
-        file.put("where", one.where);
+        file.put("where", where);
         file.put("size", static_cast<std::int64_t>(one.size));
         file.put("modified", one.modified);
         file.put("check", check_written(one.checked));
@@ -370,7 +375,7 @@ std::optional<Checked> Checks::find(const tal::fs::Entry& one) const {
 
 // Keeps `made` as the check of the file `one` as it is now.
 void Checks::put(const tal::fs::Entry& one, Checked made) {
-    stored(Kept{std::string{one.where.stored()}, one.size, millis(one.modified), std::move(made)});
+    stored(std::string{one.where.stored()}, Kept{one.size, millis(one.modified), std::move(made), 0});
     save();
 }
 
@@ -388,30 +393,37 @@ void Checks::carry(const tal::fs::Entry& before, const tal::fs::Entry& after) {
     made.sha1.clear();
     made.sha256.clear();
     made.sha512.clear();
-    stored(Kept{std::string{after.where.stored()}, after.size, millis(after.modified), std::move(made)});
+    stored(std::string{after.where.stored()}, Kept{after.size, millis(after.modified), std::move(made), 0});
     save();
 }
 
-// The check kept for `one` as it is now.
+// The check kept for `one` as it is now: of its path, its size and its time of change.
 const Checks::Kept* Checks::found(const tal::fs::Entry& one) const {
-    const std::string_view where = one.where.stored();
-    const std::int64_t modified = millis(one.modified);
+    const auto at = kept_.find(one.where.stored());
 
-    for (const Kept& kept : kept_)
-        if (kept.where == where && kept.size == one.size && kept.modified == modified) return &kept;
+    if (at == kept_.end() || at->second.size != one.size || at->second.modified != millis(one.modified)) return nullptr;
 
-    return nullptr;
+    return &at->second;
 }
 
-// Keeps `made` in place of any check of its path, dropping the oldest checks past the most.
-void Checks::stored(Kept made) {
-    std::erase_if(kept_, [&made](const Kept& one) { return one.where == made.where; });
-    kept_.push_back(std::move(made));
+// Keeps `made` as the check of `where` in place of any check of it, dropping the oldest checks
+// past the most (the first kept first among checks of the same time).
+void Checks::stored(std::string where, Kept made) {
+    if (const auto at = kept_.find(where); at != kept_.end()) {
+        aged_.erase(Age{at->second.checked.when, at->second.order});
+        kept_.erase(at);
+    }
 
-    if (kept_.size() <= most_) return;
+    made.order = order_++;
+    aged_.emplace(Age{made.checked.when, made.order}, where);
+    kept_.emplace(std::move(where), std::move(made));
 
-    std::stable_sort(kept_.begin(), kept_.end(), [](const Kept& one, const Kept& other) { return one.checked.when < other.checked.when; });
-    kept_.erase(kept_.begin(), kept_.begin() + static_cast<std::ptrdiff_t>(kept_.size() - most_));
+    while (kept_.size() > most_) {
+        const auto oldest = aged_.begin();
+
+        kept_.erase(oldest->second);
+        aged_.erase(oldest);
+    }
 }
 
 // Writes the checks to their file, if kept, one write at a time.
