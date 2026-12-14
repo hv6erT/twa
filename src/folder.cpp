@@ -1198,13 +1198,7 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     reach_->stand(offline ? Reaching{Reaching::Stage::offline, to.text(), {}, kind, failed} : Reaching{});
     places_.clear();
 
-    if (to.empty()) {
-        places_.push_back(Place{Place::Kind::heading, said::folder::network()});
-
-        for (Place& one : networked(connections, reach_->places().get())) places_.push_back(std::move(one));
-
-        places_.push_back(Place{Place::Kind::adding, said::folder::place_add()});
-    }
+    if (to.empty()) list_places(connections);
 
     const bool moved_away = !to.same(folder_);
     const std::optional<tal::fs::Entry> was = from_memory ? std::nullopt : current();
@@ -1215,30 +1209,7 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
 
     const Visit left = from_memory ? leaving_ : Visit{folder_, was ? std::optional<std::string>{std::string{was->where.name()}} : std::nullopt};
 
-    switch (way) {
-        case Way::go:
-            if (moved_away) {
-                back_.push_back(left);
-                forward_.clear();
-            }
-
-            break;
-        case Way::travel: {
-            std::vector<Visit>& from = steps < 0 ? back_ : forward_;
-            std::vector<Visit>& onto = steps < 0 ? forward_ : back_;
-
-            onto.push_back(left);
-
-            for (std::ptrdiff_t one = 1; one < (steps < 0 ? -steps : steps); ++one) {
-                onto.push_back(from.back());
-                from.pop_back();
-            }
-
-            from.pop_back();
-            break;
-        }
-        case Way::stay: break;
-    }
+    keep_history(way, moved_away, left, steps);
 
     const bool unwatched = watching_ == 0 || moved_away || was_offline;
 
@@ -1267,24 +1238,11 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     if (!to.empty() && !offline) rooms_.run(roomed(to, generation));
 
     if (!to.empty() && !offline) {
-        std::optional<tal::fs::Entry> here;
+        tal::Task<void> situating = situate(to, generation);
 
-        try {
-            here = co_await files_->look(to);
-        } catch (const tal::Trouble&) {
-        }
+        co_await std::move(situating);
 
         if (generation != generation_) co_return;
-
-        const bool other = here && (!here_ || !here_->where.same(here->where));
-
-        here_ = std::move(here);
-
-        if (other) {
-            Situated made;
-
-            told(made);
-        }
     }
 
     if (!entries_.empty() && listing.held()) {
@@ -1301,6 +1259,76 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
         if (!whole) co_return;
     }
 
+    keep_watch(unwatched, offline, generation);
+}
+
+// The places of the network shown on this computer, under their heading, of the connections
+// `connections` and the places kept, "Add a place" last.
+void FolderCard::list_places(const std::vector<tal::fs::Connection>& connections) {
+    places_.push_back(Place{Place::Kind::heading, said::folder::network()});
+
+    for (Place& one : networked(connections, reach_->places().get())) places_.push_back(std::move(one));
+
+    places_.push_back(Place{Place::Kind::adding, said::folder::place_add()});
+}
+
+// Keeps the folder left, `left`, in the history as the card went (`way`): going elsewhere it goes
+// behind, the folders ahead forgotten; travelling `steps` through the history (back when below 0)
+// it goes to the other side with the folders passed on the way.
+void FolderCard::keep_history(Way way, bool moved_away, Visit left, std::ptrdiff_t steps) {
+    switch (way) {
+        case Way::go:
+            if (moved_away) {
+                back_.push_back(std::move(left));
+                forward_.clear();
+            }
+
+            break;
+        case Way::travel: {
+            std::vector<Visit>& from = steps < 0 ? back_ : forward_;
+            std::vector<Visit>& onto = steps < 0 ? forward_ : back_;
+
+            onto.push_back(std::move(left));
+
+            for (std::ptrdiff_t one = 1; one < (steps < 0 ? -steps : steps); ++one) {
+                onto.push_back(from.back());
+                from.pop_back();
+            }
+
+            from.pop_back();
+            break;
+        }
+        case Way::stay: break;
+    }
+}
+
+// Looks up the entry of the folder `to` shown (`subject` on ".."), unless another read began
+// meanwhile (`generation`), and tells `Situated` when it is of another folder than before.
+tal::Task<void> FolderCard::situate(tal::Path to, std::uint64_t generation) {
+    std::optional<tal::fs::Entry> here;
+
+    try {
+        here = co_await files_->look(to);
+    } catch (const tal::Trouble&) {
+    }
+
+    if (generation != generation_) co_return;
+
+    const bool other = here && (!here_ || !here_->where.same(here->where));
+
+    here_ = std::move(here);
+
+    if (other) {
+        Situated made;
+
+        told(made);
+    }
+}
+
+// Once the folder is read (`generation`): a folder `unwatched` till now is watched (not this
+// computer, not when `offline`), the shelf follows it, and what it holds is remembered for the next
+// start when the memory keeps folders.
+void FolderCard::keep_watch(bool unwatched, bool offline, std::uint64_t generation) {
     if (unwatched) {
         ++watching_;
         watches_.cancel();
@@ -1454,46 +1482,11 @@ tal::Task<void> FolderCard::watched(tal::Path folder, std::uint64_t generation) 
     }
 }
 
-// Shows the entries of `entries` the filter admits in the order of the card: folders first, then
-// files, each by the order's key and then by name, as people sort names (case aside, numbers by
-// value); by what the recognition of a library gives (`shelf_text`, `shown_key`) or by the day of
-// birth, those without one last either way; the way up first. With `keep` the cursor and the marks stay on the names they were on,
-// when they are still shown; a cursor whose entry went (deleted, moved away) goes to the nearest
-// entry still shown that was below it, else to the nearest that was above it; else the cursor goes
-// to `cursor` when it names an entry, or to the first row. With a filter, a cursor that would stand on ".." or on nothing goes to the first
-// entry, when one is shown. This computer shows its volumes in the system's
-// order. The views hear `Remarked` and `Moved` once the rows are in. While a name is given on the
-// spot the rows wait as they are, and these show when the naming ends (`unnamed`).
-void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::string> cursor, bool keep) {
-    if (naming_) {
-        stale_ = true;
-
-        if (cursor) stale_cursor_ = std::move(cursor);
-
-        return;
-    }
-
-    std::vector<std::string> marked_names;
-    std::optional<std::string> at;
-    std::vector<std::string> below;
-    std::vector<std::string> above;
-
-    if (keep) {
-        for (const tal::fs::Entry& one : marked()) marked_names.emplace_back(one.where.name());
-
-        if (rows_->rows() != 0) {
-            const std::size_t now = std::min(cursor_, rows_->rows() - 1);
-
-            at = rows_->named(now);
-
-            for (std::size_t row = now + 1; row < rows_->rows(); ++row) below.push_back(rows_->named(row));
-
-            for (std::size_t row = now; row > 0; --row) above.push_back(rows_->named(row - 1));
-        }
-    }
-
-    if (cursor) at = cursor;
-
+// `entries` in the order of the card: folders first (as the options say), then files, each by the
+// order's key and then by name, as people sort names (case aside, numbers by value); by what the
+// recognition of a library gives (`shelf_text`, `shown_key`) or by the day of birth, those without
+// one last either way.
+std::vector<tal::fs::Entry> FolderCard::in_order(std::vector<tal::fs::Entry> entries) const {
     const tal::text::Collation collation;
     const Sorting how = sorting_;
     const bool folders_first = listing_.folders_first;
@@ -1541,14 +1534,19 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
         return how.down ? order > 0 : order < 0;
     });
 
-    std::vector<tal::fs::Entry> sorted;
+    std::vector<tal::fs::Entry> made;
 
-    sorted.reserve(entries.size());
+    made.reserve(entries.size());
 
-    for (const auto& [key, index] : keyed) sorted.push_back(std::move(entries[index]));
+    for (const auto& [key, index] : keyed) made.push_back(std::move(entries[index]));
 
-    entries = std::move(sorted);
+    return made;
+}
 
+// Lays the rows of the card over `entries`, in their order: on this computer its places
+// (`computed`), its volumes in the system's order and the places of the network; elsewhere the way
+// up; then the entries the filter and the shelf admit.
+void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
     std::vector<Rows::Row> made;
 
     for (Place& one : computed()) {
@@ -1592,6 +1590,63 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
     rows_->recall(recalled_.has_value());
     rows_->reset(std::move(made), filter_, columns(), listing_.bytes);
     settling_ = false;
+}
+
+// The row of the nearest of the names `below` the cursor that is still shown, else of the nearest
+// of those `above` it; none when none is.
+std::optional<std::size_t> FolderCard::row_near(const std::vector<std::string>& below, const std::vector<std::string>& above) const {
+    std::unordered_map<std::string, std::size_t> rows;
+
+    for (std::size_t one = 0; one < rows_->rows(); ++one) rows.try_emplace(rows_->named(one), one);
+
+    for (const std::vector<std::string>* side : {&below, &above}) {
+        const auto found = std::find_if(side->begin(), side->end(), [&rows](const std::string& name) { return rows.contains(name); });
+
+        if (found != side->end()) return rows.at(*found);
+    }
+
+    return std::nullopt;
+}
+
+// Shows the entries of `entries` the filter admits in the order of the card (`in_order`,
+// `lay_rows`). With `keep` the cursor and the marks stay on the names they were on, when they are
+// still shown; a cursor whose entry went (deleted, moved away) goes to the nearest entry still
+// shown that was below it, else to the nearest that was above it (`row_near`); else the cursor
+// goes to `cursor` when it names an entry, or to the first row. With a filter, a cursor that would
+// stand on ".." or on nothing goes to the first entry, when one is shown. The views hear
+// `Remarked` and `Moved` once the rows are in. While a name is given on the spot the rows wait as
+// they are, and these show when the naming ends (`unnamed`).
+void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::string> cursor, bool keep) {
+    if (naming_) {
+        stale_ = true;
+
+        if (cursor) stale_cursor_ = std::move(cursor);
+
+        return;
+    }
+
+    std::vector<std::string> marked_names;
+    std::optional<std::string> at;
+    std::vector<std::string> below;
+    std::vector<std::string> above;
+
+    if (keep) {
+        for (const tal::fs::Entry& one : marked()) marked_names.emplace_back(one.where.name());
+
+        if (rows_->rows() != 0) {
+            const std::size_t now = std::min(cursor_, rows_->rows() - 1);
+
+            at = rows_->named(now);
+
+            for (std::size_t row = now + 1; row < rows_->rows(); ++row) below.push_back(rows_->named(row));
+
+            for (std::size_t row = now; row > 0; --row) above.push_back(rows_->named(row - 1));
+        }
+    }
+
+    if (cursor) at = cursor;
+
+    lay_rows(in_order(std::move(entries)));
     marks_.clear();
 
     for (const std::string& name : marked_names)
@@ -1599,21 +1654,7 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
 
     std::optional<std::size_t> row = at ? row_of(*at) : std::nullopt;
 
-    if (!row && (!below.empty() || !above.empty())) {
-        std::unordered_map<std::string, std::size_t> rows;
-
-        for (std::size_t one = 0; one < rows_->rows(); ++one) rows.try_emplace(rows_->named(one), one);
-
-        for (const std::vector<std::string>* side : {&below, &above}) {
-            const auto found = std::find_if(side->begin(), side->end(), [&rows](const std::string& name) { return rows.contains(name); });
-
-            if (found != side->end()) {
-                row = rows.at(*found);
-
-                break;
-            }
-        }
-    }
+    if (!row) row = row_near(below, above);
 
     if (!row && computer() && rows_->rows() > 1) row = 1;
 

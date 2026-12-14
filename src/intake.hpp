@@ -269,11 +269,44 @@ private:
 
     [[nodiscard]] tal::Task<std::optional<tal::Bytes>> drawn(std::vector<Poster> found, std::string& why);
 
+    struct FilmWanted {
+        tal::Path folder;
+        tal::Path target;
+        bool in_place = false;
+        bool misdescribed = false;
+        bool replacing = false;
+        const Sifted* own = nullptr;
+        std::optional<int> wide;
+        bool narrow = false;
+        bool poster = false;
+        bool fanart = false;
+        bool description = false;
+        std::vector<std::string> lacking;
+    };
+
+    [[nodiscard]] tal::Task<std::optional<FilmWanted>> film_wanted(const Item& one);
+
+    [[nodiscard]] tal::Task<std::optional<Identity>> film_identity(const Item& one, std::shared_ptr<Inquiry> inquiry, std::string& why);
+
+    [[nodiscard]] tal::Task<std::optional<Details>> film_details(std::shared_ptr<Inquiry> inquiry, twa::Form form, Identity number, std::string& why);
+
+    [[nodiscard]] tal::Task<void> add_film_pictures(const Item& one, const FilmWanted& wanted, std::shared_ptr<Inquiry> inquiry, const Identity& number, Furnished& made);
+
+    [[nodiscard]] tal::Task<void> add_film_description(const Item& one, const FilmWanted& wanted, std::shared_ptr<Inquiry> inquiry, const Identity& number, Furnished& made);
+
     [[nodiscard]] tal::Task<void> film_adds(Item one, Furnished& made);
 
     [[nodiscard]] tal::Task<void> album_adds(Item one, Furnished& made);
 
     [[nodiscard]] tal::Task<void> album_inquired(std::size_t item);
+
+    [[nodiscard]] tal::Task<void> add_described(const std::vector<tal::fs::Entry>& rest, AlbumClues& clues, AlbumAsked& asked);
+
+    [[nodiscard]] tal::Task<void> add_disc(AlbumInquired& made, AlbumAsked& asked, std::shared_ptr<Inquiry> inquiry);
+
+    [[nodiscard]] tal::Task<void> add_heard(AlbumInquired& made, AlbumAsked& asked);
+
+    void take_album(std::size_t item, AlbumInquired made);
 
     [[nodiscard]] tal::Task<std::string> disc_read(std::vector<tal::fs::Entry> rest, std::optional<std::chrono::milliseconds> length);
 

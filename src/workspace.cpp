@@ -754,7 +754,7 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 // `AboutAsked`, `PlaceAsked`, `GoAsked`, `CardAsked` and `OpenAsked` of the workspace), and logins
 // and places forgotten asked for and what goes to the journal (`FinishAsked`, `LoginAsked`,
 // `PlaceForgetAsked`, `Journaled`, `RevertAsked`, `ReturnAsked`), and a card that follows asking
-// for one of another kind (`RefitAsked`).
+// for one of another kind (`RefitAsked`); these all as they are (`relay`).
 void Workspace::heard(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -763,158 +763,20 @@ void Workspace::heard(Pane& pane) {
     hooks.add(pane.on<CloseAsked>([this](CloseAsked& what) { (void)close(what.card); }));
     hooks.add(pane.on<CardLifted>([this](CardLifted& what) { lifted(what.card); }));
     hooks.add(pane.on<CardLanded>([this](CardLanded&) { landed(); }));
-    hooks.add(pane.on<CardMenuAsked>([this](CardMenuAsked& what) {
-        CardMenuAsked told_on{what.card, what.at};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<EntriesLanded>([this](EntriesLanded&) {
+    hooks.add(pane.on<EntriesLanded>([this](EntriesLanded& what) {
         bypassed();
-
-        EntriesLanded told_on;
-
-        notified(told_on);
+        notified(what);
     }));
-    hooks.add(pane.on<FileOpenAsked>([this](FileOpenAsked& what) {
-        FileOpenAsked asked{what.files, what.entry};
+    relay<CardMenuAsked, FileOpenAsked, Filtered, OptionAsked, TaskAsked, SaveAsked, LinkGiven, SaveEnded, CheckAsked, ChecksAsked, ReleasesAsked, ReportAsked, SideShowAsked,
+          SideTrashAsked, ValuesAsked, TreeOpened, TreePinned, AboutAsked, PlaceAsked, GoAsked, LoginAsked, PlaceForgetAsked, ReturnAsked, RefitAsked, Journaled, RevertAsked,
+          FinishAsked, CardAsked, OpenAsked>(hooks, pane);
+}
 
-        notified(asked);
-    }));
-    hooks.add(pane.on<Filtered>([this](Filtered& what) {
-        Filtered told_on{what.how};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<OptionAsked>([this](OptionAsked& what) {
-        OptionAsked told_on{what.what, what.id};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<TaskAsked>([this](TaskAsked& what) {
-        TaskAsked told_on{what.what, what.operation, what.at};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<SaveAsked>([this](SaveAsked& what) {
-        SaveAsked told_on{what.card, what.changes};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<LinkGiven>([this](LinkGiven& what) {
-        LinkGiven told_on{what.card, what.where, what.typed};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<SaveEnded>([this](SaveEnded& what) {
-        SaveEnded told_on{what.card, what.done};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<CheckAsked>([this](CheckAsked& what) {
-        CheckAsked told_on{what.card};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<ChecksAsked>([this](ChecksAsked& what) {
-        ChecksAsked told_on{what.card};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<ReleasesAsked>([this](ReleasesAsked& what) {
-        ReleasesAsked told_on{what.card, what.again};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<ReportAsked>([this](ReportAsked& what) {
-        ReportAsked told_on{what.card, what.at};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<SideShowAsked>([this](SideShowAsked& what) {
-        SideShowAsked told_on{what.card, what.entry};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<SideTrashAsked>([this](SideTrashAsked& what) {
-        SideTrashAsked told_on{what.card, what.entry};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<ValuesAsked>([this](ValuesAsked& what) {
-        ValuesAsked told_on{what.card, what.key};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<TreeOpened>([this](TreeOpened& what) {
-        TreeOpened told_on{what.where};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<TreePinned>([this](TreePinned& what) {
-        TreePinned told_on{what.where};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<AboutAsked>([this](AboutAsked& what) {
-        AboutAsked told_on = what.what == AboutAsked::What::licence ? AboutAsked{what.licence} : AboutAsked{what.settings};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<PlaceAsked>([this](PlaceAsked& what) {
-        PlaceAsked told_on{what.server};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<GoAsked>([this](GoAsked&) {
-        GoAsked told_on;
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<LoginAsked>([this](LoginAsked& what) {
-        LoginAsked told_on{what.reach, what.card, what.share, what.system};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<PlaceForgetAsked>([this](PlaceForgetAsked& what) {
-        PlaceForgetAsked told_on{what.share};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<ReturnAsked>([this](ReturnAsked& what) {
-        ReturnAsked told_on{what.card};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<RefitAsked>([this](RefitAsked& what) {
-        RefitAsked told_on{what.card};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<Journaled>([this](Journaled& what) {
-        Journaled told_on{what.act, what.traces};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<RevertAsked>([this](RevertAsked& what) {
-        RevertAsked told_on{what.card, what.numbers};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<FinishAsked>([this](FinishAsked& what) {
-        FinishAsked told_on{what.files, what.root, what.log, what.forward};
-
-        notified(told_on);
-    }));
-    hooks.add(pane.on<CardAsked>([this](CardAsked& what) {
-        CardAsked asked{what.pane};
-
-        notified(asked);
-    }));
-    hooks.add(pane.on<OpenAsked>([this](OpenAsked& what) {
-        OpenAsked asked{what.pane};
-
-        notified(asked);
-    }));
+// Tells on, as the workspace's own, each event of the kinds `E` the pane `pane` tells, kept by
+// `hooks`.
+template <typename... E>
+void Workspace::relay(tal::Hooks& hooks, Pane& pane) {
+    (hooks.add(pane.on<E>([this](E& what) { notified(what); })), ...);
 }
 
 // Numbers the panes in order and points the cards that follow others at their panes.

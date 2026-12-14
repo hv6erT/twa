@@ -162,6 +162,9 @@ private:
 
     void heard(Pane& pane);
 
+    template <typename... E>
+    void relay(tal::Hooks& hooks, Pane& pane);
+
     void renumbered();
 
     void dropped(Pane& onto, const tal::Dropped& what);

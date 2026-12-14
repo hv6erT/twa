@@ -1016,121 +1016,113 @@ bool IntakeForm::folding_keyed(const tal::Key& key) {
     return true;
 }
 
-// The list, the foot and the detail as the intake stands: the items by group in their order (under
-// review the suggestions by group after those to be put right and the marks after them, a group
-// folded showing its heading alone, with how many it holds), the cursor staying on the line it was
-// on (an item, a suggestion by its key, a group, a mark by its place).
-void IntakeForm::shown() {
-    const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+// Adds to `into` the heading of the group `group`, named `named`, holding `count` lines: under
+// review ▸ or ▾ as the group is folded or not, with the count; else between rules. Whether the
+// group's lines show (under review, not when it is folded).
+bool IntakeForm::head(ListDrawn& into, const std::string& group, const std::string& named, std::size_t count) {
+    const bool review = intake_->reviewing();
+    const bool folded = review && std::find(folded_.begin(), folded_.end(), group) != folded_.end();
+    const std::string text = review ? std::string{folded ? "▸ " : "▾ "} + named + " · " + std::to_string(count) : "── " + named + " ──";
+
+    into.rows.push_back({tal::Entry{text, "group", {}, tal::Elide::end, true}});
+    into.lines.push_back(Line{Line::Kind::group, 0, group});
+    headings_[group] = {named, count};
+    into.items.push_back(std::nullopt);
+
+    return !folded;
+}
+
+// Adds to `into` the items bound as `group` under its heading (`head`), each with its box (when it
+// may be chosen), its sign and its name, faint when it is not chosen; of the items in their place
+// the containers and those kept back are left out.
+void IntakeForm::list_bound(ListDrawn& into, Bound group) {
     const Intake& intake = *intake_;
-    const std::optional<Line> was = line() != nullptr ? std::optional<Line>{*line()} : std::nullopt;
-    const std::string was_key = suggestion() != nullptr ? suggestion()->key : std::string{};
     const bool review = intake.reviewing();
-    std::vector<std::vector<tal::Entry>> made;
-    std::vector<Line> lines;
-    std::vector<std::optional<std::size_t>> items;
-    const auto headed = [&](const std::string& group, const std::string& named, std::size_t count) {
-        const bool folded = review && std::find(folded_.begin(), folded_.end(), group) != folded_.end();
-        const std::string text = review ? std::string{folded ? "▸ " : "▾ "} + named + " · " + std::to_string(count) : "── " + named + " ──";
+    std::vector<std::size_t> of;
 
-        made.push_back({tal::Entry{text, "group", {}, tal::Elide::end, true}});
-        lines.push_back(Line{Line::Kind::group, 0, group});
-        headings_[group] = {named, count};
-        items.push_back(std::nullopt);
+    for (std::size_t at = 0; at < intake.items().size(); ++at) {
+        if (intake.bound(at) != group) continue;
 
-        return !folded;
-    };
-    const auto bound_items = [&](Bound group) {
-        std::vector<std::size_t> made_of;
+        if (group == Bound::fine && (intake.items()[at].container || intake.items()[at].kept != Kept::none)) continue;
 
-        for (std::size_t at = 0; at < intake.items().size(); ++at) {
-            if (intake.bound(at) != group) continue;
-
-            if (group == Bound::fine && (intake.items()[at].container || intake.items()[at].kept != Kept::none)) continue;
-
-            made_of.push_back(at);
-        }
-
-        return made_of;
-    };
-    const auto listed = [&](Bound group) {
-        const std::vector<std::size_t> of = bound_items(group);
-
-        if (of.empty()) return;
-
-        std::string named;
-
-        switch (group) {
-            case Bound::coming: named = review ? said::review::fix() : said::intake::coming(); break;
-            case Bound::clash: named = said::intake::clashing(); break;
-            case Bound::deciding: named = said::intake::deciding(); break;
-            case Bound::out: named = said::intake::out(); break;
-            case Bound::fine: named = said::review::fine(); break;
-        }
-
-        if (!headed(group_word(group), named, of.size())) return;
-
-        for (const std::size_t at : of) {
-            const Intake::Item& one = intake.items()[at];
-            const std::string sign = bound_sign(intake, at, spinner_now(*this));
-            const std::string sign_part = intake.waiting(at) ? "busy" : sign == "!" ? "clash" : sign == "→" ? "decide" : group == Bound::coming || group == Bound::fine ? "ok" : group == Bound::clash ? "clash" : group == Bound::deciding ? "decide" : one.kept == Kept::blocked ? "bad" : "out";
-            const std::string named_as = named_of(one, false);
-            const bool placed = group == Bound::fine;
-            const bool boxed = !placed && (one.kept == Kept::none || (review && !one.flaws.empty()));
-            const std::string faint = placed ? "out" : one.chosen ? std::string{} : "off";
-
-            made.push_back({tal::Entry{!boxed ? " " : one.chosen ? "■" : "□", {}, {}, tal::Elide::none, false},
-                            tal::Entry{sign, sign_part, {}, tal::Elide::none, false},
-                            tal::Entry{named_as, {}, faint.empty() ? std::vector<tal::Mark>{} : std::vector<tal::Mark>{tal::Mark{0, named_as.size(), faint, {}}}, tal::Elide::end, false}});
-            lines.push_back(Line{Line::Kind::item, at, group_word(group)});
-            items.push_back(at);
-        }
-    };
-
-    for (const Bound group : {Bound::coming, Bound::clash, Bound::deciding}) listed(group);
-
-    if (review && suggestions_ != nullptr) {
-        const std::vector<Suggestion>& all = suggestions_->all();
-
-        for (const Suggested group : {Suggested::remove, Suggested::upgrade, Suggested::complete, Suggested::add}) {
-            const auto count = static_cast<std::size_t>(std::count_if(all.begin(), all.end(), [group](const Suggestion& one) { return one.group == group; }));
-
-            if (count == 0 || !headed(group_word(group), group_named(group), count)) continue;
-
-            for (std::size_t at = 0; at < all.size(); ++at) {
-                if (all[at].group != group) continue;
-
-                const bool removing = group == Suggested::remove && all[at].item && *all[at].item < intake.items().size();
-                const bool partly = removing && all[at].sounded && all[at].key.starts_with("doubles:");
-                const bool marked = removing && (partly ? !intake.items()[*all[at].item].doubled.empty() : intake.items()[*all[at].item].removed);
-                const std::string box = !removing ? " " : marked ? "■" : "□";
-                const std::string sign = group == Suggested::remove ? "✕" : group == Suggested::upgrade ? "▲" : group == Suggested::add ? (all[at].key == crew_wanted_key ? "⤓" : "+") : "◌";
-                const std::string sign_part = group == Suggested::remove ? "bad" : group == Suggested::add ? "ok" : "decide";
-
-                made.push_back({tal::Entry{box, {}, {}, tal::Elide::none, false}, tal::Entry{sign, sign_part, {}, tal::Elide::none, false},
-                                tal::Entry{suggestion_named(all[at]), {}, {}, tal::Elide::end, false}, tal::Entry{suggestion_figure(all[at]), "hint", {}, tal::Elide::none, false}});
-                lines.push_back(Line{Line::Kind::suggestion, at, group_word(group)});
-                items.push_back(std::nullopt);
-            }
-        }
-
-        const std::vector<Marked>& marks = suggestions_->marks();
-
-        if (!marks.empty() && headed("marked", said::review::marked(), marks.size()))
-            for (std::size_t at = 0; at < marks.size(); ++at) {
-                made.push_back({tal::Entry{" ", {}, {}, tal::Elide::none, false}, tal::Entry{"·", "out", {}, tal::Elide::none, false},
-                                tal::Entry{marks[at].name + " · " + mark_said(marks[at]), {}, {}, tal::Elide::end, false}});
-                lines.push_back(Line{Line::Kind::mark, at, "marked"});
-                items.push_back(std::nullopt);
-            }
+        of.push_back(at);
     }
 
-    for (const Bound group : {Bound::out, Bound::fine}) listed(group);
+    if (of.empty()) return;
 
-    items_of_ = std::move(items);
-    lines_ = std::move(lines);
-    rows_->set(std::move(made));
+    std::string named;
 
+    switch (group) {
+        case Bound::coming: named = review ? said::review::fix() : said::intake::coming(); break;
+        case Bound::clash: named = said::intake::clashing(); break;
+        case Bound::deciding: named = said::intake::deciding(); break;
+        case Bound::out: named = said::intake::out(); break;
+        case Bound::fine: named = said::review::fine(); break;
+    }
+
+    if (!head(into, group_word(group), named, of.size())) return;
+
+    for (const std::size_t at : of) {
+        const Intake::Item& one = intake.items()[at];
+        const std::string sign = bound_sign(intake, at, spinner_now(*this));
+        const std::string sign_part = intake.waiting(at) ? "busy" : sign == "!" ? "clash" : sign == "→" ? "decide" : group == Bound::coming || group == Bound::fine ? "ok" : group == Bound::clash ? "clash" : group == Bound::deciding ? "decide" : one.kept == Kept::blocked ? "bad" : "out";
+        const std::string named_as = named_of(one, false);
+        const bool placed = group == Bound::fine;
+        const bool boxed = !placed && (one.kept == Kept::none || (review && !one.flaws.empty()));
+        const std::string faint = placed ? "out" : one.chosen ? std::string{} : "off";
+
+        into.rows.push_back({tal::Entry{!boxed ? " " : one.chosen ? "■" : "□", {}, {}, tal::Elide::none, false},
+                             tal::Entry{sign, sign_part, {}, tal::Elide::none, false},
+                             tal::Entry{named_as, {}, faint.empty() ? std::vector<tal::Mark>{} : std::vector<tal::Mark>{tal::Mark{0, named_as.size(), faint, {}}}, tal::Elide::end, false}});
+        into.lines.push_back(Line{Line::Kind::item, at, group_word(group)});
+        into.items.push_back(at);
+    }
+}
+
+// Adds to `into` the suggestions by group, each under its heading (`head`) with its box (to remove,
+// marked when its item is), its sign, its name and its figure; then the marks.
+void IntakeForm::list_suggestions(ListDrawn& into) {
+    const Intake& intake = *intake_;
+    const std::vector<Suggestion>& all = suggestions_->all();
+
+    for (const Suggested group : {Suggested::remove, Suggested::upgrade, Suggested::complete, Suggested::add}) {
+        const auto count = static_cast<std::size_t>(std::count_if(all.begin(), all.end(), [group](const Suggestion& one) { return one.group == group; }));
+
+        if (count == 0 || !head(into, group_word(group), group_named(group), count)) continue;
+
+        for (std::size_t at = 0; at < all.size(); ++at) {
+            if (all[at].group != group) continue;
+
+            const bool removing = group == Suggested::remove && all[at].item && *all[at].item < intake.items().size();
+            const bool partly = removing && all[at].sounded && all[at].key.starts_with("doubles:");
+            const bool marked = removing && (partly ? !intake.items()[*all[at].item].doubled.empty() : intake.items()[*all[at].item].removed);
+            const std::string box = !removing ? " " : marked ? "■" : "□";
+            const std::string sign = group == Suggested::remove ? "✕" : group == Suggested::upgrade ? "▲" : group == Suggested::add ? (all[at].key == crew_wanted_key ? "⤓" : "+") : "◌";
+            const std::string sign_part = group == Suggested::remove ? "bad" : group == Suggested::add ? "ok" : "decide";
+
+            into.rows.push_back({tal::Entry{box, {}, {}, tal::Elide::none, false}, tal::Entry{sign, sign_part, {}, tal::Elide::none, false},
+                                 tal::Entry{suggestion_named(all[at]), {}, {}, tal::Elide::end, false}, tal::Entry{suggestion_figure(all[at]), "hint", {}, tal::Elide::none, false}});
+            into.lines.push_back(Line{Line::Kind::suggestion, at, group_word(group)});
+            into.items.push_back(std::nullopt);
+        }
+    }
+
+    const std::vector<Marked>& marks = suggestions_->marks();
+
+    if (!marks.empty() && head(into, "marked", said::review::marked(), marks.size()))
+        for (std::size_t at = 0; at < marks.size(); ++at) {
+            into.rows.push_back({tal::Entry{" ", {}, {}, tal::Elide::none, false}, tal::Entry{"·", "out", {}, tal::Elide::none, false},
+                                 tal::Entry{marks[at].name + " · " + mark_said(marks[at]), {}, {}, tal::Elide::end, false}});
+            into.lines.push_back(Line{Line::Kind::mark, at, "marked"});
+            into.items.push_back(std::nullopt);
+        }
+}
+
+// Puts the cursor back on the line it was on, `was` (an item, a suggestion by its key `was_key`, a
+// group, a mark by its place); else past a heading onto the item under it, or, under review at
+// first, onto the first line under the first heading.
+void IntakeForm::keep_cursor(const std::optional<Line>& was, const std::string& was_key) {
+    const bool review = intake_->reviewing();
     std::optional<std::size_t> back;
 
     for (std::size_t row = 0; was && row < lines_.size() && !back; ++row) {
@@ -1147,6 +1139,13 @@ void IntakeForm::shown() {
     if (back) list_->current = *back;
     else if (!review && *list_->current < items_of_.size() && !items_of_[*list_->current] && *list_->current + 1 < items_of_.size()) list_->current = *list_->current + 1;
     else if (!was && review && lines_.size() > 1 && lines_.front().kind == Line::Kind::group && lines_[1].kind != Line::Kind::group) list_->current = std::size_t{1};
+}
+
+// Shows the totals as the intake stands: where it comes from (under review, how many were gone
+// through and differ, and what removing would free), the summary, the count on "Go", and what it is
+// busy with (or why the sources were not asked), "Go" enabled once something is chosen.
+void IntakeForm::tell_totals() {
+    const Intake& intake = *intake_;
 
     if (intake.reviewing()) {
         from_->text = intake.surveying() ? said::review::surveying(std::to_string(intake.reviewed())) : said::review::deviating(std::to_string(intake.deviating()), std::to_string(intake.reviewed()));
@@ -1184,6 +1183,29 @@ void IntakeForm::shown() {
     else busy_->text = busy_said(*step, spinner_now(*this));
 
     go_->enable(!intake.recognizing() && intake.chosen() + intake.removed() > 0);
+}
+
+// The list, the foot and the detail as the intake stands: the items by group in their order (under
+// review the suggestions by group after those to be put right and the marks after them, a group
+// folded showing its heading alone, with how many it holds), the cursor staying on the line it was
+// on (`keep_cursor`), the totals under it (`tell_totals`).
+void IntakeForm::shown() {
+    const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+    const std::optional<Line> was = line() != nullptr ? std::optional<Line>{*line()} : std::nullopt;
+    const std::string was_key = suggestion() != nullptr ? suggestion()->key : std::string{};
+    ListDrawn made;
+
+    for (const Bound group : {Bound::coming, Bound::clash, Bound::deciding}) list_bound(made, group);
+
+    if (intake_->reviewing() && suggestions_ != nullptr) list_suggestions(made);
+
+    for (const Bound group : {Bound::out, Bound::fine}) list_bound(made, group);
+
+    items_of_ = std::move(made.items);
+    lines_ = std::move(made.lines);
+    rows_->set(std::move(made.rows));
+    keep_cursor(was, was_key);
+    tell_totals();
     detailed();
     due_ = false;
     ++showings_;

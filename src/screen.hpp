@@ -193,6 +193,20 @@ private:
 
     void commanded();
 
+    void add_command(std::string id, std::function<std::string()> text, std::function<void()> what);
+
+    void add_folder_command(std::string id, std::function<std::string()> text, std::function<void(FolderCard&)> what);
+
+    void add_screen_commands();
+
+    void add_folder_commands();
+
+    void add_properties_commands();
+
+    void add_file_commands();
+
+    void add_sorting_commands();
+
     void keys_checked();
 
     void about();

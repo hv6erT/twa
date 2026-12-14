@@ -319,6 +319,330 @@ std::string shown_value(const SheetRow& row, const std::string& raw) {
     return raw;
 }
 
+namespace {
+
+// What the changes of one entry make of its content, before and after, each with the indexes of
+// the changes it carries: a revision of its Matroska headers, an edit of its tags (with fields of
+// their own schemes), the fields of its photo.
+struct Contents {
+    tal::meta::Revision after;
+    tal::meta::Revision before;
+    std::vector<std::size_t> revising;
+    tal::meta::Edit tags;
+    std::vector<tal::meta::Change> fields;
+    std::vector<tal::meta::Change> fields_before;
+    std::vector<std::size_t> tagging;
+    PhotoMeta photo;
+    std::vector<std::size_t> photographing;
+};
+
+// Puts the change `change` of a Matroska header of the file described by `one` into the revision
+// of `into`, with what it was: its title, a chapter's, a track's field. Throws `Trouble` for a
+// chapter or a track the file has not.
+void revise_matroska(Contents& into, const tal::meta::Description& one, const Change& change) {
+    const std::string& raw = change.raw;
+
+    if (change.key == "general.title") {
+        into.after.title = raw;
+        into.before.title = tagged(one, {"title"});
+    } else if (change.key.starts_with("chapter")) {
+        const std::optional<int> number = whole(std::string_view{change.key}.substr(7));
+
+        if (!number || *number < 1 || static_cast<std::size_t>(*number) > one.chapters.size()) throw tal::Trouble{tal::Kind::missing, said::sheet::wrong::track_gone()};
+
+        into.after.chapters.push_back(tal::meta::ChapterRevision{static_cast<std::size_t>(*number - 1), raw});
+        into.before.chapters.push_back(tal::meta::ChapterRevision{static_cast<std::size_t>(*number - 1), one.chapters[static_cast<std::size_t>(*number - 1)].title});
+    } else if (const std::optional<TrackKey> track = track_key(change.key)) {
+        const tal::meta::Stream* stream = stream_of(one, track->kind, track->number);
+
+        if (stream == nullptr || !stream->number) throw tal::Trouble{tal::Kind::missing, said::sheet::wrong::track_gone()};
+
+        revised_track(into.after, into.before, *stream, track->field, raw);
+    }
+}
+
+// Puts `raw`, the value of the tag `field`, into `tags`, as tags write it: an ISRC plain, a gain or
+// a peak of ReplayGain in their form, a track or a disc with its count when "1/21" gives one.
+void edit_tag(tal::meta::Edit& tags, std::string_view field, const std::string& raw) {
+    if (field == "title") tags.title = raw;
+    else if (field == "artist") tags.artist = raw;
+    else if (field == "album") tags.album = raw;
+    else if (field == "album_artist") tags.album_artist = raw;
+    else if (field == "date") tags.date = raw;
+    else if (field == "genre") tags.genre = raw;
+    else if (field == "composer") tags.composer = raw;
+    else if (field == "label") tags.label = raw;
+    else if (field == "catalog") tags.catalog = raw;
+    else if (field == "isrc") tags.isrc = isrc_plain(raw);
+    else if (field == "track_gain" || field == "album_gain") (field == "track_gain" ? tags.track_gain : tags.album_gain) = raw.empty() ? raw : gain_written(gain_of(raw).value_or(0));
+    else if (field == "track_peak" || field == "album_peak") (field == "track_peak" ? tags.track_peak : tags.album_peak) = raw.empty() ? raw : peak_written(peak_of(raw).value_or(0));
+    else if (field == "track" || field == "disc") {
+        const auto given = numbered(raw);
+        const std::uint32_t number = given ? static_cast<std::uint32_t>(given->first) : 0U;
+        const std::uint32_t of = given && given->second ? static_cast<std::uint32_t>(*given->second) : 0U;
+
+        (field == "track" ? tags.track : tags.disc) = number;
+
+        if (!given || given->second) (field == "track" ? tags.tracks : tags.discs) = of;
+    }
+}
+
+// Puts `raw`, the value of the field `field` of a photo, into `photo`; an empty text, rating or
+// list of keywords clears its field.
+void edit_photo(PhotoMeta& photo, std::string_view field, const std::string& raw) {
+    const auto text = [&](PhotoField which, std::optional<std::string>& into) {
+        if (raw.empty()) photo.cleared.push_back(which);
+        else into = raw;
+    };
+
+    if (field == "taken") photo.set.taken = exif_moment(raw);
+    else if (field == "orientation") photo.set.orientation = static_cast<std::uint8_t>(whole(raw).value_or(1));
+    else if (field == "rating" && raw.empty()) photo.cleared.push_back(PhotoField::rating);
+    else if (field == "rating") photo.set.rating = whole(raw).value_or(0);
+    else if (field == "caption") text(PhotoField::caption, photo.set.description);
+    else if (field == "author") text(PhotoField::author, photo.set.creator);
+    else if (field == "copyright") text(PhotoField::copyright, photo.set.copyright);
+    else if (field == "keywords" && worded(raw).empty()) photo.cleared.push_back(PhotoField::keywords);
+    else if (field == "keywords") photo.set.keywords = worded(raw);
+}
+
+// What `changes` make of the content of the entry at `where`, described by `one`: Matroska headers,
+// tags and fields of their own, fields of a photo. Throws `Trouble` as `revise_matroska`.
+[[nodiscard]] Contents contents_of(const tal::meta::Description& one, const tal::Path& where, const std::vector<Change>& changes) {
+    Contents made;
+
+    for (std::size_t at = 0; at < changes.size(); ++at) {
+        const Change& change = changes[at];
+
+        if (!touches(change, where)) continue;
+
+        const std::string& raw = change.raw;
+
+        if (matroska_key(change.key)) {
+            revise_matroska(made, one, change);
+            made.revising.push_back(at);
+        } else if (const auto raw_field = raw_of_row(change.key)) {
+            const auto& [scheme, key] = *raw_field;
+
+            made.fields.push_back(tal::meta::Change{scheme, key, raw.empty() ? std::vector<tal::meta::Value>{} : std::vector<tal::meta::Value>{raw}});
+
+            tal::meta::Change was{scheme, key, {}};
+
+            for (const std::string& value : raw_values(one, scheme, key)) was.values.emplace_back(value);
+
+            made.fields_before.push_back(std::move(was));
+            made.tagging.push_back(at);
+        } else if (change.key.starts_with("tags.")) {
+            edit_tag(made.tags, std::string_view{change.key}.substr(5), raw);
+            made.tagging.push_back(at);
+        } else if (change.key.starts_with("photo.")) {
+            edit_photo(made.photo, std::string_view{change.key}.substr(6), raw);
+            made.photographing.push_back(at);
+        }
+    }
+
+    return made;
+}
+
+// Adds to `made` the steps of the content of `target`, described by `one`, that `contents` gives:
+// one revision of its Matroska headers, one edit of its tags (what they were read from the file),
+// one of the fields of its photo; `now` is this year.
+void plan_contents(Steps& made, const Edited& target, const tal::meta::Description& one, Contents contents, int now) {
+    const tal::Path& where = target.entry.where;
+
+    if (!contents.revising.empty()) {
+        Operation::Trace trace{Operation::Deed::altered, where, {}, {}, {}, {}};
+
+        trace.before.revision = std::move(contents.before);
+        trace.before.modified = target.entry.modified;
+        trace.after.revision = std::move(contents.after);
+        made.add(std::move(trace), std::move(contents.revising));
+    }
+
+    if (!contents.tagging.empty()) {
+        Operation::Trace trace{Operation::Deed::altered, where, {}, {}, {}, {}};
+        tal::meta::Edit& tags = contents.tags;
+        tal::meta::Edit was = tags_before(track_of(where, one, now), tags);
+
+        if (tags.genre) was.genre = tagged(one, {"tcon", "genre", "©gen"});
+
+        for (const auto& [field, given, kept] :
+             {std::tuple{"composer", &tags.composer, &was.composer}, {"label", &tags.label, &was.label}, {"catalog", &tags.catalog, &was.catalog}, {"isrc", &tags.isrc, &was.isrc},
+              {"track_gain", &tags.track_gain, &was.track_gain}, {"track_peak", &tags.track_peak, &was.track_peak}, {"album_gain", &tags.album_gain, &was.album_gain},
+              {"album_peak", &tags.album_peak, &was.album_peak}})
+            if (*given) *kept = tag_text(one, field);
+
+        trace.before.tags = std::move(was);
+        trace.before.modified = target.entry.modified;
+        trace.after.tags = tags;
+
+        if (!contents.fields.empty()) {
+            trace.before.fields = std::move(contents.fields_before);
+            trace.after.fields = std::move(contents.fields);
+        }
+        made.add(std::move(trace), std::move(contents.tagging));
+    }
+
+    if (!contents.photographing.empty()) {
+        Operation::Trace trace{Operation::Deed::altered, where, {}, {}, {}, {}};
+
+        trace.before.photo = photo_before(one, contents.photo);
+        trace.before.modified = target.entry.modified;
+        trace.after.photo = std::move(contents.photo);
+        made.add(std::move(trace), std::move(contents.photographing));
+    }
+}
+
+// Adds to `made` the step of the description of `item` that `changes` give (its fields and the
+// identities it is known by), read through `files`. Throws `Trouble` for a description of another
+// program, or a library that keeps none.
+tal::Task<void> plan_description(Steps& made, tal::Port<tal::fs::Files> files, const std::vector<Change>& changes, const Item& item) {
+    std::vector<std::pair<Field, std::string>> fields;
+    std::vector<Identity> known;
+    std::vector<std::size_t> describing;
+
+    for (std::size_t at = 0; at < changes.size(); ++at) {
+        const Change& change = changes[at];
+
+        if (!touches(change, item.where)) continue;
+
+        if (const std::optional<Field> field = nfo_field(change.key)) {
+            fields.emplace_back(*field, change.raw);
+            describing.push_back(at);
+        } else if (change.key == "nfo.identity") {
+            const std::size_t colon = change.raw.find(':');
+
+            if (colon != std::string::npos) known.push_back(Identity{change.raw.substr(0, colon), change.raw.substr(colon + 1)});
+
+            describing.push_back(at);
+        }
+    }
+
+    if (describing.empty()) co_return;
+
+    if (item.nfo_there && !item.described) throw tal::Trouble{tal::Kind::unsupported, said::item::foreign_kept()};
+
+    if (!item.nfo_there && !item.library.nfo) throw tal::Trouble{tal::Kind::unsupported, said::item::nfo_off()};
+
+    Nfo nfo = item.described ? *item.described : Nfo{item.kind};
+
+    for (const auto& [field, text] : fields) {
+        const std::string_view tag = nfo_tag(field);
+
+        if (field == Field::nfo_director || field == Field::nfo_genre) nfo.set(tag, listed(text));
+        else nfo.set(tag, text);
+    }
+
+    for (const Identity& one : known) nfo.identity(one);
+
+    Operation::Trace trace{Operation::Deed::altered, item.nfo, {}, {}, {}, {}};
+    tal::Task<std::optional<std::string>> reading = read_text(files, item.nfo);
+
+    trace.before.content = co_await std::move(reading);
+    trace.after.content = std::optional<std::string>{nfo.written()};
+    made.add(std::move(trace), std::move(describing));
+}
+
+// Adds to `made` the steps of the episode of `item` that the change at `at` (of `changes`) gives
+// a new title: the title in the episode's description; into `names`, the renames of its file and
+// of the files beside it named alike, read through `files`, `now` being this year. Nothing when
+// the name stays. Throws `Trouble` for an episode the item has not.
+tal::Task<void> plan_episode(Steps& made, std::vector<Steps>& names, tal::Port<tal::fs::Files> files, const Change& change, std::size_t at, const Item& item, int now) {
+    const std::string key = change.key.substr(8);
+    const auto found = std::find_if(item.episodes.begin(), item.episodes.end(), [&key](const DiskEpisode& one) { return episode_key(one.season, one.number) == key; });
+
+    if (found == item.episodes.end()) throw tal::Trouble{tal::Kind::missing, said::sheet::wrong::track_gone()};
+
+    const tal::Path from = found->where;
+    Named name = named(from, now);
+
+    name.episode_title = change.raw;
+
+    const std::string target = marks_kept(placed(name, item.library.server, from.extension()), from.name());
+    const tal::Path to = from.parent() / target.substr(target.rfind('/') + 1);
+
+    if (to.same(from)) co_return;
+
+    const std::string old_stem{from.stem()};
+    const std::string new_stem{to.stem()};
+    const tal::Path nfo = from.parent() / (old_stem + ".nfo");
+    tal::Task<std::optional<std::string>> reading = read_text(files, nfo);
+    const std::optional<std::string> text = co_await std::move(reading);
+
+    if (std::optional<Nfo> described = text ? Nfo::read(*text) : std::nullopt) {
+        Operation::Trace trace{Operation::Deed::altered, nfo, {}, {}, {}, {}};
+
+        described->set("title", change.raw);
+        trace.before.content = text;
+        trace.after.content = std::optional<std::string>{described->written()};
+        made.add(std::move(trace), {at});
+    }
+
+    Steps renames;
+    tal::Task<std::vector<tal::fs::Entry>> listing = files->list(from.parent());
+
+    for (const tal::fs::Entry& beside : co_await std::move(listing)) {
+        const std::string own{beside.where.name()};
+
+        if (own.size() <= old_stem.size() || own.compare(0, old_stem.size(), old_stem) != 0) continue;
+
+        if (own[old_stem.size()] != '.' && own[old_stem.size()] != '-') continue;
+
+        renames.add(Operation::Trace{Operation::Deed::moved, beside.where, from.parent() / (new_stem + own.substr(old_stem.size())), {}, {}, {}}, {at});
+    }
+
+    names.push_back(std::move(renames));
+}
+
+// Adds to `made` the step of the days, rights and attributes of `entry` that `changes` give, with
+// what they were; nothing when none changes.
+void plan_alteration(Steps& made, const tal::fs::Entry& entry, const std::vector<Change>& changes) {
+    Alteration after;
+    Alteration before;
+    std::vector<std::size_t> by;
+    tal::fs::Attributes attributes = entry.attributes;
+
+    for (std::size_t at = 0; at < changes.size(); ++at) {
+        const Change& change = changes[at];
+
+        if (!touches(change, entry.where)) continue;
+
+        if (change.key == "file.modified") {
+            if (const std::optional<std::chrono::system_clock::time_point> when = stamped(change.raw)) after.modified = *when;
+        } else if (change.key == "file.rights") {
+            unsigned given = 0;
+
+            (void)std::from_chars(change.raw.data(), change.raw.data() + change.raw.size(), given, 8);
+            after.rights = static_cast<std::uint16_t>((entry.rights.value_or(0) & ~0777U) | (given & 0777U));
+        } else if (change.key == "file.readonly") {
+            attributes.readonly = change.raw == "1";
+            after.attributes = attributes;
+        } else if (change.key == "file.hidden") {
+            attributes.hidden = change.raw == "1";
+            after.attributes = attributes;
+        } else if (change.key == "file.system") {
+            attributes.system = change.raw == "1";
+            after.attributes = attributes;
+        } else {
+            continue;
+        }
+
+        by.push_back(at);
+    }
+
+    if (by.empty()) return;
+
+    if (after.attributes) before.attributes = entry.attributes;
+
+    if (after.modified) before.modified = entry.modified;
+
+    if (after.rights) before.rights = entry.rights;
+
+    made.add(Operation::Trace{Operation::Deed::altered, entry.where, {}, {}, before, after}, std::move(by));
+}
+
+}
+
 // The plan of saving `changes` of `targets` (the entries they are of, with what was read of them)
 // and of `item`, through `files`, `now` being this year: for every entry, first its content (one
 // revision of its Matroska headers, one edit of its tags, one of the fields of its photo; the
@@ -330,289 +654,24 @@ tal::Task<Plan> planned(tal::Port<tal::fs::Files> files, std::vector<Change> cha
     Steps made;
     std::vector<Steps> names;
 
-    for (const Edited& target : targets) {
-        const tal::Path where = target.entry.where;
-        const tal::meta::Description* one = target.described ? &*target.described : nullptr;
-        tal::meta::Revision after;
-        tal::meta::Revision before;
-        std::vector<std::size_t> revising;
-        tal::meta::Edit tags;
-        std::vector<tal::meta::Change> fields;
-        std::vector<tal::meta::Change> fields_before;
-        std::vector<std::size_t> tagging;
-        PhotoMeta photo;
-        std::vector<std::size_t> photographing;
-
-        for (std::size_t at = 0; at < changes.size(); ++at) {
-            const Change& change = changes[at];
-
-            if (!touches(change, where) || one == nullptr) continue;
-
-            const std::string& raw = change.raw;
-
-            if (matroska_key(change.key)) {
-                if (change.key == "general.title") {
-                    after.title = raw;
-                    before.title = tagged(*one, {"title"});
-                } else if (change.key.starts_with("chapter")) {
-                    const std::optional<int> number = whole(std::string_view{change.key}.substr(7));
-
-                    if (!number || *number < 1 || static_cast<std::size_t>(*number) > one->chapters.size()) throw tal::Trouble{tal::Kind::missing, said::sheet::wrong::track_gone()};
-
-                    after.chapters.push_back(tal::meta::ChapterRevision{static_cast<std::size_t>(*number - 1), raw});
-                    before.chapters.push_back(tal::meta::ChapterRevision{static_cast<std::size_t>(*number - 1), one->chapters[static_cast<std::size_t>(*number - 1)].title});
-                } else if (const std::optional<TrackKey> track = track_key(change.key)) {
-                    const tal::meta::Stream* stream = stream_of(*one, track->kind, track->number);
-
-                    if (stream == nullptr || !stream->number) throw tal::Trouble{tal::Kind::missing, said::sheet::wrong::track_gone()};
-
-                    revised_track(after, before, *stream, track->field, raw);
-                }
-
-                revising.push_back(at);
-            } else if (const auto raw_field = raw_of_row(change.key)) {
-                const auto& [scheme, key] = *raw_field;
-
-                fields.push_back(tal::meta::Change{scheme, key, raw.empty() ? std::vector<tal::meta::Value>{} : std::vector<tal::meta::Value>{raw}});
-
-                tal::meta::Change was{scheme, key, {}};
-
-                for (const std::string& value : raw_values(*one, scheme, key)) was.values.emplace_back(value);
-
-                fields_before.push_back(std::move(was));
-                tagging.push_back(at);
-            } else if (change.key.starts_with("tags.")) {
-                const std::string_view field = std::string_view{change.key}.substr(5);
-
-                if (field == "title") tags.title = raw;
-                else if (field == "artist") tags.artist = raw;
-                else if (field == "album") tags.album = raw;
-                else if (field == "album_artist") tags.album_artist = raw;
-                else if (field == "date") tags.date = raw;
-                else if (field == "genre") tags.genre = raw;
-                else if (field == "composer") tags.composer = raw;
-                else if (field == "label") tags.label = raw;
-                else if (field == "catalog") tags.catalog = raw;
-                else if (field == "isrc") tags.isrc = isrc_plain(raw);
-                else if (field == "track_gain" || field == "album_gain") (field == "track_gain" ? tags.track_gain : tags.album_gain) = raw.empty() ? raw : gain_written(gain_of(raw).value_or(0));
-                else if (field == "track_peak" || field == "album_peak") (field == "track_peak" ? tags.track_peak : tags.album_peak) = raw.empty() ? raw : peak_written(peak_of(raw).value_or(0));
-                else if (field == "track" || field == "disc") {
-                    const auto given = numbered(raw);
-                    const std::uint32_t number = given ? static_cast<std::uint32_t>(given->first) : 0U;
-                    const std::uint32_t of = given && given->second ? static_cast<std::uint32_t>(*given->second) : 0U;
-
-                    (field == "track" ? tags.track : tags.disc) = number;
-
-                    if (!given || given->second) (field == "track" ? tags.tracks : tags.discs) = of;
-                }
-
-                tagging.push_back(at);
-            } else if (change.key.starts_with("photo.")) {
-                const std::string_view field = std::string_view{change.key}.substr(6);
-                const auto text = [&](PhotoField which, std::optional<std::string>& into) {
-                    if (raw.empty()) photo.cleared.push_back(which);
-                    else into = raw;
-                };
-
-                if (field == "taken") photo.set.taken = exif_moment(raw);
-                else if (field == "orientation") photo.set.orientation = static_cast<std::uint8_t>(whole(raw).value_or(1));
-                else if (field == "rating" && raw.empty()) photo.cleared.push_back(PhotoField::rating);
-                else if (field == "rating") photo.set.rating = whole(raw).value_or(0);
-                else if (field == "caption") text(PhotoField::caption, photo.set.description);
-                else if (field == "author") text(PhotoField::author, photo.set.creator);
-                else if (field == "copyright") text(PhotoField::copyright, photo.set.copyright);
-                else if (field == "keywords" && worded(raw).empty()) photo.cleared.push_back(PhotoField::keywords);
-                else if (field == "keywords") photo.set.keywords = worded(raw);
-
-                photographing.push_back(at);
-            }
-        }
-
-        if (!revising.empty()) {
-            Operation::Trace trace{Operation::Deed::altered, where, {}, {}, {}, {}};
-
-            trace.before.revision = before;
-            trace.before.modified = target.entry.modified;
-            trace.after.revision = after;
-            made.add(std::move(trace), revising);
-        }
-
-        if (!tagging.empty()) {
-            Operation::Trace trace{Operation::Deed::altered, where, {}, {}, {}, {}};
-            tal::meta::Edit was = tags_before(track_of(where, *one, now), tags);
-
-            if (tags.genre) was.genre = tagged(*one, {"tcon", "genre", "©gen"});
-
-            for (const auto& [field, given, kept] :
-                 {std::tuple{"composer", &tags.composer, &was.composer}, {"label", &tags.label, &was.label}, {"catalog", &tags.catalog, &was.catalog}, {"isrc", &tags.isrc, &was.isrc},
-                  {"track_gain", &tags.track_gain, &was.track_gain}, {"track_peak", &tags.track_peak, &was.track_peak}, {"album_gain", &tags.album_gain, &was.album_gain},
-                  {"album_peak", &tags.album_peak, &was.album_peak}})
-                if (*given) *kept = tag_text(*one, field);
-
-            trace.before.tags = std::move(was);
-            trace.before.modified = target.entry.modified;
-            trace.after.tags = tags;
-
-            if (!fields.empty()) {
-                trace.before.fields = std::move(fields_before);
-                trace.after.fields = std::move(fields);
-            }
-            made.add(std::move(trace), tagging);
-        }
-
-        if (!photographing.empty()) {
-            Operation::Trace trace{Operation::Deed::altered, where, {}, {}, {}, {}};
-
-            trace.before.photo = photo_before(*one, photo);
-            trace.before.modified = target.entry.modified;
-            trace.after.photo = photo;
-            made.add(std::move(trace), photographing);
-        }
-    }
+    for (const Edited& target : targets)
+        if (target.described) plan_contents(made, target, *target.described, contents_of(*target.described, target.entry.where, changes), now);
 
     if (item) {
-        std::vector<std::pair<Field, std::string>> fields;
-        std::vector<Identity> known;
-        std::vector<std::size_t> describing;
+        tal::Task<void> describing = plan_description(made, files, changes, *item);
+
+        co_await std::move(describing);
 
         for (std::size_t at = 0; at < changes.size(); ++at) {
-            const Change& change = changes[at];
+            if (!changes[at].key.starts_with("episode.") || !touches(changes[at], item->where)) continue;
 
-            if (!touches(change, item->where)) continue;
+            tal::Task<void> renaming = plan_episode(made, names, files, changes[at], at, *item, now);
 
-            if (const std::optional<Field> field = nfo_field(change.key)) {
-                fields.emplace_back(*field, change.raw);
-                describing.push_back(at);
-            } else if (change.key == "nfo.identity") {
-                const std::size_t colon = change.raw.find(':');
-
-                if (colon != std::string::npos) known.push_back(Identity{change.raw.substr(0, colon), change.raw.substr(colon + 1)});
-
-                describing.push_back(at);
-            }
-        }
-
-        if (!describing.empty()) {
-            if (item->nfo_there && !item->described) throw tal::Trouble{tal::Kind::unsupported, said::item::foreign_kept()};
-
-            if (!item->nfo_there && !item->library.nfo) throw tal::Trouble{tal::Kind::unsupported, said::item::nfo_off()};
-
-            Nfo nfo = item->described ? *item->described : Nfo{item->kind};
-
-            for (const auto& [field, text] : fields) {
-                const std::string_view tag = nfo_tag(field);
-
-                if (field == Field::nfo_director || field == Field::nfo_genre) nfo.set(tag, listed(text));
-                else nfo.set(tag, text);
-            }
-
-            for (const Identity& one : known) nfo.identity(one);
-
-            Operation::Trace trace{Operation::Deed::altered, item->nfo, {}, {}, {}, {}};
-            tal::Task<std::optional<std::string>> reading = read_text(files, item->nfo);
-
-            trace.before.content = co_await std::move(reading);
-            trace.after.content = std::optional<std::string>{nfo.written()};
-            made.add(std::move(trace), describing);
-        }
-
-        for (std::size_t at = 0; at < changes.size(); ++at) {
-            const Change& change = changes[at];
-
-            if (!change.key.starts_with("episode.") || !touches(change, item->where)) continue;
-
-            const std::string key = change.key.substr(8);
-            const auto found = std::find_if(item->episodes.begin(), item->episodes.end(), [&key](const DiskEpisode& one) { return episode_key(one.season, one.number) == key; });
-
-            if (found == item->episodes.end()) throw tal::Trouble{tal::Kind::missing, said::sheet::wrong::track_gone()};
-
-            const tal::Path from = found->where;
-            Named name = named(from, now);
-
-            name.episode_title = change.raw;
-
-            const std::string target = marks_kept(placed(name, item->library.server, from.extension()), from.name());
-            const tal::Path to = from.parent() / target.substr(target.rfind('/') + 1);
-
-            if (to.same(from)) continue;
-
-            const std::string old_stem{from.stem()};
-            const std::string new_stem{to.stem()};
-            const tal::Path nfo = from.parent() / (old_stem + ".nfo");
-            tal::Task<std::optional<std::string>> reading = read_text(files, nfo);
-            const std::optional<std::string> text = co_await std::move(reading);
-
-            if (std::optional<Nfo> described = text ? Nfo::read(*text) : std::nullopt) {
-                Operation::Trace trace{Operation::Deed::altered, nfo, {}, {}, {}, {}};
-
-                described->set("title", change.raw);
-                trace.before.content = text;
-                trace.after.content = std::optional<std::string>{described->written()};
-                made.add(std::move(trace), {at});
-            }
-
-            Steps renames;
-            tal::Task<std::vector<tal::fs::Entry>> listing = files->list(from.parent());
-
-            for (const tal::fs::Entry& beside : co_await std::move(listing)) {
-                const std::string own{beside.where.name()};
-
-                if (own.size() <= old_stem.size() || own.compare(0, old_stem.size(), old_stem) != 0) continue;
-
-                if (own[old_stem.size()] != '.' && own[old_stem.size()] != '-') continue;
-
-                renames.add(Operation::Trace{Operation::Deed::moved, beside.where, from.parent() / (new_stem + own.substr(old_stem.size())), {}, {}, {}}, {at});
-            }
-
-            names.push_back(std::move(renames));
+            co_await std::move(renaming);
         }
     }
 
-    for (const Edited& target : targets) {
-        const tal::fs::Entry& entry = target.entry;
-        Alteration after;
-        Alteration before;
-        std::vector<std::size_t> by;
-        tal::fs::Attributes attributes = entry.attributes;
-
-        for (std::size_t at = 0; at < changes.size(); ++at) {
-            const Change& change = changes[at];
-
-            if (!touches(change, entry.where)) continue;
-
-            if (change.key == "file.modified") {
-                if (const std::optional<std::chrono::system_clock::time_point> when = stamped(change.raw)) after.modified = *when;
-            } else if (change.key == "file.rights") {
-                unsigned given = 0;
-
-                (void)std::from_chars(change.raw.data(), change.raw.data() + change.raw.size(), given, 8);
-                after.rights = static_cast<std::uint16_t>((entry.rights.value_or(0) & ~0777U) | (given & 0777U));
-            } else if (change.key == "file.readonly") {
-                attributes.readonly = change.raw == "1";
-                after.attributes = attributes;
-            } else if (change.key == "file.hidden") {
-                attributes.hidden = change.raw == "1";
-                after.attributes = attributes;
-            } else if (change.key == "file.system") {
-                attributes.system = change.raw == "1";
-                after.attributes = attributes;
-            } else {
-                continue;
-            }
-
-            by.push_back(at);
-        }
-
-        if (by.empty()) continue;
-
-        if (after.attributes) before.attributes = entry.attributes;
-
-        if (after.modified) before.modified = entry.modified;
-
-        if (after.rights) before.rights = entry.rights;
-
-        made.add(Operation::Trace{Operation::Deed::altered, entry.where, {}, {}, before, after}, by);
-    }
+    for (const Edited& target : targets) plan_alteration(made, target.entry, changes);
 
     for (const Edited& target : targets)
         for (std::size_t at = 0; at < changes.size(); ++at)

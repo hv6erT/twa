@@ -126,7 +126,23 @@ protected:
 private:
     class Rows;
 
+    struct ListDrawn {
+        std::vector<std::vector<tal::Entry>> rows;
+        std::vector<Line> lines;
+        std::vector<std::optional<std::size_t>> items;
+    };
+
     void shown();
+
+    bool head(ListDrawn& into, const std::string& group, const std::string& named, std::size_t count);
+
+    void list_bound(ListDrawn& into, Bound group);
+
+    void list_suggestions(ListDrawn& into);
+
+    void keep_cursor(const std::optional<Line>& was, const std::string& was_key);
+
+    void tell_totals();
 
     void changed();
 

@@ -308,6 +308,14 @@ private:
 
     [[nodiscard]] tal::Task<void> read(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps);
 
+    void list_places(const std::vector<tal::fs::Connection>& connections);
+
+    void keep_history(Way way, bool moved_away, Visit left, std::ptrdiff_t steps);
+
+    [[nodiscard]] tal::Task<void> situate(tal::Path to, std::uint64_t generation);
+
+    void keep_watch(bool unwatched, bool offline, std::uint64_t generation);
+
     [[nodiscard]] tal::Task<void> watched(tal::Path folder, std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> recalling(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor);
@@ -345,6 +353,12 @@ private:
     [[nodiscard]] tal::Task<std::vector<Place>> known_read();
 
     [[nodiscard]] std::vector<Place> computed() const;
+
+    [[nodiscard]] std::vector<tal::fs::Entry> in_order(std::vector<tal::fs::Entry> entries) const;
+
+    void lay_rows(std::vector<tal::fs::Entry> entries);
+
+    [[nodiscard]] std::optional<std::size_t> row_near(const std::vector<std::string>& below, const std::vector<std::string>& above) const;
 
     void unnamed(bool back);
 

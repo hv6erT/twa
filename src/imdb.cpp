@@ -302,7 +302,148 @@ struct ImdbBuilding::Held {
 
         return static_cast<std::size_t>(found - titles.begin());
     }
+
+    // The keys of the titles, whole, and their words, each with the place of its title, in order;
+    // how many words differ.
+    struct Keyed {
+        std::vector<std::pair<std::uint64_t, std::uint32_t>> keys;
+        std::vector<std::pair<std::uint64_t, std::uint32_t>> words;
+        std::size_t distinct = 0;
+    };
+
+    void rate();
+
+    [[nodiscard]] std::vector<std::uint32_t> genres_counted() const;
+
+    void group_others();
+
+    std::vector<Episode> take_episodes();
+
+    [[nodiscard]] Keyed keyed() const;
 };
+
+// Puts the titles in order and gives each its rating and votes; the ratings and the numbers of the
+// episodes are let go.
+void ImdbBuilding::Held::rate() {
+    std::sort(titles.begin(), titles.end(), [](const Title& one, const Title& other) { return one.number < other.number; });
+    std::sort(ratings.begin(), ratings.end(), [](const Rating& one, const Rating& other) { return one.number < other.number; });
+
+    for (Title& one : titles) {
+        const auto rated = std::lower_bound(ratings.begin(), ratings.end(), one.number, [](const Rating& rating, std::uint32_t wanted) { return rating.number < wanted; });
+
+        if (rated != ratings.end() && rated->number == one.number) {
+            one.rating = rated->rating;
+            one.votes = rated->votes;
+        }
+    }
+
+    ratings = {};
+    numbered = {};
+}
+
+// How many titles much voted for there are (first), then how many of them have each genre.
+std::vector<std::uint32_t> ImdbBuilding::Held::genres_counted() const {
+    std::vector<std::uint32_t> made(imdb_genres.size() + 1, 0);
+
+    for (const Title& one : titles) {
+        if (one.votes < counted_votes) continue;
+
+        ++made[0];
+
+        for (std::size_t genre = 0; genre < imdb_genres.size(); ++genre)
+            if ((one.genres >> genre) & 1U) ++made[genre + 1];
+    }
+
+    return made;
+}
+
+// Groups the other titles by title, each text once, and gives each title the place and count of
+// its own.
+void ImdbBuilding::Held::group_others() {
+    std::sort(others.begin(), others.end(), [this](const auto& one, const auto& other) {
+        if (one.first != other.first) return one.first < other.first;
+
+        return text(one.second) < text(other.second);
+    });
+    others.erase(std::unique(others.begin(), others.end(), [this](const auto& one, const auto& other) { return one.first == other.first && text(one.second) == text(other.second); }), others.end());
+
+    for (std::size_t at = 0; at < others.size();) {
+        std::size_t upto = at;
+
+        while (upto < others.size() && others[upto].first == others[at].first) ++upto;
+
+        titles[others[at].first].others_at = static_cast<std::uint32_t>(at);
+        titles[others[at].first].others = static_cast<std::uint32_t>(upto - at);
+        at = upto;
+    }
+}
+
+// Takes the episodes of the series kept, in order of series, season and number, giving each series
+// the place and count of its own; episodes of titles not kept as series are let go.
+std::vector<ImdbBuilding::Held::Episode> ImdbBuilding::Held::take_episodes() {
+    std::sort(episodes.begin(), episodes.end(), [](const Episode& one, const Episode& other) {
+        return std::tie(one.parent, one.season, one.number) < std::tie(other.parent, other.season, other.number);
+    });
+
+    std::vector<Episode> made;
+
+    for (std::size_t at = 0; at < episodes.size();) {
+        std::size_t upto = at;
+
+        while (upto < episodes.size() && episodes[upto].parent == episodes[at].parent) ++upto;
+
+        if (const std::optional<std::size_t> parent = title_of(episodes[at].parent); parent && titles[*parent].form == Form::series) {
+            titles[*parent].episodes_at = static_cast<std::uint32_t>(made.size());
+            titles[*parent].episodes = static_cast<std::uint32_t>(upto - at);
+            made.insert(made.end(), episodes.begin() + static_cast<std::ptrdiff_t>(at), episodes.begin() + static_cast<std::ptrdiff_t>(upto));
+        }
+
+        at = upto;
+    }
+
+    episodes = {};
+
+    return made;
+}
+
+// The keys every title goes by (its titles normalized, each once) and the words of them, each
+// hashed with the place of the title, in order.
+ImdbBuilding::Held::Keyed ImdbBuilding::Held::keyed() const {
+    Keyed made;
+
+    for (std::size_t at = 0; at < titles.size(); ++at) {
+        const Title& one = titles[at];
+        std::vector<std::string> normals{normalized(text(one.primary)), normalized(text(one.original))};
+
+        for (std::uint32_t other = 0; other < one.others; ++other) normals.push_back(normalized(text(others[one.others_at + other].second)));
+
+        std::sort(normals.begin(), normals.end());
+        normals.erase(std::unique(normals.begin(), normals.end()), normals.end());
+
+        std::vector<std::uint64_t> hashes;
+
+        for (const std::string& normal : normals) {
+            if (normal.empty()) continue;
+
+            made.keys.emplace_back(hashed(normal), static_cast<std::uint32_t>(at));
+
+            for (const std::string_view word : words_in(normal)) hashes.push_back(hashed(word));
+        }
+
+        std::sort(hashes.begin(), hashes.end());
+        hashes.erase(std::unique(hashes.begin(), hashes.end()), hashes.end());
+
+        for (const std::uint64_t hash : hashes) made.words.emplace_back(hash, static_cast<std::uint32_t>(at));
+    }
+
+    std::sort(made.keys.begin(), made.keys.end());
+    std::sort(made.words.begin(), made.words.end());
+
+    for (std::size_t at = 0; at < made.words.size(); ++at)
+        if (at == 0 || made.words[at].first != made.words[at - 1].first) ++made.distinct;
+
+    return made;
+}
 
 // A building with nothing read yet.
 ImdbBuilding::ImdbBuilding() : held_(std::make_unique<Held>()) {}
@@ -442,111 +583,17 @@ std::size_t ImdbBuilding::titles() const { return held_->titles.size(); }
 tal::Task<void> ImdbBuilding::written(tal::fs::File into, std::string date) {
     Held& held = *held_;
 
-    std::sort(held.titles.begin(), held.titles.end(), [](const Held::Title& one, const Held::Title& other) { return one.number < other.number; });
-    std::sort(held.ratings.begin(), held.ratings.end(), [](const Held::Rating& one, const Held::Rating& other) { return one.number < other.number; });
+    held.rate();
 
-    for (Held::Title& one : held.titles) {
-        const auto rated = std::lower_bound(held.ratings.begin(), held.ratings.end(), one.number, [](const Held::Rating& rating, std::uint32_t wanted) { return rating.number < wanted; });
+    const std::vector<std::uint32_t> genres = held.genres_counted();
 
-        if (rated != held.ratings.end() && rated->number == one.number) {
-            one.rating = rated->rating;
-            one.votes = rated->votes;
-        }
-    }
+    held.group_others();
 
-    held.ratings = {};
-    held.numbered = {};
-
-    // How many titles much voted for have each genre.
-    std::vector<std::uint32_t> genres(imdb_genres.size() + 1, 0);
-
-    for (const Held::Title& one : held.titles) {
-        if (one.votes < counted_votes) continue;
-
-        ++genres[0];
-
-        for (std::size_t genre = 0; genre < imdb_genres.size(); ++genre)
-            if ((one.genres >> genre) & 1U) ++genres[genre + 1];
-    }
-
-    // The other titles, grouped by title, each text once.
-    std::sort(held.others.begin(), held.others.end(), [&held](const auto& one, const auto& other) {
-        if (one.first != other.first) return one.first < other.first;
-
-        return held.text(one.second) < held.text(other.second);
-    });
-    held.others.erase(std::unique(held.others.begin(), held.others.end(), [&held](const auto& one, const auto& other) { return one.first == other.first && held.text(one.second) == held.text(other.second); }),
-                      held.others.end());
-
-    for (std::size_t at = 0; at < held.others.size();) {
-        std::size_t upto = at;
-
-        while (upto < held.others.size() && held.others[upto].first == held.others[at].first) ++upto;
-
-        held.titles[held.others[at].first].others_at = static_cast<std::uint32_t>(at);
-        held.titles[held.others[at].first].others = static_cast<std::uint32_t>(upto - at);
-        at = upto;
-    }
-
-    // The episodes of the series kept, in order of season and number.
-    std::sort(held.episodes.begin(), held.episodes.end(), [](const Held::Episode& one, const Held::Episode& other) {
-        return std::tie(one.parent, one.season, one.number) < std::tie(other.parent, other.season, other.number);
-    });
-
-    std::vector<Held::Episode> episodes;
-
-    for (std::size_t at = 0; at < held.episodes.size();) {
-        std::size_t upto = at;
-
-        while (upto < held.episodes.size() && held.episodes[upto].parent == held.episodes[at].parent) ++upto;
-
-        if (const std::optional<std::size_t> parent = held.title_of(held.episodes[at].parent); parent && held.titles[*parent].form == Form::series) {
-            held.titles[*parent].episodes_at = static_cast<std::uint32_t>(episodes.size());
-            held.titles[*parent].episodes = static_cast<std::uint32_t>(upto - at);
-            episodes.insert(episodes.end(), held.episodes.begin() + static_cast<std::ptrdiff_t>(at), held.episodes.begin() + static_cast<std::ptrdiff_t>(upto));
-        }
-
-        at = upto;
-    }
-
-    held.episodes = {};
-
-    // The keys of the titles, whole, and their words.
-    std::vector<std::pair<std::uint64_t, std::uint32_t>> keys;
-    std::vector<std::pair<std::uint64_t, std::uint32_t>> words;
-
-    for (std::size_t at = 0; at < held.titles.size(); ++at) {
-        const Held::Title& one = held.titles[at];
-        std::vector<std::string> normals{normalized(held.text(one.primary)), normalized(held.text(one.original))};
-
-        for (std::uint32_t other = 0; other < one.others; ++other) normals.push_back(normalized(held.text(held.others[one.others_at + other].second)));
-
-        std::sort(normals.begin(), normals.end());
-        normals.erase(std::unique(normals.begin(), normals.end()), normals.end());
-
-        std::vector<std::uint64_t> hashes;
-
-        for (const std::string& normal : normals) {
-            if (normal.empty()) continue;
-
-            keys.emplace_back(hashed(normal), static_cast<std::uint32_t>(at));
-
-            for (const std::string_view word : words_in(normal)) hashes.push_back(hashed(word));
-        }
-
-        std::sort(hashes.begin(), hashes.end());
-        hashes.erase(std::unique(hashes.begin(), hashes.end()), hashes.end());
-
-        for (const std::uint64_t hash : hashes) words.emplace_back(hash, static_cast<std::uint32_t>(at));
-    }
-
-    std::sort(keys.begin(), keys.end());
-    std::sort(words.begin(), words.end());
-
-    std::size_t distinct = 0;
-
-    for (std::size_t at = 0; at < words.size(); ++at)
-        if (at == 0 || words[at].first != words[at - 1].first) ++distinct;
+    const std::vector<Held::Episode> episodes = held.take_episodes();
+    const Held::Keyed keyed = held.keyed();
+    const std::vector<std::pair<std::uint64_t, std::uint32_t>>& keys = keyed.keys;
+    const std::vector<std::pair<std::uint64_t, std::uint32_t>>& words = keyed.words;
+    const std::size_t distinct = keyed.distinct;
 
     // The head, then each section in its turn, a piece at a time.
     Places places;

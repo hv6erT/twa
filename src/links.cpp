@@ -231,204 +231,209 @@ void wikipedia_read(Link& into, std::string_view part, const std::string& langua
     }
 }
 
+// The link of a page of TMDB, `first` and `second` the first parts of its path: of a film or a
+// series, with the season and the episode of a page of an episode.
+[[nodiscard]] std::optional<Link> tmdb_link(const Address& address, std::string_view first, std::string_view second) {
+    const std::string number = leading_number(second);
+
+    if ((first != "movie" && first != "tv") || number.empty()) return std::nullopt;
+
+    Link made;
+
+    made.number = Identity{"tmdb", number};
+    made.site = "TMDB";
+    made.form = first == "movie" ? Form::film : Form::series;
+
+    if (first == "tv" && part_at(address, 2) == "season") {
+        made.season = number_in(part_at(address, 3));
+
+        if (part_at(address, 4) == "episode") made.episode = number_in(part_at(address, 5));
+
+        if (!made.season || !made.episode) {
+            made.season.reset();
+            made.episode.reset();
+        }
+    }
+
+    return made;
+}
+
+// The link of a page of IMDb: the first title ("tt" and its digits) its path names.
+[[nodiscard]] std::optional<Link> imdb_link(const Address& address, std::string_view, std::string_view) {
+    for (std::size_t at = 0; at + 1 < address.path.size(); ++at)
+        if (address.path[at] == "title" && address.path[at + 1].starts_with("tt") && digits(std::string_view{address.path[at + 1]}.substr(2))) {
+            Link made;
+
+            made.number = Identity{"imdb", address.path[at + 1]};
+            made.site = "IMDb";
+
+            return made;
+        }
+
+    return std::nullopt;
+}
+
+// The link of a page of Wikidata: an item, Q and its digits.
+[[nodiscard]] std::optional<Link> wikidata_link(const Address&, std::string_view first, std::string_view second) {
+    if ((first != "wiki" && first != "entity") || second.size() < 2 || second.front() != 'Q' || !digits(second.substr(1))) return std::nullopt;
+
+    Link made;
+
+    made.number = Identity{"wikidata", std::string{second}};
+    made.site = "Wikidata";
+
+    return made;
+}
+
+// The link of a page of a site that numbers its works, under `under` in its path: of the kind
+// `kind` among numbers, `site` by name, of the form `form` when the site keeps one alone.
+[[nodiscard]] std::optional<Link> numbered_link(std::string_view first, std::string_view second, std::string_view under, const char* kind, const char* site, std::optional<Form> form) {
+    if (first != under || !digits(second)) return std::nullopt;
+
+    Link made;
+
+    made.number = Identity{kind, std::string{second}};
+    made.site = site;
+
+    if (form) made.form = *form;
+
+    return made;
+}
+
+// The link of a page of Filmweb: a film or a series, its number and title read off its name.
+[[nodiscard]] std::optional<Link> filmweb_link(const Address&, std::string_view first, std::string_view second) {
+    if (first != "film" && first != "serial") return std::nullopt;
+
+    Link made;
+
+    filmweb_read(made, second);
+
+    if (made.number.id.empty()) return std::nullopt;
+
+    made.site = "Filmweb";
+    made.form = first == "film" ? Form::film : Form::series;
+
+    return made;
+}
+
+// The link of a page of a site that names its works by words, `second` in its path, joined by
+// `joint`, under `film` for films or `series` for series: `kind` among numbers (with `first`
+// before the name when `kinded`), `site` by name, its title read off the name.
+[[nodiscard]] std::optional<Link> worded_link(std::string_view first, std::string_view second, std::string_view film, std::string_view series, const char* kind, const char* site, bool kinded, char joint) {
+    if ((first != film && first != series) || second.empty()) return std::nullopt;
+
+    Link made;
+
+    made.number = Identity{kind, kinded ? std::string{first} + "/" + std::string{second} : std::string{second}};
+    made.site = site;
+    made.form = first == film ? Form::film : Form::series;
+    titled(made, second, joint);
+
+    return made;
+}
+
+// The link of a page of MyAnimeList: an anime by its number, its title read off the name after it.
+[[nodiscard]] std::optional<Link> myanimelist_link(const Address& address, std::string_view first, std::string_view second) {
+    std::optional<Link> made = numbered_link(first, second, "anime", "myanimelist", "MyAnimeList", std::nullopt);
+
+    if (const std::string_view named = part_at(address, 2); made && !named.empty()) titled(*made, named, '_');
+
+    return made;
+}
+
+// The link of a page of TheTVDB (also through its "dereferrer"): a series by its number, or a
+// series or a film by its name, its title read off it.
+[[nodiscard]] std::optional<Link> thetvdb_link(const Address& address, std::string_view first, std::string_view second) {
+    const std::string_view kind = first == "dereferrer" ? second : first;
+    const std::string_view named = first == "dereferrer" ? part_at(address, 2) : second;
+
+    if ((kind != "series" && kind != "movies") || named.empty()) return std::nullopt;
+
+    Link made;
+
+    made.site = "TheTVDB";
+    made.form = kind == "series" ? Form::series : Form::film;
+
+    if (digits(named) && kind == "series") made.number = Identity{"thetvdb", std::string{named}};
+    else titled(made, named, '-');
+
+    return made;
+}
+
+// The link of a page of AlloCiné: a film by the number after "cfilm=".
+[[nodiscard]] std::optional<Link> allocine_link(const Address&, std::string_view first, std::string_view second) {
+    const std::size_t at = second.find("cfilm=");
+    const std::string number = at == std::string_view::npos ? std::string{} : leading_number(second.substr(at + 6));
+
+    if (first != "film" || number.empty()) return std::nullopt;
+
+    Link made;
+
+    made.number = Identity{"allocine", number};
+    made.site = "AlloCiné";
+    made.form = Form::film;
+
+    return made;
+}
+
+// The link of an article of the Wikipedia of `host` (its language before the first dot).
+[[nodiscard]] std::optional<Link> wikipedia_link(const std::string& host, std::string_view first, std::string_view second) {
+    const std::string language = host.substr(0, host.find('.'));
+
+    if (first != "wiki" || second.empty() || language.empty() || language == "wikipedia") return std::nullopt;
+
+    Link made;
+
+    made.site = "Wikipedia";
+    wikipedia_read(made, second, language);
+
+    if (made.title.empty()) return std::nullopt;
+
+    return made;
+}
+
 // The link of a page of `address` at a site of films and series; none for another site or a page of
 // it that names no work.
 std::optional<Link> film_link(const Address& address) {
     const std::string& host = address.host;
     const std::string_view first = part_at(address, 0);
     const std::string_view second = part_at(address, 1);
-    Link made;
 
-    if (host == "themoviedb.org") {
-        const std::string number = leading_number(second);
+    if (host == "themoviedb.org") return tmdb_link(address, first, second);
 
-        if ((first != "movie" && first != "tv") || number.empty()) return std::nullopt;
+    if (host == "imdb.com") return imdb_link(address, first, second);
 
-        made.number = Identity{"tmdb", number};
-        made.site = "TMDB";
-        made.form = first == "movie" ? Form::film : Form::series;
+    if (host == "wikidata.org") return wikidata_link(address, first, second);
 
-        if (first == "tv" && part_at(address, 2) == "season") {
-            made.season = number_in(part_at(address, 3));
+    if (host == "tvmaze.com") return numbered_link(first, second, "shows", "tvmaze", "TVmaze", Form::series);
 
-            if (part_at(address, 4) == "episode") made.episode = number_in(part_at(address, 5));
+    if (host == "anilist.co") return numbered_link(first, second, "anime", "anilist", "AniList", std::nullopt);
 
-            if (!made.season || !made.episode) {
-                made.season.reset();
-                made.episode.reset();
-            }
-        }
+    if (host == "filmweb.pl") return filmweb_link(address, first, second);
 
-        return made;
-    }
+    if (host == "letterboxd.com") return worded_link(first, second, "film", "", "letterboxd", "Letterboxd", false, '-');
 
-    if (host == "imdb.com") {
-        for (std::size_t at = 0; at + 1 < address.path.size(); ++at)
-            if (address.path[at] == "title" && address.path[at + 1].starts_with("tt") && digits(std::string_view{address.path[at + 1]}.substr(2))) {
-                made.number = Identity{"imdb", address.path[at + 1]};
-                made.site = "IMDb";
+    if (host == "rottentomatoes.com") return worded_link(first, second, "m", "tv", "rottentomatoes", "Rotten Tomatoes", true, '_');
 
-                return made;
-            }
+    if (host == "metacritic.com") return worded_link(first, second, "movie", "tv", "metacritic", "Metacritic", true, '-');
 
-        return std::nullopt;
-    }
+    if (host == "trakt.tv" || host == "app.trakt.tv") return worded_link(first, second, "movies", "shows", "trakt", "Trakt", true, '-');
 
-    if (host == "wikidata.org") {
-        if ((first != "wiki" && first != "entity") || second.size() < 2 || second.front() != 'Q' || !digits(second.substr(1))) return std::nullopt;
+    if (host == "myanimelist.net") return myanimelist_link(address, first, second);
 
-        made.number = Identity{"wikidata", std::string{second}};
-        made.site = "Wikidata";
-
-        return made;
-    }
-
-    if (host == "tvmaze.com") {
-        if (first != "shows" || !digits(second)) return std::nullopt;
-
-        made.number = Identity{"tvmaze", std::string{second}};
-        made.site = "TVmaze";
-        made.form = Form::series;
-
-        return made;
-    }
-
-    if (host == "anilist.co") {
-        if (first != "anime" || !digits(second)) return std::nullopt;
-
-        made.number = Identity{"anilist", std::string{second}};
-        made.site = "AniList";
-
-        return made;
-    }
-
-    if (host == "filmweb.pl") {
-        if (first != "film" && first != "serial") return std::nullopt;
-
-        filmweb_read(made, second);
-
-        if (made.number.id.empty()) return std::nullopt;
-
-        made.site = "Filmweb";
-        made.form = first == "film" ? Form::film : Form::series;
-
-        return made;
-    }
-
-    if (host == "letterboxd.com") {
-        if (first != "film" || second.empty()) return std::nullopt;
-
-        made.number = Identity{"letterboxd", std::string{second}};
-        made.site = "Letterboxd";
-        made.form = Form::film;
-        titled(made, second, '-');
-
-        return made;
-    }
-
-    if (host == "rottentomatoes.com") {
-        if ((first != "m" && first != "tv") || second.empty()) return std::nullopt;
-
-        made.number = Identity{"rottentomatoes", std::string{first} + "/" + std::string{second}};
-        made.site = "Rotten Tomatoes";
-        made.form = first == "m" ? Form::film : Form::series;
-        titled(made, second, '_');
-
-        return made;
-    }
-
-    if (host == "metacritic.com") {
-        if ((first != "movie" && first != "tv") || second.empty()) return std::nullopt;
-
-        made.number = Identity{"metacritic", std::string{first} + "/" + std::string{second}};
-        made.site = "Metacritic";
-        made.form = first == "movie" ? Form::film : Form::series;
-        titled(made, second, '-');
-
-        return made;
-    }
-
-    if (host == "trakt.tv" || host == "app.trakt.tv") {
-        if ((first != "movies" && first != "shows") || second.empty()) return std::nullopt;
-
-        made.number = Identity{"trakt", std::string{first} + "/" + std::string{second}};
-        made.site = "Trakt";
-        made.form = first == "movies" ? Form::film : Form::series;
-        titled(made, second, '-');
-
-        return made;
-    }
-
-    if (host == "myanimelist.net") {
-        if (first != "anime" || !digits(second)) return std::nullopt;
-
-        made.number = Identity{"myanimelist", std::string{second}};
-        made.site = "MyAnimeList";
-
-        if (const std::string_view named = part_at(address, 2); !named.empty()) titled(made, named, '_');
-
-        return made;
-    }
-
-    if (host == "thetvdb.com") {
-        const std::string_view kind = first == "dereferrer" ? second : first;
-        const std::string_view named = first == "dereferrer" ? part_at(address, 2) : second;
-
-        if ((kind != "series" && kind != "movies") || named.empty()) return std::nullopt;
-
-        made.site = "TheTVDB";
-        made.form = kind == "series" ? Form::series : Form::film;
-
-        if (digits(named) && kind == "series") made.number = Identity{"thetvdb", std::string{named}};
-        else titled(made, named, '-');
-
-        return made;
-    }
+    if (host == "thetvdb.com") return thetvdb_link(address, first, second);
 
     if (host == "kinopoisk.ru") {
-        if ((first != "film" && first != "series") || !digits(second)) return std::nullopt;
+        std::optional<Link> made = numbered_link(first, second, "film", "kinopoisk", "Kinopoisk", Form::film);
 
-        made.number = Identity{"kinopoisk", std::string{second}};
-        made.site = "Kinopoisk";
-        made.form = first == "film" ? Form::film : Form::series;
-
-        return made;
+        return made ? made : numbered_link(first, second, "series", "kinopoisk", "Kinopoisk", Form::series);
     }
 
-    if (host == "allocine.fr") {
-        const std::size_t at = second.find("cfilm=");
-        const std::string number = at == std::string_view::npos ? std::string{} : leading_number(second.substr(at + 6));
+    if (host == "allocine.fr") return allocine_link(address, first, second);
 
-        if (first != "film" || number.empty()) return std::nullopt;
+    if (host == "movie.douban.com") return numbered_link(first, second, "subject", "douban", "Douban", std::nullopt);
 
-        made.number = Identity{"allocine", number};
-        made.site = "AlloCiné";
-        made.form = Form::film;
-
-        return made;
-    }
-
-    if (host == "movie.douban.com") {
-        if (first != "subject" || !digits(second)) return std::nullopt;
-
-        made.number = Identity{"douban", std::string{second}};
-        made.site = "Douban";
-
-        return made;
-    }
-
-    if (host.ends_with(".wikipedia.org")) {
-        const std::string language = host.substr(0, host.find('.'));
-
-        if (first != "wiki" || second.empty() || language.empty() || language == "wikipedia") return std::nullopt;
-
-        made.site = "Wikipedia";
-        wikipedia_read(made, second, language);
-
-        if (made.title.empty()) return std::nullopt;
-
-        return made;
-    }
+    if (host.ends_with(".wikipedia.org")) return wikipedia_link(host, first, second);
 
     return std::nullopt;
 }

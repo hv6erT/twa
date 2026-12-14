@@ -466,21 +466,11 @@ std::vector<std::optional<std::size_t>> paired(const std::vector<Track>& tracks,
     return aligned(tracks, one);
 }
 
-// How much `clues` speak for `one`, each piece of evidence as a likelihood ratio: the numbers
-// in the tags, the table of contents, AcoustID, the tracks paired (`paired`) by their lengths
-// and titles with the gaps left (none without tracks known of the disk), the count, the titles of
-// the album, the artist, the year, the discs, the marks of the edition and the status of the
-// release.
-AlbumWeighing album_weighed(const AlbumClues& clues, const AlbumRelease& one) {
-    AlbumWeighing made;
-    const std::size_t mine = clues.tracks.size();
-    const std::size_t theirs = one.tracks.size();
+namespace {
 
-    made.count_fit = mine == theirs ? CountFit::same : mine < theirs ? CountFit::fewer : CountFit::more;
-
-    if (mine > 0 && mine == theirs) made.by_count = same_count;
-
-    // The numbers of MusicBrainz in the tags.
+// Weighs in `made` the numbers of MusicBrainz in the tags of `clues` against `one`: its own release
+// named, and the share of the recordings named that it has.
+void weigh_ids(AlbumWeighing& made, const AlbumClues& clues, const AlbumRelease& one) {
     std::unordered_set<std::string> recordings;
 
     for (const Released& released : one.tracks)
@@ -511,8 +501,11 @@ AlbumWeighing album_weighed(const AlbumClues& clues, const AlbumRelease& one) {
     }
 
     made.by_ids = kept(made.by_ids, 2);
+}
 
-    // The numbers of album.nfo, the barcode and the catalogue number.
+// Weighs in `made` the numbers that name `one` elsewhere: of album.nfo (the release, else its
+// group), the barcode and the catalogue number, the table of contents read and what AcoustID heard.
+void weigh_codes(AlbumWeighing& made, const AlbumClues& clues, const AlbumRelease& one) {
     if (!clues.described.empty()) {
         made.described = clues.described.contains(one.id);
 
@@ -542,8 +535,13 @@ AlbumWeighing album_weighed(const AlbumClues& clues, const AlbumRelease& one) {
         made.heard = found == clues.heard.end() ? 0 : std::min(found->second, clues.printed);
         made.by_heard = kept(std::pow(each_heard, static_cast<double>(made.heard)) * std::pow(each_unheard, static_cast<double>(clues.printed - made.heard)), most_pieces);
     }
+}
 
-    // The tracks.
+// Weighs in `made` the tracks of `clues` paired (`paired`) with those of `one`: their lengths and
+// titles, the tracks left over and those missing (none without tracks known of the disk).
+void weigh_tracks(AlbumWeighing& made, const AlbumClues& clues, const AlbumRelease& one) {
+    const std::size_t mine = clues.tracks.size();
+    const std::size_t theirs = one.tracks.size();
     const std::vector<std::optional<std::size_t>> pairs = paired(clues.tracks, one);
     std::vector<bool> used(theirs, false);
     double lengths = 1.0;
@@ -585,8 +583,11 @@ AlbumWeighing album_weighed(const AlbumClues& clues, const AlbumRelease& one) {
     lengths *= std::pow(each_extra, static_cast<double>(made.extra)) * std::pow(each_missing, static_cast<double>(made.missing));
     made.by_lengths = kept(lengths, most_pieces);
     made.by_tracks = kept(titles, most_pieces);
+}
 
-    // The album.
+// Weighs in `made` the album of `clues` against `one`: its titles, the artist, the year, the discs,
+// the marks of the edition and the status of the release.
+void weigh_album(AlbumWeighing& made, const AlbumClues& clues, const AlbumRelease& one) {
     const std::string album = album_title_normalized(clues.album);
 
     made.by_title = std::max(title_weight(album, one.title), title_weight(album, one.group_title));
@@ -625,6 +626,28 @@ AlbumWeighing album_weighed(const AlbumClues& clues, const AlbumRelease& one) {
     if (status == "bootleg") made.by_status = bootleg;
     else if (status == "promotion") made.by_status = promotion;
     else if (status == "pseudo-release") made.by_status = pseudo;
+}
+
+}
+
+// How much `clues` speak for `one`, each piece of evidence as a likelihood ratio: the count, the
+// numbers in the tags (`weigh_ids`), those that name it elsewhere, the table of contents and
+// AcoustID (`weigh_codes`), the tracks paired by their lengths and titles with the gaps left
+// (`weigh_tracks`), the titles of the album, the artist, the year, the discs, the marks of the
+// edition and the status of the release (`weigh_album`).
+AlbumWeighing album_weighed(const AlbumClues& clues, const AlbumRelease& one) {
+    AlbumWeighing made;
+    const std::size_t mine = clues.tracks.size();
+    const std::size_t theirs = one.tracks.size();
+
+    made.count_fit = mine == theirs ? CountFit::same : mine < theirs ? CountFit::fewer : CountFit::more;
+
+    if (mine > 0 && mine == theirs) made.by_count = same_count;
+
+    weigh_ids(made, clues, one);
+    weigh_codes(made, clues, one);
+    weigh_tracks(made, clues, one);
+    weigh_album(made, clues, one);
 
     return made;
 }

@@ -673,44 +673,53 @@ Recognized episode_named(const Recognized& series, Recognized file, const Teleca
     return file;
 }
 
-// The tracks in the folder `folder` of `files` and in the folders of its discs ("Disc 2", "CD2"),
-// as their tags say them (`now` the year), the disc of a folder taken where the tags say none; in
-// order of their paths. What cannot be read is a track of its name alone. A playlist in the folder
-// (.m3u8, .m3u: `listing_read`), the one of them that lists most of its tracks, adds (W10b): the
-// tracks in other folders within it that it lists, each such folder a disc in the order it lists
-// them (after the tracks of the folder itself); a number by its order on its disc where the tags give none; the artist and the title of
-// its "#EXTINF" where the tags give no title; and its name, which may name the album
-// (`Track::listed`, `listing_named`).
-tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal::Path folder, int now) {
-    std::vector<Track> made;
+namespace {
+
+// A sound file that may be a track of an album: where it is, the disc its folder names, the folder
+// it is in within the album's ("" for the album's own), and whether it is taken as a track (those of
+// other folders only once a playlist lists them).
+struct TrackFile {
+    tal::Path where{};
+    std::optional<int> disc{};
+    std::string within{};
+    bool taken = false;
+};
+
+// The sound files of an album by their paths within its folder in small letters, the other folders
+// in it by their names in small letters, and its playlists.
+struct TrackFiles {
+    std::map<std::string, TrackFile> sounds;
+    std::map<std::string, tal::Path> others;
+    std::vector<tal::fs::Entry> playlists;
+
+    // Adds the sound files among `entries`, in the folder `within`, of the disc `disc`.
+    void add(const std::vector<tal::fs::Entry>& entries, std::optional<int> disc, const std::string& within, bool taken) {
+        for (const tal::fs::Entry& one : entries)
+            if (!folder_like(one) && sound(one.where.name()))
+                sounds.emplace(tal::text::lowered((within.empty() ? std::string{} : within + "/") + std::string{one.where.name()}), TrackFile{one.where, disc, within, taken});
+    }
+};
+
+// The playlist of an album that lists most of its tracks: its lines and what its name says.
+struct ChosenList {
+    std::vector<Listed> lines;
+    std::string name;
+};
+
+// The sound files in the folder `folder` of `files` and in the folders of its discs ("Disc 2",
+// "CD2"), the other folders and the playlists in it; none when the folder cannot be read.
+tal::Task<std::optional<TrackFiles>> track_files(tal::Port<tal::fs::Files> files, tal::Path folder) {
     std::vector<tal::fs::Entry> inside;
 
     try {
         inside = co_await files->list(folder);
     } catch (const tal::Trouble&) {
-        co_return made;
+        co_return std::nullopt;
     }
 
-    // The sound files that may be tracks, by their paths within the folder in small letters: where
-    // each is, the disc its folder names, and the folder it is in ("" for the folder itself).
-    struct Sound {
-        tal::Path where{};
-        std::optional<int> disc{};
-        std::string within{};
-        bool taken = false;
-    };
+    TrackFiles made;
 
-    std::map<std::string, Sound> sounds;
-    std::map<std::string, tal::Path> others;
-    std::vector<tal::fs::Entry> playlists;
-
-    const auto listed_in = [&sounds](const std::vector<tal::fs::Entry>& entries, std::optional<int> disc, const std::string& within, bool taken) {
-        for (const tal::fs::Entry& one : entries)
-            if (!folder_like(one) && sound(one.where.name()))
-                sounds.emplace(tal::text::lowered((within.empty() ? std::string{} : within + "/") + std::string{one.where.name()}), Sound{one.where, disc, within, taken});
-    };
-
-    listed_in(inside, std::nullopt, {}, true);
+    made.add(inside, std::nullopt, {}, true);
 
     for (const tal::fs::Entry& one : inside) {
         const std::string name{one.where.name()};
@@ -718,7 +727,7 @@ tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal:
         if (!folder_like(one)) {
             const std::string lowered = tal::text::lowered(name);
 
-            if (lowered.ends_with(".m3u") || lowered.ends_with(".m3u8")) playlists.push_back(one);
+            if (lowered.ends_with(".m3u") || lowered.ends_with(".m3u8")) made.playlists.push_back(one);
 
             continue;
         }
@@ -726,24 +735,30 @@ tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal:
         const std::optional<int> disc = disc_named(name);
 
         if (!disc) {
-            others.emplace(tal::text::lowered(name), one.where);
+            made.others.emplace(tal::text::lowered(name), one.where);
 
             continue;
         }
 
         try {
-            listed_in(co_await files->list(one.where), disc, name, true);
+            made.add(co_await files->list(one.where), disc, name, true);
         } catch (const tal::Trouble&) {
         }
     }
 
-    std::sort(playlists.begin(), playlists.end(), [](const tal::fs::Entry& one, const tal::fs::Entry& other) { return one.where.text() < other.where.text(); });
+    std::sort(made.playlists.begin(), made.playlists.end(), [](const tal::fs::Entry& one, const tal::fs::Entry& other) { return one.where.text() < other.where.text(); });
 
-    std::vector<Listed> listing;
-    std::string listing_name;
+    co_return made;
+}
+
+// The playlist of `found` (.m3u8, .m3u: `listing_read`) that lists most of its tracks, read
+// through `files`; the other folders a playlist lists tracks in are read into `found` as it goes
+// (their files not taken).
+tal::Task<ChosenList> playlist_chosen(tal::Port<tal::fs::Files> files, TrackFiles& found) {
+    ChosenList made;
     std::size_t most = 0;
 
-    for (const tal::fs::Entry& one : playlists) {
+    for (const tal::fs::Entry& one : found.playlists) {
         std::optional<tal::Bytes> bytes;
 
         try {
@@ -761,42 +776,47 @@ tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal:
             const std::string path = tal::text::lowered(entry.path);
             const std::size_t slash = path.find('/');
 
-            if (slash != std::string::npos && path.find('/', slash + 1) == std::string::npos && !sounds.contains(path)) {
-                const auto other = others.find(path.substr(0, slash));
+            if (slash != std::string::npos && path.find('/', slash + 1) == std::string::npos && !found.sounds.contains(path)) {
+                const auto other = found.others.find(path.substr(0, slash));
 
-                if (other != others.end()) {
+                if (other != found.others.end()) {
                     try {
-                        listed_in(co_await files->list(other->second), std::nullopt, std::string{other->second.name()}, false);
+                        found.add(co_await files->list(other->second), std::nullopt, std::string{other->second.name()}, false);
                     } catch (const tal::Trouble&) {
                     }
 
-                    others.erase(other);
+                    found.others.erase(other);
                 }
             }
 
-            if (sounds.contains(path)) ++covered;
+            if (found.sounds.contains(path)) ++covered;
         }
 
         if (covered > most) {
             most = covered;
-            listing = std::move(read);
-            listing_name = listing_named(one.where.stem());
+            made.lines = std::move(read);
+            made.name = listing_named(one.where.stem());
         }
     }
 
-    // What the playlist says of each track it lists: its number on its disc, its artist and title.
-    // The other folders it lists are discs after the tracks of the folder itself, which are disc 1.
-    const bool loose = std::any_of(sounds.begin(), sounds.end(), [](const auto& one) { return one.second.taken && one.second.within.empty(); });
-    std::map<std::string, std::pair<int, Listed>> listed_as;
+    co_return made;
+}
+
+// Takes the files of `found` that `lines` of a playlist list, each with its number on its disc
+// and its line; the other folders it lists are discs after the tracks of the album's folder itself,
+// which are disc 1, in the order it lists them.
+std::map<std::string, std::pair<int, Listed>> number_listed(TrackFiles& found, std::vector<Listed> lines) {
+    const bool loose = std::any_of(found.sounds.begin(), found.sounds.end(), [](const auto& one) { return one.second.taken && one.second.within.empty(); });
+    std::map<std::string, std::pair<int, Listed>> made;
     std::map<std::string, int> on_disc;
     std::vector<std::string> other_discs;
 
-    for (Listed& entry : listing) {
-        const auto found = sounds.find(tal::text::lowered(entry.path));
+    for (Listed& entry : lines) {
+        const auto file = found.sounds.find(tal::text::lowered(entry.path));
 
-        if (found == sounds.end() || listed_as.contains(found->first)) continue;
+        if (file == found.sounds.end() || made.contains(file->first)) continue;
 
-        Sound& one = found->second;
+        TrackFile& one = file->second;
 
         if (!one.taken) {
             if (std::find(other_discs.begin(), other_discs.end(), one.within) == other_discs.end()) other_discs.push_back(one.within);
@@ -805,18 +825,41 @@ tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal:
             one.taken = true;
         }
 
-        listed_as.emplace(found->first, std::pair{++on_disc[one.within], std::move(entry)});
+        made.emplace(file->first, std::pair{++on_disc[one.within], std::move(entry)});
     }
 
-    std::vector<const std::pair<const std::string, Sound>*> ordered;
+    return made;
+}
 
-    for (const auto& one : sounds)
+}
+
+// The tracks in the folder `folder` of `files` and in the folders of its discs (`track_files`), as
+// their tags say them (`now` the year), the disc of a folder taken where the tags say none; in
+// order of their paths. What cannot be read is a track of its name alone. A playlist in the folder,
+// the one of them that lists most of its tracks (`playlist_chosen`), adds (W10b): the tracks in
+// other folders within it that it lists, each such folder a disc in the order it lists them
+// (`number_listed`); a number by its order on its disc where the tags give none; the artist and
+// the title of its "#EXTINF" where the tags give no title; and its name, which may name the album
+// (`Track::listed`, `listing_named`).
+tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal::Path folder, int now) {
+    std::vector<Track> made;
+    tal::Task<std::optional<TrackFiles>> finding = track_files(files, folder);
+    std::optional<TrackFiles> found = co_await std::move(finding);
+
+    if (!found) co_return made;
+
+    tal::Task<ChosenList> choosing = playlist_chosen(files, *found);
+    ChosenList listing = co_await std::move(choosing);
+    const std::map<std::string, std::pair<int, Listed>> listed_as = number_listed(*found, std::move(listing.lines));
+    std::vector<const std::pair<const std::string, TrackFile>*> ordered;
+
+    for (const auto& one : found->sounds)
         if (one.second.taken) ordered.push_back(&one);
 
     std::sort(ordered.begin(), ordered.end(), [](const auto* one, const auto* other) { return one->second.where.text() < other->second.where.text(); });
 
     for (const auto* entry : ordered) {
-        const Sound& sounded = entry->second;
+        const TrackFile& sounded = entry->second;
         Track one;
 
         one.where = sounded.where;
@@ -841,7 +884,7 @@ tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal:
                 if (one.artist.empty()) one.artist = line.artist;
             }
 
-            one.listed = listing_name;
+            one.listed = listing.name;
         }
 
         made.push_back(track_tidied(std::move(one)));

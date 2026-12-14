@@ -619,74 +619,38 @@ Quality series_quality(const std::vector<Quality>& episodes) {
     return made;
 }
 
+// What the title `one` comes to before it is weighed against the library: the quality of its
+// release (a film's) or of each episode, its gigabytes and hours, whether a copy of it is a bootleg,
+// whether it has Polish sound and subtitles, the release it is shown by.
+[[nodiscard]] Weighed weighed_of(const Appraised& one) {
+    Weighed made;
+
+    if (one.form == Form::film && one.release) {
+        made.quality = quality_of(*one.release, one.reference);
+        made.release = one.release;
+        made.bytes = one.release->size;
+        made.hours = one.release->length ? static_cast<double>(one.release->length->count()) / 3600.0 : 0.0;
+        made.bootleg = one.release->bootleg;
+        made.polish_sound = polish_in(one.release->sounds);
+        made.polish_subtitles = polish_in(one.release->subtitles);
+    }
+
+    for (const Episodic& episode : one.episodes) {
+        made.episodes.push_back(quality_of(episode.release, std::nullopt));
+        made.bytes += episode.release.size;
+        made.hours += episode.release.length ? static_cast<double>(episode.release.length->count()) / 3600.0 : 0.0;
+        made.bootleg = made.bootleg || episode.release.bootleg;
+
+        if (!made.release) made.release = episode.release;
+    }
+
+    return made;
 }
 
-// What the titles `titles` of a library suggest, weighed together against the ratings of the
-// library (`prior`) and IMDb's counts of genres (`counted`), by the year `now`. Each film by the
-// quality of its release, each series by the median of its episodes' (`series_quality`), a factor
-// not known taken as is usual in the library (`quality_filled`); its value its weighted rating
-// lifted by the genres the library leans to (`genre_affinity`, `genre_lift`). Of the films known by
-// the same number, all but the best are copies: the best by quality, or within five points by
-// Polish sound, then Polish subtitles, then the smaller (a copy is no classic: the title stays in the
-// better one). A title whose chance of being kept
-// (`keep_chance`, by how its value, quality and gigabytes an hour stand against the library's,
-// `robust_z`, weighed as the decisions `lessons` teach, `keep_learned`) is below 0.3 is suggested to remove ("remove:<place>", ranked by the gigabytes it
-// frees times the chance it goes); another whose picture is known and whose quality lies 15 points
-// and more below the best it can be had in (`ceiling_of`) to replace ("upgrade:<place>", ranked by the points times how its
-// value stands, σ(z)); of a series not to remove, an episode 2.5 spreads and more below the median
-// of its season to replace ("upgrade:<place of the episode>").
-std::vector<Suggestion> appraisals_suggested(const std::vector<Appraised>& titles, const RatingPrior& prior, const std::vector<std::uint32_t>& counted, const std::vector<KeepLesson>& lessons, int now) {
-    std::vector<Weighed> weighed(titles.size());
-    std::vector<Quality> library;
-    std::vector<std::uint32_t> genres;
-
-    for (std::size_t at = 0; at < titles.size(); ++at) {
-        const Appraised& one = titles[at];
-        Weighed& made = weighed[at];
-
-        if (one.form == Form::film && one.release) {
-            made.quality = quality_of(*one.release, one.reference);
-            made.release = one.release;
-            made.bytes = one.release->size;
-            made.hours = one.release->length ? static_cast<double>(one.release->length->count()) / 3600.0 : 0.0;
-            made.bootleg = one.release->bootleg;
-            made.polish_sound = polish_in(one.release->sounds);
-            made.polish_subtitles = polish_in(one.release->subtitles);
-            library.push_back(*made.quality);
-        }
-
-        for (const Episodic& episode : one.episodes) {
-            made.episodes.push_back(quality_of(episode.release, std::nullopt));
-            made.bytes += episode.release.size;
-            made.hours += episode.release.length ? static_cast<double>(episode.release.length->count()) / 3600.0 : 0.0;
-            made.bootleg = made.bootleg || episode.release.bootleg;
-            library.push_back(made.episodes.back());
-
-            if (!made.release) made.release = episode.release;
-        }
-
-        if (one.genres != 0) genres.push_back(one.genres);
-    }
-
-    const std::array<double, factors> usual = factors_usual(library);
-    const std::array<double, 28> affinity = genre_affinity(genres, counted);
-    const bool genres_known = counted.size() == affinity.size() + 1;
-
-    for (std::size_t at = 0; at < titles.size(); ++at) {
-        Weighed& made = weighed[at];
-
-        if (made.quality) made.quality = quality_filled(*made.quality, usual);
-
-        for (Quality& episode : made.episodes) episode = quality_filled(episode, usual);
-
-        if (!made.episodes.empty()) made.quality = series_quality(made.episodes);
-
-        made.weighted = weighted_rating(titles[at].rated, prior);
-        made.lift = genre_lift(titles[at].genres, affinity);
-        made.value = made.weighted + made.lift;
-    }
-
-    // The copies: the films known by the same number, the best of each kept apart.
+// Marks the copies among the films `titles`, weighed as `weighed`: of the films known by the same
+// number, all but the best, each with the place and quality of the best. The best by quality, or
+// within five points by Polish sound, then Polish subtitles, then the smaller, then the place.
+void mark_copies(std::vector<Weighed>& weighed, const std::vector<Appraised>& titles) {
     std::map<std::string, std::vector<std::size_t>> by_key;
 
     for (std::size_t at = 0; at < titles.size(); ++at)
@@ -720,6 +684,143 @@ std::vector<Suggestion> appraisals_suggested(const std::vector<Appraised>& title
             weighed[at].copy_quality = weighed[best].quality->score;
         }
     }
+}
+
+// Adds to `into` the episodes of the series `one`, weighed as `made` and assessed as `assessed`,
+// that stand 2.5 spreads and more below the median of their season: each to replace, ranked by
+// the points it lies below times `sigma`, how the value of the series stands.
+void suggest_outlying(std::vector<Suggestion>& into, const Appraised& one, const Weighed& made, const Assessed& assessed, double sigma) {
+    std::map<int, std::vector<std::size_t>> seasons;
+
+    for (std::size_t episode = 0; episode < one.episodes.size(); ++episode) seasons[one.episodes[episode].season].push_back(episode);
+
+    for (const auto& [season, in_season] : seasons) {
+        std::vector<double> scores;
+
+        for (const std::size_t episode : in_season) scores.push_back(made.episodes[episode].score);
+
+        const Spread spread = spread_of(scores, least_season_spread);
+
+        for (const std::size_t episode : in_season) {
+            const double z = robust_z(made.episodes[episode].score, spread);
+
+            if (z >= outlying_below) continue;
+
+            const Episodic& file = one.episodes[episode];
+            Suggestion outlying;
+            Assessed of_episode = assessed;
+
+            of_episode.quality = made.episodes[episode];
+            of_episode.release = file.release;
+            of_episode.bytes = file.release.size;
+            of_episode.episode = file.place;
+            of_episode.season_quality = spread.median;
+            of_episode.ceiling.reset();
+            outlying.group = Suggested::upgrade;
+            outlying.key = "upgrade:" + file.place;
+            outlying.place = one.place;
+            outlying.name = one.name + " · " + episode_code(file.season, file.number);
+            outlying.season = file.season;
+            outlying.print = file.print;
+            outlying.item = one.item;
+            outlying.priority = (spread.median - made.episodes[episode].score) / 100.0 * sigma;
+            outlying.assessed = of_episode;
+            into.push_back(std::move(outlying));
+        }
+    }
+}
+
+// Adds to `into` what the title `one`, weighed as `made` and assessed as `assessed`, suggests: to
+// remove it, when its chance of being kept is below 0.3 (ranked by the gigabytes it frees times
+// the chance it goes); else to replace it, when its picture is known and its quality lies 15 points
+// and more below the best it can be had in (`ceiling_of`; ranked by the points times σ of its
+// value's z), and to replace each of its episodes that stands out below its season
+// (`suggest_outlying`).
+void suggest_title(std::vector<Suggestion>& into, const Appraised& one, const Weighed& made, Assessed assessed) {
+    Suggestion suggested;
+
+    suggested.place = one.place;
+    suggested.name = one.name;
+    suggested.print = one.print;
+    suggested.item = one.item;
+
+    if (1.0 - assessed.keep >= 1.0 - removing_below) {
+        suggested.group = Suggested::remove;
+        suggested.key = "remove:" + one.place;
+        suggested.priority = static_cast<double>(made.bytes) / 1e9 * (1.0 - assessed.keep);
+        suggested.assessed = std::move(assessed);
+        into.push_back(std::move(suggested));
+
+        return;
+    }
+
+    Quality ceiling = quality_of(ceiling_of(one.form, one.year), std::nullopt);
+
+    ceiling.parts[static_cast<std::size_t>(Factor::whole)] = 1.0;
+    ceiling.known[static_cast<std::size_t>(Factor::whole)] = true;
+    ceiling.score = quality_scored(ceiling.parts, ceiling.known);
+    assessed.ceiling = ceiling.score;
+
+    const double sigma = 1.0 / (1.0 + std::exp(-assessed.features.value));
+
+    if (made.quality->known[static_cast<std::size_t>(Factor::picture)] && ceiling.score - made.quality->score >= replacing_from) {
+        suggested.group = Suggested::upgrade;
+        suggested.key = "upgrade:" + one.place;
+        suggested.priority = (ceiling.score - made.quality->score) / 100.0 * sigma;
+        suggested.assessed = assessed;
+        into.push_back(suggested);
+    }
+
+    suggest_outlying(into, one, made, assessed, sigma);
+}
+
+}
+
+// What the titles `titles` of a library suggest, weighed together against the ratings of the
+// library (`prior`) and IMDb's counts of genres (`counted`), by the year `now`. Each film by the
+// quality of its release, each series by the median of its episodes' (`series_quality`), a factor
+// not known taken as is usual in the library (`quality_filled`); its value its weighted rating
+// lifted by the genres the library leans to (`genre_affinity`, `genre_lift`). Of the films known by
+// the same number, all but the best are copies (`mark_copies`; a copy is no classic: the title
+// stays in the better one). Each title's chance of being kept (`keep_chance`) is by how its value,
+// quality and gigabytes an hour stand against the library's (`robust_z`), weighed as the decisions
+// `lessons` teach (`keep_learned`); by it and its quality a title is suggested to remove or to
+// replace, and so are the episodes of a series that stand out below their season
+// (`suggest_title`).
+std::vector<Suggestion> appraisals_suggested(const std::vector<Appraised>& titles, const RatingPrior& prior, const std::vector<std::uint32_t>& counted, const std::vector<KeepLesson>& lessons, int now) {
+    std::vector<Weighed> weighed;
+    std::vector<Quality> library;
+    std::vector<std::uint32_t> genres;
+
+    for (const Appraised& one : titles) {
+        const Weighed& made = weighed.emplace_back(weighed_of(one));
+
+        if (made.quality) library.push_back(*made.quality);
+
+        library.insert(library.end(), made.episodes.begin(), made.episodes.end());
+
+        if (one.genres != 0) genres.push_back(one.genres);
+    }
+
+    const std::array<double, factors> usual = factors_usual(library);
+    const std::array<double, 28> affinity = genre_affinity(genres, counted);
+    const bool genres_known = counted.size() == affinity.size() + 1;
+
+    for (std::size_t at = 0; at < titles.size(); ++at) {
+        Weighed& made = weighed[at];
+
+        if (made.quality) made.quality = quality_filled(*made.quality, usual);
+
+        for (Quality& episode : made.episodes) episode = quality_filled(episode, usual);
+
+        if (!made.episodes.empty()) made.quality = series_quality(made.episodes);
+
+        made.weighted = weighted_rating(titles[at].rated, prior);
+        made.lift = genre_lift(titles[at].genres, affinity);
+        made.value = made.weighted + made.lift;
+    }
+
+    mark_copies(weighed, titles);
 
     std::vector<double> values;
     std::vector<double> qualities;
@@ -773,79 +874,7 @@ std::vector<Suggestion> appraisals_suggested(const std::vector<Appraised>& title
         assessed.copy = made.copy;
         assessed.copy_of = made.copy_of;
         assessed.copy_quality = made.copy_quality;
-
-        Suggestion suggested;
-
-        suggested.place = one.place;
-        suggested.name = one.name;
-        suggested.print = one.print;
-        suggested.item = one.item;
-
-        if (1.0 - assessed.keep >= 1.0 - removing_below) {
-            suggested.group = Suggested::remove;
-            suggested.key = "remove:" + one.place;
-            suggested.priority = static_cast<double>(made.bytes) / 1e9 * (1.0 - assessed.keep);
-            suggested.assessed = assessed;
-            made_all.push_back(std::move(suggested));
-
-            continue;
-        }
-
-        Quality ceiling = quality_of(ceiling_of(one.form, one.year), std::nullopt);
-
-        ceiling.parts[static_cast<std::size_t>(Factor::whole)] = 1.0;
-        ceiling.known[static_cast<std::size_t>(Factor::whole)] = true;
-        ceiling.score = quality_scored(ceiling.parts, ceiling.known);
-        assessed.ceiling = ceiling.score;
-
-        const double sigma = 1.0 / (1.0 + std::exp(-features.value));
-
-        if (made.quality->known[static_cast<std::size_t>(Factor::picture)] && ceiling.score - made.quality->score >= replacing_from) {
-            suggested.group = Suggested::upgrade;
-            suggested.key = "upgrade:" + one.place;
-            suggested.priority = (ceiling.score - made.quality->score) / 100.0 * sigma;
-            suggested.assessed = assessed;
-            made_all.push_back(suggested);
-        }
-
-        std::map<int, std::vector<std::size_t>> seasons;
-
-        for (std::size_t episode = 0; episode < one.episodes.size(); ++episode) seasons[one.episodes[episode].season].push_back(episode);
-
-        for (const auto& [season, in_season] : seasons) {
-            std::vector<double> scores;
-
-            for (const std::size_t episode : in_season) scores.push_back(made.episodes[episode].score);
-
-            const Spread spread = spread_of(scores, least_season_spread);
-
-            for (const std::size_t episode : in_season) {
-                const double z = robust_z(made.episodes[episode].score, spread);
-
-                if (z >= outlying_below) continue;
-
-                const Episodic& file = one.episodes[episode];
-                Suggestion outlying;
-                Assessed of_episode = assessed;
-
-                of_episode.quality = made.episodes[episode];
-                of_episode.release = file.release;
-                of_episode.bytes = file.release.size;
-                of_episode.episode = file.place;
-                of_episode.season_quality = spread.median;
-                of_episode.ceiling.reset();
-                outlying.group = Suggested::upgrade;
-                outlying.key = "upgrade:" + file.place;
-                outlying.place = one.place;
-                outlying.name = one.name + " · " + episode_code(file.season, file.number);
-                outlying.season = file.season;
-                outlying.print = file.print;
-                outlying.item = one.item;
-                outlying.priority = (spread.median - made.episodes[episode].score) / 100.0 * sigma;
-                outlying.assessed = of_episode;
-                made_all.push_back(std::move(outlying));
-            }
-        }
+        suggest_title(made_all, one, made, std::move(assessed));
     }
 
     return made_all;

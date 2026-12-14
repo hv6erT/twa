@@ -915,37 +915,14 @@ void Intake::twins_joined() {
     }
 }
 
-// The sources asked of the album of the item `item` (`AlbumInquired`), in the background: its
-// tracks read with the rest of its folder (its artist a clue only when its tags credit one); its
-// barcode and catalogue number, and the numbers of MusicBrainz its album.nfo gives (W10b); the
-// disc ID of its log or cue sheet (`disc_read`) and
-// the releases MusicBrainz names for it; without numbers of MusicBrainz in its tags, what AcoustID
-// hears of a few of its tracks when it is on and fpcalc is beside the program (`listened`); then
-// the releases of its artist and title (else of the titles of its tracks; neither when its tags
-// name its releases), those named by its tags, its disc and AcoustID among them, weighed
-// (`albums_judged`). One the person chose a release for
-// meanwhile takes it (`release_chosen`); else one nobody touched takes the best album, when it is
-// certain or, the disk unsure of it, close (`album_chosen`); one named by its folder alone (no
-// album in its tags) the sources answered for, not certain, is to be decided and goes in only as
-// chosen, unless its album chooses alone (`alone_at`, by the shares of the albums). One left as it
-// was is weighed anew (`examine`), for what it is furnished with. The
-// trouble of a source is kept to say.
-tal::Task<void> Intake::album_inquired(std::size_t item) {
-    co_await gate_->passed();
+namespace {
 
-    const Item before = items_[item];
-    const int now = this_year(clock_);
-    const std::shared_ptr<Inquiry> inquiry = music_inquiry();
-    AlbumInquired made;
-
-    try {
-        made.clues.tracks = co_await album_tracks(files_, before.entry.where, now);
-        made.rest = co_await files_->list(before.entry.where);
-    } catch (const tal::Trouble& why) {
-        made.why = why.what();
-    }
-
-    AlbumClues& clues = made.clues;
+// Fills `clues` of the album `before` from the tracks in them: its artist (when a track credits
+// one), album, year and marks of its edition, its discs, the barcode and the catalogue number of
+// the tags (the first track that has one; the catalogue number else of the name of the folder,
+// W10b). What to ask the sources of it: the titles of its tracks, the releases its tags name, the
+// barcode and the catalogue number.
+AlbumAsked fill_clues(AlbumClues& clues, const Intake::Item& before) {
     AlbumAsked asked;
 
     clues.artist = std::any_of(clues.tracks.begin(), clues.tracks.end(), [](const Track& one) { return !one.credited().empty(); }) ? before.found.artist : std::string{};
@@ -961,8 +938,6 @@ tal::Task<void> Intake::album_inquired(std::size_t item) {
         if (!one.release_id.empty() && std::find(asked.releases.begin(), asked.releases.end(), one.release_id) == asked.releases.end()) asked.releases.push_back(one.release_id);
     }
 
-    // W10b: the barcode and the catalogue number of the tags (the first track that has one), the
-    // catalogue number else of the name of the folder; the numbers of MusicBrainz of album.nfo.
     for (const Track& one : clues.tracks) {
         if (clues.barcode.empty()) clues.barcode = one.barcode;
 
@@ -974,91 +949,88 @@ tal::Task<void> Intake::album_inquired(std::size_t item) {
     asked.barcode = clues.barcode;
     asked.catalog = clues.catalog;
 
-    const auto described = std::find_if(made.rest.begin(), made.rest.end(), [](const tal::fs::Entry& one) { return tal::text::lowered(std::string{one.where.name()}) == "album.nfo"; });
+    return asked;
+}
 
-    if (described != made.rest.end()) {
-        std::optional<tal::Bytes> bytes;
+}
 
-        try {
-            bytes = co_await files_->read(described->where);
-        } catch (const tal::Trouble&) {
-        }
+// Adds to `clues` and `asked` the numbers of MusicBrainz of album.nfo among `rest` (W10b): its
+// release, asked first, and its group of releases.
+tal::Task<void> Intake::add_described(const std::vector<tal::fs::Entry>& rest, AlbumClues& clues, AlbumAsked& asked) {
+    const auto described = std::find_if(rest.begin(), rest.end(), [](const tal::fs::Entry& one) { return tal::text::lowered(std::string{one.where.name()}) == "album.nfo"; });
 
-        if (const std::optional<Nfo> nfo = bytes ? Nfo::read(tal::text::of(*bytes)) : std::nullopt; nfo && nfo->kind() == NfoKind::album) {
-            if (std::string id = tal::text::lowered(nfo->value("musicbrainzalbumid")); !id.empty()) {
-                clues.described.insert(id);
+    if (described == rest.end()) co_return;
 
-                if (std::find(asked.releases.begin(), asked.releases.end(), id) == asked.releases.end()) asked.releases.insert(asked.releases.begin(), std::move(id));
-            }
+    std::optional<tal::Bytes> bytes;
 
-            if (std::string id = tal::text::lowered(nfo->value("musicbrainzreleasegroupid")); !id.empty()) {
-                clues.described.insert(id);
-                asked.groups.push_back(std::move(id));
-            }
-        }
+    try {
+        bytes = co_await files_->read(described->where);
+    } catch (const tal::Trouble&) {
     }
 
-    asked.artist = clues.artist == various_artists ? std::string{} : clues.artist;
+    const std::optional<Nfo> nfo = bytes ? Nfo::read(tal::text::of(*bytes)) : std::nullopt;
 
-    if (asked.releases.empty()) {
-        asked.album = clues.album;
-    } else {
-        asked.titles.clear();
+    if (!nfo || nfo->kind() != NfoKind::album) co_return;
+
+    if (std::string id = tal::text::lowered(nfo->value("musicbrainzalbumid")); !id.empty()) {
+        clues.described.insert(id);
+
+        if (std::find(asked.releases.begin(), asked.releases.end(), id) == asked.releases.end()) asked.releases.insert(asked.releases.begin(), std::move(id));
     }
 
-    if (!clues.tracks.empty() && clues.discs <= 1) {
-        made.disc = co_await disc_read(made.rest, clues.tracks.size() == 1 ? clues.tracks.front().length : std::nullopt);
+    if (std::string id = tal::text::lowered(nfo->value("musicbrainzreleasegroupid")); !id.empty()) {
+        clues.described.insert(id);
+        asked.groups.push_back(std::move(id));
+    }
+}
 
-        if (!made.disc.empty()) {
-            try {
-                for (const AlbumRelease& one : co_await inquiry->releases(AlbumAsked{{}, {}, {}, made.disc, {}})) {
-                    clues.read.insert(one.id);
+// Adds to `made` the disc ID of an album of one disc (`disc_read`) and to its clues and `asked`
+// the releases `inquiry` names for it; the trouble of the source is kept to say.
+tal::Task<void> Intake::add_disc(AlbumInquired& made, AlbumAsked& asked, std::shared_ptr<Inquiry> inquiry) {
+    AlbumClues& clues = made.clues;
 
-                    if (std::find(asked.releases.begin(), asked.releases.end(), one.id) == asked.releases.end()) asked.releases.push_back(one.id);
-                }
-            } catch (const tal::Trouble& why) {
-                made.why = why.what();
-            }
+    made.disc = co_await disc_read(made.rest, clues.tracks.size() == 1 ? clues.tracks.front().length : std::nullopt);
+
+    if (made.disc.empty()) co_return;
+
+    try {
+        for (const AlbumRelease& one : co_await inquiry->releases(AlbumAsked{{}, {}, {}, made.disc, {}})) {
+            clues.read.insert(one.id);
+
+            if (std::find(asked.releases.begin(), asked.releases.end(), one.id) == asked.releases.end()) asked.releases.push_back(one.id);
         }
+    } catch (const tal::Trouble& why) {
+        made.why = why.what();
     }
+}
 
+// Adds to the clues of `made` and to `asked` what AcoustID hears of a few tracks of an album
+// (`listened`), when it is on and fpcalc is beside the program: the tracks heard and printed, the
+// releases heard; the trouble of hearing is kept to say, unless no key was given.
+tal::Task<void> Intake::add_heard(AlbumInquired& made, AlbumAsked& asked) {
+    AlbumClues& clues = made.clues;
     const auto hearing = std::find_if(music_.begin(), music_.end(), [](const std::shared_ptr<Source>& one) { return one->id() == "acoustid"; });
 
-    if (!clues.tracks.empty() && asked.releases.empty() && hearing != music_.end() && co_await fpcalc_present()) {
-        const Listened heard = co_await listened(clues.tracks, **hearing, fpcalc_path());
+    if (hearing == music_.end() || !co_await fpcalc_present()) co_return;
 
-        clues.heard = heard.heard;
-        clues.printed = heard.printed;
+    const Listened heard = co_await listened(clues.tracks, **hearing, fpcalc_path());
 
-        if (heard.printed == 0 && !heard.why.empty() && !heard.keyless) made.why = heard.why;
+    clues.heard = heard.heard;
+    clues.printed = heard.printed;
 
-        for (const std::string& id : heard.releases)
-            if (std::find(asked.releases.begin(), asked.releases.end(), id) == asked.releases.end()) asked.releases.push_back(id);
-    }
+    if (heard.printed == 0 && !heard.why.empty() && !heard.keyless) made.why = heard.why;
 
-    if (!clues.tracks.empty() && (!asked.album.empty() || !asked.titles.empty() || !asked.releases.empty())) {
-        try {
-            made.releases = co_await inquiry->releases(asked);
-        } catch (const tal::Trouble& why) {
-            made.why = why.what();
-        }
+    for (const std::string& id : heard.releases)
+        if (std::find(asked.releases.begin(), asked.releases.end(), id) == asked.releases.end()) asked.releases.push_back(id);
+}
 
-        try {
-            co_await inquiry->kept();
-        } catch (const tal::Trouble&) {
-        }
-    }
-
-    made.judged = albums_judged(clues, made.releases);
-    made.done = true;
-
-    if (item >= items_.size() || items_[item].name != before.name || !items_[item].album) {
-        --inquiring_;
-        changed();
-
-        co_return;
-    }
-
+// The item `item` takes what was inquired of its album, `made`. One the person chose a release for
+// meanwhile takes it (`release_chosen`); else one nobody touched takes the best album, when it is
+// certain or, the disk unsure of it, close (`album_chosen`); one named by its folder alone (no
+// album in its tags) the sources answered for, not certain, is to be decided and goes in only as
+// chosen, unless its album chooses alone (`alone_at`, by the shares of the albums). One left as it
+// was is weighed anew (`examine`), for what it is furnished with.
+void Intake::take_album(std::size_t item, AlbumInquired made) {
     Item& one = items_[item];
     std::optional<AlbumRelease> wanted = std::move(one.album->wanted);
 
@@ -1092,9 +1064,81 @@ tal::Task<void> Intake::album_inquired(std::size_t item) {
     }
 
     if (!named && one.kept == Kept::none) examine(item);
+}
+
+// What the sources say of the album of the item `item`, once the gate lets it: its tracks as
+// their tags say them (`album_tracks`), the clues of them (`fill_clues`), the numbers of
+// MusicBrainz of its album.nfo (`add_described`); of one disc, the disc ID of its log or cue sheet
+// and the releases MusicBrainz names for it (`add_disc`); without numbers of MusicBrainz in its
+// tags, what AcoustID hears of a few of its tracks (`add_heard`); then the releases of its artist
+// and title (else of the titles of its tracks; neither when its tags name its releases), those
+// named by its tags, its disc and AcoustID among them, weighed (`albums_judged`). The item, still
+// there, takes them (`take_album`). The trouble of a source is kept to say.
+tal::Task<void> Intake::album_inquired(std::size_t item) {
+    co_await gate_->passed();
+
+    const Item before = items_[item];
+    const int now = this_year(clock_);
+    const std::shared_ptr<Inquiry> inquiry = music_inquiry();
+    AlbumInquired made;
+
+    try {
+        made.clues.tracks = co_await album_tracks(files_, before.entry.where, now);
+        made.rest = co_await files_->list(before.entry.where);
+    } catch (const tal::Trouble& why) {
+        made.why = why.what();
+    }
+
+    AlbumClues& clues = made.clues;
+    AlbumAsked asked = fill_clues(clues, before);
+    tal::Task<void> describing = add_described(made.rest, clues, asked);
+
+    co_await std::move(describing);
+
+    asked.artist = clues.artist == various_artists ? std::string{} : clues.artist;
+
+    if (asked.releases.empty()) {
+        asked.album = clues.album;
+    } else {
+        asked.titles.clear();
+    }
+
+    if (!clues.tracks.empty() && clues.discs <= 1) {
+        tal::Task<void> reading = add_disc(made, asked, inquiry);
+
+        co_await std::move(reading);
+    }
+
+    if (!clues.tracks.empty() && asked.releases.empty()) {
+        tal::Task<void> hearing = add_heard(made, asked);
+
+        co_await std::move(hearing);
+    }
+
+    if (!clues.tracks.empty() && (!asked.album.empty() || !asked.titles.empty() || !asked.releases.empty())) {
+        try {
+            made.releases = co_await inquiry->releases(asked);
+        } catch (const tal::Trouble& why) {
+            made.why = why.what();
+        }
+
+        try {
+            co_await inquiry->kept();
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    made.judged = albums_judged(clues, made.releases);
+    made.done = true;
+
+    const bool there = item < items_.size() && items_[item].name == before.name && items_[item].album;
+
+    if (there) take_album(item, std::move(made));
 
     --inquiring_;
-    recalled(item);
+
+    if (there) recalled(item);
+
     changed();
 }
 
@@ -1582,80 +1626,84 @@ tal::Task<std::optional<tal::Bytes>> Intake::drawn(std::vector<Poster> found, st
     co_return made;
 }
 
-// What a film or a series `one` coming in is furnished with (`made`), from the source that named
-// it, in the folder where it goes: its poster and background (`Furnish::artwork`), unless it brings
-// its own or the folder has them; its description (`Furnish::descriptions`): a new one, or its own
-// completed in place of it, or, when it replaces the one there, the one of the library completed
-// (put into the trash first when it stays where the film goes); nothing when the folder has one
-// and both stay. The source is the one that named it (not when it was named by hand since: the
-// source named another film), else the number its own description gives (of TMDB or IMDb); nothing
-// for an item no source named. What cannot be fetched is left out, `why` saying so; what it lacks
-// is said all the same (`lacking`). Under review, an item in its place is furnished in its own
-// folder, its own description left as it is; a poster too small there gives way to a wider one of
-// the source (`narrow`, how wide it was); only what is reported is sought, and the sources are
-// asked to name a film only when it lacks anything. A description of another film beside it
-// (`misdescribed`) gives way to a new one from the source: put into the library's trash in place,
-// left behind (into the trash when moving) as it comes in.
-tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
-    const std::shared_ptr<Inquiry> inquiry = recognition_ != nullptr ? recognition_->inquiry() : nullptr;
-    const bool in_place = reviewing_ && one.known.standing == Standing::placed;
+// What the film or series `one` coming in lacks and may be furnished with, and where it goes:
+// its folder (its own, under review in its place; else the one it goes to), the description there,
+// whether it is in its place, whether a description of another film lies beside it
+// (`misdescribed`), whether it replaces the one there, its own description (`own`), how wide the
+// poster there is when narrow posters are reported (`wide`, `narrow`), whether a poster, a
+// background, a description is wanted, and what it lacks all the same (`lacking`). None when
+// nothing is to be sought: nothing to furnish with, nothing reported, an item in its place
+// without a folder of its own and well described, or, under review, nothing lacking.
+tal::Task<std::optional<Intake::FilmWanted>> Intake::film_wanted(const Item& one) {
+    FilmWanted made;
+
+    made.in_place = reviewing_ && one.known.standing == Standing::placed;
+    made.misdescribed = furnish_.descriptions && one.known.form() == twa::Form::film && !one.known.misdescribed.empty();
+
     const bool missing = !reviewing_ || reports_.missing;
     const bool narrowing = reviewing_ && reports_.narrow;
 
-    const bool misdescribed = furnish_.descriptions && one.known.form() == twa::Form::film && !one.known.misdescribed.empty();
+    if ((!furnish_.artwork && !furnish_.descriptions) || (!missing && !narrowing && !made.misdescribed) || (made.in_place && !one.foldered && !made.misdescribed)) co_return std::nullopt;
 
-    if (inquiry == nullptr || (!furnish_.artwork && !furnish_.descriptions) || (!missing && !narrowing && !misdescribed) || (in_place && !one.foldered && !misdescribed)) co_return;
+    const bool series = one.known.form() == twa::Form::series;
+    const bool loose = made.in_place && !one.foldered;
 
-    const twa::Form form = one.known.form();
-    const bool series = form == twa::Form::series;
-    const bool loose = in_place && !one.foldered;
-    const tal::Path folder = loose ? one.entry.where.parent() : in_place ? one.entry.where : root_ / one.known.target.substr(0, one.known.target.find('/'));
+    made.folder = loose ? one.entry.where.parent() : made.in_place ? one.entry.where : root_ / one.known.target.substr(0, one.known.target.find('/'));
+    made.target = made.folder / (series ? "tvshow.nfo" : "movie.nfo");
+    made.replacing = one.clash && one.clash->settling == Settling::replace && !one.clash->series;
+
     const bool both = one.clash && one.clash->settling == Settling::both;
-    const bool replacing_there = one.clash && one.clash->settling == Settling::replace && !one.clash->series;
     const bool own_poster = std::any_of(one.files.begin(), one.files.end(), [](const Sifted& file) { return goes_as(file, {"poster", "folder", "cover"}); });
     const bool own_fanart = std::any_of(one.files.begin(), one.files.end(), [](const Sifted& file) { return goes_as(file, {"fanart", "backdrop", "background", "landscape"}); });
     // In its own folder the item's files tell what lies there, read once already (`laid_of`);
     // elsewhere the disk is asked.
-    const bool own_folder = in_place && !loose;
+    const bool own_folder = made.in_place && !loose;
     const auto lying = [this, &one, own_folder](tal::Path where) -> tal::Task<bool> {
         if (own_folder && where.parent().same(one.entry.where))
             co_return std::any_of(one.files.begin(), one.files.end(), [&where](const Sifted& file) { return file.from.same(where); });
 
         co_return co_await standing(files_, where);
     };
-    const bool poster_there = co_await lying(folder / "poster.jpg");
-    const bool fanart_there = co_await lying(folder / "fanart.jpg");
-    const NfoKind kind = series ? NfoKind::tvshow : NfoKind::movie;
-    const tal::Path target = folder / (series ? "tvshow.nfo" : "movie.nfo");
+    const bool poster_there = co_await lying(made.folder / "poster.jpg");
+    const bool fanart_there = co_await lying(made.folder / "fanart.jpg");
     const auto own_nfo = std::find_if(one.files.begin(), one.files.end(), [](const Sifted& file) { return file.said.lot == Lot::kept && file.said.ground == Ground::description && !file.to.empty(); });
+    const tal::Path& target = made.target;
     const bool swept = reviewing_ && reports_.junk && std::any_of(one.files.begin(), one.files.end(), [&target](const Sifted& file) { return file.said.lot != Lot::kept && file.from.same(target); });
     bool target_there = false;
     bool own_there = false;
-    std::optional<int> wide;
 
-    if (!swept) target_there = co_await lying(target);
+    made.own = own_nfo != one.files.end() ? &*own_nfo : nullptr;
+
+    if (!swept) target_there = co_await lying(made.target);
 
     if (both) own_there = co_await standing(files_, one.clash->present.parent() / (std::string{one.clash->present.stem()} + ".nfo"));
 
     if (furnish_.artwork && poster_there && narrowing && !loose) {
-        wide = sifted_wide(one.files, folder / "poster.jpg");
+        made.wide = sifted_wide(one.files, made.folder / "poster.jpg");
 
-        if (!wide) wide = co_await picture_wide(files_, folder / "poster.jpg");
+        if (!made.wide) made.wide = co_await picture_wide(files_, made.folder / "poster.jpg");
     }
 
-    const bool narrow_poster = wide && *wide < narrow_picture;
-    const bool poster_wanted = furnish_.artwork && missing && !loose && !own_poster && !poster_there;
-    const bool fanart_wanted = furnish_.artwork && missing && !loose && !own_fanart && !fanart_there;
-    const bool nfo_wanted = misdescribed || (furnish_.descriptions && missing && !loose && (own_nfo != one.files.end() ? !reviewing_ : replacing_there || (!target_there && !own_there)));
+    made.narrow = made.wide && *made.wide < narrow_picture;
+    made.poster = furnish_.artwork && missing && !loose && !own_poster && !poster_there;
+    made.fanart = furnish_.artwork && missing && !loose && !own_fanart && !fanart_there;
+    made.description = made.misdescribed || (furnish_.descriptions && missing && !loose && (made.own != nullptr ? !reviewing_ : made.replacing || (!target_there && !own_there)));
 
-    if (poster_wanted) made.lacking.emplace_back("poster.jpg");
+    if (made.poster) made.lacking.emplace_back("poster.jpg");
 
-    if (fanart_wanted) made.lacking.emplace_back("fanart.jpg");
+    if (made.fanart) made.lacking.emplace_back("fanart.jpg");
 
-    if (nfo_wanted && !misdescribed && own_nfo == one.files.end() && !replacing_there) made.lacking.emplace_back(target.name());
+    if (made.description && !made.misdescribed && made.own == nullptr && !made.replacing) made.lacking.emplace_back(made.target.name());
 
-    if (reviewing_ && made.lacking.empty() && !narrow_poster && !misdescribed) co_return;
+    if (reviewing_ && made.lacking.empty() && !made.narrow && !made.misdescribed) co_return std::nullopt;
 
+    co_return made;
+}
+
+// The number of TMDB or IMDb the film or series `one` is known by: the one of the source that
+// named it (not when it was named by hand since), else the one its own description gives; under
+// review, else the one `inquiry` judges certain now. None when none is known, `why` saying why.
+tal::Task<std::optional<Identity>> Intake::film_identity(const Item& one, std::shared_ptr<Inquiry> inquiry, std::string& why) {
     std::optional<Identity> named;
     const Candidate* best = one.known.consulted ? one.known.consulted->best() : nullptr;
 
@@ -1664,83 +1712,131 @@ tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
     for (const Identity& own : one.known.known)
         if (!named && (own.kind == "tmdb" || own.kind == "imdb")) named = own;
 
-    if (!named && reviewing_) {
-        std::optional<Consulted> said;
+    if (named || !reviewing_) co_return named;
 
-        try {
-            said = co_await inquiry->consulted(one.known.clues(), form, one.known.known, false);
-        } catch (const tal::Trouble& trouble) {
-            made.why = trouble.what();
-        }
+    std::optional<Consulted> said;
 
-        const Candidate* found = said ? said->best() : nullptr;
-
-        if (found != nullptr && said->judged.verdict == Verdict::certain) named = Identity{found->source, found->id};
-        else if (made.why.empty()) made.why = said::intake::film_unknown();
+    try {
+        said = co_await inquiry->consulted(one.known.clues(), one.known.form(), one.known.known, false);
+    } catch (const tal::Trouble& trouble) {
+        why = trouble.what();
     }
 
-    if (!named) co_return;
+    const Candidate* found = said ? said->best() : nullptr;
 
-    const Identity number = *named;
+    if (found != nullptr && said->judged.verdict == Verdict::certain) named = Identity{found->source, found->id};
+    else if (why.empty()) why = said::intake::film_unknown();
+
+    co_return named;
+}
+
+// The details of the film or series (`form`) known by `number`, from `inquiry`, asked once a
+// session (`described_` keeps them, and why they could not be had, said into `why` each time).
+tal::Task<std::optional<Details>> Intake::film_details(std::shared_ptr<Inquiry> inquiry, twa::Form form, Identity number, std::string& why) {
+    std::optional<Details> details;
+    const std::string described = number.kind + ":" + number.id;
+
+    if (const auto held = described_.find(described); held != described_.end()) {
+        details = held->second.first;
+
+        if (!held->second.second.empty()) why = held->second.second;
+    } else {
+        std::string failed;
+
+        try {
+            details = co_await inquiry->details(form, {number});
+        } catch (const tal::Trouble& trouble) {
+            failed = trouble.what();
+        }
+
+        described_[described] = {details, failed};
+
+        if (!failed.empty()) why = failed;
+    }
+
+    try {
+        co_await inquiry->kept();
+    } catch (const tal::Trouble&) {
+    }
+
+    co_return details;
+}
+
+// Adds to `made` the pictures `wanted` of the film or series `one` known by `number`, from
+// `inquiry`: its poster, or a wider one in place of a narrow one (`Furnished::narrow` how wide it
+// was), and its background.
+tal::Task<void> Intake::add_film_pictures(const Item& one, const FilmWanted& wanted, std::shared_ptr<Inquiry> inquiry, const Identity& number, Furnished& made) {
+    const twa::Form form = one.known.form();
     const std::vector<Identity> asked{number};
     const std::string source = source_named(number.kind);
+    const tal::Path poster = wanted.folder / "poster.jpg";
 
-    if (poster_wanted) {
+    if (wanted.poster) {
         const std::vector<Poster> posters = co_await pictures(inquiry, Picturing::posters, form, asked, made.why);
 
         std::optional<tal::Bytes> picture = co_await drawn(posters, made.why);
 
-        if (picture) made.adds.push_back(Furnishing{folder / "poster.jpg", std::move(*picture), said::intake::poster_from(source), {}, {}});
-    } else if (narrow_poster) {
+        if (picture) made.adds.push_back(Furnishing{poster, std::move(*picture), said::intake::poster_from(source), {}, {}});
+    } else if (wanted.narrow) {
         const std::vector<Poster> posters = co_await pictures(inquiry, Picturing::posters, form, asked, made.why);
 
         std::optional<tal::Bytes> picture = co_await drawn(posters, made.why);
         const std::optional<tal::media::Size> size = picture ? tal::media::size_of(*picture) : std::nullopt;
 
-        if (size && static_cast<int>(size->width) > *wide) {
-            made.narrow = *wide;
-            made.adds.push_back(Furnishing{folder / "poster.jpg", std::move(*picture), said::intake::bigger_poster(std::to_string(static_cast<int>(size->width)), source), folder / "poster.jpg", {}});
+        if (size && static_cast<int>(size->width) > *wanted.wide) {
+            made.narrow = *wanted.wide;
+            made.adds.push_back(Furnishing{poster, std::move(*picture), said::intake::bigger_poster(std::to_string(static_cast<int>(size->width)), source), poster, {}});
         }
     }
 
-    if (fanart_wanted) {
+    if (wanted.fanart) {
         const std::vector<Poster> backdrops = co_await pictures(inquiry, Picturing::backdrops, form, asked, made.why);
 
         std::optional<tal::Bytes> picture = co_await drawn(backdrops, made.why);
 
-        if (picture) made.adds.push_back(Furnishing{folder / "fanart.jpg", std::move(*picture), said::intake::fanart_from(source), {}, {}});
+        if (picture) made.adds.push_back(Furnishing{wanted.folder / "fanart.jpg", std::move(*picture), said::intake::fanart_from(source), {}, {}});
     }
+}
 
-    if (!nfo_wanted) co_return;
-
+// Adds to `made` the description of the film or series `one` known by `number`, its details from
+// `inquiry`: in place of a description of another film beside it (into the library's trash in its
+// place; left behind when moving), its own completed in place of it, the one of the library it
+// replaces completed (into the trash first when it stays where the film goes), else a new one.
+// Nothing when the details cannot be had, or a description completed gains nothing; what the
+// description of another film said is told beside what the new one says (`redescribed`).
+tal::Task<void> Intake::add_film_description(const Item& one, const FilmWanted& wanted, std::shared_ptr<Inquiry> inquiry, const Identity& number, Furnished& made) {
+    const twa::Form form = one.known.form();
+    const bool series = form == twa::Form::series;
+    const NfoKind kind = series ? NfoKind::tvshow : NfoKind::movie;
+    const std::string source = source_named(number.kind);
+    const tal::Path wrong = (one.foldered ? one.entry.where : one.entry.where.parent()) / one.known.misdescribed;
     std::optional<Nfo> base;
     tal::Path replacing;
     tal::Path trashed;
     std::string said_from = said::intake::nfo_from(source);
-    tal::Path to = target;
+    tal::Path to = wanted.target;
 
-    if (misdescribed) {
-        const tal::Path wrong = (one.foldered ? one.entry.where : one.entry.where.parent()) / one.known.misdescribed;
+    if (wanted.misdescribed) {
         const auto carried = std::find_if(one.files.begin(), one.files.end(), [&wrong](const Sifted& file) { return file.from.same(wrong) && !file.to.empty(); });
 
         said_from = said::intake::nfo_replaced(source);
 
-        if (in_place) {
+        if (wanted.in_place) {
             trashed = wrong;
             to = wrong;
         } else if (carried != one.files.end()) {
             replacing = wrong;
             to = carried->to;
         }
-    } else if (own_nfo != one.files.end()) {
-        base = co_await read_nfo(files_, own_nfo->from);
+    } else if (wanted.own != nullptr) {
+        base = co_await read_nfo(files_, wanted.own->from);
 
         if (!base) co_return;
 
-        replacing = own_nfo->from;
-        to = own_nfo->to;
+        replacing = wanted.own->from;
+        to = wanted.own->to;
         said_from = said::intake::own_completed();
-    } else if (replacing_there) {
+    } else if (wanted.replacing) {
         const tal::Path present = one.clash->present;
         const tal::Path common = present.parent() / (series ? "tvshow.nfo" : "movie.nfo");
         const tal::Path own = present.parent() / (std::string{present.stem()} + ".nfo");
@@ -1749,7 +1845,7 @@ tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
         if (common_there) {
             base = co_await read_nfo(files_, common);
 
-            if (present.parent().same(folder)) trashed = common;
+            if (present.parent().same(wanted.folder)) trashed = common;
         } else {
             base = co_await read_nfo(files_, own);
         }
@@ -1757,31 +1853,8 @@ tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
         if (base) said_from = said::intake::library_completed();
     }
 
-    std::optional<Details> details;
-    const std::string described = number.kind + ":" + number.id;
-
-    if (const auto held = described_.find(described); held != described_.end()) {
-        details = held->second.first;
-
-        if (!held->second.second.empty()) made.why = held->second.second;
-    } else {
-        std::string failed;
-
-        try {
-            details = co_await inquiry->details(form, asked);
-        } catch (const tal::Trouble& trouble) {
-            failed = trouble.what();
-        }
-
-        described_[described] = {details, failed};
-
-        if (!failed.empty()) made.why = failed;
-    }
-
-    try {
-        co_await inquiry->kept();
-    } catch (const tal::Trouble&) {
-    }
+    tal::Task<std::optional<Details>> asking = film_details(inquiry, form, number, made.why);
+    const std::optional<Details> details = co_await std::move(asking);
 
     if (!details) co_return;
 
@@ -1796,8 +1869,7 @@ tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
 
     if (!changed_now && base) co_return;
 
-    if (misdescribed) {
-        const tal::Path wrong = (one.foldered ? one.entry.where : one.entry.where.parent()) / one.known.misdescribed;
+    if (wanted.misdescribed) {
         const std::optional<Nfo> was = co_await read_nfo(files_, wrong);
 
         for (const auto& [tag, field] : {std::pair{"title", said::review::field_title()}, std::pair{"year", said::review::field_year()}, std::pair{"runtime", said::review::field_runtime()}})
@@ -1805,6 +1877,42 @@ tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
     }
 
     made.adds.push_back(Furnishing{to, tal::bytes(nfo.written()), said_from, trashed, replacing});
+}
+
+// What a film or a series `one` coming in is furnished with (`made`), from the source that named
+// it, in the folder where it goes (`film_wanted`): its poster and background (`Furnish::artwork`,
+// `add_film_pictures`), unless it brings its own or the folder has them; its description
+// (`Furnish::descriptions`, `add_film_description`). The source is the one that named it, else
+// the number its own description gives (`film_identity`); nothing for an item no source named.
+// What cannot be fetched is left out, `why` saying so; what it lacks is said all the same
+// (`lacking`). Under review, only what is reported is sought, and the sources are asked to name a
+// film only when it lacks anything.
+tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
+    const std::shared_ptr<Inquiry> inquiry = recognition_ != nullptr ? recognition_->inquiry() : nullptr;
+
+    if (inquiry == nullptr) co_return;
+
+    tal::Task<std::optional<FilmWanted>> weighing = film_wanted(one);
+    const std::optional<FilmWanted> wanted = co_await std::move(weighing);
+
+    if (!wanted) co_return;
+
+    made.lacking.insert(made.lacking.end(), wanted->lacking.begin(), wanted->lacking.end());
+
+    tal::Task<std::optional<Identity>> naming = film_identity(one, inquiry, made.why);
+    const std::optional<Identity> number = co_await std::move(naming);
+
+    if (!number) co_return;
+
+    tal::Task<void> picturing = add_film_pictures(one, *wanted, inquiry, *number, made);
+
+    co_await std::move(picturing);
+
+    if (!wanted->description) co_return;
+
+    tal::Task<void> describing = add_film_description(one, *wanted, inquiry, *number, made);
+
+    co_await std::move(describing);
 }
 
 // What an album `one` coming in is furnished with (`made`), from MusicBrainz and the Cover Art

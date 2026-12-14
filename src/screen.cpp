@@ -590,21 +590,36 @@ void Screen::begun() {
 // The commands with their keys, each hooked to what it does; each command's text comes from what
 // says it in the language spoken (`worded`, again after a change of language).
 void Screen::commanded() {
-    const auto added = [this](std::string id, std::function<std::string()> text, auto what) {
-        const std::optional<tal::Key> key = options_->key(id);
-        const std::shared_ptr<tal::Action> made = commands_.add(id, text(), key);
+    add_screen_commands();
+    add_folder_commands();
+    add_properties_commands();
+    add_file_commands();
+    add_sorting_commands();
+}
 
-        wording_.emplace_back(std::move(id), std::move(text));
-        hooks_.add(made->on<tal::Run>([what](tal::Run&) { what(); }));
-    };
+// Adds the command `id` with its key, its text from `text` (kept for a change of language), doing
+// `what` when it runs.
+void Screen::add_command(std::string id, std::function<std::string()> text, std::function<void()> what) {
+    const std::optional<tal::Key> key = options_->key(id);
+    const std::shared_ptr<tal::Action> made = commands_.add(id, text(), key);
 
-    const auto with_folder = [this](auto what) {
-        return [this, what] {
-            if (FolderCard* card = folder_card()) what(*card);
-        };
-    };
+    wording_.emplace_back(std::move(id), std::move(text));
+    hooks_.add(made->on<tal::Run>([what = std::move(what)](tal::Run&) { what(); }));
+}
 
-    added("palette", [=] { return said::commands::palette(); }, [this] {
+// Adds the command `id` as `add_command` does, doing `what` with the folder card of the active
+// pane, when there is one.
+void Screen::add_folder_command(std::string id, std::function<std::string()> text, std::function<void(FolderCard&)> what) {
+    add_command(std::move(id), std::move(text), [this, what = std::move(what)] {
+        if (FolderCard* card = folder_card()) what(*card);
+    });
+}
+
+// The commands of the screen, the panes and the cards: the palette, quit, the menu, about; the
+// panes in turn, by number and by side; the layouts; a new card, console, tree, library, its
+// options, tidying and history; a card closed, the next and the previous.
+void Screen::add_screen_commands() {
+    add_command("palette", [=] { return said::commands::palette(); }, [this] {
         tal::Layers* above = layers();
 
         if (above == nullptr || palette_->parent() != nullptr) return;
@@ -613,75 +628,83 @@ void Screen::commanded() {
         (void)above->open(palette_);
     });
 
-    added("quit", [=] { return said::commands::quit(); }, [this] { quitting(); });
-    added("menu", [=] { return said::commands::menu(); }, [this] {
+    add_command("quit", [=] { return said::commands::quit(); }, [this] { quitting(); });
+    add_command("menu", [=] { return said::commands::menu(); }, [this] {
         refreshed();
         menubar_->open(0);
     });
-    added("about", [=] { return said::commands::about(); }, [this] { about(); });
+    add_command("about", [=] { return said::commands::about(); }, [this] { about(); });
 
-    added("pane-next", [=] { return said::commands::pane_next(); }, [this] { workspace_->next(false); });
-    added("pane-previous", [=] { return said::commands::pane_previous(); }, [this] { workspace_->next(true); });
+    add_command("pane-next", [=] { return said::commands::pane_next(); }, [this] { workspace_->next(false); });
+    add_command("pane-previous", [=] { return said::commands::pane_previous(); }, [this] { workspace_->next(true); });
 
     for (std::size_t number = 1; number <= 9; ++number)
-        added("pane-" + std::to_string(number), [=] { return said::commands::pane_number(std::to_string(number)); }, [this, number] { (void)workspace_->focus(number); });
+        add_command("pane-" + std::to_string(number), [=] { return said::commands::pane_number(std::to_string(number)); }, [this, number] { (void)workspace_->focus(number); });
 
-    added("layouts", [=] { return said::commands::layouts(); }, [this] { layouted(); });
+    add_command("layouts", [=] { return said::commands::layouts(); }, [this] { layouted(); });
 
     for (const Layout& one : layouts()) {
         const std::string id = one.id;
 
-        added("layout-" + id, [=] { return said::commands::layout(named_layout(id)); }, [this, id] { workspace_->lay(id); });
+        add_command("layout-" + id, [=] { return said::commands::layout(named_layout(id)); }, [this, id] { workspace_->lay(id); });
     }
 
-    added("pane-left", [=] { return said::commands::pane_left(); }, [this] { (void)workspace_->focus(Side::left); });
-    added("pane-right", [=] { return said::commands::pane_right(); }, [this] { (void)workspace_->focus(Side::right); });
-    added("pane-up", [=] { return said::commands::pane_up(); }, [this] { (void)workspace_->focus(Side::up); });
-    added("pane-down", [=] { return said::commands::pane_down(); }, [this] { (void)workspace_->focus(Side::down); });
-    added("card-new", [=] { return said::commands::card_new(); }, [this] {
+    add_command("pane-left", [=] { return said::commands::pane_left(); }, [this] { (void)workspace_->focus(Side::left); });
+    add_command("pane-right", [=] { return said::commands::pane_right(); }, [this] { (void)workspace_->focus(Side::right); });
+    add_command("pane-up", [=] { return said::commands::pane_up(); }, [this] { (void)workspace_->focus(Side::up); });
+    add_command("pane-down", [=] { return said::commands::pane_down(); }, [this] { (void)workspace_->focus(Side::down); });
+    add_command("card-new", [=] { return said::commands::card_new(); }, [this] {
         if (Pane* pane = workspace_->active()) (void)workspace_->add(fresh(pane), *pane);
     });
-    added("console-new", [=] { return said::commands::console_new(); }, [this] { shelled(); });
-    added("tree", [=] { return said::commands::tree(); }, [this] { treed(); });
-    added("library-new", [=] { return said::commands::library_new(); }, [this] { library_->founding(); });
-    added("library-options", [=] { return said::commands::library_options(); }, [this] {
+    add_command("console-new", [=] { return said::commands::console_new(); }, [this] { shelled(); });
+    add_command("tree", [=] { return said::commands::tree(); }, [this] { treed(); });
+    add_command("library-new", [=] { return said::commands::library_new(); }, [this] { library_->founding(); });
+    add_command("library-options", [=] { return said::commands::library_options(); }, [this] {
         if (library_->shelved()) optioned(OptionsPart::library);
     });
-    added("library-tidy", [=] { return said::commands::library_tidy(); }, [this] { reviewing(); });
-    added("library-history", [=] { return said::commands::library_history(); }, [this] { library_->historied(); });
-    added("card-close", [=] { return said::commands::card_close(); }, [this] {
+    add_command("library-tidy", [=] { return said::commands::library_tidy(); }, [this] { reviewing(); });
+    add_command("library-history", [=] { return said::commands::library_history(); }, [this] { library_->historied(); });
+    add_command("card-close", [=] { return said::commands::card_close(); }, [this] {
         if (Pane* pane = workspace_->active(); pane != nullptr && pane->card() != nullptr) (void)workspace_->close(*pane->card());
     });
-    added("card-next", [=] { return said::commands::card_next(); }, [this] { workspace_->cycle(false); });
-    added("card-previous", [=] { return said::commands::card_previous(); }, [this] { workspace_->cycle(true); });
+    add_command("card-next", [=] { return said::commands::card_next(); }, [this] { workspace_->cycle(false); });
+    add_command("card-previous", [=] { return said::commands::card_previous(); }, [this] { workspace_->cycle(true); });
+}
 
-    added("folder-up", [=] { return said::commands::folder_up(); }, with_folder([](FolderCard& card) { card.up(); }));
-    added("folder-go", [=] { return said::commands::folder_go(); }, with_folder([this](FolderCard& card) { going(card.computer() ? std::string{} : card.folder().text(), false); }));
-    added("folder-back", [=] { return said::commands::folder_back(); }, with_folder([](FolderCard& card) { card.back(); }));
-    added("folder-forward", [=] { return said::commands::folder_forward(); }, with_folder([](FolderCard& card) { card.forward(); }));
-    added("folder-refresh", [=] { return said::commands::folder_refresh(); }, [this] {
+// The commands of folders: up, go, back, forward, refresh (a card of properties again), the marks,
+// open (in a pane, with a program), the filter, the hidden entries, the cards that follow.
+void Screen::add_folder_commands() {
+    add_folder_command("folder-up", [=] { return said::commands::folder_up(); }, [](FolderCard& card) { card.up(); });
+    add_folder_command("folder-go", [=] { return said::commands::folder_go(); }, [this](FolderCard& card) { going(card.computer() ? std::string{} : card.folder().text(), false); });
+    add_folder_command("folder-back", [=] { return said::commands::folder_back(); }, [](FolderCard& card) { card.back(); });
+    add_folder_command("folder-forward", [=] { return said::commands::folder_forward(); }, [](FolderCard& card) { card.forward(); });
+    add_command("folder-refresh", [=] { return said::commands::folder_refresh(); }, [this] {
         if (PropertiesCard* properties = properties_card()) properties->refresh();
         else if (FolderCard* folder = folder_card()) folder->reread();
     });
-    added("select-toggle", [=] { return said::commands::select_toggle(); }, with_folder([](FolderCard& card) { card.toggle(); }));
-    added("select-up", [=] { return said::commands::select_up(); }, with_folder([](FolderCard& card) { card.stepped(true); }));
-    added("select-down", [=] { return said::commands::select_down(); }, with_folder([](FolderCard& card) { card.stepped(false); }));
-    added("select-all", [=] { return said::commands::select_all(); }, with_folder([](FolderCard& card) { card.select_all(true); }));
-    added("select-none", [=] { return said::commands::select_none(); }, with_folder([](FolderCard& card) { card.select_all(false); }));
+    add_folder_command("select-toggle", [=] { return said::commands::select_toggle(); }, [](FolderCard& card) { card.toggle(); });
+    add_folder_command("select-up", [=] { return said::commands::select_up(); }, [](FolderCard& card) { card.stepped(true); });
+    add_folder_command("select-down", [=] { return said::commands::select_down(); }, [](FolderCard& card) { card.stepped(false); });
+    add_folder_command("select-all", [=] { return said::commands::select_all(); }, [](FolderCard& card) { card.select_all(true); });
+    add_folder_command("select-none", [=] { return said::commands::select_none(); }, [](FolderCard& card) { card.select_all(false); });
 
-    added("open", [=] { return said::commands::open(); }, with_folder([](FolderCard& card) { card.picked(card.cursor()); }));
-    added("open-in", [=] { return said::commands::open_in(); }, [this] { opened_in(); });
-    added("open-with", [=] { return said::commands::open_with(); }, [this] { opened_with(); });
-    added("filter", [=] { return said::commands::filter(); }, [this] { filtered(); });
-    added("hidden", [=] { return said::commands::hidden(); }, [this] {
+    add_folder_command("open", [=] { return said::commands::open(); }, [](FolderCard& card) { card.picked(card.cursor()); });
+    add_command("open-in", [=] { return said::commands::open_in(); }, [this] { opened_in(); });
+    add_command("open-with", [=] { return said::commands::open_with(); }, [this] { opened_with(); });
+    add_command("filter", [=] { return said::commands::filter(); }, [this] { filtered(); });
+    add_command("hidden", [=] { return said::commands::hidden(); }, [this] {
         Listing how = options_->listing();
 
         how.hidden = !how.hidden;
         options_->listing(how);
     });
-    added("preview", [=] { return said::commands::preview(); }, [this] { followed("preview"); });
-    added("properties", [=] { return said::commands::properties(); }, [this] { followed("properties"); });
+    add_command("preview", [=] { return said::commands::preview(); }, [this] { followed("preview"); });
+    add_command("properties", [=] { return said::commands::properties(); }, [this] { followed("properties"); });
+}
 
+// The commands of cards of properties: the rows sieved, compared, pinned, checked (those that
+// follow the folder card, from it), reported, taken from MusicBrainz.
+void Screen::add_properties_commands() {
     const auto sieved_by = [this](auto change) {
         return [this, change] {
             if (PropertiesCard* card = properties_card()) {
@@ -693,17 +716,17 @@ void Screen::commanded() {
         };
     };
 
-    added("properties-editable", [=] { return said::commands::properties_editable(); }, sieved_by([](Sieving& how) { how.editable = !how.editable; }));
-    added("properties-changed", [=] { return said::commands::properties_changed(); }, sieved_by([](Sieving& how) { how.changed = !how.changed; }));
-    added("properties-filled", [=] { return said::commands::properties_filled(); }, sieved_by([](Sieving& how) { how.filled = !how.filled; }));
-    added("properties-differing", [=] { return said::commands::properties_differing(); }, sieved_by([](Sieving& how) { how.differing = !how.differing; }));
-    added("properties-compare", [=] { return said::commands::properties_compare(); }, [this] {
+    add_command("properties-editable", [=] { return said::commands::properties_editable(); }, sieved_by([](Sieving& how) { how.editable = !how.editable; }));
+    add_command("properties-changed", [=] { return said::commands::properties_changed(); }, sieved_by([](Sieving& how) { how.changed = !how.changed; }));
+    add_command("properties-filled", [=] { return said::commands::properties_filled(); }, sieved_by([](Sieving& how) { how.filled = !how.filled; }));
+    add_command("properties-differing", [=] { return said::commands::properties_differing(); }, sieved_by([](Sieving& how) { how.differing = !how.differing; }));
+    add_command("properties-compare", [=] { return said::commands::properties_compare(); }, [this] {
         if (PropertiesCard* card = properties_card()) (void)card->toggle_comparison();
     });
-    added("properties-pin", [=] { return said::commands::properties_pin(); }, [this] {
+    add_command("properties-pin", [=] { return said::commands::properties_pin(); }, [this] {
         if (PropertiesCard* card = properties_card()) card->pin(!card->pinned());
     });
-    added("properties-check", [=] { return said::commands::properties_check(); }, [this] {
+    add_command("properties-check", [=] { return said::commands::properties_check(); }, [this] {
         if (PropertiesCard* card = properties_card()) {
             card->check();
 
@@ -716,16 +739,22 @@ void Screen::commanded() {
         for (Card* one : workspace_->cards())
             if (auto* card = dynamic_cast<PropertiesCard*>(one); card != nullptr && folder != nullptr && card->source() == folder) card->check();
     });
-    added("properties-report", [=] { return said::commands::properties_report(); }, [this] {
+    add_command("properties-report", [=] { return said::commands::properties_report(); }, [this] {
         if (PropertiesCard* card = properties_card()) card->report();
     });
-    added("properties-musicbrainz", [=] { return said::commands::properties_musicbrainz(); }, [this] {
+    add_command("properties-musicbrainz", [=] { return said::commands::properties_musicbrainz(); }, [this] {
         Pane* pane = workspace_->active();
 
         if (auto* view = pane != nullptr ? dynamic_cast<PropertiesView*>(pane->view()) : nullptr) (void)view->brainz_taken();
     });
-    added("carry", [=] { return said::commands::carry(); }, [this] { actions_->carried_over(); });
-    added("unfollow", [=] { return said::commands::unfollow(); }, [this] {
+}
+
+// The commands of carrying, following and the history of a folder, and of the entries: copied,
+// cut, pasted, copied or moved elsewhere, thrown away, erased, renamed, a new folder; the queue,
+// the journal, undo and redo, the options and keys.
+void Screen::add_file_commands() {
+    add_command("carry", [=] { return said::commands::carry(); }, [this] { actions_->carried_over(); });
+    add_command("unfollow", [=] { return said::commands::unfollow(); }, [this] {
         Pane* pane = workspace_->active();
 
         if (auto* card = pane != nullptr ? dynamic_cast<Following*>(pane->card()) : nullptr) {
@@ -733,43 +762,46 @@ void Screen::commanded() {
             workspace_->arrowed();
         }
     });
-    added("history", [=] { return said::commands::history(); }, [this] { travelled(); });
+    add_command("history", [=] { return said::commands::history(); }, [this] { travelled(); });
 
-    added("copy", [=] { return said::commands::copy(); }, [this] {
+    add_command("copy", [=] { return said::commands::copy(); }, [this] {
         if (!properties_copied()) actions_->handed(tal::Handing::copy);
     });
-    added("cut", [=] { return said::commands::cut(); }, [this] { actions_->handed(tal::Handing::cut); });
-    added("paste", [=] { return said::commands::paste(); }, [this] { actions_->pasted(); });
-    added("copy-to", [=] { return said::commands::copy_to(); }, [this] { destined(Operation::Kind::copy); });
-    added("move-to", [=] { return said::commands::move_to(); }, [this] { destined(Operation::Kind::move); });
-    added("trash", [=] { return said::commands::trash(); }, [this] { actions_->discarded(false); });
-    added("erase", [=] { return said::commands::erase(); }, [this] { actions_->discarded(true); });
-    added("rename", [=] { return said::commands::rename(); }, [this] { actions_->renamed(); });
-    added("folder-new", [=] { return said::commands::folder_new(); }, [this] { actions_->created(); });
-    added("queue", [=] { return said::commands::queue(); }, [this] { queued(); });
-    added("undo", [=] { return said::commands::undo(); }, [this] { undone(); });
-    added("redo", [=] { return said::commands::redo(); }, [this] { redone(); });
-    added("journal", [=] { return said::commands::journal(); }, [this] { actions_->journaled(); });
-    added("options", [=] { return said::commands::options(); }, [this] { optioned(); });
-    added("keys", [=] { return said::commands::keys(); }, [this] { optioned(OptionsPart::keys); });
-    added("queue-clear", [=] { return said::commands::queue_clear(); }, [this] { operations_->cleared(); });
+    add_command("cut", [=] { return said::commands::cut(); }, [this] { actions_->handed(tal::Handing::cut); });
+    add_command("paste", [=] { return said::commands::paste(); }, [this] { actions_->pasted(); });
+    add_command("copy-to", [=] { return said::commands::copy_to(); }, [this] { destined(Operation::Kind::copy); });
+    add_command("move-to", [=] { return said::commands::move_to(); }, [this] { destined(Operation::Kind::move); });
+    add_command("trash", [=] { return said::commands::trash(); }, [this] { actions_->discarded(false); });
+    add_command("erase", [=] { return said::commands::erase(); }, [this] { actions_->discarded(true); });
+    add_command("rename", [=] { return said::commands::rename(); }, [this] { actions_->renamed(); });
+    add_command("folder-new", [=] { return said::commands::folder_new(); }, [this] { actions_->created(); });
+    add_command("queue", [=] { return said::commands::queue(); }, [this] { queued(); });
+    add_command("undo", [=] { return said::commands::undo(); }, [this] { undone(); });
+    add_command("redo", [=] { return said::commands::redo(); }, [this] { redone(); });
+    add_command("journal", [=] { return said::commands::journal(); }, [this] { actions_->journaled(); });
+    add_command("options", [=] { return said::commands::options(); }, [this] { optioned(); });
+    add_command("keys", [=] { return said::commands::keys(); }, [this] { optioned(OptionsPart::keys); });
+    add_command("queue-clear", [=] { return said::commands::queue_clear(); }, [this] { operations_->cleared(); });
+}
 
+// The commands of sorting a folder: by each order (again, the other way), the next, reversed.
+void Screen::add_sorting_commands() {
     for (const auto& [id, text, by] : {std::tuple{"sort-name", &said::commands::sort_name, Order::name}, std::tuple{"sort-size", &said::commands::sort_size, Order::size},
                                        std::tuple{"sort-modified", &said::commands::sort_modified, Order::modified}, std::tuple{"sort-created", &said::commands::sort_created, Order::created}})
-        added(id, text, with_folder([by](FolderCard& card) { card.sort(Sorting{by, card.sorting().by == by && !card.sorting().down}); }));
+        add_folder_command(id, text, [by](FolderCard& card) { card.sort(Sorting{by, card.sorting().by == by && !card.sorting().down}); });
 
     for (const auto& [id, by] : {std::pair{"sort-title", Order::title}, std::pair{"sort-year", Order::year}, std::pair{"sort-extent", Order::extent}, std::pair{"sort-format", Order::format}})
-        added(id,
-              [this, by] {
-                  const FolderCard* card = folder_card();
-                  const Recognition* known = card != nullptr ? card->recognition() : nullptr;
+        add_folder_command(id,
+                           [this, by] {
+                               const FolderCard* card = folder_card();
+                               const Recognition* known = card != nullptr ? card->recognition() : nullptr;
 
-                  return said::commands::sort_column(order_title(by, known != nullptr ? std::optional<Holding>{known->library().holding} : std::nullopt));
-              },
-              with_folder([by](FolderCard& card) { card.sort(Sorting{by, card.sorting().by == by && !card.sorting().down}); }));
+                               return said::commands::sort_column(order_title(by, known != nullptr ? std::optional<Holding>{known->library().holding} : std::nullopt));
+                           },
+                           [by](FolderCard& card) { card.sort(Sorting{by, card.sorting().by == by && !card.sorting().down}); });
 
-    added("sort-next", [=] { return said::commands::sort_next(); }, with_folder([](FolderCard& card) { card.sort(Sorting{order_after(card.sortable(), card.sorting().by), false}); }));
-    added("sort-reverse", [=] { return said::commands::sort_reverse(); }, with_folder([](FolderCard& card) { card.sort(Sorting{card.sorting().by, !card.sorting().down}); }));
+    add_folder_command("sort-next", [=] { return said::commands::sort_next(); }, [](FolderCard& card) { card.sort(Sorting{order_after(card.sortable(), card.sorting().by), false}); });
+    add_folder_command("sort-reverse", [=] { return said::commands::sort_reverse(); }, [](FolderCard& card) { card.sort(Sorting{card.sorting().by, !card.sorting().down}); });
 }
 
 // "Open in…" for the entry under the cursor of the active folder card: the panes are chosen. The
