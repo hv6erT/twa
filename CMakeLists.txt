@@ -182,6 +182,7 @@ add_library(twa-core STATIC
   src/documents.cpp
   src/queue.cpp
   src/report.cpp
+  src/recall.cpp
   src/reviewreading.cpp
   src/screen.cpp
   src/seeking.cpp

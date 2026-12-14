@@ -108,7 +108,7 @@ private:
 
     void watch(const tal::Path& folder);
 
-    tal::Task<void> watched(tal::fs::Watch watch, tal::Path folder);
+    tal::Task<void> watched(tal::Path folder);
 
     tal::Task<void> refreshed(tal::Path folder);
 

@@ -43,13 +43,13 @@ FileActions::FileActions(Workspace& workspace, std::shared_ptr<Operations> opera
 
 // The entries the commands on files take from the active folder card: the marked ones, or else the
 // one under the cursor (never the way up); from a tree, the folder under its cursor; none without
-// either.
+// either, nor while the card shows the memory's list (`FolderCard::recalled`).
 std::vector<tal::fs::Entry> FileActions::chosen() const {
     if (const TreeCard* tree = tree_card()) return tree->entry() ? std::vector<tal::fs::Entry>{*tree->entry()} : std::vector<tal::fs::Entry>{};
 
     FolderCard* card = folder_card();
 
-    if (card == nullptr) return {};
+    if (card == nullptr || card->recalled()) return {};
 
     std::vector<tal::fs::Entry> made = card->marked();
 

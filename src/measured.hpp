@@ -71,7 +71,7 @@ public:
 
     [[nodiscard]] tal::Task<std::optional<tal::Path>> known(tal::fs::Known which) override;
 
-    [[nodiscard]] tal::fs::Watch watch(const tal::Path& folder, bool deep = false) override;
+    [[nodiscard]] tal::Task<tal::fs::Watch> watch(const tal::Path& folder, bool deep = false) override;
 
 private:
     void begun();

@@ -111,6 +111,7 @@
     "up": "..",
     "dir": "<DIR>",
     "reading": "Wczytywanie {}…",
+    "recalled": "z pamięci z {} · odświeżam… {} s",
     "listing-more": {
       "one": "Wczytywanie {}… {} pozycja",
       "few": "Wczytywanie {}… {} pozycje",

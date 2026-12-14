@@ -41,6 +41,8 @@ public:
 
     void cut(std::set<std::string> paths);
 
+    void recall(bool on) { recalled_ = on; }
+
     void pend(std::optional<std::size_t> at);
 
     [[nodiscard]] const Row& at(std::size_t row) const;
@@ -50,6 +52,8 @@ public:
     [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override;
 
 private:
+    [[nodiscard]] tal::Entry entry_as_read(std::size_t row, std::size_t column) const;
+
     enum class Column { size, modified, created, attributes };
 
     [[nodiscard]] static tal::Entry placed(const Place& one, std::size_t column);
@@ -65,6 +69,7 @@ private:
     std::set<std::string> cut_;
     Filter filter_;
     std::optional<std::size_t> pending_;
+    bool recalled_ = false;
 };
 
 }

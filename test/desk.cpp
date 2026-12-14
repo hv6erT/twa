@@ -151,6 +151,13 @@ tal::Task<std::optional<tal::Bytes>> Slow::read(const tal::Path& file, tal::fs::
     co_return co_await std::move(reading);
 }
 
+// A watch of `folder` on the disk in memory, none when `unwatched`.
+tal::Task<tal::fs::Watch> Slow::watch(const tal::Path& folder, bool deep) {
+    if (unwatched) co_return tal::fs::Watch{};
+
+    co_return co_await memory_->watch(folder, deep);
+}
+
 // Lets every copy, move and removal held so far go on, and stops holding the next ones.
 void Slow::thaw() {
     frozen_ = false;

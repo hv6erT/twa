@@ -491,13 +491,14 @@ void FolderView::stated() {
     ordered();
     noticed();
     bannered();
-    crumbs_->set(folder().folder());
+    crumbs_->set(folder().shown_folder());
 
     if (folder().reading() || folder().listing_more()) {
         if (!spinner_.waiting()) {
             spin_ = 0;
 
             if (tal::Document* in = document()) {
+                spun_since_ = in->now();
                 spinner_ = in->after(150ms, [this](tal::Timer& again) {
                     spun();
                     again.again(100ms);
@@ -733,16 +734,23 @@ void FolderView::bannered() {
 }
 
 // The spinner's next frame in the row of state, with the folder being read (past its first entries,
-// with how many came) and the button "Stop".
+// with how many came; while the memory's list shows, when it was read and how long the read goes)
+// and the button "Stop".
 void FolderView::spun() {
     if (!folder().reading() && !folder().listing_more()) return;
 
     const std::string_view frame = spinner_frame(spin_);
     const std::size_t many = folder().count();
+    const tal::Document* in = document();
+    const auto seconds = in != nullptr ? std::chrono::duration_cast<std::chrono::seconds>(in->now() - spun_since_).count() : 0;
 
     ++spin_;
-    status_->text = std::string{frame} + " " +
-                    (folder().reading() ? said::folder::reading(folder().wanted().text()) : said::folder::listing_more(many, folder().wanted().text(), std::to_string(many)));
+
+    if (const std::optional<std::chrono::system_clock::time_point> taken = folder().recalled_taken(); taken && folder().reading())
+        status_->text = std::string{frame} + " " + said::folder::recalled(tal::text::date(*taken, tal::text::Style::stamp), std::to_string(seconds));
+    else
+        status_->text = std::string{frame} + " " +
+                        (folder().reading() ? said::folder::reading(folder().wanted().text()) : said::folder::listing_more(many, folder().wanted().text(), std::to_string(many)));
 
     if (stop_ == nullptr) stop_ = &bar_->children().add<tal::Button>(stopping_);
 }

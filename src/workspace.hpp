@@ -104,6 +104,10 @@ public:
 
     [[nodiscard]] Visits& visits() const { return *visits_; }
 
+    [[nodiscard]] ListingRecall& recall() const { return *recall_; }
+
+    void recall_in(tal::Port<tal::fs::Files> files, tal::Path place);
+
     void favourites(std::vector<tal::Path> all);
 
     void unvisited();
@@ -184,6 +188,7 @@ private:
     std::shared_ptr<Habits> habits_ = std::make_shared<Habits>();
     std::shared_ptr<Places> places_ = std::make_shared<Places>();
     std::shared_ptr<Visits> visits_ = std::make_shared<Visits>();
+    std::shared_ptr<ListingRecall> recall_ = std::make_shared<ListingRecall>();
     std::vector<tal::Path> favourites_;
     std::optional<Choice> choice_;
     std::vector<std::string> hints_;

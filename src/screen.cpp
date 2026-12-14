@@ -1734,6 +1734,8 @@ void Screen::filtered() {
 // menu): a command that would do nothing now is disabled, and with it its position in the menu,
 // while the palette leaves it out and its key goes on to what lies under it; in the menu the
 // sorting of the active folder card, hidden files while they show and the active pane checked.
+// While the active folder card shows the memory's list (`FolderCard::recalled`) nothing that
+// touches files runs: the list may be old.
 void Screen::refreshed() {
     FolderCard* card = folder_card();
     const std::optional<tal::fs::Entry> entry = card != nullptr ? card->current() : std::nullopt;
@@ -1743,22 +1745,26 @@ void Screen::refreshed() {
     const std::vector<Pane*> panes = workspace_->panes();
     const auto& all = operations_->all();
     const auto enable = [this](std::string_view id, bool on) { commands_.find(id)->enable(on); };
+    const bool recalled = card != nullptr && card->recalled();
 
-    enable("open", entry.has_value());
-    enable("open-with", file);
+    enable("open", entry.has_value() && !(recalled && file));
+    enable("open-with", file && !recalled);
     enable("folder-back", card != nullptr && !card->behind().empty());
     enable("folder-forward", card != nullptr && !card->ahead().empty());
-    enable("paste", tree_card() != nullptr ? tree_card()->place().has_value() : card != nullptr && !card->computer());
+    enable("paste", tree_card() != nullptr ? tree_card()->place().has_value() : card != nullptr && !card->computer() && !recalled);
     enable("select-none", card != nullptr && !card->marks().empty());
     enable("unfollow", following != nullptr && !following->source_id().empty());
     enable("queue-clear", std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& one) { return one->finished(); }));
     enable("card-close", active != nullptr && active->card() != nullptr);
-    enable("library-new", card != nullptr && !card->computer() && card->shelf() != Found::library);
+    enable("library-new", card != nullptr && !card->computer() && card->shelf() != Found::library && !recalled);
     enable("library-options", library_->shelved());
     enable("library-tidy", library_->reviewable());
     enable("library-history", library_->shelved());
 
-    enable("properties", card != nullptr);
+    enable("properties", card != nullptr && !recalled);
+
+    for (const std::string_view id : {"copy", "cut", "copy-to", "move-to", "trash", "erase", "rename", "folder-new", "carry", "preview", "select-toggle", "select-up", "select-down", "select-all"})
+        enable(id, !recalled);
 
     for (const std::string_view id : {"properties-editable", "properties-changed", "properties-filled", "properties-differing", "properties-pin", "properties-musicbrainz", "properties-report"})
         enable(id, properties_card() != nullptr);

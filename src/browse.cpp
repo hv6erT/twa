@@ -565,18 +565,27 @@ void FolderTree::reached(const tal::Path& path) {
 void FolderTree::watch(const tal::Path& folder) {
     if (folder.empty() || watches_.contains(folder.text())) return;
 
-    tal::fs::Watch made = files_->watch(folder);
-
-    if (!made.held()) return;
-
     auto scope = std::make_unique<tal::Scope>();
 
-    scope->run(watched(std::move(made), folder));
+    scope->run(watched(folder));
     watches_.emplace(folder.text(), std::move(scope));
 }
 
-// Reads `folder` again whenever it changes, until its watch ends.
-tal::Task<void> FolderTree::watched(tal::fs::Watch watch, tal::Path folder) {
+// Watches `folder` (in the background: on a share that takes long) and reads it again whenever it
+// changes, until its watch ends; a folder that cannot be watched is not.
+tal::Task<void> FolderTree::watched(tal::Path folder) {
+    tal::fs::Watch watch;
+
+    try {
+        tal::Task<tal::fs::Watch> watching = files_->watch(folder);
+
+        watch = co_await std::move(watching);
+    } catch (const tal::Trouble&) {
+        co_return;
+    }
+
+    if (!watch.held()) co_return;
+
     while (true) {
         const std::vector<tal::fs::Change> changes = co_await watch.next();
 

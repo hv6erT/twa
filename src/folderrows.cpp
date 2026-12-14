@@ -139,6 +139,16 @@ const FolderCard::Rows::Row& FolderCard::Rows::at(std::size_t row) const { retur
 // How many rows there are.
 std::size_t FolderCard::Rows::rows() const { return rows_.size(); }
 
+// The cell `column` of the row `row` (`entry_as_read`), every one in the part "recalled" while
+// the rows are the memory's.
+tal::Entry FolderCard::Rows::entry(std::size_t row, std::size_t column) const {
+    tal::Entry made = entry_as_read(row, column);
+
+    if (recalled_) made.part = "recalled";
+
+    return made;
+}
+
 // The text of the row `row` in the column `column`. The rows of a folder card: the way up (".."),
 // on a root to this computer, then the entries in the card's order. The columns are the name
 // (folders in the part "folder", entries cut to the clipboard in the part "cut", what the card's
@@ -148,7 +158,7 @@ std::size_t FolderCard::Rows::rows() const { return rows_.size(); }
 // rwxr-xr-x where the system gives them, else R, H and S for read-only, hidden and system, "-" for
 // each not set). A row of a volume (in the view of this computer) has the place, the label, the
 // free room, the size and the fill. Every view of the card shows these same rows.
-tal::Entry FolderCard::Rows::entry(std::size_t row, std::size_t column) const {
+tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) const {
     const Row& one = rows_[row];
     const bool folder = one.up || foldered(one.entry);
 

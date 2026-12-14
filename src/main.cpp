@@ -100,6 +100,8 @@ int main() {
 
     auto screen = std::make_shared<twa::Screen>(files, tal::Port<tal::Clipboard>{}, tal::Port<tal::Processes>{}, tal::Port<tal::Desktop>{}, home.value_or(tal::Path{"."}), layout, chosen, skins, translations);
 
+    if (settings) screen->workspace().recall_in(files, *settings / "twa" / "cache" / "listings");
+
     if (changes) {
         if (const std::optional<std::string> text = tal::wait(app.loop(), text_of(files, *changes))) (void)screen->journal().read(*text);
 

@@ -111,6 +111,7 @@
     "up": "..",
     "dir": "<DIR>",
     "reading": "Reading {}…",
+    "recalled": "from memory of {} · refreshing… {} s",
     "listing-more": {
       "one": "Reading {}… {} entry",
       "other": "Reading {}… {} entries"

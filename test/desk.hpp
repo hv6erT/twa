@@ -152,7 +152,7 @@ public:
 
     [[nodiscard]] tal::Task<std::optional<tal::Path>> known(tal::fs::Known which) override;
 
-    [[nodiscard]] tal::fs::Watch watch(const tal::Path& folder, bool deep = false) override { return unwatched ? tal::fs::Watch{} : memory_->watch(folder, deep); }
+    [[nodiscard]] tal::Task<tal::fs::Watch> watch(const tal::Path& folder, bool deep = false) override;
 
     [[nodiscard]] tal::Task<std::vector<tal::fs::Connection>> connections() override;
 

@@ -181,6 +181,6 @@ tal::Task<std::vector<tal::fs::Volume>> Measured::volumes() { co_return co_await
 tal::Task<std::optional<tal::Path>> Measured::known(tal::fs::Known which) { co_return co_await inner_->known(which); }
 
 // A watch of `folder`.
-tal::fs::Watch Measured::watch(const tal::Path& folder, bool deep) { return inner_->watch(folder, deep); }
+tal::Task<tal::fs::Watch> Measured::watch(const tal::Path& folder, bool deep) { return inner_->watch(folder, deep); }
 
 }

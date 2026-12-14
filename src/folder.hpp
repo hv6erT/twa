@@ -35,6 +35,7 @@
 #include "item.hpp"
 #include "kinds.hpp"
 #include "naming.hpp"
+#include "recall.hpp"
 #include "shelving.hpp"
 #include "tidying.hpp"
 #include "visits.hpp"
@@ -64,7 +65,7 @@ public:
 
     [[nodiscard]] static std::shared_ptr<FolderCard> restored(tal::Port<tal::fs::Files> files, const tal::json::Value& record);
 
-    void remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places = nullptr, std::shared_ptr<Visits> visits = nullptr);
+    void remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places = nullptr, std::shared_ptr<Visits> visits = nullptr, std::shared_ptr<ListingRecall> recall = nullptr);
 
     void favourites(std::vector<tal::Path> all);
 
@@ -89,6 +90,12 @@ public:
     [[nodiscard]] const tal::Path& wanted() const { return wanted_; }
 
     [[nodiscard]] bool reading() const { return reading_; }
+
+    [[nodiscard]] bool recalled() const { return recalled_.has_value(); }
+
+    [[nodiscard]] std::optional<std::chrono::system_clock::time_point> recalled_taken() const;
+
+    [[nodiscard]] const tal::Path& shown_folder() const { return recalled_ ? recalled_->folder : folder_; }
 
     [[nodiscard]] Sorting sorting() const { return sorting_; }
 
@@ -288,13 +295,28 @@ private:
 
     enum class Way { stay, go, travel };
 
+    struct Recalling {
+        tal::Path folder;
+        std::vector<tal::fs::Entry> entries;
+        std::chrono::system_clock::time_point taken;
+        std::optional<std::string> before_cursor;
+    };
+
     void started(tal::Path to, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps = 0);
 
     [[nodiscard]] tal::Task<bool> listed_rest(tal::fs::Listing listing, std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> read(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps);
 
-    [[nodiscard]] tal::Task<void> watched(tal::fs::Watch watch, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> watched(tal::Path folder, std::uint64_t generation);
+
+    [[nodiscard]] tal::Task<void> recalling(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor);
+
+    [[nodiscard]] tal::Task<void> remembering(tal::Path folder, std::uint64_t generation);
+
+    [[nodiscard]] const std::vector<tal::fs::Entry>& listed() const { return recalled_ ? recalled_->entries : entries_; }
+
+    [[nodiscard]] std::optional<std::string> cursor_name() const;
 
     [[nodiscard]] tal::Task<void> measured(std::uint64_t generation);
 
@@ -303,6 +325,8 @@ private:
     void shown(std::vector<tal::fs::Entry> entries, std::optional<std::string> cursor, bool keep);
 
     void parted();
+
+    void unrecalled();
 
     void restated() const;
 
@@ -330,6 +354,11 @@ private:
     Sorting sorting_;
     std::shared_ptr<Habits> habits_;
     std::shared_ptr<Visits> visits_;
+    std::shared_ptr<ListingRecall> recall_;
+    std::optional<Recalling> recalled_;
+    std::optional<std::string> wanted_cursor_;
+    std::uint64_t recall_tried_ = 0;
+    Visit leaving_;
     std::vector<tal::Path> favourites_;
     std::vector<Place> known_;
     bool fresh_ = true;
@@ -356,6 +385,8 @@ private:
     tal::Scope measures_;
     tal::Scope rooms_;
     tal::Scope watches_;
+    tal::Scope recalls_;
+    tal::Scope remembers_;
     std::shared_ptr<FolderReach> reach_;
     FolderShelf shelf_;
     std::optional<Naming> naming_;
@@ -519,6 +550,7 @@ private:
     std::string typed_;
     std::chrono::steady_clock::time_point typed_at_{};
     std::size_t spin_ = 0;
+    std::chrono::steady_clock::time_point spun_since_{};
     tal::Timer spinner_;
     std::shared_ptr<tal::Column> notice_;
     std::shared_ptr<tal::Node> parked_;

@@ -248,15 +248,22 @@ Card& Workspace::add(std::shared_ptr<Card> card, Pane& into) {
     return made;
 }
 
+// Keeps the memory of the lists of folders on the network in the folder `place` of `files` from
+// now on; the folder cards reading take it at once (`FolderCard::remember`).
+void Workspace::recall_in(tal::Port<tal::fs::Files> files, tal::Path place) {
+    recall_->kept_in(std::move(files), std::move(place));
+    remembered();
+}
+
 // Gives every folder card the habits of the folders (`habits`: the orders and the columns chosen by
 // hand in them), which it takes on as it shows a folder and keeps its own in, the places of the
 // network kept (`places`), which this computer shows and a share gone into joins, the visits of the
-// folders (`visits`), which this computer shows the most of, and the favourites; every tree gets
-// those places too, for its network.
+// folders (`visits`), which this computer shows the most of, the memory of the lists of folders on
+// the network (`recall`) and the favourites; every tree gets those places too, for its network.
 void Workspace::remembered() {
     for (Card* one : cards())
         if (auto* folder = dynamic_cast<FolderCard*>(one)) {
-            folder->remember(habits_, places_, visits_);
+            folder->remember(habits_, places_, visits_, recall_);
             folder->favourites(favourites_);
         } else if (auto* tree = dynamic_cast<TreeCard*>(one)) {
             tree->network(places_);

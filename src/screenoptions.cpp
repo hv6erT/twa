@@ -609,7 +609,9 @@ tal::Task<void> Screen::translated(tal::Path folder, bool first) {
         tal::fs::Watch watch;
 
         try {
-            watch = files_->watch(there ? folder : folder.parent());
+            tal::Task<tal::fs::Watch> watching = files_->watch(there ? folder : folder.parent());
+
+            watch = co_await std::move(watching);
         } catch (const tal::Trouble&) {
             co_return;
         }
