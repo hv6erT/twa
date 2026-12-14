@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -48,10 +47,22 @@ struct Shown : tal::Event {};
 struct Choice {
     enum class Kind { open, card, move };
 
-    Kind kind = Kind::open;
-    bool folder = false;
-    const Card* card = nullptr;
-    std::function<void(Pane&, bool)> chosen;
+    Choice(Kind what, bool of_folder, std::weak_ptr<Card> about = {}, std::optional<tal::Port<tal::fs::Files>> through = std::nullopt, tal::fs::Entry opened = {})
+        : kind(what), folder(of_folder), card(std::move(about)), files(std::move(through)), entry(std::move(opened)) {}
+
+    Kind kind;
+    bool folder;
+    std::weak_ptr<Card> card;
+    std::optional<tal::Port<tal::fs::Files>> files;
+    tal::fs::Entry entry;
+};
+
+struct PaneChosen : tal::Event {
+    PaneChosen(Choice made, Pane& into, bool fresh) : choice(std::move(made)), pane(into), anew(fresh) {}
+
+    Choice choice;
+    Pane& pane;
+    bool anew;
 };
 
 class Workspace : public tal::Node {

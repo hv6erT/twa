@@ -404,9 +404,9 @@ TRIAL("Workspace: cards added, closed, moved, picked and turned") {
 // A choice of panes veils every pane with what choosing it does: opening a folder the active pane
 // keeps it "here", a file there goes to a new card; the others take a new card; a card carried
 // moves to a pane, or is there already; the views stay readable under the veils. Chosen, the veils
-// go and the choice's effect has the pane, and whether "+" on its strip was chosen; given up,
-// nothing happens. A press in a pane chooses it, one on "+" of its strip anew. Choosing with no
-// choice under way does nothing.
+// go and the choice is told (`PaneChosen`) with the pane, and whether "+" on its strip was chosen;
+// given up, nothing happens. A press in a pane chooses it, one on "+" of its strip anew. Choosing
+// with no choice under way does nothing.
 TRIAL("Workspace: a pane chosen") {
     Desk desk;
     Scene scene{{.screen = {80, 24}}};
@@ -423,11 +423,11 @@ TRIAL("Workspace: a pane chosen") {
     QUIETED(desk.loop);
 
     std::vector<std::pair<Pane*, bool>> got;
-    const auto effect = [&got](Pane& pane, bool anew) { got.emplace_back(&pane, anew); };
+    const tal::Hook heard = space.on<twa::PaneChosen>([&got](twa::PaneChosen& what) { got.emplace_back(&what.pane, what.anew); });
 
     OUGHT(!space.chosen(*space.panes()[0]));
 
-    space.choose(Choice{Choice::Kind::open, true, nullptr, effect});
+    space.choose(Choice{Choice::Kind::open, true});
 
     OUGHT(space.choosing());
     OUGHT(space.chosen_kind() == Choice::Kind::open);
@@ -451,7 +451,7 @@ TRIAL("Workspace: a pane chosen") {
     SAME(got.size(), std::size_t{1});
     OUGHT(got.back() == std::make_pair(space.panes()[1], false));
 
-    space.choose(Choice{Choice::Kind::open, false, nullptr, effect});
+    space.choose(Choice{Choice::Kind::open, false});
 
     SAME(space.panes()[0]->target()->words, twa::said::choose::new_card());
     OUGHT(space.panes()[0]->target()->here);
@@ -461,20 +461,20 @@ TRIAL("Workspace: a pane chosen") {
     SAME(got.size(), std::size_t{1});
     OUGHT(!space.panes()[1]->target());
 
-    space.choose(Choice{Choice::Kind::open, true, nullptr, effect});
+    space.choose(Choice{Choice::Kind::open, true});
     scene.wait(0ms);
     scene.click({60, 10});
 
     OUGHT(got.back() == std::make_pair(space.panes()[1], false));
     SAME(active(space), std::string{"a"});
 
-    space.choose(Choice{Choice::Kind::open, true, nullptr, effect});
+    space.choose(Choice{Choice::Kind::open, true});
     scene.wait(0ms);
     scene.click({8, 0});
 
     OUGHT(got.back() == std::make_pair(space.panes()[0], true));
 
-    space.choose(Choice{Choice::Kind::open, true, nullptr, effect});
+    space.choose(Choice{Choice::Kind::open, true});
     scene.wait(0ms);
     document.mouse(tal::Press::move, tal::MouseButton::none, tal::Spot{45, 3});
     scene.wait(0ms);
@@ -483,7 +483,7 @@ TRIAL("Workspace: a pane chosen") {
     OUGHT(!scene.at({5, 3}).look.reverse);
 
     space.unchosen();
-    space.choose(Choice{Choice::Kind::card, false, space.panes()[1]->card(), effect});
+    space.choose(Choice{Choice::Kind::card, false, space.panes()[1]->card()->weak_from_this()});
 
     SAME(space.panes()[0]->target()->words, twa::said::choose::move_here());
     SAME(space.panes()[1]->target()->words, twa::said::choose::already());

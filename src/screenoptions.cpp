@@ -779,7 +779,9 @@ tal::Task<void> Screen::reruled(std::string extension) {
 
     hooks_.add(form->on<ProgramChosen>([this, extension](ProgramChosen& what) { options_->rule(extension, Rule{what.program.name, what.program.id, {}}); }));
     hooks_.add(form->on<ProgramNamed>([this, extension](ProgramNamed&) {
-        browsing(files_, home_, false, [this, extension](tal::Path program) { options_->rule(extension, Rule{std::string{program.name()}, {}, std::string{program.stored()}}); }, Browsing::program);
+        hooks_.add(browsing(files_, home_, false, Browsing::program)->on<BrowseChosen>([this, extension](BrowseChosen& chosen) {
+            options_->rule(extension, Rule{std::string{chosen.path.name()}, {}, std::string{chosen.path.stored()}});
+        }));
     }));
 
     (void)shown(form);

@@ -518,6 +518,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         binned();
     }));
     hooks_.add(workspace_->on<EntriesLanded>([this](EntriesLanded&) { binned(); }));
+    hooks_.add(workspace_->on<PaneChosen>([this](PaneChosen& what) { carry_out(what); }));
     hooks_.add(top_->on<LayoutAsked>([this](LayoutAsked& what) { layouted(what.card.lock()); }));
     hooks_.add(bin_->on<CloseAsked>([this](CloseAsked& what) { (void)workspace_->close(what.card); }));
     hooks_.add(bin_->on<EntriesThrown>([this](EntriesThrown& what) { actions_->trashing(what.files, what.entries, false, false); }));
@@ -780,23 +781,29 @@ void Screen::opened_in() {
 
     if (entry == std::nullopt) return;
 
-    const tal::Port<tal::fs::Files> files = card->files();
-    const tal::fs::Entry chosen = *entry;
-    const bool folder = chosen.type == tal::fs::Type::folder || (chosen.type == tal::fs::Type::link && chosen.reach == tal::fs::Type::folder);
-    const std::weak_ptr<Card> from = card->weak_from_this();
+    const bool folder = entry->type == tal::fs::Type::folder || (entry->type == tal::fs::Type::link && entry->reach == tal::fs::Type::folder);
 
-    choosing_ = said::choose::open(chosen.where.name().empty() ? chosen.where.text() : std::string{chosen.where.name()});
-    workspace_->choose(Choice{Choice::Kind::open, folder, nullptr, [this, files, chosen, folder, from](Pane& pane, bool anew) {
-                                  const std::shared_ptr<Card> held = from.lock();
+    choosing_ = said::choose::open(entry->where.name().empty() ? entry->where.text() : std::string{entry->where.name()});
+    workspace_->choose(Choice{Choice::Kind::open, folder, card->weak_from_this(), card->files(), *entry});
+}
 
-                                  if (!anew && &pane == workspace_->active() && folder && held != nullptr && pane.card() == held.get()) {
-                                      static_cast<FolderCard&>(*held).go(chosen.where);
+// Opens the entry of a choice that opens a card in the pane chosen: in a folder card active there,
+// the one the entry is in, a folder is gone into; anything else gets a new card there. Choices of
+// other kinds the workspace carried out itself.
+void Screen::carry_out(const PaneChosen& what) {
+    const Choice& made = what.choice;
 
-                                      return;
-                                  }
+    if (made.kind != Choice::Kind::open || !made.files) return;
 
-                                  (void)workspace_->add(card_for(files, chosen, options_->sorting()), pane);
-                              }});
+    const std::shared_ptr<Card> held = made.card.lock();
+
+    if (!what.anew && &what.pane == workspace_->active() && made.folder && held != nullptr && what.pane.card() == held.get()) {
+        static_cast<FolderCard&>(*held).go(made.entry.where);
+
+        return;
+    }
+
+    (void)workspace_->add(card_for(*made.files, made.entry, options_->sorting()), what.pane);
 }
 
 // "Open a card" of the empty pane `pane`: the window of the folder of a new card there, starting
@@ -805,14 +812,14 @@ void Screen::opened_in() {
 void Screen::opening(Pane& pane) {
     const tal::Path start = pane.last_folder().value_or(home_);
     const std::weak_ptr<tal::Node> held = pane.weak_from_this();
-    auto form = std::make_shared<OpenForm>(start, [this, held](OpenForm& asking, tal::Path folder) {
-        works_.run(opened_at(std::static_pointer_cast<OpenForm>(asking.shared_from_this()), held, std::move(folder)));
-    });
+    auto form = std::make_shared<OpenForm>(start);
+    const std::weak_ptr<OpenForm> asking = form;
 
-    hooks_.add(form->on<BrowseAsked>([this, held = std::weak_ptr<OpenForm>(form)](BrowseAsked& what) {
-        browsing(files_, what.folder, true, [held](tal::Path folder) {
-            if (const std::shared_ptr<OpenForm> asking = held.lock()) asking->browsed(folder);
-        });
+    hooks_.add(form->on<OpenChosen>([this, asking, held](OpenChosen& what) { works_.run(opened_at(asking, held, what.folder)); }));
+    hooks_.add(form->on<BrowseAsked>([this, asking](BrowseAsked& what) {
+        hooks_.add(browsing(files_, what.folder, true)->on<BrowseChosen>([asking](BrowseChosen& chosen) {
+            if (const std::shared_ptr<OpenForm> window = asking.lock()) window->browsed(chosen.path);
+        }));
     }));
 
     if (shown(form) != nullptr) form->focused();
@@ -902,14 +909,16 @@ tal::Task<void> Screen::gone(std::weak_ptr<GoForm> form, std::string typed) {
 // The window of the folders of `files`, open down to `from` (this computer, when `from` is empty),
 // which may choose this computer itself when `computer` says so, hidden folders shown as the
 // options show hidden entries in cards, the network with the places kept, whose logins the screen
-// asks for; the folder chosen goes to `chosen`.
-void Screen::browsing(tal::Port<tal::fs::Files> files, const tal::Path& from, bool computer, std::function<void(tal::Path)> chosen, Browsing choosing) {
-    auto browse = std::make_shared<BrowseForm>(std::move(files), from, pane_folders(), computer, std::move(chosen), choosing, options_->listing().hidden);
+// asks for; the window, whose choice is told as `BrowseChosen`.
+std::shared_ptr<BrowseForm> Screen::browsing(tal::Port<tal::fs::Files> files, const tal::Path& from, bool computer, Browsing choosing) {
+    auto browse = std::make_shared<BrowseForm>(std::move(files), from, pane_folders(), computer, choosing, options_->listing().hidden);
 
     browse->network(workspace_->places_held());
     hooks_.add(browse->on<LoginAsked>([this](LoginAsked& what) { logins_->logging_in(what); }));
 
     if (shown(browse) != nullptr) browse->focused();
+
+    return browse;
 }
 
 // A click at `screen` beside the window `form`: a pane there showing a folder gives it to the
@@ -976,25 +985,26 @@ tal::Task<void> Screen::opened_at(std::weak_ptr<OpenForm> form, std::weak_ptr<ta
 // out as for any choice, and the card goes into the pane of the cell picked, shown there.
 void Screen::layouted(std::shared_ptr<Card> carried) {
     const std::weak_ptr<Card> held = carried;
-    const auto chosen = [this, held](std::string layout, std::optional<std::size_t> cell) {
+    auto form = std::make_shared<LayoutsForm>(options_->offered(), workspace_->layout(), carried != nullptr ? std::optional<std::string>{carried->title()} : std::nullopt);
+
+    hooks_.add(form->on<LayoutPicked>([this, held](LayoutPicked& what) {
         const std::shared_ptr<Card> card = held.lock();
 
-        if (card == nullptr || !cell) {
-            workspace_->lay(layout, cell);
+        if (card == nullptr || !what.cell) {
+            workspace_->lay(what.layout, what.cell);
 
             return;
         }
 
-        workspace_->lay(layout);
+        workspace_->lay(what.layout);
 
         const std::vector<Pane*> panes = workspace_->panes();
 
-        if (*cell >= panes.size()) return;
+        if (*what.cell >= panes.size()) return;
 
-        (void)workspace_->move(*card, *panes[*cell], std::nullopt);
+        (void)workspace_->move(*card, *panes[*what.cell], std::nullopt);
         workspace_->pick(*card);
-    };
-    auto form = std::make_shared<LayoutsForm>(options_->offered(), workspace_->layout(), chosen, carried != nullptr ? std::optional<std::string>{carried->title()} : std::nullopt);
+    }));
 
     if (shown(form) != nullptr) form->focused();
 }
@@ -1282,9 +1292,7 @@ void Screen::moving(const std::weak_ptr<Card>& held) {
     if (card == nullptr) return;
 
     choosing_ = said::choose::move(card->title());
-    workspace_->choose(Choice{Choice::Kind::move, false, card.get(), [this, held](Pane& pane, bool) {
-                                  if (const std::shared_ptr<Card> one = held.lock()) (void)workspace_->move(*one, pane, std::nullopt);
-                              }});
+    workspace_->choose(Choice{Choice::Kind::move, false, held});
 }
 
 // The menu of the history of the active folder view: the folders behind it (the nearest first),
@@ -2144,11 +2152,11 @@ tal::Task<void> Screen::offered(tal::Path file) {
         works_.run(opened(file, desktop_->open_with(file, what.program)));
     }));
     hooks_.add(form->on<ProgramNamed>([this, file, extension](ProgramNamed& what) {
-        browsing(files_, file.parent(), false, [this, file, extension, always = what.always](tal::Path program) {
-            if (always) options_->rule(extension, Rule{std::string{program.name()}, {}, std::string{program.stored()}});
+        hooks_.add(browsing(files_, file.parent(), false, Browsing::program)->on<BrowseChosen>([this, file, extension, always = what.always](BrowseChosen& chosen) {
+            if (always) options_->rule(extension, Rule{std::string{chosen.path.name()}, {}, std::string{chosen.path.stored()}});
 
-            works_.run(opened(file, desktop_->open_by(file, program)));
-        }, Browsing::program);
+            works_.run(opened(file, desktop_->open_by(file, chosen.path)));
+        }));
     }));
     hooks_.add(form->on<SystemChosen>([this, file](SystemChosen&) { works_.run(opened(file, desktop_->chosen(file))); }));
 
@@ -2271,15 +2279,14 @@ void Screen::destined(Operation::Kind kind) {
     if (card == nullptr || entries.empty() || (card->computer() && kind == Operation::Kind::move)) return;
 
     const tal::Port<tal::fs::Files> files = card->files();
-    auto form = std::make_shared<DestinationForm>(kind, entries, files, offered(*card), [this, kind, files, entries](tal::Path to) {
-        works_.run(aimed(kind, files, entries, std::move(to)));
-    });
+    auto form = std::make_shared<DestinationForm>(kind, entries, files, offered(*card));
     const std::weak_ptr<DestinationForm> held = form;
 
+    hooks_.add(form->on<DestinationChosen>([this, kind, files, entries](DestinationChosen& what) { works_.run(aimed(kind, files, entries, what.folder)); }));
     hooks_.add(form->on<BrowseAsked>([this, files, held](BrowseAsked& what) {
-        browsing(files, what.folder, false, [held](tal::Path folder) {
-            if (const std::shared_ptr<DestinationForm> asking = held.lock()) asking->browsed(folder);
-        });
+        hooks_.add(browsing(files, what.folder, false)->on<BrowseChosen>([held](BrowseChosen& chosen) {
+            if (const std::shared_ptr<DestinationForm> asking = held.lock()) asking->browsed(chosen.path);
+        }));
     }));
     hooks_.add(form->on<OutsideClicked>([this, held](OutsideClicked& what) {
         if (const std::shared_ptr<DestinationForm> asking = held.lock()) pointed(*asking, what.screen);
@@ -2300,14 +2307,8 @@ tal::Task<void> Screen::aimed(Operation::Kind kind, tal::Port<tal::fs::Files> fi
     } catch (const tal::Trouble&) {
     }
 
-    const auto queued_now = [this, kind, files, entries, to] {
-        std::erase(targets_, to.text());
-        targets_.push_back(to.text());
-        works_.run(arriving(kind, files, entries, to));
-    };
-
     if (there) {
-        queued_now();
+        queue(kind, files, entries, to);
 
         co_return;
     }
@@ -2317,20 +2318,30 @@ tal::Task<void> Screen::aimed(Operation::Kind kind, tal::Port<tal::fs::Files> fi
     auto asking = std::make_shared<tal::Message>(said::forms::folder_new(), said::forms::missing(to.text()), std::vector<std::shared_ptr<tal::Action>>{make, cancel});
     primary(*asking, *make);
 
-    hooks_.add(make->on<tal::Run>([this, files, to, queued_now](tal::Run&) {
-        works_.run([](tal::Port<tal::fs::Files> on, tal::Path folder, std::function<void()> then) -> tal::Task<void> {
-            try {
-                tal::Task<void> making = on->make(folder);
-
-                co_await std::move(making);
-            } catch (const tal::Trouble&) {
-                co_return;
-            }
-
-            then();
-        }(files, to, queued_now));
-    }));
+    hooks_.add(make->on<tal::Run>([this, kind, files, entries, to](tal::Run&) { works_.run(make_then_queue(kind, files, entries, to)); }));
     (void)shown(asking);
+}
+
+// Puts the copy or move (`kind`) of `entries` into `to` in the queue, keeping `to` as the newest of
+// the earlier targets.
+void Screen::queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, const tal::Path& to) {
+    std::erase(targets_, to.text());
+    targets_.push_back(to.text());
+    works_.run(arriving(kind, std::move(files), std::move(entries), to));
+}
+
+// Makes the folder `to` through `files`, then queues the copy or move (`kind`) of `entries` into it
+// (`queue`); a folder that cannot be made queues nothing.
+tal::Task<void> Screen::make_then_queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
+    try {
+        tal::Task<void> making = files->make(to);
+
+        co_await std::move(making);
+    } catch (const tal::Trouble&) {
+        co_return;
+    }
+
+    queue(kind, std::move(files), std::move(entries), to);
 }
 
 // Ctrl+Z: the newest change in the journal is undone, as an operation of the queue; nothing when

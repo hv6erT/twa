@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -57,9 +56,15 @@ struct Offer {
     std::string path;
 };
 
+struct DestinationChosen : tal::Event {
+    explicit DestinationChosen(tal::Path given) : folder(std::move(given)) {}
+
+    tal::Path folder;
+};
+
 class DestinationForm : public tal::Form {
 public:
-    DestinationForm(Operation::Kind kind, const std::vector<tal::fs::Entry>& chosen, tal::Port<tal::fs::Files> files, std::vector<Offer> offered, std::function<void(tal::Path)> settled);
+    DestinationForm(Operation::Kind kind, const std::vector<tal::fs::Entry>& chosen, tal::Port<tal::fs::Files> files, std::vector<Offer> offered);
 
     [[nodiscard]] tal::Field& field() const { return *field_; }
 
@@ -80,7 +85,6 @@ private:
 
     tal::Port<tal::fs::Files> files_;
     std::vector<Offer> offered_;
-    std::function<void(tal::Path)> settled_;
     tal::Field* field_ = nullptr;
     tal::Label* note_ = nullptr;
     std::shared_ptr<tal::Action> browse_;
@@ -104,9 +108,15 @@ struct BrowseAsked : tal::Event {
     tal::Path folder;
 };
 
+struct OpenChosen : tal::Event {
+    explicit OpenChosen(tal::Path given) : folder(std::move(given)) {}
+
+    tal::Path folder;
+};
+
 class OpenForm : public tal::Form {
 public:
-    OpenForm(tal::Path folder, std::function<void(OpenForm&, tal::Path)> settled);
+    explicit OpenForm(tal::Path folder);
 
     [[nodiscard]] tal::Field& field() const { return *field_; }
 
@@ -119,7 +129,6 @@ public:
     void focused();
 
 private:
-    std::function<void(OpenForm&, tal::Path)> settled_;
     tal::Field* field_ = nullptr;
     tal::Label* note_ = nullptr;
     std::shared_ptr<tal::Action> browse_;

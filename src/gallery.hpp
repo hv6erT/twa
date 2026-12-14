@@ -1,11 +1,11 @@
 #pragma once
 
 #include <cstddef>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "tal/event.hpp"
@@ -69,15 +69,13 @@ private:
 
 class LayoutsForm : public tal::Window {
 public:
-    LayoutsForm(std::vector<std::string> offered, std::string current, std::function<void(std::string, std::optional<std::size_t>)> chosen,
-                std::optional<std::string> carried = std::nullopt);
+    LayoutsForm(std::vector<std::string> offered, std::string current, std::optional<std::string> carried = std::nullopt);
 
     [[nodiscard]] Gallery& gallery() const { return *gallery_; }
 
     void focused();
 
 private:
-    std::function<void(std::string, std::optional<std::size_t>)> chosen_;
     Gallery* gallery_ = nullptr;
     tal::Hook standing_;
     tal::Hooks heard_;

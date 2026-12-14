@@ -345,9 +345,15 @@ private:
 
     void footed(const tal::Window* by, std::string keys);
 
+    void carry_out(const PaneChosen& what);
+
     tal::Task<void> aimed(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
 
-    void browsing(tal::Port<tal::fs::Files> files, const tal::Path& from, bool computer, std::function<void(tal::Path)> chosen, Browsing choosing = Browsing::folder);
+    void queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, const tal::Path& to);
+
+    tal::Task<void> make_then_queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
+
+    std::shared_ptr<BrowseForm> browsing(tal::Port<tal::fs::Files> files, const tal::Path& from, bool computer, Browsing choosing = Browsing::folder);
 
     void pointed(DestinationForm& form, tal::Spot screen) const;
 

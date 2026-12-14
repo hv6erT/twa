@@ -622,7 +622,8 @@ void Workspace::arrowed() {
 }
 
 // Begins the choice `one` of a pane: every pane is veiled with what choosing it does, until a pane
-// is chosen (`chosen`) or the choice is given up (`unchosen`).
+// is chosen (`chosen`) or the choice is given up (`unchosen`). The choice opens a card (its `kind`
+// `open`: of `entry` of `files`, a `folder` or not, from the card `card`) or moves the card `card`.
 void Workspace::choose(Choice one) {
     choice_ = std::move(one);
     targeted();
@@ -633,15 +634,18 @@ void Workspace::choose(Choice one) {
 std::optional<Choice::Kind> Workspace::chosen_kind() const { return choice_ ? std::optional<Choice::Kind>{choice_->kind} : std::nullopt; }
 
 // Ends the choice under way with `pane` chosen (`anew` when "+" on its strip was: a new card there
-// in any case); false when no choice is under way. The choice's own effect runs after it ended.
+// in any case): a card carried or to move goes to it, after its cards; then the choice is told on
+// (`PaneChosen`), for the one that opens a card. False when no choice is under way.
 bool Workspace::chosen(Pane& pane, bool anew) {
     if (!choice_) return false;
 
-    const Choice made = std::move(*choice_);
+    PaneChosen told_on{std::move(*choice_), pane, anew};
 
     unchosen();
 
-    if (made.chosen) made.chosen(pane, anew);
+    if (const std::shared_ptr<Card> card = told_on.choice.card.lock(); card != nullptr && told_on.choice.kind != Choice::Kind::open) (void)move(*card, pane, std::nullopt);
+
+    notified(told_on);
 
     return true;
 }
@@ -975,11 +979,7 @@ void Workspace::dropped(Pane& onto, const tal::Dropped& what) {
 // A card lifted off its pane's strip: the panes are chosen meanwhile (a pane chosen by the keys
 // takes the card at the end of its own), and its pane shows it carried; told on as `CardLifted`.
 void Workspace::lifted(Card& card) {
-    const std::weak_ptr<Card> held = card.weak_from_this();
-
-    choose(Choice{Choice::Kind::card, false, &card, [this, held](Pane& pane, bool) {
-                      if (const std::shared_ptr<Card> one = held.lock()) (void)move(*one, pane, std::nullopt);
-                  }});
+    choose(Choice{Choice::Kind::card, false, card.weak_from_this()});
 
     if (Pane* pane = pane_of(card)) pane->holding(&card);
 
@@ -1193,7 +1193,8 @@ void Workspace::targeted() {
             continue;
         }
 
-        const bool own = choice_->card != nullptr && pane->place_of(*choice_->card);
+        const std::shared_ptr<Card> card = choice_->card.lock();
+        const bool own = card != nullptr && pane->place_of(*card);
 
         pane->target(Target{own ? said::choose::already() : said::choose::move_here(), own});
     }

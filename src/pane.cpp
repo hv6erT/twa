@@ -275,6 +275,13 @@ void Pane::holding(const Card* one) {
     repaint();
 }
 
+// A card lifted off the strip landed, or its carrying was given up: tells `CardLanded`.
+void Pane::landed() {
+    CardLanded told;
+
+    notified(told);
+}
+
 // What a card carried over the strip would do there (`aim_at`), shown on it: the gap it would go
 // into marked ▌ (the part "slot"); none off the strip.
 void Pane::aim(std::optional<Aim> one) {
@@ -758,19 +765,10 @@ void Pane::stripped(tal::MouseEvent& what) {
 
         what.take();
 
-        const std::weak_ptr<tal::Node> self = weak_from_this();
         CardLifted lifted{*card};
 
         notified(lifted);
-        dragged(std::make_shared<CardCarried>(card, [self] {
-            const std::shared_ptr<tal::Node> held = self.lock();
-
-            if (auto* pane = dynamic_cast<Pane*>(held.get())) {
-                CardLanded landed;
-
-                pane->notified(landed);
-            }
-        }));
+        dragged(std::make_shared<CardCarried>(card, std::static_pointer_cast<Pane>(shared_from_this())));
 
         return;
     }

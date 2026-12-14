@@ -179,10 +179,10 @@ std::string chosen_said(const std::vector<tal::fs::Entry>& chosen) {
 // ▾; "Browse…" beside it asks for the window of the folders (`BrowseAsked`, with the folder typed),
 // and a click outside the window is told (`OutsideClicked`), for a pane there to give its folder
 // (`pointed`), said under the field. The field guesses the names of folders as they are typed,
-// read through `files`; typing clears what is said under it. Enter or the first button hands the
-// path to `settled` and closes the window.
-DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs::Entry>& chosen, tal::Port<tal::fs::Files> files, std::vector<Offer> offered, std::function<void(tal::Path)> settled)
-    : Form(kind == Operation::Kind::move ? said::forms::move_to() : said::forms::copy_to()), files_(std::move(files)), offered_(std::move(offered)), settled_(std::move(settled)) {
+// read through `files`; typing clears what is said under it. Enter or the first button closes the
+// window and tells the path (`DestinationChosen`).
+DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs::Entry>& chosen, tal::Port<tal::fs::Files> files, std::vector<Offer> offered)
+    : Form(kind == Operation::Kind::move ? said::forms::move_to() : said::forms::copy_to()), files_(std::move(files)), offered_(std::move(offered)) {
     add_class("destination");
 
     tal::Label& going = body().children().add<tal::Label>(chosen_said(chosen));
@@ -231,10 +231,10 @@ DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs
         if (typed.empty()) return;
 
         const std::shared_ptr<tal::Node> kept = shared_from_this();
-        const std::function<void(tal::Path)> settled_now = settled_;
+        DestinationChosen told{tal::Path{typed}};
 
         close();
-        settled_now(tal::Path{typed});
+        notified(told);
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
     heard_.add(browse_->on<tal::Run>([this](tal::Run&) {
@@ -364,11 +364,11 @@ tal::Task<void> DestinationForm::listed(tal::Path folder_read) {
 
 // The window that opens a card, in the class "opening": the field of its folder, starting with
 // `folder`, "Browse…" beside it, which asks for the window of the folders (`BrowseAsked`, with the
-// folder typed), and under them a note of what was wrong. Enter or "Open" hands the folder to
-// `settled`, which may refuse it (`refused`) and keep the window open; typing clears the note. The
-// words "This computer" in the field stand for this computer, an empty path (`folder_of`); no other
-// text is mistaken for it, since only whole paths name folders.
-OpenForm::OpenForm(tal::Path folder, std::function<void(OpenForm&, tal::Path)> settled) : Form(said::forms::open_card()), settled_(std::move(settled)) {
+// folder typed), and under them a note of what was wrong. Enter or "Open" tells the folder
+// (`OpenChosen`), which may be refused (`refused`), the window staying open; typing clears the
+// note. The words "This computer" in the field stand for this computer, an empty path
+// (`folder_of`); no other text is mistaken for it, since only whole paths name folders.
+OpenForm::OpenForm(tal::Path folder) : Form(said::forms::open_card()) {
     add_class("opening");
 
     tal::Row& row = body().children().add<tal::Row>(1);
@@ -389,7 +389,9 @@ OpenForm::OpenForm(tal::Path folder, std::function<void(OpenForm&, tal::Path)> s
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {
         if (field_->text->empty()) return;
 
-        settled_(*this, folder_of(*field_->text));
+        OpenChosen told{folder_of(*field_->text)};
+
+        notified(told);
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
     heard_.add(browse_->on<tal::Run>([this](tal::Run&) {

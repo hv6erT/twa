@@ -738,20 +738,18 @@ void FolderTreeView::drawn(tal::Canvas& onto, std::size_t row, tal::States state
 // letters typed to jump, a line of what went wrong and a line of the keys. The tree opens down to
 // `start` (this computer, for an empty path), which becomes current. Hidden and system folders show
 // as `hidden` says, and Alt+. shows or hides them (`keyed`), as do letters typed, which jump. "New
-// folder" (Alt+N) makes a folder in the folder of the current row (`made`). "Choose" or Enter hands
-// the path of the current row (empty for this computer, when `computer` lets it be chosen) to
-// `settled` and closes the window; neither works where it cannot, and Enter on a place of the
+// folder" (Alt+N) makes a folder in the folder of the current row (`made`). "Choose" or Enter closes
+// the window and tells the path of the current row (empty for this computer, when `computer` lets
+// it be chosen) as `BrowseChosen`; neither works where it cannot, and Enter on a place of the
 // network not reached opens or closes it. A share that wants a login asks for it (`LoginAsked`,
 // with the tree's `FolderReach` and no card). To choose a program (`Browsing::program`) the tree
 // shows files too, only a file can be chosen, Enter on a folder opens or closes it, and there is no
 // new folder.
-BrowseForm::BrowseForm(tal::Port<tal::fs::Files> files, tal::Path start, std::vector<PaneFolder> panes, bool computer, std::function<void(tal::Path)> settled,
-                       Browsing choosing, bool hidden)
+BrowseForm::BrowseForm(tal::Port<tal::fs::Files> files, tal::Path start, std::vector<PaneFolder> panes, bool computer, Browsing choosing, bool hidden)
     : Form(choosing == Browsing::program ? said::browse::program_title() : said::browse::title()),
       folders_(std::make_shared<FolderTree>(std::move(files), std::move(panes), choosing, hidden)),
       computer_(computer),
-      choosing_(choosing),
-      settled_(std::move(settled)) {
+      choosing_(choosing) {
     add_class("browse");
 
     tal::Row& row = body().children().add<tal::Row>();
@@ -831,13 +829,13 @@ tal::Task<void> BrowseForm::reshown(tal::Path at) {
     if (const std::optional<std::size_t> row = co_await folders_->revealed(std::move(at))) tree_->current = *row;
 }
 
-// Hands the path of the current row to `settled`, once, and closes the window; nothing without a
+// Closes the window and tells the path of the current row, once (`BrowseChosen`); nothing without a
 // row, or on this computer when it may not be chosen. Choosing a program, a folder's row opens or
 // closes instead, and so does a place of the network not reached.
 void BrowseForm::chosen() {
     const std::size_t at = *tree_->current;
 
-    if (at >= folders_->rows() || !settled_) return;
+    if (at >= folders_->rows() || settled_) return;
 
     const FolderTree::Line& one = folders_->line(at);
     const bool unreached = one.place && one.where.empty();
@@ -853,10 +851,11 @@ void BrowseForm::chosen() {
     }
 
     const std::shared_ptr<tal::Node> kept = shared_from_this();
-    const std::function<void(tal::Path)> settled_now = std::exchange(settled_, nullptr);
+    BrowseChosen told{folders_->line(at).where};
 
+    settled_ = true;
     close();
-    settled_now(folders_->line(at).where);
+    notified(told);
 }
 
 // Makes a new folder in `folder` (`FolderTree::created`), its row current; a folder that cannot be

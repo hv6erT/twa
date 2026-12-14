@@ -48,7 +48,7 @@ struct Shown {
     Shown(Desk& desk, Scene& scene, bool hidden) : document(scene.time()) {
         tal::Layers& layers = document.children().add<tal::Layers>();
 
-        form = std::make_shared<BrowseForm>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"}, std::vector<twa::PaneFolder>{}, false, [](Path) {}, twa::Browsing::folder, hidden);
+        form = std::make_shared<BrowseForm>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"}, std::vector<twa::PaneFolder>{}, false, twa::Browsing::folder, hidden);
         (void)layers.open(form);
         scene.show(document);
         form->focused();

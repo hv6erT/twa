@@ -1,12 +1,12 @@
 #pragma once
 
 #include <cstddef>
-#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "tal/action.hpp"
@@ -25,6 +25,12 @@
 namespace twa {
 
 enum class Browsing { folder, program };
+
+struct BrowseChosen : tal::Event {
+    explicit BrowseChosen(tal::Path given) : path(std::move(given)) {}
+
+    tal::Path path;
+};
 
 struct PaneFolder {
     tal::Path folder;
@@ -141,8 +147,7 @@ private:
 
 class BrowseForm : public tal::Form {
 public:
-    BrowseForm(tal::Port<tal::fs::Files> files, tal::Path start, std::vector<PaneFolder> panes, bool computer, std::function<void(tal::Path)> settled,
-               Browsing choosing = Browsing::folder, bool hidden = false);
+    BrowseForm(tal::Port<tal::fs::Files> files, tal::Path start, std::vector<PaneFolder> panes, bool computer, Browsing choosing = Browsing::folder, bool hidden = false);
 
     [[nodiscard]] FolderTree& folders() const { return *folders_; }
 
@@ -175,7 +180,7 @@ private:
     std::shared_ptr<FolderTree> folders_;
     bool computer_ = false;
     Browsing choosing_;
-    std::function<void(tal::Path)> settled_;
+    bool settled_ = false;
     FolderTreeView* tree_ = nullptr;
     tal::Label* where_ = nullptr;
     tal::Label* note_ = nullptr;

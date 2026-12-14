@@ -43,8 +43,6 @@ struct CardLifted : tal::Event {
     Card& card;
 };
 
-struct CardLanded : tal::Event {};
-
 struct CardMenuAsked : tal::Event {
     CardMenuAsked(Card& one, tal::Spot screen) : card(one), at(screen) {}
 
@@ -119,6 +117,8 @@ public:
     void aim(std::optional<Aim> one);
 
     [[nodiscard]] const std::optional<Aim>& aimed() const { return aim_; }
+
+    void landed();
 
     [[nodiscard]] std::optional<Aim> aim_at(tal::Spot screen, const Card& carried) const;
 

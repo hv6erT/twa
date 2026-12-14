@@ -298,13 +298,12 @@ std::optional<Gallery::Pointed> Gallery::pointed_at(tal::Spot screen) const {
 }
 
 // The window of the layouts, large as no other (in the class "layouts"), loose: the gallery of the
-// layouts `offered`, the cursor on `current`. A layout picked goes to `chosen` with its cell, and
-// the window closes; Esc, or a press outside it (which goes on to what lies beneath), closes it.
-// For a card `carried` (its name), the title asks where it should go, and a hint under the gallery
-// says how.
-LayoutsForm::LayoutsForm(std::vector<std::string> offered, std::string current, std::function<void(std::string, std::optional<std::size_t>)> chosen,
-                         std::optional<std::string> carried)
-    : Window(carried ? said::layouts::placing(*carried) : said::layouts::title(), tal::Modal::loose), chosen_(std::move(chosen)) {
+// layouts `offered`, the cursor on `current`. A layout picked closes the window and is told on with
+// its cell (`LayoutPicked`); Esc, or a press outside it (which goes on to what lies beneath), closes
+// it. For a card `carried` (its name), the title asks where it should go, and a hint under the
+// gallery says how.
+LayoutsForm::LayoutsForm(std::vector<std::string> offered, std::string current, std::optional<std::string> carried)
+    : Window(carried ? said::layouts::placing(*carried) : said::layouts::title(), tal::Modal::loose) {
     add_class("layouts");
 
     tal::Column& column = children().add<tal::Column>();
@@ -319,12 +318,11 @@ LayoutsForm::LayoutsForm(std::vector<std::string> offered, std::string current, 
     }
 
     heard_.add(gallery_->on<LayoutPicked>([this](LayoutPicked& what) {
-        const std::string layout = what.layout;
-        const std::optional<std::size_t> cell = what.cell;
-        const std::function<void(std::string, std::optional<std::size_t>)> chosen_now = chosen_;
+        const std::shared_ptr<tal::Node> kept = shared_from_this();
+        LayoutPicked told_on{what.layout, what.cell};
 
         close();
-        chosen_now(layout, cell);
+        notified(told_on);
     }));
 }
 

@@ -1,15 +1,16 @@
 #include "carried.hpp"
 
 #include "folder.hpp"
+#include "pane.hpp"
 #include "said.hpp"
 
 namespace twa {
 
-// Tells whoever carried the card that the carrying ended, however it landed.
+// Tells the pane that lifted the card that the carrying ended, however it landed (`Pane::landed`).
 void CardCarried::landed(bool taken) {
     (void)taken;
 
-    if (ending) ending();
+    if (const std::shared_ptr<Pane> held = by.lock()) held->landed();
 }
 
 // The card's title, by the pointer; nothing once the card is gone.

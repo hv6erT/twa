@@ -113,16 +113,23 @@ struct Stripped {
 
 }
 
-// A card carried tells whoever carried it that the carrying ended, taken or not; without anyone
-// to tell it tells nobody.
+// A card carried tells the pane that lifted it that the carrying ended (`CardLanded`), taken or
+// not; without a pane, or once it is gone, it tells nobody.
 TRIAL("CardCarried: the end of the carrying told") {
     int ended = 0;
-    twa::CardCarried told{std::weak_ptr<Card>{}, [&ended] { ++ended; }};
-    twa::CardCarried silent{std::weak_ptr<Card>{}, nullptr};
+    auto pane = std::make_shared<Pane>();
+    const tal::Hook heard = pane->on<twa::CardLanded>([&ended](twa::CardLanded&) { ++ended; });
+    twa::CardCarried told{std::weak_ptr<Card>{}, pane};
+    twa::CardCarried silent{std::weak_ptr<Card>{}, std::weak_ptr<Pane>{}};
 
     told.landed(true);
     told.landed(false);
     silent.landed(true);
+
+    SAME(ended, 2);
+
+    pane.reset();
+    told.landed(true);
 
     SAME(ended, 2);
 }
@@ -596,7 +603,7 @@ TRIAL("Workspace: a card carried to a pane") {
     scene.show(document);
     QUIETED(desk.loop);
     scene.wait(0ms);
-    lifter.lift(std::make_shared<twa::CardCarried>(b, nullptr));
+    lifter.lift(std::make_shared<twa::CardCarried>(b, std::weak_ptr<twa::Pane>{}));
     document.mouse(Press::move, MouseButton::left, Spot{60, 6});
     scene.wait(0ms);
 
@@ -612,7 +619,7 @@ TRIAL("Workspace: a card carried to a pane") {
 
     const std::shared_ptr<Card> stranger = folder_of(desk, "/a");
 
-    lifter.lift(std::make_shared<twa::CardCarried>(stranger, nullptr));
+    lifter.lift(std::make_shared<twa::CardCarried>(stranger, std::weak_ptr<twa::Pane>{}));
     document.mouse(Press::move, MouseButton::left, Spot{20, 6});
     document.mouse(Press::up, MouseButton::left, Spot{20, 6});
 
