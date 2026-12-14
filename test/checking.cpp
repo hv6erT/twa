@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -18,6 +19,7 @@
 #include "tal/port.hpp"
 #include "tal/progress.hpp"
 #include "tal/task.hpp"
+#include "tal/text.hpp"
 
 #include "tal/testing.hpp"
 
@@ -40,6 +42,7 @@ using tal::Path;
 using twa::Beside;
 using twa::Checked;
 using twa::Checks;
+using twa::trial::Desk;
 
 // The bytes of `text`.
 [[nodiscard]] tal::Bytes bytes_of(std::string_view text) {
@@ -243,6 +246,46 @@ TRIAL("Checks: past the most kept the oldest checks go") {
     OUGHT(checks.find(entry_at("/1", 1, 1)).has_value());
     OUGHT(!checks.find(entry_at("/2", 1, 1)));
     OUGHT(checks.find(entry_at("/3", 1, 1)).has_value());
+}
+
+// D. Kept as a log: the first check written whole, a check kept after added as a line, a check of
+// the same path written again (the last line counting); the log reads back the same, a last line
+// cut short passed; checks.json of the twa before the log, written whole, is read too.
+TRIAL("Checks: kept as a log, a check added at its end; the checks written whole read") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    const auto text_at = [&desk](const char* where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where})).value()); };
+    Checks checks;
+
+    desk.folder("/settings");
+    checks.keep(files, Path{"/settings/checks.log"});
+    checks.put(entry_at("/m/a.flac", 1000, 5000), sounded(7000));
+    QUIETED(desk.loop);
+
+    SAME(text_at("/settings/checks.log"), checks.written());
+
+    checks.put(entry_at("/m/b.flac", 1000, 5000), sounded(8000));
+    checks.put(entry_at("/m/a.flac", 1200, 6000), sounded(9000));
+    QUIETED(desk.loop);
+
+    const std::string logged = text_at("/settings/checks.log");
+    Checks back;
+
+    SAME(std::count(logged.begin(), logged.end(), '\n'), std::ptrdiff_t{4});
+    OUGHT(back.read(logged));
+    SAME(back.written(), checks.written());
+    SAME(back.size(), std::size_t{2});
+    OUGHT(back.find(entry_at("/m/a.flac", 1200, 6000)) == sounded(9000));
+    OUGHT(!back.find(entry_at("/m/a.flac", 1000, 5000)));
+    OUGHT(back.read(logged + R"({"where":"/m/c.flac","size":)"));
+    SAME(back.size(), std::size_t{2});
+
+    const std::string line = checks.written().substr(checks.written().find('\n') + 1);
+    const std::string whole = R"({"version": 1, "files": [)" + line.substr(0, line.find('\n')) + "]}";
+    Checks old;
+
+    OUGHT(old.read(whole));
+    SAME(old.size(), std::size_t{1});
 }
 
 TRIAL("Sums beside: GNU, BSD, SFV and FFP lines, comments, CR LF and a BOM, the name without its letter case") {

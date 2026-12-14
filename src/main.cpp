@@ -51,14 +51,41 @@ tal::Task<void> kept(tal::Port<tal::fs::Files> files, tal::Path file, std::strin
     co_await std::move(writing);
 }
 
+// Reads into `into` (the journal or the checks) its log `log` through `files`, on `loop`; without
+// one, what the twa before the log wrote whole in `whole`, which then becomes the log at once and
+// goes once the log is there. A journal of a newer twa stays as it is.
+template <typename Logged>
+void take_log(tal::Loop& loop, const tal::Port<tal::fs::Files>& files, Logged& into, const tal::Path& log, const tal::Path& whole) {
+    if (const std::optional<std::string> text = tal::wait(loop, text_of(files, log))) {
+        (void)into.read(*text);
+
+        return;
+    }
+
+    const std::optional<std::string> old = tal::wait(loop, text_of(files, whole));
+
+    if (!old || !into.read(*old)) return;
+
+    if constexpr (requires { into.newer(); }) {
+        if (into.newer()) return;
+    }
+
+    try {
+        tal::wait(loop, kept(files, log, into.written()));
+        tal::wait(loop, files->remove(whole));
+    } catch (const tal::Trouble&) {
+    }
+}
+
 }
 
 // twa: the settings saved last time and the language they choose (the system's, among those twa
 // speaks, unless they name one), twa's languages and the person's from the folder "texts" of twa's
 // folder of settings, twa's skins and the person's from its folder "skins", the state saved last
-// time (state.json, or layout.json of a twa before it), the journal of changes kept there (and
-// written there after every change), the checks of files read whole (checks.json, the same) and the
-// releases of MusicBrainz (musicbrainz.json, the same), the screen shown until the command Quit or
+// time (state.json, or layout.json of a twa before it), the journal of changes kept there
+// (journal.log, a change added at its end; journal.json of a twa before it taken over,
+// `take_log`), the checks of files read whole (checks.log, the same; checks.json before) and the
+// releases of MusicBrainz (musicbrainz.json, written after every change), the screen shown until the command Quit or
 // the end of the terminal (`tal::Ended`: the window closed, the system ending twa), which stops the
 // operations under way first, and the state and the settings kept for the next time in twa's folder
 // of settings. Built with TAL_SECRETS_FILE, the keys go to secrets.json there, readable by its
@@ -78,7 +105,7 @@ int main() {
 
     if (!layout && earlier) layout = tal::wait(app.loop(), text_of(files, *earlier));
 
-    const std::optional<tal::Path> changes = settings ? std::optional<tal::Path>{*settings / "twa" / "journal.json"} : std::nullopt;
+    const std::optional<tal::Path> changes = settings ? std::optional<tal::Path>{*settings / "twa" / "journal.log"} : std::nullopt;
 
 #ifdef TAL_SECRETS_FILE
     if (settings) tal::defaults().set<tal::Secrets>(std::make_shared<tal::FileSecrets>(*settings / "twa" / "secrets.json"));
@@ -103,16 +130,14 @@ int main() {
     if (settings) screen->workspace().recall_in(files, *settings / "twa" / "cache" / "listings");
 
     if (changes) {
-        if (const std::optional<std::string> text = tal::wait(app.loop(), text_of(files, *changes))) (void)screen->journal().read(*text);
-
+        take_log(app.loop(), files, screen->journal(), *changes, *settings / "twa" / "journal.json");
         screen->journal().keep(files, *changes);
     }
 
     if (settings) {
-        const tal::Path checked = *settings / "twa" / "checks.json";
+        const tal::Path checked = *settings / "twa" / "checks.log";
 
-        if (const std::optional<std::string> text = tal::wait(app.loop(), text_of(files, checked))) (void)screen->checks().read(*text);
-
+        take_log(app.loop(), files, screen->checks(), checked, *settings / "twa" / "checks.json");
         screen->checks().keep(files, checked);
 
         const tal::Path released = *settings / "twa" / "musicbrainz.json";

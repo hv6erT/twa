@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
@@ -53,6 +54,14 @@ bool there(Desk& desk, const char* where) {
 
 // The text of the file `where` on the disk of `desk`.
 std::string text_of(Desk& desk, const char* where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where})).value()); }
+
+// The log at `where` on the disk of `desk` read back into a journal of `most` records, as it would
+// write itself; empty when it is no journal.
+std::string read_back(Desk& desk, const char* where, std::size_t most = 500) {
+    Journal back{most};
+
+    return back.read(text_of(desk, where)) ? back.written() : std::string{};
+}
 
 // The deeds of the steps of `one`, in order.
 std::vector<Operation::Deed> deeds_of(const Journal::Record& one) {
@@ -292,7 +301,7 @@ TRIAL("Journal: written, read back, kept in its file, no more than the most") {
     Journal journal{2};
 
     journal.follow(queue);
-    journal.keep(files, Path{"/settings/twa/journal.json"});
+    journal.keep(files, Path{"/settings/twa/journal.log"});
     (void)queue->add(Operation::Kind::copy, files, {entry_of(desk, files, "/home/b.txt")}, Path{"/work"});
     QUIETED(desk.loop);
     desk.folder("/work/new");
@@ -308,7 +317,7 @@ TRIAL("Journal: written, read back, kept in its file, no more than the most") {
     OUGHT(journal.records()[0].act == Journal::Act::rename);
     SAME(journal.entry(0, 1).text, twa::said::journal::rename("d.txt", "c.txt"));
     SAME(journal.entry(1, 1).text, twa::said::journal::rename("c.txt", "d.txt"));
-    SAME(text_of(desk, "/settings/twa/journal.json"), journal.written());
+    SAME(read_back(desk, "/settings/twa/journal.log", 2), journal.written());
 
     Journal read;
 
@@ -342,7 +351,7 @@ TRIAL("Journal: written, read back, kept in its file, no more than the most") {
     Journal kept;
     const tal::Port<tal::fs::Files> slow{desk.slow};
 
-    kept.keep(slow, Path{"/settings/twa/kept.json"});
+    kept.keep(slow, Path{"/settings/twa/kept.log"});
     kept.noted(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/one"}, {}, {}, {}}});
     desk.slow->freeze();
     QUIETED(desk.loop);
@@ -350,7 +359,7 @@ TRIAL("Journal: written, read back, kept in its file, no more than the most") {
     desk.slow->thaw();
     QUIETED(desk.loop);
 
-    SAME(text_of(desk, "/settings/twa/kept.json"), kept.written());
+    SAME(read_back(desk, "/settings/twa/kept.log"), kept.written());
 
     Journal small{1};
 
@@ -370,7 +379,7 @@ TRIAL("Journal: a journal of a newer twa is read but not written over") {
     const std::string newer = R"({"version": 2, "records": [], "more": {"x": 1}})";
     Journal journal;
 
-    OUGHT(journal.written().find(R"("version": 1)") != std::string::npos);
+    OUGHT(journal.written().starts_with(R"({"version":2})" "\n"));
 
     desk.folder("/settings");
     desk.folder("/settings/twa");
@@ -393,4 +402,62 @@ TRIAL("Journal: a journal of a newer twa is read but not written over") {
     QUIETED(desk.loop);
 
     SAME(text_of(desk, "/settings/twa/journal.json"), journal.written());
+}
+
+// D. Kept as a log: the first change writes it whole, a record noted after is a line added at its
+// end, and a record changed is written again, the last line of it counting when read back; a last
+// line cut short by a write broken off is passed; past twice its records (and a few) the log is
+// written whole again, folded, so that it stays near the size of what it keeps.
+TRIAL("Journal: kept as a log, a change added at its end, folded when it grew") {
+    Desk desk;
+
+    furnished(desk);
+
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    const auto lines = [&desk] {
+        const std::string text = text_of(desk, "/settings/twa/journal.log");
+
+        return static_cast<std::size_t>(std::count(text.begin(), text.end(), '\n'));
+    };
+    Journal journal{4};
+
+    journal.keep(files, Path{"/settings/twa/journal.log"});
+    journal.noted(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/one"}, {}, {}, {}}});
+    QUIETED(desk.loop);
+
+    SAME(text_of(desk, "/settings/twa/journal.log"), journal.written());
+
+    journal.noted(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/two"}, {}, {}, {}}});
+    QUIETED(desk.loop);
+
+    SAME(lines(), std::size_t{3});
+    SAME(read_back(desk, "/settings/twa/journal.log", 4), journal.written());
+
+    journal.forgot("\\\\nas\\filmy");
+    QUIETED(desk.loop);
+
+    const auto queue = std::make_shared<Operations>();
+
+    journal.follow(queue);
+    OUGHT(journal.undo(files) == nullptr);
+    QUIETED(desk.loop);
+
+    SAME(lines(), std::size_t{5});
+    SAME(read_back(desk, "/settings/twa/journal.log", 4), journal.written());
+    OUGHT(journal.records().back().restored);
+
+    const std::string whole = text_of(desk, "/settings/twa/journal.log");
+    Journal broken{4};
+
+    OUGHT(broken.read(whole + R"({"id":99,"act":)"));
+    SAME(broken.written(), journal.written());
+    OUGHT(!broken.read(R"({"version":2})" "\n" R"({"id":)" "\n" + whole.substr(whole.find('\n') + 1)));
+
+    for (int at = 0; at < 40; ++at) {
+        journal.noted(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/" + std::to_string(at)}, {}, {}, {}}});
+        QUIETED(desk.loop);
+    }
+
+    OUGHT(lines() <= std::size_t{2 * 4 + 16 + 1});
+    SAME(read_back(desk, "/settings/twa/journal.log", 4), journal.written());
 }

@@ -2,6 +2,10 @@
 
 #include <algorithm>
 #include <array>
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -539,7 +543,7 @@ std::shared_ptr<Operation> Journal::undo(tal::Port<tal::fs::Files> files) {
             if (one->restored) continue;
 
             one->restored = true;
-            changed();
+            keep_record(*one);
 
             PlaceTurned turned{one->place, true};
 
@@ -579,7 +583,7 @@ std::shared_ptr<Operation> Journal::redo(tal::Port<tal::fs::Files> files) {
             if (!one.restored) continue;
 
             one.restored = false;
-            changed();
+            keep_record(one);
 
             PlaceTurned turned{one.place, false};
 
@@ -605,33 +609,117 @@ std::shared_ptr<Operation> Journal::redo(tal::Port<tal::fs::Files> files) {
     return nullptr;
 }
 
-// The version of the journal's file that this twa writes.
-constexpr std::int64_t journal_version = 1;
+// The version of the journal written whole (journal.json, of the twa before the log), and of its
+// log that this twa writes (journal.log).
+constexpr std::int64_t whole_version = 1;
+constexpr std::int64_t log_version = 2;
 
-// Takes the records of `text`, the journal as `written` keeps it, in place of those it holds;
-// false, and nothing changed, when the text is not such. The newest records stay when there are
-// more than it keeps. A journal of a version above `journal_version` comes from a newer twa
-// (`newer`): its records are read as far as they are understood, and it is not written over.
+namespace {
+
+// The record `one` as a line of the log keeps it: its id, its time in milliseconds, what it did,
+// whether a change since dropped it, and its steps with their paths as kept (`Path::stored`), for
+// properties altered what they were and what they became, and whether they are undone; of a place
+// forgotten its address and whether it is kept again.
+[[nodiscard]] tal::json::Value record_written(const Journal::Record& one) {
+    tal::json::Value record = tal::json::Value::object();
+    tal::json::Value steps = tal::json::Value::array();
+
+    for (const Journal::Step& step : one.steps) {
+        tal::json::Value kept = tal::json::Value::object();
+
+        kept.put("deed", std::string{deed_names[static_cast<std::size_t>(step.trace.deed)]});
+        kept.put("from", std::string{step.trace.from.stored()});
+        kept.put("to", std::string{step.trace.to.stored()});
+        kept.put("kept", std::string{step.trace.kept.stored()});
+
+        if (step.trace.deed == Operation::Deed::altered) {
+            kept.put("before", written_alteration(step.trace.before));
+            kept.put("after", written_alteration(step.trace.after));
+        }
+        kept.put("undone", step.undone);
+        steps.push(std::move(kept));
+    }
+
+    record.put("id", one.id);
+    record.put("when", std::chrono::duration_cast<std::chrono::milliseconds>(one.when.time_since_epoch()).count());
+    record.put("act", std::string{act_names[static_cast<std::size_t>(one.act)]});
+    record.put("dropped", one.dropped);
+    record.put("steps", std::move(steps));
+
+    if (one.act == Journal::Act::place) {
+        record.put("place", one.place);
+        record.put("restored", one.restored);
+    }
+
+    return record;
+}
+
+}
+
+// Takes the records of `text` in place of those it holds; false, and nothing changed, when the text
+// is not a journal. A log (`written`): its first line its version, then a record a line, a record
+// written again in place of its earlier line (the last one counts), a last line cut short by a
+// write broken off passed. A journal written whole (journal.json of the twa before the log) is
+// read too. The newest records stay when there are more than it keeps. A journal of a later
+// version comes from a newer twa (`newer`): its records are read as far as they are understood,
+// and it is not written over.
 bool Journal::read(std::string_view text) {
     std::vector<Record> made;
     bool later = false;
 
     try {
-        const tal::json::Value whole = tal::json::parsed(text);
-        const tal::json::Value* records = whole.kind() == tal::json::Kind::object ? whole.find("records") : nullptr;
+        const std::vector<std::string_view> lines = lines_of(text);
+        std::optional<tal::json::Value> head;
 
-        if (records == nullptr || records->kind() != tal::json::Kind::array) return false;
+        try {
+            if (!lines.empty()) head = tal::json::parsed(lines.front());
+        } catch (const tal::Trouble&) {
+        }
 
-        const tal::json::Value* version = whole.find("version");
+        if (head && head->kind() == tal::json::Kind::object && head->find("records") == nullptr) {
+            const tal::json::Value* version = head->find("version");
 
-        later = version != nullptr && version->kind() == tal::json::Kind::integer && version->integer() > journal_version;
+            if (version == nullptr || version->kind() != tal::json::Kind::integer) return false;
 
-        for (std::size_t at = 0; at < records->size(); ++at) {
-            std::optional<Record> one = record_of(records->at(at));
+            later = version->integer() > log_version;
 
-            if (!one) return false;
+            std::map<std::uint64_t, Record> by_id;
 
-            made.push_back(std::move(*one));
+            for (std::size_t at = 1; at < lines.size(); ++at) {
+                if (tal::text::trimmed(lines[at]).empty()) continue;
+
+                std::optional<Record> one;
+
+                try {
+                    one = record_of(tal::json::parsed(lines[at]));
+                } catch (const tal::Trouble&) {
+                }
+
+                if (!one && at + 1 == lines.size()) break;
+
+                if (!one) return false;
+
+                by_id[one->id] = std::move(*one);
+            }
+
+            for (auto& [id, one] : by_id) made.push_back(std::move(one));
+        } else {
+            const tal::json::Value whole = tal::json::parsed(text);
+            const tal::json::Value* records = whole.kind() == tal::json::Kind::object ? whole.find("records") : nullptr;
+
+            if (records == nullptr || records->kind() != tal::json::Kind::array) return false;
+
+            const tal::json::Value* version = whole.find("version");
+
+            later = version != nullptr && version->kind() == tal::json::Kind::integer && version->integer() > whole_version;
+
+            for (std::size_t at = 0; at < records->size(); ++at) {
+                std::optional<Record> one = record_of(records->at(at));
+
+                if (!one) return false;
+
+                made.push_back(std::move(*one));
+            }
         }
     } catch (const tal::Trouble&) {
         return false;
@@ -650,58 +738,24 @@ bool Journal::read(std::string_view text) {
     return true;
 }
 
-// The journal as its file keeps it: its version (`journal_version`), every record, oldest first,
-// with its time in milliseconds, what it did and its steps with their paths as kept
-// (`Path::stored`), and for properties altered what they were and what they became.
+// The journal as its log keeps it, folded: its version (`log_version`) in the first line, then
+// every record, oldest first, a line each (`record_written`).
 std::string Journal::written() const {
-    tal::json::Value records = tal::json::Value::array();
+    tal::json::Value head = tal::json::Value::object();
 
-    for (const Record& one : records_) {
-        tal::json::Value record = tal::json::Value::object();
-        tal::json::Value steps = tal::json::Value::array();
+    head.put("version", log_version);
 
-        for (const Step& step : one.steps) {
-            tal::json::Value kept = tal::json::Value::object();
+    std::string made = tal::json::written(head) + "\n";
 
-            kept.put("deed", std::string{deed_names[static_cast<std::size_t>(step.trace.deed)]});
-            kept.put("from", std::string{step.trace.from.stored()});
-            kept.put("to", std::string{step.trace.to.stored()});
-            kept.put("kept", std::string{step.trace.kept.stored()});
+    for (const Record& one : records_) made += tal::json::written(record_written(one)) + "\n";
 
-            if (step.trace.deed == Operation::Deed::altered) {
-                kept.put("before", written_alteration(step.trace.before));
-                kept.put("after", written_alteration(step.trace.after));
-            }
-            kept.put("undone", step.undone);
-            steps.push(std::move(kept));
-        }
-
-        record.put("id", one.id);
-        record.put("when", std::chrono::duration_cast<std::chrono::milliseconds>(one.when.time_since_epoch()).count());
-        record.put("act", std::string{act_names[static_cast<std::size_t>(one.act)]});
-        record.put("dropped", one.dropped);
-        record.put("steps", std::move(steps));
-
-        if (one.act == Act::place) {
-            record.put("place", one.place);
-            record.put("restored", one.restored);
-        }
-        records.push(std::move(record));
-    }
-
-    tal::json::Value whole = tal::json::Value::object();
-
-    whole.put("version", journal_version);
-    whole.put("records", std::move(records));
-
-    return tal::json::written(whole, true);
+    return made;
 }
 
-// Keeps the journal as `file` through `files` from now on, written whole after every change.
-void Journal::keep(tal::Port<tal::fs::Files> files, tal::Path file) {
-    files_ = std::move(files);
-    file_ = std::move(file);
-}
+// Keeps the journal as its log `file` through `files` from now on (`LogFile`): a record noted or
+// changed is added at its end, and the log is written whole, folded, at its first change and once
+// it grew past twice its records.
+void Journal::keep(tal::Port<tal::fs::Files> files, tal::Path file) { log_.keep(std::move(files), std::move(file)); }
 
 // One row a record, the newest first.
 std::size_t Journal::rows() const { return records_.size(); }
@@ -779,7 +833,7 @@ void Journal::settled(const Operation& one, const Running& running) {
         traces.push_back(step.trace);
     }
 
-    changed();
+    keep_record(*record);
 
     if (traces.empty()) return;
 
@@ -809,18 +863,28 @@ void Journal::forgot(std::string address) {
 // Adds `made` as the newest record, now: what was undone before it can no longer be redone
 // (`dropped`), and the oldest records go past the most kept; then tells `Noted`.
 void Journal::added(Record made) {
+    bool reset = false;
+
     for (Record& one : records_)
-        if (one.undone_any()) one.dropped = true;
+        if (one.undone_any() && !one.dropped) {
+            one.dropped = true;
+            reset = true;
+            log_record(one);
+        }
 
     made.id = next_++;
     made.when = std::chrono::system_clock::now();
     records_.push_back(std::move(made));
+    log_record(records_.back());
 
     const Record told_of = records_.back();
 
-    if (records_.size() > most_) records_.erase(records_.begin(), records_.end() - static_cast<std::ptrdiff_t>(most_));
+    if (records_.size() > most_) {
+        records_.erase(records_.begin(), records_.end() - static_cast<std::ptrdiff_t>(most_));
+        reset = true;
+    }
 
-    changed();
+    told(reset ? tal::Changes{tal::Changes::Kind::reset} : tal::Changes{tal::Changes::Kind::inserted, 0, 1});
 
     Noted noted{told_of};
 
@@ -834,50 +898,27 @@ void Journal::most(std::size_t many) {
     if (records_.size() <= most_) return;
 
     records_.erase(records_.begin(), records_.end() - static_cast<std::ptrdiff_t>(most_));
-    changed();
-}
-
-// The records changed: the views hear it, and the file is written anew when the journal is kept.
-void Journal::changed() {
     told(tal::Changes{tal::Changes::Kind::reset});
 
-    if (!files_ || file_.empty() || newer_) return;
-
-    if (saving_) {
-        again_ = true;
-
-        return;
-    }
-
-    saving_ = true;
-    scope_.run(saved());
+    if (log_.kept() && !newer_) log_.rewrite(written());
 }
 
-// Writes the journal to its file, whole or not at all, in a folder made when missing, and again for
-// as long as it changed meanwhile; a write that fails waits for the next change.
-tal::Task<void> Journal::saved() {
-    do {
-        again_ = false;
+// The record `one` changed (steps undone or done again, a place kept or forgotten again): the
+// views hear its row changed, and the log keeps it anew (`log_record`).
+void Journal::keep_record(const Record& one) {
+    const auto at = static_cast<std::size_t>(&one - records_.data());
 
-        const std::string text = written();
+    told(tal::Changes{tal::Changes::Kind::changed, records_.size() - 1 - at, 1});
+    log_record(one);
+}
 
-        try {
-            try {
-                const tal::Path folder = file_.parent();
-                tal::Task<void> making = (**files_).make(folder);
+// The record `one`, noted or changed, added to the log, or the log written whole when it is to be
+// (`LogFile::whole_wanted`); nothing for a journal not kept, or of a newer twa.
+void Journal::log_record(const Record& one) {
+    if (!log_.kept() || newer_) return;
 
-                co_await std::move(making);
-            } catch (const tal::Trouble&) {
-            }
-
-            tal::Task<void> writing = (**files_).write(file_, tal::bytes(text));
-
-            co_await std::move(writing);
-        } catch (const tal::Trouble&) {
-        }
-    } while (again_);
-
-    saving_ = false;
+    if (log_.whole_wanted(records_.size())) log_.rewrite(written());
+    else log_.append(tal::json::written(record_written(one)));
 }
 
 // The record of the id `id`, or none.

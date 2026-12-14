@@ -155,6 +155,7 @@ add_library(twa-core STATIC
   src/prints.cpp
   src/seen.cpp
   src/journal.cpp
+  src/logfile.cpp
   src/librarydesk.cpp
   src/layouts.cpp
   src/lookups.cpp

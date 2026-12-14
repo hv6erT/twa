@@ -48,8 +48,8 @@ constexpr std::size_t piece = std::size_t{1} << 20;
 // The largest file of sums that is read.
 constexpr std::uint64_t largest_sums = std::uint64_t{4} << 20;
 
-// The version of checks.json this twa writes.
-constexpr std::int64_t checks_version = 1;
+// The version of checks.log this twa writes (checks.json, written whole before, was 1).
+constexpr std::int64_t checks_version = 2;
 
 // The sums asked for, in the order of the fields of `Checked`.
 constexpr std::array<tal::checksums::Kind, 5> all_sums{tal::checksums::Kind::crc32, tal::checksums::Kind::md5, tal::checksums::Kind::sha1, tal::checksums::Kind::sha256,
@@ -298,31 +298,80 @@ const std::string& sum_of(const Checked& one, tal::checksums::Kind kind) {
 // A keeper of at most `most` checks.
 Checks::Checks(std::size_t most) : most_(most) {}
 
+namespace {
+
+// The check `checked` of the file at `where` of `size` bytes changed at `modified` (milliseconds),
+// as a line of checks.log keeps it.
+[[nodiscard]] tal::json::Value check_line(const std::string& where, std::uint64_t size, std::int64_t modified, const Checked& checked) {
+    tal::json::Value file = tal::json::Value::object();
+
+    file.put("where", where);
+    file.put("size", static_cast<std::int64_t>(size));
+    file.put("modified", modified);
+    file.put("check", check_written(checked));
+
+    return file;
+}
+
+}
+
 // The checks of `text` in place of those kept (no more than the most, the newest kept); false,
-// keeping them, when it is not checks.json.
+// keeping them, when it is not checks. A log (`written`): its first line its version, then a check
+// a line, a check of a path written again in place of the one before (the last one counts), a last
+// line cut short by a write broken off passed. Checks written whole (checks.json of the twa before
+// the log) are read too.
 bool Checks::read(std::string_view text) {
     std::vector<std::pair<std::string, Kept>> made;
+    const auto taken = [&made](const tal::json::Value& one) {
+        if (one.kind() != tal::json::Kind::object) return false;
+
+        const std::string where = text_in(one, "where");
+        const std::optional<std::int64_t> size = integer_in(one, "size");
+        const std::optional<std::int64_t> modified = integer_in(one, "modified");
+        const tal::json::Value* check = one.find("check");
+        std::optional<Checked> checked = check != nullptr ? check_read(*check) : std::nullopt;
+
+        if (where.empty() || !size || !modified || !checked) return false;
+
+        made.emplace_back(where, Kept{static_cast<std::uint64_t>(*size), *modified, std::move(*checked), 0});
+
+        return true;
+    };
 
     try {
-        const tal::json::Value whole = tal::json::parsed(text);
-        const tal::json::Value* files = whole.kind() == tal::json::Kind::object ? whole.find("files") : nullptr;
+        const std::vector<std::string_view> lines = lines_of(text);
+        std::optional<tal::json::Value> head;
 
-        if (files == nullptr || files->kind() != tal::json::Kind::array) return false;
+        try {
+            if (!lines.empty()) head = tal::json::parsed(lines.front());
+        } catch (const tal::Trouble&) {
+        }
 
-        for (std::size_t at = 0; at < files->size(); ++at) {
-            const tal::json::Value& one = files->at(at);
+        if (head && head->kind() == tal::json::Kind::object && head->find("files") == nullptr) {
+            if (head->find("version") == nullptr) return false;
 
-            if (one.kind() != tal::json::Kind::object) return false;
+            for (std::size_t at = 1; at < lines.size(); ++at) {
+                if (tal::text::trimmed(lines[at]).empty()) continue;
 
-            const std::string where = text_in(one, "where");
-            const std::optional<std::int64_t> size = integer_in(one, "size");
-            const std::optional<std::int64_t> modified = integer_in(one, "modified");
-            const tal::json::Value* check = one.find("check");
-            std::optional<Checked> checked = check != nullptr ? check_read(*check) : std::nullopt;
+                bool good = false;
 
-            if (where.empty() || !size || !modified || !checked) return false;
+                try {
+                    good = taken(tal::json::parsed(lines[at]));
+                } catch (const tal::Trouble&) {
+                }
 
-            made.emplace_back(where, Kept{static_cast<std::uint64_t>(*size), *modified, std::move(*checked), 0});
+                if (!good && at + 1 == lines.size()) break;
+
+                if (!good) return false;
+            }
+        } else {
+            const tal::json::Value whole = tal::json::parsed(text);
+            const tal::json::Value* files = whole.kind() == tal::json::Kind::object ? whole.find("files") : nullptr;
+
+            if (files == nullptr || files->kind() != tal::json::Kind::array) return false;
+
+            for (std::size_t at = 0; at < files->size(); ++at)
+                if (!taken(files->at(at))) return false;
         }
     } catch (const tal::Trouble&) {
         return false;
@@ -336,34 +385,28 @@ bool Checks::read(std::string_view text) {
     return true;
 }
 
-// The checks kept, as checks.json, the oldest first.
+// The checks kept as checks.log keeps them, folded: its version (`checks_version`) in the first
+// line, then a check a line, the oldest first.
 std::string Checks::written() const {
-    tal::json::Value made = tal::json::Value::object();
-    tal::json::Value files = tal::json::Value::array();
+    tal::json::Value head = tal::json::Value::object();
+
+    head.put("version", checks_version);
+
+    std::string made = tal::json::written(head) + "\n";
 
     for (const auto& [age, where] : aged_) {
         const Kept& one = kept_.find(where)->second;
-        tal::json::Value file = tal::json::Value::object();
 
-        file.put("where", where);
-        file.put("size", static_cast<std::int64_t>(one.size));
-        file.put("modified", one.modified);
-        file.put("check", check_written(one.checked));
-        files.push(std::move(file));
+        made += tal::json::written(check_line(where, one.size, one.modified, one.checked)) + "\n";
     }
 
-    made.put("version", checks_version);
-    made.put("files", std::move(files));
-
-    return tal::json::written(made, true);
+    return made;
 }
 
-// Keeps the checks in `file` through `files` from now on, written after every change.
-void Checks::keep(tal::Port<tal::fs::Files> files, tal::Path file) {
-    files_ = std::move(files);
-    file_ = std::move(file);
-    keeping_ = true;
-}
+// Keeps the checks as the log `file` through `files` from now on (`LogFile`): a check kept is added
+// at its end, and the log is written whole, folded, at its first change and once it grew past
+// twice the checks kept.
+void Checks::keep(tal::Port<tal::fs::Files> files, tal::Path file) { log_.keep(std::move(files), std::move(file)); }
 
 // The check of the file `one` as it is now (its path, size and time of change); none when it was
 // not checked so.
@@ -375,8 +418,10 @@ std::optional<Checked> Checks::find(const tal::fs::Entry& one) const {
 
 // Keeps `made` as the check of the file `one` as it is now.
 void Checks::put(const tal::fs::Entry& one, Checked made) {
-    stored(std::string{one.where.stored()}, Kept{one.size, millis(one.modified), std::move(made), 0});
-    save();
+    std::string where{one.where.stored()};
+
+    stored(where, Kept{one.size, millis(one.modified), std::move(made), 0});
+    log_check(where);
 }
 
 // The check of the sound of `before` passed to the file as it is `after` twa wrote its tags: the
@@ -393,8 +438,10 @@ void Checks::carry(const tal::fs::Entry& before, const tal::fs::Entry& after) {
     made.sha1.clear();
     made.sha256.clear();
     made.sha512.clear();
-    stored(std::string{after.where.stored()}, Kept{after.size, millis(after.modified), std::move(made), 0});
-    save();
+    std::string where{after.where.stored()};
+
+    stored(where, Kept{after.size, millis(after.modified), std::move(made), 0});
+    log_check(where);
 }
 
 // The check kept for `one` as it is now: of its path, its size and its time of change.
@@ -426,45 +473,18 @@ void Checks::stored(std::string where, Kept made) {
     }
 }
 
-// Writes the checks to their file, if kept, one write at a time.
-void Checks::save() {
-    if (!keeping_) return;
+// The check of `where`, just kept, added to the log, or the log written whole when it is to be
+// (`LogFile::whole_wanted`); nothing when it went at once, past the most.
+void Checks::log_check(const std::string& where) {
+    if (!log_.kept()) return;
 
-    if (saving_) {
-        again_ = true;
+    if (log_.whole_wanted(kept_.size())) {
+        log_.rewrite(written());
 
         return;
     }
 
-    saving_ = true;
-    scope_.run(saved());
-}
-
-// Writes the checks to their file, in a folder made when missing, again for as long as they
-// changed meanwhile; a write that fails waits for the next change.
-tal::Task<void> Checks::saved() {
-    do {
-        again_ = false;
-
-        const std::string text = written();
-
-        try {
-            try {
-                const tal::Path folder = file_.parent();
-                tal::Task<void> making = files_->make(folder);
-
-                co_await std::move(making);
-            } catch (const tal::Trouble&) {
-            }
-
-            tal::Task<void> writing = files_->write(file_, tal::bytes(text));
-
-            co_await std::move(writing);
-        } catch (const tal::Trouble&) {
-        }
-    } while (again_);
-
-    saving_ = false;
+    if (const auto at = kept_.find(where); at != kept_.end()) log_.append(tal::json::written(check_line(where, at->second.size, at->second.modified, at->second.checked)));
 }
 
 // The kind of sums a file of `name` holds by its extension ("md5", "sha1", "sha256", "sha512",

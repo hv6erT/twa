@@ -20,6 +20,7 @@
 #include "tal/views.hpp"
 
 #include "card.hpp"
+#include "logfile.hpp"
 #include "operations.hpp"
 #include "view.hpp"
 
@@ -111,9 +112,9 @@ private:
 
     void added(Record made);
 
-    void changed();
+    void keep_record(const Record& one);
 
-    [[nodiscard]] tal::Task<void> saved();
+    void log_record(const Record& one);
 
     [[nodiscard]] Record* found(std::uint64_t id);
 
@@ -126,13 +127,9 @@ private:
     std::shared_ptr<Operations> queue_;
     std::vector<std::weak_ptr<Operation>> seen_;
     std::vector<Running> running_;
-    std::optional<tal::Port<tal::fs::Files>> files_;
-    tal::Path file_;
-    bool saving_ = false;
-    bool again_ = false;
+    LogFile log_;
     tal::Hook heard_;
     tal::Bell bell_;
-    tal::Scope scope_;
 };
 
 [[nodiscard]] std::string described(const Journal::Record& one);

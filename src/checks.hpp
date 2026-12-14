@@ -20,6 +20,8 @@
 #include "tal/progress.hpp"
 #include "tal/task.hpp"
 
+#include "logfile.hpp"
+
 namespace twa {
 
 struct Checked {
@@ -69,7 +71,6 @@ public:
 
     [[nodiscard]] std::size_t size() const { return kept_.size(); }
 
-    [[nodiscard]] bool saving() const { return saving_; }
 
 private:
     struct Kept {
@@ -85,20 +86,13 @@ private:
 
     void stored(std::string where, Kept made);
 
-    void save();
-
-    [[nodiscard]] tal::Task<void> saved();
+    void log_check(const std::string& where);
 
     std::size_t most_;
     std::map<std::string, Kept, std::less<>> kept_;
     std::map<Age, std::string> aged_;
     std::uint64_t order_ = 0;
-    tal::Port<tal::fs::Files> files_;
-    tal::Path file_;
-    bool keeping_ = false;
-    bool saving_ = false;
-    bool again_ = false;
-    tal::Scope scope_;
+    LogFile log_;
 };
 
 struct Beside {
