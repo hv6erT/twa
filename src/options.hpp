@@ -143,9 +143,9 @@ public:
 
     [[nodiscard]] bool key_flawed(std::string_view id) const;
 
-    void key(std::string_view id, std::optional<tal::Key> one);
+    void set_key(std::string_view id, std::optional<tal::Key> one);
 
-    void key_reset(std::string_view id);
+    void reset_key(std::string_view id);
 
     [[nodiscard]] const std::vector<KeyEntry>& catalogue() const { return catalogue_; }
 
@@ -157,7 +157,7 @@ public:
 
     [[nodiscard]] int reads(bool network) const;
 
-    void reads(bool network, int many);
+    void set_reads(bool network, int many);
 
     [[nodiscard]] std::vector<tal::Path> favourites() const;
 

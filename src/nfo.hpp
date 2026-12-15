@@ -35,7 +35,7 @@ public:
 
     [[nodiscard]] std::vector<Identity> identities() const;
 
-    void identity(const Identity& known);
+    void set_identity(const Identity& known);
 
     [[nodiscard]] std::string written() const;
 

@@ -433,7 +433,7 @@ TRIAL("Journal: kept as a log, a change added at its end, folded when it grew") 
     SAME(lines(), std::size_t{3});
     SAME(read_back(desk, "/settings/twa/journal.log", 4), journal.written());
 
-    journal.forgot("\\\\nas\\filmy");
+    journal.note_forgotten("\\\\nas\\filmy");
     QUIETED(desk.loop);
 
     const auto queue = std::make_shared<Operations>();

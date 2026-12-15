@@ -120,7 +120,7 @@ private:
 
     [[nodiscard]] tal::Task<void> ask_sources(std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> writing(std::vector<Track> after);
+    [[nodiscard]] tal::Task<void> write_tags(std::vector<Track> after);
 
     [[nodiscard]] tal::Task<void> look_up_best(tal::Path folder, std::uint64_t generation);
 

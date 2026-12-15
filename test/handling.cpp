@@ -92,7 +92,7 @@ struct Shown {
 
     // Lays out `many` panes (two side by side, or three columns), each new one with a card of its
     // own of the home folder; the last becomes active.
-    void beside(std::size_t many) const {
+    void lay_side_by_side(std::size_t many) const {
         twa::Workspace& space = screen->workspace();
         const std::size_t had = space.panes().size();
 
@@ -139,7 +139,7 @@ TRIAL("Copy to: a pane clicked, Browse… and a new folder") {
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
 
-    shown.beside(2);
+    shown.lay_side_by_side(2);
     QUIETED(desk.loop);
     shown.folder(2).go(Path{"/home/A"});
     QUIETED(desk.loop);
@@ -271,7 +271,7 @@ TRIAL("Copy to and Move to: the window of the target") {
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.beside(2);
+    shown.lay_side_by_side(2);
     QUIETED(desk.loop);
     shown.folder(2).go(Path{"/home/A"});
     QUIETED(desk.loop);
@@ -708,7 +708,7 @@ TRIAL("Entries dropped in the middle of a folder view") {
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.beside(2);
+    shown.lay_side_by_side(2);
     QUIETED(desk.loop);
     shown.folder(2).go(Path{"/home/A"});
     settle(desk, scene);
@@ -802,7 +802,7 @@ TRIAL("Entries dropped on a folder's row") {
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
     twa::Workspace& space = shown.screen->workspace();
 
-    shown.beside(2);
+    shown.lay_side_by_side(2);
     QUIETED(desk.loop);
     shown.folder(2).go(Path{"/home/A"});
     settle(desk, scene);
@@ -985,7 +985,7 @@ TRIAL("Entries carried: marked, named, offered, and thrown to the trash at the f
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
     twa::Workspace& space = shown.screen->workspace();
 
-    shown.beside(2);
+    shown.lay_side_by_side(2);
     QUIETED(desk.loop);
     shown.folder(2).go(Path{"/home/A"});
     settle(desk, scene);
@@ -1145,7 +1145,7 @@ TRIAL("Copy, cut and paste through the clipboard") {
         return std::any_of(all.begin(), all.end(), [](twa::Card* one) { return dynamic_cast<twa::QueueCard*>(one) != nullptr; });
     };
 
-    shown.beside(2);
+    shown.lay_side_by_side(2);
     QUIETED(desk.loop);
     shown.folder(2).go(Path{"/home/A"});
     space.activate(*space.panes()[0]);
@@ -1609,7 +1609,7 @@ TRIAL("Copy to: the folder of the pane active last comes first") {
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
     twa::Workspace& space = shown.screen->workspace();
 
-    shown.beside(3);
+    shown.lay_side_by_side(3);
     QUIETED(desk.loop);
     shown.folder(2).go(Path{"/home/A"});
     shown.folder(3).go(Path{"/home/A/inner"});
@@ -1643,7 +1643,7 @@ TRIAL("Handling: folder cards go along with the folder twa moves") {
     twa::Operations& queue = shown.screen->operations();
     const auto entry = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})).value(); };
 
-    shown.beside(2);
+    shown.lay_side_by_side(2);
     shown.folder(1).go(Path{"/home/A"});
     settle(desk, scene);
     shown.folder(1).go(Path{"/home/A/deep/er"});

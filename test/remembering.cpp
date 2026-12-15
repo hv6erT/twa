@@ -720,7 +720,7 @@ namespace {
 
 // A JPEG at `where` on the disk of `desk`, taken (by its EXIF) at `taken` with the camera `model`
 // of Sony, or without either where they are empty.
-void jpeg_at(Desk& desk, const char* where, std::string_view taken = {}, std::string_view model = {}) {
+void write_jpeg(Desk& desk, const char* where, std::string_view taken = {}, std::string_view model = {}) {
     desk.write_file(where, std::string{twa::media::jpeg});
 
     tal::meta::Edit edit;
@@ -757,11 +757,11 @@ TRIAL("Memories: dates set right as they come in, and written") {
 
     for (const char* one : {"/T", "/Z/.twa"}) desk.make_folder(one);
 
-    jpeg_at(desk, "/T/IMG_20240714_183205.jpg", "2024-07-14T17:32:05");
-    jpeg_at(desk, "/T/DSC00012.JPG", "2019-01-01T00:03:12", "ILCE-6000");
-    jpeg_at(desk, "/T/DSC00013.JPG", "2019-01-01T00:09:40", "ILCE-6000");
-    jpeg_at(desk, "/T/skan.jpg");
-    jpeg_at(desk, "/T/IMG_20240716_120000.jpg");
+    write_jpeg(desk, "/T/IMG_20240714_183205.jpg", "2024-07-14T17:32:05");
+    write_jpeg(desk, "/T/DSC00012.JPG", "2019-01-01T00:03:12", "ILCE-6000");
+    write_jpeg(desk, "/T/DSC00013.JPG", "2019-01-01T00:09:40", "ILCE-6000");
+    write_jpeg(desk, "/T/skan.jpg");
+    write_jpeg(desk, "/T/IMG_20240716_120000.jpg");
     desk.write_file("/T/IMG_20240716_120000.jpg.xmp", "");
     desk.write_file("/T/VID_20240716_130000.mp4", "v");
 
@@ -864,8 +864,8 @@ TRIAL("Memories: dates shifted in their window, written as they are copied in, t
 
     desk.make_folder("/Telefon/DCIM");
     desk.make_folder("/Zdjęcia");
-    jpeg_at(desk, "/Telefon/DCIM/IMG_20240714_183205.jpg");
-    jpeg_at(desk, "/Telefon/DCIM/skan.jpg");
+    write_jpeg(desk, "/Telefon/DCIM/IMG_20240714_183205.jpg");
+    write_jpeg(desk, "/Telefon/DCIM/skan.jpg");
     desk.write_file("/Telefon/DCIM/VID_20240714_190000.mp4", "v");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Zdjęcia"}, twa::Library{twa::Holding::memories}));
 

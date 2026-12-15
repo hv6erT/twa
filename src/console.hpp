@@ -41,7 +41,7 @@ public:
 
     void run();
 
-    void again();
+    void run_again();
 
     void close();
 

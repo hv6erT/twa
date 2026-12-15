@@ -252,22 +252,22 @@ public:
         add_class("parts");
 
         hooks_.add(on<tal::Arranged>([this](tal::Arranged&) {
-            if (icons_ != glyph("options.look")) filled();
+            if (icons_ != glyph("options.look")) fill_rows();
         }));
     }
 
     // The parts whose words hold `wanted` (folded), under their groups; all of them for nothing.
-    void narrowed(std::string wanted) {
+    void narrow(std::string wanted) {
         wanted_ = std::move(wanted);
-        filled();
+        fill_rows();
     }
 
     // Icons alone (`on`) or icons and names.
-    void slim(bool on) {
+    void set_slim(bool on) {
         if (on == slim_) return;
 
         slim_ = on;
-        filled();
+        fill_rows();
         relayout();
     }
 
@@ -298,7 +298,7 @@ private:
     }
 
     // The rows as the parts, what is looked for and the width stand.
-    void filled() {
+    void fill_rows() {
         std::vector<std::vector<tal::Entry>> made;
         std::optional<std::size_t> group;
 
@@ -356,7 +356,7 @@ int step_of(int value) {
 // it), or one that fills its room without scrolling for the parts whose lists scroll themselves.
 // It knows the places of the focus in it, in order (`stop`): ↑ on the first line of a list and ↓ on
 // its last go to the place before and after, as they do in a field; the place in focus stays in
-// sight. It follows the options as they change (`refreshed`).
+// sight. It follows the options as they change (`refresh`).
 class OptionsView::Part : public tal::Column {
 public:
     Part(OptionsCard& card, bool scrolled) : card_(card) {
@@ -382,7 +382,7 @@ public:
             if (from == nullptr || dynamic_cast<tal::List*>(from) != nullptr || dynamic_cast<Tiles*>(from) != nullptr) return;
 
             what.take();
-            moved(*from, code == tal::Code::up);
+            move_focus(*from, code == tal::Code::up);
         }));
     }
 
@@ -391,7 +391,7 @@ public:
         if (!stops_.empty()) stops_.front()->focus();
     }
 
-    virtual void refreshed() = 0;
+    virtual void refresh() = 0;
 
     // The list of the part in focus, else its first.
     [[nodiscard]] tal::List* list() const { return found<tal::List>(); }
@@ -445,7 +445,7 @@ protected:
         if (viewport_ != nullptr) viewport_->watch(one);
 
         if (auto* made = dynamic_cast<OptionSheet*>(&one)) {
-            hooks_.add(made->on<SheetLeft>([this, made](SheetLeft& what) { moved(*made, what.up); }));
+            hooks_.add(made->on<SheetLeft>([this, made](SheetLeft& what) { move_focus(*made, what.up); }));
 
             return;
         }
@@ -457,7 +457,7 @@ protected:
 
                 if ((code == tal::Code::up && *list->current == 0) || (code == tal::Code::down && *list->current + 1 >= many)) {
                     what.take();
-                    moved(*list, code == tal::Code::up);
+                    move_focus(*list, code == tal::Code::up);
                 }
             }));
     }
@@ -494,7 +494,7 @@ private:
     }
 
     // The focus from `from` to the place before (`up`) or after it, if there is one.
-    void moved(tal::Node& from, bool up) {
+    void move_focus(tal::Node& from, bool up) {
         const auto at = std::find(stops_.begin(), stops_.end(), &from);
 
         if (at == stops_.end()) return;
@@ -503,11 +503,11 @@ private:
 
         if ((up && index == 0) || (!up && index + 1 >= stops_.size())) return;
 
-        entered(*stops_[up ? index - 1 : index + 1], up);
+        enter(*stops_[up ? index - 1 : index + 1], up);
     }
 
     // The focus on `one`, a list on its last line when it is entered from below, else its first.
-    void entered(tal::Node& one, bool below) {
+    void enter(tal::Node& one, bool below) {
         if (auto* list = dynamic_cast<tal::List*>(&one); list != nullptr && list->model().rows() > 0) list->current = below ? list->model().rows() - 1 : 0;
 
         one.focus();
@@ -540,7 +540,7 @@ public:
 
         icons_ = &sheet(icons);
         hint(icons, said::options::icons_hint());
-        refreshed();
+        refresh();
 
         hooks_.add(tiles_->on<tal::Changed>([this](tal::Changed& what) {
             if (!what.of(tiles_->at)) return;
@@ -552,14 +552,14 @@ public:
         hooks_.add(tiles_->on<TileChosen>([this](TileChosen& what) { options().skin(options().skins().all()[what.which].name); }));
         hooks_.add(tiles_->on<tal::Blurred>([this](tal::Blurred&) {
             options().try_skin(std::nullopt);
-            refreshed();
+            refresh();
         }));
         hooks_.add(icons_->on<LineChosen>([this](LineChosen& what) { options().unicode(what.row == 0); }));
     }
 
     // The cursor on the skin chosen while no other is on trial, the captions and the icons as they
     // stand.
-    void refreshed() override {
+    void refresh() override {
         if (!options().tried()) {
             const std::vector<Skin>& all = options().skins().all();
             const std::string& chosen = options().skins().named(options().skin()).name;
@@ -602,12 +602,12 @@ public:
         where_ = &hint(own, {});
         hint(own, said::options::texts_english());
         fill_hint_ = &hint(own, {});
-        refreshed();
+        refresh();
 
         for (std::size_t row = 0; row < codes().size(); ++row)
             if (codes()[row] == options().language()) languages_->current = row;
 
-        hooks_.add(languages_->on<LineChosen>([this](LineChosen& what) { chosen(what.row); }));
+        hooks_.add(languages_->on<LineChosen>([this](LineChosen& what) { choose_language(what.row); }));
         hooks_.add(actions_->on<LineChosen>([this](LineChosen& what) {
             if (what.row == 0) card_.ask(OptionAsked::What::sample, {});
             else card_.ask(OptionAsked::What::fill, own_chosen());
@@ -615,7 +615,7 @@ public:
     }
 
     // The lines as the language chosen and the files stand, the files not read, and the hints.
-    void refreshed() override {
+    void refresh() override {
         const Translations& all = options().translations();
         const std::string now = options().language();
         const std::string system = all.system();
@@ -679,7 +679,7 @@ private:
     }
 
     // Chooses the language of the line `row`.
-    void chosen(std::size_t row) {
+    void choose_language(std::size_t row) {
         const std::vector<std::string> all = codes();
 
         if (row < all.size()) options().language(all[row]);
@@ -727,7 +727,7 @@ public:
     }
 
     // The tiles as the options give the layouts.
-    void refreshed() override { tiles_->refresh(); }
+    void refresh() override { tiles_->refresh(); }
 
 private:
     LayoutTiles* tiles_ = nullptr;
@@ -742,23 +742,23 @@ private:
 class OptionsView::Choices : public Part {
 public:
     Choices(OptionsCard& card, OptionsPart part) : Part(card, true) {
-        if (part == OptionsPart::panes) panes();
-        else removing();
+        if (part == OptionsPart::panes) add_panes();
+        else add_removing();
 
         for (Block& one : blocks_) {
             hooks_.add(one.sheet->on<LineChosen>([this, &one](LineChosen& what) {
-                if (what.row < one.items.size()) chosen(one.items[what.row].pick, 1);
+                if (what.row < one.items.size()) choose(one.items[what.row].pick, 1);
             }));
             hooks_.add(one.sheet->on<LineStepped>([this, &one](LineStepped& what) {
-                if (what.row < one.items.size()) chosen(one.items[what.row].pick, what.by);
+                if (what.row < one.items.size()) choose(one.items[what.row].pick, what.by);
             }));
         }
 
-        refreshed();
+        refresh();
     }
 
     // The lines as the options stand, and the key of hidden files as the options give it.
-    void refreshed() override {
+    void refresh() override {
         if (hidden_key_ != nullptr) {
             const std::optional<tal::Key> key = options().key("hidden");
 
@@ -817,7 +817,7 @@ private:
     static std::string joined(std::string name, const std::string& hint) { return hint.empty() ? name : name + " · " + hint; }
 
     // The groups of the panes and cards.
-    void panes() {
+    void add_panes() {
         OptionGroup& restored = group(said::options::choices::restored());
 
         blocks_.push_back(Block{&sheet(restored),
@@ -861,7 +861,7 @@ private:
 
     // The groups of the trash and erasing, with the keys of Del and Shift+Del as the options give
     // them.
-    void removing() {
+    void add_removing() {
         const auto keyed = [this](std::string_view id) {
             const std::optional<tal::Key> key = options().key(id);
 
@@ -942,7 +942,7 @@ private:
     }
 
     // Chooses `one`: one of a group, another state of a toggle, or a choice stepped by `by`.
-    void chosen(Pick one, int by) {
+    void choose(Pick one, int by) {
         Listing shown = options().listing();
         Sorting order = options().sorting();
 
@@ -1002,7 +1002,7 @@ public:
 
         places_ = &sheet(kept);
         hint(kept, said::options::network_kept());
-        refreshed();
+        refresh();
 
         hooks_.add(windows_->on<LineChosen>([this](LineChosen& what) { options().login(what.row == 0 ? Login::twa : Login::system); }));
         hooks_.add(places_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
@@ -1015,7 +1015,7 @@ public:
     }
 
     // The windows, the one chosen picked, then the places kept.
-    void refreshed() override {
+    void refresh() override {
         const Login now = options().login();
 
         windows_->lines({OptionLine{OptionLine::Kind::pick, said::options::network_twa() + " · " + said::options::network_twa_hint(), {}, now == Login::twa, {}},
@@ -1065,10 +1065,10 @@ public:
         (void)row.children().add<tal::Scroll>(*table_);
         stop(*field_);
         stop(*table_);
-        refreshed();
+        refresh();
 
         hooks_.add(field_->on<tal::Changed>([this](tal::Changed& what) {
-            if (what.of(field_->text)) refreshed();
+            if (what.of(field_->text)) refresh();
         }));
         hooks_.add(field_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
             if (what.key == tal::Key{tal::Code::escape} && !field_->text->empty()) {
@@ -1087,7 +1087,7 @@ public:
             if (key == tal::Key{tal::Code::remove}) {
                 what.take();
 
-                if (const KeyEntry* one = at(*table_->current)) options().key(one->id, std::nullopt);
+                if (const KeyEntry* one = at(*table_->current)) options().set_key(one->id, std::nullopt);
             } else if (key == tal::Key{tal::Code::backspace}) {
                 what.take();
 
@@ -1112,7 +1112,7 @@ public:
     void focus_in() override { table_->focus(); }
 
     // The rows as the catalogue and the keys stand, narrowed by the field.
-    void refreshed() override {
+    void refresh() override {
         const std::string wanted = tal::text::folded(*field_->text);
         std::vector<std::vector<tal::Entry>> made;
         bool lined = false;
@@ -1166,7 +1166,7 @@ public:
         table_->share(tal::Share{1, 3});
         (void)row.children().add<tal::Scroll>(*table_);
         stop(*table_);
-        refreshed();
+        refresh();
 
         hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
             what.take();
@@ -1183,7 +1183,7 @@ public:
     }
 
     // The rows as the rules stand, by extension; with none, a row that says how a rule comes about.
-    void refreshed() override {
+    void refresh() override {
         std::vector<std::vector<tal::Entry>> made;
 
         extensions_.clear();
@@ -1215,7 +1215,7 @@ public:
 
         sheet_ = &sheet(numbers);
         hint(numbers, journal_ ? said::options::journal_hint() : said::options::reading_hint());
-        refreshed();
+        refresh();
 
         hooks_.add(sheet_->on<LineStepped>([this](LineStepped& what) {
             const int now = value(what.row);
@@ -1226,7 +1226,7 @@ public:
     }
 
     // The numbers as the options give them.
-    void refreshed() override {
+    void refresh() override {
         if (journal_) {
             sheet_->lines({OptionLine{OptionLine::Kind::number, said::options::changes(std::to_string(fewest_kept), std::to_string(most_kept)), std::to_string(options().journal_most()), false, {}}});
 
@@ -1244,7 +1244,7 @@ private:
     // Keeps `made` for the line `row`, within its bounds.
     void set(std::size_t row, int made) {
         if (journal_) options().journal_most(std::clamp(made, fewest_kept, most_kept));
-        else options().reads(row == 1, std::clamp(made, fewest_reads, most_reads));
+        else options().set_reads(row == 1, std::clamp(made, fewest_reads, most_reads));
     }
 
     bool journal_;
@@ -1272,7 +1272,7 @@ public:
     }
 
     // The field as the options give the program, unless it is being typed.
-    void refreshed() override {
+    void refresh() override {
         if (!field_->focused()) field_->text = options().console_shell();
     }
 
@@ -1306,7 +1306,7 @@ public:
     Library(const Library&) = delete;
     Library& operator=(const Library&) = delete;
 
-    void refreshed() override {}
+    void refresh() override {}
 
 private:
     // Reads the library of the card's folder and shows it, or why there is none to show.
@@ -1333,8 +1333,8 @@ private:
             choices_ = &holder_->children().add<LibraryChoices>();
             choices_->show(found->second.library, {}, {});
             stop(choices_->list(), true);
-            hooks_.add(choices_->on<LibraryChosen>([this](LibraryChosen& what) { works_.run(written(what.library)); }));
-            hooks_.add(choices_->on<LessonsForgotten>([this](LessonsForgotten&) { works_.run(forgotten()); }));
+            hooks_.add(choices_->on<LibraryChosen>([this](LibraryChosen& what) { works_.run(write_library(what.library)); }));
+            hooks_.add(choices_->on<LessonsForgotten>([this](LessonsForgotten&) { works_.run(forget_lessons()); }));
 
             if (found->second.library.holding == Holding::films) {
                 const ReviewMemory memory = co_await review_memory_at(card_.files(), *root_);
@@ -1364,13 +1364,13 @@ private:
     }
 
     // Writes `library` to the library shown; what fails stays in the note.
-    tal::Task<void> written(twa::Library library) {
+    tal::Task<void> write_library(twa::Library library) {
         if (!root_) co_return;
 
         std::string trouble;
 
         try {
-            tal::Task<void> writing = rewritten(card_.files(), *root_, library);
+            tal::Task<void> writing = rewrite_library(card_.files(), *root_, library);
 
             co_await std::move(writing);
         } catch (const tal::Trouble& why) {
@@ -1382,7 +1382,7 @@ private:
 
     // The lessons of the review of the library shown forgotten: its suggestions.json written without
     // them (its marks stay); what fails stays in the note.
-    tal::Task<void> forgotten() {
+    tal::Task<void> forget_lessons() {
         if (!root_) co_return;
 
         try {
@@ -1442,14 +1442,14 @@ public:
 
                 what.take();
 
-                if (*one.table->current < one.ids.size()) switching(one.ids[*one.table->current]);
+                if (*one.table->current < one.ids.size()) switch_source(one.ids[*one.table->current]);
             }));
             hooks_.add(one.table->on<Clicked>([this, &one](Clicked& what) {
                 if (what.row >= one.ids.size()) return;
 
                 const tal::text::Rendering how = rendering();
 
-                if (what.x >= tal::text::width(grip, how) && what.x < tal::text::width(one.rows->entry(what.row, 0).text, how)) switching(one.ids[what.row]);
+                if (what.x >= tal::text::width(grip, how) && what.x < tal::text::width(one.rows->entry(what.row, 0).text, how)) switch_source(one.ids[what.row]);
             }));
             hooks_.add(one.table->on<tal::Picked>([this, &one](tal::Picked& what) {
                 what.take();
@@ -1470,10 +1470,10 @@ public:
 
         hint(keys, store == "file" ? said::sources::store_file() : said::sources::store(store));
         hint(keys, said::sources::offline());
-        refreshed();
+        refresh();
 
         hooks_.add(on<tal::Arranged>([this](tal::Arranged&) {
-            if (glyphs_ != glyph("options.on")) shown();
+            if (glyphs_ != glyph("options.on")) show_sources();
         }));
     }
 
@@ -1483,9 +1483,9 @@ public:
     Sources& operator=(const Sources&) = delete;
 
     // The sources as the options stand, whether the keys are kept asked anew.
-    void refreshed() override {
-        shown();
-        keys_.run(keyed());
+    void refresh() override {
+        show_sources();
+        keys_.run(ask_keys());
     }
 
 private:
@@ -1499,7 +1499,7 @@ private:
     [[nodiscard]] static bool of_music(std::string_view id) { return id == "musicbrainz" || id == "acoustid" || id == "coverart"; }
 
     // Shows the sources: "⠿ ■ TMDB", what it gives, how it stands.
-    void shown() {
+    void show_sources() {
         std::vector<std::vector<tal::Entry>> films;
         std::vector<std::vector<tal::Entry>> music;
         const std::vector<SourceOption> all = options().sources();
@@ -1566,7 +1566,7 @@ private:
 
     // Whether the system keeps the keys of TMDB and of AcoustID, none when its store cannot be asked
     // (each key wiped at once); and whether fpcalc is beside the program.
-    tal::Task<void> keyed() {
+    tal::Task<void> ask_keys() {
         const auto kept = [](std::string_view secret) -> tal::Task<std::optional<bool>> {
             try {
                 std::optional<std::string> key = co_await tal::Port<tal::Secrets>{}->read(std::string{secret});
@@ -1584,12 +1584,12 @@ private:
         keyed_ = co_await kept(tmdb_secret);
         heard_keyed_ = co_await kept(acoustid_secret);
         fpcalc_ = co_await fpcalc_present();
-        shown();
+        show_sources();
     }
 
     // Space (or a click on its box) on the source `at` of all: turned on or off; AcoustID only with
     // fpcalc beside the program, and without its key the window of the key comes first.
-    void switching(std::size_t at) {
+    void switch_source(std::size_t at) {
         const std::vector<SourceOption> all = options().sources();
 
         if (at < all.size() && all[at].id == "acoustid") {
@@ -1631,19 +1631,19 @@ public:
                 if (what.key != tal::Key{tal::Code::enter}) return;
 
                 what.take();
-                sifted(one, field);
+                keep_endings(one, field);
             }));
-            hooks_.add(field.on<tal::Blurred>([this, one, &field](tal::Blurred&) { sifted(one, field); }));
+            hooks_.add(field.on<tal::Blurred>([this, one, &field](tal::Blurred&) { keep_endings(one, field); }));
 
             if (one == Lot::blocked) hint(lot, said::options::sieve::grounds());
         }
 
         hint(*body_, said::options::sieve::hint());
-        refreshed();
+        refresh();
     }
 
     // The lists as the options keep them, but the one being typed.
-    void refreshed() override {
+    void refresh() override {
         const Vetting rules = options().vetting();
         const std::array<const std::vector<std::string>*, 3> lists{&rules.kept, &rules.junk, &rules.blocked};
 
@@ -1654,7 +1654,7 @@ public:
 private:
     // Keeps the endings `field` gives as the list `one` (`endings_of`), shown again as they were
     // kept.
-    void sifted(Lot one, tal::Field& field) {
+    void keep_endings(Lot one, tal::Field& field) {
         const std::vector<std::string> endings = endings_of(*field.text);
 
         options().vetting(one, endings);
@@ -1673,13 +1673,13 @@ public:
         films_ = &sheet(group(said::options::films_series()));
         music_ = &sheet(group(said::options::music()));
 
-        for (OptionSheet* one : sheets()) hooks_.add(one->on<LineChosen>([this, one](LineChosen& what) { turned(one == music_ ? what.row + 2 : what.row); }));
+        for (OptionSheet* one : sheets()) hooks_.add(one->on<LineChosen>([this, one](LineChosen& what) { turn_switch(one == music_ ? what.row + 2 : what.row); }));
 
-        refreshed();
+        refresh();
     }
 
     // The switches as the options stand.
-    void refreshed() override {
+    void refresh() override {
         const auto line = [](bool on, std::string name) { return OptionLine{OptionLine::Kind::toggle, std::move(name), {}, on, {}}; };
         const Furnish furnish = options().furnish();
 
@@ -1689,7 +1689,7 @@ public:
 
 private:
     // Turns the switch `at`, counted over all the switches of the part.
-    void turned(std::size_t at) {
+    void turn_switch(std::size_t at) {
         Furnish furnish = options().furnish();
         const std::array<bool*, 4> switches{&furnish.artwork, &furnish.descriptions, &furnish.covers, &furnish.music};
 
@@ -1726,7 +1726,7 @@ OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
     auto* parts = &tree.children().add<PartsTree>(std::make_shared<Rows>());
 
     parts->share(tal::Share{1, 1});
-    parts->narrowed({});
+    parts->narrow({});
     parts_ = parts;
     (void)tree.children().add<tal::Scroll>(*parts_);
     (void)row.children().add<Upright>();
@@ -1790,7 +1790,7 @@ OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
     hooks_.add(find_->on<tal::Changed>([this, parts](tal::Changed& what) {
         if (!what.of(find_->text)) return;
 
-        parts->narrowed(tal::text::folded(*find_->text));
+        parts->narrow(tal::text::folded(*find_->text));
         sync_tree();
 
         if (!parts->row(options_card().part())) {
@@ -1833,13 +1833,13 @@ OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
 
         if (slim == parts->slim()) return;
 
-        parts->slim(slim);
+        parts->set_slim(slim);
         find_->hint = slim ? std::string{} : said::options::find();
         sync_tree();
     }));
-    hooks_.add(card->options().on<OptionsAltered>([this](OptionsAltered&) { part_->refreshed(); }));
-    hooks_.add(card->options().on<TranslationsRead>([this](TranslationsRead&) { part_->refreshed(); }));
-    hooks_.add(card->options().on<ImdbChanged>([this](ImdbChanged&) { part_->refreshed(); }));
+    hooks_.add(card->options().on<OptionsAltered>([this](OptionsAltered&) { part_->refresh(); }));
+    hooks_.add(card->options().on<TranslationsRead>([this](TranslationsRead&) { part_->refresh(); }));
+    hooks_.add(card->options().on<ImdbChanged>([this](ImdbChanged&) { part_->refresh(); }));
 }
 
 // The focus goes into the part shown.

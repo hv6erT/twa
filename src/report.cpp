@@ -421,7 +421,7 @@ private:
 
 // The ID, the flags, the title and the language of `one` into `section`; the flags only for
 // Matroska (`flagged`), where MediaInfo writes them.
-void common_of(Filling& section, const tal::meta::Stream& one, bool flagged) {
+void add_common(Filling& section, const tal::meta::Stream& one, bool flagged) {
     if (one.number) section.add("ID", std::to_string(*one.number));
 
     section.add("Title", one.name);
@@ -438,7 +438,7 @@ void common_of(Filling& section, const tal::meta::Stream& one, bool flagged) {
 }
 
 // The size of a stream of `bytes` with its share of the file of `whole` bytes, "51.4 GiB (90%)".
-void stream_size(Filling& section, std::optional<std::uint64_t> bytes, std::uint64_t whole) {
+void add_stream_size(Filling& section, std::optional<std::uint64_t> bytes, std::uint64_t whole) {
     if (!bytes) return;
 
     const std::string share = whole > 0 ? " (" + std::to_string(static_cast<std::uint64_t>(std::llround(static_cast<double>(*bytes) * 100.0 / static_cast<double>(whole)))) + "%)" : std::string{};
@@ -451,7 +451,7 @@ void stream_size(Filling& section, std::optional<std::uint64_t> bytes, std::uint
 // layers) and SMPTE ST 2086 for HDR10 (PQ with a mastering display), both joined by " / ". The base
 // layer is told HDR10 compatible only when the picture is HDR10, and the profile has the number of
 // the compatibility after it only when it tells one or beside HDR10, as MediaInfo writes them.
-void hdr_of(Filling& section, const tal::meta::Stream& one) {
+void add_hdr(Filling& section, const tal::meta::Stream& one) {
     const bool hdr10 = one.colour && one.colour->transfer == 16 && one.colour->mastering;
 
     if (!one.dolby_vision) {
@@ -495,13 +495,13 @@ void hdr_of(Filling& section, const tal::meta::Stream& one) {
 
 // The duration of the stream `one`, when it has its own: in the JSON in seconds with nine places
 // for Matroska (`flagged`), whose tags give it in nanoseconds, else with three.
-void lasting_of(Filling& section, const tal::meta::Stream& one, bool flagged) {
+void add_lasting(Filling& section, const tal::meta::Stream& one, bool flagged) {
     if (one.duration) section.add("Duration", time_reported(*one.duration), flagged ? fixed(static_cast<double>(one.duration->count()) / 1000.0, 9) : seconds_of(*one.duration));
 }
 
 // The settings of a picture of H.264 as MediaInfo writes them: "CABAC / 4 Ref Frames" in the text,
 // and each apart, CABAC "Yes" or "No" and the frames of reference.
-void settings_of(Filling& section, const tal::meta::Stream& one) {
+void add_settings(Filling& section, const tal::meta::Stream& one) {
     if (!one.cabac && !one.references) return;
 
     std::string said = one.cabac == true ? "CABAC" : "";
@@ -531,7 +531,7 @@ std::string scan_named(const tal::meta::Stream& one) {
 // The brands of an MP4, the major one first, as MediaInfo writes them: the profile of the major
 // one (Base Media of isom and its kin, Version 2 of mp42), the codec "isom (isom/iso2/avc1/mp41)"
 // with the compatible ones; in the JSON the major one and the compatible ones apart.
-void brands_of(Filling& section, const std::vector<std::string>& brands) {
+void add_brands(Filling& section, const std::vector<std::string>& brands) {
     const std::string& major = brands.front();
     std::string compatible;
 
@@ -549,7 +549,7 @@ ReportSection video_of(const tal::meta::Stream& one, std::uint64_t whole, bool f
     Filling section{"Video"};
     const auto [format, info] = format_of_codec(one.codec);
 
-    common_of(section, one, flagged);
+    add_common(section, one, flagged);
     section.add("Format", format);
     section.add("Format_Info", info, {});
 
@@ -568,9 +568,9 @@ ReportSection video_of(const tal::meta::Stream& one, std::uint64_t whole, bool f
         if (tier != std::string::npos) section.add("Format_Tier", {}, one.profile.substr(tier + 1), false);
     }
 
-    settings_of(section, one);
-    hdr_of(section, one);
-    lasting_of(section, one, flagged);
+    add_settings(section, one);
+    add_hdr(section, one);
+    add_lasting(section, one, flagged);
     section.add("ScanType", scan_named(one));
 
     const std::optional<tal::meta::Colour>& colour = one.colour;
@@ -612,7 +612,7 @@ ReportSection video_of(const tal::meta::Stream& one, std::uint64_t whole, bool f
 
     if (one.depth) section.add("BitDepth", std::to_string(*one.depth) + " bits", std::to_string(*one.depth));
 
-    stream_size(section, one.bytes, whole);
+    add_stream_size(section, one.bytes, whole);
     section.add("Encoded_Library", one.encoder, library_raw(one.encoder));
     section.add("Encoded_Library_Settings", one.settings);
 
@@ -641,7 +641,7 @@ ReportSection video_of(const tal::meta::Stream& one, std::uint64_t whole, bool f
 // The gain of ReplayGain in the tag `gain_tag` of `one` under `gain` ("-7.92 dB", the JSON without
 // the unit) and its peak in `peak_tag` under `peak` ("0.988525"), as MediaInfo writes them; nothing
 // for a tag that holds no number.
-void gains_of(Filling& section, const tal::meta::Description& one, std::string_view gain_tag, std::string_view peak_tag, std::string_view gain, std::string_view peak) {
+void add_gains(Filling& section, const tal::meta::Description& one, std::string_view gain_tag, std::string_view peak_tag, std::string_view gain, std::string_view peak) {
     const auto number = [&one](std::string_view tag) -> std::optional<double> {
         const std::string held = tag_raw(one, tag);
         const std::size_t start = held.find_first_not_of(' ');
@@ -658,7 +658,7 @@ void gains_of(Filling& section, const tal::meta::Description& one, std::string_v
 }
 
 // The section of the audio stream `one` of a file of `whole` bytes, which lasts as it says
-// (`lasting_of`); `sound` the file when the stream is its only one, which else lasts as the file
+// (`add_lasting`); `sound` the file when the stream is its only one, which else lasts as the file
 // does, and has the gain of its tags (`flagged` for Matroska, `video` when the file has video too).
 // MPEG audio in joint stereo says the extension of its mode.
 ReportSection audio_of(const tal::meta::Stream& one, std::uint64_t whole, const tal::meta::Description* sound, bool flagged, bool video) {
@@ -675,7 +675,7 @@ ReportSection audio_of(const tal::meta::Stream& one, std::uint64_t whole, const 
         section.add("Format_Info", info, {});
     }
 
-    common_of(section, one, flagged);
+    add_common(section, one, flagged);
     section.add("Format_Commercial_IfAny", one.commercial);
 
     if (one.mpeg) {
@@ -697,10 +697,10 @@ ReportSection audio_of(const tal::meta::Stream& one, std::uint64_t whole, const 
 
     section.add("CodecID", codec_id_of(one));
 
-    if (one.duration) lasting_of(section, one, flagged);
+    if (one.duration) add_lasting(section, one, flagged);
     else if (sound != nullptr && sound->properties.duration) section.add("Duration", time_reported(*sound->properties.duration), seconds_of(*sound->properties.duration));
 
-    if (sound != nullptr) gains_of(section, *sound, "REPLAYGAIN_TRACK_GAIN", "REPLAYGAIN_TRACK_PEAK", "ReplayGain_Gain", "ReplayGain_Peak");
+    if (sound != nullptr) add_gains(section, *sound, "REPLAYGAIN_TRACK_GAIN", "REPLAYGAIN_TRACK_PEAK", "ReplayGain_Gain", "ReplayGain_Peak");
 
     if (one.bitrate_mode) section.add("BitRate_Mode", *one.bitrate_mode == tal::meta::BitrateMode::constant ? "Constant" : "Variable", *one.bitrate_mode == tal::meta::BitrateMode::constant ? "CBR" : "VBR");
 
@@ -724,7 +724,7 @@ ReportSection audio_of(const tal::meta::Stream& one, std::uint64_t whole, const 
 
     if (video && one.delay && one.delay->count() != 0) section.add("Video_Delay", (one.delay->count() < 0 ? "-" : "") + time_reported(std::chrono::milliseconds{std::abs(one.delay->count())}), seconds_of(*one.delay));
 
-    stream_size(section, one.bytes, whole);
+    add_stream_size(section, one.bytes, whole);
     section.add("Encoded_Library", one.encoder);
 
     if (one.md5) {
@@ -746,11 +746,11 @@ ReportSection audio_of(const tal::meta::Stream& one, std::uint64_t whole, const 
 ReportSection text_of(const tal::meta::Stream& one, bool flagged) {
     Filling section{"Text"};
 
-    common_of(section, one, flagged);
+    add_common(section, one, flagged);
     section.add("Format", format_of_codec(one.codec).first);
     section.add("CodecID", one.codec_id);
     section.add("CodecID_Info", codec_id_info(one.codec_id), {});
-    lasting_of(section, one, flagged);
+    add_lasting(section, one, flagged);
 
     if (one.frames) section.add("ElementCount", std::to_string(*one.frames));
 
@@ -762,7 +762,7 @@ ReportSection text_of(const tal::meta::Stream& one, bool flagged) {
 // The tags of the sound `one` into `section` as MediaInfo writes them for a file of sound: the
 // album, the part, the track (each with its position and total as the tags hold them), the people,
 // the label, the genre, the date, the ISRC and whether a cover is there.
-void tags_of(Filling& section, const tal::meta::Description& one) {
+void add_tags(Filling& section, const tal::meta::Description& one) {
     const auto position = [&](std::string_view key, std::string_view total_key, std::string_view position_said, std::string_view total_said) {
         const std::string held = tag_raw(one, key);
         const std::string total = tag_raw(one, total_key);
@@ -777,7 +777,7 @@ void tags_of(Filling& section, const tal::meta::Description& one) {
         }
     };
 
-    gains_of(section, one, "REPLAYGAIN_ALBUM_GAIN", "REPLAYGAIN_ALBUM_PEAK", "Album_ReplayGain_Gain", "Album_ReplayGain_Peak");
+    add_gains(section, one, "REPLAYGAIN_ALBUM_GAIN", "REPLAYGAIN_ALBUM_PEAK", "Album_ReplayGain_Gain", "Album_ReplayGain_Peak");
     section.add("Album", tag_text(one, "album"));
     section.add("Album_Performer", tag_text(one, "album_artist"));
 
@@ -938,7 +938,7 @@ Report report_of(const tal::fs::Entry& entry, const tal::meta::Description& one)
 
     if (container != nullptr && flagged && !container->version.empty()) general.add("Format_Version", "Version " + container->version, container->version);
 
-    if (container != nullptr && container->format == "MPEG-4" && !container->brands.empty()) brands_of(general, container->brands);
+    if (container != nullptr && container->format == "MPEG-4" && !container->brands.empty()) add_brands(general, container->brands);
 
     general.add("FileSize", bytes_reported(entry.size), std::to_string(entry.size));
 
@@ -973,7 +973,7 @@ Report report_of(const tal::fs::Entry& entry, const tal::meta::Description& one)
         general.add("Movie", title);
     } else if (!one.streams.empty()) {
         general.add("Title", {}, tag_text(one, "title"), false);
-        tags_of(general, one);
+        add_tags(general, one);
     }
 
     if (container != nullptr && container->made) general.add("Encoded_Date", utc_of(*container->made));

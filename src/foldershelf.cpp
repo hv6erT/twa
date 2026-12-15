@@ -53,7 +53,7 @@ void FolderShelf::ask_again() {
 
 // How many entries the recognition of a library reads at once, on this computer and on the
 // network, from now on.
-void FolderShelf::reading(Reads how) {
+void FolderShelf::set_reads(Reads how) {
     at_once_ = how;
 
     if (recognition_ != nullptr) recognition_->reads(how);
@@ -89,7 +89,7 @@ tal::Task<void> FolderShelf::find_library(tal::Path folder, std::uint64_t genera
         recognition_.reset();
         recognizing_ = tal::Hook{};
         sift_.reset();
-        rang(Reshelved::What::rows);
+        tell_reshelved(Reshelved::What::rows);
         tell_restated();
         tell_tallied();
 
@@ -106,7 +106,7 @@ tal::Task<void> FolderShelf::find_library(tal::Path folder, std::uint64_t genera
     }
 
     recognition_->start(folder_, entries_, std::exchange(again_, false));
-    rang(Reshelved::What::rows);
+    tell_reshelved(Reshelved::What::rows);
     tell_restated();
 
     if (postponed_) co_return;
@@ -212,7 +212,7 @@ void FolderShelf::postpone() {
 // The recognition went on: every row shows anew, the rows sifted by a state sifted again, and
 // `Tallied` is told.
 void FolderShelf::take_recognition() {
-    rang(sift_ ? Reshelved::What::rows : Reshelved::What::retold);
+    tell_reshelved(sift_ ? Reshelved::What::rows : Reshelved::What::retold);
     tell_tallied();
 }
 
@@ -222,7 +222,7 @@ void FolderShelf::sift(std::optional<Standing> one) {
     if (recognition_ == nullptr) return;
 
     sift_ = one == sift_ ? std::nullopt : one;
-    rang(Reshelved::What::rows);
+    tell_reshelved(Reshelved::What::rows);
     tell_tallied();
 }
 
@@ -233,7 +233,7 @@ void FolderShelf::give_up_recognition() {
 }
 
 // Tells `Reshelved` with `what`.
-void FolderShelf::rang(Reshelved::What what) {
+void FolderShelf::tell_reshelved(Reshelved::What what) {
     Reshelved made{what};
 
     bell_.ring(made);

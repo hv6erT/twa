@@ -33,7 +33,7 @@ public:
 
     [[nodiscard]] std::optional<bool> leaning_at(tal::Spot screen) const;
 
-    void spring(double done);
+    void set_spring(double done);
 
 protected:
     void clicked(std::size_t row, int x) override;
@@ -97,7 +97,7 @@ class FolderView::Tally : public tal::Node {
 public:
     explicit Tally(FolderView& owner);
 
-    void retold();
+    void show_tally();
 
 protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override;

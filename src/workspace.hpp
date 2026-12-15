@@ -101,7 +101,7 @@ public:
 
     bool focus(Side side);
 
-    void next(bool back);
+    void activate_next(bool back);
 
     [[nodiscard]] std::vector<Pane*> recent() const;
 
@@ -119,7 +119,7 @@ public:
 
     void recall_in(tal::Port<tal::fs::Files> files, tal::Path place);
 
-    void favourites(std::vector<tal::Path> all);
+    void set_favourites(std::vector<tal::Path> all);
 
     void forget_visits();
 
@@ -133,11 +133,11 @@ public:
 
     bool choose_pane(Pane& pane, bool anew = false);
 
-    void unchosen();
+    void give_up_choice();
 
     void clear_aims();
 
-    void hints(std::vector<std::string> lines);
+    void set_hints(std::vector<std::string> lines);
 
     [[nodiscard]] tal::json::Value saved() const;
 
@@ -183,7 +183,7 @@ private:
 
     void touch(Pane& pane);
 
-    void sprung(Pane* pane, const std::optional<Landing>& landed);
+    void follow_spring(Pane* pane, const std::optional<Landing>& landed);
 
     void tick(tal::Timer& self);
 

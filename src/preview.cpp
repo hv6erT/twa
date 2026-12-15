@@ -144,8 +144,8 @@ PreviewView::PreviewView(std::shared_ptr<PreviewCard> card) : View(card) {
     add_class("preview-view");
     body_ = &children().add<tal::Column>();
     body_->share(tal::Share{1, 0});
-    hooks_.add(card->on<Moved>([this](Moved&) { reshown(); }));
-    reshown();
+    hooks_.add(card->on<Moved>([this](Moved&) { show_again(); }));
+    show_again();
 }
 
 // Stops the read before the rest goes.
@@ -165,7 +165,7 @@ void PreviewView::focus_in() {
 }
 
 // Shows the card's entry, giving up what was being read for the one before.
-void PreviewView::reshown() {
+void PreviewView::show_again() {
     const std::optional<tal::fs::Entry>& entry = preview().entry();
 
     ++generation_;

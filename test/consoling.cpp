@@ -137,7 +137,7 @@ TRIAL("Console: the shell of a folder, run again, closed") {
     OUGHT(console->busy());
     OUGHT(!scene.where(twa::said::console::shell_ended("0")).has_value());
 
-    console->again();
+    console->run_again();
     Shown::settle(desk, scene);
 
     SAME(desk.processes->started().size(), std::size_t{2});
@@ -157,7 +157,7 @@ TRIAL("Console: the shell of a folder, run again, closed") {
 
     plain.run();
     QUIETED(desk.loop);
-    plain.again();
+    plain.run_again();
     QUIETED(desk.loop);
 
     SAME(desk.processes->started().size(), std::size_t{3});

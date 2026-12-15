@@ -161,7 +161,7 @@ private:
 
     [[nodiscard]] tal::Task<void> count();
 
-    [[nodiscard]] tal::Task<void> founding();
+    [[nodiscard]] tal::Task<void> carry_out_founding();
 
     void tell_restated();
 

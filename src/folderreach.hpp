@@ -78,7 +78,7 @@ public:
 
     [[nodiscard]] const Reaching& reaching() const { return reaching_; }
 
-    void stand(Reaching now) { reaching_ = std::move(now); }
+    void set_reaching(Reaching now) { reaching_ = std::move(now); }
 
     void leave();
 
@@ -108,7 +108,7 @@ private:
 
     [[nodiscard]] tal::Task<void> join(tal::fs::Share one, bool again, std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> logging_in(tal::fs::Share one, std::string user, std::string password, bool remember, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> connect(tal::fs::Share one, std::string user, std::string password, bool remember, std::uint64_t generation);
 
     void tell_restated() const;
 

@@ -383,7 +383,7 @@ namespace {
 
 // What TMDB answers in the trials: two films named Heat, one Diuna, and Heat found by its number of
 // IMDb under its Polish title.
-void answering(Desk& desk) {
+void script_answers(Desk& desk) {
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     desk.web->script = {
         {"query=Heat", 200, R"({"results": [{"id": 949, "title": "Heat", "original_title": "Heat", "release_date": "1995-12-15"}, {"id": 10652, "title": "Heat", "release_date": "1986-03-14"}]})"},
@@ -445,7 +445,7 @@ TRIAL("Shelving: the sources asked of what the disk does not settle") {
     desk.write_file("/Filmy/Wszysko.wszedzie.narazz.2022.mkv", "w");
     desk.write_file("/Filmy/Rejs.mkv", "r");
     desk.write_file("/Filmy/Rejs.nfo", "<movie><year>1970</year></movie>");
-    answering(desk);
+    script_answers(desk);
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});
 
@@ -523,7 +523,7 @@ TRIAL("Shelving: a film known by the number in its name, the number kept") {
     desk.write_file("/Filmy/Upal.1995 {tmdb-949}/Upal.1995.1080p.mkv", "u");
     desk.write_file("/Filmy/Gorączka {imdb-tt0113277}.mkv", "g");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
-    answering(desk);
+    script_answers(desk);
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});
 
@@ -575,7 +575,7 @@ TRIAL("Shelving: a source silent beside one answering is not silence") {
     desk.make_folder("/Filmy");
     desk.write_file("/Filmy/Heat [1080p].mkv", "h");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
-    answering(desk);
+    script_answers(desk);
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});
 

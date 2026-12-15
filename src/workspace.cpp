@@ -61,14 +61,14 @@ void gather_panes(tal::Node& from, std::vector<Pane*>& into) {
 }
 
 // The splits under `from`, each before those inside it.
-void splits(tal::Node& from, std::vector<tal::Split*>& into) {
+void gather_splits(tal::Node& from, std::vector<tal::Split*>& into) {
     auto* split = dynamic_cast<tal::Split*>(&from);
 
     if (split == nullptr) return;
 
     into.push_back(split);
 
-    for (tal::Node& child : from.children()) splits(child, into);
+    for (tal::Node& child : from.children()) gather_splits(child, into);
 }
 
 // Whether `folder` takes `entries`: it is not the folder they lie in, nor one of them or inside
@@ -89,7 +89,7 @@ bool takes(const tal::Path& folder, const EntriesCarried& entries) {
 // into that folder when it takes them (`Delivered`), the row lit meanwhile; carried elsewhere over
 // a pane that shows another folder of the same files, into that folder, the pane lit meanwhile and
 // the foot of its view saying where they would go. A row of a folder that takes them, under them
-// for 800 ms, filling meanwhile, opens (`sprung`); a list under them at its first or last row moves,
+// for 800 ms, filling meanwhile, opens (`follow_spring`); a list under them at its first or last row moves,
 // its pane showing which way (`Pane::leaning`). A pane's strip picks and closes its cards; "+" on it
 // is told on as `CardAsked`, "Open a card" of an empty pane as `OpenAsked`, a card lifted off a
 // strip and landed as `CardLifted` and `CardLanded`, entries carried off a card landing as
@@ -170,7 +170,7 @@ Workspace::Workspace() {
             }
         }
 
-        sprung(pane, lit);
+        follow_spring(pane, lit);
 
         if (spring_ && spring_->ticks > 0) offer = said::folder::spring(named(spring_->folder));
 
@@ -264,9 +264,9 @@ void Workspace::give_habits() {
     for (Card* one : cards())
         if (auto* folder = dynamic_cast<FolderCard*>(one)) {
             folder->remember(habits_, places_, visits_, recall_);
-            folder->favourites(favourites_);
+            folder->set_favourites(favourites_);
         } else if (auto* tree = dynamic_cast<TreeCard*>(one)) {
-            tree->network(places_);
+            tree->set_places(places_);
         }
 }
 
@@ -279,11 +279,11 @@ void Workspace::forget_visits() {
 }
 
 // Holds `all` as the favourites, which every folder card of this computer shows.
-void Workspace::favourites(std::vector<tal::Path> all) {
+void Workspace::set_favourites(std::vector<tal::Path> all) {
     favourites_ = std::move(all);
 
     for (Card* one : cards())
-        if (auto* folder = dynamic_cast<FolderCard*>(one)) folder->favourites(favourites_);
+        if (auto* folder = dynamic_cast<FolderCard*>(one)) folder->set_favourites(favourites_);
 }
 
 // Closes `card`: its pane shows the card before it (after it, for the first), or nothing when it
@@ -576,7 +576,7 @@ bool Workspace::focus(Side side) {
 }
 
 // Makes active the pane after the active one in order (before it, when `back`), round the ends.
-void Workspace::next(bool back) {
+void Workspace::activate_next(bool back) {
     const std::vector<Pane*> all = panes();
     Pane* from = active();
 
@@ -622,7 +622,7 @@ void Workspace::point_arrows() {
 }
 
 // Begins the choice `one` of a pane: every pane is veiled with what choosing it does, until a pane
-// is chosen (`choose_pane`) or the choice is given up (`unchosen`). The choice opens a card (its `kind`
+// is chosen (`choose_pane`) or the choice is given up (`give_up_choice`). The choice opens a card (its `kind`
 // `open`: of `entry` of `files`, a `folder` or not, from the card `card`) or moves the card `card`.
 void Workspace::choose(Choice one) {
     choice_ = std::move(one);
@@ -641,7 +641,7 @@ bool Workspace::choose_pane(Pane& pane, bool anew) {
 
     PaneChosen told_on{std::move(*choice_), pane, anew};
 
-    unchosen();
+    give_up_choice();
 
     if (const std::shared_ptr<Card> card = told_on.choice.card.lock(); card != nullptr && told_on.choice.kind != Choice::Kind::open) (void)move(*card, pane, std::nullopt);
 
@@ -651,7 +651,7 @@ bool Workspace::choose_pane(Pane& pane, bool anew) {
 }
 
 // Ends the choice under way with nothing chosen.
-void Workspace::unchosen() {
+void Workspace::give_up_choice() {
     if (!choice_) return;
 
     choice_.reset();
@@ -691,7 +691,7 @@ tal::json::Value Workspace::saved() const {
 
     std::vector<tal::Split*> found;
 
-    for (tal::Node& child : children()) splits(child, found);
+    for (tal::Node& child : children()) gather_splits(child, found);
 
     for (tal::Split* split : found)
         for (const tal::Node& child : split->children()) parts.push(split->part(child));
@@ -709,7 +709,7 @@ tal::json::Value Workspace::saved() const {
 // held, listening to what is dropped on each; `parts` gives the parts of the splits, in the order
 // `saved` keeps them, when there are as many as the splits have children.
 void Workspace::place(std::vector<std::shared_ptr<Pane>> panes, const std::string& layout, const std::vector<double>& parts) {
-    for (const std::shared_ptr<Pane>& one : panes) one->hints(hints_);
+    for (const std::shared_ptr<Pane>& one : panes) one->set_hints(hints_);
 
     const Layout& found = *layout_of(layout);
     std::vector<std::shared_ptr<tal::Node>> nodes(panes.begin(), panes.end());
@@ -721,7 +721,7 @@ void Workspace::place(std::vector<std::shared_ptr<Pane>> panes, const std::strin
 
     std::vector<tal::Split*> held;
 
-    for (tal::Node& child : children()) splits(child, held);
+    for (tal::Node& child : children()) gather_splits(child, held);
 
     std::size_t many = 0;
 
@@ -856,7 +856,7 @@ void Workspace::land() {
     for (Pane* one : panes()) one->holding(nullptr);
 
     clear_aims();
-    unchosen();
+    give_up_choice();
 
     CardLanded told_on;
 
@@ -881,16 +881,16 @@ void Workspace::clear_aims() {
 }
 
 // The lines an empty pane shows under "Open a card", for every pane now and later.
-void Workspace::hints(std::vector<std::string> lines) {
+void Workspace::set_hints(std::vector<std::string> lines) {
     hints_ = std::move(lines);
 
-    for (Pane* one : panes()) one->hints(hints_);
+    for (Pane* one : panes()) one->set_hints(hints_);
 }
 
 // Entries carried over `landed`, a row of a folder view of `pane` that takes them (or none): a wait
 // over the same row goes on, one over another row begins, its row filling from the left a tenth
 // of the way every 100 ms (`tick`); anything else gives it up.
-void Workspace::sprung(Pane* pane, const std::optional<Landing>& landed) {
+void Workspace::follow_spring(Pane* pane, const std::optional<Landing>& landed) {
     if (pane == nullptr || !landed || dynamic_cast<FolderView*>(pane->view()) == nullptr) {
         spring_.reset();
 
@@ -927,7 +927,7 @@ void Workspace::tick(tal::Timer& self) {
     }
 
     if (++spring_->ticks < spring_steps) {
-        view->spring(static_cast<double>(spring_->ticks) / spring_steps);
+        view->set_spring(static_cast<double>(spring_->ticks) / spring_steps);
         view->offer_drop(said::folder::spring(named(spring_->folder)));
         self.again(spring_step);
 
@@ -956,11 +956,11 @@ std::shared_ptr<Card> Workspace::take_out(Pane& pane, Card& card) {
 // panes side by side, the others give up their place to it: in every split, the children not
 // holding it yield (`tal::Share::yields`).
 void Workspace::light(const Pane* pane) {
-    for (Pane* one : panes()) one->active(one == pane);
+    for (Pane* one : panes()) one->set_active(one == pane);
 
     std::vector<tal::Split*> held;
 
-    for (tal::Node& child : children()) splits(child, held);
+    for (tal::Node& child : children()) gather_splits(child, held);
 
     for (tal::Split* split : held)
         for (tal::Node& one : split->children()) {

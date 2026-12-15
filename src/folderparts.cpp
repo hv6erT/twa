@@ -16,7 +16,7 @@ namespace twa {
 // one less, with Shift a run), which needs the keys held and the row current before the click,
 // taken on the way down to the table; a click below the last row marks none. The right button
 // makes the row under it current (for the menu that follows) and, when it is not marked, the only
-// one marked (`FolderCard::chose`); the left one, pressed on a row
+// one marked (`FolderCard::mark_alone`); the left one, pressed on a row
 // and moved more than a cell away, carries the entries of that row as the card says
 // (`FolderCard::lift`). The row that entries carried over it would go into (`aim`) shows in the
 // state `drag` alone, till the rows change.
@@ -46,7 +46,7 @@ FolderView::Grid::Grid(FolderView& owner) : Table(std::make_shared<Signed>(owner
                 if (what.button == tal::MouseButton::right) {
                     current = *row;
 
-                    if (!owner_.folder().marked(*row)) owner_.folder().chose(*row);
+                    if (!owner_.folder().marked(*row)) owner_.folder().mark_alone(*row);
                 }
 
                 if (what.button == tal::MouseButton::left) pressed_ = Hold{what.screen, *row};
@@ -150,7 +150,7 @@ std::optional<bool> FolderView::Grid::leaning_at(tal::Spot screen) const {
 
 // How much of the wait over the row aimed at has passed, 0 to 1, shown as that much of the row from
 // the left in the part "spring".
-void FolderView::Grid::spring(double done) {
+void FolderView::Grid::set_spring(double done) {
     if (done == spring_) return;
 
     spring_ = done;
@@ -165,7 +165,7 @@ void FolderView::Grid::clicked(std::size_t row, int x) {
 }
 
 // The row `row` on `onto`; the row aimed at shows only as such (the state `drag`), whatever
-// else it is, and, while the wait over it goes (`spring`), filled from the left that far.
+// else it is, and, while the wait over it goes (`set_spring`), filled from the left that far.
 void FolderView::Grid::drawn(tal::Canvas& onto, std::size_t row, tal::States states) const {
     if (aim_ == row) {
         tal::States lit;
@@ -336,7 +336,7 @@ FolderView::Tally::Tally(FolderView& owner) : owner_(owner) {
 }
 
 // The counts changed, or the recognition began or ended: laid out and painted again.
-void FolderView::Tally::retold() { relayout(); }
+void FolderView::Tally::show_tally() { relayout(); }
 
 // A row of the counts, and one of how far the recognition or the asking of the sources is while
 // it goes, or that the sources are silent; none outside a library.

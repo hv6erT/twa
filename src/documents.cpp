@@ -363,7 +363,7 @@ void DocumentView::take_answer() {
     std::size_t number = 0;
     const auto [end, fault] = std::from_chars(text.data(), text.data() + text.size(), number);
 
-    if (fault == std::errc{} && end == text.data() + text.size() && pages_ > 0) went(std::clamp<std::size_t>(number, 1, pages_) - 1);
+    if (fault == std::errc{} && end == text.data() + text.size() && pages_ > 0) go_to_page(std::clamp<std::size_t>(number, 1, pages_) - 1);
 
     ask(Asking::none);
 }
@@ -452,7 +452,7 @@ void DocumentView::step_found(bool back, bool staying) {
 }
 
 // Goes to the page `which`.
-void DocumentView::went(std::size_t which) {
+void DocumentView::go_to_page(std::size_t which) {
     if (leaves_ != nullptr) leaves_->page(which);
     else if (text_ != nullptr && which < starts_.size()) text_->first(starts_[which]);
 

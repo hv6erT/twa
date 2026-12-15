@@ -245,7 +245,7 @@ std::vector<Identity> Nfo::identities() const { return identities_of(written());
 
 // Keeps the number `known` of the film at its source as <uniqueid type="…">, in place of the one
 // of that source there was.
-void Nfo::identity(const Identity& known) {
+void Nfo::set_identity(const Identity& known) {
     tal::xml::Node& root = top();
 
     for (tal::xml::Node* one : tal::xml::children(root, "uniqueid"))

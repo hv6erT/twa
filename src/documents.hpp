@@ -91,7 +91,7 @@ private:
 
     void step_found(bool back, bool staying = false);
 
-    void went(std::size_t which);
+    void go_to_page(std::size_t which);
 
     void show_foot();
 

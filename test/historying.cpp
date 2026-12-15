@@ -397,7 +397,7 @@ TRIAL("History: the library's trash past its days, erased only with consent") {
     twa::Library never;
 
     never.trash_days = 0;
-    tal::wait(desk.loop, twa::rewritten(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, never));
+    tal::wait(desk.loop, twa::rewrite_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, never));
     desk.write_file("/Filmy/.twa/trash/20200101-120000-000-was-old.mkv", "old!!");
     folder.refresh();
     again.settle();

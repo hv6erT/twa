@@ -113,7 +113,7 @@ void settle(Desk& desk, Scene& scene) {
 
 // Writes a file at `where` on the disk of `desk` that its desktop takes for a program running
 // `mode`, in the file's folder.
-void program(Desk& desk, const char* where, tal::Mode mode) {
+void write_program(Desk& desk, const char* where, tal::Mode mode) {
     desk.write_file(where, "MZ");
 
     tal::Command made;
@@ -144,8 +144,8 @@ TRIAL("Opening: Enter on a file opens it, and a program of the console runs in a
     Scene scene{{.screen = {130, 30}}};
 
     desk.write_file("/home/notes.txt", "x");
-    program(desk, "/home/run.exe", tal::Mode::terminal);
-    program(desk, "/home/none.exe", tal::Mode::terminal);
+    write_program(desk, "/home/run.exe", tal::Mode::terminal);
+    write_program(desk, "/home/none.exe", tal::Mode::terminal);
     desk.processes->add("/home/run.exe", [](tal::Running& with) -> tal::Task<int> {
         co_await with.output.write(tal::bytes("hello from run"));
 
@@ -243,8 +243,8 @@ TRIAL("Opening: closing a running console asks; a file that will not open says w
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
-    program(desk, "/home/wait.exe", tal::Mode::terminal);
-    program(desk, "/home/long.exe", tal::Mode::terminal);
+    write_program(desk, "/home/wait.exe", tal::Mode::terminal);
+    write_program(desk, "/home/long.exe", tal::Mode::terminal);
     desk.processes->add("/home/long.exe", [](tal::Running&) -> tal::Task<int> { co_return 12345; });
     desk.processes->add("/home/wait.exe", [](tal::Running& with) -> tal::Task<int> {
         (void)co_await with.input.read(1);
@@ -337,8 +337,8 @@ TRIAL("Opening: a program from the internet asks before it runs") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
-    program(desk, "/home/app.exe", tal::Mode::terminal);
-    program(desk, "/home/gui.exe", tal::Mode::detached);
+    write_program(desk, "/home/app.exe", tal::Mode::terminal);
+    write_program(desk, "/home/gui.exe", tal::Mode::detached);
     desk.desktop->downloaded.insert(Path{"/home/app.exe"});
     desk.processes->add("/home/app.exe", [](tal::Running&) -> tal::Task<int> { co_return 0; });
     desk.processes->add("/home/gui.exe", [](tal::Running&) -> tal::Task<int> { co_return 0; });

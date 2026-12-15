@@ -21,12 +21,12 @@ public:
 
     void forgetting(const tal::fs::Share& share);
 
-    void logging_in(const LoginAsked& asked);
+    void ask_login(const LoginAsked& asked);
 
     void show_places();
 
 private:
-    void gio_login(const LoginAsked& asked);
+    void log_in_by_gio(const LoginAsked& asked);
 
     [[nodiscard]] tal::Task<void> reach_after_gio(std::weak_ptr<ConsoleCard> console, std::weak_ptr<FolderReach> reach, std::weak_ptr<Card> card, tal::fs::Share share);
 

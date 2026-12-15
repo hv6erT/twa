@@ -167,7 +167,7 @@ TRIAL("Folder parts: the library of a folder told in order, sifted, given up for
     SAME(admitted(shelf, entries), moving);
 
     heard.clear();
-    shelf.again();
+    shelf.mark_again();
     shelf.shelve(Path{"/Filmy"});
     QUIETED(desk.loop);
 
@@ -507,7 +507,7 @@ TRIAL("Folder parts: a share through the system's window, failed, asked again, g
 
     OUGHT(reach.reaching().stage == Reaching::Stage::none);
 
-    reach.stand(Reaching{Reaching::Stage::offline, "/net/teka/Biblioteka"});
+    reach.set_reaching(Reaching{Reaching::Stage::offline, "/net/teka/Biblioteka"});
     reach.leave();
 
     OUGHT(reach.reaching().stage == Reaching::Stage::offline);

@@ -667,13 +667,13 @@ tal::Task<void> found_library(tal::Port<tal::fs::Files> files, tal::Path root, L
     co_await std::move(hiding);
 #endif
 
-    tal::Task<void> describing = rewritten(files, root, library);
+    tal::Task<void> describing = rewrite_library(files, root, library);
 
     co_await std::move(describing);
 }
 
 // Writes library.json of `library` at `root` of `files`, whole or not at all.
-tal::Task<void> rewritten(tal::Port<tal::fs::Files> files, tal::Path root, Library library) {
+tal::Task<void> rewrite_library(tal::Port<tal::fs::Files> files, tal::Path root, Library library) {
     const tal::Path described = root / den / described_in;
     tal::Task<void> writing = files->write(described, tal::bytes(written(library)));
 

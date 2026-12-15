@@ -950,7 +950,7 @@ namespace {
 // A library of series at /Seriale: The Wire, numbered 1438 at TMDB by its description, of whose
 // three seasons TMDB lists four, two and three episodes, all aired; the folder holds the first
 // season but its third episode, the second whole and nothing of the third.
-void series(Desk& desk) {
+void stock_series(Desk& desk) {
     desk.make_folder("/Seriale");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Seriale"}, twa::Library{}));
 
@@ -1024,7 +1024,7 @@ struct Shown {
     }
 
     // The cursor on the row `row` of the list, the focus there.
-    void at(std::size_t row) {
+    void move_to(std::size_t row) {
         window->list().focus();
         window->list().current = row;
         settle();
@@ -1066,7 +1066,7 @@ TRIAL("Reviewing: the gaps of a series suggested, folded, skipped, copied and sh
     Desk desk;
     Scene scene{{.screen = {160, 46}}};
 
-    series(desk);
+    stock_series(desk);
 
     Shown shown{desk, scene};
     twa::IntakeForm* window = shown.review();
@@ -1092,7 +1092,7 @@ TRIAL("Reviewing: the gaps of a series suggested, folded, skipped, copied and sh
 
     if (!first) return;
 
-    shown.at(*first);
+    shown.move_to(*first);
 
     SAME(window->suggestion()->key, std::string{"missing:tmdb:1438:S01"});
     SAME(window->heading(), std::string{"The Wire"});
@@ -1110,7 +1110,7 @@ TRIAL("Reviewing: the gaps of a series suggested, folded, skipped, copied and sh
 
     const std::optional<std::size_t> heading = shown.row(twa::IntakeForm::Line::Kind::group, "complete");
 
-    shown.at(*heading);
+    shown.move_to(*heading);
     scene.press(*Key::from_string("Ctrl+C"));
     shown.settle();
 
@@ -1130,7 +1130,7 @@ TRIAL("Reviewing: the gaps of a series suggested, folded, skipped, copied and sh
     OUGHT(shown.row(twa::IntakeForm::Line::Kind::suggestion).has_value());
     OUGHT(library_of(desk).folded.empty());
 
-    shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion) + 1);
+    shown.move_to(*shown.row(twa::IntakeForm::Line::Kind::suggestion) + 1);
     scene.press(Key{static_cast<char32_t>(letters.at(2))});
     shown.settle();
 
@@ -1152,14 +1152,14 @@ TRIAL("Reviewing: the gaps of a series suggested, folded, skipped, copied and sh
     SAME(window->suggestions()->all().size(), std::size_t{1});
     SAME(window->suggestions()->marks().size(), std::size_t{1});
 
-    shown.at(*shown.row(twa::IntakeForm::Line::Kind::mark));
+    shown.move_to(*shown.row(twa::IntakeForm::Line::Kind::mark));
     scene.press(*Key::from_string("Space"));
     shown.settle();
 
     SAME(window->suggestions()->all().size(), std::size_t{2});
     OUGHT(window->suggestions()->marks().empty());
 
-    shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion));
+    shown.move_to(*shown.row(twa::IntakeForm::Line::Kind::suggestion));
     scene.press(Key{static_cast<char32_t>(letters.at(3))});
     shown.settle();
 
@@ -1187,7 +1187,7 @@ std::string brainz_edition(const std::string& id, int year, const std::string& c
 // A library of music at /Muzyka: OK Computer, its tracks naming the release r-gb, without its
 // fourth track and its sixth cut short, the group of r-gb having three editions; Spokojnie, known by
 // its tags alone, without its third track.
-void albums(Desk& desk) {
+void stock_albums(Desk& desk) {
     desk.make_folder("/Muzyka");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 
@@ -1235,7 +1235,7 @@ TRIAL("Reviewing: the gaps of albums suggested by their editions and by their ta
     Desk desk;
     Scene scene{{.screen = {160, 46}}};
 
-    albums(desk);
+    stock_albums(desk);
 
     Shown shown{desk, scene, Path{"/Muzyka"}};
     twa::IntakeForm* window = shown.review();
@@ -1268,7 +1268,7 @@ TRIAL("Reviewing: the gaps of albums suggested by their editions and by their ta
 
     if (completing().size() != 2) return;
 
-    shown.at(row_of("album:Kult/Spokojnie (1988)"));
+    shown.move_to(row_of("album:Kult/Spokojnie (1988)"));
 
     const auto has = [&window](const std::string& start, const std::string& inside) {
         return std::any_of(window->detail().begin(), window->detail().end(), [&](const std::string& line) { return line.starts_with(start) && line.find(inside) != std::string::npos; });
@@ -1277,7 +1277,7 @@ TRIAL("Reviewing: the gaps of albums suggested by their editions and by their ta
     OUGHT(has(twa::said::review::tagged_missing("03"), ""));
     OUGHT(has(twa::said::review::tagged_note(), ""));
 
-    shown.at(row_of("album:Radiohead/OK Computer (1997)"));
+    shown.move_to(row_of("album:Radiohead/OK Computer (1997)"));
 
     SAME(window->heading(), std::string{"Radiohead · OK Computer"});
     OUGHT(has("── " + twa::said::review::fit_heading(), ""));
@@ -1338,7 +1338,7 @@ namespace {
 // recordings named by MusicBrainz: A Night at the Opera (1975) with Bohemian Rhapsody and Love of
 // My Life; Greatest Hits (1981) with Bohemian Rhapsody alone; Live Killers (1979) with Love of My
 // Life and Mustapha.
-void queen(Desk& desk) {
+void stock_queen(Desk& desk) {
     desk.make_folder("/Muzyka");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 
@@ -1372,7 +1372,7 @@ TRIAL("Reviewing: music to replace and recordings doubled, removed whole and in 
     Desk desk;
     Scene scene{{.screen = {160, 46}}};
 
-    queen(desk);
+    stock_queen(desk);
 
     Shown shown{desk, scene, Path{"/Muzyka"}};
     twa::IntakeForm* window = shown.review();
@@ -1401,7 +1401,7 @@ TRIAL("Reviewing: music to replace and recordings doubled, removed whole and in 
 
     if (keys.size() != 4) return;
 
-    shown.at(row_of("doubles:Queen/Live Killers (1979)"));
+    shown.move_to(row_of("doubles:Queen/Live Killers (1979)"));
 
     SAME(window->heading(), std::string{"Queen · Live Killers"});
     OUGHT(scene.where(twa::said::review::partly_doubled("1", "").substr(0, 12)).has_value());
@@ -1434,12 +1434,12 @@ TRIAL("Reviewing: music to replace and recordings doubled, removed whole and in 
 
     SAME(window->pane().focused(), twa::ItemPane::Part::other);
 
-    shown.at(row_of("upgrade:Queen/A Night at the Opera (1975)"));
+    shown.move_to(row_of("upgrade:Queen/A Night at the Opera (1975)"));
 
     SAME(window->heading(), std::string{"Queen · A Night at the Opera"});
     OUGHT(std::any_of(window->detail().begin(), window->detail().end(), [](const std::string& line) { return line.starts_with(twa::said::review::upgrade_priority("").substr(0, 8)); }));
 
-    shown.at(row_of("remove:Queen/Greatest Hits (1981)"));
+    shown.move_to(row_of("remove:Queen/Greatest Hits (1981)"));
     scene.press(*Key::from_string("Space"));
     shown.settle();
 
@@ -1459,7 +1459,7 @@ namespace {
 // A library of music at /Muzyka of two albums of FLAC, four tracks each, tagged: Discovery (2001)
 // by Daft Punk, white noise that went through MP3 at 64 kb/s on the way; Homework (1997), white
 // noise whole to 22 kHz.
-void flacs(Desk& desk) {
+void stock_flacs(Desk& desk) {
     desk.make_folder("/Muzyka");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 
@@ -1498,7 +1498,7 @@ TRIAL("Reviewing: FLAC heard, a fake one suggested to replace with its spectrum"
     Desk desk;
     Scene scene{{.screen = {160, 46}}};
 
-    flacs(desk);
+    stock_flacs(desk);
 
     Shown shown{desk, scene, Path{"/Muzyka"}};
     twa::IntakeForm* window = shown.review();
@@ -1522,7 +1522,7 @@ TRIAL("Reviewing: FLAC heard, a fake one suggested to replace with its spectrum"
 
     if (keys.size() != 1) return;
 
-    shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion));
+    shown.move_to(*shown.row(twa::IntakeForm::Line::Kind::suggestion));
 
     SAME(window->heading(), std::string{"Daft Punk · Discovery"});
 
@@ -1668,7 +1668,7 @@ TRIAL("Reviewing: the parts a collection misses suggested and copied") {
 
     if (found == all.end()) return;
 
-    shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "complete"));
+    shown.move_to(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "complete"));
 
     SAME(window->suggestion()->key, std::string{"collection:264"});
     SAME(window->heading(), std::string{"Powrót do przyszłości"});
@@ -1851,7 +1851,7 @@ TRIAL("Reviewing: films worth adding by the creators the library likes") {
     OUGHT(scene.where("The Conversation (1974) · F. F. Coppola").has_value());
     OUGHT(scene.where(tal::text::number(8.5, 1)).has_value());
 
-    shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "add"));
+    shown.move_to(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "add"));
 
     SAME(window->heading(), std::string{"The Conversation (1974)"});
     OUGHT(std::any_of(window->detail().begin(), window->detail().end(), [](const std::string& line) { return line.starts_with("Francis Ford Coppola"); }));
@@ -1882,7 +1882,7 @@ TRIAL("Reviewing: the crew of IMDb's films asked for") {
 
     OUGHT(scene.where(twa::said::review::crew_wanted()).has_value());
 
-    shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "add"));
+    shown.move_to(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "add"));
     scene.press(Key{Code::enter});
     shown.settle();
 
@@ -1903,7 +1903,7 @@ TRIAL("Reviewing: the crew of IMDb's films asked for") {
     for (const auto& [name, packed] : std::vector<std::pair<std::string_view, tal::Bytes>>{{twa::imdb_crew_file, crew}, {twa::imdb_names_file, names}})
         desk.web->script.push_back(twa::trial::ScriptedWeb::Line{std::string{name}, 200, tal::text::of(packed), {tal::net::Header{"Content-Length", std::to_string(packed.size())}}});
 
-    shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "add"));
+    shown.move_to(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "add"));
     scene.press(Key{Code::enter});
     shown.settle();
     form = dynamic_cast<twa::ImdbForm*>(shown.layers->top());
@@ -2066,7 +2066,7 @@ TRIAL("Reviewing: the albums missing of an artist's discography suggested") {
 
     if (added.empty()) return;
 
-    shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "add"));
+    shown.move_to(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "add"));
 
     SAME(window->heading(), std::string{"Radiohead · Kid A (2000)"});
     OUGHT(std::any_of(window->detail().begin(), window->detail().end(), [](const std::string& line) { return line.starts_with("✔ 1997  OK Computer"); }));

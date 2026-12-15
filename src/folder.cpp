@@ -110,8 +110,8 @@ std::shared_ptr<FolderCard> FolderCard::restored(tal::Port<tal::fs::Files> files
 // order, an order chosen goes there for its folder, and so do columns chosen for it (`columns`).
 // This computer shows the places of the network kept in `places` too, and the folders visited most
 // of `visits`, where each folder gone into counts as a visit. A folder read is shown from `recall`
-// while it is read long (`recalling`), and one on the network kept there once read whole
-// (`remembering`); a read already going (the card's first) is recalled from now.
+// while it is read long (`show_recalled`), and one on the network kept there once read whole
+// (`remember_folder`); a read already going (the card's first) is recalled from now.
 void FolderCard::remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places, std::shared_ptr<Visits> visits, std::shared_ptr<ListingRecall> recall) {
     habits_ = std::move(kept);
     reach_->places(std::move(places));
@@ -121,7 +121,7 @@ void FolderCard::remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> 
 
     if (recall_ != nullptr && recall_->kept() && reading_ && !wanted_.empty() && !recalled_ && recall_tried_ != generation_) {
         recall_tried_ = generation_;
-        recalls_.run(recalling(wanted_, generation_, wanted_cursor_));
+        recalls_.run(show_recalled(wanted_, generation_, wanted_cursor_));
     }
 }
 
@@ -136,7 +136,7 @@ std::optional<std::string> FolderCard::cursor_name() const {
 }
 
 // Holds `all` as the favourites, which this computer shows (in their order) and anew.
-void FolderCard::favourites(std::vector<tal::Path> all) {
+void FolderCard::set_favourites(std::vector<tal::Path> all) {
     if (std::equal(all.begin(), all.end(), favourites_.begin(), favourites_.end(), [](const tal::Path& one, const tal::Path& other) { return one.same(other); })) return;
 
     favourites_ = std::move(all);
@@ -573,15 +573,15 @@ void FolderCard::up() {
 }
 
 // Shows the folder before in the history, the cursor where it stood there.
-void FolderCard::back() { went(-1); }
+void FolderCard::back() { travel(-1); }
 
 // Shows the folder after in the history, the cursor where it stood there.
-void FolderCard::forward() { went(1); }
+void FolderCard::forward() { travel(1); }
 
 // Shows the folder `steps` back (negative) or forward (positive) in the history, the cursor where
 // it stood there; the folders passed over stay in the history on the other side. A step past either
 // end does nothing.
-void FolderCard::went(std::ptrdiff_t steps) {
+void FolderCard::travel(std::ptrdiff_t steps) {
     const auto many = static_cast<std::size_t>(steps < 0 ? -steps : steps);
     const std::vector<Visit>& side = steps < 0 ? back_ : forward_;
 
@@ -628,13 +628,13 @@ void FolderCard::relocate(const tal::Path& from, const tal::Path& to) {
 // "Refresh": the folder read again, and in a library what it holds recognized anew from the disk,
 // past what was seen of it (`Recognition::start`).
 void FolderCard::reread() {
-    shelf_.again();
+    shelf_.mark_again();
     refresh();
 }
 
 // How many entries the recognition of a library reads at once, on this computer and on the
 // network, from now on.
-void FolderCard::reading(Reads how) { shelf_.reading(how); }
+void FolderCard::reading(Reads how) { shelf_.set_reads(how); }
 
 // In this computer, while no read goes on, reads the volumes again in the background, quietly
 // (`measure_volumes`): what the system says of the room on them changes with no change to watch.
@@ -698,7 +698,7 @@ void FolderCard::stop() {
     tell_restated();
 }
 
-// The memory shown (`recalling`) taken away, the folder read last shown again with the cursor where
+// The memory shown (`show_recalled`) taken away, the folder read last shown again with the cursor where
 // it was; the memory not yet shown no longer awaited.
 void FolderCard::drop_recall() {
     recalls_.cancel();
@@ -790,7 +790,7 @@ void FolderCard::select_all(bool on) {
 
 // A click on `row` with `mods` held, `anchor` the row current before it: with Ctrl the entry is
 // marked or unmarked, with Shift every entry from `anchor` to `row` is marked; a plain click marks
-// that entry alone (`chose`).
+// that entry alone (`mark_alone`).
 void FolderCard::click_row(std::size_t row, tal::Mods mods, std::size_t anchor) {
     if (row >= rows_->rows()) return;
 
@@ -800,7 +800,7 @@ void FolderCard::click_row(std::size_t row, tal::Mods mods, std::size_t anchor) 
         for (std::size_t one = std::min(anchor, row); one <= std::max(anchor, row) && one < rows_->rows(); ++one)
             if (markable(one)) marks_.insert(one);
     } else {
-        chose(row);
+        mark_alone(row);
 
         return;
     }
@@ -810,7 +810,7 @@ void FolderCard::click_row(std::size_t row, tal::Mods mods, std::size_t anchor) 
 
 // Marks the entry of `row` alone, so that what is done next is plainly done to it; the way up, a
 // volume or a row past the end leaves nothing marked.
-void FolderCard::chose(std::size_t row) {
+void FolderCard::mark_alone(std::size_t row) {
     marks_.clear();
 
     if (row < rows_->rows() && markable(row)) marks_.insert(row);
@@ -819,11 +819,11 @@ void FolderCard::chose(std::size_t row) {
 }
 
 // The entries of `row` carried away with the mouse: all the marked ones when it is marked, else its
-// own, which becomes the only one marked (`chose`); nothing from the way up or a volume.
+// own, which becomes the only one marked (`mark_alone`); nothing from the way up or a volume.
 std::vector<tal::fs::Entry> FolderCard::lift(std::size_t row) {
     if (!markable(row)) return {};
 
-    if (!marked(row)) chose(row);
+    if (!marked(row)) mark_alone(row);
 
     return marked();
 }
@@ -972,7 +972,7 @@ std::optional<Place> FolderCard::place(std::size_t row) const { return row < row
 void FolderCard::reach(tal::fs::Share one) { reach_->reach(std::move(one)); }
 
 // Asks for the window "Go to" (`GoAsked`).
-void FolderCard::going() {
+void FolderCard::ask_go_to() {
     GoAsked asked;
 
     tell(asked);
@@ -1074,7 +1074,7 @@ void FolderCard::start_reading(tal::Path to, std::optional<std::string> cursor, 
 
     if (recall_ != nullptr && recall_->kept() && !to.empty()) {
         recall_tried_ = generation_;
-        recalls_.run(recalling(to, generation_, cursor));
+        recalls_.run(show_recalled(to, generation_, cursor));
     }
 
     reads_.run(read(std::move(to), generation_, std::move(cursor), way, keep, steps));
@@ -1083,7 +1083,7 @@ void FolderCard::start_reading(tal::Path to, std::optional<std::string> cursor, 
 // What the memory keeps of `to` shown in place of what is shown, when `to` has not been read 150 ms
 // after its read began (`generation`) and the memory has it: the entries as they were, the cursor
 // on `cursor` or where it was then, nothing to mark or act on (`recalled`), till the read ends.
-tal::Task<void> FolderCard::recalling(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor) {
+tal::Task<void> FolderCard::show_recalled(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor) {
     constexpr std::chrono::milliseconds patience{150};
     const auto began = std::chrono::steady_clock::now();
 
@@ -1108,7 +1108,7 @@ tal::Task<void> FolderCard::recalling(tal::Path to, std::uint64_t generation, st
 // Keeps what `folder` holds in the memory when it lies on the network and is still the folder shown
 // (`generation`), with the name under the cursor and the time; nothing for a folder of this
 // computer, which reads at once.
-tal::Task<void> FolderCard::remembering(tal::Path folder, std::uint64_t generation) {
+tal::Task<void> FolderCard::remember_folder(tal::Path folder, std::uint64_t generation) {
     bool remote = false;
 
     try {
@@ -1195,7 +1195,7 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
 
     const bool was_offline = reaching().stage == Reaching::Stage::offline;
 
-    reach_->stand(offline ? Reaching{Reaching::Stage::offline, to.text(), {}, kind, failed} : Reaching{});
+    reach_->set_reaching(offline ? Reaching{Reaching::Stage::offline, to.text(), {}, kind, failed} : Reaching{});
     places_.clear();
 
     if (to.empty()) list_places(connections);
@@ -1340,7 +1340,7 @@ void FolderCard::keep_watch(bool unwatched, bool offline, std::uint64_t generati
 
     if (!offline && !computer() && recall_ != nullptr && recall_->kept()) {
         remembers_.cancel();
-        remembers_.run(remembering(folder_, generation));
+        remembers_.run(remember_folder(folder_, generation));
     }
 }
 
@@ -1432,7 +1432,7 @@ void FolderCard::hear_parts() {
             case Reshelved::What::rows: show(listed(), std::nullopt, true); break;
             case Reshelved::What::retold:
                 if (shelf_order(sorting_.by)) show(listed(), std::nullopt, true);
-                else rows_->retold();
+                else rows_->tell_all_changed();
 
                 break;
             case Reshelved::What::folder: refresh(); break;

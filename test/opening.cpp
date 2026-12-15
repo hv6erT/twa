@@ -495,7 +495,7 @@ TRIAL("History: the menu of the folders behind and ahead") {
     SAME(view.ahead().size(), std::size_t{2});
     SAME(view.ahead()[0].text(), std::string{"/home/A"});
 
-    view.went(2);
+    view.travel(2);
     QUIETED(desk.loop);
 
     SAME(view.folder().text(), std::string{"/home/A/inner"});

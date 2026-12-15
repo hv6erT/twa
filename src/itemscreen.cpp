@@ -28,7 +28,7 @@ namespace twa {
 // their coming in (`IntakeForm`; of memories, by days, `MemoryForm`), every entry weighed there
 // before anything moves; anything else straight into the queue as before. A move of the `.twa`
 // of a library asks first (`FileActions::ask_about_den`).
-tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
+tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
     if (const std::optional<std::size_t> at = den_of(entries); at && kind == Operation::Kind::move) {
         const tal::Path root = entries[*at].where.parent();
         bool library = false;
@@ -89,7 +89,7 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
 }
 
 // Hears the coming in or the review `intake` once, whichever windows show it: its steps go to the
-// queue (`FileActions::shelving`), the review taken off the list of tasks (`Operations::forget`),
+// queue (`FileActions::queue_shelving`), the review taken off the list of tasks (`Operations::forget`),
 // or why they could not be worked out is said; then the screen lets go of it (`intake_done`).
 void Screen::listen_to_intake(const std::shared_ptr<Intake>& intake) {
     const std::weak_ptr<Intake> held = intake;
@@ -98,7 +98,7 @@ void Screen::listen_to_intake(const std::shared_ptr<Intake>& intake) {
         const std::shared_ptr<Operation> made = operations_->shelve(what.kind, what.files, what.shelving);
         const std::shared_ptr<Intake> one = held.lock();
 
-        actions_->shelving(made, what.items, one != nullptr && one->reviewing());
+        actions_->queue_shelving(made, what.items, one != nullptr && one->reviewing());
 
         if (one != nullptr && one->reviewing()) forget_review(one->root());
 
@@ -118,7 +118,7 @@ void Screen::listen_to_gathering(const std::shared_ptr<MemoryIntake>& intake) {
         const std::shared_ptr<Operation> made = operations_->shelve(what.kind, what.files, what.shelving);
         const std::shared_ptr<MemoryIntake> one = held.lock();
 
-        actions_->shelving(made, what.items, one != nullptr && one->reviewing());
+        actions_->queue_shelving(made, what.items, one != nullptr && one->reviewing());
 
         if (one != nullptr && one->reviewing()) forget_review(one->root());
 
@@ -132,7 +132,7 @@ void Screen::listen_to_gathering(const std::shared_ptr<MemoryIntake>& intake) {
 
 // The window of the coming in `intake` (or of the review of a library, with its `suggestions`), the
 // one made. The intake is held while the window is open and, once it carries in, until its steps go
-// to the queue, the foot of the screen saying how it goes (`FileActions::shelving`), or why they
+// to the queue, the foot of the screen saying how it goes (`FileActions::queue_shelving`), or why they
 // could not be worked out. What a suggestion misses goes to the clipboard (`missing_copied`), and
 // its item asked for in the panel is shown in the active folder card, the cursor on it; the crew of
 // IMDb's films asked for opens the window of IMDb's files to add it (`imdb_asked`).
@@ -259,7 +259,7 @@ tal::Task<void> Screen::seek_link(tal::Path where, std::string typed) {
 
 // Alt+U: the review of the whole library the active folder card is in (`review_begun`), its window
 // shown (`review_shown`); nothing outside a library.
-void Screen::reviewing() {
+void Screen::review_library() {
     const std::optional<std::pair<tal::Path, Library>> found = library_->reviewed();
 
     if (!found) return;

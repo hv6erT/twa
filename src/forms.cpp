@@ -141,7 +141,7 @@ tal::Button* button_of(tal::Node& from, const tal::Action& one) {
 
 // Makes the button of the action `one` inside `within` the primary one, the window's main answer
 // in the look of the primary button; nothing when there is no such button.
-void primary(tal::Node& within, const tal::Action& one) {
+void make_primary(tal::Node& within, const tal::Action& one) {
     if (tal::Button* found = button_of(within, one)) found->primary = true;
 }
 
@@ -223,7 +223,7 @@ DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     answer(go_);
     answer(cancel_);
-    primary(*this, *go_);
+    make_primary(*this, *go_);
 
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {
         const std::string typed = *field_->text;
@@ -384,7 +384,7 @@ OpenForm::OpenForm(tal::Path folder) : Form(said::forms::open_card()) {
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     answer(go_);
     answer(cancel_);
-    primary(*this, *go_);
+    make_primary(*this, *go_);
 
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {
         if (field_->text->empty()) return;
@@ -525,7 +525,7 @@ OpenWithForm::OpenWithForm(std::string file, std::string extension, std::vector<
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     answer(go_);
     answer(cancel_);
-    primary(*this, *go_);
+    make_primary(*this, *go_);
 
     heard_.add(list_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
@@ -581,7 +581,7 @@ RecordForm::RecordForm(std::string command, std::optional<tal::Key> now, std::op
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     assign_->enable(false);
     answer(assign_);
-    primary(*this, *assign_);
+    make_primary(*this, *assign_);
     answer(builtin_);
     answer(none_);
     answer(cancel_);
@@ -659,7 +659,7 @@ KeyForm::KeyForm(std::string_view store, const KeyAbout& about) : Form(said::sou
     forget_ = std::make_shared<tal::Action>(said::sources::forget());
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     answer(save_);
-    primary(*this, *save_);
+    make_primary(*this, *save_);
     answer(show_);
     answer(forget_);
     answer(cancel_);
@@ -706,7 +706,7 @@ RemovalForm::RemovalForm(std::string name, const std::vector<std::string>& lines
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     remove_->enable(false);
     answer(remove_);
-    primary(*this, *remove_);
+    make_primary(*this, *remove_);
     answer(cancel_);
 
     heard_.add(field_->on<tal::Changed>([this](tal::Changed& what) {
@@ -751,7 +751,7 @@ ImdbForm::ImdbForm(bool held, bool crew, bool named, bool adding) : Form(said::s
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     fetch_->enable(false);
     answer(fetch_);
-    primary(*this, *fetch_);
+    make_primary(*this, *fetch_);
 
     if (held && !adding) answer(remove_);
 
@@ -855,7 +855,7 @@ LoginForm::LoginForm(std::string address, std::string server, std::string user, 
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     answer(go_);
     answer(show_);
-    primary(*this, *go_);
+    make_primary(*this, *go_);
     answer(cancel_);
 
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {

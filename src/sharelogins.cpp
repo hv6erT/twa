@@ -28,12 +28,12 @@ void ShareLogins::forgetting(const tal::fs::Share& share) {
     auto forget = std::make_shared<tal::Action>(said::network::forget());
     auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
     auto asking = std::make_shared<tal::Message>(said::network::forget_title(address), said::network::forget_said(), std::vector<std::shared_ptr<tal::Action>>{forget, cancel});
-    primary(*asking, *forget);
+    make_primary(*asking, *forget);
 
     hooks_.add(forget->on<tal::Run>([this, share, address](tal::Run&) {
         if (!workspace_.places().remove(share)) return;
 
-        journal_->forgot(address);
+        journal_->note_forgotten(address);
         show_places();
     }));
     (void)shown(asking);
@@ -43,10 +43,10 @@ void ShareLogins::forgetting(const tal::fs::Share& share) {
 // `FolderReach`): twa's window (`LoginForm`), whose login the part connects with
 // (`FolderReach::log_in`), the window closing once it went or saying why it was refused
 // (`LoginAnswered`), and giving up the share when it closes otherwise; a system with no window of
-// its own (`system`) lets gio ask in a console card instead (`gio_login`).
-void ShareLogins::logging_in(const LoginAsked& asked) {
+// its own (`system`) lets gio ask in a console card instead (`log_in_by_gio`).
+void ShareLogins::ask_login(const LoginAsked& asked) {
     if (asked.system) {
-        gio_login(asked);
+        log_in_by_gio(asked);
 
         return;
     }
@@ -84,7 +84,7 @@ void ShareLogins::logging_in(const LoginAsked& asked) {
 // `gio mount` in a console card beside the card that asked (none for a part of no card), where gio
 // asks for the name and the password itself and twa sees neither; once gio ends, the part reaches
 // the share again (which goes, or says why not) and a console that mounted it closes.
-void ShareLogins::gio_login(const LoginAsked& asked) {
+void ShareLogins::log_in_by_gio(const LoginAsked& asked) {
     const std::shared_ptr<Card> card = asked.card.lock();
     Pane* from = card != nullptr ? workspace_.pane_of(*card) : nullptr;
 

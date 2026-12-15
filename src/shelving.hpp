@@ -159,7 +159,7 @@ public:
 
     void reads(Reads how) { reads_ = how; }
 
-    void gate(std::shared_ptr<Gate> one) { gate_ = std::move(one); }
+    void set_gate(std::shared_ptr<Gate> one) { gate_ = std::move(one); }
 
     [[nodiscard]] const Reads& reads() const { return reads_; }
 
@@ -197,9 +197,9 @@ public:
 private:
     struct Batch;
 
-    [[nodiscard]] tal::Task<void> recognizing(std::vector<tal::fs::Entry> waiting, std::uint64_t generation, bool again);
+    [[nodiscard]] tal::Task<void> recognize(std::vector<tal::fs::Entry> waiting, std::uint64_t generation, bool again);
 
-    [[nodiscard]] tal::Task<void> reading(std::shared_ptr<Batch> batch, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> read_batch(std::shared_ptr<Batch> batch, std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> finish(std::uint64_t generation);
 
@@ -223,13 +223,13 @@ private:
 
     [[nodiscard]] tal::Task<void> describe(Recognized& one, tal::Path video, std::vector<tal::Path> parts);
 
-    [[nodiscard]] tal::Task<void> consulting(std::uint64_t generation, bool again);
+    [[nodiscard]] tal::Task<void> consult_sources(std::uint64_t generation, bool again);
 
     void begin_asking(bool again);
 
     void keep_replies();
 
-    void rang();
+    void tell_recognizing();
 
     tal::Port<tal::fs::Files> files_;
     tal::Path root_;

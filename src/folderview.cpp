@@ -155,7 +155,7 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
     hooks_.add(card->on<Moved>([this](Moved&) { sync_cursor(); }));
     hooks_.add(card->on<Remarked>([this](Remarked&) { sync_marks(); }));
     hooks_.add(card->on<Restated>([this](Restated&) { show_state(); }));
-    hooks_.add(card->on<Tallied>([this](Tallied&) { tally_->retold(); }));
+    hooks_.add(card->on<Tallied>([this](Tallied&) { tally_->show_tally(); }));
     hooks_.add(card->on<NamingBegun>([this](NamingBegun& what) { begin_naming(what); }));
     hooks_.add(card->on<NamingChanged>([this](NamingChanged&) { show_flaw(); }));
     hooks_.add(card->on<NamingEnded>([this](NamingEnded&) {
@@ -247,7 +247,7 @@ void FilterSwitch::paint(tal::Canvas& onto) const { (void)onto.put({0, 0}, " " +
 // `keys` (in the order of the switches), or a click, switch an option; ↑ and ↓ move the cursor;
 // Enter closes the line, the filter staying; Esc takes the filter away as well. The focus goes to
 // the field once it is laid out.
-void FolderView::filtering(Filtering how, FilterKeys keys) {
+void FolderView::open_filter(Filtering how, FilterKeys keys) {
     keys_ = keys;
 
     if (line_ != nullptr) {
@@ -423,8 +423,8 @@ std::optional<std::size_t> FolderView::aimed() const { return table_->aimed(); }
 // (true), up, or none (`Grid::leaning_at`).
 std::optional<bool> FolderView::leaning_at(tal::Spot screen) const { return table_->leaning_at(screen); }
 
-// How much of the wait over the row aimed at has passed, 0 to 1 (`Grid::spring`).
-void FolderView::spring(double done) { table_->spring(done); }
+// How much of the wait over the row aimed at has passed, 0 to 1 (`Grid::set_spring`).
+void FolderView::set_spring(double done) { table_->set_spring(done); }
 
 // Says in place of the row of state what a drop here would do (in the class "offer"), or, for
 // none, shows the row of state again.

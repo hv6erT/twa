@@ -241,7 +241,7 @@ private:
 
     tal::Task<void> claim_volumes();
 
-    tal::Task<void> ran();
+    tal::Task<void> work();
 
     tal::Task<void> log_step(std::size_t step, bool doing);
 
@@ -274,9 +274,9 @@ private:
 
     tal::Task<void> replay(std::size_t at);
 
-    tal::Task<void> undone(Trace& step, bool& erasing);
+    tal::Task<void> undo_step(Trace& step, bool& erasing);
 
-    tal::Task<void> redone(Trace& step);
+    tal::Task<void> redo_step(Trace& step);
 
     tal::Task<void> alter(tal::Path where, Alteration one);
 
@@ -397,7 +397,7 @@ private:
 
     void tell_changed(const Operation& one);
 
-    tal::Task<void> beating();
+    tal::Task<void> show_progress();
 
     std::vector<std::shared_ptr<Operation>> held_;
     tal::Port<tal::Clock> clock_;

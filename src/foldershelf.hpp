@@ -52,7 +52,7 @@ public:
 
     void leave();
 
-    void again() { again_ = true; }
+    void mark_again() { again_ = true; }
 
     [[nodiscard]] Found found() const { return found_; }
 
@@ -66,7 +66,7 @@ public:
 
     void ask_again();
 
-    void reading(Reads how);
+    void set_reads(Reads how);
 
     [[nodiscard]] const Reads& at_once() const { return at_once_; }
 
@@ -108,7 +108,7 @@ private:
 
     void take_recognition();
 
-    void rang(Reshelved::What what);
+    void tell_reshelved(Reshelved::What what);
 
     void tell_restated();
 

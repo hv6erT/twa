@@ -418,7 +418,7 @@ std::vector<tal::Path> Operation::places(bool writing) const {
 void Operation::start() {
     stage_ = Stage::counting;
     tell_changed();
-    scope_.run(ran());
+    scope_.run(work());
 }
 
 // Claims the volumes the operation works on (those of its sources and of its target), which the
@@ -470,7 +470,7 @@ tal::Task<void> Operation::claim_volumes() {
 // (after a clash or at a place without a trash; the log goes too, but that of a finishing stays, to
 // be finished later) or failed (after a trouble; the log stays, with why, to be finished or taken
 // back).
-tal::Task<void> Operation::ran() {
+tal::Task<void> Operation::work() {
     bool halted = false;
     bool failing = false;
 
@@ -1295,7 +1295,7 @@ tal::Task<bool> Operation::throw_aside(tal::fs::Entry target) {
     co_return binned;
 }
 
-// Undoes or redoes the step `at` (`undone`, `redone`), noting it among those replayed. A trouble
+// Undoes or redoes the step `at` (`undo_step`, `redo_step`), noting it among those replayed. A trouble
 // asks whether to try again, skip the step or stop; a copy that cannot go back to the trash asks
 // whether to erase it instead.
 tal::Task<void> Operation::replay(std::size_t at) {
@@ -1308,11 +1308,11 @@ tal::Task<void> Operation::replay(std::size_t at) {
 
         try {
             if (kind_ == Kind::undo) {
-                tal::Task<void> undoing = undone(step, erasing);
+                tal::Task<void> undoing = undo_step(step, erasing);
 
                 co_await std::move(undoing);
             } else {
-                tal::Task<void> redoing = redone(step);
+                tal::Task<void> redoing = redo_step(step);
 
                 co_await std::move(redoing);
             }
@@ -1399,7 +1399,7 @@ tal::Task<void> Operation::alter(tal::Path where, Alteration one) {
 // one that is there), a folder made goes when it is empty, an entry altered takes its properties
 // as they were. What stands in the way is never
 // replaced: the step fails.
-tal::Task<void> Operation::undone(Trace& step, bool& erasing) {
+tal::Task<void> Operation::undo_step(Trace& step, bool& erasing) {
     switch (step.deed) {
         case Deed::copied: {
             if (erasing) {
@@ -1460,7 +1460,7 @@ tal::Task<void> Operation::undone(Trace& step, bool& erasing) {
 // again when it is gone), the entry thrown into the trash again (where the trash keeps it now goes
 // into the step), the folder made again, the entry altered again. What stands in the way is never
 // replaced: the step fails.
-tal::Task<void> Operation::redone(Trace& step) {
+tal::Task<void> Operation::redo_step(Trace& step) {
     switch (step.deed) {
         case Deed::copied: {
             tal::Task<void> copying = files_->copy(step.from, step.to, tal::fs::Copying{tal::fs::Conflict::fail, nullptr});
@@ -1891,7 +1891,7 @@ void Operations::dispatch() {
 
     if (!beating_ && busy()) {
         beating_ = true;
-        scope_.run(beating());
+        scope_.run(show_progress());
     }
 }
 
@@ -1902,7 +1902,7 @@ void Operations::tell_changed(const Operation& one) {
 }
 
 // While operations are under way, tells their rows anew every beat, so that their progress shows.
-tal::Task<void> Operations::beating() {
+tal::Task<void> Operations::show_progress() {
     while (busy()) {
         co_await tal::after(beat);
 

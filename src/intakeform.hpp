@@ -156,7 +156,7 @@ private:
 
     void show_details();
 
-    void spinning();
+    void keep_spinning();
 
     bool turn_spinners();
 
@@ -170,7 +170,7 @@ private:
 
     void name_by_release(const AlbumRelease& release, bool next);
 
-    void onward(std::size_t item);
+    void move_onward(std::size_t item);
 
     void name_by_hand(const std::string& text);
 

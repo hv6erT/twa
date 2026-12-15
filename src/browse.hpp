@@ -85,7 +85,7 @@ public:
 
     [[nodiscard]] const std::shared_ptr<FolderReach>& reach() const { return reach_; }
 
-    void network(std::shared_ptr<Places> kept);
+    void set_places(std::shared_ptr<Places> kept);
 
     void reread_network();
 
@@ -102,7 +102,7 @@ private:
 
     void fill(std::size_t row, std::vector<Line> found);
 
-    void reaching(std::size_t row);
+    void reach_share(std::size_t row);
 
     [[nodiscard]] std::optional<std::size_t> reaching_row() const;
 
@@ -159,7 +159,7 @@ public:
 
     void focus_first();
 
-    void network(std::shared_ptr<Places> kept) { folders_->network(std::move(kept)); }
+    void set_places(std::shared_ptr<Places> kept) { folders_->set_places(std::move(kept)); }
 
 protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override;
@@ -169,7 +169,7 @@ private:
 
     tal::Task<void> make_folder(tal::Path folder);
 
-    tal::Task<void> reshown(tal::Path at);
+    tal::Task<void> reread_tree(tal::Path at);
 
     void choose();
 

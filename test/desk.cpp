@@ -172,7 +172,7 @@ void Slow::thaw() {
 }
 
 // Waits, while frozen, until thawed.
-tal::Task<void> Slow::stalling() {
+tal::Task<void> Slow::stall() {
     if (!frozen_) co_return;
 
     tal::Pending<void> dam;
@@ -290,7 +290,7 @@ tal::Task<tal::fs::Volume> Slow::volume(const tal::Path& one) {
 tal::Task<void> Slow::move(const tal::Path& from, const tal::Path& to, tal::fs::Moving how) {
     const tal::Path source = from;
     const tal::Path target = to;
-    tal::Task<void> waited = stalling();
+    tal::Task<void> waited = stall();
 
     co_await std::move(waited);
 
@@ -303,7 +303,7 @@ tal::Task<void> Slow::move(const tal::Path& from, const tal::Path& to, tal::fs::
 tal::Task<void> Slow::copy(const tal::Path& from, const tal::Path& to, tal::fs::Copying how) {
     const tal::Path source = from;
     const tal::Path target = to;
-    tal::Task<void> waited = stalling();
+    tal::Task<void> waited = stall();
 
     co_await std::move(waited);
 
@@ -316,7 +316,7 @@ tal::Task<void> Slow::copy(const tal::Path& from, const tal::Path& to, tal::fs::
 tal::Task<void> Slow::write(const tal::Path& file, tal::Bytes what, tal::fs::Writing how) {
     const tal::Path into = file;
     tal::Bytes kept = std::move(what);
-    tal::Task<void> waited = stalling();
+    tal::Task<void> waited = stall();
 
     co_await std::move(waited);
 
@@ -329,7 +329,7 @@ tal::Task<void> Slow::write(const tal::Path& file, tal::Bytes what, tal::fs::Wri
 // into the trash is refused as where a medium has none.
 tal::Task<void> Slow::remove(const tal::Path& what, tal::fs::Removing how) {
     const tal::Path gone = what;
-    tal::Task<void> waited = stalling();
+    tal::Task<void> waited = stall();
 
     co_await std::move(waited);
 
@@ -344,7 +344,7 @@ tal::Task<void> Slow::remove(const tal::Path& what, tal::fs::Removing how) {
 // `trashless` refused as where a medium has none.
 tal::Task<tal::fs::Trashed> Slow::trash(const tal::Path& what) {
     const tal::Path gone = what;
-    tal::Task<void> waited = stalling();
+    tal::Task<void> waited = stall();
 
     co_await std::move(waited);
 
@@ -358,7 +358,7 @@ tal::Task<tal::fs::Trashed> Slow::trash(const tal::Path& what) {
 // Gives an entry back from the trash of the memory, once thawed while frozen.
 tal::Task<void> Slow::restore(const tal::fs::Trashed& one, tal::fs::Conflict how) {
     const tal::fs::Trashed given = one;
-    tal::Task<void> waited = stalling();
+    tal::Task<void> waited = stall();
 
     co_await std::move(waited);
 

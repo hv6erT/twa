@@ -651,7 +651,7 @@ TRIAL("Options: the same options tell nothing, the built-in ones leave nothing")
 
     SAME(told, 1);
 
-    options.key("rename", Key{Code::f2});
+    options.set_key("rename", Key{Code::f2});
     options.journal_most(3);
 
     SAME(options.journal_most(), twa::fewest_kept);
@@ -1421,7 +1421,7 @@ TRIAL("Options: cards in the order chosen, columns, the menu, clicks and setting
 
     shown.screen->show_options(OptionsPart::panes);
     settle(desk, scene);
-    options.key("hidden", Key::from_string("Ctrl+B"));
+    options.set_key("hidden", Key::from_string("Ctrl+B"));
     settle(desk, scene);
 
     OUGHT(scene.where(twa::said::options::choices::hidden_key("Ctrl+B")).has_value());

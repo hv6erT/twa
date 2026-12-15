@@ -71,7 +71,7 @@ TRIAL("Itemizing: descriptions of Kodi read and changed, all else kept") {
     read->set("genre", std::vector<std::string>{"Kryminał"});
     read->set("plot", "");
     read->set("director", "Michael Mann");
-    read->identity(twa::Identity{"tmdb", "949"});
+    read->set_identity(twa::Identity{"tmdb", "949"});
 
     const std::string changed = read->written();
 
@@ -84,7 +84,7 @@ TRIAL("Itemizing: descriptions of Kodi read and changed, all else kept") {
     SAME(changed.find("<genre>Kryminał</genre>") < changed.find("<rating"), true);
     SAME(Nfo::read(changed)->identities(), (std::vector<twa::Identity>{{"tmdb", "949"}}));
 
-    read->identity(twa::Identity{"tmdb", "950"});
+    read->set_identity(twa::Identity{"tmdb", "950"});
 
     SAME(Nfo::read(read->written())->identities(), (std::vector<twa::Identity>{{"tmdb", "950"}}));
     SAME(Nfo::read("<tvshow><title>Poirot</title></tvshow>")->kind(), NfoKind::tvshow);

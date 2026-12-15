@@ -106,11 +106,11 @@ public:
 
     void show_layouts(std::shared_ptr<Card> carried = nullptr);
 
-    void opening(Pane& pane);
+    void ask_card_folder(Pane& pane);
 
-    void going(std::string start, bool adding);
+    void ask_go_to(std::string start, bool adding);
 
-    void keying(std::string source);
+    void ask_key(std::string source);
 
     tal::Task<void> keep_key(std::weak_ptr<KeyForm> form, std::string source, std::optional<std::string> key, bool checked);
 
@@ -136,7 +136,7 @@ public:
 
     void show_column_menu(FolderCard& card, tal::Spot at);
 
-    void moving(const std::weak_ptr<Card>& held);
+    void move_card(const std::weak_ptr<Card>& held);
 
     void show_history_menu();
 
@@ -168,13 +168,13 @@ public:
 
     void ask_destination(Operation::Kind kind);
 
-    void undone();
+    void undo();
 
-    void redone();
+    void redo();
 
     void show_queue();
 
-    void quitting();
+    void quit();
 
 private:
     class Popup;
@@ -187,7 +187,7 @@ private:
 
     void run_command(tal::Action& one, const std::string& id);
 
-    tal::Task<void> pastable(std::shared_ptr<tal::Action> paste);
+    tal::Task<void> grey_paste(std::shared_ptr<tal::Action> paste);
 
     tal::Task<void> show_folder_properties(tal::Port<tal::fs::Files> files, tal::Path folder);
 
@@ -209,7 +209,7 @@ private:
 
     void check_keys();
 
-    void about();
+    void show_about();
 
     void show_licence(Licence which);
 
@@ -225,7 +225,7 @@ private:
 
     void answer_task(const TaskAsked& what);
 
-    void task_menu(const std::shared_ptr<Operation>& one, std::optional<tal::Spot> at);
+    void show_task_menu(const std::shared_ptr<Operation>& one, std::optional<tal::Spot> at);
 
     void list_commands();
 
@@ -255,7 +255,7 @@ private:
 
     void change_option(const OptionAsked& what);
 
-    [[nodiscard]] tal::Task<void> arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
+    [[nodiscard]] tal::Task<void> take_arrival(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
 
     std::shared_ptr<IntakeForm> intaken(const std::shared_ptr<Intake>& intake, std::shared_ptr<Suggestions> suggestions = nullptr);
 
@@ -275,7 +275,7 @@ private:
 
     void listen_to_gathering(const std::shared_ptr<MemoryIntake>& intake);
 
-    void reviewing();
+    void review_library();
 
     std::shared_ptr<Operation> begin_review(const tal::Path& root, const Library& library);
 
@@ -289,7 +289,7 @@ private:
 
     [[nodiscard]] tal::Task<void> seek_link(tal::Path where, std::string typed);
 
-    void recording(const std::string& id);
+    void record_key(const std::string& id);
 
     void ask_values(const ValuesAsked& what);
 
@@ -307,7 +307,7 @@ private:
 
     tal::Task<void> launch(tal::Path file);
 
-    void ran(const tal::Command& command, const tal::Path& file);
+    void run_program(const tal::Command& command, const tal::Path& file);
 
     void open_console(const tal::Command& command, const tal::Path& file);
 

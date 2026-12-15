@@ -533,7 +533,7 @@ tal::Task<void> plan_description(Steps& made, tal::Port<tal::fs::Files> files, c
         else nfo.set(tag, text);
     }
 
-    for (const Identity& one : known) nfo.identity(one);
+    for (const Identity& one : known) nfo.set_identity(one);
 
     Operation::Trace trace{Operation::Deed::altered, item.nfo, {}, {}, {}, {}};
     tal::Task<std::optional<std::string>> reading = read_text(files, item.nfo);

@@ -140,7 +140,7 @@ public:
 
     [[nodiscard]] bool lasting() const override { return !passing_; }
 
-    void passing();
+    void make_passing();
 
     [[nodiscard]] const tal::Port<tal::fs::Files>& files() const { return files_; }
 
@@ -397,7 +397,7 @@ public:
 
     void focus_in() override;
 
-    void filtering();
+    void focus_filter();
 
     [[nodiscard]] tal::Table& table() const;
 
@@ -452,7 +452,7 @@ private:
     class Acts;
     class Fitted;
 
-    void reshown();
+    void show_again();
 
     void set_columns();
 
@@ -562,7 +562,7 @@ public:
 private:
     class Rows;
 
-    void chose();
+    void take_cursor_value();
 
     std::shared_ptr<Rows> rows_;
     tal::Table* table_ = nullptr;

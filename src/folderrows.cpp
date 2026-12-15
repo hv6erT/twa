@@ -84,7 +84,7 @@ void FolderCard::Rows::reset(std::vector<Row> made, Filter filter, Columns colum
 void FolderCard::Rows::take_recognition(std::shared_ptr<const Recognition> one) { recognition_ = std::move(one); }
 
 // Every row told changed, as the recognition went on.
-void FolderCard::Rows::retold() {
+void FolderCard::Rows::tell_all_changed() {
     if (!rows_.empty()) told(tal::Changes{tal::Changes::Kind::changed, 0, rows_.size()});
 }
 

@@ -83,7 +83,7 @@ void Screen::check_keys() {
         const std::string road = "keys." + std::string{id};
 
         passed.push_back(said::settings::flawed(std::string{id}, options_->settings().get(tal::Setting<std::string>{road})));
-        options_->key_reset(id);
+        options_->reset_key(id);
     };
 
     for (const std::string& id : commands_.ids()) flawed(id);
@@ -105,7 +105,7 @@ void Screen::check_keys() {
 
                 passed.push_back(said::settings::taken(ids[at], ids[other], tal::to_string(*mine)));
                 give(at, options_->builtin_key(ids[at]));
-                options_->key_reset(ids[at]);
+                options_->reset_key(ids[at]);
 
                 break;
             }
@@ -161,7 +161,7 @@ void Screen::apply_options() {
     const std::optional<tal::Key> menu = commands_.find("menu")->key();
 
     menu_key_->text = menu ? " " + tal::to_string(*menu) : std::string{};
-    top_->shortcut(commands_.find("layouts")->key());
+    top_->show_shortcut(commands_.find("layouts")->key());
     hint_panes();
     journal_->most(static_cast<std::size_t>(options_->journal_most()));
     show_listing();
@@ -170,7 +170,7 @@ void Screen::apply_options() {
     for (Card* one : workspace_->cards())
         if (auto* tree = dynamic_cast<TreeCard*>(one); tree != nullptr && tree->places().favourites() != options_->favourites()) tree->favourites(options_->favourites());
 
-    workspace_->favourites(options_->favourites());
+    workspace_->set_favourites(options_->favourites());
 
     if (options_->language() != spoken_) {
         spoken_ = options_->language();
@@ -296,7 +296,7 @@ void Screen::change_option(const OptionAsked& what) {
     const tal::Path folder = texts_folder(*options_);
 
     switch (what.what) {
-        case OptionAsked::What::key: recording(what.id); break;
+        case OptionAsked::What::key: record_key(what.id); break;
         case OptionAsked::What::rule: works_.run(ask_rule(what.id)); break;
         case OptionAsked::What::sample:
             if (!folder.empty()) works_.run(save_template(folder));
@@ -306,9 +306,9 @@ void Screen::change_option(const OptionAsked& what) {
             if (!folder.empty()) works_.run(fill_missing(folder, what.id));
 
             break;
-        case OptionAsked::What::secret: keying(what.id); break;
+        case OptionAsked::What::secret: ask_key(what.id); break;
         case OptionAsked::What::imdb: ask_imdb(); break;
-        case OptionAsked::What::unfound: library_->unfounding(tal::Path::restored(what.id)); break;
+        case OptionAsked::What::unfound: library_->ask_unfounding(tal::Path::restored(what.id)); break;
         case OptionAsked::What::unvisited: workspace_->forget_visits(); break;
     }
 }
@@ -488,7 +488,7 @@ void Screen::follow_imdb_fetch() {
 // source, then goes to the system's store (`tal::Secrets`) and the window closes, the options
 // showing it kept; one the source or the store refuses keeps the window open, saying why. "Forget
 // the key" takes it out of the store.
-void Screen::keying(std::string source) {
+void Screen::ask_key(std::string source) {
     const std::string store{tal::Port<tal::Secrets>{}->store()};
     const bool hearing = source == "acoustid";
     const KeyAbout about{source_named(source), std::string{hearing ? acoustid_secret : tmdb_secret}, hearing ? said::sources::key_label_acoustid() : said::sources::key_label(),
@@ -735,7 +735,7 @@ void Screen::say_back(std::string text) {
 // The window that records a new key for `id`, which knows who has which key in its scope (the
 // commands, or the switches of the filter's line). Assigning a key another one has takes it from
 // that one; the built-in key, when another one has it now, too.
-void Screen::recording(const std::string& id) {
+void Screen::record_key(const std::string& id) {
     const std::vector<KeyEntry>& all = options_->catalogue();
     const auto found = std::find_if(all.begin(), all.end(), [&id](const KeyEntry& one) { return one.id == id; });
 
@@ -756,9 +756,9 @@ void Screen::recording(const std::string& id) {
 
         if (what.way != ShortcutChosen::Way::none && key)
             for (const Holder& one : holders)
-                if (tal::alike(one.key, *key)) options_->key(one.id, std::nullopt);
+                if (tal::alike(one.key, *key)) options_->set_key(one.id, std::nullopt);
 
-        options_->key(id, key);
+        options_->set_key(id, key);
     }));
 
     (void)open_window(form);
@@ -788,7 +788,7 @@ tal::Task<void> Screen::ask_rule(std::string extension) {
 }
 
 // "About": the card of the program in the active pane (`AboutCard`), or the one there is, picked.
-void Screen::about() {
+void Screen::show_about() {
     Pane* pane = workspace_->active();
 
     if (pane == nullptr) return;

@@ -291,15 +291,15 @@ private:
 
     void focus_soon(tal::Node& one);
 
-    void seekings(const Intake::Item* one);
+    void seek_item(const Intake::Item* one);
 
-    void albums(const Intake::Item* one);
+    void seek_album(const Intake::Item* one);
 
     void show_release_tracks();
 
     void refocus_search();
 
-    void pairings();
+    void show_episodes_pairing();
 
     void show_files();
 

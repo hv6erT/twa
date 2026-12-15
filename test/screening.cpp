@@ -114,7 +114,7 @@ int row_with(Scene& scene, std::string_view text) {
 
 // Lays the panes of `space` out as `layout` says, each new (empty) one given a card of /home on the
 // disk of `desk`; the active pane stays active.
-void laid(twa::Workspace& space, std::string_view layout, Desk& desk) {
+void lay_panes(twa::Workspace& space, std::string_view layout, Desk& desk) {
     space.lay(layout);
 
     twa::Pane* was = space.active();
@@ -259,7 +259,7 @@ TRIAL("Screen: a pane chosen by keys and the mouse") {
     Screen& screen = *shown.screen;
     twa::Workspace& space = screen.workspace();
 
-    laid(space, "cols2", desk);
+    lay_panes(space, "cols2", desk);
     (void)space.focus(1);
     QUIETED(desk.loop);
     scene.wait(0ms);
@@ -319,7 +319,7 @@ TRIAL("Screen: the strips of cards and the foot of the screen with the mouse") {
     Screen& screen = *shown.screen;
     twa::Workspace& space = screen.workspace();
 
-    laid(space, "cols2", desk);
+    lay_panes(space, "cols2", desk);
     QUIETED(desk.loop);
     scene.wait(0ms);
     scene.click({column_of(scene, 1, " + ") + 1, 1});
@@ -467,7 +467,7 @@ TRIAL("Screen: the menu of a card on the strip of its pane") {
     OUGHT(!scene.where(twa::said::menu::card_unfollow::text()).has_value());
 
     scene.press(Key{Code::escape});
-    laid(space, "cols2", desk);
+    lay_panes(space, "cols2", desk);
     calm();
     (void)space.add(std::make_shared<twa::FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/B"}), *space.panes()[0]);
     space.activate(*space.panes()[1]);
@@ -735,7 +735,7 @@ TRIAL("Screen: the palette keeps what was typed until a command runs") {
         return made;
     };
 
-    laid(space, "cols2", desk);
+    lay_panes(space, "cols2", desk);
     (void)space.focus(1);
     QUIETED(desk.loop);
     scene.wait(0ms);
@@ -787,7 +787,7 @@ TRIAL("Screen: the layout and the settings kept and read back, a broken layout k
     {
         Shown shown{desk, scene, std::nullopt, twa::trial::settings_of(desk)};
 
-        laid(shown.screen->workspace(), "cols2", desk);
+        lay_panes(shown.screen->workspace(), "cols2", desk);
         scene.wait(0ms);
         scene.press(Key{U't', Mods{.alt = true}});
         QUIETED(desk.loop);
@@ -842,7 +842,7 @@ TRIAL("Screen: the layout and the settings kept and read back, a broken layout k
         OUGHT(shown.layers->top() == shown.screen.get());
         OUGHT(!shown.screen->layout().has_value());
 
-        laid(shown.screen->workspace(), "cols2", desk);
+        lay_panes(shown.screen->workspace(), "cols2", desk);
         scene.wait(0ms);
         QUIETED(desk.loop);
 
@@ -924,7 +924,7 @@ TRIAL("Screen: a card carried onto the layout goes into the pane of the cell pic
     Shown shown{desk, scene};
     twa::Workspace& space = shown.screen->workspace();
 
-    laid(space, "cols2", desk);
+    lay_panes(space, "cols2", desk);
     QUIETED(desk.loop);
     scene.wait(0ms);
 
@@ -990,7 +990,7 @@ TRIAL("Screen: the bar over the panes, an empty pane and the window that opens a
     twa::Workspace& space = screen.workspace();
     const std::string close = twa::said::bin::close();
 
-    laid(space, "cols2", desk);
+    lay_panes(space, "cols2", desk);
     QUIETED(desk.loop);
     scene.wait(0ms);
 

@@ -94,7 +94,7 @@ public:
 
     [[nodiscard]] std::size_t number() const { return number_; }
 
-    void active(bool on);
+    void set_active(bool on);
 
     void target(std::optional<Target> one);
 
@@ -108,7 +108,7 @@ public:
 
     [[nodiscard]] std::optional<bool> leaning() const { return leaning_; }
 
-    void hints(std::vector<std::string> lines);
+    void set_hints(std::vector<std::string> lines);
 
     void holding(const Card* one);
 

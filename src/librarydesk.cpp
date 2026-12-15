@@ -76,7 +76,7 @@ void LibraryDesk::show_history() {
 // first (`unreversible`), then replayed backwards by the queue, and once all of it came back noted
 // in the history as reverted (`chronicled`). The first that cannot be taken back, or does
 // not come back whole, stops the rest; the card hears how it ended.
-tal::Task<void> LibraryDesk::reverting(std::weak_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers) {
+tal::Task<void> LibraryDesk::revert_entries(std::weak_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers) {
     tal::Port<tal::fs::Files> files;
     tal::Path root;
 
@@ -135,7 +135,7 @@ tal::Task<void> LibraryDesk::reverting(std::weak_ptr<HistoryCard> card, std::vec
 
 // Alt+B: a card in the active pane that founds a library on the folder of its folder card (none
 // without one); it closes itself once the library is founded.
-void LibraryDesk::founding() {
+void LibraryDesk::open_founding() {
     Pane* pane = workspace_.active();
     const auto* card = pane != nullptr ? dynamic_cast<const FolderCard*>(pane->card()) : nullptr;
 
@@ -146,7 +146,7 @@ void LibraryDesk::founding() {
 
 // "Remove the library…" in the options of the library at `root`: the last window, once what lies
 // in its trash is known (`ask_removal`).
-void LibraryDesk::unfounding(tal::Path root) { works_.run(ask_removal(std::move(root))); }
+void LibraryDesk::ask_unfounding(tal::Path root) { works_.run(ask_removal(std::move(root))); }
 
 // What the trash of the library at `root` holds (how many things, how many bytes) and whether its
 // place is on the network, where there is no trash of the system; then the last window
@@ -218,7 +218,7 @@ tal::Task<void> LibraryDesk::remove_library(tal::Path root, bool erasing) {
     (void)shown(told_on);
 }
 
-// Takes back the entries `numbers` of the history `card` shows, in the background (`reverting`).
-void LibraryDesk::revert(std::shared_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers) { works_.run(reverting(std::move(card), std::move(numbers))); }
+// Takes back the entries `numbers` of the history `card` shows, in the background (`revert_entries`).
+void LibraryDesk::revert(std::shared_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers) { works_.run(revert_entries(std::move(card), std::move(numbers))); }
 
 }

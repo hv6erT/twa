@@ -81,7 +81,7 @@ void FolderReach::log_in(std::string user, std::string password, bool remember) 
     ++generation_;
     reaching_.stage = Reaching::Stage::connecting;
     tell_restated();
-    reaches_.run(logging_in(reaching_.share, std::move(user), std::move(password), remember, generation_));
+    reaches_.run(connect(reaching_.share, std::move(user), std::move(password), remember, generation_));
 }
 
 // Gives up a share being connected to, asked a login for, or one that failed: the card shows what
@@ -167,7 +167,7 @@ tal::Task<void> FolderReach::join(tal::fs::Share one, bool again, std::uint64_t 
 // wiped once given; then the card goes into it (`Reached`), the place kept, or asks still, telling
 // why the server refused (`LoginAnswered`). Nothing once the card read elsewhere or another reach
 // began (`generation`).
-tal::Task<void> FolderReach::logging_in(tal::fs::Share one, std::string user, std::string password, bool remember, std::uint64_t generation) {
+tal::Task<void> FolderReach::connect(tal::fs::Share one, std::string user, std::string password, bool remember, std::uint64_t generation) {
     std::optional<tal::Path> path;
     std::string why;
 

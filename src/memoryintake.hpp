@@ -128,7 +128,7 @@ public:
 private:
     [[nodiscard]] tal::Task<void> gather(std::vector<tal::fs::Entry> entries);
 
-    [[nodiscard]] tal::Task<void> reading(std::shared_ptr<std::size_t> next, std::shared_ptr<std::size_t> left);
+    [[nodiscard]] tal::Task<void> read_memories(std::shared_ptr<std::size_t> next, std::shared_ptr<std::size_t> left);
 
     void arrange();
 
@@ -142,7 +142,7 @@ private:
 
     [[nodiscard]] tal::Task<void> shelve();
 
-    [[nodiscard]] tal::Task<void> rewriting(const Memory& one, tal::Path to, std::vector<Operation::Trace>& before);
+    [[nodiscard]] tal::Task<void> note_rewrite(const Memory& one, tal::Path to, std::vector<Operation::Trace>& before);
 
     void tell_changed();
 

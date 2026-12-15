@@ -207,7 +207,7 @@ void AlbumCard::retitle(std::size_t track, std::string title) {
     tell_restated();
 }
 
-// Writes the tags of every track they change, in the background (`writing`).
+// Writes the tags of every track they change, in the background (`write_tags`).
 void AlbumCard::write() {
     if (stage_ != Stage::ready) return;
 
@@ -216,7 +216,7 @@ void AlbumCard::write() {
     stage_ = Stage::writing;
     written_ = 0;
     tell_restated();
-    writes_.run(writing(planned()));
+    writes_.run(write_tags(planned()));
 }
 
 // Reads the album shown again, as the disk has it now.
@@ -471,7 +471,7 @@ tal::Task<void> AlbumCard::ask_sources(std::uint64_t generation) {
 // holds: each change noted with the tags before it, so that the journal writes them back; the journal gets what was written as one
 // entry (`Journaled`), even when a file fails (which stops it, its trouble kept), and the album is
 // read again.
-tal::Task<void> AlbumCard::writing(std::vector<Track> after) {
+tal::Task<void> AlbumCard::write_tags(std::vector<Track> after) {
     std::vector<Operation::Trace> traces;
     std::string failed;
     const std::vector<Track> read = tracks_;

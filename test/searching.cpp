@@ -895,7 +895,7 @@ namespace {
 // The library /Filmy of `desk`, Alien (1979) in its place and three files of the series "Lalka"
 // whose names do not say their episodes; TMDB, with a key, knows the series, its first season with
 // four episodes (two with their lengths) when it is `listed`, without its episodes otherwise.
-void lalka(Desk& desk, bool listed) {
+void stock_lalka(Desk& desk, bool listed) {
     desk.make_folder("/Filmy/Alien (1979)");
     desk.write_file("/Filmy/Alien (1979)/Alien (1979).mkv", "a");
 
@@ -972,7 +972,7 @@ TRIAL("Searching: a series chosen for files without their episodes pairs them in
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
 
-    lalka(desk, true);
+    stock_lalka(desk, true);
 
     Shown shown{desk, scene};
 
@@ -1072,7 +1072,7 @@ TRIAL("Searching: episodes the source does not give, numbered by hand") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
 
-    lalka(desk, false);
+    stock_lalka(desk, false);
 
     Shown shown{desk, scene};
 

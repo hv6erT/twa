@@ -39,7 +39,7 @@ inline constexpr bool windows_names = false;
 
 [[nodiscard]] tal::Button* button_of(tal::Node& from, const tal::Action& one);
 
-void primary(tal::Node& within, const tal::Action& one);
+void make_primary(tal::Node& within, const tal::Action& one);
 
 [[nodiscard]] tal::Hook standing(tal::Window& window, tal::Node& on);
 

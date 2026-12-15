@@ -236,7 +236,7 @@ void WorkSeeking::search() {
         order_.clear();
         details_.clear();
         heard_from_.assign(heard_from_.size(), Heard::waiting);
-        rang(SeekingChanged::Part::results);
+        tell_part(SeekingChanged::Part::results);
 
         return;
     }
@@ -249,7 +249,7 @@ void WorkSeeking::search() {
 
     searching_ = true;
     wanted_ = false;
-    rang(SeekingChanged::Part::asking);
+    tell_part(SeekingChanged::Part::asking);
     searches_.run(ask_sources());
 }
 
@@ -264,7 +264,7 @@ void WorkSeeking::seek(Seeking how) {
     if (how == seeking_) return;
 
     seeking_ = how;
-    rang(SeekingChanged::Part::asking);
+    tell_part(SeekingChanged::Part::asking);
     search();
 }
 
@@ -286,7 +286,7 @@ tal::Task<void> WorkSeeking::ask_details_later() {
     if (!pointed_ || details_.contains(*pointed_) || detailing_) co_return;
 
     detailing_ = pointed_;
-    rang(SeekingChanged::Part::details);
+    tell_part(SeekingChanged::Part::details);
     details_asks_.run(ask_details(*pointed_));
 }
 
@@ -310,7 +310,7 @@ tal::Task<void> WorkSeeking::ask_details(std::size_t candidate) {
 
     if (found_ == was) details_[candidate] = std::move(got);
 
-    rang(SeekingChanged::Part::details);
+    tell_part(SeekingChanged::Part::details);
     point(pointed_);
 }
 
@@ -331,7 +331,7 @@ tal::Task<void> WorkSeeking::ask_sources() {
 
         if (link_ && link_->form) seeking_ = *link_->form == twa::Form::film ? Seeking::films : Seeking::series;
 
-        rang(SeekingChanged::Part::asking);
+        tell_part(SeekingChanged::Part::asking);
 
         try {
             if (link_ && !link_->number.kind.empty()) {
@@ -345,7 +345,7 @@ tal::Task<void> WorkSeeking::ask_sources() {
 
                 if (link_->year && year_.empty()) year_ = std::to_string(*link_->year);
 
-                rang(SeekingChanged::Part::asking);
+                tell_part(SeekingChanged::Part::asking);
             }
 
             if (!link_ || link_named_) {
@@ -370,7 +370,7 @@ tal::Task<void> WorkSeeking::ask_sources() {
     details_.clear();
     searching_ = false;
     ++searches_made_;
-    rang(SeekingChanged::Part::results);
+    tell_part(SeekingChanged::Part::results);
 }
 
 // What the sources say of `clues` for the kind `how`: each source asked in turn
@@ -397,7 +397,7 @@ tal::Task<Consulted> WorkSeeking::consult(Clues clues, Seeking how) {
             const Heard before = heard_from_[at];
 
             heard_from_[at] = Heard::asking;
-            rang(SeekingChanged::Part::asking);
+            tell_part(SeekingChanged::Part::asking);
 
             try {
                 tal::Task<std::vector<Candidate>> hearing = asking->heard(at, clues, form, false);
@@ -411,7 +411,7 @@ tal::Task<Consulted> WorkSeeking::consult(Clues clues, Seeking how) {
                 heard_from_[at] = before == Heard::answered ? Heard::answered : Heard::silent;
             }
 
-            rang(SeekingChanged::Part::asking);
+            tell_part(SeekingChanged::Part::asking);
 
             if (one.judged.verdict == Verdict::certain) break;
         }
@@ -517,7 +517,7 @@ tal::Task<std::vector<Candidate>> WorkSeeking::ask_by_number(std::size_t at, twa
     std::vector<Candidate> got;
 
     heard_from_[at] = Heard::asking;
-    rang(SeekingChanged::Part::asking);
+    tell_part(SeekingChanged::Part::asking);
 
     try {
         tal::Task<std::vector<Candidate>> hearing = asking->identified(at, form, std::move(number), false);
@@ -533,13 +533,13 @@ tal::Task<std::vector<Candidate>> WorkSeeking::ask_by_number(std::size_t at, twa
         made.silent.push_back(id);
     }
 
-    rang(SeekingChanged::Part::asking);
+    tell_part(SeekingChanged::Part::asking);
 
     co_return got;
 }
 
 // Tells that the part `part` changed.
-void WorkSeeking::rang(SeekingChanged::Part part) {
+void WorkSeeking::tell_part(SeekingChanged::Part part) {
     SeekingChanged told{part};
 
     bell_.ring(told);
@@ -601,7 +601,7 @@ void AlbumSeeking::search() {
 
     searching_ = true;
     wanted_ = false;
-    rang(SeekingChanged::Part::asking);
+    tell_part(SeekingChanged::Part::asking);
     searches_.run(ask_sources());
 }
 
@@ -643,7 +643,7 @@ tal::Task<void> AlbumSeeking::ask_sources() {
             linked_ = said::search::from_link_page(site_genitive(site_of(typed)));
         }
 
-        rang(SeekingChanged::Part::asking);
+        tell_part(SeekingChanged::Part::asking);
 
         try {
             tal::Task<std::vector<AlbumRelease>> asking_now = asking->releases(std::move(asked));
@@ -665,7 +665,7 @@ tal::Task<void> AlbumSeeking::ask_sources() {
     answered_ = true;
     ++searches_made_;
     hold(std::move(made));
-    rang(SeekingChanged::Part::results);
+    tell_part(SeekingChanged::Part::results);
 }
 
 // Holds the releases `releases`, weighed by the tracks (`albums_judged`), in order of what speaks
@@ -690,11 +690,11 @@ void AlbumSeeking::take_tracks(std::vector<Track> tracks) {
     if (found_.empty()) return;
 
     hold(std::move(found_));
-    rang(SeekingChanged::Part::results);
+    tell_part(SeekingChanged::Part::results);
 }
 
 // Tells that the part `part` changed.
-void AlbumSeeking::rang(SeekingChanged::Part part) {
+void AlbumSeeking::tell_part(SeekingChanged::Part part) {
     SeekingChanged told{part};
 
     bell_.ring(told);

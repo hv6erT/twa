@@ -14,7 +14,7 @@ namespace twa {
 
 // A card running `command` on a pseudoterminal, named `name`, through `processes`, with
 // `clipboard` for copying from its screen; it keeps the last 5000 lines. It runs once `run` says.
-// The card of a `shell` can run it again once it ended (`again`).
+// The card of a `shell` can run it again once it ended (`run_again`).
 ConsoleCard::ConsoleCard(tal::Command command, std::string name, tal::Port<tal::Processes> processes, tal::Port<tal::Clipboard> clipboard, bool shell)
     : command_(std::move(command)), name_(std::move(name)), processes_(std::move(processes)), clipboard_(std::move(clipboard)), shell_(shell) {
     take_terminal();
@@ -50,7 +50,7 @@ void ConsoleCard::run() { terminal_->run(); }
 
 // Runs the shell again on a new terminal, once it ended (`Restated`, so that the views take the new
 // terminal); nothing while it runs, nor for a card of another program.
-void ConsoleCard::again() {
+void ConsoleCard::run_again() {
     if (!shell_ || !exit_) return;
 
     exit_.reset();
@@ -122,7 +122,7 @@ void ConsoleView::focus_in() {
 }
 
 // The terminal of the card, and once the program has ended the line of how it ended under it, cut
-// short with "…" when it is too long. A new terminal of the card (`ConsoleCard::again`) takes the
+// short with "…" when it is too long. A new terminal of the card (`ConsoleCard::run_again`) takes the
 // place of the one before, and the focus when the view held it.
 void ConsoleView::show_state() {
     const std::shared_ptr<tal::Terminal>& terminal = console().terminal();
@@ -164,7 +164,7 @@ void ConsoleView::answer_key(tal::KeyEvent& what) {
     if (what.key == tal::Key{tal::Code::enter}) {
         what.take();
 
-        if (console().shell()) console().again();
+        if (console().shell()) console().run_again();
         else console().close();
     } else if (console().shell() && what.key == tal::Key{U'w', tal::Mods{.ctrl = true}}) {
         what.take();

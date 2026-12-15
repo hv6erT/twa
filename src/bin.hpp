@@ -26,7 +26,7 @@ public:
 
     [[nodiscard]] static bool throwable(const tal::Carried* load);
 
-    void carrying(const std::shared_ptr<tal::Carried>& load);
+    void show_drop(const std::shared_ptr<tal::Carried>& load);
 
     [[nodiscard]] std::shared_ptr<tal::Carried> carried() const { return load_.lock(); }
 

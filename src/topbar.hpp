@@ -27,7 +27,7 @@ public:
 
     [[nodiscard]] bool carrying() const { return carrying_; }
 
-    void shortcut(std::optional<tal::Key> key);
+    void show_shortcut(std::optional<tal::Key> key);
 
     void reword();
 

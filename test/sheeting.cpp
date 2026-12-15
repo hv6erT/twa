@@ -199,7 +199,7 @@ struct Shown {
     [[nodiscard]] twa::PropertiesView& view() const { return dynamic_cast<twa::PropertiesView&>(*screen->workspace().panes()[1]->view()); }
 
     // Makes the pane numbered `number` (from 1) active.
-    void active(std::size_t number) const { screen->workspace().activate(*screen->workspace().panes()[number - 1]); }
+    void activate(std::size_t number) const { screen->workspace().activate(*screen->workspace().panes()[number - 1]); }
 
     tal::Document document;
     tal::Layers* layers = nullptr;
@@ -641,7 +641,7 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
     SAME(*view.field().hint, said::sheet::filter_hint());
     OUGHT(scene.where(said::sheet::filter_hint().substr(0, 10)).has_value());
 
-    shown.active(2);
+    shown.activate(2);
     shown.screen->commands().find("filter")->run();
     Shown::settle(desk, scene);
     scene.type("pol");
@@ -1031,7 +1031,7 @@ TRIAL("Properties: a Matroska film's headers changed, saved as a revision, undon
     const auto described = [&desk] { return tal::wait(desk.loop, tal::meta::described(Path{"/home/film.mkv"}, tal::Port<tal::fs::Files>{desk.memory})); };
     const tal::meta::Description before = described();
     const auto opened = [&](const std::string& key) {
-        shown.active(2);
+        shown.activate(2);
         view.go_to(key);
         scene.press(Key{Code::enter});
         scene.wait(0ms);

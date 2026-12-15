@@ -183,7 +183,7 @@ tal::Task<void> put_aside_step(tal::Port<tal::fs::Files> files, tal::Path root, 
 }
 
 // Notes the film `present` of the library at `root` put aside with the files of its name.
-tal::Task<void> film_aside(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path present, tal::Port<tal::Clock> clock, std::vector<Operation::Trace>& before, std::set<std::string>& noted) {
+tal::Task<void> note_film_aside(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path present, tal::Port<tal::Clock> clock, std::vector<Operation::Trace>& before, std::set<std::string>& noted) {
     const std::vector<tal::fs::Entry> beside = co_await listed_in(files, present.parent());
 
     for (const Companion& one : companions(present, beside, false)) co_await put_aside_step(files, root, one.where, clock, before, noted);
@@ -904,7 +904,7 @@ tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Libra
 
                 if (!present_folder.same(root) && !present_folder.same(one.entry.where) && !one.entry.where.within(present_folder))
                     co_await put_aside_step(files, root, present_folder, clock, made.before, noted);
-                else co_await film_aside(files, root, one.clash->present, clock, made.before, noted);
+                else co_await note_film_aside(files, root, one.clash->present, clock, made.before, noted);
             }
 
             continue;
@@ -960,18 +960,18 @@ tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Libra
                     const Settling proposed = compared(coming_release, there_release, same, true).proposed;
 
                     if (proposed == Settling::discard || proposed == Settling::skip) {
-                        co_await film_aside(files, root, episode.where, clock, made.before, noted);
+                        co_await note_film_aside(files, root, episode.where, clock, made.before, noted);
 
                         continue;
                     }
 
                     if (proposed == Settling::both) continue;
 
-                    co_await film_aside(files, root, standing->where, clock, made.before, noted);
+                    co_await note_film_aside(files, root, standing->where, clock, made.before, noted);
                 } else if (standing != present.end()) {
                     if (settling != Settling::replace) continue;
 
-                    co_await film_aside(files, root, standing->where, clock, made.before, noted);
+                    co_await note_film_aside(files, root, standing->where, clock, made.before, noted);
                 }
 
                 Named name = named(episode.where, now);
@@ -1049,7 +1049,7 @@ tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Libra
             const bool apart = !present_folder.same(root) && !present_folder.same(target.parent());
 
             if (apart) co_await put_aside_step(files, root, present_folder, clock, made.before, noted);
-            else co_await film_aside(files, root, one.clash->present, clock, made.before, noted);
+            else co_await note_film_aside(files, root, one.clash->present, clock, made.before, noted);
         }
 
         if (one.clash && settling == Settling::both) {

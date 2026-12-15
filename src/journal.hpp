@@ -67,7 +67,7 @@ public:
 
     void note(Act act, std::vector<Operation::Trace> traces);
 
-    void forgot(std::string address);
+    void note_forgotten(std::string address);
 
     using tal::Model::on;
 

@@ -782,7 +782,7 @@ public:
     void bind(const EpisodesPairing* pairing) { pairing_ = pairing; }
 
     // The rows changed.
-    void retold() { told(tal::Changes{tal::Changes::Kind::reset}); }
+    void tell_reset() { told(tal::Changes{tal::Changes::Kind::reset}); }
 
 private:
     const EpisodesPairing* pairing_ = nullptr;
@@ -813,7 +813,7 @@ public:
     [[nodiscard]] std::optional<std::size_t> typing() const { return typing_; }
 
     // The number of the file `file` typed now (none: no number typed).
-    void typing(std::optional<std::size_t> file) { typing_ = file; }
+    void set_typing(std::optional<std::size_t> file) { typing_ = file; }
 
     // Where the caret stands, inside the box: in the cell of the number of the current row.
     [[nodiscard]] std::optional<tal::Caret> caret() const override {
@@ -850,7 +850,7 @@ EpisodesSection::EpisodesSection() : rows_(std::make_shared<Rows>()) {
     summary_ = &children().add<tal::Label>();
     summary_->elide = tal::Elide::end;
     heard_.add(files_->on<tal::Changed>([this](tal::Changed& what) {
-        if (what.of(files_->current)) files_->typing(std::nullopt);
+        if (what.of(files_->current)) files_->set_typing(std::nullopt);
     }));
     heard_.add(files_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         if (pairing_ == nullptr) return;
@@ -868,7 +868,7 @@ EpisodesSection::EpisodesSection() : rows_(std::make_shared<Rows>()) {
             return;
         }
 
-        files_->typing(std::nullopt);
+        files_->set_typing(std::nullopt);
 
         if (by != 0 && mods == tal::Mods{}) pairing_->step(file, by);
         else if (by != 0 && mods == tal::Mods{.alt = true}) pairing_->turn(by);
@@ -968,7 +968,7 @@ void EpisodesSection::take_digit(int digit) {
     const std::optional<int> was = pairing_->pairs()[file].number;
     const int made = files_->typing() == file && was ? *was * 10 + digit : digit;
 
-    files_->typing(file);
+    files_->set_typing(file);
 
     if (made < 1000) pairing_->number(file, made);
 }
@@ -990,7 +990,7 @@ void EpisodesSection::show() {
 
     const EpisodesPairing& pairing = *pairing_;
 
-    rows_->retold();
+    rows_->tell_reset();
     named_->text = "── " + said::episodes::heading(pairing.asking() || pairing.listed() ? pairing.source() : said::episodes::by_hand()) + " ";
 
     if (pairing.asking()) {

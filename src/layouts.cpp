@@ -43,7 +43,7 @@ std::shared_ptr<tal::Node> grown(const Shape& shape, const std::vector<std::shar
 
 // Lays the cells of `shape` over `room` into `into`, its parts by their weights: a split's cells
 // one after another along its axis, each ending where its share of the length, rounded, ends.
-void laid(const Shape& shape, tal::Area room, std::vector<tal::Area>& into) {
+void lay_cells(const Shape& shape, tal::Area room, std::vector<tal::Area>& into) {
     if (!shape.axis) {
         into.push_back(room);
 
@@ -62,7 +62,7 @@ void laid(const Shape& shape, tal::Area room, std::vector<tal::Area>& into) {
         const int end = static_cast<int>(std::lround(length * sum / whole));
         const tal::Area part = across ? tal::Area{{room.at.x + at, room.at.y}, {end - at, room.size.high}} : tal::Area{{room.at.x, room.at.y + at}, {room.size.wide, end - at}};
 
-        laid(shape.kids[one], part, into);
+        lay_cells(shape.kids[one], part, into);
         at = end;
     }
 }
@@ -126,7 +126,7 @@ std::shared_ptr<tal::Node> built(const Shape& shape, const std::vector<std::shar
 std::vector<tal::Area> cells(const Shape& shape, tal::Area room) {
     std::vector<tal::Area> made;
 
-    laid(shape, room, made);
+    lay_cells(shape, room, made);
 
     return made;
 }

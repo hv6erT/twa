@@ -243,7 +243,7 @@ std::vector<std::string> PropertiesCard::lines() const {
 }
 
 // Asks to go back to the list the card follows (`ReturnAsked`); a card of one side of a comparison
-// (`passing`) asks to close, so that the comparison shows again.
+// (`make_passing`) asks to close, so that the comparison shows again.
 void PropertiesCard::back() {
     if (passing_) {
         CloseAsked made{*this};
@@ -259,7 +259,7 @@ void PropertiesCard::back() {
 }
 
 // The card shows one side of a comparison: it does not last in the layout, and Esc closes it.
-void PropertiesCard::passing() { passing_ = true; }
+void PropertiesCard::make_passing() { passing_ = true; }
 
 // The value of `row` as a line says it: of a comparison, the value of A and of B, "A | B".
 std::string PropertiesCard::row_said(const SheetRow& row) const { return comparing() ? row.value + " | " + row.aside : row.value; }
@@ -1450,7 +1450,7 @@ public:
 
     // Puts the lines `aids` under the line `under` (in place of those there were), or takes them
     // away without `under`.
-    void aided(std::optional<std::size_t> under, std::vector<Line> aids = {}) {
+    void set_aids(std::optional<std::size_t> under, std::vector<Line> aids = {}) {
         lines_ = base_;
 
         if (under && *under < lines_.size()) lines_.insert(lines_.begin() + static_cast<std::ptrdiff_t>(*under + 1), aids.begin(), aids.end());
@@ -1462,7 +1462,7 @@ public:
     [[nodiscard]] const Line* at(std::size_t row) const { return row < lines_.size() ? &lines_[row] : nullptr; }
 
     // The spinner shows `frame` now.
-    void spun(std::string_view frame) {
+    void show_frame(std::string_view frame) {
         frame_ = frame;
         told(tal::Changes{tal::Changes::Kind::changed, 0, lines_.size()});
     }
@@ -1532,7 +1532,7 @@ public:
                     text += " " + std::string{sign};
                 }
 
-                if (comparing_ && shown.row.better > 0) bettered(text, marks);
+                if (comparing_ && shown.row.better > 0) mark_better(text, marks);
 
                 return tal::Entry{std::move(text), one->state == RowState::read || one->state == RowState::editable ? std::string{} : part, std::move(marks), tal::Elide::end, false};
             }
@@ -1542,7 +1542,7 @@ public:
                 std::string text = shown.row.aside;
                 std::vector<tal::Mark> marks = shown.aside_marks;
 
-                if (shown.row.better < 0) bettered(text, marks);
+                if (shown.row.better < 0) mark_better(text, marks);
 
                 return tal::Entry{std::move(text), {}, std::move(marks), tal::Elide::end, false};
             }
@@ -1551,7 +1551,7 @@ public:
 
     // The value `text` of the better side of a comparison: ▲ after it, in the part "ok", among
     // `marks`.
-    static void bettered(std::string& text, std::vector<tal::Mark>& marks) {
+    static void mark_better(std::string& text, std::vector<tal::Mark>& marks) {
         marks.push_back(tal::Mark{text.size() + 1, text.size() + 1 + std::string_view{"▲"}.size(), "ok", {}});
         text += " ▲";
     }
@@ -1619,7 +1619,7 @@ public:
     }
 
     // The spinner shows `frame` now.
-    void spun(std::string_view frame) {
+    void show_frame(std::string_view frame) {
         frame_ = frame;
         told(tal::Changes{tal::Changes::Kind::changed, 0, rows()});
     }
@@ -1869,7 +1869,7 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
     hooks_.add(save_->on<tal::Run>([this](tal::Run&) { properties().save(); }));
     hooks_.add(whole_->on<tal::Run>([this](tal::Run&) { properties().print_whole(); }));
 
-    hooks_.add(card->on<Moved>([this](Moved&) { reshown(); }));
+    hooks_.add(card->on<Moved>([this](Moved&) { show_again(); }));
     hooks_.add(field_->on<tal::Changed>([this](tal::Changed& what) {
         if (what.of(field_->text) && *field_->text != properties().filter().text()) properties().filter(PropertyFilter{*field_->text});
     }));
@@ -1956,7 +1956,7 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
     hooks_.add(sections_->on<tal::Changed>([this](tal::Changed& what) {
         if (what.of(sections_->current) && !reshowing_) reach(*sections_->current, false);
     }));
-    reshown();
+    show_again();
 }
 
 // The card shown.
@@ -1970,7 +1970,7 @@ void PropertiesView::focus_in() {
 }
 
 // Ctrl+F: the focus goes to the field of the filter, once it is laid out.
-void PropertiesView::filtering() {
+void PropertiesView::focus_filter() {
     if (field_->focusable()) field_->focus();
     else focusing_ = true;
 }
@@ -2039,7 +2039,7 @@ void PropertiesView::go_to(const std::string& key) {
                 for (const SievedRow& one : group.rows)
                     if (one.row.key == key && at != section_) {
                         section_ = at;
-                        reshown();
+                        show_again();
                     }
 
     if (const std::optional<std::size_t> row = rows_->row_of(key)) table_->current = *row;
@@ -2076,7 +2076,7 @@ const SheetRow* PropertiesView::row_under() const {
 // when its row is still there and can change, else it is dropped. The actions under the sections
 // are those that make sense now (`show_acts`), and while anything is worked out (the sheet read,
 // a row loading or being saved, the head loading) the spinner turns (`spin`).
-void PropertiesView::reshown() {
+void PropertiesView::show_again() {
     reshowing_ = true;
 
     const PropertiesCard& card = properties();
@@ -2266,8 +2266,8 @@ void PropertiesView::spin(bool loading) {
 
     spinner_ = tal::Timer{};
     spin_ = 0;
-    rows_->spun({});
-    parts_->spun({});
+    rows_->show_frame({});
+    parts_->show_frame({});
 }
 
 // The next frame of the spinner in the rows, the sections and the head.
@@ -2277,8 +2277,8 @@ void PropertiesView::turn_spinner() {
     const std::string_view frame = spinner_frame(spin_ - 1);
     const PropertySheet& sheet = properties().sheet();
 
-    rows_->spun(frame);
-    parts_->spun(frame);
+    rows_->show_frame(frame);
+    parts_->show_frame(frame);
 
     if (sheet.head.loading) show_standing(spinning_after(sheet.head.standing));
 }
@@ -2422,7 +2422,7 @@ void PropertiesView::step_section(bool forward) {
     if (!narrowed()) {
         section_ = forward ? (section_ + 1) % count : (section_ + count - 1) % count;
         table_->current = 0;
-        reshown();
+        show_again();
 
         return;
     }
@@ -2448,7 +2448,7 @@ void PropertiesView::reach(std::size_t section, bool focusing) {
         if (section != section_) {
             section_ = section;
             table_->current = 0;
-            reshown();
+            show_again();
         }
     } else if (const std::optional<std::size_t> row = rows_->first_of(section)) {
         table_->current = *row;
@@ -2692,7 +2692,7 @@ void PropertiesView::show_notes() {
         aids.push_back(Rows::Line{Rows::Kind::note, line->section, how, {}, RowState::read, false, false});
     }
 
-    rows_->aided(table_->covered, std::move(aids));
+    rows_->set_aids(table_->covered, std::move(aids));
 }
 
 // The keys of the field of changing: Enter takes the value (a choice, the one chosen), Esc leaves
@@ -2919,7 +2919,7 @@ void PropertiesView::end_change() {
     drop_class("editing");
     table_->covered.reset();
     table_->focusing = false;
-    rows_->aided(std::nullopt);
+    rows_->set_aids(std::nullopt);
     gone_ = table_->children().remove(*going);
     table_->focus();
     show_bar();
@@ -2943,7 +2943,7 @@ public:
     }
 
     // Numbers the entries in their order from 1, each "n/count".
-    void numbered() {
+    void number() {
         for (std::size_t at = 0; at < values_.size(); ++at) values_[at] = std::to_string(at + 1) + "/" + std::to_string(values_.size());
 
         told(tal::Changes{tal::Changes::Kind::reset});
@@ -2988,10 +2988,10 @@ ValuesForm::ValuesForm(std::string label, std::vector<std::string> names, std::v
 
     answer(go_);
     answer(cancel_);
-    chose();
+    take_cursor_value();
 
     heard_.add(table_->on<tal::Changed>([this](tal::Changed& what) {
-        if (what.of(table_->current)) chose();
+        if (what.of(table_->current)) take_cursor_value();
     }));
     heard_.add(field_->on<tal::Changed>([this](tal::Changed& what) {
         if (what.of(field_->text) && !choosing_) rows_->set(*table_->current, *field_->text);
@@ -3010,8 +3010,8 @@ ValuesForm::ValuesForm(std::string label, std::vector<std::string> names, std::v
         }
     }));
     heard_.add(number_->on<tal::Run>([this](tal::Run&) {
-        rows_->numbered();
-        chose();
+        rows_->number();
+        take_cursor_value();
     }));
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {
         ValuesGiven given{rows_->values()};
@@ -3034,7 +3034,7 @@ void ValuesForm::refuse(std::string why) {
 void ValuesForm::focus_first() { standing_ = standing(*this, *field_); }
 
 // The field takes the value of the entry under the cursor of the table.
-void ValuesForm::chose() {
+void ValuesForm::take_cursor_value() {
     const std::size_t row = *table_->current;
 
     choosing_ = true;

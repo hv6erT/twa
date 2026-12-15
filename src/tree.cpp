@@ -145,7 +145,7 @@ TreeCard::TreeCard(tal::Port<tal::fs::Files> files, std::vector<tal::Path> favou
         tell(asked);
     });
     reads_.run(folders_->rebuild());
-    reads_.run(knew());
+    reads_.run(look_up_known());
 }
 
 // Its work ends with it.
@@ -473,7 +473,7 @@ std::optional<std::optional<std::uint64_t>> TreeCard::weight(const tal::Path& fo
 
 // Looks up the desktop, the documents and the downloads, and shows those that are there first
 // among the favourites, by the names they are known by.
-tal::Task<void> TreeCard::knew() {
+tal::Task<void> TreeCard::look_up_known() {
     using tal::fs::Known;
 
     std::vector<std::pair<tal::Path, std::string>> found;

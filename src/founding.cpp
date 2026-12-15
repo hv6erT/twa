@@ -447,7 +447,7 @@ void FoundingCard::found_as_chosen() {
     founding_ = true;
     trouble_.clear();
     tell_restated();
-    works_.run(founding());
+    works_.run(carry_out_founding());
 }
 
 // Asks to close the card (`CloseAsked`); the count stops with it.
@@ -546,7 +546,7 @@ tal::Task<void> FoundingCard::count() {
 
 // Sets the old `.twa` aside when there is one, founds the library and asks to close the card; a
 // trouble on the way stays on the card.
-tal::Task<void> FoundingCard::founding() {
+tal::Task<void> FoundingCard::carry_out_founding() {
     try {
         if (shelf_.found == Found::old) {
             tal::Task<tal::Path> moving = set_aside(files_, root_);

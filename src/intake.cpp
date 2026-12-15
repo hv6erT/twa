@@ -109,7 +109,7 @@ Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library,
       recognition_(std::make_shared<Recognition>(files_, root_, library_, clock)),
       music_(std::move(music)),
       clock_(std::move(clock)) {
-    recognition_->gate(gate_);
+    recognition_->set_gate(gate_);
 
     if (library_.holding == Holding::films) recognition_->consult(std::move(films));
 
@@ -153,7 +153,7 @@ void Intake::add_items(const std::vector<tal::fs::Entry>& entries) {
 }
 
 // The review going down the library folder by folder from its root, each folder waiting at the
-// gate first (`gate`): the items of each recognized (`idle`), each folder that only holds others
+// gate first (`gate`): the items of each recognized (`await_recognition`), each folder that only holds others
 // (`container_of`) gone into in turn, the rest weighed (`take_recognized`); the folder looked at and the
 // folders known so far are counted.
 tal::Task<void> Intake::survey() {
@@ -180,7 +180,7 @@ tal::Task<void> Intake::survey() {
 
         add_items(entries);
         recognition_->start(folder, entries);
-        co_await idle();
+        co_await await_recognition();
 
         for (std::size_t item = first; item < items_.size(); ++item) {
             const std::optional<tal::Path> inside = co_await container_of(item);
@@ -200,7 +200,7 @@ tal::Task<void> Intake::survey() {
 }
 
 // Waits until the recognition has settled the folder it was started on, asking the sources too.
-tal::Task<void> Intake::idle() {
+tal::Task<void> Intake::await_recognition() {
     if (!recognition_->running() && !recognition_->asking()) co_return;
 
     tal::Pending<void> done;
@@ -1439,8 +1439,8 @@ void Intake::note_flaws(std::size_t item) {
     if (!one.touched) one.chosen = !one.flaws.empty() && doing && !one.undecided && one.known.misdescribed.empty();
 }
 
-// What the item `item` is furnished with, as it stands after its weighing `turn` (`film_adds`,
-// `album_adds`): nothing for one that does not go anywhere yet (under review, that is not in its
+// What the item `item` is furnished with, as it stands after its weighing `turn` (`find_film_adds`,
+// `find_album_adds`): nothing for one that does not go anywhere yet (under review, that is not in its
 // place either) or meets what is there and is skipped or thrown away, and nothing kept when it was
 // weighed anew meanwhile.
 tal::Task<void> Intake::furnish(std::size_t item, std::uint64_t turn) {
@@ -1455,8 +1455,8 @@ tal::Task<void> Intake::furnish(std::size_t item, std::uint64_t turn) {
     const bool going = before.known.standing == Standing::moving || ((reviewing_ || chosen_release) && before.known.standing == Standing::placed);
 
     if (before.kept == Kept::none && going && !before.known.target.empty() && !left) {
-        if (library_.holding == Holding::films) co_await film_adds(before, made);
-        else co_await album_adds(before, made);
+        if (library_.holding == Holding::films) co_await find_film_adds(before, made);
+        else co_await find_album_adds(before, made);
     }
 
     if (!current(item, turn)) co_return;
@@ -1570,7 +1570,7 @@ bool completed(Nfo& nfo, NfoKind kind, const Details& details, const std::vector
     const std::vector<Identity> held = nfo.identities();
 
     for (const Identity& number : numbers)
-        if (std::none_of(held.begin(), held.end(), [&number](const Identity& one) { return one.kind == number.kind; })) nfo.identity(number);
+        if (std::none_of(held.begin(), held.end(), [&number](const Identity& one) { return one.kind == number.kind; })) nfo.set_identity(number);
 
     return nfo.written() != before;
 }
@@ -1901,7 +1901,7 @@ tal::Task<void> Intake::add_film_description(const Item& one, const FilmWanted& 
 // What cannot be fetched is left out, `why` saying so; what it lacks is said all the same
 // (`lacking`). Under review, only what is reported is sought, and the sources are asked to name a
 // film only when it lacks anything.
-tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
+tal::Task<void> Intake::find_film_adds(Item one, Furnished& made) {
     const std::shared_ptr<Inquiry> inquiry = recognition_ != nullptr ? recognition_->inquiry() : nullptr;
 
     if (inquiry == nullptr) co_return;
@@ -1939,7 +1939,7 @@ tal::Task<void> Intake::film_adds(Item one, Furnished& made) {
 // how wide it was); only what is reported is sought, and the sources are asked only when the album
 // lacks anything, or when the library corrects tags (`Library::retag`). The release found goes with
 // what it is furnished with (`Furnished::release`), with its count of tracks.
-tal::Task<void> Intake::album_adds(Item one, Furnished& made) {
+tal::Task<void> Intake::find_album_adds(Item one, Furnished& made) {
     const bool in_place = reviewing_ && one.known.standing == Standing::placed;
     const bool missing = !reviewing_ || reports_.missing;
     const bool narrowing = reviewing_ && reports_.narrow;

@@ -248,16 +248,16 @@ TRIAL("Workspace: the active pane by number, by side and in turn") {
     OUGHT(!space.focus(std::size_t{0}));
     SAME(active(space), std::string{"a"});
 
-    space.next(false);
+    space.activate_next(false);
     SAME(active(space), std::string{"b"});
 
-    space.next(true);
+    space.activate_next(true);
     SAME(active(space), std::string{"a"});
 
-    space.next(true);
+    space.activate_next(true);
     SAME(active(space), std::string{"c"});
 
-    space.next(false);
+    space.activate_next(false);
     SAME(active(space), std::string{"a"});
 
     OUGHT(space.panes()[0]->states().has(tal::State::current));
@@ -456,7 +456,7 @@ TRIAL("Workspace: a pane chosen") {
     SAME(space.panes()[0]->target()->words, twa::said::choose::new_card());
     OUGHT(space.panes()[0]->target()->here);
 
-    space.unchosen();
+    space.give_up_choice();
 
     SAME(got.size(), std::size_t{1});
     OUGHT(!space.panes()[1]->target());
@@ -482,7 +482,7 @@ TRIAL("Workspace: a pane chosen") {
     OUGHT(scene.at({45, 3}).look.reverse);
     OUGHT(!scene.at({5, 3}).look.reverse);
 
-    space.unchosen();
+    space.give_up_choice();
     space.choose(Choice{Choice::Kind::card, false, space.panes()[1]->card()->weak_from_this()});
 
     SAME(space.panes()[0]->target()->words, twa::said::choose::move_here());

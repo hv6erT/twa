@@ -55,7 +55,7 @@ public:
 
     void discard(bool erase);
 
-    void trashing(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
+    void trash(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
 
     void ask_about_den(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<tal::fs::Entry> entries, Leaving how, tal::Path to = {});
 
@@ -65,9 +65,9 @@ public:
 
     void carry_over();
 
-    void saving(PropertiesCard& card, std::vector<Change> changes);
+    void start_save(PropertiesCard& card, std::vector<Change> changes);
 
-    void checking(PropertiesCard& card);
+    void start_check(PropertiesCard& card);
 
     void look_up(PropertiesCard& card);
 
@@ -81,9 +81,9 @@ public:
 
     void show_sum();
 
-    void stopping(const std::shared_ptr<Operation>& one);
+    void stop(const std::shared_ptr<Operation>& one);
 
-    void shelving(const std::shared_ptr<Operation>& one, std::size_t items, bool reviewing = false);
+    void queue_shelving(const std::shared_ptr<Operation>& one, std::size_t items, bool reviewing = false);
 
     void note(std::string text);
 
@@ -94,9 +94,9 @@ public:
     void paste();
 
 private:
-    void forgetting(const std::optional<Place>& place);
+    void forget_place(const std::optional<Place>& place);
 
-    void arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
+    void queue_arrival(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
 
     void throw_away(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
 
@@ -112,7 +112,7 @@ private:
 
     [[nodiscard]] tal::Task<void> save(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<Change> changes, std::vector<Edited> targets, std::optional<Item> item);
 
-    [[nodiscard]] tal::Task<void> pasting(tal::Port<tal::fs::Files> files, tal::Path to);
+    [[nodiscard]] tal::Task<void> paste_into(tal::Port<tal::fs::Files> files, tal::Path to);
 
     [[nodiscard]] tal::Task<void> check(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, std::vector<bool> sounds);
 

@@ -269,7 +269,7 @@ void DayPane::show(std::optional<Gathered> one) {
 }
 
 // The focus to the name of the event of the day shown, where the layout takes one.
-void DayPane::naming() {
+void DayPane::focus_name() {
     if (eventful()) event_->focus();
 }
 
@@ -590,7 +590,7 @@ MemoryForm::MemoryForm(std::shared_ptr<MemoryIntake> intake)
 
     bind(go_);
     bind(cancel_);
-    heard_.add(on<tal::Arranged>([this](tal::Arranged&) { spinning(); }));
+    heard_.add(on<tal::Arranged>([this](tal::Arranged&) { keep_spinning(); }));
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {
         if (intake_->running() || intake_->gathering() || intake_->chosen() == 0) return;
 
@@ -606,7 +606,7 @@ MemoryForm::MemoryForm(std::shared_ptr<MemoryIntake> intake)
 
         const std::optional<Gathered> at = picked();
 
-        if (at && at->lot == Gathered::Lot::day) pane_->naming();
+        if (at && at->lot == Gathered::Lot::day) pane_->focus_name();
     }));
     heard_.add(list_->on<tal::Focused>([this](tal::Focused&) { show_keys(); }));
     heard_.add(pane_->on<PaneFocused>([this](PaneFocused&) { show_keys(); }));
@@ -776,12 +776,12 @@ void MemoryForm::step(std::size_t row) {
 void MemoryForm::show_details() {
     pane_->show(picked());
     show_keys();
-    spinning();
+    keep_spinning();
 }
 
 // The spinners of the window turning while anything in it is under way: the next frame every tenth
 // of a second (`turn_spinners`), the clock standing once none is left, till the window shows anew.
-void MemoryForm::spinning() {
+void MemoryForm::keep_spinning() {
     tal::Document* in = document();
 
     if (spinner_.waiting() || in == nullptr) return;
@@ -900,7 +900,7 @@ TimeShiftForm::TimeShiftForm(std::shared_ptr<MemoryIntake> intake, Gathered pick
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     answer(go_);
     answer(cancel_);
-    primary(*this, *go_);
+    make_primary(*this, *go_);
 
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {
         const std::optional<Moment> real = moment_typed(*field_->text);

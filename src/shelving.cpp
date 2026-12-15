@@ -242,7 +242,7 @@ std::string_view extension_in(std::string_view relative) {
 }
 
 // Writes what the sources answered to `one`, which lives as long as the writing goes.
-tal::Task<void> keeping(std::shared_ptr<Inquiry> one) { co_await one->keep(); }
+tal::Task<void> keep_answers(std::shared_ptr<Inquiry> one) { co_await one->keep(); }
 
 }
 
@@ -1102,10 +1102,10 @@ void Recognition::start(const tal::Path& folder, const std::vector<tal::fs::Entr
     asking_ = false;
     running_ = !waiting.empty();
 
-    if (running_) works_.run(recognizing(std::move(waiting), generation_, again));
+    if (running_) works_.run(recognize(std::move(waiting), generation_, again));
     else begin_asking(false);
 
-    rang();
+    tell_recognizing();
 }
 
 // Gives up recognizing or asking the sources: what waits stays waiting, what the sources answered
@@ -1120,7 +1120,7 @@ void Recognition::stop() {
     works_.cancel();
     running_ = false;
     asking_ = false;
-    rang();
+    tell_recognizing();
 }
 
 // Whether the sources were asked and none answered: no network, or no key, or every one refused.
@@ -1153,7 +1153,7 @@ void Recognition::consult(std::vector<std::shared_ptr<Source>> sources) {
 
     if (!running_) begin_asking(false);
 
-    rang();
+    tell_recognizing();
 }
 
 // "Ask the sources again": what is not certain yet asked again of every source, past the answers
@@ -1164,7 +1164,7 @@ void Recognition::ask_again() {
     if (asking_) stop();
 
     begin_asking(true);
-    rang();
+    tell_recognizing();
 }
 
 // Asks the sources, in the background, of what the disk does not settle (`again`: of what is not
@@ -1173,12 +1173,12 @@ void Recognition::begin_asking(bool again) {
     if (inquiry_ == nullptr) return;
 
     ++generation_;
-    works_.run(consulting(generation_, again));
+    works_.run(consult_sources(generation_, again));
 }
 
 // Writes what the sources answered so far, in the background, past an end of the asking.
 void Recognition::keep_replies() {
-    if (inquiry_ != nullptr && asking_) saving_.run(keeping(inquiry_));
+    if (inquiry_ != nullptr && asking_) saving_.run(keep_answers(inquiry_));
 }
 
 // What was recognized of the entry `name` of the folder, or nothing for one that is not recognized.
@@ -1208,7 +1208,7 @@ struct Recognition::Batch {
 // the entries still as they were then, the prints of the library read anew, the places of memories
 // claimed; the rest from the disk, several at once (`Reads`: more on the network, where every operation waits on the server),
 // each told as it is recognized. Nothing once another start or a stop came (`generation`).
-tal::Task<void> Recognition::recognizing(std::vector<tal::fs::Entry> waiting, std::uint64_t generation, bool again) {
+tal::Task<void> Recognition::recognize(std::vector<tal::fs::Entry> waiting, std::uint64_t generation, bool again) {
     if (seen_ == nullptr) seen_ = std::make_shared<Seen>(files_, root_, library_);
 
     const std::shared_ptr<Seen> seen = seen_;
@@ -1255,7 +1255,7 @@ tal::Task<void> Recognition::recognizing(std::vector<tal::fs::Entry> waiting, st
         put(std::string{one.where.name()}, std::move(made));
     }
 
-    rang();
+    tell_recognizing();
 
     if (batch->entries.empty()) {
         co_await finish(generation);
@@ -1279,7 +1279,7 @@ tal::Task<void> Recognition::recognizing(std::vector<tal::fs::Entry> waiting, st
 
     batch->left = many;
 
-    for (std::size_t at = 0; at < many; ++at) works_.run(reading(batch, generation));
+    for (std::size_t at = 0; at < many; ++at) works_.run(read_batch(batch, generation));
 }
 
 // Reads from the disk the entries of `batch` one after another, the next one not taken yet each
@@ -1287,7 +1287,7 @@ tal::Task<void> Recognition::recognizing(std::vector<tal::fs::Entry> waiting, st
 // be read, which is unknown for now); the last reader to end ends the recognition (`finish`).
 // Each entry waits at the gate first (`gate`). Nothing once another start or a stop came
 // (`generation`).
-tal::Task<void> Recognition::reading(std::shared_ptr<Batch> batch, std::uint64_t generation) {
+tal::Task<void> Recognition::read_batch(std::shared_ptr<Batch> batch, std::uint64_t generation) {
     while (true) {
         co_await gate_->pass();
 
@@ -1320,7 +1320,7 @@ tal::Task<void> Recognition::reading(std::shared_ptr<Batch> batch, std::uint64_t
         if (!failed && seen_ != nullptr) seen_->keep(std::move(glimpse));
 
         put(std::string{one.where.name()}, std::move(made));
-        rang();
+        tell_recognizing();
     }
 
     if (--batch->left > 0) co_return;
@@ -1336,7 +1336,7 @@ tal::Task<void> Recognition::finish(std::uint64_t generation) {
 
     if (library_.holding == Holding::films) number_runs();
 
-    rang();
+    tell_recognizing();
 
     if (seen_ != nullptr) {
         const std::shared_ptr<Seen> seen = seen_;
@@ -1349,7 +1349,7 @@ tal::Task<void> Recognition::finish(std::uint64_t generation) {
 
     if (generation != generation_) co_return;
 
-    if (inquiry_ != nullptr) co_await consulting(generation, false);
+    if (inquiry_ != nullptr) co_await consult_sources(generation, false);
 }
 
 // The entries named as films whose titles end in a number after a separator (" - 05", ".05",
@@ -1405,7 +1405,7 @@ void Recognition::put(const std::string& name, Recognized made) {
 // every one not certain, past the answers kept), one after another, each settled by what they said
 // (`settled`) and told, each waiting at the gate first; what was answered is written to the library
 // now and then and at the end. Nothing once another start or a stop came (`generation`).
-tal::Task<void> Recognition::consulting(std::uint64_t generation, bool again) {
+tal::Task<void> Recognition::consult_sources(std::uint64_t generation, bool again) {
     const std::shared_ptr<Inquiry> inquiry = inquiry_;
     std::vector<std::string> names;
 
@@ -1420,7 +1420,7 @@ tal::Task<void> Recognition::consulting(std::uint64_t generation, bool again) {
     asking_ = true;
     to_ask_ = names.size();
     asked_ = 0;
-    rang();
+    tell_recognizing();
 
     for (const std::string& name : names) {
         co_await gate_->pass();
@@ -1449,7 +1449,7 @@ tal::Task<void> Recognition::consulting(std::uint64_t generation, bool again) {
 
         if (generation != generation_) co_return;
 
-        rang();
+        tell_recognizing();
     }
 
     co_await inquiry->keep();
@@ -1457,7 +1457,7 @@ tal::Task<void> Recognition::consulting(std::uint64_t generation, bool again) {
     if (generation != generation_) co_return;
 
     asking_ = false;
-    rang();
+    tell_recognizing();
 }
 
 // What the disk says of `one`: in a library of music its album or artist (`sounded`), in one of
@@ -1969,7 +1969,7 @@ tal::Task<std::optional<std::uint64_t>> Recognition::reprinted(tal::fs::Entry on
 }
 
 // Tells `Recognizing`.
-void Recognition::rang() {
+void Recognition::tell_recognizing() {
     Recognizing told;
 
     bell_.ring(told);

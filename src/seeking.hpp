@@ -120,7 +120,7 @@ private:
 
     [[nodiscard]] tal::Task<void> ask_details(std::size_t candidate);
 
-    void rang(SeekingChanged::Part part);
+    void tell_part(SeekingChanged::Part part);
 
     Recognized known_;
     Server server_;
@@ -197,7 +197,7 @@ private:
 
     void hold(std::vector<AlbumRelease> releases);
 
-    void rang(SeekingChanged::Part part);
+    void tell_part(SeekingChanged::Part part);
 
     AlbumClues clues_;
     std::shared_ptr<Inquiry> inquiry_;

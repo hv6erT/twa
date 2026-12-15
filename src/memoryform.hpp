@@ -80,7 +80,7 @@ public:
 
     void show(std::optional<Gathered> one);
 
-    void naming();
+    void focus_name();
 
     void page(int pages);
 
@@ -148,7 +148,7 @@ private:
 
     void show_details();
 
-    void spinning();
+    void keep_spinning();
 
     bool turn_spinners();
 

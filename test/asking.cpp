@@ -67,7 +67,7 @@ std::string spoken() {
 
 // What TMDB says of Heat: two films found, the details of each with its runtime, the dates of its
 // release and its other titles.
-void heats(Scripted& web) {
+void script_heats(Scripted& web) {
     web.script.push_back({"/search/movie", 200,
                           R"({"results": [{"id": 949, "title": "Gorączka", "original_title": "Heat", "release_date": "1995-12-15", "poster_path": "/h.jpg"},
                                           {"id": 10652, "title": "Heat", "original_title": "Heat", "release_date": "1986-03-14"}]})"});
@@ -96,7 +96,7 @@ TRIAL("Asking: TMDB finds films with a key of each kind, refused without one") {
     const auto secrets = std::make_shared<tal::MemorySecrets>();
     twa::TmdbSource tmdb{tal::Port<twa::Web>{web}, tal::Port<tal::Secrets>{secrets}};
 
-    heats(*web);
+    script_heats(*web);
 
     SAME(kind_of(loop, tmdb.sought(Query{Form::film, "Heat", 1995})), std::string{tal::spoken(tal::Kind::refused)});
     OUGHT(web->asked.empty());
@@ -148,7 +148,7 @@ TRIAL("Asking: TMDB asked of the year, then of every year") {
     secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     web->script.push_back({"&year=1994", 200, R"({"results": []})"});
     web->script.push_back({"&first_air_date_year=1989", 200, R"({"results": [{"id": 790, "name": "Poirot", "original_name": "Agatha Christie's Poirot", "first_air_date": "1989-01-08"}]})"});
-    heats(*web);
+    script_heats(*web);
 
     const std::vector<Candidate> heat = tal::wait(loop, tmdb.sought(Query{Form::film, "Heat", 1994}));
 

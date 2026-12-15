@@ -33,9 +33,9 @@ public:
 
     void show_history();
 
-    void founding();
+    void open_founding();
 
-    void unfounding(tal::Path root);
+    void ask_unfounding(tal::Path root);
 
     void revert(std::shared_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
 
@@ -44,7 +44,7 @@ private:
 
     [[nodiscard]] tal::Task<void> remove_library(tal::Path root, bool erasing);
 
-    [[nodiscard]] tal::Task<void> reverting(std::weak_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
+    [[nodiscard]] tal::Task<void> revert_entries(std::weak_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
 
     tal::Port<tal::fs::Files> files_;
     std::shared_ptr<Operations> operations_;

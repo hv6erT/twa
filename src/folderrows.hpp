@@ -35,7 +35,7 @@ public:
 
     void take_recognition(std::shared_ptr<const Recognition> one);
 
-    void retold();
+    void tell_all_changed();
 
     [[nodiscard]] std::string named(std::size_t row) const;
 

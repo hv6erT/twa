@@ -509,8 +509,8 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
     heard_.add(pane_->on<PaneScrolled>([this](PaneScrolled&) { show_keys(); }));
-    heard_.add(pane_->on<PaneRestated>([this](PaneRestated&) { spinning(); }));
-    heard_.add(on<tal::Arranged>([this](tal::Arranged&) { spinning(); }));
+    heard_.add(pane_->on<PaneRestated>([this](PaneRestated&) { keep_spinning(); }));
+    heard_.add(on<tal::Arranged>([this](tal::Arranged&) { keep_spinning(); }));
     heard_.add(list_->on<tal::Changed>([this](tal::Changed& what) {
         if (what.of(list_->current)) step(*list_->current);
     }));
@@ -632,7 +632,7 @@ tal::Task<void> IntakeForm::keep_folds(std::vector<std::string> folded) {
         if (shelf.found != Found::library) co_return;
 
         shelf.library.folded = std::move(folded);
-        co_await rewritten(intake_->files(), intake_->root(), shelf.library);
+        co_await rewrite_library(intake_->files(), intake_->root(), shelf.library);
     } catch (const tal::Trouble&) {
     }
 }
@@ -868,13 +868,13 @@ void IntakeForm::name_chosen(Recognized made, bool next) {
 
     intake_->identify(*at, std::move(made));
 
-    if (next) onward(*at);
+    if (next) move_onward(*at);
 }
 
 // The item under the cursor named by the release `release` (chosen in its pane): an album names
 // its folder and its tracks by it (`Intake::choose_release`), or the pane says why it cannot; a
 // track alone is named "Artist - Album (Year)" (`Intake::name`). With `next` the cursor goes on as
-// for a work (`onward`).
+// for a work (`move_onward`).
 void IntakeForm::name_by_release(const AlbumRelease& release, bool next) {
     const std::optional<std::size_t> at = item();
 
@@ -894,11 +894,11 @@ void IntakeForm::name_by_release(const AlbumRelease& release, bool next) {
         (void)intake_->name(*at, release.artist + " - " + release.title + (year ? " (" + std::to_string(*year) + ")" : std::string{}), false);
     }
 
-    if (next) onward(*at);
+    if (next) move_onward(*at);
 }
 
 // The cursor to the next item after `item` still to be decided, the focus to its search.
-void IntakeForm::onward(std::size_t item) {
+void IntakeForm::move_onward(std::size_t item) {
     if (const std::optional<std::size_t> later = intake_->next_open(item)) {
         point(*later);
         (void)pane_->focus_search();
@@ -1241,12 +1241,12 @@ void IntakeForm::show_details() {
     else pane_->show(item());
 
     show_keys();
-    spinning();
+    keep_spinning();
 }
 
 // The spinners of the window turning while anything in it is under way: the next frame every tenth
 // of a second (`turn_spinners`), the clock standing once none is left, till the window shows anew.
-void IntakeForm::spinning() {
+void IntakeForm::keep_spinning() {
     tal::Document* in = document();
 
     if (spinner_.waiting() || in == nullptr) return;

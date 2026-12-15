@@ -852,7 +852,7 @@ bool Journal::Record::undone_any() const {
 
 // Notes that the place of the network at `address` was forgotten: undone, it is kept again
 // (`PlaceTurned`), redone, forgotten again.
-void Journal::forgot(std::string address) {
+void Journal::note_forgotten(std::string address) {
     Record made;
 
     made.act = Act::place;

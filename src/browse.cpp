@@ -86,7 +86,7 @@ tal::Branch FolderTree::branch(std::size_t row) const { return lines_.at(row).br
 
 // Opens a closed row (`on`), its folders (the volumes and the network, under this computer) shown
 // once they are read: the places of the network under it, the shares of a server under that, and
-// a share not reached yet is reached first (`reaching`); closes an open one, its rows below it
+// a share not reached yet is reached first (`reach_share`); closes an open one, its rows below it
 // taken away, a share being reached given up. Rows of no other branch do nothing.
 void FolderTree::open(std::size_t row, bool on) {
     if (row >= lines_.size()) return;
@@ -97,7 +97,7 @@ void FolderTree::open(std::size_t row, bool on) {
         if (one.branch != tal::Branch::closed) return;
 
         if (one.place && one.place->kind == Place::Kind::share && one.where.empty()) {
-            reaching(row);
+            reach_share(row);
 
             return;
         }
@@ -348,7 +348,7 @@ std::optional<std::size_t> FolderTree::row_of(const Place& one) const {
 
 // Gives the network the places kept in `kept` (`Places`), which it shows with those of the system
 // and a share reached joins.
-void FolderTree::network(std::shared_ptr<Places> kept) {
+void FolderTree::set_places(std::shared_ptr<Places> kept) {
     kept_ = kept;
     reach_->places(std::move(kept));
 }
@@ -490,7 +490,7 @@ void FolderTree::fill(std::size_t row, std::vector<Line> found) {
 // Opens the row of a share not reached yet, `row`, "connecting…" after it, and reaches the share
 // (`FolderReach::reach`), whose folders come under it once it is reached (`take_reached`); a share being
 // reached before closes, given up.
-void FolderTree::reaching(std::size_t row) {
+void FolderTree::reach_share(std::size_t row) {
     if (const std::optional<std::size_t> was = reaching_row(); was && *was != row) {
         lines_[*was].branch = tal::Branch::closed;
         lines_[*was].note.clear();
@@ -776,7 +776,7 @@ BrowseForm::BrowseForm(tal::Port<tal::fs::Files> files, tal::Path start, std::ve
 
     answer(pick_);
     answer(cancel_);
-    primary(*this, *pick_);
+    make_primary(*this, *pick_);
 
     heard_.add(making_->on<tal::Run>([this](tal::Run&) { reads_.run(make_folder(folders_->line(*tree_->current).where)); }));
     heard_.add(pick_->on<tal::Run>([this](tal::Run&) { choose(); }));
@@ -823,7 +823,7 @@ tal::Task<void> BrowseForm::open_down_to(tal::Path start) {
 
 // Reads the tree again as it stood (`FolderTree::reread`), the cursor back on `at`, or on the
 // nearest folder above it still there.
-tal::Task<void> BrowseForm::reshown(tal::Path at) {
+tal::Task<void> BrowseForm::reread_tree(tal::Path at) {
     co_await folders_->reread();
 
     if (const std::optional<std::size_t> row = co_await folders_->reveal(std::move(at))) tree_->current = *row;
@@ -878,7 +878,7 @@ tal::Task<void> BrowseForm::make_folder(tal::Path folder) {
 }
 
 // The keys of the tree before the tree's own: Alt+. shows or hides hidden folders, the tree read
-// again as it stood (`reshown`); a letter typed adds to those typed and jumps to the first row
+// again as it stood (`reread_tree`); a letter typed adds to those typed and jumps to the first row
 // at the level of the current one that begins with them (`FolderTree::jumped`), the part "warn"
 // when none does; Backspace takes the last letter back, Esc forgets them; any other key forgets
 // them too and goes on to the tree.
@@ -892,7 +892,7 @@ void BrowseForm::take_key(tal::KeyEvent& what) {
 
         const std::size_t at = *tree_->current;
 
-        reads_.run(reshown(at < folders_->rows() ? folders_->line(at).where : tal::Path{}));
+        reads_.run(reread_tree(at < folders_->rows() ? folders_->line(at).where : tal::Path{}));
     } else if (!typed_.empty() && mods == tal::Mods{} && what.key.code() == tal::Code::escape) {
         what.take();
         typed_.clear();

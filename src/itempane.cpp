@@ -976,7 +976,7 @@ void ItemPane::page(int pages) {
 // searched yet and what the sources said of the item changed), its parts shown under the
 // head (`SeekSection`, `ResultsSection`, `DetailSection`); for anything else they are not there. A
 // work found by a link typed in the search takes the focus to the results, for Enter to choose it.
-void ItemPane::seekings(const Intake::Item* one) {
+void ItemPane::seek_item(const Intake::Item* one) {
     const Intake& intake = *intake_;
     const Recognition* recognition = intake.recognition().get();
     const std::shared_ptr<Inquiry> inquiry = recognition != nullptr ? recognition->inquiry() : nullptr;
@@ -1047,7 +1047,7 @@ void ItemPane::seekings(const Intake::Item* one) {
 // place of the item, made anew while it was not searched yet and the releases its recognition found
 // changed), its parts shown under the head (`AlbumSeekSection`, `ReleasesSection`,
 // `TracksSection`); for anything else they are not there.
-void ItemPane::albums(const Intake::Item* one) {
+void ItemPane::seek_album(const Intake::Item* one) {
     Intake& intake = *intake_;
     const bool wanted_here = one != nullptr && one->kept == Kept::none && intake.library().holding == Holding::music && one->known.albums == 0;
     const std::shared_ptr<Inquiry> inquiry = wanted_here ? intake.music_inquiry() : nullptr;
@@ -1224,7 +1224,7 @@ void ItemPane::name_refused(std::string why) { manual_->say_refused(std::move(wh
 
 // The pairing that holds the item in the pane, its episodes shown before the sections of the clash
 // and the files (`EpisodesSection`); none, and no such part, for an item that no pairing holds.
-void ItemPane::pairings() {
+void ItemPane::show_episodes_pairing() {
     EpisodesPairing* wanted = nullptr;
 
     for (const std::unique_ptr<EpisodesPairing>& one : pairings_)
@@ -1293,7 +1293,7 @@ void ItemPane::pair_episodes(Recognized series) {
         return true;
     });
     pairings_.push_back(std::make_unique<EpisodesPairing>(intake_, item, std::move(series)));
-    pairings();
+    show_episodes_pairing();
     show_files();
     focus_soon(episodes_->files());
 }
@@ -1499,9 +1499,9 @@ void ItemPane::show(std::optional<std::size_t> item) {
     }
 
     if (one == nullptr) {
-        seekings(nullptr);
-        albums(nullptr);
-        pairings();
+        seek_item(nullptr);
+        seek_album(nullptr);
+        show_episodes_pairing();
         heading_.clear();
         detail_.clear();
         head_->show({}, {}, {}, {});
@@ -1527,9 +1527,9 @@ void ItemPane::show(std::optional<std::size_t> item) {
     bar_->show(heading_, chips);
     show_picture(*one);
     head_->picture().vacant = cover_of(*one, intake.library().holding);
-    seekings(one);
-    albums(one);
-    pairings();
+    seek_item(one);
+    seek_album(one);
+    show_episodes_pairing();
 
     if (one->kept == Kept::none && one->clash) show_clash(*one, offered);
 

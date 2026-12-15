@@ -1240,7 +1240,7 @@ std::optional<SheetSection> print_section(const SheetSource& source) {
 
 // The chips of a film: the size, codec with its profile and HDR (lit) of its picture, its frames,
 // its length, each sound with its channels and language, the languages of its subtitles.
-void film_chips(SheetHead& made, const tal::meta::Description& one) {
+void add_film_chips(SheetHead& made, const tal::meta::Description& one) {
     if (const Stream* picture = picture_of(one)) {
         if (picture->width && picture->height) made.chips.push_back({std::to_string(*picture->width) + "×" + std::to_string(*picture->height)});
 
@@ -1301,7 +1301,7 @@ std::string verdict_said(const Checked& checked, const tal::meta::Description& o
 }
 
 // The head of one entry, by what it is. A film: the title (the item's, else the file's own, else
-// its name), a line of the year, the original title and the director, its chips (`film_chips`). A
+// its name), a line of the year, the original title and the director, its chips (`add_film_chips`). A
 // sound: its title, a line of the artist, the album with its year and the track; chips of its
 // codec, sampling, channels, length, bitrate with its share of PCM and ReplayGain. A photo: its
 // size and camera, the moment it was taken. A PDF: its version, pages with their size. Any other:
@@ -1330,7 +1330,7 @@ SheetHead head_of(const SheetSource& source) {
 
     switch (medium) {
         case Medium::video: {
-            film_chips(made, *one);
+            add_film_chips(made, *one);
 
             std::string bitrate;
 

@@ -382,7 +382,7 @@ bool Options::key_flawed(std::string_view id) const {
 }
 
 // Gives the command `id` the key `one`, or none; the built-in key leaves nothing in the file.
-void Options::key(std::string_view id, std::optional<tal::Key> one) {
+void Options::set_key(std::string_view id, std::optional<tal::Key> one) {
     const std::string road = "keys." + std::string{id};
 
     settle(tal::Setting<std::string>{road}, one ? tal::to_string(*one) : std::string{});
@@ -390,7 +390,7 @@ void Options::key(std::string_view id, std::optional<tal::Key> one) {
 }
 
 // Gives the command `id` its built-in key again.
-void Options::key_reset(std::string_view id) {
+void Options::reset_key(std::string_view id) {
     const std::string road = "keys." + std::string{id};
 
     settings_->reset(tal::Setting<std::string>{road});
@@ -405,7 +405,7 @@ int Options::reads(bool network) const {
 
 // Keeps `many` (within `fewest_reads` and `most_reads`) as how many entries the recognition reads
 // at once, on the network or on this computer.
-void Options::reads(bool network, int many) {
+void Options::set_reads(bool network, int many) {
     settle(network ? preset::reading::network : preset::reading::local, std::clamp(many, fewest_reads, most_reads));
     tell_altered();
 }

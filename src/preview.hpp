@@ -70,7 +70,7 @@ public:
     [[nodiscard]] Showing showing() const { return showing_; }
 
 private:
-    void reshown();
+    void show_again();
 
     [[nodiscard]] tal::Task<void> load(tal::fs::Entry entry, std::uint64_t generation);
 

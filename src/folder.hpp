@@ -67,7 +67,7 @@ public:
 
     void remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places = nullptr, std::shared_ptr<Visits> visits = nullptr, std::shared_ptr<ListingRecall> recall = nullptr);
 
-    void favourites(std::vector<tal::Path> all);
+    void set_favourites(std::vector<tal::Path> all);
 
     bool forget(std::size_t row);
 
@@ -141,7 +141,7 @@ public:
 
     void close();
 
-    void going();
+    void ask_go_to();
 
     [[nodiscard]] const Recognition* recognition() const { return shelf_.recognition(); }
 
@@ -237,7 +237,7 @@ public:
 
     void forward();
 
-    void went(std::ptrdiff_t steps);
+    void travel(std::ptrdiff_t steps);
 
     [[nodiscard]] std::vector<tal::Path> behind() const;
 
@@ -271,7 +271,7 @@ public:
 
     void click_row(std::size_t row, tal::Mods mods, std::size_t anchor);
 
-    void chose(std::size_t row);
+    void mark_alone(std::size_t row);
 
     [[nodiscard]] std::vector<tal::fs::Entry> lift(std::size_t row);
 
@@ -318,9 +318,9 @@ private:
 
     [[nodiscard]] tal::Task<void> watch(tal::Path folder, std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> recalling(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor);
+    [[nodiscard]] tal::Task<void> show_recalled(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor);
 
-    [[nodiscard]] tal::Task<void> remembering(tal::Path folder, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> remember_folder(tal::Path folder, std::uint64_t generation);
 
     [[nodiscard]] const std::vector<tal::fs::Entry>& listed() const { return recalled_ ? recalled_->entries : entries_; }
 
@@ -468,7 +468,7 @@ public:
 
     [[nodiscard]] std::optional<bool> leaning_at(tal::Spot screen) const;
 
-    void spring(double done);
+    void set_spring(double done);
 
     void offer_drop(std::optional<std::string> words);
 
@@ -478,7 +478,7 @@ public:
 
     [[nodiscard]] std::optional<tal::Area> scrolled_rows() const override;
 
-    void filtering(Filtering how, FilterKeys keys);
+    void open_filter(Filtering how, FilterKeys keys);
 
     [[nodiscard]] tal::Field* filter_field() const { return field_; }
 

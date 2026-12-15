@@ -94,7 +94,7 @@ GoForm::GoForm(tal::Port<tal::fs::Files> files, std::string start, bool adding)
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     answer(go_);
     answer(cancel_);
-    primary(*this, *go_);
+    make_primary(*this, *go_);
 
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {
         if (field_->text->empty()) return;

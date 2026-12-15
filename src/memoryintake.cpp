@@ -310,7 +310,7 @@ tal::Task<void> MemoryIntake::gather(std::vector<tal::fs::Entry> entries) {
         co_return;
     }
 
-    for (std::size_t at = *left; at > 0; --at) works_.run(reading(next, left));
+    for (std::size_t at = *left; at > 0; --at) works_.run(read_memories(next, left));
 }
 
 // Reads the memories one after another, the next one not read yet each time: what says when each
@@ -318,7 +318,7 @@ tal::Task<void> MemoryIntake::gather(std::vector<tal::fs::Entry> entries) {
 // time of change, on the clock of the system's zone then), the most trusted of it (`taken_from`)
 // and whether the rest disagrees (`dates_differ`), its camera and the length of a recording, each
 // waiting at the gate first (`gate`); the last reader to end gathers them (`arrange`).
-tal::Task<void> MemoryIntake::reading(std::shared_ptr<std::size_t> next, std::shared_ptr<std::size_t> left) {
+tal::Task<void> MemoryIntake::read_memories(std::shared_ptr<std::size_t> next, std::shared_ptr<std::size_t> left) {
     while (true) {
         co_await gate_->pass();
 
@@ -526,7 +526,7 @@ bool MemoryIntake::pending(const Memory& one) const { return !one.target.empty()
 // The steps that carry the memories chosen into their places, told for the queue (`ShelveAsked`):
 // the folders they go to made first, each once, then every memory copied or moved there, its
 // companions beside it under its new name (`companion_named`); one whose date is written goes
-// with its companions among the first steps, followed by the writing (`rewriting`). A move takes
+// with its companions among the first steps, followed by the writing (`note_rewrite`). A move takes
 // away the folders it leaves empty, the deepest first: coming in, those it came from; under review,
 // those above a memory up to the root. Why, when they cannot be worked out (`IntakeStopped`).
 tal::Task<void> MemoryIntake::shelve() {
@@ -571,7 +571,7 @@ tal::Task<void> MemoryIntake::shelve() {
                         made.before.push_back(Operation::Trace{carried, companion.where, to.parent() / companion_named(companion.where.name(), one.entry.where.name(), to.name()), {}, {}, {}});
                 }
 
-                co_await rewriting(one, to, made.before);
+                co_await note_rewrite(one, to, made.before);
             }
         }
     } catch (const tal::Trouble& why) {
@@ -612,7 +612,7 @@ tal::Task<void> MemoryIntake::shelve() {
 // with what it was, so that Ctrl+Z puts it back: into its sidecar of XMP when it has one (beside it
 // under its new name), else into its EXIF and XMP where its format takes them (JPEG, PNG, WebP),
 // else into a new sidecar beside it ("name.ext.xmp"), which Ctrl+Z takes away.
-tal::Task<void> MemoryIntake::rewriting(const Memory& one, tal::Path to, std::vector<Operation::Trace>& before) {
+tal::Task<void> MemoryIntake::note_rewrite(const Memory& one, tal::Path to, std::vector<Operation::Trace>& before) {
     tal::meta::Edit edit;
 
     edit.taken = moment_text(one.taken->at);

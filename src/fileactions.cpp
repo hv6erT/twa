@@ -63,7 +63,7 @@ std::vector<tal::fs::Entry> FileActions::chosen() const {
 // forgets it, after a short question, when it is kept (`PlaceForgetAsked`). Only the entry goes:
 // the share, its files and the system's connection stay. A place the system lists by itself is not
 // kept and is not forgotten.
-void FileActions::forgetting(const std::optional<Place>& place) {
+void FileActions::forget_place(const std::optional<Place>& place) {
     if (!place || (place->kind != Place::Kind::share && place->kind != Place::Kind::server)) return;
 
     PlaceForgetAsked forget{place->share};
@@ -71,7 +71,7 @@ void FileActions::forgetting(const std::optional<Place>& place) {
     tell(forget);
 }
 
-// Del (or, with `erase`, Shift+Del) for the entries chosen (`trashing`); in the computer, or on a
+// Del (or, with `erase`, Shift+Del) for the entries chosen (`trash`); in the computer, or on a
 // place of the network in a tree, the place is forgotten instead, and Del on a folder visited most
 // takes it off that list (`FolderCard::forget`), the folder staying on the disk.
 void FileActions::discard(bool erase) {
@@ -81,13 +81,13 @@ void FileActions::discard(bool erase) {
     if (card != nullptr && card->computer()) {
         if (!erase && card->forget(card->cursor())) return;
 
-        forgetting(card->place(card->cursor()));
+        forget_place(card->place(card->cursor()));
 
         return;
     }
 
     if (tree != nullptr && tree->network_place()) {
-        forgetting(tree->network_place());
+        forget_place(tree->network_place());
 
         return;
     }
@@ -96,7 +96,7 @@ void FileActions::discard(bool erase) {
 
     if ((card == nullptr && tree == nullptr) || entries.empty()) return;
 
-    trashing(card != nullptr ? card->files() : tree->files(), std::move(entries), erase, false);
+    trash(card != nullptr ? card->files() : tree->files(), std::move(entries), erase, false);
 }
 
 // `entries` to go into the trash (for good: `erase`; `asking` always) among which stands a `.twa`:
@@ -144,7 +144,7 @@ void FileActions::ask_about_den(tal::Port<tal::fs::Files> files, tal::Path root,
     auto question = std::make_shared<tal::Message>(said::library::den_title(), text, std::move(actions));
 
     question->add_class("error");
-    primary(*question, *kept);
+    make_primary(*question, *kept);
 
     if (!alone)
         hooks_.add(kept->on<tal::Run>([this, files, rest, how, to, den = entries[*at].where](tal::Run&) {
@@ -174,7 +174,7 @@ void FileActions::ask_about_den(tal::Port<tal::fs::Files> files, tal::Path root,
 
 // The entries `entries` on `files` into the trash, or for good (`erase`), as `throw_away` says; the
 // `.twa` of a library among them is weighed first (`weigh_den`).
-void FileActions::trashing(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking) {
+void FileActions::trash(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking) {
     if (entries.empty()) return;
 
     if (den_of(entries)) {
@@ -213,7 +213,7 @@ void FileActions::throw_away(tal::Port<tal::fs::Files> files, std::vector<tal::f
 
     if (erase) question->add_class("error");
 
-    primary(*question, *remove);
+    make_primary(*question, *remove);
 
     hooks_.add(remove->on<tal::Run>([discarding, entries](tal::Run&) { discarding(entries); }));
 
@@ -351,7 +351,7 @@ void FileActions::carry_over() {
 
 // A card of properties asks to save `changes` (`SaveAsked`): planned (`planned`) and done as one
 // operation of the queue (`save`).
-void FileActions::saving(PropertiesCard& card, std::vector<Change> changes) {
+void FileActions::start_save(PropertiesCard& card, std::vector<Change> changes) {
     works_.run(save(std::static_pointer_cast<PropertiesCard>(card.shared_from_this()), card.files(), std::move(changes), card.targets(), card.item()));
 }
 
@@ -443,7 +443,7 @@ tal::Task<void> FileActions::save(std::weak_ptr<PropertiesCard> card, tal::Port<
 
 // Alt+Y in a card of properties (`CheckAsked`): its files checked whole, as one operation of the
 // queue (`check`).
-void FileActions::checking(PropertiesCard& card) {
+void FileActions::start_check(PropertiesCard& card) {
     std::vector<tal::fs::Entry> entries;
     std::vector<bool> sounds;
     const std::vector<bool> sounding = card.sounds();
@@ -735,7 +735,7 @@ void FileActions::show_sum() {
 
 // The coming in `one` into a library (or the putting right of the review of one, `reviewing`), of
 // `items` items, put into the queue: the foot of the screen says how it ended.
-void FileActions::shelving(const std::shared_ptr<Operation>& one, std::size_t items, bool reviewing) {
+void FileActions::queue_shelving(const std::shared_ptr<Operation>& one, std::size_t items, bool reviewing) {
     shelved_ = one;
     shelved_items_ = items;
     shelved_review_ = reviewing;
@@ -748,7 +748,7 @@ void FileActions::shelving(const std::shared_ptr<Operation>& one, std::size_t it
 // be resumed: what it did so far stays (Ctrl+Z takes it back), a file copied halfway goes. "Back"
 // keeps it as it is, "Pause" pauses it (for one that can be), "Stop" (the primary) stops it. A
 // review read already goes off the list, with what it read.
-void FileActions::stopping(const std::shared_ptr<Operation>& one) {
+void FileActions::stop(const std::shared_ptr<Operation>& one) {
     if (one != nullptr && one->finished() && one->kind() == Operation::Kind::review) operations_->forget(*one);
 
     if (one == nullptr || one->finished()) return;
@@ -785,7 +785,7 @@ void FileActions::stopping(const std::shared_ptr<Operation>& one) {
     const std::weak_ptr<Operation> asked = one;
 
     question->add_class("error");
-    primary(*question, *stop);
+    make_primary(*question, *stop);
     hooks_.add(stop->on<tal::Run>([asked](tal::Run&) {
         if (const std::shared_ptr<Operation> held = asked.lock()) held->cancel();
     }));
@@ -840,10 +840,10 @@ void FileActions::hand(tal::Handing how) {
 }
 
 // Paste: what the clipboard holds goes into the folder of the active folder card, or of the row
-// under the cursor of a tree (`pasting`); nothing in this computer.
+// under the cursor of a tree (`paste_into`); nothing in this computer.
 void FileActions::paste() {
     if (const TreeCard* tree = tree_card()) {
-        if (const std::optional<tal::Path> into = tree->place()) works_.run(pasting(tree->files(), *into));
+        if (const std::optional<tal::Path> into = tree->place()) works_.run(paste_into(tree->files(), *into));
 
         return;
     }
@@ -852,14 +852,14 @@ void FileActions::paste() {
 
     if (card == nullptr || card->computer()) return;
 
-    works_.run(pasting(card->files(), card->folder()));
+    works_.run(paste_into(card->files(), card->folder()));
 }
 
 // What the clipboard holds, put into `to` through `files`: copied, or moved when it was cut, all
 // but what lies in `to` already; a path that is gone goes as it is, and the operation meets the
 // trouble. What twa gave before is forgotten once the clipboard holds something else, and a cut,
 // once pasted, leaves the clipboard empty, as in Explorer.
-tal::Task<void> FileActions::pasting(tal::Port<tal::fs::Files> files, tal::Path to) {
+tal::Task<void> FileActions::paste_into(tal::Port<tal::fs::Files> files, tal::Path to) {
     tal::Task<std::optional<tal::Handed>> taking = clipboard_->taken();
     const std::optional<tal::Handed> held = co_await std::move(taking);
 
@@ -897,7 +897,7 @@ tal::Task<void> FileActions::pasting(tal::Port<tal::fs::Files> files, tal::Path 
 
     if (entries.empty()) co_return;
 
-    arriving(cut ? Operation::Kind::move : Operation::Kind::copy, files, std::move(entries), to);
+    queue_arrival(cut ? Operation::Kind::move : Operation::Kind::copy, files, std::move(entries), to);
 
     if (!cut) co_return;
 
@@ -918,7 +918,7 @@ void FileActions::ask_again(std::shared_ptr<Operation> one) {
 
 // The copy or move (`kind`) of `entries` through `files` into `to`, which the screen puts in the
 // queue, compared with a library they come into (`ArrivalAsked`).
-void FileActions::arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
+void FileActions::queue_arrival(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
     ArrivalAsked arrival{kind, std::move(files), std::move(entries), std::move(to)};
 
     tell(arrival);

@@ -13,7 +13,7 @@
 namespace twa {
 
 // The place to throw away what is carried, in the class "bin" ("bin card" for a card), shown in the
-// foot of the screen while folder entries or a card are carried (`carrying`): across the whole
+// foot of the screen while folder entries or a card are carried (`show_drop`): across the whole
 // row, the sign "✕" (the glyph "bin.sign") and what a drop does, in the middle. It takes them in
 // the state `drag` while they are over it, saying how many entries go to the trash and how large
 // they are, or which card closes. Entries dropped on it are told on as `EntriesThrown`, a card as
@@ -54,7 +54,7 @@ bool Bin::throwable(const tal::Carried* load) {
 }
 
 // Shows what a drop of `load` here does (in the class "card" for a card), or nothing for none.
-void Bin::carrying(const std::shared_ptr<tal::Carried>& load) {
+void Bin::show_drop(const std::shared_ptr<tal::Carried>& load) {
     load_ = load;
 
     std::vector<std::string> made{"bin"};

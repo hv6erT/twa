@@ -249,7 +249,7 @@ private:
 
     [[nodiscard]] tal::Task<void> survey();
 
-    [[nodiscard]] tal::Task<void> idle();
+    [[nodiscard]] tal::Task<void> await_recognition();
 
     [[nodiscard]] tal::Task<std::optional<tal::Path>> container_of(std::size_t item);
 
@@ -294,9 +294,9 @@ private:
 
     [[nodiscard]] tal::Task<void> add_film_description(const Item& one, const FilmWanted& wanted, std::shared_ptr<Inquiry> inquiry, const Identity& number, Furnished& made);
 
-    [[nodiscard]] tal::Task<void> film_adds(Item one, Furnished& made);
+    [[nodiscard]] tal::Task<void> find_film_adds(Item one, Furnished& made);
 
-    [[nodiscard]] tal::Task<void> album_adds(Item one, Furnished& made);
+    [[nodiscard]] tal::Task<void> find_album_adds(Item one, Furnished& made);
 
     [[nodiscard]] tal::Task<void> inquire_album(std::size_t item);
 

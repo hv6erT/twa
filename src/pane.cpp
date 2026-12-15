@@ -239,7 +239,7 @@ void Pane::number(std::size_t one) {
 
 // Marks the pane as the one the commands act on (the state `current`, which the skin shows), or
 // not.
-void Pane::active(bool on) { state(tal::State::current, on); }
+void Pane::set_active(bool on) { state(tal::State::current, on); }
 
 // Shows the veil of a choice of panes, with `one`'s words (and in the class "here" when it keeps
 // things here), or none.
@@ -262,7 +262,7 @@ void Pane::leaning(std::optional<bool> down) {
 }
 
 // The lines under "Open a card" while the pane holds no card.
-void Pane::hints(std::vector<std::string> lines) {
+void Pane::set_hints(std::vector<std::string> lines) {
     if (lines == hints_) return;
 
     hints_ = std::move(lines);

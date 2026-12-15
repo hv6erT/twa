@@ -113,7 +113,7 @@ public:
 
     [[nodiscard]] std::optional<Place> network_place() const;
 
-    void network(std::shared_ptr<Places> kept) { folders_->network(std::move(kept)); }
+    void set_places(std::shared_ptr<Places> kept) { folders_->set_places(std::move(kept)); }
 
     void refresh_network() { folders_->reread_network(); }
 
@@ -158,7 +158,7 @@ public:
 private:
     void keep_cursor(const std::optional<tal::Path>& was, bool among);
 
-    [[nodiscard]] tal::Task<void> knew();
+    [[nodiscard]] tal::Task<void> look_up_known();
 
     [[nodiscard]] tal::Task<void> open_down_to(tal::Path folder);
 

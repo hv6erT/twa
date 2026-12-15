@@ -89,7 +89,7 @@ std::string nfo_of(const std::string& title, const std::string& id) { return R"(
 // A film `name` in its own folder at `folder` of the library of films, numbered `id` at TMDB by its
 // description (no number for none), with a poster `wide` pixels across (none for 0) and a
 // background when `fanart`; the film of ffmpeg (Polish sound and subtitles) when `real`.
-void film(Desk& desk, const std::string& folder, const std::string& name, const std::string& id, unsigned wide, bool fanart, bool real = false) {
+void write_film(Desk& desk, const std::string& folder, const std::string& name, const std::string& id, unsigned wide, bool fanart, bool real = false) {
     desk.make_folder(folder);
     desk.write_file(folder + "/" + name + ".mkv", real ? twa::trial::film_mkv() : "film " + name);
     desk.write_file(folder + "/movie.nfo", id.empty() ? R"(<?xml version="1.0"?><movie><title>)" + name + "</title></movie>" : nfo_of(name, id));
@@ -106,20 +106,20 @@ void film(Desk& desk, const std::string& folder, const std::string& name, const 
 // description without numbers); Obsesja without a background nor numbers, the source sure of no
 // film of its name; and Thumbs.db at the root. TMDB gives the posters of Heat (1000 px), the backgrounds
 // of Heat and Ronin, and a poster of Ronin of 200 px.
-void library(Desk& desk) {
+void stock_library(Desk& desk) {
     desk.make_folder("/Filmy");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
-    film(desk, "/Filmy/Heat (1995)", "Heat (1995)", "949", 240, true, true);
-    film(desk, "/Filmy/Upał (1995)", "Upał (1995)", "949", 800, false);
+    write_film(desk, "/Filmy/Heat (1995)", "Heat (1995)", "949", 240, true, true);
+    write_film(desk, "/Filmy/Upał (1995)", "Upał (1995)", "949", 800, false);
     desk.make_folder("/Filmy/Polskie");
-    film(desk, "/Filmy/Polskie/Solaris 1972", "Solaris 1972", "593", 800, true);
+    write_film(desk, "/Filmy/Polskie/Solaris 1972", "Solaris 1972", "593", 800, true);
     desk.write_file("/Filmy/Polskie/Solaris 1972/Torrent downloaded from.txt", "torrent");
-    film(desk, "/Filmy/Alien (1979)", "Alien (1979)", "348", 800, true);
+    write_film(desk, "/Filmy/Alien (1979)", "Alien (1979)", "348", 800, true);
     desk.write_file("/Filmy/Alien (1979)/Torrent downloaded from.txt", "torrent");
     desk.write_file("/Filmy/Alien (1979)/setup.exe", "MZ program");
-    film(desk, "/Filmy/Ronin (1998)", "Ronin (1998)", "8195", 240, false);
-    film(desk, "/Filmy/Diuna (2021)", "Diuna (2021)", "", 800, true);
-    film(desk, "/Filmy/Obsesja (1976)", "Obsesja (1976)", "", 800, false);
+    write_film(desk, "/Filmy/Ronin (1998)", "Ronin (1998)", "8195", 240, false);
+    write_film(desk, "/Filmy/Diuna (2021)", "Diuna (2021)", "", 800, true);
+    write_film(desk, "/Filmy/Obsesja (1976)", "Obsesja (1976)", "", 800, false);
     desk.write_file("/Filmy/Thumbs.db", "thumbs");
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     desk.web->script = {{"/movie/949/images", 200, R"({"posters": [{"file_path": "/p949.jpg", "iso_639_1": "pl"}], "backdrops": [{"file_path": "/b949.jpg", "iso_639_1": null}]})"},
@@ -133,18 +133,18 @@ void library(Desk& desk) {
 }
 
 // Goes through `gate`, then notes `number` in `passed`.
-tal::Task<void> through(twa::Gate& gate, std::vector<int>& passed, int number) {
+tal::Task<void> pass_through(twa::Gate& gate, std::vector<int>& passed, int number) {
     co_await gate.pass();
     passed.push_back(number);
 }
 
 // A screen over the disk of `desk`, home at `home`, its settings `settings`, shown on `scene`.
 // The library at `root`, holding `holding`, written anew to report what `reports` says.
-void reporting(Desk& desk, const std::string& root, twa::Holding holding, twa::Reports reports) {
+void stock_reports(Desk& desk, const std::string& root, twa::Holding holding, twa::Reports reports) {
     twa::Library made{holding};
 
     made.reports = reports;
-    tal::wait(desk.loop, twa::rewritten(tal::Port<tal::fs::Files>{desk.memory}, Path{root}, made));
+    tal::wait(desk.loop, twa::rewrite_library(tal::Port<tal::fs::Files>{desk.memory}, Path{root}, made));
 }
 
 struct Shown {
@@ -222,7 +222,7 @@ TRIAL("Reviewing: the top of the window counts the folders gone through and the 
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
 
-    library(desk);
+    stock_library(desk);
 
     Shown shown{desk, scene, Path{"/Filmy"}, std::nullopt, true};
 
@@ -274,7 +274,7 @@ TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
 
-    library(desk);
+    stock_library(desk);
 
     Shown shown{desk, scene};
     twa::IntakeForm* window = shown.review();
@@ -403,7 +403,7 @@ TRIAL("Reviewing: a poster whose size lies past a large EXIF block is measured")
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
 
-    library(desk);
+    stock_library(desk);
     desk.write_file("/Filmy/Heat (1995)/poster.jpg", jpeg_of(240, 40000));
     desk.write_file("/Filmy/Upał (1995)/poster.jpg", jpeg_of(700, 100));
 
@@ -433,7 +433,7 @@ TRIAL("Reviewing: a second copy suggested to remove, thrown away and taken back"
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
 
-    library(desk);
+    stock_library(desk);
 
     Shown shown{desk, scene};
 
@@ -549,7 +549,7 @@ TRIAL("Reviewing: the buttons of marks, the lessons of keeping and removing lear
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
 
-    library(desk);
+    stock_library(desk);
 
     Shown shown{desk, scene};
 
@@ -651,7 +651,7 @@ TRIAL("Reviewing: the best possible version as a button") {
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
 
-    library(desk);
+    stock_library(desk);
 
     Shown shown{desk, scene};
 
@@ -708,10 +708,10 @@ TRIAL("Reviewing: the reports switched off, the network gone") {
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
 
-    library(desk);
+    stock_library(desk);
 
     {
-        reporting(desk, "/Filmy", twa::Holding::films, twa::Reports{false, false, false, false, true});
+        stock_reports(desk, "/Filmy", twa::Holding::films, twa::Reports{false, false, false, false, true});
 
         Shown shown{desk, scene, Path{"/Filmy"}};
 
@@ -725,7 +725,7 @@ TRIAL("Reviewing: the reports switched off, the network gone") {
     }
 
     {
-        reporting(desk, "/Filmy", twa::Holding::films, twa::Reports{true, true, true, false, true});
+        stock_reports(desk, "/Filmy", twa::Holding::films, twa::Reports{true, true, true, false, true});
 
         Shown shown{desk, scene, Path{"/Filmy"}};
 
@@ -892,7 +892,7 @@ TRIAL("Reviewing: closed while it goes") {
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
 
-    library(desk);
+    stock_library(desk);
 
     Shown shown{desk, scene};
 
@@ -913,14 +913,14 @@ TRIAL("Reviewing: a gate holds the work while it is closed") {
     std::vector<int> passed;
     tal::Scope works;
 
-    works.run(through(gate, passed, 1));
+    works.run(pass_through(gate, passed, 1));
     QUIETED(desk.loop);
 
     SAME(passed, (std::vector<int>{1}));
 
     gate.close();
-    works.run(through(gate, passed, 2));
-    works.run(through(gate, passed, 3));
+    works.run(pass_through(gate, passed, 2));
+    works.run(pass_through(gate, passed, 3));
     QUIETED(desk.loop);
 
     OUGHT(gate.closed());
@@ -940,7 +940,7 @@ TRIAL("Reviewing: a task in F7, read with its window closed, shown again") {
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
 
-    library(desk);
+    stock_library(desk);
 
     Shown shown{desk, scene, Path{"/Filmy"}, std::nullopt, true};
 
@@ -1011,7 +1011,7 @@ TRIAL("Reviewing: paused in F7, it rests and goes on") {
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
 
-    library(desk);
+    stock_library(desk);
 
     Shown shown{desk, scene, Path{"/Filmy"}, std::nullopt, true};
 
@@ -1059,7 +1059,7 @@ TRIAL("Reviewing: one name in two folders, an unknown folder with a folder in it
 
     desk.make_folder("/Filmy");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
-    film(desk, "/Filmy/Heat (1995)", "Heat (1995)", "949", 800, true);
+    write_film(desk, "/Filmy/Heat (1995)", "Heat (1995)", "949", 800, true);
     desk.make_folder("/Filmy/Stare/Heat (1995)");
     desk.write_file("/Filmy/Stare/Heat (1995)/Heat (1995).mkv", "another Heat");
     desk.make_folder("/Filmy/Polskie/Nieznany/Extras");
@@ -1112,7 +1112,7 @@ TRIAL("Reviewing: folders not needed, the subtitles beside the film") {
 
         desk.make_folder("/Filmy");
         tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
-        film(desk, "/Filmy/Diuna (2021)", "Diuna (2021)", "", 800, true);
+        write_film(desk, "/Filmy/Diuna (2021)", "Diuna (2021)", "", 800, true);
         desk.make_folder("/Filmy/Diuna (2021)/Subs");
         desk.write_file("/Filmy/Diuna (2021)/Subs/Polish.srt", "napisy");
         desk.write_file("/Filmy/Diuna (2021)/Subs/2_English.srt", "subtitles");
@@ -1120,11 +1120,11 @@ TRIAL("Reviewing: folders not needed, the subtitles beside the film") {
         desk.write_file("/Filmy/Diuna (2021)/Sample/sample-dune.mkv", "sample");
         desk.make_folder("/Filmy/Diuna (2021)/Screens");
         desk.make_folder("/Filmy/Polskie");
-        film(desk, "/Filmy/Polskie/Solaris 1972", "Solaris 1972", "593", 800, true);
+        write_film(desk, "/Filmy/Polskie/Solaris 1972", "Solaris 1972", "593", 800, true);
         desk.make_folder("/Filmy/Polskie/Solaris 1972/Subs");
         desk.write_file("/Filmy/Polskie/Solaris 1972/Subs/pol.srt", "napisy Solaris");
 
-        if (!junk) reporting(desk, "/Filmy", twa::Holding::films, twa::Reports{true, true, true, false, true});
+        if (!junk) stock_reports(desk, "/Filmy", twa::Holding::films, twa::Reports{true, true, true, false, true});
 
         Shown shown{desk, scene, Path{"/Filmy"}};
         twa::IntakeForm* window = shown.review();
@@ -1206,9 +1206,9 @@ TRIAL("Reviewing: a description of another film, replaced from the source") {
 
     desk.make_folder("/Filmy");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
-    film(desk, "/Filmy/Seksmisja (1984)", "Seksmisja (1984)", "", 800, true);
+    write_film(desk, "/Filmy/Seksmisja (1984)", "Seksmisja (1984)", "", 800, true);
     desk.write_file("/Filmy/Seksmisja (1984)/movie.nfo", rejs);
-    film(desk, "/Filmy/Blade Runner (1982)", "Blade Runner (1982)", "78", 800, true);
+    write_film(desk, "/Filmy/Blade Runner (1982)", "Blade Runner (1982)", "78", 800, true);
     desk.write_file("/Filmy/Blade Runner (1982)/movie.nfo", R"(<?xml version="1.0"?><movie><title>Łowca androidów</title><year>1982</year><uniqueid type="tmdb">78</uniqueid></movie>)");
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     desk.web->script = {{"query=Seksmisja", 200, R"({"results": [{"id": 1, "title": "Seksmisja", "release_date": "1984-05-14"}]})"},
@@ -1340,7 +1340,7 @@ TRIAL("Reviewing: an album with a gap and a track in two formats, its twins sett
 
     desk.write_file(album + "/02 - Wódka.flac", "fLaC");
 
-    reporting(desk, "/Muzyka", twa::Holding::music, twa::Reports{true, true, true, true, false});
+    stock_reports(desk, "/Muzyka", twa::Holding::music, twa::Reports{true, true, true, true, false});
 
     Shown quiet{desk, scene, Path{"/Muzyka"}};
 
@@ -1543,7 +1543,7 @@ TRIAL("Reviewing: groups folded by the arrows, all at once and by a click") {
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
 
-    library(desk);
+    stock_library(desk);
 
     Shown shown{desk, scene};
     twa::IntakeForm* window = shown.review();

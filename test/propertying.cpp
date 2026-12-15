@@ -175,21 +175,21 @@ struct Shown {
     [[nodiscard]] SheetRow row(const std::string& key) const { return row_of(card().sheet(), key); }
 
     // Two files marked shown both at once rather than compared (Ctrl+D), so that both change.
-    void together() const {
+    void show_together() const {
         OUGHT(card().comparing());
         OUGHT(card().toggle_comparison());
         settle();
     }
 
     // Makes the pane numbered `number` (from 1) active.
-    void active(std::size_t number) const {
+    void activate(std::size_t number) const {
         screen->workspace().activate(*screen->workspace().panes()[number - 1]);
         scene_.wait(0ms);
     }
 
     // Opens the field of the row of `key` in the active card, with Enter.
     void open_field(const std::string& key) const {
-        active(2);
+        activate(2);
         view().go_to(key);
         scene_.press(Key{Code::enter});
         scene_.wait(0ms);
@@ -212,7 +212,7 @@ struct Shown {
 
     // Ctrl+S in the card: what waits is saved.
     void save() const {
-        active(2);
+        activate(2);
         scene_.press(Key{U's', Mods{.ctrl = true}});
         settle();
     }
@@ -551,7 +551,7 @@ TRIAL("Properties: the card holds its entry while changes wait, and asks before 
     SAME(shown.card().entries().front().where.text(), std::string{"/home/b.txt"});
     OUGHT(shown.card().busy());
 
-    shown.active(2);
+    shown.activate(2);
     scene.press(Key{Code::escape});
     shown.settle();
 
@@ -593,7 +593,7 @@ TRIAL("Properties: the card holds its entry while changes wait, and asks before 
     SAME(shown.screen->workspace().cards().size(), std::size_t{1});
     SAME(shown.screen->journal().records().size(), std::size_t{1});
 
-    shown.active(1);
+    shown.activate(1);
     shown.folder().point("b.txt");
     scene.press(Key{U'i', Mods{.alt = true}});
     shown.settle();
@@ -669,7 +669,7 @@ TRIAL("Properties: attributes of several entries marked, turned on and off") {
     shown.folder().point("c.txt");
     shown.folder().toggle();
     shown.settle();
-    shown.together();
+    shown.show_together();
 
     SAME(shown.card().entries().size(), std::size_t{2});
     SAME(shown.card().sheet().head.title, said::sheet::many(2, "2"));
@@ -729,7 +729,7 @@ TRIAL("Properties: Ctrl+C copies the rows picked, or those in sight") {
 
     shown.card().sieving(twa::Sieving{});
 
-    shown.active(2);
+    shown.activate(2);
     scene.press(Key{U'c', Mods{.ctrl = true}});
     shown.settle();
 
@@ -797,7 +797,7 @@ TRIAL("Carry: the rows picked carried onto the entries marked, waiting") {
     shown.settle();
     shown.card().pick("file.rights");
     shown.card().pick("file.name");
-    shown.active(1);
+    shown.activate(1);
     scene.press(Key{U'p', Mods{.alt = true}});
     shown.settle();
 
@@ -1115,7 +1115,7 @@ TRIAL("Properties: the fields of photos changed in their rows, saved, undone") {
     shown.folder().point("q.png");
     shown.folder().toggle();
     shown.settle();
-    shown.together();
+    shown.show_together();
 
     SAME(shown.row("photo.keywords").value, twa::differing({"lato", ""}));
 
@@ -1164,7 +1164,7 @@ TRIAL("Carry: the fields of a photo carried onto the photos marked") {
     shown.folder().toggle();
     shown.folder().point("p.png");
     shown.settle();
-    shown.active(1);
+    shown.activate(1);
     scene.press(Key{U'p', Mods{.alt = true}});
     shown.settle();
 
@@ -1232,7 +1232,7 @@ TRIAL("Properties: the tags of sounds, their values entry by entry and numbered"
     shown.folder().point("m2.mp3");
     shown.folder().toggle();
     shown.settle();
-    shown.together();
+    shown.show_together();
 
     SAME(shown.row("tags.album").aside, said::sheet::same_in("2"));
     SAME(shown.row("tags.date").value, twa::differing({"1996", "1997"}));
@@ -1607,7 +1607,7 @@ TRIAL("Properties: Alt+Y checks a FLAC file whole, its sums compared and those b
     shown.card().pick("sums.compare");
     shown.card().pick("sums.md5");
     shown.card().pick("loud.measured");
-    shown.active(1);
+    shown.activate(1);
     scene.press(Key{U'p', Mods{.alt = true}});
     shown.settle();
 
@@ -1665,7 +1665,7 @@ TRIAL("Properties: the loudness measured written into the tags, composer, ISRC a
 
     shown.folder().point("t.flac");
     shown.settle();
-    shown.active(2);
+    shown.activate(2);
     scene.press(Key{U'y', Mods{.alt = true}});
     shown.settle();
 
@@ -1750,10 +1750,10 @@ TRIAL("Properties: an album checked together, its loudness measured into the tag
     shown.folder().point("2.flac");
     shown.folder().toggle();
     shown.settle();
-    shown.together();
+    shown.show_together();
     OUGHT(shown.card().sheet().head.standing.find(said::sheet::many_checks::unchecked(2, "2")) == std::string::npos);
 
-    shown.active(2);
+    shown.activate(2);
     scene.press(Key{U'y', Mods{.alt = true}});
     shown.settle();
 
@@ -1793,7 +1793,7 @@ TRIAL("Properties: an album checked together, its loudness measured into the tag
     shown.folder().point("3.flac");
     shown.folder().toggle();
     shown.settle();
-    shown.together();
+    shown.show_together();
 
     OUGHT(!twa::row_in(shown.card().sheet(), "loud.album"));
 
@@ -1802,7 +1802,7 @@ TRIAL("Properties: an album checked together, its loudness measured into the tag
     shown.folder().point("2.flac");
     shown.folder().toggle();
     shown.settle();
-    shown.together();
+    shown.show_together();
 
     OUGHT(twa::row_in(shown.card().sheet(), "loud.album"));
 
@@ -1907,7 +1907,7 @@ TRIAL("Properties: MusicBrainz asked for a sound of its release, the tags compar
     OUGHT(shown.row("tags.album").aside.empty() && shown.row("tags.isrc").aside.empty() && shown.row("tags.disc").aside.empty());
     OUGHT(shown.card().sheet().head.standing.find(said::sheet::head::brainz_differs(2, "2")) != std::string::npos);
 
-    shown.active(2);
+    shown.activate(2);
     shown.view().go_to("mb.release");
     scene.press(Key{Code::enter});
     shown.settle();
@@ -1944,7 +1944,7 @@ TRIAL("Properties: MusicBrainz asked for a sound of its release, the tags compar
     OUGHT(shown.card().sheet().head.standing.find(said::sheet::head::brainz_agrees()) != std::string::npos);
     SAME(desk.web->asked.size(), std::size_t{1});
 
-    shown.active(2);
+    shown.activate(2);
     scene.press(Key{U'r', Mods{.ctrl = true}});
     shown.settle();
     UNTIL(desk.loop, desk.web->asked.size() == 2 && shown.card().brainz().front().state == State::found);
@@ -1985,7 +1985,7 @@ TRIAL("Properties: tracks of one release asked for once, Ctrl+B giving each its 
     shown.folder().point("2.flac");
     shown.folder().toggle();
     shown.settle();
-    shown.together();
+    shown.show_together();
     UNTIL(desk.loop, shown.card().brainz().size() == 2 && shown.card().brainz()[1].state == State::asking);
 
     OUGHT(shown.card().sheet().head.loading);
@@ -2000,7 +2000,7 @@ TRIAL("Properties: tracks of one release asked for once, Ctrl+B giving each its 
     OUGHT(shown.row("tags.album").aside != said::sheet::brainz::agree("2", "2"));
     OUGHT(shown.card().sheet().head.standing.find(said::sheet::many_brainz::said(said::sheet::many_brainz::differ(2, "2"))) != std::string::npos);
 
-    shown.active(2);
+    shown.activate(2);
     shown.view().go_to("tags.title");
     scene.press(Key{U'b', Mods{.ctrl = true}});
     scene.wait(0ms);
@@ -2053,7 +2053,7 @@ TRIAL("Properties: tracks of one release asked for once, Ctrl+B giving each its 
 
     OUGHT(shown.card().brainz().front().state == State::offline);
 
-    shown.active(2);
+    shown.activate(2);
     scene.press(Key{U'r', Mods{.ctrl = true}});
     shown.settle();
     UNTIL(desk.loop, shown.card().brainz().front().state == State::unmatched);
@@ -2109,7 +2109,7 @@ TRIAL("Properties: MediaInfo copied and saved from the card") {
 
     shown.folder().point("A");
     shown.settle();
-    shown.active(2);
+    shown.activate(2);
     scene.press(Key{U'e', Mods{.ctrl = true}});
     shown.settle();
 
@@ -2117,7 +2117,7 @@ TRIAL("Properties: MediaInfo copied and saved from the card") {
 
     shown.folder().point("n.flac");
     shown.settle();
-    shown.active(2);
+    shown.activate(2);
 
     auto* card = dynamic_cast<PropertiesCard*>(workspace.panes()[1]->card());
     auto* view = dynamic_cast<twa::PropertiesView*>(workspace.panes()[1]->view());
@@ -2460,7 +2460,7 @@ TRIAL("Properties: two files compared side by side, their sides, cards, trash an
     shown.card().sieving(twa::Sieving{});
     twa::Workspace& workspace = shown.screen->workspace();
     const auto toggled = [&shown](std::initializer_list<const char*> names) {
-        shown.active(1);
+        shown.activate(1);
 
         for (const char* name : names) {
             shown.folder().point(name);
@@ -2502,7 +2502,7 @@ TRIAL("Properties: two files compared side by side, their sides, cards, trash an
     SAME(shown.view().count(), said::sheet::shown(std::to_string(sifted.shown), std::to_string(sifted.total)));
     OUGHT(comparison.lines().size() > 1 && comparison.lines()[1].find(" | ") != std::string::npos);
 
-    shown.active(2);
+    shown.activate(2);
     scene.press(Key{Code::right});
     scene.wait(0ms);
 
@@ -2583,7 +2583,7 @@ TRIAL("Properties: two files compared side by side, their sides, cards, trash an
     OUGHT(twa::row_in(shown.card().sheet(), "rules.resolution") == nullptr);
     OUGHT(shown.card().sheet().head.standing.find(compare::keeps_a()) == std::string::npos);
 
-    shown.active(2);
+    shown.activate(2);
     scene.press(Key{U'd', Mods{.ctrl = true}});
     shown.settle();
     shown.change("tags.album", "Nokturny");

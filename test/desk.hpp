@@ -166,7 +166,7 @@ public:
 
 private:
     std::shared_ptr<tal::fs::Memory> memory_;
-    [[nodiscard]] tal::Task<void> stalling();
+    [[nodiscard]] tal::Task<void> stall();
 
     [[nodiscard]] tal::Task<void> wait_at_gate();
 
