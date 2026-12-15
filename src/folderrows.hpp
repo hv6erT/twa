@@ -17,7 +17,7 @@
 
 namespace twa {
 
-[[nodiscard]] bool foldered(const tal::fs::Entry& one);
+[[nodiscard]] bool keep_folder_cards(const tal::fs::Entry& one);
 
 [[nodiscard]] std::string compared(const tal::Path& one);
 

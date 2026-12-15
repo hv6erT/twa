@@ -73,7 +73,7 @@ public:
 
     [[nodiscard]] Gallery& gallery() const { return *gallery_; }
 
-    void focused();
+    void focus_first();
 
 private:
     Gallery* gallery_ = nullptr;

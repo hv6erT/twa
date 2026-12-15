@@ -39,7 +39,7 @@ public:
 
     [[nodiscard]] std::string shifting() const { return *shifting_->text; }
 
-    void focused();
+    void focus_first();
 
 private:
     void typed();
@@ -132,7 +132,7 @@ public:
 
     [[nodiscard]] const tal::Action& go() const { return *go_; }
 
-    void focused();
+    void focus_first();
 
     void shifting();
 

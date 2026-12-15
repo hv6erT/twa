@@ -51,7 +51,7 @@ struct Shown {
         form = std::make_shared<BrowseForm>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"}, std::vector<twa::PaneFolder>{}, false, twa::Browsing::folder, hidden);
         (void)layers.open(form);
         scene.show(document);
-        form->focused();
+        form->focus_first();
         settled(desk, scene);
     }
 

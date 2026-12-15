@@ -36,7 +36,7 @@ private:
 
     [[nodiscard]] std::optional<int> depth(const tal::Node& one) const;
 
-    void scrolled();
+    void tell_scrolled();
 
     std::size_t extent_ = 0;
     std::size_t window_ = 0;

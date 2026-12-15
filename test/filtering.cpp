@@ -79,7 +79,7 @@ struct Shown {
                                           tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"});
         (void)layers->open(screen);
         scene.show(document);
-        screen->begun();
+        screen->begin();
         QUIETED(desk.loop);
         scene.wait(0ms);
     }
@@ -367,7 +367,7 @@ TRIAL("Filter: the line in a folder view") {
 
     SAME(view.status(), twa::said::folder::filtered("^r", "0", "5"));
 
-    shown.screen->filtered();
+    shown.screen->show_filter();
     settled(desk, scene);
 
     OUGHT(view.switches()[2]->has_class("on"));

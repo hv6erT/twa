@@ -107,7 +107,7 @@ public:
 
     [[nodiscard]] Pane* pane_of(const Card& one) const;
 
-    void arrowed();
+    void point_arrows();
 
     [[nodiscard]] Habits& habits() const { return *habits_; }
 
@@ -121,7 +121,7 @@ public:
 
     void favourites(std::vector<tal::Path> all);
 
-    void unvisited();
+    void forget_visits();
 
     [[nodiscard]] const std::shared_ptr<Places>& places_held() const { return places_; }
 
@@ -135,7 +135,7 @@ public:
 
     void unchosen();
 
-    void bypassed();
+    void clear_aims();
 
     void hints(std::vector<std::string> lines);
 
@@ -156,42 +156,42 @@ private:
         tal::Timer timer;
     };
 
-    void placed(std::vector<std::shared_ptr<Pane>> panes, const std::string& layout, const std::vector<double>& parts);
+    void place(std::vector<std::shared_ptr<Pane>> panes, const std::string& layout, const std::vector<double>& parts);
 
-    void remembered();
+    void give_habits();
 
-    void heard(Pane& pane);
+    void listen_to(Pane& pane);
 
     template <typename... E>
     void relay(tal::Hooks& hooks, Pane& pane);
 
-    void renumbered();
+    void renumber();
 
-    void dropped(Pane& onto, const tal::Dropped& what);
+    void take_drop(Pane& onto, const tal::Dropped& what);
 
-    void lifted(Card& card);
+    void lift(Card& card);
 
     std::shared_ptr<Card> taken(Pane& pane, Card& card);
 
-    void landed();
+    void land();
 
-    void lit(const Pane* pane);
+    void light(const Pane* pane);
 
     [[nodiscard]] bool receives(Pane& pane, const EntriesCarried& entries) const;
 
     [[nodiscard]] std::optional<Landing> landing(Pane& pane, const EntriesCarried& entries, tal::Spot screen) const;
 
-    void touched(Pane& pane);
+    void touch(Pane& pane);
 
     void sprung(Pane* pane, const std::optional<Landing>& landed);
 
-    void ticked(tal::Timer& self);
+    void tick(tal::Timer& self);
 
     [[nodiscard]] tal::Area located(const tal::Node& one) const;
 
-    void targeted();
+    void veil();
 
-    void told();
+    void tell_shown();
 
     std::string layout_;
     std::weak_ptr<tal::Node> active_;

@@ -178,7 +178,7 @@ std::string chosen_said(const std::vector<tal::fs::Entry>& chosen) {
 // number of the pane of a shown folder, ↶ for an earlier target), on the down arrow or a click on
 // ▾; "Browse…" beside it asks for the window of the folders (`BrowseAsked`, with the folder typed),
 // and a click outside the window is told (`OutsideClicked`), for a pane there to give its folder
-// (`pointed`), said under the field. The field guesses the names of folders as they are typed,
+// (`take_pointed`), said under the field. The field guesses the names of folders as they are typed,
 // read through `files`; typing clears what is said under it. Enter or the first button closes the
 // window and tells the path (`DestinationChosen`).
 DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs::Entry>& chosen, tal::Port<tal::fs::Files> files, std::vector<Offer> offered)
@@ -210,13 +210,13 @@ DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs
         if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
 
         what.take();
-        dropped();
+        drop_offers();
     }));
     heard_.add(field_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         if (what.key != tal::Key{tal::Code::down}) return;
 
         what.take();
-        dropped();
+        drop_offers();
     }));
 
     go_ = std::make_shared<tal::Action>(kind == Operation::Kind::move ? said::forms::move() : said::forms::copy(), std::nullopt, tal::Key{tal::Code::enter});
@@ -270,7 +270,7 @@ DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs
 
         if (names == folders_.end()) {
             folders_[parent];
-            lists_.run(listed(tal::Path{parent}));
+            lists_.run(list_folders(tal::Path{parent}));
 
             return;
         }
@@ -285,17 +285,17 @@ DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs
 }
 
 // The focus goes to the field once the window is shown.
-void DestinationForm::focused() { standing_ = standing(*this, *field_); }
+void DestinationForm::focus_first() { standing_ = standing(*this, *field_); }
 
 // Puts `folder`, chosen in the window of the folders, in the field, the focus back on it.
-void DestinationForm::browsed(const tal::Path& folder) {
+void DestinationForm::take_browsed(const tal::Path& folder) {
     field_->text = folder.text();
     field_->cursor = field_->text->size();
     field_->focus();
 }
 
 // Puts `folder`, shown by the pane numbered `pane`, in the field, and says so under it.
-void DestinationForm::pointed(const tal::Path& folder, std::size_t pane) {
+void DestinationForm::take_pointed(const tal::Path& folder, std::size_t pane) {
     field_->text = folder.text();
     field_->cursor = field_->text->size();
     note_->text = said::forms::from_pane(std::to_string(pane));
@@ -303,7 +303,7 @@ void DestinationForm::pointed(const tal::Path& folder, std::size_t pane) {
 
 // The list of the folders offered, under the field: a choice puts its path in the field. Esc or a
 // press outside closes it with the field as it was.
-void DestinationForm::dropped() {
+void DestinationForm::drop_offers() {
     auto* layers = dynamic_cast<tal::Layers*>(parent());
     const std::optional<tal::Spot> corner = field_->local(tal::Spot{0, 0});
 
@@ -337,7 +337,7 @@ void DestinationForm::dropped() {
 
 // Reads the names of the folders in `folder` for the guesses of the field, which asks again once
 // they are there; a folder that cannot be read has none.
-tal::Task<void> DestinationForm::listed(tal::Path folder_read) {
+tal::Task<void> DestinationForm::list_folders(tal::Path folder_read) {
     std::vector<std::string> names;
 
     try {
@@ -365,7 +365,7 @@ tal::Task<void> DestinationForm::listed(tal::Path folder_read) {
 // The window that opens a card, in the class "opening": the field of its folder, starting with
 // `folder`, "Browse…" beside it, which asks for the window of the folders (`BrowseAsked`, with the
 // folder typed), and under them a note of what was wrong. Enter or "Open" tells the folder
-// (`OpenChosen`), which may be refused (`refused`), the window staying open; typing clears the
+// (`OpenChosen`), which may be refused (`refuse`), the window staying open; typing clears the
 // note. The words "This computer" in the field stand for this computer, an empty path
 // (`folder_of`); no other text is mistaken for it, since only whole paths name folders.
 OpenForm::OpenForm(tal::Path folder) : Form(said::forms::open_card()) {
@@ -405,18 +405,18 @@ OpenForm::OpenForm(tal::Path folder) : Form(said::forms::open_card()) {
 }
 
 // Shows why the folder was refused (not there, say); the window stays open.
-void OpenForm::refused(std::string why) { note_->text = std::move(why); }
+void OpenForm::refuse(std::string why) { note_->text = std::move(why); }
 
 // Puts `folder`, chosen in the window of the folders, in the field ("This computer" for an empty
 // path), the focus back on it.
-void OpenForm::browsed(const tal::Path& folder) {
+void OpenForm::take_browsed(const tal::Path& folder) {
     field_->text = folder.empty() ? said::folder::computer() : folder.text();
     field_->cursor = field_->text->size();
     field_->focus();
 }
 
 // The focus goes to the field once the window is shown.
-void OpenForm::focused() { standing_ = standing(*this, *field_); }
+void OpenForm::focus_first() { standing_ = standing(*this, *field_); }
 
 // The folder the text `typed` names: this computer for its words "This computer", else the path.
 tal::Path folder_of(std::string_view typed) { return typed == said::folder::computer() ? tal::Path{} : tal::Path{typed}; }
@@ -480,7 +480,7 @@ QuestionForm::QuestionForm(std::shared_ptr<Operation> asking) : Form({}), asking
 }
 
 // The focus goes to the answer that undoes nothing: Skip, or Abort where there is no trash.
-void QuestionForm::focused() {
+void QuestionForm::focus_first() {
     if (first_ != nullptr) standing_ = standing(*this, *first_);
 }
 
@@ -529,14 +529,14 @@ OpenWithForm::OpenWithForm(std::string file, std::string extension, std::vector<
 
     heard_.add(list_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
-        picked(what.row);
+        pick(what.row);
     }));
-    heard_.add(go_->on<tal::Run>([this](tal::Run&) { picked(*list_->current); }));
+    heard_.add(go_->on<tal::Run>([this](tal::Run&) { pick(*list_->current); }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
 }
 
 // Takes the row `row`: closes the window and tells what was chosen.
-void OpenWithForm::picked(std::size_t row) {
+void OpenWithForm::pick(std::size_t row) {
     const std::shared_ptr<tal::Node> kept = shared_from_this();
     const bool rest = always_ != nullptr && *always_->ticked;
     const std::vector<tal::Application>& all = programs_->programs();
@@ -598,18 +598,18 @@ RecordForm::RecordForm(std::string command, std::optional<tal::Key> now, std::op
                 return;
             }
 
-            recorded(what.key);
+            take_recorded(what.key);
         },
         tal::Phase::capture));
-    heard_.add(assign_->on<tal::Run>([this](tal::Run&) { chosen(ShortcutChosen::Way::key); }));
-    heard_.add(builtin_->on<tal::Run>([this](tal::Run&) { chosen(ShortcutChosen::Way::builtin); }));
-    heard_.add(none_->on<tal::Run>([this](tal::Run&) { chosen(ShortcutChosen::Way::none); }));
+    heard_.add(assign_->on<tal::Run>([this](tal::Run&) { choose(ShortcutChosen::Way::key); }));
+    heard_.add(builtin_->on<tal::Run>([this](tal::Run&) { choose(ShortcutChosen::Way::builtin); }));
+    heard_.add(none_->on<tal::Run>([this](tal::Run&) { choose(ShortcutChosen::Way::none); }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
 }
 
 // `one` recorded: shown, the holder that has it named (Assign becomes Assign and take), and the
 // focus on Assign.
-void RecordForm::recorded(tal::Key one) {
+void RecordForm::take_recorded(tal::Key one) {
     got_ = one;
     key_->text = tal::to_string(one);
 
@@ -629,7 +629,7 @@ void RecordForm::recorded(tal::Key one) {
 }
 
 // Closes the window and tells `way`, with the key recorded and its holder for `Way::key`.
-void RecordForm::chosen(ShortcutChosen::Way way) {
+void RecordForm::choose(ShortcutChosen::Way way) {
     const std::shared_ptr<tal::Node> kept = shared_from_this();
     ShortcutChosen made{way, way == ShortcutChosen::Way::key ? got_ : std::nullopt, way == ShortcutChosen::Way::key && holder_ != nullptr ? holder_->id : std::string{}};
 
@@ -640,8 +640,8 @@ void RecordForm::chosen(ShortcutChosen::Way way) {
 // The window of the key of a source (`about`: TMDB, AcoustID; in the class "keying"): what it
 // takes, a field that hides what is typed, where the key goes (`store`, the system's, under the
 // name of its secret) and where a key is had for free; "Check and save" (Enter) tells `KeyGiven`
-// with it, to be checked with the source first, which may refuse it (`refused`) or not be reached
-// (`unreached`, which offers "Save without checking"); "Show" shows it and hides it again; "Forget
+// with it, to be checked with the source first, which may refuse it (`refuse`) or not be reached
+// (`say_unreached`, which offers "Save without checking"); "Show" shows it and hides it again; "Forget
 // the key" tells `KeyForgotten`. twa holds the key only on its way to the store.
 KeyForm::KeyForm(std::string_view store, const KeyAbout& about) : Form(said::sources::key_title(about.source)) {
     add_class("keying");
@@ -724,10 +724,10 @@ RemovalForm::RemovalForm(std::string name, const std::vector<std::string>& lines
 }
 
 // The focus in the field of the name, where it stays as the window opens.
-void RemovalForm::focused() { standing_ = standing(*this, *field_); }
+void RemovalForm::focus_first() { standing_ = standing(*this, *field_); }
 
 // The window of IMDb's files (in the class "imdb"): how much there is to download, said once the
-// server told it (`sized`), what to fetch besides IMDb's four files (the crew of films from
+// server told it (`take_sizes`), what to fetch besides IMDb's four files (the crew of films from
 // title.crew, ticked when it is there; its names from name.basics, ticked when it has them, which
 // go with the crew) and "Download" (Enter), which tells `ImdbFetchAsked` with them; with the files
 // there (`held`), "Refresh" in its place and "Remove files", which tells `ImdbRemoveAsked`. To add
@@ -760,12 +760,12 @@ ImdbForm::ImdbForm(bool held, bool crew, bool named, bool adding) : Form(said::s
     heard_.add(crewing->on<tal::Run>([this](tal::Run&) {
         if (!*crew_->ticked) names_->ticked = false;
 
-        summed();
+        show_sum();
     }));
     heard_.add(naming->on<tal::Run>([this](tal::Run&) {
         if (*names_->ticked) crew_->ticked = true;
 
-        summed();
+        show_sum();
     }));
     heard_.add(fetch_->on<tal::Run>([this](tal::Run&) {
         ImdbFetchAsked asked{*crew_->ticked, *names_->ticked};
@@ -783,7 +783,7 @@ ImdbForm::ImdbForm(bool held, bool crew, bool named, bool adding) : Form(said::s
 // How many bytes IMDb's four files (`files`), title.crew (`crew`) and name.basics (`names`) have,
 // as the server told them (none for one it did not): the ticks offered with their sizes, the
 // download from now on, its button focused (it could not be while it was off).
-void ImdbForm::sized(std::optional<std::uint64_t> files, std::optional<std::uint64_t> crew, std::optional<std::uint64_t> names) {
+void ImdbForm::take_sizes(std::optional<std::uint64_t> files, std::optional<std::uint64_t> crew, std::optional<std::uint64_t> names) {
     files_bytes_ = files;
     crew_bytes_ = crew;
     names_bytes_ = names;
@@ -796,14 +796,14 @@ void ImdbForm::sized(std::optional<std::uint64_t> files, std::optional<std::uint
     crew_->action().enable(crew.has_value());
     names_->action().enable(crew.has_value() && names.has_value());
 
-    summed();
+    show_sum();
 
     if (tal::Button* fetching = button_of(*this, *fetch_); fetch_->enabled() && fetching != nullptr) fetching->focus();
 }
 
 // The bytes of what is ticked said, IMDb's four files with them unless only adding; the download
 // offered when there is something to fetch; that the server did not answer when it did not.
-void ImdbForm::summed() {
+void ImdbForm::show_sum() {
     if (!sized_) return;
 
     const bool crew = *crew_->ticked && crew_bytes_;
@@ -826,7 +826,7 @@ void ImdbForm::summed() {
 // server asks, the user (`user` when the share names one), the domain, the password hidden as it is
 // typed, and "Remember" where the build lets the system remember logins (`rememberable`), with
 // who keeps it; "Connect" (Enter) tells `LoginGiven` with "DOMAIN\user" and the password, which
-// the field forgets at once; a login refused is said (`refused`), the window staying open. "Show"
+// the field forgets at once; a login refused is said (`refuse`), the window staying open. "Show"
 // shows the password and hides it again; where the system's window is chosen instead, the
 // options say.
 LoginForm::LoginForm(std::string address, std::string server, std::string user, bool rememberable) : Form(said::network::login_title(address)) {
@@ -890,20 +890,20 @@ tal::Field& LoginForm::labeled(std::string label) {
 }
 
 // Says why the login was refused; the window stays open, the focus on the password.
-void LoginForm::refused(std::string why) {
+void LoginForm::refuse(std::string why) {
     note_->text = std::move(why);
     standing_ = standing(*this, *password_);
 }
 
 // The focus goes to the user, or to the password when the user is known, once the window is shown.
-void LoginForm::focused() { standing_ = standing(*this, user_->text->empty() ? *user_ : *password_); }
+void LoginForm::focus_first() { standing_ = standing(*this, user_->text->empty() ? *user_ : *password_); }
 
 // Says why the key was not kept; the window stays open.
-void KeyForm::refused(std::string why) { note_->text = std::move(why); }
+void KeyForm::refuse(std::string why) { note_->text = std::move(why); }
 
 // Says why the key could not be checked (no network, TMDB not answering) and offers to save it
 // without checking, once; the window stays open.
-void KeyForm::unreached(std::string why) {
+void KeyForm::say_unreached(std::string why) {
     note_->text = std::move(why);
 
     if (!unchecked_offered_) answer(unchecked_);
@@ -912,6 +912,6 @@ void KeyForm::unreached(std::string why) {
 }
 
 // The focus goes to the field once the window is shown.
-void KeyForm::focused() { standing_ = standing(*this, *field_); }
+void KeyForm::focus_first() { standing_ = standing(*this, *field_); }
 
 }

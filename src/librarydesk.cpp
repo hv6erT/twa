@@ -53,7 +53,7 @@ std::optional<std::pair<tal::Path, Library>> LibraryDesk::reviewed() const {
 
 // The history of the library the active folder card shows (`HistoryCard`), in a pane other than
 // the active one when there is one, which becomes active; nothing outside a library.
-void LibraryDesk::historied() {
+void LibraryDesk::show_history() {
     const FolderCard* card = folder_card();
     const Recognition* known = card != nullptr ? card->recognition() : nullptr;
 
@@ -152,7 +152,7 @@ void LibraryDesk::unfounding(tal::Path root) { works_.run(unfound_asked(std::mov
 // place is on the network, where there is no trash of the system; then the last window
 // (`RemovalForm`, class "error"): the files stay, the library goes, `.twa` into the trash of the
 // system (whence it can be brought back), or for good where there is none, as the window says. Only
-// the library's name typed lets Remove remove it (`unfounded`).
+// the library's name typed lets Remove remove it (`remove_library`).
 tal::Task<void> LibraryDesk::unfound_asked(tal::Path root) {
     std::size_t thrown = 0;
     std::uint64_t bytes = 0;
@@ -185,16 +185,16 @@ tal::Task<void> LibraryDesk::unfound_asked(tal::Path root) {
 
     auto form = std::make_shared<RemovalForm>(name, lines);
 
-    hooks_.add(form->on<RemovalConfirmed>([this, root, erasing](RemovalConfirmed&) { works_.run(unfounded(root, erasing)); }));
+    hooks_.add(form->on<RemovalConfirmed>([this, root, erasing](RemovalConfirmed&) { works_.run(remove_library(root, erasing)); }));
 
-    if (shown(form)) form->focused();
+    if (shown(form)) form->focus_first();
 }
 
 // Removes the library at `root`: `.twa` with all it holds (its settings, history, prints and trash)
 // into the trash of the system, or for good when `erasing`; the files of the library stay. The
 // folder cards in it read it again and no longer show a library, and the options look at it anew.
 // What fails is said in a window, and the library stays.
-tal::Task<void> LibraryDesk::unfounded(tal::Path root, bool erasing) {
+tal::Task<void> LibraryDesk::remove_library(tal::Path root, bool erasing) {
     std::string trouble;
 
     try {

@@ -53,70 +53,70 @@ public:
 
     [[nodiscard]] std::vector<tal::fs::Entry> chosen() const;
 
-    void discarded(bool erase);
+    void discard(bool erase);
 
     void trashing(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
 
     void den_asked(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<tal::fs::Entry> entries, Leaving how, tal::Path to = {});
 
-    void renamed();
+    void rename();
 
-    void created();
+    void create_folder();
 
-    void carried_over();
+    void carry_over();
 
     void saving(PropertiesCard& card, std::vector<Change> changes);
 
     void checking(PropertiesCard& card);
 
-    void looked_up(PropertiesCard& card);
+    void look_up(PropertiesCard& card);
 
-    void journaled();
+    void show_journal();
 
-    void queued();
+    void show_queue();
 
-    void asked(std::shared_ptr<Operation> one = nullptr);
+    void ask(std::shared_ptr<Operation> one = nullptr);
 
-    void recalled(std::shared_ptr<Operation> one);
+    void ask_again(std::shared_ptr<Operation> one);
 
-    void summed();
+    void show_sum();
 
     void stopping(const std::shared_ptr<Operation>& one);
 
     void shelving(const std::shared_ptr<Operation>& one, std::size_t items, bool reviewing = false);
 
-    void noted(std::string text);
+    void note(std::string text);
 
-    void clipped();
+    void show_clipped();
 
-    void handed(tal::Handing how);
+    void hand(tal::Handing how);
 
-    void pasted();
+    void paste();
 
 private:
     void forgetting(const std::optional<Place>& place);
 
     void arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
 
-    void thrown(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
+    void throw_away(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
 
     [[nodiscard]] tal::Task<void> den_weighed(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
 
-    void watched(Card& card, bool making);
+    void follow_naming(Card& card, bool making);
 
     void naming_told(const std::weak_ptr<Card>& card, bool making);
 
-    [[nodiscard]] tal::Task<void> given(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to);
+    [[nodiscard]] tal::Task<void> give_name(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to);
 
     [[nodiscard]] tal::Task<std::string> renaming(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to);
 
-    [[nodiscard]] tal::Task<void> saved(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<Change> changes, std::vector<Edited> targets, std::optional<Item> item);
+    [[nodiscard]] tal::Task<void> save(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<Change> changes, std::vector<Edited> targets, std::optional<Item> item);
 
     [[nodiscard]] tal::Task<void> pasting(tal::Port<tal::fs::Files> files, tal::Path to);
 
-    [[nodiscard]] tal::Task<void> checked(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, std::vector<bool> sounds);
+    [[nodiscard]] tal::Task<void> check(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, std::vector<bool> sounds);
 
-    [[nodiscard]] tal::Task<void> found(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, std::vector<std::optional<tal::meta::Description>> described);
+    [[nodiscard]] tal::Task<void> find_more(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, std::vector<std::optional<tal::meta::Description>> described);
 
     std::shared_ptr<Operations> operations_;
     std::shared_ptr<Journal> journal_;

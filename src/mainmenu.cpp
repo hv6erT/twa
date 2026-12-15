@@ -93,11 +93,11 @@ MainMenu::MainMenu(tal::MenuBar& bar, const Commands& commands) : bar_(bar), com
         {said::mainmenu::help(), {coming("help", said::mainmenu::guide()), command("keys"), line(), command("about")}},
     };
 
-    for (const auto& [title, plan] : menus) filled(bar_.add(title), plan);
+    for (const auto& [title, plan] : menus) fill(bar_.add(title), plan);
 }
 
 // Fills `menu` after `plan`, the letters given out among its positions and submenus.
-void MainMenu::filled(tal::Menu& menu, const std::vector<Planned>& plan) {
+void MainMenu::fill(tal::Menu& menu, const std::vector<Planned>& plan) {
     std::vector<std::string> texts;
 
     for (const Planned& one : plan) {
@@ -118,7 +118,7 @@ void MainMenu::filled(tal::Menu& menu, const std::vector<Planned>& plan) {
         }
 
         if (!one.below.empty()) {
-            filled(menu.sub(one.text, letters[at]), one.below);
+            fill(menu.sub(one.text, letters[at]), one.below);
 
             continue;
         }
@@ -145,7 +145,7 @@ void MainMenu::filled(tal::Menu& menu, const std::vector<Planned>& plan) {
 
             Position& kept = *made;
 
-            hooks_.add(made->command->on<tal::Altered>([this, &kept](tal::Altered&) { followed(kept); }));
+            hooks_.add(made->command->on<tal::Altered>([this, &kept](tal::Altered&) { follow(kept); }));
         }
 
         menu.add(made->shown);
@@ -155,7 +155,7 @@ void MainMenu::filled(tal::Menu& menu, const std::vector<Planned>& plan) {
 
 // The position `one` follows its command: its text (with the mark of its check), its key and
 // whether it is enabled.
-void MainMenu::followed(Position& one) {
+void MainMenu::follow(Position& one) {
     one.shown->text(one.mark.empty() ? one.command->text() : one.command->text() + " " + one.mark);
     one.shown->key(one.command->key());
     one.shown->enable(one.command->enabled());
@@ -168,7 +168,7 @@ void MainMenu::check(std::string_view id, std::optional<bool> on, std::string_vi
         if (one->id == id && one->command != nullptr) {
             one->shown->checked(on);
             one->mark = std::string{mark};
-            followed(*one);
+            follow(*one);
         }
 }
 

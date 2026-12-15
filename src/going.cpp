@@ -74,7 +74,7 @@ private:
 // `files` in the folder typed whose names begin as the last one typed; for \\server\ the shares of
 // the server, said connected or not), at most six, and a hint of what may be typed. ↑ and ↓ choose
 // a suggestion, Tab puts it in the field; Enter or "Go" ("Add") tells `GoChosen` with the text,
-// which the screen goes to, or refuses (`refused`, said under the hint), the window staying open.
+// which the screen goes to, or refuses (`refuse`, said under the hint), the window staying open.
 GoForm::GoForm(tal::Port<tal::fs::Files> files, std::string start, bool adding)
     : Form(adding ? said::network::place() : said::network::go()), files_(std::move(files)), adding_(adding), rows_(std::make_shared<Rows>()) {
     add_class("going");
@@ -105,7 +105,7 @@ GoForm::GoForm(tal::Port<tal::fs::Files> files, std::string start, bool adding)
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
     heard_.add(field_->on<tal::Changed>([this](tal::Changed& what) {
-        if (what.of(field_->text)) typed();
+        if (what.of(field_->text)) take_typed();
     }));
     heard_.add(field_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         const bool up = what.key == tal::Key{tal::Code::up};
@@ -113,7 +113,7 @@ GoForm::GoForm(tal::Port<tal::fs::Files> files, std::string start, bool adding)
 
         if (what.key == tal::Key{tal::Code::tab} && !suggestions_.empty()) {
             what.take();
-            completed();
+            complete();
         } else if ((up || down) && !suggestions_.empty()) {
             what.take();
 
@@ -122,26 +122,26 @@ GoForm::GoForm(tal::Port<tal::fs::Files> files, std::string start, bool adding)
             list_->current = up ? (now == 0 ? 0 : now - 1) : std::min(now + 1, suggestions_.size() - 1);
         }
     }));
-    typed();
+    take_typed();
 }
 
 // Shows why the text was refused (no such folder, say) under the hint; the window stays open.
-void GoForm::refused(std::string why) { trouble_->text = std::move(why); }
+void GoForm::refuse(std::string why) { trouble_->text = std::move(why); }
 
 // The focus goes to the field once the window is shown.
-void GoForm::focused() { standing_ = standing(*this, *field_); }
+void GoForm::focus_first() { standing_ = standing(*this, *field_); }
 
 // The text changed: why it was refused goes, and the suggestions are looked for anew.
-void GoForm::typed() {
+void GoForm::take_typed() {
     trouble_->text = std::string{};
     ++generation_;
     works_.cancel();
-    works_.run(suggested(*field_->text, generation_));
+    works_.run(suggest(*field_->text, generation_));
 }
 
 // Tab: the suggestion chosen goes into the field, a folder or a share with a separator after it,
 // so that its own suggestions follow.
-void GoForm::completed() {
+void GoForm::complete() {
     const std::size_t at = std::min<std::size_t>(*list_->current, suggestions_.size() - 1);
     const std::string& text = suggestions_[at].text;
     const char separator = text.find('\\') != std::string::npos ? '\\' : '/';
@@ -154,7 +154,7 @@ void GoForm::completed() {
 // said connected or not; else the folders in the folder it names (up to its last separator) whose
 // names begin as its last name. Nothing once the text changed again (`generation`), or for what is
 // not there.
-tal::Task<void> GoForm::suggested(std::string typed, std::uint64_t generation) {
+tal::Task<void> GoForm::suggest(std::string typed, std::uint64_t generation) {
     std::vector<Completion> made;
     const std::optional<tal::fs::Share> share = share_of(typed);
 

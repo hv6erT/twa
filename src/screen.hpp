@@ -94,17 +94,17 @@ public:
 
     [[nodiscard]] const std::vector<std::string>& notices() const { return notices_; }
 
-    void begun();
+    void begin();
 
-    void opened_in();
+    void open_in();
 
-    void opened_with();
+    void open_with();
 
-    void filtered();
+    void show_filter();
 
-    void refreshed();
+    void refresh_commands();
 
-    void layouted(std::shared_ptr<Card> carried = nullptr);
+    void show_layouts(std::shared_ptr<Card> carried = nullptr);
 
     void opening(Pane& pane);
 
@@ -112,7 +112,7 @@ public:
 
     void keying(std::string source);
 
-    tal::Task<void> keyed(std::weak_ptr<KeyForm> form, std::string source, std::optional<std::string> key, bool checked);
+    tal::Task<void> keep_key(std::weak_ptr<KeyForm> form, std::string source, std::optional<std::string> key, bool checked);
 
     void imdb_asked(bool adding = false);
 
@@ -126,29 +126,29 @@ public:
 
     [[nodiscard]] static std::string refusal_of(const tal::net::Response& answer);
 
-    void optioned(OptionsPart part = OptionsPart::look);
+    void show_options(OptionsPart part = OptionsPart::look);
 
     void removal_shown(const tal::Path& root);
 
-    void contexted(FolderView& view, tal::Spot at);
+    void show_context_menu(FolderView& view, tal::Spot at);
 
-    void carded(Card& card, tal::Spot at);
+    void show_card_menu(Card& card, tal::Spot at);
 
-    void columned(FolderCard& card, tal::Spot at);
+    void show_column_menu(FolderCard& card, tal::Spot at);
 
     void moving(const std::weak_ptr<Card>& held);
 
-    void travelled();
+    void show_history_menu();
 
-    void followed(std::string_view asked);
+    void follow_with(std::string_view asked);
 
     [[nodiscard]] std::shared_ptr<Following> properties_for(const FolderCard& source);
 
     [[nodiscard]] tal::Task<void> refit(std::weak_ptr<Following> card);
 
-    void retargeted();
+    void retarget();
 
-    void relocated(const std::vector<Operation::Trace>& traces, bool undoing);
+    void relocate(const std::vector<Operation::Trace>& traces, bool undoing);
 
     void logs_held();
 
@@ -166,13 +166,13 @@ public:
 
     [[nodiscard]] Releases& releases() const { return *releases_; }
 
-    void destined(Operation::Kind kind);
+    void ask_destination(Operation::Kind kind);
 
     void undone();
 
     void redone();
 
-    void queued();
+    void show_queue();
 
     void quitting();
 
@@ -185,13 +185,13 @@ private:
 
     std::shared_ptr<tal::Action> position_of(const std::string& id, std::optional<char32_t> letter);
 
-    void commanded_by(tal::Action& one, const std::string& id);
+    void run_command(tal::Action& one, const std::string& id);
 
     tal::Task<void> pastable(std::shared_ptr<tal::Action> paste);
 
     tal::Task<void> folder_shown(tal::Port<tal::fs::Files> files, tal::Path folder);
 
-    void commanded();
+    void add_commands();
 
     void add_command(std::string id, std::function<std::string()> text, std::function<void()> what);
 
@@ -211,11 +211,11 @@ private:
 
     void about();
 
-    void licenced(Licence which);
+    void show_licence(Licence which);
 
     void settings_shown(const tal::Path& file);
 
-    void reported(PropertiesCard& card, std::optional<tal::Spot> at);
+    void ask_report(PropertiesCard& card, std::optional<tal::Spot> at);
 
     [[nodiscard]] tal::Task<void> report_copied(std::weak_ptr<PropertiesCard> card, std::string text);
 
@@ -223,37 +223,37 @@ private:
 
     void side_shown(PropertiesCard& card, const tal::fs::Entry& entry);
 
-    void tasked(const TaskAsked& what);
+    void answer_task(const TaskAsked& what);
 
     void task_menu(const std::shared_ptr<Operation>& one, std::optional<tal::Spot> at);
 
-    void catalogued();
+    void list_commands();
 
-    void applied();
+    void apply_options();
 
-    [[nodiscard]] tal::Task<void> kept_settings();
+    [[nodiscard]] tal::Task<void> keep_settings();
 
-    void showed();
+    void show_listing();
 
     [[nodiscard]] std::vector<std::shared_ptr<Source>> consulted(bool music) const;
 
-    void skinned();
+    void apply_skin();
 
     [[nodiscard]] tal::Task<void> respoken();
 
-    [[nodiscard]] tal::Task<void> translated(tal::Path folder, bool first);
+    [[nodiscard]] tal::Task<void> read_translations(tal::Path folder, bool first);
 
     [[nodiscard]] tal::Task<void> reread(tal::Path folder);
 
-    [[nodiscard]] tal::Task<void> sampled(tal::Path folder);
+    [[nodiscard]] tal::Task<void> save_template(tal::Path folder);
 
-    [[nodiscard]] tal::Task<void> completed(tal::Path folder, std::string code);
+    [[nodiscard]] tal::Task<void> fill_missing(tal::Path folder, std::string code);
 
-    void said_back(std::string text);
+    void say_back(std::string text);
 
-    void reworded();
+    void reword();
 
-    void asked_option(const OptionAsked& what);
+    void change_option(const OptionAsked& what);
 
     [[nodiscard]] tal::Task<void> arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
 
@@ -291,47 +291,47 @@ private:
 
     void recording(const std::string& id);
 
-    void valued(const ValuesAsked& what);
+    void ask_values(const ValuesAsked& what);
 
     void save_ended(PropertiesCard& card);
 
     [[nodiscard]] bool kept_unsaved();
 
-    [[nodiscard]] tal::Task<void> reruled(std::string extension);
+    [[nodiscard]] tal::Task<void> ask_rule(std::string extension);
 
     [[nodiscard]] tal::json::Value recorded() const;
 
-    void linked();
+    void link_cards();
 
     [[nodiscard]] Pane* beside(const Pane& from);
 
-    tal::Task<void> launched(tal::Path file);
+    tal::Task<void> launch(tal::Path file);
 
     void ran(const tal::Command& command, const tal::Path& file);
 
-    void consoled(const tal::Command& command, const tal::Path& file);
+    void open_console(const tal::Command& command, const tal::Path& file);
 
-    void shelled();
+    void open_shell();
 
     [[nodiscard]] tal::Path active_folder() const;
 
-    void treed();
+    void show_tree();
 
     void tree_opened(const tal::Path& folder);
 
-    void pinned(const tal::Path& folder);
+    void pin(const tal::Path& folder);
 
-    tal::Task<void> spawned(tal::Command command, tal::Path file);
+    tal::Task<void> spawn(tal::Command command, tal::Path file);
 
-    tal::Task<void> opened(tal::Path file, tal::Task<tal::Opened> work);
+    tal::Task<void> await_opening(tal::Path file, tal::Task<tal::Opened> work);
 
-    void refused(const tal::Path& file, const std::string& why);
+    void say_refused(const tal::Path& file, const std::string& why);
 
-    tal::Task<void> offered(tal::Path file);
+    tal::Task<void> offer_programs(tal::Path file);
 
-    void held(Card& card);
+    void ask_closing(Card& card);
 
-    void popped(std::shared_ptr<Popup> popup, std::optional<tal::Spot> at);
+    void pop(std::shared_ptr<Popup> popup, std::optional<tal::Spot> at);
 
     void naming_shown(const NamingShown& what);
 
@@ -343,25 +343,25 @@ private:
 
     [[nodiscard]] std::shared_ptr<Card> fresh(const Pane* pane = nullptr) const;
 
-    void hinted();
+    void show_hint();
 
-    void parted();
+    void make_parts();
 
     [[nodiscard]] std::vector<Offer> offered(const FolderCard& from) const;
 
     void panes_hinted();
 
-    void binned();
+    void show_bar_again();
 
-    void delivered(const Delivered& what);
+    void offer_delivery(const Delivered& what);
 
     std::shared_ptr<tal::Window> shown(std::shared_ptr<tal::Window> window);
 
-    void footed(const tal::Window* by, std::string keys);
+    void show_keys(const tal::Window* by, std::string keys);
 
     void carry_out(const PaneChosen& what);
 
-    tal::Task<void> aimed(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
+    tal::Task<void> aim(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
 
     void queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, const tal::Path& to);
 
@@ -369,13 +369,13 @@ private:
 
     std::shared_ptr<BrowseForm> browsing(tal::Port<tal::fs::Files> files, const tal::Path& from, bool computer, Browsing choosing = Browsing::folder);
 
-    void pointed(DestinationForm& form, tal::Spot screen) const;
+    void point(DestinationForm& form, tal::Spot screen) const;
 
     [[nodiscard]] std::vector<PaneFolder> pane_folders() const;
 
-    tal::Task<void> opened_at(std::weak_ptr<OpenForm> form, std::weak_ptr<tal::Node> pane, tal::Path folder);
+    tal::Task<void> open_card_at(std::weak_ptr<OpenForm> form, std::weak_ptr<tal::Node> pane, tal::Path folder);
 
-    tal::Task<void> gone(std::weak_ptr<GoForm> form, std::string typed);
+    tal::Task<void> go_to(std::weak_ptr<GoForm> form, std::string typed);
 
     tal::Port<tal::fs::Files> files_;
     tal::Port<tal::Clipboard> clipboard_;

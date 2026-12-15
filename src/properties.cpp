@@ -3031,7 +3031,7 @@ void ValuesForm::refuse(std::string why) {
 }
 
 // The focus goes to the field once the window is shown.
-void ValuesForm::focused() { standing_ = standing(*this, *field_); }
+void ValuesForm::focus_first() { standing_ = standing(*this, *field_); }
 
 // The field takes the value of the entry under the cursor of the table.
 void ValuesForm::chose() {

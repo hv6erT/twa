@@ -531,7 +531,7 @@ TRIAL("Linking: a link given in the card of a film searches it in the review") {
 
     (void)layers->open(screen);
     scene.show(document);
-    screen->begun();
+    screen->begin();
     settled();
     dynamic_cast<twa::FolderCard&>(*screen->workspace().panes()[0]->card()).point("Obsesja (1976)");
     screen->commands().find("properties")->run();

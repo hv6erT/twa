@@ -175,7 +175,7 @@ struct Shown {
                                                tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"});
         (void)layers->open(screen);
         scene.show(document);
-        screen->begun();
+        screen->begin();
         settled(desk, scene);
         folder().point(name);
         screen->commands().find("properties")->run();
@@ -890,7 +890,7 @@ TRIAL("Properties: the card of an item of a library") {
 
     (void)layers->open(screen);
     scene.show(document);
-    screen->begun();
+    screen->begin();
     Shown::settled(desk, scene);
     dynamic_cast<twa::FolderCard&>(*screen->workspace().panes()[0]->card()).point("Blade Runner (1982)");
     screen->commands().find("properties")->run();
@@ -937,7 +937,7 @@ TRIAL("Properties: the poster of an item loads in its frame, then says it cannot
 
     (void)layers->open(screen);
     scene.show(document);
-    screen->begun();
+    screen->begin();
     Shown::settled(desk, scene);
     desk.slow->held_files = {Path{"/Filmy/Blade Runner (1982)/poster.jpg"}.text()};
     dynamic_cast<twa::FolderCard&>(*screen->workspace().panes()[0]->card()).point("Blade Runner (1982)");
@@ -997,7 +997,7 @@ TRIAL("Properties: the number of IMDb with its rating from IMDb's files") {
 
     (void)layers->open(screen);
     scene.show(document);
-    screen->begun();
+    screen->begin();
     Shown::settled(desk, scene);
     dynamic_cast<twa::FolderCard&>(*screen->workspace().panes()[0]->card()).point("Diuna (2021)");
     screen->commands().find("properties")->run();

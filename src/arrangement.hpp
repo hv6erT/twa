@@ -30,6 +30,6 @@ inline constexpr std::int64_t layout_version = 1;
 
 [[nodiscard]] Arrangement arranged(const tal::json::Value& record, tal::Port<tal::fs::Files> files, const std::shared_ptr<Options>& options);
 
-void foldered(Arrangement& made, tal::Port<tal::fs::Files> files, const tal::Path& home, Sorting sorting);
+void keep_folder_cards(Arrangement& made, tal::Port<tal::fs::Files> files, const tal::Path& home, Sorting sorting);
 
 }

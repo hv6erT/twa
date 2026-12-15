@@ -65,7 +65,7 @@ struct Shown {
                                           tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"}, std::nullopt, settings);
         (void)layers->open(screen);
         scene.show(document);
-        screen->begun();
+        screen->begin();
         QUIETED(desk.loop);
         scene.wait(0ms);
     }
@@ -226,7 +226,7 @@ TRIAL("Options: the parts, the way between them, kept in the layout") {
 
         (void)layers.open(screen);
         elsewhere.show(document);
-        screen->begun();
+        screen->begin();
         settled(other, elsewhere);
 
         auto* card = dynamic_cast<OptionsCard*>(screen->workspace().active()->card());
@@ -264,7 +264,7 @@ TRIAL("Options: the keys listed, searched, recorded and kept") {
     Shown shown{desk, scene, twa::trial::settings_of(desk, R"({"keys": {"copy-to": "Ctrl+K"}})")};
     const twa::Commands& commands = shown.screen->commands();
 
-    shown.screen->optioned(OptionsPart::keys);
+    shown.screen->show_options(OptionsPart::keys);
     settled(desk, scene);
 
     const std::string copy_to = commands.find("copy-to")->text();
@@ -445,7 +445,7 @@ TRIAL("Options: the rules of opening changed and taken away") {
     Shown shown{desk, scene, twa::trial::settings_of(desk, R"({"rules": [{"extension": "txt", "name": "Notatnik", "application": "notepad"}]})")};
 
     desk.desktop->offered[".txt"] = {tal::Application{"Edytor", "edytor", true, false}, tal::Application{"Vim", "vim", false, true}};
-    shown.screen->optioned(OptionsPart::opening);
+    shown.screen->show_options(OptionsPart::opening);
     settled(desk, scene);
 
     SAME(shown.cell(0), std::string{".txt"});
@@ -492,7 +492,7 @@ TRIAL("Options: how many changes the journal keeps") {
     for (int one = 0; one < 15; ++one)
         shown.screen->journal().note(twa::Journal::Act::make, {twa::Operation::Trace{twa::Operation::Deed::made, {}, Path{"/home/new" + std::to_string(one)}, {}, {}, {}}});
 
-    shown.screen->optioned(OptionsPart::journal);
+    shown.screen->show_options(OptionsPart::journal);
     settled(desk, scene);
     shown.view().focus_in();
     settled(desk, scene);
@@ -573,7 +573,7 @@ TRIAL("Options: how many entries the recognition reads at once") {
 
     SAME(home.at_once(), (twa::Reads{4, 8}));
 
-    shown.screen->optioned(OptionsPart::reading);
+    shown.screen->show_options(OptionsPart::reading);
     settled(desk, scene);
     shown.view().focus_in();
     settled(desk, scene);
@@ -867,7 +867,7 @@ TRIAL("Options: tiles move by rows, scroll and cut their captions") {
     OUGHT(scene.where("◉ zmierzch").has_value());
 
     scene.press(Key{Code::escape});
-    shown.screen->optioned(OptionsPart::layouts);
+    shown.screen->show_options(OptionsPart::layouts);
     settled(desk, scene);
 
     twa::Options& options = shown.screen->options();
@@ -917,7 +917,7 @@ TRIAL("Options: the layouts carried with the mouse to another place, Esc puts on
     Scene scene{{.screen = {120, 30}}};
     Shown shown{desk, scene, twa::trial::settings_of(desk)};
 
-    shown.screen->optioned(OptionsPart::layouts);
+    shown.screen->show_options(OptionsPart::layouts);
     settled(desk, scene);
 
     twa::Options& options = shown.screen->options();
@@ -1048,7 +1048,7 @@ TRIAL("Options: the language chosen is spoken at once") {
     for (const tal::Spoken& one : twa::carried_languages())
         if (one.code == twa::system_language()) system = one.name;
 
-    shown.screen->optioned(OptionsPart::language);
+    shown.screen->show_options(OptionsPart::language);
     settled(desk, scene);
 
     SAME(shown.document.focused(), static_cast<tal::Node*>(shown.view().list()));
@@ -1165,7 +1165,7 @@ TRIAL("Options: panes and cards chosen, the folder cards following at once") {
 
     SAME(column_of(home, 0), (std::vector<std::string>{"B", "a.txt", "c.txt", "secret.txt"}));
 
-    shown.screen->optioned(OptionsPart::panes);
+    shown.screen->show_options(OptionsPart::panes);
     settled(desk, scene);
 
     OUGHT(scene.where(twa::said::options::choices::restored()).has_value());
@@ -1237,7 +1237,7 @@ TRIAL("Options: panes and cards chosen, the folder cards following at once") {
     OUGHT(made != nullptr && made->computer() && made->sorting() == (twa::Sorting{twa::Order::size, true}));
 
     shown.screen->commands().find("card-close")->run();
-    shown.screen->optioned(OptionsPart::panes);
+    shown.screen->show_options(OptionsPart::panes);
     settled(desk, scene);
     picked(shown, desk, scene, 1, 1);
     shown.screen->commands().find("card-new")->run();
@@ -1251,7 +1251,7 @@ TRIAL("Options: panes and cards chosen, the folder cards following at once") {
     const std::vector<std::pair<std::size_t, std::size_t>> back{{1, 0}, {2, 2}, {2, 4}, {2, 5}, {1, 4}, {1, 5}};
 
     for (const auto& [at, row] : back) {
-        shown.screen->optioned(OptionsPart::panes);
+        shown.screen->show_options(OptionsPart::panes);
         settled(desk, scene);
         picked(shown, desk, scene, at, row);
     }
@@ -1326,7 +1326,7 @@ TRIAL("Options: the trash and erasing ask or not, and a place without a trash") 
     settled(desk, scene);
     desk.slow->trashless = false;
 
-    shown.screen->optioned(OptionsPart::removing);
+    shown.screen->show_options(OptionsPart::removing);
     settled(desk, scene);
 
     OUGHT(!sheet_of(shown, 0).lines().at(0).on);
@@ -1411,7 +1411,7 @@ TRIAL("Options: cards in the order chosen, columns, the menu, clicks and setting
     (void)space.focus(1);
     settled(desk, scene);
     home.point("B");
-    shown.screen->opened_in();
+    shown.screen->open_in();
     scene.press(Key{U'2'});
     settled(desk, scene);
 
@@ -1419,7 +1419,7 @@ TRIAL("Options: cards in the order chosen, columns, the menu, clicks and setting
 
     OUGHT(opened != nullptr && opened->folder() == Path{"/home/B"} && opened->sorting() == by_size);
 
-    shown.screen->optioned(OptionsPart::panes);
+    shown.screen->show_options(OptionsPart::panes);
     settled(desk, scene);
     options.key("hidden", Key::from_string("Ctrl+B"));
     settled(desk, scene);
@@ -1545,7 +1545,7 @@ TRIAL("Options: the lists of the sieve typed in their part") {
     Shown shown{desk, scene, twa::trial::settings_of(desk)};
     twa::Options& options = shown.screen->options();
 
-    shown.screen->optioned(OptionsPart::sieve);
+    shown.screen->show_options(OptionsPart::sieve);
     settled(desk, scene);
 
     const std::vector<tal::Field*> fields = sieve_fields(shown.view());
@@ -1598,7 +1598,7 @@ TRIAL("Options: what the libraries furnish, switched in their part") {
     Shown shown{desk, scene, twa::trial::settings_of(desk)};
     twa::Options& options = shown.screen->options();
 
-    shown.screen->optioned(OptionsPart::furnish);
+    shown.screen->show_options(OptionsPart::furnish);
     settled(desk, scene);
 
     OUGHT(scene.where(twa::said::options::films_series()).has_value());
@@ -1796,7 +1796,7 @@ TRIAL("Options: a part taller than its room scrolls, the cursor in sight") {
     Scene scene{{.screen = {120, 22}}};
     Shown shown{desk, scene};
 
-    shown.screen->optioned(OptionsPart::panes);
+    shown.screen->show_options(OptionsPart::panes);
     settled(desk, scene);
     shown.view().focus_in();
     settled(desk, scene);

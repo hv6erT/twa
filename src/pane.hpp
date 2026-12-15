@@ -118,7 +118,7 @@ public:
 
     [[nodiscard]] const std::optional<Aim>& aimed() const { return aim_; }
 
-    void landed();
+    void tell_landed();
 
     [[nodiscard]] std::optional<Aim> aim_at(tal::Spot screen, const Card& carried) const;
 
@@ -178,19 +178,19 @@ private:
 
     [[nodiscard]] std::optional<Piece> piece_at(tal::Spot screen) const;
 
-    void viewed();
+    void set_view();
 
-    void heard();
+    void listen();
 
-    void scrolled(int by);
+    void scroll(int by);
 
-    void stripped(tal::MouseEvent& what);
+    void answer_strip(tal::MouseEvent& what);
 
     [[nodiscard]] std::optional<Track> track() const;
 
-    void barred(tal::MouseEvent& what);
+    void answer_bar(tal::MouseEvent& what);
 
-    void followed();
+    void follow_list();
 
     std::vector<std::shared_ptr<Card>> cards_;
     std::size_t shown_ = 0;

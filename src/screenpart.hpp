@@ -55,7 +55,7 @@ protected:
 
     bool shown(std::shared_ptr<tal::Window> window) const;
 
-    void told(tal::Event& one) const { bell_.ring(one); }
+    void tell(tal::Event& one) const { bell_.ring(one); }
 
     [[nodiscard]] FolderCard* folder_card() const;
 

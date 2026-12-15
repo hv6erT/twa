@@ -36,13 +36,13 @@ constexpr std::array<std::string_view, 6> switch_ids{"filter-mask", "filter-patt
 
 // F9 (or Options at the foot of the screen): the card of the options on `part`, shown in its pane,
 // which becomes active; a new card in the active pane when there is none.
-void Screen::optioned(OptionsPart part) {
+void Screen::show_options(OptionsPart part) {
     const tal::Path folder = active_folder();
 
     for (Card* one : workspace_->cards())
         if (auto* card = dynamic_cast<OptionsCard*>(one)) {
             card->place(files_, folder);
-            card->kept(workspace_->places().all());
+            card->keep_places(workspace_->places().all());
             card->part(part);
             workspace_->pick(*one);
 
@@ -53,7 +53,7 @@ void Screen::optioned(OptionsPart part) {
         auto made = std::make_shared<OptionsCard>(options_, part);
 
         made->place(files_, folder);
-        made->kept(workspace_->places().all());
+        made->keep_places(workspace_->places().all());
         (void)workspace_->add(made, *pane);
     }
 }
@@ -61,7 +61,7 @@ void Screen::optioned(OptionsPart part) {
 // "Yes, go on to removing it…" for the `.twa` of the library at `root`: the part of the library in
 // the options, on that library, shown for its removal (`OptionsCard::removal`).
 void Screen::removal_shown(const tal::Path& root) {
-    optioned(OptionsPart::library);
+    show_options(OptionsPart::library);
 
     for (Card* one : workspace_->cards())
         if (auto* card = dynamic_cast<OptionsCard*>(one)) {
@@ -133,7 +133,7 @@ void Screen::keys_checked() {
 
 // The commands whose keys the options show: those of the main menu in its order, then the others
 // as they were added, then the switches of the filter's line.
-void Screen::catalogued() {
+void Screen::list_commands() {
     std::vector<KeyEntry> made;
     std::vector<std::string> ids = menu_->ids();
 
@@ -153,7 +153,7 @@ void Screen::catalogued() {
 // The options changed: every command takes its key, the switches of the filter theirs, the bars
 // show them, the journal keeps as many changes as they say, and the trees and this computer show
 // the favourites.
-void Screen::applied() {
+void Screen::apply_options() {
     for (const std::string& id : commands_.ids()) commands_.find(id)->key(options_->key(id));
 
     for (std::size_t at = 0; at < switch_ids.size(); ++at) switch_keys_[at] = options_->key(switch_ids[at]);
@@ -164,8 +164,8 @@ void Screen::applied() {
     top_->shortcut(commands_.find("layouts")->key());
     panes_hinted();
     journal_->most(static_cast<std::size_t>(options_->journal_most()));
-    showed();
-    skinned();
+    show_listing();
+    apply_skin();
 
     for (Card* one : workspace_->cards())
         if (auto* tree = dynamic_cast<TreeCard*>(one); tree != nullptr && tree->places().favourites() != options_->favourites()) tree->favourites(options_->favourites());
@@ -182,7 +182,7 @@ void Screen::applied() {
 // they turn on, in their order (`consulted`), and asks for logins in the window they choose; it
 // shares the libraries whose trash no card asks about and those whose log the queue holds
 // (`logs_held`). The tidying of music asks the sources of music.
-void Screen::showed() {
+void Screen::show_listing() {
     const Listing how = options_->listing();
     const std::vector<std::shared_ptr<Source>> sources = consulted(false);
     const std::vector<std::shared_ptr<Source>> music = consulted(true);
@@ -218,7 +218,7 @@ std::vector<std::shared_ptr<Source>> Screen::consulted(bool music) const {
 }
 
 // The skin to be seen (`Options::shown_skin`) on the screen: its sheet, unless it is there already.
-void Screen::skinned() {
+void Screen::apply_skin() {
     tal::Document* in = document();
     const Skin& skin = options_->shown_skin();
 
@@ -248,13 +248,13 @@ tal::Task<void> Screen::respoken() {
     } while (wanted != spoken_ || again_);
 
     speaking_ = false;
-    reworded();
+    reword();
 }
 
 // Every text of the screen in the language spoken now: the commands' texts, the main menu and the
 // palette made again (the letters of the menu given anew), the keys of the options, the panes
 // (`Workspace::respoken`), the bar over them, the summary at the foot and the state of the menu.
-void Screen::reworded() {
+void Screen::reword() {
     for (const auto& [id, text] : wording_) commands_.find(id)->text(text());
 
     tal::Node& over = *menubar_->parent();
@@ -273,17 +273,17 @@ void Screen::reworded() {
     menubar_->share(tal::Share{1, 0});
     menu_ = std::make_unique<MainMenu>(*menubar_, commands_);
     palette_ = std::make_shared<tal::Palette>(commands_.all(), said::palette());
-    catalogued();
+    list_commands();
     workspace_->respoken();
     panes_hinted();
     top_->respoken();
-    actions_->summed();
-    refreshed();
+    actions_->show_sum();
+    refresh_commands();
 }
 
 // Writes the settings after a change; a file that cannot be written (or one a newer twa wrote)
 // stays as it is.
-tal::Task<void> Screen::kept_settings() {
+tal::Task<void> Screen::keep_settings() {
     try {
         co_await options_->settings().write();
     } catch (const std::exception&) {
@@ -292,24 +292,24 @@ tal::Task<void> Screen::kept_settings() {
 
 // An option asked to be changed in the card of the options: a new key for a command or a switch,
 // or another program for a rule; the folders visited most forgotten.
-void Screen::asked_option(const OptionAsked& what) {
+void Screen::change_option(const OptionAsked& what) {
     const tal::Path folder = texts_folder(*options_);
 
     switch (what.what) {
         case OptionAsked::What::key: recording(what.id); break;
-        case OptionAsked::What::rule: works_.run(reruled(what.id)); break;
+        case OptionAsked::What::rule: works_.run(ask_rule(what.id)); break;
         case OptionAsked::What::sample:
-            if (!folder.empty()) works_.run(sampled(folder));
+            if (!folder.empty()) works_.run(save_template(folder));
 
             break;
         case OptionAsked::What::fill:
-            if (!folder.empty()) works_.run(completed(folder, what.id));
+            if (!folder.empty()) works_.run(fill_missing(folder, what.id));
 
             break;
         case OptionAsked::What::secret: keying(what.id); break;
         case OptionAsked::What::imdb: imdb_asked(); break;
         case OptionAsked::What::unfound: library_->unfounding(tal::Path::restored(what.id)); break;
-        case OptionAsked::What::unvisited: workspace_->unvisited(); break;
+        case OptionAsked::What::unvisited: workspace_->forget_visits(); break;
     }
 }
 
@@ -399,7 +399,7 @@ tal::Task<void> Screen::imdb_sized(std::weak_ptr<ImdbForm> form) {
         for (const std::uint64_t one : *sizes) *all += one;
     }
 
-    open->sized(all, crew_size_, names_size_);
+    open->take_sizes(all, crew_size_, names_size_);
 }
 
 // The index of IMDb and its crew, and what is left of their files, taken away; IMDb answers
@@ -497,12 +497,12 @@ void Screen::keying(std::string source) {
     const std::weak_ptr<KeyForm> held = form;
 
     hooks_.add(form->on<KeyGiven>([this, held, source](KeyGiven& what) {
-        works_.run(keyed(held, source, std::move(what.key), what.checked));
+        works_.run(keep_key(held, source, std::move(what.key), what.checked));
         tal::crypto::wiped(what.key);
     }));
-    hooks_.add(form->on<KeyForgotten>([this, held, source](KeyForgotten&) { works_.run(keyed(held, source, std::nullopt, false)); }));
+    hooks_.add(form->on<KeyForgotten>([this, held, source](KeyForgotten&) { works_.run(keep_key(held, source, std::nullopt, false)); }));
 
-    if (shown(form) != nullptr) form->focused();
+    if (shown(form) != nullptr) form->focus_first();
 }
 
 // Keeps `key` as the key of the source `source` in the system's store, `checked` with the source
@@ -510,7 +510,7 @@ void Screen::keying(std::string source) {
 // not know), or forgets it without one; the window `form` closes once that went, or says why it
 // did not: the source refusing the key (nothing kept), or not reached (the key may be saved
 // without checking).
-tal::Task<void> Screen::keyed(std::weak_ptr<KeyForm> form, std::string source, std::optional<std::string> key, bool checked) {
+tal::Task<void> Screen::keep_key(std::weak_ptr<KeyForm> form, std::string source, std::optional<std::string> key, bool checked) {
     std::string trouble;
     const bool hearing = source == "acoustid";
     const std::string secret{hearing ? acoustid_secret : tmdb_secret};
@@ -538,9 +538,9 @@ tal::Task<void> Screen::keyed(std::weak_ptr<KeyForm> form, std::string source, s
         const std::shared_ptr<KeyForm> window = form.lock();
 
         if (!unreached.empty() || !*kept) {
-            if (window != nullptr && !unreached.empty()) window->unreached(said::sources::key_unreached(unreached));
-            else if (window != nullptr && hearing) window->refused(said::sources::key_refused(source_named(source), std::to_string(answer.status), refusal_of(answer)) + " " + said::sources::key_user_acoustid());
-            else if (window != nullptr) window->refused(said::sources::key_refused(source_named(source), std::to_string(answer.status), refusal_of(answer)));
+            if (window != nullptr && !unreached.empty()) window->say_unreached(said::sources::key_unreached(unreached));
+            else if (window != nullptr && hearing) window->refuse(said::sources::key_refused(source_named(source), std::to_string(answer.status), refusal_of(answer)) + " " + said::sources::key_user_acoustid());
+            else if (window != nullptr) window->refuse(said::sources::key_refused(source_named(source), std::to_string(answer.status), refusal_of(answer)));
 
             tal::crypto::wiped(*key);
 
@@ -560,14 +560,14 @@ tal::Task<void> Screen::keyed(std::weak_ptr<KeyForm> form, std::string source, s
     const std::shared_ptr<KeyForm> window = form.lock();
 
     if (!trouble.empty()) {
-        if (window != nullptr) window->refused(said::sources::unsaved(trouble));
+        if (window != nullptr) window->refuse(said::sources::unsaved(trouble));
 
         co_return;
     }
 
     if (window != nullptr) window->close();
 
-    options_->touched();
+    options_->tell_touched();
 }
 
 // What the source says of a key it refuses in `answer`: TMDB's "status_message", AcoustID's
@@ -589,7 +589,7 @@ std::string Screen::refusal_of(const tal::net::Response& answer) {
 // changes (`reread`); while there is no folder yet, the one it would be in is watched until it is
 // made. A disk that cannot watch, or a folder of settings that is not there, leaves the languages
 // read once.
-tal::Task<void> Screen::translated(tal::Path folder, bool first) {
+tal::Task<void> Screen::read_translations(tal::Path folder, bool first) {
     if (first) {
         tal::Task<void> reading = reread(folder);
 
@@ -658,7 +658,7 @@ tal::Task<void> Screen::reread(tal::Path folder) {
 // "Save the template": English to translate, written as `template_file` in `folder` (made when it
 // is not there, and twa's folder of settings that holds it too), and a window that says where, or
 // why not; the folder is watched from then on when it was not yet (`translated`).
-tal::Task<void> Screen::sampled(tal::Path folder) {
+tal::Task<void> Screen::save_template(tal::Path folder) {
     const tal::Path file = folder / template_file;
 
     try {
@@ -683,20 +683,20 @@ tal::Task<void> Screen::sampled(tal::Path folder) {
 
         co_await std::move(writing);
     } catch (const tal::Trouble& why) {
-        said_back(said::options::unwritten(file.text(), why.what()));
+        say_back(said::options::unwritten(file.text(), why.what()));
 
         co_return;
     }
 
-    said_back(said::options::sampled(file.text()));
+    say_back(said::options::sampled(file.text()));
 
-    if (!texts_watched_) works_.run(translated(folder, true));
+    if (!texts_watched_) works_.run(read_translations(folder, true));
 }
 
 // "Fill in missing": the file of the person's language `code` in `folder` with the texts it lacks
 // in English (`Translations::filled`), and a window that says how many, that none were missing, or
 // why it could not be written; nothing for a language not their own.
-tal::Task<void> Screen::completed(tal::Path folder, std::string code) {
+tal::Task<void> Screen::fill_missing(tal::Path folder, std::string code) {
     const Translation* one = options_->translations().find(code);
     std::size_t added = 0;
     const std::optional<std::string> text = one != nullptr ? options_->translations().filled(code, added) : std::nullopt;
@@ -706,7 +706,7 @@ tal::Task<void> Screen::completed(tal::Path folder, std::string code) {
     const std::string name = one->file;
 
     if (added == 0) {
-        said_back(said::options::full(name));
+        say_back(said::options::full(name));
 
         co_return;
     }
@@ -717,16 +717,16 @@ tal::Task<void> Screen::completed(tal::Path folder, std::string code) {
 
         co_await std::move(writing);
     } catch (const tal::Trouble& why) {
-        said_back(said::options::unwritten(name, why.what()));
+        say_back(said::options::unwritten(name, why.what()));
 
         co_return;
     }
 
-    said_back(said::options::filled(added, std::to_string(added), name));
+    say_back(said::options::filled(added, std::to_string(added), name));
 }
 
 // A window of the options that says `text`, with OK.
-void Screen::said_back(std::string text) {
+void Screen::say_back(std::string text) {
     auto ok = std::make_shared<tal::Action>("OK");
 
     (void)shown(std::make_shared<tal::Message>(said::options::title(), std::move(text), std::vector<std::shared_ptr<tal::Action>>{ok}));
@@ -766,7 +766,7 @@ void Screen::recording(const std::string& id) {
 
 // Another program for the rule of `extension`: "Open with" for files of it, the programs the
 // system has for them, then "Other program…"; the one taken becomes the rule.
-tal::Task<void> Screen::reruled(std::string extension) {
+tal::Task<void> Screen::ask_rule(std::string extension) {
     std::vector<tal::Application> programs;
 
     try {
@@ -804,7 +804,7 @@ void Screen::about() {
 }
 
 // The whole text of the licence `which` in a card of the active pane.
-void Screen::licenced(Licence which) {
+void Screen::show_licence(Licence which) {
     if (Pane* pane = workspace_->active()) (void)workspace_->add(std::make_shared<LicenceCard>(which), *pane);
 }
 

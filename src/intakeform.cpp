@@ -906,7 +906,7 @@ void IntakeForm::onward(std::size_t item) {
 }
 
 // The focus goes to the list once the window is shown.
-void IntakeForm::focused() { standing_focus_ = twa::standing(*this, *list_); }
+void IntakeForm::focus_first() { standing_focus_ = twa::standing(*this, *list_); }
 
 // Most of the room: nine tenths across, all but four rows down.
 tal::Size IntakeForm::measure(tal::Limits room) const {

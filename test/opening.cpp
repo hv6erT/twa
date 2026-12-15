@@ -74,7 +74,7 @@ struct Shown {
         screen = std::make_shared<Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes}, tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"}, std::move(layout));
         (void)layers->open(screen);
         scene.show(document);
-        screen->begun();
+        screen->begin();
         QUIETED(desk.loop);
         scene.wait(0ms);
     }

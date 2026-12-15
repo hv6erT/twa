@@ -113,7 +113,7 @@ struct Shown {
                                                Path{"/Oczekujące"}, std::nullopt, twa::trial::settings_of(desk));
         (void)layers->open(screen);
         scene.show(document);
-        screen->begun();
+        screen->begin();
         settled();
         screen->workspace().lay("cols2");
 

@@ -310,7 +310,7 @@ Arrangement arranged(const tal::json::Value& record, tal::Port<tal::fs::Files> f
 
 // Keeps only the folder cards of `made`, each pane's shown card staying shown when it is one; a
 // pane left with none shows `home` of `files`, sorted by `sorting`.
-void foldered(Arrangement& made, tal::Port<tal::fs::Files> files, const tal::Path& home, Sorting sorting) {
+void keep_folder_cards(Arrangement& made, tal::Port<tal::fs::Files> files, const tal::Path& home, Sorting sorting) {
     for (Deck& deck : made.decks) {
         const Card* shown = deck.shown < deck.cards.size() ? deck.cards[deck.shown].get() : nullptr;
 

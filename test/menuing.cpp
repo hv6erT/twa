@@ -55,7 +55,7 @@ struct Shown {
                                           tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"}, std::move(layout), std::move(settings));
         (void)layers->open(screen);
         scene.show(document);
-        screen->begun();
+        screen->begin();
         QUIETED(desk.loop);
         scene.wait(0ms);
     }
@@ -430,7 +430,7 @@ TRIAL("Main menu: settings and a layout of a newer twa are read and left as they
 
     (void)layers.open(screen);
     scene.show(document);
-    screen->begun();
+    screen->begin();
     settled(desk, scene);
 
     OUGHT(screen->notices().empty());

@@ -60,7 +60,7 @@ struct Shown {
         screen = std::make_shared<Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes}, tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"}, std::move(layout), std::move(settings));
         (void)layers->open(screen);
         scene.show(document);
-        screen->begun();
+        screen->begin();
         QUIETED(desk.loop);
         scene.wait(0ms);
     }
@@ -264,7 +264,7 @@ TRIAL("Screen: a pane chosen by keys and the mouse") {
     QUIETED(desk.loop);
     scene.wait(0ms);
     scene.press(Key{U'a'});
-    screen.opened_in();
+    screen.open_in();
     scene.wait(0ms);
 
     OUGHT(space.choosing());
@@ -275,12 +275,12 @@ TRIAL("Screen: a pane chosen by keys and the mouse") {
     OUGHT(!space.choosing());
     OUGHT(scene.row(29).find(twa::said::choose::open("A")) == std::string::npos);
 
-    screen.opened_in();
+    screen.open_in();
     scene.press(Key{Code::escape});
 
     OUGHT(!space.choosing());
 
-    screen.opened_in();
+    screen.open_in();
     scene.press(Key{twa::said::choose::key().front() == 'K' ? U'k' : U'n'});
     QUIETED(desk.loop);
 
@@ -288,7 +288,7 @@ TRIAL("Screen: a pane chosen by keys and the mouse") {
     SAME(titles(screen), (std::vector<std::string>{"A", "home"}));
 
     scene.press(Key{Code::pageup, Mods{.ctrl = true}});
-    screen.opened_in();
+    screen.open_in();
     scene.press(Key{U'2'});
     QUIETED(desk.loop);
 
@@ -296,7 +296,7 @@ TRIAL("Screen: a pane chosen by keys and the mouse") {
     SAME(space.active(), space.panes()[1]);
 
     (void)space.focus(1);
-    screen.opened_in();
+    screen.open_in();
     scene.press(Key{Code::enter});
     QUIETED(desk.loop);
 
@@ -329,7 +329,7 @@ TRIAL("Screen: the strips of cards and the foot of the screen with the mouse") {
     SAME(pile(screen, 1), (std::vector<std::string>{"home", "home"}));
     SAME(space.active(), space.panes()[0]);
 
-    screen.queued();
+    screen.show_queue();
     scene.wait(0ms);
 
     OUGHT(scene.row(1).find("◆ " + twa::said::operations::title()) != std::string::npos);
@@ -545,7 +545,7 @@ TRIAL("Screen: the window of layouts, and the options of its layouts") {
     twa::Workspace& space = screen.workspace();
     const auto gallery = [&shown]() -> twa::Gallery& { return dynamic_cast<twa::LayoutsForm&>(*shown.layers->top()).gallery(); };
 
-    screen.layouted();
+    screen.show_layouts();
     scene.wait(0ms);
 
     SAME(*gallery().at, std::size_t{0});
@@ -587,7 +587,7 @@ TRIAL("Screen: the window of layouts, and the options of its layouts") {
     SAME(pile(screen, 1), std::vector<std::string>{"home"});
     OUGHT(pile(screen, 2).empty() && pile(screen, 3).empty());
 
-    screen.layouted();
+    screen.show_layouts();
     scene.wait(0ms);
 
     SAME(*gallery().at, std::size_t{3});
@@ -607,7 +607,7 @@ TRIAL("Screen: the window of layouts, and the options of its layouts") {
     SAME(pile(screen, 2), std::vector<std::string>{"home"});
     OUGHT(pile(screen, 1).empty());
 
-    screen.layouted();
+    screen.show_layouts();
     scene.wait(0ms);
 
     Spot one{-1, -1};
@@ -646,7 +646,7 @@ TRIAL("Screen: the window of layouts, and the options of its layouts") {
 
     space.lay("grid4");
 
-    screen.layouted();
+    screen.show_layouts();
     scene.wait(0ms);
     scene.click({108, 29});
     scene.wait(0ms);
@@ -654,7 +654,7 @@ TRIAL("Screen: the window of layouts, and the options of its layouts") {
     OUGHT(shown.layers->top() == shown.screen.get());
     SAME(space.active(), space.panes()[3]);
 
-    screen.optioned(twa::OptionsPart::layouts);
+    screen.show_options(twa::OptionsPart::layouts);
     scene.wait(0ms);
 
     twa::Options& options = screen.options();
@@ -706,7 +706,7 @@ TRIAL("Screen: the window of layouts, and the options of its layouts") {
 
     SAME(options.offered(), (std::vector<std::string>{"one", "cols2"}));
 
-    screen.layouted();
+    screen.show_layouts();
     scene.wait(0ms);
 
     SAME(gallery().offered(), (std::vector<std::string>{"one", "cols2"}));

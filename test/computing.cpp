@@ -49,7 +49,7 @@ struct Shown {
                                                tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"}, std::move(layout), twa::trial::settings_of(desk, settings));
         (void)layers->open(screen);
         scene.show(document);
-        screen->begun();
+        screen->begin();
         QUIETED(desk.loop);
         scene.wait(0ms);
     }
@@ -318,7 +318,7 @@ TRIAL("This computer: its options, the system's folders and the frequent ones, c
 
     how.frequent = true;
     options.listing(how);
-    shown.screen->optioned(twa::OptionsPart::panes);
+    shown.screen->show_options(twa::OptionsPart::panes);
     settled(desk, scene);
 
     const std::optional<tal::Spot> clear = scene.where(twa::said::options::choices::frequent_clear());

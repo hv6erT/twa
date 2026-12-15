@@ -793,7 +793,7 @@ void FolderView::show_count() {
     std::uint64_t bytes = 0;
 
     for (const tal::fs::Entry& one : chosen)
-        if (!foldered(one)) bytes += one.size;
+        if (!keep_folder_cards(one)) bytes += one.size;
 
     status_->text = said::folder::marked(std::to_string(chosen.size()), std::to_string(many), tal::text::size(bytes)) + room;
 }

@@ -72,16 +72,16 @@ public:
 
     [[nodiscard]] tal::Label& note() const { return *note_; }
 
-    void dropped();
+    void drop_offers();
 
-    void browsed(const tal::Path& folder);
+    void take_browsed(const tal::Path& folder);
 
-    void pointed(const tal::Path& folder, std::size_t pane);
+    void take_pointed(const tal::Path& folder, std::size_t pane);
 
-    void focused();
+    void focus_first();
 
 private:
-    tal::Task<void> listed(tal::Path folder);
+    tal::Task<void> list_folders(tal::Path folder);
 
     tal::Port<tal::fs::Files> files_;
     std::vector<Offer> offered_;
@@ -122,11 +122,11 @@ public:
 
     [[nodiscard]] tal::Label& note() const { return *note_; }
 
-    void refused(std::string why);
+    void refuse(std::string why);
 
-    void browsed(const tal::Path& folder);
+    void take_browsed(const tal::Path& folder);
 
-    void focused();
+    void focus_first();
 
 private:
     tal::Field* field_ = nullptr;
@@ -146,7 +146,7 @@ public:
 
     [[nodiscard]] tal::Tick* always() const { return always_; }
 
-    void focused();
+    void focus_first();
 
 private:
     std::shared_ptr<Operation> asking_;
@@ -198,7 +198,7 @@ public:
     [[nodiscard]] tal::Tick* always() const { return always_; }
 
 private:
-    void picked(std::size_t row);
+    void pick(std::size_t row);
 
     std::shared_ptr<Programs> programs_;
     tal::List* list_ = nullptr;
@@ -230,11 +230,11 @@ public:
 
     [[nodiscard]] tal::Field& field() const { return *field_; }
 
-    void refused(std::string why);
+    void refuse(std::string why);
 
-    void unreached(std::string why);
+    void say_unreached(std::string why);
 
-    void focused();
+    void focus_first();
 
 private:
     tal::Field* field_ = nullptr;
@@ -259,7 +259,7 @@ public:
 
     [[nodiscard]] const tal::Action& removing() const { return *remove_; }
 
-    void focused();
+    void focus_first();
 
 private:
     std::string name_;
@@ -283,7 +283,7 @@ class ImdbForm : public tal::Form {
 public:
     ImdbForm(bool held, bool crew, bool named, bool adding = false);
 
-    void sized(std::optional<std::uint64_t> files, std::optional<std::uint64_t> crew, std::optional<std::uint64_t> names);
+    void take_sizes(std::optional<std::uint64_t> files, std::optional<std::uint64_t> crew, std::optional<std::uint64_t> names);
 
     [[nodiscard]] std::string said() const { return *size_->text; }
 
@@ -294,7 +294,7 @@ public:
     [[nodiscard]] tal::Tick& names() const { return *names_; }
 
 private:
-    void summed();
+    void show_sum();
 
     tal::Label* size_ = nullptr;
     tal::Tick* crew_ = nullptr;
@@ -330,9 +330,9 @@ public:
 
     [[nodiscard]] tal::Tick* remember() const { return remember_; }
 
-    void refused(std::string why);
+    void refuse(std::string why);
 
-    void focused();
+    void focus_first();
 
 private:
     [[nodiscard]] tal::Field& labeled(std::string label);
@@ -374,9 +374,9 @@ public:
     [[nodiscard]] const Holder* holder() const { return holder_; }
 
 private:
-    void recorded(tal::Key one);
+    void take_recorded(tal::Key one);
 
-    void chosen(ShortcutChosen::Way way);
+    void choose(ShortcutChosen::Way way);
 
     std::vector<Holder> holders_;
     std::optional<tal::Key> got_;

@@ -121,7 +121,7 @@ public:
 
     bool move_source(std::size_t from, std::size_t to);
 
-    void touched() const;
+    void tell_touched() const;
 
     [[nodiscard]] std::map<std::string, Rule, std::less<>> rules() const;
 
@@ -231,7 +231,7 @@ public:
 
     [[nodiscard]] const std::optional<std::string>& tried() const { return tried_; }
 
-    void tried(std::optional<std::string> name);
+    void try_skin(std::optional<std::string> name);
 
     [[nodiscard]] const Skin& shown_skin() const;
 
@@ -246,11 +246,11 @@ public:
 
 private:
     template <typename T>
-    void settled(tal::Setting<T> one, const T& value);
+    void settle(tal::Setting<T> one, const T& value);
 
-    void altered() const;
+    void tell_altered() const;
 
-    void ruled(const std::map<std::string, Rule, std::less<>>& all);
+    void set_rules(const std::map<std::string, Rule, std::less<>>& all);
 
     std::shared_ptr<tal::Settings> settings_;
     std::vector<KeyEntry> catalogue_;
@@ -299,7 +299,7 @@ public:
 
     [[nodiscard]] const std::vector<tal::fs::Share>& kept() const { return kept_; }
 
-    void kept(std::vector<tal::fs::Share> places);
+    void keep_places(std::vector<tal::fs::Share> places);
 
     void forget(const tal::fs::Share& one) const;
 
@@ -354,11 +354,11 @@ private:
 
     [[nodiscard]] OptionsCard& options_card() const;
 
-    void chosen();
+    void sync_tree();
 
-    void headed();
+    void show_head();
 
-    void shown();
+    void show();
 
     tal::List* parts_ = nullptr;
     tal::Field* find_ = nullptr;

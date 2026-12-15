@@ -23,7 +23,7 @@ public:
 
     void logging_in(const LoginAsked& asked);
 
-    void placed_anew();
+    void show_places();
 
 private:
     void gio_login(const LoginAsked& asked);

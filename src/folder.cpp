@@ -275,7 +275,7 @@ bool FolderCard::rename() {
 
     naming_ = Naming{entry->where, std::min(cursor_, rows_->rows() - 1)};
 
-    NamingBegun told_on{name, name_cursor(name, foldered(*entry)), {}};
+    NamingBegun told_on{name, name_cursor(name, keep_folder_cards(*entry)), {}};
 
     tell(told_on);
 
@@ -857,7 +857,7 @@ void FolderCard::pick(std::size_t row) {
         return;
     }
 
-    if (foldered(one.entry)) {
+    if (keep_folder_cards(one.entry)) {
         go(one.entry.where);
 
         return;
@@ -892,7 +892,7 @@ tal::Task<std::vector<Place>> FolderCard::known_read() {
             tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(*where);
             const std::optional<tal::fs::Entry> entry = co_await std::move(looking);
 
-            if (!entry || !foldered(*entry)) continue;
+            if (!entry || !keep_folder_cards(*entry)) continue;
 
             Place place{Place::Kind::known, one.name};
 
@@ -1032,7 +1032,7 @@ std::optional<tal::Path> FolderCard::destination(std::size_t row) const {
 
     if (one.up && one.entry.where.empty()) return std::nullopt;
 
-    return foldered(one.entry) ? std::optional<tal::Path>{reached(one.entry)} : std::nullopt;
+    return keep_folder_cards(one.entry) ? std::optional<tal::Path>{reached(one.entry)} : std::nullopt;
 }
 
 // The cursor to the first name, from the cursor on and round the end, that starts with `start`
@@ -1512,8 +1512,8 @@ std::vector<tal::fs::Entry> FolderCard::in_order(std::vector<tal::fs::Entry> ent
     std::stable_sort(keyed.begin(), keyed.end(), [&](const std::pair<std::string, std::size_t>& left, const std::pair<std::string, std::size_t>& right) {
         const tal::fs::Entry& one = entries[left.second];
         const tal::fs::Entry& two = entries[right.second];
-        const bool first = foldered(one);
-        const bool second = foldered(two);
+        const bool first = keep_folder_cards(one);
+        const bool second = keep_folder_cards(two);
 
         if (first != second && folders_first) return first;
 

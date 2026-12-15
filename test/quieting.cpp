@@ -134,7 +134,7 @@ TRIAL("Quiet: the usual way through a library throws no trouble of the files") {
 
     (void)layers->open(screen);
     scene.show(document);
-    screen->begun();
+    screen->begin();
     settled();
     scene.press(*tal::Key::from_string("Alt+U"));
     settled();

@@ -157,7 +157,7 @@ public:
 
     [[nodiscard]] tal::Label& jump() const { return *jump_; }
 
-    void focused();
+    void focus_first();
 
     void network(std::shared_ptr<Places> kept) { folders_->network(std::move(kept)); }
 

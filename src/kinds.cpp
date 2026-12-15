@@ -35,7 +35,7 @@ bool among(const std::array<std::string_view, N>& known, std::string_view ending
 // in any case, says: a film, music, an image, an archive, a text or a document; anything else is
 // "other".
 FileKind file_kind(const tal::fs::Entry& one) {
-    if (foldered(one)) return FileKind::folder;
+    if (keep_folder_cards(one)) return FileKind::folder;
 
     const std::string ending = tal::text::lowered(one.where.extension());
 

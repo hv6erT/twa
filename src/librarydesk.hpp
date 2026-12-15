@@ -31,7 +31,7 @@ public:
 
     [[nodiscard]] std::optional<std::pair<tal::Path, Library>> reviewed() const;
 
-    void historied();
+    void show_history();
 
     void founding();
 
@@ -42,7 +42,7 @@ public:
 private:
     [[nodiscard]] tal::Task<void> unfound_asked(tal::Path root);
 
-    [[nodiscard]] tal::Task<void> unfounded(tal::Path root, bool erasing);
+    [[nodiscard]] tal::Task<void> remove_library(tal::Path root, bool erasing);
 
     [[nodiscard]] tal::Task<void> reverting(std::weak_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
 

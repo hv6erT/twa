@@ -74,7 +74,7 @@ struct Shown {
         screen->workspace().recall_in(tal::Port<tal::fs::Files>{desk.memory}, Path{"/cfg/listings"});
         (void)layers->open(screen);
         scene.show(document);
-        screen->begun();
+        screen->begin();
         QUIETED(desk.loop);
         scene.wait(0ms);
     }
@@ -242,7 +242,7 @@ TRIAL("Recall: a late share shows the memory's list, faint and inert, till it an
 
     card.point("a.mkv");
 
-    shown.screen->refreshed();
+    shown.screen->refresh_commands();
 
     for (const char* id : {"trash", "copy", "rename", "properties", "select-all", "folder-new"}) OUGHT(!shown.screen->commands().find(id)->enabled());
 

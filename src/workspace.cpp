@@ -114,9 +114,9 @@ Workspace::Workspace() {
                     }
 
                     active_ = pane->weak_from_this();
-                    touched(*pane);
-                    lit(pane);
-                    told();
+                    touch(*pane);
+                    light(pane);
+                    tell_shown();
 
                     return;
                 }
@@ -218,11 +218,11 @@ void Workspace::hold(std::vector<Deck> decks, std::string_view layout, std::vect
     }
 
     active_ = made.front()->weak_from_this();
-    placed(std::move(made), found->id, parts);
-    remembered();
-    lit(active());
-    renumbered();
-    told();
+    place(std::move(made), found->id, parts);
+    give_habits();
+    light(active());
+    renumber();
+    tell_shown();
 }
 
 // Every card, pane after pane, each pane's in order.
@@ -240,10 +240,10 @@ Card& Workspace::add(std::shared_ptr<Card> card, Pane& into) {
     Card& made = *card;
 
     into.put(std::move(card), into.cards().size());
-    remembered();
+    give_habits();
     into.show(made);
     activate(into);
-    arrowed();
+    point_arrows();
 
     return made;
 }
@@ -252,7 +252,7 @@ Card& Workspace::add(std::shared_ptr<Card> card, Pane& into) {
 // now on; the folder cards reading take it at once (`FolderCard::remember`).
 void Workspace::recall_in(tal::Port<tal::fs::Files> files, tal::Path place) {
     recall_->keep_in(std::move(files), std::move(place));
-    remembered();
+    give_habits();
 }
 
 // Gives every folder card the habits of the folders (`habits`: the orders and the columns chosen by
@@ -260,7 +260,7 @@ void Workspace::recall_in(tal::Port<tal::fs::Files> files, tal::Path place) {
 // network kept (`places`), which this computer shows and a share gone into joins, the visits of the
 // folders (`visits`), which this computer shows the most of, the memory of the lists of folders on
 // the network (`recall`) and the favourites; every tree gets those places too, for its network.
-void Workspace::remembered() {
+void Workspace::give_habits() {
     for (Card* one : cards())
         if (auto* folder = dynamic_cast<FolderCard*>(one)) {
             folder->remember(habits_, places_, visits_, recall_);
@@ -271,7 +271,7 @@ void Workspace::remembered() {
 }
 
 // Forgets every visit of the folders: the folder cards of this computer show none visited most.
-void Workspace::unvisited() {
+void Workspace::forget_visits() {
     visits_->clear();
 
     for (Card* one : cards())
@@ -306,8 +306,8 @@ bool Workspace::close(Card& card, bool anyway) {
 
     if (pane == active()) activate(*pane);
 
-    arrowed();
-    told();
+    point_arrows();
+    tell_shown();
 
     return true;
 }
@@ -322,9 +322,9 @@ bool Workspace::replace(Card& card, std::shared_ptr<Card> made) {
 
     pane->put(std::move(made), *pane->place_of(card));
     (void)pane->take(card);
-    remembered();
-    arrowed();
-    told();
+    give_habits();
+    point_arrows();
+    tell_shown();
 
     return true;
 }
@@ -351,7 +351,7 @@ bool Workspace::move(Card& card, Pane& into, std::optional<std::size_t> slot) {
 
         into.put(std::move(held), gap > at ? gap - 1 : gap);
         into.show(*was);
-        told();
+        tell_shown();
 
         return true;
     }
@@ -361,7 +361,7 @@ bool Workspace::move(Card& card, Pane& into, std::optional<std::size_t> slot) {
     into.put(std::move(held), gap);
     into.show(card);
     activate(into);
-    arrowed();
+    point_arrows();
 
     return true;
 }
@@ -374,7 +374,7 @@ void Workspace::pick(Card& card) {
 
     pane->show(card);
     activate(*pane);
-    arrowed();
+    point_arrows();
 }
 
 // Shows in the active pane the card after its shown one (before it, when `back`), round the ends.
@@ -388,7 +388,7 @@ void Workspace::cycle(bool back) {
 
     pane->show(*pane->cards()[back ? (at + many - 1) % many : (at + 1) % many]);
     activate(*pane);
-    arrowed();
+    point_arrows();
 }
 
 // Lays the panes out as the layout called `layout` says (another name does nothing), its cell
@@ -433,8 +433,8 @@ void Workspace::lay(std::string_view layout, std::optional<std::size_t> chosen) 
 
     for (Pane* one : old) (void)one->parent()->children().remove(*one);
 
-    placed(std::move(made), found->id, {});
-    renumbered();
+    place(std::move(made), found->id, {});
+    renumber();
 
     if (!stays && taking != nullptr && showing != nullptr) taking->show(*showing);
 
@@ -444,7 +444,7 @@ void Workspace::lay(std::string_view layout, std::optional<std::size_t> chosen) 
 
     if (lit != nullptr) activate(*lit);
 
-    arrowed();
+    point_arrows();
 }
 
 // Every pane in the language spoken now (`Pane::respoken`); when the focus was in the active pane,
@@ -494,10 +494,10 @@ Pane* Workspace::active() const {
 // is not in its view, and waits too.
 void Workspace::activate(Pane& pane) {
     active_ = pane.weak_from_this();
-    touched(pane);
+    touch(pane);
     focusing_.reset();
-    lit(&pane);
-    told();
+    light(&pane);
+    tell_shown();
     pane.focus_in();
 
     const tal::Document* in = document();
@@ -612,7 +612,7 @@ Pane* Workspace::pane_of(const Card& one) const {
 
 // Points every card that points at another (`Card::pointed`: one that follows a folder card, a tree
 // that leads one) at the number of the pane holding that one, and at nothing when no pane does.
-void Workspace::arrowed() {
+void Workspace::point_arrows() {
     for (Card* one : cards()) {
         const Card* to = one->pointed();
         const Pane* pane = to != nullptr ? pane_of(*to) : nullptr;
@@ -626,8 +626,8 @@ void Workspace::arrowed() {
 // `open`: of `entry` of `files`, a `folder` or not, from the card `card`) or moves the card `card`.
 void Workspace::choose(Choice one) {
     choice_ = std::move(one);
-    targeted();
-    told();
+    veil();
+    tell_shown();
 }
 
 // The kind of the choice under way, or none.
@@ -655,8 +655,8 @@ void Workspace::unchosen() {
     if (!choice_) return;
 
     choice_.reset();
-    targeted();
-    told();
+    veil();
+    tell_shown();
 }
 
 // The workspace as the layout keeps it: its version (`layout_version`), the layout, pane after pane
@@ -708,7 +708,7 @@ tal::json::Value Workspace::saved() const {
 // Holds `panes` laid out as the layout called `layout` (which there is) says, in place of what it
 // held, listening to what is dropped on each; `parts` gives the parts of the splits, in the order
 // `saved` keeps them, when there are as many as the splits have children.
-void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::string& layout, const std::vector<double>& parts) {
+void Workspace::place(std::vector<std::shared_ptr<Pane>> panes, const std::string& layout, const std::vector<double>& parts) {
     for (const std::shared_ptr<Pane>& one : panes) one->hints(hints_);
 
     const Layout& found = *layout_of(layout);
@@ -738,7 +738,7 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
             }
     }
 
-    for (const std::shared_ptr<Pane>& one : panes) heard(*one);
+    for (const std::shared_ptr<Pane>& one : panes) listen_to(*one);
 }
 
 // Listens to `pane`: what is dropped on it, its strip picking, closing, asking for, lifting and
@@ -755,16 +755,16 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 // and places forgotten asked for and what goes to the journal (`FinishAsked`, `LoginAsked`,
 // `PlaceForgetAsked`, `Journaled`, `RevertAsked`, `ReturnAsked`), and a card that follows asking
 // for one of another kind (`RefitAsked`); these all as they are (`relay`).
-void Workspace::heard(Pane& pane) {
+void Workspace::listen_to(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
-    hooks.add(pane.on<tal::Dropped>([this, &pane](tal::Dropped& what) { dropped(pane, what); }));
+    hooks.add(pane.on<tal::Dropped>([this, &pane](tal::Dropped& what) { take_drop(pane, what); }));
     hooks.add(pane.on<CardPicked>([this](CardPicked& what) { pick(what.card); }));
     hooks.add(pane.on<CloseAsked>([this](CloseAsked& what) { (void)close(what.card); }));
-    hooks.add(pane.on<CardLifted>([this](CardLifted& what) { lifted(what.card); }));
-    hooks.add(pane.on<CardLanded>([this](CardLanded&) { landed(); }));
+    hooks.add(pane.on<CardLifted>([this](CardLifted& what) { lift(what.card); }));
+    hooks.add(pane.on<CardLanded>([this](CardLanded&) { land(); }));
     hooks.add(pane.on<EntriesLanded>([this](EntriesLanded& what) {
-        bypassed();
+        clear_aims();
         notified(what);
     }));
     relay<CardMenuAsked, FileOpenAsked, Filtered, OptionAsked, TaskAsked, SaveAsked, LinkGiven, SaveEnded, CheckAsked, ChecksAsked, ReleasesAsked, ReportAsked, SideShowAsked,
@@ -780,19 +780,19 @@ void Workspace::relay(tal::Hooks& hooks, Pane& pane) {
 }
 
 // Numbers the panes in order and points the cards that follow others at their panes.
-void Workspace::renumbered() {
+void Workspace::renumber() {
     const std::vector<Pane*> all = panes();
 
     for (std::size_t at = 0; at < all.size(); ++at) all[at]->number(at + 1);
 
-    arrowed();
+    point_arrows();
 }
 
 // What was dropped on `onto`: a card carried to its strip goes into the gap aimed at; one carried
 // to its view goes to the end of its cards, unless it is the pane's own. Entries are copied or
 // moved (`Delivered`) into the folder of the row they fell on when that row is lit (`landing`;
 // nothing when it is not), else into the pane's folder when the pane takes them.
-void Workspace::dropped(Pane& onto, const tal::Dropped& what) {
+void Workspace::take_drop(Pane& onto, const tal::Dropped& what) {
     const bool receiving = onto.receiving();
     const std::optional<Pane::Aim> aim = onto.aimed();
 
@@ -840,7 +840,7 @@ void Workspace::dropped(Pane& onto, const tal::Dropped& what) {
 
 // A card lifted off its pane's strip: the panes are chosen meanwhile (a pane chosen by the keys
 // takes the card at the end of its own), and its pane shows it carried; told on as `CardLifted`.
-void Workspace::lifted(Card& card) {
+void Workspace::lift(Card& card) {
     choose(Choice{Choice::Kind::card, false, card.weak_from_this()});
 
     if (Pane* pane = pane_of(card)) pane->holding(&card);
@@ -852,10 +852,10 @@ void Workspace::lifted(Card& card) {
 
 // The card carried landed, or was given up: the choice ends, and no pane holds or aims anymore;
 // told on as `CardLanded`.
-void Workspace::landed() {
+void Workspace::land() {
     for (Pane* one : panes()) one->holding(nullptr);
 
-    bypassed();
+    clear_aims();
     unchosen();
 
     CardLanded told_on;
@@ -865,7 +865,7 @@ void Workspace::landed() {
 
 // What is carried is over something besides the panes, or landed: no pane takes entries or aims
 // a card, no row of a folder view is lit.
-void Workspace::bypassed() {
+void Workspace::clear_aims() {
     spring_.reset();
 
     for (Pane* one : panes()) {
@@ -889,7 +889,7 @@ void Workspace::hints(std::vector<std::string> lines) {
 
 // Entries carried over `landed`, a row of a folder view of `pane` that takes them (or none): a wait
 // over the same row goes on, one over another row begins, its row filling from the left a tenth
-// of the way every 100 ms (`ticked`); anything else gives it up.
+// of the way every 100 ms (`tick`); anything else gives it up.
 void Workspace::sprung(Pane* pane, const std::optional<Landing>& landed) {
     if (pane == nullptr || !landed || dynamic_cast<FolderView*>(pane->view()) == nullptr) {
         spring_.reset();
@@ -909,13 +909,13 @@ void Workspace::sprung(Pane* pane, const std::optional<Landing>& landed) {
     spring_->pane = pane->weak_from_this();
     spring_->row = landed->row;
     spring_->folder = landed->folder;
-    spring_->timer = in->after(spring_step, [this](tal::Timer& self) { ticked(self); });
+    spring_->timer = in->after(spring_step, [this](tal::Timer& self) { tick(self); });
 }
 
 // A step of the wait over a row: the row fills further and the foot of its view says the folder
 // is about to open; after the last step the view goes into it (`FolderCard::pick`), and once its
 // rows change the load is over them (`FolderView`). A row no longer aimed at ends the wait.
-void Workspace::ticked(tal::Timer& self) {
+void Workspace::tick(tal::Timer& self) {
     const std::shared_ptr<tal::Node> held = spring_ ? spring_->pane.lock() : nullptr;
     auto* pane = dynamic_cast<Pane*>(held.get());
     auto* view = pane != nullptr ? dynamic_cast<FolderView*>(pane->view()) : nullptr;
@@ -955,7 +955,7 @@ std::shared_ptr<Card> Workspace::taken(Pane& pane, Card& card) {
 // Shows `pane` as the active one and every other pane as not. Where the room is too short for the
 // panes side by side, the others give up their place to it: in every split, the children not
 // holding it yield (`tal::Share::yields`).
-void Workspace::lit(const Pane* pane) {
+void Workspace::light(const Pane* pane) {
     for (Pane* one : panes()) one->active(one == pane);
 
     std::vector<tal::Split*> held;
@@ -1016,7 +1016,7 @@ std::optional<Workspace::Landing> Workspace::landing(Pane& pane, const EntriesCa
 }
 
 // Puts `pane` first among the panes active lately.
-void Workspace::touched(Pane& pane) {
+void Workspace::touch(Pane& pane) {
     std::erase_if(recent_, [&pane](const std::weak_ptr<tal::Node>& one) {
         const std::shared_ptr<tal::Node> held = one.lock();
 
@@ -1039,7 +1039,7 @@ tal::Area Workspace::located(const tal::Node& one) const {
 // The veils of the choice under way on the panes, or none: opening an entry, the active pane keeps
 // a folder in its card ("here") and a file in a new card there, the others take a new card; a card
 // carried, or one to be moved, moves to a pane, or is there already.
-void Workspace::targeted() {
+void Workspace::veil() {
     const Pane* now = active();
 
     for (Pane* pane : panes()) {
@@ -1063,7 +1063,7 @@ void Workspace::targeted() {
 }
 
 // Tells `Shown`.
-void Workspace::told() {
+void Workspace::tell_shown() {
     Shown made;
 
     notified(made);

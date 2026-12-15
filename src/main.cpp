@@ -171,7 +171,7 @@ int main() {
     const tal::Hook ending = document.on<tal::Ended>([&screen](tal::Ended&) { screen->operations().stop_all(); });
 
     app.show(document);
-    screen->begun();
+    screen->begin();
 
     const int ended = app.run();
 

@@ -39,9 +39,9 @@ private:
         std::string mark;
     };
 
-    void filled(tal::Menu& menu, const std::vector<Planned>& plan);
+    void fill(tal::Menu& menu, const std::vector<Planned>& plan);
 
-    void followed(Position& one);
+    void follow(Position& one);
 
     tal::MenuBar& bar_;
     const Commands& commands_;

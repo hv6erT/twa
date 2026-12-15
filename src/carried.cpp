@@ -6,11 +6,11 @@
 
 namespace twa {
 
-// Tells the pane that lifted the card that the carrying ended, however it landed (`Pane::landed`).
+// Tells the pane that lifted the card that the carrying ended, however it landed (`Pane::tell_landed`).
 void CardCarried::landed(bool taken) {
     (void)taken;
 
-    if (const std::shared_ptr<Pane> held = by.lock()) held->landed();
+    if (const std::shared_ptr<Pane> held = by.lock()) held->tell_landed();
 }
 
 // The card's title, by the pointer; nothing once the card is gone.

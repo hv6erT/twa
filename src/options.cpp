@@ -121,8 +121,8 @@ bool Options::toggle(std::size_t at) {
     for (const LayoutOption& one : all)
         if (!one.shown) hidden.push_back(one.id);
 
-    settled(preset::layouts::hidden, hidden);
-    altered();
+    settle(preset::layouts::hidden, hidden);
+    tell_altered();
 
     return true;
 }
@@ -139,8 +139,8 @@ bool Options::shift(std::size_t at, bool up) {
 
     for (const LayoutOption& one : all) order.push_back(one.id);
 
-    settled(preset::layouts::order, order);
-    altered();
+    settle(preset::layouts::order, order);
+    tell_altered();
 
     return true;
 }
@@ -160,8 +160,8 @@ bool Options::move_layout(std::size_t from, std::size_t to) {
 
     for (const LayoutOption& one : all) order.push_back(one.id);
 
-    settled(preset::layouts::order, order);
-    altered();
+    settle(preset::layouts::order, order);
+    tell_altered();
 
     return true;
 }
@@ -222,8 +222,8 @@ bool Options::switch_source(std::size_t at) {
     for (const SourceOption& one : all)
         if (!one.on) off.push_back(one.id);
 
-    settled(preset::sources::off, off);
-    altered();
+    settle(preset::sources::off, off);
+    tell_altered();
 
     return true;
 }
@@ -243,15 +243,15 @@ bool Options::move_source(std::size_t from, std::size_t to) {
 
     for (const SourceOption& one : all) order.push_back(one.id);
 
-    settled(preset::sources::order, order);
-    altered();
+    settle(preset::sources::order, order);
+    tell_altered();
 
     return true;
 }
 
 // Something the options show changed outside them (a key kept by the system): tells
 // `OptionsAltered`, so that they show it.
-void Options::touched() const { altered(); }
+void Options::tell_touched() const { tell_altered(); }
 
 // The rules of twa by extension (folded, without its dot): the program that opens files of each.
 // A record without an extension, a name, or exactly one of an application and a program is passed
@@ -294,7 +294,7 @@ void Options::rule(std::string_view extension, Rule one) {
     std::map<std::string, Rule, std::less<>> all = rules();
 
     all[tal::text::folded(extension)] = std::move(one);
-    ruled(all);
+    set_rules(all);
 }
 
 // Takes away the rule for files of `extension` (in any case of letters); nothing when there is
@@ -304,11 +304,11 @@ void Options::unrule(std::string_view extension) {
 
     if (all.erase(tal::text::folded(extension)) == 0) return;
 
-    ruled(all);
+    set_rules(all);
 }
 
 // Keeps `all` as the rules, and tells that the options changed.
-void Options::ruled(const std::map<std::string, Rule, std::less<>>& all) {
+void Options::set_rules(const std::map<std::string, Rule, std::less<>>& all) {
     tal::Records records;
 
     for (const auto& [kept, rule] : all) {
@@ -320,8 +320,8 @@ void Options::ruled(const std::map<std::string, Rule, std::less<>>& all) {
         records.push_back(std::move(entry));
     }
 
-    settled(preset::rules, records);
-    altered();
+    settle(preset::rules, records);
+    tell_altered();
 }
 
 // The options a filter starts with: those of the filter used last.
@@ -334,12 +334,12 @@ Filtering Options::filtering() const {
 void Options::filtering(Filtering how) {
     if (how == filtering()) return;
 
-    settled(preset::filter::matching, std::string{matching_name(how.matching)});
-    settled(preset::filter::cased, how.cased);
-    settled(preset::filter::unmarked, how.unmarked);
-    settled(preset::filter::inverted, how.inverted);
-    settled(preset::filter::folders, how.folders);
-    altered();
+    settle(preset::filter::matching, std::string{matching_name(how.matching)});
+    settle(preset::filter::cased, how.cased);
+    settle(preset::filter::unmarked, how.unmarked);
+    settle(preset::filter::inverted, how.inverted);
+    settle(preset::filter::folders, how.folders);
+    tell_altered();
 }
 
 // The key of the command `id` (as the settings name it under "keys"): the person's when it reads
@@ -385,8 +385,8 @@ bool Options::key_flawed(std::string_view id) const {
 void Options::key(std::string_view id, std::optional<tal::Key> one) {
     const std::string road = "keys." + std::string{id};
 
-    settled(tal::Setting<std::string>{road}, one ? tal::to_string(*one) : std::string{});
-    altered();
+    settle(tal::Setting<std::string>{road}, one ? tal::to_string(*one) : std::string{});
+    tell_altered();
 }
 
 // Gives the command `id` its built-in key again.
@@ -394,7 +394,7 @@ void Options::key_reset(std::string_view id) {
     const std::string road = "keys." + std::string{id};
 
     settings_->reset(tal::Setting<std::string>{road});
-    altered();
+    tell_altered();
 }
 
 // How many entries of a folder of a library its recognition reads at once, on the network or on
@@ -406,8 +406,8 @@ int Options::reads(bool network) const {
 // Keeps `many` (within `fewest_reads` and `most_reads`) as how many entries the recognition reads
 // at once, on the network or on this computer.
 void Options::reads(bool network, int many) {
-    settled(network ? preset::reading::network : preset::reading::local, std::clamp(many, fewest_reads, most_reads));
-    altered();
+    settle(network ? preset::reading::network : preset::reading::local, std::clamp(many, fewest_reads, most_reads));
+    tell_altered();
 }
 
 // The commands whose keys the options show, in order, with their texts (`entries`); the program
@@ -419,8 +419,8 @@ int Options::journal_most() const { return std::clamp(settings_->get(preset::jou
 
 // Keeps `most` (within `fewest_kept` and `most_kept`) as how many changes the journal keeps.
 void Options::journal_most(int most) {
-    settled(preset::journal::most, std::clamp(most, fewest_kept, most_kept));
-    altered();
+    settle(preset::journal::most, std::clamp(most, fewest_kept, most_kept));
+    tell_altered();
 }
 
 // The folders pinned among the favourites of the tree, in the order they were pinned.
@@ -439,8 +439,8 @@ void Options::favourites(const std::vector<tal::Path>& all) {
 
     for (const tal::Path& one : all) kept.emplace_back(one.stored());
 
-    settled(preset::tree::favourites, kept);
-    altered();
+    settle(preset::tree::favourites, kept);
+    tell_altered();
 }
 
 // The program a new console runs, as the person gave it; empty for the system's shell.
@@ -448,8 +448,8 @@ std::string Options::console_shell() const { return settings_->get(preset::conso
 
 // Keeps `program` as the program a new console runs; empty for the system's shell.
 void Options::console_shell(std::string_view program) {
-    settled(preset::console::shell, std::string{program});
-    altered();
+    settle(preset::console::shell, std::string{program});
+    tell_altered();
 }
 
 // The sieve of the libraries as the options give it: the endings that go in, those that are junk
@@ -460,12 +460,12 @@ Vetting Options::vetting() const { return Vetting{settings_->get(preset::sieve::
 // blocked.
 void Options::vetting(Lot list, const std::vector<std::string>& endings) {
     switch (list) {
-        case Lot::kept: settled(preset::sieve::kept, endings); break;
-        case Lot::junk: settled(preset::sieve::junk, endings); break;
-        case Lot::blocked: settled(preset::sieve::blocked, endings); break;
+        case Lot::kept: settle(preset::sieve::kept, endings); break;
+        case Lot::junk: settle(preset::sieve::junk, endings); break;
+        case Lot::blocked: settle(preset::sieve::blocked, endings); break;
     }
 
-    altered();
+    tell_altered();
 }
 
 // What the libraries furnish what comes into them with: posters and backgrounds of films, their
@@ -476,11 +476,11 @@ Furnish Options::furnish() const {
 
 // Keeps what the libraries furnish what comes into them with (`one`).
 void Options::furnish(const Furnish& one) {
-    settled(preset::furnish::artwork, one.artwork);
-    settled(preset::furnish::descriptions, one.descriptions);
-    settled(preset::furnish::covers, one.covers);
-    settled(preset::furnish::music, one.music);
-    altered();
+    settle(preset::furnish::artwork, one.artwork);
+    settle(preset::furnish::descriptions, one.descriptions);
+    settle(preset::furnish::covers, one.covers);
+    settle(preset::furnish::music, one.music);
+    tell_altered();
 }
 
 // Offers the skins `given` from now on.
@@ -521,8 +521,8 @@ CardStart Options::card_start() const { return static_cast<CardStart>(named_at(s
 
 // Chooses what a new card shows.
 void Options::card_start(CardStart one) {
-    settled(preset::cards::start, std::string{start_names[static_cast<std::size_t>(one)]});
-    altered();
+    settle(preset::cards::start, std::string{start_names[static_cast<std::size_t>(one)]});
+    tell_altered();
 }
 
 // What twa brings back when it starts: the layout of last time with all its cards, the layout with
@@ -532,8 +532,8 @@ Restored Options::restored() const { return static_cast<Restored>(named_at(resto
 
 // Chooses what twa brings back when it starts.
 void Options::restored(Restored one) {
-    settled(preset::cards::restored, std::string{restored_names[static_cast<std::size_t>(one)]});
-    altered();
+    settle(preset::cards::restored, std::string{restored_names[static_cast<std::size_t>(one)]});
+    tell_altered();
 }
 
 // How folder cards show their entries: hidden ones or not, folders first or not, the columns the
@@ -562,14 +562,14 @@ void Options::listing(const Listing& how) {
     for (std::size_t at = 0; at < on.size(); ++at)
         if (on[at]) columns.emplace_back(column_names[at]);
 
-    settled(preset::cards::hidden, how.hidden);
-    settled(preset::cards::folders_first, how.folders_first);
-    settled(preset::cards::columns, columns);
-    settled(preset::cards::bytes, how.bytes);
-    settled(preset::cards::system_folders, how.system_folders);
-    settled(preset::cards::frequent, how.frequent);
-    settled(preset::cards::frequent_count, std::clamp(how.frequent_count, 1, 12));
-    altered();
+    settle(preset::cards::hidden, how.hidden);
+    settle(preset::cards::folders_first, how.folders_first);
+    settle(preset::cards::columns, columns);
+    settle(preset::cards::bytes, how.bytes);
+    settle(preset::cards::system_folders, how.system_folders);
+    settle(preset::cards::frequent, how.frequent);
+    settle(preset::cards::frequent_count, std::clamp(how.frequent_count, 1, 12));
+    tell_altered();
 }
 
 // The order a new card starts in; a name twa does not know is by name.
@@ -579,9 +579,9 @@ Sorting Options::sorting() const {
 
 // Keeps `how` as the order a new card starts in.
 void Options::sorting(Sorting how) {
-    settled(preset::cards::order, std::string{order_names[static_cast<std::size_t>(how.by)]});
-    settled(preset::cards::down, how.down);
-    altered();
+    settle(preset::cards::order, std::string{order_names[static_cast<std::size_t>(how.by)]});
+    settle(preset::cards::down, how.down);
+    tell_altered();
 }
 
 // Whether Del asks before it throws entries into the trash.
@@ -589,8 +589,8 @@ bool Options::trash_asks() const { return settings_->get(preset::removing::trash
 
 // Makes Del ask before the trash, or not.
 void Options::trash_asks(bool on) {
-    settled(preset::removing::trash_asks, on);
-    altered();
+    settle(preset::removing::trash_asks, on);
+    tell_altered();
 }
 
 // Whether Shift+Del asks before it erases entries.
@@ -598,8 +598,8 @@ bool Options::erase_asks() const { return settings_->get(preset::removing::erase
 
 // Makes Shift+Del ask before erasing, or not.
 void Options::erase_asks(bool on) {
-    settled(preset::removing::erase_asks, on);
-    altered();
+    settle(preset::removing::erase_asks, on);
+    tell_altered();
 }
 
 // What throwing into the trash does where there is none: ask, skip the entry or erase it; a name
@@ -608,8 +608,8 @@ Trashless Options::trashless() const { return static_cast<Trashless>(named_at(tr
 
 // Keeps what throwing into the trash does where there is none.
 void Options::trashless(Trashless how) {
-    settled(preset::removing::trashless, std::string{trashless_names[static_cast<std::size_t>(how)]});
-    altered();
+    settle(preset::removing::trashless, std::string{trashless_names[static_cast<std::size_t>(how)]});
+    tell_altered();
 }
 
 // The window that asks for the login of a share: twa's own, or the system's.
@@ -617,8 +617,8 @@ Login Options::login() const { return static_cast<Login>(named_at(login_names, s
 
 // Keeps which window asks for the login of a share.
 void Options::login(Login how) {
-    settled(preset::network::login, std::string{login_names[static_cast<std::size_t>(how)]});
-    altered();
+    settle(preset::network::login, std::string{login_names[static_cast<std::size_t>(how)]});
+    tell_altered();
 }
 
 // The language chosen: a code of one twa carries, or "auto" for the system's.
@@ -626,8 +626,8 @@ std::string Options::language() const { return settings_->get(preset::language::
 
 // Chooses the language `code` ("auto" for the system's).
 void Options::language(std::string_view code) {
-    settled(preset::language::spoken, std::string{code});
-    altered();
+    settle(preset::language::spoken, std::string{code});
+    tell_altered();
 }
 
 // The name of the skin chosen, as the settings hold it.
@@ -635,9 +635,9 @@ std::string Options::skin() const { return settings_->get(preset::look::skin); }
 
 // Chooses the skin `name`; a skin tried gives way to it.
 void Options::skin(std::string_view name) {
-    settled(preset::look::skin, std::string{name});
-    tried(std::nullopt);
-    altered();
+    settle(preset::look::skin, std::string{name});
+    try_skin(std::nullopt);
+    tell_altered();
 }
 
 // Whether twa draws with Unicode characters where the terminal has them; without, letters only
@@ -646,12 +646,12 @@ bool Options::unicode() const { return settings_->get(preset::look::unicode); }
 
 // Draws with Unicode characters (`on`) or letters only.
 void Options::unicode(bool on) {
-    settled(preset::look::unicode, on);
-    altered();
+    settle(preset::look::unicode, on);
+    tell_altered();
 }
 
 // Shows the skin `name` on trial, not chosen and not kept, or none again (`SkinTried` on a change).
-void Options::tried(std::optional<std::string> name) {
+void Options::try_skin(std::optional<std::string> name) {
     if (name == tried_) return;
 
     tried_ = std::move(name);
@@ -667,13 +667,13 @@ const Skin& Options::shown_skin() const { return skins_->named(tried_.value_or(s
 // Sets `one` to `value`, or drops the person's value when `value` is the built-in one, so that the
 // file keeps only what differs and a default changed later reaches them.
 template <typename T>
-void Options::settled(tal::Setting<T> one, const T& value) {
+void Options::settle(tal::Setting<T> one, const T& value) {
     if (value == settings_->builtin(one)) settings_->reset(one);
     else settings_->set(one, value);
 }
 
 // Tells `OptionsAltered`.
-void Options::altered() const {
+void Options::tell_altered() const {
     OptionsAltered made;
 
     bell_.ring(made);
@@ -763,7 +763,7 @@ void OptionsCard::relook() {
 
 // The places of the network kept in this computer, as the part "Network" shows them; the views
 // hear `Restated` when they changed.
-void OptionsCard::kept(std::vector<tal::fs::Share> places) {
+void OptionsCard::keep_places(std::vector<tal::fs::Share> places) {
     if (places == kept_) return;
 
     kept_ = std::move(places);

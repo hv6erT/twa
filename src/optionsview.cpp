@@ -519,7 +519,7 @@ private:
 
 // The look: the skins as thumbnails (`SkinTiles`) with a bar beside them where they do not all fit,
 // then the icons: Unicode or letters only. The cursor on a skin shows it on the whole screen on
-// trial (`Options::tried`); Enter, Space or a click chooses it. Leaving the thumbnails gives up the
+// trial (`Options::try_skin`); Enter, Space or a click chooses it. Leaving the thumbnails gives up the
 // trial, the cursor back on the skin chosen.
 class OptionsView::Look : public Part {
 public:
@@ -547,11 +547,11 @@ public:
 
             const std::string& name = options().skins().all()[*tiles_->at].name;
 
-            options().tried(name == options().skins().named(options().skin()).name ? std::nullopt : std::optional<std::string>{name});
+            options().try_skin(name == options().skins().named(options().skin()).name ? std::nullopt : std::optional<std::string>{name});
         }));
         hooks_.add(tiles_->on<TileChosen>([this](TileChosen& what) { options().skin(options().skins().all()[what.which].name); }));
         hooks_.add(tiles_->on<tal::Blurred>([this](tal::Blurred&) {
-            options().tried(std::nullopt);
+            options().try_skin(std::nullopt);
             refreshed();
         }));
         hooks_.add(icons_->on<LineChosen>([this](LineChosen& what) { options().unicode(what.row == 0); }));
@@ -1743,8 +1743,8 @@ OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
     content_->share(tal::Share{1, 20});
     keyline_ = &right.children().add<tal::Label>();
     keyline_->add_class("keys");
-    chosen();
-    shown();
+    sync_tree();
+    show();
 
     hooks_.add(parts_->on<tal::Changed>([this, parts](tal::Changed& what) {
         if (!what.of(parts_->current)) return;
@@ -1769,8 +1769,8 @@ OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
         else if (now + 1 < many && parts->part(now + 1)) parts_->current = now + 1;
     }));
     hooks_.add(card->on<Restated>([this](Restated&) {
-        chosen();
-        shown();
+        sync_tree();
+        show();
     }));
     hooks_.add(parts_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         if (what.key == tal::Key{tal::Code::enter} || what.key == tal::Key{tal::Code::right}) {
@@ -1791,7 +1791,7 @@ OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
         if (!what.of(find_->text)) return;
 
         parts->narrowed(tal::text::folded(*find_->text));
-        chosen();
+        sync_tree();
 
         if (!parts->row(options_card().part())) {
             for (std::size_t at = 0; at < parts_->model().rows(); ++at)
@@ -1829,13 +1829,13 @@ OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
     hooks_.add(on<tal::Arranged>([this, parts](tal::Arranged&) {
         const bool slim = area().size.wide < narrow_below;
 
-        headed();
+        show_head();
 
         if (slim == parts->slim()) return;
 
         parts->slim(slim);
         find_->hint = slim ? std::string{} : said::options::find();
-        chosen();
+        sync_tree();
     }));
     hooks_.add(card->options().on<OptionsAltered>([this](OptionsAltered&) { part_->refreshed(); }));
     hooks_.add(card->options().on<TranslationsRead>([this](TranslationsRead&) { part_->refreshed(); }));
@@ -1861,7 +1861,7 @@ std::vector<OptionSheet*> OptionsView::sheets() const { return part_->sheets(); 
 OptionsCard& OptionsView::options_card() const { return static_cast<OptionsCard&>(card()); }
 
 // The cursor of the tree on the card's part, when the tree shows it.
-void OptionsView::chosen() {
+void OptionsView::sync_tree() {
     const auto* parts = static_cast<const PartsTree*>(parts_);
 
     if (const std::optional<std::size_t> row = parts->row(options_card().part())) {
@@ -1871,7 +1871,7 @@ void OptionsView::chosen() {
 }
 
 // The head of the card's part: its icon, its name (after its group's for a part of the library).
-void OptionsView::headed() {
+void OptionsView::show_head() {
     const OptionsPart one = options_card().part();
     const PartPlace& place = place_of(one);
 
@@ -1880,13 +1880,13 @@ void OptionsView::headed() {
 
 // Shows the card's part in place of what was shown: its head, what it holds and its keys; the
 // part of the library shown for a removal (`OptionsCard::removal`) says above how it goes, warned.
-void OptionsView::shown() {
+void OptionsView::show() {
     if (part_ != nullptr) (void)content_->children().remove(*part_);
 
     OptionsCard& card = options_card();
     const OptionsPart one = card.part();
 
-    headed();
+    show_head();
 
     const bool removal = one == OptionsPart::library && card.removal();
 

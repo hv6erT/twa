@@ -34,7 +34,7 @@ void ShareLogins::forgetting(const tal::fs::Share& share) {
         if (!workspace_.places().remove(share)) return;
 
         journal_->forgot(address);
-        placed_anew();
+        show_places();
     }));
     (void)shown(asking);
 }
@@ -74,10 +74,10 @@ void ShareLogins::logging_in(const LoginAsked& asked) {
         if (window == nullptr) return;
 
         if (what.refused.empty()) window->close();
-        else window->refused(what.refused);
+        else window->refuse(what.refused);
     }));
 
-    if (shown(form)) form->focused();
+    if (shown(form)) form->focus_first();
 }
 
 // Another login of the share of `asked` where the system has no window of its own (gio on Linux):
@@ -131,13 +131,13 @@ tal::Task<void> ShareLogins::gio_ended(std::weak_ptr<ConsoleCard> console, std::
 
 // The places kept changed: every folder card of this computer, the network of every tree and every
 // card of the options shows them anew.
-void ShareLogins::placed_anew() {
+void ShareLogins::show_places() {
     for (Card* one : workspace_.cards()) {
         if (auto* folder = dynamic_cast<FolderCard*>(one); folder != nullptr && folder->computer()) folder->refresh();
 
         if (auto* tree = dynamic_cast<TreeCard*>(one)) tree->refresh_network();
 
-        if (auto* options = dynamic_cast<OptionsCard*>(one)) options->kept(workspace_.places().all());
+        if (auto* options = dynamic_cast<OptionsCard*>(one)) options->keep_places(workspace_.places().all());
     }
 }
 

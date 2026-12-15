@@ -557,7 +557,7 @@ public:
 
     void refuse(std::string why);
 
-    void focused();
+    void focus_first();
 
 private:
     class Rows;

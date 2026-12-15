@@ -138,7 +138,7 @@ struct Shown {
                                           std::nullopt, std::move(settings));
         (void)layers->open(screen);
         scene.show(document);
-        screen->begun();
+        screen->begin();
         settled();
         folder().point("b.txt");
         scene.press(Key{U'i', Mods{.alt = true}});

@@ -327,6 +327,6 @@ LayoutsForm::LayoutsForm(std::vector<std::string> offered, std::string current, 
 }
 
 // The focus goes to the gallery once the window is shown.
-void LayoutsForm::focused() { standing_ = standing(*this, *gallery_); }
+void LayoutsForm::focus_first() { standing_ = standing(*this, *gallery_); }
 
 }

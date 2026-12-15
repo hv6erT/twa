@@ -45,18 +45,18 @@ public:
 
     [[nodiscard]] bool adding() const { return adding_; }
 
-    void refused(std::string why);
+    void refuse(std::string why);
 
-    void focused();
+    void focus_first();
 
 private:
     class Rows;
 
-    void typed();
+    void take_typed();
 
-    void completed();
+    void complete();
 
-    [[nodiscard]] tal::Task<void> suggested(std::string typed, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> suggest(std::string typed, std::uint64_t generation);
 
     tal::Port<tal::fs::Files> files_;
     bool adding_;

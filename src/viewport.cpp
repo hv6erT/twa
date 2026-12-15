@@ -40,7 +40,7 @@ void Viewport::top(std::size_t row) {
     top_ = made;
 
     relayout();
-    scrolled();
+    tell_scrolled();
 }
 
 // Keeps `one` in sight when it takes the focus and, for a list, its current row when it moves.
@@ -108,7 +108,7 @@ void Viewport::arrange(tal::Area inside) {
         top_ = 0;
     }
 
-    if (extent_ != was_extent || window_ != was_window || top_ != was_top) scrolled();
+    if (extent_ != was_extent || window_ != was_window || top_ != was_top) tell_scrolled();
 }
 
 // The child the view shows, if it has one.
@@ -134,7 +134,7 @@ std::optional<int> Viewport::depth(const tal::Node& one) const {
 }
 
 // Tells the bar that the view moved.
-void Viewport::scrolled() {
+void Viewport::tell_scrolled() {
     tal::Scrolled one;
 
     notified(one);

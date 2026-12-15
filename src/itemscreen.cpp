@@ -105,7 +105,7 @@ void Screen::intake_heard(const std::shared_ptr<Intake>& intake) {
         intake_done(held);
     }));
     hooks_.add(intake->on<IntakeStopped>([this, held](IntakeStopped& what) {
-        actions_->noted(said::intake::stopped(what.why));
+        actions_->note(said::intake::stopped(what.why));
         intake_done(held);
     }));
 }
@@ -125,7 +125,7 @@ void Screen::gathering_heard(const std::shared_ptr<MemoryIntake>& intake) {
         gathering_done(held);
     }));
     hooks_.add(intake->on<IntakeStopped>([this, held](IntakeStopped& what) {
-        actions_->noted(said::intake::stopped(what.why));
+        actions_->note(said::intake::stopped(what.why));
         gathering_done(held);
     }));
 }
@@ -154,7 +154,7 @@ std::shared_ptr<IntakeForm> Screen::intaken(const std::shared_ptr<Intake>& intak
 
     if (tal::Layers* above = layers()) {
         (void)above->open(form);
-        form->focused();
+        form->focus_first();
     }
 
     return form;
@@ -175,7 +175,7 @@ std::shared_ptr<MemoryForm> Screen::gathered(const std::shared_ptr<MemoryIntake>
 
     if (tal::Layers* above = layers()) {
         (void)above->open(form);
-        form->focused();
+        form->focus_first();
     }
 
     return form;
@@ -368,7 +368,7 @@ tal::Task<void> Screen::missing_copied(std::string text) {
     } catch (const tal::Trouble&) {
     }
 
-    actions_->noted(went ? said::review::copied() : said::review::uncopied());
+    actions_->note(went ? said::review::copied() : said::review::uncopied());
 }
 
 }

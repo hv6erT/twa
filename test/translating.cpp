@@ -97,7 +97,7 @@ struct Shown {
                                           placed ? twa::trial::settings_of(desk, "{}") : twa::trial::settings_of(desk), nullptr, std::move(translations));
         (void)layers->open(screen);
         scene.show(document);
-        screen->begun();
+        screen->begin();
         QUIETED(desk.loop);
         scene.wait(0ms);
     }
@@ -232,7 +232,7 @@ TRIAL("Languages: chosen, spoken, changed in their file, the template and the te
     scene.press(Key{Code::enter});
     settled(desk, scene);
 
-    shown.screen->optioned(OptionsPart::language);
+    shown.screen->show_options(OptionsPart::language);
     settled(desk, scene);
 
     SAME(shown.cell(1), std::string{"English"});
@@ -336,7 +336,7 @@ TRIAL("Languages: the folder made by the template, then watched") {
 
     Shown shown{desk, scene, nullptr, false};
 
-    shown.screen->optioned(OptionsPart::language);
+    shown.screen->show_options(OptionsPart::language);
     settled(desk, scene);
     shown.view().list()->current = 2;
     scene.press(Key{Code::down});

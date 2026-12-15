@@ -78,7 +78,7 @@ std::string Bin::words() const {
         std::uint64_t bytes = 0;
 
         for (const tal::fs::Entry& one : entries->entries)
-            if (!foldered(one)) bytes += one.size;
+            if (!keep_folder_cards(one)) bytes += one.size;
 
         return said::bin::trashing(entries->entries.size(), std::to_string(entries->entries.size()), tal::text::size(bytes));
     }

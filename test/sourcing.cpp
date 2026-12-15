@@ -49,7 +49,7 @@ struct Shown {
                                                tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"}, std::nullopt, twa::trial::settings_of(desk));
         (void)layers->open(screen);
         scene.show(document);
-        screen->begun();
+        screen->begin();
         QUIETED(desk.loop);
         scene.wait(0ms);
     }
@@ -284,7 +284,7 @@ TRIAL("Sourcing: AcoustID, fpcalc beside the program and its key") {
 
     desk.folder(fpcalc.parent().stored());
     desk.file(fpcalc.stored(), "program");
-    shown.screen->options().touched();
+    shown.screen->options().tell_touched();
     settled(desk, scene);
 
     OUGHT(!scene.where(twa::said::sources::no_fpcalc()).has_value());

@@ -57,7 +57,7 @@ std::string attributed(const tal::fs::Entry& one) {
 }
 
 // Whether `one` is a folder or a link to one.
-bool foldered(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder); }
+bool keep_folder_cards(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder); }
 
 // A path as the system compares it: as it stands, on Windows regardless of letter case.
 std::string compared(const tal::Path& one) {
@@ -160,7 +160,7 @@ tal::Entry FolderCard::Rows::entry(std::size_t row, std::size_t column) const {
 // free room, the size and the fill. Every view of the card shows these same rows.
 tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) const {
     const Row& one = rows_[row];
-    const bool folder = one.up || foldered(one.entry);
+    const bool folder = one.up || keep_folder_cards(one.entry);
 
     if (one.place) return placed(*one.place, column);
 

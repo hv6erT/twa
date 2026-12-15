@@ -654,7 +654,7 @@ std::optional<Gathered> MemoryForm::picked() const {
 }
 
 // The focus goes to the list once the window is shown.
-void MemoryForm::focused() { standing_focus_ = twa::standing(*this, *list_); }
+void MemoryForm::focus_first() { standing_focus_ = twa::standing(*this, *list_); }
 
 // Most of the room: nine tenths across, all but four rows down.
 tal::Size MemoryForm::measure(tal::Limits room) const {
@@ -851,7 +851,7 @@ void MemoryForm::shifting() {
 
     heard_.add(form->on<ShiftAsked>([this, pick](ShiftAsked& what) { intake_->shift(pick, what.real); }));
     (void)above->open(form);
-    form->focused();
+    form->focus_first();
 }
 
 namespace {
@@ -918,7 +918,7 @@ TimeShiftForm::TimeShiftForm(std::shared_ptr<MemoryIntake> intake, Gathered pick
 }
 
 // The focus goes to the time once the window is shown.
-void TimeShiftForm::focused() { standing_ = twa::standing(*this, *field_); }
+void TimeShiftForm::focus_first() { standing_ = twa::standing(*this, *field_); }
 
 // What the time typed makes: the shift and the memories it moves, or what a time wants.
 void TimeShiftForm::typed() {

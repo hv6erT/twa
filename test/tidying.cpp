@@ -80,7 +80,7 @@ struct Shown {
                                                tal::Port<tal::Desktop>{desk.desktop}, Path{"/Filmy"}, std::nullopt, twa::trial::settings_of(desk));
         (void)layers->open(screen);
         scene.show(document);
-        screen->begun();
+        screen->begin();
         QUIETED(desk.loop);
         screen->workspace().lay("cols2");
         QUIETED(desk.loop);
@@ -577,7 +577,7 @@ TRIAL("Tidying: a card reads its folder again after a tidying taken back by the 
 
     (void)layers->open(screen);
     scene.show(document);
-    screen->begun();
+    screen->begin();
     QUIETED(desk.loop);
     scene.wait(0ms);
 

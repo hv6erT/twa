@@ -101,7 +101,7 @@ struct Shown {
                                                twa::trial::settings_of(desk, R"({"reports": {"missing": false, "narrow": false}})"));
         (void)layers->open(screen);
         scene.show(document);
-        screen->begun();
+        screen->begin();
         QUIETED(desk.loop);
         scene.wait(0ms);
         QUIETED(desk.loop);

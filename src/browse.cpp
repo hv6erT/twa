@@ -797,7 +797,7 @@ BrowseForm::BrowseForm(tal::Port<tal::fs::Files> files, tal::Path start, std::ve
 }
 
 // The focus goes to the tree once the window is shown.
-void BrowseForm::focused() { standing_ = standing(*this, *tree_); }
+void BrowseForm::focus_first() { standing_ = standing(*this, *tree_); }
 
 // Most of the room: seven tenths across, all but four rows down.
 tal::Size BrowseForm::measure(tal::Limits room) const {

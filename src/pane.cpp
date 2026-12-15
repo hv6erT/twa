@@ -116,9 +116,9 @@ Pane::Pane() : open_(std::make_shared<tal::Action>(said::panes::open())) {
     }));
 
     hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) {
-        barred(what);
+        answer_bar(what);
 
-        if (!what.taken()) stripped(what);
+        if (!what.taken()) answer_strip(what);
     }));
 
     hooks_.add(mark_->on<tal::Dropped>([this](tal::Dropped& what) { notified(what); }));
@@ -134,8 +134,8 @@ void Pane::hold(Deck deck) {
     shown_ = cards_.empty() ? 0 : std::min(deck.shown, cards_.size() - 1);
     first_ = 0;
     reveal_ = true;
-    heard();
-    viewed();
+    listen();
+    set_view();
 }
 
 // The place of `one` among the pane's cards, or none for a card not there.
@@ -156,9 +156,9 @@ void Pane::put(std::shared_ptr<Card> card, std::size_t at) {
     if (!cards_.empty() && at <= shown_) ++shown_;
 
     cards_.insert(cards_.begin() + static_cast<std::ptrdiff_t>(at), std::move(card));
-    heard();
+    listen();
 
-    if (view_ == nullptr) viewed();
+    if (view_ == nullptr) set_view();
 
     relayout();
 }
@@ -180,10 +180,10 @@ std::shared_ptr<Card> Pane::take(const Card& one) {
     } else if (*at == shown_) {
         shown_ = *at > 0 ? *at - 1 : 0;
         reveal_ = true;
-        viewed();
+        set_view();
     }
 
-    heard();
+    listen();
     relayout();
 
     return made;
@@ -197,7 +197,7 @@ void Pane::show(const Card& one) {
 
     shown_ = *at;
     reveal_ = true;
-    viewed();
+    set_view();
 }
 
 // The card shown, or none while the pane holds none.
@@ -220,7 +220,7 @@ void Pane::respoken() {
     if (view_ != nullptr) {
         (void)children().remove(*view_);
         view_ = nullptr;
-        viewed();
+        set_view();
     }
 
     relayout();
@@ -276,7 +276,7 @@ void Pane::holding(const Card* one) {
 }
 
 // A card lifted off the strip landed, or its carrying was given up: tells `CardLanded`.
-void Pane::landed() {
+void Pane::tell_landed() {
     CardLanded told;
 
     notified(told);
@@ -571,12 +571,12 @@ std::optional<Pane::Piece> Pane::piece_at(tal::Spot screen) const {
 
 // Puts in the view of the card shown, in place of the view there was (unless it is that card's);
 // with no card, no view.
-void Pane::viewed() {
+void Pane::set_view() {
     if (cards_.empty()) {
         if (view_ != nullptr) (void)children().remove(*view_);
 
         view_ = nullptr;
-        followed();
+        follow_list();
         relayout();
 
         return;
@@ -589,7 +589,7 @@ void Pane::viewed() {
 
         view_ = &static_cast<View&>(children().insert(0, card.viewed()));
         view_->share(tal::Share{1, 0});
-        followed();
+        follow_list();
     }
 
     relayout();
@@ -609,7 +609,7 @@ void Pane::viewed() {
 // `AboutAsked`, `PlaceAsked`, `GoAsked`, `FinishAsked`, `LoginAsked`, `PlaceForgetAsked`,
 // `Journaled`, `RevertAsked`, `ReturnAsked`) and a card that follows asking for one of another kind
 // (`RefitAsked`).
-void Pane::heard() {
+void Pane::listen() {
     heard_.clear();
 
     for (const std::shared_ptr<Card>& one : cards_) {
@@ -649,7 +649,7 @@ void Pane::heard() {
 }
 
 // Scrolls the strip `by` cards (back when negative), no further than `furthest`.
-void Pane::scrolled(int by) {
+void Pane::scroll(int by) {
     if (cards_.empty()) return;
 
     const auto most = static_cast<long long>(furthest(fitted(area().size.wide)));
@@ -673,7 +673,7 @@ std::optional<Pane::Track> Pane::track() const {
 }
 
 // What the mouse did on the bar (see the constructor): taken when it acted there.
-void Pane::barred(tal::MouseEvent& what) {
+void Pane::answer_bar(tal::MouseEvent& what) {
     tal::List* list = view_ != nullptr ? view_->scroller() : nullptr;
     const std::optional<Track> along = track();
     const std::optional<tal::Spot> here = local(what.screen);
@@ -733,7 +733,7 @@ void Pane::barred(tal::MouseEvent& what) {
 }
 
 // Listens to the list the view scrolls, whose moves and changes paint the bar again.
-void Pane::followed() {
+void Pane::follow_list() {
     followed_ = tal::Hooks{};
 
     tal::List* list = view_ != nullptr ? view_->scroller() : nullptr;
@@ -747,7 +747,7 @@ void Pane::followed() {
 // What the mouse did on the strip: a press on a card holds it until the release, and a move more
 // than a cell away carries it; the wheel scrolls; a click acts on the piece under it (see the
 // constructor).
-void Pane::stripped(tal::MouseEvent& what) {
+void Pane::answer_strip(tal::MouseEvent& what) {
     if (what.press == tal::Press::up) {
         pressed_.reset();
 
@@ -781,7 +781,7 @@ void Pane::stripped(tal::MouseEvent& what) {
         if (what.steps == 0) return;
 
         what.take();
-        scrolled(what.steps > 0 ? 1 : -1);
+        scroll(what.steps > 0 ? 1 : -1);
 
         return;
     }
@@ -834,8 +834,8 @@ void Pane::stripped(tal::MouseEvent& what) {
 
             break;
         }
-        case Piece::Kind::earlier: scrolled(-1); break;
-        case Piece::Kind::later: scrolled(1); break;
+        case Piece::Kind::earlier: scroll(-1); break;
+        case Piece::Kind::later: scroll(1); break;
         case Piece::Kind::add: {
             CardAsked asked{*this};
 

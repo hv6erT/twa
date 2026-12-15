@@ -989,7 +989,7 @@ struct Shown {
                                                tal::Port<tal::Desktop>{desk.desktop}, std::move(home), std::nullopt, twa::trial::settings_of(desk));
         (void)layers->open(screen);
         scene.show(document);
-        screen->begun();
+        screen->begin();
         settled();
     }
 

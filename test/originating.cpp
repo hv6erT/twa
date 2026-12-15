@@ -350,7 +350,7 @@ TRIAL("Origin: the card shows the degree, hedged") {
 
     (void)layers.open(screen);
     scene.show(document);
-    screen->begun();
+    screen->begin();
     QUIETED(desk.loop);
     scene.wait(0ms);
     dynamic_cast<twa::FolderCard&>(*screen->workspace().panes()[0]->card()).point("film.mkv");

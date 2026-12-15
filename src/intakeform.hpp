@@ -118,7 +118,7 @@ public:
 
     void sought(std::size_t item, std::string typed);
 
-    void focused();
+    void focus_first();
 
 protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override;

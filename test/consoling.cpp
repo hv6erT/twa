@@ -53,7 +53,7 @@ struct Shown {
                                           tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"}, std::nullopt, std::move(settings));
         (void)layers->open(screen);
         scene.show(document);
-        screen->begun();
+        screen->begin();
         settled(desk, scene);
     }
 
@@ -172,7 +172,7 @@ TRIAL("Console: the shell of a folder, run again, closed") {
 
     SAME(shown.console(), shut.get());
 
-    shown.screen->optioned(twa::OptionsPart::console);
+    shown.screen->show_options(twa::OptionsPart::console);
     Shown::settled(desk, scene);
 
     OUGHT(scene.where(twa::said::options::shell()).has_value());
