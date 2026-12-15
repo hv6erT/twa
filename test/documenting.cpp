@@ -240,15 +240,15 @@ struct Shown {
         view->share(tal::Share{1, 0});
         document.sheet(twa::Skins{}.named(twa::first_skin).sheet);
         scene.show(document);
-        settled(desk, scene);
+        settle(desk, scene);
         UNTIL(desk.loop, view->showing() != Showing::nothing);
-        settled(desk, scene);
+        settle(desk, scene);
         view->focus_in();
-        settled(desk, scene);
+        settle(desk, scene);
     }
 
     // Settles the loop of `desk` and then the scene.
-    static void settled(Desk& desk, Scene& scene) {
+    static void settle(Desk& desk, Scene& scene) {
         QUIETED(desk.loop);
         scene.wait(0ms);
     }
@@ -271,7 +271,7 @@ TRIAL("Preview: a PDF by its pages, a page to go to, the zoom, words found") {
     Desk desk;
     Scene scene{{.screen = {80, 24}}};
 
-    desk.file("/home/plan.pdf", pdf_of({"Alfa beta", "beta gamma", "delta beta"}));
+    desk.write_file("/home/plan.pdf", pdf_of({"Alfa beta", "beta gamma", "delta beta"}));
 
     Shown shown{desk, scene, "/home/plan.pdf", std::make_shared<tal::docs::ScriptedRenderer>(std::vector<tal::docs::Page>{{612, 792}, {612, 792}, {612, 792}})};
 
@@ -285,30 +285,30 @@ TRIAL("Preview: a PDF by its pages, a page to go to, the zoom, words found") {
     OUGHT(scene.where(twa::said::documents::keys_pages()).has_value());
 
     scene.press(Key{U'g', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(pdf.asking() != nullptr);
     OUGHT(scene.where(twa::said::documents::ask_page()).has_value());
 
     scene.type("9");
     scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(pdf.asking() == nullptr);
     SAME(pdf.page(), std::size_t{2});
     SAME(*pdf.foot().text, twa::said::documents::page("3", "3") + " · " + twa::said::documents::zoom("100"));
 
     scene.press(Key{U'+'});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(*pdf.foot().text, twa::said::documents::page("3", "3") + " · " + twa::said::documents::zoom("125"));
 
     scene.press(Key{U'0'});
     scene.press(Key{Code::home});
     scene.press(Key{U'f', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.type("BETA");
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(pdf.findings().size(), std::size_t{3});
     SAME(pdf.finding(), std::optional<std::size_t>{0});
@@ -316,30 +316,30 @@ TRIAL("Preview: a PDF by its pages, a page to go to, the zoom, words found") {
     OUGHT(pdf.foot().text->find(twa::said::documents::found("1", "3")) != std::string::npos);
 
     scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(pdf.page(), std::size_t{1});
     OUGHT(pdf.foot().text->find(twa::said::documents::found("2", "3")) != std::string::npos);
 
     scene.press(Key{Code::enter, Mods{.shift = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(pdf.page(), std::size_t{0});
 
     scene.type("x");
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(pdf.findings().empty());
     OUGHT(pdf.foot().text->find(twa::said::documents::none()) != std::string::npos);
 
     scene.press(Key{Code::escape});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(pdf.asking() == nullptr);
     SAME(*pdf.foot().text, twa::said::documents::page("1", "3") + " · " + twa::said::documents::zoom("100"));
 
     scene.press(Key{U'f', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(*pdf.asking()->text, std::string{"BETAx"});
 
@@ -351,7 +351,7 @@ TRIAL("Preview: a PDF by its pages, a page to go to, the zoom, words found") {
     Shown shut{desk, other, "/home/plan.pdf", locked};
 
     UNTIL(desk.loop, shut.shown().ready());
-    Shown::settled(desk, other);
+    Shown::settle(desk, other);
 
     OUGHT(shut.shown().text() == nullptr && shut.shown().leaves() == nullptr);
     OUGHT(other.where(twa::said::documents::unread("").substr(0, 20)).has_value());
@@ -367,7 +367,7 @@ TRIAL("Preview: words found in drawn pages lit where their letters stand") {
     Desk desk;
     Scene scene{{.screen = {80, 24}}};
 
-    desk.file("/home/plan.pdf", pdf_of({"ab ab\nab", "ab", "ab"}));
+    desk.write_file("/home/plan.pdf", pdf_of({"ab ab\nab", "ab", "ab"}));
 
     auto scripted = std::make_shared<tal::docs::ScriptedRenderer>(std::vector<tal::docs::Page>{{612, 792}, {612, 792}, {612, 792}});
     tal::Pending<void> let;
@@ -386,9 +386,9 @@ TRIAL("Preview: words found in drawn pages lit where their letters stand") {
     const tal::docs::Region second{0.5, 0.125, 0.25, 0.0625};
 
     scene.press(Key{U'f', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.type("AB");
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     const tal::docs::Region third{0.125, 0.25, 0.25, 0.0625};
 
@@ -397,12 +397,12 @@ TRIAL("Preview: words found in drawn pages lit where their letters stand") {
     OUGHT(pdf.leaves()->lights() == (std::vector<tal::Light>{{0, first, true}, {0, second, false}, {0, third, false}}));
 
     scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(pdf.leaves()->lights() == (std::vector<tal::Light>{{0, first, false}, {0, second, true}, {0, third, false}}));
 
     let.settle();
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(pdf.findings().size(), std::size_t{4});
     SAME(pdf.finding(), std::optional<std::size_t>{1});
@@ -412,24 +412,24 @@ TRIAL("Preview: words found in drawn pages lit where their letters stand") {
           (std::vector<tal::Light>{{0, first, false}, {0, second, true}, {0, third, false}, {1, tal::docs::Region{0.125, 0.5, 0.25, 0.0625}, false}}));
 
     pdf.asking()->text = std::string{"ab"};
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(pdf.finding(), std::optional<std::size_t>{0});
 
     pdf.asking()->text = std::string{"b a"};
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(pdf.findings().size(), std::size_t{2});
     OUGHT(pdf.findings()[0].boxes == (std::vector<tal::docs::Region>{{0.25, 0.125, 0.375, 0.0625}}));
     OUGHT(pdf.findings()[1].boxes == (std::vector<tal::docs::Region>{{0.625, 0.125, 0.125, 0.0625}, {0.125, 0.25, 0.125, 0.0625}}));
 
     scene.press(Key{Code::escape});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(pdf.leaves()->lights().empty());
 
     scene.press(Key{U'f', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(pdf.findings().size(), std::size_t{2});
     SAME(pdf.leaves()->lights().size(), std::size_t{3});
@@ -446,13 +446,13 @@ TRIAL("Preview: a PDF by the text of its pages, a page to go to, words lit") {
 
     for (int line = 0; line < 25; ++line) many += "\nline " + std::to_string(line);
 
-    desk.file("/home/plan.pdf", pdf_of({"Alfa beta" + many, "beta gamma" + many, "delta" + many}));
+    desk.write_file("/home/plan.pdf", pdf_of({"Alfa beta" + many, "beta gamma" + many, "delta" + many}));
 
     Shown shown{desk, scene, "/home/plan.pdf", std::make_shared<Engineless>()};
     DocumentView& pdf = shown.shown();
 
     UNTIL(desk.loop, pdf.ready());
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(pdf.text() != nullptr);
     SAME(pdf.pages(), std::size_t{3});
@@ -461,22 +461,22 @@ TRIAL("Preview: a PDF by the text of its pages, a page to go to, words lit") {
     SAME(*pdf.foot().text, twa::said::documents::page("1", "3") + " · " + twa::said::documents::text());
 
     scene.press(Key{U'g', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.type("9");
     scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(pdf.page(), std::size_t{2});
     OUGHT(scene.where("delta").has_value());
     OUGHT(!scene.where("line 24").has_value());
 
     scene.press(Key{U'f', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(pdf.foot().text->find(twa::said::documents::none()) == std::string::npos);
 
     scene.type("beta");
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(pdf.findings().size(), std::size_t{2});
     SAME(pdf.findings()[1].page, std::size_t{1});
@@ -489,19 +489,19 @@ TRIAL("Preview: a PDF by the text of its pages, a page to go to, words lit") {
     OUGHT(lit.has_value() && plain.has_value() && scene.at(*lit).look != scene.at(*plain).look);
 
     scene.press(Key{Code::escape});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     const std::optional<tal::Spot> unlit = scene.where("beta");
 
     OUGHT(unlit.has_value() && scene.at(*unlit).look == scene.at(tal::Spot{unlit->x - 2, unlit->y}).look);
 
-    desk.file("/home/broken.pdf", "%PDF-1.7\nnothing here\n");
+    desk.write_file("/home/broken.pdf", "%PDF-1.7\nnothing here\n");
 
     Scene other{{.screen = {80, 24}}};
     Shown broken{desk, other, "/home/broken.pdf", std::make_shared<Engineless>()};
 
     UNTIL(desk.loop, broken.shown().ready());
-    Shown::settled(desk, other);
+    Shown::settle(desk, other);
 
     OUGHT(broken.shown().pages() == 0);
     OUGHT(other.where(twa::said::documents::unread("").substr(0, 20)).has_value());
@@ -518,21 +518,21 @@ TRIAL("Preview: the text of a PDF given more room, its page at the foot") {
 
     for (int line = 0; line < 25; ++line) many += "\nline " + std::to_string(line);
 
-    desk.file("/home/plan.pdf", pdf_of({"Alfa beta" + many, "beta gamma" + many, "delta" + many}));
+    desk.write_file("/home/plan.pdf", pdf_of({"Alfa beta" + many, "beta gamma" + many, "delta" + many}));
 
     Shown shown{desk, scene, "/home/plan.pdf", std::make_shared<Engineless>()};
     DocumentView& pdf = shown.shown();
 
     UNTIL(desk.loop, pdf.ready());
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.press(Key{Code::end});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(pdf.page(), std::size_t{2});
     SAME(*pdf.foot().text, twa::said::documents::page("3", "3") + " · " + twa::said::documents::text());
 
     scene.resize(tal::Size{80, 60});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(*pdf.foot().text, twa::said::documents::page(std::to_string(pdf.page() + 1), "3") + " · " + twa::said::documents::text());
 }
@@ -544,7 +544,7 @@ TRIAL("Preview: a song by its cover and what it is") {
     Scene scene{{.screen = {80, 24}}};
     const tal::media::Pixels dot{tal::media::Size{2, 2}, {tal::media::Still{tal::Bytes(16, std::byte{0x80}), {}}}};
 
-    desk.file("/home/nokturn.mp3", song_of("Nokturny", tal::media::encoded(dot)));
+    desk.write_file("/home/nokturn.mp3", song_of("Nokturny", tal::media::encoded(dot)));
 
     Shown shown{desk, scene, "/home/nokturn.mp3", std::make_shared<Engineless>()};
 
@@ -556,7 +556,7 @@ TRIAL("Preview: a song by its cover and what it is") {
 
     UNTIL(desk.loop, media.cover()->held());
 
-    desk.file("/home/fake.mp3", std::string(64, '\0'));
+    desk.write_file("/home/fake.mp3", std::string(64, '\0'));
 
     Scene other{{.screen = {80, 24}}};
     const Shown fake{desk, other, "/home/fake.mp3", std::make_shared<Engineless>()};

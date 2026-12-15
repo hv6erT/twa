@@ -88,7 +88,7 @@ std::vector<std::string> titles(const Pane& pane) {
 // shows and makes the active pane's bold.
 struct Stripped {
     explicit Stripped(Desk& desk) : document(scene.time()) {
-        for (const char* one : {"/a", "/b", "/c", "/d"}) desk.folder(one);
+        for (const char* one : {"/a", "/b", "/c", "/d"}) desk.make_folder(one);
 
         space = &document.children().add<Workspace>();
         space->hold({twa::Deck{{folder_of(desk, "/a"), folder_of(desk, "/b"), folder_of(desk, "/c")}, 0}, twa::Deck{{folder_of(desk, "/d")}, 0}}, "cols2");
@@ -189,8 +189,8 @@ TRIAL("Pane: the number and the strip of its cards in the edge") {
     Scene scene{{.screen = {60, 6}}};
     Document document{scene.time()};
 
-    desk.folder("/a-folder-with-a-rather-long-name");
-    desk.folder("/b");
+    desk.make_folder("/a-folder-with-a-rather-long-name");
+    desk.make_folder("/b");
 
     Pane& pane = document.children().add<Pane>();
     const std::shared_ptr<Card> folder = folder_of(desk, "/b");
@@ -276,7 +276,7 @@ TRIAL("Pane: cards past the room of its strip") {
     std::vector<std::shared_ptr<Card>> cards;
 
     for (const char* one : {"/alpha-folder", "/beta-folder", "/gamma-folder", "/delta-folder", "/epsilon-folder", "/zeta-folder"}) {
-        desk.folder(one);
+        desk.make_folder(one);
         cards.push_back(folder_of(desk, one));
     }
 
@@ -370,7 +370,7 @@ TRIAL("Pane: the strip scrolls a card past the last") {
     for (int one = 0; one < 12; ++one) {
         const std::string where = "/folder-" + std::to_string(one);
 
-        desk.folder(where);
+        desk.make_folder(where);
         cards.push_back(folder_of(desk, where.c_str()));
     }
 
@@ -590,7 +590,7 @@ TRIAL("Workspace: a card carried to a pane") {
     Scene scene{{.screen = {80, 12}}};
     Document document{scene.time()};
 
-    for (const char* one : {"/a", "/b"}) desk.folder(one);
+    for (const char* one : {"/a", "/b"}) desk.make_folder(one);
 
     tal::Row& row = document.children().add<tal::Row>();
     Lifter& lifter = row.children().add<Lifter>();
@@ -637,9 +637,9 @@ TRIAL("Pane: the bar on its edge") {
     Scene scene{{.screen = {40, 14}}};
     Document document{scene.time()};
 
-    desk.folder("/many");
+    desk.make_folder("/many");
 
-    for (int one = 0; one < 40; ++one) desk.file((std::string{"/many/f"} + (one < 10 ? "0" : "") + std::to_string(one) + ".txt").c_str(), "x");
+    for (int one = 0; one < 40; ++one) desk.write_file((std::string{"/many/f"} + (one < 10 ? "0" : "") + std::to_string(one) + ".txt").c_str(), "x");
 
     Workspace& space = document.children().add<Workspace>();
 

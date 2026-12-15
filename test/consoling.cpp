@@ -54,11 +54,11 @@ struct Shown {
         (void)layers->open(screen);
         scene.show(document);
         screen->begin();
-        settled(desk, scene);
+        settle(desk, scene);
     }
 
     // Settles the loop of `desk` and then the scene.
-    static void settled(Desk& desk, Scene& scene) {
+    static void settle(Desk& desk, Scene& scene) {
         QUIETED(desk.loop);
         scene.wait(0ms);
         QUIETED(desk.loop);
@@ -92,7 +92,7 @@ TRIAL("Console: the shell of a folder, run again, closed") {
     Scene scene{{.screen = {100, 30}}};
     int runs = 0;
 
-    desk.folder("/home/A");
+    desk.make_folder("/home/A");
     desk.processes->add("/opt/shell", [&runs](tal::Running& with) -> tal::Task<int> {
         ++runs;
         co_await with.output.write(tal::bytes("shell " + std::to_string(runs)));
@@ -105,9 +105,9 @@ TRIAL("Console: the shell of a folder, run again, closed") {
     Shown shown{desk, scene, twa::trial::settings_of(desk, R"({"console": {"shell": "/opt/shell"}})")};
 
     shown.folder().go(Path{"/home/A"});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.press(Key{U'o', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     ConsoleCard* console = shown.console();
 
@@ -126,7 +126,7 @@ TRIAL("Console: the shell of a folder, run again, closed") {
     const tal::Terminal* first = console->terminal().get();
 
     scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(desk.processes->started().size(), std::size_t{2});
     OUGHT(console->terminal().get() != first);
@@ -138,18 +138,18 @@ TRIAL("Console: the shell of a folder, run again, closed") {
     OUGHT(!scene.where(twa::said::console::shell_ended("0")).has_value());
 
     console->again();
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(desk.processes->started().size(), std::size_t{2});
 
     scene.type("q");
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(!console->busy());
     OUGHT(scene.where(twa::said::console::shell_ended("0")).has_value());
 
     scene.press(Key{U'w', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(shown.console() == nullptr);
 
@@ -166,14 +166,14 @@ TRIAL("Console: the shell of a folder, run again, closed") {
 
     (void)shown.screen->workspace().add(shut, *shown.screen->workspace().panes()[0]);
     shut->run();
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.press(Key{U'w', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(shown.console(), shut.get());
 
     shown.screen->show_options(twa::OptionsPart::console);
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(scene.where(twa::said::options::shell()).has_value());
     OUGHT(scene.where(twa::said::options::shell_hint(twa::system_shell().text()).substr(0, 24)).has_value());
@@ -184,31 +184,31 @@ TRIAL("Console: the shell of a folder, run again, closed") {
     SAME(*field->text, std::string{"/opt/shell"});
 
     shown.screen->options().console_shell("/opt/other");
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(*field->text, std::string{"/opt/shell"});
 
     scene.press(Key{Code::escape});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     shown.screen->options().console_shell("/opt/third");
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(*field->text, std::string{"/opt/third"});
 
     scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(shown.document.focused() == field);
 
     field->text = std::string{};
     scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(shown.screen->options().console_shell(), std::string{});
 
     shown.screen->workspace().activate(*shown.screen->workspace().panes()[0]);
     scene.press(Key{U'o', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(desk.processes->started().back().program, twa::system_shell());
 }

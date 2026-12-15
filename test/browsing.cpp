@@ -36,8 +36,8 @@ using twa::trial::Desk;
 
 // Folders under /home of `desk`: Dokumenty (Alfa in it), Dom (Zeszyty in it), Dół, Filmy, and
 // .config (app in it), which is hidden.
-void furnished(Desk& desk) {
-    for (const char* one : {"/home/Dokumenty", "/home/Dokumenty/Alfa", "/home/Dom", "/home/Dom/Zeszyty", "/home/Dół", "/home/Filmy", "/home/.config", "/home/.config/app"}) desk.folder(one);
+void furnish(Desk& desk) {
+    for (const char* one : {"/home/Dokumenty", "/home/Dokumenty/Alfa", "/home/Dom", "/home/Dom/Zeszyty", "/home/Dół", "/home/Filmy", "/home/.config", "/home/.config/app"}) desk.make_folder(one);
 
     tal::wait(desk.loop, desk.memory->change(Path{"/home/.config"}, tal::fs::Changing{tal::fs::Attributes{true, false, false, false}}));
 }
@@ -52,11 +52,11 @@ struct Shown {
         (void)layers.open(form);
         scene.show(document);
         form->focus_first();
-        settled(desk, scene);
+        settle(desk, scene);
     }
 
     // Settles the loop of `desk` and then the scene.
-    static void settled(Desk& desk, Scene& scene) {
+    static void settle(Desk& desk, Scene& scene) {
         QUIETED(desk.loop);
         scene.wait(0ms);
     }
@@ -79,7 +79,7 @@ TRIAL("Browse: the lines of the branches, hidden folders, letters that jump") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, false};
 
@@ -90,7 +90,7 @@ TRIAL("Browse: the lines of the branches, hidden folders, letters that jump") {
     OUGHT(scene.where("└─▸ " + twa::said::folder::network()).has_value());
 
     scene.press(Key{Code::right});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(scene.where("│ └─▾ home").has_value());
     OUGHT(scene.where("│   ├─▸ Dokumenty").has_value());
@@ -98,16 +98,16 @@ TRIAL("Browse: the lines of the branches, hidden folders, letters that jump") {
     OUGHT(!shown.form->folders().row_of(Path{"/home/.config"}));
 
     scene.press(Key{U'.', Mods{.alt = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(shown.form->folders().row_of(Path{"/home/.config"}).has_value());
     SAME(shown.current(), Path{"/home"});
 
     shown.form->tree().current = *shown.form->folders().row_of(Path{"/home/.config"});
     scene.press(Key{Code::right});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.press(Key{U'.', Mods{.alt = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(!shown.form->folders().row_of(Path{"/home/.config"}));
     SAME(shown.current(), Path{"/home"});
@@ -173,7 +173,7 @@ TRIAL("Browse: the lines of the branches, hidden folders, letters that jump") {
 
     shown.form->tree().current = tal::wait(desk.loop, shown.form->folders().reveal(Path{"/home/Dom/Zeszyty"})).value_or(0);
     shown.form->tree().current = tal::wait(desk.loop, shown.form->folders().reveal(Path{"/home/Dokumenty/Alfa"})).value_or(0);
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.press(Key{Code::escape});
     scene.type("z");
     scene.wait(0ms);
@@ -185,7 +185,7 @@ TRIAL("Browse: the lines of the branches, hidden folders, letters that jump") {
     const Shown hidden{desk, again, true};
 
     again.press(Key{Code::right});
-    Shown::settled(desk, again);
+    Shown::settle(desk, again);
 
     OUGHT(hidden.form->folders().row_of(Path{"/home/.config"}).has_value());
 }
@@ -215,49 +215,49 @@ TRIAL("Browse: the tree follows the disk while its folders are open") {
     Desk desk;
     Scene scene{{.screen = {80, 24}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, false};
     twa::FolderTree& tree = shown.form->folders();
 
     (void)tal::wait(desk.loop, tree.reveal(Path{"/home/Dom/Zeszyty"}));
     (void)tal::wait(desk.loop, tree.reveal(Path{"/home/Dokumenty/Alfa"}));
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(under(shown, Path{"/home"}), (std::vector<std::string>{"Dokumenty", "Dom", "Dół", "Filmy"}));
 
-    desk.folder("/home/Ela");
-    desk.file("/home/notatki.txt", "x");
-    Shown::settled(desk, scene);
+    desk.make_folder("/home/Ela");
+    desk.write_file("/home/notatki.txt", "x");
+    Shown::settle(desk, scene);
 
     SAME(under(shown, Path{"/home"}), (std::vector<std::string>{"Dokumenty", "Dom", "Dół", "Ela", "Filmy"}));
 
-    desk.gone("/home/Dom");
-    Shown::settled(desk, scene);
+    desk.remove("/home/Dom");
+    Shown::settle(desk, scene);
 
     SAME(under(shown, Path{"/home"}), (std::vector<std::string>{"Dokumenty", "Dół", "Ela", "Filmy"}));
     OUGHT(!tree.row_of(Path{"/home/Dom/Zeszyty"}).has_value());
 
-    desk.gone("/home/Dokumenty/Alfa");
-    Shown::settled(desk, scene);
+    desk.remove("/home/Dokumenty/Alfa");
+    Shown::settle(desk, scene);
 
     OUGHT(tree.branch(*tree.row_of(Path{"/home/Dokumenty"})) == tal::Branch::leaf);
 
-    desk.folder("/home/Dokumenty/Beta");
-    Shown::settled(desk, scene);
+    desk.make_folder("/home/Dokumenty/Beta");
+    Shown::settle(desk, scene);
 
     SAME(under(shown, Path{"/home/Dokumenty"}), (std::vector<std::string>{"Beta"}));
     OUGHT(tree.branch(*tree.row_of(Path{"/home/Dokumenty"})) == tal::Branch::open);
 
     tree.open(*tree.row_of(Path{"/home/Dokumenty"}), false);
-    desk.folder("/home/Dokumenty/Gamma");
-    Shown::settled(desk, scene);
+    desk.make_folder("/home/Dokumenty/Gamma");
+    Shown::settle(desk, scene);
 
     OUGHT(under(shown, Path{"/home/Dokumenty"}).empty());
     OUGHT(tree.branch(*tree.row_of(Path{"/home/Dokumenty"})) == tal::Branch::closed);
 
     tree.open(*tree.row_of(Path{"/home/Dokumenty"}), true);
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(under(shown, Path{"/home/Dokumenty"}), (std::vector<std::string>{"Beta", "Gamma"}));
 }

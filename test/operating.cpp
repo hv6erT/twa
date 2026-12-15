@@ -37,13 +37,13 @@ using twa::trial::Slow;
 
 // A desk with a home of a folder (with a file and a folder inside), two files, and an empty
 // folder to put things in.
-void furnished(Desk& desk) {
-    desk.folder("/home/A");
-    desk.folder("/home/A/inner");
-    desk.file("/home/A/a.txt", "12345");
-    desk.file("/home/b.txt", "bee");
-    desk.file("/home/c.txt", "sea!");
-    desk.folder("/work");
+void furnish(Desk& desk) {
+    desk.make_folder("/home/A");
+    desk.make_folder("/home/A/inner");
+    desk.write_file("/home/A/a.txt", "12345");
+    desk.write_file("/home/b.txt", "bee");
+    desk.write_file("/home/c.txt", "sea!");
+    desk.make_folder("/work");
 }
 
 // The entry at `where` on `files`.
@@ -64,7 +64,7 @@ std::string text_of(Desk& desk, const char* where) { return tal::text::of(tal::w
 TRIAL("Operations: a copy and a move, counted and traced") {
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     Operations queue;
@@ -105,9 +105,9 @@ TRIAL("Operations: a copy and a move, counted and traced") {
 TRIAL("Operations: clashes asked, answered for the rest, folders merged") {
     Desk desk;
 
-    furnished(desk);
-    desk.file("/work/b.txt", "old");
-    desk.file("/work/c.txt", "old");
+    furnish(desk);
+    desk.write_file("/work/b.txt", "old");
+    desk.write_file("/work/c.txt", "old");
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     Operations queue;
@@ -142,9 +142,9 @@ TRIAL("Operations: clashes asked, answered for the rest, folders merged") {
 
     SAME(text_of(desk, "/work/b.txt"), std::string{"bee"});
 
-    desk.folder("/work/A");
-    desk.file("/work/A/a.txt", "old");
-    desk.file("/work/A/z.txt", "stays");
+    desk.make_folder("/work/A");
+    desk.write_file("/work/A/a.txt", "old");
+    desk.write_file("/work/A/z.txt", "stays");
 
     const std::shared_ptr<Operation> merge = queue.add(Operation::Kind::move, files, {entry_of(desk, files, "/home/A")}, Path{"/work"});
 
@@ -169,7 +169,7 @@ TRIAL("Operations: clashes asked, answered for the rest, folders merged") {
     OUGHT(!there(desk, "/home/A/inner"));
     SAME(merge->skipped().size(), std::size_t{1});
 
-    desk.folder("/work/x.txt");
+    desk.make_folder("/work/x.txt");
 
     const std::shared_ptr<Operation> stopped = queue.add(Operation::Kind::copy, files, {entry_of(desk, files, "/home/b.txt")}, Path{"/work"});
     const std::shared_ptr<Operation> itself = queue.add(Operation::Kind::copy, files, {entry_of(desk, files, "/home/b.txt")}, Path{"/home"});
@@ -190,7 +190,7 @@ TRIAL("Operations: clashes asked, answered for the rest, folders merged") {
 
     SAME(text_of(desk, "/home/b (2).txt"), std::string{"bee"});
 
-    desk.file("/home/x.txt", "file");
+    desk.write_file("/home/x.txt", "file");
 
     const std::shared_ptr<Operation> onto = queue.add(Operation::Kind::copy, files, {entry_of(desk, files, "/home/x.txt")}, Path{"/work"});
 
@@ -204,7 +204,7 @@ TRIAL("Operations: clashes asked, answered for the rest, folders merged") {
 TRIAL("Operations: places refused, troubles retried, skipped or failing") {
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     Operations queue;
@@ -237,7 +237,7 @@ TRIAL("Operations: places refused, troubles retried, skipped or failing") {
 
     const tal::fs::Entry gone = entry_of(desk, files, "/home/c.txt");
 
-    desk.gone("/home/c.txt");
+    desk.remove("/home/c.txt");
 
     const std::shared_ptr<Operation> missing = queue.add(Operation::Kind::copy, files, {gone, entry_of(desk, files, "/home/b.txt")}, Path{"/work"});
 
@@ -245,14 +245,14 @@ TRIAL("Operations: places refused, troubles retried, skipped or failing") {
 
     OUGHT(missing->question()->offered == (std::vector<Answer>{Answer::retry, Answer::skip, Answer::abort}));
 
-    desk.file("/home/c.txt", "back");
+    desk.write_file("/home/c.txt", "back");
     missing->answer(Answer::retry);
     QUIETED(desk.loop);
 
     OUGHT(missing->stage() == Stage::done);
     SAME(text_of(desk, "/work/c.txt"), std::string{"back"});
 
-    desk.gone("/home/c.txt");
+    desk.remove("/home/c.txt");
 
     const std::shared_ptr<Operation> failing = queue.add(Operation::Kind::copy, files, {gone}, Path{"/work/A"});
 
@@ -268,7 +268,7 @@ TRIAL("Operations: places refused, troubles retried, skipped or failing") {
 TRIAL("Operations: the trash, erasing, and a place without a trash") {
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
 
     const tal::Port<tal::fs::Files> files{desk.slow};
     Operations queue;
@@ -283,7 +283,7 @@ TRIAL("Operations: the trash, erasing, and a place without a trash") {
     OUGHT(!there(desk, "/home/A"));
     OUGHT(erase->traces()[0].deed == Operation::Deed::erased);
 
-    desk.file("/home/d.txt", "d");
+    desk.write_file("/home/d.txt", "d");
     desk.slow->trashless = true;
 
     const std::shared_ptr<Operation> nowhere = queue.add(Operation::Kind::trash, files, {entry_of(desk, files, "/home/c.txt"), entry_of(desk, files, "/home/d.txt")});
@@ -302,7 +302,7 @@ TRIAL("Operations: the trash, erasing, and a place without a trash") {
     SAME(desk.memory->trashed().size(), std::size_t{1});
     OUGHT(nowhere->traces()[1].deed == Operation::Deed::erased);
 
-    desk.file("/home/e.txt", "e");
+    desk.write_file("/home/e.txt", "e");
 
     const std::shared_ptr<Operation> kept = queue.add(Operation::Kind::trash, files, {entry_of(desk, files, "/home/e.txt")});
 
@@ -322,7 +322,7 @@ TRIAL("Operations: one at a time on a volume, side by side on two, cancelled") {
     const auto disk = std::make_shared<tal::fs::Memory>();
     const auto slow = std::make_shared<Slow>(disk);
 
-    furnished(desk);
+    furnish(desk);
     tal::wait(desk.loop, disk->make(Path{"/home"}));
     tal::wait(desk.loop, disk->write(Path{"/home/b.txt"}, tal::bytes("bee")));
     tal::wait(desk.loop, disk->make(Path{"/work"}));
@@ -383,7 +383,7 @@ TRIAL("Operations: one at a time on a volume, side by side on two, cancelled") {
 TRIAL("Operations: rows of the queue") {
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     Operations queue;
@@ -403,8 +403,8 @@ TRIAL("Operations: rows of the queue") {
 TRIAL("Operations: the count and the progress, a merged move emptying its folder") {
     Desk desk;
 
-    furnished(desk);
-    desk.folder("/work/A");
+    furnish(desk);
+    desk.make_folder("/work/A");
     desk.slow->sizes["inner"] = 4096;
 
     const tal::Port<tal::fs::Files> files{desk.slow};
@@ -418,7 +418,7 @@ TRIAL("Operations: the count and the progress, a merged move emptying its folder
     desk.slow->freeze();
     copy->answer(Answer::merge);
     QUIETED(desk.loop);
-    desk.file("/home/A/a.txt", "1234567890");
+    desk.write_file("/home/A/a.txt", "1234567890");
     desk.slow->thaw();
     desk.slow->freeze();
     QUIETED(desk.loop);
@@ -434,9 +434,9 @@ TRIAL("Operations: the count and the progress, a merged move emptying its folder
     OUGHT(there(desk, "/home/A"));
     SAME(twa::fraction(*copy), 1.0);
 
-    desk.folder("/work/B");
-    desk.folder("/home/B");
-    desk.file("/home/B/one.txt", "1");
+    desk.make_folder("/work/B");
+    desk.make_folder("/home/B");
+    desk.write_file("/home/B/one.txt", "1");
 
     const std::shared_ptr<Operation> move = queue.add(Operation::Kind::move, files, {entry_of(desk, files, "/home/B")}, Path{"/work"});
 
@@ -454,13 +454,13 @@ TRIAL("Operations: the count and the progress, a merged move emptying its folder
 TRIAL("Operations: a trouble in the trash, Retry never kept") {
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     Operations queue;
     const tal::fs::Entry gone = entry_of(desk, files, "/home/b.txt");
 
-    desk.gone("/home/b.txt");
+    desk.remove("/home/b.txt");
 
     const std::shared_ptr<Operation> trash = queue.add(Operation::Kind::trash, files, {gone});
 
@@ -485,12 +485,12 @@ TRIAL("Operations: a trouble in the trash, Retry never kept") {
 TRIAL("Operations: no passing, unknown volumes, stopping without starting") {
     Desk desk;
 
-    furnished(desk);
-    desk.folder("/a");
-    desk.folder("/b");
-    desk.file("/a/x.txt", "x");
-    desk.file("/a/y.txt", "y");
-    desk.file("/b/z.txt", "z");
+    furnish(desk);
+    desk.make_folder("/a");
+    desk.make_folder("/b");
+    desk.write_file("/a/x.txt", "x");
+    desk.write_file("/a/y.txt", "y");
+    desk.write_file("/b/z.txt", "z");
     desk.slow->roots = {{"/a", "/a"}, {"/b", "/b"}};
     desk.slow->freeze();
 
@@ -541,7 +541,7 @@ TRIAL("Operations: no passing, unknown volumes, stopping without starting") {
 TRIAL("Operations: paused where it is, its volume free meanwhile, resumed in its turn") {
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
     desk.slow->freeze();
 
     const tal::Port<tal::fs::Files> here{desk.slow};
@@ -588,7 +588,7 @@ TRIAL("Operations: paused where it is, its volume free meanwhile, resumed in its
     SAME(text_of(desk, "/work/c.txt"), std::string{"sea!"});
     OUGHT(!two->pausable());
 
-    desk.folder("/next");
+    desk.make_folder("/next");
 
     const std::shared_ptr<Operation> first = queue.add(Operation::Kind::copy, here, {entry_of(desk, here, "/home/b.txt")}, Path{"/next"});
     const std::shared_ptr<Operation> held = queue.add(Operation::Kind::copy, here, {entry_of(desk, here, "/home/c.txt")}, Path{"/next"});
@@ -630,7 +630,7 @@ TRIAL("Operations: paused where it is, its volume free meanwhile, resumed in its
 TRIAL("Operations: the waiting reordered, never past one they depend on") {
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
     desk.slow->freeze();
 
     const tal::Port<tal::fs::Files> here{desk.slow};
@@ -680,7 +680,7 @@ TRIAL("Operations: the pace of an operation and the time left") {
 
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
     desk.slow->freeze();
 
     const auto clock = std::make_shared<tal::ManualClock>();

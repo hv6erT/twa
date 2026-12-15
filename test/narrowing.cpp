@@ -66,8 +66,8 @@ TRIAL("Narrowing: the menu, the shortcuts, the columns, the panes and the bars g
     Desk desk;
     Scene scene{{.screen = {120, 34}}};
 
-    desk.folder("/home/A");
-    desk.file("/home/a.txt", "a");
+    desk.make_folder("/home/A");
+    desk.write_file("/home/a.txt", "a");
 
     Shown shown{desk, scene};
     const std::string palette = shown.screen->commands().find("palette")->text();

@@ -70,10 +70,10 @@ twa::Translations read(Desk& desk) {
 }
 
 // Puts the person's files of languages in the folder of `desk`.
-void furnished(Desk& desk) {
-    for (const std::string_view folder : {std::string_view{"/settings"}, std::string_view{"/settings/twa"}, texts}) desk.folder(folder);
+void furnish(Desk& desk) {
+    for (const std::string_view folder : {std::string_view{"/settings"}, std::string_view{"/settings/twa"}, texts}) desk.make_folder(folder);
 
-    const auto put = [&desk](std::string_view name, std::string_view text) { desk.file(std::string{texts} + "/" + std::string{name}, text); };
+    const auto put = [&desk](std::string_view name, std::string_view text) { desk.write_file(std::string{texts} + "/" + std::string{name}, text); };
 
     put("de-DE.json", german);
     put("pl-PL.json", R"({"commands": {"quit": "Koniec", "menu": "Menu {}", "about": "O programie"}})");
@@ -114,7 +114,7 @@ struct Shown {
 };
 
 // Settles the loop of `desk` and then the scene.
-void settled(Desk& desk, Scene& scene) {
+void settle(Desk& desk, Scene& scene) {
     QUIETED(desk.loop);
     scene.wait(0ms);
 }
@@ -133,7 +133,7 @@ std::string text_of(Desk& desk, std::string_view where) { return tal::text::of(t
 TRIAL("Languages: the person's files beside twa's, broken ones said") {
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
 
     const twa::Translations all = read(desk);
 
@@ -192,7 +192,7 @@ TRIAL("Languages: the person's files beside twa's, broken ones said") {
     SAME(filled.find("extra")->string(), std::string{"x"});
     OUGHT(!all.filled("pl-PL", added));
 
-    desk.file(std::string{texts} + "/en-US.json", R"x({"meta": {"name": "English (mine)"}, "commands": {"quit": "Exit"}})x");
+    desk.write_file(std::string{texts} + "/en-US.json", R"x({"meta": {"name": "English (mine)"}, "commands": {"quit": "Exit"}})x");
 
     const twa::Translations mine = read(desk);
 
@@ -220,7 +220,7 @@ TRIAL("Languages: chosen, spoken, changed in their file, the template and the te
     Desk desk;
     Scene scene{{.screen = {140, 40}}};
 
-    furnished(desk);
+    furnish(desk);
 
     auto given = std::make_shared<twa::Translations>(read(desk));
     Shown shown{desk, scene, given};
@@ -230,10 +230,10 @@ TRIAL("Languages: chosen, spoken, changed in their file, the template and the te
     OUGHT(scene.where(twa::said::translations::broken("eo.json", twa::said::translations::plural()).substr(0, 24)).has_value());
 
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     shown.screen->show_options(OptionsPart::language);
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.cell(1), std::string{"English"});
     SAME(shown.cell(2), "Polski · " + twa::said::options::file_changes(1, "pl-PL.json", "1"));
@@ -243,22 +243,22 @@ TRIAL("Languages: chosen, spoken, changed in their file, the template and the te
 
     shown.view().list()->current = 3;
     scene.press(*Key::from_string("Space"));
-    settled(desk, scene);
+    settle(desk, scene);
     SAME(shown.screen->options().language(), std::string{"de-DE"});
     UNTIL(desk.loop, twa::said::dictionary().code() == "de-DE");
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(twa::said::commands::quit(), std::string{"Beenden"});
     SAME(twa::said::folder::summary(2, "2"), std::string{"2 Einträge"});
     OUGHT(scene.where("“Fill in missing” adds to de-DE.json").has_value());
 
-    desk.file(std::string{texts} + "/de-DE.json", R"({"meta": {"name": "Deutsch"}, "commands": {"quit": "Schluss"}})");
-    settled(desk, scene);
+    desk.write_file(std::string{texts} + "/de-DE.json", R"({"meta": {"name": "Deutsch"}, "commands": {"quit": "Schluss"}})");
+    settle(desk, scene);
     UNTIL(desk.loop, twa::said::commands::quit() == "Schluss");
-    settled(desk, scene);
+    settle(desk, scene);
 
     shown.screen->options().journal_most(200);
-    settled(desk, scene);
+    settle(desk, scene);
 
     int unread = 0;
 
@@ -270,57 +270,57 @@ TRIAL("Languages: chosen, spoken, changed in their file, the template and the te
     SAME(shown.document.focused(), static_cast<tal::Node*>(shown.view().list()));
     SAME(*shown.view().list()->current, std::size_t{3});
     scene.press(Key{Code::down});
-    settled(desk, scene);
+    settle(desk, scene);
     SAME(shown.document.focused(), static_cast<tal::Node*>(shown.view().sheets().at(1)));
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(text_of(desk, std::string{texts} + "/" + std::string{twa::template_file}), twa::template_text());
     OUGHT(scene.where(twa::said::options::sampled(std::string{texts} + "/" + std::string{twa::template_file}).substr(0, 30)).has_value());
 
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
     scene.press(Key{Code::down});
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     const std::size_t of = shown.screen->options().translations().all()[2].of;
 
     OUGHT(scene.where(twa::said::options::filled(of - 1, std::to_string(of - 1), "de-DE.json").substr(0, 20)).has_value());
 
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
     UNTIL(desk.loop, shown.screen->options().translations().all()[2].texts == of);
 
     SAME(tal::json::parsed(text_of(desk, std::string{texts} + "/de-DE.json")).find("commands")->find("quit")->string(), std::string{"Schluss"});
     SAME(twa::share_of(shown.screen->options().translations().all()[2]), std::size_t{100});
 
-    settled(desk, scene);
+    settle(desk, scene);
     shown.view().sheets().at(1)->focus();
     shown.view().sheets().at(1)->current = 1;
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(scene.where(twa::said::options::full("de-DE.json")).has_value());
 
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
     scene.press(Key{Code::up});
     scene.press(Key{Code::up});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.document.focused(), static_cast<tal::Node*>(shown.view().list()));
 
     shown.screen->options().language("pl-PL");
-    settled(desk, scene);
+    settle(desk, scene);
     UNTIL(desk.loop, twa::said::dictionary().code() == "pl-PL");
 
     SAME(twa::said::commands::quit(), std::string{"Koniec"});
 
     shown.screen->options().language("en-US");
-    settled(desk, scene);
+    settle(desk, scene);
     UNTIL(desk.loop, twa::said::dictionary().code() == "en-US");
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(scene.where("“Fill in missing” adds the missing").has_value());
 }
@@ -332,25 +332,25 @@ TRIAL("Languages: the folder made by the template, then watched") {
     Desk desk;
     Scene scene{{.screen = {140, 40}}};
 
-    desk.folder("/settings");
+    desk.make_folder("/settings");
 
     Shown shown{desk, scene, nullptr, false};
 
     shown.screen->show_options(OptionsPart::language);
-    settled(desk, scene);
+    settle(desk, scene);
     shown.view().list()->current = 2;
     scene.press(Key{Code::down});
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(text_of(desk, std::string{texts} + "/" + std::string{twa::template_file}), twa::template_text());
 
     scene.press(Key{Code::enter});
-    settled(desk, scene);
-    desk.file(std::string{texts} + "/de-DE.json", german);
-    settled(desk, scene);
+    settle(desk, scene);
+    desk.write_file(std::string{texts} + "/de-DE.json", german);
+    settle(desk, scene);
     UNTIL(desk.loop, shown.screen->options().translations().find("de-DE") != nullptr);
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.cell(3), "Deutsch · " + twa::said::options::own_share("0") + " · de-DE.json");
 }
@@ -362,8 +362,8 @@ TRIAL("Languages: a folder of languages made by hand, then read") {
     Scene scene{{.screen = {140, 40}}};
     Shown shown{desk, scene};
 
-    desk.folder(texts);
-    desk.file(std::string{texts} + "/de-DE.json", german);
-    settled(desk, scene);
+    desk.make_folder(texts);
+    desk.write_file(std::string{texts} + "/de-DE.json", german);
+    settle(desk, scene);
     UNTIL(desk.loop, shown.screen->options().translations().find("de-DE") != nullptr);
 }

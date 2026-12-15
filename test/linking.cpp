@@ -65,7 +65,7 @@ struct Searching {
         detail = &form->body().children().add<twa::DetailSection>();
         seek->bind(&seeking);
         results->bind(&seeking);
-        heard = seeking.on<twa::SeekingChanged>([this](twa::SeekingChanged&) { shown(); });
+        heard = seeking.on<twa::SeekingChanged>([this](twa::SeekingChanged&) { show(); });
         (void)document.children().add<tal::Layers>().open(form);
         scene.show(document);
         seeking.search();
@@ -85,14 +85,14 @@ struct Searching {
     }
 
     // Every part as the seeking stands.
-    void shown() {
+    void show() {
         seek->show();
         results->show(std::nullopt);
         detail->show(seeking, results->candidate(), results->place());
     }
 
-    // `typed` searched in place of the title, once it is.
-    void typed(Desk& desk, Scene& scene, std::string text) {
+    // `text` searched in place of the title, once it is.
+    void type(Desk& desk, Scene& scene, std::string text) {
         seeking.search_for(std::move(text));
         UNTIL(desk.loop, !seeking.searching());
         QUIETED(desk.loop);
@@ -239,7 +239,7 @@ TRIAL("Linking: a link of TMDB asks TMDB for its work, chosen by Enter") {
 
     OUGHT(shown.seeking.found().candidates.empty());
 
-    shown.typed(desk, scene, "https://www.themoviedb.org/movie/4780-obsession");
+    shown.type(desk, scene, "https://www.themoviedb.org/movie/4780-obsession");
 
     SAME(asked(desk, "query="), titled);
     SAME(asked(desk, "wikidata"), wikidata);
@@ -283,7 +283,7 @@ TRIAL("Linking: Filmweb through Wikidata, then TMDB by its number; unknown, by i
 
     Searching shown{desk, scene, {std::make_shared<twa::TmdbSource>(), std::make_shared<twa::WikidataSource>()}, "Obsesja.mkv"};
 
-    shown.typed(desk, scene, "https://www.filmweb.pl/film/Obsesja-1976-4880");
+    shown.type(desk, scene, "https://www.filmweb.pl/film/Obsesja-1976-4880");
 
     SAME(*shown.seek->clues().text, twa::said::search::from_link_film(twa::site_genitive("Filmweb"), "4880"));
     SAME(shown.seeking.found().candidates.size(), std::size_t{1});
@@ -300,7 +300,7 @@ TRIAL("Linking: Filmweb through Wikidata, then TMDB by its number; unknown, by i
          twa::said::search::answered("TMDB", "1") + "   " + twa::said::search::answered("Wikidata", "1") + " · " + twa::said::search::by_link());
     OUGHT(shown.detail->evidence().find(twa::said::search::link_evidence("Filmweb", "4880")) != std::string::npos);
 
-    shown.typed(desk, scene, "https://www.filmweb.pl/film/Nieznany-1999-5");
+    shown.type(desk, scene, "https://www.filmweb.pl/film/Nieznany-1999-5");
 
     SAME(*shown.seek->year().text, std::string{"1999"});
     SAME(*shown.seek->clues().text, twa::said::search::from_link_title_year(twa::site_genitive("Filmweb"), "Nieznany", "1999") + " · " + twa::said::search::link_unknown(1, "Wikidata"));
@@ -323,7 +323,7 @@ TRIAL("Linking: a link of an episode names the file by that episode") {
 
     Searching shown{desk, scene, {std::make_shared<twa::TmdbSource>()}, "Gra.mkv"};
 
-    shown.typed(desk, scene, "https://www.themoviedb.org/tv/1399-game-of-thrones/season/1/episode/2");
+    shown.type(desk, scene, "https://www.themoviedb.org/tv/1399-game-of-thrones/season/1/episode/2");
 
     SAME(shown.seeking.seeking(), twa::Seeking::series);
     OUGHT(shown.seek->clues().text->ends_with(" · S01E02"));
@@ -355,7 +355,7 @@ TRIAL("Linking: an address twa does not know is said to be such, nothing asked")
     SAME(shown.seeking.found().candidates.size(), std::size_t{1});
 
     for (const std::string text : {"https://www.rottentomatoes.com/", "https://musicbrainz.org/release/5f1a92c4-8d3e-4b7a-9c21-0e6d3f8b2a10"}) {
-        shown.typed(desk, scene, text);
+        shown.type(desk, scene, text);
 
         SAME(*shown.seek->clues().text, twa::said::search::unrecognized());
         SAME(shown.seek->clues().marks->front().part, std::string{"bad"});
@@ -366,7 +366,7 @@ TRIAL("Linking: an address twa does not know is said to be such, nothing asked")
 
     SAME(desk.web->asked.size(), before);
 
-    shown.typed(desk, scene, "Heat");
+    shown.type(desk, scene, "Heat");
 
     SAME(shown.seeking.found().candidates.size(), std::size_t{1});
     OUGHT(!shown.seek->clues().text->starts_with(twa::said::search::unrecognized()));
@@ -457,7 +457,7 @@ TRIAL("Linking: an album by the address of its release, of its group, of a page 
         releases.bind(&seeking);
         releases.show(std::nullopt, false);
     });
-    const auto typed = [&](const std::string& text) {
+    const auto type_in = [&](const std::string& text) {
         seeking.search_for(text);
         UNTIL(desk.loop, !seeking.searching());
         QUIETED(desk.loop);
@@ -474,25 +474,25 @@ TRIAL("Linking: an album by the address of its release, of its group, of a page 
 
     SAME(seeking.found().size(), std::size_t{0});
 
-    typed("https://musicbrainz.org/release/" + release);
+    type_in("https://musicbrainz.org/release/" + release);
 
     SAME(seeking.found().size(), std::size_t{1});
     SAME(seeking.found().empty() ? std::string{} : seeking.found().front().title, std::string{"Jeden"});
     OUGHT(scene.where(twa::said::search::from_link_release("MusicBrainz")).has_value());
 
-    typed("https://musicbrainz.org/release-group/" + group);
+    type_in("https://musicbrainz.org/release-group/" + group);
 
     SAME(seeking.found().size(), std::size_t{1});
     SAME(seeking.found().empty() ? std::string{} : seeking.found().front().id, other);
     OUGHT(scene.where(twa::said::search::from_link_group("MusicBrainz")).has_value());
 
-    typed("https://www.discogs.com/release/123-Band-Jeden");
+    type_in("https://www.discogs.com/release/123-Band-Jeden");
 
     SAME(seeking.found().size(), std::size_t{1});
     SAME(seeking.found().empty() ? std::string{} : seeking.found().front().id, release);
     OUGHT(scene.where(twa::said::search::from_link_page("Discogs")).has_value());
 
-    typed("https://band.bandcamp.com/album/nic");
+    type_in("https://band.bandcamp.com/album/nic");
 
     SAME(seeking.found().size(), std::size_t{0});
     OUGHT(scene.where(twa::said::search::none()).has_value());
@@ -506,8 +506,8 @@ TRIAL("Linking: a link given in the card of a film searches it in the review") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
 
-    desk.folder("/Filmy/Obsesja (1976)");
-    desk.file("/Filmy/Obsesja (1976)/Obsesja (1976).mkv", twa::trial::film_mkv());
+    desk.make_folder("/Filmy/Obsesja (1976)");
+    desk.write_file("/Filmy/Obsesja (1976)/Obsesja (1976).mkv", twa::trial::film_mkv());
     twa::Library quiet{};
 
     quiet.reports.missing = false;

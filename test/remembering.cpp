@@ -318,21 +318,21 @@ TRIAL("Memories: a library of them recognized from the disk") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    desk.folder("/Z/.twa");
-    desk.folder("/Z/2024/2024-07-14 Hel");
-    desk.folder("/Z/2024/inne");
-    desk.file("/Z/IMG_20240714_183205.jpg", "");
-    desk.file("/Z/IMG_20240714_183205(1).jpg", "");
-    desk.file("/Z/VID_20240714_183205.mp4", "");
-    desk.file("/Z/IMG-20240715-WA0003.jpg", "");
-    desk.file("/Z/IMG-20240716-WA0004.jpg", "");
-    desk.file("/Z/skan bez daty.jpg", "");
-    desk.file("/Z/notatki.txt", "");
-    desk.file("/Z/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg", "");
-    desk.file("/Z/2024/2024-07-14 Hel/IMG_20240714_190000.jpg", "");
-    desk.file("/Z/2024/inne/DSC00012.JPG", std::string{twa::media::jpeg});
-    desk.file("/Z/2024/skan.png", "");
-    desk.file("/Z/2024/notatki.txt", "");
+    desk.make_folder("/Z/.twa");
+    desk.make_folder("/Z/2024/2024-07-14 Hel");
+    desk.make_folder("/Z/2024/inne");
+    desk.write_file("/Z/IMG_20240714_183205.jpg", "");
+    desk.write_file("/Z/IMG_20240714_183205(1).jpg", "");
+    desk.write_file("/Z/VID_20240714_183205.mp4", "");
+    desk.write_file("/Z/IMG-20240715-WA0003.jpg", "");
+    desk.write_file("/Z/IMG-20240716-WA0004.jpg", "");
+    desk.write_file("/Z/skan bez daty.jpg", "");
+    desk.write_file("/Z/notatki.txt", "");
+    desk.write_file("/Z/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg", "");
+    desk.write_file("/Z/2024/2024-07-14 Hel/IMG_20240714_190000.jpg", "");
+    desk.write_file("/Z/2024/inne/DSC00012.JPG", std::string{twa::media::jpeg});
+    desk.write_file("/Z/2024/skan.png", "");
+    desk.write_file("/Z/2024/notatki.txt", "");
 
     tal::meta::Edit dated;
 
@@ -381,11 +381,11 @@ TRIAL("Memories: folders in place, undated, and laid out by months") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    desk.folder("/Z/2024/2024-07-14 Hel");
-    desk.folder("/Z/Skany");
-    desk.file("/Z/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg", "");
-    desk.file("/Z/2024/2024-07-14 Hel/2024-07-14 19.00.00.mp4", "");
-    desk.file("/Z/Skany/babcia.jpg", "");
+    desk.make_folder("/Z/2024/2024-07-14 Hel");
+    desk.make_folder("/Z/Skany");
+    desk.write_file("/Z/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg", "");
+    desk.write_file("/Z/2024/2024-07-14 Hel/2024-07-14 19.00.00.mp4", "");
+    desk.write_file("/Z/Skany/babcia.jpg", "");
 
     twa::Recognition days{files, Path{"/Z"}, twa::Library{twa::Holding::memories}};
 
@@ -437,17 +437,17 @@ TRIAL("Memories: coming into a library by days") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    for (const char* one : {"/T/DCIM", "/T/2024-07-14 Hel", "/Z/.twa", "/Z/2024/2024-07-14 Hel", "/Z/2024/2024-07-15 Plaża"}) desk.folder(one);
+    for (const char* one : {"/T/DCIM", "/T/2024-07-14 Hel", "/Z/.twa", "/Z/2024/2024-07-14 Hel", "/Z/2024/2024-07-15 Plaża"}) desk.make_folder(one);
 
-    desk.file("/T/DCIM/IMG_20240714_183205.jpg", "");
-    desk.file("/T/DCIM/IMG_20240714_183205.jpg.xmp", "");
-    desk.file("/T/DCIM/VID_20240714_190000.mp4", "");
-    desk.file("/T/DCIM/IMG-20240715-WA0003.jpg", "");
-    desk.file("/T/2024-07-14 Hel/IMG_20240714_200000.jpg", "");
-    desk.file("/T/skan.jpg", "");
-    desk.file("/T/Thumbs.db", "");
-    desk.file("/T/.nomedia", "");
-    desk.file("/Z/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg", "");
+    desk.write_file("/T/DCIM/IMG_20240714_183205.jpg", "");
+    desk.write_file("/T/DCIM/IMG_20240714_183205.jpg.xmp", "");
+    desk.write_file("/T/DCIM/VID_20240714_190000.mp4", "");
+    desk.write_file("/T/DCIM/IMG-20240715-WA0003.jpg", "");
+    desk.write_file("/T/2024-07-14 Hel/IMG_20240714_200000.jpg", "");
+    desk.write_file("/T/skan.jpg", "");
+    desk.write_file("/T/Thumbs.db", "");
+    desk.write_file("/T/.nomedia", "");
+    desk.write_file("/Z/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg", "");
 
     twa::Library library{twa::Holding::memories};
 
@@ -510,11 +510,11 @@ TRIAL("Memories: a library of them reviewed by days") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    for (const char* one : {"/Z/.twa", "/Z/2024/2024-07-14 Hel", "/Z/Telefon/DCIM", "/Z/Puste"}) desk.folder(one);
+    for (const char* one : {"/Z/.twa", "/Z/2024/2024-07-14 Hel", "/Z/Telefon/DCIM", "/Z/Puste"}) desk.make_folder(one);
 
-    desk.file("/Z/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg", "");
-    desk.file("/Z/Telefon/DCIM/IMG_20240716_090000.jpg", "");
-    desk.file("/Z/Telefon/notatka.txt", "");
+    desk.write_file("/Z/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg", "");
+    desk.write_file("/Z/Telefon/DCIM/IMG_20240716_090000.jpg", "");
+    desk.write_file("/Z/Telefon/notatka.txt", "");
 
     twa::Library library{twa::Holding::memories};
 
@@ -569,17 +569,17 @@ struct Shown {
         (void)layers->open(screen);
         scene.show(document);
         screen->begin();
-        settled();
+        settle();
         screen->workspace().lay("cols2");
 
         for (twa::Pane* one : screen->workspace().panes())
             if (one->cards().empty()) (void)screen->workspace().add(std::make_shared<twa::FolderCard>(files, Path{"/Zdjęcia"}), *one);
 
-        settled();
+        settle();
     }
 
     // Settles the loop of the desk and then the scene, twice.
-    void settled() const {
+    void settle() const {
         QUIETED(desk_.loop);
         scene_.wait(0ms);
         QUIETED(desk_.loop);
@@ -614,13 +614,13 @@ TRIAL("Memories: copied in by days in their window, taken back, then reviewed") 
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    desk.folder("/Telefon/DCIM");
-    desk.folder("/Zdjęcia");
-    desk.file("/Telefon/DCIM/IMG_20240714_183205.jpg", "a");
-    desk.file("/Telefon/DCIM/IMG_20240714_183205.jpg.xmp", "x");
-    desk.file("/Telefon/DCIM/VID_20240715_090000.mp4", "b");
-    desk.file("/Telefon/DCIM/skan.jpg", "c");
-    desk.file("/Telefon/DCIM/Thumbs.db", "t");
+    desk.make_folder("/Telefon/DCIM");
+    desk.make_folder("/Zdjęcia");
+    desk.write_file("/Telefon/DCIM/IMG_20240714_183205.jpg", "a");
+    desk.write_file("/Telefon/DCIM/IMG_20240714_183205.jpg.xmp", "x");
+    desk.write_file("/Telefon/DCIM/VID_20240715_090000.mp4", "b");
+    desk.write_file("/Telefon/DCIM/skan.jpg", "c");
+    desk.write_file("/Telefon/DCIM/Thumbs.db", "t");
     twa::Library library{twa::Holding::memories};
 
     library.write_dates = false;
@@ -634,7 +634,7 @@ TRIAL("Memories: copied in by days in their window, taken back, then reviewed") 
     desk.clipboard->files = held;
     shown.screen->workspace().activate(*shown.screen->workspace().panes()[1]);
     scene.press(tal::Key{U'v', tal::Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     twa::MemoryForm* window = shown.window();
 
@@ -656,7 +656,7 @@ TRIAL("Memories: copied in by days in their window, taken back, then reviewed") 
     SAME(window->go().text(), twa::said::intake::go("2"));
 
     scene.press(*tal::Key::from_string("Ctrl+Enter"));
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.window() == nullptr);
     OUGHT(on_disk(desk, "/Zdjęcia/2024/2024-07-14/2024-07-14 18.32.05.jpg"));
@@ -666,17 +666,17 @@ TRIAL("Memories: copied in by days in their window, taken back, then reviewed") 
     OUGHT(!on_disk(desk, "/Zdjęcia/skan.jpg"));
 
     scene.press(tal::Key{U'z', tal::Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!on_disk(desk, "/Zdjęcia/2024"));
     OUGHT(on_disk(desk, "/Telefon/DCIM/IMG_20240714_183205.jpg"));
 
-    desk.folder("/Zdjęcia/2024/2024-07-14 Hel");
-    desk.folder("/Zdjęcia/Inne");
-    desk.file("/Zdjęcia/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg", "a");
-    desk.file("/Zdjęcia/Inne/IMG_20240716_090000.jpg", "d");
+    desk.make_folder("/Zdjęcia/2024/2024-07-14 Hel");
+    desk.make_folder("/Zdjęcia/Inne");
+    desk.write_file("/Zdjęcia/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg", "a");
+    desk.write_file("/Zdjęcia/Inne/IMG_20240716_090000.jpg", "d");
     scene.press(*tal::Key::from_string("Alt+U"));
-    shown.settled();
+    shown.settle();
     window = shown.window();
 
     const auto reviews = [&shown] {
@@ -694,21 +694,21 @@ TRIAL("Memories: copied in by days in their window, taken back, then reviewed") 
     SAME(window->pane().head().title(), std::string{"2024-07-16"});
 
     scene.press(tal::Key{tal::Code::enter});
-    shown.settled();
+    shown.settle();
 
     OUGHT(window->pane().event().focused());
     SAME(window->keys(), twa::said::intake::keys_name() + " · " + twa::said::intake::keys_back());
 
     scene.type("Sopot");
     scene.press(tal::Key{tal::Code::enter});
-    shown.settled();
+    shown.settle();
 
     SAME(window->pane().head().title(), std::string{"2024-07-16 · Sopot"});
     SAME(window->pane().head().whither(), std::string{"2024/2024-07-16 Sopot/"});
     OUGHT(window->list().focused());
 
     scene.press(*tal::Key::from_string("Ctrl+Enter"));
-    shown.settled();
+    shown.settle();
 
     OUGHT(on_disk(desk, "/Zdjęcia/2024/2024-07-16 Sopot/2024-07-16 09.00.00.jpg"));
     OUGHT(!on_disk(desk, "/Zdjęcia/Inne"));
@@ -721,7 +721,7 @@ namespace {
 // A JPEG at `where` on the disk of `desk`, taken (by its EXIF) at `taken` with the camera `model`
 // of Sony, or without either where they are empty.
 void jpeg_at(Desk& desk, const char* where, std::string_view taken = {}, std::string_view model = {}) {
-    desk.file(where, std::string{twa::media::jpeg});
+    desk.write_file(where, std::string{twa::media::jpeg});
 
     tal::meta::Edit edit;
     std::vector<tal::meta::Change> changes;
@@ -755,15 +755,15 @@ TRIAL("Memories: dates set right as they come in, and written") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    for (const char* one : {"/T", "/Z/.twa"}) desk.folder(one);
+    for (const char* one : {"/T", "/Z/.twa"}) desk.make_folder(one);
 
     jpeg_at(desk, "/T/IMG_20240714_183205.jpg", "2024-07-14T17:32:05");
     jpeg_at(desk, "/T/DSC00012.JPG", "2019-01-01T00:03:12", "ILCE-6000");
     jpeg_at(desk, "/T/DSC00013.JPG", "2019-01-01T00:09:40", "ILCE-6000");
     jpeg_at(desk, "/T/skan.jpg");
     jpeg_at(desk, "/T/IMG_20240716_120000.jpg");
-    desk.file("/T/IMG_20240716_120000.jpg.xmp", "");
-    desk.file("/T/VID_20240716_130000.mp4", "v");
+    desk.write_file("/T/IMG_20240716_120000.jpg.xmp", "");
+    desk.write_file("/T/VID_20240716_130000.mp4", "v");
 
     twa::MemoryIntake intake{files, Path{"/Z"}, twa::Library{twa::Holding::memories}, twa::Operation::Kind::copy, Path{"/T"}, tal::wait(desk.loop, desk.memory->list(Path{"/T"}))};
     std::optional<Carried> asked;
@@ -862,11 +862,11 @@ TRIAL("Memories: dates shifted in their window, written as they are copied in, t
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    desk.folder("/Telefon/DCIM");
-    desk.folder("/Zdjęcia");
+    desk.make_folder("/Telefon/DCIM");
+    desk.make_folder("/Zdjęcia");
     jpeg_at(desk, "/Telefon/DCIM/IMG_20240714_183205.jpg");
     jpeg_at(desk, "/Telefon/DCIM/skan.jpg");
-    desk.file("/Telefon/DCIM/VID_20240714_190000.mp4", "v");
+    desk.write_file("/Telefon/DCIM/VID_20240714_190000.mp4", "v");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Zdjęcia"}, twa::Library{twa::Holding::memories}));
 
     Shown shown{desk, scene};
@@ -877,7 +877,7 @@ TRIAL("Memories: dates shifted in their window, written as they are copied in, t
     desk.clipboard->files = held;
     shown.screen->workspace().activate(*shown.screen->workspace().panes()[1]);
     scene.press(tal::Key{U'v', tal::Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     twa::MemoryForm* window = shown.window();
 
@@ -889,13 +889,13 @@ TRIAL("Memories: dates shifted in their window, written as they are copied in, t
 
     OUGHT(row != window->rows().end());
     window->list().current = static_cast<std::size_t>(row - window->rows().begin());
-    shown.settled();
+    shown.settle();
 
     SAME(window->pane().head().title(), twa::said::memories::modified());
     OUGHT(window->keys().find(twa::said::memories::keys_shift()) != std::string::npos);
 
     scene.press(*tal::Key::from_string("Ctrl+T"));
-    shown.settled();
+    shown.settle();
 
     auto* shift = dynamic_cast<twa::TimeShiftForm*>(shown.layers->top());
 
@@ -904,19 +904,19 @@ TRIAL("Memories: dates shifted in their window, written as they are copied in, t
     OUGHT(shift->field().focused());
 
     shift->field().text = std::string{"2024-07-15 10.00.00"};
-    shown.settled();
+    shown.settle();
 
     OUGHT(shift->shifting().find(twa::said::memories::photos(1, "1")) != std::string::npos);
 
     scene.press(tal::Key{tal::Code::enter});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.window() == window);
     OUGHT(window->intake()->aside(twa::Gathered::Lot::modified).empty());
     SAME(window->intake()->days().size(), std::size_t{2});
 
     scene.press(*tal::Key::from_string("Ctrl+Enter"));
-    shown.settled();
+    shown.settle();
 
     SAME(taken_at(desk, "/Zdjęcia/2024/2024-07-14/2024-07-14 18.32.05.jpg"), std::string{"2024-07-14T18:32:05"});
     SAME(taken_at(desk, "/Zdjęcia/2024/2024-07-15/2024-07-15 10.00.00.jpg"), std::string{"2024-07-15T10:00:00"});
@@ -925,7 +925,7 @@ TRIAL("Memories: dates shifted in their window, written as they are copied in, t
     SAME(taken_at(desk, "/Telefon/DCIM/skan.jpg"), std::string{"none"});
 
     scene.press(tal::Key{U'z', tal::Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!on_disk(desk, "/Zdjęcia/2024/2024-07-14/2024-07-14 18.32.05.jpg"));
     OUGHT(!on_disk(desk, "/Zdjęcia/2024/2024-07-14/2024-07-14 19.00.00.mp4.xmp"));

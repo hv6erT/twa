@@ -73,7 +73,7 @@ public:
     [[nodiscard]] tal::Task<void> write(const Path& file, tal::Bytes what, tal::fs::Writing how = {}) override {
         written.emplace_back(file.name());
 
-        return kept(file, std::move(what), how, file.name() == refused);
+        return write_or_refuse(file, std::move(what), how, file.name() == refused);
     }
 
     std::vector<std::string> written;
@@ -81,7 +81,7 @@ public:
 
 private:
     // Writes `what` as `file`, or refuses it with `refusing`.
-    tal::Task<void> kept(Path file, tal::Bytes what, tal::fs::Writing how, bool refusing) {
+    tal::Task<void> write_or_refuse(Path file, tal::Bytes what, tal::fs::Writing how, bool refusing) {
         if (refusing) throw tal::Trouble{tal::Kind::denied, "refused", file.text()};
 
         tal::Task<void> writing = tal::fs::Memory::write(file, std::move(what), how);
@@ -137,7 +137,7 @@ struct Shown {
 };
 
 // Settles the loop of `desk` and then the scene.
-void settled(Desk& desk, Scene& scene) {
+void settle(Desk& desk, Scene& scene) {
     QUIETED(desk.loop);
     scene.wait(0ms);
 }
@@ -147,15 +147,15 @@ std::string choice(const twa::LibraryChoices& choices, std::size_t row) { return
 
 // A desk with a library of films not founded yet at /home/Filmy: a film named as released, one
 // named as Jellyfin names it with its NFO, an episode of a series and a poster.
-void filmed(Desk& desk) {
-    desk.folder("/home/Filmy/Heat (1995)");
-    desk.file("/home/Filmy/Heat (1995)/Heat.1995.1080p.BluRay.x264.mkv", "");
-    desk.folder("/home/Filmy/Dług (1999)");
-    desk.file("/home/Filmy/Dług (1999)/Dług (1999).mp4", "");
-    desk.file("/home/Filmy/Dług (1999)/Dług (1999).nfo", "");
-    desk.file("/home/Filmy/Dług (1999)/poster.jpg", "");
-    desk.folder("/home/Filmy/07 zgłoś się (1976-1987)/Season 01");
-    desk.file("/home/Filmy/07 zgłoś się (1976-1987)/Season 01/07 zgłoś się S01E01 - Major opóźnia akcję.mp4", "");
+void stock_films(Desk& desk) {
+    desk.make_folder("/home/Filmy/Heat (1995)");
+    desk.write_file("/home/Filmy/Heat (1995)/Heat.1995.1080p.BluRay.x264.mkv", "");
+    desk.make_folder("/home/Filmy/Dług (1999)");
+    desk.write_file("/home/Filmy/Dług (1999)/Dług (1999).mp4", "");
+    desk.write_file("/home/Filmy/Dług (1999)/Dług (1999).nfo", "");
+    desk.write_file("/home/Filmy/Dług (1999)/poster.jpg", "");
+    desk.make_folder("/home/Filmy/07 zgłoś się (1976-1987)/Season 01");
+    desk.write_file("/home/Filmy/07 zgłoś się (1976-1987)/Season 01/07 zgłoś się S01E01 - Major opóźnia akcję.mp4", "");
 }
 
 }
@@ -327,28 +327,28 @@ TRIAL("Library: the old .twa set aside whole, an unreadable library.json broken"
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    desk.folder("/Filmy/.twa/history");
-    desk.file("/Filmy/.twa/library.json", R"({"version": 1, "realm": "films"})");
-    desk.file("/Filmy/.twa/history/00000001.json", "{}");
+    desk.make_folder("/Filmy/.twa/history");
+    desk.write_file("/Filmy/.twa/library.json", R"({"version": 1, "realm": "films"})");
+    desk.write_file("/Filmy/.twa/history/00000001.json", "{}");
 
     OUGHT(shelf_in(desk, "/Filmy").found == Found::old);
     SAME(tal::wait(desk.loop, twa::set_aside(files, Path{"/Filmy"})).text(), std::string{"/Filmy/.twa-stara"});
     SAME(text_at(desk, *desk.memory, "/Filmy/.twa-stara/history/00000001.json"), std::optional<std::string>{"{}"});
     OUGHT(shelf_in(desk, "/Filmy").found == Found::none);
 
-    desk.folder("/Filmy/.twa");
-    desk.file("/Filmy/.twa/library.json", "{}");
+    desk.make_folder("/Filmy/.twa");
+    desk.write_file("/Filmy/.twa/library.json", "{}");
 
     SAME(tal::wait(desk.loop, twa::set_aside(files, Path{"/Filmy"})).text(), std::string{"/Filmy/.twa-stara-2"});
     SAME(text_at(desk, *desk.memory, "/Filmy/.twa-stara/library.json"), std::optional<std::string>{R"({"version": 1, "realm": "films"})"});
     SAME(text_at(desk, *desk.memory, "/Filmy/.twa-stara-2/library.json"), std::optional<std::string>{"{}"});
 
-    desk.folder("/Puste/.twa");
+    desk.make_folder("/Puste/.twa");
 
     OUGHT(shelf_in(desk, "/Puste").found == Found::none);
     OUGHT(shelf_in(desk, "/Nigdzie").found == Found::none);
 
-    desk.folder("/Zepsute/.twa/library.json");
+    desk.make_folder("/Zepsute/.twa/library.json");
 
     const Shelf broken = shelf_in(desk, "/Zepsute");
 
@@ -744,9 +744,9 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
     Desk desk;
     Scene scene{{.screen = {120, 44}}};
 
-    filmed(desk);
-    desk.folder("/home/Filmy/.ukryte");
-    desk.file("/home/Filmy/.ukryte/stary.mkv", "");
+    stock_films(desk);
+    desk.make_folder("/home/Filmy/.ukryte");
+    desk.write_file("/home/Filmy/.ukryte/stary.mkv", "");
 
     Shown shown{desk, scene};
 
@@ -755,9 +755,9 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
     OUGHT(shown.screen->commands().find("library-new")->key() && tal::alike(*shown.screen->commands().find("library-new")->key(), *tal::Key::from_string("Alt+B")));
 
     shown.folder().go(Path{"/home/Filmy"});
-    settled(desk, scene);
+    settle(desk, scene);
     scene.press(*tal::Key::from_string("Alt+B"));
-    settled(desk, scene);
+    settle(desk, scene);
 
     FoundingCard* card = shown.founding();
 
@@ -794,7 +794,7 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
 
     scene.press(Key{Code::down});
     scene.press(*tal::Key::from_string("Space"));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(card->library().holding == Holding::music);
     SAME(choice(view.choices(), 2), "  ◉ " + twa::said::library::music());
@@ -803,14 +803,14 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
 
     scene.press(Key{Code::up});
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(card->library().holding == Holding::films);
 
     for (int step = 0; step < 6; ++step) scene.press(Key{Code::down});
 
     scene.press(*tal::Key::from_string("Space"));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(card->library().server == Server::kodi);
     OUGHT(scene.where("→ 07 zgłoś się (1976)/Season 01/07 zgłoś się S01E01 - Major opóźnia akcję.mp4").has_value());
@@ -818,24 +818,24 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
     scene.press(Key{Code::down});
     scene.press(Key{Code::down});
     scene.press(*tal::Key::from_string("Space"));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(!card->library().nfo);
 
     view.choices().list().current = std::size_t{30};
     scene.press(Key{Code::down});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.document.focused(), static_cast<tal::Node*>(&view.found()));
 
     scene.press(Key{Code::right});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.document.focused(), static_cast<tal::Node*>(&view.cancel()));
 
     scene.press(Key{Code::left});
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.founding() == nullptr);
     OUGHT(dynamic_cast<twa::FolderCard*>(shown.card()) != nullptr);
@@ -849,41 +849,41 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
     OUGHT(!shown.screen->commands().find("library-new")->enabled());
 
     scene.press(*tal::Key::from_string("Alt+B"));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.founding() == nullptr);
 
     twa::Pane& pane = *shown.screen->workspace().active();
 
     (void)shown.screen->workspace().add(std::make_shared<FoundingCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}), pane);
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.founding() != nullptr && shown.founding()->shelf().found == Found::library);
     OUGHT(!shown.founding_view().found().action().enabled());
     OUGHT(scene.where(twa::said::library::already()).has_value());
     OUGHT(shown.founding()->library() == founded.library);
 
-    desk.file("/home/Filmy/.twa/.nomedia", "x");
+    desk.write_file("/home/Filmy/.twa/.nomedia", "x");
     shown.founding()->found_as_chosen();
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.founding() != nullptr);
     SAME(text_at(desk, *desk.memory, "/home/Filmy/.twa/.nomedia"), std::optional<std::string>{"x"});
 
     shown.founding_view().cancel().action().run();
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.founding() == nullptr);
 
     shown.folder().go(Path{"/home/Filmy/Heat (1995)"});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(!shown.screen->commands().find("library-new")->enabled());
 
     (void)shown.screen->workspace().add(std::make_shared<FoundingCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy/Heat (1995)"}), pane);
-    settled(desk, scene);
+    settle(desk, scene);
     shown.founding()->found_as_chosen();
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.founding() != nullptr);
     SAME(shown.founding()->trouble(), twa::said::library::within("/home/Filmy"));
@@ -891,16 +891,16 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
     OUGHT(shelf_in(desk, "/home/Filmy/Heat (1995)").found == Found::none);
 
     shown.founding()->cancel();
-    settled(desk, scene);
+    settle(desk, scene);
     shown.folder().go(Path{"/"});
-    settled(desk, scene);
+    settle(desk, scene);
     shown.folder().up();
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.folder().computer());
 
     scene.press(*tal::Key::from_string("Alt+B"));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.founding() == nullptr);
 }
@@ -914,19 +914,19 @@ TRIAL("Library: memories guessed, laid out and founded on the one founding card"
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    desk.folder("/home/Zdjęcia/DCIM");
-    desk.folder("/home/Zdjęcia/Skany");
-    desk.file("/home/Zdjęcia/IMG-20240715-WA0003.jpg", "");
-    desk.file("/home/Zdjęcia/folder.jpg", "");
-    desk.file("/home/Zdjęcia/DCIM/IMG_20240714_183205.jpg", "");
-    desk.file("/home/Zdjęcia/Skany/babcia 1985.jpg", "");
+    desk.make_folder("/home/Zdjęcia/DCIM");
+    desk.make_folder("/home/Zdjęcia/Skany");
+    desk.write_file("/home/Zdjęcia/IMG-20240715-WA0003.jpg", "");
+    desk.write_file("/home/Zdjęcia/folder.jpg", "");
+    desk.write_file("/home/Zdjęcia/DCIM/IMG_20240714_183205.jpg", "");
+    desk.write_file("/home/Zdjęcia/Skany/babcia 1985.jpg", "");
 
     Shown shown{desk, scene};
 
     shown.folder().go(Path{"/home/Zdjęcia"});
-    settled(desk, scene);
+    settle(desk, scene);
     scene.press(*tal::Key::from_string("Alt+B"));
-    settled(desk, scene);
+    settle(desk, scene);
 
     FoundingCard* card = shown.founding();
 
@@ -953,14 +953,14 @@ TRIAL("Library: memories guessed, laid out and founded on the one founding card"
 
     view.choices().list().current = std::size_t{6};
     scene.press(*tal::Key::from_string("Space"));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(card->library().layout == twa::MemoryLayout::months);
     OUGHT(scene.where("→ 2024/07/2024-07-14 18.32.05.jpg").has_value());
 
     view.choices().list().current = std::size_t{1};
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(card->library().holding == Holding::films);
     OUGHT(scene.where(twa::said::library::server()).has_value());
@@ -969,12 +969,12 @@ TRIAL("Library: memories guessed, laid out and founded on the one founding card"
 
     view.choices().list().current = std::size_t{3};
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(choice(view.choices(), 6), "  ◉ " + twa::said::library::by_months());
 
     view.found().action().run();
-    settled(desk, scene);
+    settle(desk, scene);
 
     Library wanted{Holding::memories};
 
@@ -992,31 +992,31 @@ TRIAL("Library: music guessed, the old .twa set aside on founding, a broken one 
     Desk desk;
     Scene scene{{.screen = {120, 44}}};
 
-    desk.folder("/home/Muzyka/Album");
-    desk.file("/home/Muzyka/Album/01.flac", "");
-    desk.file("/home/Muzyka/Album/02.flac", "");
-    desk.file("/home/Muzyka/Album/klip.mp4", "");
-    desk.folder("/home/Filmy/.twa");
-    desk.file("/home/Filmy/.twa/library.json", R"({"version": 1, "realm": "films"})");
-    desk.folder("/home/Inne/.twa");
-    desk.file("/home/Inne/.twa/library.json", "[]");
+    desk.make_folder("/home/Muzyka/Album");
+    desk.write_file("/home/Muzyka/Album/01.flac", "");
+    desk.write_file("/home/Muzyka/Album/02.flac", "");
+    desk.write_file("/home/Muzyka/Album/klip.mp4", "");
+    desk.make_folder("/home/Filmy/.twa");
+    desk.write_file("/home/Filmy/.twa/library.json", R"({"version": 1, "realm": "films"})");
+    desk.make_folder("/home/Inne/.twa");
+    desk.write_file("/home/Inne/.twa/library.json", "[]");
 
     Shown shown{desk, scene};
 
     shown.folder().go(Path{"/home/Muzyka"});
-    settled(desk, scene);
+    settle(desk, scene);
     scene.press(*tal::Key::from_string("Alt+B"));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.founding()->library().holding == Holding::music);
     SAME(shown.founding()->census().sounds, std::size_t{2});
 
     shown.founding()->cancel();
-    settled(desk, scene);
+    settle(desk, scene);
     shown.folder().go(Path{"/home/Filmy"});
-    settled(desk, scene);
+    settle(desk, scene);
     scene.press(*tal::Key::from_string("Alt+B"));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.founding()->shelf().found == Found::old);
     SAME(shown.founding_view().found().action().text(), twa::said::library::set_aside_and_found());
@@ -1024,22 +1024,22 @@ TRIAL("Library: music guessed, the old .twa set aside on founding, a broken one 
     OUGHT(scene.where(twa::said::library::old().substr(0, 30)).has_value());
 
     shown.founding_view().found().action().run();
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.founding() == nullptr);
     OUGHT(shelf_in(desk, "/home/Filmy").found == Found::library);
     SAME(text_at(desk, *desk.memory, "/home/Filmy/.twa-stara/library.json"), std::optional<std::string>{R"({"version": 1, "realm": "films"})"});
 
     shown.folder().go(Path{"/home/Inne"});
-    settled(desk, scene);
+    settle(desk, scene);
     scene.press(*tal::Key::from_string("Alt+B"));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.founding()->shelf().found == Found::broken);
     SAME(shown.founding_view().found().action().text(), twa::said::library::found());
 
     shown.founding()->found_as_chosen();
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shelf_in(desk, "/home/Inne").found == Found::library);
     OUGHT(!text_at(desk, *desk.memory, "/home/Inne/.twa-stara/library.json"));
@@ -1050,8 +1050,8 @@ TRIAL("Library: music guessed, the old .twa set aside on founding, a broken one 
 TRIAL("Library: a choice made while counting outlasts the guess") {
     Desk desk;
 
-    desk.folder("/home/Filmy/Heat (1995)");
-    desk.file("/home/Filmy/Heat (1995)/Heat (1995).mkv", "");
+    desk.make_folder("/home/Filmy/Heat (1995)");
+    desk.write_file("/home/Filmy/Heat (1995)/Heat (1995).mkv", "");
     desk.slow->hold();
 
     for (const bool choosing : {false, true}) {
@@ -1081,7 +1081,7 @@ TRIAL("Library: the lessons of the review forgotten from its options") {
     Desk desk;
     Scene scene{{.screen = {120, 40}}};
 
-    filmed(desk);
+    stock_films(desk);
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
 
     const tal::Port<tal::fs::Files> files{desk.memory};
@@ -1093,13 +1093,13 @@ TRIAL("Library: the lessons of the review forgotten from its options") {
     Shown shown{desk, scene};
 
     shown.folder().go(Path{"/home/Filmy/Heat (1995)"});
-    settled(desk, scene);
+    settle(desk, scene);
     shown.screen->commands().find("menu")->run();
-    settled(desk, scene);
+    settle(desk, scene);
     scene.press(Key{Code::escape});
-    settled(desk, scene);
+    settle(desk, scene);
     shown.screen->commands().find("library-options")->run();
-    settled(desk, scene);
+    settle(desk, scene);
 
     auto& view = dynamic_cast<twa::OptionsView&>(*shown.screen->workspace().active()->view());
     const auto row_of = [&view](const std::string& text) -> std::optional<std::size_t> {
@@ -1121,21 +1121,21 @@ TRIAL("Library: the lessons of the review forgotten from its options") {
     view.list()->focus();
     view.list()->current = *forget;
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(view.list()->model().entry(*forget, 0).text, "  ↺ " + twa::said::library::forget_sure(2, "2"));
     SAME(view.list()->model().entry(*forget, 1).text, twa::said::library::forget_sure_hint());
 
     scene.press(Key{Code::escape});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(view.list()->model().entry(*forget, 0).text, "  ↺ " + twa::said::library::forget());
     SAME(tal::wait(desk.loop, twa::review_memory_at(files, Path{"/home/Filmy"})), memory);
 
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     const twa::ReviewMemory kept = tal::wait(desk.loop, twa::review_memory_at(files, Path{"/home/Filmy"}));
 
@@ -1145,7 +1145,7 @@ TRIAL("Library: the lessons of the review forgotten from its options") {
     SAME(view.list()->model().entry(*forget, 0).text, "  ↺ " + twa::said::library::forget());
 
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(view.list()->model().entry(*forget, 0).text, "  ↺ " + twa::said::library::forget());
 }
@@ -1162,27 +1162,27 @@ TRIAL("Library: the options of the library of the active folder") {
     Desk desk;
     Scene scene{{.screen = {120, 40}}};
 
-    filmed(desk);
-    desk.folder("/home/Stare/.twa");
-    desk.file("/home/Stare/.twa/library.json", "[]");
-    desk.folder("/home/Dawne/.twa");
-    desk.file("/home/Dawne/.twa/library.json", "{}");
+    stock_films(desk);
+    desk.make_folder("/home/Stare/.twa");
+    desk.write_file("/home/Stare/.twa/library.json", "[]");
+    desk.make_folder("/home/Dawne/.twa");
+    desk.write_file("/home/Dawne/.twa/library.json", "{}");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
 
     Shown shown{desk, scene};
 
     shown.folder().go(Path{"/home/Filmy/Heat (1995)"});
-    settled(desk, scene);
+    settle(desk, scene);
     shown.screen->commands().find("menu")->run();
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.screen->menu().position("library-options")->enabled());
     OUGHT(shown.screen->menu().position("library-tidy")->enabled());
 
     scene.press(Key{Code::escape});
-    settled(desk, scene);
+    settle(desk, scene);
     shown.screen->commands().find("library-options")->run();
-    settled(desk, scene);
+    settle(desk, scene);
 
     auto& view = dynamic_cast<twa::OptionsView&>(*shown.screen->workspace().active()->view());
 
@@ -1195,19 +1195,19 @@ TRIAL("Library: the options of the library of the active folder") {
     view.list()->focus();
     view.list()->current = std::size_t{11};
     scene.press(*tal::Key::from_string("Space"));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shelf_in(desk, "/home/Filmy").library == (Library{Holding::films, Server::jellyfin, true, true}));
 
     view.list()->current = std::size_t{6};
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shelf_in(desk, "/home/Filmy").library == (Library{Holding::films, Server::plex, true, true}));
 
     view.list()->current = std::size_t{32};
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shelf_in(desk, "/home/Filmy").library.trash_days, 0);
     SAME(view.list()->model().entry(12, 0).text, "  " + twa::said::library::reports());
@@ -1220,7 +1220,7 @@ TRIAL("Library: the options of the library of the active folder") {
 
     view.list()->current = std::size_t{16};
     scene.press(*tal::Key::from_string("Space"));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(!shelf_in(desk, "/home/Filmy").library.reports.junk);
     OUGHT(shelf_in(desk, "/home/Filmy").library.reports.misplaced);
@@ -1228,7 +1228,7 @@ TRIAL("Library: the options of the library of the active folder") {
 
     view.list()->current = std::size_t{21};
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shelf_in(desk, "/home/Filmy").library.titling, twa::Titling::own);
     SAME(view.list()->model().entry(20, 0).text, "  ○ " + twa::said::library::titling_latin());
@@ -1236,13 +1236,13 @@ TRIAL("Library: the options of the library of the active folder") {
 
     view.list()->current = std::size_t{26};
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shelf_in(desk, "/home/Filmy").library.choosing, 80);
 
     view.list()->current = std::size_t{2};
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(view.list()->model().rows(), std::size_t{30});
     SAME(view.list()->model().entry(12, 0).text, "  □ " + twa::said::library::retag());
@@ -1251,18 +1251,18 @@ TRIAL("Library: the options of the library of the active folder") {
 
     view.list()->current = std::size_t{12};
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shelf_in(desk, "/home/Filmy").library.retag);
 
     shown.screen->commands().find("card-previous")->run();
-    settled(desk, scene);
+    settle(desk, scene);
     shown.folder().go(Path{"/home/Dawne"});
-    settled(desk, scene);
+    settle(desk, scene);
     shown.screen->commands().find("menu")->run();
     scene.press(Key{Code::escape});
     shown.screen->commands().find("library-options")->run();
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(scene.where(twa::said::library::options_old().substr(0, 30)).has_value());
 
@@ -1272,9 +1272,9 @@ TRIAL("Library: the options of the library of the active folder") {
         Shown again{desk, other};
 
         again.folder().go(Path{folder});
-        settled(desk, other);
+        settle(desk, other);
         again.screen->commands().find("menu")->run();
-        settled(desk, other);
+        settle(desk, other);
 
         const bool none = std::string_view{folder} == "/home";
 
@@ -1282,17 +1282,17 @@ TRIAL("Library: the options of the library of the active folder") {
         OUGHT(!again.screen->menu().position("library-tidy")->enabled());
 
         other.press(Key{Code::escape});
-        settled(desk, other);
+        settle(desk, other);
         again.screen->commands().find("library-options")->run();
-        settled(desk, other);
+        settle(desk, other);
 
         if (none) {
             OUGHT(dynamic_cast<twa::FolderCard*>(again.card()) != nullptr);
 
             again.screen->commands().find("options")->run();
-            settled(desk, other);
+            settle(desk, other);
             dynamic_cast<twa::OptionsCard&>(*again.card()).part(twa::OptionsPart::library);
-            settled(desk, other);
+            settle(desk, other);
         }
 
         auto& part = dynamic_cast<twa::OptionsView&>(*again.screen->workspace().active()->view());
@@ -1314,22 +1314,22 @@ TRIAL("Library: removed from its options by its name, the files kept, .twa to th
         Desk desk;
         Scene scene{{.screen = {140, 44}}};
 
-        filmed(desk);
+        stock_films(desk);
         tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
-        desk.folder("/home/Filmy/.twa/trash/20200101-000000-000-was-Sample/Sample");
-        desk.file("/home/Filmy/.twa/trash/20200101-000000-000-was-a.mkv", "aaaa");
-        desk.file("/home/Filmy/.twa/trash/20200101-000000-000-was-Sample/Sample/s.mkv", "ss");
+        desk.make_folder("/home/Filmy/.twa/trash/20200101-000000-000-was-Sample/Sample");
+        desk.write_file("/home/Filmy/.twa/trash/20200101-000000-000-was-a.mkv", "aaaa");
+        desk.write_file("/home/Filmy/.twa/trash/20200101-000000-000-was-Sample/Sample/s.mkv", "ss");
         desk.slow->remote = place == 1;
         desk.slow->trashless = place == 2;
 
         Shown shown{desk, scene, desk.slow};
 
         shown.folder().go(Path{"/home/Filmy/Heat (1995)"});
-        settled(desk, scene);
+        settle(desk, scene);
         shown.screen->commands().find("menu")->run();
         scene.press(Key{Code::escape});
         shown.screen->commands().find("library-options")->run();
-        settled(desk, scene);
+        settle(desk, scene);
 
         const tal::Button* removing = button_said(*shown.screen->workspace().active()->view(), twa::said::library::remove());
 
@@ -1342,7 +1342,7 @@ TRIAL("Library: removed from its options by its name, the files kept, .twa to th
 
         for (const bool taking : {false, true}) {
             removing->action().run();
-            settled(desk, scene);
+            settle(desk, scene);
 
             auto* asking = dynamic_cast<twa::RemovalForm*>(shown.top());
 
@@ -1357,23 +1357,23 @@ TRIAL("Library: removed from its options by its name, the files kept, .twa to th
 
             if (!taking) {
                 scene.type("Film");
-                settled(desk, scene);
+                settle(desk, scene);
                 OUGHT(!asking->removing().enabled());
                 scene.press(Key{Code::enter});
-                settled(desk, scene);
+                settle(desk, scene);
                 OUGHT(shown.top() == asking);
                 scene.press(Key{Code::escape});
-                settled(desk, scene);
+                settle(desk, scene);
                 OUGHT(shelf_in(desk, "/home/Filmy").found == Found::library);
 
                 continue;
             }
 
             scene.type("Filmy");
-            settled(desk, scene);
+            settle(desk, scene);
             OUGHT(asking->removing().enabled());
             scene.press(Key{Code::enter});
-            settled(desk, scene);
+            settle(desk, scene);
         }
 
         OUGHT(text_at(desk, *desk.memory, "/home/Filmy/Heat (1995)/Heat.1995.1080p.BluRay.x264.mkv").has_value());
@@ -1392,12 +1392,12 @@ TRIAL("Library: removed from its options by its name, the files kept, .twa to th
         OUGHT(scene.where(twa::said::library::options_none()).has_value());
 
         shown.screen->commands().find("card-previous")->run();
-        settled(desk, scene);
+        settle(desk, scene);
 
         OUGHT(shown.folder().shelf() == Found::none);
 
         shown.screen->commands().find("menu")->run();
-        settled(desk, scene);
+        settle(desk, scene);
 
         OUGHT(shown.screen->menu().position("library-new")->enabled());
 
@@ -1443,19 +1443,19 @@ TRIAL("Library: Del on its .twa asks, keeps it, lets the rest go or goes on to t
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    filmed(desk);
+    stock_films(desk);
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
-    desk.file("/home/Filmy/Thumbs.db", "");
-    desk.folder("/home/Inne/.twa");
-    desk.file("/home/Inne/.twa/x.txt", "x");
+    desk.write_file("/home/Filmy/Thumbs.db", "");
+    desk.make_folder("/home/Inne/.twa");
+    desk.write_file("/home/Inne/.twa/x.txt", "x");
 
     Shown shown{desk, scene};
 
     shown.folder().go(Path{"/home/Filmy"});
-    settled(desk, scene);
+    settle(desk, scene);
     shown.folder().point(".twa");
     scene.press(Key{Code::remove});
-    settled(desk, scene);
+    settle(desk, scene);
 
     tal::Window* asking = shown.top();
 
@@ -1471,7 +1471,7 @@ TRIAL("Library: Del on its .twa asks, keeps it, lets the rest go or goes on to t
     OUGHT(button_said(*asking, twa::said::forms::cancel()) == nullptr);
 
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(desk.memory->trashed().empty());
     OUGHT(shelf_in(desk, "/home/Filmy").found == Found::library);
@@ -1481,7 +1481,7 @@ TRIAL("Library: Del on its .twa asks, keeps it, lets the rest go or goes on to t
     shown.folder().point("Thumbs.db");
     shown.folder().toggle();
     scene.press(Key{Code::remove});
-    settled(desk, scene);
+    settle(desk, scene);
 
     asking = shown.top();
 
@@ -1492,7 +1492,7 @@ TRIAL("Library: Del on its .twa asks, keeps it, lets the rest go or goes on to t
     OUGHT(button_said(*asking, twa::said::forms::cancel()) != nullptr);
 
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(desk.memory->trashed(), std::vector<Path>{Path{"/home/Filmy/Thumbs.db"}});
     OUGHT(shown.folder().marked().empty());
@@ -1500,7 +1500,7 @@ TRIAL("Library: Del on its .twa asks, keeps it, lets the rest go or goes on to t
 
     shown.folder().point(".twa");
     scene.press(Key{Code::remove});
-    settled(desk, scene);
+    settle(desk, scene);
 
     asking = shown.top();
 
@@ -1511,7 +1511,7 @@ TRIAL("Library: Del on its .twa asks, keeps it, lets the rest go or goes on to t
     if (removal == nullptr) return;
 
     scene.click(spot_of(*removal));
-    settled(desk, scene);
+    settle(desk, scene);
 
     auto* options = dynamic_cast<twa::OptionsCard*>(shown.screen->workspace().active()->card());
 
@@ -1524,12 +1524,12 @@ TRIAL("Library: Del on its .twa asks, keeps it, lets the rest go or goes on to t
 
     if (removing != nullptr) scene.press(Key{Code::enter});
 
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(dynamic_cast<twa::RemovalForm*>(shown.top()) != nullptr);
 
     scene.press(Key{Code::escape});
-    settled(desk, scene);
+    settle(desk, scene);
 
     if (options != nullptr) options->part(twa::OptionsPart::look);
 
@@ -1537,12 +1537,12 @@ TRIAL("Library: Del on its .twa asks, keeps it, lets the rest go or goes on to t
     OUGHT(shelf_in(desk, "/home/Filmy").found == Found::library);
 
     shown.screen->commands().find("card-previous")->run();
-    settled(desk, scene);
+    settle(desk, scene);
     shown.folder().go(Path{"/home/Inne"});
-    settled(desk, scene);
+    settle(desk, scene);
     shown.folder().point(".twa");
     scene.press(Key{Code::remove});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.top() == shown.screen.get());
     SAME(desk.memory->trashed().size(), std::size_t{2});
@@ -1554,24 +1554,24 @@ TRIAL("Library: its .twa cut and pasted asks first, the rest moved without it") 
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    filmed(desk);
+    stock_films(desk);
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
-    desk.file("/home/Filmy/Thumbs.db", "");
-    desk.folder("/home/Inne");
+    desk.write_file("/home/Filmy/Thumbs.db", "");
+    desk.make_folder("/home/Inne");
 
     Shown shown{desk, scene};
 
     shown.folder().go(Path{"/home/Filmy"});
-    settled(desk, scene);
+    settle(desk, scene);
     shown.folder().point(".twa");
     shown.folder().toggle();
     shown.folder().point("Thumbs.db");
     shown.folder().toggle();
     shown.screen->commands().find("cut")->run();
     shown.folder().go(Path{"/home/Inne"});
-    settled(desk, scene);
+    settle(desk, scene);
     shown.screen->commands().find("paste")->run();
-    settled(desk, scene);
+    settle(desk, scene);
 
     tal::Window* asking = shown.top();
 
@@ -1579,7 +1579,7 @@ TRIAL("Library: its .twa cut and pasted asks first, the rest moved without it") 
     OUGHT(scene.where(twa::said::library::den_rest_moved("1")).has_value());
 
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(text_at(desk, *desk.memory, "/home/Inne/Thumbs.db").has_value());
     OUGHT(!text_at(desk, *desk.memory, "/home/Filmy/Thumbs.db").has_value());

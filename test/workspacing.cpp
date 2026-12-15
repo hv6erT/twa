@@ -110,7 +110,7 @@ TRIAL("Workspace: the layouts, the cards kept as they change") {
     Scene scene{{.screen = {80, 24}}};
     Document document{scene.time()};
 
-    for (const char* one : {"/a", "/b", "/c", "/d", "/e"}) desk.folder(one);
+    for (const char* one : {"/a", "/b", "/c", "/d", "/e"}) desk.make_folder(one);
 
     Workspace& space = document.children().add<Workspace>();
     const auto pane_at = [](const std::vector<twa::Seat>& seats) {
@@ -216,7 +216,7 @@ TRIAL("Workspace: the active pane by number, by side and in turn") {
     Scene scene{{.screen = {80, 24}}};
     Document document{scene.time()};
 
-    for (const char* one : {"/a", "/b", "/c", "/d"}) desk.folder(one);
+    for (const char* one : {"/a", "/b", "/c", "/d"}) desk.make_folder(one);
 
     Workspace& space = document.children().add<Workspace>();
 
@@ -295,7 +295,7 @@ TRIAL("Workspace: cards added, closed, moved, picked and turned") {
     Scene scene{{.screen = {80, 24}}};
     Document document{scene.time()};
 
-    for (const char* one : {"/a", "/b", "/c", "/d", "/e"}) desk.folder(one);
+    for (const char* one : {"/a", "/b", "/c", "/d", "/e"}) desk.make_folder(one);
 
     Workspace& space = document.children().add<Workspace>();
     Counted counted{space};
@@ -412,7 +412,7 @@ TRIAL("Workspace: a pane chosen") {
     Scene scene{{.screen = {80, 24}}};
     Document document{scene.time()};
 
-    for (const char* one : {"/a", "/b"}) desk.folder(one);
+    for (const char* one : {"/a", "/b"}) desk.make_folder(one);
 
     Workspace& space = document.children().add<Workspace>();
 
@@ -507,7 +507,7 @@ TRIAL("Workspace: saved and read back, the layouts of the times before too") {
     const auto options = std::make_shared<twa::Options>();
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    for (const char* one : {"/a", "/b", "/c"}) desk.folder(one);
+    for (const char* one : {"/a", "/b", "/c"}) desk.make_folder(one);
 
     Workspace& space = document.children().add<Workspace>();
 
@@ -618,8 +618,8 @@ TRIAL("Workspace: cards that follow point at their panes") {
     Scene scene{{.screen = {80, 24}}};
     Document document{scene.time()};
 
-    desk.folder("/a");
-    desk.folder("/b");
+    desk.make_folder("/a");
+    desk.make_folder("/b");
 
     Workspace& space = document.children().add<Workspace>();
     const auto source = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/a"});

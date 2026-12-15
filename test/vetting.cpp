@@ -110,9 +110,9 @@ TRIAL("Vetting: a file of a disk judged by what it holds") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    desk.folder("/In");
-    desk.file("/In/Dune.mkv", "MZ and the rest of a program");
-    desk.file("/In/Heat.mkv", "\x1A\x45\xDF\xA3 a film");
+    desk.make_folder("/In");
+    desk.write_file("/In/Dune.mkv", "MZ and the rest of a program");
+    desk.write_file("/In/Heat.mkv", "\x1A\x45\xDF\xA3 a film");
 
     const auto memory = std::make_shared<twa::SieveMemory>();
     const auto entry = [&desk](const char* where) {
@@ -150,16 +150,16 @@ TRIAL("Vetting: the head of a file read once while it is unchanged, a picture's 
     for (const unsigned value : {1000U, 1500U})
         for (int shift = 24; shift >= 0; shift -= 8) png += static_cast<char>((value >> shift) & 0xFFU);
 
-    desk.folder("/In");
-    desk.file("/In/Heat.mkv", "\x1A\x45\xDF\xA3 a film");
-    desk.file("/In/poster.png", png + std::string(100, '\0'));
+    desk.make_folder("/In");
+    desk.write_file("/In/Heat.mkv", "\x1A\x45\xDF\xA3 a film");
+    desk.write_file("/In/poster.png", png + std::string(100, '\0'));
 
     for (int one = 0; one < 2; ++one) SAME(tal::wait(desk.loop, twa::vetted(files, entry("/In/Heat.mkv"), "Heat.mkv", twa::Options{}.vetting(), memory)), (Vetted{Lot::kept, Ground::kind}));
 
     SAME(reads_of("/In/Heat.mkv"), std::ptrdiff_t{1});
     SAME(desk.slow->reads.front().second.much, std::optional<std::uint64_t>{twa::head_bytes});
 
-    desk.file("/In/Heat.mkv", "MZ and now a program");
+    desk.write_file("/In/Heat.mkv", "MZ and now a program");
 
     SAME(tal::wait(desk.loop, twa::vetted(files, entry("/In/Heat.mkv"), "Heat.mkv", twa::Options{}.vetting(), memory)), (Vetted{Lot::blocked, Ground::program}));
     SAME(reads_of("/In/Heat.mkv"), std::ptrdiff_t{2});

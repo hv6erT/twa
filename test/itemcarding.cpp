@@ -91,26 +91,26 @@ std::vector<std::string> names_in(Desk& desk, const std::string& where) {
 // The library of films /Filmy (keeping descriptions when `nfo`): Blade Runner in its folder with
 // its description, subtitles and poster; Heat loose without a description; a release's NFO
 // beside Ronin; Poirot, a series of two seasons.
-void shelved(Desk& desk, bool nfo = true) {
-    desk.folder("/Filmy/Blade Runner (1982)");
-    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).mkv", "bbbbbbbb");
-    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo", blade_nfo);
-    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).pl.srt", "1");
-    desk.file("/Filmy/Blade Runner (1982)/poster.jpg", "old poster");
-    desk.file("/Filmy/Heat (1995).mkv", "h");
-    desk.file("/Filmy/Heat (1995).pl.srt", "1");
-    desk.folder("/Filmy/Ronin (1998)");
-    desk.file("/Filmy/Ronin (1998)/Ronin (1998).mkv", "r");
-    desk.file("/Filmy/Ronin (1998)/Ronin (1998).nfo", "Ronin.1998.1080p.BluRay\nhttps://www.imdb.com/title/tt0122690/");
-    desk.folder("/Filmy/Poirot (1989)/Season 01");
-    desk.folder("/Filmy/Poirot (1989)/Season 02");
-    desk.file("/Filmy/Poirot (1989)/tvshow.nfo", "<tvshow><title>Poirot</title><uniqueid type=\"imdb\">tt0096555</uniqueid></tvshow>");
-    desk.file("/Filmy/Poirot (1989)/Season 01/Poirot (1989) S01E01 - The Adventure of the Clapham Cook.mkv", "1");
-    desk.file("/Filmy/Poirot (1989)/Season 01/Poirot (1989) S01E02 - Murder in Mews.mkv", "2");
-    desk.file("/Filmy/Poirot (1989)/Season 01/Poirot (1989) S01E02 - Murder in Mews.pl.srt", "s");
-    desk.file("/Filmy/Poirot (1989)/Season 01/Poirot (1989) S01E02 - Murder in Mews.nfo", "<episodedetails><title>Murder in Mews</title><season>1</season></episodedetails>");
-    desk.file("/Filmy/Poirot (1989)/Season 01/Poirot (1989) S01E02 - Murder in Mews notes.txt", "n");
-    desk.file("/Filmy/Poirot (1989)/Season 02/Poirot (1989) S02E01 - Peril at End House.mkv", "3");
+void shelve(Desk& desk, bool nfo = true) {
+    desk.make_folder("/Filmy/Blade Runner (1982)");
+    desk.write_file("/Filmy/Blade Runner (1982)/Blade Runner (1982).mkv", "bbbbbbbb");
+    desk.write_file("/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo", blade_nfo);
+    desk.write_file("/Filmy/Blade Runner (1982)/Blade Runner (1982).pl.srt", "1");
+    desk.write_file("/Filmy/Blade Runner (1982)/poster.jpg", "old poster");
+    desk.write_file("/Filmy/Heat (1995).mkv", "h");
+    desk.write_file("/Filmy/Heat (1995).pl.srt", "1");
+    desk.make_folder("/Filmy/Ronin (1998)");
+    desk.write_file("/Filmy/Ronin (1998)/Ronin (1998).mkv", "r");
+    desk.write_file("/Filmy/Ronin (1998)/Ronin (1998).nfo", "Ronin.1998.1080p.BluRay\nhttps://www.imdb.com/title/tt0122690/");
+    desk.make_folder("/Filmy/Poirot (1989)/Season 01");
+    desk.make_folder("/Filmy/Poirot (1989)/Season 02");
+    desk.write_file("/Filmy/Poirot (1989)/tvshow.nfo", "<tvshow><title>Poirot</title><uniqueid type=\"imdb\">tt0096555</uniqueid></tvshow>");
+    desk.write_file("/Filmy/Poirot (1989)/Season 01/Poirot (1989) S01E01 - The Adventure of the Clapham Cook.mkv", "1");
+    desk.write_file("/Filmy/Poirot (1989)/Season 01/Poirot (1989) S01E02 - Murder in Mews.mkv", "2");
+    desk.write_file("/Filmy/Poirot (1989)/Season 01/Poirot (1989) S01E02 - Murder in Mews.pl.srt", "s");
+    desk.write_file("/Filmy/Poirot (1989)/Season 01/Poirot (1989) S01E02 - Murder in Mews.nfo", "<episodedetails><title>Murder in Mews</title><season>1</season></episodedetails>");
+    desk.write_file("/Filmy/Poirot (1989)/Season 01/Poirot (1989) S01E02 - Murder in Mews notes.txt", "n");
+    desk.write_file("/Filmy/Poirot (1989)/Season 02/Poirot (1989) S02E01 - Peril at End House.mkv", "3");
 
     twa::Library library;
 
@@ -136,13 +136,13 @@ struct Shown {
         (void)layers->open(screen);
         scene.show(document);
         screen->begin();
-        settled();
+        settle();
         screen->workspace().lay("cols2");
-        settled();
+        settle();
     }
 
     // Settles the loop of the desk and then the scene, twice.
-    void settled() const {
+    void settle() const {
         QUIETED(desk_.loop);
         scene_.wait(0ms);
         QUIETED(desk_.loop);
@@ -151,13 +151,13 @@ struct Shown {
 
     // Points the folder card at `name` and opens the card of its properties beside, which becomes
     // active.
-    void opened(std::string_view name) const {
+    void open_card(std::string_view name) const {
         screen->workspace().activate(*screen->workspace().panes()[0]);
         folder().point(name);
         scene_.press(Key{U'i', Mods{.alt = true}});
-        settled();
+        settle();
         screen->workspace().activate(*screen->workspace().panes()[1]);
-        settled();
+        settle();
     }
 
     // The folder card of the first pane.
@@ -182,7 +182,7 @@ struct Shown {
     }
 
     // Changes the row of `key` to `text` in its field, with Enter; the change waits.
-    void changed(const std::string& key, const std::string& text) const {
+    void change(const std::string& key, const std::string& text) const {
         view().go_to(key);
         scene_.press(Key{Code::enter});
         scene_.wait(0ms);
@@ -193,20 +193,20 @@ struct Shown {
 
         view().editor()->text = text;
         scene_.press(Key{Code::enter});
-        settled();
+        settle();
     }
 
     // Ctrl+S: what waits is saved.
-    void saved() const {
+    void save() const {
         scene_.press(Key{U's', Mods{.ctrl = true}});
-        settled();
+        settle();
     }
 
     // Presses Enter on the row of `key`.
-    void picked(const std::string& key) const {
+    void pick(const std::string& key) const {
         view().go_to(key);
         scene_.press(Key{Code::enter});
-        settled();
+        settle();
     }
 
     // The window on top of the screen, of the type `W`, or none.
@@ -234,11 +234,11 @@ TRIAL("Item: the card of a film, its description changed in its rows and taken b
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    shelved(desk);
+    shelve(desk);
 
     Shown shown{desk, scene};
 
-    shown.opened("Blade Runner (1982)");
+    shown.open_card("Blade Runner (1982)");
 
     OUGHT(shown.card().item().has_value());
     OUGHT(shown.card().sheet().sections.front().id == "nfo");
@@ -251,21 +251,21 @@ TRIAL("Item: the card of a film, its description changed in its rows and taken b
     SAME(shown.row("poster").value, std::string{"poster.jpg"});
     OUGHT(shown.has("file.name"));
 
-    shown.changed("nfo.year", "82");
+    shown.change("nfo.year", "82");
 
     OUGHT(shown.view().editor() != nullptr && shown.view().wrong());
     SAME(shown.view().note(), "✗ " + twa::said::item::year_wrong());
 
     scene.press(Key{Code::escape});
-    shown.settled();
-    shown.changed("nfo.title", "Blade Runner");
+    shown.settle();
+    shown.change("nfo.title", "Blade Runner");
 
     OUGHT(shown.view().editor() == nullptr);
     SAME(text_at(desk, "/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo"), std::string{blade_nfo});
     SAME(shown.card().pending().size(), std::size_t{1});
     SAME(shown.row("nfo.title").aside, twa::said::sheet::was("Łowca androidów"));
 
-    shown.saved();
+    shown.save();
 
     const std::string written = text_at(desk, "/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo");
 
@@ -279,12 +279,12 @@ TRIAL("Item: the card of a film, its description changed in its rows and taken b
     SAME(shown.screen->journal().entry(0, 1).text, twa::said::journal::alter_named("Blade Runner (1982).nfo"));
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(text_at(desk, "/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo"), std::string{blade_nfo});
 
     scene.press(Key{U'y', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(text_at(desk, "/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo"), written);
 }
@@ -296,11 +296,11 @@ TRIAL("Item: a film without a description, made where the library keeps them") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    shelved(desk);
+    shelve(desk);
 
     Shown shown{desk, scene};
 
-    shown.opened("Heat (1995).mkv");
+    shown.open_card("Heat (1995).mkv");
 
     SAME(shown.row("nfo.state").value, twa::said::item::nfo_made());
     OUGHT(shown.row("nfo.title").value.empty());
@@ -309,8 +309,8 @@ TRIAL("Item: a film without a description, made where the library keeps them") {
     OUGHT(scene.where(twa::said::item::no_cover()).has_value());
     SAME(shown.row("files./Filmy/Heat (1995).pl.srt").value, std::string{"Heat (1995).pl.srt"});
 
-    shown.changed("nfo.title", "Gorączka");
-    shown.saved();
+    shown.change("nfo.title", "Gorączka");
+    shown.save();
 
     const std::optional<twa::Nfo> made = twa::Nfo::read(text_at(desk, "/Filmy/Heat (1995).nfo"));
 
@@ -326,11 +326,11 @@ TRIAL("Item: a film without a description, made where the library keeps them") {
     OUGHT(read.records()[0].steps[0].trace.before.content == std::optional<std::optional<std::string>>{std::optional<std::string>{}});
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!on_disk(desk, "/Filmy/Heat (1995).nfo"));
 
-    shown.opened("Ronin (1998)");
+    shown.open_card("Ronin (1998)");
 
     SAME(shown.row("nfo.state").value, twa::said::item::foreign());
     SAME(shown.row("nfo.title").locked, twa::said::sheet::locked::foreign());
@@ -346,11 +346,11 @@ TRIAL("Item: a film without a description where the library keeps none") {
     Desk bare;
     Scene other{{.screen = {140, 44}}};
 
-    shelved(bare, false);
+    shelve(bare, false);
 
     Shown without{bare, other};
 
-    without.opened("Heat (1995).mkv");
+    without.open_card("Heat (1995).mkv");
 
     SAME(without.row("nfo.state").value, twa::said::item::nfo_off());
     SAME(without.row("nfo.title").locked, twa::said::sheet::locked::off());
@@ -369,12 +369,12 @@ TRIAL("Item: a series with an episode missing, an episode named anew and taken b
     Desk desk;
     Scene scene{{.screen = {140, 50}}};
 
-    shelved(desk);
+    shelve(desk);
     desk.web->script = {{"lookup/shows?imdb=tt0096555", 200, R"({"id": 5, "name": "Poirot"})"}, {"/shows/5/episodes?specials=1", 200, std::string{poirot_episodes}}};
 
     Shown shown{desk, scene};
 
-    shown.opened("Poirot (1989)");
+    shown.open_card("Poirot (1989)");
 
     SAME(shown.card().item()->kind, twa::NfoKind::tvshow);
     SAME(shown.card().telecasts().size(), std::size_t{4});
@@ -384,21 +384,21 @@ TRIAL("Item: a series with an episode missing, an episode named anew and taken b
 
     shown.view().go_to("season.1");
     scene.press(Key{Code::left});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!shown.has("episode.S01E02"));
 
     scene.press(Key{Code::right});
-    shown.settled();
+    shown.settle();
     scene.press(Key{Code::right});
-    shown.settled();
+    shown.settle();
 
     SAME(shown.row("episode.S01E02").value, std::string{"Murder in Mews"});
     SAME(shown.row("episode.S01E02").aside, twa::said::item::sourced("Murder in the Mews"));
     SAME(shown.row("missing.S01E03").value, twa::said::item::absent("The Adventure of Johnnie Waverly"));
 
-    shown.changed("episode.S01E02", "Murder in the Mews");
-    shown.saved();
+    shown.change("episode.S01E02", "Murder in the Mews");
+    shown.save();
 
     SAME(names_in(desk, "/Filmy/Poirot (1989)/Season 01"),
          (std::vector<std::string>{"Poirot (1989) S01E01 - The Adventure of the Clapham Cook.mkv", "Poirot (1989) S01E02 - Murder in Mews notes.txt", "Poirot S01E02 - Murder in the Mews.mkv",
@@ -410,7 +410,7 @@ TRIAL("Item: a series with an episode missing, an episode named anew and taken b
     SAME(shown.row("episode.S01E02").value, std::string{"Murder in the Mews"});
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(names_in(desk, "/Filmy/Poirot (1989)/Season 01"),
          (std::vector<std::string>{"Poirot (1989) S01E01 - The Adventure of the Clapham Cook.mkv", "Poirot (1989) S01E02 - Murder in Mews notes.txt", "Poirot (1989) S01E02 - Murder in Mews.mkv",
@@ -419,7 +419,7 @@ TRIAL("Item: a series with an episode missing, an episode named anew and taken b
 
     shown.view().go_to("season.1");
     scene.press(Key{Code::left});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!shown.has("episode.S01E02"));
 }
@@ -430,7 +430,7 @@ TRIAL("Item: a season the source did not give") {
     Desk desk;
     Scene scene{{.screen = {140, 50}}};
 
-    shelved(desk);
+    shelve(desk);
     desk.secrets->held[std::string{twa::tmdb_secret}] = std::string{trial_key};
     desk.web->script = {{"/find/tt0096555?external_source=imdb_id", 200, R"({"tv_results": [{"id": 790}]})"},
                         {"/tv/790/season/1?", 200, R"({"episodes": [{"episode_number": 1, "name": "A"}, {"episode_number": 2, "name": "B"}, {"episode_number": 3, "name": "C"}]})"},
@@ -439,7 +439,7 @@ TRIAL("Item: a season the source did not give") {
 
     Shown shown{desk, scene};
 
-    shown.opened("Poirot (1989)");
+    shown.open_card("Poirot (1989)");
 
     SAME(shown.row("season.1").value, twa::said::item::counted("2", "3") + " · " + twa::said::item::missing_in("S01E03"));
     SAME(shown.row("season.2").value, std::string{"1"} + " · " + twa::said::item::unlisted());
@@ -455,7 +455,7 @@ TRIAL("Item: the print of a film, its whole counted from the card") {
     Scene scene{{.screen = {140, 44}}};
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    shelved(desk);
+    shelve(desk);
 
     twa::Prints known{files, Path{"/Filmy"}};
     twa::Printed heat;
@@ -470,14 +470,14 @@ TRIAL("Item: the print of a film, its whole counted from the card") {
 
     Shown shown{desk, scene};
 
-    shown.opened("Heat (1995).mkv");
+    shown.open_card("Heat (1995).mkv");
 
     SAME(shown.row("print.samples").value, heat.print.samples.substr(0, 4) + " " + heat.print.samples.substr(4, 4) + " " + heat.print.samples.substr(8, 4) + " " + heat.print.samples.substr(12, 4));
     SAME(shown.row("print.whole").value, twa::said::prints::uncounted());
     SAME(shown.row("print.twin").value, twa::said::prints::none());
     OUGHT(shown.view().counting_shown() && scene.where(twa::said::prints::count()).has_value());
 
-    shown.picked("print.whole");
+    shown.pick("print.whole");
 
     twa::Prints after{files, Path{"/Filmy"}};
 
@@ -490,7 +490,7 @@ TRIAL("Item: the print of a film, its whole counted from the card") {
     SAME(shown.row("print.whole").value, counted->print.whole.substr(0, 4) + " " + counted->print.whole.substr(4, 4) + " " + counted->print.whole.substr(8, 4) + " " + counted->print.whole.substr(12, 4));
     OUGHT(shown.row("print.whole").kind == twa::RowKind::read && !shown.view().counting_shown());
 
-    shown.opened("Blade Runner (1982)");
+    shown.open_card("Blade Runner (1982)");
 
     SAME(shown.row("print.samples").value, twa::said::prints::none());
     OUGHT(shown.view().counting_shown());
@@ -501,7 +501,7 @@ TRIAL("Item: the print of a film, its whole counted from the card") {
 
     if (count != nullptr) scene.click(spot_of(*count));
 
-    shown.settled();
+    shown.settle();
 
     twa::Prints again{files, Path{"/Filmy"}};
 
@@ -515,7 +515,7 @@ TRIAL("Item: the print of a film, its whole counted from the card") {
     OUGHT(again.at("Heat (1995).mkv") != nullptr && !again.at("Heat (1995).mkv")->print.whole.empty());
     OUGHT(!shown.view().counting_shown());
 
-    shown.opened("Poirot (1989)");
+    shown.open_card("Poirot (1989)");
 
     OUGHT(!shown.has("print.whole") && !shown.view().counting_shown());
 }
@@ -528,18 +528,18 @@ TRIAL("Item: the version of a film marked the best possible from its card") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    shelved(desk);
+    shelve(desk);
 
     Shown shown{desk, scene};
     const tal::Port<tal::fs::Files> files{desk.memory};
     const auto marks = [&desk] { return twa::review_memory_read(on_disk(desk, "/Filmy/.twa/suggestions.json") ? text_at(desk, "/Filmy/.twa/suggestions.json") : std::string{}).marks; };
 
-    shown.opened("Blade Runner (1982)");
+    shown.open_card("Blade Runner (1982)");
 
     SAME(shown.row("review.best").value, twa::said::info::no());
     SAME(shown.row("review.best").aside, twa::said::sheet::best_mark());
 
-    shown.picked("review.best");
+    shown.pick("review.best");
 
     const std::string print = tal::wait(desk.loop, twa::item_printed(files, Path{"/Filmy"}, Path{"/Filmy/Blade Runner (1982)"}, true));
 
@@ -548,24 +548,24 @@ TRIAL("Item: the version of a film marked the best possible from its card") {
     SAME(marks().size(), std::size_t{1});
     OUGHT(marks().front().mark == twa::Mark::best && marks().front().place == "Blade Runner (1982)" && marks().front().print == print && marks().front().suggestion.empty());
 
-    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).pl.srt", "12");
-    shown.opened("Ronin (1998)");
-    shown.opened("Blade Runner (1982)");
+    desk.write_file("/Filmy/Blade Runner (1982)/Blade Runner (1982).pl.srt", "12");
+    shown.open_card("Ronin (1998)");
+    shown.open_card("Blade Runner (1982)");
 
     SAME(shown.row("review.best").value, twa::said::info::no());
 
-    shown.picked("review.best");
+    shown.pick("review.best");
 
     SAME(shown.row("review.best").value, twa::said::info::yes());
     SAME(marks().size(), std::size_t{1});
     OUGHT(marks().front().print != print);
 
-    shown.picked("review.best");
+    shown.pick("review.best");
 
     SAME(shown.row("review.best").value, twa::said::info::no());
     OUGHT(marks().empty());
 
-    shown.opened("Heat (1995).mkv");
+    shown.open_card("Heat (1995).mkv");
 
     OUGHT(shown.card().item().has_value());
     OUGHT(!shown.has("review.best"));

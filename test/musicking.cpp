@@ -68,26 +68,26 @@ std::string tagged(const std::string& artist, const std::string& album, const st
 // The library of music /Muzyka of the disk of `desk`: an album named by its tags, one only by its
 // folder, an artist with an album in place, an album of two discs, a folder of tracks of three
 // albums, a track alone with tags and one without, a note.
-void stocked(Desk& desk) {
-    desk.folder("/Muzyka/Gould - Goldberg");
-    desk.file("/Muzyka/Gould - Goldberg/01 aria.mp3", tagged("Bach", "Goldberg-Variationen", "Aria", "1/2"));
-    desk.file("/Muzyka/Gould - Goldberg/02.mp3", tagged("Bach", "Goldberg-Variationen", "Variatio 1", "2/2"));
-    desk.file("/Muzyka/Gould - Goldberg/cover.jpg", "c");
-    desk.folder("/Muzyka/Kult - Spokojnie (1988)");
-    desk.file("/Muzyka/Kult - Spokojnie (1988)/01 Spokojnie.mp3", "bez tagów");
-    desk.folder("/Muzyka/Chopin/Nokturny (1996)");
-    desk.file("/Muzyka/Chopin/Nokturny (1996)/01 - Nokturn.mp3", tagged("Chopin", "Nokturny", "Nokturn", "1", "1996"));
-    desk.folder("/Muzyka/The Wall/CD1");
-    desk.folder("/Muzyka/The Wall/CD2");
-    desk.file("/Muzyka/The Wall/CD1/01.mp3", mp3({{"TPE1", "Pink Floyd"}, {"TALB", "The Wall"}, {"TIT2", "In the Flesh?"}, {"TRCK", "1"}, {"TPOS", "1/2"}, {"TDRC", "1979"}}));
-    desk.file("/Muzyka/The Wall/CD2/01.mp3", mp3({{"TPE1", "Pink Floyd"}, {"TALB", "The Wall"}, {"TIT2", "Hey You"}, {"TRCK", "1"}, {"TDRC", "1979"}}));
-    desk.folder("/Muzyka/Mix");
-    desk.file("/Muzyka/Mix/a.mp3", tagged("A", "Jeden", "a", "1"));
-    desk.file("/Muzyka/Mix/b.mp3", tagged("B", "Dwa", "b", "1"));
-    desk.file("/Muzyka/Mix/c.mp3", tagged("C", "Trzy", "c", "1"));
-    desk.file("/Muzyka/luzem.mp3", tagged("Kult", "Tata 2", "Arahja", "3", "1996"));
-    desk.file("/Muzyka/szum.mp3", "bez tagów");
-    desk.file("/Muzyka/notatki.txt", "n");
+void stock(Desk& desk) {
+    desk.make_folder("/Muzyka/Gould - Goldberg");
+    desk.write_file("/Muzyka/Gould - Goldberg/01 aria.mp3", tagged("Bach", "Goldberg-Variationen", "Aria", "1/2"));
+    desk.write_file("/Muzyka/Gould - Goldberg/02.mp3", tagged("Bach", "Goldberg-Variationen", "Variatio 1", "2/2"));
+    desk.write_file("/Muzyka/Gould - Goldberg/cover.jpg", "c");
+    desk.make_folder("/Muzyka/Kult - Spokojnie (1988)");
+    desk.write_file("/Muzyka/Kult - Spokojnie (1988)/01 Spokojnie.mp3", "bez tagów");
+    desk.make_folder("/Muzyka/Chopin/Nokturny (1996)");
+    desk.write_file("/Muzyka/Chopin/Nokturny (1996)/01 - Nokturn.mp3", tagged("Chopin", "Nokturny", "Nokturn", "1", "1996"));
+    desk.make_folder("/Muzyka/The Wall/CD1");
+    desk.make_folder("/Muzyka/The Wall/CD2");
+    desk.write_file("/Muzyka/The Wall/CD1/01.mp3", mp3({{"TPE1", "Pink Floyd"}, {"TALB", "The Wall"}, {"TIT2", "In the Flesh?"}, {"TRCK", "1"}, {"TPOS", "1/2"}, {"TDRC", "1979"}}));
+    desk.write_file("/Muzyka/The Wall/CD2/01.mp3", mp3({{"TPE1", "Pink Floyd"}, {"TALB", "The Wall"}, {"TIT2", "Hey You"}, {"TRCK", "1"}, {"TDRC", "1979"}}));
+    desk.make_folder("/Muzyka/Mix");
+    desk.write_file("/Muzyka/Mix/a.mp3", tagged("A", "Jeden", "a", "1"));
+    desk.write_file("/Muzyka/Mix/b.mp3", tagged("B", "Dwa", "b", "1"));
+    desk.write_file("/Muzyka/Mix/c.mp3", tagged("C", "Trzy", "c", "1"));
+    desk.write_file("/Muzyka/luzem.mp3", tagged("Kult", "Tata 2", "Arahja", "3", "1996"));
+    desk.write_file("/Muzyka/szum.mp3", "bez tagów");
+    desk.write_file("/Muzyka/notatki.txt", "n");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 }
 
@@ -215,7 +215,7 @@ TRIAL("Music: albums recognized from tags and names") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    stocked(desk);
+    stock(desk);
 
     twa::Recognition known{files, Path{"/Muzyka"}, twa::Library{twa::Holding::music}};
 
@@ -265,18 +265,18 @@ TRIAL("Music: an album half agreeing, tracks landing on one file, an artist part
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    desk.folder("/Muzyka/Pół");
-    desk.file("/Muzyka/Pół/a.mp3", tagged("Band", "Jeden", "a", "1"));
-    desk.file("/Muzyka/Pół/b.mp3", tagged("Band", "Jeden", "b", "2"));
-    desk.file("/Muzyka/Pół/c.mp3", tagged("Band", "Dwa", "c", "3"));
-    desk.file("/Muzyka/Pół/d.mp3", tagged("Band", "Trzy", "d", "4"));
-    desk.folder("/Muzyka/Dwa razy");
-    desk.file("/Muzyka/Dwa razy/a.mp3", tagged("Band", "Album", "To samo", "1"));
-    desk.file("/Muzyka/Dwa razy/b.mp3", tagged("Band", "Album", "To samo", "1"));
-    desk.folder("/Muzyka/Chopin/Nokturny (1996)");
-    desk.file("/Muzyka/Chopin/Nokturny (1996)/01 - Nokturn.mp3", tagged("Chopin", "Nokturny", "Nokturn", "1", "1996"));
-    desk.folder("/Muzyka/Chopin/Etiudy");
-    desk.file("/Muzyka/Chopin/Etiudy/01.mp3", tagged("Chopin", "Etiudy", "Etiuda", "1", "1990"));
+    desk.make_folder("/Muzyka/Pół");
+    desk.write_file("/Muzyka/Pół/a.mp3", tagged("Band", "Jeden", "a", "1"));
+    desk.write_file("/Muzyka/Pół/b.mp3", tagged("Band", "Jeden", "b", "2"));
+    desk.write_file("/Muzyka/Pół/c.mp3", tagged("Band", "Dwa", "c", "3"));
+    desk.write_file("/Muzyka/Pół/d.mp3", tagged("Band", "Trzy", "d", "4"));
+    desk.make_folder("/Muzyka/Dwa razy");
+    desk.write_file("/Muzyka/Dwa razy/a.mp3", tagged("Band", "Album", "To samo", "1"));
+    desk.write_file("/Muzyka/Dwa razy/b.mp3", tagged("Band", "Album", "To samo", "1"));
+    desk.make_folder("/Muzyka/Chopin/Nokturny (1996)");
+    desk.write_file("/Muzyka/Chopin/Nokturny (1996)/01 - Nokturn.mp3", tagged("Chopin", "Nokturny", "Nokturn", "1", "1996"));
+    desk.make_folder("/Muzyka/Chopin/Etiudy");
+    desk.write_file("/Muzyka/Chopin/Etiudy/01.mp3", tagged("Chopin", "Etiudy", "Etiuda", "1", "1990"));
     tal::wait(desk.loop, twa::found_library(files, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 
     twa::Recognition known{files, Path{"/Muzyka"}, twa::Library{twa::Holding::music}};
@@ -299,7 +299,7 @@ TRIAL("Music: an album put in place and taken back") {
     const tal::Port<tal::fs::Files> files{desk.memory};
     const Path root{"/Muzyka"};
 
-    stocked(desk);
+    stock(desk);
 
     Recognized album{Standing::moving, {}, "Gould - Goldberg", "Bach/Goldberg-Variationen (1981)"};
 
@@ -325,7 +325,7 @@ TRIAL("Music: an album put in place and taken back") {
     OUGHT(on_disk(desk, "/Muzyka/Bach/Goldberg-Variationen (1981)/01 - Aria.mp3"));
     OUGHT(on_disk(desk, "/Muzyka/Gould - Goldberg"));
 
-    desk.gone("/Muzyka/Gould - Goldberg/02.mp3");
+    desk.remove("/Muzyka/Gould - Goldberg/02.mp3");
 
     auto again = std::make_shared<twa::TidyLog>();
 
@@ -354,7 +354,7 @@ TRIAL("Music: the folder card of a library of music") {
     tal::testing::Scene scene{{.screen = {140, 20}}};
     tal::Document document{scene.time()};
 
-    stocked(desk);
+    stock(desk);
 
     const auto card = std::make_shared<twa::FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"});
 
@@ -382,13 +382,13 @@ TRIAL("Music: an album coming into the library") {
     const tal::Port<tal::fs::Files> files{desk.memory};
     const twa::Library music{twa::Holding::music};
 
-    stocked(desk);
-    desk.folder("/Pobrane/Spokojnie/CD1");
-    desk.file("/Pobrane/Spokojnie/CD1/01.mp3", mp3({{"TPE1", "Kult"}, {"TALB", "Spokojnie"}, {"TIT2", "Spokojnie"}, {"TRCK", "1"}, {"TPOS", "1/2"}, {"TDRC", "1988"}}));
-    desk.folder("/Pobrane/Spokojnie/CD2");
-    desk.file("/Pobrane/Spokojnie/CD2/01.mp3", mp3({{"TPE1", "Kult"}, {"TALB", "Spokojnie"}, {"TIT2", "Wódka"}, {"TRCK", "1"}, {"TPOS", "2/2"}, {"TDRC", "1988"}}));
-    desk.folder("/Muzyka/Kult/Spokojnie (1988)/Disc 2");
-    desk.file("/Muzyka/Kult/Spokojnie (1988)/Disc 2/01 - Wódka.mp3", "w");
+    stock(desk);
+    desk.make_folder("/Pobrane/Spokojnie/CD1");
+    desk.write_file("/Pobrane/Spokojnie/CD1/01.mp3", mp3({{"TPE1", "Kult"}, {"TALB", "Spokojnie"}, {"TIT2", "Spokojnie"}, {"TRCK", "1"}, {"TPOS", "1/2"}, {"TDRC", "1988"}}));
+    desk.make_folder("/Pobrane/Spokojnie/CD2");
+    desk.write_file("/Pobrane/Spokojnie/CD2/01.mp3", mp3({{"TPE1", "Kult"}, {"TALB", "Spokojnie"}, {"TIT2", "Wódka"}, {"TRCK", "1"}, {"TPOS", "2/2"}, {"TDRC", "1988"}}));
+    desk.make_folder("/Muzyka/Kult/Spokojnie (1988)/Disc 2");
+    desk.write_file("/Muzyka/Kult/Spokojnie (1988)/Disc 2/01 - Wódka.mp3", "w");
 
     twa::Recognition known{files, Path{"/Muzyka"}, music};
 
@@ -566,7 +566,7 @@ TRIAL("Music: MusicBrainz and the Cover Art Archive") {
     Desk desk;
     using Line = twa::trial::ScriptedWeb::Line;
 
-    desk.folder("/Muzyka");
+    desk.make_folder("/Muzyka");
     desk.web->script = {
         Line{"/ws/2/release/?", 200, R"({"releases": [{"id": "r-1", "score": 100}, {"id": "r-2", "score": 90}]})"},
         Line{"/ws/2/release/r-1?", 200,
@@ -627,7 +627,7 @@ TRIAL("Music: MusicBrainz by the table of contents and by the titles of tracks")
     Desk desk;
     using Line = twa::trial::ScriptedWeb::Line;
 
-    desk.folder("/Muzyka");
+    desk.make_folder("/Muzyka");
     desk.web->script = {
         Line{"/ws/2/discid/disc-1?", 200, R"({"releases": [{"id": "r-3"}, {"id": "r-6"}]})"},
         Line{"/ws/2/discid/unknown?", 404, "{}"},
@@ -703,12 +703,12 @@ TRIAL("Music: an album without tags numbered, titled and named by its playlist")
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    desk.folder("/Muzyka/rip/Bonus");
-    desk.file("/Muzyka/rip/a.mp3", "bez tagów");
-    desk.file("/Muzyka/rip/b.mp3", "bez tagów");
-    desk.file("/Muzyka/rip/Bonus/c.mp3", "bez tagów");
-    desk.file("/Muzyka/rip/00 - Kult - Spokojnie (1988).m3u", "#EXTM3U\r\n#EXTINF:215,Kult - Hurra\r\nb.mp3\r\n#EXTINF:200,Kult - W\xF3" "dka\r\n.\\a.mp3\r\nBonus\\c.mp3\r\n");
-    desk.file("/Muzyka/rip/CD1.m3u8", "a.mp3\n");
+    desk.make_folder("/Muzyka/rip/Bonus");
+    desk.write_file("/Muzyka/rip/a.mp3", "bez tagów");
+    desk.write_file("/Muzyka/rip/b.mp3", "bez tagów");
+    desk.write_file("/Muzyka/rip/Bonus/c.mp3", "bez tagów");
+    desk.write_file("/Muzyka/rip/00 - Kult - Spokojnie (1988).m3u", "#EXTM3U\r\n#EXTINF:215,Kult - Hurra\r\nb.mp3\r\n#EXTINF:200,Kult - W\xF3" "dka\r\n.\\a.mp3\r\nBonus\\c.mp3\r\n");
+    desk.write_file("/Muzyka/rip/CD1.m3u8", "a.mp3\n");
 
     const std::vector<Track> tracks = tal::wait(desk.loop, twa::album_tracks(files, Path{"/Muzyka/rip"}, 2026));
 
@@ -733,7 +733,7 @@ TRIAL("Music: an album without tags numbered, titled and named by its playlist")
     OUGHT(std::find(album.inside.begin(), album.inside.end(), std::pair<std::string, std::string>{"rip/b.mp3", "Kult/Spokojnie (1988)/Disc 1/01 - Hurra.mp3"}) != album.inside.end());
     OUGHT(std::find(album.inside.begin(), album.inside.end(), std::pair<std::string, std::string>{"rip/Bonus/c.mp3", "Kult/Spokojnie (1988)/Disc 2/01 - c.mp3"}) != album.inside.end());
 
-    desk.file("/Muzyka/rip/a.mp3", tagged("Kult", "Spokojnie", "Wódka", "5", "1988"));
+    desk.write_file("/Muzyka/rip/a.mp3", tagged("Kult", "Spokojnie", "Wódka", "5", "1988"));
 
     const std::vector<Track> tagged_tracks = tal::wait(desk.loop, twa::album_tracks(files, Path{"/Muzyka/rip"}, 2026));
 
@@ -794,7 +794,7 @@ TRIAL("Music: MusicBrainz by the barcode and by the catalogue number") {
     Desk desk;
     using Line = twa::trial::ScriptedWeb::Line;
 
-    desk.folder("/Muzyka");
+    desk.make_folder("/Muzyka");
     desk.web->script = {
         Line{"query=barcode%3A%220724384260927%22", 200, R"({"releases": [{"id": "r-1"}]})"},
         Line{"query=catno%3A%22SRCS-9431%22", 200, R"({"releases": [{"id": "r-2"}, {"id": "r-1"}]})"},

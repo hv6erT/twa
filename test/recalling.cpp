@@ -97,7 +97,7 @@ std::optional<Recalled> kept_of(Desk& desk, const Path& folder) {
 }
 
 // Keeps `names` (files of one byte, "Sub" a folder) as what `folder` held, the cursor on `cursor`.
-void remembered(Desk& desk, const Path& folder, const std::vector<std::string>& names, std::optional<std::string> cursor) {
+void remember(Desk& desk, const Path& folder, const std::vector<std::string>& names, std::optional<std::string> cursor) {
     twa::ListingRecall recall;
     Recalled made;
 
@@ -210,12 +210,12 @@ TRIAL("Recall: a late share shows the memory's list, faint and inert, till it an
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
 
-    desk.folder("/home/Filmy/Sub");
-    desk.file("/home/Filmy/a.mkv", "a");
-    desk.file("/home/Filmy/b.mkv", "b");
-    desk.file("/home/Filmy/c.mkv", "c");
-    desk.folder("/home/Inne");
-    remembered(desk, Path{"/home/Filmy"}, {"Sub", "a.mkv", "b.mkv", "old.mkv"}, std::string{"b.mkv"});
+    desk.make_folder("/home/Filmy/Sub");
+    desk.write_file("/home/Filmy/a.mkv", "a");
+    desk.write_file("/home/Filmy/b.mkv", "b");
+    desk.write_file("/home/Filmy/c.mkv", "c");
+    desk.make_folder("/home/Inne");
+    remember(desk, Path{"/home/Filmy"}, {"Sub", "a.mkv", "b.mkv", "old.mkv"}, std::string{"b.mkv"});
     desk.slow->remote = true;
 
     Shown shown{desk, scene};
@@ -285,8 +285,8 @@ TRIAL("Recall: a folder from the memory that cannot be read gives the memory up"
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
 
-    desk.file("/home/x.txt", "x");
-    remembered(desk, Path{"/home/Gone"}, {"a.mkv"}, std::nullopt);
+    desk.write_file("/home/x.txt", "x");
+    remember(desk, Path{"/home/Gone"}, {"a.mkv"}, std::nullopt);
     desk.slow->remote = true;
 
     Shown shown{desk, scene};
@@ -316,8 +316,8 @@ TRIAL("Recall: the first read of a card at the start shows the memory") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
 
-    desk.file("/home/x.txt", "x");
-    remembered(desk, Path{"/home"}, {"x.txt", "y.txt"}, std::string{"y.txt"});
+    desk.write_file("/home/x.txt", "x");
+    remember(desk, Path{"/home"}, {"x.txt", "y.txt"}, std::string{"y.txt"});
     desk.slow->held_folders.insert("/home");
 
     Shown shown{desk, scene};

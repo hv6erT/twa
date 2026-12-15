@@ -257,7 +257,7 @@ TRIAL("Checks: kept as a log, a check added at its end; the checks written whole
     const auto text_at = [&desk](const char* where) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{where})).value()); };
     Checks checks;
 
-    desk.folder("/settings");
+    desk.make_folder("/settings");
     checks.keep(files, Path{"/settings/checks.log"});
     checks.put(entry_at("/m/a.flac", 1000, 5000), sounded(7000));
     QUIETED(desk.loop);

@@ -72,18 +72,18 @@ struct Shown {
 };
 
 // Settles the loop of `desk` and then the scene.
-void settled(Desk& desk, Scene& scene) {
+void settle(Desk& desk, Scene& scene) {
     QUIETED(desk.loop);
     scene.wait(0ms);
 }
 
 // Opens the main menu with F10 and closes it with Esc, so that its positions show things as they
 // stand.
-void looked(Desk& desk, Scene& scene) {
+void refresh_menu(Desk& desk, Scene& scene) {
     scene.press(Key{Code::f10});
-    settled(desk, scene);
+    settle(desk, scene);
     scene.press(Key{Code::escape});
-    settled(desk, scene);
+    settle(desk, scene);
 }
 
 // Whether the letter of `one` stands in its text, in either case.
@@ -118,9 +118,9 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
 
-    desk.folder("/home/B");
-    desk.file("/home/a.txt", "a");
-    desk.file("/home/c.txt", "cc");
+    desk.make_folder("/home/B");
+    desk.write_file("/home/a.txt", "a");
+    desk.write_file("/home/c.txt", "cc");
 
     Shown shown{desk, scene};
     const std::string top = scene.row(0);
@@ -141,12 +141,12 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
     OUGHT(top.find(" " + twa::said::mainmenu::window() + " ") == std::string::npos);
 
     scene.press(Key{Code::f10});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.screen->menubar().opened());
 
     scene.press(Key{Code::escape});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(!shown.screen->menubar().opened());
 
@@ -173,12 +173,12 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
 
 
     shown.folder().cursor(0);
-    looked(desk, scene);
+    refresh_menu(desk, scene);
 
     OUGHT(!shown.at("open").enabled());
 
     shown.folder().point("B");
-    looked(desk, scene);
+    refresh_menu(desk, scene);
 
     OUGHT(!shown.at("open-with").enabled());
     OUGHT(shown.at("open").enabled());
@@ -194,13 +194,13 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
     OUGHT(!shown.at("pane-2").enabled());
 
     shown.folder().point("a.txt");
-    looked(desk, scene);
+    refresh_menu(desk, scene);
 
     OUGHT(shown.at("open-with").enabled());
 
     shown.at("sort-size").run();
-    settled(desk, scene);
-    looked(desk, scene);
+    settle(desk, scene);
+    refresh_menu(desk, scene);
 
     OUGHT(shown.folder().sorting().by == twa::Order::size);
     SAME(shown.at("sort-name").checked(), std::optional<bool>{false});
@@ -208,8 +208,8 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
     SAME(shown.at("sort-name").text(), shown.screen->commands().find("sort-name")->text());
 
     shown.at("sort-size").run();
-    settled(desk, scene);
-    looked(desk, scene);
+    settle(desk, scene);
+    refresh_menu(desk, scene);
 
     OUGHT(shown.at("sort-size").text().ends_with(" ↓"));
     OUGHT(!shown.at("sort-title").enabled());
@@ -217,71 +217,71 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
     OUGHT(shown.at("sort-next").enabled());
 
     shown.at("sort-next").run();
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.folder().sorting() == (twa::Sorting{twa::Order::modified, false}));
 
     shown.at("sort-reverse").run();
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.folder().sorting() == (twa::Sorting{twa::Order::modified, true}));
     OUGHT(shown.screen->commands().find("sort-next")->key() == (tal::Key{tal::Code::f3, tal::Mods{.ctrl = true}}));
 
     shown.folder().point("B");
     scene.click(scene.where(twa::said::mainmenu::view()).value_or(tal::Spot{}));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.screen->menubar().opened());
     OUGHT(!shown.at("open-with").enabled());
 
     scene.click(scene.where(twa::said::mainmenu::window()).value_or(tal::Spot{}));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(scene.where(shown.screen->commands().find("card-new")->text()).has_value());
 
     scene.click(scene.where(twa::said::mainmenu::pane()).value_or(tal::Spot{}));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(scene.where(shown.screen->commands().find("pane-2")->text()).has_value());
 
     scene.press(Key{Code::escape});
     scene.press(Key{Code::escape});
     scene.press(Key{Code::escape});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(!shown.screen->menubar().opened());
     scene.press(Key{Code::enter});
-    settled(desk, scene);
-    looked(desk, scene);
+    settle(desk, scene);
+    refresh_menu(desk, scene);
 
     OUGHT(shown.at("folder-back").enabled());
 
     scene.press(Key{Code::f10});
-    settled(desk, scene);
+    settle(desk, scene);
     scene.press(Key{*shown.at("folder-new").letter()});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(!shown.screen->menubar().opened());
     OUGHT(dynamic_cast<tal::Field*>(shown.screen->document()->focused()) != nullptr && shown.screen->document()->focused()->has_class("editor"));
 
     scene.press(Key{Code::escape});
-    settled(desk, scene);
+    settle(desk, scene);
     shown.at("about").run();
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(dynamic_cast<twa::AboutCard*>(shown.screen->workspace().active()->card()) != nullptr);
     OUGHT(scene.where(TWA_VERSION).has_value());
 
     shown.screen->commands().find("card-close")->run();
-    settled(desk, scene);
+    settle(desk, scene);
     shown.screen->commands().find("copy-to")->key(Key::from_string("Ctrl+K"));
 
     SAME(shown.at("copy-to").key(), Key::from_string("Ctrl+K"));
 
     shown.screen->workspace().lay("cols2");
-    settled(desk, scene);
+    settle(desk, scene);
     OUGHT(shown.screen->workspace().focus(2));
-    looked(desk, scene);
+    refresh_menu(desk, scene);
 
     OUGHT(shown.at("pane-2").enabled());
     SAME(shown.at("pane-1").checked(), std::optional<bool>{false});
@@ -322,8 +322,8 @@ TRIAL("Main menu: the keys of the settings, given out and checked") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
 
-    desk.file("/home/raport.txt", "r");
-    desk.file("/home/Rachunek.pdf", "r");
+    desk.write_file("/home/raport.txt", "r");
+    desk.write_file("/home/Rachunek.pdf", "r");
 
     const std::shared_ptr<tal::Settings> settings = twa::trial::settings_of(desk, R"({"keys": {"copy-to": "Ctrl+K", "undo": "Alt+C", "rename": "zz",
         "move-to": "Alt+T", "menu": "", "filter-cased": "Alt+K", "filter-mask": "Alt+R", "filter-folders": "qq"}})");
@@ -344,12 +344,12 @@ TRIAL("Main menu: the keys of the settings, given out and checked") {
                                                              twa::said::settings::taken("filter-mask", "filter-pattern", "Alt+R"))});
 
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
     scene.press(Key{Code::f10});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(!shown.screen->menubar().opened());
-    OUGHT(twa::trial::kept(desk, *settings).find("zz") == std::string::npos);
+    OUGHT(twa::trial::keep_settings(desk, *settings).find("zz") == std::string::npos);
 
     shown.screen->options().filtering(twa::Filtering{twa::Matching::pattern});
 
@@ -357,18 +357,18 @@ TRIAL("Main menu: the keys of the settings, given out and checked") {
 
     scene.press(Key{U'f', Mods{.ctrl = true}});
     scene.type("r");
-    settled(desk, scene);
+    settle(desk, scene);
 
     twa::FolderView& view = dynamic_cast<twa::FolderView&>(*shown.screen->workspace().panes()[0]->view());
 
     scene.press(Key{U'k', Mods{.alt = true}});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(view.switches()[2]->has_class("on"));
 
     scene.press(Key{U'c', Mods{.alt = true}});
     scene.press(Key{U'm', Mods{.alt = true}});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(view.switches()[2]->has_class("on"));
     OUGHT(view.switches()[0]->has_class("on"));
@@ -376,7 +376,7 @@ TRIAL("Main menu: the keys of the settings, given out and checked") {
 
     scene.press(Key{U'f', Mods{.alt = true}});
     scene.point(scene.where("▤").value_or(tal::Spot{}));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(view.switches()[5]->has_class("on"));
 }
@@ -388,7 +388,7 @@ TRIAL("Main menu: settings and a layout of a newer twa are read and left as they
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
 
-    desk.folder("/home/A");
+    desk.make_folder("/home/A");
 
     const std::string newer = R"({"version": 9, "layouts": {"hidden": ["one"]}, "later": {"x": "y"}})";
     const std::shared_ptr<tal::Settings> settings = twa::trial::settings_of(desk, newer);
@@ -406,7 +406,7 @@ TRIAL("Main menu: settings and a layout of a newer twa are read and left as they
         bool refused = false;
 
         try {
-            (void)twa::trial::kept(desk, *settings);
+            (void)twa::trial::keep_settings(desk, *settings);
         } catch (const tal::Trouble&) {
             refused = true;
         }
@@ -431,7 +431,7 @@ TRIAL("Main menu: settings and a layout of a newer twa are read and left as they
     (void)layers.open(screen);
     scene.show(document);
     screen->begin();
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(screen->notices().empty());
     OUGHT(dynamic_cast<tal::Message*>(layers.top()) != nullptr);

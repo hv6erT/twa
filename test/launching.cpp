@@ -104,7 +104,7 @@ struct Shown {
 };
 
 // Settles the loop of `desk` and then the scene.
-void settled(Desk& desk, Scene& scene) {
+void settle(Desk& desk, Scene& scene) {
     QUIETED(desk.loop);
     scene.wait(0ms);
     QUIETED(desk.loop);
@@ -114,7 +114,7 @@ void settled(Desk& desk, Scene& scene) {
 // Writes a file at `where` on the disk of `desk` that its desktop takes for a program running
 // `mode`, in the file's folder.
 void program(Desk& desk, const char* where, tal::Mode mode) {
-    desk.file(where, "MZ");
+    desk.write_file(where, "MZ");
 
     tal::Command made;
 
@@ -125,11 +125,11 @@ void program(Desk& desk, const char* where, tal::Mode mode) {
 }
 
 // Points at `name` in the first pane and presses `key` (Enter).
-void entered(Shown& shown, Desk& desk, Scene& scene, const char* name, Key key = Key{Code::enter}) {
+void enter(Shown& shown, Desk& desk, Scene& scene, const char* name, Key key = Key{Code::enter}) {
     shown.folder().point(name);
     scene.wait(0ms);
     scene.press(key);
-    settled(desk, scene);
+    settle(desk, scene);
 }
 
 }
@@ -143,7 +143,7 @@ TRIAL("Opening: Enter on a file opens it, and a program of the console runs in a
     Desk desk;
     Scene scene{{.screen = {130, 30}}};
 
-    desk.file("/home/notes.txt", "x");
+    desk.write_file("/home/notes.txt", "x");
     program(desk, "/home/run.exe", tal::Mode::terminal);
     program(desk, "/home/none.exe", tal::Mode::terminal);
     desk.processes->add("/home/run.exe", [](tal::Running& with) -> tal::Task<int> {
@@ -154,7 +154,7 @@ TRIAL("Opening: Enter on a file opens it, and a program of the console runs in a
 
     Shown shown{desk, scene};
 
-    entered(shown, desk, scene, "notes.txt");
+    enter(shown, desk, scene, "notes.txt");
 
     OUGHT(desk.processes->started().empty());
     SAME(desk.desktop->requests.size(), std::size_t{1});
@@ -163,7 +163,7 @@ TRIAL("Opening: Enter on a file opens it, and a program of the console runs in a
     SAME(shown.screen->workspace().panes().size(), std::size_t{1});
     OUGHT(shown.console() == nullptr);
 
-    entered(shown, desk, scene, "run.exe");
+    enter(shown, desk, scene, "run.exe");
 
     ConsoleCard* console = shown.console();
     twa::Workspace& space = shown.screen->workspace();
@@ -183,51 +183,51 @@ TRIAL("Opening: Enter on a file opens it, and a program of the console runs in a
     OUGHT(shown.screen->layout().value_or("").find("console") == std::string::npos);
 
     OUGHT(space.move(*console, *space.panes()[0], std::nullopt));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(scene.where("hello from run").value_or(Spot{80, 0}).x < 50);
     SAME(shown.document.focused(), static_cast<tal::Node*>(console->terminal().get()));
 
     OUGHT(space.move(*console, *space.panes()[1], std::nullopt));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(scene.where("hello from run").value_or(Spot{}).x > 50);
     SAME(space.active(), space.panes()[1]);
     SAME(shown.document.focused(), static_cast<tal::Node*>(console->terminal().get()));
 
     space.lay("rows2");
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(scene.where("hello from run").has_value());
 
     space.lay("cols2");
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(scene.where("hello from run").value_or(Spot{}).x > 50);
 
     space.lay("one");
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(scene.where("hello from run").has_value());
     SAME(shown.document.focused(), static_cast<tal::Node*>(console->terminal().get()));
 
     scene.press(Key{U'x'});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.console() != nullptr);
 
     scene.press(Key{Code::enter, Mods{.shift = true}});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.console() != nullptr);
 
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.console() == nullptr);
 
     space.activate(*space.panes()[0]);
-    entered(shown, desk, scene, "none.exe");
+    enter(shown, desk, scene, "none.exe");
 
     OUGHT(shown.console() != nullptr);
     OUGHT(scene.where(twa::said::console::lost()).has_value());
@@ -255,7 +255,7 @@ TRIAL("Opening: closing a running console asks; a file that will not open says w
     {
         Shown shown{desk, scene};
 
-        entered(shown, desk, scene, "wait.exe");
+        enter(shown, desk, scene, "wait.exe");
 
         ConsoleCard* console = shown.console();
 
@@ -270,13 +270,13 @@ TRIAL("Opening: closing a running console asks; a file that will not open says w
         OUGHT(scene.where(twa::said::forms::busy("wait.exe")).has_value());
 
         scene.press(Key{Code::enter});
-        settled(desk, scene);
+        settle(desk, scene);
 
         OUGHT(!scene.where(twa::said::forms::busy_title()).has_value());
         OUGHT(shown.console() == console);
 
         scene.press(Key{Code::f9});
-        settled(desk, scene);
+        settle(desk, scene);
 
         OUGHT(shown.top<twa::LayoutsForm>() != nullptr);
         OUGHT(console->busy());
@@ -284,13 +284,13 @@ TRIAL("Opening: closing a running console asks; a file that will not open says w
         scene.press(Key{Code::escape});
         scene.press(Key{Code::f20, Mods{.shift = true}});
         scene.press(Key{Code::f1, Mods{.ctrl = true}});
-        settled(desk, scene);
+        settle(desk, scene);
 
         OUGHT(shown.top<twa::LayoutsForm>() == nullptr);
         OUGHT(console->busy());
 
         console->terminal()->hang_up();
-        settled(desk, scene);
+        settle(desk, scene);
 
         OUGHT(scene.where(twa::said::console::killed()).has_value());
         OUGHT(!console->busy());
@@ -298,20 +298,20 @@ TRIAL("Opening: closing a running console asks; a file that will not open says w
         OUGHT(shown.console() == nullptr);
 
         space.activate(*space.panes()[0]);
-        entered(shown, desk, scene, "wait.exe");
+        enter(shown, desk, scene, "wait.exe");
         console = shown.console();
 
         OUGHT(!space.close(*console));
         scene.wait(0ms);
         scene.press(Key{Code::tab, Mods{.shift = true}});
         scene.press(Key{Code::enter});
-        settled(desk, scene);
+        settle(desk, scene);
 
         OUGHT(shown.console() == nullptr);
         SAME(space.panes()[1]->cards().size(), std::size_t{0});
 
         space.activate(*space.panes()[0]);
-        entered(shown, desk, scene, "long.exe");
+        enter(shown, desk, scene, "long.exe");
 
         const std::string said = twa::said::console::ended("12345");
         const std::string row = scene.row(27);
@@ -320,12 +320,12 @@ TRIAL("Opening: closing a running console asks; a file that will not open says w
         OUGHT(row.find("…") != std::string::npos);
     }
 
-    desk.file("/home/notes.txt", "x");
+    desk.write_file("/home/notes.txt", "x");
     desk.desktop->refusal = tal::Trouble{tal::Kind::denied, "Not here."};
 
     Shown refused{desk, scene};
 
-    entered(refused, desk, scene, "notes.txt");
+    enter(refused, desk, scene, "notes.txt");
 
     OUGHT(scene.where(twa::said::forms::unopened("notes.txt", "Not here.")).has_value());
     OUGHT(refused.layers->top()->has_class("error"));
@@ -345,27 +345,27 @@ TRIAL("Opening: a program from the internet asks before it runs") {
 
     Shown shown{desk, scene};
 
-    entered(shown, desk, scene, "app.exe");
+    enter(shown, desk, scene, "app.exe");
 
     OUGHT(scene.where(twa::said::forms::internet("app.exe")).has_value());
     OUGHT(shown.layers->top()->has_class("error"));
 
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(desk.processes->started().empty());
     OUGHT(shown.console() == nullptr);
 
-    entered(shown, desk, scene, "app.exe");
+    enter(shown, desk, scene, "app.exe");
     scene.press(Key{Code::tab, Mods{.shift = true}});
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.console() != nullptr);
     SAME(desk.processes->started().size(), std::size_t{1});
 
     shown.screen->workspace().activate(*shown.screen->workspace().panes()[0]);
-    entered(shown, desk, scene, "gui.exe");
+    enter(shown, desk, scene, "gui.exe");
 
     SAME(desk.processes->started().size(), std::size_t{2});
     OUGHT(desk.processes->started()[1].mode == tal::Mode::detached);
@@ -379,28 +379,28 @@ TRIAL("Opening: the desktop's answer carried out") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
-    desk.file("/home/notes.txt", "x");
+    desk.write_file("/home/notes.txt", "x");
     desk.desktop->offered[".txt"] = {tal::Application{"Edytor", "edytor", true, false}};
     desk.desktop->answer = tal::Opened{tal::Started::unassociated, {}};
 
     Shown shown{desk, scene};
 
-    entered(shown, desk, scene, "notes.txt");
+    enter(shown, desk, scene, "notes.txt");
 
     OUGHT(shown.top<twa::OpenWithForm>() != nullptr);
     OUGHT(scene.where(twa::said::forms::open_with("notes.txt")).has_value());
     OUGHT(scene.where("★ Edytor").has_value());
 
     scene.press(Key{Code::escape});
-    settled(desk, scene);
+    settle(desk, scene);
 
     desk.desktop->answer = tal::Opened{tal::Started::sessionless, {}};
-    entered(shown, desk, scene, "notes.txt");
+    enter(shown, desk, scene, "notes.txt");
 
     OUGHT(scene.where(twa::said::forms::sessionless_title()).has_value());
 
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     tal::Command vim;
 
@@ -414,7 +414,7 @@ TRIAL("Opening: the desktop's answer carried out") {
 
         co_return 0;
     });
-    entered(shown, desk, scene, "notes.txt");
+    enter(shown, desk, scene, "notes.txt");
 
     OUGHT(shown.console() != nullptr);
     SAME(shown.console()->title(), std::string{"notes.txt"});
@@ -438,28 +438,28 @@ TRIAL("Open with: the programs, the rule kept, another program") {
         Desk desk;
         Scene scene{{.screen = {100, 30}}};
 
-        desk.folder("/home/bin");
-        desk.file("/home/bin/ed", "#!");
-        desk.file("/home/notes.txt", "x");
-        desk.file("/home/more.TXT", "y");
-        desk.file("/home/plan.md", "z");
-        desk.file("/home/README", "r");
+        desk.make_folder("/home/bin");
+        desk.write_file("/home/bin/ed", "#!");
+        desk.write_file("/home/notes.txt", "x");
+        desk.write_file("/home/more.TXT", "y");
+        desk.write_file("/home/plan.md", "z");
+        desk.write_file("/home/README", "r");
         desk.desktop->offered[".txt"] = {tal::Application{"Edytor", "edytor", true, false}, tal::Application{"Vim", "vim", false, true}};
 
         Shown shown{desk, scene, twa::trial::settings_of(desk)};
 
-        entered(shown, desk, scene, "bin", Key{Code::enter, Mods{.shift = true}});
+        enter(shown, desk, scene, "bin", Key{Code::enter, Mods{.shift = true}});
 
         OUGHT(shown.top<twa::OpenWithForm>() == nullptr);
 
-        entered(shown, desk, scene, "README", Key{Code::enter, Mods{.shift = true}});
+        enter(shown, desk, scene, "README", Key{Code::enter, Mods{.shift = true}});
 
         OUGHT(shown.top<twa::OpenWithForm>() != nullptr);
         OUGHT(shown.top<twa::OpenWithForm>()->always() == nullptr);
 
         scene.press(Key{Code::escape});
-        settled(desk, scene);
-        entered(shown, desk, scene, "notes.txt", Key{Code::enter, Mods{.shift = true}});
+        settle(desk, scene);
+        enter(shown, desk, scene, "notes.txt", Key{Code::enter, Mods{.shift = true}});
 
         twa::OpenWithForm* form = shown.top<twa::OpenWithForm>();
 
@@ -473,7 +473,7 @@ TRIAL("Open with: the programs, the rule kept, another program") {
 
         scene.press(Key{Code::down});
         scene.press(Key{Code::enter});
-        settled(desk, scene);
+        settle(desk, scene);
 
         OUGHT(shown.top<twa::OpenWithForm>() == nullptr);
         SAME(desk.desktop->requests.size(), std::size_t{1});
@@ -481,26 +481,26 @@ TRIAL("Open with: the programs, the rule kept, another program") {
         SAME(desk.desktop->requests[0].with, std::string{"vim"});
         OUGHT(!shown.screen->options().rule_for("txt"));
 
-        entered(shown, desk, scene, "notes.txt", Key{Code::enter, Mods{.shift = true}});
+        enter(shown, desk, scene, "notes.txt", Key{Code::enter, Mods{.shift = true}});
         form = shown.top<twa::OpenWithForm>();
         form->always()->ticked = true;
         scene.press(Key{Code::enter});
-        settled(desk, scene);
+        settle(desk, scene);
 
         SAME(shown.screen->options().rule_for("TXT"), (std::optional<twa::Rule>{twa::Rule{"Edytor", "edytor", {}}}));
 
-        entered(shown, desk, scene, "more.TXT");
+        enter(shown, desk, scene, "more.TXT");
 
         SAME(desk.desktop->requests.size(), std::size_t{3});
         OUGHT(desk.desktop->requests[2].way == Way::with);
         SAME(desk.desktop->requests[2].with, std::string{"edytor"});
         SAME(desk.desktop->requests[2].file, Path{"/home/more.TXT"});
 
-        settings = twa::trial::kept(desk, shown.screen->options().settings());
+        settings = twa::trial::keep_settings(desk, shown.screen->options().settings());
 
         OUGHT(settings.find("edytor") != std::string::npos);
 
-        entered(shown, desk, scene, "plan.md", Key{Code::enter, Mods{.shift = true}});
+        enter(shown, desk, scene, "plan.md", Key{Code::enter, Mods{.shift = true}});
         form = shown.top<twa::OpenWithForm>();
 
         OUGHT(form != nullptr);
@@ -508,7 +508,7 @@ TRIAL("Open with: the programs, the rule kept, another program") {
 
         form->always()->ticked = true;
         scene.press(Key{Code::enter});
-        settled(desk, scene);
+        settle(desk, scene);
 
         auto* browse = shown.top<twa::BrowseForm>();
 
@@ -540,7 +540,7 @@ TRIAL("Open with: the programs, the rule kept, another program") {
         OUGHT(scene.at(choose).look != able);
 
         scene.press(Key{Code::enter});
-        settled(desk, scene);
+        settle(desk, scene);
 
         OUGHT(shown.top<twa::BrowseForm>() == browse);
 
@@ -551,7 +551,7 @@ TRIAL("Open with: the programs, the rule kept, another program") {
         SAME(browse->folders().line(*bin + 1).where, Path{"/home/bin/ed"});
 
         scene.press(Key{Code::enter});
-        settled(desk, scene);
+        settle(desk, scene);
 
         OUGHT(shown.top<twa::BrowseForm>() == nullptr);
         SAME(desk.desktop->requests.size(), std::size_t{4});
@@ -559,7 +559,7 @@ TRIAL("Open with: the programs, the rule kept, another program") {
         SAME(desk.desktop->requests[3].with, std::string{"/home/bin/ed"});
         SAME(shown.screen->options().rule_for("md"), (std::optional<twa::Rule>{twa::Rule{"ed", {}, "/home/bin/ed"}}));
 
-        entered(shown, desk, scene, "plan.md");
+        enter(shown, desk, scene, "plan.md");
 
         SAME(desk.desktop->requests.size(), std::size_t{5});
         OUGHT(desk.desktop->requests[4].way == Way::by);
@@ -568,7 +568,7 @@ TRIAL("Open with: the programs, the rule kept, another program") {
         scene.click(scene.where("notes.txt").value_or(Spot{}), tal::MouseButton::right);
         scene.wait(0ms);
         scene.press(Key{twa::trial::menu_letter("open")});
-        settled(desk, scene);
+        settle(desk, scene);
 
         SAME(desk.desktop->requests.size(), std::size_t{6});
         SAME(desk.desktop->requests[5].file, Path{"/home/notes.txt"});
@@ -577,7 +577,7 @@ TRIAL("Open with: the programs, the rule kept, another program") {
         scene.click(scene.where("notes.txt").value_or(Spot{}), tal::MouseButton::right);
         scene.wait(0ms);
         scene.press(Key{twa::trial::menu_letter("open-with")});
-        settled(desk, scene);
+        settle(desk, scene);
 
         OUGHT(shown.top<twa::OpenWithForm>() != nullptr);
     }
@@ -585,11 +585,11 @@ TRIAL("Open with: the programs, the rule kept, another program") {
     Desk again;
     Scene other{{.screen = {100, 30}}};
 
-    again.file("/home/x.txt", "x");
+    again.write_file("/home/x.txt", "x");
 
     Shown read{again, other, twa::trial::settings_of(again, settings)};
 
-    entered(read, again, other, "x.txt");
+    enter(read, again, other, "x.txt");
 
     OUGHT(again.desktop->requests.at(0).way == Way::with);
     SAME(again.desktop->requests.at(0).with, std::string{"edytor"});
@@ -608,7 +608,7 @@ TRIAL("Options: the rules kept and read back") {
 
     SAME(options.rules().size(), std::size_t{2});
 
-    const std::string file = twa::trial::kept(desk, options.settings());
+    const std::string file = twa::trial::keep_settings(desk, options.settings());
 
     OUGHT(file.find("Nic") == std::string::npos);
     OUGHT(file.find(R"("application": "")") == std::string::npos);

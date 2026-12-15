@@ -66,23 +66,23 @@ struct Shown {
 };
 
 // Settles the loop of `desk` and then the scene.
-void settled(Desk& desk, Scene& scene) {
+void settle(Desk& desk, Scene& scene) {
     QUIETED(desk.loop);
     scene.wait(0ms);
 }
 
 // The home of the trials: the desktop and the downloads the system knows (no documents), and the
 // folders Filmy, Projekty and Stare.
-void furnished(Desk& desk) {
-    desk.folder("/home/Desktop");
-    desk.folder("/home/Downloads");
-    desk.folder("/home/Filmy");
-    desk.folder("/home/Projekty");
-    desk.folder("/home/Stare");
+void furnish(Desk& desk) {
+    desk.make_folder("/home/Desktop");
+    desk.make_folder("/home/Downloads");
+    desk.make_folder("/home/Filmy");
+    desk.make_folder("/home/Projekty");
+    desk.make_folder("/home/Stare");
 }
 
 // `folder` visited `many` times now in `visits`.
-void visited(Visits& visits, std::string_view folder, int many) {
+void visit(Visits& visits, std::string_view folder, int many) {
     for (int one = 0; one < many; ++one) visits.visit(Path{folder}, std::chrono::system_clock::now());
 }
 
@@ -192,20 +192,20 @@ TRIAL("This computer: the system's folders, the favourites and the frequent ones
         Desk desk;
         Scene scene{{.screen = {120, 30}}};
 
-        furnished(desk);
+        furnish(desk);
 
         Shown shown{desk, scene};
         FolderCard& card = shown.card();
 
         shown.screen->options().favourites({Path{"/home/Filmy"}});
         shown.visits().clear();
-        visited(shown.visits(), "/home/Projekty", 3);
-        visited(shown.visits(), "/home/Stare", 1);
-        visited(shown.visits(), "/home/Downloads", 5);
-        visited(shown.visits(), "/home/Filmy", 2);
-        visited(shown.visits(), "/", 2);
+        visit(shown.visits(), "/home/Projekty", 3);
+        visit(shown.visits(), "/home/Stare", 1);
+        visit(shown.visits(), "/home/Downloads", 5);
+        visit(shown.visits(), "/home/Filmy", 2);
+        visit(shown.visits(), "/", 2);
         card.go(Path{});
-        settled(desk, scene);
+        settle(desk, scene);
 
         OUGHT(card.computer());
         SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::said::computer::favourites(), "/home/Filmy",
@@ -228,7 +228,7 @@ TRIAL("This computer: the system's folders, the favourites and the frequent ones
 
         card.point("/home/Projekty");
         scene.press(Key{Code::enter});
-        settled(desk, scene);
+        settle(desk, scene);
 
         OUGHT(card.folder().same(Path{"/home/Projekty"}));
         OUGHT(shown.visits().score(Path{"/home/Projekty"}, std::chrono::system_clock::now()) > 3.9);
@@ -236,21 +236,21 @@ TRIAL("This computer: the system's folders, the favourites and the frequent ones
         const double before = shown.visits().score(Path{"/home/Projekty"}, std::chrono::system_clock::now());
 
         card.refresh();
-        settled(desk, scene);
+        settle(desk, scene);
 
         OUGHT(shown.visits().score(Path{"/home/Projekty"}, std::chrono::system_clock::now()) <= before);
         SAME(shown.visits().score(Path{"/home"}, std::chrono::system_clock::now()), 0.0);
 
         card.up();
-        settled(desk, scene);
+        settle(desk, scene);
 
         OUGHT(card.folder().same(Path{"/home"}));
         OUGHT(shown.visits().score(Path{"/home"}, std::chrono::system_clock::now()) > 0.9);
 
         card.up();
-        settled(desk, scene);
+        settle(desk, scene);
         card.up();
-        settled(desk, scene);
+        settle(desk, scene);
 
         OUGHT(card.computer());
         OUGHT(shown.visits().score(Path{"/"}, std::chrono::system_clock::now()) < 2.01);
@@ -262,11 +262,11 @@ TRIAL("This computer: the system's folders, the favourites and the frequent ones
     Desk other;
     Scene again{{.screen = {120, 30}}};
 
-    furnished(other);
+    furnish(other);
 
     Shown later{other, again, std::nullopt, std::move(layout)};
 
-    settled(other, again);
+    settle(other, again);
 
     OUGHT(later.card().computer());
 
@@ -281,17 +281,17 @@ TRIAL("This computer: its options, the system's folders and the frequent ones, c
     Desk desk;
     Scene scene{{.screen = {120, 50}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, R"({"cards": {"system_folders": false, "frequent_count": 1}})"};
     FolderCard& card = shown.card();
     twa::Options& options = shown.screen->options();
 
     shown.visits().clear();
-    visited(shown.visits(), "/home/Projekty", 3);
-    visited(shown.visits(), "/home/Stare", 1);
+    visit(shown.visits(), "/home/Projekty", 3);
+    visit(shown.visits(), "/home/Stare", 1);
     card.go(Path{});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(card.names(), then_drives({twa::said::computer::frequent(), "/home/Projekty"}));
     SAME(card.cursor(), std::size_t{1});
@@ -301,25 +301,25 @@ TRIAL("This computer: its options, the system's folders and the frequent ones, c
     how.system_folders = true;
     how.frequent_count = 6;
     options.listing(how);
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::said::computer::frequent(), "/home/Projekty", "/home/Stare"}));
 
     how.frequent = false;
     options.listing(how);
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads"}));
 
     card.go(Path{"/home/Filmy"});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.visits().score(Path{"/home/Filmy"}, std::chrono::system_clock::now()), 0.0);
 
     how.frequent = true;
     options.listing(how);
     shown.screen->show_options(twa::OptionsPart::panes);
-    settled(desk, scene);
+    settle(desk, scene);
 
     const std::optional<tal::Spot> clear = scene.where(twa::said::options::choices::frequent_clear());
 
@@ -328,7 +328,7 @@ TRIAL("This computer: its options, the system's folders and the frequent ones, c
 
     if (clear) scene.click(*clear);
 
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.visits().count(), std::size_t{0});
 
@@ -338,7 +338,7 @@ TRIAL("This computer: its options, the system's folders and the frequent ones, c
 
     if (frequent) scene.click(*frequent);
 
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(!options.listing().frequent);
 }
@@ -350,17 +350,17 @@ TRIAL("This computer: a frequent folder forgotten from its menu and with Del") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene};
     FolderCard& card = shown.card();
 
     shown.screen->options().favourites({Path{"/home/Filmy"}});
     shown.visits().clear();
-    visited(shown.visits(), "/home/Projekty", 3);
-    visited(shown.visits(), "/home/Stare", 1);
+    visit(shown.visits(), "/home/Projekty", 3);
+    visit(shown.visits(), "/home/Stare", 1);
     card.go(Path{});
-    settled(desk, scene);
+    settle(desk, scene);
 
     const std::optional<tal::Spot> projekty = scene.where("/home/Projekty");
 
@@ -368,7 +368,7 @@ TRIAL("This computer: a frequent folder forgotten from its menu and with Del") {
 
     if (projekty) scene.click(*projekty, tal::MouseButton::right);
 
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(scene.where(twa::said::commands::open_in()).has_value());
     OUGHT(scene.where(twa::said::commands::properties()).has_value());
@@ -379,7 +379,7 @@ TRIAL("This computer: a frequent folder forgotten from its menu and with Del") {
 
     if (forget) scene.click(*forget);
 
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::said::computer::favourites(), "/home/Filmy",
                                     twa::said::computer::frequent(), "/home/Stare"}));
@@ -387,17 +387,17 @@ TRIAL("This computer: a frequent folder forgotten from its menu and with Del") {
 
     card.point("/home/Stare");
     scene.press(Key{Code::remove});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.layers->top() == shown.screen.get());
     SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::said::computer::favourites(), "/home/Filmy"}));
 
     card.point("/home/Filmy");
     scene.press(Key{Code::remove});
-    settled(desk, scene);
+    settle(desk, scene);
     card.point("/home/Desktop");
     scene.press(Key{Code::remove});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.layers->top() == shown.screen.get());
 
@@ -409,7 +409,7 @@ TRIAL("This computer: a frequent folder forgotten from its menu and with Del") {
 
     if (desktop) scene.click(*desktop, tal::MouseButton::right);
 
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(scene.where(twa::said::commands::open_in()).has_value());
     OUGHT(!scene.where(twa::said::computer::forget()).has_value());

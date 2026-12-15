@@ -42,26 +42,26 @@ using twa::trial::Desk;
 
 // The library of films /Filmy of the disk of `desk`: a film to be moved, one in a folder of another
 // name, one without a year, one in place; and /Inne, no library.
-void shelved(Desk& desk) {
-    desk.folder("/Filmy/Alien (1979)");
-    desk.file("/Filmy/Alien (1979)/Alien (1979).mkv", "a");
-    desk.file("/Filmy/Diuna.2021.2160p.WEB-DL.mkv", "d");
-    desk.folder("/Filmy/Solaris.1972.DVD");
-    desk.file("/Filmy/Solaris.1972.DVD/Solaris.1972.DVD.mkv", "s");
-    desk.file("/Filmy/Heat [1080p].mkv", "h");
-    desk.folder("/Inne");
+void shelve(Desk& desk) {
+    desk.make_folder("/Filmy/Alien (1979)");
+    desk.write_file("/Filmy/Alien (1979)/Alien (1979).mkv", "a");
+    desk.write_file("/Filmy/Diuna.2021.2160p.WEB-DL.mkv", "d");
+    desk.make_folder("/Filmy/Solaris.1972.DVD");
+    desk.write_file("/Filmy/Solaris.1972.DVD/Solaris.1972.DVD.mkv", "s");
+    desk.write_file("/Filmy/Heat [1080p].mkv", "h");
+    desk.make_folder("/Inne");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 }
 
 // A tidying of /Filmy of `desk` stopped after its first steps: Diuna moved, Heat refused by a film
 // of that name where it goes.
-void stopped(Desk& desk) {
+void stop_tidying(Desk& desk) {
     const tal::Port<tal::fs::Files> files{desk.memory};
     const Path root{"/Filmy"};
     auto log = std::make_shared<twa::TidyLog>();
 
-    desk.folder("/Filmy/Heat (1995)");
-    desk.file("/Filmy/Heat (1995)/Heat (1995).mkv", "taken");
+    desk.make_folder("/Filmy/Heat (1995)");
+    desk.write_file("/Filmy/Heat (1995)/Heat (1995).mkv", "taken");
     log->steps = twa::planned(root, root / "Diuna.2021.2160p.WEB-DL.mkv", false, twa::Recognized{Standing::moving, {}, "Diuna.2021.2160p.WEB-DL.mkv", "Diuna (2021)/Diuna (2021).mkv"});
 
     for (twa::TidyStep& one : twa::planned(root, root / "Heat [1080p].mkv", false, twa::Recognized{Standing::moving, {}, "Heat [1080p].mkv", "Heat (1995)/Heat (1995).mkv"}))
@@ -76,7 +76,7 @@ void stopped(Desk& desk) {
 // What `shelf` tells, written into `heard` as it comes, the hooks kept in `hooks`: "rows",
 // "retold" and "folder" (`Reshelved`), "restated", "tallied", "finish ROOT" and "take back ROOT"
 // (`FinishAsked`).
-void listened(FolderShelf& shelf, std::vector<std::string>& heard, tal::Hooks& hooks) {
+void listen(FolderShelf& shelf, std::vector<std::string>& heard, tal::Hooks& hooks) {
     hooks.add(shelf.on<twa::Reshelved>([&heard](twa::Reshelved& one) {
         switch (one.what) {
             case twa::Reshelved::What::rows: heard.emplace_back("rows"); break;
@@ -91,7 +91,7 @@ void listened(FolderShelf& shelf, std::vector<std::string>& heard, tal::Hooks& h
 
 // What `reach` tells, written into `heard` as it comes, the hooks kept in `hooks`: "restated",
 // "wanted NAME" (" system" after it for the system's one), "answered WHY", "reached PATH".
-void listened(FolderReach& reach, std::vector<std::string>& heard, tal::Hooks& hooks) {
+void listen(FolderReach& reach, std::vector<std::string>& heard, tal::Hooks& hooks) {
     hooks.add(reach.on<twa::Restated>([&heard](twa::Restated&) { heard.emplace_back("restated"); }));
     hooks.add(reach.on<twa::LoginWanted>([&heard](twa::LoginWanted& one) { heard.push_back("wanted " + one.share.name + (one.system ? " system" : "")); }));
     hooks.add(reach.on<twa::LoginAnswered>([&heard](twa::LoginAnswered& one) { heard.push_back("answered " + one.refused); }));
@@ -100,9 +100,9 @@ void listened(FolderReach& reach, std::vector<std::string>& heard, tal::Hooks& h
 
 // The disk of `desk` with the server "teka": its shares Biblioteka (connected) and Oczekujace
 // (remembered, wanting a login), each a folder of the memory.
-void networked(Desk& desk) {
-    desk.folder("/net/teka/Biblioteka/Filmy");
-    desk.folder("/net/teka/Oczekujace");
+void add_server(Desk& desk) {
+    desk.make_folder("/net/teka/Biblioteka/Filmy");
+    desk.make_folder("/net/teka/Oczekujace");
     desk.slow->shared = {{"teka/biblioteka", "/net/teka/Biblioteka"}, {"teka/oczekujace", "/net/teka/Oczekujace"}};
     desk.slow->connected = {tal::fs::Connection{Share{"teka", "Biblioteka", "", ""}, true}, tal::fs::Connection{Share{"teka", "Oczekujace", "", ""}, false}};
     desk.slow->locked = {"teka/oczekujace"};
@@ -124,14 +124,14 @@ std::size_t admitted(const FolderShelf& shelf, const std::vector<tal::fs::Entry>
 TRIAL("Folder parts: the library of a folder told in order, sifted, given up for plain entries") {
     Desk desk;
 
-    shelved(desk);
+    shelve(desk);
 
     const std::vector<tal::fs::Entry> entries = tal::wait(desk.loop, desk.memory->list(Path{"/Filmy"}));
     FolderShelf shelf{tal::Port<tal::fs::Files>{desk.memory}, entries};
     std::vector<std::string> heard;
     tal::Hooks hooks;
 
-    listened(shelf, heard, hooks);
+    listen(shelf, heard, hooks);
     shelf.shelve(Path{"/Filmy"});
     shelf.leave();
     QUIETED(desk.loop);
@@ -206,7 +206,7 @@ TRIAL("Folder parts: the library of a folder told in order, sifted, given up for
 TRIAL("Folder parts: the rows of a card retold as the library is recognized") {
     Desk desk;
 
-    shelved(desk);
+    shelve(desk);
 
     auto card = std::make_shared<twa::FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});
     std::size_t whole = 0;
@@ -243,15 +243,15 @@ TRIAL("Folder parts: a tidying that stopped finished, taken back, left for later
     for (int way = 0; way < 4; ++way) {
         Desk desk;
 
-        shelved(desk);
-        stopped(desk);
+        shelve(desk);
+        stop_tidying(desk);
 
         const std::vector<tal::fs::Entry> entries = tal::wait(desk.loop, desk.memory->list(Path{"/Filmy"}));
         FolderShelf shelf{tal::Port<tal::fs::Files>{desk.memory}, entries};
         std::vector<std::string> heard;
         tal::Hooks hooks;
 
-        listened(shelf, heard, hooks);
+        listen(shelf, heard, hooks);
         shelf.shelve(Path{"/Filmy"});
         QUIETED(desk.loop);
 
@@ -312,7 +312,7 @@ TRIAL("Folder parts: a library found too late for a card gone elsewhere") {
 
     Desk desk;
 
-    shelved(desk);
+    shelve(desk);
     desk.slow->offline = {"/Inne"};
     desk.slow->late = 100ms;
 
@@ -338,7 +338,7 @@ TRIAL("Folder parts: a library found too late for a card gone elsewhere") {
 TRIAL("Folder parts: a share that failed forgotten when the card goes elsewhere") {
     Desk desk;
 
-    networked(desk);
+    add_server(desk);
 
     auto card = std::make_shared<twa::FolderCard>(tal::Port<tal::fs::Files>{desk.slow}, Path{});
 
@@ -378,7 +378,7 @@ TRIAL("Folder parts: a share that failed forgotten when the card goes elsewhere"
 TRIAL("Folder parts: a share reached with the login held, or with one typed in twa's window") {
     Desk desk;
 
-    networked(desk);
+    add_server(desk);
 
     FolderReach reach{tal::Port<tal::fs::Files>{desk.slow}};
     auto places = std::make_shared<twa::Places>();
@@ -386,7 +386,7 @@ TRIAL("Folder parts: a share reached with the login held, or with one typed in t
     tal::Hooks hooks;
 
     reach.places(places);
-    listened(reach, heard, hooks);
+    listen(reach, heard, hooks);
     reach.reach(Share{"teka", "Biblioteka", "", ""});
     reach.leave();
     QUIETED(desk.loop);
@@ -447,14 +447,14 @@ TRIAL("Folder parts: a share reached with the login held, or with one typed in t
 TRIAL("Folder parts: a share through the system's window, failed, asked again, given up") {
     Desk desk;
 
-    networked(desk);
+    add_server(desk);
     desk.slow->admits = false;
 
     FolderReach reach{tal::Port<tal::fs::Files>{desk.slow}};
     std::vector<std::string> heard;
     tal::Hooks hooks;
 
-    listened(reach, heard, hooks);
+    listen(reach, heard, hooks);
     reach.login(twa::Login::system);
     reach.reach(Share{"teka", "Oczekujace", "", ""});
     QUIETED(desk.loop);

@@ -92,16 +92,16 @@ Release release(std::uint32_t wide, std::uint32_t high, std::string codec, std::
 
 // The library of films /Filmy and the folder /Oczekujące beside it, of what waits to come in: a
 // loose film with its subtitles, a film in its folder with its poster, a film without a year.
-void furnished(Desk& desk) {
-    desk.folder("/Filmy/Alien (1979)");
-    desk.file("/Filmy/Alien (1979)/Alien (1979).mkv", "a");
+void furnish(Desk& desk) {
+    desk.make_folder("/Filmy/Alien (1979)");
+    desk.write_file("/Filmy/Alien (1979)/Alien (1979).mkv", "a");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
-    desk.folder("/Oczekujące/Solaris.1972.DVD");
-    desk.file("/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv", "dddd");
-    desk.file("/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt", "1");
-    desk.file("/Oczekujące/Solaris.1972.DVD/Solaris.1972.DVD.mkv", "ssss");
-    desk.file("/Oczekujące/Solaris.1972.DVD/poster.jpg", "p");
-    desk.file("/Oczekujące/Heat [1080p].mkv", "h");
+    desk.make_folder("/Oczekujące/Solaris.1972.DVD");
+    desk.write_file("/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv", "dddd");
+    desk.write_file("/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt", "1");
+    desk.write_file("/Oczekujące/Solaris.1972.DVD/Solaris.1972.DVD.mkv", "ssss");
+    desk.write_file("/Oczekujące/Solaris.1972.DVD/poster.jpg", "p");
+    desk.write_file("/Oczekujące/Heat [1080p].mkv", "h");
 }
 
 // A screen over the disk of `desk` (through `files`), home at /Oczekujące, in two columns, the
@@ -114,17 +114,17 @@ struct Shown {
         (void)layers->open(screen);
         scene.show(document);
         screen->begin();
-        settled();
+        settle();
         screen->workspace().lay("cols2");
 
         for (twa::Pane* one : screen->workspace().panes())
             if (one->cards().empty()) (void)screen->workspace().add(std::make_shared<twa::FolderCard>(files, Path{"/Filmy"}), *one);
 
-        settled();
+        settle();
     }
 
     // Settles the loop of the desk and then the scene, twice.
-    void settled() const {
+    void settle() const {
         QUIETED(desk_.loop);
         scene_.wait(0ms);
         QUIETED(desk_.loop);
@@ -137,7 +137,7 @@ struct Shown {
     // The entries named `names` of /Oczekujące, cut (`cut`) or copied, pasted with Ctrl+V into the
     // folder of the second pane; the window of their coming in opens over the screen. A second goes
     // by, so that a click after it is no double click.
-    void pasted(std::vector<std::string> names, bool cut) const {
+    void paste(std::vector<std::string> names, bool cut) const {
         tal::Handed held;
 
         for (const std::string& one : names) held.paths.push_back(Path{"/Oczekujące"} / one);
@@ -146,7 +146,7 @@ struct Shown {
         desk_.clipboard->files = held;
         screen->workspace().activate(*screen->workspace().panes()[1]);
         scene_.press(Key{U'v', Mods{.ctrl = true}});
-        settled();
+        settle();
         scene_.wait(1s);
     }
 
@@ -305,33 +305,33 @@ TRIAL("Arriving: the same bytes told by samples") {
     const tal::Port<tal::fs::Files> files{desk.memory};
     std::string big(static_cast<std::size_t>(4 * twa::sample_bytes), 'x');
 
-    desk.file("/a.mkv", big);
-    desk.file("/b.mkv", big);
+    desk.write_file("/a.mkv", big);
+    desk.write_file("/b.mkv", big);
 
     OUGHT(tal::wait(desk.loop, twa::same_bytes(files, Path{"/a.mkv"}, Path{"/b.mkv"})));
 
     big[big.size() / 2] = 'y';
-    desk.file("/c.mkv", big);
+    desk.write_file("/c.mkv", big);
 
     OUGHT(!tal::wait(desk.loop, twa::same_bytes(files, Path{"/a.mkv"}, Path{"/c.mkv"})));
 
     big[big.size() / 2] = 'x';
     big[big.size() / 4] = 'y';
-    desk.file("/d.mkv", big);
+    desk.write_file("/d.mkv", big);
 
     OUGHT(tal::wait(desk.loop, twa::same_bytes(files, Path{"/a.mkv"}, Path{"/d.mkv"})));
 
-    desk.file("/e.mkv", "small");
-    desk.file("/f.mkv", "smalL");
-    desk.file("/g.mkv", "small");
+    desk.write_file("/e.mkv", "small");
+    desk.write_file("/f.mkv", "smalL");
+    desk.write_file("/g.mkv", "small");
 
     OUGHT(!tal::wait(desk.loop, twa::same_bytes(files, Path{"/e.mkv"}, Path{"/f.mkv"})));
     OUGHT(tal::wait(desk.loop, twa::same_bytes(files, Path{"/e.mkv"}, Path{"/g.mkv"})));
     OUGHT(!tal::wait(desk.loop, twa::same_bytes(files, Path{"/e.mkv"}, Path{"/a.mkv"})));
     OUGHT(!tal::wait(desk.loop, twa::same_bytes(files, Path{"/e.mkv"}, Path{"/none.mkv"})));
 
-    desk.file("/h.mkv", std::string(static_cast<std::size_t>(3 * twa::sample_bytes), 'x'));
-    desk.file("/i.mkv", std::string(static_cast<std::size_t>(5 * twa::sample_bytes), 'x'));
+    desk.write_file("/h.mkv", std::string(static_cast<std::size_t>(3 * twa::sample_bytes), 'x'));
+    desk.write_file("/i.mkv", std::string(static_cast<std::size_t>(5 * twa::sample_bytes), 'x'));
 
     OUGHT(!tal::wait(desk.loop, twa::same_bytes(files, Path{"/h.mkv"}, Path{"/i.mkv"})));
 }
@@ -342,8 +342,8 @@ TRIAL("Arriving: a film of the same title and another year is no clash") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    furnished(desk);
-    desk.file("/Filmy/Heat (1986).mkv", "old heat");
+    furnish(desk);
+    desk.write_file("/Filmy/Heat (1986).mkv", "old heat");
 
     tal::fs::Entry coming = tal::wait(desk.loop, desk.memory->look(Path{"/Oczekujące/Heat [1080p].mkv"})).value();
     twa::Recognized known{Standing::moving, {}, "Heat [1080p].mkv", "Heat (1995)/Heat (1995).mkv"};
@@ -353,7 +353,7 @@ TRIAL("Arriving: a film of the same title and another year is no clash") {
 
     OUGHT(!tal::wait(desk.loop, twa::clash_of(files, Path{"/Filmy"}, coming, known, false, 2026)).has_value());
 
-    desk.file("/Filmy/Heat (1995).mkv", "heat");
+    desk.write_file("/Filmy/Heat (1995).mkv", "heat");
 
     OUGHT(tal::wait(desk.loop, twa::clash_of(files, Path{"/Filmy"}, coming, known, false, 2026)).has_value());
 }
@@ -365,10 +365,10 @@ TRIAL("Arriving: an episode clashes only with the same episode there") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    furnished(desk);
-    desk.folder("/Filmy/Lalka (1978)/Season 01");
-    desk.file("/Filmy/Lalka (1978)/Season 01/Lalka S01E03.avi", "three");
-    desk.file("/Oczekujące/Lalka - odc.avi", "coming");
+    furnish(desk);
+    desk.make_folder("/Filmy/Lalka (1978)/Season 01");
+    desk.write_file("/Filmy/Lalka (1978)/Season 01/Lalka S01E03.avi", "three");
+    desk.write_file("/Oczekujące/Lalka - odc.avi", "coming");
 
     tal::fs::Entry coming = tal::wait(desk.loop, desk.memory->look(Path{"/Oczekujące/Lalka - odc.avi"})).value();
     twa::Recognized known{Standing::moving, {}, "Lalka - odc.avi", "Lalka (1978)/Season 01/Lalka S01E06.avi"};
@@ -396,17 +396,17 @@ TRIAL("Arriving: two items of one place, numbered runs, episodes without numbers
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
-    desk.folder("/Oczekujące/x");
-    desk.folder("/Oczekujące/y");
-    desk.file("/Oczekujące/x/Rejs (1970).mkv", "one");
-    desk.file("/Oczekujące/y/Rejs (1970).mkv", "two");
+    furnish(desk);
+    desk.make_folder("/Oczekujące/x");
+    desk.make_folder("/Oczekujące/y");
+    desk.write_file("/Oczekujące/x/Rejs (1970).mkv", "one");
+    desk.write_file("/Oczekujące/y/Rejs (1970).mkv", "two");
 
-    for (const char* one : {"Lalka - 05.avi", "Lalka - 06.avi", "Rambo - 2.avi", "Kariera Nikodema Dyzmy odc.avi"}) desk.file(std::string{"/Oczekujące/"} + one, one);
+    for (const char* one : {"Lalka - 05.avi", "Lalka - 06.avi", "Rambo - 2.avi", "Kariera Nikodema Dyzmy odc.avi"}) desk.write_file(std::string{"/Oczekujące/"} + one, one);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.pasted({"x", "y", "Lalka - 05.avi", "Lalka - 06.avi", "Rambo - 2.avi", "Kariera Nikodema Dyzmy odc.avi"}, false);
+    shown.paste({"x", "y", "Lalka - 05.avi", "Lalka - 06.avi", "Rambo - 2.avi", "Kariera Nikodema Dyzmy odc.avi"}, false);
 
     twa::IntakeForm* window = shown.window();
 
@@ -463,11 +463,11 @@ TRIAL("Arriving: films pasted into a library, weighed in a window, carried in an
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.pasted({"Diuna.2021.2160p.WEB-DL.mkv", "Diuna.2021.2160p.WEB-DL.pl.srt", "Solaris.1972.DVD", "Heat [1080p].mkv"}, true);
+    shown.paste({"Diuna.2021.2160p.WEB-DL.mkv", "Diuna.2021.2160p.WEB-DL.pl.srt", "Solaris.1972.DVD", "Heat [1080p].mkv"}, true);
 
     twa::IntakeForm* window = shown.window();
 
@@ -496,33 +496,33 @@ TRIAL("Arriving: films pasted into a library, weighed in a window, carried in an
     SAME(window->summary(), twa::said::intake::summary_moving("2", "0", "Oczekujące", "1", "0"));
 
     window->point(shown.index("Diuna.2021.2160p.WEB-DL.mkv"));
-    shown.settled();
+    shown.settle();
     scene.press(Key{Code::up});
-    shown.settled();
+    shown.settle();
 
     SAME(window->item(), std::optional<std::size_t>{shown.index("Diuna.2021.2160p.WEB-DL.mkv")});
 
     window->point(shown.index("Solaris.1972.DVD"));
-    shown.settled();
+    shown.settle();
     scene.press(Key{Code::down});
-    shown.settled();
+    shown.settle();
 
     SAME(window->item(), std::optional<std::size_t>{shown.index("Heat [1080p].mkv")});
 
     scene.press(Key{Code::up});
-    shown.settled();
+    shown.settle();
 
     SAME(window->item(), std::optional<std::size_t>{shown.index("Solaris.1972.DVD")});
 
     window->point(shown.index("Diuna.2021.2160p.WEB-DL.mkv"));
-    shown.settled();
+    shown.settle();
 
     OUGHT(std::find(window->detail().begin(), window->detail().end(), "✔ Diuna.2021.2160p.WEB-DL.mkv   → Diuna (2021).mkv") != window->detail().end());
     OUGHT(std::find(window->detail().begin(), window->detail().end(), "✔ Diuna.2021.21….WEB-DL.pl.srt  → Diuna (2021).pl.srt") != window->detail().end());
     OUGHT(on_disk(desk, "/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv"));
 
     scene.click(*scene.where(twa::said::intake::go("2")));
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.window() == nullptr);
     SAME(text_at(desk, "/Filmy/Diuna (2021)/Diuna (2021).mkv"), std::string{"dddd"});
@@ -538,7 +538,7 @@ TRIAL("Arriving: films pasted into a library, weighed in a window, carried in an
     SAME(shown.screen->journal().entry(0, 1).text, twa::said::journal::shelve(2, "2"));
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(text_at(desk, "/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv"), std::string{"dddd"});
     OUGHT(on_disk(desk, "/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt"));
@@ -555,11 +555,11 @@ TRIAL("Arriving: a poster loads in its frame in the window, then says it cannot 
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
 
-    shown.pasted({"Diuna.2021.2160p.WEB-DL.mkv", "Diuna.2021.2160p.WEB-DL.pl.srt", "Solaris.1972.DVD", "Heat [1080p].mkv"}, true);
+    shown.paste({"Diuna.2021.2160p.WEB-DL.mkv", "Diuna.2021.2160p.WEB-DL.pl.srt", "Solaris.1972.DVD", "Heat [1080p].mkv"}, true);
 
     twa::IntakeForm* window = shown.window();
 
@@ -569,7 +569,7 @@ TRIAL("Arriving: a poster loads in its frame in the window, then says it cannot 
 
     desk.slow->held_files = {Path{"/Oczekujące/Solaris.1972.DVD/poster.jpg"}.text()};
     window->point(shown.index("Solaris.1972.DVD"));
-    shown.settled();
+    shown.settle();
 
     const std::string unreadable = twa::said::item::unreadable_cover();
     const auto broken = [&] { return scene.where(unreadable.substr(0, unreadable.find(' '))).has_value(); };
@@ -584,15 +584,15 @@ TRIAL("Arriving: a poster loads in its frame in the window, then says it cannot 
 
     desk.slow->held_files.clear();
     desk.slow->release();
-    shown.settled();
+    shown.settle();
 
     OUGHT(!window->picture().loading() && window->picture().failed());
     OUGHT(!scene.where(twa::said::item::loading_cover()).has_value() && broken());
 
     window->point(shown.index("Heat [1080p].mkv"));
-    shown.settled();
+    shown.settle();
     window->point(shown.index("Solaris.1972.DVD"));
-    shown.settled();
+    shown.settle();
 
     OUGHT(!window->picture().loading() && broken());
 }
@@ -607,11 +607,11 @@ TRIAL("Arriving: copied in, a title given in the window, from inside the library
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.pasted({"Heat [1080p].mkv", "Diuna.2021.2160p.WEB-DL.mkv"}, false);
+    shown.paste({"Heat [1080p].mkv", "Diuna.2021.2160p.WEB-DL.mkv"}, false);
 
     twa::IntakeForm* window = shown.window();
 
@@ -623,14 +623,14 @@ TRIAL("Arriving: copied in, a title given in the window, from inside the library
     OUGHT(scene.where(twa::said::intake::from_copying("/Oczekujące")).has_value());
 
     window->point(shown.index("Heat [1080p].mkv"));
-    shown.settled();
+    shown.settle();
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     OUGHT(window->pane().seeking() != nullptr);
 
     scene.press(*tal::Key::from_string("Alt+R"));
-    shown.settled();
+    shown.settle();
 
     OUGHT(window->pane().naming());
 
@@ -640,14 +640,14 @@ TRIAL("Arriving: copied in, a title given in the window, from inside the library
 
     named.text = std::string{"Heat"};
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     OUGHT(window->pane().naming());
     SAME(*window->pane().manual().note().text, twa::said::search::manual_unparsed());
 
     named.text = std::string{"Heat (1995)"};
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!window->pane().naming());
     SAME(shown.document.focused(), static_cast<tal::Node*>(&window->list()));
@@ -658,7 +658,7 @@ TRIAL("Arriving: copied in, a title given in the window, from inside the library
     SAME(window->heading(), std::string{"Heat (1995)"});
 
     scene.press(*tal::Key::from_string("Ctrl+Enter"));
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.window() == nullptr);
     SAME(text_at(desk, "/Filmy/Heat (1995)/Heat (1995).mkv"), std::string{"h"});
@@ -671,13 +671,13 @@ TRIAL("Arriving: copied in, a title given in the window, from inside the library
 
     OUGHT(scene.where(twa::said::intake::done("2")).has_value());
 
-    shown.pasted({"Solaris.1972.DVD"}, false);
+    shown.paste({"Solaris.1972.DVD"}, false);
 
     OUGHT(shown.window() != nullptr);
     OUGHT(!scene.where(twa::said::intake::done("2")).has_value());
 
     scene.press(Key{Code::escape});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.window() == nullptr);
     SAME(shown.screen->operations().all().size(), queued);
@@ -688,18 +688,18 @@ TRIAL("Arriving: copied in, a title given in the window, from inside the library
     desk.clipboard->files = tal::Handed{{Path{"/Filmy/Heat (1995)"}}, tal::Handing::cut};
     shown.screen->workspace().activate(*shown.screen->workspace().panes()[1]);
     shown.folder(2).go(Path{"/Filmy/Alien (1979)"});
-    shown.settled();
+    shown.settle();
     scene.press(Key{U'v', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.window() == nullptr);
     SAME(shown.screen->workspace().cards().size(), cards);
     OUGHT(on_disk(desk, "/Filmy/Alien (1979)/Heat (1995)/Heat (1995).mkv"));
 
-    desk.file("/Oczekujące/VID_2024_wesele.mp4", "v");
+    desk.write_file("/Oczekujące/VID_2024_wesele.mp4", "v");
     shown.folder(2).go(Path{"/Filmy"});
-    shown.settled();
-    shown.pasted({"VID_2024_wesele.mp4"}, false);
+    shown.settle();
+    shown.paste({"VID_2024_wesele.mp4"}, false);
     window = shown.window();
 
     OUGHT(window != nullptr);
@@ -715,7 +715,7 @@ TRIAL("Arriving: copied in, a title given in the window, from inside the library
     SAME(window->pane().head().whither(), std::string{"—"});
 
     scene.press(*tal::Key::from_string("Space"));
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.item("VID_2024_wesele.mp4").chosen);
     OUGHT(scene.where(twa::said::intake::go("1")).has_value());
@@ -732,14 +732,14 @@ TRIAL("Arriving: a film or a series already there, settled in the window") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
-    desk.folder("/Filmy/Solaris (1972)");
-    desk.file("/Filmy/Solaris (1972)/Solaris (1972).mkv", "old");
-    desk.file("/Oczekujące/Solaris.1972.1080p.mkv", "new release");
+    furnish(desk);
+    desk.make_folder("/Filmy/Solaris (1972)");
+    desk.write_file("/Filmy/Solaris (1972)/Solaris (1972).mkv", "old");
+    desk.write_file("/Oczekujące/Solaris.1972.1080p.mkv", "new release");
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.pasted({"Solaris.1972.1080p.mkv"}, true);
+    shown.paste({"Solaris.1972.1080p.mkv"}, true);
 
     twa::IntakeForm* window = shown.window();
 
@@ -765,14 +765,14 @@ TRIAL("Arriving: a film or a series already there, settled in the window") {
     OUGHT(std::find(window->detail().begin(), window->detail().end(), twa::said::intake::now_settled(twa::settling_said(Settling::both, false))) != window->detail().end());
 
     scene.press(answer(Settling::replace));
-    shown.settled();
+    shown.settle();
 
     SAME(shown.item("Solaris.1972.1080p.mkv").clash->settling, Settling::replace);
     OUGHT(shown.item("Solaris.1972.1080p.mkv").chosen);
     OUGHT(std::find(window->detail().begin(), window->detail().end(), "✔ Solaris.1972.1080p.mkv  → Solaris (1972).mkv") != window->detail().end());
 
     scene.click(*scene.where(twa::said::intake::go("1")));
-    shown.settled();
+    shown.settle();
 
     SAME(text_at(desk, "/Filmy/Solaris (1972)/Solaris (1972).mkv"), std::string{"new release"});
 
@@ -782,20 +782,20 @@ TRIAL("Arriving: a film or a series already there, settled in the window") {
     SAME(text_at(desk, trash.front().where.text()), std::string{"old"});
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(text_at(desk, "/Filmy/Solaris (1972)/Solaris (1972).mkv"), std::string{"old"});
     SAME(text_at(desk, "/Oczekujące/Solaris.1972.1080p.mkv"), std::string{"new release"});
 
-    shown.pasted({"Solaris.1972.1080p.mkv"}, false);
+    shown.paste({"Solaris.1972.1080p.mkv"}, false);
     scene.click(*scene.where(twa::said::intake::go("1")));
-    shown.settled();
+    shown.settle();
 
     SAME(text_at(desk, "/Filmy/Solaris (1972)/Solaris (1972) - 2.mkv"), std::string{"new release"});
     SAME(text_at(desk, "/Filmy/Solaris (1972)/Solaris (1972).mkv"), std::string{"old"});
 
-    desk.file("/Oczekujące/Alien.1979.mkv", "a");
-    shown.pasted({"Alien.1979.mkv"}, false);
+    desk.write_file("/Oczekujące/Alien.1979.mkv", "a");
+    shown.paste({"Alien.1979.mkv"}, false);
 
     SAME(shown.item("Alien.1979.mkv").clash->settling, Settling::skip);
     OUGHT(!shown.item("Alien.1979.mkv").chosen);
@@ -803,44 +803,44 @@ TRIAL("Arriving: a film or a series already there, settled in the window") {
     OUGHT(!shown.window()->go().enabled());
 
     scene.press(answer(Settling::both));
-    shown.settled();
+    shown.settle();
 
     SAME(shown.item("Alien.1979.mkv").clash->settling, Settling::both);
     OUGHT(shown.item("Alien.1979.mkv").chosen);
 
     scene.press(answer(Settling::skip));
-    shown.settled();
+    shown.settle();
 
     OUGHT(!shown.item("Alien.1979.mkv").chosen);
     OUGHT(std::find(shown.window()->detail().begin(), shown.window()->detail().end(), "– Alien.1979.mkv  " + twa::said::intake::stays("Oczekujące", twa::said::incoming::settle_skip())) !=
           shown.window()->detail().end());
 
     scene.press(*tal::Key::from_string("Space"));
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.item("Alien.1979.mkv").chosen);
     SAME(shown.item("Alien.1979.mkv").clash->settling, Settling::both);
 
     scene.press(Key{Code::escape});
-    shown.settled();
-    shown.pasted({"Alien.1979.mkv"}, true);
+    shown.settle();
+    shown.paste({"Alien.1979.mkv"}, true);
 
     OUGHT(shown.item("Alien.1979.mkv").clash.has_value() && shown.item("Alien.1979.mkv").clash->comparison.same);
     SAME(shown.item("Alien.1979.mkv").clash->settling, Settling::discard);
 
     scene.click(*scene.where(twa::said::intake::go("1")));
-    shown.settled();
+    shown.settle();
 
     OUGHT(!on_disk(desk, "/Oczekujące/Alien.1979.mkv"));
     SAME(text_at(desk, "/Filmy/Alien (1979)/Alien (1979).mkv"), std::string{"a"});
 
-    desk.folder("/Filmy/Poirot (1989)/Season 01");
-    desk.file("/Filmy/Poirot (1989)/Season 01/Poirot S01E01 - The Adventure of the Clapham Cook.mkv", "1");
-    desk.folder("/Oczekujące/Poirot (1989)/Season 01");
-    desk.file("/Oczekujące/Poirot (1989)/Season 01/Poirot (1989) S01E01 - The Adventure of the Clapham Cook.mkv", "1");
-    desk.file("/Oczekujące/Poirot (1989)/Season 01/Poirot (1989) S01E02 - Murder in the Mews.mkv", "2");
-    desk.file("/Oczekujące/Poirot (1989)/Season 01/Poirot (1989) S01E02 - Murder in the Mews.pl.srt", "s");
-    shown.pasted({"Poirot (1989)"}, true);
+    desk.make_folder("/Filmy/Poirot (1989)/Season 01");
+    desk.write_file("/Filmy/Poirot (1989)/Season 01/Poirot S01E01 - The Adventure of the Clapham Cook.mkv", "1");
+    desk.make_folder("/Oczekujące/Poirot (1989)/Season 01");
+    desk.write_file("/Oczekujące/Poirot (1989)/Season 01/Poirot (1989) S01E01 - The Adventure of the Clapham Cook.mkv", "1");
+    desk.write_file("/Oczekujące/Poirot (1989)/Season 01/Poirot (1989) S01E02 - Murder in the Mews.mkv", "2");
+    desk.write_file("/Oczekujące/Poirot (1989)/Season 01/Poirot (1989) S01E02 - Murder in the Mews.pl.srt", "s");
+    shown.paste({"Poirot (1989)"}, true);
 
     const twa::Intake::Item& series = shown.item("Poirot (1989)");
 
@@ -854,7 +854,7 @@ TRIAL("Arriving: a film or a series already there, settled in the window") {
     OUGHT(scene.where(twa::said::incoming::answer_add()).has_value());
 
     scene.click(*scene.where(twa::said::intake::go("1")));
-    shown.settled();
+    shown.settle();
 
     OUGHT(on_disk(desk, "/Filmy/Poirot (1989)/Season 01/Poirot S01E02 - Murder in the Mews.mkv"));
     OUGHT(on_disk(desk, "/Filmy/Poirot (1989)/Season 01/Poirot S01E02 - Murder in the Mews.pl.srt"));
@@ -868,17 +868,17 @@ TRIAL("Arriving: stopped half way, what was done is in the journal") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
 
-    shown.pasted({"Diuna.2021.2160p.WEB-DL.mkv", "Solaris.1972.DVD"}, true);
+    shown.paste({"Diuna.2021.2160p.WEB-DL.mkv", "Solaris.1972.DVD"}, true);
 
     OUGHT(shown.window() != nullptr);
 
     desk.slow->freeze();
     scene.click(*scene.where(twa::said::intake::go("2")));
-    shown.settled();
+    shown.settle();
 
     OUGHT(desk.slow->stalled() > 0);
     OUGHT(scene.where(twa::described(*shown.screen->operations().all().back())).has_value());
@@ -886,7 +886,7 @@ TRIAL("Arriving: stopped half way, what was done is in the journal") {
     for (int turns = 0; turns < 40 && !on_disk(desk, "/Filmy/Diuna (2021)/Diuna (2021).mkv"); ++turns) {
         desk.slow->thaw();
         desk.slow->freeze();
-        shown.settled();
+        shown.settle();
     }
 
     const std::shared_ptr<twa::Operation> going = shown.screen->operations().all().back();
@@ -895,7 +895,7 @@ TRIAL("Arriving: stopped half way, what was done is in the journal") {
 
     going->cancel();
     desk.slow->thaw();
-    shown.settled();
+    shown.settle();
 
     OUGHT(scene.where(twa::said::intake::stopped(twa::staged(twa::Stage::cancelled))).has_value());
 
@@ -904,7 +904,7 @@ TRIAL("Arriving: stopped half way, what was done is in the journal") {
     SAME(shown.screen->journal().records().size(), std::size_t{1});
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(on_disk(desk, "/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv"));
     OUGHT(!on_disk(desk, "/Filmy/Diuna (2021)"));
@@ -956,9 +956,9 @@ TRIAL("Arriving: cut short past the trash, taken back with the film there was") 
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.slow};
 
-    furnished(desk);
-    desk.folder("/Filmy/Diuna (2021)");
-    desk.file("/Filmy/Diuna (2021)/Diuna (2021).mkv", "stary");
+    furnish(desk);
+    desk.make_folder("/Filmy/Diuna (2021)");
+    desk.write_file("/Filmy/Diuna (2021)/Diuna (2021).mkv", "stary");
 
     twa::Operation::Shelving coming = diuna_coming(desk, files);
 
@@ -1025,7 +1025,7 @@ TRIAL("Arriving: cut short, finished or taken back from the library") {
     Scene scene{{.screen = {140, 44}}};
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    furnished(desk);
+    furnish(desk);
     cut_short(desk);
 
     const std::optional<twa::TidyLog> log = tal::wait(desk.loop, twa::pending_tidy(files, Path{"/Filmy"}));
@@ -1045,7 +1045,7 @@ TRIAL("Arriving: cut short, finished or taken back from the library") {
     OUGHT(scene.where(twa::said::tidy::finish(std::to_string(3 - log->done()))).has_value());
 
     scene.click(*scene.where(twa::said::tidy::finish(std::to_string(3 - log->done()))));
-    shown.settled();
+    shown.settle();
 
     OUGHT(on_disk(desk, "/Filmy/Diuna (2021)/Diuna (2021).pl.srt"));
     OUGHT(!on_disk(desk, "/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt"));
@@ -1054,10 +1054,10 @@ TRIAL("Arriving: cut short, finished or taken back from the library") {
 
     tal::wait(desk.loop, files->move(Path{"/Filmy/Diuna (2021)/Diuna (2021).mkv"}, Path{"/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv"}));
     tal::wait(desk.loop, files->move(Path{"/Filmy/Diuna (2021)/Diuna (2021).pl.srt"}, Path{"/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt"}));
-    desk.gone("/Filmy/Diuna (2021)");
+    desk.remove("/Filmy/Diuna (2021)");
     cut_short(desk);
     shown.folder(2).refresh();
-    shown.settled();
+    shown.settle();
     scene.wait(1s);
 
     const std::optional<twa::TidyLog> again = tal::wait(desk.loop, twa::pending_tidy(files, Path{"/Filmy"}));
@@ -1067,7 +1067,7 @@ TRIAL("Arriving: cut short, finished or taken back from the library") {
     if (!again) return;
 
     scene.click(*scene.where(twa::said::tidy::take_back(std::to_string(again->done()))));
-    shown.settled();
+    shown.settle();
 
     OUGHT(on_disk(desk, "/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv"));
     OUGHT(!on_disk(desk, "/Filmy/Diuna (2021)"));
@@ -1091,7 +1091,7 @@ TRIAL("Arriving: a coming in under way is not one that stopped") {
     Scene scene{{.screen = {140, 44}}};
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, files};
     twa::Operation::Shelving onto = diuna_coming(desk, files);
@@ -1106,13 +1106,13 @@ TRIAL("Arriving: a coming in under way is not one that stopped") {
     OUGHT(tal::wait(desk.loop, twa::pending_tidy(files, Path{"/Filmy"})).has_value());
 
     shown.folder(2).refresh();
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.folder(2).interrupted() == nullptr);
     OUGHT(!scene.where(twa::said::tidy::finish("1")).has_value());
 
     clashing->answer(twa::Answer::abort);
-    shown.settled();
+    shown.settle();
 
     OUGHT(clashing->finished() && shown.folder(2).interrupted() == nullptr);
 }
@@ -1125,18 +1125,18 @@ TRIAL("Arriving: stopped on a trouble, then finished, each step in one record") 
     Scene scene{{.screen = {140, 44}}};
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, files};
     const std::shared_ptr<twa::Operation> coming = shown.screen->operations().shelve(twa::Operation::Kind::move, files, diuna_coming(desk, files));
 
-    desk.gone("/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt");
+    desk.remove("/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt");
     UNTIL(desk.loop, coming->question().has_value());
 
     SAME(coming->question()->concern, twa::Question::Concern::trouble);
 
     coming->answer(twa::Answer::abort);
-    shown.settled();
+    shown.settle();
 
     const std::optional<twa::TidyLog> log = tal::wait(desk.loop, twa::pending_tidy(files, Path{"/Filmy"}));
 
@@ -1144,14 +1144,14 @@ TRIAL("Arriving: stopped on a trouble, then finished, each step in one record") 
     SAME(shown.screen->journal().records().back().steps.size(), std::size_t{2});
     OUGHT(log.has_value() && log->steps[0].noted && log->steps[1].noted && !log->steps[2].noted);
 
-    desk.file("/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt", "napisy");
+    desk.write_file("/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt", "napisy");
     shown.folder(2).refresh();
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.folder(2).interrupted() != nullptr);
 
     shown.folder(2).resume();
-    shown.settled();
+    shown.settle();
 
     OUGHT(on_disk(desk, "/Filmy/Diuna (2021)/Diuna (2021).pl.srt"));
     SAME(shown.screen->journal().records().back().steps.size(), std::size_t{1});
@@ -1168,13 +1168,13 @@ TRIAL("Arriving: the sieve reads each file once, again one changed since") {
     const std::string film = "\x1A\x45\xDF\xA3" + std::string(4096, 'f');
     const auto memory = std::make_shared<twa::SieveMemory>();
 
-    desk.folder("/Filmy");
+    desk.make_folder("/Filmy");
     tal::wait(desk.loop, twa::found_library(files, Path{"/Filmy"}, twa::Library{}));
-    desk.folder("/In/Dune.2024/Sample");
-    desk.file("/In/Dune.2024/Dune.2024.mkv", film);
-    desk.file("/In/Dune.2024/Other.pl.srt", "2");
-    desk.file("/In/Dune.2024/poster.jpg", "p");
-    desk.file("/In/Dune.2024/Sample/sample.mkv", film);
+    desk.make_folder("/In/Dune.2024/Sample");
+    desk.write_file("/In/Dune.2024/Dune.2024.mkv", film);
+    desk.write_file("/In/Dune.2024/Other.pl.srt", "2");
+    desk.write_file("/In/Dune.2024/poster.jpg", "p");
+    desk.write_file("/In/Dune.2024/Sample/sample.mkv", film);
 
     const auto read_of = [&desk](const std::string& where) {
         return std::count_if(desk.slow->reads.begin(), desk.slow->reads.end(), [&where](const auto& one) { return one.first == where && one.second.much.has_value(); });
@@ -1200,7 +1200,7 @@ TRIAL("Arriving: the sieve reads each file once, again one changed since") {
 
     SAME(targets_of(first), (std::vector<std::string>{"/Filmy/Dune (2024)/Dune (2024).mkv", "/Filmy/Dune (2024)/Dune (2024).pl.srt", "/Filmy/Dune (2024)/poster.jpg"}));
 
-    desk.file("/In/Dune.2024/Other.pl.srt", "MZ program");
+    desk.write_file("/In/Dune.2024/Other.pl.srt", "MZ program");
 
     const twa::Operation::Shelving again = tal::wait(desk.loop, twa::shelving_of(files, Path{"/Filmy"}, twa::Library{}, twa::Operation::Kind::copy, {arrival()}, twa::Options{}.vetting(), memory, 2026));
 
@@ -1220,25 +1220,25 @@ TRIAL("Arriving: the sieve keeps the junk and the programs out, moved into the t
     const tal::Port<tal::fs::Files> files{desk.memory};
     const std::string film = "\x1A\x45\xDF\xA3" + std::string(4096, 'f');
 
-    desk.folder("/Filmy");
+    desk.make_folder("/Filmy");
     tal::wait(desk.loop, twa::found_library(files, Path{"/Filmy"}, twa::Library{}));
-    desk.folder("/In/Dune.2024/Sample");
-    desk.file("/In/Dune.2024/Dune.2024.mkv", film);
-    desk.file("/In/Dune.2024/Dune.2024.pl.srt", "1");
-    desk.file("/In/Dune.2024/Other.pl.srt", "2");
-    desk.file("/In/Dune.2024/English.en.srt", "3");
-    desk.file("/In/Dune.2024/poster.jpg", "p");
-    desk.file("/In/Dune.2024/RARBG.txt", "r");
-    desk.file("/In/Dune.2024/www.YTS.url", "u");
-    desk.file("/In/Dune.2024/screen1.jpg", "s");
-    desk.file("/In/Dune.2024/setup.mkv", "MZ program");
-    desk.file("/In/Dune.2024/Sample/sample.mkv", film);
-    desk.folder("/In/Odd/sub");
-    desk.file("/In/Odd/a.mkv", film);
-    desk.file("/In/Odd/notes.txt", "n");
-    desk.file("/In/Odd/sub/b.srt", "1");
-    desk.folder("/In/Clean/sub");
-    desk.file("/In/Clean/sub/c.srt", "1");
+    desk.make_folder("/In/Dune.2024/Sample");
+    desk.write_file("/In/Dune.2024/Dune.2024.mkv", film);
+    desk.write_file("/In/Dune.2024/Dune.2024.pl.srt", "1");
+    desk.write_file("/In/Dune.2024/Other.pl.srt", "2");
+    desk.write_file("/In/Dune.2024/English.en.srt", "3");
+    desk.write_file("/In/Dune.2024/poster.jpg", "p");
+    desk.write_file("/In/Dune.2024/RARBG.txt", "r");
+    desk.write_file("/In/Dune.2024/www.YTS.url", "u");
+    desk.write_file("/In/Dune.2024/screen1.jpg", "s");
+    desk.write_file("/In/Dune.2024/setup.mkv", "MZ program");
+    desk.write_file("/In/Dune.2024/Sample/sample.mkv", film);
+    desk.make_folder("/In/Odd/sub");
+    desk.write_file("/In/Odd/a.mkv", film);
+    desk.write_file("/In/Odd/notes.txt", "n");
+    desk.write_file("/In/Odd/sub/b.srt", "1");
+    desk.make_folder("/In/Clean/sub");
+    desk.write_file("/In/Clean/sub/c.srt", "1");
 
     const twa::Arrival dune{tal::wait(desk.loop, files->look(Path{"/In/Dune.2024"})).value(), twa::Recognized{twa::Standing::moving, {}, "Dune.2024", "Dune (2024)/Dune (2024).mkv"}};
     const twa::Arrival odd{tal::wait(desk.loop, files->look(Path{"/In/Odd"})).value(), twa::Recognized{twa::Standing::unknown}};
@@ -1296,21 +1296,21 @@ TRIAL("Arriving: what does not go in stays where it was, with the reason") {
     Scene scene{{.screen = {140, 44}}};
     const std::string film = "\x1A\x45\xDF\xA3" + std::string(64, 'f');
 
-    furnished(desk);
-    desk.file("/Oczekujące/Avatar.2.FULL.HD.exe", "MZ program");
-    desk.folder("/Oczekujące/Chopin - Nocturnes");
-    desk.file("/Oczekujące/Chopin - Nocturnes/01 - Nokturn.flac", "fLaC");
-    desk.file("/Oczekujące/RARBG.txt", "r");
-    desk.folder("/Oczekujące/Dune.2024/Sample");
-    desk.file("/Oczekujące/Dune.2024/Dune.2024.mkv", film);
-    desk.file("/Oczekujące/Dune.2024/Polish.pl.srt", "1");
-    desk.file("/Oczekujące/Dune.2024/RARBG.txt", "r");
-    desk.file("/Oczekujące/Dune.2024/setup.mkv", "MZ program");
-    desk.file("/Oczekujące/Dune.2024/Sample/sample.mkv", film);
+    furnish(desk);
+    desk.write_file("/Oczekujące/Avatar.2.FULL.HD.exe", "MZ program");
+    desk.make_folder("/Oczekujące/Chopin - Nocturnes");
+    desk.write_file("/Oczekujące/Chopin - Nocturnes/01 - Nokturn.flac", "fLaC");
+    desk.write_file("/Oczekujące/RARBG.txt", "r");
+    desk.make_folder("/Oczekujące/Dune.2024/Sample");
+    desk.write_file("/Oczekujące/Dune.2024/Dune.2024.mkv", film);
+    desk.write_file("/Oczekujące/Dune.2024/Polish.pl.srt", "1");
+    desk.write_file("/Oczekujące/Dune.2024/RARBG.txt", "r");
+    desk.write_file("/Oczekujące/Dune.2024/setup.mkv", "MZ program");
+    desk.write_file("/Oczekujące/Dune.2024/Sample/sample.mkv", film);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.pasted({"Avatar.2.FULL.HD.exe", "Chopin - Nocturnes", "RARBG.txt", "Dune.2024"}, true);
+    shown.paste({"Avatar.2.FULL.HD.exe", "Chopin - Nocturnes", "RARBG.txt", "Dune.2024"}, true);
 
     twa::IntakeForm* window = shown.window();
 
@@ -1331,30 +1331,30 @@ TRIAL("Arriving: what does not go in stays where it was, with the reason") {
     OUGHT(scene.where("── " + twa::said::intake::out() + " ──").has_value());
 
     window->point(shown.index("Chopin - Nocturnes"));
-    shown.settled();
+    shown.settle();
     scene.press(*tal::Key::from_string("Space"));
-    shown.settled();
+    shown.settle();
 
     OUGHT(!shown.item("Chopin - Nocturnes").chosen);
     OUGHT(scene.where(twa::said::intake::not_film()).has_value());
     OUGHT(scene.where(twa::said::item::no_cover()).has_value());
 
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!window->pane().naming());
     SAME(intake.chosen(), std::size_t{1});
     SAME(window->summary(), twa::said::intake::summary_moving("1", "3", "Oczekujące", "3", "0"));
 
     window->point(shown.index("Dune.2024"));
-    shown.settled();
+    shown.settle();
     scene.press(*tal::Key::from_string("Space"));
-    shown.settled();
+    shown.settle();
 
     SAME(window->summary(), twa::said::intake::summary_moving("0", "0", "Oczekujące", "4", "0"));
 
     scene.press(*tal::Key::from_string("Space"));
-    shown.settled();
+    shown.settle();
 
     const std::vector<std::string>& detail = window->detail();
     const auto said_so = [&detail](const std::string& line) { return std::find(detail.begin(), detail.end(), line) != detail.end(); };
@@ -1362,12 +1362,12 @@ TRIAL("Arriving: what does not go in stays where it was, with the reason") {
     OUGHT(scene.where(twa::said::item::no_cover()).has_value());
 
     window->point(shown.index("Avatar.2.FULL.HD.exe"));
-    shown.settled();
+    shown.settle();
 
     OUGHT(!scene.where(twa::said::item::no_cover()).has_value());
 
     window->point(shown.index("Dune.2024"));
-    shown.settled();
+    shown.settle();
 
     const auto row = [](const std::string& sign, std::string place, const std::string& where) {
         place.resize(17, ' ');
@@ -1382,7 +1382,7 @@ TRIAL("Arriving: what does not go in stays where it was, with the reason") {
     OUGHT(said_so(row("✗", "setup.mkv", twa::said::review::to_trash(twa::said::vetting::program()))));
 
     scene.click(*scene.where(twa::said::intake::go("1")));
-    shown.settled();
+    shown.settle();
 
     OUGHT(on_disk(desk, "/Filmy/Dune (2024)/Dune (2024).mkv"));
     OUGHT(on_disk(desk, "/Filmy/Dune (2024)/Dune (2024).pl.srt"));
@@ -1403,7 +1403,7 @@ TRIAL("Arriving: what does not go in stays where it was, with the reason") {
     SAME(trashed, (std::vector<std::string>{"RARBG.txt", "sample.mkv", "setup.mkv"}));
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     for (const char* back : {"/Oczekujące/Dune.2024/Dune.2024.mkv", "/Oczekujące/Dune.2024/Polish.pl.srt", "/Oczekujące/Dune.2024/RARBG.txt", "/Oczekujące/Dune.2024/setup.mkv",
                              "/Oczekujące/Dune.2024/Sample/sample.mkv"})
@@ -1411,11 +1411,11 @@ TRIAL("Arriving: what does not go in stays where it was, with the reason") {
 
     OUGHT(!on_disk(desk, "/Filmy/Dune (2024)"));
 
-    desk.folder("/Muzyka");
+    desk.make_folder("/Muzyka");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{.holding = twa::Holding::music}));
     shown.folder(2).go(Path{"/Muzyka"});
-    shown.settled();
-    shown.pasted({"Heat [1080p].mkv"}, false);
+    shown.settle();
+    shown.paste({"Heat [1080p].mkv"}, false);
     window = shown.window();
 
     OUGHT(window != nullptr);
@@ -1436,7 +1436,7 @@ TRIAL("Arriving: the candidates of the sources picked by a digit in the window")
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
+    furnish(desk);
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     desk.web->script = {
         {"query=Heat", 200, R"({"results": [{"id": 949, "title": "Heat", "release_date": "1995-12-15"}, {"id": 10652, "title": "Heat", "release_date": "1986-03-14"}]})"},
@@ -1445,7 +1445,7 @@ TRIAL("Arriving: the candidates of the sources picked by a digit in the window")
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.pasted({"Heat [1080p].mkv"}, false);
+    shown.paste({"Heat [1080p].mkv"}, false);
 
     twa::IntakeForm* window = shown.window();
 
@@ -1465,12 +1465,12 @@ TRIAL("Arriving: the candidates of the sources picked by a digit in the window")
     SAME(results.model().entry(1, 3).text, std::string{"1986"});
 
     scene.press(Key{U'3'});
-    shown.settled();
+    shown.settle();
 
     SAME(shown.item("Heat [1080p].mkv").known.target, std::string{"Heat (1995)/Heat (1995).mkv"});
 
     scene.press(Key{U'2'});
-    shown.settled();
+    shown.settle();
 
     SAME(shown.item("Heat [1080p].mkv").known.target, std::string{"Heat (1986)/Heat (1986).mkv"});
     SAME(results.model().entry(0, 1).text, std::string{"1"});
@@ -1478,7 +1478,7 @@ TRIAL("Arriving: the candidates of the sources picked by a digit in the window")
     SAME(window->heading(), std::string{"Heat (1986)"});
 
     scene.click(*scene.where(twa::said::intake::go("1")));
-    shown.settled();
+    shown.settle();
 
     OUGHT(on_disk(desk, "/Filmy/Heat (1986)/Heat (1986).mkv"));
 }
@@ -1489,7 +1489,7 @@ namespace {
 // (1998), each found by its title and year, with its details (directors, genres, plot, the number
 // at IMDb), its poster and its background (but Ronin's pictures fail); the posters a picture, the
 // backgrounds the word "fanart".
-void films_scripted(Desk& desk) {
+void script_films(Desk& desk) {
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     desk.web->script.clear();
 
@@ -1523,8 +1523,8 @@ TRIAL("Arriving: the episodes of a series coming in apart add its poster once") 
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
-    films_scripted(desk);
+    furnish(desk);
+    script_films(desk);
     desk.web->script.insert(desk.web->script.begin(),
                             {{"/search/tv", 200, R"({"results": [{"id": 70523, "name": "Dark", "original_name": "Dark", "first_air_date": "2017-12-01"}]})"},
                              {"/tv/70523/images", 200, R"({"posters": [{"file_path": "/p70523.jpg", "iso_639_1": "pl"}], "backdrops": [{"file_path": "/b70523.jpg", "iso_639_1": null}]})"},
@@ -1534,11 +1534,11 @@ TRIAL("Arriving: the episodes of a series coming in apart add its poster once") 
 
     const std::vector<std::string> names{"Dark.2017.S01E01.mkv", "Dark.2017.S01E02.mkv", "Dark.2017.S02E01.mkv"};
 
-    for (const std::string& name : names) desk.file("/Oczekujące/" + name, name);
+    for (const std::string& name : names) desk.write_file("/Oczekujące/" + name, name);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.pasted(names, false);
+    shown.paste(names, false);
 
     twa::IntakeForm* window = shown.window();
 
@@ -1551,7 +1551,7 @@ TRIAL("Arriving: the episodes of a series coming in apart add its poster once") 
     SAME(window->intake()->added(), std::size_t{3});
 
     scene.click(*scene.where(twa::said::intake::go("3")));
-    shown.settled();
+    shown.settle();
 
     for (const std::shared_ptr<twa::Operation>& one : shown.screen->operations().all()) {
         OUGHT(!one->question().has_value());
@@ -1566,7 +1566,7 @@ TRIAL("Arriving: the episodes of a series coming in apart add its poster once") 
         OUGHT(std::string{one.where.name()}.find("furnished-") == std::string::npos);
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!on_disk(desk, "/Filmy/Dark (2017)/poster.jpg"));
 
@@ -1580,14 +1580,14 @@ TRIAL("Arriving: a furnished poster gives way to one standing there") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
+    furnish(desk);
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     const Path staged = twa::library_trash(Path{"/Filmy"}) / "20261207-010203-004-was-furnished-1-poster.jpg";
 
-    desk.folder(twa::library_trash(Path{"/Filmy"}).text());
-    desk.file(staged.text(), "furnished");
-    desk.file("/Filmy/Alien (1979)/poster.jpg", "standing");
+    desk.make_folder(twa::library_trash(Path{"/Filmy"}).text());
+    desk.write_file(staged.text(), "furnished");
+    desk.write_file("/Filmy/Alien (1979)/poster.jpg", "standing");
 
     Shown shown{desk, scene, files};
     twa::Operation::Shelving onto;
@@ -1598,7 +1598,7 @@ TRIAL("Arriving: a furnished poster gives way to one standing there") {
 
     const std::shared_ptr<twa::Operation> going = shown.screen->operations().shelve(twa::Operation::Kind::copy, files, onto);
 
-    shown.settled();
+    shown.settle();
 
     OUGHT(!going->question().has_value());
     SAME(going->stage(), twa::Stage::done);
@@ -1621,13 +1621,13 @@ TRIAL("Arriving: furnished with posters, backgrounds and descriptions") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
-    films_scripted(desk);
-    desk.file("/Oczekujące/Heat.1995.mkv", "h");
+    furnish(desk);
+    script_films(desk);
+    desk.write_file("/Oczekujące/Heat.1995.mkv", "h");
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.pasted({"Heat.1995.mkv"}, true);
+    shown.paste({"Heat.1995.mkv"}, true);
 
     twa::IntakeForm* window = shown.window();
 
@@ -1647,7 +1647,7 @@ TRIAL("Arriving: furnished with posters, backgrounds and descriptions") {
     OUGHT(window->picture().held() && !window->picture().framed());
 
     scene.press(*tal::Key::from_string("Ctrl+Enter"));
-    shown.settled();
+    shown.settle();
 
     SAME(text_at(desk, "/Filmy/Heat (1995)/poster.jpg"), std::string{twa::pictures::tmdb});
     SAME(text_at(desk, "/Filmy/Heat (1995)/fanart.jpg"), std::string{"fanart"});
@@ -1660,7 +1660,7 @@ TRIAL("Arriving: furnished with posters, backgrounds and descriptions") {
     SAME(shown.screen->journal().records().size(), std::size_t{1});
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!on_disk(desk, "/Filmy/Heat (1995)"));
     OUGHT(on_disk(desk, "/Oczekujące/Heat.1995.mkv"));
@@ -1672,8 +1672,8 @@ TRIAL("Arriving: furnished with posters, backgrounds and descriptions") {
 
     SAME(kept_in_trash, std::size_t{3});
 
-    desk.file("/Oczekujące/Solaris.1972.DVD/movie.nfo", "<?xml version=\"1.0\"?><movie><title>Solaris (własny)</title></movie>");
-    shown.pasted({"Solaris.1972.DVD"}, false);
+    desk.write_file("/Oczekujące/Solaris.1972.DVD/movie.nfo", "<?xml version=\"1.0\"?><movie><title>Solaris (własny)</title></movie>");
+    shown.paste({"Solaris.1972.DVD"}, false);
     window = shown.window();
 
     OUGHT(window != nullptr);
@@ -1687,7 +1687,7 @@ TRIAL("Arriving: furnished with posters, backgrounds and descriptions") {
     SAME(added, (std::vector<std::string>{"/Filmy/Solaris (1972)/fanart.jpg · " + twa::said::intake::fanart_from("TMDB"), "/Filmy/Solaris (1972)/movie.nfo · " + twa::said::intake::own_completed()}));
 
     scene.press(*tal::Key::from_string("Ctrl+Enter"));
-    shown.settled();
+    shown.settle();
 
     const std::string own = text_at(desk, "/Filmy/Solaris (1972)/movie.nfo");
 
@@ -1695,10 +1695,10 @@ TRIAL("Arriving: furnished with posters, backgrounds and descriptions") {
     SAME(text_at(desk, "/Oczekujące/Solaris.1972.DVD/movie.nfo"), std::string{"<?xml version=\"1.0\"?><movie><title>Solaris (własny)</title></movie>"});
     SAME(text_at(desk, "/Filmy/Solaris (1972)/poster.jpg"), std::string{"p"});
 
-    desk.file("/Filmy/Alien (1979)/movie.nfo", "<?xml version=\"1.0\"?><movie><title>Obcy</title></movie>");
-    desk.file("/Filmy/Alien (1979)/poster.jpg", "the library's poster");
-    desk.file("/Oczekujące/Alien.1979.1080p.mkv", "a new release");
-    shown.pasted({"Alien.1979.1080p.mkv"}, true);
+    desk.write_file("/Filmy/Alien (1979)/movie.nfo", "<?xml version=\"1.0\"?><movie><title>Obcy</title></movie>");
+    desk.write_file("/Filmy/Alien (1979)/poster.jpg", "the library's poster");
+    desk.write_file("/Oczekujące/Alien.1979.1080p.mkv", "a new release");
+    shown.paste({"Alien.1979.1080p.mkv"}, true);
     window = shown.window();
 
     OUGHT(window != nullptr);
@@ -1706,7 +1706,7 @@ TRIAL("Arriving: furnished with posters, backgrounds and descriptions") {
     if (window == nullptr) return;
 
     scene.press(answer(Settling::replace));
-    shown.settled();
+    shown.settle();
 
     added.clear();
 
@@ -1725,17 +1725,17 @@ TRIAL("Arriving: furnished with posters, backgrounds and descriptions") {
 
     alien->toggle(0);
     scene.press(answer(Settling::discard));
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.item("Alien.1979.1080p.mkv").adds.empty());
 
     scene.press(answer(Settling::replace));
-    shown.settled();
+    shown.settle();
 
     SAME(alien->added(), added.size());
 
     scene.press(*tal::Key::from_string("Ctrl+Enter"));
-    shown.settled();
+    shown.settle();
 
     const std::string library = text_at(desk, "/Filmy/Alien (1979)/movie.nfo");
 
@@ -1743,28 +1743,28 @@ TRIAL("Arriving: furnished with posters, backgrounds and descriptions") {
     SAME(text_at(desk, "/Filmy/Alien (1979)/Alien (1979).mkv"), std::string{"a new release"});
     SAME(text_at(desk, "/Filmy/Alien (1979)/poster.jpg"), std::string{"the library's poster"});
 
-    desk.file("/Oczekujące/Alien.1979.720p.mkv", "another release");
-    shown.pasted({"Alien.1979.720p.mkv"}, false);
+    desk.write_file("/Oczekujące/Alien.1979.720p.mkv", "another release");
+    shown.paste({"Alien.1979.720p.mkv"}, false);
 
     OUGHT(shown.window() != nullptr && shown.item("Alien.1979.720p.mkv").clash.has_value());
     SAME(shown.item("Alien.1979.720p.mkv").clash->settling, Settling::both);
     OUGHT(shown.item("Alien.1979.720p.mkv").adds.empty());
 
     scene.press(Key{Code::escape});
-    shown.settled();
+    shown.settle();
 
     shown.screen->options().furnish(twa::Furnish{false, false, false, false});
-    desk.file("/Oczekujące/Heat.1995.mkv", "h");
-    shown.pasted({"Heat.1995.mkv"}, false);
+    desk.write_file("/Oczekujące/Heat.1995.mkv", "h");
+    shown.paste({"Heat.1995.mkv"}, false);
 
     OUGHT(shown.window() != nullptr && shown.item("Heat.1995.mkv").adds.empty());
     OUGHT(!scene.where("── " + twa::said::intake::adds() + " ──").has_value());
 
     scene.press(Key{Code::escape});
-    shown.settled();
+    shown.settle();
     shown.screen->options().furnish(twa::Furnish{});
-    desk.file("/Oczekujące/Ronin.1998.mkv", "r");
-    shown.pasted({"Ronin.1998.mkv"}, false);
+    desk.write_file("/Oczekujące/Ronin.1998.mkv", "r");
+    shown.paste({"Ronin.1998.mkv"}, false);
 
     added.clear();
 
@@ -1775,29 +1775,29 @@ TRIAL("Arriving: furnished with posters, backgrounds and descriptions") {
     OUGHT(scene.where(twa::said::intake::unfurnished("").substr(0, 8)).has_value());
 
     shown.window()->intake()->pick(0, 0);
-    shown.settled();
+    shown.settle();
 
     OUGHT(!shown.item("Ronin.1998.mkv").unfurnished.empty());
 
     scene.press(Key{Code::escape});
-    shown.settled();
-    shown.pasted({"Heat.1995.mkv"}, false);
+    shown.settle();
+    shown.paste({"Heat.1995.mkv"}, false);
 
     OUGHT(shown.window() != nullptr && !shown.item("Heat.1995.mkv").adds.empty());
     OUGHT(shown.window()->intake()->name(0, "Gorączka (1995)"));
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.item("Heat.1995.mkv").adds.empty());
 
     scene.press(Key{Code::escape});
-    shown.settled();
-    desk.folder("/Oczekujące/Heat.1995.DVD");
-    desk.file("/Oczekujące/Heat.1995.DVD/Heat.1995.mkv", "h");
-    desk.file("/Oczekujące/Heat.1995.DVD/movie.nfo", R"(<?xml version="1.0"?><movie><title>Heat</title><uniqueid type="tmdb">949</uniqueid></movie>)");
-    shown.pasted({"Heat.1995.DVD"}, false);
+    shown.settle();
+    desk.make_folder("/Oczekujące/Heat.1995.DVD");
+    desk.write_file("/Oczekujące/Heat.1995.DVD/Heat.1995.mkv", "h");
+    desk.write_file("/Oczekujące/Heat.1995.DVD/movie.nfo", R"(<?xml version="1.0"?><movie><title>Heat</title><uniqueid type="tmdb">949</uniqueid></movie>)");
+    shown.paste({"Heat.1995.DVD"}, false);
 
     OUGHT(shown.window() != nullptr && shown.window()->intake()->name(0, "Gorączka (1995)"));
-    shown.settled();
+    shown.settle();
 
     added.clear();
 
@@ -1817,12 +1817,12 @@ TRIAL("Arriving: an album furnished with its cover and its descriptions") {
         return twa::trial::mp3({{"TPE2", "Chopin"}, {"TALB", "Nokturny"}, {"TIT2", title}, {"TRCK", number}, {"TDRC", "1996"}, {"TXXX", std::string{"MusicBrainz Album Id\0r-1", 24}}});
     };
 
-    furnished(desk);
-    desk.folder("/Muzyka");
+    furnish(desk);
+    desk.make_folder("/Muzyka");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
-    desk.folder("/Oczekujące/Chopin - Nokturny");
-    desk.file("/Oczekujące/Chopin - Nokturny/01.mp3", tagged("Nokturn b-moll", "1"));
-    desk.file("/Oczekujące/Chopin - Nokturny/02.mp3", tagged("Nokturn Es-dur", "2"));
+    desk.make_folder("/Oczekujące/Chopin - Nokturny");
+    desk.write_file("/Oczekujące/Chopin - Nokturny/01.mp3", tagged("Nokturn b-moll", "1"));
+    desk.write_file("/Oczekujące/Chopin - Nokturny/02.mp3", tagged("Nokturn Es-dur", "2"));
     desk.web->script = {
         {"/ws/2/release/r-1?", 200,
          R"({"id": "r-1", "title": "Nokturny", "date": "1996", "artist-credit": [{"name": "Chopin", "artist": {"id": "a-1"}}], "release-group": {"id": "g-1", "first-release-date": "1996"},
@@ -1834,8 +1834,8 @@ TRIAL("Arriving: an album furnished with its cover and its descriptions") {
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
     shown.folder(2).go(Path{"/Muzyka"});
-    shown.settled();
-    shown.pasted({"Chopin - Nokturny"}, false);
+    shown.settle();
+    shown.paste({"Chopin - Nokturny"}, false);
 
     twa::IntakeForm* window = shown.window();
 
@@ -1850,7 +1850,7 @@ TRIAL("Arriving: an album furnished with its cover and its descriptions") {
                                           "/Muzyka/Chopin/artist.nfo · " + twa::said::intake::artist_from()}));
 
     scene.press(*tal::Key::from_string("Ctrl+Enter"));
-    shown.settled();
+    shown.settle();
 
     SAME(text_at(desk, "/Muzyka/Chopin/Nokturny (1996)/cover.jpg"), std::string{"cover"});
 
@@ -1869,12 +1869,12 @@ TRIAL("Arriving: an album furnished with its cover and its descriptions") {
                                     "media": [{"position": 1, "tracks": [{"position": 1, "title": "Ballada g-moll", "recording": {"id": "rec-3"}}]}]})"});
     desk.web->script.push_back({"coverartarchive.org/release/r-2", 200, R"({"images": [{"front": true, "image": "https://c/ballady.jpg", "thumbnails": {}}]})"});
     desk.web->script.push_back({"https://c/ballady.jpg", 200, "cover"});
-    desk.folder("/Oczekujące/Chopin - Ballady");
-    desk.file("/Oczekujące/Chopin - Ballady/01.mp3",
+    desk.make_folder("/Oczekujące/Chopin - Ballady");
+    desk.write_file("/Oczekujące/Chopin - Ballady/01.mp3",
               twa::trial::mp3({{"TPE2", "Chopin"}, {"TALB", "Ballady"}, {"TIT2", "Ballada g-moll"}, {"TRCK", "1"}, {"TDRC", "1997"}, {"TXXX", std::string{"MusicBrainz Album Id\0r-2", 24}}}));
-    desk.file("/Oczekujące/Chopin - Ballady/folder.jpg", "own");
+    desk.write_file("/Oczekujące/Chopin - Ballady/folder.jpg", "own");
     shown.screen->options().furnish(twa::Furnish{true, true, true, false});
-    shown.pasted({"Chopin - Ballady"}, false);
+    shown.paste({"Chopin - Ballady"}, false);
 
     OUGHT(shown.window() != nullptr);
 
@@ -1885,9 +1885,9 @@ TRIAL("Arriving: an album furnished with its cover and its descriptions") {
     OUGHT(shown.item("Chopin - Ballady").adds.empty());
 
     scene.press(Key{Code::escape});
-    shown.settled();
+    shown.settle();
     shown.screen->options().furnish(twa::Furnish{});
-    shown.pasted({"Chopin - Ballady"}, false);
+    shown.paste({"Chopin - Ballady"}, false);
 
     OUGHT(shown.window() != nullptr);
 
@@ -1933,13 +1933,13 @@ TRIAL("Arriving: an album without tags told by the lengths of its tracks") {
     Scene scene{{.screen = {150, 46}}};
     const std::vector<std::string> names{"Airbag", "Paranoid Android", "Subterranean Homesick Alien", "Exit Music", "Let Down"};
 
-    furnished(desk);
-    desk.folder("/Muzyka");
+    furnish(desk);
+    desk.make_folder("/Muzyka");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
-    desk.folder("/Oczekujące/ok_computer_rip");
-    desk.file("/Oczekujące/ok_computer_rip/track01.mp3", twa::trial::mp3({}, 201000ms));
-    desk.file("/Oczekujące/ok_computer_rip/track02.mp3", twa::trial::mp3({}, 179200ms));
-    desk.file("/Oczekujące/ok_computer_rip/track03.mp3", twa::trial::mp3({}, 240600ms));
+    desk.make_folder("/Oczekujące/ok_computer_rip");
+    desk.write_file("/Oczekujące/ok_computer_rip/track01.mp3", twa::trial::mp3({}, 201000ms));
+    desk.write_file("/Oczekujące/ok_computer_rip/track02.mp3", twa::trial::mp3({}, 179200ms));
+    desk.write_file("/Oczekujące/ok_computer_rip/track03.mp3", twa::trial::mp3({}, 240600ms));
     desk.web->script = {
         {"/ws/2/release/?", 200, R"({"releases": [{"id": "r-gb"}, {"id": "r-us"}, {"id": "r-ox"}]})"},
         {"/ws/2/release/r-gb?", 200, ok_release("r-gb", "g-ok", "OK Computer", "OK Computer", 1997, 1997, "GB", {2004, 1796, 2401}, names)},
@@ -1949,8 +1949,8 @@ TRIAL("Arriving: an album without tags told by the lengths of its tracks") {
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
     shown.folder(2).go(Path{"/Muzyka"});
-    shown.settled();
-    shown.pasted({"ok_computer_rip"}, false);
+    shown.settle();
+    shown.paste({"ok_computer_rip"}, false);
 
     twa::IntakeForm* window = shown.window();
 
@@ -1959,7 +1959,7 @@ TRIAL("Arriving: an album without tags told by the lengths of its tracks") {
     if (window == nullptr) return;
 
     UNTIL(desk.loop, !window->intake()->recognizing());
-    shown.settled();
+    shown.settle();
 
     const auto release = [&shown]() {
         const twa::Intake::Item& one = shown.item("ok_computer_rip");
@@ -1994,7 +1994,7 @@ TRIAL("Arriving: an album without tags told by the lengths of its tracks") {
     const auto digit = [&](const std::string& id) {
         window->list().focus();
         scene.press(Key{static_cast<char32_t>(U'1' + place_of(id))});
-        shown.settled();
+        shown.settle();
     };
 
     SAME(releases.model().rows(), std::size_t{3});
@@ -2042,13 +2042,13 @@ TRIAL("Arriving: a film the sources are nearly sure of chosen alone over the lib
         twa::Library library;
 
         library.choosing = threshold;
-        furnished(desk);
-        films_scripted(desk);
-        desk.file("/Filmy/.twa/library.json", twa::written(library));
+        furnish(desk);
+        script_films(desk);
+        desk.write_file("/Filmy/.twa/library.json", twa::written(library));
 
         Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-        shown.pasted({"Heat [1080p].mkv"}, true);
+        shown.paste({"Heat [1080p].mkv"}, true);
 
         twa::IntakeForm* window = shown.window();
 
@@ -2070,14 +2070,14 @@ TRIAL("Arriving: a film the sources are nearly sure of chosen alone over the lib
         OUGHT(shown.item("Heat [1080p].mkv").chosen);
 
         window->point(heat);
-        shown.settled();
+        shown.settle();
 
         const std::vector<std::string> chips = window->pane().head().chips();
 
         OUGHT(std::find(chips.begin(), chips.end(), twa::said::intake::alone_chip("71")) != chips.end());
 
         window->intake()->pick(heat, 0);
-        shown.settled();
+        shown.settle();
 
         OUGHT(!shown.item("Heat [1080p].mkv").alone.has_value());
     }
@@ -2094,13 +2094,13 @@ TRIAL("Arriving: an album carried in with its tags written from its release, and
         twa::Library library{twa::Holding::music};
 
         library.retag = retag;
-        furnished(desk);
-        desk.folder("/Muzyka");
+        furnish(desk);
+        desk.make_folder("/Muzyka");
         tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, library));
-        desk.folder("/Oczekujące/ok_computer_rip");
-        desk.file("/Oczekujące/ok_computer_rip/track01.mp3", twa::trial::mp3({}, 201000ms));
-        desk.file("/Oczekujące/ok_computer_rip/track02.mp3", twa::trial::mp3({}, 179200ms));
-        desk.file("/Oczekujące/ok_computer_rip/track03.mp3", twa::trial::mp3({}, 240600ms));
+        desk.make_folder("/Oczekujące/ok_computer_rip");
+        desk.write_file("/Oczekujące/ok_computer_rip/track01.mp3", twa::trial::mp3({}, 201000ms));
+        desk.write_file("/Oczekujące/ok_computer_rip/track02.mp3", twa::trial::mp3({}, 179200ms));
+        desk.write_file("/Oczekujące/ok_computer_rip/track03.mp3", twa::trial::mp3({}, 240600ms));
         desk.web->script = {{"/ws/2/release/?", 200, R"({"releases": [{"id": "r-gb"}]})"},
                             {"/ws/2/release/r-gb?", 200, ok_release("r-gb", "g-ok", "OK Computer", "OK Computer", 1997, 1997, "GB", {2004, 1796, 2401}, names)}};
 
@@ -2108,8 +2108,8 @@ TRIAL("Arriving: an album carried in with its tags written from its release, and
 
         shown.screen->options().furnish(twa::Furnish{false, false, false, false});
         shown.folder(2).go(Path{"/Muzyka"});
-        shown.settled();
-        shown.pasted({"ok_computer_rip"}, true);
+        shown.settle();
+        shown.paste({"ok_computer_rip"}, true);
 
         twa::IntakeForm* window = shown.window();
 
@@ -2118,12 +2118,12 @@ TRIAL("Arriving: an album carried in with its tags written from its release, and
         if (window == nullptr) return;
 
         UNTIL(desk.loop, !window->intake()->recognizing());
-        shown.settled();
+        shown.settle();
 
         OUGHT(shown.item("ok_computer_rip").chosen);
 
         scene.press(*tal::Key::from_string("Ctrl+Enter"));
-        shown.settled();
+        shown.settle();
 
         const Path placed{"/Muzyka/Radiohead/OK Computer (1997)/01 - Airbag.mp3"};
         const twa::Track tagged = twa::track_of(placed, tal::wait(desk.loop, tal::meta::described(placed, tal::Port<tal::fs::Files>{desk.memory})), 2026);
@@ -2136,7 +2136,7 @@ TRIAL("Arriving: an album carried in with its tags written from its release, and
         if (!retag) continue;
 
         shown.screen->commands().find("undo")->run();
-        shown.settled();
+        shown.settle();
 
         const Path back{"/Oczekujące/ok_computer_rip/track01.mp3"};
         const twa::Track untagged = twa::track_of(back, tal::wait(desk.loop, tal::meta::described(back, tal::Port<tal::fs::Files>{desk.memory})), 2026);
@@ -2153,13 +2153,13 @@ TRIAL("Arriving: a film picked by hand, the same film coming again picked as bef
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
-    films_scripted(desk);
+    furnish(desk);
+    script_films(desk);
 
     {
         Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-        shown.pasted({"Heat [1080p].mkv"}, false);
+        shown.paste({"Heat [1080p].mkv"}, false);
 
         twa::IntakeForm* window = shown.window();
 
@@ -2172,9 +2172,9 @@ TRIAL("Arriving: a film picked by hand, the same film coming again picked as bef
         SAME(window->intake()->bound(heat), Bound::deciding);
 
         window->intake()->pick(heat, 0);
-        shown.settled();
+        shown.settle();
         scene.press(*tal::Key::from_string("Ctrl+Enter"));
-        shown.settled();
+        shown.settle();
     }
 
     const std::string kept = tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/.twa/decisions.json"})).value_or(tal::Bytes{}));
@@ -2187,11 +2187,11 @@ TRIAL("Arriving: a film picked by hand, the same film coming again picked as bef
     for (const bool same : {true, false}) {
         Scene again{{.screen = {140, 44}}};
 
-        desk.file("/Oczekujące/Heat [1080p].mkv", same ? "h" : "hh");
+        desk.write_file("/Oczekujące/Heat [1080p].mkv", same ? "h" : "hh");
 
         Shown shown{desk, again, tal::Port<tal::fs::Files>{desk.memory}};
 
-        shown.pasted({"Heat [1080p].mkv"}, false);
+        shown.paste({"Heat [1080p].mkv"}, false);
 
         twa::IntakeForm* window = shown.window();
 
@@ -2212,7 +2212,7 @@ TRIAL("Arriving: a film picked by hand, the same film coming again picked as bef
         SAME(shown.item("Heat [1080p].mkv").picked, std::optional<std::size_t>{0});
 
         window->point(heat);
-        shown.settled();
+        shown.settle();
 
         const std::vector<std::string> chips = window->pane().head().chips();
 
@@ -2229,14 +2229,14 @@ TRIAL("Arriving: an album named by its album.nfo and the catalogue number of its
     const std::vector<std::string> names{"Airbag", "Paranoid Android", "Subterranean Homesick Alien"};
     const std::string folder = "/Oczekujące/Radiohead - OK Computer [NODATA 02]";
 
-    furnished(desk);
-    desk.folder("/Muzyka");
+    furnish(desk);
+    desk.make_folder("/Muzyka");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
-    desk.folder(folder);
-    desk.file(folder + "/track01.mp3", twa::trial::mp3({}, 201000ms));
-    desk.file(folder + "/track02.mp3", twa::trial::mp3({}, 179200ms));
-    desk.file(folder + "/track03.mp3", twa::trial::mp3({}, 240600ms));
-    desk.file(folder + "/album.nfo", R"(<?xml version="1.0"?><album><title>OK Computer</title><musicbrainzalbumid>R-US</musicbrainzalbumid>
+    desk.make_folder(folder);
+    desk.write_file(folder + "/track01.mp3", twa::trial::mp3({}, 201000ms));
+    desk.write_file(folder + "/track02.mp3", twa::trial::mp3({}, 179200ms));
+    desk.write_file(folder + "/track03.mp3", twa::trial::mp3({}, 240600ms));
+    desk.write_file(folder + "/album.nfo", R"(<?xml version="1.0"?><album><title>OK Computer</title><musicbrainzalbumid>R-US</musicbrainzalbumid>
                                          <musicbrainzreleasegroupid>g-ok</musicbrainzreleasegroupid></album>)");
     desk.web->script = {
         {"&release-group=g-ok", 200, R"({"releases": [{"id": "r-gb"}, {"id": "r-us"}]})"},
@@ -2248,8 +2248,8 @@ TRIAL("Arriving: an album named by its album.nfo and the catalogue number of its
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
     shown.folder(2).go(Path{"/Muzyka"});
-    shown.settled();
-    shown.pasted({"Radiohead - OK Computer [NODATA 02]"}, false);
+    shown.settle();
+    shown.paste({"Radiohead - OK Computer [NODATA 02]"}, false);
 
     twa::IntakeForm* window = shown.window();
 
@@ -2258,7 +2258,7 @@ TRIAL("Arriving: an album named by its album.nfo and the catalogue number of its
     if (window == nullptr) return;
 
     UNTIL(desk.loop, !window->intake()->recognizing());
-    shown.settled();
+    shown.settle();
 
     const twa::Intake::Item& one = shown.item("Radiohead - OK Computer [NODATA 02]");
     const auto asked = [&desk](const std::string& piece) {
@@ -2293,15 +2293,15 @@ TRIAL("Arriving: a description of another film left behind, the source's in its 
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
-    films_scripted(desk);
-    desk.folder("/Oczekujące/Ronin.1998");
-    desk.file("/Oczekujące/Ronin.1998/Ronin.1998.mkv", "r");
-    desk.file("/Oczekujące/Ronin.1998/movie.nfo", R"(<?xml version="1.0"?><movie><title>Heat</title><year>1995</year><uniqueid type="tmdb">949</uniqueid></movie>)");
+    furnish(desk);
+    script_films(desk);
+    desk.make_folder("/Oczekujące/Ronin.1998");
+    desk.write_file("/Oczekujące/Ronin.1998/Ronin.1998.mkv", "r");
+    desk.write_file("/Oczekujące/Ronin.1998/movie.nfo", R"(<?xml version="1.0"?><movie><title>Heat</title><year>1995</year><uniqueid type="tmdb">949</uniqueid></movie>)");
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.pasted({"Ronin.1998"}, true);
+    shown.paste({"Ronin.1998"}, true);
 
     twa::IntakeForm* window = shown.window();
 
@@ -2323,7 +2323,7 @@ TRIAL("Arriving: a description of another film left behind, the source's in its 
     scene.press(Key{U' '});
     scene.wait(0ms);
     scene.press(*tal::Key::from_string("Ctrl+Enter"));
-    shown.settled();
+    shown.settle();
 
     const std::string nfo = text_at(desk, "/Filmy/Ronin (1998)/movie.nfo");
 
@@ -2345,19 +2345,19 @@ TRIAL("Arriving: the pane of an item scrolls, its head staying over it in one li
     Desk desk;
     Scene scene{{.screen = {140, 24}}};
 
-    furnished(desk);
+    furnish(desk);
 
     for (int season = 1; season <= 5; ++season)
         for (int episode = 1; episode <= 2; ++episode) {
             const std::string number = "0" + std::to_string(season);
 
-            desk.folder("/Oczekujące/Dark (2017)/Season " + number);
-            desk.file("/Oczekujące/Dark (2017)/Season " + number + "/Dark S" + number + "E0" + std::to_string(episode) + ".mkv", std::string(static_cast<std::size_t>(100 + season * 10 + episode), 'x'));
+            desk.make_folder("/Oczekujące/Dark (2017)/Season " + number);
+            desk.write_file("/Oczekujące/Dark (2017)/Season " + number + "/Dark S" + number + "E0" + std::to_string(episode) + ".mkv", std::string(static_cast<std::size_t>(100 + season * 10 + episode), 'x'));
         }
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.pasted({"Dark (2017)"}, true);
+    shown.paste({"Dark (2017)"}, true);
 
     twa::IntakeForm* window = shown.window();
 
@@ -2374,7 +2374,7 @@ TRIAL("Arriving: the pane of an item scrolls, its head staying over it in one li
     OUGHT(scene.where(twa::said::intake::whither()).has_value());
 
     scene.press(Key{Code::pagedown});
-    shown.settled();
+    shown.settle();
 
     OUGHT(pane.view().top() > 0);
     OUGHT(pane.bar().raised());
@@ -2382,7 +2382,7 @@ TRIAL("Arriving: the pane of an item scrolls, its head staying over it in one li
     OUGHT(scene.where(episodes).has_value() && scene.where(episodes)->y < scene.where("── " + twa::said::intake::files())->y);
 
     scene.press(Key{Code::pageup});
-    shown.settled();
+    shown.settle();
 
     SAME(pane.view().top(), std::size_t{0});
     OUGHT(!pane.bar().raised());
@@ -2395,12 +2395,12 @@ TRIAL("Arriving: an item being recognized says so with a turning spinner") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
+    furnish(desk);
     desk.web->hold();
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.pasted({"Heat [1080p].mkv", "Solaris.1972.DVD"}, true);
+    shown.paste({"Heat [1080p].mkv", "Solaris.1972.DVD"}, true);
 
     twa::IntakeForm* window = shown.window();
 
@@ -2416,7 +2416,7 @@ TRIAL("Arriving: an item being recognized says so with a turning spinner") {
     SAME(twa::bound_sign(intake, heat, twa::spinner_frame(3)), std::string{twa::spinner_frame(3)});
 
     window->point(heat);
-    shown.settled();
+    shown.settle();
 
     const std::vector<std::string> chips = window->pane().head().chips();
     const auto waiting = std::find_if(chips.begin(), chips.end(), [](const std::string& one) { return one.ends_with(" " + twa::said::intake::waiting_chip()); });
@@ -2436,7 +2436,7 @@ TRIAL("Arriving: an item being recognized says so with a turning spinner") {
     OUGHT(sign.has_value());
 
     desk.web->release();
-    shown.settled();
+    shown.settle();
 
     OUGHT(!intake.recognizing());
     SAME(window->busy(), std::string{});
@@ -2451,19 +2451,19 @@ TRIAL("Arriving: a series of five seasons comes in as one series") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
+    furnish(desk);
 
     for (int season = 1; season <= 5; ++season)
         for (int episode = 1; episode <= 2; ++episode) {
             const std::string number = "0" + std::to_string(season);
 
-            desk.folder("/Oczekujące/Dark (2017)/Season " + number);
-            desk.file("/Oczekujące/Dark (2017)/Season " + number + "/Dark S" + number + "E0" + std::to_string(episode) + ".mkv", std::string(static_cast<std::size_t>(100 + season * 10 + episode), 'x'));
+            desk.make_folder("/Oczekujące/Dark (2017)/Season " + number);
+            desk.write_file("/Oczekujące/Dark (2017)/Season " + number + "/Dark S" + number + "E0" + std::to_string(episode) + ".mkv", std::string(static_cast<std::size_t>(100 + season * 10 + episode), 'x'));
         }
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.pasted({"Dark (2017)"}, true);
+    shown.paste({"Dark (2017)"}, true);
 
     twa::IntakeForm* window = shown.window();
 
@@ -2480,7 +2480,7 @@ TRIAL("Arriving: a series of five seasons comes in as one series") {
     OUGHT(std::find(window->detail().begin(), window->detail().end(), twa::said::intake::more_files("2")) != window->detail().end());
 
     scene.click(*scene.where(twa::said::intake::go("1")));
-    shown.settled();
+    shown.settle();
 
     for (int season = 1; season <= 5; ++season)
         for (int episode = 1; episode <= 2; ++episode) {
@@ -2497,21 +2497,21 @@ TRIAL("Arriving: a season's folder named without marks goes in as the series the
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
+    furnish(desk);
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     desk.web->script = {{"/search/tv", 200, R"({"results": [{"id": 83941, "name": "Ślepnąc od świateł", "original_name": "Ślepnąc od świateł", "first_air_date": "2018-10-26"}]})"},
                         {"/tv/83941", 200, R"({"episode_run_time": [50]})"}};
 
     const std::string from = "/Oczekujące/Slepnac.od.swiatel.2018.S01";
 
-    desk.folder(from);
-    desk.file(from + "/Slepnac.od.swiatel.2018.S01E04.mkv", "e4");
-    desk.file(from + "/Slepnac.od.swiatel.2018.S01E05.mkv", "e5");
-    desk.file(from + "/Slepnac.od.swiatel.2018.S01E05.pl.srt", "1");
+    desk.make_folder(from);
+    desk.write_file(from + "/Slepnac.od.swiatel.2018.S01E04.mkv", "e4");
+    desk.write_file(from + "/Slepnac.od.swiatel.2018.S01E05.mkv", "e5");
+    desk.write_file(from + "/Slepnac.od.swiatel.2018.S01E05.pl.srt", "1");
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.pasted({"Slepnac.od.swiatel.2018.S01"}, true);
+    shown.paste({"Slepnac.od.swiatel.2018.S01"}, true);
 
     twa::IntakeForm* window = shown.window();
 
@@ -2523,7 +2523,7 @@ TRIAL("Arriving: a season's folder named without marks goes in as the series the
     OUGHT(scene.where(twa::said::intake::series_chip()).has_value());
 
     scene.click(*scene.where(twa::said::intake::go("1")));
-    shown.settled();
+    shown.settle();
 
     const std::string series = "/Filmy/Ślepnąc od świateł (2018)";
 
@@ -2542,28 +2542,28 @@ TRIAL("Arriving: a later season under the year it came out joins the series ther
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
-    desk.folder("/Filmy/Nazwa (2016)/Season 01");
-    desk.file("/Filmy/Nazwa (2016)/Season 01/Nazwa S01E01.mkv", "one");
+    furnish(desk);
+    desk.make_folder("/Filmy/Nazwa (2016)/Season 01");
+    desk.write_file("/Filmy/Nazwa (2016)/Season 01/Nazwa S01E01.mkv", "one");
 
     const std::string from = "/Oczekujące/Nazwa.2020.S03";
 
-    desk.folder(from);
-    desk.file(from + "/Nazwa.2020.S03E01.mkv", "three one");
-    desk.file(from + "/Nazwa.2020.S03E02.mkv", "three two");
-    desk.folder("/Oczekujące/Nazwa.2024.S01");
-    desk.file("/Oczekujące/Nazwa.2024.S01/Nazwa.2024.S01E01.mkv", "remake one");
-    desk.file("/Oczekujące/Nazwa.2024.S01/Nazwa.2024.S01E02.mkv", "remake two");
+    desk.make_folder(from);
+    desk.write_file(from + "/Nazwa.2020.S03E01.mkv", "three one");
+    desk.write_file(from + "/Nazwa.2020.S03E02.mkv", "three two");
+    desk.make_folder("/Oczekujące/Nazwa.2024.S01");
+    desk.write_file("/Oczekujące/Nazwa.2024.S01/Nazwa.2024.S01E01.mkv", "remake one");
+    desk.write_file("/Oczekujące/Nazwa.2024.S01/Nazwa.2024.S01E02.mkv", "remake two");
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.pasted({"Nazwa.2020.S03", "Nazwa.2024.S01"}, true);
+    shown.paste({"Nazwa.2020.S03", "Nazwa.2024.S01"}, true);
 
     OUGHT(shown.item("Nazwa.2020.S03").known.target.starts_with("Nazwa (2016)/Season 03/"));
     OUGHT(shown.item("Nazwa.2024.S01").known.target.starts_with("Nazwa (2024)/Season 01/"));
 
     scene.click(*scene.where(twa::said::intake::go("2")));
-    shown.settled();
+    shown.settle();
 
     OUGHT(on_disk(desk, "/Filmy/Nazwa (2016)/Season 03/Nazwa S03E01.mkv"));
     OUGHT(on_disk(desk, "/Filmy/Nazwa (2016)/Season 03/Nazwa S03E02.mkv"));
@@ -2577,20 +2577,20 @@ TRIAL("Arriving: a film under its Polish title meets the one under its original 
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
+    furnish(desk);
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     desk.web->script = {{"/search/movie", 200, R"({"results": [{"id": 311, "title": "Dawno temu w Ameryce", "original_title": "Once Upon a Time in America", "release_date": "1984-05-23"}]})"},
                         {"/movie/311", 200, R"({"runtime": 229, "release_dates": {"results": []}, "alternative_titles": {"titles": []}})"}};
 
     const std::string there = "/Filmy/Once Upon a Time in America (1984)/Once Upon a Time in America (1984).mkv";
 
-    desk.folder("/Filmy/Once Upon a Time in America (1984)");
-    desk.file(there, "old");
-    desk.file("/Oczekujące/Dawno.temu.w.Ameryce.1984.mkv", "new release");
+    desk.make_folder("/Filmy/Once Upon a Time in America (1984)");
+    desk.write_file(there, "old");
+    desk.write_file("/Oczekujące/Dawno.temu.w.Ameryce.1984.mkv", "new release");
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.pasted({"Dawno.temu.w.Ameryce.1984.mkv"}, true);
+    shown.paste({"Dawno.temu.w.Ameryce.1984.mkv"}, true);
 
     twa::IntakeForm* window = shown.window();
 

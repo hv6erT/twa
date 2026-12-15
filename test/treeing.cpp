@@ -59,11 +59,11 @@ struct Shown {
         (void)layers->open(screen);
         scene.show(document);
         screen->begin();
-        settled(desk, scene);
+        settle(desk, scene);
     }
 
     // Settles the loop of `desk` and then the scene, twice, so that what one read starts is read.
-    static void settled(Desk& desk, Scene& scene) {
+    static void settle(Desk& desk, Scene& scene) {
         QUIETED(desk.loop);
         scene.wait(0ms);
         QUIETED(desk.loop);
@@ -110,17 +110,17 @@ TRIAL("Tree: a folder card led, files handled, favourites and weights, kept with
     Desk desk;
     Scene scene{{.screen = {120, 34}}};
 
-    for (const char* one : {"/home/Dokumenty", "/home/Filmy", "/home/Filmy/Seriale"}) desk.folder(one);
+    for (const char* one : {"/home/Dokumenty", "/home/Filmy", "/home/Filmy/Seriale"}) desk.make_folder(one);
 
-    desk.file("/home/Filmy/a.mkv", std::string(1000, 'x'));
-    desk.file("/home/Filmy/Seriale/b.mkv", std::string(500, 'y'));
+    desk.write_file("/home/Filmy/a.mkv", std::string(1000, 'x'));
+    desk.write_file("/home/Filmy/Seriale/b.mkv", std::string(500, 'y'));
 
     Shown shown{desk, scene};
 
     shown.folder().go(Path{"/home/Filmy"});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.press(Key{U'd', Mods{.alt = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     TreeCard* tree = shown.tree();
     twa::Workspace& space = shown.screen->workspace();
@@ -149,14 +149,14 @@ TRIAL("Tree: a folder card led, files handled, favourites and weights, kept with
     OUGHT(dynamic_cast<twa::TreeView&>(*space.pane_of(*tree)->view()).aimed().has_value());
 
     shown.document.mouse(tal::Press::up, tal::MouseButton::left, onto);
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(there(desk, "/home/Dokumenty/a.mkv"));
 
     space.activate(*space.pane_of(*tree));
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     const twa::PlacesTree& places = tree->places();
     const std::size_t dokumenty = [&] {
@@ -167,7 +167,7 @@ TRIAL("Tree: a folder card led, files handled, favourites and weights, kept with
     }();
 
     dynamic_cast<twa::TreeView&>(*space.active()->view()).list().current = dokumenty;
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(shown.folder().folder(), Path{"/home/Dokumenty"});
 
@@ -180,29 +180,29 @@ TRIAL("Tree: a folder card led, files handled, favourites and weights, kept with
     const std::size_t rows = view.list().extent();
 
     scene.press(Key{U'n', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(editor() != nullptr);
     SAME(view.list().edited(), std::optional<std::size_t>{dokumenty + 1});
     SAME(view.list().extent(), rows + 1);
 
     scene.press(Key{Code::escape});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(editor() == nullptr);
     SAME(view.list().extent(), rows);
 
     scene.press(Key{U'n', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.type("Nowe");
     scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(there(desk, "/home/Dokumenty/Nowe"));
     SAME(tree->place(), std::optional<Path>{Path{"/home/Dokumenty/Nowe"}});
 
     scene.press(Key{Code::f2});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(editor() != nullptr);
 
@@ -212,31 +212,31 @@ TRIAL("Tree: a folder card led, files handled, favourites and weights, kept with
     }
 
     scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(there(desk, "/home/Dokumenty/Inne"));
     SAME(tree->place(), std::optional<Path>{Path{"/home/Dokumenty/Inne"}});
 
     scene.press(Key{U'c', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     tree->reveal(Path{"/home/Filmy"});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.press(Key{U'v', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(there(desk, "/home/Filmy/Inne"));
 
     tree->reveal(Path{"/home/Filmy/Inne"});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.press(*Key::from_string("Del"));
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(!there(desk, "/home/Filmy/Inne"));
 
     tree->reveal(Path{"/home/Filmy"});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.press(Key{U'd', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(shown.screen->options().favourites() == (std::vector<Path>{Path{"/home/Filmy"}}));
     SAME(tree->places().entry(0, 0).text, twa::said::tree::favourites());
@@ -244,13 +244,13 @@ TRIAL("Tree: a folder card led, files handled, favourites and weights, kept with
     OUGHT(scene.where(twa::said::tree::favourites()).has_value());
 
     scene.press(Key{U's', Mods{.alt = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(tree->weight(Path{"/home/Filmy"}), (std::optional<std::optional<std::uint64_t>>{std::uint64_t{1500}}));
     OUGHT(scene.where(tal::text::size(1500)).has_value());
 
     scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(space.active(), space.panes()[0]);
     SAME(shown.folder().folder(), Path{"/home/Filmy"});
@@ -261,7 +261,7 @@ TRIAL("Tree: a folder card led, files handled, favourites and weights, kept with
 
     space.activate(*space.pane_of(*tree));
     scene.press(Key{U'd', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(shown.screen->options().favourites().empty());
 
@@ -284,16 +284,16 @@ TRIAL("Tree: the known folders among the favourites, the rows kept in step") {
     Desk desk;
     Scene scene{{.screen = {120, 34}}};
 
-    for (const char* one : {"/home/Desktop", "/home/Downloads", "/home/Filmy", "/home/Filmy/Seriale", "/home/Muzyka"}) desk.folder(one);
+    for (const char* one : {"/home/Desktop", "/home/Downloads", "/home/Filmy", "/home/Filmy/Seriale", "/home/Muzyka"}) desk.make_folder(one);
 
-    desk.file("/home/Muzyka/a.mp3", std::string(300, 'x'));
+    desk.write_file("/home/Muzyka/a.mp3", std::string(300, 'x'));
 
     Shown shown{desk, scene, std::nullopt, R"({"tree": {"favourites": ["", "/home/Filmy", "/home/Desktop"]}})"};
 
     shown.folder().go(Path{"/home/Muzyka"});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.press(Key{U'd', Mods{.alt = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     TreeCard* tree = shown.tree();
 
@@ -319,7 +319,7 @@ TRIAL("Tree: the known folders among the favourites, the rows kept in step") {
     SAME(heading->x, computer->x);
 
     scene.press(Key{U'd', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(shown.screen->options().favourites() == (std::vector<Path>{Path{"/home/Filmy"}, Path{"/home/Desktop"}, Path{"/home/Muzyka"}}));
     SAME(tree->place(), std::optional<Path>{Path{"/home/Muzyka"}});
@@ -327,23 +327,23 @@ TRIAL("Tree: the known folders among the favourites, the rows kept in step") {
     SAME(places.entry(4, 0).text, std::string{"Muzyka"});
 
     list().current = std::size_t{1};
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.press(Key{U'd', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(tree->place(), std::optional<Path>{Path{"/home/Desktop"}});
     SAME(shown.screen->options().favourites().size(), std::size_t{3});
 
     list().current = std::size_t{2};
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     tree->places_held()->open(places.first(), false);
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(*list().current, std::size_t{2});
     SAME(tree->place(), std::optional<Path>{Path{"/home/Downloads"}});
 
     tree->reveal(Path{"/home/Filmy"});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(tree->place(), std::optional<Path>{Path{"/home/Filmy"}});
 
@@ -352,7 +352,7 @@ TRIAL("Tree: the known folders among the favourites, the rows kept in step") {
     OUGHT(places.branch(filmy) == tal::Branch::closed);
 
     scene.press(Key{Code::right});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(places.branch(filmy) == tal::Branch::open);
     SAME(places.place(filmy + 1), std::optional<Path>{Path{"/home/Filmy/Seriale"}});
@@ -361,23 +361,23 @@ TRIAL("Tree: the known folders among the favourites, the rows kept in step") {
     list().current = std::size_t{0};
     list().current = filmy;
     list().current = std::size_t{0};
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(!tree->entry().has_value());
 
     list().current = filmy;
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     shown.folder().go(Path{"/home/Muzyka"});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(shown.folder().folder(), Path{"/home/Filmy"});
 
     space.activate(*space.pane_of(*tree));
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.press(Key{U's', Mods{.alt = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(tree->weight(Path{"/home/Muzyka"}), (std::optional<std::optional<std::uint64_t>>{std::uint64_t{300}}));
     OUGHT(!tree->weight(Path{"/"}).has_value());
@@ -388,7 +388,7 @@ TRIAL("Tree: the known folders among the favourites, the rows kept in step") {
 TRIAL("Tree: the known folders found late, the cursor kept on its folder") {
     Desk desk;
 
-    for (const char* one : {"/home/Desktop", "/home/Filmy"}) desk.folder(one);
+    for (const char* one : {"/home/Desktop", "/home/Filmy"}) desk.make_folder(one);
 
     desk.slow->known_held = true;
 

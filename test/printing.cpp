@@ -91,13 +91,13 @@ struct Shown {
         (void)layers->open(screen);
         scene.show(document);
         screen->begin();
-        settled();
+        settle();
         screen->workspace().lay("cols2");
-        settled();
+        settle();
     }
 
     // Settles the loop of the desk and then the scene, twice.
-    void settled() const {
+    void settle() const {
         QUIETED(desk_.loop);
         scene_.wait(0ms);
         QUIETED(desk_.loop);
@@ -124,14 +124,14 @@ TRIAL("Prints: of the samples, of all the bytes on demand") {
     const tal::Port<tal::fs::Files> files{desk.memory};
     const std::size_t large = static_cast<std::size_t>(5 * twa::sample_bytes);
 
-    desk.file("/a.mkv", "abc");
-    desk.file("/b.mkv", film(large, 'f'));
+    desk.write_file("/a.mkv", "abc");
+    desk.write_file("/b.mkv", film(large, 'f'));
 
     std::string other = film(large, 'f');
 
     other[large / 4] = 'q';
-    desk.file("/c.mkv", other);
-    desk.file("/d.mkv", film(large + 1, 'f'));
+    desk.write_file("/c.mkv", other);
+    desk.write_file("/d.mkv", film(large + 1, 'f'));
 
     const Print small = tal::wait(desk.loop, twa::print_of(files, Path{"/a.mkv"}));
 
@@ -152,7 +152,7 @@ TRIAL("Prints: of the samples, of all the bytes on demand") {
     OUGHT(!twa::same_print(b_whole, c_whole));
     OUGHT(twa::same_print(b_whole, c));
 
-    desk.file("/e.mkv", film(static_cast<std::size_t>(5 * twa::sample_bytes / 2), 'e'));
+    desk.write_file("/e.mkv", film(static_cast<std::size_t>(5 * twa::sample_bytes / 2), 'e'));
 
     const Print up_to_three = tal::wait(desk.loop, twa::print_of(files, Path{"/e.mkv"}, true));
 
@@ -165,7 +165,7 @@ TRIAL("Prints: kept and merged by two twa") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    desk.folder("/Filmy");
+    desk.make_folder("/Filmy");
 
     twa::Prints one{files, Path{"/Filmy"}};
     twa::Prints other{files, Path{"/Filmy"}};
@@ -201,13 +201,13 @@ TRIAL("Prints: films put in a library printed with what their place says") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    desk.folder("/Filmy/Heat (1995)");
-    desk.file("/Filmy/Heat (1995)/Heat (1995).mkv", film(4096, 'h'));
-    desk.folder("/Inne");
-    desk.file("/Inne/x.mkv", "x");
-    desk.file("/Filmy/Alien (1979).mkv", "x");
-    desk.folder("/Muzyka");
-    desk.file("/Muzyka/x.mkv", "x");
+    desk.make_folder("/Filmy/Heat (1995)");
+    desk.write_file("/Filmy/Heat (1995)/Heat (1995).mkv", film(4096, 'h'));
+    desk.make_folder("/Inne");
+    desk.write_file("/Inne/x.mkv", "x");
+    desk.write_file("/Filmy/Alien (1979).mkv", "x");
+    desk.make_folder("/Muzyka");
+    desk.write_file("/Muzyka/x.mkv", "x");
     tal::wait(desk.loop, twa::found_library(files, Path{"/Filmy"}, twa::Library{}));
     tal::wait(desk.loop, twa::found_library(files, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 

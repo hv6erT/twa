@@ -69,7 +69,7 @@ struct Shown {
 };
 
 // Runs the button `text` under `from`; whether there is one.
-bool pressed(tal::Node& from, const std::string& text) {
+bool press(tal::Node& from, const std::string& text) {
     std::vector<tal::Node*> waiting{&from};
 
     while (!waiting.empty()) {
@@ -99,7 +99,7 @@ const std::vector<std::string> imdb_texts{
     "tt1160419\t1\tDiuna\tPL\t\\N\t\\N\t\\N\t0\n"};
 
 // The web of `desk` serving IMDb's files with their sizes, to HEAD and to GET; their size in all.
-std::uint64_t imdb_served(Desk& desk) {
+std::uint64_t serve_imdb(Desk& desk) {
     std::uint64_t made = 0;
 
     for (std::size_t at = 0; at < twa::imdb_files.size(); ++at) {
@@ -113,7 +113,7 @@ std::uint64_t imdb_served(Desk& desk) {
 }
 
 // Settles the loop of `desk` and then the scene.
-void settled(Desk& desk, Scene& scene) {
+void settle(Desk& desk, Scene& scene) {
     QUIETED(desk.loop);
     scene.wait(0ms);
 }
@@ -134,9 +134,9 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     Shown shown{desk, scene};
 
     shown.screen->commands().find("options")->run();
-    settled(desk, scene);
+    settle(desk, scene);
     dynamic_cast<twa::OptionsCard&>(*shown.screen->workspace().active()->card()).part(twa::OptionsPart::sources);
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.sources(), (std::vector<std::string>{"tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
 
@@ -151,7 +151,7 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     scene.click(*tmdb);
     scene.wait(1s);
     scene.press(*Key::from_string("Alt+Down"));
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.sources(), (std::vector<std::string>{"wikidata", "tmdb", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
 
@@ -160,27 +160,27 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     shown.document.mouse(tal::Press::down, tal::MouseButton::left, *moved);
     shown.document.mouse(tal::Press::move, tal::MouseButton::left, tal::Spot{moved->x, moved->y - 1});
     shown.document.mouse(tal::Press::up, tal::MouseButton::left, tal::Spot{moved->x, moved->y - 1});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.sources(), (std::vector<std::string>{"tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
 
     scene.press(Key{tal::Code::down});
     scene.press(*Key::from_string("Space"));
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
-    OUGHT(twa::trial::kept(desk, shown.screen->options().settings()).find("wikidata") != std::string::npos);
+    OUGHT(twa::trial::keep_settings(desk, shown.screen->options().settings()).find("wikidata") != std::string::npos);
 
     const std::optional<tal::Spot> imdb = scene.where("⠿ ■ " + twa::said::sources::imdb());
 
     scene.click(tal::Spot{imdb->x + 3, imdb->y});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "-imdb", "musicbrainz", "-acoustid", "coverart"}));
 
     scene.wait(1s);
     scene.click(tal::Spot{imdb->x + 6, imdb->y});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
 
@@ -188,7 +188,7 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     scene.click(*imdb);
     scene.wait(1s);
     scene.click(tal::Spot{imdb->x + 40, imdb->y});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
 
@@ -197,7 +197,7 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     scene.wait(1s);
     scene.press(Key{tal::Code::up});
     scene.press(Key{tal::Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     auto* form = dynamic_cast<twa::KeyForm*>(shown.layers->top());
 
@@ -208,7 +208,7 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     desk.web->script = {{"/3/authentication", 401, R"({"status_message": "Invalid API key."})", {}, 1}};
     form->field().text = "abc123";
     scene.press(Key{tal::Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.layers->top() == form);
     OUGHT(scene.where("✘ TMDB").has_value());
@@ -218,7 +218,7 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     SAME(desk.web->asked.back().headers.back().value, std::string{"Bearer abc123"});
 
     scene.press(Key{tal::Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.layers->top() == form);
     OUGHT(scene.where(twa::said::sources::save_unchecked()).has_value());
@@ -226,8 +226,8 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
 
     desk.secrets->refusing = true;
 
-    OUGHT(pressed(*form, twa::said::sources::save_unchecked()));
-    settled(desk, scene);
+    OUGHT(press(*form, twa::said::sources::save_unchecked()));
+    settle(desk, scene);
 
     OUGHT(shown.layers->top() == form);
     OUGHT(scene.where(twa::said::sources::unsaved("The store refuses.")).has_value());
@@ -235,19 +235,19 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     desk.secrets->refusing = false;
     desk.web->script = {{"/3/authentication", 200, R"({"success": true})"}};
     scene.press(Key{tal::Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.layers->top() == shown.screen.get());
     SAME(desk.secrets->held.at("twa: TMDB"), std::string{"abc123"});
     OUGHT(scene.where(twa::said::sources::keyed()).has_value());
-    OUGHT(twa::trial::kept(desk, shown.screen->options().settings()).find("abc123") == std::string::npos);
+    OUGHT(twa::trial::keep_settings(desk, shown.screen->options().settings()).find("abc123") == std::string::npos);
 
     scene.press(Key{tal::Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
     form = dynamic_cast<twa::KeyForm*>(shown.layers->top());
 
-    OUGHT(form != nullptr && pressed(*form, twa::said::sources::forget()));
-    settled(desk, scene);
+    OUGHT(form != nullptr && press(*form, twa::said::sources::forget()));
+    settle(desk, scene);
 
     OUGHT(shown.layers->top() == shown.screen.get());
     OUGHT(!desk.secrets->held.contains("twa: TMDB"));
@@ -265,9 +265,9 @@ TRIAL("Sourcing: AcoustID, fpcalc beside the program and its key") {
     Shown shown{desk, scene};
 
     shown.screen->commands().find("options")->run();
-    settled(desk, scene);
+    settle(desk, scene);
     dynamic_cast<twa::OptionsCard&>(*shown.screen->workspace().active()->card()).part(twa::OptionsPart::sources);
-    settled(desk, scene);
+    settle(desk, scene);
 
     const std::optional<tal::Spot> row = scene.where("⠿ □ " + twa::said::sources::acoustid());
 
@@ -275,24 +275,24 @@ TRIAL("Sourcing: AcoustID, fpcalc beside the program and its key") {
     OUGHT(scene.where(twa::said::sources::no_fpcalc()).has_value());
 
     scene.click(tal::Spot{row->x + 3, row->y});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.layers->top() == shown.screen.get());
     OUGHT(scene.where("⠿ □ " + twa::said::sources::acoustid()).has_value());
 
     const tal::Path fpcalc = twa::fpcalc_path();
 
-    desk.folder(fpcalc.parent().stored());
-    desk.file(fpcalc.stored(), "program");
+    desk.make_folder(fpcalc.parent().stored());
+    desk.write_file(fpcalc.stored(), "program");
     shown.screen->options().tell_touched();
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(!scene.where(twa::said::sources::no_fpcalc()).has_value());
     OUGHT(scene.where(twa::said::sources::no_key()).has_value());
 
     scene.wait(1s);
     scene.click(tal::Spot{row->x + 3, row->y});
-    settled(desk, scene);
+    settle(desk, scene);
 
     auto* form = dynamic_cast<twa::KeyForm*>(shown.layers->top());
 
@@ -305,7 +305,7 @@ TRIAL("Sourcing: AcoustID, fpcalc beside the program and its key") {
     desk.web->script = {{"api.acoustid.org/v2/lookup", 400, R"({"status": "error", "error": {"code": 4, "message": "invalid API key"}})", {}, 1}};
     form->field().text = "zly";
     scene.press(Key{tal::Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.layers->top() == form);
     OUGHT(scene.where("✘ AcoustID").has_value());
@@ -316,14 +316,14 @@ TRIAL("Sourcing: AcoustID, fpcalc beside the program and its key") {
     desk.web->script = {{"api.acoustid.org/v2/lookup", 400, R"({"status": "error", "error": {"code": 3, "message": "invalid fingerprint"}})"}};
     form->field().text = "dobry";
     scene.press(Key{tal::Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.layers->top() == shown.screen.get());
     SAME(desk.secrets->held.at("twa: AcoustID"), std::string{"dobry"});
 
     scene.wait(1s);
     scene.click(tal::Spot{row->x + 3, row->y});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(scene.where("⠿ ■ " + twa::said::sources::acoustid()).has_value());
     OUGHT(scene.where(twa::said::sources::keyed()).has_value());
@@ -338,14 +338,14 @@ TRIAL("Sourcing: AcoustID, fpcalc beside the program and its key") {
 TRIAL("Sourcing: IMDb's files fetched through the queue into its index, then removed") {
     Desk desk;
     Scene scene{{.screen = {140, 34}}};
-    const std::uint64_t packed = imdb_served(desk);
+    const std::uint64_t packed = serve_imdb(desk);
     Shown shown{desk, scene};
     const Path folder{"/settings/twa/imdb"};
 
     shown.screen->commands().find("options")->run();
-    settled(desk, scene);
+    settle(desk, scene);
     dynamic_cast<twa::OptionsCard&>(*shown.screen->workspace().active()->card()).part(twa::OptionsPart::sources);
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.screen->imdb().folder(), folder);
     OUGHT(scene.where(twa::said::sources::imdb_none()).has_value());
@@ -356,7 +356,7 @@ TRIAL("Sourcing: IMDb's files fetched through the queue into its index, then rem
         scene.click(*scene.where("⠿ ■ " + twa::said::sources::imdb()));
         scene.wait(1s);
         scene.press(Key{tal::Code::enter});
-        settled(desk, scene);
+        settle(desk, scene);
 
         return dynamic_cast<twa::ImdbForm*>(shown.layers->top());
     };
@@ -373,7 +373,7 @@ TRIAL("Sourcing: IMDb's files fetched through the queue into its index, then rem
     // The first file held at the server: paused, its download stops; resumed, it comes again.
     desk.web->hold();
     scene.press(Key{tal::Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.layers->top() == shown.screen.get());
     SAME(shown.screen->operations().all().size(), std::size_t{1});
@@ -392,14 +392,14 @@ TRIAL("Sourcing: IMDb's files fetched through the queue into its index, then rem
     OUGHT(shown.screen->options().imdb().loading.has_value());
 
     going->pause();
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(going->stage(), twa::Stage::paused);
 
     desk.web->release();
     going->resume();
     UNTIL(desk.loop, going->finished());
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(going->stage(), twa::Stage::done);
     SAME(gets(twa::imdb_files[0]), std::size_t{2});
@@ -430,8 +430,8 @@ TRIAL("Sourcing: IMDb's files fetched through the queue into its index, then rem
 
     if (form == nullptr) return;
 
-    OUGHT(pressed(*form, twa::said::sources::imdb_remove()));
-    settled(desk, scene);
+    OUGHT(press(*form, twa::said::sources::imdb_remove()));
+    settle(desk, scene);
 
     OUGHT(!shown.screen->options().imdb().date.has_value());
     OUGHT(scene.where(twa::said::sources::imdb_none()).has_value());

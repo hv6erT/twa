@@ -341,7 +341,7 @@ TRIAL("Origin: the card shows the degree, hedged") {
     Desk desk;
     Scene scene{{.screen = {120, 40}}};
 
-    desk.file("/home/film.mkv", repacked_mkv());
+    desk.write_file("/home/film.mkv", repacked_mkv());
 
     tal::Document document{scene.time()};
     auto& layers = document.children().add<tal::Layers>();

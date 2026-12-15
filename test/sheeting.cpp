@@ -176,14 +176,14 @@ struct Shown {
         (void)layers->open(screen);
         scene.show(document);
         screen->begin();
-        settled(desk, scene);
+        settle(desk, scene);
         folder().point(name);
         screen->commands().find("properties")->run();
-        settled(desk, scene);
+        settle(desk, scene);
     }
 
     // Settles the loop of `desk` and then `scene`.
-    static void settled(Desk& desk, Scene& scene) {
+    static void settle(Desk& desk, Scene& scene) {
         QUIETED(desk.loop);
         scene.wait(0ms);
         QUIETED(desk.loop);
@@ -207,9 +207,9 @@ struct Shown {
 };
 
 // A home with the film of ffmpeg and a text beside it.
-void furnished(Desk& desk) {
-    desk.file("/home/film.mkv", twa::trial::film_mkv());
-    desk.file("/home/note.txt", "abc");
+void furnish(Desk& desk) {
+    desk.write_file("/home/film.mkv", twa::trial::film_mkv());
+    desk.write_file("/home/note.txt", "abc");
 }
 
 }
@@ -615,12 +615,12 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
     Desk desk;
     Scene scene{{.screen = {120, 40}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, "film.mkv"};
 
     shown.card().sieving(twa::Sieving{});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     twa::PropertiesView& view = shown.view();
 
     OUGHT(ids_of(shown.card().sheet()) == (std::vector<std::string>{"general", "video", "audio", "subtitles", "chapters", "file", "mediainfo"}));
@@ -643,9 +643,9 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
 
     shown.active(2);
     shown.screen->commands().find("filter")->run();
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     scene.type("pol");
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(*view.field().text, std::string{"pol"});
     SAME(shown.card().filter().text(), std::string{"pol"});
@@ -661,11 +661,11 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
     OUGHT(!scene.where(said::sheet::filter_hint().substr(0, 10)).has_value());
 
     scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     OUGHT(view.table().focused());
 
     shown.screen->commands().find("copy")->run();
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     OUGHT(!desk.clipboard->copied.empty());
 
     std::string expected;
@@ -676,21 +676,21 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
     OUGHT(expected.find("\n" + said::sheet::names::track_name() + ": Lektor\n") != std::string::npos);
 
     scene.press(Key{Code::escape});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     OUGHT(shown.card().filter().empty());
     SAME(*view.field().text, std::string{});
 
     scene.press(Key{Code::tab});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     SAME(view.section(), std::size_t{1});
     SAME(*view.sections().current, std::size_t{1});
     OUGHT(view.lines().front().starts_with(said::sheet::sections::video() + " #1 · FFV1"));
     SAME(view.count(), said::sheet::section(said::sheet::sections::video()) + " · " + said::sheet::parameters(15, "15"));
     scene.press(Key{Code::tab, Mods{.shift = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     SAME(view.section(), std::size_t{0});
     scene.press(Key{Code::tab, Mods{.shift = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     SAME(view.section(), std::size_t{6});
 
     const std::optional<tal::Spot> chapters = scene.where(said::sheet::sections::chapters());
@@ -699,32 +699,32 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
 
     if (chapters) scene.click(*chapters);
 
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     SAME(view.section(), std::size_t{4});
     OUGHT(view.sections().focused());
     scene.press(Key{Code::up});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     SAME(view.section(), std::size_t{3});
     scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     OUGHT(view.table().focused());
 
     SAME(view.switches().size(), std::size_t{5});
     scene.click(*view.switches()[0]);
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     OUGHT(shown.card().sieving().editable);
     OUGHT(view.switches()[0]->has_class("on"));
     shown.screen->commands().find("properties-editable")->run();
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     OUGHT(!shown.card().sieving().editable);
     OUGHT(!view.switches()[0]->has_class("on"));
     shown.screen->commands().find("properties-filled")->run();
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     OUGHT(shown.card().sieving().filled);
     OUGHT(view.switches()[2]->has_class("on"));
 
     scene.press(Key{Code::escape});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     OUGHT(shown.screen->workspace().active() == shown.screen->workspace().panes()[0]);
 }
 
@@ -735,7 +735,7 @@ TRIAL("Properties: the pinned filter, and the card kept in a layout") {
     Desk desk;
     Scene scene{{.screen = {120, 40}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, "film.mkv"};
 
@@ -744,17 +744,17 @@ TRIAL("Properties: the pinned filter, and the card kept in a layout") {
 
     shown.card().filter(PropertyFilter{"pol"});
     shown.folder().point("note.txt");
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     OUGHT(shown.card().filter().empty());
     SAME(shown.card().sheet().head.title, std::string{"note.txt"});
 
     shown.folder().point("film.mkv");
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     shown.card().filter(PropertyFilter{"pol"});
     shown.card().pin(true);
     shown.card().sieving(Sieving{.filled = true});
     shown.folder().point("note.txt");
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     SAME(shown.card().filter().text(), std::string{"pol"});
 
     const tal::json::Value record = shown.card().saved();
@@ -877,10 +877,10 @@ TRIAL("Properties: the card of an item of a library") {
     Desk desk;
     Scene scene{{.screen = {140, 40}}};
 
-    desk.folder("/Filmy/Blade Runner (1982)");
-    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).mkv", twa::trial::film_mkv());
-    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo", "<movie><title>Łowca androidów</title><year>1982</year></movie>");
-    desk.file("/Filmy/Blade Runner (1982)/poster.jpg", "poster");
+    desk.make_folder("/Filmy/Blade Runner (1982)");
+    desk.write_file("/Filmy/Blade Runner (1982)/Blade Runner (1982).mkv", twa::trial::film_mkv());
+    desk.write_file("/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo", "<movie><title>Łowca androidów</title><year>1982</year></movie>");
+    desk.write_file("/Filmy/Blade Runner (1982)/poster.jpg", "poster");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 
     tal::Document document{scene.time()};
@@ -891,11 +891,11 @@ TRIAL("Properties: the card of an item of a library") {
     (void)layers->open(screen);
     scene.show(document);
     screen->begin();
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     dynamic_cast<twa::FolderCard&>(*screen->workspace().panes()[0]->card()).point("Blade Runner (1982)");
     screen->commands().find("properties")->run();
-    Shown::settled(desk, scene);
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
+    Shown::settle(desk, scene);
 
     auto& card = dynamic_cast<twa::PropertiesCard&>(*screen->workspace().panes()[1]->card());
     auto& view = dynamic_cast<twa::PropertiesView&>(*screen->workspace().panes()[1]->view());
@@ -924,10 +924,10 @@ TRIAL("Properties: the poster of an item loads in its frame, then says it cannot
     Desk desk;
     Scene scene{{.screen = {140, 40}}};
 
-    desk.folder("/Filmy/Blade Runner (1982)");
-    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).mkv", twa::trial::film_mkv());
-    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo", "<movie><title>Łowca androidów</title><year>1982</year></movie>");
-    desk.file("/Filmy/Blade Runner (1982)/poster.jpg", "poster");
+    desk.make_folder("/Filmy/Blade Runner (1982)");
+    desk.write_file("/Filmy/Blade Runner (1982)/Blade Runner (1982).mkv", twa::trial::film_mkv());
+    desk.write_file("/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo", "<movie><title>Łowca androidów</title><year>1982</year></movie>");
+    desk.write_file("/Filmy/Blade Runner (1982)/poster.jpg", "poster");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 
     tal::Document document{scene.time()};
@@ -938,11 +938,11 @@ TRIAL("Properties: the poster of an item loads in its frame, then says it cannot
     (void)layers->open(screen);
     scene.show(document);
     screen->begin();
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     desk.slow->held_files = {Path{"/Filmy/Blade Runner (1982)/poster.jpg"}.text()};
     dynamic_cast<twa::FolderCard&>(*screen->workspace().panes()[0]->card()).point("Blade Runner (1982)");
     screen->commands().find("properties")->run();
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     auto& card = dynamic_cast<twa::PropertiesCard&>(*screen->workspace().panes()[1]->card());
 
@@ -956,8 +956,8 @@ TRIAL("Properties: the poster of an item loads in its frame, then says it cannot
 
     desk.slow->held_files.clear();
     desk.slow->release();
-    Shown::settled(desk, scene);
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
+    Shown::settle(desk, scene);
 
     OUGHT(!card.poster_loading());
     OUGHT(!card.poster_picture().empty());
@@ -985,9 +985,9 @@ TRIAL("Properties: the number of IMDb with its rating from IMDb's files") {
     for (std::size_t at = 0; at < twa::imdb_files.size(); ++at) tal::wait(desk.loop, desk.memory->write(imdb / std::string{twa::imdb_files[at]}, tal::archive::gzipped(tal::bytes(texts[at]))));
 
     tal::wait(desk.loop, twa::build_imdb(tal::Port<tal::fs::Files>{desk.memory}, imdb, "2026-12-09", nullptr, nullptr));
-    desk.folder("/Filmy/Diuna (2021)");
-    desk.file("/Filmy/Diuna (2021)/Diuna (2021).mkv", twa::trial::film_mkv());
-    desk.file("/Filmy/Diuna (2021)/Diuna (2021).nfo", "<movie><title>Diuna</title><year>2021</year><imdbid>tt1160419</imdbid></movie>");
+    desk.make_folder("/Filmy/Diuna (2021)");
+    desk.write_file("/Filmy/Diuna (2021)/Diuna (2021).mkv", twa::trial::film_mkv());
+    desk.write_file("/Filmy/Diuna (2021)/Diuna (2021).nfo", "<movie><title>Diuna</title><year>2021</year><imdbid>tt1160419</imdbid></movie>");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 
     tal::Document document{scene.time()};
@@ -998,11 +998,11 @@ TRIAL("Properties: the number of IMDb with its rating from IMDb's files") {
     (void)layers->open(screen);
     scene.show(document);
     screen->begin();
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
     dynamic_cast<twa::FolderCard&>(*screen->workspace().panes()[0]->card()).point("Diuna (2021)");
     screen->commands().find("properties")->run();
-    Shown::settled(desk, scene);
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
+    Shown::settle(desk, scene);
 
     auto& card = dynamic_cast<twa::PropertiesCard&>(*screen->workspace().panes()[1]->card());
     const SheetRow* number = twa::row_in(card.sheet(), "identity.imdb");
@@ -1024,7 +1024,7 @@ TRIAL("Properties: a Matroska film's headers changed, saved as a revision, undon
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, "film.mkv"};
     twa::PropertiesView& view = shown.view();
@@ -1050,14 +1050,14 @@ TRIAL("Properties: a Matroska film's headers changed, saved as a revision, undon
     OUGHT(scene.where("› " + twa::language_named("eng")).has_value());
 
     scene.press(Key{Code::enter});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(row_of(shown.card().sheet(), "audio1.language").raw, std::string{"eng"});
     SAME(row_of(shown.card().sheet(), "audio1.language").value, twa::language_named("eng"));
     OUGHT(scene.where(twa::language_named("eng") + " ●").has_value());
 
     opened("audio2.forced");
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     SAME(row_of(shown.card().sheet(), "audio2.forced").value, said::info::yes());
 
@@ -1069,13 +1069,13 @@ TRIAL("Properties: a Matroska film's headers changed, saved as a revision, undon
         if (view.editor() != nullptr) view.editor()->text = text;
 
         scene.press(Key{Code::enter});
-        Shown::settled(desk, scene);
+        Shown::settle(desk, scene);
     }
 
     SAME(shown.card().pending().size(), std::size_t{4});
 
     scene.press(Key{U's', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     const tal::meta::Description after = described();
 
@@ -1099,7 +1099,7 @@ TRIAL("Properties: a Matroska film's headers changed, saved as a revision, undon
     OUGHT(read.records()[0].steps == record.steps);
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    Shown::settled(desk, scene);
+    Shown::settle(desk, scene);
 
     const tal::meta::Description back = described();
 

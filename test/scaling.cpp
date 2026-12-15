@@ -39,21 +39,21 @@ constexpr int many = 10000;
 
 // The library of films /Filmy of the disk of `desk`, of `count` films, each in a folder of its
 // own where every tenth lies loose (to be moved), each folder with a description of its length.
-void shelved(Desk& desk, int count) {
-    desk.folder("/Filmy");
+void shelve(Desk& desk, int count) {
+    desk.make_folder("/Filmy");
 
     for (int at = 0; at < count; ++at) {
         const std::string title = "Film " + std::to_string(at) + " (" + std::to_string(1950 + at % 70) + ")";
 
         if (at % 10 == 9) {
-            desk.file("/Filmy/Film." + std::to_string(at) + "." + std::to_string(1950 + at % 70) + ".1080p.mkv", "f");
+            desk.write_file("/Filmy/Film." + std::to_string(at) + "." + std::to_string(1950 + at % 70) + ".1080p.mkv", "f");
 
             continue;
         }
 
-        desk.folder("/Filmy/" + title);
-        desk.file("/Filmy/" + title + "/" + title + ".mkv", std::string(8, 'a'));
-        desk.file("/Filmy/" + title + "/" + title + ".nfo", "<movie><runtime>" + std::to_string(90 + at % 60) + "</runtime></movie>");
+        desk.make_folder("/Filmy/" + title);
+        desk.write_file("/Filmy/" + title + "/" + title + ".mkv", std::string(8, 'a'));
+        desk.write_file("/Filmy/" + title + "/" + title + ".nfo", "<movie><runtime>" + std::to_string(90 + at % 60) + "</runtime></movie>");
     }
 
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
@@ -61,7 +61,7 @@ void shelved(Desk& desk, int count) {
 
 // A print in the library /Filmy of `desk` of a film elsewhere, of a size no film there has: the
 // films of folders are looked at for their sizes, which what is seen keeps.
-void printed(Desk& desk) {
+void print_outside(Desk& desk) {
     twa::Prints prints{tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}};
     twa::Printed one;
 
@@ -72,7 +72,7 @@ void printed(Desk& desk) {
 }
 
 // Lets the loop of `desk` go until quiet and `scene` draws.
-void settled(Desk& desk, Scene& scene) {
+void settle(Desk& desk, Scene& scene) {
     QUIETED(desk.loop);
     scene.wait(0ms);
 }
@@ -83,7 +83,7 @@ bool kept(Desk& desk) {
 }
 
 // A card of the folder /Filmy on `files`, shown in `document` of `scene`, reading `reads` at once.
-std::shared_ptr<FolderCard> opened(Scene& scene, tal::Document& document, const std::shared_ptr<twa::Measured>& files, twa::Reads reads) {
+std::shared_ptr<FolderCard> open_card(Scene& scene, tal::Document& document, const std::shared_ptr<twa::Measured>& files, twa::Reads reads) {
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{files}, Path{"/Filmy"});
 
     card->reading(reads);
@@ -95,7 +95,7 @@ std::shared_ptr<FolderCard> opened(Scene& scene, tal::Document& document, const 
 
 // Waits on the loop of `desk` until `card` recognized every entry from the disk, past `patience`
 // at most.
-void recognized(Desk& desk, const FolderCard& card, std::chrono::milliseconds patience = std::chrono::minutes{5}) {
+void await_recognition(Desk& desk, const FolderCard& card, std::chrono::milliseconds patience = std::chrono::minutes{5}) {
     tal::testing::waited(__FILE__, __LINE__, "never came: the recognition", desk.loop, [&card] { return card.recognition() != nullptr && !card.recognition()->running() && card.recognition()->done() == card.recognition()->total(); }, patience);
 }
 
@@ -111,13 +111,13 @@ TRIAL("Scaling: ten thousand films, the first rows before the rest, seen once") 
     Scene scene{{.screen = {120, 30}}};
     tal::Document document{scene.time()};
 
-    shelved(desk, many);
-    printed(desk);
+    shelve(desk, many);
+    print_outside(desk);
     desk.slow->portion = 500;
     desk.slow->rest_held = true;
 
     const auto files = std::make_shared<twa::Measured>(desk.slow, true);
-    const auto card = opened(scene, document, files, twa::Reads{4, 8});
+    const auto card = open_card(scene, document, files, twa::Reads{4, 8});
 
     UNTIL(desk.loop, card->listing_more() && desk.slow->waiting() == 1);
     scene.wait(300ms);
@@ -130,7 +130,7 @@ TRIAL("Scaling: ten thousand films, the first rows before the rest, seen once") 
     desk.slow->release();
     UNTIL(desk.loop, !card->listing_more() && card->count() == std::size_t{many + 1});
     SAME(card->names().size(), std::size_t{many + 2});
-    recognized(desk, *card);
+    await_recognition(desk, *card);
     QUIETED(desk.loop);
 
     const twa::Recognition& first = *card->recognition();
@@ -149,10 +149,10 @@ TRIAL("Scaling: ten thousand films, the first rows before the rest, seen once") 
     files->reset();
 
     tal::Document again{scene.time()};
-    const auto second = opened(scene, again, files, twa::Reads{4, 8});
+    const auto second = open_card(scene, again, files, twa::Reads{4, 8});
 
     UNTIL(desk.loop, !second->listing_more() && second->count() == std::size_t{many + 1});
-    recognized(desk, *second);
+    await_recognition(desk, *second);
     QUIETED(desk.loop);
 
     SAME(second->recognition()->all().size(), before.size());
@@ -166,13 +166,13 @@ TRIAL("Scaling: ten thousand films, the first rows before the rest, seen once") 
     OUGHT(files->counts().reads <= std::size_t{8});
     OUGHT(files->counts().looks <= std::size_t{8});
 
-    desk.file("/Filmy/Film.9.1959.1080p.nfo", "<movie><runtime>100</runtime></movie>");
-    desk.file("/Filmy/Film.19.1969.1080p.nfo", "<movie><runtime>100</runtime></movie>");
-    desk.file("/Filmy/Film.9.1959.1080p.mkv", "changed");
+    desk.write_file("/Filmy/Film.9.1959.1080p.nfo", "<movie><runtime>100</runtime></movie>");
+    desk.write_file("/Filmy/Film.19.1969.1080p.nfo", "<movie><runtime>100</runtime></movie>");
+    desk.write_file("/Filmy/Film.9.1959.1080p.mkv", "changed");
     files->reset();
     second->refresh();
     UNTIL(desk.loop, !second->reading() && !second->listing_more() && second->count() == std::size_t{many + 3});
-    recognized(desk, *second);
+    await_recognition(desk, *second);
     QUIETED(desk.loop);
 
     OUGHT(files->counts().reads >= std::size_t{1} && files->counts().reads <= std::size_t{32});
@@ -183,7 +183,7 @@ TRIAL("Scaling: ten thousand films, the first rows before the rest, seen once") 
     files->reset();
     second->reread();
     UNTIL(desk.loop, !second->reading() && !second->listing_more());
-    recognized(desk, *second);
+    await_recognition(desk, *second);
     QUIETED(desk.loop);
 
     OUGHT(files->counts().reads >= std::size_t{many});
@@ -199,17 +199,17 @@ TRIAL("Scaling: a listing stopped or broken past its first portion says the list
     Scene scene{{.screen = {120, 30}}};
     tal::Document document{scene.time()};
 
-    shelved(desk, 30);
+    shelve(desk, 30);
     desk.slow->portion = 10;
     desk.slow->rest_held = true;
 
     const auto files = std::make_shared<twa::Measured>(desk.slow, true);
-    const auto card = opened(scene, document, files, twa::Reads{4, 8});
+    const auto card = open_card(scene, document, files, twa::Reads{4, 8});
 
     UNTIL(desk.loop, card->listing_more() && desk.slow->waiting() == 1);
 
     card->stop();
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(!card->listing_more() && !card->reading());
     SAME(card->count(), std::size_t{10});
@@ -223,9 +223,9 @@ TRIAL("Scaling: a listing stopped or broken past its first portion says the list
     SAME(card->count(), std::size_t{10});
     OUGHT(card->recognition() == nullptr);
 
-    desk.folder("/Inne");
+    desk.make_folder("/Inne");
 
-    for (int at = 0; at < 30; ++at) desk.file("/Inne/" + std::to_string(at) + ".txt", "t");
+    for (int at = 0; at < 30; ++at) desk.write_file("/Inne/" + std::to_string(at) + ".txt", "t");
 
     tal::Document whole{scene.time()};
     const auto quick = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{files}, Path{"/Inne"});
@@ -233,14 +233,14 @@ TRIAL("Scaling: a listing stopped or broken past its first portion says the list
     (void)whole.children().add(quick->viewed());
     scene.show(whole);
     UNTIL(desk.loop, !quick->reading() && !quick->listing_more());
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(quick->names().size(), std::size_t{31});
 
     desk.slow->rest_broken = true;
     card->refresh();
     UNTIL(desk.loop, !card->reading() && !card->listing_more());
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(card->count(), std::size_t{10});
     OUGHT(card->trouble().find("/Filmy") != std::string::npos && card->trouble() != twa::said::folder::short_list("/Filmy"));
@@ -255,13 +255,13 @@ TRIAL("Scaling: as many read at once as the options say, more on the network") {
     Scene scene{{.screen = {120, 30}}};
     tal::Document document{scene.time()};
 
-    shelved(desk, 40);
+    shelve(desk, 40);
     desk.slow->late = 5ms;
 
     const auto local = std::make_shared<twa::Measured>(desk.slow, true);
-    const auto card = opened(scene, document, local, twa::Reads{4, 8});
+    const auto card = open_card(scene, document, local, twa::Reads{4, 8});
 
-    recognized(desk, *card, 60s);
+    await_recognition(desk, *card, 60s);
     QUIETED(desk.loop);
     UNTIL(desk.loop, kept(desk));
 
@@ -274,9 +274,9 @@ TRIAL("Scaling: as many read at once as the options say, more on the network") {
 
     const auto network = std::make_shared<twa::Measured>(desk.slow, true);
     tal::Document again{scene.time()};
-    const auto second = opened(scene, again, network, twa::Reads{4, 8});
+    const auto second = open_card(scene, again, network, twa::Reads{4, 8});
 
-    recognized(desk, *second, 60s);
+    await_recognition(desk, *second, 60s);
     QUIETED(desk.loop);
 
     OUGHT(network->counts().most_at_once >= std::uint64_t{8} && network->counts().most_at_once <= std::uint64_t{9});
@@ -292,7 +292,7 @@ TRIAL("Scaling: what is seen is kept whole, merged, and of its own library only"
     const tal::Port<tal::fs::Files> files{desk.memory};
     const Path root{"/Filmy"};
 
-    desk.folder("/Filmy/.twa");
+    desk.make_folder("/Filmy/.twa");
 
     twa::Recognized known;
 
@@ -350,7 +350,7 @@ TRIAL("Scaling: what is seen is kept whole, merged, and of its own library only"
 
     SAME(elsewhere.size(), std::size_t{0});
 
-    desk.file("/Filmy/.twa/seen.json", "not json");
+    desk.write_file("/Filmy/.twa/seen.json", "not json");
 
     twa::Seen broken{files, root, twa::Library{}};
 

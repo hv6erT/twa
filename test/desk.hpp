@@ -168,7 +168,7 @@ private:
     std::shared_ptr<tal::fs::Memory> memory_;
     [[nodiscard]] tal::Task<void> stalling();
 
-    [[nodiscard]] tal::Task<void> gated();
+    [[nodiscard]] tal::Task<void> wait_at_gate();
 
     friend class Parted;
 
@@ -216,11 +216,11 @@ struct Desk {
     Desk(const Desk&) = delete;
     Desk& operator=(const Desk&) = delete;
 
-    void folder(std::string_view where);
+    void make_folder(std::string_view where);
 
-    void file(std::string_view where, std::string_view text);
+    void write_file(std::string_view where, std::string_view text);
 
-    void gone(std::string_view where);
+    void remove(std::string_view where);
 
     tal::Loop loop;
     std::shared_ptr<tal::fs::Memory> memory = std::make_shared<tal::fs::Memory>();
@@ -244,7 +244,7 @@ struct Desk {
 
 [[nodiscard]] std::string film_mkv();
 
-[[nodiscard]] std::string kept(Desk& desk, const tal::Settings& settings);
+[[nodiscard]] std::string keep_settings(Desk& desk, const tal::Settings& settings);
 
 [[nodiscard]] tal::Spot spot_of(const tal::Node& one);
 

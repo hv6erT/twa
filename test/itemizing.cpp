@@ -114,26 +114,26 @@ TRIAL("Itemizing: the files that go with a film") {
 TRIAL("Itemizing: films, series and episodes of a library") {
     Desk desk;
 
-    desk.folder("/Filmy/Blade Runner (1982)/Extras");
-    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).mkv", "bbbbbbbbbb");
-    desk.file("/Filmy/Blade Runner (1982)/Afterword sample.mkv", "s");
-    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo", "<movie><title>Łowca androidów</title><uniqueid type=\"tmdb\">78</uniqueid></movie>");
-    desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).pl.srt", "1");
-    desk.file("/Filmy/Blade Runner (1982)/poster.jpg", "p");
-    desk.file("/Filmy/Blade Runner (1982)/fanart.jpg", "f");
-    desk.file("/Filmy/Heat (1995).mkv", "h");
-    desk.file("/Filmy/Heat (1995).pl.srt", "1");
-    desk.file("/Filmy/Heat (1995)-poster.jpg", "p");
-    desk.file("/Filmy/Heat 2.mkv", "h");
-    desk.file("/Filmy/Heat (1995).nfo", "Heat.1995.1080p\nhttps://www.imdb.com/title/tt0113277/");
-    desk.folder("/Filmy/Poirot (1989-2013)/Season 02");
-    desk.folder("/Filmy/Poirot (1989-2013)/Season 01");
-    desk.file("/Filmy/Poirot (1989-2013)/Season 02/Poirot S02E01 - Peril at End House.mkv", "1");
-    desk.file("/Filmy/Poirot (1989-2013)/Season 01/Poirot S01E02 - Murder in the Mews.mkv", "2");
-    desk.file("/Filmy/Poirot (1989-2013)/Season 01/Poirot S01E01 - The Adventure of the Clapham Cook.mkv", "1");
-    desk.file("/Filmy/Poirot (1989-2013)/tvshow.nfo", "<tvshow><title>Poirot</title></tvshow>");
-    desk.folder("/Inne");
-    desk.file("/Inne/Heat (1995).mkv", "h");
+    desk.make_folder("/Filmy/Blade Runner (1982)/Extras");
+    desk.write_file("/Filmy/Blade Runner (1982)/Blade Runner (1982).mkv", "bbbbbbbbbb");
+    desk.write_file("/Filmy/Blade Runner (1982)/Afterword sample.mkv", "s");
+    desk.write_file("/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo", "<movie><title>Łowca androidów</title><uniqueid type=\"tmdb\">78</uniqueid></movie>");
+    desk.write_file("/Filmy/Blade Runner (1982)/Blade Runner (1982).pl.srt", "1");
+    desk.write_file("/Filmy/Blade Runner (1982)/poster.jpg", "p");
+    desk.write_file("/Filmy/Blade Runner (1982)/fanart.jpg", "f");
+    desk.write_file("/Filmy/Heat (1995).mkv", "h");
+    desk.write_file("/Filmy/Heat (1995).pl.srt", "1");
+    desk.write_file("/Filmy/Heat (1995)-poster.jpg", "p");
+    desk.write_file("/Filmy/Heat 2.mkv", "h");
+    desk.write_file("/Filmy/Heat (1995).nfo", "Heat.1995.1080p\nhttps://www.imdb.com/title/tt0113277/");
+    desk.make_folder("/Filmy/Poirot (1989-2013)/Season 02");
+    desk.make_folder("/Filmy/Poirot (1989-2013)/Season 01");
+    desk.write_file("/Filmy/Poirot (1989-2013)/Season 02/Poirot S02E01 - Peril at End House.mkv", "1");
+    desk.write_file("/Filmy/Poirot (1989-2013)/Season 01/Poirot S01E02 - Murder in the Mews.mkv", "2");
+    desk.write_file("/Filmy/Poirot (1989-2013)/Season 01/Poirot S01E01 - The Adventure of the Clapham Cook.mkv", "1");
+    desk.write_file("/Filmy/Poirot (1989-2013)/tvshow.nfo", "<tvshow><title>Poirot</title></tvshow>");
+    desk.make_folder("/Inne");
+    desk.write_file("/Inne/Heat (1995).mkv", "h");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 
     const tal::Port<tal::fs::Files> files{desk.memory};
@@ -192,8 +192,8 @@ TRIAL("Itemizing: films, series and episodes of a library") {
 TRIAL("Itemizing: a file replaced through the library's trash") {
     Desk desk;
 
-    desk.folder("/Filmy/.twa");
-    desk.file("/Filmy/Heat (1995).nfo", "old");
+    desk.make_folder("/Filmy/.twa");
+    desk.write_file("/Filmy/Heat (1995).nfo", "old");
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     const std::vector<twa::Operation::Trace> steps = tal::wait(desk.loop, twa::replaced(files, Path{"/Filmy"}, Path{"/Filmy/Heat (1995).nfo"}, tal::bytes("new")));

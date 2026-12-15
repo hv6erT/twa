@@ -43,20 +43,20 @@ FolderView& viewed(tal::Document& document, const std::shared_ptr<FolderCard>& c
 // The library of films /Filmy of the disk of `desk`, for Jellyfin: a film in place with its
 // description, one to be moved, one without a year, a snapshot, a series of two episodes, a note
 // and a folder beside it outside the library.
-void shelved(Desk& desk) {
-    desk.folder("/Filmy/Alien (1979)");
-    desk.file("/Filmy/Alien (1979)/Alien (1979).mkv", std::string(50, 'a'));
-    desk.file("/Filmy/Alien (1979)/Alien (1979).nfo", "<movie><title>Alien</title><runtime>117</runtime></movie>");
-    desk.file("/Filmy/Alien (1979)/0-zwiastun.mkv", "z");
-    desk.file("/Filmy/Diuna.2021.2160p.WEB-DL.mkv", "d");
-    desk.file("/Filmy/Heat [1080p].mkv", "h");
-    desk.file("/Filmy/VID_2024_wesele.mp4", "v");
-    desk.folder("/Filmy/Poirot (1989-2013)/Season 01");
-    desk.file("/Filmy/Poirot (1989-2013)/Season 01/Poirot S01E01 - The Adventure of the Clapham Cook.mkv", "1");
-    desk.file("/Filmy/Poirot (1989-2013)/Season 01/Poirot S01E02 - Murder in the Mews.mkv", "2");
-    desk.file("/Filmy/notatki.txt", "n");
-    desk.folder("/Inne");
-    desk.file("/Inne/Heat [1080p].mkv", "h");
+void shelve(Desk& desk) {
+    desk.make_folder("/Filmy/Alien (1979)");
+    desk.write_file("/Filmy/Alien (1979)/Alien (1979).mkv", std::string(50, 'a'));
+    desk.write_file("/Filmy/Alien (1979)/Alien (1979).nfo", "<movie><title>Alien</title><runtime>117</runtime></movie>");
+    desk.write_file("/Filmy/Alien (1979)/0-zwiastun.mkv", "z");
+    desk.write_file("/Filmy/Diuna.2021.2160p.WEB-DL.mkv", "d");
+    desk.write_file("/Filmy/Heat [1080p].mkv", "h");
+    desk.write_file("/Filmy/VID_2024_wesele.mp4", "v");
+    desk.make_folder("/Filmy/Poirot (1989-2013)/Season 01");
+    desk.write_file("/Filmy/Poirot (1989-2013)/Season 01/Poirot S01E01 - The Adventure of the Clapham Cook.mkv", "1");
+    desk.write_file("/Filmy/Poirot (1989-2013)/Season 01/Poirot S01E02 - Murder in the Mews.mkv", "2");
+    desk.write_file("/Filmy/notatki.txt", "n");
+    desk.make_folder("/Inne");
+    desk.write_file("/Inne/Heat [1080p].mkv", "h");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 }
 
@@ -97,7 +97,7 @@ TRIAL("Shelving: a folder of a library, its entries recognized and counted") {
     Scene scene{{.screen = {120, 20}}};
     tal::Document document{scene.time()};
 
-    shelved(desk);
+    shelve(desk);
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});
     FolderCard& folder = *card;
@@ -224,7 +224,7 @@ TRIAL("Shelving: a library sorted by its columns") {
     Scene scene{{.screen = {120, 20}}};
     tal::Document document{scene.time()};
 
-    shelved(desk);
+    shelve(desk);
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});
     FolderCard& folder = *card;
@@ -274,7 +274,7 @@ TRIAL("Shelving: the recognition waits on the disk and stops with Esc") {
     Scene scene{{.screen = {120, 20}}};
     tal::Document document{scene.time()};
 
-    shelved(desk);
+    shelve(desk);
     desk.slow->held_folders = {Path{"/Filmy/Alien (1979)"}.text()};
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.slow}, Path{"/Filmy"});
@@ -438,13 +438,13 @@ std::vector<std::shared_ptr<twa::Source>> sources_of(Desk& desk) {
 TRIAL("Shelving: the sources asked of what the disk does not settle") {
     Desk desk;
 
-    shelved(desk);
-    desk.file("/Filmy/Gorączka.mkv", "g");
-    desk.file("/Filmy/Gorączka.nfo", "<movie><id>tt0113277</id></movie>");
-    desk.file("/Filmy/Ronin 1999.avi", avi_of(122));
-    desk.file("/Filmy/Wszysko.wszedzie.narazz.2022.mkv", "w");
-    desk.file("/Filmy/Rejs.mkv", "r");
-    desk.file("/Filmy/Rejs.nfo", "<movie><year>1970</year></movie>");
+    shelve(desk);
+    desk.write_file("/Filmy/Gorączka.mkv", "g");
+    desk.write_file("/Filmy/Gorączka.nfo", "<movie><id>tt0113277</id></movie>");
+    desk.write_file("/Filmy/Ronin 1999.avi", avi_of(122));
+    desk.write_file("/Filmy/Wszysko.wszedzie.narazz.2022.mkv", "w");
+    desk.write_file("/Filmy/Rejs.mkv", "r");
+    desk.write_file("/Filmy/Rejs.nfo", "<movie><year>1970</year></movie>");
     answering(desk);
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});
@@ -517,11 +517,11 @@ TRIAL("Shelving: the sources asked of what the disk does not settle") {
 TRIAL("Shelving: a film known by the number in its name, the number kept") {
     Desk desk;
 
-    desk.folder("/Filmy/Upał (1995) [tmdbid-949]");
-    desk.file("/Filmy/Upał (1995) [tmdbid-949]/Upał (1995).mkv", "u");
-    desk.folder("/Filmy/Upal.1995 {tmdb-949}");
-    desk.file("/Filmy/Upal.1995 {tmdb-949}/Upal.1995.1080p.mkv", "u");
-    desk.file("/Filmy/Gorączka {imdb-tt0113277}.mkv", "g");
+    desk.make_folder("/Filmy/Upał (1995) [tmdbid-949]");
+    desk.write_file("/Filmy/Upał (1995) [tmdbid-949]/Upał (1995).mkv", "u");
+    desk.make_folder("/Filmy/Upal.1995 {tmdb-949}");
+    desk.write_file("/Filmy/Upal.1995 {tmdb-949}/Upal.1995.1080p.mkv", "u");
+    desk.write_file("/Filmy/Gorączka {imdb-tt0113277}.mkv", "g");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
     answering(desk);
 
@@ -552,7 +552,7 @@ TRIAL("Shelving: the sources silent without a network") {
     Scene scene{{.screen = {120, 20}}};
     tal::Document document{scene.time()};
 
-    shelved(desk);
+    shelve(desk);
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});
 
@@ -572,8 +572,8 @@ TRIAL("Shelving: the sources silent without a network") {
 TRIAL("Shelving: a source silent beside one answering is not silence") {
     Desk desk;
 
-    desk.folder("/Filmy");
-    desk.file("/Filmy/Heat [1080p].mkv", "h");
+    desk.make_folder("/Filmy");
+    desk.write_file("/Filmy/Heat [1080p].mkv", "h");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
     answering(desk);
 

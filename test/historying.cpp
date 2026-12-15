@@ -67,11 +67,11 @@ bool on_disk(Desk& desk, const std::string& where) {
 Operation::Trace moved(const std::string& from, const std::string& to) { return Operation::Trace{Operation::Deed::moved, Path{from}, Path{to}, {}, {}, {}}; }
 
 // The library of films /Filmy on the disk of `desk`, a folder outside it.
-void shelved(Desk& desk) {
-    desk.folder("/Filmy/Heat (1995)");
-    desk.file("/Filmy/Heat (1995)/Heat (1995).mkv", "h");
-    desk.folder("/Inne");
-    desk.file("/Inne/x.txt", "x");
+void shelve(Desk& desk) {
+    desk.make_folder("/Filmy/Heat (1995)");
+    desk.write_file("/Filmy/Heat (1995)/Heat (1995).mkv", "h");
+    desk.make_folder("/Inne");
+    desk.write_file("/Inne/x.txt", "x");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 }
 
@@ -87,13 +87,13 @@ struct Shown {
         (void)layers->open(screen);
         scene.show(document);
         screen->begin();
-        settled();
+        settle();
         screen->workspace().lay("cols2");
-        settled();
+        settle();
     }
 
     // Settles the loop of the desk and then the scene, twice.
-    void settled() const {
+    void settle() const {
         QUIETED(desk_.loop);
         scene_.wait(0ms);
         QUIETED(desk_.loop);
@@ -102,11 +102,11 @@ struct Shown {
 
     // Opens the history of the library of the folder card of the first pane with Alt+L; it becomes
     // active.
-    [[nodiscard]] twa::HistoryCard* opened() const {
+    [[nodiscard]] twa::HistoryCard* open_history() const {
         screen->workspace().activate(*screen->workspace().panes()[0]);
-        settled();
+        settle();
         scene_.press(Key{U'l', Mods{.alt = true}});
-        settled();
+        settle();
 
         twa::Card* active = screen->workspace().active()->card();
 
@@ -119,7 +119,7 @@ struct Shown {
     [[nodiscard]] twa::HistoryView& view() const { return dynamic_cast<twa::HistoryView&>(*screen->workspace().active()->view()); }
 
     // Puts the cursor of the history on the line of the entry `number`.
-    void pointed(std::uint64_t number) const {
+    void point_at(std::uint64_t number) const {
         const std::vector<std::optional<std::uint64_t>>& numbers = view().numbers();
 
         for (std::size_t at = 0; at < numbers.size(); ++at)
@@ -151,7 +151,7 @@ TRIAL("History: entries kept a file each, numbered without clashes") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    shelved(desk);
+    shelve(desk);
 
     const HistoryEntry one{0, std::chrono::system_clock::time_point{std::chrono::milliseconds{1000}}, Journal::Act::move, {moved("/Inne/x.txt", "/Filmy/x.txt")}, std::nullopt};
     const tal::json::Value saved = twa::entry_saved(one, Path{"/Filmy"});
@@ -183,10 +183,10 @@ TRIAL("History: entries kept a file each, numbered without clashes") {
     SAME(tal::wait(desk.loop, twa::chronicled(tal::Port<tal::fs::Files>{desk.slow}, Path{"/Filmy"}, one)), std::uint64_t{3});
 
     desk.slow->offline.clear();
-    desk.gone("/Filmy/.twa/history/00000003.json");
+    desk.remove("/Filmy/.twa/history/00000003.json");
 
-    desk.file("/Filmy/.twa/history/00000003.json", "{\"number\": 3, \"wh");
-    desk.file("/Filmy/.twa/history/notes.txt", "n");
+    desk.write_file("/Filmy/.twa/history/00000003.json", "{\"number\": 3, \"wh");
+    desk.write_file("/Filmy/.twa/history/notes.txt", "n");
 
     HistoryEntry back = one;
 
@@ -213,7 +213,7 @@ TRIAL("History: the journal written into the library, undo and redo as reverts")
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    shelved(desk);
+    shelve(desk);
 
     const auto queue = std::make_shared<twa::Operations>();
     const auto journal = std::make_shared<Journal>();
@@ -261,16 +261,16 @@ TRIAL("History: the card, an entry taken back, a state returned to") {
     Desk desk;
     Scene scene{{.screen = {140, 40}}};
 
-    shelved(desk);
-    desk.file("/Filmy/b.mkv", "b");
-    desk.file("/Filmy/d.mkv", "d");
-    desk.file("/Filmy/f.mkv", "f");
+    shelve(desk);
+    desk.write_file("/Filmy/b.mkv", "b");
+    desk.write_file("/Filmy/d.mkv", "d");
+    desk.write_file("/Filmy/f.mkv", "f");
     (void)written(desk, HistoryEntry{0, std::chrono::system_clock::now(), Journal::Act::rename, {moved("/Filmy/a.mkv", "/Filmy/b.mkv")}, std::nullopt});
     (void)written(desk, HistoryEntry{0, std::chrono::system_clock::now(), Journal::Act::rename, {moved("/Filmy/c.mkv", "/Filmy/d.mkv")}, std::nullopt});
     (void)written(desk, HistoryEntry{0, std::chrono::system_clock::now(), Journal::Act::rename, {moved("/Filmy/e.mkv", "/Filmy/f.mkv")}, std::nullopt});
 
     Shown shown{desk, scene};
-    twa::HistoryCard* card = shown.opened();
+    twa::HistoryCard* card = shown.open_history();
 
     OUGHT(card != nullptr);
 
@@ -279,16 +279,16 @@ TRIAL("History: the card, an entry taken back, a state returned to") {
     SAME(card->entries().size(), std::size_t{3});
     OUGHT(shown.view().lines().front().find("#3 ") == 0);
 
-    shown.pointed(3);
+    shown.point_at(3);
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     OUGHT(card->open().contains(3));
     SAME(shown.view().lines().size(), std::size_t{4});
 
-    shown.pointed(3);
+    shown.point_at(3);
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(on_disk(desk, "/Filmy/e.mkv"));
     OUGHT(!on_disk(desk, "/Filmy/f.mkv"));
@@ -296,24 +296,24 @@ TRIAL("History: the card, an entry taken back, a state returned to") {
     SAME(card->undone(), (std::set<std::uint64_t>{3}));
     OUGHT(card->note().empty());
 
-    desk.file("/Filmy/c.mkv", "taken");
-    shown.pointed(1);
+    desk.write_file("/Filmy/c.mkv", "taken");
+    shown.point_at(1);
     OUGHT(scene.where(" " + twa::said::chronicle::return_to() + " ").has_value());
     scene.click(*scene.where(" " + twa::said::chronicle::return_to() + " "));
-    shown.settled();
+    shown.settle();
 
     SAME(card->note(), twa::said::chronicle::refused(twa::said::chronicle::taken(Path{"/Filmy/c.mkv"}.text())));
     OUGHT(on_disk(desk, "/Filmy/d.mkv"));
     SAME(card->undone(), (std::set<std::uint64_t>{3}));
 
-    desk.gone("/Filmy/c.mkv");
+    desk.remove("/Filmy/c.mkv");
 
     OUGHT(!on_disk(desk, "/Filmy/c.mkv"));
 
     scene.wait(1s);
-    shown.pointed(1);
+    shown.point_at(1);
     scene.click(*scene.where(" " + twa::said::chronicle::return_to() + " "));
-    shown.settled();
+    shown.settle();
 
     SAME(card->note(), std::string{});
     OUGHT(on_disk(desk, "/Filmy/c.mkv"));
@@ -330,11 +330,11 @@ TRIAL("History: the library's trash past its days, erased only with consent") {
     Desk desk;
     Scene scene{{.screen = {140, 40}}};
 
-    shelved(desk);
-    desk.folder("/Filmy/.twa/trash/20200102-120000-000-was-Stary");
-    desk.file("/Filmy/.twa/trash/20200102-120000-000-was-Stary/a.mkv", "aaaa");
-    desk.file("/Filmy/.twa/trash/20200101-120000-000-was-old.mkv", "old!!");
-    desk.file(twa::put_aside(Path{"/Filmy"}, "new.mkv").text(), "new");
+    shelve(desk);
+    desk.make_folder("/Filmy/.twa/trash/20200102-120000-000-was-Stary");
+    desk.write_file("/Filmy/.twa/trash/20200102-120000-000-was-Stary/a.mkv", "aaaa");
+    desk.write_file("/Filmy/.twa/trash/20200101-120000-000-was-old.mkv", "old!!");
+    desk.write_file(twa::put_aside(Path{"/Filmy"}, "new.mkv").text(), "new");
 
     SAME(twa::stamped_day("20200101-120000-000-was-old.mkv"), std::optional<std::chrono::sys_days>{std::chrono::sys_days{std::chrono::year{2020} / 1 / 1}});
     SAME(twa::stamped_day("old.mkv"), std::optional<std::chrono::sys_days>{});
@@ -349,9 +349,9 @@ TRIAL("History: the library's trash past its days, erased only with consent") {
         return std::string{made} + "-120000-000-was-";
     };
 
-    desk.folder("/Inny/.twa/trash");
-    desk.file("/Inny/.twa/trash/" + stamp(30) + "a.mkv", "a");
-    desk.file("/Inny/.twa/trash/" + stamp(31) + "b.mkv", "b");
+    desk.make_folder("/Inny/.twa/trash");
+    desk.write_file("/Inny/.twa/trash/" + stamp(30) + "a.mkv", "a");
+    desk.write_file("/Inny/.twa/trash/" + stamp(31) + "b.mkv", "b");
 
     const twa::Aged edge = tal::wait(desk.loop, twa::aged_in_trash(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Inny"}, 30, {}));
 
@@ -369,13 +369,13 @@ TRIAL("History: the library's trash past its days, erased only with consent") {
         OUGHT(scene.where(said.substr(0, 24)).has_value());
 
         scene.click(*scene.where(twa::said::aged::later()));
-        shown.settled();
+        shown.settle();
 
         OUGHT(!folder.aged().has_value());
         OUGHT(!scene.where(twa::said::aged::erase()).has_value());
 
         folder.go(Path{"/Filmy/Heat (1995)"});
-        shown.settled();
+        shown.settle();
 
         OUGHT(!folder.aged().has_value());
     }
@@ -387,7 +387,7 @@ TRIAL("History: the library's trash past its days, erased only with consent") {
 
     scene.wait(1s);
     scene.click(*scene.where(twa::said::aged::erase()));
-    again.settled();
+    again.settle();
 
     OUGHT(!on_disk(desk, "/Filmy/.twa/trash/20200101-120000-000-was-old.mkv"));
     OUGHT(!on_disk(desk, "/Filmy/.twa/trash/20200102-120000-000-was-Stary"));
@@ -398,9 +398,9 @@ TRIAL("History: the library's trash past its days, erased only with consent") {
 
     never.trash_days = 0;
     tal::wait(desk.loop, twa::rewritten(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, never));
-    desk.file("/Filmy/.twa/trash/20200101-120000-000-was-old.mkv", "old!!");
+    desk.write_file("/Filmy/.twa/trash/20200101-120000-000-was-old.mkv", "old!!");
     folder.refresh();
-    again.settled();
+    again.settle();
 
     OUGHT(!folder.aged().has_value());
 }

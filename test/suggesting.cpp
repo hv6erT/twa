@@ -951,18 +951,18 @@ namespace {
 // three seasons TMDB lists four, two and three episodes, all aired; the folder holds the first
 // season but its third episode, the second whole and nothing of the third.
 void series(Desk& desk) {
-    desk.folder("/Seriale");
+    desk.make_folder("/Seriale");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Seriale"}, twa::Library{}));
 
     const std::string root = "/Seriale/The Wire (2002)";
 
-    desk.folder(root + "/Season 01");
-    desk.folder(root + "/Season 02");
-    desk.file(root + "/tvshow.nfo", R"(<?xml version="1.0"?><tvshow><title>The Wire</title><uniqueid type="tmdb">1438</uniqueid></tvshow>)");
+    desk.make_folder(root + "/Season 01");
+    desk.make_folder(root + "/Season 02");
+    desk.write_file(root + "/tvshow.nfo", R"(<?xml version="1.0"?><tvshow><title>The Wire</title><uniqueid type="tmdb">1438</uniqueid></tvshow>)");
 
     for (const std::string name : {"Season 01/The Wire S01E01.mkv", "Season 01/The Wire S01E02.mkv", "Season 01/The Wire S01E04.mkv", "Season 02/The Wire S02E01.mkv",
                                    "Season 02/The Wire S02E02.mkv"})
-        desk.file(root + "/" + name, "episode " + name);
+        desk.write_file(root + "/" + name, "episode " + name);
 
     const auto episodes = [](int last, const std::string& aired) {
         std::string made;
@@ -990,13 +990,13 @@ struct Shown {
         (void)layers->open(screen);
         scene.show(document);
         screen->begin();
-        settled();
+        settle();
     }
 
     // Alt+U, the review and its suggestions counted whole: its window, or none.
-    twa::IntakeForm* reviewed() {
+    twa::IntakeForm* review() {
         scene_.press(*Key::from_string("Alt+U"));
-        settled();
+        settle();
         window = dynamic_cast<twa::IntakeForm*>(layers->top());
 
         if (window == nullptr || window->suggestions() == nullptr) return nullptr;
@@ -1008,7 +1008,7 @@ struct Shown {
     }
 
     // Settles the loop and the scene.
-    void settled() {
+    void settle() {
         QUIETED(desk_.loop);
         scene_.wait(0ms);
         QUIETED(desk_.loop);
@@ -1027,7 +1027,7 @@ struct Shown {
     void at(std::size_t row) {
         window->list().focus();
         window->list().current = row;
-        settled();
+        settle();
     }
 
     // The folder card of the active pane.
@@ -1069,7 +1069,7 @@ TRIAL("Reviewing: the gaps of a series suggested, folded, skipped, copied and sh
     series(desk);
 
     Shown shown{desk, scene};
-    twa::IntakeForm* window = shown.reviewed();
+    twa::IntakeForm* window = shown.review();
 
     OUGHT(window != nullptr);
 
@@ -1103,7 +1103,7 @@ TRIAL("Reviewing: the gaps of a series suggested, folded, skipped, copied and sh
     OUGHT(scene.where(twa::said::review::keys_suggestion(upper(2), upper(3)).substr(0, 10)).has_value());
 
     scene.press(*Key::from_string("Ctrl+C"));
-    shown.settled();
+    shown.settle();
 
     OUGHT(desk.clipboard->held.has_value());
     SAME(desk.clipboard->held.value_or(""), std::string{"The Wire S01E03 – Episode 3\n"});
@@ -1112,12 +1112,12 @@ TRIAL("Reviewing: the gaps of a series suggested, folded, skipped, copied and sh
 
     shown.at(*heading);
     scene.press(*Key::from_string("Ctrl+C"));
-    shown.settled();
+    shown.settle();
 
     SAME(desk.clipboard->held.value_or(""), "The Wire S01E03 – Episode 3\n" + twa::said::review::whole_listed("The Wire S03") + "\n");
 
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     OUGHT(scene.where("▸ " + twa::said::review::complete() + " · 2").has_value());
     OUGHT(!shown.row(twa::IntakeForm::Line::Kind::suggestion).has_value());
@@ -1125,14 +1125,14 @@ TRIAL("Reviewing: the gaps of a series suggested, folded, skipped, copied and sh
     SAME(library_of(desk).folded, (std::vector<std::string>{"complete"}));
 
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.row(twa::IntakeForm::Line::Kind::suggestion).has_value());
     OUGHT(library_of(desk).folded.empty());
 
     shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion) + 1);
     scene.press(Key{static_cast<char32_t>(letters.at(2))});
-    shown.settled();
+    shown.settle();
 
     SAME(suggestions.all().size(), std::size_t{1});
     SAME(suggestions.marks().size(), std::size_t{1});
@@ -1141,9 +1141,9 @@ TRIAL("Reviewing: the gaps of a series suggested, folded, skipped, copied and sh
     OUGHT(text_of(desk, "/Seriale/.twa/suggestions.json").find("season:tmdb:1438:3") != std::string::npos);
 
     scene.press(Key{Code::escape});
-    shown.settled();
+    shown.settle();
 
-    window = shown.reviewed();
+    window = shown.review();
 
     OUGHT(window != nullptr);
 
@@ -1154,14 +1154,14 @@ TRIAL("Reviewing: the gaps of a series suggested, folded, skipped, copied and sh
 
     shown.at(*shown.row(twa::IntakeForm::Line::Kind::mark));
     scene.press(*Key::from_string("Space"));
-    shown.settled();
+    shown.settle();
 
     SAME(window->suggestions()->all().size(), std::size_t{2});
     OUGHT(window->suggestions()->marks().empty());
 
     shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion));
     scene.press(Key{static_cast<char32_t>(letters.at(3))});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.layers->top() != window);
     SAME(shown.folder().folder().text(), Path{"/Seriale"}.text());
@@ -1188,26 +1188,26 @@ std::string brainz_edition(const std::string& id, int year, const std::string& c
 // fourth track and its sixth cut short, the group of r-gb having three editions; Spokojnie, known by
 // its tags alone, without its third track.
 void albums(Desk& desk) {
-    desk.folder("/Muzyka");
+    desk.make_folder("/Muzyka");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 
     const std::string computer_at = "/Muzyka/Radiohead/OK Computer (1997)";
     const std::string spokojnie_at = "/Muzyka/Kult/Spokojnie (1988)";
 
-    desk.folder(computer_at);
-    desk.folder(spokojnie_at);
+    desk.make_folder(computer_at);
+    desk.make_folder(spokojnie_at);
 
     for (const std::size_t at : {std::size_t{0}, std::size_t{1}, std::size_t{2}, std::size_t{4}, std::size_t{5}}) {
         const std::string number = std::to_string(at + 1);
         const std::chrono::milliseconds length{(at == 5 ? 150 : computer[at].second) * 1000};
 
-        desk.file(computer_at + "/0" + number + " - " + computer[at].first + ".mp3",
+        desk.write_file(computer_at + "/0" + number + " - " + computer[at].first + ".mp3",
                   twa::trial::mp3({{"TPE2", "Radiohead"}, {"TALB", "OK Computer"}, {"TIT2", computer[at].first}, {"TRCK", number}, {"TDRC", "1997"}, {"TXXX", std::string{"MusicBrainz Album Id\0r-gb", 25}}},
                                   length));
     }
 
     for (const auto& [number, title] : std::vector<std::pair<std::string, std::string>>{{"1", "Hej"}, {"2", "Wódka"}, {"4", "Arahja"}})
-        desk.file(spokojnie_at + "/0" + number + " - " + title + ".mp3",
+        desk.write_file(spokojnie_at + "/0" + number + " - " + title + ".mp3",
                   twa::trial::mp3({{"TPE2", "Kult"}, {"TALB", "Spokojnie"}, {"TIT2", title}, {"TRCK", number}, {"TDRC", "1988"}}, 200000ms));
 
     std::vector<std::pair<std::string, int>> japanese = computer;
@@ -1238,7 +1238,7 @@ TRIAL("Reviewing: the gaps of albums suggested by their editions and by their ta
     albums(desk);
 
     Shown shown{desk, scene, Path{"/Muzyka"}};
-    twa::IntakeForm* window = shown.reviewed();
+    twa::IntakeForm* window = shown.review();
 
     OUGHT(window != nullptr);
 
@@ -1293,12 +1293,12 @@ TRIAL("Reviewing: the gaps of albums suggested by their editions and by their ta
     OUGHT(scene.where(twa::said::review::keys_album(upper(0), upper(2), upper(3)).substr(0, 10)).has_value());
 
     scene.press(*Key::from_string("Ctrl+C"));
-    shown.settled();
+    shown.settle();
 
     SAME(desk.clipboard->held.value_or(""), "Radiohead · OK Computer – 04 Exit Music (For a Film)\nRadiohead · OK Computer – 06 Karma Police (" + twa::said::review::track_cut() + ")\n");
 
     scene.press(Key{static_cast<char32_t>(letters.at(0))});
-    shown.settled();
+    shown.settle();
 
     SAME(completing(), std::vector<std::string>{"album:Kult/Spokojnie (1988)"});
     OUGHT(std::any_of(suggestions.all().begin(), suggestions.all().end(), [](const Suggestion& one) { return one.key == "upgrade:Radiohead/OK Computer (1997)"; }));
@@ -1315,9 +1315,9 @@ TRIAL("Reviewing: the gaps of albums suggested by their editions and by their ta
     const std::size_t asked = desk.web->asked.size();
 
     scene.press(Key{Code::escape});
-    shown.settled();
+    shown.settle();
 
-    window = shown.reviewed();
+    window = shown.review();
 
     OUGHT(window != nullptr);
 
@@ -1339,19 +1339,19 @@ namespace {
 // My Life; Greatest Hits (1981) with Bohemian Rhapsody alone; Live Killers (1979) with Love of My
 // Life and Mustapha.
 void queen(Desk& desk) {
-    desk.folder("/Muzyka");
+    desk.make_folder("/Muzyka");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 
     const auto track = [&desk](const std::string& album, int year, const std::string& number, const std::string& title, const std::string& recording, int seconds) {
         const std::string folder = "/Muzyka/Queen/" + album + " (" + std::to_string(year) + ")";
 
-        desk.folder(folder);
+        desk.make_folder(folder);
 
         const std::string sound = twa::trial::mp3({{"TPE2", "Queen"}, {"TPE1", "Queen"}, {"TALB", album}, {"TIT2", title}, {"TRCK", number}, {"TDRC", std::to_string(year)},
                                                    {"UFID", std::string{"http://musicbrainz.org"} + std::string(1, '\0') + recording}},
                                                   std::chrono::milliseconds{seconds * 1000});
 
-        desk.file(folder + "/0" + number + " - " + title + ".mp3", sound + std::string(static_cast<std::size_t>(seconds) * 16000, '\0'));
+        desk.write_file(folder + "/0" + number + " - " + title + ".mp3", sound + std::string(static_cast<std::size_t>(seconds) * 16000, '\0'));
     };
 
     track("A Night at the Opera", 1975, "1", "Bohemian Rhapsody", "r1", 35);
@@ -1375,7 +1375,7 @@ TRIAL("Reviewing: music to replace and recordings doubled, removed whole and in 
     queen(desk);
 
     Shown shown{desk, scene, Path{"/Muzyka"}};
-    twa::IntakeForm* window = shown.reviewed();
+    twa::IntakeForm* window = shown.review();
 
     OUGHT(window != nullptr);
 
@@ -1407,13 +1407,13 @@ TRIAL("Reviewing: music to replace and recordings doubled, removed whole and in 
     OUGHT(scene.where(twa::said::review::partly_doubled("1", "").substr(0, 12)).has_value());
 
     scene.press(Key{Code::tab});
-    shown.settled();
+    shown.settle();
 
     SAME(window->pane().focused(), twa::ItemPane::Part::doubles);
     OUGHT(scene.where(twa::said::review::keys_doubled()).has_value());
 
     scene.press(*Key::from_string("Space"));
-    shown.settled();
+    shown.settle();
 
     const twa::Intake::Item& live = window->intake()->items()[*suggestions.all()[1].item];
 
@@ -1424,7 +1424,7 @@ TRIAL("Reviewing: music to replace and recordings doubled, removed whole and in 
     SAME(window->pane().focused(), twa::ItemPane::Part::doubles);
 
     scene.press(Key{Code::escape});
-    shown.settled();
+    shown.settle();
 
     if (shown.layers->top() != window) {
         OUGHT(false);
@@ -1441,12 +1441,12 @@ TRIAL("Reviewing: music to replace and recordings doubled, removed whole and in 
 
     shown.at(row_of("remove:Queen/Greatest Hits (1981)"));
     scene.press(*Key::from_string("Space"));
-    shown.settled();
+    shown.settle();
 
     OUGHT(window->intake()->items()[*suggestions.all()[0].item].removed);
 
     scene.press(*Key::from_string("Ctrl+Enter"));
-    shown.settled();
+    shown.settle();
 
     OUGHT(!tal::wait(desk.loop, desk.memory->look(Path{"/Muzyka/Queen/Greatest Hits (1981)"})).has_value());
     OUGHT(!tal::wait(desk.loop, desk.memory->look(Path{"/Muzyka/Queen/Live Killers (1979)/01 - Love of My Life.mp3"})).has_value());
@@ -1460,20 +1460,20 @@ namespace {
 // by Daft Punk, white noise that went through MP3 at 64 kb/s on the way; Homework (1997), white
 // noise whole to 22 kHz.
 void flacs(Desk& desk) {
-    desk.folder("/Muzyka");
+    desk.make_folder("/Muzyka");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 
     const auto album = [&desk](const std::string& title, int year, std::string_view sound) {
         const std::string folder = "/Muzyka/Daft Punk/" + title + " (" + std::to_string(year) + ")";
 
-        desk.folder(folder);
+        desk.make_folder(folder);
 
         for (std::uint32_t number = 1; number <= 4; ++number) {
             const std::string name = "Track " + std::to_string(number);
             const Path file{folder + "/0" + std::to_string(number) + " - " + name + ".flac"};
             tal::meta::Edit edit;
 
-            desk.file(file.text(), std::string{sound});
+            desk.write_file(file.text(), std::string{sound});
             edit.title = name;
             edit.artist = "Daft Punk";
             edit.album_artist = "Daft Punk";
@@ -1501,14 +1501,14 @@ TRIAL("Reviewing: FLAC heard, a fake one suggested to replace with its spectrum"
     flacs(desk);
 
     Shown shown{desk, scene, Path{"/Muzyka"}};
-    twa::IntakeForm* window = shown.reviewed();
+    twa::IntakeForm* window = shown.review();
 
     OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
     UNTIL(desk.loop, !window->suggestions()->listening());
-    shown.settled();
+    shown.settle();
 
     const twa::Suggestions& suggestions = *window->suggestions();
     std::vector<std::string> keys;
@@ -1540,9 +1540,9 @@ TRIAL("Reviewing: FLAC heard, a fake one suggested to replace with its spectrum"
     OUGHT(cache.find("\"heard\"") != std::string::npos && cache.find("\"lossy\"") != std::string::npos);
 
     scene.press(Key{Code::escape});
-    shown.settled();
+    shown.settle();
 
-    window = shown.reviewed();
+    window = shown.review();
 
     OUGHT(window != nullptr);
 
@@ -1613,14 +1613,14 @@ namespace {
 // A library of films at /Filmy: Back to the Future and its second part, numbered 105 and 165 at
 // TMDB by their descriptions, and Heat (949) of no collection; TMDB puts the two in its collection
 // 264 of three parts.
-void collected(Desk& desk) {
-    desk.folder("/Filmy");
+void stock_collection(Desk& desk) {
+    desk.make_folder("/Filmy");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 
     for (const auto& [name, id] : std::vector<std::pair<std::string, std::string>>{{"Powrót do przyszłości (1985)", "105"}, {"Powrót do przyszłości II (1989)", "165"}, {"Heat (1995)", "949"}}) {
-        desk.folder("/Filmy/" + name);
-        desk.file("/Filmy/" + name + "/" + name + ".mkv", "film " + name);
-        desk.file("/Filmy/" + name + "/movie.nfo", R"(<?xml version="1.0"?><movie><title>)" + name.substr(0, name.size() - 7) + R"(</title><uniqueid type="tmdb">)" + id + "</uniqueid></movie>");
+        desk.make_folder("/Filmy/" + name);
+        desk.write_file("/Filmy/" + name + "/" + name + ".mkv", "film " + name);
+        desk.write_file("/Filmy/" + name + "/movie.nfo", R"(<?xml version="1.0"?><movie><title>)" + name.substr(0, name.size() - 7) + R"(</title><uniqueid type="tmdb">)" + id + "</uniqueid></movie>");
     }
 
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
@@ -1649,10 +1649,10 @@ TRIAL("Reviewing: the parts a collection misses suggested and copied") {
     Desk desk;
     Scene scene{{.screen = {160, 46}}};
 
-    collected(desk);
+    stock_collection(desk);
 
     Shown shown{desk, scene, Path{"/Filmy"}};
-    twa::IntakeForm* window = shown.reviewed();
+    twa::IntakeForm* window = shown.review();
 
     OUGHT(window != nullptr);
 
@@ -1676,13 +1676,13 @@ TRIAL("Reviewing: the parts a collection misses suggested and copied") {
     OUGHT(std::any_of(window->detail().begin(), window->detail().end(), [](const std::string& line) { return line.starts_with("✔ 1985  Powrót do przyszłości "); }));
 
     scene.press(*Key::from_string("Ctrl+C"));
-    shown.settled();
+    shown.settle();
 
     SAME(desk.clipboard->held.value_or(""), std::string{"Powrót do przyszłości III (1990)\n"});
 
     scene.press(Key{Code::escape});
-    shown.settled();
-    window = shown.reviewed();
+    shown.settle();
+    window = shown.review();
 
     OUGHT(window != nullptr);
     SAME(asked(desk, "/collection/264"), std::size_t{1});
@@ -1696,12 +1696,12 @@ TRIAL("Reviewing: collections without a key of TMDB") {
     Desk desk;
     Scene scene{{.screen = {160, 46}}};
 
-    collected(desk);
+    stock_collection(desk);
     desk.secrets->held.clear();
 
     Shown shown{desk, scene, Path{"/Filmy"}};
 
-    OUGHT(shown.reviewed() != nullptr);
+    OUGHT(shown.review() != nullptr);
     SAME(asked(desk, "/movie/"), std::size_t{0});
     OUGHT(scene.where(twa::said::review::unasked_keyless()).has_value());
 }
@@ -1774,7 +1774,7 @@ namespace {
 // IMDb's index and the crew of its films at /settings/twa/imdb (the crew without name.basics when
 // not `named`, none when not `crewed`), of the films of /Filmy: three of Coppola's, Heat and Cobra
 // owned; The Conversation, Jack and Tetro of his not.
-void credited(Desk& desk, bool crewed, bool named) {
+void stock_credits(Desk& desk, bool crewed, bool named) {
     const Path imdb{"/settings/twa/imdb"};
     const std::vector<std::string> texts{"tconst\taverageRating\tnumVotes\n"
                                          "tt0068646\t9.2\t2000000\ntt0071562\t9.0\t1400000\ntt0078788\t8.4\t700000\ntt0113277\t8.3\t700000\n"
@@ -1813,14 +1813,14 @@ void credited(Desk& desk, bool crewed, bool named) {
         tal::wait(desk.loop, twa::build_imdb_crew(tal::Port<tal::fs::Files>{desk.memory}, imdb, "2026-12-09", named, nullptr, nullptr));
     }
 
-    desk.folder("/Filmy");
+    desk.make_folder("/Filmy");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 
     for (const auto& [name, id] : std::vector<std::pair<std::string, std::string>>{
              {"Ojciec chrzestny (1972)", "tt0068646"}, {"Ojciec chrzestny II (1974)", "tt0071562"}, {"Czas apokalipsy (1979)", "tt0078788"}, {"Heat (1995)", "tt0113277"}, {"Cobra (1986)", "tt0090859"}}) {
-        desk.folder("/Filmy/" + name);
-        desk.file("/Filmy/" + name + "/" + name + ".mkv", "film " + name);
-        desk.file("/Filmy/" + name + "/movie.nfo", R"(<?xml version="1.0"?><movie><title>)" + name.substr(0, name.size() - 7) + R"(</title><uniqueid type="imdb">)" + id + "</uniqueid></movie>");
+        desk.make_folder("/Filmy/" + name);
+        desk.write_file("/Filmy/" + name + "/" + name + ".mkv", "film " + name);
+        desk.write_file("/Filmy/" + name + "/movie.nfo", R"(<?xml version="1.0"?><movie><title>)" + name.substr(0, name.size() - 7) + R"(</title><uniqueid type="imdb">)" + id + "</uniqueid></movie>");
     }
 }
 
@@ -1833,10 +1833,10 @@ TRIAL("Reviewing: films worth adding by the creators the library likes") {
     Desk desk;
     Scene scene{{.screen = {160, 46}}};
 
-    credited(desk, true, true);
+    stock_credits(desk, true, true);
 
     Shown shown{desk, scene, Path{"/Filmy"}};
-    twa::IntakeForm* window = shown.reviewed();
+    twa::IntakeForm* window = shown.review();
 
     OUGHT(window != nullptr);
 
@@ -1857,7 +1857,7 @@ TRIAL("Reviewing: films worth adding by the creators the library likes") {
     OUGHT(std::any_of(window->detail().begin(), window->detail().end(), [](const std::string& line) { return line.starts_with("Francis Ford Coppola"); }));
 
     scene.press(*Key::from_string("Ctrl+C"));
-    shown.settled();
+    shown.settle();
 
     SAME(desk.clipboard->held.value_or(""), std::string{"The Conversation (1974)\n"});
 }
@@ -1871,10 +1871,10 @@ TRIAL("Reviewing: the crew of IMDb's films asked for") {
     Desk desk;
     Scene scene{{.screen = {160, 46}}};
 
-    credited(desk, false, false);
+    stock_credits(desk, false, false);
 
     Shown shown{desk, scene, Path{"/Filmy"}};
-    twa::IntakeForm* window = shown.reviewed();
+    twa::IntakeForm* window = shown.review();
 
     OUGHT(window != nullptr);
 
@@ -1884,7 +1884,7 @@ TRIAL("Reviewing: the crew of IMDb's films asked for") {
 
     shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "add"));
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     auto* form = dynamic_cast<twa::ImdbForm*>(shown.layers->top());
 
@@ -1892,7 +1892,7 @@ TRIAL("Reviewing: the crew of IMDb's films asked for") {
     OUGHT(form != nullptr && form->said() == twa::said::sources::imdb_unreached() && !form->ready());
 
     scene.press(Key{Code::escape});
-    shown.settled();
+    shown.settle();
 
     const tal::Bytes crew = tal::archive::gzipped(tal::bytes("tconst\tdirectors\twriters\n"
                                                              "tt0068646\tnm0000338\tnm0000338\ntt0071562\tnm0000338\tnm0000338\ntt0078788\tnm0000338\tnm0000338\n"
@@ -1905,7 +1905,7 @@ TRIAL("Reviewing: the crew of IMDb's films asked for") {
 
     shown.at(*shown.row(twa::IntakeForm::Line::Kind::suggestion, "add"));
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
     form = dynamic_cast<twa::ImdbForm*>(shown.layers->top());
 
     OUGHT(form != nullptr);
@@ -1916,15 +1916,15 @@ TRIAL("Reviewing: the crew of IMDb's films asked for") {
 
     form->names().ticked = true;
     form->names().action().run();
-    shown.settled();
+    shown.settle();
 
     OUGHT(*form->names().ticked);
     SAME(form->said(), twa::said::sources::imdb_size(tal::text::size(crew.size() + names.size())));
 
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
     UNTIL(desk.loop, !shown.screen->operations().all().empty() && shown.screen->operations().all().back()->finished());
-    shown.settled();
+    shown.settle();
 
     const std::shared_ptr<twa::ImdbCrew> made = tal::wait(desk.loop, twa::ImdbCrew::opened(tal::Port<tal::fs::Files>{desk.memory}, Path{"/settings/twa/imdb"} / std::string{twa::imdb_crew_name}));
 
@@ -1932,8 +1932,8 @@ TRIAL("Reviewing: the crew of IMDb's films asked for") {
     SAME(made->works(338).size(), std::size_t{4});
 
     scene.press(Key{Code::escape});
-    shown.settled();
-    window = shown.reviewed();
+    shown.settle();
+    window = shown.review();
 
     OUGHT(window != nullptr);
     OUGHT(scene.where("The Conversation (1974) · F. F. Coppola").has_value());
@@ -1996,8 +1996,8 @@ std::string brainz_album(const std::string& id, const std::string& group, const 
 // A library of music at /Muzyka with three albums of Radiohead of one track each, their tracks
 // naming their releases; MusicBrainz knows their groups and Radiohead's studio albums: those three,
 // Kid A and In Rainbows, and a live album.
-void discographed(Desk& desk) {
-    desk.folder("/Muzyka");
+void stock_discography(Desk& desk) {
+    desk.make_folder("/Muzyka");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 
     const std::vector<std::tuple<std::string, std::string, std::string, int, std::string>> owned{
@@ -2006,8 +2006,8 @@ void discographed(Desk& desk) {
     for (const auto& [release, group, title, year, track] : owned) {
         const std::string at = "/Muzyka/Radiohead/" + title + " (" + std::to_string(year) + ")";
 
-        desk.folder(at);
-        desk.file(at + "/01 - " + track + ".mp3",
+        desk.make_folder(at);
+        desk.write_file(at + "/01 - " + track + ".mp3",
                   twa::trial::mp3({{"TPE2", "Radiohead"}, {"TALB", title}, {"TIT2", track}, {"TRCK", "1"}, {"TDRC", std::to_string(year)}, {"TXXX", "MusicBrainz Album Id" + std::string(1, '\0') + release}},
                                   200000ms));
         desk.web->script.push_back({"/ws/2/release/" + release + "?", 200, brainz_album(release, group, title, year, track)});
@@ -2036,12 +2036,12 @@ TRIAL("Reviewing: the albums missing of an artist's discography suggested") {
     Desk desk;
     Scene scene{{.screen = {160, 46}}};
 
-    discographed(desk);
+    stock_discography(desk);
 
     Shown shown{desk, scene, Path{"/Muzyka"}};
 
     scene.press(*Key::from_string("Alt+U"));
-    shown.settled();
+    shown.settle();
 
     twa::IntakeForm* window = dynamic_cast<twa::IntakeForm*>(shown.layers->top());
 
@@ -2053,7 +2053,7 @@ TRIAL("Reviewing: the albums missing of an artist's discography suggested") {
     // MusicBrainz is asked once a second: eight times here.
     tal::testing::waited(__FILE__, __LINE__, "never came: the suggestions counted", desk.loop, [&] { return !window->intake()->recognizing() && !window->suggestions()->counting(); },
                          std::chrono::seconds{30});
-    shown.settled();
+    shown.settle();
 
     std::vector<std::string> added;
 
@@ -2074,7 +2074,7 @@ TRIAL("Reviewing: the albums missing of an artist's discography suggested") {
     OUGHT(std::none_of(window->detail().begin(), window->detail().end(), [](const std::string& line) { return line.find("I Might Be Wrong") != std::string::npos; }));
 
     scene.press(*Key::from_string("Ctrl+C"));
-    shown.settled();
+    shown.settle();
 
     SAME(desk.clipboard->held.value_or(""), std::string{"Radiohead · Kid A (2000)\n"});
 }

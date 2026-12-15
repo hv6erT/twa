@@ -95,8 +95,8 @@ TRIAL("Music: fpcalc beside the program") {
     SAME(program.name(), std::string_view{"fpcalc"});
     OUGHT(!tal::wait(desk.loop, twa::fpcalc_present(tal::Port<tal::fs::Files>{desk.memory})));
 
-    desk.folder(program.parent().stored());
-    desk.file(program.stored(), "program");
+    desk.make_folder(program.parent().stored());
+    desk.write_file(program.stored(), "program");
     OUGHT(tal::wait(desk.loop, twa::fpcalc_present(tal::Port<tal::fs::Files>{desk.memory})));
 
     desk.processes->add(std::string{program.stored()}, [](tal::Running& with) -> tal::Task<int> {

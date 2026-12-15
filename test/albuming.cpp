@@ -70,17 +70,17 @@ twa::Track track_at(Desk& desk, const std::string& where) {
 
 // The library of music /Muzyka: the nocturnes of Chopin in their folder, two tracks named only by
 // their numbers, with a cover.
-void stocked(Desk& desk) {
-    desk.folder("/Muzyka/Chopin/Nokturny (1996)");
-    desk.file("/Muzyka/Chopin/Nokturny (1996)/01 - Track 1.mp3", mp3({{"TPE2", "Chopin"}, {"TALB", "Nokturny"}, {"TIT2", "Track 1"}, {"TRCK", "1"}, {"TDRC", "1996-03-01"}}));
-    desk.file("/Muzyka/Chopin/Nokturny (1996)/02 - Track 2.mp3", mp3({{"TPE2", "Chopin"}, {"TALB", "Nokturny"}, {"TIT2", "Track 2"}, {"TRCK", "2"}, {"TDRC", "1996-03-01"}}));
-    desk.file("/Muzyka/Chopin/Nokturny (1996)/cover.jpg", "old cover");
+void stock(Desk& desk) {
+    desk.make_folder("/Muzyka/Chopin/Nokturny (1996)");
+    desk.write_file("/Muzyka/Chopin/Nokturny (1996)/01 - Track 1.mp3", mp3({{"TPE2", "Chopin"}, {"TALB", "Nokturny"}, {"TIT2", "Track 1"}, {"TRCK", "1"}, {"TDRC", "1996-03-01"}}));
+    desk.write_file("/Muzyka/Chopin/Nokturny (1996)/02 - Track 2.mp3", mp3({{"TPE2", "Chopin"}, {"TALB", "Nokturny"}, {"TIT2", "Track 2"}, {"TRCK", "2"}, {"TDRC", "1996-03-01"}}));
+    desk.write_file("/Muzyka/Chopin/Nokturny (1996)/cover.jpg", "old cover");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 }
 
 // MusicBrainz and the Cover Art Archive as the script of the network gives them: one release of
 // the nocturnes with the titles of the tracks, its front cover.
-void scripted(Desk& desk) {
+void script(Desk& desk) {
     desk.web->script = {
         Line{"/ws/2/release/?", 200, R"({"releases": [{"id": "r-1"}]})"},
         Line{"/ws/2/release/r-1?", 200,
@@ -104,13 +104,13 @@ struct Shown {
         (void)layers->open(screen);
         scene.show(document);
         screen->begin();
-        settled();
+        settle();
         screen->workspace().lay("cols2");
-        settled();
+        settle();
     }
 
     // Settles the loop of the desk and then the scene, twice.
-    void settled() const {
+    void settle() const {
         QUIETED(desk_.loop);
         scene_.wait(0ms);
         QUIETED(desk_.loop);
@@ -119,18 +119,18 @@ struct Shown {
 
     // Points the folder card at `name` and opens the card beside it with Alt+I, which becomes
     // active; an album card once the sources answered it (one question a second).
-    void opened(std::string_view name) const {
+    void open_card(std::string_view name) const {
         screen->workspace().activate(*screen->workspace().panes()[0]);
         folder().point(name);
-        settled();
+        settle();
         scene_.press(Key{U'i', Mods{.alt = true}});
-        settled();
+        settle();
         screen->workspace().activate(*screen->workspace().panes()[1]);
-        settled();
+        settle();
 
         if (AlbumCard* card = album()) UNTIL(desk_.loop, card->stage() == AlbumCard::Stage::ready && !card->asking());
 
-        settled();
+        settle();
     }
 
     // The folder card of the first pane.
@@ -181,12 +181,12 @@ TRIAL("Album: the card of an album, its tags written and taken back") {
     Desk desk;
     Scene scene{{.screen = {150, 44}}};
 
-    stocked(desk);
-    scripted(desk);
+    stock(desk);
+    script(desk);
 
     Shown shown{desk, scene};
 
-    shown.opened("Nokturny (1996)");
+    shown.open_card("Nokturny (1996)");
 
     AlbumCard* card = shown.album();
 
@@ -217,20 +217,20 @@ TRIAL("Album: the card of an album, its tags written and taken back") {
     if (shown.view().editor() != nullptr) shown.view().editor()->text = "Nokturn Es-dur op. 9 nr 2";
 
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.view().editor() == nullptr);
     OUGHT(shown.line_with("Track 2  → Nokturn Es-dur op. 9 nr 2").has_value());
 
     scene.press(Key{U'1'});
-    shown.settled();
+    shown.settle();
 
     SAME(card->picked(), std::optional<std::size_t>{});
     SAME(card->changes(), std::size_t{1});
 
     scene.press(Key{U'1'});
     scene.press(Key{U's', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     const twa::Track first = track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/01 - Track 1.mp3");
     const twa::Track other = track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/02 - Track 2.mp3");
@@ -246,14 +246,14 @@ TRIAL("Album: the card of an album, its tags written and taken back") {
     SAME(card->changes(), std::size_t{0});
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/01 - Track 1.mp3").title, std::string{"Track 1"});
     SAME(track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/01 - Track 1.mp3").recording_id, std::string{});
     SAME(track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/02 - Track 2.mp3").title, std::string{"Track 2"});
 
     scene.press(Key{U'y', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/02 - Track 2.mp3").title, std::string{"Nokturn Es-dur op. 9 nr 2"});
 }
@@ -264,12 +264,12 @@ TRIAL("Album: a track that cannot be written stops the writing") {
     Desk desk;
     Scene scene{{.screen = {150, 44}}};
 
-    stocked(desk);
-    scripted(desk);
+    stock(desk);
+    script(desk);
 
     Shown shown{desk, scene};
 
-    shown.opened("Nokturny (1996)");
+    shown.open_card("Nokturny (1996)");
 
     AlbumCard* card = shown.album();
 
@@ -279,9 +279,9 @@ TRIAL("Album: a track that cannot be written stops the writing") {
 
     SAME(card->changes(), std::size_t{2});
 
-    desk.file("/Muzyka/Chopin/Nokturny (1996)/01 - Track 1.mp3", "nie dźwięk");
+    desk.write_file("/Muzyka/Chopin/Nokturny (1996)/01 - Track 1.mp3", "nie dźwięk");
     scene.press(Key{U's', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!card->trouble().empty() && shown.standing_has(twa::said::album::failed(card->trouble())));
     SAME(card->written(), std::size_t{0});
@@ -300,10 +300,10 @@ TRIAL("Album: the card beside follows the active folder card, an album in music 
     Desk desk;
     Scene scene{{.screen = {180, 44}}};
 
-    stocked(desk);
-    scripted(desk);
-    desk.folder("/Filmy");
-    desk.file("/Filmy/film.txt", "film");
+    stock(desk);
+    script(desk);
+    desk.make_folder("/Filmy");
+    desk.write_file("/Filmy/film.txt", "film");
 
     Shown shown{desk, scene};
     twa::Workspace& space = shown.screen->workspace();
@@ -316,20 +316,20 @@ TRIAL("Album: the card beside follows the active folder card, an album in music 
     const auto went = [&](twa::FolderCard& folder, const char* where) {
         space.activate(*space.pane_of(folder));
         folder.go(Path{where});
-        shown.settled();
+        shown.settle();
     };
 
-    shown.opened("Nokturny (1996)");
+    shown.open_card("Nokturny (1996)");
 
     twa::FolderCard& first = shown.folder();
 
     SAME(beside().kind(), std::string{"album"});
 
     shown.screen->commands().find("card-new")->run();
-    shown.settled();
+    shown.settle();
     space.pick(beside());
     space.activate(*space.panes()[0]);
-    shown.settled();
+    shown.settle();
 
     OUGHT(follows(first) && space.panes()[1]->cards().size() == 2);
 
@@ -349,7 +349,7 @@ TRIAL("Album: the card beside follows the active folder card, an album in music 
     OUGHT(follows(first) && space.panes()[1]->cards().size() == 2);
 
     scene.press(Key{U'i', Mods{.alt = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(space.panes()[1]->cards().size(), std::size_t{2});
 
@@ -367,7 +367,7 @@ TRIAL("Album: the card beside follows the active folder card, an album in music 
     OUGHT(properties->pinned());
 
     first.point("film.txt");
-    shown.settled();
+    shown.settle();
 
     const twa::SheetRow* named = twa::row_in(properties->sheet(), "file.name");
 
@@ -379,14 +379,14 @@ TRIAL("Album: the card beside follows the active folder card, an album in music 
     OUGHT(follows(first) && !properties->pending().empty());
 
     properties->discard();
-    shown.settled();
+    shown.settle();
 
     SAME(beside().kind(), std::string{"album"});
     OUGHT(follows(first));
 
     went(first, "/Filmy");
     first.point("film.txt");
-    shown.settled();
+    shown.settle();
     properties = dynamic_cast<twa::PropertiesCard*>(&beside());
 
     if (properties == nullptr) {
@@ -404,14 +404,14 @@ TRIAL("Album: the card beside follows the active folder card, an album in music 
     SAME(beside().kind(), std::string{"properties"});
 
     properties->save();
-    shown.settled();
+    shown.settle();
 
     SAME(beside().kind(), std::string{"album"});
     OUGHT(follows(first));
 
     space.activate(*space.panes()[0]);
     shown.screen->commands().find("card-new")->run();
-    shown.settled();
+    shown.settle();
 
     auto& second = dynamic_cast<twa::FolderCard&>(*space.panes()[0]->card());
 
@@ -422,16 +422,16 @@ TRIAL("Album: the card beside follows the active folder card, an album in music 
     SAME(beside().kind(), std::string{"properties"});
 
     space.pick(first);
-    shown.settled();
+    shown.settle();
 
     OUGHT(follows(first));
     SAME(beside().kind(), std::string{"album"});
 
     space.lay("cols3");
-    shown.settled();
+    shown.settle();
     space.activate(*space.panes()[2]);
     shown.screen->commands().find("card-new")->run();
-    shown.settled();
+    shown.settle();
 
     auto& third = dynamic_cast<twa::FolderCard&>(*space.panes()[2]->card());
 
@@ -443,7 +443,7 @@ TRIAL("Album: the card beside follows the active folder card, an album in music 
 
     dynamic_cast<twa::Following&>(beside()).unfollow();
     space.pick(first);
-    shown.settled();
+    shown.settle();
 
     SAME(beside().kind(), std::string{"properties"});
     OUGHT(!follows(first) && dynamic_cast<twa::Following&>(beside()).source_id().empty());
@@ -456,14 +456,14 @@ TRIAL("Album: the album of its own folder on \"..\" and the sign of the card") {
     Desk desk;
     Scene scene{{.screen = {180, 44}}};
 
-    stocked(desk);
-    scripted(desk);
-    desk.folder("/Filmy");
+    stock(desk);
+    script(desk);
+    desk.make_folder("/Filmy");
 
     Shown shown{desk, scene};
     twa::Workspace& space = shown.screen->workspace();
 
-    shown.opened("Nokturny (1996)");
+    shown.open_card("Nokturny (1996)");
 
     const Path album{"/Muzyka/Chopin/Nokturny (1996)"};
     const auto shows = [&](const Path& where) {
@@ -481,14 +481,14 @@ TRIAL("Album: the album of its own folder on \"..\" and the sign of the card") {
 
     space.activate(*space.panes()[0]);
     shown.folder().go(album);
-    shown.settled();
+    shown.settle();
     shown.folder().cursor(0);
-    shown.settled();
+    shown.settle();
 
     OUGHT(!shown.folder().current().has_value() && shows(album));
 
     shown.folder().go(Path{"/Filmy"});
-    shown.settled();
+    shown.settle();
 
     SAME(space.panes()[1]->card()->kind(), std::string{"properties"});
     OUGHT(scene.where("◆ " + twa::said::sheet::title() + " → 1").has_value() && !scene.where("♫").has_value());
@@ -505,17 +505,17 @@ TRIAL("Album: the head with the cover at the left, as the properties of a film")
     Desk desk;
     Scene scene{{.screen = {180, 44}}};
 
-    stocked(desk);
-    desk.file("/Muzyka/Chopin/Nokturny (1996)/cover.jpg", std::string{twa::pictures::tmdb});
-    scripted(desk);
+    stock(desk);
+    desk.write_file("/Muzyka/Chopin/Nokturny (1996)/cover.jpg", std::string{twa::pictures::tmdb});
+    script(desk);
     desk.web->hold();
 
     Shown shown{desk, scene};
 
     shown.folder().point("Nokturny (1996)");
-    shown.settled();
+    shown.settle();
     scene.press(Key{U'i', Mods{.alt = true}});
-    shown.settled();
+    shown.settle();
 
     AlbumCard* card = shown.album();
 
@@ -531,7 +531,7 @@ TRIAL("Album: the head with the cover at the left, as the properties of a film")
 
     desk.web->release();
     UNTIL(desk.loop, card->stage() == AlbumCard::Stage::ready && !card->asking());
-    shown.settled();
+    shown.settle();
 
     SAME(*view.title().text, std::string{"Chopin · Nokturny"});
     SAME(*view.year().text, std::string{"(1996)"});
@@ -564,7 +564,7 @@ TRIAL("Album: the head with the cover at the left, as the properties of a film")
     (void)tal::wait(desk.loop, desk.memory->remove(Path{"/Muzyka/Chopin/Nokturny (1996)/cover.jpg"}));
     shown.folder().refresh();
     UNTIL(desk.loop, card->stage() == AlbumCard::Stage::ready && !card->asking() && card->cover().empty());
-    shown.settled();
+    shown.settle();
 
     const tal::Spot bare = scene.where("Chopin · Nokturny").value_or(tal::Spot{});
 
@@ -572,9 +572,9 @@ TRIAL("Album: the head with the cover at the left, as the properties of a film")
     OUGHT(scene.where(twa::said::item::no_cover()).has_value());
 
     shown.folder().go(Path{"/Muzyka"});
-    shown.settled();
+    shown.settle();
     UNTIL(desk.loop, card->stage() == AlbumCard::Stage::none);
-    shown.settled();
+    shown.settle();
 
     OUGHT(view.title().text->empty() && view.chips().texts().empty() && view.lines().empty());
     SAME(*view.standing().text, twa::said::album::none());
@@ -586,16 +586,16 @@ TRIAL("Album: the cover loads in its frame, then says it cannot be read") {
     Desk desk;
     Scene scene{{.screen = {180, 44}}};
 
-    stocked(desk);
-    desk.file("/Muzyka/Chopin/Nokturny (1996)/cover.jpg", "torn");
+    stock(desk);
+    desk.write_file("/Muzyka/Chopin/Nokturny (1996)/cover.jpg", "torn");
 
     Shown shown{desk, scene, true};
 
     desk.slow->held_files = {Path{"/Muzyka/Chopin/Nokturny (1996)/cover.jpg"}.text()};
     shown.folder().point("Nokturny (1996)");
-    shown.settled();
+    shown.settle();
     scene.press(Key{U'i', Mods{.alt = true}});
-    shown.settled();
+    shown.settle();
 
     AlbumCard* card = shown.album();
 
@@ -616,7 +616,7 @@ TRIAL("Album: the cover loads in its frame, then says it cannot be read") {
     desk.slow->held_files.clear();
     desk.slow->release();
     UNTIL(desk.loop, card->stage() == AlbumCard::Stage::ready);
-    shown.settled();
+    shown.settle();
 
     const std::string unreadable = twa::said::item::unreadable_cover();
 
@@ -632,12 +632,12 @@ TRIAL("Album: the best possible version marked by N and by its button") {
     Desk desk;
     Scene scene{{.screen = {180, 44}}};
 
-    stocked(desk);
-    scripted(desk);
+    stock(desk);
+    script(desk);
 
     Shown shown{desk, scene};
 
-    shown.opened("Nokturny (1996)");
+    shown.open_card("Nokturny (1996)");
 
     AlbumCard* card = shown.album();
 
@@ -646,7 +646,7 @@ TRIAL("Album: the best possible version marked by N and by its button") {
     if (card == nullptr) return;
 
     UNTIL(desk.loop, card->best().has_value());
-    shown.settled();
+    shown.settle();
 
     const twa::AlbumView& view = shown.view();
     const tal::Port<tal::fs::Files> files{desk.memory};
@@ -661,7 +661,7 @@ TRIAL("Album: the best possible version marked by N and by its button") {
     OUGHT(view.standing().text->find(twa::said::album::best()) == std::string::npos);
 
     scene.press(Key{key});
-    shown.settled();
+    shown.settle();
 
     const std::string print = tal::wait(desk.loop, twa::item_printed(files, Path{"/Muzyka"}, Path{"/Muzyka/Chopin/Nokturny (1996)"}, true));
 
@@ -671,7 +671,7 @@ TRIAL("Album: the best possible version marked by N and by its button") {
     OUGHT(marks().front().mark == twa::Mark::best && marks().front().place == "Chopin/Nokturny (1996)" && marks().front().print == print);
 
     scene.click(*scene.where(twa::said::album::best_button()));
-    shown.settled();
+    shown.settle();
 
     OUGHT(!card->best().value_or(true));
     OUGHT(marks().empty());

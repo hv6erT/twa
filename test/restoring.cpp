@@ -78,7 +78,7 @@ TRIAL("Restoring: the layout with its cards, with its folders only, or nothing")
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
-    desk.folder("/home/A");
+    desk.make_folder("/home/A");
 
     {
         Shown shown{desk, scene, std::string{kept_state}, "{}"};
@@ -113,10 +113,10 @@ TRIAL("Restoring: the orders and columns chosen in folders, kept with the state"
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
-    desk.folder("/home/A");
-    desk.folder("/home/B");
-    desk.file("/home/A/small.txt", "s");
-    desk.file("/home/A/large.txt", std::string(100, 'l'));
+    desk.make_folder("/home/A");
+    desk.make_folder("/home/B");
+    desk.write_file("/home/A/small.txt", "s");
+    desk.write_file("/home/A/large.txt", std::string(100, 'l'));
 
     std::optional<std::string> state;
 

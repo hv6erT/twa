@@ -63,7 +63,7 @@ struct Shown {
 };
 
 // Settles the loop of `desk` and then the scene.
-void settled(Desk& desk, Scene& scene) {
+void settle(Desk& desk, Scene& scene) {
     QUIETED(desk.loop);
     scene.wait(0ms);
 }
@@ -86,7 +86,7 @@ TRIAL("About: a card of the program, its licences whole, this copy copied") {
     Shown shown{desk, scene};
 
     shown.screen->commands().find("about")->run();
-    settled(desk, scene);
+    settle(desk, scene);
 
     auto* card = dynamic_cast<AboutCard*>(shown.card());
 
@@ -121,18 +121,18 @@ TRIAL("About: a card of the program, its licences whole, this copy copied") {
 
     view().places().current = 1;
     scene.press(Key{Code::down});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.document.focused(), static_cast<tal::Node*>(&view().copying()));
 
     scene.press(Key{Code::down});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.document.focused(), static_cast<tal::Node*>(&view().licences()));
     SAME(*view().licences().current, std::size_t{0});
 
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     auto* licence = dynamic_cast<LicenceCard*>(shown.card());
 
@@ -142,42 +142,42 @@ TRIAL("About: a card of the program, its licences whole, this copy copied") {
     OUGHT(twa::licence_text(twa::Licence::tal).starts_with("MIT License"));
 
     shown.screen->commands().find("about")->run();
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(shown.card() == card);
 
     view().licences().current = 1;
     view().licences().focus();
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(dynamic_cast<LicenceCard*>(shown.card()) != nullptr && dynamic_cast<LicenceCard*>(shown.card())->licence() == twa::Licence::tal);
     SAME(shown.card()->title(), twa::said::about_card::licence_title(twa::said::about_card::tal()));
     OUGHT(scene.where("MIT License").has_value());
 
     shown.screen->commands().find("about")->run();
-    settled(desk, scene);
+    settle(desk, scene);
     view().places().current = 0;
     view().places().focus();
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     const auto* folder = dynamic_cast<twa::FolderCard*>(shown.card());
 
     OUGHT(folder != nullptr && folder->folder() == card->settings().parent());
 
     shown.screen->commands().find("about")->run();
-    settled(desk, scene);
+    settle(desk, scene);
     view().places().current = 1;
     view().places().focus();
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(!desk.processes->started().empty());
     OUGHT(!desk.processes->started().empty() && desk.processes->started().back().arguments == std::vector<std::string>{std::string{twa::project_site}});
 
     scene.press(*Key::from_string("Ctrl+C"));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(desk.clipboard->held.has_value());
     SAME(*desk.clipboard->held, card->copy_text());
@@ -189,7 +189,7 @@ TRIAL("About: a card of the program, its licences whole, this copy copied") {
 
     desk.clipboard->takes = false;
     scene.click(view().copying());
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(card->copied(), std::optional<bool>{false});
     OUGHT(scene.where(twa::said::about_card::uncopied()).has_value());
@@ -203,7 +203,7 @@ TRIAL("About: this copy and the licences side by side, one over the other when n
         Shown shown{desk, scene};
 
         shown.screen->commands().find("about")->run();
-        settled(desk, scene);
+        settle(desk, scene);
 
         const std::optional<tal::Spot> copy = scene.where(twa::said::about_card::copy());
         const std::optional<tal::Spot> licences = scene.where(twa::said::about_card::licences());
@@ -226,7 +226,7 @@ TRIAL("About: letters for the pictures, lines under the headings, the keys marke
     Shown shown{desk, scene};
 
     shown.screen->commands().find("about")->run();
-    settled(desk, scene);
+    settle(desk, scene);
 
     auto& view = dynamic_cast<twa::AboutView&>(*shown.screen->workspace().active()->view());
     const auto box_of = [](const tal::Node& one) {
@@ -274,13 +274,13 @@ TRIAL("About: the licences of fpcalc only with fpcalc beside the program") {
     Scene scene{{.screen = {120, 40}}};
     const tal::Path fpcalc = twa::fpcalc_path();
 
-    desk.folder(fpcalc.parent().stored());
-    desk.file(fpcalc.stored(), "program");
+    desk.make_folder(fpcalc.parent().stored());
+    desk.write_file(fpcalc.stored(), "program");
 
     Shown shown{desk, scene};
 
     shown.screen->commands().find("about")->run();
-    settled(desk, scene);
+    settle(desk, scene);
 
     auto* view = dynamic_cast<twa::AboutView*>(shown.screen->workspace().active()->view());
 

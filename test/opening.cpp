@@ -52,12 +52,12 @@ using twa::Showing;
 using twa::trial::Desk;
 
 // A desk with a home of a folder, a text, an empty file, a file of other bytes and a PNG image.
-void furnished(Desk& desk) {
-    desk.folder("/home/A");
-    desk.folder("/home/A/inner");
-    desk.file("/home/b.txt", "first line\nsecond line\n");
-    desk.file("/home/c.empty", "");
-    desk.file("/home/d.bin", std::string{"\x01\x00\x02", 3});
+void furnish(Desk& desk) {
+    desk.make_folder("/home/A");
+    desk.make_folder("/home/A/inner");
+    desk.write_file("/home/b.txt", "first line\nsecond line\n");
+    desk.write_file("/home/c.empty", "");
+    desk.write_file("/home/d.bin", std::string{"\x01\x00\x02", 3});
 
     const tal::media::Pixels dot{tal::media::Size{2, 2}, {tal::media::Still{tal::Bytes(16, std::byte{0x80}), {}}}};
 
@@ -140,7 +140,7 @@ TRIAL("Preview: a text, an image, and notes for the rest") {
     Scene scene{{.screen = {60, 10}}};
     Document document{scene.time()};
 
-    furnished(desk);
+    furnish(desk);
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     const auto card = std::make_shared<PreviewCard>(files, entry_of(desk, "/home/b.txt"));
@@ -194,7 +194,7 @@ TRIAL("Properties: the properties of an entry") {
     Desk desk;
     Document document;
 
-    furnished(desk);
+    furnish(desk);
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     const auto file = std::make_shared<PropertiesCard>(files, entry_of(desk, "/home/b.txt"));
@@ -237,7 +237,7 @@ TRIAL("Following: a preview and the properties follow the cursor, and come back 
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
-    furnished(desk);
+    furnish(desk);
 
     std::optional<std::string> kept;
 
@@ -338,7 +338,7 @@ TRIAL("Open in: here, in another pane, in a new card here") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene};
     twa::Workspace& space = shown.screen->workspace();
@@ -428,7 +428,7 @@ TRIAL("Menu: the right button on an entry") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene};
     twa::Workspace& space = shown.screen->workspace();
@@ -472,7 +472,7 @@ TRIAL("History: the menu of the folders behind and ahead") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene};
     FolderCard& view = shown.folder(1);
@@ -508,7 +508,7 @@ TRIAL("History: the menu of the folders behind and ahead") {
 TRIAL("Layout: previews and properties read back") {
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
 
     const tal::json::Value record = tal::json::parsed(R"({"cards": [
         {"kind": "folder", "id": "v900", "path": "/home"},

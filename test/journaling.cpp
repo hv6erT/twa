@@ -36,12 +36,12 @@ using twa::Stage;
 using twa::trial::Desk;
 
 // A desk with a home of a folder (with a file inside), two files, and a folder to put things in.
-void furnished(Desk& desk) {
-    desk.folder("/home/A");
-    desk.file("/home/A/a.txt", "12345");
-    desk.file("/home/b.txt", "bee");
-    desk.file("/home/c.txt", "sea!");
-    desk.folder("/work");
+void furnish(Desk& desk) {
+    desk.make_folder("/home/A");
+    desk.write_file("/home/A/a.txt", "12345");
+    desk.write_file("/home/b.txt", "bee");
+    desk.write_file("/home/c.txt", "sea!");
+    desk.make_folder("/work");
 }
 
 // The entry at `where` on `files`.
@@ -82,7 +82,7 @@ std::vector<Operation::Deed> deeds_of(const Journal::Record& one) {
 TRIAL("Journal: changes recorded, undone and redone in turn") {
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     const auto queue = std::make_shared<Operations>();
@@ -147,7 +147,7 @@ TRIAL("Journal: changes recorded, undone and redone in turn") {
 
     OUGHT(journal.undo(files) != nullptr);
     QUIETED(desk.loop);
-    desk.gone("/work");
+    desk.remove("/work");
 
     OUGHT(journal.redo(files) != nullptr);
     QUIETED(desk.loop);
@@ -162,7 +162,7 @@ TRIAL("Journal: changes recorded, undone and redone in turn") {
 TRIAL("Journal: a new change drops the redo; erased steps stay; a taken place asks") {
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     const auto queue = std::make_shared<Operations>();
@@ -176,7 +176,7 @@ TRIAL("Journal: a new change drops the redo; erased steps stay; a taken place as
 
     OUGHT(there(desk, "/home/b.txt"));
 
-    desk.file("/work/b.txt", "old");
+    desk.write_file("/work/b.txt", "old");
 
     const std::shared_ptr<Operation> skipped = queue->add(Operation::Kind::copy, files, {entry_of(desk, files, "/home/b.txt")}, Path{"/work"});
 
@@ -187,7 +187,7 @@ TRIAL("Journal: a new change drops the redo; erased steps stay; a taken place as
     OUGHT(skipped->stage() == Stage::done);
     SAME(journal.records().size(), std::size_t{1});
 
-    desk.gone("/work/b.txt");
+    desk.remove("/work/b.txt");
 
     (void)queue->add(Operation::Kind::erase, files, {entry_of(desk, files, "/home/A")});
     QUIETED(desk.loop);
@@ -199,7 +199,7 @@ TRIAL("Journal: a new change drops the redo; erased steps stay; a taken place as
 
     (void)queue->add(Operation::Kind::move, files, {entry_of(desk, files, "/home/b.txt"), entry_of(desk, files, "/home/c.txt")}, Path{"/work"});
     QUIETED(desk.loop);
-    desk.file("/home/b.txt", "other");
+    desk.write_file("/home/b.txt", "other");
 
     const std::shared_ptr<Operation> back = journal.undo(files);
 
@@ -217,7 +217,7 @@ TRIAL("Journal: a new change drops the redo; erased steps stay; a taken place as
     SAME(text_of(desk, "/home/b.txt"), std::string{"other"});
     SAME(journal.entry(0, 2).text, twa::said::journal::partly());
 
-    desk.gone("/home/b.txt");
+    desk.remove("/home/b.txt");
 
     OUGHT(journal.undo(files) != nullptr);
     QUIETED(desk.loop);
@@ -233,8 +233,8 @@ TRIAL("Journal: a new change drops the redo; erased steps stay; a taken place as
 TRIAL("Journal: a replaced file comes back; a gone folder is made again; no trash asks") {
     Desk desk;
 
-    furnished(desk);
-    desk.file("/work/b.txt", "old");
+    furnish(desk);
+    desk.write_file("/work/b.txt", "old");
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     const auto queue = std::make_shared<Operations>();
@@ -258,7 +258,7 @@ TRIAL("Journal: a replaced file comes back; a gone folder is made again; no tras
 
     (void)queue->add(Operation::Kind::move, files, {entry_of(desk, files, "/home/A/a.txt")}, Path{"/work"});
     QUIETED(desk.loop);
-    desk.gone("/home/A");
+    desk.remove("/home/A");
     (void)journal.undo(files);
     QUIETED(desk.loop);
 
@@ -294,7 +294,7 @@ TRIAL("Journal: a replaced file comes back; a gone folder is made again; no tras
 TRIAL("Journal: written, read back, kept in its file, no more than the most") {
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     const auto queue = std::make_shared<Operations>();
@@ -304,7 +304,7 @@ TRIAL("Journal: written, read back, kept in its file, no more than the most") {
     journal.keep(files, Path{"/settings/twa/journal.log"});
     (void)queue->add(Operation::Kind::copy, files, {entry_of(desk, files, "/home/b.txt")}, Path{"/work"});
     QUIETED(desk.loop);
-    desk.folder("/work/new");
+    desk.make_folder("/work/new");
     journal.note(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, Path{"/work/new"}, {}, {}, {}}});
     QUIETED(desk.loop);
     (void)journal.undo(files);
@@ -373,7 +373,7 @@ TRIAL("Journal: written, read back, kept in its file, no more than the most") {
 TRIAL("Journal: a journal of a newer twa is read but not written over") {
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     const std::string newer = R"({"version": 2, "records": [], "more": {"x": 1}})";
@@ -381,9 +381,9 @@ TRIAL("Journal: a journal of a newer twa is read but not written over") {
 
     OUGHT(journal.written().starts_with(R"({"version":2})" "\n"));
 
-    desk.folder("/settings");
-    desk.folder("/settings/twa");
-    desk.file("/settings/twa/journal.json", newer);
+    desk.make_folder("/settings");
+    desk.make_folder("/settings/twa");
+    desk.write_file("/settings/twa/journal.json", newer);
 
     OUGHT(journal.read(newer));
     OUGHT(journal.newer());
@@ -411,7 +411,7 @@ TRIAL("Journal: a journal of a newer twa is read but not written over") {
 TRIAL("Journal: kept as a log, a change added at its end, folded when it grew") {
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     const auto lines = [&desk] {

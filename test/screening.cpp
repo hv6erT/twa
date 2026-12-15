@@ -137,7 +137,7 @@ TRIAL("Screen: the commands on their keys") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
-    desk.folder("/home/A");
+    desk.make_folder("/home/A");
 
     Shown shown{desk, scene};
     Screen& screen = *shown.screen;
@@ -253,7 +253,7 @@ TRIAL("Screen: a pane chosen by keys and the mouse") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
 
-    desk.folder("/home/A");
+    desk.make_folder("/home/A");
 
     Shown shown{desk, scene};
     Screen& screen = *shown.screen;
@@ -313,7 +313,7 @@ TRIAL("Screen: the strips of cards and the foot of the screen with the mouse") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
 
-    desk.folder("/home/A");
+    desk.make_folder("/home/A");
 
     Shown shown{desk, scene};
     Screen& screen = *shown.screen;
@@ -377,7 +377,7 @@ TRIAL("Screen: the columns of a folder chosen on the titles of its columns") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
 
-    desk.folder("/home/A");
+    desk.make_folder("/home/A");
 
     Shown shown{desk, scene};
     auto& card = dynamic_cast<twa::FolderCard&>(*shown.screen->workspace().active()->card());
@@ -438,8 +438,8 @@ TRIAL("Screen: the menu of a card on the strip of its pane") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
 
-    desk.folder("/home/A");
-    desk.folder("/home/B");
+    desk.make_folder("/home/A");
+    desk.make_folder("/home/B");
 
     Shown shown{desk, scene};
     Screen& screen = *shown.screen;
@@ -779,7 +779,7 @@ TRIAL("Screen: the layout and the settings kept and read back, a broken layout k
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
-    desk.folder("/home/A");
+    desk.make_folder("/home/A");
 
     std::optional<std::string> kept;
     std::string settings;
@@ -796,7 +796,7 @@ TRIAL("Screen: the layout and the settings kept and read back, a broken layout k
         (void)shown.screen->options().toggle(2);
         (void)shown.screen->options().shift(0, false);
         kept = shown.screen->layout();
-        settings = twa::trial::kept(desk, shown.screen->options().settings());
+        settings = twa::trial::keep_settings(desk, shown.screen->options().settings());
     }
 
     OUGHT(kept.has_value());
@@ -812,7 +812,7 @@ TRIAL("Screen: the layout and the settings kept and read back, a broken layout k
         const auto journal = std::find_if(cards.begin(), cards.end(), [](twa::Card* one) { return dynamic_cast<twa::JournalCard*>(one) != nullptr; });
 
         OUGHT(journal != cards.end() && dynamic_cast<twa::JournalCard&>(**journal).journal().get() == &shown.screen->journal());
-        SAME(twa::trial::kept(desk, shown.screen->options().settings()), settings);
+        SAME(twa::trial::keep_settings(desk, shown.screen->options().settings()), settings);
         SAME(shown.screen->options().offered().front(), std::string{"cols2"});
         SAME(shown.screen->options().offered().size(), std::size_t{7});
         OUGHT(shown.layers->top() == shown.screen.get());
@@ -888,10 +888,10 @@ TRIAL("Options: the layouts read back") {
     OUGHT(again.toggle(2));
     OUGHT(again.shift(0, false));
     SAME(altered, 2);
-    OUGHT(twa::trial::kept(desk, again.settings()).find(R"("hidden": [)") != std::string::npos);
+    OUGHT(twa::trial::keep_settings(desk, again.settings()).find(R"("hidden": [)") != std::string::npos);
     OUGHT(again.toggle(2));
     OUGHT(again.shift(0, false));
-    SAME(tal::json::written(tal::json::parsed(twa::trial::kept(desk, again.settings()))), std::string{R"({"version":1})"});
+    SAME(tal::json::written(tal::json::parsed(twa::trial::keep_settings(desk, again.settings()))), std::string{R"({"version":1})"});
 }
 
 // The bar over the panes: "⊞ Layout" alone a cell from the right end, after its key F9 (a click on
@@ -919,7 +919,7 @@ TRIAL("Screen: a card carried onto the layout goes into the pane of the cell pic
     Desk desk;
     Scene scene{{.screen = {120, 34}}};
 
-    desk.folder("/home/A");
+    desk.make_folder("/home/A");
 
     Shown shown{desk, scene};
     twa::Workspace& space = shown.screen->workspace();
@@ -981,9 +981,9 @@ TRIAL("Screen: the bar over the panes, an empty pane and the window that opens a
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
-    desk.folder("/home/A");
-    desk.folder("/home/B");
-    desk.file("/home/f.txt", "f");
+    desk.make_folder("/home/A");
+    desk.make_folder("/home/B");
+    desk.write_file("/home/f.txt", "f");
 
     Shown shown{desk, scene};
     Screen& screen = *shown.screen;
@@ -1267,7 +1267,7 @@ TRIAL("Screen: the bar over the panes, an empty pane and the window that opens a
 TRIAL("FolderTree: this computer over the volumes, the inner volume leading") {
     Desk desk;
 
-    desk.folder("/media/stick/in");
+    desk.make_folder("/media/stick/in");
     desk.slow->added.push_back(tal::fs::Volume{Path{"/media/stick"}, "", "Stick", "fat", false, true, 1000, 250});
 
     auto tree = std::make_shared<twa::FolderTree>(tal::Port<tal::fs::Files>{desk.slow}, std::vector<twa::PaneFolder>{twa::PaneFolder{Path{}, 2}});

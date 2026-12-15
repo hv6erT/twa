@@ -98,7 +98,7 @@ struct Shown {
 };
 
 // Settles the loop of `desk` and then the scene.
-void settled(Desk& desk, Scene& scene) {
+void settle(Desk& desk, Scene& scene) {
     QUIETED(desk.loop);
     scene.wait(0ms);
 }
@@ -207,17 +207,17 @@ TRIAL("Filter: the options kept in the settings and read back") {
 
     options.filtering(all);
 
-    OUGHT(twa::trial::kept(desk, options.settings()).find("\"pattern\"") != std::string::npos);
+    OUGHT(twa::trial::keep_settings(desk, options.settings()).find("\"pattern\"") != std::string::npos);
     SAME(twa::Options{twa::trial::settings_of(desk)}.filtering(), all);
 
     options.filtering(Filtering{Matching::mask});
-    (void)twa::trial::kept(desk, options.settings());
+    (void)twa::trial::keep_settings(desk, options.settings());
 
     SAME(twa::Options{twa::trial::settings_of(desk)}.filtering(), Filtering{Matching::mask});
 
     options.filtering(Filtering{});
 
-    SAME(tal::json::written(tal::json::parsed(twa::trial::kept(desk, options.settings()))), std::string{R"({"version":1})"});
+    SAME(tal::json::written(tal::json::parsed(twa::trial::keep_settings(desk, options.settings()))), std::string{R"({"version":1})"});
     SAME(twa::Options{twa::trial::settings_of(desk, R"({"filter": {"matching": "odd", "cased": 1, "folders": true}})")}.filtering(),
          (Filtering{Matching::text, false, false, false, true}));
 
@@ -236,12 +236,12 @@ TRIAL("Filter: the line in a folder view") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
-    desk.folder("/home/A");
-    desk.file("/home/A/x.txt", "x");
-    desk.file("/home/raport.txt", "r");
-    desk.file("/home/Rachunek.pdf", "r");
-    desk.file("/home/zdjęcie.jpg", "z");
-    desk.file("/home/żółw.png", "z");
+    desk.make_folder("/home/A");
+    desk.write_file("/home/A/x.txt", "x");
+    desk.write_file("/home/raport.txt", "r");
+    desk.write_file("/home/Rachunek.pdf", "r");
+    desk.write_file("/home/zdjęcie.jpg", "z");
+    desk.write_file("/home/żółw.png", "z");
 
     Shown shown{desk, scene};
     FolderCard& card = shown.folder();
@@ -252,7 +252,7 @@ TRIAL("Filter: the line in a folder view") {
     card.toggle();
     card.point("Rachunek.pdf");
     scene.press(Key{U'f', Mods{.ctrl = true}});
-    settled(desk, scene);
+    settle(desk, scene);
 
     FolderView& view = shown.view();
 
@@ -260,14 +260,14 @@ TRIAL("Filter: the line in a folder view") {
     SAME(shown.document.focused(), static_cast<tal::Node*>(view.filter_field()));
 
     scene.type("ra");
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.names(), (std::vector<std::string>{"..", "Rachunek.pdf", "raport.txt"}));
     SAME(std::string{card.current()->where.name()}, std::string{"Rachunek.pdf"});
     SAME(card.marked().size(), std::size_t{1});
 
     card.select_all(false);
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(view.status(), twa::said::folder::summary(2, "2"));
     SAME(*view.filter_count()->text, twa::said::folder::counted("2", "5"));
@@ -276,12 +276,12 @@ TRIAL("Filter: the line in a folder view") {
 
     scene.press(Key{U'c', Mods{.ctrl = true, .alt = true}});
     scene.press(Key{U'\u0163', Mods{.alt = true}});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(!view.switches()[2]->has_class("on"));
 
     scene.press(Key{U'c', Mods{.alt = true}});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.names(), (std::vector<std::string>{"..", "raport.txt"}));
     OUGHT(view.switches()[2]->has_class("on"));
@@ -290,13 +290,13 @@ TRIAL("Filter: the line in a folder view") {
 
     scene.press(Key{U'c', Mods{.alt = true}});
     scene.press(Key{U'f', Mods{.alt = true}});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.names(), (std::vector<std::string>{"..", "A", "Rachunek.pdf", "raport.txt"}));
     OUGHT(view.switches()[5]->has_class("on"));
 
     scene.press(Key{U'n', Mods{.alt = true}});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.names(), (std::vector<std::string>{"..", "A", "zdjęcie.jpg", "żółw.png"}));
 
@@ -305,12 +305,12 @@ TRIAL("Filter: the line in a folder view") {
     scene.press(Key{Code::backspace});
     scene.press(Key{Code::backspace});
     scene.type("zo");
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.names(), (std::vector<std::string>{".."}));
 
     scene.press(Key{U'a', Mods{.alt = true}});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.names(), (std::vector<std::string>{"..", "żółw.png"}));
 
@@ -319,13 +319,13 @@ TRIAL("Filter: the line in a folder view") {
     scene.press(Key{Code::backspace});
     scene.press(Key{Code::backspace});
     scene.type("*.txt");
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.names(), (std::vector<std::string>{"..", "raport.txt"}));
     OUGHT(view.switches()[0]->has_class("on"));
 
     scene.press(Key{U'r', Mods{.alt = true}});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(!view.switches()[0]->has_class("on"));
     OUGHT(view.switches()[1]->has_class("on"));
@@ -336,30 +336,30 @@ TRIAL("Filter: the line in a folder view") {
     for (int one = 0; one < 5; ++one) scene.press(Key{Code::backspace});
 
     scene.type("^r");
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(!view.filter_field()->has_class("wrong"));
     SAME(shown.names(), (std::vector<std::string>{"..", "Rachunek.pdf", "raport.txt"}));
 
     scene.press(Key{Code::up});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(std::string{card.current()->where.name()}, std::string{"Rachunek.pdf"});
 
     scene.press(Key{Code::down});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(std::string{card.current()->where.name()}, std::string{"raport.txt"});
 
     scene.click(scene.where(".*").value_or(tal::Spot{}));
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(!view.switches()[1]->has_class("on"));
     SAME(shown.document.focused(), static_cast<tal::Node*>(view.filter_field()));
 
     scene.press(Key{U'c', Mods{.alt = true}});
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(view.filter_field() == nullptr);
     SAME(card.filter().text(), std::string{"^r"});
@@ -368,22 +368,22 @@ TRIAL("Filter: the line in a folder view") {
     SAME(view.status(), twa::said::folder::filtered("^r", "0", "5"));
 
     shown.screen->show_filter();
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(view.switches()[2]->has_class("on"));
 
     scene.type("a");
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(card.filter().text(), std::string{"^ra"});
 
     scene.press(Key{Code::backspace});
     scene.press(Key{U'c', Mods{.alt = true}});
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     scene.press(Key{Code::escape});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(card.filter().empty());
     SAME(shown.names().size(), std::size_t{6});
@@ -392,10 +392,10 @@ TRIAL("Filter: the line in a folder view") {
     scene.press(Key{U'f', Mods{.ctrl = true}});
     scene.type("a");
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
     card.point("A");
     scene.press(Key{Code::enter});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(card.folder(), Path{"/home/A"});
     OUGHT(card.filter().empty());
@@ -403,36 +403,36 @@ TRIAL("Filter: the line in a folder view") {
     SAME(shown.names(), (std::vector<std::string>{"..", "x.txt"}));
 
     scene.press(Key{U'f', Mods{.ctrl = true}});
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(card.filter().how(), Filtering{});
     OUGHT(!view.switches()[2]->has_class("on"));
 
     scene.type("q");
-    settled(desk, scene);
+    settle(desk, scene);
 
     SAME(shown.names(), (std::vector<std::string>{".."}));
 
     card.go(Path{"/home"});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(view.filter_field() == nullptr);
 
     card.go(Path{});
-    settled(desk, scene);
+    settle(desk, scene);
     scene.press(Key{U'f', Mods{.ctrl = true}});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(view.filter_field() == nullptr);
 
     card.go(Path{"/home/A"});
-    settled(desk, scene);
+    settle(desk, scene);
     scene.press(Key{U'f', Mods{.ctrl = true}});
     scene.type("q");
-    settled(desk, scene);
+    settle(desk, scene);
 
     scene.press(Key{Code::escape});
-    settled(desk, scene);
+    settle(desk, scene);
 
     OUGHT(view.filter_field() == nullptr);
     OUGHT(card.filter().empty());

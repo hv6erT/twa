@@ -49,13 +49,13 @@ using twa::Sorting;
 using twa::trial::Desk;
 
 // A desk with the home of the trials: two folders and three files of different sizes.
-void furnished(Desk& desk) {
-    desk.folder("/home/b");
-    desk.folder("/home/A");
-    desk.folder("/home/A/inner");
-    desk.file("/home/c.txt", "0123456789");
-    desk.file("/home/a10.txt", "0");
-    desk.file("/home/a9.txt", "01234");
+void furnish(Desk& desk) {
+    desk.make_folder("/home/b");
+    desk.make_folder("/home/A");
+    desk.make_folder("/home/A/inner");
+    desk.write_file("/home/c.txt", "0123456789");
+    desk.write_file("/home/a10.txt", "0");
+    desk.write_file("/home/a9.txt", "01234");
 }
 
 // The names of the marked entries of `folder` in order.
@@ -88,7 +88,7 @@ TRIAL("FolderView: entries in order, folders first, the way up first") {
     Scene scene{{.screen = {60, 12}}};
     Document document{scene.time()};
 
-    furnished(desk);
+    furnish(desk);
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"});
     FolderCard& folder = *card;
@@ -194,9 +194,9 @@ TRIAL("FolderView: every column sorts, the next one in turn") {
     Scene scene{{.screen = {72, 12}}};
     Document document{scene.time()};
 
-    desk.file("/home/a.txt", "a");
-    desk.file("/home/b.txt", "b");
-    desk.file("/home/c.txt", "c");
+    desk.write_file("/home/a.txt", "a");
+    desk.write_file("/home/b.txt", "b");
+    desk.write_file("/home/c.txt", "c");
     desk.slow->born = {{"a.txt", std::chrono::system_clock::time_point{2h}}, {"b.txt", std::nullopt}, {"c.txt", std::chrono::system_clock::time_point{1h}}};
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.slow}, Path{"/home"});
@@ -242,7 +242,7 @@ TRIAL("FolderView: in and out, the cursor on the folder left, back and forward")
     Scene scene{{.screen = {60, 12}}};
     Document document{scene.time()};
 
-    furnished(desk);
+    furnish(desk);
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"});
     FolderCard& folder = *card;
@@ -383,7 +383,7 @@ TRIAL("FolderView: marks by keys and clicks, kept over a new read and a change o
     Scene scene{{.screen = {60, 12}}};
     Document document{scene.time()};
 
-    furnished(desk);
+    furnish(desk);
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"});
     FolderCard& folder = *card;
@@ -476,28 +476,28 @@ TRIAL("FolderView: marks by keys and clicks, kept over a new read and a change o
     SAME(marked_names(folder), (std::vector<std::string>{"b", "a9.txt", "a10.txt", "c.txt"}));
     SAME(under(folder), std::string{"b"});
 
-    desk.file("/home/a1.txt", "new");
+    desk.write_file("/home/a1.txt", "new");
     QUIETED(desk.loop);
 
     SAME(folder.names(), (std::vector<std::string>{"..", "A", "b", "a1.txt", "a9.txt", "a10.txt", "c.txt"}));
     SAME(marked_names(folder), (std::vector<std::string>{"b", "a9.txt", "a10.txt", "c.txt"}));
     SAME(under(folder), std::string{"b"});
 
-    desk.gone("/home/b");
+    desk.remove("/home/b");
     QUIETED(desk.loop);
 
     SAME(marked_names(folder), (std::vector<std::string>{"a9.txt", "a10.txt", "c.txt"}));
     SAME(under(folder), std::string{"a1.txt"});
 
     folder.point("c.txt");
-    desk.gone("/home/c.txt");
+    desk.remove("/home/c.txt");
     QUIETED(desk.loop);
 
     SAME(under(folder), std::string{"a10.txt"});
 
     folder.point("a9.txt");
-    desk.gone("/home/a9.txt");
-    desk.gone("/home/a10.txt");
+    desk.remove("/home/a9.txt");
+    desk.remove("/home/a10.txt");
     QUIETED(desk.loop);
 
     SAME(under(folder), std::string{"a1.txt"});
@@ -540,7 +540,7 @@ TRIAL("FolderView: signs of kinds, the room left, the right button marking") {
     Scene scene{{.screen = {60, 12}}};
     Document document{scene.time()};
 
-    furnished(desk);
+    furnish(desk);
     desk.slow->volume_size = 1000000000;
     desk.slow->volume_free = 250000000;
 
@@ -583,7 +583,7 @@ TRIAL("FolderView: a long read spins and stops") {
     Scene scene{{.screen = {60, 12}}};
     Document document{scene.time()};
 
-    furnished(desk);
+    furnish(desk);
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.slow}, Path{"/home"});
     FolderCard& folder = *card;
@@ -648,7 +648,7 @@ TRIAL("FolderView: letters move the cursor to a name") {
     Scene scene{{.screen = {60, 12}}};
     Document document{scene.time()};
 
-    furnished(desk);
+    furnish(desk);
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"});
     FolderCard& folder = *card;
@@ -688,7 +688,7 @@ TRIAL("FolderCard: its record") {
     Scene scene{{.screen = {60, 12}}};
     Document document{scene.time()};
 
-    furnished(desk);
+    furnish(desk);
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"}, Sorting{Order::size, true});
     FolderCard& folder = *card;
@@ -723,7 +723,7 @@ TRIAL("FolderView: two views of one card share the cursor and the marks") {
     Scene scene{{.screen = {80, 12}}};
     Document document{scene.time()};
 
-    furnished(desk);
+    furnish(desk);
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"});
     tal::Row& row = document.children().add<tal::Row>();
@@ -796,7 +796,7 @@ TRIAL("FolderView: two views of one card share the cursor and the marks") {
 TRIAL("FolderCard: where entries dropped on a row go") {
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
     (void)tal::wait(desk.loop, desk.memory->link(Path{"/home/near"}, Path{"A/inner"}));
     (void)tal::wait(desk.loop, desk.memory->link(Path{"/home/back"}, Path{"../home/A"}));
     (void)tal::wait(desk.loop, desk.memory->link(Path{"/home/far"}, Path{"/home/A/inner"}));
@@ -846,7 +846,7 @@ TRIAL("FolderView: this computer, its volumes") {
     Scene scene{{.screen = {70, 8}}};
     Document document{scene.time()};
 
-    desk.folder("/media/stick");
+    desk.make_folder("/media/stick");
     desk.slow->added.push_back(tal::fs::Volume{Path{"/media/stick"}, "", "Stick", "fat", false, true, 1000, 250});
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.slow}, Path{});

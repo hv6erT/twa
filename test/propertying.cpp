@@ -80,10 +80,10 @@ using twa::trial::Desk;
 namespace said = twa::said;
 
 // A home of a folder, two files and a link to the first of them.
-void furnished(Desk& desk) {
-    desk.folder("/home/A");
-    desk.file("/home/b.txt", "bee");
-    desk.file("/home/c.txt", "sea!");
+void furnish(Desk& desk) {
+    desk.make_folder("/home/A");
+    desk.write_file("/home/b.txt", "bee");
+    desk.write_file("/home/c.txt", "sea!");
     (void)tal::wait(desk.loop, desk.memory->link(Path{"/home/l"}, Path{"/home/b.txt"}));
 }
 
@@ -139,14 +139,14 @@ struct Shown {
         (void)layers->open(screen);
         scene.show(document);
         screen->begin();
-        settled();
+        settle();
         folder().point("b.txt");
         scene.press(Key{U'i', Mods{.alt = true}});
-        settled();
+        settle();
     }
 
     // Settles the loop of the desk and then the scene, twice.
-    void settled() const {
+    void settle() const {
         QUIETED(desk_.loop);
         scene_.wait(0ms);
         QUIETED(desk_.loop);
@@ -178,7 +178,7 @@ struct Shown {
     void together() const {
         OUGHT(card().comparing());
         OUGHT(card().toggle_comparison());
-        settled();
+        settle();
     }
 
     // Makes the pane numbered `number` (from 1) active.
@@ -188,7 +188,7 @@ struct Shown {
     }
 
     // Opens the field of the row of `key` in the active card, with Enter.
-    void opened(const std::string& key) const {
+    void open_field(const std::string& key) const {
         active(2);
         view().go_to(key);
         scene_.press(Key{Code::enter});
@@ -196,8 +196,8 @@ struct Shown {
     }
 
     // Changes the row of `key` to `text` in its field, with Enter; the change waits.
-    void changed(const std::string& key, const std::string& text) const {
-        opened(key);
+    void change(const std::string& key, const std::string& text) const {
+        open_field(key);
 
         if (view().editor() == nullptr) {
             OUGHT(false);
@@ -207,14 +207,14 @@ struct Shown {
 
         view().editor()->text = text;
         scene_.press(Key{Code::enter});
-        settled();
+        settle();
     }
 
     // Ctrl+S in the card: what waits is saved.
-    void saved() const {
+    void save() const {
         active(2);
         scene_.press(Key{U's', Mods{.ctrl = true}});
-        settled();
+        settle();
     }
 
     // The window on top of the screen, of the type `W`, or none.
@@ -249,7 +249,7 @@ tal::meta::Description photo_described() {
 }
 
 // A PNG of four grey pixels at `where` on the disk of `desk`, with `edit` written into it.
-void photographed(Desk& desk, const char* where, const tal::meta::Edit& edit) {
+void write_photo(Desk& desk, const char* where, const tal::meta::Edit& edit) {
     const tal::media::Pixels dot{tal::media::Size{2, 2}, {tal::media::Still{tal::Bytes(16, std::byte{0x80}), {}}}};
 
     tal::wait(desk.loop, desk.memory->write(Path{where}, tal::media::encoded(dot)));
@@ -269,7 +269,7 @@ tal::meta::Description described_at(Desk& desk, const char* where) { return tal:
 TRIAL("Properties: the rows of a file, a folder and a link, with rights or attributes") {
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
 
     const PropertySheet file = sheet_of(entry_of(desk, "/home/b.txt"));
 
@@ -381,7 +381,7 @@ TRIAL("Properties: the last change, the rights and the name changed, waiting, sa
     Desk desk;
     Scene scene{{.screen = {120, 36}}};
 
-    furnished(desk);
+    furnish(desk);
     tal::wait(desk.loop, desk.memory->change(Path{"/home/b.txt"}, tal::fs::Changing{std::nullopt, std::nullopt, std::uint16_t{02644}}));
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
@@ -389,11 +389,11 @@ TRIAL("Properties: the last change, the rights and the name changed, waiting, sa
     shown.card().sieving(twa::Sieving{});
     const auto before = entry_of(desk, "/home/b.txt");
 
-    shown.opened("file.where");
+    shown.open_field("file.where");
 
     OUGHT(shown.view().editor() == nullptr);
 
-    shown.opened("file.modified");
+    shown.open_field("file.modified");
 
     SAME(shown.view().editing(), std::string{"file.modified"});
     OUGHT(shown.field().focused());
@@ -402,22 +402,22 @@ TRIAL("Properties: the last change, the rights and the name changed, waiting, sa
     OUGHT(shown.view().bar().has_class("editing"));
 
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.view().editor() == nullptr);
     OUGHT(shown.card().pending().empty());
 
-    shown.opened("file.modified");
+    shown.open_field("file.modified");
     shown.field().text = std::string{"someday"};
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.view().editor() != nullptr && shown.field().has_class("wrong") && shown.view().wrong());
     SAME(shown.view().note(), "✗ " + said::forms::date_wrong());
     OUGHT(shown.view().bar().has_class("wrong"));
 
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.view().editor() != nullptr);
 
@@ -426,7 +426,7 @@ TRIAL("Properties: the last change, the rights and the name changed, waiting, sa
     OUGHT(!shown.field().has_class("wrong"));
 
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     const std::string day = tal::text::date(local(2020, 1, 2, 3, 4), tal::text::Style::stamp);
 
@@ -443,7 +443,7 @@ TRIAL("Properties: the last change, the rights and the name changed, waiting, sa
     SAME(*shown.view().standing().text, said::sheet::waiting(1, "1"));
     OUGHT(shown.view().bar().has_class("changed"));
 
-    shown.opened("file.rights");
+    shown.open_field("file.rights");
 
     SAME(*shown.field().text, std::string{"644"});
     SAME(shown.view().note(), said::sheet::notes::rights("rw-r--r--"));
@@ -453,20 +453,20 @@ TRIAL("Properties: the last change, the rights and the name changed, waiting, sa
     SAME(shown.view().note(), said::sheet::notes::rights("rw-------"));
 
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     SAME(shown.card().pending().size(), std::size_t{2});
     SAME(shown.row("file.rights").value, said::info::rights_value("rw-------", "600"));
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(shown.card().pending().size(), std::size_t{1});
     SAME(shown.row("file.rights").raw, std::string{"644"});
     OUGHT(shown.screen->journal().records().empty());
 
-    shown.changed("file.rights", "600");
-    shown.saved();
+    shown.change("file.rights", "600");
+    shown.save();
 
     OUGHT(shown.card().pending().empty());
     OUGHT(entry_of(desk, "/home/b.txt").modified == local(2020, 1, 2, 3, 4));
@@ -487,22 +487,22 @@ TRIAL("Properties: the last change, the rights and the name changed, waiting, sa
     OUGHT(read.records()[0].steps[0].trace.after.rights == std::optional<std::uint16_t>{02600});
 
     scene.press(Key{Code::up});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.card().state_of(shown.row("file.rights")) == RowState::editable);
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(entry_of(desk, "/home/b.txt").rights, std::optional<std::uint16_t>{02644});
     OUGHT(entry_of(desk, "/home/b.txt").modified == before.modified);
 
     scene.press(Key{U'y', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(entry_of(desk, "/home/b.txt").modified == local(2020, 1, 2, 3, 4));
 
-    shown.opened("file.name");
+    shown.open_field("file.name");
 
     SAME(*shown.field().cursor, std::size_t{1});
 
@@ -519,15 +519,15 @@ TRIAL("Properties: the last change, the rights and the name changed, waiting, sa
     OUGHT(shown.view().editor() == nullptr);
     OUGHT(shown.card().pending().empty());
 
-    shown.changed("file.name", "d.txt");
-    shown.saved();
+    shown.change("file.name", "d.txt");
+    shown.save();
 
     SAME(std::string{entry_of(desk, "/home/d.txt").where.name()}, std::string{"d.txt"});
     SAME(shown.row("file.name").value, std::string{"d.txt"});
     SAME(shown.screen->journal().records().size(), std::size_t{2});
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!entry_of(desk, "/home/b.txt").where.empty());
 }
@@ -540,46 +540,46 @@ TRIAL("Properties: the card holds its entry while changes wait, and asks before 
     Desk desk;
     Scene scene{{.screen = {120, 36}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.changed("file.modified", "2020-01-02 03:04");
+    shown.change("file.modified", "2020-01-02 03:04");
     shown.folder().point("c.txt");
-    shown.settled();
+    shown.settle();
 
     SAME(shown.card().entries().front().where.text(), std::string{"/home/b.txt"});
     OUGHT(shown.card().busy());
 
     shown.active(2);
     scene.press(Key{Code::escape});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.card().pending().empty());
     SAME(shown.card().entries().front().where.text(), std::string{"/home/c.txt"});
 
-    shown.changed("file.modified", "2020-01-02 03:04");
+    shown.change("file.modified", "2020-01-02 03:04");
     shown.screen->commands().find("card-close")->run();
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.top<tal::Message>() != nullptr);
     OUGHT(scene.where(said::forms::unsaved::title()).has_value());
 
     scene.press(Key{Code::escape});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.top<tal::Message>() == nullptr);
     SAME(shown.card().pending().size(), std::size_t{1});
 
     shown.screen->commands().find("quit")->run();
-    shown.settled();
+    shown.settle();
 
     OUGHT(scene.where(said::forms::unsaved::quitting(1, "1")).has_value());
 
     scene.press(Key{Code::escape});
-    shown.settled();
+    shown.settle();
     shown.screen->commands().find("card-close")->run();
-    shown.settled();
+    shown.settle();
 
     const std::optional<tal::Spot> save = scene.where(said::forms::unsaved::save());
 
@@ -587,7 +587,7 @@ TRIAL("Properties: the card holds its entry while changes wait, and asks before 
 
     if (save) scene.click(*save);
 
-    shown.settled();
+    shown.settle();
 
     OUGHT(entry_of(desk, "/home/c.txt").modified == local(2020, 1, 2, 3, 4));
     SAME(shown.screen->workspace().cards().size(), std::size_t{1});
@@ -596,10 +596,10 @@ TRIAL("Properties: the card holds its entry while changes wait, and asks before 
     shown.active(1);
     shown.folder().point("b.txt");
     scene.press(Key{U'i', Mods{.alt = true}});
-    shown.settled();
-    shown.changed("file.modified", "2021-01-02 03:04");
+    shown.settle();
+    shown.change("file.modified", "2021-01-02 03:04");
     shown.screen->commands().find("card-close")->run();
-    shown.settled();
+    shown.settle();
 
     const std::optional<tal::Spot> discard = scene.where(said::forms::unsaved::discard());
 
@@ -607,7 +607,7 @@ TRIAL("Properties: the card holds its entry while changes wait, and asks before 
 
     if (discard) scene.click(*discard);
 
-    shown.settled();
+    shown.settle();
 
     SAME(shown.screen->workspace().cards().size(), std::size_t{1});
     OUGHT(entry_of(desk, "/home/b.txt").modified != local(2021, 1, 2, 3, 4));
@@ -620,14 +620,14 @@ TRIAL("Properties: a step that fails ends the save, what was written stays in th
     Desk desk;
     Scene scene{{.screen = {120, 36}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
     const auto before = entry_of(desk, "/home/b.txt");
 
-    shown.changed("file.name", "c.txt");
-    shown.changed("file.modified", "2020-01-02 03:04");
-    shown.saved();
+    shown.change("file.name", "c.txt");
+    shown.change("file.modified", "2020-01-02 03:04");
+    shown.save();
 
     OUGHT(entry_of(desk, "/home/b.txt").modified == local(2020, 1, 2, 3, 4));
     SAME(shown.card().pending().size(), std::size_t{1});
@@ -640,12 +640,12 @@ TRIAL("Properties: a step that fails ends the save, what was written stays in th
     SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/home/c.txt"})).value()), std::string{"sea!"});
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.card().pending().empty());
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(entry_of(desk, "/home/b.txt").modified == before.modified);
 }
@@ -659,7 +659,7 @@ TRIAL("Properties: attributes of several entries marked, turned on and off") {
     Desk desk;
     Scene scene{{.screen = {120, 36}}};
 
-    furnished(desk);
+    furnish(desk);
     desk.slow->rightless = true;
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
@@ -668,7 +668,7 @@ TRIAL("Properties: attributes of several entries marked, turned on and off") {
     shown.folder().toggle();
     shown.folder().point("c.txt");
     shown.folder().toggle();
-    shown.settled();
+    shown.settle();
     shown.together();
 
     SAME(shown.card().entries().size(), std::size_t{2});
@@ -678,14 +678,14 @@ TRIAL("Properties: attributes of several entries marked, turned on and off") {
     OUGHT(twa::row_in(shown.card().sheet(), "file.name") == nullptr);
     SAME(shown.row("file.size").value, tal::text::size(7));
 
-    shown.opened("file.readonly");
+    shown.open_field("file.readonly");
 
     OUGHT(shown.view().editor() == nullptr);
     SAME(shown.card().pending().size(), std::size_t{1});
     SAME(shown.row("file.readonly").value, said::info::yes());
     SAME(shown.row("file.readonly").aside, said::sheet::was(said::info::no()) + " · " + said::sheet::changes(2, "2"));
 
-    shown.saved();
+    shown.save();
 
     OUGHT(entry_of(desk, "/home/b.txt").attributes.readonly && entry_of(desk, "/home/c.txt").attributes.readonly);
     SAME(shown.screen->journal().entry(0, 1).text, said::journal::alter(2, "2"));
@@ -695,24 +695,24 @@ TRIAL("Properties: attributes of several entries marked, turned on and off") {
     some.system = true;
     tal::wait(desk.loop, desk.memory->change(Path{"/home/c.txt"}, tal::fs::Changing{some, std::nullopt, std::nullopt}));
     shown.card().relook();
-    shown.settled();
+    shown.settle();
 
     SAME(shown.row("file.system").value, twa::differing({said::info::no(), said::info::yes()}));
     SAME(shown.row("file.system").value, said::sheet::different(said::sheet::times(said::info::no(), "1") + ", " + said::sheet::times(said::info::yes(), "1")));
 
-    shown.opened("file.system");
-    shown.saved();
+    shown.open_field("file.system");
+    shown.save();
 
     OUGHT(entry_of(desk, "/home/b.txt").attributes.system && entry_of(desk, "/home/c.txt").attributes.system);
     SAME(shown.screen->journal().records().size(), std::size_t{2});
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!entry_of(desk, "/home/b.txt").attributes.system && entry_of(desk, "/home/c.txt").attributes.system);
 
     shown.folder().select_all(false);
-    shown.settled();
+    shown.settle();
 
     SAME(shown.card().entries().size(), std::size_t{1});
 }
@@ -723,7 +723,7 @@ TRIAL("Properties: Ctrl+C copies the rows picked, or those in sight") {
     Desk desk;
     Scene scene{{.screen = {120, 36}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
@@ -731,7 +731,7 @@ TRIAL("Properties: Ctrl+C copies the rows picked, or those in sight") {
 
     shown.active(2);
     scene.press(Key{U'c', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     std::string all;
 
@@ -741,9 +741,9 @@ TRIAL("Properties: Ctrl+C copies the rows picked, or those in sight") {
 
     shown.view().go_to("file.name");
     scene.press(*Key::from_string("Space"));
-    shown.settled();
+    shown.settle();
     scene.press(Key{U'c', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(desk.clipboard->copied.back(), std::string{"b.txt"});
     OUGHT(scene.where("• " + said::info::names::name()).has_value());
@@ -751,7 +751,7 @@ TRIAL("Properties: Ctrl+C copies the rows picked, or those in sight") {
     shown.view().go_to("file.kind");
     scene.press(*Key::from_string("Space"));
     scene.press(Key{U'c', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.card().picked() == (std::set<std::string>{"file.name", "file.kind"}));
     SAME(desk.clipboard->copied.back(), said::info::names::name() + ": b.txt\n" + said::info::names::kind() + ": " + said::info::file());
@@ -766,7 +766,7 @@ TRIAL("Carry: the rows picked carried onto the entries marked, waiting") {
     Desk desk;
     Scene scene{{.screen = {120, 36}}};
 
-    furnished(desk);
+    furnish(desk);
     tal::wait(desk.loop, desk.memory->change(Path{"/home/b.txt"}, tal::fs::Changing{std::nullopt, local(2021, 6, 7, 8, 9), std::uint16_t{0600}}));
     tal::wait(desk.loop, desk.memory->change(Path{"/home/A"}, tal::fs::Changing{std::nullopt, std::nullopt, std::uint16_t{0600}}));
 
@@ -794,19 +794,19 @@ TRIAL("Carry: the rows picked carried onto the entries marked, waiting") {
     shown.folder().point("b.txt");
     shown.folder().toggle();
     shown.folder().point("b.txt");
-    shown.settled();
+    shown.settle();
     shown.card().pick("file.rights");
     shown.card().pick("file.name");
     shown.active(1);
     scene.press(Key{U'p', Mods{.alt = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.top<tal::Message>() == nullptr);
     SAME(shown.card().pending().size(), std::size_t{3});
     SAME(shown.card().files_pending(), std::size_t{2});
     OUGHT(entry_of(desk, "/home/c.txt").rights == std::optional<std::uint16_t>{0644});
 
-    shown.saved();
+    shown.save();
 
     OUGHT(entry_of(desk, "/home/c.txt").modified == local(2021, 6, 7, 8, 9));
     SAME(entry_of(desk, "/home/c.txt").rights, std::optional<std::uint16_t>{0600});
@@ -815,7 +815,7 @@ TRIAL("Carry: the rows picked carried onto the entries marked, waiting") {
     SAME(shown.screen->journal().entry(0, 1).text, said::journal::alter(2, "2"));
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(entry_of(desk, "/home/c.txt").rights, std::optional<std::uint16_t>{0644});
     SAME(entry_of(desk, "/home/A").rights, std::optional<std::uint16_t>{0600});
@@ -1015,35 +1015,35 @@ TRIAL("Properties: the fields of photos changed in their rows, saved, undone") {
     Desk desk;
     Scene scene{{.screen = {120, 36}}};
 
-    furnished(desk);
+    furnish(desk);
 
     tal::meta::Edit first;
 
     first.description = "Morze";
     first.keywords = std::vector<std::string>{"lato"};
-    photographed(desk, "/home/p.png", first);
-    photographed(desk, "/home/q.png", tal::meta::Edit{});
+    write_photo(desk, "/home/p.png", first);
+    write_photo(desk, "/home/q.png", tal::meta::Edit{});
 
     const auto before = entry_of(desk, "/home/p.png");
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
     shown.folder().point("p.png");
-    shown.settled();
+    shown.settle();
 
     SAME(shown.row("photo.caption").value, std::string{"Morze"});
 
-    shown.changed("photo.caption", "Bałtyk");
+    shown.change("photo.caption", "Bałtyk");
 
     SAME(shown.row("photo.caption").value, std::string{"Bałtyk"});
 
     shown.view().go_to("photo.rating");
     scene.press(Key{U'4'});
-    shown.settled();
+    shown.settle();
 
     SAME(shown.row("photo.rating").value, std::string{"★★★★☆"});
 
-    shown.opened("photo.rating");
+    shown.open_field("photo.rating");
 
     SAME(*shown.field().text, std::string{"4"});
 
@@ -1056,16 +1056,16 @@ TRIAL("Properties: the fields of photos changed in their rows, saved, undone") {
     scene.press(Key{Code::escape});
     shown.view().go_to("photo.orientation");
     scene.press(Key{Code::right});
-    shown.settled();
+    shown.settle();
 
     SAME(shown.row("photo.orientation").value, said::info::orientations::right());
 
     scene.press(Key{Code::left});
-    shown.settled();
+    shown.settle();
 
     OUGHT(std::none_of(shown.card().pending().begin(), shown.card().pending().end(), [](const twa::Change& one) { return one.key == "photo.orientation"; }));
 
-    shown.opened("photo.orientation");
+    shown.open_field("photo.orientation");
 
     OUGHT(shown.view().editor() != nullptr);
     OUGHT(scene.where("› " + said::info::orientations::normal()).has_value());
@@ -1073,17 +1073,17 @@ TRIAL("Properties: the fields of photos changed in their rows, saved, undone") {
     scene.press(Key{Code::down});
     scene.press(Key{Code::down});
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     SAME(shown.row("photo.orientation").raw, std::string{"3"});
 
-    shown.changed("photo.taken", "2025-01-02 03:04");
-    shown.changed("photo.author", "");
+    shown.change("photo.taken", "2025-01-02 03:04");
+    shown.change("photo.author", "");
 
     SAME(shown.card().pending().size(), std::size_t{4});
 
-    shown.changed("photo.caption", "");
-    shown.saved();
+    shown.change("photo.caption", "");
+    shown.save();
 
     const tal::meta::Description written = described_at(desk, "/home/p.png");
 
@@ -1100,7 +1100,7 @@ TRIAL("Properties: the fields of photos changed in their rows, saved, undone") {
     OUGHT(read.records()[0].steps == shown.screen->journal().records()[0].steps);
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     const tal::meta::Description back = described_at(desk, "/home/p.png");
 
@@ -1114,13 +1114,13 @@ TRIAL("Properties: the fields of photos changed in their rows, saved, undone") {
     shown.folder().toggle();
     shown.folder().point("q.png");
     shown.folder().toggle();
-    shown.settled();
+    shown.settle();
     shown.together();
 
     SAME(shown.row("photo.keywords").value, twa::differing({"lato", ""}));
 
-    shown.changed("photo.keywords", "lato, morze, góry");
-    shown.saved();
+    shown.change("photo.keywords", "lato, morze, góry");
+    shown.save();
 
     const auto keywords_of = [&desk](const char* where) { return twa::photo_keywords(described_at(desk, where)); };
 
@@ -1136,7 +1136,7 @@ TRIAL("Carry: the fields of a photo carried onto the photos marked") {
     Desk desk;
     Scene scene{{.screen = {120, 36}}};
 
-    furnished(desk);
+    furnish(desk);
 
     tal::meta::Edit model;
     tal::meta::Edit other;
@@ -1147,14 +1147,14 @@ TRIAL("Carry: the fields of a photo carried onto the photos marked") {
     other.description = "Stare";
     other.creator = "Ktoś";
     other.keywords = std::vector<std::string>{"stare"};
-    photographed(desk, "/home/p.png", model);
-    photographed(desk, "/home/q.png", other);
+    write_photo(desk, "/home/p.png", model);
+    write_photo(desk, "/home/q.png", other);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
     const auto text = [](const tal::meta::Description& one, twa::PhotoField field) { return twa::photo_text(one, field).value_or("none"); };
 
     shown.folder().point("p.png");
-    shown.settled();
+    shown.settle();
 
     for (const char* one : {"photo.caption", "photo.author", "photo.rating", "photo.keywords", "photo.orientation"}) shown.card().pick(one);
 
@@ -1163,15 +1163,15 @@ TRIAL("Carry: the fields of a photo carried onto the photos marked") {
     shown.folder().point("c.txt");
     shown.folder().toggle();
     shown.folder().point("p.png");
-    shown.settled();
+    shown.settle();
     shown.active(1);
     scene.press(Key{U'p', Mods{.alt = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(shown.card().files_pending(), std::size_t{1});
     SAME(text(described_at(desk, "/home/q.png"), twa::PhotoField::caption), std::string{"Stare"});
 
-    shown.saved();
+    shown.save();
 
     const tal::meta::Description carried = described_at(desk, "/home/q.png");
 
@@ -1184,7 +1184,7 @@ TRIAL("Carry: the fields of a photo carried onto the photos marked") {
     SAME(shown.screen->journal().entry(0, 1).text, said::journal::alter_named("q.png"));
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     const tal::meta::Description back = described_at(desk, "/home/q.png");
 
@@ -1204,26 +1204,26 @@ TRIAL("Properties: the tags of sounds, their values entry by entry and numbered"
     Desk desk;
     Scene scene{{.screen = {140, 40}}};
 
-    furnished(desk);
-    desk.file("/home/m1.mp3", twa::trial::mp3({{"TIT2", "Jeden"}, {"TALB", "Album"}, {"TRCK", "5"}, {"TDRC", "1996"}}));
-    desk.file("/home/m2.mp3", twa::trial::mp3({{"TIT2", "Dwa"}, {"TALB", "Album"}, {"TRCK", "7"}, {"TDRC", "1997"}}));
+    furnish(desk);
+    desk.write_file("/home/m1.mp3", twa::trial::mp3({{"TIT2", "Jeden"}, {"TALB", "Album"}, {"TRCK", "5"}, {"TDRC", "1996"}}));
+    desk.write_file("/home/m2.mp3", twa::trial::mp3({{"TIT2", "Dwa"}, {"TALB", "Album"}, {"TRCK", "7"}, {"TDRC", "1997"}}));
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
     const auto track = [&desk](const char* where) { return twa::track_of(Path{where}, described_at(desk, where), 2026); };
 
     shown.folder().point("m1.mp3");
-    shown.settled();
+    shown.settle();
 
     SAME(shown.row("tags.title").value, std::string{"Jeden"});
     OUGHT(shown.row("tags.title").locked.empty());
 
-    shown.changed("tags.album", "Nokturny");
-    shown.saved();
+    shown.change("tags.album", "Nokturny");
+    shown.save();
 
     SAME(track("/home/m1.mp3").album, std::string{"Nokturny"});
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(track("/home/m1.mp3").album, std::string{"Album"});
 
@@ -1231,18 +1231,18 @@ TRIAL("Properties: the tags of sounds, their values entry by entry and numbered"
     shown.folder().toggle();
     shown.folder().point("m2.mp3");
     shown.folder().toggle();
-    shown.settled();
+    shown.settle();
     shown.together();
 
     SAME(shown.row("tags.album").aside, said::sheet::same_in("2"));
     SAME(shown.row("tags.date").value, twa::differing({"1996", "1997"}));
     OUGHT(shown.row("tags.title").own && shown.row("tags.track").own);
 
-    shown.changed("tags.date", "1998");
+    shown.change("tags.date", "1998");
 
     SAME(shown.row("tags.date").value, std::string{"1998"});
 
-    shown.opened("tags.title");
+    shown.open_field("tags.title");
 
     twa::ValuesForm* form = shown.top<twa::ValuesForm>();
 
@@ -1258,18 +1258,18 @@ TRIAL("Properties: the tags of sounds, their values entry by entry and numbered"
     scene.wait(0ms);
     form->field().text = std::string{"Drugi"};
     scene.press(Key{Code::enter, Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.top<twa::ValuesForm>() == nullptr);
     SAME(shown.row("tags.title").value, twa::differing({"Raz", "Drugi"}));
     SAME(shown.card().pending().size(), std::size_t{3});
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(shown.card().pending().size(), std::size_t{1});
 
-    shown.opened("tags.title");
+    shown.open_field("tags.title");
     form = shown.top<twa::ValuesForm>();
 
     OUGHT(form != nullptr);
@@ -1280,8 +1280,8 @@ TRIAL("Properties: the tags of sounds, their values entry by entry and numbered"
     scene.wait(0ms);
     form->field().text = std::string{"Drugi"};
     scene.press(Key{Code::enter, Mods{.ctrl = true}});
-    shown.settled();
-    shown.opened("tags.track");
+    shown.settle();
+    shown.open_field("tags.track");
     form = shown.top<twa::ValuesForm>();
 
     OUGHT(form != nullptr);
@@ -1290,7 +1290,7 @@ TRIAL("Properties: the tags of sounds, their values entry by entry and numbered"
 
     form->field().text = std::string{"0"};
     scene.press(Key{Code::enter, Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.top<twa::ValuesForm>() == form);
     SAME(shown.card().pending().size(), std::size_t{2});
@@ -1301,8 +1301,8 @@ TRIAL("Properties: the tags of sounds, their values entry by entry and numbered"
     OUGHT(form->values() == (std::vector<std::string>{"1/2", "2/2"}));
 
     scene.press(Key{Code::enter, Mods{.ctrl = true}});
-    shown.settled();
-    shown.saved();
+    shown.settle();
+    shown.save();
 
     SAME(track("/home/m1.mp3").date, std::string{"1998"});
     SAME(track("/home/m2.mp3").title, std::string{"Drugi"});
@@ -1313,7 +1313,7 @@ TRIAL("Properties: the tags of sounds, their values entry by entry and numbered"
     SAME(shown.screen->journal().records().back().steps.size(), std::size_t{2});
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(track("/home/m2.mp3").title, std::string{"Dwa"});
     SAME(track("/home/m2.mp3").number, std::optional<int>{7});
@@ -1363,13 +1363,13 @@ TRIAL("Properties: a moment stepped by its parts, Tab to the next field, the row
     Desk desk;
     Scene scene{{.screen = {120, 36}}};
 
-    furnished(desk);
+    furnish(desk);
     tal::wait(desk.loop, desk.memory->change(Path{"/home/b.txt"}, tal::fs::Changing{std::nullopt, local(2024, 12, 31, 23, 59), std::nullopt}));
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
     const auto said_as = [](int year, int month, int day, int hour, int minute) { return tal::text::date(local(year, month, day, hour, minute), tal::text::Style::stamp); };
 
-    shown.opened("file.modified");
+    shown.open_field("file.modified");
 
     SAME(*shown.field().text, said_as(2024, 12, 31, 23, 59));
 
@@ -1408,7 +1408,7 @@ TRIAL("Properties: a moment stepped by its parts, Tab to the next field, the row
 
     shown.field().text = std::string{"600"};
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
     scene.press(Key{U's', Mods{.ctrl = true}});
     scene.wait(0ms);
 
@@ -1417,7 +1417,7 @@ TRIAL("Properties: a moment stepped by its parts, Tab to the next field, the row
     OUGHT(shown.card().state_of(shown.row("file.name")) == RowState::locked);
     SAME(shown.card().give(shown.row("file.name"), "x.txt"), std::optional<std::string>{said::sheet::locked::saving()});
 
-    shown.settled();
+    shown.settle();
 
     OUGHT(!shown.card().saving() && !shown.view().spinning());
     OUGHT(entry_of(desk, "/home/b.txt").modified == local(2025, 12, 31, 23, 59));
@@ -1436,7 +1436,7 @@ TRIAL("Properties: the plan of a save, step by step") {
 
     Desk desk;
 
-    furnished(desk);
+    furnish(desk);
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     Description film;
@@ -1503,7 +1503,7 @@ TRIAL("Properties: the plan of a save, step by step") {
 
     twa::Item show;
 
-    desk.file("/home/Poirot S01E02 - Murder in Mews.mkv", "e");
+    desk.write_file("/home/Poirot S01E02 - Murder in Mews.mkv", "e");
     show.kind = twa::NfoKind::tvshow;
     show.where = Path{"/home"};
     show.episodes = {twa::DiskEpisode{1, 2, "Murder in Mews", Path{"/home/Poirot S01E02 - Murder in Mews.mkv"}}};
@@ -1550,14 +1550,14 @@ TRIAL("Properties: Alt+Y checks a FLAC file whole, its sums compared and those b
     Scene scene{{.screen = {150, 44}}};
     const auto [md5, sha1] = md5_sha1(twa::sounds::stereo);
 
-    furnished(desk);
-    desk.file("/home/n.flac", std::string{twa::sounds::stereo});
-    desk.file("/home/album.md5", md5 + " *n.flac\n");
+    furnish(desk);
+    desk.write_file("/home/n.flac", std::string{twa::sounds::stereo});
+    desk.write_file("/home/album.md5", md5 + " *n.flac\n");
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
     shown.folder().point("n.flac");
-    shown.settled();
+    shown.settle();
 
     SAME(shown.row("sound.integrity").value, std::string{"—"});
     SAME(shown.row("sound.integrity").aside, said::sheet::check::press());
@@ -1568,7 +1568,7 @@ TRIAL("Properties: Alt+Y checks a FLAC file whole, its sums compared and those b
     SAME(shown.row("sound.blocks").value, said::sheet::samples(4608, "4608"));
 
     scene.press(Key{U'y', Mods{.alt = true}});
-    shown.settled();
+    shown.settle();
 
     SAME(shown.row("sound.integrity").value, said::sheet::check::whole(5, "5"));
     SAME(shown.row("sums.md5").value, md5);
@@ -1580,20 +1580,20 @@ TRIAL("Properties: Alt+Y checks a FLAC file whole, its sums compared and those b
     SAME(shown.screen->checks().size(), std::size_t{1});
     OUGHT(shown.screen->operations().all().back()->kind() == twa::Operation::Kind::check);
 
-    shown.changed("sums.compare", sha1);
+    shown.change("sums.compare", sha1);
 
     SAME(shown.row("sums.compare").aside, said::sheet::sums::agrees("SHA-1"));
     SAME(shown.row("sums.sha1").aside, said::sheet::sums::matched());
     OUGHT(shown.card().pending().empty());
 
-    shown.changed("sums.compare", "ffff");
+    shown.change("sums.compare", "ffff");
 
     SAME(shown.row("sums.compare").aside, said::sheet::sums::fits_none());
 
     shown.folder().point("b.txt");
-    shown.settled();
+    shown.settle();
     shown.folder().point("n.flac");
-    shown.settled();
+    shown.settle();
 
     SAME(shown.row("sound.integrity").value, said::sheet::check::whole(5, "5"));
     OUGHT(shown.row("sums.compare").value.empty());
@@ -1602,14 +1602,14 @@ TRIAL("Properties: Alt+Y checks a FLAC file whole, its sums compared and those b
     shown.folder().point("b.txt");
     shown.folder().toggle();
     shown.folder().point("n.flac");
-    shown.settled();
-    shown.changed("sums.compare", sha1);
+    shown.settle();
+    shown.change("sums.compare", sha1);
     shown.card().pick("sums.compare");
     shown.card().pick("sums.md5");
     shown.card().pick("loud.measured");
     shown.active(1);
     scene.press(Key{U'p', Mods{.alt = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.top<tal::Message>() != nullptr && scene.where(said::forms::carry_none().substr(0, 20)).has_value());
     OUGHT(shown.card().pending().empty());
@@ -1623,15 +1623,15 @@ TRIAL("Properties: a damaged FLAC found so, a sum pasted before the check starti
     std::string spoiled{twa::sounds::stereo};
 
     spoiled[23816] = static_cast<char>(spoiled[23816] ^ 0x10);
-    furnished(desk);
-    desk.file("/home/x.flac", spoiled);
+    furnish(desk);
+    desk.write_file("/home/x.flac", spoiled);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
     shown.folder().point("x.flac");
-    shown.settled();
-    shown.changed("sums.compare", md5_sha1(spoiled).first);
-    shown.settled();
+    shown.settle();
+    shown.change("sums.compare", md5_sha1(spoiled).first);
+    shown.settle();
 
     SAME(shown.row("sums.compare").aside, said::sheet::sums::agrees("MD5"));
     OUGHT(shown.row("sound.integrity").value.starts_with("✗"));
@@ -1647,8 +1647,8 @@ TRIAL("Properties: the loudness measured written into the tags, composer, ISRC a
     Desk desk;
     Scene scene{{.screen = {150, 50}}};
 
-    furnished(desk);
-    desk.file("/home/t.flac", std::string{twa::sounds::tone});
+    furnish(desk);
+    desk.write_file("/home/t.flac", std::string{twa::sounds::tone});
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
     const auto fields = [&desk] { return described_at(desk, "/home/t.flac").fields; };
@@ -1664,25 +1664,25 @@ TRIAL("Properties: the loudness measured written into the tags, composer, ISRC a
     };
 
     shown.folder().point("t.flac");
-    shown.settled();
+    shown.settle();
     shown.active(2);
     scene.press(Key{U'y', Mods{.alt = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.row("loud.measured").value.starts_with(said::sheet::loud::lufs(tal::text::number(-23.0, 1))));
 
-    shown.opened("loud.measured");
-    shown.settled();
+    shown.open_field("loud.measured");
+    shown.settle();
 
     const std::string gain = twa::gain_written(-18.0 - shown.card().checks().front()->loudness.value_or(0));
 
     SAME(shown.row("tags.track_gain").value, gain);
     SAME(shown.card().pending().size(), std::size_t{2});
 
-    shown.changed("tags.composer", "Chopin");
-    shown.changed("tags.album_gain", "\xE2\x88\x92" "3,5");
-    shown.changed("tags.isrc", "PL-A01-12-34567");
-    shown.opened("tags.isrc");
+    shown.change("tags.composer", "Chopin");
+    shown.change("tags.album_gain", "\xE2\x88\x92" "3,5");
+    shown.change("tags.isrc", "PL-A01-12-34567");
+    shown.open_field("tags.isrc");
     shown.view().editor()->text = std::string{"PL-A0"};
     scene.press(Key{Code::enter});
     scene.wait(0ms);
@@ -1690,7 +1690,7 @@ TRIAL("Properties: the loudness measured written into the tags, composer, ISRC a
     SAME(shown.view().note(), "✗ " + said::sheet::wrong::isrc());
 
     scene.press(Key{Code::escape});
-    shown.saved();
+    shown.save();
 
     OUGHT(holding("REPLAYGAIN_TRACK_GAIN", gain));
     OUGHT(holding("COMPOSER", "Chopin"));
@@ -1699,23 +1699,23 @@ TRIAL("Properties: the loudness measured written into the tags, composer, ISRC a
     OUGHT(keyed("REPLAYGAIN_TRACK_PEAK"));
     SAME(shown.row("sound.integrity").value, said::sheet::check::whole(21, "21"));
 
-    shown.opened("tags.others");
-    shown.settled();
+    shown.open_field("tags.others");
+    shown.settle();
 
     SAME(shown.row("tags.raw:vorbis:ENCODER").value.substr(0, 4), std::string{"Lavf"});
 
-    shown.changed("tags.raw:vorbis:ENCODER", "twa");
-    shown.saved();
+    shown.change("tags.raw:vorbis:ENCODER", "twa");
+    shown.save();
 
     OUGHT(holding("ENCODER", "twa"));
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!holding("ENCODER", "twa"));
 
     scene.press(Key{U'z', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!holding("COMPOSER", "Chopin"));
     OUGHT(!keyed("REPLAYGAIN_TRACK_GAIN"));
@@ -1731,31 +1731,31 @@ TRIAL("Properties: an album checked together, its loudness measured into the tag
 
     album.album = "Nokturny";
     album.album_artist = "Pires";
-    furnished(desk);
-    desk.folder("/home/al");
+    furnish(desk);
+    desk.make_folder("/home/al");
 
     for (const char* where : {"/home/al/1.flac", "/home/al/2.flac"}) {
-        desk.file(where, std::string{twa::sounds::stereo});
+        desk.write_file(where, std::string{twa::sounds::stereo});
         tal::wait(desk.loop, tal::meta::written(Path{where}, album, {}, tal::Port<tal::fs::Files>{desk.memory}));
     }
 
-    desk.file("/home/al/3.flac", std::string{twa::sounds::tone});
+    desk.write_file("/home/al/3.flac", std::string{twa::sounds::tone});
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
     shown.folder().go(Path{"/home/al"});
-    shown.settled();
+    shown.settle();
     shown.folder().point("1.flac");
     shown.folder().toggle();
     shown.folder().point("2.flac");
     shown.folder().toggle();
-    shown.settled();
+    shown.settle();
     shown.together();
     OUGHT(shown.card().sheet().head.standing.find(said::sheet::many_checks::unchecked(2, "2")) == std::string::npos);
 
     shown.active(2);
     scene.press(Key{U'y', Mods{.alt = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.card().sheet().head.standing.find(said::sheet::many_checks::sound(2, "2")) != std::string::npos);
     OUGHT(shown.row("loud.album").kind == RowKind::action);
@@ -1769,12 +1769,12 @@ TRIAL("Properties: an album checked together, its loudness measured into the tag
 
     SAME(shown.row("loud.album").aside, said::sheet::loud::album_aside(gain, tal::text::number(whole.peak, 6)));
 
-    shown.opened("loud.album");
-    shown.settled();
+    shown.open_field("loud.album");
+    shown.settle();
 
     SAME(shown.card().pending().size(), std::size_t{6});
 
-    shown.saved();
+    shown.save();
 
     for (const char* where : {"/home/al/1.flac", "/home/al/2.flac"}) {
         const std::vector<tal::meta::Field> now = described_at(desk, where).fields;
@@ -1792,7 +1792,7 @@ TRIAL("Properties: an album checked together, its loudness measured into the tag
     shown.folder().toggle();
     shown.folder().point("3.flac");
     shown.folder().toggle();
-    shown.settled();
+    shown.settle();
     shown.together();
 
     OUGHT(!twa::row_in(shown.card().sheet(), "loud.album"));
@@ -1801,14 +1801,14 @@ TRIAL("Properties: an album checked together, its loudness measured into the tag
     shown.folder().toggle();
     shown.folder().point("2.flac");
     shown.folder().toggle();
-    shown.settled();
+    shown.settle();
     shown.together();
 
     OUGHT(twa::row_in(shown.card().sheet(), "loud.album"));
 
     tal::wait(desk.loop, tal::meta::written(Path{"/home/al/3.flac"}, album, {}, tal::Port<tal::fs::Files>{desk.memory}));
     shown.card().relook();
-    shown.settled();
+    shown.settle();
 
     OUGHT(!twa::row_in(shown.card().sheet(), "loud.album"));
 }
@@ -1850,14 +1850,14 @@ tal::meta::Edit nocturne(std::uint32_t number, std::string title, std::string re
 }
 
 // A FLAC file at `where` tagged with `tags`.
-void tagged_flac(Desk& desk, const char* where, const tal::meta::Edit& tags) {
-    desk.file(where, std::string{twa::sounds::stereo});
+void write_flac(Desk& desk, const char* where, const tal::meta::Edit& tags) {
+    desk.write_file(where, std::string{twa::sounds::stereo});
     tal::wait(desk.loop, tal::meta::written(Path{where}, tags, {}, tal::Port<tal::fs::Files>{desk.memory}));
 }
 
 // The loop of `desk` turned for a second and a half: longer than MusicBrainz is waited for between
 // two questions, so that one asked twice would be asked by then.
-void lingered(Desk& desk) {
+void linger(Desk& desk) {
     const auto until = std::chrono::steady_clock::now() + 1500ms;
 
     while (std::chrono::steady_clock::now() < until) (void)desk.loop.turn(std::chrono::steady_clock::now() + 10ms);
@@ -1874,17 +1874,17 @@ TRIAL("Properties: MusicBrainz asked for a sound of its release, the tags compar
     Desk desk;
     Scene scene{{.screen = {150, 50}}};
 
-    furnished(desk);
-    tagged_flac(desk, "/home/n.flac", nocturne(1, "Nokturn B-moll", "r-1", "rec-1"));
+    furnish(desk);
+    write_flac(desk, "/home/n.flac", nocturne(1, "Nokturn B-moll", "r-1", "rec-1"));
     desk.web->script = {Line{"/ws/2/release/r-1?", 200, std::string{nocturnes}}};
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
     desk.web->hold();
     shown.folder().point("n.flac");
-    shown.settled();
+    shown.settle();
     shown.card().relook();
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.card().brainz().front().state == State::asking);
     OUGHT(shown.row("mb.state").loading && shown.row("mb.state").value.empty());
@@ -1892,8 +1892,8 @@ TRIAL("Properties: MusicBrainz asked for a sound of its release, the tags compar
 
     desk.web->release();
     UNTIL(desk.loop, shown.card().brainz().front().state == State::found);
-    lingered(desk);
-    shown.settled();
+    linger(desk);
+    shown.settle();
 
     SAME(desk.web->asked.size(), std::size_t{1});
     OUGHT(shown.row("mb.recording").value.starts_with("Nokturn b-moll"));
@@ -1910,7 +1910,7 @@ TRIAL("Properties: MusicBrainz asked for a sound of its release, the tags compar
     shown.active(2);
     shown.view().go_to("mb.release");
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!desk.processes->started().empty() && desk.processes->started().back().arguments == std::vector<std::string>{twa::brainz_address("release", "r-1")});
 
@@ -1937,7 +1937,7 @@ TRIAL("Properties: MusicBrainz asked for a sound of its release, the tags compar
     SAME(shown.card().pending().size(), std::size_t{2});
     SAME(shown.card().pending().front().raw, std::string{"Nokturn b-moll"});
 
-    shown.saved();
+    shown.save();
 
     SAME(twa::tag_text(described_at(desk, "/home/n.flac"), "title"), std::string{"Nokturn b-moll"});
     SAME(twa::tag_text(described_at(desk, "/home/n.flac"), "date"), std::string{"1996-03-01"});
@@ -1946,12 +1946,12 @@ TRIAL("Properties: MusicBrainz asked for a sound of its release, the tags compar
 
     shown.active(2);
     scene.press(Key{U'r', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
     UNTIL(desk.loop, desk.web->asked.size() == 2 && shown.card().brainz().front().state == State::found);
 
     shown.card().relook();
-    shown.settled();
-    lingered(desk);
+    shown.settle();
+    linger(desk);
 
     SAME(desk.web->asked.size(), std::size_t{2});
 }
@@ -1965,13 +1965,13 @@ TRIAL("Properties: tracks of one release asked for once, Ctrl+B giving each its 
     Desk desk;
     Scene scene{{.screen = {150, 50}}};
 
-    furnished(desk);
-    desk.folder("/home/al");
-    tagged_flac(desk, "/home/al/1.flac", nocturne(1, "Track 1", "r-1", "rec-1"));
-    tagged_flac(desk, "/home/al/2.flac", nocturne(2, "Nokturn Es-dur", "r-1", "rec-2"));
-    tagged_flac(desk, "/home/al/3.flac", nocturne(3, "Track 3", "r-1", "rec-3"));
-    tagged_flac(desk, "/home/al/x.flac", nocturne(1, "X", "r-404", "rec-1"));
-    tagged_flac(desk, "/home/al/y.flac", nocturne(1, "Y", "r-500", "rec-1"));
+    furnish(desk);
+    desk.make_folder("/home/al");
+    write_flac(desk, "/home/al/1.flac", nocturne(1, "Track 1", "r-1", "rec-1"));
+    write_flac(desk, "/home/al/2.flac", nocturne(2, "Nokturn Es-dur", "r-1", "rec-2"));
+    write_flac(desk, "/home/al/3.flac", nocturne(3, "Track 3", "r-1", "rec-3"));
+    write_flac(desk, "/home/al/x.flac", nocturne(1, "X", "r-404", "rec-1"));
+    write_flac(desk, "/home/al/y.flac", nocturne(1, "Y", "r-500", "rec-1"));
     desk.web->script = {Line{"/ws/2/release/r-1?", 200, std::string{nocturnes}}, Line{"/ws/2/release/r-404?", 404, "{}"}, Line{"/ws/2/release/r-500?", 500, "{}", {}, 1},
                         Line{"/ws/2/release/r-500?", 200, R"({"id": "r-500", "title": "Y", "media": []})"}};
 
@@ -1979,12 +1979,12 @@ TRIAL("Properties: tracks of one release asked for once, Ctrl+B giving each its 
 
     desk.web->hold();
     shown.folder().go(Path{"/home/al"});
-    shown.settled();
+    shown.settle();
     shown.folder().point("1.flac");
     shown.folder().toggle();
     shown.folder().point("2.flac");
     shown.folder().toggle();
-    shown.settled();
+    shown.settle();
     shown.together();
     UNTIL(desk.loop, shown.card().brainz().size() == 2 && shown.card().brainz()[1].state == State::asking);
 
@@ -1992,7 +1992,7 @@ TRIAL("Properties: tracks of one release asked for once, Ctrl+B giving each its 
 
     desk.web->release();
     UNTIL(desk.loop, shown.card().brainz().size() == 2 && shown.card().brainz()[1].state == State::found);
-    shown.settled();
+    shown.settle();
 
     OUGHT(!shown.card().sheet().head.loading);
     SAME(desk.web->asked.size(), std::size_t{1});
@@ -2023,39 +2023,39 @@ TRIAL("Properties: tracks of one release asked for once, Ctrl+B giving each its 
     shown.folder().point("2.flac");
     shown.folder().toggle();
     shown.folder().point("3.flac");
-    shown.settled();
+    shown.settle();
 
     SAME(shown.row("mb.recording").value, said::sheet::brainz::unmatched());
     OUGHT(shown.card().sheet().head.standing.find(said::sheet::head::brainz_unmatched()) != std::string::npos);
 
     shown.folder().point("x.flac");
-    shown.settled();
+    shown.settle();
     UNTIL(desk.loop, shown.card().brainz().front().state == State::missing);
-    shown.settled();
+    shown.settle();
 
     SAME(shown.row("mb.state").value, said::sheet::brainz::missing());
 
     shown.folder().point("y.flac");
-    shown.settled();
+    shown.settle();
     UNTIL(desk.loop, shown.card().brainz().front().state == State::offline);
-    shown.settled();
+    shown.settle();
 
     SAME(shown.row("mb.state").value, said::sheet::brainz::offline());
     OUGHT(shown.card().sheet().head.standing.find(said::sheet::head::brainz_offline()) != std::string::npos);
 
     shown.folder().point("x.flac");
-    shown.settled();
+    shown.settle();
 
     SAME(desk.web->asked.size(), std::size_t{3});
 
     shown.folder().point("y.flac");
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.card().brainz().front().state == State::offline);
 
     shown.active(2);
     scene.press(Key{U'r', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
     UNTIL(desk.loop, shown.card().brainz().front().state == State::unmatched);
 }
 
@@ -2065,21 +2065,21 @@ TRIAL("Properties: MusicBrainz turned off, nothing asked") {
     Desk desk;
     Scene scene{{.screen = {150, 50}}};
 
-    furnished(desk);
-    tagged_flac(desk, "/home/n.flac", nocturne(1, "N", "r-1", "rec-1"));
-    desk.file("/home/plain.flac", std::string{twa::sounds::stereo});
+    furnish(desk);
+    write_flac(desk, "/home/n.flac", nocturne(1, "N", "r-1", "rec-1"));
+    desk.write_file("/home/plain.flac", std::string{twa::sounds::stereo});
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}, twa::trial::settings_of(desk, R"({"sources": {"off": ["imdb", "musicbrainz"]}})")};
 
     shown.folder().point("n.flac");
-    shown.settled();
+    shown.settle();
 
     SAME(shown.row("mb.state").value, said::sheet::brainz::off());
     OUGHT(shown.card().sheet().head.standing.find("MusicBrainz") == std::string::npos);
     OUGHT(desk.web->asked.empty());
 
     shown.folder().point("plain.flac");
-    shown.settled();
+    shown.settle();
 
     OUGHT(!twa::row_in(shown.card().sheet(), "mb.state") && !twa::row_in(shown.card().sheet(), "mb.recording"));
 }
@@ -2094,8 +2094,8 @@ TRIAL("Properties: MediaInfo copied and saved from the card") {
     Desk desk;
     Scene scene{{.screen = {150, 50}}};
 
-    furnished(desk);
-    desk.file("/home/n.flac", std::string{twa::sounds::stereo});
+    furnish(desk);
+    desk.write_file("/home/n.flac", std::string{twa::sounds::stereo});
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
     twa::Workspace& workspace = shown.screen->workspace();
@@ -2103,20 +2103,20 @@ TRIAL("Properties: MediaInfo copied and saved from the card") {
         scene.press(Key{U'e', Mods{.ctrl = true}});
         scene.wait(0ms);
         scene.press(Key{letter});
-        shown.settled();
+        shown.settle();
     };
     const auto held = [&desk](const char* path) { return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{path})).value()); };
 
     shown.folder().point("A");
-    shown.settled();
+    shown.settle();
     shown.active(2);
     scene.press(Key{U'e', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!scene.where(choices::copy_text::text()).has_value());
 
     shown.folder().point("n.flac");
-    shown.settled();
+    shown.settle();
     shown.active(2);
 
     auto* card = dynamic_cast<PropertiesCard*>(workspace.panes()[1]->card());
@@ -2138,7 +2138,7 @@ TRIAL("Properties: MediaInfo copied and saved from the card") {
     OUGHT(scene.where(choices::copy_text::text()).has_value() && scene.where(choices::save_json::text()).has_value());
 
     scene.press(Key{choices::copy_text::key()});
-    shown.settled();
+    shown.settle();
 
     SAME(desk.clipboard->copied.back(), text);
     OUGHT(text.starts_with("General\n") && text.find(twa::report_line("Format", "FLAC") + "\n") != std::string::npos);
@@ -2169,7 +2169,7 @@ TRIAL("Properties: MediaInfo copied and saved from the card") {
     SAME(held("/home/n.flac.json"), json);
 
     tal::wait(desk.loop, desk.memory->write(Path{"/home/n.flac.txt"}, tal::bytes("old")));
-    shown.settled();
+    shown.settle();
     chosen(choices::save_text::key());
 
     SAME(held("/home/n.flac.txt"), std::string{"old"});
@@ -2179,7 +2179,7 @@ TRIAL("Properties: MediaInfo copied and saved from the card") {
 
     view->table().focus();
     scene.press(Key{Code::down});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!card->overwrites(Path{"/home/n.flac.txt"}) && card->reported().empty());
 
@@ -2205,9 +2205,9 @@ TRIAL("Properties: the actions under the sections and the spinner of what is wor
     Desk desk;
     Scene scene{{.screen = {150, 50}}};
 
-    furnished(desk);
-    desk.file("/home/n.flac", std::string{twa::sounds::stereo});
-    desk.file("/home/t.flac", std::string{twa::sounds::tone});
+    furnish(desk);
+    desk.write_file("/home/n.flac", std::string{twa::sounds::stereo});
+    desk.write_file("/home/t.flac", std::string{twa::sounds::tone});
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
@@ -2222,7 +2222,7 @@ TRIAL("Properties: the actions under the sections and the spinner of what is wor
     };
 
     shown.folder().point("n.flac");
-    shown.settled();
+    shown.settle();
 
     SAME(shown.view().acts(), (std::vector<std::string>{check, mediainfo}));
     SAME(shown.view().actions().area().size.high, 2);
@@ -2267,7 +2267,7 @@ TRIAL("Properties: the actions under the sections and the spinner of what is wor
     shown.card().checking(std::nullopt);
     scene.wait(0ms);
     scene.click(scene.where(acts::check()).value_or(tal::Spot{}));
-    shown.settled();
+    shown.settle();
 
     OUGHT(!shown.card().checks().empty() && shown.card().checks().front().has_value());
 
@@ -2275,19 +2275,19 @@ TRIAL("Properties: the actions under the sections and the spinner of what is wor
     shown.folder().toggle();
     shown.folder().point("t.flac");
     shown.folder().toggle();
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.card().comparing());
     SAME(shown.view().acts().back(), acts::both() + " " + acts::both_key());
 
     scene.click(scene.where(acts::both()).value_or(tal::Spot{}));
-    shown.settled();
+    shown.settle();
 
     OUGHT(!shown.card().comparing());
     SAME(shown.view().acts().back(), acts::compared() + " " + acts::both_key());
 
     scene.click(scene.where(acts::compared()).value_or(tal::Spot{}));
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.card().comparing());
 }
@@ -2301,8 +2301,8 @@ TRIAL("Properties: the spinner under the sections while the file is read") {
     Desk desk;
     Scene scene{{.screen = {150, 50}}};
 
-    furnished(desk);
-    desk.file("/home/n.flac", std::string{twa::sounds::stereo});
+    furnish(desk);
+    desk.write_file("/home/n.flac", std::string{twa::sounds::stereo});
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
     const tal::Model& parts = shown.view().sections().model();
@@ -2326,16 +2326,16 @@ TRIAL("Properties: the spinner under the sections while the file is read") {
     OUGHT(spinner(parts.entry(parts.rows() - 1, 0).text));
 
     UNTIL(desk.loop, !shown.card().reading());
-    shown.settled();
+    shown.settle();
 
     OUGHT(!shown.view().spinning());
     SAME(parts.entry(parts.rows() - 1, 0).text, said::sheet::sections::mediainfo());
     SAME(shown.view().sections().area().size.high, static_cast<int>(parts.rows()));
 
-    desk.file("/home/m.flac", std::string{twa::sounds::stereo});
-    desk.file("/home/t.flac", std::string{twa::sounds::tone});
+    desk.write_file("/home/m.flac", std::string{twa::sounds::stereo});
+    desk.write_file("/home/t.flac", std::string{twa::sounds::tone});
     shown.folder().refresh();
-    shown.settled();
+    shown.settle();
     shown.folder().point("m.flac");
     shown.folder().toggle();
     shown.folder().point("n.flac");
@@ -2348,7 +2348,7 @@ TRIAL("Properties: the spinner under the sections while the file is read") {
     OUGHT(shown.card().sheet().head.loading && spinner(standing.substr(standing.rfind(' ') + 1)));
 
     UNTIL(desk.loop, !shown.card().sheet().head.loading);
-    shown.settled();
+    shown.settle();
 
     OUGHT(!shown.view().spinning());
 
@@ -2362,13 +2362,13 @@ TRIAL("Properties: the spinner under the sections while the file is read") {
     OUGHT(std::none_of(reading.begin(), reading.end(), [](const std::string& one) { return one.starts_with(said::sheet::acts::mediainfo()); }));
 
     UNTIL(desk.loop, !shown.card().reading());
-    shown.settled();
+    shown.settle();
     shown.folder().toggle();
     shown.folder().point("m.flac");
     shown.folder().toggle();
     shown.folder().point("n.flac");
     UNTIL(desk.loop, shown.card().entries().size() == 1 && !shown.card().reading());
-    shown.settled();
+    shown.settle();
 
     OUGHT(!shown.card().give(shown.row("file.name"), "o.flac").has_value());
 
@@ -2384,7 +2384,7 @@ TRIAL("Properties: the spinner under the sections while the file is read") {
 
     desk.slow->thaw();
     UNTIL(desk.loop, !shown.card().saving());
-    shown.settled();
+    shown.settle();
 
     OUGHT(!shown.view().spinning());
 }
@@ -2396,18 +2396,18 @@ TRIAL("Properties: the button Save while changes wait") {
     Desk desk;
     Scene scene{{.screen = {150, 50}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
     const std::string button = " " + said::sheet::save() + " ";
 
     OUGHT(!shown.view().saving_shown() && !scene.where(button).has_value());
     OUGHT(!shown.card().give(shown.row("file.name"), "d.txt").has_value());
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.view().saving_shown() && scene.where(button).has_value() && shown.view().save_button().has_class("save") && *shown.view().save_button().primary);
 
-    shown.opened("file.name");
+    shown.open_field("file.name");
 
     OUGHT(shown.view().editor() != nullptr && !shown.view().saving_shown());
 
@@ -2417,17 +2417,17 @@ TRIAL("Properties: the button Save while changes wait") {
     OUGHT(shown.view().editor() == nullptr && shown.view().saving_shown());
 
     shown.card().discard();
-    shown.settled();
+    shown.settle();
 
     OUGHT(!shown.view().saving_shown() && !scene.where(button).has_value());
     OUGHT(!shown.card().give(shown.row("file.name"), "d.txt").has_value());
-    shown.settled();
+    shown.settle();
     scene.click(scene.where(button).value_or(tal::Spot{}));
     scene.wait(0ms);
 
     OUGHT(shown.card().saving() && !shown.view().saving_shown());
 
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.card().pending().empty() && !shown.view().saving_shown() && !scene.where(button).has_value());
     SAME(entry_of(desk, "/home/d.txt").size, std::uint64_t{3});
@@ -2447,13 +2447,13 @@ TRIAL("Properties: two files compared side by side, their sides, cards, trash an
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
 
-    furnished(desk);
-    desk.file("/home/a.mkv", std::string{twa::media::matroska});
-    desk.file("/home/b.mp4", std::string{twa::media::mpeg4});
-    desk.file("/home/c.mkv", std::string{twa::media::matroska});
-    desk.file("/home/d.mkv", std::string{twa::media::matroska});
-    desk.file("/home/n.flac", std::string{twa::sounds::stereo});
-    desk.file("/home/t.flac", std::string{twa::sounds::tone});
+    furnish(desk);
+    desk.write_file("/home/a.mkv", std::string{twa::media::matroska});
+    desk.write_file("/home/b.mp4", std::string{twa::media::mpeg4});
+    desk.write_file("/home/c.mkv", std::string{twa::media::matroska});
+    desk.write_file("/home/d.mkv", std::string{twa::media::matroska});
+    desk.write_file("/home/n.flac", std::string{twa::sounds::stereo});
+    desk.write_file("/home/t.flac", std::string{twa::sounds::tone});
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
@@ -2467,7 +2467,7 @@ TRIAL("Properties: two files compared side by side, their sides, cards, trash an
             shown.folder().toggle();
         }
 
-        shown.settled();
+        shown.settle();
     };
     const auto heading = [&shown](std::size_t column) { return (*shown.view().table().columns)[column].title; };
 
@@ -2511,28 +2511,28 @@ TRIAL("Properties: two files compared side by side, their sides, cards, trash an
     SAME(*shown.view().bar().text, said::sheet::bars::compare());
 
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     OUGHT(&shown.card() != &comparison && shown.card().entries().size() == 1 && shown.card().entries().front().where.name() == "b.mp4" && !shown.card().lasting());
 
     scene.press(Key{Code::escape});
-    shown.settled();
+    shown.settle();
 
     OUGHT(&shown.card() == &comparison && workspace.panes()[1]->card() == &comparison);
 
     scene.press(Key{U'd', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!comparison.comparing() && !comparison.sieving().differing && !*shown.view().table().heading);
     SAME(comparison.sheet().head.title, said::sheet::many(2, "2"));
 
     scene.press(Key{U'd', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(comparison.comparing() && comparison.sieving().differing);
 
     scene.click(*shown.view().switches()[3]);
-    shown.settled();
+    shown.settle();
 
     OUGHT(!comparison.sieving().differing && !shown.view().switches()[3]->has_class("on"));
 
@@ -2543,7 +2543,7 @@ TRIAL("Properties: two files compared side by side, their sides, cards, trash an
     OUGHT(scene.where(said::forms::trash_title()).has_value());
 
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     OUGHT(desk.memory->trashed().empty());
 
@@ -2551,7 +2551,7 @@ TRIAL("Properties: two files compared side by side, their sides, cards, trash an
     scene.wait(0ms);
     scene.press(Key{Code::tab, Mods{.shift = true}});
     scene.press(Key{Code::enter});
-    shown.settled();
+    shown.settle();
 
     SAME(desk.memory->trashed(), std::vector<Path>{Path{"/home/a.mkv"}});
     SAME(shown.folder().marked().size(), std::size_t{1});
@@ -2585,17 +2585,17 @@ TRIAL("Properties: two files compared side by side, their sides, cards, trash an
 
     shown.active(2);
     scene.press(Key{U'd', Mods{.ctrl = true}});
-    shown.settled();
-    shown.changed("tags.album", "Nokturny");
+    shown.settle();
+    shown.change("tags.album", "Nokturny");
     scene.press(Key{U'd', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(!shown.card().comparing() && shown.card().pending().size() == 1);
 
     scene.press(Key{Code::escape});
-    shown.settled();
+    shown.settle();
     scene.press(Key{U'd', Mods{.ctrl = true}});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.card().comparing() && shown.card().pending().empty());
 
@@ -2617,76 +2617,76 @@ TRIAL("Properties: the folder itself on \"..\", renamed with the folder card in 
     Desk desk;
     Scene scene{{.screen = {150, 50}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
     FolderCard& folder = shown.folder();
     const auto shows = [&shown](const char* where) { return shown.card().entries().size() == 1 && shown.card().entries().front().where.same(Path{where}); };
 
     folder.cursor(0);
-    shown.settled();
+    shown.settle();
 
     OUGHT(shows("/home"));
     SAME(shown.row("file.kind").value, said::info::folder());
 
     folder.go(Path{"/home/A"});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shows("/home/A") && !folder.current().has_value());
 
     folder.go(Path{"/home"});
-    shown.settled();
+    shown.settle();
     folder.point("b.txt");
-    shown.settled();
+    shown.settle();
 
     OUGHT(shows("/home/b.txt"));
 
     folder.go(Path{"/home/A"});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shows("/home/A"));
 
     shown.card().unfollow();
     folder.go(Path{"/home"});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shows("/home/A"));
 
     shown.card().follow(folder);
-    shown.settled();
+    shown.settle();
 
     OUGHT(shows("/home"));
 
     folder.go(Path{"/home/A"});
-    shown.settled();
+    shown.settle();
 
     OUGHT(shows("/home/A"));
     OUGHT(!shown.card().give(shown.row("file.name"), "Z").has_value());
 
     shown.card().save();
-    shown.settled();
+    shown.settle();
 
     SAME(folder.folder().text(), std::string{"/home/Z"});
     OUGHT(shows("/home/Z") && folder.reaching().stage != twa::Reaching::Stage::offline && folder.trouble().empty());
 
     shown.screen->commands().find("undo")->run();
-    shown.settled();
+    shown.settle();
 
     SAME(folder.folder().text(), std::string{"/home/A"});
     OUGHT(shows("/home/A"));
 
     shown.screen->commands().find("redo")->run();
-    shown.settled();
+    shown.settle();
 
     SAME(folder.folder().text(), std::string{"/home/Z"});
 
     folder.back();
-    shown.settled();
+    shown.settle();
 
     SAME(folder.folder().text(), std::string{"/home"});
 
     folder.go(Path{});
-    shown.settled();
+    shown.settle();
 
     // On this computer the card shows the folder of the row under the cursor, the frequent ones
     // among them; nothing on a heading or a drive.
@@ -2702,13 +2702,13 @@ TRIAL("Properties: nothing on \"..\" while the folder is looked up") {
     Desk desk;
     Scene scene{{.screen = {150, 50}}};
 
-    furnished(desk);
+    furnish(desk);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
     FolderCard& folder = shown.folder();
 
     folder.cursor(0);
-    shown.settled();
+    shown.settle();
 
     OUGHT(shown.card().entries().size() == 1 && shown.card().entries().front().where.same(Path{"/home"}));
 

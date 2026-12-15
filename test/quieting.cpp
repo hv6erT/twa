@@ -42,35 +42,35 @@ using twa::trial::Desk;
 class Watching final : public tal::fs::Memory {
 public:
     // Lists as memory does.
-    tal::Task<std::vector<tal::fs::Entry>> list(const Path& folder) override { return noted(Memory::list(folder), "list " + folder.text()); }
+    tal::Task<std::vector<tal::fs::Entry>> list(const Path& folder) override { return watch(Memory::list(folder), "list " + folder.text()); }
 
     // Walks as memory does.
-    tal::Task<std::vector<tal::fs::Entry>> walk(const Path& folder) override { return noted(Memory::walk(folder), "walk " + folder.text()); }
+    tal::Task<std::vector<tal::fs::Entry>> walk(const Path& folder) override { return watch(Memory::walk(folder), "walk " + folder.text()); }
 
     // Looks as memory does.
-    tal::Task<std::optional<tal::fs::Entry>> look(const Path& one) override { return noted(Memory::look(one), "look " + one.text()); }
+    tal::Task<std::optional<tal::fs::Entry>> look(const Path& one) override { return watch(Memory::look(one), "look " + one.text()); }
 
     // Reads as memory does.
-    tal::Task<std::optional<tal::Bytes>> read(const Path& file, tal::fs::Range part) override { return noted(Memory::read(file, part), "read " + file.text()); }
+    tal::Task<std::optional<tal::Bytes>> read(const Path& file, tal::fs::Range part) override { return watch(Memory::read(file, part), "read " + file.text()); }
 
     // Opens as memory does.
-    tal::Task<tal::fs::File> open(const Path& file, tal::fs::Mode how) override { return noted(Memory::open(file, how), "open " + file.text()); }
+    tal::Task<tal::fs::File> open(const Path& file, tal::fs::Mode how) override { return watch(Memory::open(file, how), "open " + file.text()); }
 
     // Finds the real path as memory does.
-    tal::Task<Path> canonical(const Path& one) override { return noted(Memory::canonical(one), "canonical " + one.text()); }
+    tal::Task<Path> canonical(const Path& one) override { return watch(Memory::canonical(one), "canonical " + one.text()); }
 
     // Makes a folder as memory does.
-    tal::Task<void> make(const Path& folder) override { return done(Memory::make(folder), "make " + folder.text()); }
+    tal::Task<void> make(const Path& folder) override { return watch_done(Memory::make(folder), "make " + folder.text()); }
 
     // Removes as memory does.
-    tal::Task<void> remove(const Path& what, tal::fs::Removing how) override { return done(Memory::remove(what, how), "remove " + what.text()); }
+    tal::Task<void> remove(const Path& what, tal::fs::Removing how) override { return watch_done(Memory::remove(what, how), "remove " + what.text()); }
 
     std::vector<std::string> thrown;
 
 private:
     // What `work` gives, the trouble it throws kept with `asked`.
     template <typename T>
-    tal::Task<T> noted(tal::Task<T> work, std::string asked) {
+    tal::Task<T> watch(tal::Task<T> work, std::string asked) {
         try {
             co_return co_await std::move(work);
         } catch (const tal::Trouble& why) {
@@ -80,7 +80,7 @@ private:
     }
 
     // `work` done, the trouble it throws kept with `asked`.
-    tal::Task<void> done(tal::Task<void> work, std::string asked) {
+    tal::Task<void> watch_done(tal::Task<void> work, std::string asked) {
         try {
             co_await std::move(work);
         } catch (const tal::Trouble& why) {
@@ -111,12 +111,12 @@ TRIAL("Quiet: the usual way through a library throws no trouble of the files") {
 
     desk.memory = watching;
     tal::defaults().set<tal::fs::Files>(watching);
-    desk.folder("/Filmy/Heat (1995)");
-    desk.file("/Filmy/Heat (1995)/Heat (1995).mkv", twa::trial::film_mkv());
-    desk.file("/Filmy/Heat (1995)/Heat (1995).nfo", "<movie><title>Heat</title><year>1995</year><tmdbid>949</tmdbid></movie>");
-    desk.file("/Filmy/Obsesja.mkv", "o");
-    desk.folder("/Filmy/Diuna (2021)");
-    desk.file("/Filmy/Diuna (2021)/Diuna (2021).mkv", "d");
+    desk.make_folder("/Filmy/Heat (1995)");
+    desk.write_file("/Filmy/Heat (1995)/Heat (1995).mkv", twa::trial::film_mkv());
+    desk.write_file("/Filmy/Heat (1995)/Heat (1995).nfo", "<movie><title>Heat</title><year>1995</year><tmdbid>949</tmdbid></movie>");
+    desk.write_file("/Filmy/Obsesja.mkv", "o");
+    desk.make_folder("/Filmy/Diuna (2021)");
+    desk.write_file("/Filmy/Diuna (2021)/Diuna (2021).mkv", "d");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{watching}, Path{"/Filmy"}, twa::Library{}));
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     desk.web->script = {{"/search/", 200, R"({"results": []})"}, {"/movie/949?", 200, R"({"id": 949, "title": "Heat", "release_date": "1995-12-15", "runtime": 170})"}};

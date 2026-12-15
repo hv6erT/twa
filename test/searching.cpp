@@ -57,11 +57,11 @@ using twa::trial::spinner_first;
 // The library of films /Filmy of the disk of `desk`, for Jellyfin, TMDB on with a key: "Heat"
 // without a year (two films of the name at the source), "Obsesja" the source knows nothing of, a
 // film in place.
-void shelved(Desk& desk) {
-    desk.folder("/Filmy/Alien (1979)");
-    desk.file("/Filmy/Alien (1979)/Alien (1979).mkv", "a");
-    desk.file("/Filmy/Heat [1080p].mkv", "h");
-    desk.file("/Filmy/Obsesja.mkv", "o");
+void shelve(Desk& desk) {
+    desk.make_folder("/Filmy/Alien (1979)");
+    desk.write_file("/Filmy/Alien (1979)/Alien (1979).mkv", "a");
+    desk.write_file("/Filmy/Heat [1080p].mkv", "h");
+    desk.write_file("/Filmy/Obsesja.mkv", "o");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     desk.web->script = {
@@ -84,7 +84,7 @@ std::ptrdiff_t asked(const Desk& desk, const std::string& piece) {
 }
 
 // Waits on the loop of `desk` as long as `much` and settles it and the scene after.
-void waited(Desk& desk, Scene& scene, std::chrono::milliseconds much) {
+void wait_and_settle(Desk& desk, Scene& scene, std::chrono::milliseconds much) {
     tal::wait(desk.loop, [](std::chrono::milliseconds wait) -> tal::Task<void> { co_await tal::after(wait); }(much));
     QUIETED(desk.loop);
     scene.wait(0ms);
@@ -128,7 +128,7 @@ struct Shown {
     [[nodiscard]] const twa::Intake::Item& item(const std::string& name) const { return intake->items()[at(name)]; }
 
     // Enter on the item named `name`: the pane of the window, the focus in its search.
-    const twa::ItemPane* sought(Desk& desk, Scene& scene, const std::string& name) {
+    const twa::ItemPane* seek(Desk& desk, Scene& scene, const std::string& name) {
         window->point(at(name));
         scene.wait(0ms);
         scene.press(Key{tal::Code::enter});
@@ -157,15 +157,15 @@ struct Seen {
         detail = &form->body().children().add<twa::DetailSection>();
         seek->bind(&seeking);
         results->bind(&seeking);
-        heard = seeking.on<twa::SeekingChanged>([this](twa::SeekingChanged&) { shown(); });
+        heard = seeking.on<twa::SeekingChanged>([this](twa::SeekingChanged&) { show(); });
         (void)document.children().add<tal::Layers>().open(form);
         scene.show(document);
-        shown();
+        show();
         scene.wait(0ms);
     }
 
     // Every part as the seeking stands.
-    void shown() {
+    void show() {
         seek->show();
         results->show(std::nullopt);
         seeking.point(results->candidate());
@@ -220,7 +220,7 @@ TRIAL("Searching: what the sources said shown at once, a result chosen") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
 
-    shelved(desk);
+    shelve(desk);
 
     Shown shown{desk, scene};
 
@@ -229,7 +229,7 @@ TRIAL("Searching: what the sources said shown at once, a result chosen") {
     OUGHT(shown.item("Heat [1080p].mkv").undecided);
 
     const std::ptrdiff_t before = asked(desk, "query=Heat");
-    const twa::ItemPane* pane = shown.sought(desk, scene, "Heat [1080p].mkv");
+    const twa::ItemPane* pane = shown.seek(desk, scene, "Heat [1080p].mkv");
     const twa::WorkSeeking* seeking = pane->seeking();
 
     OUGHT(seeking != nullptr);
@@ -257,7 +257,7 @@ TRIAL("Searching: what the sources said shown at once, a result chosen") {
     SAME(shown.document.focused(), static_cast<tal::Node*>(&pane->results().results()));
     OUGHT(shown.window->keys().starts_with(twa::said::intake::keys_result()));
 
-    waited(desk, scene, 400ms);
+    wait_and_settle(desk, scene, 400ms);
 
     OUGHT(pane->result().facts().find("Michael Mann") != std::string::npos);
     OUGHT(pane->result().about().find("A thief and a detective.") != std::string::npos);
@@ -292,11 +292,11 @@ TRIAL("Searching: asked once the typing rests, the kinds, nothing found") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
 
-    shelved(desk);
+    shelve(desk);
 
     Shown shown{desk, scene};
     const Standing was = shown.item("Obsesja.mkv").known.standing;
-    const twa::ItemPane* pane = shown.sought(desk, scene, "Obsesja.mkv");
+    const twa::ItemPane* pane = shown.seek(desk, scene, "Obsesja.mkv");
     const twa::WorkSeeking* seeking = pane->seeking();
 
     OUGHT(seeking != nullptr);
@@ -315,7 +315,7 @@ TRIAL("Searching: asked once the typing rests, the kinds, nothing found") {
     SAME(asked(desk, "query=Obse&"), std::ptrdiff_t{0});
     SAME(asked(desk, "query=Obsession"), std::ptrdiff_t{0});
 
-    waited(desk, scene, 500ms);
+    wait_and_settle(desk, scene, 500ms);
 
     SAME(asked(desk, "query=Obse&"), std::ptrdiff_t{0});
     SAME(asked(desk, "search/movie?include_adult=false&query=Obsession"), std::ptrdiff_t{1});
@@ -374,17 +374,17 @@ TRIAL("Searching: chosen, then the next item") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
 
-    shelved(desk);
+    shelve(desk);
 
     Shown shown{desk, scene};
-    const twa::ItemPane* pane = shown.sought(desk, scene, "Heat [1080p].mkv");
+    const twa::ItemPane* pane = shown.seek(desk, scene, "Heat [1080p].mkv");
 
     OUGHT(pane->seeking() != nullptr);
 
     scene.press(Key{tal::Code::tab});
     scene.press(Key{tal::Code::tab});
     scene.press(*Key::from_string("Ctrl+Enter"));
-    waited(desk, scene, 20ms);
+    wait_and_settle(desk, scene, 20ms);
 
     SAME(shown.item("Heat [1080p].mkv").known.standing, Standing::moving);
     SAME(shown.window->item(), std::optional<std::size_t>{shown.at("Obsesja.mkv")});
@@ -450,9 +450,9 @@ TRIAL("Searching: an album of a library of music") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
 
-    desk.folder("/Muzyka/Pół");
-    desk.file("/Muzyka/Pół/a.mp3", twa::trial::mp3({{"TPE2", "Band"}, {"TALB", "Jeden"}, {"TIT2", "a"}, {"TRCK", "1"}}));
-    desk.file("/Muzyka/Pół/b.mp3", twa::trial::mp3({{"TPE2", "Band"}, {"TALB", "Dwa"}, {"TIT2", "b"}, {"TRCK", "2"}}));
+    desk.make_folder("/Muzyka/Pół");
+    desk.write_file("/Muzyka/Pół/a.mp3", twa::trial::mp3({{"TPE2", "Band"}, {"TALB", "Jeden"}, {"TIT2", "a"}, {"TRCK", "1"}}));
+    desk.write_file("/Muzyka/Pół/b.mp3", twa::trial::mp3({{"TPE2", "Band"}, {"TALB", "Dwa"}, {"TIT2", "b"}, {"TRCK", "2"}}));
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
     desk.web->script = {
         {"/ws/2/release/?", 200, R"({"releases": [{"id": "r-9"}]})"},
@@ -470,7 +470,7 @@ TRIAL("Searching: an album of a library of music") {
     SAME(shown.item("Pół").known.standing, Standing::moving);
     OUGHT(shown.item("Pół").chosen);
 
-    const twa::ItemPane* pane = shown.sought(desk, scene, "Pół");
+    const twa::ItemPane* pane = shown.seek(desk, scene, "Pół");
     twa::AlbumSeeking* seeking = pane->album();
 
     OUGHT(seeking != nullptr);
@@ -517,7 +517,7 @@ TRIAL("Searching: an album of a library of music") {
 
     OUGHT(shown.item("Pół").known.inside.front().second.starts_with("Band/Jeden (2003)/"));
 
-    (void)shown.sought(desk, scene, "Pół");
+    (void)shown.seek(desk, scene, "Pół");
     scene.press(Key{tal::Code::enter});
     UNTIL(desk.loop, !seeking->searching());
     scene.wait(0ms);
@@ -604,9 +604,9 @@ TRIAL("Searching: the search as its design, its keys at the foot of the window")
     Scene scene{{.screen = {160, 44}}};
     const std::string recording = "Obsesja - filmy fabularne, Oglądaj na TVP VOD_2026-11-26_18-56-24.mp4";
 
-    desk.folder("/Filmy");
-    desk.file("/Filmy/" + recording, "o");
-    shelved(desk);
+    desk.make_folder("/Filmy");
+    desk.write_file("/Filmy/" + recording, "o");
+    shelve(desk);
     desk.web->script.insert(desk.web->script.begin(),
                             {{"/search/movie?include_adult=false&query=Obsesja", 200,
                               R"({"results": [{"id": 4780, "title": "Obsesja", "original_title": "Obsession", "release_date": "1976-08-01"}]})"},
@@ -615,14 +615,14 @@ TRIAL("Searching: the search as its design, its keys at the foot of the window")
                              {"/movie/4780?", 200, R"({"runtime": 98})"}});
 
     Shown shown{desk, scene};
-    const twa::ItemPane* pane = shown.sought(desk, scene, recording);
+    const twa::ItemPane* pane = shown.seek(desk, scene, recording);
     const twa::WorkSeeking* seeking = pane->seeking();
 
     OUGHT(seeking != nullptr);
 
     if (seeking == nullptr) return;
 
-    waited(desk, scene, 400ms);
+    wait_and_settle(desk, scene, 400ms);
 
     const twa::SeekSection& seek = pane->seek();
     const tal::Table& results = pane->results().results();
@@ -675,10 +675,10 @@ TRIAL("Searching: nothing found, the name typed by hand in the pane") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
 
-    shelved(desk);
+    shelve(desk);
 
     Shown shown{desk, scene};
-    const twa::ItemPane* pane = shown.sought(desk, scene, "Obsesja.mkv");
+    const twa::ItemPane* pane = shown.seek(desk, scene, "Obsesja.mkv");
 
     OUGHT(pane->seeking() != nullptr);
     OUGHT(scene.where(twa::said::search::none()).has_value());
@@ -896,10 +896,10 @@ namespace {
 // whose names do not say their episodes; TMDB, with a key, knows the series, its first season with
 // four episodes (two with their lengths) when it is `listed`, without its episodes otherwise.
 void lalka(Desk& desk, bool listed) {
-    desk.folder("/Filmy/Alien (1979)");
-    desk.file("/Filmy/Alien (1979)/Alien (1979).mkv", "a");
+    desk.make_folder("/Filmy/Alien (1979)");
+    desk.write_file("/Filmy/Alien (1979)/Alien (1979).mkv", "a");
 
-    for (const char* one : {"Lalka - odc.avi", "Lalka - odc(1).avi", "Lalka - odc(2).avi"}) desk.file(std::string{"/Filmy/"} + one, one);
+    for (const char* one : {"Lalka - odc.avi", "Lalka - odc(1).avi", "Lalka - odc(2).avi"}) desk.write_file(std::string{"/Filmy/"} + one, one);
 
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
@@ -929,8 +929,8 @@ std::vector<int> numbers_of(const twa::EpisodesPairing& pairing) {
 
 // In the review `shown` on `scene`, the series Lalka chosen in the search of the first of its files
 // (asked when its sources did not say it yet): the pairing of the pane, or none.
-twa::EpisodesPairing* lalka_chosen(Desk& desk, Scene& scene, Shown& shown) {
-    const twa::ItemPane* pane = shown.sought(desk, scene, "Lalka - odc.avi");
+twa::EpisodesPairing* choose_lalka(Desk& desk, Scene& scene, Shown& shown) {
+    const twa::ItemPane* pane = shown.seek(desk, scene, "Lalka - odc.avi");
     const twa::WorkSeeking* seeking = pane->seeking();
 
     if (seeking == nullptr) return nullptr;
@@ -991,7 +991,7 @@ TRIAL("Searching: a series chosen for files without their episodes pairs them in
 
     OUGHT(std::find(chips.begin(), chips.end(), twa::said::intake::unnumbered_chip(3, "3")) != chips.end());
 
-    twa::EpisodesPairing* pairing = lalka_chosen(desk, scene, shown);
+    twa::EpisodesPairing* pairing = choose_lalka(desk, scene, shown);
 
     OUGHT(pairing != nullptr);
 
@@ -1078,7 +1078,7 @@ TRIAL("Searching: episodes the source does not give, numbered by hand") {
 
     OUGHT(shown.intake != nullptr);
 
-    const twa::ItemPane* pane = shown.sought(desk, scene, "Lalka - odc.avi");
+    const twa::ItemPane* pane = shown.seek(desk, scene, "Lalka - odc.avi");
 
     if (pane->seeking() != nullptr && pane->seeking()->order().empty()) {
         scene.press(Key{tal::Code::enter});

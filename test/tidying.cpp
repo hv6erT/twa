@@ -62,13 +62,13 @@ bool on_disk(Desk& desk, const std::string& where) {
 
 // The library of films /Filmy of the disk of `desk`, for Jellyfin: a film to be moved, one in a
 // folder of another name, one without a year, one in place.
-void shelved(Desk& desk) {
-    desk.folder("/Filmy/Alien (1979)");
-    desk.file("/Filmy/Alien (1979)/Alien (1979).mkv", "a");
-    desk.file("/Filmy/Diuna.2021.2160p.WEB-DL.mkv", "d");
-    desk.folder("/Filmy/Solaris.1972.DVD");
-    desk.file("/Filmy/Solaris.1972.DVD/Solaris.1972.DVD.mkv", "s");
-    desk.file("/Filmy/Heat [1080p].mkv", "h");
+void shelve(Desk& desk) {
+    desk.make_folder("/Filmy/Alien (1979)");
+    desk.write_file("/Filmy/Alien (1979)/Alien (1979).mkv", "a");
+    desk.write_file("/Filmy/Diuna.2021.2160p.WEB-DL.mkv", "d");
+    desk.make_folder("/Filmy/Solaris.1972.DVD");
+    desk.write_file("/Filmy/Solaris.1972.DVD/Solaris.1972.DVD.mkv", "s");
+    desk.write_file("/Filmy/Heat [1080p].mkv", "h");
     tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 }
 
@@ -162,9 +162,9 @@ TRIAL("Tidying: carried out through a log, stopped, finished and taken back") {
     const tal::Port<tal::fs::Files> files{desk.memory};
     const Path root{"/Filmy"};
 
-    shelved(desk);
-    desk.folder("/Filmy/Heat (1995)");
-    desk.file("/Filmy/Heat (1995)/Heat (1995).mkv", "taken");
+    shelve(desk);
+    desk.make_folder("/Filmy/Heat (1995)");
+    desk.write_file("/Filmy/Heat (1995)/Heat (1995).mkv", "taken");
 
     auto log = std::make_shared<TidyLog>();
 
@@ -190,7 +190,7 @@ TRIAL("Tidying: carried out through a log, stopped, finished and taken back") {
     SAME(found->done(), std::size_t{3});
     OUGHT(!found->trouble.empty());
 
-    desk.gone("/Filmy/Heat (1995)/Heat (1995).mkv");
+    desk.remove("/Filmy/Heat (1995)/Heat (1995).mkv");
 
     auto again = std::make_shared<TidyLog>(*found);
     const std::vector<twa::Operation::Trace> traces = tal::wait(desk.loop, twa::carried_out(files, root, again));
@@ -208,8 +208,8 @@ TRIAL("Tidying: carried out through a log, stopped, finished and taken back") {
 
     auto copied = std::make_shared<TidyLog>();
 
-    desk.folder("/Filmy/Kopia (2000)");
-    desk.file("/Filmy/Kopia (2000)/Kopia (2000).mkv", "pół kopii");
+    desk.make_folder("/Filmy/Kopia (2000)");
+    desk.write_file("/Filmy/Kopia (2000)/Kopia (2000).mkv", "pół kopii");
     copied->steps = {TidyStep{TidyStep::Deed::copy, root / "Heat (1995)" / "Heat (1995).mkv", root / "Kopia (2000)" / "Kopia (2000).mkv", true, false}};
 
     SAME(tal::wait(desk.loop, twa::carried_out(files, root, copied)).size(), std::size_t{1});
@@ -225,7 +225,7 @@ TRIAL("Tidying: carried out through a log, stopped, finished and taken back") {
 namespace {
 
 // Runs the button `text` under `from`; whether there is one.
-bool pressed(tal::Node& from, const std::string& text) {
+bool press(tal::Node& from, const std::string& text) {
     std::vector<tal::Node*> waiting{&from};
 
     while (!waiting.empty()) {
@@ -247,13 +247,13 @@ bool pressed(tal::Node& from, const std::string& text) {
 
 // A tidying of /Filmy of `desk` stopped after its first two steps: Diuna moved, Heat refused by a
 // film of that name where it goes.
-void stopped(Desk& desk) {
+void stop_tidying(Desk& desk) {
     const tal::Port<tal::fs::Files> files{desk.memory};
     const Path root{"/Filmy"};
     auto log = std::make_shared<TidyLog>();
 
-    desk.folder("/Filmy/Heat (1995)");
-    desk.file("/Filmy/Heat (1995)/Heat (1995).mkv", "taken");
+    desk.make_folder("/Filmy/Heat (1995)");
+    desk.write_file("/Filmy/Heat (1995)/Heat (1995).mkv", "taken");
     log->steps = twa::planned(root, root / "Diuna.2021.2160p.WEB-DL.mkv", false, Recognized{Standing::moving, {}, "Diuna.2021.2160p.WEB-DL.mkv", "Diuna (2021)/Diuna (2021).mkv"});
 
     for (TidyStep& one : twa::planned(root, root / "Heat [1080p].mkv", false, Recognized{Standing::moving, {}, "Heat [1080p].mkv", "Heat (1995)/Heat (1995).mkv"})) log->steps.push_back(one);
@@ -275,8 +275,8 @@ TRIAL("Tidying: a tidying that stopped is finished, taken back or left for later
         Desk desk;
         Scene scene{{.screen = {140, 34}}};
 
-        shelved(desk);
-        stopped(desk);
+        shelve(desk);
+        stop_tidying(desk);
 
         Shown shown{desk, scene};
         auto* folder = dynamic_cast<twa::FolderCard*>(shown.screen->workspace().active()->card());
@@ -291,9 +291,9 @@ TRIAL("Tidying: a tidying that stopped is finished, taken back or left for later
         const std::size_t records = shown.screen->journal().records().size();
 
         if (way == 0) {
-            desk.gone("/Filmy/Heat (1995)/Heat (1995).mkv");
+            desk.remove("/Filmy/Heat (1995)/Heat (1995).mkv");
 
-            OUGHT(pressed(view, twa::said::tidy::finish("1")));
+            OUGHT(press(view, twa::said::tidy::finish("1")));
             QUIETED(desk.loop);
             scene.wait(0ms);
 
@@ -302,7 +302,7 @@ TRIAL("Tidying: a tidying that stopped is finished, taken back or left for later
             SAME(shown.screen->journal().records().size(), records + 1);
             OUGHT(!scene.where(twa::said::tidy::finish("1")).has_value());
         } else if (way == 1) {
-            OUGHT(pressed(view, twa::said::tidy::take_back("3")));
+            OUGHT(press(view, twa::said::tidy::take_back("3")));
             QUIETED(desk.loop);
             scene.wait(0ms);
 
@@ -311,7 +311,7 @@ TRIAL("Tidying: a tidying that stopped is finished, taken back or left for later
             OUGHT(!on_disk(desk, "/Filmy/Diuna (2021)"));
             SAME(shown.screen->journal().records().size(), records);
         } else {
-            OUGHT(pressed(view, twa::said::tidy::later()));
+            OUGHT(press(view, twa::said::tidy::later()));
             QUIETED(desk.loop);
             scene.wait(0ms);
 
@@ -346,10 +346,10 @@ TRIAL("Tidying: finished through the queue, the target taken asked about") {
         Desk desk;
         Scene scene{{.screen = {140, 34}}};
 
-        shelved(desk);
-        stopped(desk);
+        shelve(desk);
+        stop_tidying(desk);
 
-        if (way == 0) desk.folder(twa::library_trash(Path{"/Filmy"}).text());
+        if (way == 0) desk.make_folder(twa::library_trash(Path{"/Filmy"}).text());
 
         Shown shown{desk, scene};
         auto* folder = dynamic_cast<twa::FolderCard*>(shown.screen->workspace().active()->card());
@@ -362,7 +362,7 @@ TRIAL("Tidying: finished through the queue, the target taken asked about") {
         if (folder == nullptr) return;
 
         if (way == 5) {
-            OUGHT(pressed(view, twa::said::tidy::take_back("3")));
+            OUGHT(press(view, twa::said::tidy::take_back("3")));
             scene.wait(0ms);
 
             OUGHT(!queue.all().empty() && queue.all().back()->kind() == Operation::Kind::take_back && folder->interrupted() == nullptr);
@@ -377,9 +377,9 @@ TRIAL("Tidying: finished through the queue, the target taken asked about") {
             continue;
         }
 
-        if (way == 4 || way == 6) desk.gone("/Filmy/Heat [1080p].mkv");
+        if (way == 4 || way == 6) desk.remove("/Filmy/Heat [1080p].mkv");
 
-        OUGHT(pressed(view, twa::said::tidy::finish("1")));
+        OUGHT(press(view, twa::said::tidy::finish("1")));
         scene.wait(0ms);
 
         OUGHT(!queue.all().empty() && queue.all().back()->kind() == Operation::Kind::finish && folder->interrupted() == nullptr);
@@ -399,7 +399,7 @@ TRIAL("Tidying: finished through the queue, the target taken asked about") {
         if (way == 6) {
             SAME(going->question()->concern, Question::Concern::trouble);
 
-            desk.file("/Filmy/Heat [1080p].mkv", "h");
+            desk.write_file("/Filmy/Heat [1080p].mkv", "h");
             going->answer(Answer::retry);
             UNTIL(desk.loop, (going->question().has_value() && going->question()->concern == Question::Concern::clash) || going->finished());
 
@@ -498,10 +498,10 @@ TRIAL("Tidying: a log finished by the queue, its steps following, skipped and ma
         Desk desk;
         const tal::Port<tal::fs::Files> files{desk.memory};
 
-        desk.folder("/In/X");
-        desk.folder("/Lib/X");
-        desk.file("/In/X/old.mkv", "x");
-        desk.file("/Lib/X/keep.txt", "k");
+        desk.make_folder("/In/X");
+        desk.make_folder("/Lib/X");
+        desk.write_file("/In/X/old.mkv", "x");
+        desk.write_file("/Lib/X/keep.txt", "k");
 
         twa::Operations queue;
         const std::shared_ptr<Operation> going = queue.finish(Operation::Kind::finish, files, Path{"/Lib"},
@@ -521,12 +521,12 @@ TRIAL("Tidying: a log finished by the queue, its steps following, skipped and ma
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
 
-    desk.folder("/In");
-    desk.folder("/Lib");
-    desk.file("/In/a.mkv", "full");
-    desk.file("/Lib/a.mkv", "par");
-    desk.file("/In/b.mkv", "b");
-    desk.file("/Lib/b.mkv", "there");
+    desk.make_folder("/In");
+    desk.make_folder("/Lib");
+    desk.write_file("/In/a.mkv", "full");
+    desk.write_file("/Lib/a.mkv", "par");
+    desk.write_file("/In/b.mkv", "b");
+    desk.write_file("/Lib/b.mkv", "there");
 
     twa::Operations queue;
     const std::shared_ptr<Operation> holding = queue.add(Operation::Kind::copy, files, {tal::wait(desk.loop, files->look(Path{"/In/b.mkv"})).value()}, Path{"/Lib"});
@@ -566,8 +566,8 @@ TRIAL("Tidying: a card reads its folder again after a tidying taken back by the 
     Desk desk;
     Scene scene{{.screen = {140, 34}}};
 
-    shelved(desk);
-    stopped(desk);
+    shelve(desk);
+    stop_tidying(desk);
     desk.slow->unwatched = true;
 
     tal::Document document{scene.time()};

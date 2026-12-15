@@ -64,7 +64,7 @@ tal::Task<std::vector<tal::fs::Entry>> Slow::list(const tal::Path& folder) {
 }
 
 // Waits until released, counted among those waiting.
-tal::Task<void> Slow::gated() {
+tal::Task<void> Slow::wait_at_gate() {
     tal::Pending<void> gate;
 
     gates_.push_back(gate);
@@ -97,7 +97,7 @@ public:
         if (given_ > 0 && slow_.rest_broken) throw tal::Trouble{tal::Kind::broken, "The server does not answer.", folder_.text()};
 
         if (given_ > 0 && slow_.rest_held && given_ < all_.size()) {
-            tal::Task<void> waited = slow_.gated();
+            tal::Task<void> waited = slow_.wait_at_gate();
 
             co_await std::move(waited);
         }
@@ -422,7 +422,7 @@ Desk::Desk() {
     tal::defaults().set<tal::Secrets>(secrets);
     tal::defaults().set<twa::Web>(web);
     tal::defaults().set<tal::Processes>(processes);
-    folder("/home");
+    make_folder("/home");
 }
 
 // The work still on its way ends first: the loop turns until it waited a while with nothing to do,
@@ -448,13 +448,13 @@ Desk::~Desk() {
 }
 
 // Makes the folder `where`.
-void Desk::folder(std::string_view where) { tal::wait(loop, memory->make(tal::Path{where})); }
+void Desk::make_folder(std::string_view where) { tal::wait(loop, memory->make(tal::Path{where})); }
 
 // Writes `text` as the file `where`.
-void Desk::file(std::string_view where, std::string_view text) { tal::wait(loop, memory->write(tal::Path{where}, tal::bytes(text))); }
+void Desk::write_file(std::string_view where, std::string_view text) { tal::wait(loop, memory->write(tal::Path{where}, tal::bytes(text))); }
 
 // Removes `where`, a folder with all it holds.
-void Desk::gone(std::string_view where) { tal::wait(loop, memory->remove(tal::Path{where}, tal::fs::Removing{false, true})); }
+void Desk::remove(std::string_view where) { tal::wait(loop, memory->remove(tal::Path{where}, tal::fs::Removing{false, true})); }
 
 namespace {
 
@@ -462,10 +462,10 @@ namespace {
 constexpr std::string_view settings_file = "/settings/twa/settings.json";
 
 // Makes the folders of the settings file in the memory of `desk`, when they are not there.
-void placed(Desk& desk) {
+void make_settings_folders(Desk& desk) {
     for (const std::string_view folder : {"/settings", "/settings/twa"}) {
         try {
-            desk.folder(folder);
+            desk.make_folder(folder);
         } catch (const tal::Trouble&) {
         }
     }
@@ -477,8 +477,8 @@ void placed(Desk& desk) {
 // while it lives) holding `text` first when it is given (the file there as it is otherwise), read.
 std::shared_ptr<tal::Settings> settings_of(Desk& desk, std::optional<std::string_view> text) {
     if (text) {
-        placed(desk);
-        desk.file(settings_file, *text);
+        make_settings_folders(desk);
+        desk.write_file(settings_file, *text);
     }
 
     auto made = std::make_shared<tal::Settings>(twa::preset::builtin(), tal::Path{settings_file});
@@ -489,8 +489,8 @@ std::shared_ptr<tal::Settings> settings_of(Desk& desk, std::optional<std::string
 }
 
 // Writes `settings` to their file in the memory of `desk`, and gives the file's text.
-std::string kept(Desk& desk, const tal::Settings& settings) {
-    placed(desk);
+std::string keep_settings(Desk& desk, const tal::Settings& settings) {
+    make_settings_folders(desk);
     tal::wait(desk.loop, settings.write());
 
     return tal::text::of(tal::wait(desk.loop, desk.memory->read(tal::Path{settings_file})).value());
