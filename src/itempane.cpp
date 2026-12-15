@@ -427,7 +427,7 @@ char32_t answer_letter(Settling how) {
 // "Title (Year)" of `name`, or the title alone.
 std::string titled_of(const Named& name) { return name.title + (name.year ? " (" + std::to_string(*name.year) + ")" : std::string{}); }
 
-// The name of the item `one` in the list (over its detail, `detailed`): the title and the year it
+// The name of the item `one` in the list (over its detail, `show_details`): the title and the year it
 // is known by, a whole series by them alone, an episode with its code ("S01E05"; over the detail
 // its title too); an episode without both its numbers, and what is kept out or has no title, by its
 // own name, which tells it from the others.
@@ -469,7 +469,7 @@ Section::Section() {
 }
 
 // Without any line.
-void Section::cleared() {
+void Section::clear() {
     while (!children().empty()) retired_.push_back(children().remove(*children().begin()));
 
     lines_.clear();
@@ -509,18 +509,18 @@ tal::Label& Section::line(std::string text, std::string kind) {
 }
 
 // Keeps `text` among the words of the section, shown by a part of it that is not a line.
-void Section::noted(std::string text) { lines_.push_back(std::move(text)); }
+void Section::keep_words(std::string text) { lines_.push_back(std::move(text)); }
 
 // The files of the item `item` of `intake`, each with its sign (✔ goes in, – stays or goes to the
 // trash, ✗ blocked) and where it goes, or why it does not; at most `most_files`, then how many
 // more. Of an album under review with a track in two formats, the one that goes into the trash
 // and why the one that stays stays, as its twins are settled, and the keys that settle them. Of an item of the other library's kind one line of where it belongs; under review the
 // folders in it that are not needed.
-void FilesSection::shown(const Intake& intake, std::size_t item) {
+void FilesSection::show(const Intake& intake, std::size_t item) {
     const Intake::Item& one = intake.items()[item];
     const std::string from = intake.from().name().empty() ? intake.from().text() : std::string{intake.from().name()};
 
-    cleared();
+    clear();
     heading(said::intake::files());
 
     const bool sweeping = intake.reviewing() && intake.reports().junk;
@@ -676,8 +676,8 @@ void FilesSection::folders_listed(const Intake::Item& one, int widest) {
 
 // The files of the batch `pairing` gives episodes to, each with where it goes as its episode (✔),
 // or, without one yet, that it waits for its number (?), in the place of the files of the item.
-void FilesSection::paired(const Intake& intake, const EpisodesPairing& pairing) {
-    cleared();
+void FilesSection::show_pairing(const Intake& intake, const EpisodesPairing& pairing) {
+    clear();
     heading(said::intake::files());
 
     int widest = 0;
@@ -741,7 +741,7 @@ PaneHead::PaneHead() : Row(1) {
 
 // Shows `title`, `chips`, where the item lies (`whence`) and where it goes (`whither`); the words
 // "z" and "do" only before a place, so that a head of no item says nothing.
-void PaneHead::shown(const std::string& title, const std::vector<SheetChip>& chips, const std::string& whence, const std::string& whither) {
+void PaneHead::show(const std::string& title, const std::vector<SheetChip>& chips, const std::string& whence, const std::string& whither) {
     title_->text = title;
     chips_->set(chips);
     whence_->text = whence;
@@ -774,7 +774,7 @@ void PaneBar::raise(bool on) {
 }
 
 // Shows `title` and `chips`.
-void PaneBar::shown(const std::string& title, const std::vector<SheetChip>& chips) {
+void PaneBar::show(const std::string& title, const std::vector<SheetChip>& chips) {
     title_->text = title;
     chips_->set(chips);
 }
@@ -841,7 +841,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
 
             if (dynamic_cast<tal::Field*>(one) != nullptr && (what.key == tal::Key{tal::Code::pageup} || what.key == tal::Key{tal::Code::pagedown})) {
                 what.take();
-                paged(what.key == tal::Key{tal::Code::pageup} ? -1 : 1);
+                page(what.key == tal::Key{tal::Code::pageup} ? -1 : 1);
 
                 return;
             }
@@ -850,7 +850,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
 
             what.take();
 
-            if (what.key != tal::Key{tal::Code::escape} && tabbed(back)) return;
+            if (what.key != tal::Key{tal::Code::escape} && tab(back)) return;
 
             PaneLeft left;
 
@@ -878,7 +878,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
         } else if (what.key == tal::Key{tal::Code::escape}) {
             what.take();
 
-            if (named_back()) {
+            if (return_to_search()) {
                 search_focused();
 
                 return;
@@ -891,11 +891,11 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
             what.take();
         } else if (what.key == tal::Key{tal::Code::pageup} || what.key == tal::Key{tal::Code::pagedown}) {
             what.take();
-            paged(what.key == tal::Key{tal::Code::pageup} ? -1 : 1);
+            page(what.key == tal::Key{tal::Code::pageup} ? -1 : 1);
         }
     }));
     heard_.add(table.on<tal::Changed>([this, &table](tal::Changed& what) {
-        if (what.of(table.current)) detailed();
+        if (what.of(table.current)) show_details();
     }));
     heard_.add(results_->on<ResultPicked>([this](ResultPicked& what) {
         if (seeking_ == nullptr) return;
@@ -905,7 +905,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
         notified(chosen_one);
     }));
     heard_.add(listed.on<tal::Changed>([this, &listed](tal::Changed& what) {
-        if (what.of(listed.current)) released();
+        if (what.of(listed.current)) show_release_tracks();
     }));
     heard_.add(releases_->on<ResultPicked>([this](ResultPicked& what) {
         if (album_ == nullptr || what.candidate >= album_->found().size()) return;
@@ -929,7 +929,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
                                                                review_letter(static_cast<std::size_t>(one))));
 
     heard_.add(view_->on<tal::Arranged>([this](tal::Arranged& what) {
-        if (&what.target() == view_) moved();
+        if (&what.target() == view_) lay_out_anew();
     }));
 }
 
@@ -939,7 +939,7 @@ ItemPane::~ItemPane() = default;
 // out, when nothing may change yet; moving it lays it out anew too): when it moved, or its room or
 // its extent changed, the bar raised once the title of the head is out of sight, and
 // `PaneScrolled` told.
-void ItemPane::moved() {
+void ItemPane::lay_out_anew() {
     const std::array<std::size_t, 3> now{view_->top(), view_->extent(), view_->window()};
 
     if (now == seen_) return;
@@ -954,7 +954,7 @@ void ItemPane::moved() {
 
 // What the pane shows changed by itself (a search, an album or episodes answered): `PaneRestated`
 // told, so that its spinners turn.
-void ItemPane::restated() {
+void ItemPane::tell_restated() {
     PaneRestated told;
 
     notified(told);
@@ -962,7 +962,7 @@ void ItemPane::restated() {
 
 // Moves the view by `pages` of its rows (up when negative), a row of each kept for context; a page
 // counts the rows of the bar over it too, so that PgUp goes back where PgDn came from.
-void ItemPane::paged(int pages) {
+void ItemPane::page(int pages) {
     const long long whole = static_cast<long long>(view_->window()) + (bar_->raised() ? bar_->area().size.high : 0);
     const long long step = std::max<long long>(whole - 1, 1);
     const long long made = static_cast<long long>(view_->top()) + step * pages;
@@ -1008,17 +1008,17 @@ void ItemPane::seekings(const Intake::Item* one) {
         if (seeking_ != nullptr)
             seeking_heard_ = seeking_->on<SeekingChanged>([this](SeekingChanged& what) {
                 if (what.part != SeekingChanged::Part::details) {
-                    seek_->shown();
-                    results_->shown(chosen());
+                    seek_->show();
+                    results_->show(chosen());
                     picking_ = !seeking_->order().empty();
                 }
 
-                if (what.part == SeekingChanged::Part::results && seeking_->by_link() && !seeking_->order().empty() && (linked_ || focused() == Part::seek)) focused_soon(results_->results());
+                if (what.part == SeekingChanged::Part::results && seeking_->by_link() && !seeking_->order().empty() && (linked_ || focused() == Part::seek)) focus_soon(results_->results());
 
                 if (what.part == SeekingChanged::Part::results) linked_ = false;
 
-                detailed();
-                restated();
+                show_details();
+                tell_restated();
             });
     }
 
@@ -1036,9 +1036,9 @@ void ItemPane::seekings(const Intake::Item* one) {
 
     if (seeking_ == nullptr) return;
 
-    results_->shown(chosen());
+    results_->show(chosen());
     picking_ = !seeking_->order().empty();
-    detailed();
+    show_details();
 }
 
 // The seeking of the album `one` in the pane (none for no item): an album or a track that can go
@@ -1098,20 +1098,20 @@ void ItemPane::albums(const Intake::Item* one) {
         if (album_ != nullptr)
             album_heard_ = album_->on<SeekingChanged>([this](SeekingChanged& what) {
                 if (what.part == SeekingChanged::Part::results) {
-                    releases_->refused({});
+                    releases_->say_refused({});
                     releases_->bind(album_);
                 }
 
-                album_seek_->shown();
-                releases_->shown(chosen_release(), album_asking_);
+                album_seek_->show();
+                releases_->show(chosen_release(), album_asking_);
                 picking_ = !album_->order().empty();
 
-                if (what.part == SeekingChanged::Part::results && !album_->order().empty() && (linked_ || focused() == Part::seek) && !album_->linked().empty()) focused_soon(releases_->results());
+                if (what.part == SeekingChanged::Part::results && !album_->order().empty() && (linked_ || focused() == Part::seek) && !album_->linked().empty()) focus_soon(releases_->results());
 
                 if (what.part == SeekingChanged::Part::results) linked_ = false;
 
-                released();
-                restated();
+                show_release_tracks();
+                tell_restated();
             });
     }
 
@@ -1126,15 +1126,15 @@ void ItemPane::albums(const Intake::Item* one) {
             if (part->parent() == content_) (void)content_->children().remove(*part);
     }
 
-    album_seek_->shown();
-    releases_->shown(chosen_release(), album_asking_);
+    album_seek_->show();
+    releases_->show(chosen_release(), album_asking_);
     picking_ = album_ != nullptr && !album_->order().empty();
-    released();
+    show_release_tracks();
 }
 
 // The tracks of the release under the cursor, with what speaks for it, after the releases; not
 // there while there is none.
-void ItemPane::released() {
+void ItemPane::show_release_tracks() {
     const bool wanted = album_ != nullptr && releases_->candidate().has_value();
     const bool there = tracks_->parent() == content_;
 
@@ -1152,7 +1152,7 @@ void ItemPane::released() {
         (void)content_->children().remove(*tracks_);
     }
 
-    if (wanted) tracks_->shown(*album_, releases_->candidate(), releases_->place());
+    if (wanted) tracks_->show(*album_, releases_->candidate(), releases_->place());
 }
 
 // The release at `place` among the releases chosen (`ReleaseChosen`), the cursor there; false when
@@ -1172,11 +1172,11 @@ bool ItemPane::pick(std::size_t place) {
 }
 
 // Says under the releases why the one chosen was not taken (`why`).
-void ItemPane::refused(std::string why) {
+void ItemPane::say_refused(std::string why) {
     if (album_ == nullptr) return;
 
-    releases_->refused(std::move(why));
-    releases_->shown(chosen_release(), album_asking_);
+    releases_->say_refused(std::move(why));
+    releases_->show(chosen_release(), album_asking_);
 }
 
 // Whether the name of the item in the pane is asked by hand (`naming`).
@@ -1184,11 +1184,11 @@ bool ItemPane::naming() const { return manual_->parent() == content_; }
 
 // The name of the item in the pane asked by hand, holding `typed`: the field of the name in place
 // of what to search for (`ManualSection`), the results staying under it; the focus there. Enter in
-// it tells `NameGiven`, Esc goes back (`named_back`).
+// it tells `NameGiven`, Esc goes back (`return_to_search`).
 void ItemPane::naming(std::string typed) {
     if (!item_) return;
 
-    manual_->shown(std::move(typed), intake_->library().holding == Holding::music);
+    manual_->show(std::move(typed), intake_->library().holding == Holding::music);
 
     if (!naming()) {
         for (const std::shared_ptr<tal::Node>& part : std::initializer_list<std::shared_ptr<tal::Node>>{seek_, album_seek_})
@@ -1197,12 +1197,12 @@ void ItemPane::naming(std::string typed) {
         (void)content_->children().insert(1, manual_);
     }
 
-    focused_soon(manual_->field());
+    focus_soon(manual_->field());
 }
 
 // Back from the name asked by hand to what to search for; false, and nothing in place of the name,
 // for an item the pane does not search.
-bool ItemPane::named_back() {
+bool ItemPane::return_to_search() {
     if (naming()) (void)content_->children().remove(*manual_);
 
     if (seeking_ != nullptr && seek_->parent() != content_) (void)content_->children().insert(1, seek_);
@@ -1215,12 +1215,12 @@ bool ItemPane::named_back() {
 // The focus back on the search: on the results (the releases) while there are any, else on the
 // title (the album).
 void ItemPane::search_focused() {
-    if (seeking_ != nullptr) focused_soon(seeking_->order().empty() ? static_cast<tal::Node&>(seek_->title()) : results_->results());
-    else if (album_ != nullptr) focused_soon(album_->order().empty() ? static_cast<tal::Node&>(album_seek_->album()) : releases_->results());
+    if (seeking_ != nullptr) focus_soon(seeking_->order().empty() ? static_cast<tal::Node&>(seek_->title()) : results_->results());
+    else if (album_ != nullptr) focus_soon(album_->order().empty() ? static_cast<tal::Node&>(album_seek_->album()) : releases_->results());
 }
 
 // Says under the field of the name why what was typed was refused (`why`).
-void ItemPane::name_refused(std::string why) { manual_->refused(std::move(why)); }
+void ItemPane::name_refused(std::string why) { manual_->say_refused(std::move(why)); }
 
 // The pairing that holds the item in the pane, its episodes shown before the sections of the clash
 // and the files (`EpisodesSection`); none, and no such part, for an item that no pairing holds.
@@ -1237,9 +1237,9 @@ void ItemPane::pairings() {
 
         if (pairing_ != nullptr)
             pairing_heard_ = pairing_->on<PairingChanged>([this](PairingChanged&) {
-                episodes_->shown();
-                filed();
-                restated();
+                episodes_->show();
+                show_files();
+                tell_restated();
             });
     }
 
@@ -1259,15 +1259,15 @@ void ItemPane::pairings() {
         (void)content_->children().remove(*episodes_);
     }
 
-    if (pairing_ != nullptr) episodes_->shown();
+    if (pairing_ != nullptr) episodes_->show();
 }
 
 // The files in the pane: of the batch of the pairing that holds the item, else of the item.
-void ItemPane::filed() {
+void ItemPane::show_files() {
     if (!item_) return;
 
-    if (pairing_ != nullptr) files_->paired(*intake_, *pairing_);
-    else files_->shown(*intake_, *item_);
+    if (pairing_ != nullptr) files_->show_pairing(*intake_, *pairing_);
+    else files_->show(*intake_, *item_);
 
     detail_ = sections_->lines();
     detail_.insert(detail_.end(), files_->lines().begin(), files_->lines().end());
@@ -1276,7 +1276,7 @@ void ItemPane::filed() {
 
 // The files of the batch the item in the pane is one of paired with the episodes of `series`
 // (`EpisodesPairing`), in place of any pairing that held the item; the focus goes to them.
-void ItemPane::paired(Recognized series) {
+void ItemPane::pair_episodes(Recognized series) {
     if (!item_) return;
 
     const std::size_t item = *item_;
@@ -1294,16 +1294,16 @@ void ItemPane::paired(Recognized series) {
     });
     pairings_.push_back(std::make_unique<EpisodesPairing>(intake_, item, std::move(series)));
     pairings();
-    filed();
-    focused_soon(episodes_->files());
+    show_files();
+    focus_soon(episodes_->files());
 }
 
 // The details of the result under the cursor, which the seeking is told to point at.
-void ItemPane::detailed() {
+void ItemPane::show_details() {
     if (seeking_ == nullptr) return;
 
     seeking_->point(results_->candidate());
-    result_->shown(*seeking_, results_->candidate(), results_->place());
+    result_->show(*seeking_, results_->candidate(), results_->place());
 }
 
 // The work the item in the pane is named by, by its number at its source: the candidate it was
@@ -1354,28 +1354,28 @@ ItemPane::Part ItemPane::focused() const {
 
 // The focus to the title of the search (the album of an album); false when the item in the pane
 // is not sought.
-bool ItemPane::sought() {
+bool ItemPane::focus_search() {
     if (album_ != nullptr) {
-        focused_soon(album_seek_->album());
+        focus_soon(album_seek_->album());
 
         return true;
     }
 
     if (seeking_ == nullptr) return false;
 
-    focused_soon(seek_->title());
+    focus_soon(seek_->title());
 
     return true;
 }
 
 // The address or the title `typed` searched at once for the item in the pane, the focus on its
 // title, and on the results once a work is found by it as a link; nothing when it is not sought.
-void ItemPane::sought(std::string typed) {
+void ItemPane::seek_typed(std::string typed) {
     if (album_ != nullptr) {
         linked_ = true;
         album_->search_for(std::move(typed));
-        album_seek_->shown();
-        focused_soon(album_seek_->album());
+        album_seek_->show();
+        focus_soon(album_seek_->album());
 
         return;
     }
@@ -1384,14 +1384,14 @@ void ItemPane::sought(std::string typed) {
 
     linked_ = true;
     seeking_->search_for(std::move(typed));
-    seek_->shown();
-    focused_soon(seek_->title());
+    seek_->show();
+    focus_soon(seek_->title());
 }
 
 // The focus to `one` at once, or, while it has no place yet (a part of the pane just put in it),
 // once the window is laid out with it: after the window, opening, has put the focus where it
 // puts it, which a request on `one` itself would come before.
-void ItemPane::focused_soon(tal::Node& one) {
+void ItemPane::focus_soon(tal::Node& one) {
     focusing_ = tal::Hook{};
 
     if (one.focusable()) {
@@ -1421,7 +1421,7 @@ void ItemPane::focused_soon(tal::Node& one) {
 
 // The focus on the next part of the search (`back`: the one before): the title, the year, the
 // results while there are any. False when it goes out of them, the focus where it was.
-bool ItemPane::tabbed(bool back) {
+bool ItemPane::tab(bool back) {
     std::vector<tal::Node*> order;
 
     if (album_ != nullptr) {
@@ -1457,8 +1457,8 @@ bool ItemPane::tabbed(bool back) {
 // an album), the clash, another description, the files, what it is furnished with; the answers to a
 // clash enabled only for one that has it; whether a digit picks a candidate (`picking`). Another
 // item than before is shown from the top. The doubles of an album go, held in mind when they had
-// the focus, which they take back as they are shown again (`sounded`).
-void ItemPane::shown(std::optional<std::size_t> item) {
+// the focus, which they take back as they are shown again (`show_sound`).
+void ItemPane::show(std::optional<std::size_t> item) {
     const Intake& intake = *intake_;
     const bool moving = intake.kind() == Operation::Kind::move;
 
@@ -1483,9 +1483,9 @@ void ItemPane::shown(std::optional<std::size_t> item) {
 
     if (item) doubles_held_ = false;
 
-    sections_->cleared();
-    files_->cleared();
-    adds_->cleared();
+    sections_->clear();
+    files_->clear();
+    adds_->clear();
 
     const Intake::Item* one = item ? &intake.items()[*item] : nullptr;
     const std::vector<Settling> offered = one != nullptr && one->kept == Kept::none ? settlings_of(*one, moving) : std::vector<Settling>{};
@@ -1504,8 +1504,8 @@ void ItemPane::shown(std::optional<std::size_t> item) {
         pairings();
         heading_.clear();
         detail_.clear();
-        head_->shown({}, {}, {}, {});
-        bar_->shown({}, {});
+        head_->show({}, {}, {}, {});
+        bar_->show({}, {});
         head_->picture().clear();
         head_->picture().loading(false);
         head_->picture().vacant = Cover::none;
@@ -1523,19 +1523,19 @@ void ItemPane::shown(std::optional<std::size_t> item) {
 
     const std::vector<SheetChip> chips = chips_of(intake, *item, bound, spinner_now(*this));
 
-    head_->shown(heading_, chips, whence_of(intake, *one), whither_of(intake, *one, bound));
-    bar_->shown(heading_, chips);
-    pictured(*one);
+    head_->show(heading_, chips, whence_of(intake, *one), whither_of(intake, *one, bound));
+    bar_->show(heading_, chips);
+    show_picture(*one);
     head_->picture().vacant = cover_of(*one, intake.library().holding);
     seekings(one);
     albums(one);
     pairings();
 
-    if (one->kept == Kept::none && one->clash) clashed(*one, offered);
+    if (one->kept == Kept::none && one->clash) show_clash(*one, offered);
 
-    redescribed(*one);
-    filed();
-    added(*one);
+    show_other_description(*one);
+    show_files();
+    show_adds(*one);
 
     detail_ = sections_->lines();
     detail_.insert(detail_.end(), files_->lines().begin(), files_->lines().end());
@@ -1544,7 +1544,7 @@ void ItemPane::shown(std::optional<std::size_t> item) {
 
 // The suggestion `one` in the pane in place of an item (`suggestion_shown`), the buttons of its
 // marks under it (`marks_shown`).
-void ItemPane::suggested(const Suggestion& one) {
+void ItemPane::show_suggestion(const Suggestion& one) {
     suggestion_shown(one);
     marks_shown(one);
 }
@@ -1582,18 +1582,18 @@ void ItemPane::marks_shown(const Suggestion& one) {
 // what is missing (the episodes by code and title, or a season whole), how it was weighed (when
 // the library has ratings) and how much of the series is owned; the seasons owned whole faint.
 void ItemPane::suggestion_shown(const Suggestion& one) {
-    shown(std::nullopt);
+    show(std::nullopt);
 
     if (!one.sounded) doubles_held_ = false;
 
     if (one.assessed) {
-        assessed(one);
+        show_assessment(one);
 
         return;
     }
 
     if (one.album) {
-        gapped(one);
+        show_gaps(one);
 
         return;
     }
@@ -1623,7 +1623,7 @@ void ItemPane::suggestion_shown(const Suggestion& one) {
     }
 
     if (one.sounded) {
-        sounded(one);
+        show_sound(one);
         doubles_held_ = false;
 
         return;
@@ -1649,8 +1649,8 @@ void ItemPane::suggestion_shown(const Suggestion& one) {
     }
 
     heading_ = one.name;
-    head_->shown(heading_, chips, one.place, {});
-    bar_->shown(heading_, chips);
+    head_->show(heading_, chips, one.place, {});
+    bar_->show(heading_, chips);
     sections_->heading(said::review::seasons());
 
     for (const SeasonGaps& each : series.seasons) {
@@ -1706,8 +1706,8 @@ void ItemPane::collection_shown(const Suggestion& one) {
     }
 
     heading_ = one.name;
-    head_->shown(heading_, chips, one.place + "/", {});
-    bar_->shown(heading_, chips);
+    head_->show(heading_, chips, one.place + "/", {});
+    bar_->show(heading_, chips);
     sections_->heading(said::review::parts_heading());
 
     for (const PartOwned& part : collection.parts) {
@@ -1751,8 +1751,8 @@ void ItemPane::adding_shown(const Suggestion& one) {
     if (adding.title.runtime) about += " · " + said::review::minutes(std::to_string(adding.title.runtime->count()));
 
     heading_ = one.name;
-    head_->shown(heading_, chips, {}, {});
-    bar_->shown(heading_, chips);
+    head_->show(heading_, chips, {}, {});
+    bar_->show(heading_, chips);
     sections_->line(about, "hint");
     sections_->heading(said::review::creators_heading());
 
@@ -1816,8 +1816,8 @@ void ItemPane::discography_shown(const Suggestion& one) {
     }
 
     heading_ = one.name;
-    head_->shown(heading_, chips, {}, {});
-    bar_->shown(heading_, chips);
+    head_->show(heading_, chips, {}, {});
+    bar_->show(heading_, chips);
     sections_->heading(said::review::discography_heading(discography.artist, std::to_string(owned), std::to_string(discography.albums.size())));
 
     for (const AlbumOwned& album : discography.albums) {
@@ -1843,14 +1843,14 @@ void ItemPane::discography_shown(const Suggestion& one) {
 
 // The heading of a group of the review in the pane: its name, how many it holds, and the keys that
 // fold and unfold the groups.
-void ItemPane::grouped(const std::string& name, std::size_t count) {
-    shown(std::nullopt);
+void ItemPane::show_group(const std::string& name, std::size_t count) {
+    show(std::nullopt);
 
     const std::vector<SheetChip> chips{SheetChip{said::review::group_count(count, std::to_string(count))}};
 
     heading_ = name;
-    head_->shown(heading_, chips, {}, {});
-    bar_->shown(heading_, chips);
+    head_->show(heading_, chips, {}, {});
+    bar_->show(heading_, chips);
     sections_->line(said::review::fold_one(), "hint");
     sections_->line(said::review::fold_all(), "hint");
     sections_->line(said::review::fold_click(), "hint");
@@ -1861,8 +1861,8 @@ void ItemPane::grouped(const std::string& name, std::size_t count) {
 // The suggestion asking for the crew of IMDb's films in the pane: what it is for and how to get it.
 void ItemPane::crew_wanted_shown() {
     heading_ = said::review::crew_wanted();
-    head_->shown(heading_, {}, {}, {});
-    bar_->shown(heading_, {});
+    head_->show(heading_, {}, {}, {});
+    bar_->show(heading_, {});
     sections_->line(said::review::crew_why());
     sections_->line(said::review::crew_how(), "hint");
     detail_ = sections_->lines();
@@ -1874,7 +1874,7 @@ void ItemPane::crew_wanted_shown() {
 // its score (at most `most_editions`, the best marked), then the tracks of the best (✔ owned, with
 // its file's number and length; ✕ missing; ✂ cut short). By its tags: the numbers they skip. Then
 // how much of it is owned.
-void ItemPane::gapped(const Suggestion& one) {
+void ItemPane::show_gaps(const Suggestion& one) {
     constexpr std::size_t most_editions = 5;
     const AlbumGaps& album = *one.album;
     const AlbumRelease* release = album.fit.recognized ? album.release() : nullptr;
@@ -1903,8 +1903,8 @@ void ItemPane::gapped(const Suggestion& one) {
     for (const Track& track : album.local) length += track.length.value_or(std::chrono::milliseconds{0});
 
     heading_ = one.name;
-    head_->shown(heading_, chips, one.place + "/ · " + said::review::album_tracks(std::to_string(album.local.size()), clocked(length)), {});
-    bar_->shown(heading_, chips);
+    head_->show(heading_, chips, one.place + "/ · " + said::review::album_tracks(std::to_string(album.local.size()), clocked(length)), {});
+    bar_->show(heading_, chips);
 
     const auto edition_said = [](const AlbumRelease& edition) {
         std::string made = edition.year ? std::to_string(*edition.year) : std::string{"—"};
@@ -1999,7 +1999,7 @@ void ItemPane::gapped(const Suggestion& one) {
 bool ItemPane::doubles_focused() {
     if (doubles_->parent() != content_) return false;
 
-    focused_soon(doubles_->tracks());
+    focus_soon(doubles_->tracks());
 
     return true;
 }
@@ -2012,7 +2012,7 @@ bool ItemPane::doubles_focused() {
 // of its tracks other albums hold and its size; each such track with where the other is and the q
 // of both; of an album held whole the verdict and what removing it frees, else its doubles to mark
 // one by one (`DoublesSection`).
-void ItemPane::sounded(const Suggestion& one) {
+void ItemPane::show_sound(const Suggestion& one) {
     const AlbumSounded& weighed = *one.sounded;
     const AlbumSound& sound = weighed.sound;
     const auto q_said = [](const std::optional<double>& q) { return q ? tal::text::number(*q, 2) : std::string{"—"}; };
@@ -2034,7 +2034,7 @@ void ItemPane::sounded(const Suggestion& one) {
     const bool once_lossy = weighed.lossy && *weighed.lossy >= lossy_from;
 
     if (one.group == Suggested::upgrade && (once_lossy || weighed.reclaim > 0) && !weighed.heard.empty()) {
-        heard(one);
+        show_spectrum(one);
 
         return;
     }
@@ -2049,8 +2049,8 @@ void ItemPane::sounded(const Suggestion& one) {
     }
 
     heading_ = one.name;
-    head_->shown(heading_, chips, place, {});
-    bar_->shown(heading_, chips);
+    head_->show(heading_, chips, place, {});
+    bar_->show(heading_, chips);
 
     int wide = 0;
 
@@ -2109,7 +2109,7 @@ void ItemPane::sounded(const Suggestion& one) {
 
         (void)content_->children().insert(at, doubles_);
 
-        if (doubles_held_) focused_soon(doubles_->tracks());
+        if (doubles_held_) focus_soon(doubles_->tracks());
 
         detail_ = sections_->lines();
 
@@ -2166,7 +2166,7 @@ void ItemPane::sounded(const Suggestion& one) {
 // lower), the kilohertz under it; the evidence (the cutoff and the encoder it is typical of, the
 // slope, the holes over 16 kHz, the tracks heard that tell it; or that it is resampled up, or its
 // bits); and the verdict with what replacing it would free.
-void ItemPane::heard(const Suggestion& one) {
+void ItemPane::show_spectrum(const Suggestion& one) {
     constexpr int rows = 9;
     constexpr std::size_t spectrum_columns = 48;
     constexpr double row_db = 11.0;
@@ -2185,8 +2185,8 @@ void ItemPane::heard(const Suggestion& one) {
     if (once_lossy && cutoff) chips.push_back(SheetChip{said::review::spectrum_chip(kilohertz), false, true});
 
     heading_ = one.name;
-    head_->shown(heading_, chips, one.place + "/ · " + said::review::spectrum_place(std::to_string(weighed.heard.size())), {});
-    bar_->shown(heading_, chips);
+    head_->show(heading_, chips, one.place + "/ · " + said::review::spectrum_place(std::to_string(weighed.heard.size())), {});
+    bar_->show(heading_, chips);
 
     const std::vector<float> together = bands_together(weighed.heard);
     std::vector<double> bands;
@@ -2277,7 +2277,7 @@ void ItemPane::heard(const Suggestion& one) {
 // (unknown ones said so, taken as usual); its value (the rating weighed, the genres); and the
 // verdict: the chance it is kept and what removing it frees, the better copy; the ceiling and the
 // gain; of an episode, how it stands against its season.
-void ItemPane::assessed(const Suggestion& one) {
+void ItemPane::show_assessment(const Suggestion& one) {
     const Assessed& weighed = *one.assessed;
     std::vector<SheetChip> chips;
 
@@ -2299,8 +2299,8 @@ void ItemPane::assessed(const Suggestion& one) {
     }
 
     heading_ = one.name;
-    head_->shown(heading_, chips, weighed.episode.empty() ? one.place : weighed.episode, {});
-    bar_->shown(heading_, chips);
+    head_->show(heading_, chips, weighed.episode.empty() ? one.place : weighed.episode, {});
+    bar_->show(heading_, chips);
 
     const int score = static_cast<int>(weighed.quality.score + 0.5);
 
@@ -2390,7 +2390,7 @@ void ItemPane::assessed(const Suggestion& one) {
 // What is there already beside the item `one` that comes: of a film its picture, sound, subtitles, length and size side by side, the better
 // standing out, and what is proposed; of a series how many episodes are there and come. Then the
 // answers `offered`, the one chosen marked.
-void ItemPane::clashed(const Intake::Item& one, const std::vector<Settling>& offered) {
+void ItemPane::show_clash(const Intake::Item& one, const std::vector<Settling>& offered) {
     const Clash& clash = *one.clash;
 
     sections_->heading(said::intake::there_already());
@@ -2475,12 +2475,12 @@ void ItemPane::clashed(const Intake::Item& one, const std::vector<Settling>& off
         if (clash.settling == how) made.add_class("chosen");
     }
 
-    sections_->noted(said::intake::now_settled(settling_said(clash.settling, clash.series)));
+    sections_->keep_words(said::intake::now_settled(settling_said(clash.settling, clash.series)));
 }
 
 // The section of the description of another film beside the item `one` (`Intake::Item::redescribed`):
 // each field as it says it and as the source does, the first faint, those that differ standing out.
-void ItemPane::redescribed(const Intake::Item& one) {
+void ItemPane::show_other_description(const Intake::Item& one) {
     if (one.redescribed.empty()) return;
 
     sections_->heading(said::review::redescribed(one.known.misdescribed));
@@ -2511,7 +2511,7 @@ void ItemPane::redescribed(const Intake::Item& one) {
 
 // The section of what the item `one` is furnished with (`Intake::Item::adds`): each file, where it
 // goes and where it comes from; while it is being fetched, that it is; what could not be had.
-void ItemPane::added(const Intake::Item& one) {
+void ItemPane::show_adds(const Intake::Item& one) {
     if (one.kept != Kept::none || (one.adds.empty() && one.unfurnished.empty() && !intake_->recognizing())) return;
 
     adds_->heading(said::intake::adds());
@@ -2533,7 +2533,7 @@ void ItemPane::added(const Intake::Item& one) {
 // The picture of the item `one` in its head: its own artwork (a picture of its files that goes in),
 // else the poster or cover it is furnished with, else the thumbnail of the candidate it is named
 // by; none without any. Each fetched once (`picture_fetched`).
-void ItemPane::pictured(const Intake::Item& one) {
+void ItemPane::show_picture(const Intake::Item& one) {
     HeadPicture& picture = head_->picture();
     std::string key;
     bool disk = false;

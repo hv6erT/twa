@@ -43,8 +43,8 @@ std::string repeated(std::string_view one, int many) {
 // after its folders. Hidden and system ones show only when `hidden` says so.
 FolderTree::FolderTree(tal::Port<tal::fs::Files> files, std::vector<PaneFolder> panes, Browsing choosing, bool hidden)
     : files_(std::move(files)), panes_(std::move(panes)), choosing_(choosing), hidden_(hidden), reach_(std::make_shared<FolderReach>(files_)) {
-    heard_.add(reach_->on<Restated>([this](Restated&) { restated(); }));
-    heard_.add(reach_->on<Reached>([this](Reached& what) { reached(what.path); }));
+    heard_.add(reach_->on<Restated>([this](Restated&) { show_reach(); }));
+    heard_.add(reach_->on<Reached>([this](Reached& what) { take_reached(what.path); }));
 }
 
 // The text of a row: "This computer" for the root; the place of a volume, with its label after it
@@ -106,8 +106,8 @@ void FolderTree::open(std::size_t row, bool on) {
         one.filled = false;
         told(tal::Changes{tal::Changes::Kind::changed, row, 1});
 
-        if (one.place && one.where.empty()) reads_.run(placed(*one.place));
-        else reads_.run(listed(one.where));
+        if (one.place && one.where.empty()) reads_.run(list_network(*one.place));
+        else reads_.run(list_under(one.where));
 
         return;
     }
@@ -127,7 +127,7 @@ void FolderTree::open(std::size_t row, bool on) {
     one.branch = tal::Branch::closed;
     watches_.erase(one.where.text());
     told(tal::Changes{tal::Changes::Kind::changed, row, 1});
-    removed(row + 1, end);
+    remove_rows(row + 1, end);
 }
 
 // The numbers of the panes that show the folder of a row (this computer for the root); none for
@@ -144,16 +144,16 @@ std::vector<std::size_t> FolderTree::panes_at(std::size_t row) const {
 }
 
 // Makes the rows anew: this computer, open, its volumes read below it.
-tal::Task<void> FolderTree::read() {
+tal::Task<void> FolderTree::rebuild() {
     watches_.clear();
     lines_.clear();
     lines_.push_back(Line{tal::Path{}, 0, tal::Branch::open, false, std::nullopt});
     told(tal::Changes{tal::Changes::Kind::reset});
 
-    co_await listed(tal::Path{});
+    co_await list_under(tal::Path{});
 }
 
-// Makes the rows anew (`read`), the folders open before open again, each read on the way, so that
+// Makes the rows anew (`rebuild`), the folders open before open again, each read on the way, so that
 // the tree stands as it stood with what it shows now; so do the network and its servers, when
 // they were open (not the shares, which are reached anew only when opened).
 tal::Task<void> FolderTree::reread() {
@@ -167,7 +167,7 @@ tal::Task<void> FolderTree::reread() {
         else if (!one.place && !one.where.empty()) opened.push_back(one.where);
     }
 
-    co_await read();
+    co_await rebuild();
 
     for (const tal::Path& one : opened) {
         const std::optional<std::size_t> row = co_await revealed(one);
@@ -178,7 +178,7 @@ tal::Task<void> FolderTree::reread() {
         lines_[*row].filled = false;
         told(tal::Changes{tal::Changes::Kind::changed, *row, 1});
 
-        co_await listed(one);
+        co_await list_under(one);
     }
 
     for (const Place& one : places) {
@@ -190,7 +190,7 @@ tal::Task<void> FolderTree::reread() {
         lines_[*row].filled = false;
         told(tal::Changes{tal::Changes::Kind::changed, *row, 1});
 
-        co_await placed(one);
+        co_await list_network(one);
     }
 }
 
@@ -209,7 +209,7 @@ tal::Task<std::optional<std::size_t>> FolderTree::revealed(tal::Path folder) {
             lines_[*at].filled = false;
             told(tal::Changes{tal::Changes::Kind::changed, *at, 1});
 
-            co_await listed(here);
+            co_await list_under(here);
         }
 
         const std::optional<std::size_t> now = row_of(here);
@@ -258,7 +258,7 @@ tal::Task<tal::Path> FolderTree::created(tal::Path folder) {
         lines_[*row].filled = false;
         told(tal::Changes{tal::Changes::Kind::reset});
 
-        co_await listed(folder);
+        co_await list_under(folder);
     }
 
     co_return made;
@@ -306,7 +306,7 @@ std::vector<std::string> FolderTree::names_under(std::size_t row) const {
 
 // Shows hidden and system folders and files from now on, or not (`shown`); the rows read already
 // stay as they are until they are read again.
-void FolderTree::hidden(bool shown) { hidden_ = shown; }
+void FolderTree::show_hidden(bool shown) { hidden_ = shown; }
 
 // The row the letters `typed` jump to from the row `from`: the first at its level, under the same
 // row, whose text begins with them, case aside; none when no row does.
@@ -354,7 +354,7 @@ void FolderTree::network(std::shared_ptr<Places> kept) {
 }
 
 // The places kept changed: the network, when it is open, is read again.
-void FolderTree::renetworked() {
+void FolderTree::reread_network() {
     const std::optional<std::size_t> row = row_of(Place{Place::Kind::heading, {}});
 
     if (!row || lines_[*row].branch != tal::Branch::open) return;
@@ -401,7 +401,7 @@ tal::Task<std::vector<FolderTree::Line>> FolderTree::children(tal::Path folder) 
 // Reads what lies under `folder` (`children`) and puts it under its row, when the row is still open
 // and empty; a folder is watched from then on (`watch`). A row with nothing under it (or one that
 // cannot be read) holds nothing.
-tal::Task<void> FolderTree::listed(tal::Path folder) {
+tal::Task<void> FolderTree::list_under(tal::Path folder) {
     std::vector<Line> found;
 
     try {
@@ -416,14 +416,14 @@ tal::Task<void> FolderTree::listed(tal::Path folder) {
     if (!row || lines_[*row].branch != tal::Branch::open || lines_[*row].filled) co_return;
 
     watch(folder);
-    filled(*row, std::move(found));
+    fill(*row, std::move(found));
 }
 
 // Reads what lies under the place of the network `under` and puts it under its row, when the row
 // is still open and empty: under the network the places of this computer (`network_of`), under a
 // server its shares (`Files::shares`), each closed until it opens. A server that cannot tell them
 // closes again, saying why in its row.
-tal::Task<void> FolderTree::placed(Place under) {
+tal::Task<void> FolderTree::list_network(Place under) {
     std::vector<Line> found;
     std::string trouble;
 
@@ -464,12 +464,12 @@ tal::Task<void> FolderTree::placed(Place under) {
         co_return;
     }
 
-    filled(*row, std::move(found));
+    fill(*row, std::move(found));
 }
 
 // Puts `found` under the open row `row`, one level deeper, the row filled; a row with nothing under
 // it holds nothing.
-void FolderTree::filled(std::size_t row, std::vector<Line> found) {
+void FolderTree::fill(std::size_t row, std::vector<Line> found) {
     lines_[row].filled = true;
 
     if (found.empty()) {
@@ -488,7 +488,7 @@ void FolderTree::filled(std::size_t row, std::vector<Line> found) {
 }
 
 // Opens the row of a share not reached yet, `row`, "connecting…" after it, and reaches the share
-// (`FolderReach::reach`), whose folders come under it once it is reached (`reached`); a share being
+// (`FolderReach::reach`), whose folders come under it once it is reached (`take_reached`); a share being
 // reached before closes, given up.
 void FolderTree::reaching(std::size_t row) {
     if (const std::optional<std::size_t> was = reaching_row(); was && *was != row) {
@@ -526,7 +526,7 @@ std::optional<std::size_t> FolderTree::reaching_row() const {
 
 // The stage of the share being reached changed: one that did not go closes, saying why in its row
 // (`trouble_of`), one given up closes, and one still asked for or connected to says "connecting…".
-void FolderTree::restated() {
+void FolderTree::show_reach() {
     const std::optional<std::size_t> row = reaching_row();
 
     if (!row) return;
@@ -546,8 +546,8 @@ void FolderTree::restated() {
 }
 
 // The share being reached went: its row holds `path`, the folder it was reached at, whose folders
-// come under it as those of any folder (`listed`).
-void FolderTree::reached(const tal::Path& path) {
+// come under it as those of any folder (`list_under`).
+void FolderTree::take_reached(const tal::Path& path) {
     const std::optional<std::size_t> row = reaching_row();
 
     reaching_.reset();
@@ -557,23 +557,23 @@ void FolderTree::reached(const tal::Path& path) {
     lines_[*row].where = path;
     lines_[*row].note.clear();
     told(tal::Changes{tal::Changes::Kind::changed, *row, 1});
-    reads_.run(listed(path));
+    reads_.run(list_under(path));
 }
 
 // Watches the folder of an open row, unless it is watched already or is this computer, so that
-// what changes in it shows in the tree (`watched`); the watch ends when the row closes or goes.
+// what changes in it shows in the tree (`watch_folder`); the watch ends when the row closes or goes.
 void FolderTree::watch(const tal::Path& folder) {
     if (folder.empty() || watches_.contains(folder.text())) return;
 
     auto scope = std::make_unique<tal::Scope>();
 
-    scope->run(watched(folder));
+    scope->run(watch_folder(folder));
     watches_.emplace(folder.text(), std::move(scope));
 }
 
 // Watches `folder` (in the background: on a share that takes long) and reads it again whenever it
 // changes, until its watch ends; a folder that cannot be watched is not.
-tal::Task<void> FolderTree::watched(tal::Path folder) {
+tal::Task<void> FolderTree::watch_folder(tal::Path folder) {
     tal::fs::Watch watch;
 
     try {
@@ -591,7 +591,7 @@ tal::Task<void> FolderTree::watched(tal::Path folder) {
 
         if (changes.empty()) co_return;
 
-        tal::Task<void> reading = refreshed(folder);
+        tal::Task<void> reading = refresh(folder);
 
         co_await std::move(reading);
     }
@@ -600,7 +600,7 @@ tal::Task<void> FolderTree::watched(tal::Path folder) {
 // Brings the rows under the open row of `folder` in line with what lies there now: rows of what
 // is gone leave with all below them, what is new comes in at its place in the order, and the rest
 // stay as they are, open or closed. A folder that cannot be read keeps its rows.
-tal::Task<void> FolderTree::refreshed(tal::Path folder) {
+tal::Task<void> FolderTree::refresh(tal::Path folder) {
     std::vector<Line> found;
 
     try {
@@ -630,7 +630,7 @@ tal::Task<void> FolderTree::refreshed(tal::Path folder) {
             continue;
         }
 
-        removed(at, end);
+        remove_rows(at, end);
     }
 
     for (Line& one : found) {
@@ -662,7 +662,7 @@ tal::Task<void> FolderTree::refreshed(tal::Path folder) {
 }
 
 // Takes the rows from `from` up to `end` away, the watches of their folders with them.
-void FolderTree::removed(std::size_t from, std::size_t end) {
+void FolderTree::remove_rows(std::size_t from, std::size_t end) {
     if (end <= from) return;
 
     for (std::size_t at = from; at < end; ++at) watches_.erase(lines_[at].where.text());
@@ -737,8 +737,8 @@ void FolderTreeView::drawn(tal::Canvas& onto, std::size_t row, tal::States state
 // numbers; under it the path of the row under the cursor ("This computer" for the root) with the
 // letters typed to jump, a line of what went wrong and a line of the keys. The tree opens down to
 // `start` (this computer, for an empty path), which becomes current. Hidden and system folders show
-// as `hidden` says, and Alt+. shows or hides them (`keyed`), as do letters typed, which jump. "New
-// folder" (Alt+N) makes a folder in the folder of the current row (`made`). "Choose" or Enter closes
+// as `hidden` says, and Alt+. shows or hides them (`take_key`), as do letters typed, which jump. "New
+// folder" (Alt+N) makes a folder in the folder of the current row (`make_folder`). "Choose" or Enter closes
 // the window and tells the path of the current row (empty for this computer, when `computer` lets
 // it be chosen) as `BrowseChosen`; neither works where it cannot, and Enter on a place of the
 // network not reached opens or closes it. A share that wants a login asks for it (`LoginAsked`,
@@ -778,22 +778,22 @@ BrowseForm::BrowseForm(tal::Port<tal::fs::Files> files, tal::Path start, std::ve
     answer(cancel_);
     primary(*this, *pick_);
 
-    heard_.add(making_->on<tal::Run>([this](tal::Run&) { reads_.run(made(folders_->line(*tree_->current).where)); }));
-    heard_.add(pick_->on<tal::Run>([this](tal::Run&) { chosen(); }));
+    heard_.add(making_->on<tal::Run>([this](tal::Run&) { reads_.run(make_folder(folders_->line(*tree_->current).where)); }));
+    heard_.add(pick_->on<tal::Run>([this](tal::Run&) { choose(); }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
-    heard_.add(tree_->on<tal::Picked>([this](tal::Picked&) { chosen(); }));
+    heard_.add(tree_->on<tal::Picked>([this](tal::Picked&) { choose(); }));
     heard_.add(tree_->on<tal::Changed>([this](tal::Changed& what) {
-        if (what.of(tree_->current)) pointed();
+        if (what.of(tree_->current)) show_path();
     }));
-    heard_.add(folders_->on<tal::Changes>([this](tal::Changes&) { pointed(); }));
-    heard_.add(tree_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { keyed(what); }));
+    heard_.add(folders_->on<tal::Changes>([this](tal::Changes&) { show_path(); }));
+    heard_.add(tree_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { take_key(what); }));
     heard_.add(folders_->reach()->on<LoginWanted>([this](LoginWanted& what) {
         LoginAsked asked{folders_->reach(), {}, what.share, what.system};
 
         notified(asked);
     }));
 
-    reads_.run(shown(std::move(start)));
+    reads_.run(open_down_to(std::move(start)));
 }
 
 // The focus goes to the tree once the window is shown.
@@ -809,8 +809,8 @@ tal::Size BrowseForm::measure(tal::Limits room) const {
 
 // Reads the volumes and opens the tree down to `start`, its row current; choosing a program, the
 // folder `start` opens too, showing what it holds.
-tal::Task<void> BrowseForm::shown(tal::Path start) {
-    co_await folders_->read();
+tal::Task<void> BrowseForm::open_down_to(tal::Path start) {
+    co_await folders_->rebuild();
 
     const std::optional<std::size_t> row = co_await folders_->revealed(std::move(start));
 
@@ -832,7 +832,7 @@ tal::Task<void> BrowseForm::reshown(tal::Path at) {
 // Closes the window and tells the path of the current row, once (`BrowseChosen`); nothing without a
 // row, or on this computer when it may not be chosen. Choosing a program, a folder's row opens or
 // closes instead, and so does a place of the network not reached.
-void BrowseForm::chosen() {
+void BrowseForm::choose() {
     const std::size_t at = *tree_->current;
 
     if (at >= folders_->rows() || settled_) return;
@@ -860,7 +860,7 @@ void BrowseForm::chosen() {
 
 // Makes a new folder in `folder` (`FolderTree::created`), its row current; a folder that cannot be
 // made is said under the tree.
-tal::Task<void> BrowseForm::made(tal::Path folder) {
+tal::Task<void> BrowseForm::make_folder(tal::Path folder) {
     std::string trouble;
     tal::Path fresh;
 
@@ -882,13 +882,13 @@ tal::Task<void> BrowseForm::made(tal::Path folder) {
 // at the level of the current one that begins with them (`FolderTree::jumped`), the part "warn"
 // when none does; Backspace takes the last letter back, Esc forgets them; any other key forgets
 // them too and goes on to the tree.
-void BrowseForm::keyed(tal::KeyEvent& what) {
+void BrowseForm::take_key(tal::KeyEvent& what) {
     const tal::Mods mods = what.key.mods();
 
     if (what.key == tal::Key{U'.', tal::Mods{.alt = true}}) {
         what.take();
         typed_.clear();
-        folders_->hidden(!folders_->hidden());
+        folders_->show_hidden(!folders_->hidden());
 
         const std::size_t at = *tree_->current;
 
@@ -928,7 +928,7 @@ void BrowseForm::keyed(tal::KeyEvent& what) {
 // what may be done there: no new folder on this computer, on a place not reached or when choosing a
 // program, no choosing this computer when it may not be chosen, nor a place not reached, nor a
 // folder when choosing a program.
-void BrowseForm::pointed() {
+void BrowseForm::show_path() {
     const std::size_t at = *tree_->current;
     const bool there = at < folders_->rows();
     const bool unreached = there && folders_->line(at).place && folders_->line(at).where.empty();

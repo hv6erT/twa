@@ -86,9 +86,9 @@ struct Searching {
 
     // Every part as the seeking stands.
     void shown() {
-        seek->shown();
-        results->shown(std::nullopt);
-        detail->shown(seeking, results->candidate(), results->place());
+        seek->show();
+        results->show(std::nullopt);
+        detail->show(seeking, results->candidate(), results->place());
     }
 
     // `typed` searched in place of the title, once it is.
@@ -453,9 +453,9 @@ TRIAL("Linking: an album by the address of its release, of its group, of a page 
     auto& seek = form->body().children().add<twa::AlbumSeekSection>();
     auto& releases = form->body().children().add<twa::ReleasesSection>();
     const tal::Hook heard = seeking.on<twa::SeekingChanged>([&](twa::SeekingChanged&) {
-        seek.shown();
+        seek.show();
         releases.bind(&seeking);
-        releases.shown(std::nullopt, false);
+        releases.show(std::nullopt, false);
     });
     const auto typed = [&](const std::string& text) {
         seeking.search_for(text);

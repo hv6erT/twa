@@ -140,12 +140,12 @@ SeekSection::SeekSection() {
 // Shows the seeking `seeking` (none: nothing bound).
 void SeekSection::bind(WorkSeeking* seeking) {
     seeking_ = seeking;
-    shown();
+    show();
 }
 
 // The fields as the seeking has them (set without asking anew), the kind sought lit, what the file
 // says and how the sources answered.
-void SeekSection::shown() {
+void SeekSection::show() {
     if (seeking_ == nullptr) return;
 
     filling_ = true;
@@ -163,14 +163,14 @@ void SeekSection::shown() {
         chips_[at]->classes(static_cast<std::size_t>(seeking_->seeking()) == at ? std::vector<std::string>{"label", "kind", "lit"} : std::vector<std::string>{"label", "kind"});
     }
 
-    clued();
-    sourced();
+    show_clue();
+    show_sources();
 }
 
 // The line under the fields: what the file says, or, with a link typed, what the address gives (its
 // site and number, or the title and the year it spells with the sources that do not know its
 // number), or that the address is one twa does not know.
-void SeekSection::clued() {
+void SeekSection::show_clue() {
     const WorkSeeking& seeking = *seeking_;
     const std::optional<Link>& link = seeking.link();
     std::string said = seeking.file_said();
@@ -207,7 +207,7 @@ void SeekSection::clued() {
 // TVmaze…" while it is asked, "✗ Wikidata", and its name alone, faint, for one not asked (the
 // search ended before it, being certain). A work asked by the number of a link shows the sources
 // asked only, "by the address" after them; an address twa does not know, none.
-void SeekSection::sourced() {
+void SeekSection::show_sources() {
     const WorkSeeking& seeking = *seeking_;
     const std::vector<std::shared_ptr<Source>>& all = seeking.inquiry()->sources();
     std::string made;
@@ -343,13 +343,13 @@ std::optional<std::size_t> ResultList::candidate() const {
 }
 
 // What was found in `order` (none: nothing), the cursor on the first.
-void ResultList::ordered(const std::vector<std::size_t>* order) {
+void ResultList::show_found(const std::vector<std::size_t>* order) {
     order_ = order;
     results_->current = 0;
 }
 
 // The table in the columns `columns` with the rows `rows`.
-void ResultList::laid(std::vector<tal::Heading> columns, std::vector<std::vector<tal::Entry>> rows) {
+void ResultList::lay_out(std::vector<tal::Heading> columns, std::vector<std::vector<tal::Entry>> rows) {
     if (*results_->columns != columns) results_->columns = std::move(columns);
 
     rows_->set(std::move(rows));
@@ -357,7 +357,7 @@ void ResultList::laid(std::vector<tal::Heading> columns, std::vector<std::vector
 
 // The line under the table set to `text`, its sign or all of it in the part `kind` (a busy sign, or
 // faint, or a warning); none taking room when `text` is empty.
-void ResultList::noted(std::string text, std::string kind) {
+void ResultList::set_note(std::string text, std::string kind) {
     if (text.empty() && note_->parent() == this) note_held_ = children().remove(*note_);
     else if (!text.empty() && note_->parent() != this) (void)children().add(std::move(note_held_));
 
@@ -373,7 +373,7 @@ ResultsSection::ResultsSection() : ResultList(said::search::results()) {}
 // Shows the results of `seeking` (none: nothing bound), the cursor on the first.
 void ResultsSection::bind(WorkSeeking* seeking) {
     seeking_ = seeking;
-    ordered(seeking != nullptr ? &seeking->order() : nullptr);
+    show_found(seeking != nullptr ? &seeking->order() : nullptr);
 }
 
 // The results as the seeking has them, in the columns of the kind sought (the count of episodes in
@@ -382,7 +382,7 @@ void ResultsSection::bind(WorkSeeking* seeking) {
 // kind, the sources by letter. Under them "⠸ pytam pozostałe źródła" while the sources are asked,
 // "⠸ pytam źródła…" before anything came, that nothing was found, or, before the sources were ever
 // asked, that Enter in the title asks; for an address twa does not know, nothing.
-void ResultsSection::shown(const std::optional<Identity>& chosen) {
+void ResultsSection::show(const std::optional<Identity>& chosen) {
     if (seeking_ == nullptr) return;
 
     const WorkSeeking& seeking = *seeking_;
@@ -426,7 +426,7 @@ void ResultsSection::shown(const std::optional<Identity>& chosen) {
         made.push_back(std::move(row));
     }
 
-    laid(std::move(columns), std::move(made));
+    lay_out(std::move(columns), std::move(made));
 
     std::string note;
     std::string kind;
@@ -438,7 +438,7 @@ void ResultsSection::shown(const std::optional<Identity>& chosen) {
     if (seeking.searching()) kind = "busy";
     else if (seeking.order().empty() && !seeking.answered()) kind = "faint";
 
-    noted(std::move(note), std::move(kind));
+    set_note(std::move(note), std::move(kind));
 }
 
 // What the sources of music found of an album: the heading "Wydania".
@@ -448,15 +448,15 @@ ReleasesSection::ReleasesSection() : ResultList(said::search::releases()) {}
 void ReleasesSection::bind(AlbumSeeking* seeking) {
     seeking_ = seeking;
     refusal_.clear();
-    ordered(seeking != nullptr ? &seeking->order() : nullptr);
+    show_found(seeking != nullptr ? &seeking->order() : nullptr);
 }
 
 // The releases as the seeking has them: the fit in dots, the digit that chooses one (✔ for the one
 // `chosen`), the album with its artist, the year, the count of tracks, the medium with the country,
 // the source (MusicBrainz as "MB"). Under them "⠸ pytam źródła…" while they are asked (`asking`:
-// the album is still recognized), why the release chosen was not taken (`refused`), that nothing
+// the album is still recognized), why the release chosen was not taken (`say_refused`), that nothing
 // was found, or, before the sources were ever asked, that Enter in the album asks.
-void ReleasesSection::shown(const std::optional<Identity>& chosen, bool asking) {
+void ReleasesSection::show(const std::optional<Identity>& chosen, bool asking) {
     if (seeking_ == nullptr) return;
 
     const AlbumSeeking& seeking = *seeking_;
@@ -476,7 +476,7 @@ void ReleasesSection::shown(const std::optional<Identity>& chosen, bool asking) 
                         plain(one.medium + (one.medium.empty() || one.country.empty() ? "" : " · ") + (one.country.empty() ? std::string{} : country_named(one.country))), plain(one.source == "musicbrainz" ? "MB" : source_named(one.source))});
     }
 
-    laid({{said::search::column_fit(), tal::Share{0, 5}, tal::Edge::start},
+    lay_out({{said::search::column_fit(), tal::Share{0, 5}, tal::Edge::start},
           {std::string{}, tal::Share{0, 1}, tal::Edge::start},
           {said::search::column_album(), tal::Share{1, 20}, tal::Edge::start},
           {said::search::column_year(), tal::Share{0, 5}, tal::Edge::start},
@@ -485,15 +485,15 @@ void ReleasesSection::shown(const std::optional<Identity>& chosen, bool asking) 
           {said::search::column_source(), tal::Share{0, 7}, tal::Edge::start}},
          std::move(made));
 
-    if (seeking.searching() || (asking && seeking.order().empty())) noted(std::string{spinner_now(*this)} + " " + said::search::asking_all(), "busy");
-    else if (!refusal_.empty()) noted(refusal_, "warn");
-    else if (seeking.order().empty()) noted(seeking.answered() ? said::search::none() : said::search::unasked_album(), seeking.answered() ? std::string{} : std::string{"faint"});
-    else noted({}, {});
+    if (seeking.searching() || (asking && seeking.order().empty())) set_note(std::string{spinner_now(*this)} + " " + said::search::asking_all(), "busy");
+    else if (!refusal_.empty()) set_note(refusal_, "warn");
+    else if (seeking.order().empty()) set_note(seeking.answered() ? said::search::none() : said::search::unasked_album(), seeking.answered() ? std::string{} : std::string{"faint"});
+    else set_note({}, {});
 }
 
 // Says under the releases why the one chosen was not taken (`why`; empty: nothing), until another
 // is bound or this is said again.
-void ReleasesSection::refused(std::string why) { refusal_ = std::move(why); }
+void ReleasesSection::say_refused(std::string why) { refusal_ = std::move(why); }
 
 // What to search the sources of music for, in the class "seek": the heading "Szukaj", the artist
 // and the album (fields); under them how MusicBrainz answered, with what an address typed in place
@@ -531,13 +531,13 @@ AlbumSeekSection::AlbumSeekSection() {
 // Shows the seeking `seeking` (none: nothing bound).
 void AlbumSeekSection::bind(AlbumSeeking* seeking) {
     seeking_ = seeking;
-    shown();
+    show();
 }
 
 // The fields as the seeking has them (set without asking anew), and the line of MusicBrainz: "⠸
 // MusicBrainz…" while it is asked, "✓ MusicBrainz 2" with how many releases it gave, its name faint
 // before it was asked; then what the address typed gives.
-void AlbumSeekSection::shown() {
+void AlbumSeekSection::show() {
     if (seeking_ == nullptr) return;
 
     const AlbumSeeking& seeking = *seeking_;
@@ -595,7 +595,7 @@ TracksSection::TracksSection() : rows_(std::make_shared<ResultList::Rows>()) {
 // The files of `seeking` paired with the tracks of its release `release` (at `place` among the
 // releases), with the heading "Utwory · wydanie N", and what speaks for it: ✓ for what fits, ✗ for
 // what does not, · for the rest. No rows without a release.
-void TracksSection::shown(const AlbumSeeking& seeking, std::optional<std::size_t> release, std::size_t place) {
+void TracksSection::show(const AlbumSeeking& seeking, std::optional<std::size_t> release, std::size_t place) {
     evidence_.clear();
 
     if (!release || *release >= seeking.found().size()) {
@@ -659,7 +659,7 @@ ManualSection::ManualSection() {
 }
 
 // The field holding `typed`, named for an album when `music`, the example under it.
-void ManualSection::shown(std::string typed, bool music) {
+void ManualSection::show(std::string typed, bool music) {
     music_ = music;
     named_->text = music ? said::search::manual_field_music() : said::search::manual_field();
     field_->text = std::move(typed);
@@ -668,7 +668,7 @@ void ManualSection::shown(std::string typed, bool music) {
 }
 
 // Says under the field why what was typed was refused (`why`), in the part "warn".
-void ManualSection::refused(std::string why) {
+void ManualSection::say_refused(std::string why) {
     note_->marks = std::vector<tal::Mark>{tal::Mark{0, why.size(), "warn", {}}};
     note_->text = std::move(why);
 }
@@ -678,9 +678,9 @@ void ManualSection::refused(std::string why) {
 // of what it is about, once its details came, "⠸ wczytuję opis" while they are asked; then what
 // speaks for it in one line, ✓ for what fits, ✗ for what does not, · for the rest. Nothing without
 // a candidate.
-void DetailSection::shown(const WorkSeeking& seeking, std::optional<std::size_t> candidate, std::size_t place) {
+void DetailSection::show(const WorkSeeking& seeking, std::optional<std::size_t> candidate, std::size_t place) {
     add_class("detail");
-    cleared();
+    clear();
     facts_.clear();
     about_.clear();
     evidence_.clear();
@@ -713,7 +713,7 @@ void DetailSection::shown(const WorkSeeking& seeking, std::optional<std::size_t>
 
             plot.wrap = true;
             plot.most_lines = 2;
-            noted(about_);
+            keep_words(about_);
         }
     }
 
@@ -863,7 +863,7 @@ EpisodesSection::EpisodesSection() : rows_(std::make_shared<Rows>()) {
 
         if (letter >= U'0' && letter <= U'9' && mods == tal::Mods{}) {
             what.take();
-            typed(static_cast<int>(letter - U'0'));
+            take_digit(static_cast<int>(letter - U'0'));
 
             return;
         }
@@ -960,7 +960,7 @@ void DoublesSection::bind(std::shared_ptr<Intake> intake, std::optional<std::siz
 
 // The digit `digit` typed on the file under the cursor: its number, or, right after another digit
 // on it, the number with the digit after it.
-void EpisodesSection::typed(int digit) {
+void EpisodesSection::take_digit(int digit) {
     const std::size_t file = *files_->current;
 
     if (file >= pairing_->pairs().size()) return;
@@ -985,7 +985,7 @@ void EpisodesSection::bind(EpisodesPairing* pairing) {
 tal::Table& EpisodesSection::files() const { return *files_; }
 
 // The section as the pairing stands.
-void EpisodesSection::shown() {
+void EpisodesSection::show() {
     if (pairing_ == nullptr) return;
 
     const EpisodesPairing& pairing = *pairing_;

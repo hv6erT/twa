@@ -1272,7 +1272,7 @@ TRIAL("FolderTree: this computer over the volumes, the inner volume leading") {
 
     auto tree = std::make_shared<twa::FolderTree>(tal::Port<tal::fs::Files>{desk.slow}, std::vector<twa::PaneFolder>{twa::PaneFolder{Path{}, 2}});
 
-    tal::wait(desk.loop, tree->read());
+    tal::wait(desk.loop, tree->rebuild());
 
     SAME(tree->rows(), std::size_t{4});
     OUGHT(tree->line(1).where == Path{"/media/stick"});

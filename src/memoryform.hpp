@@ -42,7 +42,7 @@ public:
     void focus_first();
 
 private:
-    void typed();
+    void take_typed();
 
     std::shared_ptr<MemoryIntake> intake_;
     Gathered pick_;
@@ -78,11 +78,11 @@ public:
 
     [[nodiscard]] bool eventful() const { return events_->parent() != nullptr; }
 
-    void shown(std::optional<Gathered> one);
+    void show(std::optional<Gathered> one);
 
     void naming();
 
-    void paged(int pages);
+    void page(int pages);
 
 private:
     void day_shown(std::size_t day);
@@ -91,7 +91,7 @@ private:
 
     void others_shown();
 
-    void pictured(std::optional<tal::Path> where);
+    void show_picture(std::optional<tal::Path> where);
 
     [[nodiscard]] tal::Task<void> picture_read(tal::Path where);
 
@@ -142,17 +142,17 @@ protected:
 private:
     class Rows;
 
-    void shown();
+    void show();
 
-    void stepped(std::size_t row);
+    void step(std::size_t row);
 
-    void detailed();
+    void show_details();
 
     void spinning();
 
-    bool spun();
+    bool turn_spinners();
 
-    void keyed();
+    void show_keys();
 
     std::shared_ptr<MemoryIntake> intake_;
     std::shared_ptr<Rows> rows_;

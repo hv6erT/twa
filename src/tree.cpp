@@ -144,7 +144,7 @@ TreeCard::TreeCard(tal::Port<tal::fs::Files> files, std::vector<tal::Path> favou
 
         tell(asked);
     });
-    reads_.run(folders_->read());
+    reads_.run(folders_->rebuild());
     reads_.run(knew());
 }
 
@@ -441,7 +441,7 @@ void TreeCard::pin() {
 
 // Shows hidden and system folders, or not (`shown`); the tree is read again as it stood.
 void TreeCard::hide(bool shown) {
-    folders_->hidden(shown);
+    folders_->show_hidden(shown);
     reads_.run(folders_->reread());
 }
 
@@ -503,7 +503,7 @@ tal::Task<void> TreeCard::knew() {
 
 // Opens the folders down to `folder` and puts the cursor on its row.
 tal::Task<void> TreeCard::open_down_to(tal::Path folder) {
-    tal::Task<void> reading = folders_->read();
+    tal::Task<void> reading = folders_->rebuild();
 
     co_await std::move(reading);
 

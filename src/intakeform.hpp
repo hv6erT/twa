@@ -116,7 +116,7 @@ public:
 
     void point(std::size_t item);
 
-    void sought(std::size_t item, std::string typed);
+    void seek_typed(std::size_t item, std::string typed);
 
     void focus_first();
 
@@ -132,7 +132,7 @@ private:
         std::vector<std::optional<std::size_t>> items;
     };
 
-    void shown();
+    void show();
 
     bool head(ListDrawn& into, const std::string& group, const std::string& named, std::size_t count);
 
@@ -144,35 +144,35 @@ private:
 
     void tell_totals();
 
-    void changed();
+    void show_changes();
 
     [[nodiscard]] bool working() const;
 
-    [[nodiscard]] tal::Task<void> shown_later(std::chrono::steady_clock::duration wait);
+    [[nodiscard]] tal::Task<void> show_later(std::chrono::steady_clock::duration wait);
 
     [[nodiscard]] std::optional<std::size_t> heading_of(std::size_t row) const;
 
     [[nodiscard]] bool folding_keyed(const tal::Key& key);
 
-    void detailed();
+    void show_details();
 
     void spinning();
 
-    bool spun();
+    bool turn_spinners();
 
-    void stepped(std::size_t row);
+    void step(std::size_t row);
 
-    void keyed();
+    void show_keys();
 
-    void asked(std::size_t item);
+    void start_search(std::size_t item);
 
-    void chosen(Recognized made, bool next);
+    void name_chosen(Recognized made, bool next);
 
-    void released(const AlbumRelease& release, bool next);
+    void name_by_release(const AlbumRelease& release, bool next);
 
     void onward(std::size_t item);
 
-    void named(const std::string& text);
+    void name_by_hand(const std::string& text);
 
     [[nodiscard]] std::string name_offered(std::size_t item) const;
 
@@ -180,7 +180,7 @@ private:
 
     bool suggestion_marked(Mark how);
 
-    [[nodiscard]] tal::Task<void> gone();
+    [[nodiscard]] tal::Task<void> carry_out();
 
     [[nodiscard]] tal::Task<void> folds_kept(std::vector<std::string> folded);
 

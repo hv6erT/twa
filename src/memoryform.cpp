@@ -229,7 +229,7 @@ DayPane::DayPane(std::shared_ptr<MemoryIntake> intake) : intake_(std::move(intak
             what.take();
         } else if (what.key == tal::Key{tal::Code::pageup} || what.key == tal::Key{tal::Code::pagedown}) {
             what.take();
-            paged(what.key == tal::Key{tal::Code::pageup} ? -1 : 1);
+            page(what.key == tal::Key{tal::Code::pageup} ? -1 : 1);
         }
     }));
 }
@@ -238,7 +238,7 @@ DayPane::DayPane(std::shared_ptr<MemoryIntake> intake) : intake_(std::move(intak
 DayPane::~DayPane() { fetches_.cancel(); }
 
 // Shows `one` (none: nothing): a day, the memories without a date, or the other files.
-void DayPane::shown(std::optional<Gathered> one) {
+void DayPane::show(std::optional<Gathered> one) {
     const bool again = one == shown_;
 
     shown_ = one;
@@ -252,9 +252,9 @@ void DayPane::shown(std::optional<Gathered> one) {
     }
 
     if (!one) {
-        head_->shown({}, {}, {}, {});
-        files_->cleared();
-        pictured(std::nullopt);
+        head_->show({}, {}, {}, {});
+        files_->clear();
+        show_picture(std::nullopt);
 
         return;
     }
@@ -274,7 +274,7 @@ void DayPane::naming() {
 }
 
 // Scrolls the pane by `pages` of its height.
-void DayPane::paged(int pages) {
+void DayPane::page(int pages) {
     const long long step = std::max<long long>(static_cast<long long>(view_->window()) - 1, 1);
     const long long made = static_cast<long long>(view_->top()) + step * pages;
 
@@ -323,15 +323,15 @@ void DayPane::day_shown(std::size_t day) {
 
     const std::string from = intake.reviewing() ? std::string{} : named_folder(intake.from()) + "/";
 
-    head_->shown(day_named(intake, day), chips, one_of(from, whence), one.placing ? std::string{} : one_of({}, whither));
-    pictured(drawn);
+    head_->show(day_named(intake, day), chips, one_of(from, whence), one.placing ? std::string{} : one_of({}, whither));
+    show_picture(drawn);
 
     if (eventful() && !event_->focused()) {
         event_->text = one.event;
         event_hint_->text = intake.library().layout == MemoryLayout::days ? said::memories::event_days() : said::memories::event_events();
     }
 
-    files_->cleared();
+    files_->clear();
     files_->heading(said::intake::files());
 
     if (one.placing) {
@@ -425,9 +425,9 @@ void DayPane::aside_shown(Gathered::Lot lot) {
     const std::string from = intake.reviewing() ? std::string{} : named_folder(intake.from()) + "/";
     const std::string title = lot == Gathered::Lot::differing ? said::memories::differing() : lot == Gathered::Lot::modified ? said::memories::modified() : said::memories::undated();
 
-    head_->shown(title, chips, one_of(from, whence), {});
-    pictured(drawn);
-    files_->cleared();
+    head_->show(title, chips, one_of(from, whence), {});
+    show_picture(drawn);
+    files_->clear();
     files_->heading(said::intake::files());
 
     int widest = 0;
@@ -464,9 +464,9 @@ void DayPane::aside_shown(Gathered::Lot lot) {
 void DayPane::others_shown() {
     const MemoryIntake& intake = *intake_;
 
-    head_->shown(said::memories::others(), {SheetChip{std::to_string(intake.staying().size())}}, intake.reviewing() ? std::string{} : named_folder(intake.from()) + "/", {});
-    pictured(std::nullopt);
-    files_->cleared();
+    head_->show(said::memories::others(), {SheetChip{std::to_string(intake.staying().size())}}, intake.reviewing() ? std::string{} : named_folder(intake.from()) + "/", {});
+    show_picture(std::nullopt);
+    files_->clear();
     files_->heading(said::intake::files());
 
     std::size_t listed = 0;
@@ -486,7 +486,7 @@ void DayPane::others_shown() {
 }
 
 // The photo at `where` as the picture of the head (none: no picture): read once and kept.
-void DayPane::pictured(std::optional<tal::Path> where) {
+void DayPane::show_picture(std::optional<tal::Path> where) {
     HeadPicture& picture = head_->picture();
     const std::string key = where ? where->text() : std::string{};
 
@@ -547,7 +547,7 @@ tal::Task<void> DayPane::picture_read(tal::Path where) {
 // in, or to be put right and in their place under review; to be decided: those without a date;
 // staying: the other files), each with its box, its sign and how many memories it holds; at the
 // right what is under the cursor (`DayPane`). At the foot how many go in and how many stay, "Cancel"
-// and "Carry in N" (Ctrl+Enter), and the line of the keys where the focus is (`keyed`). Space turns
+// and "Carry in N" (Ctrl+Enter), and the line of the keys where the focus is (`show_keys`). Space turns
 // a day in or out, Enter names its event in the pane, Esc there comes back, PgUp and PgDn scroll the
 // pane; the window closes as "Carry in" starts (`MemoryIntake::run`).
 MemoryForm::MemoryForm(std::shared_ptr<MemoryIntake> intake)
@@ -599,7 +599,7 @@ MemoryForm::MemoryForm(std::shared_ptr<MemoryIntake> intake)
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
     heard_.add(list_->on<tal::Changed>([this](tal::Changed& what) {
-        if (what.of(list_->current)) stepped(*list_->current);
+        if (what.of(list_->current)) step(*list_->current);
     }));
     heard_.add(list_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
@@ -608,8 +608,8 @@ MemoryForm::MemoryForm(std::shared_ptr<MemoryIntake> intake)
 
         if (at && at->lot == Gathered::Lot::day) pane_->naming();
     }));
-    heard_.add(list_->on<tal::Focused>([this](tal::Focused&) { keyed(); }));
-    heard_.add(pane_->on<PaneFocused>([this](PaneFocused&) { keyed(); }));
+    heard_.add(list_->on<tal::Focused>([this](tal::Focused&) { show_keys(); }));
+    heard_.add(pane_->on<PaneFocused>([this](PaneFocused&) { show_keys(); }));
     heard_.add(pane_->on<PaneLeft>([this](PaneLeft&) { list_->focus(); }));
     heard_.add(pane_->on<EventGiven>([this](EventGiven& what) {
         const std::optional<Gathered> at = picked();
@@ -621,7 +621,7 @@ MemoryForm::MemoryForm(std::shared_ptr<MemoryIntake> intake)
     heard_.add(list_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         if (what.key == tal::Key{tal::Code::pageup} || what.key == tal::Key{tal::Code::pagedown}) {
             what.take();
-            pane_->paged(what.key == tal::Key{tal::Code::pageup} ? -1 : 1);
+            pane_->page(what.key == tal::Key{tal::Code::pageup} ? -1 : 1);
 
             return;
         }
@@ -642,8 +642,8 @@ MemoryForm::MemoryForm(std::shared_ptr<MemoryIntake> intake)
         if (at && at->lot == Gathered::Lot::day && !intake_->in_place(at->day)) intake_->toggle(at->day);
         else if (at && (at->lot == Gathered::Lot::differing || at->lot == Gathered::Lot::modified)) intake_->accept(*at);
     }));
-    changed_ = intake_->on<IntakeChanged>([this](IntakeChanged&) { shown(); });
-    shown();
+    changed_ = intake_->on<IntakeChanged>([this](IntakeChanged&) { show(); });
+    show();
 }
 
 // What is under the cursor, or none.
@@ -668,7 +668,7 @@ tal::Size MemoryForm::measure(tal::Limits room) const {
 // review those to be put right, then those in their place, faint, last), then the memories without
 // a date and the other files, the cursor staying on what it was on (once all is read and placed,
 // first on the first line under the first group).
-void MemoryForm::shown() {
+void MemoryForm::show() {
     const MemoryIntake& intake = *intake_;
     const std::optional<Gathered> was = picked();
     std::vector<std::vector<tal::Entry>> made;
@@ -752,12 +752,12 @@ void MemoryForm::shown() {
 
     busy_->text = intake.gathering() ? std::string{spinner_now(*this)} + " " + said::memories::reading(std::to_string(intake.read()), std::to_string(intake.found())) : std::string{};
     go_->enable(!intake.gathering() && intake.chosen() > 0);
-    detailed();
+    show_details();
 }
 
 // The cursor came to the line `row`: past a group, to the pick after it (before it, when it came
 // up), and the pick in the pane.
-void MemoryForm::stepped(std::size_t row) {
+void MemoryForm::step(std::size_t row) {
     const bool up = row < last_row_;
 
     last_row_ = row;
@@ -769,31 +769,31 @@ void MemoryForm::stepped(std::size_t row) {
         return;
     }
 
-    detailed();
+    show_details();
 }
 
 // The pick under the cursor in the pane, and the keys it takes; the spinners turning.
-void MemoryForm::detailed() {
-    pane_->shown(picked());
-    keyed();
+void MemoryForm::show_details() {
+    pane_->show(picked());
+    show_keys();
     spinning();
 }
 
 // The spinners of the window turning while anything in it is under way: the next frame every tenth
-// of a second (`spun`), the clock standing once none is left, till the window shows anew.
+// of a second (`turn_spinners`), the clock standing once none is left, till the window shows anew.
 void MemoryForm::spinning() {
     tal::Document* in = document();
 
     if (spinner_.waiting() || in == nullptr) return;
 
     spinner_ = in->after(std::chrono::milliseconds{100}, [this](tal::Timer& again) {
-        if (spun()) again.again(std::chrono::milliseconds{100});
+        if (turn_spinners()) again.again(std::chrono::milliseconds{100});
     });
 }
 
 // The spinners of the window turned to the frame of now: the signs of the list and the line at the
 // top; whether any is left.
-bool MemoryForm::spun() {
+bool MemoryForm::turn_spinners() {
     const std::string_view frame = spinner_now(*this);
     const bool listed = rows_->spun(frame);
 
@@ -804,7 +804,7 @@ bool MemoryForm::spun() {
 // back to the list; in the list, the cursor, Enter that names the event of a day (where the layout
 // takes one), Space that turns a day out of its place in or out or takes the dates waiting aside,
 // Ctrl+T that shifts the time, PgUp and PgDn, Ctrl+Enter and Esc.
-void MemoryForm::keyed() {
+void MemoryForm::show_keys() {
     std::vector<std::string> parts;
 
     if (pane_->event().focused()) {
@@ -913,15 +913,15 @@ TimeShiftForm::TimeShiftForm(std::shared_ptr<MemoryIntake> intake, Gathered pick
         close();
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
-    heard_.add(field_->on<tal::Changed>([this](tal::Changed&) { typed(); }));
-    typed();
+    heard_.add(field_->on<tal::Changed>([this](tal::Changed&) { take_typed(); }));
+    take_typed();
 }
 
 // The focus goes to the time once the window is shown.
 void TimeShiftForm::focus_first() { standing_ = twa::standing(*this, *field_); }
 
 // What the time typed makes: the shift and the memories it moves, or what a time wants.
-void TimeShiftForm::typed() {
+void TimeShiftForm::take_typed() {
     const std::optional<Moment> real = moment_typed(*field_->text);
     const std::vector<std::size_t> moving = intake_->shifted_with(pick_);
     const MemoryIntake::Memory& first = intake_->memories()[moving.front()];

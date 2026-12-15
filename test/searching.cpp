@@ -166,10 +166,10 @@ struct Seen {
 
     // Every part as the seeking stands.
     void shown() {
-        seek->shown();
-        results->shown(std::nullopt);
+        seek->show();
+        results->show(std::nullopt);
         seeking.point(results->candidate());
-        detail->shown(seeking, results->candidate(), results->place());
+        detail->show(seeking, results->candidate(), results->place());
     }
 
     tal::Document document;

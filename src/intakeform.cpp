@@ -436,12 +436,12 @@ private:
 // (■ in, □ not, none for one that cannot go in or is in its place), its sign (`bound_sign`) and its
 // name (crossed when it does not go in). At the right the item under
 // the cursor (`ItemPane`). At the foot how many go in and how many files stay behind, "Cancel" and
-// "Carry in N" (Ctrl+Enter), and the line of the keys where the focus is (`keyed`). Space turns the
-// item in or out, Enter (as Ctrl+F) or Tab goes to its search (`asked`), Esc there comes back, a
-// result chosen names it (`chosen`), Alt+R asks for its name by hand in the pane (`name_offered`,
-// `named`), PgUp and PgDn scroll the pane; the window closes as "Carry in" starts (`Intake::run`).
+// "Carry in N" (Ctrl+Enter), and the line of the keys where the focus is (`show_keys`). Space turns the
+// item in or out, Enter (as Ctrl+F) or Tab goes to its search (`start_search`), Esc there comes back, a
+// result chosen names it (`name_chosen`), Alt+R asks for its name by hand in the pane (`name_offered`,
+// `name_by_hand`), PgUp and PgDn scroll the pane; the window closes as "Carry in" starts (`Intake::run`).
 // Under review, with the library's `suggestions`: their groups follow those to be put right, each
-// suggestion a line with its figure at the right and in detail in the pane (`ItemPane::suggested`),
+// suggestion a line with its figure at the right and in detail in the pane (`ItemPane::show_suggestion`),
 // the marks last; Enter on the heading of a group folds or unfolds it, the library keeping the
 // groups folded (`folds_kept`); the keys of a suggestion as `suggestion_keyed` says.
 IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestions> suggestions)
@@ -505,14 +505,14 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
         if (going_ || intake_->running() || intake_->recognizing() || intake_->chosen() + intake_->removed() == 0) return;
 
         going_ = true;
-        works_.run(gone());
+        works_.run(carry_out());
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
-    heard_.add(pane_->on<PaneScrolled>([this](PaneScrolled&) { keyed(); }));
+    heard_.add(pane_->on<PaneScrolled>([this](PaneScrolled&) { show_keys(); }));
     heard_.add(pane_->on<PaneRestated>([this](PaneRestated&) { spinning(); }));
     heard_.add(on<tal::Arranged>([this](tal::Arranged&) { spinning(); }));
     heard_.add(list_->on<tal::Changed>([this](tal::Changed& what) {
-        if (what.of(list_->current)) stepped(*list_->current);
+        if (what.of(list_->current)) step(*list_->current);
     }));
     heard_.add(list_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
@@ -522,27 +522,27 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
             CrewWanted asked;
 
             notified(asked);
-        } else if (const std::optional<std::size_t> one = item()) asked(*one);
+        } else if (const std::optional<std::size_t> one = item()) start_search(*one);
     }));
-    heard_.add(list_->on<tal::Focused>([this](tal::Focused&) { keyed(); }));
-    heard_.add(pane_->on<PaneFocused>([this](PaneFocused&) { keyed(); }));
+    heard_.add(list_->on<tal::Focused>([this](tal::Focused&) { show_keys(); }));
+    heard_.add(pane_->on<PaneFocused>([this](PaneFocused&) { show_keys(); }));
     heard_.add(pane_->on<PaneLeft>([this](PaneLeft&) { list_->focus(); }));
-    heard_.add(pane_->on<WorkChosen>([this](WorkChosen& what) { chosen(std::move(what.known), what.next); }));
-    heard_.add(pane_->on<ReleaseChosen>([this](ReleaseChosen& what) { released(what.release, what.next); }));
+    heard_.add(pane_->on<WorkChosen>([this](WorkChosen& what) { name_chosen(std::move(what.known), what.next); }));
+    heard_.add(pane_->on<ReleaseChosen>([this](ReleaseChosen& what) { name_by_release(what.release, what.next); }));
     heard_.add(manual_->on<tal::Run>([this](tal::Run&) {
         const std::optional<std::size_t> at = item();
 
         if (at && intake_->items()[*at].kept == Kept::none) pane_->naming(name_offered(*at));
     }));
-    heard_.add(pane_->on<NameGiven>([this](NameGiven& what) { named(what.text); }));
+    heard_.add(pane_->on<NameGiven>([this](NameGiven& what) { name_by_hand(what.text); }));
     heard_.add(on<tal::KeyEvent>(
         [this](tal::KeyEvent&) {
-            if (due_) shown();
+            if (due_) show();
         },
         tal::Phase::capture));
     heard_.add(on<tal::MouseEvent>(
         [this](tal::MouseEvent& what) {
-            if (due_ && what.press != tal::Press::move && what.press != tal::Press::wheel) shown();
+            if (due_ && what.press != tal::Press::move && what.press != tal::Press::wheel) show();
         },
         tal::Phase::capture));
     heard_.add(list_->on<RowClicked>([this](RowClicked& what) {
@@ -561,7 +561,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
         if (what.key == *tal::Key::from_string("Ctrl+F")) {
             what.take();
 
-            if (at) asked(*at);
+            if (at) start_search(*at);
 
             return;
         }
@@ -576,12 +576,12 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
 
         if (what.key == tal::Key{tal::Code::pageup} || what.key == tal::Key{tal::Code::pagedown}) {
             what.take();
-            pane_->paged(what.key == tal::Key{tal::Code::pageup} ? -1 : 1);
+            pane_->page(what.key == tal::Key{tal::Code::pageup} ? -1 : 1);
 
             return;
         }
 
-        if (what.key == tal::Key{tal::Code::tab} && pane_->sought()) {
+        if (what.key == tal::Key{tal::Code::tab} && pane_->focus_search()) {
             what.take();
 
             return;
@@ -593,11 +593,11 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
 
         if (at) intake_->toggle(*at);
     }));
-    changed_ = intake_->on<IntakeChanged>([this](IntakeChanged&) { changed(); });
+    changed_ = intake_->on<IntakeChanged>([this](IntakeChanged&) { show_changes(); });
 
-    if (suggestions_ != nullptr) suggested_ = suggestions_->on<SuggestionsChanged>([this](SuggestionsChanged&) { changed(); });
+    if (suggestions_ != nullptr) suggested_ = suggestions_->on<SuggestionsChanged>([this](SuggestionsChanged&) { show_changes(); });
 
-    shown();
+    show();
 }
 
 // The line under the cursor, or none.
@@ -620,7 +620,7 @@ void IntakeForm::fold(const std::string& group) {
     else folded_.push_back(group);
 
     works_.run(folds_kept(folded_));
-    shown();
+    show();
 }
 
 // The groups `folded` written into the library's library.json as it stands on the disk; a library
@@ -759,7 +759,7 @@ bool IntakeForm::suggestion_keyed(const tal::Key& key) {
 // The review carried out: the lessons of the titles chosen to go learned and written first
 // (`Suggestions::removals_learned`), as the window takes its suggestions with it; then the
 // intake runs and the window closes.
-tal::Task<void> IntakeForm::gone() {
+tal::Task<void> IntakeForm::carry_out() {
     if (suggestions_ != nullptr) co_await suggestions_->removals_learned();
 
     intake_->run();
@@ -803,17 +803,17 @@ void IntakeForm::point(std::size_t item) {
 
 // The item `item` under the cursor, the address or title `typed` searched for it at once in its
 // pane (a link given in the card of the item), the focus there, not on the list as the window opens.
-void IntakeForm::sought(std::size_t item, std::string typed) {
+void IntakeForm::seek_typed(std::size_t item, std::string typed) {
     standing_focus_ = tal::Hook{};
     point(item);
-    pane_->sought(std::move(typed));
+    pane_->seek_typed(std::move(typed));
 }
 
 // Enter or Ctrl+F on the item `item`: the focus to the title (the album) of its search in the
 // pane; for an item the pane does not seek (without a source, or the albums of an artist) its
 // name is asked by hand in the pane (`ItemPane::naming`); nothing for one that does not go in.
-void IntakeForm::asked(std::size_t item) {
-    if (intake_->items()[item].kept != Kept::none || pane_->sought()) return;
+void IntakeForm::start_search(std::size_t item) {
+    if (intake_->items()[item].kept != Kept::none || pane_->focus_search()) return;
 
     pane_->naming(name_offered(item));
 }
@@ -835,7 +835,7 @@ std::string IntakeForm::name_offered(std::size_t item) const {
 // The name `text` typed by hand for the item under the cursor: it goes in under it (`Intake::name`),
 // marked as named by hand, the pane back to its search and the focus to the list; or the pane says
 // what a name wants.
-void IntakeForm::named(const std::string& text) {
+void IntakeForm::name_by_hand(const std::string& text) {
     const std::optional<std::size_t> at = item();
 
     if (!at) return;
@@ -846,22 +846,22 @@ void IntakeForm::named(const std::string& text) {
         return;
     }
 
-    (void)pane_->named_back();
+    (void)pane_->return_to_search();
     list_->focus();
 }
 
 // The item under the cursor named as `made` (a result chosen in its pane): a series chosen for a
 // file whose name does not say its episode, while files of the batch are such, pairs them with its
-// episodes in the pane (`ItemPane::paired`), the focus going there; anything else names the item
+// episodes in the pane (`ItemPane::pair_episodes`), the focus going there; anything else names the item
 // (`Intake::identify`), and with `next` the cursor goes to the next item still to be decided, the
 // focus to its search.
-void IntakeForm::chosen(Recognized made, bool next) {
+void IntakeForm::name_chosen(Recognized made, bool next) {
     const std::optional<std::size_t> at = item();
 
     if (!at) return;
 
     if (made.form() == twa::Form::series && !made.name.numbered() && made.consulted && made.consulted->best() != nullptr && !intake_->unnumbered(*at).empty()) {
-        pane_->paired(std::move(made));
+        pane_->pair_episodes(std::move(made));
 
         return;
     }
@@ -875,7 +875,7 @@ void IntakeForm::chosen(Recognized made, bool next) {
 // its folder and its tracks by it (`Intake::release_chosen`), or the pane says why it cannot; a
 // track alone is named "Artist - Album (Year)" (`Intake::name`). With `next` the cursor goes on as
 // for a work (`onward`).
-void IntakeForm::released(const AlbumRelease& release, bool next) {
+void IntakeForm::name_by_release(const AlbumRelease& release, bool next) {
     const std::optional<std::size_t> at = item();
 
     if (!at) return;
@@ -884,7 +884,7 @@ void IntakeForm::released(const AlbumRelease& release, bool next) {
         std::string why = intake_->release_chosen(*at, release);
 
         if (!why.empty()) {
-            pane_->refused(std::move(why));
+            pane_->say_refused(std::move(why));
 
             return;
         }
@@ -901,7 +901,7 @@ void IntakeForm::released(const AlbumRelease& release, bool next) {
 void IntakeForm::onward(std::size_t item) {
     if (const std::optional<std::size_t> later = intake_->next_open(item)) {
         point(*later);
-        (void)pane_->sought();
+        (void)pane_->focus_search();
     }
 }
 
@@ -930,14 +930,14 @@ bool IntakeForm::working() const { return review_step(*intake_, suggestions_.get
 // The intake or its suggestions changed: the list shown anew at once when nothing is at work or the
 // last showing is long enough ago; while they work, at most once in a pause of nine times what the
 // last showing took (no less than 30 ms, no more than half a second), the changes meanwhile shown
-// together at its end (`shown_later`), so that showing takes about a tenth of the loop at most. A
+// together at its end (`show_later`), so that showing takes about a tenth of the loop at most. A
 // key or a click on the window shows what waits first, so that it acts on the list as it stands.
-void IntakeForm::changed() {
+void IntakeForm::show_changes() {
     constexpr std::chrono::steady_clock::duration least = std::chrono::milliseconds{30};
     constexpr std::chrono::steady_clock::duration most = std::chrono::milliseconds{500};
 
     if (!working()) {
-        shown();
+        show();
 
         return;
     }
@@ -948,20 +948,20 @@ void IntakeForm::changed() {
     const std::chrono::steady_clock::duration since = std::chrono::steady_clock::now() - last_shown_;
 
     if (since >= pause) {
-        shown();
+        show();
 
         return;
     }
 
     due_ = true;
-    works_.run(shown_later(pause - since));
+    works_.run(show_later(pause - since));
 }
 
 // The list shown once `wait` passed, unless it was shown meanwhile.
-tal::Task<void> IntakeForm::shown_later(std::chrono::steady_clock::duration wait) {
+tal::Task<void> IntakeForm::show_later(std::chrono::steady_clock::duration wait) {
     co_await tal::after(std::chrono::duration_cast<std::chrono::milliseconds>(wait) + std::chrono::milliseconds{1});
 
-    if (due_) shown();
+    if (due_) show();
 }
 
 // The row of the heading of the group the row `row` is in, or none.
@@ -990,7 +990,7 @@ bool IntakeForm::folding_keyed(const tal::Key& key) {
 
         folded_ = std::move(folded);
         works_.run(folds_kept(folded_));
-        shown();
+        show();
 
         for (std::size_t at = 0; at < lines_.size(); ++at)
             if (lines_[at].kind == Line::Kind::group && lines_[at].group == kept) list_->current = at;
@@ -1189,7 +1189,7 @@ void IntakeForm::tell_totals() {
 // review the suggestions by group after those to be put right and the marks after them, a group
 // folded showing its heading alone, with how many it holds), the cursor staying on the line it was
 // on (`keep_cursor`), the totals under it (`tell_totals`).
-void IntakeForm::shown() {
+void IntakeForm::show() {
     const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
     const std::optional<Line> was = line() != nullptr ? std::optional<Line>{*line()} : std::nullopt;
     const std::string was_key = suggestion() != nullptr ? suggestion()->key : std::string{};
@@ -1206,7 +1206,7 @@ void IntakeForm::shown() {
     rows_->set(std::move(made.rows));
     keep_cursor(was, was_key);
     tell_totals();
-    detailed();
+    show_details();
     due_ = false;
     ++showings_;
     last_shown_ = std::chrono::steady_clock::now();
@@ -1215,7 +1215,7 @@ void IntakeForm::shown() {
 
 // The cursor came to the line `row`: past a group, to the item after it (before it, when it came
 // up), and the item in detail; under review a group stays under the cursor, to be folded.
-void IntakeForm::stepped(std::size_t row) {
+void IntakeForm::step(std::size_t row) {
     const bool up = row < last_row_;
 
     last_row_ = row;
@@ -1227,38 +1227,38 @@ void IntakeForm::stepped(std::size_t row) {
         return;
     }
 
-    detailed();
+    show_details();
 }
 
 
 // The item under the cursor in the pane (or the suggestion), and the keys it takes.
-void IntakeForm::detailed() {
+void IntakeForm::show_details() {
     const Line* at = line();
 
-    if (const Suggestion* one = suggestion()) pane_->suggested(*one);
+    if (const Suggestion* one = suggestion()) pane_->show_suggestion(*one);
     else if (at != nullptr && at->kind == Line::Kind::group && intake_->reviewing() && headings_.contains(at->group))
-        pane_->grouped(headings_.at(at->group).first, headings_.at(at->group).second);
-    else pane_->shown(item());
+        pane_->show_group(headings_.at(at->group).first, headings_.at(at->group).second);
+    else pane_->show(item());
 
-    keyed();
+    show_keys();
     spinning();
 }
 
 // The spinners of the window turning while anything in it is under way: the next frame every tenth
-// of a second (`spun`), the clock standing once none is left, till the window shows anew.
+// of a second (`turn_spinners`), the clock standing once none is left, till the window shows anew.
 void IntakeForm::spinning() {
     tal::Document* in = document();
 
     if (spinner_.waiting() || in == nullptr) return;
 
     spinner_ = in->after(std::chrono::milliseconds{100}, [this](tal::Timer& again) {
-        if (spun()) again.again(std::chrono::milliseconds{100});
+        if (turn_spinners()) again.again(std::chrono::milliseconds{100});
     });
 }
 
 // The spinners of the window turned to the frame of now: the signs of the list, the line at the
 // top, the chips and the lines of the pane; whether any is left.
-bool IntakeForm::spun() {
+bool IntakeForm::turn_spinners() {
     const std::string_view frame = spinner_now(*this);
     const bool listed = rows_->spun(frame);
 
@@ -1274,7 +1274,7 @@ bool IntakeForm::spun() {
 // (for one that can go in), a digit that picks a result (when the pane lists them), the letters of
 // a clash, PgUp and PgDn while the pane scrolls, Ctrl+Enter and Esc. Under review, on the heading
 // of a group Enter that folds it, on a suggestion its keys, on a mark Space that takes it off.
-void IntakeForm::keyed() {
+void IntakeForm::show_keys() {
     const Intake& intake = *intake_;
     const std::optional<std::size_t> at = item();
     const Intake::Item* one = at ? &intake.items()[*at] : nullptr;

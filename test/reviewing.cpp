@@ -1476,13 +1476,13 @@ TRIAL("Reviewing: the head of no item without its words") {
     twa::PaneHead& head = document.children().add<twa::PaneHead>();
 
     scene.show(document);
-    head.shown({}, {}, {}, {});
+    head.show({}, {}, {}, {});
     scene.wait(0ms);
 
     OUGHT(!scene.where(twa::said::intake::whence()).has_value());
     OUGHT(!scene.where(twa::said::intake::whither()).has_value());
 
-    head.shown("Heat (1995)", {}, "Heat/", "Heat (1995)/");
+    head.show("Heat (1995)", {}, "Heat/", "Heat (1995)/");
     scene.wait(0ms);
 
     OUGHT(scene.where(twa::said::intake::whence() + " Heat/").has_value());

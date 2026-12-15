@@ -67,7 +67,7 @@ public:
 
     [[nodiscard]] std::vector<std::size_t> panes_at(std::size_t row) const;
 
-    tal::Task<void> read();
+    tal::Task<void> rebuild();
 
     tal::Task<void> reread();
 
@@ -87,38 +87,38 @@ public:
 
     void network(std::shared_ptr<Places> kept);
 
-    void renetworked();
+    void reread_network();
 
     [[nodiscard]] bool hidden() const { return hidden_; }
 
-    void hidden(bool shown);
+    void show_hidden(bool shown);
 
     [[nodiscard]] std::optional<std::size_t> jumped(std::size_t from, std::string_view typed) const;
 
 private:
-    tal::Task<void> listed(tal::Path folder);
+    tal::Task<void> list_under(tal::Path folder);
 
-    tal::Task<void> placed(Place under);
+    tal::Task<void> list_network(Place under);
 
-    void filled(std::size_t row, std::vector<Line> found);
+    void fill(std::size_t row, std::vector<Line> found);
 
     void reaching(std::size_t row);
 
     [[nodiscard]] std::optional<std::size_t> reaching_row() const;
 
-    void restated();
+    void show_reach();
 
-    void reached(const tal::Path& path);
+    void take_reached(const tal::Path& path);
 
     tal::Task<std::vector<Line>> children(tal::Path folder);
 
     void watch(const tal::Path& folder);
 
-    tal::Task<void> watched(tal::Path folder);
+    tal::Task<void> watch_folder(tal::Path folder);
 
-    tal::Task<void> refreshed(tal::Path folder);
+    tal::Task<void> refresh(tal::Path folder);
 
-    void removed(std::size_t from, std::size_t end);
+    void remove_rows(std::size_t from, std::size_t end);
 
     tal::Port<tal::fs::Files> files_;
     std::vector<PaneFolder> panes_;
@@ -165,17 +165,17 @@ protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override;
 
 private:
-    tal::Task<void> shown(tal::Path start);
+    tal::Task<void> open_down_to(tal::Path start);
 
-    tal::Task<void> made(tal::Path folder);
+    tal::Task<void> make_folder(tal::Path folder);
 
     tal::Task<void> reshown(tal::Path at);
 
-    void chosen();
+    void choose();
 
-    void pointed();
+    void show_path();
 
-    void keyed(tal::KeyEvent& what);
+    void take_key(tal::KeyEvent& what);
 
     std::shared_ptr<FolderTree> folders_;
     bool computer_ = false;

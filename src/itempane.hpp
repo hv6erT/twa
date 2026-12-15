@@ -53,13 +53,13 @@ public:
 
     [[nodiscard]] const std::vector<std::string>& lines() const { return lines_; }
 
-    void cleared();
+    void clear();
 
     tal::Label& heading(const std::string& name);
 
     tal::Label& line(std::string text, std::string kind = {});
 
-    void noted(std::string text);
+    void keep_words(std::string text);
 
 private:
     std::vector<std::string> lines_;
@@ -69,9 +69,9 @@ private:
 
 class FilesSection : public Section {
 public:
-    void shown(const Intake& intake, std::size_t item);
+    void show(const Intake& intake, std::size_t item);
 
-    void paired(const Intake& intake, const EpisodesPairing& pairing);
+    void show_pairing(const Intake& intake, const EpisodesPairing& pairing);
 
 private:
     void folders_listed(const Intake::Item& one, int widest);
@@ -91,7 +91,7 @@ public:
 
     [[nodiscard]] const std::string& whither() const { return *whither_->text; }
 
-    void shown(const std::string& title, const std::vector<SheetChip>& chips, const std::string& whence, const std::string& whither);
+    void show(const std::string& title, const std::vector<SheetChip>& chips, const std::string& whence, const std::string& whither);
 
 private:
     HeadPicture* picture_ = nullptr;
@@ -114,7 +114,7 @@ public:
 
     void raise(bool on);
 
-    void shown(const std::string& title, const std::vector<SheetChip>& chips);
+    void show(const std::string& title, const std::vector<SheetChip>& chips);
 
 protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override;
@@ -223,45 +223,45 @@ public:
 
     [[nodiscard]] bool scrolls() const { return view_->extent() > view_->window(); }
 
-    void shown(std::optional<std::size_t> item);
+    void show(std::optional<std::size_t> item);
 
-    void suggested(const Suggestion& one);
+    void show_suggestion(const Suggestion& one);
 
-    void grouped(const std::string& name, std::size_t count);
+    void show_group(const std::string& name, std::size_t count);
 
     bool doubles_focused();
 
-    void paged(int pages);
+    void page(int pages);
 
-    bool sought();
+    bool focus_search();
 
-    void sought(std::string typed);
+    void seek_typed(std::string typed);
 
-    bool tabbed(bool back);
+    bool tab(bool back);
 
-    void paired(Recognized series);
+    void pair_episodes(Recognized series);
 
     bool pick(std::size_t place);
 
-    void refused(std::string why);
+    void say_refused(std::string why);
 
     void naming(std::string typed);
 
-    bool named_back();
+    bool return_to_search();
 
     void name_refused(std::string why);
 
 private:
 
-    void clashed(const Intake::Item& one, const std::vector<Settling>& offered);
+    void show_clash(const Intake::Item& one, const std::vector<Settling>& offered);
 
-    void assessed(const Suggestion& one);
+    void show_assessment(const Suggestion& one);
 
     void suggestion_shown(const Suggestion& one);
 
     void marks_shown(const Suggestion& one);
 
-    void gapped(const Suggestion& one);
+    void show_gaps(const Suggestion& one);
 
     void collection_shown(const Suggestion& one);
 
@@ -271,39 +271,39 @@ private:
 
     void discography_shown(const Suggestion& one);
 
-    void sounded(const Suggestion& one);
+    void show_sound(const Suggestion& one);
 
-    void heard(const Suggestion& one);
+    void show_spectrum(const Suggestion& one);
 
-    void redescribed(const Intake::Item& one);
+    void show_other_description(const Intake::Item& one);
 
-    void added(const Intake::Item& one);
+    void show_adds(const Intake::Item& one);
 
-    void pictured(const Intake::Item& one);
+    void show_picture(const Intake::Item& one);
 
     [[nodiscard]] tal::Task<void> picture_fetched(std::string key, bool disk);
 
     [[nodiscard]] tal::Task<void> album_tracked(tal::Path folder);
 
-    void moved();
+    void lay_out_anew();
 
-    void restated();
+    void tell_restated();
 
-    void focused_soon(tal::Node& one);
+    void focus_soon(tal::Node& one);
 
     void seekings(const Intake::Item* one);
 
     void albums(const Intake::Item* one);
 
-    void released();
+    void show_release_tracks();
 
     void search_focused();
 
     void pairings();
 
-    void filed();
+    void show_files();
 
-    void detailed();
+    void show_details();
 
     [[nodiscard]] std::optional<Identity> chosen() const;
 

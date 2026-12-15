@@ -39,12 +39,12 @@ public:
 
     void bind(WorkSeeking* seeking);
 
-    void shown();
+    void show();
 
 private:
-    void clued();
+    void show_clue();
 
-    void sourced();
+    void show_sources();
 
     WorkSeeking* seeking_ = nullptr;
     bool filling_ = false;
@@ -71,11 +71,11 @@ public:
     [[nodiscard]] std::size_t place() const { return *results_->current; }
 
 protected:
-    void ordered(const std::vector<std::size_t>* order);
+    void show_found(const std::vector<std::size_t>* order);
 
-    void laid(std::vector<tal::Heading> columns, std::vector<std::vector<tal::Entry>> rows);
+    void lay_out(std::vector<tal::Heading> columns, std::vector<std::vector<tal::Entry>> rows);
 
-    void noted(std::string text, std::string kind);
+    void set_note(std::string text, std::string kind);
 
 private:
     const std::vector<std::size_t>* order_ = nullptr;
@@ -92,7 +92,7 @@ public:
 
     void bind(WorkSeeking* seeking);
 
-    void shown(const std::optional<Identity>& chosen);
+    void show(const std::optional<Identity>& chosen);
 
 private:
     WorkSeeking* seeking_ = nullptr;
@@ -104,9 +104,9 @@ public:
 
     void bind(AlbumSeeking* seeking);
 
-    void shown(const std::optional<Identity>& chosen, bool asking);
+    void show(const std::optional<Identity>& chosen, bool asking);
 
-    void refused(std::string why);
+    void say_refused(std::string why);
 
 private:
     AlbumSeeking* seeking_ = nullptr;
@@ -125,7 +125,7 @@ public:
 
     void bind(AlbumSeeking* seeking);
 
-    void shown();
+    void show();
 
 private:
     AlbumSeeking* seeking_ = nullptr;
@@ -144,7 +144,7 @@ public:
 
     [[nodiscard]] std::string named() const { return *named_->text; }
 
-    void shown(const AlbumSeeking& seeking, std::optional<std::size_t> release, std::size_t place);
+    void show(const AlbumSeeking& seeking, std::optional<std::size_t> release, std::size_t place);
 
     [[nodiscard]] const std::string& evidence() const { return evidence_; }
 
@@ -164,9 +164,9 @@ public:
 
     [[nodiscard]] const tal::Label& note() const { return *note_; }
 
-    void shown(std::string typed, bool music);
+    void show(std::string typed, bool music);
 
-    void refused(std::string why);
+    void say_refused(std::string why);
 
 private:
     bool music_ = false;
@@ -177,7 +177,7 @@ private:
 
 class DetailSection : public Section {
 public:
-    void shown(const WorkSeeking& seeking, std::optional<std::size_t> candidate, std::size_t place);
+    void show(const WorkSeeking& seeking, std::optional<std::size_t> candidate, std::size_t place);
 
     [[nodiscard]] const std::string& facts() const { return facts_; }
 
@@ -234,13 +234,13 @@ public:
 
     void bind(EpisodesPairing* pairing);
 
-    void shown();
+    void show();
 
 private:
     class Rows;
     class Files;
 
-    void typed(int digit);
+    void take_digit(int digit);
 
     EpisodesPairing* pairing_ = nullptr;
     std::shared_ptr<Rows> rows_;

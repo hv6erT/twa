@@ -287,7 +287,7 @@ private:
 
     void reviews_pruned();
 
-    [[nodiscard]] tal::Task<void> linked(tal::Path where, std::string typed);
+    [[nodiscard]] tal::Task<void> seek_link(tal::Path where, std::string typed);
 
     void recording(const std::string& id);
 

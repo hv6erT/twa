@@ -207,9 +207,9 @@ tal::Task<void> Screen::intake_let_go(std::weak_ptr<Intake> intake) {
 
 // The address `typed` given for the item at `where` in its card (`LinkGiven`): the review of the
 // library it is in opens (as Alt+U does, `review_begun`), and once it is read (`review_step`) the
-// address is searched for that item in its pane (`IntakeForm::sought`); nothing outside a library
+// address is searched for that item in its pane (`IntakeForm::seek_typed`); nothing outside a library
 // or in one of memories, and nothing for an item the review does not hold.
-tal::Task<void> Screen::linked(tal::Path where, std::string typed) {
+tal::Task<void> Screen::seek_link(tal::Path where, std::string typed) {
     std::optional<std::pair<tal::Path, Shelf>> found;
 
     try {
@@ -236,7 +236,7 @@ tal::Task<void> Screen::linked(tal::Path where, std::string typed) {
         for (std::size_t at = 0; at < one->items().size(); ++at) {
             if (!one->items()[at].entry.where.same(where)) continue;
 
-            if (const std::shared_ptr<IntakeForm> form = window.lock()) form->sought(at, typed);
+            if (const std::shared_ptr<IntakeForm> form = window.lock()) form->seek_typed(at, typed);
         }
 
         return true;

@@ -115,7 +115,7 @@ public:
 
     void network(std::shared_ptr<Places> kept) { folders_->network(std::move(kept)); }
 
-    void refresh_network() { folders_->renetworked(); }
+    void refresh_network() { folders_->reread_network(); }
 
     [[nodiscard]] std::optional<tal::fs::Entry> entry() const { return entry_; }
 
