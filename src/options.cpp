@@ -531,7 +531,7 @@ void Options::card_start(CardStart one) {
 Restored Options::restored() const { return static_cast<Restored>(named_at(restored_names, settings_->get(preset::cards::restored), 0)); }
 
 // Chooses what twa brings back when it starts.
-void Options::restored(Restored one) {
+void Options::set_restored(Restored one) {
     settle(preset::cards::restored, std::string{restored_names[static_cast<std::size_t>(one)]});
     tell_altered();
 }

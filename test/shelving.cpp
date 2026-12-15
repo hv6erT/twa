@@ -57,7 +57,7 @@ void shelved(Desk& desk) {
     desk.file("/Filmy/notatki.txt", "n");
     desk.folder("/Inne");
     desk.file("/Inne/Heat [1080p].mkv", "h");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 }
 
 // The state `card` gives the entry `name`, or waiting for one it does not recognize.
@@ -522,7 +522,7 @@ TRIAL("Shelving: a film known by the number in its name, the number kept") {
     desk.folder("/Filmy/Upal.1995 {tmdb-949}");
     desk.file("/Filmy/Upal.1995 {tmdb-949}/Upal.1995.1080p.mkv", "u");
     desk.file("/Filmy/Gorączka {imdb-tt0113277}.mkv", "g");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
     answering(desk);
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});
@@ -574,7 +574,7 @@ TRIAL("Shelving: a source silent beside one answering is not silence") {
 
     desk.folder("/Filmy");
     desk.file("/Filmy/Heat [1080p].mkv", "h");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
     answering(desk);
 
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});

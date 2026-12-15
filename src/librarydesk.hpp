@@ -40,7 +40,7 @@ public:
     void revert(std::shared_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
 
 private:
-    [[nodiscard]] tal::Task<void> unfound_asked(tal::Path root);
+    [[nodiscard]] tal::Task<void> ask_removal(tal::Path root);
 
     [[nodiscard]] tal::Task<void> remove_library(tal::Path root, bool erasing);
 

@@ -86,9 +86,9 @@ private:
 
     [[nodiscard]] std::string valued(const OptionLine& one, bool here) const;
 
-    void shown();
+    void show();
 
-    void keyed(tal::KeyEvent& what);
+    void take_key(tal::KeyEvent& what);
 
     std::vector<OptionLine> lines_;
     std::shared_ptr<Rows> rows_;

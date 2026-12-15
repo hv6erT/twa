@@ -338,31 +338,31 @@ void Chronicle::follow(const std::shared_ptr<Journal>& journal) {
 
         for (const Journal::Step& one : what.record.steps) traces.push_back(one.trace);
 
-        if (!traces.empty()) queued(Job{what.record.id, what.record.act, std::move(traces), false});
+        if (!traces.empty()) queue(Job{what.record.id, what.record.act, std::move(traces), false});
     }));
-    heard_.add(journal->on<Replayed>([this](Replayed& what) { queued(Job{what.record.id, what.record.act, what.traces, true}); }));
+    heard_.add(journal->on<Replayed>([this](Replayed& what) { queue(Job{what.record.id, what.record.act, what.traces, true}); }));
 }
 
-// Puts `job` after those waiting; they are written one after another (`drained`), in order.
-void Chronicle::queued(Job job) {
+// Puts `job` after those waiting; they are written one after another (`drain`), in order.
+void Chronicle::queue(Job job) {
     waiting_.push_back(std::move(job));
 
     if (draining_) return;
 
     draining_ = true;
-    works_.run(drained());
+    works_.run(drain());
 }
 
 // Writes the jobs waiting, the oldest first, until none is left; a job that fails is passed (the
 // history is a record beside the journal, never what an undo needs).
-tal::Task<void> Chronicle::drained() {
+tal::Task<void> Chronicle::drain() {
     while (!waiting_.empty()) {
         Job job = std::move(waiting_.front());
 
         waiting_.erase(waiting_.begin());
 
         try {
-            co_await written(std::move(job));
+            co_await write(std::move(job));
         } catch (const tal::Trouble&) {
         }
     }
@@ -373,7 +373,7 @@ tal::Task<void> Chronicle::drained() {
 // Writes `job`: its steps grouped by the library each one lies in (by where it went, else where it
 // came from), one entry for each library, which for a replay reverts the entry written last for its
 // record there. Steps outside every library go nowhere.
-tal::Task<void> Chronicle::written(Job job) {
+tal::Task<void> Chronicle::write(Job job) {
     std::vector<std::pair<tal::Path, std::vector<Operation::Trace>>> groups;
 
     for (Operation::Trace& one : job.traces) {

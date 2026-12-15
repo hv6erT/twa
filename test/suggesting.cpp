@@ -952,7 +952,7 @@ namespace {
 // season but its third episode, the second whole and nothing of the third.
 void series(Desk& desk) {
     desk.folder("/Seriale");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Seriale"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Seriale"}, twa::Library{}));
 
     const std::string root = "/Seriale/The Wire (2002)";
 
@@ -1189,7 +1189,7 @@ std::string brainz_edition(const std::string& id, int year, const std::string& c
 // its tags alone, without its third track.
 void albums(Desk& desk) {
     desk.folder("/Muzyka");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 
     const std::string computer_at = "/Muzyka/Radiohead/OK Computer (1997)";
     const std::string spokojnie_at = "/Muzyka/Kult/Spokojnie (1988)";
@@ -1340,7 +1340,7 @@ namespace {
 // Life and Mustapha.
 void queen(Desk& desk) {
     desk.folder("/Muzyka");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 
     const auto track = [&desk](const std::string& album, int year, const std::string& number, const std::string& title, const std::string& recording, int seconds) {
         const std::string folder = "/Muzyka/Queen/" + album + " (" + std::to_string(year) + ")";
@@ -1461,7 +1461,7 @@ namespace {
 // noise whole to 22 kHz.
 void flacs(Desk& desk) {
     desk.folder("/Muzyka");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 
     const auto album = [&desk](const std::string& title, int year, std::string_view sound) {
         const std::string folder = "/Muzyka/Daft Punk/" + title + " (" + std::to_string(year) + ")";
@@ -1615,7 +1615,7 @@ namespace {
 // 264 of three parts.
 void collected(Desk& desk) {
     desk.folder("/Filmy");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 
     for (const auto& [name, id] : std::vector<std::pair<std::string, std::string>>{{"Powrót do przyszłości (1985)", "105"}, {"Powrót do przyszłości II (1989)", "165"}, {"Heat (1995)", "949"}}) {
         desk.folder("/Filmy/" + name);
@@ -1795,7 +1795,7 @@ void credited(Desk& desk, bool crewed, bool named) {
 
     for (std::size_t at = 0; at < twa::imdb_files.size(); ++at) tal::wait(desk.loop, desk.memory->write(imdb / std::string{twa::imdb_files[at]}, tal::archive::gzipped(tal::bytes(texts[at]))));
 
-    tal::wait(desk.loop, twa::imdb_built(tal::Port<tal::fs::Files>{desk.memory}, imdb, "2026-12-09", nullptr, nullptr));
+    tal::wait(desk.loop, twa::build_imdb(tal::Port<tal::fs::Files>{desk.memory}, imdb, "2026-12-09", nullptr, nullptr));
 
     if (crewed) {
         const std::string crew = "tconst\tdirectors\twriters\n"
@@ -1810,11 +1810,11 @@ void credited(Desk& desk, bool crewed, bool named) {
                                                     tal::archive::gzipped(tal::bytes("nconst\tprimaryName\tbirthYear\tdeathYear\tprimaryProfession\tknownForTitles\n"
                                                                                      "nm0000338\tFrancis Ford Coppola\t1939\t\\N\tdirector\ttt0068646\n"))));
 
-        tal::wait(desk.loop, twa::imdb_crew_built(tal::Port<tal::fs::Files>{desk.memory}, imdb, "2026-12-09", named, nullptr, nullptr));
+        tal::wait(desk.loop, twa::build_imdb_crew(tal::Port<tal::fs::Files>{desk.memory}, imdb, "2026-12-09", named, nullptr, nullptr));
     }
 
     desk.folder("/Filmy");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 
     for (const auto& [name, id] : std::vector<std::pair<std::string, std::string>>{
              {"Ojciec chrzestny (1972)", "tt0068646"}, {"Ojciec chrzestny II (1974)", "tt0071562"}, {"Czas apokalipsy (1979)", "tt0078788"}, {"Heat (1995)", "tt0113277"}, {"Cobra (1986)", "tt0090859"}}) {
@@ -1998,7 +1998,7 @@ std::string brainz_album(const std::string& id, const std::string& group, const 
 // Kid A and In Rainbows, and a live album.
 void discographed(Desk& desk) {
     desk.folder("/Muzyka");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 
     const std::vector<std::tuple<std::string, std::string, std::string, int, std::string>> owned{
         {"r-pablo", "g-pablo", "Pablo Honey", 1993, "Creep"}, {"r-bends", "g-bends", "The Bends", 1995, "Fake Plastic Trees"}, {"r-ok", "g-ok", "OK Computer", 1997, "Airbag"}};

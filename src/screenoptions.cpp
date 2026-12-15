@@ -60,7 +60,7 @@ void Screen::show_options(OptionsPart part) {
 
 // "Yes, go on to removing it…" for the `.twa` of the library at `root`: the part of the library in
 // the options, on that library, shown for its removal (`OptionsCard::removal`).
-void Screen::removal_shown(const tal::Path& root) {
+void Screen::show_removal(const tal::Path& root) {
     show_options(OptionsPart::library);
 
     for (Card* one : workspace_->cards())
@@ -74,7 +74,7 @@ void Screen::removal_shown(const tal::Path& root) {
 // the person's that does not read as one, and one of theirs that another command (another switch)
 // has already, give way to the built-in one, which the settings keep from now on; a notice at the
 // start names them.
-void Screen::keys_checked() {
+void Screen::check_keys() {
     std::vector<std::string> passed;
 
     const auto flawed = [this, &passed](std::string_view id) {
@@ -162,7 +162,7 @@ void Screen::apply_options() {
 
     menu_key_->text = menu ? " " + tal::to_string(*menu) : std::string{};
     top_->shortcut(commands_.find("layouts")->key());
-    panes_hinted();
+    hint_panes();
     journal_->most(static_cast<std::size_t>(options_->journal_most()));
     show_listing();
     apply_skin();
@@ -174,7 +174,7 @@ void Screen::apply_options() {
 
     if (options_->language() != spoken_) {
         spoken_ = options_->language();
-        works_.run(respoken());
+        works_.run(speak_chosen());
     }
 }
 
@@ -231,7 +231,7 @@ void Screen::apply_skin() {
 // Speaks the language chosen, with the languages the options offer, and puts every text of the
 // screen in it (`reworded`). A choice made, or languages read anew (`again_`), while the dictionary
 // is read is spoken after it, by the same task, so that the last one stands.
-tal::Task<void> Screen::respoken() {
+tal::Task<void> Screen::speak_chosen() {
     if (speaking_) co_return;
 
     speaking_ = true;
@@ -242,7 +242,7 @@ tal::Task<void> Screen::respoken() {
         wanted = spoken_;
         again_ = false;
 
-        tal::Task<void> speaking = spoken(wanted, options_->translations_held());
+        tal::Task<void> speaking = speak(wanted, options_->translations_held());
 
         co_await std::move(speaking);
     } while (wanted != spoken_ || again_);
@@ -253,7 +253,7 @@ tal::Task<void> Screen::respoken() {
 
 // Every text of the screen in the language spoken now: the commands' texts, the main menu and the
 // palette made again (the letters of the menu given anew), the keys of the options, the panes
-// (`Workspace::respoken`), the bar over them, the summary at the foot and the state of the menu.
+// (`Workspace::reword`), the bar over them, the summary at the foot and the state of the menu.
 void Screen::reword() {
     for (const auto& [id, text] : wording_) commands_.find(id)->text(text());
 
@@ -274,9 +274,9 @@ void Screen::reword() {
     menu_ = std::make_unique<MainMenu>(*menubar_, commands_);
     palette_ = std::make_shared<tal::Palette>(commands_.all(), said::palette());
     list_commands();
-    workspace_->respoken();
-    panes_hinted();
-    top_->respoken();
+    workspace_->reword();
+    hint_panes();
+    top_->reword();
     actions_->show_sum();
     refresh_commands();
 }
@@ -307,7 +307,7 @@ void Screen::change_option(const OptionAsked& what) {
 
             break;
         case OptionAsked::What::secret: keying(what.id); break;
-        case OptionAsked::What::imdb: imdb_asked(); break;
+        case OptionAsked::What::imdb: ask_imdb(); break;
         case OptionAsked::What::unfound: library_->unfounding(tal::Path::restored(what.id)); break;
         case OptionAsked::What::unvisited: workspace_->forget_visits(); break;
     }
@@ -318,7 +318,7 @@ void Screen::change_option(const OptionAsked& what) {
 // index in the queue (of IMDb's four files unless adding, title.crew and name.basics as ticked),
 // turning IMDb on among the sources, unless a fetching of them is under way already; "Remove files"
 // takes the index away (`imdb_removed`).
-void Screen::imdb_asked(bool adding) {
+void Screen::ask_imdb(bool adding) {
     const ImdbState state = options_->imdb();
     auto form = std::make_shared<ImdbForm>(state.date.has_value(), state.crew, state.named, adding && state.date.has_value());
     const std::weak_ptr<ImdbForm> held = form;
@@ -362,24 +362,24 @@ void Screen::imdb_asked(bool adding) {
 
             if (!names.empty()) {
                 imdb_fetch_ = operations_->fetch(files_, std::make_shared<ImdbFetching>(tal::Port<Web>{}, files_, imdb_->folder(), std::move(names), std::move(sizes), date), imdb_->folder());
-                imdb_followed();
+                follow_imdb_fetch();
             }
         }
 
         if (const std::shared_ptr<ImdbForm> open = held.lock()) open->close();
     }));
     hooks_.add(form->on<ImdbRemoveAsked>([this, held](ImdbRemoveAsked&) {
-        works_.run(imdb_removed());
+        works_.run(remove_imdb());
 
         if (const std::shared_ptr<ImdbForm> open = held.lock()) open->close();
     }));
 
-    if (shown(form) != nullptr) works_.run(imdb_sized(held));
+    if (shown(form) != nullptr) works_.run(ask_imdb_sizes(held));
 }
 
 // The sizes of IMDb's files asked of its server, said in the window `form` while it is open: its
 // four files together, title.crew and name.basics each on its own.
-tal::Task<void> Screen::imdb_sized(std::weak_ptr<ImdbForm> form) {
+tal::Task<void> Screen::ask_imdb_sizes(std::weak_ptr<ImdbForm> form) {
     const std::optional<std::vector<std::uint64_t>> sizes = co_await imdb_sizes(tal::Port<Web>{}, std::vector<std::string_view>{imdb_files.begin(), imdb_files.end()});
     const std::optional<std::vector<std::uint64_t>> crew = co_await imdb_sizes(tal::Port<Web>{}, std::vector<std::string_view>{imdb_crew_file});
     const std::optional<std::vector<std::uint64_t>> names = co_await imdb_sizes(tal::Port<Web>{}, std::vector<std::string_view>{imdb_names_file});
@@ -404,7 +404,7 @@ tal::Task<void> Screen::imdb_sized(std::weak_ptr<ImdbForm> form) {
 
 // The index of IMDb and its crew, and what is left of their files, taken away; IMDb answers
 // nothing from now on.
-tal::Task<void> Screen::imdb_removed() {
+tal::Task<void> Screen::remove_imdb() {
     const tal::Path folder = imdb_->folder();
 
     if (folder.empty()) co_return;
@@ -428,12 +428,12 @@ tal::Task<void> Screen::imdb_removed() {
         }
     }
 
-    imdb_->renewed();
-    co_await imdb_dated_again();
+    imdb_->forget_index();
+    co_await reread_imdb_date();
 }
 
 // The date of IMDb's index read again for the options, and whether its crew is there, with names.
-tal::Task<void> Screen::imdb_dated_again() {
+tal::Task<void> Screen::reread_imdb_date() {
     std::optional<std::string> date;
     std::shared_ptr<ImdbCrew> crew;
 
@@ -452,8 +452,8 @@ tal::Task<void> Screen::imdb_dated_again() {
 
 // How the fetching of IMDb's files stands, for the options: its share while it goes; once it is
 // done the index opens anew, its date is read, and the reviews held weigh the films of creators
-// that waited for its crew (`Suggestions::crew_renewed`).
-void Screen::imdb_followed() {
+// that waited for its crew (`Suggestions::take_crew`).
+void Screen::follow_imdb_fetch() {
     const std::shared_ptr<Operation> going = imdb_fetch_.lock();
     ImdbState state = options_->imdb();
 
@@ -477,11 +477,11 @@ void Screen::imdb_followed() {
 
     if (going->stage() != Stage::done) return;
 
-    imdb_->renewed();
-    works_.run(imdb_dated_again());
+    imdb_->forget_index();
+    works_.run(reread_imdb_date());
 
     for (const std::shared_ptr<Operation>& one : operations_->all())
-        if (const auto reading = std::dynamic_pointer_cast<IntakeReading>(one->reading()); reading != nullptr && reading->suggestions() != nullptr) reading->suggestions()->crew_renewed();
+        if (const auto reading = std::dynamic_pointer_cast<IntakeReading>(one->reading()); reading != nullptr && reading->suggestions() != nullptr) reading->suggestions()->take_crew();
 }
 
 // The window of the key of the source `source` (TMDB, AcoustID): a key given is checked with the
@@ -652,7 +652,7 @@ tal::Task<void> Screen::reread(tal::Path folder) {
 
     options_->translations(std::move(fresh));
     again_ = true;
-    works_.run(respoken());
+    works_.run(speak_chosen());
 }
 
 // "Save the template": English to translate, written as `template_file` in `folder` (made when it
@@ -810,7 +810,7 @@ void Screen::show_licence(Licence which) {
 
 // The folder of the file of the settings `file` in a folder card of the active pane, the cursor on
 // the file.
-void Screen::settings_shown(const tal::Path& file) {
+void Screen::show_settings_file(const tal::Path& file) {
     if (Pane* pane = workspace_->active()) (void)workspace_->add(std::make_shared<FolderCard>(files_, file.parent(), options_->sorting(), std::string{file.name()}), *pane);
 }
 

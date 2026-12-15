@@ -72,7 +72,7 @@ void shelved(Desk& desk) {
     desk.file("/Filmy/Heat (1995)/Heat (1995).mkv", "h");
     desk.folder("/Inne");
     desk.file("/Inne/x.txt", "x");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 }
 
 // Writes `entry` into the history of /Filmy, as a twa elsewhere would.

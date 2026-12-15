@@ -115,7 +115,7 @@ void shelved(Desk& desk, bool nfo = true) {
     twa::Library library;
 
     library.nfo = nfo;
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, library));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, library));
 }
 
 // The episodes of Poirot as TVmaze gives them: three in the first season, one in the second.

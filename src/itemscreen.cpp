@@ -27,7 +27,7 @@ namespace twa {
 // (of films, asking the sources; of music, by the tags), from one folder outside it, the window of
 // their coming in (`IntakeForm`; of memories, by days, `MemoryForm`), every entry weighed there
 // before anything moves; anything else straight into the queue as before. A move of the `.twa`
-// of a library asks first (`FileActions::den_asked`).
+// of a library asks first (`FileActions::ask_about_den`).
 tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
     if (const std::optional<std::size_t> at = den_of(entries); at && kind == Operation::Kind::move) {
         const tal::Path root = entries[*at].where.parent();
@@ -39,7 +39,7 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
         }
 
         if (library) {
-            actions_->den_asked(std::move(files), root, std::move(entries), Leaving::move, std::move(to));
+            actions_->ask_about_den(std::move(files), root, std::move(entries), Leaving::move, std::move(to));
 
             co_return;
         }
@@ -69,7 +69,7 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
     if (found->second.library.holding == Holding::memories) {
         auto gathering = std::make_shared<MemoryIntake>(files, found->first, found->second.library, kind, from, std::move(entries), Reads{options_->reads(false), options_->reads(true)});
 
-        gathering_heard(gathering);
+        listen_to_gathering(gathering);
         gathered(gathering);
 
         co_return;
@@ -84,14 +84,14 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
     auto intake = std::make_shared<Intake>(files, found->first, found->second.library, kind, from, std::move(entries), options_->vetting(), options_->furnish(), recognition,
                                            music ? consulted(true) : std::vector<std::shared_ptr<Source>>{});
 
-    intake_heard(intake);
+    listen_to_intake(intake);
     intaken(intake);
 }
 
 // Hears the coming in or the review `intake` once, whichever windows show it: its steps go to the
 // queue (`FileActions::shelving`), the review taken off the list of tasks (`Operations::forget`),
 // or why they could not be worked out is said; then the screen lets go of it (`intake_done`).
-void Screen::intake_heard(const std::shared_ptr<Intake>& intake) {
+void Screen::listen_to_intake(const std::shared_ptr<Intake>& intake) {
     const std::weak_ptr<Intake> held = intake;
 
     hooks_.add(intake->on<ShelveAsked>([this, held](ShelveAsked& what) {
@@ -100,18 +100,18 @@ void Screen::intake_heard(const std::shared_ptr<Intake>& intake) {
 
         actions_->shelving(made, what.items, one != nullptr && one->reviewing());
 
-        if (one != nullptr && one->reviewing()) review_forgotten(one->root());
+        if (one != nullptr && one->reviewing()) forget_review(one->root());
 
-        intake_done(held);
+        let_go_intake_later(held);
     }));
     hooks_.add(intake->on<IntakeStopped>([this, held](IntakeStopped& what) {
         actions_->note(said::intake::stopped(what.why));
-        intake_done(held);
+        let_go_intake_later(held);
     }));
 }
 
 // Hears the memories `intake` gathers once, as `intake_heard` hears an intake.
-void Screen::gathering_heard(const std::shared_ptr<MemoryIntake>& intake) {
+void Screen::listen_to_gathering(const std::shared_ptr<MemoryIntake>& intake) {
     const std::weak_ptr<MemoryIntake> held = intake;
 
     hooks_.add(intake->on<ShelveAsked>([this, held](ShelveAsked& what) {
@@ -120,13 +120,13 @@ void Screen::gathering_heard(const std::shared_ptr<MemoryIntake>& intake) {
 
         actions_->shelving(made, what.items, one != nullptr && one->reviewing());
 
-        if (one != nullptr && one->reviewing()) review_forgotten(one->root());
+        if (one != nullptr && one->reviewing()) forget_review(one->root());
 
-        gathering_done(held);
+        let_go_gathering_later(held);
     }));
     hooks_.add(intake->on<IntakeStopped>([this, held](IntakeStopped& what) {
         actions_->note(said::intake::stopped(what.why));
-        gathering_done(held);
+        let_go_gathering_later(held);
     }));
 }
 
@@ -140,15 +140,15 @@ std::shared_ptr<IntakeForm> Screen::intaken(const std::shared_ptr<Intake>& intak
     auto form = std::make_shared<IntakeForm>(intake, std::move(suggestions));
     const std::weak_ptr<Intake> held = intake;
 
-    hooks_.add(form->on<MissingCopied>([this](MissingCopied& what) { works_.run(missing_copied(std::move(what.text))); }));
-    hooks_.add(form->on<CrewWanted>([this](CrewWanted&) { imdb_asked(true); }));
+    hooks_.add(form->on<MissingCopied>([this](MissingCopied& what) { works_.run(copy_missing(std::move(what.text))); }));
+    hooks_.add(form->on<CrewWanted>([this](CrewWanted&) { ask_imdb(true); }));
     hooks_.add(form->on<PlaceShown>([this](PlaceShown& what) {
         if (FolderCard* card = folder_card()) card->go_to(what.where);
     }));
     hooks_.add(form->on<tal::Closed>([this, held](tal::Closed&) {
         const std::shared_ptr<Intake> one = held.lock();
 
-        if (one != nullptr && !one->running()) intake_done(held);
+        if (one != nullptr && !one->running()) let_go_intake_later(held);
     }));
     intakes_.push_back(intake);
 
@@ -169,7 +169,7 @@ std::shared_ptr<MemoryForm> Screen::gathered(const std::shared_ptr<MemoryIntake>
     hooks_.add(form->on<tal::Closed>([this, held](tal::Closed&) {
         const std::shared_ptr<MemoryIntake> one = held.lock();
 
-        if (one != nullptr && !one->running()) gathering_done(held);
+        if (one != nullptr && !one->running()) let_go_gathering_later(held);
     }));
     gatherings_.push_back(intake);
 
@@ -182,10 +182,10 @@ std::shared_ptr<MemoryForm> Screen::gathered(const std::shared_ptr<MemoryIntake>
 }
 
 // The memories `intake` gathered let go, once its steps are told, in a turn of its own.
-void Screen::gathering_done(std::weak_ptr<MemoryIntake> intake) { works_.run(gathering_let_go(std::move(intake))); }
+void Screen::let_go_gathering_later(std::weak_ptr<MemoryIntake> intake) { works_.run(let_go_gathering(std::move(intake))); }
 
 // Lets go of the memories `intake` gathered once the turn that told its end is over.
-tal::Task<void> Screen::gathering_let_go(std::weak_ptr<MemoryIntake> intake) {
+tal::Task<void> Screen::let_go_gathering(std::weak_ptr<MemoryIntake> intake) {
     co_await tal::after(std::chrono::milliseconds{0});
 
     const std::shared_ptr<MemoryIntake> one = intake.lock();
@@ -194,10 +194,10 @@ tal::Task<void> Screen::gathering_let_go(std::weak_ptr<MemoryIntake> intake) {
 }
 
 // The coming in `intake` let go, once its steps are told, in a turn of its own: it is telling them.
-void Screen::intake_done(std::weak_ptr<Intake> intake) { works_.run(intake_let_go(std::move(intake))); }
+void Screen::let_go_intake_later(std::weak_ptr<Intake> intake) { works_.run(let_go_intake(std::move(intake))); }
 
 // Lets go of the coming in `intake` once the turn that told its end is over.
-tal::Task<void> Screen::intake_let_go(std::weak_ptr<Intake> intake) {
+tal::Task<void> Screen::let_go_intake(std::weak_ptr<Intake> intake) {
     co_await tal::after(std::chrono::milliseconds{0});
 
     const std::shared_ptr<Intake> one = intake.lock();
@@ -279,7 +279,7 @@ std::shared_ptr<Operation> Screen::review_begun(const tal::Path& root, const Lib
     if (library.holding == Holding::memories) {
         auto intake = std::make_shared<MemoryIntake>(files_, root, library, Reads{options_->reads(false), options_->reads(true)});
 
-        gathering_heard(intake);
+        listen_to_gathering(intake);
 
         return operations_->review(std::make_shared<MemoryReading>(intake));
     }
@@ -292,7 +292,7 @@ std::shared_ptr<Operation> Screen::review_begun(const tal::Path& root, const Lib
     for (const std::shared_ptr<Source>& one : every_source_)
         if (auto found_imdb = std::dynamic_pointer_cast<ImdbSource>(one)) imdb = found_imdb;
 
-    intake_heard(intake);
+    listen_to_intake(intake);
 
     return operations_->review(std::make_shared<IntakeReading>(intake, std::make_shared<Suggestions>(intake, music ? nullptr : imdb)));
 }
@@ -333,12 +333,12 @@ std::shared_ptr<Operation> Screen::review_of(const tal::Path& root) const {
 
 // The review of the library at `root` taken off the list of tasks, its plan carried out
 // (`Operations::forget`).
-void Screen::review_forgotten(const tal::Path& root) {
+void Screen::forget_review(const tal::Path& root) {
     if (const std::shared_ptr<Operation> one = review_of(root)) operations_->forget(*one);
 }
 
 // The list of tasks changed: the window of a review stopped or taken off the list closes.
-void Screen::reviews_pruned() {
+void Screen::prune_reviews() {
     std::vector<std::shared_ptr<tal::Form>> closing;
 
     std::erase_if(review_windows_, [this, &closing](const auto& held) {
@@ -358,7 +358,7 @@ void Screen::reviews_pruned() {
 }
 
 // Puts `text` (what suggestions miss) on the clipboard, the foot saying whether it went there.
-tal::Task<void> Screen::missing_copied(std::string text) {
+tal::Task<void> Screen::copy_missing(std::string text) {
     bool went = false;
 
     try {

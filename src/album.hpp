@@ -122,9 +122,9 @@ private:
 
     [[nodiscard]] tal::Task<void> writing(std::vector<Track> after);
 
-    [[nodiscard]] tal::Task<void> best_looked(tal::Path folder, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> look_up_best(tal::Path folder, std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> best_toggled(tal::Path folder, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> switch_best(tal::Path folder, std::uint64_t generation);
 
     tal::Port<tal::fs::Files> files_;
     std::vector<std::shared_ptr<Source>> sources_;

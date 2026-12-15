@@ -54,7 +54,7 @@ protected:
 
     void paint(tal::Canvas& onto) const override;
 
-    virtual void drawn(tal::Canvas& inside, std::size_t which, tal::States states) const = 0;
+    virtual void draw_tile(tal::Canvas& inside, std::size_t which, tal::States states) const = 0;
 
     [[nodiscard]] virtual std::string caption(std::size_t which) const = 0;
 
@@ -95,7 +95,7 @@ public:
     [[nodiscard]] std::size_t count() const override;
 
 protected:
-    void drawn(tal::Canvas& inside, std::size_t which, tal::States states) const override;
+    void draw_tile(tal::Canvas& inside, std::size_t which, tal::States states) const override;
 
     [[nodiscard]] std::string caption(std::size_t which) const override;
 
@@ -114,7 +114,7 @@ public:
     [[nodiscard]] std::size_t count() const override;
 
 protected:
-    void drawn(tal::Canvas& inside, std::size_t which, tal::States states) const override;
+    void draw_tile(tal::Canvas& inside, std::size_t which, tal::States states) const override;
 
     [[nodiscard]] std::string caption(std::size_t which) const override;
 

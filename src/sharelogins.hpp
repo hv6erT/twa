@@ -28,7 +28,7 @@ public:
 private:
     void gio_login(const LoginAsked& asked);
 
-    [[nodiscard]] tal::Task<void> gio_ended(std::weak_ptr<ConsoleCard> console, std::weak_ptr<FolderReach> reach, std::weak_ptr<Card> card, tal::fs::Share share);
+    [[nodiscard]] tal::Task<void> reach_after_gio(std::weak_ptr<ConsoleCard> console, std::weak_ptr<FolderReach> reach, std::weak_ptr<Card> card, tal::fs::Share share);
 
     std::shared_ptr<Journal> journal_;
     tal::Port<tal::Processes> processes_;

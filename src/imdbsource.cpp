@@ -58,11 +58,11 @@ void ImdbSource::place(tal::Path folder) {
     if (folder == folder_) return;
 
     folder_ = std::move(folder);
-    renewed();
+    forget_index();
 }
 
 // The index or the crew was written anew, or taken away: the next question opens them again.
-void ImdbSource::renewed() {
+void ImdbSource::forget_index() {
     index_.reset();
     crew_.reset();
     missing_ = false;
@@ -257,9 +257,9 @@ tal::Task<void> ImdbFetching::step(std::size_t at, std::shared_ptr<tal::Progress
 
     const auto fetched = [this](std::string_view name) { return std::find(names_.begin(), names_.end(), name) != names_.end(); };
 
-    if (fetched(imdb_files[0])) co_await imdb_built(files_, folder_, date_, progress.get(), pause.get());
+    if (fetched(imdb_files[0])) co_await build_imdb(files_, folder_, date_, progress.get(), pause.get());
 
-    if (fetched(imdb_crew_file)) co_await imdb_crew_built(files_, folder_, date_, fetched(imdb_names_file), progress.get(), pause.get());
+    if (fetched(imdb_crew_file)) co_await build_imdb_crew(files_, folder_, date_, fetched(imdb_names_file), progress.get(), pause.get());
 
     for (const std::string_view name : names_) {
         try {

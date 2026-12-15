@@ -84,7 +84,7 @@ public:
 
     void focus_in();
 
-    void respoken();
+    void reword();
 
     void last_folder(tal::Path one);
 

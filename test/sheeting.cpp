@@ -881,7 +881,7 @@ TRIAL("Properties: the card of an item of a library") {
     desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).mkv", twa::trial::film_mkv());
     desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo", "<movie><title>Łowca androidów</title><year>1982</year></movie>");
     desk.file("/Filmy/Blade Runner (1982)/poster.jpg", "poster");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 
     tal::Document document{scene.time()};
     tal::Layers* layers = &document.children().add<tal::Layers>();
@@ -928,7 +928,7 @@ TRIAL("Properties: the poster of an item loads in its frame, then says it cannot
     desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).mkv", twa::trial::film_mkv());
     desk.file("/Filmy/Blade Runner (1982)/Blade Runner (1982).nfo", "<movie><title>Łowca androidów</title><year>1982</year></movie>");
     desk.file("/Filmy/Blade Runner (1982)/poster.jpg", "poster");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 
     tal::Document document{scene.time()};
     tal::Layers* layers = &document.children().add<tal::Layers>();
@@ -984,11 +984,11 @@ TRIAL("Properties: the number of IMDb with its rating from IMDb's files") {
 
     for (std::size_t at = 0; at < twa::imdb_files.size(); ++at) tal::wait(desk.loop, desk.memory->write(imdb / std::string{twa::imdb_files[at]}, tal::archive::gzipped(tal::bytes(texts[at]))));
 
-    tal::wait(desk.loop, twa::imdb_built(tal::Port<tal::fs::Files>{desk.memory}, imdb, "2026-12-09", nullptr, nullptr));
+    tal::wait(desk.loop, twa::build_imdb(tal::Port<tal::fs::Files>{desk.memory}, imdb, "2026-12-09", nullptr, nullptr));
     desk.folder("/Filmy/Diuna (2021)");
     desk.file("/Filmy/Diuna (2021)/Diuna (2021).mkv", twa::trial::film_mkv());
     desk.file("/Filmy/Diuna (2021)/Diuna (2021).nfo", "<movie><title>Diuna</title><year>2021</year><imdbid>tt1160419</imdbid></movie>");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 
     tal::Document document{scene.time()};
     tal::Layers* layers = &document.children().add<tal::Layers>();

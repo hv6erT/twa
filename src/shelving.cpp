@@ -1289,7 +1289,7 @@ tal::Task<void> Recognition::recognizing(std::vector<tal::fs::Entry> waiting, st
 // (`generation`).
 tal::Task<void> Recognition::reading(std::shared_ptr<Batch> batch, std::uint64_t generation) {
     while (true) {
-        co_await gate_->passed();
+        co_await gate_->pass();
 
         if (generation != generation_) co_return;
 
@@ -1423,7 +1423,7 @@ tal::Task<void> Recognition::consulting(std::uint64_t generation, bool again) {
     rang();
 
     for (const std::string& name : names) {
-        co_await gate_->passed();
+        co_await gate_->pass();
 
         if (generation != generation_) co_return;
 

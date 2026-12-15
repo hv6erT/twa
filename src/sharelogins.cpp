@@ -103,7 +103,7 @@ void ShareLogins::gio_login(const LoginAsked& asked) {
     hooks_.add(made->on<Restated>([this, console, reach = asked.reach, card = asked.card, wanted](Restated&) {
         const std::shared_ptr<ConsoleCard> one = console.lock();
 
-        if (one != nullptr && one->exit()) works_.run(gio_ended(console, reach, card, wanted));
+        if (one != nullptr && one->exit()) works_.run(reach_after_gio(console, reach, card, wanted));
     }));
     (void)workspace_.add(made, *from);
     made->run();
@@ -112,7 +112,7 @@ void ShareLogins::gio_login(const LoginAsked& asked) {
 // After gio ended in the console card `console`, once its card told it (not while it tells): the
 // part `reach` reaches `share` again, its card `card` (when it has one) shown, and a console whose
 // gio mounted it closes.
-tal::Task<void> ShareLogins::gio_ended(std::weak_ptr<ConsoleCard> console, std::weak_ptr<FolderReach> reach, std::weak_ptr<Card> card, tal::fs::Share share) {
+tal::Task<void> ShareLogins::reach_after_gio(std::weak_ptr<ConsoleCard> console, std::weak_ptr<FolderReach> reach, std::weak_ptr<Card> card, tal::fs::Share share) {
     co_await tal::after(std::chrono::milliseconds{0});
 
     const std::shared_ptr<ConsoleCard> one = console.lock();

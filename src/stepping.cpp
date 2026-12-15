@@ -61,7 +61,7 @@ tal::Path log_file(const tal::Path& root, const TidyLog& log) { return log.shelv
 
 // Writes `log` to its file under `root`. A log that cannot be written is passed: the work goes on,
 // only no longer to be finished after a cut.
-tal::Task<void> log_written(tal::Port<tal::fs::Files> files, tal::Path root, const TidyLog& log) {
+tal::Task<void> write_log(tal::Port<tal::fs::Files> files, tal::Path root, const TidyLog& log) {
     try {
         co_await files->write(log_file(root, log), tal::bytes(tal::json::written(log.saved(), true)));
     } catch (const tal::Trouble&) {
@@ -102,7 +102,7 @@ std::vector<Operation::Trace> traced(const TidyLog& log) {
 // when it is empty, kept (done, having changed nothing) when something stayed in it or it is gone
 // already; the log written before and after. A folder that cannot go is kept as well: a tidying
 // is not broken over an empty folder.
-tal::Task<void> cleared(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog& log, TidyStep& step) {
+tal::Task<void> clear_step(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog& log, TidyStep& step) {
     bool empty = false;
 
     try {
@@ -113,7 +113,7 @@ tal::Task<void> cleared(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog
     }
 
     step.doing = true;
-    co_await log_written(files, root, log);
+    co_await write_log(files, root, log);
 
     if (empty) {
         try {
@@ -124,7 +124,7 @@ tal::Task<void> cleared(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog
     }
 
     step.done = true;
-    co_await log_written(files, root, log);
+    co_await write_log(files, root, log);
 }
 
 // How many steps are done.
@@ -239,7 +239,7 @@ tal::Task<bool> found_done(tal::Port<tal::fs::Files> files, tal::Path root, Tidy
     if ((step.doing && reached && (moved_already || made_already)) || (step.deed == TidyStep::Deed::trash && !source)) {
         step.done = true;
         step.doing = false;
-        co_await log_written(files, root, log);
+        co_await write_log(files, root, log);
 
         co_return true;
     }
@@ -247,7 +247,7 @@ tal::Task<bool> found_done(tal::Port<tal::fs::Files> files, tal::Path root, Tidy
     if (step.deed == TidyStep::Deed::tag) {
         step.done = true;
         step.doing = false;
-        co_await log_written(files, root, log);
+        co_await write_log(files, root, log);
 
         co_return true;
     }
@@ -255,7 +255,7 @@ tal::Task<bool> found_done(tal::Port<tal::fs::Files> files, tal::Path root, Tidy
     if (step.deed == TidyStep::Deed::make && reached) {
         step.done = true;
         step.doing = true;
-        co_await log_written(files, root, log);
+        co_await write_log(files, root, log);
 
         co_return true;
     }
@@ -266,11 +266,11 @@ tal::Task<bool> found_done(tal::Port<tal::fs::Files> files, tal::Path root, Tidy
 // Carries out `step` of `log` under `root`, the log written before and after it: a copy begun
 // whose result is there is cut short and made anew. One that fails keeps why in the log and
 // throws its trouble.
-tal::Task<void> stepped(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog& log, TidyStep& step) {
+tal::Task<void> carry_out_step(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog& log, TidyStep& step) {
     const bool cut = step.doing && step.deed == TidyStep::Deed::copy && co_await there(files, step.to);
 
     step.doing = true;
-    co_await log_written(files, root, log);
+    co_await write_log(files, root, log);
 
     std::optional<tal::Trouble> failed;
 
@@ -298,21 +298,21 @@ tal::Task<void> stepped(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog
     if (failed) {
         step.doing = false;
         log.trouble = failed->what();
-        co_await log_written(files, root, log);
+        co_await write_log(files, root, log);
 
         throw *failed;
     }
 
     step.doing = false;
     step.done = true;
-    co_await log_written(files, root, log);
+    co_await write_log(files, root, log);
 }
 
 // Takes `step` back, when it was done or begun: what was moved goes back, a copy goes (one cut
 // short too), what was thrown into the trash comes back, a folder made goes when it is empty, a
 // folder cleared comes back; the step is then neither done nor begun. A trouble is thrown, the step
 // left as it was.
-tal::Task<void> stepped_back(tal::Port<tal::fs::Files> files, TidyStep& step) {
+tal::Task<void> take_step_back(tal::Port<tal::fs::Files> files, TidyStep& step) {
     if (!step.done && !step.doing) co_return;
 
     const bool reached = co_await there(files, step.to);
@@ -327,22 +327,22 @@ tal::Task<void> stepped_back(tal::Port<tal::fs::Files> files, TidyStep& step) {
     step.doing = false;
 }
 
-// Carries out the steps of `log` not done, in order (`found_done`, `stepped`; a folder to clear,
-// `cleared`). Once all are done, the log goes and the traces of the whole come back, for the
+// Carries out the steps of `log` not done, in order (`found_done`, `carry_out_step`; a folder to clear,
+// `clear_step`). Once all are done, the log goes and the traces of the whole come back, for the
 // journal; a step that fails stops it, the log keeping why, and throws its trouble.
 tal::Task<std::vector<Operation::Trace>> carried_out(tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log) {
     for (TidyStep& step : log->steps) {
         if (step.done) continue;
 
         if (step.deed == TidyStep::Deed::clear) {
-            co_await cleared(files, root, *log, step);
+            co_await clear_step(files, root, *log, step);
 
             continue;
         }
 
         if (co_await found_done(files, root, *log, step)) continue;
 
-        co_await stepped(files, root, *log, step);
+        co_await carry_out_step(files, root, *log, step);
     }
 
     std::vector<Operation::Trace> made = traced(*log);
@@ -355,12 +355,12 @@ tal::Task<std::vector<Operation::Trace>> carried_out(tal::Port<tal::fs::Files> f
     co_return made;
 }
 
-// Takes back the steps of `log` that were done, the last first (`stepped_back`; one that will not
+// Takes back the steps of `log` that were done, the last first (`take_step_back`; one that will not
 // go back is passed), then the log goes.
-tal::Task<void> taken_back(tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log) {
+tal::Task<void> take_back_steps(tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log) {
     for (auto step = log->steps.rbegin(); step != log->steps.rend(); ++step) {
         try {
-            co_await stepped_back(files, *step);
+            co_await take_step_back(files, *step);
         } catch (const tal::Trouble&) {
             step->done = false;
             step->doing = false;

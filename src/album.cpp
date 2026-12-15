@@ -374,22 +374,22 @@ tal::Task<void> AlbumCard::read(tal::fs::Entry entry, std::uint64_t generation) 
     tell_restated();
     tell_retitled();
 
-    if (folder && known_.standing == Standing::placed) bests_.run(best_looked(place, generation));
+    if (folder && known_.standing == Standing::placed) bests_.run(look_up_best(place, generation));
 
     if (!tracks_.empty()) co_await ask_sources(generation);
 }
 
 // N or its button on an album in its place: its mark of the best possible put on or taken off
-// (`best_toggled`), once what it is is known.
+// (`switch_best`), once what it is is known.
 void AlbumCard::toggle_best() {
     if (!best_ || !folder_) return;
 
-    bests_.run(best_toggled(*folder_, generation_));
+    bests_.run(switch_best(*folder_, generation_));
 }
 
 // Whether the album in `folder` is marked the best possible in the review of its library, as its
 // files are now (`best_marked`), as long as nothing else is shown meanwhile (`generation`).
-tal::Task<void> AlbumCard::best_looked(tal::Path folder, std::uint64_t generation) {
+tal::Task<void> AlbumCard::look_up_best(tal::Path folder, std::uint64_t generation) {
     const bool marked = co_await best_marked(files_, root_, std::move(folder), true);
 
     if (generation != generation_) co_return;
@@ -400,7 +400,7 @@ tal::Task<void> AlbumCard::best_looked(tal::Path folder, std::uint64_t generatio
 
 // The mark of the best possible of the album in `folder` switched (`best_switched`), as long as
 // nothing else is shown meanwhile (`generation`); a trouble of the disk is said, the mark as it was.
-tal::Task<void> AlbumCard::best_toggled(tal::Path folder, std::uint64_t generation) {
+tal::Task<void> AlbumCard::switch_best(tal::Path folder, std::uint64_t generation) {
     bool on = false;
 
     try {

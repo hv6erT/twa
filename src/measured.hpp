@@ -74,11 +74,11 @@ public:
     [[nodiscard]] tal::Task<tal::fs::Watch> watch(const tal::Path& folder, bool deep = false) override;
 
 private:
-    void begun();
+    void start_operation();
 
-    void ended();
+    void end_operation();
 
-    void refused(std::string_view what);
+    void refuse(std::string_view what);
 
     std::shared_ptr<tal::fs::Files> inner_;
     bool writable_;

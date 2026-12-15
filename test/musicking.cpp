@@ -88,7 +88,7 @@ void stocked(Desk& desk) {
     desk.file("/Muzyka/luzem.mp3", tagged("Kult", "Tata 2", "Arahja", "3", "1996"));
     desk.file("/Muzyka/szum.mp3", "bez tagów");
     desk.file("/Muzyka/notatki.txt", "n");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 }
 
 // A release of "Album" by "Band" of the year `year` (its group's first `first`), its three tracks
@@ -277,7 +277,7 @@ TRIAL("Music: an album half agreeing, tracks landing on one file, an artist part
     desk.file("/Muzyka/Chopin/Nokturny (1996)/01 - Nokturn.mp3", tagged("Chopin", "Nokturny", "Nokturn", "1", "1996"));
     desk.folder("/Muzyka/Chopin/Etiudy");
     desk.file("/Muzyka/Chopin/Etiudy/01.mp3", tagged("Chopin", "Etiudy", "Etiuda", "1", "1990"));
-    tal::wait(desk.loop, twa::founded(files, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    tal::wait(desk.loop, twa::found_library(files, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 
     twa::Recognition known{files, Path{"/Muzyka"}, twa::Library{twa::Holding::music}};
 
@@ -330,7 +330,7 @@ TRIAL("Music: an album put in place and taken back") {
     auto again = std::make_shared<twa::TidyLog>();
 
     again->steps = steps;
-    tal::wait(desk.loop, twa::taken_back(files, root, log));
+    tal::wait(desk.loop, twa::take_back_steps(files, root, log));
 
     OUGHT(on_disk(desk, "/Muzyka/Gould - Goldberg/01 aria.mp3"));
     OUGHT(!on_disk(desk, "/Muzyka/Bach"));
@@ -341,7 +341,7 @@ TRIAL("Music: an album put in place and taken back") {
     SAME(again->steps.back().done, true);
     SAME(again->steps.back().doing, false);
 
-    tal::wait(desk.loop, twa::taken_back(files, root, again));
+    tal::wait(desk.loop, twa::take_back_steps(files, root, again));
 
     OUGHT(on_disk(desk, "/Muzyka/Gould - Goldberg/cover.jpg"));
     OUGHT(!on_disk(desk, "/Muzyka/Bach/Goldberg-Variationen (1981)"));

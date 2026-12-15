@@ -624,7 +624,7 @@ TRIAL("Memories: copied in by days in their window, taken back, then reviewed") 
     twa::Library library{twa::Holding::memories};
 
     library.write_dates = false;
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Zdjęcia"}, library));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Zdjęcia"}, library));
 
     Shown shown{desk, scene};
     tal::Handed held;
@@ -867,7 +867,7 @@ TRIAL("Memories: dates shifted in their window, written as they are copied in, t
     jpeg_at(desk, "/Telefon/DCIM/IMG_20240714_183205.jpg");
     jpeg_at(desk, "/Telefon/DCIM/skan.jpg");
     desk.file("/Telefon/DCIM/VID_20240714_190000.mp4", "v");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Zdjęcia"}, twa::Library{twa::Holding::memories}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Zdjęcia"}, twa::Library{twa::Holding::memories}));
 
     Shown shown{desk, scene};
     tal::Handed held;

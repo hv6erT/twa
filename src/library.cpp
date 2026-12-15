@@ -627,7 +627,7 @@ tal::Task<std::optional<std::pair<tal::Path, Shelf>>> shelf_of(tal::Port<tal::fs
 // servers out of it, hidden on Windows as the folder of Git is, and library.json last, since that
 // is what makes the folder a library, so that founding cut short leaves no library behind. Founding
 // again writes what is given. Throws `Trouble` exists for a root within another library.
-tal::Task<void> founded(tal::Port<tal::fs::Files> files, tal::Path root, Library library) {
+tal::Task<void> found_library(tal::Port<tal::fs::Files> files, tal::Path root, Library library) {
     if (!root.root() && !root.parent().same(root)) {
         tal::Task<std::optional<std::pair<tal::Path, Shelf>>> looking = shelf_of(files, root.parent());
         const std::optional<std::pair<tal::Path, Shelf>> above = co_await std::move(looking);

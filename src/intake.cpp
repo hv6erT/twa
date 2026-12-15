@@ -86,7 +86,7 @@ Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library,
     if (recognition_ != nullptr) heard_ = recognition_->on<Recognizing>([this](Recognizing&) { take_recognized(); });
 
     take_recognized();
-    works_.run(decisions_recalled());
+    works_.run(recall_decisions());
 }
 
 // The review of the library at `root` of `files` (holding as `library` says): every item of it,
@@ -121,7 +121,7 @@ Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library,
         waiting_.reset();
         done.settle();
     });
-    works_.run(decisions_recalled());
+    works_.run(recall_decisions());
     works_.run(survey());
 }
 
@@ -160,7 +160,7 @@ tal::Task<void> Intake::survey() {
     std::vector<tal::Path> folders{root_};
 
     for (std::size_t at = 0; at < folders.size(); ++at) {
-        co_await gate_->passed();
+        co_await gate_->pass();
 
         folders_seen_ = at + 1;
         folders_known_ = folders.size();
@@ -685,7 +685,7 @@ std::string Intake::release_chosen(std::size_t item, AlbumRelease release) {
         if (!one.album) {
             one.album.emplace();
             ++inquiring_;
-            works_.run(album_inquired(item));
+            works_.run(inquire_album(item));
         }
 
         one.album->wanted = std::move(release);
@@ -887,18 +887,18 @@ void Intake::take_recognized() {
         if (library_.holding == Holding::music && !music_.empty() && one.foldered && !one.album && one.found.albums == 0 && (!reviewing_ || one.undecided)) {
             one.album.emplace();
             ++inquiring_;
-            works_.run(album_inquired(at));
+            works_.run(inquire_album(at));
         }
     }
 
-    twins_joined();
+    join_twins();
     tell_changed();
 }
 
 // Under review of a library of films, when out of place is reported: each folder of a series that
 // another is too (`series_twins`) joins it (`twin_joined`), as it was recognized and while nobody
 // touched it, and is weighed anew; one no longer a twin goes back to what it was recognized as.
-void Intake::twins_joined() {
+void Intake::join_twins() {
     if (!reviewing_ || !reports_.misplaced || library_.holding != Holding::films) return;
 
     std::vector<std::size_t> places;
@@ -1088,8 +1088,8 @@ void Intake::take_album(std::size_t item, AlbumInquired made) {
 // and title (else of the titles of its tracks; neither when its tags name its releases), those
 // named by its tags, its disc and AcoustID among them, weighed (`albums_judged`). The item, still
 // there, takes them (`take_album`). The trouble of a source is kept to say.
-tal::Task<void> Intake::album_inquired(std::size_t item) {
-    co_await gate_->passed();
+tal::Task<void> Intake::inquire_album(std::size_t item) {
+    co_await gate_->pass();
 
     const Item before = items_[item];
     const int now = this_year(clock_);
@@ -1216,7 +1216,7 @@ bool Intake::current(std::size_t item, std::uint64_t turn) const { return item <
 // of films, or a film in one of music, belongs to the other library; junk stays where it was; a
 // file the sieve keeps stays too, since it goes with nothing coming in.
 tal::Task<void> Intake::look_over(std::size_t item, std::uint64_t turn) {
-    co_await gate_->passed();
+    co_await gate_->pass();
 
     const tal::fs::Entry entry = items_[item].entry;
     const std::string place{entry.where.name()};
@@ -1255,7 +1255,7 @@ tal::Task<void> Intake::look_over(std::size_t item, std::uint64_t turn) {
 // (`sifted_of`). What lies in the item is read once (`laid_of`) for all of it. Each step that comes
 // too late, the item weighed anew meanwhile, is dropped.
 tal::Task<void> Intake::weigh(std::size_t item, std::uint64_t turn, bool clashing) {
-    co_await gate_->passed();
+    co_await gate_->pass();
 
     Item before = items_[item];
     const int now = this_year(clock_);
@@ -1444,7 +1444,7 @@ void Intake::note_flaws(std::size_t item) {
 // place either) or meets what is there and is skipped or thrown away, and nothing kept when it was
 // weighed anew meanwhile.
 tal::Task<void> Intake::furnish(std::size_t item, std::uint64_t turn) {
-    co_await gate_->passed();
+    co_await gate_->pass();
 
     const Item before = items_[item];
     Furnished made;
@@ -2181,7 +2181,7 @@ void Intake::recall(std::size_t item) {
 
 // What the person decided before, read from the library's decisions.json (`decisions_read`), then
 // given to the items read so far (`recall`); what cannot be read is none.
-tal::Task<void> Intake::decisions_recalled() {
+tal::Task<void> Intake::recall_decisions() {
     std::optional<tal::Bytes> bytes;
 
     try {

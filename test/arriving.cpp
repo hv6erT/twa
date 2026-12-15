@@ -95,7 +95,7 @@ Release release(std::uint32_t wide, std::uint32_t high, std::string codec, std::
 void furnished(Desk& desk) {
     desk.folder("/Filmy/Alien (1979)");
     desk.file("/Filmy/Alien (1979)/Alien (1979).mkv", "a");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
     desk.folder("/Oczekujące/Solaris.1972.DVD");
     desk.file("/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv", "dddd");
     desk.file("/Oczekujące/Diuna.2021.2160p.WEB-DL.pl.srt", "1");
@@ -994,7 +994,7 @@ TRIAL("Arriving: cut short past the trash, taken back with the film there was") 
     SAME(log->steps.front().deed, twa::TidyStep::Deed::trash);
     OUGHT(log->steps.front().done && !log->steps.front().to.empty());
 
-    tal::wait(desk.loop, twa::taken_back(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, std::make_shared<twa::TidyLog>(*log)));
+    tal::wait(desk.loop, twa::take_back_steps(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, std::make_shared<twa::TidyLog>(*log)));
 
     SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Diuna (2021)/Diuna (2021).mkv"})).value()), std::string{"stary"});
     OUGHT(on_disk(desk, "/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv"));
@@ -1169,7 +1169,7 @@ TRIAL("Arriving: the sieve reads each file once, again one changed since") {
     const auto memory = std::make_shared<twa::SieveMemory>();
 
     desk.folder("/Filmy");
-    tal::wait(desk.loop, twa::founded(files, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(files, Path{"/Filmy"}, twa::Library{}));
     desk.folder("/In/Dune.2024/Sample");
     desk.file("/In/Dune.2024/Dune.2024.mkv", film);
     desk.file("/In/Dune.2024/Other.pl.srt", "2");
@@ -1221,7 +1221,7 @@ TRIAL("Arriving: the sieve keeps the junk and the programs out, moved into the t
     const std::string film = "\x1A\x45\xDF\xA3" + std::string(4096, 'f');
 
     desk.folder("/Filmy");
-    tal::wait(desk.loop, twa::founded(files, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(files, Path{"/Filmy"}, twa::Library{}));
     desk.folder("/In/Dune.2024/Sample");
     desk.file("/In/Dune.2024/Dune.2024.mkv", film);
     desk.file("/In/Dune.2024/Dune.2024.pl.srt", "1");
@@ -1412,7 +1412,7 @@ TRIAL("Arriving: what does not go in stays where it was, with the reason") {
     OUGHT(!on_disk(desk, "/Filmy/Dune (2024)"));
 
     desk.folder("/Muzyka");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{.holding = twa::Holding::music}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{.holding = twa::Holding::music}));
     shown.folder(2).go(Path{"/Muzyka"});
     shown.settled();
     shown.pasted({"Heat [1080p].mkv"}, false);
@@ -1819,7 +1819,7 @@ TRIAL("Arriving: an album furnished with its cover and its descriptions") {
 
     furnished(desk);
     desk.folder("/Muzyka");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
     desk.folder("/Oczekujące/Chopin - Nokturny");
     desk.file("/Oczekujące/Chopin - Nokturny/01.mp3", tagged("Nokturn b-moll", "1"));
     desk.file("/Oczekujące/Chopin - Nokturny/02.mp3", tagged("Nokturn Es-dur", "2"));
@@ -1935,7 +1935,7 @@ TRIAL("Arriving: an album without tags told by the lengths of its tracks") {
 
     furnished(desk);
     desk.folder("/Muzyka");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
     desk.folder("/Oczekujące/ok_computer_rip");
     desk.file("/Oczekujące/ok_computer_rip/track01.mp3", twa::trial::mp3({}, 201000ms));
     desk.file("/Oczekujące/ok_computer_rip/track02.mp3", twa::trial::mp3({}, 179200ms));
@@ -2096,7 +2096,7 @@ TRIAL("Arriving: an album carried in with its tags written from its release, and
         library.retag = retag;
         furnished(desk);
         desk.folder("/Muzyka");
-        tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, library));
+        tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, library));
         desk.folder("/Oczekujące/ok_computer_rip");
         desk.file("/Oczekujące/ok_computer_rip/track01.mp3", twa::trial::mp3({}, 201000ms));
         desk.file("/Oczekujące/ok_computer_rip/track02.mp3", twa::trial::mp3({}, 179200ms));
@@ -2231,7 +2231,7 @@ TRIAL("Arriving: an album named by its album.nfo and the catalogue number of its
 
     furnished(desk);
     desk.folder("/Muzyka");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
     desk.folder(folder);
     desk.file(folder + "/track01.mp3", twa::trial::mp3({}, 201000ms));
     desk.file(folder + "/track02.mp3", twa::trial::mp3({}, 179200ms));

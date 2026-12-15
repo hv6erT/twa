@@ -333,7 +333,7 @@ void Tiles::paint(tal::Canvas& onto) const {
 
         tal::Canvas inside = onto.within(tal::Area{{box.at.x + 1, box.at.y + 1}, inside_});
 
-        drawn(inside, which, states);
+        draw_tile(inside, which, states);
 
         const tal::Look caption_look = look(on || marked(which) || !faded() ? "caption" : "faded", states);
         tal::Canvas line = onto.within(tal::Area{{box.at.x, box.at.y + box.size.high}, {box.size.wide, 1}});
@@ -449,7 +449,7 @@ SkinTiles::SkinTiles(const Options& options) : Tiles(thumbnail), options_(option
 std::size_t SkinTiles::count() const { return options_.skins().all().size(); }
 
 // The thumbnail of the skin `which`, styled by its sheet at the colors of the terminal.
-void SkinTiles::drawn(tal::Canvas& inside, std::size_t which, tal::States states) const {
+void SkinTiles::draw_tile(tal::Canvas& inside, std::size_t which, tal::States states) const {
     (void)states;
 
     const tal::StyleSheet& sheet = options_.skins().all()[which].sheet;
@@ -529,7 +529,7 @@ LayoutTiles::LayoutTiles(const Options& options) : Tiles(drawing), options_(opti
 std::size_t LayoutTiles::count() const { return options_.layouts().size(); }
 
 // The panes of the layout `which`, each a cell short of the line to the next one.
-void LayoutTiles::drawn(tal::Canvas& inside, std::size_t which, tal::States states) const {
+void LayoutTiles::draw_tile(tal::Canvas& inside, std::size_t which, tal::States states) const {
     const LayoutOption one = options_.layouts()[which];
     const tal::Area room{{0, 0}, drawing};
     const tal::Look look_of = look(one.shown ? "cell" : "off", states);

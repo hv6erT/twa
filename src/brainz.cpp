@@ -241,12 +241,12 @@ void Releases::save() {
     }
 
     saving_ = true;
-    scope_.run(saved());
+    scope_.run(write_releases());
 }
 
 // Writes the releases to their file, in a folder made when missing, again for as long as they
 // changed meanwhile; a write that fails waits for the next change.
-tal::Task<void> Releases::saved() {
+tal::Task<void> Releases::write_releases() {
     do {
         again_ = false;
 

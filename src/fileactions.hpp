@@ -57,7 +57,7 @@ public:
 
     void trashing(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
 
-    void den_asked(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<tal::fs::Entry> entries, Leaving how, tal::Path to = {});
+    void ask_about_den(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<tal::fs::Entry> entries, Leaving how, tal::Path to = {});
 
     void rename();
 
@@ -100,11 +100,11 @@ private:
 
     void throw_away(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
 
-    [[nodiscard]] tal::Task<void> den_weighed(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
+    [[nodiscard]] tal::Task<void> weigh_den(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
 
     void follow_naming(Card& card, bool making);
 
-    void naming_told(const std::weak_ptr<Card>& card, bool making);
+    void tell_naming(const std::weak_ptr<Card>& card, bool making);
 
     [[nodiscard]] tal::Task<void> give_name(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to);
 

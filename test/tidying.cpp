@@ -69,7 +69,7 @@ void shelved(Desk& desk) {
     desk.folder("/Filmy/Solaris.1972.DVD");
     desk.file("/Filmy/Solaris.1972.DVD/Solaris.1972.DVD.mkv", "s");
     desk.file("/Filmy/Heat [1080p].mkv", "h");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 }
 
 // A screen over the disk of `desk`, home at /Filmy, in two columns, shown on `scene`.
@@ -215,7 +215,7 @@ TRIAL("Tidying: carried out through a log, stopped, finished and taken back") {
     SAME(tal::wait(desk.loop, twa::carried_out(files, root, copied)).size(), std::size_t{1});
     SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Kopia (2000)/Kopia (2000).mkv"})).value()), std::string{"h"});
 
-    tal::wait(desk.loop, twa::taken_back(files, root, again));
+    tal::wait(desk.loop, twa::take_back_steps(files, root, again));
 
     OUGHT(on_disk(desk, "/Filmy/Diuna.2021.2160p.WEB-DL.mkv"));
     OUGHT(on_disk(desk, "/Filmy/Heat [1080p].mkv"));

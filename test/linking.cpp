@@ -512,7 +512,7 @@ TRIAL("Linking: a link given in the card of a film searches it in the review") {
 
     quiet.reports.missing = false;
     quiet.reports.narrow = false;
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, quiet));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, quiet));
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     desk.web->script = {{"/search/", 200, R"({"results": []})"},
                         {"/movie/4780?append_to_response=release_dates", 200,

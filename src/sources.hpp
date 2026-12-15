@@ -106,7 +106,7 @@ public:
 
     [[nodiscard]] bool take();
 
-    void done();
+    void finish();
 
     void hold(std::chrono::milliseconds much);
 

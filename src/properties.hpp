@@ -318,9 +318,9 @@ private:
 
     [[nodiscard]] tal::Task<void> read_item(tal::fs::Entry entry, std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> best_looked(Item item, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> look_up_best(Item item, std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> best_toggled(Item item, std::uint64_t generation);
+    [[nodiscard]] tal::Task<void> switch_best(Item item, std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> read_rating(std::shared_ptr<Inquiry> asking, std::uint64_t generation);
 
@@ -456,7 +456,7 @@ private:
 
     void set_columns();
 
-    void acts_shown();
+    void show_acts();
 
     void act(std::size_t row, std::optional<tal::Spot> at);
 
@@ -466,7 +466,7 @@ private:
 
     [[nodiscard]] std::string spinning_after(const std::string& text) const;
 
-    void standing_shown(const std::string& said);
+    void show_standing(const std::string& said);
 
     void show_bar();
 

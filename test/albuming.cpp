@@ -75,7 +75,7 @@ void stocked(Desk& desk) {
     desk.file("/Muzyka/Chopin/Nokturny (1996)/01 - Track 1.mp3", mp3({{"TPE2", "Chopin"}, {"TALB", "Nokturny"}, {"TIT2", "Track 1"}, {"TRCK", "1"}, {"TDRC", "1996-03-01"}}));
     desk.file("/Muzyka/Chopin/Nokturny (1996)/02 - Track 2.mp3", mp3({{"TPE2", "Chopin"}, {"TALB", "Nokturny"}, {"TIT2", "Track 2"}, {"TRCK", "2"}, {"TDRC", "1996-03-01"}}));
     desk.file("/Muzyka/Chopin/Nokturny (1996)/cover.jpg", "old cover");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 }
 
 // MusicBrainz and the Cover Art Archive as the script of the network gives them: one release of

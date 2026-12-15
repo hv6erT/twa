@@ -284,29 +284,29 @@ void Printer::follow(const std::shared_ptr<Journal>& journal) {
         for (const Journal::Step& one : what.record.steps)
             if ((one.trace.deed == Operation::Deed::moved || one.trace.deed == Operation::Deed::copied) && video(one.trace.to.name())) traces.push_back(one.trace);
 
-        if (!traces.empty()) queued(std::move(traces));
+        if (!traces.empty()) queue(std::move(traces));
     }));
 }
 
-// Puts `traces` after those waiting, printed one batch after another (`drained`).
-void Printer::queued(std::vector<Operation::Trace> traces) {
+// Puts `traces` after those waiting, printed one batch after another (`drain`).
+void Printer::queue(std::vector<Operation::Trace> traces) {
     waiting_.push_back(std::move(traces));
 
     if (draining_) return;
 
     draining_ = true;
-    works_.run(drained());
+    works_.run(drain());
 }
 
 // Prints the batches waiting, the oldest first; a batch that fails is passed (prints are a cache).
-tal::Task<void> Printer::drained() {
+tal::Task<void> Printer::drain() {
     while (!waiting_.empty()) {
         std::vector<Operation::Trace> traces = std::move(waiting_.front());
 
         waiting_.erase(waiting_.begin());
 
         try {
-            co_await printed(std::move(traces));
+            co_await print(std::move(traces));
         } catch (const tal::Trouble&) {
         }
     }
@@ -317,7 +317,7 @@ tal::Task<void> Printer::drained() {
 // The print of every film `traces` put in a library, kept in that library with what its place
 // says of it (the title, the year, the episode, as the layout named it) and written, a library
 // at a time; a film outside every library, or one that cannot be read, is passed.
-tal::Task<void> Printer::printed(std::vector<Operation::Trace> traces) {
+tal::Task<void> Printer::print(std::vector<Operation::Trace> traces) {
     std::vector<std::unique_ptr<Prints>> stores;
     const int now = this_year(clock_);
 

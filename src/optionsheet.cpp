@@ -61,18 +61,18 @@ OptionSheet::OptionSheet(std::shared_ptr<Rows> rows)
     add_class("sheet");
     heading = false;
 
-    hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) { keyed(what); }));
+    hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) { take_key(what); }));
 
     // The glyphs change with the skin and with letters only: the lines are written again.
     hooks_.add(on<tal::Arranged>([this](tal::Arranged&) {
-        if (glyphs_ != glyph("options.on")) shown();
+        if (glyphs_ != glyph("options.on")) show();
     }));
 
     hooks_.add(on<tal::Changed>([this](tal::Changed& what) {
         if (!what.of(current) || typed_.empty()) return;
 
         typed_.clear();
-        shown();
+        show();
     }));
 }
 
@@ -85,7 +85,7 @@ void OptionSheet::lines(std::vector<OptionLine> made) {
 
     if (*current >= lines_.size() || lines_[*current].kind != OptionLine::Kind::number) typed_.clear();
 
-    shown();
+    show();
 
     if (!lines_.empty() && *current >= lines_.size()) current = lines_.size() - 1;
 
@@ -156,7 +156,7 @@ std::string OptionSheet::valued(const OptionLine& one, bool here) const {
 }
 
 // Writes the cells of the lines and fits the column of the values to the widest.
-void OptionSheet::shown() {
+void OptionSheet::show() {
     std::vector<std::vector<tal::Entry>> made;
     int widest = 0;
 
@@ -180,7 +180,7 @@ void OptionSheet::shown() {
 }
 
 // The keys of a sheet, before those of the table.
-void OptionSheet::keyed(tal::KeyEvent& what) {
+void OptionSheet::take_key(tal::KeyEvent& what) {
     if (lines_.empty() || what.key.mods().ctrl || what.key.mods().alt) return;
 
     const std::size_t here = std::min<std::size_t>(*current, lines_.size() - 1);
@@ -198,7 +198,7 @@ void OptionSheet::keyed(tal::KeyEvent& what) {
 
         if (typed_.size() < digits_most) typed_.push_back(static_cast<char>(letter));
 
-        shown();
+        show();
 
         return;
     }
@@ -209,7 +209,7 @@ void OptionSheet::keyed(tal::KeyEvent& what) {
         if (code == tal::Code::backspace) typed_.pop_back();
         else typed_.clear();
 
-        shown();
+        show();
 
         return;
     }
@@ -219,7 +219,7 @@ void OptionSheet::keyed(tal::KeyEvent& what) {
 
         (void)std::from_chars(typed_.data(), typed_.data() + typed_.size(), value);
         typed_.clear();
-        shown();
+        show();
         told(LineTyped{here, value});
 
         return;

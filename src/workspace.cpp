@@ -447,16 +447,16 @@ void Workspace::lay(std::string_view layout, std::optional<std::size_t> chosen) 
     point_arrows();
 }
 
-// Every pane in the language spoken now (`Pane::respoken`); when the focus was in the active pane,
+// Every pane in the language spoken now (`Pane::reword`); when the focus was in the active pane,
 // it goes into the pane's new view.
-void Workspace::respoken() {
+void Workspace::reword() {
     const tal::Document* in = document();
     Pane* now = active();
     bool held = false;
 
     for (const tal::Node* at = in != nullptr ? in->focused() : nullptr; at != nullptr && !held; at = at->parent()) held = at == now;
 
-    for (Pane* pane : panes()) pane->respoken();
+    for (Pane* pane : panes()) pane->reword();
 
     if (held) activate(*now);
 }

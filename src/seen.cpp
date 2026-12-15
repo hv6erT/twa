@@ -370,7 +370,7 @@ void Seen::keep(Glimpse one) {
 }
 
 // Writes what was kept anew to the library's file, one write at a time: one asked while another
-// goes is made once that one is done, with what was kept meanwhile (`written`).
+// goes is made once that one is done, with what was kept meanwhile (`write_changes`).
 tal::Task<void> Seen::write() {
     if (writing_) {
         again_ = true;
@@ -383,7 +383,7 @@ tal::Task<void> Seen::write() {
     try {
         do {
             again_ = false;
-            co_await written();
+            co_await write_changes();
         } while (again_);
     } catch (...) {
         writing_ = false;
@@ -397,7 +397,7 @@ tal::Task<void> Seen::write() {
 // meanwhile kept beside this, this twa's own over theirs at the same places; beside the file first
 // and then renamed onto it, so a write cut short leaves the one there was. What is kept while it
 // writes stays to be written; what it could not write too.
-tal::Task<void> Seen::written() {
+tal::Task<void> Seen::write_changes() {
     if (changed_.empty()) co_return;
 
     const std::set<std::string> places = std::move(changed_);

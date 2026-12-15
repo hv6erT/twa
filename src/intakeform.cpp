@@ -443,7 +443,7 @@ private:
 // Under review, with the library's `suggestions`: their groups follow those to be put right, each
 // suggestion a line with its figure at the right and in detail in the pane (`ItemPane::show_suggestion`),
 // the marks last; Enter on the heading of a group folds or unfolds it, the library keeping the
-// groups folded (`folds_kept`); the keys of a suggestion as `suggestion_keyed` says.
+// groups folded (`keep_folds`); the keys of a suggestion as `suggestion_keyed` says.
 IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestions> suggestions)
     : Form(intake->reviewing() ? said::review::title(library_name(intake->root())) : said::intake::title(library_name(intake->root()))),
       intake_(std::move(intake)),
@@ -619,13 +619,13 @@ void IntakeForm::fold(const std::string& group) {
     if (const auto found = std::find(folded_.begin(), folded_.end(), group); found != folded_.end()) folded_.erase(found);
     else folded_.push_back(group);
 
-    works_.run(folds_kept(folded_));
+    works_.run(keep_folds(folded_));
     show();
 }
 
 // The groups `folded` written into the library's library.json as it stands on the disk; a library
 // that cannot be read or written keeps what it had.
-tal::Task<void> IntakeForm::folds_kept(std::vector<std::string> folded) {
+tal::Task<void> IntakeForm::keep_folds(std::vector<std::string> folded) {
     try {
         Shelf shelf = co_await shelf_at(intake_->files(), intake_->root());
 
@@ -757,10 +757,10 @@ bool IntakeForm::suggestion_keyed(const tal::Key& key) {
 }
 
 // The review carried out: the lessons of the titles chosen to go learned and written first
-// (`Suggestions::removals_learned`), as the window takes its suggestions with it; then the
+// (`Suggestions::learn_removals`), as the window takes its suggestions with it; then the
 // intake runs and the window closes.
 tal::Task<void> IntakeForm::carry_out() {
-    if (suggestions_ != nullptr) co_await suggestions_->removals_learned();
+    if (suggestions_ != nullptr) co_await suggestions_->learn_removals();
 
     intake_->run();
     close();
@@ -989,7 +989,7 @@ bool IntakeForm::folding_keyed(const tal::Key& key) {
         const std::string kept = heading ? lines_[*heading].group : std::string{};
 
         folded_ = std::move(folded);
-        works_.run(folds_kept(folded_));
+        works_.run(keep_folds(folded_));
         show();
 
         for (std::size_t at = 0; at < lines_.size(); ++at)

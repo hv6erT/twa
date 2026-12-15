@@ -27,7 +27,7 @@ public:
     void forget();
 
 private:
-    [[nodiscard]] tal::Task<void> folder_listed(std::string folder);
+    [[nodiscard]] tal::Task<void> list_folder(std::string folder);
 
     tal::Port<tal::fs::Files> files_;
     tal::Path root_;

@@ -4,7 +4,7 @@
 
 namespace twa {
 
-// Closes the gate: work that comes to it (`passed`) waits there until it opens.
+// Closes the gate: work that comes to it (`pass`) waits there until it opens.
 void Gate::close() { closed_ = true; }
 
 // Opens the gate: the work waiting at it goes on, in the order it came.
@@ -15,7 +15,7 @@ void Gate::open() {
 }
 
 // Goes through the gate: at once while it is open, else once it opens.
-tal::Task<void> Gate::passed() {
+tal::Task<void> Gate::pass() {
     if (!closed_) co_return;
 
     tal::Pending<void> waiting;

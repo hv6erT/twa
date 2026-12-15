@@ -135,11 +135,11 @@ private:
     std::unique_ptr<Held> held_;
 };
 
-[[nodiscard]] tal::Task<void> imdb_crew_built(tal::Port<tal::fs::Files> files, tal::Path folder, std::string date, bool names, tal::Progress* progress, const tal::Pause* pause);
+[[nodiscard]] tal::Task<void> build_imdb_crew(tal::Port<tal::fs::Files> files, tal::Path folder, std::string date, bool names, tal::Progress* progress, const tal::Pause* pause);
 
 [[nodiscard]] tal::Task<std::optional<std::string>> imdb_dated(tal::Port<tal::fs::Files> files, tal::Path folder);
 
-[[nodiscard]] tal::Task<void> imdb_built(tal::Port<tal::fs::Files> files, tal::Path folder, std::string date, tal::Progress* progress, const tal::Pause* pause);
+[[nodiscard]] tal::Task<void> build_imdb(tal::Port<tal::fs::Files> files, tal::Path folder, std::string date, tal::Progress* progress, const tal::Pause* pause);
 
 class ImdbIndex {
 public:

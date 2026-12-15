@@ -260,11 +260,11 @@ void DayPane::show(std::optional<Gathered> one) {
     }
 
     switch (one->lot) {
-        case Gathered::Lot::day: day_shown(one->day); break;
+        case Gathered::Lot::day: show_day(one->day); break;
         case Gathered::Lot::differing:
         case Gathered::Lot::modified:
-        case Gathered::Lot::undated: aside_shown(one->lot); break;
-        case Gathered::Lot::others: others_shown(); break;
+        case Gathered::Lot::undated: show_aside(one->lot); break;
+        case Gathered::Lot::others: show_others(); break;
     }
 }
 
@@ -286,7 +286,7 @@ void DayPane::page(int pages) {
 // while it is being typed); its files, each with its new name (or its new place, where the day's
 // memories go to several folders), a recording with "time of the recording", its companions after
 // it. While its places are worked out, the files wait.
-void DayPane::day_shown(std::size_t day) {
+void DayPane::show_day(std::size_t day) {
     const MemoryIntake& intake = *intake_;
     const MemoryIntake::Day& one = intake.days()[day];
     std::size_t photos = 0;
@@ -388,7 +388,7 @@ void DayPane::day_shown(std::size_t day) {
 // The memories waiting aside in `lot`: how many there are, of what camera when of one, and for
 // those whose dates differ how the first one's do; each with its date and what dated it, and what
 // disagrees with it (a date of the file alone; none, staying where it lies).
-void DayPane::aside_shown(Gathered::Lot lot) {
+void DayPane::show_aside(Gathered::Lot lot) {
     const MemoryIntake& intake = *intake_;
     const std::vector<std::size_t>& all = intake.aside(lot);
     std::size_t photos = 0;
@@ -461,7 +461,7 @@ void DayPane::aside_shown(Gathered::Lot lot) {
 }
 
 // The files that are neither photos nor recordings nor their companions: each stays where it lies.
-void DayPane::others_shown() {
+void DayPane::show_others() {
     const MemoryIntake& intake = *intake_;
 
     head_->show(said::memories::others(), {SheetChip{std::to_string(intake.staying().size())}}, intake.reviewing() ? std::string{} : named_folder(intake.from()) + "/", {});
@@ -502,7 +502,7 @@ void DayPane::show_picture(std::optional<tal::Path> where) {
     if (!key.empty() && held == pictures_.end()) {
         pictures_.emplace(key, tal::Bytes{});
         picture.loading(true);
-        fetches_.run(picture_read(*where));
+        fetches_.run(read_picture(*where));
     } else {
         picture.loading(false);
     }
@@ -511,7 +511,7 @@ void DayPane::show_picture(std::optional<tal::Path> where) {
 // The picture of the photo at `where`: the thumbnail its metadata hold, else the photo itself when
 // it is not too large; kept, and shown when it is still the one wanted. One that cannot be read
 // stays blank.
-tal::Task<void> DayPane::picture_read(tal::Path where) {
+tal::Task<void> DayPane::read_picture(tal::Path where) {
     tal::Bytes made;
 
     try {

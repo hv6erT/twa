@@ -62,7 +62,7 @@ public:
 private:
     [[nodiscard]] std::optional<ReviewStep> now() const;
 
-    void heard();
+    void listen();
 
     std::shared_ptr<Intake> intake_;
     std::shared_ptr<Suggestions> suggestions_;
@@ -100,7 +100,7 @@ public:
 private:
     [[nodiscard]] std::optional<ReviewStep> now() const;
 
-    void heard();
+    void listen();
 
     std::shared_ptr<MemoryIntake> intake_;
     tal::Path root_;

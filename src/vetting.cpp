@@ -175,7 +175,7 @@ const FileHead* SieveMemory::recalled(const tal::fs::Entry& one) const {
 }
 
 // `head` kept as the head of the file `one` as it is now, in place of what was kept of it.
-void SieveMemory::kept(const tal::fs::Entry& one, FileHead head) { held_[std::string{one.where.stored()}] = Held{one.size, one.modified, std::move(head)}; }
+void SieveMemory::keep(const tal::fs::Entry& one, FileHead head) { held_[std::string{one.where.stored()}] = Held{one.size, one.modified, std::move(head)}; }
 
 // The head of the file `one` of `files` that the sieve reads: its first `head_bytes`, and of a
 // picture (`picture_named`) its width out of its first `picture_glance`, read at once (the size
@@ -202,7 +202,7 @@ tal::Task<FileHead> head_read(tal::Port<tal::fs::Files> files, tal::fs::Entry on
     if (read->size() > head_bytes) read->resize(head_bytes);
 
     made.bytes = std::move(*read);
-    memory->kept(one, made);
+    memory->keep(one, made);
 
     co_return made;
 }

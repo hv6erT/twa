@@ -66,7 +66,7 @@ void TopBar::shortcut(std::optional<tal::Key> key) {
 }
 
 // The bar in the language spoken now: its words measured again.
-void TopBar::respoken() { relayout(); }
+void TopBar::reword() { relayout(); }
 
 // As wide as the key and "⊞ Layout" with a cell after them.
 tal::Size TopBar::measure(tal::Limits room) const {

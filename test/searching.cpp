@@ -62,7 +62,7 @@ void shelved(Desk& desk) {
     desk.file("/Filmy/Alien (1979)/Alien (1979).mkv", "a");
     desk.file("/Filmy/Heat [1080p].mkv", "h");
     desk.file("/Filmy/Obsesja.mkv", "o");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     desk.web->script = {
         {"/search/movie?include_adult=false&query=Heat", 200,
@@ -453,7 +453,7 @@ TRIAL("Searching: an album of a library of music") {
     desk.folder("/Muzyka/Pół");
     desk.file("/Muzyka/Pół/a.mp3", twa::trial::mp3({{"TPE2", "Band"}, {"TALB", "Jeden"}, {"TIT2", "a"}, {"TRCK", "1"}}));
     desk.file("/Muzyka/Pół/b.mp3", twa::trial::mp3({{"TPE2", "Band"}, {"TALB", "Dwa"}, {"TIT2", "b"}, {"TRCK", "2"}}));
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
     desk.web->script = {
         {"/ws/2/release/?", 200, R"({"releases": [{"id": "r-9"}]})"},
         {"/ws/2/release/r-9?", 200,
@@ -901,7 +901,7 @@ void lalka(Desk& desk, bool listed) {
 
     for (const char* one : {"Lalka - odc.avi", "Lalka - odc(1).avi", "Lalka - odc(2).avi"}) desk.file(std::string{"/Filmy/"} + one, one);
 
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     desk.web->script = {{"/search/tv?include_adult=false&query=Lalka", 200, R"({"results": [{"id": 500, "name": "Lalka", "first_air_date": "1978-01-15"}]})"},
                         {"/search/movie?include_adult=false&query=Lalka", 200, R"({"results": []})"}};

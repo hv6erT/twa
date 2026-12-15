@@ -85,15 +85,15 @@ public:
     void page(int pages);
 
 private:
-    void day_shown(std::size_t day);
+    void show_day(std::size_t day);
 
-    void aside_shown(Gathered::Lot lot);
+    void show_aside(Gathered::Lot lot);
 
-    void others_shown();
+    void show_others();
 
     void show_picture(std::optional<tal::Path> where);
 
-    [[nodiscard]] tal::Task<void> picture_read(tal::Path where);
+    [[nodiscard]] tal::Task<void> read_picture(tal::Path where);
 
     std::shared_ptr<MemoryIntake> intake_;
     tal::Column* content_ = nullptr;

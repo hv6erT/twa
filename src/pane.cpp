@@ -214,7 +214,7 @@ void Pane::focus_in() {
 
 // The pane in the language spoken now: "Open a card", the titles on the strip, and the view of the
 // card shown made again from the card, which keeps its state.
-void Pane::respoken() {
+void Pane::reword() {
     open_->text(said::panes::open());
 
     if (view_ != nullptr) {

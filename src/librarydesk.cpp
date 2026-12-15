@@ -145,15 +145,15 @@ void LibraryDesk::founding() {
 }
 
 // "Remove the library…" in the options of the library at `root`: the last window, once what lies
-// in its trash is known (`unfound_asked`).
-void LibraryDesk::unfounding(tal::Path root) { works_.run(unfound_asked(std::move(root))); }
+// in its trash is known (`ask_removal`).
+void LibraryDesk::unfounding(tal::Path root) { works_.run(ask_removal(std::move(root))); }
 
 // What the trash of the library at `root` holds (how many things, how many bytes) and whether its
 // place is on the network, where there is no trash of the system; then the last window
 // (`RemovalForm`, class "error"): the files stay, the library goes, `.twa` into the trash of the
 // system (whence it can be brought back), or for good where there is none, as the window says. Only
 // the library's name typed lets Remove remove it (`remove_library`).
-tal::Task<void> LibraryDesk::unfound_asked(tal::Path root) {
+tal::Task<void> LibraryDesk::ask_removal(tal::Path root) {
     std::size_t thrown = 0;
     std::uint64_t bytes = 0;
     bool erasing = false;

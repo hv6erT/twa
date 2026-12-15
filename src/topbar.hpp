@@ -29,7 +29,7 @@ public:
 
     void shortcut(std::optional<tal::Key> key);
 
-    void respoken();
+    void reword();
 
 protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override;

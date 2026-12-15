@@ -123,22 +123,22 @@ std::string IntakeReading::summary() const {
 }
 
 // Reads till all is read: at once when nothing is at work, else once the review or its suggestions
-// tell they are done (`heard`).
+// tell they are done (`listen`).
 tal::Task<void> IntakeReading::read() {
     if (!now()) co_return;
 
     tal::Pending<void> ending;
 
     ending_ = ending;
-    hooks_.add(intake_->on<IntakeChanged>([this](IntakeChanged&) { heard(); }));
+    hooks_.add(intake_->on<IntakeChanged>([this](IntakeChanged&) { listen(); }));
 
-    if (suggestions_ != nullptr) hooks_.add(suggestions_->on<SuggestionsChanged>([this](SuggestionsChanged&) { heard(); }));
+    if (suggestions_ != nullptr) hooks_.add(suggestions_->on<SuggestionsChanged>([this](SuggestionsChanged&) { listen(); }));
 
     co_await ending.task();
 }
 
 // The review or its suggestions told something: the reading ends once nothing is at work.
-void IntakeReading::heard() {
+void IntakeReading::listen() {
     if (!ending_ || now()) return;
 
     tal::Pending<void> ending = *ending_;
@@ -202,20 +202,20 @@ std::size_t MemoryReading::total() const {
 std::string MemoryReading::summary() const { return intake_ != nullptr ? said::operations::review_fix(std::to_string(intake_->chosen())) : std::string{}; }
 
 // Reads till the memories are gathered: at once when they are, else once the review tells so
-// (`heard`).
+// (`listen`).
 tal::Task<void> MemoryReading::read() {
     if (!now()) co_return;
 
     tal::Pending<void> ending;
 
     ending_ = ending;
-    hooks_.add(intake_->on<IntakeChanged>([this](IntakeChanged&) { heard(); }));
+    hooks_.add(intake_->on<IntakeChanged>([this](IntakeChanged&) { listen(); }));
 
     co_await ending.task();
 }
 
 // The review told something: the reading ends once the memories are gathered.
-void MemoryReading::heard() {
+void MemoryReading::listen() {
     if (!ending_ || now()) return;
 
     tal::Pending<void> ending = *ending_;

@@ -23,7 +23,7 @@ ReleaseLookups::ReleaseLookups(Workspace& workspace, std::shared_ptr<Releases> r
 // The card `card` read its entries: what MusicBrainz says of each, through `source` (none when the
 // options turn MusicBrainz off), the releases it lacks fetched in the background; `again` fetches
 // even those kept.
-void ReleaseLookups::asked(PropertiesCard& card, std::shared_ptr<Source> source, bool again) {
+void ReleaseLookups::look_up(PropertiesCard& card, std::shared_ptr<Source> source, bool again) {
     std::vector<std::string> wanted;
 
     if (again)
@@ -36,7 +36,7 @@ void ReleaseLookups::asked(PropertiesCard& card, std::shared_ptr<Source> source,
 
     for (const std::string& id : wanted) fetching_.insert(id);
 
-    works_.run(fetched(std::move(source), std::move(wanted)));
+    works_.run(fetch(std::move(source), std::move(wanted)));
 }
 
 // What MusicBrainz says of each entry of `card` (`on` when the options turn it on): nothing for one
@@ -75,7 +75,7 @@ std::vector<Brainz> ReleaseLookups::assembled(const PropertiesCard& card, bool o
 // Fetches the releases `ids` from `source`, one after another: each kept (none when MusicBrainz
 // does not know it, 404), or offline when it could not be reached; then every card of properties
 // that shows it looks again.
-tal::Task<void> ReleaseLookups::fetched(std::shared_ptr<Source> source, std::vector<std::string> ids) {
+tal::Task<void> ReleaseLookups::fetch(std::shared_ptr<Source> source, std::vector<std::string> ids) {
     for (const std::string& id : ids) {
         std::optional<AlbumRelease> got;
         bool answered = true;
@@ -104,7 +104,7 @@ tal::Task<void> ReleaseLookups::fetched(std::shared_ptr<Source> source, std::vec
 
             const std::vector<std::optional<Track>> tracks = shown->released_tracks();
 
-            if (std::any_of(tracks.begin(), tracks.end(), [&id](const std::optional<Track>& track) { return track && track->release_id == id; })) asked(*shown, source, false);
+            if (std::any_of(tracks.begin(), tracks.end(), [&id](const std::optional<Track>& track) { return track && track->release_id == id; })) look_up(*shown, source, false);
         }
     }
 }

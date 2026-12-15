@@ -32,7 +32,7 @@ public:
 
     [[nodiscard]] const tal::Path& folder() const { return folder_; }
 
-    void renewed();
+    void forget_index();
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
 

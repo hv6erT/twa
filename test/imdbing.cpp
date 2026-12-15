@@ -97,7 +97,7 @@ TRIAL("IMDb: the index made of its files keeps the films and the series, their r
     const tal::Port<tal::fs::Files> files{desk.memory};
     tal::Progress progress;
 
-    tal::wait(desk.loop, twa::imdb_built(files, folder, "2026-12-09", &progress, nullptr));
+    tal::wait(desk.loop, twa::build_imdb(files, folder, "2026-12-09", &progress, nullptr));
 
     SAME(progress.done(), packed);
 
@@ -170,7 +170,7 @@ TRIAL("IMDb: titles sought whole, then by their words, with their form and year"
     const tal::Port<tal::fs::Files> files{desk.memory};
 
     (void)laid(desk, folder);
-    tal::wait(desk.loop, twa::imdb_built(files, folder, "2026-12-09", nullptr, nullptr));
+    tal::wait(desk.loop, twa::build_imdb(files, folder, "2026-12-09", nullptr, nullptr));
 
     const std::shared_ptr<ImdbIndex> index = tal::wait(desk.loop, ImdbIndex::opened(files, folder / std::string{twa::imdb_index_name}));
     const auto sought = [&](Form form, const std::string& title, std::optional<int> year) { return ids(tal::wait(desk.loop, index->sought(form, title, year, 20))); };
@@ -209,7 +209,7 @@ TRIAL("IMDb: an index written anew replaces the old once whole; another file is 
 
     OUGHT(refused);
 
-    tal::wait(desk.loop, twa::imdb_built(files, folder, "2026-12-10", nullptr, nullptr));
+    tal::wait(desk.loop, twa::build_imdb(files, folder, "2026-12-10", nullptr, nullptr));
 
     OUGHT(tal::wait(desk.loop, ImdbIndex::opened(files, folder / std::string{twa::imdb_index_name}))->date() == "2026-12-10");
 
@@ -240,13 +240,13 @@ TRIAL("IMDb: the crew of its films, who made what, and their names") {
                               "nm0905154\tLana Wachowski\t1965\t\\N\twriter\ttt0133093\n";
 
     (void)laid(desk, folder);
-    tal::wait(desk.loop, twa::imdb_built(files, folder, "2026-12-09", nullptr, nullptr));
+    tal::wait(desk.loop, twa::build_imdb(files, folder, "2026-12-09", nullptr, nullptr));
     tal::wait(desk.loop, desk.memory->write(folder / std::string{twa::imdb_crew_file}, tal::archive::gzipped(tal::bytes(crew))));
     tal::wait(desk.loop, desk.memory->write(folder / std::string{twa::imdb_names_file}, tal::archive::gzipped(tal::bytes(names))));
 
     tal::Progress progress;
 
-    tal::wait(desk.loop, twa::imdb_crew_built(files, folder, "2026-12-12", true, &progress, nullptr));
+    tal::wait(desk.loop, twa::build_imdb_crew(files, folder, "2026-12-12", true, &progress, nullptr));
 
     const std::shared_ptr<twa::ImdbCrew> made = tal::wait(desk.loop, twa::ImdbCrew::opened(files, folder / std::string{twa::imdb_crew_name}));
 
@@ -265,7 +265,7 @@ TRIAL("IMDb: the crew of its films, who made what, and their names") {
     SAME(twa::person_number("nm0905154"), std::optional<std::uint32_t>{905154});
     OUGHT(!twa::person_number("tt0133093").has_value());
 
-    tal::wait(desk.loop, twa::imdb_crew_built(files, folder, "2026-12-12", false, nullptr, nullptr));
+    tal::wait(desk.loop, twa::build_imdb_crew(files, folder, "2026-12-12", false, nullptr, nullptr));
 
     const std::shared_ptr<twa::ImdbCrew> nameless = tal::wait(desk.loop, twa::ImdbCrew::opened(files, folder / std::string{twa::imdb_crew_name}));
 

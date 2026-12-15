@@ -108,7 +108,7 @@ void film(Desk& desk, const std::string& folder, const std::string& name, const 
 // of Heat and Ronin, and a poster of Ronin of 200 px.
 void library(Desk& desk) {
     desk.folder("/Filmy");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
     film(desk, "/Filmy/Heat (1995)", "Heat (1995)", "949", 240, true, true);
     film(desk, "/Filmy/Upał (1995)", "Upał (1995)", "949", 800, false);
     desk.folder("/Filmy/Polskie");
@@ -134,7 +134,7 @@ void library(Desk& desk) {
 
 // Goes through `gate`, then notes `number` in `passed`.
 tal::Task<void> through(twa::Gate& gate, std::vector<int>& passed, int number) {
-    co_await gate.passed();
+    co_await gate.pass();
     passed.push_back(number);
 }
 
@@ -763,7 +763,7 @@ TRIAL("Reviewing: an album in its place, its cover too small, its descriptions m
     };
 
     desk.folder("/Muzyka");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
     desk.folder("/Muzyka/Chopin/Nokturny (1996)");
     desk.file("/Muzyka/Chopin/Nokturny (1996)/01 - Nokturn b-moll.mp3", tagged("Nokturn b-moll", "1"));
     desk.file("/Muzyka/Chopin/Nokturny (1996)/02 - Nokturn Es-dur.mp3", tagged("Nokturn Es-dur", "2"));
@@ -810,7 +810,7 @@ TRIAL("Reviewing: an album in its place chosen in the search, checked for what i
     const std::string both = R"({"position": 1, "title": "Arahja", "length": 200100, "recording": {"id": "x-1"}}, {"position": 2, "title": "Polska", "length": 179900, "recording": {"id": "x-2"}})";
 
     desk.folder("/Muzyka");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
     desk.folder("/Muzyka/Kult/Spokojnie (1988)");
     desk.file("/Muzyka/Kult/Spokojnie (1988)/01 - Arahja.mp3", tagged("Arahja", "1", 200000ms));
     desk.file("/Muzyka/Kult/Spokojnie (1988)/02 - Polska.mp3", tagged("Polska", "2", 180000ms));
@@ -1058,7 +1058,7 @@ TRIAL("Reviewing: one name in two folders, an unknown folder with a folder in it
     Scene scene{{.screen = {150, 46}}};
 
     desk.folder("/Filmy");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
     film(desk, "/Filmy/Heat (1995)", "Heat (1995)", "949", 800, true);
     desk.folder("/Filmy/Stare/Heat (1995)");
     desk.file("/Filmy/Stare/Heat (1995)/Heat (1995).mkv", "another Heat");
@@ -1111,7 +1111,7 @@ TRIAL("Reviewing: folders not needed, the subtitles beside the film") {
         Scene scene{{.screen = {150, 46}}};
 
         desk.folder("/Filmy");
-        tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+        tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
         film(desk, "/Filmy/Diuna (2021)", "Diuna (2021)", "", 800, true);
         desk.folder("/Filmy/Diuna (2021)/Subs");
         desk.file("/Filmy/Diuna (2021)/Subs/Polish.srt", "napisy");
@@ -1205,7 +1205,7 @@ TRIAL("Reviewing: a description of another film, replaced from the source") {
     const std::string rejs = R"(<?xml version="1.0"?><movie><title>Rejs</title><year>1970</year><uniqueid type="tmdb">7</uniqueid></movie>)";
 
     desk.folder("/Filmy");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
     film(desk, "/Filmy/Seksmisja (1984)", "Seksmisja (1984)", "", 800, true);
     desk.file("/Filmy/Seksmisja (1984)/movie.nfo", rejs);
     film(desk, "/Filmy/Blade Runner (1982)", "Blade Runner (1982)", "78", 800, true);
@@ -1282,7 +1282,7 @@ TRIAL("Reviewing: an album with a gap and a track in two formats, its twins sett
     };
 
     desk.folder("/Muzyka");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
     desk.folder(album);
     desk.file(album + "/01 - Hej.mp3", tagged("Hej", "1"));
     desk.file(album + "/02 - Wódka.mp3", tagged("Wódka", "2"));
@@ -1365,7 +1365,7 @@ TRIAL("Reviewing: one series under the years of its seasons joined in the first"
     Scene scene{{.screen = {150, 46}}};
 
     desk.folder("/Filmy");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 
     for (const auto& [year, season] : std::vector<std::pair<std::string, std::string>>{{"2016", "01"}, {"2016", "02"}, {"2020", "03"}, {"2022", "05"}}) {
         desk.folder("/Filmy/Nazwa (" + year + ")/Season " + season);
@@ -1420,7 +1420,7 @@ TRIAL("Reviewing: a series in two folders joined, a film spelled by its descript
     const std::string twin = "/Filmy/Slepnac od swiatel (2018)";
 
     desk.folder("/Filmy");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
     desk.folder(proper + "/Season 01");
     desk.file(proper + "/tvshow.nfo", R"(<?xml version="1.0"?><tvshow><title>Ślepnąc od świateł</title><uniqueid type="tmdb">83941</uniqueid></tvshow>)");
 
@@ -1505,7 +1505,7 @@ TRIAL("Reviewing: one film in two folders, titled by the library's rule") {
 
         library.titling = titling;
         desk.folder("/Filmy");
-        tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, library));
+        tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, library));
         desk.folder(original);
         desk.file(original + "/Once Upon a Time in America (1984).mkv", "the original");
         desk.file(original + "/movie.nfo", told);
@@ -1625,7 +1625,7 @@ TRIAL("Reviewing: a thousand items, the list built now and then while they are w
     Scene scene{{.screen = {150, 46}}};
 
     desk.folder("/Filmy");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 
     for (int at = 0; at < 1000; ++at) {
         const std::string title = "Film " + std::to_string(at) + " (" + std::to_string(1950 + at % 70) + ")";

@@ -45,7 +45,7 @@ public:
 
     void point_at_kind();
 
-    void learned(std::size_t kept, std::size_t removed);
+    void show_lessons(std::size_t kept, std::size_t removed);
 
 private:
     enum class Pick {
@@ -96,9 +96,9 @@ private:
 
     class Rows;
 
-    void chosen(std::size_t row);
+    void choose(std::size_t row);
 
-    void unasked();
+    void withdraw_question();
 
     [[nodiscard]] bool picked(Pick one) const;
 
@@ -152,18 +152,18 @@ public:
 
     [[nodiscard]] const std::string& trouble() const { return trouble_; }
 
-    void found();
+    void found_as_chosen();
 
     void cancel();
 
 private:
-    [[nodiscard]] tal::Task<void> looked();
+    [[nodiscard]] tal::Task<void> look_at_root();
 
-    [[nodiscard]] tal::Task<void> counted();
+    [[nodiscard]] tal::Task<void> count();
 
     [[nodiscard]] tal::Task<void> founding();
 
-    void restated();
+    void tell_restated();
 
     tal::Port<tal::fs::Files> files_;
     tal::Path root_;
@@ -194,7 +194,7 @@ public:
 private:
     [[nodiscard]] FoundingCard& founding_card() const;
 
-    void shown();
+    void show();
 
     tal::Label* heading_ = nullptr;
     tal::Label* note_ = nullptr;

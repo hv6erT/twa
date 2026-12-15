@@ -182,7 +182,7 @@ private:
 
     [[nodiscard]] tal::Task<void> carry_out();
 
-    [[nodiscard]] tal::Task<void> folds_kept(std::vector<std::string> folded);
+    [[nodiscard]] tal::Task<void> keep_folds(std::vector<std::string> folded);
 
     std::shared_ptr<Intake> intake_;
     std::shared_ptr<Suggestions> suggestions_;

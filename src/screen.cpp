@@ -174,7 +174,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     imdb_ = std::make_shared<ImdbSource>(files_);
     imdb_->place(imdb_folder(options_->settings().where()));
     every_source_.push_back(imdb_);
-    works_.run(imdb_dated_again());
+    works_.run(reread_imdb_date());
 
     tal::Column& column = children().add<tal::Column>();
     tal::Row& over = column.children().add<tal::Row>();
@@ -208,7 +208,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     naming_said_->share(tal::Share{1, 0});
     foot_->choose(bar);
     add_commands();
-    keys_checked();
+    check_keys();
     menu_ = std::make_unique<MainMenu>(*menubar_, commands_);
     list_commands();
     journal_->most(static_cast<std::size_t>(options_->journal_most()));
@@ -283,7 +283,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
 
     workspace_->favourites(options_->favourites());
 
-    panes_hinted();
+    hint_panes();
 
     first_ = tal::json::written(recorded(), true);
 
@@ -379,8 +379,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(operations_->on<tal::Changes>([this](tal::Changes&) {
         actions_->ask();
         actions_->show_sum();
-        logs_held();
-        imdb_followed();
+        hold_logs();
+        follow_imdb_fetch();
 
         if (quitting_ && !operations_->busy()) {
             quitting_ = false;
@@ -463,26 +463,26 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<Filtered>([this](Filtered& what) { options_->filtering(what.how); }));
     hooks_.add(workspace_->on<OptionAsked>([this](OptionAsked& what) { change_option(what); }));
     hooks_.add(workspace_->on<TaskAsked>([this](TaskAsked& what) { answer_task(what); }));
-    hooks_.add(operations_->on<tal::Changes>([this](tal::Changes&) { reviews_pruned(); }));
+    hooks_.add(operations_->on<tal::Changes>([this](tal::Changes&) { prune_reviews(); }));
     hooks_.add(workspace_->on<SaveAsked>([this](SaveAsked& what) { actions_->saving(what.card, what.changes); }));
     hooks_.add(workspace_->on<LinkGiven>([this](LinkGiven& what) { works_.run(seek_link(what.where, what.typed)); }));
-    hooks_.add(workspace_->on<SaveEnded>([this](SaveEnded& what) { save_ended(what.card); }));
+    hooks_.add(workspace_->on<SaveEnded>([this](SaveEnded& what) { finish_saving(what.card); }));
     hooks_.add(workspace_->on<CheckAsked>([this](CheckAsked& what) { actions_->checking(what.card); }));
     hooks_.add(workspace_->on<ChecksAsked>([this](ChecksAsked& what) { actions_->look_up(what.card); }));
     hooks_.add(workspace_->on<ReportAsked>([this](ReportAsked& what) { ask_report(what.card, what.at); }));
-    hooks_.add(workspace_->on<SideShowAsked>([this](SideShowAsked& what) { side_shown(what.card, what.entry); }));
+    hooks_.add(workspace_->on<SideShowAsked>([this](SideShowAsked& what) { show_side(what.card, what.entry); }));
     hooks_.add(workspace_->on<SideTrashAsked>([this](SideTrashAsked& what) { actions_->trashing(what.card.files(), {what.entry}, false, true); }));
     hooks_.add(workspace_->on<ReleasesAsked>([this](ReleasesAsked& what) {
         const std::vector<std::shared_ptr<Source>> music = consulted(true);
         const auto found = std::find_if(music.begin(), music.end(), [](const std::shared_ptr<Source>& one) { return one->id() == "musicbrainz"; });
 
-        lookups_->asked(what.card, found != music.end() ? *found : nullptr, what.again);
+        lookups_->look_up(what.card, found != music.end() ? *found : nullptr, what.again);
     }));
     hooks_.add(workspace_->on<ValuesAsked>([this](ValuesAsked& what) { ask_values(what); }));
-    hooks_.add(workspace_->on<TreeOpened>([this](TreeOpened& what) { tree_opened(what.where); }));
+    hooks_.add(workspace_->on<TreeOpened>([this](TreeOpened& what) { open_from_tree(what.where); }));
     hooks_.add(workspace_->on<AboutAsked>([this](AboutAsked& what) {
         if (what.what == AboutAsked::What::licence) show_licence(what.licence);
-        else settings_shown(what.settings);
+        else show_settings_file(what.settings);
     }));
     hooks_.add(workspace_->on<GoAsked>([this](GoAsked&) { commands_.find("folder-go")->run(); }));
     hooks_.add(workspace_->on<LoginAsked>([this](LoginAsked& what) { logins_->logging_in(what); }));
@@ -1099,7 +1099,7 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
         made->icon("command.properties");
         popup->separator();
         hooks_.add(made->on<tal::Run>([this, held](tal::Run&) {
-            if (const std::shared_ptr<FolderCard> one = held.lock()) works_.run(folder_shown(one->files(), one->folder()));
+            if (const std::shared_ptr<FolderCard> one = held.lock()) works_.run(show_folder_properties(one->files(), one->folder()));
         }));
         popup->offer(made);
     }
@@ -1218,7 +1218,7 @@ tal::Task<void> Screen::pastable(std::shared_ptr<tal::Action> paste) {
 
 // The properties of the folder `folder` itself, looked up through `files`, in a card of their own
 // in the pane beside the active one.
-tal::Task<void> Screen::folder_shown(tal::Port<tal::fs::Files> files, tal::Path folder) {
+tal::Task<void> Screen::show_folder_properties(tal::Port<tal::fs::Files> files, tal::Path folder) {
     tal::Task<std::optional<tal::fs::Entry>> looking = files->look(folder);
     std::optional<tal::fs::Entry> entry = co_await std::move(looking);
     Pane* from = workspace_->active();
@@ -1455,7 +1455,7 @@ void Screen::retarget() {
 // the folder cards share (`FolderCard::hold`): such a log is not one that stopped. The cards in a
 // library no operation holds any more read their folder again, so that they say whether what
 // ended there stopped short.
-void Screen::logs_held() {
+void Screen::hold_logs() {
     std::set<std::string> now;
 
     for (const std::shared_ptr<Operation>& one : operations_->all())
@@ -1653,7 +1653,7 @@ void Screen::show_tree() {
 
 // Enter in a tree on `folder`: the folder card it leads shows it and takes the focus; a tree that
 // leads none gets a new one in a pane beside it, which it leads.
-void Screen::tree_opened(const tal::Path& folder) {
+void Screen::open_from_tree(const tal::Path& folder) {
     Pane* from = workspace_->active();
     auto* tree = from != nullptr ? dynamic_cast<TreeCard*>(from->card()) : nullptr;
 
@@ -1843,7 +1843,7 @@ PropertiesCard* Screen::properties_card() const {
 
 // Enter in the comparison of `card`: the card of `entry` alone in the pane of the comparison, which
 // it covers until Esc closes it (`PropertiesCard::passing`).
-void Screen::side_shown(PropertiesCard& card, const tal::fs::Entry& entry) {
+void Screen::show_side(PropertiesCard& card, const tal::fs::Entry& entry) {
     Pane* pane = workspace_->pane_of(card);
 
     if (pane == nullptr) return;
@@ -1971,15 +1971,15 @@ void Screen::ask_report(PropertiesCard& card, std::optional<tal::Spot> at) {
         popup->add(made, made->on<tal::Run>([what](tal::Run&) { what(); }));
     };
 
-    choice(choices::copy_text::text(), choices::copy_text::key(), [this, kept, text] { works_.run(report_copied(kept, text)); });
-    choice(choices::copy_json::text(), choices::copy_json::key(), [this, kept, json] { works_.run(report_copied(kept, json)); });
-    choice(choices::save_text::text(), choices::save_text::key(), [this, kept, files, where = report_destination(entries, false), text] { works_.run(report_saved(kept, files, where, text)); });
-    choice(choices::save_json::text(), choices::save_json::key(), [this, kept, files, where = report_destination(entries, true), json] { works_.run(report_saved(kept, files, where, json)); });
+    choice(choices::copy_text::text(), choices::copy_text::key(), [this, kept, text] { works_.run(copy_report(kept, text)); });
+    choice(choices::copy_json::text(), choices::copy_json::key(), [this, kept, json] { works_.run(copy_report(kept, json)); });
+    choice(choices::save_text::text(), choices::save_text::key(), [this, kept, files, where = report_destination(entries, false), text] { works_.run(save_report(kept, files, where, text)); });
+    choice(choices::save_json::text(), choices::save_json::key(), [this, kept, files, where = report_destination(entries, true), json] { works_.run(save_report(kept, files, where, json)); });
     pop(popup, at);
 }
 
 // Puts `text` on the clipboard; the card `card`, while it lives, says whether it went there.
-tal::Task<void> Screen::report_copied(std::weak_ptr<PropertiesCard> card, std::string text) {
+tal::Task<void> Screen::copy_report(std::weak_ptr<PropertiesCard> card, std::string text) {
     bool went = false;
 
     try {
@@ -1995,7 +1995,7 @@ tal::Task<void> Screen::report_copied(std::weak_ptr<PropertiesCard> card, std::s
 // Writes `text` to `where` through `files`; a file there already is not written over unless the
 // card `card` asked about it the last time (`PropertiesCard::overwrites`), else it asks now. The
 // card, while it lives, says how it went.
-tal::Task<void> Screen::report_saved(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, tal::Path where, std::string text) {
+tal::Task<void> Screen::save_report(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, tal::Path where, std::string text) {
     const std::string name{where.name()};
     bool over = false;
     bool there = false;
@@ -2085,7 +2085,7 @@ void Screen::ask_values(const ValuesAsked& what) {
 
 // A card of properties ended a save: one asked to close when saved closes, and once every card
 // asked to save before quitting has saved, twa quits (`quitting`); one that failed stays.
-void Screen::save_ended(PropertiesCard& card) {
+void Screen::finish_saving(PropertiesCard& card) {
     std::erase_if(closing_, [this, &card](const std::weak_ptr<PropertiesCard>& one) {
         const std::shared_ptr<PropertiesCard> held = one.lock();
 
@@ -2389,7 +2389,7 @@ void Screen::show_queue() { actions_->show_queue(); }
 // (`ReleaseLookups`). A window any of them wants opens over the screen (`WindowWanted`); a copy or
 // move the commands on files ask for goes into the queue as it comes into a library (`arriving`),
 // a place they ask to forget is forgotten by the places of the network, and a library whose
-// removal they ask for is shown in the options for it (`removal_shown`).
+// removal they ask for is shown in the options for it (`show_removal`).
 void Screen::make_parts() {
     library_ = std::make_unique<LibraryDesk>(files_, *workspace_, operations_);
     logins_ = std::make_unique<ShareLogins>(*workspace_, journal_, processes_, clipboard_);
@@ -2402,9 +2402,9 @@ void Screen::make_parts() {
     hooks_.add(logins_->on<WindowWanted>(over));
     hooks_.add(actions_->on<WindowWanted>(over));
     hooks_.add(actions_->on<ArrivalAsked>([this](ArrivalAsked& what) { works_.run(arriving(what.kind, what.files, what.entries, what.to)); }));
-    hooks_.add(actions_->on<LibraryRemovalAsked>([this](LibraryRemovalAsked& what) { removal_shown(what.root); }));
+    hooks_.add(actions_->on<LibraryRemovalAsked>([this](LibraryRemovalAsked& what) { show_removal(what.root); }));
     hooks_.add(actions_->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { logins_->forgetting(what.share); }));
-    hooks_.add(actions_->on<NamingShown>([this](NamingShown& what) { naming_shown(what); }));
+    hooks_.add(actions_->on<NamingShown>([this](NamingShown& what) { show_naming(what); }));
 }
 
 // Ctrl+Y: the change undone last is done again, as an operation of the queue; nothing when there is
@@ -2453,7 +2453,7 @@ void Screen::quitting() {
 
 // The hints of an empty pane with the keys bound now: a new card, carrying one there, the layout
 // (a command without a key gives no line).
-void Screen::panes_hinted() {
+void Screen::hint_panes() {
     std::vector<std::string> lines;
 
     if (const std::optional<tal::Key> key = commands_.find("card-new")->key()) lines.push_back(said::panes::new_card(tal::to_string(*key)));
@@ -2548,7 +2548,7 @@ void Screen::pop(std::shared_ptr<Popup> popup, std::optional<tal::Spot> at) {
 // How a name given on the spot stands (`what`), in the foot in place of its bar: the title of what
 // is done (class "naming-title") and the keys that work (class "naming"), or, while the name is
 // wrong, why (the title in the class "wrong" too); the bar again once the naming ends.
-void Screen::naming_shown(const NamingShown& what) {
+void Screen::show_naming(const NamingShown& what) {
     if (what.what == NamingShown::What::none) {
         if (foot_->chosen() == naming_) foot_->choose(*bar_);
 

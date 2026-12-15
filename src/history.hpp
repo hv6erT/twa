@@ -67,11 +67,11 @@ private:
         bool replaying = false;
     };
 
-    void queued(Job job);
+    void queue(Job job);
 
-    [[nodiscard]] tal::Task<void> drained();
+    [[nodiscard]] tal::Task<void> drain();
 
-    [[nodiscard]] tal::Task<void> written(Job job);
+    [[nodiscard]] tal::Task<void> write(Job job);
 
     [[nodiscard]] tal::Task<std::optional<tal::Path>> root_of(tal::Path place);
 

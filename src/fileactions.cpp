@@ -100,9 +100,9 @@ void FileActions::discard(bool erase) {
 }
 
 // `entries` to go into the trash (for good: `erase`; `asking` always) among which stands a `.twa`:
-// in a library, the window that asks whether it is to be removed (`den_asked`); anywhere else they
+// in a library, the window that asks whether it is to be removed (`ask_about_den`); anywhere else they
 // go as any others (`throw_away`).
-tal::Task<void> FileActions::den_weighed(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking) {
+tal::Task<void> FileActions::weigh_den(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking) {
     const tal::Path root = entries[*den_of(entries)].where.parent();
     bool library = false;
 
@@ -111,7 +111,7 @@ tal::Task<void> FileActions::den_weighed(tal::Port<tal::fs::Files> files, std::v
     } catch (const tal::Trouble&) {
     }
 
-    if (library) den_asked(std::move(files), root, std::move(entries), erase ? Leaving::erase : Leaving::trash);
+    if (library) ask_about_den(std::move(files), root, std::move(entries), erase ? Leaving::erase : Leaving::trash);
     else throw_away(std::move(files), std::move(entries), erase, asking);
 }
 
@@ -122,7 +122,7 @@ tal::Task<void> FileActions::den_weighed(tal::Port<tal::fs::Files> files, std::v
 // without it (`throw_away`, or a move told by `ArrivalAsked`), and Cancel lets nothing go. "Yes"
 // goes on to the removal in the options of the library, which asks for its name
 // (`LibraryRemovalAsked`).
-void FileActions::den_asked(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<tal::fs::Entry> entries, Leaving how, tal::Path to) {
+void FileActions::ask_about_den(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<tal::fs::Entry> entries, Leaving how, tal::Path to) {
     const std::optional<std::size_t> at = den_of(entries);
 
     if (!at) return;
@@ -173,12 +173,12 @@ void FileActions::den_asked(tal::Port<tal::fs::Files> files, tal::Path root, std
 }
 
 // The entries `entries` on `files` into the trash, or for good (`erase`), as `throw_away` says; the
-// `.twa` of a library among them is weighed first (`den_weighed`).
+// `.twa` of a library among them is weighed first (`weigh_den`).
 void FileActions::trashing(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking) {
     if (entries.empty()) return;
 
     if (den_of(entries)) {
-        works_.run(den_weighed(std::move(files), std::move(entries), erase, asking));
+        works_.run(weigh_den(std::move(files), std::move(entries), erase, asking));
 
         return;
     }
@@ -252,18 +252,18 @@ void FileActions::follow_naming(Card& card, bool making) {
 
         if (auto* naming = dynamic_cast<Nameable*>(one.get())) works_.run(give_name(held, naming->files(), what.from, what.to));
     }));
-    naming_.add(card.on<NamingChanged>([this, held, making](NamingChanged&) { naming_told(held, making); }));
+    naming_.add(card.on<NamingChanged>([this, held, making](NamingChanged&) { tell_naming(held, making); }));
     naming_.add(card.on<NamingEnded>([this](NamingEnded&) {
         NamingShown told_on{NamingShown::What::none, {}, {}};
 
         tell(told_on);
     }));
-    naming_told(held, making);
+    tell_naming(held, making);
 }
 
 // Tells how the naming in `card` stands (`NamingShown`): what is done (a new folder's name, when
 // `making`), the flaw of the name typed, and the name a new folder left empty gets.
-void FileActions::naming_told(const std::weak_ptr<Card>& card, bool making) {
+void FileActions::tell_naming(const std::weak_ptr<Card>& card, bool making) {
     const std::shared_ptr<Card> one = card.lock();
     const auto* naming = dynamic_cast<const Nameable*>(one.get());
 

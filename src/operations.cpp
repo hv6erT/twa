@@ -648,8 +648,8 @@ tal::Task<void> Operation::log_step(std::size_t step, bool doing) {
     }
 }
 
-// Carries out the steps of the log not done, in order: a folder to clear (`cleared`), a step done
-// already (`found_done`), else the step itself (`stepped`) once its target is free (`unblocked`).
+// Carries out the steps of the log not done, in order: a folder to clear (`clear_step`), a step done
+// already (`found_done`), else the step itself (`carry_out_step`) once its target is free (`unblocked`).
 // The steps done before that no record of the journal has are traced first; then each step done is
 // traced as it goes, and noted so in the log. A step that fails asks whether to try it again, skip
 // it (and the steps inside its target) or stop, the log keeping why.
@@ -661,7 +661,7 @@ tal::Task<void> Operation::finish_log() {
             step.noted = true;
         }
 
-    tal::Task<void> noting = log_written(files_, root_, *log_);
+    tal::Task<void> noting = write_log(files_, root_, *log_);
 
     co_await std::move(noting);
 
@@ -680,7 +680,7 @@ tal::Task<void> Operation::finish_log() {
         tell_changed();
 
         if (log_->steps[at].deed == TidyStep::Deed::clear) {
-            tal::Task<void> clearing = cleared(files_, root_, *log_, log_->steps[at]);
+            tal::Task<void> clearing = clear_step(files_, root_, *log_, log_->steps[at]);
 
             co_await std::move(clearing);
             ++done_;
@@ -708,7 +708,7 @@ tal::Task<void> Operation::finish_log() {
             std::string failed;
 
             try {
-                tal::Task<void> stepping = stepped(files_, root_, *log_, log_->steps[at]);
+                tal::Task<void> stepping = carry_out_step(files_, root_, *log_, log_->steps[at]);
 
                 co_await std::move(stepping);
                 went = true;
@@ -734,7 +734,7 @@ tal::Task<void> Operation::finish_log() {
                 skipped_.push_back(concerned.where);
                 skip_from(at);
 
-                tal::Task<void> writing = log_written(files_, root_, *log_);
+                tal::Task<void> writing = write_log(files_, root_, *log_);
 
                 co_await std::move(writing);
                 ++done_;
@@ -751,7 +751,7 @@ tal::Task<void> Operation::finish_log() {
 
             carried_step.noted = true;
 
-            tal::Task<void> writing = log_written(files_, root_, *log_);
+            tal::Task<void> writing = write_log(files_, root_, *log_);
 
             co_await std::move(writing);
         }
@@ -817,7 +817,7 @@ tal::Task<Operation::Passage> Operation::unblocked(std::size_t at) {
         }
     }
 
-    tal::Task<void> writing = log_written(files_, root_, *log_);
+    tal::Task<void> writing = write_log(files_, root_, *log_);
 
     co_await std::move(writing);
 
@@ -840,7 +840,7 @@ void Operation::skip_from(std::size_t at) {
     }
 }
 
-// Takes back the steps of the log that were done or begun, the last first (`stepped_back`), the log
+// Takes back the steps of the log that were done or begun, the last first (`take_step_back`), the log
 // written after each; a step that will not go back asks whether to try it again, leave it as it is
 // or stop, the log kept with why.
 tal::Task<void> Operation::take_back_log() {
@@ -856,7 +856,7 @@ tal::Task<void> Operation::take_back_log() {
             std::string failed;
 
             try {
-                tal::Task<void> stepping = stepped_back(files_, log_->steps[at]);
+                tal::Task<void> stepping = take_step_back(files_, log_->steps[at]);
 
                 co_await std::move(stepping);
 
@@ -883,7 +883,7 @@ tal::Task<void> Operation::take_back_log() {
             break;
         }
 
-        tal::Task<void> writing = log_written(files_, root_, *log_);
+        tal::Task<void> writing = write_log(files_, root_, *log_);
 
         co_await std::move(writing);
         ++done_;
@@ -1376,7 +1376,7 @@ tal::Task<void> Operation::alter(tal::Path where, Alteration one) {
     }
 
     if (one.photo) {
-        tal::Task<void> writing = photo_written(where, *one.photo, files_);
+        tal::Task<void> writing = write_photo(where, *one.photo, files_);
 
         co_await std::move(writing);
     }

@@ -114,21 +114,21 @@ public:
 
     tal::Task<void> keep_key(std::weak_ptr<KeyForm> form, std::string source, std::optional<std::string> key, bool checked);
 
-    void imdb_asked(bool adding = false);
+    void ask_imdb(bool adding = false);
 
-    tal::Task<void> imdb_sized(std::weak_ptr<ImdbForm> form);
+    tal::Task<void> ask_imdb_sizes(std::weak_ptr<ImdbForm> form);
 
-    tal::Task<void> imdb_removed();
+    tal::Task<void> remove_imdb();
 
-    tal::Task<void> imdb_dated_again();
+    tal::Task<void> reread_imdb_date();
 
-    void imdb_followed();
+    void follow_imdb_fetch();
 
     [[nodiscard]] static std::string refusal_of(const tal::net::Response& answer);
 
     void show_options(OptionsPart part = OptionsPart::look);
 
-    void removal_shown(const tal::Path& root);
+    void show_removal(const tal::Path& root);
 
     void show_context_menu(FolderView& view, tal::Spot at);
 
@@ -150,7 +150,7 @@ public:
 
     void relocate(const std::vector<Operation::Trace>& traces, bool undoing);
 
-    void logs_held();
+    void hold_logs();
 
     [[nodiscard]] PropertiesCard* properties_card() const;
 
@@ -189,7 +189,7 @@ private:
 
     tal::Task<void> pastable(std::shared_ptr<tal::Action> paste);
 
-    tal::Task<void> folder_shown(tal::Port<tal::fs::Files> files, tal::Path folder);
+    tal::Task<void> show_folder_properties(tal::Port<tal::fs::Files> files, tal::Path folder);
 
     void add_commands();
 
@@ -207,21 +207,21 @@ private:
 
     void add_sorting_commands();
 
-    void keys_checked();
+    void check_keys();
 
     void about();
 
     void show_licence(Licence which);
 
-    void settings_shown(const tal::Path& file);
+    void show_settings_file(const tal::Path& file);
 
     void ask_report(PropertiesCard& card, std::optional<tal::Spot> at);
 
-    [[nodiscard]] tal::Task<void> report_copied(std::weak_ptr<PropertiesCard> card, std::string text);
+    [[nodiscard]] tal::Task<void> copy_report(std::weak_ptr<PropertiesCard> card, std::string text);
 
-    [[nodiscard]] tal::Task<void> report_saved(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, tal::Path where, std::string text);
+    [[nodiscard]] tal::Task<void> save_report(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, tal::Path where, std::string text);
 
-    void side_shown(PropertiesCard& card, const tal::fs::Entry& entry);
+    void show_side(PropertiesCard& card, const tal::fs::Entry& entry);
 
     void answer_task(const TaskAsked& what);
 
@@ -239,7 +239,7 @@ private:
 
     void apply_skin();
 
-    [[nodiscard]] tal::Task<void> respoken();
+    [[nodiscard]] tal::Task<void> speak_chosen();
 
     [[nodiscard]] tal::Task<void> read_translations(tal::Path folder, bool first);
 
@@ -259,21 +259,21 @@ private:
 
     std::shared_ptr<IntakeForm> intaken(const std::shared_ptr<Intake>& intake, std::shared_ptr<Suggestions> suggestions = nullptr);
 
-    [[nodiscard]] tal::Task<void> missing_copied(std::string text);
+    [[nodiscard]] tal::Task<void> copy_missing(std::string text);
 
     std::shared_ptr<MemoryForm> gathered(const std::shared_ptr<MemoryIntake>& intake);
 
-    void gathering_done(std::weak_ptr<MemoryIntake> intake);
+    void let_go_gathering_later(std::weak_ptr<MemoryIntake> intake);
 
-    [[nodiscard]] tal::Task<void> gathering_let_go(std::weak_ptr<MemoryIntake> intake);
+    [[nodiscard]] tal::Task<void> let_go_gathering(std::weak_ptr<MemoryIntake> intake);
 
-    void intake_done(std::weak_ptr<Intake> intake);
+    void let_go_intake_later(std::weak_ptr<Intake> intake);
 
-    [[nodiscard]] tal::Task<void> intake_let_go(std::weak_ptr<Intake> intake);
+    [[nodiscard]] tal::Task<void> let_go_intake(std::weak_ptr<Intake> intake);
 
-    void intake_heard(const std::shared_ptr<Intake>& intake);
+    void listen_to_intake(const std::shared_ptr<Intake>& intake);
 
-    void gathering_heard(const std::shared_ptr<MemoryIntake>& intake);
+    void listen_to_gathering(const std::shared_ptr<MemoryIntake>& intake);
 
     void reviewing();
 
@@ -283,9 +283,9 @@ private:
 
     [[nodiscard]] std::shared_ptr<Operation> review_of(const tal::Path& root) const;
 
-    void review_forgotten(const tal::Path& root);
+    void forget_review(const tal::Path& root);
 
-    void reviews_pruned();
+    void prune_reviews();
 
     [[nodiscard]] tal::Task<void> seek_link(tal::Path where, std::string typed);
 
@@ -293,7 +293,7 @@ private:
 
     void ask_values(const ValuesAsked& what);
 
-    void save_ended(PropertiesCard& card);
+    void finish_saving(PropertiesCard& card);
 
     [[nodiscard]] bool kept_unsaved();
 
@@ -317,7 +317,7 @@ private:
 
     void show_tree();
 
-    void tree_opened(const tal::Path& folder);
+    void open_from_tree(const tal::Path& folder);
 
     void pin(const tal::Path& folder);
 
@@ -333,7 +333,7 @@ private:
 
     void pop(std::shared_ptr<Popup> popup, std::optional<tal::Spot> at);
 
-    void naming_shown(const NamingShown& what);
+    void show_naming(const NamingShown& what);
 
     [[nodiscard]] tal::Layers* layers() const;
 
@@ -349,7 +349,7 @@ private:
 
     [[nodiscard]] std::vector<Offer> offered(const FolderCard& from) const;
 
-    void panes_hinted();
+    void hint_panes();
 
     void show_bar_again();
 

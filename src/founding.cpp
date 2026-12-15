@@ -84,7 +84,7 @@ LibraryChoices::LibraryChoices() : rows_(std::make_shared<Rows>()) {
     hooks_.add(list_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         if (forgetting_ && what.key == tal::Key{tal::Code::escape}) {
             what.take();
-            unasked();
+            withdraw_question();
 
             return;
         }
@@ -92,14 +92,14 @@ LibraryChoices::LibraryChoices() : rows_(std::make_shared<Rows>()) {
         if (what.key != *tal::Key::from_string("Space")) return;
 
         what.take();
-        chosen(*list_->current);
+        choose(*list_->current);
     }));
     hooks_.add(list_->on<tal::Changed>([this](tal::Changed& what) {
-        if (what.of(list_->current) && forgetting_ && (*list_->current >= lines_.size() || lines_[*list_->current].pick != Pick::forget)) unasked();
+        if (what.of(list_->current) && forgetting_ && (*list_->current >= lines_.size() || lines_[*list_->current].pick != Pick::forget)) withdraw_question();
     }));
     hooks_.add(list_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
-        chosen(what.row);
+        choose(what.row);
     }));
 
     // The marks are glyphs, which change with the skin and with letters only.
@@ -283,14 +283,14 @@ bool LibraryChoices::picked(Pick one) const {
 
 // How many lessons the review of the library learned, that it keeps and that it removes: shown
 // under its reports, with the row that forgets them (a library of films only).
-void LibraryChoices::learned(std::size_t kept, std::size_t removed) {
+void LibraryChoices::show_lessons(std::size_t kept, std::size_t removed) {
     lessons_ = {kept, removed};
     forgetting_ = false;
     show(library_, holding_why_, server_why_);
 }
 
 // The question whether to forget the lessons taken back, the row as it was.
-void LibraryChoices::unasked() {
+void LibraryChoices::withdraw_question() {
     forgetting_ = false;
     show(library_, holding_why_, server_why_);
 }
@@ -299,7 +299,7 @@ void LibraryChoices::unasked() {
 // nothing. A kind chosen shows its own groups, the cursor staying on it. Forgetting the lessons
 // asks first, in its row; taken again, it is told (`LessonsForgotten`); without lessons it does
 // nothing.
-void LibraryChoices::chosen(std::size_t row) {
+void LibraryChoices::choose(std::size_t row) {
     if (row >= lines_.size() || !lines_[row].pick) return;
 
     if (*lines_[row].pick == Pick::forget) {
@@ -369,7 +369,7 @@ void LibraryChoices::chosen(std::size_t row) {
 // The card that founds a library at `root` of `files`: it reads what `.twa` there says, then counts
 // the films, the sound and the NFO files under it, a folder at a time, guessing what the library
 // holds from that until a choice is made.
-FoundingCard::FoundingCard(tal::Port<tal::fs::Files> files, tal::Path root) : files_(std::move(files)), root_(std::move(root)) { reads_.run(looked()); }
+FoundingCard::FoundingCard(tal::Port<tal::fs::Files> files, tal::Path root) : files_(std::move(files)), root_(std::move(root)) { reads_.run(look_at_root()); }
 
 // Its reading and founding end with it.
 FoundingCard::~FoundingCard() {
@@ -387,7 +387,7 @@ std::shared_ptr<View> FoundingCard::viewed() { return std::make_shared<FoundingV
 void FoundingCard::library(Library given) {
     chosen_ = true;
     library_ = given;
-    restated();
+    tell_restated();
 }
 
 // Up to three examples of names, each as it lies now and where tidying puts it as chosen: of films
@@ -441,12 +441,12 @@ std::vector<std::pair<std::string, std::string>> FoundingCard::examples() const 
 // Founds the library as chosen: setting aside the `.twa` of the old twa first, which the button
 // of that card says it does; the card asks to be closed once it is done (`CloseAsked`), or says
 // why it was not.
-void FoundingCard::found() {
+void FoundingCard::found_as_chosen() {
     if (founding_ || shelf_.found == Found::library) return;
 
     founding_ = true;
     trouble_.clear();
-    restated();
+    tell_restated();
     works_.run(founding());
 }
 
@@ -458,16 +458,16 @@ void FoundingCard::cancel() {
 }
 
 // What `.twa` at the root says, then the count.
-tal::Task<void> FoundingCard::looked() {
+tal::Task<void> FoundingCard::look_at_root() {
     tal::Task<Shelf> reading = shelf_at(files_, root_);
 
     shelf_ = co_await std::move(reading);
 
     if (shelf_.found == Found::library) library_ = shelf_.library;
 
-    restated();
+    tell_restated();
 
-    tal::Task<void> counting = counted();
+    tal::Task<void> counting = count();
 
     co_await std::move(counting);
 }
@@ -477,7 +477,7 @@ tal::Task<void> FoundingCard::looked() {
 // neither the artwork of films nor of music among the photos; a folder that cannot be read is
 // passed by. The guess of what the library holds follows the count until a choice is made by hand.
 // Last, the first photos and sound files are read for the examples of names.
-tal::Task<void> FoundingCard::counted() {
+tal::Task<void> FoundingCard::count() {
     std::deque<tal::Path> waiting{root_};
 
     while (!waiting.empty()) {
@@ -525,7 +525,7 @@ tal::Task<void> FoundingCard::counted() {
 
         if (!chosen_ && shelf_.found != Found::library) library_.holding = guessed(census_);
 
-        if (census_.folders % told_every == 0) restated();
+        if (census_.folders % told_every == 0) tell_restated();
     }
 
     for (const std::vector<tal::Path>* samples : {&census_.pictures, &census_.songs}) {
@@ -541,7 +541,7 @@ tal::Task<void> FoundingCard::counted() {
     }
 
     counting_ = false;
-    restated();
+    tell_restated();
 }
 
 // Sets the old `.twa` aside when there is one, founds the library and asks to close the card; a
@@ -554,7 +554,7 @@ tal::Task<void> FoundingCard::founding() {
             (void)co_await std::move(moving);
         }
 
-        tal::Task<void> making = founded(files_, root_, library_);
+        tal::Task<void> making = found_library(files_, root_, library_);
 
         co_await std::move(making);
     } catch (const tal::Trouble& why) {
@@ -569,11 +569,11 @@ tal::Task<void> FoundingCard::founding() {
         co_return;
     }
 
-    restated();
+    tell_restated();
 }
 
 // The views are told the card changed (`Restated`).
-void FoundingCard::restated() {
+void FoundingCard::tell_restated() {
     Restated made;
 
     tell(made);
@@ -616,11 +616,11 @@ FoundingView::FoundingView(std::shared_ptr<FoundingCard> card) : View(card) {
     view.watch(choices_->list());
     view.watch(*found_);
     view.watch(*cancel_);
-    shown();
+    show();
 
-    hooks_.add(card->on<Restated>([this](Restated&) { shown(); }));
+    hooks_.add(card->on<Restated>([this](Restated&) { show(); }));
     hooks_.add(choices_->on<LibraryChosen>([this](LibraryChosen& what) { founding_card().library(what.library); }));
-    hooks_.add(found_->action().on<tal::Run>([this](tal::Run&) { founding_card().found(); }));
+    hooks_.add(found_->action().on<tal::Run>([this](tal::Run&) { founding_card().found_as_chosen(); }));
     hooks_.add(cancel_->action().on<tal::Run>([this](tal::Run&) { founding_card().cancel(); }));
     hooks_.add(choices_->list().on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         if (what.key != tal::Key{tal::Code::down} || *choices_->list().current + 1 < choices_->list().model().rows()) return;
@@ -651,7 +651,7 @@ FoundingCard& FoundingView::founding_card() const { return static_cast<FoundingC
 // choices with why (once counted, the cursor on the kind guessed where it stands on a kind and
 // nothing was chosen by hand), the examples, the button that founds (disabled for a library already, or
 // while founding) and a trouble when founding failed.
-void FoundingView::shown() {
+void FoundingView::show() {
     const FoundingCard& card = founding_card();
     const Census& census = card.census();
     const Shelf& shelf = card.shelf();

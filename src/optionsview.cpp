@@ -947,9 +947,9 @@ private:
         Sorting order = options().sorting();
 
         switch (one) {
-            case Pick::restored_all: options().restored(Restored::all); return;
-            case Pick::restored_folders: options().restored(Restored::folders); return;
-            case Pick::restored_none: options().restored(Restored::none); return;
+            case Pick::restored_all: options().set_restored(Restored::all); return;
+            case Pick::restored_folders: options().set_restored(Restored::folders); return;
+            case Pick::restored_none: options().set_restored(Restored::none); return;
             case Pick::start_current: options().card_start(CardStart::current); return;
             case Pick::start_home: options().card_start(CardStart::home); return;
             case Pick::start_computer: options().card_start(CardStart::computer); return;
@@ -1339,7 +1339,7 @@ private:
             if (found->second.library.holding == Holding::films) {
                 const ReviewMemory memory = co_await review_memory_at(card_.files(), *root_);
 
-                choices_->learned(lessons_kept(memory.lessons), memory.lessons.size() - lessons_kept(memory.lessons));
+                choices_->show_lessons(lessons_kept(memory.lessons), memory.lessons.size() - lessons_kept(memory.lessons));
             }
 
             auto removing = std::make_shared<tal::Action>(said::library::remove());
@@ -1389,7 +1389,7 @@ private:
             ReviewMemory memory = co_await review_memory_at(card_.files(), *root_);
 
             memory.lessons.clear();
-            co_await review_memory_kept(card_.files(), *root_, std::move(memory));
+            co_await keep_review_memory(card_.files(), *root_, std::move(memory));
         } catch (const tal::Trouble& why) {
             note_->text = said::library::options_unwritten(why.what());
 
@@ -1397,7 +1397,7 @@ private:
         }
 
         note_->text = std::string{};
-        choices_->learned(0, 0);
+        choices_->show_lessons(0, 0);
     }
 
     OptionGroup* group_ = nullptr;

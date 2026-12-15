@@ -169,7 +169,7 @@ std::string renamed_with(std::string_view name, std::string_view old_stem, std::
 tal::Task<void> put_aside_step(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path what, tal::Port<tal::Clock> clock, std::vector<Operation::Trace>& before, std::set<std::string>& noted) {
     if (!noted.insert("aside of " + what.text()).second) co_return;
 
-    co_await founded_down(files, root, library_trash(root), before, noted);
+    co_await note_folders_made(files, root, library_trash(root), before, noted);
 
     const std::string stem{what.stem()};
     const std::string extension{what.extension()};
@@ -203,7 +203,7 @@ tal::Task<tal::Bytes> sampled(tal::Port<tal::fs::Files> files, tal::Path where, 
 
 // Notes the folders from `root` down to `folder` that are not on `files` as made, before the
 // rest, each once (`noted`).
-tal::Task<void> founded_down(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Operation::Trace>& before, std::set<std::string>& noted) {
+tal::Task<void> note_folders_made(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Operation::Trace>& before, std::set<std::string>& noted) {
     std::vector<tal::Path> chain;
 
     for (tal::Path at = folder; at.within(root) && !at.same(root); at = at.parent()) chain.push_back(at);
@@ -669,7 +669,7 @@ tal::Task<void> album_shelved(tal::Port<tal::fs::Files> files, tal::Path root, c
 
         if (standing) continue;
 
-        co_await founded_down(files, root, target.parent(), made.before, noted);
+        co_await note_folders_made(files, root, target.parent(), made.before, noted);
 
         tal::fs::Entry entry;
 
@@ -700,7 +700,7 @@ namespace {
 // blocked) is not placed and stays where it was, or goes into the library's trash when
 // `discarding` (a move into the library, `clock` stamping it); a folder placed whole goes file by
 // file under its target (but the subtitles `retargeted` elsewhere, beside their film), each file
-// judged by its path under the folder, the folders of the targets made first (`founded_down`).
+// judged by its path under the folder, the folders of the targets made first (`note_folders_made`).
 // With a move, the folders left go once empty, the deepest first, so that one that keeps junk
 // stays. Every file judged is noted in `seen`, with its target when it goes in.
 tal::Task<void> sieved(tal::Port<tal::fs::Files> files, tal::Path root, Vetting rules, std::shared_ptr<SieveMemory> memory, bool moving, Operation::Shelving& made, std::set<std::string>& noted,
@@ -750,7 +750,7 @@ tal::Task<void> sieved(tal::Port<tal::fs::Files> files, tal::Path root, Vetting 
                 continue;
             }
 
-            co_await founded_down(files, root, to.parent(), made.before, noted);
+            co_await note_folders_made(files, root, to.parent(), made.before, noted);
             made.placings.push_back(Operation::Placing{entry, to});
         }
     }
@@ -802,7 +802,7 @@ tal::Task<void> furnished(tal::Port<tal::fs::Files> files, tal::Path root, bool 
         const std::uint64_t size = one.content.size();
 
         co_await files->write(staged, std::move(one.content));
-        co_await founded_down(files, root, one.to.parent(), made.before, noted);
+        co_await note_folders_made(files, root, one.to.parent(), made.before, noted);
 
         tal::fs::Entry entry;
 
@@ -985,7 +985,7 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
 
                 for (std::size_t at = 1; at < parts.size(); ++at) to = to / parts[at];
 
-                co_await founded_down(files, root, to.parent(), made.before, noted);
+                co_await note_folders_made(files, root, to.parent(), made.before, noted);
 
                 for (const Companion& file : own) {
                     tal::fs::Entry entry;
@@ -1005,7 +1005,7 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
                     seasons.push_back(season);
             }
 
-            co_await founded_down(files, root, series, made.before, noted);
+            co_await note_folders_made(files, root, series, made.before, noted);
 
             const std::vector<tal::fs::Entry> loose = co_await listed_in(files, one.entry.where);
 
@@ -1058,7 +1058,7 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
             target = target.parent() / (std::string{target.stem()} + " - " + version_label(*one.clash, film->stem()) + (extension.empty() ? std::string{} : "." + extension));
         }
 
-        co_await founded_down(files, root, target.parent(), made.before, noted);
+        co_await note_folders_made(files, root, target.parent(), made.before, noted);
 
         const std::string old_stem{film->stem()};
         const std::string new_stem{target.stem()};

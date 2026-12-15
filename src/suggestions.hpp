@@ -391,7 +391,7 @@ inline constexpr std::string_view crew_wanted_key = "crew:wanted";
 
 [[nodiscard]] tal::Task<ReviewMemory> review_memory_at(tal::Port<tal::fs::Files> files, tal::Path root);
 
-[[nodiscard]] tal::Task<void> review_memory_kept(tal::Port<tal::fs::Files> files, tal::Path root, ReviewMemory memory);
+[[nodiscard]] tal::Task<void> keep_review_memory(tal::Port<tal::fs::Files> files, tal::Path root, ReviewMemory memory);
 
 [[nodiscard]] tal::Task<std::string> item_printed(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path where, bool foldered);
 
@@ -444,9 +444,9 @@ public:
 
     void unmark(std::size_t at);
 
-    [[nodiscard]] tal::Task<void> removals_learned();
+    [[nodiscard]] tal::Task<void> learn_removals();
 
-    void crew_renewed();
+    void take_crew();
 
     template <typename E>
     [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
@@ -466,7 +466,7 @@ private:
 
     void begin();
 
-    [[nodiscard]] tal::Task<void> memory_recalled();
+    [[nodiscard]] tal::Task<void> recall_memory();
 
     [[nodiscard]] tal::Task<void> appraise();
 
@@ -482,23 +482,23 @@ private:
 
     [[nodiscard]] tal::Task<void> find_gaps(Series one, RatingPrior prior);
 
-    [[nodiscard]] tal::Task<void> albums_counted(std::vector<std::size_t> placed);
+    [[nodiscard]] tal::Task<void> count_albums(std::vector<std::size_t> placed);
 
-    [[nodiscard]] tal::Task<void> albums_heard();
+    [[nodiscard]] tal::Task<void> listen_to_albums();
 
-    void music_found();
+    void find_music();
 
     [[nodiscard]] tal::Task<std::vector<Track>> album_measured(tal::Path folder, std::string place, std::string print, int now);
 
     [[nodiscard]] tal::Task<std::vector<AlbumRelease>> album_editions(std::optional<AlbumRelease> chosen, std::vector<Track> tracks, std::vector<tal::fs::Entry> files);
 
-    [[nodiscard]] tal::Task<void> memory_kept();
+    [[nodiscard]] tal::Task<void> keep_memory();
 
-    [[nodiscard]] tal::Task<void> collections_found(std::vector<Appraised> titles, RatingPrior prior);
+    [[nodiscard]] tal::Task<void> find_collections(std::vector<Appraised> titles, RatingPrior prior);
 
-    [[nodiscard]] tal::Task<void> discographies_found();
+    [[nodiscard]] tal::Task<void> find_discographies();
 
-    [[nodiscard]] tal::Task<void> creators_found(std::vector<Appraised> titles, RatingPrior prior, std::vector<std::uint32_t> counted);
+    [[nodiscard]] tal::Task<void> find_creators(std::vector<Appraised> titles, RatingPrior prior, std::vector<std::uint32_t> counted);
 
     void sift();
 

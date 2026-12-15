@@ -93,11 +93,11 @@ public:
     [[nodiscard]] bool printing() const { return draining_ || !waiting_.empty(); }
 
 private:
-    void queued(std::vector<Operation::Trace> traces);
+    void queue(std::vector<Operation::Trace> traces);
 
-    [[nodiscard]] tal::Task<void> drained();
+    [[nodiscard]] tal::Task<void> drain();
 
-    [[nodiscard]] tal::Task<void> printed(std::vector<Operation::Trace> traces);
+    [[nodiscard]] tal::Task<void> print(std::vector<Operation::Trace> traces);
 
     tal::Port<tal::fs::Files> files_;
     tal::Port<tal::Clock> clock_;

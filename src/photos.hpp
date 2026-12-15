@@ -33,7 +33,7 @@ struct PhotoMeta {
 
 [[nodiscard]] std::vector<tal::meta::Change> clearing(const std::vector<PhotoField>& cleared);
 
-[[nodiscard]] tal::Task<void> photo_written(tal::Path where, PhotoMeta meta, tal::Port<tal::fs::Files> files);
+[[nodiscard]] tal::Task<void> write_photo(tal::Path where, PhotoMeta meta, tal::Port<tal::fs::Files> files);
 
 [[nodiscard]] std::uint8_t turned(std::uint8_t orientation, bool right);
 

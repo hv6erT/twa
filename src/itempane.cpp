@@ -653,13 +653,13 @@ void FilesSection::show(const Intake& intake, std::size_t item) {
         line(keys, "hint");
     }
 
-    if (intake.reviewing()) folders_listed(one, widest);
+    if (intake.reviewing()) list_folders(one, widest);
 }
 
 // Under the files of the item `one` under review, the folders in it that are not needed
 // (`Intake::Item::nested`, found only when junk is reported): each that goes whole into the
 // library's trash, and each that goes once its subtitles are beside the film.
-void FilesSection::folders_listed(const Intake::Item& one, int widest) {
+void FilesSection::list_folders(const Intake::Item& one, int widest) {
     const auto listed = [this, &one, widest](const tal::Path& folder, const std::string& where) {
         const std::string place = fitted(under(one.entry.where, folder) + "/", widest);
         const std::string start = "– " + padded(place, widest) + "  ";
@@ -879,7 +879,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
             what.take();
 
             if (return_to_search()) {
-                search_focused();
+                refocus_search();
 
                 return;
             }
@@ -1083,7 +1083,7 @@ void ItemPane::albums(const Intake::Item* one) {
 
             held = std::make_unique<AlbumSeeking>(std::move(clues), inquiry, done ? std::optional<std::vector<AlbumRelease>>{one->album->releases} : std::nullopt);
 
-            if (untracked) fetches_.run(album_tracked(one->entry.where));
+            if (untracked) fetches_.run(read_album_tracks(one->entry.where));
         }
 
         wanted = held.get();
@@ -1214,7 +1214,7 @@ bool ItemPane::return_to_search() {
 
 // The focus back on the search: on the results (the releases) while there are any, else on the
 // title (the album).
-void ItemPane::search_focused() {
+void ItemPane::refocus_search() {
     if (seeking_ != nullptr) focus_soon(seeking_->order().empty() ? static_cast<tal::Node&>(seek_->title()) : results_->results());
     else if (album_ != nullptr) focus_soon(album_->order().empty() ? static_cast<tal::Node&>(album_seek_->album()) : releases_->results());
 }
@@ -1542,17 +1542,17 @@ void ItemPane::show(std::optional<std::size_t> item) {
     detail_.insert(detail_.end(), adds_->lines().begin(), adds_->lines().end());
 }
 
-// The suggestion `one` in the pane in place of an item (`suggestion_shown`), the buttons of its
-// marks under it (`marks_shown`).
+// The suggestion `one` in the pane in place of an item (`show_suggestion_body`), the buttons of its
+// marks under it (`show_marks`).
 void ItemPane::show_suggestion(const Suggestion& one) {
-    suggestion_shown(one);
-    marks_shown(one);
+    show_suggestion_body(one);
+    show_marks(one);
 }
 
 // The marks the suggestion `one` takes as buttons, each running as its letter does: the best
 // possible of one to replace (of an album to complete: complete as it can be), keep of one to
 // remove, skip of each; under them what they do, faint. None of the crew wanted.
-void ItemPane::marks_shown(const Suggestion& one) {
+void ItemPane::show_marks(const Suggestion& one) {
     if (one.key == crew_wanted_key) return;
 
     const bool best = one.group == Suggested::upgrade || one.album.has_value();
@@ -1581,7 +1581,7 @@ void ItemPane::marks_shown(const Suggestion& one) {
 // and its rating; of the gaps of a series, each of its seasons with a bar of what of it is owned,
 // what is missing (the episodes by code and title, or a season whole), how it was weighed (when
 // the library has ratings) and how much of the series is owned; the seasons owned whole faint.
-void ItemPane::suggestion_shown(const Suggestion& one) {
+void ItemPane::show_suggestion_body(const Suggestion& one) {
     show(std::nullopt);
 
     if (!one.sounded) doubles_held_ = false;
@@ -1599,25 +1599,25 @@ void ItemPane::suggestion_shown(const Suggestion& one) {
     }
 
     if (one.collection) {
-        collection_shown(one);
+        show_collection(one);
 
         return;
     }
 
     if (one.adding) {
-        adding_shown(one);
+        show_addition(one);
 
         return;
     }
 
     if (one.key == crew_wanted_key) {
-        crew_wanted_shown();
+        show_crew_wanted();
 
         return;
     }
 
     if (one.discography) {
-        discography_shown(one);
+        show_discography(one);
 
         return;
     }
@@ -1686,7 +1686,7 @@ void ItemPane::suggestion_shown(const Suggestion& one) {
 // many are missing and the place of the first part owned; each part out by its year, title,
 // rating and votes at the source and its rating weighed against the library (✔ owned, ◌ missing,
 // · a weaker one not counted as missing, faint); then why, and how the ratings were weighed.
-void ItemPane::collection_shown(const Suggestion& one) {
+void ItemPane::show_collection(const Suggestion& one) {
     const CollectionGaps& collection = *one.collection;
     const auto missing = static_cast<std::size_t>(std::count_if(collection.parts.begin(), collection.parts.end(), [](const PartOwned& part) { return part.missing; }));
     const std::vector<SheetChip> chips{SheetChip{said::review::lacking_chip(std::to_string(missing), std::to_string(collection.parts.size())), false, true}};
@@ -1731,7 +1731,7 @@ void ItemPane::collection_shown(const Suggestion& one) {
 // how many of their films it owns, their mean and affinity, and those films; its rating weighed
 // against the library and what its genres add; then how it was scored and IMDb's notice (in two
 // lines, as it is).
-void ItemPane::adding_shown(const Suggestion& one) {
+void ItemPane::show_addition(const Suggestion& one) {
     constexpr std::size_t owned_shown = 3;
     const WorthAdding& adding = *one.adding;
     const std::uint32_t votes = adding.title.votes;
@@ -1795,7 +1795,7 @@ void ItemPane::adding_shown(const Suggestion& one) {
 // many releases it has and its rating at MusicBrainz; the artist's studio albums by year (✔ owned,
 // ◌ missing, with its score; one not among those suggested faint), what was left out; then why and
 // how it was scored.
-void ItemPane::discography_shown(const Suggestion& one) {
+void ItemPane::show_discography(const Suggestion& one) {
     const Discography& discography = *one.discography;
     const auto chosen = std::find_if(discography.albums.begin(), discography.albums.end(), [&discography](const AlbumOwned& album) { return album.album.id == discography.chosen; });
     std::vector<SheetChip> chips;
@@ -1859,7 +1859,7 @@ void ItemPane::show_group(const std::string& name, std::size_t count) {
 }
 
 // The suggestion asking for the crew of IMDb's films in the pane: what it is for and how to get it.
-void ItemPane::crew_wanted_shown() {
+void ItemPane::show_crew_wanted() {
     heading_ = said::review::crew_wanted();
     head_->show(heading_, {}, {}, {});
     bar_->show(heading_, {});
@@ -2532,7 +2532,7 @@ void ItemPane::show_adds(const Intake::Item& one) {
 
 // The picture of the item `one` in its head: its own artwork (a picture of its files that goes in),
 // else the poster or cover it is furnished with, else the thumbnail of the candidate it is named
-// by; none without any. Each fetched once (`picture_fetched`).
+// by; none without any. Each fetched once (`fetch_picture`).
 void ItemPane::show_picture(const Intake::Item& one) {
     HeadPicture& picture = head_->picture();
     std::string key;
@@ -2577,7 +2577,7 @@ void ItemPane::show_picture(const Intake::Item& one) {
     if (!key.empty() && held == pictures_.end()) {
         pictures_.emplace(key, tal::Bytes{});
         fetching_.insert(key);
-        fetches_.run(picture_fetched(key, disk));
+        fetches_.run(fetch_picture(key, disk));
     }
 
     picture.loading(fetching_.contains(key));
@@ -2585,7 +2585,7 @@ void ItemPane::show_picture(const Intake::Item& one) {
 
 // The picture `key` (a file of the disk, when `disk`, else an address on the web) fetched and
 // kept; shown when it is still the one wanted, which loads till then. One that fails stays blank.
-tal::Task<void> ItemPane::picture_fetched(std::string key, bool disk) {
+tal::Task<void> ItemPane::fetch_picture(std::string key, bool disk) {
     tal::Bytes picture;
 
     try {
@@ -2609,7 +2609,7 @@ tal::Task<void> ItemPane::picture_fetched(std::string key, bool disk) {
 // The tracks of the album in `folder` read (`album_tracks`) for its seeking, which began without
 // them (an album in its place, sure of its tags, was not asked about): it weighs its releases by
 // them too (`AlbumSeeking::take_tracks`), while it is still the seeking of that place.
-tal::Task<void> ItemPane::album_tracked(tal::Path folder) {
+tal::Task<void> ItemPane::read_album_tracks(tal::Path folder) {
     std::vector<Track> tracks = co_await album_tracks(intake_->files(), folder, this_year(tal::Port<tal::Clock>{}));
     const auto found = albums_.find(folder.text());
 

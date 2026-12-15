@@ -116,9 +116,9 @@ private:
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> number_asked(std::size_t at, twa::Form form, Identity number, Consulted& made);
 
-    [[nodiscard]] tal::Task<void> details_paused();
+    [[nodiscard]] tal::Task<void> ask_details_later();
 
-    [[nodiscard]] tal::Task<void> details_asked(std::size_t candidate);
+    [[nodiscard]] tal::Task<void> ask_details(std::size_t candidate);
 
     void rang(SeekingChanged::Part part);
 

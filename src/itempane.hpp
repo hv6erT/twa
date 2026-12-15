@@ -74,7 +74,7 @@ public:
     void show_pairing(const Intake& intake, const EpisodesPairing& pairing);
 
 private:
-    void folders_listed(const Intake::Item& one, int widest);
+    void list_folders(const Intake::Item& one, int widest);
 };
 
 class PaneHead : public tal::Row {
@@ -257,19 +257,19 @@ private:
 
     void show_assessment(const Suggestion& one);
 
-    void suggestion_shown(const Suggestion& one);
+    void show_suggestion_body(const Suggestion& one);
 
-    void marks_shown(const Suggestion& one);
+    void show_marks(const Suggestion& one);
 
     void show_gaps(const Suggestion& one);
 
-    void collection_shown(const Suggestion& one);
+    void show_collection(const Suggestion& one);
 
-    void adding_shown(const Suggestion& one);
+    void show_addition(const Suggestion& one);
 
-    void crew_wanted_shown();
+    void show_crew_wanted();
 
-    void discography_shown(const Suggestion& one);
+    void show_discography(const Suggestion& one);
 
     void show_sound(const Suggestion& one);
 
@@ -281,9 +281,9 @@ private:
 
     void show_picture(const Intake::Item& one);
 
-    [[nodiscard]] tal::Task<void> picture_fetched(std::string key, bool disk);
+    [[nodiscard]] tal::Task<void> fetch_picture(std::string key, bool disk);
 
-    [[nodiscard]] tal::Task<void> album_tracked(tal::Path folder);
+    [[nodiscard]] tal::Task<void> read_album_tracks(tal::Path folder);
 
     void lay_out_anew();
 
@@ -297,7 +297,7 @@ private:
 
     void show_release_tracks();
 
-    void search_focused();
+    void refocus_search();
 
     void pairings();
 

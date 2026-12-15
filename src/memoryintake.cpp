@@ -258,7 +258,7 @@ tal::Task<void> MemoryIntake::gather(std::vector<tal::fs::Entry> entries) {
     for (const tal::fs::Entry& one : entries) met(one);
 
     while (!waiting.empty()) {
-        co_await gate_->passed();
+        co_await gate_->pass();
 
         const tal::Path here = std::move(waiting.front());
         std::vector<tal::fs::Entry> inside;
@@ -320,7 +320,7 @@ tal::Task<void> MemoryIntake::gather(std::vector<tal::fs::Entry> entries) {
 // waiting at the gate first (`gate`); the last reader to end gathers them (`arrange`).
 tal::Task<void> MemoryIntake::reading(std::shared_ptr<std::size_t> next, std::shared_ptr<std::size_t> left) {
     while (true) {
-        co_await gate_->passed();
+        co_await gate_->pass();
 
         if (*next >= memories_.size()) break;
 
@@ -549,7 +549,7 @@ tal::Task<void> MemoryIntake::shelve() {
                 const tal::Path to = joined(root_, one.target);
                 const bool moving = one.target != own(one);
 
-                co_await founded_down(files_, root_, to.parent(), made.before, noted);
+                co_await note_folders_made(files_, root_, to.parent(), made.before, noted);
                 ++many;
 
                 if (reviewing_ && moving)

@@ -208,8 +208,8 @@ TRIAL("Prints: films put in a library printed with what their place says") {
     desk.file("/Filmy/Alien (1979).mkv", "x");
     desk.folder("/Muzyka");
     desk.file("/Muzyka/x.mkv", "x");
-    tal::wait(desk.loop, twa::founded(files, Path{"/Filmy"}, twa::Library{}));
-    tal::wait(desk.loop, twa::founded(files, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    tal::wait(desk.loop, twa::found_library(files, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(files, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
 
     const auto journal = std::make_shared<twa::Journal>();
     twa::Printer printer{files};
@@ -255,7 +255,7 @@ TRIAL("Prints: a film moved outside twa, a twin, the samples read only by size")
     put(desk, files, "/Filmy/kopia.mkv", film(large + 7, 'a'));
     put(desk, files, "/Filmy/inne.mkv", film(large + 99, 'i'));
     put(desk, files, "/Filmy/Diuna (2021)/Diuna (2021).mkv", film(large + 55, 'd'));
-    tal::wait(desk.loop, twa::founded(files, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(files, Path{"/Filmy"}, twa::Library{}));
 
     twa::Prints prints{files, Path{"/Filmy"}};
 

@@ -306,7 +306,7 @@ tal::Task<void> Pacer::turn() {
     }
 }
 
-// Takes the turn of a request when one may go now (`turn`): it counts as going until `done`.
+// Takes the turn of a request when one may go now (`turn`): it counts as going until `finish`.
 // False when another took it meanwhile.
 bool Pacer::take() {
     const auto now = std::chrono::steady_clock::now();
@@ -324,7 +324,7 @@ bool Pacer::take() {
 }
 
 // A request ended: another may go.
-void Pacer::done() {
+void Pacer::finish() {
     if (going_ > 0) --going_;
 }
 
@@ -334,14 +334,14 @@ void Pacer::hold(std::chrono::milliseconds much) { held_until_ = std::max(held_u
 namespace {
 
 // A request counted as going at its pace while this lives, from the turn it took (`Pacer::take`):
-// it ends (`Pacer::done`) however the request ends, given up with its work too.
+// it ends (`Pacer::finish`) however the request ends, given up with its work too.
 struct Going {
     explicit Going(Pacer& on) : pace(on) {}
 
     Going(const Going&) = delete;
     Going& operator=(const Going&) = delete;
 
-    ~Going() { pace.done(); }
+    ~Going() { pace.finish(); }
 
     Pacer& pace;
 };

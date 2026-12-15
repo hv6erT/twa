@@ -134,7 +134,7 @@ TRIAL("Itemizing: films, series and episodes of a library") {
     desk.file("/Filmy/Poirot (1989-2013)/tvshow.nfo", "<tvshow><title>Poirot</title></tvshow>");
     desk.folder("/Inne");
     desk.file("/Inne/Heat (1995).mkv", "h");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     const auto item = [&desk, &files](const std::string& where) { return tal::wait(desk.loop, twa::item_of(files, tal::wait(desk.loop, desk.memory->look(Path{where})).value(), 2026)); };

@@ -706,17 +706,17 @@ void PropertiesCard::toggle_others() {
 }
 
 // Enter on the version of an item: its mark of the best possible put on or taken off
-// (`best_toggled`), once what it is is known.
+// (`switch_best`), once what it is is known.
 void PropertiesCard::toggle_best() {
     if (!item_ || !best_) return;
 
-    bests_.run(best_toggled(*item_, generation_));
+    bests_.run(switch_best(*item_, generation_));
 }
 
 // Whether the item `item` is marked the best possible in the review of its library, as its files
 // are now (`best_marked`), as long as nothing else is shown meanwhile (`generation`); the sheet
 // follows.
-tal::Task<void> PropertiesCard::best_looked(Item item, std::uint64_t generation) {
+tal::Task<void> PropertiesCard::look_up_best(Item item, std::uint64_t generation) {
     const bool marked = co_await best_marked(files_, item.root, reviewed_place(item), reviewed_whole(item));
 
     if (generation != generation_) co_return;
@@ -728,7 +728,7 @@ tal::Task<void> PropertiesCard::best_looked(Item item, std::uint64_t generation)
 // The mark of the best possible of the item `item` switched (`best_switched`), the sheet following
 // as long as nothing else is shown meanwhile (`generation`). A trouble of the disk leaves it as it
 // was, said.
-tal::Task<void> PropertiesCard::best_toggled(Item item, std::uint64_t generation) {
+tal::Task<void> PropertiesCard::switch_best(Item item, std::uint64_t generation) {
     bool on = false;
 
     try {
@@ -1166,7 +1166,7 @@ tal::Task<void> PropertiesCard::read_item(tal::fs::Entry entry, std::uint64_t ge
 
     make_sheet();
 
-    if (item_ && item_->kind != NfoKind::episode) bests_.run(best_looked(*item_, generation));
+    if (item_ && item_->kind != NfoKind::episode) bests_.run(look_up_best(*item_, generation));
 
     if (poster_loading_) {
         tal::Task<tal::Bytes> drawing = poster_read(files_, *item_);
@@ -1939,7 +1939,7 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
 
         properties().calm();
         show_bar();
-        acts_shown();
+        show_acts();
 
         if (!narrowed()) return;
 
@@ -2074,7 +2074,7 @@ const SheetRow* PropertiesView::row_under() const {
 // their first section is another, as when what they hold is read), and the list marks the section
 // of that row. The section shown stays while the sheet has it. A change going on in a row stays
 // when its row is still there and can change, else it is dropped. The actions under the sections
-// are those that make sense now (`acts_shown`), and while anything is worked out (the sheet read,
+// are those that make sense now (`show_acts`), and while anything is worked out (the sheet read,
 // a row loading or being saved, the head loading) the spinner turns (`spin`).
 void PropertiesView::reshown() {
     reshowing_ = true;
@@ -2110,7 +2110,7 @@ void PropertiesView::reshown() {
     title_->text = sheet.head.title;
     line_->text = sheet.head.line;
     chips_->set(sheet.head.chips);
-    standing_shown(sheet.head.loading ? spinning_after(sheet.head.standing) : sheet.head.standing);
+    show_standing(sheet.head.loading ? spinning_after(sheet.head.standing) : sheet.head.standing);
 
     if (*field_->text != card.filter().text()) field_->text = card.filter().text();
 
@@ -2150,7 +2150,7 @@ void PropertiesView::reshown() {
     parts_->set(sifted, narrow, std::move(busy), card.reading());
     rows_->set(sifted, narrow, section_, card);
     set_columns();
-    acts_shown();
+    show_acts();
     spin(loading);
 
     if (rows_->rows() != 0) {
@@ -2206,7 +2206,7 @@ std::vector<std::string> PropertiesView::acts() const {
 // goes on; MediaInfo once what they hold is read; MusicBrainz when it says otherwise in the row
 // under the cursor; both at once (or the comparison back) for two files without changes waiting.
 // The list has no cursor of its own: an action is done by a click.
-void PropertiesView::acts_shown() {
+void PropertiesView::show_acts() {
     namespace acts = said::sheet::acts;
     const PropertiesCard& card = properties();
     const SheetRow* row = row_under();
@@ -2280,7 +2280,7 @@ void PropertiesView::turn_spinner() {
     rows_->spun(frame);
     parts_->spun(frame);
 
-    if (sheet.head.loading) standing_shown(spinning_after(sheet.head.standing));
+    if (sheet.head.loading) show_standing(spinning_after(sheet.head.standing));
 }
 
 // `text` with the frame of the spinner after it, once the spinner turns.
@@ -2316,7 +2316,7 @@ void PropertiesView::set_columns() {
 
 // The state under the chips: `said`, each ✓ in it in the part "ok"; with nothing to say, no line at
 // all (kept in `standing_kept_` meanwhile).
-void PropertiesView::standing_shown(const std::string& said) {
+void PropertiesView::show_standing(const std::string& said) {
     standing_->text = said;
     standing_->marks = signed_marks(said, "✓", "ok");
 

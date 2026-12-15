@@ -25,7 +25,7 @@ tal::Task<std::string> MemoryPlaces::evented(std::string wanted) {
     const std::string year = wanted.substr(0, day);
     const std::string own = tal::text::lowered(wanted.substr(day + 1, 10)) + " ";
 
-    co_await folder_listed(year);
+    co_await list_folder(year);
 
     const std::set<std::string>& names = occupied_.at(year);
     const auto found = names.lower_bound(own);
@@ -54,7 +54,7 @@ tal::Task<std::string> MemoryPlaces::unclashed(std::string own, std::string want
     const std::size_t slash = wanted.rfind('/');
     const std::string folder = slash == std::string::npos ? std::string{} : wanted.substr(0, slash);
 
-    co_await folder_listed(folder);
+    co_await list_folder(folder);
 
     const std::set<std::string>& names = occupied_.at(folder);
     const tal::Path named{wanted.substr(slash == std::string::npos ? 0 : slash + 1)};
@@ -93,7 +93,7 @@ void MemoryPlaces::forget() {
 
 // The folder `folder` under the root (parted by "/") listed, the first time it is asked: its entries
 // and their names, case aside; none where it cannot be listed.
-tal::Task<void> MemoryPlaces::folder_listed(std::string folder) {
+tal::Task<void> MemoryPlaces::list_folder(std::string folder) {
     if (occupied_.contains(folder)) co_return;
 
     std::set<std::string> names;

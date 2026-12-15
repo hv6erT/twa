@@ -371,7 +371,7 @@ TRIAL("Asking: the pace of a source and its waits") {
     for (int one = 0; one < 3; ++one) {
         tal::wait(loop, pace.turn());
         OUGHT(pace.take());
-        pace.done();
+        pace.finish();
     }
 
     OUGHT(std::chrono::steady_clock::now() - started >= 250ms);

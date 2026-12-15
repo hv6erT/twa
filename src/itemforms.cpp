@@ -38,7 +38,7 @@ bool HeadPicture::framed() const { return !held() && *vacant != Cover::none; }
 
 // Whether the picture is on its way (`on`), as its owner knows: while it is, the frame stays empty
 // for 300 ms, so that a quick disk does not flash, then a spinner turns in it, a frame every tenth
-// of a second (`spun`). The room of the frame is kept all along, so nothing moves. Out of a
+// of a second (`turn_spinner`). The room of the frame is kept all along, so nothing moves. Out of a
 // document the wait starts once the picture is laid out in one.
 void HeadPicture::loading(bool on) {
     if (on == loading_) return;
@@ -47,24 +47,24 @@ void HeadPicture::loading(bool on) {
     spin_ = 0;
     spinner_ = tal::Timer{};
 
-    waited();
+    start_spinner();
     repaint();
 }
 
 // The wait for the spinner, while loading in a document and not yet waiting nor turning.
-void HeadPicture::waited() {
+void HeadPicture::start_spinner() {
     if (!loading_ || spin_ > 0 || spinner_.waiting()) return;
 
     if (tal::Document* in = document()) {
         spinner_ = in->after(300ms, [this](tal::Timer& again) {
-            spun();
+            turn_spinner();
             again.again(100ms);
         });
     }
 }
 
 // The next frame of the spinner, painted only while the frame is shown.
-void HeadPicture::spun() {
+void HeadPicture::turn_spinner() {
     ++spin_;
 
     if (framed()) repaint();
@@ -96,7 +96,7 @@ tal::Size HeadPicture::measure(tal::Limits room) const {
 // picture loading since before it was in a document starts its wait now.
 void HeadPicture::arrange(tal::Area inside) {
     PosterPicture::arrange(tal::Area{inside.at, tal::Size{inside.size.wide, std::max(inside.size.high - 2, 0)}});
-    waited();
+    start_spinner();
 }
 
 // The picture held; else the frame (the part "frame") with what is the matter in its middle, its

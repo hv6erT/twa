@@ -50,7 +50,7 @@ void shelved(Desk& desk) {
     desk.file("/Filmy/Solaris.1972.DVD/Solaris.1972.DVD.mkv", "s");
     desk.file("/Filmy/Heat [1080p].mkv", "h");
     desk.folder("/Inne");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 }
 
 // A tidying of /Filmy of `desk` stopped after its first steps: Diuna moved, Heat refused by a film

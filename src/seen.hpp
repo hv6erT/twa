@@ -55,7 +55,7 @@ public:
     [[nodiscard]] tal::Task<void> write();
 
 private:
-    [[nodiscard]] tal::Task<void> written();
+    [[nodiscard]] tal::Task<void> write_changes();
 
     [[nodiscard]] tal::Task<std::map<std::string, Glimpse>> on_disk() const;
 

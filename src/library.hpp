@@ -86,7 +86,7 @@ inline constexpr std::string_view aside = ".twa-stara";
 
 [[nodiscard]] tal::Task<std::optional<std::pair<tal::Path, Shelf>>> shelf_of(tal::Port<tal::fs::Files> files, tal::Path folder);
 
-[[nodiscard]] tal::Task<void> founded(tal::Port<tal::fs::Files> files, tal::Path root, Library library);
+[[nodiscard]] tal::Task<void> found_library(tal::Port<tal::fs::Files> files, tal::Path root, Library library);
 
 [[nodiscard]] tal::Task<void> rewritten(tal::Port<tal::fs::Files> files, tal::Path root, Library library);
 

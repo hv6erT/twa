@@ -56,7 +56,7 @@ void shelved(Desk& desk, int count) {
         desk.file("/Filmy/" + title + "/" + title + ".nfo", "<movie><runtime>" + std::to_string(90 + at % 60) + "</runtime></movie>");
     }
 
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
 }
 
 // A print in the library /Filmy of `desk` of a film elsewhere, of a size no film there has: the

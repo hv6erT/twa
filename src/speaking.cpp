@@ -27,7 +27,7 @@ const tal::Path folder{"/languages"};
 // so that the files the rest of twa reaches stay untouched while it reads. tal formats dates, sizes
 // and the order of names after the language spoken, or after the system's for "auto", which keeps
 // the system's ways when twa does not speak its language.
-tal::Task<void> spoken(std::string wanted, std::shared_ptr<const Translations> from) {
+tal::Task<void> speak(std::string wanted, std::shared_ptr<const Translations> from) {
     if (from == nullptr) from = std::make_shared<const Translations>();
 
     const auto files = std::make_shared<tal::fs::Memory>();

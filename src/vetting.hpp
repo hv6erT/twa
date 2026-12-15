@@ -61,7 +61,7 @@ class SieveMemory {
 public:
     [[nodiscard]] const FileHead* recalled(const tal::fs::Entry& one) const;
 
-    void kept(const tal::fs::Entry& one, FileHead head);
+    void keep(const tal::fs::Entry& one, FileHead head);
 
 private:
     struct Held {

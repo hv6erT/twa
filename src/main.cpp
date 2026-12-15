@@ -119,7 +119,7 @@ int main() {
 
     if (settings) tal::wait(app.loop(), translations->read(files, *settings / "twa" / "texts"));
 
-    tal::wait(app.loop(), twa::spoken(chosen->get(twa::preset::language::spoken), translations));
+    tal::wait(app.loop(), twa::speak(chosen->get(twa::preset::language::spoken), translations));
 
     auto skins = std::make_shared<twa::Skins>();
 

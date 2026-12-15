@@ -45,9 +45,9 @@ protected:
     void paint(tal::Canvas& onto) const override;
 
 private:
-    void waited();
+    void start_spinner();
 
-    void spun();
+    void turn_spinner();
 
     bool loading_ = false;
     std::size_t spin_ = 0;

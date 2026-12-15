@@ -276,24 +276,24 @@ void WorkSeeking::point(std::optional<std::size_t> candidate) {
 
     if (!candidate || details_.contains(*candidate) || detailing_) return;
 
-    details_pauses_.run(details_paused());
+    details_pauses_.run(ask_details_later());
 }
 
-// Asks the details of the candidate pointed at once it stayed so (`details_asked`).
-tal::Task<void> WorkSeeking::details_paused() {
+// Asks the details of the candidate pointed at once it stayed so (`ask_details`).
+tal::Task<void> WorkSeeking::ask_details_later() {
     co_await tal::after(pointing_rest);
 
     if (!pointed_ || details_.contains(*pointed_) || detailing_) co_return;
 
     detailing_ = pointed_;
     rang(SeekingChanged::Part::details);
-    details_asks_.run(details_asked(*pointed_));
+    details_asks_.run(ask_details(*pointed_));
 }
 
 // What the sources say in detail of the candidate `candidate` (by its numbers), kept for it; none
 // when they fail; nothing kept when the results changed meanwhile. Then the candidate pointed at
 // now, which may be another, is asked for in turn.
-tal::Task<void> WorkSeeking::details_asked(std::size_t candidate) {
+tal::Task<void> WorkSeeking::ask_details(std::size_t candidate) {
     const std::shared_ptr<Inquiry> asking = inquiry_;
     const Candidate one = found_.candidates[candidate];
     const Consulted was = found_;

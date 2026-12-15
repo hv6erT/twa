@@ -74,7 +74,7 @@ private:
 
     void save();
 
-    [[nodiscard]] tal::Task<void> saved();
+    [[nodiscard]] tal::Task<void> write_releases();
 
     std::size_t most_;
     std::vector<Kept> kept_;

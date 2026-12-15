@@ -117,7 +117,7 @@ TRIAL("Quiet: the usual way through a library throws no trouble of the files") {
     desk.file("/Filmy/Obsesja.mkv", "o");
     desk.folder("/Filmy/Diuna (2021)");
     desk.file("/Filmy/Diuna (2021)/Diuna (2021).mkv", "d");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{watching}, Path{"/Filmy"}, twa::Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{watching}, Path{"/Filmy"}, twa::Library{}));
     desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
     desk.web->script = {{"/search/", 200, R"({"results": []})"}, {"/movie/949?", 200, R"({"id": 949, "title": "Heat", "release_date": "1995-12-15", "runtime": 170})"}};
     watching->thrown.clear();

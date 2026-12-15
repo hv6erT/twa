@@ -275,7 +275,7 @@ TRIAL("Library: founded with the markers and library.json last, within a library
     const Library one{Holding::films, Server::plex, true, false};
 
     tal::wait(desk.loop, kept->make(Path{"/Filmy/Heat (1995)"}));
-    tal::wait(desk.loop, twa::founded(files, Path{"/Filmy"}, one));
+    tal::wait(desk.loop, twa::found_library(files, Path{"/Filmy"}, one));
 
     SAME(kept->written, (std::vector<std::string>{".plexignore", ".embyignore", ".ignore", ".nomedia", "library.json"}));
     SAME(text_at(desk, *kept, "/Filmy/.twa/.plexignore"), std::optional<std::string>{"*\n"});
@@ -295,12 +295,12 @@ TRIAL("Library: founded with the markers and library.json last, within a library
 
     const Library other{Holding::music, Server::kodi, false, true};
 
-    tal::wait(desk.loop, twa::founded(files, Path{"/Filmy"}, other));
+    tal::wait(desk.loop, twa::found_library(files, Path{"/Filmy"}, other));
 
     SAME(tal::wait(desk.loop, twa::shelf_at(files, Path{"/Filmy"})).library, other);
 
     try {
-        tal::wait(desk.loop, twa::founded(files, Path{"/Filmy/Heat (1995)"}, one));
+        tal::wait(desk.loop, twa::found_library(files, Path{"/Filmy/Heat (1995)"}, one));
         OUGHT(false);
     } catch (const tal::Trouble& why) {
         OUGHT(why.kind() == tal::Kind::exists);
@@ -311,12 +311,12 @@ TRIAL("Library: founded with the markers and library.json last, within a library
 
     tal::wait(desk.loop, kept->make(Path{"/Muzyka"}));
     kept->refused = ".nomedia";
-    THREW(tal::wait(desk.loop, twa::founded(files, Path{"/Muzyka"}, one)));
+    THREW(tal::wait(desk.loop, twa::found_library(files, Path{"/Muzyka"}, one)));
     OUGHT(!text_at(desk, *kept, "/Muzyka/.twa/library.json"));
     OUGHT(tal::wait(desk.loop, twa::shelf_at(files, Path{"/Muzyka"})).found == Found::none);
 
     kept->refused.clear();
-    tal::wait(desk.loop, twa::founded(files, Path{"/Muzyka"}, other));
+    tal::wait(desk.loop, twa::found_library(files, Path{"/Muzyka"}, other));
     OUGHT(tal::wait(desk.loop, twa::shelf_at(files, Path{"/Muzyka"})).found == Found::library);
 }
 
@@ -864,7 +864,7 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
     OUGHT(shown.founding()->library() == founded.library);
 
     desk.file("/home/Filmy/.twa/.nomedia", "x");
-    shown.founding()->found();
+    shown.founding()->found_as_chosen();
     settled(desk, scene);
 
     OUGHT(shown.founding() != nullptr);
@@ -882,7 +882,7 @@ TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
 
     (void)shown.screen->workspace().add(std::make_shared<FoundingCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy/Heat (1995)"}), pane);
     settled(desk, scene);
-    shown.founding()->found();
+    shown.founding()->found_as_chosen();
     settled(desk, scene);
 
     OUGHT(shown.founding() != nullptr);
@@ -1038,7 +1038,7 @@ TRIAL("Library: music guessed, the old .twa set aside on founding, a broken one 
     OUGHT(shown.founding()->shelf().found == Found::broken);
     SAME(shown.founding_view().found().action().text(), twa::said::library::found());
 
-    shown.founding()->found();
+    shown.founding()->found_as_chosen();
     settled(desk, scene);
 
     OUGHT(shelf_in(desk, "/home/Inne").found == Found::library);
@@ -1082,13 +1082,13 @@ TRIAL("Library: the lessons of the review forgotten from its options") {
     Scene scene{{.screen = {120, 40}}};
 
     filmed(desk);
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
 
     const tal::Port<tal::fs::Files> files{desk.memory};
     const twa::ReviewMemory memory{{twa::Marked{"Heat (1995)", twa::Mark::keep, {}, {}, "Heat"}},
                                    {twa::KeepLesson{twa::KeepFeatures{}, true, "Heat (1995)", "Heat"}, twa::KeepLesson{twa::KeepFeatures{}, false, "Upał (1995)", "Upał"}}};
 
-    tal::wait(desk.loop, twa::review_memory_kept(files, Path{"/home/Filmy"}, memory));
+    tal::wait(desk.loop, twa::keep_review_memory(files, Path{"/home/Filmy"}, memory));
 
     Shown shown{desk, scene};
 
@@ -1167,7 +1167,7 @@ TRIAL("Library: the options of the library of the active folder") {
     desk.file("/home/Stare/.twa/library.json", "[]");
     desk.folder("/home/Dawne/.twa");
     desk.file("/home/Dawne/.twa/library.json", "{}");
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
 
     Shown shown{desk, scene};
 
@@ -1315,7 +1315,7 @@ TRIAL("Library: removed from its options by its name, the files kept, .twa to th
         Scene scene{{.screen = {140, 44}}};
 
         filmed(desk);
-        tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
+        tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
         desk.folder("/home/Filmy/.twa/trash/20200101-000000-000-was-Sample/Sample");
         desk.file("/home/Filmy/.twa/trash/20200101-000000-000-was-a.mkv", "aaaa");
         desk.file("/home/Filmy/.twa/trash/20200101-000000-000-was-Sample/Sample/s.mkv", "ss");
@@ -1444,7 +1444,7 @@ TRIAL("Library: Del on its .twa asks, keeps it, lets the rest go or goes on to t
     Scene scene{{.screen = {140, 44}}};
 
     filmed(desk);
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
     desk.file("/home/Filmy/Thumbs.db", "");
     desk.folder("/home/Inne/.twa");
     desk.file("/home/Inne/.twa/x.txt", "x");
@@ -1555,7 +1555,7 @@ TRIAL("Library: its .twa cut and pasted asks first, the rest moved without it") 
     Scene scene{{.screen = {140, 44}}};
 
     filmed(desk);
-    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
     desk.file("/home/Filmy/Thumbs.db", "");
     desk.folder("/home/Inne");
 

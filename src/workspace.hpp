@@ -95,7 +95,7 @@ public:
 
     void activate(Pane& pane);
 
-    void respoken();
+    void reword();
 
     bool focus(std::size_t number);
 

@@ -11,7 +11,7 @@
 
 namespace twa {
 
-[[nodiscard]] tal::Task<void> spoken(std::string wanted, std::shared_ptr<const Translations> from = nullptr);
+[[nodiscard]] tal::Task<void> speak(std::string wanted, std::shared_ptr<const Translations> from = nullptr);
 
 [[nodiscard]] std::vector<tal::Spoken> carried_languages();
 

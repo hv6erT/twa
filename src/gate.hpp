@@ -19,7 +19,7 @@ public:
 
     [[nodiscard]] bool closed() const { return closed_; }
 
-    [[nodiscard]] tal::Task<void> passed();
+    [[nodiscard]] tal::Task<void> pass();
 
 private:
     bool closed_ = false;

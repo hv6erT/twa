@@ -54,22 +54,22 @@ struct TidyLog {
 
 [[nodiscard]] tal::Path log_file(const tal::Path& root, const TidyLog& log);
 
-[[nodiscard]] tal::Task<void> log_written(tal::Port<tal::fs::Files> files, tal::Path root, const TidyLog& log);
+[[nodiscard]] tal::Task<void> write_log(tal::Port<tal::fs::Files> files, tal::Path root, const TidyLog& log);
 
 [[nodiscard]] std::optional<Operation::Trace> trace_of(const TidyStep& step);
 
 [[nodiscard]] std::vector<Operation::Trace> traced(const TidyLog& log);
 
-[[nodiscard]] tal::Task<void> cleared(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog& log, TidyStep& step);
+[[nodiscard]] tal::Task<void> clear_step(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog& log, TidyStep& step);
 
 [[nodiscard]] tal::Task<bool> found_done(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog& log, TidyStep& step);
 
-[[nodiscard]] tal::Task<void> stepped(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog& log, TidyStep& step);
+[[nodiscard]] tal::Task<void> carry_out_step(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog& log, TidyStep& step);
 
-[[nodiscard]] tal::Task<void> stepped_back(tal::Port<tal::fs::Files> files, TidyStep& step);
+[[nodiscard]] tal::Task<void> take_step_back(tal::Port<tal::fs::Files> files, TidyStep& step);
 
 [[nodiscard]] tal::Task<std::vector<Operation::Trace>> carried_out(tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log);
 
-[[nodiscard]] tal::Task<void> taken_back(tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log);
+[[nodiscard]] tal::Task<void> take_back_steps(tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log);
 
 }

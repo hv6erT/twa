@@ -181,7 +181,7 @@ public:
 
     [[nodiscard]] Restored restored() const;
 
-    void restored(Restored one);
+    void set_restored(Restored one);
 
     [[nodiscard]] Listing listing() const;
 

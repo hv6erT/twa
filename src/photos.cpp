@@ -138,7 +138,7 @@ std::vector<tal::meta::Change> clearing(const std::vector<PhotoField>& cleared) 
 
 // Writes `meta` into the photo at `where` through `files`: the fields it sets, then those it clears
 // removed.
-tal::Task<void> photo_written(tal::Path where, PhotoMeta meta, tal::Port<tal::fs::Files> files) {
+tal::Task<void> write_photo(tal::Path where, PhotoMeta meta, tal::Port<tal::fs::Files> files) {
     tal::Task<void> writing = tal::meta::written(std::move(where), meta.set, clearing(meta.cleared), std::move(files));
 
     co_await std::move(writing);

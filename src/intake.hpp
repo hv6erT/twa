@@ -243,7 +243,7 @@ public:
 private:
     void take_recognized();
 
-    void twins_joined();
+    void join_twins();
 
     void add_items(const std::vector<tal::fs::Entry>& entries);
 
@@ -298,7 +298,7 @@ private:
 
     [[nodiscard]] tal::Task<void> album_adds(Item one, Furnished& made);
 
-    [[nodiscard]] tal::Task<void> album_inquired(std::size_t item);
+    [[nodiscard]] tal::Task<void> inquire_album(std::size_t item);
 
     [[nodiscard]] tal::Task<void> add_described(const std::vector<tal::fs::Entry>& rest, AlbumClues& clues, AlbumAsked& asked);
 
@@ -318,7 +318,7 @@ private:
 
     void recall(std::size_t item);
 
-    [[nodiscard]] tal::Task<void> decisions_recalled();
+    [[nodiscard]] tal::Task<void> recall_decisions();
 
     [[nodiscard]] bool current(std::size_t item, std::uint64_t turn) const;
 
