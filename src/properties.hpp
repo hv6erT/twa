@@ -262,7 +262,7 @@ public:
 
     [[nodiscard]] const std::optional<bool>& best() const { return best_; }
 
-    [[nodiscard]] bool measured_taken(bool album);
+    [[nodiscard]] bool take_measured(bool album);
 
     [[nodiscard]] std::vector<std::optional<Track>> released_tracks() const;
 
@@ -272,7 +272,7 @@ public:
 
     [[nodiscard]] std::vector<Change> brainz_changes(const std::string& key) const;
 
-    [[nodiscard]] bool brainz_taken(const std::string& key);
+    [[nodiscard]] bool take_brainz(const std::string& key);
 
     void refresh();
 
@@ -443,7 +443,7 @@ public:
 
     void go_to(const std::string& key);
 
-    [[nodiscard]] bool brainz_taken();
+    [[nodiscard]] bool take_brainz();
 
 private:
     class Rows;
@@ -480,13 +480,13 @@ private:
 
     void enter();
 
-    [[nodiscard]] bool acted(const SheetRow& row);
+    [[nodiscard]] bool act_on_cursor(const SheetRow& row);
 
     void edit(const SheetRow& row);
 
     void answer_field_key(tal::KeyEvent& what);
 
-    [[nodiscard]] bool given();
+    [[nodiscard]] bool take_given();
 
     void end_change();
 

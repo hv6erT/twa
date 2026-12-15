@@ -146,7 +146,7 @@ std::string transfer_standard(const Stream& one) {
 // The rows of the flags of a track: on by default, forced (not for a picture), for the hard of
 // hearing and a commentary (for sound and subtitles); each as the file sets it, off when it says
 // nothing.
-void flagged(std::vector<SheetRow>& rows, const std::string& key, const Stream& one) {
+void add_flag_rows(std::vector<SheetRow>& rows, const std::string& key, const Stream& one) {
     rows.push_back(SheetRow{key + ".default", said::sheet::names::by_default(), flag_said(one.by_default.value_or(false)), {}, RowKind::flag, flag_raw(one.by_default.value_or(false))});
 
     if (one.kind == Stream::Kind::video) return;
@@ -158,7 +158,7 @@ void flagged(std::vector<SheetRow>& rows, const std::string& key, const Stream& 
 
 // The rows of the name (a text) and the language of a track, the language by its name with its
 // code (a choice of every language), the kind of its code beside it.
-void named(std::vector<SheetRow>& rows, const std::string& key, const Stream& one) {
+void add_name_rows(std::vector<SheetRow>& rows, const std::string& key, const Stream& one) {
     rows.push_back(SheetRow{key + ".name", said::sheet::names::track_name(), one.name, {}, RowKind::text});
     rows.push_back(SheetRow{key + ".language", said::sheet::names::language(), language_named(language_said(one)), language_kind(one), RowKind::choice, language_said(one), language_choices()});
 }
@@ -312,8 +312,8 @@ SheetGroup picture_group(const Stream& one, std::size_t number, std::uint64_t wh
 
     rows.push_back(bitrate_row(key, one, whole));
     rows.push_back(SheetRow{key + ".encoder", said::info::names::encoder(), one.encoder, one.settings, RowKind::read});
-    named(rows, key, one);
-    flagged(rows, key, one);
+    add_name_rows(rows, key, one);
+    add_flag_rows(rows, key, one);
 
     return made;
 }
@@ -342,8 +342,8 @@ SheetGroup sound_group(const Stream& one, std::size_t number, std::uint64_t whol
     rows.push_back(bitrate_row(key, one, whole));
     rows.push_back(SheetRow{key + ".delay", said::sheet::names::delay(), one.delay ? said::sheet::milliseconds(std::to_string(one.delay->count())) : std::string{}, said::sheet::after_picture(), RowKind::read});
     rows.push_back(SheetRow{key + ".encoder", said::info::names::encoder(), one.encoder, one.settings, RowKind::read});
-    named(rows, key, one);
-    flagged(rows, key, one);
+    add_name_rows(rows, key, one);
+    add_flag_rows(rows, key, one);
 
     return made;
 }
@@ -358,8 +358,8 @@ SheetGroup words_group(const Stream& one, std::size_t number) {
 
     rows.push_back(SheetRow{key + ".format", said::sheet::names::format(), codec_named(one.codec), dotted({one.codec_id, entries}), RowKind::read});
     rows.push_back(lasting_row(key, one));
-    named(rows, key, one);
-    flagged(rows, key, one);
+    add_name_rows(rows, key, one);
+    add_flag_rows(rows, key, one);
 
     return made;
 }
@@ -481,7 +481,7 @@ bool tags_written(const tal::meta::Description& one) {
 bool matroska(const tal::meta::Description& one) { return one.container && (one.container->format == "Matroska" || one.container->format == "WebM"); }
 
 // `reason` given to every row of `section` that changes, so that it does not change now.
-void locked_all(SheetSection& section, const std::string& reason) {
+void lock_all(SheetSection& section, const std::string& reason) {
     for (SheetGroup& group : section.groups)
         for (SheetRow& row : group.rows)
             if (row.kind != RowKind::read && row.locked.empty()) row.locked = reason;
@@ -1031,8 +1031,8 @@ std::vector<SheetSection> sound_sections(const SheetSource& source) {
     if (source.brainz != nullptr) made.push_back(brainz_section(*source.brainz));
 
     if (!tags_written(one)) {
-        locked_all(made[0], said::sheet::locked::tags());
-        locked_all(made[2], said::sheet::locked::tags());
+        lock_all(made[0], said::sheet::locked::tags());
+        lock_all(made[2], said::sheet::locked::tags());
     }
 
     return made;
@@ -1601,7 +1601,7 @@ std::string brainz_counted(const std::vector<SheetSource>& sources) {
 
 // The rows of tags of several sounds that MusicBrainz says otherwise for some of them: beside each,
 // in how many of those it knows the tag agrees (`brainz_agrees`), the rows of `sheets` of each.
-void brainz_compared(const std::vector<SheetSource>& sources, const std::vector<PropertySheet>& sheets, PropertySheet& made) {
+void compare_brainz(const std::vector<SheetSource>& sources, const std::vector<PropertySheet>& sheets, PropertySheet& made) {
     for (SheetSection& section : made.sections)
         for (SheetGroup& group : section.groups)
             for (SheetRow& row : group.rows) {
@@ -1751,7 +1751,7 @@ std::vector<SheetSection> media_sections(const SheetSource& source) {
             if (!one.attachments.empty()) made.push_back(attachments_section(one));
 
             if (!matroska(one))
-                for (SheetSection& section : made) locked_all(section, said::sheet::locked::format());
+                for (SheetSection& section : made) lock_all(section, said::sheet::locked::format());
 
             break;
         }
@@ -1762,7 +1762,7 @@ std::vector<SheetSection> media_sections(const SheetSource& source) {
     }
 
     if (unwritable(source.entry))
-        for (SheetSection& section : made) locked_all(section, said::sheet::locked::readonly());
+        for (SheetSection& section : made) lock_all(section, said::sheet::locked::readonly());
 
     return made;
 }
@@ -1940,7 +1940,7 @@ PropertySheet sheet_of(const std::vector<SheetSource>& sources) {
         for (SheetSection& section : made.sections)
             if (section.id == "loudness" && !section.groups.empty()) section.groups.front().rows.push_back(std::move(*album));
 
-    brainz_compared(sources, sheets, made);
+    compare_brainz(sources, sheets, made);
     made.head = head_of(sources, sheets);
 
     return made;

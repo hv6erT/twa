@@ -171,7 +171,7 @@ std::pair<std::string, std::string> licence_row(Licence which) {
 }
 
 // A heading of a part of the card, in the class "heading", a line under it.
-void headed(tal::Column& into, std::string text) { into.children().add<Ruled>(std::move(text), false).add_class("heading"); }
+void add_heading(tal::Column& into, std::string text) { into.children().add<Ruled>(std::move(text), false).add_class("heading"); }
 
 // The marks of the keys of a line of keys: the first word of each of its parts between " · ", in
 // the part "key".
@@ -192,7 +192,7 @@ std::vector<tal::Mark> keys_marked(std::string_view line) {
 }
 
 // A line of a key (`Caption`) and what it holds, in `into`.
-void keyed(tal::Column& into, std::string key, std::string value) {
+void add_key_line(tal::Column& into, std::string key, std::string value) {
     tal::Row& row = into.children().add<tal::Row>();
     (void)row.children().add<Caption>(std::move(key));
     tal::Label& held = row.children().add<tal::Label>(std::move(value));
@@ -438,9 +438,9 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
     tal::Column& licences = sides.children().add<tal::Column>();
     const std::vector<tal::Heading> columns{{std::string{}, tal::Share{0, key_wide}, tal::Edge::start}, {std::string{}, tal::Share{1, 10}, tal::Edge::start}, {std::string{}, tal::Share{0, 1}, tal::Edge::end}};
 
-    headed(copy, said::about_card::copy());
-    keyed(copy, said::about_card::version_key(), TWA_VERSION);
-    keyed(copy, said::about_card::system_key(), system_named());
+    add_heading(copy, said::about_card::copy());
+    add_key_line(copy, said::about_card::version_key(), TWA_VERSION);
+    add_key_line(copy, said::about_card::system_key(), system_named());
     places_ = &copy.children().add<Fitted>(place_rows_, columns);
     places_->heading = false;
     copy_ = std::make_shared<tal::Action>(said::about_card::copy_button());
@@ -449,15 +449,15 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
 
     copying_ = &button.children().add<tal::Button>(copy_);
     button.children().add<tal::Label>(tal::to_string(*tal::Key::from_string("Ctrl+C"))).add_class("hint");
-    headed(licences, said::about_card::licences());
+    add_heading(licences, said::about_card::licences());
     licences_ = &licences.children().add<Fitted>(licence_rows_, std::vector<tal::Heading>{columns[1], columns[2]});
     licences_->heading = false;
 
     tal::Column& data = column.children().add<tal::Column>();
 
-    headed(data, said::about_card::data());
-    keyed(data, said::about_card::films(), said::about_card::films_sources());
-    keyed(data, said::about_card::music(), said::about_card::music_sources());
+    add_heading(data, said::about_card::data());
+    add_key_line(data, said::about_card::films(), said::about_card::films_sources());
+    add_key_line(data, said::about_card::music(), said::about_card::music_sources());
 
     tal::Row& tmdb = data.children().add<tal::Row>(2);
 

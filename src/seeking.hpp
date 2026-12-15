@@ -110,11 +110,11 @@ private:
 
     [[nodiscard]] tal::Task<void> ask_sources();
 
-    [[nodiscard]] tal::Task<Consulted> asked(Clues clues, Seeking how);
+    [[nodiscard]] tal::Task<Consulted> consult(Clues clues, Seeking how);
 
-    [[nodiscard]] tal::Task<Consulted> linked_asked(Link link, Seeking how);
+    [[nodiscard]] tal::Task<Consulted> ask_by_link(Link link, Seeking how);
 
-    [[nodiscard]] tal::Task<std::vector<Candidate>> number_asked(std::size_t at, twa::Form form, Identity number, Consulted& made);
+    [[nodiscard]] tal::Task<std::vector<Candidate>> ask_by_number(std::size_t at, twa::Form form, Identity number, Consulted& made);
 
     [[nodiscard]] tal::Task<void> ask_details_later();
 

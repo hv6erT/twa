@@ -18,7 +18,7 @@ namespace twa {
 // makes the row under it current (for the menu that follows) and, when it is not marked, the only
 // one marked (`FolderCard::chose`); the left one, pressed on a row
 // and moved more than a cell away, carries the entries of that row as the card says
-// (`FolderCard::lifted`). The row that entries carried over it would go into (`aim`) shows in the
+// (`FolderCard::lift`). The row that entries carried over it would go into (`aim`) shows in the
 // state `drag` alone, till the rows change.
 FolderView::Grid::Grid(FolderView& owner) : Table(std::make_shared<Signed>(owner), std::vector<tal::Heading>{}), owner_(owner) {
     add_class("folder");

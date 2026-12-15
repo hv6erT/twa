@@ -314,9 +314,9 @@ tal::Task<void> WorkSeeking::ask_details(std::size_t candidate) {
     point(pointed_);
 }
 
-// Asks the sources what is typed (`asked`), again while more was typed meanwhile; then keeps the
+// Asks the sources what is typed (`consult`), again while more was typed meanwhile; then keeps the
 // answers in the library and holds the results. A link typed asks for its work by its number
-// (`linked_asked`), the kind sought following what the address tells; when no source knows the
+// (`ask_by_link`), the kind sought following what the address tells; when no source knows the
 // number, or the address gives no number, the title and the year it spells are searched (the year
 // set when none is typed).
 tal::Task<void> WorkSeeking::ask_sources() {
@@ -335,7 +335,7 @@ tal::Task<void> WorkSeeking::ask_sources() {
 
         try {
             if (link_ && !link_->number.kind.empty()) {
-                tal::Task<Consulted> asking_link = linked_asked(*link_, seeking_);
+                tal::Task<Consulted> asking_link = ask_by_link(*link_, seeking_);
 
                 made = co_await std::move(asking_link);
             }
@@ -349,7 +349,7 @@ tal::Task<void> WorkSeeking::ask_sources() {
             }
 
             if (!link_ || link_named_) {
-                tal::Task<Consulted> asking_now = asked(clues(), seeking_);
+                tal::Task<Consulted> asking_now = consult(clues(), seeking_);
 
                 made = co_await std::move(asking_now);
             }
@@ -377,7 +377,7 @@ tal::Task<void> WorkSeeking::ask_sources() {
 // (`Inquiry::heard`), its answer joined to those before (`Inquiry::join`), how it answers told as
 // it comes; once one is certain the sources after are not asked. Films or series as asked, or both,
 // the candidates of both together (a film and a series are never the same) and weighed together.
-tal::Task<Consulted> WorkSeeking::asked(Clues clues, Seeking how) {
+tal::Task<Consulted> WorkSeeking::consult(Clues clues, Seeking how) {
     const std::shared_ptr<Inquiry> asking = inquiry_;
     const std::size_t many = asking->sources().size();
     std::vector<twa::Form> forms;
@@ -438,7 +438,7 @@ tal::Task<Consulted> WorkSeeking::asked(Clues clues, Seeking how) {
 // numbers it gives (TMDB by its own first, then by that of IMDb), the two joined. The work found is
 // certain, weighed against what the file says; nothing found, the sources asked are those that do
 // not know the number (`unknown_to`).
-tal::Task<Consulted> WorkSeeking::linked_asked(Link link, Seeking how) {
+tal::Task<Consulted> WorkSeeking::ask_by_link(Link link, Seeking how) {
     const std::shared_ptr<Inquiry> asking = inquiry_;
     const std::vector<std::shared_ptr<Source>>& all = asking->sources();
     std::vector<twa::Form> forms;
@@ -458,7 +458,7 @@ tal::Task<Consulted> WorkSeeking::linked_asked(Link link, Seeking how) {
         for (std::size_t at = 0; at < all.size() && !first; ++at) {
             if (!all[at]->knows(link.number.kind)) continue;
 
-            tal::Task<std::vector<Candidate>> hearing = number_asked(at, form, link.number, made);
+            tal::Task<std::vector<Candidate>> hearing = ask_by_number(at, form, link.number, made);
             const std::vector<Candidate> got = co_await std::move(hearing);
 
             if (got.empty()) continue;
@@ -487,7 +487,7 @@ tal::Task<Consulted> WorkSeeking::linked_asked(Link link, Seeking how) {
         for (const Identity& number : elsewhere) {
             if (!all[at]->knows(number.kind)) continue;
 
-            tal::Task<std::vector<Candidate>> hearing = number_asked(at, found.form, number, made);
+            tal::Task<std::vector<Candidate>> hearing = ask_by_number(at, found.form, number, made);
             const std::vector<Candidate> got = co_await std::move(hearing);
 
             if (got.empty()) continue;
@@ -510,7 +510,7 @@ tal::Task<Consulted> WorkSeeking::linked_asked(Link link, Seeking how) {
 
 // What the source at `at` finds by `number` for the form `form` (`Inquiry::identified`), how it
 // answers told as it is asked and as it answers, and `made` told whether it answered.
-tal::Task<std::vector<Candidate>> WorkSeeking::number_asked(std::size_t at, twa::Form form, Identity number, Consulted& made) {
+tal::Task<std::vector<Candidate>> WorkSeeking::ask_by_number(std::size_t at, twa::Form form, Identity number, Consulted& made) {
     const std::shared_ptr<Inquiry> asking = inquiry_;
     const std::string id{asking->sources()[at]->id()};
     const Heard before = heard_from_[at];

@@ -425,7 +425,7 @@ TRIAL("Workspace: a pane chosen") {
     std::vector<std::pair<Pane*, bool>> got;
     const tal::Hook heard = space.on<twa::PaneChosen>([&got](twa::PaneChosen& what) { got.emplace_back(&what.pane, what.anew); });
 
-    OUGHT(!space.chosen(*space.panes()[0]));
+    OUGHT(!space.choose_pane(*space.panes()[0]));
 
     space.choose(Choice{Choice::Kind::open, true});
 
@@ -445,7 +445,7 @@ TRIAL("Workspace: a pane chosen") {
     OUGHT(said);
     OUGHT(scene.row(1).find(twa::said::folder::name()) != std::string::npos);
 
-    OUGHT(space.chosen(*space.panes()[1]));
+    OUGHT(space.choose_pane(*space.panes()[1]));
     OUGHT(!space.choosing());
     OUGHT(!space.panes()[0]->target());
     SAME(got.size(), std::size_t{1});
@@ -488,7 +488,7 @@ TRIAL("Workspace: a pane chosen") {
     SAME(space.panes()[0]->target()->words, twa::said::choose::move_here());
     SAME(space.panes()[1]->target()->words, twa::said::choose::already());
 
-    OUGHT(space.chosen(*space.panes()[0]));
+    OUGHT(space.choose_pane(*space.panes()[0]));
     SAME(got.size(), std::size_t{4});
 }
 

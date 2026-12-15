@@ -56,7 +56,7 @@ std::string clipped(std::string_view text, int columns, tal::text::Rendering how
 }
 
 // `words` in the middle of the row `y` of `onto`, a space on either side, in the look `look`.
-void centered(tal::Canvas& onto, int y, const std::string& words, const tal::Look& look, tal::text::Rendering how) {
+void draw_centered(tal::Canvas& onto, int y, const std::string& words, const tal::Look& look, tal::text::Rendering how) {
     const std::string said = "  " + clipped(words, onto.size().wide - 6, how) + "  ";
 
     (void)onto.put({std::max((onto.size().wide - tal::text::width(said, how)) / 2, 0), y}, said, look);
@@ -79,7 +79,7 @@ protected:
     void paint(tal::Canvas& onto) const override {
         const auto* pane = dynamic_cast<const Pane*>(parent());
 
-        if (pane != nullptr && pane->target()) centered(onto, onto.size().high / 2, pane->target()->words, look("words"), rendering());
+        if (pane != nullptr && pane->target()) draw_centered(onto, onto.size().high / 2, pane->target()->words, look("words"), rendering());
     }
 };
 

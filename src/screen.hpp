@@ -154,7 +154,7 @@ public:
 
     [[nodiscard]] PropertiesCard* properties_card() const;
 
-    [[nodiscard]] bool properties_copied();
+    [[nodiscard]] bool copy_properties();
 
     [[nodiscard]] Operations& operations() const { return *operations_; }
 
@@ -179,9 +179,9 @@ public:
 private:
     class Popup;
 
-    std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> positioned(Popup& popup, const std::vector<std::string>& ids);
+    std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> fill_positions(Popup& popup, const std::vector<std::string>& ids);
 
-    std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> stripped(Popup& popup, const std::vector<std::string>& ids);
+    std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> fill_strip(Popup& popup, const std::vector<std::string>& ids);
 
     std::shared_ptr<tal::Action> position_of(const std::string& id, std::optional<char32_t> letter);
 
@@ -261,7 +261,7 @@ private:
 
     [[nodiscard]] tal::Task<void> copy_missing(std::string text);
 
-    std::shared_ptr<MemoryForm> gathered(const std::shared_ptr<MemoryIntake>& intake);
+    std::shared_ptr<MemoryForm> open_gathering(const std::shared_ptr<MemoryIntake>& intake);
 
     void let_go_gathering_later(std::weak_ptr<MemoryIntake> intake);
 
@@ -277,9 +277,9 @@ private:
 
     void reviewing();
 
-    std::shared_ptr<Operation> review_begun(const tal::Path& root, const Library& library);
+    std::shared_ptr<Operation> begin_review(const tal::Path& root, const Library& library);
 
-    std::shared_ptr<tal::Form> review_shown(const std::shared_ptr<Operation>& one);
+    std::shared_ptr<tal::Form> show_review(const std::shared_ptr<Operation>& one);
 
     [[nodiscard]] std::shared_ptr<Operation> review_of(const tal::Path& root) const;
 
@@ -295,7 +295,7 @@ private:
 
     void finish_saving(PropertiesCard& card);
 
-    [[nodiscard]] bool kept_unsaved();
+    [[nodiscard]] bool ask_unsaved();
 
     [[nodiscard]] tal::Task<void> ask_rule(std::string extension);
 
@@ -355,7 +355,7 @@ private:
 
     void offer_delivery(const Delivered& what);
 
-    std::shared_ptr<tal::Window> shown(std::shared_ptr<tal::Window> window);
+    std::shared_ptr<tal::Window> open_window(std::shared_ptr<tal::Window> window);
 
     void show_keys(const tal::Window* by, std::string keys);
 

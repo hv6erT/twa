@@ -649,7 +649,7 @@ tal::Task<void> Operation::log_step(std::size_t step, bool doing) {
 }
 
 // Carries out the steps of the log not done, in order: a folder to clear (`clear_step`), a step done
-// already (`found_done`), else the step itself (`carry_out_step`) once its target is free (`unblocked`).
+// already (`found_done`), else the step itself (`carry_out_step`) once its target is free (`clear_way`).
 // The steps done before that no record of the journal has are traced first; then each step done is
 // traced as it goes, and noted so in the log. A step that fails asks whether to try it again, skip
 // it (and the steps inside its target) or stop, the log keeping why.
@@ -693,7 +693,7 @@ tal::Task<void> Operation::finish_log() {
         bool went = co_await std::move(finding);
 
         if (!went) {
-            tal::Task<Passage> unblocking = unblocked(at);
+            tal::Task<Passage> unblocking = clear_way(at);
             const Passage passage = co_await std::move(unblocking);
 
             if (passage == Passage::again) continue;
@@ -722,7 +722,7 @@ tal::Task<void> Operation::finish_log() {
                 concerned.where = log_->steps[at].from.empty() ? log_->steps[at].to : log_->steps[at].from;
 
                 const Question asking{Question::Concern::trouble, concerned, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}};
-                tal::Task<Answer> settling = settled(asking);
+                tal::Task<Answer> settling = settle_question(asking);
                 const Answer chosen = co_await std::move(settling);
 
                 if (chosen == Answer::retry) continue;
@@ -767,7 +767,7 @@ tal::Task<void> Operation::finish_log() {
 // (`Passage::again`); both gives the step a free name beside (`vacant`), the steps after it inside
 // its target following; skip leaves the step and those inside its target undone
 // (`Passage::skipped`); abort stops the operation, the log kept.
-tal::Task<Operation::Passage> Operation::unblocked(std::size_t at) {
+tal::Task<Operation::Passage> Operation::clear_way(std::size_t at) {
     const TidyStep step = log_->steps[at];
 
     if ((step.deed != TidyStep::Deed::move && step.deed != TidyStep::Deed::copy) || step.to.empty() || (step.doing && step.deed == TidyStep::Deed::copy)) co_return Passage::go;
@@ -782,7 +782,7 @@ tal::Task<Operation::Passage> Operation::unblocked(std::size_t at) {
 
     if (!source) co_return Passage::go;
 
-    tal::Task<Answer> settling = settled(Question{Question::Concern::clash, *source, there, {}, {Answer::replace, Answer::both, Answer::skip, Answer::abort}});
+    tal::Task<Answer> settling = settle_question(Question{Question::Concern::clash, *source, there, {}, {Answer::replace, Answer::both, Answer::skip, Answer::abort}});
     const Answer chosen = co_await std::move(settling);
     Passage passage = Passage::go;
 
@@ -869,7 +869,7 @@ tal::Task<void> Operation::take_back_log() {
 
             concerned.where = log_->steps[at].to.empty() ? log_->steps[at].from : log_->steps[at].to;
 
-            tal::Task<Answer> settling = settled(Question{Question::Concern::trouble, concerned, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}});
+            tal::Task<Answer> settling = settle_question(Question{Question::Concern::trouble, concerned, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}});
             const Answer chosen = co_await std::move(settling);
 
             if (chosen == Answer::retry) continue;
@@ -1033,7 +1033,7 @@ tal::Task<void> Operation::fetching(std::size_t at, tal::Pending<bool> outcome) 
 
 // Copies or moves `source` into the folder `into`. A folder never goes into itself, nor a move
 // onto itself; a clash with what stands under the name asks (or takes the answer kept for its
-// sort): two folders merge, a file is replaced (thrown into the trash first, `displaced`, so that
+// sort): two folders merge, a file is replaced (thrown into the trash first, `throw_aside`, so that
 // it can come back), both are kept with the new one under a free name (`vacant`, so that the trace
 // knows it), or it is skipped.
 tal::Task<void> Operation::place(tal::fs::Entry source, tal::Path into) {
@@ -1050,7 +1050,7 @@ tal::Task<void> Operation::place_as(tal::fs::Entry source, tal::Path to) {
 
     if (inside || (kind_ == Kind::move && to.same(source.where))) {
         Question refused{Question::Concern::trouble, source, std::nullopt, inside ? said::operations::inside(source.where.text()) : said::operations::there(source.where.text()), {Answer::skip, Answer::abort}};
-        tal::Task<Answer> settling = settled(refused);
+        tal::Task<Answer> settling = settle_question(refused);
         const Answer chosen = co_await std::move(settling);
 
         if (chosen == Answer::abort) throw Halted{true};
@@ -1079,7 +1079,7 @@ tal::Task<void> Operation::place_as(tal::fs::Entry source, tal::Path to) {
     }
 
     if (there) {
-        tal::Task<Answer> settling = settled(Question{Question::Concern::clash, source, there, {}, clash_answers(source, *there)});
+        tal::Task<Answer> settling = settle_question(Question{Question::Concern::clash, source, there, {}, clash_answers(source, *there)});
         const Answer chosen = co_await std::move(settling);
 
         switch (chosen) {
@@ -1093,7 +1093,7 @@ tal::Task<void> Operation::place_as(tal::fs::Entry source, tal::Path to) {
                 co_return;
             }
             case Answer::replace: {
-                tal::Task<bool> displacing = displaced(*there);
+                tal::Task<bool> displacing = throw_aside(*there);
                 const bool binned = co_await std::move(displacing);
 
                 how = binned ? tal::fs::Conflict::fail : tal::fs::Conflict::replace;
@@ -1147,7 +1147,7 @@ tal::Task<void> Operation::merge(tal::fs::Entry source, tal::Path to) {
             failed = why.what();
         }
 
-        tal::Task<Answer> settling = settled(Question{Question::Concern::trouble, source, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}});
+        tal::Task<Answer> settling = settle_question(Question{Question::Concern::trouble, source, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}});
         const Answer chosen = co_await std::move(settling);
 
         if (chosen == Answer::abort) throw Halted{true};
@@ -1213,7 +1213,7 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
 
         progress_.reset();
 
-        tal::Task<Answer> settling = settled(Question{Question::Concern::trouble, source, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}});
+        tal::Task<Answer> settling = settle_question(Question{Question::Concern::trouble, source, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}});
         const Answer chosen = co_await std::move(settling);
 
         if (chosen == Answer::abort) throw Halted{true};
@@ -1257,7 +1257,7 @@ tal::Task<void> Operation::throw_away(tal::fs::Entry source) {
 
         Question one = trashless ? Question{Question::Concern::trashless, source, std::nullopt, failed, {Answer::erase, Answer::skip, Answer::abort}}
                                  : Question{Question::Concern::trouble, source, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}};
-        tal::Task<Answer> settling = settled(std::move(one));
+        tal::Task<Answer> settling = settle_question(std::move(one));
         const Answer chosen = co_await std::move(settling);
 
         if (chosen == Answer::abort) throw Halted{!trashless};
@@ -1280,7 +1280,7 @@ tal::Task<void> Operation::throw_away(tal::fs::Entry source) {
 // Throws `target`, which a file is about to replace, into the trash, leaving a trace; true when it
 // went there. Where there is no trash, or the trash will not take it, it stays to be replaced for
 // good, as before there was a way back.
-tal::Task<bool> Operation::displaced(tal::fs::Entry target) {
+tal::Task<bool> Operation::throw_aside(tal::fs::Entry target) {
     bool binned = false;
 
     try {
@@ -1337,7 +1337,7 @@ tal::Task<void> Operation::replay(std::size_t at) {
 
         Question one = trashless ? Question{Question::Concern::trashless, source, std::nullopt, failed, {Answer::erase, Answer::skip, Answer::abort}}
                                  : Question{Question::Concern::trouble, source, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}};
-        tal::Task<Answer> settling = settled(std::move(one));
+        tal::Task<Answer> settling = settle_question(std::move(one));
         const Answer chosen = co_await std::move(settling);
 
         if (chosen == Answer::abort) throw Halted{!trashless};
@@ -1508,7 +1508,7 @@ tal::Task<void> Operation::redone(Trace& step) {
 
 // Asks `one` and waits for the answer (`answer`); the operation stands in the stage `asking`
 // meanwhile.
-tal::Task<Answer> Operation::asked(Question one) {
+tal::Task<Answer> Operation::ask(Question one) {
     tal::Pending<Answer> pending;
     // A pause asked for while the entry under way was still going holds after the answer.
     const Stage after = stage_ == Stage::paused ? Stage::paused : Stage::running;
@@ -1529,10 +1529,10 @@ tal::Task<Answer> Operation::asked(Question one) {
 }
 
 // The answer to `one`: the one kept for its sort, or else the one given when it is asked.
-tal::Task<Answer> Operation::settled(Question one) {
+tal::Task<Answer> Operation::settle_question(Question one) {
     if (const std::optional<Answer> kept = remembered(one)) co_return *kept;
 
-    tal::Task<Answer> asking = asked(std::move(one));
+    tal::Task<Answer> asking = ask(std::move(one));
     const Answer chosen = co_await std::move(asking);
 
     co_return chosen;

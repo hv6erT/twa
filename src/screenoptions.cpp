@@ -374,7 +374,7 @@ void Screen::ask_imdb(bool adding) {
         if (const std::shared_ptr<ImdbForm> open = held.lock()) open->close();
     }));
 
-    if (shown(form) != nullptr) works_.run(ask_imdb_sizes(held));
+    if (open_window(form) != nullptr) works_.run(ask_imdb_sizes(held));
 }
 
 // The sizes of IMDb's files asked of its server, said in the window `form` while it is open: its
@@ -502,7 +502,7 @@ void Screen::keying(std::string source) {
     }));
     hooks_.add(form->on<KeyForgotten>([this, held, source](KeyForgotten&) { works_.run(keep_key(held, source, std::nullopt, false)); }));
 
-    if (shown(form) != nullptr) form->focus_first();
+    if (open_window(form) != nullptr) form->focus_first();
 }
 
 // Keeps `key` as the key of the source `source` in the system's store, `checked` with the source
@@ -729,7 +729,7 @@ tal::Task<void> Screen::fill_missing(tal::Path folder, std::string code) {
 void Screen::say_back(std::string text) {
     auto ok = std::make_shared<tal::Action>("OK");
 
-    (void)shown(std::make_shared<tal::Message>(said::options::title(), std::move(text), std::vector<std::shared_ptr<tal::Action>>{ok}));
+    (void)open_window(std::make_shared<tal::Message>(said::options::title(), std::move(text), std::vector<std::shared_ptr<tal::Action>>{ok}));
 }
 
 // The window that records a new key for `id`, which knows who has which key in its scope (the
@@ -761,7 +761,7 @@ void Screen::recording(const std::string& id) {
         options_->key(id, key);
     }));
 
-    (void)shown(form);
+    (void)open_window(form);
 }
 
 // Another program for the rule of `extension`: "Open with" for files of it, the programs the
@@ -784,7 +784,7 @@ tal::Task<void> Screen::ask_rule(std::string extension) {
         }));
     }));
 
-    (void)shown(form);
+    (void)open_window(form);
 }
 
 // "About": the card of the program in the active pane (`AboutCard`), or the one there is, picked.

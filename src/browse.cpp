@@ -170,7 +170,7 @@ tal::Task<void> FolderTree::reread() {
     co_await rebuild();
 
     for (const tal::Path& one : opened) {
-        const std::optional<std::size_t> row = co_await revealed(one);
+        const std::optional<std::size_t> row = co_await reveal(one);
 
         if (!row || !lines_[*row].where.same(one) || lines_[*row].branch != tal::Branch::closed) continue;
 
@@ -198,7 +198,7 @@ tal::Task<void> FolderTree::reread() {
 // gives the row of `folder`; when a folder on the way is not there, the row of the last one there
 // is. Of the rows below one that hold `folder`, the deepest leads on (a volume inside another one
 // is the one that holds it).
-tal::Task<std::optional<std::size_t>> FolderTree::revealed(tal::Path folder) {
+tal::Task<std::optional<std::size_t>> FolderTree::reveal(tal::Path folder) {
     std::optional<std::size_t> at = row_of(tal::Path{});
 
     while (at && !lines_[*at].where.same(folder)) {
@@ -232,7 +232,7 @@ tal::Task<std::optional<std::size_t>> FolderTree::revealed(tal::Path folder) {
 // Makes a folder in `folder` named "New folder", or "New folder (2)" and on when that is taken, and
 // reads `folder` again, open, so that the new one shows; gives its path. A folder that cannot be
 // listed or made throws `Trouble`.
-tal::Task<tal::Path> FolderTree::created(tal::Path folder) {
+tal::Task<tal::Path> FolderTree::create_folder(tal::Path folder) {
     tal::Task<std::vector<tal::fs::Entry>> listing = files_->list(folder);
     const std::vector<tal::fs::Entry> all = co_await std::move(listing);
     const auto taken = [&all](const std::string& name) { return std::any_of(all.begin(), all.end(), [&name](const tal::fs::Entry& one) { return one.where.name() == name; }); };
@@ -812,7 +812,7 @@ tal::Size BrowseForm::measure(tal::Limits room) const {
 tal::Task<void> BrowseForm::open_down_to(tal::Path start) {
     co_await folders_->rebuild();
 
-    const std::optional<std::size_t> row = co_await folders_->revealed(std::move(start));
+    const std::optional<std::size_t> row = co_await folders_->reveal(std::move(start));
 
     if (!row) co_return;
 
@@ -826,7 +826,7 @@ tal::Task<void> BrowseForm::open_down_to(tal::Path start) {
 tal::Task<void> BrowseForm::reshown(tal::Path at) {
     co_await folders_->reread();
 
-    if (const std::optional<std::size_t> row = co_await folders_->revealed(std::move(at))) tree_->current = *row;
+    if (const std::optional<std::size_t> row = co_await folders_->reveal(std::move(at))) tree_->current = *row;
 }
 
 // Closes the window and tells the path of the current row, once (`BrowseChosen`); nothing without a
@@ -858,14 +858,14 @@ void BrowseForm::choose() {
     notified(told);
 }
 
-// Makes a new folder in `folder` (`FolderTree::created`), its row current; a folder that cannot be
+// Makes a new folder in `folder` (`FolderTree::create_folder`), its row current; a folder that cannot be
 // made is said under the tree.
 tal::Task<void> BrowseForm::make_folder(tal::Path folder) {
     std::string trouble;
     tal::Path fresh;
 
     try {
-        fresh = co_await folders_->created(std::move(folder));
+        fresh = co_await folders_->create_folder(std::move(folder));
     } catch (const tal::Trouble& why) {
         trouble = why.what();
     }

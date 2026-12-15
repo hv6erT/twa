@@ -273,7 +273,7 @@ public:
 
     void chose(std::size_t row);
 
-    [[nodiscard]] std::vector<tal::fs::Entry> lifted(std::size_t row);
+    [[nodiscard]] std::vector<tal::fs::Entry> lift(std::size_t row);
 
     void pick(std::size_t row);
 
@@ -304,7 +304,7 @@ private:
 
     void start_reading(tal::Path to, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps = 0);
 
-    [[nodiscard]] tal::Task<bool> listed_rest(tal::fs::Listing listing, std::uint64_t generation);
+    [[nodiscard]] tal::Task<bool> list_rest(tal::fs::Listing listing, std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> read(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps);
 

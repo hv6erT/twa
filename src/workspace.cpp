@@ -48,7 +48,7 @@ std::string named(const tal::Path& folder) {
 
 // The panes under `from` in the order of the tree: a split's children one after another, each
 // pane once.
-void gathered(tal::Node& from, std::vector<Pane*>& into) {
+void gather_panes(tal::Node& from, std::vector<Pane*>& into) {
     if (auto* pane = dynamic_cast<Pane*>(&from)) {
         into.push_back(pane);
 
@@ -57,7 +57,7 @@ void gathered(tal::Node& from, std::vector<Pane*>& into) {
 
     if (dynamic_cast<tal::Split*>(&from) == nullptr) return;
 
-    for (tal::Node& child : from.children()) gathered(child, into);
+    for (tal::Node& child : from.children()) gather_panes(child, into);
 }
 
 // The splits under `from`, each before those inside it.
@@ -108,7 +108,7 @@ Workspace::Workspace() {
                 if (auto* pane = dynamic_cast<Pane*>(at)) {
                     if (choice_) {
                         what.take();
-                        (void)chosen(*pane, pane->adding_at(what.screen));
+                        (void)choose_pane(*pane, pane->adding_at(what.screen));
 
                         return;
                     }
@@ -287,7 +287,7 @@ void Workspace::favourites(std::vector<tal::Path> all) {
 }
 
 // Closes `card`: its pane shows the card before it (after it, for the first), or nothing when it
-// was the pane's only one (`taken`). A busy card (`Card::busy`) stays, told on as `CloseHeld`,
+// was the pane's only one (`take_out`). A busy card (`Card::busy`) stays, told on as `CloseHeld`,
 // unless `anyway`. False for a card in no pane, and for one that stays.
 bool Workspace::close(Card& card, bool anyway) {
     Pane* pane = pane_of(card);
@@ -302,7 +302,7 @@ bool Workspace::close(Card& card, bool anyway) {
         return false;
     }
 
-    (void)taken(*pane, card);
+    (void)take_out(*pane, card);
 
     if (pane == active()) activate(*pane);
 
@@ -331,7 +331,7 @@ bool Workspace::replace(Card& card, std::shared_ptr<Card> made) {
 
 // Moves `card` into the gap `slot` of the cards of `into` (0 before the first, the count after the
 // last; none after the last) and shows it there, the pane made active; the pane it leaves may stay
-// empty (`taken`). Within its own pane it changes places only, the pane showing what it showed. A
+// empty (`take_out`). Within its own pane it changes places only, the pane showing what it showed. A
 // card in no pane, and a gap where it stands already, do nothing, and false says so.
 bool Workspace::move(Card& card, Pane& into, std::optional<std::size_t> slot) {
     Pane* from = pane_of(card);
@@ -356,7 +356,7 @@ bool Workspace::move(Card& card, Pane& into, std::optional<std::size_t> slot) {
         return true;
     }
 
-    std::shared_ptr<Card> held = taken(*from, card);
+    std::shared_ptr<Card> held = take_out(*from, card);
 
     into.put(std::move(held), gap);
     into.show(card);
@@ -465,7 +465,7 @@ void Workspace::reword() {
 std::vector<Pane*> Workspace::panes() const {
     std::vector<Pane*> made;
 
-    for (tal::Node& child : children()) gathered(child, made);
+    for (tal::Node& child : children()) gather_panes(child, made);
 
     return made;
 }
@@ -622,7 +622,7 @@ void Workspace::point_arrows() {
 }
 
 // Begins the choice `one` of a pane: every pane is veiled with what choosing it does, until a pane
-// is chosen (`chosen`) or the choice is given up (`unchosen`). The choice opens a card (its `kind`
+// is chosen (`choose_pane`) or the choice is given up (`unchosen`). The choice opens a card (its `kind`
 // `open`: of `entry` of `files`, a `folder` or not, from the card `card`) or moves the card `card`.
 void Workspace::choose(Choice one) {
     choice_ = std::move(one);
@@ -636,7 +636,7 @@ std::optional<Choice::Kind> Workspace::chosen_kind() const { return choice_ ? st
 // Ends the choice under way with `pane` chosen (`anew` when "+" on its strip was: a new card there
 // in any case): a card carried or to move goes to it, after its cards; then the choice is told on
 // (`PaneChosen`), for the one that opens a card. False when no choice is under way.
-bool Workspace::chosen(Pane& pane, bool anew) {
+bool Workspace::choose_pane(Pane& pane, bool anew) {
     if (!choice_) return false;
 
     PaneChosen told_on{std::move(*choice_), pane, anew};
@@ -943,7 +943,7 @@ void Workspace::tick(tal::Timer& self) {
 
 // Takes `card` out of `pane` and gives it; when that leaves the pane empty, the pane remembers the
 // folder a folder card showed (not this computer).
-std::shared_ptr<Card> Workspace::taken(Pane& pane, Card& card) {
+std::shared_ptr<Card> Workspace::take_out(Pane& pane, Card& card) {
     std::shared_ptr<Card> made = pane.take(card);
 
     if (pane.cards().empty())

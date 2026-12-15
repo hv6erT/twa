@@ -34,7 +34,7 @@ using Row = std::map<std::string, std::string>;
 const std::vector<std::string> columns{"kind", "path", "title", "also", "year", "last_year", "season", "episode", "last_episode", "episode_title", "part", "edition", "tail", "dated", "episodic"};
 
 // Writes `line` and an end of line.
-void said(const std::string& line) {
+void say(const std::string& line) {
     (void)std::fputs(line.c_str(), stdout);
     (void)std::fputc('\n', stdout);
 }
@@ -219,9 +219,9 @@ int main(int count, char** given) {
     }
 
     if (!list) {
-        said("Usage: twa-names [--now YEAR] [--diff OLD.tsv] LIST");
-        said("The table of what twa reads from the names of the paths in LIST (UTF-8, one a line),");
-        said("or, with --diff, how it differs from a table made before.");
+        say("Usage: twa-names [--now YEAR] [--diff OLD.tsv] LIST");
+        say("The table of what twa reads from the names of the paths in LIST (UTF-8, one a line),");
+        say("or, with --diff, how it differs from a table made before.");
 
         return 2;
     }
@@ -230,7 +230,7 @@ int main(int count, char** given) {
     const std::optional<std::vector<std::string>> paths = lines_of(*list, why);
 
     if (!paths) {
-        said(why);
+        say(why);
 
         return 1;
     }
@@ -245,9 +245,9 @@ int main(int count, char** given) {
 
         for (const std::string& column : columns) head += (head.empty() ? "" : "\t") + column;
 
-        said(head);
+        say(head);
 
-        for (const Row& row : rows) said(line_of(row));
+        for (const Row& row : rows) say(line_of(row));
 
         return 0;
     }
@@ -255,7 +255,7 @@ int main(int count, char** given) {
     const std::optional<std::vector<std::string>> before_lines = lines_of(*old, why);
 
     if (!before_lines) {
-        said(why);
+        say(why);
 
         return 1;
     }
@@ -267,7 +267,7 @@ int main(int count, char** given) {
         const auto found = before.find(row.at("path"));
 
         if (found == before.end()) {
-            said("+ " + line_of(row));
+            say("+ " + line_of(row));
             ++changed;
 
             continue;
@@ -284,7 +284,7 @@ int main(int count, char** given) {
         }
 
         if (!differences.empty()) {
-            said(row.at("path"));
+            say(row.at("path"));
             (void)std::fputs(differences.c_str(), stdout);
             ++changed;
         }
@@ -293,11 +293,11 @@ int main(int count, char** given) {
     }
 
     for (const auto& [path, row] : before) {
-        said("- " + path);
+        say("- " + path);
         ++changed;
     }
 
-    said(std::to_string(changed) + " of " + std::to_string(rows.size()) + " read otherwise");
+    say(std::to_string(changed) + " of " + std::to_string(rows.size()) + " read otherwise");
 
     return 0;
 }

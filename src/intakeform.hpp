@@ -152,7 +152,7 @@ private:
 
     [[nodiscard]] std::optional<std::size_t> heading_of(std::size_t row) const;
 
-    [[nodiscard]] bool folding_keyed(const tal::Key& key);
+    [[nodiscard]] bool take_folding_key(const tal::Key& key);
 
     void show_details();
 
@@ -176,9 +176,9 @@ private:
 
     [[nodiscard]] std::string name_offered(std::size_t item) const;
 
-    [[nodiscard]] bool suggestion_keyed(const tal::Key& key);
+    [[nodiscard]] bool take_suggestion_key(const tal::Key& key);
 
-    bool suggestion_marked(Mark how);
+    bool mark_suggestion(Mark how);
 
     [[nodiscard]] tal::Task<void> carry_out();
 

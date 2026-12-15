@@ -71,9 +71,9 @@ public:
 
     tal::Task<void> reread();
 
-    tal::Task<std::optional<std::size_t>> revealed(tal::Path folder);
+    tal::Task<std::optional<std::size_t>> reveal(tal::Path folder);
 
-    tal::Task<tal::Path> created(tal::Path folder);
+    tal::Task<tal::Path> create_folder(tal::Path folder);
 
     std::optional<std::size_t> pend(std::optional<std::size_t> under);
 

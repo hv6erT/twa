@@ -82,7 +82,7 @@ std::optional<std::size_t> counted(const tal::json::Value& one) {
 // shows the last), a split's children one after another. The axis of the first split goes to `axis`
 // ("across" or "down"). Anything else, a pane without tabs among it, throws `Trouble` of kind
 // `malformed`.
-void gathered(const tal::json::Value& record, tal::Port<tal::fs::Files> files, const std::shared_ptr<Options>& options, Arrangement& into, std::string& axis) {
+void gather_decks(const tal::json::Value& record, tal::Port<tal::fs::Files> files, const std::shared_ptr<Options>& options, Arrangement& into, std::string& axis) {
     if (record.kind() != tal::json::Kind::object) throw tal::Trouble{tal::Kind::malformed, "The layout: a part that is not an object."};
 
     if (const tal::json::Value* pane = member(record, "pane", tal::json::Kind::object)) {
@@ -115,11 +115,11 @@ void gathered(const tal::json::Value& record, tal::Port<tal::fs::Files> files, c
 
     if (axis.empty()) axis = direction->string();
 
-    for (std::size_t at = 0; at < children->size(); ++at) gathered(children->at(at), files, options, into, axis);
+    for (std::size_t at = 0; at < children->size(); ++at) gather_decks(children->at(at), files, options, into, axis);
 }
 
 // The decks past the `need`th joined to it, after its own cards.
-void joined(std::vector<Deck>& decks, std::size_t need) {
+void join_decks(std::vector<Deck>& decks, std::size_t need) {
     if (decks.size() <= need) return;
 
     Deck& last = decks[need - 1];
@@ -238,7 +238,7 @@ Arrangement arranged(const tal::json::Value& record, tal::Port<tal::fs::Files> f
     if (const tal::json::Value* root = member(record, "root", tal::json::Kind::object)) {
         std::string axis;
 
-        gathered(*root, files, options, made, axis);
+        gather_decks(*root, files, options, made, axis);
 
         switch (made.decks.size()) {
             case 1: made.layout = "one"; break;
@@ -247,7 +247,7 @@ Arrangement arranged(const tal::json::Value& record, tal::Port<tal::fs::Files> f
             default: made.layout = "grid4"; break;
         }
 
-        joined(made.decks, 4);
+        join_decks(made.decks, 4);
 
         return made;
     }
@@ -303,7 +303,7 @@ Arrangement arranged(const tal::json::Value& record, tal::Port<tal::fs::Files> f
         made.decks.push_back(std::move(deck));
     }
 
-    joined(made.decks, need);
+    join_decks(made.decks, need);
 
     return made;
 }

@@ -302,15 +302,15 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
             } else if (kind == Choice::Kind::card || workspace_->active() == nullptr) {
                 return;
             } else if (what.key == tal::Key{tal::Code::enter}) {
-                (void)workspace_->chosen(*workspace_->active());
+                (void)workspace_->choose_pane(*workspace_->active());
             } else if (letter >= U'1' && letter <= U'9' && static_cast<std::size_t>(letter - U'0') <= panes.size()) {
-                (void)workspace_->chosen(*panes[static_cast<std::size_t>(letter - U'1')]);
+                (void)workspace_->choose_pane(*panes[static_cast<std::size_t>(letter - U'1')]);
             } else if (letter != 0 && kind == Choice::Kind::open) {
                 std::string typed;
 
                 tal::text::encoded(typed, letter);
 
-                if (tal::text::folded(typed) == tal::text::folded(said::choose::key())) (void)workspace_->chosen(*workspace_->active(), true);
+                if (tal::text::folded(typed) == tal::text::folded(said::choose::key())) (void)workspace_->choose_pane(*workspace_->active(), true);
             }
         },
         tal::Phase::capture));
@@ -336,7 +336,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
 
             for (tal::Node* at = &what.target(); at != nullptr && at != this; at = at->parent())
                 if (auto* pane = dynamic_cast<Pane*>(at)) {
-                    (void)workspace_->chosen(*pane, pane->adding_at(what.screen));
+                    (void)workspace_->choose_pane(*pane, pane->adding_at(what.screen));
 
                     return;
                 }
@@ -745,7 +745,7 @@ void Screen::add_properties_commands() {
     add_command("properties-musicbrainz", [=] { return said::commands::properties_musicbrainz(); }, [this] {
         Pane* pane = workspace_->active();
 
-        if (auto* view = pane != nullptr ? dynamic_cast<PropertiesView*>(pane->view()) : nullptr) (void)view->brainz_taken();
+        if (auto* view = pane != nullptr ? dynamic_cast<PropertiesView*>(pane->view()) : nullptr) (void)view->take_brainz();
     });
 }
 
@@ -765,7 +765,7 @@ void Screen::add_file_commands() {
     add_command("history", [=] { return said::commands::history(); }, [this] { show_history_menu(); });
 
     add_command("copy", [=] { return said::commands::copy(); }, [this] {
-        if (!properties_copied()) actions_->hand(tal::Handing::copy);
+        if (!copy_properties()) actions_->hand(tal::Handing::copy);
     });
     add_command("cut", [=] { return said::commands::cut(); }, [this] { actions_->hand(tal::Handing::cut); });
     add_command("paste", [=] { return said::commands::paste(); }, [this] { actions_->paste(); });
@@ -854,7 +854,7 @@ void Screen::opening(Pane& pane) {
         }));
     }));
 
-    if (shown(form) != nullptr) form->focus_first();
+    if (open_window(form) != nullptr) form->focus_first();
 }
 
 // The window "Go to" for the folder card of the active pane, starting with `start`, or, `adding`,
@@ -870,7 +870,7 @@ void Screen::going(std::string start, bool adding) {
 
     hooks_.add(form->on<GoChosen>([this, held](GoChosen& what) { works_.run(go_to(held, what.text)); }));
 
-    if (shown(form) != nullptr) form->focus_first();
+    if (open_window(form) != nullptr) form->focus_first();
 }
 
 // Goes where `typed`, chosen in the window `form`, leads, in the folder card of the active pane:
@@ -948,7 +948,7 @@ std::shared_ptr<BrowseForm> Screen::browsing(tal::Port<tal::fs::Files> files, co
     browse->network(workspace_->places_held());
     hooks_.add(browse->on<LoginAsked>([this](LoginAsked& what) { logins_->logging_in(what); }));
 
-    if (shown(browse) != nullptr) browse->focus_first();
+    if (open_window(browse) != nullptr) browse->focus_first();
 
     return browse;
 }
@@ -1038,11 +1038,11 @@ void Screen::show_layouts(std::shared_ptr<Card> carried) {
         workspace_->pick(*card);
     }));
 
-    if (shown(form) != nullptr) form->focus_first();
+    if (open_window(form) != nullptr) form->focus_first();
 }
 
 // The menu under the right button at `at` on the screen in the folder view `view`, of commands as
-// the menus of the bar have them (`positioned`), with a strip of icons at its foot (`stripped`).
+// the menus of the bar have them (`fill_positions`), with a strip of icons at its foot (`fill_strip`).
 // On an entry, which becomes current: Open, Open in, Open with (not for a folder), Preview,
 // Properties; Copy to, Move to, New folder; Erase; in the strip Cut, Copy, Paste, Rename, To the
 // trash; under its row, or over it where there is no room below. On the way up or below the last
@@ -1084,7 +1084,7 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
 
     const std::string named = own ? card.title() : entry->where.name().empty() ? entry->where.text() : std::string{entry->where.name()};
     auto popup = std::make_shared<Popup>(named);
-    const std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> shown = positioned(*popup, ids);
+    const std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> shown = fill_positions(*popup, ids);
 
     if (own && !card.computer()) {
         std::vector<std::string> texts;
@@ -1123,7 +1123,7 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
         }));
     }
 
-    for (const auto& [id, one] : stripped(*popup, strip))
+    for (const auto& [id, one] : fill_strip(*popup, strip))
         if (id == "paste" && one->enabled()) works_.run(pastable(one));
 
     popup->anchor(row && !own ? tal::Spot{at.x, at.y + 1} : at, row && !own ? 1 : 0);
@@ -1134,7 +1134,7 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
 // own following its command as the menus of the bar do: its text, icon and key, whether it is
 // enabled, its letter the first free one (`lettered`); run, it runs the command. Gives the
 // positions with their commands' ids.
-std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> Screen::positioned(Popup& popup, const std::vector<std::string>& ids) {
+std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> Screen::fill_positions(Popup& popup, const std::vector<std::string>& ids) {
     std::vector<std::string> texts;
 
     for (const std::string& id : ids) texts.push_back(id.empty() ? std::string{} : commands_.find(id)->text());
@@ -1162,7 +1162,7 @@ std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> Screen::positi
 // Puts the commands `ids` in the strip at the foot of `popup`, each a button of its icon alone
 // following its command (`position_of`, without a letter); none for no ids. Gives the buttons with
 // their commands' ids.
-std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> Screen::stripped(Popup& popup, const std::vector<std::string>& ids) {
+std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> Screen::fill_strip(Popup& popup, const std::vector<std::string>& ids) {
     std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> made;
     std::vector<std::shared_ptr<tal::Action>> buttons;
 
@@ -1553,7 +1553,7 @@ tal::Task<void> Screen::launch(tal::Path file) {
 
     hooks_.add(run->on<tal::Run>([this, command = *program, file](tal::Run&) { ran(command, file); }));
 
-    if (shown(asking) != nullptr)
+    if (open_window(asking) != nullptr)
         if (tal::Button* kept = button_of(*asking, *cancel)) hooks_.add(standing(*asking, *kept));
 }
 
@@ -1725,7 +1725,7 @@ tal::Task<void> Screen::await_opening(tal::Path file, tal::Task<tal::Opened> wor
             case tal::Started::sessionless: {
                 auto ok = std::make_shared<tal::Action>("OK");
 
-                (void)shown(std::make_shared<tal::Message>(said::forms::sessionless_title(), said::forms::sessionless(shown_name(file)), std::vector<std::shared_ptr<tal::Action>>{ok}));
+                (void)open_window(std::make_shared<tal::Message>(said::forms::sessionless_title(), said::forms::sessionless(shown_name(file)), std::vector<std::shared_ptr<tal::Action>>{ok}));
 
                 break;
             }
@@ -1748,7 +1748,7 @@ void Screen::say_refused(const tal::Path& file, const std::string& why) {
     auto told_on = std::make_shared<tal::Message>(said::title(), said::forms::unopened(shown_name(file), why), std::vector<std::shared_ptr<tal::Action>>{ok});
 
     told_on->add_class("error");
-    (void)shown(told_on);
+    (void)open_window(told_on);
 }
 
 // Ctrl+F: the line of the filter in the view of the active folder card (not this computer), with
@@ -1856,7 +1856,7 @@ void Screen::show_side(PropertiesCard& card, const tal::fs::Entry& entry) {
 
 // An operation of the queue asked about in its card (`TaskAsked`): stopping it (`stopping`), its
 // menu (`task_menu`), its target (`Operation::destination`) as a folder card in the active pane, or
-// the window of a review (`review_shown`).
+// the window of a review (`show_review`).
 void Screen::answer_task(const TaskAsked& what) {
     if (what.operation == nullptr) return;
 
@@ -1871,7 +1871,7 @@ void Screen::answer_task(const TaskAsked& what) {
 
             return;
         }
-        case TaskAsked::What::open: (void)review_shown(what.operation); return;
+        case TaskAsked::What::open: (void)show_review(what.operation); return;
     }
 }
 
@@ -1924,7 +1924,7 @@ void Screen::task_menu(const std::shared_ptr<Operation>& one, std::optional<tal:
     popup->separator();
     if (review) {
         choice(menu::open_review::text(), menu::open_review::key(), one->stage() != Stage::cancelled, [this, held] {
-            if (const std::shared_ptr<Operation> shown = held.lock()) (void)review_shown(shown);
+            if (const std::shared_ptr<Operation> shown = held.lock()) (void)show_review(shown);
         });
     } else {
         choice(menu::show::text(), menu::show::key(), !one->destination().empty(), [this, held] {
@@ -2033,7 +2033,7 @@ tal::Task<void> Screen::save_report(std::weak_ptr<PropertiesCard> card, tal::Por
 
 // Ctrl+C in a card of properties: the rows picked, or else those in sight, copied to the clipboard
 // (`PropertiesCard::copied`); whether the active card was one.
-bool Screen::properties_copied() {
+bool Screen::copy_properties() {
     const PropertiesCard* card = properties_card();
 
     if (card == nullptr) return false;
@@ -2080,7 +2080,7 @@ void Screen::ask_values(const ValuesAsked& what) {
         else window->close();
     }));
 
-    if (shown(form) != nullptr) form->focus_first();
+    if (open_window(form) != nullptr) form->focus_first();
 }
 
 // A card of properties ended a save: one asked to close when saved closes, and once every card
@@ -2113,7 +2113,7 @@ void Screen::finish_saving(PropertiesCard& card) {
 
 // Before quitting: the cards of properties with changes waiting. With any, a window asks whether to
 // save them (and quit once they are saved), throw them away and quit, or stay; whether it asked.
-bool Screen::kept_unsaved() {
+bool Screen::ask_unsaved() {
     std::vector<std::weak_ptr<PropertiesCard>> waiting;
     std::size_t many = 0;
 
@@ -2144,7 +2144,7 @@ bool Screen::kept_unsaved() {
         quitting();
     }));
 
-    if (shown(asking) != nullptr)
+    if (open_window(asking) != nullptr)
         if (tal::Button* kept = button_of(*asking, *stay)) hooks_.add(standing(*asking, *kept));
 
     return true;
@@ -2192,7 +2192,7 @@ tal::Task<void> Screen::offer_programs(tal::Path file) {
     }));
     hooks_.add(form->on<SystemChosen>([this, file](SystemChosen&) { works_.run(await_opening(file, desktop_->chosen(file))); }));
 
-    (void)shown(form);
+    (void)open_window(form);
 }
 
 // Closing a busy `card`. A card of properties with changes waiting: a window asks whether to save
@@ -2221,7 +2221,7 @@ void Screen::ask_closing(Card& card) {
             }
         }));
 
-        if (shown(asking) != nullptr)
+        if (open_window(asking) != nullptr)
             if (tal::Button* kept = button_of(*asking, *stay)) hooks_.add(standing(*asking, *kept));
 
         return;
@@ -2237,7 +2237,7 @@ void Screen::ask_closing(Card& card) {
         if (const std::shared_ptr<Card> held_card = kept_card.lock(); held_card != nullptr) (void)workspace_->close(*held_card, true);
     }));
 
-    if (shown(asking) != nullptr)
+    if (open_window(asking) != nullptr)
         if (tal::Button* kept = button_of(*asking, *back)) hooks_.add(standing(*asking, *kept));
 }
 
@@ -2324,7 +2324,7 @@ void Screen::ask_destination(Operation::Kind kind) {
         if (const std::shared_ptr<DestinationForm> asking = held.lock()) point(*asking, what.screen);
     }));
 
-    if (shown(form) != nullptr) form->focus_first();
+    if (open_window(form) != nullptr) form->focus_first();
 }
 
 // Puts the copy or move (`kind`) of `entries` into `to` in the queue, keeping `to` among the
@@ -2351,7 +2351,7 @@ tal::Task<void> Screen::aim(Operation::Kind kind, tal::Port<tal::fs::Files> file
     primary(*asking, *make);
 
     hooks_.add(make->on<tal::Run>([this, kind, files, entries, to](tal::Run&) { works_.run(make_then_queue(kind, files, entries, to)); }));
-    (void)shown(asking);
+    (void)open_window(asking);
 }
 
 // Puts the copy or move (`kind`) of `entries` into `to` in the queue, keeping `to` as the newest of
@@ -2396,7 +2396,7 @@ void Screen::make_parts() {
     actions_ = std::make_unique<FileActions>(*workspace_, operations_, journal_, checks_, options_, clipboard_, *summary_, *tasks_);
     lookups_ = std::make_unique<ReleaseLookups>(*workspace_, releases_);
 
-    const auto over = [this](WindowWanted& what) { what.opened = shown(what.window) != nullptr; };
+    const auto over = [this](WindowWanted& what) { what.opened = open_window(what.window) != nullptr; };
 
     hooks_.add(library_->on<WindowWanted>(over));
     hooks_.add(logins_->on<WindowWanted>(over));
@@ -2411,12 +2411,12 @@ void Screen::make_parts() {
 // none.
 void Screen::redone() { (void)journal_->redo(files_); }
 
-// Ctrl+Q: with changes of properties waiting, a window asks first (`kept_unsaved`); then quits at
+// Ctrl+Q: with changes of properties waiting, a window asks first (`ask_unsaved`); then quits at
 // once while no operation is under way; else the view of the queue comes forward and a short window
 // asks whether to stop them and quit, quit once they end (the paused ones resumed, else they would
 // never end), or go back.
 void Screen::quitting() {
-    if (kept_unsaved()) return;
+    if (ask_unsaved()) return;
 
     if (!operations_->busy()) {
         Quit told;
@@ -2447,7 +2447,7 @@ void Screen::quitting() {
         operations_->resume_all();
     }));
 
-    if (shown(asking) != nullptr)
+    if (open_window(asking) != nullptr)
         if (tal::Button* kept = button_of(*asking, *back)) hooks_.add(standing(*asking, *kept));
 }
 
@@ -2491,7 +2491,7 @@ void Screen::offer_delivery(const Delivered& what) {
 
 // Opens `window` over the screen and gives it back; none when the screen lies in no layers. The
 // keys it tells (`KeysTold`) stand at the foot while it is open (`show_keys`).
-std::shared_ptr<tal::Window> Screen::shown(std::shared_ptr<tal::Window> window) {
+std::shared_ptr<tal::Window> Screen::open_window(std::shared_ptr<tal::Window> window) {
     tal::Layers* above = layers();
 
     if (above == nullptr) return nullptr;

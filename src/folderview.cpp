@@ -448,7 +448,7 @@ std::optional<tal::Area> FolderView::scrolled_rows() const { return table_->rows
 // The entries of `row` carried away with the mouse, as the card gives them; the card hears when
 // the carrying ends (`FolderCard::tell_landed`).
 void FolderView::lift(std::size_t row) {
-    std::vector<tal::fs::Entry> chosen = folder().lifted(row);
+    std::vector<tal::fs::Entry> chosen = folder().lift(row);
 
     if (chosen.empty()) return;
 

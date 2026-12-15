@@ -1996,7 +1996,7 @@ void ItemPane::show_gaps(const Suggestion& one) {
 }
 
 // The focus to the tracks of an album partly doubled in the pane; false when the pane shows none.
-bool ItemPane::doubles_focused() {
+bool ItemPane::focus_doubles() {
     if (doubles_->parent() != content_) return false;
 
     focus_soon(doubles_->tracks());

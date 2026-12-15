@@ -54,7 +54,7 @@ bool speaks(const std::vector<std::string>& all, std::string_view language) { re
 
 // Notes the factor `merit` weighing `weight` for the release coming (`difference` above nothing)
 // or for the one present (below).
-void weighed(Comparison& made, Merit merit, int difference, int weight) {
+void note_merit(Comparison& made, Merit merit, int difference, int weight) {
     if (difference == 0) return;
 
     made.score += difference > 0 ? weight : -weight;
@@ -291,32 +291,32 @@ Comparison compared(const Release& coming, const Release& present, bool same, bo
     const int tier = resolution_tier(coming);
     const int tier_there = resolution_tier(present);
 
-    if (tier >= 0 && tier_there >= 0 && tier != tier_there) weighed(made, Merit::resolution, tier - tier_there, tier_weight * std::abs(tier - tier_there));
+    if (tier >= 0 && tier_there >= 0 && tier != tier_there) note_merit(made, Merit::resolution, tier - tier_there, tier_weight * std::abs(tier - tier_there));
 
-    weighed(made, Merit::hdr, static_cast<int>(coming.hdr) - static_cast<int>(present.hdr), hdr_weight);
+    note_merit(made, Merit::hdr, static_cast<int>(coming.hdr) - static_cast<int>(present.hdr), hdr_weight);
 
-    if (coming.depth > 0 && present.depth > 0) weighed(made, Merit::depth, static_cast<int>(coming.depth >= 10) - static_cast<int>(present.depth >= 10), small_weight);
+    if (coming.depth > 0 && present.depth > 0) note_merit(made, Merit::depth, static_cast<int>(coming.depth >= 10) - static_cast<int>(present.depth >= 10), small_weight);
 
     const std::optional<int> rank = codec_rank(coming.codec);
     const std::optional<int> rank_there = codec_rank(present.codec);
 
     if (tier == tier_there && rank && rank_there) {
-        weighed(made, Merit::codec, *rank - *rank_there, small_weight);
+        note_merit(made, Merit::codec, *rank - *rank_there, small_weight);
 
         if (*rank == *rank_there && coming.bitrate > 0 && present.bitrate > 0) {
             const std::uint64_t ours = std::uint64_t{coming.bitrate} * 100;
             const std::uint64_t theirs = std::uint64_t{present.bitrate} * 100;
             const int difference = ours >= std::uint64_t{present.bitrate} * bitrate_margin ? 1 : theirs >= std::uint64_t{coming.bitrate} * bitrate_margin ? -1 : 0;
 
-            weighed(made, Merit::bitrate, difference, small_weight);
+            note_merit(made, Merit::bitrate, difference, small_weight);
         }
     }
 
-    weighed(made, Merit::polish_sound, static_cast<int>(speaks(coming.sounds, "pl")) - static_cast<int>(speaks(present.sounds, "pl")), polish_weight);
-    weighed(made, Merit::polish_subtitles, static_cast<int>(speaks(coming.subtitles, "pl")) - static_cast<int>(speaks(present.subtitles, "pl")), polish_weight);
+    note_merit(made, Merit::polish_sound, static_cast<int>(speaks(coming.sounds, "pl")) - static_cast<int>(speaks(present.sounds, "pl")), polish_weight);
+    note_merit(made, Merit::polish_subtitles, static_cast<int>(speaks(coming.subtitles, "pl")) - static_cast<int>(speaks(present.subtitles, "pl")), polish_weight);
 
     if (!coming.sounds.empty() && !present.sounds.empty())
-        weighed(made, Merit::sounds, static_cast<int>(coming.sounds.size()) - static_cast<int>(present.sounds.size()), small_weight);
+        note_merit(made, Merit::sounds, static_cast<int>(coming.sounds.size()) - static_cast<int>(present.sounds.size()), small_weight);
 
     if (coming.length && present.length) {
         const std::chrono::seconds apart = *coming.length > *present.length ? *coming.length - *present.length : *present.length - *coming.length;
@@ -559,7 +559,7 @@ std::string version_label(const Clash& clash, std::string_view stem) {
 // the folder of its series are no clash). What is met is compared (`compared`, the bytes
 // `same_as_there`) and settled as the comparison proposes.
 // None where nothing is there, for what is not recognized, and for music, whose files there
-// already stay (`album_shelved`).
+// already stay (`shelve_album`).
 tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, Recognized known, bool moving, int now) {
     if (known.standing == Standing::unknown || known.standing == Standing::waiting || known.target.empty() || !known.inside.empty()) co_return std::nullopt;
 
@@ -654,7 +654,7 @@ tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::P
 // there already placed (an album meeting itself only adds what is missing), the folders it leaves
 // taken away after a move, the deepest first. The pairs are under the folder the entry was
 // recognized in, which its place `now` there tells, or whole paths for an entry outside it.
-tal::Task<void> album_shelved(tal::Port<tal::fs::Files> files, tal::Path root, const Arrival& one, bool moving, Operation::Shelving& made, std::set<std::string>& noted) {
+tal::Task<void> shelve_album(tal::Port<tal::fs::Files> files, tal::Path root, const Arrival& one, bool moving, Operation::Shelving& made, std::set<std::string>& noted) {
     tal::Path from_root = one.entry.where;
 
     for (std::size_t at = 0; at < parts_of(one.known.now).size(); ++at) from_root = from_root.parent();
@@ -703,7 +703,7 @@ namespace {
 // judged by its path under the folder, the folders of the targets made first (`note_folders_made`).
 // With a move, the folders left go once empty, the deepest first, so that one that keeps junk
 // stays. Every file judged is noted in `seen`, with its target when it goes in.
-tal::Task<void> sieved(tal::Port<tal::fs::Files> files, tal::Path root, Vetting rules, std::shared_ptr<SieveMemory> memory, bool moving, Operation::Shelving& made, std::set<std::string>& noted,
+tal::Task<void> sieve(tal::Port<tal::fs::Files> files, tal::Path root, Vetting rules, std::shared_ptr<SieveMemory> memory, bool moving, Operation::Shelving& made, std::set<std::string>& noted,
                        std::vector<Sifted>& seen,
                        const std::vector<std::pair<tal::Path, tal::Path>>& retargeted = {}, bool discarding = false, tal::Port<tal::Clock> clock = {}) {
     std::vector<Operation::Placing> placings = std::exchange(made.placings, {});
@@ -775,7 +775,7 @@ namespace {
 // moving, put into the trash. Taken back, each goes back into the trash. An add for a place that
 // something placed already takes (the poster of a series that each of its episodes coming in apart
 // adds, or one a folder brings) is left out: the same file would only meet itself there.
-tal::Task<void> furnished(tal::Port<tal::fs::Files> files, tal::Path root, bool moving, std::vector<Furnishing> adds, tal::Port<tal::Clock> clock, Operation::Shelving& made,
+tal::Task<void> furnish(tal::Port<tal::fs::Files> files, tal::Path root, bool moving, std::vector<Furnishing> adds, tal::Port<tal::Clock> clock, Operation::Shelving& made,
                           std::set<std::string>& noted) {
     if (adds.empty()) co_return;
 
@@ -820,8 +820,8 @@ namespace {
 // The steps in `made` that carry `arrivals` into the library at `root` (of `library`), copied or
 // moved (`kind`), before the sieve (`shelving_of`); `noted` holds the folders noted as made, and
 // `retargeted` the subtitles of the folders of the films that go beside them (`nested_of`), which
-// the sieve places there (`sieved`).
-tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, int now, tal::Port<tal::Clock> clock,
+// the sieve places there (`sieve`).
+tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, int now, tal::Port<tal::Clock> clock,
                            Operation::Shelving& made, std::set<std::string>& noted, std::vector<std::pair<tal::Path, tal::Path>>& retargeted, Vetting rules,
                            std::shared_ptr<SieveMemory> memory, bool sweep = false) {
     const bool moving = kind == Operation::Kind::move;
@@ -926,7 +926,7 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
         }
 
         if (!one.known.inside.empty()) {
-            co_await album_shelved(files, root, one, moving, made, noted);
+            co_await shelve_album(files, root, one, moving, made, noted);
 
             continue;
         }
@@ -1122,10 +1122,10 @@ tal::Task<void> placed_all(tal::Port<tal::fs::Files> files, tal::Path root, Libr
 // after it too, with their language, unless another takes that name), a second version under its
 // name with the words that tell it apart (`version_label`); for a series each episode in its
 // season, those there already passed over unless they are replaced; what is not recognized into the
-// root under its own name. Every file goes through the sieve `rules` (`sieved`): what it keeps out
+// root under its own name. Every file goes through the sieve `rules` (`sieve`): what it keeps out
 // stays where it was when copied, and goes into the library's trash when moved in. The folders are
 // walked anew, but a file `memory` holds unchanged is not read again. Then come the
-// files that furnish them (`furnished`), but for those skipped or thrown away. A move takes away
+// files that furnish them (`furnish`), but for those skipped or thrown away. A move takes away
 // the folders it leaves empty. The year `now` bounds the years of names, `clock` stamps what is
 // put aside. An album with a release to retag by (`Arrival::retag`) has the tags of its tracks
 // written from it first, each an altered step that keeps the tags before it. Items of the library
@@ -1154,9 +1154,9 @@ tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal:
     const bool moving = kind == Operation::Kind::move;
     const bool reviewed = std::any_of(arrivals.begin(), arrivals.end(), [](const Arrival& one) { return one.reviewed; });
 
-    co_await placed_all(files, root, library, kind, std::move(arrivals), now, clock, made, noted, retargeted, rules, memory, sweep);
-    co_await sieved(files, root, std::move(rules), memory, moving, made, noted, seen, retargeted, moving && !reviewed, clock);
-    co_await furnished(files, root, kind == Operation::Kind::move, std::move(adds), clock, made, noted);
+    co_await place_all(files, root, library, kind, std::move(arrivals), now, clock, made, noted, retargeted, rules, memory, sweep);
+    co_await sieve(files, root, std::move(rules), memory, moving, made, noted, seen, retargeted, moving && !reviewed, clock);
+    co_await furnish(files, root, kind == Operation::Kind::move, std::move(adds), clock, made, noted);
 
     co_return made;
 }
@@ -1343,8 +1343,8 @@ tal::Task<std::vector<Sifted>> sifted_of(tal::Port<tal::fs::Files> files, tal::P
     std::vector<std::pair<tal::Path, tal::Path>> retargeted;
 
     alone.push_back(std::move(one));
-    co_await placed_all(files, root, library, kind, std::move(alone), now, tal::Port<tal::Clock>{}, made, noted, retargeted, rules, memory);
-    co_await sieved(files, root, std::move(rules), std::move(memory), kind == Operation::Kind::move, made, noted, seen, retargeted);
+    co_await place_all(files, root, library, kind, std::move(alone), now, tal::Port<tal::Clock>{}, made, noted, retargeted, rules, memory);
+    co_await sieve(files, root, std::move(rules), std::move(memory), kind == Operation::Kind::move, made, noted, seen, retargeted);
 
     co_return seen;
 }

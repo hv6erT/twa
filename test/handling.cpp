@@ -239,7 +239,7 @@ TRIAL("Copy to: a pane clicked, Browse… and a new folder") {
     OUGHT(there(desk, "/home/New folder (2)"));
 
 
-    folders->tree().current = tal::wait(desk.loop, folders->folders().revealed(Path{"/home/A/inner"})).value_or(0);
+    folders->tree().current = tal::wait(desk.loop, folders->folders().reveal(Path{"/home/A/inner"})).value_or(0);
     desk.gone("/home/A/inner");
     scene.press(Key{U'n', Mods{.alt = true}});
     settled(desk, scene);

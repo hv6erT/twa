@@ -131,7 +131,7 @@ public:
 
     [[nodiscard]] std::optional<Choice::Kind> chosen_kind() const;
 
-    bool chosen(Pane& pane, bool anew = false);
+    bool choose_pane(Pane& pane, bool anew = false);
 
     void unchosen();
 
@@ -171,7 +171,7 @@ private:
 
     void lift(Card& card);
 
-    std::shared_ptr<Card> taken(Pane& pane, Card& card);
+    std::shared_ptr<Card> take_out(Pane& pane, Card& card);
 
     void land();
 

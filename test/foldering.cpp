@@ -343,7 +343,7 @@ TRIAL("FolderView: in and out, the cursor on the folder left, back and forward")
     folder.click_row(0, tal::Mods{.ctrl = true}, 0);
 
     OUGHT(folder.marks().empty());
-    OUGHT(folder.lifted(0).empty());
+    OUGHT(folder.lift(0).empty());
 
     folder.up();
     folder.sort(twa::Sorting{twa::Order::size, true});

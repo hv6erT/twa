@@ -18,7 +18,7 @@ public:
 
     [[nodiscard]] tal::Task<std::string> evented(std::string wanted);
 
-    [[nodiscard]] tal::Task<std::string> unclashed(std::string own, std::string wanted);
+    [[nodiscard]] tal::Task<std::string> reserve_place(std::string own, std::string wanted);
 
     void claim(const std::string& place);
 

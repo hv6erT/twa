@@ -750,7 +750,7 @@ tal::Task<void> PropertiesCard::switch_best(Item item, std::uint64_t generation)
 
 // Enter on the loudness measured (`album` for the album's): the gain and the peak of each track as
 // changes that wait, and those of the album shared by all; false when nothing was measured.
-bool PropertiesCard::measured_taken(bool album) {
+bool PropertiesCard::take_measured(bool album) {
     const SheetRow* gain_row = row_in(sheet_, "tags.track_gain");
     const SheetRow* peak_row = row_in(sheet_, "tags.track_peak");
     std::vector<Change> made;
@@ -830,7 +830,7 @@ std::vector<Change> PropertiesCard::brainz_changes(const std::string& key) const
 
 // Ctrl+B on the row of `key`: what `brainz_changes` gives, as changes that wait; false when there
 // is nothing.
-bool PropertiesCard::brainz_taken(const std::string& key) {
+bool PropertiesCard::take_brainz(const std::string& key) {
     std::vector<Change> made = brainz_changes(key);
 
     if (made.empty()) return false;
@@ -1928,7 +1928,7 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
 
             const std::string key = there->row.row.key;
 
-            if (!given()) {
+            if (!take_given()) {
                 table_->current = from;
 
                 return;
@@ -2053,11 +2053,11 @@ bool PropertiesView::narrowed() const {
 }
 
 // Ctrl+B: what MusicBrainz says for the row under the cursor, taken as changes that wait
-// (`PropertiesCard::brainz_taken`); whether there was any.
-bool PropertiesView::brainz_taken() {
+// (`PropertiesCard::take_brainz`); whether there was any.
+bool PropertiesView::take_brainz() {
     const SheetRow* row = row_under();
 
-    return row != nullptr && properties().brainz_taken(row->key);
+    return row != nullptr && properties().take_brainz(row->key);
 }
 
 // The row under the cursor, or none on another line.
@@ -2238,7 +2238,7 @@ void PropertiesView::act(std::size_t row, std::optional<tal::Spot> at) {
     switch (one->what) {
         case Acts::What::check: card.check(); break;
         case Acts::What::mediainfo: card.report(at); break;
-        case Acts::What::brainz: (void)brainz_taken(); break;
+        case Acts::What::brainz: (void)take_brainz(); break;
         case Acts::What::both: (void)card.toggle_comparison(); break;
     }
 }
@@ -2513,7 +2513,7 @@ void PropertiesView::answer_key(tal::KeyEvent& what) {
 }
 
 // Enter or F2 on the row under the cursor: in a comparison, the card of the side chosen; else an
-// action is taken (`acted`); a flag turns at once; a value of several that differ and is each one's
+// action is taken (`act_on_cursor`); a flag turns at once; a value of several that differ and is each one's
 // own opens the table of their values; any other value that changes opens its field (`edit`). A
 // row locked does nothing (the bar says why).
 void PropertiesView::enter() {
@@ -2525,7 +2525,7 @@ void PropertiesView::enter() {
 
     const SheetRow* row = row_under();
 
-    if (row == nullptr || acted(*row)) return;
+    if (row == nullptr || act_on_cursor(*row)) return;
 
     PropertiesCard& card = properties();
 
@@ -2552,7 +2552,7 @@ void PropertiesView::enter() {
 // its source, a file opens, the print of the whole film is counted, a season opens or closes, the
 // other fields of the tags fold out or back, the mark of the best possible version goes on or off, the loudness measured goes into the tags (of the
 // album too), a row of MusicBrainz opens its page; whether it was such.
-bool PropertiesView::acted(const SheetRow& row) {
+bool PropertiesView::act_on_cursor(const SheetRow& row) {
     PropertiesCard& card = properties();
 
     if (row.kind != RowKind::action) return false;
@@ -2582,7 +2582,7 @@ bool PropertiesView::acted(const SheetRow& row) {
     } else if (row.key == "review.best") {
         card.toggle_best();
     } else if (row.key == "loud.measured" || row.key == "loud.album") {
-        (void)card.measured_taken(row.key == "loud.album");
+        (void)card.take_measured(row.key == "loud.album");
     } else if (row.key.starts_with("mb.") && !row.raw.empty()) {
         if (tal::Document* in = document()) in->follow(row.raw);
     }
@@ -2711,7 +2711,7 @@ void PropertiesView::answer_field_key(tal::KeyEvent& what) {
 
     if (plain && code == tal::Code::enter) {
         what.take();
-        (void)given();
+        (void)take_given();
 
         return;
     }
@@ -2728,7 +2728,7 @@ void PropertiesView::answer_field_key(tal::KeyEvent& what) {
 
         const std::string from = key_;
 
-        if (!given()) return;
+        if (!take_given()) return;
 
         if (const std::optional<std::size_t> at = rows_->row_of(from))
             for (std::size_t next = *at + 1; next < rows_->rows(); ++next)
@@ -2766,7 +2766,7 @@ void PropertiesView::answer_field_key(tal::KeyEvent& what) {
 
         const std::size_t from = *table_->covered;
 
-        if (!given()) return;
+        if (!take_given()) return;
 
         if (code == tal::Code::up && from > 0) table_->current = from - 1;
         else if (code == tal::Code::down && from + 1 < rows_->rows()) table_->current = from + 1;
@@ -2849,7 +2849,7 @@ void PropertiesView::step_date(bool up) {
 // Takes the value of the field of changing: a choice the one chosen, a value as it was nothing; any
 // other given to the card (`PropertiesCard::give`), which may refuse it: then the field turns red
 // with why under it and stays, and Enter does nothing until it changes. Whether the field went.
-bool PropertiesView::given() {
+bool PropertiesView::take_given() {
     if (editor_ == nullptr || !table_->covered) return true;
 
     if (!wrong_.empty()) return false;

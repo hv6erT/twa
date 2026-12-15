@@ -171,8 +171,8 @@ TRIAL("Browse: the lines of the branches, hidden folders, letters that jump") {
 
     SAME(*shown.form->jump().text, twa::said::browse::jump("d"));
 
-    shown.form->tree().current = tal::wait(desk.loop, shown.form->folders().revealed(Path{"/home/Dom/Zeszyty"})).value_or(0);
-    shown.form->tree().current = tal::wait(desk.loop, shown.form->folders().revealed(Path{"/home/Dokumenty/Alfa"})).value_or(0);
+    shown.form->tree().current = tal::wait(desk.loop, shown.form->folders().reveal(Path{"/home/Dom/Zeszyty"})).value_or(0);
+    shown.form->tree().current = tal::wait(desk.loop, shown.form->folders().reveal(Path{"/home/Dokumenty/Alfa"})).value_or(0);
     Shown::settled(desk, scene);
     scene.press(Key{Code::escape});
     scene.type("z");
@@ -220,8 +220,8 @@ TRIAL("Browse: the tree follows the disk while its folders are open") {
     Shown shown{desk, scene, false};
     twa::FolderTree& tree = shown.form->folders();
 
-    (void)tal::wait(desk.loop, tree.revealed(Path{"/home/Dom/Zeszyty"}));
-    (void)tal::wait(desk.loop, tree.revealed(Path{"/home/Dokumenty/Alfa"}));
+    (void)tal::wait(desk.loop, tree.reveal(Path{"/home/Dom/Zeszyty"}));
+    (void)tal::wait(desk.loop, tree.reveal(Path{"/home/Dokumenty/Alfa"}));
     Shown::settled(desk, scene);
 
     SAME(under(shown, Path{"/home"}), (std::vector<std::string>{"Dokumenty", "Dom", "Dół", "Filmy"}));

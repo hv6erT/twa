@@ -507,7 +507,7 @@ tal::Task<void> TreeCard::open_down_to(tal::Path folder) {
 
     co_await std::move(reading);
 
-    tal::Task<std::optional<std::size_t>> opening = folders_->revealed(std::move(folder));
+    tal::Task<std::optional<std::size_t>> opening = folders_->reveal(std::move(folder));
     const std::optional<std::size_t> row = co_await std::move(opening);
 
     if (row) current(*row + places_->first());

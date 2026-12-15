@@ -142,7 +142,7 @@ Tiles::Tiles(tal::Size inside) : inside_(inside) {
             return;
         }
 
-        if (carried(what)) return;
+        if (carry(what)) return;
 
         if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
 
@@ -169,7 +169,7 @@ Tiles::Tiles(tal::Size inside) : inside_(inside) {
 // Carries a tile with the left button, the tiles `reorderable`: the press lifts the tile under it,
 // a move lands it on the place nearest, the release tells `tal::Reordered` where it went (and the
 // click after it is no choice); whether `what` was taken so.
-bool Tiles::carried(const tal::MouseEvent& what) {
+bool Tiles::carry(const tal::MouseEvent& what) {
     if (!*reorderable || what.button != tal::MouseButton::left) return false;
 
     if (what.press == tal::Press::down) {

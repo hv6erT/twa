@@ -47,7 +47,7 @@ const Habits::Habit* Habits::of(const tal::Path& folder) const {
 
 // The habit of `folder`, made first among the folders kept (a new one when there was none); the one
 // kept longest ago goes once there are more than `most`.
-Habits::Habit& Habits::taken(const tal::Path& folder) {
+Habits::Habit& Habits::bring_forward(const tal::Path& folder) {
     Habit made{folder};
 
     if (const Habit* was = of(folder)) made = *was;
@@ -75,14 +75,14 @@ std::optional<Columns> Habits::columns(const tal::Path& folder) const {
 }
 
 // Keeps `how` as the order of `folder`, the folder first among those kept.
-void Habits::keep(const tal::Path& folder, Sorting how) { taken(folder).sorting = how; }
+void Habits::keep(const tal::Path& folder, Sorting how) { bring_forward(folder).sorting = how; }
 
 // Keeps `shown` as the columns of `folder`, the folder first among those kept; none gives the
 // folder back to the options' columns, and a folder with nothing of its own left is forgotten.
 void Habits::keep(const tal::Path& folder, std::optional<Columns> shown) {
     if (!shown && of(folder) == nullptr) return;
 
-    Habit& one = taken(folder);
+    Habit& one = bring_forward(folder);
 
     one.columns = shown;
 

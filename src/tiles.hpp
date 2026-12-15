@@ -73,7 +73,7 @@ private:
 
     [[nodiscard]] std::size_t standing(std::size_t place) const;
 
-    bool carried(const tal::MouseEvent& what);
+    bool carry(const tal::MouseEvent& what);
 
     void follow_cursor();
 

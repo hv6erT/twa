@@ -34,7 +34,7 @@ std::string_view stage_name(Stage stage) {
 
 // Gives `node` the class of `stage` alone among the classes of the stages (none for none), keeping
 // its other classes.
-void restaged(tal::Node& node, std::optional<Stage> stage) {
+void restage(tal::Node& node, std::optional<Stage> stage) {
     for (const Stage one : {Stage::waiting, Stage::counting, Stage::running, Stage::asking, Stage::paused, Stage::done, Stage::failed, Stage::cancelled}) node.drop_class(std::string{stage_name(one)});
 
     if (stage) node.add_class(std::string{stage_name(*stage)});
@@ -182,21 +182,21 @@ void TaskBar::show(const Operations& queue) {
     }
 
     sign_->text = sign(stage);
-    restaged(*sign_, stage);
+    restage(*sign_, stage);
 
     what_->elide = asks ? tal::Elide::end : tal::Elide::middle;
 
     if (asks) {
         what_->text = said::operations::bar_asks(twa::described(*shown_), questioned(*shown_));
-        restaged(*what_, stage);
+        restage(*what_, stage);
     } else {
         what_->text = twa::described(*shown_);
-        restaged(*what_, std::nullopt);
+        restage(*what_, std::nullopt);
     }
 
     gauge_->busy = stage == Stage::counting;
     gauge_->done = fraction(*shown_);
-    restaged(*gauge_, stage == Stage::paused ? std::optional<Stage>{stage} : std::nullopt);
+    restage(*gauge_, stage == Stage::paused ? std::optional<Stage>{stage} : std::nullopt);
     percent_->text = stage == Stage::counting ? staged(stage) : percent_of(fraction(*shown_));
     more_->text = joined({stage == Stage::paused ? staged(stage) : std::string{}, unfinished > 1 ? said::operations::more(std::to_string(unfinished - 1)) : std::string{}});
 
@@ -563,11 +563,11 @@ void QueueView::show_head(const std::shared_ptr<Operation>& one) {
     else if (one->reading() != nullptr) from = said::operations::from(one->reading()->origin());
 
     title_->text = sign(stage) + " " + twa::described(*one);
-    restaged(*title_, stage);
+    restage(*title_, stage);
     from_->text = joined({from, one->current().empty() ? std::string{} : said::operations::now(one->current())});
     gauge_->busy = stage == Stage::counting;
     gauge_->done = part;
-    restaged(*gauge_, stage == Stage::running || stage == Stage::counting ? std::nullopt : std::optional<Stage>{stage});
+    restage(*gauge_, stage == Stage::running || stage == Stage::counting ? std::nullopt : std::optional<Stage>{stage});
     percent_->text = stage == Stage::counting ? staged(stage) : percent_of(part);
     pause_->text(stage == Stage::paused ? said::operations::resume() : said::operations::pause());
     pause_->enable(one->pausable() && !(stage == Stage::paused && one->resuming()));

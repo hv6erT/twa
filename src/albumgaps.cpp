@@ -94,7 +94,7 @@ std::vector<std::size_t> disk_ordered(const std::vector<Track>& local) {
 
 // The pairs of the tracks `mine` (places among `local`) with the tracks `theirs` (places among the
 // release's) by the alignment of the greatest weight, into `made` (indexed by the release's track).
-void pairs_aligned(const std::vector<Track>& local, const std::vector<std::size_t>& mine, const AlbumRelease& release, const std::vector<std::size_t>& theirs,
+void align_pairs(const std::vector<Track>& local, const std::vector<std::size_t>& mine, const AlbumRelease& release, const std::vector<std::size_t>& theirs,
                    std::vector<std::optional<std::size_t>>& made, std::vector<double>& alike) {
     const std::size_t rows = mine.size();
     const std::size_t columns = theirs.size();
@@ -259,13 +259,13 @@ TrackAlignment tracks_aligned(const std::vector<Track>& local, const AlbumReleas
 
         for (std::size_t at = 0; at < release.tracks.size(); ++at) theirs[release.tracks[at].disc].push_back(at);
 
-        for (const auto& [disc, tracks] : theirs) pairs_aligned(local, mine[disc], release, tracks, pairs, alike);
+        for (const auto& [disc, tracks] : theirs) align_pairs(local, mine[disc], release, tracks, pairs, alike);
     } else {
         std::vector<std::size_t> theirs(release.tracks.size());
 
         for (std::size_t at = 0; at < theirs.size(); ++at) theirs[at] = at;
 
-        pairs_aligned(local, order, release, theirs, pairs, alike);
+        align_pairs(local, order, release, theirs, pairs, alike);
     }
 
     std::set<std::size_t> taken;

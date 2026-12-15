@@ -229,7 +229,7 @@ public:
 
     void show_group(const std::string& name, std::size_t count);
 
-    bool doubles_focused();
+    bool focus_doubles();
 
     void page(int pages);
 

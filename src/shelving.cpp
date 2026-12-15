@@ -1047,7 +1047,7 @@ namespace {
 
 // Writes what was seen of the disk so far, in the background; a write that fails is passed (what
 // is seen is a cache of what the disk says).
-tal::Task<void> seen_written(std::shared_ptr<Seen> seen) {
+tal::Task<void> write_seen(std::shared_ptr<Seen> seen) {
     try {
         co_await seen->write();
     } catch (const tal::Trouble&) {
@@ -1069,7 +1069,7 @@ void Recognition::start(const tal::Path& folder, const std::vector<tal::fs::Entr
 
     folder_ = folder;
 
-    if (running_ && seen_ != nullptr) saving_.run(seen_written(seen_));
+    if (running_ && seen_ != nullptr) saving_.run(write_seen(seen_));
 
     std::map<std::string, Recognized> kept;
     std::map<std::string, std::pair<std::uint64_t, std::chrono::system_clock::time_point>> stamped;
@@ -1113,7 +1113,7 @@ void Recognition::start(const tal::Path& folder, const std::vector<tal::fs::Entr
 void Recognition::stop() {
     if (!running_ && !asking_) return;
 
-    if (running_ && seen_ != nullptr) saving_.run(seen_written(seen_));
+    if (running_ && seen_ != nullptr) saving_.run(write_seen(seen_));
 
     keep_replies();
     ++generation_;
@@ -1876,14 +1876,14 @@ tal::Task<Recognized> Recognition::memory_recognized(tal::Path file) {
 
     if (library_.layout == MemoryLayout::days) wanted = co_await places_.evented(std::move(wanted));
 
-    made.target = co_await places_.unclashed(made.now, std::move(wanted));
+    made.target = co_await places_.reserve_place(made.now, std::move(wanted));
     made.standing = made.target == made.now ? Standing::placed : Standing::moving;
 
     co_return made;
 }
 
 // The places the memories `one` recognized go to claimed, so no other memory of this recognition
-// goes there (`MemoryPlaces::unclashed`): its target, or those of the memories in it.
+// goes there (`MemoryPlaces::reserve_place`): its target, or those of the memories in it.
 void Recognition::claim(const Recognized& one) {
     if (library_.holding != Holding::memories) return;
 

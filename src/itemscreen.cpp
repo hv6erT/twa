@@ -70,7 +70,7 @@ tal::Task<void> Screen::arriving(Operation::Kind kind, tal::Port<tal::fs::Files>
         auto gathering = std::make_shared<MemoryIntake>(files, found->first, found->second.library, kind, from, std::move(entries), Reads{options_->reads(false), options_->reads(true)});
 
         listen_to_gathering(gathering);
-        gathered(gathering);
+        open_gathering(gathering);
 
         co_return;
     }
@@ -162,7 +162,7 @@ std::shared_ptr<IntakeForm> Screen::intaken(const std::shared_ptr<Intake>& intak
 
 // The window of the memories `intake` gathers by days (coming in, or the review of a library of
 // memories), the one made: held as `intaken` holds an intake.
-std::shared_ptr<MemoryForm> Screen::gathered(const std::shared_ptr<MemoryIntake>& intake) {
+std::shared_ptr<MemoryForm> Screen::open_gathering(const std::shared_ptr<MemoryIntake>& intake) {
     auto form = std::make_shared<MemoryForm>(intake);
     const std::weak_ptr<MemoryIntake> held = intake;
 
@@ -219,14 +219,14 @@ tal::Task<void> Screen::seek_link(tal::Path where, std::string typed) {
 
     if (!found || found->second.found != Found::library || found->second.library.holding == Holding::memories) co_return;
 
-    const std::shared_ptr<Operation> review = review_begun(found->first, found->second.library);
+    const std::shared_ptr<Operation> review = begin_review(found->first, found->second.library);
     const auto reading = std::dynamic_pointer_cast<IntakeReading>(review->reading());
 
     if (reading == nullptr || reading->intake() == nullptr) co_return;
 
     const std::weak_ptr<Intake> held = reading->intake();
     const std::weak_ptr<Suggestions> suggested = reading->suggestions();
-    const std::weak_ptr<IntakeForm> window = std::dynamic_pointer_cast<IntakeForm>(review_shown(review));
+    const std::weak_ptr<IntakeForm> window = std::dynamic_pointer_cast<IntakeForm>(show_review(review));
     const auto searching = [held, suggested, window, where, typed] {
         const std::shared_ptr<Intake> one = held.lock();
         const std::shared_ptr<Suggestions> suggestions = suggested.lock();
@@ -264,7 +264,7 @@ void Screen::reviewing() {
 
     if (!found) return;
 
-    (void)review_shown(review_begun(found->first, found->second));
+    (void)show_review(begin_review(found->first, found->second));
 }
 
 // The review of the library `library` at `root` in the list of tasks: the one there is, not stopped,
@@ -273,7 +273,7 @@ void Screen::reviewing() {
 // to report, with its suggestions (`Suggestions`, films with IMDb); of memories, by days
 // (`MemoryIntake`). It reads in the background; the screen hears it once (`intake_heard`,
 // `gathering_heard`).
-std::shared_ptr<Operation> Screen::review_begun(const tal::Path& root, const Library& library) {
+std::shared_ptr<Operation> Screen::begin_review(const tal::Path& root, const Library& library) {
     if (std::shared_ptr<Operation> held = review_of(root)) return held;
 
     if (library.holding == Holding::memories) {
@@ -300,7 +300,7 @@ std::shared_ptr<Operation> Screen::review_begun(const tal::Path& root, const Lib
 // The window of the review `one` (`intaken`, `gathered`), on what it has read so far: the one open,
 // else a new one, which closes with the review stopped or taken off the list (`reviews_pruned`).
 // None once the review let go of what it read.
-std::shared_ptr<tal::Form> Screen::review_shown(const std::shared_ptr<Operation>& one) {
+std::shared_ptr<tal::Form> Screen::show_review(const std::shared_ptr<Operation>& one) {
     for (const auto& [review, window] : review_windows_)
         if (review.lock() == one)
             if (std::shared_ptr<tal::Form> open = window.lock()) return open;
@@ -308,7 +308,7 @@ std::shared_ptr<tal::Form> Screen::review_shown(const std::shared_ptr<Operation>
     std::shared_ptr<tal::Form> made;
 
     if (const auto reading = std::dynamic_pointer_cast<IntakeReading>(one->reading()); reading != nullptr && reading->intake() != nullptr) made = intaken(reading->intake(), reading->suggestions());
-    else if (const auto memories = std::dynamic_pointer_cast<MemoryReading>(one->reading()); memories != nullptr && memories->intake() != nullptr) made = gathered(memories->intake());
+    else if (const auto memories = std::dynamic_pointer_cast<MemoryReading>(one->reading()); memories != nullptr && memories->intake() != nullptr) made = open_gathering(memories->intake());
 
     if (made == nullptr) return nullptr;
 

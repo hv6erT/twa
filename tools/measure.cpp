@@ -45,7 +45,7 @@ tal::Path absolute(const std::string& given) {
 long long since(Clock::time_point from) { return static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - from).count()); }
 
 // Writes `line` and an end of line.
-void said(const std::string& line) {
+void say(const std::string& line) {
     (void)std::fputs(line.c_str(), stdout);
     (void)std::fputc('\n', stdout);
     (void)std::fflush(stdout);
@@ -68,19 +68,19 @@ std::pair<tal::Path, twa::Library> library_of(tal::Loop& loop, const tal::Port<t
     }
 
     if (found && found->second.found == twa::Found::library) {
-        said("library: " + found->first.text() + (found->second.library.holding == twa::Holding::music ? " (music)" : " (films)"));
+        say("library: " + found->first.text() + (found->second.library.holding == twa::Holding::music ? " (music)" : " (films)"));
 
         return {found->first, found->second.library};
     }
 
-    said("library: none found, measured as one of films at the folder");
+    say("library: none found, measured as one of films at the folder");
 
     return {folder, twa::Library{}};
 }
 
 // Recognizes `entries` of `folder` from the disk, as a folder card does, `reads` at once (`again`:
 // past what was seen of the disk, `seen.json`), and says how long it took and what it found.
-void recognized(tal::Loop& loop, const std::shared_ptr<twa::Measured>& measured, const tal::Path& root, const twa::Library& library, const tal::Path& folder,
+void recognize_folder(tal::Loop& loop, const std::shared_ptr<twa::Measured>& measured, const tal::Path& root, const twa::Library& library, const tal::Path& folder,
                 const std::vector<tal::fs::Entry>& entries, int reads, bool again, const std::string& run) {
     measured->reset();
 
@@ -101,8 +101,8 @@ void recognized(tal::Loop& loop, const std::shared_ptr<twa::Measured>& measured,
         tally += " " + std::to_string(recognition.counted(one)) + " " + names[static_cast<int>(one)];
     }
 
-    said("recognized " + std::to_string(recognition.done()) + " of " + std::to_string(recognition.total()) + " (" + run + ") in " + std::to_string(since(start)) + " ms:" + tally);
-    said(counted(measured->counts()));
+    say("recognized " + std::to_string(recognition.done()) + " of " + std::to_string(recognition.total()) + " (" + run + ") in " + std::to_string(since(start)) + " ms:" + tally);
+    say(counted(measured->counts()));
 }
 
 }
@@ -115,8 +115,8 @@ int main(int count, char** given) {
     const std::vector<std::string> arguments = worded(count, given);
 
     if (arguments.size() != 2) {
-        said("Usage: twa-measure <folder>");
-        said("Measures the list of the folder and its recognition from the disk, reading only: nothing on the disk changes.");
+        say("Usage: twa-measure <folder>");
+        say("Measures the list of the folder and its recognition from the disk, reading only: nothing on the disk changes.");
 
         return 2;
     }
@@ -127,7 +127,7 @@ int main(int count, char** given) {
     const tal::Path folder = absolute(arguments[1]);
 
     try {
-        said("folder: " + folder.text());
+        say("folder: " + folder.text());
 
         const auto [root, library] = library_of(loop, files, folder);
 
@@ -148,9 +148,9 @@ int main(int count, char** given) {
             entries.insert(entries.end(), std::make_move_iterator(portion.begin()), std::make_move_iterator(portion.end()));
         }
 
-        said("listed " + std::to_string(entries.size()) + " entries in " + std::to_string(since(start)) + " ms, the first " + std::to_string(std::min<std::size_t>(entries.size(), 256)) +
+        say("listed " + std::to_string(entries.size()) + " entries in " + std::to_string(since(start)) + " ms, the first " + std::to_string(std::min<std::size_t>(entries.size(), 256)) +
              " in " + std::to_string(std::max(first, 0LL)) + " ms");
-        said(counted(measured->counts()));
+        say(counted(measured->counts()));
 
         bool seen = true;
 
@@ -160,14 +160,14 @@ int main(int count, char** given) {
             seen = false;
         }
 
-        recognized(loop, measured, root, library, folder, entries, 8, true, "8 at once, the first time");
-        recognized(loop, measured, root, library, folder, entries, 1, true, "1 at once");
-        recognized(loop, measured, root, library, folder, entries, 4, true, "4 at once");
-        recognized(loop, measured, root, library, folder, entries, 8, true, "8 at once");
-        recognized(loop, measured, root, library, folder, entries, 16, true, "16 at once");
-        recognized(loop, measured, root, library, folder, entries, 8, false, seen ? "with seen.json of the library" : "no seen.json in the library: read again");
+        recognize_folder(loop, measured, root, library, folder, entries, 8, true, "8 at once, the first time");
+        recognize_folder(loop, measured, root, library, folder, entries, 1, true, "1 at once");
+        recognize_folder(loop, measured, root, library, folder, entries, 4, true, "4 at once");
+        recognize_folder(loop, measured, root, library, folder, entries, 8, true, "8 at once");
+        recognize_folder(loop, measured, root, library, folder, entries, 16, true, "16 at once");
+        recognize_folder(loop, measured, root, library, folder, entries, 8, false, seen ? "with seen.json of the library" : "no seen.json in the library: read again");
     } catch (const tal::Trouble& one) {
-        said(std::string{"trouble: "} + one.what());
+        say(std::string{"trouble: "} + one.what());
 
         return 1;
     }

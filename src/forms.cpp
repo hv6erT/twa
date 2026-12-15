@@ -835,10 +835,10 @@ LoginForm::LoginForm(std::string address, std::string server, std::string user, 
     tal::Label& asks = body().children().add<tal::Label>(said::network::login_asks(server));
 
     asks.wrap = true;
-    user_ = &labeled(said::network::login_user());
+    user_ = &add_field(said::network::login_user());
     user_->text = std::move(user);
-    domain_ = &labeled(said::network::login_domain());
-    password_ = &labeled(said::network::login_password());
+    domain_ = &add_field(said::network::login_domain());
+    password_ = &add_field(said::network::login_password());
     password_->hidden = true;
     note_ = &body().children().add<tal::Label>();
     note_->wrap = true;
@@ -876,7 +876,7 @@ LoginForm::LoginForm(std::string address, std::string server, std::string user, 
 }
 
 // A field in a row after its label `label`, laid out as the others.
-tal::Field& LoginForm::labeled(std::string label) {
+tal::Field& LoginForm::add_field(std::string label) {
     tal::Row& row = body().children().add<tal::Row>(1);
     tal::Label& said = row.children().add<tal::Label>(std::move(label));
 

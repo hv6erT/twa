@@ -227,7 +227,7 @@ public:
 
 
 
-    [[nodiscard]] std::string release_chosen(std::size_t item, AlbumRelease release);
+    [[nodiscard]] std::string choose_release(std::size_t item, AlbumRelease release);
 
     [[nodiscard]] std::shared_ptr<Inquiry> music_inquiry();
 
@@ -310,7 +310,7 @@ private:
 
     [[nodiscard]] tal::Task<std::string> disc_read(std::vector<tal::fs::Entry> rest, std::optional<std::chrono::milliseconds> length);
 
-    bool album_chosen(std::size_t item, std::size_t release);
+    bool apply_release(std::size_t item, std::size_t release);
 
     [[nodiscard]] tal::Task<void> shelve(std::vector<Arrival> arrivals, std::size_t many);
 

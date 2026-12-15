@@ -1282,10 +1282,10 @@ TRIAL("FolderTree: this computer over the volumes, the inner volume leading") {
     SAME(tree->panes_at(0), std::vector<std::size_t>{2});
     OUGHT(tree->panes_at(1).empty());
 
-    const std::optional<std::size_t> row = tal::wait(desk.loop, tree->revealed(Path{"/media/stick/in"}));
+    const std::optional<std::size_t> row = tal::wait(desk.loop, tree->reveal(Path{"/media/stick/in"}));
 
     OUGHT(row.has_value());
     OUGHT(tree->line(*row).where == Path{"/media/stick/in"});
     SAME(tree->depth(*row), 2);
-    SAME(tal::wait(desk.loop, tree->revealed(Path{})), std::optional<std::size_t>{0});
+    SAME(tal::wait(desk.loop, tree->reveal(Path{})), std::optional<std::size_t>{0});
 }

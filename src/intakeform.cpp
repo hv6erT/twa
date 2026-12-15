@@ -443,7 +443,7 @@ private:
 // Under review, with the library's `suggestions`: their groups follow those to be put right, each
 // suggestion a line with its figure at the right and in detail in the pane (`ItemPane::show_suggestion`),
 // the marks last; Enter on the heading of a group folds or unfolds it, the library keeping the
-// groups folded (`keep_folds`); the keys of a suggestion as `suggestion_keyed` says.
+// groups folded (`keep_folds`); the keys of a suggestion as `take_suggestion_key` says.
 IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestions> suggestions)
     : Form(intake->reviewing() ? said::review::title(library_name(intake->root())) : said::intake::title(library_name(intake->root()))),
       intake_(std::move(intake)),
@@ -496,7 +496,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
 
     for (const auto& [how, action] : pane_->settles()) bind(action);
 
-    for (const auto& [how, action] : pane_->marks()) heard_.add(action->on<tal::Run>([this, how](tal::Run&) { (void)suggestion_marked(how); }));
+    for (const auto& [how, action] : pane_->marks()) heard_.add(action->on<tal::Run>([this, how](tal::Run&) { (void)mark_suggestion(how); }));
 
     bind(go_);
     bind(cancel_);
@@ -549,7 +549,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
         if (what.x <= 1 && intake_->reviewing() && what.row < lines_.size() && lines_[what.row].kind == Line::Kind::group) fold(lines_[what.row].group);
     }));
     heard_.add(list_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
-        if (folding_keyed(what.key) || suggestion_keyed(what.key)) {
+        if (take_folding_key(what.key) || take_suggestion_key(what.key)) {
             what.take();
 
             return;
@@ -647,7 +647,7 @@ tal::Task<void> IntakeForm::keep_folds(std::vector<std::string> folded) {
 // misses tracks (complete as it can be, while its files stay as they are). On the crew wanted,
 // Enter asks for it (`CrewWanted`). On the heading of the group of what to complete or to add,
 // Ctrl+C copies what all of them miss or the films. On a mark, Space takes it off.
-bool IntakeForm::suggestion_keyed(const tal::Key& key) {
+bool IntakeForm::take_suggestion_key(const tal::Key& key) {
     const Line* at = line();
 
     if (at == nullptr || suggestions_ == nullptr) return false;
@@ -705,7 +705,7 @@ bool IntakeForm::suggestion_keyed(const tal::Key& key) {
     const bool partly = removing && one->sounded && one->key.starts_with("doubles:");
 
     if (partly && key == tal::Key{tal::Code::tab}) {
-        pane_->doubles_focused();
+        pane_->focus_doubles();
 
         return true;
     }
@@ -728,11 +728,11 @@ bool IntakeForm::suggestion_keyed(const tal::Key& key) {
 
     if (key.mods() != tal::Mods{} || letter == 0) return false;
 
-    if (letter == review_letter(0)) return suggestion_marked(Mark::best);
+    if (letter == review_letter(0)) return mark_suggestion(Mark::best);
 
-    if (letter == review_letter(1)) return suggestion_marked(Mark::keep);
+    if (letter == review_letter(1)) return mark_suggestion(Mark::keep);
 
-    if (letter == review_letter(2)) return suggestion_marked(Mark::skip);
+    if (letter == review_letter(2)) return mark_suggestion(Mark::skip);
 
     if (letter == review_letter(3)) {
         tal::Path where = intake_->root();
@@ -769,7 +769,7 @@ tal::Task<void> IntakeForm::carry_out() {
 // The mark `how` put on the suggestion under the cursor, when it takes it (the best possible of one
 // to replace or of an album, keep of one to remove, skip of each but the crew wanted); an item kept
 // is no longer chosen to go, whole or in its doubles. Whether it was put.
-bool IntakeForm::suggestion_marked(Mark how) {
+bool IntakeForm::mark_suggestion(Mark how) {
     const Suggestion* one = suggestion();
 
     if (one == nullptr || one->key == crew_wanted_key) return false;
@@ -872,7 +872,7 @@ void IntakeForm::name_chosen(Recognized made, bool next) {
 }
 
 // The item under the cursor named by the release `release` (chosen in its pane): an album names
-// its folder and its tracks by it (`Intake::release_chosen`), or the pane says why it cannot; a
+// its folder and its tracks by it (`Intake::choose_release`), or the pane says why it cannot; a
 // track alone is named "Artist - Album (Year)" (`Intake::name`). With `next` the cursor goes on as
 // for a work (`onward`).
 void IntakeForm::name_by_release(const AlbumRelease& release, bool next) {
@@ -881,7 +881,7 @@ void IntakeForm::name_by_release(const AlbumRelease& release, bool next) {
     if (!at) return;
 
     if (intake_->items()[*at].foldered) {
-        std::string why = intake_->release_chosen(*at, release);
+        std::string why = intake_->choose_release(*at, release);
 
         if (!why.empty()) {
             pane_->say_refused(std::move(why));
@@ -975,7 +975,7 @@ std::optional<std::size_t> IntakeForm::heading_of(std::size_t row) const {
 // The key `key` on the list as a folding of the groups under review takes it, whether it did: ←
 // folds the group of the row (the cursor to its heading), → unfolds the group of a heading,
 // Ctrl+← folds them all, Ctrl+→ unfolds them all; the library keeps what is folded.
-bool IntakeForm::folding_keyed(const tal::Key& key) {
+bool IntakeForm::take_folding_key(const tal::Key& key) {
     if (!intake_->reviewing() || lines_.empty()) return false;
 
     if (key == *tal::Key::from_string("Ctrl+Left") || key == *tal::Key::from_string("Ctrl+Right")) {

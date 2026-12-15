@@ -40,7 +40,7 @@ tal::Task<std::optional<std::string>> text_of(tal::Port<tal::fs::Files> files, t
 }
 
 // Keeps `text` as the file `file`, in a folder made when missing, written whole or not at all.
-tal::Task<void> kept(tal::Port<tal::fs::Files> files, tal::Path file, std::string text) {
+tal::Task<void> keep_file(tal::Port<tal::fs::Files> files, tal::Path file, std::string text) {
     try {
         co_await files->make(file.parent());
     } catch (const tal::Trouble&) {
@@ -71,7 +71,7 @@ void take_log(tal::Loop& loop, const tal::Port<tal::fs::Files>& files, Logged& i
     }
 
     try {
-        tal::wait(loop, kept(files, log, into.written()));
+        tal::wait(loop, keep_file(files, log, into.written()));
         tal::wait(loop, files->remove(whole));
     } catch (const tal::Trouble&) {
     }
@@ -177,7 +177,7 @@ int main() {
 
     if (const std::optional<std::string> text = screen->layout(); text && file) {
         try {
-            tal::wait(app.loop(), kept(files, *file, *text));
+            tal::wait(app.loop(), keep_file(files, *file, *text));
         } catch (const std::exception&) {
         }
     }

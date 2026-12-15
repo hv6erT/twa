@@ -169,7 +169,7 @@ tal::meta::TrackRevision& revision_of(std::vector<tal::meta::TrackRevision>& tra
 
 // Puts into the revisions `after` and `before` the change of the field `field` of `stream` to
 // `raw`: its name, its language (the tag of BCP 47 with it when the file had one), a flag.
-void revised_track(tal::meta::Revision& after, tal::meta::Revision& before, const tal::meta::Stream& stream, const std::string& field, const std::string& raw) {
+void revise_track(tal::meta::Revision& after, tal::meta::Revision& before, const tal::meta::Stream& stream, const std::string& field, const std::string& raw) {
     const std::uint32_t number = *stream.number;
     tal::meta::TrackRevision& to = revision_of(after.tracks, number);
     tal::meta::TrackRevision& was = revision_of(before.tracks, number);
@@ -357,7 +357,7 @@ void revise_matroska(Contents& into, const tal::meta::Description& one, const Ch
 
         if (stream == nullptr || !stream->number) throw tal::Trouble{tal::Kind::missing, said::sheet::wrong::track_gone()};
 
-        revised_track(into.after, into.before, *stream, track->field, raw);
+        revise_track(into.after, into.before, *stream, track->field, raw);
     }
 }
 

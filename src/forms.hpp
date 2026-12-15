@@ -335,7 +335,7 @@ public:
     void focus_first();
 
 private:
-    [[nodiscard]] tal::Field& labeled(std::string label);
+    [[nodiscard]] tal::Field& add_field(std::string label);
 
     tal::Field* user_ = nullptr;
     tal::Field* domain_ = nullptr;

@@ -255,7 +255,7 @@ private:
 
     tal::Task<void> finish_log();
 
-    tal::Task<Passage> unblocked(std::size_t at);
+    tal::Task<Passage> clear_way(std::size_t at);
 
     void skip_from(std::size_t at);
 
@@ -270,7 +270,7 @@ private:
 
     tal::Task<void> throw_away(tal::fs::Entry source);
 
-    tal::Task<bool> displaced(tal::fs::Entry target);
+    tal::Task<bool> throw_aside(tal::fs::Entry target);
 
     tal::Task<void> replay(std::size_t at);
 
@@ -286,9 +286,9 @@ private:
 
     tal::Task<void> fetching(std::size_t at, tal::Pending<bool> outcome);
 
-    tal::Task<Answer> asked(Question one);
+    tal::Task<Answer> ask(Question one);
 
-    tal::Task<Answer> settled(Question one);
+    tal::Task<Answer> settle_question(Question one);
 
     tal::Task<tal::Path> vacant(tal::Path taken);
 

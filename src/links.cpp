@@ -159,7 +159,7 @@ std::string leading_number(std::string_view text) {
 // The title a part of an address spells, its words parted by `apart` (an escaped part unescaped),
 // and the year at its end when there is one after other words: "obsession-1976" gives "obsession"
 // and 1976.
-void titled(Link& into, std::string_view part, char apart) {
+void take_title(Link& into, std::string_view part, char apart) {
     std::string words = unescaped(part);
 
     std::replace(words.begin(), words.end(), apart, ' ');
@@ -178,7 +178,7 @@ void titled(Link& into, std::string_view part, char apart) {
 }
 
 // What a page of Filmweb tells: "Ojciec+chrzestny-1972-1080" is the title, the year and the number.
-void filmweb_read(Link& into, std::string_view part) {
+void read_filmweb(Link& into, std::string_view part) {
     std::string words = unescaped(part);
 
     std::replace(words.begin(), words.end(), '+', ' ');
@@ -202,7 +202,7 @@ void filmweb_read(Link& into, std::string_view part) {
 // What the title of an article of Wikipedia in the language `language` tells: the article is the
 // number ("pl:Obsesja (film 1976)"), and "Obsesja (film 1976)" is the title "Obsesja", the year
 // 1976 and a film; a series when what is in brackets says so.
-void wikipedia_read(Link& into, std::string_view part, const std::string& language) {
+void read_wikipedia(Link& into, std::string_view part, const std::string& language) {
     std::string words = unescaped(part);
 
     std::replace(words.begin(), words.end(), '_', ' ');
@@ -306,7 +306,7 @@ void wikipedia_read(Link& into, std::string_view part, const std::string& langua
 
     Link made;
 
-    filmweb_read(made, second);
+    read_filmweb(made, second);
 
     if (made.number.id.empty()) return std::nullopt;
 
@@ -327,7 +327,7 @@ void wikipedia_read(Link& into, std::string_view part, const std::string& langua
     made.number = Identity{kind, kinded ? std::string{first} + "/" + std::string{second} : std::string{second}};
     made.site = site;
     made.form = first == film ? Form::film : Form::series;
-    titled(made, second, joint);
+    take_title(made, second, joint);
 
     return made;
 }
@@ -336,7 +336,7 @@ void wikipedia_read(Link& into, std::string_view part, const std::string& langua
 [[nodiscard]] std::optional<Link> myanimelist_link(const Address& address, std::string_view first, std::string_view second) {
     std::optional<Link> made = numbered_link(first, second, "anime", "myanimelist", "MyAnimeList", std::nullopt);
 
-    if (const std::string_view named = part_at(address, 2); made && !named.empty()) titled(*made, named, '_');
+    if (const std::string_view named = part_at(address, 2); made && !named.empty()) take_title(*made, named, '_');
 
     return made;
 }
@@ -355,7 +355,7 @@ void wikipedia_read(Link& into, std::string_view part, const std::string& langua
     made.form = kind == "series" ? Form::series : Form::film;
 
     if (digits(named) && kind == "series") made.number = Identity{"thetvdb", std::string{named}};
-    else titled(made, named, '-');
+    else take_title(made, named, '-');
 
     return made;
 }
@@ -385,7 +385,7 @@ void wikipedia_read(Link& into, std::string_view part, const std::string& langua
     Link made;
 
     made.site = "Wikipedia";
-    wikipedia_read(made, second, language);
+    read_wikipedia(made, second, language);
 
     if (made.title.empty()) return std::nullopt;
 

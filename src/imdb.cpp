@@ -715,7 +715,7 @@ namespace {
 // `names`), each unpacked as it comes, its first line (the names of the fields) passed, the bytes
 // counted in `progress`, resting while `pause` is held. The work goes on the pool.
 template <typename Building>
-tal::Task<void> lines_fed(tal::Port<tal::fs::Files> files, tal::Path folder, std::vector<std::string_view> names, Building& building, tal::Progress* progress, const tal::Pause* pause) {
+tal::Task<void> feed_lines(tal::Port<tal::fs::Files> files, tal::Path folder, std::vector<std::string_view> names, Building& building, tal::Progress* progress, const tal::Pause* pause) {
     co_await tal::to(tal::pool());
 
     for (std::size_t which = 0; which < names.size(); ++which) {
@@ -769,12 +769,12 @@ tal::Task<void> lines_fed(tal::Port<tal::fs::Files> files, tal::Path folder, std
 
 }
 
-// IMDb's four files in `folder` read in turn (`lines_fed`); the index written beside them through a
+// IMDb's four files in `folder` read in turn (`feed_lines`); the index written beside them through a
 // file of its own, which takes the old one's place only once it is whole.
 tal::Task<void> build_imdb(tal::Port<tal::fs::Files> files, tal::Path folder, std::string date, tal::Progress* progress, const tal::Pause* pause) {
     ImdbBuilding building;
 
-    co_await lines_fed(files, folder, std::vector<std::string_view>{imdb_files.begin(), imdb_files.end()}, building, progress, pause);
+    co_await feed_lines(files, folder, std::vector<std::string_view>{imdb_files.begin(), imdb_files.end()}, building, progress, pause);
 
     const tal::Path index = folder / std::string{imdb_index_name};
     const tal::Path part = folder / (std::string{imdb_index_name} + ".part");
@@ -1320,7 +1320,7 @@ tal::Task<void> CrewBuilding::write(tal::fs::File into, std::string date) {
 }
 
 // IMDb's title.crew in `folder` (and name.basics there, with `names`) read for the films of the
-// index there with at least `crew_least_votes` votes (`lines_fed`); the file of the crew written
+// index there with at least `crew_least_votes` votes (`feed_lines`); the file of the crew written
 // beside them through a file of its own, which takes the old one's place only once it is whole.
 tal::Task<void> build_imdb_crew(tal::Port<tal::fs::Files> files, tal::Path folder, std::string date, bool names, tal::Progress* progress, const tal::Pause* pause) {
     const std::shared_ptr<ImdbIndex> index = co_await ImdbIndex::opened(files, folder / std::string{imdb_index_name});
@@ -1329,7 +1329,7 @@ tal::Task<void> build_imdb_crew(tal::Port<tal::fs::Files> files, tal::Path folde
 
     if (names) read.push_back(imdb_names_file);
 
-    co_await lines_fed(files, folder, std::move(read), building, progress, pause);
+    co_await feed_lines(files, folder, std::move(read), building, progress, pause);
 
     const tal::Path crew = folder / std::string{imdb_crew_name};
     const tal::Path part = folder / (std::string{imdb_crew_name} + ".part");

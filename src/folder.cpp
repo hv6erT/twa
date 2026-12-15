@@ -820,7 +820,7 @@ void FolderCard::chose(std::size_t row) {
 
 // The entries of `row` carried away with the mouse: all the marked ones when it is marked, else its
 // own, which becomes the only one marked (`chose`); nothing from the way up or a volume.
-std::vector<tal::fs::Entry> FolderCard::lifted(std::size_t row) {
+std::vector<tal::fs::Entry> FolderCard::lift(std::size_t row) {
     if (!markable(row)) return {};
 
     if (!marked(row)) chose(row);
@@ -1249,7 +1249,7 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
         listing_more_ = true;
         tell_restated();
 
-        const bool whole = co_await listed_rest(listing, generation);
+        const bool whole = co_await list_rest(listing, generation);
 
         if (generation != generation_) co_return;
 
@@ -1348,7 +1348,7 @@ void FolderCard::keep_watch(bool unwatched, bool offline, std::uint64_t generati
 // come, at most every `showing` and at the end; says whether it was read to the end. A listing
 // broken off shows why, the entries that came staying shown (a list known to be short). Nothing
 // once another read began (`generation`).
-tal::Task<bool> FolderCard::listed_rest(tal::fs::Listing listing, std::uint64_t generation) {
+tal::Task<bool> FolderCard::list_rest(tal::fs::Listing listing, std::uint64_t generation) {
     constexpr std::chrono::milliseconds showing{200};
     auto shown_at = std::chrono::steady_clock::now();
     bool waiting = false;

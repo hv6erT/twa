@@ -671,10 +671,10 @@ const std::string& Intake::folded_target(std::size_t item) const {
 }
 
 // The release `release` chosen in the pane of the item `item` of music: weighed with the others the
-// sources gave it (so its evidence shows), and it names the album and its tracks (`album_chosen`),
+// sources gave it (so its evidence shows), and it names the album and its tracks (`apply_release`),
 // decided now by the person. Before the sources answered it waits for them. Empty when it was
 // taken; else why it cannot be: it has no tracks to pair, or the item has none.
-std::string Intake::release_chosen(std::size_t item, AlbumRelease release) {
+std::string Intake::choose_release(std::size_t item, AlbumRelease release) {
     if (running_ || item >= items_.size() || items_[item].kept != Kept::none) return {};
 
     if (release.tracks.empty()) return said::intake::release_trackless();
@@ -704,7 +704,7 @@ std::string Intake::release_chosen(std::size_t item, AlbumRelease release) {
         album.judged = albums_judged(album.clues, album.releases);
     }
 
-    if (!album_chosen(item, at)) return said::intake::release_unpaired();
+    if (!apply_release(item, at)) return said::intake::release_unpaired();
 
     items_[item].undecided = false;
     items_[item].alone.reset();
@@ -728,7 +728,7 @@ std::shared_ptr<Inquiry> Intake::music_inquiry() {
 // when it moves, compared anew with what is there; or, in its place, when the release gives it
 // something to add (`weigh`). False, nothing changed, for a release without tracks or an item
 // without them.
-bool Intake::album_chosen(std::size_t item, std::size_t release) {
+bool Intake::apply_release(std::size_t item, std::size_t release) {
     Item& one = items_[item];
 
     if (!one.album || release >= one.album->releases.size()) return false;
@@ -1039,8 +1039,8 @@ tal::Task<void> Intake::add_heard(AlbumInquired& made, AlbumAsked& asked) {
 }
 
 // The item `item` takes what was inquired of its album, `made`. One the person chose a release for
-// meanwhile takes it (`release_chosen`); else one nobody touched takes the best album, when it is
-// certain or, the disk unsure of it, close (`album_chosen`); one named by its folder alone (no
+// meanwhile takes it (`choose_release`); else one nobody touched takes the best album, when it is
+// certain or, the disk unsure of it, close (`apply_release`); one named by its folder alone (no
 // album in its tags) the sources answered for, not certain, is to be decided and goes in only as
 // chosen, unless its album chooses alone (`alone_at`, by the shares of the albums). One left as it
 // was is weighed anew (`examine`), for what it is furnished with.
@@ -1056,14 +1056,14 @@ void Intake::take_album(std::size_t item, AlbumInquired made) {
     const Verdict verdict = one.album->releases.empty() ? Verdict::none : one.album->judged.verdict;
 
     if (wanted) {
-        named = release_chosen(item, std::move(*wanted)).empty() && one.album->release.has_value();
+        named = choose_release(item, std::move(*wanted)).empty() && one.album->release.has_value();
     } else if (!one.touched && one.kept == Kept::none) {
         if (untagged && !one.album->clues.tracks.empty() && verdict != Verdict::certain && one.album->why.empty()) {
             one.undecided = true;
             one.chosen = false;
         }
 
-        if (verdict == Verdict::certain || (verdict == Verdict::close && one.undecided)) named = album_chosen(item, one.album->judged.best);
+        if (verdict == Verdict::certain || (verdict == Verdict::close && one.undecided)) named = apply_release(item, one.album->judged.best);
 
         std::vector<double> shares;
 
@@ -2152,7 +2152,7 @@ void Intake::recall(std::size_t item) {
         const std::vector<AlbumRelease>& releases = one.album->releases;
         const auto at = std::find_if(releases.begin(), releases.end(), [&decision](const AlbumRelease& other) { return other.id == decision.release; });
 
-        given = at != releases.end() && album_chosen(item, static_cast<std::size_t>(at - releases.begin()));
+        given = at != releases.end() && apply_release(item, static_cast<std::size_t>(at - releases.begin()));
     } else if (!decision.id.empty() && one.found.consulted) {
         const std::vector<std::size_t> order = offered(item);
 

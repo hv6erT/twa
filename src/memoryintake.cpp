@@ -501,7 +501,7 @@ tal::Task<void> MemoryIntake::place_day(std::size_t day, std::uint64_t turn, std
         const Memory& memory = memories_[at];
         const std::optional<std::string> event = given ? std::optional<std::string>{days_[day].event} : std::nullopt;
         const std::string wanted = memory_placed(memory.now, memory.taken->at, library_.layout, library_.dated_names, event);
-        const std::string target = co_await places_.unclashed(own(memory), wanted);
+        const std::string target = co_await places_.reserve_place(own(memory), wanted);
 
         if (stale()) {
             places_.release(target);

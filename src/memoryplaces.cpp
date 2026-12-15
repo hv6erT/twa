@@ -42,7 +42,7 @@ tal::Task<std::string> MemoryPlaces::evented(std::string wanted) {
 // elsewhere; both parted by "/") is to go, made free: with "-2", "-3"… after its name where a file
 // of that name lies in that folder already or another memory goes there (`claim`), case aside;
 // itself where it lies there already. The place taken is claimed.
-tal::Task<std::string> MemoryPlaces::unclashed(std::string own, std::string wanted) {
+tal::Task<std::string> MemoryPlaces::reserve_place(std::string own, std::string wanted) {
     const std::string lowered_own = tal::text::lowered(own);
 
     if (!own.empty() && tal::text::lowered(wanted) == lowered_own) {

@@ -65,7 +65,7 @@ private:
         std::optional<Columns> columns{};
     };
 
-    Habit& taken(const tal::Path& folder);
+    Habit& bring_forward(const tal::Path& folder);
 
     [[nodiscard]] const Habit* of(const tal::Path& folder) const;
 
