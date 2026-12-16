@@ -772,7 +772,7 @@ void AlbumView::show() {
     lines_->set(std::move(made));
     tracks_of_ = std::move(tracks);
 
-    picture_->loading(card.stage() == AlbumCard::Stage::reading);
+    picture_->set_loading(card.stage() == AlbumCard::Stage::reading);
 
     if (card.pictured() != pictured_) {
         pictured_ = card.pictured();

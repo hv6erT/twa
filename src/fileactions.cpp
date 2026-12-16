@@ -478,11 +478,11 @@ tal::Task<void> FileActions::check(std::weak_ptr<PropertiesCard> card, tal::Port
     const std::shared_ptr<Operation> made = operations_->check(std::move(files), entries, std::move(sounds));
     tal::Pending<void> ended;
 
-    if (const std::shared_ptr<PropertiesCard> held = card.lock()) held->checking(0);
+    if (const std::shared_ptr<PropertiesCard> held = card.lock()) held->set_checking(0);
 
     const tal::Hook heard = operations_->on<tal::Changes>([made, ended, card](tal::Changes&) mutable {
         if (const std::shared_ptr<PropertiesCard> held = card.lock(); held != nullptr && !made->finished())
-            held->checking(made->size() > 0 ? static_cast<int>(made->bytes() * 100 / made->size()) : 0);
+            held->set_checking(made->size() > 0 ? static_cast<int>(made->bytes() * 100 / made->size()) : 0);
 
         if (made->finished() && !ended.settled()) ended.settle();
     });
@@ -491,7 +491,7 @@ tal::Task<void> FileActions::check(std::weak_ptr<PropertiesCard> card, tal::Port
 
     for (const auto& [entry, one] : made->checks()) checks_->put(entry, one);
 
-    if (const std::shared_ptr<PropertiesCard> held = card.lock()) held->checking(std::nullopt);
+    if (const std::shared_ptr<PropertiesCard> held = card.lock()) held->set_checking(std::nullopt);
 
     for (Card* one : workspace_.cards()) {
         auto* shown = dynamic_cast<PropertiesCard*>(one);

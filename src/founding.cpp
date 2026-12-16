@@ -384,7 +384,7 @@ std::string FoundingCard::title() const { return said::library::new_title(root_.
 std::shared_ptr<View> FoundingCard::viewed() { return std::make_shared<FoundingView>(std::static_pointer_cast<FoundingCard>(shared_from_this())); }
 
 // The choices `given`, made by hand: the guess no longer changes them.
-void FoundingCard::library(Library given) {
+void FoundingCard::set_library(Library given) {
     chosen_ = true;
     library_ = given;
     tell_restated();
@@ -619,7 +619,7 @@ FoundingView::FoundingView(std::shared_ptr<FoundingCard> card) : View(card) {
     show();
 
     hooks_.add(card->on<Restated>([this](Restated&) { show(); }));
-    hooks_.add(choices_->on<LibraryChosen>([this](LibraryChosen& what) { founding_card().library(what.library); }));
+    hooks_.add(choices_->on<LibraryChosen>([this](LibraryChosen& what) { founding_card().set_library(what.library); }));
     hooks_.add(found_->action().on<tal::Run>([this](tal::Run&) { founding_card().found_as_chosen(); }));
     hooks_.add(cancel_->action().on<tal::Run>([this](tal::Run&) { founding_card().cancel(); }));
     hooks_.add(choices_->list().on<tal::KeyEvent>([this](tal::KeyEvent& what) {

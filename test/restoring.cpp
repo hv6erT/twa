@@ -139,7 +139,7 @@ TRIAL("Restoring: the orders and columns chosen in folders, kept with the state"
         OUGHT(card.sorting() == (Sorting{Order::size, true}));
         SAME(card.names(), (std::vector<std::string>{"..", "large.txt", "small.txt"}));
 
-        card.columns(Columns{true, false, true, false});
+        card.set_columns(Columns{true, false, true, false});
 
         OUGHT(card.columned());
         OUGHT(card.columns() == (Columns{true, false, true, false}));
@@ -182,7 +182,7 @@ TRIAL("Restoring: the orders and columns chosen in folders, kept with the state"
     OUGHT(card.sorting() == (Sorting{Order::size, true}));
     OUGHT(card.columns() == (Columns{true, false, true, false}));
 
-    card.columns(std::nullopt);
+    card.set_columns(std::nullopt);
 
     OUGHT(!card.columned());
     OUGHT(card.sorting() == (Sorting{Order::size, true}));

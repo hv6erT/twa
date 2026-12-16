@@ -619,7 +619,7 @@ TRIAL("Properties: the card over a film, its filter, switches and keys") {
 
     Shown shown{desk, scene, "film.mkv"};
 
-    shown.card().sieving(twa::Sieving{});
+    shown.card().set_sieving(twa::Sieving{});
     Shown::settle(desk, scene);
     twa::PropertiesView& view = shown.view();
 
@@ -752,7 +752,7 @@ TRIAL("Properties: the pinned filter, and the card kept in a layout") {
     Shown::settle(desk, scene);
     shown.card().filter(PropertyFilter{"pol"});
     shown.card().pin(true);
-    shown.card().sieving(Sieving{.filled = true});
+    shown.card().set_sieving(Sieving{.filled = true});
     shown.folder().point("note.txt");
     Shown::settle(desk, scene);
     SAME(shown.card().filter().text(), std::string{"pol"});
@@ -820,7 +820,7 @@ TRIAL("Properties: the head's picture says whether it loads, is missing or canno
 
     OUGHT(seen(twa::said::item::no_cover()));
 
-    picture.loading(true);
+    picture.set_loading(true);
     scene.wait(0ms);
 
     OUGHT(picture.loading());
@@ -845,7 +845,7 @@ TRIAL("Properties: the head's picture says whether it loads, is missing or canno
 
     OUGHT(seen(std::string{twa::spinner_frame(1)}) && !seen(std::string{twa::spinner_frame(0)}));
 
-    picture.loading(false);
+    picture.set_loading(false);
     scene.wait(0ms);
 
     OUGHT(!picture.spinning());
@@ -864,7 +864,7 @@ TRIAL("Properties: the head's picture says whether it loads, is missing or canno
     OUGHT(!picture.framed());
     OUGHT(!seen("┌") && !seen_all(twa::said::item::unreadable_cover()));
 
-    picture.loading(true);
+    picture.set_loading(true);
     scene.wait(400ms);
 
     OUGHT(!seen("┌") && !seen(twa::said::item::loading_cover()));

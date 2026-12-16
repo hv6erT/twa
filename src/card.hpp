@@ -74,7 +74,7 @@ public:
 
     [[nodiscard]] const std::string& id() const { return id_; }
 
-    void id(std::string given);
+    void set_id(std::string given);
 
     [[nodiscard]] virtual std::string kind() const = 0;
 
@@ -94,7 +94,7 @@ public:
 
     [[nodiscard]] virtual const Card* pointed() const { return nullptr; }
 
-    void arrow(std::optional<std::size_t> pane);
+    void set_arrow(std::optional<std::size_t> pane);
 
     [[nodiscard]] std::optional<std::size_t> arrow() const { return arrow_; }
 

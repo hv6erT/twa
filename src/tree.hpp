@@ -49,7 +49,7 @@ public:
 
     [[nodiscard]] const std::vector<tal::Path>& favourites() const { return favourites_; }
 
-    void favourites(std::vector<tal::Path> given);
+    void set_favourites(std::vector<tal::Path> given);
 
     void hold_known(std::vector<std::pair<tal::Path, std::string>> given);
 
@@ -107,7 +107,7 @@ public:
 
     [[nodiscard]] std::size_t current() const { return current_; }
 
-    void current(std::size_t row);
+    void set_current(std::size_t row);
 
     [[nodiscard]] std::optional<tal::Path> place() const;
 
@@ -119,7 +119,7 @@ public:
 
     [[nodiscard]] std::optional<tal::fs::Entry> entry() const { return entry_; }
 
-    void favourites(std::vector<tal::Path> given);
+    void set_favourites(std::vector<tal::Path> given);
 
     void lead(FolderCard& follower);
 

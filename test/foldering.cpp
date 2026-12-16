@@ -206,7 +206,7 @@ TRIAL("FolderView: every column sorts, the next one in turn") {
     twa::Listing listing;
 
     listing.columns = twa::Columns{true, true, true, false};
-    folder.listing(listing);
+    folder.set_listing(listing);
     scene.show(document);
     QUIETED(desk.loop);
     scene.wait(0ms);
@@ -225,7 +225,7 @@ TRIAL("FolderView: every column sorts, the next one in turn") {
 
     SAME(folder.names(), (std::vector<std::string>{"..", "a.txt", "c.txt", "b.txt"}));
 
-    folder.usual(Sorting{Order::created, true});
+    folder.set_usual(Sorting{Order::created, true});
     scene.wait(0ms);
 
     OUGHT(scene.row(11).find(twa::said::folder::ordered(twa::said::folder::created() + " ↓")) == std::string::npos);

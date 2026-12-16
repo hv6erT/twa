@@ -26,7 +26,7 @@ Card::~Card() = default;
 std::string Card::sign() const { return "◆"; }
 
 // Gives the card the id `given` (a layout's, read back); ids given out later come after it.
-void Card::id(std::string given) {
+void Card::set_id(std::string given) {
     if (given.size() > 1 && given[0] == 'v' && given.find_first_not_of("0123456789", 1) == std::string::npos && given.size() < 19)
         last = std::max<std::uint64_t>(last, std::stoull(given.substr(1)));
 
@@ -58,12 +58,12 @@ void Card::take_id(const tal::json::Value& record) {
     if (record.kind() != tal::json::Kind::object) return;
 
     if (const tal::json::Value* given = record.find("id"); given != nullptr && given->kind() == tal::json::Kind::string && !given->string().empty())
-        id(given->string());
+        set_id(given->string());
 }
 
 // Shows in the title the number of the pane that shows the card this one points at (`pointed`),
 // none when no pane shows it; the bar and the panes take the new title.
-void Card::arrow(std::optional<std::size_t> pane) {
+void Card::set_arrow(std::optional<std::size_t> pane) {
     if (pane == arrow_) return;
 
     arrow_ = pane;

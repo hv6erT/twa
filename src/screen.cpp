@@ -159,13 +159,13 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     if (skins != nullptr) {
         for (const SkinTrouble& one : skins->troubles()) notices_.push_back(said::skins::broken(one.file, one.why));
 
-        options_->skins(std::move(skins));
+        options_->set_skins(std::move(skins));
     }
 
     if (translations != nullptr) {
         for (const TranslationTrouble& one : translations->troubles()) notices_.push_back(said::translations::broken(one.file, one.why));
 
-        options_->translations(translations);
+        options_->set_translations(translations);
     }
 
     if (const tal::Path folder = texts_folder(*options_); !folder.empty()) works_.run(read_translations(folder, translations == nullptr));
@@ -211,7 +211,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     check_keys();
     menu_ = std::make_unique<MainMenu>(*menubar_, commands_);
     list_commands();
-    journal_->most(static_cast<std::size_t>(options_->journal_most()));
+    journal_->set_most(static_cast<std::size_t>(options_->journal_most()));
     hooks_.add(options_->on<OptionsAltered>([this](OptionsAltered&) {
         apply_options();
         works_.run(keep_settings());
@@ -460,7 +460,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<FileOpenAsked>([this](FileOpenAsked& what) { works_.run(launch(what.entry.where)); }));
     hooks_.add(workspace_->on<CloseHeld>([this](CloseHeld& what) { ask_closing(what.card); }));
     hooks_.add(workspace_->on<CardMenuAsked>([this](CardMenuAsked& what) { show_card_menu(what.card, what.at); }));
-    hooks_.add(workspace_->on<Filtered>([this](Filtered& what) { options_->filtering(what.how); }));
+    hooks_.add(workspace_->on<Filtered>([this](Filtered& what) { options_->set_filtering(what.how); }));
     hooks_.add(workspace_->on<OptionAsked>([this](OptionAsked& what) { change_option(what); }));
     hooks_.add(workspace_->on<TaskAsked>([this](TaskAsked& what) { answer_task(what); }));
     hooks_.add(operations_->on<tal::Changes>([this](tal::Changes&) { prune_reviews(); }));
@@ -512,9 +512,9 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         ask_go_to(server + (server.starts_with("\\\\") ? "\\" : "/"), false);
     }));
     hooks_.add(workspace_->on<TreePinned>([this](TreePinned& what) { pin(what.where); }));
-    hooks_.add(workspace_->on<CardLifted>([this](CardLifted&) { top_->carrying(true); }));
+    hooks_.add(workspace_->on<CardLifted>([this](CardLifted&) { top_->set_carrying(true); }));
     hooks_.add(workspace_->on<CardLanded>([this](CardLanded&) {
-        top_->carrying(false);
+        top_->set_carrying(false);
         show_bar_again();
     }));
     hooks_.add(workspace_->on<EntriesLanded>([this](EntriesLanded&) { show_bar_again(); }));
@@ -696,7 +696,7 @@ void Screen::add_folder_commands() {
         Listing how = options_->listing();
 
         how.hidden = !how.hidden;
-        options_->listing(how);
+        options_->set_listing(how);
     });
     add_command("preview", [=] { return said::commands::preview(); }, [this] { follow_with("preview"); });
     add_command("properties", [=] { return said::commands::properties(); }, [this] { follow_with("properties"); });
@@ -711,7 +711,7 @@ void Screen::add_properties_commands() {
                 Sieving how = card->sieving();
 
                 change(how);
-                card->sieving(how);
+                card->set_sieving(how);
             }
         };
     };
@@ -1285,7 +1285,7 @@ void Screen::show_card_menu(Card& card, tal::Spot at) {
 
 // The menu of the columns of the folder `card` shows, asked for at `at` (the right button on the
 // titles of the columns): Size, Modified, Created and Attributes, each checked while it shows, a
-// choice showing it or not in this folder alone (`FolderCard::columns`), then "As in the options",
+// choice showing it or not in this folder alone (`FolderCard::set_columns`), then "As in the options",
 // checked while the folder has no columns of its own, which gives it the options' again.
 void Screen::show_column_menu(FolderCard& card, tal::Spot at) {
     const std::weak_ptr<Card> held = card.weak_from_this();
@@ -1296,7 +1296,7 @@ void Screen::show_column_menu(FolderCard& card, tal::Spot at) {
 
         one->checked(on);
         popup->add(one, one->on<tal::Run>([held, made](tal::Run&) {
-            if (const std::shared_ptr<Card> kept = held.lock()) static_cast<FolderCard&>(*kept).columns(made);
+            if (const std::shared_ptr<Card> kept = held.lock()) static_cast<FolderCard&>(*kept).set_columns(made);
         }));
     };
     const auto flipped = [now](bool Columns::*column) {
@@ -1689,7 +1689,7 @@ void Screen::pin(const tal::Path& folder) {
     if (found != all.end()) all.erase(found);
     else all.push_back(folder);
 
-    options_->favourites(all);
+    options_->set_favourites(all);
 }
 
 // Starts `command`, which runs on its own; a window says when it cannot.

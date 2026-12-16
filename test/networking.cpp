@@ -464,13 +464,13 @@ TRIAL("Networking: a place kept forgotten with Del, kept again with Ctrl+Z") {
     OUGHT(card.computer());
     OUGHT(row_at(nas) < card.names().size());
 
-    card.cursor(row_at(Share{"teka", "Biblioteka", "", ""}));
+    card.set_cursor(row_at(Share{"teka", "Biblioteka", "", ""}));
     scene.press(Key{Code::remove});
     settle(desk, scene);
 
     OUGHT(shown.layers->top() == shown.screen.get());
 
-    card.cursor(row_at(nas));
+    card.set_cursor(row_at(nas));
     scene.press(Key{Code::remove});
     settle(desk, scene);
 
@@ -649,7 +649,7 @@ TRIAL("Networking: the options of the network, the window and the places") {
     auto* options = dynamic_cast<twa::OptionsCard*>(shown.screen->workspace().active()->card());
 
     OUGHT(options != nullptr);
-    options->part(twa::OptionsPart::network);
+    options->set_part(twa::OptionsPart::network);
     settle(desk, scene);
 
     auto& view = dynamic_cast<twa::OptionsView&>(*shown.screen->workspace().active()->view());
@@ -865,13 +865,13 @@ TRIAL("Networking: the network in the tree, as in this computer") {
     SAME(folders.branch(place_row(folders, waiting)), tal::Branch::leaf);
 
     folders.open(place_row(folders, ""), false);
-    tree.current(place_row(folders, "") + tree.places().first());
+    tree.set_current(place_row(folders, "") + tree.places().first());
     tree.open();
     settle(desk, scene);
 
     SAME(folders.branch(place_row(folders, "")), tal::Branch::open);
 
-    tree.current(place_row(folders, tal::fs::written(gone)) + tree.places().first());
+    tree.set_current(place_row(folders, tal::fs::written(gone)) + tree.places().first());
     scene.press(Key{Code::remove});
     settle(desk, scene);
 
@@ -901,7 +901,7 @@ TRIAL("Networking: a folder of a share chosen in the window of the folders") {
     (void)shown.screen->workspace().places().add(kept);
     card.go(Path{"/home"});
     settle(desk, scene);
-    card.cursor(row_of(card, "A"));
+    card.set_cursor(row_of(card, "A"));
     scene.press(Key{U'c', tal::Mods{.alt = true}});
     settle(desk, scene);
 

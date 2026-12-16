@@ -86,7 +86,7 @@ bool kept(Desk& desk) {
 std::shared_ptr<FolderCard> open_card(Scene& scene, tal::Document& document, const std::shared_ptr<twa::Measured>& files, twa::Reads reads) {
     const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{files}, Path{"/Filmy"});
 
-    card->reading(reads);
+    card->set_reads(reads);
     (void)document.children().add(card->viewed());
     scene.show(document);
 

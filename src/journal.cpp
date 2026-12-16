@@ -892,7 +892,7 @@ void Journal::add_record(Record made) {
 }
 
 // Keeps at most `many` records (at least one) from now on; the oldest beyond go at once.
-void Journal::most(std::size_t many) {
+void Journal::set_most(std::size_t many) {
     most_ = std::max<std::size_t>(many, 1);
 
     if (records_.size() <= most_) return;

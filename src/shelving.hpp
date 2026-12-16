@@ -157,7 +157,7 @@ public:
 
     void start(const tal::Path& folder, const std::vector<tal::fs::Entry>& entries, bool again = false);
 
-    void reads(Reads how) { reads_ = how; }
+    void set_reads(Reads how) { reads_ = how; }
 
     void set_gate(std::shared_ptr<Gate> one) { gate_ = std::move(one); }
 

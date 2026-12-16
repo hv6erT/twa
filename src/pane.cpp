@@ -97,11 +97,11 @@ protected:
 // lands), the pane's only one too; entries carried off one of its cards landing are told on as
 // `EntriesLanded`. A pane without cards shows "Open a card" in the middle, a button that tells
 // `OpenAsked`, with `hints` under it (the part "hint"). Over the view the veil of a choice of panes
-// (`target`); what is dropped on it is told on as dropped on the pane. Along the rows of a view
+// (`set_target`); what is dropped on it is told on as dropped on the pane. Along the rows of a view
 // that scrolls a list (`View::scroller`), the right edge holds the bar: its thumb (the glyph
 // "pane.thumb", in the part "thumb") as `tal::thumb_of` reckons it; a press above or below the
 // thumb moves the list a window, the thumb pressed and moved drags it, the wheel turns it. While
-// something carried makes the list move (`leaning`), "pane.up" over the bar or "pane.down" under it
+// something carried makes the list move (`set_leaning`), "pane.up" over the bar or "pane.down" under it
 // (the part "lean").
 Pane::Pane() : open_(std::make_shared<tal::Action>(said::panes::open())) {
     add_class("pane");
@@ -227,10 +227,10 @@ void Pane::reword() {
 }
 
 // Remembers `one` as the folder the last card of the pane showed, which "Open a card" starts from.
-void Pane::last_folder(tal::Path one) { last_folder_ = std::move(one); }
+void Pane::set_last_folder(tal::Path one) { last_folder_ = std::move(one); }
 
 // Writes the pane's number `one` in its top edge.
-void Pane::number(std::size_t one) {
+void Pane::set_number(std::size_t one) {
     if (one == number_) return;
 
     number_ = one;
@@ -243,18 +243,18 @@ void Pane::set_active(bool on) { state(tal::State::current, on); }
 
 // Shows the veil of a choice of panes, with `one`'s words (and in the class "here" when it keeps
 // things here), or none.
-void Pane::target(std::optional<Target> one) {
+void Pane::set_target(std::optional<Target> one) {
     target_ = std::move(one);
     mark_->classes(target_ && target_->here ? std::vector<std::string>{"target", "here"} : std::vector<std::string>{"target"});
     relayout();
 }
 
 // Whether the pane takes entries carried over it (to copy or move them to its folder).
-void Pane::receiving(bool on) { receiving_ = on; }
+void Pane::set_receiving(bool on) { receiving_ = on; }
 
 // Which way the list of the view moves under something carried: down (true), up, or none; the
 // arrow at that end of the bar shows it.
-void Pane::leaning(std::optional<bool> down) {
+void Pane::set_leaning(std::optional<bool> down) {
     if (down == leaning_) return;
 
     leaning_ = down;
@@ -270,7 +270,7 @@ void Pane::set_hints(std::vector<std::string> lines) {
 }
 
 // The card of the pane's own that is carried away, or none; it shows so on the strip.
-void Pane::holding(const Card* one) {
+void Pane::set_holding(const Card* one) {
     holding_ = one;
     repaint();
 }

@@ -361,7 +361,7 @@ TRIAL("Origin: the card shows the degree, hedged") {
 
     auto& card = dynamic_cast<twa::PropertiesCard&>(*screen->workspace().panes()[1]->card());
 
-    card.sieving(twa::Sieving{});
+    card.set_sieving(twa::Sieving{});
     QUIETED(desk.loop);
     scene.wait(0ms);
 

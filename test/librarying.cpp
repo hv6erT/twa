@@ -1060,7 +1060,7 @@ TRIAL("Library: a choice made while counting outlasts the guess") {
         UNTIL(desk.loop, desk.slow->waiting() > 0);
         OUGHT(card->counting());
 
-        if (choosing) card->library(Library{Holding::music, Server::jellyfin, true, false});
+        if (choosing) card->set_library(Library{Holding::music, Server::jellyfin, true, false});
 
         desk.slow->release();
         QUIETED(desk.loop);
@@ -1291,7 +1291,7 @@ TRIAL("Library: the options of the library of the active folder") {
 
             again.screen->commands().find("options")->run();
             settle(desk, other);
-            dynamic_cast<twa::OptionsCard&>(*again.card()).part(twa::OptionsPart::library);
+            dynamic_cast<twa::OptionsCard&>(*again.card()).set_part(twa::OptionsPart::library);
             settle(desk, other);
         }
 
@@ -1531,7 +1531,7 @@ TRIAL("Library: Del on its .twa asks, keeps it, lets the rest go or goes on to t
     scene.press(Key{Code::escape});
     settle(desk, scene);
 
-    if (options != nullptr) options->part(twa::OptionsPart::look);
+    if (options != nullptr) options->set_part(twa::OptionsPart::look);
 
     OUGHT(options == nullptr || !options->removal());
     OUGHT(shelf_in(desk, "/home/Filmy").found == Found::library);

@@ -208,7 +208,7 @@ void PropertiesCard::filter(PropertyFilter one) {
 }
 
 // Narrows the sheet by the switches `how` (`Moved`).
-void PropertiesCard::sieving(Sieving how) {
+void PropertiesCard::set_sieving(Sieving how) {
     sieving_ = how;
 
     Moved made;
@@ -692,7 +692,7 @@ void PropertiesCard::take_checks(std::vector<std::optional<Checked>> found, std:
 }
 
 // How far the check of the entries shown is, in percent; none once it ended. The sheet follows.
-void PropertiesCard::checking(std::optional<int> percent) {
+void PropertiesCard::set_checking(std::optional<int> percent) {
     if (checking_ == percent) return;
 
     checking_ = percent;
@@ -2183,7 +2183,7 @@ void PropertiesView::show_again() {
     reshowing_ = false;
     show_bar();
     poster_->vacant = cover_of(card);
-    poster_->loading(card.poster_loading());
+    poster_->set_loading(card.poster_loading());
 
     if (card.pictured() == pictured_) return;
 
@@ -2408,7 +2408,7 @@ void PropertiesView::turn_switch(std::size_t which) {
         default: card.pin(!card.pinned()); return;
     }
 
-    card.sieving(how);
+    card.set_sieving(how);
 }
 
 // The next section (`forward`) or the one before: shown in place of the one shown, the cursor at

@@ -29,7 +29,7 @@ public:
 
     [[nodiscard]] bool framed() const;
 
-    void loading(bool on);
+    void set_loading(bool on);
 
     [[nodiscard]] bool loading() const { return loading_; }
 

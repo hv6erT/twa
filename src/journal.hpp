@@ -93,7 +93,7 @@ public:
 
     [[nodiscard]] std::size_t most() const { return most_; }
 
-    void most(std::size_t many);
+    void set_most(std::size_t many);
 
     [[nodiscard]] std::size_t rows() const override;
 

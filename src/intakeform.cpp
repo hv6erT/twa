@@ -532,7 +532,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
     heard_.add(manual_->on<tal::Run>([this](tal::Run&) {
         const std::optional<std::size_t> at = item();
 
-        if (at && intake_->items()[*at].kept == Kept::none) pane_->naming(name_offered(*at));
+        if (at && intake_->items()[*at].kept == Kept::none) pane_->ask_name(name_offered(*at));
     }));
     heard_.add(pane_->on<NameGiven>([this](NameGiven& what) { name_by_hand(what.text); }));
     heard_.add(on<tal::KeyEvent>(
@@ -811,11 +811,11 @@ void IntakeForm::seek_typed(std::size_t item, std::string typed) {
 
 // Enter or Ctrl+F on the item `item`: the focus to the title (the album) of its search in the
 // pane; for an item the pane does not seek (without a source, or the albums of an artist) its
-// name is asked by hand in the pane (`ItemPane::naming`); nothing for one that does not go in.
+// name is asked by hand in the pane (`ItemPane::ask_name`); nothing for one that does not go in.
 void IntakeForm::start_search(std::size_t item) {
     if (intake_->items()[item].kept != Kept::none || pane_->focus_search()) return;
 
-    pane_->naming(name_offered(item));
+    pane_->ask_name(name_offered(item));
 }
 
 // The name of the item `item` to start from by hand: what is typed in its search ("Title (Year)"),

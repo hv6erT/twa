@@ -232,7 +232,7 @@ std::vector<tal::docs::Letter> line_of(std::u32string_view text, double top) {
 struct Shown {
     Shown(Desk& desk, Scene& scene, std::string_view where, std::shared_ptr<tal::docs::Renderer> renderer) : document(scene.time()) {
         card = std::make_shared<PreviewCard>(tal::Port<tal::fs::Files>{desk.memory}, tal::wait(desk.loop, desk.memory->look(Path{std::string{where}})));
-        card->renderer(std::move(renderer));
+        card->set_renderer(std::move(renderer));
         tal::Column& ground = document.children().add<tal::Column>();
 
         ground.add_class("workspace");

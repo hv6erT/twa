@@ -134,7 +134,7 @@ public:
 
     void focus_first();
 
-    void shifting();
+    void open_time_shift();
 
 protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override;

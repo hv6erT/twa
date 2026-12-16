@@ -501,10 +501,10 @@ void DayPane::show_picture(std::optional<tal::Path> where) {
 
     if (!key.empty() && held == pictures_.end()) {
         pictures_.emplace(key, tal::Bytes{});
-        picture.loading(true);
+        picture.set_loading(true);
         fetches_.run(read_picture(*where));
     } else {
-        picture.loading(false);
+        picture.set_loading(false);
     }
 }
 
@@ -536,7 +536,7 @@ tal::Task<void> DayPane::read_picture(tal::Path where) {
 
     if (where.text() != picture_key_) co_return;
 
-    head_->picture().loading(false);
+    head_->picture().set_loading(false);
 
     if (!made.empty()) head_->picture().hold(std::move(made));
 }
@@ -628,7 +628,7 @@ MemoryForm::MemoryForm(std::shared_ptr<MemoryIntake> intake)
 
         if (what.key == *tal::Key::from_string("Ctrl+T")) {
             what.take();
-            shifting();
+            open_time_shift();
 
             return;
         }
@@ -837,7 +837,7 @@ void MemoryForm::show_keys() {
 
 // Ctrl+T: the window that shifts the time of the day or of the memories waiting aside under the
 // cursor (`TimeShiftForm`), over this one; nothing while it is read, and nothing for the other files.
-void MemoryForm::shifting() {
+void MemoryForm::open_time_shift() {
     const std::optional<Gathered> at = picked();
 
     if (!at || at->lot == Gathered::Lot::others || intake_->gathering() || intake_->held(*at).empty()) return;

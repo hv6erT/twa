@@ -135,7 +135,7 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
 
     shown.screen->commands().find("options")->run();
     settle(desk, scene);
-    dynamic_cast<twa::OptionsCard&>(*shown.screen->workspace().active()->card()).part(twa::OptionsPart::sources);
+    dynamic_cast<twa::OptionsCard&>(*shown.screen->workspace().active()->card()).set_part(twa::OptionsPart::sources);
     settle(desk, scene);
 
     SAME(shown.sources(), (std::vector<std::string>{"tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
@@ -266,7 +266,7 @@ TRIAL("Sourcing: AcoustID, fpcalc beside the program and its key") {
 
     shown.screen->commands().find("options")->run();
     settle(desk, scene);
-    dynamic_cast<twa::OptionsCard&>(*shown.screen->workspace().active()->card()).part(twa::OptionsPart::sources);
+    dynamic_cast<twa::OptionsCard&>(*shown.screen->workspace().active()->card()).set_part(twa::OptionsPart::sources);
     settle(desk, scene);
 
     const std::optional<tal::Spot> row = scene.where("⠿ □ " + twa::said::sources::acoustid());
@@ -344,7 +344,7 @@ TRIAL("Sourcing: IMDb's files fetched through the queue into its index, then rem
 
     shown.screen->commands().find("options")->run();
     settle(desk, scene);
-    dynamic_cast<twa::OptionsCard&>(*shown.screen->workspace().active()->card()).part(twa::OptionsPart::sources);
+    dynamic_cast<twa::OptionsCard&>(*shown.screen->workspace().active()->card()).set_part(twa::OptionsPart::sources);
     settle(desk, scene);
 
     SAME(shown.screen->imdb().folder(), folder);

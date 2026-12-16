@@ -482,7 +482,7 @@ TRIAL("Album: the album of its own folder on \"..\" and the sign of the card") {
     space.activate(*space.panes()[0]);
     shown.folder().go(album);
     shown.settle();
-    shown.folder().cursor(0);
+    shown.folder().set_cursor(0);
     shown.settle();
 
     OUGHT(!shown.folder().current().has_value() && shows(album));

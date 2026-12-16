@@ -79,7 +79,7 @@ public:
     [[nodiscard]] std::optional<bool> copied() const { return copied_; }
 
 private:
-    [[nodiscard]] tal::Task<void> copying(std::string text);
+    [[nodiscard]] tal::Task<void> copy_to_clipboard(std::string text);
 
     tal::Port<tal::Clipboard> clipboard_;
     tal::Path settings_;

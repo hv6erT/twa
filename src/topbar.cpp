@@ -21,7 +21,7 @@ std::string layout_said() { return " ⊞ " + said::top::layout() + " "; }
 // The bar over the panes, in the class "top": "⊞ Layout" (the part "layout") a cell from its right
 // end, after its key (`show_shortcut`, in the part "key"), which a click on either asks for
 // (`LayoutAsked`). A card carried over "⊞ Layout" asks for the window of the layouts with it
-// (`LayoutAsked`, once while it is carried, `carrying`), to be put in a pane of the layout picked.
+// (`LayoutAsked`, once while it is carried, `set_carrying`), to be put in a pane of the layout picked.
 TopBar::TopBar() {
     classes({"top"});
 
@@ -54,7 +54,7 @@ TopBar::TopBar() {
 }
 
 // Whether a card is carried: each carrying asks for the layouts once at most.
-void TopBar::carrying(bool on) {
+void TopBar::set_carrying(bool on) {
     carrying_ = on;
     offered_ = false;
 }

@@ -23,7 +23,7 @@ class TopBar : public tal::Node {
 public:
     TopBar();
 
-    void carrying(bool on);
+    void set_carrying(bool on);
 
     [[nodiscard]] bool carrying() const { return carrying_; }
 

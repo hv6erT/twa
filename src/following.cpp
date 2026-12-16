@@ -34,7 +34,7 @@ void Following::unfollow() {
     situated_ = tal::Hook{};
     source_.reset();
     source_id_.clear();
-    arrow(std::nullopt);
+    set_arrow(std::nullopt);
     tell_retitled();
 }
 

@@ -341,7 +341,7 @@ TRIAL("Memories: a library of them recognized from the disk") {
 
     twa::Recognition known{files, Path{"/Z"}, twa::Library{twa::Holding::memories}};
 
-    known.reads(twa::Reads{1, 1});
+    known.set_reads(twa::Reads{1, 1});
     known.start(Path{"/Z"}, tal::wait(desk.loop, desk.memory->list(Path{"/Z"})));
     QUIETED(desk.loop);
 

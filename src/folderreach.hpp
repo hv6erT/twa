@@ -84,9 +84,9 @@ public:
 
     [[nodiscard]] Login login() const { return login_; }
 
-    void login(Login how) { login_ = how; }
+    void set_login(Login how) { login_ = how; }
 
-    void places(std::shared_ptr<Places> kept) { kept_ = std::move(kept); }
+    void set_places(std::shared_ptr<Places> kept) { kept_ = std::move(kept); }
 
     [[nodiscard]] const std::shared_ptr<Places>& places() const { return kept_; }
 

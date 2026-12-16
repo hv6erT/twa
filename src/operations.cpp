@@ -993,7 +993,7 @@ tal::Task<void> Operation::fetch(std::size_t at) {
         tal::Pending<bool> outcome;
 
         cutting_ = outcome;
-        fetch_scope_.run(fetching(at, outcome));
+        fetch_scope_.run(fetch_step(at, outcome));
 
         tal::Task<bool> waiting = outcome.task();
         bool whole = false;
@@ -1015,7 +1015,7 @@ tal::Task<void> Operation::fetch(std::size_t at) {
 
 // The step `at`, cut short by a pause, run on its own: `outcome` settles true once it is done,
 // fails with its trouble, and is left alone when the step is cancelled.
-tal::Task<void> Operation::fetching(std::size_t at, tal::Pending<bool> outcome) {
+tal::Task<void> Operation::fetch_step(std::size_t at, tal::Pending<bool> outcome) {
     try {
         tal::Task<void> stepping = fetching_->step(at, progress_, pause_);
 

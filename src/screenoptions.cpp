@@ -43,7 +43,7 @@ void Screen::show_options(OptionsPart part) {
         if (auto* card = dynamic_cast<OptionsCard*>(one)) {
             card->place(files_, folder);
             card->keep_places(workspace_->places().all());
-            card->part(part);
+            card->set_part(part);
             workspace_->pick(*one);
 
             return;
@@ -66,7 +66,7 @@ void Screen::show_removal(const tal::Path& root) {
     for (Card* one : workspace_->cards())
         if (auto* card = dynamic_cast<OptionsCard*>(one)) {
             card->place(files_, root);
-            card->removal(true);
+            card->set_removal(true);
         }
 }
 
@@ -147,7 +147,7 @@ void Screen::list_commands() {
 
     for (std::size_t at = 0; at < switch_ids.size(); ++at) made.push_back(KeyEntry{std::string{switch_ids[at]}, names[at], true});
 
-    options_->catalogue(std::move(made));
+    options_->set_catalogue(std::move(made));
 }
 
 // The options changed: every command takes its key, the switches of the filter theirs, the bars
@@ -163,12 +163,12 @@ void Screen::apply_options() {
     menu_key_->text = menu ? " " + tal::to_string(*menu) : std::string{};
     top_->show_shortcut(commands_.find("layouts")->key());
     hint_panes();
-    journal_->most(static_cast<std::size_t>(options_->journal_most()));
+    journal_->set_most(static_cast<std::size_t>(options_->journal_most()));
     show_listing();
     apply_skin();
 
     for (Card* one : workspace_->cards())
-        if (auto* tree = dynamic_cast<TreeCard*>(one); tree != nullptr && tree->places().favourites() != options_->favourites()) tree->favourites(options_->favourites());
+        if (auto* tree = dynamic_cast<TreeCard*>(one); tree != nullptr && tree->places().favourites() != options_->favourites()) tree->set_favourites(options_->favourites());
 
     workspace_->set_favourites(options_->favourites());
 
@@ -178,7 +178,7 @@ void Screen::apply_options() {
     }
 }
 
-// Every folder card shows its entries as the options say (`FolderCard::listing`), asks the sources
+// Every folder card shows its entries as the options say (`FolderCard::set_listing`), asks the sources
 // they turn on, in their order (`consulted`), and asks for logins in the window they choose; it
 // shares the libraries whose trash no card asks about and those whose log the queue holds
 // (`logs_held`). The tidying of music asks the sources of music.
@@ -189,11 +189,11 @@ void Screen::show_listing() {
 
     for (Card* one : workspace_->cards())
         if (auto* folder = dynamic_cast<FolderCard*>(one)) {
-            folder->listing(how);
-            folder->usual(options_->sorting());
-            folder->reading(Reads{options_->reads(false), options_->reads(true)});
+            folder->set_listing(how);
+            folder->set_usual(options_->sorting());
+            folder->set_reads(Reads{options_->reads(false), options_->reads(true)});
             folder->consult(sources);
-            folder->login(options_->login());
+            folder->set_login(options_->login());
             folder->spare(spared_);
             folder->hold(held_);
         } else if (auto* album = dynamic_cast<AlbumCard*>(one)) {
@@ -447,7 +447,7 @@ tal::Task<void> Screen::reread_imdb_date() {
     state.date = std::move(date);
     state.crew = crew != nullptr;
     state.named = crew != nullptr && crew->named();
-    options_->imdb(std::move(state));
+    options_->set_imdb(std::move(state));
 }
 
 // How the fetching of IMDb's files stands, for the options: its share while it goes; once it is
@@ -459,21 +459,21 @@ void Screen::follow_imdb_fetch() {
 
     if (going == nullptr) {
         state.loading.reset();
-        options_->imdb(std::move(state));
+        options_->set_imdb(std::move(state));
 
         return;
     }
 
     if (!going->finished()) {
         state.loading = static_cast<int>(fraction(*going) * 100.0 + 1e-9);
-        options_->imdb(std::move(state));
+        options_->set_imdb(std::move(state));
 
         return;
     }
 
     imdb_fetch_.reset();
     state.loading.reset();
-    options_->imdb(std::move(state));
+    options_->set_imdb(std::move(state));
 
     if (going->stage() != Stage::done) return;
 
@@ -650,7 +650,7 @@ tal::Task<void> Screen::reread(tal::Path folder) {
 
     if (*fresh == options_->translations()) co_return;
 
-    options_->translations(std::move(fresh));
+    options_->set_translations(std::move(fresh));
     again_ = true;
     works_.run(speak_chosen());
 }

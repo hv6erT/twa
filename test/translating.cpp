@@ -257,7 +257,7 @@ TRIAL("Languages: chosen, spoken, changed in their file, the template and the te
     UNTIL(desk.loop, twa::said::commands::quit() == "Schluss");
     settle(desk, scene);
 
-    shown.screen->options().journal_most(200);
+    shown.screen->options().set_journal_most(200);
     settle(desk, scene);
 
     int unread = 0;
@@ -311,13 +311,13 @@ TRIAL("Languages: chosen, spoken, changed in their file, the template and the te
 
     SAME(shown.document.focused(), static_cast<tal::Node*>(shown.view().list()));
 
-    shown.screen->options().language("pl-PL");
+    shown.screen->options().set_language("pl-PL");
     settle(desk, scene);
     UNTIL(desk.loop, twa::said::dictionary().code() == "pl-PL");
 
     SAME(twa::said::commands::quit(), std::string{"Koniec"});
 
-    shown.screen->options().language("en-US");
+    shown.screen->options().set_language("en-US");
     settle(desk, scene);
     UNTIL(desk.loop, twa::said::dictionary().code() == "en-US");
     settle(desk, scene);

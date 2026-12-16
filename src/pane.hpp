@@ -86,31 +86,31 @@ public:
 
     void reword();
 
-    void last_folder(tal::Path one);
+    void set_last_folder(tal::Path one);
 
     [[nodiscard]] const std::optional<tal::Path>& last_folder() const { return last_folder_; }
 
-    void number(std::size_t one);
+    void set_number(std::size_t one);
 
     [[nodiscard]] std::size_t number() const { return number_; }
 
     void set_active(bool on);
 
-    void target(std::optional<Target> one);
+    void set_target(std::optional<Target> one);
 
     [[nodiscard]] const std::optional<Target>& target() const { return target_; }
 
-    void receiving(bool on);
+    void set_receiving(bool on);
 
     [[nodiscard]] bool receiving() const { return receiving_; }
 
-    void leaning(std::optional<bool> down);
+    void set_leaning(std::optional<bool> down);
 
     [[nodiscard]] std::optional<bool> leaning() const { return leaning_; }
 
     void set_hints(std::vector<std::string> lines);
 
-    void holding(const Card* one);
+    void set_holding(const Card* one);
 
     [[nodiscard]] const Card* holding() const { return holding_; }
 

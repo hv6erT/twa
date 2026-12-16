@@ -245,7 +245,7 @@ public:
 
     void say_refused(std::string why);
 
-    void naming(std::string typed);
+    void ask_name(std::string typed);
 
     bool return_to_search();
 

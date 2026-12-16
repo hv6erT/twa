@@ -197,7 +197,7 @@ TRIAL("Pane: the number and the strip of its cards in the edge") {
     const auto queue = std::make_shared<twa::QueueCard>(std::make_shared<twa::Operations>());
 
     document.sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
-    pane.number(1);
+    pane.set_number(1);
     pane.hold(twa::Deck{{folder, queue}, 0});
     scene.show(document);
     QUIETED(desk.loop);
@@ -283,7 +283,7 @@ TRIAL("Pane: cards past the room of its strip") {
     Pane& pane = document.children().add<Pane>();
 
     document.sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
-    pane.number(1);
+    pane.set_number(1);
     pane.hold(twa::Deck{{cards[0], cards[1]}, 0});
     scene.show(document);
     QUIETED(desk.loop);
@@ -377,7 +377,7 @@ TRIAL("Pane: the strip scrolls a card past the last") {
     Pane& pane = document.children().add<Pane>();
 
     document.sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
-    pane.number(1);
+    pane.set_number(1);
     pane.hold(twa::Deck{cards, 11});
     scene.show(document);
     QUIETED(desk.loop);

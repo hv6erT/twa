@@ -284,7 +284,7 @@ private:
 
     tal::Task<void> fetch(std::size_t at);
 
-    tal::Task<void> fetching(std::size_t at, tal::Pending<bool> outcome);
+    tal::Task<void> fetch_step(std::size_t at, tal::Pending<bool> outcome);
 
     tal::Task<Answer> ask(Question one);
 

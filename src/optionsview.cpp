@@ -549,12 +549,12 @@ public:
 
             options().try_skin(name == options().skins().named(options().skin()).name ? std::nullopt : std::optional<std::string>{name});
         }));
-        hooks_.add(tiles_->on<TileChosen>([this](TileChosen& what) { options().skin(options().skins().all()[what.which].name); }));
+        hooks_.add(tiles_->on<TileChosen>([this](TileChosen& what) { options().set_skin(options().skins().all()[what.which].name); }));
         hooks_.add(tiles_->on<tal::Blurred>([this](tal::Blurred&) {
             options().try_skin(std::nullopt);
             refresh();
         }));
-        hooks_.add(icons_->on<LineChosen>([this](LineChosen& what) { options().unicode(what.row == 0); }));
+        hooks_.add(icons_->on<LineChosen>([this](LineChosen& what) { options().set_unicode(what.row == 0); }));
     }
 
     // The cursor on the skin chosen while no other is on trial, the captions and the icons as they
@@ -572,7 +572,7 @@ public:
 
         const bool unicode = options().unicode();
 
-        icons_->lines({OptionLine{OptionLine::Kind::pick, said::options::icons_unicode(), {}, unicode, {}}, OptionLine{OptionLine::Kind::pick, said::options::icons_letters(), {}, !unicode, {}}});
+        icons_->set_lines({OptionLine{OptionLine::Kind::pick, said::options::icons_unicode(), {}, unicode, {}}, OptionLine{OptionLine::Kind::pick, said::options::icons_letters(), {}, !unicode, {}}});
     }
 
 private:
@@ -598,7 +598,7 @@ public:
         OptionGroup& own = group(said::options::own_texts());
 
         actions_ = &sheet(own);
-        actions_->lines({OptionLine{OptionLine::Kind::action, said::options::keep_template(), {}, false, {}}, OptionLine{OptionLine::Kind::action, said::options::fill(), {}, false, {}}});
+        actions_->set_lines({OptionLine{OptionLine::Kind::action, said::options::keep_template(), {}, false, {}}, OptionLine{OptionLine::Kind::action, said::options::fill(), {}, false, {}}});
         where_ = &hint(own, {});
         hint(own, said::options::texts_english());
         fill_hint_ = &hint(own, {});
@@ -638,7 +638,7 @@ public:
             made.push_back(OptionLine{OptionLine::Kind::pick, std::move(name), {}, now == one.code, {}});
         }
 
-        languages_->lines(std::move(made));
+        languages_->set_lines(std::move(made));
         unread_->children().clear();
 
         if (!all.troubles().empty()) {
@@ -682,7 +682,7 @@ private:
     void choose_language(std::size_t row) {
         const std::vector<std::string> all = codes();
 
-        if (row < all.size()) options().language(all[row]);
+        if (row < all.size()) options().set_language(all[row]);
     }
 
     OptionSheet* languages_ = nullptr;
@@ -770,7 +770,7 @@ public:
 
             for (const Item& item : one.items) made.push_back(OptionLine{item.kind, item.name, valued(item.pick), on(item.pick), {}});
 
-            one.sheet->lines(std::move(made));
+            one.sheet->set_lines(std::move(made));
         }
     }
 
@@ -950,9 +950,9 @@ private:
             case Pick::restored_all: options().set_restored(Restored::all); return;
             case Pick::restored_folders: options().set_restored(Restored::folders); return;
             case Pick::restored_none: options().set_restored(Restored::none); return;
-            case Pick::start_current: options().card_start(CardStart::current); return;
-            case Pick::start_home: options().card_start(CardStart::home); return;
-            case Pick::start_computer: options().card_start(CardStart::computer); return;
+            case Pick::start_current: options().set_card_start(CardStart::current); return;
+            case Pick::start_home: options().set_card_start(CardStart::home); return;
+            case Pick::start_computer: options().set_card_start(CardStart::computer); return;
             case Pick::hidden: shown.hidden = !shown.hidden; break;
             case Pick::size: shown.columns.size = !shown.columns.size; break;
             case Pick::modified: shown.columns.modified = !shown.columns.modified; break;
@@ -964,24 +964,24 @@ private:
                 const auto at = static_cast<int>(std::find(all.begin(), all.end(), order.by) - all.begin());
 
                 order.by = all[static_cast<std::size_t>(((at + by) % 3 + 3) % 3)];
-                options().sorting(order);
+                options().set_sorting(order);
 
                 return;
             }
-            case Pick::down: order.down = !order.down; options().sorting(order); return;
+            case Pick::down: order.down = !order.down; options().set_sorting(order); return;
             case Pick::folders_first: shown.folders_first = !shown.folders_first; break;
             case Pick::system_folders: shown.system_folders = !shown.system_folders; break;
             case Pick::frequent: shown.frequent = !shown.frequent; break;
             case Pick::frequent_count: shown.frequent_count = std::clamp(shown.frequent_count + by, 1, 12); break;
             case Pick::frequent_clear: card_.ask(OptionAsked::What::unvisited, {}); return;
-            case Pick::trash_asks: options().trash_asks(!options().trash_asks()); return;
+            case Pick::trash_asks: options().set_trash_asks(!options().trash_asks()); return;
             case Pick::erase_asks: options().erase_asks(!options().erase_asks()); return;
-            case Pick::trashless_ask: options().trashless(Trashless::ask); return;
-            case Pick::trashless_skip: options().trashless(Trashless::skip); return;
-            case Pick::trashless_erase: options().trashless(Trashless::erase); return;
+            case Pick::trashless_ask: options().set_trashless(Trashless::ask); return;
+            case Pick::trashless_skip: options().set_trashless(Trashless::skip); return;
+            case Pick::trashless_erase: options().set_trashless(Trashless::erase); return;
         }
 
-        options().listing(shown);
+        options().set_listing(shown);
     }
 
     std::vector<Block> blocks_;
@@ -1004,7 +1004,7 @@ public:
         hint(kept, said::options::network_kept());
         refresh();
 
-        hooks_.add(windows_->on<LineChosen>([this](LineChosen& what) { options().login(what.row == 0 ? Login::twa : Login::system); }));
+        hooks_.add(windows_->on<LineChosen>([this](LineChosen& what) { options().set_login(what.row == 0 ? Login::twa : Login::system); }));
         hooks_.add(places_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
             if (what.key != tal::Key{tal::Code::remove}) return;
 
@@ -1018,7 +1018,7 @@ public:
     void refresh() override {
         const Login now = options().login();
 
-        windows_->lines({OptionLine{OptionLine::Kind::pick, said::options::network_twa() + " · " + said::options::network_twa_hint(), {}, now == Login::twa, {}},
+        windows_->set_lines({OptionLine{OptionLine::Kind::pick, said::options::network_twa() + " · " + said::options::network_twa_hint(), {}, now == Login::twa, {}},
                          OptionLine{OptionLine::Kind::pick, said::options::network_system() + " · " + said::options::network_system_hint(), {}, now == Login::system, {}}});
 
         std::vector<OptionLine> made;
@@ -1028,7 +1028,7 @@ public:
 
         if (made.empty()) made.push_back(OptionLine{OptionLine::Kind::text, said::options::network_none(), {}, false, "hint"});
 
-        places_->lines(std::move(made));
+        places_->set_lines(std::move(made));
     }
 
 private:
@@ -1228,12 +1228,12 @@ public:
     // The numbers as the options give them.
     void refresh() override {
         if (journal_) {
-            sheet_->lines({OptionLine{OptionLine::Kind::number, said::options::changes(std::to_string(fewest_kept), std::to_string(most_kept)), std::to_string(options().journal_most()), false, {}}});
+            sheet_->set_lines({OptionLine{OptionLine::Kind::number, said::options::changes(std::to_string(fewest_kept), std::to_string(most_kept)), std::to_string(options().journal_most()), false, {}}});
 
             return;
         }
 
-        sheet_->lines({OptionLine{OptionLine::Kind::number, said::options::reading_local(std::to_string(fewest_reads), std::to_string(most_reads)), std::to_string(options().reads(false)), false, {}},
+        sheet_->set_lines({OptionLine{OptionLine::Kind::number, said::options::reading_local(std::to_string(fewest_reads), std::to_string(most_reads)), std::to_string(options().reads(false)), false, {}},
                        OptionLine{OptionLine::Kind::number, said::options::reading_network(std::to_string(fewest_reads), std::to_string(most_reads)), std::to_string(options().reads(true)), false, {}}});
     }
 
@@ -1243,7 +1243,7 @@ private:
 
     // Keeps `made` for the line `row`, within its bounds.
     void set(std::size_t row, int made) {
-        if (journal_) options().journal_most(std::clamp(made, fewest_kept, most_kept));
+        if (journal_) options().set_journal_most(std::clamp(made, fewest_kept, most_kept));
         else options().set_reads(row == 1, std::clamp(made, fewest_reads, most_reads));
     }
 
@@ -1266,9 +1266,9 @@ public:
             if (what.key != tal::Key{tal::Code::enter}) return;
 
             what.take();
-            options().console_shell(*field_->text);
+            options().set_console_shell(*field_->text);
         }));
-        hooks_.add(field_->on<tal::Blurred>([this](tal::Blurred&) { options().console_shell(*field_->text); }));
+        hooks_.add(field_->on<tal::Blurred>([this](tal::Blurred&) { options().set_console_shell(*field_->text); }));
     }
 
     // The field as the options give the program, unless it is being typed.
@@ -1657,7 +1657,7 @@ private:
     void keep_endings(Lot one, tal::Field& field) {
         const std::vector<std::string> endings = endings_of(*field.text);
 
-        options().vetting(one, endings);
+        options().set_endings(one, endings);
         field.text = endings_said(endings);
     }
 
@@ -1683,8 +1683,8 @@ public:
         const auto line = [](bool on, std::string name) { return OptionLine{OptionLine::Kind::toggle, std::move(name), {}, on, {}}; };
         const Furnish furnish = options().furnish();
 
-        films_->lines({line(furnish.artwork, said::options::furnish::artwork()), line(furnish.descriptions, said::options::furnish::descriptions())});
-        music_->lines({line(furnish.covers, said::options::furnish::covers()), line(furnish.music, said::options::furnish::music())});
+        films_->set_lines({line(furnish.artwork, said::options::furnish::artwork()), line(furnish.descriptions, said::options::furnish::descriptions())});
+        music_->set_lines({line(furnish.covers, said::options::furnish::covers()), line(furnish.music, said::options::furnish::music())});
     }
 
 private:
@@ -1755,7 +1755,7 @@ OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
         was_ = now;
 
         if (const std::optional<OptionsPart> one = parts->part(now)) {
-            options_card().part(*one);
+            options_card().set_part(*one);
 
             return;
         }
@@ -1796,7 +1796,7 @@ OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
         if (!parts->row(options_card().part())) {
             for (std::size_t at = 0; at < parts_->model().rows(); ++at)
                 if (const std::optional<OptionsPart> one = parts->part(at)) {
-                    options_card().part(*one);
+                    options_card().set_part(*one);
                     break;
                 }
         }

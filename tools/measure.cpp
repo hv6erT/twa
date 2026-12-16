@@ -87,7 +87,7 @@ void recognize_folder(tal::Loop& loop, const std::shared_ptr<twa::Measured>& mea
     twa::Recognition recognition{tal::Port<tal::fs::Files>{measured}, root, library};
     const Clock::time_point start = Clock::now();
 
-    recognition.reads(twa::Reads{reads, reads});
+    recognition.set_reads(twa::Reads{reads, reads});
     recognition.start(folder, entries, again);
 
     while (recognition.running())

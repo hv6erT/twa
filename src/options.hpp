@@ -133,7 +133,7 @@ public:
 
     [[nodiscard]] Filtering filtering() const;
 
-    void filtering(Filtering how);
+    void set_filtering(Filtering how);
 
     [[nodiscard]] std::optional<tal::Key> key(std::string_view id) const;
 
@@ -149,11 +149,11 @@ public:
 
     [[nodiscard]] const std::vector<KeyEntry>& catalogue() const { return catalogue_; }
 
-    void catalogue(std::vector<KeyEntry> entries);
+    void set_catalogue(std::vector<KeyEntry> entries);
 
     [[nodiscard]] int journal_most() const;
 
-    void journal_most(int most);
+    void set_journal_most(int most);
 
     [[nodiscard]] int reads(bool network) const;
 
@@ -161,23 +161,23 @@ public:
 
     [[nodiscard]] std::vector<tal::Path> favourites() const;
 
-    void favourites(const std::vector<tal::Path>& all);
+    void set_favourites(const std::vector<tal::Path>& all);
 
     [[nodiscard]] std::string console_shell() const;
 
     [[nodiscard]] Vetting vetting() const;
 
-    void vetting(Lot list, const std::vector<std::string>& endings);
+    void set_endings(Lot list, const std::vector<std::string>& endings);
 
     [[nodiscard]] Furnish furnish() const;
 
     void furnish(const Furnish& one);
 
-    void console_shell(std::string_view program);
+    void set_console_shell(std::string_view program);
 
     [[nodiscard]] CardStart card_start() const;
 
-    void card_start(CardStart one);
+    void set_card_start(CardStart one);
 
     [[nodiscard]] Restored restored() const;
 
@@ -185,15 +185,15 @@ public:
 
     [[nodiscard]] Listing listing() const;
 
-    void listing(const Listing& how);
+    void set_listing(const Listing& how);
 
     [[nodiscard]] Sorting sorting() const;
 
-    void sorting(Sorting how);
+    void set_sorting(Sorting how);
 
     [[nodiscard]] bool trash_asks() const;
 
-    void trash_asks(bool on);
+    void set_trash_asks(bool on);
 
     [[nodiscard]] bool erase_asks() const;
 
@@ -201,33 +201,33 @@ public:
 
     [[nodiscard]] Trashless trashless() const;
 
-    void trashless(Trashless how);
+    void set_trashless(Trashless how);
 
     [[nodiscard]] Login login() const;
 
-    void login(Login how);
+    void set_login(Login how);
 
     [[nodiscard]] std::string language() const;
 
-    void language(std::string_view code);
+    void set_language(std::string_view code);
 
     [[nodiscard]] const Skins& skins() const { return *skins_; }
 
-    void skins(std::shared_ptr<const Skins> given);
+    void set_skins(std::shared_ptr<const Skins> given);
 
     [[nodiscard]] const Translations& translations() const { return *translations_; }
 
     [[nodiscard]] std::shared_ptr<const Translations> translations_held() const { return translations_; }
 
-    void translations(std::shared_ptr<const Translations> given);
+    void set_translations(std::shared_ptr<const Translations> given);
 
     [[nodiscard]] std::string skin() const;
 
-    void skin(std::string_view name);
+    void set_skin(std::string_view name);
 
     [[nodiscard]] bool unicode() const;
 
-    void unicode(bool on);
+    void set_unicode(bool on);
 
     [[nodiscard]] const std::optional<std::string>& tried() const { return tried_; }
 
@@ -237,7 +237,7 @@ public:
 
     [[nodiscard]] const ImdbState& imdb() const { return imdb_; }
 
-    void imdb(ImdbState given);
+    void set_imdb(ImdbState given);
 
     template <typename E>
     [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
@@ -285,11 +285,11 @@ public:
 
     [[nodiscard]] OptionsPart part() const { return part_; }
 
-    void part(OptionsPart one);
+    void set_part(OptionsPart one);
 
     [[nodiscard]] bool removal() const { return removal_; }
 
-    void removal(bool asked);
+    void set_removal(bool asked);
 
     void ask(OptionAsked::What what, std::string id) const;
 

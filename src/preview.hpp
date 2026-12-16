@@ -43,7 +43,7 @@ public:
 
     [[nodiscard]] const std::shared_ptr<tal::docs::Renderer>& renderer() const { return renderer_; }
 
-    void renderer(std::shared_ptr<tal::docs::Renderer> given);
+    void set_renderer(std::shared_ptr<tal::docs::Renderer> given);
 
 protected:
     void show(std::optional<tal::fs::Entry> entry) override;

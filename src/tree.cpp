@@ -86,7 +86,7 @@ std::optional<tal::Path> PlacesTree::place(std::size_t row) const {
 }
 
 // Holds `given` as the pinned favourites, the rows told anew.
-void PlacesTree::favourites(std::vector<tal::Path> given) {
+void PlacesTree::set_favourites(std::vector<tal::Path> given) {
     favourites_ = std::move(given);
     list_favourites();
     told(tal::Changes{tal::Changes::Kind::reset});
@@ -191,7 +191,7 @@ std::shared_ptr<View> TreeCard::viewed() { return std::make_shared<TreeView>(std
 
 // Puts the cursor on `row`: the folder card led shows its folder, and the entry of the folder is
 // looked up for the commands on files; a look still under way for another row counts no more.
-void TreeCard::current(std::size_t row) {
+void TreeCard::set_current(std::size_t row) {
     current_ = row;
     entry_.reset();
     ++generation_;
@@ -218,11 +218,11 @@ std::optional<Place> TreeCard::network_place() const {
 
 // Holds `given` as the favourites, the cursor kept on its folder among the folders (or on the
 // favourite it stood on, when that one stays), the views told (`Restated`).
-void TreeCard::favourites(std::vector<tal::Path> given) {
+void TreeCard::set_favourites(std::vector<tal::Path> given) {
     const std::optional<tal::Path> was = place();
     const bool among = current_ >= places_->first();
 
-    places_->favourites(std::move(given));
+    places_->set_favourites(std::move(given));
     keep_cursor(was, among);
 }
 
@@ -391,7 +391,7 @@ void TreeCard::end_naming(bool back) {
 
     if (!made || !back || was >= places_->rows()) return;
 
-    current(was);
+    set_current(was);
 
     Restated again;
 
@@ -510,7 +510,7 @@ tal::Task<void> TreeCard::open_down_to(tal::Path folder) {
     tal::Task<std::optional<std::size_t>> opening = folders_->reveal(std::move(folder));
     const std::optional<std::size_t> row = co_await std::move(opening);
 
-    if (row) current(*row + places_->first());
+    if (row) set_current(*row + places_->first());
 
     Restated made;
 
@@ -659,7 +659,7 @@ TreeView::TreeView(std::shared_ptr<TreeCard> card) : View(card) {
     column.children().add<tal::Label>(said::tree::hint_more()).add_class("hint");
 
     hooks_.add(list_->on<tal::Changed>([this](tal::Changed& what) {
-        if (what.of(list_->current)) tree_card().current(*list_->current);
+        if (what.of(list_->current)) tree_card().set_current(*list_->current);
     }));
     hooks_.add(list_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();

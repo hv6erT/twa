@@ -197,7 +197,7 @@ TRIAL("This computer: the system's folders, the favourites and the frequent ones
         Shown shown{desk, scene};
         FolderCard& card = shown.card();
 
-        shown.screen->options().favourites({Path{"/home/Filmy"}});
+        shown.screen->options().set_favourites({Path{"/home/Filmy"}});
         shown.visits().clear();
         visit(shown.visits(), "/home/Projekty", 3);
         visit(shown.visits(), "/home/Stare", 1);
@@ -300,13 +300,13 @@ TRIAL("This computer: its options, the system's folders and the frequent ones, c
 
     how.system_folders = true;
     how.frequent_count = 6;
-    options.listing(how);
+    options.set_listing(how);
     settle(desk, scene);
 
     SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::said::computer::frequent(), "/home/Projekty", "/home/Stare"}));
 
     how.frequent = false;
-    options.listing(how);
+    options.set_listing(how);
     settle(desk, scene);
 
     SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads"}));
@@ -317,7 +317,7 @@ TRIAL("This computer: its options, the system's folders and the frequent ones, c
     SAME(shown.visits().score(Path{"/home/Filmy"}, std::chrono::system_clock::now()), 0.0);
 
     how.frequent = true;
-    options.listing(how);
+    options.set_listing(how);
     shown.screen->show_options(twa::OptionsPart::panes);
     settle(desk, scene);
 
@@ -355,7 +355,7 @@ TRIAL("This computer: a frequent folder forgotten from its menu and with Del") {
     Shown shown{desk, scene};
     FolderCard& card = shown.card();
 
-    shown.screen->options().favourites({Path{"/home/Filmy"}});
+    shown.screen->options().set_favourites({Path{"/home/Filmy"}});
     shown.visits().clear();
     visit(shown.visits(), "/home/Projekty", 3);
     visit(shown.visits(), "/home/Stare", 1);

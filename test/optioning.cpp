@@ -541,7 +541,7 @@ TRIAL("Options: how many changes the journal keeps") {
     UNTIL(desk.loop, settings_text(desk).find(R"("most": 12)") != std::string::npos);
 
     typed("33");
-    shown.screen->options().filtering(twa::Filtering{twa::Matching::mask});
+    shown.screen->options().set_filtering(twa::Filtering{twa::Matching::mask});
     settle(desk, scene);
 
     SAME(sheet.typing(), std::string{"33"});
@@ -638,12 +638,12 @@ TRIAL("Options: the same options tell nothing, the built-in ones leave nothing")
     int told = 0;
     const tal::Hook hook = options.on<twa::OptionsAltered>([&told](twa::OptionsAltered&) { ++told; });
 
-    options.filtering(twa::Filtering{});
+    options.set_filtering(twa::Filtering{});
 
     SAME(told, 0);
 
-    options.filtering(twa::Filtering{twa::Matching::mask});
-    options.filtering(twa::Filtering{twa::Matching::mask});
+    options.set_filtering(twa::Filtering{twa::Matching::mask});
+    options.set_filtering(twa::Filtering{twa::Matching::mask});
 
     SAME(told, 1);
 
@@ -652,18 +652,18 @@ TRIAL("Options: the same options tell nothing, the built-in ones leave nothing")
     SAME(told, 1);
 
     options.set_key("rename", Key{Code::f2});
-    options.journal_most(3);
+    options.set_journal_most(3);
 
     SAME(options.journal_most(), twa::fewest_kept);
     OUGHT(twa::trial::keep_settings(desk, options.settings()).find(R"("most": 10)") != std::string::npos);
     SAME(twa::Options{twa::trial::settings_of(desk, R"({"journal": {"most": 3}})")}.journal_most(), twa::fewest_kept);
     SAME(twa::Options{twa::trial::settings_of(desk, R"({"journal": {"most": 99999}})")}.journal_most(), twa::most_kept);
 
-    options.journal_most(20000);
+    options.set_journal_most(20000);
 
     SAME(options.journal_most(), twa::most_kept);
 
-    options.journal_most(500);
+    options.set_journal_most(500);
 
     const std::string file = twa::trial::keep_settings(desk, options.settings());
 
@@ -782,7 +782,7 @@ TRIAL("Options: the skins as thumbnails, tried on the whole screen and chosen") 
     SAME(ground(), ground_of("zmierzch"));
     OUGHT(settings_text(desk).find("skin") == std::string::npos);
 
-    options.skin("gotar");
+    options.set_skin("gotar");
 
     SAME(ground(), ground_of("gotar"));
 
@@ -793,7 +793,7 @@ TRIAL("Options: the skins as thumbnails, tried on the whole screen and chosen") 
 
     SAME(*shown.view().tiles()->at, std::size_t{4});
 
-    options.skin("no such skin");
+    options.set_skin("no such skin");
 
     SAME(options.shown_skin().name, std::string{"zmierzch"});
     SAME(ground(), ground_of("zmierzch"));
@@ -1104,9 +1104,9 @@ TRIAL("Options: the language chosen is spoken at once") {
     SAME(shown.screen->commands().find("quit")->text(), quit);
     OUGHT(scene.where(file).has_value());
 
-    options.language("pl-PL");
+    options.set_language("pl-PL");
     (void)desk.loop.turn();
-    options.language("en-US");
+    options.set_language("en-US");
     settle(desk, scene);
     UNTIL(desk.loop, !shown.screen->speaking());
     settle(desk, scene);
@@ -1279,7 +1279,7 @@ TRIAL("Options: the trash and erasing ask or not, and a place without a trash") 
         settle(desk, scene);
     };
 
-    options.trash_asks(true);
+    options.set_trash_asks(true);
     pressed("a.txt", Key{Code::remove});
 
     OUGHT(scene.where(twa::said::forms::trash_title()).has_value());
@@ -1297,7 +1297,7 @@ TRIAL("Options: the trash and erasing ask or not, and a place without a trash") 
 
     OUGHT(!there("a.txt"));
 
-    options.trash_asks(false);
+    options.set_trash_asks(false);
     options.erase_asks(false);
     pressed("b.txt", Key{Code::remove, Mods{.shift = true}});
 
@@ -1305,19 +1305,19 @@ TRIAL("Options: the trash and erasing ask or not, and a place without a trash") 
     OUGHT(!scene.where(twa::said::forms::erase_title()).has_value());
 
     desk.slow->trashless = true;
-    options.trashless(twa::Trashless::skip);
+    options.set_trashless(twa::Trashless::skip);
     pressed("c.txt", Key{Code::remove});
 
     OUGHT(there("c.txt"));
     OUGHT(!scene.where(twa::said::forms::trashless()).has_value());
     SAME(shown.screen->operations().all().back()->skipped().size(), std::size_t{1});
 
-    options.trashless(twa::Trashless::erase);
+    options.set_trashless(twa::Trashless::erase);
     pressed("d.txt", Key{Code::remove});
 
     OUGHT(!there("d.txt"));
 
-    options.trashless(twa::Trashless::ask);
+    options.set_trashless(twa::Trashless::ask);
     pressed("e.txt", Key{Code::remove});
 
     OUGHT(scene.where(twa::said::forms::trashless()).has_value());
@@ -1380,7 +1380,7 @@ TRIAL("Options: cards in the order chosen, columns, the menu, clicks and setting
     twa::Listing listing = options.listing();
 
     listing.columns.created = true;
-    options.listing(listing);
+    options.set_listing(listing);
     settle(desk, scene);
 
     const std::optional<tal::Spot> attributes = scene.where(twa::said::folder::attributes());
@@ -1577,13 +1577,13 @@ TRIAL("Options: the lists of the sieve typed in their part") {
 
     const std::string typed = *fields[0]->text;
 
-    options.vetting(twa::Lot::kept, {"mkv"});
+    options.set_endings(twa::Lot::kept, {"mkv"});
     settle(desk, scene);
 
     SAME(*fields[0]->text, typed);
 
     fields[1]->focus();
-    options.vetting(twa::Lot::kept, {"mkv", "srt"});
+    options.set_endings(twa::Lot::kept, {"mkv", "srt"});
     settle(desk, scene);
 
     SAME(*fields[0]->text, std::string{"mkv, srt"});
@@ -1638,7 +1638,7 @@ TRIAL("Options: the lines of a sheet, their values and keys") {
     std::vector<std::string> told;
     tal::Hooks heard;
 
-    sheet.lines({twa::OptionLine{Kind::toggle, "on", {}, true, {}}, twa::OptionLine{Kind::toggle, "off", {}, false, {}}, twa::OptionLine{Kind::pick, "picked", {}, true, {}},
+    sheet.set_lines({twa::OptionLine{Kind::toggle, "on", {}, true, {}}, twa::OptionLine{Kind::toggle, "off", {}, false, {}}, twa::OptionLine{Kind::pick, "picked", {}, true, {}},
                  twa::OptionLine{Kind::pick, "other", {}, false, {}}, twa::OptionLine{Kind::choice, "order", "by name", false, {}}, twa::OptionLine{Kind::number, "most", "500", false, {}},
                  twa::OptionLine{Kind::action, "key", "kept", false, {}}, twa::OptionLine{Kind::text, "place", "server", false, "hint"}});
     heard.add(sheet.on<twa::LineChosen>([&told](twa::LineChosen& what) { told.push_back("chosen " + std::to_string(what.row)); }));

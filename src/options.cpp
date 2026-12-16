@@ -331,7 +331,7 @@ Filtering Options::filtering() const {
 }
 
 // Keeps `how` as the options the next filter starts with; the same options change nothing.
-void Options::filtering(Filtering how) {
+void Options::set_filtering(Filtering how) {
     if (how == filtering()) return;
 
     settle(preset::filter::matching, std::string{matching_name(how.matching)});
@@ -412,13 +412,13 @@ void Options::set_reads(bool network, int many) {
 
 // The commands whose keys the options show, in order, with their texts (`entries`); the program
 // gives them once it knows its commands.
-void Options::catalogue(std::vector<KeyEntry> entries) { catalogue_ = std::move(entries); }
+void Options::set_catalogue(std::vector<KeyEntry> entries) { catalogue_ = std::move(entries); }
 
 // How many changes the journal keeps, from `fewest_kept` to `most_kept`.
 int Options::journal_most() const { return std::clamp(settings_->get(preset::journal::most), fewest_kept, most_kept); }
 
 // Keeps `most` (within `fewest_kept` and `most_kept`) as how many changes the journal keeps.
-void Options::journal_most(int most) {
+void Options::set_journal_most(int most) {
     settle(preset::journal::most, std::clamp(most, fewest_kept, most_kept));
     tell_altered();
 }
@@ -434,7 +434,7 @@ std::vector<tal::Path> Options::favourites() const {
 }
 
 // Keeps `all` as the folders pinned among the favourites of the tree.
-void Options::favourites(const std::vector<tal::Path>& all) {
+void Options::set_favourites(const std::vector<tal::Path>& all) {
     std::vector<std::string> kept;
 
     for (const tal::Path& one : all) kept.emplace_back(one.stored());
@@ -447,7 +447,7 @@ void Options::favourites(const std::vector<tal::Path>& all) {
 std::string Options::console_shell() const { return settings_->get(preset::console::shell); }
 
 // Keeps `program` as the program a new console runs; empty for the system's shell.
-void Options::console_shell(std::string_view program) {
+void Options::set_console_shell(std::string_view program) {
     settle(preset::console::shell, std::string{program});
     tell_altered();
 }
@@ -458,7 +458,7 @@ Vetting Options::vetting() const { return Vetting{settings_->get(preset::sieve::
 
 // Keeps `endings` as the list `list` of the sieve: those that go in (`Lot::kept`), the junk or the
 // blocked.
-void Options::vetting(Lot list, const std::vector<std::string>& endings) {
+void Options::set_endings(Lot list, const std::vector<std::string>& endings) {
     switch (list) {
         case Lot::kept: settle(preset::sieve::kept, endings); break;
         case Lot::junk: settle(preset::sieve::junk, endings); break;
@@ -484,7 +484,7 @@ void Options::furnish(const Furnish& one) {
 }
 
 // Offers the skins `given` from now on.
-void Options::skins(std::shared_ptr<const Skins> given) { skins_ = std::move(given); }
+void Options::set_skins(std::shared_ptr<const Skins> given) { skins_ = std::move(given); }
 
 // The folder of the person's languages: "texts" beside the file of the settings of `options`, or
 // none when they are kept in no file.
@@ -495,7 +495,7 @@ tal::Path texts_folder(const Options& options) {
 }
 
 // Offers the languages `given` from now on, and tells `TranslationsRead`.
-void Options::translations(std::shared_ptr<const Translations> given) {
+void Options::set_translations(std::shared_ptr<const Translations> given) {
     translations_ = std::move(given);
 
     TranslationsRead made;
@@ -505,7 +505,7 @@ void Options::translations(std::shared_ptr<const Translations> given) {
 
 // How IMDb's files stand: the date of the index, and how far a fetching of them is; tells
 // `ImdbChanged` when that changed.
-void Options::imdb(ImdbState given) {
+void Options::set_imdb(ImdbState given) {
     if (given == imdb_) return;
 
     imdb_ = std::move(given);
@@ -520,7 +520,7 @@ void Options::imdb(ImdbState given) {
 CardStart Options::card_start() const { return static_cast<CardStart>(named_at(start_names, settings_->get(preset::cards::start), 0)); }
 
 // Chooses what a new card shows.
-void Options::card_start(CardStart one) {
+void Options::set_card_start(CardStart one) {
     settle(preset::cards::start, std::string{start_names[static_cast<std::size_t>(one)]});
     tell_altered();
 }
@@ -555,7 +555,7 @@ Listing Options::listing() const {
 }
 
 // Keeps `how` as the way folder cards show their entries.
-void Options::listing(const Listing& how) {
+void Options::set_listing(const Listing& how) {
     std::vector<std::string> columns;
     const std::array<bool, 4> on{how.columns.size, how.columns.modified, how.columns.created, how.columns.attributes};
 
@@ -578,7 +578,7 @@ Sorting Options::sorting() const {
 }
 
 // Keeps `how` as the order a new card starts in.
-void Options::sorting(Sorting how) {
+void Options::set_sorting(Sorting how) {
     settle(preset::cards::order, std::string{order_names[static_cast<std::size_t>(how.by)]});
     settle(preset::cards::down, how.down);
     tell_altered();
@@ -588,7 +588,7 @@ void Options::sorting(Sorting how) {
 bool Options::trash_asks() const { return settings_->get(preset::removing::trash_asks); }
 
 // Makes Del ask before the trash, or not.
-void Options::trash_asks(bool on) {
+void Options::set_trash_asks(bool on) {
     settle(preset::removing::trash_asks, on);
     tell_altered();
 }
@@ -607,7 +607,7 @@ void Options::erase_asks(bool on) {
 Trashless Options::trashless() const { return static_cast<Trashless>(named_at(trashless_names, settings_->get(preset::removing::trashless), 0)); }
 
 // Keeps what throwing into the trash does where there is none.
-void Options::trashless(Trashless how) {
+void Options::set_trashless(Trashless how) {
     settle(preset::removing::trashless, std::string{trashless_names[static_cast<std::size_t>(how)]});
     tell_altered();
 }
@@ -616,7 +616,7 @@ void Options::trashless(Trashless how) {
 Login Options::login() const { return static_cast<Login>(named_at(login_names, settings_->get(preset::network::login), 0)); }
 
 // Keeps which window asks for the login of a share.
-void Options::login(Login how) {
+void Options::set_login(Login how) {
     settle(preset::network::login, std::string{login_names[static_cast<std::size_t>(how)]});
     tell_altered();
 }
@@ -625,7 +625,7 @@ void Options::login(Login how) {
 std::string Options::language() const { return settings_->get(preset::language::spoken); }
 
 // Chooses the language `code` ("auto" for the system's).
-void Options::language(std::string_view code) {
+void Options::set_language(std::string_view code) {
     settle(preset::language::spoken, std::string{code});
     tell_altered();
 }
@@ -634,7 +634,7 @@ void Options::language(std::string_view code) {
 std::string Options::skin() const { return settings_->get(preset::look::skin); }
 
 // Chooses the skin `name`; a skin tried gives way to it.
-void Options::skin(std::string_view name) {
+void Options::set_skin(std::string_view name) {
     settle(preset::look::skin, std::string{name});
     try_skin(std::nullopt);
     tell_altered();
@@ -645,7 +645,7 @@ void Options::skin(std::string_view name) {
 bool Options::unicode() const { return settings_->get(preset::look::unicode); }
 
 // Draws with Unicode characters (`on`) or letters only.
-void Options::unicode(bool on) {
+void Options::set_unicode(bool on) {
     settle(preset::look::unicode, on);
     tell_altered();
 }
@@ -717,7 +717,7 @@ std::shared_ptr<View> OptionsCard::viewed() { return std::make_shared<OptionsVie
 
 // Shows the part `one` from now on, the removal of a library forgotten (`removal`); a change
 // tells `Restated`.
-void OptionsCard::part(OptionsPart one) {
+void OptionsCard::set_part(OptionsPart one) {
     if (one == part_) return;
 
     part_ = one;
@@ -745,7 +745,7 @@ void OptionsCard::place(tal::Port<tal::fs::Files> files, tal::Path folder) {
 // Whether the part of the library is shown for the removal of its library, asked elsewhere (Del on
 // its `.twa`): the part says how it goes and stands on its button; another part forgets it. A
 // change tells `Restated`.
-void OptionsCard::removal(bool asked) {
+void OptionsCard::set_removal(bool asked) {
     if (asked == removal_) return;
 
     removal_ = asked;

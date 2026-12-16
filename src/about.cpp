@@ -315,10 +315,10 @@ void AboutCard::ask_settings() {
 }
 
 // Copies this copy to the clipboard (`copy_text`); whether it went is said (`copied`).
-void AboutCard::copy() { works_.run(copying(copy_text())); }
+void AboutCard::copy() { works_.run(copy_to_clipboard(copy_text())); }
 
 // Puts `text` on the clipboard and keeps whether it went there, the views told (`Restated`).
-tal::Task<void> AboutCard::copying(std::string text) {
+tal::Task<void> AboutCard::copy_to_clipboard(std::string text) {
     bool went = false;
 
     try {

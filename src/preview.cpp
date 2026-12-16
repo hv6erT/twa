@@ -73,7 +73,7 @@ PreviewCard::PreviewCard(tal::Port<tal::fs::Files> files, std::optional<tal::fs:
     : files_(std::move(files)), renderer_(tal::docs::Renderer::builtin()), entry_(std::move(entry)) {}
 
 // Draws documents through `given` from now on, which the views take when they next read.
-void PreviewCard::renderer(std::shared_ptr<tal::docs::Renderer> given) { renderer_ = std::move(given); }
+void PreviewCard::set_renderer(std::shared_ptr<tal::docs::Renderer> given) { renderer_ = std::move(given); }
 
 // Stops the look-up before the rest goes.
 PreviewCard::~PreviewCard() { looks_.cancel(); }

@@ -183,14 +183,14 @@ TRIAL("Console: the shell of a folder, run again, closed") {
     OUGHT(field != nullptr);
     SAME(*field->text, std::string{"/opt/shell"});
 
-    shown.screen->options().console_shell("/opt/other");
+    shown.screen->options().set_console_shell("/opt/other");
     Shown::settle(desk, scene);
 
     SAME(*field->text, std::string{"/opt/shell"});
 
     scene.press(Key{Code::escape});
     Shown::settle(desk, scene);
-    shown.screen->options().console_shell("/opt/third");
+    shown.screen->options().set_console_shell("/opt/third");
     Shown::settle(desk, scene);
 
     SAME(*field->text, std::string{"/opt/third"});

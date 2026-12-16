@@ -56,7 +56,7 @@ void FolderShelf::ask_again() {
 void FolderShelf::set_reads(Reads how) {
     at_once_ = how;
 
-    if (recognition_ != nullptr) recognition_->reads(how);
+    if (recognition_ != nullptr) recognition_->set_reads(how);
 }
 
 // Finds whether `folder` lies in a library (what was found kept, `found`) and, when it does,
@@ -98,7 +98,7 @@ tal::Task<void> FolderShelf::find_library(tal::Path folder, std::uint64_t genera
 
     if (recognition_ == nullptr || !recognition_->root().same(found->first)) {
         recognition_ = std::make_shared<Recognition>(files_, found->first, found->second.library);
-        recognition_->reads(at_once_);
+        recognition_->set_reads(at_once_);
         recognizing_ = recognition_->on<Recognizing>([this](Recognizing&) { take_recognition(); });
         sift_.reset();
 

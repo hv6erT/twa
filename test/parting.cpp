@@ -385,7 +385,7 @@ TRIAL("Folder parts: a share reached with the login held, or with one typed in t
     std::vector<std::string> heard;
     tal::Hooks hooks;
 
-    reach.places(places);
+    reach.set_places(places);
     listen(reach, heard, hooks);
     reach.reach(Share{"teka", "Biblioteka", "", ""});
     reach.leave();
@@ -455,7 +455,7 @@ TRIAL("Folder parts: a share through the system's window, failed, asked again, g
     tal::Hooks hooks;
 
     listen(reach, heard, hooks);
-    reach.login(twa::Login::system);
+    reach.set_login(twa::Login::system);
     reach.reach(Share{"teka", "Oczekujace", "", ""});
     QUIETED(desk.loop);
 

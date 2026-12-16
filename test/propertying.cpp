@@ -386,7 +386,7 @@ TRIAL("Properties: the last change, the rights and the name changed, waiting, sa
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.card().sieving(twa::Sieving{});
+    shown.card().set_sieving(twa::Sieving{});
     const auto before = entry_of(desk, "/home/b.txt");
 
     shown.open_field("file.where");
@@ -727,7 +727,7 @@ TRIAL("Properties: Ctrl+C copies the rows picked, or those in sight") {
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.card().sieving(twa::Sieving{});
+    shown.card().set_sieving(twa::Sieving{});
 
     shown.activate(2);
     scene.press(Key{U'c', Mods{.ctrl = true}});
@@ -2211,7 +2211,7 @@ TRIAL("Properties: the actions under the sections and the spinner of what is wor
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.card().sieving(twa::Sieving{});
+    shown.card().set_sieving(twa::Sieving{});
     const std::string check = acts::check() + " " + acts::check_key();
     const std::string mediainfo = acts::mediainfo() + " " + acts::mediainfo_key();
     const auto framed = [&scene](const std::string& text) {
@@ -2239,7 +2239,7 @@ TRIAL("Properties: the actions under the sections and the spinner of what is wor
 
     OUGHT(!scene.where(said::report::choices::copy_text::text()).has_value());
 
-    shown.card().checking(42);
+    shown.card().set_checking(42);
     shown.view().go_to("sound.integrity");
     scene.wait(0ms);
 
@@ -2253,18 +2253,18 @@ TRIAL("Properties: the actions under the sections and the spinner of what is wor
 
     OUGHT(framed("42%") && framed(sections::sound()) && framed(sections::file()) && framed(sections::loudness()) && !framed(sections::tags()));
 
-    shown.card().checking(std::nullopt);
+    shown.card().set_checking(std::nullopt);
     scene.wait(0ms);
 
     OUGHT(!shown.view().spinning() && !framed(sections::sound()) && !shown.row("sound.integrity").loading);
     SAME(shown.view().acts(), (std::vector<std::string>{check, mediainfo}));
 
-    shown.card().checking(43);
+    shown.card().set_checking(43);
     scene.wait(0ms);
 
     OUGHT(scene.where("43%").has_value() && !framed("43%"));
 
-    shown.card().checking(std::nullopt);
+    shown.card().set_checking(std::nullopt);
     scene.wait(0ms);
     scene.click(scene.where(acts::check()).value_or(tal::Spot{}));
     shown.settle();
@@ -2457,7 +2457,7 @@ TRIAL("Properties: two files compared side by side, their sides, cards, trash an
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
 
-    shown.card().sieving(twa::Sieving{});
+    shown.card().set_sieving(twa::Sieving{});
     twa::Workspace& workspace = shown.screen->workspace();
     const auto toggled = [&shown](std::initializer_list<const char*> names) {
         shown.activate(1);
@@ -2623,7 +2623,7 @@ TRIAL("Properties: the folder itself on \"..\", renamed with the folder card in 
     FolderCard& folder = shown.folder();
     const auto shows = [&shown](const char* where) { return shown.card().entries().size() == 1 && shown.card().entries().front().where.same(Path{where}); };
 
-    folder.cursor(0);
+    folder.set_cursor(0);
     shown.settle();
 
     OUGHT(shows("/home"));
@@ -2707,7 +2707,7 @@ TRIAL("Properties: nothing on \"..\" while the folder is looked up") {
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
     FolderCard& folder = shown.folder();
 
-    folder.cursor(0);
+    folder.set_cursor(0);
     shown.settle();
 
     OUGHT(shown.card().entries().size() == 1 && shown.card().entries().front().where.same(Path{"/home"}));

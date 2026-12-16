@@ -199,7 +199,7 @@ TRIAL("Properties: the properties of an entry") {
     const tal::Port<tal::fs::Files> files{desk.memory};
     const auto file = std::make_shared<PropertiesCard>(files, entry_of(desk, "/home/b.txt"));
 
-    file->sieving(twa::Sieving{});
+    file->set_sieving(twa::Sieving{});
 
     QUIETED(desk.loop);
 
@@ -219,7 +219,7 @@ TRIAL("Properties: the properties of an entry") {
 
     const auto folder = std::make_shared<PropertiesCard>(files, entry_of(desk, "/home/A"));
 
-    folder->sieving(twa::Sieving{});
+    folder->set_sieving(twa::Sieving{});
     QUIETED(desk.loop);
     SAME(folder->lines()[3], twa::said::info::names::kind() + ": " + twa::said::info::folder());
     OUGHT(folder->lines()[4].rfind(twa::said::info::names::size() + ": ", 0) != 0);

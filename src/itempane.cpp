@@ -1185,7 +1185,7 @@ bool ItemPane::naming() const { return manual_->parent() == content_; }
 // The name of the item in the pane asked by hand, holding `typed`: the field of the name in place
 // of what to search for (`ManualSection`), the results staying under it; the focus there. Enter in
 // it tells `NameGiven`, Esc goes back (`return_to_search`).
-void ItemPane::naming(std::string typed) {
+void ItemPane::ask_name(std::string typed) {
     if (!item_) return;
 
     manual_->show(std::move(typed), intake_->library().holding == Holding::music);
@@ -1507,7 +1507,7 @@ void ItemPane::show(std::optional<std::size_t> item) {
         head_->show({}, {}, {}, {});
         bar_->show({}, {});
         head_->picture().clear();
-        head_->picture().loading(false);
+        head_->picture().set_loading(false);
         head_->picture().vacant = Cover::none;
         picture_key_.clear();
 
@@ -2580,7 +2580,7 @@ void ItemPane::show_picture(const Intake::Item& one) {
         fetches_.run(fetch_picture(key, disk));
     }
 
-    picture.loading(fetching_.contains(key));
+    picture.set_loading(fetching_.contains(key));
 }
 
 // The picture `key` (a file of the disk, when `disk`, else an address on the web) fetched and
@@ -2600,7 +2600,7 @@ tal::Task<void> ItemPane::fetch_picture(std::string key, bool disk) {
 
     if (key != picture_key_) co_return;
 
-    head_->picture().loading(false);
+    head_->picture().set_loading(false);
 
     if (!picture.empty()) head_->picture().hold(std::move(picture));
 }

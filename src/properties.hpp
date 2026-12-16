@@ -164,7 +164,7 @@ public:
 
     [[nodiscard]] const Sieving& sieving() const { return sieving_; }
 
-    void sieving(Sieving how);
+    void set_sieving(Sieving how);
 
     [[nodiscard]] bool pinned() const { return pinned_; }
 
@@ -248,7 +248,7 @@ public:
 
     void take_checks(std::vector<std::optional<Checked>> found, std::vector<std::vector<Beside>> beside, bool album_whole);
 
-    void checking(std::optional<int> percent);
+    void set_checking(std::optional<int> percent);
 
     [[nodiscard]] const std::optional<int>& checking() const { return checking_; }
 

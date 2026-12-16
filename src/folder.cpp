@@ -107,14 +107,14 @@ std::shared_ptr<FolderCard> FolderCard::restored(tal::Port<tal::fs::Files> files
 }
 
 // Takes the habits of the folders from `kept` and keeps them there: a folder shown anew takes its
-// order, an order chosen goes there for its folder, and so do columns chosen for it (`columns`).
+// order, an order chosen goes there for its folder, and so do columns chosen for it (`set_columns`).
 // This computer shows the places of the network kept in `places` too, and the folders visited most
 // of `visits`, where each folder gone into counts as a visit. A folder read is shown from `recall`
 // while it is read long (`show_recalled`), and one on the network kept there once read whole
 // (`remember_folder`); a read already going (the card's first) is recalled from now.
 void FolderCard::remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places, std::shared_ptr<Visits> visits, std::shared_ptr<ListingRecall> recall) {
     habits_ = std::move(kept);
-    reach_->places(std::move(places));
+    reach_->set_places(std::move(places));
     visits_ = std::move(visits);
 
     recall_ = std::move(recall);
@@ -239,7 +239,7 @@ std::vector<std::string> FolderCard::names() const {
 
 // Puts the cursor on `row` (a view's table moved it), telling `Moved`; a row past the last stands
 // for the last. Nothing while the rows are being replaced, when the tables follow the old ones.
-void FolderCard::cursor(std::size_t row) {
+void FolderCard::set_cursor(std::size_t row) {
     if (settling_ || rows_->rows() == 0) return;
 
     row = std::min(row, rows_->rows() - 1);
@@ -495,7 +495,7 @@ std::size_t FolderCard::total() const {
 // files, the columns, the sizes in units or in bytes; the cursor and the marks stay on what stays
 // shown, and the views take the new columns (`Restated`). This computer showing the system's
 // folders again looks them up anew.
-void FolderCard::listing(Listing how) {
+void FolderCard::set_listing(Listing how) {
     if (how == listing_) return;
 
     const bool known = computer() && how.system_folders && !listing_.system_folders;
@@ -529,7 +529,7 @@ bool FolderCard::columned() const { return habits_ != nullptr && habits_->column
 
 // Gives the folder shown the columns `own`, kept for it, or none (`own` empty): the options' again.
 // The cursor and the marks stay, and the views take the new columns (`Restated`).
-void FolderCard::columns(std::optional<Columns> own) {
+void FolderCard::set_columns(std::optional<Columns> own) {
     if (computer() || habits_ == nullptr) return;
 
     habits_->keep(folder_, own);
@@ -634,7 +634,7 @@ void FolderCard::reread() {
 
 // How many entries the recognition of a library reads at once, on this computer and on the
 // network, from now on.
-void FolderCard::reading(Reads how) { shelf_.set_reads(how); }
+void FolderCard::set_reads(Reads how) { shelf_.set_reads(how); }
 
 // In this computer, while no read goes on, reads the volumes again in the background, quietly
 // (`measure_volumes`): what the system says of the room on them changes with no change to watch.
@@ -721,7 +721,7 @@ std::vector<Order> FolderCard::sortable() const {
 }
 
 // Takes `how` as the usual order, that of the options, which the path bar does not tell.
-void FolderCard::usual(Sorting how) {
+void FolderCard::set_usual(Sorting how) {
     if (usual_ == how) return;
 
     usual_ = how;
@@ -743,7 +743,7 @@ void FolderCard::sort(Sorting how) {
 
 // Puts the cursor on the entry named `name`, when there is one.
 void FolderCard::point(std::string_view name) {
-    if (const std::optional<std::size_t> row = row_of(name)) cursor(*row);
+    if (const std::optional<std::size_t> row = row_of(name)) set_cursor(*row);
 }
 
 // Marks the entry under the cursor, or unmarks a marked one, and moves the cursor down; ".." is
@@ -761,7 +761,7 @@ void FolderCard::toggle() {
         tell_remarked();
     }
 
-    cursor(row + 1);
+    set_cursor(row + 1);
 }
 
 // Marks the entry under the cursor and moves the cursor up (`upward`) or down.
@@ -774,7 +774,7 @@ void FolderCard::mark_and_step(bool upward) {
 
     if (markable(row) && marks_.insert(row).second) tell_remarked();
 
-    cursor(upward ? (row == 0 ? 0 : row - 1) : row + 1);
+    set_cursor(upward ? (row == 0 ? 0 : row - 1) : row + 1);
 }
 
 // Marks every entry (`on`), or none.
@@ -1047,7 +1047,7 @@ void FolderCard::search(std::string_view start) {
         if (rows_->at(row).up) continue;
 
         if (tal::text::folded(rows_->named(row)).rfind(wanted, 0) == 0) {
-            cursor(row);
+            set_cursor(row);
 
             return;
         }

@@ -103,11 +103,11 @@ public:
 
     [[nodiscard]] Sorting usual() const { return usual_; }
 
-    void usual(Sorting how);
+    void set_usual(Sorting how);
 
     [[nodiscard]] const Listing& listing() const { return listing_; }
 
-    void listing(Listing how);
+    void set_listing(Listing how);
 
     void consult(std::vector<std::shared_ptr<Source>> sources);
 
@@ -117,7 +117,7 @@ public:
 
     [[nodiscard]] bool columned() const;
 
-    void columns(std::optional<Columns> own);
+    void set_columns(std::optional<Columns> own);
 
     [[nodiscard]] const std::string& trouble() const { return trouble_; }
 
@@ -137,7 +137,7 @@ public:
 
     [[nodiscard]] Login login() const { return reach_->login(); }
 
-    void login(Login how) { reach_->login(how); }
+    void set_login(Login how) { reach_->set_login(how); }
 
     void close();
 
@@ -189,7 +189,7 @@ public:
 
     [[nodiscard]] std::size_t cursor() const { return cursor_; }
 
-    void cursor(std::size_t row);
+    void set_cursor(std::size_t row);
 
     [[nodiscard]] std::optional<tal::fs::Entry> current() const;
 
@@ -249,7 +249,7 @@ public:
 
     void reread();
 
-    void reading(Reads how);
+    void set_reads(Reads how);
 
     [[nodiscard]] const Reads& at_once() const { return shelf_.at_once(); }
 

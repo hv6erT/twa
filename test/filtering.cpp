@@ -205,17 +205,17 @@ TRIAL("Filter: the options kept in the settings and read back") {
 
     SAME(options.filtering(), Filtering{});
 
-    options.filtering(all);
+    options.set_filtering(all);
 
     OUGHT(twa::trial::keep_settings(desk, options.settings()).find("\"pattern\"") != std::string::npos);
     SAME(twa::Options{twa::trial::settings_of(desk)}.filtering(), all);
 
-    options.filtering(Filtering{Matching::mask});
+    options.set_filtering(Filtering{Matching::mask});
     (void)twa::trial::keep_settings(desk, options.settings());
 
     SAME(twa::Options{twa::trial::settings_of(desk)}.filtering(), Filtering{Matching::mask});
 
-    options.filtering(Filtering{});
+    options.set_filtering(Filtering{});
 
     SAME(tal::json::written(tal::json::parsed(twa::trial::keep_settings(desk, options.settings()))), std::string{R"({"version":1})"});
     SAME(twa::Options{twa::trial::settings_of(desk, R"({"filter": {"matching": "odd", "cased": 1, "folders": true}})")}.filtering(),

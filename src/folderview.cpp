@@ -146,7 +146,7 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
     }));
 
     hooks_.add(table_->on<tal::Changed>([this](tal::Changed& what) {
-        if (what.of(table_->current)) folder().cursor(*table_->current);
+        if (what.of(table_->current)) folder().set_cursor(*table_->current);
     }));
 
     hooks_.add(card->on<Retitled>([this](Retitled&) {
@@ -292,7 +292,7 @@ void FolderView::open_filter(Filtering how, FilterKeys keys) {
 
         if (mods == tal::Mods{} && (what.key.code() == tal::Code::up || what.key.code() == tal::Code::down) && many != 0) {
             what.take();
-            folder().cursor(what.key.code() == tal::Code::up ? (folder().cursor() == 0 ? 0 : folder().cursor() - 1) : std::min(folder().cursor() + 1, many - 1));
+            folder().set_cursor(what.key.code() == tal::Code::up ? (folder().cursor() == 0 ? 0 : folder().cursor() - 1) : std::min(folder().cursor() + 1, many - 1));
 
             return;
         }

@@ -78,7 +78,7 @@ OptionSheet::OptionSheet(std::shared_ptr<Rows> rows)
 
 // Holds `made` in place of the lines there were; the current line stays where it stood, and so do
 // the digits typed on it while it is still a number.
-void OptionSheet::lines(std::vector<OptionLine> made) {
+void OptionSheet::set_lines(std::vector<OptionLine> made) {
     const bool sized = made.size() != lines_.size();
 
     lines_ = std::move(made);

@@ -350,7 +350,7 @@ std::optional<std::size_t> FolderTree::row_of(const Place& one) const {
 // and a share reached joins.
 void FolderTree::set_places(std::shared_ptr<Places> kept) {
     kept_ = kept;
-    reach_->places(std::move(kept));
+    reach_->set_places(std::move(kept));
 }
 
 // The places kept changed: the network, when it is open, is read again.

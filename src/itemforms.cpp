@@ -30,7 +30,7 @@ tal::Size PosterPicture::measure(tal::Limits room) const {
 // an empty line above it and one below, apart from the strip of the pane and from what goes under
 // the head. While it holds no picture, nothing; but for an item that has a picture of its own (a
 // film, an album, a track: `vacant`), a frame of its shape (`framed`) that says what is the matter:
-// the picture is on its way (`loading`), it is not there, or it could not be read (`failed`).
+// the picture is on its way (`set_loading`), it is not there, or it could not be read (`failed`).
 HeadPicture::HeadPicture() { add_class("head-picture"); }
 
 // Whether it shows the frame: it holds no picture and its item wants one.
@@ -40,7 +40,7 @@ bool HeadPicture::framed() const { return !held() && *vacant != Cover::none; }
 // for 300 ms, so that a quick disk does not flash, then a spinner turns in it, a frame every tenth
 // of a second (`turn_spinner`). The room of the frame is kept all along, so nothing moves. Out of a
 // document the wait starts once the picture is laid out in one.
-void HeadPicture::loading(bool on) {
+void HeadPicture::set_loading(bool on) {
     if (on == loading_) return;
 
     loading_ = on;

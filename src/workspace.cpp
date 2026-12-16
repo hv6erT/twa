@@ -90,7 +90,7 @@ bool takes(const tal::Path& folder, const EntriesCarried& entries) {
 // a pane that shows another folder of the same files, into that folder, the pane lit meanwhile and
 // the foot of its view saying where they would go. A row of a folder that takes them, under them
 // for 800 ms, filling meanwhile, opens (`follow_spring`); a list under them at its first or last row moves,
-// its pane showing which way (`Pane::leaning`). A pane's strip picks and closes its cards; "+" on it
+// its pane showing which way (`Pane::set_leaning`). A pane's strip picks and closes its cards; "+" on it
 // is told on as `CardAsked`, "Open a card" of an empty pane as `OpenAsked`, a card lifted off a
 // strip and landed as `CardLifted` and `CardLanded`, entries carried off a card landing as
 // `EntriesLanded`. A focus that waits for a pane to be laid out (`activate`) goes in once the
@@ -177,15 +177,15 @@ Workspace::Workspace() {
         for (Pane* one : panes()) {
             const std::optional<std::size_t> row = one == pane && lit ? std::optional<std::size_t>{lit->row} : std::nullopt;
 
-            one->receiving(one == pane && entries);
+            one->set_receiving(one == pane && entries);
             one->aim(one == pane ? aim : std::nullopt);
 
             if (auto* view = dynamic_cast<FolderView*>(one->view())) {
                 view->aim(row);
                 view->offer_drop(one == pane ? offer : std::nullopt);
-                one->leaning(one == pane ? view->leaning_at(what.screen) : std::nullopt);
+                one->set_leaning(one == pane ? view->leaning_at(what.screen) : std::nullopt);
             } else {
-                one->leaning(std::nullopt);
+                one->set_leaning(std::nullopt);
             }
 
             if (auto* view = dynamic_cast<TreeView*>(one->view())) view->aim(row);
@@ -617,7 +617,7 @@ void Workspace::point_arrows() {
         const Card* to = one->pointed();
         const Pane* pane = to != nullptr ? pane_of(*to) : nullptr;
 
-        one->arrow(pane != nullptr ? std::optional<std::size_t>{pane->number()} : std::nullopt);
+        one->set_arrow(pane != nullptr ? std::optional<std::size_t>{pane->number()} : std::nullopt);
     }
 }
 
@@ -783,7 +783,7 @@ void Workspace::relay(tal::Hooks& hooks, Pane& pane) {
 void Workspace::renumber() {
     const std::vector<Pane*> all = panes();
 
-    for (std::size_t at = 0; at < all.size(); ++at) all[at]->number(at + 1);
+    for (std::size_t at = 0; at < all.size(); ++at) all[at]->set_number(at + 1);
 
     point_arrows();
 }
@@ -796,7 +796,7 @@ void Workspace::take_drop(Pane& onto, const tal::Dropped& what) {
     const bool receiving = onto.receiving();
     const std::optional<Pane::Aim> aim = onto.aimed();
 
-    onto.receiving(false);
+    onto.set_receiving(false);
     onto.aim(std::nullopt);
 
     if (const auto* carried = dynamic_cast<const CardCarried*>(what.carried.get())) {
@@ -843,7 +843,7 @@ void Workspace::take_drop(Pane& onto, const tal::Dropped& what) {
 void Workspace::lift(Card& card) {
     choose(Choice{Choice::Kind::card, false, card.weak_from_this()});
 
-    if (Pane* pane = pane_of(card)) pane->holding(&card);
+    if (Pane* pane = pane_of(card)) pane->set_holding(&card);
 
     CardLifted told_on{card};
 
@@ -853,7 +853,7 @@ void Workspace::lift(Card& card) {
 // The card carried landed, or was given up: the choice ends, and no pane holds or aims anymore;
 // told on as `CardLanded`.
 void Workspace::land() {
-    for (Pane* one : panes()) one->holding(nullptr);
+    for (Pane* one : panes()) one->set_holding(nullptr);
 
     clear_aims();
     give_up_choice();
@@ -869,9 +869,9 @@ void Workspace::clear_aims() {
     spring_.reset();
 
     for (Pane* one : panes()) {
-        one->receiving(false);
+        one->set_receiving(false);
         one->aim(std::nullopt);
-        one->leaning(std::nullopt);
+        one->set_leaning(std::nullopt);
 
         if (auto* view = dynamic_cast<FolderView*>(one->view())) {
             view->aim(std::nullopt);
@@ -947,7 +947,7 @@ std::shared_ptr<Card> Workspace::take_out(Pane& pane, Card& card) {
     std::shared_ptr<Card> made = pane.take(card);
 
     if (pane.cards().empty())
-        if (const auto* folder = dynamic_cast<const FolderCard*>(made.get()); folder != nullptr && !folder->computer()) pane.last_folder(folder->folder());
+        if (const auto* folder = dynamic_cast<const FolderCard*>(made.get()); folder != nullptr && !folder->computer()) pane.set_last_folder(folder->folder());
 
     return made;
 }
@@ -1044,13 +1044,13 @@ void Workspace::veil() {
 
     for (Pane* pane : panes()) {
         if (!choice_) {
-            pane->target(std::nullopt);
+            pane->set_target(std::nullopt);
 
             continue;
         }
 
         if (choice_->kind == Choice::Kind::open) {
-            pane->target(pane == now ? Target{choice_->folder ? said::choose::here() : said::choose::new_card(), true} : Target{said::choose::new_card(), false});
+            pane->set_target(pane == now ? Target{choice_->folder ? said::choose::here() : said::choose::new_card(), true} : Target{said::choose::new_card(), false});
 
             continue;
         }
@@ -1058,7 +1058,7 @@ void Workspace::veil() {
         const std::shared_ptr<Card> card = choice_->card.lock();
         const bool own = card != nullptr && pane->place_of(*card);
 
-        pane->target(Target{own ? said::choose::already() : said::choose::move_here(), own});
+        pane->set_target(Target{own ? said::choose::already() : said::choose::move_here(), own});
     }
 }
 

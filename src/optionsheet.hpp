@@ -68,7 +68,7 @@ class OptionSheet : public tal::Table {
 public:
     OptionSheet();
 
-    void lines(std::vector<OptionLine> made);
+    void set_lines(std::vector<OptionLine> made);
 
     [[nodiscard]] const std::vector<OptionLine>& lines() const { return lines_; }
 

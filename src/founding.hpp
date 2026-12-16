@@ -146,7 +146,7 @@ public:
 
     [[nodiscard]] const Library& library() const { return library_; }
 
-    void library(Library given);
+    void set_library(Library given);
 
     [[nodiscard]] std::vector<std::pair<std::string, std::string>> examples() const;
 

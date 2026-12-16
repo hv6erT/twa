@@ -172,7 +172,7 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
         for (std::size_t other = one + 1; other < all.size(); ++other) OUGHT(!all[one]->key() || !all[other]->key() || !tal::alike(*all[one]->key(), *all[other]->key()));
 
 
-    shown.folder().cursor(0);
+    shown.folder().set_cursor(0);
     refresh_menu(desk, scene);
 
     OUGHT(!shown.at("open").enabled());
@@ -351,7 +351,7 @@ TRIAL("Main menu: the keys of the settings, given out and checked") {
     OUGHT(!shown.screen->menubar().opened());
     OUGHT(twa::trial::keep_settings(desk, *settings).find("zz") == std::string::npos);
 
-    shown.screen->options().filtering(twa::Filtering{twa::Matching::pattern});
+    shown.screen->options().set_filtering(twa::Filtering{twa::Matching::pattern});
 
     SAME(commands.find("move-to")->key(), Key::from_string("Alt+M"));
 
