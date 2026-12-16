@@ -23,7 +23,7 @@ std::string key_of(const tal::Action& one) { return one.key() ? tal::to_string(*
 // "key", then its text, which it follows when it changes; in a bar narrower than 80 columns its
 // key alone. A click runs it (the document gives it the state `hover` under the mouse).
 Shortcut::Shortcut(std::shared_ptr<tal::Action> one) : action_(std::move(one)) {
-    classes({"shortcut"});
+    set_classes({"shortcut"});
 
     hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) {
         if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;

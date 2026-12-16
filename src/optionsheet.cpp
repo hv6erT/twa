@@ -20,7 +20,7 @@ constexpr int arrow_wide = 2;
 }
 
 // A column in a frame, in the class "group", its title on the top edge.
-OptionGroup::OptionGroup(std::string said) : title(*this, tal::Effect::paint, std::move(said)) { classes({"group"}); }
+OptionGroup::OptionGroup(std::string said) : title(*this, tal::Effect::paint, std::move(said)) { set_classes({"group"}); }
 
 // The title on the top edge, a column in, between spaces.
 void OptionGroup::outline(tal::Canvas& box) const {
@@ -117,15 +117,15 @@ void OptionSheet::clicked(std::size_t row, int x) {
         if (x >= from && x < from + arrow_wide) {
             LineStepped made{row, -1};
 
-            notified(made);
+            notify(made);
         } else if (x >= wide - arrow_wide && x < wide) {
             LineStepped made{row, 1};
 
-            notified(made);
+            notify(made);
         } else if (one.kind == OptionLine::Kind::choice) {
             LineChosen made{row};
 
-            notified(made);
+            notify(made);
         }
 
         return;
@@ -135,7 +135,7 @@ void OptionSheet::clicked(std::size_t row, int x) {
 
     LineChosen made{row};
 
-    notified(made);
+    notify(made);
 }
 
 // The value of `one` as the sheet shows it; `here` for the current line, whose number shows the
@@ -190,7 +190,7 @@ void OptionSheet::take_key(tal::KeyEvent& what) {
 
     const auto told = [this, &what](auto made) {
         what.take();
-        notified(made);
+        notify(made);
     };
 
     if (one.kind == OptionLine::Kind::number && letter >= U'0' && letter <= U'9' && !what.key.mods().shift) {

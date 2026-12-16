@@ -74,7 +74,7 @@ FolderView::Grid::Grid(FolderView& owner) : Table(std::make_shared<Signed>(owner
 }
 
 // Carries `carried` from the table.
-void FolderView::Grid::carry(std::shared_ptr<tal::Carried> carried) { dragged(std::move(carried)); }
+void FolderView::Grid::carry(std::shared_ptr<tal::Carried> carried) { start_carrying(std::move(carried)); }
 
 // Shows `row` as the one entries carried over it would be dropped into (none for no row).
 void FolderView::Grid::aim(std::optional<std::size_t> row) {
@@ -219,7 +219,7 @@ tal::Entry FolderView::Signed::entry(std::size_t row, std::size_t column) const 
 // "hint"), the first ones given up for "…" where they do not all fit. A click on a piece goes to
 // its folder (`FolderCard::go`); one beside them does nothing.
 FolderView::Crumbs::Crumbs(FolderView& owner) : owner_(owner) {
-    classes({"crumbs"});
+    set_classes({"crumbs"});
 
     hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) {
         if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
@@ -316,7 +316,7 @@ std::vector<FolderView::Crumbs::Span> FolderView::Crumbs::spans(int wide) const 
 // is, under them; nothing outside a library. A click on a count shows only those entries
 // (`FolderCard::sift`), again all of them.
 FolderView::Tally::Tally(FolderView& owner) : owner_(owner) {
-    classes({"tally"});
+    set_classes({"tally"});
 
     hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) {
         if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;

@@ -17,7 +17,7 @@ constexpr std::size_t wheeled = 3;
 // beside it draws its bar, and the wheel moves it. A node `watch`ed inside it stays in sight when
 // it takes the focus, and a watched list keeps its current row in sight.
 Viewport::Viewport() {
-    classes({"viewport"});
+    set_classes({"viewport"});
 
     hooks_.add(otherwise<tal::MouseEvent>([this](tal::MouseEvent& what) {
         if (what.press != tal::Press::wheel || what.axis != tal::Axis::vertical) return;
@@ -103,7 +103,7 @@ void Viewport::arrange(tal::Area inside) {
 
         extent_ = static_cast<std::size_t>(std::max(wanted.high, 0));
         top_ = std::min(top_, extent_ > window_ ? extent_ - window_ : 0);
-        child->placed(tal::Area{{inside.at.x, inside.at.y - static_cast<int>(top_)}, {wide, wanted.high}});
+        child->place(tal::Area{{inside.at.x, inside.at.y - static_cast<int>(top_)}, {wide, wanted.high}});
     } else {
         top_ = 0;
     }
@@ -137,7 +137,7 @@ std::optional<int> Viewport::depth(const tal::Node& one) const {
 void Viewport::tell_scrolled() {
     tal::Scrolled one;
 
-    notified(one);
+    notify(one);
 }
 
 }

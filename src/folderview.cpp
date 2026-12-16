@@ -27,7 +27,7 @@ constexpr auto measuring = 2s;
 // A column that takes the focus, so that the keys come to the view of a notice without answers.
 class Notice : public tal::Column {
 public:
-    Notice() : tal::Column(1) { focusable(true); }
+    Notice() : tal::Column(1) { set_focusable(true); }
 };
 
 // Takes the children of `one` out of it, kept alive in what comes back: one of them may be
@@ -216,7 +216,7 @@ FolderCard& FolderView::folder() const { return static_cast<FolderCard&>(card())
 // spaces, a capsule lit by the sheet when on (class "on"). It takes no focus, which stays in the
 // field; a click tells `Switched`.
 FilterSwitch::FilterSwitch(std::string sign) : sign_(std::move(sign)) {
-    classes({"switch"});
+    set_classes({"switch"});
 
     hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) {
         if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
@@ -225,7 +225,7 @@ FilterSwitch::FilterSwitch(std::string sign) : sign_(std::move(sign)) {
 
         Switched made;
 
-        notified(made);
+        notify(made);
     }));
 }
 

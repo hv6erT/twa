@@ -80,7 +80,7 @@ void ChipFlow::arrange(tal::Area inside) {
     for (tal::Node& one : children()) {
         const tal::Area& place = places[at++];
 
-        one.placed(tal::Area{{inside.at.x + place.at.x, inside.at.y + place.at.y}, place.size});
+        one.place(tal::Area{{inside.at.x + place.at.x, inside.at.y + place.at.y}, place.size});
     }
 }
 

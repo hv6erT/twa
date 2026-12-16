@@ -83,7 +83,7 @@ std::string named_layout(std::string_view id) {
 // cell, it picks it.
 Gallery::Gallery(std::vector<std::string> offered, std::string current, std::optional<std::string> carried) : current_(std::move(current)), carried_(std::move(carried)) {
     add_class("gallery");
-    focusable(true);
+    set_focusable(true);
 
     if (const Layout* now = layout_of(current_)) had_ = panes_of(now->shape);
 
@@ -185,7 +185,7 @@ void Gallery::pick(std::size_t which, std::optional<std::size_t> cell) {
 
     LayoutPicked told{offered_[which], cell};
 
-    notified(told);
+    notify(told);
 }
 
 // The tiles in rows of four (fewer in the one row of fewer tiles).
@@ -322,7 +322,7 @@ LayoutsForm::LayoutsForm(std::vector<std::string> offered, std::string current, 
         LayoutPicked told_on{what.layout, what.cell};
 
         close();
-        notified(told_on);
+        notify(told_on);
     }));
 }
 

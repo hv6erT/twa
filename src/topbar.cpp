@@ -23,7 +23,7 @@ std::string layout_said() { return " ⊞ " + said::top::layout() + " "; }
 // (`LayoutAsked`). A card carried over "⊞ Layout" asks for the window of the layouts with it
 // (`LayoutAsked`, once while it is carried, `set_carrying`), to be put in a pane of the layout picked.
 TopBar::TopBar() {
-    classes({"top"});
+    set_classes({"top"});
 
     hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) {
         if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
@@ -36,7 +36,7 @@ TopBar::TopBar() {
 
         LayoutAsked asked;
 
-        notified(asked);
+        notify(asked);
     }));
 
     hooks_.add(on<tal::DragOver>([this](tal::DragOver& what) {
@@ -49,7 +49,7 @@ TopBar::TopBar() {
 
         LayoutAsked asked{load->card};
 
-        notified(asked);
+        notify(asked);
     }));
 }
 

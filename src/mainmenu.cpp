@@ -132,9 +132,9 @@ void MainMenu::fill(tal::Menu& menu, const std::vector<Planned>& plan) {
         if (made->command == nullptr) {
             made->shown->enable(false);
         } else {
-            made->shown->key(made->command->key());
-            made->shown->icon(made->command->icon());
-            made->shown->destructive(made->command->destructive());
+            made->shown->set_key(made->command->key());
+            made->shown->set_icon(made->command->icon());
+            made->shown->set_destructive(made->command->destructive());
             made->shown->enable(made->command->enabled());
 
             const std::weak_ptr<tal::Action> runs = made->command;
@@ -156,8 +156,8 @@ void MainMenu::fill(tal::Menu& menu, const std::vector<Planned>& plan) {
 // The position `one` follows its command: its text (with the mark of its check), its key and
 // whether it is enabled.
 void MainMenu::follow(Position& one) {
-    one.shown->text(one.mark.empty() ? one.command->text() : one.command->text() + " " + one.mark);
-    one.shown->key(one.command->key());
+    one.shown->set_text(one.mark.empty() ? one.command->text() : one.command->text() + " " + one.mark);
+    one.shown->set_key(one.command->key());
     one.shown->enable(one.command->enabled());
 }
 
@@ -166,7 +166,7 @@ void MainMenu::follow(Position& one) {
 void MainMenu::check(std::string_view id, std::optional<bool> on, std::string_view mark) {
     for (const std::unique_ptr<Position>& one : positions_)
         if (one->id == id && one->command != nullptr) {
-            one->shown->checked(on);
+            one->shown->set_checked(on);
             one->mark = std::string{mark};
             follow(*one);
         }

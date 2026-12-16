@@ -7,7 +7,7 @@
 namespace twa {
 
 // Tells the pane that lifted the card that the carrying ended, however it landed (`Pane::tell_landed`).
-void CardCarried::landed(bool taken) {
+void CardCarried::land(bool taken) {
     (void)taken;
 
     if (const std::shared_ptr<Pane> held = by.lock()) held->tell_landed();
@@ -28,7 +28,7 @@ std::string EntriesCarried::said() const {
 }
 
 // Tells the card the entries were carried from that the carrying ended, however it landed.
-void EntriesCarried::landed(bool taken) {
+void EntriesCarried::land(bool taken) {
     (void)taken;
 
     if (const std::shared_ptr<FolderCard> card = from.lock()) card->tell_landed();

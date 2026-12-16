@@ -113,7 +113,7 @@ ConsoleView::ConsoleView(std::shared_ptr<ConsoleCard> card) : View(card) {
 // The card shown.
 ConsoleCard& ConsoleView::console() const { return static_cast<ConsoleCard&>(card()); }
 
-// The focus goes to the terminal; a terminal not laid out yet takes it once it is (`placed`).
+// The focus goes to the terminal; a terminal not laid out yet takes it once it is (`place`).
 void ConsoleView::focus_in() {
     const std::shared_ptr<tal::Terminal>& terminal = console().terminal();
 

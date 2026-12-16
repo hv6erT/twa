@@ -97,7 +97,7 @@ bool takes(const tal::Path& folder, const EntriesCarried& entries) {
 // workspace is. The workspace tells `Shown` whenever which card a pane shows, the active pane, the
 // cards or the choice change.
 Workspace::Workspace() {
-    classes({"workspace"});
+    set_classes({"workspace"});
     share(tal::Share{1, roomy});
 
     hooks_.add(on<tal::MouseEvent>(
@@ -297,7 +297,7 @@ bool Workspace::close(Card& card, bool anyway) {
     if (card.busy() && !anyway) {
         CloseHeld told_on{card};
 
-        notified(told_on);
+        notify(told_on);
 
         return false;
     }
@@ -645,7 +645,7 @@ bool Workspace::choose_pane(Pane& pane, bool anew) {
 
     if (const std::shared_ptr<Card> card = told_on.choice.card.lock(); card != nullptr && told_on.choice.kind != Choice::Kind::open) (void)move(*card, pane, std::nullopt);
 
-    notified(told_on);
+    notify(told_on);
 
     return true;
 }
@@ -765,7 +765,7 @@ void Workspace::listen_to(Pane& pane) {
     hooks.add(pane.on<CardLanded>([this](CardLanded&) { land(); }));
     hooks.add(pane.on<EntriesLanded>([this](EntriesLanded& what) {
         clear_aims();
-        notified(what);
+        notify(what);
     }));
     relay<CardMenuAsked, FileOpenAsked, Filtered, OptionAsked, TaskAsked, SaveAsked, LinkGiven, SaveEnded, CheckAsked, ChecksAsked, ReleasesAsked, ReportAsked, SideShowAsked,
           SideTrashAsked, ValuesAsked, TreeOpened, TreePinned, AboutAsked, PlaceAsked, GoAsked, LoginAsked, PlaceForgetAsked, ReturnAsked, RefitAsked, Journaled, RevertAsked,
@@ -776,7 +776,7 @@ void Workspace::listen_to(Pane& pane) {
 // `hooks`.
 template <typename... E>
 void Workspace::relay(tal::Hooks& hooks, Pane& pane) {
-    (hooks.add(pane.on<E>([this](E& what) { notified(what); })), ...);
+    (hooks.add(pane.on<E>([this](E& what) { notify(what); })), ...);
 }
 
 // Numbers the panes in order and points the cards that follow others at their panes.
@@ -826,7 +826,7 @@ void Workspace::take_drop(Pane& onto, const tal::Dropped& what) {
 
         Delivered delivered{entries->files, entries->entries, std::move(landed->folder), over_};
 
-        notified(delivered);
+        notify(delivered);
 
         return;
     }
@@ -835,7 +835,7 @@ void Workspace::take_drop(Pane& onto, const tal::Dropped& what) {
 
     Delivered delivered{entries->files, entries->entries, view->folder().folder(), over_};
 
-    notified(delivered);
+    notify(delivered);
 }
 
 // A card lifted off its pane's strip: the panes are chosen meanwhile (a pane chosen by the keys
@@ -847,7 +847,7 @@ void Workspace::lift(Card& card) {
 
     CardLifted told_on{card};
 
-    notified(told_on);
+    notify(told_on);
 }
 
 // The card carried landed, or was given up: the choice ends, and no pane holds or aims anymore;
@@ -860,7 +860,7 @@ void Workspace::land() {
 
     CardLanded told_on;
 
-    notified(told_on);
+    notify(told_on);
 }
 
 // What is carried is over something besides the panes, or landed: no pane takes entries or aims
@@ -1066,7 +1066,7 @@ void Workspace::veil() {
 void Workspace::tell_shown() {
     Shown made;
 
-    notified(made);
+    notify(made);
 }
 
 }

@@ -569,7 +569,7 @@ void QueueView::show_head(const std::shared_ptr<Operation>& one) {
     gauge_->done = part;
     restage(*gauge_, stage == Stage::running || stage == Stage::counting ? std::nullopt : std::optional<Stage>{stage});
     percent_->text = stage == Stage::counting ? staged(stage) : percent_of(part);
-    pause_->text(stage == Stage::paused ? said::operations::resume() : said::operations::pause());
+    pause_->set_text(stage == Stage::paused ? said::operations::resume() : said::operations::pause());
     pause_->enable(one->pausable() && !(stage == Stage::paused && one->resuming()));
     stop_->enable(!one->finished());
 

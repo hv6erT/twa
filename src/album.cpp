@@ -562,12 +562,12 @@ protected:
             const int wide = inside.size.wide - from - 1;
 
             if (!seen || wide <= 0) {
-                one.placed(tal::Area{inside.at, {0, 0}});
+                one.place(tal::Area{inside.at, {0, 0}});
 
                 continue;
             }
 
-            one.placed(tal::Area{{inside.at.x + from, inside.at.y + static_cast<int>(*covered - top())}, {wide, 1}});
+            one.place(tal::Area{{inside.at.x + from, inside.at.y + static_cast<int>(*covered - top())}, {wide, 1}});
         }
     }
 };
@@ -784,7 +784,7 @@ void AlbumView::show() {
     const bool ready = card.stage() != AlbumCard::Stage::none && card.stage() != AlbumCard::Stage::reading && card.stage() != AlbumCard::Stage::writing;
 
     if (ready && card.changes() > 0) {
-        save_->text(said::album::save(std::to_string(card.changes())));
+        save_->set_text(said::album::save(std::to_string(card.changes())));
         (void)answers_->children().add<tal::Button>(save_);
     }
 

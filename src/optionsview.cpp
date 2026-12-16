@@ -200,7 +200,7 @@ tal::Entry entry_of(std::string text, std::string part = {}) { return tal::Entry
 // tree of the parts and the part chosen.
 class Upright : public tal::Node {
 public:
-    Upright() { classes({"options"}); }
+    Upright() { set_classes({"options"}); }
 
 protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override {
@@ -239,7 +239,7 @@ protected:
 
         Clicked made{row, x};
 
-        notified(made);
+        notify(made);
     }
 };
 

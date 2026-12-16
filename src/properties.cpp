@@ -1748,12 +1748,12 @@ protected:
             const int wide = inside.size.wide - x;
 
             if (!seen || wide <= 0) {
-                one.placed(tal::Area{inside.at, {0, 0}});
+                one.place(tal::Area{inside.at, {0, 0}});
 
                 continue;
             }
 
-            one.placed(tal::Area{{inside.at.x + x, inside.at.y + static_cast<int>(*covered - top())}, {wide, 1}});
+            one.place(tal::Area{{inside.at.x + x, inside.at.y + static_cast<int>(*covered - top())}, {wide, 1}});
         }
     }
 
@@ -3016,7 +3016,7 @@ ValuesForm::ValuesForm(std::string label, std::vector<std::string> names, std::v
     heard_.add(go_->on<tal::Run>([this](tal::Run&) {
         ValuesGiven given{rows_->values()};
 
-        notified(given);
+        notify(given);
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
 }

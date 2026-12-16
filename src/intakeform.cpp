@@ -521,7 +521,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
         else if (const Suggestion* wanted = suggestion(); wanted != nullptr && wanted->key == crew_wanted_key) {
             CrewWanted asked;
 
-            notified(asked);
+            notify(asked);
         } else if (const std::optional<std::size_t> one = item()) start_search(*one);
     }));
     heard_.add(list_->on<tal::Focused>([this](tal::Focused&) { show_keys(); }));
@@ -672,7 +672,7 @@ bool IntakeForm::take_suggestion_key(const tal::Key& key) {
 
         MissingCopied telling{missing_listed(all)};
 
-        notified(telling);
+        notify(telling);
 
         return true;
     }
@@ -686,7 +686,7 @@ bool IntakeForm::take_suggestion_key(const tal::Key& key) {
 
         CrewWanted asked;
 
-        notified(asked);
+        notify(asked);
 
         return true;
     }
@@ -696,7 +696,7 @@ bool IntakeForm::take_suggestion_key(const tal::Key& key) {
 
         MissingCopied telling{missing_listed({*one})};
 
-        notified(telling);
+        notify(telling);
 
         return true;
     }
@@ -747,7 +747,7 @@ bool IntakeForm::take_suggestion_key(const tal::Key& key) {
 
         PlaceShown telling{where};
 
-        notified(telling);
+        notify(telling);
         close();
 
         return true;
@@ -920,7 +920,7 @@ tal::Size IntakeForm::measure(tal::Limits room) const {
 void GroupedTable::clicked(std::size_t row, int x) {
     RowClicked telling{row, x};
 
-    notified(telling);
+    notify(telling);
 }
 
 // Whether the intake or its suggestions are at work: recognizing, weighing, counting, listening or
@@ -1165,14 +1165,14 @@ void IntakeForm::tell_totals() {
 
         summary_->text = said::review::summary(std::to_string(intake.chosen()), std::to_string(intake.trashed()), std::to_string(intake.added())) +
                          (intake.removed() > 0 ? " · " + said::review::removing(std::to_string(intake.removed()), tal::text::size(removing)) : std::string{});
-        go_->text(said::review::go(std::to_string(intake.chosen() + intake.removed())));
+        go_->set_text(said::review::go(std::to_string(intake.chosen() + intake.removed())));
     } else {
         const std::string from = intake.from().name().empty() ? intake.from().text() : std::string{intake.from().name()};
 
         from_->text = intake.kind() == Operation::Kind::move ? said::intake::from_moving(intake.from().text()) : said::intake::from_copying(intake.from().text());
         summary_->text = intake.kind() == Operation::Kind::move ? said::intake::summary_moving(std::to_string(intake.chosen()), std::to_string(intake.discarded()), from, std::to_string(intake.left()), std::to_string(intake.added()))
                                                                 : said::intake::summary(std::to_string(intake.chosen()), from, std::to_string(intake.junk()), std::to_string(intake.blocked()), std::to_string(intake.added()));
-        go_->text(said::intake::go(std::to_string(intake.chosen())));
+        go_->set_text(said::intake::go(std::to_string(intake.chosen())));
     }
 
     const std::optional<ReviewStep> step = review_step(intake, suggestions_.get());

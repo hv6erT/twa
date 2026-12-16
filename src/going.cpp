@@ -101,7 +101,7 @@ GoForm::GoForm(tal::Port<tal::fs::Files> files, std::string start, bool adding)
 
         GoChosen chosen{*field_->text};
 
-        notified(chosen);
+        notify(chosen);
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
     heard_.add(field_->on<tal::Changed>([this](tal::Changed& what) {

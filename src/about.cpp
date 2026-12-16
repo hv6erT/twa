@@ -381,7 +381,7 @@ protected:
 
         for (tal::Node& one : children()) {
             if (beside) {
-                one.placed(tal::Area{{inside.at.x + at, inside.at.y}, {at == 0 ? half : inside.size.wide - half - 2, inside.size.high}});
+                one.place(tal::Area{{inside.at.x + at, inside.at.y}, {at == 0 ? half : inside.size.wide - half - 2, inside.size.high}});
                 at = half + 2;
 
                 continue;
@@ -389,7 +389,7 @@ protected:
 
             const int high = one.measured(tal::Limits{{0, 0}, {inside.size.wide, inside.size.high}}).high;
 
-            one.placed(tal::Area{{inside.at.x, inside.at.y + at}, {inside.size.wide, std::min(high, std::max(inside.size.high - at, 0))}});
+            one.place(tal::Area{{inside.at.x, inside.at.y + at}, {inside.size.wide, std::min(high, std::max(inside.size.high - at, 0))}});
             at += high + 1;
         }
     }

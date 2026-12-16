@@ -72,7 +72,7 @@ void draw_centered(tal::Canvas& onto, int y, const std::string& words, const tal
 class Pane::Mark : public tal::Node {
 public:
     // A veil in the class "target".
-    Mark() { classes({"target"}); }
+    Mark() { set_classes({"target"}); }
 
 protected:
     // The words.
@@ -112,7 +112,7 @@ Pane::Pane() : open_(std::make_shared<tal::Action>(said::panes::open())) {
     hooks_.add(open_->on<tal::Run>([this](tal::Run&) {
         OpenAsked asked{*this};
 
-        notified(asked);
+        notify(asked);
     }));
 
     hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) {
@@ -121,7 +121,7 @@ Pane::Pane() : open_(std::make_shared<tal::Action>(said::panes::open())) {
         if (!what.taken()) answer_strip(what);
     }));
 
-    hooks_.add(mark_->on<tal::Dropped>([this](tal::Dropped& what) { notified(what); }));
+    hooks_.add(mark_->on<tal::Dropped>([this](tal::Dropped& what) { notify(what); }));
 }
 
 // Holds the cards of `deck` (none missing, else std::invalid_argument; none at all leaves the pane
@@ -215,7 +215,7 @@ void Pane::focus_in() {
 // The pane in the language spoken now: "Open a card", the titles on the strip, and the view of the
 // card shown made again from the card, which keeps its state.
 void Pane::reword() {
-    open_->text(said::panes::open());
+    open_->set_text(said::panes::open());
 
     if (view_ != nullptr) {
         (void)children().remove(*view_);
@@ -239,13 +239,13 @@ void Pane::set_number(std::size_t one) {
 
 // Marks the pane as the one the commands act on (the state `current`, which the skin shows), or
 // not.
-void Pane::set_active(bool on) { state(tal::State::current, on); }
+void Pane::set_active(bool on) { set_state(tal::State::current, on); }
 
 // Shows the veil of a choice of panes, with `one`'s words (and in the class "here" when it keeps
 // things here), or none.
 void Pane::set_target(std::optional<Target> one) {
     target_ = std::move(one);
-    mark_->classes(target_ && target_->here ? std::vector<std::string>{"target", "here"} : std::vector<std::string>{"target"});
+    mark_->set_classes(target_ && target_->here ? std::vector<std::string>{"target", "here"} : std::vector<std::string>{"target"});
     relayout();
 }
 
@@ -279,7 +279,7 @@ void Pane::set_holding(const Card* one) {
 void Pane::tell_landed() {
     CardLanded told;
 
-    notified(told);
+    notify(told);
 }
 
 // What a card carried over the strip would do there (`aim_at`), shown on it: the gap it would go
@@ -358,14 +358,14 @@ void Pane::arrange(tal::Area inside) {
         reveal_ = false;
     }
 
-    if (view_ != nullptr) view_->placed(inside);
+    if (view_ != nullptr) view_->place(inside);
 
     const tal::Size button = opener_->measured(tal::Limits{{0, 0}, inside.size});
     const int below = hints_.empty() ? 0 : static_cast<int>(hints_.size()) + 1;
     const tal::Spot middle{inside.at.x + std::max((inside.size.wide - button.wide) / 2, 0), inside.at.y + std::max((inside.size.high - button.high - below) / 2, 0)};
 
-    opener_->placed(view_ == nullptr ? tal::Area{middle, button} : none);
-    mark_->placed(target_ ? inside : none);
+    opener_->place(view_ == nullptr ? tal::Area{middle, button} : none);
+    mark_->place(target_ ? inside : none);
     hinted_at_ = middle.y + button.high + 1 - inside.at.y;
 }
 
@@ -617,34 +617,34 @@ void Pane::listen() {
             reveal_ = true;
             relayout();
         }));
-        heard_.push_back(one->on<EntriesLanded>([this](EntriesLanded& what) { notified(what); }));
-        heard_.push_back(one->on<CloseAsked>([this](CloseAsked& what) { notified(what); }));
-        heard_.push_back(one->on<FileOpenAsked>([this](FileOpenAsked& what) { notified(what); }));
-        heard_.push_back(one->on<Filtered>([this](Filtered& what) { notified(what); }));
-        heard_.push_back(one->on<OptionAsked>([this](OptionAsked& what) { notified(what); }));
-        heard_.push_back(one->on<TaskAsked>([this](TaskAsked& what) { notified(what); }));
-        heard_.push_back(one->on<SaveAsked>([this](SaveAsked& what) { notified(what); }));
-        heard_.push_back(one->on<LinkGiven>([this](LinkGiven& what) { notified(what); }));
-        heard_.push_back(one->on<CheckAsked>([this](CheckAsked& what) { notified(what); }));
-        heard_.push_back(one->on<ChecksAsked>([this](ChecksAsked& what) { notified(what); }));
-        heard_.push_back(one->on<ReleasesAsked>([this](ReleasesAsked& what) { notified(what); }));
-        heard_.push_back(one->on<ReportAsked>([this](ReportAsked& what) { notified(what); }));
-        heard_.push_back(one->on<SideShowAsked>([this](SideShowAsked& what) { notified(what); }));
-        heard_.push_back(one->on<SideTrashAsked>([this](SideTrashAsked& what) { notified(what); }));
-        heard_.push_back(one->on<SaveEnded>([this](SaveEnded& what) { notified(what); }));
-        heard_.push_back(one->on<ValuesAsked>([this](ValuesAsked& what) { notified(what); }));
-        heard_.push_back(one->on<TreeOpened>([this](TreeOpened& what) { notified(what); }));
-        heard_.push_back(one->on<TreePinned>([this](TreePinned& what) { notified(what); }));
-        heard_.push_back(one->on<AboutAsked>([this](AboutAsked& what) { notified(what); }));
-        heard_.push_back(one->on<PlaceAsked>([this](PlaceAsked& what) { notified(what); }));
-        heard_.push_back(one->on<GoAsked>([this](GoAsked& what) { notified(what); }));
-        heard_.push_back(one->on<FinishAsked>([this](FinishAsked& what) { notified(what); }));
-        heard_.push_back(one->on<LoginAsked>([this](LoginAsked& what) { notified(what); }));
-        heard_.push_back(one->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { notified(what); }));
-        heard_.push_back(one->on<ReturnAsked>([this](ReturnAsked& what) { notified(what); }));
-        heard_.push_back(one->on<RefitAsked>([this](RefitAsked& what) { notified(what); }));
-        heard_.push_back(one->on<Journaled>([this](Journaled& what) { notified(what); }));
-        heard_.push_back(one->on<RevertAsked>([this](RevertAsked& what) { notified(what); }));
+        heard_.push_back(one->on<EntriesLanded>([this](EntriesLanded& what) { notify(what); }));
+        heard_.push_back(one->on<CloseAsked>([this](CloseAsked& what) { notify(what); }));
+        heard_.push_back(one->on<FileOpenAsked>([this](FileOpenAsked& what) { notify(what); }));
+        heard_.push_back(one->on<Filtered>([this](Filtered& what) { notify(what); }));
+        heard_.push_back(one->on<OptionAsked>([this](OptionAsked& what) { notify(what); }));
+        heard_.push_back(one->on<TaskAsked>([this](TaskAsked& what) { notify(what); }));
+        heard_.push_back(one->on<SaveAsked>([this](SaveAsked& what) { notify(what); }));
+        heard_.push_back(one->on<LinkGiven>([this](LinkGiven& what) { notify(what); }));
+        heard_.push_back(one->on<CheckAsked>([this](CheckAsked& what) { notify(what); }));
+        heard_.push_back(one->on<ChecksAsked>([this](ChecksAsked& what) { notify(what); }));
+        heard_.push_back(one->on<ReleasesAsked>([this](ReleasesAsked& what) { notify(what); }));
+        heard_.push_back(one->on<ReportAsked>([this](ReportAsked& what) { notify(what); }));
+        heard_.push_back(one->on<SideShowAsked>([this](SideShowAsked& what) { notify(what); }));
+        heard_.push_back(one->on<SideTrashAsked>([this](SideTrashAsked& what) { notify(what); }));
+        heard_.push_back(one->on<SaveEnded>([this](SaveEnded& what) { notify(what); }));
+        heard_.push_back(one->on<ValuesAsked>([this](ValuesAsked& what) { notify(what); }));
+        heard_.push_back(one->on<TreeOpened>([this](TreeOpened& what) { notify(what); }));
+        heard_.push_back(one->on<TreePinned>([this](TreePinned& what) { notify(what); }));
+        heard_.push_back(one->on<AboutAsked>([this](AboutAsked& what) { notify(what); }));
+        heard_.push_back(one->on<PlaceAsked>([this](PlaceAsked& what) { notify(what); }));
+        heard_.push_back(one->on<GoAsked>([this](GoAsked& what) { notify(what); }));
+        heard_.push_back(one->on<FinishAsked>([this](FinishAsked& what) { notify(what); }));
+        heard_.push_back(one->on<LoginAsked>([this](LoginAsked& what) { notify(what); }));
+        heard_.push_back(one->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { notify(what); }));
+        heard_.push_back(one->on<ReturnAsked>([this](ReturnAsked& what) { notify(what); }));
+        heard_.push_back(one->on<RefitAsked>([this](RefitAsked& what) { notify(what); }));
+        heard_.push_back(one->on<Journaled>([this](Journaled& what) { notify(what); }));
+        heard_.push_back(one->on<RevertAsked>([this](RevertAsked& what) { notify(what); }));
     }
 }
 
@@ -767,8 +767,8 @@ void Pane::answer_strip(tal::MouseEvent& what) {
 
         CardLifted lifted{*card};
 
-        notified(lifted);
-        dragged(std::make_shared<CardCarried>(card, std::static_pointer_cast<Pane>(shared_from_this())));
+        notify(lifted);
+        start_carrying(std::make_shared<CardCarried>(card, std::static_pointer_cast<Pane>(shared_from_this())));
 
         return;
     }
@@ -807,7 +807,7 @@ void Pane::answer_strip(tal::MouseEvent& what) {
 
         CloseAsked asked{*cards_[piece->card]};
 
-        notified(asked);
+        notify(asked);
 
         return;
     }
@@ -817,7 +817,7 @@ void Pane::answer_strip(tal::MouseEvent& what) {
 
         CardMenuAsked asked{*cards_[piece->card], what.screen};
 
-        notified(asked);
+        notify(asked);
 
         return;
     }
@@ -830,7 +830,7 @@ void Pane::answer_strip(tal::MouseEvent& what) {
         case Piece::Kind::card: {
             CardPicked picked{*cards_[piece->card]};
 
-            notified(picked);
+            notify(picked);
 
             break;
         }
@@ -839,7 +839,7 @@ void Pane::answer_strip(tal::MouseEvent& what) {
         case Piece::Kind::add: {
             CardAsked asked{*this};
 
-            notified(asked);
+            notify(asked);
 
             break;
         }

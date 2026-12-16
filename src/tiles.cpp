@@ -74,7 +74,7 @@ std::string fitted(const std::string& text, int room, const tal::text::Rendering
 // The tiles move nothing themselves: the kind changes what it shows.
 Tiles::Tiles(tal::Size inside) : inside_(inside) {
     add_class("tiles");
-    focusable(true);
+    set_focusable(true);
 
     hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         const std::size_t many = count();
@@ -84,7 +84,7 @@ Tiles::Tiles(tal::Size inside) : inside_(inside) {
             what.take();
             lifting_.reset();
             landing_.reset();
-            state(tal::State::drag, false);
+            set_state(tal::State::drag, false);
             repaint();
 
             return;
@@ -108,7 +108,7 @@ Tiles::Tiles(tal::Size inside) : inside_(inside) {
             case tal::Code::enter: {
                 TileChosen told{now};
 
-                notified(told);
+                notify(told);
 
                 break;
             }
@@ -117,7 +117,7 @@ Tiles::Tiles(tal::Size inside) : inside_(inside) {
 
                 TileChosen told{now};
 
-                notified(told);
+                notify(told);
             }
         }
 
@@ -162,7 +162,7 @@ Tiles::Tiles(tal::Size inside) : inside_(inside) {
 
         TileChosen told{*which};
 
-        notified(told);
+        notify(told);
     }));
 }
 
@@ -189,7 +189,7 @@ bool Tiles::carry(const tal::MouseEvent& what) {
 
         if (place != landing_.value_or(*lifting_)) {
             landing_ = place;
-            state(tal::State::drag, true);
+            set_state(tal::State::drag, true);
             repaint();
         }
 
@@ -203,7 +203,7 @@ bool Tiles::carry(const tal::MouseEvent& what) {
 
     lifting_.reset();
     landing_.reset();
-    state(tal::State::drag, false);
+    set_state(tal::State::drag, false);
     repaint();
 
     if (!to || *to == from || std::max(from, *to) >= count()) return false;
@@ -213,7 +213,7 @@ bool Tiles::carry(const tal::MouseEvent& what) {
 
     tal::Reordered told{from, *to};
 
-    notified(told);
+    notify(told);
 
     return true;
 }
@@ -427,7 +427,7 @@ void Tiles::follow_cursor() {
 void Tiles::tell_scrolled() {
     tal::Scrolled one;
 
-    notified(one);
+    notify(one);
 }
 
 // The skins of `options` as tiles, in the class "skins": each a thumbnail of twa's screen in its

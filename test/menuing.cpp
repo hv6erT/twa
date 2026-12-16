@@ -274,7 +274,7 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
 
     shown.screen->commands().find("card-close")->run();
     settle(desk, scene);
-    shown.screen->commands().find("copy-to")->key(Key::from_string("Ctrl+K"));
+    shown.screen->commands().find("copy-to")->set_key(Key::from_string("Ctrl+K"));
 
     SAME(shown.at("copy-to").key(), Key::from_string("Ctrl+K"));
 

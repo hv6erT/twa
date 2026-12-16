@@ -79,8 +79,8 @@ public:
                 aliases_.push_back(std::move(alias));
             }
 
-            one->letter(std::nullopt);
-            one->key(tal::Key{*letter});
+            one->set_letter(std::nullopt);
+            one->set_key(tal::Key{*letter});
         }
 
         menu_->add(one);
@@ -387,7 +387,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
 
             Quit told;
 
-            notified(told);
+            notify(told);
         }
     }));
 
@@ -1096,7 +1096,7 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
         auto made = std::make_shared<tal::Action>(said::menu::folder_info(), lettered(texts).back());
         const std::weak_ptr<FolderCard> held = std::static_pointer_cast<FolderCard>(card.shared_from_this());
 
-        made->icon("command.properties");
+        made->set_icon("command.properties");
         popup->add_separator();
         hooks_.add(made->on<tal::Run>([this, held](tal::Run&) {
             if (const std::shared_ptr<FolderCard> one = held.lock()) works_.run(show_folder_properties(one->files(), one->folder()));
@@ -1115,7 +1115,7 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
         const std::weak_ptr<FolderCard> held = std::static_pointer_cast<FolderCard>(card.shared_from_this());
         const std::size_t forgotten = *row;
 
-        made->icon("command.forget");
+        made->set_icon("command.forget");
         popup->add_separator();
         popup->offer(made);
         hooks_.add(made->on<tal::Run>([held, forgotten](tal::Run&) {
@@ -1186,8 +1186,8 @@ std::shared_ptr<tal::Action> Screen::position_of(const std::string& id, std::opt
     const std::shared_ptr<tal::Action> command = commands_.find(id);
     auto one = std::make_shared<tal::Action>(command->text(), letter, command->key());
 
-    one->icon(command->icon());
-    one->destructive(command->destructive());
+    one->set_icon(command->icon());
+    one->set_destructive(command->destructive());
     one->enable(command->enabled());
 
     return one;
@@ -1294,7 +1294,7 @@ void Screen::show_column_menu(FolderCard& card, tal::Spot at) {
     const auto choice = [&popup, held](std::string text, bool on, std::optional<Columns> made) {
         auto one = std::make_shared<tal::Action>(std::move(text));
 
-        one->checked(on);
+        one->set_checked(on);
         popup->add(one, one->on<tal::Run>([held, made](tal::Run&) {
             if (const std::shared_ptr<Card> kept = held.lock()) static_cast<FolderCard&>(*kept).set_columns(made);
         }));
@@ -2421,7 +2421,7 @@ void Screen::quit() {
     if (!operations_->busy()) {
         Quit told;
 
-        notified(told);
+        notify(told);
 
         return;
     }
@@ -2440,7 +2440,7 @@ void Screen::quit() {
 
         Quit told;
 
-        notified(told);
+        notify(told);
     }));
     hooks_.add(wait->on<tal::Run>([this](tal::Run&) {
         quitting_ = true;

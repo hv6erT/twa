@@ -234,13 +234,13 @@ DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs
         DestinationChosen told{tal::Path{typed}};
 
         close();
-        notified(told);
+        notify(told);
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
     heard_.add(browse_->on<tal::Run>([this](tal::Run&) {
         BrowseAsked asked{tal::Path{*field_->text}};
 
-        notified(asked);
+        notify(asked);
     }));
     heard_.add(field_->on<tal::Changed>([this](tal::Changed& what) {
         if (what.of(field_->text)) note_->text = std::string{};
@@ -256,7 +256,7 @@ DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs
 
         OutsideClicked told{what.screen};
 
-        notified(told);
+        notify(told);
     }));
     heard_.add(field_->on<tal::Guessing>([this](tal::Guessing& what_typed) {
         const std::string& typed = what_typed.text;
@@ -391,13 +391,13 @@ OpenForm::OpenForm(tal::Path folder) : Form(said::forms::open_card()) {
 
         OpenChosen told{folder_of(*field_->text)};
 
-        notified(told);
+        notify(told);
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
     heard_.add(browse_->on<tal::Run>([this](tal::Run&) {
         BrowseAsked asked{tal::Path{*field_->text}};
 
-        notified(asked);
+        notify(asked);
     }));
     heard_.add(field_->on<tal::Changed>([this](tal::Changed& what) {
         if (what.of(field_->text)) note_->text = std::string{};
@@ -546,15 +546,15 @@ void OpenWithForm::pick(std::size_t row) {
     if (row < all.size()) {
         ProgramChosen chosen{all[row], rest};
 
-        notified(chosen);
+        notify(chosen);
     } else if (row == all.size()) {
         ProgramNamed named{rest};
 
-        notified(named);
+        notify(named);
     } else {
         SystemChosen chosen;
 
-        notified(chosen);
+        notify(chosen);
     }
 }
 
@@ -620,7 +620,7 @@ void RecordForm::take_recorded(tal::Key one) {
 
     if (holder_ != nullptr) {
         note_->add_class("warn");
-        assign_->text(said::record::take());
+        assign_->set_text(said::record::take());
     }
 
     assign_->enable(true);
@@ -634,7 +634,7 @@ void RecordForm::choose(ShortcutChosen::Way way) {
     ShortcutChosen made{way, way == ShortcutChosen::Way::key ? got_ : std::nullopt, way == ShortcutChosen::Way::key && holder_ != nullptr ? holder_->id : std::string{}};
 
     close();
-    notified(made);
+    notify(made);
 }
 
 // The window of the key of a source (`about`: TMDB, AcoustID; in the class "keying"): what it
@@ -669,23 +669,23 @@ KeyForm::KeyForm(std::string_view store, const KeyAbout& about) : Form(said::sou
 
         KeyGiven given{*field_->text, true};
 
-        notified(given);
+        notify(given);
     }));
     heard_.add(unchecked_->on<tal::Run>([this](tal::Run&) {
         if (field_->text->empty()) return;
 
         KeyGiven given{*field_->text, false};
 
-        notified(given);
+        notify(given);
     }));
     heard_.add(show_->on<tal::Run>([this](tal::Run&) {
         field_->hidden = !*field_->hidden;
-        show_->text(*field_->hidden ? said::sources::show() : said::sources::hide());
+        show_->set_text(*field_->hidden ? said::sources::show() : said::sources::hide());
     }));
     heard_.add(forget_->on<tal::Run>([this](tal::Run&) {
         KeyForgotten forgotten;
 
-        notified(forgotten);
+        notify(forgotten);
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
 }
@@ -717,7 +717,7 @@ RemovalForm::RemovalForm(std::string name, const std::vector<std::string>& lines
 
         RemovalConfirmed confirmed;
 
-        notified(confirmed);
+        notify(confirmed);
         close();
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
@@ -770,12 +770,12 @@ ImdbForm::ImdbForm(bool held, bool crew, bool named, bool adding) : Form(said::s
     heard_.add(fetch_->on<tal::Run>([this](tal::Run&) {
         ImdbFetchAsked asked{*crew_->ticked, *names_->ticked};
 
-        notified(asked);
+        notify(asked);
     }));
     heard_.add(remove_->on<tal::Run>([this](tal::Run&) {
         ImdbRemoveAsked asked;
 
-        notified(asked);
+        notify(asked);
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
 }
@@ -789,9 +789,9 @@ void ImdbForm::take_sizes(std::optional<std::uint64_t> files, std::optional<std:
     names_bytes_ = names;
     sized_ = true;
 
-    if (crew) crew_->action().text(said::sources::imdb_crew_sized(tal::text::size(*crew)));
+    if (crew) crew_->action().set_text(said::sources::imdb_crew_sized(tal::text::size(*crew)));
 
-    if (names) names_->action().text(said::sources::imdb_names_sized(tal::text::size(*names)));
+    if (names) names_->action().set_text(said::sources::imdb_names_sized(tal::text::size(*names)));
 
     crew_->action().enable(crew.has_value());
     names_->action().enable(crew.has_value() && names.has_value());
@@ -865,12 +865,12 @@ LoginForm::LoginForm(std::string address, std::string server, std::string user, 
         LoginGiven given{who, *password_->text, remember_ != nullptr && *remember_->ticked};
 
         password_->text = std::string{};
-        notified(given);
+        notify(given);
         tal::crypto::wiped(given.password);
     }));
     heard_.add(show_->on<tal::Run>([this](tal::Run&) {
         password_->hidden = !*password_->hidden;
-        show_->text(*password_->hidden ? said::sources::show() : said::sources::hide());
+        show_->set_text(*password_->hidden ? said::sources::show() : said::sources::hide());
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
 }

@@ -316,7 +316,7 @@ void LibraryChoices::choose(std::size_t row) {
 
         LessonsForgotten telling;
 
-        notified(telling);
+        notify(telling);
 
         return;
     }
@@ -363,7 +363,7 @@ void LibraryChoices::choose(std::size_t row) {
 
     LibraryChosen telling{made};
 
-    notified(telling);
+    notify(telling);
 }
 
 // The card that founds a library at `root` of `files`: it reads what `.twa` there says, then counts
@@ -698,7 +698,7 @@ void FoundingView::show() {
         else examples_->children().add<tal::Label>((now == after ? "  ✔ " : "  → ") + after);
     }
 
-    found_->action().text(shelf.found == Found::old ? said::library::set_aside_and_found() : said::library::found());
+    found_->action().set_text(shelf.found == Found::old ? said::library::set_aside_and_found() : said::library::found());
     found_->action().enable(shelf.found != Found::library && !card.busy());
 }
 

@@ -114,7 +114,7 @@ void Screen::check_keys() {
 
     const std::vector<std::string> ids = commands_.ids();
 
-    clashing(ids, [this, &ids](std::size_t at) { return commands_.find(ids[at])->key(); }, [this, &ids](std::size_t at, std::optional<tal::Key> key) { commands_.find(ids[at])->key(key); });
+    clashing(ids, [this, &ids](std::size_t at) { return commands_.find(ids[at])->key(); }, [this, &ids](std::size_t at, std::optional<tal::Key> key) { commands_.find(ids[at])->set_key(key); });
 
     const std::vector<std::string> switches{switch_ids.begin(), switch_ids.end()};
 
@@ -154,7 +154,7 @@ void Screen::list_commands() {
 // show them, the journal keeps as many changes as they say, and the trees and this computer show
 // the favourites.
 void Screen::apply_options() {
-    for (const std::string& id : commands_.ids()) commands_.find(id)->key(options_->key(id));
+    for (const std::string& id : commands_.ids()) commands_.find(id)->set_key(options_->key(id));
 
     for (std::size_t at = 0; at < switch_ids.size(); ++at) switch_keys_[at] = options_->key(switch_ids[at]);
 
@@ -255,7 +255,7 @@ tal::Task<void> Screen::speak_chosen() {
 // palette made again (the letters of the menu given anew), the keys of the options, the panes
 // (`Workspace::reword`), the bar over them, the summary at the foot and the state of the menu.
 void Screen::reword() {
-    for (const auto& [id, text] : wording_) commands_.find(id)->text(text());
+    for (const auto& [id, text] : wording_) commands_.find(id)->set_text(text());
 
     tal::Node& over = *menubar_->parent();
     std::size_t at = 0;

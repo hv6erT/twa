@@ -66,7 +66,7 @@ std::string code_of(int season, int number) {
 // (`focusing` false) takes no focus.
 class ResultTable : public tal::Table {
 public:
-    explicit ResultTable(std::shared_ptr<tal::Model> model, bool focusing = true) : Table(std::move(model), {}) { focusable(focusing); }
+    explicit ResultTable(std::shared_ptr<tal::Model> model, bool focusing = true) : Table(std::move(model), {}) { set_focusable(focusing); }
 
 protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override {
@@ -160,7 +160,7 @@ void SeekSection::show() {
 
     for (std::size_t at = 0; at < chips_.size(); ++at) {
         chips_[at]->text = " " + kinds[at] + " ";
-        chips_[at]->classes(static_cast<std::size_t>(seeking_->seeking()) == at ? std::vector<std::string>{"label", "kind", "lit"} : std::vector<std::string>{"label", "kind"});
+        chips_[at]->set_classes(static_cast<std::size_t>(seeking_->seeking()) == at ? std::vector<std::string>{"label", "kind", "lit"} : std::vector<std::string>{"label", "kind"});
     }
 
     show_clue();
@@ -305,7 +305,7 @@ ResultList::ResultList(const std::string& name) : rows_(std::make_shared<Rows>()
         if (const std::optional<std::size_t> one = candidate()) {
             ResultPicked picked{*one, false};
 
-            notified(picked);
+            notify(picked);
         }
     }));
     heard_.add(results_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
@@ -317,7 +317,7 @@ ResultList::ResultList(const std::string& name) : rows_(std::make_shared<Rows>()
             if (const std::optional<std::size_t> one = candidate()) {
                 ResultPicked picked{*one, true};
 
-                notified(picked);
+                notify(picked);
             }
         } else if (letter >= U'1' && letter <= U'9' && what.key.mods() == tal::Mods{} && order_ != nullptr) {
             what.take();
@@ -330,7 +330,7 @@ ResultList::ResultList(const std::string& name) : rows_(std::make_shared<Rows>()
 
             ResultPicked picked{(*order_)[place], false};
 
-            notified(picked);
+            notify(picked);
         }
     }));
 }

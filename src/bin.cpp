@@ -19,7 +19,7 @@ namespace twa {
 // they are, or which card closes. Entries dropped on it are told on as `EntriesThrown`, a card as
 // `CloseAsked`.
 Bin::Bin() {
-    classes({"bin"});
+    set_classes({"bin"});
 
     hooks_.add(on<tal::DragOver>([this](tal::DragOver& what) {
         if (throwable(what.carried.get())) what.accept(*this);
@@ -29,7 +29,7 @@ Bin::Bin() {
         if (const auto* entries = dynamic_cast<const EntriesCarried*>(what.carried.get()); entries != nullptr && !entries->entries.empty()) {
             EntriesThrown thrown{entries->files, entries->entries};
 
-            notified(thrown);
+            notify(thrown);
 
             return;
         }
@@ -39,7 +39,7 @@ Bin::Bin() {
         if (const std::shared_ptr<Card> card = load != nullptr ? load->card.lock() : nullptr) {
             CloseAsked asked{*card};
 
-            notified(asked);
+            notify(asked);
         }
     }));
 }
@@ -61,7 +61,7 @@ void Bin::show_drop(const std::shared_ptr<tal::Carried>& load) {
 
     if (dynamic_cast<const CardCarried*>(load.get()) != nullptr) made.emplace_back("card");
 
-    classes(made);
+    set_classes(made);
     repaint();
 }
 

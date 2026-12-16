@@ -208,7 +208,7 @@ DayPane::DayPane(std::shared_ptr<MemoryIntake> intake) : intake_(std::move(intak
     heard_.add(event_->on<tal::Focused>([this](tal::Focused&) {
         PaneFocused told;
 
-        notified(told);
+        notify(told);
     }));
     heard_.add(event_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         if (what.key == tal::Key{tal::Code::enter}) {
@@ -216,7 +216,7 @@ DayPane::DayPane(std::shared_ptr<MemoryIntake> intake) : intake_(std::move(intak
 
             EventGiven given{*event_->text};
 
-            notified(given);
+            notify(given);
         } else if (what.key == tal::Key{tal::Code::escape}) {
             what.take();
 
@@ -224,7 +224,7 @@ DayPane::DayPane(std::shared_ptr<MemoryIntake> intake) : intake_(std::move(intak
 
             PaneLeft left;
 
-            notified(left);
+            notify(left);
         } else if (what.key == tal::Key{tal::Code::tab} || what.key == *tal::Key::from_string("Shift+Tab")) {
             what.take();
         } else if (what.key == tal::Key{tal::Code::pageup} || what.key == tal::Key{tal::Code::pagedown}) {
@@ -743,11 +743,11 @@ void MemoryForm::show() {
     if (intake.reviewing()) {
         from_->text = std::string{};
         summary_->text = said::memories::review_summary(chosen, std::to_string(waiting), std::to_string(placed));
-        go_->text(said::review::go(chosen));
+        go_->set_text(said::review::go(chosen));
     } else {
         from_->text = intake.kind() == Operation::Kind::move ? said::intake::from_moving(intake.from().text()) : said::intake::from_copying(intake.from().text());
         summary_->text = said::memories::summary(chosen, std::to_string(waiting), from, std::to_string(intake.staying().size()));
-        go_->text(said::intake::go(chosen));
+        go_->set_text(said::intake::go(chosen));
     }
 
     busy_->text = intake.gathering() ? std::string{spinner_now(*this)} + " " + said::memories::reading(std::to_string(intake.read()), std::to_string(intake.found())) : std::string{};
@@ -909,7 +909,7 @@ TimeShiftForm::TimeShiftForm(std::shared_ptr<MemoryIntake> intake, Gathered pick
 
         ShiftAsked asked{*real};
 
-        notified(asked);
+        notify(asked);
         close();
     }));
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));

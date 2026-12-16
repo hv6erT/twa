@@ -28,9 +28,9 @@ std::shared_ptr<tal::Action> Commands::add(std::string id, std::string text, std
 
     auto made = std::make_shared<tal::Action>(std::move(text), std::nullopt, key);
 
-    if (std::find(iconed.begin(), iconed.end(), id) != iconed.end()) made->icon("command." + id);
+    if (std::find(iconed.begin(), iconed.end(), id) != iconed.end()) made->set_icon("command." + id);
 
-    made->destructive(std::find(destructive.begin(), destructive.end(), id) != destructive.end());
+    made->set_destructive(std::find(destructive.begin(), destructive.end(), id) != destructive.end());
 
     commands_.push_back(Command{std::move(id), made});
 

@@ -68,7 +68,7 @@ int column_of(Scene& scene, int y, std::string_view text) {
 class Lifter : public tal::Node {
 public:
     // Begins carrying `one`.
-    void lift(std::shared_ptr<tal::Carried> one) { dragged(std::move(one)); }
+    void lift(std::shared_ptr<tal::Carried> one) { start_carrying(std::move(one)); }
 };
 
 // A folder card of `where` on the disk of `desk`.
@@ -122,14 +122,14 @@ TRIAL("CardCarried: the end of the carrying told") {
     twa::CardCarried told{std::weak_ptr<Card>{}, pane};
     twa::CardCarried silent{std::weak_ptr<Card>{}, std::weak_ptr<Pane>{}};
 
-    told.landed(true);
-    told.landed(false);
-    silent.landed(true);
+    told.land(true);
+    told.land(false);
+    silent.land(true);
 
     SAME(ended, 2);
 
     pane.reset();
-    told.landed(true);
+    told.land(true);
 
     SAME(ended, 2);
 }

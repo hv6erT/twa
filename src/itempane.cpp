@@ -834,7 +834,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
         heard_.add(one->on<tal::Focused>([this](tal::Focused&) {
             PaneFocused told;
 
-            notified(told);
+            notify(told);
         }));
         heard_.add(one->on<tal::KeyEvent>([this, one](tal::KeyEvent& what) {
             const bool back = what.key == *tal::Key::from_string("Shift+Tab");
@@ -854,7 +854,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
 
             PaneLeft left;
 
-            notified(left);
+            notify(left);
         }));
     }
 
@@ -864,7 +864,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
     heard_.add(named.on<tal::Focused>([this](tal::Focused&) {
         PaneFocused told;
 
-        notified(told);
+        notify(told);
     }));
     heard_.add(named.on<tal::KeyEvent>([this, &named](tal::KeyEvent& what) {
         if (what.key == tal::Key{tal::Code::enter}) {
@@ -874,7 +874,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
 
             NameGiven given{*named.text};
 
-            notified(given);
+            notify(given);
         } else if (what.key == tal::Key{tal::Code::escape}) {
             what.take();
 
@@ -886,7 +886,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
 
             PaneLeft left;
 
-            notified(left);
+            notify(left);
         } else if (what.key == tal::Key{tal::Code::tab} || what.key == *tal::Key::from_string("Shift+Tab")) {
             what.take();
         } else if (what.key == tal::Key{tal::Code::pageup} || what.key == tal::Key{tal::Code::pagedown}) {
@@ -902,7 +902,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
 
         WorkChosen chosen_one{seeking_->chosen(what.candidate), what.next};
 
-        notified(chosen_one);
+        notify(chosen_one);
     }));
     heard_.add(listed.on<tal::Changed>([this, &listed](tal::Changed& what) {
         if (what.of(listed.current)) show_release_tracks();
@@ -912,7 +912,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
 
         ReleaseChosen chosen_one{album_->found()[what.candidate], what.next};
 
-        notified(chosen_one);
+        notify(chosen_one);
     }));
 
     for (const Settling one : {Settling::replace, Settling::both, Settling::discard, Settling::skip}) {
@@ -949,7 +949,7 @@ void ItemPane::lay_out_anew() {
 
     PaneScrolled told;
 
-    notified(told);
+    notify(told);
 }
 
 // What the pane shows changed by itself (a search, an album or episodes answered): `PaneRestated`
@@ -957,7 +957,7 @@ void ItemPane::lay_out_anew() {
 void ItemPane::tell_restated() {
     PaneRestated told;
 
-    notified(told);
+    notify(told);
 }
 
 // Moves the view by `pages` of its rows (up when negative), a row of each kept for context; a page
@@ -1166,7 +1166,7 @@ bool ItemPane::pick(std::size_t place) {
 
     ReleaseChosen chosen_one{album_->found()[album_->order()[place]], false};
 
-    notified(chosen_one);
+    notify(chosen_one);
 
     return true;
 }
@@ -1495,7 +1495,7 @@ void ItemPane::show(std::optional<std::size_t> item) {
         std::string key;
 
         tal::text::encoded(key, answer_letter(how));
-        action->text(upper(key) + "  " + answer_said(how, one != nullptr && one->clash && one->clash->series));
+        action->set_text(upper(key) + "  " + answer_said(how, one != nullptr && one->clash && one->clash->series));
     }
 
     if (one == nullptr) {
@@ -1564,7 +1564,7 @@ void ItemPane::show_marks(const Suggestion& one) {
     for (auto& [how, action] : marks_) {
         if ((how == Mark::best && !best) || (how == Mark::keep && !keep)) continue;
 
-        if (how == Mark::best) action->text(one.group == Suggested::complete ? said::review::button_complete() : said::review::button_best());
+        if (how == Mark::best) action->set_text(one.group == Suggested::complete ? said::review::button_complete() : said::review::button_best());
 
         (void)row.children().add<tal::Button>(action);
     }

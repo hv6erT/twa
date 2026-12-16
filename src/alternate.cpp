@@ -22,7 +22,7 @@ tal::Size Alternate::measure(tal::Limits room) const { return chosen_ != nullptr
 void Alternate::arrange(tal::Area inside) {
     const tal::Area none{inside.at, {0, 0}};
 
-    for (tal::Node& one : children()) one.placed(&one == chosen_ ? inside : none);
+    for (tal::Node& one : children()) one.place(&one == chosen_ ? inside : none);
 }
 
 }

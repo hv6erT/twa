@@ -790,7 +790,7 @@ BrowseForm::BrowseForm(tal::Port<tal::fs::Files> files, tal::Path start, std::ve
     heard_.add(folders_->reach()->on<LoginWanted>([this](LoginWanted& what) {
         LoginAsked asked{folders_->reach(), {}, what.share, what.system};
 
-        notified(asked);
+        notify(asked);
     }));
 
     reads_.run(open_down_to(std::move(start)));
@@ -855,7 +855,7 @@ void BrowseForm::choose() {
 
     settled_ = true;
     close();
-    notified(told);
+    notify(told);
 }
 
 // Makes a new folder in `folder` (`FolderTree::create_folder`), its row current; a folder that cannot be
