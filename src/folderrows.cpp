@@ -76,7 +76,7 @@ void FolderCard::Rows::reset(std::vector<Row> made, Filter filter, Columns colum
     filter_ = std::move(filter);
     columns_ = columns;
     bytes_ = bytes;
-    told(tal::Changes{tal::Changes::Kind::reset});
+    tell(tal::Changes{tal::Changes::Kind::reset});
 }
 
 // Shows the rows as `one` recognizes them, in the columns of a library (the state first), or as
@@ -85,7 +85,7 @@ void FolderCard::Rows::take_recognition(std::shared_ptr<const Recognition> one) 
 
 // Every row told changed, as the recognition went on.
 void FolderCard::Rows::tell_all_changed() {
-    if (!rows_.empty()) told(tal::Changes{tal::Changes::Kind::changed, 0, rows_.size()});
+    if (!rows_.empty()) tell(tal::Changes{tal::Changes::Kind::changed, 0, rows_.size()});
 }
 
 // The name of the row `row`, as the column of names shows it; on this computer a drive and a folder
@@ -107,7 +107,7 @@ void FolderCard::Rows::cut(std::set<std::string> paths) {
 
     cut_ = std::move(paths);
 
-    if (!rows_.empty()) told(tal::Changes{tal::Changes::Kind::changed, 0, rows_.size()});
+    if (!rows_.empty()) tell(tal::Changes{tal::Changes::Kind::changed, 0, rows_.size()});
 }
 
 // Puts the row of a folder still to be named (`Row::pending`, empty) at `at`, the one there was
@@ -118,7 +118,7 @@ void FolderCard::Rows::pend(std::optional<std::size_t> at) {
 
         pending_.reset();
         rows_.erase(rows_.begin() + static_cast<std::ptrdiff_t>(was));
-        told(tal::Changes{tal::Changes::Kind::removed, was, 1});
+        tell(tal::Changes{tal::Changes::Kind::removed, was, 1});
     }
 
     if (!at) return;
@@ -130,7 +130,7 @@ void FolderCard::Rows::pend(std::optional<std::size_t> at) {
     made.pending = true;
     rows_.insert(rows_.begin() + static_cast<std::ptrdiff_t>(row), std::move(made));
     pending_ = row;
-    told(tal::Changes{tal::Changes::Kind::inserted, row, 1});
+    tell(tal::Changes{tal::Changes::Kind::inserted, row, 1});
 }
 
 // The row `row`.

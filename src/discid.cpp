@@ -248,7 +248,7 @@ std::string text_decoded(std::span<const std::byte> bytes) {
             }
         }
 
-        tal::text::encoded(made, point >= 0xD800 && point <= 0xDFFF ? char32_t{0xFFFD} : point);
+        tal::text::append_utf8(made, point >= 0xD800 && point <= 0xDFFF ? char32_t{0xFFFD} : point);
     }
 
     return made;

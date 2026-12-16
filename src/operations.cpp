@@ -1608,7 +1608,7 @@ std::shared_ptr<Operation> Operations::add(Operation::Kind kind, tal::Port<tal::
     auto made = std::make_shared<Operation>(*this, kind, std::move(files), std::move(sources), std::move(target));
 
     held_.push_back(made);
-    told(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    tell(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
     made->scope_.run(made->claim_volumes());
 
     return made;
@@ -1621,7 +1621,7 @@ std::shared_ptr<Operation> Operations::check(tal::Port<tal::fs::Files> files, st
 
     made->sounds_ = std::move(sounds);
     held_.push_back(made);
-    told(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    tell(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
     made->scope_.run(made->claim_volumes());
 
     return made;
@@ -1633,7 +1633,7 @@ std::shared_ptr<Operation> Operations::fetch(tal::Port<tal::fs::Files> files, st
     auto made = std::make_shared<Operation>(*this, std::move(files), std::move(fetching), std::move(folder));
 
     held_.push_back(made);
-    told(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    tell(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
     made->scope_.run(made->claim_volumes());
 
     return made;
@@ -1645,7 +1645,7 @@ std::shared_ptr<Operation> Operations::review(std::shared_ptr<Reading> reading) 
     auto made = std::make_shared<Operation>(*this, std::move(reading));
 
     held_.push_back(made);
-    told(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    tell(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
     made->scope_.run(made->claim_volumes());
 
     return made;
@@ -1658,7 +1658,7 @@ std::shared_ptr<Operation> Operations::shelve(Operation::Kind kind, tal::Port<ta
     auto made = std::make_shared<Operation>(*this, kind, std::move(files), std::move(shelving));
 
     held_.push_back(made);
-    told(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    tell(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
     made->scope_.run(made->claim_volumes());
 
     return made;
@@ -1671,7 +1671,7 @@ std::shared_ptr<Operation> Operations::finish(Operation::Kind kind, tal::Port<ta
     auto made = std::make_shared<Operation>(*this, kind, std::move(files), std::move(root), std::move(log));
 
     held_.push_back(made);
-    told(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    tell(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
     made->scope_.run(made->claim_volumes());
 
     return made;
@@ -1683,7 +1683,7 @@ std::shared_ptr<Operation> Operations::replay(Operation::Kind kind, tal::Port<ta
     auto made = std::make_shared<Operation>(*this, kind, std::move(files), std::move(steps), std::move(label));
 
     held_.push_back(made);
-    told(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    tell(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
     made->scope_.run(made->claim_volumes());
 
     return made;
@@ -1697,7 +1697,7 @@ bool Operations::busy() const {
 // Takes the finished operations off the list.
 void Operations::clear_finished() {
     std::erase_if(held_, [](const std::shared_ptr<Operation>& one) { return one->finished(); });
-    told(tal::Changes{tal::Changes::Kind::reset});
+    tell(tal::Changes{tal::Changes::Kind::reset});
 }
 
 // Takes `one` off the list: one not finished stops first without a word of its end (`drop`).
@@ -1709,7 +1709,7 @@ void Operations::forget(const Operation& one) {
     if (!one.finished()) (*at)->drop();
 
     std::erase_if(held_, [&one](const std::shared_ptr<Operation>& held) { return held.get() == &one; });
-    told(tal::Changes{tal::Changes::Kind::reset});
+    tell(tal::Changes{tal::Changes::Kind::reset});
 }
 
 // Stops every operation: the waiting and the paused ones first, so that none of them starts as the
@@ -1811,7 +1811,7 @@ bool Operations::reorder(const Operation& one, std::size_t place) {
     if (later) ++at;
 
     held_.insert(at, moving);
-    told(tal::Changes{tal::Changes::Kind::reset});
+    tell(tal::Changes{tal::Changes::Kind::reset});
     dispatch();
 
     return true;
@@ -1898,7 +1898,7 @@ void Operations::dispatch() {
 // Tells the row of `one` changed.
 void Operations::tell_changed(const Operation& one) {
     for (std::size_t at = 0; at < held_.size(); ++at)
-        if (held_[at].get() == &one) told(tal::Changes{tal::Changes::Kind::changed, at, 1});
+        if (held_[at].get() == &one) tell(tal::Changes{tal::Changes::Kind::changed, at, 1});
 }
 
 // While operations are under way, tells their rows anew every beat, so that their progress shows.
@@ -1910,7 +1910,7 @@ tal::Task<void> Operations::show_progress() {
 
         for (const std::shared_ptr<Operation>& one : held_) one->sample(now);
 
-        told(tal::Changes{tal::Changes::Kind::changed, 0, held_.size()});
+        tell(tal::Changes{tal::Changes::Kind::changed, 0, held_.size()});
     }
 
     beating_ = false;

@@ -73,7 +73,7 @@ void FolderReach::ask_login(bool again) {
 // (`LoginAnswered`), asking still.
 void FolderReach::log_in(std::string user, std::string password, bool remember) {
     if (reaching_.stage != Reaching::Stage::asking) {
-        tal::crypto::wiped(password);
+        tal::crypto::wipe(password);
 
         return;
     }
@@ -177,7 +177,7 @@ tal::Task<void> FolderReach::connect(tal::fs::Share one, std::string user, std::
         why = trouble.kind() == tal::Kind::denied ? said::network::denied() : std::string{trouble.what()};
     }
 
-    tal::crypto::wiped(password);
+    tal::crypto::wipe(password);
 
     if (generation != generation_) co_return;
 

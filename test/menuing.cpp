@@ -93,7 +93,7 @@ bool lettered(const tal::Action& one) {
     const std::string text = tal::text::lowered(one.text());
     std::string letter;
 
-    tal::text::encoded(letter, tal::text::lowered(*one.letter()));
+    tal::text::append_utf8(letter, tal::text::lowered(*one.letter()));
 
     return text.find(letter) != std::string::npos;
 }

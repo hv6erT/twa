@@ -104,7 +104,7 @@ void FolderTree::open(std::size_t row, bool on) {
 
         one.branch = tal::Branch::open;
         one.filled = false;
-        told(tal::Changes{tal::Changes::Kind::changed, row, 1});
+        tell(tal::Changes{tal::Changes::Kind::changed, row, 1});
 
         if (one.place && one.where.empty()) reads_.run(list_network(*one.place));
         else reads_.run(list_under(one.where));
@@ -126,7 +126,7 @@ void FolderTree::open(std::size_t row, bool on) {
 
     one.branch = tal::Branch::closed;
     watches_.erase(one.where.text());
-    told(tal::Changes{tal::Changes::Kind::changed, row, 1});
+    tell(tal::Changes{tal::Changes::Kind::changed, row, 1});
     remove_rows(row + 1, end);
 }
 
@@ -148,7 +148,7 @@ tal::Task<void> FolderTree::rebuild() {
     watches_.clear();
     lines_.clear();
     lines_.push_back(Line{tal::Path{}, 0, tal::Branch::open, false, std::nullopt});
-    told(tal::Changes{tal::Changes::Kind::reset});
+    tell(tal::Changes{tal::Changes::Kind::reset});
 
     co_await list_under(tal::Path{});
 }
@@ -176,7 +176,7 @@ tal::Task<void> FolderTree::reread() {
 
         lines_[*row].branch = tal::Branch::open;
         lines_[*row].filled = false;
-        told(tal::Changes{tal::Changes::Kind::changed, *row, 1});
+        tell(tal::Changes{tal::Changes::Kind::changed, *row, 1});
 
         co_await list_under(one);
     }
@@ -188,7 +188,7 @@ tal::Task<void> FolderTree::reread() {
 
         lines_[*row].branch = tal::Branch::open;
         lines_[*row].filled = false;
-        told(tal::Changes{tal::Changes::Kind::changed, *row, 1});
+        tell(tal::Changes{tal::Changes::Kind::changed, *row, 1});
 
         co_await list_network(one);
     }
@@ -207,7 +207,7 @@ tal::Task<std::optional<std::size_t>> FolderTree::reveal(tal::Path folder) {
         if (lines_[*at].branch == tal::Branch::closed) {
             lines_[*at].branch = tal::Branch::open;
             lines_[*at].filled = false;
-            told(tal::Changes{tal::Changes::Kind::changed, *at, 1});
+            tell(tal::Changes{tal::Changes::Kind::changed, *at, 1});
 
             co_await list_under(here);
         }
@@ -256,7 +256,7 @@ tal::Task<tal::Path> FolderTree::create_folder(tal::Path folder) {
         lines_.erase(lines_.begin() + static_cast<std::ptrdiff_t>(*row + 1), lines_.begin() + static_cast<std::ptrdiff_t>(end));
         lines_[*row].branch = tal::Branch::open;
         lines_[*row].filled = false;
-        told(tal::Changes{tal::Changes::Kind::reset});
+        tell(tal::Changes{tal::Changes::Kind::reset});
 
         co_await list_under(folder);
     }
@@ -272,7 +272,7 @@ std::optional<std::size_t> FolderTree::pend(std::optional<std::size_t> under) {
             if (under && *under > row) --*under;
 
             lines_.erase(lines_.begin() + static_cast<std::ptrdiff_t>(row));
-            told(tal::Changes{tal::Changes::Kind::removed, row, 1});
+            tell(tal::Changes{tal::Changes::Kind::removed, row, 1});
 
             break;
         }
@@ -286,7 +286,7 @@ std::optional<std::size_t> FolderTree::pend(std::optional<std::size_t> under) {
     made.filled = true;
     made.pending = true;
     lines_.insert(lines_.begin() + static_cast<std::ptrdiff_t>(*under + 1), std::move(made));
-    told(tal::Changes{tal::Changes::Kind::inserted, *under + 1, 1});
+    tell(tal::Changes{tal::Changes::Kind::inserted, *under + 1, 1});
 
     return *under + 1;
 }
@@ -459,7 +459,7 @@ tal::Task<void> FolderTree::list_network(Place under) {
 
     if (!trouble.empty()) {
         lines_[*row].branch = tal::Branch::closed;
-        told(tal::Changes{tal::Changes::Kind::changed, *row, 1});
+        tell(tal::Changes{tal::Changes::Kind::changed, *row, 1});
 
         co_return;
     }
@@ -474,7 +474,7 @@ void FolderTree::fill(std::size_t row, std::vector<Line> found) {
 
     if (found.empty()) {
         lines_[row].branch = tal::Branch::leaf;
-        told(tal::Changes{tal::Changes::Kind::changed, row, 1});
+        tell(tal::Changes{tal::Changes::Kind::changed, row, 1});
 
         return;
     }
@@ -484,7 +484,7 @@ void FolderTree::fill(std::size_t row, std::vector<Line> found) {
     const std::size_t many = found.size();
 
     lines_.insert(lines_.begin() + static_cast<std::ptrdiff_t>(row + 1), std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
-    told(tal::Changes{tal::Changes::Kind::inserted, row + 1, many});
+    tell(tal::Changes{tal::Changes::Kind::inserted, row + 1, many});
 }
 
 // Opens the row of a share not reached yet, `row`, "connecting…" after it, and reaches the share
@@ -494,7 +494,7 @@ void FolderTree::reach_share(std::size_t row) {
     if (const std::optional<std::size_t> was = reaching_row(); was && *was != row) {
         lines_[*was].branch = tal::Branch::closed;
         lines_[*was].note.clear();
-        told(tal::Changes{tal::Changes::Kind::changed, *was, 1});
+        tell(tal::Changes{tal::Changes::Kind::changed, *was, 1});
     }
 
     Line& one = lines_[row];
@@ -504,7 +504,7 @@ void FolderTree::reach_share(std::size_t row) {
     one.filled = false;
     one.note = said::tree::reaching();
     reaching_ = share;
-    told(tal::Changes{tal::Changes::Kind::changed, row, 1});
+    tell(tal::Changes{tal::Changes::Kind::changed, row, 1});
     reach_->reach(share);
 }
 
@@ -542,7 +542,7 @@ void FolderTree::show_reach() {
         one.note = said::tree::reaching();
     }
 
-    told(tal::Changes{tal::Changes::Kind::changed, *row, 1});
+    tell(tal::Changes{tal::Changes::Kind::changed, *row, 1});
 }
 
 // The share being reached went: its row holds `path`, the folder it was reached at, whose folders
@@ -556,7 +556,7 @@ void FolderTree::take_reached(const tal::Path& path) {
 
     lines_[*row].where = path;
     lines_[*row].note.clear();
-    told(tal::Changes{tal::Changes::Kind::changed, *row, 1});
+    tell(tal::Changes{tal::Changes::Kind::changed, *row, 1});
     reads_.run(list_under(path));
 }
 
@@ -649,7 +649,7 @@ tal::Task<void> FolderTree::refresh(tal::Path folder) {
 
         one.depth = depth + 1;
         lines_.insert(lines_.begin() + static_cast<std::ptrdiff_t>(at), std::move(one));
-        told(tal::Changes{tal::Changes::Kind::inserted, at, 1});
+        tell(tal::Changes{tal::Changes::Kind::inserted, at, 1});
     }
 
     const bool any = *row + 1 < lines_.size() && lines_[*row + 1].depth > depth;
@@ -657,7 +657,7 @@ tal::Task<void> FolderTree::refresh(tal::Path folder) {
 
     if (lines_[*row].branch != now) {
         lines_[*row].branch = now;
-        told(tal::Changes{tal::Changes::Kind::changed, *row, 1});
+        tell(tal::Changes{tal::Changes::Kind::changed, *row, 1});
     }
 }
 
@@ -668,7 +668,7 @@ void FolderTree::remove_rows(std::size_t from, std::size_t end) {
     for (std::size_t at = from; at < end; ++at) watches_.erase(lines_[at].where.text());
 
     lines_.erase(lines_.begin() + static_cast<std::ptrdiff_t>(from), lines_.begin() + static_cast<std::ptrdiff_t>(end));
-    told(tal::Changes{tal::Changes::Kind::removed, from, end - from});
+    tell(tal::Changes{tal::Changes::Kind::removed, from, end - from});
 }
 
 // A tree of `model` in the class "tree", with the lines of its branches: a volume's row ends with
@@ -906,7 +906,7 @@ void BrowseForm::take_key(tal::KeyEvent& what) {
         typed_.erase(at);
     } else if (const char32_t letter = mods == tal::Mods{} || mods == tal::Mods{.shift = true} ? what.key.letter() : 0; letter >= U' ') {
         what.take();
-        tal::text::encoded(typed_, letter);
+        tal::text::append_utf8(typed_, letter);
     } else {
         typed_.clear();
         jump_->text = std::string{};

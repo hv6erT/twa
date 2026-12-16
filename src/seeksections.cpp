@@ -281,7 +281,7 @@ public:
         if (made == rows_) return;
 
         rows_ = std::move(made);
-        told(tal::Changes{tal::Changes::Kind::reset});
+        tell(tal::Changes{tal::Changes::Kind::reset});
     }
 
 private:
@@ -782,7 +782,7 @@ public:
     void bind(const EpisodesPairing* pairing) { pairing_ = pairing; }
 
     // The rows changed.
-    void tell_reset() { told(tal::Changes{tal::Changes::Kind::reset}); }
+    void tell_reset() { tell(tal::Changes{tal::Changes::Kind::reset}); }
 
 private:
     const EpisodesPairing* pairing_ = nullptr;
@@ -904,7 +904,7 @@ public:
     void bind(std::vector<DoubledRow> rows, std::vector<std::string> marked) {
         rows_ = std::move(rows);
         marked_ = std::move(marked);
-        told(tal::Changes{tal::Changes::Kind::reset});
+        tell(tal::Changes{tal::Changes::Kind::reset});
     }
 
 private:

@@ -62,7 +62,7 @@ public:
     // Shows `made` in place of what it showed.
     void set(std::vector<Completion> made) {
         shown_ = std::move(made);
-        told(tal::Changes{tal::Changes::Kind::reset});
+        tell(tal::Changes{tal::Changes::Kind::reset});
     }
 
 private:

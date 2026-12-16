@@ -1445,7 +1445,7 @@ public:
         else if (narrowed && !folded.empty()) base_.push_back(Line{Kind::folded, 0, said::sheet::folded(folded), {}});
 
         lines_ = base_;
-        told(tal::Changes{tal::Changes::Kind::reset});
+        tell(tal::Changes{tal::Changes::Kind::reset});
     }
 
     // Puts the lines `aids` under the line `under` (in place of those there were), or takes them
@@ -1455,7 +1455,7 @@ public:
 
         if (under && *under < lines_.size()) lines_.insert(lines_.begin() + static_cast<std::ptrdiff_t>(*under + 1), aids.begin(), aids.end());
 
-        told(tal::Changes{tal::Changes::Kind::reset});
+        tell(tal::Changes{tal::Changes::Kind::reset});
     }
 
     // The line `row`, or none past the end.
@@ -1464,7 +1464,7 @@ public:
     // The spinner shows `frame` now.
     void show_frame(std::string_view frame) {
         frame_ = frame;
-        told(tal::Changes{tal::Changes::Kind::changed, 0, lines_.size()});
+        tell(tal::Changes{tal::Changes::Kind::changed, 0, lines_.size()});
     }
 
     // The first line of the section `section`, or none when it has none in sight.
@@ -1615,13 +1615,13 @@ public:
         narrowed_ = narrowed;
         busy_ = std::move(busy);
         reading_ = reading;
-        told(tal::Changes{tal::Changes::Kind::reset});
+        tell(tal::Changes{tal::Changes::Kind::reset});
     }
 
     // The spinner shows `frame` now.
     void show_frame(std::string_view frame) {
         frame_ = frame;
-        told(tal::Changes{tal::Changes::Kind::changed, 0, rows()});
+        tell(tal::Changes{tal::Changes::Kind::changed, 0, rows()});
     }
 
     [[nodiscard]] std::size_t rows() const override { return sections_.size() + (reading_ ? 1 : 0); }
@@ -1669,7 +1669,7 @@ public:
         if (acts == acts_) return;
 
         acts_ = std::move(acts);
-        told(tal::Changes{tal::Changes::Kind::reset});
+        tell(tal::Changes{tal::Changes::Kind::reset});
     }
 
     // The action `row`, or none past the end.
@@ -2939,14 +2939,14 @@ public:
         if (row >= values_.size()) return;
 
         values_[row] = std::move(value);
-        told(tal::Changes{tal::Changes::Kind::changed, row, 1});
+        tell(tal::Changes{tal::Changes::Kind::changed, row, 1});
     }
 
     // Numbers the entries in their order from 1, each "n/count".
     void number() {
         for (std::size_t at = 0; at < values_.size(); ++at) values_[at] = std::to_string(at + 1) + "/" + std::to_string(values_.size());
 
-        told(tal::Changes{tal::Changes::Kind::reset});
+        tell(tal::Changes{tal::Changes::Kind::reset});
     }
 
     [[nodiscard]] std::size_t rows() const override { return names_.size(); }

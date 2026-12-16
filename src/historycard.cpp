@@ -142,7 +142,7 @@ public:
     // Holds `made` in place of the lines there were.
     void set(std::vector<tal::Entry> made) {
         rows_ = std::move(made);
-        told(tal::Changes{tal::Changes::Kind::reset});
+        tell(tal::Changes{tal::Changes::Kind::reset});
     }
 
     // The text of the line `row`.

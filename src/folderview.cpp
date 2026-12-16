@@ -463,7 +463,7 @@ void FolderView::jump_to_typed(char32_t letter) {
 
     if (now - typed_at_ > 1s) typed_.clear();
 
-    tal::text::encoded(typed_, letter);
+    tal::text::append_utf8(typed_, letter);
     typed_at_ = now;
     folder().search(typed_);
 }

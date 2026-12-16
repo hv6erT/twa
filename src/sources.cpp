@@ -208,7 +208,7 @@ public:
     Wiping& operator=(const Wiping&) = delete;
 
     // Wipes the secret.
-    ~Wiping() { tal::crypto::wiped(secret_); }
+    ~Wiping() { tal::crypto::wipe(secret_); }
 
 private:
     std::string& secret_;

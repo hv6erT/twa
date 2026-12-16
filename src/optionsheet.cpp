@@ -42,7 +42,7 @@ public:
 
     void set(std::vector<std::vector<tal::Entry>> made) {
         rows_ = std::move(made);
-        told(tal::Changes{tal::Changes::Kind::reset});
+        tell(tal::Changes{tal::Changes::Kind::reset});
     }
 
 private:

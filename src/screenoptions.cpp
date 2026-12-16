@@ -498,7 +498,7 @@ void Screen::ask_key(std::string source) {
 
     hooks_.add(form->on<KeyGiven>([this, held, source](KeyGiven& what) {
         works_.run(keep_key(held, source, std::move(what.key), what.checked));
-        tal::crypto::wiped(what.key);
+        tal::crypto::wipe(what.key);
     }));
     hooks_.add(form->on<KeyForgotten>([this, held, source](KeyForgotten&) { works_.run(keep_key(held, source, std::nullopt, false)); }));
 
@@ -542,7 +542,7 @@ tal::Task<void> Screen::keep_key(std::weak_ptr<KeyForm> form, std::string source
             else if (window != nullptr && hearing) window->refuse(said::sources::key_refused(source_named(source), std::to_string(answer.status), refusal_of(answer)) + " " + said::sources::key_user_acoustid());
             else if (window != nullptr) window->refuse(said::sources::key_refused(source_named(source), std::to_string(answer.status), refusal_of(answer)));
 
-            tal::crypto::wiped(*key);
+            tal::crypto::wipe(*key);
 
             co_return;
         }
@@ -555,7 +555,7 @@ tal::Task<void> Screen::keep_key(std::weak_ptr<KeyForm> form, std::string source
         trouble = why.what();
     }
 
-    if (key) tal::crypto::wiped(*key);
+    if (key) tal::crypto::wipe(*key);
 
     const std::shared_ptr<KeyForm> window = form.lock();
 

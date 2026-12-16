@@ -866,7 +866,7 @@ LoginForm::LoginForm(std::string address, std::string server, std::string user, 
 
         password_->text = std::string{};
         notify(given);
-        tal::crypto::wiped(given.password);
+        tal::crypto::wipe(given.password);
     }));
     heard_.add(show_->on<tal::Run>([this](tal::Run&) {
         password_->hidden = !*password_->hidden;

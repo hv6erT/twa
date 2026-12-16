@@ -733,7 +733,7 @@ bool Journal::read(std::string_view text) {
 
     for (const Record& one : records_) next_ = std::max(next_, one.id + 1);
 
-    told(tal::Changes{tal::Changes::Kind::reset});
+    tell(tal::Changes{tal::Changes::Kind::reset});
 
     return true;
 }
@@ -884,7 +884,7 @@ void Journal::add_record(Record made) {
         reset = true;
     }
 
-    told(reset ? tal::Changes{tal::Changes::Kind::reset} : tal::Changes{tal::Changes::Kind::inserted, 0, 1});
+    tell(reset ? tal::Changes{tal::Changes::Kind::reset} : tal::Changes{tal::Changes::Kind::inserted, 0, 1});
 
     Noted noted{told_of};
 
@@ -898,7 +898,7 @@ void Journal::set_most(std::size_t many) {
     if (records_.size() <= most_) return;
 
     records_.erase(records_.begin(), records_.end() - static_cast<std::ptrdiff_t>(most_));
-    told(tal::Changes{tal::Changes::Kind::reset});
+    tell(tal::Changes{tal::Changes::Kind::reset});
 
     if (log_.kept() && !newer_) log_.rewrite(written());
 }
@@ -908,7 +908,7 @@ void Journal::set_most(std::size_t many) {
 void Journal::keep_record(const Record& one) {
     const auto at = static_cast<std::size_t>(&one - records_.data());
 
-    told(tal::Changes{tal::Changes::Kind::changed, records_.size() - 1 - at, 1});
+    tell(tal::Changes{tal::Changes::Kind::changed, records_.size() - 1 - at, 1});
     log_record(one);
 }
 

@@ -308,7 +308,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
             } else if (letter != 0 && kind == Choice::Kind::open) {
                 std::string typed;
 
-                tal::text::encoded(typed, letter);
+                tal::text::append_utf8(typed, letter);
 
                 if (tal::text::folded(typed) == tal::text::folded(said::choose::key())) (void)workspace_->choose_pane(*workspace_->active(), true);
             }

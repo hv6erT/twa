@@ -20,12 +20,12 @@ PlacesTree::PlacesTree(std::shared_ptr<FolderTree> folders, std::vector<tal::Pat
     list_favourites();
     heard_ = folders_->on<tal::Changes>([this](tal::Changes& what) {
         if (what.kind == tal::Changes::Kind::reset) {
-            told(tal::Changes{tal::Changes::Kind::reset});
+            tell(tal::Changes{tal::Changes::Kind::reset});
 
             return;
         }
 
-        told(tal::Changes{what.kind, what.from + first(), what.count});
+        tell(tal::Changes{what.kind, what.from + first(), what.count});
     });
 }
 
@@ -89,14 +89,14 @@ std::optional<tal::Path> PlacesTree::place(std::size_t row) const {
 void PlacesTree::set_favourites(std::vector<tal::Path> given) {
     favourites_ = std::move(given);
     list_favourites();
-    told(tal::Changes{tal::Changes::Kind::reset});
+    tell(tal::Changes{tal::Changes::Kind::reset});
 }
 
 // Holds `given` as the known folders, each with the name it is shown by, the rows told anew.
 void PlacesTree::hold_known(std::vector<std::pair<tal::Path, std::string>> given) {
     known_ = std::move(given);
     list_favourites();
-    told(tal::Changes{tal::Changes::Kind::reset});
+    tell(tal::Changes{tal::Changes::Kind::reset});
 }
 
 // Whether `folder` is one of the known folders, which stay among the favourites.
@@ -765,7 +765,7 @@ void TreeView::answer_key(tal::KeyEvent& what) {
         typed_.erase(at);
     } else if (const char32_t letter = mods == tal::Mods{} || mods == tal::Mods{.shift = true} ? what.key.letter() : 0; letter > U' ') {
         what.take();
-        tal::text::encoded(typed_, letter);
+        tal::text::append_utf8(typed_, letter);
     } else {
         typed_.clear();
         jump_->text = std::string{};

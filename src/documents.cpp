@@ -224,7 +224,7 @@ tal::Task<void> DocumentView::read_words() {
 
         for (const tal::docs::Letter& one : got) {
             starts.push_back(piece.size());
-            tal::text::encoded(piece, one.code);
+            tal::text::append_utf8(piece, one.code);
         }
 
         words_.push_back(std::move(piece));

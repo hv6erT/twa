@@ -646,7 +646,7 @@ void FilesSection::show(const Intake& intake, std::size_t item) {
         for (const Settling how : {Settling::replace, Settling::both, Settling::discard, Settling::skip}) {
             std::string letter;
 
-            tal::text::encoded(letter, answer_letter(how));
+            tal::text::append_utf8(letter, answer_letter(how));
             keys += (how == Settling::replace ? " " : " · ") + upper(letter) + " " + tal::text::lowered(answer_said(how, false));
         }
 
@@ -1494,7 +1494,7 @@ void ItemPane::show(std::optional<std::size_t> item) {
         action->enable(std::find(offered.begin(), offered.end(), how) != offered.end());
         std::string key;
 
-        tal::text::encoded(key, answer_letter(how));
+        tal::text::append_utf8(key, answer_letter(how));
         action->set_text(upper(key) + "  " + answer_said(how, one != nullptr && one->clash && one->clash->series));
     }
 

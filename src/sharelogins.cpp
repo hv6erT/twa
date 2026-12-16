@@ -63,7 +63,7 @@ void ShareLogins::ask_login(const LoginAsked& asked) {
     hooks_.add(form->on<LoginGiven>([asking](LoginGiven& what) {
         if (const std::shared_ptr<FolderReach> one = asking.lock()) one->log_in(std::move(what.user), std::move(what.password), what.remember);
 
-        tal::crypto::wiped(what.password);
+        tal::crypto::wipe(what.password);
     }));
     hooks_.add(form->on<tal::Closed>([asking](tal::Closed&) {
         if (const std::shared_ptr<FolderReach> one = asking.lock(); one != nullptr && one->reaching().stage == Reaching::Stage::asking) one->give_up();

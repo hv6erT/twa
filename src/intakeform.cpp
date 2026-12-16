@@ -305,7 +305,7 @@ std::string letter_said(std::size_t place) {
     const char32_t letter = review_letter(place);
     std::string made;
 
-    tal::text::encoded(made, letter >= U'a' && letter <= U'z' ? letter - U'a' + U'A' : letter);
+    tal::text::append_utf8(made, letter >= U'a' && letter <= U'z' ? letter - U'a' + U'A' : letter);
 
     return made;
 }
@@ -412,7 +412,7 @@ public:
         if (made == rows_) return;
 
         rows_ = std::move(made);
-        told(tal::Changes{tal::Changes::Kind::reset});
+        tell(tal::Changes{tal::Changes::Kind::reset});
     }
 
     // The spinners among the signs turned to `frame` (`rows_turned`), the lines they stand on told
@@ -420,7 +420,7 @@ public:
     bool spun(std::string_view frame) {
         const std::optional<std::pair<std::size_t, std::size_t>> turned = rows_turned(rows_, frame);
 
-        if (turned) told(tal::Changes{tal::Changes::Kind::changed, turned->first, turned->second});
+        if (turned) tell(tal::Changes{tal::Changes::Kind::changed, turned->first, turned->second});
 
         return turned.has_value();
     }

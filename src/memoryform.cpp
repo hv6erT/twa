@@ -165,7 +165,7 @@ public:
         if (made == rows_) return;
 
         rows_ = std::move(made);
-        told(tal::Changes{tal::Changes::Kind::reset});
+        tell(tal::Changes{tal::Changes::Kind::reset});
     }
 
     // The spinners among the signs turned to `frame` (`rows_turned`), the lines they stand on told
@@ -173,7 +173,7 @@ public:
     bool spun(std::string_view frame) {
         const std::optional<std::pair<std::size_t, std::size_t>> turned = rows_turned(rows_, frame);
 
-        if (turned) told(tal::Changes{tal::Changes::Kind::changed, turned->first, turned->second});
+        if (turned) tell(tal::Changes{tal::Changes::Kind::changed, turned->first, turned->second});
 
         return turned.has_value();
     }

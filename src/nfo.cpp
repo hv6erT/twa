@@ -185,7 +185,7 @@ void Nfo::set(std::string_view tag, const std::string& value) {
 
     if (found != all.end()) {
         if (value.empty()) all.erase(found);
-        else tal::xml::text(*found, value);
+        else tal::xml::set_text(*found, value);
 
         return;
     }
@@ -195,7 +195,7 @@ void Nfo::set(std::string_view tag, const std::string& value) {
     tal::xml::Node made;
 
     made.name = std::string{tag};
-    tal::xml::text(made, value);
+    tal::xml::set_text(made, value);
     all.push_back(std::move(made));
 }
 
@@ -211,7 +211,7 @@ void Nfo::set(std::string_view tag, const std::vector<std::string>& values) {
         tal::xml::Node one;
 
         one.name = std::string{tag};
-        tal::xml::text(one, value);
+        tal::xml::set_text(one, value);
         made.push_back(std::move(one));
     }
 
@@ -232,7 +232,7 @@ void Nfo::add(std::string_view tag, const std::vector<std::pair<std::string, std
         tal::xml::Node one;
 
         one.name = name;
-        tal::xml::text(one, value);
+        tal::xml::set_text(one, value);
         made.children.push_back(std::move(one));
     }
 
@@ -250,7 +250,7 @@ void Nfo::set_identity(const Identity& known) {
 
     for (tal::xml::Node* one : tal::xml::children(root, "uniqueid"))
         if (const std::string* type = tal::xml::attribute(*one, "type"); type != nullptr && tal::text::lowered(*type) == known.kind) {
-            tal::xml::text(*one, known.id);
+            tal::xml::set_text(*one, known.id);
 
             return;
         }
@@ -258,8 +258,8 @@ void Nfo::set_identity(const Identity& known) {
     tal::xml::Node made;
 
     made.name = "uniqueid";
-    tal::xml::attribute(made, "type", known.kind);
-    tal::xml::text(made, known.id);
+    tal::xml::set_attribute(made, "type", known.kind);
+    tal::xml::set_text(made, known.id);
     root.children.push_back(std::move(made));
 }
 

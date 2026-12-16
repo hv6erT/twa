@@ -82,7 +82,7 @@ std::string decoded_1250(std::string_view bytes) {
 
         const char32_t letter = windows_1250[byte - 0x80U];
 
-        tal::text::encoded(made, letter == 0 ? U'\uFFFD' : letter);
+        tal::text::append_utf8(made, letter == 0 ? U'\uFFFD' : letter);
     }
 
     return made;

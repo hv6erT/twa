@@ -190,7 +190,7 @@ void FolderView::Grid::draw_row(tal::Canvas& onto, std::size_t row, tal::States 
 // part "kind-<kind>" unless the row is marked or aimed at, whose look it takes), then the card's
 // columns; elsewhere the card's columns alone. It tells what the card's rows tell.
 FolderView::Signed::Signed(FolderView& owner) : owner_(owner) {
-    told_ = owner.folder().rows()->on<tal::Changes>([this](tal::Changes& what) { told(tal::Changes{what.kind, what.from, what.count}); });
+    told_ = owner.folder().rows()->on<tal::Changes>([this](tal::Changes& what) { tell(tal::Changes{what.kind, what.from, what.count}); });
 }
 
 // As many as the card's.

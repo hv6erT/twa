@@ -264,7 +264,7 @@ public:
         if (made == rows_) return;
 
         rows_ = std::move(made);
-        told(tal::Changes{tal::Changes::Kind::reset});
+        tell(tal::Changes{tal::Changes::Kind::reset});
     }
 
 private:

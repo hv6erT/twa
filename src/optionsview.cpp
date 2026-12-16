@@ -186,7 +186,7 @@ public:
     // Holds `made` in place of the rows there were.
     void set(std::vector<std::vector<tal::Entry>> made) {
         rows_ = std::move(made);
-        told(tal::Changes{tal::Changes::Kind::reset});
+        tell(tal::Changes{tal::Changes::Kind::reset});
     }
 
 private:
@@ -1103,7 +1103,7 @@ public:
 
                 std::string text = *field_->text;
 
-                tal::text::encoded(text, key.letter());
+                tal::text::append_utf8(text, key.letter());
                 field_->text = text;
             }
         }));
@@ -1572,7 +1572,7 @@ private:
                 std::optional<std::string> key = co_await tal::Port<tal::Secrets>{}->read(std::string{secret});
                 const bool found = key.has_value() && !key->empty();
 
-                if (key) tal::crypto::wiped(*key);
+                if (key) tal::crypto::wipe(*key);
 
                 co_return found;
             } catch (const tal::Trouble&) {
@@ -1781,7 +1781,7 @@ OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
 
             std::string text = *find_->text;
 
-            tal::text::encoded(text, what.key.letter());
+            tal::text::append_utf8(text, what.key.letter());
             find_->text = text;
             find_->cursor = text.size();
             find_->focus();

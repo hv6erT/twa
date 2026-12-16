@@ -30,7 +30,7 @@ std::string best_key() {
     const char32_t letter = review_letter(0);
     std::string made;
 
-    tal::text::encoded(made, letter >= U'a' && letter <= U'z' ? letter - U'a' + U'A' : letter);
+    tal::text::append_utf8(made, letter >= U'a' && letter <= U'z' ? letter - U'a' + U'A' : letter);
 
     return made;
 }
@@ -530,7 +530,7 @@ public:
     // Holds `made` in place of the lines there were.
     void set(std::vector<tal::Entry> made) {
         rows_ = std::move(made);
-        told(tal::Changes{tal::Changes::Kind::reset});
+        tell(tal::Changes{tal::Changes::Kind::reset});
     }
 
     // The text of the line `row`.
