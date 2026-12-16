@@ -142,7 +142,7 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
     hooks_.add(stopping_->on<tal::Run>([this](tal::Run&) { folder().stop(); }));
 
     hooks_.add(card->rows()->on<tal::Changes>([this](tal::Changes&) {
-        if (tal::Document* in = document(); in != nullptr && in->carried() != nullptr) in->shifted();
+        if (tal::Document* in = document(); in != nullptr && in->carried() != nullptr) in->follow_shift();
     }));
 
     hooks_.add(table_->on<tal::Changed>([this](tal::Changed& what) {
@@ -501,7 +501,7 @@ void FolderView::show_state() {
                 spun_since_ = in->now();
                 spinner_ = in->after(150ms, [this](tal::Timer& again) {
                     turn_spinner();
-                    again.again(100ms);
+                    again.restart(100ms);
                 });
             }
         }
@@ -517,7 +517,7 @@ void FolderView::show_state() {
         if (tal::Document* in = document()) {
             measuring_ = in->after(measuring, [this](tal::Timer& again) {
                 folder().measure();
-                again.again(measuring);
+                again.restart(measuring);
             });
         }
     }
@@ -633,7 +633,7 @@ void FolderView::show_notice() {
                 retrying_ = document_in->after(10s, [this](tal::Timer& again) {
                     if (!folder().reading()) folder().retry();
 
-                    again.again(10s);
+                    again.restart(10s);
                 });
 
             break;

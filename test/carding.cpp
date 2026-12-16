@@ -92,7 +92,7 @@ struct Stripped {
 
         space = &document.children().add<Workspace>();
         space->hold({twa::Deck{{folder_of(desk, "/a"), folder_of(desk, "/b"), folder_of(desk, "/c")}, 0}, twa::Deck{{folder_of(desk, "/d")}, 0}}, "cols2");
-        document.sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}, {"select": "pane:mark::card", "style": {"under": true}},
+        document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}, {"select": "pane:mark::card", "style": {"under": true}},
             {"select": "pane:current:mark::card", "style": {"bold": true}}, {"select": "pane:hover::close", "style": {"reverse": true}}, {"select": "target", "style": {"veil": true}},
             {"select": "target:drag", "style": {"reverse": true}}], "glyphs": {}})"));
         scene.show(document);
@@ -196,7 +196,7 @@ TRIAL("Pane: the number and the strip of its cards in the edge") {
     const std::shared_ptr<Card> folder = folder_of(desk, "/b");
     const auto queue = std::make_shared<twa::QueueCard>(std::make_shared<twa::Operations>());
 
-    document.sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
+    document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
     pane.set_number(1);
     pane.hold(twa::Deck{{folder, queue}, 0});
     scene.show(document);
@@ -282,7 +282,7 @@ TRIAL("Pane: cards past the room of its strip") {
 
     Pane& pane = document.children().add<Pane>();
 
-    document.sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
+    document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
     pane.set_number(1);
     pane.hold(twa::Deck{{cards[0], cards[1]}, 0});
     scene.show(document);
@@ -376,7 +376,7 @@ TRIAL("Pane: the strip scrolls a card past the last") {
 
     Pane& pane = document.children().add<Pane>();
 
-    document.sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
+    document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
     pane.set_number(1);
     pane.hold(twa::Deck{cards, 11});
     scene.show(document);
@@ -645,7 +645,7 @@ TRIAL("Pane: the bar on its edge") {
 
     space.hold({twa::Deck{{folder_of(desk, "/many")}, 0}}, "one");
     scene.show(document);
-    document.sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {"pane.thumb": "#", "pane.up": "^", "pane.down": "v"}})"));
+    document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {"pane.thumb": "#", "pane.up": "^", "pane.down": "v"}})"));
     QUIETED(desk.loop);
     scene.wait(0ms);
 

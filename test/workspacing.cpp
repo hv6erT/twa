@@ -131,7 +131,7 @@ TRIAL("Workspace: the layouts, the cards kept as they change") {
     OUGHT(twa::seated(3, 0, 0).empty());
 
     space.hold({decked(desk, {"/a", "/b", "/c"}, 2), decked(desk, {"/d"})}, "cols2");
-    document.sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
+    document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
     scene.show(document);
     QUIETED(desk.loop);
     scene.wait(0ms);
@@ -417,7 +417,7 @@ TRIAL("Workspace: a pane chosen") {
     Workspace& space = document.children().add<Workspace>();
 
     space.hold({decked(desk, {"/a"}), decked(desk, {"/b"})}, "cols2");
-    document.sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}, {"select": "target", "style": {"veil": true}},
+    document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}, {"select": "target", "style": {"veil": true}},
         {"select": "target:hover", "style": {"reverse": true}}], "glyphs": {}})"));
     scene.show(document);
     QUIETED(desk.loop);

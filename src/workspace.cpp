@@ -929,7 +929,7 @@ void Workspace::tick(tal::Timer& self) {
     if (++spring_->ticks < spring_steps) {
         view->set_spring(static_cast<double>(spring_->ticks) / spring_steps);
         view->offer_drop(said::folder::spring(named(spring_->folder)));
-        self.again(spring_step);
+        self.restart(spring_step);
 
         return;
     }

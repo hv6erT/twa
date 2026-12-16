@@ -1645,7 +1645,7 @@ TRIAL("Options: the lines of a sheet, their values and keys") {
     heard.add(sheet.on<twa::LineStepped>([&told](twa::LineStepped& what) { told.push_back("stepped " + std::to_string(what.row) + " " + std::to_string(what.by)); }));
     heard.add(sheet.on<twa::LineTyped>([&told](twa::LineTyped& what) { told.push_back("typed " + std::to_string(what.row) + " " + std::to_string(what.value)); }));
     heard.add(sheet.on<twa::SheetLeft>([&told](twa::SheetLeft& what) { told.push_back(what.up ? "left up" : "left down"); }));
-    document.sheet(twa::Skins{}.named("zmierzch").sheet);
+    document.set_sheet(twa::Skins{}.named("zmierzch").sheet);
     scene.show(document);
     sheet.focus();
     scene.wait(0ms);

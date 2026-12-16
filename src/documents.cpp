@@ -42,7 +42,7 @@ PagesText::PagesText(std::shared_ptr<tal::Text> text) : Pager(std::move(text)) {
 
 // Lights the stretches `all` and brings `here` into the view.
 void PagesText::light(std::vector<tal::Range> all, std::optional<tal::Range> here) {
-    lit(std::move(all));
+    light_stretches(std::move(all));
 
     if (here) show(here->from);
 }
@@ -454,7 +454,7 @@ void DocumentView::step_found(bool back, bool staying) {
 // Goes to the page `which`.
 void DocumentView::go_to_page(std::size_t which) {
     if (leaves_ != nullptr) leaves_->page(which);
-    else if (text_ != nullptr && which < starts_.size()) text_->first(starts_[which]);
+    else if (text_ != nullptr && which < starts_.size()) text_->set_first(starts_[which]);
 
     show_foot();
 }

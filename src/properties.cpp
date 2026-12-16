@@ -2255,7 +2255,7 @@ void PropertiesView::spin(bool loading) {
         if (tal::Document* in = document()) {
             spinner_ = in->after(150ms, [this](tal::Timer& again) {
                 turn_spinner();
-                again.again(100ms);
+                again.restart(100ms);
             });
         }
 

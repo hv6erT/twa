@@ -225,7 +225,7 @@ void Screen::apply_skin() {
     if (in == nullptr || skin.name == skin_shown_) return;
 
     skin_shown_ = skin.name;
-    in->sheet(skin.sheet);
+    in->set_sheet(skin.sheet);
 }
 
 // Speaks the language chosen, with the languages the options offer, and puts every text of the

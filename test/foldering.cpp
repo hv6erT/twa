@@ -390,7 +390,7 @@ TRIAL("FolderView: marks by keys and clicks, kept over a new read and a change o
     (void)viewed(document, card);
 
     scene.show(document);
-    document.sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "table:mark::folder", "style": {"bold": true}}], "glyphs": {}})"));
+    document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "table:mark::folder", "style": {"bold": true}}], "glyphs": {}})"));
     QUIETED(desk.loop);
     scene.wait(0ms);
 
@@ -549,7 +549,7 @@ TRIAL("FolderView: signs of kinds, the room left, the right button marking") {
     (void)viewed(document, card);
 
     scene.show(document);
-    document.sheet(tal::StyleSheet::parsed(R"({"rules": [], "glyphs": {"kind.up": "^", "kind.folder": "/", "kind.text": "="}})"));
+    document.set_sheet(tal::StyleSheet::parsed(R"({"rules": [], "glyphs": {"kind.up": "^", "kind.folder": "/", "kind.text": "="}})"));
     QUIETED(desk.loop);
     scene.wait(0ms);
 

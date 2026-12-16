@@ -1252,7 +1252,7 @@ void IntakeForm::keep_spinning() {
     if (spinner_.waiting() || in == nullptr) return;
 
     spinner_ = in->after(std::chrono::milliseconds{100}, [this](tal::Timer& again) {
-        if (turn_spinners()) again.again(std::chrono::milliseconds{100});
+        if (turn_spinners()) again.restart(std::chrono::milliseconds{100});
     });
 }
 
