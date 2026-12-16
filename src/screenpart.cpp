@@ -7,7 +7,7 @@ std::string shown_name(const tal::Path& one) { return one.name().empty() ? one.t
 
 // Opens `window` over the screen (`WindowWanted`, which the screen hears); whether it opened, which
 // it does not when the screen lies in no layers.
-bool ScreenPart::shown(std::shared_ptr<tal::Window> window) const {
+bool ScreenPart::open_window(std::shared_ptr<tal::Window> window) const {
     WindowWanted wanted{std::move(window)};
 
     bell_.ring(wanted);

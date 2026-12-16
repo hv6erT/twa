@@ -36,7 +36,7 @@ void ShareLogins::forgetting(const tal::fs::Share& share) {
         journal_->note_forgotten(address);
         show_places();
     }));
-    (void)shown(asking);
+    (void)open_window(asking);
 }
 
 // A login asked for by a part that reaches a share (`LoginAsked`: a folder card's or a tree's
@@ -77,7 +77,7 @@ void ShareLogins::ask_login(const LoginAsked& asked) {
         else window->refuse(what.refused);
     }));
 
-    if (shown(form)) form->focus_first();
+    if (open_window(form)) form->focus_first();
 }
 
 // Another login of the share of `asked` where the system has no window of its own (gio on Linux):

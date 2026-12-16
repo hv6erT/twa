@@ -52,7 +52,7 @@ bool frame_turned(std::string& text, std::size_t at, std::string_view frame) {
 // The spinners in the labels under `within` (itself too) turned to `frame`: where a mark of the
 // part "busy" starts with a frame, and in a label of the class "busy" its first frame past the
 // spaces; whether any turned.
-bool spinners_turned(tal::Node& within, std::string_view frame) {
+bool turn_spinners_in(tal::Node& within, std::string_view frame) {
     bool any = false;
 
     if (auto* label = dynamic_cast<tal::Label*>(&within)) {
@@ -73,7 +73,7 @@ bool spinners_turned(tal::Node& within, std::string_view frame) {
         any = turned;
     }
 
-    for (tal::Node& one : within.children()) any = spinners_turned(one, frame) || any;
+    for (tal::Node& one : within.children()) any = turn_spinners_in(one, frame) || any;
 
     return any;
 }

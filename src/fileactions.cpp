@@ -168,7 +168,7 @@ void FileActions::ask_about_den(tal::Port<tal::fs::Files> files, tal::Path root,
         tell(asked);
     }));
 
-    if (shown(question))
+    if (open_window(question))
         if (tal::Button* first = button_of(*question, *kept)) hooks_.add(standing(*question, *first));
 }
 
@@ -217,7 +217,7 @@ void FileActions::throw_away(tal::Port<tal::fs::Files> files, std::vector<tal::f
 
     hooks_.add(remove->on<tal::Run>([discarding, entries](tal::Run&) { discarding(entries); }));
 
-    if (shown(question))
+    if (open_window(question))
         if (tal::Button* kept = button_of(*question, *cancel)) hooks_.add(standing(*question, *kept));
 }
 
@@ -278,7 +278,7 @@ void FileActions::tell_naming(const std::weak_ptr<Card>& card, bool making) {
 // makes the folder `to`); done, the naming ends; refused, the card hears why and the name waits
 // for a better one.
 tal::Task<void> FileActions::give_name(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to) {
-    tal::Task<std::string> naming = renaming(std::move(files), card, std::move(from), std::move(to));
+    tal::Task<std::string> naming = rename_entry(std::move(files), card, std::move(from), std::move(to));
     const std::string trouble = co_await std::move(naming);
     const std::shared_ptr<Card> one = card.lock();
     auto* held = dynamic_cast<Nameable*>(one.get());
@@ -293,7 +293,7 @@ tal::Task<void> FileActions::give_name(std::weak_ptr<Card> card, tal::Port<tal::
 // something else stands there. Done, the journal notes it (not a name left as it was) and the
 // folder card `card` reads its folder again with the cursor on the new name. What stood in the
 // way, or nothing when it was done. A tree `card` is read again, its cursor on the new folder.
-tal::Task<std::string> FileActions::renaming(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to) {
+tal::Task<std::string> FileActions::rename_entry(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to) {
     std::string trouble;
 
     try {
@@ -346,7 +346,7 @@ void FileActions::carry_over() {
 
     auto ok = std::make_shared<tal::Action>("OK");
 
-    (void)shown(std::make_shared<tal::Message>(said::sheet::title(), said::forms::carry_none(), std::vector<std::shared_ptr<tal::Action>>{ok}));
+    (void)open_window(std::make_shared<tal::Message>(said::sheet::title(), said::forms::carry_none(), std::vector<std::shared_ptr<tal::Action>>{ok}));
 }
 
 // A card of properties asks to save `changes` (`SaveAsked`): planned (`planned`) and done as one
@@ -648,7 +648,7 @@ void FileActions::ask(std::shared_ptr<Operation> one) {
         ask();
     }));
 
-    if (shown(form)) form->focus_first();
+    if (open_window(form)) form->focus_first();
 }
 
 // How long the foot of the screen says how the queue ended.
@@ -792,7 +792,7 @@ void FileActions::stop(const std::shared_ptr<Operation>& one) {
     hooks_.add(pause->on<tal::Run>([asked](tal::Run&) {
         if (const std::shared_ptr<Operation> held = asked.lock()) held->pause();
     }));
-    if (shown(question))
+    if (open_window(question))
         if (tal::Button* chosen = button_of(*question, *stop)) hooks_.add(standing(*question, *chosen));
 }
 

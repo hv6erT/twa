@@ -290,7 +290,7 @@ private:
 
     tal::Task<Answer> settle_question(Question one);
 
-    tal::Task<tal::Path> vacant(tal::Path taken);
+    [[nodiscard]] tal::Task<tal::Path> vacant(tal::Path taken) const;
 
     [[nodiscard]] std::optional<Answer> remembered(const Question& one) const;
 

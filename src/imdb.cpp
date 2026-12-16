@@ -907,7 +907,7 @@ const std::vector<std::uint32_t>& ImdbIndex::genres() const { return held_->genr
 std::size_t ImdbIndex::size() const { return held_->numbers.size(); }
 
 // The text at `at` among the texts.
-tal::Task<std::string> ImdbIndex::text_at(std::uint32_t at) {
+tal::Task<std::string> ImdbIndex::text_at(std::uint32_t at) const {
     if (at == no_text || at == 0) co_return std::string{};
 
     const tal::Bytes head = co_await whole_read(held_->file, held_->places.texts + at, 2);
@@ -921,7 +921,7 @@ tal::Task<std::string> ImdbIndex::text_at(std::uint32_t at) {
 }
 
 // The title at `at` among the titles, with its texts.
-tal::Task<ImdbTitle> ImdbIndex::title_at(std::uint32_t at) {
+tal::Task<ImdbTitle> ImdbIndex::title_at(std::uint32_t at) const {
     const tal::Bytes record = co_await whole_read(held_->file, held_->places.titles + title_size * at, title_size);
 
     ImdbTitle made;
@@ -957,7 +957,7 @@ tal::Task<ImdbTitle> ImdbIndex::title_at(std::uint32_t at) {
 }
 
 // The titles the word of hash `word` stands in, in order; none for a word no title has.
-tal::Task<std::vector<std::uint32_t>> ImdbIndex::posted(std::uint64_t word) {
+tal::Task<std::vector<std::uint32_t>> ImdbIndex::posted(std::uint64_t word) const {
     const auto found = std::lower_bound(held_->words.begin(), held_->words.end(), word, [](const Held::Word& one, std::uint64_t wanted) { return one.hash < wanted; });
     std::vector<std::uint32_t> made;
 
@@ -990,7 +990,7 @@ bool fitting_year(const ImdbTitle& one, Form form, std::optional<int> year) {
 
 // The titles at `places` of `form` and fitting `year`, each once, the most voted first, at most
 // `most`.
-tal::Task<std::vector<ImdbTitle>> ImdbIndex::fitting(Form form, std::optional<int> year, std::vector<std::uint32_t> places, std::size_t most) {
+tal::Task<std::vector<ImdbTitle>> ImdbIndex::fitting(Form form, std::optional<int> year, std::vector<std::uint32_t> places, std::size_t most) const {
     std::sort(places.begin(), places.end());
     places.erase(std::unique(places.begin(), places.end()), places.end());
 
@@ -1013,7 +1013,7 @@ tal::Task<std::vector<ImdbTitle>> ImdbIndex::fitting(Form form, std::optional<in
 // original title or other title is the same once normalized; failing those, the titles holding
 // every word of it, from the rarest word. A `year` keeps those that began within a year of it, and
 // series that ran through it.
-tal::Task<std::vector<ImdbTitle>> ImdbIndex::sought(Form form, std::string title, std::optional<int> year, std::size_t most) {
+tal::Task<std::vector<ImdbTitle>> ImdbIndex::sought(Form form, std::string title, std::optional<int> year, std::size_t most) const {
     const std::string normal = normalized(title);
     std::vector<ImdbTitle> made;
 
@@ -1073,7 +1073,7 @@ tal::Task<std::optional<ImdbTitle>> ImdbIndex::found(std::string id) {
 
 // The episodes of the series `id`, in order of season and number; none for a film or a series the
 // index does not hold.
-tal::Task<std::vector<ImdbEpisode>> ImdbIndex::episodes(std::string id) {
+tal::Task<std::vector<ImdbEpisode>> ImdbIndex::episodes(std::string id) const {
     std::vector<ImdbEpisode> made;
     const std::optional<std::uint32_t> number = imdb_number(id);
 
@@ -1109,7 +1109,7 @@ tal::Task<std::vector<ImdbEpisode>> ImdbIndex::episodes(std::string id) {
 
 // The numbers of the films of the index with at least `least` votes, in order, read from its
 // titles section by section.
-tal::Task<std::vector<std::uint32_t>> ImdbIndex::films_voted(std::uint32_t least) {
+tal::Task<std::vector<std::uint32_t>> ImdbIndex::films_voted(std::uint32_t least) const {
     constexpr std::size_t titles_at_once = 4096;
     std::vector<std::uint32_t> made;
 

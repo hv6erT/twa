@@ -490,7 +490,7 @@ private:
 
     [[nodiscard]] tal::Task<std::vector<Track>> album_measured(tal::Path folder, std::string place, std::string print, int now);
 
-    [[nodiscard]] tal::Task<std::vector<AlbumRelease>> album_editions(std::optional<AlbumRelease> chosen, std::vector<Track> tracks, std::vector<tal::fs::Entry> files);
+    [[nodiscard]] tal::Task<std::vector<AlbumRelease>> album_editions(std::optional<AlbumRelease> chosen, std::vector<Track> tracks, std::vector<tal::fs::Entry> files) const;
 
     [[nodiscard]] tal::Task<void> keep_memory();
 

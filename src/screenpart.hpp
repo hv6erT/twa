@@ -53,7 +53,7 @@ public:
 protected:
     ~ScreenPart() = default;
 
-    bool shown(std::shared_ptr<tal::Window> window) const;
+    bool open_window(std::shared_ptr<tal::Window> window) const;
 
     void tell(tal::Event& one) const { bell_.ring(one); }
 

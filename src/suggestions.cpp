@@ -2257,7 +2257,7 @@ tal::Task<std::vector<Track>> Suggestions::album_measured(tal::Path folder, std:
 // release the review chose (`chosen`), else of the release its tracks name the most, else of the
 // release or the group its album.nfo names; asked again after 30 days. None when no group is known
 // or the sources fail.
-tal::Task<std::vector<AlbumRelease>> Suggestions::album_editions(std::optional<AlbumRelease> chosen, std::vector<Track> tracks, std::vector<tal::fs::Entry> files) {
+tal::Task<std::vector<AlbumRelease>> Suggestions::album_editions(std::optional<AlbumRelease> chosen, std::vector<Track> tracks, std::vector<tal::fs::Entry> files) const {
     const std::shared_ptr<Inquiry> inquiry = intake_->music_inquiry();
     std::string group = chosen ? chosen->group_id : std::string{};
     std::string release;

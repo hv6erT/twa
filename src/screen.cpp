@@ -849,7 +849,7 @@ void Screen::ask_card_folder(Pane& pane) {
 
     hooks_.add(form->on<OpenChosen>([this, asking, held](OpenChosen& what) { works_.run(open_card_at(asking, held, what.folder)); }));
     hooks_.add(form->on<BrowseAsked>([this, asking](BrowseAsked& what) {
-        hooks_.add(browsing(files_, what.folder, true)->on<BrowseChosen>([asking](BrowseChosen& chosen) {
+        hooks_.add(open_browsing(files_, what.folder, true)->on<BrowseChosen>([asking](BrowseChosen& chosen) {
             if (const std::shared_ptr<OpenForm> window = asking.lock()) window->take_browsed(chosen.path);
         }));
     }));
@@ -942,7 +942,7 @@ tal::Task<void> Screen::go_to(std::weak_ptr<GoForm> form, std::string typed) {
 // which may choose this computer itself when `computer` says so, hidden folders shown as the
 // options show hidden entries in cards, the network with the places kept, whose logins the screen
 // asks for; the window, whose choice is told as `BrowseChosen`.
-std::shared_ptr<BrowseForm> Screen::browsing(tal::Port<tal::fs::Files> files, const tal::Path& from, bool computer, Browsing choosing) {
+std::shared_ptr<BrowseForm> Screen::open_browsing(tal::Port<tal::fs::Files> files, const tal::Path& from, bool computer, Browsing choosing) {
     auto browse = std::make_shared<BrowseForm>(std::move(files), from, pane_folders(), computer, choosing, options_->listing().hidden);
 
     browse->set_places(workspace_->places_held());
@@ -1182,7 +1182,7 @@ std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> Screen::fill_s
 
 // A position of a menu for the command `id`, with `letter`: its text, icon and key, whether it is
 // destructive and enabled, as the command's.
-std::shared_ptr<tal::Action> Screen::position_of(const std::string& id, std::optional<char32_t> letter) {
+std::shared_ptr<tal::Action> Screen::position_of(const std::string& id, std::optional<char32_t> letter) const {
     const std::shared_ptr<tal::Action> command = commands_.find(id);
     auto one = std::make_shared<tal::Action>(command->text(), letter, command->key());
 
@@ -1222,7 +1222,7 @@ tal::Task<void> Screen::show_folder_properties(tal::Port<tal::fs::Files> files, 
     tal::Task<std::optional<tal::fs::Entry>> looking = files->look(folder);
     std::optional<tal::fs::Entry> entry = co_await std::move(looking);
     Pane* from = workspace_->active();
-    Pane* other = from != nullptr ? beside(*from) : nullptr;
+    Pane* other = from != nullptr ? open_pane_beside(*from) : nullptr;
 
     if (other == nullptr || !entry) co_return;
 
@@ -1386,7 +1386,7 @@ void Screen::follow_with(std::string_view asked) {
             return;
         }
 
-    Pane* other = beside(*from);
+    Pane* other = open_pane_beside(*from);
 
     if (other == nullptr) return;
 
@@ -1405,7 +1405,7 @@ void Screen::follow_with(std::string_view asked) {
 // A new card of the properties for the folder card `source`: in a library of music the album card,
 // else the card of the properties, with the filter, switches and pin it had the last time one
 // gave its place to an album card (`refit`).
-std::shared_ptr<Following> Screen::properties_for(const FolderCard& source) {
+std::shared_ptr<Following> Screen::properties_for(const FolderCard& source) const {
     if (source.music()) return std::make_shared<AlbumCard>(source.files(), consulted(true));
 
     if (!properties_kept_) return std::make_shared<PropertiesCard>(source.files());
@@ -1493,7 +1493,7 @@ void Screen::relocate(const std::vector<Operation::Trace>& traces, bool undoing)
 
 // The pane for a card that goes with what `from` shows: the pane used most lately but `from`, the
 // workspace laid out in two columns first when it has one pane; none when there is still no other.
-Pane* Screen::beside(const Pane& from) {
+Pane* Screen::open_pane_beside(const Pane& from) {
     if (workspace_->panes().size() == 1) workspace_->lay("cols2");
 
     for (Pane* one : workspace_->recent())
@@ -1573,7 +1573,7 @@ void Screen::run_program(const tal::Command& command, const tal::Path& file) {
 // which takes the focus.
 void Screen::open_console(const tal::Command& command, const tal::Path& file) {
     Pane* from = workspace_->active();
-    Pane* into = from != nullptr ? beside(*from) : nullptr;
+    Pane* into = from != nullptr ? open_pane_beside(*from) : nullptr;
 
     if (into == nullptr) return;
 
@@ -1637,7 +1637,7 @@ void Screen::show_tree() {
             return;
         }
 
-    Pane* into = card != nullptr ? beside(*from) : from;
+    Pane* into = card != nullptr ? open_pane_beside(*from) : from;
 
     if (into == nullptr) return;
 
@@ -1670,7 +1670,7 @@ void Screen::open_from_tree(const tal::Path& folder) {
         return;
     }
 
-    Pane* into = beside(*from);
+    Pane* into = open_pane_beside(*from);
 
     if (into == nullptr) return;
 
@@ -2184,7 +2184,7 @@ tal::Task<void> Screen::offer_programs(tal::Path file) {
         works_.run(await_opening(file, desktop_->open_with(file, what.program)));
     }));
     hooks_.add(form->on<ProgramNamed>([this, file, extension](ProgramNamed& what) {
-        hooks_.add(browsing(files_, file.parent(), false, Browsing::program)->on<BrowseChosen>([this, file, extension, always = what.always](BrowseChosen& chosen) {
+        hooks_.add(open_browsing(files_, file.parent(), false, Browsing::program)->on<BrowseChosen>([this, file, extension, always = what.always](BrowseChosen& chosen) {
             if (always) options_->rule(extension, Rule{std::string{chosen.path.name()}, {}, std::string{chosen.path.stored()}});
 
             works_.run(await_opening(file, desktop_->open_by(file, chosen.path)));
@@ -2316,7 +2316,7 @@ void Screen::ask_destination(Operation::Kind kind) {
 
     hooks_.add(form->on<DestinationChosen>([this, kind, files, entries](DestinationChosen& what) { works_.run(aim(kind, files, entries, what.folder)); }));
     hooks_.add(form->on<BrowseAsked>([this, files, held](BrowseAsked& what) {
-        hooks_.add(browsing(files, what.folder, false)->on<BrowseChosen>([held](BrowseChosen& chosen) {
+        hooks_.add(open_browsing(files, what.folder, false)->on<BrowseChosen>([held](BrowseChosen& chosen) {
             if (const std::shared_ptr<DestinationForm> asking = held.lock()) asking->take_browsed(chosen.path);
         }));
     }));

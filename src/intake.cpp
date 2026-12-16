@@ -212,7 +212,7 @@ tal::Task<void> Intake::await_recognition() {
 // The folder the item `item` of the folder last recognized stands for when it only holds others: of
 // music, the folder of an artist (its albums under it); of films, a folder the library does not
 // recognize (so with no film of its own) with folders in it. None for any other.
-tal::Task<std::optional<tal::Path>> Intake::container_of(std::size_t item) {
+tal::Task<std::optional<tal::Path>> Intake::container_of(std::size_t item) const {
     const tal::fs::Entry entry = items_[item].entry;
     const Recognized* said = recognition_->of(items_[item].name);
 
@@ -1159,7 +1159,7 @@ tal::Task<void> Intake::inquire_album(std::size_t item) {
 // The disc ID of the album whose folder holds `rest`: of the first log of a rip with a table of
 // contents (EAC, XLD), else of a cue sheet of its one image, `length` long (`toc_of_cue`); empty
 // without either. A file that cannot be read is passed.
-tal::Task<std::string> Intake::disc_read(std::vector<tal::fs::Entry> rest, std::optional<std::chrono::milliseconds> length) {
+tal::Task<std::string> Intake::disc_read(std::vector<tal::fs::Entry> rest, std::optional<std::chrono::milliseconds> length) const {
     for (const bool logs : {true, false}) {
         for (const tal::fs::Entry& one : rest) {
             const std::string extension = tal::text::lowered(one.where.extension());
@@ -1648,7 +1648,7 @@ tal::Task<std::optional<tal::Bytes>> Intake::drawn(std::vector<Poster> found, st
 // background, a description is wanted, and what it lacks all the same (`lacking`). None when
 // nothing is to be sought: nothing to furnish with, nothing reported, an item in its place
 // without a folder of its own and well described, or, under review, nothing lacking.
-tal::Task<std::optional<Intake::FilmWanted>> Intake::film_wanted(const Item& one) {
+tal::Task<std::optional<Intake::FilmWanted>> Intake::film_wanted(const Item& one) const {
     FilmWanted made;
 
     made.in_place = reviewing_ && one.known.standing == Standing::placed;
@@ -1717,7 +1717,7 @@ tal::Task<std::optional<Intake::FilmWanted>> Intake::film_wanted(const Item& one
 // The number of TMDB or IMDb the film or series `one` is known by: the one of the source that
 // named it (not when it was named by hand since), else the one its own description gives; under
 // review, else the one `inquiry` judges certain now. None when none is known, `why` saying why.
-tal::Task<std::optional<Identity>> Intake::film_identity(const Item& one, std::shared_ptr<Inquiry> inquiry, std::string& why) {
+tal::Task<std::optional<Identity>> Intake::film_identity(const Item& one, std::shared_ptr<Inquiry> inquiry, std::string& why) const {
     std::optional<Identity> named;
     const Candidate* best = one.known.consulted ? one.known.consulted->best() : nullptr;
 

@@ -85,7 +85,7 @@ protected:
 // Enter in a field asks at once, Ctrl+F turns the kind.
 SeekSection::SeekSection() {
     add_class("seek");
-    heading(said::search::seek());
+    start_section(said::search::seek());
 
     tal::Row& asking = children().add<tal::Row>(1);
 
@@ -294,7 +294,7 @@ private:
 // digit chooses one by its place at once.
 ResultList::ResultList(const std::string& name) : rows_(std::make_shared<Rows>()) {
     add_class("results");
-    heading(name);
+    start_section(name);
     results_ = &children().add<ResultTable>(rows_);
     results_->add_class("results");
     note_ = &children().add<tal::Label>();
@@ -501,7 +501,7 @@ void ReleasesSection::say_refused(std::string why) { refusal_ = std::move(why); 
 // Enter in a field asks at once.
 AlbumSeekSection::AlbumSeekSection() {
     add_class("seek");
-    heading(said::search::seek());
+    start_section(said::search::seek());
 
     tal::Row& asking = children().add<tal::Row>(1);
 
@@ -580,7 +580,7 @@ void AlbumSeekSection::show() {
 // that track; it takes no focus. Under it what speaks for the release in one line.
 TracksSection::TracksSection() : rows_(std::make_shared<ResultList::Rows>()) {
     add_class("tracks");
-    named_ = &heading(said::search::tracks(std::string{}));
+    named_ = &start_section(said::search::tracks(std::string{}));
     tracks_ = &children().add<ResultTable>(rows_, false);
     tracks_->add_class("results");
     tracks_->columns = std::vector<tal::Heading>{{std::string{}, tal::Share{0, 1}, tal::Edge::start},
@@ -645,7 +645,7 @@ void TracksSection::show(const AlbumSeeking& seeking, std::optional<std::size_t>
 // under it an example of what it wants, or why what was typed was refused.
 ManualSection::ManualSection() {
     add_class("seek");
-    heading(said::search::manual_heading());
+    start_section(said::search::manual_heading());
 
     tal::Row& asking = children().add<tal::Row>(1);
 
@@ -690,7 +690,7 @@ void DetailSection::show(const WorkSeeking& seeking, std::optional<std::size_t> 
     const Candidate& one = seeking.found().candidates[*candidate];
     const std::optional<Details>* told = seeking.details(*candidate);
 
-    heading(said::search::result(std::to_string(place + 1), one.title + " (" + year_of(one) + ")"));
+    start_section(said::search::result(std::to_string(place + 1), one.title + " (" + year_of(one) + ")"));
 
     if (told == nullptr) {
         line(std::string{spinner_now(*this)} + " " + said::search::loading()).marks = std::vector<tal::Mark>{tal::Mark{0, spinner_frame(0).size(), "busy", {}}};
@@ -839,7 +839,7 @@ private:
 
 EpisodesSection::EpisodesSection() : rows_(std::make_shared<Rows>()) {
     add_class("episodes");
-    named_ = &heading(said::episodes::heading(std::string{}));
+    named_ = &start_section(said::episodes::heading(std::string{}));
     season_ = &children().add<tal::Label>();
     season_->elide = tal::Elide::end;
     files_ = &children().add<Files>(rows_);
@@ -917,7 +917,7 @@ private:
 // library's trash with the album put right, or takes it back (`Intake::mark_doubles`).
 DoublesSection::DoublesSection() : rows_(std::make_shared<Rows>()) {
     add_class("doubles");
-    heading(said::review::doubles_heading());
+    start_section(said::review::doubles_heading());
     tracks_ = &children().add<ResultTable>(rows_);
     tracks_->add_class("results");
     tracks_->columns = std::vector<tal::Heading>{{std::string{}, tal::Share{0, 1}, tal::Edge::start},

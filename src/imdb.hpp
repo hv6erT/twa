@@ -156,26 +156,26 @@ public:
 
     [[nodiscard]] const std::vector<std::uint32_t>& genres() const;
 
-    [[nodiscard]] tal::Task<std::vector<ImdbTitle>> sought(Form form, std::string title, std::optional<int> year, std::size_t most);
+    [[nodiscard]] tal::Task<std::vector<ImdbTitle>> sought(Form form, std::string title, std::optional<int> year, std::size_t most) const;
 
     [[nodiscard]] tal::Task<std::optional<ImdbTitle>> found(std::string id);
 
-    [[nodiscard]] tal::Task<std::vector<ImdbEpisode>> episodes(std::string id);
+    [[nodiscard]] tal::Task<std::vector<ImdbEpisode>> episodes(std::string id) const;
 
-    [[nodiscard]] tal::Task<std::vector<std::uint32_t>> films_voted(std::uint32_t least);
+    [[nodiscard]] tal::Task<std::vector<std::uint32_t>> films_voted(std::uint32_t least) const;
 
     struct Held;
 
     explicit ImdbIndex(std::unique_ptr<Held> held);
 
 private:
-    [[nodiscard]] tal::Task<ImdbTitle> title_at(std::uint32_t at);
+    [[nodiscard]] tal::Task<ImdbTitle> title_at(std::uint32_t at) const;
 
-    [[nodiscard]] tal::Task<std::string> text_at(std::uint32_t at);
+    [[nodiscard]] tal::Task<std::string> text_at(std::uint32_t at) const;
 
-    [[nodiscard]] tal::Task<std::vector<std::uint32_t>> posted(std::uint64_t word);
+    [[nodiscard]] tal::Task<std::vector<std::uint32_t>> posted(std::uint64_t word) const;
 
-    [[nodiscard]] tal::Task<std::vector<ImdbTitle>> fitting(Form form, std::optional<int> year, std::vector<std::uint32_t> places, std::size_t most);
+    [[nodiscard]] tal::Task<std::vector<ImdbTitle>> fitting(Form form, std::optional<int> year, std::vector<std::uint32_t> places, std::size_t most) const;
 
     std::unique_ptr<Held> held_;
 };

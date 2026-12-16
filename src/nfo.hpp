@@ -40,7 +40,7 @@ public:
     [[nodiscard]] std::string written() const;
 
 private:
-    [[nodiscard]] tal::xml::Node& top();
+    [[nodiscard]] tal::xml::Node& make_top();
 
     [[nodiscard]] const tal::xml::Node* top_or_none() const;
 

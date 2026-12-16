@@ -350,7 +350,7 @@ private:
 
     [[nodiscard]] std::vector<std::string> taken() const;
 
-    [[nodiscard]] tal::Task<std::vector<Place>> known_read();
+    [[nodiscard]] tal::Task<std::vector<Place>> known_read() const;
 
     [[nodiscard]] std::vector<Place> computed() const;
 

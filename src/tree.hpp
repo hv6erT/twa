@@ -166,7 +166,7 @@ private:
 
     [[nodiscard]] tal::Task<void> weigh_each(std::vector<tal::Path> folders);
 
-    [[nodiscard]] tal::Task<std::uint64_t> summed(tal::Path folder);
+    [[nodiscard]] tal::Task<std::uint64_t> summed(tal::Path folder) const;
 
     [[nodiscard]] std::vector<std::string> taken() const;
 

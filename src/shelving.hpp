@@ -211,7 +211,7 @@ private:
 
     [[nodiscard]] tal::Task<Recognized> foldered(tal::Path folder);
 
-    [[nodiscard]] tal::Task<Recognized> sounded(tal::fs::Entry one);
+    [[nodiscard]] tal::Task<Recognized> sounded(tal::fs::Entry one) const;
 
     [[nodiscard]] tal::Task<Recognized> remembered(tal::fs::Entry one);
 
@@ -219,7 +219,7 @@ private:
 
     void claim(const Recognized& one);
 
-    [[nodiscard]] tal::Task<std::optional<std::uint64_t>> reprinted(tal::fs::Entry one, Recognized& made, std::optional<std::uint64_t> inner);
+    [[nodiscard]] tal::Task<std::optional<std::uint64_t>> reprinted(tal::fs::Entry one, Recognized& made, std::optional<std::uint64_t> inner) const;
 
     [[nodiscard]] tal::Task<void> describe(Recognized& one, tal::Path video, std::vector<tal::Path> parts);
 

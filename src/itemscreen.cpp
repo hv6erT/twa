@@ -85,12 +85,12 @@ tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Fi
                                            music ? consulted(true) : std::vector<std::shared_ptr<Source>>{});
 
     listen_to_intake(intake);
-    intaken(intake);
+    open_intake(intake);
 }
 
 // Hears the coming in or the review `intake` once, whichever windows show it: its steps go to the
 // queue (`FileActions::queue_shelving`), the review taken off the list of tasks (`Operations::forget`),
-// or why they could not be worked out is said; then the screen lets go of it (`intake_done`).
+// or why they could not be worked out is said; then the screen lets go of it (`let_go_intake_later`).
 void Screen::listen_to_intake(const std::shared_ptr<Intake>& intake) {
     const std::weak_ptr<Intake> held = intake;
 
@@ -110,7 +110,7 @@ void Screen::listen_to_intake(const std::shared_ptr<Intake>& intake) {
     }));
 }
 
-// Hears the memories `intake` gathers once, as `intake_heard` hears an intake.
+// Hears the memories `intake` gathers once, as `listen_to_intake` hears an intake.
 void Screen::listen_to_gathering(const std::shared_ptr<MemoryIntake>& intake) {
     const std::weak_ptr<MemoryIntake> held = intake;
 
@@ -133,10 +133,10 @@ void Screen::listen_to_gathering(const std::shared_ptr<MemoryIntake>& intake) {
 // The window of the coming in `intake` (or of the review of a library, with its `suggestions`), the
 // one made. The intake is held while the window is open and, once it carries in, until its steps go
 // to the queue, the foot of the screen saying how it goes (`FileActions::queue_shelving`), or why they
-// could not be worked out. What a suggestion misses goes to the clipboard (`missing_copied`), and
+// could not be worked out. What a suggestion misses goes to the clipboard (`copy_missing`), and
 // its item asked for in the panel is shown in the active folder card, the cursor on it; the crew of
-// IMDb's films asked for opens the window of IMDb's files to add it (`imdb_asked`).
-std::shared_ptr<IntakeForm> Screen::intaken(const std::shared_ptr<Intake>& intake, std::shared_ptr<Suggestions> suggestions) {
+// IMDb's films asked for opens the window of IMDb's files to add it (`ask_imdb`).
+std::shared_ptr<IntakeForm> Screen::open_intake(const std::shared_ptr<Intake>& intake, std::shared_ptr<Suggestions> suggestions) {
     auto form = std::make_shared<IntakeForm>(intake, std::move(suggestions));
     const std::weak_ptr<Intake> held = intake;
 
@@ -161,7 +161,7 @@ std::shared_ptr<IntakeForm> Screen::intaken(const std::shared_ptr<Intake>& intak
 }
 
 // The window of the memories `intake` gathers by days (coming in, or the review of a library of
-// memories), the one made: held as `intaken` holds an intake.
+// memories), the one made: held as `open_intake` holds an intake.
 std::shared_ptr<MemoryForm> Screen::open_gathering(const std::shared_ptr<MemoryIntake>& intake) {
     auto form = std::make_shared<MemoryForm>(intake);
     const std::weak_ptr<MemoryIntake> held = intake;
@@ -206,7 +206,7 @@ tal::Task<void> Screen::let_go_intake(std::weak_ptr<Intake> intake) {
 }
 
 // The address `typed` given for the item at `where` in its card (`LinkGiven`): the review of the
-// library it is in opens (as Alt+U does, `review_begun`), and once it is read (`review_step`) the
+// library it is in opens (as Alt+U does, `begin_review`), and once it is read (`review_step`) the
 // address is searched for that item in its pane (`IntakeForm::seek_typed`); nothing outside a library
 // or in one of memories, and nothing for an item the review does not hold.
 tal::Task<void> Screen::seek_link(tal::Path where, std::string typed) {
@@ -257,8 +257,8 @@ tal::Task<void> Screen::seek_link(tal::Path where, std::string typed) {
         }));
 }
 
-// Alt+U: the review of the whole library the active folder card is in (`review_begun`), its window
-// shown (`review_shown`); nothing outside a library.
+// Alt+U: the review of the whole library the active folder card is in (`begin_review`), its window
+// shown (`show_review`); nothing outside a library.
 void Screen::review_library() {
     const std::optional<std::pair<tal::Path, Library>> found = library_->reviewed();
 
@@ -271,8 +271,8 @@ void Screen::review_library() {
 // else a new one (`Operations::review`). Of films and music the review of the whole library
 // (`Intake` under review) by the sieve and the furnishing of the options and what the library asks
 // to report, with its suggestions (`Suggestions`, films with IMDb); of memories, by days
-// (`MemoryIntake`). It reads in the background; the screen hears it once (`intake_heard`,
-// `gathering_heard`).
+// (`MemoryIntake`). It reads in the background; the screen hears it once (`listen_to_intake`,
+// `listen_to_gathering`).
 std::shared_ptr<Operation> Screen::begin_review(const tal::Path& root, const Library& library) {
     if (std::shared_ptr<Operation> held = review_of(root)) return held;
 
@@ -297,8 +297,8 @@ std::shared_ptr<Operation> Screen::begin_review(const tal::Path& root, const Lib
     return operations_->review(std::make_shared<IntakeReading>(intake, std::make_shared<Suggestions>(intake, music ? nullptr : imdb)));
 }
 
-// The window of the review `one` (`intaken`, `gathered`), on what it has read so far: the one open,
-// else a new one, which closes with the review stopped or taken off the list (`reviews_pruned`).
+// The window of the review `one` (`open_intake`, `open_gathering`), on what it has read so far: the one open,
+// else a new one, which closes with the review stopped or taken off the list (`prune_reviews`).
 // None once the review let go of what it read.
 std::shared_ptr<tal::Form> Screen::show_review(const std::shared_ptr<Operation>& one) {
     for (const auto& [review, window] : review_windows_)
@@ -307,7 +307,7 @@ std::shared_ptr<tal::Form> Screen::show_review(const std::shared_ptr<Operation>&
 
     std::shared_ptr<tal::Form> made;
 
-    if (const auto reading = std::dynamic_pointer_cast<IntakeReading>(one->reading()); reading != nullptr && reading->intake() != nullptr) made = intaken(reading->intake(), reading->suggestions());
+    if (const auto reading = std::dynamic_pointer_cast<IntakeReading>(one->reading()); reading != nullptr && reading->intake() != nullptr) made = open_intake(reading->intake(), reading->suggestions());
     else if (const auto memories = std::dynamic_pointer_cast<MemoryReading>(one->reading()); memories != nullptr && memories->intake() != nullptr) made = open_gathering(memories->intake());
 
     if (made == nullptr) return nullptr;

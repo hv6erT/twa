@@ -134,7 +134,7 @@ private:
 
     void show();
 
-    bool head(ListDrawn& into, const std::string& group, const std::string& named, std::size_t count);
+    bool add_group_heading(ListDrawn& into, const std::string& group, const std::string& named, std::size_t count);
 
     void list_bound(ListDrawn& into, Bound group);
 

@@ -1539,7 +1539,7 @@ tal::Task<Answer> Operation::settle_question(Question one) {
 }
 
 // The first free name beside `taken` as Explorer makes it: "name (2).ext", "name (3).ext", ….
-tal::Task<tal::Path> Operation::vacant(tal::Path taken) {
+tal::Task<tal::Path> Operation::vacant(tal::Path taken) const {
     const std::string stem{taken.stem()};
     const std::string extension = taken.extension().empty() ? std::string{} : "." + std::string{taken.extension()};
 

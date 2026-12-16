@@ -547,7 +547,7 @@ tal::Task<void> TreeCard::weigh_each(std::vector<tal::Path> folders) {
 
 // What the files under `folder` hold together, its folders walked down (not the links to other
 // folders); what cannot be read counts nothing.
-tal::Task<std::uint64_t> TreeCard::summed(tal::Path folder) {
+tal::Task<std::uint64_t> TreeCard::summed(tal::Path folder) const {
     std::uint64_t total = 0;
     std::vector<tal::Path> waiting{std::move(folder)};
 

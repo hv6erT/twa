@@ -367,7 +367,7 @@ void FolderTree::reread_network() {
 // and then the network, under a folder its folders in order of their names (and its files after
 // them when a program is chosen), hidden and system ones only when they are shown. Throws `Trouble`
 // for a folder that cannot be read.
-tal::Task<std::vector<FolderTree::Line>> FolderTree::children(tal::Path folder) {
+tal::Task<std::vector<FolderTree::Line>> FolderTree::children(tal::Path folder) const {
     std::vector<Line> found;
 
     if (folder.empty()) {

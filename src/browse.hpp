@@ -110,7 +110,7 @@ private:
 
     void take_reached(const tal::Path& path);
 
-    tal::Task<std::vector<Line>> children(tal::Path folder);
+    [[nodiscard]] tal::Task<std::vector<Line>> children(tal::Path folder) const;
 
     void watch(const tal::Path& folder);
 

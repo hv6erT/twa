@@ -477,7 +477,7 @@ void Section::clear() {
 
 // Starts the section with the heading `name`, a line apart from what is above it: "── Pliki " in
 // the class "section" and a rule of that class across the rest of the row; the label of the name.
-tal::Label& Section::heading(const std::string& name) {
+tal::Label& Section::start_section(const std::string& name) {
     (void)children().add<tal::Label>();
 
     tal::Row& row = children().add<tal::Row>();
@@ -521,7 +521,7 @@ void FilesSection::show(const Intake& intake, std::size_t item) {
     const std::string from = intake.from().name().empty() ? intake.from().text() : std::string{intake.from().name()};
 
     clear();
-    heading(said::intake::files());
+    start_section(said::intake::files());
 
     const bool sweeping = intake.reviewing() && intake.reports().junk;
 
@@ -678,7 +678,7 @@ void FilesSection::list_folders(const Intake::Item& one, int widest) {
 // or, without one yet, that it waits for its number (?), in the place of the files of the item.
 void FilesSection::show_pairing(const Intake& intake, const EpisodesPairing& pairing) {
     clear();
-    heading(said::intake::files());
+    start_section(said::intake::files());
 
     int widest = 0;
 
@@ -1651,7 +1651,7 @@ void ItemPane::show_suggestion_body(const Suggestion& one) {
     heading_ = one.name;
     head_->show(heading_, chips, one.place, {});
     bar_->show(heading_, chips);
-    sections_->heading(said::review::seasons());
+    sections_->start_section(said::review::seasons());
 
     for (const SeasonGaps& each : series.seasons) {
         constexpr std::size_t bar = 10;
@@ -1665,7 +1665,7 @@ void ItemPane::show_suggestion_body(const Suggestion& one) {
         sections_->line(code + "  " + drawn + "  " + said::review::season_owned(std::to_string(each.owned), std::to_string(each.expected)), each.owned == each.expected && each.season != one.season ? "hint" : std::string{});
     }
 
-    sections_->heading(said::review::lacking());
+    sections_->start_section(said::review::lacking());
 
     if (season != series.seasons.end()) {
         if (season->whole) sections_->line(season_code(season->season) + "  " + said::review::whole_season(std::to_string(season->expected)));
@@ -1708,7 +1708,7 @@ void ItemPane::show_collection(const Suggestion& one) {
     heading_ = one.name;
     head_->show(heading_, chips, one.place + "/", {});
     bar_->show(heading_, chips);
-    sections_->heading(said::review::parts_heading());
+    sections_->start_section(said::review::parts_heading());
 
     for (const PartOwned& part : collection.parts) {
         const std::string sign = !part.place.empty() ? "✔" : part.missing ? "◌" : "·";
@@ -1719,7 +1719,7 @@ void ItemPane::show_collection(const Suggestion& one) {
         sections_->line(text, part.place.empty() && !part.missing ? "hint" : std::string{});
     }
 
-    sections_->heading(said::review::verdict());
+    sections_->start_section(said::review::verdict());
     sections_->line(said::review::parts_verdict(std::to_string(collection.owned()), std::to_string(collection.parts.size()), tal::text::number(collection.owned_mean, 2)));
     sections_->line(said::review::parts_rule(), "hint");
     sections_->line(said::review::parts_weighed(tal::text::number(collection.prior.mean, 1), std::to_string(static_cast<long long>(collection.prior.votes))), "hint");
@@ -1754,7 +1754,7 @@ void ItemPane::show_addition(const Suggestion& one) {
     head_->show(heading_, chips, {}, {});
     bar_->show(heading_, chips);
     sections_->line(about, "hint");
-    sections_->heading(said::review::creators_heading());
+    sections_->start_section(said::review::creators_heading());
 
     double lifted = 0.0;
 
@@ -1773,12 +1773,12 @@ void ItemPane::show_addition(const Suggestion& one) {
         sections_->line("   " + owned, "hint");
     }
 
-    sections_->heading(said::review::rating_heading());
+    sections_->start_section(said::review::rating_heading());
     sections_->line(said::review::weighed(tal::text::number(adding.weighted, 2), tal::text::number(adding.prior.mean, 1), std::to_string(static_cast<long long>(adding.prior.votes))));
 
     if (adding.lift > 0.0) sections_->line(said::review::genres_lift(tal::text::number(adding.lift, 2)), "hint");
 
-    sections_->heading(said::review::verdict());
+    sections_->start_section(said::review::verdict());
     sections_->line(said::review::adding_score(tal::text::number(adding.weighted, 2), tal::text::number(lifted, 2), tal::text::number(adding.lift, 2), tal::text::number(adding.score, 1)));
     sections_->line(said::review::adding_rule(), "hint");
     const std::string notice = said::about_card::imdb_notice();
@@ -1818,7 +1818,7 @@ void ItemPane::show_discography(const Suggestion& one) {
     heading_ = one.name;
     head_->show(heading_, chips, {}, {});
     bar_->show(heading_, chips);
-    sections_->heading(said::review::discography_heading(discography.artist, std::to_string(owned), std::to_string(discography.albums.size())));
+    sections_->start_section(said::review::discography_heading(discography.artist, std::to_string(owned), std::to_string(discography.albums.size())));
 
     for (const AlbumOwned& album : discography.albums) {
         const std::string sign = album.owned ? "✔" : "◌";
@@ -1834,7 +1834,7 @@ void ItemPane::show_discography(const Suggestion& one) {
     }
 
     sections_->line(said::review::discography_rule(), "hint");
-    sections_->heading(said::review::verdict());
+    sections_->start_section(said::review::verdict());
     sections_->line(said::review::discography_verdict(std::to_string(discography.owned), std::to_string(missing)));
     sections_->line(said::review::discography_score(std::to_string(discography.owned)), "hint");
     sections_->line(said::review::discography_unrated(), "hint");
@@ -1931,7 +1931,7 @@ void ItemPane::show_gaps(const Suggestion& one) {
         const int tracks_wide = std::max(tal::text::width(said::review::fit_tracks()), 3) + 2;
         const int matched_wide = std::max(tal::text::width(said::review::fit_matched()), 3) + 2;
 
-        sections_->heading(said::review::fit_heading());
+        sections_->start_section(said::review::fit_heading());
         sections_->line(padded(said::review::fit_edition(), wide + 2) + padded(said::review::fit_tracks(), tracks_wide) + padded(said::review::fit_matched(), matched_wide) + said::review::fit_score(), "hint");
 
         for (const EditionFit& fit : ranked) {
@@ -1943,7 +1943,7 @@ void ItemPane::show_gaps(const Suggestion& one) {
             if (best) made.add_class("title");
         }
 
-        sections_->heading(said::review::edition_tracks(edition_said(*release)));
+        sections_->start_section(said::review::edition_tracks(edition_said(*release)));
 
         const bool discs = release->discs > 1;
         int title_wide = 0;
@@ -1985,7 +1985,7 @@ void ItemPane::show_gaps(const Suggestion& one) {
 
         for (const auto& [disc, number] : album.tagged) numbers += (numbers.empty() ? "" : ", ") + track_code(disc, number, discs);
 
-        sections_->heading(said::review::tagged_heading());
+        sections_->start_section(said::review::tagged_heading());
         sections_->line(said::review::tagged_missing(numbers));
         sections_->line(said::review::tagged_note(), "hint");
     }
@@ -2062,7 +2062,7 @@ void ItemPane::show_sound(const Suggestion& one) {
         if (whole) {
             int there = 0;
 
-            sections_->heading(said::review::doubles_heading());
+            sections_->start_section(said::review::doubles_heading());
 
             for (const DoubledTrack& doubled : weighed.doubled) there = std::max(there, std::min(tal::text::width(doubled.album), 24) + 5);
 
@@ -2075,7 +2075,7 @@ void ItemPane::show_sound(const Suggestion& one) {
                 sections_->line(padded(fitted(track_said(doubled.track), wide), wide + 2) + padded(fitted(where, there), there + 2) + padded(q_said(here), 6) + q_said(doubled.other_q));
             }
 
-            sections_->heading(said::review::verdict());
+            sections_->start_section(said::review::verdict());
             sections_->line(said::review::whole_doubled());
             sections_->line(said::review::reclaim_item(tal::text::size(weighed.bytes())), "title");
             sections_->line(said::review::doubles_rule(), "hint");
@@ -2084,7 +2084,7 @@ void ItemPane::show_sound(const Suggestion& one) {
             return;
         }
 
-        sections_->heading(said::review::verdict());
+        sections_->start_section(said::review::verdict());
         sections_->line(said::review::partly_doubled(std::to_string(weighed.doubled.size()), tal::text::size(weighed.doubled_bytes())));
         sections_->line(said::review::doubles_rule(), "hint");
 
@@ -2116,7 +2116,7 @@ void ItemPane::show_sound(const Suggestion& one) {
         return;
     }
 
-    sections_->heading(said::review::q_heading());
+    sections_->start_section(said::review::q_heading());
 
     const bool lettered = sound.sources.size() > 1;
     const bool filtered = std::any_of(weighed.local.begin(), weighed.local.end(), [](const Track& track) { return track.lowpass.has_value(); });
@@ -2144,7 +2144,7 @@ void ItemPane::show_sound(const Suggestion& one) {
 
     if (lettered || filtered) sections_->line(said::review::sound_note(), "hint");
 
-    sections_->heading(said::review::album_heading());
+    sections_->start_section(said::review::album_heading());
     sections_->line(said::review::album_q(q_said(sound.q), tal::text::number(sound.spread, 2)) + (sound.mixed ? "  " + said::review::album_mixed() : std::string{}));
 
     if (weighed.library_q) sections_->line(said::review::library_q(q_said(weighed.library_q)), "hint");
@@ -2152,7 +2152,7 @@ void ItemPane::show_sound(const Suggestion& one) {
     if (weighed.editions) sections_->line(said::review::album_value(std::to_string(*weighed.editions), tal::text::number(weighed.value_z, 1)));
     else sections_->line(said::review::album_value_none(), "hint");
 
-    sections_->heading(said::review::verdict());
+    sections_->start_section(said::review::verdict());
     sections_->line(sound.mixed ? said::review::mixed_verdict(std::to_string(sound.sources.size())) : said::review::weak_verdict(q_said(sound.q)));
     sections_->line(said::review::upgrade_priority(tal::text::number(one.priority, 1)), "title");
     sections_->line(said::review::upgrade_hint(), "hint");
@@ -2204,7 +2204,7 @@ void ItemPane::show_spectrum(const Suggestion& one) {
     if (!bands.empty()) {
         const double top = *std::max_element(bands.begin(), bands.end());
 
-        sections_->heading(said::review::spectrum_heading());
+        sections_->start_section(said::review::spectrum_heading());
 
         for (int row = 0; row < rows; ++row) {
             const double upper = top - row_db * row;
@@ -2228,7 +2228,7 @@ void ItemPane::show_spectrum(const Suggestion& one) {
         sections_->line(padded({}, 8) + axis + " kHz", "hint");
     }
 
-    sections_->heading(said::review::evidence_heading());
+    sections_->start_section(said::review::evidence_heading());
 
     const auto evidence = [this](const std::string& name, const std::string& value, const std::string& why) {
         const std::string start = padded(name, 14) + padded(value, 18);
@@ -2304,7 +2304,7 @@ void ItemPane::show_assessment(const Suggestion& one) {
 
     const int score = static_cast<int>(weighed.quality.score + 0.5);
 
-    sections_->heading(said::review::quality_heading() + " · " + said::review::quality_this(std::to_string(score)));
+    sections_->start_section(said::review::quality_heading() + " · " + said::review::quality_this(std::to_string(score)));
 
     const std::array<std::string, factors> names{said::review::factor_picture(), said::review::factor_bits(), said::review::factor_origin(),
                                                  said::review::factor_sound(), said::review::factor_whole(), said::review::factor_range()};
@@ -2359,7 +2359,7 @@ void ItemPane::show_assessment(const Suggestion& one) {
 
     if (std::find(weighed.quality.known.begin(), weighed.quality.known.end(), false) != weighed.quality.known.end()) sections_->line(said::review::unknown_note(), "hint");
 
-    sections_->heading(said::review::value_heading());
+    sections_->start_section(said::review::value_heading());
 
     if (weighed.rated)
         sections_->line(said::review::rating_line(tal::text::number(weighed.rated->rating, 1), tal::text::number(weighed.value - weighed.lift, 2), tal::text::number(weighed.prior.mean, 1),
@@ -2369,7 +2369,7 @@ void ItemPane::show_assessment(const Suggestion& one) {
     if (weighed.genres_known) sections_->line(said::review::genres_lift(tal::text::number(weighed.lift, 2)));
     else sections_->line(said::review::genres_none(), "hint");
 
-    sections_->heading(said::review::verdict());
+    sections_->start_section(said::review::verdict());
 
     if (one.group == Suggested::remove) {
         if (weighed.copy && weighed.copy_quality) sections_->line(said::review::copy_better(weighed.copy_of + "/", std::to_string(static_cast<int>(*weighed.copy_quality + 0.5))));
@@ -2393,7 +2393,7 @@ void ItemPane::show_assessment(const Suggestion& one) {
 void ItemPane::show_clash(const Intake::Item& one, const std::vector<Settling>& offered) {
     const Clash& clash = *one.clash;
 
-    sections_->heading(said::intake::there_already());
+    sections_->start_section(said::intake::there_already());
 
     if (!clash.series) {
         const auto picture = [](const Release& release) {
@@ -2483,7 +2483,7 @@ void ItemPane::show_clash(const Intake::Item& one, const std::vector<Settling>& 
 void ItemPane::show_other_description(const Intake::Item& one) {
     if (one.redescribed.empty()) return;
 
-    sections_->heading(said::review::redescribed(one.known.misdescribed));
+    sections_->start_section(said::review::redescribed(one.known.misdescribed));
 
     int widest = 0;
     int was_widest = 0;
@@ -2514,7 +2514,7 @@ void ItemPane::show_other_description(const Intake::Item& one) {
 void ItemPane::show_adds(const Intake::Item& one) {
     if (one.kept != Kept::none || (one.adds.empty() && one.unfurnished.empty() && !intake_->recognizing())) return;
 
-    adds_->heading(said::intake::adds());
+    adds_->start_section(said::intake::adds());
 
     int widest = 0;
 

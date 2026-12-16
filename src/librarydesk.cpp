@@ -187,7 +187,7 @@ tal::Task<void> LibraryDesk::ask_removal(tal::Path root) {
 
     hooks_.add(form->on<RemovalConfirmed>([this, root, erasing](RemovalConfirmed&) { works_.run(remove_library(root, erasing)); }));
 
-    if (shown(form)) form->focus_first();
+    if (open_window(form)) form->focus_first();
 }
 
 // Removes the library at `root`: `.twa` with all it holds (its settings, history, prints and trash)
@@ -215,7 +215,7 @@ tal::Task<void> LibraryDesk::remove_library(tal::Path root, bool erasing) {
     auto told_on = std::make_shared<tal::Message>(said::library::remove_title(), said::library::unremoved(std::string{root.name()}, trouble), std::vector<std::shared_ptr<tal::Action>>{ok});
 
     told_on->add_class("error");
-    (void)shown(told_on);
+    (void)open_window(told_on);
 }
 
 // Takes back the entries `numbers` of the history `card` shows, in the background (`revert_entries`).

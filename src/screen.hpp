@@ -142,7 +142,7 @@ public:
 
     void follow_with(std::string_view asked);
 
-    [[nodiscard]] std::shared_ptr<Following> properties_for(const FolderCard& source);
+    [[nodiscard]] std::shared_ptr<Following> properties_for(const FolderCard& source) const;
 
     [[nodiscard]] tal::Task<void> refit(std::weak_ptr<Following> card);
 
@@ -183,7 +183,7 @@ private:
 
     std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> fill_strip(Popup& popup, const std::vector<std::string>& ids);
 
-    std::shared_ptr<tal::Action> position_of(const std::string& id, std::optional<char32_t> letter);
+    [[nodiscard]] std::shared_ptr<tal::Action> position_of(const std::string& id, std::optional<char32_t> letter) const;
 
     void run_command(tal::Action& one, const std::string& id);
 
@@ -257,7 +257,7 @@ private:
 
     [[nodiscard]] tal::Task<void> take_arrival(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
 
-    std::shared_ptr<IntakeForm> intaken(const std::shared_ptr<Intake>& intake, std::shared_ptr<Suggestions> suggestions = nullptr);
+    std::shared_ptr<IntakeForm> open_intake(const std::shared_ptr<Intake>& intake, std::shared_ptr<Suggestions> suggestions = nullptr);
 
     [[nodiscard]] tal::Task<void> copy_missing(std::string text);
 
@@ -303,7 +303,7 @@ private:
 
     void link_cards();
 
-    [[nodiscard]] Pane* beside(const Pane& from);
+    [[nodiscard]] Pane* open_pane_beside(const Pane& from);
 
     tal::Task<void> launch(tal::Path file);
 
@@ -367,7 +367,7 @@ private:
 
     tal::Task<void> make_then_queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
 
-    std::shared_ptr<BrowseForm> browsing(tal::Port<tal::fs::Files> files, const tal::Path& from, bool computer, Browsing choosing = Browsing::folder);
+    std::shared_ptr<BrowseForm> open_browsing(tal::Port<tal::fs::Files> files, const tal::Path& from, bool computer, Browsing choosing = Browsing::folder);
 
     void point(DestinationForm& form, tal::Spot screen) const;
 

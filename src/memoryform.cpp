@@ -192,7 +192,7 @@ DayPane::DayPane(std::shared_ptr<MemoryIntake> intake) : intake_(std::move(intak
     content_ = &view_->children().add<tal::Column>();
     head_ = &content_->children().add<PaneHead>();
     events_ = std::make_shared<Section>();
-    events_->heading(said::memories::event());
+    events_->start_section(said::memories::event());
 
     tal::Row& asking = events_->children().add<tal::Row>(1);
 
@@ -332,7 +332,7 @@ void DayPane::show_day(std::size_t day) {
     }
 
     files_->clear();
-    files_->heading(said::intake::files());
+    files_->start_section(said::intake::files());
 
     if (one.placing) {
         files_->line(said::intake::sifting(), "hint");
@@ -428,7 +428,7 @@ void DayPane::show_aside(Gathered::Lot lot) {
     head_->show(title, chips, one_of(from, whence), {});
     show_picture(drawn);
     files_->clear();
-    files_->heading(said::intake::files());
+    files_->start_section(said::intake::files());
 
     int widest = 0;
 
@@ -467,7 +467,7 @@ void DayPane::show_others() {
     head_->show(said::memories::others(), {SheetChip{std::to_string(intake.staying().size())}}, intake.reviewing() ? std::string{} : named_folder(intake.from()) + "/", {});
     show_picture(std::nullopt);
     files_->clear();
-    files_->heading(said::intake::files());
+    files_->start_section(said::intake::files());
 
     std::size_t listed = 0;
 
@@ -797,7 +797,7 @@ bool MemoryForm::turn_spinners() {
     const std::string_view frame = spinner_now(*this);
     const bool listed = rows_->spun(frame);
 
-    return spinners_turned(*this, frame) || listed;
+    return turn_spinners_in(*this, frame) || listed;
 }
 
 // The line of the keys where the focus is: in the name of the event, Enter that sets it and Esc

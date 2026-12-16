@@ -870,7 +870,7 @@ void FolderCard::pick(std::size_t row) {
 
 // The folders this computer knows (desktop, documents, downloads, music, pictures, videos) that
 // are there, as places with the names twa gives them and their signs.
-tal::Task<std::vector<Place>> FolderCard::known_read() {
+tal::Task<std::vector<Place>> FolderCard::known_read() const {
     struct Wanted {
         tal::fs::Known which;
         std::string name;

@@ -1019,7 +1019,7 @@ bool IntakeForm::take_folding_key(const tal::Key& key) {
 // Adds to `into` the heading of the group `group`, named `named`, holding `count` lines: under
 // review ▸ or ▾ as the group is folded or not, with the count; else between rules. Whether the
 // group's lines show (under review, not when it is folded).
-bool IntakeForm::head(ListDrawn& into, const std::string& group, const std::string& named, std::size_t count) {
+bool IntakeForm::add_group_heading(ListDrawn& into, const std::string& group, const std::string& named, std::size_t count) {
     const bool review = intake_->reviewing();
     const bool folded = review && std::find(folded_.begin(), folded_.end(), group) != folded_.end();
     const std::string text = review ? std::string{folded ? "▸ " : "▾ "} + named + " · " + std::to_string(count) : "── " + named + " ──";
@@ -1032,7 +1032,7 @@ bool IntakeForm::head(ListDrawn& into, const std::string& group, const std::stri
     return !folded;
 }
 
-// Adds to `into` the items bound as `group` under its heading (`head`), each with its box (when it
+// Adds to `into` the items bound as `group` under its heading (`add_group_heading`), each with its box (when it
 // may be chosen), its sign and its name, faint when it is not chosen; of the items in their place
 // the containers and those kept back are left out.
 void IntakeForm::list_bound(ListDrawn& into, Bound group) {
@@ -1060,7 +1060,7 @@ void IntakeForm::list_bound(ListDrawn& into, Bound group) {
         case Bound::fine: named = said::review::fine(); break;
     }
 
-    if (!head(into, group_word(group), named, of.size())) return;
+    if (!add_group_heading(into, group_word(group), named, of.size())) return;
 
     for (const std::size_t at : of) {
         const Intake::Item& one = intake.items()[at];
@@ -1079,7 +1079,7 @@ void IntakeForm::list_bound(ListDrawn& into, Bound group) {
     }
 }
 
-// Adds to `into` the suggestions by group, each under its heading (`head`) with its box (to remove,
+// Adds to `into` the suggestions by group, each under its heading (`add_group_heading`) with its box (to remove,
 // marked when its item is), its sign, its name and its figure; then the marks.
 void IntakeForm::list_suggestions(ListDrawn& into) {
     const Intake& intake = *intake_;
@@ -1088,7 +1088,7 @@ void IntakeForm::list_suggestions(ListDrawn& into) {
     for (const Suggested group : {Suggested::remove, Suggested::upgrade, Suggested::complete, Suggested::add}) {
         const auto count = static_cast<std::size_t>(std::count_if(all.begin(), all.end(), [group](const Suggestion& one) { return one.group == group; }));
 
-        if (count == 0 || !head(into, group_word(group), group_named(group), count)) continue;
+        if (count == 0 || !add_group_heading(into, group_word(group), group_named(group), count)) continue;
 
         for (std::size_t at = 0; at < all.size(); ++at) {
             if (all[at].group != group) continue;
@@ -1109,7 +1109,7 @@ void IntakeForm::list_suggestions(ListDrawn& into) {
 
     const std::vector<Marked>& marks = suggestions_->marks();
 
-    if (!marks.empty() && head(into, "marked", said::review::marked(), marks.size()))
+    if (!marks.empty() && add_group_heading(into, "marked", said::review::marked(), marks.size()))
         for (std::size_t at = 0; at < marks.size(); ++at) {
             into.rows.push_back({tal::Entry{" ", {}, {}, tal::Elide::none, false}, tal::Entry{"·", "out", {}, tal::Elide::none, false},
                                  tal::Entry{marks[at].name + " · " + mark_said(marks[at]), {}, {}, tal::Elide::end, false}});
@@ -1262,7 +1262,7 @@ bool IntakeForm::turn_spinners() {
     const std::string_view frame = spinner_now(*this);
     const bool listed = rows_->spun(frame);
 
-    return spinners_turned(*this, frame) || listed;
+    return turn_spinners_in(*this, frame) || listed;
 }
 
 // The line of the keys where the focus is. In the name by hand: Enter that sets it, Esc back to the

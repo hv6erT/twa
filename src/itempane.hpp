@@ -55,7 +55,7 @@ public:
 
     void clear();
 
-    tal::Label& heading(const std::string& name);
+    tal::Label& start_section(const std::string& name);
 
     tal::Label& line(std::string text, std::string kind = {});
 

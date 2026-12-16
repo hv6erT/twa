@@ -251,7 +251,7 @@ private:
 
     [[nodiscard]] tal::Task<void> await_recognition();
 
-    [[nodiscard]] tal::Task<std::optional<tal::Path>> container_of(std::size_t item);
+    [[nodiscard]] tal::Task<std::optional<tal::Path>> container_of(std::size_t item) const;
 
     void note_flaws(std::size_t item);
 
@@ -284,9 +284,9 @@ private:
         std::vector<std::string> lacking;
     };
 
-    [[nodiscard]] tal::Task<std::optional<FilmWanted>> film_wanted(const Item& one);
+    [[nodiscard]] tal::Task<std::optional<FilmWanted>> film_wanted(const Item& one) const;
 
-    [[nodiscard]] tal::Task<std::optional<Identity>> film_identity(const Item& one, std::shared_ptr<Inquiry> inquiry, std::string& why);
+    [[nodiscard]] tal::Task<std::optional<Identity>> film_identity(const Item& one, std::shared_ptr<Inquiry> inquiry, std::string& why) const;
 
     [[nodiscard]] tal::Task<std::optional<Details>> film_details(std::shared_ptr<Inquiry> inquiry, twa::Form form, Identity number, std::string& why);
 
@@ -308,7 +308,7 @@ private:
 
     void take_album(std::size_t item, AlbumInquired made);
 
-    [[nodiscard]] tal::Task<std::string> disc_read(std::vector<tal::fs::Entry> rest, std::optional<std::chrono::milliseconds> length);
+    [[nodiscard]] tal::Task<std::string> disc_read(std::vector<tal::fs::Entry> rest, std::optional<std::chrono::milliseconds> length) const;
 
     bool apply_release(std::size_t item, std::size_t release);
 

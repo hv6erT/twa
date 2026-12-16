@@ -21,7 +21,7 @@ namespace twa {
 
 [[nodiscard]] bool frame_turned(std::string& text, std::size_t at, std::string_view frame);
 
-bool spinners_turned(tal::Node& within, std::string_view frame);
+bool turn_spinners_in(tal::Node& within, std::string_view frame);
 
 [[nodiscard]] std::optional<std::pair<std::size_t, std::size_t>> rows_turned(std::vector<std::vector<tal::Entry>>& rows, std::string_view frame);
 

@@ -49,7 +49,7 @@ constexpr std::array<std::string_view, 6> signs{"*?", ".*", "Aa", "ąa", "!", "�
 // A view of a folder card, in the class "folder-view": a table of its rows over a row of state, the
 // path of the folder (`Crumbs`) at its left and how many entries there are at its right; what the
 // card says of the network in place of the table
-// (`noticed`), where Esc gives up a share being connected to or one that failed; in a library the
+// (`show_notice`), where Esc gives up a share being connected to or one that failed; in a library the
 // counts under the table (`Tally`), where Esc stops the recognition while it goes. The cursor and
 // the marks are the card's, so every view of the card shows the same; the table moving its cursor
 // moves the card's. Enter or a double click on a folder (or "..") goes there; a click on a column's
@@ -243,7 +243,7 @@ void FilterSwitch::paint(tal::Canvas& onto) const { (void)onto.put({0, 0}, " " +
 // "⌕", the field with the card's filter, how many entries it lets through of how many (class
 // "count"), and the switches of its options (`FilterSwitch`), lit when on: "*?" a mask, ".*" an
 // expression, "Aa" case, "ąa" marks, "!" inverted, "▤" folders stay. The options are the card's
-// filter's, or `how` when it has none. Each letter typed filters at once (`applied`); the keys
+// filter's, or `how` when it has none. Each letter typed filters at once (`apply_filter`); the keys
 // `keys` (in the order of the switches), or a click, switch an option; ↑ and ↓ move the cursor;
 // Enter closes the line, the filter staying; Esc takes the filter away as well. The focus goes to
 // the field once it is laid out.
@@ -485,7 +485,7 @@ void FolderView::sync_marks() {
 // The read, the trouble and the order of the card shown: a read under way shows the spinner after
 // 150 ms (once the view is in a document), one ended takes the spinner and the button away; in
 // this computer the volumes are measured again every two seconds (`FolderCard::measure`); the
-// titles of the columns show the order; what the card says of the network shows (`noticed`).
+// titles of the columns show the order; what the card says of the network shows (`show_notice`).
 void FolderView::show_state() {
     show_headings();
     show_order();

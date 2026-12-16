@@ -180,7 +180,7 @@ std::vector<std::string> Nfo::values(std::string_view tag) const {
 // Gives the element `tag` the text `value`: the first one there is, else a new one at the end of
 // the root; an empty value takes the element away.
 void Nfo::set(std::string_view tag, const std::string& value) {
-    std::vector<tal::xml::Node>& all = top().children;
+    std::vector<tal::xml::Node>& all = make_top().children;
     const auto found = std::find_if(all.begin(), all.end(), [tag](const tal::xml::Node& one) { return one.kind == tal::xml::Kind::element && one.name == tag; });
 
     if (found != all.end()) {
@@ -202,7 +202,7 @@ void Nfo::set(std::string_view tag, const std::string& value) {
 // Gives the elements `tag` the texts `values`, one element each, where the first of them stood
 // (else at the end of the root); the others go.
 void Nfo::set(std::string_view tag, const std::vector<std::string>& values) {
-    std::vector<tal::xml::Node>& all = top().children;
+    std::vector<tal::xml::Node>& all = make_top().children;
     const auto named = [tag](const tal::xml::Node& one) { return one.kind == tal::xml::Kind::element && one.name == tag; };
     const auto at = std::find_if(all.begin(), all.end(), named) - all.begin();
     std::vector<tal::xml::Node> made;
@@ -236,7 +236,7 @@ void Nfo::add(std::string_view tag, const std::vector<std::pair<std::string, std
         made.children.push_back(std::move(one));
     }
 
-    top().children.push_back(std::move(made));
+    make_top().children.push_back(std::move(made));
 }
 
 // The numbers of the film at the sources that the description gives: <uniqueid type="…">, and
@@ -246,7 +246,7 @@ std::vector<Identity> Nfo::identities() const { return identities_of(written());
 // Keeps the number `known` of the film at its source as <uniqueid type="…">, in place of the one
 // of that source there was.
 void Nfo::set_identity(const Identity& known) {
-    tal::xml::Node& root = top();
+    tal::xml::Node& root = make_top();
 
     for (tal::xml::Node* one : tal::xml::children(root, "uniqueid"))
         if (const std::string* type = tal::xml::attribute(*one, "type"); type != nullptr && tal::text::lowered(*type) == known.kind) {
@@ -267,7 +267,7 @@ void Nfo::set_identity(const Identity& known) {
 std::string Nfo::written() const { return tal::xml::written(document_); }
 
 // The root element, made when the description has none of its kind.
-tal::xml::Node& Nfo::top() {
+tal::xml::Node& Nfo::make_top() {
     for (tal::xml::Node& one : document_.nodes)
         if (one.kind == tal::xml::Kind::element && one.name == nfo_root(kind_)) return one;
 

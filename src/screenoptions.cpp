@@ -181,7 +181,7 @@ void Screen::apply_options() {
 // Every folder card shows its entries as the options say (`FolderCard::set_listing`), asks the sources
 // they turn on, in their order (`consulted`), and asks for logins in the window they choose; it
 // shares the libraries whose trash no card asks about and those whose log the queue holds
-// (`logs_held`). The tidying of music asks the sources of music.
+// (`hold_logs`). The tidying of music asks the sources of music.
 void Screen::show_listing() {
     const Listing how = options_->listing();
     const std::vector<std::shared_ptr<Source>> sources = consulted(false);
@@ -229,7 +229,7 @@ void Screen::apply_skin() {
 }
 
 // Speaks the language chosen, with the languages the options offer, and puts every text of the
-// screen in it (`reworded`). A choice made, or languages read anew (`again_`), while the dictionary
+// screen in it (`reword`). A choice made, or languages read anew (`again_`), while the dictionary
 // is read is spoken after it, by the same task, so that the last one stands.
 tal::Task<void> Screen::speak_chosen() {
     if (speaking_) co_return;
@@ -314,10 +314,10 @@ void Screen::change_option(const OptionAsked& what) {
 }
 
 // The window of IMDb's files, to add the crew to files there when `adding`: the server asked how big
-// they are (`imdb_sized`); "Download" (or "Refresh") puts the fetching of them and the making of the
+// they are (`ask_imdb_sizes`); "Download" (or "Refresh") puts the fetching of them and the making of the
 // index in the queue (of IMDb's four files unless adding, title.crew and name.basics as ticked),
 // turning IMDb on among the sources, unless a fetching of them is under way already; "Remove files"
-// takes the index away (`imdb_removed`).
+// takes the index away (`remove_imdb`).
 void Screen::ask_imdb(bool adding) {
     const ImdbState state = options_->imdb();
     auto form = std::make_shared<ImdbForm>(state.date.has_value(), state.crew, state.named, adding && state.date.has_value());
@@ -657,7 +657,7 @@ tal::Task<void> Screen::reread(tal::Path folder) {
 
 // "Save the template": English to translate, written as `template_file` in `folder` (made when it
 // is not there, and twa's folder of settings that holds it too), and a window that says where, or
-// why not; the folder is watched from then on when it was not yet (`translated`).
+// why not; the folder is watched from then on when it was not yet (`read_translations`).
 tal::Task<void> Screen::save_template(tal::Path folder) {
     const tal::Path file = folder / template_file;
 
@@ -779,7 +779,7 @@ tal::Task<void> Screen::ask_rule(std::string extension) {
 
     hooks_.add(form->on<ProgramChosen>([this, extension](ProgramChosen& what) { options_->rule(extension, Rule{what.program.name, what.program.id, {}}); }));
     hooks_.add(form->on<ProgramNamed>([this, extension](ProgramNamed&) {
-        hooks_.add(browsing(files_, home_, false, Browsing::program)->on<BrowseChosen>([this, extension](BrowseChosen& chosen) {
+        hooks_.add(open_browsing(files_, home_, false, Browsing::program)->on<BrowseChosen>([this, extension](BrowseChosen& chosen) {
             options_->rule(extension, Rule{std::string{chosen.path.name()}, {}, std::string{chosen.path.stored()}});
         }));
     }));

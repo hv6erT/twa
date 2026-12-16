@@ -1695,7 +1695,7 @@ tal::Task<void> Recognition::describe(Recognized& one, tal::Path video, std::vec
 // (`album_recognized`); a folder of folders of albums is their artist, in place when every album is
 // and to be moved with them all; a track alone, by the album its tags name, its own item; the rest
 // unknown.
-tal::Task<Recognized> Recognition::sounded(tal::fs::Entry one) {
+tal::Task<Recognized> Recognition::sounded(tal::fs::Entry one) const {
     if (!folder_like(one)) {
         if (!sound(one.where.name())) co_return Recognized{Standing::unknown};
 
@@ -1899,7 +1899,7 @@ void Recognition::claim(const Recognized& one) {
 // own name puts it in place already. Nothing for a series, or what has no film, or in a library
 // without prints (no look at the disk then, which on a share is a trip to the server). Gives the
 // size of the film of a folder, looked at unless `inner` gives it (what was seen of it), or none.
-tal::Task<std::optional<std::uint64_t>> Recognition::reprinted(tal::fs::Entry one, Recognized& made, std::optional<std::uint64_t> inner) {
+tal::Task<std::optional<std::uint64_t>> Recognition::reprinted(tal::fs::Entry one, Recognized& made, std::optional<std::uint64_t> inner) const {
     if (library_.holding != Holding::films || made.episodes > 0 || made.now.empty() || prints_ == nullptr || prints_->all().empty()) co_return std::nullopt;
 
     const tal::Path file = folder_like(one) ? root_ / made.now : one.where;
