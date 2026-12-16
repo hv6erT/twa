@@ -302,7 +302,7 @@ void DocumentView::ask(Asking what) {
     if (what == Asking::none) {
         if (text_ != nullptr) text_->light({}, std::nullopt);
 
-        if (leaves_ != nullptr) leaves_->lights({});
+        if (leaves_ != nullptr) leaves_->set_lights({});
 
         show_foot();
         focus_in();
@@ -523,7 +523,7 @@ void DocumentView::light_found() {
     for (std::size_t at = 0; at < findings_.size(); ++at)
         for (const tal::docs::Region& box : findings_[at].boxes) all.push_back(tal::Light{findings_[at].page, box, finding_ == at});
 
-    leaves_->lights(std::move(all));
+    leaves_->set_lights(std::move(all));
 }
 
 // The cover of a song or a film read through `from`, beside the lines `lines` of what it is, in the

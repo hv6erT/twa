@@ -25,14 +25,14 @@ Viewport::Viewport() {
         const std::size_t was = top_;
         const long long made = static_cast<long long>(top_) - static_cast<long long>(wheeled) * what.steps;
 
-        top(made < 0 ? 0 : static_cast<std::size_t>(made));
+        set_top(made < 0 ? 0 : static_cast<std::size_t>(made));
 
         if (top_ != was) what.take();
     }));
 }
 
 // Shows the rows from `row` on, as far as the last row lets the view stay full.
-void Viewport::top(std::size_t row) {
+void Viewport::set_top(std::size_t row) {
     const std::size_t made = std::min(row, extent_ > window_ ? extent_ - window_ : 0);
 
     if (made == top_) return;
@@ -79,8 +79,8 @@ void Viewport::reveal(const tal::Node& one, std::optional<int> row) {
     const auto start = static_cast<std::size_t>(at);
     const std::size_t end = start + static_cast<std::size_t>(std::max(high, 1));
 
-    if (start < top_ || end - start > window_) top(start);
-    else if (end > top_ + window_) top(end - window_);
+    if (start < top_ || end - start > window_) set_top(start);
+    else if (end > top_ + window_) set_top(end - window_);
 }
 
 // The least room: the layout gives the view its size.

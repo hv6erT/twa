@@ -688,7 +688,7 @@ TRIAL("Pane: the bar on its edge") {
     SAME(list.top(), list.extent() - list.window());
     SAME(track().substr(static_cast<std::size_t>(high - first.length)), std::string(static_cast<std::size_t>(first.length), '#'));
 
-    list.top(0);
+    list.set_top(0);
     scene.wait(0ms);
     scene.wait(1s);
     document.mouse(Press::down, MouseButton::left, Spot{5, rows.at.y + 2});

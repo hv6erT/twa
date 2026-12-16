@@ -917,7 +917,7 @@ tal::Size IntakeForm::measure(tal::Limits room) const {
 }
 
 // A click on the row `row` at the column `x` told (`RowClicked`) after the list took it.
-void GroupedTable::clicked(std::size_t row, int x) {
+void GroupedTable::click_row(std::size_t row, int x) {
     RowClicked telling{row, x};
 
     notify(telling);

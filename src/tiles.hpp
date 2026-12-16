@@ -45,7 +45,7 @@ public:
 
     [[nodiscard]] std::size_t top() const override;
 
-    void top(std::size_t row) override;
+    void set_top(std::size_t row) override;
 
 protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override;

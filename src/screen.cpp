@@ -98,7 +98,7 @@ public:
     }
 
     // A line between choices.
-    void add_separator() { menu_->separator(); }
+    void add_separator() { menu_->add_separator(); }
 
     // The buttons of `actions` at the foot of the menu, their icons alone (`tal::Menu::strip`), their
     // keys bound to the popup; run, each closes it.

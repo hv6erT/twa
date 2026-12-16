@@ -967,7 +967,7 @@ void ItemPane::page(int pages) {
     const long long step = std::max<long long>(whole - 1, 1);
     const long long made = static_cast<long long>(view_->top()) + step * pages;
 
-    view_->top(made < 0 ? 0 : static_cast<std::size_t>(made));
+    view_->set_top(made < 0 ? 0 : static_cast<std::size_t>(made));
 }
 
 // The seeking of the item `one` in the pane (none for no item): a film or a series that can go in,
@@ -1463,7 +1463,7 @@ void ItemPane::show(std::optional<std::size_t> item) {
     const bool moving = intake.kind() == Operation::Kind::move;
 
     if (item != item_) {
-        view_->top(0);
+        view_->set_top(0);
 
         if (naming()) {
             (void)content_->children().remove(*manual_);

@@ -35,7 +35,7 @@ std::shared_ptr<tal::Node> grown(const Shape& shape, const std::vector<std::shar
         tal::Node& child = made->children().add(grown(shape.kids[at], panes, next));
 
         child.share(tal::Share{1, 0});
-        made->part(child, shape.parts[at]);
+        made->set_part(child, shape.parts[at]);
     }
 
     return made;

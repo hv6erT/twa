@@ -202,7 +202,7 @@ public:
     void show_weights();
 
 protected:
-    void drawn(tal::Canvas& onto, std::size_t row, tal::States states) const override;
+    void draw_row(tal::Canvas& onto, std::size_t row, tal::States states) const override;
 
 private:
     std::weak_ptr<TreeCard> card_;

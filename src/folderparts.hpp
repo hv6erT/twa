@@ -36,9 +36,9 @@ public:
     void set_spring(double done);
 
 protected:
-    void clicked(std::size_t row, int x) override;
+    void click_row(std::size_t row, int x) override;
 
-    void drawn(tal::Canvas& onto, std::size_t row, tal::States states) const override;
+    void draw_row(tal::Canvas& onto, std::size_t row, tal::States states) const override;
 
 private:
     struct Hold {

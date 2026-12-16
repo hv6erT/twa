@@ -138,7 +138,7 @@ public:
     explicit FolderTreeView(std::shared_ptr<FolderTree> model);
 
 protected:
-    void drawn(tal::Canvas& onto, std::size_t row, tal::States states) const override;
+    void draw_row(tal::Canvas& onto, std::size_t row, tal::States states) const override;
 
 private:
     std::shared_ptr<FolderTree> folders_;

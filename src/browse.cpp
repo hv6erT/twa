@@ -703,8 +703,8 @@ FolderTreeView::FolderTreeView(std::shared_ptr<FolderTree> model) : Tree(model),
 
 // The row as a tree draws it, then from the right end the numbers of its panes and the fill and
 // free room of a volume.
-void FolderTreeView::drawn(tal::Canvas& onto, std::size_t row, tal::States states) const {
-    Tree::drawn(onto, row, states);
+void FolderTreeView::draw_row(tal::Canvas& onto, std::size_t row, tal::States states) const {
+    Tree::draw_row(onto, row, states);
 
     const tal::text::Rendering how = rendering();
     const FolderTree::Line& one = folders_->line(row);

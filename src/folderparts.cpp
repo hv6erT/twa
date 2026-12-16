@@ -85,9 +85,9 @@ void FolderView::Grid::aim(std::optional<std::size_t> row) {
     aim_ = row;
     spring_ = 0;
 
-    if (was) redrawn(*was, 1);
+    if (was) repaint_rows(*was, 1);
 
-    if (aim_) redrawn(*aim_, 1);
+    if (aim_) repaint_rows(*aim_, 1);
 }
 
 // The row aimed at, or none.
@@ -155,18 +155,18 @@ void FolderView::Grid::set_spring(double done) {
 
     spring_ = done;
 
-    if (aim_) redrawn(*aim_, 1);
+    if (aim_) repaint_rows(*aim_, 1);
 }
 
 // A click on `row`: the card hears of it with the keys held and the row current before.
-void FolderView::Grid::clicked(std::size_t row, int x) {
-    tal::Table::clicked(row, x);
+void FolderView::Grid::click_row(std::size_t row, int x) {
+    tal::Table::click_row(row, x);
     owner_.folder().click_row(row, mods_, anchor_);
 }
 
 // The row `row` on `onto`; the row aimed at shows only as such (the state `drag`), whatever
 // else it is, and, while the wait over it goes (`set_spring`), filled from the left that far.
-void FolderView::Grid::drawn(tal::Canvas& onto, std::size_t row, tal::States states) const {
+void FolderView::Grid::draw_row(tal::Canvas& onto, std::size_t row, tal::States states) const {
     if (aim_ == row) {
         tal::States lit;
 
@@ -176,7 +176,7 @@ void FolderView::Grid::drawn(tal::Canvas& onto, std::size_t row, tal::States sta
         onto.fill(tal::Area{{0, 0}, onto.size()}, look({}, states));
     }
 
-    tal::Table::drawn(onto, row, states);
+    tal::Table::draw_row(onto, row, states);
 
     if (aim_ != row || spring_ <= 0) return;
 

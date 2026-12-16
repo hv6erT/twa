@@ -234,8 +234,8 @@ protected:
         return tal::Size{room.least.wide, std::clamp(high, room.least.high, std::max(room.most.high, room.least.high))};
     }
 
-    void clicked(std::size_t row, int x) override {
-        tal::Table::clicked(row, x);
+    void click_row(std::size_t row, int x) override {
+        tal::Table::click_row(row, x);
 
         Clicked made{row, x};
 

@@ -55,7 +55,7 @@ public:
     using tal::Table::Table;
 
 protected:
-    void clicked(std::size_t row, int x) override;
+    void click_row(std::size_t row, int x) override;
 };
 
 [[nodiscard]] std::string bound_sign(const Intake& intake, std::size_t item, std::string_view frame);

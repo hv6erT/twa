@@ -734,7 +734,7 @@ void Workspace::place(std::vector<std::shared_ptr<Pane>> panes, const std::strin
             for (tal::Node& child : split->children()) {
                 const double part = parts[next++];
 
-                split->part(child, part > 0 ? part : 1);
+                split->set_part(child, part > 0 ? part : 1);
             }
     }
 

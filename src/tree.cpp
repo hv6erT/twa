@@ -589,9 +589,9 @@ void PlacesView::aim(std::optional<std::size_t> row) {
 
     aim_ = row;
 
-    if (was) redrawn(*was, 1);
+    if (was) repaint_rows(*was, 1);
 
-    if (aim_) redrawn(*aim_, 1);
+    if (aim_) repaint_rows(*aim_, 1);
 }
 
 // The row under `screen`, a spot of the screen, or none off the rows.
@@ -612,7 +612,7 @@ void PlacesView::show_weights() { repaint(); }
 
 // The row as a tree draws it, then from the right end the weight of a folder weighed; the row aimed
 // at shows only as such (the state `drag`).
-void PlacesView::drawn(tal::Canvas& onto, std::size_t row, tal::States states) const {
+void PlacesView::draw_row(tal::Canvas& onto, std::size_t row, tal::States states) const {
     if (aim_ == row) {
         tal::States lit;
 
@@ -621,7 +621,7 @@ void PlacesView::drawn(tal::Canvas& onto, std::size_t row, tal::States states) c
         onto.fill(tal::Area{{0, 0}, onto.size()}, look({}, states));
     }
 
-    Tree::drawn(onto, row, states);
+    Tree::draw_row(onto, row, states);
 
     const std::shared_ptr<TreeCard> card = card_.lock();
     const std::optional<tal::Path> where = card != nullptr ? card->places().place(row) : std::nullopt;

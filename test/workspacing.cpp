@@ -515,7 +515,7 @@ TRIAL("Workspace: saved and read back, the layouts of the times before too") {
     scene.show(document);
     QUIETED(desk.loop);
     (void)space.focus(3);
-    dynamic_cast<tal::Split&>(*space.panes()[0]->parent()).moved(0, 10);
+    dynamic_cast<tal::Split&>(*space.panes()[0]->parent()).move_border(0, 10);
     scene.wait(0ms);
 
     const std::string first = tal::json::written(space.saved());

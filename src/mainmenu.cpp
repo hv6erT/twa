@@ -112,7 +112,7 @@ void MainMenu::fill(tal::Menu& menu, const std::vector<Planned>& plan) {
         const Planned& one = plan[at];
 
         if (one.line) {
-            menu.separator();
+            menu.add_separator();
 
             continue;
         }

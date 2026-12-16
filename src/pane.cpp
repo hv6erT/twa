@@ -692,7 +692,7 @@ void Pane::answer_bar(tal::MouseEvent& what) {
             what.take();
         } else if (what.press == tal::Press::move) {
             what.take();
-            list->top(tal::top_at(*list, along->high, y - *grip_));
+            list->set_top(tal::top_at(*list, along->high, y - *grip_));
         }
 
         return;
@@ -707,7 +707,7 @@ void Pane::answer_bar(tal::MouseEvent& what) {
 
         const long long to = static_cast<long long>(list->top()) - 3LL * what.steps;
 
-        list->top(static_cast<std::size_t>(std::max(to, 0LL)));
+        list->set_top(static_cast<std::size_t>(std::max(to, 0LL)));
 
         return;
     }
@@ -723,9 +723,9 @@ void Pane::answer_bar(tal::MouseEvent& what) {
     const std::size_t window = std::max<std::size_t>(list->window(), 1);
 
     if (y < thumb->from) {
-        list->top(list->top() > window ? list->top() - window : 0);
+        list->set_top(list->top() > window ? list->top() - window : 0);
     } else if (y >= thumb->from + thumb->length) {
-        list->top(list->top() + window);
+        list->set_top(list->top() + window);
     } else {
         grip_ = y - thumb->from;
         capture();

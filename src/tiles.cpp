@@ -135,7 +135,7 @@ Tiles::Tiles(tal::Size inside) : inside_(inside) {
             const std::size_t was = top_;
             const long long made = static_cast<long long>(top_) - what.steps;
 
-            top(made < 0 ? 0 : static_cast<std::size_t>(made));
+            set_top(made < 0 ? 0 : static_cast<std::size_t>(made));
 
             if (top_ != was) what.take();
 
@@ -383,7 +383,7 @@ std::size_t Tiles::top() const { return top_; }
 
 // Shows the rows of tiles from `row` on, as far as the last row lets the view stay full; only a
 // paint, and the tiles tell `Scrolled`.
-void Tiles::top(std::size_t row) {
+void Tiles::set_top(std::size_t row) {
     const std::size_t many = extent();
     const std::size_t made = std::min(row, many > window_ ? many - window_ : 0);
 
@@ -419,8 +419,8 @@ void Tiles::follow_cursor() {
 
     const std::size_t row = *at / across();
 
-    if (row < top_) top(row);
-    else if (row >= top_ + window_) top(row - window_ + 1);
+    if (row < top_) set_top(row);
+    else if (row >= top_ + window_) set_top(row - window_ + 1);
 }
 
 // Tells the bar beside the tiles that the rows, the window or the view moved.

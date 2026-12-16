@@ -20,7 +20,7 @@ public:
 
     [[nodiscard]] std::size_t top() const override { return top_; }
 
-    void top(std::size_t row) override;
+    void set_top(std::size_t row) override;
 
     void watch(tal::Node& one);
 

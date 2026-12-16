@@ -243,7 +243,7 @@ void DayPane::show(std::optional<Gathered> one) {
 
     shown_ = one;
 
-    if (!again) view_->top(0);
+    if (!again) view_->set_top(0);
 
     if (one && one->lot == Gathered::Lot::day && one->day < intake_->days().size() && intake_->evented()) {
         if (events_->parent() == nullptr) (void)content_->children().insert(1, events_);
@@ -278,7 +278,7 @@ void DayPane::page(int pages) {
     const long long step = std::max<long long>(static_cast<long long>(view_->window()) - 1, 1);
     const long long made = static_cast<long long>(view_->top()) + step * pages;
 
-    view_->top(made < 0 ? 0 : static_cast<std::size_t>(made));
+    view_->set_top(made < 0 ? 0 : static_cast<std::size_t>(made));
 }
 
 // The day `day`: its name, the chips of how many photos and recordings it holds and what dated

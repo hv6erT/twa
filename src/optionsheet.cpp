@@ -101,8 +101,8 @@ tal::Size OptionSheet::measure(tal::Limits room) const {
 
 // A click on a line: on the arrows of a choice or a number it steps the value, elsewhere on a line
 // that can be chosen it chooses it.
-void OptionSheet::clicked(std::size_t row, int x) {
-    tal::Table::clicked(row, x);
+void OptionSheet::click_row(std::size_t row, int x) {
+    tal::Table::click_row(row, x);
 
     if (row >= lines_.size()) return;
 

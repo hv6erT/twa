@@ -77,7 +77,7 @@ public:
 protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override;
 
-    void clicked(std::size_t row, int x) override;
+    void click_row(std::size_t row, int x) override;
 
 private:
     class Rows;
