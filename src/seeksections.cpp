@@ -91,10 +91,10 @@ SeekSection::SeekSection() {
 
     (void)asking.children().add<tal::Label>(said::search::title_field()).add_class("hint");
     title_ = &asking.children().add<tal::Field>();
-    title_->share(tal::Share{4, 20});
+    title_->set_share(tal::Share{4, 20});
     (void)asking.children().add<tal::Label>(said::search::year_field()).add_class("hint");
     year_ = &asking.children().add<tal::Field>();
-    year_->share(tal::Share{1, 6});
+    year_->set_share(tal::Share{1, 6});
     year_->hint = "—";
 
     for (const Seeking one : {Seeking::films, Seeking::series, Seeking::all}) {
@@ -507,10 +507,10 @@ AlbumSeekSection::AlbumSeekSection() {
 
     (void)asking.children().add<tal::Label>(said::search::artist_field()).add_class("hint");
     artist_ = &asking.children().add<tal::Field>();
-    artist_->share(tal::Share{1, 16});
+    artist_->set_share(tal::Share{1, 16});
     (void)asking.children().add<tal::Label>(said::search::album_field()).add_class("hint");
     album_ = &asking.children().add<tal::Field>();
-    album_->share(tal::Share{1, 16});
+    album_->set_share(tal::Share{1, 16});
     sources_ = &children().add<tal::Label>();
     sources_->elide = tal::Elide::end;
 
@@ -652,7 +652,7 @@ ManualSection::ManualSection() {
     named_ = &asking.children().add<tal::Label>();
     named_->add_class("hint");
     field_ = &asking.children().add<tal::Field>();
-    field_->share(tal::Share{1, 30});
+    field_->set_share(tal::Share{1, 30});
     note_ = &children().add<tal::Label>();
     note_->add_class("hint");
     note_->elide = tal::Elide::end;

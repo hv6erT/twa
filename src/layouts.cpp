@@ -28,13 +28,13 @@ std::shared_ptr<tal::Node> grown(const Shape& shape, const std::vector<std::shar
 
     auto made = std::make_shared<tal::Split>(*shape.axis);
 
-    made->share(tal::Share{1, 0});
+    made->set_share(tal::Share{1, 0});
     made->least = *shape.axis == tal::Axis::horizontal ? least_wide : least_high;
 
     for (std::size_t at = 0; at < shape.kids.size(); ++at) {
         tal::Node& child = made->children().add(grown(shape.kids[at], panes, next));
 
-        child.share(tal::Share{1, 0});
+        child.set_share(tal::Share{1, 0});
         made->set_part(child, shape.parts[at]);
     }
 
@@ -117,7 +117,7 @@ std::shared_ptr<tal::Node> built(const Shape& shape, const std::vector<std::shar
     std::size_t next = 0;
     std::shared_ptr<tal::Node> made = grown(shape, panes, next);
 
-    made->share(tal::Share{1, 0});
+    made->set_share(tal::Share{1, 0});
 
     return made;
 }

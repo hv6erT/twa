@@ -196,7 +196,7 @@ DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs
     const std::string first = offered_.empty() ? std::string{} : offered_.front().path;
 
     field_ = &row.children().add<tal::Field>(first);
-    field_->share(tal::Share{1, 40});
+    field_->set_share(tal::Share{1, 40});
 
     tal::Label& drop = row.children().add<tal::Label>("▾");
 
@@ -330,7 +330,7 @@ void DestinationForm::drop_offers() {
         }));
     }
 
-    if (corner) list->anchor(tal::Spot{-corner->x - 1, -corner->y + 1});
+    if (corner) list->set_anchor(tal::Spot{-corner->x - 1, -corner->y + 1});
 
     (void)layers->open(list);
 }
@@ -375,7 +375,7 @@ OpenForm::OpenForm(tal::Path folder) : Form(said::forms::open_card()) {
 
     (void)row.children().add<tal::Label>(said::forms::folder());
     field_ = &row.children().add<tal::Field>(folder.text());
-    field_->share(tal::Share{1, 40});
+    field_->set_share(tal::Share{1, 40});
     field_->cursor = field_->text->size();
     browse_ = std::make_shared<tal::Action>(said::forms::browse());
     (void)row.children().add<tal::Button>(browse_);
@@ -517,7 +517,7 @@ OpenWithForm::OpenWithForm(std::string file, std::string extension, std::vector<
     add_class("open-with");
 
     list_ = &body().children().add<tal::List>(programs_);
-    list_->share(tal::Share{1, static_cast<int>(std::min<std::size_t>(programs_->rows(), most_programs))});
+    list_->set_share(tal::Share{1, static_cast<int>(std::min<std::size_t>(programs_->rows(), most_programs))});
 
     if (!extension.empty()) always_ = &body().children().add<tal::Tick>(std::make_shared<tal::Action>(said::forms::always_open(extension)));
 
@@ -649,7 +649,7 @@ KeyForm::KeyForm(std::string_view store, const KeyAbout& about) : Form(said::sou
     (void)body().children().add<tal::Label>(about.label);
     field_ = &body().children().add<tal::Row>().children().add<tal::Field>();
     field_->hidden = true;
-    field_->share(tal::Share{1, 40});
+    field_->set_share(tal::Share{1, 40});
     note_ = &body().children().add<tal::Label>(said::sources::key_goes(std::string{store}, about.secret));
     note_->wrap = true;
     body().children().add<tal::Label>(about.free).add_class("hint");
@@ -701,7 +701,7 @@ RemovalForm::RemovalForm(std::string name, const std::vector<std::string>& lines
 
     (void)body().children().add<tal::Label>(said::library::remove_typed());
     field_ = &body().children().add<tal::Row>().children().add<tal::Field>();
-    field_->share(tal::Share{1, 30});
+    field_->set_share(tal::Share{1, 30});
     remove_ = std::make_shared<tal::Action>(said::forms::remove(), std::nullopt, tal::Key{tal::Code::enter});
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     remove_->enable(false);
@@ -880,11 +880,11 @@ tal::Field& LoginForm::add_field(std::string label) {
     tal::Row& row = body().children().add<tal::Row>(1);
     tal::Label& said = row.children().add<tal::Label>(std::move(label));
 
-    said.share(tal::Share{0, login_label_wide});
+    said.set_share(tal::Share{0, login_label_wide});
 
     tal::Field& made = row.children().add<tal::Field>();
 
-    made.share(tal::Share{1, 40});
+    made.set_share(tal::Share{1, 40});
 
     return made;
 }

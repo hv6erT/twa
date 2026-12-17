@@ -98,7 +98,7 @@ bool takes(const tal::Path& folder, const EntriesCarried& entries) {
 // cards or the choice change.
 Workspace::Workspace() {
     set_classes({"workspace"});
-    share(tal::Share{1, roomy});
+    set_share(tal::Share{1, roomy});
 
     hooks_.add(on<tal::MouseEvent>(
         [this](tal::MouseEvent& what) {
@@ -968,7 +968,7 @@ void Workspace::light(const Pane* pane) {
 
             for (const tal::Node* at = pane; at != nullptr && !holds; at = at->parent()) holds = at == &one;
 
-            one.share(tal::Share{1, 0, holds ? 0 : 1});
+            one.set_share(tal::Share{1, 0, holds ? 0 : 1});
         }
 }
 

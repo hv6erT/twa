@@ -108,7 +108,7 @@ public:
             heard_.add(one->on<tal::Run>([this](tal::Run&) { close(); }));
         }
 
-        menu_->strip(std::move(actions));
+        menu_->set_strip(std::move(actions));
     }
 
 private:
@@ -185,13 +185,13 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     menu_key_->add_class("menukey");
     menubar_ = &over.children().add<tal::MenuBar>();
     menubar_->folded = said::top::menu();
-    menubar_->share(tal::Share{1, 0});
+    menubar_->set_share(tal::Share{1, 0});
     top_ = &over.children().add<TopBar>();
-    over.share(tal::Share{0, 0, 2});
+    over.set_share(tal::Share{0, 0, 2});
     workspace_ = &column.children().add<Workspace>();
 
     foot_ = &column.children().add<Alternate>();
-    foot_->share(tal::Share{0, 0, 1});
+    foot_->set_share(tal::Share{0, 0, 1});
 
     tal::Row& bar = foot_->children().add<tal::Row>(2);
 
@@ -205,7 +205,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     naming_said_ = &naming_->children().add<tal::Label>();
     naming_said_->add_class("naming");
     naming_said_->elide = tal::Elide::end;
-    naming_said_->share(tal::Share{1, 0});
+    naming_said_->set_share(tal::Share{1, 0});
     foot_->choose(bar);
     add_commands();
     check_keys();
@@ -235,15 +235,15 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     for (const char* id : {"palette", "folder-go"}) (void)bar.children().add<Shortcut>(commands_.find(id));
 
     hint_ = &bar.children().add<tal::Label>();
-    hint_->share(tal::Share{0, 0});
+    hint_->set_share(tal::Share{0, 0});
     tasks_ = &bar.children().add<TaskBar>();
     summary_ = &bar.children().add<tal::Label>();
     summary_->elide = tal::Elide::end;
     summary_->justify = tal::Edge::end;
-    summary_->share(tal::Share{1, 0});
+    summary_->set_share(tal::Share{1, 0});
     told_keys_ = std::make_shared<tal::Label>();
     told_keys_->elide = tal::Elide::end;
-    told_keys_->share(tal::Share{1, 0});
+    told_keys_->set_share(tal::Share{1, 0});
     make_parts();
 
     for (const char* id : {"queue", "options"}) (void)bar.children().add<Shortcut>(commands_.find(id));
@@ -1126,7 +1126,7 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     for (const auto& [id, one] : fill_strip(*popup, strip))
         if (id == "paste" && one->enabled()) works_.run(grey_paste(one));
 
-    popup->anchor(row && !own ? tal::Spot{at.x, at.y + 1} : at, row && !own ? 1 : 0);
+    popup->set_anchor(row && !own ? tal::Spot{at.x, at.y + 1} : at, row && !own ? 1 : 0);
     pop(popup, std::nullopt);
 }
 
@@ -2540,7 +2540,7 @@ void Screen::pop(std::shared_ptr<Popup> popup, std::optional<tal::Spot> at) {
 
     if (above == nullptr) return;
 
-    if (at) popup->anchor(*at);
+    if (at) popup->set_anchor(*at);
 
     (void)above->open(std::move(popup));
 }

@@ -105,7 +105,7 @@ protected:
 // (the part "lean").
 Pane::Pane() : open_(std::make_shared<tal::Action>(said::panes::open())) {
     add_class("pane");
-    share(tal::Share{1, 0});
+    set_share(tal::Share{1, 0});
     opener_ = &children().add<tal::Button>(open_);
     mark_ = &children().add<Mark>();
 
@@ -588,7 +588,7 @@ void Pane::set_view() {
         if (view_ != nullptr) (void)children().remove(*view_);
 
         view_ = &static_cast<View&>(children().insert(0, card.viewed()));
-        view_->share(tal::Share{1, 0});
+        view_->set_share(tal::Share{1, 0});
         follow_list();
     }
 

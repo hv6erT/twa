@@ -188,7 +188,7 @@ private:
 DayPane::DayPane(std::shared_ptr<MemoryIntake> intake) : intake_(std::move(intake)) {
     add_class("item-pane");
     view_ = &children().add<Viewport>();
-    view_->share(tal::Share{1, 0});
+    view_->set_share(tal::Share{1, 0});
     content_ = &view_->children().add<tal::Column>();
     head_ = &content_->children().add<PaneHead>();
     events_ = std::make_shared<Section>();
@@ -198,7 +198,7 @@ DayPane::DayPane(std::shared_ptr<MemoryIntake> intake) : intake_(std::move(intak
 
     asking.children().add<tal::Label>(said::memories::event_field()).add_class("hint");
     event_ = &asking.children().add<tal::Field>();
-    event_->share(tal::Share{1, 20});
+    event_->set_share(tal::Share{1, 20});
     event_hint_ = &asking.children().add<tal::Label>();
     event_hint_->add_class("hint");
     files_ = &content_->children().add<Section>();
@@ -560,25 +560,25 @@ MemoryForm::MemoryForm(std::shared_ptr<MemoryIntake> intake)
     busy_ = &top.children().add<tal::Label>();
     busy_->add_class("busy");
     busy_->elide = tal::Elide::end;
-    busy_->share(tal::Share{1, 0});
+    busy_->set_share(tal::Share{1, 0});
     (void)body().children().add<tal::Rule>();
 
     tal::Row& sides = body().children().add<tal::Row>(1);
 
-    sides.share(tal::Share{1, 0});
+    sides.set_share(tal::Share{1, 0});
     list_ = &sides.children().add<tal::Table>(rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, 1}}, {std::string{}, tal::Share{0, 1}}, {std::string{}, tal::Share{1, 20}}, {std::string{}, tal::Share{0, 5}, tal::Edge::end}});
     list_->heading = false;
-    list_->share(tal::Share{2, 28});
+    list_->set_share(tal::Share{2, 28});
     (void)sides.children().add<tal::Rule>(tal::Axis::vertical);
     pane_ = &sides.children().add<DayPane>(intake_);
-    pane_->share(tal::Share{3, 36});
+    pane_->set_share(tal::Share{3, 36});
     (void)body().children().add<tal::Rule>();
 
     tal::Row& foot = body().children().add<tal::Row>(2);
 
     summary_ = &foot.children().add<tal::Label>();
     summary_->elide = tal::Elide::end;
-    summary_->share(tal::Share{1, 10});
+    summary_->set_share(tal::Share{1, 10});
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     go_ = std::make_shared<tal::Action>(said::intake::go("0"), std::nullopt, *tal::Key::from_string("Ctrl+Enter"));
     (void)foot.children().add<tal::Button>(cancel_);
@@ -890,7 +890,7 @@ TimeShiftForm::TimeShiftForm(std::shared_ptr<MemoryIntake> intake, Gathered pick
 
     row.children().add<tal::Label>(said::memories::shift_field()).add_class("hint");
     field_ = &row.children().add<tal::Field>(first.taken ? moment_named_as(first.taken->at) : std::string{});
-    field_->share(tal::Share{1, 24});
+    field_->set_share(tal::Share{1, 24});
     shifting_ = &body().children().add<tal::Label>();
     shifting_->add_class("hint");
     shifting_->elide = tal::Elide::end;

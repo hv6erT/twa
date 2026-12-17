@@ -598,7 +598,7 @@ TRIAL("Workspace: a card carried to a pane") {
     const std::shared_ptr<Card> a = folder_of(desk, "/a");
     const std::shared_ptr<Card> b = folder_of(desk, "/b");
 
-    lifter.share(tal::Share{0, 4});
+    lifter.set_share(tal::Share{0, 4});
     space.hold({twa::Deck{{a, b}, 0}, twa::Deck{{folder_of(desk, "/a")}, 0}}, "cols2");
     scene.show(document);
     QUIETED(desk.loop);

@@ -1788,13 +1788,13 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
 
     tal::Column& column = children().add<tal::Column>();
 
-    column.share(tal::Share{1, 0});
+    column.set_share(tal::Share{1, 0});
 
     tal::Row& head = column.children().add<tal::Row>(1);
 
     poster_ = &head.children().add<HeadPicture>();
     head_ = &head.children().add<tal::Column>();
-    head_->share(tal::Share{1, 10});
+    head_->set_share(tal::Share{1, 10});
 
     tal::Row& named_row = head_->children().add<tal::Row>(1);
 
@@ -1803,7 +1803,7 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
     line_ = &named_row.children().add<tal::Label>();
     line_->add_class("hint");
     line_->elide = tal::Elide::end;
-    line_->share(tal::Share{1, 0});
+    line_->set_share(tal::Share{1, 0});
     chips_ = &head_->children().add<ChipFlow>();
     standing_ = &head_->children().add<tal::Label>();
     standing_->add_class("hint");
@@ -1815,14 +1815,14 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
     (void)filter.children().add<tal::Label>(said::sheet::filter());
     field_ = &filter.children().add<tal::Field>(card->filter().text());
     field_->hint = said::sheet::filter_hint();
-    field_->share(tal::Share{1, 16});
+    field_->set_share(tal::Share{1, 16});
 
     const std::array<std::string, 5> texts = switch_texts();
 
     for (std::size_t which = 0; which < texts.size(); ++which) {
         FilterSwitch& made = filter.children().add<FilterSwitch>(texts[which]);
 
-        made.share(tal::Share{0, 0, static_cast<int>(which + 1)});
+        made.set_share(tal::Share{0, 0, static_cast<int>(which + 1)});
         switches_.push_back(&made);
         hooks_.add(made.on<Switched>([this, which](Switched&) { turn_switch(which); }));
     }
@@ -1830,15 +1830,15 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
     count_ = &filter.children().add<tal::Label>();
     count_->add_class("count");
     count_->justify = tal::Edge::end;
-    count_->share(tal::Share{0, 0, 5});
+    count_->set_share(tal::Share{0, 0, 5});
 
     tal::Row& body = column.children().add<tal::Row>(1);
 
-    body.share(tal::Share{1, 3});
+    body.set_share(tal::Share{1, 3});
 
     tal::Column& side = body.children().add<tal::Column>(1);
 
-    side.share(tal::Share{1, 18, 1});
+    side.set_share(tal::Share{1, 18, 1});
     const std::vector<tal::Heading> listed{{std::string{}, tal::Share{1, 10}, tal::Edge::start}, {std::string{}, tal::Share{0, 7}, tal::Edge::end}};
 
     sections_ = &side.children().add<Fitted>(parts_, listed);
@@ -1848,16 +1848,16 @@ PropertiesView::PropertiesView(std::shared_ptr<PropertiesCard> card)
     actions_ = &side.children().add<Fitted>(acts_, listed);
     actions_->add_class("acts");
     actions_->heading = false;
-    side.children().add<tal::Label>().share(tal::Share{1, 0});
+    side.children().add<tal::Label>().set_share(tal::Share{1, 0});
     table_ = &body.children().add<Sheet>(rows_);
     table_->heading = false;
-    table_->share(tal::Share{6, 30});
+    table_->set_share(tal::Share{6, 30});
 
     bottom_ = &column.children().add<tal::Row>(1);
     bar_ = &bottom_->children().add<tal::Label>(said::sheet::bar());
     bar_->add_class("bar");
     bar_->elide = tal::Elide::end;
-    bar_->share(tal::Share{1, 0});
+    bar_->set_share(tal::Share{1, 0});
     save_ = std::make_shared<tal::Action>(said::sheet::save());
     save_button_ = &bottom_->children().add<tal::Button>(save_);
     save_button_->add_class("save");
@@ -2607,7 +2607,7 @@ void PropertiesView::edit(const SheetRow& row) {
     table_->current = *line;
     table_->covered = *line;
     editor_ = &table_->children().add<tal::Field>(row.kind == RowKind::choice ? std::string{} : row.raw);
-    editor_->share(tal::Share{1, 1});
+    editor_->set_share(tal::Share{1, 1});
     editor_->add_class("editing");
     add_class("editing");
 
@@ -2974,9 +2974,9 @@ ValuesForm::ValuesForm(std::string label, std::vector<std::string> names, std::v
     : Form(said::sheet::values::title(label)), rows_(std::make_shared<Rows>(std::move(names), std::move(values))) {
     add_class("values");
     table_ = &body().children().add<tal::Table>(rows_, std::vector<tal::Heading>{{said::sheet::values::file(), tal::Share{1, 24}, tal::Edge::start}, {label, tal::Share{1, 20}, tal::Edge::start}});
-    table_->share(tal::Share{1, 8});
+    table_->set_share(tal::Share{1, 8});
     field_ = &body().children().add<tal::Row>().children().add<tal::Field>();
-    field_->share(tal::Share{1, 40});
+    field_->set_share(tal::Share{1, 40});
     note_ = &body().children().add<tal::Label>(said::sheet::values::note());
     note_->add_class("hint");
     note_->wrap = true;

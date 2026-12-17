@@ -60,7 +60,7 @@ DocumentView::DocumentView(std::shared_ptr<tal::meta::Reader> from, std::shared_
     reason_->wrap = true;
     reason_->add_class("hint");
     body_ = &children().add<tal::Column>();
-    body_->share(tal::Share{1, 0});
+    body_->set_share(tal::Share{1, 0});
     foot_ = &children().add<tal::Label>(said::documents::reading());
     keys_ = &children().add<tal::Label>();
     keys_->add_class("hint");
@@ -123,7 +123,7 @@ tal::Task<void> DocumentView::open() {
         pages_ = document->pages().size();
         document_ = document;
         leaves_ = &body_->children().add<tal::Leaves>(std::move(document));
-        leaves_->share(tal::Share{1, 0});
+        leaves_->set_share(tal::Share{1, 0});
         shown_.add(leaves_->on<tal::Turned>([this](tal::Turned&) { show_foot(); }));
         shown_.add(leaves_->on<tal::Changed>([this](tal::Changed& what) {
             if (what.of(leaves_->zoom)) show_foot();
@@ -163,7 +163,7 @@ tal::Task<void> DocumentView::open() {
     reason_->text = said::documents::as_text(refused);
     pages_ = prose->pages();
     text_ = &body_->children().add<PagesText>(text);
-    text_->share(tal::Share{1, 0});
+    text_->set_share(tal::Share{1, 0});
     text_->wrap = true;
     shown_.add(text_->on<tal::Scrolled>([this](tal::Scrolled&) {
         feet_.cancel();
@@ -324,7 +324,7 @@ void DocumentView::ask(Asking what) {
     asking_ = what;
     ask_label_ = &ask_->children().add<tal::Label>(what == Asking::page ? said::documents::ask_page() : said::documents::ask_words());
     field_ = &ask_->children().add<tal::Field>();
-    field_->share(tal::Share{1, 0});
+    field_->set_share(tal::Share{1, 0});
 
     if (what == Asking::words) field_->text = sought_;
 
@@ -443,7 +443,7 @@ void DocumentView::step_found(bool back, bool staying) {
 
         text_->light(std::move(all), finding_ ? std::optional<tal::Range>{findings_[*finding_].range} : std::nullopt);
     } else if (leaves_ != nullptr) {
-        if (finding_) leaves_->page(findings_[*finding_].page);
+        if (finding_) leaves_->set_page(findings_[*finding_].page);
 
         light_found();
     }
@@ -453,7 +453,7 @@ void DocumentView::step_found(bool back, bool staying) {
 
 // Goes to the page `which`.
 void DocumentView::go_to_page(std::size_t which) {
-    if (leaves_ != nullptr) leaves_->page(which);
+    if (leaves_ != nullptr) leaves_->set_page(which);
     else if (text_ != nullptr && which < starts_.size()) text_->set_first(starts_[which]);
 
     show_foot();
@@ -531,11 +531,11 @@ void DocumentView::light_found() {
 MediaView::MediaView(std::shared_ptr<tal::meta::Reader> from, std::vector<std::string> lines) : Row(2), from_(std::move(from)) {
     add_class("media");
     cover_ = &children().add<tal::Image>();
-    cover_->share(tal::Share{0, 16});
+    cover_->set_share(tal::Share{0, 16});
 
     tal::Column& rows = children().add<tal::Column>();
 
-    rows.share(tal::Share{1, 0});
+    rows.set_share(tal::Share{1, 0});
 
     for (std::string& one : lines) rows.children().add<tal::Label>(std::move(one));
 

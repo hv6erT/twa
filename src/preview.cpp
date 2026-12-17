@@ -143,7 +143,7 @@ tal::Task<void> PreviewCard::look_up(tal::Path where) {
 PreviewView::PreviewView(std::shared_ptr<PreviewCard> card) : View(card) {
     add_class("preview-view");
     body_ = &children().add<tal::Column>();
-    body_->share(tal::Share{1, 0});
+    body_->set_share(tal::Share{1, 0});
     hooks_.add(card->on<Moved>([this](Moved&) { show_again(); }));
     show_again();
 }
@@ -229,7 +229,7 @@ tal::Task<void> PreviewView::load(tal::fs::Entry entry, std::uint64_t generation
 
         tal::Image& image = body_->children().add<tal::Image>();
 
-        image.share(tal::Share{1, 0});
+        image.set_share(tal::Share{1, 0});
         image.hold(std::move(bytes));
         showing_ = Showing::image;
 
@@ -266,7 +266,7 @@ tal::Task<void> PreviewView::load(tal::fs::Entry entry, std::uint64_t generation
 
         auto& shown = body_->children().add<DocumentView>(std::make_shared<FileReader>(std::move(file), entry.size), renderer);
 
-        shown.share(tal::Share{1, 0});
+        shown.set_share(tal::Share{1, 0});
         showing_ = Showing::document;
 
         co_return;
@@ -298,7 +298,7 @@ tal::Task<void> PreviewView::load(tal::fs::Entry entry, std::uint64_t generation
 
             auto& shown = body_->children().add<MediaView>(reader, std::move(lines));
 
-            shown.share(tal::Share{1, 0});
+            shown.set_share(tal::Share{1, 0});
             showing_ = Showing::media;
 
             co_return;
@@ -315,7 +315,7 @@ tal::Task<void> PreviewView::load(tal::fs::Entry entry, std::uint64_t generation
 
     tal::Pager& pager = body_->children().add<tal::Pager>(std::move(file), std::move(start));
 
-    pager.share(tal::Share{1, 0});
+    pager.set_share(tal::Share{1, 0});
     showing_ = Showing::text;
 }
 

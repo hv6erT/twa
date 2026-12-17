@@ -489,7 +489,7 @@ tal::Label& Section::start_section(const std::string& name) {
     tal::Rule& rule = row.children().add<tal::Rule>();
 
     rule.add_class("section");
-    rule.share(tal::Share{1, 0});
+    rule.set_share(tal::Share{1, 0});
     lines_.push_back(text);
 
     return named;
@@ -713,7 +713,7 @@ PaneHead::PaneHead() : Row(1) {
 
     tal::Column& words = children().add<tal::Column>();
 
-    words.share(tal::Share{1, 10});
+    words.set_share(tal::Share{1, 10});
     title_ = &words.children().add<tal::Label>();
     title_->add_class("title");
     title_->elide = tal::Elide::end;
@@ -730,7 +730,7 @@ PaneHead::PaneHead() : Row(1) {
         tal::Label& place = row.children().add<tal::Label>();
 
         place.elide = tal::Elide::middle;
-        place.share(tal::Share{1, 4});
+        place.set_share(tal::Share{1, 4});
 
         return place;
     };
@@ -761,7 +761,7 @@ PaneBar::PaneBar() {
     title_ = &row.children().add<tal::Label>();
     title_->add_class("title");
     chips_ = &row.children().add<ChipFlow>();
-    chips_->share(tal::Share{1, 0});
+    chips_->set_share(tal::Share{1, 0});
     children().add<tal::Rule>().add_class("section");
 }
 
@@ -805,10 +805,10 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
 
     tal::Column& column = children().add<tal::Column>();
 
-    column.share(tal::Share{1, 10});
+    column.set_share(tal::Share{1, 10});
     bar_ = &column.children().add<PaneBar>();
     view_ = &column.children().add<Viewport>();
-    view_->share(tal::Share{1, 0});
+    view_->set_share(tal::Share{1, 0});
 
     content_ = &view_->children().add<tal::Column>();
     head_ = &content_->children().add<PaneHead>();

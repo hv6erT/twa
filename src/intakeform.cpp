@@ -459,7 +459,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
     busy_ = &top.children().add<tal::Label>();
     busy_->add_class("busy");
     busy_->elide = tal::Elide::end;
-    busy_->share(tal::Share{1, 0});
+    busy_->set_share(tal::Share{1, 0});
 
     tal::Label& sieve = top.children().add<tal::Label>(said::intake::sieve());
 
@@ -468,22 +468,22 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
 
     tal::Row& sides = body().children().add<tal::Row>(1);
 
-    sides.share(tal::Share{1, 0});
+    sides.set_share(tal::Share{1, 0});
     list_ = &sides.children().add<GroupedTable>(
         rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, 1}}, {std::string{}, tal::Share{0, 1}}, {std::string{}, tal::Share{1, 20}}, {std::string{}, tal::Share{0, 8}, tal::Edge::end}});
     list_->heading = false;
-    list_->share(tal::Share{2, 28});
+    list_->set_share(tal::Share{2, 28});
     (void)sides.children().add<tal::Scroll>(*list_);
     (void)sides.children().add<tal::Rule>(tal::Axis::vertical);
     pane_ = &sides.children().add<ItemPane>(intake_);
-    pane_->share(tal::Share{3, 36});
+    pane_->set_share(tal::Share{3, 36});
     (void)body().children().add<tal::Rule>();
 
     tal::Row& foot = body().children().add<tal::Row>(2);
 
     summary_ = &foot.children().add<tal::Label>();
     summary_->elide = tal::Elide::end;
-    summary_->share(tal::Share{1, 10});
+    summary_->set_share(tal::Share{1, 10});
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     go_ = std::make_shared<tal::Action>(said::intake::go("0"), std::nullopt, *tal::Key::from_string("Ctrl+Enter"));
     manual_ = std::make_shared<tal::Action>(said::search::manual(), std::nullopt, *tal::Key::from_string("Alt+R"));

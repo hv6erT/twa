@@ -730,8 +730,8 @@ TRIAL("FolderView: two views of one card share the cursor and the marks") {
     FolderView& left = static_cast<FolderView&>(row.children().add(card->viewed()));
     FolderView& right = static_cast<FolderView&>(row.children().add(card->viewed()));
 
-    left.share(tal::Share{1, 0});
-    right.share(tal::Share{1, 0});
+    left.set_share(tal::Share{1, 0});
+    right.set_share(tal::Share{1, 0});
     scene.show(document);
     QUIETED(desk.loop);
     scene.wait(0ms);

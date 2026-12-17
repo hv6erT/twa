@@ -680,12 +680,12 @@ void FileActions::show_sum() {
     if (operations_->busy()) {
         summary_.text = std::string{};
         summary_.drop_class("failed");
-        summary_.share(tal::Share{0, 0});
+        summary_.set_share(tal::Share{0, 0});
 
         return;
     }
 
-    summary_.share(tal::Share{1, 0});
+    summary_.set_share(tal::Share{1, 0});
 
     if (shelved != nullptr && shelved->finished()) {
         const std::string items = std::to_string(shelved_items_);

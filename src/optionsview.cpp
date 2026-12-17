@@ -363,9 +363,9 @@ public:
         if (scrolled) {
             tal::Row& row = children().add<tal::Row>(0);
 
-            row.share(tal::Share{1, 1});
+            row.set_share(tal::Share{1, 1});
             viewport_ = &row.children().add<Viewport>();
-            viewport_->share(tal::Share{1, 1});
+            viewport_->set_share(tal::Share{1, 1});
             body_ = &viewport_->children().add<tal::Column>();
             (void)row.children().add<tal::Scroll>(*viewport_);
         } else {
@@ -526,13 +526,13 @@ public:
     explicit Look(OptionsCard& card) : Part(card, false) {
         OptionGroup& skins = group(said::options::skin());
 
-        skins.share(tal::Share{1, 3});
+        skins.set_share(tal::Share{1, 3});
 
         tal::Row& row = skins.children().add<tal::Row>(1);
 
-        row.share(tal::Share{1, 3});
+        row.set_share(tal::Share{1, 3});
         tiles_ = &row.children().add<SkinTiles>(options());
-        tiles_->share(tal::Share{1, 0});
+        tiles_->set_share(tal::Share{1, 0});
         (void)row.children().add<tal::Scroll>(*tiles_);
         stop(*tiles_);
 
@@ -700,13 +700,13 @@ public:
     explicit Layouts(OptionsCard& card) : Part(card, false) {
         OptionGroup& offered = group(said::options::offered());
 
-        offered.share(tal::Share{1, 3});
+        offered.set_share(tal::Share{1, 3});
 
         tal::Row& row = offered.children().add<tal::Row>(1);
 
-        row.share(tal::Share{1, 3});
+        row.set_share(tal::Share{1, 3});
         tiles_ = &row.children().add<LayoutTiles>(options());
-        tiles_->share(tal::Share{1, 0});
+        tiles_->set_share(tal::Share{1, 0});
         tiles_->reorderable = true;
         (void)row.children().add<tal::Scroll>(*tiles_);
         stop(*tiles_);
@@ -1049,19 +1049,19 @@ public:
 
         search.children().add<tal::Label>(said::options::search()).add_class("hint");
         field_ = &search.children().add<tal::Field>();
-        field_->share(tal::Share{1, 10});
+        field_->set_share(tal::Share{1, 10});
 
         OptionGroup& commands = group(said::options::commands());
 
-        commands.share(tal::Share{1, 3});
+        commands.set_share(tal::Share{1, 3});
 
         tal::Row& row = commands.children().add<tal::Row>(0);
 
-        row.share(tal::Share{1, 3});
+        row.set_share(tal::Share{1, 3});
         table_ = &row.children().add<tal::Table>(rows_, std::vector<tal::Heading>{{said::options::command(), tal::Share{1, 12}, tal::Edge::start},
                                                                                 {said::options::key(), tal::Share{0, 16}, tal::Edge::start},
                                                                                 {std::string{}, tal::Share{0, 8}, tal::Edge::start}});
-        table_->share(tal::Share{1, 3});
+        table_->set_share(tal::Share{1, 3});
         (void)row.children().add<tal::Scroll>(*table_);
         stop(*field_);
         stop(*table_);
@@ -1156,14 +1156,14 @@ public:
     explicit Opening(OptionsCard& card) : Part(card, false) {
         OptionGroup& rules = group(said::options::rules());
 
-        rules.share(tal::Share{1, 3});
+        rules.set_share(tal::Share{1, 3});
 
         tal::Row& row = rules.children().add<tal::Row>(0);
 
-        row.share(tal::Share{1, 3});
+        row.set_share(tal::Share{1, 3});
         table_ = &row.children().add<tal::Table>(rows_, std::vector<tal::Heading>{{said::options::extension(), tal::Share{0, 14}, tal::Edge::start},
                                                                                 {said::options::program(), tal::Share{1, 12}, tal::Edge::start}});
-        table_->share(tal::Share{1, 3});
+        table_->set_share(tal::Share{1, 3});
         (void)row.children().add<tal::Scroll>(*table_);
         stop(*table_);
         refresh();
@@ -1721,11 +1721,11 @@ OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
 
     tal::Row& tree = left.children().add<tal::Row>(0);
 
-    tree.share(tal::Share{1, 1});
+    tree.set_share(tal::Share{1, 1});
 
     auto* parts = &tree.children().add<PartsTree>(std::make_shared<Rows>());
 
-    parts->share(tal::Share{1, 1});
+    parts->set_share(tal::Share{1, 1});
     parts->narrow({});
     parts_ = parts;
     (void)tree.children().add<tal::Scroll>(*parts_);
@@ -1733,14 +1733,14 @@ OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
 
     tal::Column& right = row.children().add<tal::Column>();
 
-    right.share(tal::Share{1, 20});
+    right.set_share(tal::Share{1, 20});
     title_ = &right.children().add<tal::Label>();
     title_->add_class("title");
     about_ = &right.children().add<tal::Label>();
     about_->add_class("hint");
     about_->wrap = true;
     content_ = &right.children().add<tal::Column>();
-    content_->share(tal::Share{1, 20});
+    content_->set_share(tal::Share{1, 20});
     keyline_ = &right.children().add<tal::Label>();
     keyline_->add_class("keys");
     sync_tree();
@@ -1920,7 +1920,7 @@ void OptionsView::show() {
         case OptionsPart::furnish: part_ = &content_->children().add<Switches>(card); break;
     }
 
-    part_->share(tal::Share{1, 1});
+    part_->set_share(tal::Share{1, 1});
 }
 
 }

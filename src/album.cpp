@@ -591,7 +591,7 @@ AlbumView::AlbumView(std::shared_ptr<AlbumCard> card) : View(card), lines_(std::
 
     tal::Column& told = head.children().add<tal::Column>();
 
-    told.share(tal::Share{1, 10});
+    told.set_share(tal::Share{1, 10});
 
     tal::Row& named = told.children().add<tal::Row>(1);
 
@@ -600,14 +600,14 @@ AlbumView::AlbumView(std::shared_ptr<AlbumCard> card) : View(card), lines_(std::
     year_ = &named.children().add<tal::Label>();
     year_->add_class("hint");
     year_->elide = tal::Elide::end;
-    year_->share(tal::Share{1, 0});
+    year_->set_share(tal::Share{1, 0});
     chips_ = &told.children().add<ChipFlow>();
     standing_ = &told.children().add<tal::Label>();
     standing_->add_class("hint");
     standing_->wrap = true;
     sheet_ = &column.children().add<Sheet>(lines_);
     sheet_->heading = false;
-    sheet_->share(tal::Share{1, 0});
+    sheet_->set_share(tal::Share{1, 0});
     hint_ = &column.children().add<tal::Label>(said::album::hint(best_key()));
     hint_->add_class("hint");
     hint_->wrap = true;
@@ -814,7 +814,7 @@ void AlbumView::edit(std::size_t track) {
     sheet_->current = at;
     sheet_->from = static_cast<int>(tal::text::width(std::string_view{text}.substr(0, arrow + std::string_view{"→ "}.size())));
     editor_ = &sheet_->children().add<tal::Field>(titled(after[track]));
-    editor_->share(tal::Share{1, 1});
+    editor_->set_share(tal::Share{1, 1});
     editor_->cursor = editor_->text->size();
     hint_->text = said::album::editing();
     edits_.add(editor_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {

@@ -1075,7 +1075,7 @@ void JournalView::build() {
 
     table_ = &column.children().add<tal::Table>(journal().journal(),
                                                 std::vector<tal::Heading>{{said::journal::when(), tal::Share{0, 16}}, {said::journal::what(), tal::Share{3, 20}}, {said::journal::undone(), tal::Share{0, 8}}});
-    table_->share(tal::Share{1, 0});
+    table_->set_share(tal::Share{1, 0});
 
     tal::Label& keys = column.children().add<tal::Label>(said::journal::keys());
 

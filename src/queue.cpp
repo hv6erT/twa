@@ -147,9 +147,9 @@ std::shared_ptr<Operation> barred(const Operations& queue) {
 TaskBar::TaskBar() : tal::Row(1) {
     add_class("tasks");
     what_->elide = tal::Elide::middle;
-    what_->share(tal::Share{1, 0});
+    what_->set_share(tal::Share{1, 0});
     gauge_->percent = false;
-    gauge_->share(tal::Share{0, row_bar});
+    gauge_->set_share(tal::Share{0, row_bar});
     more_->add_class("hint");
 }
 
@@ -218,7 +218,7 @@ void TaskBar::hold(bool on) {
     if (on == on_) return;
 
     on_ = on;
-    share(on ? tal::Share{1, 0} : tal::Share{0, 0});
+    set_share(on ? tal::Share{1, 0} : tal::Share{0, 0});
 
     if (!on) {
         children().clear();
@@ -370,7 +370,7 @@ void QueueView::build() {
     title_ = &top.children().add<tal::Label>();
     title_->add_class("title");
     title_->elide = tal::Elide::middle;
-    title_->share(tal::Share{1, 0});
+    title_->set_share(tal::Share{1, 0});
     pause_ = std::make_shared<tal::Action>(said::operations::pause());
     stop_ = std::make_shared<tal::Action>(said::operations::stop());
     (void)top.children().add<tal::Button>(pause_);
@@ -383,7 +383,7 @@ void QueueView::build() {
 
     gauge_ = &gauged.children().add<tal::Gauge>();
     gauge_->percent = false;
-    gauge_->share(tal::Share{1, 0});
+    gauge_->set_share(tal::Share{1, 0});
     percent_ = &gauged.children().add<tal::Label>();
     amount_ = &head_body_->children().add<tal::Label>();
     amount_->elide = tal::Elide::end;
@@ -397,7 +397,7 @@ void QueueView::build() {
                                                                                   {std::string{}, tal::Share{0, row_bar}}});
     table_->heading = false;
     table_->reorderable = true;
-    table_->share(tal::Share{1, 0});
+    table_->set_share(tal::Share{1, 0});
     keys_ = &column_->children().add<tal::Label>(said::operations::keys());
     keys_->add_class("status");
     keys_->elide = tal::Elide::end;
@@ -405,7 +405,7 @@ void QueueView::build() {
     tal::Row& foot = column_->children().add<tal::Row>(2);
 
     counts_ = &foot.children().add<tal::Label>();
-    counts_->share(tal::Share{1, 0});
+    counts_->set_share(tal::Share{1, 0});
     counts_->add_class("hint");
     ended_ = &foot.children().add<tal::Label>();
     ended_->add_class("hint");

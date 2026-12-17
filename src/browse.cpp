@@ -754,15 +754,15 @@ BrowseForm::BrowseForm(tal::Port<tal::fs::Files> files, tal::Path start, std::ve
 
     tal::Row& row = body().children().add<tal::Row>();
 
-    row.share(tal::Share{1, 0});
+    row.set_share(tal::Share{1, 0});
     tree_ = &row.children().add<FolderTreeView>(folders_);
-    tree_->share(tal::Share{1, 0});
+    tree_->set_share(tal::Share{1, 0});
     (void)row.children().add<tal::Scroll>(*tree_);
     tal::Row& line = body().children().add<tal::Row>(2);
 
     where_ = &line.children().add<tal::Label>();
     where_->elide = tal::Elide::start;
-    where_->share(tal::Share{1, 0});
+    where_->set_share(tal::Share{1, 0});
     jump_ = &line.children().add<tal::Label>();
     jump_->add_class("hint");
     note_ = &body().children().add<tal::Label>();

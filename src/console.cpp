@@ -138,7 +138,7 @@ void ConsoleView::show_state() {
         for (const tal::Node* at = document() != nullptr ? document()->focused() : nullptr; at != nullptr; at = at->parent()) focused = focused || at == this;
 
         column_->children().clear();
-        column_->children().add(terminal).share(tal::Share{1, 0});
+        column_->children().add(terminal).set_share(tal::Share{1, 0});
         placed_ = terminal->on<tal::Arranged>([this](tal::Arranged&) {
             if (!focusing_) return;
 

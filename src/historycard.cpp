@@ -163,7 +163,7 @@ HistoryView::HistoryView(std::shared_ptr<HistoryCard> card) : View(card), lines_
 
     table_ = &column.children().add<tal::Table>(lines_, std::vector<tal::Heading>{{std::string{}, tal::Share{1, 30}, tal::Edge::start}});
     table_->heading = false;
-    table_->share(tal::Share{1, 0});
+    table_->set_share(tal::Share{1, 0});
     hint_ = &column.children().add<tal::Label>(said::chronicle::hint());
     hint_->add_class("hint");
     hint_->wrap = true;

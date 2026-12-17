@@ -216,7 +216,7 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
     const std::size_t at = *list_->current;
 
     rows_->set(std::move(made));
-    list_->share(tal::Share{1, static_cast<int>(lines_.size())});
+    list_->set_share(tal::Share{1, static_cast<int>(lines_.size())});
 
     if (at == 0 || at >= lines_.size()) list_->current = std::size_t{1};
 }
@@ -591,7 +591,7 @@ FoundingView::FoundingView(std::shared_ptr<FoundingCard> card) : View(card) {
     tal::Row& row = children().add<tal::Row>();
     Viewport& view = row.children().add<Viewport>();
 
-    view.share(tal::Share{1, 0});
+    view.set_share(tal::Share{1, 0});
 
     tal::Column& column = view.children().add<tal::Column>();
 

@@ -61,11 +61,11 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
     add_class("folder-view");
 
     column_ = &children().add<tal::Column>();
-    column_->share(tal::Share{1, 0});
+    column_->set_share(tal::Share{1, 0});
     banner_ = &column_->children().add<tal::Column>();
     banner_->add_class("banner");
     table_ = &column_->children().add<Grid>(*this);
-    table_->share(tal::Share{1, 0});
+    table_->set_share(tal::Share{1, 0});
     tally_ = &column_->children().add<Tally>(*this);
     foot_ = &column_->children().add<Alternate>();
     bar_ = &foot_->children().add<tal::Row>(1);
@@ -74,7 +74,7 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
     offering_->add_class("offer");
     foot_->choose(*bar_);
     crumbs_ = &bar_->children().add<Crumbs>(*this);
-    crumbs_->share(tal::Share{1, 0});
+    crumbs_->set_share(tal::Share{1, 0});
     ordered_ = &bar_->children().add<tal::Label>();
     ordered_->add_class("status");
     status_ = &bar_->children().add<tal::Label>();
@@ -261,7 +261,7 @@ void FolderView::open_filter(Filtering how, FilterKeys keys) {
     line_->add_class("filter");
     (void)line_->children().add<tal::Label>(said::filter::sign());
     field_ = &line_->children().add<tal::Field>(folder().filter().text());
-    field_->share(tal::Share{1, 8});
+    field_->set_share(tal::Share{1, 8});
     count_ = &line_->children().add<tal::Label>();
     count_->add_class("count");
     switches_.clear();
@@ -558,7 +558,7 @@ void FolderView::show_notice() {
     if (notice_ == nullptr) {
         notice_ = std::make_shared<Notice>();
         notice_->add_class("notice");
-        notice_->share(tal::Share{1, 0});
+        notice_->set_share(tal::Share{1, 0});
     }
 
     retire(std::move(answers_), emptied(*notice_));
@@ -681,7 +681,7 @@ void FolderView::show_aged_banner(const L& line) {
 
     tal::Row& row = banner_->children().add<tal::Row>(4);
 
-    (void)row.children().add<tal::Node>().share(tal::Share{1, 0});
+    (void)row.children().add<tal::Node>().set_share(tal::Share{1, 0});
 
     for (const std::shared_ptr<tal::Action>& one : offers_) (void)row.children().add<tal::Button>(one);
 }
@@ -728,7 +728,7 @@ void FolderView::show_banner() {
 
     tal::Row& row = banner_->children().add<tal::Row>(4);
 
-    (void)row.children().add<tal::Node>().share(tal::Share{1, 0});
+    (void)row.children().add<tal::Node>().set_share(tal::Share{1, 0});
 
     for (const std::shared_ptr<tal::Action>& one : offers_) (void)row.children().add<tal::Button>(one);
 }

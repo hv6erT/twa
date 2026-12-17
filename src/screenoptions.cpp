@@ -270,7 +270,7 @@ void Screen::reword() {
     (void)over.children().remove(*menubar_);
     menubar_ = &static_cast<tal::MenuBar&>(over.children().insert(at, std::make_shared<tal::MenuBar>()));
     menubar_->folded = said::top::menu();
-    menubar_->share(tal::Share{1, 0});
+    menubar_->set_share(tal::Share{1, 0});
     menu_ = std::make_unique<MainMenu>(*menubar_, commands_);
     palette_ = std::make_shared<tal::Palette>(commands_.all(), said::palette());
     list_commands();

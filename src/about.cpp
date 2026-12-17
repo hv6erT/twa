@@ -198,7 +198,7 @@ void add_key_line(tal::Column& into, std::string key, std::string value) {
     tal::Label& held = row.children().add<tal::Label>(std::move(value));
 
     held.elide = tal::Elide::end;
-    held.share(tal::Share{1, 0});
+    held.set_share(tal::Share{1, 0});
 }
 
 }
@@ -428,7 +428,7 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
 
     words.children().add<tal::Label>(said::about_card::what());
     words.children().add<tal::Label>(said::about_card::author()).add_class("hint");
-    words.share(tal::Share{1, 0});
+    words.set_share(tal::Share{1, 0});
     tal::Column& corner = head.children().add<tal::Column>();
 
     corner.children().add<tal::Label>(said::about_card::version(TWA_VERSION)).add_class("version");
@@ -470,7 +470,7 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
     logo_->hold(tal::bytes(pictures::tmdb));
     notice.wrap = true;
     notice.add_class("notice");
-    notice.share(tal::Share{1, 0});
+    notice.set_share(tal::Share{1, 0});
 
     // The words IMDb asks for beside what twa takes of its files, under its name where the logo of
     // TMDB stands, as IMDb gives them.
@@ -482,10 +482,10 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
     named.add_class("named");
     courtesy.wrap = true;
     courtesy.add_class("notice");
-    courtesy.share(tal::Share{1, 0});
+    courtesy.set_share(tal::Share{1, 0});
     hint_ = &column.children().add<Ruled>(std::string{}, true);
     hint_->add_class("foot");
-    hint_->share(tal::Share{1, 0});
+    hint_->set_share(tal::Share{1, 0});
     hint_->elide = tal::Elide::end;
     show();
 
@@ -613,7 +613,7 @@ LicenceView::LicenceView(std::shared_ptr<LicenceCard> card) : View(card) {
 
     table_ = &column.children().add<tal::Table>(std::make_shared<Lines>(licence_text(card->licence())), std::vector<tal::Heading>{{std::string{}, tal::Share{1, 20}, tal::Edge::start}});
     table_->heading = false;
-    table_->share(tal::Share{1, 0});
+    table_->set_share(tal::Share{1, 0});
 }
 
 // The focus goes to the text.

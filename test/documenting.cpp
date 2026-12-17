@@ -237,7 +237,7 @@ struct Shown {
 
         ground.add_class("workspace");
         view = &static_cast<PreviewView&>(ground.children().add(card->viewed()));
-        view->share(tal::Share{1, 0});
+        view->set_share(tal::Share{1, 0});
         document.set_sheet(twa::Skins{}.named(twa::first_skin).sheet);
         scene.show(document);
         settle(desk, scene);

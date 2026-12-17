@@ -648,9 +648,9 @@ TreeView::TreeView(std::shared_ptr<TreeCard> card) : View(card) {
 
     tal::Column& column = children().add<tal::Column>();
 
-    column.share(tal::Share{1, 0});
+    column.set_share(tal::Share{1, 0});
     list_ = &column.children().add<PlacesView>(card);
-    list_->share(tal::Share{1, 0});
+    list_->set_share(tal::Share{1, 0});
     list_->current = card->current();
     jump_ = &column.children().add<tal::Label>();
     jump_->add_class("hint");
