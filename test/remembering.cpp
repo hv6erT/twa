@@ -337,7 +337,7 @@ TRIAL("Memories: a library of them recognized from the disk") {
     tal::meta::Edit dated;
 
     dated.taken = "2024-07-15T10:00:00";
-    tal::wait(desk.loop, tal::meta::written(Path{"/Z/2024/inne/DSC00012.JPG"}, dated, {}, files));
+    tal::wait(desk.loop, tal::meta::write_edit(Path{"/Z/2024/inne/DSC00012.JPG"}, dated, {}, files));
 
     twa::Recognition known{files, Path{"/Z"}, twa::Library{twa::Holding::memories}};
 
@@ -733,7 +733,7 @@ void write_jpeg(Desk& desk, const char* where, std::string_view taken = {}, std:
         changes.push_back({tal::meta::Scheme::xmp, "Xmp.tiff.Model", {std::string{model}}});
     }
 
-    if (!taken.empty() || !model.empty()) tal::wait(desk.loop, tal::meta::written(Path{where}, edit, changes, tal::Port<tal::fs::Files>{desk.memory}));
+    if (!taken.empty() || !model.empty()) tal::wait(desk.loop, tal::meta::write_edit(Path{where}, edit, changes, tal::Port<tal::fs::Files>{desk.memory}));
 }
 
 // When the photo at `where` on the disk of `desk` was taken, by its metadata; "none" without.

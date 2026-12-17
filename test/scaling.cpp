@@ -96,7 +96,7 @@ std::shared_ptr<FolderCard> open_card(Scene& scene, tal::Document& document, con
 // Waits on the loop of `desk` until `card` recognized every entry from the disk, past `patience`
 // at most.
 void await_recognition(Desk& desk, const FolderCard& card, std::chrono::milliseconds patience = std::chrono::minutes{5}) {
-    tal::testing::waited(__FILE__, __LINE__, "never came: the recognition", desk.loop, [&card] { return card.recognition() != nullptr && !card.recognition()->running() && card.recognition()->done() == card.recognition()->total(); }, patience);
+    tal::testing::wait_until(__FILE__, __LINE__, "never came: the recognition", desk.loop, [&card] { return card.recognition() != nullptr && !card.recognition()->running() && card.recognition()->done() == card.recognition()->total(); }, patience);
 }
 
 }

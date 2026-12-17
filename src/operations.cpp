@@ -1370,7 +1370,7 @@ tal::Task<void> Operation::alter(tal::Path where, Alteration one) {
     }
 
     if (one.revision) {
-        tal::Task<void> revising = tal::meta::revised(where, *one.revision, files_);
+        tal::Task<void> revising = tal::meta::revise(where, *one.revision, files_);
 
         co_await std::move(revising);
     }
@@ -1382,7 +1382,7 @@ tal::Task<void> Operation::alter(tal::Path where, Alteration one) {
     }
 
     if (one.tags || one.fields) {
-        tal::Task<void> tagging = tal::meta::written(where, one.tags.value_or(tal::meta::Edit{}), one.fields.value_or(std::vector<tal::meta::Change>{}), files_);
+        tal::Task<void> tagging = tal::meta::write_edit(where, one.tags.value_or(tal::meta::Edit{}), one.fields.value_or(std::vector<tal::meta::Change>{}), files_);
 
         co_await std::move(tagging);
     }

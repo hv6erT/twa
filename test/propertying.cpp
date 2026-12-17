@@ -253,7 +253,7 @@ void write_photo(Desk& desk, const char* where, const tal::meta::Edit& edit) {
     const tal::media::Pixels dot{tal::media::Size{2, 2}, {tal::media::Still{tal::Bytes(16, std::byte{0x80}), {}}}};
 
     tal::wait(desk.loop, desk.memory->write(Path{where}, tal::media::encoded(dot)));
-    tal::wait(desk.loop, tal::meta::written(Path{where}, edit, {}, tal::Port<tal::fs::Files>{desk.memory}));
+    tal::wait(desk.loop, tal::meta::write_edit(Path{where}, edit, {}, tal::Port<tal::fs::Files>{desk.memory}));
 }
 
 // What the disk of `desk` says of `where`.
@@ -1736,7 +1736,7 @@ TRIAL("Properties: an album checked together, its loudness measured into the tag
 
     for (const char* where : {"/home/al/1.flac", "/home/al/2.flac"}) {
         desk.write_file(where, std::string{twa::sounds::stereo});
-        tal::wait(desk.loop, tal::meta::written(Path{where}, album, {}, tal::Port<tal::fs::Files>{desk.memory}));
+        tal::wait(desk.loop, tal::meta::write_edit(Path{where}, album, {}, tal::Port<tal::fs::Files>{desk.memory}));
     }
 
     desk.write_file("/home/al/3.flac", std::string{twa::sounds::tone});
@@ -1787,7 +1787,7 @@ TRIAL("Properties: an album checked together, its loudness measured into the tag
     tal::meta::Edit other = album;
 
     other.album = "Inne";
-    tal::wait(desk.loop, tal::meta::written(Path{"/home/al/3.flac"}, other, {}, tal::Port<tal::fs::Files>{desk.memory}));
+    tal::wait(desk.loop, tal::meta::write_edit(Path{"/home/al/3.flac"}, other, {}, tal::Port<tal::fs::Files>{desk.memory}));
     shown.folder().point("2.flac");
     shown.folder().toggle();
     shown.folder().point("3.flac");
@@ -1806,7 +1806,7 @@ TRIAL("Properties: an album checked together, its loudness measured into the tag
 
     OUGHT(twa::row_in(shown.card().sheet(), "loud.album"));
 
-    tal::wait(desk.loop, tal::meta::written(Path{"/home/al/3.flac"}, album, {}, tal::Port<tal::fs::Files>{desk.memory}));
+    tal::wait(desk.loop, tal::meta::write_edit(Path{"/home/al/3.flac"}, album, {}, tal::Port<tal::fs::Files>{desk.memory}));
     shown.card().relook();
     shown.settle();
 
@@ -1852,7 +1852,7 @@ tal::meta::Edit nocturne(std::uint32_t number, std::string title, std::string re
 // A FLAC file at `where` tagged with `tags`.
 void write_flac(Desk& desk, const char* where, const tal::meta::Edit& tags) {
     desk.write_file(where, std::string{twa::sounds::stereo});
-    tal::wait(desk.loop, tal::meta::written(Path{where}, tags, {}, tal::Port<tal::fs::Files>{desk.memory}));
+    tal::wait(desk.loop, tal::meta::write_edit(Path{where}, tags, {}, tal::Port<tal::fs::Files>{desk.memory}));
 }
 
 // The loop of `desk` turned for a second and a half: longer than MusicBrainz is waited for between

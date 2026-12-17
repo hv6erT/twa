@@ -491,7 +491,7 @@ tal::Task<void> AlbumCard::write_tags(std::vector<Track> after) {
         if (edit == tal::meta::Edit{}) continue;
 
         try {
-            co_await tal::meta::written(held.where, edit, {}, files_);
+            co_await tal::meta::write_edit(held.where, edit, {}, files_);
         } catch (const tal::Trouble& why) {
             failed = why.what();
         }

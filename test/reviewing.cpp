@@ -1647,7 +1647,7 @@ TRIAL("Reviewing: a thousand items, the list built now and then while they are w
 
     if (window == nullptr) return;
 
-    tal::testing::waited(__FILE__, __LINE__, "never came: the review weighed", desk.loop, [&window] { return !window->intake()->recognizing() && !window->suggestions()->counting(); },
+    tal::testing::wait_until(__FILE__, __LINE__, "never came: the review weighed", desk.loop, [&window] { return !window->intake()->recognizing() && !window->suggestions()->counting(); },
                          std::chrono::minutes{2});
     shown.settle();
 

@@ -1480,7 +1480,7 @@ void stock_flacs(Desk& desk) {
             edit.album = title;
             edit.date = std::to_string(year);
             edit.track = number;
-            tal::wait(desk.loop, tal::meta::written(file, edit, {}, tal::Port<tal::fs::Files>{desk.memory}));
+            tal::wait(desk.loop, tal::meta::write_edit(file, edit, {}, tal::Port<tal::fs::Files>{desk.memory}));
         }
     };
 
@@ -2051,7 +2051,7 @@ TRIAL("Reviewing: the albums missing of an artist's discography suggested") {
     if (window == nullptr || window->suggestions() == nullptr) return;
 
     // MusicBrainz is asked once a second: eight times here.
-    tal::testing::waited(__FILE__, __LINE__, "never came: the suggestions counted", desk.loop, [&] { return !window->intake()->recognizing() && !window->suggestions()->counting(); },
+    tal::testing::wait_until(__FILE__, __LINE__, "never came: the suggestions counted", desk.loop, [&] { return !window->intake()->recognizing() && !window->suggestions()->counting(); },
                          std::chrono::seconds{30});
     shown.settle();
 
