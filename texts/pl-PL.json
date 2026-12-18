@@ -1367,15 +1367,7 @@
       "few": "{} albumy",
       "many": "{} albumów"
     },
-    "placed": "{} na miejscu",
-    "moving": "{} do przeniesienia",
-    "deciding": "{} do decyzji",
-    "unknown": "{} nierozpoznane",
-    "recognizing": "⧗ Rozpoznaję w tle: {} z {} · nazwy z dysku · Esc przerywa",
-    "asking": "⧗ Pytam źródła: {} z {} · {} · odpowiedzi zostają w .twa · Esc przerywa",
-    "silent": "Źródła milczą (bez sieci albo bez klucza) · rozpoznanie z dysku",
-    "undecided": "{}?",
-    "sifted": "pokazuje: {} · klik znów pokazuje wszystko"
+    "undecided": "{}?"
   },
   "tidy": {
     "title": "Porządkowanie: {}",

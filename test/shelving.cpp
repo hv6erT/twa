@@ -89,10 +89,9 @@ TRIAL("Shelving: the signs, the snapshots and the length of a description") {
 }
 
 // A folder of a library of films shows the state of each film or folder of one, then the name,
-// the title, the year and the length; the note has no state. The counts under the table say how
-// many stand each way, and a click on one shows only those, again all. A folder outside a library
-// shows plain entries.
-TRIAL("Shelving: a folder of a library, its entries recognized and counted") {
+// the title, the year and the length; the note has no state. A folder outside a library shows
+// plain entries.
+TRIAL("Shelving: a folder of a library, its entries recognized") {
     Desk desk;
     Scene scene{{.screen = {120, 20}}};
     tal::Document document{scene.time()};
@@ -124,31 +123,6 @@ TRIAL("Shelving: a folder of a library, its entries recognized and counted") {
     OUGHT(scene.where("Diuna  ").has_value() || scene.where("Diuna ").has_value());
     OUGHT(scene.where(twa::said::shelf::undecided("Heat")).has_value());
     OUGHT(scene.where("1:57").has_value());
-
-    const std::string placed = "✔ " + twa::said::shelf::placed(std::to_string(folder.recognition()->counted(Standing::placed)));
-    const std::string moving = "→ " + twa::said::shelf::moving("1");
-    const std::optional<tal::Spot> count = scene.where(moving);
-
-    OUGHT(scene.where(placed).has_value());
-    OUGHT(scene.where("? " + twa::said::shelf::deciding("1")).has_value());
-    OUGHT(scene.where("· " + twa::said::shelf::unknown("1")).has_value());
-    OUGHT(count.has_value());
-
-    const std::vector<std::string> all = folder.names();
-
-    scene.click(*count);
-    QUIETED(desk.loop);
-    scene.wait(0ms);
-
-    SAME(folder.sifted(), std::optional<Standing>{Standing::moving});
-    SAME(folder.names(), (std::vector<std::string>{"..", "Diuna.2021.2160p.WEB-DL.mkv"}));
-
-    scene.wait(1s);
-    scene.click(*count);
-    scene.wait(0ms);
-
-    OUGHT(!folder.sifted());
-    SAME(folder.names(), all);
 
     folder.go(Path{"/Inne"});
     QUIETED(desk.loop);
@@ -266,9 +240,9 @@ TRIAL("Shelving: a library sorted by its columns") {
     OUGHT(!scene.where(twa::said::folder::ordered(twa::said::folder::name() + " ↑")).has_value());
 }
 
-// The recognition goes in the background: while a folder of a film is read, the entries wait (⧗)
-// and the row under the counts says how far it is; Esc stops it, what waits staying so, and a new
-// read starts it again, keeping what was recognized.
+// The recognition goes in the background: while a folder of a film is read, the entries wait (⧗);
+// Esc stops it, what waits staying so, and a new read starts it again, keeping what was
+// recognized.
 TRIAL("Shelving: the recognition waits on the disk and stops with Esc") {
     Desk desk;
     Scene scene{{.screen = {120, 20}}};
@@ -288,14 +262,12 @@ TRIAL("Shelving: the recognition waits on the disk and stops with Esc") {
     OUGHT(folder.recognition() != nullptr && folder.recognition()->running());
     SAME(standing(folder, "Alien (1979)"), Standing::waiting);
     OUGHT(scene.where("⧗").has_value());
-    OUGHT(scene.where(twa::said::shelf::recognizing(std::to_string(folder.recognition()->done()), std::to_string(folder.recognition()->total()))).has_value());
 
     view.focus_in();
     scene.press(tal::Key{tal::Code::escape});
     scene.wait(0ms);
 
     OUGHT(!folder.recognition()->running());
-    OUGHT(!scene.where(twa::said::shelf::recognizing(std::to_string(folder.recognition()->done()), std::to_string(folder.recognition()->total()))).has_value());
 
     const std::size_t done = folder.recognition()->done();
 
@@ -545,8 +517,7 @@ TRIAL("Shelving: a film known by the number in its name, the number kept") {
     SAME(fever.target, std::string{"Heat (1995)/Heat (1995) {imdb-tt0113277}.mkv"});
 }
 
-// Without a network and without a key, the sources are silent: the entries stand as the disk says
-// and the row under the counts says the sources are silent.
+// Without a network and without a key, the sources are silent: the entries stand as the disk says.
 TRIAL("Shelving: the sources silent without a network") {
     Desk desk;
     Scene scene{{.screen = {120, 20}}};
@@ -565,10 +536,9 @@ TRIAL("Shelving: the sources silent without a network") {
     OUGHT(card->recognition()->silent());
     SAME(standing(*card, "Heat [1080p].mkv"), Standing::deciding);
     SAME(card->recognition()->of("Heat [1080p].mkv")->consulted->silent, (std::vector<std::string>{"tmdb", "wikidata"}));
-    OUGHT(scene.where(twa::said::shelf::silent()).has_value());
 }
 
-// One source silent beside one that answered is no silence: the row says nothing of it.
+// One source silent beside one that answered is no silence.
 TRIAL("Shelving: a source silent beside one answering is not silence") {
     Desk desk;
 

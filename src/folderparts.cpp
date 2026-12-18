@@ -6,7 +6,6 @@
 
 #include "tal/text.hpp"
 
-#include "options.hpp"
 #include "said.hpp"
 
 namespace twa {
@@ -305,114 +304,6 @@ std::vector<FolderView::Crumbs::Span> FolderView::Crumbs::spans(int wide) const 
 
         made.push_back(Span{at, x, x + length});
         x += length + 3;
-    }
-
-    return made;
-}
-
-// The counts of the card of `owner`. The counts of a library under the table, in the class "tally":
-// the entries in place, to be moved, to be decided and unknown, each its sign and its words (the
-// one the rows are sifted by in the state `current`), and while the recognition goes, how far it
-// is, under them; nothing outside a library. A click on a count shows only those entries
-// (`FolderCard::sift`), again all of them.
-FolderView::Tally::Tally(FolderView& owner) : owner_(owner) {
-    set_classes({"tally"});
-
-    hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) {
-        if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
-
-        const std::optional<tal::Spot> here = local(what.screen);
-
-        if (!here || here->y != 0) return;
-
-        for (const Span& one : spans())
-            if (here->x >= one.from && here->x < one.to) {
-                what.take();
-                owner_.folder().sift(one.standing);
-
-                return;
-            }
-    }));
-}
-
-// The counts changed, or the recognition began or ended: laid out and painted again.
-void FolderView::Tally::show_tally() { relayout(); }
-
-// A row of the counts, and one of how far the recognition or the asking of the sources is while
-// it goes, or that the sources are silent; none outside a library.
-tal::Size FolderView::Tally::measure(tal::Limits room) const {
-    const Recognition* known = owner_.folder().recognition();
-
-    if (known == nullptr) return tal::Size{0, 0};
-
-    return tal::Size{room.least.wide, under(*known).empty() ? 1 : 2};
-}
-
-// The counts a cell in, three cells apart, the one sifted by lit; how far the recognition is
-// under them, in the part "hint".
-void FolderView::Tally::paint(tal::Canvas& onto) const {
-    const Recognition* known = owner_.folder().recognition();
-
-    if (known == nullptr) return;
-
-    const std::optional<Standing> sifted = owner_.folder().sifted();
-
-    for (const Span& one : spans()) {
-        tal::States states;
-
-        states.set(tal::State::current, sifted == one.standing);
-        (void)onto.put({one.from, 0}, said_of(one.standing, known->counted(one.standing)), look("count", states));
-    }
-
-    if (const std::string told = under(*known); !told.empty()) (void)onto.put({0, 1}, told, look("hint"));
-}
-
-// What the row under the counts says of `known`: how far the disk is read, or how far the
-// sources are asked and how many each answered, or that they are silent; nothing else.
-std::string FolderView::Tally::under(const Recognition& known) {
-    if (known.running()) return said::shelf::recognizing(std::to_string(known.done()), std::to_string(known.total()));
-
-    if (known.silent()) return said::shelf::silent();
-
-    if (!known.asking() || known.inquiry() == nullptr) return {};
-
-    std::string each;
-
-    for (const std::shared_ptr<Source>& one : known.inquiry()->sources())
-        each += (each.empty() ? "" : " · ") + source_named(one->id()) + " " + std::to_string(known.inquiry()->asked(one->id()));
-
-    return said::shelf::asking(std::to_string(known.asked()), std::to_string(known.to_ask()), each);
-}
-
-// The sign and the words of the count of `many` entries that stand as `one`.
-std::string FolderView::Tally::said_of(Standing one, std::size_t many) {
-    const std::string count = std::to_string(many);
-    std::string words;
-
-    switch (one) {
-        case Standing::placed: words = said::shelf::placed(count); break;
-        case Standing::moving: words = said::shelf::moving(count); break;
-        case Standing::deciding: words = said::shelf::deciding(count); break;
-        case Standing::unknown: words = said::shelf::unknown(count); break;
-        case Standing::waiting: break;
-    }
-
-    return std::string{standing_sign(one)} + " " + words;
-}
-
-// Where the counts lie in the row: a cell in, three cells apart.
-std::vector<FolderView::Tally::Span> FolderView::Tally::spans() const {
-    const Recognition* known = owner_.folder().recognition();
-    std::vector<Span> made;
-    int x = 1;
-
-    if (known == nullptr) return made;
-
-    for (const Standing one : tallied) {
-        const int wide = tal::text::width(said_of(one, known->counted(one)), rendering());
-
-        made.push_back(Span{one, x, x + wide});
-        x += wide + 3;
     }
 
     return made;

@@ -1411,10 +1411,6 @@ void FolderCard::take_back() { shelf_.take_back(); }
 // "Later": the card no longer says that the tidying stopped; it stays in the library for later.
 void FolderCard::postpone() { shelf_.postpone(); }
 
-// Shows only the entries that stand as `one` (a click on a count of the library), or all again
-// for none or the same once more; the card tells `Tallied`.
-void FolderCard::sift(std::optional<Standing> one) { shelf_.sift(one); }
-
 // Gives up the recognition in the background, or asking the sources; what waits stays waiting, what
 // the sources answered stays.
 void FolderCard::give_up_recognition() { shelf_.give_up_recognition(); }
@@ -1425,7 +1421,7 @@ bool FolderCard::music() const { return recognition() != nullptr && recognition(
 // Hears the parts of the card: the library of the folder shown (`FolderShelf`) has its rows shown
 // anew, told changed or the folder read again (`Reshelved`), and the share reached
 // (`FolderReach`) has the card go into it (`Reached`); what either tells of itself (`Restated`,
-// `Tallied`, `FinishAsked`, `LoginAnswered`) the card tells on, and a login wanted as `LoginAsked`.
+// `FinishAsked`, `LoginAnswered`) the card tells on, and a login wanted as `LoginAsked`.
 void FolderCard::hear_parts() {
     parts_.add(shelf_.on<Reshelved>([this](Reshelved& one) {
         switch (one.what) {
@@ -1439,7 +1435,6 @@ void FolderCard::hear_parts() {
         }
     }));
     parts_.add(shelf_.on<Restated>([this](Restated& one) { tell(one); }));
-    parts_.add(shelf_.on<Tallied>([this](Tallied& one) { tell(one); }));
     parts_.add(shelf_.on<FinishAsked>([this](FinishAsked& one) { tell(one); }));
     parts_.add(reach_->on<ReachBegun>([this](ReachBegun&) {
         ++generation_;
@@ -1580,7 +1575,7 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
     }
 
     for (tal::fs::Entry& one : entries) {
-        if (!seen(one) || !filter_.admits(one) || !shelf_.admits(one)) continue;
+        if (!seen(one) || !filter_.admits(one)) continue;
 
         made.push_back(Rows::Row{std::move(one), false, std::nullopt});
     }

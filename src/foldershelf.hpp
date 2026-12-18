@@ -21,8 +21,6 @@
 
 namespace twa {
 
-struct Tallied : tal::Event {};
-
 struct FinishAsked : tal::Event {
     FinishAsked(tal::Port<tal::fs::Files> through, tal::Path library, std::shared_ptr<TidyLog> held, bool onward)
         : files(std::move(through)), root(std::move(library)), log(std::move(held)), forward(onward) {}
@@ -60,8 +58,6 @@ public:
 
     [[nodiscard]] std::shared_ptr<const Recognition> shared() const { return recognition_; }
 
-    [[nodiscard]] bool admits(const tal::fs::Entry& one) const;
-
     void consult(std::vector<std::shared_ptr<Source>> sources);
 
     void ask_again();
@@ -69,10 +65,6 @@ public:
     void set_reads(Reads how);
 
     [[nodiscard]] const Reads& at_once() const { return at_once_; }
-
-    [[nodiscard]] std::optional<Standing> sifted() const { return sift_; }
-
-    void sift(std::optional<Standing> one);
 
     void give_up_recognition();
 
@@ -112,8 +104,6 @@ private:
 
     void tell_restated();
 
-    void tell_tallied();
-
     tal::Port<tal::fs::Files> files_;
     const std::vector<tal::fs::Entry>& entries_;
     tal::Path folder_;
@@ -123,7 +113,6 @@ private:
     bool again_ = false;
     Found found_ = Found::none;
     std::shared_ptr<Recognition> recognition_;
-    std::optional<Standing> sift_;
     std::shared_ptr<TidyLog> interrupted_;
     bool postponed_ = false;
     std::optional<Aged> aged_;

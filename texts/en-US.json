@@ -1323,15 +1323,7 @@
       "one": "{} album",
       "other": "{} albums"
     },
-    "placed": "{} in place",
-    "moving": "{} to move",
-    "deciding": "{} to decide",
-    "unknown": "{} unrecognized",
-    "recognizing": "⧗ Recognizing in the background: {} of {} · names from the disk · Esc stops",
-    "asking": "⧗ Asking the sources: {} of {} · {} · the answers stay in .twa · Esc stops",
-    "silent": "The sources are silent (no network or no key) · recognized from the disk",
-    "undecided": "{}?",
-    "sifted": "showing: {} · click again shows all"
+    "undecided": "{}?"
   },
   "tidy": {
     "title": "Tidying: {}",

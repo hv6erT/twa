@@ -149,10 +149,6 @@ public:
 
     [[nodiscard]] Found shelf() const { return shelf_.found(); }
 
-    [[nodiscard]] std::optional<Standing> sifted() const { return shelf_.sifted(); }
-
-    void sift(std::optional<Standing> one);
-
     void give_up_recognition();
 
     [[nodiscard]] const TidyLog* interrupted() const { return shelf_.interrupted(); }
@@ -495,7 +491,6 @@ private:
 
     class Crumbs;
 
-    class Tally;
 
     void apply_filter();
 
@@ -538,7 +533,6 @@ private:
 
     Grid* table_ = nullptr;
     Crumbs* crumbs_ = nullptr;
-    Tally* tally_ = nullptr;
     tal::Column* banner_ = nullptr;
     std::vector<std::shared_ptr<tal::Action>> offers_;
     Retired retired_;

@@ -74,7 +74,7 @@ void stop_tidying(Desk& desk) {
 }
 
 // What `shelf` tells, written into `heard` as it comes, the hooks kept in `hooks`: "rows",
-// "retold" and "folder" (`Reshelved`), "restated", "tallied", "finish ROOT" and "take back ROOT"
+// "retold" and "folder" (`Reshelved`), "restated", "finish ROOT" and "take back ROOT"
 // (`FinishAsked`).
 void listen(FolderShelf& shelf, std::vector<std::string>& heard, tal::Hooks& hooks) {
     hooks.add(shelf.on<twa::Reshelved>([&heard](twa::Reshelved& one) {
@@ -85,7 +85,6 @@ void listen(FolderShelf& shelf, std::vector<std::string>& heard, tal::Hooks& hoo
         }
     }));
     hooks.add(shelf.on<twa::Restated>([&heard](twa::Restated&) { heard.emplace_back("restated"); }));
-    hooks.add(shelf.on<twa::Tallied>([&heard](twa::Tallied&) { heard.emplace_back("tallied"); }));
     hooks.add(shelf.on<twa::FinishAsked>([&heard](twa::FinishAsked& one) { heard.push_back((one.forward ? "finish " : "take back ") + one.root.text()); }));
 }
 
@@ -108,20 +107,13 @@ void add_server(Desk& desk) {
     desk.slow->locked = {"teka/oczekujace"};
 }
 
-// How many of `entries` `shelf` admits.
-std::size_t admitted(const FolderShelf& shelf, const std::vector<tal::fs::Entry>& entries) {
-    return static_cast<std::size_t>(std::count_if(entries.begin(), entries.end(), [&shelf](const tal::fs::Entry& one) { return shelf.admits(one); }));
-}
-
 }
 
 // A folder found in a library has its rows shown in the columns of a library ("rows"), then the
-// card says so ("restated"); every step of the recognition retells the rows and the counts. A
-// folder left before it was found is not found at all. Sifted by a state, the rows show anew with
-// those entries alone, and the recognition shows them anew rather than retelling them; sifted by it
-// once more, all again. A folder outside a library after one shows plain entries again and says so,
-// the counts with it; another one outside tells nothing.
-TRIAL("Folder parts: the library of a folder told in order, sifted, given up for plain entries") {
+// card says so ("restated"); every step of the recognition retells the rows, also when it is
+// found again. A folder left before it was found is not found at all. A folder outside a library
+// after one shows plain entries again and says so; another one outside tells nothing.
+TRIAL("Folder parts: the library of a folder told in order, given up for plain entries") {
     Desk desk;
 
     shelve(desk);
@@ -152,48 +144,23 @@ TRIAL("Folder parts: the library of a folder told in order, sifted, given up for
 
     OUGHT(shown != heard.end() && shown + 1 != heard.end() && *(shown + 1) == "restated");
     OUGHT(std::find(heard.begin(), heard.end(), "retold") != heard.end());
-    SAME(std::count(heard.begin(), heard.end(), "retold"), std::count(heard.begin(), heard.end(), "tallied"));
-    SAME(admitted(shelf, entries), entries.size());
-
-    const std::size_t moving = shelf.recognition()->counted(Standing::moving);
-
-    OUGHT(moving > 0 && moving < entries.size());
-
-    heard.clear();
-    shelf.sift(Standing::moving);
-
-    SAME(heard, (std::vector<std::string>{"rows", "tallied"}));
-    OUGHT(shelf.sifted() == Standing::moving);
-    SAME(admitted(shelf, entries), moving);
 
     heard.clear();
     shelf.mark_again();
     shelf.shelve(Path{"/Filmy"});
     QUIETED(desk.loop);
 
-    OUGHT(shelf.sifted() == Standing::moving);
-    OUGHT(std::find(heard.begin(), heard.end(), "retold") == heard.end());
-    OUGHT(std::count(heard.begin(), heard.end(), "rows") > 1);
+    OUGHT(std::find(heard.begin(), heard.end(), "retold") != heard.end());
 
     heard.clear();
-    shelf.sift(Standing::moving);
-
-    SAME(heard, (std::vector<std::string>{"rows", "tallied"}));
-    OUGHT(!shelf.sifted().has_value());
-    SAME(admitted(shelf, entries), entries.size());
-
-    heard.clear();
-    shelf.sift(Standing::placed);
     shelf.shelve(Path{"/Inne"});
     QUIETED(desk.loop);
 
-    SAME(heard, (std::vector<std::string>{"rows", "tallied", "rows", "restated", "tallied"}));
+    SAME(heard, (std::vector<std::string>{"rows", "restated"}));
     OUGHT(shelf.recognition() == nullptr);
     OUGHT(shelf.found() == twa::Found::none);
-    OUGHT(!shelf.sifted().has_value());
 
     heard.clear();
-    shelf.sift(Standing::moving);
     shelf.shelve(Path{"/Inne"});
     QUIETED(desk.loop);
 
@@ -201,8 +168,7 @@ TRIAL("Folder parts: the library of a folder told in order, sifted, given up for
 }
 
 // A folder card of a library tells every row changed as the recognition goes on, so that every
-// view shows the states anew; sifted by a state, it shows the rows anew instead (the entries that
-// stand so may change), telling none of them changed.
+// view shows the states anew.
 TRIAL("Folder parts: the rows of a card retold as the library is recognized") {
     Desk desk;
 
@@ -210,28 +176,14 @@ TRIAL("Folder parts: the rows of a card retold as the library is recognized") {
 
     auto card = std::make_shared<twa::FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});
     std::size_t whole = 0;
-    std::size_t reset = 0;
     const tal::Hook heard = card->rows()->on<tal::Changes>([&](tal::Changes& one) {
         if (one.kind == tal::Changes::Kind::changed && one.from == 0 && one.count == card->rows()->rows()) ++whole;
-
-        if (one.kind == tal::Changes::Kind::reset) ++reset;
     });
 
     QUIETED(desk.loop);
 
     OUGHT(card->recognition() != nullptr && card->recognition()->done() == card->recognition()->total());
     OUGHT(whole > 0);
-
-    card->sift(Standing::moving);
-    whole = 0;
-    reset = 0;
-    card->reread();
-    QUIETED(desk.loop);
-
-    OUGHT(card->sifted() == Standing::moving);
-    SAME(whole, std::size_t{0});
-    OUGHT(reset > 1);
-    SAME(card->count(), card->recognition()->counted(Standing::moving));
 }
 
 // A library whose tidying stopped says so once found. "Finish" and "Undo" ask the queue for it

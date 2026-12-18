@@ -11,7 +11,6 @@
 #include "tal/views.hpp"
 
 #include "folder.hpp"
-#include "shelving.hpp"
 
 namespace twa {
 
@@ -90,34 +89,6 @@ private:
 
     FolderView& owner_;
     std::vector<std::pair<std::string, tal::Path>> pieces_;
-    tal::Hooks hooks_;
-};
-
-class FolderView::Tally : public tal::Node {
-public:
-    explicit Tally(FolderView& owner);
-
-    void show_tally();
-
-protected:
-    [[nodiscard]] tal::Size measure(tal::Limits room) const override;
-
-    void paint(tal::Canvas& onto) const override;
-
-private:
-    struct Span {
-        Standing standing = Standing::placed;
-        int from = 0;
-        int to = 0;
-    };
-
-    [[nodiscard]] static std::string under(const Recognition& known);
-
-    [[nodiscard]] static std::string said_of(Standing one, std::size_t many);
-
-    [[nodiscard]] std::vector<Span> spans() const;
-
-    FolderView& owner_;
     tal::Hooks hooks_;
 };
 
