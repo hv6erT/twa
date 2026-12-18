@@ -2147,8 +2147,9 @@ TRIAL("Arriving: an album carried in with its tags written from its release, and
 }
 
 // W10f. What the person decided is remembered in the library (decisions.json), by the name and the
-// size of the film: the same film coming again is given it at once, its chip saying so; one of
-// another size is not.
+// size of the film, under the name it came with and the one it was given, as the review of the
+// library meets it in its place; the same film coming again is given it at once, its chip saying
+// so; one of another size is not.
 TRIAL("Arriving: a film picked by hand, the same film coming again picked as before") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
@@ -2180,9 +2181,11 @@ TRIAL("Arriving: a film picked by hand, the same film coming again picked as bef
     const std::string kept = tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/.twa/decisions.json"})).value_or(tal::Bytes{}));
     const twa::Decisions read = twa::decisions_read(kept);
 
-    SAME(read.size(), std::size_t{1});
-    SAME(read.begin()->first, twa::decision_key(Path{"/Oczekujące/Heat [1080p].mkv"}, false, 1, 2026));
-    SAME(read.begin()->second, (twa::Decision{"tmdb", "949", {}, false, {}}));
+    SAME(read.size(), std::size_t{2});
+    SAME(read.count(twa::decision_key(Path{"/Oczekujące/Heat [1080p].mkv"}, false, 1, 2026)), std::size_t{1});
+    SAME(read.count(twa::decision_key(Path{"/Filmy/Heat (1995)"}, true, 1, 2026)), std::size_t{1});
+
+    for (const auto& [key, decision] : read) SAME(decision, (twa::Decision{"tmdb", "949", {}, false, {}}));
 
     for (const bool same : {true, false}) {
         Scene again{{.screen = {140, 44}}};

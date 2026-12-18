@@ -133,7 +133,8 @@ void Screen::listen_to_gathering(const std::shared_ptr<MemoryIntake>& intake) {
 // The window of the coming in `intake` (or of the review of a library, with its `suggestions`), the
 // one made. The intake is held while the window is open and, once it carries in, until its steps go
 // to the queue, the foot of the screen saying how it goes (`FileActions::queue_shelving`), or why they
-// could not be worked out. What a suggestion misses goes to the clipboard (`copy_missing`), and
+// could not be worked out; closed without carrying in, until what was decided in it is kept
+// (`keep_and_let_go`). What a suggestion misses goes to the clipboard (`copy_missing`), and
 // its item asked for in the panel is shown in the active folder card, the cursor on it; the crew of
 // IMDb's films asked for opens the window of IMDb's files to add it (`ask_imdb`).
 std::shared_ptr<IntakeForm> Screen::open_intake(const std::shared_ptr<Intake>& intake, std::shared_ptr<Suggestions> suggestions) {
@@ -148,7 +149,7 @@ std::shared_ptr<IntakeForm> Screen::open_intake(const std::shared_ptr<Intake>& i
     hooks_.add(form->on<tal::Closed>([this, held](tal::Closed&) {
         const std::shared_ptr<Intake> one = held.lock();
 
-        if (one != nullptr && !one->running()) let_go_intake_later(held);
+        if (one != nullptr && !one->running()) works_.run(keep_and_let_go(one));
     }));
     intakes_.push_back(intake);
 
@@ -191,6 +192,14 @@ tal::Task<void> Screen::let_go_gathering(std::weak_ptr<MemoryIntake> intake) {
     const std::shared_ptr<MemoryIntake> one = intake.lock();
 
     std::erase(gatherings_, one);
+}
+
+// The coming in `intake` closed without carrying in: what was decided in it kept
+// (`Intake::keep_decisions`), then it is let go (`let_go_intake_later`).
+tal::Task<void> Screen::keep_and_let_go(std::shared_ptr<Intake> intake) {
+    co_await intake->keep_decisions();
+
+    let_go_intake_later(intake);
 }
 
 // The coming in `intake` let go, once its steps are told, in a turn of its own: it is telling them.

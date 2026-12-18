@@ -561,6 +561,8 @@ void Intake::restore(std::size_t item) {
 
     one.known = one.found;
     one.picked.reset();
+    one.decided.reset();
+    one.remembered = false;
     one.manual = false;
     one.undecided = true;
     one.chosen = false;
@@ -781,14 +783,7 @@ void Intake::run() {
 
     std::vector<Arrival> arrivals;
 
-    for (const Item& one : items_) {
-        if (!one.chosen || !one.decided) continue;
-
-        if (const std::optional<std::string> key = decision_key_of(one); key && decisions_[*key] != *one.decided) {
-            decisions_[*key] = *one.decided;
-            decisions_changed_ = true;
-        }
-    }
+    note_decisions();
 
     for (const Item& one : items_) {
         if (one.removed) {
@@ -1469,6 +1464,12 @@ tal::Task<void> Intake::furnish(std::size_t item, std::uint64_t turn) {
     one.lacking = std::move(made.lacking);
     one.redescribed = std::move(made.redescribed);
     one.release_tracks = made.release_tracks;
+
+    if (made.decided && made.release && !one.touched) {
+        one.decided = std::move(made.decided);
+        one.remembered = true;
+    }
+
     one.tagging = std::move(made.release);
 }
 
@@ -1931,7 +1932,8 @@ tal::Task<void> Intake::find_film_adds(Item one, Furnished& made) {
 
 // What an album `one` coming in is furnished with (`made`), from MusicBrainz and the Cover Art
 // Archive, its release the one chosen for it (`AlbumInquired`), else known by the tags of its
-// tracks, else the one the sources judge certain: its
+// tracks, else, in its place, the one the person chose before (`decisions_`, `Furnished::decided`),
+// else the one the sources judge certain: its
 // cover (`Furnish::covers`), unless it brings its own or its folder has one; its description and
 // its artist's (`Furnish::music`), unless they are there. Nothing for the albums of an artist; `why`
 // says what could not be had, `lacking` what it lacks all the same. Under review, an album in its
@@ -2004,7 +2006,8 @@ tal::Task<void> Intake::find_album_adds(Item one, Furnished& made) {
         } catch (const tal::Trouble&) {
         }
 
-        const std::string id = tracks.empty() ? std::string{} : tracks.front().release_id;
+        std::string id = tracks.empty() ? std::string{} : tracks.front().release_id;
+        bool one_release = !id.empty() && std::all_of(tracks.begin(), tracks.end(), [&id](const Track& track) { return track.release_id == id; });
         const std::string key = one.name + "\n" + one.known.target;
         const auto held = released_.find(key);
         const bool known_before = held != released_.end();
@@ -2014,7 +2017,19 @@ tal::Task<void> Intake::find_album_adds(Item one, Furnished& made) {
             made.why = held->second.second;
         }
 
-        if (!known_before && !id.empty() && std::all_of(tracks.begin(), tracks.end(), [&id](const Track& track) { return track.release_id == id; })) {
+        // An album in its place whose tracks do not name their release takes the one the person
+        // chose for it before (W10f), as it would be given it in its pane.
+        if (!known_before && !one_release && in_place && decisions_read_ && !tracks.empty()) {
+            const auto found = decisions_.find(decision_key(one.entry.where, true, tracks.size(), this_year(clock_)));
+
+            if (found != decisions_.end() && !found->second.release.empty()) {
+                id = found->second.release;
+                one_release = true;
+                made.decided = found->second;
+            }
+        }
+
+        if (!known_before && one_release) {
             for (const std::shared_ptr<Source>& source : music_) {
                 if (source->id() != "musicbrainz") continue;
 
@@ -2087,12 +2102,7 @@ tal::Task<void> Intake::shelve(std::vector<Arrival> arrivals, std::size_t many) 
     Operation::Shelving made;
     std::string trouble;
 
-    if (decisions_changed_) {
-        try {
-            co_await files_->write(root_ / den / decisions_file, tal::bytes(decisions_written(decisions_)), tal::fs::Writing{tal::fs::Conflict::replace, true});
-        } catch (const tal::Trouble&) {
-        }
-    }
+    co_await keep_decisions();
 
     try {
         made = co_await shelving_of(files_, root_, library_, kind_, std::move(arrivals), rules_, sieve_, this_year(clock_), clock_, reviewing_ && reports_.junk);
@@ -2113,10 +2123,10 @@ tal::Task<void> Intake::shelve(std::vector<Arrival> arrivals, std::size_t many) 
     bell_.ring(asked);
 }
 
-// What a decision about the item `one` is kept by (`decision_key`): its name and how much of it
-// there is, the size of a film's file (once read) or of a file of sound, the count of an album's
-// tracks (once read); none before that is known.
-std::optional<std::string> Intake::decision_key_of(const Item& one) const {
+// How much of the item `one` there is, which a decision about it is kept by beside its name: the
+// size of a film's file (once read) or of a file of sound, the count of an album's tracks (once
+// read); none before that is known.
+std::optional<std::uint64_t> Intake::decision_measure(const Item& one) const {
     std::uint64_t measure = 0;
 
     if (library_.holding == Holding::films) measure = one.release ? one.release->size : (one.foldered ? 0 : one.entry.size);
@@ -2125,7 +2135,77 @@ std::optional<std::string> Intake::decision_key_of(const Item& one) const {
 
     if (measure == 0) return std::nullopt;
 
-    return decision_key(one.entry.where, one.foldered, measure, this_year(clock_));
+    return measure;
+}
+
+// What a decision about the item `one` is kept by (`decision_key`): its name and how much of it
+// there is (`decision_measure`); none before that is known.
+std::optional<std::string> Intake::decision_key_of(const Item& one) const {
+    const std::optional<std::uint64_t> measure = decision_measure(one);
+
+    if (!measure) return std::nullopt;
+
+    return decision_key(one.entry.where, one.foldered, *measure, this_year(clock_));
+}
+
+// What a decision about the item `one` is kept by once it lies where it goes (`Recognized::target`),
+// as the next review of the library meets it there: a film in the folder of its file, an album in
+// its folder, a file of sound as itself. A person who decided an item once is not asked again
+// after it was put in its place under the name the decision gave it. None for an item going
+// nowhere, for an episode (a series is reviewed as a whole) and before its measure is known.
+std::optional<std::string> Intake::decision_key_there(const Item& one) const {
+    const std::optional<std::uint64_t> measure = decision_measure(one);
+    std::string target = one.known.target;
+
+    while (target.ends_with('/')) target.pop_back();
+
+    if (!measure || target.empty() || one.known.standing != Standing::moving) return std::nullopt;
+
+    const int now = this_year(clock_);
+    const tal::Path there = root_ / target;
+
+    if (library_.holding == Holding::films) {
+        const Named name = named(there, now);
+
+        if (name.season || name.episode) return std::nullopt;
+
+        return target.find('/') == std::string::npos ? decision_key(there, false, *measure, now) : decision_key(there.parent(), true, *measure, now);
+    }
+
+    return decision_key(there, one.foldered, *measure, now);
+}
+
+// What the person decided of the items (`Item::decided`), chosen to go or not, put among the
+// decisions of the library (`decisions_`) under the name each came with and the one it is given
+// (`decision_key_of`, `decision_key_there`): one confirmed in its place is not asked of again.
+void Intake::note_decisions() {
+    for (const Item& one : items_) {
+        if (!one.decided) continue;
+
+        for (const std::optional<std::string>& key : {decision_key_of(one), decision_key_there(one)}) {
+            if (!key || decisions_[*key] == *one.decided) continue;
+
+            decisions_[*key] = *one.decided;
+            decisions_changed_ = true;
+        }
+    }
+}
+
+// The decisions of the window (`note_decisions`) written to the library's decisions.json, as it
+// carries in or closes; nothing before they are read (`recall_decisions`) or when none changed.
+// What cannot be written is let be: the items are asked of again.
+tal::Task<void> Intake::keep_decisions() {
+    if (!decisions_read_) co_return;
+
+    note_decisions();
+
+    if (!decisions_changed_) co_return;
+
+    try {
+        co_await files_->write(root_ / den / decisions_file, tal::bytes(decisions_written(decisions_)), tal::fs::Writing{tal::fs::Conflict::replace, true});
+        decisions_changed_ = false;
+    } catch (const tal::Trouble&) {
+    }
 }
 
 // The item `item` given what the person decided for the same item before (W10f: `decisions_`, the

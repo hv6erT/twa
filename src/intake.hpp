@@ -68,6 +68,7 @@ struct Furnished {
     std::vector<Redescribed> redescribed{};
     std::size_t release_tracks = 0;
     std::optional<AlbumRelease> release{};
+    std::optional<Decision> decided{};
 };
 
 struct AlbumInquired {
@@ -235,6 +236,8 @@ public:
 
     void run();
 
+    [[nodiscard]] tal::Task<void> keep_decisions();
+
     template <typename E>
     [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
         return bell_.on<E>(std::move(what));
@@ -314,7 +317,13 @@ private:
 
     [[nodiscard]] tal::Task<void> shelve(std::vector<Arrival> arrivals, std::size_t many);
 
+    [[nodiscard]] std::optional<std::uint64_t> decision_measure(const Item& one) const;
+
     [[nodiscard]] std::optional<std::string> decision_key_of(const Item& one) const;
+
+    [[nodiscard]] std::optional<std::string> decision_key_there(const Item& one) const;
+
+    void note_decisions();
 
     void recall(std::size_t item);
 
