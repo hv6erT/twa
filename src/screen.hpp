@@ -269,8 +269,6 @@ private:
 
     void let_go_intake_later(std::weak_ptr<Intake> intake);
 
-    [[nodiscard]] tal::Task<void> keep_and_let_go(std::shared_ptr<Intake> intake);
-
     [[nodiscard]] tal::Task<void> let_go_intake(std::weak_ptr<Intake> intake);
 
     void listen_to_intake(const std::shared_ptr<Intake>& intake);

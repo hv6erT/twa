@@ -46,6 +46,8 @@ struct IntakeStopped : tal::Event {
     std::string why;
 };
 
+struct IntakeDismissed : tal::Event {};
+
 enum class Bound { coming, clash, deciding, out, fine };
 
 enum class Kept { none, blocked, kind, junk, loose };
@@ -236,7 +238,7 @@ public:
 
     void run();
 
-    [[nodiscard]] tal::Task<void> keep_decisions();
+    void dismiss();
 
     template <typename E>
     [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
@@ -324,6 +326,10 @@ private:
     [[nodiscard]] std::optional<std::string> decision_key_there(const Item& one) const;
 
     void note_decisions();
+
+    [[nodiscard]] tal::Task<void> keep_decisions();
+
+    [[nodiscard]] tal::Task<void> finish_dismissal();
 
     void recall(std::size_t item);
 

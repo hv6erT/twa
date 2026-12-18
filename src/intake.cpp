@@ -2192,8 +2192,9 @@ void Intake::note_decisions() {
 }
 
 // The decisions of the window (`note_decisions`) written to the library's decisions.json, as it
-// carries in or closes; nothing before they are read (`recall_decisions`) or when none changed.
-// What cannot be written is let be: the items are asked of again.
+// carries in (`shelve`) or is dismissed (`finish_dismissal`); nothing before they are read
+// (`recall_decisions`) or when none changed. What cannot be written is let be: the items are asked
+// of again.
 tal::Task<void> Intake::keep_decisions() {
     if (!decisions_read_) co_return;
 
@@ -2206,6 +2207,23 @@ tal::Task<void> Intake::keep_decisions() {
         decisions_changed_ = false;
     } catch (const tal::Trouble&) {
     }
+}
+
+// Its window closed without carrying in: what was decided in it is kept (`finish_dismissal`), then
+// `IntakeDismissed` told, the intake free to be let go. Nothing while it carries in.
+void Intake::dismiss() {
+    if (running_) return;
+
+    works_.run(finish_dismissal());
+}
+
+// The decisions kept (`keep_decisions`), then `IntakeDismissed` told.
+tal::Task<void> Intake::finish_dismissal() {
+    co_await keep_decisions();
+
+    IntakeDismissed dismissed;
+
+    bell_.ring(dismissed);
 }
 
 // The item `item` given what the person decided for the same item before (W10f: `decisions_`, the
