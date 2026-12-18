@@ -49,13 +49,12 @@ constexpr std::array<std::string_view, 6> signs{"*?", ".*", "Aa", "Ä…a", "!", "â
 // A view of a folder card, in the class "folder-view": a table of its rows over a row of state, the
 // path of the folder (`Crumbs`) at its left and how many entries there are at its right; what the
 // card says of the network in place of the table (`show_notice`), where Esc gives up a share being
-// connected to or one that failed; in a library Esc stops the recognition while it goes. The cursor
-// and the marks are the card's, so every view of the card shows the same; the table moving its
-// cursor moves the card's. Enter or a double click on a folder (or "..") goes there; a click on a
-// column's title sorts by it, again the other way (not in this computer, whose columns are those of
-// volumes); letters typed within a second of each other move the cursor to the next name starting
-// with them. A read that takes over 150 ms shows a spinner and the button "Stop" in the row of
-// state, and a read that fails the trouble there.
+// connected to or one that failed. The cursor and the marks are the card's, so every view of the
+// card shows the same; the table moving its cursor moves the card's. Enter or a double click on a
+// folder (or "..") goes there; a click on a column's title sorts by it, again the other way (not in
+// this computer, whose columns are those of volumes); letters typed within a second of each other
+// move the cursor to the next name starting with them. A read that takes over 150 ms shows a
+// spinner and the button "Stop" in the row of state, and a read that fails the trouble there.
 FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_(std::make_shared<tal::Action>(said::folder::stop())) {
     add_class("folder-view");
 
@@ -94,9 +93,6 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
         if (noticing_ && *noticing_ != Reaching::Stage::offline) {
             what.take();
             folder().give_up_reach();
-        } else if (!noticing_ && folder().recognition() != nullptr && (folder().recognition()->running() || folder().recognition()->asking())) {
-            what.take();
-            folder().give_up_recognition();
         }
     }));
 

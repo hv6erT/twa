@@ -193,8 +193,8 @@ A folder of a library shows the state of every entry:
 | · | not recognized |
 | ⧉ | the same bytes as another file of the library |
 
-The recognition goes in the background from the names, the NFO files and the lengths on the disk;
-Esc stops it. What it found is kept in `.twa/seen.json`, so a folder opened again reads only the
+The recognition goes in the background from the names, the NFO files and the lengths on the disk.
+What it found is kept in `.twa/seen.json`, so a folder opened again reads only the
 entries that changed (Ctrl+R reads them all). The sources (Options → Library → Sources: TMDB, Wikidata,
 TVmaze, AniList, IMDb, in the order of their precedence) are asked of what the disk does not settle;
 their answers stay in `.twa`. TMDB wants a key of your own (themoviedb.org → Settings → API),

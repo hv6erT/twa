@@ -149,8 +149,6 @@ public:
 
     [[nodiscard]] Found shelf() const { return shelf_.found(); }
 
-    void give_up_recognition();
-
     [[nodiscard]] const TidyLog* interrupted() const { return shelf_.interrupted(); }
 
     void resume();

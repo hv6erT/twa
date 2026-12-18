@@ -66,8 +66,6 @@ public:
 
     [[nodiscard]] const Reads& at_once() const { return at_once_; }
 
-    void give_up_recognition();
-
     [[nodiscard]] const TidyLog* interrupted() const { return interrupted_.get(); }
 
     void resume();

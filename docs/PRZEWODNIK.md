@@ -191,7 +191,7 @@ Folder biblioteki pokazuje stan każdej pozycji:
 | · | nierozpoznana |
 | ⧉ | te same bajty co inny plik biblioteki |
 
-Rozpoznanie idzie w tle, z nazw, plików NFO i długości na dysku; Esc je zatrzymuje. To, co
+Rozpoznanie idzie w tle, z nazw, plików NFO i długości na dysku. To, co
 ustaliło, zostaje w `.twa/seen.json`, więc przy kolejnym otwarciu folderu twa czyta tylko
 pozycje, które się zmieniły (Ctrl+R czyta wszystkie). Źródła (Opcje → Biblioteka → Źródła: TMDB, Wikidata,
 TVmaze, AniList, IMDb, w kolejności pierwszeństwa) są pytane o to, czego dysk nie rozstrzyga; ich

@@ -1411,10 +1411,6 @@ void FolderCard::take_back() { shelf_.take_back(); }
 // "Later": the card no longer says that the tidying stopped; it stays in the library for later.
 void FolderCard::postpone() { shelf_.postpone(); }
 
-// Gives up the recognition in the background, or asking the sources; what waits stays waiting, what
-// the sources answered stays.
-void FolderCard::give_up_recognition() { shelf_.give_up_recognition(); }
-
 // Whether the folder shown is in a library of music.
 bool FolderCard::music() const { return recognition() != nullptr && recognition()->library().holding == Holding::music; }
 

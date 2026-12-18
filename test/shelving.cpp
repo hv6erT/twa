@@ -24,8 +24,7 @@
 #include "sources.hpp"
 
 // A folder of a library of films, recognized in the background from what the disk says: each film
-// or folder of one in place, to be moved, to be decided or unknown, its title, year and length, the
-// counts under the table, which sift the rows, and Esc, which stops the recognition.
+// or folder of one in place, to be moved, to be decided or unknown, its title, year and length.
 
 namespace {
 
@@ -240,10 +239,9 @@ TRIAL("Shelving: a library sorted by its columns") {
     OUGHT(!scene.where(twa::said::folder::ordered(twa::said::folder::name() + " ↑")).has_value());
 }
 
-// The recognition goes in the background: while a folder of a film is read, the entries wait (⧗);
-// Esc stops it, what waits staying so, and a new read starts it again, keeping what was
-// recognized.
-TRIAL("Shelving: the recognition waits on the disk and stops with Esc") {
+// The recognition goes in the background: while a folder of a film is read, the entries wait (⧗),
+// Esc leaving it going; a new read keeps what was recognized.
+TRIAL("Shelving: the recognition waits on the disk, Esc leaving it going") {
     Desk desk;
     Scene scene{{.screen = {120, 20}}};
     tal::Document document{scene.time()};
@@ -267,18 +265,10 @@ TRIAL("Shelving: the recognition waits on the disk and stops with Esc") {
     scene.press(tal::Key{tal::Code::escape});
     scene.wait(0ms);
 
-    OUGHT(!folder.recognition()->running());
-
-    const std::size_t done = folder.recognition()->done();
+    OUGHT(folder.recognition()->running());
 
     desk.slow->held_folders.clear();
     desk.slow->release();
-    QUIETED(desk.loop);
-
-    SAME(folder.recognition()->done(), done);
-    SAME(standing(folder, "Alien (1979)"), Standing::waiting);
-
-    folder.refresh();
     QUIETED(desk.loop);
     scene.wait(0ms);
 

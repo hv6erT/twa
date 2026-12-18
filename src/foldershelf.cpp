@@ -199,12 +199,6 @@ void FolderShelf::postpone() {
 // The recognition went on: every row shows anew.
 void FolderShelf::take_recognition() { tell_reshelved(Reshelved::What::retold); }
 
-// Gives up the recognition in the background, or asking the sources; what waits stays waiting, what
-// the sources answered stays.
-void FolderShelf::give_up_recognition() {
-    if (recognition_ != nullptr) recognition_->stop();
-}
-
 // Tells `Reshelved` with `what`.
 void FolderShelf::tell_reshelved(Reshelved::What what) {
     Reshelved made{what};
