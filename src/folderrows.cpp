@@ -110,6 +110,16 @@ void FolderCard::Rows::cut(std::set<std::string> paths) {
     if (!rows_.empty()) tell(tal::Changes{tal::Changes::Kind::changed, 0, rows_.size()});
 }
 
+// The entries carried away with the mouse, as the system compares their paths (`compared`), shown
+// in the part "source" while they are; every row is told changed when they change.
+void FolderCard::Rows::set_carried(std::set<std::string> paths) {
+    if (paths == carried_) return;
+
+    carried_ = std::move(paths);
+
+    if (!rows_.empty()) tell(tal::Changes{tal::Changes::Kind::changed, 0, rows_.size()});
+}
+
 // Puts the row of a folder still to be named (`Row::pending`, empty) at `at`, the one there was
 // taken away first; none takes it away. The views hear the row come and go.
 void FolderCard::Rows::pend(std::optional<std::size_t> at) {
@@ -151,8 +161,8 @@ tal::Entry FolderCard::Rows::entry(std::size_t row, std::size_t column) const {
 
 // The text of the row `row` in the column `column`. The rows of a folder card: the way up (".."),
 // on a root to this computer, then the entries in the card's order. The columns are the name
-// (folders in the part "folder", entries cut to the clipboard in the part "cut", what the card's
-// filter finds marked "hit"), then those the card shows (`Columns`): the size ("<DIR>" for a
+// (folders in the part "folder", entries cut to the clipboard in the part "cut", entries carried
+// away with the mouse in the part "source", what the card's filter finds marked "hit"), then those the card shows (`Columns`): the size ("<DIR>" for a
 // folder; in units, or in bytes with the digits grouped when `bytes`), the day of the last change,
 // the day of birth (nothing where the system keeps none) and the attributes (the rights as
 // rwxr-xr-x where the system gives them, else R, H and S for read-only, hidden and system, "-" for
@@ -201,10 +211,11 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
     switch (column) {
         case 0: {
             const bool gone = !one.up && cut_.contains(compared(one.entry.where));
+            const bool away = !one.up && carried_.contains(compared(one.entry.where));
 
             const std::string name = one.up ? said::folder::up() : std::string{one.entry.where.name()};
 
-            return tal::Entry{name, gone ? "cut" : folder ? "folder" : "", one.up ? std::vector<tal::Mark>{} : filter_.found(name).value_or(std::vector<tal::Mark>{}),
+            return tal::Entry{name, away ? "source" : gone ? "cut" : folder ? "folder" : "", one.up ? std::vector<tal::Mark>{} : filter_.found(name).value_or(std::vector<tal::Mark>{}),
                               tal::Elide::end, false};
         }
         default: break;

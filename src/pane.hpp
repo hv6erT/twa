@@ -64,6 +64,13 @@ public:
         friend bool operator==(const Aim&, const Aim&) = default;
     };
 
+    struct Spring {
+        std::size_t card = 0;
+        double done = 0.0;
+
+        friend bool operator==(const Spring&, const Spring&) = default;
+    };
+
     Pane();
 
     void hold(Deck deck);
@@ -108,6 +115,10 @@ public:
 
     [[nodiscard]] std::optional<bool> leaning() const { return leaning_; }
 
+    void set_spring(std::optional<Spring> one);
+
+    [[nodiscard]] const std::optional<Spring>& spring() const { return spring_; }
+
     void set_hints(std::vector<std::string> lines);
 
     void set_holding(const Card* one);
@@ -123,6 +134,8 @@ public:
     [[nodiscard]] std::optional<Aim> aim_at(tal::Spot screen, const Card& carried) const;
 
     [[nodiscard]] bool adding_at(tal::Spot screen) const;
+
+    [[nodiscard]] std::optional<std::size_t> card_at(tal::Spot screen) const;
 
     [[nodiscard]] tal::Node& taker();
 
@@ -205,6 +218,7 @@ private:
     std::optional<Target> target_;
     bool receiving_ = false;
     std::optional<bool> leaning_;
+    std::optional<Spring> spring_;
     std::vector<std::string> hints_;
     int hinted_at_ = 0;
     std::optional<int> grip_;

@@ -21,6 +21,7 @@
 #include "tal/trouble.hpp"
 
 #include "arrangement.hpp"
+#include "carried.hpp"
 #include "console.hpp"
 #include "layouts.hpp"
 #include "following.hpp"
@@ -119,13 +120,13 @@ private:
 
 // The screen of twa, in the class "screen", filling the terminal: the bar over the panes
 // (`TopBar`), whose "⊞ Layout" opens the window of the layouts; the workspace, an empty pane of
-// which opens the window of a new card's folder (`ask_card_folder`); and the foot of the screen (class
-// "bar"): the commonest commands with their keys (`Shortcut`), a hint, the summary of the
+// which opens the window of a new card's folder (`ask_card_folder`); and the foot of the screen
+// (class "bar"): the commonest commands with their keys (`Shortcut`), a hint, the summary of the
 // operations, a click on which shows their view (or, while none goes on, what twa gave the
 // clipboard), and the queue and Options at the right end. While folder entries or a card are
 // carried, the foot is the bin (`Bin`): entries dropped there go to the trash as by Del, a card
-// dropped there closes. Copy, Cut and Paste go through `clipboard`, the system's. The options come from
-// `settings`, the text of the saved settings, when it reads (else they stand as at first); the
+// dropped there closes. Copy, Cut and Paste go through `clipboard`, the system's. The options come
+// from `settings`, the text of the saved settings, when it reads (else they stand as at first); the
 // skins they offer from `skins` (twa's own when none), those that did not read said at the start;
 // the languages from `translations` the same way (read from the folder "texts" beside the settings
 // when none come), that folder watched and a change in it read and spoken at once. The language the
@@ -134,16 +135,17 @@ private:
 // cards come from `layout`, the text of a saved layout, when it reads and the options bring it back
 // (only its folder cards, when they say so); else, or when it does not (`broken` then knows why,
 // and nothing is said of it), one pane shows `home`. Files open through `desktop`, programs run
-// through `processes` (`launch`); a card whose program still runs asks before it closes (`ask_closing`).
-// Keys run the commands bound to them once nothing inside takes them, and F1–F20 before anything
-// inside, so a program in a console never gets them; while panes are being chosen a digit chooses
-// that pane, Enter the active one, the letter of a new card (to open an entry) a new card in the
-// active one, Esc gives up, and other keys do nothing; a press of the mouse chooses the pane under
-// it ("+" on its strip a new card there), or else gives up, and the rest of that click goes no
-// further. A click of the right button on a folder view opens the menu of the entry under it (on
-// the titles of its columns, the menu of the columns, `show_column_menu`), one on a card on a pane's strip
-// the menu of that card (`show_card_menu`). Something carried over
-// anything besides the workspace leaves its panes neither taking nor aiming, whatever takes it (the
+// through `processes` (`launch`); a card whose program still runs asks before it closes
+// (`ask_closing`). Keys run the commands bound to them once nothing inside takes them, and F1–F20
+// before anything inside, so a program in a console never gets them; while panes are being chosen a
+// digit chooses that pane, Enter the active one, the letter of a new card (to open an entry) a new
+// card in the active one, Esc gives up, and other keys do nothing; a press of the mouse chooses the
+// pane under it ("+" on its strip a new card there), or else gives up, and the rest of that click
+// goes no further. A click of the right button on a folder view opens the menu of the entry under
+// it (on the titles of its columns, the menu of the columns, `show_column_menu`), one on a card on
+// a pane's strip the menu of that card (`show_card_menu`). Something carried says where it goes
+// only as what lies under the pointer now says (`Carriage::clear_aim` first), and over anything
+// besides the workspace it leaves its panes neither taking nor aiming, whatever takes it (the
 // screen hears it before the rest). The cards of the layout that follow others follow them again.
 Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipboard, tal::Port<tal::Processes> processes, tal::Port<tal::Desktop> desktop,
                tal::Path home, std::optional<std::string> layout, std::shared_ptr<tal::Settings> settings, std::shared_ptr<const Skins> skins,
@@ -415,6 +417,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
             panes = panes || at == workspace_;
             top = top || at == top_;
         }
+
+        if (auto* load = dynamic_cast<Carriage*>(what.carried.get())) load->clear_aim();
 
         if (!panes) workspace_->clear_aims();
 

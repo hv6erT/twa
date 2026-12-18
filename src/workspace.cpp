@@ -35,11 +35,7 @@ namespace {
 // up theirs.
 constexpr int roomy = 10;
 
-// The wait over a row of a folder before the view goes into it, in steps.
-constexpr std::chrono::milliseconds spring_step{100};
-constexpr int spring_steps = 8;
-
-// The name of `folder` as the foot of a view says it: its own name, the whole path for a root.
+// The name of `folder` as the words by the pointer say it: its own name, the whole path for a root.
 std::string named(const tal::Path& folder) {
     const std::string_view name = folder.name();
 
@@ -83,19 +79,21 @@ bool takes(const tal::Path& folder, const EntriesCarried& entries) {
 // holding its own cards and showing one of them. A press of a mouse button in a pane makes it the
 // active one, as a focus moved there by the mouse does; while panes are being chosen (`choose`) it
 // chooses the pane instead ("+" on its strip asking for a new card). A card carried over a pane is
-// taken by it: dropped on its strip it goes into the gap there; dropped on another pane's view it
-// goes to the end of that pane's cards; a pane its last card leaves stays empty. Entries carried
-// over the row of a folder (or "..") in a view of the same files are taken to be copied or moved
-// into that folder when it takes them (`Delivered`), the row lit meanwhile; carried elsewhere over
-// a pane that shows another folder of the same files, into that folder, the pane lit meanwhile and
-// the foot of its view saying where they would go. A row of a folder that takes them, under them
-// for 800 ms, filling meanwhile, opens (`follow_spring`); a list under them at its first or last row moves,
-// its pane showing which way (`Pane::set_leaning`). A pane's strip picks and closes its cards; "+" on it
-// is told on as `CardAsked`, "Open a card" of an empty pane as `OpenAsked`, a card lifted off a
-// strip and landed as `CardLifted` and `CardLanded`, entries carried off a card landing as
-// `EntriesLanded`. A focus that waits for a pane to be laid out (`activate`) goes in once the
-// workspace is. The workspace tells `Shown` whenever which card a pane shows, the active pane, the
-// cards or the choice change.
+// taken by it where a drop changes something: dropped on a gap of its strip it goes there, dropped
+// on another pane's view it goes to the end of that pane's cards, the words by the pointer naming
+// the pane; a pane its last card leaves stays empty. Entries carried over the row of a folder (or
+// "..") in a view of the same files are taken to be copied or moved into that folder when it takes
+// them (`Delivered`), the row lit meanwhile; over a card on a strip that is not shown, a folder
+// card of the same files, into its folder; carried elsewhere over a pane that shows another folder
+// of the same files, into that folder, the pane lit meanwhile. The words by the pointer name the
+// folder (`Carriage::set_aim`). A row or such a card under them for 800 ms, filling meanwhile,
+// opens (`follow_spring`, `follow_card_spring`), the words saying so; a list under them at its
+// first or last row moves, its pane showing which way (`Pane::set_leaning`). A pane's strip picks
+// and closes its cards; "+" on it is told on as `CardAsked`, "Open a card" of an empty pane as
+// `OpenAsked`, a card lifted off a strip and landed as `CardLifted` and `CardLanded`, entries
+// carried off a card landing as `EntriesLanded`. A focus that waits for a pane to be laid out
+// (`activate`) goes in once the workspace is. The workspace tells `Shown` whenever which card a
+// pane shows, the active pane, the cards or the choice change.
 Workspace::Workspace() {
     set_classes({"workspace"});
     set_share(tal::Share{1, roomy});
@@ -134,6 +132,8 @@ Workspace::Workspace() {
     hooks_.add(on<tal::DragOver>([this](tal::DragOver& what) {
         over_ = what.screen;
 
+        if (auto* load = dynamic_cast<Carriage*>(what.carried.get())) load->clear_aim();
+
         Pane* pane = nullptr;
 
         for (tal::Node* at = &what.target(); at != nullptr && at != this; at = at->parent())
@@ -143,36 +143,44 @@ Workspace::Workspace() {
         bool entries = false;
         std::optional<Pane::Aim> aim;
         std::optional<Landing> lit;
-        std::optional<std::string> offer;
+        std::optional<std::size_t> waited;
 
         if (pane != nullptr) {
-            if (const auto* load = dynamic_cast<const CardCarried*>(what.carried.get())) {
+            if (auto* load = dynamic_cast<CardCarried*>(what.carried.get())) {
                 const std::shared_ptr<Card> card = load->card.lock();
 
-                taken = card != nullptr;
+                if (card != nullptr) {
+                    aim = pane->aim_at(what.screen, *card);
+                    taken = aim ? aim->slot.has_value() : pane_of(*card) != pane;
+                }
 
-                if (taken) aim = pane->aim_at(what.screen, *card);
-            } else if (const auto* carried = dynamic_cast<const EntriesCarried*>(what.carried.get()); carried != nullptr && !carried->entries.empty()) {
-                const std::string many = std::to_string(carried->entries.size());
-
+                if (taken) load->set_aim(said::drag::pane(std::to_string(pane->number())), Aiming::target);
+            } else if (auto* carried = dynamic_cast<EntriesCarried*>(what.carried.get()); carried != nullptr && !carried->entries.empty()) {
                 if (std::optional<Landing> landed = landing(*pane, *carried, what.screen)) {
                     taken = landed->fits;
 
-                    if (taken) {
-                        offer = said::folder::drop(many, named(landed->folder));
-                        lit = std::move(landed);
-                    }
+                    if (taken) lit = std::move(landed);
+                } else if (const std::optional<std::size_t> card = strip_landing(*pane, *carried, what.screen)) {
+                    taken = true;
+                    waited = card;
+                    carried->set_aim(named(dynamic_cast<const FolderCard&>(*pane->cards()[*card]).folder()), Aiming::target);
                 } else if (receives(*pane, *carried)) {
                     entries = taken = true;
 
-                    if (const auto* view = dynamic_cast<const FolderView*>(pane->view())) offer = said::folder::drop(many, named(view->folder().folder()));
+                    if (const auto* view = dynamic_cast<const FolderView*>(pane->view())) carried->set_aim(named(view->folder().folder()), Aiming::target);
                 }
             }
         }
 
-        follow_spring(pane, lit);
+        if (waited) follow_card_spring(*pane, *waited);
+        else follow_spring(pane, lit);
 
-        if (spring_ && spring_->ticks > 0) offer = said::folder::spring(named(spring_->folder));
+        if (auto* carried = dynamic_cast<EntriesCarried*>(what.carried.get()); carried != nullptr && taken) {
+            const bool waiting = spring_ && spring_->ticks > 0;
+
+            if (lit) carried->set_aim(named(lit->folder), Aiming::target, waiting);
+            else if (waited) carried->set_aim(carried->aim(), Aiming::target, waiting);
+        }
 
         for (Pane* one : panes()) {
             const std::optional<std::size_t> row = one == pane && lit ? std::optional<std::size_t>{lit->row} : std::nullopt;
@@ -182,7 +190,6 @@ Workspace::Workspace() {
 
             if (auto* view = dynamic_cast<FolderView*>(one->view())) {
                 view->aim(row);
-                view->offer_drop(one == pane ? offer : std::nullopt);
                 one->set_leaning(one == pane ? view->leaning_at(what.screen) : std::nullopt);
             } else {
                 one->set_leaning(std::nullopt);
@@ -791,7 +798,8 @@ void Workspace::renumber() {
 // What was dropped on `onto`: a card carried to its strip goes into the gap aimed at; one carried
 // to its view goes to the end of its cards, unless it is the pane's own. Entries are copied or
 // moved (`Delivered`) into the folder of the row they fell on when that row is lit (`landing`;
-// nothing when it is not), else into the pane's folder when the pane takes them.
+// nothing when it is not), into the folder of a card not shown they fell on on the strip when it
+// takes them, else into the pane's folder when the pane takes them.
 void Workspace::take_drop(Pane& onto, const tal::Dropped& what) {
     const bool receiving = onto.receiving();
     const std::optional<Pane::Aim> aim = onto.aimed();
@@ -816,6 +824,14 @@ void Workspace::take_drop(Pane& onto, const tal::Dropped& what) {
     const auto* entries = dynamic_cast<const EntriesCarried*>(what.carried.get());
 
     if (entries == nullptr || entries->entries.empty()) return;
+
+    if (const std::optional<std::size_t> card = strip_landing(onto, *entries, over_)) {
+        Delivered delivered{entries->files, entries->entries, dynamic_cast<const FolderCard&>(*onto.cards()[*card]).folder(), over_};
+
+        notify(delivered);
+
+        return;
+    }
 
     auto* view = dynamic_cast<FolderView*>(onto.view());
 
@@ -864,19 +880,16 @@ void Workspace::land() {
 }
 
 // What is carried is over something besides the panes, or landed: no pane takes entries or aims
-// a card, no row of a folder view is lit.
+// a card, no row of a folder view is lit, no wait goes on.
 void Workspace::clear_aims() {
-    spring_.reset();
+    end_spring();
 
     for (Pane* one : panes()) {
         one->set_receiving(false);
         one->aim(std::nullopt);
         one->set_leaning(std::nullopt);
 
-        if (auto* view = dynamic_cast<FolderView*>(one->view())) {
-            view->aim(std::nullopt);
-            view->offer_drop(std::nullopt);
-        }
+        if (auto* view = dynamic_cast<FolderView*>(one->view())) view->aim(std::nullopt);
     }
 }
 
@@ -887,58 +900,122 @@ void Workspace::set_hints(std::vector<std::string> lines) {
     for (Pane* one : panes()) one->set_hints(hints_);
 }
 
+// The card on the strip of `pane` under `screen`, a spot of the screen, when it is not the one
+// shown and is a folder card (not this computer) of the same files as `entries` whose folder takes
+// them; none elsewhere.
+std::optional<std::size_t> Workspace::strip_landing(const Pane& pane, const EntriesCarried& entries, tal::Spot screen) const {
+    const std::optional<std::size_t> card = pane.card_at(screen);
+
+    if (!card || card == shown_place(pane)) return std::nullopt;
+
+    const auto* folder = dynamic_cast<const FolderCard*>(pane.cards()[*card].get());
+
+    if (folder == nullptr || folder->computer() || folder->files().shared() != entries.files.shared() || !takes(folder->folder(), entries)) return std::nullopt;
+
+    return card;
+}
+
+// Where the card `pane` shows stands on its strip; none for a pane without cards.
+std::optional<std::size_t> Workspace::shown_place(const Pane& pane) {
+    const Card* shown = pane.card();
+
+    return shown != nullptr ? pane.place_of(*shown) : std::nullopt;
+}
+
 // Entries carried over `landed`, a row of a folder view of `pane` that takes them (or none): a wait
 // over the same row goes on, one over another row begins, its row filling from the left a tenth
 // of the way every 100 ms (`tick`); anything else gives it up.
 void Workspace::follow_spring(Pane* pane, const std::optional<Landing>& landed) {
     if (pane == nullptr || !landed || dynamic_cast<FolderView*>(pane->view()) == nullptr) {
-        spring_.reset();
+        end_spring();
 
         return;
     }
 
-    if (spring_ && spring_->pane.lock().get() == pane && spring_->row == landed->row) return;
+    if (spring_ && !spring_->card && spring_->pane.lock().get() == pane && spring_->row == landed->row) return;
+
+    begin_spring(*pane);
+
+    if (spring_) spring_->row = landed->row;
+}
+
+// Entries carried over the card `card` on the strip of `pane`, one not shown whose folder takes
+// them: a wait over the same card goes on, one over another begins, the card filling from the left
+// as a row does (`tick`), and once it ends the pane shows it.
+void Workspace::follow_card_spring(Pane& pane, std::size_t card) {
+    if (spring_ && spring_->card == card && spring_->pane.lock().get() == &pane) return;
+
+    begin_spring(pane);
+
+    if (spring_) spring_->card = card;
+}
+
+// A wait over something of `pane` begins, the one there was given up; none without a document to
+// time it.
+void Workspace::begin_spring(Pane& pane) {
+    end_spring();
 
     tal::Document* in = document();
-
-    spring_.reset();
 
     if (in == nullptr) return;
 
     spring_.emplace();
-    spring_->pane = pane->weak_from_this();
-    spring_->row = landed->row;
-    spring_->folder = landed->folder;
+    spring_->pane = pane.weak_from_this();
     spring_->timer = in->after(spring_step, [this](tal::Timer& self) { tick(self); });
 }
 
-// A step of the wait over a row: the row fills further and the foot of its view says the folder
-// is about to open; after the last step the view goes into it (`FolderCard::pick`), and once its
-// rows change the load is over them (`FolderView`). A row no longer aimed at ends the wait.
+// The wait given up: a card filling on a strip is filled no more.
+void Workspace::end_spring() {
+    if (spring_ && spring_->card)
+        if (auto* pane = dynamic_cast<Pane*>(spring_->pane.lock().get())) pane->set_spring(std::nullopt);
+
+    spring_.reset();
+}
+
+// A step of the wait: the row or the card fills further, and the words by the pointer say it is
+// about to open (`tal::Document::follow_shift` tells the load where it is again); after the last
+// step the view goes into the row's folder (`FolderCard::pick`), or the pane shows the card, and
+// what is carried is over what lies there then. A row or a card no longer under the load ends the
+// wait.
 void Workspace::tick(tal::Timer& self) {
     const std::shared_ptr<tal::Node> held = spring_ ? spring_->pane.lock() : nullptr;
     auto* pane = dynamic_cast<Pane*>(held.get());
     auto* view = pane != nullptr ? dynamic_cast<FolderView*>(pane->view()) : nullptr;
+    const bool card = spring_ && spring_->card;
 
-    if (view == nullptr || view->aimed() != spring_->row) {
-        spring_.reset();
+    if (pane == nullptr || (card && *spring_->card >= pane->cards().size()) || (!card && (view == nullptr || view->aimed() != spring_->row))) {
+        end_spring();
 
         return;
     }
 
     if (++spring_->ticks < spring_steps) {
-        view->set_spring(static_cast<double>(spring_->ticks) / spring_steps);
-        view->offer_drop(said::folder::spring(named(spring_->folder)));
+        const double done = static_cast<double>(spring_->ticks) / spring_steps;
+
+        if (card) pane->set_spring(Pane::Spring{*spring_->card, done});
+        else view->set_spring(done);
+
         self.restart(spring_step);
+
+        if (tal::Document* in = document()) in->follow_shift();
 
         return;
     }
 
-    const std::size_t row = spring_->row;
+    if (card) {
+        Card& shown = *pane->cards()[*spring_->card];
 
-    spring_.reset();
-    view->offer_drop(std::nullopt);
-    view->folder().pick(row);
+        end_spring();
+        pane->show(shown);
+        point_arrows();
+    } else {
+        const std::size_t row = spring_->row;
+
+        end_spring();
+        view->folder().pick(row);
+    }
+
+    if (tal::Document* in = document()) in->follow_shift();
 }
 
 // Takes `card` out of `pane` and gives it; when that leaves the pane empty, the pane remembers the

@@ -151,7 +151,7 @@ private:
     struct Spring {
         std::weak_ptr<tal::Node> pane;
         std::size_t row = 0;
-        tal::Path folder;
+        std::optional<std::size_t> card;
         int ticks = 0;
         tal::Timer timer;
     };
@@ -184,6 +184,16 @@ private:
     void touch(Pane& pane);
 
     void follow_spring(Pane* pane, const std::optional<Landing>& landed);
+
+    void follow_card_spring(Pane& pane, std::size_t card);
+
+    void begin_spring(Pane& pane);
+
+    void end_spring();
+
+    [[nodiscard]] static std::optional<std::size_t> shown_place(const Pane& pane);
+
+    [[nodiscard]] std::optional<std::size_t> strip_landing(const Pane& pane, const EntriesCarried& entries, tal::Spot screen) const;
 
     void tick(tal::Timer& self);
 

@@ -128,8 +128,6 @@
     },
     "marked": "{} z {} · {}",
     "room": "wolne {}",
-    "drop": "upuść: kopiuj albo przenieś {} do {}",
-    "spring": "przytrzymaj: wchodzę do {}…",
     "unreadable": "Nie można odczytać {}: {}",
     "computer": "Ten komputer",
     "free": "Wolne",
@@ -2029,14 +2027,18 @@
     "layout": "{}  zmienia układ paneli"
   },
   "bin": {
-    "trash": "Do kosza: upuść tutaj",
-    "trashing": {
-      "one": "Upuść: {} pozycja ({}) do kosza",
-      "few": "Upuść: {} pozycje ({}) do kosza",
-      "many": "Upuść: {} pozycji ({}) do kosza"
-    },
-    "close": "Zamknij kartę: upuść tutaj",
-    "closing": "Upuść: zamknij kartę „{}”"
+    "trash": "Do kosza",
+    "close": "Zamknij kartę"
+  },
+  "drag": {
+    "toward": "{} → {}",
+    "held": "{} ⧗",
+    "sized": "{} ({})",
+    "trash": "kosz",
+    "closing": "zamknięcie",
+    "pane": "panel {}",
+    "layouts": "układ",
+    "seat": "układ {}, komórka {}"
   },
   "browse": {
     "title": "Wybierz folder",

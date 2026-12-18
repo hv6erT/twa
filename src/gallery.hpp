@@ -63,6 +63,7 @@ private:
     std::size_t had_ = 0;
     std::optional<std::size_t> cell_;
     std::optional<Pointed> pointed_;
+    bool aiming_ = false;
     std::optional<std::string> carried_;
     tal::Hooks hooks_;
 };

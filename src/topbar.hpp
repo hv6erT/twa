@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 
+#include "tal/document.hpp"
 #include "tal/event.hpp"
 #include "tal/geometry.hpp"
 #include "tal/key.hpp"
@@ -48,9 +49,16 @@ private:
 
     [[nodiscard]] static bool inside(const Span& one, int x);
 
+    void tick(tal::Timer& self);
+
+    void end_spring();
+
     std::optional<tal::Key> key_;
     bool carrying_ = false;
     bool offered_ = false;
+    std::weak_ptr<Card> waiting_;
+    tal::Timer spring_;
+    int ticks_ = 0;
     tal::Hooks hooks_;
 };
 

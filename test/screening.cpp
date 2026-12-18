@@ -896,25 +896,26 @@ TRIAL("Options: the layouts read back") {
 
 // The bar over the panes: "⊞ Layout" alone a cell from the right end, after its key F9 (a click on
 // either opens the window of layouts, elsewhere on the bar nothing). While a card is carried, with
-// its title by the pointer, the foot of the screen is the place that closes it ("Close the card:
-// drop here"), saying which card under it (no pane aiming meanwhile) and back to that once it moves
-// away, the foot coming back with Esc; dropped there, the card closes, the pane's last one too,
-// which leaves the pane empty with "Open a card" and under it how to fill it: the keys of a new
-// card and of the layouts, and that a card may be carried there. Enter in the empty pane opens the window of
-// a new card's folder, the folder the pane showed last in its field; a folder not there keeps it
-// open, saying so until something is typed, as does a file, and an empty field does nothing.
-// "Browse…" opens the window of the folders, open down to the folder typed (as far as it goes;
-// "This computer", its root above the volumes, for none), the folder of a pane marked with its
-// number; the arrows close and open folders, read as they open, one without folders holding none,
-// one closed before it is read staying closed, a double click opening and closing them as well (the
-// window staying); Enter there puts the folder in the field, and Enter in the field opens a card of
-// it in the pane, which becomes active. "+" of an empty pane adds a card of the folder it showed
-// last. "This computer" chosen there goes into the field by that name, and opens a card of this
-// computer, where a new folder and the trash do nothing, and which the pane does not keep as the
-// folder it showed last.
-// A card carried over "⊞ Layout" opens the window of the layouts, which asks where it should go
-// and says how; carried over a cell of a layout, the cell shows it, and dropped there the panes are
-// laid out so and the card goes into the pane of that cell, which becomes active.
+// its title by the pointer, the foot of the screen is the place that closes it ("Close the card"),
+// the words by the pointer saying so in the tone "remove" over it (no pane aiming meanwhile), and
+// the foot stays so once it moves away, the foot coming back with Esc; dropped there, the card
+// closes, the pane's last one too, which leaves the pane empty with "Open a card" and under it how
+// to fill it: the keys of a new card and of the layouts, and that a card may be carried there.
+// Enter in the empty pane opens the window of a new card's folder, the folder the pane showed last
+// in its field; a folder not there keeps it open, saying so until something is typed, as does a
+// file, and an empty field does nothing. "Browse…" opens the window of the folders, open down to
+// the folder typed (as far as it goes; "This computer", its root above the volumes, for none), the
+// folder of a pane marked with its number; the arrows close and open folders, read as they open,
+// one without folders holding none, one closed before it is read staying closed, a double click
+// opening and closing them as well (the window staying); Enter there puts the folder in the field,
+// and Enter in the field opens a card of it in the pane, which becomes active. "+" of an empty pane
+// adds a card of the folder it showed last. "This computer" chosen there goes into the field by
+// that name, and opens a card of this computer, where a new folder and the trash do nothing, and
+// which the pane does not keep as the folder it showed last. A card carried over "⊞ Layout" is
+// taken there, the words by the pointer saying the layouts; held there 800 ms (⧗ meanwhile) it
+// opens the window of the layouts, which asks where it should go and says how; carried over a cell
+// of a layout, the cell shows it, the words naming the layout and the cell, and dropped there the
+// panes are laid out so and the card goes into the pane of that cell, which becomes active.
 TRIAL("Screen: a card carried onto the layout goes into the pane of the cell picked") {
     Desk desk;
     Scene scene{{.screen = {120, 34}}};
@@ -938,6 +939,17 @@ TRIAL("Screen: a card carried onto the layout goes into the pane of the cell pic
     shown.document.mouse(Press::move, MouseButton::left, Spot{column_of(scene, 0, layout) + 1, 0});
     scene.wait(0ms);
 
+    SAME(shown.document.carried()->said(), twa::said::drag::toward(carried->title(), twa::said::drag::layouts()));
+    SAME(shown.document.carried()->tone(), std::string{"target"});
+    OUGHT(dynamic_cast<twa::LayoutsForm*>(shown.layers->top()) == nullptr);
+
+    for (int step = 0; step < 3; ++step) scene.wait(100ms);
+
+    SAME(shown.document.carried()->said(), twa::said::drag::held(twa::said::drag::toward(carried->title(), twa::said::drag::layouts())));
+    OUGHT(dynamic_cast<twa::LayoutsForm*>(shown.layers->top()) == nullptr);
+
+    for (int step = 0; step < 5; ++step) scene.wait(100ms);
+
     auto* form = dynamic_cast<twa::LayoutsForm*>(shown.layers->top());
 
     OUGHT(form != nullptr);
@@ -953,6 +965,8 @@ TRIAL("Screen: a card carried onto the layout goes into the pane of the cell pic
     scene.wait(0ms);
 
     OUGHT(scene.where("◆ " + carried->title()).has_value());
+    SAME(shown.document.carried()->tone(), std::string{"target"});
+    OUGHT(shown.document.carried()->said().starts_with(twa::said::drag::toward(carried->title(), twa::said::drag::seat(std::to_string(three + 1), ""))));
 
     shown.document.mouse(Press::move, MouseButton::left, Spot{column_of(scene, 0, layout) + 2, 0});
     scene.wait(0ms);
@@ -1031,10 +1045,12 @@ TRIAL("Screen: the bar over the panes, an empty pane and the window that opens a
 
     OUGHT(space.panes()[0]->aimed().has_value());
 
-    shown.document.mouse(Press::move, MouseButton::left, Spot{30, 29});
+    shown.document.mouse(Press::move, MouseButton::left, Spot{5, 29});
     scene.wait(0ms);
 
-    OUGHT(scene.row(29).find(twa::said::bin::closing(title)) != std::string::npos);
+    OUGHT(scene.row(29).find(close) != std::string::npos);
+    SAME(shown.document.carried()->said(), twa::said::drag::toward(title, twa::said::drag::closing()));
+    SAME(shown.document.carried()->tone(), std::string{"remove"});
     OUGHT(!space.panes()[0]->aimed());
 
     shown.document.mouse(Press::move, MouseButton::left, Spot{30, 8});

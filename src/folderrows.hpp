@@ -41,6 +41,8 @@ public:
 
     void cut(std::set<std::string> paths);
 
+    void set_carried(std::set<std::string> paths);
+
     void recall(bool on) { recalled_ = on; }
 
     void pend(std::optional<std::size_t> at);
@@ -67,6 +69,7 @@ private:
     Columns columns_;
     bool bytes_ = false;
     std::set<std::string> cut_;
+    std::set<std::string> carried_;
     Filter filter_;
     std::optional<std::size_t> pending_;
     bool recalled_ = false;

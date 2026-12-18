@@ -11,6 +11,7 @@
 #include "tal/surface.hpp"
 #include "tal/text.hpp"
 
+#include "carried.hpp"
 #include "forms.hpp"
 #include "layouts.hpp"
 #include "said.hpp"
@@ -79,8 +80,8 @@ std::string named_layout(std::string_view id) {
 // Tab the chosen cell, Enter or a click picks a tile (a click the cell under it), a digit from 1
 // picks that tile at once: `LayoutPicked` with its name and cell. The cursor starts on `current`.
 // With the name of a card `carried`, its chosen cell shows "◆" and the name under its words (the
-// part "carried"), and the card carried over the gallery lights the cell under it; dropped on a
-// cell, it picks it.
+// part "carried"), and the card carried over the gallery lights the cell under it (the part
+// "aim"), the words by the pointer naming the layout and the cell; dropped on a cell, it picks it.
 Gallery::Gallery(std::vector<std::string> offered, std::string current, std::optional<std::string> carried) : current_(std::move(current)), carried_(std::move(carried)) {
     add_class("gallery");
     set_focusable(true);
@@ -132,16 +133,25 @@ Gallery::Gallery(std::vector<std::string> offered, std::string current, std::opt
     }));
 
     hooks_.add(on<tal::DragOver>([this](tal::DragOver& what) {
+        auto* load = dynamic_cast<Carriage*>(what.carried.get());
+
+        if (load != nullptr) load->clear_aim();
+
         if (!carried_) return;
 
         const std::optional<Pointed> under = pointed_at(what.screen);
 
-        if (under != pointed_) {
+        if (under != pointed_ || !aiming_) {
             pointed_ = under;
+            aiming_ = true;
             repaint();
         }
 
-        if (under && under->cell) what.accept(*this);
+        if (!under || !under->cell) return;
+
+        what.accept(*this);
+
+        if (load != nullptr) load->set_aim(said::drag::seat(std::to_string(under->tile + 1), std::to_string(*under->cell + 1)), Aiming::target);
     }));
 
     hooks_.add(on<tal::Dropped>([this](tal::Dropped&) {
@@ -154,7 +164,8 @@ Gallery::Gallery(std::vector<std::string> offered, std::string current, std::opt
         const std::optional<Pointed> under = pointed_at(what.screen);
 
         if (what.press == tal::Press::move) {
-            if (under != pointed_) {
+            if (under != pointed_ || aiming_) {
+                aiming_ = false;
                 pointed_ = under;
                 repaint();
             }
@@ -235,12 +246,12 @@ void Gallery::paint(tal::Canvas& onto) const {
         for (std::size_t at_cell = 0; at_cell < areas.size(); ++at_cell) {
             const tal::Area& area = areas[at_cell];
             const Seat& seat = seats[at_cell];
-            const std::string part = !shown ? "cell" : !seat.pane ? "new" : seat.joined.empty() ? "kept" : "joins";
+            const bool landing = shown && carried_ && chosen() == at_cell;
+            const std::string part = !shown ? "cell" : landing && aiming_ ? "aim" : !seat.pane ? "new" : seat.joined.empty() ? "kept" : "joins";
             const tal::Look look_of = look(part, states);
             const std::string said = shown ? said_of(seat, roomy) : std::string{};
             const int wide = tal::text::width(said, rendering());
             tal::Canvas inside = onto.within(area);
-            const bool landing = shown && carried_ && chosen() == at_cell;
 
             inside.fill(tal::Area{{0, 0}, area.size}, look_of);
             (void)inside.put({std::max((area.size.wide - wide) / 2, 0), (area.size.high - 1) / 2 - (landing ? 1 : 0)}, said, look_of);

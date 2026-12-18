@@ -126,8 +126,6 @@
     },
     "marked": "{} of {} · {}",
     "room": "{} free",
-    "drop": "drop: copy or move {} to {}",
-    "spring": "hold: going into {}…",
     "unreadable": "Cannot read {}: {}",
     "computer": "This computer",
     "free": "Free",
@@ -1976,13 +1974,18 @@
     "layout": "{}  changes the layout of the panes"
   },
   "bin": {
-    "trash": "To the trash: drop here",
-    "trashing": {
-      "one": "Drop: {} item ({}) to the trash",
-      "other": "Drop: {} items ({}) to the trash"
-    },
-    "close": "Close the card: drop here",
-    "closing": "Drop: close the card “{}”"
+    "trash": "To the trash",
+    "close": "Close the card"
+  },
+  "drag": {
+    "toward": "{} → {}",
+    "held": "{} ⧗",
+    "sized": "{} ({})",
+    "trash": "trash",
+    "closing": "closing",
+    "pane": "pane {}",
+    "layouts": "layouts",
+    "seat": "layout {}, cell {}"
   },
   "browse": {
     "title": "Choose a folder",

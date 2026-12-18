@@ -26,7 +26,6 @@
 #include "tal/trouble.hpp"
 #include "tal/views.hpp"
 
-#include "alternate.hpp"
 #include "card.hpp"
 #include "filter.hpp"
 #include "folderreach.hpp"
@@ -271,7 +270,7 @@ public:
 
     void pick(std::size_t row);
 
-    void tell_landed() const;
+    void tell_landed();
 
     void cut(const std::vector<tal::Path>& paths);
 
@@ -464,10 +463,6 @@ public:
 
     void set_spring(double done);
 
-    void offer_drop(std::optional<std::string> words);
-
-    [[nodiscard]] const std::optional<std::string>& offer() const { return offer_; }
-
     [[nodiscard]] tal::List* scroller() const override;
 
     [[nodiscard]] std::optional<tal::Area> scrolled_rows() const override;
@@ -547,10 +542,7 @@ private:
     tal::Hook typing_;
     tal::Label* status_ = nullptr;
     tal::Label* ordered_ = nullptr;
-    Alternate* foot_ = nullptr;
     tal::Row* bar_ = nullptr;
-    tal::Label* offering_ = nullptr;
-    std::optional<std::string> offer_;
     std::shared_ptr<tal::Action> stopping_;
     tal::Button* stop_ = nullptr;
     std::string typed_;

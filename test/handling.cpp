@@ -971,11 +971,12 @@ TRIAL("Entries dropped on a folder's row") {
     OUGHT(!scene.where(twa::said::forms::here_copy::text()).has_value());
 }
 
-// An entry carried away unmarked becomes the only one marked, its name by the pointer. While it
-// is carried the foot of the screen is the trash ("To the trash: drop here"), saying how many and
-// how large under the entry; over a folder's row, or a pane that takes the entry, the foot of that
-// view says where it would go. Dropped on the trash it goes there as by Del, and the foot of the
-// screen comes back, as it does after Esc.
+// An entry carried away unmarked becomes the only one marked, its name by the pointer, its row in
+// the part "source" while it is carried. While it is carried the foot of the screen is the trash
+// ("To the trash"); the words by the pointer say where a drop sends it: over a folder's row, or a
+// pane that takes the entry, that folder (in the tone "target"); over the trash, the trash and how
+// large (in the tone "remove"); over nothing that takes it, the name alone. Dropped on the trash it
+// goes there as by Del, and the foot of the screen comes back, as it does after Esc.
 TRIAL("Entries carried: marked, named, offered, and thrown to the trash at the foot") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
@@ -983,15 +984,21 @@ TRIAL("Entries carried: marked, named, offered, and thrown to the trash at the f
     furnish(desk);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
-    twa::Workspace& space = shown.screen->workspace();
 
     shown.lay_side_by_side(2);
     QUIETED(desk.loop);
     shown.folder(2).go(Path{"/home/A"});
     settle(desk, scene);
 
-    auto& left = dynamic_cast<twa::FolderView&>(*space.panes()[0]->view());
-    auto& right = dynamic_cast<twa::FolderView&>(*space.panes()[1]->view());
+    const auto carried = [&shown] { return shown.document.carried() != nullptr ? shown.document.carried()->said() : std::string{}; };
+    const auto tone = [&shown] { return shown.document.carried() != nullptr ? shown.document.carried()->tone() : std::string{}; };
+    const auto part_of = [&shown](std::string_view name) {
+        const twa::FolderCard& card = shown.folder(1);
+        const std::vector<std::string> names = card.names();
+        const auto row = static_cast<std::size_t>(std::find(names.begin(), names.end(), name) - names.begin());
+
+        return card.rows()->entry(row, 0).part;
+    };
     const auto marked = [&shown] {
         std::vector<std::string> made;
 
@@ -1020,18 +1027,26 @@ TRIAL("Entries carried: marked, named, offered, and thrown to the trash at the f
 
     shown.document.mouse(Press::move, MouseButton::left, *a);
 
-    SAME(left.offer(), std::optional<std::string>{twa::said::folder::drop("1", "A")});
+    SAME(carried(), twa::said::drag::toward("b.txt", "A"));
+    SAME(tone(), std::string{"target"});
 
     shown.document.mouse(Press::move, MouseButton::left, Spot{75, 15});
 
-    SAME(right.offer(), std::optional<std::string>{twa::said::folder::drop("1", "A")});
-    OUGHT(!left.offer());
+    SAME(carried(), twa::said::drag::toward("b.txt", "A"));
 
     shown.document.mouse(Press::move, MouseButton::left, Spot{5, 29});
     scene.wait(0ms);
 
-    OUGHT(scene.row(29).find(twa::said::bin::trashing(1, "1", tal::text::size(3))) != std::string::npos);
-    OUGHT(!right.offer());
+    OUGHT(scene.row(29).find(twa::said::bin::trash()) != std::string::npos);
+    SAME(carried(), twa::said::drag::toward("b.txt", twa::said::drag::sized(twa::said::drag::trash(), tal::text::size(3))));
+    SAME(tone(), std::string{"remove"});
+
+    shown.document.mouse(Press::move, MouseButton::left, Spot{5, 0});
+
+    SAME(carried(), std::string{"b.txt"});
+    SAME(tone(), std::string{});
+
+    shown.document.mouse(Press::move, MouseButton::left, Spot{5, 29});
 
     shown.document.mouse(Press::up, MouseButton::left, Spot{5, 29});
     settle(desk, scene);
@@ -1048,17 +1063,19 @@ TRIAL("Entries carried: marked, named, offered, and thrown to the trash at the f
     scene.wait(0ms);
 
     OUGHT(scene.row(29).find(twa::said::bin::trash()) != std::string::npos);
+    SAME(part_of("c.txt"), std::string{"source"});
 
     scene.press(Key{Code::escape});
     scene.wait(0ms);
 
     OUGHT(scene.row(29).find("F8") != std::string::npos);
     OUGHT(there(desk, "/home/c.txt"));
+    SAME(part_of("c.txt"), std::string{});
 }
 
-// Entries resting over a folder's row that takes them fill it from the left, the foot of the view
-// saying the folder is about to open; after 800 ms the view goes into it, the load still carried.
-// Moving to another row before that gives the wait up.
+// Entries resting over a folder's row that takes them fill it from the left, the words by the
+// pointer saying the folder is about to open (⧗); after 800 ms the view goes into it, the load
+// still carried. Moving to another row before that gives the wait up.
 TRIAL("Entries carried: a folder opens after a while under them") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
@@ -1066,7 +1083,7 @@ TRIAL("Entries carried: a folder opens after a while under them") {
     furnish(desk);
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
-    auto& left = dynamic_cast<twa::FolderView&>(*shown.screen->workspace().panes()[0]->view());
+    const auto carried = [&shown] { return shown.document.carried() != nullptr ? shown.document.carried()->said() : std::string{}; };
     const std::optional<Spot> b = scene.where("b.txt");
     const std::optional<Spot> a = scene.where("A");
     const std::optional<Spot> c = scene.where("c.txt");
@@ -1078,19 +1095,19 @@ TRIAL("Entries carried: a folder opens after a while under them") {
     shown.document.mouse(Press::move, MouseButton::left, *a);
     scene.wait(300ms);
 
-    SAME(left.offer(), std::optional<std::string>{twa::said::folder::spring("A")});
+    SAME(carried(), twa::said::drag::held(twa::said::drag::toward("b.txt", "A")));
 
     shown.document.mouse(Press::move, MouseButton::left, *c);
     scene.wait(1s);
 
     SAME(shown.folder(1).folder(), Path{"/home"});
-    OUGHT(!left.offer());
+    SAME(carried(), std::string{"b.txt"});
 
     shown.document.mouse(Press::move, MouseButton::left, *a);
 
     for (int step = 0; step < 4; ++step) scene.wait(100ms);
 
-    SAME(left.offer(), std::optional<std::string>{twa::said::folder::spring("A")});
+    SAME(carried(), twa::said::drag::held(twa::said::drag::toward("b.txt", "A")));
     SAME(scene.at(Spot{2, a->y}).look.paper, scene.at(Spot{3, a->y}).look.paper);
     OUGHT(scene.at(Spot{80, a->y}).look.paper != scene.at(Spot{2, a->y}).look.paper);
 
@@ -1105,7 +1122,6 @@ TRIAL("Entries carried: a folder opens after a while under them") {
     settle(desk, scene);
 
     OUGHT(shown.document.carried() == nullptr);
-    OUGHT(!left.offer());
 }
 
 // Copy, Cut and Paste go through the clipboard of the system: Copy gives the paths (never the way

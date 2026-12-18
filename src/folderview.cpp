@@ -64,12 +64,7 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
     banner_->add_class("banner");
     table_ = &column_->children().add<Grid>(*this);
     table_->set_share(tal::Share{1, 0});
-    foot_ = &column_->children().add<Alternate>();
-    bar_ = &foot_->children().add<tal::Row>(1);
-    offering_ = &foot_->children().add<tal::Label>();
-    offering_->elide = tal::Elide::end;
-    offering_->add_class("offer");
-    foot_->choose(*bar_);
+    bar_ = &column_->children().add<tal::Row>(1);
     crumbs_ = &bar_->children().add<Crumbs>(*this);
     crumbs_->set_share(tal::Share{1, 0});
     ordered_ = &bar_->children().add<tal::Label>();
@@ -418,19 +413,6 @@ std::optional<bool> FolderView::leaning_at(tal::Spot screen) const { return tabl
 
 // How much of the wait over the row aimed at has passed, 0 to 1 (`Grid::set_spring`).
 void FolderView::set_spring(double done) { table_->set_spring(done); }
-
-// Says in place of the row of state what a drop here would do (in the class "offer"), or, for
-// none, shows the row of state again.
-void FolderView::offer_drop(std::optional<std::string> words) {
-    if (words == offer_) return;
-
-    offer_ = std::move(words);
-
-    if (offer_) offering_->text = *offer_;
-
-    if (offer_) foot_->choose(*offering_);
-    else foot_->choose(*bar_);
-}
 
 // The table, whose bar the pane draws.
 tal::List* FolderView::scroller() const { return table_; }

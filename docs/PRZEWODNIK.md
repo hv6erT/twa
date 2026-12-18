@@ -123,10 +123,13 @@ który zmienia się na dysku, wczytuje się sam na nowo.
 ## Zadania i dziennik
 
 Ctrl+C, Ctrl+X i Ctrl+V kopiują, wycinają i wklejają; Alt+C i Alt+M kopiują i przenoszą do
-wybranego folderu; pozycje przeciągnięte myszą do folderu idą do niego, a stopka panelu mówi
-wcześniej, dokąd. W trakcie przeciągania lista przy górnym albo dolnym wierszu przewija się sama
-(strzałka na ramce), kółko też przewija, a folder albo „..” przytrzymany pod pozycjami przez chwilę
-się otwiera. Del wyrzuca do kosza, Shift+Del usuwa trwale (oba najpierw pytają, jak ustawiono w
+wybranego folderu; pozycje przeciągnięte myszą do folderu idą do niego. Napis przy wskaźniku mówi,
+co niesiesz i dokąd trafi („2 pozycje → Filmy”): zielony nad miejscem, które je przyjmie, czerwony
+nad koszem, szary tam, gdzie upuszczenie nic nie zrobi; niesione wiersze są w tym czasie
+przygaszone. W trakcie przeciągania lista przy górnym albo dolnym wierszu przewija się sama
+(strzałka na ramce), kółko też przewija, a folder, „..” albo karta na pasku panelu przytrzymane
+pod pozycjami przez chwilę (wypełniają się, przy wskaźniku ⧗) otwierają się; tak samo „⊞ Układ”
+pod niesioną kartą. Del wyrzuca do kosza, Shift+Del usuwa trwale (oba najpierw pytają, jak ustawiono w
 Opcje → Kosz i usuwanie); pozycje upuszczone na dolną belkę, która w trakcie przeciągania jest
 koszem, idą do kosza tak jak przez Del. Zadania czekają w kolejce (F7): na jednym woluminie po
 kolei, na różnych obok siebie. Powtórzona nazwa

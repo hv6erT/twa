@@ -101,8 +101,9 @@ protected:
 // that scrolls a list (`View::scroller`), the right edge holds the bar: its thumb (the glyph
 // "pane.thumb", in the part "thumb") as `tal::thumb_of` reckons it; a press above or below the
 // thumb moves the list a window, the thumb pressed and moved drags it, the wheel turns it. While
-// something carried makes the list move (`set_leaning`), "pane.up" over the bar or "pane.down" under it
-// (the part "lean").
+// something carried makes the list move (`set_leaning`), "pane.up" over the bar or "pane.down"
+// under it (the part "lean"). While carried entries wait over a card of the strip (`set_spring`),
+// the card fills from the left (the part "spring").
 Pane::Pane() : open_(std::make_shared<tal::Action>(said::panes::open())) {
     add_class("pane");
     set_share(tal::Share{1, 0});
@@ -261,6 +262,15 @@ void Pane::set_leaning(std::optional<bool> down) {
     repaint();
 }
 
+// How far the wait over a card of the strip has gone, 0 to 1, entries carried over it (the card
+// filled that far from the left in the part "spring"); none for no wait.
+void Pane::set_spring(std::optional<Spring> one) {
+    if (one == spring_) return;
+
+    spring_ = one;
+    repaint();
+}
+
 // The lines under "Open a card" while the pane holds no card.
 void Pane::set_hints(std::vector<std::string> lines) {
     if (lines == hints_) return;
@@ -324,6 +334,15 @@ std::optional<Pane::Aim> Pane::aim_at(tal::Spot screen, const Card& carried) con
 // The node that takes what is carried over the pane: the veil of a choice while it shows (which is
 // lit so), else the pane.
 tal::Node& Pane::taker() { return target_ ? static_cast<tal::Node&>(*mark_) : *this; }
+
+// The card of the strip under `screen`, a spot of the screen; none off the cards.
+std::optional<std::size_t> Pane::card_at(tal::Spot screen) const {
+    const std::optional<Piece> piece = piece_at(screen);
+
+    if (!piece || piece->kind != Piece::Kind::card) return std::nullopt;
+
+    return piece->card;
+}
 
 // Whether `screen` lies on "+".
 bool Pane::adding_at(tal::Spot screen) const {
@@ -412,6 +431,12 @@ void Pane::outline(tal::Canvas& box) const {
         x += box.put({x, 0}, one.text, plain);
         (void)box.put({x, 0}, " ", plain);
         (void)box.put({one.x + one.wide, 0}, "│", edge);
+
+        if (spring_ && spring_->card == one.card) {
+            const int filled = static_cast<int>(spring_->done * one.wide + 0.5);
+
+            box.shade(tal::Area{{one.x, 0}, {filled, 1}}, look("spring", states));
+        }
     }
 
     if (const std::optional<Track> along = track()) {

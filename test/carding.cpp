@@ -582,9 +582,10 @@ TRIAL("Pane: clicks on the strip, and a card carried off it") {
     SAME(titles(here.left()), (std::vector<std::string>{"b", "d"}));
 }
 
-// A card carried over a pane (by anything, no pane being chosen) is taken by it, its view saying
-// nothing of a drop of entries, and dropped on its view goes to the end of that pane's cards, shown, the pane made
-// active; a card in no pane is taken but dropped to no effect.
+// A card carried over a pane (by anything, no pane being chosen) is taken by it, the words by the
+// pointer naming the pane, and dropped on its view goes to the end of that pane's cards, shown, the
+// pane made active; over the view of its own pane it is not taken, since a drop there changes
+// nothing; a card in no pane is taken but dropped to no effect.
 TRIAL("Workspace: a card carried to a pane") {
     Desk desk;
     Scene scene{{.screen = {80, 12}}};
@@ -609,13 +610,28 @@ TRIAL("Workspace: a card carried to a pane") {
 
     OUGHT(space.panes()[1]->states().has(tal::State::drag));
 
-    OUGHT(!dynamic_cast<twa::FolderView&>(*space.panes()[1]->view()).offer());
+    OUGHT(document.carried() != nullptr);
+
+    if (document.carried() != nullptr) {
+        SAME(document.carried()->said(), twa::said::drag::toward(b->title(), twa::said::drag::pane("2")));
+        SAME(document.carried()->tone(), std::string{"target"});
+    }
 
     document.mouse(Press::up, MouseButton::left, Spot{60, 6});
 
     SAME(space.panes()[1]->card(), b.get());
     SAME(space.panes()[1]->cards().size(), std::size_t{2});
     SAME(space.active(), space.panes()[1]);
+
+    lifter.lift(std::make_shared<twa::CardCarried>(a, std::weak_ptr<twa::Pane>{}));
+    document.mouse(Press::move, MouseButton::left, Spot{20, 6});
+    scene.wait(0ms);
+
+    OUGHT(!space.panes()[0]->states().has(tal::State::drag));
+    SAME(document.carried()->said(), a->title());
+    SAME(document.carried()->tone(), std::string{});
+
+    scene.press(Key{Code::escape});
 
     const std::shared_ptr<Card> stranger = folder_of(desk, "/a");
 
@@ -625,6 +641,82 @@ TRIAL("Workspace: a card carried to a pane") {
 
     SAME(space.panes()[0]->cards().size(), std::size_t{1});
     SAME(space.panes()[0]->card(), a.get());
+}
+
+// Entries carried over a card of a strip that is not shown, a folder card that takes them, are taken
+// there, the words by the pointer naming its folder: dropped at once, they go into it
+// (`Delivered`); held there, the card fills from the left (⧗ by the pointer) and after 800 ms the
+// pane shows it, the load still carried. Over the card shown, the pane takes them as ever.
+TRIAL("Workspace: entries carried over a card of a strip") {
+    Desk desk;
+    Scene scene{{.screen = {80, 12}}};
+    Document document{scene.time()};
+
+    for (const char* one : {"/a", "/b", "/c"}) desk.make_folder(one);
+
+    desk.write_file("/c/x.txt", "x");
+
+    tal::Row& row = document.children().add<tal::Row>();
+    Lifter& lifter = row.children().add<Lifter>();
+    Workspace& space = row.children().add<Workspace>();
+    const std::shared_ptr<Card> a = folder_of(desk, "/a");
+    const std::shared_ptr<Card> b = folder_of(desk, "/b");
+    std::vector<Path> delivered;
+    const tal::Hook heard = space.on<twa::Delivered>([&delivered](twa::Delivered& what) { delivered.push_back(what.folder); });
+
+    lifter.set_share(tal::Share{0, 4});
+    space.hold({twa::Deck{{a, b}, 0}, twa::Deck{{folder_of(desk, "/c")}, 0}}, "cols2");
+    scene.show(document);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    Pane& left = *space.panes()[0];
+    std::optional<Spot> tab;
+
+    for (int x = 0; x < 40 && !tab; ++x)
+        if (left.card_at(Spot{x, 0}) == std::optional<std::size_t>{1}) tab = Spot{x + 1, 0};
+
+    OUGHT(tab.has_value());
+
+    if (!tab) return;
+
+    const auto carry = [&] {
+        const std::vector<tal::fs::Entry> entries = tal::wait(desk.loop, desk.memory->list(Path{"/c"}));
+
+        lifter.lift(std::make_shared<twa::EntriesCarried>(tal::Port<tal::fs::Files>{desk.memory}, entries, std::weak_ptr<FolderCard>{}));
+    };
+
+    carry();
+    document.mouse(Press::move, MouseButton::left, *tab);
+    scene.wait(0ms);
+
+    SAME(document.carried()->said(), twa::said::drag::toward("x.txt", "b"));
+    SAME(document.carried()->tone(), std::string{"target"});
+
+    document.mouse(Press::up, MouseButton::left, *tab);
+    scene.wait(0ms);
+
+    SAME(delivered, std::vector<Path>{Path{"/b"}});
+    SAME(left.card(), a.get());
+
+    carry();
+    document.mouse(Press::move, MouseButton::left, *tab);
+
+    for (int step = 0; step < 3; ++step) scene.wait(100ms);
+
+    SAME(document.carried()->said(), twa::said::drag::held(twa::said::drag::toward("x.txt", "b")));
+    OUGHT(left.spring().has_value() && left.spring()->card == 1);
+
+    for (int step = 0; step < 5; ++step) scene.wait(100ms);
+
+    SAME(left.card(), b.get());
+    OUGHT(!left.spring());
+    OUGHT(document.carried() != nullptr);
+    SAME(document.carried()->said(), twa::said::drag::toward("x.txt", "b"));
+
+    scene.press(Key{Code::escape});
+
+    SAME(delivered, std::vector<Path>{Path{"/b"}});
 }
 
 // A pane draws the bar of the list its view scrolls on its right edge, along the rows: the thumb

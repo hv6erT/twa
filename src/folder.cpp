@@ -819,13 +819,21 @@ void FolderCard::mark_alone(std::size_t row) {
 }
 
 // The entries of `row` carried away with the mouse: all the marked ones when it is marked, else its
-// own, which becomes the only one marked (`mark_alone`); nothing from the way up or a volume.
+// own, which becomes the only one marked (`mark_alone`); nothing from the way up or a volume. They
+// show carried (`Rows::set_carried`) until they land (`tell_landed`).
 std::vector<tal::fs::Entry> FolderCard::lift(std::size_t row) {
     if (!markable(row)) return {};
 
     if (!marked(row)) mark_alone(row);
 
-    return marked();
+    std::vector<tal::fs::Entry> made = marked();
+    std::set<std::string> away;
+
+    for (const tal::fs::Entry& one : made) away.insert(compared(one.where));
+
+    rows_->set_carried(std::move(away));
+
+    return made;
 }
 
 // Enter or a double click on `row`: into a folder or a volume, or up from ".."; into a share of
@@ -1015,8 +1023,11 @@ void FolderCard::cut(const std::vector<tal::Path>& paths) {
     rows_->cut(std::move(kept));
 }
 
-// The entries carried off the card landed, or the carrying was given up: tells `EntriesLanded`.
-void FolderCard::tell_landed() const {
+// The entries carried off the card landed, or the carrying was given up: they are no longer shown
+// carried, and `EntriesLanded` is told.
+void FolderCard::tell_landed() {
+    rows_->set_carried({});
+
     EntriesLanded told_on;
 
     tell(told_on);

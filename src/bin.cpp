@@ -15,14 +15,27 @@ namespace twa {
 // The place to throw away what is carried, in the class "bin" ("bin card" for a card), shown in the
 // foot of the screen while folder entries or a card are carried (`show_drop`): across the whole
 // row, the sign "✕" (the glyph "bin.sign") and what a drop does, in the middle. It takes them in
-// the state `drag` while they are over it, saying how many entries go to the trash and how large
-// they are, or which card closes. Entries dropped on it are told on as `EntriesThrown`, a card as
-// `CloseAsked`.
+// the state `drag` while they are over it, the words by the pointer saying where they go (the
+// trash, with how large the entries are, or the card closing) in the tone of taking away. Entries
+// dropped on it are told on as `EntriesThrown`, a card as `CloseAsked`.
 Bin::Bin() {
     set_classes({"bin"});
 
     hooks_.add(on<tal::DragOver>([this](tal::DragOver& what) {
-        if (throwable(what.carried.get())) what.accept(*this);
+        if (!throwable(what.carried.get())) return;
+
+        what.accept(*this);
+
+        if (auto* entries = dynamic_cast<EntriesCarried*>(what.carried.get())) {
+            std::uint64_t bytes = 0;
+
+            for (const tal::fs::Entry& one : entries->entries)
+                if (!keep_folder_cards(one)) bytes += one.size;
+
+            entries->set_aim(said::drag::sized(said::drag::trash(), tal::text::size(bytes)), Aiming::remove);
+        } else if (auto* card = dynamic_cast<CardCarried*>(what.carried.get())) {
+            card->set_aim(said::drag::closing(), Aiming::remove);
+        }
     }));
 
     hooks_.add(on<tal::Dropped>([this](tal::Dropped& what) {
@@ -65,31 +78,14 @@ void Bin::show_drop(const std::shared_ptr<tal::Carried>& load) {
     repaint();
 }
 
-// What a drop does: for entries, "To the trash: drop here", or over it how many and how large (the
-// sizes of the files; folders count none); for a card, "Close the card: drop here", or over it
-// which. Nothing while nothing is carried.
+// What a drop does: "To the trash" for entries, "Close the card" for a card; the words by the
+// pointer say how much or which. Nothing while nothing is carried.
 std::string Bin::words() const {
     const std::shared_ptr<tal::Carried> load = load_.lock();
-    const bool over = states().has(tal::State::drag);
 
-    if (const auto* entries = dynamic_cast<const EntriesCarried*>(load.get())) {
-        if (!over) return said::bin::trash();
+    if (dynamic_cast<const EntriesCarried*>(load.get()) != nullptr) return said::bin::trash();
 
-        std::uint64_t bytes = 0;
-
-        for (const tal::fs::Entry& one : entries->entries)
-            if (!keep_folder_cards(one)) bytes += one.size;
-
-        return said::bin::trashing(entries->entries.size(), std::to_string(entries->entries.size()), tal::text::size(bytes));
-    }
-
-    const auto* card = dynamic_cast<const CardCarried*>(load.get());
-
-    if (card == nullptr) return {};
-
-    const std::shared_ptr<Card> held = card->card.lock();
-
-    return over && held != nullptr ? said::bin::closing(held->title()) : said::bin::close();
+    return dynamic_cast<const CardCarried*>(load.get()) != nullptr ? said::bin::close() : std::string{};
 }
 
 // A row.

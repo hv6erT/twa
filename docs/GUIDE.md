@@ -125,9 +125,12 @@ is read again by itself.
 ## Operations and the journal
 
 Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste; Alt+C and Alt+M copy and move to a folder you
-choose; entries carried with the mouse to a folder go there, the foot of the pane saying where
-first. While they are carried a list moves by itself at its first or last row (an arrow on the
-edge says so), the wheel turns it too, and a folder or ".." held under them for a moment opens.
+choose; entries carried with the mouse to a folder go there. The words by the pointer say what you
+carry and where it goes ("2 items → Films"): green over a place that takes it, red over the trash,
+grey where a drop does nothing; the rows carried are dimmed meanwhile. While they are carried a
+list moves by itself at its first or last row (an arrow on the edge says so), the wheel turns it
+too, and a folder, ".." or a card on a pane's strip held under them for a moment (filling, ⧗ by
+the pointer) opens; so does "⊞ Layout" under a card carried.
 Del throws into the trash, Shift+Del deletes for good (both ask first, as Options → Trash and
 erasing say); entries dropped on the foot of the screen, the trash while they are carried, go to
 the trash as by Del. The operations wait in a queue (F7), one at a time on a volume, side by side on different ones; a name met twice asks:
