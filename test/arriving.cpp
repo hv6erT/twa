@@ -2176,6 +2176,15 @@ TRIAL("Arriving: a film picked by hand, the same film coming again picked as bef
         shown.settle();
         scene.press(*tal::Key::from_string("Ctrl+Enter"));
         shown.settle();
+
+        const auto& all = shown.screen->operations().all();
+
+        OUGHT(!all.empty());
+
+        if (!all.empty()) {
+            SAME(twa::described(*all.back()), twa::said::operations::bring(1, "1", "Filmy"));
+            OUGHT(!all.back()->tidying());
+        }
     }
 
     const std::string kept = tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/.twa/decisions.json"})).value_or(tal::Bytes{}));

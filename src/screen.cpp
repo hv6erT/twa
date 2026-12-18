@@ -1858,9 +1858,10 @@ void Screen::show_side(PropertiesCard& card, const tal::fs::Entry& entry) {
     (void)workspace_->add(made, *pane);
 }
 
-// An operation of the queue asked about in its card (`TaskAsked`): stopping it (`FileActions::stop`), its
-// menu (`show_task_menu`), its target (`Operation::destination`) as a folder card in the active pane, or
-// the window of a review (`show_review`).
+// An operation of the queue asked about in its card (`TaskAsked`): stopping it
+// (`FileActions::stop`), its menu (`show_task_menu`), its target (`Operation::destination`) as a
+// folder card in the active pane, or opening it: the window of a review (`show_review`), the history
+// of the library of a tidying (`LibraryDesk::show_history`).
 void Screen::answer_task(const TaskAsked& what) {
     if (what.operation == nullptr) return;
 
@@ -1875,7 +1876,11 @@ void Screen::answer_task(const TaskAsked& what) {
 
             return;
         }
-        case TaskAsked::What::open: (void)show_review(what.operation); return;
+        case TaskAsked::What::open:
+            if (what.operation->tidying()) library_->show_history(what.operation->root());
+            else (void)show_review(what.operation);
+
+            return;
     }
 }
 
@@ -1927,7 +1932,7 @@ void Screen::show_task_menu(const std::shared_ptr<Operation>& one, std::optional
     choice(menu::first::text(), menu::first::key(), index > 0 && may(0), [placed] { placed(0); });
     popup->add_separator();
     if (review) {
-        choice(menu::open_review::text(), menu::open_review::key(), one->stage() != Stage::cancelled, [this, held] {
+        choice(menu::open_review::text(), menu::open_review::key(), one->stage() != Stage::cancelled && one->reading() != nullptr, [this, held] {
             if (const std::shared_ptr<Operation> shown = held.lock()) (void)show_review(shown);
         });
     } else {

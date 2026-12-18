@@ -14,6 +14,7 @@
 #include "tal/layout.hpp"
 #include "tal/views.hpp"
 
+#include "alternate.hpp"
 #include "card.hpp"
 #include "operations.hpp"
 #include "view.hpp"
@@ -137,6 +138,10 @@ private:
     tal::Label* keys_ = nullptr;
     tal::Label* counts_ = nullptr;
     tal::Label* ended_ = nullptr;
+    Alternate* clearing_ = nullptr;
+    tal::Button* clear_button_ = nullptr;
+    tal::Label* nothing_ = nullptr;
+    std::shared_ptr<tal::Action> clear_;
     bool warned_ = false;
     std::string glyphs_;
     tal::Hooks hooks_;

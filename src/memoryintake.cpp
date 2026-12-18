@@ -602,6 +602,8 @@ tal::Task<void> MemoryIntake::shelve() {
 
     made.library = std::string{root_.name()};
     made.root = root_;
+    made.tidying = reviewing_;
+    made.items = many;
 
     ShelveAsked asked{kind_, files_, std::move(made), many};
 

@@ -592,7 +592,7 @@
     "stage": "Stan",
     "what": "Zadanie",
     "progress": "Postęp",
-    "keys": "Spacja zawiesza i wznawia · Del przerywa · Alt+↑ ↓ zmienia kolejność · Enter otwiera pytanie albo przegląd · Ctrl+Del czyści zakończone",
+    "keys": "Spacja zawiesza · Del przerywa · Alt+↑ ↓ kolejność · Enter otwiera",
     "alter": "Właściwości: {}",
     "finish_in": "Dokańczanie wrzucania do {}",
     "finish_tidy": "Dokańczanie porządkowania {}",
@@ -694,6 +694,24 @@
     },
     "ended-check-named": "Sprawdzono: {}",
     "ended-fetch": "Pobrano pliki {}",
+    "tidy": "Porządkowanie: {}",
+    "ended-tidy": "Uporządkowano: {}",
+    "tidied": {
+      "one": "{} zmiana · Ctrl+Z ją cofa · Enter otwiera historię biblioteki",
+      "few": "{} zmiany · Ctrl+Z je cofa · Enter otwiera historię biblioteki",
+      "many": "{} zmian · Ctrl+Z je cofa · Enter otwiera historię biblioteki"
+    },
+    "bring": {
+      "one": "Wrzucanie {} pozycji do {}",
+      "few": "Wrzucanie {} pozycji do {}",
+      "many": "Wrzucanie {} pozycji do {}"
+    },
+    "ended-bring": {
+      "one": "Wrzucono {} pozycję do {}",
+      "few": "Wrzucono {} pozycje do {}",
+      "many": "Wrzucono {} pozycji do {}"
+    },
+    "review-handed": "przekazany do porządkowania",
     "review": "Przegląd: {}",
     "ended-review": "Przeczytano przegląd: {}",
     "review-read": "czeka na decyzję · Enter otwiera okno",

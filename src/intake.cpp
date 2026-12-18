@@ -2097,7 +2097,7 @@ tal::Task<void> Intake::find_album_adds(Item one, Furnished& made) {
 }
 
 // The steps that carry `arrivals`, the `many` items chosen, into the library, told for the queue
-// (`ShelveAsked`); when they cannot be worked out, why (`IntakeStopped`).
+// (`ShelveAsked`), a tidying under review; when they cannot be worked out, why (`IntakeStopped`).
 tal::Task<void> Intake::shelve(std::vector<Arrival> arrivals, std::size_t many) {
     Operation::Shelving made;
     std::string trouble;
@@ -2117,6 +2117,9 @@ tal::Task<void> Intake::shelve(std::vector<Arrival> arrivals, std::size_t many) 
 
         co_return;
     }
+
+    made.tidying = reviewing_;
+    made.items = many;
 
     ShelveAsked asked{kind_, files_, std::move(made), many};
 

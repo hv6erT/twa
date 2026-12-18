@@ -166,6 +166,9 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
 
     for (const std::string_view id : {"properties-check", "properties-musicbrainz", "properties-report", "properties-compare"}) OUGHT(shown.screen->menu().position(id) == nullptr);
 
+    OUGHT(shown.screen->menu().position("queue") != nullptr);
+    OUGHT(shown.screen->menu().position("queue-clear") == nullptr);
+
     const std::vector<std::shared_ptr<tal::Action>> all = shown.screen->commands().all();
 
     for (std::size_t one = 0; one < all.size(); ++one)

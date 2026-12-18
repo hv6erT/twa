@@ -89,9 +89,9 @@ tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Fi
 }
 
 // Hears the coming in or the review `intake` once, whichever windows show it: its steps go to the
-// queue (`FileActions::queue_shelving`), the review taken off the list of tasks (`Operations::forget`),
-// or why they could not be worked out is said; then, or once it is dismissed (`IntakeDismissed`), the
-// screen lets go of it (`let_go_intake_later`).
+// queue (`FileActions::queue_shelving`), the review handed over to its tidying
+// (`hand_over_review`), or why they could not be worked out is said; then, or once it is dismissed
+// (`IntakeDismissed`), the screen lets go of it (`let_go_intake_later`).
 void Screen::listen_to_intake(const std::shared_ptr<Intake>& intake) {
     const std::weak_ptr<Intake> held = intake;
 
@@ -101,7 +101,7 @@ void Screen::listen_to_intake(const std::shared_ptr<Intake>& intake) {
 
         actions_->queue_shelving(made, what.items, one != nullptr && one->reviewing());
 
-        if (one != nullptr && one->reviewing()) forget_review(one->root());
+        if (one != nullptr && one->reviewing()) hand_over_review(one->root());
 
         let_go_intake_later(held);
     }));
@@ -122,7 +122,7 @@ void Screen::listen_to_gathering(const std::shared_ptr<MemoryIntake>& intake) {
 
         actions_->queue_shelving(made, what.items, one != nullptr && one->reviewing());
 
-        if (one != nullptr && one->reviewing()) forget_review(one->root());
+        if (one != nullptr && one->reviewing()) hand_over_review(one->root());
 
         let_go_gathering_later(held);
     }));
@@ -148,7 +148,7 @@ std::shared_ptr<IntakeForm> Screen::open_intake(const std::shared_ptr<Intake>& i
     hooks_.add(form->on<PlaceShown>([this](PlaceShown& what) {
         if (FolderCard* card = folder_card()) card->go_to(what.where);
     }));
-    hooks_.add(form->on<tal::Closed>([this, held](tal::Closed&) {
+    hooks_.add(form->on<tal::Closed>([held](tal::Closed&) {
         const std::shared_ptr<Intake> one = held.lock();
 
         if (one != nullptr && !one->running()) one->dismiss();
@@ -334,10 +334,16 @@ std::shared_ptr<Operation> Screen::review_of(const tal::Path& root) const {
     return nullptr;
 }
 
-// The review of the library at `root` taken off the list of tasks, its plan carried out
-// (`Operations::forget`).
-void Screen::forget_review(const tal::Path& root) {
-    if (const std::shared_ptr<Operation> one = review_of(root)) operations_->forget(*one);
+// The review of the library at `root`, its plan carried out: one read to its end stays among the
+// finished, handed over to its tidying (`Operation::hand_over`), so that a new review begins anew;
+// another is taken off the list of tasks (`Operations::forget`).
+void Screen::hand_over_review(const tal::Path& root) {
+    const std::shared_ptr<Operation> one = review_of(root);
+
+    if (one == nullptr) return;
+
+    if (one->stage() == Stage::done) one->hand_over();
+    else operations_->forget(*one);
 }
 
 // The list of tasks changed: the window of a review stopped or taken off the list closes.

@@ -283,7 +283,7 @@ private:
 
     [[nodiscard]] std::shared_ptr<Operation> review_of(const tal::Path& root) const;
 
-    void forget_review(const tal::Path& root);
+    void hand_over_review(const tal::Path& root);
 
     void prune_reviews();
 

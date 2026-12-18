@@ -271,20 +271,21 @@ private:
     std::vector<std::vector<tal::Entry>> rows_;
 };
 
-// A view of the queue, in the class "queue". At the top the operation it is about now
-// (`featured`): its sign and what it does, "Pause" (or "Resume") and "Stop", where it comes from
-// and what it does now, its bar and percent, and how much of how much, at what pace, how long is
-// left, and which entry of how many; with nothing to be about the top is empty. Under it the
-// operations in groups: under way (also those going side by side on other volumes), paused, in
-// the queue (numbered in the order they go) and finished, each with its sign (a glyph of the sheet,
-// `queue.<stage>`), what it does, how far it is and its bar, and a faint line under it of why it
-// stands (`reasoned`). Then the line of its keys and a foot of how many are in each group. Space
-// pauses or resumes the operation under the cursor, Ctrl+Space all of them; Del asks to stop it
-// (`TaskAsked`), Ctrl+Del clears the finished; Alt+↑ ↓, Alt+Home and dragging move one waiting in
-// the queue, never past one it depends on (the line of the keys says so); Ctrl+Enter asks for its
-// target in a pane and the right button for its menu; Enter on a review asks for its window (Enter
-// on one that asks is left to the screen, which shows its question again). Until the card has the
-// queue it shows nothing.
+// A view of the queue, in the class "queue". At the top the operation it is about now (`featured`):
+// its sign and what it does, "Pause" (or "Resume") and "Stop", where it comes from and what it does
+// now, its bar and percent, and how much of how much, at what pace, how long is left, and which
+// entry of how many; with nothing to be about the top is empty. Under it the operations in groups:
+// under way (also those going side by side on other volumes), paused, in the queue (numbered in the
+// order they go) and finished, each with its sign (a glyph of the sheet, `queue.<stage>`), what it
+// does, how far it is and its bar, and a faint line under it of why it stands (`reasoned`), a
+// finished one saying what it did in the past (`ended_said`). Then the line of its keys and a foot
+// of how many are in each group, with "Clear finished" while some are. Space pauses or resumes the
+// operation under the cursor, Ctrl+Space all of them; Del asks to stop it (`TaskAsked`), Ctrl+Del
+// clears the finished; Alt+↑ ↓, Alt+Home and dragging move one waiting in the queue, never past one
+// it depends on (the line of the keys says so); Ctrl+Enter asks for its target in a pane and the
+// right button for its menu; Enter on a review asks for its window, on a tidying finished for the
+// history of its library (Enter on one that asks is left to the screen, which shows its question
+// again). Until the card has the queue it shows nothing.
 QueueView::QueueView(std::shared_ptr<QueueCard> card) : View(card), rows_(std::make_shared<Rows>()) {
     add_class("queue");
     hooks_.add(card->on<Restated>([this](Restated&) { build(); }));
@@ -409,6 +410,11 @@ void QueueView::build() {
     counts_->add_class("hint");
     ended_ = &foot.children().add<tal::Label>();
     ended_->add_class("hint");
+    clearing_ = &foot.children().add<Alternate>();
+    clear_ = std::make_shared<tal::Action>(said::operations::menu::clear::text(), said::operations::menu::clear::key());
+    clear_button_ = &clearing_->children().add<tal::Button>(clear_);
+    nothing_ = &clearing_->children().add<tal::Label>();
+    clearing_->choose(*nothing_);
 
     hooks_.add(pause_->on<tal::Run>([this](tal::Run&) {
         if (shown_ == nullptr) return;
@@ -419,6 +425,7 @@ void QueueView::build() {
     hooks_.add(stop_->on<tal::Run>([this](tal::Run&) {
         if (shown_ != nullptr) queue().ask(TaskAsked::What::stop, shown_);
     }));
+    hooks_.add(clear_->on<tal::Run>([this](tal::Run&) { queue().queue()->clear_finished(); }));
     hooks_.add(table_->on<tal::Changed>([this](tal::Changed& what) {
         if (what.of(table_->current)) step_to(*table_->current);
     }));
@@ -483,7 +490,7 @@ void QueueView::refresh() {
 
             made.push_back({tal::Entry{numbered, "number", {}, tal::Elide::none, false},
                             tal::Entry{sign(stage), part, {}, tal::Elide::none, false},
-                            tal::Entry{twa::described(*one), one->finished() ? "ended" : "", {}, tal::Elide::middle, false},
+                            tal::Entry{stage == Stage::done ? ended_said(*one) : twa::described(*one), one->finished() ? "ended" : "", {}, tal::Elide::middle, false},
                             tal::Entry{progress, one->finished() ? "ended" : "", {}, tal::Elide::none, false},
                             tal::Entry{shows_bar ? bar(fraction(*one), row_bar) : std::string{}, stage == Stage::running ? "gauge" : "gauge-" + part, {}, tal::Elide::none, false}});
             lines.push_back(one);
@@ -540,6 +547,7 @@ void QueueView::refresh() {
                             paused > 0 ? said::operations::count_paused(paused, std::to_string(paused)) : std::string{},
                             queued > 0 ? said::operations::count_queued(std::to_string(queued)) : std::string{}});
     ended_->text = ended > 0 ? said::operations::count_ended(ended, std::to_string(ended)) : std::string{};
+    clearing_->choose(ended > 0 ? static_cast<tal::Node&>(*clear_button_) : static_cast<tal::Node&>(*nothing_));
 }
 
 // The top about `one`, or an empty top for none.
@@ -698,7 +706,10 @@ void QueueView::answer_key(tal::KeyEvent& what) {
         return;
     }
 
-    if (code == tal::Code::enter && mods == tal::Mods{} && under->kind() == Operation::Kind::review && under->stage() != Stage::cancelled) {
+    const bool review = under->kind() == Operation::Kind::review && under->stage() != Stage::cancelled && under->reading() != nullptr;
+    const bool tidied = under->tidying() && under->stage() == Stage::done;
+
+    if (code == tal::Code::enter && mods == tal::Mods{} && (review || tidied)) {
         what.take();
         queue().ask(TaskAsked::What::open, under);
     }

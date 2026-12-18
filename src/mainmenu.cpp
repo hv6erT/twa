@@ -89,7 +89,7 @@ MainMenu::MainMenu(tal::MenuBar& bar, const Commands& commands) : bar_(bar), com
                sub(said::mainmenu::pane(), std::move(panes)), line(), command("unfollow")}),
           line(), command("layouts")}},
         {said::mainmenu::library(), {command("library-new"), command("library-tidy"), command("library-history"), command("library-options")}},
-        {said::mainmenu::tools(), {command("palette"), command("queue"), command("queue-clear"), line(), command("options")}},
+        {said::mainmenu::tools(), {command("palette"), command("queue"), line(), command("options")}},
         {said::mainmenu::help(), {coming("help", said::mainmenu::guide()), command("keys"), line(), command("about")}},
     };
 

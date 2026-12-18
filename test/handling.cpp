@@ -1615,6 +1615,46 @@ TRIAL("No trash: Enter aborts; in the view of the queue Del alone asks to stop")
     OUGHT(running->stage() == Stage::cancelled);
 }
 
+// The view of the queue says what a finished operation did, in the past, and while some are
+// finished its foot holds "Clear finished", which clears them and goes; the line of its keys fits.
+TRIAL("The view of the queue: the finished in the past, cleared from its foot") {
+    Desk desk;
+    Scene scene{{.screen = {100, 30}}};
+
+    furnish(desk);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    scene.press(Key{Code::f7});
+    settle(desk, scene);
+
+    OUGHT(!scene.where(twa::said::operations::menu::clear::text()).has_value());
+
+    shown.screen->workspace().activate(*shown.screen->workspace().panes()[0]);
+    shown.screen->workspace().pick(*shown.screen->workspace().panes()[0]->cards()[0]);
+    settle(desk, scene);
+    shown.folder(1).point("b.txt");
+    scene.press(Key{Code::remove});
+    settle(desk, scene);
+    scene.press(Key{Code::f7});
+    settle(desk, scene);
+
+    OUGHT(scene.where(twa::said::operations::ended_trash_named("b.txt")).has_value());
+    OUGHT(scene.where(twa::said::operations::keys()).has_value());
+
+    const std::optional<Spot> clear = scene.where(twa::said::operations::menu::clear::text());
+
+    OUGHT(clear.has_value());
+
+    if (!clear) return;
+
+    scene.click(*clear);
+    settle(desk, scene);
+
+    OUGHT(shown.screen->operations().all().empty());
+    OUGHT(!scene.where(twa::said::operations::menu::clear::text()).has_value());
+}
+
 // The window of the target offers first the folder of the pane active last before this one.
 TRIAL("Copy to: the folder of the pane active last comes first") {
     Desk desk;

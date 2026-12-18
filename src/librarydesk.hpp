@@ -33,6 +33,8 @@ public:
 
     void show_history();
 
+    void show_history(const tal::Path& root);
+
     void open_founding();
 
     void ask_unfounding(tal::Path root);

@@ -146,8 +146,12 @@ paused operation gives its volume free, a copy stops inside its file, and one re
 the volume is free. Finishing or taking back a coming in or a tidying cut short cannot be paused.
 Alt+↑ ↓, Alt+Home and dragging reorder the waiting ones, but never before one they depend on (both
 work on the same files). Del drops one that waits; one under way or paused it asks about first,
-since a stopped operation cannot be resumed. Ctrl+Del clears the finished, Ctrl+Enter shows the
-target of an operation in the pane, the right button opens its menu. The bar at the foot of the
+since a stopped operation cannot be resumed. The finished ones say in the past tense what they did
+("Brought 4 items into Filmy"); the button "Clear the finished" at the foot of the card or Ctrl+Del
+clears them. A review of a library stays among the finished as handed over, and the changes it
+approved go as an operation of their own, "Tidying: <library>"; Enter on it opens the history of
+the library, where Ctrl+Z takes them back. Ctrl+Enter shows the target of an operation in the pane,
+the right button opens its menu. The bar at the foot of the
 screen shows the operation under way (one that asks comes first; a click opens it), its percent and
 how many more there are, and once the queue ends, for a while, how it ended. The bars move every
 percent.

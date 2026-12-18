@@ -4,7 +4,7 @@ namespace twa {
 
 // Children standing in one place, of which one shows at a time (`choose`), in the class
 // "alternate": the foot of the screen shows its bar or, while something is carried, the bin; the
-// foot of a folder view its row of state or what a drop there would do.
+// foot of the view of the queue "Clear finished" or nothing.
 Alternate::Alternate() { add_class("alternate"); }
 
 // Shows `one`, a child, in place of the one shown before; it is laid out again.

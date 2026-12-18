@@ -51,14 +51,18 @@ std::optional<std::pair<tal::Path, Library>> LibraryDesk::reviewed() const {
     return std::pair<tal::Path, Library>{known->root(), known->library()};
 }
 
-// The history of the library the active folder card shows (`HistoryCard`), in a pane other than
-// the active one when there is one, which becomes active; nothing outside a library.
+// The history of the library the active folder card shows (`show_history` of its root); nothing
+// outside a library.
 void LibraryDesk::show_history() {
     const FolderCard* card = folder_card();
     const Recognition* known = card != nullptr ? card->recognition() : nullptr;
 
-    if (known == nullptr) return;
+    if (known != nullptr) show_history(known->root());
+}
 
+// The history of the library at `root` (`HistoryCard`), in a pane other than the active one when
+// there is one, which becomes active.
+void LibraryDesk::show_history(const tal::Path& root) {
     Pane* into = workspace_.active();
 
     for (Pane* one : workspace_.panes())
@@ -68,7 +72,9 @@ void LibraryDesk::show_history() {
             break;
         }
 
-    (void)workspace_.add(std::make_shared<HistoryCard>(files_, known->root()), *into);
+    if (into == nullptr) return;
+
+    (void)workspace_.add(std::make_shared<HistoryCard>(files_, root), *into);
     workspace_.activate(*into);
 }
 

@@ -144,8 +144,12 @@ Ctrl+Spacja wszystkie: zawieszone zadanie zwalnia swój dysk, kopia staje w śro
 wznowione czeka, aż dysk będzie wolny. Dokańczania i cofania przerwanego wrzucania albo
 porządkowania zawiesić się nie da. Alt+↑ ↓, Alt+Home i przeciąganie zmieniają kolejność czekających,
 ale nie przed zadanie, od którego zależą (pracują na tych samych plikach). Del usuwa zadanie, które
-czeka; przy trwającym albo zawieszonym pyta, bo przerwanego nie da się wznowić. Ctrl+Del czyści
-zakończone, Ctrl+Enter pokazuje cel zadania w panelu, prawy przycisk otwiera menu zadania. Na
+czeka; przy trwającym albo zawieszonym pyta, bo przerwanego nie da się wznowić. Zakończone mówią
+w czasie przeszłym, co zrobiły („Wrzucono 4 pozycje do Filmy”); czyści je przycisk „Wyczyść
+zakończone” u dołu karty albo Ctrl+Del. Przegląd biblioteki zostaje wśród zakończonych jako
+przekazany, a zatwierdzone zmiany idą jako osobne zadanie „Porządkowanie: <biblioteka>”; Enter na
+nim otwiera historię biblioteki, skąd Ctrl+Z je cofa. Ctrl+Enter pokazuje cel zadania w panelu,
+prawy przycisk otwiera menu zadania. Na
 dolnej belce pasek bieżącego zadania (pierwszeństwo ma to, które pyta; kliknięcie je otwiera),
 procent i liczba pozostałych, a po końcu kolejki przez chwilę jego wynik. Paski idą co 1%.
 

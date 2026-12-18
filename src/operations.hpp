@@ -133,6 +133,8 @@ public:
         std::vector<tal::Path> emptied{};
         std::string library{};
         tal::Path root{};
+        bool tidying = false;
+        std::size_t items = 0;
     };
 
     Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, Shelving shelving);
@@ -173,6 +175,14 @@ public:
     [[nodiscard]] const std::string& label() const { return label_; }
 
     [[nodiscard]] bool shelving() const { return shelving_; }
+
+    [[nodiscard]] bool tidying() const { return tidying_; }
+
+    [[nodiscard]] std::size_t items() const { return items_; }
+
+    [[nodiscard]] bool handed_over() const { return handed_over_; }
+
+    [[nodiscard]] const std::string& handed() const { return handed_; }
 
     [[nodiscard]] bool finishing() const { return kind_ == Kind::finish || kind_ == Kind::take_back; }
 
@@ -219,6 +229,8 @@ public:
     void pause();
 
     void resume();
+
+    void hand_over();
 
 private:
     friend class Operations;
@@ -308,6 +320,10 @@ private:
     std::vector<tal::Path> aims_;
     std::vector<tal::Path> emptied_;
     bool shelving_ = false;
+    bool tidying_ = false;
+    std::size_t items_ = 0;
+    bool handed_over_ = false;
+    std::string handed_;
     tal::Path root_;
     std::shared_ptr<TidyLog> log_;
     Stage stage_ = Stage::waiting;

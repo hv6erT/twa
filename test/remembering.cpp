@@ -609,7 +609,7 @@ bool on_disk(Desk& desk, const char* where) { return tal::wait(desk.loop, desk.m
 // its event and its files. "Carry in 2" copies them with their companions into their folders and
 // Ctrl+Z takes it back. The review of the library (Alt+U), a task of its own read at once, then has
 // the days in their place; a memory moved out of place is put right under the event named by hand,
-// and the review leaves the list of tasks.
+// and the review stays among the finished, handed over to its tidying.
 TRIAL("Memories: copied in by days in their window, taken back, then reviewed") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
@@ -712,7 +712,8 @@ TRIAL("Memories: copied in by days in their window, taken back, then reviewed") 
 
     OUGHT(on_disk(desk, "/Zdjęcia/2024/2024-07-16 Sopot/2024-07-16 09.00.00.jpg"));
     OUGHT(!on_disk(desk, "/Zdjęcia/Inne"));
-    SAME(reviews(), std::ptrdiff_t{0});
+    SAME(reviews(), std::ptrdiff_t{1});
+    OUGHT(std::any_of(shown.screen->operations().all().begin(), shown.screen->operations().all().end(), [](const std::shared_ptr<twa::Operation>& one) { return one->handed_over(); }));
     OUGHT(on_disk(desk, "/Zdjęcia/2024/2024-07-14 Hel/2024-07-14 18.32.05.jpg"));
 }
 

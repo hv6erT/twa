@@ -102,7 +102,8 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
 // library (`root`) its steps go through a log there (`shelve_log`), so that a coming in cut short
 // can be finished or taken back. It waits until the queue starts it.
 Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, Shelving shelving)
-    : queue_(&queue), kind_(kind), files_(std::move(files)), emptied_(std::move(shelving.emptied)), shelving_(true), steps_(std::move(shelving.before)), label_(std::move(shelving.library)) {
+    : queue_(&queue), kind_(kind), files_(std::move(files)), emptied_(std::move(shelving.emptied)), shelving_(true), tidying_(shelving.tidying), items_(shelving.items), steps_(std::move(shelving.before)),
+      label_(std::move(shelving.library)) {
     for (Placing& one : shelving.placings) {
         sources_.push_back(std::move(one.source));
         aims_.push_back(std::move(one.to));
@@ -275,6 +276,19 @@ void Operation::pause() {
     tell_changed();
 
     if (queue_ != nullptr) queue_->dispatch();
+}
+
+// A review read and carried out (its intake gave the steps of its tidying to the queue): what it
+// read is let go, so that its window opens no more and a new review of the library begins anew,
+// what it found kept for its line (`handed`); the queue tells its row changed. Nothing for another
+// operation, or a review not read to its end.
+void Operation::hand_over() {
+    if (kind_ != Kind::review || reading_ == nullptr || stage_ != Stage::done) return;
+
+    handed_ = reading_->summary();
+    handed_over_ = true;
+    reading_.reset();
+    tell_changed();
 }
 
 // Stops the work without ending it, as the queue takes the operation off its list: its scopes
@@ -1917,13 +1931,20 @@ tal::Task<void> Operations::show_progress() {
 }
 
 // What `one` does, as its row says it: the name of a single source, the count of several; an undo
-// or a redo by what it replays, an alteration by what it changes; finishing or taking back a coming
-// in or a tidying by its library.
+// or a redo by what it replays, an alteration by what it changes; a tidying after a review by its
+// library, a coming in into a library by how many items come and the library; finishing or taking back a
+// coming in or a tidying by its library.
 std::string described(const Operation& one) {
     const std::size_t many = one.sources().size();
     const std::string name = many == 1 ? std::string{one.sources().front().where.name()} : std::string{};
     const std::string where = one.target() ? one.target()->text() : one.root().text();
     const std::string counted = std::to_string(many);
+
+    if (one.shelving() && !one.finishing() && (one.kind() == Operation::Kind::copy || one.kind() == Operation::Kind::move)) {
+        if (one.tidying()) return said::operations::tidy(one.label());
+
+        return said::operations::bring(one.items(), std::to_string(one.items()), one.label());
+    }
 
     switch (one.kind()) {
         case Operation::Kind::copy: return many == 1 ? said::operations::copy_named(name, where) : said::operations::copy(many, counted, where);
@@ -1978,6 +1999,12 @@ std::string ended_said(const Operation& one) {
     const std::string where = one.target() ? one.target()->text() : one.root().text();
     const std::string counted = std::to_string(many);
 
+    if (one.shelving() && !one.finishing() && (one.kind() == Operation::Kind::copy || one.kind() == Operation::Kind::move)) {
+        if (one.tidying()) return said::operations::ended_tidy(one.label());
+
+        return said::operations::ended_bring(one.items(), std::to_string(one.items()), one.label());
+    }
+
     switch (one.kind()) {
         case Operation::Kind::copy: return many == 1 ? said::operations::ended_copy_named(name, where) : said::operations::ended_copy(many, counted, where);
         case Operation::Kind::move: return many == 1 ? said::operations::ended_move_named(name, where) : said::operations::ended_move(many, counted, where);
@@ -2008,10 +2035,20 @@ std::string questioned(const Operation& one) {
 
 // Why `one` stands as it does, a line under its row: what holds a waiting one or one resuming back
 // (the place of its volume ahead in `queue`), what a question asks, why one failed, how far one
-// cut short came (Ctrl+Z takes it back), how many entries a finished one skipped; of a review, that
-// Enter opens its window while it reads, and what it found once it waits to be decided. Nothing
-// else.
+// cut short came (Ctrl+Z takes it back), how many entries a finished one skipped, how many changes
+// a tidying made (Ctrl+Z takes them back, Enter opens the history of the library); of a review,
+// that Enter opens its window while it reads, what it found once it waits to be decided, and that
+// it went to its tidying once carried out. Nothing else.
 std::string reasoned(const Operation& one, const Operations& queue) {
+    if (one.handed_over()) return one.handed().empty() ? said::operations::review_handed() : one.handed() + " · " + said::operations::review_handed();
+
+    if (one.tidying() && one.stage() == Stage::done) {
+        const std::size_t made = one.traces().size();
+        const std::string changes = said::operations::tidied(made, std::to_string(made));
+
+        return one.skipped().empty() ? changes : said::operations::skipped(one.skipped().size(), std::to_string(one.skipped().size())) + " · " + changes;
+    }
+
     if (one.reading() != nullptr && one.stage() == Stage::done) {
         const std::string summary = one.reading()->summary();
 

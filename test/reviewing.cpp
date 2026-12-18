@@ -269,7 +269,10 @@ TRIAL("Reviewing: the top of the window counts the folders gone through and the 
 // suggestions tell, W12b), lacks its background; Solaris lies out of place and moves to its folder at the root, "Polskie" going once
 // empty; Alien keeps junk and a program, Thumbs.db is junk at the root: into the library's trash;
 // Ronin and Upał lack their backgrounds, added. The chips say what is wrong, the head where it lies. Put right,
-// it is one entry of the journal, the review leaving the list of tasks, and Ctrl+Z takes it all back.
+// it is one entry of the journal and a task of its own, "Tidying: Filmy", which says once it ends
+// how many changes it made; the review stays among the finished, handed over to it, and a new
+// review begins anew. Enter on the tidying in the list of tasks opens the history of the library,
+// and Ctrl+Z takes it all back.
 TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
@@ -359,8 +362,24 @@ TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
     shown.settle();
 
     OUGHT(shown.layers->top() == shown.screen.get());
-    OUGHT(std::none_of(shown.screen->operations().all().begin(), shown.screen->operations().all().end(),
-                       [](const std::shared_ptr<twa::Operation>& one) { return one->kind() == twa::Operation::Kind::review; }));
+
+    const auto& all = shown.screen->operations().all();
+    const auto review = std::find_if(all.begin(), all.end(), [](const std::shared_ptr<twa::Operation>& one) { return one->kind() == twa::Operation::Kind::review; });
+    const auto tidying = std::find_if(all.begin(), all.end(), [](const std::shared_ptr<twa::Operation>& one) { return one->tidying(); });
+
+    OUGHT(review != all.end() && (*review)->handed_over() && (*review)->reading() == nullptr);
+    OUGHT(tidying != all.end());
+
+    if (review == all.end() || tidying == all.end()) return;
+
+    const std::shared_ptr<twa::Operation> reviewed = *review;
+    const std::shared_ptr<twa::Operation> tidied = *tidying;
+
+    SAME(twa::described(*tidied), twa::said::operations::tidy("Filmy"));
+    SAME(tidied->stage(), twa::Stage::done);
+    SAME(twa::ended_said(*tidied), twa::said::operations::ended_tidy("Filmy"));
+    SAME(twa::reasoned(*tidied, shown.screen->operations()), twa::said::operations::tidied(tidied->traces().size(), std::to_string(tidied->traces().size())));
+    OUGHT(twa::reasoned(*reviewed, shown.screen->operations()).ends_with(twa::said::operations::review_handed()));
     OUGHT(on_disk(desk, "/Filmy/Solaris (1972)/Solaris (1972).mkv"));
     OUGHT(on_disk(desk, "/Filmy/Solaris (1972)/poster.jpg"));
     OUGHT(!on_disk(desk, "/Filmy/Polskie"));
@@ -381,6 +400,31 @@ TRIAL("Reviewing: what stands out of the rules, put right and taken back") {
 
     SAME(trashed, std::size_t{5});
 
+    scene.press(Key{Code::f7});
+    shown.settle();
+
+    auto& tasks = dynamic_cast<twa::QueueView&>(*shown.screen->workspace().active()->view());
+
+    tasks.table()->current = tasks.line_of(*tidied);
+    tasks.focus_in();
+    scene.press(Key{Code::enter});
+    shown.settle();
+
+    SAME(shown.screen->workspace().active()->card()->kind(), std::string{"history"});
+
+    for (twa::Card* one : shown.screen->workspace().cards())
+        if (one->kind() == "folder") shown.screen->workspace().pick(*one);
+
+    shown.settle();
+    scene.press(*Key::from_string("Alt+U"));
+    shown.settle();
+
+    const auto& now = shown.screen->operations().all();
+
+    OUGHT(std::any_of(now.begin(), now.end(), [&reviewed](const std::shared_ptr<twa::Operation>& one) { return one->kind() == twa::Operation::Kind::review && one != reviewed && one->reading() != nullptr; }));
+
+    scene.press(Key{Code::escape});
+    shown.settle();
     scene.press(Key{U'z', tal::Mods{.ctrl = true}});
     shown.settle();
 

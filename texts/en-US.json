@@ -579,7 +579,7 @@
     "stage": "Stage",
     "what": "Operation",
     "progress": "Progress",
-    "keys": "Space pauses and resumes · Del stops · Alt+↑ ↓ reorders · Enter opens the question or the review · Ctrl+Del clears the finished",
+    "keys": "Space pauses · Del stops · Alt+↑ ↓ reorders · Enter opens",
     "alter": "Properties: {}",
     "finish_in": "Finishing the coming in to {}",
     "finish_tidy": "Finishing the tidying of {}",
@@ -671,6 +671,21 @@
     },
     "ended-check-named": "Checked: {}",
     "ended-fetch": "Downloaded the {} files",
+    "tidy": "Tidying: {}",
+    "ended-tidy": "Tidied: {}",
+    "tidied": {
+      "one": "{} change · Ctrl+Z takes it back · Enter opens the history of the library",
+      "other": "{} changes · Ctrl+Z takes them back · Enter opens the history of the library"
+    },
+    "bring": {
+      "one": "Bringing {} item into {}",
+      "other": "Bringing {} items into {}"
+    },
+    "ended-bring": {
+      "one": "Brought {} item into {}",
+      "other": "Brought {} items into {}"
+    },
+    "review-handed": "handed over to tidying",
     "review": "Review: {}",
     "ended-review": "Review read: {}",
     "review-read": "waits for a decision · Enter opens the window",
