@@ -15,7 +15,9 @@
 #include <vector>
 
 #include "tal/bytes.hpp"
+#include "tal/executor.hpp"
 #include "tal/json.hpp"
+#include "tal/task.hpp"
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
@@ -191,10 +193,18 @@ std::optional<Checked> check_read(const tal::json::Value& object) {
     return made;
 }
 
+// Feeds `sums` the bytes `part`, where it is run: on the pool, as `Summed` runs it, so that summing
+// a large file leaves the loop free.
+tal::Task<void> feed_checksums(tal::checksums::Checksums& sums, std::span<const std::byte> part) {
+    sums.feed(part);
+
+    co_return;
+}
+
 // A reader of `file` (`size` bytes) that feeds `sums` the bytes in their order as they are read:
 // a read that goes on from what was summed is summed, a read further on fills the gap first unless
 // it is a look at the end (the tags there), and what was never read is read at the end (`sum_rest`).
-// The progress counts the bytes summed.
+// The bytes are summed on the pool (`feed_checksums`). The progress counts the bytes summed.
 class Summed final : public tal::meta::Reader {
 public:
     // A reader of `file` of `size` bytes feeding `sums`.
@@ -216,8 +226,9 @@ public:
 
         tal::Task<tal::Bytes> reading = file_->read(at, much);
         tal::Bytes made = co_await std::move(reading);
+        tal::Task<void> summing = sum_part(at, made);
 
-        sum_part(at, made);
+        co_await std::move(summing);
 
         co_return made;
     }
@@ -239,17 +250,21 @@ private:
 
             if (part.empty()) throw tal::Trouble{tal::Kind::broken, "The file ended before its size."};
 
-            sum_part(summed_, part);
+            tal::Task<void> summing = sum_part(summed_, part);
+
+            co_await std::move(summing);
         }
     }
 
-    // Sums the part of `bytes` read at `at` that goes on from what was summed.
-    void sum_part(std::uint64_t at, std::span<const std::byte> bytes) {
-        if (at > summed_ || at + bytes.size() <= summed_) return;
+    // Sums, on the pool, the part of `bytes` read at `at` that goes on from what was summed.
+    tal::Task<void> sum_part(std::uint64_t at, std::span<const std::byte> bytes) {
+        if (at > summed_ || at + bytes.size() <= summed_) co_return;
 
         const std::span<const std::byte> fresh = bytes.subspan(static_cast<std::size_t>(summed_ - at));
+        tal::Task<void> feeding = tal::elsewhere(tal::pool(), feed_checksums(*sums_, fresh));
 
-        sums_->feed(fresh);
+        co_await std::move(feeding);
+
         summed_ += fresh.size();
         progress_->add(fresh.size());
     }

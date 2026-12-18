@@ -1,11 +1,15 @@
 #include "prints.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdio>
+#include <span>
 #include <utility>
 
 #include "tal/bytes.hpp"
 #include "tal/crypto.hpp"
+#include "tal/executor.hpp"
+#include "tal/task.hpp"
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
@@ -18,6 +22,14 @@
 namespace twa {
 
 namespace {
+
+// Feeds `sum` the bytes `part`, where it is run: on the pool, as `print_of` runs it, so that
+// summing a large file leaves the loop free.
+tal::Task<void> feed_summing(tal::crypto::Summing& sum, std::span<const std::byte> part) {
+    sum.feed(part);
+
+    co_return;
+}
 
 // The version of prints.json this twa writes.
 constexpr std::int64_t prints_version = 1;
@@ -108,7 +120,8 @@ tal::Path prints_file(const tal::Path& root) { return root / std::string{den} / 
 
 // The print of the file `file` of `files`: its size and the SHA-256 of its samples, as the same
 // bytes are told in B6 (`same_bytes`: the start, the middle and the end, 1 MiB each; a small file
-// whole); with `whole`, also the SHA-256 of all of it, read a piece at a time.
+// whole); with `whole`, also the SHA-256 of all of it, read a piece at a time. The bytes are summed
+// on the pool (`feed_summing`).
 tal::Task<Print> print_of(tal::Port<tal::fs::Files> files, tal::Path file, bool whole) {
     const std::optional<tal::fs::Entry> entry = co_await files->look(file);
 
@@ -130,7 +143,9 @@ tal::Task<Print> print_of(tal::Port<tal::fs::Files> files, tal::Path file, bool 
 
         if (!part) throw tal::Trouble{tal::Kind::missing, "There is no " + file.text() + ".", file.text()};
 
-        samples.feed(*part);
+        tal::Task<void> feeding = tal::elsewhere(tal::pool(), feed_summing(samples, *part));
+
+        co_await std::move(feeding);
     }
 
     made.samples = hexed(samples.done());
@@ -144,7 +159,9 @@ tal::Task<Print> print_of(tal::Port<tal::fs::Files> files, tal::Path file, bool 
 
         if (!part) throw tal::Trouble{tal::Kind::missing, "There is no " + file.text() + ".", file.text()};
 
-        all.feed(*part);
+        tal::Task<void> feeding = tal::elsewhere(tal::pool(), feed_summing(all, *part));
+
+        co_await std::move(feeding);
     }
 
     made.whole = hexed(all.done());
