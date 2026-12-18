@@ -118,7 +118,7 @@ void MainMenu::fill(tal::Menu& menu, const std::vector<Planned>& plan) {
         }
 
         if (!one.below.empty()) {
-            fill(menu.sub(one.text, letters[at]), one.below);
+            fill(menu.add_submenu(one.text, letters[at]), one.below);
 
             continue;
         }

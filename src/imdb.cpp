@@ -738,7 +738,7 @@ tal::Task<void> feed_lines(tal::Port<tal::fs::Files> files, tal::Path folder, st
 
             if (pause != nullptr && pause->held()) (void)pause->rested(nullptr);
 
-            const tal::Bytes unpacked = unpacking.fed(part);
+            const tal::Bytes unpacked = unpacking.feed(part);
 
             rest.append(reinterpret_cast<const char*>(unpacked.data()), unpacked.size());
 
