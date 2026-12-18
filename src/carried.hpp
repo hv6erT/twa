@@ -1,6 +1,8 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
@@ -15,6 +17,7 @@
 namespace twa {
 
 class FolderCard;
+class IntakeForm;
 class Pane;
 
 enum class Aiming { target, remove };
@@ -72,5 +75,19 @@ struct EntriesCarried : Carriage {
 };
 
 struct EntriesLanded : tal::Event {};
+
+struct ReviewedCarried : Carriage {
+    ReviewedCarried(std::size_t given, std::string named, std::uint64_t sized, std::weak_ptr<IntakeForm> lifted_by)
+        : item(given), name(std::move(named)), bytes(sized), by(std::move(lifted_by)) {}
+
+    void land(bool taken) override;
+
+    [[nodiscard]] std::string what() const override;
+
+    std::size_t item;
+    std::string name;
+    std::uint64_t bytes;
+    std::weak_ptr<IntakeForm> by;
+};
 
 }

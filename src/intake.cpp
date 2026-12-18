@@ -308,14 +308,30 @@ void Intake::mark_doubles(std::size_t item, const std::vector<std::string>& plac
     tell_changed();
 }
 
-// How many items under review go whole into the library's trash (`remove`).
+// How many items under review go whole into the library's trash (`remove`), not those thrown out
+// already (`throw_out`).
 std::size_t Intake::removed() const {
-    return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) { return one.removed; }));
+    return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) { return one.removed && !one.thrown; }));
 }
 
-// How many items go in (an item kept out is never chosen).
+// Whether the item `item` can be thrown out into the library's trash at once (`throw_out`): it is
+// under review, before the review carries in, and not thrown out yet.
+bool Intake::throwable(std::size_t item) const { return reviewing_ && !running_ && item < items_.size() && !items_[item].thrown; }
+
+// Del on the item `item` under review, or its row dropped on the bin: it goes off the review at
+// once and into the library's trash by an operation of its own, `named` as the window names it
+// (`shelve_thrown`), the review going on; nothing when it cannot (`throwable`).
+void Intake::throw_out(std::size_t item, std::string named) {
+    if (!throwable(item)) return;
+
+    items_[item].thrown = true;
+    tell_changed();
+    works_.run(shelve_thrown(item, std::move(named)));
+}
+
+// How many items go in (an item kept out is never chosen, one thrown out goes no more).
 std::size_t Intake::chosen() const {
-    return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) { return one.chosen; }));
+    return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) { return one.chosen && !one.thrown; }));
 }
 
 // How many files the sieve leaves where they were as junk: of the items that go in, and the items
@@ -324,6 +340,8 @@ std::size_t Intake::junk() const {
     std::size_t made = 0;
 
     for (const Item& one : items_) {
+        if (one.thrown) continue;
+
         if (one.kept == Kept::junk || one.kept == Kept::loose) ++made;
 
         if (one.kept == Kept::none && one.chosen) made += static_cast<std::size_t>(std::count_if(one.files.begin(), one.files.end(), [](const Sifted& file) { return file.said.lot == Lot::junk; }));
@@ -336,7 +354,8 @@ std::size_t Intake::junk() const {
 std::size_t Intake::blocked() const {
     std::size_t made = 0;
 
-    for (const Item& one : items_) made += static_cast<std::size_t>(std::count_if(one.files.begin(), one.files.end(), [](const Sifted& file) { return file.said.lot == Lot::blocked; }));
+    for (const Item& one : items_)
+        if (!one.thrown) made += static_cast<std::size_t>(std::count_if(one.files.begin(), one.files.end(), [](const Sifted& file) { return file.said.lot == Lot::blocked; }));
 
     return made;
 }
@@ -362,7 +381,7 @@ std::size_t Intake::discarded() const {
 
 // How many items stay where they were: kept out by the sieve, not chosen, or skipped at a clash.
 std::size_t Intake::left() const {
-    return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) { return !one.chosen || (one.clash && one.clash->settling == Settling::skip); }));
+    return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) { return !one.thrown && (!one.chosen || (one.clash && one.clash->settling == Settling::skip)); }));
 }
 
 // How many files are added to the items that go in (`Item::adds`), each place once: the episodes
@@ -372,7 +391,7 @@ std::size_t Intake::added() const {
     std::set<std::string> places;
 
     for (const Item& one : items_)
-        if (one.chosen)
+        if (one.chosen && !one.thrown)
             for (const Furnishing& add : one.adds) places.insert(add.to.text());
 
     return places.size();
@@ -386,7 +405,7 @@ std::size_t Intake::trashed() const {
     std::size_t made = 0;
 
     for (const Item& one : items_) {
-        if (!one.chosen || !reports_.junk) continue;
+        if (!one.chosen || one.thrown || !reports_.junk) continue;
 
         const auto apart = [&one](const Sifted& file) {
             return file.said.lot != Lot::kept && std::none_of(one.nested.aside.begin(), one.nested.aside.end(), [&file](const tal::Path& folder) { return file.from.within(folder); });
@@ -396,7 +415,7 @@ std::size_t Intake::trashed() const {
     }
 
     for (const Item& one : items_)
-        if (one.chosen) made += tracks_aside(one).size();
+        if (one.chosen && !one.thrown) made += tracks_aside(one).size();
 
     return made;
 }
@@ -418,17 +437,18 @@ std::vector<std::string> Intake::tracks_aside(const Item& one) const {
     return made;
 }
 
-// How many items the review found so far, the folders that only hold others left out.
+// How many items the review found so far, the folders that only hold others and the items thrown
+// out left out.
 std::size_t Intake::reviewed() const {
-    return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) { return !one.container; }));
+    return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) { return !one.container && !one.thrown; }));
 }
 
-// How many items the review found out of the rules (`bound`).
+// How many items the review found out of the rules (`bound`), not those thrown out.
 std::size_t Intake::deviating() const {
     std::size_t made = 0;
 
     for (std::size_t at = 0; at < items_.size(); ++at)
-        if (bound(at) != Bound::fine) ++made;
+        if (!items_[at].thrown && bound(at) != Bound::fine) ++made;
 
     return made;
 }
@@ -767,7 +787,7 @@ std::optional<std::size_t> Intake::next_open(std::size_t after) const {
     for (std::size_t step = 1; step < items_.size(); ++step) {
         const std::size_t at = (after + step) % items_.size();
 
-        if (bound(at) == Bound::deciding && !items_[at].touched) return at;
+        if (!items_[at].thrown && bound(at) == Bound::deciding && !items_[at].touched) return at;
     }
 
     return std::nullopt;
@@ -786,6 +806,8 @@ void Intake::run() {
     note_decisions();
 
     for (const Item& one : items_) {
+        if (one.thrown) continue;
+
         if (one.removed) {
             Arrival made{one.entry, one.known};
 
@@ -2126,6 +2148,44 @@ tal::Task<void> Intake::shelve(std::vector<Arrival> arrivals, std::size_t many) 
     bell_.ring(asked);
 }
 
+// The steps that put the item `item` thrown out into the library's trash (`shelving_of`, one item
+// under review removed whole), told for the queue as a tidying of their own under the name `named`
+// (`ThrowOutAsked`); when they cannot be worked out, the item comes back to the review and why is
+// told (`ThrowOutFailed`).
+tal::Task<void> Intake::shelve_thrown(std::size_t item, std::string named) {
+    Arrival arrival{items_[item].entry, items_[item].known};
+    Operation::Shelving made;
+    std::string trouble;
+
+    arrival.reviewed = true;
+    arrival.removed = true;
+
+    try {
+        made = co_await shelving_of(files_, root_, library_, Operation::Kind::move, {std::move(arrival)}, rules_, sieve_, this_year(clock_), clock_, false);
+    } catch (const tal::Trouble& one) {
+        trouble = one.what();
+    }
+
+    if (!trouble.empty()) {
+        items_[item].thrown = false;
+        tell_changed();
+
+        ThrowOutFailed failed{std::move(trouble)};
+
+        bell_.ring(failed);
+
+        co_return;
+    }
+
+    made.tidying = true;
+    made.items = 1;
+    made.thrown = std::move(named);
+
+    ThrowOutAsked asked{files_, std::move(made)};
+
+    bell_.ring(asked);
+}
+
 // How much of the item `one` there is, which a decision about it is kept by beside its name: the
 // size of a film's file (once read) or of a file of sound, the count of an album's tracks (once
 // read); none before that is known.
@@ -2183,7 +2243,7 @@ std::optional<std::string> Intake::decision_key_there(const Item& one) const {
 // (`decision_key_of`, `decision_key_there`): one confirmed in its place is not asked of again.
 void Intake::note_decisions() {
     for (const Item& one : items_) {
-        if (!one.decided) continue;
+        if (!one.decided || one.thrown) continue;
 
         for (const std::optional<std::string>& key : {decision_key_of(one), decision_key_there(one)}) {
             if (!key || decisions_[*key] == *one.decided) continue;

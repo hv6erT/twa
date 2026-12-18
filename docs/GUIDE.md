@@ -227,10 +227,14 @@ Screens/ into the library's trash whole; the subtitles of Subs/ beside the film,
 then, goes), a description of another film (replaced by the source's, the old one into the trash;
 yours to decide, so not chosen) and two copies of the same film (compared as when coming in;
 throwing a copy away is yours to decide, so it is not chosen). The chips say what is wrong, Enter or
-Ctrl+F goes to the search of an item in its pane, and "Put right N" (Ctrl+Enter) hands the steps to the
-queue. Tidying is only here: the cards of an album and of an item do not ask the sources. The whole of it is one entry of the journal, and Ctrl+Z takes it back whole. A tidying or
-a coming in cut short (a lost network, a power cut) is finished or taken back from the card of the
-folder through the queue (F7), which asks what to do with a target taken meanwhile.
+Ctrl+F goes to the search of an item in its pane, and "Put right N" (Ctrl+Enter) hands the steps to
+the queue. An item you do not want in the library goes into its trash at once by Del, or carried
+onto the bin that takes the place of the foot of the window meanwhile: it leaves the review, goes
+through the queue as "Into the library's trash: <name>", and Ctrl+Z brings it back. Tidying is only
+here: the cards of an album and of an item do not ask the sources. The whole of it is one entry of
+the journal, and Ctrl+Z takes it back whole. A tidying or a coming in cut short (a lost network, a
+power cut) is finished or taken back from the card of the folder through the queue (F7), which asks
+what to do with a target taken meanwhile.
 
 In the search of an item a link to the page of a film, a series or an album can be pasted in place
 of the title (of an album, in place of the album). An address of TMDB, IMDb, Wikidata, TVmaze, AniList or MusicBrainz is

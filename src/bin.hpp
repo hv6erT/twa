@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <utility>
@@ -20,11 +21,19 @@ struct EntriesThrown : tal::Event {
     std::vector<tal::fs::Entry> entries;
 };
 
+struct ReviewedThrown : tal::Event {
+    explicit ReviewedThrown(std::size_t given) : item(given) {}
+
+    std::size_t item;
+};
+
 class Bin : public tal::Node {
 public:
-    Bin();
+    enum class Takes { entries, reviewed };
 
-    [[nodiscard]] static bool throwable(const tal::Carried* load);
+    explicit Bin(Takes taking = Takes::entries);
+
+    [[nodiscard]] bool throwable(const tal::Carried* load) const;
 
     void show_drop(const std::shared_ptr<tal::Carried>& load);
 
@@ -38,6 +47,7 @@ protected:
     void paint(tal::Canvas& onto) const override;
 
 private:
+    Takes takes_;
     std::weak_ptr<tal::Carried> load_;
     tal::Hooks hooks_;
 };

@@ -422,7 +422,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
 
         if (!panes) workspace_->clear_aims();
 
-        if (Bin::throwable(what.carried.get()) && bin_->carried() != what.carried) {
+        if (bin_->throwable(what.carried.get()) && bin_->carried() != what.carried) {
             bin_->show_drop(what.carried);
             foot_->choose(*bin_);
         }

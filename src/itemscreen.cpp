@@ -91,7 +91,9 @@ tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Fi
 // Hears the coming in or the review `intake` once, whichever windows show it: its steps go to the
 // queue (`FileActions::queue_shelving`), the review handed over to its tidying
 // (`hand_over_review`), or why they could not be worked out is said; then, or once it is dismissed
-// (`IntakeDismissed`), the screen lets go of it (`let_go_intake_later`).
+// (`IntakeDismissed`), the screen lets go of it (`let_go_intake_later`). An item thrown out of the
+// review goes to the queue by its own steps while the review goes on, or the foot of the screen
+// says why it could not.
 void Screen::listen_to_intake(const std::shared_ptr<Intake>& intake) {
     const std::weak_ptr<Intake> held = intake;
 
@@ -110,6 +112,8 @@ void Screen::listen_to_intake(const std::shared_ptr<Intake>& intake) {
         let_go_intake_later(held);
     }));
     hooks_.add(intake->on<IntakeDismissed>([this, held](IntakeDismissed&) { let_go_intake_later(held); }));
+    hooks_.add(intake->on<ThrowOutAsked>([this](ThrowOutAsked& what) { operations_->shelve(Operation::Kind::move, what.files, std::move(what.shelving)); }));
+    hooks_.add(intake->on<ThrowOutFailed>([this](ThrowOutFailed& what) { actions_->note(said::review::throw_failed(what.why)); }));
 }
 
 // Hears the memories `intake` gathers once, as `listen_to_intake` hears an intake.

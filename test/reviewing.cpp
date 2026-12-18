@@ -585,6 +585,159 @@ TRIAL("Reviewing: a second copy suggested to remove, thrown away and taken back"
     SAME(shown.window->suggestions()->marks().front().mark, twa::Mark::keep);
 }
 
+// An item under review thrown out at once into the library's trash: Del on Ronin, its key said in
+// the line of the keys, takes it off the list and the counts, an operation of its own puts it there
+// while the review goes on, said by its name, and Ctrl+Z brings it back. Del on a copy suggested to
+// remove only marks it, as Space does. Diuna, in its place, carried with the mouse: the bin takes the
+// place of the foot, the words by the pointer say the library's trash in the tone of taking away,
+// and a drop throws it out as Del does; Heat carried and dropped on the list stays. Once the review
+// carries in, nothing more can be thrown out, and Ctrl+Z, after taking back the tidying, brings
+// Diuna back.
+TRIAL("Reviewing: an item thrown out at once by Del and by carrying it onto the bin") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    stock_library(desk);
+
+    Shown shown{desk, scene};
+
+    if (shown.review() == nullptr) {
+        OUGHT(false);
+
+        return;
+    }
+
+    UNTIL(desk.loop, !shown.window->suggestions()->counting());
+    shown.settle();
+
+    const auto row_of = [&shown](const std::string& name) -> std::optional<std::size_t> {
+        const std::vector<std::optional<std::size_t>>& rows = shown.window->rows();
+        const auto found = std::find(rows.begin(), rows.end(), std::optional<std::size_t>{shown.at(name)});
+
+        return found == rows.end() ? std::nullopt : std::optional<std::size_t>{static_cast<std::size_t>(found - rows.begin())};
+    };
+    const std::optional<std::size_t> ronin = row_of("Ronin (1998)");
+
+    OUGHT(ronin.has_value());
+
+    if (!ronin) return;
+
+    const std::size_t deviating = shown.intake->deviating();
+    const std::size_t chosen = shown.intake->chosen();
+
+    shown.window->list().focus();
+    shown.window->list().current = *ronin;
+    shown.settle();
+
+    OUGHT(shown.window->keys().find(twa::said::review::keys_throw()) != std::string::npos);
+
+    scene.press(Key{Code::remove});
+    shown.settle();
+
+    OUGHT(shown.item("Ronin (1998)").thrown);
+    OUGHT(!row_of("Ronin (1998)").has_value());
+    SAME(shown.intake->deviating(), deviating - 1);
+    SAME(shown.intake->chosen(), chosen - 1);
+    OUGHT(!shown.intake->throwable(shown.at("Ronin (1998)")));
+    OUGHT(shown.layers->top() == shown.window);
+    OUGHT(!on_disk(desk, "/Filmy/Ronin (1998)"));
+
+    const auto& all = shown.screen->operations().all();
+    const auto thrown = std::find_if(all.begin(), all.end(), [](const std::shared_ptr<twa::Operation>& one) { return !one->thrown().empty(); });
+
+    OUGHT(thrown != all.end());
+
+    if (thrown == all.end()) return;
+
+    const std::shared_ptr<twa::Operation> ronin_gone = *thrown;
+
+    SAME(ronin_gone->thrown(), std::string{"Ronin (1998)"});
+    OUGHT(ronin_gone->tidying());
+    SAME(ronin_gone->stage(), twa::Stage::done);
+    SAME(twa::described(*ronin_gone), twa::said::operations::throw_out("Ronin (1998)"));
+    SAME(twa::ended_said(*ronin_gone), twa::said::operations::thrown_out("Ronin (1998)"));
+    SAME(twa::reasoned(*ronin_gone, shown.screen->operations()), twa::said::operations::thrown_back());
+
+    const auto copy = std::find_if(shown.window->lines().begin(), shown.window->lines().end(), [&shown](const twa::IntakeForm::Line& line) {
+        return line.kind == twa::IntakeForm::Line::Kind::suggestion && shown.window->suggestions()->all()[line.at].key == "remove:Upał (1995)";
+    });
+
+    OUGHT(copy != shown.window->lines().end());
+
+    if (copy == shown.window->lines().end()) return;
+
+    shown.window->list().current = static_cast<std::size_t>(copy - shown.window->lines().begin());
+    shown.settle();
+    scene.press(Key{Code::remove});
+    shown.settle();
+
+    OUGHT(shown.item("Upał (1995)").removed && !shown.item("Upał (1995)").thrown);
+    OUGHT(on_disk(desk, "/Filmy/Upał (1995)/Upał (1995).mkv"));
+
+    const std::optional<std::size_t> diuna = row_of("Diuna (2021)");
+    const std::optional<tal::Spot> named = scene.where("Diuna (2021)");
+
+    OUGHT(diuna.has_value() && named.has_value());
+
+    if (!diuna || !named) return;
+
+    shown.document.mouse(tal::Press::down, tal::MouseButton::left, *named);
+    shown.document.mouse(tal::Press::move, tal::MouseButton::left, tal::Spot{named->x, named->y + 3});
+    scene.wait(0ms);
+
+    SAME(shown.window->lifted(), std::optional<std::size_t>{shown.at("Diuna (2021)")});
+    OUGHT(shown.document.carried() != nullptr);
+
+    const std::optional<tal::Spot> bin = scene.where(twa::said::review::bin());
+
+    OUGHT(bin.has_value());
+    OUGHT(!scene.where(twa::said::review::go("1")).has_value());
+
+    if (!bin) return;
+
+    shown.document.mouse(tal::Press::move, tal::MouseButton::left, *bin);
+    scene.wait(0ms);
+
+    OUGHT(shown.document.carried() != nullptr && shown.document.carried()->said().starts_with("Diuna (2021) → " + twa::said::review::to_bin()));
+    SAME(shown.document.carried() != nullptr ? shown.document.carried()->tone() : std::string{}, std::string{"remove"});
+
+    shown.document.mouse(tal::Press::up, tal::MouseButton::left, *bin);
+    shown.settle();
+
+    OUGHT(shown.item("Diuna (2021)").thrown);
+    OUGHT(!shown.window->lifted().has_value());
+    OUGHT(!scene.where(twa::said::review::bin()).has_value());
+    OUGHT(!on_disk(desk, "/Filmy/Diuna (2021)"));
+
+    const std::optional<tal::Spot> heat = scene.where("Heat (1995)");
+
+    OUGHT(heat.has_value());
+
+    if (!heat) return;
+
+    shown.document.mouse(tal::Press::down, tal::MouseButton::left, *heat);
+    shown.document.mouse(tal::Press::move, tal::MouseButton::left, tal::Spot{heat->x, heat->y + 3});
+    shown.document.mouse(tal::Press::up, tal::MouseButton::left, tal::Spot{heat->x, heat->y + 3});
+    shown.settle();
+
+    OUGHT(!shown.item("Heat (1995)").thrown);
+    OUGHT(!scene.where(twa::said::review::bin()).has_value());
+
+    scene.press(*Key::from_string("Ctrl+Enter"));
+    shown.settle();
+
+    OUGHT(!shown.intake->throwable(shown.at("Heat (1995)")));
+    OUGHT(shown.layers->top() == shown.screen.get());
+
+    scene.press(Key{U'z', tal::Mods{.ctrl = true}});
+    shown.settle();
+    scene.press(Key{U'z', tal::Mods{.ctrl = true}});
+    shown.settle();
+
+    OUGHT(on_disk(desk, "/Filmy/Diuna (2021)"));
+    OUGHT(!on_disk(desk, "/Filmy/Ronin (1998)"));
+}
+
 // The marks of a suggestion as buttons under it, a click as its key: Keep on a copy to remove
 // is a lesson that it is kept, taken back with its mark. Removing it by Ctrl+Enter is a lesson that
 // it goes, written into suggestions.json before the window closes; the review after the removal

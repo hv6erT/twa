@@ -38,6 +38,19 @@ struct ShelveAsked : tal::Event {
     std::size_t items;
 };
 
+struct ThrowOutAsked : tal::Event {
+    ThrowOutAsked(tal::Port<tal::fs::Files> through, Operation::Shelving made) : files(std::move(through)), shelving(std::move(made)) {}
+
+    tal::Port<tal::fs::Files> files;
+    Operation::Shelving shelving;
+};
+
+struct ThrowOutFailed : tal::Event {
+    explicit ThrowOutFailed(std::string said) : why(std::move(said)) {}
+
+    std::string why;
+};
+
 struct IntakeChanged : tal::Event {};
 
 struct IntakeStopped : tal::Event {
@@ -124,6 +137,7 @@ public:
         bool remembered = false;
         bool toggled = false;
         bool removed = false;
+        bool thrown = false;
         bool joined = false;
         std::vector<std::string> doubled{};
         std::optional<bool> chosen_before{};
@@ -213,6 +227,10 @@ public:
     void toggle(std::size_t item);
 
     void remove(std::size_t item, bool on);
+
+    [[nodiscard]] bool throwable(std::size_t item) const;
+
+    void throw_out(std::size_t item, std::string named);
 
     void mark_doubles(std::size_t item, const std::vector<std::string>& places, bool on);
 
@@ -318,6 +336,8 @@ private:
     bool apply_release(std::size_t item, std::size_t release);
 
     [[nodiscard]] tal::Task<void> shelve(std::vector<Arrival> arrivals, std::size_t many);
+
+    [[nodiscard]] tal::Task<void> shelve_thrown(std::size_t item, std::string named);
 
     [[nodiscard]] std::optional<std::uint64_t> decision_measure(const Item& one) const;
 

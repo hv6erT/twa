@@ -24,8 +24,6 @@ public:
 
     [[nodiscard]] std::optional<std::size_t> aimed() const;
 
-    [[nodiscard]] std::optional<std::size_t> row_at(tal::Spot screen) const;
-
     [[nodiscard]] bool below(tal::Spot screen) const;
 
     [[nodiscard]] std::optional<tal::Area> rows_area() const;

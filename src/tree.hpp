@@ -197,8 +197,6 @@ public:
 
     [[nodiscard]] std::optional<std::size_t> aimed() const { return aim_; }
 
-    [[nodiscard]] std::optional<std::size_t> row_at(tal::Spot screen) const;
-
     void show_weights();
 
 protected:

@@ -16,13 +16,17 @@
 #include "tal/controls.hpp"
 #include "tal/document.hpp"
 #include "tal/event.hpp"
+#include "tal/geometry.hpp"
 #include "tal/key.hpp"
+#include "tal/layout.hpp"
 #include "tal/path.hpp"
 #include "tal/model.hpp"
 #include "tal/task.hpp"
 #include "tal/views.hpp"
 #include "tal/window.hpp"
 
+#include "alternate.hpp"
+#include "bin.hpp"
 #include "intake.hpp"
 #include "suggestions.hpp"
 #include "itempane.hpp"
@@ -120,11 +124,20 @@ public:
 
     void focus_first();
 
+    void tell_landed();
+
+    [[nodiscard]] std::optional<std::size_t> lifted() const { return lifted_; }
+
 protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override;
 
 private:
     class Rows;
+
+    struct Hold {
+        tal::Spot at;
+        std::size_t row = 0;
+    };
 
     struct ListDrawn {
         std::vector<std::vector<tal::Entry>> rows;
@@ -178,6 +191,10 @@ private:
 
     [[nodiscard]] bool take_suggestion_key(const tal::Key& key);
 
+    void throw_out(std::size_t item);
+
+    void lift(std::size_t row);
+
     bool mark_suggestion(Mark how);
 
     [[nodiscard]] tal::Task<void> carry_out();
@@ -197,6 +214,11 @@ private:
     GroupedTable* list_ = nullptr;
     ItemPane* pane_ = nullptr;
     tal::Label* summary_ = nullptr;
+    Alternate* foot_ = nullptr;
+    tal::Row* sums_ = nullptr;
+    Bin* bin_ = nullptr;
+    std::optional<Hold> pressed_;
+    std::optional<std::size_t> lifted_;
     std::shared_ptr<tal::Action> go_;
     std::shared_ptr<tal::Action> cancel_;
     std::shared_ptr<tal::Action> manual_;

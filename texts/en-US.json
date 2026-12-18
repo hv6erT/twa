@@ -673,6 +673,9 @@
     "ended-fetch": "Downloaded the {} files",
     "tidy": "Tidying: {}",
     "ended-tidy": "Tidied: {}",
+    "throw-out": "Into the library's trash: {}",
+    "thrown-out": "Thrown into the library's trash: {}",
+    "thrown-back": "Ctrl+Z takes it back · Enter opens the history of the library",
     "tidied": {
       "one": "{} change · Ctrl+Z takes it back · Enter opens the history of the library",
       "other": "{} changes · Ctrl+Z takes them back · Enter opens the history of the library"
@@ -1652,6 +1655,10 @@
     "field_runtime": "length (min)",
     "redescribed": "Description: {} now → from the source",
     "keys_go": "Ctrl+Enter puts right",
+    "keys_throw": "Del throws out",
+    "bin": "Into the library's trash",
+    "to_bin": "the library's trash",
+    "throw_failed": "Not thrown out: {}",
     "repeated": "no. {} twice",
     "twin": "{} in {} and {}",
     "twins": {

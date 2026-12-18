@@ -135,6 +135,7 @@ public:
         tal::Path root{};
         bool tidying = false;
         std::size_t items = 0;
+        std::string thrown{};
     };
 
     Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, Shelving shelving);
@@ -179,6 +180,8 @@ public:
     [[nodiscard]] bool tidying() const { return tidying_; }
 
     [[nodiscard]] std::size_t items() const { return items_; }
+
+    [[nodiscard]] const std::string& thrown() const { return thrown_; }
 
     [[nodiscard]] bool handed_over() const { return handed_over_; }
 
@@ -322,6 +325,7 @@ private:
     bool shelving_ = false;
     bool tidying_ = false;
     std::size_t items_ = 0;
+    std::string thrown_;
     bool handed_over_ = false;
     std::string handed_;
     tal::Path root_;

@@ -1,6 +1,7 @@
 #include "carried.hpp"
 
 #include "folder.hpp"
+#include "intakeform.hpp"
 #include "pane.hpp"
 #include "said.hpp"
 
@@ -75,6 +76,17 @@ void EntriesCarried::land(bool taken) {
     (void)taken;
 
     if (const std::shared_ptr<FolderCard> card = from.lock()) card->tell_landed();
+}
+
+// The item by its name in the window of the review.
+std::string ReviewedCarried::what() const { return name; }
+
+// Tells the window of the review the item was carried from that the carrying ended, however it
+// landed (`IntakeForm::tell_landed`).
+void ReviewedCarried::land(bool taken) {
+    (void)taken;
+
+    if (const std::shared_ptr<IntakeForm> form = by.lock()) form->tell_landed();
 }
 
 }

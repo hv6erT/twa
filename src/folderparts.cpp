@@ -92,23 +92,6 @@ void FolderView::Grid::aim(std::optional<std::size_t> row) {
 // The row aimed at, or none.
 std::optional<std::size_t> FolderView::Grid::aimed() const { return aim_; }
 
-// The row of the model under `screen`, a spot of the screen; none above the rows, below the
-// last one, or beside the table.
-std::optional<std::size_t> FolderView::Grid::row_at(tal::Spot screen) const {
-    const std::optional<tal::Spot> here = local(screen);
-    const tal::Sides in = inset();
-
-    if (!here || here->x < in.left || here->x >= area().size.wide - in.right) return std::nullopt;
-
-    const int y = here->y - in.top - above();
-
-    if (y < 0 || y >= static_cast<int>(window())) return std::nullopt;
-
-    const std::size_t row = top() + static_cast<std::size_t>(y);
-
-    return row < extent() ? std::optional<std::size_t>{row} : std::nullopt;
-}
-
 // Whether `screen`, a spot of the screen, lies in the table below its last row.
 bool FolderView::Grid::below(tal::Spot screen) const {
     const std::optional<tal::Spot> here = local(screen);

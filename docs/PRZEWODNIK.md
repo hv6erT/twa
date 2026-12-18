@@ -213,24 +213,25 @@ pobrane archiwa; odtąd wyszukiwanie filmów i seriali (tytuły, lata, odcinki) 
 a karta pozycji pokazuje ocenę IMDb z liczbą głosów. Wiersz podaje dzień plików; Enter odświeża je
 albo usuwa.
 
-Alt+U otwiera przegląd całej biblioteki, w której jest aktywna karta folderu: to samo okno i to
-samo sito co przy wrzucaniu, ale tylko z tym, co odstaje od zasad. Przegląd schodzi po drzewie
-folder po folderze (folder, który tylko trzyma inne, jak „Polskie” albo folder wykonawcy, nie jest
-pozycją) i zgłasza, co pozwalają przełączniki „Przegląd biblioteki zgłasza” (Opcje → Biblioteka →
-Przegląd): pozycję w złym miejscu albo pod złą nazwą (→, przeniesie tam, gdzie każe układ), brak
-plakatu, tła, okładki albo opisu (dopisze jak przy wrzucaniu), plakat albo okładkę węższe niż
-600 px (zastąpi większym ze źródła), śmieci i pliki zablokowane w folderach (do kosza biblioteki;
-obcy .nfo ustępuje opisowi twa), zbędne foldery (Sample/, pusty Screens/ do kosza biblioteki w
-całości; napisy z Subs/ obok filmu, a pusty już Subs/ znika), opis innego filmu (zastąpiony opisem
-ze źródła, stary do kosza; o tym decydujesz sam, więc nie jest zaznaczony) oraz dwie kopie tego
-samego filmu (porównanie jak przy wrzucaniu; o wyrzuceniu kopii decydujesz sam, więc nie jest
-zaznaczona). Chipy mówią, co jest nie tak, Enter albo Ctrl+F przenosi do szukania pozycji w jej
-panelu, a
-„Uporządkuj N” (Ctrl+Enter) oddaje kroki kolejce. Porządkowanie jest tylko tutaj: karta albumu i
-karta pozycji nie pytają źródeł. Całość jest jednym
+Alt+U otwiera przegląd całej biblioteki, w której jest aktywna karta folderu: to samo okno i to samo
+sito co przy wrzucaniu, ale tylko z tym, co odstaje od zasad. Przegląd schodzi po drzewie folder po
+folderze (folder, który tylko trzyma inne, jak „Polskie” albo folder wykonawcy, nie jest pozycją) i
+zgłasza, co pozwalają przełączniki „Przegląd biblioteki zgłasza” (Opcje → Biblioteka → Przegląd):
+pozycję w złym miejscu albo pod złą nazwą (→, przeniesie tam, gdzie każe układ), brak plakatu, tła,
+okładki albo opisu (dopisze jak przy wrzucaniu), plakat albo okładkę węższe niż 600 px (zastąpi
+większym ze źródła), śmieci i pliki zablokowane w folderach (do kosza biblioteki; obcy .nfo ustępuje
+opisowi twa), zbędne foldery (Sample/, pusty Screens/ do kosza biblioteki w całości; napisy z Subs/
+obok filmu, a pusty już Subs/ znika), opis innego filmu (zastąpiony opisem ze źródła, stary do
+kosza; o tym decydujesz sam, więc nie jest zaznaczony) oraz dwie kopie tego samego filmu (porównanie
+jak przy wrzucaniu; o wyrzuceniu kopii decydujesz sam, więc nie jest zaznaczona). Chipy mówią, co
+jest nie tak, Enter albo Ctrl+F przenosi do szukania pozycji w jej panelu, a „Uporządkuj N”
+(Ctrl+Enter) oddaje kroki kolejce. Pozycję, której nie chcesz w bibliotece, wyrzuca od razu do kosza
+biblioteki Del albo przeciągnięcie jej na kosz, który na ten czas zastępuje stopkę okna: znika z
+przeglądu, idzie przez kolejkę jako „Do kosza biblioteki: <nazwa>”, a Ctrl+Z ją przywraca.
+Porządkowanie jest tylko tutaj: karta albumu i karta pozycji nie pytają źródeł. Całość jest jednym
 wpisem dziennika i Ctrl+Z cofa ją w całości. Przerwane porządkowanie albo wrzucanie (utrata sieci,
-brak prądu) dokończysz albo cofniesz z karty folderu przez kolejkę (F7), która pyta, co zrobić
-z celem zajętym w międzyczasie.
+brak prądu) dokończysz albo cofniesz z karty folderu przez kolejkę (F7), która pyta, co zrobić z
+celem zajętym w międzyczasie.
 
 W szukaniu pozycji zamiast tytułu (przy albumie: zamiast albumu) można wkleić link do strony
 filmu, serialu albo albumu. O pozycję

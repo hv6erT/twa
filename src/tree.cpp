@@ -594,19 +594,6 @@ void PlacesView::aim(std::optional<std::size_t> row) {
     if (aim_) repaint_rows(*aim_, 1);
 }
 
-// The row under `screen`, a spot of the screen, or none off the rows.
-std::optional<std::size_t> PlacesView::row_at(tal::Spot screen) const {
-    const std::optional<tal::Spot> here = local(screen);
-
-    if (!here) return std::nullopt;
-
-    const int y = here->y - inset().top - above();
-
-    if (y < 0 || static_cast<std::size_t>(y) >= window() || top() + static_cast<std::size_t>(y) >= model().rows()) return std::nullopt;
-
-    return top() + static_cast<std::size_t>(y);
-}
-
 // The weights came: the rows are drawn again.
 void PlacesView::show_weights() { repaint(); }
 
