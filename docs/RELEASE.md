@@ -6,11 +6,11 @@ release, with nothing changed beside it.
 ## 1. The gate
 
 - tal: `tal-test` whole; `tasking.cpp`, `spooling.cpp` and `filing.cpp` under ThreadSanitizer.
-- twa: `twa-test` whole, under AddressSanitizer and under ThreadSanitizer; twenty runs in a row
-  without a failure.
+- twa: the four programs of trials whole (`twa-test-core`, `-ui`, `-films`, `-music`), under
+  AddressSanitizer and under ThreadSanitizer; twenty runs in a row without a failure.
 - The mutants of the changes since the last release, every survivor either killed by a trial or
   shown to be equivalent.
-- `twa-test.exe` on Windows itself, from the sources.
+- The `twa-test-*.exe` on Windows itself, from the sources.
 - The comments within 100 columns; the names in backticks those of the code.
 
 ## 2. The version

@@ -5,7 +5,8 @@
 #   cmake -P scripts/build.cmake [words]
 #
 #   debug            a build for debugging (else a release, optimized and stripped in the package)
-#   tests            builds twa-test as well and runs it from the sources (ctest)
+#   tests            builds the trials as well (twa-test-core, -ui, -films, -music) and runs them
+#                    from the sources (ctest)
 #   package          makes the packages of a release in dist/ (refusing the switches of tal that
 #                    weaken security): a tarball, or a zip and, with makensis, an installer for
 #                    Windows; SHA256SUMS beside them
@@ -19,7 +20,8 @@
 #                    runtime of AppImage at RUNTIME (runtime-x86_64 of AppImage/type2-runtime)
 #   tal DIR          another checkout of talcite than external/talcite
 #   version TEXT     the version twa says, in place of the project's with the commit of git
-#   jobs N           how many compilers at once (else as many as there are processors)
+#   jobs N           how many compilers, and programs of trials, at once (else as many as there
+#                    are processors)
 #   define NAME=VALUE
 #                    a variable of CMake more (as -D gives it, and kept in that build as -D keeps
 #                    it), for instance a switch of tal where the system lacks what it needs; a
@@ -194,7 +196,7 @@ elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
     endif()
 
     if(tests)
-      failed("tests runs the trials here; build them for Windows without windows and run twa-test.exe there")
+      failed("tests runs the trials here; build them for Windows without windows and run the twa-test-*.exe there")
     endif()
 
     find_program(mingw x86_64-w64-mingw32-g++)
@@ -282,7 +284,7 @@ ran("${CMAKE_COMMAND}" --preset ${preset} ${options})
 ran("${CMAKE_COMMAND}" --build --preset ${preset} --parallel ${jobs})
 
 if(tests)
-  ran("${CMAKE_CTEST_COMMAND}" --preset ${preset})
+  ran("${CMAKE_CTEST_COMMAND}" --preset ${preset} --parallel ${jobs})
 endif()
 
 if(kind STREQUAL "package")

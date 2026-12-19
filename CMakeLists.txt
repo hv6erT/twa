@@ -30,7 +30,7 @@ if(NOT multi AND NOT CMAKE_BUILD_TYPE)
 endif()
 
 set(TWA_TAL "${CMAKE_CURRENT_SOURCE_DIR}/external/talcite" CACHE PATH "The checkout of talcite that gives tal")
-option(TWA_TESTS "Build the trials of twa (twa-test)" ON)
+option(TWA_TESTS "Build the trials of twa (twa-test-core, -ui, -films, -music)" ON)
 option(TWA_FUZZ "Build the fuzzers of twa (Clang with libFuzzer)" OFF)
 option(TWA_FPCALC "Download fpcalc of Chromaprint (AcoustID) and put it beside the program" ON)
 
@@ -444,29 +444,49 @@ target_link_libraries(twa-names PRIVATE twa-core)
 twa_warned(twa-names)
 
 if(TWA_TESTS)
-  file(GLOB TWA_TEST_SOURCES CONFIGURE_DEPENDS "test/*.cpp")
-  add_executable(twa-test ${TWA_TEST_SOURCES})
-  target_link_libraries(twa-test PRIVATE twa-core tal-testing tal-scene)
-  twa_warned(twa-test)
+  # What the trials share (test/common/): the desk they work on, the runner's main, and the files
+  # they carry, compiled once for every program of trials.
+  add_library(twa-trials OBJECT test/common/desk.cpp test/common/main.cpp)
+  target_include_directories(twa-trials PUBLIC test/common "${CMAKE_CURRENT_BINARY_DIR}/tal-embedded/twa-trials")
+  target_link_libraries(twa-trials PUBLIC twa-core tal-testing tal-scene)
+  twa_warned(twa-trials)
   # Sounds that ffmpeg made, from the trials of tal, for checking files whole and for their spectra.
-  tal_embedded(twa-test twa::sounds "${TWA_TAL}/tal/test/sounds/stereo.flac" "${TWA_TAL}/tal/test/sounds/tone.flac" "${TWA_TAL}/tal/test/sounds/vbr.mp3"
+  tal_embedded(twa-trials twa::sounds "${TWA_TAL}/tal/test/sounds/stereo.flac" "${TWA_TAL}/tal/test/sounds/tone.flac" "${TWA_TAL}/tal/test/sounds/vbr.mp3"
     "${TWA_TAL}/tal/test/sounds/band.flac" "${TWA_TAL}/tal/test/sounds/lossy.flac" "${TWA_TAL}/tal/test/sounds/upsampled.flac")
   # Media that ffmpeg made (the Dolby Vision configuration put in by hand), and what MediaInfo 24.01
   # says of them, for the full report.
-  tal_embedded(twa-test twa::media test/media/matroska.mkv test/media/mpeg4.mp4 test/media/jpeg.jpg test/media/flac.flac test/media/mpeg_audio.mp3 test/media/dolby_vision.mp4
+  tal_embedded(twa-trials twa::media test/media/matroska.mkv test/media/mpeg4.mp4 test/media/jpeg.jpg test/media/flac.flac test/media/mpeg_audio.mp3 test/media/dolby_vision.mp4
                test/media/hdr10.mkv test/media/mbaff.mp4 test/media/baseline.mkv)
-  tal_embedded(twa-test twa::mediainfo test/mediainfo/matroska_text.txt test/mediainfo/matroska_json.json test/mediainfo/mpeg4_text.txt test/mediainfo/mpeg4_json.json
+  tal_embedded(twa-trials twa::mediainfo test/mediainfo/matroska_text.txt test/mediainfo/matroska_json.json test/mediainfo/mpeg4_text.txt test/mediainfo/mpeg4_json.json
                test/mediainfo/jpeg_text.txt test/mediainfo/jpeg_json.json test/mediainfo/flac_text.txt test/mediainfo/flac_json.json test/mediainfo/mpeg_audio_text.txt
                test/mediainfo/mpeg_audio_json.json test/mediainfo/dolby_vision_text.txt test/mediainfo/dolby_vision_json.json
                test/mediainfo/hdr10_text.txt test/mediainfo/hdr10_json.json test/mediainfo/mbaff_text.txt test/mediainfo/mbaff_json.json test/mediainfo/baseline_text.txt
                test/mediainfo/baseline_json.json)
 
-  # The trials run by CTest (and so by the test presets and the IDEs), from the sources; on Linux
-  # also the script of building said dry: a package for Windows with PDFium from an archive (the
-  # generators of tal first, every switch said, the packages made), a strict debugging build with
-  # its trials, and a word it does not know refused.
+  # The trials run by CTest (and so by the test presets and the IDEs), from the sources: a program
+  # for each area, so that each is built and run on its own (ctest -R <area>) and the areas run
+  # side by side. On Linux also the script of building said dry: a package for Windows with PDFium
+  # from an archive (the generators of tal first, every switch said, the packages made), a strict
+  # debugging build with its trials, and a word it does not know refused.
   enable_testing()
-  add_test(NAME twa-test COMMAND twa-test WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+
+  # The trials of `area`: the program twa-test-<area> of the files in test/<area>/, and a test of
+  # CTest named after the area.
+  function(twa_trials area)
+    file(GLOB sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test/${area}/*.cpp")
+    add_executable(twa-test-${area} ${sources})
+    target_link_libraries(twa-test-${area} PRIVATE twa-trials)
+    twa_warned(twa-test-${area})
+    add_test(NAME ${area} COMMAND twa-test-${area} WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+  endfunction()
+
+  # core: what files and the sources say, names, the sieve, the queue and the journal, without the
+  # screen; ui: the screen, folder cards, windows and properties; films: libraries of films, coming
+  # in, review, suggestions, tidying; music: libraries of music and of memories.
+  twa_trials(core)
+  twa_trials(ui)
+  twa_trials(films)
+  twa_trials(music)
 
   if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
     set(twa_script "${CMAKE_CURRENT_SOURCE_DIR}/scripts/build.cmake")
