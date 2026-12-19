@@ -247,19 +247,19 @@ adresie; adresu spoza listy nie szuka i mówi „Adres nierozpoznany”. Link TM
 serial na tym odcinku. W karcie pozycji (Alt+I) wiersz „Link” w numerach przyjmuje taki adres i
 otwiera porządkowanie biblioteki z tą pozycją szukaną w jej panelu.
 
-Wszystko, co wklejasz albo przenosisz do biblioteki spoza niej, otwiera okno wrzucania i nic się
-nie rusza przed „Wrzuć”. Z lewej pozycje w grupach: wchodzi (✔), już jest (⇄), do rozstrzygnięcia
-(?) i nie wejdzie (✗ program, ↷ album wśród filmów albo film wśród muzyki, – sam śmieć); Spacja
-włącza albo wyłącza pozycję. Z prawej pozycja pod kursorem: tytuł, co to jest i dokąd trafi;
-jej szukanie (Enter albo Ctrl+F przenosi tam kursor, Tab idzie dalej, Esc wraca do pozycji): tytuł
-i rok, o które pytamy (film, serial albo wszystko, Ctrl+F), wyniki źródeł w kolejności zgodności
-(Enter albo cyfra wybiera, Ctrl+Enter wybiera i przechodzi do następnej pozycji do rozstrzygnięcia)
-i szczegóły wyniku pod kursorem; Alt+R pozwala podać nazwę ręcznie w miejscu szukania (Enter
-ustawia, Esc wraca); to, co już jest, porównane
-z tym, co wchodzi (te same bajty albo który lepszy: rozdzielczość, HDR, głębia, kodek, przepływność,
-polski dźwięk i napisy), rozstrzygane klawiszami Z zastąp, O zostaw obie, K do kosza, P pomiń;
-oraz każdy plik z tym, co mówi o nim sito bibliotek (F8, Biblioteka, Sito): wchodzi to, co ma
-rozszerzenie z listy; śmieci (opisy, skróty do stron, próbki, sumy kontrolne, archiwa, obcy .nfo,
+Wszystko, co wklejasz albo przenosisz do biblioteki spoza niej, otwiera okno wrzucania i nic się nie
+rusza przed „Wrzuć”. Z lewej pozycje w grupach: wchodzi (✔), już jest (⇄), do rozstrzygnięcia (?) i
+nie wejdzie (✗ program, ↷ album wśród filmów albo film wśród muzyki, – sam śmieć); Spacja albo
+kliknięcie w pole włącza albo wyłącza pozycję. Z prawej pozycja pod kursorem: tytuł, co to jest i
+dokąd trafi; jej szukanie (Enter albo Ctrl+F przenosi tam kursor, Tab idzie dalej, Esc wraca do
+pozycji): tytuł i rok, o które pytamy (film, serial albo wszystko, Ctrl+F), wyniki źródeł w
+kolejności zgodności (Enter albo cyfra wybiera: pozycja z ✓ odchodzi do swojej grupy, a lista stoi w
+miejscu, z kursorem na następnej; Ctrl+Enter wybiera i przechodzi do następnej pozycji do
+rozstrzygnięcia) i szczegóły wyniku pod kursorem; Alt+R pozwala podać nazwę ręcznie w miejscu
+szukania (Enter ustawia, też z ✓, Esc wraca); to, co już jest, porównane z tym, co wchodzi (te same
+bajty albo który lepszy: rozdzielczość, HDR, głębia, kodek, przepływność, polski dźwięk i napisy),
+rozstrzygane klawiszami Z zastąp, O zostaw obie, K do kosza, P pomiń; oraz każdy plik z tym, co mówi
+o nim sito bibliotek (F8, Biblioteka, Sito): wchodzi to, co ma rozszerzenie z listy; śmieci (opisy, skróty do stron, próbki, sumy kontrolne, archiwa, obcy .nfo,
 obrazek bez nazwy okładki, nieznane rozszerzenie) i programy, blokowane po zawartości bez względu na
 rozszerzenie, przy kopiowaniu zostają tam, gdzie były, a przy przenoszeniu idą razem z pozycją, która
 wchodzi, do kosza biblioteki. Pozycje, które nie wchodzą, zostają na miejscu. Dwie pozycje, które

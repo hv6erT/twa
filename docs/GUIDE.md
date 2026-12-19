@@ -250,16 +250,17 @@ the list is not searched, and twa says "Address not recognized". A link of TMDB 
 the series on that episode. In the card of an item (Alt+I) the row "Link" among the numbers takes
 such an address and opens the tidying of the library with that item searched in its pane.
 
-Whatever is pasted or moved into a library from outside it opens the window of its coming in,
-and nothing moves before "Carry in". At the left the items in groups: coming in (✔), already there
-(⇄), to be decided (?) and not going in (✗ a program, ↷ an album among films or a film among music,
-– junk on its own); Space turns an item in or out. At the right the item under the cursor: its
-title, what it is and where it goes; its search (Enter or Ctrl+F takes the focus there, Tab goes
-on, Esc back to the items): the title and year asked (film, series or both, Ctrl+F), the results of
-the sources in order of their fit (Enter or a digit chooses one, Ctrl+Enter chooses it and goes to
-the next item to be decided) and the details of the one under the cursor; Alt+R gives the name by
-hand in place of the search (Enter sets it, Esc goes back); what is there already compared with
-what comes (the same bytes, or which is
+Whatever is pasted or moved into a library from outside it opens the window of its coming in, and
+nothing moves before "Carry in". At the left the items in groups: coming in (✔), already there (⇄),
+to be decided (?) and not going in (✗ a program, ↷ an album among films or a film among music, –
+junk on its own); Space, or a click on its box, turns an item in or out. At the right the item under
+the cursor: its title, what it is and where it goes; its search (Enter or Ctrl+F takes the focus
+there, Tab goes on, Esc back to the items): the title and year asked (film, series or both, Ctrl+F),
+the results of the sources in order of their fit (Enter or a digit chooses one: the item, with ✓,
+goes to its group, and the list stands where it was, the cursor on the next one; Ctrl+Enter chooses
+it and goes to the next item to be decided) and the details of the one under the cursor; Alt+R gives
+the name by hand in place of the search (Enter sets it, with ✓ too, Esc goes back); what is there
+already compared with what comes (the same bytes, or which is
 better: resolution, HDR, depth, codec, bitrate, Polish sound and subtitles), settled by Z replace, O
 keep both, K to the trash, P skip (in English R, B, T, S); and every file with what the sieve of the
 libraries (F8, Library, Sieve) says of it: what goes in by its ending, junk (notes, links, samples,

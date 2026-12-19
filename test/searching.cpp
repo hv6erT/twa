@@ -214,8 +214,9 @@ TRIAL("Searching: the fit in dots, the results in order, a choice certain") {
 // it shown unasked: the results in order, the dots of their fit, the keys of the search at the
 // foot. Tab goes to the year and on to the results; the cursor resting on a result asks its
 // details, shown under the results. Enter chooses it: the item is named by it and chosen, not
-// marked as named by hand, the result marked ✔ and the head saying where it goes; named by hand,
-// then picked by its digit, the mark goes again.
+// marked as named by hand, the list standing where it was (the cursor on Obsesja, still to be
+// decided); back on it, the result marked ✔ and the head saying where it goes; named by hand, then
+// picked by its digit, the mark goes again.
 TRIAL("Searching: what the sources said shown at once, a result chosen") {
     Desk desk;
     Scene scene{{.screen = {160, 44}}};
@@ -273,6 +274,11 @@ TRIAL("Searching: what the sources said shown at once, a result chosen") {
     SAME(shown.item("Heat [1080p].mkv").known.target, std::string{"Heat (1995)/Heat (1995).mkv"});
     OUGHT(shown.item("Heat [1080p].mkv").chosen);
     OUGHT(!shown.item("Heat [1080p].mkv").manual);
+    SAME(shown.window->item(), std::optional<std::size_t>{shown.at("Obsesja.mkv")});
+
+    shown.window->point(shown.at("Heat [1080p].mkv"));
+    scene.wait(0ms);
+
     SAME(pane->results().results().model().entry(0, 1).text, std::string{"✔"});
     SAME(pane->head().whither(), std::string{"Heat (1995)/Heat (1995).mkv"});
 
@@ -283,6 +289,50 @@ TRIAL("Searching: what the sources said shown at once, a result chosen") {
     shown.intake->pick(shown.at("Heat [1080p].mkv"), 0);
 
     OUGHT(!shown.item("Heat [1080p].mkv").manual);
+}
+
+// An item to be decided picked by the digit of its first candidate leaves the group to be decided
+// for its own, a ✓ after its name, and the list stands where it was: the cursor on the row it was
+// on, another item now.
+TRIAL("Searching: a candidate picked by its digit, the list standing") {
+    Desk desk;
+    Scene scene{{.screen = {160, 44}}};
+
+    shelve(desk);
+
+    Shown shown{desk, scene};
+
+    OUGHT(shown.intake != nullptr);
+
+    if (shown.intake == nullptr) return;
+
+    const std::size_t heat = shown.at("Heat [1080p].mkv");
+
+    SAME(shown.intake->bound(heat), twa::Bound::deciding);
+    OUGHT(!shown.intake->offered(heat).empty());
+
+    shown.window->list().focus();
+    shown.window->point(heat);
+    scene.wait(0ms);
+
+    const std::size_t row = *shown.window->list().current;
+
+    scene.press(Key{U'1'});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(shown.intake->bound(heat) != twa::Bound::deciding && !shown.item("Heat [1080p].mkv").undecided);
+    OUGHT(shown.window->item() != std::optional<std::size_t>{heat});
+    OUGHT(*shown.window->list().current == row || *shown.window->list().current == row + 1);
+
+    const std::vector<std::optional<std::size_t>>& rows = shown.window->rows();
+    const auto decided = std::find(rows.begin(), rows.end(), std::optional<std::size_t>{heat});
+
+    OUGHT(decided != rows.end());
+
+    if (decided == rows.end()) return;
+
+    OUGHT(shown.window->list().model().entry(static_cast<std::size_t>(decided - rows.begin()), 2).text.ends_with(" ✓"));
 }
 
 // An item the sources know nothing of: its results say so. The sources are asked only once the

@@ -1134,6 +1134,19 @@ void Recognition::start(const tal::Path& folder, const std::vector<tal::fs::Entr
     tell_recognizing();
 }
 
+// The sources not asked while `held`, the disk read alone; let go, they are asked of what the disk
+// does not settle in the folder recognized now, once the disk is read.
+void Recognition::hold_sources(bool held) {
+    if (held == sources_held_) return;
+
+    sources_held_ = held;
+
+    if (!held && !running_ && !asking_) {
+        begin_asking(false);
+        tell_recognizing();
+    }
+}
+
 // Gives up recognizing or asking the sources: what waits stays waiting, what the sources answered
 // stays and is kept in the library.
 void Recognition::stop() {
@@ -1196,11 +1209,13 @@ void Recognition::ask_again() {
 }
 
 // Asks the sources, in the background, of what the disk does not settle (`again`: of what is not
-// certain, anew); nothing without sources or with nothing to ask.
+// certain, anew); nothing without sources, while they are held (`hold_sources`), or with nothing to
+// ask.
 void Recognition::begin_asking(bool again) {
-    if (inquiry_ == nullptr) return;
+    if (inquiry_ == nullptr || sources_held_) return;
 
     ++generation_;
+    asking_ = true;
     works_.run(consult_sources(generation_, again));
 }
 
@@ -1358,12 +1373,16 @@ tal::Task<void> Recognition::read_batch(std::shared_ptr<Batch> batch, std::uint6
 
 // Ends a pass of the recognition from the disk; once the last of them ends (`runs_`), in a library of
 // films runs of numbered names taken as episodes (`number_runs`), told, what was seen written to the
-// library, then the sources asked of what the disk does not settle. Nothing once another start or a
+// library, then the sources asked of what the disk does not settle (said to be asked at once, so
+// that nobody takes the recognition for done before they answer). Nothing once another start or a
 // stop came (`generation`).
 tal::Task<void> Recognition::finish(std::uint64_t generation) {
     if (runs_ > 0 && --runs_ > 0) co_return;
 
+    const bool asking = inquiry_ != nullptr && !sources_held_;
+
     running_ = false;
+    asking_ = asking_ || asking;
 
     if (library_.holding == Holding::films) number_runs();
 
@@ -1380,7 +1399,7 @@ tal::Task<void> Recognition::finish(std::uint64_t generation) {
 
     if (generation != generation_) co_return;
 
-    if (inquiry_ != nullptr) co_await consult_sources(generation, false);
+    if (asking) co_await consult_sources(generation, false);
 }
 
 // The entries named as films whose titles end in a number after a separator (" - 05", ".05",
@@ -1435,32 +1454,64 @@ void Recognition::put(const std::string& name, Recognized made) {
     if (const auto at = results_.find(name); at != results_.end()) at->second = std::move(made);
 }
 
-// Asks the sources of every entry the disk does not settle (`Recognized::askable`; `again`: of
-// every one not certain, past the answers kept), one after another, each settled by what they said
-// (`settled`) and told, each waiting at the gate first; what was answered is written to the library
-// now and then and at the end. Nothing once another start or a stop came (`generation`).
-tal::Task<void> Recognition::consult_sources(std::uint64_t generation, bool again) {
-    const std::shared_ptr<Inquiry> inquiry = inquiry_;
+// What the sources are asked of, shared by those asking: the entries by name, the next to ask and
+// how many askers have not ended yet.
+struct Recognition::Questions {
+    std::shared_ptr<Inquiry> inquiry;
     std::vector<std::string> names;
+    std::size_t next = 0;
+    std::size_t left = 0;
+};
+
+// Asks the sources of every entry the disk does not settle (`Recognized::askable`; `again`: of
+// every one not certain, past the answers kept), several entries at once (`ask_some`): each source
+// keeps its own pace, so its rules hold however many ask. Nothing without sources or with nothing
+// to ask.
+tal::Task<void> Recognition::consult_sources(std::uint64_t generation, bool again) {
+    constexpr std::size_t at_once = 4;
+    const auto questions = std::make_shared<Questions>();
+
+    questions->inquiry = inquiry_;
 
     for (const auto& [name, one] : results_) {
         const bool unsure = one.consulted && one.consulted->judged.verdict != Verdict::certain && one.standing != Standing::placed;
 
-        if (one.askable() || (again && unsure)) names.push_back(name);
+        if (one.askable() || (again && unsure)) questions->names.push_back(name);
     }
 
-    if (inquiry == nullptr || names.empty()) co_return;
+    if (questions->inquiry == nullptr || questions->names.empty()) {
+        if (generation == generation_ && asking_) {
+            asking_ = false;
+            tell_recognizing();
+        }
+
+        co_return;
+    }
 
     asking_ = true;
-    to_ask_ = names.size();
+    to_ask_ = questions->names.size();
     asked_ = 0;
+    questions->left = std::min(at_once, questions->names.size());
     tell_recognizing();
 
-    for (const std::string& name : names) {
+    for (std::size_t one = 0; one < questions->left; ++one) works_.run(ask_some(questions, generation, again));
+}
+
+// Asks the sources of the entries of `questions` one after another, the next one not asked yet each
+// time, each waiting at the gate first, settled by what they said (`settled`) and told; what was
+// answered is written to the library now and then, and by the last asker to end at the end, which
+// ends the asking. Nothing once another start or a stop came (`generation`).
+tal::Task<void> Recognition::ask_some(std::shared_ptr<Questions> questions, std::uint64_t generation, bool again) {
+    const std::shared_ptr<Inquiry> inquiry = questions->inquiry;
+
+    while (true) {
         co_await gate_->pass();
 
         if (generation != generation_) co_return;
 
+        if (questions->next >= questions->names.size()) break;
+
+        const std::string name = questions->names[questions->next++];
         const auto found = results_.find(name);
 
         if (found == results_.end()) continue;
@@ -1485,6 +1536,8 @@ tal::Task<void> Recognition::consult_sources(std::uint64_t generation, bool agai
 
         tell_recognizing();
     }
+
+    if (--questions->left > 0) co_return;
 
     co_await inquiry->keep();
 

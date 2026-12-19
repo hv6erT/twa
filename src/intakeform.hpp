@@ -193,6 +193,8 @@ private:
 
     void throw_out(std::size_t item);
 
+    void stand_at(std::size_t row);
+
     void lift(std::size_t row);
 
     bool mark_suggestion(Mark how);

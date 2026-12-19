@@ -31,6 +31,9 @@ namespace twa {
 
 namespace {
 
+// What follows the name of an item decided in the window.
+constexpr std::string_view settled_sign = "✓";
+
 // The library at `root` by its name, or its path when it has none.
 std::string library_name(const tal::Path& root) { return root.name().empty() ? root.text() : std::string{root.name()}; }
 
@@ -433,23 +436,25 @@ private:
 };
 
 // The window of the entries `intake` weighs, in the class "intake", titled with the library they go
-// into. Under the title where they come from and whether they are copied or moved, and while they
-// are weighed, a spinner and how far it got. At the left the items in groups (coming in, there
-// already, to be decided, not going in; under review last those in their place, faint), each with
-// its box (■ in, □ not, none for one that cannot go in or is in its place), its sign (`bound_sign`)
-// and its name (crossed when it does not go in). At the right the item under the cursor
-// (`ItemPane`). At the foot how many go in and how many files stay behind, "Cancel" and "Carry in
-// N" (Ctrl+Enter), and the line of the keys where the focus is (`show_keys`). Space turns the item
-// in or out, Enter (as Ctrl+F) or Tab goes to its search (`start_search`), Esc there comes back, a
-// result chosen names it (`name_chosen`), Alt+R asks for its name by hand in the pane
-// (`name_offered`, `name_by_hand`), PgUp and PgDn scroll the pane; the window closes as "Carry in"
-// starts (`Intake::run`). Under review, with the library's `suggestions`: their groups follow those
-// to be put right, each suggestion a line with its figure at the right and in detail in the pane
-// (`ItemPane::show_suggestion`), the marks last; Enter on the heading of a group folds or unfolds
-// it, the library keeping the groups folded (`keep_folds`); the keys of a suggestion as
-// `take_suggestion_key` says. Del on an item, or its row carried with the mouse onto the bin that
-// takes the place of the foot meanwhile (`lift`), throws it out into the library's trash at once
-// (`throw_out`); the items thrown out and their suggestions are no more listed.
+// into. Under the title where they come from and whether they are copied or moved, and at the
+// right, while they are weighed, a spinner and how far it got. At the left the items in groups
+// (coming in, there already, to be decided, not going in; under review last those in their place,
+// faint), each with its box (■ in, □ not, none for one that cannot go in or is in its place), its
+// sign (`bound_sign`) and its name (crossed when it does not go in; ✓ after it once decided in the
+// window). At the right the item under the cursor (`ItemPane`). At the foot how many go in and how
+// many files stay behind, "Cancel" and "Carry in N" (Ctrl+Enter), and the line of the keys where
+// the focus is (`show_keys`). Space, or a click on its box, turns the item in or out, Enter (as
+// Ctrl+F) or Tab goes to its search (`start_search`), Esc there comes back, a result chosen names
+// it (`name_chosen`; it, a digit and a name by hand leave the list where it was, `stand_at`), Alt+R
+// asks for its name by hand in the pane (`name_offered`, `name_by_hand`), PgUp and PgDn scroll the
+// pane; the window closes as "Carry in" starts (`Intake::run`). Under review, with the library's
+// `suggestions`: their groups follow those to be put right, each suggestion a line with its figure
+// at the right and in detail in the pane (`ItemPane::show_suggestion`), the marks last; Enter on
+// the heading of a group folds or unfolds it, the library keeping the groups folded (`keep_folds`);
+// the keys of a suggestion as `take_suggestion_key` says. Del on an item, or its row carried with
+// the mouse onto the bin that takes the place of the foot meanwhile (`lift`), throws it out into
+// the library's trash at once (`throw_out`); the items thrown out and their suggestions are no more
+// listed.
 IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestions> suggestions)
     : Form(intake->reviewing() ? said::review::title(library_name(intake->root())) : said::intake::title(library_name(intake->root()))),
       intake_(std::move(intake)),
@@ -465,11 +470,8 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
     busy_ = &top.children().add<tal::Label>();
     busy_->add_class("busy");
     busy_->elide = tal::Elide::end;
+    busy_->justify = tal::Edge::end;
     busy_->set_share(tal::Share{1, 0});
-
-    tal::Label& sieve = top.children().add<tal::Label>(said::intake::sieve());
-
-    sieve.add_class("hint");
     (void)body().children().add<tal::Rule>();
 
     tal::Row& sides = body().children().add<tal::Row>(1);
@@ -587,7 +589,13 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
         },
         tal::Phase::capture));
     heard_.add(list_->on<RowClicked>([this](RowClicked& what) {
-        if (what.x <= 1 && intake_->reviewing() && what.row < lines_.size() && lines_[what.row].kind == Line::Kind::group) fold(lines_[what.row].group);
+        if (what.row >= lines_.size()) return;
+
+        const Line clicked = lines_[what.row];
+
+        if (what.x <= 1 && intake_->reviewing() && clicked.kind == Line::Kind::group) fold(clicked.group);
+        else if (what.x == 0 && clicked.kind == Line::Kind::item) intake_->toggle(clicked.at);
+        else if (const Suggestion* one = suggestion(); what.x == 0 && one != nullptr && one->group == Suggested::remove) (void)take_suggestion_key(*tal::Key::from_string("Space"));
     }));
     heard_.add(list_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         if (take_folding_key(what.key) || take_suggestion_key(what.key)) {
@@ -610,7 +618,12 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
         if (letter >= U'1' && letter <= U'9' && what.key.mods() == tal::Mods{}) {
             what.take();
 
-            if (at && !pane_->pick(static_cast<std::size_t>(letter - U'1'))) intake_->pick(*at, static_cast<std::size_t>(letter - U'1'));
+            if (at && !pane_->pick(static_cast<std::size_t>(letter - U'1'))) {
+                const std::size_t row = *list_->current;
+
+                intake_->pick(*at, static_cast<std::size_t>(letter - U'1'));
+                stand_at(row);
+            }
 
             return;
         }
@@ -847,9 +860,18 @@ void IntakeForm::throw_out(std::size_t item) {
     const std::size_t row = *list_->current;
 
     intake_->throw_out(item, named_of(intake_->items()[item], false));
+
+    if (standing) stand_at(row);
+    else show();
+}
+
+// The list shown as the intake stands now, the cursor on the row `row` it stood on, whatever line
+// is there now (past a heading onto the line under it), or on the last: after a decision the list
+// stays where it was, the item decided going to its group.
+void IntakeForm::stand_at(std::size_t row) {
     show();
 
-    if (!standing || lines_.empty()) return;
+    if (lines_.empty()) return;
 
     std::size_t at = std::min(row, lines_.size() - 1);
 
@@ -932,12 +954,14 @@ std::string IntakeForm::name_offered(std::size_t item) const {
 }
 
 // The name `text` typed by hand for the item under the cursor: it goes in under it (`Intake::name`),
-// marked as named by hand, the pane back to its search and the focus to the list; or the pane says
-// what a name wants.
+// marked as named by hand, the pane back to its search and the focus to the list, which stays
+// where it was (`stand_at`); or the pane says what a name wants.
 void IntakeForm::name_by_hand(const std::string& text) {
     const std::optional<std::size_t> at = item();
 
     if (!at) return;
+
+    const std::size_t row = *list_->current;
 
     if (!intake_->name(*at, text)) {
         pane_->name_refused(intake_->library().holding == Holding::music ? said::search::manual_unparsed_music() : said::search::manual_unparsed());
@@ -947,13 +971,14 @@ void IntakeForm::name_by_hand(const std::string& text) {
 
     (void)pane_->return_to_search();
     list_->focus();
+    stand_at(row);
 }
 
 // The item under the cursor named as `made` (a result chosen in its pane): a series chosen for a
 // file whose name does not say its episode, while files of the batch are such, pairs them with its
-// episodes in the pane (`ItemPane::pair_episodes`), the focus going there; anything else names the item
-// (`Intake::identify`), and with `next` the cursor goes to the next item still to be decided, the
-// focus to its search.
+// episodes in the pane (`ItemPane::pair_episodes`), the focus going there; anything else names the
+// item (`Intake::identify`), and with `next` the cursor goes to the next item still to be decided,
+// the focus to its search; without, the list stays where it was (`stand_at`).
 void IntakeForm::name_chosen(Recognized made, bool next) {
     const std::optional<std::size_t> at = item();
 
@@ -965,19 +990,24 @@ void IntakeForm::name_chosen(Recognized made, bool next) {
         return;
     }
 
+    const std::size_t row = *list_->current;
+
     intake_->identify(*at, std::move(made));
 
     if (next) move_onward(*at);
+    else stand_at(row);
 }
 
 // The item under the cursor named by the release `release` (chosen in its pane): an album names
 // its folder and its tracks by it (`Intake::choose_release`), or the pane says why it cannot; a
 // track alone is named "Artist - Album (Year)" (`Intake::name`). With `next` the cursor goes on as
-// for a work (`move_onward`).
+// for a work (`move_onward`); without, the list stays where it was (`stand_at`).
 void IntakeForm::name_by_release(const AlbumRelease& release, bool next) {
     const std::optional<std::size_t> at = item();
 
     if (!at) return;
+
+    const std::size_t row = *list_->current;
 
     if (intake_->items()[*at].foldered) {
         std::string why = intake_->choose_release(*at, release);
@@ -994,6 +1024,7 @@ void IntakeForm::name_by_release(const AlbumRelease& release, bool next) {
     }
 
     if (next) move_onward(*at);
+    else stand_at(row);
 }
 
 // The cursor to the next item after `item` still to be decided, the focus to its search.
@@ -1131,9 +1162,10 @@ bool IntakeForm::add_group_heading(ListDrawn& into, const std::string& group, co
     return !folded;
 }
 
-// Adds to `into` the items bound as `group` under its heading (`add_group_heading`), each with its box (when it
-// may be chosen), its sign and its name, faint when it is not chosen; of the items in their place
-// the containers and those kept back are left out.
+// Adds to `into` the items bound as `group` under its heading (`add_group_heading`), each with its
+// box (when it may be chosen), its sign and its name, faint when it is not chosen, with ✓ (in the
+// part "ok") once decided in the window; of the items in their place the containers and those kept
+// back are left out.
 void IntakeForm::list_bound(ListDrawn& into, Bound group) {
     const Intake& intake = *intake_;
     const bool review = intake.reviewing();
@@ -1171,10 +1203,16 @@ void IntakeForm::list_bound(ListDrawn& into, Bound group) {
         const std::string faint = placed ? "out" : one.chosen ? std::string{} : "off";
         const bool away = lifted_ == at;
         const std::string carried = away ? "source" : std::string{};
+        const bool settled = one.decided.has_value() && !one.remembered;
+        std::vector<tal::Mark> marks;
+
+        if (!faint.empty() && !away) marks.push_back(tal::Mark{0, named_as.size(), faint, {}});
+
+        if (settled && !away) marks.push_back(tal::Mark{named_as.size() + 1, settled_sign.size(), "ok", {}});
 
         into.rows.push_back({tal::Entry{!boxed ? " " : one.chosen ? "■" : "□", carried, {}, tal::Elide::none, false},
                              tal::Entry{sign, away ? carried : sign_part, {}, tal::Elide::none, false},
-                             tal::Entry{named_as, carried, faint.empty() || away ? std::vector<tal::Mark>{} : std::vector<tal::Mark>{tal::Mark{0, named_as.size(), faint, {}}}, tal::Elide::end, false}});
+                             tal::Entry{settled ? named_as + " " + std::string{settled_sign} : named_as, carried, std::move(marks), tal::Elide::end, false}});
         into.lines.push_back(Line{Line::Kind::item, at, group_word(group)});
         into.items.push_back(at);
     }

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -25,6 +26,7 @@
 #include "desk.hpp"
 #include "gate.hpp"
 #include "intake.hpp"
+#include "folder.hpp"
 #include "intakeform.hpp"
 #include "itempane.hpp"
 #include "journal.hpp"
@@ -583,6 +585,116 @@ TRIAL("Reviewing: a second copy suggested to remove, thrown away and taken back"
     OUGHT(!row_of("remove:Upał (1995)").has_value());
     SAME(shown.window->suggestions()->marks().size(), std::size_t{1});
     SAME(shown.window->suggestions()->marks().front().mark, twa::Mark::keep);
+}
+
+// A click on the box of an item turns it out and in, as Space does.
+TRIAL("Reviewing: a click on the box turns an item out and in") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    stock_library(desk);
+
+    Shown shown{desk, scene};
+
+    if (shown.review() == nullptr) {
+        OUGHT(false);
+
+        return;
+    }
+
+    UNTIL(desk.loop, !shown.window->suggestions()->counting());
+    shown.settle();
+
+    const std::optional<tal::Spot> ronin = scene.where("Ronin (1998)");
+
+    OUGHT(ronin.has_value() && shown.item("Ronin (1998)").chosen);
+
+    if (!ronin) return;
+
+    scene.click(tal::Spot{ronin->x - 4, ronin->y});
+    shown.settle();
+
+    OUGHT(!shown.item("Ronin (1998)").chosen);
+
+    scene.wait(1s);
+    scene.click(tal::Spot{ronin->x - 4, ronin->y});
+    shown.settle();
+
+    OUGHT(shown.item("Ronin (1998)").chosen);
+}
+
+// The disk of the library read whole before the sources are asked: with the network held, its three
+// folders are gone through and Seksmisja, in "Polskie", known by its description, is there already;
+// then the sources are asked of the six films in "Nowe" the disk does not settle, four films at
+// once. Once the network answers, every one of them has what the sources said.
+TRIAL("Reviewing: the disk read whole before the sources, asked four at once") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+
+    desk.make_folder("/Filmy");
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+
+    const std::vector<std::string> films{"Heat", "Ronin", "Alien", "Diuna", "Solaris", "Obsesja"};
+
+    for (const std::string& one : films) {
+        desk.make_folder("/Filmy/Nowe/" + one);
+        desk.write_file("/Filmy/Nowe/" + one + "/" + one + ".mkv", "f");
+    }
+
+    write_film(desk, "/Filmy/Polskie/Seksmisja (1984)", "Seksmisja (1984)", "1984", 800, true);
+    desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+    desk.web->script = {{"/search/", 200, R"({"results": []})"}};
+
+    Shown shown{desk, scene};
+    const auto* card = dynamic_cast<const twa::FolderCard*>(shown.screen->workspace().active()->card());
+
+    OUGHT(card != nullptr && card->recognition() != nullptr);
+
+    if (card == nullptr || card->recognition() == nullptr) return;
+
+    UNTIL(desk.loop, !card->recognition()->running() && !card->recognition()->asking());
+    shown.settle();
+
+    const std::size_t before = desk.web->asked.size();
+
+    desk.web->hold();
+    scene.press(*Key::from_string("Alt+U"));
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    auto* window = dynamic_cast<twa::IntakeForm*>(shown.layers->top());
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    shown.window = window;
+    shown.intake = window->intake();
+
+    const auto searched = [&desk, before] {
+        std::set<std::string> titles;
+
+        for (std::size_t at = before; at < desk.web->asked.size(); ++at)
+            if (const std::string address = desk.web->asked[at].url.text(); address.find("/search/movie") != std::string::npos) {
+                const std::size_t from = address.find("query=") + 6;
+
+                titles.insert(address.substr(from, address.find('&', from) - from));
+            }
+
+        return titles.size();
+    };
+
+    SAME(shown.intake->folders_known(), std::size_t{3});
+    SAME(shown.intake->folders_seen(), std::size_t{3});
+    OUGHT(std::any_of(shown.intake->items().begin(), shown.intake->items().end(), [](const twa::Intake::Item& one) { return one.name == "Seksmisja (1984)"; }));
+    SAME(searched(), std::size_t{4});
+
+    desk.web->pass();
+    desk.web->release();
+    UNTIL(desk.loop, !shown.intake->recognizing());
+    shown.settle();
+
+    for (const std::string& one : films) OUGHT(shown.item(one).found.consulted.has_value());
 }
 
 // An item under review thrown out at once into the library's trash: Del on Ronin, its key said in

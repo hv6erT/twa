@@ -2412,62 +2412,59 @@ void Suggestions::sift() {
     });
 }
 
+// The films asked for their collections, shared by those asking: the films, the next to ask, how
+// many askers have not ended yet, what was found and how many answered or failed, and the end of the
+// last asker.
+struct Suggestions::Collecting {
+    std::shared_ptr<Inquiry> inquiry;
+    std::vector<const Appraised*> films;
+    std::size_t next = 0;
+    std::size_t left = 0;
+    std::map<std::string, std::vector<OwnedPart>> owned;
+    std::size_t answered = 0;
+    std::size_t failed = 0;
+    tal::Pending<void> ended;
+};
+
 // The parts the library lacks of the collections its films (`titles`) belong to, ratings weighed
 // against `prior` (`collection_suggested`): each film known by a number asked for its collection,
-// each collection of two films or more for its parts, through the recognition's inquiry with its
-// answers kept for 30 days; counted as it goes (`inquired`). Without a key the asking stops, and
-// what was not asked is said (`unasked`).
+// several films at once (`ask_collections`), each collection of two films or more for its parts,
+// through the recognition's inquiry with its answers kept for 30 days; counted as it goes
+// (`inquired`). Without a key the asking stops, and what was not asked is said (`unasked`).
 tal::Task<void> Suggestions::find_collections(std::vector<Appraised> titles, RatingPrior prior) {
     constexpr std::chrono::days fresh{30};
+    constexpr std::size_t at_once = 4;
     const std::shared_ptr<Recognition>& recognition = intake_->recognition();
 
     if (recognition == nullptr || recognition->inquiry() == nullptr) co_return;
 
     const std::shared_ptr<Inquiry> inquiry = recognition->inquiry();
-    std::vector<const Appraised*> films;
+    const auto collecting = std::make_shared<Collecting>();
+
+    collecting->inquiry = inquiry;
 
     for (const Appraised& one : titles)
-        if (one.form == Form::film && !one.keys.empty()) films.push_back(&one);
+        if (one.form == Form::film && !one.keys.empty()) collecting->films.push_back(&one);
 
     inquiring_ = Inquiring::collections;
     inquired_ = 0;
-    to_inquire_ = films.size();
+    to_inquire_ = collecting->films.size();
     unasked_ = Unasked::none;
     tell_changed();
 
-    std::map<std::string, std::vector<OwnedPart>> owned;
-    std::size_t answered = 0;
-    std::size_t failed = 0;
+    if (!collecting->films.empty()) {
+        tal::Scope askers;
 
-    for (const Appraised* one : films) {
-        co_await intake_->gate()->pass();
+        collecting->left = std::min(at_once, collecting->films.size());
 
-        std::vector<Identity> known;
+        for (std::size_t one = 0; one < collecting->left; ++one) askers.run(ask_collections(collecting));
 
-        for (const std::string& key : one->keys)
-            if (const std::size_t colon = key.find(':'); colon != std::string::npos) known.push_back(Identity{key.substr(0, colon), key.substr(colon + 1)});
-
-        try {
-            const Collected found = co_await inquiry->collected(std::move(known), fresh);
-
-            ++answered;
-
-            if (!found.collection.empty()) owned[found.collection].push_back(OwnedPart{found.film, one->place, one->item});
-        } catch (const tal::Trouble& why) {
-            ++failed;
-
-            if (why.kind() == tal::Kind::refused) {
-                unasked_ = Unasked::keyless;
-
-                break;
-            }
-        }
-
-        ++inquired_;
-        tell_changed();
+        co_await collecting->ended.task();
     }
 
-    if (unasked_ == Unasked::none && answered == 0 && failed > 0) unasked_ = Unasked::unanswered;
+    const std::map<std::string, std::vector<OwnedPart>>& owned = collecting->owned;
+
+    if (unasked_ == Unasked::none && collecting->answered == 0 && collecting->failed > 0) unasked_ = Unasked::unanswered;
 
     const std::chrono::sys_days today = std::chrono::floor<std::chrono::days>(clock_->calendar());
 
@@ -2492,6 +2489,42 @@ tal::Task<void> Suggestions::find_collections(std::vector<Appraised> titles, Rat
     inquiring_ = Inquiring::none;
     sift();
     tell_changed();
+}
+
+// Asks the films of `collecting` for their collections one after another, the next one not asked
+// yet each time, each waiting at the gate first, counted as it goes; a key refused stops every
+// asker (`unasked`). The last asker to end ends the asking.
+tal::Task<void> Suggestions::ask_collections(std::shared_ptr<Collecting> collecting) {
+    constexpr std::chrono::days fresh{30};
+
+    while (unasked_ != Unasked::keyless) {
+        co_await intake_->gate()->pass();
+
+        if (collecting->next >= collecting->films.size() || unasked_ == Unasked::keyless) break;
+
+        const Appraised* one = collecting->films[collecting->next++];
+        std::vector<Identity> known;
+
+        for (const std::string& key : one->keys)
+            if (const std::size_t colon = key.find(':'); colon != std::string::npos) known.push_back(Identity{key.substr(0, colon), key.substr(colon + 1)});
+
+        try {
+            const Collected found = co_await collecting->inquiry->collected(std::move(known), fresh);
+
+            ++collecting->answered;
+
+            if (!found.collection.empty()) collecting->owned[found.collection].push_back(OwnedPart{found.film, one->place, one->item});
+        } catch (const tal::Trouble& why) {
+            ++collecting->failed;
+
+            if (why.kind() == tal::Kind::refused) unasked_ = Unasked::keyless;
+        }
+
+        ++inquired_;
+        tell_changed();
+    }
+
+    if (--collecting->left == 0) collecting->ended.settle();
 }
 
 // The studio albums the library lacks of the artists it holds three albums of or more

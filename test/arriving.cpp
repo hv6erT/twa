@@ -597,12 +597,14 @@ TRIAL("Arriving: a poster loads in its frame in the window, then says it cannot 
     OUGHT(!window->picture().loading() && broken());
 }
 
-// W8c. Copied in: Enter on the film without a year goes to its search in the pane (W9b), and
-// Alt+R there asks its name in the pane in place of the search (W9e); a title without a year is
-// refused there, the pane saying what it wants, and one with a year names the film, chosen, the
-// focus back on the list, and it goes in under it (Ctrl+Enter); the copy keeps what it came from. Esc closes the window and
-// nothing moves. Entries from inside the library move as they always did, without a window. A film
-// the disk knows nothing of waits, not chosen, until Space turns it in.
+// W8c. Copied in: Enter on the film without a year goes to its search in the pane (W9b), and Alt+R
+// there asks its name in the pane in place of the search (W9e); a title without a year is refused
+// there, the pane saying what it wants, and one with a year names the film, chosen, the focus back
+// on the list, which stays where it was (the film decided goes up among those coming in, the cursor
+// on the last row, now Diuna's), and it goes in under it (Ctrl+Enter); the copy keeps what it came
+// from. Esc closes the window and nothing moves. Entries from inside the library move as they
+// always did, without a window. A film the disk knows nothing of waits, not chosen, until Space
+// turns it in.
 TRIAL("Arriving: copied in, a title given in the window, from inside the library as before") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
@@ -654,8 +656,7 @@ TRIAL("Arriving: copied in, a title given in the window, from inside the library
     OUGHT(shown.top<twa::IntakeForm>() == window);
     SAME(shown.item("Heat [1080p].mkv").known.target, std::string{"Heat (1995)/Heat (1995).mkv"});
     OUGHT(shown.item("Heat [1080p].mkv").chosen && shown.item("Heat [1080p].mkv").manual);
-    SAME(window->item(), std::optional<std::size_t>{shown.index("Heat [1080p].mkv")});
-    SAME(window->heading(), std::string{"Heat (1995)"});
+    SAME(window->item(), std::optional<std::size_t>{shown.index("Diuna.2021.2160p.WEB-DL.mkv")});
 
     scene.press(*tal::Key::from_string("Ctrl+Enter"));
     shown.settle();
@@ -2401,8 +2402,9 @@ TRIAL("Arriving: the pane of an item scrolls, its head staying over it in one li
 }
 
 // W9a, R: while the sources are asked, an item not yet recognized says so with the spinner in the
-// list and in its chips, and the top of the window how far the recognizing got; the spinner turns
-// a frame every tenth of a second, all in step; once the sources answer, none of it.
+// list and in its chips, and the top of the window, at its right, how far the recognizing got; the
+// spinner turns a frame every tenth of a second, all in step; once the sources answer (at the pace
+// each source keeps), none of it.
 TRIAL("Arriving: an item being recognized says so with a turning spinner") {
     Desk desk;
     Scene scene{{.screen = {140, 44}}};
@@ -2425,6 +2427,10 @@ TRIAL("Arriving: an item being recognized says so with a turning spinner") {
 
     OUGHT(intake.recognizing());
     OUGHT(spinner_first(window->busy()));
+
+    const std::optional<tal::Spot> busy = scene.where(window->busy());
+
+    OUGHT(busy.has_value() && busy->x > 70);
     SAME(twa::bound_sign(intake, heat, twa::spinner_frame(3)), std::string{twa::spinner_frame(3)});
 
     window->point(heat);
@@ -2448,9 +2454,9 @@ TRIAL("Arriving: an item being recognized says so with a turning spinner") {
     OUGHT(sign.has_value());
 
     desk.web->release();
+    UNTIL(desk.loop, !intake.recognizing());
     shown.settle();
 
-    OUGHT(!intake.recognizing());
     SAME(window->busy(), std::string{});
     OUGHT(!spinner_first(twa::bound_sign(intake, heat, twa::spinner_frame(0))));
 }

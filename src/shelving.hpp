@@ -163,6 +163,8 @@ public:
 
     [[nodiscard]] const Reads& reads() const { return reads_; }
 
+    void hold_sources(bool held);
+
     void stop();
 
     [[nodiscard]] const Recognized* of(std::string_view name) const;
@@ -197,6 +199,8 @@ public:
 private:
     struct Batch;
 
+    struct Questions;
+
     [[nodiscard]] tal::Task<void> recognize(std::vector<tal::fs::Entry> waiting, std::uint64_t generation, bool again);
 
     [[nodiscard]] tal::Task<void> read_batch(std::shared_ptr<Batch> batch, std::uint64_t generation);
@@ -225,6 +229,8 @@ private:
 
     [[nodiscard]] tal::Task<void> consult_sources(std::uint64_t generation, bool again);
 
+    [[nodiscard]] tal::Task<void> ask_some(std::shared_ptr<Questions> questions, std::uint64_t generation, bool again);
+
     void begin_asking(bool again);
 
     void keep_replies();
@@ -244,6 +250,7 @@ private:
     std::shared_ptr<Gate> gate_ = std::make_shared<Gate>();
     std::map<std::string, std::pair<std::uint64_t, std::chrono::system_clock::time_point>> stamps_;
     bool asking_ = false;
+    bool sources_held_ = false;
     std::size_t to_ask_ = 0;
     std::size_t asked_ = 0;
     tal::Path folder_;

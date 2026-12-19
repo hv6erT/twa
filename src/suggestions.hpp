@@ -496,6 +496,10 @@ private:
 
     [[nodiscard]] tal::Task<void> find_collections(std::vector<Appraised> titles, RatingPrior prior);
 
+    struct Collecting;
+
+    [[nodiscard]] tal::Task<void> ask_collections(std::shared_ptr<Collecting> collecting);
+
     [[nodiscard]] tal::Task<void> find_discographies();
 
     [[nodiscard]] tal::Task<void> find_creators(std::vector<Appraised> titles, RatingPrior prior, std::vector<std::uint32_t> counted);

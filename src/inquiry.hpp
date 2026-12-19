@@ -161,6 +161,10 @@ private:
     std::vector<std::size_t> asked_;
     std::vector<std::optional<tal::Trouble>> refused_;
     bool opened_ = false;
+    bool opening_ = false;
+    std::vector<tal::Pending<void>> openers_;
+    bool keeping_ = false;
+    bool kept_again_ = false;
 };
 
 }

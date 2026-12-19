@@ -154,10 +154,23 @@ void Intake::add_items(const std::vector<tal::fs::Entry>& entries) {
 
 // The review going down the library folder by folder from its root, each folder waiting at the gate
 // first (`gate`), what the queue works on left out (`set_occupied`): the items of each recognized
-// (`await_recognition`), each folder that only holds others (`container_of`) gone into in turn, the
-// rest weighed (`take_recognized`); the folder looked at and the folders known so far are counted.
+// from the disk (`await_recognition`), the sources not asked yet, so that the disk never waits for
+// the network; each folder that only holds others (`container_of`) gone into in turn, the rest
+// weighed (`take_recognized`); the folder looked at and the folders known so far are counted. Then
+// the sources (of a library of films, held meanwhile): asked of the folder read last, then of every
+// other folder with an item the disk does not settle, read again from what was seen of the disk.
 tal::Task<void> Intake::survey() {
+    struct Read {
+        tal::Path folder;
+        std::vector<tal::fs::Entry> entries;
+        bool askable = false;
+    };
+
     std::vector<tal::Path> folders{root_};
+    std::vector<Read> read;
+    const bool asking = recognition_->inquiry() != nullptr;
+
+    if (asking) recognition_->hold_sources(true);
 
     for (std::size_t at = 0; at < folders.size(); ++at) {
         co_await gate_->pass();
@@ -193,6 +206,30 @@ tal::Task<void> Intake::survey() {
         }
 
         take_recognized();
+
+        const bool askable = std::any_of(items_.begin() + static_cast<std::ptrdiff_t>(first), items_.end(), [this](const Item& one) {
+            const Recognized* said = recognition_->of(one.name);
+
+            return !one.container && said != nullptr && said->askable();
+        });
+
+        read.push_back(Read{folder, std::move(entries), askable});
+    }
+
+    if (asking) {
+        recognition_->hold_sources(false);
+        co_await await_recognition();
+        take_recognized();
+
+        for (const Read& one : read) {
+            if (!one.askable || one.folder.same(recognition_->folder())) continue;
+
+            co_await gate_->pass();
+
+            recognition_->start(one.folder, one.entries);
+            co_await await_recognition();
+            take_recognized();
+        }
     }
 
     surveying_ = false;
@@ -523,8 +560,8 @@ void Intake::settle(std::size_t item, Settling how) {
 }
 
 // The candidate at `place` of those offered the item `item` (`offered`), picked by hand: the item
-// named by it (`settled`) goes in, and is compared anew with what is there; nothing for a place
-// there is not, or a candidate that leaves it unnamed.
+// named by it (`settled`) goes in, decided, and is compared anew with what is there; nothing for a
+// place there is not, or a candidate that leaves it unnamed.
 void Intake::pick(std::size_t item, std::size_t place) {
     if (running_ || item >= items_.size() || items_[item].kept != Kept::none) return;
 
@@ -545,6 +582,7 @@ void Intake::pick(std::size_t item, std::size_t place) {
     one.picked = order[place];
     one.alone.reset();
     one.manual = false;
+    one.undecided = false;
     one.chosen = one.known.standing == Standing::moving;
     one.touched = true;
     one.clash.reset();
@@ -553,8 +591,8 @@ void Intake::pick(std::size_t item, std::size_t place) {
 }
 
 // The title and year `given` for the item `item`, typed by hand (`retitled`), or chosen of a search
-// of the sources when not `by_hand`: it goes in under that name, compared anew with what is there. False when the name says too little (a film without a
-// year), the item as it was.
+// of the sources when not `by_hand`: it goes in under that name, decided, compared anew with what
+// is there. False when the name says too little (a film without a year), the item as it was.
 bool Intake::name(std::size_t item, const std::string& given, bool by_hand) {
     if (running_ || item >= items_.size() || items_[item].kept != Kept::none) return false;
 
@@ -569,6 +607,7 @@ bool Intake::name(std::size_t item, const std::string& given, bool by_hand) {
     one.decided = Decision{{}, {}, given, by_hand, {}};
     one.remembered = false;
     one.manual = by_hand;
+    one.undecided = false;
     one.chosen = one.known.standing == Standing::moving;
     one.touched = true;
     one.toggled = false;

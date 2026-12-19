@@ -1424,7 +1424,6 @@
     "alone_chip": "chosen alone · {}%",
     "remembered_chip": "as before",
     "title": "Into the library {}",
-    "sieve": "Sieve: F9 → Library",
     "from_moving": "from {} · moves",
     "from_copying": "from {} · copies",
     "go": "Carry in {}",

@@ -374,7 +374,8 @@ void Replies::keep(const std::string& key, Reply given) {
 }
 
 // Writes the answers kept, when they changed, to their file: beside it first and then renamed onto
-// it (the atomic write of the files), so a write cut short leaves the file there was whole.
+// it (the atomic write of the files), so a write cut short leaves the file there was whole. What
+// is kept while it writes waits for the next write; a write that fails leaves them changed.
 tal::Task<void> Replies::write() {
     if (!changed_) co_return;
 
@@ -400,9 +401,15 @@ tal::Task<void> Replies::write() {
 
     const tal::Path file = replies_file(root_, source_);
 
-    co_await files_->make(file.parent());
-    co_await files_->write(file, tal::bytes(tal::json::written(record, true)), tal::fs::Writing{tal::fs::Conflict::replace, true});
     changed_ = false;
+
+    try {
+        co_await files_->make(file.parent());
+        co_await files_->write(file, tal::bytes(tal::json::written(record, true)), tal::fs::Writing{tal::fs::Conflict::replace, true});
+    } catch (const tal::Trouble&) {
+        changed_ = true;
+        throw;
+    }
 }
 
 // The candidate the sources speak for the most, or none when they gave none.
@@ -1185,23 +1192,61 @@ tal::Task<std::vector<Poster>> Inquiry::covers(std::vector<Identity> known) {
 }
 
 // Writes what the sources answered anew to the files of the library; a file that cannot be written
-// is passed (the answers are asked again another time).
+// is passed (the answers are asked again another time). Asked to keep while it writes, as several
+// ask at once, it writes once more after, so that one write never overtakes another.
 tal::Task<void> Inquiry::keep() {
-    for (const std::unique_ptr<Replies>& one : replies_) {
-        try {
-            co_await one->write();
-        } catch (const tal::Trouble&) {
-        }
+    if (keeping_) {
+        kept_again_ = true;
+
+        co_return;
     }
+
+    keeping_ = true;
+
+    do {
+        kept_again_ = false;
+
+        for (const std::unique_ptr<Replies>& one : replies_) {
+            try {
+                co_await one->write();
+            } catch (const tal::Trouble&) {
+            }
+        }
+    } while (kept_again_);
+
+    keeping_ = false;
 }
 
-// Reads the answers kept, the first time it is asked.
+// Reads the answers kept, the first time it is asked; those who ask while they are read wait for
+// them, so that nobody asks the sources of what is kept. A read given up (its asker stopped) lets
+// the next who waits read them.
 tal::Task<void> Inquiry::open_kept() {
+    while (opening_ && !opened_) {
+        tal::Pending<void> waiting;
+
+        openers_.push_back(waiting);
+        co_await waiting.task();
+    }
+
     if (opened_) co_return;
 
-    opened_ = true;
+    struct Opening {
+        Inquiry& owner;
+
+        ~Opening() {
+            owner.opening_ = false;
+
+            for (tal::Pending<void>& one : std::exchange(owner.openers_, {})) one.settle();
+        }
+    };
+
+    opening_ = true;
+
+    const Opening opening{*this};
 
     for (const std::unique_ptr<Replies>& one : replies_) co_await one->read();
+
+    opened_ = true;
 }
 
 // The candidates the source at `source` gives for the question `key`: a title (`query`) or a
