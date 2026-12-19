@@ -117,6 +117,14 @@ public:
 
     [[nodiscard]] bool in_folder() const { return !computer() && !in_trash() && !in_archive(); }
 
+    [[nodiscard]] bool archive_writable() const { return archive_.has_value() && archive_->writable(); }
+
+    [[nodiscard]] bool changeable() const { return in_folder() || archive_writable(); }
+
+    [[nodiscard]] tal::Path archive_place() const { return archive_ ? archive_->where() : tal::Path{}; }
+
+    void expect(std::string name) { expected_ = std::move(name); }
+
     [[nodiscard]] const tal::archive::Member* member_of(const tal::fs::Entry& one) const;
 
     [[nodiscard]] std::uint64_t unpacked_size() const;
@@ -439,6 +447,7 @@ private:
     tal::Hook trash_heard_;
     std::vector<tal::fs::Binned> binned_;
     std::optional<tal::archive::Archive> archive_;
+    std::optional<std::string> expected_;
     std::map<std::string, std::size_t> binned_at_;
     std::optional<Recalling> recalled_;
     std::optional<std::string> wanted_cursor_;

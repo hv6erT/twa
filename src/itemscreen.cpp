@@ -8,6 +8,7 @@
 #include "tal/layout.hpp"
 #include "tal/trouble.hpp"
 
+#include "archiving.hpp"
 #include "evidence.hpp"
 #include "imdbsource.hpp"
 #include "library.hpp"
@@ -31,7 +32,8 @@ namespace twa {
 // anything moves; anything else straight into the queue as before. A move of the `.twa` of a
 // library asks first (`FileActions::ask_about_den`). Nothing goes into what the queue works on
 // (`Operations::encloses`), and nothing it works on moves or comes into a library
-// (`Operations::occupies`).
+// (`Operations::occupies`). Into an archive, or moved out of one, the archive is written anew
+// (`Operations::rewrite`).
 tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
     if (operations_->encloses(to)) co_return;
 
@@ -57,6 +59,54 @@ tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Fi
     if (!binned.empty()) (void)operations_->add(kind == Operation::Kind::move ? Operation::Kind::restore : Operation::Kind::copy, files, std::move(binned), to);
 
     if (entries.empty()) co_return;
+
+    // Into an archive: written anew with what comes (moved within it: renamed into its place); a
+    // move out of an archive: unpacked, then removed from it. An archive of a format twa does not
+    // write says so.
+    const bool into_archive = archive_named(to) || within_archive(to);
+    const bool out_of_archive = kind == Operation::Kind::move && within_archive(entries.front().where);
+
+    if (into_archive || out_of_archive) {
+        std::optional<tal::archive::Archive> archive;
+
+        try {
+            archive = co_await archive_of(files, into_archive ? to : entries.front().where);
+        } catch (const tal::Trouble&) {
+        }
+
+        if (archive) {
+            if (!archive->writable()) {
+                actions_->say_read_only(archive->where());
+
+                co_return;
+            }
+
+            if (operations_->occupies(archive->where())) co_return;
+
+            const tal::Path place = archive->where();
+            Rewrite job{place};
+            const bool inside = std::all_of(entries.begin(), entries.end(), [&place](const tal::fs::Entry& one) { return one.where.within(place); });
+
+            if (into_archive && kind == Operation::Kind::move && inside) {
+                const tal::Path folder = inner_of(*archive, to);
+
+                for (const tal::fs::Entry& one : entries) job.changes.push_back(tal::archive::Change{tal::archive::Change::Kind::rename, inner_of(*archive, one.where), {}, folder / std::string{one.where.name()}});
+
+                job.touched = std::move(entries);
+            } else if (into_archive) {
+                job.added = std::move(entries);
+                job.into = inner_of(*archive, to);
+                job.moving = kind == Operation::Kind::move;
+            } else {
+                job.taken = std::move(entries);
+                job.out = to;
+            }
+
+            (void)operations_->rewrite(std::move(files), std::move(job));
+
+            co_return;
+        }
+    }
 
     if (const std::optional<std::size_t> at = den_of(entries); at && kind == Operation::Kind::move) {
         const tal::Path root = entries[*at].where.parent();

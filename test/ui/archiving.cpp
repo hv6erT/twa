@@ -22,6 +22,7 @@
 #include "archiving.hpp"
 #include "desk.hpp"
 #include "folder.hpp"
+#include "forms.hpp"
 #include "operations.hpp"
 #include "said.hpp"
 #include "screen.hpp"
@@ -146,8 +147,8 @@ std::optional<std::string> text_at(Desk& desk, const char* where) {
 
 // Enter on a tar goes in as into a folder: the archive's members with their sizes, the day of the
 // change and, for the one whose name climbs out of it, why it cannot be unpacked (its name in the
-// part "cut"); "Unpack…" at the foot. Nothing is named or made inside, and ".." leads back to its
-// folder, the cursor on the archive.
+// part "cut"); "Unpack…" at the foot. A tar is written by tal, so the commands that change it are
+// on, packing off; ".." leads back to its folder, the cursor on the archive.
 TRIAL("Archives: a tar entered like a folder, its members and what cannot be unpacked") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
@@ -183,15 +184,14 @@ TRIAL("Archives: a tar entered like a folder, its members and what cannot be unp
     SAME(card.unpacked_size(), std::uint64_t{15});
     OUGHT(scene.where(twa::said::archive::unpack()).has_value());
     OUGHT(scene.where(twa::said::archive::packed()).has_value());
-    OUGHT(!card.rename());
-    OUGHT(!card.make_folder());
+    OUGHT(card.archive_writable());
 
     shown.screen->refresh_commands();
 
     OUGHT(shown.screen->commands().find("unpack-to")->enabled());
     OUGHT(!shown.screen->commands().find("unpack-here")->enabled());
-    OUGHT(!shown.screen->commands().find("trash")->enabled());
-    OUGHT(!shown.screen->commands().find("move-to")->enabled());
+    OUGHT(!shown.screen->commands().find("pack")->enabled());
+    OUGHT(shown.screen->commands().find("trash")->enabled());
     OUGHT(shown.screen->commands().find("copy-to")->enabled());
 
     card.up();
@@ -294,4 +294,189 @@ TRIAL("Archives: a file of an archive opened from the folder aside") {
     tal::wait(desk.loop, twa::clear_aside(shown.files));
 
     OUGHT(!tal::wait(desk.loop, desk.memory->look(copy)).has_value());
+}
+
+namespace {
+
+// A home with a tar of a folder with a file and a file (nothing refused in it), and two files.
+void furnish_clean(Desk& desk) {
+    desk.write_file("/home/pack.tar", tarred({{"films/", ""}, {"films/kino.txt", "Poirot"}, {"notes.txt", "Hastings"}}));
+    desk.write_file("/home/b.txt", "bee");
+    desk.write_file("/home/c.txt", "sea!");
+}
+
+// The names of everything the archive at `where` holds, through the overlay of `shown`, sorted.
+std::vector<std::string> held_in(Desk& desk, const Shown& shown, const char* where) {
+    std::vector<std::string> made;
+    const std::string head = std::string{where} + "/";
+
+    for (const tal::fs::Entry& one : tal::wait(desk.loop, shown.files->walk(Path{where}))) made.push_back(one.where.text().substr(head.size()));
+
+    std::sort(made.begin(), made.end());
+
+    return made;
+}
+
+}
+
+// Each change of an archive writes it anew in the queue, said by what it does: a file copied in, a
+// file moved in (the original thrown away), a folder moved out (unpacked first, then removed from
+// it), a member renamed and a folder made; the old version goes into the trash each time, and
+// Ctrl+Z gives it back (the new one into the trash), Ctrl+Y the new one again.
+TRIAL("Archives: copied in, moved in and out, renamed and a folder made, each written anew; Ctrl+Z gives the old back") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    furnish_clean(desk);
+    desk.make_folder("/home/out");
+
+    Shown shown{desk, scene};
+    twa::Operations& queue = shown.screen->operations();
+    const auto entry_at = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})).value(); };
+
+    const std::shared_ptr<Operation> adding = queue.rewrite(shown.files, twa::Rewrite{Path{"/home/pack.tar"}, {}, {entry_at("/home/b.txt")}, Path{"films"}});
+
+    SAME(twa::described(*adding), twa::said::operations::add(1, "pack.tar", "1"));
+    settle(desk, scene);
+    SAME(adding->stage(), twa::Stage::done);
+    SAME(held_in(desk, shown, "/home/pack.tar"), (std::vector<std::string>{"films", "films/b.txt", "films/kino.txt", "notes.txt"}));
+    OUGHT(text_at(desk, "/home/b.txt").has_value());
+
+    twa::Rewrite moving_in{Path{"/home/pack.tar"}, {}, {entry_at("/home/c.txt")}, Path{}};
+
+    moving_in.moving = true;
+    (void)queue.rewrite(shown.files, moving_in);
+    settle(desk, scene);
+
+    OUGHT(!text_at(desk, "/home/c.txt").has_value());
+    SAME(held_in(desk, shown, "/home/pack.tar"), (std::vector<std::string>{"c.txt", "films", "films/b.txt", "films/kino.txt", "notes.txt"}));
+
+    twa::Rewrite taking{Path{"/home/pack.tar"}};
+
+    taking.taken = {tal::wait(desk.loop, shown.files->look(Path{"/home/pack.tar/films"})).value()};
+    taking.out = Path{"/home/out"};
+    (void)queue.rewrite(shown.files, taking);
+    settle(desk, scene);
+
+    SAME(text_at(desk, "/home/out/films/kino.txt"), std::optional<std::string>{"Poirot"});
+    SAME(held_in(desk, shown, "/home/pack.tar"), (std::vector<std::string>{"c.txt", "notes.txt"}));
+
+    (void)queue.rewrite(shown.files, twa::Rewrite{Path{"/home/pack.tar"}, {tal::archive::Change{tal::archive::Change::Kind::rename, Path{"notes.txt"}, {}, Path{"hastings.txt"}},
+                                                                           tal::archive::Change{tal::archive::Change::Kind::make, Path{"nowy"}, {}, {}}}});
+    settle(desk, scene);
+
+    SAME(held_in(desk, shown, "/home/pack.tar"), (std::vector<std::string>{"c.txt", "hastings.txt", "nowy"}));
+    SAME(tal::text::of(tal::wait(desk.loop, shown.files->read(Path{"/home/pack.tar/hastings.txt"})).value()), std::string{"Hastings"});
+
+    scene.press(Key{U'z', tal::Mods{.ctrl = true}});
+    settle(desk, scene);
+
+    SAME(held_in(desk, shown, "/home/pack.tar"), (std::vector<std::string>{"c.txt", "notes.txt"}));
+
+    scene.press(Key{U'y', tal::Mods{.ctrl = true}});
+    settle(desk, scene);
+
+    SAME(held_in(desk, shown, "/home/pack.tar"), (std::vector<std::string>{"c.txt", "hastings.txt", "nowy"}));
+}
+
+// Del in the card of an archive removes the member under the cursor by writing the archive anew;
+// the card reads the archive again. Shift+Del asks first (in the class "error") and keeps no old
+// version. A member that cannot be unpacked makes the rewrite ask whether to leave it out.
+TRIAL("Archives: Del and Shift+Del inside an archive, a member left out asked about") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    furnish(desk);
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.folder();
+
+    card.point("pack.tar");
+    scene.wait(0ms);
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    OUGHT(card.archive_writable());
+
+    card.point("notes.txt");
+    scene.wait(0ms);
+    scene.press(Key{Code::remove});
+    settle(desk, scene);
+
+    const std::shared_ptr<Operation> removing = shown.screen->operations().all().back();
+
+    OUGHT(removing->question().has_value());
+
+    scene.click(scene.where(twa::said::forms::answers::skip::text()).value());
+    settle(desk, scene);
+
+    SAME(removing->stage(), twa::Stage::done);
+    OUGHT(!row_named(card, "notes.txt").has_value());
+    OUGHT(row_named(card, "films").has_value());
+    OUGHT(!row_named(card, "evil.txt").has_value());
+
+    card.point("films");
+    scene.wait(0ms);
+    scene.press(Key{Code::remove, tal::Mods{.shift = true}});
+    settle(desk, scene);
+
+    OUGHT(scene.where(twa::said::archive::erase_said()).has_value());
+
+    scene.click(scene.where(twa::said::forms::remove()).value());
+    settle(desk, scene);
+
+    OUGHT(!row_named(card, "films").has_value());
+    SAME(card.rows()->rows(), std::size_t{1});
+}
+
+// Packing through the queue: files and a folder into a new zip and a new tar.gz beside them, read
+// back; a name taken asks; Ctrl+Z throws the new archive into the trash. The window of packing
+// offers the formats written, the name of the only entry, and tells the name with its ending.
+TRIAL("Archives: packed into zip and tar.gz through the queue, and the window of packing") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    furnish_clean(desk);
+    desk.make_folder("/home/A");
+    desk.write_file("/home/A/d.txt", "dee");
+
+    Shown shown{desk, scene};
+    const auto entry_at = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})).value(); };
+    const std::vector<tal::fs::Entry> chosen{entry_at("/home/A"), entry_at("/home/b.txt")};
+
+    for (const auto& [format, name] : std::vector<std::pair<tal::archive::Format, const char*>>{{tal::archive::Format::zip, "/home/new.zip"}, {tal::archive::Format::tar_gzip, "/home/new.tar.gz"}}) {
+        const std::shared_ptr<Operation> packing = shown.screen->operations().pack(shown.files, chosen, Path{name}, format);
+
+        SAME(twa::described(*packing), twa::said::operations::pack(2, "2", std::string{Path{name}.name()}));
+        settle(desk, scene);
+        SAME(packing->stage(), twa::Stage::done);
+        SAME(held_in(desk, shown, name), (std::vector<std::string>{"A", "A/d.txt", "b.txt"}));
+    }
+
+    const std::shared_ptr<Operation> again = shown.screen->operations().pack(shown.files, chosen, Path{"/home/new.zip"}, tal::archive::Format::zip);
+
+    settle(desk, scene);
+
+    OUGHT(again->question().has_value());
+
+    scene.click(scene.where(twa::said::forms::answers::both::text()).value());
+    settle(desk, scene);
+
+    OUGHT(tal::wait(desk.loop, desk.memory->look(Path{"/home/new (2).zip"})).has_value());
+
+    scene.press(Key{U'z', tal::Mods{.ctrl = true}});
+    settle(desk, scene);
+
+    OUGHT(!tal::wait(desk.loop, desk.memory->look(Path{"/home/new (2).zip"})).has_value());
+
+    const auto form = std::make_shared<twa::PackForm>(chosen, "A", twa::packable_formats(), tal::archive::Format::tar_gzip);
+    std::optional<std::string> told;
+
+    const tal::Hook hearing = form->on<twa::PackChosen>([&told](twa::PackChosen& what) { told = what.name; });
+
+    SAME(form->format(), tal::archive::Format::tar_gzip);
+    form->field().text = std::string{"zdjęcia"};
+    form->packing().run();
+
+    SAME(told, std::optional<std::string>{"zdjęcia.tar.gz"});
 }

@@ -9,6 +9,7 @@
 
 #include "tal/bytes.hpp"
 #include "tal/clock.hpp"
+#include "tal/crypto.hpp"
 #include "tal/json.hpp"
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
@@ -205,6 +206,21 @@ Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::sh
 // with it till it is taken off the list.
 Operation::Operation(Operations& queue, std::shared_ptr<Reading> reading) : queue_(&queue), kind_(Kind::review), reading_(std::move(reading)) { label_ = reading_->name(); }
 
+// An operation of `queue` that writes an archive anew through `files` by `rewrite` (`Kind::archive`):
+// what is added, moved out, removed, renamed or made. Its sources are the entries it touches, its
+// target the archive. It waits until the queue starts it.
+Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, Rewrite rewrite)
+    : queue_(&queue), kind_(Kind::archive), files_(std::move(files)), target_(rewrite.archive), rewrite_(std::move(rewrite)) {
+    for (const std::vector<tal::fs::Entry>* part : {&rewrite_->added, &rewrite_->taken, &rewrite_->touched}) sources_.insert(sources_.end(), part->begin(), part->end());
+
+    sizes_.assign(sources_.size(), 0);
+}
+
+// An operation of `queue` that packs `sources` through `files` into a new archive `target` of
+// `format` (`Kind::pack`). It waits until the queue starts it.
+Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, tal::Path target, tal::archive::Format format)
+    : queue_(&queue), kind_(Kind::pack), files_(std::move(files)), sources_(std::move(sources)), target_(std::move(target)), format_(format), sizes_(sources_.size(), 0) {}
+
 // How many steps or sources the operation goes through: the steps of a log it finishes or takes
 // back, the steps it replays or fetches, what it reads now, else its sources.
 std::size_t Operation::total() const {
@@ -234,7 +250,7 @@ bool Operation::finished() const { return stage_ == Stage::done || stage_ == Sta
 // The bytes done so far: those of the sources finished and of the one under way, never more than
 // that one was counted to have.
 std::uint64_t Operation::bytes() const {
-    if (planning_) return std::min(size_, partial_ + (progress_ != nullptr ? progress_->done() : 0));
+    if (planning_ || kind_ == Kind::archive || kind_ == Kind::pack) return std::min(size_, partial_ + (progress_ != nullptr ? progress_->done() : 0));
 
     if (done_ >= sizes_.size()) return banked_;
 
@@ -577,6 +593,12 @@ tal::Task<void> Operation::work() {
 
         tell_changed();
 
+        if (kind_ == Kind::archive || kind_ == Kind::pack) {
+            tal::Task<void> writing = kind_ == Kind::archive ? rewrite_archive() : pack_archive();
+
+            co_await std::move(writing);
+        }
+
         for (std::size_t at = 0; at < steps_.size(); ++at) {
             const std::size_t step = kind_ == Kind::undo ? steps_.size() - 1 - at : at;
             tal::Task<void> resting = rest();
@@ -623,7 +645,7 @@ tal::Task<void> Operation::work() {
 
         planning_ = unpacking();
 
-        for (std::size_t at = 0; at < sources_.size(); ++at) {
+        for (std::size_t at = 0; at < sources_.size() && kind_ != Kind::archive && kind_ != Kind::pack; ++at) {
             const tal::fs::Entry& one = sources_[at];
             tal::Task<void> resting = rest();
 
@@ -635,7 +657,7 @@ tal::Task<void> Operation::work() {
             tell_changed();
 
             if (kind_ == Kind::trash || kind_ == Kind::erase) {
-                tal::Task<void> throwing = throw_away(at);
+                tal::Task<void> throwing = throw_away(at, kind_ == Kind::trash);
 
                 co_await std::move(throwing);
             } else if (kind_ == Kind::check) {
@@ -676,6 +698,9 @@ tal::Task<void> Operation::work() {
             tal::Task<void> unpacking_them = unpack_planned();
 
             co_await std::move(unpacking_them);
+            planning_ = false;
+            banked_ = size_;
+            done_ = sources_.size();
         }
 
         if (finishing()) {
@@ -1030,7 +1055,7 @@ tal::Task<void> Operation::count_bytes() {
         co_return;
     }
 
-    if (kind_ != Kind::copy && kind_ != Kind::move && kind_ != Kind::restore && kind_ != Kind::check) co_return;
+    if (kind_ != Kind::copy && kind_ != Kind::move && kind_ != Kind::restore && kind_ != Kind::check && kind_ != Kind::pack) co_return;
 
     for (std::size_t at = 0; at < sources_.size(); ++at) {
         const tal::fs::Entry& one = sources_[at];
@@ -1436,17 +1461,386 @@ tal::Task<void> Operation::unpack_planned() {
     }
 
     unpacks_.clear();
-    planning_ = false;
-    banked_ = size_;
-    done_ = sources_.size();
+}
+
+// Writes the archive anew by the rewrite asked for (`Kind::archive`). The archive is opened and
+// must be one its readers write. What is moved out is unpacked first, in one pass, each entry's way
+// cleared as for a copy, and then removed from the archive; what is added is asked about where a
+// name in the archive is taken (`plan_additions`), and members that cannot be carried over are
+// asked about (`keep_refused`). The new version is written beside the archive and takes its place
+// (`put_in_place`); what was moved in is thrown away last. The bytes are counted as they are
+// written.
+tal::Task<void> Operation::rewrite_archive() {
+    Rewrite& job = *rewrite_;
+    std::optional<tal::archive::Archive> archive;
+    std::string failed;
+
+    try {
+        tal::Task<std::optional<tal::archive::Archive>> opening = archive_of(files_, job.archive);
+
+        archive = co_await std::move(opening);
+
+        if (!archive) failed = said::operations::archive_gone();
+        else if (!archive->writable()) failed = said::archive::read_only(std::string{job.archive.name()});
+    } catch (const tal::Trouble& why) {
+        failed = why.what();
+    }
+
+    if (!failed.empty()) {
+        troubles_.push_back(failed);
+
+        throw Halted{true};
+    }
+
+    for (const tal::archive::Member& one : archive->members()) size_ += one.size;
+
+    std::vector<tal::archive::Change> changes = job.changes;
+
+    if (!job.taken.empty()) {
+        planning_ = true;
+
+        for (const tal::fs::Entry& one : job.taken) {
+            current_ = std::string{one.where.name()};
+            tell_changed();
+
+            tal::Task<void> placing = place(one, job.out);
+
+            co_await std::move(placing);
+        }
+
+        tal::Task<void> unpacking_them = unpack_planned();
+
+        co_await std::move(unpacking_them);
+        planning_ = false;
+
+        for (const Trace& one : traces_)
+            if (one.deed == Deed::copied && one.from.within(job.archive)) changes.push_back(tal::archive::Change{tal::archive::Change::Kind::remove, inner_of(*archive, one.from), {}, {}});
+
+        if (changes.empty()) co_return;
+    }
+
+    tal::Task<std::vector<tal::archive::Change>> planning = plan_additions(*archive);
+    const std::vector<tal::archive::Change> added = co_await std::move(planning);
+
+    changes.insert(changes.end(), added.begin(), added.end());
+
+    if (changes.empty()) co_return;
+
+    tal::Task<bool> asking = keep_refused(*archive, changes);
+
+    if (!co_await std::move(asking)) throw Halted{false};
+
+    std::string mark;
+
+    for (const std::byte one : tal::crypto::random(6)) {
+        mark += "0123456789abcdef"[std::to_integer<unsigned>(one) >> 4];
+        mark += "0123456789abcdef"[std::to_integer<unsigned>(one) & 15];
+    }
+
+    const tal::Path made = job.archive.parent() / ("." + std::string{job.archive.name()} + "." + mark + ".new");
+    std::vector<tal::archive::Member> left;
+
+    current_ = std::string{job.archive.name()};
+    progress_ = std::make_shared<tal::Progress>();
+    tell_changed();
+
+    try {
+        tal::Task<std::vector<tal::archive::Member>> writing = archive->rewritten(changes, made, files_, progress_.get());
+
+        left = co_await std::move(writing);
+    } catch (const tal::Trouble& why) {
+        failed = why.what();
+    }
+
+    if (progress_ != nullptr) partial_ += progress_->done();
+
+    progress_.reset();
+
+    if (!failed.empty()) {
+        troubles_.push_back(failed);
+
+        throw Halted{true};
+    }
+
+    for (const tal::archive::Member& one : left) {
+        skipped_.push_back(job.archive / one.name.stored());
+        troubles_.push_back(said::operations::refused_member(std::string{one.name.stored()}, refusal_said(one.refusal)));
+    }
+
+    tal::Task<void> placing = put_in_place(made, job.archive, job.keep_old);
+
+    co_await std::move(placing);
+
+    if (!job.moving) co_return;
+
+    for (std::size_t at = 0; at < job.added.size(); ++at) {
+        if (std::any_of(skipped_.begin(), skipped_.end(), [this, at](const tal::Path& one) { return one.same(sources_[at].where); })) continue;
+
+        tal::Task<void> throwing = throw_away(at, true);
+
+        co_await std::move(throwing);
+    }
+}
+
+// The changes that add what the rewrite asked to add into its folder of `archive`: each entry under
+// its name, or, where the archive holds that name already, as the question about it says (replace
+// it, keep both with the new one under a free name, merge two folders, the new files replacing
+// those of their names, or skip it). An entry that holds the archive itself cannot go into it.
+tal::Task<std::vector<tal::archive::Change>> Operation::plan_additions(const tal::archive::Archive& archive) {
+    std::vector<tal::archive::Change> made;
+    const Rewrite& job = *rewrite_;
+
+    for (const tal::fs::Entry& source : job.added) {
+        current_ = std::string{source.where.name()};
+        tell_changed();
+
+        if (job.archive.within(source.where) || job.archive.same(source.where)) {
+            Question refused{Question::Concern::trouble, source, std::nullopt, said::operations::inside(source.where.text()), {Answer::skip, Answer::abort}};
+            tal::Task<Answer> settling = settle_question(refused);
+
+            if (co_await std::move(settling) == Answer::abort) throw Halted{true};
+
+            skipped_.push_back(source.where);
+            troubles_.push_back(refused.trouble);
+
+            continue;
+        }
+
+        tal::Path to = job.archive / std::string{(job.into / std::string{source.where.name()}).stored()};
+        tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(to);
+        const std::optional<tal::fs::Entry> there = co_await std::move(looking);
+
+        if (there) {
+            std::vector<Answer> offered = clash_answers(source, *there);
+            tal::Task<Answer> settling = settle_question(Question{Question::Concern::clash, source, there, {}, std::move(offered)});
+            const Answer chosen = co_await std::move(settling);
+
+            if (chosen == Answer::abort) throw Halted{false};
+
+            if (chosen == Answer::skip) {
+                skipped_.push_back(source.where);
+
+                continue;
+            }
+
+            if (chosen == Answer::both) {
+                tal::Task<tal::Path> finding = vacant(to);
+
+                to = co_await std::move(finding);
+            }
+        }
+
+        made.push_back(tal::archive::Change{tal::archive::Change::Kind::add, inner_of(archive, to), source.where, {}});
+    }
+
+    co_return made;
+}
+
+// Whether the rewrite goes on when members of `archive` that cannot be unpacked would stay behind
+// (`changes` remove none of them): it asks, naming the first of them; skipping them goes on.
+tal::Task<bool> Operation::keep_refused(const tal::archive::Archive& archive, const std::vector<tal::archive::Change>& changes) {
+    std::vector<std::string> refused;
+
+    for (const tal::archive::Member& one : archive.members()) {
+        if (one.refusal == tal::archive::Refusal::none) continue;
+
+        const bool removed = std::any_of(changes.begin(), changes.end(), [&one](const tal::archive::Change& change) {
+            return change.kind == tal::archive::Change::Kind::remove && (change.inner.empty() || one.name.same(change.inner) || one.name.within(change.inner));
+        });
+
+        if (!removed) refused.emplace_back(one.name.stored());
+    }
+
+    if (refused.empty()) co_return true;
+
+    std::string named;
+
+    for (std::size_t at = 0; at < refused.size() && at < 3; ++at) named += (at == 0 ? "" : ", ") + refused[at];
+
+    if (refused.size() > 3) named += ", …";
+
+    tal::fs::Entry shown;
+
+    shown.where = archive.where();
+
+    tal::Task<Answer> settling = settle_question(Question{Question::Concern::trouble, shown, std::nullopt, said::operations::left_out(refused.size(), std::to_string(refused.size()), named), {Answer::skip, Answer::abort}});
+
+    co_return co_await std::move(settling) == Answer::skip;
+}
+
+// The archive written anew at `made` put in the place of `place`: the old version thrown into the
+// trash first (`keep_old`; where there is no trash, the operation asks whether to delete it for
+// good instead), or deleted for good; then the new one moved into its place. A failure on the way
+// gives the old version its place back and takes the new one away. The traces: the old version
+// thrown away and the new one come in (as if given back from the trash, so that undoing throws it
+// there and redoing gives it back); deleted for good, nothing that can be undone.
+tal::Task<void> Operation::put_in_place(tal::Path made, tal::Path place, bool keep_old) {
+    std::optional<tal::Path> kept;
+    std::string failed;
+
+    const auto take_away = [this, made]() -> tal::Task<void> {
+        try {
+            tal::Task<void> removing = files_->remove(made, tal::fs::Removing{false, false});
+
+            co_await std::move(removing);
+        } catch (const tal::Trouble&) {
+        }
+    };
+
+    while (keep_old) {
+        try {
+            tal::Task<tal::fs::Trashed> throwing = files_->trash(place);
+
+            kept = (co_await std::move(throwing)).kept;
+
+            break;
+        } catch (const tal::Trouble& why) {
+            failed = why.what();
+
+            if (why.kind() != tal::Kind::unsupported) break;
+        }
+
+        tal::fs::Entry shown;
+
+        shown.where = place;
+
+        tal::Task<Answer> settling = settle_question(Question{Question::Concern::trashless, shown, std::nullopt, failed, {Answer::erase, Answer::abort}});
+
+        if (co_await std::move(settling) == Answer::abort) {
+            co_await take_away();
+
+            throw Halted{false};
+        }
+
+        failed.clear();
+        keep_old = false;
+    }
+
+    try {
+        if (!failed.empty()) throw tal::Trouble{tal::Kind::other, failed, place.text()};
+
+        if (!keep_old) {
+            tal::Task<void> removing = files_->remove(place, tal::fs::Removing{false, false});
+
+            co_await std::move(removing);
+        }
+
+        tal::Task<void> moving = files_->move(made, place, tal::fs::Moving{tal::fs::Conflict::fail});
+
+        co_await std::move(moving);
+    } catch (const tal::Trouble& why) {
+        failed = why.what();
+    }
+
+    if (!failed.empty()) {
+        if (kept) {
+            try {
+                tal::Task<void> restoring = files_->restore(tal::fs::Trashed{place, *kept}, tal::fs::Conflict::fail);
+
+                co_await std::move(restoring);
+            } catch (const tal::Trouble&) {
+            }
+        }
+
+        co_await take_away();
+        troubles_.push_back(failed);
+
+        throw Halted{true};
+    }
+
+    if (!kept) {
+        traces_.push_back(Trace{Deed::erased, place, {}, {}, {}, {}});
+
+        co_return;
+    }
+
+    traces_.push_back(Trace{Deed::trashed, place, {}, *kept, {}, {}});
+    traces_.push_back(Trace{Deed::restored, place, place, {}, {}, {}});
+}
+
+// Packs the sources into a new archive at the target, of the format asked for (`Kind::pack`), each
+// under its name; a name taken asks as a copy does (replace it, the old one thrown into the trash
+// first; keep both, the new one under a free name; skip). The bytes are counted as they are
+// written; links among what is packed are left out and said so. The trace: the archive come in
+// (as if given back from the trash, so that undoing throws it there and redoing gives it back).
+tal::Task<void> Operation::pack_archive() {
+    tal::Path into = *target_;
+    tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(into);
+    const std::optional<tal::fs::Entry> there = co_await std::move(looking);
+
+    if (there) {
+        tal::fs::Entry made;
+
+        made.where = into;
+
+        tal::Task<Answer> settling = settle_question(Question{Question::Concern::clash, made, there, {}, {Answer::replace, Answer::both, Answer::skip, Answer::abort}});
+        const Answer chosen = co_await std::move(settling);
+
+        if (chosen == Answer::abort) throw Halted{false};
+
+        if (chosen == Answer::skip) {
+            skipped_.push_back(into);
+
+            co_return;
+        }
+
+        if (chosen == Answer::both) {
+            tal::Task<tal::Path> finding = vacant(into);
+
+            into = co_await std::move(finding);
+        } else {
+            tal::Task<bool> displacing = throw_aside(*there);
+
+            if (!co_await std::move(displacing)) {
+                tal::Task<void> removing = files_->remove(into, tal::fs::Removing{false, true});
+
+                co_await std::move(removing);
+            }
+        }
+    }
+
+    std::vector<tal::archive::Piece> pieces;
+
+    for (const tal::fs::Entry& one : sources_) pieces.push_back(tal::archive::Piece{one.where, tal::Path{one.where.name()}});
+
+    current_ = std::string{into.name()};
+    progress_ = std::make_shared<tal::Progress>();
+    tell_changed();
+
+    std::string failed;
+    std::vector<tal::archive::Member> left;
+
+    try {
+        tal::Task<std::vector<tal::archive::Member>> packing = tal::archive::packed(into, *format_, std::move(pieces), files_, tal::Port<tal::archive::Archiving>{}, progress_.get());
+
+        left = co_await std::move(packing);
+    } catch (const tal::Trouble& why) {
+        failed = why.what();
+    }
+
+    if (progress_ != nullptr) partial_ += progress_->done();
+
+    progress_.reset();
+
+    if (!failed.empty()) {
+        troubles_.push_back(failed);
+
+        throw Halted{true};
+    }
+
+    for (const tal::archive::Member& one : left) {
+        skipped_.push_back(tal::Path{one.name.stored()});
+        troubles_.push_back(said::operations::refused_member(std::string{one.name.stored()}, refusal_said(one.refusal)));
+    }
+
+    traces_.push_back(Trace{Deed::restored, into, into, {}, {}, {}});
 }
 
 // Throws the source `at` into the trash, or erases it; one of the trash goes from there for good,
 // with the trash's record of it. Where there is no trash (tal refuses rather than destroy), the
 // operation asks whether to erase it instead.
-tal::Task<void> Operation::throw_away(std::size_t at) {
+tal::Task<void> Operation::throw_away(std::size_t at, bool trash) {
     const tal::fs::Entry source = sources_[at];
-    bool trash = kind_ == Kind::trash;
 
     for (;;) {
         std::string failed;
@@ -1853,6 +2247,30 @@ std::shared_ptr<Operation> Operations::add(Operation::Kind kind, tal::Port<tal::
     return made;
 }
 
+// Puts the writing anew of an archive (`rewrite`) through `files` at the end of the queue. It starts
+// once no earlier one holds its volumes.
+std::shared_ptr<Operation> Operations::rewrite(tal::Port<tal::fs::Files> files, Rewrite rewrite) {
+    auto made = std::make_shared<Operation>(*this, std::move(files), std::move(rewrite));
+
+    held_.push_back(made);
+    tell(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    made->scope_.run(made->claim_volumes());
+
+    return made;
+}
+
+// Puts the packing of `sources` through `files` into a new archive `target` of `format` at the end
+// of the queue. It starts once no earlier one holds its volumes.
+std::shared_ptr<Operation> Operations::pack(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, tal::Path target, tal::archive::Format format) {
+    auto made = std::make_shared<Operation>(*this, std::move(files), std::move(sources), std::move(target), format);
+
+    held_.push_back(made);
+    tell(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    made->scope_.run(made->claim_volumes());
+
+    return made;
+}
+
 // Puts an operation on entries of the system's trash `binned` at the end of the queue: of the kind
 // `kind` (restore, copy or erase) through `files`, into the folder `target` when it is given. It
 // starts once no earlier one holds its volumes.
@@ -2206,6 +2624,47 @@ tal::Task<void> Operations::show_progress() {
     beating_ = false;
 }
 
+namespace {
+
+// What the writing anew of an archive (`one`) does, or did when `ended`: what it adds, moves out,
+// removes, renames or makes, by the first of those it holds, with the archive's name.
+std::string rewrite_said(const Operation& one, bool ended) {
+    const Rewrite& job = *one.rewrite();
+    const std::string archive{job.archive.name()};
+
+    if (!job.added.empty()) {
+        const std::size_t many = job.added.size();
+        const std::string counted = std::to_string(many);
+
+        return ended ? said::operations::ended_add(many, archive, counted) : said::operations::add(many, archive, counted);
+    }
+
+    if (!job.taken.empty()) {
+        const std::size_t many = job.taken.size();
+        const std::string counted = std::to_string(many);
+
+        return ended ? said::operations::ended_take(many, archive, counted, job.out.text()) : said::operations::take(many, archive, counted, job.out.text());
+    }
+
+    const auto kind = job.changes.empty() ? tal::archive::Change::Kind::remove : job.changes.front().kind;
+    const std::string inner = job.changes.empty() ? std::string{} : std::string{job.changes.front().inner.name()};
+
+    if (kind == tal::archive::Change::Kind::rename) {
+        const std::string to{job.changes.front().to.name()};
+
+        return ended ? said::operations::ended_rename_in(archive, inner, to) : said::operations::rename_in(archive, inner, to);
+    }
+
+    if (kind == tal::archive::Change::Kind::make) return ended ? said::operations::ended_make_in(archive, inner) : said::operations::make_in(archive, inner);
+
+    const std::size_t many = job.changes.size();
+    const std::string counted = std::to_string(many);
+
+    return ended ? said::operations::ended_remove_from(many, archive, counted) : said::operations::remove_from(many, archive, counted);
+}
+
+}
+
 // What `one` does, as its row says it: the name of a single source, the count of several (a copy
 // out of an archive says it unpacks); an undo or a redo by what it replays, an alteration by what
 // it changes; an item thrown out of a review by its name, a tidying after a review by its library,
@@ -2242,6 +2701,8 @@ std::string described(const Operation& one) {
         case Operation::Kind::fetch: return said::operations::fetch(one.label());
         case Operation::Kind::review: return said::operations::review(one.label());
         case Operation::Kind::restore: return many == 1 ? said::operations::restore_named(name) : said::operations::restore(many, counted);
+        case Operation::Kind::archive: return rewrite_said(one, false);
+        case Operation::Kind::pack: return many == 1 ? said::operations::pack_named(name, std::string{one.target()->name()}) : said::operations::pack(many, counted, std::string{one.target()->name()});
     }
 
     return {};
@@ -2307,6 +2768,8 @@ std::string ended_said(const Operation& one) {
         case Operation::Kind::fetch: return said::operations::ended_fetch(one.label());
         case Operation::Kind::review: return said::operations::ended_review(one.label());
         case Operation::Kind::restore: return many == 1 ? said::operations::ended_restore_named(name) : said::operations::ended_restore(many, counted);
+        case Operation::Kind::archive: return rewrite_said(one, true);
+        case Operation::Kind::pack: return many == 1 ? said::operations::ended_pack_named(name, std::string{one.target()->name()}) : said::operations::ended_pack(many, counted, std::string{one.target()->name()});
     }
 
     return {};

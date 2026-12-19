@@ -11,6 +11,7 @@
     "unpack-named": "Rozpakuj do folderu",
     "unpack-named-as": "Rozpakuj do „{}”",
     "unpack-to": "Rozpakuj do…",
+    "pack": "Spakuj…",
     "empty-trash": "Opróżnij kosz",
     "palette": "Polecenia…",
     "quit": "Wyjście",
@@ -100,6 +101,16 @@
     "wrong": "Błędne wyrażenie"
   },
   "archive": {
+    "read-only": "{} ma format, który twa czyta, ale nie zapisuje; rozpakuj je albo spakuj na nowo.",
+    "read-only-title": "Tylko do odczytu",
+    "remove-title": "Usuń z {}",
+    "erase-said": "Poprzednia wersja archiwum nie zostanie zachowana.",
+    "keeps-old": "Poprzednia wersja archiwum trafi do kosza (Ctrl+Z).",
+    "pack-title": "Spakuj",
+    "name": "Nazwa",
+    "format": "Format",
+    "pack": "Spakuj",
+    "unnamed": "archiwum",
     "unpack": "Rozpakuj…",
     "packed": "Spakowany",
     "note": "Uwagi",
@@ -720,6 +731,57 @@
       "many": "Rozpakowano {} elementów do {}"
     },
     "ended-unpack-named": "Rozpakowano {} do {}",
+    "add": {
+      "one": "Dopisywanie do {}: {} element",
+      "few": "Dopisywanie do {}: {} elementy",
+      "many": "Dopisywanie do {}: {} elementów"
+    },
+    "ended-add": {
+      "one": "Dopisano do {}: {} element",
+      "few": "Dopisano do {}: {} elementy",
+      "many": "Dopisano do {}: {} elementów"
+    },
+    "take": {
+      "one": "Przenoszenie z {}: {} element do {}",
+      "few": "Przenoszenie z {}: {} elementy do {}",
+      "many": "Przenoszenie z {}: {} elementów do {}"
+    },
+    "ended-take": {
+      "one": "Przeniesiono z {}: {} element do {}",
+      "few": "Przeniesiono z {}: {} elementy do {}",
+      "many": "Przeniesiono z {}: {} elementów do {}"
+    },
+    "rename-in": "Zmiana nazwy w {}: {} → {}",
+    "ended-rename-in": "Zmieniono nazwę w {}: {} → {}",
+    "make-in": "Nowy folder w {}: {}",
+    "ended-make-in": "Utworzono folder w {}: {}",
+    "remove-from": {
+      "one": "Usuwanie z {}: {} element",
+      "few": "Usuwanie z {}: {} elementy",
+      "many": "Usuwanie z {}: {} elementów"
+    },
+    "ended-remove-from": {
+      "one": "Usunięto z {}: {} element",
+      "few": "Usunięto z {}: {} elementy",
+      "many": "Usunięto z {}: {} elementów"
+    },
+    "pack": {
+      "one": "Pakowanie {} elementu do {}",
+      "few": "Pakowanie {} elementów do {}",
+      "many": "Pakowanie {} elementów do {}"
+    },
+    "pack-named": "Pakowanie {} do {}",
+    "ended-pack": {
+      "one": "Spakowano {} element do {}",
+      "few": "Spakowano {} elementy do {}",
+      "many": "Spakowano {} elementów do {}"
+    },
+    "ended-pack-named": "Spakowano {} do {}",
+    "left-out": {
+      "one": "{} pozycja nie przejdzie do nowej wersji: {}. Stara wersja zostaje w koszu.",
+      "few": "{} pozycje nie przejdą do nowej wersji: {}. Stara wersja zostaje w koszu.",
+      "many": "{} pozycji nie przejdzie do nowej wersji: {}. Stara wersja zostaje w koszu."
+    },
     "ended-move": {
       "one": "Przeniesiono {} element do {}",
       "few": "Przeniesiono {} elementy do {}",
@@ -888,6 +950,8 @@
     "alter-named": "Właściwości: {}",
     "place": "Zapomniane miejsce {}",
     "rewrite": "Zapisany na nowo: {}",
+    "archive": "Zmienione archiwum: {}",
+    "pack": "Spakowane: {}",
     "shelve": {
       "one": "Wrzucone do biblioteki: {} film",
       "few": "Wrzucone do biblioteki: {} filmy",
@@ -942,6 +1006,8 @@
       "finish": "Nie da się dokończyć",
       "take_back": "Nie da się cofnąć kroku",
       "fetch": "Nie da się pobrać",
+      "archive": "Nie da się zmienić archiwum",
+      "pack": "Nie da się spakować",
       "review": "Nie da się przeczytać przeglądu"
     },
     "trashless": "Brak kosza",

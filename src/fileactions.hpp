@@ -51,6 +51,8 @@ public:
     FileActions(Workspace& workspace, std::shared_ptr<Operations> operations, std::shared_ptr<Journal> journal, std::shared_ptr<Checks> checks, std::shared_ptr<Options> options,
                 tal::Port<tal::Clipboard> clipboard, tal::Label& summary, TaskBar& tasks);
 
+    void say_read_only(const tal::Path& archive);
+
     [[nodiscard]] std::vector<tal::fs::Entry> chosen() const;
 
     void discard(bool erase);
@@ -103,6 +105,8 @@ private:
     void queue_arrival(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
 
     void throw_away(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
+
+    void remove_from_archive(tal::Port<tal::fs::Files> files, tal::Path archive, std::vector<tal::fs::Entry> entries, bool erase);
 
     [[nodiscard]] tal::Task<void> weigh_den(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
 

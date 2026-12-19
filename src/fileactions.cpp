@@ -19,6 +19,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "archiving.hpp"
 #include "evidence.hpp"
 #include "folderrows.hpp"
 #include "forms.hpp"
@@ -74,7 +75,8 @@ void FileActions::forget_place(const std::optional<Place>& place) {
 // Del (or, with `erase`, Shift+Del) for the entries chosen (`trash`); in the computer, or on a
 // place of the network in a tree, the place is forgotten instead, and Del on a folder visited most
 // takes it off that list (`FolderCard::forget`), the folder staying on the disk. In the trash both
-// remove the entries chosen for good (`erase_binned`).
+// remove the entries chosen for good (`erase_binned`); in an archive, they remove them from it
+// (`remove_from_archive`), or say that its format is not written.
 void FileActions::discard(bool erase) {
     FolderCard* card = folder_card();
     const TreeCard* tree = tree_card();
@@ -103,7 +105,60 @@ void FileActions::discard(bool erase) {
 
     if ((card == nullptr && tree == nullptr) || entries.empty()) return;
 
+    if (card != nullptr && card->in_archive()) {
+        if (card->archive_writable()) remove_from_archive(card->files(), card->archive_place(), std::move(entries), erase);
+        else say_read_only(card->archive_place());
+
+        return;
+    }
+
     trash(card != nullptr ? card->files() : tree->files(), std::move(entries), erase, false);
+}
+
+// `entries` of the archive `archive` on `files` removed from it, by writing it anew in the queue,
+// at once or, as the options say for Del, after a confirmation that says what and that the old
+// version goes into the trash; for good (`erase`, Shift+Del: no old version kept), always after a
+// confirmation in the class "error". Cancel stands first; none the queue works on.
+void FileActions::remove_from_archive(tal::Port<tal::fs::Files> files, tal::Path archive, std::vector<tal::fs::Entry> entries, bool erase) {
+    std::erase_if(entries, [this](const tal::fs::Entry& one) { return operations_->occupies(one.where); });
+
+    if (entries.empty() || operations_->occupies(archive)) return;
+
+    Rewrite job{archive};
+
+    job.keep_old = !erase;
+
+    for (const tal::fs::Entry& one : entries) job.changes.push_back(tal::archive::Change{tal::archive::Change::Kind::remove, inner_of(archive, one.where), {}, {}});
+
+    job.touched = entries;
+
+    const auto removing = [this, files, job] { (void)operations_->rewrite(files, job); };
+
+    if (!erase && !options_->trash_asks()) {
+        removing();
+
+        return;
+    }
+
+    auto remove = std::make_shared<tal::Action>(said::forms::remove());
+    auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
+    const std::string text = chosen_said(entries) + "\n" + (erase ? said::archive::erase_said() : said::archive::keeps_old());
+    auto question = std::make_shared<tal::Message>(said::archive::remove_title(std::string{archive.name()}), text, std::vector<std::shared_ptr<tal::Action>>{remove, cancel});
+
+    if (erase) question->add_class("error");
+
+    make_primary(*question, *remove);
+    hooks_.add(remove->on<tal::Run>([removing](tal::Run&) { removing(); }));
+
+    if (open_window(question))
+        if (tal::Button* kept = button_of(*question, *cancel)) hooks_.add(standing(*question, *kept));
+}
+
+// The window that says the archive `archive` is of a format twa reads but does not write.
+void FileActions::say_read_only(const tal::Path& archive) {
+    auto ok = std::make_shared<tal::Action>("OK");
+
+    (void)open_window(std::make_shared<tal::Message>(said::archive::read_only_title(), said::archive::read_only(std::string{archive.name()}), std::vector<std::shared_ptr<tal::Action>>{ok}));
 }
 
 // `entries` to go into the trash (for good: `erase`; `asking` always) among which stands a `.twa`:
@@ -347,18 +402,36 @@ tal::Task<void> FileActions::give_name(std::weak_ptr<Card> card, tal::Port<tal::
 }
 
 // Renames `from` to `to` (or, without `from`, makes the folder `to`) through `files`, unless
-// something else stands there. Done, the journal notes it (not a name left as it was) and the
-// folder card `card` reads its folder again with the cursor on the new name. What stood in the
-// way, or nothing when it was done. A tree `card` is read again, its cursor on the new folder.
+// something else stands there; in an archive, by writing it anew in the queue (the folder card
+// waits for the new name), or refused when twa does not write its format. Done, the journal notes
+// it (not a name left as it was) and the folder card `card` reads its folder again with the cursor
+// on the new name. What stood in the way, or nothing when it was done. A tree `card` is read again,
+// its cursor on the new folder.
 tal::Task<std::string> FileActions::rename_entry(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to) {
     std::string trouble;
+    std::optional<tal::archive::Archive> archive;
 
     try {
         tal::Task<std::optional<tal::fs::Entry>> looking = files->look(to);
         const bool taken = (co_await std::move(looking)).has_value() && (!from || !to.same(*from));
 
+        if (!taken && within_archive(to)) archive = co_await archive_of(files, to);
+
         if (taken) {
             trouble = said::forms::flaw::taken(std::string{to.name()});
+        } else if (archive) {
+            if (!archive->writable()) throw tal::Trouble{tal::Kind::unsupported, said::archive::read_only(std::string{archive->where().name()})};
+
+            Rewrite job{archive->where()};
+
+            if (from) job.changes.push_back(tal::archive::Change{tal::archive::Change::Kind::rename, inner_of(*archive, *from), {}, inner_of(*archive, to)});
+            else job.changes.push_back(tal::archive::Change{tal::archive::Change::Kind::make, inner_of(*archive, to), {}, {}});
+
+            if (auto* folder = dynamic_cast<FolderCard*>(card.lock().get())) folder->expect(std::string{to.name()});
+
+            (void)operations_->rewrite(files, std::move(job));
+
+            co_return std::string{};
         } else if (from) {
             tal::Task<void> moving = files->move(*from, to, tal::fs::Moving{tal::fs::Conflict::fail});
 
@@ -914,7 +987,7 @@ void FileActions::paste() {
 
     FolderCard* card = folder_card();
 
-    if (card == nullptr || !card->in_folder()) return;
+    if (card == nullptr || !card->changeable()) return;
 
     works_.run(paste_into(card->files(), card->folder()));
 }

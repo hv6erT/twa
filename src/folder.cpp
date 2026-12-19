@@ -287,11 +287,12 @@ std::optional<tal::fs::Entry> FolderCard::current() const {
 
 // Asks the views to edit the name of the entry under the cursor on the spot (`NamingBegun`), the
 // cursor before its extension (`name_cursor`); nothing on the way up, on this computer, in the
-// trash or while a name is given already. Says whether it began.
+// trash, in an archive of a format that is not written or while a name is given already. Says
+// whether it began.
 bool FolderCard::rename() {
     const std::optional<tal::fs::Entry> entry = current();
 
-    if (naming_ || !in_folder() || !entry || entry->where.name().empty()) return false;
+    if (naming_ || !changeable() || !entry || entry->where.name().empty()) return false;
 
     const std::string name{entry->where.name()};
 
@@ -306,10 +307,10 @@ bool FolderCard::rename() {
 
 // A row for a new folder under the way up, still to be named, its name edited on the spot
 // (`NamingBegun`): empty, with the name it gets so as the hint (`fresh_folder`); the marks below
-// move along. Nothing on this computer, in the trash or while a name is given already. Says whether
-// it began.
+// move along. Nothing on this computer, in the trash, in an archive of a format that is not written
+// or while a name is given already. Says whether it began.
 bool FolderCard::make_folder() {
-    if (naming_ || !in_folder()) return false;
+    if (naming_ || !changeable()) return false;
 
     const std::size_t row = rows_->rows() > 0 && rows_->at(0).up ? 1 : 0;
 
@@ -1143,9 +1144,10 @@ void FolderCard::tell_landed() {
 
 // The folder that entries dropped on `row` go into: where a folder or a link to one leads
 // (`reached`), so the folder above for ".."; none for ".." on a root, which leads to this
-// computer, for another row, a row past the end, this computer or the trash.
+// computer, for another row, a row past the end, this computer, the trash or an archive of a
+// format that is not written.
 std::optional<tal::Path> FolderCard::destination(std::size_t row) const {
-    if (!in_folder() || row >= rows_->rows()) return std::nullopt;
+    if (!changeable() || row >= rows_->rows()) return std::nullopt;
 
     const Rows::Row& one = rows_->at(row);
 
@@ -1498,7 +1500,7 @@ void FolderCard::keep_watch(bool unwatched, bool offline, std::uint64_t generati
         watches_.cancel();
     }
 
-    if (unwatched && in_folder() && !offline) watches_.run(watch(folder_, watching_));
+    if (unwatched && (in_folder() || in_archive()) && !offline) watches_.run(watch(folder_, watching_));
 
     if (!offline && !in_trash() && !in_archive()) shelf_.shelve(folder_);
 
@@ -1785,7 +1787,8 @@ void FolderCard::hear_parts() {
 // entries alone (a file growing as it is copied in) looks at those entries again
 // (`restate_entries`), the folder not read and its library not recognized anew; an entry made,
 // taken away or renamed reads the folder again. What comes while the folder is read waits for the
-// end of the read (`read_again_later`).
+// end of the read (`read_again_later`). In an archive, any change of the archive's file reads it
+// again.
 tal::Task<void> FolderCard::watch(tal::Path folder, std::uint64_t generation) {
     tal::fs::Watch watch;
 
@@ -1803,6 +1806,19 @@ tal::Task<void> FolderCard::watch(tal::Path folder, std::uint64_t generation) {
         const std::vector<tal::fs::Change> changes = co_await watch.next();
 
         if (generation != watching_ || changes.empty()) co_return;
+
+        // An archive is watched through the folder it lies in: any change of its file reads it
+        // again, the cursor on the name a change of it waits for (`expect`) when there is one.
+        if (archive_) {
+            const tal::Path file = archive_->where();
+
+            if (std::any_of(changes.begin(), changes.end(), [&file](const tal::fs::Change& one) { return one.where.same(file) || one.was.same(file); })) {
+                if (reading_) reread_ = true;
+                else refresh(std::exchange(expected_, std::nullopt));
+            }
+
+            continue;
+        }
 
         const tal::Path own = folder / den;
         std::vector<tal::Path> touched;

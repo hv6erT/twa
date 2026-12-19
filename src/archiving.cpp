@@ -99,10 +99,51 @@ std::string archive_stem(const tal::Path& one) {
     return name;
 }
 
+// The ending of the name of an archive of `format`, with its dot.
+std::string_view format_ending(tal::archive::Format format) {
+    switch (format) {
+    case tal::archive::Format::zip: return ".zip";
+    case tal::archive::Format::tar: return ".tar";
+    case tal::archive::Format::tar_gzip: return ".tar.gz";
+    case tal::archive::Format::tar_xz: return ".tar.xz";
+    case tal::archive::Format::tar_bzip2: return ".tar.bz2";
+    case tal::archive::Format::tar_zstd: return ".tar.zst";
+    case tal::archive::Format::sevenzip: return ".7z";
+    case tal::archive::Format::rar: return ".rar";
+    }
+
+    return {};
+}
+
+// The format whose ending is `ending` (without its dot, as the settings keep it), or none.
+std::optional<tal::archive::Format> format_ended(std::string_view ending) {
+    for (const tal::archive::Format one : {tal::archive::Format::zip, tal::archive::Format::sevenzip, tal::archive::Format::tar, tal::archive::Format::tar_gzip, tal::archive::Format::tar_xz,
+                                           tal::archive::Format::tar_bzip2, tal::archive::Format::tar_zstd, tal::archive::Format::rar})
+        if (format_ending(one).substr(1) == ending) return one;
+
+    return std::nullopt;
+}
+
+// The formats twa packs into, as the readers bound write them, in the order the window of packing
+// offers them: zip, 7z, tar, tar.gz, tar.xz.
+std::vector<tal::archive::Format> packable_formats() {
+    std::vector<tal::archive::Format> made;
+    const tal::Port<tal::archive::Archiving> archiving;
+
+    for (const tal::archive::Format one : {tal::archive::Format::zip, tal::archive::Format::sevenzip, tal::archive::Format::tar, tal::archive::Format::tar_gzip, tal::archive::Format::tar_xz})
+        if (archiving->writes(one)) made.push_back(one);
+
+    return made;
+}
+
 // The name of `one` inside `archive`, which it lies in: empty for the archive itself.
-tal::Path inner_of(const tal::archive::Archive& archive, const tal::Path& one) {
+tal::Path inner_of(const tal::archive::Archive& archive, const tal::Path& one) { return inner_of(archive.where(), one); }
+
+// The name of `one` inside the archive whose file is `archive`, which it lies in: empty for the
+// archive itself.
+tal::Path inner_of(const tal::Path& archive, const tal::Path& one) {
     const std::string_view whole = one.stored();
-    const std::string_view head = archive.where().stored();
+    const std::string_view head = archive.stored();
 
     return whole.size() > head.size() + 1 ? tal::Path{whole.substr(head.size() + 1)} : tal::Path{};
 }

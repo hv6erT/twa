@@ -612,6 +612,15 @@ void Options::set_trashless(Trashless how) {
     tell_altered();
 }
 
+// The format of the archives packed last, by its ending without the dot ("zip", "tar.gz").
+std::string Options::pack_format() const { return settings_->get(preset::archives::pack_format); }
+
+// Keeps the format of the archives packed last.
+void Options::set_pack_format(std::string ending) {
+    settle(preset::archives::pack_format, std::move(ending));
+    tell_altered();
+}
+
 // The window that asks for the login of a share: twa's own, or the system's.
 Login Options::login() const { return static_cast<Login>(named_at(login_names, settings_->get(preset::network::login), 0)); }
 

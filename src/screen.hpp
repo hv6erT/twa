@@ -174,6 +174,8 @@ public:
 
     void unpack_current(Unpacking how);
 
+    void ask_packing();
+
     void undo();
 
     void redo();

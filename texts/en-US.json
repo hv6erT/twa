@@ -11,6 +11,7 @@
     "unpack-named": "Unpack to its folder",
     "unpack-named-as": "Unpack to \"{}\"",
     "unpack-to": "Unpack to…",
+    "pack": "Pack…",
     "empty-trash": "Empty the trash",
     "palette": "Commands…",
     "quit": "Quit",
@@ -100,6 +101,16 @@
     "wrong": "A wrong expression"
   },
   "archive": {
+    "read-only": "{} is of a format twa reads but does not write; unpack it, or pack it anew.",
+    "read-only-title": "Read only",
+    "remove-title": "Remove from {}",
+    "erase-said": "No earlier version of the archive is kept.",
+    "keeps-old": "The earlier version of the archive goes to the trash (Ctrl+Z).",
+    "pack-title": "Pack",
+    "name": "Name",
+    "format": "Format",
+    "pack": "Pack",
+    "unnamed": "archive",
     "unpack": "Unpack…",
     "packed": "Packed",
     "note": "Note",
@@ -697,6 +708,48 @@
       "other": "Unpacked {} items to {}"
     },
     "ended-unpack-named": "Unpacked {} to {}",
+    "add": {
+      "one": "Adding to {}: {} item",
+      "other": "Adding to {}: {} items"
+    },
+    "ended-add": {
+      "one": "Added to {}: {} item",
+      "other": "Added to {}: {} items"
+    },
+    "take": {
+      "one": "Moving out of {}: {} item to {}",
+      "other": "Moving out of {}: {} items to {}"
+    },
+    "ended-take": {
+      "one": "Moved out of {}: {} item to {}",
+      "other": "Moved out of {}: {} items to {}"
+    },
+    "rename-in": "Renaming in {}: {} → {}",
+    "ended-rename-in": "Renamed in {}: {} → {}",
+    "make-in": "New folder in {}: {}",
+    "ended-make-in": "Made a folder in {}: {}",
+    "remove-from": {
+      "one": "Removing from {}: {} item",
+      "other": "Removing from {}: {} items"
+    },
+    "ended-remove-from": {
+      "one": "Removed from {}: {} item",
+      "other": "Removed from {}: {} items"
+    },
+    "pack": {
+      "one": "Packing {} item into {}",
+      "other": "Packing {} items into {}"
+    },
+    "pack-named": "Packing {} into {}",
+    "ended-pack": {
+      "one": "Packed {} item into {}",
+      "other": "Packed {} items into {}"
+    },
+    "ended-pack-named": "Packed {} into {}",
+    "left-out": {
+      "one": "{} member cannot go into the new version: {}. The old one stays in the trash.",
+      "other": "{} members cannot go into the new version: {}. The old one stays in the trash."
+    },
     "ended-move": {
       "one": "Moved {} item to {}",
       "other": "Moved {} items to {}"
@@ -850,6 +903,8 @@
     "alter-named": "Properties: {}",
     "place": "Forgot the place {}",
     "rewrite": "Written anew: {}",
+    "archive": "Archive changed: {}",
+    "pack": "Packed: {}",
     "shelve": {
       "one": "Carried into the library: {} film",
       "other": "Carried into the library: {} films"
@@ -901,6 +956,8 @@
       "finish": "Cannot finish",
       "take_back": "Cannot take back",
       "fetch": "Cannot download",
+      "archive": "The archive cannot be changed",
+      "pack": "Cannot pack",
       "review": "Cannot read the review"
     },
     "trashless": "No trash",

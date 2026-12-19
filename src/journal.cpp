@@ -23,7 +23,7 @@ namespace twa {
 
 namespace {
 
-constexpr std::array<std::string_view, 11> act_names{"copy", "move", "trash", "erase", "rename", "make", "alter", "place", "rewrite", "shelve", "restore"};
+constexpr std::array<std::string_view, 13> act_names{"copy", "move", "trash", "erase", "rename", "make", "alter", "place", "rewrite", "shelve", "restore", "archive", "pack"};
 
 constexpr std::array<std::string_view, 7> deed_names{"copied", "moved", "trashed", "erased", "made", "altered", "restored"};
 
@@ -393,6 +393,8 @@ std::optional<Journal::Act> act_of(Operation::Kind kind) {
         case Operation::Kind::alter: return Journal::Act::alter;
         case Operation::Kind::finish: return Journal::Act::move;
         case Operation::Kind::restore: return Journal::Act::restore;
+        case Operation::Kind::archive: return Journal::Act::archive;
+        case Operation::Kind::pack: return Journal::Act::pack;
         case Operation::Kind::undo:
         case Operation::Kind::redo:
         case Operation::Kind::check:
@@ -1009,6 +1011,16 @@ std::string described(const Journal::Record& one) {
             return many == 1 ? said::journal::restore_named(std::string{trace->to.name()}) : said::journal::restore(many, std::to_string(many));
         }
         case Journal::Act::rewrite: return one.steps.empty() ? std::string{} : said::journal::rewrite(std::string{one.steps.back().trace.to.name()});
+        case Journal::Act::archive: {
+            const Operation::Trace* trace = first({Operation::Deed::trashed, Operation::Deed::erased});
+
+            return trace == nullptr ? std::string{} : said::journal::archive(std::string{trace->from.name()});
+        }
+        case Journal::Act::pack: {
+            const Operation::Trace* trace = first({Operation::Deed::restored});
+
+            return trace == nullptr ? std::string{} : said::journal::pack(std::string{trace->to.name()});
+        }
         case Journal::Act::shelve: {
             std::vector<const Operation::Trace*> films;
 

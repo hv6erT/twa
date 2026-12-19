@@ -61,6 +61,18 @@ class Operations;
 
 struct TidyLog;
 
+struct Rewrite {
+    tal::Path archive;
+    std::vector<tal::archive::Change> changes{};
+    std::vector<tal::fs::Entry> added{};
+    tal::Path into{};
+    bool moving = false;
+    std::vector<tal::fs::Entry> taken{};
+    tal::Path out{};
+    std::vector<tal::fs::Entry> touched{};
+    bool keep_old = true;
+};
+
 struct Occupied {
     tal::Path where;
     Stage stage = Stage::waiting;
@@ -112,7 +124,7 @@ public:
 
 class Operation : public std::enable_shared_from_this<Operation> {
 public:
-    enum class Kind { copy, move, trash, erase, undo, redo, alter, check, finish, take_back, fetch, review, restore };
+    enum class Kind { copy, move, trash, erase, undo, redo, alter, check, finish, take_back, fetch, review, restore, archive, pack };
 
     enum class Deed { copied, moved, trashed, erased, made, altered, restored };
 
@@ -157,6 +169,10 @@ public:
 
     Operation(Operations& queue, std::shared_ptr<Reading> reading);
 
+    Operation(Operations& queue, tal::Port<tal::fs::Files> files, Rewrite rewrite);
+
+    Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, tal::Path target, tal::archive::Format format);
+
     Operation(const Operation&) = delete;
     Operation& operator=(const Operation&) = delete;
 
@@ -175,6 +191,10 @@ public:
     [[nodiscard]] bool binned() const { return !origins_.empty(); }
 
     [[nodiscard]] bool unpacking() const;
+
+    [[nodiscard]] const std::optional<Rewrite>& rewrite() const { return rewrite_; }
+
+    [[nodiscard]] std::optional<tal::archive::Format> packing() const { return format_; }
 
     [[nodiscard]] std::uint64_t bytes() const;
 
@@ -304,11 +324,21 @@ private:
 
     tal::Task<void> unpack_planned();
 
+    tal::Task<void> rewrite_archive();
+
+    tal::Task<std::vector<tal::archive::Change>> plan_additions(const tal::archive::Archive& archive);
+
+    tal::Task<bool> keep_refused(const tal::archive::Archive& archive, const std::vector<tal::archive::Change>& changes);
+
+    tal::Task<void> put_in_place(tal::Path made, tal::Path place, bool keep_old);
+
+    tal::Task<void> pack_archive();
+
     [[nodiscard]] tal::Path origin_of(const tal::Path& kept) const;
 
     [[nodiscard]] tal::fs::Entry shown(const tal::fs::Entry& source) const;
 
-    tal::Task<void> throw_away(std::size_t at);
+    tal::Task<void> throw_away(std::size_t at, bool trash);
 
     tal::Task<bool> throw_aside(tal::fs::Entry target);
 
@@ -357,6 +387,8 @@ private:
 
     bool planning_ = false;
     std::vector<Unpack> unpacks_;
+    std::optional<Rewrite> rewrite_;
+    std::optional<tal::archive::Format> format_;
     bool shelving_ = false;
     bool tidying_ = false;
     std::size_t items_ = 0;
@@ -406,6 +438,10 @@ public:
     ~Operations() override;
 
     std::shared_ptr<Operation> add(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::optional<tal::Path> target = std::nullopt);
+
+    std::shared_ptr<Operation> rewrite(tal::Port<tal::fs::Files> files, Rewrite rewrite);
+
+    std::shared_ptr<Operation> pack(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, tal::Path target, tal::archive::Format format);
 
     std::shared_ptr<Operation> add(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Binned> binned, std::optional<tal::Path> target = std::nullopt);
 

@@ -203,7 +203,16 @@ nie da się wyciągnąć, zostaje pominięte z informacją, a Ctrl+Z zabiera kop
 folderze ma dodatkowo Rozpakuj tutaj, Rozpakuj do „nazwa” (folder o nazwie archiwum, tworzony na
 miejscu) i Rozpakuj do…. Enter na pliku w środku otwiera kopię rozpakowaną do folderu tymczasowego
 twa, usuwanego przy wyjściu; zmiany w niej tam zostają. Archiwum w archiwum otwiera się tak samo.
-W środku archiwum nie da się jeszcze zmieniać nazw, przenosić ani usuwać.
+
+Archiwum zmienia się jak folder: pliki skopiowane albo przeniesione do jego karty (Alt+C, Alt+M,
+Ctrl+V, przeciągnięcie), Del, F2, Ctrl+N i Alt+M z archiwum (rozpakowanie, potem usunięcie z
+niego). Każda zmiana zapisuje archiwum na nowo w kolejce („Dopisywanie do paczka.zip: 2
+elementy”); poprzednia wersja trafia do kosza, więc Ctrl+Z ją przywraca. Shift+Del zawsze pyta i
+nie zachowuje poprzedniej wersji. Pozycje, których nie da się wyciągnąć, przepadłyby, więc kolejka
+najpierw pyta. twa zapisuje zip, 7z, tar, tar.gz i tar.xz; RAR, tar.bz2 i tar.zst są tylko do
+odczytu, a archiwum z zaszyfrowanymi pozycjami nie jest zapisywane na nowo. Spakuj… (paleta,
+menu Plik albo menu pozycji) robi nowe archiwum z tego, co wybrane w pokazanym folderze:
+nazwa, na początku jedynej pozycji albo folderu, i format, ostatnio użyty.
 
 ## Sieć
 

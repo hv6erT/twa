@@ -36,6 +36,9 @@
     "erase_asks": true,
     "trashless": "ask"
   },
+  "archives": {
+    "pack_format": "zip"
+  },
   "rules": [],
   "reading": {
     "local": 4,
@@ -150,6 +153,7 @@
     "unpack-here": "",
     "unpack-named": "",
     "unpack-to": "",
+    "pack": "",
     "empty-trash": "",
     "rename": "F2",
     "queue": "F7",

@@ -206,7 +206,16 @@ unpacked is skipped and said so, and Ctrl+Z takes the copies back. The menu of a
 folder adds Unpack here, Unpack to "its name" (a folder of the archive's name, made there) and
 Unpack to…. Enter on a file inside opens a copy unpacked into twa's own temporary folder, which
 goes when twa ends; changes to it stay there. An archive inside an archive opens the same way.
-Nothing inside an archive is renamed, moved or deleted yet.
+
+An archive changes as a folder does: files copied or moved into its card (Alt+C, Alt+M, Ctrl+V,
+carrying them), Del, F2, Ctrl+N, and Alt+M out of it (unpacked, then removed from it). Each change
+writes the archive anew in the queue ("Adding to pack.zip: 2 items"); the earlier version goes to
+the trash, so Ctrl+Z gives it back. Shift+Del always asks and keeps no earlier version. Members that
+cannot be unpacked would be lost, so the queue asks first. twa writes zip, 7z, tar, tar.gz and
+tar.xz; RAR, tar.bz2 and tar.zst are read only, and an archive with encrypted members is not
+written anew. Pack… (the palette, the File menu or the menu of an entry) makes a new archive of
+what is chosen in the folder shown: a name, at first that of the only entry or of the folder, and
+a format, the one used last.
 
 ## Network
 

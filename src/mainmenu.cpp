@@ -76,7 +76,7 @@ MainMenu::MainMenu(tal::MenuBar& bar, const Commands& commands) : bar_(bar), com
     const std::vector<std::pair<std::string, Plan>> menus{
         {said::mainmenu::file(),
          {command("open"), command("open-in"), command("open-with"), command("preview"), command("properties"), line(), command("folder-new"), command("rename"), line(),
-          command("copy-to"), command("move-to"), command("unpack-to"), line(), command("trash"), command("erase"), line(), command("quit")}},
+          command("copy-to"), command("move-to"), command("unpack-to"), command("pack"), line(), command("trash"), command("erase"), line(), command("quit")}},
         {said::mainmenu::edit(),
          {command("undo"), command("redo"), line(), command("cut"), command("copy"), command("paste"), line(), command("select-toggle"), command("select-all"),
           command("select-none"), line(), command("carry"), line(), command("journal")}},

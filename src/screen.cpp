@@ -805,6 +805,7 @@ void Screen::add_file_commands() {
     add_command("unpack-here", [=] { return said::commands::unpack_here(); }, [this] { unpack_current(Unpacking::here); });
     add_command("unpack-named", [=] { return said::commands::unpack_named(); }, [this] { unpack_current(Unpacking::named); });
     add_command("unpack-to", [=] { return said::commands::unpack_to(); }, [this] { unpack_current(Unpacking::chosen); });
+    add_command("pack", [=] { return said::commands::pack(); }, [this] { ask_packing(); });
     add_folder_command("empty-trash", [=] { return said::commands::empty_trash(); }, [](FolderCard& card) { card.ask_emptying(); });
     add_command("rename", [=] { return said::commands::rename(); }, [this] { actions_->rename(); });
     add_command("folder-new", [=] { return said::commands::folder_new(); }, [this] { actions_->create_folder(); });
@@ -1105,7 +1106,9 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     if (own && card.in_trash()) {
         ids = {"empty-trash"};
     } else if (own && card.in_archive()) {
-        ids = {"unpack-to", "folder-refresh"};
+        ids = card.archive_writable() ? std::vector<std::string>{"unpack-to", "folder-new", "folder-refresh"} : std::vector<std::string>{"unpack-to", "folder-refresh"};
+
+        if (card.archive_writable()) strip = {"paste"};
     } else if (own) {
         ids = {"folder-new", "folder-refresh"};
         strip = {"paste"};
@@ -1117,14 +1120,17 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     } else if (card.in_trash()) {
         ids = {"restore", "restore-to", "", "copy-to", "properties", "", "erase"};
         strip = {"cut", "copy"};
+    } else if (card.in_archive() && card.archive_writable()) {
+        ids = {"open", "open-with", "preview", "properties", "", "unpack-to", "move-to", "folder-new", "", "erase"};
+        strip = {"cut", "copy", "paste", "rename", "trash"};
     } else if (card.in_archive()) {
         ids = {"open", "open-with", "preview", "properties", "", "unpack-to"};
         strip = {"copy"};
     } else if (archive) {
-        ids = {"open", "open-in", "unpack-here", "unpack-named", "unpack-to", "", "open-with", "preview", "properties", "", "copy-to", "move-to", "folder-new", "", "erase"};
+        ids = {"open", "open-in", "unpack-here", "unpack-named", "unpack-to", "", "open-with", "preview", "properties", "", "copy-to", "move-to", "pack", "folder-new", "", "erase"};
         strip = {"cut", "copy", "paste", "rename", "trash"};
     } else {
-        ids = {"open", "open-in", "open-with", "preview", "properties", "", "copy-to", "move-to", "folder-new", "", "erase"};
+        ids = {"open", "open-in", "open-with", "preview", "properties", "", "copy-to", "move-to", "pack", "folder-new", "", "erase"};
         strip = {"cut", "copy", "paste", "rename", "trash"};
     }
 
@@ -1896,13 +1902,18 @@ void Screen::refresh_commands() {
 
     for (const std::string_view id : {"restore", "restore-to", "empty-trash"}) enable(id, card != nullptr && card->in_trash());
 
-    // An archive changes only whole: inside one, nothing is cut, moved, thrown away or named.
+    // In an archive of a format that is not written, nothing is cut, moved, thrown away or named.
     const bool archived = card != nullptr && card->in_archive();
+    const bool fixed = archived && !card->archive_writable();
     const bool archive = file && card != nullptr && card->in_folder() && archive_named(entry->where);
 
     for (const std::string_view id : {"copy", "copy-to", "preview", "select-toggle", "select-up", "select-down", "select-all"}) enable(id, !recalled);
 
-    for (const std::string_view id : {"cut", "move-to", "trash", "erase", "rename", "folder-new", "carry"}) enable(id, !recalled && !archived);
+    for (const std::string_view id : {"cut", "move-to", "trash", "erase", "rename", "folder-new", "carry"}) enable(id, !recalled && !fixed);
+
+    enable("pack", card != nullptr && card->in_folder() && !recalled && !packable_formats().empty());
+
+    if (fixed) enable("paste", false);
 
     for (const std::string_view id : {"unpack-here", "unpack-named"}) enable(id, archive && !recalled);
 
@@ -2489,6 +2500,36 @@ tal::Task<void> Screen::make_then_queue(Operation::Kind kind, tal::Port<tal::fs:
     }
 
     queue(kind, std::move(files), std::move(entries), to);
+}
+
+// "Pack…": the window of packing (`PackForm`) for the entries chosen in the folder card shown, the
+// name at first that of the only one, or of the folder, and the format packed last; once given,
+// the packing into the folder shown goes into the queue (`Operations::pack`), its format kept for
+// the next time.
+void Screen::ask_packing() {
+    FolderCard* card = folder_card();
+    std::vector<tal::fs::Entry> entries = actions_->chosen();
+    const std::vector<tal::archive::Format> formats = packable_formats();
+
+    if (card == nullptr || !card->in_folder() || entries.empty() || formats.empty()) return;
+
+    const tal::Path folder = card->folder();
+    const tal::Path& first = entries.front().where;
+    const bool whole = entries.front().type == tal::fs::Type::folder || entries.front().reach == tal::fs::Type::folder;
+    std::string name = entries.size() == 1 ? (whole ? std::string{first.name()} : std::string{first.stem()}) : std::string{folder.name()};
+
+    if (name.empty()) name = said::archive::unnamed();
+
+    const tal::archive::Format usual = format_ended(options_->pack_format()).value_or(formats.front());
+    auto form = std::make_shared<PackForm>(entries, std::move(name), formats, usual);
+    const tal::Port<tal::fs::Files> files = card->files();
+
+    hooks_.add(form->on<PackChosen>([this, files, entries, folder](PackChosen& what) {
+        options_->set_pack_format(std::string{format_ending(what.format).substr(1)});
+        (void)operations_->pack(files, entries, folder / what.name, what.format);
+    }));
+
+    if (open_window(form) != nullptr) form->focus_first();
 }
 
 // "Unpack here", "Unpack to its folder" and "Unpack to…" (`how`): the archive under the cursor of

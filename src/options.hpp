@@ -203,6 +203,10 @@ public:
 
     void set_trashless(Trashless how);
 
+    [[nodiscard]] std::string pack_format() const;
+
+    void set_pack_format(std::string ending);
+
     [[nodiscard]] Login login() const;
 
     void set_login(Login how);
