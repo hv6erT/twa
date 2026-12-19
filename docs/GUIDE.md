@@ -207,6 +207,12 @@ folder adds Unpack here, Unpack to "its name" (a folder of the archive's name, m
 Unpack to…. Enter on a file inside opens a copy unpacked into twa's own temporary folder, which
 goes when twa ends; changes to it stay there. An archive inside an archive opens the same way.
 
+An encrypted zip asks for its password in the window "Password for …" before anything leaves it: on
+unpacking, copying, Enter or the preview of an encrypted member. A wrong password is said in the
+window, which waits for the next. twa keeps the password in memory while a card stands in the
+archive (when unpacking from outside it, until the task ends) and never writes it anywhere.
+Encrypted 7z and RAR archives twa does not read, and says so.
+
 An archive changes as a folder does: files copied or moved into its card (Alt+C, Alt+M, Ctrl+V,
 carrying them), Del, F2, Ctrl+N, and Alt+M out of it (unpacked, then removed from it). Each change
 writes the archive anew in the queue ("Adding to pack.zip: 2 items"); the earlier version goes to

@@ -119,7 +119,13 @@
     "unsafe": "the path leads out of the archive",
     "encrypted": "encrypted",
     "method": "packing method not supported",
-    "link": "a link"
+    "link": "a link",
+    "password-title": "Password for {}",
+    "password-said": "The archive is encrypted.",
+    "password": "Password:",
+    "open": "Open",
+    "wrong-password": "The password does not fit.",
+    "undecryptable": "The archive is encrypted, and twa does not read encryption in this format."
   },
   "folder": {
     "trash": "Trash",

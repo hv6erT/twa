@@ -204,6 +204,12 @@ folderze ma dodatkowo Rozpakuj tutaj, Rozpakuj do „nazwa” (folder o nazwie a
 miejscu) i Rozpakuj do…. Enter na pliku w środku otwiera kopię rozpakowaną do folderu tymczasowego
 twa, usuwanego przy wyjściu; zmiany w niej tam zostają. Archiwum w archiwum otwiera się tak samo.
 
+Zaszyfrowany zip pyta o hasło w okienku „Hasło do …”, zanim cokolwiek z niego wyjdzie: przy
+rozpakowaniu, kopiowaniu, Enterze albo podglądzie zaszyfrowanej pozycji. Złe hasło okienko mówi i
+czeka na następne. twa trzyma hasło w pamięci, dopóki karta stoi w archiwum (przy rozpakowaniu spoza
+niego do końca zadania), i nigdzie go nie zapisuje. Zaszyfrowanych 7z i RAR twa nie odczytuje i tak
+to mówi.
+
 Archiwum zmienia się jak folder: pliki skopiowane albo przeniesione do jego karty (Alt+C, Alt+M,
 Ctrl+V, przeciągnięcie), Del, F2, Ctrl+N i Alt+M z archiwum (rozpakowanie, potem usunięcie z
 niego). Każda zmiana zapisuje archiwum na nowo w kolejce („Dopisywanie do paczka.zip: 2

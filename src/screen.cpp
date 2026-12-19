@@ -481,6 +481,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<UnpackAsked>([this](UnpackAsked& what) {
         if (FolderCard* card = folder_card(); card != nullptr && card->in_archive()) offer_destination(Operation::Kind::copy, *card, what.entries);
     }));
+    hooks_.add(workspace_->on<PasswordAsked>([this](PasswordAsked& what) { locks_->unlock_for_card(what); }));
     hooks_.add(workspace_->on<TrashEmptyAsked>([this](TrashEmptyAsked& what) {
         if (trash_ != nullptr) actions_->erase_binned(what.files, trash_->held(), true);
     }));
@@ -724,7 +725,7 @@ void Screen::add_folder_commands() {
         how.hidden = !how.hidden;
         options_->set_listing(how);
     });
-    add_command("preview", [=] { return said::commands::preview(); }, [this] { follow_with("preview"); });
+    add_command("preview", [=] { return said::commands::preview(); }, [this] { preview(); });
     add_command("properties", [=] { return said::commands::properties(); }, [this] { follow_with("properties"); });
 }
 
@@ -1584,7 +1585,8 @@ Pane* Screen::open_pane_beside(const Pane& from) {
 }
 
 // Enter on a file. A file of an archive is unpacked first into twa's folder aside
-// (`unpacked_aside`), and the copy opens; changes to it stay there. A program
+// (`unpacked_aside`), its password asked for first when it is locked by one
+// (`ArchiveLocks::unlock_chosen`), and the copy opens; changes to it stay there. A program
 // (`tal::Desktop::program`) runs, one from the internet only after a window asks, Cancel standing
 // first (`run_program`). Any other file opens by the rule of twa for its extension, with the
 // program of the rule, or else in the program the system gives its type (`await_opening`). A file
@@ -1594,6 +1596,14 @@ tal::Task<void> Screen::launch(tal::Path file) {
     std::string trouble;
 
     if (within_archive(file)) {
+        tal::fs::Entry chosen;
+
+        chosen.where = file;
+
+        const Clearance clearance = co_await locks_->unlock_chosen(files_, {chosen});
+
+        if (!clearance.cleared) co_return;
+
         try {
             file = co_await unpacked_aside(files_, file);
         } catch (const std::exception& failed) {
@@ -2553,6 +2563,30 @@ void Screen::unpack_current(Unpacking how) {
     works_.run(unpack(card->files(), *entry, card->folder(), how));
 }
 
+// Alt+V: the card of the preview follows the folder card shown (`follow_with`); a file of an
+// archive locked by a password asks for it first (`preview_unlocked`).
+void Screen::preview() {
+    FolderCard* card = folder_card();
+    const std::optional<tal::fs::Entry> entry = card != nullptr && card->in_archive() ? card->current() : std::nullopt;
+    const tal::archive::Member* member = entry ? card->member_of(*entry) : nullptr;
+
+    if (member != nullptr && member->type == tal::fs::Type::file && member->refusal == tal::archive::Refusal::encrypted) {
+        works_.run(preview_unlocked(card->files(), *entry));
+
+        return;
+    }
+
+    follow_with("preview");
+}
+
+// The preview of `entry`, a file of an archive locked by a password, once the password fits
+// (`ArchiveLocks::unlock_chosen`); nothing follows when the window is cancelled.
+tal::Task<void> Screen::preview_unlocked(tal::Port<tal::fs::Files> files, tal::fs::Entry entry) {
+    const Clearance clearance = co_await locks_->unlock_chosen(std::move(files), {std::move(entry)});
+
+    if (clearance.cleared) follow_with("preview");
+}
+
 // Everything the archive `archive` holds unpacked through `files`: into `folder` (`here`), into a
 // folder of the archive's name there, made first (`named`), or where the window of the target
 // says (`chosen`); a copy out of the archive in the queue. An archive that cannot be read says why.
@@ -2563,7 +2597,7 @@ tal::Task<void> Screen::unpack(tal::Port<tal::fs::Files> files, tal::fs::Entry a
     try {
         inside = co_await files->list(archive.where);
     } catch (const tal::Trouble& why) {
-        failed = why.what();
+        failed = why.kind() == tal::Kind::denied && !decryptable(archive.where) ? said::archive::undecryptable() : std::string{why.what()};
     }
 
     if (!failed.empty()) {
@@ -2591,15 +2625,17 @@ void Screen::undo() { (void)journal_->undo(files_); }
 void Screen::show_queue() { actions_->show_queue(); }
 
 // The parts of the screen, made once the line under the panes is there: the library of the active
-// folder card (`LibraryDesk`), the places of the network (`ShareLogins`), the commands on files
-// (`FileActions`) and the releases of MusicBrainz the cards of properties ask for
-// (`ReleaseLookups`). A window any of them wants opens over the screen (`WindowWanted`); a copy or
-// move the commands on files ask for goes into the queue as it comes into a library (`take_arrival`),
-// a place they ask to forget is forgotten by the places of the network, and a library whose
-// removal they ask for is shown in the options for it (`show_removal`).
+// folder card (`LibraryDesk`), the places of the network (`ShareLogins`), the passwords of archives
+// (`ArchiveLocks`), the commands on files (`FileActions`) and the releases of MusicBrainz the cards
+// of properties ask for (`ReleaseLookups`). A window any of them wants opens over the screen
+// (`WindowWanted`); a copy or move the commands on files ask for goes into the queue as it comes
+// into a library (`take_arrival`), a place they ask to forget is forgotten by the places of the
+// network, and a library whose removal they ask for is shown in the options for it
+// (`show_removal`).
 void Screen::make_parts() {
     library_ = std::make_unique<LibraryDesk>(files_, *workspace_, operations_);
     logins_ = std::make_unique<ShareLogins>(*workspace_, journal_, processes_, clipboard_);
+    locks_ = std::make_unique<ArchiveLocks>(*workspace_);
     actions_ = std::make_unique<FileActions>(*workspace_, operations_, journal_, checks_, options_, clipboard_, *summary_, *tasks_);
     lookups_ = std::make_unique<ReleaseLookups>(*workspace_, releases_);
 
@@ -2607,6 +2643,7 @@ void Screen::make_parts() {
 
     hooks_.add(library_->on<WindowWanted>(over));
     hooks_.add(logins_->on<WindowWanted>(over));
+    hooks_.add(locks_->on<WindowWanted>(over));
     hooks_.add(actions_->on<WindowWanted>(over));
     hooks_.add(actions_->on<ArrivalAsked>([this](ArrivalAsked& what) { works_.run(take_arrival(what.kind, what.files, what.entries, what.to)); }));
     hooks_.add(actions_->on<LibraryRemovalAsked>([this](LibraryRemovalAsked& what) { show_removal(what.root); }));

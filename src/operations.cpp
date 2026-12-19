@@ -280,6 +280,12 @@ void Operation::answer(Answer chosen, bool always) {
     waiting.settle(chosen);
 }
 
+// Holds `key` to an archive locked by a password while the operation lasts, so that the archive is
+// read with the password until it ends.
+void Operation::hold(tal::fs::Archives::Key key) {
+    if (!finished()) keys_.push_back(std::move(key));
+}
+
 // Stops the operation: a waiting one goes without starting, one under way is cancelled, and tal
 // takes back what it had half written; a reading stops and lets go of what it read. A finished one
 // stays as it is.
@@ -1440,7 +1446,8 @@ tal::Task<void> Operation::unpack_planned() {
 
                 break;
             } catch (const tal::Trouble& why) {
-                failed = why.what();
+                // A member locked by another password than the one the archive was opened with.
+                failed = why.kind() == tal::Kind::denied ? said::archive::wrong_password() : std::string{why.what()};
             }
 
             progress_.reset();
@@ -2212,6 +2219,7 @@ void Operation::remember(const Question& one, Answer chosen) {
 // Ends the operation as `how`, and lets the queue start what waited for its volumes.
 void Operation::end(Stage how) {
     stage_ = how;
+    keys_.clear();
     current_.clear();
     progress_.reset();
     tell_changed();

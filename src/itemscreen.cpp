@@ -37,6 +37,18 @@ namespace twa {
 tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
     if (operations_->encloses(to)) co_return;
 
+    // A copy out of an archive locked by a password asks for it first, and the copy holds the key
+    // to the archive while it lasts.
+    tal::fs::Archives::Key key;
+
+    if (kind == Operation::Kind::copy && !entries.empty() && within_archive(entries.front().where)) {
+        Clearance clearance = co_await locks_->unlock_chosen(files, entries);
+
+        if (!clearance.cleared) co_return;
+
+        key = std::move(clearance.key);
+    }
+
     if (kind == Operation::Kind::move) std::erase_if(entries, [this](const tal::fs::Entry& one) { return operations_->occupies(one.where); });
 
     if (to == trash_place()) {
@@ -145,7 +157,9 @@ tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Fi
         if (coming && (one.where.within(found->first) || !one.where.parent().same(from))) coming = false;
 
     if (!coming) {
-        (void)operations_->add(kind, files, std::move(entries), to);
+        const std::shared_ptr<Operation> made = operations_->add(kind, files, std::move(entries), to);
+
+        if (made != nullptr && key.held()) made->hold(std::move(key));
 
         co_return;
     }

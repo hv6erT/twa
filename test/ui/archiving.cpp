@@ -4,9 +4,11 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "tal/archive.hpp"
+#include "tal/bytes.hpp"
 #include "tal/clipboard.hpp"
 #include "tal/document.hpp"
 #include "tal/fs.hpp"
@@ -14,7 +16,9 @@
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/scene.hpp"
+#include "tal/task.hpp"
 #include "tal/text.hpp"
+#include "tal/trouble.hpp"
 #include "tal/window.hpp"
 
 #include "tal/testing.hpp"
@@ -479,4 +483,264 @@ TRIAL("Archives: packed into zip and tar.gz through the queue, and the window of
     form->packing().run();
 
     SAME(told, std::optional<std::string>{"zdjęcia.tar.gz"});
+}
+
+namespace {
+
+// A reader of 7z and rar for the trials of passwords, standing before tal's own: an archive whose
+// file says "hidden" has its names locked, and lists not at all without the password "Poirot"; any
+// other holds "locked.txt", refused as encrypted while no password is given, and "open.txt", each
+// unpacked as "seven" — the locked one only with the right password, else as damage. It takes
+// passwords for 7z alone, so a locked rar is one twa cannot open.
+struct Locking final : tal::archive::Archiving {
+    struct Told final : tal::archive::Listed {
+        std::optional<std::string> password;
+    };
+
+    [[nodiscard]] std::string_view name() const override { return "locking"; }
+
+    [[nodiscard]] bool reads(tal::archive::Format format) const override { return format == tal::archive::Format::sevenzip || format == tal::archive::Format::rar; }
+
+    [[nodiscard]] bool decrypts(tal::archive::Format format) const override { return format == tal::archive::Format::sevenzip; }
+
+    tal::Task<std::shared_ptr<const tal::archive::Listed>> listed(tal::fs::File file, Path where, tal::archive::Format format, std::optional<std::string> password) override {
+        const bool hidden = tal::text::of(co_await file.read(0, 16)) == "hidden";
+
+        if (hidden && password != std::optional<std::string>{"Poirot"}) throw tal::Trouble{tal::Kind::denied, "The archive is locked with a password.", where.text()};
+
+        auto made = std::make_shared<Told>();
+        tal::archive::Member locked;
+        tal::archive::Member open;
+
+        locked.stored = "locked.txt";
+        locked.size = 5;
+        locked.refusal = password ? tal::archive::Refusal::none : tal::archive::Refusal::encrypted;
+        open.stored = "open.txt";
+        open.size = 5;
+        made->format = format;
+        made->members = {locked, open};
+        made->password = std::move(password);
+
+        co_return made;
+    }
+
+    tal::Task<std::unique_ptr<tal::archive::Unpacking>> unpacked(std::shared_ptr<const tal::archive::Listed> listed, tal::fs::File file, std::vector<std::size_t> wanted) override {
+        (void)file;
+
+        struct Giving final : tal::archive::Unpacking {
+            std::vector<std::size_t> left;
+            bool fits = false;
+            std::size_t now = 0;
+            bool given = false;
+
+            tal::Task<std::optional<std::size_t>> next() override {
+                if (left.empty()) co_return std::nullopt;
+
+                now = left.front();
+                left.erase(left.begin());
+                given = false;
+
+                co_return now;
+            }
+
+            tal::Task<std::optional<tal::Bytes>> more() override {
+                if (now == 0 && !fits) throw tal::Trouble{tal::Kind::malformed, "The member's CRC-32 is wrong."};
+
+                if (std::exchange(given, true)) co_return std::nullopt;
+
+                co_return tal::bytes("seven");
+            }
+        };
+
+        auto made = std::make_unique<Giving>();
+
+        made->left = std::move(wanted);
+        made->fits = static_cast<const Told&>(*listed).password == std::optional<std::string>{"Poirot"};
+
+        co_return made;
+    }
+};
+
+// The readers of the trials of passwords bound for the whole program while it lives (`Locking`
+// before tal's own), tal's own alone again after.
+struct Locks {
+    Locks() { tal::defaults().set<tal::archive::Archiving>(std::make_shared<tal::archive::Chain>(std::vector<std::shared_ptr<tal::archive::Archiving>>{std::make_shared<Locking>(), tal::archive::Archiving::builtin()})); }
+
+    ~Locks() { tal::defaults().clear<tal::archive::Archiving>(); }
+
+    Locks(const Locks&) = delete;
+    Locks& operator=(const Locks&) = delete;
+};
+
+// The window of a password open on `shown`, or none.
+twa::PasswordForm* password_of(const Shown& shown) { return dynamic_cast<twa::PasswordForm*>(shown.layers->top()); }
+
+}
+
+// An archive whose names are locked asks for its password on entering, in twa's window, the focus
+// in its field: a wrong password is said there and the field emptied, the window staying; the
+// right one enters. The card holds the key while it stays in the archive, a second card going in
+// asks nothing; once both leave, the key goes, and entering asks again, where Esc leaves the card
+// where it was. A locked archive of a format whose reader takes no password says so in the card.
+TRIAL("Archives: names locked by a password asked for on entering; the key held while a card stays") {
+    const Locks locks;
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    desk.write_file("/home/hidden.7z", "hidden");
+    desk.write_file("/home/hidden.rar", "hidden");
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.folder();
+
+    card.point("hidden.7z");
+    scene.wait(0ms);
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    twa::PasswordForm* form = password_of(shown);
+
+    OUGHT(form != nullptr);
+    OUGHT(scene.where(twa::said::archive::password_title("hidden.7z")).has_value());
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&form->password()));
+    SAME(card.folder(), Path{"/home"});
+
+    form->password().text = "Japp";
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    SAME(password_of(shown), form);
+    OUGHT(scene.where(twa::said::archive::wrong_password()).has_value());
+    OUGHT(form->password().text->empty());
+    SAME(card.folder(), Path{"/home"});
+
+    form->password().text = "Poirot";
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    OUGHT(password_of(shown) == nullptr);
+    SAME(card.folder(), Path{"/home/hidden.7z"});
+    OUGHT(row_named(card, "locked.txt").has_value());
+    SAME(cell(card, *row_named(card, "locked.txt"), 4), std::string{});
+    OUGHT(twa::archive_key(shown.files, Path{"/home/hidden.7z"}).held());
+
+    auto other = std::make_shared<FolderCard>(shown.files, Path{"/home/hidden.7z"});
+
+    (void)shown.screen->workspace().add(other, *shown.screen->workspace().panes().front());
+    settle(desk, scene);
+
+    OUGHT(password_of(shown) == nullptr);
+    SAME(other->folder(), Path{"/home/hidden.7z"});
+
+    card.up();
+    settle(desk, scene);
+
+    OUGHT(twa::archive_key(shown.files, Path{"/home/hidden.7z"}).held());
+
+    other->up();
+    settle(desk, scene);
+
+    OUGHT(!twa::archive_key(shown.files, Path{"/home/hidden.7z"}).held());
+
+    card.go(Path{"/home/hidden.7z"});
+    settle(desk, scene);
+
+    OUGHT(password_of(shown) != nullptr);
+
+    scene.press(Key{Code::escape});
+    settle(desk, scene);
+
+    OUGHT(password_of(shown) == nullptr);
+    SAME(card.folder(), Path{"/home"});
+
+    card.go(Path{"/home/hidden.rar"});
+    settle(desk, scene);
+
+    OUGHT(password_of(shown) == nullptr);
+    SAME(card.folder(), Path{"/home"});
+    OUGHT(card.trouble().find(twa::said::archive::undecryptable()) != std::string::npos);
+}
+
+// A member locked by a password asks for it before it is unpacked from outside the archive: Esc
+// unpacks nothing; the right password unpacks both members, and the key goes once the unpacking
+// ends. Inside the archive the locked member is said so; Enter on it asks, and once the password
+// fits the member opens, the card shows it unlocked and holds the key until it leaves. Back in,
+// the preview of the locked member asks too, and Esc shows none.
+TRIAL("Archives: a locked member asks for the password before it is unpacked or opened") {
+    const Locks locks;
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    desk.write_file("/home/locked.7z", "7z");
+    desk.make_folder("/tmp");
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.folder();
+
+    card.point("locked.7z");
+    settle(desk, scene);
+    shown.screen->refresh_commands();
+    shown.screen->commands().find("unpack-here")->run();
+    settle(desk, scene);
+
+    OUGHT(password_of(shown) != nullptr);
+
+    scene.press(Key{Code::escape});
+    settle(desk, scene);
+
+    OUGHT(password_of(shown) == nullptr);
+    OUGHT(!text_at(desk, "/home/open.txt").has_value());
+
+    shown.screen->commands().find("unpack-here")->run();
+    settle(desk, scene);
+    password_of(shown)->password().text = "Poirot";
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    OUGHT(password_of(shown) == nullptr);
+    SAME(text_at(desk, "/home/locked.txt"), std::optional<std::string>{"seven"});
+    SAME(text_at(desk, "/home/open.txt"), std::optional<std::string>{"seven"});
+    OUGHT(!twa::archive_key(shown.files, Path{"/home/locked.7z"}).held());
+
+    card.go(Path{"/home/locked.7z"});
+    settle(desk, scene);
+
+    OUGHT(password_of(shown) == nullptr);
+    SAME(cell(card, *row_named(card, "locked.txt"), 4), "⊘ " + twa::said::archive::encrypted());
+
+    const std::size_t opened = desk.desktop->requests.size();
+
+    card.point("locked.txt");
+    scene.wait(0ms);
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+    password_of(shown)->password().text = "Poirot";
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    OUGHT(password_of(shown) == nullptr);
+    SAME(desk.desktop->requests.size(), opened + 1);
+    SAME(cell(card, *row_named(card, "locked.txt"), 4), std::string{});
+    OUGHT(twa::archive_key(shown.files, Path{"/home/locked.7z"}).held());
+
+    card.up();
+    settle(desk, scene);
+
+    OUGHT(!twa::archive_key(shown.files, Path{"/home/locked.7z"}).held());
+
+    card.go(Path{"/home/locked.7z"});
+    settle(desk, scene);
+    card.point("locked.txt");
+    settle(desk, scene);
+    shown.screen->refresh_commands();
+    shown.screen->commands().find("preview")->run();
+    settle(desk, scene);
+
+    OUGHT(password_of(shown) != nullptr);
+
+    scene.press(Key{Code::escape});
+    settle(desk, scene);
+
+    OUGHT(password_of(shown) == nullptr);
+    SAME(shown.screen->workspace().panes().size(), std::size_t{1});
 }

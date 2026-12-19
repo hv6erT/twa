@@ -74,6 +74,19 @@ struct UnpackAsked : tal::Event {
     std::vector<tal::fs::Entry> entries;
 };
 
+class FolderCard;
+
+struct PasswordAsked : tal::Event {
+    enum class After { enter, enter_aside };
+
+    PasswordAsked(std::weak_ptr<FolderCard> asking, tal::Path locked, tal::Path wanted, After then) : card(std::move(asking)), archive(std::move(locked)), to(std::move(wanted)), after(then) {}
+
+    std::weak_ptr<FolderCard> card;
+    tal::Path archive;
+    tal::Path to;
+    After after;
+};
+
 struct TrashEmptyAsked : tal::Event {
     explicit TrashEmptyAsked(tal::Port<tal::fs::Files> given) : files(std::move(given)) {}
 
@@ -134,6 +147,10 @@ public:
     [[nodiscard]] std::size_t refused_count() const;
 
     void ask_unpacking();
+
+    void unlocked(tal::fs::Archives::Key key, tal::Path archive, tal::Path to, PasswordAsked::After after);
+
+    void hold_key(tal::fs::Archives::Key key, tal::Path archive);
 
     [[nodiscard]] std::vector<tal::fs::Binned> binned_marked() const;
 
@@ -447,6 +464,8 @@ private:
     tal::Hook trash_heard_;
     std::vector<tal::fs::Binned> binned_;
     std::optional<tal::archive::Archive> archive_;
+    tal::fs::Archives::Key key_;
+    tal::Path key_place_;
     std::optional<std::string> expected_;
     std::map<std::string, std::size_t> binned_at_;
     std::optional<Recalling> recalled_;

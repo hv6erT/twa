@@ -1312,8 +1312,20 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     if (!failed.empty() && !offline) {
         if (kind == tal::Kind::missing && visits_ != nullptr) visits_->forget(to);
 
-        trouble_ = said::folder::unreadable(to.text(), failed);
+        const std::optional<tal::Path> locked = kind == tal::Kind::denied && real ? archive_along(to) : std::nullopt;
+
         drop_recall();
+
+        if (locked && decryptable(*locked)) {
+            PasswordAsked asked{std::static_pointer_cast<FolderCard>(shared_from_this()), *locked, to, PasswordAsked::After::enter};
+
+            tell_restated();
+            tell(asked);
+
+            co_return;
+        }
+
+        trouble_ = said::folder::unreadable(to.text(), locked ? said::archive::undecryptable() : failed);
         tell_restated();
 
         co_return;
@@ -1371,6 +1383,16 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     entries_ = std::move(entries);
     binned_ = std::move(binned);
     archive_ = std::move(archive);
+
+    // The key to the archive shown is held while the card stays in it, and let go once it leaves.
+    if (!archive_) {
+        key_ = tal::fs::Archives::Key{};
+        key_place_ = tal::Path{};
+    } else if (!key_place_.same(archive_->where())) {
+        key_ = archive_key(files_, archive_->where());
+        key_place_ = archive_->where();
+    }
+
     binned_at_.clear();
 
     for (std::size_t at = 0; at < binned_.size(); ++at) binned_at_.emplace(compared(binned_[at].trashed.kept), at);
@@ -1678,12 +1700,24 @@ std::size_t FolderCard::refused_count() const {
 }
 
 // The archive `one`, which lies in an archive, unpacked into twa's folder aside and opened there as
-// a folder; one that cannot be unpacked says why in the card.
+// a folder; one locked by a password the readers can take asks for it first (`PasswordAsked`), and
+// one that cannot be unpacked says why in the card.
 tal::Task<void> FolderCard::enter_aside(tal::Path one) {
     std::string failed;
     tal::Path unpacked;
 
     try {
+        const std::optional<tal::archive::Archive> archive = co_await archive_of(files_, one);
+        const std::optional<std::size_t> at = archive ? archive->found(inner_of(*archive, one)) : std::nullopt;
+
+        if (at && archive->members()[*at].refusal == tal::archive::Refusal::encrypted && decryptable(archive->where())) {
+            PasswordAsked asked{std::static_pointer_cast<FolderCard>(shared_from_this()), archive->where(), one, PasswordAsked::After::enter_aside};
+
+            tell(asked);
+
+            co_return;
+        }
+
         unpacked = co_await unpacked_aside(files_, one);
     } catch (const tal::Trouble& why) {
         failed = why.what();
@@ -1697,6 +1731,27 @@ tal::Task<void> FolderCard::enter_aside(tal::Path one) {
     }
 
     go(unpacked);
+}
+
+// The archive `archive` unlocked by `key` for this card, which holds the key while it stays in the
+// archive, and then the step that asked for its password taken again: `to` entered, or unpacked
+// aside and entered (`after`).
+void FolderCard::unlocked(tal::fs::Archives::Key key, tal::Path archive, tal::Path to, PasswordAsked::After after) {
+    key_ = std::move(key);
+    key_place_ = std::move(archive);
+
+    if (after == PasswordAsked::After::enter) go(std::move(to));
+    else asides_.run(enter_aside(std::move(to)));
+}
+
+// The archive `archive`, which this card shows, unlocked elsewhere by `key`: the card holds the key
+// while it stays there and reads the folder again, its members no longer refused.
+void FolderCard::hold_key(tal::fs::Archives::Key key, tal::Path archive) {
+    if (!archive_ || !archive_->where().same(archive)) return;
+
+    key_ = std::move(key);
+    key_place_ = std::move(archive);
+    refresh(cursor_name());
 }
 
 // "Empty the trash" asked for (`TrashEmptyAsked`), in the trash.

@@ -19,6 +19,12 @@ void bind_archives();
 
 [[nodiscard]] bool within_archive(const tal::Path& one);
 
+[[nodiscard]] std::optional<tal::Path> archive_along(const tal::Path& one);
+
+[[nodiscard]] bool decryptable(const tal::Path& archive);
+
+[[nodiscard]] tal::fs::Archives::Key archive_key(const tal::Port<tal::fs::Files>& files, const tal::Path& archive);
+
 [[nodiscard]] tal::Task<std::optional<tal::archive::Archive>> archive_of(tal::Port<tal::fs::Files> files, tal::Path one);
 
 [[nodiscard]] std::string archive_stem(const tal::Path& one);

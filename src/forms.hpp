@@ -385,6 +385,32 @@ private:
     tal::Hooks heard_;
 };
 
+struct PasswordGiven : tal::Event {
+    explicit PasswordGiven(std::string secret) : password(std::move(secret)) {}
+
+    std::string password;
+};
+
+class PasswordForm : public tal::Form {
+public:
+    explicit PasswordForm(std::string archive);
+
+    [[nodiscard]] tal::Field& password() const { return *password_; }
+
+    void refuse(std::string why);
+
+    void focus_first();
+
+private:
+    tal::Field* password_ = nullptr;
+    tal::Label* note_ = nullptr;
+    std::shared_ptr<tal::Action> go_;
+    std::shared_ptr<tal::Action> show_;
+    std::shared_ptr<tal::Action> cancel_;
+    tal::Hook standing_;
+    tal::Hooks heard_;
+};
+
 struct ShortcutChosen : tal::Event {
     enum class Way { key, builtin, none };
 

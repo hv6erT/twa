@@ -221,6 +221,7 @@ add_library(twa-core STATIC
   src/screenoptions.cpp
   src/screenpart.cpp
   src/sharelogins.cpp
+  src/archivelocks.cpp
   src/shortcut.cpp
   src/speaking.cpp
   src/spinner.cpp

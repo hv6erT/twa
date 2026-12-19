@@ -77,6 +77,34 @@ bool within_archive(const tal::Path& one) {
     return false;
 }
 
+// The first path on the way to `one` (`one` itself last) named as an archive the readers read; by
+// the names alone, as `within_archive`.
+std::optional<tal::Path> archive_along(const tal::Path& one) {
+    std::optional<tal::Path> made;
+
+    for (tal::Path at = one; !at.empty(); at = at.parent()) {
+        if (archive_named(at)) made = at;
+
+        if (at.root() || at.parent().same(at)) break;
+    }
+
+    return made;
+}
+
+// Whether the archive `archive` is of a format the readers bound read locked by a password.
+bool decryptable(const tal::Path& archive) {
+    const std::optional<tal::archive::Format> format = tal::archive::format_of(archive);
+
+    return format && tal::Port<tal::archive::Archiving>{}->decrypts(*format);
+}
+
+// The key to `archive` while one lives in `files`, the overlay of archives; an empty one otherwise.
+tal::fs::Archives::Key archive_key(const tal::Port<tal::fs::Files>& files, const tal::Path& archive) {
+    const auto overlay = std::dynamic_pointer_cast<tal::fs::Archives>(files.shared());
+
+    return overlay != nullptr ? overlay->key_of(archive) : tal::fs::Archives::Key{};
+}
+
 // The archive `one` lies in (or is), when `files` is the overlay of archives; none otherwise.
 tal::Task<std::optional<tal::archive::Archive>> archive_of(tal::Port<tal::fs::Files> files, tal::Path one) {
     const auto overlay = std::dynamic_pointer_cast<tal::fs::Archives>(files.shared());

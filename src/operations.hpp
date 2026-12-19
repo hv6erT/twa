@@ -264,6 +264,8 @@ public:
 
     void answer(Answer chosen, bool always = false);
 
+    void hold(tal::fs::Archives::Key key);
+
     void answer_all(Question::Concern concern, Answer chosen);
 
     void cancel();
@@ -420,6 +422,7 @@ private:
     std::vector<std::size_t> replayed_;
     std::string label_;
     std::optional<Question> question_;
+    std::vector<tal::fs::Archives::Key> keys_;
     std::optional<tal::Pending<Answer>> answering_;
     std::vector<std::pair<int, Answer>> always_;
     std::vector<bool> sounds_;

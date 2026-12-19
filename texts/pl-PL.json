@@ -119,7 +119,13 @@
     "unsafe": "ścieżka wychodzi poza archiwum",
     "encrypted": "zaszyfrowane",
     "method": "metoda spakowania nieobsługiwana",
-    "link": "dowiązanie"
+    "link": "dowiązanie",
+    "password-title": "Hasło do {}",
+    "password-said": "Archiwum jest zaszyfrowane.",
+    "password": "Hasło:",
+    "open": "Otwórz",
+    "wrong-password": "Hasło nie pasuje.",
+    "undecryptable": "Archiwum jest zaszyfrowane, a twa nie odczytuje szyfrowania w tym formacie."
   },
   "folder": {
     "trash": "Kosz",

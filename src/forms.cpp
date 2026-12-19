@@ -989,6 +989,61 @@ void LoginForm::refuse(std::string why) {
 // The focus goes to the user, or to the password when the user is known, once the window is shown.
 void LoginForm::focus_first() { standing_ = standing(*this, user_->text->empty() ? *user_ : *password_); }
 
+// The window of the password of an archive (in the class "password"), `archive` by its name: the
+// password hidden as it is typed; "Open" (Enter) tells `PasswordGiven` with it, which the field
+// forgets at once, and stays off until the password is answered (`refuse`, the window staying open,
+// or the window closing). "Show" shows the password and hides it again.
+PasswordForm::PasswordForm(std::string archive) : Form(said::archive::password_title(archive)) {
+    add_class("password");
+    body().children().add<tal::Label>(said::archive::password_said()).wrap = true;
+
+    tal::Row& row = body().children().add<tal::Row>(1);
+    tal::Label& said = row.children().add<tal::Label>(said::archive::password());
+
+    said.set_share(tal::Share{0, login_label_wide});
+    password_ = &row.children().add<tal::Field>();
+    password_->set_share(tal::Share{1, 40});
+    password_->hidden = true;
+    note_ = &body().children().add<tal::Label>();
+    note_->wrap = true;
+    note_->add_class("warning");
+    go_ = std::make_shared<tal::Action>(said::archive::open(), std::nullopt, tal::Key{tal::Code::enter});
+    show_ = std::make_shared<tal::Action>(said::sources::show());
+    cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
+    answer(go_);
+    answer(show_);
+    make_primary(*this, *go_);
+    answer(cancel_);
+
+    heard_.add(go_->on<tal::Run>([this](tal::Run&) {
+        if (password_->text->empty()) return;
+
+        PasswordGiven given{*password_->text};
+
+        password_->text = std::string{};
+        note_->text = std::string{};
+        go_->enable(false);
+        notify(given);
+        tal::crypto::wipe(given.password);
+    }));
+    heard_.add(show_->on<tal::Run>([this](tal::Run&) {
+        password_->hidden = !*password_->hidden;
+        show_->set_text(*password_->hidden ? said::sources::show() : said::sources::hide());
+    }));
+    heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
+}
+
+// Says why the password did not open the archive; the window stays open, "Open" on again, the focus
+// on the password.
+void PasswordForm::refuse(std::string why) {
+    note_->text = std::move(why);
+    go_->enable(true);
+    standing_ = standing(*this, *password_);
+}
+
+// The focus goes to the password once the window is shown.
+void PasswordForm::focus_first() { standing_ = standing(*this, *password_); }
+
 // Says why the key was not kept; the window stays open.
 void KeyForm::refuse(std::string why) { note_->text = std::move(why); }
 

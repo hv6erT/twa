@@ -52,6 +52,7 @@
 #include "lookups.hpp"
 #include "properties.hpp"
 #include "report.hpp"
+#include "archivelocks.hpp"
 #include "mainmenu.hpp"
 #include "opening.hpp"
 #include "operations.hpp"
@@ -315,6 +316,10 @@ private:
 
     tal::Task<void> launch(tal::Path file);
 
+    void preview();
+
+    tal::Task<void> preview_unlocked(tal::Port<tal::fs::Files> files, tal::fs::Entry entry);
+
     void run_program(const tal::Command& command, const tal::Path& file);
 
     void open_console(const tal::Command& command, const tal::Path& file);
@@ -446,6 +451,7 @@ private:
     bool swallowing_ = false;
     std::unique_ptr<LibraryDesk> library_;
     std::unique_ptr<ShareLogins> logins_;
+    std::unique_ptr<ArchiveLocks> locks_;
     std::unique_ptr<FileActions> actions_;
     std::unique_ptr<ReleaseLookups> lookups_;
     std::vector<std::shared_ptr<Intake>> intakes_;
