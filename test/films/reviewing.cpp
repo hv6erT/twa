@@ -863,6 +863,106 @@ TRIAL("Reviewing: an item thrown out at once by Del and by carrying it onto the 
     OUGHT(!on_disk(desk, "/Filmy/Ronin (1998)"));
 }
 
+// While the list is shown anew under the person (an item thrown out above the view, as when the
+// review weighs it into another group), the cursor's line keeps its place on the screen; with the
+// view moved away from the cursor, the view stays where it is. An item pressed and then carried
+// off with the mouse is the one carried, though the list was shown anew in between and its row
+// now holds another line.
+TRIAL("Reviewing: the list holds still as lines go above it, the item pressed is the one carried") {
+    Desk desk;
+    Scene scene{{.screen = {150, 20}}};
+
+    stock_library(desk);
+
+    Shown shown{desk, scene};
+
+    if (shown.review() == nullptr) {
+        OUGHT(false);
+
+        return;
+    }
+
+    UNTIL(desk.loop, !shown.window->suggestions()->counting());
+    shown.settle();
+
+    tal::Table& list = shown.window->list();
+    const auto items_shown = [&shown] {
+        std::vector<std::size_t> made;
+
+        for (const std::optional<std::size_t>& one : shown.window->rows())
+            if (one) made.push_back(*one);
+
+        return made;
+    };
+    const auto row_of = [&shown](std::size_t item) {
+        const std::vector<std::optional<std::size_t>>& rows = shown.window->rows();
+
+        return static_cast<std::size_t>(std::find(rows.begin(), rows.end(), std::optional<std::size_t>{item}) - rows.begin());
+    };
+    std::vector<std::size_t> items = items_shown();
+
+    OUGHT(list.extent() > list.window() && items.size() >= 6);
+
+    if (list.extent() <= list.window() || items.size() < 6) return;
+
+    // The cursor four lines under the top, an item above the view thrown out.
+    list.focus();
+    list.current = row_of(items[6]);
+    list.set_top(*list.current - 4);
+    shown.settle();
+
+    SAME(*list.current - list.top(), std::size_t{4});
+
+    shown.intake->throw_out(items[0], "first");
+    shown.settle();
+
+    SAME(shown.window->rows()[*list.current], std::optional<std::size_t>{items[6]});
+    SAME(*list.current - list.top(), std::size_t{4});
+
+    // The view at the top, the cursor on the last item, out of sight; another item thrown out.
+    items = items_shown();
+    list.current = row_of(items.back());
+    list.set_top(0);
+    shown.settle();
+
+    OUGHT(*list.current >= list.window());
+
+    shown.intake->throw_out(items[0], "second");
+    shown.settle();
+
+    SAME(list.top(), std::size_t{0});
+    SAME(shown.window->rows()[*list.current], std::optional<std::size_t>{items.back()});
+
+    // An item pressed, the list shown anew without the item above it, then the item carried off.
+    items = items_shown();
+
+    const std::size_t pressed = items[2];
+    const std::optional<tal::Spot> named = scene.where(shown.intake->items()[pressed].name);
+
+    OUGHT(named.has_value());
+
+    if (!named) return;
+
+    const std::size_t before = row_of(pressed);
+
+    shown.document.mouse(tal::Press::down, tal::MouseButton::left, *named);
+    shown.intake->throw_out(items[0], "third");
+    shown.settle();
+
+    SAME(list.top(), std::size_t{0});
+    SAME(row_of(pressed) + 1, before);
+
+    shown.document.mouse(tal::Press::move, tal::MouseButton::left, tal::Spot{named->x, named->y + 3});
+    scene.wait(0ms);
+
+    SAME(shown.window->lifted(), std::optional<std::size_t>{pressed});
+
+    shown.document.mouse(tal::Press::up, tal::MouseButton::left, tal::Spot{named->x, named->y + 3});
+    shown.settle();
+
+    OUGHT(!shown.item(shown.intake->items()[pressed].name).thrown);
+}
+
 // The marks of a suggestion as buttons under it, a click as its key: Keep on a copy to remove
 // is a lesson that it is kept, taken back with its mark. Removing it by Ctrl+Enter is a lesson that
 // it goes, written into suggestions.json before the window closes; the review after the removal

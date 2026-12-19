@@ -553,11 +553,6 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
             if (due_) show();
         },
         tal::Phase::capture));
-    heard_.add(on<tal::MouseEvent>(
-        [this](tal::MouseEvent& what) {
-            if (due_ && what.press != tal::Press::move && what.press != tal::Press::wheel) show();
-        },
-        tal::Phase::capture));
     heard_.add(bin_->on<ReviewedThrown>([this](ReviewedThrown& what) { throw_out(what.item); }));
     heard_.add(list_->on<tal::MouseEvent>(
         [this](tal::MouseEvent& what) {
@@ -566,7 +561,9 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
 
                 pressed_.reset();
 
-                if (what.button == tal::MouseButton::left && row) pressed_ = Hold{what.screen, *row};
+                // The item under the press, held by itself: the list may be shown anew before the
+                // mouse carries it off, and its row then holds another line.
+                if (what.button == tal::MouseButton::left && row && *row < items_of_.size()) pressed_ = Hold{what.screen, items_of_[*row]};
 
                 return;
             }
@@ -581,11 +578,14 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
 
             if (std::abs(what.screen.x - pressed_->at.x) <= 1 && std::abs(what.screen.y - pressed_->at.y) <= 1) return;
 
-            const std::size_t row = pressed_->row;
+            const std::optional<std::size_t> item = pressed_->item;
 
             pressed_.reset();
+
+            if (!item) return;
+
             what.take();
-            lift(row);
+            lift(*item);
         },
         tal::Phase::capture));
     heard_.add(list_->on<RowClicked>([this](RowClicked& what) {
@@ -880,19 +880,17 @@ void IntakeForm::stand_at(std::size_t row) {
     list_->current = at;
 }
 
-// The row `row` carried off with the mouse, when it is an item under review that can go into the
+// The item `item` carried off with the mouse, when it is under review and can go into the
 // library's trash (`Intake::throwable`): faint in the part "source" while it is, the foot of the
 // window giving way to the bin (`Bin`, `ReviewedThrown`) until it lands (`tell_landed`).
-void IntakeForm::lift(std::size_t row) {
-    const std::optional<std::size_t> at = row < items_of_.size() ? items_of_[row] : std::nullopt;
+void IntakeForm::lift(std::size_t item) {
+    if (!intake_->throwable(item)) return;
 
-    if (!at || !intake_->throwable(*at)) return;
-
-    const Intake::Item& one = intake_->items()[*at];
+    const Intake::Item& one = intake_->items()[item];
     const std::uint64_t bytes = one.release ? one.release->size : one.foldered ? 0 : one.entry.size;
-    auto carried = std::make_shared<ReviewedCarried>(*at, named_of(one, false), bytes, std::static_pointer_cast<IntakeForm>(shared_from_this()));
+    auto carried = std::make_shared<ReviewedCarried>(item, named_of(one, false), bytes, std::static_pointer_cast<IntakeForm>(shared_from_this()));
 
-    lifted_ = *at;
+    lifted_ = item;
     bin_->show_drop(carried);
     foot_->choose(*bin_);
     show();
@@ -1061,7 +1059,8 @@ bool IntakeForm::working() const { return review_step(*intake_, suggestions_.get
 // last showing is long enough ago; while they work, at most once in a pause of nine times what the
 // last showing took (no less than 30 ms, no more than half a second), the changes meanwhile shown
 // together at its end (`show_later`), so that showing takes about a tenth of the loop at most. A
-// key or a click on the window shows what waits first, so that it acts on the list as it stands.
+// key on the window shows what waits first, so that it acts on the list as it stands; the mouse acts
+// on the list as it is seen, so it shows nothing first.
 void IntakeForm::show_changes() {
     constexpr std::chrono::steady_clock::duration least = std::chrono::milliseconds{30};
     constexpr std::chrono::steady_clock::duration most = std::chrono::milliseconds{500};
@@ -1328,7 +1327,7 @@ void IntakeForm::tell_totals() {
 // The list, the foot and the detail as the intake stands: the items by group in their order (under
 // review the suggestions by group after those to be put right and the marks after them, a group
 // folded showing its heading alone, with how many it holds), the cursor staying on the line it was
-// on (`keep_cursor`), the totals under it (`tell_totals`).
+// on (`keep_cursor`) and where it was on the screen, the totals under it (`tell_totals`).
 void IntakeForm::show() {
     const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
     const std::optional<Line> was = line() != nullptr ? std::optional<Line>{*line()} : std::nullopt;
@@ -1341,10 +1340,21 @@ void IntakeForm::show() {
 
     for (const Bound group : {Bound::out, Bound::fine}) list_bound(made, group);
 
+    // The view keeps the cursor's line where it was on the screen while lines come and go above it,
+    // or, the cursor out of sight (the wheel took the view away), stays where it was.
+    const std::size_t was_top = list_->top();
+    const std::size_t was_row = *list_->current;
+    const bool seen = was_row >= was_top && was_row < was_top + list_->window();
+
     items_of_ = std::move(made.items);
     lines_ = std::move(made.lines);
     rows_->set(std::move(made.rows));
     keep_cursor(was, was_key);
+
+    const std::size_t row = *list_->current;
+    const std::size_t down = was_row - was_top;
+
+    list_->set_top(!seen ? was_top : row >= down ? row - down : 0);
     tell_totals();
     show_details();
     due_ = false;

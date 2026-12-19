@@ -136,7 +136,7 @@ private:
 
     struct Hold {
         tal::Spot at;
-        std::size_t row = 0;
+        std::optional<std::size_t> item;
     };
 
     struct ListDrawn {
@@ -195,7 +195,7 @@ private:
 
     void stand_at(std::size_t row);
 
-    void lift(std::size_t row);
+    void lift(std::size_t item);
 
     bool mark_suggestion(Mark how);
 
