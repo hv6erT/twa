@@ -976,7 +976,8 @@ TRIAL("Entries dropped on a folder's row") {
 // ("To the trash"); the words by the pointer say where a drop sends it: over a folder's row, or a
 // pane that takes the entry, that folder (in the tone "target"); over the trash, the trash and how
 // large (in the tone "remove"); over nothing that takes it, the name alone. Dropped on the trash it
-// goes there as by Del, and the foot of the screen comes back, as it does after Esc.
+// goes there as by Del, and the foot of the screen comes back, as it does after Esc. Carried
+// straight onto the foot and dropped in the same frame, it goes to the trash too (W8m).
 TRIAL("Entries carried: marked, named, offered, and thrown to the trash at the foot") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
@@ -1071,6 +1072,17 @@ TRIAL("Entries carried: marked, named, offered, and thrown to the trash at the f
     OUGHT(scene.row(29).find("F8") != std::string::npos);
     OUGHT(there(desk, "/home/c.txt"));
     SAME(part_of("c.txt"), std::string{});
+
+    // Carried straight onto the foot and dropped there in the same frame: the foot is the bin
+    // already, though the screen was not drawn since.
+    scene.wait(1s);
+    shown.document.mouse(Press::down, MouseButton::left, *c);
+    shown.document.mouse(Press::move, MouseButton::left, Spot{c->x + 3, c->y + 2});
+    shown.document.mouse(Press::move, MouseButton::left, Spot{5, 29});
+    shown.document.mouse(Press::up, MouseButton::left, Spot{5, 29});
+    settle(desk, scene);
+
+    SAME(desk.memory->trashed(), (std::vector<Path>{Path{"/home/b.txt"}, Path{"/home/c.txt"}}));
 }
 
 // Entries resting over a folder's row that takes them fill it from the left, the words by the
