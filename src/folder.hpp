@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "tal/action.hpp"
+#include "tal/archive.hpp"
 #include "tal/controls.hpp"
 #include "tal/document.hpp"
 #include "tal/fs.hpp"
@@ -66,6 +67,13 @@ struct RestoreAsked : tal::Event {
     std::vector<tal::fs::Binned> binned;
 };
 
+struct UnpackAsked : tal::Event {
+    UnpackAsked(tal::Port<tal::fs::Files> given, std::vector<tal::fs::Entry> chosen) : files(std::move(given)), entries(std::move(chosen)) {}
+
+    tal::Port<tal::fs::Files> files;
+    std::vector<tal::fs::Entry> entries;
+};
+
 struct TrashEmptyAsked : tal::Event {
     explicit TrashEmptyAsked(tal::Port<tal::fs::Files> given) : files(std::move(given)) {}
 
@@ -105,7 +113,19 @@ public:
 
     [[nodiscard]] bool in_trash() const { return folder_ == trash_place(); }
 
-    [[nodiscard]] bool in_folder() const { return !computer() && !in_trash(); }
+    [[nodiscard]] bool in_archive() const { return archive_.has_value(); }
+
+    [[nodiscard]] bool in_folder() const { return !computer() && !in_trash() && !in_archive(); }
+
+    [[nodiscard]] const tal::archive::Member* member_of(const tal::fs::Entry& one) const;
+
+    [[nodiscard]] std::uint64_t unpacked_size() const;
+
+    [[nodiscard]] std::uint64_t packed_size() const;
+
+    [[nodiscard]] std::size_t refused_count() const;
+
+    void ask_unpacking();
 
     [[nodiscard]] std::vector<tal::fs::Binned> binned_marked() const;
 
@@ -398,6 +418,10 @@ private:
 
     [[nodiscard]] const tal::fs::Binned* binned_of(const tal::fs::Entry& one) const;
 
+    tal::Task<void> enter_aside(tal::Path one);
+
+    [[nodiscard]] std::vector<const tal::archive::Member*> members_below() const;
+
     void take_trash();
 
     [[nodiscard]] std::optional<std::size_t> row_near(const std::vector<std::string>& below, const std::vector<std::string>& above) const;
@@ -414,6 +438,7 @@ private:
     std::shared_ptr<SystemTrash> trash_;
     tal::Hook trash_heard_;
     std::vector<tal::fs::Binned> binned_;
+    std::optional<tal::archive::Archive> archive_;
     std::map<std::string, std::size_t> binned_at_;
     std::optional<Recalling> recalled_;
     std::optional<std::string> wanted_cursor_;
@@ -449,6 +474,7 @@ private:
     tal::Scope watches_;
     tal::Scope recalls_;
     tal::Scope remembers_;
+    tal::Scope asides_;
     std::shared_ptr<FolderReach> reach_;
     FolderShelf shelf_;
     std::optional<Naming> naming_;
@@ -573,6 +599,8 @@ private:
 
     void show_trash_buttons();
 
+    void show_unpack_button();
+
     void show_headings();
 
     void begin_naming(const NamingBegun& what);
@@ -606,6 +634,8 @@ private:
     std::shared_ptr<tal::Action> emptying_;
     tal::Button* restore_ = nullptr;
     tal::Button* empty_ = nullptr;
+    std::shared_ptr<tal::Action> unpacking_;
+    tal::Button* unpack_ = nullptr;
     std::string typed_;
     std::chrono::steady_clock::time_point typed_at_{};
     std::size_t spin_ = 0;

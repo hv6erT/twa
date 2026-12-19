@@ -188,6 +188,23 @@ na zawsze, a „Opróżnij kosz” wszystkie; oba zawsze najpierw pytają, bo ni
 Pozycje przeciągnięte na kosz (jego kartę albo miejsce w drzewie) trafiają do niego jak po Del.
 Wszystko idzie przez kolejkę; Ctrl+Z wyrzuca przywróconą pozycję z powrotem do kosza.
 
+## Archiwa
+
+Archiwum otwiera się jak folder: Enter na zip, 7z, RAR albo tar (zwykłym albo przez gzip, xz,
+bzip2 lub zstd) wchodzi do środka, ścieżka pokazuje je jak folder, a „..” wraca do folderu, w
+którym leży. Karta pokazuje rozmiar każdej pozycji, ile zajmuje spakowana (gdy archiwum to
+podaje), datę zmiany i, wyszarzone ze znakiem ⊘, dlaczego pozycji nie da się wyciągnąć: ścieżka
+wychodzi poza archiwum, dowiązanie, nieznana metoda spakowania albo hasło. Stopka mówi, ile folder
+waży rozpakowany i spakowany i ile pozycji zostanie pominiętych, obok „Rozpakuj…”.
+
+Alt+C, Ctrl+C i Ctrl+V, przeciągnięcie z „Kopiuj tutaj” albo „Rozpakuj…” (wybrane pozycje albo
+wszystkie) rozpakowują przez kolejkę („Rozpakowywanie: …”) jednym przejściem przez archiwum; czego
+nie da się wyciągnąć, zostaje pominięte z informacją, a Ctrl+Z zabiera kopie. Menu archiwum w
+folderze ma dodatkowo Rozpakuj tutaj, Rozpakuj do „nazwa” (folder o nazwie archiwum, tworzony na
+miejscu) i Rozpakuj do…. Enter na pliku w środku otwiera kopię rozpakowaną do folderu tymczasowego
+twa, usuwanego przy wyjściu; zmiany w niej tam zostają. Archiwum w archiwum otwiera się tak samo.
+W środku archiwum nie da się jeszcze zmieniać nazw, przenosić ani usuwać.
+
 ## Sieć
 
 „Ten komputer” pokazuje dyski i miejsca w sieci. Udział (`\\serwer\udział`, `smb://serwer/udział`)

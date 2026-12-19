@@ -40,11 +40,12 @@ The packages of a release (on the page of the releases) are:
 - `twa-<version>-windows-x86_64.zip`: the same files to unpack anywhere;
 - `twa-<version>-linux-x86_64.tar.gz`: `bin`, `share` and the documents, to unpack into `~/.local`
   or `/usr/local`;
-- `twa-<version>-x86_64.AppImage`: one file to run on Linux (it uses the OpenSSL 3 of the system);
+- `twa-<version>-x86_64.AppImage`: one file to run on Linux (it uses the OpenSSL 3 and libarchive of the system);
 - `SHA256SUMS`: `sha256sum -c SHA256SUMS` checks them.
 
-The packages of Linux need of the system its C library (glibc 2.38 or later) and OpenSSL 3, as
-Ubuntu 24.04, Debian 13 and Fedora 39 and later have them; the C++ library goes inside.
+The packages of Linux need of the system its C library (glibc 2.38 or later), OpenSSL 3 and
+libarchive 3.4 or later, as Ubuntu 24.04, Debian 13 and Fedora 39 and later have them; the C++
+library goes inside.
 
 twa runs in a terminal (Windows Terminal or the console on Windows, a terminal of your choice
 elsewhere): start it with `twa`. It opens where it was left, or in the folder the options name.
@@ -60,7 +61,20 @@ elsewhere): start it with `twa`. It opens where it was left, or in the folder th
 ## Building
 
 twa builds with CMake 3.25 or later, Ninja and a C++20 compiler (MSVC 2022, GCC 14, Clang 17; tal refuses GCC 13, which miscompiles its coroutines). talcite
-comes as a git submodule (`external/talcite`), pinned to the commit twa was tried with.
+and talcite-adapters come as git submodules (`external/talcite`, `external/talcite-adapters`),
+pinned to the commits twa was tried with. Archives come through libarchive 3.4 or later: on Linux
+its development files (`libarchive-dev`, `libarchive-devel`); on Windows through vcpkg, which builds
+it from `vcpkg.json` into the program on the first build:
+
+```
+git clone https://github.com/microsoft/vcpkg C:\vcpkg
+C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+setx VCPKG_ROOT C:\vcpkg                               # then open a new prompt
+```
+
+The script then takes vcpkg's toolchain with the static triplet (`x64-windows-static`, or
+`x64-mingw-static` for MinGW-w64). Without libarchive, `define TWA_LIBARCHIVE=OFF` builds a twa that
+reads only zip, tar and tar.gz; a build for Windows from Linux is always such.
 
 ```
 git clone --recursive https://github.com/hv6erT/twa

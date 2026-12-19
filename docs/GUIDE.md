@@ -191,6 +191,23 @@ nothing brings them back. Entries carried onto the trash (its card or its place 
 thrown into it as by Del. All this goes through the queue; Ctrl+Z throws an entry given back into
 the trash again.
 
+## Archives
+
+An archive opens as a folder: Enter on a zip, 7z, RAR or tar (plain or through gzip, xz, bzip2 or
+zstd) goes inside, the path shows it as a folder and ".." leads back to the folder it lies in. Its
+card shows each member's size, what it takes packed (where the archive tells it), the day of the
+change and, greyed with ⊘, why a member cannot be unpacked: a path leading out of the archive, a
+link, an unknown packing method or a password. The foot says how much the folder holds unpacked
+and packed and how many members are skipped, beside "Unpack…".
+
+Alt+C, Ctrl+C and Ctrl+V, carrying with Copy here, or "Unpack…" (the members chosen, or all of
+them) unpack through the queue ("Unpacking: …") in one pass through the archive; what cannot be
+unpacked is skipped and said so, and Ctrl+Z takes the copies back. The menu of an archive in a
+folder adds Unpack here, Unpack to "its name" (a folder of the archive's name, made there) and
+Unpack to…. Enter on a file inside opens a copy unpacked into twa's own temporary folder, which
+goes when twa ends; changes to it stay there. An archive inside an archive opens the same way.
+Nothing inside an archive is renamed, moved or deleted yet.
+
 ## Network
 
 "This computer" lists the disks and the places of the network. A share (`\\server\share`,

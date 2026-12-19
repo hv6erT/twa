@@ -170,6 +170,10 @@ public:
 
     void ask_destination(Operation::Kind kind);
 
+    enum class Unpacking { here, named, chosen };
+
+    void unpack_current(Unpacking how);
+
     void undo();
 
     void redo();
@@ -372,6 +376,10 @@ private:
     void queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, const tal::Path& to);
 
     tal::Task<void> make_then_queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
+
+    void offer_destination(Operation::Kind kind, FolderCard& card, std::vector<tal::fs::Entry> entries);
+
+    tal::Task<void> unpack(tal::Port<tal::fs::Files> files, tal::fs::Entry archive, tal::Path folder, Unpacking how);
 
     std::shared_ptr<BrowseForm> open_browsing(tal::Port<tal::fs::Files> files, const tal::Path& from, bool computer, Browsing choosing = Browsing::folder);
 

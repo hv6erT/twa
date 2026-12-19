@@ -20,6 +20,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "archiving.hpp"
 #include "arrangement.hpp"
 #include "carried.hpp"
 #include "console.hpp"
@@ -477,6 +478,9 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<OpenAsked>([this](OpenAsked& what) { ask_card_folder(what.pane); }));
     hooks_.add(workspace_->on<FileOpenAsked>([this](FileOpenAsked& what) { works_.run(launch(what.entry.where)); }));
     hooks_.add(workspace_->on<RestoreAsked>([this](RestoreAsked& what) { actions_->give_back(what.files, what.binned); }));
+    hooks_.add(workspace_->on<UnpackAsked>([this](UnpackAsked& what) {
+        if (FolderCard* card = folder_card(); card != nullptr && card->in_archive()) offer_destination(Operation::Kind::copy, *card, what.entries);
+    }));
     hooks_.add(workspace_->on<TrashEmptyAsked>([this](TrashEmptyAsked& what) {
         if (trash_ != nullptr) actions_->erase_binned(what.files, trash_->held(), true);
     }));
@@ -798,6 +802,9 @@ void Screen::add_file_commands() {
     add_command("trash-go", [=] { return said::commands::trash_go(); }, [this] { show_trash(); });
     add_folder_command("restore", [=] { return said::commands::restore(); }, [](FolderCard& card) { card.restore_chosen(); });
     add_command("restore-to", [=] { return said::commands::restore_to(); }, [this] { ask_destination(Operation::Kind::move); });
+    add_command("unpack-here", [=] { return said::commands::unpack_here(); }, [this] { unpack_current(Unpacking::here); });
+    add_command("unpack-named", [=] { return said::commands::unpack_named(); }, [this] { unpack_current(Unpacking::named); });
+    add_command("unpack-to", [=] { return said::commands::unpack_to(); }, [this] { unpack_current(Unpacking::chosen); });
     add_folder_command("empty-trash", [=] { return said::commands::empty_trash(); }, [](FolderCard& card) { card.ask_emptying(); });
     add_command("rename", [=] { return said::commands::rename(); }, [this] { actions_->rename(); });
     add_command("folder-new", [=] { return said::commands::folder_new(); }, [this] { actions_->create_folder(); });
@@ -1093,8 +1100,12 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     std::vector<std::string> ids;
     std::vector<std::string> strip;
 
+    const bool archive = entry && entry->type == tal::fs::Type::file && card.in_folder() && archive_named(entry->where);
+
     if (own && card.in_trash()) {
         ids = {"empty-trash"};
+    } else if (own && card.in_archive()) {
+        ids = {"unpack-to", "folder-refresh"};
     } else if (own) {
         ids = {"folder-new", "folder-refresh"};
         strip = {"paste"};
@@ -1106,6 +1117,12 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     } else if (card.in_trash()) {
         ids = {"restore", "restore-to", "", "copy-to", "properties", "", "erase"};
         strip = {"cut", "copy"};
+    } else if (card.in_archive()) {
+        ids = {"open", "open-with", "preview", "properties", "", "unpack-to"};
+        strip = {"copy"};
+    } else if (archive) {
+        ids = {"open", "open-in", "unpack-here", "unpack-named", "unpack-to", "", "open-with", "preview", "properties", "", "copy-to", "move-to", "folder-new", "", "erase"};
+        strip = {"cut", "copy", "paste", "rename", "trash"};
     } else {
         ids = {"open", "open-in", "open-with", "preview", "properties", "", "copy-to", "move-to", "folder-new", "", "erase"};
         strip = {"cut", "copy", "paste", "rename", "trash"};
@@ -1124,6 +1141,10 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
                                                             : std::string{entry->where.name()};
     auto popup = std::make_shared<Popup>(named);
     const std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> shown = fill_positions(*popup, ids);
+
+    // "Unpack to" an archive's own folder says the folder's name.
+    for (const auto& [id, one] : shown)
+        if (id == "unpack-named" && entry) one->set_text(said::commands::unpack_named_as(archive_stem(entry->where)));
 
     if (own && card.in_folder()) {
         std::vector<std::string> texts;
@@ -1556,13 +1577,29 @@ Pane* Screen::open_pane_beside(const Pane& from) {
     return nullptr;
 }
 
-// Enter on a file. A program (`tal::Desktop::program`) runs, one from the internet only after a
-// window asks, Cancel standing first (`run_program`). Any other file opens by the rule of twa for its
-// extension, with the program of the rule, or else in the program the system gives its type
-// (`await_opening`). A file the system cannot look at says why.
+// Enter on a file. A file of an archive is unpacked first into twa's folder aside
+// (`unpacked_aside`), and the copy opens; changes to it stay there. A program
+// (`tal::Desktop::program`) runs, one from the internet only after a window asks, Cancel standing
+// first (`run_program`). Any other file opens by the rule of twa for its extension, with the
+// program of the rule, or else in the program the system gives its type (`await_opening`). A file
+// the system cannot look at, or one that cannot be unpacked, says why.
 tal::Task<void> Screen::launch(tal::Path file) {
     std::optional<tal::Command> program;
     std::string trouble;
+
+    if (within_archive(file)) {
+        try {
+            file = co_await unpacked_aside(files_, file);
+        } catch (const std::exception& failed) {
+            trouble = failed.what();
+        }
+
+        if (!trouble.empty()) {
+            say_refused(file, trouble);
+
+            co_return;
+        }
+    }
 
     try {
         program = co_await desktop_->program(file);
@@ -1859,8 +1896,17 @@ void Screen::refresh_commands() {
 
     for (const std::string_view id : {"restore", "restore-to", "empty-trash"}) enable(id, card != nullptr && card->in_trash());
 
-    for (const std::string_view id : {"copy", "cut", "copy-to", "move-to", "trash", "erase", "rename", "folder-new", "carry", "preview", "select-toggle", "select-up", "select-down", "select-all"})
-        enable(id, !recalled);
+    // An archive changes only whole: inside one, nothing is cut, moved, thrown away or named.
+    const bool archived = card != nullptr && card->in_archive();
+    const bool archive = file && card != nullptr && card->in_folder() && archive_named(entry->where);
+
+    for (const std::string_view id : {"copy", "copy-to", "preview", "select-toggle", "select-up", "select-down", "select-all"}) enable(id, !recalled);
+
+    for (const std::string_view id : {"cut", "move-to", "trash", "erase", "rename", "folder-new", "carry"}) enable(id, !recalled && !archived);
+
+    for (const std::string_view id : {"unpack-here", "unpack-named"}) enable(id, archive && !recalled);
+
+    enable("unpack-to", (archive || archived) && !recalled);
 
     for (const std::string_view id : {"properties-editable", "properties-changed", "properties-filled", "properties-differing", "properties-pin", "properties-musicbrainz", "properties-report"})
         enable(id, properties_card() != nullptr);
@@ -2373,8 +2419,14 @@ void Screen::ask_destination(Operation::Kind kind) {
 
     if (card == nullptr || entries.empty() || (card->computer() && kind == Operation::Kind::move)) return;
 
-    const tal::Port<tal::fs::Files> files = card->files();
-    auto form = std::make_shared<DestinationForm>(kind, card->in_trash() ? as_they_were(card->binned_marked()) : entries, files, offered(*card));
+    offer_destination(kind, *card, std::move(entries));
+}
+
+// The window that asks where `entries` of `card` go (`DestinationForm`), the copy or move (`kind`)
+// put into the queue once chosen (`aim`).
+void Screen::offer_destination(Operation::Kind kind, FolderCard& card, std::vector<tal::fs::Entry> entries) {
+    const tal::Port<tal::fs::Files> files = card.files();
+    auto form = std::make_shared<DestinationForm>(kind, card.in_trash() ? as_they_were(card.binned_marked()) : entries, files, offered(card));
     const std::weak_ptr<DestinationForm> held = form;
 
     hooks_.add(form->on<DestinationChosen>([this, kind, files, entries](DestinationChosen& what) { works_.run(aim(kind, files, entries, what.folder)); }));
@@ -2437,6 +2489,57 @@ tal::Task<void> Screen::make_then_queue(Operation::Kind kind, tal::Port<tal::fs:
     }
 
     queue(kind, std::move(files), std::move(entries), to);
+}
+
+// "Unpack here", "Unpack to its folder" and "Unpack to…" (`how`): the archive under the cursor of
+// the folder card shown unpacked whole (`unpack`); inside an archive, "Unpack to…" asks where the
+// entries chosen go (`FolderCard::ask_unpacking`).
+void Screen::unpack_current(Unpacking how) {
+    FolderCard* card = folder_card();
+
+    if (card == nullptr) return;
+
+    if (card->in_archive()) {
+        if (how == Unpacking::chosen) card->ask_unpacking();
+
+        return;
+    }
+
+    const std::optional<tal::fs::Entry> entry = card->current();
+
+    if (!card->in_folder() || !entry || entry->type != tal::fs::Type::file || !archive_named(entry->where)) return;
+
+    works_.run(unpack(card->files(), *entry, card->folder(), how));
+}
+
+// Everything the archive `archive` holds unpacked through `files`: into `folder` (`here`), into a
+// folder of the archive's name there, made first (`named`), or where the window of the target
+// says (`chosen`); a copy out of the archive in the queue. An archive that cannot be read says why.
+tal::Task<void> Screen::unpack(tal::Port<tal::fs::Files> files, tal::fs::Entry archive, tal::Path folder, Unpacking how) {
+    std::vector<tal::fs::Entry> inside;
+    std::string failed;
+
+    try {
+        inside = co_await files->list(archive.where);
+    } catch (const tal::Trouble& why) {
+        failed = why.what();
+    }
+
+    if (!failed.empty()) {
+        say_refused(archive.where, failed);
+
+        co_return;
+    }
+
+    if (inside.empty()) co_return;
+
+    if (how == Unpacking::here) {
+        queue(Operation::Kind::copy, std::move(files), std::move(inside), folder);
+    } else if (how == Unpacking::named) {
+        co_await make_then_queue(Operation::Kind::copy, std::move(files), std::move(inside), folder / archive_stem(archive.where));
+    } else if (FolderCard* card = folder_card(); card != nullptr) {
+        offer_destination(Operation::Kind::copy, *card, std::move(inside));
+    }
 }
 
 // Ctrl+Z: the newest change in the journal is undone, as an operation of the queue; nothing when

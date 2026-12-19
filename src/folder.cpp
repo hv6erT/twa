@@ -9,6 +9,7 @@
 
 #include "tal/trouble.hpp"
 
+#include "archiving.hpp"
 #include "carried.hpp"
 #include "folderrows.hpp"
 #include "said.hpp"
@@ -539,9 +540,13 @@ void FolderCard::consult(std::vector<std::shared_ptr<Source>> sources) { shelf_.
 void FolderCard::ask_again() { shelf_.ask_again(); }
 
 // The columns the folder shown has: its own when they were chosen for it (`Habits`), else the
-// options'; the trash's are its own: where an entry was, when it was thrown away and its size.
+// options'; the trash's are its own: where an entry was, when it was thrown away and its size; and
+// an archive's: the size, what it takes packed, the day of the change and why a member cannot be
+// unpacked.
 Columns FolderCard::columns() const {
     if (in_trash()) return Columns{true, false, false, false, true, true};
+
+    if (in_archive()) return Columns{true, true, false, false, false, false, true, true};
 
     const std::optional<Columns> own = habits_ != nullptr ? habits_->columns(folder_) : std::nullopt;
 
@@ -875,8 +880,9 @@ std::vector<tal::fs::Entry> FolderCard::lift(std::size_t row) {
 // Enter or a double click on `row`: into a folder, a volume or the trash, or up from ".."; into a
 // share of the network (`reach`); a server, or the row that adds a place, asks for the window of a
 // place (`PlaceAsked`, with the server); a heading does nothing. An entry of the trash asks to be
-// given back where it was (`RestoreAsked`). Any other entry is told on as `FileOpenAsked`, for the
-// screen to open.
+// given back where it was (`RestoreAsked`). An archive the readers read opens as a folder; one in
+// an archive is unpacked aside first (`enter_aside`). Any other entry is told on as
+// `FileOpenAsked`, for the screen to open.
 void FolderCard::pick(std::size_t row) {
     if (row >= rows_->rows()) return;
 
@@ -913,6 +919,13 @@ void FolderCard::pick(std::size_t row) {
 
     if (keep_folder_cards(one.entry)) {
         go(one.entry.where);
+
+        return;
+    }
+
+    if (one.entry.type == tal::fs::Type::file && archive_named(one.entry.where)) {
+        if (within_archive(one.entry.where)) asides_.run(enter_aside(one.entry.where));
+        else go(one.entry.where);
 
         return;
     }
@@ -1248,6 +1261,7 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     std::vector<tal::fs::Volume> volumes;
     std::vector<tal::fs::Connection> connections;
     std::vector<tal::fs::Binned> binned;
+    std::optional<tal::archive::Archive> archive;
     tal::fs::Listing listing;
     std::string failed;
     tal::Kind kind = tal::Kind::other;
@@ -1272,6 +1286,8 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
         } else {
             listing = files_->listing(to);
             entries = co_await listing.next();
+
+            if (archive_named(to) || within_archive(to)) archive = co_await archive_of(files_, to);
         }
     } catch (const tal::Trouble& one) {
         failed = one.what();
@@ -1352,6 +1368,7 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     folder_ = to;
     entries_ = std::move(entries);
     binned_ = std::move(binned);
+    archive_ = std::move(archive);
     binned_at_.clear();
 
     for (std::size_t at = 0; at < binned_.size(); ++at) binned_at_.emplace(compared(binned_[at].trashed.kept), at);
@@ -1483,7 +1500,7 @@ void FolderCard::keep_watch(bool unwatched, bool offline, std::uint64_t generati
 
     if (unwatched && in_folder() && !offline) watches_.run(watch(folder_, watching_));
 
-    if (!offline && !in_trash()) shelf_.shelve(folder_);
+    if (!offline && !in_trash() && !in_archive()) shelf_.shelve(folder_);
 
     if (!offline && in_folder() && recall_ != nullptr && recall_->kept()) {
         remembers_.cancel();
@@ -1577,6 +1594,107 @@ void FolderCard::restore_chosen() {
     RestoreAsked asked{files_, std::move(chosen)};
 
     tell(asked);
+}
+
+// In an archive, the marked entries (or the one under the cursor, or all when the cursor is on
+// "..") asked to be unpacked somewhere (`UnpackAsked`).
+void FolderCard::ask_unpacking() {
+    if (!in_archive()) return;
+
+    std::vector<tal::fs::Entry> chosen = marked();
+
+    if (chosen.empty()) {
+        if (const std::optional<tal::fs::Entry> under = current(); under && !under->where.empty() && !(cursor_ < rows_->rows() && rows_->at(cursor_).up)) chosen.push_back(*under);
+    }
+
+    if (chosen.empty()) {
+        for (std::size_t row = 0; row < rows_->rows(); ++row)
+            if (!rows_->at(row).up && !rows_->at(row).place) chosen.push_back(rows_->at(row).entry);
+    }
+
+    if (chosen.empty()) return;
+
+    UnpackAsked asked{files_, std::move(chosen)};
+
+    tell(asked);
+}
+
+// The member of the archive shown that `one` is, or none (outside an archive, or for an entry it
+// does not hold).
+const tal::archive::Member* FolderCard::member_of(const tal::fs::Entry& one) const {
+    if (!archive_) return nullptr;
+
+    const std::optional<std::size_t> found = archive_->found(inner_of(*archive_, one.where));
+
+    return found ? &archive_->members()[*found] : nullptr;
+}
+
+// The members of the archive shown under the folder shown, its folders' with all they hold.
+std::vector<const tal::archive::Member*> FolderCard::members_below() const {
+    std::vector<const tal::archive::Member*> made;
+
+    if (!archive_) return made;
+
+    const tal::Path inner = inner_of(*archive_, folder_);
+    const std::string head = inner.empty() ? std::string{} : std::string{inner.stored()} + "/";
+
+    for (const tal::archive::Member& one : archive_->members())
+        if (one.name.stored().starts_with(head)) made.push_back(&one);
+
+    return made;
+}
+
+// What the folder of the archive shown holds unpacked, its folders with all they hold.
+std::uint64_t FolderCard::unpacked_size() const {
+    std::uint64_t made = 0;
+
+    for (const tal::archive::Member* one : members_below()) made += one->size;
+
+    return made;
+}
+
+// What the folder of the archive shown takes packed, when the archive tells it of every file (0
+// otherwise).
+std::uint64_t FolderCard::packed_size() const {
+    std::uint64_t made = 0;
+
+    for (const tal::archive::Member* one : members_below()) {
+        if (one->type == tal::fs::Type::file && one->size > 0 && one->packed == 0) return 0;
+
+        made += one->packed;
+    }
+
+    return made;
+}
+
+// How many members of the folder of the archive shown cannot be unpacked, its folders with all
+// they hold.
+std::size_t FolderCard::refused_count() const {
+    const std::vector<const tal::archive::Member*> below = members_below();
+
+    return static_cast<std::size_t>(std::count_if(below.begin(), below.end(), [](const tal::archive::Member* one) { return one->refusal != tal::archive::Refusal::none; }));
+}
+
+// The archive `one`, which lies in an archive, unpacked into twa's folder aside and opened there as
+// a folder; one that cannot be unpacked says why in the card.
+tal::Task<void> FolderCard::enter_aside(tal::Path one) {
+    std::string failed;
+    tal::Path unpacked;
+
+    try {
+        unpacked = co_await unpacked_aside(files_, one);
+    } catch (const tal::Trouble& why) {
+        failed = why.what();
+    }
+
+    if (!failed.empty()) {
+        trouble_ = said::folder::unreadable(one.text(), failed);
+        tell_restated();
+
+        co_return;
+    }
+
+    go(unpacked);
 }
 
 // "Empty the trash" asked for (`TrashEmptyAsked`), in the trash.
@@ -1845,8 +1963,10 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
         if (!seen(one) || !filter_.admits(one)) continue;
 
         const tal::fs::Binned* binned = binned_of(one);
+        const tal::archive::Member* member = member_of(one);
 
-        made.push_back(Rows::Row{std::move(one), false, std::nullopt, std::nullopt, false, binned != nullptr ? std::optional<tal::fs::Binned>{*binned} : std::nullopt});
+        made.push_back(Rows::Row{std::move(one), false, std::nullopt, std::nullopt, false, binned != nullptr ? std::optional<tal::fs::Binned>{*binned} : std::nullopt,
+                                 member != nullptr ? std::optional<tal::archive::Member>{*member} : std::nullopt});
     }
 
     settling_ = true;

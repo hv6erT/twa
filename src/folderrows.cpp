@@ -7,6 +7,7 @@
 
 #include "tal/text.hpp"
 
+#include "archiving.hpp"
 #include "info.hpp"
 #include "said.hpp"
 
@@ -230,16 +231,17 @@ tal::Entry FolderCard::Rows::entry(std::size_t row, std::size_t column) const {
 
 // The text of the row `row` in the column `column`. The rows of a folder card: the way up (".."),
 // on a root to this computer, then the entries in the card's order. The columns are the name
-// (folders in the part "folder", entries cut to the clipboard in the part "cut", entries carried
-// away with the mouse in the part "source", what the card's filter finds marked "hit"; an entry of
-// the trash by the name it had), then those the card shows (`Columns`): where an entry of the trash
-// was (in the part "hint") and when it was thrown away, the size ("<DIR>" for a folder, but all
-// that a folder of the trash holds; in units, or in bytes with the digits grouped when `bytes`),
-// the day of the last change, the day of birth (nothing where the system keeps none) and the
-// attributes (the rights as rwxr-xr-x where the system gives them, else R, H and S for read-only,
-// hidden and system, "-" for each not set). A row of a volume (in the view of this computer) has
-// the place, the label, the free room, the size and the fill. Every view of the card shows these
-// same rows.
+// (folders in the part "folder", entries cut to the clipboard and members of an archive that cannot
+// be unpacked in the part "cut", entries carried away with the mouse in the part "source", what the
+// card's filter finds marked "hit"; an entry of the trash by the name it had), then those the card
+// shows (`Columns`): where an entry of the trash was (in the part "hint") and when it was thrown
+// away, the size ("<DIR>" for a folder, but all that a folder of the trash holds; in units, or in
+// bytes with the digits grouped when `bytes`), what a member of an archive takes packed (when the
+// archive tells it), the day of the last change, the day of birth (nothing where the system keeps
+// none), the attributes (the rights as rwxr-xr-x where the system gives them, else R, H and S
+// for read-only, hidden and system, "-" for each not set) and why a member of an archive cannot be
+// unpacked (in the part "hint"). A row of a volume (in the view of this computer) has the place,
+// the label, the free room, the size and the fill. Every view of the card shows these same rows.
 tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) const {
     const Row& one = rows_[row];
     const bool folder = one.up || keep_folder_cards(one.entry);
@@ -288,7 +290,9 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
 
             const std::string name = one.up ? said::folder::up() : one.binned ? std::string{one.binned->trashed.from.name()} : std::string{one.entry.where.name()};
 
-            return tal::Entry{name, occupied ? "occupied" : away ? "source" : gone ? "cut" : folder ? "folder" : "", one.up ? std::vector<tal::Mark>{} : filter_.found(name).value_or(std::vector<tal::Mark>{}),
+            const bool refused = one.member && one.member->refusal != tal::archive::Refusal::none;
+
+            return tal::Entry{name, occupied ? "occupied" : away ? "source" : gone || refused ? "cut" : folder ? "folder" : "", one.up ? std::vector<tal::Mark>{} : filter_.found(name).value_or(std::vector<tal::Mark>{}),
                               tal::Elide::end, false};
         }
         default: break;
@@ -301,6 +305,17 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
             const std::string size = bytes_ ? tal::text::number(static_cast<double>(one.entry.size), 0) : tal::text::size(one.entry.size);
 
             return tal::Entry{folder && !one.binned ? said::folder::dir() : size, {}, {}, tal::Elide::none, false};
+        }
+        case Column::packed: {
+            const bool known = !folder && one.member && one.member->packed > 0;
+            const std::string packed = known ? (bytes_ ? tal::text::number(static_cast<double>(one.member->packed), 0) : tal::text::size(one.member->packed)) : std::string{};
+
+            return tal::Entry{packed, {}, {}, tal::Elide::none, false};
+        }
+        case Column::note: {
+            const bool refused = one.member && one.member->refusal != tal::archive::Refusal::none;
+
+            return tal::Entry{refused ? "⊘ " + refusal_said(one.member->refusal) : std::string{}, "hint", {}, tal::Elide::end, false};
         }
         case Column::modified: return tal::Entry{one.up ? std::string{} : tal::text::date(one.entry.modified, tal::text::Style::date), {}, {}, tal::Elide::none, false};
         case Column::created: {
@@ -361,11 +376,15 @@ FolderCard::Rows::Column FolderCard::Rows::column_at(std::size_t column) const {
 
     if (columns_.size) shown.push_back(Column::size);
 
+    if (columns_.packed) shown.push_back(Column::packed);
+
     if (columns_.modified) shown.push_back(Column::modified);
 
     if (columns_.created) shown.push_back(Column::created);
 
     if (columns_.attributes) shown.push_back(Column::attributes);
+
+    if (columns_.note) shown.push_back(Column::note);
 
     return column - 1 < shown.size() ? shown[column - 1] : Column::attributes;
 }

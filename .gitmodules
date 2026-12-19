@@ -2,3 +2,7 @@
 	path = external/talcite
 	url = https://github.com/hv6erT/talcite.git
 	branch = next
+[submodule "external/talcite-adapters"]
+	path = external/talcite-adapters
+	url = https://github.com/hv6erT/talcite-adapters.git
+	branch = next

@@ -19,6 +19,7 @@
 #                    with package on Linux, the AppImage too, made by appimagetool at TOOL with the
 #                    runtime of AppImage at RUNTIME (runtime-x86_64 of AppImage/type2-runtime)
 #   tal DIR          another checkout of talcite than external/talcite
+#   adapters DIR     another checkout of talcite-adapters than external/talcite-adapters
 #   version TEXT     the version twa says, in place of the project's with the commit of git
 #   jobs N           how many compilers, and programs of trials, at once (else as many as there
 #                    are processors)
@@ -30,10 +31,13 @@
 #   help             this text
 #
 # The presets: x64-* (MSVC) and mingw-* (g++) on Windows, linux-* on Linux, cross-windows-* from
-# Linux; each in build/<preset>. On Windows MSVC is taken when cl is on the PATH (the x64 Native
-# Tools prompt of VS 2022), else g++. On Linux, where CXX is not set and the system's c++ is a GCC
-# older than 14 (which tal refuses: it miscompiles its coroutines), a g++-16, -15 or -14 beside it is
-# taken. Needs CMake 3.25 or later and Ninja.
+# Linux; each in build/<preset>. Archives come through libarchive (TWA_LIBARCHIVE): on Linux the
+# system's (libarchive-dev); on Windows vcpkg's, built statically from vcpkg.json when VCPKG_ROOT
+# names vcpkg; from Linux for Windows without it (no libarchive for MinGW-w64 here), unless a define
+# says otherwise. On Windows MSVC is taken when cl is on the PATH (the x64 Native Tools prompt of VS
+# 2022), else g++. On Linux, where CXX is not set and the system's c++ is a GCC older than 14 (which
+# tal refuses: it miscompiles its coroutines), a g++-16, -15 or -14 beside it is taken. Needs CMake
+# 3.25 or later and Ninja.
 cmake_minimum_required(VERSION 3.25)
 
 get_filename_component(here "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
@@ -45,6 +49,7 @@ set(pdfium OFF)
 set(archive "")
 set(windows OFF)
 set(tal "")
+set(adapters "")
 set(version "")
 set(jobs "")
 set(tool "")
@@ -109,6 +114,13 @@ while(at LESS_EQUAL last)
     endif()
 
     get_filename_component(tal "${CMAKE_ARGV${next}}" ABSOLUTE)
+    set(at ${next})
+  elseif(word STREQUAL "adapters")
+    if(next GREATER last)
+      failed("adapters wants a folder")
+    endif()
+
+    get_filename_component(adapters "${CMAKE_ARGV${next}}" ABSOLUTE)
     set(at ${next})
   elseif(word STREQUAL "version")
     if(next GREATER last)
@@ -272,6 +284,31 @@ set(options -DTWA_TESTS=${tests} -DTWA_WERROR=${strict} -DTAL_PDFIUM=${pdfium} "
 
 if(tal)
   list(APPEND options "-DTWA_TAL=${tal}")
+endif()
+
+if(adapters)
+  list(APPEND options "-DTWA_ADAPTERS=${adapters}")
+elseif(NOT EXISTS "${here}/external/talcite-adapters/CMakeLists.txt" AND EXISTS "${here}/.git")
+  find_program(git git)
+
+  if(git)
+    ran("${git}" submodule update --init)
+  endif()
+endif()
+
+# libarchive: vcpkg's on Windows, statically, with the C runtime linked in as twa links it; none
+# from Linux for Windows. A define given after this wins.
+if(system STREQUAL "cross-windows")
+  list(APPEND options -DTWA_LIBARCHIVE=OFF)
+elseif((system STREQUAL "x64" OR system STREQUAL "mingw") AND DEFINED ENV{VCPKG_ROOT})
+  set(triplet x64-windows-static)
+
+  if(system STREQUAL "mingw")
+    set(triplet x64-mingw-static)
+  endif()
+
+  file(TO_CMAKE_PATH "$ENV{VCPKG_ROOT}" vcpkg)
+  list(APPEND options "-DCMAKE_TOOLCHAIN_FILE=${vcpkg}/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=${triplet})
 endif()
 
 list(APPEND options ${defined})

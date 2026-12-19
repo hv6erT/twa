@@ -1,0 +1,11 @@
+{
+    "name": "twa",
+    "version-string": "1.0.0",
+    "dependencies": [
+        {
+            "name": "libarchive",
+            "default-features": false,
+            "features": ["bzip2", "lzma", "zstd"]
+        }
+    ]
+}

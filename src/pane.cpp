@@ -633,8 +633,8 @@ void Pane::set_view() {
 // `SideShowAsked`, `SideTrashAsked`, `SaveEnded`, `ValuesAsked`, `TreeOpened`, `TreePinned`,
 // `AboutAsked`, `PlaceAsked`, `GoAsked`, `FinishAsked`, `LoginAsked`, `PlaceForgetAsked`,
 // `Journaled`, `RevertAsked`, `ReturnAsked`), entries of the trash asked to be given back and the
-// trash asked to be emptied (`RestoreAsked`, `TrashEmptyAsked`) and a card that follows asking for
-// one of another kind (`RefitAsked`).
+// trash asked to be emptied (`RestoreAsked`, `TrashEmptyAsked`), entries of an archive asked to be
+// unpacked (`UnpackAsked`) and a card that follows asking for one of another kind (`RefitAsked`).
 void Pane::listen() {
     heard_.clear();
 
@@ -673,6 +673,7 @@ void Pane::listen() {
         heard_.push_back(one->on<RevertAsked>([this](RevertAsked& what) { notify(what); }));
         heard_.push_back(one->on<RestoreAsked>([this](RestoreAsked& what) { notify(what); }));
         heard_.push_back(one->on<TrashEmptyAsked>([this](TrashEmptyAsked& what) { notify(what); }));
+        heard_.push_back(one->on<UnpackAsked>([this](UnpackAsked& what) { notify(what); }));
     }
 }
 

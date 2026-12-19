@@ -57,7 +57,7 @@ constexpr std::array<std::string_view, 6> signs{"*?", ".*", "Aa", "ąa", "!", "�
 // spinner and the button "Stop" in the row of state, and a read that fails the trouble there.
 FolderView::FolderView(std::shared_ptr<FolderCard> card)
     : View(card), stopping_(std::make_shared<tal::Action>(said::folder::stop())), restoring_(std::make_shared<tal::Action>(said::folder::restore())),
-      emptying_(std::make_shared<tal::Action>(said::folder::empty_trash())) {
+      emptying_(std::make_shared<tal::Action>(said::folder::empty_trash())), unpacking_(std::make_shared<tal::Action>(said::archive::unpack())) {
     add_class("folder-view");
 
     column_ = &children().add<tal::Column>();
@@ -133,6 +133,7 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card)
     hooks_.add(stopping_->on<tal::Run>([this](tal::Run&) { folder().stop(); }));
     hooks_.add(restoring_->on<tal::Run>([this](tal::Run&) { folder().restore_chosen(); }));
     hooks_.add(emptying_->on<tal::Run>([this](tal::Run&) { folder().ask_emptying(); }));
+    hooks_.add(unpacking_->on<tal::Run>([this](tal::Run&) { folder().ask_unpacking(); }));
 
     hooks_.add(card->rows()->on<tal::Changes>([this](tal::Changes&) {
         if (tal::Document* in = document(); in != nullptr && in->carried() != nullptr) in->follow_shift();
@@ -507,6 +508,7 @@ void FolderView::show_state() {
     }
 
     show_trash_buttons();
+    show_unpack_button();
 
     if (!folder().trouble().empty()) {
         status_->text = folder().trouble();
@@ -763,7 +765,8 @@ void FolderView::show_trash_buttons() {
 // The row of state: how many entries the folder holds (volumes, in this computer), with a filter
 // how many of how many it shows, or how many of those shown are marked and their size; then the
 // room left on the volume, once the card knows it, or in the trash how much it holds (and how much
-// those marked, folders with all they hold).
+// those marked, folders with all they hold), or in an archive how much its folder holds unpacked,
+// what it takes packed (when the archive tells it) and how many members cannot be unpacked.
 void FolderView::show_count() {
     if ((folder().reading() || folder().listing_more()) && stop_ != nullptr) return;
 
@@ -789,9 +792,19 @@ void FolderView::show_count() {
     const std::string room = folder().room() ? " · " + said::folder::room(tal::text::size(*folder().room())) : std::string{};
 
     if (chosen.empty()) {
+        std::string held = folder().in_trash() ? " · " + tal::text::size(folder().binned_size()) : room;
+
+        if (folder().in_archive()) {
+            const std::uint64_t packed = folder().packed_size();
+            const std::size_t refused = folder().refused_count();
+
+            held = " · " + tal::text::size(folder().unpacked_size()) + (packed > 0 ? " " + said::archive::packed_total(tal::text::size(packed)) : std::string{}) +
+                   (refused > 0 ? " · " + said::archive::refused_count(std::to_string(refused)) : std::string{});
+        }
+
         status_->text = (folder().filter().empty() || line_ != nullptr ? said::folder::summary(many, std::to_string(many))
                                                                        : said::folder::filtered(folder().filter().text(), std::to_string(many), std::to_string(folder().total()))) +
-                        (folder().in_trash() ? " · " + tal::text::size(folder().binned_size()) : room);
+                        held;
 
         return;
     }
@@ -804,12 +817,39 @@ void FolderView::show_count() {
     status_->text = said::folder::marked(std::to_string(chosen.size()), std::to_string(many), tal::text::size(bytes)) + room;
 }
 
+// In an archive, "Unpack…" at the end of the row of state, which keeps its place in a narrow pane;
+// elsewhere none.
+void FolderView::show_unpack_button() {
+    const bool wanted = folder().in_archive();
+
+    if (wanted == (unpack_ != nullptr)) return;
+
+    if (wanted) {
+        ordered_->set_share(tal::Share{0, 0, 2});
+        status_->set_share(tal::Share{0, 0, 1});
+        unpack_ = &bar_->children().add<tal::Button>(unpacking_);
+
+        return;
+    }
+
+    // Into the trash from an archive, the trash's buttons have set the shares already.
+    if (!folder().in_trash()) {
+        ordered_->set_share(tal::Share{});
+        status_->set_share(tal::Share{});
+    }
+
+    (void)bar_->children().remove(*unpack_);
+    unpack_ = nullptr;
+}
+
 // The titles of the columns, the one the rows are sorted by with an arrow of the way; in this
 // computer, those of volumes; in a library of films, the state, the name and what the recognition
 // gives (the title, the year, the length); in the trash, the name, where an entry was, when it was
-// thrown away and the size. In a narrow pane the columns give up their place from the right, the
-// name keeping 16 at least: attributes, created, modified, then size (used, size, then label; the
-// length, the year, then the title; where it was, when, then the size).
+// thrown away and the size; in an archive, the name, the size, what it takes packed, the day of the
+// change and why a member cannot be unpacked. In a narrow pane the columns give up their place from
+// the right, the name keeping 16 at least: attributes, created, modified, then size (used, size,
+// then label; the length, the year, then the title; where it was, when, then the size; why, what it
+// takes packed, the day, then the size).
 void FolderView::show_headings() {
     if (folder().computer()) {
         table_->columns = std::vector<tal::Heading>{
@@ -872,11 +912,15 @@ void FolderView::show_headings() {
 
     if (shown.size) made.push_back(tal::Heading{titled(said::folder::size(), Order::size), tal::Share{0, folder().listing().bytes ? 15 : 10, 1}, tal::Edge::end});
 
+    if (shown.packed) made.push_back(tal::Heading{said::archive::packed(), tal::Share{0, folder().listing().bytes ? 15 : 10, 3}, tal::Edge::end});
+
     if (shown.modified) made.push_back(tal::Heading{titled(said::folder::modified(), Order::modified), tal::Share{0, 12, 2}, tal::Edge::end});
 
     if (shown.created) made.push_back(tal::Heading{titled(said::folder::created(), Order::created), tal::Share{0, 12, 3}, tal::Edge::end});
 
     if (shown.attributes) made.push_back(tal::Heading{said::folder::attributes(), tal::Share{0, 10, 4}, tal::Edge::start});
+
+    if (shown.note) made.push_back(tal::Heading{said::archive::note(), tal::Share{1, 14, 4}, tal::Edge::start});
 
     table_->columns = std::move(made);
 }

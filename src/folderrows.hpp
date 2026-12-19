@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "tal/archive.hpp"
 #include "tal/fs.hpp"
 #include "tal/model.hpp"
 #include "tal/path.hpp"
@@ -31,6 +32,7 @@ public:
         std::optional<Place> place{};
         bool pending = false;
         std::optional<tal::fs::Binned> binned{};
+        std::optional<tal::archive::Member> member{};
     };
 
     void reset(std::vector<Row> made, Filter filter, Columns columns, bool bytes);
@@ -68,7 +70,7 @@ public:
 private:
     [[nodiscard]] tal::Entry entry_as_read(std::size_t row, std::size_t column) const;
 
-    enum class Column { origin, thrown, size, modified, created, attributes };
+    enum class Column { origin, thrown, size, packed, modified, created, attributes, note };
 
     [[nodiscard]] static tal::Entry placed(const Place& one, std::size_t column);
 

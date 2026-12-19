@@ -13,6 +13,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "archiving.hpp"
 #include "item.hpp"
 #include "library.hpp"
 #include "said.hpp"
@@ -217,11 +218,24 @@ std::size_t Operation::total() const {
 }
 
 // Whether the operation came to an end: done, failed or cancelled.
+// Whether this is a copy out of an archive: its sources all lie in one folder of an archive. It is
+// unpacked in one pass through the archive (`unpack_planned`), after the way is cleared for every
+// entry.
+bool Operation::unpacking() const {
+    if (kind_ != Kind::copy || sources_.empty() || shelving_) return false;
+
+    const tal::Path folder = sources_.front().where.parent();
+
+    return within_archive(sources_.front().where) && std::all_of(sources_.begin(), sources_.end(), [&folder](const tal::fs::Entry& one) { return one.where.parent().same(folder); });
+}
+
 bool Operation::finished() const { return stage_ == Stage::done || stage_ == Stage::failed || stage_ == Stage::cancelled; }
 
 // The bytes done so far: those of the sources finished and of the one under way, never more than
 // that one was counted to have.
 std::uint64_t Operation::bytes() const {
+    if (planning_) return std::min(size_, partial_ + (progress_ != nullptr ? progress_->done() : 0));
+
     if (done_ >= sizes_.size()) return banked_;
 
     const std::uint64_t going = partial_ + (progress_ != nullptr ? progress_->done() : 0);
@@ -607,13 +621,17 @@ tal::Task<void> Operation::work() {
             ++done_;
         }
 
+        planning_ = unpacking();
+
         for (std::size_t at = 0; at < sources_.size(); ++at) {
             const tal::fs::Entry& one = sources_[at];
             tal::Task<void> resting = rest();
 
             co_await std::move(resting);
             current_ = named(at);
-            partial_ = 0;
+
+            if (!planning_) partial_ = 0;
+
             tell_changed();
 
             if (kind_ == Kind::trash || kind_ == Kind::erase) {
@@ -646,10 +664,18 @@ tal::Task<void> Operation::work() {
                 co_await std::move(placing);
             }
 
+            if (planning_) continue;
+
             banked_ += sizes_[done_];
             partial_ = 0;
             progress_.reset();
             ++done_;
+        }
+
+        if (planning_) {
+            tal::Task<void> unpacking_them = unpack_planned();
+
+            co_await std::move(unpacking_them);
         }
 
         if (finishing()) {
@@ -1275,6 +1301,12 @@ bool Operation::furnishing(const tal::fs::Entry& one) const { return shelving_ &
 tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how) {
     const bool copying_it = kind_ == Kind::copy && !furnishing(source);
 
+    if (planning_) {
+        unpacks_.push_back(Unpack{tal::archive::Pick{source.where, to}, how, Trace{Deed::copied, source.where, to, {}, {}, {}}});
+
+        co_return;
+    }
+
     for (;;) {
         std::string failed;
 
@@ -1324,6 +1356,89 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
             co_return;
         }
     }
+}
+
+// What a copy out of an archive planned (`carry`, the way cleared for every entry), unpacked in
+// one pass through the archive for each way of meeting what stands there (where something stood,
+// it was thrown aside first, unless the trash was missing and the way is to replace it), its bytes
+// counted as they come; then every entry is done, with its trace. A trouble asks whether to try
+// again, skip what is left or stop: the pass that failed leaves nothing of itself behind.
+tal::Task<void> Operation::unpack_planned() {
+    for (const tal::fs::Conflict how : {tal::fs::Conflict::fail, tal::fs::Conflict::replace}) {
+        std::vector<tal::archive::Pick> picks;
+        std::vector<Trace> traced;
+
+        for (const Unpack& one : unpacks_) {
+            if (one.how != how) continue;
+
+            picks.push_back(one.pick);
+            traced.push_back(one.trace);
+        }
+
+        if (picks.empty()) continue;
+
+        for (;;) {
+            std::string failed;
+
+            try {
+                tal::Task<std::optional<tal::archive::Archive>> finding = archive_of(files_, picks.front().inner);
+                const std::optional<tal::archive::Archive> archive = co_await std::move(finding);
+
+                if (!archive) throw tal::Trouble{tal::Kind::missing, said::operations::archive_gone(), picks.front().inner.text()};
+
+                std::vector<tal::archive::Pick> inner;
+                std::set<std::string> refused_names;
+
+                for (const tal::archive::Pick& one : picks) inner.push_back(tal::archive::Pick{inner_of(*archive, one.inner), one.to});
+
+                const std::vector<tal::archive::Pick> asked = inner;
+
+                current_ = std::string{archive->where().name()};
+                progress_ = std::make_shared<tal::Progress>();
+                tell_changed();
+
+                tal::Task<std::vector<tal::archive::Member>> extracting = archive->extracted(std::move(inner), how, progress_.get());
+                const std::vector<tal::archive::Member> refused = co_await std::move(extracting);
+
+                partial_ += progress_->total();
+                progress_.reset();
+
+                for (const tal::archive::Member& one : refused) {
+                    skipped_.push_back(archive->where() / one.name.stored());
+                    troubles_.push_back(said::operations::refused_member(std::string{one.name.stored()}, refusal_said(one.refusal)));
+                    refused_names.emplace(one.name.stored());
+                }
+
+                // A member picked by itself and refused left no copy to trace.
+                for (std::size_t at = 0; at < traced.size(); ++at)
+                    if (!refused_names.contains(std::string{asked[at].inner.stored()})) traces_.push_back(traced[at]);
+
+                break;
+            } catch (const tal::Trouble& why) {
+                failed = why.what();
+            }
+
+            progress_.reset();
+
+            tal::Task<Answer> settling = settle_question(Question{Question::Concern::trouble, sources_.front(), std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}});
+            const Answer chosen = co_await std::move(settling);
+
+            if (chosen == Answer::abort) throw Halted{true};
+
+            if (chosen == Answer::skip) {
+                for (const Trace& one : traced) skipped_.push_back(one.from);
+
+                troubles_.push_back(failed);
+
+                break;
+            }
+        }
+    }
+
+    unpacks_.clear();
+    planning_ = false;
+    banked_ = size_;
+    done_ = sources_.size();
 }
 
 // Throws the source `at` into the trash, or erases it; one of the trash goes from there for good,
@@ -2091,10 +2206,11 @@ tal::Task<void> Operations::show_progress() {
     beating_ = false;
 }
 
-// What `one` does, as its row says it: the name of a single source, the count of several; an undo
-// or a redo by what it replays, an alteration by what it changes; an item thrown out of a review by
-// its name, a tidying after a review by its library, a coming in into a library by how many items
-// come and the library; finishing or taking back a coming in or a tidying by its library.
+// What `one` does, as its row says it: the name of a single source, the count of several (a copy
+// out of an archive says it unpacks); an undo or a redo by what it replays, an alteration by what
+// it changes; an item thrown out of a review by its name, a tidying after a review by its library,
+// a coming in into a library by how many items come and the library; finishing or taking back a
+// coming in or a tidying by its library.
 std::string described(const Operation& one) {
     const std::size_t many = one.sources().size();
     const std::string name = many == 1 ? one.named(0) : std::string{};
@@ -2110,7 +2226,10 @@ std::string described(const Operation& one) {
     }
 
     switch (one.kind()) {
-        case Operation::Kind::copy: return many == 1 ? said::operations::copy_named(name, where) : said::operations::copy(many, counted, where);
+        case Operation::Kind::copy:
+            if (one.unpacking()) return many == 1 ? said::operations::unpack_named(name, where) : said::operations::unpack(many, counted, where);
+
+            return many == 1 ? said::operations::copy_named(name, where) : said::operations::copy(many, counted, where);
         case Operation::Kind::move: return many == 1 ? said::operations::move_named(name, where) : said::operations::move(many, counted, where);
         case Operation::Kind::trash: return many == 1 ? said::operations::trash_named(name) : said::operations::trash(many, counted);
         case Operation::Kind::erase: return many == 1 ? said::operations::erase_named(name) : said::operations::erase(many, counted);
@@ -2172,7 +2291,10 @@ std::string ended_said(const Operation& one) {
     }
 
     switch (one.kind()) {
-        case Operation::Kind::copy: return many == 1 ? said::operations::ended_copy_named(name, where) : said::operations::ended_copy(many, counted, where);
+        case Operation::Kind::copy:
+            if (one.unpacking()) return many == 1 ? said::operations::ended_unpack_named(name, where) : said::operations::ended_unpack(many, counted, where);
+
+            return many == 1 ? said::operations::ended_copy_named(name, where) : said::operations::ended_copy(many, counted, where);
         case Operation::Kind::move: return many == 1 ? said::operations::ended_move_named(name, where) : said::operations::ended_move(many, counted, where);
         case Operation::Kind::trash: return many == 1 ? said::operations::ended_trash_named(name) : said::operations::ended_trash(many, counted);
         case Operation::Kind::erase: return many == 1 ? said::operations::ended_erase_named(name) : said::operations::ended_erase(many, counted);

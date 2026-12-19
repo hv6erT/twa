@@ -18,6 +18,7 @@
 #include "tal/trouble.hpp"
 #include "tal/window.hpp"
 
+#include "archiving.hpp"
 #include "preset.hpp"
 #include "screen.hpp"
 #include "skins.hpp"
@@ -79,21 +80,24 @@ void take_log(tal::Loop& loop, const tal::Port<tal::fs::Files>& files, Logged& i
 
 }
 
-// twa: the settings saved last time and the language they choose (the system's, among those twa
-// speaks, unless they name one), twa's languages and the person's from the folder "texts" of twa's
-// folder of settings, twa's skins and the person's from its folder "skins", the state saved last
-// time (state.json, or layout.json of a twa before it), the journal of changes kept there
-// (journal.log, a change added at its end; journal.json of a twa before it taken over,
-// `take_log`), the checks of files read whole (checks.log, the same; checks.json before) and the
-// releases of MusicBrainz (musicbrainz.json, written after every change), the screen shown until the command Quit or
-// the end of the terminal (`tal::Ended`: the window closed, the system ending twa), which stops the
-// operations under way first, and the state and the settings kept for the next time in twa's folder
-// of settings. Built with TAL_SECRETS_FILE, the keys go to secrets.json there, readable by its
-// owner alone, where the system has no store.
+// twa: archives seen as folders by every port of files (`bind_archives`), the settings saved last
+// time and the language they choose (the system's, among those twa speaks, unless they name one),
+// twa's languages and the person's from the folder "texts" of twa's folder of settings, twa's skins
+// and the person's from its folder "skins", the state saved last time (state.json, or layout.json
+// of a twa before it), the journal of changes kept there (journal.log, a change added at its end;
+// journal.json of a twa before it taken over, `take_log`), the checks of files read whole
+// (checks.log, the same; checks.json before) and the releases of MusicBrainz (musicbrainz.json,
+// written after every change), the screen shown until the command Quit or the end of the terminal
+// (`tal::Ended`: the window closed, the system ending twa), which stops the operations under way
+// first, and the state and the settings kept for the next time in twa's folder of settings, and the
+// folder aside of files unpacked for programs cleared (`clear_aside`). Built with TAL_SECRETS_FILE,
+// the keys go to secrets.json there, readable by its owner alone, where the system has no store.
 int main() {
     tal::App app;
     tal::Document document;
     tal::Layers& layers = document.children().add<tal::Layers>();
+
+    twa::bind_archives();
 
     tal::Port<tal::fs::Files> files;
     const std::optional<tal::Path> home = tal::wait(app.loop(), files->known(tal::fs::Known::home));
@@ -193,6 +197,8 @@ int main() {
         } catch (const std::exception&) {
         }
     }
+
+    tal::wait(app.loop(), twa::clear_aside(files));
 
     return ended;
 }

@@ -7,6 +7,10 @@
     "trash-go": "Kosz",
     "restore": "Przywróć",
     "restore-to": "Przywróć do…",
+    "unpack-here": "Rozpakuj tutaj",
+    "unpack-named": "Rozpakuj do folderu",
+    "unpack-named-as": "Rozpakuj do „{}”",
+    "unpack-to": "Rozpakuj do…",
     "empty-trash": "Opróżnij kosz",
     "palette": "Polecenia…",
     "quit": "Wyjście",
@@ -94,6 +98,17 @@
     "escape": "Zły znak po \\",
     "range": "Zły zakres w [ ]",
     "wrong": "Błędne wyrażenie"
+  },
+  "archive": {
+    "unpack": "Rozpakuj…",
+    "packed": "Spakowany",
+    "note": "Uwagi",
+    "packed-total": "(spakowane {})",
+    "refused-count": "{} do pominięcia",
+    "unsafe": "ścieżka wychodzi poza archiwum",
+    "encrypted": "zaszyfrowane",
+    "method": "metoda spakowania nieobsługiwana",
+    "link": "dowiązanie"
   },
   "folder": {
     "trash": "Kosz",
@@ -582,6 +597,14 @@
       "many": "Kopiowanie {} elementów do {}"
     },
     "copy-named": "Kopiowanie {} do {}",
+    "unpack": {
+      "one": "Rozpakowywanie {} elementu do {}",
+      "few": "Rozpakowywanie {} elementów do {}",
+      "many": "Rozpakowywanie {} elementów do {}"
+    },
+    "unpack-named": "Rozpakowywanie {} do {}",
+    "archive-gone": "Archiwum już tu nie ma.",
+    "refused-member": "{}: {}",
     "move": {
       "one": "Przenoszenie {} elementu do {}",
       "few": "Przenoszenie {} elementów do {}",
@@ -691,6 +714,12 @@
       "many": "Skopiowano {} elementów do {}"
     },
     "ended-copy-named": "Skopiowano {} do {}",
+    "ended-unpack": {
+      "one": "Rozpakowano {} element do {}",
+      "few": "Rozpakowano {} elementy do {}",
+      "many": "Rozpakowano {} elementów do {}"
+    },
+    "ended-unpack-named": "Rozpakowano {} do {}",
     "ended-move": {
       "one": "Przeniesiono {} element do {}",
       "few": "Przeniesiono {} elementy do {}",
@@ -884,6 +913,7 @@
       "many": "{} pozycji, {}, zniknie na zawsze."
     },
     "copy-to": "Kopiuj do",
+    "unpack-to": "Rozpakuj do",
     "move-to": "Przenieś do",
     "where": "Dokąd:",
     "chosen": {

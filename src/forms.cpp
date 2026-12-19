@@ -12,6 +12,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "archiving.hpp"
 #include "library.hpp"
 #include "said.hpp"
 
@@ -187,16 +188,20 @@ std::vector<tal::fs::Entry> as_they_were(const std::vector<tal::fs::Binned>& bin
     return made;
 }
 
-// The window of the folder to copy or move `chosen` into: what goes, and the field of the target,
-// which starts with the first of `offered` and drops all of them down, each after its mark (the
-// number of the pane of a shown folder, ↶ for an earlier target), on the down arrow or a click on
-// ▾; "Browse…" beside it asks for the window of the folders (`BrowseAsked`, with the folder typed),
-// and a click outside the window is told (`OutsideClicked`), for a pane there to give its folder
-// (`take_pointed`), said under the field. The field guesses the names of folders as they are typed,
-// read through `files`; typing clears what is said under it. Enter or the first button closes the
-// window and tells the path (`DestinationChosen`).
+// The window of the folder to copy or move `chosen` into (to unpack them, when they lie in an
+// archive): what goes, and the field of the target, which starts with the first of `offered` and
+// drops all of them down, each after its mark (the number of the pane of a shown folder, ↶ for an
+// earlier target), on the down arrow or a click on ▾; "Browse…" beside it asks for the window of
+// the folders (`BrowseAsked`, with the folder typed), and a click outside the window is told
+// (`OutsideClicked`), for a pane there to give its folder (`take_pointed`), said under the field.
+// The field guesses the names of folders as they are typed, read through `files`; typing clears
+// what is said under it. Enter or the first button closes the window and tells the path
+// (`DestinationChosen`).
 DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs::Entry>& chosen, tal::Port<tal::fs::Files> files, std::vector<Offer> offered)
-    : Form(kind == Operation::Kind::move ? said::forms::move_to() : said::forms::copy_to()), files_(std::move(files)), offered_(std::move(offered)) {
+    : Form(kind == Operation::Kind::move                                ? said::forms::move_to()
+           : !chosen.empty() && within_archive(chosen.front().where) ? said::forms::unpack_to()
+                                                                     : said::forms::copy_to()),
+      files_(std::move(files)), offered_(std::move(offered)) {
     add_class("destination");
 
     tal::Label& going = body().children().add<tal::Label>(chosen_said(chosen));

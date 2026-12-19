@@ -7,6 +7,10 @@
     "trash-go": "Trash",
     "restore": "Restore",
     "restore-to": "Restore to…",
+    "unpack-here": "Unpack here",
+    "unpack-named": "Unpack to its folder",
+    "unpack-named-as": "Unpack to \"{}\"",
+    "unpack-to": "Unpack to…",
     "empty-trash": "Empty the trash",
     "palette": "Commands…",
     "quit": "Quit",
@@ -94,6 +98,17 @@
     "escape": "A wrong character after \\",
     "range": "A wrong range in [ ]",
     "wrong": "A wrong expression"
+  },
+  "archive": {
+    "unpack": "Unpack…",
+    "packed": "Packed",
+    "note": "Note",
+    "packed-total": "(packed {})",
+    "refused-count": "{} to skip",
+    "unsafe": "the path leads out of the archive",
+    "encrypted": "encrypted",
+    "method": "packing method not supported",
+    "link": "a link"
   },
   "folder": {
     "trash": "Trash",
@@ -571,6 +586,13 @@
       "other": "Copying {} items to {}"
     },
     "copy-named": "Copying {} to {}",
+    "unpack": {
+      "one": "Unpacking {} item to {}",
+      "other": "Unpacking {} items to {}"
+    },
+    "unpack-named": "Unpacking {} to {}",
+    "archive-gone": "The archive is not there any more.",
+    "refused-member": "{}: {}",
     "move": {
       "one": "Moving {} item to {}",
       "other": "Moving {} items to {}"
@@ -670,6 +692,11 @@
       "other": "Copied {} items to {}"
     },
     "ended-copy-named": "Copied {} to {}",
+    "ended-unpack": {
+      "one": "Unpacked {} item to {}",
+      "other": "Unpacked {} items to {}"
+    },
+    "ended-unpack-named": "Unpacked {} to {}",
     "ended-move": {
       "one": "Moved {} item to {}",
       "other": "Moved {} items to {}"
@@ -846,6 +873,7 @@
       "other": "{} items, {}, will be gone for good."
     },
     "copy-to": "Copy to",
+    "unpack-to": "Unpack to",
     "move-to": "Move to",
     "where": "Where:",
     "chosen": {

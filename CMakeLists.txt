@@ -42,6 +42,33 @@ set(TALCITE_TESTS OFF CACHE BOOL "" FORCE)
 set(TALCITE_DEMOS OFF CACHE BOOL "" FORCE)
 add_subdirectory("${TWA_TAL}" talcite EXCLUDE_FROM_ALL)
 
+# Archives beyond tal's own zip, tar and tar.gz (7z, RAR, tar.xz, tar.bz2, tar.zst, passwords,
+# packing) come through libarchive, by its adapter in talcite-adapters: a git submodule in
+# external/talcite-adapters (or another checkout, TWA_ADAPTERS), built as a subdirectory with that
+# adapter alone. libarchive is the system's on Linux (libarchive-dev); on Windows vcpkg builds it
+# from vcpkg.json, statically (scripts/build.cmake passes vcpkg's toolchain when VCPKG_ROOT is set).
+# Off, twa reads the archives tal reads and packs none.
+option(TWA_LIBARCHIVE "Archives through libarchive (talcite-adapters)" ON)
+set(TWA_ADAPTERS "${CMAKE_CURRENT_SOURCE_DIR}/external/talcite-adapters" CACHE PATH "The checkout of talcite-adapters that gives the adapter of libarchive")
+
+if(TWA_LIBARCHIVE)
+  if(NOT EXISTS "${TWA_ADAPTERS}/CMakeLists.txt")
+    message(FATAL_ERROR "No talcite-adapters at TWA_ADAPTERS (\"${TWA_ADAPTERS}\"); run \"git submodule update --init\", give the path of a checkout, or build without archives through libarchive (-DTWA_LIBARCHIVE=OFF).")
+  endif()
+
+  find_package(LibArchive 3.4)
+
+  if(NOT LibArchive_FOUND)
+    message(FATAL_ERROR "No libarchive 3.4 or later: install libarchive-dev on Linux, set VCPKG_ROOT on Windows (scripts/build.cmake takes vcpkg from it), or build without archives through libarchive (-DTWA_LIBARCHIVE=OFF).")
+  endif()
+
+  set(TALCITE_DIR "${TWA_TAL}" CACHE PATH "" FORCE)
+  set(ADAPTERS_LIBARCHIVE ON CACHE BOOL "" FORCE)
+  set(ADAPTERS_TESTS OFF CACHE BOOL "" FORCE)
+  set(ADAPTERS_CHECKS OFF CACHE BOOL "" FORCE)
+  add_subdirectory("${TWA_ADAPTERS}" talcite-adapters EXCLUDE_FROM_ALL)
+endif()
+
 # A release (TWA_RELEASE, which the scripts of building set for a package) is built for use: with
 # none of the switches of tal that weaken security or keep secrets anew (each off unless the
 # programmer turns it on), as an option of tal or as a definition among the flags of the compiler.
@@ -81,6 +108,7 @@ endfunction()
 add_library(twa-core STATIC
   src/about.cpp
   src/alternate.cpp
+  src/archiving.cpp
   src/arrangement.cpp
   src/bin.cpp
   src/brainz.cpp
@@ -205,6 +233,11 @@ add_library(twa-core STATIC
 target_include_directories(twa-core PUBLIC src)
 twa_warned(twa-core)
 target_link_libraries(twa-core PUBLIC tal-ui tal-net tal-media)
+
+if(TWA_LIBARCHIVE)
+  target_link_libraries(twa-core PUBLIC tal-libarchive)
+  target_compile_definitions(twa-core PUBLIC TWA_LIBARCHIVE)
+endif()
 # The texts of twa in its languages (texts/*.json), made into twa::said and checked while it is
 # built; the files travel inside the program (twa::languages), so nothing has to lie beside it.
 tal_texts(twa-core texts/en-US.json twa::said)
@@ -301,7 +334,7 @@ if(TARGET tal-render-pdfium)
 endif()
 
 # A release for Linux carries the C++ library of GCC inside (as the one of Windows does), so that it
-# needs of the system only its C library (glibc 2.38 or later) and OpenSSL 3.
+# needs of the system only its C library (glibc 2.38 or later), OpenSSL 3 and libarchive.
 if(TWA_RELEASE AND NOT WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   target_link_options(twa PRIVATE -static-libstdc++ -static-libgcc)
 

@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "tal/archive.hpp"
 #include "tal/clock.hpp"
 #include "tal/fs.hpp"
 #include "tal/meta.hpp"
@@ -173,6 +174,8 @@ public:
 
     [[nodiscard]] bool binned() const { return !origins_.empty(); }
 
+    [[nodiscard]] bool unpacking() const;
+
     [[nodiscard]] std::uint64_t bytes() const;
 
     [[nodiscard]] std::uint64_t size() const { return size_; }
@@ -299,6 +302,8 @@ private:
 
     tal::Task<void> carry(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how);
 
+    tal::Task<void> unpack_planned();
+
     [[nodiscard]] tal::Path origin_of(const tal::Path& kept) const;
 
     [[nodiscard]] tal::fs::Entry shown(const tal::fs::Entry& source) const;
@@ -343,6 +348,15 @@ private:
     std::vector<tal::Path> aims_;
     std::vector<tal::Path> origins_;
     std::vector<tal::Path> emptied_;
+
+    struct Unpack {
+        tal::archive::Pick pick;
+        tal::fs::Conflict how = tal::fs::Conflict::fail;
+        Trace trace;
+    };
+
+    bool planning_ = false;
+    std::vector<Unpack> unpacks_;
     bool shelving_ = false;
     bool tidying_ = false;
     std::size_t items_ = 0;
