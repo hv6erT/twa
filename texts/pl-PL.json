@@ -4,6 +4,10 @@
   },
   "title": "twa",
   "commands": {
+    "trash-go": "Kosz",
+    "restore": "Przywróć",
+    "restore-to": "Przywróć do…",
+    "empty-trash": "Opróżnij kosz",
     "palette": "Polecenia…",
     "quit": "Wyjście",
     "menu": "Menu",
@@ -92,6 +96,11 @@
     "wrong": "Błędne wyrażenie"
   },
   "folder": {
+    "trash": "Kosz",
+    "origin": "Skąd",
+    "thrown": "Wyrzucono",
+    "restore": "Przywróć",
+    "empty-trash": "Opróżnij kosz",
     "ordered": "{} w tej karcie",
     "drives": "Dyski",
     "network": "Sieć",
@@ -354,6 +363,7 @@
     "licence-title": "Licencja: {}"
   },
   "tree": {
+    "trash": "Kosz",
     "title": "Drzewo",
     "favourites": "★ Ulubione",
     "desktop": "Pulpit",
@@ -546,6 +556,18 @@
     "hint": "Enter zmienia w wierszu · spacja zaznacza wiersz (•) · Ctrl+C kopiuje zaznaczone wiersze · Alt+P przenosi je na wpisy zaznaczone w śledzonym panelu"
   },
   "operations": {
+    "restore": {
+      "one": "Przywracanie z kosza: {} element",
+      "few": "Przywracanie z kosza: {} elementy",
+      "many": "Przywracanie z kosza: {} elementów"
+    },
+    "restore-named": "Przywracanie z kosza: {}",
+    "ended-restore": {
+      "one": "Przywrócono z kosza {} element",
+      "few": "Przywrócono z kosza {} elementy",
+      "many": "Przywrócono z kosza {} elementów"
+    },
+    "ended-restore-named": "Przywrócono z kosza: {}",
     "title": "Zadania",
     "waiting": "czeka",
     "counting": "liczy",
@@ -790,6 +812,12 @@
     }
   },
   "journal": {
+    "restore": {
+      "one": "Z kosza: {} element",
+      "few": "Z kosza: {} elementy",
+      "many": "Z kosza: {} elementów"
+    },
+    "restore-named": "Z kosza: {}",
     "title": "Dziennik zmian",
     "when": "Kiedy",
     "what": "Co zrobiono",
@@ -848,6 +876,13 @@
     "shell-lost": "Powłoki nie da się uruchomić · Enter próbuje znowu · Ctrl+W zamyka kartę"
   },
   "forms": {
+    "empty": "Opróżnij",
+    "empty-title": "Opróżnić kosz?",
+    "empty-said": {
+      "one": "{} pozycja, {}, zniknie na zawsze.",
+      "few": "{} pozycje, {}, znikną na zawsze.",
+      "many": "{} pozycji, {}, zniknie na zawsze."
+    },
     "copy-to": "Kopiuj do",
     "move-to": "Przenieś do",
     "where": "Dokąd:",
@@ -865,6 +900,7 @@
     "coming": "Nowy:",
     "standing": "Na miejscu:",
     "cannot": {
+      "restore": "Nie da się przywrócić z kosza",
       "copy": "Nie da się skopiować",
       "move": "Nie da się przenieść",
       "trash": "Nie da się przenieść do kosza",
@@ -2683,6 +2719,7 @@
     "make-keys": "Enter tworzy (pusto: „{}”) · Esc rezygnuje"
   },
   "computer": {
+    "trash": "Kosz",
     "desktop": "Pulpit",
     "documents": "Dokumenty",
     "downloads": "Pobrane",

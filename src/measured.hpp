@@ -59,6 +59,12 @@ public:
 
     [[nodiscard]] tal::Task<void> restore(const tal::fs::Trashed& one, tal::fs::Conflict how = tal::fs::Conflict::fail) override;
 
+    [[nodiscard]] tal::Task<std::vector<tal::fs::Binned>> binned() override;
+
+    [[nodiscard]] tal::Task<void> erase(const tal::fs::Trashed& one) override;
+
+    [[nodiscard]] tal::Task<tal::fs::Watch> watch_trash() override;
+
     [[nodiscard]] tal::Task<void> change(const tal::Path& what, tal::fs::Changing how) override;
 
     [[nodiscard]] tal::Task<void> link(const tal::Path& where, const tal::Path& onto) override;

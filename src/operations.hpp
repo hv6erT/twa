@@ -111,9 +111,9 @@ public:
 
 class Operation : public std::enable_shared_from_this<Operation> {
 public:
-    enum class Kind { copy, move, trash, erase, undo, redo, alter, check, finish, take_back, fetch, review };
+    enum class Kind { copy, move, trash, erase, undo, redo, alter, check, finish, take_back, fetch, review, restore };
 
-    enum class Deed { copied, moved, trashed, erased, made, altered };
+    enum class Deed { copied, moved, trashed, erased, made, altered, restored };
 
     struct Trace {
         Deed deed = Deed::copied;
@@ -129,6 +129,8 @@ public:
     Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::optional<tal::Path> target);
 
     Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<Trace> steps, std::string label);
+
+    Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Binned> binned, std::optional<tal::Path> target);
 
     struct Placing {
         tal::fs::Entry source;
@@ -166,6 +168,10 @@ public:
     [[nodiscard]] const std::vector<tal::fs::Entry>& sources() const { return sources_; }
 
     [[nodiscard]] const std::optional<tal::Path>& target() const { return target_; }
+
+    [[nodiscard]] std::string named(std::size_t at) const;
+
+    [[nodiscard]] bool binned() const { return !origins_.empty(); }
 
     [[nodiscard]] std::uint64_t bytes() const;
 
@@ -293,7 +299,11 @@ private:
 
     tal::Task<void> carry(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how);
 
-    tal::Task<void> throw_away(tal::fs::Entry source);
+    [[nodiscard]] tal::Path origin_of(const tal::Path& kept) const;
+
+    [[nodiscard]] tal::fs::Entry shown(const tal::fs::Entry& source) const;
+
+    tal::Task<void> throw_away(std::size_t at);
 
     tal::Task<bool> throw_aside(tal::fs::Entry target);
 
@@ -331,6 +341,7 @@ private:
     std::vector<tal::fs::Entry> sources_;
     std::optional<tal::Path> target_;
     std::vector<tal::Path> aims_;
+    std::vector<tal::Path> origins_;
     std::vector<tal::Path> emptied_;
     bool shelving_ = false;
     bool tidying_ = false;
@@ -381,6 +392,8 @@ public:
     ~Operations() override;
 
     std::shared_ptr<Operation> add(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::optional<tal::Path> target = std::nullopt);
+
+    std::shared_ptr<Operation> add(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Binned> binned, std::optional<tal::Path> target = std::nullopt);
 
     std::shared_ptr<Operation> shelve(Operation::Kind kind, tal::Port<tal::fs::Files> files, Operation::Shelving shelving);
 

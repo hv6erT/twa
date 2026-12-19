@@ -550,7 +550,8 @@ void QueueView::show_head(const std::shared_ptr<Operation>& one) {
     const double part = fraction(*one);
     std::string from;
 
-    if (!one->sources().empty()) from = said::operations::from(one->sources().front().where.parent().text());
+    if (one->binned()) from = said::operations::from(said::folder::trash());
+    else if (!one->sources().empty()) from = said::operations::from(one->sources().front().where.parent().text());
     else if (one->fetching() != nullptr) from = said::operations::from(one->fetching()->origin());
     else if (one->reading() != nullptr) from = said::operations::from(one->reading()->origin());
 

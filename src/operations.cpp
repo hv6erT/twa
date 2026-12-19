@@ -94,6 +94,47 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
 Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<Trace> steps, std::string label)
     : queue_(&queue), kind_(kind), files_(std::move(files)), sizes_(steps.size(), 0), steps_(std::move(steps)), label_(std::move(label)) {}
 
+// An operation of `queue` on entries of the system's trash `binned` through `files`, each known by
+// the name it had: given back (`Kind::restore`) where it was, or into the folder `target`; copied
+// (`Kind::copy`) into `target` under that name; or removed from the trash for good
+// (`Kind::erase`). It waits until the queue starts it.
+Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Binned> binned, std::optional<tal::Path> target)
+    : queue_(&queue), kind_(kind), files_(std::move(files)), target_(std::move(target)) {
+    for (tal::fs::Binned& one : binned) {
+        if (kind_ != Kind::erase) aims_.push_back(target_ ? *target_ / one.trashed.from.name() : one.trashed.from);
+
+        origins_.push_back(std::move(one.trashed.from));
+        sources_.push_back(std::move(one.entry));
+    }
+
+    sizes_.assign(sources_.size(), 0);
+}
+
+// The name the source `at` goes by: its own, or for an entry of the trash the one it had.
+std::string Operation::named(std::size_t at) const {
+    if (at < origins_.size()) return std::string{origins_[at].name()};
+
+    return at < sources_.size() ? std::string{sources_[at].where.name()} : std::string{};
+}
+
+// `source` as the questions show it: an entry of the trash where it was, by the name it had.
+tal::fs::Entry Operation::shown(const tal::fs::Entry& source) const {
+    tal::fs::Entry made = source;
+
+    if (const tal::Path was = origin_of(source.where); !was.empty()) made.where = was;
+
+    return made;
+}
+
+// Where the entry of the trash kept at `kept` was before it was thrown away; none for a source not
+// of the trash.
+tal::Path Operation::origin_of(const tal::Path& kept) const {
+    for (std::size_t at = 0; at < origins_.size() && at < sources_.size(); ++at)
+        if (sources_[at].where.same(kept)) return origins_[at];
+
+    return {};
+}
+
 // An operation of `queue` that carries entries into a library (`shelving`), copying or moving
 // them (`kind`) through `files`: first the steps before (the folders made, what was there put
 // aside, what came in thrown away, what goes in ahead with its metadata written), then each entry
@@ -571,12 +612,12 @@ tal::Task<void> Operation::work() {
             tal::Task<void> resting = rest();
 
             co_await std::move(resting);
-            current_ = std::string{one.where.name()};
+            current_ = named(at);
             partial_ = 0;
             tell_changed();
 
             if (kind_ == Kind::trash || kind_ == Kind::erase) {
-                tal::Task<void> throwing = throw_away(one);
+                tal::Task<void> throwing = throw_away(at);
 
                 co_await std::move(throwing);
             } else if (kind_ == Kind::check) {
@@ -595,6 +636,10 @@ tal::Task<void> Operation::work() {
                 tal::Task<void> ending = log_step(steps_.size() + at, false);
 
                 co_await std::move(ending);
+            } else if (!aims_.empty()) {
+                tal::Task<void> placing = place_as(one, aims_[at]);
+
+                co_await std::move(placing);
             } else {
                 tal::Task<void> placing = place(one, *target_);
 
@@ -959,18 +1004,18 @@ tal::Task<void> Operation::count_bytes() {
         co_return;
     }
 
-    if (kind_ != Kind::copy && kind_ != Kind::move && kind_ != Kind::check) co_return;
+    if (kind_ != Kind::copy && kind_ != Kind::move && kind_ != Kind::restore && kind_ != Kind::check) co_return;
 
     for (std::size_t at = 0; at < sources_.size(); ++at) {
         const tal::fs::Entry& one = sources_[at];
 
-        if (kind_ == Kind::move) {
+        if (kind_ == Kind::move || kind_ == Kind::restore) {
             bool renamed = false;
 
             try {
                 tal::Task<tal::fs::Volume> from = files_->volume(one.where);
                 const tal::fs::Volume source = co_await std::move(from);
-                const tal::Path aim = shelving_ ? aims_[at].parent() : *target_;
+                const tal::Path aim = aims_.empty() ? *target_ : aims_[at].parent();
                 tal::Task<tal::fs::Volume> to = files_->volume(aim);
                 const tal::fs::Volume target = co_await std::move(to);
 
@@ -1117,7 +1162,12 @@ tal::Task<void> Operation::place_as(tal::fs::Entry source, tal::Path to) {
     }
 
     if (there) {
-        tal::Task<Answer> settling = settle_question(Question{Question::Concern::clash, source, there, {}, clash_answers(source, *there)});
+        std::vector<Answer> offered = clash_answers(source, *there);
+
+        // An entry of the trash comes back whole or not at all: its record goes with it.
+        if (kind_ == Kind::restore) std::erase(offered, Answer::merge);
+
+        tal::Task<Answer> settling = settle_question(Question{Question::Concern::clash, shown(source), there, {}, std::move(offered)});
         const Answer chosen = co_await std::move(settling);
 
         switch (chosen) {
@@ -1218,9 +1268,10 @@ tal::Task<void> Operation::merge(tal::fs::Entry source, tal::Path to) {
 // operation, to be placed from there.
 bool Operation::furnishing(const tal::fs::Entry& one) const { return shelving_ && !root_.empty() && one.where.within(library_trash(root_)); }
 
-// Copies or moves `source` to `to` by the rule `how`, leaving a trace; a trouble asks whether to
-// try again, skip the entry or stop. What a coming in furnishes, written first into the library's
-// trash, moves out of it even in a copy, so that no copy of it stays there.
+// Copies or moves `source` to `to` by the rule `how`, or gives an entry of the system's trash back
+// there (into a folder made when it is gone), leaving a trace; a trouble asks whether to try again,
+// skip the entry or stop. What a coming in furnishes, written first into the library's trash, moves
+// out of it even in a copy, so that no copy of it stays there.
 tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how) {
     const bool copying_it = kind_ == Kind::copy && !furnishing(source);
 
@@ -1230,7 +1281,15 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
         try {
             progress_ = std::make_shared<tal::Progress>();
 
-            if (copying_it) {
+            if (kind_ == Kind::restore) {
+                tal::Task<void> founding = files_->make(to.parent());
+
+                co_await std::move(founding);
+
+                tal::Task<void> restoring = files_->restore(tal::fs::Trashed{to, source.where}, how);
+
+                co_await std::move(restoring);
+            } else if (copying_it) {
                 tal::Task<void> copying = files_->copy(source.where, to, tal::fs::Copying{how, progress_.get(), pause_.get()});
 
                 co_await std::move(copying);
@@ -1242,7 +1301,9 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
 
             partial_ += progress_->total();
             progress_.reset();
-            traces_.push_back(Trace{copying_it ? Deed::copied : Deed::moved, source.where, to, {}, {}, {}});
+
+            if (kind_ == Kind::restore) traces_.push_back(Trace{Deed::restored, origin_of(source.where), to, source.where, {}, {}});
+            else traces_.push_back(Trace{copying_it ? Deed::copied : Deed::moved, source.where, to, {}, {}, {}});
 
             co_return;
         } catch (const tal::Trouble& why) {
@@ -1251,7 +1312,7 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
 
         progress_.reset();
 
-        tal::Task<Answer> settling = settle_question(Question{Question::Concern::trouble, source, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}});
+        tal::Task<Answer> settling = settle_question(Question{Question::Concern::trouble, shown(source), std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}});
         const Answer chosen = co_await std::move(settling);
 
         if (chosen == Answer::abort) throw Halted{true};
@@ -1265,9 +1326,11 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
     }
 }
 
-// Throws `source` into the trash, or erases it. Where there is no trash (tal refuses rather than
-// destroy), the operation asks whether to erase it instead.
-tal::Task<void> Operation::throw_away(tal::fs::Entry source) {
+// Throws the source `at` into the trash, or erases it; one of the trash goes from there for good,
+// with the trash's record of it. Where there is no trash (tal refuses rather than destroy), the
+// operation asks whether to erase it instead.
+tal::Task<void> Operation::throw_away(std::size_t at) {
+    const tal::fs::Entry source = sources_[at];
     bool trash = kind_ == Kind::trash;
 
     for (;;) {
@@ -1280,6 +1343,11 @@ tal::Task<void> Operation::throw_away(tal::fs::Entry source) {
                 const tal::fs::Trashed went = co_await std::move(throwing);
 
                 traces_.push_back(Trace{Deed::trashed, source.where, {}, went.kept, {}, {}});
+            } else if (at < origins_.size()) {
+                tal::Task<void> erasing = files_->erase(tal::fs::Trashed{origins_[at], source.where});
+
+                co_await std::move(erasing);
+                traces_.push_back(Trace{Deed::erased, origins_[at], {}, source.where, {}, {}});
             } else {
                 tal::Task<void> removing = files_->remove(source.where, tal::fs::Removing{false, true});
 
@@ -1293,8 +1361,8 @@ tal::Task<void> Operation::throw_away(tal::fs::Entry source) {
             trashless = trash && why.kind() == tal::Kind::unsupported;
         }
 
-        Question one = trashless ? Question{Question::Concern::trashless, source, std::nullopt, failed, {Answer::erase, Answer::skip, Answer::abort}}
-                                 : Question{Question::Concern::trouble, source, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}};
+        Question one = trashless ? Question{Question::Concern::trashless, shown(source), std::nullopt, failed, {Answer::erase, Answer::skip, Answer::abort}}
+                                 : Question{Question::Concern::trouble, shown(source), std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}};
         tal::Task<Answer> settling = settle_question(std::move(one));
         const Answer chosen = co_await std::move(settling);
 
@@ -1435,8 +1503,8 @@ tal::Task<void> Operation::alter(tal::Path where, Alteration one) {
 // Undoes `step`: a copy goes to the trash (or, `erasing`, for good), a move goes back and an entry
 // thrown away comes back from the trash (into a folder made again when it is gone: `make` leaves
 // one that is there), a folder made goes when it is empty, an entry altered takes its properties
-// as they were. What stands in the way is never
-// replaced: the step fails.
+// as they were, and an entry given back from the trash goes there again (where the trash keeps it
+// now goes into the step). What stands in the way is never replaced: the step fails.
 tal::Task<void> Operation::undo_step(Trace& step, bool& erasing) {
     switch (step.deed) {
         case Deed::copied: {
@@ -1490,14 +1558,21 @@ tal::Task<void> Operation::undo_step(Trace& step, bool& erasing) {
 
             break;
         }
+        case Deed::restored: {
+            tal::Task<tal::fs::Trashed> throwing = files_->trash(step.to);
+
+            step.kept = (co_await std::move(throwing)).kept;
+
+            break;
+        }
         case Deed::erased: break;
     }
 }
 
 // Redoes `step` as it was first done: the copy made again, the move made again (into a folder made
 // again when it is gone), the entry thrown into the trash again (where the trash keeps it now goes
-// into the step), the folder made again, the entry altered again. What stands in the way is never
-// replaced: the step fails.
+// into the step), the folder made again, the entry altered again, the entry given back from the
+// trash again. What stands in the way is never replaced: the step fails.
 tal::Task<void> Operation::redo_step(Trace& step) {
     switch (step.deed) {
         case Deed::copied: {
@@ -1537,6 +1612,17 @@ tal::Task<void> Operation::redo_step(Trace& step) {
             tal::Task<void> altering = alter(step.from, step.after);
 
             co_await std::move(altering);
+
+            break;
+        }
+        case Deed::restored: {
+            tal::Task<void> founding = files_->make(step.to.parent());
+
+            co_await std::move(founding);
+
+            tal::Task<void> restoring = files_->restore(tal::fs::Trashed{step.to, step.kept}, tal::fs::Conflict::fail);
+
+            co_await std::move(restoring);
 
             break;
         }
@@ -1644,6 +1730,19 @@ Operations::~Operations() {
 // the folder `target` for a copy and a move. It starts once no earlier one holds its volumes.
 std::shared_ptr<Operation> Operations::add(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::optional<tal::Path> target) {
     auto made = std::make_shared<Operation>(*this, kind, std::move(files), std::move(sources), std::move(target));
+
+    held_.push_back(made);
+    tell(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    made->scope_.run(made->claim_volumes());
+
+    return made;
+}
+
+// Puts an operation on entries of the system's trash `binned` at the end of the queue: of the kind
+// `kind` (restore, copy or erase) through `files`, into the folder `target` when it is given. It
+// starts once no earlier one holds its volumes.
+std::shared_ptr<Operation> Operations::add(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Binned> binned, std::optional<tal::Path> target) {
+    auto made = std::make_shared<Operation>(*this, kind, std::move(files), std::move(binned), std::move(target));
 
     held_.push_back(made);
     tell(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
@@ -1998,7 +2097,7 @@ tal::Task<void> Operations::show_progress() {
 // come and the library; finishing or taking back a coming in or a tidying by its library.
 std::string described(const Operation& one) {
     const std::size_t many = one.sources().size();
-    const std::string name = many == 1 ? std::string{one.sources().front().where.name()} : std::string{};
+    const std::string name = many == 1 ? one.named(0) : std::string{};
     const std::string where = one.target() ? one.target()->text() : one.root().text();
     const std::string counted = std::to_string(many);
 
@@ -2023,6 +2122,7 @@ std::string described(const Operation& one) {
         case Operation::Kind::take_back: return one.shelving() ? said::operations::back_in(one.label()) : said::operations::back_tidy(one.label());
         case Operation::Kind::fetch: return said::operations::fetch(one.label());
         case Operation::Kind::review: return said::operations::review(one.label());
+        case Operation::Kind::restore: return many == 1 ? said::operations::restore_named(name) : said::operations::restore(many, counted);
     }
 
     return {};
@@ -2059,7 +2159,7 @@ std::string ended_said(const Operation& one) {
     if (one.stage() == Stage::cancelled) return said::operations::stopped_with(described(one));
 
     const std::size_t many = one.sources().size();
-    const std::string name = many == 1 ? std::string{one.sources().front().where.name()} : std::string{};
+    const std::string name = many == 1 ? one.named(0) : std::string{};
     const std::string where = one.target() ? one.target()->text() : one.root().text();
     const std::string counted = std::to_string(many);
 
@@ -2084,6 +2184,7 @@ std::string ended_said(const Operation& one) {
         case Operation::Kind::take_back: return one.shelving() ? said::operations::ended_back_in(one.label()) : said::operations::ended_back_tidy(one.label());
         case Operation::Kind::fetch: return said::operations::ended_fetch(one.label());
         case Operation::Kind::review: return said::operations::ended_review(one.label());
+        case Operation::Kind::restore: return many == 1 ? said::operations::ended_restore_named(name) : said::operations::ended_restore(many, counted);
     }
 
     return {};

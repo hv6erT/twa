@@ -275,8 +275,8 @@ std::set<std::uint64_t> undone_in(const std::vector<HistoryEntry>& entries) {
 
 // Why `entry` cannot be taken back on `files` as it is: the first of its steps whose files are not
 // where it left them (a copy or a folder gone, a move whose place is gone or whose source is taken
-// again, a file altered gone, a file thrown into the library's trash no longer there), or one
-// erased for good. Empty when it can be.
+// again, a file altered or given back from the trash gone, a file thrown into the library's trash
+// no longer there), or one erased for good. Empty when it can be.
 tal::Task<std::string> unreversible(tal::Port<tal::fs::Files> files, HistoryEntry entry) {
     for (const Operation::Trace& step : entry.steps) {
         switch (step.deed) {
@@ -300,8 +300,9 @@ tal::Task<std::string> unreversible(tal::Port<tal::fs::Files> files, HistoryEntr
 
                 break;
             }
+            case Operation::Deed::restored:
             case Operation::Deed::altered: {
-                const bool standing = co_await there(files, step.from);
+                const bool standing = co_await there(files, step.deed == Operation::Deed::restored ? step.to : step.from);
 
                 if (!standing) co_return said::chronicle::gone(step.from.text());
 

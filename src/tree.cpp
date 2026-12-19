@@ -472,7 +472,7 @@ std::optional<std::optional<std::uint64_t>> TreeCard::weight(const tal::Path& fo
 }
 
 // Looks up the desktop, the documents and the downloads, and shows those that are there first
-// among the favourites, by the names they are known by.
+// among the favourites, by the names they are known by, the system's trash after them.
 tal::Task<void> TreeCard::look_up_known() {
     using tal::fs::Known;
 
@@ -492,7 +492,7 @@ tal::Task<void> TreeCard::look_up_known() {
         if (where) found.emplace_back(*where, name);
     }
 
-    if (found.empty()) co_return;
+    found.emplace_back(trash_place(), said::tree::trash());
 
     const std::optional<tal::Path> was = place();
     const bool among = current_ >= places_->first();

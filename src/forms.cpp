@@ -82,6 +82,7 @@ std::string title_of(const Question& one, Operation::Kind kind) {
         case Operation::Kind::take_back: return said::forms::cannot::take_back();
         case Operation::Kind::fetch: return said::forms::cannot::fetch();
         case Operation::Kind::review: return said::forms::cannot::review();
+        case Operation::Kind::restore: return said::forms::cannot::restore();
     }
 
     return {};
@@ -171,6 +172,19 @@ std::string chosen_said(const std::vector<tal::fs::Entry>& chosen) {
     }
 
     return said::forms::chosen(chosen.size(), std::to_string(chosen.size()), tal::text::size(bytes), names);
+}
+
+// The entries of the trash `binned` as they were before they were thrown away: where they were, by
+// the names they had, as large as they are; what the windows say of them.
+std::vector<tal::fs::Entry> as_they_were(const std::vector<tal::fs::Binned>& binned) {
+    std::vector<tal::fs::Entry> made;
+
+    for (const tal::fs::Binned& one : binned) {
+        made.push_back(one.entry);
+        made.back().where = one.trashed.from;
+    }
+
+    return made;
 }
 
 // The window of the folder to copy or move `chosen` into: what goes, and the field of the target,

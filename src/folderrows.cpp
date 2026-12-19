@@ -90,13 +90,16 @@ void FolderCard::Rows::tell_all_changed() {
 }
 
 // The name of the row `row`, as the column of names shows it; on this computer a drive and a folder
-// go by their paths, two folders of one name being told apart.
+// go by their paths, two folders of one name being told apart, and in the trash an entry by the
+// name the trash keeps it under, two thrown away of one name being told apart.
 std::string FolderCard::Rows::named(std::size_t row) const {
     const Row& one = rows_[row];
 
     if (one.volume) return one.volume->where.text();
 
     if (one.place && !one.place->where.empty()) return one.place->where.text();
+
+    if (one.binned) return std::string{one.entry.where.name()};
 
     return entry(row, recognition_ != nullptr && !one.place ? 1 : 0).text;
 }
@@ -228,12 +231,15 @@ tal::Entry FolderCard::Rows::entry(std::size_t row, std::size_t column) const {
 // The text of the row `row` in the column `column`. The rows of a folder card: the way up (".."),
 // on a root to this computer, then the entries in the card's order. The columns are the name
 // (folders in the part "folder", entries cut to the clipboard in the part "cut", entries carried
-// away with the mouse in the part "source", what the card's filter finds marked "hit"), then those the card shows (`Columns`): the size ("<DIR>" for a
-// folder; in units, or in bytes with the digits grouped when `bytes`), the day of the last change,
-// the day of birth (nothing where the system keeps none) and the attributes (the rights as
-// rwxr-xr-x where the system gives them, else R, H and S for read-only, hidden and system, "-" for
-// each not set). A row of a volume (in the view of this computer) has the place, the label, the
-// free room, the size and the fill. Every view of the card shows these same rows.
+// away with the mouse in the part "source", what the card's filter finds marked "hit"; an entry of
+// the trash by the name it had), then those the card shows (`Columns`): where an entry of the trash
+// was (in the part "hint") and when it was thrown away, the size ("<DIR>" for a folder, but all
+// that a folder of the trash holds; in units, or in bytes with the digits grouped when `bytes`),
+// the day of the last change, the day of birth (nothing where the system keeps none) and the
+// attributes (the rights as rwxr-xr-x where the system gives them, else R, H and S for read-only,
+// hidden and system, "-" for each not set). A row of a volume (in the view of this computer) has
+// the place, the label, the free room, the size and the fill. Every view of the card shows these
+// same rows.
 tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) const {
     const Row& one = rows_[row];
     const bool folder = one.up || keep_folder_cards(one.entry);
@@ -280,7 +286,7 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
             const bool away = !one.up && carried_.contains(compared(one.entry.where));
             const bool occupied = occupied_at(row).has_value();
 
-            const std::string name = one.up ? said::folder::up() : std::string{one.entry.where.name()};
+            const std::string name = one.up ? said::folder::up() : one.binned ? std::string{one.binned->trashed.from.name()} : std::string{one.entry.where.name()};
 
             return tal::Entry{name, occupied ? "occupied" : away ? "source" : gone ? "cut" : folder ? "folder" : "", one.up ? std::vector<tal::Mark>{} : filter_.found(name).value_or(std::vector<tal::Mark>{}),
                               tal::Elide::end, false};
@@ -289,10 +295,12 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
     }
 
     switch (column_at(column)) {
+        case Column::origin: return tal::Entry{one.binned ? one.binned->trashed.from.parent().text() : std::string{}, "hint", {}, tal::Elide::middle, false};
+        case Column::thrown: return tal::Entry{one.binned ? tal::text::date(one.binned->thrown, tal::text::Style::stamp) : std::string{}, {}, {}, tal::Elide::none, false};
         case Column::size: {
             const std::string size = bytes_ ? tal::text::number(static_cast<double>(one.entry.size), 0) : tal::text::size(one.entry.size);
 
-            return tal::Entry{folder ? said::folder::dir() : size, {}, {}, tal::Elide::none, false};
+            return tal::Entry{folder && !one.binned ? said::folder::dir() : size, {}, {}, tal::Elide::none, false};
         }
         case Column::modified: return tal::Entry{one.up ? std::string{} : tal::text::date(one.entry.modified, tal::text::Style::date), {}, {}, tal::Elide::none, false};
         case Column::created: {
@@ -308,7 +316,8 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
 
 // The text of the place of the network `one` in the column `column` of this computer: a
 // heading in the part "group"; a share as it is written, connected or remembered, the latter
-// with what Enter does; a server, with what Enter does; the row that adds a place.
+// with what Enter does; a server, with what Enter does; the row that adds a place; a folder by its
+// path, and the trash by how much it holds.
 tal::Entry FolderCard::Rows::placed(const Place& one, std::size_t column) {
     const auto plain = [](std::string text, std::string part = {}) { return tal::Entry{std::move(text), std::move(part), {}, tal::Elide::end, false}; };
 
@@ -332,6 +341,11 @@ tal::Entry FolderCard::Rows::placed(const Place& one, std::size_t column) {
             if (column == 1) return plain(one.where.text(), "hint");
 
             return tal::Entry{};
+        case Place::Kind::trash:
+            if (column == 0) return plain(one.text, "folder");
+            if (column == 1) return plain(one.note, "hint");
+
+            return tal::Entry{};
     }
 
     return tal::Entry{};
@@ -340,6 +354,10 @@ tal::Entry FolderCard::Rows::placed(const Place& one, std::size_t column) {
 // What the column `column` (from 1, after the name) of the rows shows, of those shown.
 FolderCard::Rows::Column FolderCard::Rows::column_at(std::size_t column) const {
     std::vector<Column> shown;
+
+    if (columns_.origin) shown.push_back(Column::origin);
+
+    if (columns_.thrown) shown.push_back(Column::thrown);
 
     if (columns_.size) shown.push_back(Column::size);
 
@@ -386,6 +404,10 @@ std::vector<Order> column_orders(std::optional<Holding> library, const Columns& 
 
     std::vector<Order> made{Order::name, Order::name};
 
+    if (shown.origin) made.push_back(Order::origin);
+
+    if (shown.thrown) made.push_back(Order::thrown);
+
     if (shown.size) made.push_back(Order::size);
 
     if (shown.modified) made.push_back(Order::modified);
@@ -418,6 +440,8 @@ std::string order_title(Order by, std::optional<Holding> library) {
         case Order::year: return said::shelf::year();
         case Order::extent: return library == Holding::music ? said::shelf::count() : library == Holding::memories ? said::shelf::extent() : said::shelf::length();
         case Order::format: return said::shelf::format();
+        case Order::origin: return said::folder::origin();
+        case Order::thrown: return said::folder::thrown();
     }
 
     return said::folder::name();
@@ -441,7 +465,9 @@ std::string shelf_text(const Recognized& known, Holding holding, Order by) {
         case Order::name:
         case Order::size:
         case Order::modified:
-        case Order::created: break;
+        case Order::created:
+        case Order::origin:
+        case Order::thrown: break;
     }
 
     return {};

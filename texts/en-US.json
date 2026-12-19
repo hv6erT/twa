@@ -4,6 +4,10 @@
   },
   "title": "twa",
   "commands": {
+    "trash-go": "Trash",
+    "restore": "Restore",
+    "restore-to": "Restore to…",
+    "empty-trash": "Empty the trash",
     "palette": "Commands…",
     "quit": "Quit",
     "menu": "Menu",
@@ -92,6 +96,11 @@
     "wrong": "A wrong expression"
   },
   "folder": {
+    "trash": "Trash",
+    "origin": "From",
+    "thrown": "Deleted",
+    "restore": "Restore",
+    "empty-trash": "Empty the trash",
     "ordered": "{} in this card",
     "drives": "Drives",
     "network": "Network",
@@ -349,6 +358,7 @@
     "licence-title": "Licence: {}"
   },
   "tree": {
+    "trash": "Trash",
     "title": "Tree",
     "favourites": "★ Favourites",
     "desktop": "Desktop",
@@ -538,6 +548,16 @@
     "hint": "Enter changes in the row · Space marks a row (•) · Ctrl+C copies the marked rows · Alt+P carries them onto the entries marked in the pane followed"
   },
   "operations": {
+    "restore": {
+      "one": "Restoring {} item from the trash",
+      "other": "Restoring {} items from the trash"
+    },
+    "restore-named": "Restoring {} from the trash",
+    "ended-restore": {
+      "one": "Restored {} item from the trash",
+      "other": "Restored {} items from the trash"
+    },
+    "ended-restore-named": "Restored from the trash: {}",
     "title": "Operations",
     "waiting": "waiting",
     "counting": "counting",
@@ -762,6 +782,11 @@
     }
   },
   "journal": {
+    "restore": {
+      "one": "From the trash: {} item",
+      "other": "From the trash: {} items"
+    },
+    "restore-named": "From the trash: {}",
     "title": "Change log",
     "when": "When",
     "what": "What was done",
@@ -814,6 +839,12 @@
     "shell-lost": "The shell could not start · Enter tries again · Ctrl+W closes the card"
   },
   "forms": {
+    "empty": "Empty",
+    "empty-title": "Empty the trash?",
+    "empty-said": {
+      "one": "{} item, {}, will be gone for good.",
+      "other": "{} items, {}, will be gone for good."
+    },
     "copy-to": "Copy to",
     "move-to": "Move to",
     "where": "Where:",
@@ -830,6 +861,7 @@
     "coming": "New:",
     "standing": "There:",
     "cannot": {
+      "restore": "Cannot restore from the trash",
       "copy": "Cannot copy",
       "move": "Cannot move",
       "trash": "Cannot move to the trash",
@@ -2596,6 +2628,7 @@
     "make-keys": "Enter creates (empty: “{}”) · Esc gives up"
   },
   "computer": {
+    "trash": "Trash",
     "desktop": "Desktop",
     "documents": "Documents",
     "downloads": "Downloads",

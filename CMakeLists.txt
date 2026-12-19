@@ -136,6 +136,7 @@ add_library(twa-core STATIC
   src/kinds.cpp
   src/moments.cpp
   src/naming.cpp
+  src/systemtrash.cpp
   src/visits.cpp
   src/itemscreen.cpp
   src/incoming.cpp

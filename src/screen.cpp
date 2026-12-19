@@ -124,10 +124,11 @@ private:
 // which opens the window of a new card's folder (`ask_card_folder`); and the foot of the screen
 // (class "bar"): the commonest commands with their keys (`Shortcut`), a hint, the summary of the
 // operations, a click on which shows their view (or, while none goes on, what twa gave the
-// clipboard), and the queue and Options at the right end. While folder entries or a card are
-// carried, the foot is the bin (`Bin`): entries dropped there go to the trash as by Del, a card
-// dropped there closes. Copy, Cut and Paste go through `clipboard`, the system's. The options come
-// from `settings`, the text of the saved settings, when it reads (else they stand as at first); the
+// clipboard), and the queue, Options and the system's trash (`SystemTrash`, which the screen
+// follows and gives the folder cards) at the right end. While folder entries or a card are carried,
+// the foot is the bin (`Bin`): entries dropped there go to the trash as by Del, a card dropped
+// there closes. Copy, Cut and Paste go through `clipboard`, the system's. The options come from
+// `settings`, the text of the saved settings, when it reads (else they stand as at first); the
 // skins they offer from `skins` (twa's own when none), those that did not read said at the start;
 // the languages from `translations` the same way (read from the folder "texts" beside the settings
 // when none come), that folder watched and a change in it read and spoken at once. The language the
@@ -251,6 +252,9 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
 
     for (const char* id : {"queue", "options"}) (void)bar.children().add<Shortcut>(commands_.find(id));
 
+    // The trash's icon says its name only where the foot has room to spare.
+    (void)bar.children().add<Shortcut>(commands_.find("trash-go"), 120);
+
     const Restored restoring = options_->restored();
     bool laid = false;
 
@@ -285,6 +289,9 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     if (!laid) workspace_->hold({Deck{{std::make_shared<FolderCard>(files_, home_, options_->sorting())}, 0}}, "one");
 
     workspace_->set_favourites(options_->favourites());
+    trash_ = std::make_shared<SystemTrash>(files_);
+    workspace_->set_trash(trash_);
+    trash_->follow();
 
     hint_panes();
 
@@ -441,8 +448,12 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         for (const Journal::Step& one : what.record.steps) traces.push_back(one.trace);
 
         relocate(traces, false);
+        follow_trash(traces);
     }));
-    hooks_.add(journal_->on<Replayed>([this](Replayed& what) { relocate(what.traces, what.undoing); }));
+    hooks_.add(journal_->on<Replayed>([this](Replayed& what) {
+        relocate(what.traces, what.undoing);
+        follow_trash(what.traces);
+    }));
     hooks_.add(journal_->on<PlaceTurned>([this](PlaceTurned& what) {
         const std::optional<tal::fs::Share> share = tal::fs::addressed(what.address);
 
@@ -465,6 +476,10 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<CardAsked>([this](CardAsked& what) { (void)workspace_->add(fresh(&what.pane), what.pane); }));
     hooks_.add(workspace_->on<OpenAsked>([this](OpenAsked& what) { ask_card_folder(what.pane); }));
     hooks_.add(workspace_->on<FileOpenAsked>([this](FileOpenAsked& what) { works_.run(launch(what.entry.where)); }));
+    hooks_.add(workspace_->on<RestoreAsked>([this](RestoreAsked& what) { actions_->give_back(what.files, what.binned); }));
+    hooks_.add(workspace_->on<TrashEmptyAsked>([this](TrashEmptyAsked& what) {
+        if (trash_ != nullptr) actions_->erase_binned(what.files, trash_->held(), true);
+    }));
     hooks_.add(workspace_->on<CloseHeld>([this](CloseHeld& what) { ask_closing(what.card); }));
     hooks_.add(workspace_->on<CardMenuAsked>([this](CardMenuAsked& what) { show_card_menu(what.card, what.at); }));
     hooks_.add(workspace_->on<Filtered>([this](Filtered& what) { options_->set_filtering(what.how); }));
@@ -780,6 +795,10 @@ void Screen::add_file_commands() {
     add_command("move-to", [=] { return said::commands::move_to(); }, [this] { ask_destination(Operation::Kind::move); });
     add_command("trash", [=] { return said::commands::trash(); }, [this] { actions_->discard(false); });
     add_command("erase", [=] { return said::commands::erase(); }, [this] { actions_->discard(true); });
+    add_command("trash-go", [=] { return said::commands::trash_go(); }, [this] { show_trash(); });
+    add_folder_command("restore", [=] { return said::commands::restore(); }, [](FolderCard& card) { card.restore_chosen(); });
+    add_command("restore-to", [=] { return said::commands::restore_to(); }, [this] { ask_destination(Operation::Kind::move); });
+    add_folder_command("empty-trash", [=] { return said::commands::empty_trash(); }, [](FolderCard& card) { card.ask_emptying(); });
     add_command("rename", [=] { return said::commands::rename(); }, [this] { actions_->rename(); });
     add_command("folder-new", [=] { return said::commands::folder_new(); }, [this] { actions_->create_folder(); });
     add_command("queue", [=] { return said::commands::queue(); }, [this] { show_queue(); });
@@ -1049,14 +1068,16 @@ void Screen::show_layouts(std::shared_ptr<Card> carried) {
 }
 
 // The menu under the right button at `at` on the screen in the folder view `view`, of commands as
-// the menus of the bar have them (`fill_positions`), with a strip of icons at its foot (`fill_strip`).
-// On an entry, which becomes current: Open, Open in, Open with (not for a folder), Preview,
-// Properties; Copy to, Move to, New folder; Erase; in the strip Cut, Copy, Paste, Rename, To the
-// trash; under its row, or over it where there is no room below. On the way up or below the last
-// row, the folder's own: New folder, Refresh; the properties of the folder; Paste in the strip.
-// In this computer a folder of its own, a favourite or a folder visited most has Open, Open in,
-// Properties and Copy in the strip, the last also Forget (Del); its other rows have the folder's
-// own menu. Paste is greyed once the clipboard is found to hold nothing to paste.
+// the menus of the bar have them (`fill_positions`), with a strip of icons at its foot
+// (`fill_strip`). On an entry, which becomes current: Open, Open in, Open with (not for a folder),
+// Preview, Properties; Copy to, Move to, New folder; Erase; in the strip Cut, Copy, Paste, Rename,
+// To the trash; under its row, or over it where there is no room below. On the way up or below the
+// last row, the folder's own: New folder, Refresh; the properties of the folder; Paste in the
+// strip. In this computer a folder of its own, a favourite or a folder visited most has Open, Open
+// in, Properties and Copy in the strip, the last also Forget (Del), and the trash Open and Open in;
+// its other rows have the folder's own menu. In the trash an entry, by the name it had, has
+// Restore, Restore to, Copy to, Properties and Erase, Cut and Copy in the strip; the trash's own
+// menu has Empty the trash. Paste is greyed once the clipboard is found to hold nothing to paste.
 void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     FolderCard& card = view.folder();
     const std::optional<std::size_t> row = view.row_at(at);
@@ -1065,18 +1086,26 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
 
     const std::optional<tal::fs::Entry> entry = row ? card.current() : std::nullopt;
     const std::optional<Place> spot = row && card.computer() ? card.place(*row) : std::nullopt;
-    const bool placed = spot && (spot->kind == Place::Kind::known || spot->kind == Place::Kind::favourite || spot->kind == Place::Kind::frequent);
+    const bool placed = spot && (spot->kind == Place::Kind::known || spot->kind == Place::Kind::favourite || spot->kind == Place::Kind::frequent || spot->kind == Place::Kind::trash);
     const bool own = card.computer() ? !placed : entry == std::nullopt;
+    const std::vector<tal::fs::Binned> binned = card.in_trash() && entry ? card.binned_marked() : std::vector<tal::fs::Binned>{};
     const bool folder = entry && (entry->type == tal::fs::Type::folder || (entry->type == tal::fs::Type::link && entry->reach == tal::fs::Type::folder));
     std::vector<std::string> ids;
     std::vector<std::string> strip;
 
-    if (own) {
+    if (own && card.in_trash()) {
+        ids = {"empty-trash"};
+    } else if (own) {
         ids = {"folder-new", "folder-refresh"};
         strip = {"paste"};
+    } else if (placed && spot->kind == Place::Kind::trash) {
+        ids = {"open", "open-in"};
     } else if (placed) {
         ids = {"open", "open-in", "properties"};
         strip = {"copy"};
+    } else if (card.in_trash()) {
+        ids = {"restore", "restore-to", "", "copy-to", "properties", "", "erase"};
+        strip = {"cut", "copy"};
     } else {
         ids = {"open", "open-in", "open-with", "preview", "properties", "", "copy-to", "move-to", "folder-new", "", "erase"};
         strip = {"cut", "copy", "paste", "rename", "trash"};
@@ -1089,11 +1118,14 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
         std::erase(strip, std::string{"paste"});
     }
 
-    const std::string named = own ? card.title() : entry->where.name().empty() ? entry->where.text() : std::string{entry->where.name()};
+    const std::string named = own                            ? card.title()
+                              : binned.size() == 1          ? std::string{binned.front().trashed.from.name()}
+                              : entry->where.name().empty() ? entry->where.text()
+                                                            : std::string{entry->where.name()};
     auto popup = std::make_shared<Popup>(named);
     const std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> shown = fill_positions(*popup, ids);
 
-    if (own && !card.computer()) {
+    if (own && card.in_folder()) {
         std::vector<std::string> texts;
 
         for (const auto& [id, one] : shown) texts.push_back(one->text());
@@ -1188,10 +1220,12 @@ std::vector<std::pair<std::string, std::shared_ptr<tal::Action>>> Screen::fill_s
 }
 
 // A position of a menu for the command `id`, with `letter`: its text, icon and key, whether it is
-// destructive and enabled, as the command's.
+// destructive and enabled, as the command's. Restore and Restore to have no keys of their own: in
+// the trash Open and Move to do what they do, and they show those keys.
 std::shared_ptr<tal::Action> Screen::position_of(const std::string& id, std::optional<char32_t> letter) const {
     const std::shared_ptr<tal::Action> command = commands_.find(id);
-    auto one = std::make_shared<tal::Action>(command->text(), letter, command->key());
+    const std::shared_ptr<tal::Action> keyed = id == "restore" ? commands_.find("open") : id == "restore-to" ? commands_.find("move-to") : command;
+    auto one = std::make_shared<tal::Action>(command->text(), letter, command->key() ? command->key() : keyed->key());
 
     one->set_icon(command->icon());
     one->set_destructive(command->destructive());
@@ -1823,6 +1857,8 @@ void Screen::refresh_commands() {
 
     enable("properties", card != nullptr && !recalled);
 
+    for (const std::string_view id : {"restore", "restore-to", "empty-trash"}) enable(id, card != nullptr && card->in_trash());
+
     for (const std::string_view id : {"copy", "cut", "copy-to", "move-to", "trash", "erase", "rename", "folder-new", "carry", "preview", "select-toggle", "select-up", "select-down", "select-all"})
         enable(id, !recalled);
 
@@ -2303,8 +2339,8 @@ void Screen::link_cards() {
     workspace_->point_arrows();
 }
 
-// The folders a copy or a move from `from` may go to, each once and never its own nor this
-// computer: those shown in the panes (the latest active first), marked with the number of the
+// The folders a copy or a move from `from` may go to, each once and never its own, this computer
+// nor the trash: those shown in the panes (the latest active first), marked with the number of the
 // pane; those of the other cards, unmarked; then the earlier targets, marked ↶.
 std::vector<Offer> Screen::offered(const FolderCard& from) const {
     std::vector<Offer> made;
@@ -2316,10 +2352,11 @@ std::vector<Offer> Screen::offered(const FolderCard& from) const {
     };
 
     for (Pane* pane : workspace_->recent())
-        if (const auto* shown = dynamic_cast<const FolderCard*>(pane->card()); shown != nullptr && shown->files().shared() == from.files().shared()) add(std::to_string(pane->number()), shown->folder().text());
+        if (const auto* shown = dynamic_cast<const FolderCard*>(pane->card()); shown != nullptr && shown->in_folder() && shown->files().shared() == from.files().shared())
+            add(std::to_string(pane->number()), shown->folder().text());
 
     for (const Card* one : workspace_->cards())
-        if (const auto* other = dynamic_cast<const FolderCard*>(one); other != nullptr && other->files().shared() == from.files().shared()) add(" ", other->folder().text());
+        if (const auto* other = dynamic_cast<const FolderCard*>(one); other != nullptr && other->in_folder() && other->files().shared() == from.files().shared()) add(" ", other->folder().text());
 
     for (auto earlier = targets_.rbegin(); earlier != targets_.rend(); ++earlier) add("↶", *earlier);
 
@@ -2327,7 +2364,8 @@ std::vector<Offer> Screen::offered(const FolderCard& from) const {
 }
 
 // "Copy to…" or "Move to…" (`kind`) for the entries chosen: the window of the target, and the
-// operation once it is given. "Browse…" there opens the window of the folders (this computer not a
+// operation once it is given; from the trash, they are said by the names they had, and moving them
+// gives them back there (`take_arrival`). "Browse…" there opens the window of the folders (this computer not a
 // target), and a click on a pane beside the window gives the pane's folder (`point`).
 void Screen::ask_destination(Operation::Kind kind) {
     FolderCard* card = folder_card();
@@ -2336,7 +2374,7 @@ void Screen::ask_destination(Operation::Kind kind) {
     if (card == nullptr || entries.empty() || (card->computer() && kind == Operation::Kind::move)) return;
 
     const tal::Port<tal::fs::Files> files = card->files();
-    auto form = std::make_shared<DestinationForm>(kind, entries, files, offered(*card));
+    auto form = std::make_shared<DestinationForm>(kind, card->in_trash() ? as_they_were(card->binned_marked()) : entries, files, offered(*card));
     const std::weak_ptr<DestinationForm> held = form;
 
     hooks_.add(form->on<DestinationChosen>([this, kind, files, entries](DestinationChosen& what) { works_.run(aim(kind, files, entries, what.folder)); }));
@@ -2496,9 +2534,37 @@ void Screen::show_bar_again() {
     foot_->choose(*bar_);
 }
 
+// The trash read again after twa changed it, as the steps `traces` say: something thrown into it,
+// given back or removed from it for good (its watch may have nothing to watch yet).
+void Screen::follow_trash(const std::vector<Operation::Trace>& traces) {
+    const bool touched = std::any_of(traces.begin(), traces.end(), [](const Operation::Trace& one) {
+        return one.deed == Operation::Deed::trashed || one.deed == Operation::Deed::restored || one.deed == Operation::Deed::erased;
+    });
+
+    if (touched && trash_ != nullptr) trash_->reread();
+}
+
+// "Trash": the active folder card goes to the system's trash, or a new card in the active pane
+// shows it when the active card is not a folder card.
+void Screen::show_trash() {
+    if (FolderCard* card = folder_card()) {
+        card->go(trash_place());
+
+        return;
+    }
+
+    if (Pane* pane = workspace_->active()) (void)workspace_->add(std::make_shared<FolderCard>(files_, trash_place(), options_->sorting()), *pane);
+}
+
 // Entries carried to the middle of a folder view: a small menu where they fell, Copy here or Move
-// here.
+// here; carried to the trash (its card or its place in a tree), they are thrown away as by Del.
 void Screen::offer_delivery(const Delivered& what) {
+    if (what.folder == trash_place()) {
+        actions_->trash(what.files, what.entries, false, false);
+
+        return;
+    }
+
     auto popup = std::make_shared<Popup>(std::string{});
     const tal::Port<tal::fs::Files> files = what.files;
     const std::vector<tal::fs::Entry> entries = what.entries;

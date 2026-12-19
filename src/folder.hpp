@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -37,6 +38,7 @@
 #include "operations.hpp"
 #include "recall.hpp"
 #include "shelving.hpp"
+#include "systemtrash.hpp"
 #include "tidying.hpp"
 #include "visits.hpp"
 #include "view.hpp"
@@ -57,6 +59,21 @@ struct PlaceAsked : tal::Event {
 
 struct GoAsked : tal::Event {};
 
+struct RestoreAsked : tal::Event {
+    RestoreAsked(tal::Port<tal::fs::Files> given, std::vector<tal::fs::Binned> chosen) : files(std::move(given)), binned(std::move(chosen)) {}
+
+    tal::Port<tal::fs::Files> files;
+    std::vector<tal::fs::Binned> binned;
+};
+
+struct TrashEmptyAsked : tal::Event {
+    explicit TrashEmptyAsked(tal::Port<tal::fs::Files> given) : files(std::move(given)) {}
+
+    tal::Port<tal::fs::Files> files;
+};
+
+[[nodiscard]] tal::Path trash_place();
+
 class FolderCard : public Card, public Nameable {
 public:
     FolderCard(tal::Port<tal::fs::Files> files, tal::Path folder, Sorting sorting = {}, std::optional<std::string> cursor = std::nullopt);
@@ -65,7 +82,8 @@ public:
 
     [[nodiscard]] static std::shared_ptr<FolderCard> restored(tal::Port<tal::fs::Files> files, const tal::json::Value& record);
 
-    void remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places = nullptr, std::shared_ptr<Visits> visits = nullptr, std::shared_ptr<ListingRecall> recall = nullptr);
+    void remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places = nullptr, std::shared_ptr<Visits> visits = nullptr, std::shared_ptr<ListingRecall> recall = nullptr,
+                  std::shared_ptr<SystemTrash> trash = nullptr);
 
     void set_favourites(std::vector<tal::Path> all);
 
@@ -85,6 +103,18 @@ public:
 
     [[nodiscard]] bool computer() const { return folder_.empty(); }
 
+    [[nodiscard]] bool in_trash() const { return folder_ == trash_place(); }
+
+    [[nodiscard]] bool in_folder() const { return !computer() && !in_trash(); }
+
+    [[nodiscard]] std::vector<tal::fs::Binned> binned_marked() const;
+
+    [[nodiscard]] std::uint64_t binned_size() const;
+
+    void restore_chosen();
+
+    void ask_emptying();
+
     [[nodiscard]] std::optional<std::uint64_t> room() const { return room_; }
 
     [[nodiscard]] const tal::Path& wanted() const { return wanted_; }
@@ -101,7 +131,7 @@ public:
 
     [[nodiscard]] std::vector<Order> sortable() const;
 
-    [[nodiscard]] Sorting usual() const { return usual_; }
+    [[nodiscard]] Sorting usual() const { return in_trash() ? Sorting{Order::thrown, true} : usual_; }
 
     void set_usual(Sorting how);
 
@@ -366,6 +396,10 @@ private:
 
     void lay_rows(std::vector<tal::fs::Entry> entries);
 
+    [[nodiscard]] const tal::fs::Binned* binned_of(const tal::fs::Entry& one) const;
+
+    void take_trash();
+
     [[nodiscard]] std::optional<std::size_t> row_near(const std::vector<std::string>& below, const std::vector<std::string>& above) const;
 
     void end_naming(bool back);
@@ -377,6 +411,10 @@ private:
     std::shared_ptr<Habits> habits_;
     std::shared_ptr<Visits> visits_;
     std::shared_ptr<ListingRecall> recall_;
+    std::shared_ptr<SystemTrash> trash_;
+    tal::Hook trash_heard_;
+    std::vector<tal::fs::Binned> binned_;
+    std::map<std::string, std::size_t> binned_at_;
     std::optional<Recalling> recalled_;
     std::optional<std::string> wanted_cursor_;
     std::uint64_t recall_tried_ = 0;
@@ -533,6 +571,8 @@ private:
 
     void show_count();
 
+    void show_trash_buttons();
+
     void show_headings();
 
     void begin_naming(const NamingBegun& what);
@@ -562,6 +602,10 @@ private:
     tal::Row* bar_ = nullptr;
     std::shared_ptr<tal::Action> stopping_;
     tal::Button* stop_ = nullptr;
+    std::shared_ptr<tal::Action> restoring_;
+    std::shared_ptr<tal::Action> emptying_;
+    tal::Button* restore_ = nullptr;
+    tal::Button* empty_ = nullptr;
     std::string typed_;
     std::chrono::steady_clock::time_point typed_at_{};
     std::size_t spin_ = 0;

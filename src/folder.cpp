@@ -51,6 +51,14 @@ tal::Path reached(const tal::fs::Entry& one) {
 
 }
 
+// The place of the system's trash among the folders of a card: no path of a disk, as this computer
+// is the empty one.
+tal::Path trash_place() {
+    static const tal::Path made = tal::Path::restored("::trash");
+
+    return made;
+}
+
 // A card of `folder` through `files`: its entries in the order `sorting` says, the cursor on
 // `cursor` once read when it names an entry, the marks, and the history of the folders shown. The
 // folder is read in a task; a read that fails leaves the card where it was, with the trouble. The
@@ -111,11 +119,21 @@ std::shared_ptr<FolderCard> FolderCard::restored(tal::Port<tal::fs::Files> files
 // This computer shows the places of the network kept in `places` too, and the folders visited most
 // of `visits`, where each folder gone into counts as a visit. A folder read is shown from `recall`
 // while it is read long (`show_recalled`), and one on the network kept there once read whole
-// (`remember_folder`); a read already going (the card's first) is recalled from now.
-void FolderCard::remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places, std::shared_ptr<Visits> visits, std::shared_ptr<ListingRecall> recall) {
+// (`remember_folder`); a read already going (the card's first) is recalled from now. The system's
+// trash is shown from `trash` (`in_trash`), and this computer shows how much it holds; both follow
+// it as it changes (`take_trash`).
+void FolderCard::remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places, std::shared_ptr<Visits> visits, std::shared_ptr<ListingRecall> recall,
+                          std::shared_ptr<SystemTrash> trash) {
     habits_ = std::move(kept);
     reach_->set_places(std::move(places));
     visits_ = std::move(visits);
+
+    if (trash != trash_) {
+        trash_ = std::move(trash);
+        trash_heard_ = trash_ != nullptr ? trash_->on<tal::Changes>([this](tal::Changes&) { take_trash(); }) : tal::Hook{};
+
+        if (trash_ != nullptr) take_trash();
+    }
 
     recall_ = std::move(recall);
 
@@ -157,12 +175,14 @@ bool FolderCard::forget(std::size_t row) {
     return true;
 }
 
-// The name of the folder shown (the memory's too, `shown_folder`), the whole path of a root, or
-// "This computer".
+// The name of the folder shown (the memory's too, `shown_folder`), the whole path of a root,
+// "This computer" or "Trash".
 std::string FolderCard::title() const {
     const tal::Path& shown = shown_folder();
 
     if (shown.empty()) return said::folder::computer();
+
+    if (shown == trash_place()) return said::folder::trash();
 
     return shown.root() || shown.name().empty() ? shown.text() : std::string{shown.name()};
 }
@@ -215,7 +235,8 @@ std::optional<std::string> FolderCard::sign_at(std::size_t row) const {
             case Place::Kind::share:
             case Place::Kind::server: return std::string{"network"};
             case Place::Kind::adding: return std::string{"add"};
-            case Place::Kind::known: return one.place->sign;
+            case Place::Kind::known:
+            case Place::Kind::trash: return one.place->sign;
             case Place::Kind::favourite:
             case Place::Kind::frequent: return std::string{"folder"};
         }
@@ -264,12 +285,12 @@ std::optional<tal::fs::Entry> FolderCard::current() const {
 }
 
 // Asks the views to edit the name of the entry under the cursor on the spot (`NamingBegun`), the
-// cursor before its extension (`name_cursor`); nothing on the way up, on this computer or while a
-// name is given already. Says whether it began.
+// cursor before its extension (`name_cursor`); nothing on the way up, on this computer, in the
+// trash or while a name is given already. Says whether it began.
 bool FolderCard::rename() {
     const std::optional<tal::fs::Entry> entry = current();
 
-    if (naming_ || computer() || !entry || entry->where.name().empty()) return false;
+    if (naming_ || !in_folder() || !entry || entry->where.name().empty()) return false;
 
     const std::string name{entry->where.name()};
 
@@ -284,9 +305,10 @@ bool FolderCard::rename() {
 
 // A row for a new folder under the way up, still to be named, its name edited on the spot
 // (`NamingBegun`): empty, with the name it gets so as the hint (`fresh_folder`); the marks below
-// move along. Nothing on this computer or while a name is given already. Says whether it began.
+// move along. Nothing on this computer, in the trash or while a name is given already. Says whether
+// it began.
 bool FolderCard::make_folder() {
-    if (naming_ || computer()) return false;
+    if (naming_ || !in_folder()) return false;
 
     const std::size_t row = rows_->rows() > 0 && rows_->at(0).up ? 1 : 0;
 
@@ -517,20 +539,22 @@ void FolderCard::consult(std::vector<std::shared_ptr<Source>> sources) { shelf_.
 void FolderCard::ask_again() { shelf_.ask_again(); }
 
 // The columns the folder shown has: its own when they were chosen for it (`Habits`), else the
-// options'.
+// options'; the trash's are its own: where an entry was, when it was thrown away and its size.
 Columns FolderCard::columns() const {
+    if (in_trash()) return Columns{true, false, false, false, true, true};
+
     const std::optional<Columns> own = habits_ != nullptr ? habits_->columns(folder_) : std::nullopt;
 
     return own.value_or(listing_.columns);
 }
 
 // Whether the folder shown has columns of its own.
-bool FolderCard::columned() const { return habits_ != nullptr && habits_->columns(folder_).has_value(); }
+bool FolderCard::columned() const { return in_folder() && habits_ != nullptr && habits_->columns(folder_).has_value(); }
 
 // Gives the folder shown the columns `own`, kept for it, or none (`own` empty): the options' again.
 // The cursor and the marks stay, and the views take the new columns (`Restated`).
 void FolderCard::set_columns(std::optional<Columns> own) {
-    if (computer() || habits_ == nullptr) return;
+    if (!in_folder() || habits_ == nullptr) return;
 
     habits_->keep(folder_, own);
     show(listed(), std::nullopt, true);
@@ -559,9 +583,16 @@ void FolderCard::go(tal::Path to) { start_reading(std::move(to), std::nullopt, W
 void FolderCard::go_to(const tal::Path& entry) { start_reading(entry.parent(), std::string{entry.name()}, Way::go, false); }
 
 // Shows the folder above, the cursor on the folder left; from a root, this computer, the cursor on
-// that root's volume; nothing in this computer.
+// that root's volume; from the trash, this computer, the cursor on the trash; nothing in this
+// computer.
 void FolderCard::up() {
     if (computer()) return;
+
+    if (in_trash()) {
+        start_reading(tal::Path{}, trash_place().text(), Way::go, false);
+
+        return;
+    }
 
     if (folder_.root() || folder_.parent().empty() || folder_.parent().same(folder_)) {
         start_reading(tal::Path{}, folder_.text(), Way::go, false);
@@ -841,10 +872,11 @@ std::vector<tal::fs::Entry> FolderCard::lift(std::size_t row) {
     return made;
 }
 
-// Enter or a double click on `row`: into a folder or a volume, or up from ".."; into a share of
-// the network (`reach`); a server, or the row that adds a place, asks for the window of a place
-// (`PlaceAsked`, with the server); a heading does nothing. Any other entry is told on as
-// `FileOpenAsked`, for the screen to open.
+// Enter or a double click on `row`: into a folder, a volume or the trash, or up from ".."; into a
+// share of the network (`reach`); a server, or the row that adds a place, asks for the window of a
+// place (`PlaceAsked`, with the server); a heading does nothing. An entry of the trash asks to be
+// given back where it was (`RestoreAsked`). Any other entry is told on as `FileOpenAsked`, for the
+// screen to open.
 void FolderCard::pick(std::size_t row) {
     if (row >= rows_->rows()) return;
 
@@ -853,7 +885,8 @@ void FolderCard::pick(std::size_t row) {
     if (one.place) {
         if (one.place->kind == Place::Kind::share) {
             reach(one.place->share);
-        } else if (one.place->kind == Place::Kind::known || one.place->kind == Place::Kind::favourite || one.place->kind == Place::Kind::frequent) {
+        } else if (one.place->kind == Place::Kind::known || one.place->kind == Place::Kind::favourite || one.place->kind == Place::Kind::frequent ||
+                   one.place->kind == Place::Kind::trash) {
             go(one.place->where);
         } else if (one.place->kind != Place::Kind::heading) {
             PlaceAsked asked{one.place->kind == Place::Kind::server ? std::optional<tal::fs::Share>{one.place->share} : std::nullopt};
@@ -866,6 +899,14 @@ void FolderCard::pick(std::size_t row) {
 
     if (one.up) {
         up();
+
+        return;
+    }
+
+    if (one.binned) {
+        RestoreAsked asked{files_, {*one.binned}};
+
+        tell(asked);
 
         return;
     }
@@ -919,10 +960,10 @@ tal::Task<std::vector<Place>> FolderCard::known_read() const {
     co_return made;
 }
 
-// The places of this computer before its volumes (none elsewhere): the folders it knows, the
-// favourites, the folders visited most (as many as the listing says, none that stands above or is
-// a volume), each group under its heading, a group with nothing leaving its heading out; then the
-// heading of the volumes.
+// The places of this computer before its volumes (none elsewhere): the folders it knows with the
+// system's trash (how much it holds once read), the favourites, the folders visited most (as many
+// as the listing says, none that stands above or is a volume), each group under its heading, a
+// group with nothing leaving its heading out; then the heading of the volumes.
 std::vector<Place> FolderCard::computed() const {
     std::vector<Place> made;
 
@@ -938,7 +979,18 @@ std::vector<Place> FolderCard::computed() const {
     std::vector<tal::Path> apart;
 
     if (listing_.system_folders) {
-        group(said::computer::folders(), known_);
+        std::vector<Place> system = known_;
+
+        if (trash_ != nullptr) {
+            Place bin{Place::Kind::trash, said::computer::trash()};
+
+            bin.where = trash_place();
+            bin.sign = "trash";
+            bin.note = trash_->known() ? tal::text::size(trash_->size()) : std::string{};
+            system.push_back(std::move(bin));
+        }
+
+        group(said::computer::folders(), std::move(system));
 
         for (const Place& one : known_) apart.push_back(one.where);
     }
@@ -1078,9 +1130,9 @@ void FolderCard::tell_landed() {
 
 // The folder that entries dropped on `row` go into: where a folder or a link to one leads
 // (`reached`), so the folder above for ".."; none for ".." on a root, which leads to this
-// computer, for another row, a row past the end or this computer.
+// computer, for another row, a row past the end, this computer or the trash.
 std::optional<tal::Path> FolderCard::destination(std::size_t row) const {
-    if (computer() || row >= rows_->rows()) return std::nullopt;
+    if (!in_folder() || row >= rows_->rows()) return std::nullopt;
 
     const Rows::Row& one = rows_->at(row);
 
@@ -1100,7 +1152,10 @@ void FolderCard::search(std::string_view start) {
 
         if (rows_->at(row).up) continue;
 
-        if (tal::text::folded(rows_->named(row)).rfind(wanted, 0) == 0) {
+        const Rows::Row& one = rows_->at(row);
+        const std::string shown = one.binned ? std::string{one.binned->trashed.from.name()} : rows_->named(row);
+
+        if (tal::text::folded(shown).rfind(wanted, 0) == 0) {
             set_cursor(row);
 
             return;
@@ -1128,7 +1183,7 @@ void FolderCard::start_reading(tal::Path to, std::optional<std::string> cursor, 
     listing_more_ = false;
     tell_restated();
 
-    if (recall_ != nullptr && recall_->kept() && !to.empty()) {
+    if (recall_ != nullptr && recall_->kept() && !to.empty() && to != trash_place()) {
         recall_tried_ = generation_;
         recalls_.run(show_recalled(to, generation_, cursor));
     }
@@ -1181,20 +1236,22 @@ tal::Task<void> FolderCard::remember_folder(tal::Path folder, std::uint64_t gene
     co_await std::move(keeping);
 }
 
-// Reads `to` (the volumes and the places of the network, for this computer, an empty path) and
-// shows it, unless another read began meanwhile (`generation`); a read that fails leaves the card
-// as it was, with the trouble, but one that fails as the network does not answer (`broken`) shows
-// `to` unavailable, empty and unwatched (`Reaching::Stage::offline`) until a read of it goes. Once
-// the first entries are shown, the entry of `to` itself is looked up (`subject` on ".."), and
-// `Situated` told when it is of another folder than before; a read of the same folder only brings
-// it up to date.
+// Reads `to` (the volumes and the places of the network, for this computer, an empty path; what the
+// system's trash holds, as it was read last, for `trash_place`) and shows it, unless another read
+// began meanwhile (`generation`); a read that fails leaves the card as it was, with the trouble,
+// but one that fails as the network does not answer (`broken`) shows `to` unavailable, empty and
+// unwatched (`Reaching::Stage::offline`) until a read of it goes. Once the first entries are shown,
+// the entry of `to` itself is looked up (`subject` on ".."), and `Situated` told when it is of
+// another folder than before; a read of the same folder only brings it up to date.
 tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps) {
     std::vector<tal::fs::Entry> entries;
     std::vector<tal::fs::Volume> volumes;
     std::vector<tal::fs::Connection> connections;
+    std::vector<tal::fs::Binned> binned;
     tal::fs::Listing listing;
     std::string failed;
     tal::Kind kind = tal::Kind::other;
+    const bool real = !to.empty() && to != trash_place();
 
     std::vector<Place> known;
 
@@ -1203,6 +1260,15 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
             volumes = co_await files_->volumes();
 
             if (listing_.system_folders) known = co_await known_read();
+        } else if (!real) {
+            if (trash_ != nullptr) {
+                tal::Task<void> waiting = trash_->wait_known();
+
+                co_await std::move(waiting);
+                binned = trash_->held();
+            }
+
+            for (const tal::fs::Binned& one : binned) entries.push_back(one.entry);
         } else {
             listing = files_->listing(to);
             entries = co_await listing.next();
@@ -1259,7 +1325,7 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     const bool moved_away = !to.same(folder_);
     const std::optional<tal::fs::Entry> was = from_memory ? std::nullopt : current();
 
-    if (moved_away && !offline && visits_ != nullptr && listing_.frequent && !to.empty() && !to.root()) visits_->visit(to, std::chrono::system_clock::now());
+    if (moved_away && !offline && visits_ != nullptr && listing_.frequent && real && !to.root()) visits_->visit(to, std::chrono::system_clock::now());
 
     if (to.empty()) known_ = std::move(known);
 
@@ -1271,18 +1337,30 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
 
     if (moved_away) filter_ = Filter{{}, filter_.how()};
 
-    if ((moved_away || fresh_) && habits_ != nullptr)
-        if (const std::optional<Sorting> kept = habits_->sorting(to)) sorting_ = *kept;
+    if (moved_away || fresh_) {
+        const std::optional<Sorting> kept = habits_ != nullptr ? habits_->sorting(to) : std::nullopt;
+        const bool binned_order = sorting_.by == Order::origin || sorting_.by == Order::thrown;
+
+        // The trash shows the newest first unless an order was chosen for it; its orders mean
+        // nothing elsewhere.
+        if (kept) sorting_ = *kept;
+        else if (!real && !to.empty()) sorting_ = Sorting{Order::thrown, true};
+        else if (binned_order) sorting_ = usual_;
+    }
 
     fresh_ = false;
     folder_ = to;
     entries_ = std::move(entries);
+    binned_ = std::move(binned);
+    binned_at_.clear();
+
+    for (std::size_t at = 0; at < binned_.size(); ++at) binned_at_.emplace(compared(binned_[at].trashed.kept), at);
 
     if (moved_away) here_.reset();
 
     volumes_ = std::move(volumes);
 
-    if (moved_away || to.empty() || offline) room_.reset();
+    if (moved_away || !real || offline) room_.reset();
 
     show(listed(), std::move(cursor), keep);
     tell_restated();
@@ -1291,9 +1369,9 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
 
     rooms_.cancel();
 
-    if (!to.empty() && !offline) rooms_.run(read_room(to, generation));
+    if (real && !offline) rooms_.run(read_room(to, generation));
 
-    if (!to.empty() && !offline) {
+    if (real && !offline) {
         tal::Task<void> situating = situate(to, generation);
 
         co_await std::move(situating);
@@ -1395,19 +1473,19 @@ tal::Task<void> FolderCard::situate(tal::Path to, std::uint64_t generation) {
 }
 
 // Once the folder is read (`generation`): a folder `unwatched` till now is watched (not this
-// computer, not when `offline`), the shelf follows it, and what it holds is remembered for the next
-// start when the memory keeps folders.
+// computer nor the trash, which follows `SystemTrash`, not when `offline`), the shelf follows it,
+// and what it holds is remembered for the next start when the memory keeps folders.
 void FolderCard::keep_watch(bool unwatched, bool offline, std::uint64_t generation) {
     if (unwatched) {
         ++watching_;
         watches_.cancel();
     }
 
-    if (unwatched && !computer() && !offline) watches_.run(watch(folder_, watching_));
+    if (unwatched && in_folder() && !offline) watches_.run(watch(folder_, watching_));
 
-    if (!offline) shelf_.shelve(folder_);
+    if (!offline && !in_trash()) shelf_.shelve(folder_);
 
-    if (!offline && !computer() && recall_ != nullptr && recall_->kept()) {
+    if (!offline && in_folder() && recall_ != nullptr && recall_->kept()) {
         remembers_.cancel();
         remembers_.run(remember_folder(folder_, generation));
     }
@@ -1452,6 +1530,71 @@ tal::Task<bool> FolderCard::list_rest(tal::fs::Listing listing, std::uint64_t ge
         shown_at = std::chrono::steady_clock::now();
         waiting = false;
     }
+}
+
+// What the trash tells of `one`, an entry of the trash shown; none for any other.
+const tal::fs::Binned* FolderCard::binned_of(const tal::fs::Entry& one) const {
+    if (binned_.empty()) return nullptr;
+
+    const auto found = binned_at_.find(compared(one.where));
+
+    return found == binned_at_.end() ? nullptr : &binned_[found->second];
+}
+
+// The entries of the trash marked, as the trash tells of them; the one under the cursor when none
+// is marked. None outside the trash.
+std::vector<tal::fs::Binned> FolderCard::binned_marked() const {
+    std::vector<tal::fs::Binned> made;
+
+    for (const std::size_t row : marks_)
+        if (row < rows_->rows() && rows_->at(row).binned) made.push_back(*rows_->at(row).binned);
+
+    if (made.empty() && rows_->rows() != 0) {
+        const Rows::Row& under = rows_->at(std::min(cursor_, rows_->rows() - 1));
+
+        if (under.binned) made.push_back(*under.binned);
+    }
+
+    return made;
+}
+
+// How much the trash shown holds, all its entries together; nothing outside the trash.
+std::uint64_t FolderCard::binned_size() const {
+    std::uint64_t made = 0;
+
+    for (const tal::fs::Binned& one : binned_) made += one.entry.size;
+
+    return made;
+}
+
+// "Restore": the entries of the trash marked (or the one under the cursor) asked to be given back
+// where they were (`RestoreAsked`); nothing outside the trash or with none.
+void FolderCard::restore_chosen() {
+    std::vector<tal::fs::Binned> chosen = binned_marked();
+
+    if (chosen.empty()) return;
+
+    RestoreAsked asked{files_, std::move(chosen)};
+
+    tell(asked);
+}
+
+// "Empty the trash" asked for (`TrashEmptyAsked`), in the trash.
+void FolderCard::ask_emptying() {
+    if (!in_trash()) return;
+
+    TrashEmptyAsked asked{files_};
+
+    tell(asked);
+}
+
+// The system's trash read anew: shown again in the trash, the cursor and the marks kept by name
+// (unless a read goes on, which shows it anyway); this computer shows how much it holds now.
+void FolderCard::take_trash() {
+    if (reading_) return;
+
+    if (in_trash()) refresh();
+    else if (computer()) show(listed(), std::nullopt, true);
 }
 
 // "Erase for good": what lay in the library's trash past its days goes for good.
@@ -1595,7 +1738,8 @@ tal::Task<void> FolderCard::restate_entries(std::vector<tal::Path> touched, std:
 // `entries` in the order of the card: folders first (as the options say), then files, each by the
 // order's key and then by name, as people sort names (case aside, numbers by value); by what the
 // recognition of a library gives (`shelf_text`, `shown_key`) or by the day of birth, those without
-// one last either way.
+// one last either way. In the trash an entry goes by the name it had, and may go by where it was or
+// when it was thrown away.
 std::vector<tal::fs::Entry> FolderCard::in_order(std::vector<tal::fs::Entry> entries) const {
     const tal::text::Collation collation;
     const Sorting how = sorting_;
@@ -1604,10 +1748,14 @@ std::vector<tal::fs::Entry> FolderCard::in_order(std::vector<tal::fs::Entry> ent
 
     std::vector<std::pair<std::string, std::size_t>> keyed;
     std::vector<std::string> shelved;
+    std::vector<const tal::fs::Binned*> binned(entries.size(), nullptr);
 
     keyed.reserve(entries.size());
 
-    for (std::size_t index = 0; index < entries.size(); ++index) keyed.emplace_back(collation.key(entries[index].where.name()), index);
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        binned[index] = binned_of(entries[index]);
+        keyed.emplace_back(collation.key(binned[index] != nullptr ? binned[index]->trashed.from.name() : entries[index].where.name()), index);
+    }
 
     if (known != nullptr) {
         shelved.reserve(entries.size());
@@ -1637,6 +1785,9 @@ std::vector<tal::fs::Entry> FolderCard::in_order(std::vector<tal::fs::Entry> ent
         else if (how.by == Order::size && first != second) order = first ? std::strong_ordering::less : std::strong_ordering::greater;
         else if (how.by == Order::modified) order = one.modified <=> two.modified;
         else if (how.by == Order::created && one.created && two.created) order = *one.created <=> *two.created;
+        else if (how.by == Order::thrown && binned[left.second] != nullptr && binned[right.second] != nullptr) order = binned[left.second]->thrown <=> binned[right.second]->thrown;
+        else if (how.by == Order::origin && binned[left.second] != nullptr && binned[right.second] != nullptr)
+            order = collation.key(binned[left.second]->trashed.from.parent().text()) <=> collation.key(binned[right.second]->trashed.from.parent().text());
         else if (known != nullptr) order = shelved[left.second] <=> shelved[right.second];
 
         if (order == std::strong_ordering::equal) order = left.first <=> right.first;
@@ -1655,7 +1806,8 @@ std::vector<tal::fs::Entry> FolderCard::in_order(std::vector<tal::fs::Entry> ent
 
 // Lays the rows of the card over `entries`, in their order: on this computer its places
 // (`computed`), its volumes in the system's order and the places of the network; elsewhere the way
-// up; then the entries the filter and the shelf admit.
+// up; then the entries the filter and the shelf admit, those of the trash with what it tells of
+// them.
 void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
     std::vector<Rows::Row> made;
 
@@ -1692,7 +1844,9 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
     for (tal::fs::Entry& one : entries) {
         if (!seen(one) || !filter_.admits(one)) continue;
 
-        made.push_back(Rows::Row{std::move(one), false, std::nullopt});
+        const tal::fs::Binned* binned = binned_of(one);
+
+        made.push_back(Rows::Row{std::move(one), false, std::nullopt, std::nullopt, false, binned != nullptr ? std::optional<tal::fs::Binned>{*binned} : std::nullopt});
     }
 
     settling_ = true;

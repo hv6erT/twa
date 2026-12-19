@@ -30,6 +30,7 @@ public:
         std::optional<tal::fs::Volume> volume;
         std::optional<Place> place{};
         bool pending = false;
+        std::optional<tal::fs::Binned> binned{};
     };
 
     void reset(std::vector<Row> made, Filter filter, Columns columns, bool bytes);
@@ -67,7 +68,7 @@ public:
 private:
     [[nodiscard]] tal::Entry entry_as_read(std::size_t row, std::size_t column) const;
 
-    enum class Column { size, modified, created, attributes };
+    enum class Column { origin, thrown, size, modified, created, attributes };
 
     [[nodiscard]] static tal::Entry placed(const Place& one, std::size_t column);
 

@@ -357,6 +357,10 @@ private:
 
     void offer_delivery(const Delivered& what);
 
+    void follow_trash(const std::vector<Operation::Trace>& traces);
+
+    void show_trash();
+
     std::shared_ptr<tal::Window> open_window(std::shared_ptr<tal::Window> window);
 
     void show_keys(const tal::Window* by, std::string keys);
@@ -380,6 +384,7 @@ private:
     tal::Task<void> go_to(std::weak_ptr<GoForm> form, std::string typed);
 
     tal::Port<tal::fs::Files> files_;
+    std::shared_ptr<SystemTrash> trash_;
     tal::Port<tal::Clipboard> clipboard_;
     tal::Port<tal::Processes> processes_;
     tal::Port<tal::Desktop> desktop_;

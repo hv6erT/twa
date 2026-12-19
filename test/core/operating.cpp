@@ -314,6 +314,72 @@ TRIAL("Operations: the trash, erasing, and a place without a trash") {
     OUGHT(there(desk, "/home/e.txt"));
 }
 
+// Entries of the system's trash, each known by the name it had: given back where they were (into
+// a folder made again when it is gone), the queue saying them by those names; one given back where
+// its name is taken asks without offering to merge, and a folder kept both ways comes back under
+// a free name; erasing takes them from the trash for good. Each leaves its trace, the step given back
+// knowing where the trash kept it.
+TRIAL("Operations: entries of the trash given back, a clash asked, erased for good") {
+    Desk desk;
+
+    furnish(desk);
+
+    const tal::Port<tal::fs::Files> files{desk.slow};
+    Operations queue;
+
+    for (const char* one : {"/home/b.txt", "/home/A/inner", "/work"}) (void)tal::wait(desk.loop, files->trash(Path{one}));
+
+    desk.remove("/home/A");
+
+    const std::vector<tal::fs::Binned> held = tal::wait(desk.loop, files->binned());
+    const std::shared_ptr<Operation> back = queue.add(Operation::Kind::restore, files, std::vector<tal::fs::Binned>{held[0], held[1]});
+
+    SAME(back->named(0), std::string{"b.txt"});
+    OUGHT(back->binned());
+    SAME(twa::described(*back), twa::said::operations::restore(2, "2"));
+
+    QUIETED(desk.loop);
+
+    OUGHT(back->stage() == Stage::done);
+    SAME(text_of(desk, "/home/b.txt"), std::string{"bee"});
+    OUGHT(there(desk, "/home/A/inner"));
+    SAME(desk.memory->trashed(), std::vector<Path>{Path{"/work"}});
+    OUGHT(back->traces()[0].deed == Operation::Deed::restored);
+    OUGHT(back->traces()[0].to == Path{"/home/b.txt"});
+    OUGHT(back->traces()[0].kept == held[0].trashed.kept);
+
+    desk.make_folder("/work");
+
+    const std::shared_ptr<Operation> clash = queue.add(Operation::Kind::restore, files, std::vector<tal::fs::Binned>{held[2]});
+
+    QUIETED(desk.loop);
+
+    OUGHT(clash->question()->concern == Question::Concern::clash);
+    OUGHT(clash->question()->source.where == Path{"/work"});
+    OUGHT(clash->question()->offered == (std::vector<Answer>{Answer::both, Answer::skip, Answer::abort}));
+
+    clash->answer(Answer::both);
+    QUIETED(desk.loop);
+
+    OUGHT(there(desk, "/work (2)"));
+    OUGHT(desk.memory->trashed().empty());
+
+    (void)tal::wait(desk.loop, files->trash(Path{"/home/b.txt"}));
+
+    const std::vector<tal::fs::Binned> left = tal::wait(desk.loop, files->binned());
+    const std::shared_ptr<Operation> erase = queue.add(Operation::Kind::erase, files, left);
+
+    SAME(twa::described(*erase), twa::said::operations::erase_named("b.txt"));
+
+    QUIETED(desk.loop);
+
+    OUGHT(erase->stage() == Stage::done);
+    OUGHT(tal::wait(desk.loop, files->binned()).empty());
+    OUGHT(!there(desk, "/home/b.txt"));
+    OUGHT(erase->traces()[0].deed == Operation::Deed::erased);
+    OUGHT(erase->traces()[0].from == Path{"/home/b.txt"});
+}
+
 // On one volume the operations go one after another, on two side by side; a waiting one keeps its
 // volume from those behind it. Cancelling a waiting one lets the next start in its turn; cancelling
 // one under way frees its volume.

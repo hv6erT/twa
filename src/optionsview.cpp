@@ -928,7 +928,9 @@ private:
                 case Order::title:
                 case Order::year:
                 case Order::extent:
-                case Order::format: break;
+                case Order::format:
+                case Order::origin:
+                case Order::thrown: break;
             }
         }
 

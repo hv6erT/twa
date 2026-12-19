@@ -37,6 +37,8 @@ inline constexpr bool windows_names = false;
 
 [[nodiscard]] std::string chosen_said(const std::vector<tal::fs::Entry>& chosen);
 
+[[nodiscard]] std::vector<tal::fs::Entry> as_they_were(const std::vector<tal::fs::Binned>& binned);
+
 [[nodiscard]] tal::Button* button_of(tal::Node& from, const tal::Action& one);
 
 void make_primary(tal::Node& within, const tal::Action& one);

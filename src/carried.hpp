@@ -37,6 +37,8 @@ public:
 
     [[nodiscard]] const std::string& aim() const { return aim_; }
 
+    [[nodiscard]] Aiming aiming() const { return aiming_; }
+
     [[nodiscard]] bool holding() const { return holding_; }
 
 protected:

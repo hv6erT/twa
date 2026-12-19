@@ -57,6 +57,10 @@ public:
 
     void trash(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
 
+    void give_back(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Binned> binned);
+
+    void erase_binned(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Binned> binned, bool whole);
+
     void ask_about_den(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<tal::fs::Entry> entries, Leaving how, tal::Path to = {});
 
     void rename();

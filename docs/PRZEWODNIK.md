@@ -162,7 +162,8 @@ cofa się w całości.
 ## Ten komputer
 
 „Ten komputer” (Backspace z katalogu głównego dysku) pokazuje, każdą grupę pod jej nagłówkiem:
-foldery systemu, które istnieją (Pulpit, Dokumenty, Pobrane, Muzyka, Obrazy, Wideo), ulubione
+foldery systemu, które istnieją (Pulpit, Dokumenty, Pobrane, Muzyka, Obrazy, Wideo), i kosz
+systemu z tym, ile zajmuje, ulubione
 przypięte w drzewie (Ctrl+D), najczęściej odwiedzane foldery, dyski z ich zapełnieniem i sieć.
 Każde wejście do folderu liczy się jako wizyta, a wizyta po tygodniu waży o połowę mniej, więc to,
 czego przestałeś używać, samo wypada; folder pokazany już wyżej ani dysk się nie powtarza.
@@ -170,6 +171,22 @@ czego przestałeś używać, samo wypada; folder pokazany już wyżej ani dysk s
 dysku. Opcje → Panele i karty → Ten komputer ukrywają foldery systemu, wyłączają liczenie, mówią,
 ile najczęstszych pokazać, i czyszczą listę; wizyty zostają w układzie na tym komputerze i nigdzie
 nie trafiają.
+
+## Kosz systemu
+
+Kosz systemu otwiera się z „Tego komputera”, z jego miejsca w drzewie za folderami systemu i ze
+„✕ Kosz” na prawym końcu stopki ekranu. Pokazuje jedną listą to, co trzymają kosze wszystkich
+dysków lokalnych: każdą pozycję pod nazwą, którą miała, skąd ją wyrzucono, kiedy (najświeższe na
+górze) i ile waży, folder razem z zawartością; „..” wraca do „Tego komputera”. Kosz odświeża się
+sam, także gdy zmieni go inny program.
+
+Enter albo „Przywróć” u dołu karty oddaje wybrane pozycje tam, skąd przyszły (brakujący folder po
+drodze powstaje, zajęta nazwa pyta jak przy przenoszeniu). Alt+M, Ctrl+X i Ctrl+V albo
+przeciągnięcie do innego folderu przywracają je tam; Alt+C, Ctrl+C albo przeciągnięcie z „Kopiuj
+tutaj” kopiuje je pod dawnymi nazwami, a kosz je zachowuje. Del i Shift+Del usuwają wybrane pozycje
+na zawsze, a „Opróżnij kosz” wszystkie; oba zawsze najpierw pytają, bo nic ich już nie przywróci.
+Pozycje przeciągnięte na kosz (jego kartę albo miejsce w drzewie) trafiają do niego jak po Del.
+Wszystko idzie przez kolejkę; Ctrl+Z wyrzuca przywróconą pozycję z powrotem do kosza.
 
 ## Sieć
 

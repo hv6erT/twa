@@ -156,6 +156,18 @@ tal::Task<void> Measured::restore(const tal::fs::Trashed& one, tal::fs::Conflict
     co_await inner_->restore(one, how);
 }
 
+// What the trash holds, as the inner files tell it.
+tal::Task<std::vector<tal::fs::Binned>> Measured::binned() { return inner_->binned(); }
+
+// Removes `one` from the trash for good, unless refused.
+tal::Task<void> Measured::erase(const tal::fs::Trashed& one) {
+    refuse("erasing from the trash");
+    co_await inner_->erase(one);
+}
+
+// Watches the trash of the inner files.
+tal::Task<tal::fs::Watch> Measured::watch_trash() { return inner_->watch_trash(); }
+
 // Changes `what`, unless refused.
 tal::Task<void> Measured::change(const tal::Path& what, tal::fs::Changing how) {
     refuse("changing " + what.text());

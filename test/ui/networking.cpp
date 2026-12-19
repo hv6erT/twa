@@ -159,7 +159,9 @@ TRIAL("Networking: the shares of this computer, reached with the login held or a
 
     const std::vector<std::string> names = card.names();
 
-    SAME(names.front(), twa::said::folder::drives());
+    SAME(names.front(), twa::said::computer::folders());
+    SAME(row_of(card, twa::trash_place().text()), std::size_t{1});
+    SAME(row_of(card, twa::said::folder::drives()), std::size_t{2});
     OUGHT(row_of(card, twa::said::folder::network()) < names.size());
     SAME(names.back(), twa::said::folder::place_add());
     OUGHT(row_of(card, library) + 1 == row_of(card, waiting));

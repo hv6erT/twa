@@ -240,7 +240,8 @@ TRIAL("Tree: a folder card led, files handled, favourites and weights, kept with
 
     OUGHT(shown.screen->options().favourites() == (std::vector<Path>{Path{"/home/Filmy"}}));
     SAME(tree->places().entry(0, 0).text, twa::said::tree::favourites());
-    SAME(tree->places().entry(1, 0).text, std::string{"Filmy"});
+    SAME(tree->places().entry(1, 0).text, twa::said::tree::trash());
+    SAME(tree->places().entry(2, 0).text, std::string{"Filmy"});
     OUGHT(scene.where(twa::said::tree::favourites()).has_value());
 
     scene.press(Key{U's', Mods{.alt = true}});
@@ -275,11 +276,11 @@ TRIAL("Tree: a folder card led, files handled, favourites and weights, kept with
 }
 
 // The desktop and the downloads stand first among the favourites, by the names they are known by,
-// before the pinned folders (an empty one skipped, a known one not twice); the heading holds no
-// folder and lies as deep as this computer. Ctrl+D leaves a known folder as it is and pins another
-// with the cursor kept on it; the cursor stays on its row as folders open and close below, a look
-// begun for a folder counts no more once the cursor leaves it, Enter brings the folder card back
-// to the folder under the cursor, and Alt+S weighs the folders, not the volumes.
+// then the system's trash, before the pinned folders (an empty one skipped, a known one not twice);
+// the heading holds no folder and lies as deep as this computer. Ctrl+D leaves a known folder as it
+// is and pins another with the cursor kept on it; the cursor stays on its row as folders open and
+// close below, a look begun for a folder counts no more once the cursor leaves it, Enter brings the
+// folder card back to the folder under the cursor, and Alt+S weighs the folders, not the volumes.
 TRIAL("Tree: the known folders among the favourites, the rows kept in step") {
     Desk desk;
     Scene scene{{.screen = {120, 34}}};
@@ -304,10 +305,12 @@ TRIAL("Tree: the known folders among the favourites, the rows kept in step") {
     auto list = [&]() -> twa::PlacesView& { return dynamic_cast<twa::TreeView&>(*space.pane_of(*tree)->view()).list(); };
 
     OUGHT(shown.screen->options().favourites() == (std::vector<Path>{Path{"/home/Filmy"}, Path{"/home/Desktop"}}));
-    SAME(places.first(), std::size_t{4});
+    SAME(places.first(), std::size_t{5});
     SAME(places.entry(1, 0).text, twa::said::tree::desktop());
     SAME(places.entry(2, 0).text, twa::said::tree::downloads());
-    SAME(places.entry(3, 0).text, std::string{"Filmy"});
+    SAME(places.entry(3, 0).text, twa::said::tree::trash());
+    SAME(places.place(3), std::optional<Path>{twa::trash_place()});
+    SAME(places.entry(4, 0).text, std::string{"Filmy"});
     SAME(places.place(2), std::optional<Path>{Path{"/home/Downloads"}});
     OUGHT(!places.place(0).has_value());
     SAME(tree->place(), std::optional<Path>{Path{"/home/Muzyka"}});
@@ -324,7 +327,7 @@ TRIAL("Tree: the known folders among the favourites, the rows kept in step") {
     OUGHT(shown.screen->options().favourites() == (std::vector<Path>{Path{"/home/Filmy"}, Path{"/home/Desktop"}, Path{"/home/Muzyka"}}));
     SAME(tree->place(), std::optional<Path>{Path{"/home/Muzyka"}});
     OUGHT(*list().current >= places.first());
-    SAME(places.entry(4, 0).text, std::string{"Muzyka"});
+    SAME(places.entry(5, 0).text, std::string{"Muzyka"});
 
     list().current = std::size_t{1};
     Shown::settle(desk, scene);
@@ -404,6 +407,6 @@ TRIAL("Tree: the known folders found late, the cursor kept on its folder") {
     desk.slow->thaw();
     QUIETED(desk.loop);
 
-    SAME(tree->places().first(), std::size_t{2});
+    SAME(tree->places().first(), std::size_t{3});
     SAME(tree->place(), std::optional<Path>{Path{"/home/Filmy"}});
 }

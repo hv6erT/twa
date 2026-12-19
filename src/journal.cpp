@@ -23,9 +23,9 @@ namespace twa {
 
 namespace {
 
-constexpr std::array<std::string_view, 10> act_names{"copy", "move", "trash", "erase", "rename", "make", "alter", "place", "rewrite", "shelve"};
+constexpr std::array<std::string_view, 11> act_names{"copy", "move", "trash", "erase", "rename", "make", "alter", "place", "rewrite", "shelve", "restore"};
 
-constexpr std::array<std::string_view, 6> deed_names{"copied", "moved", "trashed", "erased", "made", "altered"};
+constexpr std::array<std::string_view, 7> deed_names{"copied", "moved", "trashed", "erased", "made", "altered", "restored"};
 
 // The fields of a photo as the file keeps them: those set by their names (the keywords as a list),
 // those cleared as a list of names.
@@ -392,6 +392,7 @@ std::optional<Journal::Act> act_of(Operation::Kind kind) {
         case Operation::Kind::erase: return Journal::Act::erase;
         case Operation::Kind::alter: return Journal::Act::alter;
         case Operation::Kind::finish: return Journal::Act::move;
+        case Operation::Kind::restore: return Journal::Act::restore;
         case Operation::Kind::undo:
         case Operation::Kind::redo:
         case Operation::Kind::check:
@@ -814,7 +815,8 @@ void Journal::record_ended() {
 }
 
 // The undo or redo `one` ended: the steps it replayed are undone, or done again (a step thrown into
-// the trash again keeps where the trash keeps it now); `Replayed` tells which.
+// the trash again keeps where the trash keeps it now, as does a step given back from the trash once
+// undone); `Replayed` tells which.
 void Journal::settle(const Operation& one, const Running& running) {
     Record* record = found(running.id);
 
@@ -828,7 +830,7 @@ void Journal::settle(const Operation& one, const Running& running) {
 
         step.undone = undoing;
 
-        if (!undoing) step.trace.kept = one.steps().at(replayed).kept;
+        if (undoing == (step.trace.deed == Operation::Deed::restored)) step.trace.kept = one.steps().at(replayed).kept;
 
         traces.push_back(step.trace);
     }
@@ -998,6 +1000,14 @@ std::string described(const Journal::Record& one) {
             return many == 1 ? said::journal::alter_named(std::string{trace->from.name()}) : said::journal::alter(many, std::to_string(many));
         }
         case Journal::Act::place: return said::journal::place(one.place);
+        case Journal::Act::restore: {
+            const Operation::Trace* trace = first({Operation::Deed::restored});
+            const std::size_t many = counted({Operation::Deed::restored});
+
+            if (trace == nullptr) return {};
+
+            return many == 1 ? said::journal::restore_named(std::string{trace->to.name()}) : said::journal::restore(many, std::to_string(many));
+        }
         case Journal::Act::rewrite: return one.steps.empty() ? std::string{} : said::journal::rewrite(std::string{one.steps.back().trace.to.name()});
         case Journal::Act::shelve: {
             std::vector<const Operation::Trace*> films;

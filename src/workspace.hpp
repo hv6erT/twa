@@ -125,6 +125,10 @@ public:
 
     [[nodiscard]] const std::shared_ptr<Places>& places_held() const { return places_; }
 
+    [[nodiscard]] const std::shared_ptr<SystemTrash>& trash() const { return trash_; }
+
+    void set_trash(std::shared_ptr<SystemTrash> one);
+
     void choose(Choice one);
 
     [[nodiscard]] bool choosing() const { return choice_.has_value(); }
@@ -213,6 +217,7 @@ private:
     std::shared_ptr<Places> places_ = std::make_shared<Places>();
     std::shared_ptr<Visits> visits_ = std::make_shared<Visits>();
     std::shared_ptr<ListingRecall> recall_ = std::make_shared<ListingRecall>();
+    std::shared_ptr<SystemTrash> trash_;
     std::vector<tal::Path> favourites_;
     std::optional<Choice> choice_;
     std::vector<std::string> hints_;

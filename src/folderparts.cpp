@@ -233,6 +233,9 @@ void FolderView::Crumbs::set(const tal::Path& folder) {
 
     if (folder.empty()) {
         made.emplace_back(said::folder::computer(), tal::Path{});
+    } else if (folder == trash_place()) {
+        made.emplace_back(said::folder::computer(), tal::Path{});
+        made.emplace_back(said::folder::trash(), folder);
     } else {
         tal::Path at = folder;
 

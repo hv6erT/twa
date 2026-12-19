@@ -26,9 +26,9 @@
 #include "visits.hpp"
 #include "workspace.hpp"
 
-// This computer above its drives: the folders the system knows, the favourites and the folders
-// visited most, each under its heading; the visits counted, their scores fading by the week, kept
-// with the layout; a frequent folder forgotten, and the options of the group.
+// This computer above its drives: the folders the system knows with its trash, the favourites and
+// the folders visited most, each under its heading; the visits counted, their scores fading by the
+// week, kept with the layout; a frequent folder forgotten, and the options of the group.
 
 namespace {
 
@@ -208,16 +208,17 @@ TRIAL("This computer: the system's folders, the favourites and the frequent ones
         settle(desk, scene);
 
         OUGHT(card.computer());
-        SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::said::computer::favourites(), "/home/Filmy",
+        SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::trash_place().text(), twa::said::computer::favourites(), "/home/Filmy",
                                         twa::said::computer::frequent(), "/home/Projekty", "/home/Stare"}));
         SAME(card.cursor(), std::size_t{1});
         SAME(card.sign_at(0), std::optional<std::string>{});
         SAME(card.sign_at(1), std::optional<std::string>{"desktop"});
         SAME(card.sign_at(2), std::optional<std::string>{"downloads"});
-        SAME(card.sign_at(4), std::optional<std::string>{"folder"});
-        SAME(card.sign_at(6), std::optional<std::string>{"folder"});
-        SAME(card.sign_at(9), std::optional<std::string>{"drive"});
-        SAME(card.sign_at(11), std::optional<std::string>{"add"});
+        SAME(card.sign_at(3), std::optional<std::string>{"trash"});
+        SAME(card.sign_at(5), std::optional<std::string>{"folder"});
+        SAME(card.sign_at(7), std::optional<std::string>{"folder"});
+        SAME(card.sign_at(10), std::optional<std::string>{"drive"});
+        SAME(card.sign_at(12), std::optional<std::string>{"add"});
         SAME(card.placed(twa::Place::Kind::frequent), std::size_t{2});
         OUGHT(card.current().has_value() && card.current()->where.same(Path{"/home/Desktop"}));
 
@@ -271,7 +272,7 @@ TRIAL("This computer: the system's folders, the favourites and the frequent ones
     OUGHT(later.card().computer());
 
     SAME(later.visits().count(), std::size_t{6});
-    SAME(later.card().names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::said::computer::frequent(), "/home/Projekty",
+    SAME(later.card().names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::trash_place().text(), twa::said::computer::frequent(), "/home/Projekty",
                                             "/home/Filmy", "/home", "/home/Stare"}));
 }
 
@@ -303,13 +304,13 @@ TRIAL("This computer: its options, the system's folders and the frequent ones, c
     options.set_listing(how);
     settle(desk, scene);
 
-    SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::said::computer::frequent(), "/home/Projekty", "/home/Stare"}));
+    SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::trash_place().text(), twa::said::computer::frequent(), "/home/Projekty", "/home/Stare"}));
 
     how.frequent = false;
     options.set_listing(how);
     settle(desk, scene);
 
-    SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads"}));
+    SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::trash_place().text()}));
 
     card.go(Path{"/home/Filmy"});
     settle(desk, scene);
@@ -381,7 +382,7 @@ TRIAL("This computer: a frequent folder forgotten from its menu and with Del") {
 
     settle(desk, scene);
 
-    SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::said::computer::favourites(), "/home/Filmy",
+    SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::trash_place().text(), twa::said::computer::favourites(), "/home/Filmy",
                                     twa::said::computer::frequent(), "/home/Stare"}));
     SAME(shown.visits().score(Path{"/home/Projekty"}, std::chrono::system_clock::now()), 0.0);
 
@@ -390,7 +391,7 @@ TRIAL("This computer: a frequent folder forgotten from its menu and with Del") {
     settle(desk, scene);
 
     OUGHT(shown.layers->top() == shown.screen.get());
-    SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::said::computer::favourites(), "/home/Filmy"}));
+    SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::trash_place().text(), twa::said::computer::favourites(), "/home/Filmy"}));
 
     card.point("/home/Filmy");
     scene.press(Key{Code::remove});
@@ -403,7 +404,7 @@ TRIAL("This computer: a frequent folder forgotten from its menu and with Del") {
 
     for (std::string_view one : {"/home/Projekty", "/home/Stare", "/home/Filmy", "/home/Desktop"}) OUGHT(there(desk, one));
 
-    SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::said::computer::favourites(), "/home/Filmy"}));
+    SAME(card.names(), then_drives({twa::said::computer::folders(), "/home/Desktop", "/home/Downloads", twa::trash_place().text(), twa::said::computer::favourites(), "/home/Filmy"}));
 
     const std::optional<tal::Spot> desktop = scene.where("/home/Desktop");
 

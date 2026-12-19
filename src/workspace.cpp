@@ -35,12 +35,18 @@ namespace {
 // up theirs.
 constexpr int roomy = 10;
 
-// The name of `folder` as the words by the pointer say it: its own name, the whole path for a root.
+// The name of `folder` as the words by the pointer say it: its own name, the whole path for a root,
+// "Trash" for the system's trash.
 std::string named(const tal::Path& folder) {
+    if (folder == trash_place()) return said::folder::trash();
+
     const std::string_view name = folder.name();
 
     return name.empty() ? folder.text() : std::string{name};
 }
+
+// How entries dropped into `folder` go: thrown away into the system's trash, or put there.
+Aiming aiming_into(const tal::Path& folder) { return folder == trash_place() ? Aiming::remove : Aiming::target; }
 
 // The panes under `from` in the order of the tree: a split's children one after another, each
 // pane once.
@@ -163,11 +169,13 @@ Workspace::Workspace() {
                 } else if (const std::optional<std::size_t> card = strip_landing(*pane, *carried, what.screen)) {
                     taken = true;
                     waited = card;
-                    carried->set_aim(named(dynamic_cast<const FolderCard&>(*pane->cards()[*card]).folder()), Aiming::target);
+                    const tal::Path& into = dynamic_cast<const FolderCard&>(*pane->cards()[*card]).folder();
+
+                    carried->set_aim(named(into), aiming_into(into));
                 } else if (receives(*pane, *carried)) {
                     entries = taken = true;
 
-                    if (const auto* view = dynamic_cast<const FolderView*>(pane->view())) carried->set_aim(named(view->folder().folder()), Aiming::target);
+                    if (const auto* view = dynamic_cast<const FolderView*>(pane->view())) carried->set_aim(named(view->folder().folder()), aiming_into(view->folder().folder()));
                 }
             }
         }
@@ -178,8 +186,8 @@ Workspace::Workspace() {
         if (auto* carried = dynamic_cast<EntriesCarried*>(what.carried.get()); carried != nullptr && taken) {
             const bool waiting = spring_ && spring_->ticks > 0;
 
-            if (lit) carried->set_aim(named(lit->folder), Aiming::target, waiting);
-            else if (waited) carried->set_aim(carried->aim(), Aiming::target, waiting);
+            if (lit) carried->set_aim(named(lit->folder), aiming_into(lit->folder), waiting);
+            else if (waited) carried->set_aim(carried->aim(), carried->aiming(), waiting);
         }
 
         for (Pane* one : panes()) {
@@ -262,15 +270,22 @@ void Workspace::recall_in(tal::Port<tal::fs::Files> files, tal::Path place) {
     give_habits();
 }
 
+// Holds `one` as the system's trash the folder cards show (`give_habits`).
+void Workspace::set_trash(std::shared_ptr<SystemTrash> one) {
+    trash_ = std::move(one);
+    give_habits();
+}
+
 // Gives every folder card the habits of the folders (`habits`: the orders and the columns chosen by
 // hand in them), which it takes on as it shows a folder and keeps its own in, the places of the
 // network kept (`places`), which this computer shows and a share gone into joins, the visits of the
 // folders (`visits`), which this computer shows the most of, the memory of the lists of folders on
-// the network (`recall`) and the favourites; every tree gets those places too, for its network.
+// the network (`recall`), the system's trash (`trash`) and the favourites; every tree gets those
+// places too, for its network.
 void Workspace::give_habits() {
     for (Card* one : cards())
         if (auto* folder = dynamic_cast<FolderCard*>(one)) {
-            folder->remember(habits_, places_, visits_, recall_);
+            folder->remember(habits_, places_, visits_, recall_, trash_);
             folder->set_favourites(favourites_);
         } else if (auto* tree = dynamic_cast<TreeCard*>(one)) {
             tree->set_places(places_);
@@ -760,8 +775,9 @@ void Workspace::place(std::vector<std::shared_ptr<Pane>> panes, const std::strin
 // `ReportAsked`, `SideShowAsked`, `SideTrashAsked`, `ValuesAsked`, `TreeOpened`, `TreePinned`,
 // `AboutAsked`, `PlaceAsked`, `GoAsked`, `CardAsked` and `OpenAsked` of the workspace), and logins
 // and places forgotten asked for and what goes to the journal (`FinishAsked`, `LoginAsked`,
-// `PlaceForgetAsked`, `Journaled`, `RevertAsked`, `ReturnAsked`), and a card that follows asking
-// for one of another kind (`RefitAsked`); these all as they are (`relay`).
+// `PlaceForgetAsked`, `Journaled`, `RevertAsked`, `ReturnAsked`), entries of the trash asked to be
+// given back and the trash asked to be emptied (`RestoreAsked`, `TrashEmptyAsked`), and a card that
+// follows asking for one of another kind (`RefitAsked`); these all as they are (`relay`).
 void Workspace::listen_to(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -776,7 +792,7 @@ void Workspace::listen_to(Pane& pane) {
     }));
     relay<CardMenuAsked, FileOpenAsked, Filtered, OptionAsked, TaskAsked, SaveAsked, LinkGiven, SaveEnded, CheckAsked, ChecksAsked, ReleasesAsked, ReportAsked, SideShowAsked,
           SideTrashAsked, ValuesAsked, TreeOpened, TreePinned, AboutAsked, PlaceAsked, GoAsked, LoginAsked, PlaceForgetAsked, ReturnAsked, RefitAsked, Journaled, RevertAsked,
-          FinishAsked, CardAsked, OpenAsked>(hooks, pane);
+          FinishAsked, CardAsked, OpenAsked, RestoreAsked, TrashEmptyAsked>(hooks, pane);
 }
 
 // Tells on, as the workspace's own, each event of the kinds `E` the pane `pane` tells, kept by
@@ -1050,11 +1066,15 @@ void Workspace::light(const Pane* pane) {
 }
 
 // Whether `pane` takes `entries`: it shows a folder of the same files (not this computer) that
-// takes them (`takes`) and that the queue does not work on (`FolderCard::encloses`).
+// takes them (`takes`) and that the queue does not work on (`FolderCard::encloses`), or the
+// system's trash, which takes what is not in it already, to throw it away.
 bool Workspace::receives(Pane& pane, const EntriesCarried& entries) const {
     const auto* view = dynamic_cast<const FolderView*>(pane.view());
 
     if (view == nullptr || view->folder().computer() || view->folder().files().shared() != entries.files.shared()) return false;
+
+    if (view->folder().in_trash())
+        return trash_ != nullptr && std::any_of(entries.entries.begin(), entries.entries.end(), [this](const tal::fs::Entry& one) { return !trash_->held_at(one.where); });
 
     return takes(view->folder().folder(), entries) && !view->folder().encloses(view->folder().folder());
 }

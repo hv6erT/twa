@@ -10,7 +10,7 @@ namespace twa {
 
 class Shortcut : public tal::Node {
 public:
-    explicit Shortcut(std::shared_ptr<tal::Action> one);
+    explicit Shortcut(std::shared_ptr<tal::Action> one, int roomy = 80);
 
     [[nodiscard]] tal::Action& action() const { return *action_; }
 
@@ -20,7 +20,10 @@ protected:
     void paint(tal::Canvas& onto) const override;
 
 private:
+    [[nodiscard]] std::string key_of() const;
+
     std::shared_ptr<tal::Action> action_;
+    int roomy_;
     tal::Hooks hooks_;
 };
 

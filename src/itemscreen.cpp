@@ -23,17 +23,38 @@
 
 namespace twa {
 
-// Entries `entries` copied or moved (`kind`) through `files` into the folder `to`: into a library
-// (of films, asking the sources; of music, by the tags), from one folder outside it, the window of
-// their coming in (`IntakeForm`; of memories, by days, `MemoryForm`), every entry weighed there
-// before anything moves; anything else straight into the queue as before. A move of the `.twa`
-// of a library asks first (`FileActions::ask_about_den`). Nothing goes into what the queue works on
+// Entries `entries` copied or moved (`kind`) through `files` into the folder `to`: those of the
+// system's trash straight into the queue, given back there (a move) or copied under the names they
+// had; into the trash, thrown away as by Del (`FileActions::trash`); into a library (of films,
+// asking the sources; of music, by the tags), from one folder outside it, the window of their
+// coming in (`IntakeForm`; of memories, by days, `MemoryForm`), every entry weighed there before
+// anything moves; anything else straight into the queue as before. A move of the `.twa` of a
+// library asks first (`FileActions::ask_about_den`). Nothing goes into what the queue works on
 // (`Operations::encloses`), and nothing it works on moves or comes into a library
 // (`Operations::occupies`).
 tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
     if (operations_->encloses(to)) co_return;
 
     if (kind == Operation::Kind::move) std::erase_if(entries, [this](const tal::fs::Entry& one) { return operations_->occupies(one.where); });
+
+    if (to == trash_place()) {
+        actions_->trash(std::move(files), std::move(entries), false, false);
+
+        co_return;
+    }
+
+    std::vector<tal::fs::Binned> binned;
+
+    if (trash_ != nullptr)
+        std::erase_if(entries, [this, &binned](const tal::fs::Entry& one) {
+            std::optional<tal::fs::Binned> held = trash_->held_at(one.where);
+
+            if (held) binned.push_back(std::move(*held));
+
+            return held.has_value();
+        });
+
+    if (!binned.empty()) (void)operations_->add(kind == Operation::Kind::move ? Operation::Kind::restore : Operation::Kind::copy, files, std::move(binned), to);
 
     if (entries.empty()) co_return;
 

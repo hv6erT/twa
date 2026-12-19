@@ -1301,7 +1301,8 @@ TRIAL("Copy, cut and paste through the clipboard") {
     desk.clipboard->files = tal::Handed{{Path{"/home/none.txt"}}, tal::Handing::copy};
     press(U'v');
 
-    const std::optional<Spot> summary = scene.where(twa::described(*queue.all().back()));
+    // The foot elides a long summary at its end: its beginning says enough.
+    const std::optional<Spot> summary = scene.where(twa::described(*queue.all().back()).substr(0, 16));
 
     OUGHT(queue.all().back()->question().has_value());
     SAME(queue.all().back()->question()->concern, twa::Question::Concern::trouble);

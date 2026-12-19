@@ -367,6 +367,25 @@ tal::Task<void> Slow::restore(const tal::fs::Trashed& one, tal::fs::Conflict how
     co_await std::move(restoring);
 }
 
+// Removes an entry from the trash of the memory for good, once thawed while frozen.
+tal::Task<void> Slow::erase(const tal::fs::Trashed& one) {
+    const tal::fs::Trashed given = one;
+    tal::Task<void> waited = stall();
+
+    co_await std::move(waited);
+
+    tal::Task<void> erasing = memory_->erase(given);
+
+    co_await std::move(erasing);
+}
+
+// Watches the trash of the memory, unless the files are `unwatched`.
+tal::Task<tal::fs::Watch> Slow::watch_trash() {
+    if (unwatched) co_return tal::fs::Watch{};
+
+    co_return co_await memory_->watch_trash();
+}
+
 // The answer of the script to `one`: the first line whose piece the address holds, a line used up
 // after its times; the requests kept, held while the web is held (`hold`) until released. An
 // address no line has is a network that is not there.

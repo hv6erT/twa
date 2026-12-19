@@ -10,7 +10,7 @@
 
 namespace twa {
 
-enum class Order { name, size, modified, created, title, year, extent, format };
+enum class Order { name, size, modified, created, title, year, extent, format, origin, thrown };
 
 struct Sorting {
     Order by = Order::name;
@@ -24,6 +24,8 @@ struct Columns {
     bool modified = true;
     bool created = false;
     bool attributes = false;
+    bool origin = false;
+    bool thrown = false;
 
     friend bool operator==(const Columns&, const Columns&) = default;
 };

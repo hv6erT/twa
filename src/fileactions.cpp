@@ -73,10 +73,17 @@ void FileActions::forget_place(const std::optional<Place>& place) {
 
 // Del (or, with `erase`, Shift+Del) for the entries chosen (`trash`); in the computer, or on a
 // place of the network in a tree, the place is forgotten instead, and Del on a folder visited most
-// takes it off that list (`FolderCard::forget`), the folder staying on the disk.
+// takes it off that list (`FolderCard::forget`), the folder staying on the disk. In the trash both
+// remove the entries chosen for good (`erase_binned`).
 void FileActions::discard(bool erase) {
     FolderCard* card = folder_card();
     const TreeCard* tree = tree_card();
+
+    if (card != nullptr && card->in_trash()) {
+        erase_binned(card->files(), card->binned_marked(), false);
+
+        return;
+    }
 
     if (card != nullptr && card->computer()) {
         if (!erase && card->forget(card->cursor())) return;
@@ -173,10 +180,12 @@ void FileActions::ask_about_den(tal::Port<tal::fs::Files> files, tal::Path root,
 }
 
 // The entries `entries` on `files` into the trash, or for good (`erase`), as `throw_away` says, but
-// none the queue works on (`Operations::occupies`); the `.twa` of a library among them is weighed
-// first (`weigh_den`).
+// none the queue works on (`Operations::occupies`) and none in the trash already; the `.twa` of a
+// library among them is weighed first (`weigh_den`).
 void FileActions::trash(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking) {
-    std::erase_if(entries, [this](const tal::fs::Entry& one) { return operations_->occupies(one.where); });
+    const std::shared_ptr<SystemTrash>& binned = workspace_.trash();
+
+    std::erase_if(entries, [this, &binned](const tal::fs::Entry& one) { return operations_->occupies(one.where) || (binned != nullptr && binned->held_at(one.where)); });
 
     if (entries.empty()) return;
 
@@ -219,6 +228,44 @@ void FileActions::throw_away(tal::Port<tal::fs::Files> files, std::vector<tal::f
     make_primary(*question, *remove);
 
     hooks_.add(remove->on<tal::Run>([discarding, entries](tal::Run&) { discarding(entries); }));
+
+    if (open_window(question))
+        if (tal::Button* kept = button_of(*question, *cancel)) hooks_.add(standing(*question, *kept));
+}
+
+// The entries of the trash `binned` on `files` given back where they were, at once, but none the
+// queue works on (`Operations::occupies`).
+void FileActions::give_back(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Binned> binned) {
+    std::erase_if(binned, [this](const tal::fs::Binned& one) { return operations_->occupies(one.entry.where); });
+
+    if (binned.empty()) return;
+
+    (void)operations_->add(Operation::Kind::restore, std::move(files), std::move(binned));
+}
+
+// The entries of the trash `binned` on `files` removed for good, but none the queue works on
+// (`Operations::occupies`), after a confirmation in the class "error" that says what and how much
+// and that it cannot be undone, Cancel standing first: whatever the options say of asking, as the
+// trash is the last way back. For the whole trash (`whole`) it asks to empty it.
+void FileActions::erase_binned(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Binned> binned, bool whole) {
+    std::erase_if(binned, [this](const tal::fs::Binned& one) { return operations_->occupies(one.entry.where); });
+
+    if (binned.empty()) return;
+
+    std::uint64_t bytes = 0;
+
+    for (const tal::fs::Binned& one : binned) bytes += one.entry.size;
+
+    const std::string many = std::to_string(binned.size());
+    const std::string text = (whole ? said::forms::empty_said(binned.size(), many, tal::text::size(bytes)) : chosen_said(as_they_were(binned))) + "\n" + said::forms::erase_said();
+    auto remove = std::make_shared<tal::Action>(whole ? said::forms::empty() : said::forms::remove());
+    auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
+    auto question = std::make_shared<tal::Message>(whole ? said::forms::empty_title() : said::forms::erase_title(), text, std::vector<std::shared_ptr<tal::Action>>{remove, cancel});
+
+    question->add_class("error");
+    make_primary(*question, *remove);
+
+    hooks_.add(remove->on<tal::Run>([this, files, binned](tal::Run&) { (void)operations_->add(Operation::Kind::erase, files, binned); }));
 
     if (open_window(question))
         if (tal::Button* kept = button_of(*question, *cancel)) hooks_.add(standing(*question, *kept));
@@ -857,17 +904,17 @@ void FileActions::hand(tal::Handing how) {
 }
 
 // Paste: what the clipboard holds goes into the folder of the active folder card, or of the row
-// under the cursor of a tree (`paste_into`); nothing in this computer.
+// under the cursor of a tree (`paste_into`); nothing in this computer nor in the trash.
 void FileActions::paste() {
     if (const TreeCard* tree = tree_card()) {
-        if (const std::optional<tal::Path> into = tree->place()) works_.run(paste_into(tree->files(), *into));
+        if (const std::optional<tal::Path> into = tree->place(); into && *into != trash_place()) works_.run(paste_into(tree->files(), *into));
 
         return;
     }
 
     FolderCard* card = folder_card();
 
-    if (card == nullptr || card->computer()) return;
+    if (card == nullptr || !card->in_folder()) return;
 
     works_.run(paste_into(card->files(), card->folder()));
 }

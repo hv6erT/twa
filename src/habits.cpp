@@ -8,14 +8,16 @@
 namespace twa {
 
 // The orders, each by its name in the layout's record.
-constexpr std::array<std::pair<Order, std::string_view>, 8> orders{{{Order::name, "name"},
+constexpr std::array<std::pair<Order, std::string_view>, 10> orders{{{Order::name, "name"},
                                                                     {Order::size, "size"},
                                                                     {Order::modified, "modified"},
                                                                     {Order::created, "created"},
                                                                     {Order::title, "title"},
                                                                     {Order::year, "year"},
                                                                     {Order::extent, "extent"},
-                                                                    {Order::format, "format"}}};
+                                                                    {Order::format, "format"},
+                                                                    {Order::origin, "origin"},
+                                                                    {Order::thrown, "thrown"}}};
 
 // The name of an order in the layout's record.
 std::string_view order_name(Order one) {

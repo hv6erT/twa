@@ -55,7 +55,9 @@ constexpr std::array<std::string_view, 6> signs{"*?", ".*", "Aa", "ąa", "!", "�
 // this computer, whose columns are those of volumes); letters typed within a second of each other
 // move the cursor to the next name starting with them. A read that takes over 150 ms shows a
 // spinner and the button "Stop" in the row of state, and a read that fails the trouble there.
-FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_(std::make_shared<tal::Action>(said::folder::stop())) {
+FolderView::FolderView(std::shared_ptr<FolderCard> card)
+    : View(card), stopping_(std::make_shared<tal::Action>(said::folder::stop())), restoring_(std::make_shared<tal::Action>(said::folder::restore())),
+      emptying_(std::make_shared<tal::Action>(said::folder::empty_trash())) {
     add_class("folder-view");
 
     column_ = &children().add<tal::Column>();
@@ -129,6 +131,8 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
     }));
 
     hooks_.add(stopping_->on<tal::Run>([this](tal::Run&) { folder().stop(); }));
+    hooks_.add(restoring_->on<tal::Run>([this](tal::Run&) { folder().restore_chosen(); }));
+    hooks_.add(emptying_->on<tal::Run>([this](tal::Run&) { folder().ask_emptying(); }));
 
     hooks_.add(card->rows()->on<tal::Changes>([this](tal::Changes&) {
         if (tal::Document* in = document(); in != nullptr && in->carried() != nullptr) in->follow_shift();
@@ -502,6 +506,8 @@ void FolderView::show_state() {
         stop_ = nullptr;
     }
 
+    show_trash_buttons();
+
     if (!folder().trouble().empty()) {
         status_->text = folder().trouble();
 
@@ -730,9 +736,34 @@ void FolderView::turn_spinner() {
     if (stop_ == nullptr) stop_ = &bar_->children().add<tal::Button>(stopping_);
 }
 
+// In the trash, "Restore" and "Empty the trash" at the end of the row of state, which keep their
+// place in a narrow pane; elsewhere none.
+void FolderView::show_trash_buttons() {
+    const bool wanted = folder().in_trash();
+
+    if (wanted == (restore_ != nullptr)) return;
+
+    // The buttons keep their place in a narrow pane: the order and the count give way first.
+    ordered_->set_share(wanted ? tal::Share{0, 0, 2} : tal::Share{});
+    status_->set_share(wanted ? tal::Share{0, 0, 1} : tal::Share{});
+
+    if (wanted) {
+        restore_ = &bar_->children().add<tal::Button>(restoring_);
+        empty_ = &bar_->children().add<tal::Button>(emptying_);
+
+        return;
+    }
+
+    (void)bar_->children().remove(*restore_);
+    (void)bar_->children().remove(*empty_);
+    restore_ = nullptr;
+    empty_ = nullptr;
+}
+
 // The row of state: how many entries the folder holds (volumes, in this computer), with a filter
 // how many of how many it shows, or how many of those shown are marked and their size; then the
-// room left on the volume, once the card knows it.
+// room left on the volume, once the card knows it, or in the trash how much it holds (and how much
+// those marked, folders with all they hold).
 void FolderView::show_count() {
     if ((folder().reading() || folder().listing_more()) && stop_ != nullptr) return;
 
@@ -760,7 +791,7 @@ void FolderView::show_count() {
     if (chosen.empty()) {
         status_->text = (folder().filter().empty() || line_ != nullptr ? said::folder::summary(many, std::to_string(many))
                                                                        : said::folder::filtered(folder().filter().text(), std::to_string(many), std::to_string(folder().total()))) +
-                        room;
+                        (folder().in_trash() ? " · " + tal::text::size(folder().binned_size()) : room);
 
         return;
     }
@@ -768,16 +799,17 @@ void FolderView::show_count() {
     std::uint64_t bytes = 0;
 
     for (const tal::fs::Entry& one : chosen)
-        if (!keep_folder_cards(one)) bytes += one.size;
+        if (!keep_folder_cards(one) || folder().in_trash()) bytes += one.size;
 
     status_->text = said::folder::marked(std::to_string(chosen.size()), std::to_string(many), tal::text::size(bytes)) + room;
 }
 
 // The titles of the columns, the one the rows are sorted by with an arrow of the way; in this
 // computer, those of volumes; in a library of films, the state, the name and what the recognition
-// gives (the title, the year, the length). In a narrow pane the columns give up their place from
-// the right, the name keeping 16 at least: attributes, created, modified, then size (used, size,
-// then label; the length, the year, then the title).
+// gives (the title, the year, the length); in the trash, the name, where an entry was, when it was
+// thrown away and the size. In a narrow pane the columns give up their place from the right, the
+// name keeping 16 at least: attributes, created, modified, then size (used, size, then label; the
+// length, the year, then the title; where it was, when, then the size).
 void FolderView::show_headings() {
     if (folder().computer()) {
         table_->columns = std::vector<tal::Heading>{
@@ -833,6 +865,10 @@ void FolderView::show_headings() {
     }
 
     std::vector<tal::Heading> made{tal::Heading{{}, tal::Share{0, 1}, tal::Edge::start}, tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start}};
+
+    if (shown.origin) made.push_back(tal::Heading{titled(said::folder::origin(), Order::origin), tal::Share{1, 12, 3}, tal::Edge::start});
+
+    if (shown.thrown) made.push_back(tal::Heading{titled(said::folder::thrown(), Order::thrown), tal::Share{0, 17, 2}, tal::Edge::end});
 
     if (shown.size) made.push_back(tal::Heading{titled(said::folder::size(), Order::size), tal::Share{0, folder().listing().bytes ? 15 : 10, 1}, tal::Edge::end});
 

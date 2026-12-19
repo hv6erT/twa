@@ -165,14 +165,31 @@ entry of the journal is taken back whole.
 ## This computer
 
 "This computer" (Backspace from the root of a disk) lists, each group under its heading: the
-system's folders that are there (Desktop, Documents, Downloads, Music, Pictures, Videos), the
-favourites pinned in the tree (Ctrl+D), the folders visited most, the disks with how full they
-are, and the network. Every folder gone into counts as a visit, and a visit weighs half as much
-after a week, so what you stopped using drops off by itself; a folder already shown above, or a
-disk, is not repeated. Forget (in the right-click menu) or Del takes a folder off the frequent
-ones, never touching it on the disk. Options → Panes and cards → This computer hides the system's
-folders, stops the counting, says how many frequent folders to show and clears them; the visits
-are kept with the layout on this computer and go nowhere else.
+system's folders that are there (Desktop, Documents, Downloads, Music, Pictures, Videos) and the
+system's trash with how much it holds, the favourites pinned in the tree (Ctrl+D), the folders
+visited most, the disks with how full they are, and the network. Every folder gone into counts as a
+visit, and a visit weighs half as much after a week, so what you stopped using drops off by itself;
+a folder already shown above, or a disk, is not repeated. Forget (in the right-click menu) or Del
+takes a folder off the frequent ones, never touching it on the disk. Options → Panes and cards →
+This computer hides the system's folders, stops the counting, says how many frequent folders to show
+and clears them; the visits are kept with the layout on this computer and go nowhere else.
+
+## The system's trash
+
+The trash of the system opens from "This computer", from its place in the tree after the system's
+folders, and from "✕ Trash" at the right end of the foot of the screen. It shows what all the
+local disks hold in their trash in one list: each entry by the name it had, where it was, when it
+was thrown away (the newest first) and its size, a folder with all it holds; ".." leads back to
+"This computer". It follows the trash as it changes, also by other programs.
+
+Enter, or "Restore" at the foot of the card, gives the entries chosen back where they were (a
+folder on the way that is gone is made again, a name taken asks as a move does). Alt+M, Ctrl+X and
+Ctrl+V, or carrying them to another folder, give them back there; Alt+C, Ctrl+C or carrying them
+with Copy here copies them out under the names they had, the trash keeping them. Del and Shift+Del
+remove the entries chosen for good, and "Empty the trash" all of them; both always ask first, as
+nothing brings them back. Entries carried onto the trash (its card or its place in the tree) are
+thrown into it as by Del. All this goes through the queue; Ctrl+Z throws an entry given back into
+the trash again.
 
 ## Network
 
