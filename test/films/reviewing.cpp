@@ -1288,6 +1288,92 @@ TRIAL("Reviewing: the release of an album in its place chosen, kept for the next
 
 }
 
+// An album whose tags disagree is to be decided; its release chosen in its pane settles it, and the
+// next review gives it that release at once, settled, whether the review was closed or carried in,
+// though twa had chosen a release of its own first.
+TRIAL("Reviewing: an album to be decided, its release chosen, settled in the next review") {
+    for (const bool carried : {false, true}) {
+        Desk desk;
+        const auto tagged = [](const std::string& album, const std::string& title, const std::string& number, std::chrono::milliseconds length) {
+            return twa::trial::mp3({{"TPE2", "Kult"}, {"TALB", album}, {"TIT2", title}, {"TRCK", number}, {"TDRC", "1988"}}, length);
+        };
+        const auto release = [](const std::string& id, const std::string& group) {
+            return R"({"id": ")" + id + R"(", "title": "Spokojnie", "date": "1988", "artist-credit": [{"name": "Kult", "artist": {"id": "a-k"}}], "release-group": {"id": ")" + group +
+                   R"(", "title": "Spokojnie", "first-release-date": "1988"}, "media": [{"position": 1, "format": "CD", "tracks": [{"position": 1, "title": "Arahja", "length": 200100, "recording": {"id": "x-1"}}, {"position": 2, "title": "Polska", "length": 179900, "recording": {"id": "x-2"}}]}]})";
+        };
+
+        desk.make_folder("/Muzyka");
+        tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+        desk.make_folder("/Muzyka/Kult/Spokojnie (1988)");
+        desk.write_file("/Muzyka/Kult/Spokojnie (1988)/01 - Arahja.mp3", tagged("Spokojnie", "Arahja", "1", 200000ms));
+        desk.write_file("/Muzyka/Kult/Spokojnie (1988)/02 - Polska.mp3", tagged("Posłuchaj", "Polska", "2", 180000ms));
+        desk.web->script = {{"/ws/2/release/?", 200, R"({"releases": [{"id": "r-a"}, {"id": "r-b"}]})"},
+                            {"/ws/2/release/r-a?", 200, release("r-a", "g-a")},
+                            {"/ws/2/release/r-b?", 200, release("r-b", "g-b")}};
+
+        for (const bool first : {true, false}) {
+            Scene scene{{.screen = {150, 46}}};
+            Shown shown{desk, scene, Path{"/Muzyka"}};
+            twa::IntakeForm* window = shown.review();
+
+            OUGHT(window != nullptr);
+
+            if (window == nullptr) return;
+
+            UNTIL(desk.loop, !shown.intake->recognizing());
+            shown.settle();
+
+            const std::size_t at = shown.at("Spokojnie (1988)");
+
+            if (!first) {
+                OUGHT(shown.item("Spokojnie (1988)").remembered);
+                OUGHT(window->intake()->bound(at) != twa::Bound::deciding);
+
+                break;
+            }
+
+            OUGHT(window->intake()->bound(at) == twa::Bound::deciding);
+
+            window->point(shown.at("Spokojnie (1988)"));
+            scene.press(Key{Code::enter});
+            shown.settle();
+
+            const twa::ItemPane& pane = window->pane();
+            const twa::AlbumSeeking* seeking = pane.album();
+
+            OUGHT(seeking != nullptr);
+
+            if (seeking == nullptr) return;
+
+            scene.press(Key{Code::enter});
+            UNTIL(desk.loop, !seeking->searching() && seeking->found().size() == 2);
+            shown.settle();
+
+            tal::Table& releases = pane.releases().results();
+
+            for (std::size_t place = 0; place < seeking->order().size(); ++place)
+                if (seeking->found()[seeking->order()[place]].id == "r-a") releases.current = place;
+
+            releases.focus();
+            scene.press(Key{Code::enter});
+            UNTIL(desk.loop, !shown.intake->recognizing());
+            shown.settle();
+
+            OUGHT(window->intake()->bound(at) != twa::Bound::deciding);
+
+            if (carried) {
+                scene.press(*tal::Key::from_string("Ctrl+Enter"));
+                shown.settle();
+            }
+
+            while (shown.layers->top() != shown.screen.get()) {
+                scene.press(Key{Code::escape});
+                shown.settle();
+            }
+        }
+    }
+}
+
 // Closed while it still goes through the library, the review leaves it as it was.
 TRIAL("Reviewing: closed while it goes") {
     Desk desk;

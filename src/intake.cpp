@@ -518,6 +518,7 @@ void Intake::toggle(std::size_t item) {
 
     one.chosen = !one.chosen;
     one.touched = true;
+    one.automatic = false;
     one.toggled = true;
 
     if (one.chosen && one.clash && one.clash->settling == Settling::skip) {
@@ -545,6 +546,7 @@ void Intake::settle(std::size_t item, Settling how) {
         one.touched = false;
         note_flaws(item);
         one.touched = true;
+        one.automatic = false;
         tell_changed();
 
         return;
@@ -555,6 +557,7 @@ void Intake::settle(std::size_t item, Settling how) {
     one.clash->settling = how;
     one.chosen = how != Settling::skip;
     one.touched = true;
+    one.automatic = false;
     examine(item, false);
     tell_changed();
 }
@@ -585,6 +588,7 @@ void Intake::pick(std::size_t item, std::size_t place) {
     one.undecided = false;
     one.chosen = one.known.standing == Standing::moving;
     one.touched = true;
+    one.automatic = false;
     one.clash.reset();
     examine(item);
     tell_changed();
@@ -610,6 +614,7 @@ bool Intake::name(std::size_t item, const std::string& given, bool by_hand) {
     one.undecided = false;
     one.chosen = one.known.standing == Standing::moving;
     one.touched = true;
+    one.automatic = false;
     one.toggled = false;
 
     if (one.album) one.album->release.reset();
@@ -636,6 +641,7 @@ void Intake::restore(std::size_t item) {
     one.undecided = true;
     one.chosen = false;
     one.touched = true;
+    one.automatic = false;
     one.toggled = false;
     one.clash.reset();
     examine(item);
@@ -658,6 +664,7 @@ void Intake::identify(std::size_t item, Recognized made) {
     one.undecided = false;
     one.chosen = one.known.standing == Standing::moving;
     one.touched = true;
+    one.automatic = false;
     one.toggled = false;
     one.clash.reset();
     examine(item);
@@ -761,6 +768,7 @@ std::string Intake::choose_release(std::size_t item, AlbumRelease release) {
 
         one.album->wanted = std::move(release);
         one.touched = true;
+        one.automatic = false;
         tell_changed();
 
         return {};
@@ -823,6 +831,7 @@ bool Intake::apply_release(std::size_t item, std::size_t release) {
     one.manual = false;
     one.chosen = one.known.standing == Standing::moving;
     one.touched = true;
+    one.automatic = false;
     one.toggled = false;
     one.clash.reset();
     examine(item);
@@ -1130,6 +1139,10 @@ void Intake::take_album(std::size_t item, AlbumInquired made) {
         }
 
         if (verdict == Verdict::certain || (verdict == Verdict::close && one.undecided)) named = apply_release(item, one.album->judged.best);
+
+        // Named by twa's own choice, not the person's: a decision of theirs from before still goes
+        // over it (`recall`).
+        if (named) one.automatic = true;
 
         std::vector<double> shares;
 
@@ -1536,9 +1549,12 @@ tal::Task<void> Intake::furnish(std::size_t item, std::uint64_t turn) {
     one.redescribed = std::move(made.redescribed);
     one.release_tracks = made.release_tracks;
 
+    // The release the person chose before settles the album, as `recall` would.
     if (made.decided && made.release && !one.touched) {
         one.decided = std::move(made.decided);
         one.remembered = true;
+        one.undecided = false;
+        one.alone.reset();
     }
 
     one.tagging = std::move(made.release);
@@ -2341,14 +2357,15 @@ tal::Task<void> Intake::finish_dismissal() {
 // The item `item` given what the person decided for the same item before (W10f: `decisions_`, the
 // same name and as much of it), at once, as they did it: the same result of the sources picked,
 // the same name, the same release of its album. Only for one still to be decided (or chosen alone)
-// that nobody touched; one whose decision cannot be given again (that result or release is not
-// offered now) stays as it is. Its chip says "jak wcześniej".
+// that the person did not touch (a release twa chose itself, `automatic`, gives way); one whose
+// decision cannot be given again (that result or release is not offered now) stays as it is. Its
+// chip says "jak wcześniej".
 void Intake::recall(std::size_t item) {
     if (!decisions_read_ || running_ || item >= items_.size()) return;
 
     const Item& one = items_[item];
 
-    if (one.touched || one.remembered || one.kept != Kept::none || (!one.undecided && !one.alone)) return;
+    if ((one.touched && !one.automatic) || one.remembered || one.kept != Kept::none || (!one.undecided && !one.alone)) return;
 
     const std::optional<std::string> key = decision_key_of(one);
     const auto found = key ? decisions_.find(*key) : decisions_.end();

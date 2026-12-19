@@ -144,6 +144,7 @@ public:
         bool container = false;
         bool examined = false;
         bool touched = false;
+        bool automatic = false;
         std::uint64_t turn = 0;
     };
 
