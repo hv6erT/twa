@@ -172,9 +172,12 @@ void FileActions::ask_about_den(tal::Port<tal::fs::Files> files, tal::Path root,
         if (tal::Button* first = button_of(*question, *kept)) hooks_.add(standing(*question, *first));
 }
 
-// The entries `entries` on `files` into the trash, or for good (`erase`), as `throw_away` says; the
-// `.twa` of a library among them is weighed first (`weigh_den`).
+// The entries `entries` on `files` into the trash, or for good (`erase`), as `throw_away` says, but
+// none the queue works on (`Operations::occupies`); the `.twa` of a library among them is weighed
+// first (`weigh_den`).
 void FileActions::trash(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking) {
+    std::erase_if(entries, [this](const tal::fs::Entry& one) { return operations_->occupies(one.where); });
+
     if (entries.empty()) return;
 
     if (den_of(entries)) {
@@ -223,19 +226,26 @@ void FileActions::throw_away(tal::Port<tal::fs::Files> files, std::vector<tal::f
 
 // F2: the name of the entry under the cursor of the active folder card (or of the folder under the
 // cursor of a tree) edited on the spot (`Nameable::rename`), followed until it is given
-// (`follow_naming`).
+// (`follow_naming`); nothing for one the queue works on (`Operations::occupies`).
 void FileActions::rename() {
     Card* card = folder_card() != nullptr ? static_cast<Card*>(folder_card()) : tree_card();
     auto* naming = dynamic_cast<Nameable*>(card);
+    const std::vector<tal::fs::Entry> under = chosen();
+
+    if (!under.empty() && operations_->occupies(under.front().where)) return;
 
     if (naming != nullptr && naming->rename()) follow_naming(*card, false);
 }
 
 // Ctrl+N: a new folder named on the spot in the folder of the active folder card, or under the
-// folder under the cursor of a tree (`Nameable::make_folder`); nothing in this computer.
+// folder under the cursor of a tree (`Nameable::make_folder`); nothing in this computer, nor in a
+// folder the queue works on (`Operations::encloses`).
 void FileActions::create_folder() {
     Card* card = folder_card() != nullptr ? static_cast<Card*>(folder_card()) : tree_card();
     auto* naming = dynamic_cast<Nameable*>(card);
+    const std::optional<tal::Path> into = folder_card() != nullptr ? std::optional<tal::Path>{folder_card()->folder()} : tree_card() != nullptr ? tree_card()->place() : std::nullopt;
+
+    if (into && operations_->encloses(*into)) return;
 
     if (naming != nullptr && naming->make_folder()) follow_naming(*card, true);
 }
@@ -350,8 +360,13 @@ void FileActions::carry_over() {
 }
 
 // A card of properties asks to save `changes` (`SaveAsked`): planned (`planned`) and done as one
-// operation of the queue (`save`).
+// operation of the queue (`save`); nothing while the queue works on an entry it changes
+// (`Operations::occupies`).
 void FileActions::start_save(PropertiesCard& card, std::vector<Change> changes) {
+    const std::vector<Edited> targets = card.targets();
+
+    if (std::any_of(targets.begin(), targets.end(), [this](const Edited& one) { return operations_->occupies(one.entry.where); })) return;
+
     works_.run(save(std::static_pointer_cast<PropertiesCard>(card.shared_from_this()), card.files(), std::move(changes), card.targets(), card.item()));
 }
 
@@ -815,9 +830,11 @@ void FileActions::show_clipped() {
 }
 
 // Copy or Cut (`how`) for the entries chosen: their paths go to the clipboard, and twa remembers
-// what it gave (`show_clipped` shows it).
+// what it gave (`show_clipped` shows it); none the queue works on is cut (`Operations::occupies`).
 void FileActions::hand(tal::Handing how) {
-    const std::vector<tal::fs::Entry> entries = chosen();
+    std::vector<tal::fs::Entry> entries = chosen();
+
+    if (how == tal::Handing::cut) std::erase_if(entries, [this](const tal::fs::Entry& one) { return operations_->occupies(one.where); });
 
     if (entries.empty()) return;
 

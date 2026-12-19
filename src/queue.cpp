@@ -16,22 +16,6 @@ namespace {
 // The cells of the bar of a row.
 constexpr int row_bar = 13;
 
-// The name of `stage` in the glyphs of the signs (`queue.<name>`) and in the parts of the rows.
-std::string_view stage_name(Stage stage) {
-    switch (stage) {
-        case Stage::waiting: return "waiting";
-        case Stage::counting: return "counting";
-        case Stage::running: return "running";
-        case Stage::asking: return "asking";
-        case Stage::paused: return "paused";
-        case Stage::done: return "done";
-        case Stage::failed: return "failed";
-        case Stage::cancelled: return "cancelled";
-    }
-
-    return {};
-}
-
 // Gives `node` the class of `stage` alone among the classes of the stages (none for none), keeping
 // its other classes.
 void restage(tal::Node& node, std::optional<Stage> stage) {

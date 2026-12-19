@@ -34,6 +34,7 @@
 #include "item.hpp"
 #include "kinds.hpp"
 #include "naming.hpp"
+#include "operations.hpp"
 #include "recall.hpp"
 #include "shelving.hpp"
 #include "tidying.hpp"
@@ -274,6 +275,14 @@ public:
 
     void cut(const std::vector<tal::Path>& paths);
 
+    void set_occupied(std::vector<Occupied> taken);
+
+    [[nodiscard]] std::optional<Stage> occupied_at(std::size_t row) const;
+
+    [[nodiscard]] bool occupies(const tal::Path& one) const;
+
+    [[nodiscard]] bool encloses(const tal::Path& one) const;
+
     [[nodiscard]] std::optional<tal::Path> destination(std::size_t row) const;
 
     void search(std::string_view start);
@@ -310,6 +319,12 @@ private:
     void keep_watch(bool unwatched, bool offline, std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> watch(tal::Path folder, std::uint64_t generation);
+
+    [[nodiscard]] tal::Task<void> restate_entries(std::vector<tal::Path> touched, std::uint64_t generation);
+
+    void read_again_later();
+
+    [[nodiscard]] tal::Task<void> take_freed(std::vector<tal::Path> freed, std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> show_recalled(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor);
 
@@ -388,6 +403,8 @@ private:
     std::uint64_t generation_ = 0;
     std::uint64_t watching_ = 0;
     bool reading_ = false;
+    bool reread_ = false;
+    std::vector<tal::Path> restating_;
     tal::Scope reads_;
     tal::Scope measures_;
     tal::Scope rooms_;

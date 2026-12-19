@@ -30,6 +30,7 @@
 #include "preview.hpp"
 #include "properties.hpp"
 #include "queue.hpp"
+#include "reviewreading.hpp"
 #include "said.hpp"
 #include "shortcut.hpp"
 
@@ -382,6 +383,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         actions_->ask();
         actions_->show_sum();
         hold_logs();
+        show_occupied();
         follow_imdb_fetch();
 
         if (quitting_ && !operations_->busy()) {
@@ -455,6 +457,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<Shown>([this](Shown&) {
         show_hint();
         actions_->show_clipped();
+        show_occupied();
         show_listing();
         retarget();
     }));
@@ -1453,6 +1456,19 @@ void Screen::retarget() {
         }
 
     if (moved) workspace_->point_arrows();
+}
+
+// The entries the queue works on now (`Operations::occupied`), shown in every folder card, which
+// lets nothing else change them (`FolderCard::set_occupied`), and left out of the reviews
+// (`Intake::set_occupied`).
+void Screen::show_occupied() {
+    const std::vector<Occupied> taken = operations_->occupied();
+
+    for (Card* card : workspace_->cards())
+        if (auto* folder = dynamic_cast<FolderCard*>(card)) folder->set_occupied(taken);
+
+    for (const std::shared_ptr<Operation>& one : operations_->all())
+        if (const auto reading = std::dynamic_pointer_cast<IntakeReading>(one->reading()); reading != nullptr && reading->intake() != nullptr) reading->intake()->set_occupied(taken);
 }
 
 // The libraries whose log of a coming in or a tidying an operation of the queue holds now, which

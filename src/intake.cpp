@@ -152,10 +152,10 @@ void Intake::add_items(const std::vector<tal::fs::Entry>& entries) {
         if (!recognizable_in(items_[at].entry, library_.holding)) examine(at);
 }
 
-// The review going down the library folder by folder from its root, each folder waiting at the
-// gate first (`gate`): the items of each recognized (`await_recognition`), each folder that only holds others
-// (`container_of`) gone into in turn, the rest weighed (`take_recognized`); the folder looked at and the
-// folders known so far are counted.
+// The review going down the library folder by folder from its root, each folder waiting at the gate
+// first (`gate`), what the queue works on left out (`set_occupied`): the items of each recognized
+// (`await_recognition`), each folder that only holds others (`container_of`) gone into in turn, the
+// rest weighed (`take_recognized`); the folder looked at and the folders known so far are counted.
 tal::Task<void> Intake::survey() {
     std::vector<tal::Path> folders{root_};
 
@@ -174,7 +174,7 @@ tal::Task<void> Intake::survey() {
         } catch (const tal::Trouble&) {
         }
 
-        std::erase_if(entries, [](const tal::fs::Entry& one) { return one.where.name() == den || one.where.name() == aside; });
+        std::erase_if(entries, [this](const tal::fs::Entry& one) { return one.where.name() == den || one.where.name() == aside || occupied(one.where); });
 
         const std::size_t first = items_.size();
 
@@ -315,8 +315,18 @@ std::size_t Intake::removed() const {
 }
 
 // Whether the item `item` can be thrown out into the library's trash at once (`throw_out`): it is
-// under review, before the review carries in, and not thrown out yet.
-bool Intake::throwable(std::size_t item) const { return reviewing_ && !running_ && item < items_.size() && !items_[item].thrown; }
+// under review, before the review carries in, not thrown out yet, and the queue does not work on it
+// (`set_occupied`).
+bool Intake::throwable(std::size_t item) const { return reviewing_ && !running_ && item < items_.size() && !items_[item].thrown && !occupied(items_[item].entry.where); }
+
+// The entries the queue works on now, `taken`: the review lists none of them nor what is in them,
+// and none can be thrown out (`throwable`).
+void Intake::set_occupied(std::vector<Occupied> taken) { occupied_ = std::move(taken); }
+
+// Whether the queue works on `one`, on something in it, or on what holds it (`set_occupied`).
+bool Intake::occupied(const tal::Path& one) const {
+    return std::any_of(occupied_.begin(), occupied_.end(), [&one](const Occupied& taken) { return taken.where.within(one) || one.within(taken.where); });
+}
 
 // Del on the item `item` under review, or its row dropped on the bin: it goes off the review at
 // once and into the library's trash by an operation of its own, `named` as the window names it

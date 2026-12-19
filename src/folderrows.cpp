@@ -76,6 +76,7 @@ void FolderCard::Rows::reset(std::vector<Row> made, Filter filter, Columns colum
     filter_ = std::move(filter);
     columns_ = columns;
     bytes_ = bytes;
+    mark_occupied();
     tell(tal::Changes{tal::Changes::Kind::reset});
 }
 
@@ -120,6 +121,69 @@ void FolderCard::Rows::set_carried(std::set<std::string> paths) {
     if (!rows_.empty()) tell(tal::Changes{tal::Changes::Kind::changed, 0, rows_.size()});
 }
 
+// The entries the queue works on, `taken`, each with the stage of its operation: the rows of those
+// and of what is in them show so (`occupied_at`), and every row is told changed when they change.
+void FolderCard::Rows::set_occupied(std::vector<Occupied> taken) {
+    if (taken == occupied_) return;
+
+    occupied_ = std::move(taken);
+    mark_occupied();
+
+    if (!rows_.empty()) tell(tal::Changes{tal::Changes::Kind::changed, 0, rows_.size()});
+}
+
+// The stage of the operation that works on the entry of the row `row` or on a folder it lies in,
+// or none: no operation does, or the row is no entry.
+std::optional<Stage> FolderCard::Rows::occupied_at(std::size_t row) const { return row < occupied_rows_.size() ? occupied_rows_[row] : std::nullopt; }
+
+// Whether the queue works on `one`, on something in it, or on what holds it: then nothing else
+// may change it.
+bool FolderCard::Rows::occupies(const tal::Path& one) const {
+    return std::any_of(occupied_.begin(), occupied_.end(), [&one](const Occupied& taken) { return taken.where.within(one) || one.within(taken.where); });
+}
+
+// Whether `one` is an entry the queue works on, or lies in one: then nothing may go into it.
+bool FolderCard::Rows::encloses(const tal::Path& one) const {
+    return std::any_of(occupied_.begin(), occupied_.end(), [&one](const Occupied& taken) { return one.within(taken.where); });
+}
+
+// The row of the entry at the place of `one` takes `one` as it stands now (its size, its days),
+// told changed; whether there was such a row.
+bool FolderCard::Rows::restate(const tal::fs::Entry& one) {
+    const std::string place = compared(one.where);
+
+    for (std::size_t at = 0; at < rows_.size(); ++at) {
+        Row& row = rows_[at];
+
+        if (row.up || row.volume || row.place || row.pending || compared(row.entry.where) != place) continue;
+
+        row.entry = one;
+        tell(tal::Changes{tal::Changes::Kind::changed, at, 1});
+
+        return true;
+    }
+
+    return false;
+}
+
+// Notes for every row of an entry the stage of the operation that works on it or on a folder it
+// lies in (the first such operation), for `occupied_at`.
+void FolderCard::Rows::mark_occupied() {
+    occupied_rows_.assign(rows_.size(), std::nullopt);
+
+    if (occupied_.empty()) return;
+
+    for (std::size_t at = 0; at < rows_.size(); ++at) {
+        const Row& row = rows_[at];
+
+        if (row.up || row.volume || row.place || row.pending) continue;
+
+        const auto found = std::find_if(occupied_.begin(), occupied_.end(), [&row](const Occupied& taken) { return row.entry.where.within(taken.where); });
+
+        if (found != occupied_.end()) occupied_rows_[at] = found->stage;
+    }
+}
+
 // Puts the row of a folder still to be named (`Row::pending`, empty) at `at`, the one there was
 // taken away first; none takes it away. The views hear the row come and go.
 void FolderCard::Rows::pend(std::optional<std::size_t> at) {
@@ -128,6 +192,7 @@ void FolderCard::Rows::pend(std::optional<std::size_t> at) {
 
         pending_.reset();
         rows_.erase(rows_.begin() + static_cast<std::ptrdiff_t>(was));
+        mark_occupied();
         tell(tal::Changes{tal::Changes::Kind::removed, was, 1});
     }
 
@@ -140,6 +205,7 @@ void FolderCard::Rows::pend(std::optional<std::size_t> at) {
     made.pending = true;
     rows_.insert(rows_.begin() + static_cast<std::ptrdiff_t>(row), std::move(made));
     pending_ = row;
+    mark_occupied();
     tell(tal::Changes{tal::Changes::Kind::inserted, row, 1});
 }
 
@@ -212,10 +278,11 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
         case 0: {
             const bool gone = !one.up && cut_.contains(compared(one.entry.where));
             const bool away = !one.up && carried_.contains(compared(one.entry.where));
+            const bool occupied = occupied_at(row).has_value();
 
             const std::string name = one.up ? said::folder::up() : std::string{one.entry.where.name()};
 
-            return tal::Entry{name, away ? "source" : gone ? "cut" : folder ? "folder" : "", one.up ? std::vector<tal::Mark>{} : filter_.found(name).value_or(std::vector<tal::Mark>{}),
+            return tal::Entry{name, occupied ? "occupied" : away ? "source" : gone ? "cut" : folder ? "folder" : "", one.up ? std::vector<tal::Mark>{} : filter_.found(name).value_or(std::vector<tal::Mark>{}),
                               tal::Elide::end, false};
         }
         default: break;

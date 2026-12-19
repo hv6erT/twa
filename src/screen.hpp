@@ -152,6 +152,8 @@ public:
 
     void hold_logs();
 
+    void show_occupied();
+
     [[nodiscard]] PropertiesCard* properties_card() const;
 
     [[nodiscard]] bool copy_properties();

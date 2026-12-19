@@ -137,21 +137,24 @@ pyta: zastąp, zachowaj oba, scal dwa foldery, pomiń, a odpowiedź może obowi�
 
 Karta „Zadania” ma na górze bieżące zadanie: co robi, skąd, który plik teraz, pasek, ilość, tempo i
 czas do końca, z przyciskami Zawieś i Przerwij. Pod nim grupy Trwa, Zawieszone, W kolejce
-(numerowane w kolejności wykonania) i Zakończone; ikona mówi stan (► trwa, ◌ liczy, ? pyta,
-‖ zawieszone, ◷ czeka, ✓ gotowe, ✗ nieudane, ■ przerwane), a szary wiersz pod zadaniem powód (na
-który dysk czeka, o co pyta, czemu się nie udało, ile zdążyło). Spacja zawiesza i wznawia,
-Ctrl+Spacja wszystkie: zawieszone zadanie zwalnia swój dysk, kopia staje w środku pliku, a
-wznowione czeka, aż dysk będzie wolny. Dokańczania i cofania przerwanego wrzucania albo
-porządkowania zawiesić się nie da. Alt+↑ ↓, Alt+Home i przeciąganie zmieniają kolejność czekających,
-ale nie przed zadanie, od którego zależą (pracują na tych samych plikach). Del usuwa zadanie, które
-czeka; przy trwającym albo zawieszonym pyta, bo przerwanego nie da się wznowić. Zakończone mówią
-w czasie przeszłym, co zrobiły („Wrzucono 4 pozycje do Filmy”); czyści je przycisk „Wyczyść
-zakończone” u dołu karty albo Ctrl+Del. Przegląd biblioteki zostaje wśród zakończonych jako
-przekazany, a zatwierdzone zmiany idą jako osobne zadanie „Porządkowanie: <biblioteka>”; Enter na
-nim otwiera historię biblioteki, skąd Ctrl+Z je cofa. Ctrl+Enter pokazuje cel zadania w panelu,
-prawy przycisk otwiera menu zadania. Na
-dolnej belce pasek bieżącego zadania (pierwszeństwo ma to, które pyta; kliknięcie je otwiera),
-procent i liczba pozostałych, a po końcu kolejki przez chwilę jego wynik. Paski idą co 1%.
+(numerowane w kolejności wykonania) i Zakończone; ikona mówi stan (► trwa, ◌ liczy, ? pyta, ‖
+zawieszone, ◷ czeka, ✓ gotowe, ✗ nieudane, ■ przerwane), a szary wiersz pod zadaniem powód (na który
+dysk czeka, o co pyta, czemu się nie udało, ile zdążyło). Spacja zawiesza i wznawia, Ctrl+Spacja
+wszystkie: zawieszone zadanie zwalnia swój dysk, kopia staje w środku pliku, a wznowione czeka, aż
+dysk będzie wolny. Dokańczania i cofania przerwanego wrzucania albo porządkowania zawiesić się nie
+da. Alt+↑ ↓, Alt+Home i przeciąganie zmieniają kolejność czekających, ale nie przed zadanie, od
+którego zależą (pracują na tych samych plikach). Del usuwa zadanie, które czeka; przy trwającym albo
+zawieszonym pyta, bo przerwanego nie da się wznowić. Zakończone mówią w czasie przeszłym, co zrobiły
+(„Wrzucono 4 pozycje do Filmy”); czyści je przycisk „Wyczyść zakończone” u dołu karty albo Ctrl+Del.
+Przegląd biblioteki zostaje wśród zakończonych jako przekazany, a zatwierdzone zmiany idą jako
+osobne zadanie „Porządkowanie: <biblioteka>”; Enter na nim otwiera historię biblioteki, skąd Ctrl+Z
+je cofa. Ctrl+Enter pokazuje cel zadania w panelu, prawy przycisk otwiera menu zadania. Na dolnej
+belce pasek bieżącego zadania (pierwszeństwo ma to, które pyta; kliknięcie je otwiera), procent i
+liczba pozostałych, a po końcu kolejki przez chwilę jego wynik. Paski idą co 1%. To, na czym zadanie
+pracuje (źródła i to, czym się stają), jest w kartach folderów wyszarzone, a w miejscu znaku rodzaju
+stoi znak etapu zadania (► trwa, ◷ czeka, ‖ zawieszone). Dopóki zadanie jest w kolejce, tego nie da
+się przenieść, wyciąć, przemianować, wyrzucić ani przeciągnąć i nic nie wpada do takiego folderu;
+kopiować i otwierać wolno. Plik, który rośnie w pokazanym folderze, odświeża tylko swój wiersz.
 
 Każda zmiana trafia do dziennika (Alt+Z). Ctrl+Z cofa ostatnią, Ctrl+Y ją ponawia; wpis dziennika
 cofa się w całości.

@@ -170,7 +170,8 @@ void FolderView::Grid::draw_row(tal::Canvas& onto, std::size_t row, tal::States 
 // The rows of `owner`'s card as its table shows them: in a plain folder (`signed_kinds`) first a
 // column of the sign of each entry's kind (`FolderCard::kind_at`: the glyph "kind.<kind>", in the
 // part "kind-<kind>" unless the row is marked or aimed at, whose look it takes), then the card's
-// columns; elsewhere the card's columns alone. It tells what the card's rows tell.
+// columns; elsewhere the card's columns alone. An entry the queue works on shows the stage of its
+// operation instead (`entry`). It tells what the card's rows tell.
 FolderView::Signed::Signed(FolderView& owner) : owner_(owner) {
     told_ = owner.folder().rows()->on<tal::Changes>([this](tal::Changes& what) { tell(tal::Changes{what.kind, what.from, what.count}); });
 }
@@ -178,9 +179,15 @@ FolderView::Signed::Signed(FolderView& owner) : owner_(owner) {
 // As many as the card's.
 std::size_t FolderView::Signed::rows() const { return owner_.folder().rows()->rows(); }
 
-// The sign of the kind in the first column of a plain folder, the card's columns after it.
+// The sign of the kind in the first column of a plain folder, the card's columns after it. In place
+// of the sign of the kind, or of the state of a library, the row of an entry the queue works on has
+// the sign of the stage of its operation (the glyph "queue.<stage>"), in the part "occupied-sign".
 tal::Entry FolderView::Signed::entry(std::size_t row, std::size_t column) const {
     const std::shared_ptr<tal::Model> card = owner_.folder().rows();
+    const bool signs = owner_.signed_kinds() || owner_.folder().recognition() != nullptr;
+
+    if (const std::optional<Stage> stage = owner_.folder().occupied_at(row); stage && column == 0 && signs)
+        return tal::Entry{std::string{owner_.glyph("queue." + std::string{stage_name(*stage)})}, "occupied-sign", {}, tal::Elide::none, false};
 
     if (!owner_.signed_kinds()) return card->entry(row, column);
 

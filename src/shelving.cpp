@@ -1060,9 +1060,14 @@ tal::Task<void> write_seen(std::shared_ptr<Seen> seen) {
 // stays while they stay as they were (the same size and time of change; another folder starts
 // anew), those gone go, and the rest wait for their turn, which comes in the background (with
 // `again`, every one: "Refresh" reads the disk anew past what was seen of it). In a library of
-// memories the places those staying go to are claimed again, the folders listed anew.
+// memories the places those staying go to are claimed again, the folders listed anew. In the same
+// folder, while the disk is read, what is under way goes on: only the entries that came meanwhile
+// are read, by a pass of their own beside it (`runs_`), and while the sources are asked with
+// nothing new to read, the asking goes on too.
 void Recognition::start(const tal::Path& folder, const std::vector<tal::fs::Entry>& entries, bool again) {
-    if (!folder.same(folder_)) {
+    const bool same = folder.same(folder_);
+
+    if (!same) {
         results_.clear();
         stamps_.clear();
     }
@@ -1096,11 +1101,32 @@ void Recognition::start(const tal::Path& folder, const std::vector<tal::fs::Entr
 
     for (const auto& [name, one] : results_) claim(one);
 
+    if (same && !again && (running_ || asking_)) {
+        std::erase_if(waiting, [this](const tal::fs::Entry& one) { return pending_.contains(std::string{one.where.name()}); });
+
+        if (waiting.empty() || running_) {
+            for (const tal::fs::Entry& one : waiting) pending_.insert(std::string{one.where.name()});
+
+            if (!waiting.empty()) {
+                ++runs_;
+                works_.run(recognize(std::move(waiting), generation_, false));
+            }
+
+            tell_recognizing();
+
+            return;
+        }
+    }
+
     keep_replies();
     ++generation_;
     works_.cancel();
     asking_ = false;
     running_ = !waiting.empty();
+    runs_ = running_ ? 1 : 0;
+    pending_.clear();
+
+    for (const tal::fs::Entry& one : waiting) pending_.insert(std::string{one.where.name()});
 
     if (running_) works_.run(recognize(std::move(waiting), generation_, again));
     else begin_asking(false);
@@ -1119,6 +1145,8 @@ void Recognition::stop() {
     ++generation_;
     works_.cancel();
     running_ = false;
+    runs_ = 0;
+    pending_.clear();
     asking_ = false;
     tell_recognizing();
 }
@@ -1328,10 +1356,13 @@ tal::Task<void> Recognition::read_batch(std::shared_ptr<Batch> batch, std::uint6
     co_await finish(generation);
 }
 
-// Ends the recognition from the disk: in a library of films runs of numbered names taken as
-// episodes (`number_runs`), told, what was seen written to the library, then the sources asked of
-// what the disk does not settle. Nothing once another start or a stop came (`generation`).
+// Ends a pass of the recognition from the disk; once the last of them ends (`runs_`), in a library of
+// films runs of numbered names taken as episodes (`number_runs`), told, what was seen written to the
+// library, then the sources asked of what the disk does not settle. Nothing once another start or a
+// stop came (`generation`).
 tal::Task<void> Recognition::finish(std::uint64_t generation) {
+    if (runs_ > 0 && --runs_ > 0) co_return;
+
     running_ = false;
 
     if (library_.holding == Holding::films) number_runs();
@@ -1396,8 +1427,11 @@ void Recognition::number_runs() {
     }
 }
 
-// Puts `made` as what is recognized of the entry `name`, when it is still one of the folder.
+// Puts `made` as what is recognized of the entry `name`, when it is still one of the folder; it
+// waits to be read no more (`pending_`).
 void Recognition::put(const std::string& name, Recognized made) {
+    pending_.erase(name);
+
     if (const auto at = results_.find(name); at != results_.end()) at->second = std::move(made);
 }
 

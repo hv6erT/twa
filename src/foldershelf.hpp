@@ -15,6 +15,7 @@
 
 #include "item.hpp"
 #include "library.hpp"
+#include "operations.hpp"
 #include "shelving.hpp"
 #include "stepping.hpp"
 #include "tidying.hpp"
@@ -49,6 +50,8 @@ public:
     void shelve(tal::Path folder);
 
     void leave();
+
+    void set_occupied(std::vector<Occupied> taken) { occupied_ = std::move(taken); }
 
     void mark_again() { again_ = true; }
 
@@ -117,6 +120,7 @@ private:
     bool erasing_ = false;
     std::shared_ptr<std::set<std::string>> spared_ = std::make_shared<std::set<std::string>>();
     std::shared_ptr<const std::set<std::string>> held_ = std::make_shared<std::set<std::string>>();
+    std::vector<Occupied> occupied_;
     tal::Bell bell_;
     tal::Hook recognizing_;
     tal::Scope shelves_;

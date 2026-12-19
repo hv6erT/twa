@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -58,6 +59,13 @@ struct Alteration {
 class Operations;
 
 struct TidyLog;
+
+struct Occupied {
+    tal::Path where;
+    Stage stage = Stage::waiting;
+
+    friend bool operator==(const Occupied&, const Occupied&) = default;
+};
 
 class Fetching {
 public:
@@ -220,6 +228,8 @@ public:
     [[nodiscard]] std::optional<std::chrono::seconds> remaining() const;
 
     [[nodiscard]] std::vector<tal::Path> places(bool writing) const;
+
+    [[nodiscard]] std::vector<tal::Path> occupied() const;
 
     [[nodiscard]] tal::Path destination() const;
 
@@ -406,6 +416,12 @@ public:
 
     [[nodiscard]] std::optional<tal::Path> awaited(const Operation& one) const;
 
+    [[nodiscard]] std::vector<Occupied> occupied() const;
+
+    [[nodiscard]] bool occupies(const tal::Path& one) const;
+
+    [[nodiscard]] bool encloses(const tal::Path& one) const;
+
     [[nodiscard]] std::size_t rows() const override;
 
     [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override;
@@ -430,6 +446,8 @@ private:
 [[nodiscard]] std::string progressed(const Operation& one);
 
 [[nodiscard]] std::string staged(Stage one);
+
+[[nodiscard]] std::string_view stage_name(Stage stage);
 
 [[nodiscard]] std::string reasoned(const Operation& one, const Operations& queue);
 

@@ -819,8 +819,9 @@ void FolderCard::mark_alone(std::size_t row) {
 }
 
 // The entries of `row` carried away with the mouse: all the marked ones when it is marked, else its
-// own, which becomes the only one marked (`mark_alone`); nothing from the way up or a volume. They
-// show carried (`Rows::set_carried`) until they land (`tell_landed`).
+// own, which becomes the only one marked (`mark_alone`), but none the queue works on (`occupies`);
+// nothing from the way up or a volume. They show carried (`Rows::set_carried`) until they land
+// (`tell_landed`).
 std::vector<tal::fs::Entry> FolderCard::lift(std::size_t row) {
     if (!markable(row)) return {};
 
@@ -828,6 +829,10 @@ std::vector<tal::fs::Entry> FolderCard::lift(std::size_t row) {
 
     std::vector<tal::fs::Entry> made = marked();
     std::set<std::string> away;
+
+    std::erase_if(made, [this](const tal::fs::Entry& one) { return occupies(one.where); });
+
+    if (made.empty()) return {};
 
     for (const tal::fs::Entry& one : made) away.insert(compared(one.where));
 
@@ -1023,6 +1028,44 @@ void FolderCard::cut(const std::vector<tal::Path>& paths) {
     rows_->cut(std::move(kept));
 }
 
+// The entries the queue works on, `taken`, each with the stage of its operation: their rows and the
+// rows of what is in them show so (`occupied_at`), the library recognizes none of them
+// (`FolderShelf::set_occupied`), and the entries of the rows no longer worked on are looked at again
+// and recognized (`take_freed`), the cursor left where it is.
+void FolderCard::set_occupied(std::vector<Occupied> taken) {
+    std::vector<tal::Path> freed;
+    std::vector<bool> were(rows_->rows());
+
+    for (std::size_t at = 0; at < were.size(); ++at) were[at] = rows_->occupied_at(at).has_value();
+
+    shelf_.set_occupied(taken);
+    rows_->set_occupied(std::move(taken));
+
+    for (std::size_t at = 0; at < were.size(); ++at)
+        if (were[at] && !rows_->occupied_at(at)) freed.push_back(rows_->at(at).entry.where);
+
+    if (!freed.empty() && !reading_ && watching_ != 0) watches_.run(take_freed(std::move(freed), watching_));
+}
+
+// The entries `freed`, which the queue no longer works on, looked at again as they ended
+// (`restate_entries`), then, in a library, recognized: the recognition goes on with them
+// (`Recognition::start`).
+tal::Task<void> FolderCard::take_freed(std::vector<tal::Path> freed, std::uint64_t generation) {
+    co_await restate_entries(std::move(freed), generation);
+
+    if (generation == watching_ && !reading_ && recognition() != nullptr) shelf_.shelve(folder_);
+}
+
+// The stage of the operation that works on the entry of `row` or on a folder it lies in, or none.
+std::optional<Stage> FolderCard::occupied_at(std::size_t row) const { return rows_->occupied_at(row); }
+
+// Whether the queue works on `one`, on something in it, or on what holds it: then nothing else may
+// change it (`Operations::occupies`).
+bool FolderCard::occupies(const tal::Path& one) const { return rows_->occupies(one); }
+
+// Whether `one` is an entry the queue works on, or lies in one: then nothing may go into it.
+bool FolderCard::encloses(const tal::Path& one) const { return rows_->encloses(one); }
+
 // The entries carried off the card landed, or the carrying was given up: they are no longer shown
 // carried, and `EntriesLanded` is told.
 void FolderCard::tell_landed() {
@@ -1080,6 +1123,8 @@ void FolderCard::start_reading(tal::Path to, std::optional<std::string> cursor, 
     wanted_ = to;
     wanted_cursor_ = cursor;
     reading_ = true;
+    reread_ = false;
+    restating_.clear();
     listing_more_ = false;
     tell_restated();
 
@@ -1271,6 +1316,19 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     }
 
     keep_watch(unwatched, offline, generation);
+    read_again_later();
+}
+
+// What the watch heard while the folder was read: a change of what stands reads it once more, and
+// otherwise the entries whose content changed are looked at again (`restate_entries`).
+void FolderCard::read_again_later() {
+    if (std::exchange(reread_, false)) {
+        refresh();
+
+        return;
+    }
+
+    if (!restating_.empty() && watching_ != 0) watches_.run(restate_entries(std::exchange(restating_, {}), watching_));
 }
 
 // The places of the network shown on this computer, under their heading, of the connections
@@ -1460,8 +1518,13 @@ void FolderCard::hear_parts() {
     parts_.add(reach_->on<Reached>([this](Reached& one) { start_reading(one.path, std::nullopt, Way::go, false); }));
 }
 
-// Watches `folder` (in the background: on a share that takes long) and reads it again whenever it
-// changes, while it is the one watched (`generation`); a folder that cannot be watched is not.
+// Watches `folder` (in the background: on a share that takes long) while it is the one watched
+// (`generation`); a folder that cannot be watched is not. What changes in what twa keeps in the
+// folder (`den`) is passed over, but not its coming or going. A change of the content of its
+// entries alone (a file growing as it is copied in) looks at those entries again
+// (`restate_entries`), the folder not read and its library not recognized anew; an entry made,
+// taken away or renamed reads the folder again. What comes while the folder is read waits for the
+// end of the read (`read_again_later`).
 tal::Task<void> FolderCard::watch(tal::Path folder, std::uint64_t generation) {
     tal::fs::Watch watch;
 
@@ -1480,7 +1543,52 @@ tal::Task<void> FolderCard::watch(tal::Path folder, std::uint64_t generation) {
 
         if (generation != watching_ || changes.empty()) co_return;
 
-        if (!reading_) refresh();
+        const tal::Path own = folder / den;
+        std::vector<tal::Path> touched;
+        bool standing = false;
+
+        const auto inside = [&own](const tal::Path& one) { return one.empty() || (one.within(own) && !one.same(own)); };
+
+        for (const tal::fs::Change& one : changes) {
+            const bool content = one.kind == tal::fs::Change::Kind::modified;
+
+            if ((inside(one.where) && inside(one.was)) || (content && (one.where.same(folder) || one.where.same(own)))) continue;
+
+            if (one.kind == tal::fs::Change::Kind::modified && one.where.parent().same(folder)) touched.push_back(one.where);
+            else standing = true;
+        }
+
+        if (reading_) {
+            reread_ = reread_ || standing;
+            restating_.insert(restating_.end(), touched.begin(), touched.end());
+        } else if (standing) {
+            refresh();
+        } else if (!touched.empty()) {
+            co_await restate_entries(std::move(touched), generation);
+        }
+    }
+}
+
+// The entries `touched` of the folder watched (`generation`), whose content changed, looked at
+// again: each takes its place in the card's entries and its row as it stands now (its size, its
+// days). One gone is passed over: its going is heard as such.
+tal::Task<void> FolderCard::restate_entries(std::vector<tal::Path> touched, std::uint64_t generation) {
+    for (const tal::Path& one : touched) {
+        std::optional<tal::fs::Entry> now;
+
+        try {
+            now = co_await files_->look(one);
+        } catch (const tal::Trouble&) {
+        }
+
+        if (generation != watching_ || reading_) co_return;
+
+        if (!now) continue;
+
+        for (tal::fs::Entry& kept : entries_)
+            if (kept.where.same(one)) kept = *now;
+
+        (void)rows_->restate(*now);
     }
 }
 

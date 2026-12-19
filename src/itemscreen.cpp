@@ -27,8 +27,16 @@ namespace twa {
 // (of films, asking the sources; of music, by the tags), from one folder outside it, the window of
 // their coming in (`IntakeForm`; of memories, by days, `MemoryForm`), every entry weighed there
 // before anything moves; anything else straight into the queue as before. A move of the `.twa`
-// of a library asks first (`FileActions::ask_about_den`).
+// of a library asks first (`FileActions::ask_about_den`). Nothing goes into what the queue works on
+// (`Operations::encloses`), and nothing it works on moves or comes into a library
+// (`Operations::occupies`).
 tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
+    if (operations_->encloses(to)) co_return;
+
+    if (kind == Operation::Kind::move) std::erase_if(entries, [this](const tal::fs::Entry& one) { return operations_->occupies(one.where); });
+
+    if (entries.empty()) co_return;
+
     if (const std::optional<std::size_t> at = den_of(entries); at && kind == Operation::Kind::move) {
         const tal::Path root = entries[*at].where.parent();
         bool library = false;
@@ -53,6 +61,11 @@ tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Fi
     }
 
     const bool library = found && found->second.found == Found::library;
+
+    if (library) std::erase_if(entries, [this](const tal::fs::Entry& one) { return operations_->occupies(one.where); });
+
+    if (entries.empty()) co_return;
+
     const bool music = library && found->second.library.holding == Holding::music;
     const tal::Path from = entries.empty() ? tal::Path{} : entries.front().where.parent();
     bool coming = library && !entries.empty();
@@ -295,6 +308,8 @@ std::shared_ptr<Operation> Screen::begin_review(const tal::Path& root, const Lib
     const std::vector<std::shared_ptr<Source>> films = music ? std::vector<std::shared_ptr<Source>>{} : consulted(false);
     auto intake = std::make_shared<Intake>(files_, root, library, options_->vetting(), options_->furnish(), films, music ? consulted(true) : std::vector<std::shared_ptr<Source>>{});
     std::shared_ptr<ImdbSource> imdb;
+
+    intake->set_occupied(operations_->occupied());
 
     for (const std::shared_ptr<Source>& one : every_source_)
         if (auto found_imdb = std::dynamic_pointer_cast<ImdbSource>(one)) imdb = found_imdb;

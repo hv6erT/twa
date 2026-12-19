@@ -428,6 +428,30 @@ std::vector<tal::Path> Operation::places(bool writing) const {
     return made;
 }
 
+// The entries the operation works on, which nothing else may change while it is in the queue: its
+// sources and what each becomes (of a copy or a move, the entry of its name in the target; of a
+// coming in, its places), and the places the steps it replays or finishes come from and go to;
+// never the whole target nor the root of a library, and nothing of a review.
+std::vector<tal::Path> Operation::occupied() const {
+    std::vector<tal::Path> made;
+
+    if (kind_ == Kind::review) return made;
+
+    for (const tal::fs::Entry& one : sources_) {
+        made.push_back(one.where);
+
+        if (target_ && aims_.empty()) made.push_back(*target_ / one.where.name());
+    }
+
+    for (const tal::Path& one : aims_) made.push_back(one);
+
+    for (const Trace& one : steps_)
+        for (const tal::Path& place : {one.from, one.to})
+            if (!place.empty()) made.push_back(place);
+
+    return made;
+}
+
 // Starts the work: the count first, then the sources one by one.
 void Operation::start() {
     stage_ = Stage::counting;
@@ -1737,6 +1761,44 @@ void Operations::stop_all() {
     for (const std::shared_ptr<Operation>& one : all) one->cancel();
 }
 
+// The entries the operations not finished yet work on (`Operation::occupied`), each with the stage
+// of its operation.
+std::vector<Occupied> Operations::occupied() const {
+    std::vector<Occupied> made;
+
+    for (const std::shared_ptr<Operation>& one : held_)
+        if (!one->finished())
+            for (tal::Path& where : one->occupied()) made.push_back(Occupied{std::move(where), one->stage()});
+
+    return made;
+}
+
+// Whether an operation not finished yet works on `one`, on something in it, or on what holds it:
+// then nothing else may change it.
+bool Operations::occupies(const tal::Path& one) const {
+    for (const std::shared_ptr<Operation>& held : held_) {
+        if (held->finished()) continue;
+
+        for (const tal::Path& where : held->occupied())
+            if (where.within(one) || one.within(where)) return true;
+    }
+
+    return false;
+}
+
+// Whether `one` is an entry an operation not finished yet works on, or lies in one: then nothing may
+// go into it.
+bool Operations::encloses(const tal::Path& one) const {
+    for (const std::shared_ptr<Operation>& held : held_) {
+        if (held->finished()) continue;
+
+        for (const tal::Path& where : held->occupied())
+            if (one.within(where)) return true;
+    }
+
+    return false;
+}
+
 // Pauses every operation that can be.
 void Operations::pause_all() {
     const std::vector<std::shared_ptr<Operation>> all = held_;
@@ -2090,6 +2152,22 @@ std::string reasoned(const Operation& one, const Operations& queue) {
         case Stage::done: return one.skipped().empty() ? std::string{} : said::operations::skipped(one.skipped().size(), std::to_string(one.skipped().size()));
         case Stage::counting:
         case Stage::running: return {};
+    }
+
+    return {};
+}
+
+// The name of `stage` in the glyphs of the signs (`queue.<name>`) and in the parts of the rows.
+std::string_view stage_name(Stage stage) {
+    switch (stage) {
+        case Stage::waiting: return "waiting";
+        case Stage::counting: return "counting";
+        case Stage::running: return "running";
+        case Stage::asking: return "asking";
+        case Stage::paused: return "paused";
+        case Stage::done: return "done";
+        case Stage::failed: return "failed";
+        case Stage::cancelled: return "cancelled";
     }
 
     return {};

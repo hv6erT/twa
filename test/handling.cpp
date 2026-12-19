@@ -1927,3 +1927,94 @@ TRIAL("The view of the queue: the percent keeps its cells as a digit comes") {
 
     OUGHT(going->stage() == Stage::done);
 }
+
+// What the queue works on: the move of b.txt into A, held on its way, and the move of A into Z,
+// waiting after it. In the folder card both rows are faint with the sign of the stage of their
+// operation, c.txt is not. Neither can be thrown away, renamed, cut or carried with the mouse, and
+// nothing carried goes into A; b.txt can still be copied. Once the queue is done, the rows are free.
+TRIAL("Occupied: what the queue works on, faint with its stage, left alone") {
+    Desk desk;
+    Scene scene{{.screen = {100, 30}}};
+
+    furnish(desk);
+    desk.make_folder("/home/Z");
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
+    FolderCard& folder = shown.folder(1);
+    twa::Operations& queue = shown.screen->operations();
+    const tal::Port<tal::fs::Files> files{desk.slow};
+    const auto entry = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})).value(); };
+
+    desk.slow->freeze();
+    (void)queue.add(Operation::Kind::move, files, {entry("/home/b.txt")}, Path{"/home/A"});
+    (void)queue.add(Operation::Kind::move, files, {entry("/home/A")}, Path{"/home/Z"});
+    settle(desk, scene);
+
+    auto& view = dynamic_cast<twa::FolderView&>(*shown.screen->workspace().active()->view());
+    const auto stage_of = [&folder](const char* name) {
+        folder.point(name);
+
+        return folder.occupied_at(folder.cursor());
+    };
+
+    OUGHT(stage_of("b.txt").has_value() && stage_of("b.txt") != Stage::waiting);
+    SAME(stage_of("A"), std::optional<Stage>{Stage::waiting});
+    OUGHT(!stage_of("c.txt").has_value());
+
+    folder.point("b.txt");
+    settle(desk, scene);
+
+    SAME(view.table().model().entry(folder.cursor(), 0).part, std::string{"occupied-sign"});
+    SAME(view.table().model().entry(folder.cursor(), 1).part, std::string{"occupied"});
+
+    scene.press(Key{Code::remove});
+    scene.press(Key{Code::f2});
+    settle(desk, scene);
+
+    SAME(queue.all().size(), std::size_t{2});
+    OUGHT(!folder.naming().has_value());
+
+    scene.press(Key{U'x', Mods{.ctrl = true}});
+    settle(desk, scene);
+
+    OUGHT(!desk.clipboard->files.has_value());
+
+    scene.press(Key{U'c', Mods{.ctrl = true}});
+    settle(desk, scene);
+
+    OUGHT(desk.clipboard->files == (tal::Handed{{Path{"/home/b.txt"}}, tal::Handing::copy}));
+
+    const std::optional<Spot> b = scene.where("b.txt");
+    const std::optional<Spot> a = scene.where(" A ");
+    const std::optional<Spot> c = scene.where("c.txt");
+
+    OUGHT(b.has_value() && a.has_value() && c.has_value());
+
+    if (!b || !a || !c) return;
+
+    shown.document.mouse(Press::down, MouseButton::left, *b);
+    shown.document.mouse(Press::move, MouseButton::left, Spot{b->x + 3, b->y + 3});
+    scene.wait(0ms);
+
+    OUGHT(shown.document.carried() == nullptr);
+
+    shown.document.mouse(Press::up, MouseButton::left, Spot{b->x + 3, b->y + 3});
+    shown.document.mouse(Press::down, MouseButton::left, *c);
+    shown.document.mouse(Press::move, MouseButton::left, Spot{a->x + 1, a->y});
+    scene.wait(0ms);
+
+    OUGHT(shown.document.carried() != nullptr);
+    OUGHT(!view.aimed().has_value());
+
+    shown.document.mouse(Press::up, MouseButton::left, Spot{a->x + 1, a->y});
+    settle(desk, scene);
+
+    SAME(queue.all().size(), std::size_t{2});
+
+    desk.slow->thaw();
+    settle(desk, scene);
+
+    OUGHT(there(desk, "/home/Z/A/b.txt"));
+    OUGHT(!stage_of("Z").has_value());
+    OUGHT(!stage_of("c.txt").has_value());
+}

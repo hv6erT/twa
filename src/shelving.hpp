@@ -250,6 +250,8 @@ private:
     std::map<std::string, Recognized> results_;
     MemoryPlaces places_;
     bool running_ = false;
+    std::size_t runs_ = 0;
+    std::set<std::string> pending_;
     std::uint64_t generation_ = 0;
     tal::Bell bell_;
     tal::Scope works_;

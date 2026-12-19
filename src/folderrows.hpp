@@ -13,6 +13,7 @@
 
 #include "filter.hpp"
 #include "folder.hpp"
+#include "operations.hpp"
 #include "shelving.hpp"
 
 namespace twa {
@@ -43,6 +44,16 @@ public:
 
     void set_carried(std::set<std::string> paths);
 
+    void set_occupied(std::vector<Occupied> taken);
+
+    [[nodiscard]] std::optional<Stage> occupied_at(std::size_t row) const;
+
+    [[nodiscard]] bool occupies(const tal::Path& one) const;
+
+    [[nodiscard]] bool encloses(const tal::Path& one) const;
+
+    [[nodiscard]] bool restate(const tal::fs::Entry& one);
+
     void recall(bool on) { recalled_ = on; }
 
     void pend(std::optional<std::size_t> at);
@@ -64,12 +75,16 @@ private:
 
     [[nodiscard]] tal::Entry shelved(const Row& one, std::size_t column) const;
 
+    void mark_occupied();
+
     std::vector<Row> rows_;
     std::shared_ptr<const Recognition> recognition_;
     Columns columns_;
     bool bytes_ = false;
     std::set<std::string> cut_;
     std::set<std::string> carried_;
+    std::vector<Occupied> occupied_;
+    std::vector<std::optional<Stage>> occupied_rows_;
     Filter filter_;
     std::optional<std::size_t> pending_;
     bool recalled_ = false;

@@ -230,6 +230,8 @@ public:
 
     [[nodiscard]] bool throwable(std::size_t item) const;
 
+    void set_occupied(std::vector<Occupied> taken);
+
     void throw_out(std::size_t item, std::string named);
 
     void mark_doubles(std::size_t item, const std::vector<std::string>& places, bool on);
@@ -339,6 +341,8 @@ private:
 
     [[nodiscard]] tal::Task<void> shelve_thrown(std::size_t item, std::string named);
 
+    [[nodiscard]] bool occupied(const tal::Path& one) const;
+
     [[nodiscard]] std::optional<std::uint64_t> decision_measure(const Item& one) const;
 
     [[nodiscard]] std::optional<std::string> decision_key_of(const Item& one) const;
@@ -400,6 +404,7 @@ private:
     bool running_ = false;
     tal::Bell bell_;
     tal::Hook heard_;
+    std::vector<Occupied> occupied_;
     tal::Scope works_;
 };
 

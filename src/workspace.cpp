@@ -1050,19 +1050,20 @@ void Workspace::light(const Pane* pane) {
 }
 
 // Whether `pane` takes `entries`: it shows a folder of the same files (not this computer) that
-// takes them (`takes`).
+// takes them (`takes`) and that the queue does not work on (`FolderCard::encloses`).
 bool Workspace::receives(Pane& pane, const EntriesCarried& entries) const {
     const auto* view = dynamic_cast<const FolderView*>(pane.view());
 
     if (view == nullptr || view->folder().computer() || view->folder().files().shared() != entries.files.shared()) return false;
 
-    return takes(view->folder().folder(), entries);
+    return takes(view->folder().folder(), entries) && !view->folder().encloses(view->folder().folder());
 }
 
 // The row of a folder (or "..") under `screen`, a spot of the screen in `pane`, in a view of a
 // folder of the same files as `entries`: the folder they would go into there
-// (`FolderCard::destination`) and whether it takes them (`takes`); in a tree of the same files, the
-// folder of the row (`PlacesTree::place`); none elsewhere.
+// (`FolderCard::destination`) and whether it takes them (`takes`, not into what the queue works on,
+// `FolderCard::encloses`); in a tree of the same files, the folder of the row
+// (`PlacesTree::place`); none elsewhere.
 std::optional<Workspace::Landing> Workspace::landing(Pane& pane, const EntriesCarried& entries, tal::Spot screen) const {
     if (const auto* tree = dynamic_cast<const TreeView*>(pane.view())) {
         if (tree->tree_card().files().shared() != entries.files.shared()) return std::nullopt;
@@ -1087,7 +1088,7 @@ std::optional<Workspace::Landing> Workspace::landing(Pane& pane, const EntriesCa
 
     if (!folder) return std::nullopt;
 
-    const bool fits = takes(*folder, entries);
+    const bool fits = takes(*folder, entries) && !view->folder().encloses(*folder);
 
     return Landing{*row, std::move(*folder), fits};
 }

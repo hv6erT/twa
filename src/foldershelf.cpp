@@ -1,5 +1,7 @@
 #include "foldershelf.hpp"
 
+#include <algorithm>
+#include <iterator>
 #include <utility>
 
 #include "tal/trouble.hpp"
@@ -51,10 +53,10 @@ void FolderShelf::set_reads(Reads how) {
 
 // Finds whether `folder` lies in a library (what was found kept, `found`) and, when it does,
 // recognizes the entries in the background (`Recognition`, the one there was for the same library
-// going on; the sources asked in a library of films only), the card showing the columns of a
-// library (`Reshelved`) and its rows anew as the recognition goes; else the card shows plain
-// entries again. Then finds a tidying that stopped there and what lies in its trash past its days.
-// Nothing once the card went elsewhere (`generation`).
+// going on; the sources asked in a library of films only; none the queue works on, `occupied_`),
+// the card showing the columns of a library (`Reshelved`) and its rows anew as the recognition
+// goes; else the card shows plain entries again. Then finds a tidying that stopped there and what
+// lies in its trash past its days. Nothing once the card went elsewhere (`generation`).
 tal::Task<void> FolderShelf::find_library(tal::Path folder, std::uint64_t generation) {
     std::optional<std::pair<tal::Path, Shelf>> found;
 
@@ -92,7 +94,13 @@ tal::Task<void> FolderShelf::find_library(tal::Path folder, std::uint64_t genera
         if (found->second.library.holding == Holding::films) recognition_->consult(sources_);
     }
 
-    recognition_->start(folder_, entries_, std::exchange(again_, false));
+    std::vector<tal::fs::Entry> free;
+
+    std::copy_if(entries_.begin(), entries_.end(), std::back_inserter(free), [this](const tal::fs::Entry& one) {
+        return std::none_of(occupied_.begin(), occupied_.end(), [&one](const Occupied& taken) { return one.where.within(taken.where); });
+    });
+
+    recognition_->start(folder_, free, std::exchange(again_, false));
     tell_reshelved(Reshelved::What::rows);
     tell_restated();
 

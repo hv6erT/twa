@@ -288,6 +288,47 @@ TRIAL("Shelving: the recognition waits on the disk, Esc leaving it going") {
     QUIETED(desk.loop);
 }
 
+// A film that comes into the folder while the disk is read leaves the reading going: it is
+// recognized by a pass of its own, the film waiting on the disk is not read anew, and the
+// recognition ends once both passes did.
+TRIAL("Shelving: a film coming in while the disk is read, recognized beside it") {
+    Desk desk;
+    Scene scene{{.screen = {120, 20}}};
+    tal::Document document{scene.time()};
+
+    shelve(desk);
+    desk.slow->held_folders = {Path{"/Filmy/Alien (1979)"}.text()};
+
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.slow}, Path{"/Filmy"});
+    FolderCard& folder = *card;
+    (void)viewed(document, card);
+
+    scene.show(document);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(folder.recognition() != nullptr && folder.recognition()->running());
+    SAME(desk.slow->waiting(), 1);
+
+    desk.write_file("/Filmy/Ronin (1998).mkv", "r");
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(folder.recognition()->running());
+    SAME(desk.slow->waiting(), 1);
+    OUGHT(standing(folder, "Ronin (1998).mkv") != Standing::waiting);
+    SAME(standing(folder, "Alien (1979)"), Standing::waiting);
+
+    desk.slow->held_folders.clear();
+    desk.slow->release();
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(!folder.recognition()->running());
+    SAME(standing(folder, "Alien (1979)"), Standing::placed);
+    SAME(folder.recognition()->counted(Standing::waiting), std::size_t{0});
+}
+
 // What a description of a film (.nfo) says besides its runtime: its year (<year>, else the year of
 // <premiered>), and the numbers of its film at TMDB and IMDb, in the tags of Kodi or in the
 // addresses of their pages; lengths as hours and minutes. The numbers a name gives in brackets of

@@ -1,5 +1,8 @@
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -76,6 +79,27 @@ std::string under(const FolderCard& folder) {
 
 // A view of `card` put in `document`.
 FolderView& viewed(Document& document, const std::shared_ptr<FolderCard>& card) { return static_cast<FolderView&>(document.children().add(card->viewed())); }
+
+// Files in memory that count the folders they list and the entries they look at.
+class Counting final : public tal::fs::Memory {
+public:
+    // Lists as memory does, counted.
+    tal::Task<std::vector<tal::fs::Entry>> list(const Path& folder) override {
+        ++lists[folder.text()];
+
+        return Memory::list(folder);
+    }
+
+    // Looks as memory does, counted.
+    tal::Task<std::optional<tal::fs::Entry>> look(const Path& one) override {
+        ++looks[one.text()];
+
+        return Memory::look(one);
+    }
+
+    std::map<std::string, std::size_t> lists;
+    std::map<std::string, std::size_t> looks;
+};
 
 }
 
@@ -501,6 +525,56 @@ TRIAL("FolderView: marks by keys and clicks, kept over a new read and a change o
     QUIETED(desk.loop);
 
     SAME(under(folder), std::string{"a1.txt"});
+}
+
+// A file that grows in the folder shown, as one copied in does: its row follows its size, the
+// entry alone looked at again, the folder not listed anew. What twa keeps in the folder (.twa) is
+// passed over; a file made in it lists the folder once.
+TRIAL("FolderView: a file growing in it looked at alone, .twa passed over") {
+    Desk desk;
+    Scene scene{{.screen = {60, 12}}};
+    Document document{scene.time()};
+    auto counting = std::make_shared<Counting>();
+
+    desk.memory = counting;
+    furnish(desk);
+    desk.make_folder("/home/.twa");
+
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{counting}, Path{"/home"});
+    FolderCard& folder = *card;
+    (void)viewed(document, card);
+
+    scene.show(document);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    const std::size_t listed = counting->lists["/home"];
+
+    OUGHT(listed > 0);
+
+    for (const char* grown : {"0123456789ab", "0123456789abcdef", "0123456789abcdefghij"}) {
+        desk.write_file("/home/c.txt", grown);
+        QUIETED(desk.loop);
+    }
+
+    folder.point("c.txt");
+
+    SAME(counting->lists["/home"], listed);
+    OUGHT(counting->looks["/home/c.txt"] >= 1);
+    SAME(folder.current().value_or(tal::fs::Entry{}).size, std::uint64_t{20});
+
+    desk.write_file("/home/.twa/seen.json", "{}");
+    QUIETED(desk.loop);
+
+    SAME(counting->lists["/home"], listed);
+
+    desk.write_file("/home/d.txt", "new");
+    QUIETED(desk.loop);
+
+    SAME(counting->lists["/home"], listed + 1);
+    const std::vector<std::string> names = folder.names();
+
+    OUGHT(std::find(names.begin(), names.end(), std::string{"d.txt"}) != names.end());
 }
 
 // The kind of an entry for its sign: a folder, or a link to one, by its type; a file by its ending,
