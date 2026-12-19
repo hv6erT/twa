@@ -587,7 +587,8 @@ TRIAL("Reviewing: a second copy suggested to remove, thrown away and taken back"
     SAME(shown.window->suggestions()->marks().front().mark, twa::Mark::keep);
 }
 
-// A click on the box of an item turns it out and in, as Space does.
+// A click on the box of an item turns it out and in, as Space does; on the box of a copy suggested
+// to remove, it marks the copy to go.
 TRIAL("Reviewing: a click on the box turns an item out and in") {
     Desk desk;
     Scene scene{{.screen = {150, 46}}};
@@ -621,6 +622,18 @@ TRIAL("Reviewing: a click on the box turns an item out and in") {
     shown.settle();
 
     OUGHT(shown.item("Ronin (1998)").chosen);
+
+    const std::optional<tal::Spot> copy = scene.where("✕ Upał (1995)");
+
+    OUGHT(copy.has_value() && !shown.item("Upał (1995)").removed);
+
+    if (!copy) return;
+
+    scene.wait(1s);
+    scene.click(tal::Spot{copy->x - 2, copy->y});
+    shown.settle();
+
+    OUGHT(shown.item("Upał (1995)").removed);
 }
 
 // The disk of the library read whole before the sources are asked: with the network held, its three
