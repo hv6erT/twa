@@ -161,6 +161,7 @@
     "copy-to": "Alt+C",
     "move-to": "Alt+M",
     "link": "Alt+J",
+    "eject": "Alt+X",
     "trash": "Del",
     "erase": "Shift+Del",
     "trash-go": "",

@@ -23,7 +23,7 @@ namespace {
 bool same_volumes(const std::vector<tal::fs::Volume>& one, const std::vector<tal::fs::Volume>& other) {
     const auto same = [](const tal::fs::Volume& was, const tal::fs::Volume& now) {
         return was.where.text() == now.where.text() && was.source == now.source && was.label == now.label && was.format == now.format && was.remote == now.remote &&
-               was.removable == now.removable && was.total == now.total && was.free == now.free;
+               was.removable == now.removable && was.total == now.total && was.free == now.free && was.ejectable == now.ejectable;
     };
 
     return std::equal(one.begin(), one.end(), other.begin(), other.end(), same);
@@ -222,15 +222,16 @@ std::optional<FileKind> FolderCard::kind_at(std::size_t row) const {
     return one.up ? FileKind::up : file_kind(one.entry);
 }
 
-// The name of the sign of the row `row` (the glyph "kind.<name>"): the kind of an entry, a drive for
-// a volume, the sign of a folder of this computer, "folder" for a favourite or a folder visited
-// most, "network" for a share or a server, "add" for adding a place; none for a heading.
+// The name of the sign of the row `row` (the glyph "kind.<name>"): the kind of an entry, a drive
+// for a volume ("eject" for one that can be ejected), the sign of a folder of this computer,
+// "folder" for a favourite or a folder visited most, "network" for a share or a server, "add" for
+// adding a place; none for a heading.
 std::optional<std::string> FolderCard::sign_at(std::size_t row) const {
     if (row >= rows_->rows()) return std::nullopt;
 
     const Rows::Row& one = rows_->at(row);
 
-    if (one.volume) return std::string{"drive"};
+    if (one.volume) return std::string{one.volume->ejectable ? "eject" : "drive"};
 
     if (one.place) {
         switch (one.place->kind) {
@@ -694,19 +695,25 @@ void FolderCard::measure() {
     measures_.run(measure_volumes(generation_));
 }
 
-// The room left on the volume of `folder`, once read (`room`), when it is still the folder shown
-// (`generation`); none when the system does not tell it (no size of the volume).
+// The room left on the volume of `folder`, once read (`room`), and that volume (`volume_chosen`),
+// when it is still the folder shown (`generation`); no room when the system does not tell it (no
+// size of the volume).
 tal::Task<void> FolderCard::read_room(tal::Path folder, std::uint64_t generation) {
     std::optional<std::uint64_t> free;
+    std::optional<tal::fs::Volume> found;
 
     try {
-        const tal::fs::Volume volume = co_await files_->volume(folder);
+        found = co_await files_->volume(folder);
 
-        if (volume.total > 0) free = volume.free;
+        if (found->total > 0) free = found->free;
     } catch (const tal::Trouble&) {
     }
 
-    if (generation != generation_ || free == room_) co_return;
+    if (generation != generation_) co_return;
+
+    volume_ = std::move(found);
+
+    if (free == room_) co_return;
 
     room_ = free;
     tell_restated();
@@ -873,6 +880,34 @@ void FolderCard::weigh_folders() {
     weighs_.run(weigh_each(std::move(folders)));
     reweigh_rows();
     tell_restated();
+}
+
+// The volume Eject (Alt+X) takes: in this computer the volume of the row under the cursor, in a
+// folder of a disk the volume it lies on, once read; none elsewhere.
+std::optional<tal::fs::Volume> FolderCard::volume_chosen() const {
+    if (computer()) {
+        if (rows_->rows() == 0) return std::nullopt;
+
+        return rows_->at(std::min(cursor_, rows_->rows() - 1)).volume;
+    }
+
+    return in_folder() && !recalled_ ? volume_ : std::nullopt;
+}
+
+// Before `volume` is ejected: a card that shows something on it (a folder, an archive, the folder
+// it goes to) goes to this computer, the cursor on the volume, and lets go of its watch and of the
+// work it does there at once, so that nothing of twa holds the volume. False for a card elsewhere.
+bool FolderCard::leave(const tal::Path& volume) {
+    if (!folder_.within(volume) && !wanted_.within(volume)) return false;
+
+    weighs_.cancel();
+    rooms_.cancel();
+    remembers_.cancel();
+    ++watching_;
+    watches_.cancel();
+    start_reading(tal::Path{}, volume.text(), Way::go, false);
+
+    return true;
 }
 
 // Where the marked entries are, else the row under the cursor: an entry, a drive or a place of this
@@ -1518,7 +1553,10 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
 
     volumes_ = std::move(volumes);
 
-    if (moved_away || !real || offline) room_.reset();
+    if (moved_away || !real || offline) {
+        room_.reset();
+        volume_.reset();
+    }
 
     show(listed(), std::move(cursor), keep);
     tell_restated();

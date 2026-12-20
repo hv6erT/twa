@@ -105,6 +105,10 @@ public:
 
     void ask_link();
 
+    void eject_chosen();
+
+    [[nodiscard]] std::optional<tal::fs::Volume> volume_chosen() const;
+
     void show_filter();
 
     void refresh_commands();
@@ -355,6 +359,12 @@ private:
     void offer_shortcuts(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to, bool named);
 
     void say_unlinked(const std::string& why);
+
+    tal::Task<void> eject_volume(tal::fs::Volume volume);
+
+    void offer_eject_again(tal::fs::Volume volume, std::string why);
+
+    void say_uneject(const std::string& why);
 
     void run_editor(const Editor& editor, const std::vector<tal::Path>& files);
 

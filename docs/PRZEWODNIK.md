@@ -110,6 +110,7 @@ Ctrl+D przełącza na oba naraz, żeby zmienić je razem, i z powrotem.
 | Ctrl+N, F2 | nowy folder, zmiana nazwy |
 | F4, Shift+F4 | edycja pliku (albo zaznaczonych), nowy pusty plik nazwany na miejscu i otwarty w edytorze |
 | Alt+J | dowiąż do… (skrót .lnk albo dowiązanie symboliczne) |
+| Alt+X | wysunięcie nośnika wymiennego (pendrive'a, karty, płyty, dysku na USB) |
 | Shift+Enter | otwarcie wybranym programem, „zawsze” dla rozszerzenia |
 | Alt+D | drzewo folderów |
 | Alt+H | historia karty |
@@ -135,7 +136,11 @@ obok, jak „Kopiuj do…”; przy jednej pozycji pole trzyma pełną ścieżkę
 zmienić jego nazwę. Na Windows to skrót .lnk, który nie wymaga uprawnień, albo dowiązanie symboliczne
 (Windows pozwala na nie w trybie dewelopera albo administratorowi; po odmowie twa proponuje skrót);
 gdzie indziej dowiązanie symboliczne. Zajęta nazwa jest pomijana. Pozycje upuszczone w folderze dają
-„Utwórz dowiązanie tutaj”, a upuszczone z Alt od razu tworzą dowiązania. Ctrl+Z je cofa. Zmiana nazwy (F2) i nowy folder (Ctrl+N) dzieją się na miejscu, tak
+„Utwórz dowiązanie tutaj”, a upuszczone z Alt od razu tworzą dowiązania. Ctrl+Z je cofa. „Wysuń” (Alt+X, w menu Plik
+i w menu nośnika) bezpiecznie odłącza nośnik oznaczony ⏏ w „Ten komputer”: na jego wierszu tam
+i w drzewie albo w karcie folderu na nim. Każda karta, która go pokazuje, przechodzi najpierw do
+„Ten komputer”; stopka mówi potem, że można go odłączyć. Nośnik w użyciu zostaje, a okno to mówi
+(na Linuksie z programami, które go używają) i proponuje „Spróbuj ponownie”. Zmiana nazwy (F2) i nowy folder (Ctrl+N) dzieją się na miejscu, tak
 samo w karcie i w drzewie: pole na nazwie, kursor przed rozszerzeniem, a nowy folder w pustym
 wierszu pod „..”. Enter nadaje nazwę, Esc zostawia ją, jak była (nowy folder wtedy nie powstaje),
 a klik obok też ją nadaje. Nazwa zajęta albo niedozwolona podświetla pole, a dolna belka mówi

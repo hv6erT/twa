@@ -137,7 +137,7 @@ MainMenu::MainMenu(tal::MenuBar& bar, const Commands& commands) : bar_(bar), com
         {said::mainmenu::file(),
          {command("open"), command("open-in"), command("open-with"), command("edit"), command("preview"), command("properties"), line(), command("folder-new"), command("file-new"),
           command("rename"), line(),
-          command("copy-to"), command("move-to"), command("link"), command("unpack-to"), command("pack"), line(), command("trash"), command("erase"), line(), command("quit")}},
+          command("copy-to"), command("move-to"), command("link"), command("unpack-to"), command("pack"), line(), command("trash"), command("erase"), command("eject"), line(), command("quit")}},
         {said::mainmenu::edit(),
          {command("undo"), command("redo"), line(), command("cut"), command("copy"), command("copy-path"), command("copy-name"), command("paste"), line(), command("select-toggle"), command("select-all"),
           command("select-none"), command("select-invert"), line(), command("carry"), line(), command("journal")}},

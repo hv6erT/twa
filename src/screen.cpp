@@ -39,6 +39,9 @@ namespace twa {
 
 namespace {
 
+// A volume as the windows of ejecting name it: its label and its place, or its place alone.
+std::string volume_named(const tal::fs::Volume& one) { return one.label.empty() ? one.where.text() : one.label + " (" + one.where.text() + ")"; }
+
 #ifdef _WIN32
 constexpr bool windows = true;
 #else
@@ -845,6 +848,7 @@ void Screen::add_file_commands() {
     add_command("file-new", [=] { return said::commands::file_new(); }, [this] { actions_->create_file(); });
     add_command("edit", [=] { return said::commands::edit(); }, [this] { edit(); });
     add_command("link", [=] { return said::commands::link(); }, [this] { ask_link(); });
+    add_command("eject", [=] { return said::commands::eject(); }, [this] { eject_chosen(); });
     add_command("queue", [=] { return said::commands::queue(); }, [this] { show_queue(); });
     add_command("undo", [=] { return said::commands::undo(); }, [this] { undo(); });
     add_command("redo", [=] { return said::commands::redo(); }, [this] { redo(); });
@@ -1121,11 +1125,12 @@ void Screen::show_layouts(std::shared_ptr<Card> carried) {
 // Refresh, Folder sizes; Copy path (of the folder), the properties of the folder; Paste in the
 // strip. In this computer a folder of its own, a favourite or a folder visited most has Open, Open
 // in, Properties and Copy in the strip, the last also Forget (Del), and the trash Open and Open in;
-// its other rows have the folder's own menu. In the trash an entry, by the name it had, has
-// Restore, Restore to, Copy to, Properties, Copy path, Copy name and Erase, Cut and Copy in the
-// strip; the trash's own menu has Empty the trash. Elsewhere Copy path and Copy name end the
-// commands of an entry. Everywhere but in this computer the menu ends with Select shown, Unselect
-// shown and Invert selection. Paste is greyed once the clipboard is found to hold nothing to paste.
+// its other rows have the folder's own menu, Eject after it on a volume that can be ejected. In the
+// trash an entry, by the name it had, has Restore, Restore to, Copy to, Properties, Copy path, Copy
+// name and Erase, Cut and Copy in the strip; the trash's own menu has Empty the trash. Elsewhere
+// Copy path and Copy name end the commands of an entry. Everywhere but in this computer the menu
+// ends with Select shown, Unselect shown and Invert selection. Paste is greyed once the clipboard
+// is found to hold nothing to paste.
 void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     FolderCard& card = view.folder();
     const std::optional<std::size_t> row = view.row_at(at);
@@ -1198,6 +1203,9 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
         std::erase(ids, std::string{"file-new"});
         std::erase(strip, std::string{"paste"});
     }
+
+    // On a volume of this computer that can be ejected, Eject, a group of its own.
+    if (const std::optional<tal::fs::Volume> drive = row && card.computer() ? card.volume_chosen() : std::nullopt; drive && drive->ejectable) ids.insert(ids.end(), {"", "eject"});
 
     const std::string named = own                            ? card.title()
                               : binned.size() == 1          ? std::string{binned.front().trashed.from.name()}
@@ -1984,6 +1992,7 @@ void Screen::refresh_commands() {
     enable("edit", card != nullptr && card->in_folder() && !recalled && (file || !card->marks().empty()));
     enable("file-new", card != nullptr && card->in_folder() && !recalled);
     enable("link", card != nullptr && card->in_folder() && !recalled && (entry.has_value() || !card->marks().empty()));
+    enable("eject", volume_chosen().has_value());
 
     for (const std::string_view id : {"copy-path", "copy-name"}) enable(id, !actions_->copied_texts(Copying::path).empty());
     enable("unfollow", following != nullptr && !following->source_id().empty());
@@ -2794,6 +2803,93 @@ void Screen::offer_shortcuts(tal::Port<tal::fs::Files> files, std::vector<tal::f
 void Screen::say_unlinked(const std::string& why) {
     auto ok = std::make_shared<tal::Action>("OK");
     auto told_on = std::make_shared<tal::Message>(said::forms::link_title(), why, std::vector<std::shared_ptr<tal::Action>>{ok});
+
+    told_on->add_class("error");
+    (void)open_window(told_on);
+}
+
+// The volume Eject (Alt+X) takes, when it can be ejected: in the tree the volume of its row under
+// the cursor, else what the active folder card chooses (`FolderCard::volume_chosen`).
+std::optional<tal::fs::Volume> Screen::volume_chosen() const {
+    std::optional<tal::fs::Volume> found;
+
+    if (const TreeCard* tree = tree_card()) found = tree->volume();
+    else if (const FolderCard* card = folder_card()) found = card->volume_chosen();
+
+    return found && found->ejectable ? found : std::nullopt;
+}
+
+// Eject (Alt+X): the volume chosen (`volume_chosen`), ejected (`eject_volume`).
+void Screen::eject_chosen() {
+    if (std::optional<tal::fs::Volume> volume = volume_chosen()) works_.run(eject_volume(std::move(*volume)));
+}
+
+// Ejects `volume` through the system (`tal::Desktop::eject`), unless the queue works on something
+// on it, which a window says. First every card that shows something on it leaves it for this
+// computer (`FolderCard::leave`, `TreeCard::leave`), so that twa holds nothing there; a turn passes
+// for their watches to end. Done, the foot of the screen says it is safe to remove and the cards of
+// this computer and the trees read the volumes again; refused, a window says the medium is in use,
+// with what holds it when the system tells (`offer_eject_again`); a trouble is said.
+tal::Task<void> Screen::eject_volume(tal::fs::Volume volume) {
+    const std::string named = volume_named(volume);
+
+    if (operations_->occupies(volume.where)) {
+        say_uneject(said::forms::eject_queued(named));
+
+        co_return;
+    }
+
+    for (Card* card : workspace_->cards()) {
+        if (auto* folder = dynamic_cast<FolderCard*>(card)) (void)folder->leave(volume.where);
+        else if (auto* tree = dynamic_cast<TreeCard*>(card)) tree->leave(volume.where);
+    }
+
+    co_await tal::after(std::chrono::milliseconds{0});
+
+    tal::Ejected ejected;
+
+    try {
+        tal::Task<tal::Ejected> ejecting = desktop_->eject(volume.where);
+
+        ejected = co_await std::move(ejecting);
+    } catch (const tal::Trouble& why) {
+        say_uneject(why.what());
+
+        co_return;
+    }
+
+    if (!ejected.done) {
+        offer_eject_again(std::move(volume), ejected.blocker.empty() ? said::forms::eject_busy(named) : said::forms::eject_held(named, ejected.blocker));
+
+        co_return;
+    }
+
+    actions_->note(said::forms::ejected(named));
+
+    for (Card* card : workspace_->cards()) {
+        if (auto* folder = dynamic_cast<FolderCard*>(card); folder != nullptr && folder->computer()) folder->refresh();
+        else if (auto* tree = dynamic_cast<TreeCard*>(card)) tree->reread();
+    }
+}
+
+// The window "Eject" saying `why` the volume stays: "Try again", which has the focus, ejects it once
+// more (`eject_volume`); OK leaves it.
+void Screen::offer_eject_again(tal::fs::Volume volume, std::string why) {
+    auto again = std::make_shared<tal::Action>(said::forms::eject_retry());
+    auto ok = std::make_shared<tal::Action>("OK");
+    auto asking = std::make_shared<tal::Message>(said::forms::eject_title(), std::move(why), std::vector<std::shared_ptr<tal::Action>>{again, ok});
+
+    make_primary(*asking, *again);
+    hooks_.add(again->on<tal::Run>([this, volume = std::move(volume)](tal::Run&) { works_.run(eject_volume(volume)); }));
+
+    if (open_window(asking) != nullptr)
+        if (tal::Button* kept = button_of(*asking, *again)) hooks_.add(standing(*asking, *kept));
+}
+
+// The window "Eject" saying `why` nothing was ejected.
+void Screen::say_uneject(const std::string& why) {
+    auto ok = std::make_shared<tal::Action>("OK");
+    auto told_on = std::make_shared<tal::Message>(said::forms::eject_title(), why, std::vector<std::shared_ptr<tal::Action>>{ok});
 
     told_on->add_class("error");
     (void)open_window(told_on);

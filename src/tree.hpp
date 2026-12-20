@@ -114,6 +114,12 @@ public:
 
     [[nodiscard]] std::optional<Place> network_place() const;
 
+    [[nodiscard]] std::optional<tal::fs::Volume> volume() const;
+
+    void leave(const tal::Path& volume);
+
+    void reread();
+
     void set_places(std::shared_ptr<Places> kept) { folders_->set_places(std::move(kept)); }
 
     void set_weights(std::shared_ptr<Weights> kept);

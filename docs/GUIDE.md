@@ -110,6 +110,7 @@ and sends its file to the trash. Ctrl+D switches to both at once, to change them
 | Ctrl+N, F2 | a new folder, rename |
 | F4, Shift+F4 | edit the file (or the marked ones), a new empty file named on the spot and edited |
 | Alt+J | link to… (a .lnk shortcut or a symbolic link) |
+| Alt+X | eject the removable medium (a pen drive, a card, a disc, a disk on USB) |
 | Shift+Enter | open with a program of your choice, "always" for the extension |
 | Alt+D | the tree of folders |
 | Alt+H | the history of the card |
@@ -135,7 +136,11 @@ in the folder beside, as "Copy to" does: for one entry the field holds the link'
 name can be changed there. On Windows a .lnk shortcut, which needs no rights, or a symbolic link
 (which Windows allows in the developer mode or to an administrator; refused, twa offers a shortcut
 instead); elsewhere a symbolic link. A name taken is passed over. Entries dropped in a folder offer
-"Link here", and dropped with Alt held they are linked at once. Ctrl+Z takes the links back. Rename (F2) and New folder (Ctrl+N)
+"Link here", and dropped with Alt held they are linked at once. Ctrl+Z takes the links back. Eject (Alt+X, in
+the File menu and on the menu of the medium) safely removes a medium marked ⏏ in "This computer":
+on its row there and in the tree, or in a card of a folder on it. Every card showing it goes to
+"This computer" first; the foot then says it is safe to remove. A medium in use stays, and a window
+says so (on Linux with the programs that use it) and offers "Try again". Rename (F2) and New folder (Ctrl+N)
 happen on the spot, in the card and in the tree alike: a field over the name, the cursor before
 the extension, a new folder in an empty row under "..". Enter gives the name, Esc leaves it as it
 was (a new folder is then not made), and a click elsewhere gives it too. A name taken or not

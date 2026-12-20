@@ -222,6 +222,39 @@ std::optional<Place> TreeCard::network_place() const {
     return folders_->line(current_ - places_->first()).place;
 }
 
+// The volume under the cursor (its own row, not a folder on it), or none.
+std::optional<tal::fs::Volume> TreeCard::volume() const {
+    if (current_ < places_->first() || current_ >= places_->rows()) return std::nullopt;
+
+    return folders_->line(current_ - places_->first()).volume;
+}
+
+// Before `volume` is ejected: its row closes, the watches of the folders below it with it, and a
+// cursor on something on it goes to that row, not followed (the folder card led leaves the volume
+// by itself) and not looked up, so that nothing of twa holds the volume.
+void TreeCard::leave(const tal::Path& volume) {
+    const std::optional<std::size_t> found = folders_->row_of(volume);
+
+    if (!found) return;
+
+    const std::optional<tal::Path> where = place();
+    const bool among = current_ >= places_->first();
+    const bool on = where && where->within(volume);
+
+    if (on) {
+        entry_.reset();
+        ++generation_;
+        looks_.cancel();
+    }
+
+    weighs_.cancel();
+    folders_->open(*found, false);
+    keep_cursor(on ? std::optional<tal::Path>{volume} : where, on || among);
+}
+
+// Reads the tree again as it stood: the volumes come and go.
+void TreeCard::reread() { reads_.run(folders_->reread()); }
+
 // Holds `given` as the favourites, the cursor kept on its folder among the folders (or on the
 // favourite it stood on, when that one stays), the views told (`Restated`).
 void TreeCard::set_favourites(std::vector<tal::Path> given) {

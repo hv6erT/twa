@@ -244,9 +244,9 @@ tal::Task<std::optional<tal::Path>> Slow::known(tal::fs::Known which) {
     co_return found;
 }
 
-// The volume of `one`: the root named in `roots` for the longest folder there that holds it, or
-// else that of the disk in memory, of `volume_size` with `volume_free` left when they are given;
-// with `volumes_held`, once thawed.
+// The volume of `one`: the innermost of `added` that holds it, as it is; else the root named in
+// `roots` for the longest folder there that holds it, or else that of the disk in memory, of
+// `volume_size` with `volume_free` left when they are given; with `volumes_held`, once thawed.
 tal::Task<tal::fs::Volume> Slow::volume(const tal::Path& one) {
     const tal::Path asked = one;
 
@@ -270,6 +270,13 @@ tal::Task<tal::fs::Volume> Slow::volume(const tal::Path& one) {
             root = named;
             longest = folder.size();
         }
+
+    const tal::fs::Volume* own = nullptr;
+
+    for (const tal::fs::Volume& each : added)
+        if (asked.within(each.where) && (own == nullptr || each.where.text().size() > own->where.text().size())) own = &each;
+
+    if (own != nullptr) co_return *own;
 
     tal::Task<tal::fs::Volume> asking = memory_->volume(asked);
     tal::fs::Volume made = co_await std::move(asking);

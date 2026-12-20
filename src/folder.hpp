@@ -349,6 +349,10 @@ public:
 
     [[nodiscard]] std::vector<tal::Path> places_chosen() const;
 
+    [[nodiscard]] std::optional<tal::fs::Volume> volume_chosen() const;
+
+    bool leave(const tal::Path& volume);
+
     [[nodiscard]] std::optional<std::optional<std::uint64_t>> weight(const tal::fs::Entry& one) const;
 
     void set_weights(std::shared_ptr<Weights> kept);
@@ -507,6 +511,7 @@ private:
     std::optional<tal::fs::Entry> here_;
     std::vector<tal::fs::Volume> volumes_;
     std::optional<std::uint64_t> room_;
+    std::optional<tal::fs::Volume> volume_;
     std::vector<Place> places_;
     std::shared_ptr<Rows> rows_;
     std::size_t cursor_ = 0;
