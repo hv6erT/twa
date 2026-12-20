@@ -151,6 +151,15 @@ bool FolderCard::Rows::encloses(const tal::Path& one) const {
     return std::any_of(occupied_.begin(), occupied_.end(), [&one](const Occupied& taken) { return one.within(taken.where); });
 }
 
+// The row `row` shows `weight` as what its folder holds (`Row::weight`), told changed when that
+// changes.
+void FolderCard::Rows::reweigh(std::size_t row, std::optional<std::optional<std::uint64_t>> weight) {
+    if (row >= rows_.size() || rows_[row].weight == weight) return;
+
+    rows_[row].weight = weight;
+    tell(tal::Changes{tal::Changes::Kind::changed, row, 1});
+}
+
 // The row of the entry at the place of `one` takes `one` as it stands now (its size, its days),
 // told changed; whether there was such a row.
 bool FolderCard::Rows::restate(const tal::fs::Entry& one) {
@@ -235,13 +244,14 @@ tal::Entry FolderCard::Rows::entry(std::size_t row, std::size_t column) const {
 // be unpacked in the part "cut", entries carried away with the mouse in the part "source", what the
 // card's filter finds marked "hit"; an entry of the trash by the name it had), then those the card
 // shows (`Columns`): where an entry of the trash was (in the part "hint") and when it was thrown
-// away, the size ("<DIR>" for a folder, but all that a folder of the trash holds; in units, or in
-// bytes with the digits grouped when `bytes`), what a member of an archive takes packed (when the
-// archive tells it), the day of the last change, the day of birth (nothing where the system keeps
-// none), the attributes (the rights as rwxr-xr-x where the system gives them, else R, H and S
-// for read-only, hidden and system, "-" for each not set) and why a member of an archive cannot be
-// unpacked (in the part "hint"). A row of a volume (in the view of this computer) has the place,
-// the label, the free room, the size and the fill. Every view of the card shows these same rows.
+// away, the size (for a folder what it holds once weighed, "weighing…" while it is, else "<DIR>";
+// all that a folder of the trash holds; in units, or in bytes with the digits grouped when
+// `bytes`), what a member of an archive takes packed (when the archive tells it), the day of the
+// last change, the day of birth (nothing where the system keeps none), the attributes (the rights
+// as rwxr-xr-x where the system gives them, else R, H and S for read-only, hidden and system, "-"
+// for each not set) and why a member of an archive cannot be unpacked (in the part "hint"). A row
+// of a volume (in the view of this computer) has the place, the label, the free room, the size and
+// the fill. Every view of the card shows these same rows.
 tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) const {
     const Row& one = rows_[row];
     const bool folder = one.up || keep_folder_cards(one.entry);
@@ -302,9 +312,13 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
         case Column::origin: return tal::Entry{one.binned ? one.binned->trashed.from.parent().text() : std::string{}, "hint", {}, tal::Elide::middle, false};
         case Column::thrown: return tal::Entry{one.binned ? tal::text::date(one.binned->thrown, tal::text::Style::stamp) : std::string{}, {}, {}, tal::Elide::none, false};
         case Column::size: {
-            const std::string size = bytes_ ? tal::text::number(static_cast<double>(one.entry.size), 0) : tal::text::size(one.entry.size);
+            const auto sized = [this](std::uint64_t bytes) { return bytes_ ? tal::text::number(static_cast<double>(bytes), 0) : tal::text::size(bytes); };
 
-            return tal::Entry{folder && !one.binned ? said::folder::dir() : size, {}, {}, tal::Elide::none, false};
+            if (!folder || one.binned) return tal::Entry{sized(one.entry.size), {}, {}, tal::Elide::none, false};
+
+            if (!one.weight) return tal::Entry{said::folder::dir(), {}, {}, tal::Elide::none, false};
+
+            return tal::Entry{*one.weight ? sized(**one.weight) : said::tree::weighing(), {}, {}, tal::Elide::none, false};
         }
         case Column::packed: {
             const bool known = !folder && one.member && one.member->packed > 0;

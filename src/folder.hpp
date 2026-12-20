@@ -43,6 +43,7 @@
 #include "tidying.hpp"
 #include "visits.hpp"
 #include "view.hpp"
+#include "weighing.hpp"
 
 namespace twa {
 
@@ -342,6 +343,12 @@ public:
 
     void invert_marks();
 
+    void weigh_folders();
+
+    [[nodiscard]] std::optional<std::optional<std::uint64_t>> weight(const tal::fs::Entry& one) const;
+
+    void set_weights(std::shared_ptr<Weights> kept);
+
     void click_row(std::size_t row, tal::Mods mods, std::size_t anchor);
 
     void mark_alone(std::size_t row);
@@ -421,6 +428,12 @@ private:
 
     void hear_parts();
 
+    void hear_weights();
+
+    [[nodiscard]] tal::Task<void> weigh_each(std::vector<tal::Path> folders);
+
+    void reweigh_rows();
+
     void drop_recall();
 
     void tell_restated() const;
@@ -464,6 +477,9 @@ private:
     std::shared_ptr<ListingRecall> recall_;
     std::shared_ptr<SystemTrash> trash_;
     tal::Hook trash_heard_;
+    std::shared_ptr<Weights> weights_ = std::make_shared<Weights>();
+    std::set<std::string> queued_;
+    tal::Hook weights_heard_;
     std::vector<tal::fs::Binned> binned_;
     std::optional<tal::archive::Archive> archive_;
     tal::fs::Archives::Key key_;
@@ -505,6 +521,7 @@ private:
     tal::Scope recalls_;
     tal::Scope remembers_;
     tal::Scope asides_;
+    tal::Scope weighs_;
     std::shared_ptr<FolderReach> reach_;
     FolderShelf shelf_;
     std::optional<Naming> naming_;

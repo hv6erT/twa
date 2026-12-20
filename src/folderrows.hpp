@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <set>
@@ -33,6 +34,7 @@ public:
         bool pending = false;
         std::optional<tal::fs::Binned> binned{};
         std::optional<tal::archive::Member> member{};
+        std::optional<std::optional<std::uint64_t>> weight{};
     };
 
     void reset(std::vector<Row> made, Filter filter, Columns columns, bool bytes);
@@ -56,6 +58,8 @@ public:
     [[nodiscard]] bool encloses(const tal::Path& one) const;
 
     [[nodiscard]] bool restate(const tal::fs::Entry& one);
+
+    void reweigh(std::size_t row, std::optional<std::optional<std::uint64_t>> weight);
 
     void recall(bool on) { recalled_ = on; }
 

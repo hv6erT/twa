@@ -2,9 +2,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -24,6 +24,7 @@
 #include "card.hpp"
 #include "folder.hpp"
 #include "view.hpp"
+#include "weighing.hpp"
 
 namespace twa {
 
@@ -115,6 +116,8 @@ public:
 
     void set_places(std::shared_ptr<Places> kept) { folders_->set_places(std::move(kept)); }
 
+    void set_weights(std::shared_ptr<Weights> kept);
+
     void refresh_network() { folders_->reread_network(); }
 
     [[nodiscard]] std::optional<tal::fs::Entry> entry() const { return entry_; }
@@ -166,8 +169,6 @@ private:
 
     [[nodiscard]] tal::Task<void> weigh_each(std::vector<tal::Path> folders);
 
-    [[nodiscard]] tal::Task<std::uint64_t> summed(tal::Path folder) const;
-
     [[nodiscard]] std::vector<std::string> taken() const;
 
     void end_naming(bool back);
@@ -180,13 +181,15 @@ private:
     std::optional<tal::fs::Entry> entry_;
     std::weak_ptr<Card> follower_;
     std::string follower_id_;
-    std::map<std::string, std::optional<std::uint64_t>> weights_;
+    std::shared_ptr<Weights> weights_ = std::make_shared<Weights>();
+    std::set<std::string> queued_;
     std::optional<Naming> naming_;
     tal::Path naming_in_;
     tal::Scope reads_;
     tal::Scope looks_;
     tal::Scope weighs_;
     tal::Hook asking_;
+    tal::Hook weights_heard_;
 };
 
 class PlacesView : public tal::Tree {

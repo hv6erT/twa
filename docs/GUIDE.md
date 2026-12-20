@@ -44,7 +44,7 @@ Ctrl+Z then undoes whole. A value of each entry its own (a title, a track number
 their values, which can number the tracks from 1. ⊘ says why a value cannot change now. Ctrl+F
 filters the rows: words (all of them, in a row or in its section), text in quotes, -word to leave
 rows out, name=value. The switches by the filter show only what can be changed (Alt+E), only what
-was changed, rows with a value; ⊕ (Alt+S) pins the filter, so that it stays from file to file. Tab
+was changed, rows with a value; ⊕ (Alt+G) pins the filter, so that it stays from file to file. Tab
 goes from section to section, Space picks rows and Ctrl+C copies them (or the rows in sight), Alt+P
 carries those picked onto the entries marked.
 
@@ -105,6 +105,7 @@ and sends its file to the trash. Ctrl+D switches to both at once, to change them
 | Ctrl+F | the filter: a mask (`*.mkv; *.mp4`) or an expression, Alt+M and Alt+R switch, Alt+C the case |
 | Alt+. | hidden files |
 | Ctrl+R | read the folder again (in the card of properties: its entries, and MusicBrainz anew) |
+| Alt+S | the sizes of the folders shown (of those marked, when folders are marked) |
 | Ctrl+N, F2 | a new folder, rename |
 | Shift+Enter | open with a program of your choice, "always" for the extension |
 | Alt+D | the tree of folders |
@@ -113,8 +114,13 @@ and sends its file to the trash. Ctrl+D switches to both at once, to change them
 The right button on an entry opens its menu, under the row: the commands of the File menu with
 their icons and keys, as in the bar, and at its foot a strip of icons alone: Cut, Copy, Paste,
 Rename, To the trash (↓ from the last position goes into it, ← and → along it). Below the last
-row it opens the folder's own: New folder, Refresh and the properties of the folder, with Paste
-in the strip. Rename (F2) and New folder (Ctrl+N)
+row it opens the folder's own: New folder, Refresh, Folder sizes and the properties of the folder,
+with Paste in the strip. Folder sizes (Alt+S, also on a folder's menu and in View) weighs the
+folders one after another, each "weighing…" till its size shows in place of `<DIR>`; sorted by
+size, they then go by it. What is weighed stays for every card and the tree while the session lasts,
+and a change twa sees in a folder (its own operations, a change on the disk in a folder shown)
+takes away what was weighed of it and of the folders it lies in. An archive shows its folders'
+sizes at once. Rename (F2) and New folder (Ctrl+N)
 happen on the spot, in the card and in the tree alike: a field over the name, the cursor before
 the extension, a new folder in an empty row under "..". Enter gives the name, Esc leaves it as it
 was (a new folder is then not made), and a click elsewhere gives it too. A name taken or not

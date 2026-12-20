@@ -149,10 +149,11 @@ std::optional<std::string> text_at(Desk& desk, const char* where) {
 
 }
 
-// Enter on a tar goes in as into a folder: the archive's members with their sizes, the day of the
-// change and, for the one whose name climbs out of it, why it cannot be unpacked (its name in the
-// part "cut"); "Unpack…" at the foot. A tar is written by tal, so the commands that change it are
-// on, packing off; ".." leads back to its folder, the cursor on the archive.
+// Enter on a tar goes in as into a folder: the archive's members with their sizes (a folder's what
+// it holds, at once, with no "Folder sizes" to ask for it), the day of the change and, for the one
+// whose name climbs out of it, why it cannot be unpacked (its name in the part "cut"); "Unpack…" at
+// the foot. A tar is written by tal, so the commands that change it are on, packing off; ".." leads
+// back to its folder, the cursor on the archive.
 TRIAL("Archives: a tar entered like a folder, its members and what cannot be unpacked") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
@@ -186,6 +187,7 @@ TRIAL("Archives: a tar entered like a folder, its members and what cannot be unp
     SAME(card.rows()->entry(*evil, 0).part, std::string{"cut"});
     SAME(card.refused_count(), std::size_t{1});
     SAME(card.unpacked_size(), std::uint64_t{15});
+    SAME(cell(card, *row_named(card, "films"), 1), tal::text::size(6));
     OUGHT(scene.where(twa::said::archive::unpack()).has_value());
     OUGHT(scene.where(twa::said::archive::packed()).has_value());
     OUGHT(card.archive_writable());
@@ -195,6 +197,7 @@ TRIAL("Archives: a tar entered like a folder, its members and what cannot be unp
     OUGHT(shown.screen->commands().find("unpack-to")->enabled());
     OUGHT(!shown.screen->commands().find("unpack-here")->enabled());
     OUGHT(!shown.screen->commands().find("pack")->enabled());
+    OUGHT(!shown.screen->commands().find("folder-sizes")->enabled());
     OUGHT(shown.screen->commands().find("trash")->enabled());
     OUGHT(shown.screen->commands().find("copy-to")->enabled());
 

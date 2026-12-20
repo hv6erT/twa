@@ -443,6 +443,7 @@ private:
     std::unique_ptr<Printer> printer_;
     std::shared_ptr<std::set<std::string>> spared_ = std::make_shared<std::set<std::string>>();
     std::shared_ptr<std::set<std::string>> held_ = std::make_shared<std::set<std::string>>();
+    std::vector<Occupied> occupied_;
     std::vector<std::string> targets_;
     bool quitting_ = false;
     bool quit_saved_ = false;

@@ -1377,13 +1377,13 @@ TRIAL("Copy, cut and paste through the clipboard") {
 
 // The menu of an entry under the right button holds the commands as the menus of the bar do, each
 // with its icon, its key on the right and a letter of its own (no two alike): Open, Open in, Open
-// with (not for a folder), Preview, Properties; Copy to, Move to, New folder; Erase with the icon
-// of danger; Select shown, Unselect shown, Invert selection. At its foot the strip of icons: Cut,
-// Copy, Paste, Rename, To the trash. It opens under the row clicked, which stays in sight, and over
-// it where there is no room below. Below the last row the folder's own menu: New folder, Refresh
-// and the properties of the folder, which open in the pane beside, Paste alone in the strip (greyed
-// while the clipboard holds nothing). A name edited on the spot is given as the focus leaves it (a
-// click on the other pane).
+// with (not for a folder), Preview, Properties (a folder Folder sizes after it); Copy to, Move to,
+// New folder; Erase with the icon of danger; Select shown, Unselect shown, Invert selection. At its
+// foot the strip of icons: Cut, Copy, Paste, Rename, To the trash. It opens under the row clicked,
+// which stays in sight, and over it where there is no room below. Below the last row the folder's
+// own menu: New folder, Refresh, Folder sizes and the properties of the folder, which open in the
+// pane beside, Paste alone in the strip (greyed while the clipboard holds nothing). A name edited
+// on the spot is given as the focus leaves it (a click on the other pane).
 TRIAL("Menus under the right button, of an entry and of the folder; a name given as the focus leaves") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
@@ -1458,6 +1458,7 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
 
     OUGHT(!scene.where(twa::said::commands::open_with()).has_value());
     OUGHT(scene.where(twa::said::commands::preview()).has_value());
+    OUGHT(scene.where(twa::said::commands::properties())->y + 1 == scene.where(twa::said::commands::folder_sizes())->y);
 
     scene.press(Key{Code::escape});
     settle(desk, scene);
@@ -1496,11 +1497,12 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
 
     OUGHT(scene.where(twa::said::commands::folder_new()).has_value());
     OUGHT(scene.where(twa::said::commands::folder_refresh()).has_value());
+    OUGHT(scene.where(twa::said::commands::folder_sizes()).has_value());
     OUGHT(scene.where(twa::said::menu::folder_info()).has_value());
     OUGHT(!scene.where("✂").has_value());
     OUGHT(scene.where("⎘").has_value());
 
-    const std::vector<std::optional<char32_t>> own = twa::lettered({twa::said::commands::folder_new(), twa::said::commands::folder_refresh(), twa::said::menu::folder_info()});
+    const std::vector<std::optional<char32_t>> own = twa::lettered({twa::said::commands::folder_new(), twa::said::commands::folder_refresh(), twa::said::commands::folder_sizes(), twa::said::menu::folder_info()});
     const std::size_t had = shown.screen->operations().all().size();
 
     scene.wait(1s);
@@ -1509,7 +1511,7 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
 
     SAME(shown.screen->operations().all().size(), had);
 
-    scene.press(Key{*own[2]});
+    scene.press(Key{*own[3]});
     settle(desk, scene);
 
     auto* properties = dynamic_cast<twa::PropertiesCard*>(shown.screen->workspace().panes()[1]->card());

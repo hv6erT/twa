@@ -713,8 +713,9 @@ void Screen::add_screen_commands() {
     add_command("card-previous", [=] { return said::commands::card_previous(); }, [this] { workspace_->cycle(true); });
 }
 
-// The commands of folders: up, go, back, forward, refresh (a card of properties again), the marks,
-// open (in a pane, with a program), the filter, the hidden entries, the cards that follow.
+// The commands of folders: up, go, back, forward, refresh (a card of properties again), the sizes
+// of the folders shown (in a tree too), the marks, open (in a pane, with a program), the filter,
+// the hidden entries, the cards that follow.
 void Screen::add_folder_commands() {
     add_folder_command("folder-up", [=] { return said::commands::folder_up(); }, [](FolderCard& card) { card.up(); });
     add_folder_command("folder-go", [=] { return said::commands::folder_go(); }, [this](FolderCard& card) { ask_go_to(card.computer() ? std::string{} : card.folder().text(), false); });
@@ -723,6 +724,10 @@ void Screen::add_folder_commands() {
     add_command("folder-refresh", [=] { return said::commands::folder_refresh(); }, [this] {
         if (PropertiesCard* properties = properties_card()) properties->refresh();
         else if (FolderCard* folder = folder_card()) folder->reread();
+    });
+    add_command("folder-sizes", [=] { return said::commands::folder_sizes(); }, [this] {
+        if (TreeCard* tree = tree_card()) tree->weigh();
+        else if (FolderCard* folder = folder_card()) folder->weigh_folders();
     });
     add_folder_command("select-toggle", [=] { return said::commands::select_toggle(); }, [](FolderCard& card) { card.toggle(); });
     add_folder_command("select-up", [=] { return said::commands::select_up(); }, [](FolderCard& card) { card.mark_and_step(true); });
@@ -1097,16 +1102,16 @@ void Screen::show_layouts(std::shared_ptr<Card> carried) {
 // The menu under the right button at `at` on the screen in the folder view `view`, of commands as
 // the menus of the bar have them (`fill_positions`), with a strip of icons at its foot
 // (`fill_strip`). On an entry, which becomes current: Open, Open in, Open with (not for a folder),
-// Preview, Properties; Copy to, Move to, New folder; Erase; in the strip Cut, Copy, Paste, Rename,
-// To the trash; under its row, or over it where there is no room below. On the way up or below the
-// last row, the folder's own: New folder, Refresh; the properties of the folder; Paste in the
-// strip. In this computer a folder of its own, a favourite or a folder visited most has Open, Open
-// in, Properties and Copy in the strip, the last also Forget (Del), and the trash Open and Open in;
-// its other rows have the folder's own menu. In the trash an entry, by the name it had, has
-// Restore, Restore to, Copy to, Properties and Erase, Cut and Copy in the strip; the trash's own
-// menu has Empty the trash. Everywhere but in this computer the menu ends with Select shown,
-// Unselect shown and Invert selection. Paste is greyed once the clipboard is found to hold nothing
-// to paste.
+// Preview, Properties (on a folder of a disk or the network, Folder sizes after it); Copy to, Move
+// to, New folder; Erase; in the strip Cut, Copy, Paste, Rename, To the trash; under its row, or
+// over it where there is no room below. On the way up or below the last row, the folder's own: New
+// folder, Refresh, Folder sizes; the properties of the folder; Paste in the strip. In this computer
+// a folder of its own, a favourite or a folder visited most has Open, Open in, Properties and Copy
+// in the strip, the last also Forget (Del), and the trash Open and Open in; its other rows have the
+// folder's own menu. In the trash an entry, by the name it had, has Restore, Restore to, Copy to,
+// Properties and Erase, Cut and Copy in the strip; the trash's own menu has Empty the trash.
+// Everywhere but in this computer the menu ends with Select shown, Unselect shown and Invert
+// selection. Paste is greyed once the clipboard is found to hold nothing to paste.
 void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     FolderCard& card = view.folder();
     const std::optional<std::size_t> row = view.row_at(at);
@@ -1131,7 +1136,7 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
 
         if (card.archive_writable()) strip = {"paste"};
     } else if (own) {
-        ids = {"folder-new", "folder-refresh"};
+        ids = {"folder-new", "folder-refresh", "folder-sizes"};
         strip = {"paste"};
     } else if (placed && spot->kind == Place::Kind::trash) {
         ids = {"open", "open-in"};
@@ -1156,6 +1161,10 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     }
 
     if (folder) std::erase(ids, std::string{"open-with"});
+
+    // On a folder of a disk or of the network, after Properties, how much the folders hold.
+    if (folder && card.in_folder())
+        if (const auto after = std::find(ids.begin(), ids.end(), std::string{"properties"}); after != ids.end()) ids.insert(after + 1, "folder-sizes");
 
     // The marks of everything shown (what a filter lets through), set, taken away or turned over.
     if (!card.computer()) ids.insert(ids.end(), {"", "select-shown", "unselect-shown", "select-invert"});
@@ -1545,9 +1554,16 @@ void Screen::retarget() {
 
 // The entries the queue works on now (`Operations::occupied`), shown in every folder card, which
 // lets nothing else change them (`FolderCard::set_occupied`), and left out of the reviews
-// (`Intake::set_occupied`).
+// (`Intake::set_occupied`). What was weighed of them and of the folders they lie in goes
+// (`Weights::forget`), both of those worked on now and of those worked on till now.
 void Screen::show_occupied() {
     const std::vector<Occupied> taken = operations_->occupied();
+
+    for (const Occupied& one : occupied_) workspace_->weights().forget(one.where);
+
+    for (const Occupied& one : taken) workspace_->weights().forget(one.where);
+
+    occupied_ = taken;
 
     for (Card* card : workspace_->cards())
         if (auto* folder = dynamic_cast<FolderCard*>(card)) folder->set_occupied(taken);
@@ -1924,6 +1940,7 @@ void Screen::refresh_commands() {
     enable("paste", tree_card() != nullptr ? tree_card()->place().has_value() : card != nullptr && !card->computer() && !recalled);
     enable("select-none", card != nullptr && !card->marks().empty());
     enable("unselect-shown", card != nullptr && !card->marks().empty());
+    enable("folder-sizes", tree_card() != nullptr || (card != nullptr && card->in_folder() && !recalled));
     enable("unfollow", following != nullptr && !following->source_id().empty());
     enable("queue-clear", std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& one) { return one->finished(); }));
     enable("card-close", active != nullptr && active->card() != nullptr);

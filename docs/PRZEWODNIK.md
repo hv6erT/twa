@@ -44,7 +44,7 @@ dziennika, który Ctrl+Z cofa w całości. Wartość własna każdej pozycji (ty
 tabelę wartości, która umie numerować utwory od 1. ⊘ mówi, czemu wartości nie da się teraz zmienić.
 Ctrl+F filtruje wiersze: słowa (wszystkie, w wierszu albo w jego sekcji), tekst w cudzysłowie,
 -słowo wyklucza, nazwa=wartość. Przełączniki przy filtrze pokazują tylko to, co można zmienić
-(Alt+E), tylko zmienione, wiersze z wartością; ⊕ (Alt+S) przypina filtr, żeby został od pliku do
+(Alt+E), tylko zmienione, wiersze z wartością; ⊕ (Alt+G) przypina filtr, żeby został od pliku do
 pliku. Tab przechodzi między sekcjami, spacja zaznacza wiersze, a Ctrl+C je kopiuje (albo widoczne),
 Alt+P przenosi zaznaczone na pozycje zaznaczone w panelu.
 
@@ -105,6 +105,7 @@ Ctrl+D przełącza na oba naraz, żeby zmienić je razem, i z powrotem.
 | Ctrl+F | filtr: maska (`*.mkv; *.mp4`) albo wyrażenie, Alt+M i Alt+R przełączają, Alt+C wielkość liter |
 | Alt+. | pliki ukryte |
 | Ctrl+R | ponowne wczytanie folderu (w karcie właściwości: jej pozycji i MusicBrainz od nowa) |
+| Alt+S | rozmiary widocznych folderów (zaznaczonych, gdy zaznaczono foldery) |
 | Ctrl+N, F2 | nowy folder, zmiana nazwy |
 | Shift+Enter | otwarcie wybranym programem, „zawsze” dla rozszerzenia |
 | Alt+D | drzewo folderów |
@@ -113,7 +114,12 @@ Ctrl+D przełącza na oba naraz, żeby zmienić je razem, i z powrotem.
 Prawy przycisk na pozycji otwiera jej menu pod wierszem: polecenia z menu Plik z ikonkami
 i skrótami, jak na belce, a na dole pasek samych ikon: Wytnij, Kopiuj, Wklej, Zmień nazwę, Do kosza
 (↓ z ostatniej pozycji prowadzi do paska, ← i → chodzą po nim). Pod ostatnim wierszem otwiera menu
-samego folderu: Nowy folder, Odśwież i właściwości folderu, z Wklej w pasku. Zmiana nazwy (F2) i nowy folder (Ctrl+N) dzieją się na miejscu, tak
+samego folderu: Nowy folder, Odśwież, Rozmiary folderów i właściwości folderu, z Wklej w pasku.
+Rozmiary folderów (Alt+S, także w menu folderu i w menu Widok) liczą foldery jeden po drugim; każdy
+mówi „liczę…”, aż w miejscu `<DIR>` stanie jego rozmiar, a po sortowaniu według rozmiaru foldery
+ustawiają się według niego. Policzone rozmiary zostają dla wszystkich kart i drzewa do końca sesji;
+zmiana, którą twa widzi w folderze (własna operacja, zmiana na dysku w pokazywanym folderze),
+kasuje rozmiar tego folderu i folderów, w których leży. Archiwum pokazuje rozmiary folderów od razu. Zmiana nazwy (F2) i nowy folder (Ctrl+N) dzieją się na miejscu, tak
 samo w karcie i w drzewie: pole na nazwie, kursor przed rozszerzeniem, a nowy folder w pustym
 wierszu pod „..”. Enter nadaje nazwę, Esc zostawia ją, jak była (nowy folder wtedy nie powstaje),
 a klik obok też ją nadaje. Nazwa zajęta albo niedozwolona podświetla pole, a dolna belka mówi

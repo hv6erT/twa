@@ -9,6 +9,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "folderrows.hpp"
 #include "said.hpp"
 
 namespace twa {
@@ -134,8 +135,8 @@ std::optional<std::size_t> PlacesTree::jumped(std::size_t from, std::string_view
 // folders and network, hidden ones as `hidden` says. The folder of the row under the cursor is
 // shown by the folder card it leads (`lead`); Enter asks to open it (`TreeOpened`), or opens a
 // place of the network not reached, Ctrl+D to pin it among the favourites or take it off
-// (`TreePinned`), Alt+S weighs the folders shown. A share that wants a login asks for it
-// (`LoginAsked`, with the tree's `FolderReach`).
+// (`TreePinned`); the folders shown weigh (`weigh`) in `Weights`, which the cards share. A share
+// that wants a login asks for it (`LoginAsked`, with the tree's `FolderReach`).
 TreeCard::TreeCard(tal::Port<tal::fs::Files> files, std::vector<tal::Path> favourites, bool hidden)
     : files_(files), folders_(std::make_shared<FolderTree>(files, std::vector<PaneFolder>{}, Browsing::folder, hidden)),
       places_(std::make_shared<PlacesTree>(folders_, std::move(favourites))) {
@@ -143,6 +144,11 @@ TreeCard::TreeCard(tal::Port<tal::fs::Files> files, std::vector<tal::Path> favou
         LoginAsked asked{folders_->reach(), weak_from_this(), what.share, what.system};
 
         tell(asked);
+    });
+    weights_heard_ = weights_->on<Reweighed>([this](Reweighed&) {
+        Restated made;
+
+        tell(made);
     });
     reads_.run(folders_->rebuild());
     reads_.run(look_up_known());
@@ -445,30 +451,52 @@ void TreeCard::hide(bool shown) {
     reads_.run(folders_->reread());
 }
 
-// Alt+S: weighs every folder shown, one after another, each "weighing…" until it is.
+// "Folder sizes" (Alt+S): weighs every folder shown, one after another, each "weighing…" until it
+// is.
 void TreeCard::weigh() {
     std::vector<tal::Path> folders;
+
+    queued_.clear();
 
     for (std::size_t row = places_->first(); row < places_->rows(); ++row) {
         const std::optional<tal::Path> where = places_->place(row);
 
         if (!where || folders_->line(row - places_->first()).volume) continue;
 
-        weights_[std::string{where->stored()}] = std::nullopt;
+        queued_.insert(compared(*where));
         folders.push_back(*where);
     }
 
     weighs_.cancel();
     weighs_.run(weigh_each(std::move(folders)));
+
+    Restated made;
+
+    tell(made);
 }
 
-// How much the folder `folder` holds: none when it was not weighed, an empty value while it is.
+// Weighs folders with `kept`, which the folder cards share: what one weighs, the others show.
+void TreeCard::set_weights(std::shared_ptr<Weights> kept) {
+    if (kept == nullptr || kept == weights_) return;
+
+    weights_ = std::move(kept);
+    weights_heard_ = weights_->on<Reweighed>([this](Reweighed&) {
+        Restated made;
+
+        tell(made);
+    });
+
+    Restated made;
+
+    tell(made);
+}
+
+// How much the folder `folder` holds: none when it was not weighed, an empty value while it waits
+// to be weighed or is.
 std::optional<std::optional<std::uint64_t>> TreeCard::weight(const tal::Path& folder) const {
-    const auto found = weights_.find(std::string{folder.stored()});
+    if (queued_.contains(compared(folder))) return std::optional<std::uint64_t>{};
 
-    if (found == weights_.end()) return std::nullopt;
-
-    return found->second;
+    return weights_->weight(folder);
 }
 
 // Looks up the desktop, the documents and the downloads, and shows those that are there first
@@ -531,47 +559,18 @@ tal::Task<void> TreeCard::look_up(tal::Path folder, std::size_t generation) {
     if (generation == generation_) entry_ = std::move(found);
 }
 
-// Weighs `folders` one after another; the rows show each weight as it comes.
+// Weighs `folders` one after another (`Weights::weigh`); the rows show each weight as it comes.
 tal::Task<void> TreeCard::weigh_each(std::vector<tal::Path> folders) {
     for (const tal::Path& one : folders) {
-        tal::Task<std::uint64_t> summing = summed(one);
-        const std::uint64_t total = co_await std::move(summing);
+        tal::Task<std::uint64_t> weighing = weights_->weigh(files_, one);
 
-        weights_[std::string{one.stored()}] = total;
+        (void)co_await std::move(weighing);
+        queued_.erase(compared(one));
 
         Restated made;
 
         tell(made);
     }
-}
-
-// What the files under `folder` hold together, its folders walked down (not the links to other
-// folders); what cannot be read counts nothing.
-tal::Task<std::uint64_t> TreeCard::summed(tal::Path folder) const {
-    std::uint64_t total = 0;
-    std::vector<tal::Path> waiting{std::move(folder)};
-
-    while (!waiting.empty()) {
-        const tal::Path here = std::move(waiting.back());
-
-        waiting.pop_back();
-
-        std::vector<tal::fs::Entry> found;
-
-        try {
-            tal::Task<std::vector<tal::fs::Entry>> listing = files_->list(here);
-
-            found = co_await std::move(listing);
-        } catch (const tal::Trouble&) {
-        }
-
-        for (const tal::fs::Entry& one : found) {
-            if (one.type == tal::fs::Type::folder) waiting.push_back(one.where);
-            else if (one.type == tal::fs::Type::file) total += one.size;
-        }
-    }
-
-    co_return total;
 }
 
 // The rows of the places of `card`, with the lines of the branches; a folder weighed ends with what
@@ -628,8 +627,8 @@ void PlacesView::draw_row(tal::Canvas& onto, std::size_t row, tal::States states
 // A view of a tree card, in the class "tree-view": its places with the lines of their branches, the
 // letters typed to jump beside the hints of the keys. The cursor leads the card (`current`); Enter
 // opens, → ← open and close, letters jump to a row of the level that begins with them (Backspace
-// takes one back, Esc forgets them), Alt+. shows or hides hidden folders, Ctrl+D pins, Alt+S
-// weighs. A row aimed at while entries are carried is lit (the state `select`).
+// takes one back, Esc forgets them), Alt+. shows or hides hidden folders, Ctrl+D pins. A row aimed
+// at while entries are carried is lit (the state `select`).
 TreeView::TreeView(std::shared_ptr<TreeCard> card) : View(card) {
     add_class("tree-view");
 
@@ -711,10 +710,10 @@ TreeCard& TreeView::tree_card() const { return static_cast<TreeCard&>(card()); }
 // The focus goes to the places.
 void TreeView::focus_in() { list_->focus(); }
 
-// The keys of the places before their own: Ctrl+D pins, Alt+S weighs, Alt+. shows or hides hidden
-// folders; a letter typed adds to those typed and jumps (`PlacesTree::jumped`), the part "warn"
-// when no row begins with them; Backspace takes the last letter back, Esc forgets them; any other
-// key forgets them too and goes on to the places. While a name is edited the keys are the field's.
+// The keys of the places before their own: Ctrl+D pins, Alt+. shows or hides hidden folders; a
+// letter typed adds to those typed and jumps (`PlacesTree::jumped`), the part "warn" when no row
+// begins with them; Backspace takes the last letter back, Esc forgets them; any other key forgets
+// them too and goes on to the places. While a name is edited the keys are the field's.
 void TreeView::answer_key(tal::KeyEvent& what) {
     if (list_->editor() != nullptr) return;
 
@@ -724,13 +723,6 @@ void TreeView::answer_key(tal::KeyEvent& what) {
     if (what.key == tal::Key{U'd', tal::Mods{.ctrl = true}}) {
         what.take();
         card.pin();
-
-        return;
-    }
-
-    if (what.key == tal::Key{U's', tal::Mods{.alt = true}}) {
-        what.take();
-        card.weigh();
 
         return;
     }

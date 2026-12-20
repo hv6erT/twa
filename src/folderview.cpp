@@ -763,10 +763,11 @@ void FolderView::show_trash_buttons() {
 }
 
 // The row of state: how many entries the folder holds (volumes, in this computer), with a filter
-// how many of how many it shows, or how many of those shown are marked and their size; then the
-// room left on the volume, once the card knows it, or in the trash how much it holds (and how much
-// those marked, folders with all they hold), or in an archive how much its folder holds unpacked,
-// what it takes packed (when the archive tells it) and how many members cannot be unpacked.
+// how many of how many it shows, or how many of those shown are marked and their size (folders with
+// what they hold, once weighed); then the room left on the volume, once the card knows it, or in
+// the trash how much it holds (and how much those marked, folders with all they hold), or in an
+// archive how much its folder holds unpacked, what it takes packed (when the archive tells it) and
+// how many members cannot be unpacked.
 void FolderView::show_count() {
     if ((folder().reading() || folder().listing_more()) && stop_ != nullptr) return;
 
@@ -811,8 +812,12 @@ void FolderView::show_count() {
 
     std::uint64_t bytes = 0;
 
-    for (const tal::fs::Entry& one : chosen)
+    for (const tal::fs::Entry& one : chosen) {
+        const std::optional<std::optional<std::uint64_t>> weight = folder().weight(one);
+
         if (!keep_folder_cards(one) || folder().in_trash()) bytes += one.size;
+        else if (weight && *weight) bytes += **weight;
+    }
 
     status_->text = said::folder::marked(std::to_string(chosen.size()), std::to_string(many), tal::text::size(bytes)) + room;
 }

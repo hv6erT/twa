@@ -21,6 +21,7 @@
 #include "carried.hpp"
 #include "folder.hpp"
 #include "pane.hpp"
+#include "weighing.hpp"
 
 namespace twa {
 
@@ -127,6 +128,8 @@ public:
 
     [[nodiscard]] const std::shared_ptr<SystemTrash>& trash() const { return trash_; }
 
+    [[nodiscard]] Weights& weights() const { return *weights_; }
+
     void set_trash(std::shared_ptr<SystemTrash> one);
 
     void choose(Choice one);
@@ -218,6 +221,7 @@ private:
     std::shared_ptr<Visits> visits_ = std::make_shared<Visits>();
     std::shared_ptr<ListingRecall> recall_ = std::make_shared<ListingRecall>();
     std::shared_ptr<SystemTrash> trash_;
+    std::shared_ptr<Weights> weights_ = std::make_shared<Weights>();
     std::vector<tal::Path> favourites_;
     std::optional<Choice> choice_;
     std::vector<std::string> hints_;

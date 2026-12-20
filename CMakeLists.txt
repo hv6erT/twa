@@ -263,6 +263,7 @@ add_library(twa-core STATIC
   src/topbar.cpp
   src/vetting.cpp
   src/view.cpp
+  src/weighing.cpp
   src/workspace.cpp)
 target_include_directories(twa-core PUBLIC src)
 twa_warned(twa-core)

@@ -280,15 +280,17 @@ void Workspace::set_trash(std::shared_ptr<SystemTrash> one) {
 // hand in them), which it takes on as it shows a folder and keeps its own in, the places of the
 // network kept (`places`), which this computer shows and a share gone into joins, the visits of the
 // folders (`visits`), which this computer shows the most of, the memory of the lists of folders on
-// the network (`recall`), the system's trash (`trash`) and the favourites; every tree gets those
-// places too, for its network.
+// the network (`recall`), the system's trash (`trash`), the favourites and the weights of the
+// folders, which they share; every tree gets those places too, for its network, and the weights.
 void Workspace::give_habits() {
     for (Card* one : cards())
         if (auto* folder = dynamic_cast<FolderCard*>(one)) {
             folder->remember(habits_, places_, visits_, recall_, trash_);
             folder->set_favourites(favourites_);
+            folder->set_weights(weights_);
         } else if (auto* tree = dynamic_cast<TreeCard*>(one)) {
             tree->set_places(places_);
+            tree->set_weights(weights_);
         }
 }
 

@@ -71,11 +71,13 @@ tal::Path trash_place() {
 FolderCard::FolderCard(tal::Port<tal::fs::Files> files, tal::Path folder, Sorting sorting, std::optional<std::string> cursor)
     : files_(std::move(files)), folder_(folder), wanted_(folder), sorting_(sorting), rows_(std::make_shared<Rows>()), reach_(std::make_shared<FolderReach>(files_)), shelf_(files_, entries_) {
     hear_parts();
+    hear_weights();
     start_reading(std::move(folder), std::move(cursor), Way::stay, false);
 }
 
 // Stops the reads and the watch before the rest goes.
 FolderCard::~FolderCard() {
+    weighs_.cancel();
     reads_.cancel();
     recalls_.cancel();
     remembers_.cancel();
@@ -833,6 +835,68 @@ void FolderCard::invert_marks() {
     tell_remarked();
 }
 
+// Alt+S: weighs the folders shown (those the filter lets through), or the marked ones when folders
+// are marked, one after another, each "weighing…" until it is (`Weights::weigh`); sorted by size,
+// the rows take their order once all are weighed. Only folders of a disk or of the network weigh:
+// an archive tells what its folders hold at once, the trash keeps what its folders held.
+void FolderCard::weigh_folders() {
+    if (!in_folder() || recalled_) return;
+
+    const auto weighable = [](const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder; };
+    const std::vector<tal::fs::Entry> chosen = marked();
+    const bool marked_folders = std::any_of(chosen.begin(), chosen.end(), weighable);
+    std::vector<tal::Path> folders;
+
+    for (std::size_t row = 0; row < rows_->rows(); ++row) {
+        const Rows::Row& one = rows_->at(row);
+
+        if (one.up || one.volume || one.place || one.pending || !weighable(one.entry) || (marked_folders && !marks_.contains(row))) continue;
+
+        folders.push_back(one.entry.where);
+    }
+
+    weighs_.cancel();
+    queued_.clear();
+
+    for (const tal::Path& one : folders) queued_.insert(compared(one));
+
+    weighs_.run(weigh_each(std::move(folders)));
+    reweigh_rows();
+    tell_restated();
+}
+
+// How much the folder `one` holds: none when it was not weighed (or is no folder), an empty value
+// while it waits to be weighed or is. A folder of an archive is weighed at once from what the
+// archive tells of its members; those of the trash and the drives of this computer are not.
+std::optional<std::optional<std::uint64_t>> FolderCard::weight(const tal::fs::Entry& one) const {
+    if (one.type != tal::fs::Type::folder || computer() || in_trash()) return std::nullopt;
+
+    if (archive_) {
+        const std::string head = std::string{inner_of(*archive_, one.where).stored()} + "/";
+        std::uint64_t made = 0;
+
+        for (const tal::archive::Member& member : archive_->members())
+            if (member.name.stored().starts_with(head)) made += member.size;
+
+        return std::optional<std::uint64_t>{made};
+    }
+
+    if (queued_.contains(compared(one.where))) return std::optional<std::uint64_t>{};
+
+    return weights_->weight(one.where);
+}
+
+// Weighs folders with `kept`, which the cards share: what one weighs, the others show.
+void FolderCard::set_weights(std::shared_ptr<Weights> kept) {
+    if (kept == nullptr || kept == weights_) return;
+
+    weighs_.cancel();
+    queued_.clear();
+    weights_ = std::move(kept);
+    hear_weights();
+    reweigh_rows();
+}
+
 // A click on `row` with `mods` held, `anchor` the row current before it: with Ctrl the entry is
 // marked or unmarked, with Shift every entry from `anchor` to `row` is marked; a plain click marks
 // that entry alone (`mark_alone`).
@@ -1191,6 +1255,11 @@ void FolderCard::search(std::string_view start) {
 // name.
 void FolderCard::start_reading(tal::Path to, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps) {
     if (naming_ && !to.same(folder_)) abandon();
+
+    if (!to.same(folder_)) {
+        weighs_.cancel();
+        queued_.clear();
+    }
 
     ++generation_;
     reads_.cancel();
@@ -1809,6 +1878,41 @@ void FolderCard::postpone() { shelf_.postpone(); }
 // Whether the folder shown is in a library of music.
 bool FolderCard::music() const { return recognition() != nullptr && recognition()->library().holding == Holding::music; }
 
+// What the weights tell (`Reweighed`) shows in the rows and in the foot.
+void FolderCard::hear_weights() {
+    weights_heard_ = weights_->on<Reweighed>([this](Reweighed&) {
+        reweigh_rows();
+        tell_restated();
+    });
+}
+
+// Weighs `folders` one after another; the rows show each weight as it comes, and sorted by size
+// take their order at the end.
+tal::Task<void> FolderCard::weigh_each(std::vector<tal::Path> folders) {
+    for (const tal::Path& one : folders) {
+        tal::Task<std::uint64_t> weighing = weights_->weigh(files_, one);
+
+        (void)co_await std::move(weighing);
+        queued_.erase(compared(one));
+        reweigh_rows();
+        tell_restated();
+    }
+
+    if (sorting_.by == Order::size && !folders.empty()) {
+        show(listed(), std::nullopt, true);
+        tell_restated();
+    }
+}
+
+// Every row of a folder shows what it holds as it is known now (`weight`).
+void FolderCard::reweigh_rows() {
+    for (std::size_t row = 0; row < rows_->rows(); ++row) {
+        const Rows::Row& one = rows_->at(row);
+
+        if (!one.up && !one.volume && !one.place && !one.pending) rows_->reweigh(row, weight(one.entry));
+    }
+}
+
 // Hears the parts of the card: the library of the folder shown (`FolderShelf`) has its rows shown
 // anew, told changed or the folder read again (`Reshelved`), and the share reached
 // (`FolderReach`) has the card go into it (`Reached`); what either tells of itself (`Restated`,
@@ -1849,9 +1953,10 @@ void FolderCard::hear_parts() {
 // folder (`den`) is passed over, but not its coming or going. A change of the content of its
 // entries alone (a file growing as it is copied in) looks at those entries again
 // (`restate_entries`), the folder not read and its library not recognized anew; an entry made,
-// taken away or renamed reads the folder again. What comes while the folder is read waits for the
-// end of the read (`read_again_later`). In an archive, any change of the archive's file reads it
-// again.
+// taken away or renamed reads the folder again. Every such change takes away what was weighed of
+// the entry and of the folders it lies in (`Weights::forget`). What comes while the folder is read
+// waits for the end of the read (`read_again_later`). In an archive, any change of the archive's
+// file reads it again.
 tal::Task<void> FolderCard::watch(tal::Path folder, std::uint64_t generation) {
     tal::fs::Watch watch;
 
@@ -1894,6 +1999,9 @@ tal::Task<void> FolderCard::watch(tal::Path folder, std::uint64_t generation) {
 
             if ((inside(one.where) && inside(one.was)) || (content && (one.where.same(folder) || one.where.same(own)))) continue;
 
+            weights_->forget(one.where);
+            weights_->forget(one.was);
+
             if (one.kind == tal::fs::Change::Kind::modified && one.where.parent().same(folder)) touched.push_back(one.where);
             else standing = true;
         }
@@ -1934,9 +2042,9 @@ tal::Task<void> FolderCard::restate_entries(std::vector<tal::Path> touched, std:
 
 // `entries` in the order of the card: folders first (as the options say), then files, each by the
 // order's key and then by name, as people sort names (case aside, numbers by value); by what the
-// recognition of a library gives (`shelf_text`, `shown_key`) or by the day of birth, those without
-// one last either way. In the trash an entry goes by the name it had, and may go by where it was or
-// when it was thrown away.
+// recognition of a library gives (`shelf_text`, `shown_key`), by the day of birth or, for folders,
+// by what they hold once weighed (`weight`), those without one last either way. In the trash an
+// entry goes by the name it had, and may go by where it was or when it was thrown away.
 std::vector<tal::fs::Entry> FolderCard::in_order(std::vector<tal::fs::Entry> entries) const {
     const tal::text::Collation collation;
     const Sorting how = sorting_;
@@ -1946,11 +2054,15 @@ std::vector<tal::fs::Entry> FolderCard::in_order(std::vector<tal::fs::Entry> ent
     std::vector<std::pair<std::string, std::size_t>> keyed;
     std::vector<std::string> shelved;
     std::vector<const tal::fs::Binned*> binned(entries.size(), nullptr);
+    std::vector<std::optional<std::uint64_t>> weighed(entries.size());
 
     keyed.reserve(entries.size());
 
     for (std::size_t index = 0; index < entries.size(); ++index) {
         binned[index] = binned_of(entries[index]);
+
+        if (how.by == Order::size) weighed[index] = weight(entries[index]).value_or(std::nullopt);
+
         keyed.emplace_back(collation.key(binned[index] != nullptr ? binned[index]->trashed.from.name() : entries[index].where.name()), index);
     }
 
@@ -1974,11 +2086,14 @@ std::vector<tal::fs::Entry> FolderCard::in_order(std::vector<tal::fs::Entry> ent
 
         if (how.by == Order::created && one.created.has_value() != two.created.has_value()) return one.created.has_value();
 
+        if (how.by == Order::size && first && second && weighed[left.second].has_value() != weighed[right.second].has_value()) return weighed[left.second].has_value();
+
         if (known != nullptr && shelved[left.second].empty() != shelved[right.second].empty()) return shelved[right.second].empty();
 
         std::strong_ordering order = std::strong_ordering::equal;
 
         if (how.by == Order::size && !first && !second) order = one.size <=> two.size;
+        else if (how.by == Order::size && first && second && weighed[left.second]) order = *weighed[left.second] <=> *weighed[right.second];
         else if (how.by == Order::size && first != second) order = first ? std::strong_ordering::less : std::strong_ordering::greater;
         else if (how.by == Order::modified) order = one.modified <=> two.modified;
         else if (how.by == Order::created && one.created && two.created) order = *one.created <=> *two.created;
@@ -2046,6 +2161,7 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
 
         made.push_back(Rows::Row{std::move(one), false, std::nullopt, std::nullopt, false, binned != nullptr ? std::optional<tal::fs::Binned>{*binned} : std::nullopt,
                                  member != nullptr ? std::optional<tal::archive::Member>{*member} : std::nullopt});
+        made.back().weight = weight(made.back().entry);
     }
 
     settling_ = true;
