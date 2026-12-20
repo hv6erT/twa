@@ -13,6 +13,7 @@
 
 #include "tal/archive.hpp"
 #include "tal/clock.hpp"
+#include "tal/desktop.hpp"
 #include "tal/fs.hpp"
 #include "tal/meta.hpp"
 #include "tal/model.hpp"
@@ -126,7 +127,7 @@ class Operation : public std::enable_shared_from_this<Operation> {
 public:
     enum class Kind { copy, move, trash, erase, undo, redo, alter, check, finish, take_back, fetch, review, restore, archive, pack };
 
-    enum class Deed { copied, moved, trashed, erased, made, altered, restored, created };
+    enum class Deed { copied, moved, trashed, erased, made, altered, restored, created, linked, shortcut };
 
     struct Trace {
         Deed deed = Deed::copied;
@@ -488,6 +489,10 @@ public:
 
     [[nodiscard]] bool encloses(const tal::Path& one) const;
 
+    void set_desktop(tal::Port<tal::Desktop> one) { desktop_ = std::move(one); }
+
+    [[nodiscard]] const tal::Port<tal::Desktop>& desktop() const { return desktop_; }
+
     [[nodiscard]] std::size_t rows() const override;
 
     [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override;
@@ -503,6 +508,7 @@ private:
 
     std::vector<std::shared_ptr<Operation>> held_;
     tal::Port<tal::Clock> clock_;
+    tal::Port<tal::Desktop> desktop_;
     bool beating_ = false;
     tal::Scope scope_;
 };

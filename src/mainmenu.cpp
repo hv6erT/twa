@@ -1,8 +1,12 @@
 #include "mainmenu.hpp"
 
 #include <algorithm>
+#include <map>
+#include <optional>
 #include <set>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "tal/text.hpp"
 
@@ -21,26 +25,82 @@ struct MainMenu::Planned {
 };
 
 // The letters of `texts`, one menu's positions in order: for each the first letter (or digit) of
-// its text that no position above took, in either case; none when every one is taken. The menus
-// under the right button choose theirs so too.
+// its text that no position above took, in either case. A position whose letters are all taken
+// takes one from a position above that can give it up for another of its own, and so on down the
+// chain (the positions lowest in the menu giving theirs up first), so that as many positions as can
+// have a letter; none only when no such chain is there. The menus under the right button choose
+// theirs so too.
 std::vector<std::optional<char32_t>> lettered(const std::vector<std::string>& texts) {
-    std::set<char32_t> taken;
-    std::vector<std::optional<char32_t>> made;
+    struct Letter {
+        char32_t shown = 0;
+        char32_t key = 0;
+    };
 
-    for (const std::string& text : texts) {
-        std::optional<char32_t> found;
+    std::vector<std::vector<Letter>> offered(texts.size());
 
-        for (std::size_t at = 0; at < text.size() && !found;) {
-            const std::optional<char32_t> one = tal::text::decoded(text, at);
+    for (std::size_t one = 0; one < texts.size(); ++one)
+        for (std::size_t at = 0; at < texts[one].size();) {
+            const std::optional<char32_t> found = tal::text::decoded(texts[one], at);
 
-            if (!one || !tal::text::in_word(*one) || taken.contains(tal::text::lowered(*one))) continue;
+            if (!found || !tal::text::in_word(*found)) continue;
 
-            found = one;
-            taken.insert(tal::text::lowered(*one));
+            const char32_t key = tal::text::lowered(*found);
+
+            if (std::none_of(offered[one].begin(), offered[one].end(), [key](const Letter& had) { return had.key == key; })) offered[one].push_back(Letter{*found, key});
         }
 
-        made.push_back(found);
+    std::map<char32_t, std::size_t> owner;
+    std::vector<std::optional<Letter>> chosen(texts.size());
+
+    // Gives `one` a letter: a free one first, else one whose owner finds another (`seen` the
+    // letters asked for on the way), the owners lowest in the menu asked first, so that the
+    // positions above keep theirs; whether it got one.
+    const auto give = [&](auto& self, std::size_t one, std::set<char32_t>& seen) -> bool {
+        std::vector<Letter> asked = offered[one];
+
+        std::stable_sort(asked.begin(), asked.end(), [&owner](const Letter& left, const Letter& right) {
+            const auto first = owner.find(left.key);
+            const auto second = owner.find(right.key);
+
+            if ((first == owner.end()) != (second == owner.end())) return first == owner.end();
+
+            return first != owner.end() && first->second > second->second;
+        });
+
+        for (const Letter& letter : asked) {
+            if (!seen.insert(letter.key).second) continue;
+
+            const auto held = owner.find(letter.key);
+
+            if (held != owner.end() && !self(self, held->second, seen)) continue;
+
+            owner[letter.key] = one;
+            chosen[one] = letter;
+
+            return true;
+        }
+
+        return false;
+    };
+
+    for (std::size_t one = 0; one < texts.size(); ++one) {
+        const auto free = std::find_if(offered[one].begin(), offered[one].end(), [&owner](const Letter& letter) { return !owner.contains(letter.key); });
+
+        if (free != offered[one].end()) {
+            owner[free->key] = one;
+            chosen[one] = *free;
+
+            continue;
+        }
+
+        std::set<char32_t> seen;
+
+        (void)give(give, one, seen);
     }
+
+    std::vector<std::optional<char32_t>> made;
+
+    for (const std::optional<Letter>& one : chosen) made.push_back(one ? std::optional<char32_t>{one->shown} : std::nullopt);
 
     return made;
 }
@@ -77,7 +137,7 @@ MainMenu::MainMenu(tal::MenuBar& bar, const Commands& commands) : bar_(bar), com
         {said::mainmenu::file(),
          {command("open"), command("open-in"), command("open-with"), command("edit"), command("preview"), command("properties"), line(), command("folder-new"), command("file-new"),
           command("rename"), line(),
-          command("copy-to"), command("move-to"), command("unpack-to"), command("pack"), line(), command("trash"), command("erase"), line(), command("quit")}},
+          command("copy-to"), command("move-to"), command("link"), command("unpack-to"), command("pack"), line(), command("trash"), command("erase"), line(), command("quit")}},
         {said::mainmenu::edit(),
          {command("undo"), command("redo"), line(), command("cut"), command("copy"), command("copy-path"), command("copy-name"), command("paste"), line(), command("select-toggle"), command("select-all"),
           command("select-none"), command("select-invert"), line(), command("carry"), line(), command("journal")}},

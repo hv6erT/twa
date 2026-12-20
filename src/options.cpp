@@ -463,6 +463,22 @@ void Options::set_editor(const Editor& one) {
     tell_altered();
 }
 
+// The kind of link made last (`set_link_kind`); before any, the shortcut of the shell on Windows,
+// where a symbolic link wants rights most have not, and a symbolic link elsewhere.
+LinkKind Options::link_kind() const {
+#ifdef _WIN32
+    return settings_->get(preset::links::kind) == "symbolic" ? LinkKind::symbolic : LinkKind::shortcut;
+#else
+    return LinkKind::symbolic;
+#endif
+}
+
+// Keeps `kind` as the kind of link made last.
+void Options::set_link_kind(LinkKind kind) {
+    settle(preset::links::kind, std::string{kind == LinkKind::shortcut ? "shortcut" : "symbolic"});
+    tell_altered();
+}
+
 // The sieve of the libraries as the options give it: the endings that go in, those that are junk
 // and those blocked (`vetting`).
 Vetting Options::vetting() const { return Vetting{settings_->get(preset::sieve::kept), settings_->get(preset::sieve::junk), settings_->get(preset::sieve::blocked)}; }

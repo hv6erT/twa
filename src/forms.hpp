@@ -60,14 +60,30 @@ struct Offer {
 };
 
 struct DestinationChosen : tal::Event {
-    explicit DestinationChosen(tal::Path given) : folder(std::move(given)) {}
+    explicit DestinationChosen(tal::Path given, std::size_t way_chosen = 0) : folder(std::move(given)), way(way_chosen) {}
 
     tal::Path folder;
+    std::size_t way;
+};
+
+struct LinkWay {
+    std::string said;
+    std::string ending;
+};
+
+struct Linking {
+    std::vector<LinkWay> ways;
+    std::size_t usual = 0;
+    std::string name;
 };
 
 class DestinationForm : public tal::Form {
 public:
     DestinationForm(Operation::Kind kind, const std::vector<tal::fs::Entry>& chosen, tal::Port<tal::fs::Files> files, std::vector<Offer> offered);
+
+    DestinationForm(Linking linking, const std::vector<tal::fs::Entry>& chosen, tal::Port<tal::fs::Files> files, std::vector<Offer> offered);
+
+    [[nodiscard]] std::size_t way() const;
 
     [[nodiscard]] tal::Field& field() const { return *field_; }
 
@@ -84,11 +100,21 @@ public:
     void focus_first();
 
 private:
+    DestinationForm(std::string named, std::string going, const std::vector<tal::fs::Entry>& chosen, tal::Port<tal::fs::Files> files, std::vector<Offer> offered, Linking linking);
+
     tal::Task<void> list_folders(tal::Path folder);
+
+    [[nodiscard]] std::string placed(const tal::Path& folder) const;
+
+    [[nodiscard]] std::string ending() const;
 
     tal::Port<tal::fs::Files> files_;
     std::vector<Offer> offered_;
+    std::string name_;
+    std::vector<LinkWay> ways_;
     tal::Field* field_ = nullptr;
+    tal::Label* ending_ = nullptr;
+    tal::Choice* choice_ = nullptr;
     tal::Label* note_ = nullptr;
     std::shared_ptr<tal::Action> browse_;
     std::shared_ptr<tal::Action> go_;

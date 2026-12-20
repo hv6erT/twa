@@ -1378,13 +1378,13 @@ TRIAL("Copy, cut and paste through the clipboard") {
 // The menu of an entry under the right button holds the commands as the menus of the bar do, each
 // with its icon, its key on the right and a letter of its own (no two alike): Open, Open in, Open
 // with and Edit (not for a folder), Preview, Properties (a folder Folder sizes after it); Copy to,
-// Move to, New folder; Copy path, Copy name; Erase with the icon of danger; Select shown, Unselect
-// shown, Invert selection. At its foot the strip of icons: Cut, Copy, Paste, Rename, To the trash.
-// It opens under the row clicked, which stays in sight, and over it where there is no room below.
-// Below the last row the folder's own menu: New folder, New file, Refresh, Folder sizes, Copy path
-// (of the folder) and the properties of the folder, which open in the pane beside, Paste alone in
-// the strip (greyed while the clipboard holds nothing). A name edited on the spot is given as the
-// focus leaves it (a click on the other pane).
+// Move to, Make a link, New folder; Copy path, Copy name; Erase with the icon of danger; Select
+// shown, Unselect shown, Invert selection. At its foot the strip of icons: Cut, Copy, Paste,
+// Rename, To the trash. It opens under the row clicked, which stays in sight, and over it where
+// there is no room below. Below the last row the folder's own menu: New folder, New file, Refresh,
+// Folder sizes, Copy path (of the folder) and the properties of the folder, which open in the pane
+// beside, Paste alone in the strip (greyed while the clipboard holds nothing). A name edited on the
+// spot is given as the focus leaves it (a click on the other pane).
 TRIAL("Menus under the right button, of an entry and of the folder; a name given as the focus leaves") {
     Desk desk;
     Scene scene{{.screen = {100, 40}}};
@@ -1442,15 +1442,15 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
     std::set<char32_t> letters;
     std::size_t lettered = 0;
 
-    for (const char* id : {"open", "open-in", "open-with", "edit", "preview", "properties", "copy-to", "move-to", "folder-new", "copy-path", "copy-name", "erase", "select-shown",
-                           "unselect-shown", "select-invert"})
+    for (const char* id : {"open", "open-in", "open-with", "edit", "preview", "properties", "copy-to", "move-to", "link", "pack", "folder-new", "copy-path", "copy-name", "erase",
+                           "select-shown", "unselect-shown", "select-invert"})
         if (const char32_t one = twa::trial::menu_letter(id); one != 0) {
             letters.insert(tal::text::lowered(one));
             ++lettered;
         }
 
     SAME(letters.size(), lettered);
-    SAME(lettered, std::size_t{15});
+    SAME(lettered, std::size_t{17});
 
     scene.press(Key{Code::escape});
     settle(desk, scene);
@@ -2041,4 +2041,136 @@ TRIAL("Occupied: what the queue works on, faint with its stage, left alone") {
     OUGHT(there(desk, "/home/Z/A/b.txt"));
     OUGHT(!stage_of("Z").has_value());
     OUGHT(!stage_of("c.txt").has_value());
+}
+
+// Alt+J opens "Make a link" with the folder beside as its target: for one entry the field holds the
+// link's whole path, its name changed there; for more, the folder. A symbolic link leads to the
+// entry's whole path; a name taken passes its entry over, which the foot says; a folder not there
+// is said. Ctrl+Z takes the links back, never what they lead to, and Ctrl+Y makes them again.
+TRIAL("Links: Alt+J into the folder beside, the name changed in the field, a name taken passed over") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    furnish(desk);
+    desk.make_folder("/home/L");
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    twa::Workspace& space = shown.screen->workspace();
+    const Key linking{U'j', Mods{.alt = true}};
+    const auto look = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})); };
+
+    shown.lay_side_by_side(2);
+    QUIETED(desk.loop);
+    shown.folder(2).go(Path{"/home/L"});
+    space.activate(*space.panes()[0]);
+    settle(desk, scene);
+    shown.folder(1).point("b.txt");
+    scene.wait(0ms);
+    scene.press(linking);
+    settle(desk, scene);
+
+    auto* form = shown.top<twa::DestinationForm>();
+
+    OUGHT(form != nullptr);
+
+    if (form == nullptr) return;
+
+    SAME(*form->field().text, Path{"/home/L/b.txt"}.text());
+
+    form->field().text = Path{"/home/L/bee.txt"}.text();
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    const std::optional<tal::fs::Entry> bee = look("/home/L/bee.txt");
+
+    OUGHT(bee.has_value() && bee->type == tal::fs::Type::link && bee->target == std::optional<Path>{Path{"/home/b.txt"}});
+
+    for (const char* one : {"b.txt", "c.txt"}) {
+        shown.folder(1).point(one);
+        shown.folder(1).toggle();
+    }
+
+    scene.press(linking);
+    settle(desk, scene);
+
+    OUGHT(shown.top<twa::DestinationForm>() != nullptr && *shown.top<twa::DestinationForm>()->field().text == Path{"/home/L"}.text());
+
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    OUGHT(look("/home/L/b.txt").has_value() && look("/home/L/c.txt").has_value());
+
+    scene.press(linking);
+    settle(desk, scene);
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    OUGHT(scene.where(twa::said::forms::linked_skipped(0, "0", "2")).has_value());
+
+    shown.folder(1).select_all(false);
+    shown.folder(1).point("b.txt");
+    scene.wait(0ms);
+    scene.press(linking);
+    settle(desk, scene);
+    shown.top<twa::DestinationForm>()->field().text = Path{"/home/nie/b.txt"}.text();
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    OUGHT(shown.top<tal::Message>() != nullptr);
+
+    scene.press(Key{Code::escape});
+    settle(desk, scene);
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    settle(desk, scene);
+
+    OUGHT(!look("/home/L/c.txt").has_value());
+    OUGHT(look("/home/c.txt").has_value());
+
+    scene.press(Key{U'y', Mods{.ctrl = true}});
+    settle(desk, scene);
+
+    OUGHT(look("/home/L/c.txt").has_value());
+}
+
+// Entries dropped in another folder offer Link here, which links them there; dropped with Alt held
+// they are linked at once, with no menu.
+TRIAL("Links: dropped with Link here, or with Alt at once") {
+    Desk desk;
+    Scene scene{{.screen = {100, 30}}};
+
+    furnish(desk);
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    const auto look = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})); };
+    const auto carry = [&shown, &scene](const char* name, Mods mods) {
+        const std::optional<Spot> at = scene.where(name);
+
+        if (!at) return;
+
+        shown.document.mouse(Press::down, MouseButton::left, *at);
+        shown.document.mouse(Press::move, MouseButton::left, Spot{at->x + 3, at->y + 2});
+        shown.document.mouse(Press::move, MouseButton::left, Spot{75, 15});
+        shown.document.mouse(Press::up, MouseButton::left, Spot{75, 15}, mods);
+    };
+
+    shown.lay_side_by_side(2);
+    QUIETED(desk.loop);
+    shown.folder(2).go(Path{"/home/A"});
+    shown.screen->workspace().activate(*shown.screen->workspace().panes()[0]);
+    settle(desk, scene);
+    carry("b.txt", {});
+    settle(desk, scene);
+
+    OUGHT(scene.where(twa::said::forms::here_link::text()).has_value());
+
+    scene.press(Key{static_cast<char32_t>(twa::said::forms::here_link::key())});
+    settle(desk, scene);
+
+    OUGHT(look("/home/A/b.txt").has_value() && look("/home/A/b.txt")->type == tal::fs::Type::link);
+
+    carry("c.txt", Mods{.alt = true});
+    settle(desk, scene);
+
+    OUGHT(!scene.where(twa::said::forms::here_copy::text()).has_value());
+    OUGHT(look("/home/A/c.txt").has_value() && look("/home/A/c.txt")->type == tal::fs::Type::link);
 }

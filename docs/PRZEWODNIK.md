@@ -109,6 +109,7 @@ Ctrl+D przełącza na oba naraz, żeby zmienić je razem, i z powrotem.
 | Alt+K | ścieżka jako tekst do schowka (Kopiuj nazwę w menu Edycja daje nazwę) |
 | Ctrl+N, F2 | nowy folder, zmiana nazwy |
 | F4, Shift+F4 | edycja pliku (albo zaznaczonych), nowy pusty plik nazwany na miejscu i otwarty w edytorze |
+| Alt+J | dowiąż do… (skrót .lnk albo dowiązanie symboliczne) |
 | Shift+Enter | otwarcie wybranym programem, „zawsze” dla rozszerzenia |
 | Alt+D | drzewo folderów |
 | Alt+H | historia karty |
@@ -128,7 +129,13 @@ pozycja kosza według miejsca, z którego przyszła.
 F4 otwiera plik pod kursorem albo zaznaczone naraz w edytorze wskazanym w Opcje › Otwieranie (w konsoli
 twa dla nano czy vima), a bez niego w edytorze systemu (Windows: „Edytuj”; Linux: $VISUAL, $EDITOR
 albo program zwykłego tekstu); gdy go brak, twa raz pyta o program. Shift+F4 tworzy pusty plik nazwany
-na miejscu, jak Ctrl+N folder, i otwiera go w edytorze; Ctrl+Z cofa go, dopóki jest pusty. Zmiana nazwy (F2) i nowy folder (Ctrl+N) dzieją się na miejscu, tak
+na miejscu, jak Ctrl+N folder, i otwiera go w edytorze; Ctrl+Z cofa go, dopóki jest pusty.
+„Dowiąż do…” (Alt+J) tworzy dowiązania do zaznaczonych pozycji albo pozycji pod kursorem w folderze
+obok, jak „Kopiuj do…”; przy jednej pozycji pole trzyma pełną ścieżkę dowiązania, więc można tam
+zmienić jego nazwę. Na Windows to skrót .lnk, który nie wymaga uprawnień, albo dowiązanie symboliczne
+(Windows pozwala na nie w trybie dewelopera albo administratorowi; po odmowie twa proponuje skrót);
+gdzie indziej dowiązanie symboliczne. Zajęta nazwa jest pomijana. Pozycje upuszczone w folderze dają
+„Utwórz dowiązanie tutaj”, a upuszczone z Alt od razu tworzą dowiązania. Ctrl+Z je cofa. Zmiana nazwy (F2) i nowy folder (Ctrl+N) dzieją się na miejscu, tak
 samo w karcie i w drzewie: pole na nazwie, kursor przed rozszerzeniem, a nowy folder w pustym
 wierszu pod „..”. Enter nadaje nazwę, Esc zostawia ją, jak była (nowy folder wtedy nie powstaje),
 a klik obok też ją nadaje. Nazwa zajęta albo niedozwolona podświetla pole, a dolna belka mówi

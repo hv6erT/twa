@@ -819,7 +819,8 @@ void Workspace::renumber() {
 // to its view goes to the end of its cards, unless it is the pane's own. Entries are copied or
 // moved (`Delivered`) into the folder of the row they fell on when that row is lit (`landing`;
 // nothing when it is not), into the folder of a card not shown they fell on on the strip when it
-// takes them, else into the pane's folder when the pane takes them.
+// takes them, else into the pane's folder when the pane takes them; dropped with Alt held, they are
+// linked there instead (`Delivered::linking`).
 void Workspace::take_drop(Pane& onto, const tal::Dropped& what) {
     const bool receiving = onto.receiving();
     const std::optional<Pane::Aim> aim = onto.aimed();
@@ -846,7 +847,7 @@ void Workspace::take_drop(Pane& onto, const tal::Dropped& what) {
     if (entries == nullptr || entries->entries.empty()) return;
 
     if (const std::optional<std::size_t> card = strip_landing(onto, *entries, over_)) {
-        Delivered delivered{entries->files, entries->entries, dynamic_cast<const FolderCard&>(*onto.cards()[*card]).folder(), over_};
+        Delivered delivered{entries->files, entries->entries, dynamic_cast<const FolderCard&>(*onto.cards()[*card]).folder(), over_, what.mods.alt};
 
         notify(delivered);
 
@@ -860,7 +861,7 @@ void Workspace::take_drop(Pane& onto, const tal::Dropped& what) {
 
         if ((view != nullptr ? view->aimed() : tree->aimed()) != landed->row) return;
 
-        Delivered delivered{entries->files, entries->entries, std::move(landed->folder), over_};
+        Delivered delivered{entries->files, entries->entries, std::move(landed->folder), over_, what.mods.alt};
 
         notify(delivered);
 
@@ -869,7 +870,7 @@ void Workspace::take_drop(Pane& onto, const tal::Dropped& what) {
 
     if (!receiving || !receives(onto, *entries)) return;
 
-    Delivered delivered{entries->files, entries->entries, view->folder().folder(), over_};
+    Delivered delivered{entries->files, entries->entries, view->folder().folder(), over_, what.mods.alt};
 
     notify(delivered);
 }

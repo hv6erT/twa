@@ -34,6 +34,7 @@
     "copy-name": "Kopiuj nazwę",
     "edit": "Edytuj",
     "file-new": "Nowy plik",
+    "link": "Dowiąż do…",
     "select-toggle": "Zaznacz",
     "select-up": "Zaznacz i w górę",
     "select-down": "Zaznacz i w dół",
@@ -972,6 +973,12 @@
     "rename": "Zmiana nazwy: {} → {}",
     "make": "Nowy folder: {}",
     "create": "Nowy plik: {}",
+    "link-named": "Dowiązanie: {}",
+    "link": {
+      "one": "{} dowiązanie",
+      "few": "{} dowiązania",
+      "many": "{} dowiązań"
+    },
     "alter": {
       "one": "Właściwości {} elementu",
       "few": "Właściwości {} elementów",
@@ -1125,6 +1132,28 @@
     "here-move": {
       "text": "Przenieś tutaj",
       "key": "P"
+    },
+    "here-link": {
+      "text": "Utwórz dowiązanie tutaj",
+      "key": "D"
+    },
+    "link-title": "Utwórz dowiązanie",
+    "link": "Utwórz",
+    "link-way": "Rodzaj",
+    "link-shortcut": "Skrót Windows (.lnk)",
+    "link-symbolic": "Dowiązanie symboliczne",
+    "link-nowhere": "Nie ma folderu {}, w którym miały powstać dowiązania.",
+    "link-rights": "Windows nie pozwolił utworzyć dowiązania symbolicznego: potrzebny jest tryb dewelopera (Ustawienia › System › Dla deweloperów) albo uprawnienia administratora. Skrót .lnk działa bez tego.",
+    "link-instead": "Utwórz skrót .lnk",
+    "linked": {
+      "one": "Utworzono dowiązania: {}",
+      "few": "Utworzono dowiązania: {}",
+      "many": "Utworzono dowiązania: {}"
+    },
+    "linked-skipped": {
+      "one": "Utworzono dowiązania: {}, pominięte (nazwa zajęta): {}",
+      "few": "Utworzono dowiązania: {}, pominięte (nazwa zajęta): {}",
+      "many": "Utworzono dowiązania: {}, pominięte (nazwa zajęta): {}"
     },
     "missing": "{} nie istnieje. Utworzyć?",
     "open-card": "Otwórz kartę",

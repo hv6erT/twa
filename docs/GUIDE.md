@@ -109,6 +109,7 @@ and sends its file to the trash. Ctrl+D switches to both at once, to change them
 | Alt+K | the path as text to the clipboard (Copy name, in the Edit menu, the name) |
 | Ctrl+N, F2 | a new folder, rename |
 | F4, Shift+F4 | edit the file (or the marked ones), a new empty file named on the spot and edited |
+| Alt+J | link to… (a .lnk shortcut or a symbolic link) |
 | Shift+Enter | open with a program of your choice, "always" for the extension |
 | Alt+D | the tree of folders |
 | Alt+H | the history of the card |
@@ -129,7 +130,12 @@ the marked ones at once, in the editor chosen in Options → Opening (in a twa c
 vim), else in the system's (Windows: its "Edit"; Linux: $VISUAL, $EDITOR, or the program of plain
 text); when there is none, twa asks for a program once. Shift+F4 makes a new empty file named on
 the spot, as Ctrl+N does a folder, and opens it in the editor; Ctrl+Z takes it back while it is
-still empty. Rename (F2) and New folder (Ctrl+N)
+still empty. "Link to…" (Alt+J) makes links to the marked entries, or to the one under the cursor,
+in the folder beside, as "Copy to" does: for one entry the field holds the link's whole path, so its
+name can be changed there. On Windows a .lnk shortcut, which needs no rights, or a symbolic link
+(which Windows allows in the developer mode or to an administrator; refused, twa offers a shortcut
+instead); elsewhere a symbolic link. A name taken is passed over. Entries dropped in a folder offer
+"Link here", and dropped with Alt held they are linked at once. Ctrl+Z takes the links back. Rename (F2) and New folder (Ctrl+N)
 happen on the spot, in the card and in the tree alike: a field over the name, the cursor before
 the extension, a new folder in an empty row under "..". Enter gives the name, Esc leaves it as it
 was (a new folder is then not made), and a click elsewhere gives it too. A name taken or not

@@ -103,6 +103,8 @@ public:
 
     void edit();
 
+    void ask_link();
+
     void show_filter();
 
     void refresh_commands();
@@ -345,6 +347,14 @@ private:
     tal::Task<void> offer_programs(tal::Path file);
 
     tal::Task<void> edit_files(std::vector<tal::Path> files);
+
+    void open_destination(const std::shared_ptr<DestinationForm>& form, tal::Port<tal::fs::Files> files);
+
+    tal::Task<void> make_links(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to, LinkKind kind, bool named);
+
+    void offer_shortcuts(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to, bool named);
+
+    void say_unlinked(const std::string& why);
 
     void run_editor(const Editor& editor, const std::vector<tal::Path>& files);
 

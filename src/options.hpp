@@ -94,6 +94,8 @@ struct Rule {
     friend bool operator==(const Rule&, const Rule&) = default;
 };
 
+enum class LinkKind { shortcut, symbolic };
+
 struct Editor {
     tal::Path program;
     bool console = false;
@@ -185,6 +187,10 @@ public:
     [[nodiscard]] Editor editor() const;
 
     void set_editor(const Editor& one);
+
+    [[nodiscard]] LinkKind link_kind() const;
+
+    void set_link_kind(LinkKind kind);
 
     [[nodiscard]] CardStart card_start() const;
 

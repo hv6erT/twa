@@ -34,13 +34,14 @@ struct CloseHeld : tal::Event {
 };
 
 struct Delivered : tal::Event {
-    Delivered(tal::Port<tal::fs::Files> given, std::vector<tal::fs::Entry> carried, tal::Path into, tal::Spot screen)
-        : files(std::move(given)), entries(std::move(carried)), folder(std::move(into)), at(screen) {}
+    Delivered(tal::Port<tal::fs::Files> given, std::vector<tal::fs::Entry> carried, tal::Path into, tal::Spot screen, bool linked = false)
+        : files(std::move(given)), entries(std::move(carried)), folder(std::move(into)), at(screen), linking(linked) {}
 
     tal::Port<tal::fs::Files> files;
     std::vector<tal::fs::Entry> entries;
     tal::Path folder;
     tal::Spot at;
+    bool linking;
 };
 
 struct Shown : tal::Event {};

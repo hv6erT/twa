@@ -200,24 +200,42 @@ std::vector<tal::fs::Entry> as_they_were(const std::vector<tal::fs::Binned>& bin
 // what is said under it. Enter or the first button closes the window and tells the path
 // (`DestinationChosen`).
 DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs::Entry>& chosen, tal::Port<tal::fs::Files> files, std::vector<Offer> offered)
-    : Form(kind == Operation::Kind::move                                ? said::forms::move_to()
-           : !chosen.empty() && within_archive(chosen.front().where) ? said::forms::unpack_to()
-                                                                     : said::forms::copy_to()),
-      files_(std::move(files)), offered_(std::move(offered)) {
+    : DestinationForm(kind == Operation::Kind::move                                ? said::forms::move_to()
+                      : !chosen.empty() && within_archive(chosen.front().where) ? said::forms::unpack_to()
+                                                                                : said::forms::copy_to(),
+                      kind == Operation::Kind::move ? said::forms::move() : said::forms::copy(), chosen, std::move(files), std::move(offered), Linking{}) {}
+
+// The window "Make a link" for `chosen`, as the window of a copy goes, with the ways of `linking`
+// to choose among (its `usual` one at first; none when there is one way), each with the ending
+// its link's name takes. For one entry the field holds the whole path of the link, the folder with
+// the name of `linking`, which a folder offered, browsed or pointed at keeps (its way's ending
+// shown after the field); for more, the folder alone. `DestinationChosen` tells the path (with the
+// ending, for one) and the way chosen.
+DestinationForm::DestinationForm(Linking linking, const std::vector<tal::fs::Entry>& chosen, tal::Port<tal::fs::Files> files, std::vector<Offer> offered)
+    : DestinationForm(said::forms::link_title(), said::forms::link(), chosen, std::move(files), std::move(offered), std::move(linking)) {}
+
+// The window titled `named`, its first button `going`, as the two above say.
+DestinationForm::DestinationForm(std::string named, std::string going, const std::vector<tal::fs::Entry>& chosen, tal::Port<tal::fs::Files> files, std::vector<Offer> offered,
+                                 Linking linking)
+    : Form(std::move(named)), files_(std::move(files)), offered_(std::move(offered)), name_(std::move(linking.name)), ways_(std::move(linking.ways)) {
     add_class("destination");
 
-    tal::Label& going = body().children().add<tal::Label>(chosen_said(chosen));
+    tal::Label& said = body().children().add<tal::Label>(chosen_said(chosen));
 
-    going.elide = tal::Elide::end;
+    said.elide = tal::Elide::end;
 
     tal::Row& row = body().children().add<tal::Row>(1);
 
     (void)row.children().add<tal::Label>(said::forms::where());
 
-    const std::string first = offered_.empty() ? std::string{} : offered_.front().path;
+    const std::string first = offered_.empty() ? std::string{} : placed(tal::Path{offered_.front().path});
 
     field_ = &row.children().add<tal::Field>(first);
     field_->set_share(tal::Share{1, 40});
+
+    if (!name_.empty()) field_->cursor = field_->text->size();
+
+    ending_ = &row.children().add<tal::Label>();
 
     tal::Label& drop = row.children().add<tal::Label>("▾");
 
@@ -225,6 +243,22 @@ DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs
     (void)row.children().add<tal::Button>(browse_);
     note_ = &body().children().add<tal::Label>();
     note_->add_class("from-pane");
+
+    if (ways_.size() > 1) {
+        std::vector<std::string> said_ways;
+
+        for (const LinkWay& one : ways_) said_ways.push_back(one.said);
+
+        tal::Row& kinds = body().children().add<tal::Row>(1);
+
+        (void)kinds.children().add<tal::Label>(said::forms::link_way());
+        choice_ = &kinds.children().add<tal::Choice>(std::move(said_ways), std::min(linking.usual, ways_.size() - 1));
+        heard_.add(choice_->on<tal::Changed>([this](tal::Changed& what) {
+            if (what.of(choice_->chosen)) ending_->text = ending();
+        }));
+    }
+
+    ending_->text = ending();
 
     drop.add_class("drop-mark");
     heard_.add(drop.on<tal::MouseEvent>([this](tal::MouseEvent& what) {
@@ -240,7 +274,7 @@ DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs
         drop_offers();
     }));
 
-    go_ = std::make_shared<tal::Action>(kind == Operation::Kind::move ? said::forms::move() : said::forms::copy(), std::nullopt, tal::Key{tal::Code::enter});
+    go_ = std::make_shared<tal::Action>(std::move(going), std::nullopt, tal::Key{tal::Code::enter});
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
     answer(go_);
     answer(cancel_);
@@ -252,7 +286,7 @@ DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs
         if (typed.empty()) return;
 
         const std::shared_ptr<tal::Node> kept = shared_from_this();
-        DestinationChosen told{tal::Path{typed}};
+        DestinationChosen told{tal::Path{typed + ending()}, way()};
 
         close();
         notify(told);
@@ -308,16 +342,28 @@ DestinationForm::DestinationForm(Operation::Kind kind, const std::vector<tal::fs
 // The focus goes to the field once the window is shown.
 void DestinationForm::focus_first() { standing_ = standing(*this, *field_); }
 
-// Puts `folder`, chosen in the window of the folders, in the field, the focus back on it.
+// The way of linking chosen; 0 with one way, or in a window of a copy.
+std::size_t DestinationForm::way() const { return choice_ != nullptr ? *choice_->chosen : 0; }
+
+// `folder` as the field holds it: with the name of the one link made in it, when there is one.
+std::string DestinationForm::placed(const tal::Path& folder) const { return name_.empty() ? folder.text() : (folder / name_).text(); }
+
+// What the name of the one link made ends with (".lnk" for a shortcut); nothing for more links or in
+// a window of a copy.
+std::string DestinationForm::ending() const { return name_.empty() || ways_.empty() ? std::string{} : ways_.at(std::min(way(), ways_.size() - 1)).ending; }
+
+// Puts `folder`, chosen in the window of the folders, in the field (with the name of the one link
+// made, when there is one), the focus back on it.
 void DestinationForm::take_browsed(const tal::Path& folder) {
-    field_->text = folder.text();
+    field_->text = placed(folder);
     field_->cursor = field_->text->size();
     field_->focus();
 }
 
-// Puts `folder`, shown by the pane numbered `pane`, in the field, and says so under it.
+// Puts `folder`, shown by the pane numbered `pane`, in the field (with the name of the one link
+// made, when there is one), and says so under it.
 void DestinationForm::take_pointed(const tal::Path& folder, std::size_t pane) {
-    field_->text = folder.text();
+    field_->text = placed(folder);
     field_->cursor = field_->text->size();
     note_->text = said::forms::from_pane(std::to_string(pane));
 }
@@ -344,8 +390,8 @@ void DestinationForm::drop_offers() {
         menu.add(made);
         list->bind(made);
         heard_.add(made->on<tal::Run>([this, path, held](tal::Run&) {
-            field_->text = path;
-            field_->cursor = path.size();
+            field_->text = placed(tal::Path{path});
+            field_->cursor = field_->text->size();
 
             if (const std::shared_ptr<tal::Window> open = held.lock()) open->close();
         }));

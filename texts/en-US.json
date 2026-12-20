@@ -34,6 +34,7 @@
     "copy-name": "Copy name",
     "edit": "Edit",
     "file-new": "New file",
+    "link": "Link to…",
     "select-toggle": "Select",
     "select-up": "Select and move up",
     "select-down": "Select and move down",
@@ -924,6 +925,11 @@
     "rename": "Rename: {} → {}",
     "make": "New folder: {}",
     "create": "New file: {}",
+    "link-named": "Link: {}",
+    "link": {
+      "one": "{} link",
+      "other": "{} links"
+    },
     "alter": {
       "one": "Properties of {} entry",
       "other": "Properties of {} entries"
@@ -1072,6 +1078,26 @@
     "here-move": {
       "text": "Move here",
       "key": "M"
+    },
+    "here-link": {
+      "text": "Link here",
+      "key": "L"
+    },
+    "link-title": "Make a link",
+    "link": "Make",
+    "link-way": "Kind",
+    "link-shortcut": "Windows shortcut (.lnk)",
+    "link-symbolic": "Symbolic link",
+    "link-nowhere": "There is no folder {} to make the links in.",
+    "link-rights": "Windows did not allow a symbolic link: it needs the developer mode (Settings › System › For developers) or the rights of an administrator. A .lnk shortcut works without them.",
+    "link-instead": "Make a .lnk shortcut",
+    "linked": {
+      "one": "Links made: {}",
+      "other": "Links made: {}"
+    },
+    "linked-skipped": {
+      "one": "Links made: {}, passed over (name taken): {}",
+      "other": "Links made: {}, passed over (name taken): {}"
     },
     "missing": "{} is not there. Create it?",
     "open-card": "Open a card",

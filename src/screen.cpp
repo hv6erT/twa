@@ -45,6 +45,12 @@ constexpr bool windows = true;
 constexpr bool windows = false;
 #endif
 
+// The kinds of link this system makes: the shortcut of the shell on Windows, and the symbolic link.
+[[nodiscard]] std::vector<LinkKind> link_kinds() { return windows ? std::vector<LinkKind>{LinkKind::shortcut, LinkKind::symbolic} : std::vector<LinkKind>{LinkKind::symbolic}; }
+
+// What the name of a link of `kind` ends with: ".lnk" for a shortcut, nothing for a symbolic link.
+[[nodiscard]] std::string ending_of(LinkKind kind) { return kind == LinkKind::shortcut ? ".lnk" : std::string{}; }
+
 }
 
 // A menu in a modal window, in the class "popup" (as tal's menus stand in: no frame but the menu's,
@@ -158,6 +164,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
       every_source_{std::make_shared<TmdbSource>(), std::make_shared<WikidataSource>(), std::make_shared<TvmazeSource>(), std::make_shared<AnilistSource>(), std::make_shared<MusicBrainzSource>(), std::make_shared<AcoustidSource>(), std::make_shared<CoverArtSource>()} {
     add_class("screen");
     full = true;
+    operations_->set_desktop(desktop_);
 
     if (options_->settings().newer()) notices_.push_back(said::settings::newer());
 
@@ -837,6 +844,7 @@ void Screen::add_file_commands() {
     add_command("folder-new", [=] { return said::commands::folder_new(); }, [this] { actions_->create_folder(); });
     add_command("file-new", [=] { return said::commands::file_new(); }, [this] { actions_->create_file(); });
     add_command("edit", [=] { return said::commands::edit(); }, [this] { edit(); });
+    add_command("link", [=] { return said::commands::link(); }, [this] { ask_link(); });
     add_command("queue", [=] { return said::commands::queue(); }, [this] { show_queue(); });
     add_command("undo", [=] { return said::commands::undo(); }, [this] { undo(); });
     add_command("redo", [=] { return said::commands::redo(); }, [this] { redo(); });
@@ -1107,17 +1115,17 @@ void Screen::show_layouts(std::shared_ptr<Card> carried) {
 // the menus of the bar have them (`fill_positions`), with a strip of icons at its foot
 // (`fill_strip`). On an entry, which becomes current: Open, Open in, Open with (not for a folder),
 // Edit (a file of a disk or the network), Preview, Properties (on a folder of a disk or the
-// network, Folder sizes after it); Copy to, Move to, New folder; Copy path, Copy name; Erase; in
-// the strip Cut, Copy, Paste, Rename, To the trash; under its row, or over it where there is no
-// room below. On the way up or below the last row, the folder's own: New folder, New file, Refresh,
-// Folder sizes; Copy path (of the folder), the properties of the folder; Paste in the strip. In
-// this computer a folder of its own, a favourite or a folder visited most has Open, Open in,
-// Properties and Copy in the strip, the last also Forget (Del), and the trash Open and Open in; its
-// other rows have the folder's own menu. In the trash an entry, by the name it had, has Restore,
-// Restore to, Copy to, Properties, Copy path, Copy name and Erase, Cut and Copy in the strip; the
-// trash's own menu has Empty the trash. Elsewhere Copy path and Copy name end the commands of an
-// entry. Everywhere but in this computer the menu ends with Select shown, Unselect shown and Invert
-// selection. Paste is greyed once the clipboard is found to hold nothing to paste.
+// network, Folder sizes after it); Copy to, Move to, Make a link, New folder; Copy path, Copy name;
+// Erase; in the strip Cut, Copy, Paste, Rename, To the trash; under its row, or over it where there
+// is no room below. On the way up or below the last row, the folder's own: New folder, New file,
+// Refresh, Folder sizes; Copy path (of the folder), the properties of the folder; Paste in the
+// strip. In this computer a folder of its own, a favourite or a folder visited most has Open, Open
+// in, Properties and Copy in the strip, the last also Forget (Del), and the trash Open and Open in;
+// its other rows have the folder's own menu. In the trash an entry, by the name it had, has
+// Restore, Restore to, Copy to, Properties, Copy path, Copy name and Erase, Cut and Copy in the
+// strip; the trash's own menu has Empty the trash. Elsewhere Copy path and Copy name end the
+// commands of an entry. Everywhere but in this computer the menu ends with Select shown, Unselect
+// shown and Invert selection. Paste is greyed once the clipboard is found to hold nothing to paste.
 void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     FolderCard& card = view.folder();
     const std::optional<std::size_t> row = view.row_at(at);
@@ -1159,10 +1167,10 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
         ids = {"open", "open-with", "preview", "properties", "", "unpack-to"};
         strip = {"copy"};
     } else if (archive) {
-        ids = {"open", "open-in", "unpack-here", "unpack-named", "unpack-to", "", "open-with", "preview", "properties", "", "copy-to", "move-to", "pack", "folder-new", "", "erase"};
+        ids = {"open", "open-in", "unpack-here", "unpack-named", "unpack-to", "", "open-with", "preview", "properties", "", "copy-to", "move-to", "link", "pack", "folder-new", "", "erase"};
         strip = {"cut", "copy", "paste", "rename", "trash"};
     } else {
-        ids = {"open", "open-in", "open-with", "preview", "properties", "", "copy-to", "move-to", "pack", "folder-new", "", "erase"};
+        ids = {"open", "open-in", "open-with", "preview", "properties", "", "copy-to", "move-to", "link", "pack", "folder-new", "", "erase"};
         strip = {"cut", "copy", "paste", "rename", "trash"};
     }
 
@@ -1975,6 +1983,7 @@ void Screen::refresh_commands() {
     enable("folder-sizes", tree_card() != nullptr || (card != nullptr && card->in_folder() && !recalled));
     enable("edit", card != nullptr && card->in_folder() && !recalled && (file || !card->marks().empty()));
     enable("file-new", card != nullptr && card->in_folder() && !recalled);
+    enable("link", card != nullptr && card->in_folder() && !recalled && (entry.has_value() || !card->marks().empty()));
 
     for (const std::string_view id : {"copy-path", "copy-name"}) enable(id, !actions_->copied_texts(Copying::path).empty());
     enable("unfollow", following != nullptr && !following->source_id().empty());
@@ -2627,6 +2636,15 @@ void Screen::offer_destination(Operation::Kind kind, FolderCard& card, std::vect
     const std::weak_ptr<DestinationForm> held = form;
 
     hooks_.add(form->on<DestinationChosen>([this, kind, files, entries](DestinationChosen& what) { works_.run(aim(kind, files, entries, what.folder)); }));
+    open_destination(form, files);
+}
+
+// Opens the window `form` of a destination: "Browse…" opens the window of the folders through
+// `files`, whose choice goes into the field, and a click outside the window gives the folder of the
+// pane there (`point`).
+void Screen::open_destination(const std::shared_ptr<DestinationForm>& form, tal::Port<tal::fs::Files> files) {
+    const std::weak_ptr<DestinationForm> held = form;
+
     hooks_.add(form->on<BrowseAsked>([this, files, held](BrowseAsked& what) {
         hooks_.add(open_browsing(files, what.folder, false)->on<BrowseChosen>([held](BrowseChosen& chosen) {
             if (const std::shared_ptr<DestinationForm> asking = held.lock()) asking->take_browsed(chosen.path);
@@ -2637,6 +2655,148 @@ void Screen::offer_destination(Operation::Kind kind, FolderCard& card, std::vect
     }));
 
     if (open_window(form) != nullptr) form->focus_first();
+}
+
+// Alt+J: the window "Make a link" (`DestinationForm` with `Linking`) for the entries chosen in the
+// active folder card, its target the folder of the pane beside as in "Copy to"; for one entry the
+// field holds the link's whole path. The ways are the shortcut of the shell (Windows only) and the
+// symbolic link, the one made last first chosen; the way chosen is kept for next time and the links
+// made (`make_links`). Nothing in the trash, an archive or this computer.
+void Screen::ask_link() {
+    FolderCard* card = folder_card();
+
+    if (card == nullptr || !card->in_folder() || card->recalled()) return;
+
+    std::vector<tal::fs::Entry> entries = actions_->chosen();
+
+    if (entries.empty()) return;
+
+    const std::vector<LinkKind> kinds = link_kinds();
+    const auto usual = std::find(kinds.begin(), kinds.end(), options_->link_kind());
+    Linking linking;
+
+    for (const LinkKind one : kinds) linking.ways.push_back(LinkWay{one == LinkKind::shortcut ? said::forms::link_shortcut() : said::forms::link_symbolic(), ending_of(one)});
+
+    linking.usual = usual == kinds.end() ? 0 : static_cast<std::size_t>(usual - kinds.begin());
+
+    if (entries.size() == 1) linking.name = std::string{entries.front().where.name()};
+
+    const tal::Port<tal::fs::Files> files = card->files();
+    auto form = std::make_shared<DestinationForm>(std::move(linking), entries, files, offered(*card));
+    const bool named = entries.size() == 1;
+
+    hooks_.add(form->on<DestinationChosen>([this, files, entries, kinds, named](DestinationChosen& what) {
+        const LinkKind kind = kinds.at(std::min(what.way, kinds.size() - 1));
+
+        options_->set_link_kind(kind);
+        works_.run(make_links(files, entries, what.folder, kind, named));
+    }));
+    open_destination(form, files);
+}
+
+// Links to `entries` through `files`, of `kind`: at `to` itself when `named` (the one link's whole
+// path), else in the folder `to`, each by its entry's name (a shortcut's ending in ".lnk"). A
+// symbolic link leads to the entry's whole path, a shortcut to it from its folder. A folder that is
+// not there is said and nothing is made; a name taken passes its entry over. The journal notes the
+// links made as one record, and the foot of the screen says how many came and how many were passed
+// over. A trouble stops the rest and is said; a symbolic link Windows refuses for want of rights
+// asks to make shortcuts of the rest instead (`offer_shortcuts`).
+tal::Task<void> Screen::make_links(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to, LinkKind kind, bool named) {
+    const tal::Path folder = named ? to.parent() : to;
+    bool there = false;
+
+    try {
+        tal::Task<std::optional<tal::fs::Entry>> looking = files->look(folder);
+        const std::optional<tal::fs::Entry> found = co_await std::move(looking);
+
+        there = found && (found->type == tal::fs::Type::folder || (found->type == tal::fs::Type::link && found->reach == tal::fs::Type::folder));
+    } catch (const tal::Trouble&) {
+    }
+
+    if (!there) {
+        say_unlinked(said::forms::link_nowhere(folder.text()));
+
+        co_return;
+    }
+
+    std::vector<Operation::Trace> made;
+    std::size_t skipped = 0;
+    std::size_t stopped = entries.size();
+    std::string trouble;
+    bool rights = false;
+
+    for (std::size_t at = 0; at < entries.size(); ++at) {
+        const tal::fs::Entry& one = entries[at];
+        const tal::Path link = named ? to : folder / (std::string{one.where.name()} + ending_of(kind));
+
+        try {
+            tal::Task<std::optional<tal::fs::Entry>> looking = files->look(link);
+
+            if ((co_await std::move(looking)).has_value()) {
+                ++skipped;
+
+                continue;
+            }
+
+            if (kind == LinkKind::shortcut) {
+                tal::Task<void> making = desktop_->make_shortcut(link, one.where);
+
+                co_await std::move(making);
+            } else {
+                tal::Task<void> linking = files->link(link, one.where);
+
+                co_await std::move(linking);
+            }
+
+            made.push_back(Operation::Trace{kind == LinkKind::shortcut ? Operation::Deed::shortcut : Operation::Deed::linked, one.where, link, {}, {}, {}});
+        } catch (const tal::Trouble& why) {
+            trouble = why.what();
+            rights = why.kind() == tal::Kind::denied;
+            stopped = at;
+        }
+
+        if (!trouble.empty()) break;
+    }
+
+    if (!made.empty()) journal_->note(Journal::Act::link, made);
+
+    if (!made.empty() || skipped > 0)
+        actions_->note(skipped == 0 ? said::forms::linked(made.size(), std::to_string(made.size()))
+                                    : said::forms::linked_skipped(made.size(), std::to_string(made.size()), std::to_string(skipped)));
+
+    if (trouble.empty()) co_return;
+
+    std::vector<tal::fs::Entry> rest{entries.begin() + static_cast<std::ptrdiff_t>(stopped), entries.end()};
+
+    if (rights && kind == LinkKind::symbolic && link_kinds().size() > 1) offer_shortcuts(std::move(files), std::move(rest), named ? tal::Path{to.text() + ending_of(LinkKind::shortcut)} : to, named);
+    else say_unlinked(trouble);
+}
+
+// The window "Symbolic link": Windows did not allow one (it wants the mode of developers or an
+// administrator); "Make a .lnk shortcut", which has the focus, makes shortcuts of `entries` at `to`
+// instead (`make_links`).
+void Screen::offer_shortcuts(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to, bool named) {
+    auto shortcut = std::make_shared<tal::Action>(said::forms::link_instead());
+    auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
+    auto asking = std::make_shared<tal::Message>(said::forms::link_symbolic(), said::forms::link_rights(), std::vector<std::shared_ptr<tal::Action>>{shortcut, cancel});
+
+    make_primary(*asking, *shortcut);
+    hooks_.add(shortcut->on<tal::Run>([this, files = std::move(files), entries = std::move(entries), to = std::move(to), named](tal::Run&) {
+        options_->set_link_kind(LinkKind::shortcut);
+        works_.run(make_links(files, entries, to, LinkKind::shortcut, named));
+    }));
+
+    if (open_window(asking) != nullptr)
+        if (tal::Button* kept = button_of(*asking, *shortcut)) hooks_.add(standing(*asking, *kept));
+}
+
+// The window saying that the links were not made, and `why`.
+void Screen::say_unlinked(const std::string& why) {
+    auto ok = std::make_shared<tal::Action>("OK");
+    auto told_on = std::make_shared<tal::Message>(said::forms::link_title(), why, std::vector<std::shared_ptr<tal::Action>>{ok});
+
+    told_on->add_class("error");
+    (void)open_window(told_on);
 }
 
 // Puts the copy or move (`kind`) of `entries` into `to` in the queue, keeping `to` among the
@@ -2914,11 +3074,21 @@ void Screen::show_trash() {
     if (Pane* pane = workspace_->active()) (void)workspace_->add(std::make_shared<FolderCard>(files_, trash_place(), options_->sorting()), *pane);
 }
 
-// Entries carried to the middle of a folder view: a small menu where they fell, Copy here or Move
-// here; carried to the trash (its card or its place in a tree), they are thrown away as by Del.
+// Entries carried to the middle of a folder view: a small menu where they fell, Copy here, Move
+// here or Link here (not into an archive; the kind of link made last); dropped with Alt held, they
+// are linked so at once. Carried to the trash (its card or its place in a tree), they are thrown
+// away as by Del.
 void Screen::offer_delivery(const Delivered& what) {
     if (what.folder == trash_place()) {
         actions_->trash(what.files, what.entries, false, false);
+
+        return;
+    }
+
+    const bool linkable = !within_archive(what.folder);
+
+    if (what.linking && linkable) {
+        works_.run(make_links(what.files, what.entries, what.folder, options_->link_kind(), false));
 
         return;
     }
@@ -2935,6 +3105,13 @@ void Screen::offer_delivery(const Delivered& what) {
 
     choice(said::forms::here_copy::text(), said::forms::here_copy::key(), Operation::Kind::copy);
     choice(said::forms::here_move::text(), said::forms::here_move::key(), Operation::Kind::move);
+
+    if (linkable) {
+        auto linking = std::make_shared<tal::Action>(said::forms::here_link::text(), said::forms::here_link::key());
+
+        popup->add(linking, linking->on<tal::Run>([this, files, entries, folder](tal::Run&) { works_.run(make_links(files, entries, folder, options_->link_kind(), false)); }));
+    }
+
     pop(popup, what.at);
 }
 

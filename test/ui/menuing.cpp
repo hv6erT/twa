@@ -440,3 +440,14 @@ TRIAL("Main menu: settings and a layout of a newer twa are read and left as they
     OUGHT(dynamic_cast<tal::Message*>(layers.top()) != nullptr);
     OUGHT(scene.where(twa::said::journal_newer().substr(0, 40)).has_value());
 }
+
+// The letters of a menu: each position the first letter of its text free above it; a position
+// whose letters are all taken gets one by the positions above giving theirs up for others of their
+// own, the lowest first; none when no chain frees one.
+TRIAL("Letters: the first free one, a chain giving one up, none without such a chain") {
+    using Letters = std::vector<std::optional<char32_t>>;
+
+    SAME(twa::lettered({"Open", "Open in", "Erase"}), (Letters{U'O', U'p', U'E'}));
+    SAME(twa::lettered({"ab", "bc", "a"}), (Letters{U'b', U'c', U'a'}));
+    SAME(twa::lettered({"a", "A", "b"}), (Letters{U'a', std::nullopt, U'b'}));
+}

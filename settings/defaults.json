@@ -54,6 +54,9 @@
     "program": "",
     "console": false
   },
+  "links": {
+    "kind": ""
+  },
   "sieve": {
     "kept": ["mkv", "mp4", "avi", "m4v", "mov", "wmv", "mpg", "mpeg", "ts", "m2ts", "webm", "srt", "ass", "ssa", "sub", "idx", "sup", "vtt", "flac", "mp3", "m4a", "opus", "ogg", "wav", "ape", "wv", "aac", "cue", "log", "jpg", "jpeg", "png", "webp"],
     "junk": ["txt", "url", "website", "html", "htm", "sfv", "md5", "par2", "torrent"],
@@ -157,6 +160,7 @@
     "paste": "Ctrl+V",
     "copy-to": "Alt+C",
     "move-to": "Alt+M",
+    "link": "Alt+J",
     "trash": "Del",
     "erase": "Shift+Del",
     "trash-go": "",
