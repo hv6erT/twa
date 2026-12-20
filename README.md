@@ -72,9 +72,12 @@ C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics
 setx VCPKG_ROOT C:\vcpkg                               # then open a new prompt
 ```
 
-The script then takes vcpkg's toolchain with the static triplet (`x64-windows-static`, or
-`x64-mingw-static` for MinGW-w64). Without libarchive, `define TWA_LIBARCHIVE=OFF` builds a twa that
-reads only zip, tar and tar.gz; a build for Windows from Linux is always such.
+The script, and CMake itself when nothing gives a toolchain (Visual Studio opening the folder and
+configuring from `CMakePresets.json`, or `cmake --preset x64-debug`), then takes vcpkg's toolchain
+from `VCPKG_ROOT`, or else from the vcpkg on the PATH, with the static triplet
+(`x64-windows-static`, or `x64-mingw-static` for MinGW-w64). Without libarchive, `define
+TWA_LIBARCHIVE=OFF` builds a twa that reads only zip, tar and tar.gz; a build for Windows from Linux
+is always such.
 
 ```
 git clone --recursive https://github.com/hv6erT/twa

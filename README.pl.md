@@ -74,9 +74,11 @@ C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics
 setx VCPKG_ROOT C:\vcpkg                               # potem nowe okno wiersza poleceń
 ```
 
-Skrypt bierze wtedy toolchain vcpkg z trypletem statycznym (`x64-windows-static`, a dla MinGW-w64
-`x64-mingw-static`). Bez libarchive `define TWA_LIBARCHIVE=OFF` buduje twa, które czyta tylko zip,
-tar i tar.gz; takie jest zawsze twa zbudowane dla Windows z Linuksa.
+Skrypt, a gdy nic nie podaje toolchaina, także sam CMake (Visual Studio, które otwiera folder i
+konfiguruje z `CMakePresets.json`, albo `cmake --preset x64-debug`), bierze wtedy toolchain vcpkg z
+`VCPKG_ROOT`, a bez niej z vcpkg w PATH, z trypletem statycznym (`x64-windows-static`, a dla
+MinGW-w64 `x64-mingw-static`). Bez libarchive `define TWA_LIBARCHIVE=OFF` buduje twa, które czyta
+tylko zip, tar i tar.gz; takie jest zawsze twa zbudowane dla Windows z Linuksa.
 
 ```
 git clone --recursive https://github.com/hv6erT/twa

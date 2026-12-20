@@ -3,6 +3,39 @@
 # trials and demos.
 cmake_minimum_required(VERSION 3.21)
 
+# vcpkg on Windows, for libarchive (vcpkg.json): when nothing gave a toolchain, vcpkg's own is taken
+# from VCPKG_ROOT, or else from the vcpkg on the PATH; its triplet is the static one of the compiler
+# (x64-mingw-static for g++, else x64-windows-static, as the presets name them) unless one is given,
+# and is read on Windows even without vcpkg (no warning of a preset's variable unused). So Visual
+# Studio, which configures straight from CMakePresets.json, finds libarchive as scripts/build.cmake
+# does. Nothing when TWA_LIBARCHIVE is off; it has to come before project(), which reads the
+# toolchain.
+if(CMAKE_HOST_WIN32 AND NOT CMAKE_TOOLCHAIN_FILE AND (NOT DEFINED TWA_LIBARCHIVE OR TWA_LIBARCHIVE))
+  set(twa_vcpkg "")
+
+  if(DEFINED ENV{VCPKG_ROOT})
+    file(TO_CMAKE_PATH "$ENV{VCPKG_ROOT}" twa_vcpkg)
+  else()
+    find_program(TWA_VCPKG_PROGRAM vcpkg)
+
+    if(TWA_VCPKG_PROGRAM)
+      get_filename_component(twa_vcpkg "${TWA_VCPKG_PROGRAM}" DIRECTORY)
+    endif()
+  endif()
+
+  if(twa_vcpkg AND EXISTS "${twa_vcpkg}/scripts/buildsystems/vcpkg.cmake")
+    set(CMAKE_TOOLCHAIN_FILE "${twa_vcpkg}/scripts/buildsystems/vcpkg.cmake" CACHE FILEPATH "vcpkg's toolchain, which gives libarchive")
+  endif()
+endif()
+
+if(CMAKE_HOST_WIN32 AND NOT VCPKG_TARGET_TRIPLET)
+  if(CMAKE_CXX_COMPILER MATCHES "g\\+\\+")
+    set(VCPKG_TARGET_TRIPLET x64-mingw-static CACHE STRING "vcpkg's triplet")
+  else()
+    set(VCPKG_TARGET_TRIPLET x64-windows-static CACHE STRING "vcpkg's triplet")
+  endif()
+endif()
+
 project(twa VERSION 1.0.0 LANGUAGES CXX)
 
 if(WIN32)
@@ -46,7 +79,7 @@ add_subdirectory("${TWA_TAL}" talcite EXCLUDE_FROM_ALL)
 # packing) come through libarchive, by its adapter in talcite-adapters: a git submodule in
 # external/talcite-adapters (or another checkout, TWA_ADAPTERS), built as a subdirectory with that
 # adapter alone. libarchive is the system's on Linux (libarchive-dev); on Windows vcpkg builds it
-# from vcpkg.json, statically (scripts/build.cmake passes vcpkg's toolchain when VCPKG_ROOT is set).
+# from vcpkg.json, statically (its toolchain taken at the top, or passed by scripts/build.cmake).
 # Off, twa reads the archives tal reads and packs none.
 option(TWA_LIBARCHIVE "Archives through libarchive (talcite-adapters)" ON)
 set(TWA_ADAPTERS "${CMAKE_CURRENT_SOURCE_DIR}/external/talcite-adapters" CACHE PATH "The checkout of talcite-adapters that gives the adapter of libarchive")
@@ -59,7 +92,7 @@ if(TWA_LIBARCHIVE)
   find_package(LibArchive 3.4)
 
   if(NOT LibArchive_FOUND)
-    message(FATAL_ERROR "No libarchive 3.4 or later: install libarchive-dev on Linux, set VCPKG_ROOT on Windows (scripts/build.cmake takes vcpkg from it), or build without archives through libarchive (-DTWA_LIBARCHIVE=OFF).")
+    message(FATAL_ERROR "No libarchive 3.4 or later: install libarchive-dev on Linux; on Windows set VCPKG_ROOT or put vcpkg on the PATH (twa takes its toolchain from either), or give CMAKE_TOOLCHAIN_FILE; or build without archives through libarchive (-DTWA_LIBARCHIVE=OFF).")
   endif()
 
   set(TALCITE_DIR "${TWA_TAL}" CACHE PATH "" FORCE)
