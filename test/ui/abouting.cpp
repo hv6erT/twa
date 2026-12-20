@@ -258,6 +258,24 @@ TRIAL("About: letters for the pictures, lines under the headings, the keys marke
     OUGHT(enter.has_value() && scene.at(*enter).look.ink != scene.at({enter->x + 6, enter->y}).look.ink);
 }
 
+// The licences of libarchive and of the libraries it is built with are listed after PDFium's in a
+// copy that reads archives through it, their text built in, and in no other.
+TRIAL("About: the licences of libarchive with the archives through it") {
+    const std::vector<twa::Licence> built = twa::licences_built();
+    const bool listed = std::find(built.begin(), built.end(), twa::Licence::archives) != built.end();
+
+#ifdef TWA_LIBARCHIVE
+    OUGHT(listed);
+    OUGHT(twa::licence_text(twa::Licence::archives).starts_with("The licences of libarchive"));
+    OUGHT(twa::licence_text(twa::Licence::archives).find("Zstandard") != std::string_view::npos || twa::licence_text(twa::Licence::archives).find("zstd") != std::string_view::npos);
+#else
+    OUGHT(!listed);
+    OUGHT(twa::licence_text(twa::Licence::archives).empty());
+#endif
+
+    SAME(twa::licence_named(twa::Licence::archives), twa::said::about_card::archives());
+}
+
 // Chromaprint and FFmpeg (in fpcalc) are listed among the licences only when fpcalc lies beside
 // the program and their texts are built into this copy, before the skins'; never without fpcalc.
 TRIAL("About: the licences of fpcalc only with fpcalc beside the program") {

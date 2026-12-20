@@ -317,6 +317,31 @@ if(twa_hearing_licensed)
   target_compile_definitions(twa-core PRIVATE TWA_HEARING)
 endif()
 
+# The licences of libarchive and of the libraries it is built with (zlib, bzip2, liblzma, zstd),
+# when twa reads archives through it (twa::licences::libarchive): the copyrights vcpkg installed
+# with them where vcpkg built them (Windows, linked in), else the texts of packaging/licences.
+if(TWA_LIBARCHIVE)
+  set(twa_archives_licence "${CMAKE_CURRENT_BINARY_DIR}/licences/libarchive.txt")
+  set(twa_vcpkg_shared "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share")
+
+  if(VCPKG_INSTALLED_DIR AND EXISTS "${twa_vcpkg_shared}/libarchive/copyright")
+    set(twa_archives_text "The licences of libarchive and of the libraries it is built with in twa.\n")
+
+    foreach(port IN ITEMS libarchive zlib bzip2 liblzma zstd)
+      if(EXISTS "${twa_vcpkg_shared}/${port}/copyright")
+        file(READ "${twa_vcpkg_shared}/${port}/copyright" twa_port_text)
+        string(APPEND twa_archives_text "\n========================================================================\n${port}\n========================================================================\n\n${twa_port_text}")
+      endif()
+    endforeach()
+
+    file(WRITE "${twa_archives_licence}" "${twa_archives_text}")
+  else()
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/packaging/licences/libarchive.txt" "${twa_archives_licence}" COPYONLY)
+  endif()
+
+  list(APPEND twa_licences "${twa_archives_licence}")
+endif()
+
 tal_embedded(twa-core twa::licences ${twa_licences})
 # The pictures twa carries (twa::pictures): the logo of TMDB the card "About" shows beside the words
 # TMDB asks for, drawn from TMDB's own SVG at 240 pixels across, and twa's own icon at its head.
@@ -408,6 +433,10 @@ endif()
 install(TARGETS twa RUNTIME DESTINATION "${twa_bin}")
 install(FILES LICENSE ${twa_documents} DESTINATION "${twa_doc}")
 install(FILES "${TWA_TAL}/LICENSE" DESTINATION "${twa_doc}/licences" RENAME tal.txt)
+
+if(TWA_LIBARCHIVE)
+  install(FILES "${twa_archives_licence}" DESTINATION "${twa_doc}/licences")
+endif()
 
 # The renderer of PDF (tal-render-pdfium, with TAL_PDFIUM) goes beside the program, which looks for
 # it there; on Windows it carries PDFium inside, elsewhere the library lies beside it. The

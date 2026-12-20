@@ -24,7 +24,7 @@
 
 namespace twa {
 
-enum class Licence { twa, tal, pdfium, chromaprint, ffmpeg, skins };
+enum class Licence { twa, tal, pdfium, archives, chromaprint, ffmpeg, skins };
 
 struct AboutAsked : tal::Event {
     enum class What { licence, settings };

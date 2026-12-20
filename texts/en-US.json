@@ -371,6 +371,8 @@
     "tal": "tal (talcite)",
     "mit": "MIT",
     "pdfium": "PDFium",
+    "archives": "libarchive (zlib, bzip2, xz, zstd)",
+    "bsd_zlib": "BSD, zlib and 0BSD",
     "bsd": "BSD-3-Clause and others",
     "chromaprint": "Chromaprint (fpcalc)",
     "ffmpeg": "FFmpeg (in fpcalc)",

@@ -162,6 +162,7 @@ std::pair<std::string, std::string> licence_row(Licence which) {
         case Licence::twa: return {said::about_card::twa(), said::about_card::gpl()};
         case Licence::tal: return {said::about_card::tal(), said::about_card::mit()};
         case Licence::pdfium: return {said::about_card::pdfium(), said::about_card::bsd()};
+        case Licence::archives: return {said::about_card::archives(), said::about_card::bsd_zlib()};
         case Licence::chromaprint: return {said::about_card::chromaprint(), said::about_card::lgpl_mit()};
         case Licence::ffmpeg: return {said::about_card::ffmpeg(), said::about_card::lgpl()};
         case Licence::skins: return {said::about_card::skins(), said::about_card::gpl3()};
@@ -204,8 +205,9 @@ void add_key_line(tal::Column& into, std::string key, std::string value) {
 }
 
 // The whole text of the licence `which`: twa's (also the skins', under the same GPL), tal's,
-// PDFium's and of what it holds in a copy built with it, Chromaprint's and FFmpeg's (in fpcalc) in
-// a copy built with their licences.
+// PDFium's and of what it holds in a copy built with it, libarchive's and of the libraries it is
+// built with in a copy that reads archives through it, Chromaprint's and FFmpeg's (in fpcalc) in a
+// copy built with their licences.
 std::string_view licence_text(Licence which) {
     switch (which) {
         case Licence::tal: return licences::tal;
@@ -213,6 +215,11 @@ std::string_view licence_text(Licence which) {
         case Licence::pdfium: return licences::pdfium;
 #else
         case Licence::pdfium: return {};
+#endif
+#ifdef TWA_LIBARCHIVE
+        case Licence::archives: return licences::libarchive;
+#else
+        case Licence::archives: return {};
 #endif
 #ifdef TWA_HEARING
         case Licence::chromaprint: return licences::chromaprint;
@@ -232,14 +239,18 @@ std::string_view licence_text(Licence which) {
 std::string licence_named(Licence which) { return licence_row(which).first; }
 
 // The licences of what this copy is built of, in the order the card lists them: twa's, tal's,
-// PDFium's only in a copy built with the renderer of PDF, Chromaprint's and FFmpeg's only when
-// fpcalc lies beside the program (`hear_fpcalc`) and their texts are built in (`hearing_built`), the
-// skins'.
+// PDFium's only in a copy built with the renderer of PDF, libarchive's only in one that reads
+// archives through it, Chromaprint's and FFmpeg's only when fpcalc lies beside the program
+// (`hear_fpcalc`) and their texts are built in (`hearing_built`), the skins'.
 std::vector<Licence> licences_built(bool heard) {
     std::vector<Licence> made{Licence::twa, Licence::tal};
 
 #ifdef TWA_PDFIUM
     made.push_back(Licence::pdfium);
+#endif
+
+#ifdef TWA_LIBARCHIVE
+    made.push_back(Licence::archives);
 #endif
 
     if (heard && hearing_built()) {
