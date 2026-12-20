@@ -106,6 +106,7 @@ and sends its file to the trash. Ctrl+D switches to both at once, to change them
 | Alt+. | hidden files |
 | Ctrl+R | read the folder again (in the card of properties: its entries, and MusicBrainz anew) |
 | Alt+S | the sizes of the folders shown (of those marked, when folders are marked) |
+| Alt+K | the path as text to the clipboard (Copy name, in the Edit menu, the name) |
 | Ctrl+N, F2 | a new folder, rename |
 | Shift+Enter | open with a program of your choice, "always" for the extension |
 | Alt+D | the tree of folders |
@@ -120,7 +121,9 @@ folders one after another, each "weighing…" till its size shows in place of `<
 size, they then go by it. What is weighed stays for every card and the tree while the session lasts,
 and a change twa sees in a folder (its own operations, a change on the disk in a folder shown)
 takes away what was weighed of it and of the folders it lies in. An archive shows its folders'
-sizes at once. Rename (F2) and New folder (Ctrl+N)
+sizes at once. Copy path (Alt+K) and Copy name put text on the clipboard: of the marked entries,
+one for each line, else of the entry under the cursor (on "..", of the folder shown); paths as the
+system writes them, an entry of the trash by where it was. Rename (F2) and New folder (Ctrl+N)
 happen on the spot, in the card and in the tree alike: a field over the name, the cursor before
 the extension, a new folder in an empty row under "..". Enter gives the name, Esc leaves it as it
 was (a new folder is then not made), and a click elsewhere gives it too. A name taken or not

@@ -106,6 +106,7 @@ Ctrl+D przełącza na oba naraz, żeby zmienić je razem, i z powrotem.
 | Alt+. | pliki ukryte |
 | Ctrl+R | ponowne wczytanie folderu (w karcie właściwości: jej pozycji i MusicBrainz od nowa) |
 | Alt+S | rozmiary widocznych folderów (zaznaczonych, gdy zaznaczono foldery) |
+| Alt+K | ścieżka jako tekst do schowka (Kopiuj nazwę w menu Edycja daje nazwę) |
 | Ctrl+N, F2 | nowy folder, zmiana nazwy |
 | Shift+Enter | otwarcie wybranym programem, „zawsze” dla rozszerzenia |
 | Alt+D | drzewo folderów |
@@ -119,7 +120,10 @@ Rozmiary folderów (Alt+S, także w menu folderu i w menu Widok) liczą foldery 
 mówi „liczę…”, aż w miejscu `<DIR>` stanie jego rozmiar, a po sortowaniu według rozmiaru foldery
 ustawiają się według niego. Policzone rozmiary zostają dla wszystkich kart i drzewa do końca sesji;
 zmiana, którą twa widzi w folderze (własna operacja, zmiana na dysku w pokazywanym folderze),
-kasuje rozmiar tego folderu i folderów, w których leży. Archiwum pokazuje rozmiary folderów od razu. Zmiana nazwy (F2) i nowy folder (Ctrl+N) dzieją się na miejscu, tak
+kasuje rozmiar tego folderu i folderów, w których leży. Archiwum pokazuje rozmiary folderów od razu.
+Kopiuj ścieżkę (Alt+K) i Kopiuj nazwę kładą do schowka tekst: zaznaczonych pozycji, każdej w osobnym
+wierszu, albo pozycji pod kursorem (na „..” pokazywanego folderu); ścieżki w zapisie systemu,
+pozycja kosza według miejsca, z którego przyszła. Zmiana nazwy (F2) i nowy folder (Ctrl+N) dzieją się na miejscu, tak
 samo w karcie i w drzewie: pole na nazwie, kursor przed rozszerzeniem, a nowy folder w pustym
 wierszu pod „..”. Enter nadaje nazwę, Esc zostawia ją, jak była (nowy folder wtedy nie powstaje),
 a klik obok też ją nadaje. Nazwa zajęta albo niedozwolona podświetla pole, a dolna belka mówi

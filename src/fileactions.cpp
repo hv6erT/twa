@@ -976,6 +976,62 @@ void FileActions::hand(tal::Handing how) {
     }(clipboard_, std::move(given)));
 }
 
+// "Copy path" or "Copy name" (`what`): the text of the entries chosen (`copied_texts`) goes to the
+// clipboard (`give_text`).
+void FileActions::copy_as_text(Copying what) { give_text(copied_texts(what), what); }
+
+// The paths or names (`what`) of what is chosen, one for each line, as the system writes paths
+// (`Path::system_text`): of the row under a tree's cursor, or of the places a folder card has
+// chosen (`FolderCard::places_chosen`); a root, which has no name, by its path.
+std::vector<std::string> FileActions::copied_texts(Copying what) const {
+    const auto said = [what](const tal::Path& where) { return what == Copying::name && !where.name().empty() ? std::string{where.name()} : where.system_text(); };
+
+    if (const TreeCard* tree = tree_card()) return tree->entry() ? std::vector<std::string>{said(tree->entry()->where)} : std::vector<std::string>{};
+
+    const FolderCard* card = folder_card();
+
+    if (card == nullptr) return {};
+
+    std::vector<std::string> made;
+
+    for (const tal::Path& one : card->places_chosen()) made.push_back(said(one));
+
+    return made;
+}
+
+// `lines`, the paths or names (`what`) of entries, to the clipboard as text, one for each line: the
+// foot of the screen says what went there (the text itself when one), and the entries twa gave
+// the clipboard before are no longer held (no longer shown cut, nothing to paste); a clipboard that
+// does not take the text says so and keeps what it had.
+void FileActions::give_text(std::vector<std::string> lines, Copying what) {
+    if (lines.empty()) return;
+
+    std::string text;
+
+    for (const std::string& one : lines) text += (text.empty() ? "" : "\n") + one;
+
+    const std::string count = std::to_string(lines.size());
+    const std::string said = lines.size() == 1     ? said::clipboard::text(lines.front())
+                             : what == Copying::path ? said::clipboard::lines(said::clipboard::paths(lines.size(), count))
+                                                     : said::clipboard::lines(said::clipboard::names(lines.size(), count));
+
+    works_.run([](FileActions* self, tal::Port<tal::Clipboard> board, std::string given, std::string told) -> tal::Task<void> {
+        bool went = false;
+
+        try {
+            tal::Task<bool> giving = board->copy(std::move(given));
+
+            went = co_await std::move(giving);
+        } catch (const tal::Trouble&) {
+        }
+
+        if (went) self->handed_.reset();
+
+        self->note_ = went ? std::move(told) : said::clipboard::refused();
+        self->show_clipped();
+    }(this, clipboard_, std::move(text), said));
+}
+
 // Paste: what the clipboard holds goes into the folder of the active folder card, or of the row
 // under the cursor of a tree (`paste_into`); nothing in this computer nor in the trash.
 void FileActions::paste() {

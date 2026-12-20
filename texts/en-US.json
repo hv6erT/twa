@@ -30,6 +30,8 @@
     "folder-forward": "Forward",
     "folder-refresh": "Refresh",
     "folder-sizes": "Folder sizes",
+    "copy-path": "Copy path",
+    "copy-name": "Copy name",
     "select-toggle": "Select",
     "select-up": "Select and move up",
     "select-down": "Select and move down",
@@ -871,7 +873,18 @@
     "items": {
       "one": "{} item",
       "other": "{} items"
-    }
+    },
+    "text": "Clipboard: {}",
+    "lines": "Clipboard: {} (text)",
+    "paths": {
+      "one": "{} path",
+      "other": "{} paths"
+    },
+    "names": {
+      "one": "{} name",
+      "other": "{} names"
+    },
+    "refused": "The clipboard did not take the text"
   },
   "journal": {
     "restore": {

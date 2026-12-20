@@ -818,6 +818,8 @@ void Screen::add_file_commands() {
         if (!copy_properties()) actions_->hand(tal::Handing::copy);
     });
     add_command("cut", [=] { return said::commands::cut(); }, [this] { actions_->hand(tal::Handing::cut); });
+    add_command("copy-path", [=] { return said::commands::copy_path(); }, [this] { actions_->copy_as_text(Copying::path); });
+    add_command("copy-name", [=] { return said::commands::copy_name(); }, [this] { actions_->copy_as_text(Copying::name); });
     add_command("paste", [=] { return said::commands::paste(); }, [this] { actions_->paste(); });
     add_command("copy-to", [=] { return said::commands::copy_to(); }, [this] { ask_destination(Operation::Kind::copy); });
     add_command("move-to", [=] { return said::commands::move_to(); }, [this] { ask_destination(Operation::Kind::move); });
@@ -1103,15 +1105,17 @@ void Screen::show_layouts(std::shared_ptr<Card> carried) {
 // the menus of the bar have them (`fill_positions`), with a strip of icons at its foot
 // (`fill_strip`). On an entry, which becomes current: Open, Open in, Open with (not for a folder),
 // Preview, Properties (on a folder of a disk or the network, Folder sizes after it); Copy to, Move
-// to, New folder; Erase; in the strip Cut, Copy, Paste, Rename, To the trash; under its row, or
-// over it where there is no room below. On the way up or below the last row, the folder's own: New
-// folder, Refresh, Folder sizes; the properties of the folder; Paste in the strip. In this computer
-// a folder of its own, a favourite or a folder visited most has Open, Open in, Properties and Copy
-// in the strip, the last also Forget (Del), and the trash Open and Open in; its other rows have the
-// folder's own menu. In the trash an entry, by the name it had, has Restore, Restore to, Copy to,
-// Properties and Erase, Cut and Copy in the strip; the trash's own menu has Empty the trash.
-// Everywhere but in this computer the menu ends with Select shown, Unselect shown and Invert
-// selection. Paste is greyed once the clipboard is found to hold nothing to paste.
+// to, New folder; Copy path, Copy name; Erase; in the strip Cut, Copy, Paste, Rename, To the trash;
+// under its row, or over it where there is no room below. On the way up or below the last row, the
+// folder's own: New folder, Refresh, Folder sizes; Copy path (of the folder), the properties of the
+// folder; Paste in the strip. In this computer a folder of its own, a favourite or a folder visited
+// most has Open, Open in, Properties and Copy in the strip, the last also Forget (Del), and the
+// trash Open and Open in; its other rows have the folder's own menu. In the trash an entry, by the
+// name it had, has Restore, Restore to, Copy to, Properties, Copy path, Copy name and Erase, Cut
+// and Copy in the strip; the trash's own menu has Empty the trash. Elsewhere Copy path and Copy
+// name end the commands of an entry. Everywhere but in this computer the menu ends with Select
+// shown, Unselect shown and Invert selection. Paste is greyed once the clipboard is found to hold
+// nothing to paste.
 void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     FolderCard& card = view.folder();
     const std::optional<std::size_t> row = view.row_at(at);
@@ -1162,6 +1166,12 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
 
     if (folder) std::erase(ids, std::string{"open-with"});
 
+    // The path and the name as text, a group of their own before Erase (else at the end).
+    if (const auto erase = std::find(ids.begin(), ids.end(), std::string{"erase"}); erase != ids.end() && erase != ids.begin() && (erase - 1)->empty())
+        ids.insert(erase - 1, {"", "copy-path", "copy-name"});
+    else if (!own)
+        ids.insert(ids.end(), {"", "copy-path", "copy-name"});
+
     // On a folder of a disk or of the network, after Properties, how much the folders hold.
     if (folder && card.in_folder())
         if (const auto after = std::find(ids.begin(), ids.end(), std::string{"properties"}); after != ids.end()) ids.insert(after + 1, "folder-sizes");
@@ -1185,22 +1195,37 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     for (const auto& [id, one] : shown)
         if (id == "unpack-named" && entry) one->set_text(said::commands::unpack_named_as(archive_stem(entry->where)));
 
-    if (own && card.in_folder()) {
+    // The folder's own menu (not in the trash nor this computer): the folder's path as text, and on
+    // a disk or the network its properties.
+    if (own && !card.computer() && !card.in_trash()) {
         std::vector<std::string> texts;
 
         for (const auto& [id, one] : shown) texts.push_back(one->text());
 
-        texts.push_back(said::menu::folder_info());
+        texts.push_back(said::commands::copy_path());
 
-        auto made = std::make_shared<tal::Action>(said::menu::folder_info(), lettered(texts).back());
+        if (card.in_folder()) texts.push_back(said::menu::folder_info());
+
+        const std::vector<std::optional<char32_t>> letters = lettered(texts);
         const std::weak_ptr<FolderCard> held = std::static_pointer_cast<FolderCard>(card.shared_from_this());
+        auto copying = std::make_shared<tal::Action>(said::commands::copy_path(), letters[shown.size()]);
 
-        made->set_icon("command.properties");
+        copying->set_icon("command.copy-path");
         popup->add_separator();
-        hooks_.add(made->on<tal::Run>([this, held](tal::Run&) {
-            if (const std::shared_ptr<FolderCard> one = held.lock()) works_.run(show_folder_properties(one->files(), one->folder()));
+        hooks_.add(copying->on<tal::Run>([this, held](tal::Run&) {
+            if (const std::shared_ptr<FolderCard> one = held.lock()) actions_->give_text({one->folder().system_text()}, Copying::path);
         }));
-        popup->offer(made);
+        popup->offer(copying);
+
+        if (card.in_folder()) {
+            auto made = std::make_shared<tal::Action>(said::menu::folder_info(), letters.back());
+
+            made->set_icon("command.properties");
+            hooks_.add(made->on<tal::Run>([this, held](tal::Run&) {
+                if (const std::shared_ptr<FolderCard> one = held.lock()) works_.run(show_folder_properties(one->files(), one->folder()));
+            }));
+            popup->offer(made);
+        }
     }
 
     if (placed && spot->kind == Place::Kind::frequent) {
@@ -1941,6 +1966,8 @@ void Screen::refresh_commands() {
     enable("select-none", card != nullptr && !card->marks().empty());
     enable("unselect-shown", card != nullptr && !card->marks().empty());
     enable("folder-sizes", tree_card() != nullptr || (card != nullptr && card->in_folder() && !recalled));
+
+    for (const std::string_view id : {"copy-path", "copy-name"}) enable(id, !actions_->copied_texts(Copying::path).empty());
     enable("unfollow", following != nullptr && !following->source_id().empty());
     enable("queue-clear", std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& one) { return one->finished(); }));
     enable("card-close", active != nullptr && active->card() != nullptr);

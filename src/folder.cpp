@@ -865,6 +865,36 @@ void FolderCard::weigh_folders() {
     tell_restated();
 }
 
+// Where the marked entries are, else the row under the cursor: an entry, a drive or a place of this
+// computer, or on ".." the folder shown; an entry of the trash where it was. Nothing on the way up
+// out of the trash, nor in a list from the memory.
+std::vector<tal::Path> FolderCard::places_chosen() const {
+    if (recalled_ || rows_->rows() == 0) return {};
+
+    const auto origin = [this](const tal::fs::Entry& one) {
+        const tal::fs::Binned* binned = binned_of(one);
+
+        return binned != nullptr ? binned->trashed.from : one.where;
+    };
+    std::vector<tal::Path> made;
+
+    for (const tal::fs::Entry& one : marked()) made.push_back(origin(one));
+
+    if (!made.empty()) return made;
+
+    const Rows::Row& one = rows_->at(std::min(cursor_, rows_->rows() - 1));
+
+    if (one.volume) return {one.volume->where};
+
+    if (one.place) return one.place->where.empty() ? std::vector<tal::Path>{} : std::vector<tal::Path>{one.place->where};
+
+    if (one.up) return in_trash() ? std::vector<tal::Path>{} : std::vector<tal::Path>{folder_};
+
+    if (one.pending) return {};
+
+    return {origin(one.entry)};
+}
+
 // How much the folder `one` holds: none when it was not weighed (or is no folder), an empty value
 // while it waits to be weighed or is. A folder of an archive is weighed at once from what the
 // archive tells of its members; those of the trash and the drives of this computer are not.

@@ -122,8 +122,9 @@ std::string cell(const FolderCard& card, std::size_t row, std::size_t column) { 
 // This computer shows the trash among the system's folders, with how much it holds; Enter goes in.
 // The trash shows the entries the newest first, by the names they had, with where they were, when
 // they were thrown away and their size (a folder's whole), "Restore" and "Empty the trash" at the
-// foot of the card; ".." leads back to this computer, the cursor on the trash. The icon at the foot
-// of the screen takes the active folder card there, and the tree shows it among the favourites.
+// foot of the card; an entry's path as text is where it was, its name the one it had; ".." leads
+// back to this computer, the cursor on the trash. The icon at the foot of the screen takes the
+// active folder card there, and the tree shows it among the favourites.
 TRIAL("Trash: reached from this computer, the foot and the tree; what it holds, where from, when") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
@@ -161,6 +162,17 @@ TRIAL("Trash: reached from this computer, the foot and the tree; what it holds, 
     OUGHT(scene.where(twa::said::folder::empty_trash()).has_value());
     OUGHT(!card.rename());
     OUGHT(!card.make_folder());
+
+    card.set_cursor(2);
+    shown.screen->commands().find("copy-path")->run();
+    settle(desk, scene);
+
+    SAME(desk.clipboard->held, std::optional<std::string>{Path{"/home/b.txt"}.system_text()});
+
+    shown.screen->commands().find("copy-name")->run();
+    settle(desk, scene);
+
+    SAME(desk.clipboard->held, std::optional<std::string>{"b.txt"});
 
     card.up();
     settle(desk, scene);

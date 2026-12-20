@@ -30,6 +30,8 @@
     "folder-forward": "Naprzód",
     "folder-refresh": "Odśwież",
     "folder-sizes": "Rozmiary folderów",
+    "copy-path": "Kopiuj ścieżkę",
+    "copy-name": "Kopiuj nazwę",
     "select-toggle": "Zaznacz",
     "select-up": "Zaznacz i w górę",
     "select-down": "Zaznacz i w dół",
@@ -912,7 +914,20 @@
       "one": "{} element",
       "few": "{} elementy",
       "many": "{} elementów"
-    }
+    },
+    "text": "Schowek: {}",
+    "lines": "Schowek: {} (tekst)",
+    "paths": {
+      "one": "{} ścieżka",
+      "few": "{} ścieżki",
+      "many": "{} ścieżek"
+    },
+    "names": {
+      "one": "{} nazwa",
+      "few": "{} nazwy",
+      "many": "{} nazw"
+    },
+    "refused": "Schowek nie przyjął tekstu"
   },
   "journal": {
     "restore": {

@@ -46,6 +46,8 @@ struct LibraryRemovalAsked : tal::Event {
 
 enum class Leaving { trash, erase, move };
 
+enum class Copying { path, name };
+
 class FileActions : public ScreenPart {
 public:
     FileActions(Workspace& workspace, std::shared_ptr<Operations> operations, std::shared_ptr<Journal> journal, std::shared_ptr<Checks> checks, std::shared_ptr<Options> options,
@@ -96,6 +98,12 @@ public:
     void show_clipped();
 
     void hand(tal::Handing how);
+
+    void copy_as_text(Copying what);
+
+    [[nodiscard]] std::vector<std::string> copied_texts(Copying what) const;
+
+    void give_text(std::vector<std::string> lines, Copying what);
 
     void paste();
 

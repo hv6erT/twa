@@ -116,6 +116,8 @@
     "folder-forward": "Alt+Right",
     "folder-refresh": "Ctrl+R",
     "folder-sizes": "Alt+S",
+    "copy-path": "Alt+K",
+    "copy-name": "",
     "folder-new": "Ctrl+N",
     "select-toggle": "Space",
     "select-up": "Shift+Up",

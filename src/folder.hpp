@@ -345,6 +345,8 @@ public:
 
     void weigh_folders();
 
+    [[nodiscard]] std::vector<tal::Path> places_chosen() const;
+
     [[nodiscard]] std::optional<std::optional<std::uint64_t>> weight(const tal::fs::Entry& one) const;
 
     void set_weights(std::shared_ptr<Weights> kept);

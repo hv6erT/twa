@@ -1378,15 +1378,16 @@ TRIAL("Copy, cut and paste through the clipboard") {
 // The menu of an entry under the right button holds the commands as the menus of the bar do, each
 // with its icon, its key on the right and a letter of its own (no two alike): Open, Open in, Open
 // with (not for a folder), Preview, Properties (a folder Folder sizes after it); Copy to, Move to,
-// New folder; Erase with the icon of danger; Select shown, Unselect shown, Invert selection. At its
-// foot the strip of icons: Cut, Copy, Paste, Rename, To the trash. It opens under the row clicked,
-// which stays in sight, and over it where there is no room below. Below the last row the folder's
-// own menu: New folder, Refresh, Folder sizes and the properties of the folder, which open in the
-// pane beside, Paste alone in the strip (greyed while the clipboard holds nothing). A name edited
-// on the spot is given as the focus leaves it (a click on the other pane).
+// New folder; Copy path, Copy name; Erase with the icon of danger; Select shown, Unselect shown,
+// Invert selection. At its foot the strip of icons: Cut, Copy, Paste, Rename, To the trash. It
+// opens under the row clicked, which stays in sight, and over it where there is no room below.
+// Below the last row the folder's own menu: New folder, Refresh, Folder sizes, Copy path (of the
+// folder) and the properties of the folder, which open in the pane beside, Paste alone in the strip
+// (greyed while the clipboard holds nothing). A name edited on the spot is given as the focus
+// leaves it (a click on the other pane).
 TRIAL("Menus under the right button, of an entry and of the folder; a name given as the focus leaves") {
     Desk desk;
-    Scene scene{{.screen = {100, 30}}};
+    Scene scene{{.screen = {100, 40}}};
 
     furnish(desk);
 
@@ -1441,14 +1442,15 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
     std::set<char32_t> letters;
     std::size_t lettered = 0;
 
-    for (const char* id : {"open", "open-in", "open-with", "preview", "properties", "copy-to", "move-to", "folder-new", "erase", "select-shown", "unselect-shown", "select-invert"})
+    for (const char* id : {"open", "open-in", "open-with", "preview", "properties", "copy-to", "move-to", "folder-new", "copy-path", "copy-name", "erase", "select-shown", "unselect-shown",
+                           "select-invert"})
         if (const char32_t one = twa::trial::menu_letter(id); one != 0) {
             letters.insert(tal::text::lowered(one));
             ++lettered;
         }
 
     SAME(letters.size(), lettered);
-    SAME(lettered, std::size_t{12});
+    SAME(lettered, std::size_t{14});
 
     scene.press(Key{Code::escape});
     settle(desk, scene);
@@ -1466,10 +1468,10 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
     for (int one = 0; one < 30; ++one) desk.write_file("/home/z" + std::to_string(100 + one) + ".txt", "z");
 
     settle(desk, scene);
-    shown.folder(1).point("z115.txt");
+    shown.folder(1).point("z128.txt");
     settle(desk, scene);
 
-    const std::optional<Spot> low = scene.where("z115.txt");
+    const std::optional<Spot> low = scene.where("z128.txt");
 
     OUGHT(low.has_value());
 
@@ -1479,7 +1481,7 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
         settle(desk, scene);
 
         OUGHT(scene.where(twa::said::commands::erase())->y < low->y);
-        SAME(scene.row(low->y).find("z115.txt") != std::string::npos, true);
+        SAME(scene.row(low->y).find("z128.txt") != std::string::npos, true);
 
         scene.press(Key{Code::escape});
         settle(desk, scene);
@@ -1502,7 +1504,9 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
     OUGHT(!scene.where("✂").has_value());
     OUGHT(scene.where("⎘").has_value());
 
-    const std::vector<std::optional<char32_t>> own = twa::lettered({twa::said::commands::folder_new(), twa::said::commands::folder_refresh(), twa::said::commands::folder_sizes(), twa::said::menu::folder_info()});
+    const std::vector<std::optional<char32_t>> own = twa::lettered({twa::said::commands::folder_new(), twa::said::commands::folder_refresh(), twa::said::commands::folder_sizes(),
+                                                                     twa::said::commands::select_shown(), twa::said::commands::unselect_shown(), twa::said::commands::select_invert(),
+                                                                     twa::said::commands::copy_path(), twa::said::menu::folder_info()});
     const std::size_t had = shown.screen->operations().all().size();
 
     scene.wait(1s);
@@ -1511,7 +1515,7 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
 
     SAME(shown.screen->operations().all().size(), had);
 
-    scene.press(Key{*own[3]});
+    scene.press(Key{*own[7]});
     settle(desk, scene);
 
     auto* properties = dynamic_cast<twa::PropertiesCard*>(shown.screen->workspace().panes()[1]->card());
