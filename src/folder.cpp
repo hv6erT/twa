@@ -825,6 +825,14 @@ void FolderCard::select_all(bool on) {
     tell_remarked();
 }
 
+// Marks every entry shown that is not marked and unmarks those that are; ".." is never marked.
+void FolderCard::invert_marks() {
+    for (std::size_t row = 0; row < rows_->rows(); ++row)
+        if (markable(row) && !marks_.erase(row)) marks_.insert(row);
+
+    tell_remarked();
+}
+
 // A click on `row` with `mods` held, `anchor` the row current before it: with Ctrl the entry is
 // marked or unmarked, with Shift every entry from `anchor` to `row` is marked; a plain click marks
 // that entry alone (`mark_alone`).

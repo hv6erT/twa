@@ -15,11 +15,14 @@ layout (one pane, two columns, a grid of four and others); a border between pane
 mouse, and a card carried to the edge of a pane makes a new pane there. A card also closes when
 dropped on the foot of the screen, which says "Close the card" while a card is carried.
 
-A click on an entry marks it alone, Ctrl and a click marks one more or one less, Shift and a click
-a run, and a click below the last row none. Before each name stands the sign of its kind (folder,
+A click on an entry marks it alone, Ctrl and a click marks one more or one less, Shift and a click a
+run, and a click below the last row none. Before each name stands the sign of its kind (folder,
 film, music, image, archive, text), and the foot of a folder says how many are marked of how many,
 how large they are, and how much room the volume has left. The bar stands on the right edge of the
-pane: a click above or below the thumb moves a page, the thumb drags, and the wheel turns it.
+pane: a click above or below the thumb moves a page, the thumb drags, and the wheel turns it. The
+key + marks everything shown, - unmarks it, and * turns the marks over (the right-click menu has
+them too). With a filter (Ctrl+F, a mask `*.mkv; *.mp4`, Enter) they mark only what the filter lets
+through, and once the filter is taken away (Esc) the marks stay.
 
 A preview (Alt+V) and the properties (Alt+I) follow the cursor of the folder card active last,
 whichever tab or pane it is in; on ".." they show the folder itself. The properties are the album
@@ -98,8 +101,8 @@ and sends its file to the trash. Ctrl+D switches to both at once, to change them
 | Alt+Left, Alt+Right | back and forward |
 | Ctrl+L | go to a path |
 | letters | the cursor to the next name that starts with them |
-| Space, Shift+Up, Shift+Down, Ctrl+A | mark |
-| Ctrl+F | the filter: a mask (`*.mkv`) or an expression, Alt+M and Alt+R switch, Alt+C the case |
+| Space, Shift+Up, Shift+Down, Ctrl+A, +, -, * | mark |
+| Ctrl+F | the filter: a mask (`*.mkv; *.mp4`) or an expression, Alt+M and Alt+R switch, Alt+C the case |
 | Alt+. | hidden files |
 | Ctrl+R | read the folder again (in the card of properties: its entries, and MusicBrainz anew) |
 | Ctrl+N, F2 | a new folder, rename |
@@ -408,7 +411,7 @@ Every change works at once and is kept in `settings.json` in twa's folder of set
 | Alt+T, Alt+W, Ctrl+PgDn, Ctrl+PgUp | cards |
 | F9 | the layout |
 | Enter, Backspace, Alt+Left, Alt+Right, Ctrl+L | moving about |
-| Space, Shift+Up, Shift+Down, Ctrl+A | marking |
+| Space, Shift+Up, Shift+Down, Ctrl+A, +, -, * | marking |
 | Ctrl+F, Alt+., Ctrl+R | the filter, hidden files, refresh |
 | Ctrl+C, Ctrl+X, Ctrl+V, Alt+C, Alt+M | copy, cut, paste, copy to, move to |
 | Del, Shift+Del, F2, Ctrl+N | trash, erase, rename, new folder |

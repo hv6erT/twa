@@ -20,7 +20,10 @@ Kliknięcie pozycji zaznacza tylko ją, Ctrl+klik dokłada albo zdejmuje pozycj�
 zakres, a klik pod ostatnim wierszem zdejmuje zaznaczenie. Przed nazwą stoi znak rodzaju pliku
 (folder, film, muzyka, obraz, archiwum, tekst), a stopka mówi, ile zaznaczono z ilu, ile to waży i
 ile miejsca zostało na woluminie. Pasek przewijania stoi na prawej ramce panelu: kliknięcie nad
-suwakiem albo pod nim przewija o stronę, suwak można ciągnąć, kółko też działa.
+suwakiem albo pod nim przewija o stronę, suwak można ciągnąć, kółko też działa. Klawisz + zaznacza
+wszystko, co widać, - zdejmuje zaznaczenie z widocznych, a * je odwraca (także w menu prawego
+przycisku). Z filtrem (Ctrl+F, maska `*.mkv; *.mp4`, Enter) zaznacza się w ten sposób tylko to, co
+filtr przepuszcza, a po zdjęciu filtra (Esc) zaznaczenie zostaje.
 
 Podgląd (Alt+V) i właściwości (Alt+I) podążają za kursorem tej karty folderu, która ostatnio była
 aktywna (w dowolnej zakładce i panelu); na „..” pokazują sam folder. W bibliotece muzyki właściwości
@@ -98,8 +101,8 @@ Ctrl+D przełącza na oba naraz, żeby zmienić je razem, i z powrotem.
 | Alt+Left, Alt+Right | wstecz i naprzód |
 | Ctrl+L | przejście do ścieżki |
 | litery | kursor do następnej nazwy na te litery |
-| Space, Shift+Up, Shift+Down, Ctrl+A | zaznaczanie |
-| Ctrl+F | filtr: maska (`*.mkv`) albo wyrażenie, Alt+M i Alt+R przełączają, Alt+C wielkość liter |
+| Space, Shift+Up, Shift+Down, Ctrl+A, +, -, * | zaznaczanie |
+| Ctrl+F | filtr: maska (`*.mkv; *.mp4`) albo wyrażenie, Alt+M i Alt+R przełączają, Alt+C wielkość liter |
 | Alt+. | pliki ukryte |
 | Ctrl+R | ponowne wczytanie folderu (w karcie właściwości: jej pozycji i MusicBrainz od nowa) |
 | Ctrl+N, F2 | nowy folder, zmiana nazwy |
@@ -397,7 +400,7 @@ w folderze ustawień twa (`%APPDATA%\twa` na Windows, `~/.config/twa` gdzie indz
 | Alt+T, Alt+W, Ctrl+PgDn, Ctrl+PgUp | karty |
 | F9 | układ |
 | Enter, Backspace, Alt+Left, Alt+Right, Ctrl+L | poruszanie się |
-| Space, Shift+Up, Shift+Down, Ctrl+A | zaznaczanie |
+| Space, Shift+Up, Shift+Down, Ctrl+A, +, -, * | zaznaczanie |
 | Ctrl+F, Alt+., Ctrl+R | filtr, pliki ukryte, odświeżenie |
 | Ctrl+C, Ctrl+X, Ctrl+V, Alt+C, Alt+M | kopiuj, wytnij, wklej, kopiuj do, przenieś do |
 | Del, Shift+Del, F2, Ctrl+N | kosz, usuwanie trwałe, zmiana nazwy, nowy folder |

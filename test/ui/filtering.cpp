@@ -438,3 +438,80 @@ TRIAL("Filter: the line in a folder view") {
     OUGHT(card.filter().empty());
     SAME(shown.names(), (std::vector<std::string>{"..", "x.txt"}));
 }
+
+// Several masks parted by ";": a name any of them fits passes, the spaces around each and an empty
+// one not counting.
+TRIAL("Filter: several masks parted by a semicolon") {
+    const Filtering mask{Matching::mask};
+
+    SAME(where("*.mkv; *.mp4", mask, "film.MP4"), std::string{""});
+    SAME(where("*.mkv; *.mp4", mask, "film.mkv"), std::string{""});
+    SAME(where("*.mkv; *.mp4", mask, "film.avi"), std::string{"none"});
+    SAME(where(" ; *.txt ;", mask, "notes.txt"), std::string{""});
+    SAME(where("a;b", Filtering{}, "a;b.txt"), std::string{"0-3"});
+}
+
+// What a filter lets through marked at once by +, unmarked by -, and the marks turned over by *;
+// the marks stay once the filter is taken away (Esc). The menu of the right button has the three.
+TRIAL("Filter: what it lets through marked by +, the marks staying without it; - and *") {
+    Desk desk;
+    Scene scene{{.screen = {100, 30}}};
+
+    desk.make_folder("/home/A");
+    desk.write_file("/home/a.mkv", "a");
+    desk.write_file("/home/b.mp4", "b");
+    desk.write_file("/home/c.txt", "c");
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.folder();
+    const auto marked = [&card] {
+        std::vector<std::string> made;
+
+        for (const tal::fs::Entry& one : card.marked()) made.emplace_back(one.where.name());
+
+        return made;
+    };
+
+    scene.press(Key{U'f', Mods{.ctrl = true}});
+    settle(desk, scene);
+
+    if (!shown.view().switches()[0]->has_class("on")) scene.press(Key{U'm', Mods{.alt = true}});
+
+    scene.type("*.mkv; *.mp4");
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    SAME(shown.names(), (std::vector<std::string>{"..", "a.mkv", "b.mp4"}));
+
+    scene.press(*Key::from_string("+"));
+    settle(desk, scene);
+
+    SAME(marked(), (std::vector<std::string>{"a.mkv", "b.mp4"}));
+
+    scene.press(Key{Code::escape});
+    settle(desk, scene);
+
+    SAME(shown.names(), (std::vector<std::string>{"..", "A", "a.mkv", "b.mp4", "c.txt"}));
+    SAME(marked(), (std::vector<std::string>{"a.mkv", "b.mp4"}));
+
+    scene.press(*Key::from_string("*"));
+    settle(desk, scene);
+
+    SAME(marked(), (std::vector<std::string>{"A", "c.txt"}));
+
+    scene.press(*Key::from_string("-"));
+    settle(desk, scene);
+
+    OUGHT(marked().empty());
+
+    const std::optional<tal::Spot> named = scene.where("c.txt");
+
+    OUGHT(named.has_value());
+
+    if (!named) return;
+
+    scene.click(*named, tal::MouseButton::right);
+    settle(desk, scene);
+
+    for (const std::string& one : {twa::said::commands::select_shown(), twa::said::commands::unselect_shown(), twa::said::commands::select_invert()}) OUGHT(scene.where(one).has_value());
+}

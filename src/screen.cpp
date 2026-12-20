@@ -373,6 +373,21 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         if (commands_.run(what.key)) what.take();
     }));
 
+    // A plain letter bound to a command (as +, - and * mark) runs it before the table of a folder
+    // takes the letter as the start of a name; in a field it stays a letter.
+    hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        const char32_t letter = what.key.letter();
+
+        if (letter == 0 || letter == U' ' || what.key.mods().ctrl || what.key.mods().alt || dynamic_cast<tal::Field*>(&what.target()) != nullptr) return;
+
+        for (tal::Node* at = &what.target(); at != nullptr && at != this; at = at->parent())
+            if (dynamic_cast<FolderView*>(at) != nullptr) {
+                if (commands_.run(what.key)) what.take();
+
+                return;
+            }
+    }));
+
     hooks_.add(otherwise<tal::MouseEvent>([this](tal::MouseEvent& what) {
         if (what.press != tal::Press::click || what.button != tal::MouseButton::right) return;
 
@@ -714,6 +729,9 @@ void Screen::add_folder_commands() {
     add_folder_command("select-down", [=] { return said::commands::select_down(); }, [](FolderCard& card) { card.mark_and_step(false); });
     add_folder_command("select-all", [=] { return said::commands::select_all(); }, [](FolderCard& card) { card.select_all(true); });
     add_folder_command("select-none", [=] { return said::commands::select_none(); }, [](FolderCard& card) { card.select_all(false); });
+    add_folder_command("select-shown", [=] { return said::commands::select_shown(); }, [](FolderCard& card) { card.select_all(true); });
+    add_folder_command("unselect-shown", [=] { return said::commands::unselect_shown(); }, [](FolderCard& card) { card.select_all(false); });
+    add_folder_command("select-invert", [=] { return said::commands::select_invert(); }, [](FolderCard& card) { card.invert_marks(); });
 
     add_folder_command("open", [=] { return said::commands::open(); }, [](FolderCard& card) { card.pick(card.cursor()); });
     add_command("open-in", [=] { return said::commands::open_in(); }, [this] { open_in(); });
@@ -1086,7 +1104,9 @@ void Screen::show_layouts(std::shared_ptr<Card> carried) {
 // in, Properties and Copy in the strip, the last also Forget (Del), and the trash Open and Open in;
 // its other rows have the folder's own menu. In the trash an entry, by the name it had, has
 // Restore, Restore to, Copy to, Properties and Erase, Cut and Copy in the strip; the trash's own
-// menu has Empty the trash. Paste is greyed once the clipboard is found to hold nothing to paste.
+// menu has Empty the trash. Everywhere but in this computer the menu ends with Select shown,
+// Unselect shown and Invert selection. Paste is greyed once the clipboard is found to hold nothing
+// to paste.
 void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     FolderCard& card = view.folder();
     const std::optional<std::size_t> row = view.row_at(at);
@@ -1136,6 +1156,9 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     }
 
     if (folder) std::erase(ids, std::string{"open-with"});
+
+    // The marks of everything shown (what a filter lets through), set, taken away or turned over.
+    if (!card.computer()) ids.insert(ids.end(), {"", "select-shown", "unselect-shown", "select-invert"});
 
     if (card.computer()) {
         std::erase(ids, std::string{"folder-new"});
@@ -1900,6 +1923,7 @@ void Screen::refresh_commands() {
     enable("folder-forward", card != nullptr && !card->ahead().empty());
     enable("paste", tree_card() != nullptr ? tree_card()->place().has_value() : card != nullptr && !card->computer() && !recalled);
     enable("select-none", card != nullptr && !card->marks().empty());
+    enable("unselect-shown", card != nullptr && !card->marks().empty());
     enable("unfollow", following != nullptr && !following->source_id().empty());
     enable("queue-clear", std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& one) { return one->finished(); }));
     enable("card-close", active != nullptr && active->card() != nullptr);
@@ -1917,7 +1941,7 @@ void Screen::refresh_commands() {
     const bool fixed = archived && !card->archive_writable();
     const bool archive = file && card != nullptr && card->in_folder() && archive_named(entry->where);
 
-    for (const std::string_view id : {"copy", "copy-to", "preview", "select-toggle", "select-up", "select-down", "select-all"}) enable(id, !recalled);
+    for (const std::string_view id : {"copy", "copy-to", "preview", "select-toggle", "select-up", "select-down", "select-all", "select-shown", "select-invert"}) enable(id, !recalled);
 
     for (const std::string_view id : {"cut", "move-to", "trash", "erase", "rename", "folder-new", "carry"}) enable(id, !recalled && !fixed);
 

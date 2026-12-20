@@ -340,6 +340,8 @@ public:
 
     void select_all(bool on);
 
+    void invert_marks();
+
     void click_row(std::size_t row, tal::Mods mods, std::size_t anchor);
 
     void mark_alone(std::size_t row);

@@ -42,6 +42,26 @@ std::wstring masked(std::wstring_view mask) {
     return made;
 }
 
+// The masks of `text`, parted by ";" (the spaces around each left out, an empty one skipped), as
+// one expression that fits a name any of them fits (`masked`).
+std::wstring masks_joined(std::wstring_view text) {
+    std::wstring made;
+
+    for (std::size_t from = 0; from <= text.size();) {
+        const std::size_t end = std::min(text.find(L';', from), text.size());
+        std::wstring_view one = text.substr(from, end - from);
+
+        while (!one.empty() && one.front() == L' ') one.remove_prefix(1);
+        while (!one.empty() && one.back() == L' ') one.remove_suffix(1);
+
+        if (!one.empty()) made += (made.empty() ? L"" : L"|") + masked(one);
+
+        from = end + 1;
+    }
+
+    return L"(?:" + made + L")";
+}
+
 }
 
 // Why an expression does not compile, in words.
@@ -76,10 +96,11 @@ Matching matching_of(std::string_view name) {
 }
 
 // The filter of `text` as `how` says: a name holding the text (`Matching::text`), a whole name the
-// mask fits (`Matching::mask`), or a name in which the expression (ECMAScript) finds something
-// (`Matching::pattern`). The name and the text are compared character by character without case
-// and marks when those do not count; in an expression a character after "\" stays as written. An
-// expression that does not compile leaves the filter with its fault, admitting everything.
+// mask fits, or one of the masks parted by ";" (`Matching::mask`, `masks_joined`), or a name in
+// which the expression (ECMAScript) finds something (`Matching::pattern`). The name and the text
+// are compared character by character without case and marks when those do not count; in an
+// expression a character after "\" stays as written. An expression that does not compile leaves the
+// filter with its fault, admitting everything.
 Filter::Filter(std::string text, Filtering how) : text_(std::move(text)), how_(how) {
     std::string made;
 
@@ -108,7 +129,7 @@ Filter::Filter(std::string text, Filtering how) : text_(std::move(text)), how_(h
     if (how_.matching == Matching::text) return;
 
     try {
-        pattern_ = std::make_shared<const std::wregex>(how_.matching == Matching::mask ? masked(wanted_) : wanted_, std::regex_constants::ECMAScript);
+        pattern_ = std::make_shared<const std::wregex>(how_.matching == Matching::mask ? masks_joined(wanted_) : wanted_, std::regex_constants::ECMAScript);
     } catch (const std::regex_error& failed) {
         fault_ = failed.code();
     }

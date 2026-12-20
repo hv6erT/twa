@@ -79,7 +79,7 @@ MainMenu::MainMenu(tal::MenuBar& bar, const Commands& commands) : bar_(bar), com
           command("copy-to"), command("move-to"), command("unpack-to"), command("pack"), line(), command("trash"), command("erase"), line(), command("quit")}},
         {said::mainmenu::edit(),
          {command("undo"), command("redo"), line(), command("cut"), command("copy"), command("paste"), line(), command("select-toggle"), command("select-all"),
-          command("select-none"), line(), command("carry"), line(), command("journal")}},
+          command("select-none"), command("select-invert"), line(), command("carry"), line(), command("journal")}},
         {said::mainmenu::view(),
          {command("filter"), command("hidden"), command("tree"), line(), sub(said::mainmenu::sort(), {command("sort-name"), command("sort-size"), command("sort-modified"), command("sort-created"), command("sort-title"), command("sort-year"),
                                        command("sort-extent"), command("sort-format"), line(), command("sort-next"), command("sort-reverse")}), command("folder-refresh"), line(),

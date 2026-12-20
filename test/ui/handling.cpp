@@ -1378,11 +1378,12 @@ TRIAL("Copy, cut and paste through the clipboard") {
 // The menu of an entry under the right button holds the commands as the menus of the bar do, each
 // with its icon, its key on the right and a letter of its own (no two alike): Open, Open in, Open
 // with (not for a folder), Preview, Properties; Copy to, Move to, New folder; Erase with the icon
-// of danger. At its foot the strip of icons: Cut, Copy, Paste, Rename, To the trash. It opens under
-// the row clicked, which stays in sight, and over it where there is no room below. Below the last
-// row the folder's own menu: New folder, Refresh and the properties of the folder, which open in the
-// pane beside, Paste alone in the strip (greyed while the clipboard holds nothing). A name edited
-// on the spot is given as the focus leaves it (a click on the other pane).
+// of danger; Select shown, Unselect shown, Invert selection. At its foot the strip of icons: Cut,
+// Copy, Paste, Rename, To the trash. It opens under the row clicked, which stays in sight, and over
+// it where there is no room below. Below the last row the folder's own menu: New folder, Refresh
+// and the properties of the folder, which open in the pane beside, Paste alone in the strip (greyed
+// while the clipboard holds nothing). A name edited on the spot is given as the focus leaves it (a
+// click on the other pane).
 TRIAL("Menus under the right button, of an entry and of the folder; a name given as the focus leaves") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
@@ -1419,6 +1420,10 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
     OUGHT(scene.where(twa::said::commands::open())->y < scene.where(twa::said::commands::copy_to())->y);
     OUGHT(scene.where(twa::said::commands::copy_to())->y < scene.where(twa::said::commands::folder_new())->y);
     OUGHT(scene.where(twa::said::commands::folder_new())->y < scene.where(twa::said::commands::erase())->y);
+    OUGHT(scene.where(twa::said::commands::erase())->y < scene.where(twa::said::commands::select_shown())->y);
+    OUGHT(scene.where(twa::said::commands::select_shown())->y < scene.where(twa::said::commands::unselect_shown())->y);
+    OUGHT(scene.where(twa::said::commands::unselect_shown())->y < scene.where(twa::said::commands::select_invert())->y);
+    OUGHT(line_of(twa::said::commands::select_invert()).find("⊛") != std::string::npos);
 
     const std::optional<Spot> cut = scene.where("✂");
 
@@ -1430,20 +1435,20 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
 
         for (std::size_t at = 1; at < icons.size(); ++at) OUGHT(strip.find(icons[at - 1]) < strip.find(icons[at]));
 
-        OUGHT(cut->y == scene.where(twa::said::commands::erase())->y + 2);
+        OUGHT(cut->y == scene.where(twa::said::commands::select_invert())->y + 2);
     }
 
     std::set<char32_t> letters;
     std::size_t lettered = 0;
 
-    for (const char* id : {"open", "open-in", "open-with", "preview", "properties", "copy-to", "move-to", "folder-new", "erase"})
+    for (const char* id : {"open", "open-in", "open-with", "preview", "properties", "copy-to", "move-to", "folder-new", "erase", "select-shown", "unselect-shown", "select-invert"})
         if (const char32_t one = twa::trial::menu_letter(id); one != 0) {
             letters.insert(tal::text::lowered(one));
             ++lettered;
         }
 
     SAME(letters.size(), lettered);
-    SAME(lettered, std::size_t{9});
+    SAME(lettered, std::size_t{12});
 
     scene.press(Key{Code::escape});
     settle(desk, scene);
