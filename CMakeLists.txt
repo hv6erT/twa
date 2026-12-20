@@ -28,6 +28,13 @@ if(CMAKE_HOST_WIN32 AND NOT CMAKE_TOOLCHAIN_FILE AND (NOT DEFINED TWA_LIBARCHIVE
   endif()
 endif()
 
+# vcpkg speaks English, as twa's messages do: it reads its language from VSLANG (1033 is English),
+# and would else take the language of Windows (and write it in the wrong code page). Its install
+# runs while CMake configures, so the variable set here reaches it.
+if(CMAKE_HOST_WIN32 AND CMAKE_TOOLCHAIN_FILE MATCHES "vcpkg\\.cmake$")
+  set(ENV{VSLANG} 1033)
+endif()
+
 if(CMAKE_HOST_WIN32 AND NOT VCPKG_TARGET_TRIPLET)
   if(CMAKE_CXX_COMPILER MATCHES "g\\+\\+")
     set(VCPKG_TARGET_TRIPLET x64-mingw-static CACHE STRING "vcpkg's triplet")
