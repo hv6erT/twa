@@ -77,7 +77,8 @@ configuring from `CMakePresets.json`, or `cmake --preset x64-debug`), then takes
 from `VCPKG_ROOT`, or else from the vcpkg on the PATH, with the static triplet
 (`x64-windows-static`, or `x64-mingw-static` for MinGW-w64). Without libarchive, `define
 TWA_LIBARCHIVE=OFF` builds a twa that reads only zip, tar and tar.gz; a build for Windows from Linux
-is always such.
+is always such. `vcpkg.json` pins the ports to vcpkg 2026.10.16 (`builtin-baseline`), which the
+vcpkg of Visual Studio requires; a clone of vcpkg older than that needs a `git pull` first.
 
 ```
 git clone --recursive https://github.com/hv6erT/twa

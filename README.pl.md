@@ -78,7 +78,9 @@ Skrypt, a gdy nic nie podaje toolchaina, także sam CMake (Visual Studio, które
 konfiguruje z `CMakePresets.json`, albo `cmake --preset x64-debug`), bierze wtedy toolchain vcpkg z
 `VCPKG_ROOT`, a bez niej z vcpkg w PATH, z trypletem statycznym (`x64-windows-static`, a dla
 MinGW-w64 `x64-mingw-static`). Bez libarchive `define TWA_LIBARCHIVE=OFF` buduje twa, które czyta
-tylko zip, tar i tar.gz; takie jest zawsze twa zbudowane dla Windows z Linuksa.
+tylko zip, tar i tar.gz; takie jest zawsze twa zbudowane dla Windows z Linuksa. `vcpkg.json`
+przypina porty do vcpkg 2026.10.16 (`builtin-baseline`), czego wymaga vcpkg dołączony do Visual
+Studio; starszy klon vcpkg potrzebuje najpierw `git pull`.
 
 ```
 git clone --recursive https://github.com/hv6erT/twa
