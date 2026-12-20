@@ -82,6 +82,10 @@ public:
 
     std::vector<tal::fs::Volume> added;
 
+    std::set<std::string> guarded;
+
+    bool fastening = false;
+
     std::vector<tal::fs::Connection> connected;
 
     std::map<std::string, std::string> shared;
@@ -128,7 +132,7 @@ public:
 
     [[nodiscard]] tal::Task<tal::fs::File> open(const tal::Path& file, tal::fs::Mode how = tal::fs::Mode::read) override { return memory_->open(file, how); }
 
-    [[nodiscard]] tal::Task<void> make(const tal::Path& folder) override { return memory_->make(folder); }
+    [[nodiscard]] tal::Task<void> make(const tal::Path& folder) override;
 
     [[nodiscard]] tal::Task<void> move(const tal::Path& from, const tal::Path& to, tal::fs::Moving how = {}) override;
 
@@ -146,9 +150,9 @@ public:
 
     [[nodiscard]] tal::Task<tal::fs::Watch> watch_trash() override;
 
-    [[nodiscard]] tal::Task<void> change(const tal::Path& what, tal::fs::Changing how) override { return memory_->change(what, how); }
+    [[nodiscard]] tal::Task<void> change(const tal::Path& what, tal::fs::Changing how) override;
 
-    [[nodiscard]] tal::Task<void> link(const tal::Path& where, const tal::Path& onto) override { return memory_->link(where, onto); }
+    [[nodiscard]] tal::Task<void> link(const tal::Path& where, const tal::Path& onto) override;
 
     [[nodiscard]] tal::Task<tal::Path> canonical(const tal::Path& one) override { return memory_->canonical(one); }
 
@@ -175,6 +179,10 @@ private:
     [[nodiscard]] tal::Task<void> stall();
 
     [[nodiscard]] tal::Task<void> wait_at_gate();
+
+    void refuse_guarded(const tal::Path& one) const;
+
+    [[nodiscard]] tal::Task<void> refuse_fastened(tal::Path what);
 
     friend class Parted;
 

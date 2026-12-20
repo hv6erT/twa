@@ -36,8 +36,9 @@ constexpr auto pace_span = 5s;
 constexpr auto pace_least = 1s;
 
 // The sorts of question an answer given "for the rest" is kept for: a clash of two files, of two
-// folders, of a folder and a file, of an entry with itself; a trouble; a place without a trash.
-enum Sort : int { files, folders, mixed, itself, trouble, trashless };
+// folders, of a folder and a file, of an entry with itself; a trouble; a place without a trash; a
+// file read-only or of the system.
+enum Sort : int { files, folders, mixed, itself, trouble, trashless, readonly };
 
 // Whether `one` is a folder itself (a link to a folder is carried as a link).
 bool folder(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder; }
@@ -45,6 +46,8 @@ bool folder(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folde
 // The sort of question `one` is, for the answers kept "for the rest".
 int sort_of(const Question& one) {
     if (one.concern == Question::Concern::trashless) return trashless;
+
+    if (one.concern == Question::Concern::readonly) return readonly;
 
     if (one.concern == Question::Concern::trouble || !one.target) return trouble;
 
@@ -1243,6 +1246,23 @@ tal::Task<void> Operation::place_as(tal::fs::Entry source, tal::Path to) {
 
                 how = binned ? tal::fs::Conflict::fail : tal::fs::Conflict::replace;
 
+                // Replaced for good, a file read-only or of the system is asked about first, and
+                // loses its read-only mark (a refusal then shows in the carrying).
+                if (!binned) {
+                    tal::Task<bool> allowing = allow_readonly(*there, Answer::replace, 0);
+
+                    if (!co_await std::move(allowing)) co_return;
+
+                    if (there->attributes.readonly) {
+                        try {
+                            tal::Task<void> clearing = clear_readonly(*there);
+
+                            co_await std::move(clearing);
+                        } catch (const tal::Trouble&) {
+                        }
+                    }
+                }
+
                 break;
             }
             default: {
@@ -1340,6 +1360,8 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
 
     for (;;) {
         std::string failed;
+        tal::Kind kind = tal::Kind::other;
+        tal::Path refused;
 
         try {
             progress_ = std::make_shared<tal::Progress>();
@@ -1371,9 +1393,15 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
             co_return;
         } catch (const tal::Trouble& why) {
             failed = why.what();
+            kind = why.kind();
+            refused = tal::Path{why.where()};
         }
 
         progress_.reset();
+
+        tal::Task<std::string> telling = reason_of(kind, failed, refused.empty() ? to : refused);
+
+        failed = co_await std::move(telling);
 
         tal::Task<Answer> settling = settle_question(Question{Question::Concern::trouble, shown(source), std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}});
         const Answer chosen = co_await std::move(settling);
@@ -1845,21 +1873,49 @@ tal::Task<void> Operation::pack_archive() {
 
 // Throws the source `at` into the trash, or erases it; one of the trash goes from there for good,
 // with the trash's record of it. Where there is no trash (tal refuses rather than destroy), the
-// operation asks whether to erase it instead.
+// operation asks whether to erase it instead. A file read-only or of the system is asked about
+// before it is erased for good (`allow_readonly`), its read-only mark taken away first; a folder
+// the system will not erase for the read-only files in it (as Windows does) has those asked about
+// once, freed and the folder erased again. A refusal is said as the person can act on it
+// (`reason_of`).
 tal::Task<void> Operation::throw_away(std::size_t at, bool trash) {
     const tal::fs::Entry source = sources_[at];
+    const bool kept_in_trash = at < origins_.size();
+    std::vector<tal::fs::Entry> freeing;
+    bool asked = false;
+    bool searched = false;
 
     for (;;) {
+        if (!trash && !kept_in_trash && !asked && !folder(source)) {
+            asked = true;
+
+            tal::Task<bool> allowing = allow_readonly(source, Answer::erase, 0);
+
+            if (!co_await std::move(allowing)) co_return;
+
+            if (source.attributes.readonly) freeing.push_back(source);
+        }
+
         std::string failed;
+        tal::Path refused;
         bool trashless = false;
+        bool denied = false;
 
         try {
+            for (const tal::fs::Entry& one : freeing) {
+                tal::Task<void> clearing = clear_readonly(one);
+
+                co_await std::move(clearing);
+            }
+
+            freeing.clear();
+
             if (trash) {
                 tal::Task<tal::fs::Trashed> throwing = files_->trash(source.where);
                 const tal::fs::Trashed went = co_await std::move(throwing);
 
                 traces_.push_back(Trace{Deed::trashed, source.where, {}, went.kept, {}, {}});
-            } else if (at < origins_.size()) {
+            } else if (kept_in_trash) {
                 tal::Task<void> erasing = files_->erase(tal::fs::Trashed{origins_[at], source.where});
 
                 co_await std::move(erasing);
@@ -1874,7 +1930,32 @@ tal::Task<void> Operation::throw_away(std::size_t at, bool trash) {
             co_return;
         } catch (const tal::Trouble& why) {
             failed = why.what();
+            refused = tal::Path{why.where()};
             trashless = trash && why.kind() == tal::Kind::unsupported;
+            denied = why.kind() == tal::Kind::denied;
+        }
+
+        if (denied && !trash && !kept_in_trash && !searched && folder(source)) {
+            searched = true;
+
+            tal::Task<std::vector<tal::fs::Entry>> finding = readonly_within(source.where);
+            std::vector<tal::fs::Entry> fastened = co_await std::move(finding);
+
+            if (!fastened.empty()) {
+                tal::Task<bool> allowing = allow_readonly(source, Answer::erase, fastened.size());
+
+                if (!co_await std::move(allowing)) co_return;
+
+                freeing = std::move(fastened);
+
+                continue;
+            }
+        }
+
+        if (denied) {
+            tal::Task<std::string> telling = reason_of(tal::Kind::denied, failed, refused.empty() ? source.where : refused);
+
+            failed = co_await std::move(telling);
         }
 
         Question one = trashless ? Question{Question::Concern::trashless, shown(source), std::nullopt, failed, {Answer::erase, Answer::skip, Answer::abort}}
@@ -1897,6 +1978,78 @@ tal::Task<void> Operation::throw_away(std::size_t at, bool trash) {
             co_return;
         }
     }
+}
+
+// Whether the file `one`, read-only or of the system, may be erased (`doing` Erase) or replaced
+// (Replace) all the same, or the folder `one` with `inside` read-only files in it erased: asked
+// (`Question::Concern::readonly`) unless there is nothing to ask about. Skip leaves the entry
+// (skipped) and gives false; Abort stops the operation.
+tal::Task<bool> Operation::allow_readonly(tal::fs::Entry one, Answer doing, std::size_t inside) {
+    if (inside == 0 && !one.attributes.readonly && !one.attributes.system) co_return true;
+
+    std::string said;
+
+    if (inside > 0) said = said::forms::readonly::inside(inside, std::to_string(inside));
+    else if (doing == Answer::replace) said = one.attributes.readonly ? said::forms::readonly::replace() : said::forms::readonly::system_replace();
+    else said = one.attributes.readonly ? said::forms::readonly::erase() : said::forms::readonly::system_erase();
+
+    tal::Task<Answer> settling = settle_question(Question{Question::Concern::readonly, shown(one), std::nullopt, std::move(said), {doing, Answer::skip, Answer::abort}});
+    const Answer chosen = co_await std::move(settling);
+
+    if (chosen == Answer::abort) throw Halted{false};
+
+    if (chosen == Answer::skip) {
+        skipped_.push_back(one.where);
+
+        co_return false;
+    }
+
+    co_return true;
+}
+
+// The entries inside the folder `folder` marked read-only; none when it cannot be walked.
+tal::Task<std::vector<tal::fs::Entry>> Operation::readonly_within(tal::Path folder) const {
+    std::vector<tal::fs::Entry> found;
+
+    try {
+        tal::Task<std::vector<tal::fs::Entry>> walking = files_->walk(folder);
+
+        for (tal::fs::Entry& one : co_await std::move(walking))
+            if (one.attributes.readonly) found.push_back(std::move(one));
+    } catch (const tal::Trouble&) {
+    }
+
+    co_return found;
+}
+
+// Takes the read-only mark from `one`, its other attributes kept.
+tal::Task<void> Operation::clear_readonly(const tal::fs::Entry& one) {
+    tal::fs::Attributes freed = one.attributes;
+
+    freed.readonly = false;
+
+    tal::Task<void> changing = files_->change(one.where, tal::fs::Changing{freed, std::nullopt, std::nullopt});
+
+    co_await std::move(changing);
+}
+
+// What a refusal of the kind `kind` at `where` says to the person: for refused access, that the
+// medium takes no writing, else that the account has no right to change the folder of `where`;
+// any other trouble as it was said (`said`).
+tal::Task<std::string> Operation::reason_of(tal::Kind kind, std::string said, tal::Path where) const {
+    if (kind != tal::Kind::denied || where.empty()) co_return said;
+
+    try {
+        tal::Task<tal::fs::Volume> asking = files_->volume(where);
+        const tal::fs::Volume medium = co_await std::move(asking);
+
+        if (medium.readonly) co_return said::operations::write_protected(medium.where.text());
+    } catch (const tal::Trouble&) {
+    }
+
+    const tal::Path folder_of = where.parent().empty() ? where : where.parent();
+
+    co_return said::operations::no_rights(folder_of.text());
 }
 
 // Throws `target`, which a file is about to replace, into the trash, leaving a trace; true when it
@@ -1926,6 +2079,8 @@ tal::Task<void> Operation::replay(std::size_t at) {
 
     for (;;) {
         std::string failed;
+        tal::Kind kind = tal::Kind::other;
+        tal::Path refused;
         bool trashless = false;
 
         try {
@@ -1944,8 +2099,14 @@ tal::Task<void> Operation::replay(std::size_t at) {
             co_return;
         } catch (const tal::Trouble& why) {
             failed = why.what();
+            kind = why.kind();
+            refused = tal::Path{why.where()};
             trashless = kind_ == Kind::undo && step.deed == Deed::copied && why.kind() == tal::Kind::unsupported;
         }
+
+        tal::Task<std::string> telling = reason_of(kind, failed, refused.empty() ? (step.to.empty() ? step.from : step.to) : refused);
+
+        failed = co_await std::move(telling);
 
         if (kind_ == Kind::alter) {
             troubles_.push_back(failed);

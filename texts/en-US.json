@@ -646,6 +646,8 @@
       "other": "{} skipped"
     },
     "inside": "{} cannot go inside itself.",
+    "write-protected": "The medium {} is write-protected or mounted read-only.",
+    "no-rights": "Access denied: your account may not make changes in {}.",
     "there": "{} is there already.",
     "stage": "Stage",
     "what": "Operation",
@@ -999,6 +1001,19 @@
       "review": "Cannot read the review"
     },
     "trashless": "No trash",
+    "readonly": {
+      "title": "Read-only file",
+      "system-title": "System file",
+      "inside-title": "Read-only files",
+      "erase": "This file is read-only. Erase it all the same?",
+      "system-erase": "This is a system file. Erase it all the same?",
+      "replace": "This file is read-only. Replace it all the same?",
+      "system-replace": "This is a system file. Replace it all the same?",
+      "inside": {
+        "one": "The folder holds {} read-only file. Erase it all the same?",
+        "other": "The folder holds {} read-only files. Erase them all the same?"
+      }
+    },
     "trashless-said": "This medium has no trash; deleting cannot be undone.",
     "answers": {
       "replace": {
@@ -1034,6 +1049,7 @@
       "files": "the same for the other files",
       "folders": "the same for the other folders",
       "troubles": "skip the next troubles",
+      "readonly": "the same for the other read-only and system files",
       "rest": "the same for the rest"
     },
     "erase-title": "Delete permanently?",

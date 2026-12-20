@@ -300,6 +300,8 @@ tal::Task<void> Slow::move(const tal::Path& from, const tal::Path& to, tal::fs::
     tal::Task<void> waited = stall();
 
     co_await std::move(waited);
+    refuse_guarded(source);
+    refuse_guarded(target);
 
     tal::Task<void> moving = memory_->move(source, target, how);
 
@@ -313,6 +315,7 @@ tal::Task<void> Slow::copy(const tal::Path& from, const tal::Path& to, tal::fs::
     tal::Task<void> waited = stall();
 
     co_await std::move(waited);
+    refuse_guarded(target);
 
     tal::Task<void> copying = memory_->copy(source, target, how);
 
@@ -326,6 +329,7 @@ tal::Task<void> Slow::write(const tal::Path& file, tal::Bytes what, tal::fs::Wri
     tal::Task<void> waited = stall();
 
     co_await std::move(waited);
+    refuse_guarded(into);
 
     tal::Task<void> writing = memory_->write(into, std::move(kept), how);
 
@@ -342,6 +346,12 @@ tal::Task<void> Slow::remove(const tal::Path& what, tal::fs::Removing how) {
 
     if (trashless && how.trash) throw tal::Trouble{tal::Kind::unsupported, "There is no trash here.", gone.text()};
 
+    refuse_guarded(gone);
+
+    tal::Task<void> refusing = refuse_fastened(gone);
+
+    co_await std::move(refusing);
+
     tal::Task<void> removing = memory_->remove(gone, how);
 
     co_await std::move(removing);
@@ -357,9 +367,72 @@ tal::Task<tal::fs::Trashed> Slow::trash(const tal::Path& what) {
 
     if (trashless) throw tal::Trouble{tal::Kind::unsupported, "There is no trash here.", gone.text()};
 
+    refuse_guarded(gone);
+
     tal::Task<tal::fs::Trashed> throwing = memory_->trash(gone);
 
     co_return co_await std::move(throwing);
+}
+
+// Makes the folder `folder` on the disk in memory, unless it lies where changes are refused.
+tal::Task<void> Slow::make(const tal::Path& folder) {
+    const tal::Path made = folder;
+
+    refuse_guarded(made);
+
+    tal::Task<void> making = memory_->make(made);
+
+    co_await std::move(making);
+}
+
+// Changes the properties of `what` on the disk in memory, unless it lies where changes are refused.
+tal::Task<void> Slow::change(const tal::Path& what, tal::fs::Changing how) {
+    const tal::Path changed = what;
+
+    refuse_guarded(changed);
+
+    tal::Task<void> changing = memory_->change(changed, std::move(how));
+
+    co_await std::move(changing);
+}
+
+// Makes a link at `where` to `onto` on the disk in memory, unless it lies where changes are refused.
+tal::Task<void> Slow::link(const tal::Path& where, const tal::Path& onto) {
+    const tal::Path made = where;
+    const tal::Path target = onto;
+
+    refuse_guarded(made);
+
+    tal::Task<void> linking = memory_->link(made, target);
+
+    co_await std::move(linking);
+}
+
+// Refuses access, as a system refuses an account without the rights, to a change of `one` when it
+// lies in a folder of `guarded`.
+void Slow::refuse_guarded(const tal::Path& one) const {
+    for (const std::string& folder : guarded)
+        if (one.within(tal::Path{folder})) throw tal::Trouble{tal::Kind::denied, "Access is denied.", one.text()};
+}
+
+// With `fastening`, refuses access, as Windows does, to the removal of a read-only file, or of a
+// folder holding one.
+tal::Task<void> Slow::refuse_fastened(tal::Path what) {
+    if (!fastening) co_return;
+
+    tal::Task<std::optional<tal::fs::Entry>> looking = memory_->look(what);
+    const std::optional<tal::fs::Entry> found = co_await std::move(looking);
+
+    if (!found) co_return;
+
+    if (found->attributes.readonly) throw tal::Trouble{tal::Kind::denied, "Access is denied.", what.text()};
+
+    if (found->type != tal::fs::Type::folder) co_return;
+
+    tal::Task<std::vector<tal::fs::Entry>> walking = memory_->walk(what);
+
+    for (const tal::fs::Entry& inner : co_await std::move(walking))
+        if (inner.attributes.readonly) throw tal::Trouble{tal::Kind::denied, "Access is denied.", inner.where.text()};
 }
 
 // Gives an entry back from the trash of the memory, once thawed while frozen.

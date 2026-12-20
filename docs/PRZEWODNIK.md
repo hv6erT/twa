@@ -163,7 +163,12 @@ pod niesioną kartą. Del wyrzuca do kosza, Shift+Del usuwa trwale (oba najpierw
 Opcje → Kosz i usuwanie); pozycje upuszczone na dolną belkę, która w trakcie przeciągania jest
 koszem, idą do kosza tak jak przez Del. Zadania czekają w kolejce (F7): na jednym woluminie po
 kolei, na różnych obok siebie. Powtórzona nazwa
-pyta: zastąp, zachowaj oba, scal dwa foldery, pomiń, a odpowiedź może obowiązywać dla reszty.
+pyta: zastąp, zachowaj oba, scal dwa foldery, pomiń, a odpowiedź może obowiązywać dla reszty. Plik
+tylko do odczytu albo systemowy pyta jeszcze raz przed trwałym usunięciem albo zastąpieniem na
+miejscu, jak w Farze; „Usuń” najpierw zdejmuje z niego atrybut tylko do odczytu. Folder, którego nie
+da się usunąć przez pliki tylko do odczytu w nim, pyta o nie raz. Odmowa mówi, co zrobić: nośnik jest
+zabezpieczony przed zapisem (albo zamontowany tylko do odczytu) albo twoje konto nie ma uprawnień do
+zmian w tym folderze.
 
 Karta „Zadania” ma na górze bieżące zadanie: co robi, skąd, który plik teraz, pasek, ilość, tempo i
 czas do końca, z przyciskami Zawieś i Przerwij. Pod nim grupy Trwa, Zawieszone, W kolejce

@@ -32,7 +32,7 @@ enum class Stage { waiting, counting, running, asking, paused, done, failed, can
 enum class Answer { replace, both, merge, skip, retry, erase, abort };
 
 struct Question {
-    enum class Concern { clash, trouble, trashless };
+    enum class Concern { clash, trouble, trashless, readonly };
 
     Concern concern = Concern::trouble;
     tal::fs::Entry source;
@@ -344,6 +344,14 @@ private:
     tal::Task<void> throw_away(std::size_t at, bool trash);
 
     tal::Task<bool> throw_aside(tal::fs::Entry target);
+
+    tal::Task<bool> allow_readonly(tal::fs::Entry one, Answer doing, std::size_t inside);
+
+    [[nodiscard]] tal::Task<std::vector<tal::fs::Entry>> readonly_within(tal::Path folder) const;
+
+    tal::Task<void> clear_readonly(const tal::fs::Entry& one);
+
+    [[nodiscard]] tal::Task<std::string> reason_of(tal::Kind kind, std::string said, tal::Path where) const;
 
     tal::Task<void> replay(std::size_t at);
 

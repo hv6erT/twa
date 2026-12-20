@@ -662,6 +662,8 @@
       "many": "{} pominiętych"
     },
     "inside": "{} nie może trafić do samego siebie.",
+    "write-protected": "Nośnik {} jest zabezpieczony przed zapisem albo zamontowany tylko do odczytu.",
+    "no-rights": "Odmowa dostępu: twoje konto nie ma uprawnień do zmian w {}.",
     "there": "{} już tam jest.",
     "stage": "Stan",
     "what": "Zadanie",
@@ -1052,6 +1054,20 @@
       "review": "Nie da się przeczytać przeglądu"
     },
     "trashless": "Brak kosza",
+    "readonly": {
+      "title": "Plik tylko do odczytu",
+      "system-title": "Plik systemowy",
+      "inside-title": "Pliki tylko do odczytu",
+      "erase": "Ten plik jest tylko do odczytu. Usunąć go mimo to?",
+      "system-erase": "To plik systemowy. Usunąć go mimo to?",
+      "replace": "Ten plik jest tylko do odczytu. Zastąpić go mimo to?",
+      "system-replace": "To plik systemowy. Zastąpić go mimo to?",
+      "inside": {
+        "one": "W folderze jest {} plik tylko do odczytu. Usunąć go mimo to?",
+        "few": "W folderze są {} pliki tylko do odczytu. Usunąć je mimo to?",
+        "many": "W folderze jest {} plików tylko do odczytu. Usunąć je mimo to?"
+      }
+    },
     "trashless-said": "Ten nośnik nie ma kosza; usunięcia nie da się cofnąć.",
     "answers": {
       "replace": {
@@ -1087,6 +1103,7 @@
       "files": "to samo dla pozostałych plików",
       "folders": "to samo dla pozostałych folderów",
       "troubles": "pomijaj kolejne błędy",
+      "readonly": "to samo dla pozostałych plików tylko do odczytu i systemowych",
       "rest": "to samo dla pozostałych"
     },
     "erase-title": "Usunąć trwale?",

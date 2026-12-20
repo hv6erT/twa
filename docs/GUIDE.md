@@ -163,7 +163,11 @@ the pointer) opens; so does "⊞ Layout" under a card carried.
 Del throws into the trash, Shift+Del deletes for good (both ask first, as Options → Trash and
 erasing say); entries dropped on the foot of the screen, the trash while they are carried, go to
 the trash as by Del. The operations wait in a queue (F7), one at a time on a volume, side by side on different ones; a name met twice asks:
-replace, keep both, merge two folders, skip, and the answer may hold for the rest.
+replace, keep both, merge two folders, skip, and the answer may hold for the rest. A file read-only
+or of the system asks once more before it is deleted for good or replaced in place, as in Far;
+Delete takes its read-only mark away first. A folder that will not go for the read-only files in it
+asks about them once. A refusal says what to do: the medium is write-protected (or mounted
+read-only), or your account may not make changes in that folder.
 
 The card "Operations" shows at the top the operation under way: what it does, from where, the file
 it is at, its bar, how much of how much, its pace and the time left, with the buttons Pause and

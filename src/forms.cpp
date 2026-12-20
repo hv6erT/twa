@@ -62,6 +62,12 @@ std::string side_said(const std::string& label, std::size_t wide, const tal::fs:
 std::string title_of(const Question& one, Operation::Kind kind) {
     if (one.concern == Question::Concern::trashless) return said::forms::trashless();
 
+    if (one.concern == Question::Concern::readonly) {
+        if (folder(one.source)) return said::forms::readonly::inside_title();
+
+        return one.source.attributes.readonly ? said::forms::readonly::title() : said::forms::readonly::system_title();
+    }
+
     if (one.concern == Question::Concern::clash && one.target) {
         if (folder(one.source) && folder(*one.target)) return said::forms::clash_folder();
 
@@ -94,6 +100,8 @@ std::string title_of(const Question& one, Operation::Kind kind) {
 // The words of the tick that answers the rest of the same sort the same way.
 std::string always_said(const Question& one) {
     if (one.concern == Question::Concern::trouble) return said::forms::always::troubles();
+
+    if (one.concern == Question::Concern::readonly) return said::forms::always::readonly();
 
     if (one.concern == Question::Concern::clash && one.target && folder(one.source) && folder(*one.target)) return said::forms::always::folders();
 
