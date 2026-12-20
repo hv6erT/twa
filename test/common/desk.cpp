@@ -743,9 +743,9 @@ const tal::Button* button_said(const tal::Node& within, const std::string& said)
 }
 
 // The letter of the command `id` in the menu of an entry under the right button (of a folder, with
-// `folder`, which has no "Open with" but "Folder sizes" after "Properties"), its positions in the
-// order the screen gives them (the strip of icons has no letters), each the first letter free
-// (`lettered`); 0 for none.
+// `folder`, which has no "Open with" but "Folder sizes" after "Properties"; a file has "Edit" after
+// "Open with"), its positions in the order the screen gives them (the strip of icons has no
+// letters), each the first letter free (`lettered`); 0 for none.
 char32_t menu_letter(std::string_view id, bool folder) {
     namespace said = twa::said::commands;
 
@@ -758,6 +758,8 @@ char32_t menu_letter(std::string_view id, bool folder) {
     if (folder) {
         std::erase_if(positions, [](const auto& one) { return one.first == "open-with"; });
         positions.insert(positions.begin() + 4, {"folder-sizes", said::folder_sizes()});
+    } else {
+        positions.insert(positions.begin() + 3, {"edit", said::edit()});
     }
 
     std::vector<std::string> texts;

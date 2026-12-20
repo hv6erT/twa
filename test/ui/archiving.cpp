@@ -205,6 +205,8 @@ TRIAL("Archives: a tar entered like a folder, its members and what cannot be unp
     OUGHT(!shown.screen->commands().find("unpack-here")->enabled());
     OUGHT(!shown.screen->commands().find("pack")->enabled());
     OUGHT(!shown.screen->commands().find("folder-sizes")->enabled());
+    OUGHT(!shown.screen->commands().find("edit")->enabled());
+    OUGHT(!shown.screen->commands().find("file-new")->enabled());
     OUGHT(shown.screen->commands().find("trash")->enabled());
     OUGHT(shown.screen->commands().find("copy-to")->enabled());
 

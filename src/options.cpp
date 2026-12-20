@@ -452,6 +452,17 @@ void Options::set_console_shell(std::string_view program) {
     tell_altered();
 }
 
+// The editor F4 opens files in: the program chosen (none for the system's editor) and whether it
+// runs on a terminal, in a console card.
+Editor Options::editor() const { return Editor{tal::Path::restored(settings_->get(preset::editor::program)), settings_->get(preset::editor::console)}; }
+
+// Keeps `one` as the editor.
+void Options::set_editor(const Editor& one) {
+    settle(preset::editor::program, std::string{one.program.stored()});
+    settle(preset::editor::console, one.console);
+    tell_altered();
+}
+
 // The sieve of the libraries as the options give it: the endings that go in, those that are junk
 // and those blocked (`vetting`).
 Vetting Options::vetting() const { return Vetting{settings_->get(preset::sieve::kept), settings_->get(preset::sieve::junk), settings_->get(preset::sieve::blocked)}; }

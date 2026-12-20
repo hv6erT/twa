@@ -23,9 +23,9 @@ namespace twa {
 
 namespace {
 
-constexpr std::array<std::string_view, 13> act_names{"copy", "move", "trash", "erase", "rename", "make", "alter", "place", "rewrite", "shelve", "restore", "archive", "pack"};
+constexpr std::array<std::string_view, 14> act_names{"copy", "move", "trash", "erase", "rename", "make", "alter", "place", "rewrite", "shelve", "restore", "archive", "pack", "create"};
 
-constexpr std::array<std::string_view, 7> deed_names{"copied", "moved", "trashed", "erased", "made", "altered", "restored"};
+constexpr std::array<std::string_view, 8> deed_names{"copied", "moved", "trashed", "erased", "made", "altered", "restored", "created"};
 
 // The fields of a photo as the file keeps them: those set by their names (the keywords as a list),
 // those cleared as a list of names.
@@ -1020,6 +1020,11 @@ std::string described(const Journal::Record& one) {
             const Operation::Trace* trace = first({Operation::Deed::restored});
 
             return trace == nullptr ? std::string{} : said::journal::pack(std::string{trace->to.name()});
+        }
+        case Journal::Act::create: {
+            const Operation::Trace* trace = first({Operation::Deed::created});
+
+            return trace == nullptr ? std::string{} : said::journal::create(trace->to.text());
         }
         case Journal::Act::shelve: {
             std::vector<const Operation::Trace*> films;

@@ -835,6 +835,8 @@ void Screen::add_file_commands() {
     add_folder_command("empty-trash", [=] { return said::commands::empty_trash(); }, [](FolderCard& card) { card.ask_emptying(); });
     add_command("rename", [=] { return said::commands::rename(); }, [this] { actions_->rename(); });
     add_command("folder-new", [=] { return said::commands::folder_new(); }, [this] { actions_->create_folder(); });
+    add_command("file-new", [=] { return said::commands::file_new(); }, [this] { actions_->create_file(); });
+    add_command("edit", [=] { return said::commands::edit(); }, [this] { edit(); });
     add_command("queue", [=] { return said::commands::queue(); }, [this] { show_queue(); });
     add_command("undo", [=] { return said::commands::undo(); }, [this] { undo(); });
     add_command("redo", [=] { return said::commands::redo(); }, [this] { redo(); });
@@ -1104,18 +1106,18 @@ void Screen::show_layouts(std::shared_ptr<Card> carried) {
 // The menu under the right button at `at` on the screen in the folder view `view`, of commands as
 // the menus of the bar have them (`fill_positions`), with a strip of icons at its foot
 // (`fill_strip`). On an entry, which becomes current: Open, Open in, Open with (not for a folder),
-// Preview, Properties (on a folder of a disk or the network, Folder sizes after it); Copy to, Move
-// to, New folder; Copy path, Copy name; Erase; in the strip Cut, Copy, Paste, Rename, To the trash;
-// under its row, or over it where there is no room below. On the way up or below the last row, the
-// folder's own: New folder, Refresh, Folder sizes; Copy path (of the folder), the properties of the
-// folder; Paste in the strip. In this computer a folder of its own, a favourite or a folder visited
-// most has Open, Open in, Properties and Copy in the strip, the last also Forget (Del), and the
-// trash Open and Open in; its other rows have the folder's own menu. In the trash an entry, by the
-// name it had, has Restore, Restore to, Copy to, Properties, Copy path, Copy name and Erase, Cut
-// and Copy in the strip; the trash's own menu has Empty the trash. Elsewhere Copy path and Copy
-// name end the commands of an entry. Everywhere but in this computer the menu ends with Select
-// shown, Unselect shown and Invert selection. Paste is greyed once the clipboard is found to hold
-// nothing to paste.
+// Edit (a file of a disk or the network), Preview, Properties (on a folder of a disk or the
+// network, Folder sizes after it); Copy to, Move to, New folder; Copy path, Copy name; Erase; in
+// the strip Cut, Copy, Paste, Rename, To the trash; under its row, or over it where there is no
+// room below. On the way up or below the last row, the folder's own: New folder, New file, Refresh,
+// Folder sizes; Copy path (of the folder), the properties of the folder; Paste in the strip. In
+// this computer a folder of its own, a favourite or a folder visited most has Open, Open in,
+// Properties and Copy in the strip, the last also Forget (Del), and the trash Open and Open in; its
+// other rows have the folder's own menu. In the trash an entry, by the name it had, has Restore,
+// Restore to, Copy to, Properties, Copy path, Copy name and Erase, Cut and Copy in the strip; the
+// trash's own menu has Empty the trash. Elsewhere Copy path and Copy name end the commands of an
+// entry. Everywhere but in this computer the menu ends with Select shown, Unselect shown and Invert
+// selection. Paste is greyed once the clipboard is found to hold nothing to paste.
 void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     FolderCard& card = view.folder();
     const std::optional<std::size_t> row = view.row_at(at);
@@ -1140,7 +1142,7 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
 
         if (card.archive_writable()) strip = {"paste"};
     } else if (own) {
-        ids = {"folder-new", "folder-refresh", "folder-sizes"};
+        ids = {"folder-new", "file-new", "folder-refresh", "folder-sizes"};
         strip = {"paste"};
     } else if (placed && spot->kind == Place::Kind::trash) {
         ids = {"open", "open-in"};
@@ -1166,6 +1168,10 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
 
     if (folder) std::erase(ids, std::string{"open-with"});
 
+    // A file of a disk or of the network is edited (F4), after Open with.
+    if (entry && !folder && card.in_folder())
+        if (const auto with = std::find(ids.begin(), ids.end(), std::string{"open-with"}); with != ids.end()) ids.insert(with + 1, "edit");
+
     // The path and the name as text, a group of their own before Erase (else at the end).
     if (const auto erase = std::find(ids.begin(), ids.end(), std::string{"erase"}); erase != ids.end() && erase != ids.begin() && (erase - 1)->empty())
         ids.insert(erase - 1, {"", "copy-path", "copy-name"});
@@ -1181,6 +1187,7 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
 
     if (card.computer()) {
         std::erase(ids, std::string{"folder-new"});
+        std::erase(ids, std::string{"file-new"});
         std::erase(strip, std::string{"paste"});
     }
 
@@ -1966,6 +1973,8 @@ void Screen::refresh_commands() {
     enable("select-none", card != nullptr && !card->marks().empty());
     enable("unselect-shown", card != nullptr && !card->marks().empty());
     enable("folder-sizes", tree_card() != nullptr || (card != nullptr && card->in_folder() && !recalled));
+    enable("edit", card != nullptr && card->in_folder() && !recalled && (file || !card->marks().empty()));
+    enable("file-new", card != nullptr && card->in_folder() && !recalled);
 
     for (const std::string_view id : {"copy-path", "copy-name"}) enable(id, !actions_->copied_texts(Copying::path).empty());
     enable("unfollow", following != nullptr && !following->source_id().empty());
@@ -2357,6 +2366,105 @@ void Screen::open_with() {
     works_.run(offer_programs(entry->where));
 }
 
+// F4: the marked files of the active folder card (its folders passed over), else the file under its
+// cursor, opened to be edited (`edit_files`); nothing in an archive, the trash or this computer.
+void Screen::edit() {
+    FolderCard* card = folder_card();
+
+    if (card == nullptr || !card->in_folder() || card->recalled()) return;
+
+    std::vector<tal::fs::Entry> chosen = card->marked();
+    std::vector<tal::Path> files;
+
+    if (chosen.empty())
+        if (const std::optional<tal::fs::Entry> under = card->current()) chosen.push_back(*under);
+
+    for (const tal::fs::Entry& one : chosen)
+        if (one.type == tal::fs::Type::file || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::file)) files.push_back(one.where);
+
+    if (!files.empty()) works_.run(edit_files(std::move(files)));
+}
+
+// Opens `files` to be edited: in the editor the options name, all at once (`run_editor`); without
+// one, each in the system's editor (`tal::Desktop::edit`), one that runs on a terminal in a console
+// card. When the system has no editor, or no graphical session for one, the window "Editor" asks
+// for a program (`ask_editor`); a window says why a file did not open.
+tal::Task<void> Screen::edit_files(std::vector<tal::Path> files) {
+    const Editor editor = options_->editor();
+
+    if (!editor.program.empty()) {
+        run_editor(editor, files);
+
+        co_return;
+    }
+
+    for (const tal::Path& one : files) {
+        tal::Opened done;
+
+        try {
+            tal::Task<tal::Opened> editing = desktop_->edit(one);
+
+            done = co_await std::move(editing);
+        } catch (const tal::Cancelled&) {
+            co_return;
+        } catch (const std::exception& failed) {
+            say_refused(one, failed.what());
+
+            co_return;
+        }
+
+        switch (done.started) {
+            case tal::Started::opened: break;
+            case tal::Started::terminal: open_console(done.command, one); break;
+            case tal::Started::unassociated:
+            case tal::Started::sessionless: ask_editor(std::move(files)); co_return;
+        }
+    }
+}
+
+// Runs `editor` with `files` (as the system writes their paths) in the folder of the first: on a
+// terminal in a console card, or on its own.
+void Screen::run_editor(const Editor& editor, const std::vector<tal::Path>& files) {
+    if (files.empty()) return;
+
+    tal::Command made;
+
+    made.program = editor.program;
+    made.folder = files.front().parent();
+    made.mode = editor.console ? tal::Mode::terminal : tal::Mode::detached;
+
+    for (const tal::Path& one : files) made.arguments.push_back(one.system_text());
+
+    if (editor.console) open_console(made, files.front());
+    else works_.run(spawn(std::move(made), files.front()));
+}
+
+// The window "Editor": the system has none to edit `files` in; "Choose a program…", which has the
+// focus, lets one be chosen (`choose_editor`), which then edits them.
+void Screen::ask_editor(std::vector<tal::Path> files) {
+    auto pick = std::make_shared<tal::Action>(said::forms::editor_pick());
+    auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
+    auto asking = std::make_shared<tal::Message>(said::forms::editor_title(), said::forms::editor_none(), std::vector<std::shared_ptr<tal::Action>>{pick, cancel});
+
+    make_primary(*asking, *pick);
+    hooks_.add(pick->on<tal::Run>([this, files = std::move(files)](tal::Run&) { choose_editor(files); }));
+
+    if (open_window(asking) != nullptr)
+        if (tal::Button* kept = button_of(*asking, *pick)) hooks_.add(standing(*asking, *kept));
+}
+
+// A program chosen in the window of the folders becomes the editor (its console switch kept), and
+// edits `then`, when there are files.
+void Screen::choose_editor(std::vector<tal::Path> then) {
+    hooks_.add(open_browsing(files_, home_, false, Browsing::program)->on<BrowseChosen>([this, then = std::move(then)](BrowseChosen& chosen) {
+        Editor made = options_->editor();
+
+        made.program = chosen.path;
+        options_->set_editor(made);
+        run_editor(made, then);
+    }));
+}
+
 // The window "Open with" for `file`: the programs the system has for it (none when it cannot say),
 // "Other program…", on Windows the system's own window. A program chosen opens the file
 // (`tal::Desktop::open_with`); "Other program…" lets a program be chosen in the window of the
@@ -2717,6 +2825,7 @@ void Screen::make_parts() {
     hooks_.add(actions_->on<LibraryRemovalAsked>([this](LibraryRemovalAsked& what) { show_removal(what.root); }));
     hooks_.add(actions_->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { logins_->forgetting(what.share); }));
     hooks_.add(actions_->on<NamingShown>([this](NamingShown& what) { show_naming(what); }));
+    hooks_.add(actions_->on<EditAsked>([this](EditAsked& what) { works_.run(edit_files(what.files)); }));
 }
 
 // Ctrl+Y: the change undone last is done again, as an operation of the queue; nothing when there is
@@ -2895,12 +3004,23 @@ void Screen::show_naming(const NamingShown& what) {
         return;
     }
 
-    const bool making = what.what == NamingShown::What::making;
-
     if (what.flaw.empty()) {
         naming_title_->drop_class("wrong");
-        naming_title_->text = making ? said::naming::make() : said::naming::rename();
-        naming_said_->text = " · " + (making ? said::naming::make_keys(what.unnamed) : said::naming::rename_keys());
+
+        switch (what.what) {
+            case NamingShown::What::making:
+                naming_title_->text = said::naming::make();
+                naming_said_->text = " · " + said::naming::make_keys(what.unnamed);
+                break;
+            case NamingShown::What::creating:
+                naming_title_->text = said::naming::create();
+                naming_said_->text = " · " + said::naming::create_keys(what.unnamed);
+                break;
+            default:
+                naming_title_->text = said::naming::rename();
+                naming_said_->text = " · " + said::naming::rename_keys();
+                break;
+        }
     } else {
         naming_title_->add_class("wrong");
         naming_title_->text = what.flaw;

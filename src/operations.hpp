@@ -126,7 +126,7 @@ class Operation : public std::enable_shared_from_this<Operation> {
 public:
     enum class Kind { copy, move, trash, erase, undo, redo, alter, check, finish, take_back, fetch, review, restore, archive, pack };
 
-    enum class Deed { copied, moved, trashed, erased, made, altered, restored };
+    enum class Deed { copied, moved, trashed, erased, made, altered, restored, created };
 
     struct Trace {
         Deed deed = Deed::copied;

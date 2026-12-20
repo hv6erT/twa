@@ -32,6 +32,8 @@
     "folder-sizes": "Rozmiary folderów",
     "copy-path": "Kopiuj ścieżkę",
     "copy-name": "Kopiuj nazwę",
+    "edit": "Edytuj",
+    "file-new": "Nowy plik",
     "select-toggle": "Zaznacz",
     "select-up": "Zaznacz i w górę",
     "select-down": "Zaznacz i w dół",
@@ -969,6 +971,7 @@
     "erase-named": "Usunięcie na zawsze: {}",
     "rename": "Zmiana nazwy: {} → {}",
     "make": "Nowy folder: {}",
+    "create": "Nowy plik: {}",
     "alter": {
       "one": "Właściwości {} elementu",
       "few": "Właściwości {} elementów",
@@ -996,6 +999,9 @@
     "shell-lost": "Powłoki nie da się uruchomić · Enter próbuje znowu · Ctrl+W zamyka kartę"
   },
   "forms": {
+    "editor-title": "Edytor",
+    "editor-none": "Nie wskazano edytora, a system go nie podaje. Wskaż program, którym twa ma edytować pliki (F4).",
+    "editor-pick": "Wskaż program…",
     "empty": "Opróżnij",
     "empty-title": "Opróżnić kosz?",
     "empty-said": {
@@ -1262,6 +1268,10 @@
     "network_server": "serwer",
     "network_none": "jeszcze żadnych",
     "network_kept": "Zapamiętane hasła trzyma system (Menedżer poświadczeń, Pęk kluczy, Secret Service).",
+    "editor": "Edytor (F4)",
+    "editor-program": "Program",
+    "editor-system": "edytor systemu",
+    "editor-console": "W konsoli twa (nano, vim, micro)",
     "shell": "Nowa konsola (Ctrl+O) uruchamia",
     "shell-hint": "Program powłoki, pełna ścieżka; puste: systemowa ({}). Enter zapamiętuje.",
     "search": "Szukaj:",
@@ -1360,7 +1370,7 @@
       "reading": "Ile pozycji rozpoznanie folderu biblioteki czyta naraz.",
       "network": "Kto pyta o nazwę i hasło udziału i które miejsca stoją w „Ten komputer”.",
       "keys": "Skrót każdego polecenia.",
-      "opening": "Pliki, które zawsze otwiera ten sam program.",
+      "opening": "Edytor dla F4 i pliki, które zawsze otwiera ten sam program.",
       "journal": "Ile ostatnich zmian pamięta dziennik. Cofnąć można tylko to, co pamięta.",
       "console": "Program powłoki nowej konsoli (Ctrl+O)."
     },
@@ -1377,7 +1387,7 @@
       "reading": "← → zmienia · cyfry wpisują, Enter zapamiętuje · Esc wraca",
       "network": "Spacja albo Enter wybiera okno · Del zapomina miejsce (Ctrl+Z przywraca) · Esc wraca",
       "keys": "litery szukają · Enter nagrywa · Del zostawia bez skrótu · Esc wraca",
-      "opening": "Enter zmienia program · Del usuwa regułę · Esc wraca",
+      "opening": "Enter zmienia program · Spacja przełącza · Del usuwa · Esc wraca",
       "journal": "← → zmienia · cyfry wpisują, Enter zapamiętuje · Esc wraca",
       "console": "Enter zapamiętuje · Esc wraca"
     },
@@ -1490,6 +1500,7 @@
     "refused": "Nie cofnięte: {}",
     "partly": "wróciło {} z {} kroków",
     "gone": "{} nie ma tam, gdzie wpis go zostawił",
+    "filled": "{} nie jest już pusty",
     "taken": "{} jest znowu zajęte",
     "erased": "{} usunięto na stałe",
     "trash_gone": "{} zniknął już z kosza biblioteki"
@@ -2839,7 +2850,10 @@
     "rename": "Zmiana nazwy",
     "rename-keys": "Enter zmienia · Esc wraca · klik obok zatwierdza",
     "make": "Nowy folder",
-    "make-keys": "Enter tworzy (pusto: „{}”) · Esc rezygnuje"
+    "make-keys": "Enter tworzy (pusto: „{}”) · Esc rezygnuje",
+    "create": "Nowy plik",
+    "create-keys": "Enter tworzy pusty plik i otwiera go w edytorze (pusto: „{}”) · Esc rezygnuje",
+    "new-file": "Nowy plik"
   },
   "computer": {
     "trash": "Kosz",

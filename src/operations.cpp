@@ -2018,9 +2018,10 @@ tal::Task<void> Operation::alter(tal::Path where, Alteration one) {
 
 // Undoes `step`: a copy goes to the trash (or, `erasing`, for good), a move goes back and an entry
 // thrown away comes back from the trash (into a folder made again when it is gone: `make` leaves
-// one that is there), a folder made goes when it is empty, an entry altered takes its properties
-// as they were, and an entry given back from the trash goes there again (where the trash keeps it
-// now goes into the step). What stands in the way is never replaced: the step fails.
+// one that is there), a folder made goes when it is empty, an empty file made goes while it is
+// still empty, an entry altered takes its properties as they were, and an entry given back from the
+// trash goes there again (where the trash keeps it now goes into the step). What stands in the way
+// is never replaced: the step fails.
 tal::Task<void> Operation::undo_step(Trace& step, bool& erasing) {
     switch (step.deed) {
         case Deed::copied: {
@@ -2081,14 +2082,26 @@ tal::Task<void> Operation::undo_step(Trace& step, bool& erasing) {
 
             break;
         }
+        case Deed::created: {
+            tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(step.to);
+            const std::optional<tal::fs::Entry> made = co_await std::move(looking);
+
+            if (made && made->size > 0) throw tal::Trouble{tal::Kind::exists, said::chronicle::filled(step.to.text()), step.to.text()};
+
+            tal::Task<void> removing = files_->remove(step.to, tal::fs::Removing{false, false});
+
+            co_await std::move(removing);
+
+            break;
+        }
         case Deed::erased: break;
     }
 }
 
 // Redoes `step` as it was first done: the copy made again, the move made again (into a folder made
 // again when it is gone), the entry thrown into the trash again (where the trash keeps it now goes
-// into the step), the folder made again, the entry altered again, the entry given back from the
-// trash again. What stands in the way is never replaced: the step fails.
+// into the step), the folder made again, the empty file made again, the entry altered again, the
+// entry given back from the trash again. What stands in the way is never replaced: the step fails.
 tal::Task<void> Operation::redo_step(Trace& step) {
     switch (step.deed) {
         case Deed::copied: {
@@ -2139,6 +2152,13 @@ tal::Task<void> Operation::redo_step(Trace& step) {
             tal::Task<void> restoring = files_->restore(tal::fs::Trashed{step.to, step.kept}, tal::fs::Conflict::fail);
 
             co_await std::move(restoring);
+
+            break;
+        }
+        case Deed::created: {
+            tal::Task<void> writing = files_->write(step.to, tal::Bytes{}, tal::fs::Writing{tal::fs::Conflict::fail, false});
+
+            co_await std::move(writing);
 
             break;
         }

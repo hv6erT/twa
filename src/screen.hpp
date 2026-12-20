@@ -101,6 +101,8 @@ public:
 
     void open_with();
 
+    void edit();
+
     void show_filter();
 
     void refresh_commands();
@@ -341,6 +343,14 @@ private:
     void say_refused(const tal::Path& file, const std::string& why);
 
     tal::Task<void> offer_programs(tal::Path file);
+
+    tal::Task<void> edit_files(std::vector<tal::Path> files);
+
+    void run_editor(const Editor& editor, const std::vector<tal::Path>& files);
+
+    void ask_editor(std::vector<tal::Path> files);
+
+    void choose_editor(std::vector<tal::Path> then);
 
     void ask_closing(Card& card);
 

@@ -271,6 +271,8 @@ public:
 
     bool make_folder() override;
 
+    bool make_file();
+
     void take_typed(const std::string& text);
 
     void take_entered(const std::string& text, bool left);
@@ -469,6 +471,8 @@ private:
     [[nodiscard]] std::optional<std::size_t> row_near(const std::vector<std::string>& below, const std::vector<std::string>& above) const;
 
     void end_naming(bool back);
+
+    bool begin_making(bool file);
 
     tal::Port<tal::fs::Files> files_;
     tal::Path folder_;

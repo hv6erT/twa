@@ -35,7 +35,7 @@ struct PlaceTurned : tal::Event {
 
 class Journal : public tal::Model {
 public:
-    enum class Act { copy, move, trash, erase, rename, make, alter, place, rewrite, shelve, restore, archive, pack };
+    enum class Act { copy, move, trash, erase, rename, make, alter, place, rewrite, shelve, restore, archive, pack, create };
 
     struct Step {
         Operation::Trace trace;

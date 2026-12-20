@@ -50,6 +50,10 @@
   "console": {
     "shell": ""
   },
+  "editor": {
+    "program": "",
+    "console": false
+  },
   "sieve": {
     "kept": ["mkv", "mp4", "avi", "m4v", "mov", "wmv", "mpg", "mpeg", "ts", "m2ts", "webm", "srt", "ass", "ssa", "sub", "idx", "sup", "vtt", "flac", "mp3", "m4a", "opus", "ogg", "wav", "ape", "wv", "aac", "cue", "log", "jpg", "jpeg", "png", "webp"],
     "junk": ["txt", "url", "website", "html", "htm", "sfv", "md5", "par2", "torrent"],
@@ -119,6 +123,8 @@
     "copy-path": "Alt+K",
     "copy-name": "",
     "folder-new": "Ctrl+N",
+    "file-new": "Shift+F4",
+    "edit": "F4",
     "select-toggle": "Space",
     "select-up": "Shift+Up",
     "select-down": "Shift+Down",

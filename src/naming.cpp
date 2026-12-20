@@ -42,6 +42,16 @@ std::string fresh_folder(const std::vector<std::string>& taken, bool windows) {
     return made;
 }
 
+// The name a new file left unnamed gets: "New file.txt", or "New file (2).txt" and on when that is
+// among `taken`.
+std::string fresh_file(const std::vector<std::string>& taken, bool windows) {
+    std::string made = said::naming::new_file() + ".txt";
+
+    for (int count = 2; among(made, taken, windows); ++count) made = said::browse::numbered(said::naming::new_file(), std::to_string(count)) + ".txt";
+
+    return made;
+}
+
 // Where the cursor stands when `name` is edited: before its extension, so that the name is
 // changed and the kind kept, at its end for a folder (`folder`) or a name without one (a dot only
 // at its start is no extension).

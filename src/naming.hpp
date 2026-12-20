@@ -23,6 +23,7 @@ struct Naming {
     bool left = false;
     std::string fresh{};
     std::size_t back = 0;
+    bool file = false;
 };
 
 struct NamingBegun : tal::Event {
@@ -38,10 +39,11 @@ struct NamingChanged : tal::Event {};
 struct NamingEnded : tal::Event {};
 
 struct NameEntered : tal::Event {
-    NameEntered(std::optional<tal::Path> was, tal::Path now) : from(std::move(was)), to(std::move(now)) {}
+    NameEntered(std::optional<tal::Path> was, tal::Path now, bool empty_file = false) : from(std::move(was)), to(std::move(now)), file(empty_file) {}
 
     std::optional<tal::Path> from;
     tal::Path to;
+    bool file;
 };
 
 class Nameable {
@@ -72,6 +74,8 @@ protected:
 [[nodiscard]] std::string naming_flaw(std::string_view name, const std::vector<std::string>& taken, bool windows = windows_names);
 
 [[nodiscard]] std::string fresh_folder(const std::vector<std::string>& taken, bool windows = windows_names);
+
+[[nodiscard]] std::string fresh_file(const std::vector<std::string>& taken, bool windows = windows_names);
 
 [[nodiscard]] std::size_t name_cursor(std::string_view name, bool folder);
 

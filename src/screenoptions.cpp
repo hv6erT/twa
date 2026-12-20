@@ -310,6 +310,7 @@ void Screen::change_option(const OptionAsked& what) {
         case OptionAsked::What::imdb: ask_imdb(); break;
         case OptionAsked::What::unfound: library_->ask_unfounding(tal::Path::restored(what.id)); break;
         case OptionAsked::What::unvisited: workspace_->forget_visits(); break;
+        case OptionAsked::What::editor: choose_editor({}); break;
     }
 }
 

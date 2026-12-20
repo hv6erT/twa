@@ -94,6 +94,13 @@ struct Rule {
     friend bool operator==(const Rule&, const Rule&) = default;
 };
 
+struct Editor {
+    tal::Path program;
+    bool console = false;
+
+    friend bool operator==(const Editor&, const Editor&) = default;
+};
+
 class Options {
 public:
     Options();
@@ -174,6 +181,10 @@ public:
     void furnish(const Furnish& one);
 
     void set_console_shell(std::string_view program);
+
+    [[nodiscard]] Editor editor() const;
+
+    void set_editor(const Editor& one);
 
     [[nodiscard]] CardStart card_start() const;
 

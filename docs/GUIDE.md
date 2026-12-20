@@ -108,6 +108,7 @@ and sends its file to the trash. Ctrl+D switches to both at once, to change them
 | Alt+S | the sizes of the folders shown (of those marked, when folders are marked) |
 | Alt+K | the path as text to the clipboard (Copy name, in the Edit menu, the name) |
 | Ctrl+N, F2 | a new folder, rename |
+| F4, Shift+F4 | edit the file (or the marked ones), a new empty file named on the spot and edited |
 | Shift+Enter | open with a program of your choice, "always" for the extension |
 | Alt+D | the tree of folders |
 | Alt+H | the history of the card |
@@ -123,7 +124,12 @@ and a change twa sees in a folder (its own operations, a change on the disk in a
 takes away what was weighed of it and of the folders it lies in. An archive shows its folders'
 sizes at once. Copy path (Alt+K) and Copy name put text on the clipboard: of the marked entries,
 one for each line, else of the entry under the cursor (on "..", of the folder shown); paths as the
-system writes them, an entry of the trash by where it was. Rename (F2) and New folder (Ctrl+N)
+system writes them, an entry of the trash by where it was. F4 edits the file under the cursor, or
+the marked ones at once, in the editor chosen in Options → Opening (in a twa console for nano or
+vim), else in the system's (Windows: its "Edit"; Linux: $VISUAL, $EDITOR, or the program of plain
+text); when there is none, twa asks for a program once. Shift+F4 makes a new empty file named on
+the spot, as Ctrl+N does a folder, and opens it in the editor; Ctrl+Z takes it back while it is
+still empty. Rename (F2) and New folder (Ctrl+N)
 happen on the spot, in the card and in the tree alike: a field over the name, the cursor before
 the extension, a new folder in an empty row under "..". Enter gives the name, Esc leaves it as it
 was (a new folder is then not made), and a click elsewhere gives it too. A name taken or not

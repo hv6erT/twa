@@ -32,6 +32,8 @@
     "folder-sizes": "Folder sizes",
     "copy-path": "Copy path",
     "copy-name": "Copy name",
+    "edit": "Edit",
+    "file-new": "New file",
     "select-toggle": "Select",
     "select-up": "Select and move up",
     "select-down": "Select and move down",
@@ -921,6 +923,7 @@
     "erase-named": "Deleted permanently: {}",
     "rename": "Rename: {} → {}",
     "make": "New folder: {}",
+    "create": "New file: {}",
     "alter": {
       "one": "Properties of {} entry",
       "other": "Properties of {} entries"
@@ -946,6 +949,9 @@
     "shell-lost": "The shell could not start · Enter tries again · Ctrl+W closes the card"
   },
   "forms": {
+    "editor-title": "Editor",
+    "editor-none": "No editor is chosen and the system offers none. Choose the program twa edits files in (F4).",
+    "editor-pick": "Choose a program…",
     "empty": "Empty",
     "empty-title": "Empty the trash?",
     "empty-said": {
@@ -1206,6 +1212,10 @@
     "network_server": "server",
     "network_none": "none yet",
     "network_kept": "The system keeps remembered passwords (Credential Manager, Keychain, Secret Service).",
+    "editor": "Editor (F4)",
+    "editor-program": "Program",
+    "editor-system": "the system's editor",
+    "editor-console": "In a twa console (nano, vim, micro)",
     "shell": "A new console (Ctrl+O) runs",
     "shell-hint": "The program of the shell, its whole path; empty: the system's ({}). Enter keeps it.",
     "search": "Search:",
@@ -1302,7 +1312,7 @@
       "reading": "How many entries the recognition of a library folder reads at once.",
       "network": "Who asks for the name and password of a share, and which places stand in “This computer”.",
       "keys": "The key of every command.",
-      "opening": "Files that the same program always opens.",
+      "opening": "The editor of F4, and files that the same program always opens.",
       "journal": "How many recent changes the journal keeps. Only what it keeps can be undone.",
       "console": "The shell program of a new console (Ctrl+O)."
     },
@@ -1319,7 +1329,7 @@
       "reading": "← → changes · digits type, Enter keeps · Esc goes back",
       "network": "Space or Enter chooses the window · Del forgets a place (Ctrl+Z restores) · Esc goes back",
       "keys": "letters search · Enter records · Del leaves without a key · Esc goes back",
-      "opening": "Enter changes the program · Del removes the rule · Esc goes back",
+      "opening": "Enter changes the program · Space switches · Del removes · Esc goes back",
       "journal": "← → changes · digits type, Enter keeps · Esc goes back",
       "console": "Enter keeps · Esc goes back"
     },
@@ -1431,6 +1441,7 @@
     "refused": "Not undone: {}",
     "partly": "{} of {} steps came back",
     "gone": "{} is not where the entry left it",
+    "filled": "{} is not empty any more",
     "taken": "{} is taken again",
     "erased": "{} was erased for good",
     "trash_gone": "{} is gone from the library's trash"
@@ -2735,7 +2746,10 @@
     "rename": "Renaming",
     "rename-keys": "Enter renames · Esc goes back · a click beside it confirms",
     "make": "New folder",
-    "make-keys": "Enter creates (empty: “{}”) · Esc gives up"
+    "make-keys": "Enter creates (empty: “{}”) · Esc gives up",
+    "create": "New file",
+    "create-keys": "Enter creates it empty and opens it in the editor (empty: “{}”) · Esc gives up",
+    "new-file": "New file"
   },
   "computer": {
     "trash": "Trash",

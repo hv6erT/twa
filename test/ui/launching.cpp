@@ -629,3 +629,187 @@ TRIAL("Options: the rules kept and read back") {
     OUGHT(twa::Options{twa::trial::settings_of(desk, R"({"rules": [{"extension": "e", "name": "E", "program": "/e"}, 7]})")}.rules().empty());
     OUGHT(twa::Options{twa::trial::settings_of(desk, R"({"rules": [{"extension": "PNG", "name": "P", "program": "/p"}]})")}.rule_for("png").has_value());
 }
+
+// F4 opens the marked files (a folder among them passed over) in the editor of the options, all in
+// one command, as the system writes their paths, in the folder of the first; with "In a twa console"
+// it runs in a console card.
+TRIAL("Edit: F4 in the editor chosen, the marked files at once, or in a console card") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    desk.make_folder("/home/bin");
+    desk.make_folder("/home/D");
+    desk.write_file("/home/bin/ed", "#!");
+    desk.write_file("/home/a.txt", "a");
+    desk.write_file("/home/b.txt", "b");
+    desk.processes->add("/home/bin/ed", [](tal::Running&) -> tal::Task<int> { co_return 0; });
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.folder();
+
+    shown.screen->options().set_editor(twa::Editor{Path{"/home/bin/ed"}, false});
+
+    for (const char* one : {"a.txt", "b.txt", "D"}) {
+        card.point(one);
+        card.toggle();
+    }
+
+    scene.press(Key{Code::f4});
+    settle(desk, scene);
+
+    OUGHT(!desk.processes->started().empty());
+
+    if (desk.processes->started().empty()) return;
+
+    const tal::Command edited = desk.processes->started().back();
+
+    SAME(edited.program, Path{"/home/bin/ed"});
+    SAME(edited.arguments, (std::vector<std::string>{Path{"/home/a.txt"}.system_text(), Path{"/home/b.txt"}.system_text()}));
+    SAME(edited.folder, Path{"/home"});
+    OUGHT(edited.mode == tal::Mode::detached);
+    OUGHT(desk.desktop->requests.empty());
+
+    shown.screen->options().set_editor(twa::Editor{Path{"/home/bin/ed"}, true});
+    card.select_all(false);
+    enter(shown, desk, scene, "a.txt", Key{Code::f4});
+
+    OUGHT(shown.console() != nullptr);
+    OUGHT(desk.processes->started().back().mode == tal::Mode::terminal);
+}
+
+// Without an editor of its own F4 asks the system's: one that opens is all; one that runs on a
+// terminal does so in a console card; when the system has none the window "Editor" asks for a
+// program, chosen in the window of the folders, which becomes the editor and edits the file.
+TRIAL("Edit: F4 in the system's editor, a terminal one in a console card, none asks for a program") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    desk.make_folder("/home/bin");
+    desk.write_file("/home/bin/ed", "#!");
+    desk.write_file("/home/a.txt", "a");
+    desk.processes->add("/home/bin/ed", [](tal::Running&) -> tal::Task<int> { co_return 0; });
+    desk.processes->add("nano", [](tal::Running&) -> tal::Task<int> { co_return 0; });
+
+    Shown shown{desk, scene};
+    twa::Workspace& space = shown.screen->workspace();
+
+    desk.desktop->answer = tal::Opened{tal::Started::opened, {}};
+    enter(shown, desk, scene, "a.txt", Key{Code::f4});
+
+    SAME(desk.desktop->requests.size(), std::size_t{1});
+    OUGHT(desk.desktop->requests[0].way == Way::edit);
+    SAME(desk.desktop->requests[0].file, Path{"/home/a.txt"});
+    OUGHT(shown.console() == nullptr);
+
+    tal::Command nano;
+
+    nano.program = Path{"nano"};
+    nano.arguments = {"/home/a.txt"};
+    nano.folder = Path{"/home"};
+    nano.mode = tal::Mode::terminal;
+    desk.desktop->answer = tal::Opened{tal::Started::terminal, nano};
+    enter(shown, desk, scene, "a.txt", Key{Code::f4});
+
+    OUGHT(shown.console() != nullptr);
+
+    space.activate(*space.panes().front());
+    desk.desktop->answer = tal::Opened{tal::Started::unassociated, {}};
+    enter(shown, desk, scene, "a.txt", Key{Code::f4});
+
+    OUGHT(scene.where(twa::said::forms::editor_title()).has_value());
+
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    auto* browse = shown.top<twa::BrowseForm>();
+
+    OUGHT(browse != nullptr);
+
+    if (browse == nullptr) return;
+
+    const std::optional<std::size_t> bin = browse->folders().row_of(Path{"/home/bin"});
+
+    OUGHT(bin.has_value());
+
+    if (!bin) return;
+
+    browse->tree().current = *bin;
+    scene.wait(0ms);
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+    browse->tree().current = *bin + 1;
+    scene.wait(0ms);
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    SAME(shown.screen->options().editor(), (twa::Editor{Path{"/home/bin/ed"}, false}));
+    SAME(desk.processes->started().back().program, Path{"/home/bin/ed"});
+    SAME(desk.processes->started().back().arguments, (std::vector<std::string>{Path{"/home/a.txt"}.system_text()}));
+}
+
+// Shift+F4 gives a row under ".." a name on the spot (the foot says so); Enter makes the file empty
+// and opens it in the editor; Esc leaves nothing; a taken name lights the field; an empty name
+// takes "New file.txt". Ctrl+Z takes back a file made while it is empty, not one written since.
+TRIAL("New file: Shift+F4 named on the spot, made empty and edited; Ctrl+Z while it is empty") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    desk.make_folder("/home/bin");
+    desk.write_file("/home/bin/ed", "#!");
+    desk.write_file("/home/a.txt", "a");
+    desk.processes->add("/home/bin/ed", [](tal::Running&) -> tal::Task<int> { co_return 0; });
+
+    Shown shown{desk, scene};
+    const Key making{Code::f4, Mods{.shift = true}};
+    const auto there = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})); };
+
+    shown.screen->options().set_editor(twa::Editor{Path{"/home/bin/ed"}, false});
+    scene.press(making);
+    settle(desk, scene);
+
+    OUGHT(scene.where(twa::said::naming::create()).has_value());
+
+    scene.type("notatki.txt");
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    OUGHT(there("/home/notatki.txt").has_value() && there("/home/notatki.txt")->size == 0);
+    SAME(desk.processes->started().back().arguments, (std::vector<std::string>{Path{"/home/notatki.txt"}.system_text()}));
+
+    scene.press(making);
+    settle(desk, scene);
+    scene.press(Key{Code::escape});
+    settle(desk, scene);
+
+    SAME(shown.folder().names(), (std::vector<std::string>{"..", "bin", "a.txt", "notatki.txt"}));
+
+    scene.press(making);
+    settle(desk, scene);
+    scene.type("a.txt");
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    OUGHT(scene.where(twa::said::naming::taken("a.txt")).has_value());
+
+    scene.press(Key{Code::escape});
+    settle(desk, scene);
+    scene.press(making);
+    settle(desk, scene);
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    const std::string fresh = "/home/" + twa::said::naming::new_file() + ".txt";
+
+    OUGHT(there(fresh.c_str()).has_value());
+
+    desk.write_file("/home/notatki.txt", "written");
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    settle(desk, scene);
+
+    OUGHT(!there(fresh.c_str()).has_value());
+
+    scene.press(Key{U'z', Mods{.ctrl = true}});
+    settle(desk, scene);
+
+    OUGHT(there("/home/notatki.txt").has_value());
+}

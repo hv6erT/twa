@@ -311,7 +311,15 @@ bool FolderCard::rename() {
 // (`NamingBegun`): empty, with the name it gets so as the hint (`fresh_folder`); the marks below
 // move along. Nothing on this computer, in the trash, in an archive of a format that is not written
 // or while a name is given already. Says whether it began.
-bool FolderCard::make_folder() {
+bool FolderCard::make_folder() { return begin_making(false); }
+
+// Shift+F4: a row for a new empty file under the way up, named on the spot as a new folder is
+// (`fresh_file` the name it gets so); nothing in an archive, nor where no folder can be made. Says
+// whether it began.
+bool FolderCard::make_file() { return !in_archive() && begin_making(true); }
+
+// The row of a new folder, or of a new empty file when `file`, to be named on the spot.
+bool FolderCard::begin_making(bool file) {
     if (naming_ || !changeable()) return false;
 
     const std::size_t row = rows_->rows() > 0 && rows_->at(0).up ? 1 : 0;
@@ -322,9 +330,10 @@ bool FolderCard::make_folder() {
 
     marks_ = std::move(moved_marks);
     naming_ = Naming{std::nullopt, row};
-    naming_->fresh = fresh_folder(taken());
+    naming_->fresh = file ? fresh_file(taken()) : fresh_folder(taken());
     naming_->back = cursor_;
-    rows_->pend(row);
+    naming_->file = file;
+    rows_->pend(row, file ? tal::fs::Type::file : tal::fs::Type::folder);
     cursor_ = row;
 
     NamingBegun told_on{std::string{}, 0, naming_->fresh};
@@ -372,7 +381,8 @@ void FolderCard::take_entered(const std::string& text, bool left) {
         return;
     }
 
-    NameEntered told_on{naming_->from, folder_ / (text.empty() ? fresh_folder(taken()) : text)};
+    const std::string fresh = naming_->file ? fresh_file(taken()) : fresh_folder(taken());
+    NameEntered told_on{naming_->from, folder_ / (text.empty() ? fresh : text), naming_->file};
 
     tell(told_on);
 }

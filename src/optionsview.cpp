@@ -1150,12 +1150,40 @@ private:
     tal::Table* table_ = nullptr;
 };
 
-// The opening: the rules "always open with" (extension and program), or that there are none and
-// how they come about. Enter or a double click asks for another program for the rule
+// The opening: the editor F4 opens files in (its program, the system's editor when none: Enter asks
+// for one in the window of the folders through `OptionAsked`, Del takes it away; and whether it runs
+// in a console card), then the rules "always open with" (extension and program), or that there are
+// none and how they come about. Enter or a double click asks for another program for the rule
 // (`OptionAsked`), Del takes it away. The table fills the room, a bar beside it.
 class OptionsView::Opening : public Part {
 public:
     explicit Opening(OptionsCard& card) : Part(card, false) {
+        OptionGroup& editing = group(said::options::editor());
+
+        editor_ = &sheet(editing);
+        hooks_.add(editor_->on<LineChosen>([this](LineChosen& what) {
+            if (what.row == 0) {
+                card_.ask(OptionAsked::What::editor, {});
+
+                return;
+            }
+
+            Editor made = options().editor();
+
+            made.console = !made.console;
+            options().set_editor(made);
+        }));
+        hooks_.add(editor_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+            if (what.key != tal::Key{tal::Code::remove} || *editor_->current != 0) return;
+
+            what.take();
+
+            Editor made = options().editor();
+
+            made.program = tal::Path{};
+            options().set_editor(made);
+        }));
+
         OptionGroup& rules = group(said::options::rules());
 
         rules.set_share(tal::Share{1, 3});
@@ -1184,8 +1212,14 @@ public:
         }));
     }
 
-    // The rows as the rules stand, by extension; with none, a row that says how a rule comes about.
+    // The editor's lines, then the rows as the rules stand, by extension; with none, a row that says
+    // how a rule comes about.
     void refresh() override {
+        const Editor editor = options().editor();
+
+        editor_->set_lines({OptionLine{OptionLine::Kind::action, said::options::editor_program(), editor.program.empty() ? said::options::editor_system() : editor.program.text(), false, {}},
+                            OptionLine{OptionLine::Kind::toggle, said::options::editor_console(), {}, editor.console, {}}});
+
         std::vector<std::vector<tal::Entry>> made;
 
         extensions_.clear();
@@ -1204,6 +1238,7 @@ private:
     std::shared_ptr<Rows> rows_ = std::make_shared<Rows>();
     std::vector<std::string> extensions_;
     tal::Table* table_ = nullptr;
+    OptionSheet* editor_ = nullptr;
 };
 
 // The numbers of the options: how many changes the journal keeps (from `fewest_kept` to

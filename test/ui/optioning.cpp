@@ -437,15 +437,36 @@ TRIAL("Options: the keys listed, searched, recorded and kept") {
     OUGHT(!shown.screen->workspace().choosing());
 }
 
-// The opening: the rules by extension; Enter offers the programs the system has for the extension
-// and the one taken becomes the rule, Del takes a rule away, and none left says how they come.
-TRIAL("Options: the rules of opening changed and taken away") {
+// The opening: first the editor of F4, its program (Del takes it away: the system's editor) and
+// whether it runs in a console (Space); then the rules by extension; Enter offers the programs the
+// system has for the extension and the one taken becomes the rule, Del takes a rule away, and none
+// left says how they come.
+TRIAL("Options: the editor, and the rules of opening changed and taken away") {
     Desk desk;
     Scene scene{{.screen = {120, 34}}};
-    Shown shown{desk, scene, twa::trial::settings_of(desk, R"({"rules": [{"extension": "txt", "name": "Notatnik", "application": "notepad"}]})")};
+    Shown shown{desk, scene,
+                twa::trial::settings_of(desk, R"({"rules": [{"extension": "txt", "name": "Notatnik", "application": "notepad"}], "editor": {"program": "/home/bin/ed"}})")};
 
     desk.desktop->offered[".txt"] = {tal::Application{"Edytor", "edytor", true, false}, tal::Application{"Vim", "vim", false, true}};
     shown.screen->show_options(OptionsPart::opening);
+    settle(desk, scene);
+
+    SAME(shown.cell(0), twa::said::options::editor_program());
+    OUGHT(shown.cell(0, 1).starts_with(Path{"/home/bin/ed"}.text()));
+
+    scene.press(Key{Code::remove});
+    settle(desk, scene);
+
+    OUGHT(shown.screen->options().editor().program.empty());
+    OUGHT(shown.cell(0, 1).starts_with(twa::said::options::editor_system()));
+
+    scene.press(Key{Code::down});
+    scene.press(Key{U' '});
+    settle(desk, scene);
+
+    OUGHT(shown.screen->options().editor().console);
+
+    scene.press(Key{Code::down});
     settle(desk, scene);
 
     SAME(shown.cell(0), std::string{".txt"});

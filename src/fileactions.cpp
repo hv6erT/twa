@@ -336,7 +336,7 @@ void FileActions::rename() {
 
     if (!under.empty() && operations_->occupies(under.front().where)) return;
 
-    if (naming != nullptr && naming->rename()) follow_naming(*card, false);
+    if (naming != nullptr && naming->rename()) follow_naming(*card, NamingShown::What::renaming);
 }
 
 // Ctrl+N: a new folder named on the spot in the folder of the active folder card, or under the
@@ -349,65 +349,88 @@ void FileActions::create_folder() {
 
     if (into && operations_->encloses(*into)) return;
 
-    if (naming != nullptr && naming->make_folder()) follow_naming(*card, true);
+    if (naming != nullptr && naming->make_folder()) follow_naming(*card, NamingShown::What::making);
 }
 
-// Follows the name given on the spot in `card` (a new folder's, when `making`): each name entered
-// is given (`give_name`), and how the naming stands is told as `NamingShown`, for the foot of the
-// screen, until it ends.
-void FileActions::follow_naming(Card& card, bool making) {
+// Shift+F4: a new empty file named on the spot in the folder of the active folder card
+// (`FolderCard::make_file`), which, made, is opened in the editor (`EditAsked`); nothing in a
+// folder the queue works on (`Operations::encloses`).
+void FileActions::create_file() {
+    FolderCard* card = folder_card();
+
+    if (card == nullptr || operations_->encloses(card->folder())) return;
+
+    if (card->make_file()) follow_naming(*card, NamingShown::What::creating);
+}
+
+// Follows the name given on the spot in `card` (renaming, or naming a new folder or file, as `doing`
+// says): each name entered is given (`give_name`), and how the naming stands is told as
+// `NamingShown`, for the foot of the screen, until it ends.
+void FileActions::follow_naming(Card& card, NamingShown::What doing) {
     const std::weak_ptr<Card> held = card.weak_from_this();
 
     naming_ = tal::Hooks{};
     naming_.add(card.on<NameEntered>([this, held](NameEntered& what) {
         const std::shared_ptr<Card> one = held.lock();
 
-        if (auto* naming = dynamic_cast<Nameable*>(one.get())) works_.run(give_name(held, naming->files(), what.from, what.to));
+        if (auto* naming = dynamic_cast<Nameable*>(one.get())) works_.run(give_name(held, naming->files(), what.from, what.to, what.file));
     }));
-    naming_.add(card.on<NamingChanged>([this, held, making](NamingChanged&) { tell_naming(held, making); }));
+    naming_.add(card.on<NamingChanged>([this, held, doing](NamingChanged&) { tell_naming(held, doing); }));
     naming_.add(card.on<NamingEnded>([this](NamingEnded&) {
         NamingShown told_on{NamingShown::What::none, {}, {}};
 
         tell(told_on);
     }));
-    tell_naming(held, making);
+    tell_naming(held, doing);
 }
 
-// Tells how the naming in `card` stands (`NamingShown`): what is done (a new folder's name, when
-// `making`), the flaw of the name typed, and the name a new folder left empty gets.
-void FileActions::tell_naming(const std::weak_ptr<Card>& card, bool making) {
+// Tells how the naming in `card` stands (`NamingShown`): what is done (`doing`), the flaw of the
+// name typed, and the name a new folder or file left empty gets.
+void FileActions::tell_naming(const std::weak_ptr<Card>& card, NamingShown::What doing) {
     const std::shared_ptr<Card> one = card.lock();
     const auto* naming = dynamic_cast<const Nameable*>(one.get());
 
     if (naming == nullptr || !naming->naming()) return;
 
-    NamingShown told_on{making ? NamingShown::What::making : NamingShown::What::renaming, naming->naming()->flaw, naming->naming()->fresh};
+    NamingShown told_on{doing, naming->naming()->flaw, naming->naming()->fresh};
 
     tell(told_on);
 }
 
 // Gives the name entered in `card`: renames `from` to `to` through `files` (or, without `from`,
-// makes the folder `to`); done, the naming ends; refused, the card hears why and the name waits
-// for a better one.
-tal::Task<void> FileActions::give_name(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to) {
-    tal::Task<std::string> naming = rename_entry(std::move(files), card, std::move(from), std::move(to));
+// makes the folder `to`, or the empty file `to` when `file`, which then opens in the editor:
+// `EditAsked`); done, the naming ends; refused, the card hears why and the name waits for a better
+// one.
+tal::Task<void> FileActions::give_name(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to, bool file) {
+    tal::Task<std::string> naming = rename_entry(std::move(files), card, std::move(from), to, file);
     const std::string trouble = co_await std::move(naming);
     const std::shared_ptr<Card> one = card.lock();
     auto* held = dynamic_cast<Nameable*>(one.get());
 
     if (held == nullptr) co_return;
 
-    if (trouble.empty()) held->answer_given();
-    else held->answer_refusal(trouble);
+    if (!trouble.empty()) {
+        held->answer_refusal(trouble);
+
+        co_return;
+    }
+
+    held->answer_given();
+
+    if (!file) co_return;
+
+    EditAsked asked{std::vector<tal::Path>{std::move(to)}};
+
+    tell(asked);
 }
 
-// Renames `from` to `to` (or, without `from`, makes the folder `to`) through `files`, unless
-// something else stands there; in an archive, by writing it anew in the queue (the folder card
-// waits for the new name), or refused when twa does not write its format. Done, the journal notes
-// it (not a name left as it was) and the folder card `card` reads its folder again with the cursor
-// on the new name. What stood in the way, or nothing when it was done. A tree `card` is read again,
-// its cursor on the new folder.
-tal::Task<std::string> FileActions::rename_entry(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to) {
+// Renames `from` to `to` (or, without `from`, makes the folder `to`, or the empty file `to` when
+// `file`) through `files`, unless something else stands there; in an archive, by writing it anew in
+// the queue (the folder card waits for the new name), or refused when twa does not write its
+// format. Done, the journal notes it (not a name left as it was) and the folder card `card` reads
+// its folder again with the cursor on the new name. What stood in the way, or nothing when it was
+// done. A tree `card` is read again, its cursor on the new folder.
+tal::Task<std::string> FileActions::rename_entry(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to, bool file) {
     std::string trouble;
     std::optional<tal::archive::Archive> archive;
 
@@ -436,6 +459,10 @@ tal::Task<std::string> FileActions::rename_entry(tal::Port<tal::fs::Files> files
             tal::Task<void> moving = files->move(*from, to, tal::fs::Moving{tal::fs::Conflict::fail});
 
             co_await std::move(moving);
+        } else if (file) {
+            tal::Task<void> writing = files->write(to, tal::Bytes{}, tal::fs::Writing{tal::fs::Conflict::fail, false});
+
+            co_await std::move(writing);
         } else {
             tal::Task<void> making = files->make(to);
 
@@ -449,6 +476,8 @@ tal::Task<std::string> FileActions::rename_entry(tal::Port<tal::fs::Files> files
 
     if (from) {
         if (!to.same(*from)) journal_->note(Journal::Act::rename, {Operation::Trace{Operation::Deed::moved, *from, to, {}, {}, {}}});
+    } else if (file) {
+        journal_->note(Journal::Act::create, {Operation::Trace{Operation::Deed::created, {}, to, {}, {}, {}}});
     } else {
         journal_->note(Journal::Act::make, {Operation::Trace{Operation::Deed::made, {}, to, {}, {}, {}}});
     }

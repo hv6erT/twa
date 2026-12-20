@@ -63,7 +63,7 @@ public:
 
     void recall(bool on) { recalled_ = on; }
 
-    void pend(std::optional<std::size_t> at);
+    void pend(std::optional<std::size_t> at, tal::fs::Type type = tal::fs::Type::folder);
 
     [[nodiscard]] const Row& at(std::size_t row) const;
 

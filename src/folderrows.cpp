@@ -197,9 +197,9 @@ void FolderCard::Rows::mark_occupied() {
     }
 }
 
-// Puts the row of a folder still to be named (`Row::pending`, empty) at `at`, the one there was
-// taken away first; none takes it away. The views hear the row come and go.
-void FolderCard::Rows::pend(std::optional<std::size_t> at) {
+// Puts the row of a folder (or a file, as `type` says) still to be named (`Row::pending`, empty) at
+// `at`, the one there was taken away first; none takes it away. The views hear the row come and go.
+void FolderCard::Rows::pend(std::optional<std::size_t> at, tal::fs::Type type) {
     if (pending_) {
         const std::size_t was = *pending_;
 
@@ -214,7 +214,7 @@ void FolderCard::Rows::pend(std::optional<std::size_t> at) {
     const std::size_t row = std::min(*at, rows_.size());
     Row made;
 
-    made.entry.type = tal::fs::Type::folder;
+    made.entry.type = type;
     made.pending = true;
     rows_.insert(rows_.begin() + static_cast<std::ptrdiff_t>(row), std::move(made));
     pending_ = row;

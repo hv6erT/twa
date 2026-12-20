@@ -29,13 +29,19 @@
 namespace twa {
 
 struct NamingShown : tal::Event {
-    enum class What { none, renaming, making };
+    enum class What { none, renaming, making, creating };
 
     NamingShown(What doing, std::string why, std::string fresh) : what(doing), flaw(std::move(why)), unnamed(std::move(fresh)) {}
 
     What what;
     std::string flaw;
     std::string unnamed;
+};
+
+struct EditAsked : tal::Event {
+    explicit EditAsked(std::vector<tal::Path> given) : files(std::move(given)) {}
+
+    std::vector<tal::Path> files;
 };
 
 struct LibraryRemovalAsked : tal::Event {
@@ -70,6 +76,8 @@ public:
     void rename();
 
     void create_folder();
+
+    void create_file();
 
     void carry_over();
 
@@ -118,13 +126,13 @@ private:
 
     [[nodiscard]] tal::Task<void> weigh_den(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking);
 
-    void follow_naming(Card& card, bool making);
+    void follow_naming(Card& card, NamingShown::What doing);
 
-    void tell_naming(const std::weak_ptr<Card>& card, bool making);
+    void tell_naming(const std::weak_ptr<Card>& card, NamingShown::What doing);
 
-    [[nodiscard]] tal::Task<void> give_name(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to);
+    [[nodiscard]] tal::Task<void> give_name(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to, bool file);
 
-    [[nodiscard]] tal::Task<std::string> rename_entry(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to);
+    [[nodiscard]] tal::Task<std::string> rename_entry(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to, bool file);
 
     [[nodiscard]] tal::Task<void> save(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<Change> changes, std::vector<Edited> targets, std::optional<Item> item);
 
