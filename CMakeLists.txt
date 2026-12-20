@@ -393,10 +393,16 @@ if(TARGET tal-render-pdfium)
   add_dependencies(twa tal-render-pdfium)
 endif()
 
+# The helper with the rights of an administrator (tal-elevated) is built with the program, which
+# starts it from beside itself when a change needs those rights ("As administrator").
+add_dependencies(twa tal-elevated)
+
 # A release for Linux carries the C++ library of GCC inside (as the one of Windows does), so that it
 # needs of the system only its C library (glibc 2.38 or later), OpenSSL 3 and libarchive.
 if(TWA_RELEASE AND NOT WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   target_link_options(twa PRIVATE -static-libstdc++ -static-libgcc)
+
+  target_link_options(tal-elevated PRIVATE -static-libstdc++ -static-libgcc)
 
   if(TARGET tal-render-pdfium)
     target_link_options(tal-render-pdfium PRIVATE -static-libstdc++ -static-libgcc)
@@ -438,6 +444,10 @@ install(FILES "${TWA_TAL}/LICENSE" DESTINATION "${twa_doc}/licences" RENAME tal.
 if(TWA_LIBARCHIVE)
   install(FILES "${twa_archives_licence}" DESTINATION "${twa_doc}/licences")
 endif()
+
+# The helper with the rights of an administrator goes beside the program, which starts it from
+# there.
+install(TARGETS tal-elevated RUNTIME DESTINATION "${twa_bin}")
 
 # The renderer of PDF (tal-render-pdfium, with TAL_PDFIUM) goes beside the program, which looks for
 # it there; on Windows it carries PDFium inside, elsewhere the library lies beside it. The

@@ -1,9 +1,11 @@
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
 #include <tuple>
 #include <vector>
 
+#include "tal/elevation.hpp"
 #include "tal/fs.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
@@ -20,7 +22,8 @@
 // for good or replaced in place, its read-only mark taken away on Yes and the answer kept for the
 // rest when told; a folder refused for the read-only files in it asked about once and erased; the
 // trash asks nothing. A refusal is said as the person can act on it: a medium that takes no
-// writing, or an account without the right to change the folder.
+// writing, or an account without the right to change the folder, then offering the rights of an
+// administrator.
 
 namespace {
 
@@ -172,8 +175,8 @@ TRIAL("Protected files: replacing a read-only file in place asks first") {
     OUGHT(!entry_of(desk, files, "/home/locked.txt").attributes.readonly);
 }
 
-// A refusal says why as the person can act on it: an account without the right to change the folder,
-// or a medium that takes no writing.
+// A refusal says why as the person can act on it: an account without the right to change the
+// folder, or a medium that takes no writing.
 TRIAL("Protected files: a refusal said for the account or for the medium") {
     Desk desk;
 
@@ -184,7 +187,12 @@ TRIAL("Protected files: a refusal said for the account or for the medium") {
     desk.slow->added.push_back(tal::fs::Volume{Path{"/media/karta"}, "", "Karta", "fat", false, true, 1000, 250, true, true});
 
     const tal::Port<tal::fs::Files> files{desk.slow};
+    const auto elevation = std::make_shared<tal::fs::ScriptedElevation>(desk.memory);
     Operations queue;
+
+    elevation->possible = false;
+    queue.set_elevation(tal::Port<tal::fs::Elevation>{elevation});
+
     const std::shared_ptr<Operation> erase = queue.add(Operation::Kind::erase, files, {entry_of(desk, files, "/home/plain.txt")});
 
     QUIETED(desk.loop);
@@ -207,4 +215,90 @@ TRIAL("Protected files: a refusal said for the account or for the medium") {
 
     OUGHT(copy->question().has_value());
     SAME(copy->question()->trouble, twa::said::operations::no_rights("/home"));
+}
+
+// Refused for want of rights, the queue offers "As administrator" first: chosen, the helper starts
+// once (the system asks) and the step is done with its files; "the same for the next refusals"
+// does the next ones too, without asking. Refused in the system's window, the question comes again
+// saying so. Without a way to those rights, or in the trash, there is no such answer.
+TRIAL("Protected files: As administrator in the queue") {
+    Desk desk;
+
+    furnish(desk);
+    desk.write_file("/work/new.txt", "n");
+    desk.slow->guarded = {"/home"};
+
+    const auto elevation = std::make_shared<tal::fs::ScriptedElevation>(desk.memory);
+    const tal::Port<tal::fs::Files> files{desk.slow};
+    Operations queue;
+
+    queue.set_elevation(tal::Port<tal::fs::Elevation>{elevation});
+
+    const std::shared_ptr<Operation> erase = queue.add(Operation::Kind::erase, files, {entry_of(desk, files, "/home/plain.txt")});
+
+    QUIETED(desk.loop);
+
+    OUGHT(erase->question().has_value() && erase->question()->concern == Question::Concern::trouble);
+    OUGHT(erase->question()->offered == (std::vector<Answer>{Answer::elevate, Answer::retry, Answer::skip, Answer::abort}));
+    SAME(erase->question()->trouble, twa::said::operations::no_rights_lift("/home"));
+
+    erase->answer(Answer::elevate);
+    QUIETED(desk.loop);
+
+    OUGHT(erase->stage() == Stage::done);
+    OUGHT(!there(desk, "/home/plain.txt"));
+    SAME(elevation->started, std::size_t{1});
+
+    const std::shared_ptr<Operation> copy = queue.add(Operation::Kind::copy, files, {entry_of(desk, files, "/work/new.txt"), entry_of(desk, files, "/work")}, Path{"/home"});
+
+    QUIETED(desk.loop);
+
+    copy->answer(Answer::elevate, true);
+    QUIETED(desk.loop);
+
+    OUGHT(copy->stage() == Stage::done);
+    OUGHT(there(desk, "/home/new.txt"));
+    OUGHT(there(desk, "/home/work/new.txt"));
+    SAME(elevation->started, std::size_t{1});
+
+    elevation->end();
+    elevation->refusal = tal::Trouble{tal::Kind::refused, "No."};
+
+    const std::shared_ptr<Operation> refused = queue.add(Operation::Kind::erase, files, {entry_of(desk, files, "/home/Stary/wolny.txt")});
+
+    QUIETED(desk.loop);
+
+    refused->answer(Answer::elevate);
+    QUIETED(desk.loop);
+
+    OUGHT(refused->question().has_value());
+    SAME(refused->question()->trouble, twa::said::operations::lift_refused());
+    OUGHT(refused->question()->offered.front() == Answer::elevate);
+
+    refused->answer(Answer::skip);
+    QUIETED(desk.loop);
+
+    OUGHT(there(desk, "/home/Stary/wolny.txt"));
+
+    elevation->possible = false;
+
+    const std::shared_ptr<Operation> plain = queue.add(Operation::Kind::erase, files, {entry_of(desk, files, "/home/Stary/wolny.txt")});
+
+    QUIETED(desk.loop);
+
+    OUGHT(plain->question()->offered == (std::vector<Answer>{Answer::retry, Answer::skip, Answer::abort}));
+    SAME(plain->question()->trouble, twa::said::operations::no_rights("/home/Stary"));
+
+    plain->answer(Answer::skip);
+    elevation->possible = true;
+
+    const std::shared_ptr<Operation> trash = queue.add(Operation::Kind::trash, files, {entry_of(desk, files, "/home/Stary/wolny.txt")});
+
+    QUIETED(desk.loop);
+
+    OUGHT(trash->question().has_value());
+    OUGHT(std::find(trash->question()->offered.begin(), trash->question()->offered.end(), Answer::elevate) == trash->question()->offered.end());
+
+    trash->answer(Answer::abort);
+    QUIETED(desk.loop);
 }

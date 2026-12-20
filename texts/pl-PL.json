@@ -36,6 +36,7 @@
     "file-new": "Nowy plik",
     "link": "Dowiąż do…",
     "eject": "Wysuń",
+    "elevation-end": "Administrator",
     "select-toggle": "Zaznacz",
     "select-up": "Zaznacz i w górę",
     "select-down": "Zaznacz i w dół",
@@ -664,6 +665,9 @@
     "inside": "{} nie może trafić do samego siebie.",
     "write-protected": "Nośnik {} jest zabezpieczony przed zapisem albo zamontowany tylko do odczytu.",
     "no-rights": "Odmowa dostępu: twoje konto nie ma uprawnień do zmian w {}.",
+    "no-rights-lift": "Odmowa dostępu: twoje konto nie ma uprawnień do zmian w {}. Wymagają one uprawnień administratora.",
+    "lift-refused": "Nie uzyskano uprawnień administratora: odmówiono w oknie systemu.",
+    "lift-unsupported": "Nie ma tu drogi do uprawnień administratora: brak pkexec albo agenta polkit. Uruchom twa przez sudo albo zainstaluj polkit.",
     "there": "{} już tam jest.",
     "stage": "Stan",
     "what": "Zadanie",
@@ -1097,12 +1101,17 @@
       "abort": {
         "text": "Przerwij",
         "key": "R"
+      },
+      "elevate": {
+        "text": "Jako administrator",
+        "key": "A"
       }
     },
     "always": {
       "files": "to samo dla pozostałych plików",
       "folders": "to samo dla pozostałych folderów",
       "troubles": "pomijaj kolejne błędy",
+      "refusals": "to samo dla kolejnych odmów",
       "readonly": "to samo dla pozostałych plików tylko do odczytu i systemowych",
       "rest": "to samo dla pozostałych"
     },

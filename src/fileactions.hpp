@@ -14,6 +14,7 @@
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/task.hpp"
+#include "tal/trouble.hpp"
 
 #include "forms.hpp"
 #include "checks.hpp"
@@ -37,6 +38,8 @@ struct NamingShown : tal::Event {
     std::string flaw;
     std::string unnamed;
 };
+
+struct LiftChanged : tal::Event {};
 
 struct EditAsked : tal::Event {
     explicit EditAsked(std::vector<tal::Path> given) : files(std::move(given)) {}
@@ -130,9 +133,15 @@ private:
 
     void tell_naming(const std::weak_ptr<Card>& card, NamingShown::What doing);
 
-    [[nodiscard]] tal::Task<void> give_name(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to, bool file);
+    [[nodiscard]] tal::Task<void> give_name(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to, bool file, bool lifted);
 
-    [[nodiscard]] tal::Task<std::string> rename_entry(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to, bool file);
+    [[nodiscard]] tal::Task<std::optional<tal::Trouble>> rename_entry(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to, bool file);
+
+    void offer_lift(std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to, bool file, std::string why);
+
+    [[nodiscard]] tal::Task<void> give_name_lifted(std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to, bool file);
+
+    void say_unnamed(const std::string& title, const std::string& why);
 
     [[nodiscard]] tal::Task<void> save(std::weak_ptr<PropertiesCard> card, tal::Port<tal::fs::Files> files, std::vector<Change> changes, std::vector<Edited> targets, std::optional<Item> item);
 

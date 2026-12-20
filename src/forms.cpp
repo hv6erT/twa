@@ -37,6 +37,7 @@ std::pair<std::string, char32_t> answer_said(Answer one) {
         case Answer::retry: return {said::forms::answers::retry::text(), said::forms::answers::retry::key()};
         case Answer::erase: return {said::forms::answers::erase::text(), said::forms::answers::erase::key()};
         case Answer::abort: return {said::forms::answers::abort::text(), said::forms::answers::abort::key()};
+        case Answer::elevate: return {said::forms::answers::elevate::text(), said::forms::answers::elevate::key()};
     }
 
     return {};
@@ -97,8 +98,11 @@ std::string title_of(const Question& one, Operation::Kind kind) {
     return {};
 }
 
-// The words of the tick that answers the rest of the same sort the same way.
+// The words of the tick that answers the rest of the same sort the same way: for a refusal that
+// offers the rights of an administrator, the next refusals.
 std::string always_said(const Question& one) {
+    if (one.concern == Question::Concern::trouble && std::find(one.offered.begin(), one.offered.end(), Answer::elevate) != one.offered.end()) return said::forms::always::refusals();
+
     if (one.concern == Question::Concern::trouble) return said::forms::always::troubles();
 
     if (one.concern == Question::Concern::readonly) return said::forms::always::readonly();

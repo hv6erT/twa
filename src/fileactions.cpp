@@ -31,6 +31,13 @@
 
 namespace twa {
 
+namespace {
+
+// The title of a naming: renaming `from`, else making a file (`file`) or a folder.
+std::string naming_title(const std::optional<tal::Path>& from, bool file) { return from ? said::naming::rename() : file ? said::naming::create() : said::naming::make(); }
+
+}
+
 // The commands on files of the screen: the entries chosen in the active card trashed, erased,
 // renamed or a folder made, the changes of a card of properties carried and saved, the journal and
 // the queue shown, the questions of the operations of `operations` asked, what went to the
@@ -373,7 +380,7 @@ void FileActions::follow_naming(Card& card, NamingShown::What doing) {
     naming_.add(card.on<NameEntered>([this, held](NameEntered& what) {
         const std::shared_ptr<Card> one = held.lock();
 
-        if (auto* naming = dynamic_cast<Nameable*>(one.get())) works_.run(give_name(held, naming->files(), what.from, what.to, what.file));
+        if (auto* naming = dynamic_cast<Nameable*>(one.get())) works_.run(give_name(held, naming->files(), what.from, what.to, what.file, false));
     }));
     naming_.add(card.on<NamingChanged>([this, held, doing](NamingChanged&) { tell_naming(held, doing); }));
     naming_.add(card.on<NamingEnded>([this](NamingEnded&) {
@@ -399,18 +406,33 @@ void FileActions::tell_naming(const std::weak_ptr<Card>& card, NamingShown::What
 
 // Gives the name entered in `card`: renames `from` to `to` through `files` (or, without `from`,
 // makes the folder `to`, or the empty file `to` when `file`, which then opens in the editor:
-// `EditAsked`); done, the naming ends; refused, the card hears why and the name waits for a better
-// one.
-tal::Task<void> FileActions::give_name(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to, bool file) {
-    tal::Task<std::string> naming = rename_entry(std::move(files), card, std::move(from), to, file);
-    const std::string trouble = co_await std::move(naming);
+// `EditAsked`); done, the naming ends; refused, the card hears why, said as the person can act on
+// it (`judged_refusal`), and the name waits for a better one. A refusal the rights of an
+// administrator may help with ends the naming, as Explorer does, and asks in a window whether to
+// give the name with them (`offer_lift`); an attempt `lifted` with them already says its refusal
+// in a window of its own, the naming being over.
+tal::Task<void> FileActions::give_name(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to, bool file, bool lifted) {
+    tal::Task<std::optional<tal::Trouble>> naming = rename_entry(files, card, from, to, file);
+    const std::optional<tal::Trouble> trouble = co_await std::move(naming);
     const std::shared_ptr<Card> one = card.lock();
     auto* held = dynamic_cast<Nameable*>(one.get());
 
     if (held == nullptr) co_return;
 
-    if (!trouble.empty()) {
-        held->answer_refusal(trouble);
+    if (trouble) {
+        const bool lifting = !lifted && !within_archive(to) && operations_->elevation()->available();
+        const tal::Path where = trouble->where().empty() ? to : tal::Path{trouble->where()};
+        tal::Task<Refusal> judging = judged_refusal(files, lifting, trouble->kind(), trouble->what(), where);
+        const Refusal refusal = co_await std::move(judging);
+
+        if (refusal.liftable) {
+            held->abandon();
+            offer_lift(card, std::move(from), std::move(to), file, refusal.said);
+        } else if (lifted) {
+            say_unnamed(naming_title(from, file), refusal.said);
+        } else {
+            held->answer_refusal(refusal.said);
+        }
 
         co_return;
     }
@@ -424,14 +446,68 @@ tal::Task<void> FileActions::give_name(std::weak_ptr<Card> card, tal::Port<tal::
     tell(asked);
 }
 
+// The window of a naming refused for want of rights: `why`, and "As administrator", which has the
+// focus and gives the name to `to` in `card` through the helper with those rights
+// (`give_name_lifted`), or Cancel, which leaves things as they were.
+void FileActions::offer_lift(std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to, bool file, std::string why) {
+    auto lifting = std::make_shared<tal::Action>(said::forms::answers::elevate::text());
+    auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
+    auto asking = std::make_shared<tal::Message>(naming_title(from, file), std::move(why), std::vector<std::shared_ptr<tal::Action>>{lifting, cancel});
+
+    make_primary(*asking, *lifting);
+    hooks_.add(lifting->on<tal::Run>([this, card, from, to, file](tal::Run&) { works_.run(give_name_lifted(card, from, to, file)); }));
+
+    if (open_window(asking))
+        if (tal::Button* kept = button_of(*asking, *lifting)) hooks_.add(standing(*asking, *kept));
+}
+
+// Gives the name to `to` in `card` again through the files of the helper with the rights of an
+// administrator, started now when it does not run (the system asks the person); refused there, a
+// window says why.
+tal::Task<void> FileActions::give_name_lifted(std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to, bool file) {
+    std::optional<tal::Port<tal::fs::Files>> lifted;
+    std::string refused;
+
+    try {
+        tal::Task<tal::Port<tal::fs::Files>> lifting = operations_->elevation()->files();
+
+        lifted = co_await std::move(lifting);
+    } catch (const tal::Trouble& why) {
+        refused = why.kind() == tal::Kind::refused ? said::operations::lift_refused() : why.kind() == tal::Kind::unsupported ? said::operations::lift_unsupported() : std::string{why.what()};
+    }
+
+    LiftChanged told_on;
+
+    tell(told_on);
+
+    if (!lifted) {
+        say_unnamed(naming_title(from, file), refused);
+
+        co_return;
+    }
+
+    tal::Task<void> giving = give_name(std::move(card), *lifted, std::move(from), std::move(to), file, true);
+
+    co_await std::move(giving);
+}
+
+// The window titled `title` saying that the name was not given, and `why`.
+void FileActions::say_unnamed(const std::string& title, const std::string& why) {
+    auto ok = std::make_shared<tal::Action>("OK");
+    auto told_on = std::make_shared<tal::Message>(title, why, std::vector<std::shared_ptr<tal::Action>>{ok});
+
+    told_on->add_class("error");
+    (void)open_window(told_on);
+}
+
 // Renames `from` to `to` (or, without `from`, makes the folder `to`, or the empty file `to` when
 // `file`) through `files`, unless something else stands there; in an archive, by writing it anew in
 // the queue (the folder card waits for the new name), or refused when twa does not write its
 // format. Done, the journal notes it (not a name left as it was) and the folder card `card` reads
 // its folder again with the cursor on the new name. What stood in the way, or nothing when it was
 // done. A tree `card` is read again, its cursor on the new folder.
-tal::Task<std::string> FileActions::rename_entry(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to, bool file) {
-    std::string trouble;
+tal::Task<std::optional<tal::Trouble>> FileActions::rename_entry(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to, bool file) {
+    std::optional<tal::Trouble> trouble;
     std::optional<tal::archive::Archive> archive;
 
     try {
@@ -441,7 +517,7 @@ tal::Task<std::string> FileActions::rename_entry(tal::Port<tal::fs::Files> files
         if (!taken && within_archive(to)) archive = co_await archive_of(files, to);
 
         if (taken) {
-            trouble = said::forms::flaw::taken(std::string{to.name()});
+            trouble = tal::Trouble{tal::Kind::exists, said::forms::flaw::taken(std::string{to.name()}), to.text()};
         } else if (archive) {
             if (!archive->writable()) throw tal::Trouble{tal::Kind::unsupported, said::archive::read_only(std::string{archive->where().name()})};
 
@@ -454,7 +530,7 @@ tal::Task<std::string> FileActions::rename_entry(tal::Port<tal::fs::Files> files
 
             (void)operations_->rewrite(files, std::move(job));
 
-            co_return std::string{};
+            co_return std::nullopt;
         } else if (from) {
             tal::Task<void> moving = files->move(*from, to, tal::fs::Moving{tal::fs::Conflict::fail});
 
@@ -469,10 +545,10 @@ tal::Task<std::string> FileActions::rename_entry(tal::Port<tal::fs::Files> files
             co_await std::move(making);
         }
     } catch (const tal::Trouble& why) {
-        trouble = why.what();
+        trouble = why;
     }
 
-    if (!trouble.empty()) co_return trouble;
+    if (trouble) co_return trouble;
 
     if (from) {
         if (!to.same(*from)) journal_->note(Journal::Act::rename, {Operation::Trace{Operation::Deed::moved, *from, to, {}, {}, {}}});
@@ -486,7 +562,7 @@ tal::Task<std::string> FileActions::rename_entry(tal::Port<tal::fs::Files> files
 
     if (auto* tree = dynamic_cast<TreeCard*>(card.lock().get())) tree->reveal(to);
 
-    co_return std::string{};
+    co_return std::nullopt;
 }
 
 // Alt+P, in a card of properties following a folder card or in that folder card: the rows picked

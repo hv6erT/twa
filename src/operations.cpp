@@ -80,6 +80,55 @@ std::string claim_of(const tal::Port<tal::fs::Files>& files, const tal::Path& ro
 
 }
 
+// What a refusal of the kind `kind` at `where` through `files` says to the person: for refused
+// access, that the medium takes no writing, else that the account has no right to change the folder
+// of `where`, and with `lifting` that the rights of an administrator would do (liftable); any other
+// trouble as it was said (`said`).
+tal::Task<Refusal> judged_refusal(tal::Port<tal::fs::Files> files, bool lifting, tal::Kind kind, std::string said, tal::Path where) {
+    if (kind != tal::Kind::denied || where.empty()) co_return Refusal{std::move(said), false};
+
+    try {
+        tal::Task<tal::fs::Volume> asking = files->volume(where);
+        const tal::fs::Volume medium = co_await std::move(asking);
+
+        if (medium.readonly) co_return Refusal{said::operations::write_protected(medium.where.text()), false};
+    } catch (const tal::Trouble&) {
+    }
+
+    const tal::Path folder_of = where.parent().empty() ? where : where.parent();
+
+    if (lifting) co_return Refusal{said::operations::no_rights_lift(folder_of.text()), true};
+
+    co_return Refusal{said::operations::no_rights(folder_of.text()), false};
+}
+
+// While it lives, the files of the operation are those of the helper with the rights of an
+// administrator (`lifted_`), when `lift` says so; then its own again.
+class Operation::Lent {
+public:
+    Lent(Operation& one, bool lift) : one_(one), own_(one.files_), lent_(lift && one.lifted_) {
+        if (!lent_) return;
+
+        one_.files_ = *one_.lifted_;
+        one_.lifting_ = true;
+    }
+
+    Lent(const Lent&) = delete;
+    Lent& operator=(const Lent&) = delete;
+
+    ~Lent() {
+        if (!lent_) return;
+
+        one_.files_ = own_;
+        one_.lifting_ = false;
+    }
+
+private:
+    Operation& one_;
+    tal::Port<tal::fs::Files> own_;
+    bool lent_;
+};
+
 // The change of the file system that gives an entry the properties `one` holds.
 tal::fs::Changing changing_of(const Alteration& one) { return tal::fs::Changing{one.attributes, one.modified, one.rights}; }
 
@@ -1346,9 +1395,10 @@ tal::Task<void> Operation::merge(tal::fs::Entry source, tal::Path to) {
 bool Operation::furnishing(const tal::fs::Entry& one) const { return shelving_ && !root_.empty() && one.where.within(library_trash(root_)); }
 
 // Copies or moves `source` to `to` by the rule `how`, or gives an entry of the system's trash back
-// there (into a folder made when it is gone), leaving a trace; a trouble asks whether to try again,
-// skip the entry or stop. What a coming in furnishes, written first into the library's trash, moves
-// out of it even in a copy, so that no copy of it stays there.
+// there (into a folder made when it is gone), leaving a trace; a trouble asks whether to try again
+// (also with the rights of an administrator, `settle_refusal`), skip the entry or stop. What a
+// coming in furnishes, written first into the library's trash, moves out of it even in a copy, so
+// that no copy of it stays there.
 tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how) {
     const bool copying_it = kind_ == Kind::copy && !furnishing(source);
 
@@ -1358,12 +1408,16 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
         co_return;
     }
 
+    bool lift = false;
+
     for (;;) {
         std::string failed;
         tal::Kind kind = tal::Kind::other;
         tal::Path refused;
 
         try {
+            const Lent lent{*this, lift};
+
             progress_ = std::make_shared<tal::Progress>();
 
             if (kind_ == Kind::restore) {
@@ -1399,11 +1453,12 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
 
         progress_.reset();
 
-        tal::Task<std::string> telling = reason_of(kind, failed, refused.empty() ? to : refused);
+        tal::Task<Refusal> judging = refusal_of(kind, failed, refused.empty() ? to : refused);
+        const Refusal refusal = co_await std::move(judging);
 
-        failed = co_await std::move(telling);
+        failed = refusal.said;
 
-        tal::Task<Answer> settling = settle_question(Question{Question::Concern::trouble, shown(source), std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}});
+        tal::Task<Answer> settling = settle_refusal(shown(source), refusal, {Answer::retry, Answer::skip, Answer::abort});
         const Answer chosen = co_await std::move(settling);
 
         if (chosen == Answer::abort) throw Halted{true};
@@ -1414,6 +1469,8 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
 
             co_return;
         }
+
+        lift = chosen == Answer::elevate;
     }
 }
 
@@ -1876,14 +1933,15 @@ tal::Task<void> Operation::pack_archive() {
 // operation asks whether to erase it instead. A file read-only or of the system is asked about
 // before it is erased for good (`allow_readonly`), its read-only mark taken away first; a folder
 // the system will not erase for the read-only files in it (as Windows does) has those asked about
-// once, freed and the folder erased again. A refusal is said as the person can act on it
-// (`reason_of`).
+// once, freed and the folder erased again. A refusal is said as the person can act on it, and
+// erasing for good may be tried again with the rights of an administrator (`settle_refusal`).
 tal::Task<void> Operation::throw_away(std::size_t at, bool trash) {
     const tal::fs::Entry source = sources_[at];
     const bool kept_in_trash = at < origins_.size();
     std::vector<tal::fs::Entry> freeing;
     bool asked = false;
     bool searched = false;
+    bool lift = false;
 
     for (;;) {
         if (!trash && !kept_in_trash && !asked && !folder(source)) {
@@ -1902,6 +1960,8 @@ tal::Task<void> Operation::throw_away(std::size_t at, bool trash) {
         bool denied = false;
 
         try {
+            const Lent lent{*this, lift};
+
             for (const tal::fs::Entry& one : freeing) {
                 tal::Task<void> clearing = clear_readonly(one);
 
@@ -1952,16 +2012,22 @@ tal::Task<void> Operation::throw_away(std::size_t at, bool trash) {
             }
         }
 
-        if (denied) {
-            tal::Task<std::string> telling = reason_of(tal::Kind::denied, failed, refused.empty() ? source.where : refused);
+        Answer chosen = Answer::retry;
 
-            failed = co_await std::move(telling);
+        if (trashless) {
+            tal::Task<Answer> settling = settle_question(Question{Question::Concern::trashless, shown(source), std::nullopt, failed, {Answer::erase, Answer::skip, Answer::abort}});
+
+            chosen = co_await std::move(settling);
+        } else {
+            tal::Task<Refusal> judging = refusal_of(denied ? tal::Kind::denied : tal::Kind::other, failed, refused.empty() ? source.where : refused);
+            const Refusal refusal = co_await std::move(judging);
+
+            failed = refusal.said;
+
+            tal::Task<Answer> settling = settle_refusal(shown(source), refusal, {Answer::retry, Answer::skip, Answer::abort});
+
+            chosen = co_await std::move(settling);
         }
-
-        Question one = trashless ? Question{Question::Concern::trashless, shown(source), std::nullopt, failed, {Answer::erase, Answer::skip, Answer::abort}}
-                                 : Question{Question::Concern::trouble, shown(source), std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}};
-        tal::Task<Answer> settling = settle_question(std::move(one));
-        const Answer chosen = co_await std::move(settling);
 
         if (chosen == Answer::abort) throw Halted{!trashless};
 
@@ -1977,6 +2043,8 @@ tal::Task<void> Operation::throw_away(std::size_t at, bool trash) {
 
             co_return;
         }
+
+        lift = chosen == Answer::elevate;
     }
 }
 
@@ -2033,24 +2101,53 @@ tal::Task<void> Operation::clear_readonly(const tal::fs::Entry& one) {
     co_await std::move(changing);
 }
 
-// What a refusal of the kind `kind` at `where` says to the person: for refused access, that the
-// medium takes no writing, else that the account has no right to change the folder of `where`;
-// any other trouble as it was said (`said`).
-tal::Task<std::string> Operation::reason_of(tal::Kind kind, std::string said, tal::Path where) const {
-    if (kind != tal::Kind::denied || where.empty()) co_return said;
+// What a refusal of the kind `kind` at `where` says to the person (`judged_refusal`), offering the
+// rights of an administrator where they may help: in a copy, a move, erasing for good, a change of
+// properties, an undo or a redo, not in an attempt made with them already, and where the system has
+// a way to them (`tal::fs::Elevation::available`).
+tal::Task<Refusal> Operation::refusal_of(tal::Kind kind, std::string said, tal::Path where) const {
+    const bool fitting = kind_ == Kind::copy || kind_ == Kind::move || kind_ == Kind::erase || kind_ == Kind::alter || kind_ == Kind::undo || kind_ == Kind::redo;
+    const bool lifting = fitting && !lifting_ && queue_ != nullptr && queue_->elevation()->available();
+    tal::Task<Refusal> judging = judged_refusal(files_, lifting, kind, std::move(said), std::move(where));
 
-    try {
-        tal::Task<tal::fs::Volume> asking = files_->volume(where);
-        const tal::fs::Volume medium = co_await std::move(asking);
-
-        if (medium.readonly) co_return said::operations::write_protected(medium.where.text());
-    } catch (const tal::Trouble&) {
-    }
-
-    const tal::Path folder_of = where.parent().empty() ? where : where.parent();
-
-    co_return said::operations::no_rights(folder_of.text());
+    co_return co_await std::move(judging);
 }
+
+// Asks about the refusal `refusal` of `concerned` with the answers `offered`, and "As
+// administrator" before them when it is liftable. That answer starts the helper with the rights of
+// an administrator, unless it runs already (the system asks the person), and comes back for the
+// step to be tried again with its files (`Lent`); refused by the person, or impossible, the
+// question comes again saying so, and an answer of "As administrator" kept for the rest is
+// forgotten.
+tal::Task<Answer> Operation::settle_refusal(tal::fs::Entry concerned, Refusal refusal, std::vector<Answer> offered) {
+    for (;;) {
+        std::vector<Answer> asked = offered;
+
+        if (refusal.liftable) asked.insert(asked.begin(), Answer::elevate);
+
+        tal::Task<Answer> settling = settle_question(Question{Question::Concern::trouble, concerned, std::nullopt, refusal.said, std::move(asked)});
+        const Answer chosen = co_await std::move(settling);
+
+        if (chosen != Answer::elevate) co_return chosen;
+
+        if (lifted_ && queue_->elevation()->running()) co_return chosen;
+
+        try {
+            tal::Task<tal::Port<tal::fs::Files>> lifting = queue_->elevation()->files();
+
+            lifted_ = co_await std::move(lifting);
+            tell_changed();
+
+            co_return chosen;
+        } catch (const tal::Trouble& why) {
+            refusal.liftable = why.kind() == tal::Kind::refused;
+            refusal.said = why.kind() == tal::Kind::refused ? said::operations::lift_refused() : why.kind() == tal::Kind::unsupported ? said::operations::lift_unsupported() : std::string{why.what()};
+        }
+
+        std::erase_if(always_, [](const std::pair<int, Answer>& kept) { return kept.second == Answer::elevate; });
+    }
+}
+
 
 // Throws `target`, which a file is about to replace, into the trash, leaving a trace; true when it
 // went there. Where there is no trash, or the trash will not take it, it stays to be replaced for
@@ -2070,12 +2167,15 @@ tal::Task<bool> Operation::throw_aside(tal::fs::Entry target) {
     co_return binned;
 }
 
-// Undoes or redoes the step `at` (`undo_step`, `redo_step`), noting it among those replayed. A trouble
-// asks whether to try again, skip the step or stop; a copy that cannot go back to the trash asks
-// whether to erase it instead.
+// Undoes or redoes the step `at` (`undo_step`, `redo_step`), noting it among those replayed. A
+// trouble asks whether to try again (also with the rights of an administrator, `settle_refusal`),
+// skip the step or stop; a copy that cannot go back to the trash asks whether to erase it instead.
+// A change of properties refused stops, unless the rights of an administrator may help: then it
+// asks too.
 tal::Task<void> Operation::replay(std::size_t at) {
     Trace& step = steps_[at];
     bool erasing = false;
+    bool lift = false;
 
     for (;;) {
         std::string failed;
@@ -2084,6 +2184,8 @@ tal::Task<void> Operation::replay(std::size_t at) {
         bool trashless = false;
 
         try {
+            const Lent lent{*this, lift};
+
             if (kind_ == Kind::undo) {
                 tal::Task<void> undoing = undo_step(step, erasing);
 
@@ -2104,26 +2206,43 @@ tal::Task<void> Operation::replay(std::size_t at) {
             trashless = kind_ == Kind::undo && step.deed == Deed::copied && why.kind() == tal::Kind::unsupported;
         }
 
-        tal::Task<std::string> telling = reason_of(kind, failed, refused.empty() ? (step.to.empty() ? step.from : step.to) : refused);
+        tal::fs::Entry source;
 
-        failed = co_await std::move(telling);
+        source.where = step.to.empty() ? step.from : step.to;
 
-        if (kind_ == Kind::alter) {
+        tal::Task<Refusal> judging = refusal_of(kind, failed, refused.empty() ? source.where : refused);
+        const Refusal refusal = co_await std::move(judging);
+
+        failed = refusal.said;
+
+        // A change of properties refused stops, unless the rights of an administrator may help.
+        if (kind_ == Kind::alter && !refusal.liftable) {
             troubles_.push_back(failed);
 
             throw Halted{true};
         }
 
-        tal::fs::Entry source;
+        Answer chosen = Answer::retry;
 
-        source.where = step.to.empty() ? step.from : step.to;
+        if (trashless) {
+            tal::Task<Answer> settling = settle_question(Question{Question::Concern::trashless, source, std::nullopt, failed, {Answer::erase, Answer::skip, Answer::abort}});
 
-        Question one = trashless ? Question{Question::Concern::trashless, source, std::nullopt, failed, {Answer::erase, Answer::skip, Answer::abort}}
-                                 : Question{Question::Concern::trouble, source, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}};
-        tal::Task<Answer> settling = settle_question(std::move(one));
-        const Answer chosen = co_await std::move(settling);
+            chosen = co_await std::move(settling);
+        } else {
+            std::vector<Answer> offered{Answer::retry, Answer::skip, Answer::abort};
 
-        if (chosen == Answer::abort) throw Halted{!trashless};
+            if (kind_ == Kind::alter) offered = {Answer::abort};
+
+            tal::Task<Answer> settling = settle_refusal(source, refusal, std::move(offered));
+
+            chosen = co_await std::move(settling);
+        }
+
+        if (chosen == Answer::abort) {
+            if (kind_ == Kind::alter) troubles_.push_back(failed);
+
+            throw Halted{!trashless};
+        }
 
         if (chosen == Answer::erase) erasing = true;
 
@@ -2133,6 +2252,8 @@ tal::Task<void> Operation::replay(std::size_t at) {
 
             co_return;
         }
+
+        lift = chosen == Answer::elevate;
     }
 }
 

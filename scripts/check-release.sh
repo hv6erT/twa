@@ -48,13 +48,13 @@ for tarball in "$dist"/twa-*-linux-*.tar.gz; do
   [ -f "$tarball" ] || continue
   say "contents: $(basename "$tarball")"
   # shellcheck disable=SC2086
-  holds "$tarball" bin/twa bin/tal-render-pdfium bin/libpdfium.so share/applications/twa.desktop \
+  holds "$tarball" bin/twa bin/tal-render-pdfium bin/tal-elevated bin/libpdfium.so share/applications/twa.desktop \
     share/icons/hicolor/256x256/apps/twa.png share/icons/hicolor/scalable/apps/twa.svg \
     $(for one in $documents; do printf 'share/doc/twa/%s ' "$one"; done)
   if command -v objdump > /dev/null; then
     mkdir -p "$scratch/linux"
     tar -xzf "$tarball" -C "$scratch/linux"
-    for program in "$scratch"/linux/*/bin/twa "$scratch"/linux/*/bin/tal-render-pdfium; do
+    for program in "$scratch"/linux/*/bin/twa "$scratch"/linux/*/bin/tal-render-pdfium "$scratch"/linux/*/bin/tal-elevated; do
       ! objdump -p "$program" | grep -q "NEEDED.*libstdc++" || fail "$(basename "$program") needs the libstdc++ of the system"
     done
   fi
@@ -64,7 +64,7 @@ for zip in "$dist"/twa-*-windows-*.zip; do
   [ -f "$zip" ] || continue
   say "contents: $(basename "$zip")"
   # shellcheck disable=SC2086
-  holds "$zip" twa.exe tal-render-pdfium.exe twa.ico $documents
+  holds "$zip" twa.exe tal-render-pdfium.exe tal-elevated.exe twa.ico $documents
   setup="${zip%.zip}-setup.exe"
   [ -f "$setup" ] || fail "no installer beside $(basename "$zip")"
   grep -q "$(basename "$setup")" "$dist/SHA256SUMS" || fail "SHA256SUMS lacks $(basename "$setup")"

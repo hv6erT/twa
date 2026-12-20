@@ -36,6 +36,7 @@
     "file-new": "New file",
     "link": "Link to…",
     "eject": "Eject",
+    "elevation-end": "Administrator",
     "select-toggle": "Select",
     "select-up": "Select and move up",
     "select-down": "Select and move down",
@@ -648,6 +649,9 @@
     "inside": "{} cannot go inside itself.",
     "write-protected": "The medium {} is write-protected or mounted read-only.",
     "no-rights": "Access denied: your account may not make changes in {}.",
+    "no-rights-lift": "Access denied: your account may not make changes in {}. They need the rights of an administrator.",
+    "lift-refused": "The rights of an administrator were not granted: refused in the system's window.",
+    "lift-unsupported": "There is no way to the rights of an administrator here: no pkexec or no agent of polkit. Start twa through sudo, or install polkit.",
     "there": "{} is there already.",
     "stage": "Stage",
     "what": "Operation",
@@ -1043,12 +1047,17 @@
       "abort": {
         "text": "Abort",
         "key": "A"
+      },
+      "elevate": {
+        "text": "As administrator",
+        "key": "N"
       }
     },
     "always": {
       "files": "the same for the other files",
       "folders": "the same for the other folders",
       "troubles": "skip the next troubles",
+      "refusals": "the same for the next refusals",
       "readonly": "the same for the other read-only and system files",
       "rest": "the same for the rest"
     },

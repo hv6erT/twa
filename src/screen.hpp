@@ -68,6 +68,7 @@
 namespace twa {
 
 class PropertiesCard;
+class Shortcut;
 
 struct Quit : tal::Event {};
 
@@ -106,6 +107,8 @@ public:
     void ask_link();
 
     void eject_chosen();
+
+    void set_elevation(tal::Port<tal::fs::Elevation> one);
 
     [[nodiscard]] std::optional<tal::fs::Volume> volume_chosen() const;
 
@@ -366,6 +369,12 @@ private:
 
     void say_uneject(const std::string& why);
 
+    void heed_elevation();
+
+    tal::Task<void> await_elevation_end();
+
+    void show_lifted_mark();
+
     void run_editor(const Editor& editor, const std::vector<tal::Path>& files);
 
     void ask_editor(std::vector<tal::Path> files);
@@ -493,6 +502,9 @@ private:
     std::string first_;
     std::string skin_shown_;
     std::string spoken_;
+    bool heeding_elevation_ = false;
+    std::shared_ptr<Shortcut> lifted_mark_;
+    Shortcut* queue_mark_ = nullptr;
     bool speaking_ = false;
     bool again_ = false;
     bool texts_watched_ = false;

@@ -14,6 +14,7 @@
 #include "tal/archive.hpp"
 #include "tal/clock.hpp"
 #include "tal/desktop.hpp"
+#include "tal/elevation.hpp"
 #include "tal/fs.hpp"
 #include "tal/meta.hpp"
 #include "tal/model.hpp"
@@ -29,7 +30,14 @@ namespace twa {
 
 enum class Stage { waiting, counting, running, asking, paused, done, failed, cancelled };
 
-enum class Answer { replace, both, merge, skip, retry, erase, abort };
+enum class Answer { replace, both, merge, skip, retry, erase, abort, elevate };
+
+struct Refusal {
+    std::string said;
+    bool liftable = false;
+};
+
+[[nodiscard]] tal::Task<Refusal> judged_refusal(tal::Port<tal::fs::Files> files, bool lifting, tal::Kind kind, std::string said, tal::Path where);
 
 struct Question {
     enum class Concern { clash, trouble, trashless, readonly };
@@ -284,6 +292,8 @@ private:
         bool failing = false;
     };
 
+    class Lent;
+
     enum class Passage { go, again, skipped };
 
     void start();
@@ -351,7 +361,9 @@ private:
 
     tal::Task<void> clear_readonly(const tal::fs::Entry& one);
 
-    [[nodiscard]] tal::Task<std::string> reason_of(tal::Kind kind, std::string said, tal::Path where) const;
+    [[nodiscard]] tal::Task<Refusal> refusal_of(tal::Kind kind, std::string said, tal::Path where) const;
+
+    [[nodiscard]] tal::Task<Answer> settle_refusal(tal::fs::Entry concerned, Refusal refusal, std::vector<Answer> offered);
 
     tal::Task<void> replay(std::size_t at);
 
@@ -384,6 +396,8 @@ private:
     Operations* queue_;
     Kind kind_;
     tal::Port<tal::fs::Files> files_;
+    std::optional<tal::Port<tal::fs::Files>> lifted_;
+    bool lifting_ = false;
     std::vector<tal::fs::Entry> sources_;
     std::optional<tal::Path> target_;
     std::vector<tal::Path> aims_;
@@ -501,6 +515,10 @@ public:
 
     [[nodiscard]] const tal::Port<tal::Desktop>& desktop() const { return desktop_; }
 
+    void set_elevation(tal::Port<tal::fs::Elevation> one) { elevation_ = std::move(one); }
+
+    [[nodiscard]] const tal::Port<tal::fs::Elevation>& elevation() const { return elevation_; }
+
     [[nodiscard]] std::size_t rows() const override;
 
     [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override;
@@ -517,6 +535,7 @@ private:
     std::vector<std::shared_ptr<Operation>> held_;
     tal::Port<tal::Clock> clock_;
     tal::Port<tal::Desktop> desktop_;
+    tal::Port<tal::fs::Elevation> elevation_;
     bool beating_ = false;
     tal::Scope scope_;
 };

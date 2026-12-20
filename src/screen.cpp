@@ -261,7 +261,12 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     told_keys_->set_share(tal::Share{1, 0});
     make_parts();
 
-    for (const char* id : {"queue", "options"}) (void)bar.children().add<Shortcut>(commands_.find(id));
+    // While the helper with the rights of an administrator runs, its mark stands before these
+    // (`heed_elevation`); a click ends it.
+    lifted_mark_ = std::make_shared<Shortcut>(commands_.find("elevation-end"));
+    lifted_mark_->add_class("elevated");
+    queue_mark_ = &bar.children().add<Shortcut>(commands_.find("queue"));
+    (void)bar.children().add<Shortcut>(commands_.find("options"));
 
     // The trash's icon says its name only where the foot has room to spare.
     (void)bar.children().add<Shortcut>(commands_.find("trash-go"), 120);
@@ -413,6 +418,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     }));
 
     hooks_.add(operations_->on<tal::Changes>([this](tal::Changes&) {
+        heed_elevation();
         actions_->ask();
         actions_->show_sum();
         hold_logs();
@@ -849,6 +855,7 @@ void Screen::add_file_commands() {
     add_command("edit", [=] { return said::commands::edit(); }, [this] { edit(); });
     add_command("link", [=] { return said::commands::link(); }, [this] { ask_link(); });
     add_command("eject", [=] { return said::commands::eject(); }, [this] { eject_chosen(); });
+    add_command("elevation-end", [=] { return said::commands::elevation_end(); }, [this] { operations_->elevation()->end(); });
     add_command("queue", [=] { return said::commands::queue(); }, [this] { show_queue(); });
     add_command("undo", [=] { return said::commands::undo(); }, [this] { undo(); });
     add_command("redo", [=] { return said::commands::redo(); }, [this] { redo(); });
@@ -1993,6 +2000,7 @@ void Screen::refresh_commands() {
     enable("file-new", card != nullptr && card->in_folder() && !recalled);
     enable("link", card != nullptr && card->in_folder() && !recalled && (entry.has_value() || !card->marks().empty()));
     enable("eject", volume_chosen().has_value());
+    enable("elevation-end", operations_->elevation()->running());
 
     for (const std::string_view id : {"copy-path", "copy-name"}) enable(id, !actions_->copied_texts(Copying::path).empty());
     enable("unfollow", following != nullptr && !following->source_id().empty());
@@ -2895,6 +2903,61 @@ void Screen::say_uneject(const std::string& why) {
     (void)open_window(told_on);
 }
 
+// Gives the operations and the naming on the spot `one` for the rights of an administrator (in
+// place of the system's own, for trials).
+void Screen::set_elevation(tal::Port<tal::fs::Elevation> one) {
+    operations_->set_elevation(std::move(one));
+    heed_elevation();
+}
+
+// Shows whether the helper with the rights of an administrator runs (its mark at the foot,
+// "elevation-end", `show_lifted_mark`); once it runs, waits for its end to take the mark away
+// (`await_elevation_end`).
+void Screen::heed_elevation() {
+    refresh_commands();
+    show_lifted_mark();
+
+    if (heeding_elevation_ || !operations_->elevation()->running()) return;
+
+    heeding_elevation_ = true;
+    works_.run(await_elevation_end());
+}
+
+// Waits for the helper with the rights of an administrator to end, then takes its mark away.
+tal::Task<void> Screen::await_elevation_end() {
+    tal::Task<void> waiting = operations_->elevation()->ended();
+
+    co_await std::move(waiting);
+    heeding_elevation_ = false;
+    refresh_commands();
+    show_lifted_mark();
+}
+
+// The mark of the helper with the rights of an administrator at the foot, before the queue's,
+// while it runs; gone, it takes no room.
+void Screen::show_lifted_mark() {
+    const bool running = operations_->elevation()->running();
+    const bool shown = lifted_mark_->parent() != nullptr;
+
+    if (running == shown || bar_ == nullptr || queue_mark_ == nullptr) return;
+
+    if (!running) {
+        (void)bar_->children().remove(*lifted_mark_);
+
+        return;
+    }
+
+    std::size_t at = 0;
+
+    for (const tal::Node& one : bar_->children()) {
+        if (&one == queue_mark_) break;
+
+        ++at;
+    }
+
+    (void)bar_->children().insert(at, lifted_mark_);
+}
+
 // Puts the copy or move (`kind`) of `entries` into `to` in the queue, keeping `to` among the
 // earlier targets. A folder that is not there is made first when the person says so.
 tal::Task<void> Screen::aim(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
@@ -3081,6 +3144,7 @@ void Screen::make_parts() {
     hooks_.add(actions_->on<LibraryRemovalAsked>([this](LibraryRemovalAsked& what) { show_removal(what.root); }));
     hooks_.add(actions_->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { logins_->forgetting(what.share); }));
     hooks_.add(actions_->on<NamingShown>([this](NamingShown& what) { show_naming(what); }));
+    hooks_.add(actions_->on<LiftChanged>([this](LiftChanged&) { heed_elevation(); }));
     hooks_.add(actions_->on<EditAsked>([this](EditAsked& what) { works_.run(edit_files(what.files)); }));
 }
 

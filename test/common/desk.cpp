@@ -396,7 +396,8 @@ tal::Task<void> Slow::change(const tal::Path& what, tal::fs::Changing how) {
     co_await std::move(changing);
 }
 
-// Makes a link at `where` to `onto` on the disk in memory, unless it lies where changes are refused.
+// Makes a link at `where` to `onto` on the disk in memory, unless it lies where changes are
+// refused.
 tal::Task<void> Slow::link(const tal::Path& where, const tal::Path& onto) {
     const tal::Path made = where;
     const tal::Path target = onto;
