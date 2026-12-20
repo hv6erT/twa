@@ -154,6 +154,8 @@ public:
 
     [[nodiscard]] std::vector<tal::fs::Binned> binned_marked() const;
 
+    [[nodiscard]] const tal::fs::Binned* binned_of(const tal::fs::Entry& one) const;
+
     [[nodiscard]] std::uint64_t binned_size() const;
 
     void restore_chosen();
@@ -440,8 +442,6 @@ private:
     [[nodiscard]] std::vector<tal::fs::Entry> in_order(std::vector<tal::fs::Entry> entries) const;
 
     void lay_rows(std::vector<tal::fs::Entry> entries);
-
-    [[nodiscard]] const tal::fs::Binned* binned_of(const tal::fs::Entry& one) const;
 
     tal::Task<void> enter_aside(tal::Path one);
 

@@ -110,9 +110,6 @@ constexpr std::size_t most_choices = 6;
 // Whether `one` is a folder, or a link to one.
 bool foldered(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder); }
 
-// The name of `one` as the card shows it: the last part, or the whole path for a root.
-std::string named(const tal::fs::Entry& one) { return one.where.name().empty() ? one.where.text() : std::string{one.where.name()}; }
-
 // Whether `change` is of the entry at `where`.
 bool touches(const Change& change, const tal::Path& where) {
     return std::any_of(change.paths.begin(), change.paths.end(), [&where](const tal::Path& one) { return one.same(where); });
@@ -167,7 +164,9 @@ std::string PropertiesCard::title() const {
 
     if (entries_.size() > 1) return said::sheet::title() + ": " + said::info::count(entries_.size(), std::to_string(entries_.size()));
 
-    return said::sheet::title() + ": " + named(entries_.front());
+    const tal::Path place = !binned_.empty() && binned_.front() ? binned_.front()->trashed.from : entries_.front().where;
+
+    return said::sheet::title() + ": " + (place.name().empty() ? place.text() : std::string{place.name()});
 }
 
 // The card as the layout keeps it: its kind and id, the entry, the card followed, the filter, the
@@ -1019,9 +1018,22 @@ tal::Task<void> PropertiesCard::show_looked(std::vector<tal::Path> where, std::u
 // follows, and what they are is read anew (`read`), a single one also as an item of a library
 // (`read_item`); an entry shown before keeps what it was meanwhile, so that its rows stay put. Two
 // files other than before are compared, only their different rows in sight, side A chosen, and when
-// they are of one size, whether their bytes are the same is found (`compare_bytes`).
+// they are of one size, whether their bytes are the same is found (`compare_bytes`). Entries of the
+// system's trash keep what the trash tells of them (`FolderCard::binned_of`): their name and place
+// from before, read only.
 void PropertiesCard::hold(std::vector<tal::fs::Entry> entries) {
     std::vector<std::optional<tal::meta::Description>> kept(entries.size());
+    const FolderCard* from = source();
+
+    // Entries of the system's trash, as the trash tells of them: shown as they were before.
+    binned_.clear();
+
+    for (const tal::fs::Entry& one : entries) {
+        const tal::fs::Binned* held = from != nullptr && from->in_trash() ? from->binned_of(one) : nullptr;
+
+        binned_.push_back(held != nullptr ? std::optional<tal::fs::Binned>{*held} : std::nullopt);
+    }
+
     const bool same = entries.size() == entries_.size() && std::equal(entries.begin(), entries.end(), entries_.begin(), [](const tal::fs::Entry& left, const tal::fs::Entry& right) { return left.where.same(right.where); });
 
     for (std::size_t at = 0; at < entries.size(); ++at)
@@ -1299,6 +1311,7 @@ void PropertiesCard::make_sheet() {
         one.others_open = others_open_;
         one.album_whole = album_whole_;
         one.brainz = at < brainz_.size() && brainz_[at].state != Brainz::State::none ? &brainz_[at] : nullptr;
+        one.binned = at < binned_.size() && binned_[at] ? &*binned_[at] : nullptr;
 
         if (entries_.size() == 1 && item_) {
             const Recognized* seen = known != nullptr && known->folder().same(item_->where.parent()) ? known->of(item_->where.name()) : nullptr;
@@ -1336,6 +1349,9 @@ void PropertiesCard::make_sheet() {
     }
 
     base_ = comparing() ? comparison_of(sources[0], sources[1], same_bytes_) : sheet_of(sources);
+
+    // What lies in the system's trash is only read: it changes once it is given back.
+    if (std::any_of(sources.begin(), sources.end(), [](const SheetSource& one) { return one.binned != nullptr; })) base_ = frozen(std::move(base_));
     sheet_ = base_;
     changed_.clear();
 

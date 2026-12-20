@@ -524,18 +524,27 @@ std::vector<SheetChoice> orientations() {
     return made;
 }
 
-// The section of the file on the disk, in groups: the file (its name, a text for one entry; its
-// folder, kind with the type its content tells, size with its bytes, the target of a link), its
-// days (the last change a date, the birth where it is known) and its rights (three octal digits)
-// or else its attributes (flags).
-SheetSection file_section(const tal::fs::Entry& entry, const tal::meta::Description* described) {
+// Where the entry of `source` is known to be: for one of the system's trash, where it was before it
+// was thrown away (the trash keeps it under a name of its own, as $R… on Windows); else where it
+// is.
+tal::Path known_place(const SheetSource& source) { return source.binned != nullptr ? source.binned->trashed.from : source.entry.where; }
+
+// The section of the file on the disk of `source`, in groups: the file (its name, a text for one
+// entry; its folder, kind with the type its content tells, size with its bytes, the target of a
+// link), its days (the last change a date, the birth where it is known, and for an entry of the
+// trash when it was thrown away) and its rights (three octal digits) or else its attributes
+// (flags). An entry of the trash is named and placed as it was before (`known_place`).
+SheetSection file_section(const SheetSource& source) {
+    const tal::fs::Entry& entry = source.entry;
+    const tal::meta::Description* described = source.described;
+    const tal::Path place = known_place(source);
     SheetGroup file{said::sheet::groups::file(), {}};
     SheetGroup days{said::sheet::groups::dates(), {}};
     SheetGroup rights{entry.rights ? said::sheet::groups::rights() : said::sheet::groups::attributes(), {}};
-    const std::string name = entry.where.name().empty() ? entry.where.text() : std::string{entry.where.name()};
+    const std::string name = place.name().empty() ? place.text() : std::string{place.name()};
 
     file.rows.push_back(SheetRow{"file.name", said::info::names::name(), name, {}, RowKind::text, name});
-    file.rows.push_back(SheetRow{"file.where", said::info::names::where(), entry.where.parent().text(), {}, RowKind::read});
+    file.rows.push_back(SheetRow{"file.where", said::info::names::where(), place.parent().text(), {}, RowKind::read});
     file.rows.push_back(SheetRow{"file.kind", said::info::names::kind(), kind_of(entry), described != nullptr ? described->type : std::string{}, RowKind::read});
 
     if (!foldered(entry)) {
@@ -549,6 +558,9 @@ SheetSection file_section(const tal::fs::Entry& entry, const tal::meta::Descript
     days.rows.push_back(SheetRow{"file.modified", said::info::names::modified(), stamp(entry.modified), {}, RowKind::date, stamp(entry.modified)});
 
     if (entry.created) days.rows.push_back(SheetRow{"file.created", said::info::names::created(), stamp(*entry.created), {}, RowKind::read});
+
+    if (source.binned != nullptr && source.binned->thrown != std::chrono::system_clock::time_point{})
+        days.rows.push_back(SheetRow{"file.thrown", said::folder::thrown(), stamp(source.binned->thrown), {}, RowKind::read});
 
     if (entry.rights) {
         rights.rows.push_back(SheetRow{"file.rights", said::info::names::rights(), rights_said(*entry.rights), {}, RowKind::number, octal_said(*entry.rights)});
@@ -1315,7 +1327,8 @@ SheetHead head_of(const SheetSource& source) {
     const Nfo* nfo = source.item != nullptr && source.item->described ? &*source.item->described : nullptr;
     const std::string own = one != nullptr ? tagged(*one, {"title"}) : std::string{};
     const std::string nfo_title = nfo != nullptr ? nfo_value(*nfo, Field::nfo_title) : std::string{};
-    const std::string name = source.entry.where.name().empty() ? source.entry.where.text() : std::string{source.entry.where.name()};
+    const tal::Path place = known_place(source);
+    const std::string name = place.name().empty() ? place.text() : std::string{place.name()};
     const Medium medium = one != nullptr ? medium_of(*one) : Medium::none;
 
     made.title = !nfo_title.empty() ? nfo_title : !own.empty() ? own : name;
@@ -1813,6 +1826,19 @@ const SheetRow* row_in(const PropertySheet& sheet, const std::string& key) {
     return nullptr;
 }
 
+// `sheet` read only, as for entries of the system's trash: every row that could be changed only
+// read, and the rows that do something (`RowKind::action`) gone.
+PropertySheet frozen(PropertySheet sheet) {
+    for (SheetSection& section : sheet.sections)
+        for (SheetGroup& group : section.groups) {
+            std::erase_if(group.rows, [](const SheetRow& row) { return row.kind == RowKind::action; });
+
+            for (SheetRow& row : group.rows) row.kind = RowKind::read;
+        }
+
+    return sheet;
+}
+
 // The sheet of `source`: its head (`head_of`), the sections of its media as far as its
 // description tells them (`media_sections`), those of its item when it is one (the description,
 // the numbers, the files and the poster, the seasons of a series, the twins), the file on the disk,
@@ -1843,7 +1869,7 @@ PropertySheet sheet_of(const SheetSource& source) {
         if (std::optional<SheetSection> review = review_section(source)) made.sections.push_back(std::move(*review));
     }
 
-    made.sections.push_back(file_section(source.entry, source.described));
+    made.sections.push_back(file_section(source));
 
     if (!foldered(source.entry)) made.sections.back().groups.push_back(sums_group(source));
 
@@ -1876,7 +1902,7 @@ PropertySheet sheet_of(const std::vector<SheetSource>& sources) {
 
         if (one.described != nullptr) sheet.sections = media_sections(one);
 
-        sheet.sections.push_back(file_section(one.entry, one.described));
+        sheet.sections.push_back(file_section(one));
         sheets.push_back(std::move(sheet));
     }
 

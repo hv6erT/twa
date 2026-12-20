@@ -111,11 +111,14 @@ struct SheetSource {
     const Brainz* brainz = nullptr;
     std::string imdb_rating{};
     std::optional<bool> best{};
+    const tal::fs::Binned* binned = nullptr;
 };
 
 [[nodiscard]] PropertySheet sheet_of(const SheetSource& source);
 
 [[nodiscard]] PropertySheet sheet_of(const std::vector<SheetSource>& sources);
+
+[[nodiscard]] PropertySheet frozen(PropertySheet sheet);
 
 [[nodiscard]] const SheetRow* row_in(const PropertySheet& sheet, const std::string& key);
 

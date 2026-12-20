@@ -21,6 +21,7 @@
 #include "desk.hpp"
 #include "folder.hpp"
 #include "operations.hpp"
+#include "properties.hpp"
 #include "said.hpp"
 #include "screen.hpp"
 #include "workspace.hpp"
@@ -234,6 +235,68 @@ TRIAL("Trash: an entry given back where it was, taken back and given back again"
 
     OUGHT(there(desk, "/home/A/inner"));
     SAME(card.rows()->rows(), std::size_t{1});
+}
+
+// The properties of an entry of the trash name it and place it as it was before it was thrown away,
+// not as the trash keeps it, tell when it was thrown away, and are only read: nothing in the trash
+// changes, and nothing can be done to it from them.
+TRIAL("Trash: the properties of an entry, as it was, only read") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    furnish(desk);
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.folder(1);
+
+    throw_away(desk, scene, card, "b.txt");
+    card.go(twa::trash_place());
+    settle(desk, scene);
+    card.point("b.txt");
+    scene.wait(0ms);
+
+    OUGHT(card.current().has_value() && !card.current()->where.parent().same(Path{"/home"}));
+
+    shown.screen->commands().find("properties")->run();
+    settle(desk, scene);
+
+    twa::PropertiesCard* shown_card = nullptr;
+
+    for (twa::Card* one : shown.screen->workspace().cards())
+        if (auto* properties = dynamic_cast<twa::PropertiesCard*>(one)) shown_card = properties;
+
+    OUGHT(shown_card != nullptr);
+
+    if (shown_card == nullptr) return;
+
+    const twa::PropertySheet& sheet = shown_card->sheet();
+    const twa::SheetRow* name = twa::row_in(sheet, "file.name");
+    const twa::SheetRow* where = twa::row_in(sheet, "file.where");
+    const twa::SheetRow* thrown = twa::row_in(sheet, "file.thrown");
+
+    OUGHT(name != nullptr && where != nullptr && thrown != nullptr);
+
+    if (name == nullptr || where == nullptr || thrown == nullptr) return;
+
+    SAME(name->value, std::string{"b.txt"});
+    SAME(where->value, std::string{"/home"});
+    OUGHT(!thrown->value.empty());
+    SAME(sheet.head.title, std::string{"b.txt"});
+
+    for (const twa::SheetSection& section : sheet.sections)
+        for (const twa::SheetGroup& group : section.groups)
+            for (const twa::SheetRow& row : group.rows) {
+                OUGHT(row.kind == twa::RowKind::read);
+                SAME(shown_card->state_of(row), twa::RowState::read);
+            }
+
+    card.go(Path{"/home"});
+    settle(desk, scene);
+    card.point("c.txt");
+    settle(desk, scene);
+
+    OUGHT(twa::row_in(shown_card->sheet(), "file.thrown") == nullptr);
+    SAME(twa::row_in(shown_card->sheet(), "file.name")->kind, twa::RowKind::text);
 }
 
 // Del in the trash removes an entry for good, asking first in the class "error" with Cancel

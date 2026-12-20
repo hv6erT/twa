@@ -341,6 +341,7 @@ private:
     tal::Port<tal::fs::Files> files_;
     std::vector<tal::fs::Entry> entries_;
     std::vector<std::optional<tal::meta::Description>> described_;
+    std::vector<std::optional<tal::fs::Binned>> binned_;
     std::size_t read_ = 0;
     std::optional<Item> item_;
     std::vector<Telecast> telecasts_;
