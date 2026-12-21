@@ -144,7 +144,7 @@ MainMenu::MainMenu(tal::MenuBar& bar, const Commands& commands) : bar_(bar), com
         {said::mainmenu::view(),
          {command("filter"), command("hidden"), command("tree"), line(), sub(said::mainmenu::sort(), {command("sort-name"), command("sort-size"), command("sort-modified"), command("sort-created"), command("sort-title"), command("sort-year"),
                                        command("sort-extent"), command("sort-format"), line(), command("sort-next"), command("sort-reverse")}), command("folder-refresh"), command("folder-sizes"), line(),
-          sub(said::mainmenu::go(), {command("folder-back"), command("folder-forward"), command("folder-up"), command("folder-go"), line(), command("history")}),
+          sub(said::mainmenu::go(), {command("folder-back"), command("folder-forward"), command("folder-up"), command("folder-go"), command("trash-go"), line(), command("history")}),
           sub(said::mainmenu::window(),
               {command("card-new"), command("console-new"), command("card-close"), command("card-next"), command("card-previous"), line(), command("pane-next"), command("pane-previous"),
                sub(said::mainmenu::pane(), std::move(panes)), line(), command("unfollow")}),

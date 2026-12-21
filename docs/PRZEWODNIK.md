@@ -214,8 +214,8 @@ nie trafiają.
 
 ## Kosz systemu
 
-Kosz systemu otwiera się z „Tego komputera”, z jego miejsca w drzewie za folderami systemu i ze
-„✕ Kosz” na prawym końcu stopki ekranu. Pokazuje jedną listą to, co trzymają kosze wszystkich
+Kosz systemu otwiera się z „Tego komputera”, z jego miejsca w drzewie za folderami systemu i z
+menu Widok › Przejdź › Kosz. Pokazuje jedną listą to, co trzymają kosze wszystkich
 dysków lokalnych: każdą pozycję pod nazwą, którą miała, skąd ją wyrzucono, kiedy (najświeższe na
 górze) i ile waży, folder razem z zawartością; „..” wraca do „Tego komputera”. Kosz odświeża się
 sam, także gdy zmieni go inny program.

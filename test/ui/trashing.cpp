@@ -123,9 +123,9 @@ std::string cell(const FolderCard& card, std::size_t row, std::size_t column) { 
 // The trash shows the entries the newest first, by the names they had, with where they were, when
 // they were thrown away and their size (a folder's whole), "Restore" and "Empty the trash" at the
 // foot of the card; an entry's path as text is where it was, its name the one it had; ".." leads
-// back to this computer, the cursor on the trash. The icon at the foot of the screen takes the
-// active folder card there, and the tree shows it among the favourites.
-TRIAL("Trash: reached from this computer, the foot and the tree; what it holds, where from, when") {
+// back to this computer, the cursor on the trash. "Trash" in View › Go takes the active folder card
+// there, and the tree shows it among the favourites.
+TRIAL("Trash: reached from this computer, the menu and the tree; what it holds, where from, when") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
 
@@ -183,11 +183,9 @@ TRIAL("Trash: reached from this computer, the foot and the tree; what it holds, 
     card.go(Path{"/home"});
     settle(desk, scene);
 
-    const std::optional<Spot> icon = scene.where("✕ " + twa::said::commands::trash_go());
+    OUGHT(!scene.where("✕ " + twa::said::commands::trash_go()).has_value());
 
-    OUGHT(icon.has_value());
-
-    scene.click(*icon);
+    shown.screen->commands().find("trash-go")->run();
     settle(desk, scene);
 
     OUGHT(card.in_trash());

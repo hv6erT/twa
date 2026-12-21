@@ -305,11 +305,9 @@ TRIAL("Screen: a pane chosen by keys and the mouse") {
 
 // "+" on a pane's strip adds a card of that pane's folder there. F7 shows the card of the queue (◆
 // on its strip) and later goes to it from another pane. The foot of the screen holds the commonest
-// commands two cells apart, and the queue, Options and the icon of the system's trash at its right
-// end, nothing to open in another pane nor Del: a click on Options shows the card of the options,
-// one on the trash's icon shows the trash in a new card of the active pane (that of the queue is no
-// folder card). The bar over the panes holds "⊞ Layout" near its right end, which a click opens the
-// window of layouts with.
+// commands two cells apart, and the queue and Options at its right end, no trash, nothing to open
+// in another pane nor Del: a click on Options shows the card of the options. The bar over the panes
+// holds "⊞ Layout" near its right end, which a click opens the window of layouts with.
 TRIAL("Screen: the strips of cards and the foot of the screen with the mouse") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
@@ -350,21 +348,13 @@ TRIAL("Screen: the strips of cards and the foot of the screen with the mouse") {
     const int jobs = column_of(scene, 29, "F7");
 
     OUGHT(foot.find(twa::said::commands::palette() + "    ") != std::string::npos || foot.find(twa::said::commands::palette() + "   ") != std::string::npos);
-    const int bin = column_of(scene, 29, "✕ " + twa::said::commands::trash_go());
 
     OUGHT(options > 95);
-    OUGHT(bin > options);
     OUGHT(jobs > 80 && jobs < options);
+    OUGHT(foot.find(twa::said::commands::trash_go()) == std::string::npos);
     OUGHT(foot.find(twa::said::commands::layouts()) == std::string::npos);
     OUGHT(foot.find("Alt+O") == std::string::npos);
     OUGHT(foot.find("Del") == std::string::npos);
-
-    scene.click({bin, 29});
-    QUIETED(desk.loop);
-
-    const auto* binned = dynamic_cast<const twa::FolderCard*>(space.active()->card());
-
-    OUGHT(binned != nullptr && binned->in_trash());
 
     scene.click({options + 4, 29});
     scene.wait(0ms);

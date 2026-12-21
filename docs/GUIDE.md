@@ -215,7 +215,7 @@ and clears them; the visits are kept with the layout on this computer and go now
 ## The system's trash
 
 The trash of the system opens from "This computer", from its place in the tree after the system's
-folders, and from "✕ Trash" at the right end of the foot of the screen. It shows what all the
+folders, and from View › Go › Trash. It shows what all the
 local disks hold in their trash in one list: each entry by the name it had, where it was, when it
 was thrown away (the newest first) and its size, a folder with all it holds; ".." leads back to
 "This computer". It follows the trash as it changes, also by other programs.

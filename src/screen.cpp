@@ -268,9 +268,6 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     queue_mark_ = &bar.children().add<Shortcut>(commands_.find("queue"));
     (void)bar.children().add<Shortcut>(commands_.find("options"));
 
-    // The trash's icon says its name only where the foot has room to spare.
-    (void)bar.children().add<Shortcut>(commands_.find("trash-go"), 120);
-
     const Restored restoring = options_->restored();
     bool laid = false;
 
