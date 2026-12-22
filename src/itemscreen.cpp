@@ -34,8 +34,9 @@ namespace twa {
 // the `.twa` of a library asks first (`FileActions::ask_about_den`). Nothing goes into what the
 // queue works on (`Operations::encloses`), and nothing it works on moves or comes into a library
 // (`Operations::occupies`). Into an archive, or moved out of one, the archive is written anew
-// (`Operations::rewrite`).
-tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
+// (`Operations::rewrite`). The clashes of an operation put straight into the queue are settled
+// ahead as `clashing` says, when it does (`Operation::settle_clashes`).
+tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to, std::optional<Answer> clashing) {
     if (operations_->encloses(to)) co_return;
 
     // A copy out of an archive locked by a password asks for it first, and the copy holds the key
@@ -89,7 +90,11 @@ tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Fi
         });
     }
 
-    if (!binned.empty()) (void)operations_->add(kind == Operation::Kind::move ? Operation::Kind::restore : Operation::Kind::copy, files, std::move(binned), to);
+    if (!binned.empty()) {
+        const std::shared_ptr<Operation> made = operations_->add(kind == Operation::Kind::move ? Operation::Kind::restore : Operation::Kind::copy, files, std::move(binned), to);
+
+        if (made != nullptr && clashing) made->settle_clashes(*clashing);
+    }
 
     if (entries.empty()) co_return;
 
@@ -181,6 +186,8 @@ tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Fi
         const std::shared_ptr<Operation> made = operations_->add(kind, files, std::move(entries), to);
 
         if (made != nullptr && key.held()) made->hold(std::move(key));
+
+        if (made != nullptr && clashing) made->settle_clashes(*clashing);
 
         co_return;
     }

@@ -109,6 +109,10 @@ public:
 
     void set_receiving(bool on);
 
+    void set_sent_here(bool on);
+
+    [[nodiscard]] bool sent_here() const { return sent_here_; }
+
     [[nodiscard]] bool receiving() const { return receiving_; }
 
     void set_leaning(std::optional<bool> down);
@@ -217,6 +221,7 @@ private:
     std::size_t number_ = 0;
     std::optional<Target> target_;
     bool receiving_ = false;
+    bool sent_here_ = false;
     std::optional<bool> leaning_;
     std::optional<Spring> spring_;
     std::vector<std::string> hints_;

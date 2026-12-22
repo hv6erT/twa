@@ -112,7 +112,8 @@ and sends its file to the trash. Ctrl+D switches to both at once, to change them
 | Alt+K | the path as text to the clipboard (Copy name, in the Edit menu, the name) |
 | Ctrl+N, F2 | a new folder, rename |
 | F4, Shift+F4 | edit the file (or the marked ones), a new empty file named on the spot and edited |
-| Alt+J | link to… (a .lnk shortcut or a symbolic link) |
+| Alt+C, Alt+M | copy to…, move to…: the target in a line at the foot of the card |
+| Alt+J | paste link: links here to what was copied (a .lnk shortcut or a symbolic link) |
 | Alt+X | eject the removable medium (a pen drive, a card, a disc, a disk on USB) |
 | Shift+Enter | open with a program of your choice, "always" for the extension |
 | Alt+D | the tree of folders |
@@ -134,9 +135,8 @@ the marked ones at once, in the editor chosen in Options → Opening (in a twa c
 vim), else in the system's (Windows: its "Edit"; Linux: $VISUAL, $EDITOR, or the program of plain
 text); when there is none, twa asks for a program once. Shift+F4 makes a new empty file named on
 the spot, as Ctrl+N does a folder, and opens it in the editor; Ctrl+Z takes it back while it is
-still empty. "Link to…" (Alt+J) makes links to the marked entries, or to the one under the cursor,
-in the folder beside, as "Copy to" does: for one entry the field holds the link's whole path, so its
-name can be changed there. On Windows a .lnk shortcut, which needs no rights, or a symbolic link
+still empty. "Paste link" (Alt+J) makes links, in the folder shown, to what was copied with Ctrl+C.
+On Windows a .lnk shortcut, which needs no rights, or a symbolic link
 (which Windows allows in the developer mode or to an administrator; refused, twa offers a shortcut
 instead); elsewhere a symbolic link. A name taken is passed over. Entries dropped in a folder offer
 "Link here", and dropped with Alt held they are linked at once. Ctrl+Z takes the links back. Eject (Alt+X, in
@@ -156,8 +156,15 @@ is read again by itself.
 
 ## Operations and the journal
 
-Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste; Alt+C and Alt+M copy and move to a folder you
-choose; entries carried with the mouse to a folder go there. The words by the pointer say what you
+Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste. "Copy to…" (Alt+C) and "Move to…" (Alt+M) open a line
+at the foot of the card, where the filter's stands too, with the folder of another pane or the last
+target; "Unpack to…" and "Restore to…" have the same line. Beside each entry the card says what
+becomes of it there: new, already there (older, newer, the same), or that it cannot go. The target
+is typed, chosen from the folders offered (↓), from the window of the folders (F3) or by a click on
+another pane, which then says "◂ target"; with Tab the card itself shows the target, to walk to it
+where there is no room for a second pane (Ctrl+Enter copies, Tab goes back). ⋯ (Alt+S) settles ahead
+what is already there: ask, replace, skip or keep both. Enter makes a folder that is not there.
+Entries carried with the mouse to a folder go there. The words by the pointer say what you
 carry and where it goes ("2 items → Films"): green over a place that takes it, red over the trash,
 grey where a drop does nothing; the rows carried are dimmed meanwhile. While they are carried a
 list moves by itself at its first or last row (an arrow on the edge says so), the wheel turns it

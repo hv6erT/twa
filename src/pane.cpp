@@ -253,6 +253,15 @@ void Pane::set_target(std::optional<Target> one) {
 // Whether the pane takes entries carried over it (to copy or move them to its folder).
 void Pane::set_receiving(bool on) { receiving_ = on; }
 
+// Whether the folder the pane shows is the target of a sending by the line of a card elsewhere,
+// said at the end of the strip (in the part "aimed").
+void Pane::set_sent_here(bool on) {
+    if (sent_here_ == on) return;
+
+    sent_here_ = on;
+    repaint();
+}
+
 // Which way the list of the view moves under something carried: down (true), up, or none; the
 // arrow at that end of the bar shows it.
 void Pane::set_leaning(std::optional<bool> down) {
@@ -437,6 +446,14 @@ void Pane::outline(tal::Canvas& box) const {
 
             box.shade(tal::Area{{one.x, 0}, {filled, 1}}, look("spring", states));
         }
+    }
+
+    // The target of a sending by the line of a card in another pane: said at the end of the strip.
+    if (sent_here_) {
+        const std::string said = " " + said::sending::aimed() + " ";
+        const int needed = tal::text::width(said, rendering());
+
+        if (wide > needed + 4) (void)box.put({wide - 1 - needed, 0}, said, look("aimed"));
     }
 
     if (const std::optional<Track> along = track()) {
@@ -634,8 +651,9 @@ void Pane::set_view() {
 // `AboutAsked`, `PlaceAsked`, `GoAsked`, `FinishAsked`, `LoginAsked`, `PlaceForgetAsked`,
 // `Journaled`, `RevertAsked`, `ReturnAsked`), entries of the trash asked to be given back and the
 // trash asked to be emptied (`RestoreAsked`, `TrashEmptyAsked`), entries of an archive asked to be
-// unpacked (`UnpackAsked`), the password of an archive asked for (`PasswordAsked`) and a card that
-// follows asking for one of another kind (`RefitAsked`).
+// unpacked (`UnpackAsked`), the password of an archive asked for (`PasswordAsked`), a card that
+// follows asking for one of another kind (`RefitAsked`), and the line of a sending changed, given
+// or asking for the window of the folders (`SendingChanged`, `SendingGiven`, `TargetBrowseAsked`).
 void Pane::listen() {
     heard_.clear();
 
@@ -676,6 +694,9 @@ void Pane::listen() {
         heard_.push_back(one->on<TrashEmptyAsked>([this](TrashEmptyAsked& what) { notify(what); }));
         heard_.push_back(one->on<UnpackAsked>([this](UnpackAsked& what) { notify(what); }));
         heard_.push_back(one->on<PasswordAsked>([this](PasswordAsked& what) { notify(what); }));
+        heard_.push_back(one->on<SendingChanged>([this](SendingChanged& what) { notify(what); }));
+        heard_.push_back(one->on<SendingGiven>([this](SendingGiven& what) { notify(what); }));
+        heard_.push_back(one->on<TargetBrowseAsked>([this](TargetBrowseAsked& what) { notify(what); }));
     }
 }
 

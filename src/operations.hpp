@@ -277,6 +277,8 @@ public:
 
     void answer_all(Question::Concern concern, Answer chosen);
 
+    void settle_clashes(Answer chosen);
+
     void cancel();
 
     void pause();

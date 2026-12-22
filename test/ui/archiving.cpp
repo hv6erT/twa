@@ -294,6 +294,73 @@ TRIAL("Archives: unpacked here and into a folder of its name from the menu of th
 
 }
 
+// "Unpack to…" gives its target in the line of the card: for the archive itself, how much it holds
+// and how much of that is there already, into a folder made when it is not there; in the archive,
+// what becomes of each entry chosen, one that cannot be unpacked passed over.
+TRIAL("Archives: Unpack to in the line of the card, whole and entry by entry") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    furnish(desk);
+    desk.make_folder("/home/out");
+    desk.write_file("/home/out/notes.txt", "mine");
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.folder();
+    const auto known = [&] {
+        UNTIL(desk.loop, card.sending() && card.sending()->there != twa::Sending::There::reading);
+        settle(desk, scene);
+    };
+    const auto start = [&] {
+        shown.screen->refresh_commands();
+        shown.screen->commands().find("unpack-to")->run();
+        settle(desk, scene);
+    };
+
+    card.point("pack.tar");
+    settle(desk, scene);
+    start();
+
+    OUGHT(card.sending().has_value() && card.sending()->whole);
+
+    card.send_to("/home/out");
+    known();
+
+    SAME(cell(card, *row_named(card, "pack.tar"), 1), twa::said::sending::holds(3, "3") + " · " + twa::said::sending::clashes(1, "1"));
+
+    card.send_to("/home/fresh");
+    known();
+
+    SAME(cell(card, *row_named(card, "pack.tar"), 1), twa::said::sending::holds(3, "3"));
+
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    SAME(text_at(desk, "/home/fresh/notes.txt"), std::optional<std::string>{"Hastings"});
+    SAME(text_at(desk, "/home/fresh/films/kino.txt"), std::optional<std::string>{"Poirot"});
+
+    card.go(Path{"/home/pack.tar"});
+    settle(desk, scene);
+
+    for (const char* name : {"notes.txt", "evil.txt"}) {
+        card.point(name);
+        card.toggle();
+    }
+
+    start();
+    card.send_to("/home/out");
+    known();
+
+    OUGHT(cell(card, *row_named(card, "notes.txt"), 1).starts_with(twa::said::sending::exists()));
+    OUGHT(cell(card, *row_named(card, "evil.txt"), 1).starts_with(twa::said::sending::skips()));
+
+    card.set_clashing(twa::Clashing::replace);
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    SAME(text_at(desk, "/home/out/notes.txt"), std::optional<std::string>{"Hastings"});
+}
+
 // A file of an archive opened is unpacked first into twa's folder aside, and the copy opens.
 TRIAL("Archives: a file of an archive opened from the folder aside") {
     Desk desk;

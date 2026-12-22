@@ -38,6 +38,7 @@
 #include "naming.hpp"
 #include "operations.hpp"
 #include "recall.hpp"
+#include "sending.hpp"
 #include "shelving.hpp"
 #include "contents.hpp"
 #include "systemtrash.hpp"
@@ -87,6 +88,13 @@ struct PasswordAsked : tal::Event {
     tal::Path archive;
     tal::Path to;
     After after;
+};
+
+struct TargetBrowseAsked : tal::Event {
+    TargetBrowseAsked(std::weak_ptr<FolderCard> asking, tal::Path from) : card(std::move(asking)), folder(std::move(from)) {}
+
+    std::weak_ptr<FolderCard> card;
+    tal::Path folder;
 };
 
 struct TrashEmptyAsked : tal::Event {
@@ -240,7 +248,7 @@ public:
 
     void ask_go_to();
 
-    [[nodiscard]] const Recognition* recognition() const { return delve_ ? nullptr : shelf_.recognition(); }
+    [[nodiscard]] const Recognition* recognition() const { return delve_ || (sending_ && !sending_->viewing) ? nullptr : shelf_.recognition(); }
 
     [[nodiscard]] bool music() const;
 
@@ -408,6 +416,32 @@ public:
 
     void search(std::string_view start);
 
+    void begin_sending(Sending one);
+
+    [[nodiscard]] const std::optional<Sending>& sending() const { return sending_; }
+
+    [[nodiscard]] const std::vector<Outcome>& outcomes() const { return outcomes_; }
+
+    [[nodiscard]] std::optional<std::uint64_t> target_room() const { return target_room_; }
+
+    void send_to(std::string target, bool typed = false);
+
+    void set_clashing(Clashing how);
+
+    void open_sending_options(bool open);
+
+    void view_target(bool on);
+
+    void give_sending();
+
+    void end_sending();
+
+    void browse_target();
+
+    void set_narrow(bool on);
+
+    [[nodiscard]] bool narrow() const { return narrow_; }
+
 private:
     class Rows;
 
@@ -509,6 +543,14 @@ private:
 
     void end_naming(bool back);
 
+    [[nodiscard]] tal::Task<void> read_target(tal::Path to, std::uint64_t generation, bool typed);
+
+    void foresee();
+
+    void come_home();
+
+    void tell_sending() const;
+
     bool begin_making(bool file);
 
     tal::Port<tal::fs::Files> files_;
@@ -573,6 +615,14 @@ private:
     std::shared_ptr<FolderReach> reach_;
     FolderShelf shelf_;
     std::optional<Naming> naming_;
+    std::optional<Sending> sending_;
+    std::vector<Outcome> outcomes_;
+    std::optional<std::uint64_t> target_room_;
+    std::uint64_t targeting_ = 0;
+    std::vector<std::string> home_marks_;
+    std::optional<tal::Path> returning_;
+    bool narrow_ = false;
+    tal::Scope targets_;
     bool stale_ = false;
     std::optional<std::string> stale_cursor_;
     tal::Hooks parts_;
@@ -653,6 +703,12 @@ public:
 
     [[nodiscard]] const std::array<tal::Field*, 5>& condition_fields() const { return terms_; }
 
+    [[nodiscard]] tal::Field* target_field() const { return target_; }
+
+    [[nodiscard]] tal::Select* clashing_choice() const { return clashing_; }
+
+    [[nodiscard]] bool typing_target() const;
+
     [[nodiscard]] tal::Column* notice() const { return noticing_ ? notice_.get() : nullptr; }
 
 private:
@@ -678,6 +734,24 @@ private:
     [[nodiscard]] Conditions conditions_given() const;
 
     void light_switches();
+
+    void sync_sending();
+
+    void open_sending();
+
+    void close_sending();
+
+    void take_send_key(tal::KeyEvent& what);
+
+    void take_viewing_key(tal::KeyEvent& what);
+
+    void show_sending();
+
+    void drop_offers();
+
+    [[nodiscard]] tal::Task<void> list_folders(tal::Path folder);
+
+    [[nodiscard]] std::size_t before_bar() const;
 
     void lift(std::size_t row);
 
@@ -725,12 +799,24 @@ private:
     tal::Field* field_ = nullptr;
     tal::Label* count_ = nullptr;
     std::vector<FilterSwitch*> switches_;
-    tal::Row* conditions_ = nullptr;
+    tal::Column* conditions_ = nullptr;
     std::array<tal::Field*, 5> terms_{};
     FilterKeys keys_;
     Filtering how_;
     bool focusing_ = false;
     tal::Hooks line_hooks_;
+    tal::Row* sending_ = nullptr;
+    tal::Row* sending_options_ = nullptr;
+    tal::Field* target_ = nullptr;
+    FilterSwitch* more_ = nullptr;
+    tal::Select* clashing_ = nullptr;
+    std::shared_ptr<tal::Action> giving_;
+    bool filter_hidden_ = false;
+    bool viewing_ = false;
+    bool choosing_ = false;
+    std::map<std::string, std::vector<std::string>> folders_;
+    tal::Scope lists_;
+    tal::Hooks sending_hooks_;
     tal::Hook typing_;
     tal::Label* status_ = nullptr;
     tal::Label* ordered_ = nullptr;

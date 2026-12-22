@@ -780,8 +780,9 @@ void Workspace::place(std::vector<std::shared_ptr<Pane>> panes, const std::strin
 // `PlaceForgetAsked`, `Journaled`, `RevertAsked`, `ReturnAsked`), entries of the trash asked to be
 // given back and the trash asked to be emptied (`RestoreAsked`, `TrashEmptyAsked`), entries of an
 // archive asked to be unpacked (`UnpackAsked`), the password of an archive asked for
-// (`PasswordAsked`), and a card that follows asking for one of another kind (`RefitAsked`); these
-// all as they are (`relay`).
+// (`PasswordAsked`), a card that follows asking for one of another kind (`RefitAsked`), and the
+// line of a sending changed, given or asking for the window of the folders (`SendingChanged`,
+// `SendingGiven`, `TargetBrowseAsked`); these all as they are (`relay`).
 void Workspace::listen_to(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -796,7 +797,7 @@ void Workspace::listen_to(Pane& pane) {
     }));
     relay<CardMenuAsked, FileOpenAsked, Filtered, OptionAsked, TaskAsked, SaveAsked, LinkGiven, SaveEnded, CheckAsked, ChecksAsked, ReleasesAsked, ReportAsked, SideShowAsked,
           SideTrashAsked, ValuesAsked, TreeOpened, TreePinned, AboutAsked, PlaceAsked, GoAsked, LoginAsked, PlaceForgetAsked, ReturnAsked, RefitAsked, Journaled, RevertAsked,
-          FinishAsked, CardAsked, OpenAsked, RestoreAsked, TrashEmptyAsked, UnpackAsked, PasswordAsked>(hooks, pane);
+          FinishAsked, CardAsked, OpenAsked, RestoreAsked, TrashEmptyAsked, UnpackAsked, PasswordAsked, SendingChanged, SendingGiven, TargetBrowseAsked>(hooks, pane);
 }
 
 // Tells on, as the workspace's own, each event of the kinds `E` the pane `pane` tells, kept by

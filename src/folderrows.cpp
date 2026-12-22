@@ -248,11 +248,13 @@ tal::Entry FolderCard::Rows::entry(std::size_t row, std::size_t column) const {
 // card's filter finds marked "hit"; an entry of the trash by the name it had, one of a library's
 // trash past its days in the part "warn"), then those the card shows (`Columns`): where an entry of
 // the trash was (in the part "hint", as the card says it) and when it was thrown away (past the
-// days in the part "warn"), the size (for a folder what it holds once weighed, "weighing…" while it
-// is, else "<DIR>"; all that a folder of the trash holds; in units, or in bytes with the digits
-// grouped when `bytes`), what a member of an archive takes packed (when the archive tells it), the
-// day of the last change, the day of birth (nothing where the system keeps none), the attributes
-// (the rights as rwxr-xr-x where the system gives them, else R, H and S for read-only, hidden and
+// days in the part "warn"), what becomes of an entry sent somewhere by the line of the card
+// ("clash" when it is already there, "bad" when it cannot go, "hint" while it is not known or when
+// it is passed over), the size (for a folder what it holds once weighed, "weighing…" while it is,
+// else "<DIR>"; all that a folder of the trash holds; in units, or in bytes with the digits grouped
+// when `bytes`), what a member of an archive takes packed (when the archive tells it), the day of
+// the last change, the day of birth (nothing where the system keeps none), the attributes (the
+// rights as rwxr-xr-x where the system gives them, else R, H and S for read-only, hidden and
 // system, "-" for each not set) and why a member of an archive cannot be unpacked (in the part
 // "hint"). A row of a volume (in the view of this computer) has the place, the label, the free
 // room, the size and the fill. Every view of the card shows these same rows.
@@ -315,6 +317,13 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
     switch (column_at(column)) {
         case Column::origin: return tal::Entry{one.origin, "hint", {}, tal::Elide::middle, false};
         case Column::hit: return one.hit ? tal::Entry{one.hit->line, {}, one.hit->marks, tal::Elide::end, false} : tal::Entry{};
+        case Column::outcome: {
+            if (!one.outcome) return tal::Entry{};
+
+            const std::string_view part = one.outcome->tone == Tone::warn ? "clash" : one.outcome->tone == Tone::bad ? "bad" : one.outcome->tone == Tone::pending ? "hint" : "";
+
+            return tal::Entry{one.outcome->said, std::string{part}, {}, tal::Elide::end, false};
+        }
         case Column::thrown: return tal::Entry{one.binned ? tal::text::date(one.binned->thrown, tal::text::Style::stamp) : std::string{}, one.aged ? "warn" : "", {}, tal::Elide::none, false};
         case Column::size: {
             const auto sized = [this](std::uint64_t bytes) { return bytes_ ? tal::text::number(static_cast<double>(bytes), 0) : tal::text::size(bytes); };
@@ -392,6 +401,8 @@ FolderCard::Rows::Column FolderCard::Rows::column_at(std::size_t column) const {
     if (columns_.origin) shown.push_back(Column::origin);
 
     if (columns_.hit) shown.push_back(Column::hit);
+
+    if (columns_.outcome) shown.push_back(Column::outcome);
 
     if (columns_.thrown) shown.push_back(Column::thrown);
 

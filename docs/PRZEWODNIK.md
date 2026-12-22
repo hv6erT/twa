@@ -112,7 +112,8 @@ Ctrl+D przełącza na oba naraz, żeby zmienić je razem, i z powrotem.
 | Alt+K | ścieżka jako tekst do schowka (Kopiuj nazwę w menu Edycja daje nazwę) |
 | Ctrl+N, F2 | nowy folder, zmiana nazwy |
 | F4, Shift+F4 | edycja pliku (albo zaznaczonych), nowy pusty plik nazwany na miejscu i otwarty w edytorze |
-| Alt+J | dowiąż do… (skrót .lnk albo dowiązanie symboliczne) |
+| Alt+C, Alt+M | kopiuj do…, przenieś do…: cel w linii u dołu karty |
+| Alt+J | wklej dowiązanie: dowiązania tutaj do skopiowanych pozycji (skrót .lnk albo dowiązanie symboliczne) |
 | Alt+X | wysunięcie nośnika wymiennego (pendrive'a, karty, płyty, dysku na USB) |
 | Shift+Enter | otwarcie wybranym programem, „zawsze” dla rozszerzenia |
 | Alt+D | drzewo folderów |
@@ -134,9 +135,8 @@ F4 otwiera plik pod kursorem albo zaznaczone naraz w edytorze wskazanym w Opcje 
 twa dla nano czy vima), a bez niego w edytorze systemu (Windows: „Edytuj”; Linux: $VISUAL, $EDITOR
 albo program zwykłego tekstu); gdy go brak, twa raz pyta o program. Shift+F4 tworzy pusty plik nazwany
 na miejscu, jak Ctrl+N folder, i otwiera go w edytorze; Ctrl+Z cofa go, dopóki jest pusty.
-„Dowiąż do…” (Alt+J) tworzy dowiązania do zaznaczonych pozycji albo pozycji pod kursorem w folderze
-obok, jak „Kopiuj do…”; przy jednej pozycji pole trzyma pełną ścieżkę dowiązania, więc można tam
-zmienić jego nazwę. Na Windows to skrót .lnk, który nie wymaga uprawnień, albo dowiązanie symboliczne
+„Wklej dowiązanie” (Alt+J) tworzy w pokazanym folderze dowiązania do pozycji skopiowanych Ctrl+C.
+Na Windows to skrót .lnk, który nie wymaga uprawnień, albo dowiązanie symboliczne
 (Windows pozwala na nie w trybie dewelopera albo administratorowi; po odmowie twa proponuje skrót);
 gdzie indziej dowiązanie symboliczne. Zajęta nazwa jest pomijana. Pozycje upuszczone w folderze dają
 „Utwórz dowiązanie tutaj”, a upuszczone z Alt od razu tworzą dowiązania. Ctrl+Z je cofa. „Wysuń” (Alt+X, w menu Plik
@@ -155,8 +155,15 @@ który zmienia się na dysku, wczytuje się sam na nowo.
 
 ## Zadania i dziennik
 
-Ctrl+C, Ctrl+X i Ctrl+V kopiują, wycinają i wklejają; Alt+C i Alt+M kopiują i przenoszą do
-wybranego folderu; pozycje przeciągnięte myszą do folderu idą do niego. Napis przy wskaźniku mówi,
+Ctrl+C, Ctrl+X i Ctrl+V kopiują, wycinają i wklejają. „Kopiuj do…” (Alt+C) i „Przenieś do…” (Alt+M)
+otwierają linię u dołu karty, tam gdzie filtr, z folderem innego panelu albo ostatnim celem; taką
+samą linię mają „Rozpakuj do…” i „Przywróć do…”. Przy każdej pozycji karta mówi, co się z nią stanie
+w celu: nowa, już jest (starsza, nowsza, taka sama) albo że nie może tam trafić. Cel się wpisuje,
+wybiera z podpowiedzi (↓), z okna folderów (F3) albo kliknięciem w inny panel, który mówi wtedy
+„◂ cel”; Tab pokazuje cel w samej karcie, żeby dojść do niego, gdy nie ma miejsca na drugi panel
+(Ctrl+Enter kopiuje, Tab wraca). ⋯ (Alt+S) rozstrzyga z góry, co zrobić z tym, co już jest: pytać,
+zastąpić, pominąć albo zachować oba. Enter tworzy folder, którego nie ma. Pozycje przeciągnięte
+myszą do folderu idą do niego. Napis przy wskaźniku mówi,
 co niesiesz i dokąd trafi („2 pozycje → Filmy”): zielony nad miejscem, które je przyjmie, czerwony
 nad koszem, szary tam, gdzie upuszczenie nic nie zrobi; niesione wiersze są w tym czasie
 przygaszone. W trakcie przeciągania lista przy górnym albo dolnym wierszu przewija się sama

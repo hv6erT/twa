@@ -125,12 +125,10 @@ void settle(Desk& desk, Scene& scene) {
 
 }
 
-// Beside the window of the target, a click on a pane puts its folder in the field and says so, till
-// something is typed; a click in the window, or on a pane of this computer, does not. "Browse…"
-// opens the window of the folders, where this computer cannot be chosen and Alt+N makes "New
-// folder", then "New folder (2)", in the folder of the current row (one gone meanwhile, where no
-// watch tells the tree so, says why not); the folder chosen goes into the field.
-TRIAL("Copy to: a pane clicked, Browse… and a new folder") {
+// F3 in the line of "Copy to" opens the window of the folders, where this computer cannot be chosen
+// and Alt+N makes "New folder", then "New folder (2)", in the folder of the current row (one gone
+// meanwhile, where no watch tells the tree so, says why not); the folder chosen is the target.
+TRIAL("Copy to: the window of the folders and a new folder") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
@@ -139,64 +137,12 @@ TRIAL("Copy to: a pane clicked, Browse… and a new folder") {
 
     Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
 
-    shown.lay_side_by_side(2);
     QUIETED(desk.loop);
-    shown.folder(2).go(Path{"/home/A"});
-    QUIETED(desk.loop);
-    shown.screen->workspace().activate(*shown.screen->workspace().panes()[0]);
     scene.wait(0ms);
     shown.folder(1).point("b.txt");
     scene.press(Key{U'c', Mods{.alt = true}});
-    scene.wait(0ms);
-
-    auto* form = shown.top<twa::DestinationForm>();
-
-    OUGHT(form != nullptr);
-
-    form->field().text = std::string{};
-    scene.click({90, 27});
-    scene.wait(0ms);
-
-    OUGHT(shown.top<twa::DestinationForm>() == form);
-    SAME(*form->field().text, std::string{"/home/A"});
-    SAME(*form->note().text, twa::said::forms::from_pane("2"));
-    OUGHT(scene.where(twa::said::forms::from_pane("2")).has_value());
-
-    scene.type("x");
-
-    SAME(*form->note().text, std::string{});
-
-    scene.wait(1s);
-    scene.click({5, 27});
-    scene.wait(0ms);
-
-    SAME(*form->field().text, std::string{"/home"});
-    SAME(*form->note().text, twa::said::forms::from_pane("1"));
-
-    scene.type("x");
-    scene.wait(1s);
-    scene.click({form->area().at.x, form->area().at.y + 2});
-    scene.wait(0ms);
-
-    SAME(*form->field().text, std::string{"/homex"});
-    SAME(*form->note().text, std::string{});
-
-    shown.folder(2).go(Path{});
     settle(desk, scene);
-    scene.wait(1s);
-    scene.click({90, 27});
-    scene.wait(0ms);
-
-    SAME(*form->field().text, std::string{"/homex"});
-
-    form->field().text = std::string{"/home"};
-
-    const std::optional<Spot> browse = scene.where(twa::said::forms::browse());
-
-    OUGHT(browse.has_value());
-
-    scene.wait(1s);
-    scene.click({browse->x + 1, browse->y});
+    scene.press(Key{Code::f3});
     settle(desk, scene);
 
     auto* folders = shown.top<twa::BrowseForm>();
@@ -251,74 +197,12 @@ TRIAL("Copy to: a pane clicked, Browse… and a new folder") {
     scene.press(Key{Code::enter});
     settle(desk, scene);
 
-    OUGHT(shown.top<twa::DestinationForm>() == form);
-    SAME(*form->field().text, std::string{"/home/New folder (2)"});
+    OUGHT(shown.folder(1).sending().has_value() && shown.folder(1).sending()->target == "/home/New folder (2)");
 
     scene.press(Key{Code::enter});
     settle(desk, scene);
 
     SAME(text_of(desk, "/home/New folder (2)/b.txt"), std::string{"bee"});
-}
-
-// Alt+C opens the window of the target with the folder of the other pane in the field; the down
-// arrow drops the folders down, each after the number of its pane, a choice puts it in the field;
-// Enter copies there. A folder that is not there is made once Create is chosen. Alt+M moves.
-TRIAL("Copy to and Move to: the window of the target") {
-    Desk desk;
-    Scene scene{{.screen = {100, 30}}};
-
-    furnish(desk);
-
-    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
-
-    shown.lay_side_by_side(2);
-    QUIETED(desk.loop);
-    shown.folder(2).go(Path{"/home/A"});
-    QUIETED(desk.loop);
-    shown.screen->workspace().activate(*shown.screen->workspace().panes()[0]);
-    scene.wait(0ms);
-    shown.folder(1).point("b.txt");
-    scene.press(Key{U'c', Mods{.alt = true}});
-    scene.wait(0ms);
-
-    auto* form = shown.top<twa::DestinationForm>();
-
-    OUGHT(form != nullptr);
-    SAME(form != nullptr ? *form->field().text : std::string{}, std::string{"/home/A"});
-    OUGHT(scene.where(twa::said::forms::copy_to()).has_value());
-
-    form->field().text = std::string{};
-    scene.press(Key{Code::down});
-    scene.wait(0ms);
-
-    OUGHT(scene.where("2  /home/A").has_value());
-
-    scene.press(Key{Code::enter});
-    scene.wait(0ms);
-
-    SAME(*form->field().text, std::string{"/home/A"});
-    OUGHT(shown.top<twa::DestinationForm>() == form);
-
-    scene.press(Key{Code::enter});
-    settle(desk, scene);
-
-    SAME(text_of(desk, "/home/A/b.txt"), std::string{"bee"});
-    OUGHT(shown.layers->top() == shown.screen.get());
-
-    shown.folder(1).point("c.txt");
-    scene.press(Key{U'm', Mods{.alt = true}});
-    scene.wait(0ms);
-    shown.top<twa::DestinationForm>()->field().text = std::string{"/home/new"};
-    scene.press(Key{Code::enter});
-    settle(desk, scene);
-
-    OUGHT(scene.where(twa::said::forms::missing("/home/new")).has_value());
-
-    scene.press(Key{Code::enter});
-    settle(desk, scene);
-
-    SAME(text_of(desk, "/home/new/c.txt"), std::string{"sea!"});
-    OUGHT(!there(desk, "/home/c.txt"));
 }
 
 // A clash opens a short window: Enter skips, a letter answers, the tick answers the rest. Esc
@@ -778,11 +662,10 @@ TRIAL("Entries dropped in the middle of a folder view") {
     scene.press(Key{U'c', Mods{.alt = true}});
     settle(desk, scene);
 
-    const auto* going = shown.top<twa::DestinationForm>();
+    OUGHT(shown.folder(1).sending().has_value());
 
-    OUGHT(going != nullptr);
-
-    for (const twa::Offer& one : going->offered()) OUGHT(!one.path.empty());
+    if (shown.folder(1).sending())
+        for (const twa::Offer& one : shown.folder(1).sending()->offered) OUGHT(!one.path.empty());
 }
 
 // Entries carried over the row of a folder light it green and, dropped there, open the small menu
@@ -1411,15 +1294,17 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
 
     SAME(std::string{shown.folder(1).current()->where.name()}, std::string{"b.txt"});
     SAME(scene.where(twa::said::commands::open())->y, row_of("b.txt") + 2);
-    OUGHT(line_of(twa::said::commands::copy_to()).find("Alt+C") != std::string::npos);
-    OUGHT(line_of(twa::said::commands::copy_to()).find("⇉") != std::string::npos);
+    OUGHT(line_of(twa::said::commands::pack()).find("▣") != std::string::npos);
+
+    for (const std::string& gone : {twa::said::commands::copy_to(), twa::said::commands::move_to(), twa::said::commands::paste_link()}) OUGHT(!scene.where(gone).has_value());
+
     OUGHT(line_of(twa::said::commands::erase()).find("⊘") != std::string::npos);
     OUGHT(scene.where(twa::said::commands::open_with()).has_value());
     OUGHT(scene.where(twa::said::commands::folder_new()).has_value());
     OUGHT(!scene.where(twa::said::commands::rename()).has_value());
     OUGHT(!scene.where(twa::said::commands::trash()).has_value());
-    OUGHT(scene.where(twa::said::commands::open())->y < scene.where(twa::said::commands::copy_to())->y);
-    OUGHT(scene.where(twa::said::commands::copy_to())->y < scene.where(twa::said::commands::folder_new())->y);
+    OUGHT(scene.where(twa::said::commands::open())->y < scene.where(twa::said::commands::pack())->y);
+    OUGHT(scene.where(twa::said::commands::pack())->y < scene.where(twa::said::commands::folder_new())->y);
     OUGHT(scene.where(twa::said::commands::folder_new())->y < scene.where(twa::said::commands::erase())->y);
     OUGHT(scene.where(twa::said::commands::erase())->y < scene.where(twa::said::commands::select_shown())->y);
     OUGHT(scene.where(twa::said::commands::select_shown())->y < scene.where(twa::said::commands::unselect_shown())->y);
@@ -1442,7 +1327,7 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
     std::set<char32_t> letters;
     std::size_t lettered = 0;
 
-    for (const char* id : {"open", "open-in", "open-with", "edit", "preview", "properties", "copy-to", "move-to", "link", "pack", "folder-new", "copy-path", "copy-name", "erase",
+    for (const char* id : {"open", "open-in", "open-with", "edit", "preview", "properties", "pack", "folder-new", "copy-path", "copy-name", "erase",
                            "select-shown", "unselect-shown", "select-invert"})
         if (const char32_t one = twa::trial::menu_letter(id); one != 0) {
             letters.insert(tal::text::lowered(one));
@@ -1450,7 +1335,7 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
         }
 
     SAME(letters.size(), lettered);
-    SAME(lettered, std::size_t{17});
+    SAME(lettered, std::size_t{14});
 
     scene.press(Key{Code::escape});
     settle(desk, scene);
@@ -1500,11 +1385,12 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
     OUGHT(scene.where(twa::said::commands::folder_new()).has_value());
     OUGHT(scene.where(twa::said::commands::folder_refresh()).has_value());
     OUGHT(scene.where(twa::said::commands::folder_sizes()).has_value());
+    OUGHT(line_of(twa::said::commands::paste_link()).find("Alt+J") != std::string::npos);
     OUGHT(scene.where(twa::said::menu::folder_info()).has_value());
     OUGHT(!scene.where("✂").has_value());
     OUGHT(scene.where("⎘").has_value());
 
-    const std::vector<std::optional<char32_t>> own = twa::lettered({twa::said::commands::folder_new(), twa::said::commands::file_new(), twa::said::commands::folder_refresh(), twa::said::commands::folder_sizes(),
+    const std::vector<std::optional<char32_t>> own = twa::lettered({twa::said::commands::folder_new(), twa::said::commands::file_new(), twa::said::commands::folder_refresh(), twa::said::commands::folder_sizes(), twa::said::commands::paste_link(),
                                                                      twa::said::commands::select_shown(), twa::said::commands::unselect_shown(), twa::said::commands::select_invert(),
                                                                      twa::said::commands::copy_path(), twa::said::menu::folder_info()});
     const std::size_t had = shown.screen->operations().all().size();
@@ -1515,7 +1401,7 @@ TRIAL("Menus under the right button, of an entry and of the folder; a name given
 
     SAME(shown.screen->operations().all().size(), had);
 
-    scene.press(Key{*own[8]});
+    scene.press(Key{*own[9]});
     settle(desk, scene);
 
     auto* properties = dynamic_cast<twa::PropertiesCard*>(shown.screen->workspace().panes()[1]->card());
@@ -1702,7 +1588,7 @@ TRIAL("Copy to: the folder of the pane active last comes first") {
     scene.press(Key{U'c', Mods{.alt = true}});
     scene.wait(0ms);
 
-    SAME(*shown.top<twa::DestinationForm>()->field().text, std::string{"/home/A"});
+    OUGHT(shown.folder(1).sending().has_value() && shown.folder(1).sending()->target == "/home/A");
 }
 
 // W7b: a folder moved by twa takes the folder cards in it or below along, those of other panes too,
@@ -2041,95 +1927,6 @@ TRIAL("Occupied: what the queue works on, faint with its stage, left alone") {
     OUGHT(there(desk, "/home/Z/A/b.txt"));
     OUGHT(!stage_of("Z").has_value());
     OUGHT(!stage_of("c.txt").has_value());
-}
-
-// Alt+J opens "Make a link" with the folder beside as its target: for one entry the field holds the
-// link's whole path, its name changed there; for more, the folder. A symbolic link leads to the
-// entry's whole path; a name taken passes its entry over, which the foot says; a folder not there
-// is said. Ctrl+Z takes the links back, never what they lead to, and Ctrl+Y makes them again.
-TRIAL("Links: Alt+J into the folder beside, the name changed in the field, a name taken passed over") {
-    Desk desk;
-    Scene scene{{.screen = {120, 30}}};
-
-    furnish(desk);
-    desk.make_folder("/home/L");
-
-    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
-    twa::Workspace& space = shown.screen->workspace();
-    const Key linking{U'j', Mods{.alt = true}};
-    const auto look = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})); };
-
-    shown.lay_side_by_side(2);
-    QUIETED(desk.loop);
-    shown.folder(2).go(Path{"/home/L"});
-    space.activate(*space.panes()[0]);
-    settle(desk, scene);
-    shown.folder(1).point("b.txt");
-    scene.wait(0ms);
-    scene.press(linking);
-    settle(desk, scene);
-
-    auto* form = shown.top<twa::DestinationForm>();
-
-    OUGHT(form != nullptr);
-
-    if (form == nullptr) return;
-
-    SAME(*form->field().text, Path{"/home/L/b.txt"}.text());
-
-    form->field().text = Path{"/home/L/bee.txt"}.text();
-    scene.press(Key{Code::enter});
-    settle(desk, scene);
-
-    const std::optional<tal::fs::Entry> bee = look("/home/L/bee.txt");
-
-    OUGHT(bee.has_value() && bee->type == tal::fs::Type::link && bee->target == std::optional<Path>{Path{"/home/b.txt"}});
-
-    for (const char* one : {"b.txt", "c.txt"}) {
-        shown.folder(1).point(one);
-        shown.folder(1).toggle();
-    }
-
-    scene.press(linking);
-    settle(desk, scene);
-
-    OUGHT(shown.top<twa::DestinationForm>() != nullptr && *shown.top<twa::DestinationForm>()->field().text == Path{"/home/L"}.text());
-
-    scene.press(Key{Code::enter});
-    settle(desk, scene);
-
-    OUGHT(look("/home/L/b.txt").has_value() && look("/home/L/c.txt").has_value());
-
-    scene.press(linking);
-    settle(desk, scene);
-    scene.press(Key{Code::enter});
-    settle(desk, scene);
-
-    OUGHT(scene.where(twa::said::forms::linked_skipped(0, "0", "2")).has_value());
-
-    shown.folder(1).select_all(false);
-    shown.folder(1).point("b.txt");
-    scene.wait(0ms);
-    scene.press(linking);
-    settle(desk, scene);
-    shown.top<twa::DestinationForm>()->field().text = Path{"/home/nie/b.txt"}.text();
-    scene.press(Key{Code::enter});
-    settle(desk, scene);
-
-    OUGHT(shown.top<tal::Message>() != nullptr);
-
-    scene.press(Key{Code::escape});
-    settle(desk, scene);
-    scene.press(Key{U'z', Mods{.ctrl = true}});
-    settle(desk, scene);
-
-    OUGHT(!look("/home/L/c.txt").has_value());
-    OUGHT(look("/home/c.txt").has_value());
-
-    scene.press(Key{U'y', Mods{.ctrl = true}});
-    settle(desk, scene);
-
-    OUGHT(look("/home/L/c.txt").has_value());
 }
 
 // Entries dropped in another folder offer Link here, which links them there; dropped with Alt held

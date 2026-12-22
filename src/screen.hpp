@@ -104,7 +104,7 @@ public:
 
     void edit();
 
-    void ask_link();
+    void paste_link();
 
     void eject_chosen();
 
@@ -182,7 +182,7 @@ public:
 
     [[nodiscard]] Releases& releases() const { return *releases_; }
 
-    void ask_destination(Operation::Kind kind);
+    void start_sending(Sent what);
 
     enum class Unpacking { here, named, chosen };
 
@@ -277,7 +277,8 @@ private:
 
     void change_option(const OptionAsked& what);
 
-    [[nodiscard]] tal::Task<void> take_arrival(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
+    [[nodiscard]] tal::Task<void> take_arrival(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to,
+                                               std::optional<Answer> clashing = std::nullopt);
 
     std::shared_ptr<IntakeForm> open_intake(const std::shared_ptr<Intake>& intake, std::shared_ptr<Suggestions> suggestions = nullptr);
 
@@ -357,7 +358,17 @@ private:
 
     tal::Task<void> edit_files(std::vector<tal::Path> files);
 
-    void open_destination(const std::shared_ptr<DestinationForm>& form, tal::Port<tal::fs::Files> files);
+    void begin_sending(FolderCard& card, Sent what, std::vector<tal::fs::Entry> entries, std::vector<tal::fs::Entry> inside = {});
+
+    [[nodiscard]] tal::Task<void> give_sending(Sending given);
+
+    void browse_target(const TargetBrowseAsked& asked);
+
+    void show_sending();
+
+    [[nodiscard]] bool point_target(const tal::MouseEvent& what);
+
+    [[nodiscard]] tal::Task<void> paste_link_into(tal::Port<tal::fs::Files> files, tal::Path to);
 
     tal::Task<void> make_links(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to, LinkKind kind, bool named);
 
@@ -419,21 +430,15 @@ private:
 
     void carry_out(const PaneChosen& what);
 
-    tal::Task<void> aim(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
+    void queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, const tal::Path& to, std::optional<Answer> clashing = std::nullopt);
 
-    void queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, const tal::Path& to);
-
-    tal::Task<void> make_then_queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
-
-    void offer_destination(Operation::Kind kind, FolderCard& card, std::vector<tal::fs::Entry> entries);
+    tal::Task<void> make_then_queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to, std::optional<Answer> clashing = std::nullopt);
 
     void give_back(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Binned> binned);
 
     tal::Task<void> unpack(tal::Port<tal::fs::Files> files, tal::fs::Entry archive, tal::Path folder, Unpacking how);
 
     std::shared_ptr<BrowseForm> open_browsing(tal::Port<tal::fs::Files> files, const tal::Path& from, bool computer, Browsing choosing = Browsing::folder);
-
-    void point(DestinationForm& form, tal::Spot screen) const;
 
     [[nodiscard]] std::vector<PaneFolder> pane_folders() const;
 
@@ -493,6 +498,7 @@ private:
     std::vector<std::weak_ptr<PropertiesCard>> closing_;
     std::optional<tal::json::Value> properties_kept_;
     bool swallowing_ = false;
+    bool sending_shown_ = false;
     std::unique_ptr<LibraryDesk> library_;
     std::unique_ptr<ShareLogins> logins_;
     std::unique_ptr<ArchiveLocks> locks_;

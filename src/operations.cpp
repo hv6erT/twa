@@ -316,6 +316,29 @@ std::uint64_t Operation::bytes() const {
 // chosen for all of them: where there is no trash, skip or erase.
 void Operation::answer_all(Question::Concern concern, Answer chosen) { remember(Question{concern, {}, std::nullopt, {}, {chosen}}, chosen); }
 
+// Answers every clash of this operation ahead as `chosen`: Replace replaces a file and merges a
+// folder (an entry met by one of another kind is still asked about), Skip and Keep both do so for
+// every clash; an entry met by itself, which can only be kept twice or passed over, takes Skip or
+// Keep both alone.
+void Operation::settle_clashes(Answer chosen) {
+    const auto keep = [this](int sort, Answer answer) {
+        for (auto& [kept, given] : always_)
+            if (kept == sort) {
+                given = answer;
+
+                return;
+            }
+
+        always_.emplace_back(sort, answer);
+    };
+
+    keep(files, chosen);
+    keep(folders, chosen == Answer::replace ? Answer::merge : chosen);
+    keep(mixed, chosen);
+
+    if (chosen != Answer::replace) keep(itself, chosen);
+}
+
 // Answers the question asked with `chosen`, one of those it offers; `always` answers every later
 // question of the same sort in this operation the same way (not Retry, which would never end).
 void Operation::answer(Answer chosen, bool always) {

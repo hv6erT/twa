@@ -213,6 +213,12 @@ bool FolderCard::forget(std::size_t row) {
 std::string FolderCard::title() const {
     const tal::Path& shown = shown_folder();
 
+    if (sending_ && sending_->viewing && !shown.same(sending_->home)) {
+        const tal::Path& home = sending_->home;
+
+        return said::sending::viewing(home.root() || home.name().empty() ? home.text() : std::string{home.name()}, shown.root() || shown.name().empty() ? shown.text() : std::string{shown.name()});
+    }
+
     if (shown.empty()) return said::folder::computer();
 
     if (shown == trash_place()) return said::folder::trash();
@@ -588,10 +594,19 @@ void FolderCard::ask_again() { shelf_.ask_again(); }
 // The columns the folder shown has: its own when they were chosen for it (`Habits`), else the
 // options'; the trash's are its own: where an entry was, when it was thrown away and its size; a
 // search's the folder of each entry (in depth), its size and the day of the change, or in place of
-// these the line its content was found in; and
-// an archive's: the size, what it takes packed, the day of the change and why a member cannot be
-// unpacked.
+// these the line its content was found in; while sending entries somewhere by the line of the card
+// (`Sending`), what becomes of each (after the folder of each, in depth) in place of all others;
+// and an archive's: the size, what it takes packed, the day of the change and why a member cannot
+// be unpacked.
 Columns FolderCard::columns() const {
+    if (sending_ && !sending_->viewing) {
+        Columns made{false, false, false, false, delve_.has_value() && filter_.how().deep};
+
+        made.outcome = true;
+
+        return made;
+    }
+
     if (in_trash()) return Columns{true, false, false, false, true, true};
 
     if (delve_) {
@@ -1785,6 +1800,12 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
 
     if (moved_away) tell_retitled();
 
+    // Sending by the line of the card: shown the target, the card follows it, the target following
+    // the card; back home, the marks come back; gone elsewhere, the sending ends.
+    if (returning_) come_home();
+    else if (moved_away && sending_ && sending_->viewing) send_to(folder_.text());
+    else if (moved_away && sending_) end_sending();
+
     rooms_.cancel();
 
     if (real && !offline) rooms_.run(read_room(to, generation));
@@ -2472,6 +2493,11 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
         made.push_back(Rows::Row{std::move(up), true, std::nullopt});
     }
 
+    std::map<std::string, std::size_t> sent;
+
+    if (sending_ && !sending_->viewing)
+        for (std::size_t at = 0; at < sending_->entries.size() && at < outcomes_.size(); ++at) sent.emplace(compared(sending_->entries[at].where), at);
+
     for (tal::fs::Entry& one : entries) {
         if (!seen(one) || !filter_.admits(one)) continue;
 
@@ -2490,10 +2516,18 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
 
             if (const auto hit = delve_->hits.find(made.back().entry.where.text()); hit != delve_->hits.end()) made.back().hit = hit->second;
         }
+
+        if (const auto going = sent.find(compared(made.back().entry.where)); going != sent.end()) {
+            Outcome outcome = outcomes_[going->second];
+
+            if (narrow_) outcome.said = outcome.brief;
+
+            made.back().outcome = std::move(outcome);
+        }
     }
 
     settling_ = true;
-    rows_->take_recognition(delve_ ? nullptr : shelf_.shared());
+    rows_->take_recognition(recognition() == nullptr ? nullptr : shelf_.shared());
     rows_->recall(recalled_.has_value());
     rows_->reset(std::move(made), filter_, columns(), listing_.bytes);
     settling_ = false;
@@ -2576,6 +2610,239 @@ void FolderCard::show(std::vector<tal::fs::Entry> entries, std::optional<std::st
     cursor_ = row.value_or(0);
     tell_remarked();
     tell_moved();
+}
+
+// Begins sending `one` by the line of the card (`Sending`): from the folder shown, which the card
+// comes back to after showing the target, with the entries marked now; an entry of a trash goes by
+// the name it had, and one of an archive says why it cannot be unpacked, when it cannot. The target
+// is read at once (`send_to`).
+void FolderCard::begin_sending(Sending one) {
+    if (naming_) end_naming(true);
+
+    one.home = folder_;
+    one.home_cursor = cursor_name();
+    one.viewing = false;
+
+    if (in_trash() && one.names.empty())
+        for (const tal::fs::Entry& entry : one.entries) {
+            const tal::fs::Binned* held = binned_of(entry);
+
+            one.names.emplace_back(held != nullptr ? std::string{held->trashed.from.name()} : std::string{entry.where.name()});
+        }
+
+    if (in_archive() && one.what == Sent::unpack)
+        for (const tal::fs::Entry& entry : one.entries) {
+            const tal::archive::Member* member = member_of(entry);
+
+            one.refused.push_back(member != nullptr && member->refusal != tal::archive::Refusal::none ? refusal_said(member->refusal) : std::string{});
+        }
+
+    home_marks_.clear();
+
+    for (const tal::fs::Entry& entry : marked()) home_marks_.emplace_back(entry.where.name());
+
+    const std::string target = one.target;
+
+    sending_ = std::move(one);
+    send_to(target);
+}
+
+// Sends to `target` as given (typed, `typed`, after a pause, else at once): what it holds read
+// anew (`read_target`), what becomes of each entry foreseen meanwhile as not known yet.
+void FolderCard::send_to(std::string target, bool typed) {
+    if (!sending_) return;
+
+    sending_->target = std::move(target);
+    sending_->there = Sending::There::reading;
+    sending_->held.clear();
+    target_room_.reset();
+    targets_.cancel();
+    ++targeting_;
+    foresee();
+
+    if (!sending_->target.empty()) targets_.run(read_target(tal::Path{sending_->target}, targeting_, typed));
+}
+
+// Reads the target `to` of the sending (`generation`): whether it is a folder (what it holds and
+// the room on its volume), a file, nothing, or cannot be read; typed, after a pause, so that a
+// share is not read at every letter. A newer target makes it give up.
+tal::Task<void> FolderCard::read_target(tal::Path to, std::uint64_t generation, bool typed) {
+    if (typed) co_await tal::after(std::chrono::milliseconds{200});
+
+    if (generation != targeting_) co_return;
+
+    Sending::There there = Sending::There::missing;
+    std::vector<tal::fs::Entry> held;
+    std::optional<std::uint64_t> room;
+
+    try {
+        tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(to);
+        const std::optional<tal::fs::Entry> found = co_await std::move(looking);
+
+        if (found && found->type != tal::fs::Type::folder && !(found->type == tal::fs::Type::link && found->reach == tal::fs::Type::folder)) {
+            there = Sending::There::file;
+        } else if (found) {
+            tal::Task<std::vector<tal::fs::Entry>> listing = files_->list(to);
+
+            held = co_await std::move(listing);
+            there = Sending::There::folder;
+
+            try {
+                tal::Task<tal::fs::Volume> asking = files_->volume(to);
+                const tal::fs::Volume volume = co_await std::move(asking);
+
+                if (volume.total > 0) room = volume.free;
+            } catch (const tal::Trouble&) {
+            }
+        }
+    } catch (const tal::Trouble&) {
+        there = Sending::There::unreadable;
+    }
+
+    if (generation != targeting_ || !sending_) co_return;
+
+    sending_->there = there;
+    sending_->held = std::move(held);
+    target_room_ = room;
+    foresee();
+}
+
+// What becomes of each entry sent, foreseen anew (`foreseen`) and shown in the rows, the line
+// hearing of it (`SendingChanged`).
+void FolderCard::foresee() {
+    if (!sending_) return;
+
+    outcomes_ = foreseen(*sending_);
+
+    if (!sending_->viewing) show(listed(), std::nullopt, true);
+
+    tell_sending();
+    tell_restated();
+}
+
+// "When already there" chosen as `how`.
+void FolderCard::set_clashing(Clashing how) {
+    if (!sending_ || sending_->clashing == how) return;
+
+    sending_->clashing = how;
+    foresee();
+}
+
+// The row of the options of the line open (`open`) or closed.
+void FolderCard::open_sending_options(bool open) {
+    if (!sending_ || sending_->options == open) return;
+
+    sending_->options = open;
+    tell_sending();
+}
+
+// Shows the target in the card (`on`), when it is a folder, or the folder sending began in again,
+// the cursor where it was and the marks back (`come_home`).
+void FolderCard::view_target(bool on) {
+    if (!sending_ || sending_->viewing == on) return;
+
+    if (on) {
+        if (sending_->there != Sending::There::folder) return;
+
+        sending_->viewing = true;
+        go(tal::Path{sending_->target});
+        tell_sending();
+
+        return;
+    }
+
+    sending_->viewing = false;
+    returning_ = sending_->home;
+
+    if (sending_->home_cursor) go_to(sending_->home / *sending_->home_cursor);
+    else go(sending_->home);
+
+    tell_sending();
+}
+
+// Back from the target in the folder sending began in, when the read led there: the marks it had
+// come back, and what becomes of each entry is shown again.
+void FolderCard::come_home() {
+    const tal::Path home = *std::exchange(returning_, std::nullopt);
+
+    if (!folder_.same(home)) {
+        end_sending();
+
+        return;
+    }
+
+    for (const std::string& name : home_marks_)
+        if (const std::optional<std::size_t> row = row_of(name); row && markable(*row)) marks_.insert(*row);
+
+    foresee();
+    tell_remarked();
+}
+
+// Enter on the line: the sending given (`SendingGiven`) and ended, unless something keeps it from
+// going (`blocked`).
+void FolderCard::give_sending() {
+    if (!sending_ || blocked(outcomes_)) return;
+
+    SendingGiven told_on{*sending_};
+
+    end_sending();
+    tell(told_on);
+}
+
+// Ends the sending: the line closes and the rows lose what would become of them; a card showing the
+// target goes back to the folder sending began in.
+void FolderCard::end_sending() {
+    if (!sending_) return;
+
+    const bool viewing = sending_->viewing;
+    const tal::Path home = sending_->home;
+    const std::optional<std::string> cursor = sending_->home_cursor;
+
+    sending_.reset();
+    outcomes_.clear();
+    target_room_.reset();
+    targets_.cancel();
+    ++targeting_;
+
+    if (viewing) {
+        returning_ = home;
+
+        if (cursor) go_to(home / *cursor);
+        else go(home);
+
+        tell_retitled();
+    } else {
+        show(listed(), std::nullopt, true);
+    }
+
+    tell_sending();
+    tell_restated();
+}
+
+// "Browse…" (F3) on the line: the window of the folders asked for (`TargetBrowseAsked`), open at
+// the target.
+void FolderCard::browse_target() {
+    if (!sending_) return;
+
+    TargetBrowseAsked asked{std::static_pointer_cast<FolderCard>(shared_from_this()), tal::Path{sending_->target}};
+
+    tell(asked);
+}
+
+// Whether the card is narrow (`on`): what becomes of an entry sent then said in a word.
+void FolderCard::set_narrow(bool on) {
+    if (narrow_ == on) return;
+
+    narrow_ = on;
+
+    if (sending_ && !sending_->viewing) show(listed(), std::nullopt, true);
+}
+
+// Tells `SendingChanged`.
+void FolderCard::tell_sending() const {
+    SendingChanged made;
+
+    tell(made);
 }
 
 // Tells `Restated`.

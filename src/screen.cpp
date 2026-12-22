@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -353,6 +354,13 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
                 swallowing_ = false;
             }
 
+            if (point_target(what)) {
+                what.take();
+                swallowing_ = true;
+
+                return;
+            }
+
             if (!workspace_->choosing() || what.press != tal::Press::down) return;
 
             what.take();
@@ -376,6 +384,10 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
             refresh_commands();
 
             if (code < tal::Code::f1 || code > tal::Code::f20) return;
+
+            // F3 in the line of a sending asks for the window of the folders, not the preview.
+            for (const tal::Node* at = &what.target(); at != nullptr && at != this && code == tal::Code::f3; at = at->parent())
+                if (const auto* view = dynamic_cast<const FolderView*>(at); view != nullptr && view->typing_target()) return;
 
             what.take();
             (void)commands_.run(what.key);
@@ -503,6 +515,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         show_occupied();
         show_listing();
         retarget();
+        show_sending();
     }));
     hooks_.add(workspace_->on<RefitAsked>([this](RefitAsked& what) { works_.run(refit(std::static_pointer_cast<Following>(what.card.shared_from_this()))); }));
     hooks_.add(workspace_->on<CardAsked>([this](CardAsked& what) { (void)workspace_->add(fresh(&what.pane), what.pane); }));
@@ -510,9 +523,12 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<FileOpenAsked>([this](FileOpenAsked& what) { works_.run(launch(what.entry.where)); }));
     hooks_.add(workspace_->on<RestoreAsked>([this](RestoreAsked& what) { give_back(what.files, std::move(what.binned)); }));
     hooks_.add(workspace_->on<UnpackAsked>([this](UnpackAsked& what) {
-        if (FolderCard* card = folder_card(); card != nullptr && card->in_archive()) offer_destination(Operation::Kind::copy, *card, what.entries);
+        if (FolderCard* card = folder_card(); card != nullptr && card->in_archive()) begin_sending(*card, Sent::unpack, what.entries);
     }));
     hooks_.add(workspace_->on<PasswordAsked>([this](PasswordAsked& what) { locks_->unlock_for_card(what); }));
+    hooks_.add(workspace_->on<SendingChanged>([this](SendingChanged&) { show_sending(); }));
+    hooks_.add(workspace_->on<SendingGiven>([this](SendingGiven& what) { works_.run(give_sending(std::move(what.sending))); }));
+    hooks_.add(workspace_->on<TargetBrowseAsked>([this](TargetBrowseAsked& what) { browse_target(what); }));
     hooks_.add(workspace_->on<TrashEmptyAsked>([this](TrashEmptyAsked& what) {
         if (what.held) actions_->erase_binned(what.files, *what.held, true);
         else if (trash_ != nullptr) actions_->erase_binned(what.files, trash_->held(), true);
@@ -842,13 +858,14 @@ void Screen::add_file_commands() {
     add_command("copy-path", [=] { return said::commands::copy_path(); }, [this] { actions_->copy_as_text(Copying::path); });
     add_command("copy-name", [=] { return said::commands::copy_name(); }, [this] { actions_->copy_as_text(Copying::name); });
     add_command("paste", [=] { return said::commands::paste(); }, [this] { actions_->paste(); });
-    add_command("copy-to", [=] { return said::commands::copy_to(); }, [this] { ask_destination(Operation::Kind::copy); });
-    add_command("move-to", [=] { return said::commands::move_to(); }, [this] { ask_destination(Operation::Kind::move); });
+    add_command("paste-link", [=] { return said::commands::paste_link(); }, [this] { paste_link(); });
+    add_command("copy-to", [=] { return said::commands::copy_to(); }, [this] { start_sending(Sent::copy); });
+    add_command("move-to", [=] { return said::commands::move_to(); }, [this] { start_sending(Sent::move); });
     add_command("trash", [=] { return said::commands::trash(); }, [this] { actions_->discard(false); });
     add_command("erase", [=] { return said::commands::erase(); }, [this] { actions_->discard(true); });
     add_command("trash-go", [=] { return said::commands::trash_go(); }, [this] { show_trash(); });
     add_folder_command("restore", [=] { return said::commands::restore(); }, [](FolderCard& card) { card.restore_chosen(); });
-    add_command("restore-to", [=] { return said::commands::restore_to(); }, [this] { ask_destination(Operation::Kind::move); });
+    add_command("restore-to", [=] { return said::commands::restore_to(); }, [this] { start_sending(Sent::restore); });
     add_command("unpack-here", [=] { return said::commands::unpack_here(); }, [this] { unpack_current(Unpacking::here); });
     add_command("unpack-named", [=] { return said::commands::unpack_named(); }, [this] { unpack_current(Unpacking::named); });
     add_command("unpack-to", [=] { return said::commands::unpack_to(); }, [this] { unpack_current(Unpacking::chosen); });
@@ -858,7 +875,6 @@ void Screen::add_file_commands() {
     add_command("folder-new", [=] { return said::commands::folder_new(); }, [this] { actions_->create_folder(); });
     add_command("file-new", [=] { return said::commands::file_new(); }, [this] { actions_->create_file(); });
     add_command("edit", [=] { return said::commands::edit(); }, [this] { edit(); });
-    add_command("link", [=] { return said::commands::link(); }, [this] { ask_link(); });
     add_command("eject", [=] { return said::commands::eject(); }, [this] { eject_chosen(); });
     add_command("elevation-end", [=] { return said::commands::elevation_end(); }, [this] { operations_->elevation()->end(); });
     add_command("queue", [=] { return said::commands::queue(); }, [this] { show_queue(); });
@@ -1039,20 +1055,6 @@ std::shared_ptr<BrowseForm> Screen::open_browsing(tal::Port<tal::fs::Files> file
     return browse;
 }
 
-// A click at `screen` beside the window `form`: a pane there showing a folder gives it to the
-// window with its number; anything else gives nothing.
-void Screen::point(DestinationForm& form, tal::Spot screen) const {
-    for (const Pane* pane : workspace_->panes()) {
-        const std::optional<tal::Spot> here = pane->local(screen);
-
-        if (!here || here->x < 0 || here->y < 0 || here->x >= pane->area().size.wide || here->y >= pane->area().size.high) continue;
-
-        if (const auto* card = dynamic_cast<const FolderCard*>(pane->card()); card != nullptr && !card->computer()) form.take_pointed(card->folder(), pane->number());
-
-        return;
-    }
-}
-
 // The folders the panes show, each with its pane's number.
 std::vector<PaneFolder> Screen::pane_folders() const {
     std::vector<PaneFolder> made;
@@ -1131,18 +1133,19 @@ void Screen::show_layouts(std::shared_ptr<Card> carried) {
 // the menus of the bar have them (`fill_positions`), with a strip of icons at its foot
 // (`fill_strip`). On an entry, which becomes current: Open, Open in, Open with (not for a folder),
 // Edit (a file of a disk or the network), Preview, Properties (on a folder of a disk or the
-// network, Folder sizes after it); Copy to, Move to, Make a link, New folder; Copy path, Copy name;
-// Erase; in the strip Cut, Copy, Paste, Rename, To the trash; under its row, or over it where there
-// is no room below. On the way up or below the last row, the folder's own: New folder, New file,
-// Refresh, Folder sizes; Copy path (of the folder), the properties of the folder; Paste in the
-// strip. In this computer a folder of its own, a favourite or a folder visited most has Open, Open
-// in, Properties and Copy in the strip, the last also Forget (Del), and the trash Open and Open in;
-// its other rows have the folder's own menu, Eject after it on a volume that can be ejected. In the
-// trash an entry, by the name it had, has Restore, Restore to, Copy to, Properties, Copy path, Copy
-// name and Erase, Cut and Copy in the strip; the trash's own menu has Empty the trash. Elsewhere
-// Copy path and Copy name end the commands of an entry. Everywhere but in this computer the menu
-// ends with Select shown, Unselect shown and Invert selection. Paste is greyed once the clipboard
-// is found to hold nothing to paste.
+// network, Folder sizes after it); Pack, New folder; Copy path, Copy name; Erase; in the strip Cut,
+// Copy, Paste, Rename, To the trash; under its row, or over it where there is no room below ("Copy
+// to" and "Move to" open the line of the card by their keys and the menu of the bar alone). On the
+// way up or below the last row, the folder's own: New folder, New file, Refresh, Folder sizes,
+// Paste link; Copy path (of the folder), the properties of the folder; Paste in the strip. In this
+// computer a folder of its own, a favourite or a folder visited most has Open, Open in, Properties
+// and Copy in the strip, the last also Forget (Del), and the trash Open and Open in; its other rows
+// have the folder's own menu, Eject after it on a volume that can be ejected. In the trash an
+// entry, by the name it had, has Restore, Restore to, Properties, Copy path, Copy name and Erase,
+// Cut and Copy in the strip; the trash's own menu has Empty the trash. Elsewhere Copy path and Copy
+// name end the commands of an entry. Everywhere but in this computer the menu ends with Select
+// shown, Unselect shown and Invert selection. Paste is greyed once the clipboard is found to hold
+// nothing to paste, and Paste link with it.
 void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     FolderCard& card = view.folder();
     const std::optional<std::size_t> row = view.row_at(at);
@@ -1167,7 +1170,7 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
 
         if (card.archive_writable()) strip = {"paste"};
     } else if (own) {
-        ids = {"folder-new", "file-new", "folder-refresh", "folder-sizes"};
+        ids = {"folder-new", "file-new", "folder-refresh", "folder-sizes", "", "paste-link"};
         strip = {"paste"};
     } else if (placed && spot->kind == Place::Kind::trash) {
         ids = {"open", "open-in"};
@@ -1175,19 +1178,19 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
         ids = {"open", "open-in", "properties"};
         strip = {"copy"};
     } else if (card.in_trash()) {
-        ids = {"restore", "restore-to", "", "copy-to", "properties", "", "erase"};
+        ids = {"restore", "restore-to", "", "properties", "", "erase"};
         strip = {"cut", "copy"};
     } else if (card.in_archive() && card.archive_writable()) {
-        ids = {"open", "open-with", "preview", "properties", "", "unpack-to", "move-to", "folder-new", "", "erase"};
+        ids = {"open", "open-with", "preview", "properties", "", "unpack-to", "folder-new", "", "erase"};
         strip = {"cut", "copy", "paste", "rename", "trash"};
     } else if (card.in_archive()) {
         ids = {"open", "open-with", "preview", "properties", "", "unpack-to"};
         strip = {"copy"};
     } else if (archive) {
-        ids = {"open", "open-in", "unpack-here", "unpack-named", "unpack-to", "", "open-with", "preview", "properties", "", "copy-to", "move-to", "link", "pack", "folder-new", "", "erase"};
+        ids = {"open", "open-in", "unpack-here", "unpack-named", "unpack-to", "", "open-with", "preview", "properties", "", "pack", "folder-new", "", "erase"};
         strip = {"cut", "copy", "paste", "rename", "trash"};
     } else {
-        ids = {"open", "open-in", "open-with", "preview", "properties", "", "copy-to", "move-to", "link", "pack", "folder-new", "", "erase"};
+        ids = {"open", "open-in", "open-with", "preview", "properties", "", "pack", "folder-new", "", "erase"};
         strip = {"cut", "copy", "paste", "rename", "trash"};
     }
 
@@ -1221,7 +1224,10 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     if (card.computer()) {
         std::erase(ids, std::string{"folder-new"});
         std::erase(ids, std::string{"file-new"});
+        std::erase(ids, std::string{"paste-link"});
         std::erase(strip, std::string{"paste"});
+
+        while (!ids.empty() && ids.back().empty()) ids.pop_back();
     }
 
     // On a volume of this computer that can be ejected, Eject, a group of its own.
@@ -1291,7 +1297,7 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     }
 
     for (const auto& [id, one] : fill_strip(*popup, strip))
-        if (id == "paste" && one->enabled()) works_.run(grey_paste(one));
+        if ((id == "paste" || id == "paste-link") && one->enabled()) works_.run(grey_paste(one));
 
     popup->set_anchor(row && !own ? tal::Spot{at.x, at.y + 1} : at, row && !own ? 1 : 0);
     pop(popup, std::nullopt);
@@ -2029,7 +2035,7 @@ void Screen::refresh_commands() {
     enable("folder-sizes", tree_card() != nullptr || (card != nullptr && card->in_folder() && !recalled));
     enable("edit", card != nullptr && card->in_folder() && !recalled && (file || !card->marks().empty()));
     enable("file-new", card != nullptr && card->in_folder() && !recalled);
-    enable("link", card != nullptr && card->in_folder() && !recalled && (entry.has_value() || !card->marks().empty()));
+    enable("paste-link", card != nullptr && card->in_folder() && !recalled);
     enable("eject", volume_chosen().has_value());
     enable("elevation-end", operations_->elevation()->running());
 
@@ -2670,33 +2676,137 @@ std::vector<Offer> Screen::offered(const FolderCard& from) const {
     return made;
 }
 
-// "Copy to…" or "Move to…" (`kind`) for the entries chosen: the window of the target, and the
-// operation once it is given; from the trash, they are said by the names they had, and moving them
-// gives them back there (`take_arrival`). "Browse…" there opens the window of the folders (this computer not a
-// target), and a click on a pane beside the window gives the pane's folder (`point`).
-void Screen::ask_destination(Operation::Kind kind) {
+// "Copy to…", "Move to…" or "Restore to…" (`what`) for the entries chosen in the active folder
+// card: the line of the sending in the card (`begin_sending`); nothing is moved out of this
+// computer.
+void Screen::start_sending(Sent what) {
     FolderCard* card = folder_card();
     std::vector<tal::fs::Entry> entries = actions_->chosen();
 
-    if (card == nullptr || entries.empty() || (card->computer() && kind == Operation::Kind::move)) return;
+    if (card == nullptr || entries.empty() || (card->computer() && what != Sent::copy)) return;
 
-    offer_destination(kind, *card, std::move(entries));
+    begin_sending(*card, what, std::move(entries));
 }
 
-// The window that asks where `entries` of `card` go (`DestinationForm`; those of a trash shown as
-// they were), the copy or move (`kind`) put into the queue once chosen (`aim`).
-void Screen::offer_destination(Operation::Kind kind, FolderCard& card, std::vector<tal::fs::Entry> entries) {
-    const tal::Port<tal::fs::Files> files = card.files();
-    std::vector<tal::fs::Entry> shown = entries;
+// Begins sending `entries` of `card` (`what`; an archive unpacked whole, with what it holds,
+// `inside`) by the line of the card (`FolderCard::begin_sending`): to the folder of another pane
+// first, as offered (`offered`), else to the latest earlier target, else to the card's own folder
+// (of an archive, the one it lies in; else the home); the folders offered drop down from the line,
+// and the key of the filter's conditions opens its options.
+void Screen::begin_sending(FolderCard& card, Sent what, std::vector<tal::fs::Entry> entries, std::vector<tal::fs::Entry> inside) {
+    Sending made;
 
-    for (tal::fs::Entry& one : shown)
-        if (const tal::fs::Binned* held = card.binned_of(one)) one.where = held->trashed.from;
+    made.what = what;
+    made.files = card.files();
+    made.entries = std::move(entries);
+    made.whole = !inside.empty();
+    made.inside = std::move(inside);
+    made.offered = offered(card);
+    made.options_key = switch_keys_[7];
 
-    auto form = std::make_shared<DestinationForm>(kind, std::move(shown), files, offered(card));
-    const std::weak_ptr<DestinationForm> held = form;
+    const auto paned = std::find_if(made.offered.begin(), made.offered.end(), [](const Offer& one) { return !one.mark.empty() && std::isdigit(static_cast<unsigned char>(one.mark.front())) != 0; });
 
-    hooks_.add(form->on<DestinationChosen>([this, kind, files, entries](DestinationChosen& what) { works_.run(aim(kind, files, entries, what.folder)); }));
-    open_destination(form, files);
+    made.target = paned != made.offered.end() ? paned->path : !targets_.empty() ? targets_.back() : card.in_folder() ? card.folder().text() : card.in_archive() ? card.archive_place().parent().text() : home_.text();
+    card.begin_sending(std::move(made));
+}
+
+// The sending `given` by the line of a card: what it sends copied (unpacked) or moved (restored)
+// into its target, in the queue (`queue`), the folder made first when it is not there; "When
+// already there" settles the clashes ahead.
+tal::Task<void> Screen::give_sending(Sending given) {
+    const Operation::Kind kind = given.what == Sent::copy || given.what == Sent::unpack ? Operation::Kind::copy : Operation::Kind::move;
+    std::vector<tal::fs::Entry> entries = given.whole ? std::move(given.inside) : std::move(given.entries);
+    const tal::Path to{given.target};
+    const std::optional<Answer> clashing = given.clashing == Clashing::replace ? std::optional<Answer>{Answer::replace}
+                                           : given.clashing == Clashing::skip  ? std::optional<Answer>{Answer::skip}
+                                           : given.clashing == Clashing::both  ? std::optional<Answer>{Answer::both}
+                                                                               : std::nullopt;
+    bool there = false;
+
+    try {
+        tal::Task<std::optional<tal::fs::Entry>> looking = given.files->look(to);
+
+        there = (co_await std::move(looking)).has_value();
+    } catch (const tal::Trouble&) {
+    }
+
+    if (there) queue(kind, given.files, std::move(entries), to, clashing);
+    else co_await make_then_queue(kind, given.files, std::move(entries), to, clashing);
+}
+
+// The window of the folders asked for by the line of a sending (`asked`), open at its target; the
+// folder chosen becomes the target.
+void Screen::browse_target(const TargetBrowseAsked& asked) {
+    const std::shared_ptr<FolderCard> card = asked.card.lock();
+
+    if (card == nullptr) return;
+
+    const std::weak_ptr<FolderCard> held = card;
+
+    hooks_.add(open_browsing(card->files(), asked.folder, false)->on<BrowseChosen>([held](BrowseChosen& chosen) {
+        if (const std::shared_ptr<FolderCard> sending = held.lock()) sending->send_to(chosen.path.text());
+    }));
+}
+
+// How the sending of the active folder card stands, beyond its card: the pane whose folder is its
+// target says so on its strip (`Pane::set_sent_here`), and the foot shows what is done and the keys
+// that work (in the place of its bar, as a name given on the spot does); the bar again once the
+// sending ends.
+void Screen::show_sending() {
+    const FolderCard* card = folder_card();
+    const std::optional<Sending>* sending = card != nullptr && card->sending() ? &card->sending() : nullptr;
+    const bool aiming = sending != nullptr && !(*sending)->viewing && !(*sending)->target.empty();
+
+    for (Pane* pane : workspace_->panes()) {
+        const auto* shown = dynamic_cast<const FolderCard*>(pane->card());
+
+        pane->set_sent_here(aiming && shown != nullptr && shown != card && !shown->computer() && shown->folder().same(tal::Path{(*sending)->target}));
+    }
+
+    if (sending == nullptr) {
+        if (std::exchange(sending_shown_, false) && foot_->chosen() == naming_) foot_->choose(*bar_);
+
+        return;
+    }
+
+    const Sent what = (*sending)->what;
+    const std::string doing = what == Sent::copy     ? said::sending::doing_copy()
+                              : what == Sent::move   ? said::sending::doing_move()
+                              : what == Sent::unpack ? said::sending::doing_unpack()
+                                                     : said::sending::doing_restore();
+
+    naming_title_->drop_class("wrong");
+    naming_title_->text = what == Sent::copy ? said::commands::copy_to() : what == Sent::move ? said::commands::move_to() : what == Sent::unpack ? said::commands::unpack_to() : said::commands::restore_to();
+    naming_said_->text = " · " + ((*sending)->viewing ? said::sending::keys_viewing(doing) : said::sending::keys(doing));
+
+    sending_shown_ = true;
+
+    if (foot_->chosen() != naming_) foot_->choose(*naming_);
+}
+
+// A press of the left button in another pane than the active one while its folder card sends by
+// its line (not while it shows the target): the folder that pane shows becomes the target, and
+// what the press would have done there is swallowed. Whether it was so.
+bool Screen::point_target(const tal::MouseEvent& what) {
+    FolderCard* card = folder_card();
+
+    if (what.press != tal::Press::down || what.button != tal::MouseButton::left || card == nullptr || !card->sending() || card->sending()->viewing) return false;
+
+    for (const Pane* pane : workspace_->panes()) {
+        const std::optional<tal::Spot> here = pane->local(what.screen);
+
+        if (!here || here->x < 0 || here->y < 0 || here->x >= pane->area().size.wide || here->y >= pane->area().size.high) continue;
+
+        const auto* shown = dynamic_cast<const FolderCard*>(pane->card());
+
+        if (pane == workspace_->active() || shown == nullptr || shown->computer()) return false;
+
+        card->send_to(shown->folder().text());
+
+        return true;
+    }
+
+    return false;
 }
 
 // The entries of the trash `binned` on `files` given back where they were
@@ -2713,62 +2823,51 @@ void Screen::give_back(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Bin
 
     if (!binned.empty()) actions_->give_back(std::move(files), std::move(binned));
 
-    if (FolderCard* card = folder_card(); card != nullptr && card->in_trash() && !unknown.empty()) offer_destination(Operation::Kind::move, *card, std::move(unknown));
+    if (FolderCard* card = folder_card(); card != nullptr && card->in_trash() && !unknown.empty()) begin_sending(*card, Sent::restore, std::move(unknown));
 }
 
-// Opens the window `form` of a destination: "Browse…" opens the window of the folders through
-// `files`, whose choice goes into the field, and a click outside the window gives the folder of the
-// pane there (`point`).
-void Screen::open_destination(const std::shared_ptr<DestinationForm>& form, tal::Port<tal::fs::Files> files) {
-    const std::weak_ptr<DestinationForm> held = form;
-
-    hooks_.add(form->on<BrowseAsked>([this, files, held](BrowseAsked& what) {
-        hooks_.add(open_browsing(files, what.folder, false)->on<BrowseChosen>([held](BrowseChosen& chosen) {
-            if (const std::shared_ptr<DestinationForm> asking = held.lock()) asking->take_browsed(chosen.path);
-        }));
-    }));
-    hooks_.add(form->on<OutsideClicked>([this, held](OutsideClicked& what) {
-        if (const std::shared_ptr<DestinationForm> asking = held.lock()) point(*asking, what.screen);
-    }));
-
-    if (open_window(form) != nullptr) form->focus_first();
-}
-
-// Alt+J: the window "Make a link" (`DestinationForm` with `Linking`) for the entries chosen in the
-// active folder card, its target the folder of the pane beside as in "Copy to"; for one entry the
-// field holds the link's whole path. The ways are the shortcut of the shell (Windows only) and the
-// symbolic link, the one made last first chosen; the way chosen is kept for next time and the links
-// made (`make_links`). Nothing in the trash, an archive or this computer.
-void Screen::ask_link() {
+// Alt+J: links in the folder of the active folder card to what the clipboard holds
+// (`paste_link_into`); nothing in the trash, an archive or this computer.
+void Screen::paste_link() {
     FolderCard* card = folder_card();
 
     if (card == nullptr || !card->in_folder() || card->recalled()) return;
 
-    std::vector<tal::fs::Entry> entries = actions_->chosen();
+    works_.run(paste_link_into(card->files(), card->folder()));
+}
 
-    if (entries.empty()) return;
+// Links in `to` through `files` to what the clipboard holds, each by its name (`make_links`), of
+// the kind made last (the shortcut of the shell on Windows before any); a path that is gone goes as
+// it is, and the link to it is made all the same.
+tal::Task<void> Screen::paste_link_into(tal::Port<tal::fs::Files> files, tal::Path to) {
+    tal::Task<std::optional<tal::Handed>> taking = clipboard_->taken();
+    const std::optional<tal::Handed> held = co_await std::move(taking);
+
+    if (!held || held->paths.empty()) co_return;
+
+    std::vector<tal::fs::Entry> entries;
+
+    for (const tal::Path& one : held->paths) {
+        tal::fs::Entry entry;
+
+        entry.where = one;
+
+        try {
+            tal::Task<std::optional<tal::fs::Entry>> looking = files->look(one);
+
+            if (std::optional<tal::fs::Entry> found = co_await std::move(looking)) entry = std::move(*found);
+        } catch (const tal::Trouble&) {
+        }
+
+        entries.push_back(std::move(entry));
+    }
 
     const std::vector<LinkKind> kinds = link_kinds();
-    const auto usual = std::find(kinds.begin(), kinds.end(), options_->link_kind());
-    Linking linking;
+    const LinkKind kind = std::find(kinds.begin(), kinds.end(), options_->link_kind()) != kinds.end() ? options_->link_kind() : kinds.front();
 
-    for (const LinkKind one : kinds) linking.ways.push_back(LinkWay{one == LinkKind::shortcut ? said::forms::link_shortcut() : said::forms::link_symbolic(), ending_of(one)});
+    tal::Task<void> making = make_links(std::move(files), std::move(entries), std::move(to), kind, false);
 
-    linking.usual = usual == kinds.end() ? 0 : static_cast<std::size_t>(usual - kinds.begin());
-
-    if (entries.size() == 1) linking.name = std::string{entries.front().where.name()};
-
-    const tal::Port<tal::fs::Files> files = card->files();
-    auto form = std::make_shared<DestinationForm>(std::move(linking), entries, files, offered(*card));
-    const bool named = entries.size() == 1;
-
-    hooks_.add(form->on<DestinationChosen>([this, files, entries, kinds, named](DestinationChosen& what) {
-        const LinkKind kind = kinds.at(std::min(what.way, kinds.size() - 1));
-
-        options_->set_link_kind(kind);
-        works_.run(make_links(files, entries, what.folder, kind, named));
-    }));
-    open_destination(form, files);
+    co_await std::move(making);
 }
 
 // Links to `entries` through `files`, of `kind`: at `to` itself when `named` (the one link's whole
@@ -3018,44 +3117,17 @@ void Screen::show_lifted_mark() {
     (void)bar_->children().insert(at, lifted_mark_);
 }
 
-// Puts the copy or move (`kind`) of `entries` into `to` in the queue, keeping `to` among the
-// earlier targets. A folder that is not there is made first when the person says so.
-tal::Task<void> Screen::aim(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
-    bool there = false;
-
-    try {
-        tal::Task<std::optional<tal::fs::Entry>> looking = files->look(to);
-
-        there = (co_await std::move(looking)).has_value();
-    } catch (const tal::Trouble&) {
-    }
-
-    if (there) {
-        queue(kind, files, entries, to);
-
-        co_return;
-    }
-
-    auto make = std::make_shared<tal::Action>(said::forms::create());
-    auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
-    auto asking = std::make_shared<tal::Message>(said::forms::folder_new(), said::forms::missing(to.text()), std::vector<std::shared_ptr<tal::Action>>{make, cancel});
-    make_primary(*asking, *make);
-
-    hooks_.add(make->on<tal::Run>([this, kind, files, entries, to](tal::Run&) { works_.run(make_then_queue(kind, files, entries, to)); }));
-    (void)open_window(asking);
-}
-
 // Puts the copy or move (`kind`) of `entries` into `to` in the queue, keeping `to` as the newest of
-// the earlier targets.
-void Screen::queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, const tal::Path& to) {
+// the earlier targets; its clashes settled ahead as `clashing` says, when it does.
+void Screen::queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, const tal::Path& to, std::optional<Answer> clashing) {
     std::erase(targets_, to.text());
     targets_.push_back(to.text());
-    works_.run(take_arrival(kind, std::move(files), std::move(entries), to));
+    works_.run(take_arrival(kind, std::move(files), std::move(entries), to, clashing));
 }
 
 // Makes the folder `to` through `files`, then queues the copy or move (`kind`) of `entries` into it
-// (`queue`); a folder that cannot be made queues nothing.
-tal::Task<void> Screen::make_then_queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
+// (`queue`, with `clashing`); a folder that cannot be made queues nothing.
+tal::Task<void> Screen::make_then_queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to, std::optional<Answer> clashing) {
     try {
         tal::Task<void> making = files->make(to);
 
@@ -3064,7 +3136,7 @@ tal::Task<void> Screen::make_then_queue(Operation::Kind kind, tal::Port<tal::fs:
         co_return;
     }
 
-    queue(kind, std::move(files), std::move(entries), to);
+    queue(kind, std::move(files), std::move(entries), to, clashing);
 }
 
 // "Pack…": the window of packing (`PackForm`) for the entries chosen in the folder card shown, the
@@ -3168,7 +3240,7 @@ tal::Task<void> Screen::unpack(tal::Port<tal::fs::Files> files, tal::fs::Entry a
     } else if (how == Unpacking::named) {
         co_await make_then_queue(Operation::Kind::copy, std::move(files), std::move(inside), folder / archive_stem(archive.where));
     } else if (FolderCard* card = folder_card(); card != nullptr) {
-        offer_destination(Operation::Kind::copy, *card, std::move(inside));
+        begin_sending(*card, Sent::unpack, {std::move(archive)}, std::move(inside));
     }
 }
 

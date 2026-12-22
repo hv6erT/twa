@@ -907,16 +907,9 @@ TRIAL("Networking: a folder of a share chosen in the window of the folders") {
     scene.press(Key{U'c', tal::Mods{.alt = true}});
     settle(desk, scene);
 
-    auto* copying = dynamic_cast<twa::DestinationForm*>(shown.layers->top());
+    OUGHT(card.sending().has_value());
 
-    OUGHT(copying != nullptr);
-
-    const std::optional<tal::Spot> browse = scene.where(twa::said::forms::browse());
-
-    OUGHT(browse.has_value());
-
-    scene.wait(1s);
-    scene.click({browse->x + 1, browse->y});
+    scene.press(Key{Code::f3});
     settle(desk, scene);
 
     auto* form = dynamic_cast<twa::BrowseForm*>(shown.layers->top());
@@ -970,8 +963,8 @@ TRIAL("Networking: a folder of a share chosen in the window of the folders") {
     scene.press(Key{Code::enter});
     settle(desk, scene);
 
-    SAME(shown.layers->top(), static_cast<tal::Node*>(copying));
-    SAME(*copying->field().text, Path{"/net/teka/Biblioteka/Filmy"}.text());
+    SAME(shown.layers->top(), static_cast<tal::Node*>(shown.screen.get()));
+    OUGHT(card.sending().has_value() && card.sending()->target == Path{"/net/teka/Biblioteka/Filmy"}.text());
 }
 
 // A share gone into while the card still reads another folder: the read is given up, the card

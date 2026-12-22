@@ -162,7 +162,7 @@
     "paste": "Ctrl+V",
     "copy-to": "Alt+C",
     "move-to": "Alt+M",
-    "link": "Alt+J",
+    "paste-link": "Alt+J",
     "eject": "Alt+X",
     "elevation-end": "",
     "trash": "Del",

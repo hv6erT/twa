@@ -831,8 +831,8 @@ char32_t menu_letter(std::string_view id, bool folder) {
     namespace said = twa::said::commands;
 
     std::vector<std::pair<std::string_view, std::string>> positions{{"open", said::open()},       {"open-in", said::open_in()},       {"open-with", said::open_with()},
-                                                                     {"preview", said::preview()}, {"properties", said::properties()}, {"copy-to", said::copy_to()},
-                                                                     {"move-to", said::move_to()}, {"link", said::link()}, {"pack", said::pack()}, {"folder-new", said::folder_new()}, {"copy-path", said::copy_path()},
+                                                                     {"preview", said::preview()}, {"properties", said::properties()},
+                                                                     {"pack", said::pack()}, {"folder-new", said::folder_new()}, {"copy-path", said::copy_path()},
                                                                      {"copy-name", said::copy_name()},     {"erase", said::erase()},
                                                                      {"select-shown", said::select_shown()}, {"unselect-shown", said::unselect_shown()}, {"select-invert", said::select_invert()}};
 

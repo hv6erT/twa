@@ -249,7 +249,8 @@ TRIAL("Library trash: shown beside as a trash, given back, taken back") {
     scene.press(Key{Code::enter});
     shown.settle();
 
-    OUGHT(dynamic_cast<twa::DestinationForm*>(shown.layers->top()) != nullptr);
+    OUGHT(card->sending().has_value() && card->sending()->what == twa::Sent::restore);
+    SAME(card->outcomes().size(), std::size_t{1});
     OUGHT(there(desk, "/Filmy/.twa/trash/20200101-120000-000-was-poster.jpg"));
 
     scene.press(Key{Code::escape});
