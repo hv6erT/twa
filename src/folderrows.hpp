@@ -35,6 +35,8 @@ public:
         std::optional<tal::fs::Binned> binned{};
         std::optional<tal::archive::Member> member{};
         std::optional<std::optional<std::uint64_t>> weight{};
+        std::string origin{};
+        bool aged = false;
     };
 
     void reset(std::vector<Row> made, Filter filter, Columns columns, bool bytes);

@@ -89,9 +89,10 @@ struct PasswordAsked : tal::Event {
 };
 
 struct TrashEmptyAsked : tal::Event {
-    explicit TrashEmptyAsked(tal::Port<tal::fs::Files> given) : files(std::move(given)) {}
+    explicit TrashEmptyAsked(tal::Port<tal::fs::Files> given, std::optional<std::vector<tal::fs::Binned>> own = std::nullopt) : files(std::move(given)), held(std::move(own)) {}
 
     tal::Port<tal::fs::Files> files;
+    std::optional<std::vector<tal::fs::Binned>> held;
 };
 
 [[nodiscard]] tal::Path trash_place();
@@ -125,7 +126,15 @@ public:
 
     [[nodiscard]] bool computer() const { return folder_.empty(); }
 
-    [[nodiscard]] bool in_trash() const { return folder_ == trash_place(); }
+    [[nodiscard]] bool in_trash() const { return in_system_trash() || in_library_trash(); }
+
+    [[nodiscard]] bool in_system_trash() const { return folder_ == trash_place(); }
+
+    [[nodiscard]] bool in_library_trash() const;
+
+    [[nodiscard]] std::size_t aged_count() const;
+
+    [[nodiscard]] int aged_days() const { return aged_days_; }
 
     [[nodiscard]] bool in_archive() const { return archive_.has_value(); }
 
@@ -491,6 +500,7 @@ private:
     std::set<std::string> queued_;
     tal::Hook weights_heard_;
     std::vector<tal::fs::Binned> binned_;
+    int aged_days_ = 0;
     std::optional<tal::archive::Archive> archive_;
     tal::fs::Archives::Key key_;
     tal::Path key_place_;

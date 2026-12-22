@@ -98,6 +98,10 @@ inline constexpr std::string_view aside = ".twa-stara";
 
 [[nodiscard]] std::string under(const tal::Path& root, const tal::Path& file);
 
+[[nodiscard]] std::string kept_place(const tal::Path& place, const tal::Path& root);
+
+[[nodiscard]] tal::Path place_kept(const std::string& text, const tal::Path& root);
+
 [[nodiscard]] tal::Path rebased(const tal::Path& place, const tal::Path& from, const tal::Path& to);
 
 [[nodiscard]] bool video(std::string_view name);

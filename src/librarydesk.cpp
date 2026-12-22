@@ -60,21 +60,52 @@ void LibraryDesk::show_history() {
     if (known != nullptr) show_history(known->root());
 }
 
-// The history of the library at `root` (`HistoryCard`), in a pane other than the active one when
-// there is one, which becomes active.
-void LibraryDesk::show_history(const tal::Path& root) {
+// The pane a card of the library goes into: one other than the active one when there is one, else
+// the active one; none without panes.
+Pane* LibraryDesk::pane_beside() const {
     Pane* into = workspace_.active();
 
     for (Pane* one : workspace_.panes())
-        if (one != into) {
-            into = one;
+        if (one != into) return one;
 
-            break;
-        }
+    return into;
+}
+
+// The history of the library at `root` (`HistoryCard`), in a pane other than the active one when
+// there is one, which becomes active.
+void LibraryDesk::show_history(const tal::Path& root) {
+    Pane* into = pane_beside();
 
     if (into == nullptr) return;
 
     (void)workspace_.add(std::make_shared<HistoryCard>(files_, root), *into);
+    workspace_.activate(*into);
+}
+
+// "Trash…": the trash of the library the active folder card shows (`library_trash`), as a folder
+// card that shows it as a trash, beside it as the history is (`pane_beside`), the order `usual` for
+// the folders it goes on to. The trash is made first when the library has none yet, so that the
+// card follows what comes into it; nothing outside a library.
+tal::Task<void> LibraryDesk::show_trash(Sorting usual) {
+    const FolderCard* card = folder_card();
+    const Recognition* known = card != nullptr ? card->recognition() : nullptr;
+
+    if (known == nullptr) co_return;
+
+    const tal::Path trash = library_trash(known->root());
+
+    try {
+        tal::Task<void> making = files_->make(trash);
+
+        co_await std::move(making);
+    } catch (const tal::Trouble&) {
+    }
+
+    Pane* into = pane_beside();
+
+    if (into == nullptr) co_return;
+
+    (void)workspace_.add(std::make_shared<FolderCard>(files_, trash, usual), *into);
     workspace_.activate(*into);
 }
 

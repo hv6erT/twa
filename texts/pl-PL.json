@@ -88,6 +88,7 @@
     "library-new": "Nowa…",
     "library-tidy": "Przegląd…",
     "library-history": "Historia…",
+    "library-trash": "Kosz…",
     "library-options": "Ustawienia",
     "tree": "Drzewo",
     "card-next": "Następna karta",
@@ -140,6 +141,12 @@
   },
   "folder": {
     "trash": "Kosz",
+    "library-trash": "Kosz: {}",
+    "aged": {
+      "one": "{} starsza niż {} dni",
+      "few": "{} starsze niż {} dni",
+      "many": "{} starszych niż {} dni"
+    },
     "origin": "Skąd",
     "thrown": "Wyrzucono",
     "restore": "Przywróć",
@@ -1018,6 +1025,7 @@
     "editor-pick": "Wskaż program…",
     "empty": "Opróżnij",
     "empty-title": "Opróżnić kosz?",
+    "empty-library-title": "Opróżnić kosz biblioteki?",
     "empty-said": {
       "one": "{} pozycja, {}, zniknie na zawsze.",
       "few": "{} pozycje, {}, znikną na zawsze.",

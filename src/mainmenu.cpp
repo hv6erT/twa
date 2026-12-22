@@ -149,7 +149,7 @@ MainMenu::MainMenu(tal::MenuBar& bar, const Commands& commands) : bar_(bar), com
               {command("card-new"), command("console-new"), command("card-close"), command("card-next"), command("card-previous"), line(), command("pane-next"), command("pane-previous"),
                sub(said::mainmenu::pane(), std::move(panes)), line(), command("unfollow")}),
           line(), command("layouts")}},
-        {said::mainmenu::library(), {command("library-new"), command("library-tidy"), command("library-history"), command("library-options")}},
+        {said::mainmenu::library(), {command("library-new"), command("library-tidy"), command("library-history"), command("library-trash"), command("library-options")}},
         {said::mainmenu::tools(), {command("palette"), command("queue"), line(), command("options")}},
         {said::mainmenu::help(), {coming("help", said::mainmenu::guide()), command("keys"), line(), command("about")}},
     };

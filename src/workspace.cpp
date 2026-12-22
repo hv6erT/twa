@@ -1072,11 +1072,14 @@ void Workspace::light(const Pane* pane) {
 
 // Whether `pane` takes `entries`: it shows a folder of the same files (not this computer) that
 // takes them (`takes`) and that the queue does not work on (`FolderCard::encloses`), or the
-// system's trash, which takes what is not in it already, to throw it away.
+// system's trash, which takes what is not in it already, to throw it away; the trash of a library
+// takes nothing.
 bool Workspace::receives(Pane& pane, const EntriesCarried& entries) const {
     const auto* view = dynamic_cast<const FolderView*>(pane.view());
 
     if (view == nullptr || view->folder().computer() || view->folder().files().shared() != entries.files.shared()) return false;
+
+    if (view->folder().in_library_trash()) return false;
 
     if (view->folder().in_trash())
         return trash_ != nullptr && std::any_of(entries.entries.begin(), entries.entries.end(), [this](const tal::fs::Entry& one) { return !trash_->held_at(one.where); });

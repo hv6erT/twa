@@ -13,6 +13,7 @@
 #include "tal/port.hpp"
 #include "tal/task.hpp"
 
+#include "habits.hpp"
 #include "historycard.hpp"
 #include "operations.hpp"
 #include "screenpart.hpp"
@@ -35,6 +36,8 @@ public:
 
     void show_history(const tal::Path& root);
 
+    [[nodiscard]] tal::Task<void> show_trash(Sorting usual);
+
     void open_founding();
 
     void ask_unfounding(tal::Path root);
@@ -42,6 +45,8 @@ public:
     void revert(std::shared_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
 
 private:
+    [[nodiscard]] Pane* pane_beside() const;
+
     [[nodiscard]] tal::Task<void> ask_removal(tal::Path root);
 
     [[nodiscard]] tal::Task<void> remove_library(tal::Path root, bool erasing);

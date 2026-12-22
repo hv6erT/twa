@@ -425,6 +425,8 @@ private:
 
     void offer_destination(Operation::Kind kind, FolderCard& card, std::vector<tal::fs::Entry> entries);
 
+    void give_back(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Binned> binned);
+
     tal::Task<void> unpack(tal::Port<tal::fs::Files> files, tal::fs::Entry archive, tal::Path folder, Unpacking how);
 
     std::shared_ptr<BrowseForm> open_browsing(tal::Port<tal::fs::Files> files, const tal::Path& from, bool computer, Browsing choosing = Browsing::folder);

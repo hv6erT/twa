@@ -10,6 +10,8 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "trashledger.hpp"
+
 namespace twa {
 
 namespace {
@@ -95,6 +97,58 @@ tal::Path library_trash(const tal::Path& root) { return root / den / trash_folde
 // Where the library at `root` puts the version of `name` there was, aside in its trash, at the
 // moment of `clock`: "<stamp>-was-<name>".
 tal::Path put_aside(const tal::Path& root, std::string_view name, const tal::Port<tal::Clock>& clock) { return library_trash(root) / (stamp_of(clock) + "-was-" + std::string{name}); }
+
+// The root of the library whose trash `folder` is (`library_trash`), or none for any other folder.
+std::optional<tal::Path> library_of_trash(const tal::Path& folder) {
+    const tal::Path den_folder = folder.parent();
+    const tal::Path root = den_folder.parent();
+
+    if (folder.name() != trash_folder || den_folder.name() != den || root.empty() || root.same(den_folder)) return std::nullopt;
+
+    return root;
+}
+
+// The root of the library in whose trash `kept` lies, or none for a place anywhere else.
+std::optional<tal::Path> library_of_aside(const tal::Path& kept) { return kept.empty() ? std::nullopt : library_of_trash(kept.parent()); }
+
+// The moment the name `name` of a thing in a library's trash says it went there, to the
+// millisecond ("20261129-153012-417-was-…", `put_aside`), or none for a name of another shape.
+std::optional<std::chrono::system_clock::time_point> stamped_at(std::string_view name) {
+    constexpr std::size_t stamp = 19;
+
+    if (name.size() < stamp || name[8] != '-' || name[15] != '-') return std::nullopt;
+
+    for (std::size_t at = 0; at < stamp; ++at)
+        if (at != 8 && at != 15 && (name[at] < '0' || name[at] > '9')) return std::nullopt;
+
+    const auto number = [name](std::size_t from, std::size_t digits) {
+        int made = 0;
+
+        for (std::size_t at = from; at < from + digits; ++at) made = made * 10 + (name[at] - '0');
+
+        return made;
+    };
+    const std::chrono::year_month_day day{std::chrono::year{number(0, 4)}, std::chrono::month{static_cast<unsigned>(number(4, 2))}, std::chrono::day{static_cast<unsigned>(number(6, 2))}};
+    const int hours = number(9, 2);
+    const int minutes = number(11, 2);
+    const int seconds = number(13, 2);
+
+    if (!day.ok() || hours > 23 || minutes > 59 || seconds > 59) return std::nullopt;
+
+    return std::chrono::sys_days{day} + std::chrono::hours{hours} + std::chrono::minutes{minutes} + std::chrono::seconds{seconds} + std::chrono::milliseconds{number(16, 3)};
+}
+
+// The name a thing in a library's trash had before it was put aside: "Heat (1995).nfo" for
+// "20261129-153012-417-was-Heat (1995).nfo" (`put_aside`); the name `kept` itself for one of
+// another shape.
+std::string named_before(std::string_view kept) {
+    constexpr std::string_view was = "-was-";
+    constexpr std::size_t stamp = 19;
+
+    if (!stamped_at(kept) || kept.size() <= stamp + was.size() || kept.substr(stamp, was.size()) != was) return std::string{kept};
+
+    return std::string{kept.substr(stamp + was.size())};
+}
 
 // The day the name `name` of a thing in a library's trash says it went there ("20261129-…-was-…",
 // `put_aside`), or none for a name of another shape.
@@ -207,10 +261,10 @@ tal::Task<std::vector<DiskEpisode>> episodes_of(tal::Port<tal::fs::Files> files,
 }
 
 // Replaces the file `file` of the library at `root` with `content`, so that the journal can take it
-// back: the version there was moves into the library's trash, the new one is written there first
-// and then moved onto the file. The two moves are the steps, as the journal keeps them (undone,
-// they go back the other way). A move that fails puts the version there was back and throws its
-// trouble.
+// back: the version there was moves into the library's trash (noted in its ledger, `note_aside`),
+// the new one is written there first and then moved onto the file. The two moves are the steps, as
+// the journal keeps them (undone, they go back the other way). A move that fails puts the version
+// there was back and throws its trouble.
 tal::Task<std::vector<Operation::Trace>> replaced(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path file, tal::Bytes content, tal::Port<tal::Clock> clock) {
     const tal::Path trash = library_trash(root);
     const std::string name{file.name()};
@@ -225,6 +279,7 @@ tal::Task<std::vector<Operation::Trace>> replaced(tal::Port<tal::fs::Files> file
     co_await files->write(fresh, std::move(content));
 
     if (was) {
+        co_await note_aside(files, file, old);
         co_await files->move(file, old);
         made.push_back(Operation::Trace{Operation::Deed::moved, file, old, {}, {}, {}});
     }

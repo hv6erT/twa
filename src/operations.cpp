@@ -19,6 +19,7 @@
 #include "library.hpp"
 #include "said.hpp"
 #include "stepping.hpp"
+#include "trashledger.hpp"
 
 namespace twa {
 
@@ -148,10 +149,10 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
 Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<Trace> steps, std::string label)
     : queue_(&queue), kind_(kind), files_(std::move(files)), sizes_(steps.size(), 0), steps_(std::move(steps)), label_(std::move(label)) {}
 
-// An operation of `queue` on entries of the system's trash `binned` through `files`, each known by
-// the name it had: given back (`Kind::restore`) where it was, or into the folder `target`; copied
-// (`Kind::copy`) into `target` under that name; or removed from the trash for good
-// (`Kind::erase`). It waits until the queue starts it.
+// An operation of `queue` on entries of the system's trash or of a library's trash `binned` through
+// `files`, each known by the name it had: given back (`Kind::restore`) where it was, or into the
+// folder `target`; copied (`Kind::copy`) into `target` under that name; or removed from the trash
+// for good (`Kind::erase`). It waits until the queue starts it.
 Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Binned> binned, std::optional<tal::Path> target)
     : queue_(&queue), kind_(kind), files_(std::move(files)), target_(std::move(target)) {
     for (tal::fs::Binned& one : binned) {
@@ -1395,12 +1396,14 @@ tal::Task<void> Operation::merge(tal::fs::Entry source, tal::Path to) {
 bool Operation::furnishing(const tal::fs::Entry& one) const { return shelving_ && !root_.empty() && one.where.within(library_trash(root_)); }
 
 // Copies or moves `source` to `to` by the rule `how`, or gives an entry of the system's trash back
-// there (into a folder made when it is gone), leaving a trace; a trouble asks whether to try again
-// (also with the rights of an administrator, `settle_refusal`), skip the entry or stop. What a
-// coming in furnishes, written first into the library's trash, moves out of it even in a copy, so
-// that no copy of it stays there.
+// there (into a folder made when it is gone; one of a library's trash by a move), leaving a trace;
+// a move into a library's trash is noted in its ledger first (`note_aside`); a trouble asks whether
+// to try again (also with the rights of an administrator, `settle_refusal`), skip the entry or
+// stop. What a coming in furnishes, written first into the library's trash, moves out of it even in
+// a copy, so that no copy of it stays there.
 tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how) {
     const bool copying_it = kind_ == Kind::copy && !furnishing(source);
+    const bool kept_aside = library_of_aside(source.where).has_value();
 
     if (planning_) {
         unpacks_.push_back(Unpack{tal::archive::Pick{source.where, to}, how, Trace{Deed::copied, source.where, to, {}, {}, {}}});
@@ -1424,7 +1427,9 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
                 tal::Task<void> founding = files_->make(to.parent());
 
                 co_await std::move(founding);
+            }
 
+            if (kind_ == Kind::restore && !kept_aside) {
                 tal::Task<void> restoring = files_->restore(tal::fs::Trashed{to, source.where}, how);
 
                 co_await std::move(restoring);
@@ -1433,6 +1438,10 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
 
                 co_await std::move(copying);
             } else {
+                tal::Task<void> noting = note_aside(files_, source.where, to);
+
+                co_await std::move(noting);
+
                 tal::Task<void> moving = files_->move(source.where, to, tal::fs::Moving{how, progress_.get(), pause_.get()});
 
                 co_await std::move(moving);
@@ -1441,7 +1450,7 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
             partial_ += progress_->total();
             progress_.reset();
 
-            if (kind_ == Kind::restore) traces_.push_back(Trace{Deed::restored, origin_of(source.where), to, source.where, {}, {}});
+            if (kind_ == Kind::restore && !kept_aside) traces_.push_back(Trace{Deed::restored, origin_of(source.where), to, source.where, {}, {}});
             else traces_.push_back(Trace{copying_it ? Deed::copied : Deed::moved, source.where, to, {}, {}, {}});
 
             co_return;
@@ -1975,6 +1984,11 @@ tal::Task<void> Operation::throw_away(std::size_t at, bool trash) {
                 const tal::fs::Trashed went = co_await std::move(throwing);
 
                 traces_.push_back(Trace{Deed::trashed, source.where, {}, went.kept, {}, {}});
+            } else if (kept_in_trash && library_of_aside(source.where)) {
+                tal::Task<void> removing = files_->remove(source.where, tal::fs::Removing{false, true});
+
+                co_await std::move(removing);
+                traces_.push_back(Trace{Deed::erased, origins_[at].absolute() ? origins_[at] : source.where, {}, source.where, {}, {}});
             } else if (kept_in_trash) {
                 tal::Task<void> erasing = files_->erase(tal::fs::Trashed{origins_[at], source.where});
 
@@ -2150,16 +2164,41 @@ tal::Task<Answer> Operation::settle_refusal(tal::fs::Entry concerned, Refusal re
 
 
 // Throws `target`, which a file is about to replace, into the trash, leaving a trace; true when it
-// went there. Where there is no trash, or the trash will not take it, it stays to be replaced for
-// good, as before there was a way back.
+// went there. What a thing given back from the trash of a library replaces there is put aside into
+// that trash in turn (`put_aside`, noted in its ledger, `note_aside`), as a move. Where there is no
+// trash, or the trash will not take it, it stays to be replaced for good, as before there was a way
+// back.
 tal::Task<bool> Operation::throw_aside(tal::fs::Entry target) {
+    std::optional<tal::Path> root;
+
+    if (kind_ == Kind::restore)
+        for (const tal::fs::Entry& one : sources_)
+            if (const std::optional<tal::Path> owner = library_of_aside(one.where); owner && target.where.within(*owner)) root = owner;
+
     bool binned = false;
 
     try {
-        tal::Task<tal::fs::Trashed> throwing = files_->trash(target.where);
-        const tal::fs::Trashed went = co_await std::move(throwing);
+        if (root) {
+            const tal::Path kept = put_aside(*root, target.where.name(), tal::Port<tal::Clock>{});
+            tal::Task<void> founding = files_->make(kept.parent());
 
-        traces_.push_back(Trace{Deed::trashed, target.where, {}, went.kept, {}, {}});
+            co_await std::move(founding);
+
+            tal::Task<void> noting = note_aside(files_, target.where, kept);
+
+            co_await std::move(noting);
+
+            tal::Task<void> moving = files_->move(target.where, kept, tal::fs::Moving{tal::fs::Conflict::fail});
+
+            co_await std::move(moving);
+            traces_.push_back(Trace{Deed::moved, target.where, kept, {}, {}, {}});
+        } else {
+            tal::Task<tal::fs::Trashed> throwing = files_->trash(target.where);
+            const tal::fs::Trashed went = co_await std::move(throwing);
+
+            traces_.push_back(Trace{Deed::trashed, target.where, {}, went.kept, {}, {}});
+        }
+
         binned = true;
     } catch (const tal::Trouble&) {
     }
@@ -2298,12 +2337,13 @@ tal::Task<void> Operation::alter(tal::Path where, Alteration one) {
     }
 }
 
-// Undoes `step`: a copy goes to the trash (or, `erasing`, for good), a move goes back and an entry
-// thrown away comes back from the trash (into a folder made again when it is gone: `make` leaves
-// one that is there), a link or a shortcut made goes (never what it leads to), a folder made goes
-// when it is empty, an empty file made goes while it is still empty, an entry altered takes its
-// properties as they were, and an entry given back from the trash goes there again (where the trash
-// keeps it now goes into the step). What stands in the way is never replaced: the step fails.
+// Undoes `step`: a copy goes to the trash (or, `erasing`, for good), a move goes back (into a
+// library's trash noted in its ledger, `note_aside`) and an entry thrown away comes back from the
+// trash (into a folder made again when it is gone: `make` leaves one that is there), a link or a
+// shortcut made goes (never what it leads to), a folder made goes when it is empty, an empty file
+// made goes while it is still empty, an entry altered takes its properties as they were, and an
+// entry given back from the trash goes there again (where the trash keeps it now goes into the
+// step). What stands in the way is never replaced: the step fails.
 tal::Task<void> Operation::undo_step(Trace& step, bool& erasing) {
     switch (step.deed) {
         case Deed::copied: {
@@ -2324,6 +2364,10 @@ tal::Task<void> Operation::undo_step(Trace& step, bool& erasing) {
             tal::Task<void> founding = files_->make(folder);
 
             co_await std::move(founding);
+
+            tal::Task<void> noting = note_aside(files_, step.to, step.from);
+
+            co_await std::move(noting);
 
             tal::Task<void> moving = files_->move(step.to, step.from, tal::fs::Moving{tal::fs::Conflict::fail});
 
@@ -2389,10 +2433,10 @@ tal::Task<void> Operation::undo_step(Trace& step, bool& erasing) {
 }
 
 // Redoes `step` as it was first done: the copy made again, the move made again (into a folder made
-// again when it is gone), the entry thrown into the trash again (where the trash keeps it now goes
-// into the step), the link or the shortcut made again, the folder made again, the empty file made
-// again, the entry altered again, the entry given back from the trash again. What stands in the way
-// is never replaced: the step fails.
+// again when it is gone; into a library's trash noted in its ledger), the entry thrown into the
+// trash again (where the trash keeps it now goes into the step), the link or the shortcut made
+// again, the folder made again, the empty file made again, the entry altered again, the entry given
+// back from the trash again. What stands in the way is never replaced: the step fails.
 tal::Task<void> Operation::redo_step(Trace& step) {
     switch (step.deed) {
         case Deed::copied: {
@@ -2407,6 +2451,10 @@ tal::Task<void> Operation::redo_step(Trace& step) {
             tal::Task<void> founding = files_->make(folder);
 
             co_await std::move(founding);
+
+            tal::Task<void> noting = note_aside(files_, step.from, step.to);
+
+            co_await std::move(noting);
 
             tal::Task<void> moving = files_->move(step.from, step.to, tal::fs::Moving{tal::fs::Conflict::fail});
 

@@ -398,7 +398,12 @@ odcisk wszystkich bajtów.
 
 Kosz biblioteki (`.twa/trash`) trzyma to, co zastąpiło porządkowanie i wrzucanie. To, co leży
 tam dłużej niż dni biblioteki, baner proponuje usunąć, a znika tylko za Twoją zgodą; „Później”
-oszczędza je do końca działania twa.
+oszczędza je do końca działania twa. Biblioteka › Kosz… pokazuje go obok aktywnej karty, tak jak
+kosz systemu: każdą rzecz pod dawną nazwą, skąd przyszła (zapisane w `.twa/trash.json` przy
+odkładaniu; „—” dla tego, czego twa nie zanotowała), kiedy, rozmiar, a to, co leży tam dłużej niż
+dni biblioteki, w kolorze ostrzeżenia. Przywróć oddaje rzecz na miejsce (to, co tam stoi, idzie
+z kolei do kosza biblioteki), a Ctrl+Z to cofa; Przywróć do… oddaje ją gdzie indziej, także tę
+o nieznanym miejscu; Del i Opróżnij kosz usuwają trwale po pytaniu.
 
 Opcje → Czytanie dysku mówią, ile pozycji rozpoznanie czyta naraz: na początek 4 na tym
 komputerze i 8 w sieci. Na udziale każda operacja czeka na serwer, więc więcej naraz skraca

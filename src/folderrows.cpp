@@ -242,16 +242,17 @@ tal::Entry FolderCard::Rows::entry(std::size_t row, std::size_t column) const {
 // on a root to this computer, then the entries in the card's order. The columns are the name
 // (folders in the part "folder", entries cut to the clipboard and members of an archive that cannot
 // be unpacked in the part "cut", entries carried away with the mouse in the part "source", what the
-// card's filter finds marked "hit"; an entry of the trash by the name it had), then those the card
-// shows (`Columns`): where an entry of the trash was (in the part "hint") and when it was thrown
-// away, the size (for a folder what it holds once weighed, "weighing…" while it is, else "<DIR>";
-// all that a folder of the trash holds; in units, or in bytes with the digits grouped when
-// `bytes`), what a member of an archive takes packed (when the archive tells it), the day of the
-// last change, the day of birth (nothing where the system keeps none), the attributes (the rights
-// as rwxr-xr-x where the system gives them, else R, H and S for read-only, hidden and system, "-"
-// for each not set) and why a member of an archive cannot be unpacked (in the part "hint"). A row
-// of a volume (in the view of this computer) has the place, the label, the free room, the size and
-// the fill. Every view of the card shows these same rows.
+// card's filter finds marked "hit"; an entry of the trash by the name it had, one of a library's
+// trash past its days in the part "warn"), then those the card shows (`Columns`): where an entry of
+// the trash was (in the part "hint", as the card says it) and when it was thrown away (past the
+// days in the part "warn"), the size (for a folder what it holds once weighed, "weighing…" while it
+// is, else "<DIR>"; all that a folder of the trash holds; in units, or in bytes with the digits
+// grouped when `bytes`), what a member of an archive takes packed (when the archive tells it), the
+// day of the last change, the day of birth (nothing where the system keeps none), the attributes
+// (the rights as rwxr-xr-x where the system gives them, else R, H and S for read-only, hidden and
+// system, "-" for each not set) and why a member of an archive cannot be unpacked (in the part
+// "hint"). A row of a volume (in the view of this computer) has the place, the label, the free
+// room, the size and the fill. Every view of the card shows these same rows.
 tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) const {
     const Row& one = rows_[row];
     const bool folder = one.up || keep_folder_cards(one.entry);
@@ -302,15 +303,15 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
 
             const bool refused = one.member && one.member->refusal != tal::archive::Refusal::none;
 
-            return tal::Entry{name, occupied ? "occupied" : away ? "source" : gone || refused ? "cut" : folder ? "folder" : "", one.up ? std::vector<tal::Mark>{} : filter_.found(name).value_or(std::vector<tal::Mark>{}),
+            return tal::Entry{name, occupied ? "occupied" : away ? "source" : gone || refused ? "cut" : one.aged ? "warn" : folder ? "folder" : "", one.up ? std::vector<tal::Mark>{} : filter_.found(name).value_or(std::vector<tal::Mark>{}),
                               tal::Elide::end, false};
         }
         default: break;
     }
 
     switch (column_at(column)) {
-        case Column::origin: return tal::Entry{one.binned ? one.binned->trashed.from.parent().text() : std::string{}, "hint", {}, tal::Elide::middle, false};
-        case Column::thrown: return tal::Entry{one.binned ? tal::text::date(one.binned->thrown, tal::text::Style::stamp) : std::string{}, {}, {}, tal::Elide::none, false};
+        case Column::origin: return tal::Entry{one.origin, "hint", {}, tal::Elide::middle, false};
+        case Column::thrown: return tal::Entry{one.binned ? tal::text::date(one.binned->thrown, tal::text::Style::stamp) : std::string{}, one.aged ? "warn" : "", {}, tal::Elide::none, false};
         case Column::size: {
             const auto sized = [this](std::uint64_t bytes) { return bytes_ ? tal::text::number(static_cast<double>(bytes), 0) : tal::text::size(bytes); };
 

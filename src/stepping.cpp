@@ -10,6 +10,7 @@
 
 #include "library.hpp"
 #include "moments.hpp"
+#include "trashledger.hpp"
 
 // The steps of a tidying or of a coming in, carried out through a log in the library: written
 // before each step and after it, so that one cut short (a power cut, a share gone) is known, can be
@@ -263,9 +264,9 @@ tal::Task<bool> found_done(tal::Port<tal::fs::Files> files, tal::Path root, Tidy
     co_return false;
 }
 
-// Carries out `step` of `log` under `root`, the log written before and after it: a copy begun
-// whose result is there is cut short and made anew. One that fails keeps why in the log and
-// throws its trouble.
+// Carries out `step` of `log` under `root`, the log written before and after it (a move into the
+// library's trash noted in its ledger first, `note_aside`): a copy begun whose result is there is
+// cut short and made anew. One that fails keeps why in the log and throws its trouble.
 tal::Task<void> carry_out_step(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog& log, TidyStep& step) {
     const bool cut = step.doing && step.deed == TidyStep::Deed::copy && co_await there(files, step.to);
 
@@ -288,6 +289,10 @@ tal::Task<void> carry_out_step(tal::Port<tal::fs::Files> files, tal::Path root, 
                 break;
             }
             case TidyStep::Deed::move:
+                co_await note_aside(files, step.from, step.to);
+                co_await files->move(step.from, step.to, tal::fs::Moving{tal::fs::Conflict::fail});
+
+                break;
             case TidyStep::Deed::clear: co_await files->move(step.from, step.to, tal::fs::Moving{tal::fs::Conflict::fail}); break;
             case TidyStep::Deed::tag: break;
         }
@@ -308,20 +313,27 @@ tal::Task<void> carry_out_step(tal::Port<tal::fs::Files> files, tal::Path root, 
     co_await write_log(files, root, log);
 }
 
-// Takes `step` back, when it was done or begun: what was moved goes back, a copy goes (one cut
-// short too), what was thrown into the trash comes back, a folder made goes when it is empty, a
-// folder cleared comes back; the step is then neither done nor begun. A trouble is thrown, the step
-// left as it was.
+// Takes `step` back, when it was done or begun: what was moved goes back (into the library's trash
+// noted in its ledger), a copy goes (one cut short too), what was thrown into the trash comes back,
+// a folder made goes when it is empty, a folder cleared comes back; the step is then neither done
+// nor begun. A trouble is thrown, the step left as it was.
 tal::Task<void> take_step_back(tal::Port<tal::fs::Files> files, TidyStep& step) {
     if (!step.done && !step.doing) co_return;
 
     const bool reached = co_await there(files, step.to);
 
-    if (step.deed == TidyStep::Deed::clear && !step.doing && !reached) co_await files->make(step.to);
-    else if (step.deed == TidyStep::Deed::move && reached) co_await files->move(step.to, step.from, tal::fs::Moving{tal::fs::Conflict::fail});
-    else if (step.deed == TidyStep::Deed::copy && reached) co_await files->remove(step.to, tal::fs::Removing{false, true});
-    else if (step.deed == TidyStep::Deed::trash && step.done) co_await files->restore(tal::fs::Trashed{step.from, step.to}, tal::fs::Conflict::fail);
-    else if (step.deed == TidyStep::Deed::make && !step.doing && reached) co_await files->remove(step.to);
+    if (step.deed == TidyStep::Deed::clear && !step.doing && !reached) {
+        co_await files->make(step.to);
+    } else if (step.deed == TidyStep::Deed::move && reached) {
+        co_await note_aside(files, step.to, step.from);
+        co_await files->move(step.to, step.from, tal::fs::Moving{tal::fs::Conflict::fail});
+    } else if (step.deed == TidyStep::Deed::copy && reached) {
+        co_await files->remove(step.to, tal::fs::Removing{false, true});
+    } else if (step.deed == TidyStep::Deed::trash && step.done) {
+        co_await files->restore(tal::fs::Trashed{step.from, step.to}, tal::fs::Conflict::fail);
+    } else if (step.deed == TidyStep::Deed::make && !step.doing && reached) {
+        co_await files->remove(step.to);
+    }
 
     step.done = false;
     step.doing = false;

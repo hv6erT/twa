@@ -16,6 +16,7 @@
 #include "shelving.hpp"
 #include "tidying.hpp"
 #include "item.hpp"
+#include "trashledger.hpp"
 #include "nfo.hpp"
 #include "reviewreading.hpp"
 #include "said.hpp"
@@ -25,13 +26,13 @@
 namespace twa {
 
 // Entries `entries` copied or moved (`kind`) through `files` into the folder `to`: those of the
-// system's trash straight into the queue, given back there (a move) or copied under the names they
-// had; into the trash, thrown away as by Del (`FileActions::trash`); into a library (of films,
-// asking the sources; of music, by the tags), from one folder outside it, the window of their
-// coming in (`IntakeForm`; of memories, by days, `MemoryForm`), every entry weighed there before
-// anything moves; anything else straight into the queue as before. A move of the `.twa` of a
-// library asks first (`FileActions::ask_about_den`). Nothing goes into what the queue works on
-// (`Operations::encloses`), and nothing it works on moves or comes into a library
+// system's trash or of a library's trash straight into the queue, given back there (a move) or
+// copied under the names they had; into the trash, thrown away as by Del (`FileActions::trash`);
+// into a library (of films, asking the sources; of music, by the tags), from one folder outside it,
+// the window of their coming in (`IntakeForm`; of memories, by days, `MemoryForm`), every entry
+// weighed there before anything moves; anything else straight into the queue as before. A move of
+// the `.twa` of a library asks first (`FileActions::ask_about_den`). Nothing goes into what the
+// queue works on (`Operations::encloses`), and nothing it works on moves or comes into a library
 // (`Operations::occupies`). Into an archive, or moved out of one, the archive is written anew
 // (`Operations::rewrite`).
 tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to) {
@@ -67,6 +68,26 @@ tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Fi
 
             return held.has_value();
         });
+
+    // Those of the trash of a library likewise, by what the trash and its ledger tell of them.
+    if (const std::optional<tal::Path> root = entries.empty() ? std::nullopt : library_of_aside(entries.front().where)) {
+        std::vector<tal::fs::Binned> held;
+
+        try {
+            tal::Task<std::vector<tal::fs::Binned>> holding = held_aside(files, *root);
+
+            held = co_await std::move(holding);
+        } catch (const tal::Trouble&) {
+        }
+
+        std::erase_if(entries, [&held, &binned](const tal::fs::Entry& one) {
+            const auto found = std::find_if(held.begin(), held.end(), [&one](const tal::fs::Binned& kept) { return kept.trashed.kept.same(one.where); });
+
+            if (found != held.end()) binned.push_back(*found);
+
+            return found != held.end();
+        });
+    }
 
     if (!binned.empty()) (void)operations_->add(kind == Operation::Kind::move ? Operation::Kind::restore : Operation::Kind::copy, files, std::move(binned), to);
 

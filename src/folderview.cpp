@@ -765,9 +765,10 @@ void FolderView::show_trash_buttons() {
 // The row of state: how many entries the folder holds (volumes, in this computer), with a filter
 // how many of how many it shows, or how many of those shown are marked and their size (folders with
 // what they hold, once weighed); then the room left on the volume, once the card knows it, or in
-// the trash how much it holds (and how much those marked, folders with all they hold), or in an
-// archive how much its folder holds unpacked, what it takes packed (when the archive tells it) and
-// how many members cannot be unpacked.
+// the trash how much it holds (and how much those marked, folders with all they hold; in the trash
+// of a library how many lie there past its days), or in an archive how much its folder holds
+// unpacked, what it takes packed (when the archive tells it) and how many members cannot be
+// unpacked.
 void FolderView::show_count() {
     if ((folder().reading() || folder().listing_more()) && stop_ != nullptr) return;
 
@@ -802,6 +803,8 @@ void FolderView::show_count() {
             held = " · " + tal::text::size(folder().unpacked_size()) + (packed > 0 ? " " + said::archive::packed_total(tal::text::size(packed)) : std::string{}) +
                    (refused > 0 ? " · " + said::archive::refused_count(std::to_string(refused)) : std::string{});
         }
+
+        if (const std::size_t aged = folder().aged_count(); aged > 0) held += " · " + said::folder::aged(aged, std::to_string(aged), std::to_string(folder().aged_days()));
 
         status_->text = (folder().filter().empty() || line_ != nullptr ? said::folder::summary(many, std::to_string(many))
                                                                        : said::folder::filtered(folder().filter().text(), std::to_string(many), std::to_string(folder().total()))) +

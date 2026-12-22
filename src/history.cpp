@@ -27,38 +27,6 @@ constexpr std::string_view history_name = "history";
 // the same library at once.
 constexpr int most_tries = 64;
 
-// `place` as an entry keeps it: under `root` relative to it ("Heat (1995)/Heat (1995).mkv"), so
-// that it holds on every computer, else whole; empty for none.
-std::string kept_place(const tal::Path& place, const tal::Path& root) {
-    if (place.empty()) return {};
-
-    if (place.within(root)) return under(root, place);
-
-    return std::string{place.stored()};
-}
-
-// The place an entry keeps as `text` (`kept_place`), under `root` again.
-tal::Path place_of(const std::string& text, const tal::Path& root) {
-    if (text.empty()) return {};
-
-    const tal::Path whole = tal::Path::restored(text);
-
-    if (whole.absolute()) return whole;
-
-    tal::Path made = root;
-    std::size_t at = 0;
-
-    while (at <= text.size()) {
-        const std::size_t slash = std::min(text.find('/', at), text.size());
-
-        if (slash > at) made = made / text.substr(at, slash - at);
-
-        at = slash + 1;
-    }
-
-    return made;
-}
-
 // The number of the entry named `name` ("00000042.json"), or none for another name.
 std::optional<std::uint64_t> number_named(std::string_view name) {
     if (name.size() != 13 || name.substr(8) != ".json") return std::nullopt;
@@ -175,7 +143,7 @@ std::optional<HistoryEntry> entry_read(const tal::json::Value& record, const tal
             return found != nullptr && found->kind() == tal::json::Kind::string ? found->string() : std::string{};
         };
 
-        made.steps.push_back(Operation::Trace{*kind, place_of(text("from"), root), place_of(text("to"), root), place_of(text("kept"), root), alteration_read(step.find("before")),
+        made.steps.push_back(Operation::Trace{*kind, place_kept(text("from"), root), place_kept(text("to"), root), place_kept(text("kept"), root), alteration_read(step.find("before")),
                                               alteration_read(step.find("after"))});
     }
 

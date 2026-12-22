@@ -114,6 +114,7 @@
     "library-options": "",
     "library-tidy": "Alt+U",
     "library-history": "Alt+L",
+    "library-trash": "",
     "tree": "Alt+D",
     "card-next": "Ctrl+PgDn",
     "card-previous": "Ctrl+PgUp",

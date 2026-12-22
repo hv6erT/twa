@@ -60,6 +60,14 @@ struct Item {
 
 [[nodiscard]] tal::Path put_aside(const tal::Path& root, std::string_view name, const tal::Port<tal::Clock>& clock = {});
 
+[[nodiscard]] std::optional<tal::Path> library_of_trash(const tal::Path& folder);
+
+[[nodiscard]] std::optional<tal::Path> library_of_aside(const tal::Path& kept);
+
+[[nodiscard]] std::optional<std::chrono::system_clock::time_point> stamped_at(std::string_view name);
+
+[[nodiscard]] std::string named_before(std::string_view kept);
+
 struct Aged {
     std::vector<tal::fs::Entry> entries{};
     std::uint64_t bytes = 0;

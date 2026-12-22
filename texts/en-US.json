@@ -88,6 +88,7 @@
     "library-new": "New…",
     "library-tidy": "Review…",
     "library-history": "History…",
+    "library-trash": "Trash…",
     "library-options": "Settings",
     "tree": "Tree",
     "card-next": "Next card",
@@ -140,6 +141,11 @@
   },
   "folder": {
     "trash": "Trash",
+    "library-trash": "Trash: {}",
+    "aged": {
+      "one": "{} older than {} days",
+      "other": "{} older than {} days"
+    },
     "origin": "From",
     "thrown": "Deleted",
     "restore": "Restore",
@@ -967,6 +973,7 @@
     "editor-pick": "Choose a program…",
     "empty": "Empty",
     "empty-title": "Empty the trash?",
+    "empty-library-title": "Empty the library's trash?",
     "empty-said": {
       "one": "{} item, {}, will be gone for good.",
       "other": "{} items, {}, will be gone for good."

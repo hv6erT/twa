@@ -12,8 +12,10 @@
 #include "archiving.hpp"
 #include "carried.hpp"
 #include "folderrows.hpp"
+#include "item.hpp"
 #include "said.hpp"
 #include "shelving.hpp"
+#include "trashledger.hpp"
 
 namespace twa {
 
@@ -48,6 +50,33 @@ tal::Path reached(const tal::fs::Entry& one) {
     for (auto name = names.rbegin(); name != names.rend(); ++name) made = *name == ".." ? made.parent() : made / *name;
 
     return made;
+}
+
+// Where `one` of a trash was, as the column of its origin says it: the folder it lay in; in the
+// trash of the library at `root`, under the library's name ("Filmy/Heat (1995)"), or "—" for what
+// its ledger does not know (`restorable`).
+std::string origin_said(const tal::fs::Binned& one, const std::optional<tal::Path>& root) {
+    const tal::Path folder = one.trashed.from.parent();
+
+    if (!root) return folder.text();
+
+    if (!restorable(one)) return "—";
+
+    if (!folder.within(*root)) return folder.text();
+
+    const std::string name{root->name()};
+
+    return folder.same(*root) ? name : name + "/" + under(*root, folder);
+}
+
+// Whether `one` of a library's trash lies there longer than `days` days by the calendar, as the
+// library's options count them (`aged_in_trash`); never for `days` nought.
+bool past_days(const tal::fs::Binned& one, int days) {
+    if (days <= 0) return false;
+
+    const auto today = std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now());
+
+    return today - std::chrono::floor<std::chrono::days>(one.thrown) > std::chrono::days{days};
 }
 
 }
@@ -179,13 +208,15 @@ bool FolderCard::forget(std::size_t row) {
 }
 
 // The name of the folder shown (the memory's too, `shown_folder`), the whole path of a root,
-// "This computer" or "Trash".
+// "This computer", "Trash" or for the trash of a library "Trash: <library>".
 std::string FolderCard::title() const {
     const tal::Path& shown = shown_folder();
 
     if (shown.empty()) return said::folder::computer();
 
     if (shown == trash_place()) return said::folder::trash();
+
+    if (const std::optional<tal::Path> root = library_of_trash(shown)) return said::folder::library_trash(std::string{root->name()});
 
     return shown.root() || shown.name().empty() ? shown.text() : std::string{shown.name()};
 }
@@ -602,13 +633,19 @@ void FolderCard::go(tal::Path to) { start_reading(std::move(to), std::nullopt, W
 void FolderCard::go_to(const tal::Path& entry) { start_reading(entry.parent(), std::string{entry.name()}, Way::go, false); }
 
 // Shows the folder above, the cursor on the folder left; from a root, this computer, the cursor on
-// that root's volume; from the trash, this computer, the cursor on the trash; nothing in this
-// computer.
+// that root's volume; from the trash, this computer, the cursor on the trash; from the trash of a
+// library, its root; nothing in this computer.
 void FolderCard::up() {
     if (computer()) return;
 
-    if (in_trash()) {
+    if (in_system_trash()) {
         start_reading(tal::Path{}, trash_place().text(), Way::go, false);
+
+        return;
+    }
+
+    if (const std::optional<tal::Path> root = library_of_trash(folder_)) {
+        start_reading(*root, std::nullopt, Way::go, false);
 
         return;
     }
@@ -919,7 +956,7 @@ std::vector<tal::Path> FolderCard::places_chosen() const {
     const auto origin = [this](const tal::fs::Entry& one) {
         const tal::fs::Binned* binned = binned_of(one);
 
-        return binned != nullptr ? binned->trashed.from : one.where;
+        return binned != nullptr && restorable(*binned) ? binned->trashed.from : one.where;
     };
     std::vector<tal::Path> made;
 
@@ -1404,12 +1441,13 @@ tal::Task<void> FolderCard::remember_folder(tal::Path folder, std::uint64_t gene
 }
 
 // Reads `to` (the volumes and the places of the network, for this computer, an empty path; what the
-// system's trash holds, as it was read last, for `trash_place`) and shows it, unless another read
-// began meanwhile (`generation`); a read that fails leaves the card as it was, with the trouble,
-// but one that fails as the network does not answer (`broken`) shows `to` unavailable, empty and
-// unwatched (`Reaching::Stage::offline`) until a read of it goes. Once the first entries are shown,
-// the entry of `to` itself is looked up (`subject` on ".."), and `Situated` told when it is of
-// another folder than before; a read of the same folder only brings it up to date.
+// system's trash holds, as it was read last, for `trash_place`; what the trash of a library holds
+// with its ledger and its days, `held_aside`) and shows it, unless another read began meanwhile
+// (`generation`); a read that fails leaves the card as it was, with the trouble, but one that fails
+// as the network does not answer (`broken`) shows `to` unavailable, empty and unwatched
+// (`Reaching::Stage::offline`) until a read of it goes. Once the first entries are shown, the entry
+// of `to` itself is looked up (`subject` on ".."), and `Situated` told when it is of another folder
+// than before; a read of the same folder only brings it up to date.
 tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps) {
     std::vector<tal::fs::Entry> entries;
     std::vector<tal::fs::Volume> volumes;
@@ -1420,6 +1458,8 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     std::string failed;
     tal::Kind kind = tal::Kind::other;
     const bool real = !to.empty() && to != trash_place();
+    const std::optional<tal::Path> owner = library_of_trash(to);
+    int days = 0;
 
     std::vector<Place> known;
 
@@ -1435,6 +1475,16 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
                 co_await std::move(waiting);
                 binned = trash_->held();
             }
+
+            for (const tal::fs::Binned& one : binned) entries.push_back(one.entry);
+        } else if (owner) {
+            tal::Task<std::vector<tal::fs::Binned>> holding = held_aside(files_, *owner);
+
+            binned = co_await std::move(holding);
+
+            tal::Task<Shelf> shelving = shelf_at(files_, *owner);
+
+            days = (co_await std::move(shelving)).library.trash_days;
 
             for (const tal::fs::Binned& one : binned) entries.push_back(one.entry);
         } else {
@@ -1526,7 +1576,7 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
         // The trash shows the newest first unless an order was chosen for it; its orders mean
         // nothing elsewhere.
         if (kept) sorting_ = *kept;
-        else if (!real && !to.empty()) sorting_ = Sorting{Order::thrown, true};
+        else if ((!real || owner) && !to.empty()) sorting_ = Sorting{Order::thrown, true};
         else if (binned_order) sorting_ = usual_;
     }
 
@@ -1534,6 +1584,7 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     folder_ = to;
     entries_ = std::move(entries);
     binned_ = std::move(binned);
+    aged_days_ = days;
     archive_ = std::move(archive);
 
     // The key to the archive shown is held while the card stays in it, and let go once it leaves.
@@ -1669,7 +1720,8 @@ tal::Task<void> FolderCard::situate(tal::Path to, std::uint64_t generation) {
 }
 
 // Once the folder is read (`generation`): a folder `unwatched` till now is watched (not this
-// computer nor the trash, which follows `SystemTrash`, not when `offline`), the shelf follows it,
+// computer nor the system's trash, which follows `SystemTrash`, not when `offline`; the trash of a
+// library is), the shelf follows it (not in a trash),
 // and what it holds is remembered for the next start when the memory keeps folders.
 void FolderCard::keep_watch(bool unwatched, bool offline, std::uint64_t generation) {
     if (unwatched) {
@@ -1677,7 +1729,7 @@ void FolderCard::keep_watch(bool unwatched, bool offline, std::uint64_t generati
         watches_.cancel();
     }
 
-    if (unwatched && (in_folder() || in_archive()) && !offline) watches_.run(watch(folder_, watching_));
+    if (unwatched && (in_folder() || in_archive() || in_library_trash()) && !offline) watches_.run(watch(folder_, watching_));
 
     if (!offline && !in_trash() && !in_archive()) shelf_.shelve(folder_);
 
@@ -1752,6 +1804,17 @@ std::vector<tal::fs::Binned> FolderCard::binned_marked() const {
     }
 
     return made;
+}
+
+// Whether the folder shown is the trash of a library (`library_trash`).
+bool FolderCard::in_library_trash() const { return library_of_trash(folder_).has_value(); }
+
+// How many entries of the trash of a library shown lie there past its days (`past_days`); none
+// elsewhere.
+std::size_t FolderCard::aged_count() const {
+    if (!in_library_trash()) return 0;
+
+    return static_cast<std::size_t>(std::count_if(binned_.begin(), binned_.end(), [this](const tal::fs::Binned& one) { return past_days(one, aged_days_); }));
 }
 
 // How much the trash shown holds, all its entries together; nothing outside the trash.
@@ -1909,11 +1972,12 @@ void FolderCard::hold_key(tal::fs::Archives::Key key, tal::Path archive) {
     refresh(cursor_name());
 }
 
-// "Empty the trash" asked for (`TrashEmptyAsked`), in the trash.
+// "Empty the trash" asked for (`TrashEmptyAsked`), in the trash; in the trash of a library, with
+// what it holds.
 void FolderCard::ask_emptying() {
     if (!in_trash()) return;
 
-    TrashEmptyAsked asked{files_};
+    TrashEmptyAsked asked = in_library_trash() ? TrashEmptyAsked{files_, binned_} : TrashEmptyAsked{files_};
 
     tell(asked);
 }
@@ -1923,7 +1987,7 @@ void FolderCard::ask_emptying() {
 void FolderCard::take_trash() {
     if (reading_) return;
 
-    if (in_trash()) refresh();
+    if (in_system_trash()) refresh();
     else if (computer()) show(listed(), std::nullopt, true);
 }
 
@@ -2197,9 +2261,11 @@ std::vector<tal::fs::Entry> FolderCard::in_order(std::vector<tal::fs::Entry> ent
 // Lays the rows of the card over `entries`, in their order: on this computer its places
 // (`computed`), its volumes in the system's order and the places of the network; elsewhere the way
 // up; then the entries the filter and the shelf admit, those of the trash with what it tells of
-// them.
+// them (where they were, `origin_said`; in the trash of a library, whether they lie there past its
+// days, `past_days`).
 void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
     std::vector<Rows::Row> made;
+    const std::optional<tal::Path> owner = library_of_trash(folder_);
 
     for (Place& one : computed()) {
         tal::fs::Entry entry;
@@ -2240,6 +2306,11 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
         made.push_back(Rows::Row{std::move(one), false, std::nullopt, std::nullopt, false, binned != nullptr ? std::optional<tal::fs::Binned>{*binned} : std::nullopt,
                                  member != nullptr ? std::optional<tal::archive::Member>{*member} : std::nullopt});
         made.back().weight = weight(made.back().entry);
+
+        if (const std::optional<tal::fs::Binned>& held = made.back().binned) {
+            made.back().origin = origin_said(*held, owner);
+            made.back().aged = owner && past_days(*held, aged_days_);
+        }
     }
 
     settling_ = true;

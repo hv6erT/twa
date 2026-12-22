@@ -34,6 +34,7 @@
 #include "reviewreading.hpp"
 #include "said.hpp"
 #include "shortcut.hpp"
+#include "trashledger.hpp"
 
 namespace twa {
 
@@ -505,13 +506,14 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<CardAsked>([this](CardAsked& what) { (void)workspace_->add(fresh(&what.pane), what.pane); }));
     hooks_.add(workspace_->on<OpenAsked>([this](OpenAsked& what) { ask_card_folder(what.pane); }));
     hooks_.add(workspace_->on<FileOpenAsked>([this](FileOpenAsked& what) { works_.run(launch(what.entry.where)); }));
-    hooks_.add(workspace_->on<RestoreAsked>([this](RestoreAsked& what) { actions_->give_back(what.files, what.binned); }));
+    hooks_.add(workspace_->on<RestoreAsked>([this](RestoreAsked& what) { give_back(what.files, std::move(what.binned)); }));
     hooks_.add(workspace_->on<UnpackAsked>([this](UnpackAsked& what) {
         if (FolderCard* card = folder_card(); card != nullptr && card->in_archive()) offer_destination(Operation::Kind::copy, *card, what.entries);
     }));
     hooks_.add(workspace_->on<PasswordAsked>([this](PasswordAsked& what) { locks_->unlock_for_card(what); }));
     hooks_.add(workspace_->on<TrashEmptyAsked>([this](TrashEmptyAsked& what) {
-        if (trash_ != nullptr) actions_->erase_binned(what.files, trash_->held(), true);
+        if (what.held) actions_->erase_binned(what.files, *what.held, true);
+        else if (trash_ != nullptr) actions_->erase_binned(what.files, trash_->held(), true);
     }));
     hooks_.add(workspace_->on<CloseHeld>([this](CloseHeld& what) { ask_closing(what.card); }));
     hooks_.add(workspace_->on<CardMenuAsked>([this](CardMenuAsked& what) { show_card_menu(what.card, what.at); }));
@@ -719,6 +721,7 @@ void Screen::add_screen_commands() {
     });
     add_command("library-tidy", [=] { return said::commands::library_tidy(); }, [this] { review_library(); });
     add_command("library-history", [=] { return said::commands::library_history(); }, [this] { library_->show_history(); });
+    add_command("library-trash", [=] { return said::commands::library_trash(); }, [this] { works_.run(library_->show_trash(options_->sorting())); });
     add_command("card-close", [=] { return said::commands::card_close(); }, [this] {
         if (Pane* pane = workspace_->active(); pane != nullptr && pane->card() != nullptr) (void)workspace_->close(*pane->card());
     });
@@ -2007,10 +2010,16 @@ void Screen::refresh_commands() {
     enable("library-options", library_->shelved());
     enable("library-tidy", library_->reviewable());
     enable("library-history", library_->shelved());
+    enable("library-trash", library_->shelved());
 
     enable("properties", card != nullptr && !recalled);
 
-    for (const std::string_view id : {"restore", "restore-to", "empty-trash"}) enable(id, card != nullptr && card->in_trash());
+    for (const std::string_view id : {"restore-to", "empty-trash"}) enable(id, card != nullptr && card->in_trash());
+
+    // What a library's trash does not know the place of goes back only by "Restore to…".
+    const std::vector<tal::fs::Binned> restored = card != nullptr && card->in_trash() ? card->binned_marked() : std::vector<tal::fs::Binned>{};
+
+    enable("restore", !restored.empty() && std::all_of(restored.begin(), restored.end(), restorable));
 
     // In an archive of a format that is not written, nothing is cut, moved, thrown away or named.
     const bool archived = card != nullptr && card->in_archive();
@@ -2642,15 +2651,37 @@ void Screen::ask_destination(Operation::Kind kind) {
     offer_destination(kind, *card, std::move(entries));
 }
 
-// The window that asks where `entries` of `card` go (`DestinationForm`), the copy or move (`kind`)
-// put into the queue once chosen (`aim`).
+// The window that asks where `entries` of `card` go (`DestinationForm`; those of a trash shown as
+// they were), the copy or move (`kind`) put into the queue once chosen (`aim`).
 void Screen::offer_destination(Operation::Kind kind, FolderCard& card, std::vector<tal::fs::Entry> entries) {
     const tal::Port<tal::fs::Files> files = card.files();
-    auto form = std::make_shared<DestinationForm>(kind, card.in_trash() ? as_they_were(card.binned_marked()) : entries, files, offered(card));
+    std::vector<tal::fs::Entry> shown = entries;
+
+    for (tal::fs::Entry& one : shown)
+        if (const tal::fs::Binned* held = card.binned_of(one)) one.where = held->trashed.from;
+
+    auto form = std::make_shared<DestinationForm>(kind, std::move(shown), files, offered(card));
     const std::weak_ptr<DestinationForm> held = form;
 
     hooks_.add(form->on<DestinationChosen>([this, kind, files, entries](DestinationChosen& what) { works_.run(aim(kind, files, entries, what.folder)); }));
     open_destination(form, files);
+}
+
+// The entries of the trash `binned` on `files` given back where they were
+// (`FileActions::give_back`); for those whose place a library's trash does not know (`restorable`),
+// the window "Restore to…" asks where instead, in the active folder card of that trash.
+void Screen::give_back(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Binned> binned) {
+    std::vector<tal::fs::Entry> unknown;
+
+    std::erase_if(binned, [&unknown](const tal::fs::Binned& one) {
+        if (!restorable(one)) unknown.push_back(one.entry);
+
+        return !restorable(one);
+    });
+
+    if (!binned.empty()) actions_->give_back(std::move(files), std::move(binned));
+
+    if (FolderCard* card = folder_card(); card != nullptr && card->in_trash() && !unknown.empty()) offer_destination(Operation::Kind::move, *card, std::move(unknown));
 }
 
 // Opens the window `form` of a destination: "Browse…" opens the window of the folders through

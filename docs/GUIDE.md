@@ -404,7 +404,12 @@ names it. The card of an item shows it in the section "Print" (samples, whole, t
 
 The trash of the library (`.twa/trash`) keeps what tidying and coming in replaced. What lies there
 longer than the library's days is offered for erasing in a banner, and goes only with your
-consent; "Later" spares it while twa runs.
+consent; "Later" spares it while twa runs. Library › Trash… shows it beside the active card, as
+the system's trash is shown: each thing by the name it had, where it came from (kept in
+`.twa/trash.json` as it is put aside; "—" for what twa did not note), when, its size, what lies
+there past the library's days in warning. Restore gives a thing back where it was (what stands
+there goes into the library's trash in turn) and Ctrl+Z takes it back; Restore to… gives it back
+elsewhere, also one whose place is not known; Del and Empty the trash remove for good after asking.
 
 Options → Disk reading says how many entries the recognition reads at once: 4 on this computer and
 8 on the network at first. On a share every operation waits on the server, so more at once waits
