@@ -91,8 +91,9 @@ void FolderCard::Rows::tell_all_changed() {
 }
 
 // The name of the row `row`, as the column of names shows it; on this computer a drive and a folder
-// go by their paths, two folders of one name being told apart, and in the trash an entry by the
-// name the trash keeps it under, two thrown away of one name being told apart.
+// go by their paths, two folders of one name being told apart, in the trash an entry by the name
+// the trash keeps it under, two thrown away of one name being told apart, and what a search in
+// depth found below the folder by its place under it ("A/x.mkv").
 std::string FolderCard::Rows::named(std::size_t row) const {
     const Row& one = rows_[row];
 
@@ -101,6 +102,8 @@ std::string FolderCard::Rows::named(std::size_t row) const {
     if (one.place && !one.place->where.empty()) return one.place->where.text();
 
     if (one.binned) return std::string{one.entry.where.name()};
+
+    if (!one.origin.empty()) return one.origin + "/" + std::string{one.entry.where.name()};
 
     return entry(row, recognition_ != nullptr && !one.place ? 1 : 0).text;
 }

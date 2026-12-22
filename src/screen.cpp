@@ -478,10 +478,12 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         for (const Journal::Step& one : what.record.steps) traces.push_back(one.trace);
 
         relocate(traces, false);
+        follow_found(traces, false);
         follow_trash(traces);
     }));
     hooks_.add(journal_->on<Replayed>([this](Replayed& what) {
         relocate(what.traces, what.undoing);
+        follow_found(what.traces, what.undoing);
         follow_trash(what.traces);
     }));
     hooks_.add(journal_->on<PlaceTurned>([this](PlaceTurned& what) {
@@ -734,6 +736,9 @@ void Screen::add_screen_commands() {
 // the hidden entries, the cards that follow.
 void Screen::add_folder_commands() {
     add_folder_command("folder-up", [=] { return said::commands::folder_up(); }, [](FolderCard& card) { card.up(); });
+    add_folder_command("go-to-file", [=] { return said::commands::go_to_file(); }, [](FolderCard& card) {
+        if (const std::optional<tal::fs::Entry> chosen = card.current()) card.go_to(chosen->where);
+    });
     add_folder_command("folder-go", [=] { return said::commands::folder_go(); }, [this](FolderCard& card) { ask_go_to(card.computer() ? std::string{} : card.folder().text(), false); });
     add_folder_command("folder-back", [=] { return said::commands::folder_back(); }, [](FolderCard& card) { card.back(); });
     add_folder_command("folder-forward", [=] { return said::commands::folder_forward(); }, [](FolderCard& card) { card.forward(); });
@@ -1187,6 +1192,14 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
     }
 
     if (folder) std::erase(ids, std::string{"open-with"});
+
+    // On what a search in depth found, its folder comes first; nothing is made or named in place.
+    if (card.delve() && entry && !own) {
+        ids.insert(ids.begin(), {"go-to-file", ""});
+        std::erase(ids, std::string{"folder-new"});
+        std::erase(strip, std::string{"paste"});
+        std::erase(strip, std::string{"rename"});
+    }
 
     // A file of a disk or of the network is edited (F4), after Open with.
     if (entry && !folder && card.in_folder())
@@ -1667,6 +1680,24 @@ void Screen::relocate(const std::vector<Operation::Trace>& traces, bool undoing)
     }
 }
 
+// What the searches in depth of the folder cards found (`FolderCard::forget_found`) loses what
+// `traces` took away: what was moved, thrown away or erased; taken back (`undoing`), what a move,
+// a copy or a making had brought.
+void Screen::follow_found(const std::vector<Operation::Trace>& traces, bool undoing) {
+    using Deed = Operation::Deed;
+
+    for (Card* card : workspace_->cards()) {
+        auto* folder = dynamic_cast<FolderCard*>(card);
+
+        if (folder == nullptr || !folder->delve()) continue;
+
+        for (const Operation::Trace& one : traces) {
+            if (!undoing && (one.deed == Deed::moved || one.deed == Deed::trashed || one.deed == Deed::erased)) folder->forget_found(one.from);
+            else if (undoing && (one.deed == Deed::moved || one.deed == Deed::copied || one.deed == Deed::made || one.deed == Deed::created)) folder->forget_found(one.to);
+        }
+    }
+}
+
 // The pane for a card that goes with what `from` shows: the pane used most lately but `from`, the
 // workspace laid out in two columns first when it has one pane; none when there is still no other.
 Pane* Screen::open_pane_beside(const Pane& from) {
@@ -2011,6 +2042,7 @@ void Screen::refresh_commands() {
     enable("library-tidy", library_->reviewable());
     enable("library-history", library_->shelved());
     enable("library-trash", library_->shelved());
+    enable("go-to-file", card != nullptr && card->delve().has_value() && card->current().has_value() && !recalled);
 
     enable("properties", card != nullptr && !recalled);
 

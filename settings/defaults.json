@@ -120,6 +120,7 @@
     "card-previous": "Ctrl+PgUp",
     "folder-up": "Backspace",
     "folder-go": "Ctrl+L",
+    "go-to-file": "Ctrl+Enter",
     "folder-back": "Alt+Left",
     "folder-forward": "Alt+Right",
     "folder-refresh": "Ctrl+R",
@@ -197,6 +198,7 @@
     "filter-cased": "Alt+C",
     "filter-unmarked": "Alt+A",
     "filter-inverted": "Alt+N",
-    "filter-folders": "Alt+F"
+    "filter-folders": "Alt+F",
+    "filter-deep": "Alt+D"
   }
 }

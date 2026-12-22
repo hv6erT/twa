@@ -26,6 +26,7 @@
     "pane-down": "Panel niżej",
     "folder-up": "Folder nadrzędny",
     "folder-go": "Idź do…",
+    "go-to-file": "Przejdź do pliku",
     "folder-back": "Wstecz",
     "folder-forward": "Naprzód",
     "folder-refresh": "Odśwież",
@@ -104,6 +105,24 @@
   "palette": "Polecenia",
   "filter": {
     "sign": "⌕",
+    "searching": "Szukam…",
+    "folders": {
+      "one": "{} folder",
+      "few": "{} foldery",
+      "many": "{} folderów"
+    },
+    "hits": {
+      "one": "{} trafienie",
+      "few": "{} trafienia",
+      "many": "{} trafień"
+    },
+    "delved": "„{}” w głąb:",
+    "unreadable": {
+      "one": "{} nieczytelny",
+      "few": "{} nieczytelne",
+      "many": "{} nieczytelnych"
+    },
+    "place": "Folder",
     "paren": "Niedomknięty nawias ( )",
     "brack": "Niedomknięty nawias [ ]",
     "brace": "Zły nawias { }",
@@ -1367,7 +1386,8 @@
       "cased": "Filtr: wielkość liter Aa",
       "unmarked": "Filtr: bez ogonków ąa",
       "inverted": "Filtr: odwrócony !",
-      "folders": "Filtr: foldery zostają ▤"
+      "folders": "Filtr: foldery zostają ▤",
+      "deep": "Filtr: w głąb ⤓"
     },
     "look": "Wygląd",
     "language": "Język",

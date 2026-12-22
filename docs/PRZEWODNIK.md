@@ -103,6 +103,8 @@ Ctrl+D przełącza na oba naraz, żeby zmienić je razem, i z powrotem.
 | litery | kursor do następnej nazwy na te litery |
 | Space, Shift+Up, Shift+Down, Ctrl+A, +, -, * | zaznaczanie |
 | Ctrl+F | filtr: maska (`*.mkv; *.mp4`) albo wyrażenie, Alt+M i Alt+R przełączają, Alt+C wielkość liter |
+| Alt+D | w linii filtra: w głąb ⤓, tekst filtra szukany w całym drzewie pod folderem; Ctrl+R szuka od nowa, Esc wraca do folderu |
+| Ctrl+Enter | na tym, co znalazło szukanie w głąb: przejście do pliku, w jego folderze |
 | Alt+. | pliki ukryte |
 | Ctrl+R | ponowne wczytanie folderu (w karcie właściwości: jej pozycji i MusicBrainz od nowa) |
 | Alt+S | rozmiary widocznych folderów (zaznaczonych, gdy zaznaczono foldery) |

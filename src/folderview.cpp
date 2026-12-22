@@ -41,8 +41,8 @@ std::vector<std::shared_ptr<tal::Node>> emptied(tal::Node& one) {
 }
 
 // The signs of the switches of the filter's options: a mask, an expression, case, marks,
-// inverted, folders stay.
-constexpr std::array<std::string_view, 6> signs{"*?", ".*", "Aa", "ąa", "!", "▤"};
+// inverted, folders stay, in depth.
+constexpr std::array<std::string_view, 7> signs{"*?", ".*", "Aa", "ąa", "!", "▤", "⤓"};
 
 }
 
@@ -234,12 +234,13 @@ void FilterSwitch::paint(tal::Canvas& onto) const { (void)onto.put({0, 0}, " " +
 
 // Opens the line of the filter (class "filter") over the row of state, or goes back to it: the sign
 // "⌕", the field with the card's filter, how many entries it lets through of how many (class
-// "count"), and the switches of its options (`FilterSwitch`), lit when on: "*?" a mask, ".*" an
-// expression, "Aa" case, "ąa" marks, "!" inverted, "▤" folders stay. The options are the card's
-// filter's, or `how` when it has none. Each letter typed filters at once (`apply_filter`); the keys
-// `keys` (in the order of the switches), or a click, switch an option; ↑ and ↓ move the cursor;
-// Enter closes the line, the filter staying; Esc takes the filter away as well. The focus goes to
-// the field once it is laid out.
+// "count"; in depth, how many it found), and the switches of its options (`FilterSwitch`), lit when
+// on: "*?" a mask, ".*" an expression, "Aa" case, "ąa" marks, "!" inverted, "▤" folders stay, "⤓"
+// in depth (`FolderCard::filter`). The options are the card's filter's, or `how` when it has none.
+// Each letter typed filters at once (`apply_filter`); the keys `keys` (in the order of the
+// switches), or a click, switch an option; ↑ and ↓ move the cursor; Enter closes the line, the
+// filter staying; Esc takes the filter away as well. The focus goes to the field once it is laid
+// out.
 void FolderView::open_filter(Filtering how, FilterKeys keys) {
     keys_ = keys;
 
@@ -344,7 +345,8 @@ void FolderView::toggle_option(std::size_t which) {
         case 2: how_.cased = !how_.cased; break;
         case 3: how_.unmarked = !how_.unmarked; break;
         case 4: how_.inverted = !how_.inverted; break;
-        default: how_.folders = !how_.folders; break;
+        case 5: how_.folders = !how_.folders; break;
+        default: how_.deep = !how_.deep; break;
     }
 
     light_switches();
@@ -355,7 +357,7 @@ void FolderView::toggle_option(std::size_t which) {
 
 // The switches lit as the options are.
 void FolderView::light_switches() {
-    const std::array<bool, 6> on{how_.matching == Matching::mask, how_.matching == Matching::pattern, how_.cased, how_.unmarked, how_.inverted, how_.folders};
+    const std::array<bool, 7> on{how_.matching == Matching::mask, how_.matching == Matching::pattern, how_.cased, how_.unmarked, how_.inverted, how_.folders, how_.deep};
 
     for (std::size_t which = 0; which < switches_.size(); ++which) {
         if (on[which]) {
@@ -473,7 +475,7 @@ void FolderView::show_state() {
     show_banner();
     crumbs_->set(folder().shown_folder());
 
-    if (folder().reading() || folder().listing_more()) {
+    if (folder().working()) {
         if (!spinner_.waiting()) {
             spin_ = 0;
 
@@ -717,10 +719,11 @@ void FolderView::show_banner() {
 }
 
 // The spinner's next frame in the row of state, with the folder being read (past its first entries,
-// with how many came; while the memory's list shows, when it was read and how long the read goes)
-// and the button "Stop".
+// with how many came; while the memory's list shows, when it was read and how long the read goes;
+// in a search in depth, how many folders were read, how many entries were found and the folder
+// read now, under the card's) and the button "Stop".
 void FolderView::turn_spinner() {
-    if (!folder().reading() && !folder().listing_more()) return;
+    if (!folder().working()) return;
 
     const std::string_view frame = spinner_frame(spin_);
     const std::size_t many = folder().count();
@@ -729,7 +732,10 @@ void FolderView::turn_spinner() {
 
     ++spin_;
 
-    if (const std::optional<std::chrono::system_clock::time_point> taken = folder().recalled_taken(); taken && folder().reading())
+    if (const std::optional<Delve>& delve = folder().delve(); delve && delve->going && !folder().reading() && !folder().listing_more())
+        status_->text = std::string{frame} + " " + said::filter::searching() + " " + said::filter::folders(delve->folders, std::to_string(delve->folders)) + " · " +
+                        said::filter::hits(many, std::to_string(many)) + (delve->at.empty() || delve->at.same(folder().folder()) ? std::string{} : " · " + under(folder().folder(), delve->at));
+    else if (const std::optional<std::chrono::system_clock::time_point> taken = folder().recalled_taken(); taken && folder().reading())
         status_->text = std::string{frame} + " " + said::folder::recalled(tal::text::date(*taken, tal::text::Style::stamp), std::to_string(seconds));
     else
         status_->text = std::string{frame} + " " +
@@ -766,11 +772,12 @@ void FolderView::show_trash_buttons() {
 // how many of how many it shows, or how many of those shown are marked and their size (folders with
 // what they hold, once weighed); then the room left on the volume, once the card knows it, or in
 // the trash how much it holds (and how much those marked, folders with all they hold; in the trash
-// of a library how many lie there past its days), or in an archive how much its folder holds
-// unpacked, what it takes packed (when the archive tells it) and how many members cannot be
-// unpacked.
+// of a library how many lie there past its days), or after a search in depth what was searched, how
+// many entries it found and their size (files alone), with the folders it could not read, or in an
+// archive how much its folder holds unpacked, what it takes packed (when the archive tells it) and
+// how many members cannot be unpacked.
 void FolderView::show_count() {
-    if ((folder().reading() || folder().listing_more()) && stop_ != nullptr) return;
+    if (folder().working() && stop_ != nullptr) return;
 
     const std::size_t many = folder().count();
     const std::vector<tal::fs::Entry> chosen = folder().marked();
@@ -789,7 +796,7 @@ void FolderView::show_count() {
         return;
     }
 
-    if (count_ != nullptr) count_->text = said::folder::counted(std::to_string(many), std::to_string(folder().total()));
+    if (count_ != nullptr) count_->text = folder().delve() ? said::filter::hits(many, std::to_string(many)) : said::folder::counted(std::to_string(many), std::to_string(folder().total()));
 
     const std::string room = folder().room() ? " · " + said::folder::room(tal::text::size(*folder().room())) : std::string{};
 
@@ -805,6 +812,13 @@ void FolderView::show_count() {
         }
 
         if (const std::size_t aged = folder().aged_count(); aged > 0) held += " · " + said::folder::aged(aged, std::to_string(aged), std::to_string(folder().aged_days()));
+
+        if (const std::optional<Delve>& delve = folder().delve()) {
+            status_->text = said::filter::delved(folder().filter().text()) + " " + said::filter::hits(many, std::to_string(many)) + " · " + tal::text::size(folder().found_size()) +
+                            (delve->unreadable > 0 ? " · " + said::filter::unreadable(delve->unreadable, std::to_string(delve->unreadable)) : std::string{});
+
+            return;
+        }
 
         status_->text = (folder().filter().empty() || line_ != nullptr ? said::folder::summary(many, std::to_string(many))
                                                                        : said::folder::filtered(folder().filter().text(), std::to_string(many), std::to_string(folder().total()))) +
@@ -914,7 +928,7 @@ void FolderView::show_headings() {
 
     std::vector<tal::Heading> made{tal::Heading{{}, tal::Share{0, 1}, tal::Edge::start}, tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start}};
 
-    if (shown.origin) made.push_back(tal::Heading{titled(said::folder::origin(), Order::origin), tal::Share{1, 12, 3}, tal::Edge::start});
+    if (shown.origin) made.push_back(tal::Heading{titled(folder().delve() ? said::filter::place() : said::folder::origin(), Order::origin), tal::Share{1, 12, 3}, tal::Edge::start});
 
     if (shown.thrown) made.push_back(tal::Heading{titled(said::folder::thrown(), Order::thrown), tal::Share{0, 17, 2}, tal::Edge::end});
 

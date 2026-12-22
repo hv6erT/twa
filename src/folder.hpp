@@ -97,6 +97,14 @@ struct TrashEmptyAsked : tal::Event {
 
 [[nodiscard]] tal::Path trash_place();
 
+struct Delve {
+    std::vector<tal::fs::Entry> found{};
+    std::size_t folders = 0;
+    std::size_t unreadable = 0;
+    tal::Path at{};
+    bool going = false;
+};
+
 class FolderCard : public Card, public Nameable {
 public:
     FolderCard(tal::Port<tal::fs::Files> files, tal::Path folder, Sorting sorting = {}, std::optional<std::string> cursor = std::nullopt);
@@ -142,7 +150,7 @@ public:
 
     [[nodiscard]] bool archive_writable() const { return archive_.has_value() && archive_->writable(); }
 
-    [[nodiscard]] bool changeable() const { return in_folder() || archive_writable(); }
+    [[nodiscard]] bool changeable() const { return (in_folder() && !delve_) || archive_writable(); }
 
     [[nodiscard]] tal::Path archive_place() const { return archive_ ? archive_->where() : tal::Path{}; }
 
@@ -230,7 +238,7 @@ public:
 
     void ask_go_to();
 
-    [[nodiscard]] const Recognition* recognition() const { return shelf_.recognition(); }
+    [[nodiscard]] const Recognition* recognition() const { return delve_ ? nullptr : shelf_.recognition(); }
 
     [[nodiscard]] bool music() const;
 
@@ -338,6 +346,14 @@ public:
 
     [[nodiscard]] bool listing_more() const { return listing_more_; }
 
+    [[nodiscard]] const std::optional<Delve>& delve() const { return delve_; }
+
+    [[nodiscard]] bool working() const { return reading_ || listing_more_ || (delve_ && delve_->going); }
+
+    void forget_found(const tal::Path& gone);
+
+    [[nodiscard]] std::uint64_t found_size() const;
+
     void measure();
 
     void stop();
@@ -433,7 +449,13 @@ private:
 
     [[nodiscard]] tal::Task<void> remember_folder(tal::Path folder, std::uint64_t generation);
 
-    [[nodiscard]] const std::vector<tal::fs::Entry>& listed() const { return recalled_ ? recalled_->entries : entries_; }
+    [[nodiscard]] const std::vector<tal::fs::Entry>& listed() const { return recalled_ ? recalled_->entries : delve_ ? delve_->found : entries_; }
+
+    void start_delving(std::chrono::milliseconds pause);
+
+    void stop_delving();
+
+    [[nodiscard]] tal::Task<void> delved(Filter by, tal::Path from, std::uint64_t generation, std::chrono::milliseconds pause);
 
     [[nodiscard]] std::optional<std::string> cursor_name() const;
 
@@ -543,6 +565,9 @@ private:
     tal::Scope remembers_;
     tal::Scope asides_;
     tal::Scope weighs_;
+    tal::Scope delves_;
+    std::optional<Delve> delve_;
+    std::uint64_t delving_ = 0;
     std::shared_ptr<FolderReach> reach_;
     FolderShelf shelf_;
     std::optional<Naming> naming_;
@@ -561,7 +586,7 @@ private:
 
 [[nodiscard]] std::string shown_key(std::string_view shown, const tal::text::Collation& collation);
 
-using FilterKeys = std::array<std::optional<tal::Key>, 6>;
+using FilterKeys = std::array<std::optional<tal::Key>, 7>;
 
 class FilterSwitch : public tal::Node {
 public:

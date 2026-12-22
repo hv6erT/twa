@@ -179,6 +179,14 @@ bool Filter::admits(const tal::fs::Entry& one) const {
     return found(one.where.name()).has_value() != how_.inverted;
 }
 
+// Whether the filter finds the name of `one` (or, inverted, does not), folders as any other entry:
+// what a search in depth keeps (`Filtering::deep`); nothing without text or with a fault.
+bool Filter::names(const tal::fs::Entry& one) const {
+    if (wanted_.empty() || fault_) return false;
+
+    return found(one.where.name()).has_value() != how_.inverted;
+}
+
 // The name as the filter compares it: each character `compared`, in units of a wide string, with
 // where in the name each unit's character begins and, last, the name's end.
 Filter::Seen Filter::seen(std::string_view name) const {

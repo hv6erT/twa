@@ -26,6 +26,7 @@
     "pane-down": "Pane below",
     "folder-up": "Up a folder",
     "folder-go": "Go to…",
+    "go-to-file": "Go to the file",
     "folder-back": "Back",
     "folder-forward": "Forward",
     "folder-refresh": "Refresh",
@@ -104,6 +105,21 @@
   "palette": "Commands",
   "filter": {
     "sign": "⌕",
+    "searching": "Searching…",
+    "folders": {
+      "one": "{} folder",
+      "other": "{} folders"
+    },
+    "hits": {
+      "one": "{} hit",
+      "other": "{} hits"
+    },
+    "delved": "“{}” in depth:",
+    "unreadable": {
+      "one": "{} unreadable",
+      "other": "{} unreadable"
+    },
+    "place": "Folder",
     "paren": "An unclosed ( )",
     "brack": "An unclosed [ ]",
     "brace": "A wrong { }",
@@ -1306,7 +1322,8 @@
       "cased": "Filter: case Aa",
       "unmarked": "Filter: without marks ąa",
       "inverted": "Filter: inverted !",
-      "folders": "Filter: folders stay ▤"
+      "folders": "Filter: folders stay ▤",
+      "deep": "Filter: in depth ⤓"
     },
     "look": "Appearance",
     "language": "Language",

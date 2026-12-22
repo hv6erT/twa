@@ -330,8 +330,11 @@ Filtering Options::filtering() const {
                      settings_->get(preset::filter::inverted), settings_->get(preset::filter::folders)};
 }
 
-// Keeps `how` as the options the next filter starts with; the same options change nothing.
+// Keeps `how` as the options the next filter starts with, but the search in depth, which every
+// filter starts without; the same options change nothing.
 void Options::set_filtering(Filtering how) {
+    how.deep = false;
+
     if (how == filtering()) return;
 
     settle(preset::filter::matching, std::string{matching_name(how.matching)});

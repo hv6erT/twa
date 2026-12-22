@@ -162,6 +162,8 @@ public:
 
     void relocate(const std::vector<Operation::Trace>& traces, bool undoing);
 
+    void follow_found(const std::vector<Operation::Trace>& traces, bool undoing);
+
     void hold_logs();
 
     void show_occupied();

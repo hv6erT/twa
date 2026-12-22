@@ -30,7 +30,7 @@ namespace twa {
 namespace {
 
 // The ids of the keys that switch the options of the filter, in the order of its switches.
-constexpr std::array<std::string_view, 6> switch_ids{"filter-mask", "filter-pattern", "filter-cased", "filter-unmarked", "filter-inverted", "filter-folders"};
+constexpr std::array<std::string_view, 7> switch_ids{"filter-mask", "filter-pattern", "filter-cased", "filter-unmarked", "filter-inverted", "filter-folders", "filter-deep"};
 
 }
 
@@ -142,8 +142,9 @@ void Screen::list_commands() {
 
     for (const std::string& id : ids) made.push_back(KeyEntry{id, commands_.find(id)->text(), false});
 
-    const std::array<std::string, 6> names{said::options::switching::mask(), said::options::switching::pattern(), said::options::switching::cased(),
-                                           said::options::switching::unmarked(), said::options::switching::inverted(), said::options::switching::folders()};
+    const std::array<std::string, 7> names{said::options::switching::mask(),     said::options::switching::pattern(),  said::options::switching::cased(),
+                                           said::options::switching::unmarked(), said::options::switching::inverted(), said::options::switching::folders(),
+                                           said::options::switching::deep()};
 
     for (std::size_t at = 0; at < switch_ids.size(); ++at) made.push_back(KeyEntry{std::string{switch_ids[at]}, names[at], true});
 

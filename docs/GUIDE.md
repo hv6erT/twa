@@ -103,6 +103,8 @@ and sends its file to the trash. Ctrl+D switches to both at once, to change them
 | letters | the cursor to the next name that starts with them |
 | Space, Shift+Up, Shift+Down, Ctrl+A, +, -, * | mark |
 | Ctrl+F | the filter: a mask (`*.mkv; *.mp4`) or an expression, Alt+M and Alt+R switch, Alt+C the case |
+| Alt+D | in the filter's line: in depth ⤓, the whole tree below the folder searched by the filter's text; Ctrl+R searches anew, Esc goes back to the folder |
+| Ctrl+Enter | on what a search in depth found: go to the file, in its folder |
 | Alt+. | hidden files |
 | Ctrl+R | read the folder again (in the card of properties: its entries, and MusicBrainz anew) |
 | Alt+S | the sizes of the folders shown (of those marked, when folders are marked) |

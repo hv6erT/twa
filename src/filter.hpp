@@ -22,6 +22,7 @@ struct Filtering {
     bool unmarked = false;
     bool inverted = false;
     bool folders = false;
+    bool deep = false;
 
     friend bool operator==(const Filtering&, const Filtering&) = default;
 };
@@ -55,6 +56,8 @@ public:
     [[nodiscard]] std::optional<std::vector<tal::Mark>> found(std::string_view name) const;
 
     [[nodiscard]] bool admits(const tal::fs::Entry& one) const;
+
+    [[nodiscard]] bool names(const tal::fs::Entry& one) const;
 
 private:
     struct Seen {
