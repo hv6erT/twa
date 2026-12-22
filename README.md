@@ -99,6 +99,11 @@ while it builds. The version
 twa says is the project's on its tag (`1.0.0` on `v1.0.0`), else with the commit it was built from
 (`1.0.0+1f1d6dc`). [docs/RELEASE.md](docs/RELEASE.md) is the list of what a release goes through.
 
+Two switches help find a frozen window. `-DTAL_LOOP_GUARD=ON` stops the program when a blocking call
+of tal runs on the thread of its loop; the trials are built with it. `-DTWA_STALL_DUMP=ON` makes twa
+write the stacks of its threads to `stalls.txt` beside its settings when the loop is silent for 5 s.
+Both are off by default.
+
 ## Licence
 
 twa: the GNU General Public License, version 3 or later (`LICENSE`). tal, PDFium and what PDFium

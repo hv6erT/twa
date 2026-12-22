@@ -101,6 +101,11 @@ było pobierane. Wersja, którą
 podaje twa, to wersja projektu na jego tagu (`1.0.0` na `v1.0.0`), a poza nim z commitem, z którego
 zbudowano (`1.0.0+1f1d6dc`). Lista kroków wydania jest w [docs/RELEASE.md](docs/RELEASE.md).
 
+Dwa przełączniki pomagają znaleźć zacięcie okna. `-DTAL_LOOP_GUARD=ON` zatrzymuje program, gdy
+blokujące wywołanie tal biegnie na wątku jego pętli; z nim budowane są próby. `-DTWA_STALL_DUMP=ON`
+każe twa zapisywać stosy wątków do `stalls.txt` obok ustawień, gdy pętla milczy 5 s. Domyślnie oba
+są wyłączone.
+
 ## Licencja
 
 twa: GNU General Public License w wersji 3 lub późniejszej (`LICENSE`). tal, PDFium i to, z czego

@@ -389,6 +389,15 @@ add_executable(twa src/main.cpp)
 target_link_libraries(twa PRIVATE twa-core)
 twa_warned(twa)
 
+# A diagnosis, off unless asked for: once the loop has not answered for 5 s, the stacks of the
+# program go to stalls.txt in twa's folder of settings (tal::StallWatch), to find what holds twa
+# still on someone's computer.
+option(TWA_STALL_DUMP "Stacks of a program standing still written to stalls.txt" OFF)
+
+if(TWA_STALL_DUMP)
+  target_compile_definitions(twa PRIVATE TWA_STALL_DUMP)
+endif()
+
 # The renderer of PDF (tal-render-pdfium, with TAL_PDFIUM) is built with the program, which looks
 # for it beside itself; talcite's targets are otherwise built only when something needs them.
 if(TARGET tal-render-pdfium)

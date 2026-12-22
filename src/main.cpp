@@ -14,6 +14,7 @@
 #include "tal/port.hpp"
 #include "tal/process.hpp"
 #include "tal/secrets.hpp"
+#include "tal/stalls.hpp"
 #include "tal/task.hpp"
 #include "tal/trouble.hpp"
 #include "tal/window.hpp"
@@ -92,6 +93,8 @@ void take_log(tal::Loop& loop, const tal::Port<tal::fs::Files>& files, Logged& i
 // first, and the state and the settings kept for the next time in twa's folder of settings, and the
 // folder aside of files unpacked for programs cleared (`clear_aside`). Built with TAL_SECRETS_FILE,
 // the keys go to secrets.json there, readable by its owner alone, where the system has no store.
+// Built with TWA_STALL_DUMP, a loop silent for 5 s has the stacks of the program written to
+// stalls.txt there (`tal::StallWatch`).
 int main() {
     tal::App app;
     tal::Document document;
@@ -176,6 +179,12 @@ int main() {
 
     app.show(document);
     screen->begin();
+
+#ifdef TWA_STALL_DUMP
+    std::optional<tal::StallWatch> stalls;
+
+    if (settings) stalls.emplace(app.loop(), *settings / "twa" / "stalls.txt");
+#endif
 
     const int ended = app.run();
 
