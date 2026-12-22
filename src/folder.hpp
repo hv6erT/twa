@@ -39,6 +39,7 @@
 #include "operations.hpp"
 #include "recall.hpp"
 #include "shelving.hpp"
+#include "contents.hpp"
 #include "systemtrash.hpp"
 #include "tidying.hpp"
 #include "visits.hpp"
@@ -99,6 +100,7 @@ struct TrashEmptyAsked : tal::Event {
 
 struct Delve {
     std::vector<tal::fs::Entry> found{};
+    std::map<std::string, Hit> hits{};
     std::size_t folders = 0;
     std::size_t unreadable = 0;
     tal::Path at{};
@@ -586,7 +588,7 @@ private:
 
 [[nodiscard]] std::string shown_key(std::string_view shown, const tal::text::Collation& collation);
 
-using FilterKeys = std::array<std::optional<tal::Key>, 7>;
+using FilterKeys = std::array<std::optional<tal::Key>, 8>;
 
 class FilterSwitch : public tal::Node {
 public:
@@ -649,6 +651,8 @@ public:
 
     [[nodiscard]] tal::Label* filter_count() const { return count_; }
 
+    [[nodiscard]] const std::array<tal::Field*, 5>& condition_fields() const { return terms_; }
+
     [[nodiscard]] tal::Column* notice() const { return noticing_ ? notice_.get() : nullptr; }
 
 private:
@@ -664,6 +668,14 @@ private:
     void close_filter(bool keep);
 
     void toggle_option(std::size_t which);
+
+    void take_line_key(tal::KeyEvent& what);
+
+    void open_conditions();
+
+    void close_conditions();
+
+    [[nodiscard]] Conditions conditions_given() const;
 
     void light_switches();
 
@@ -713,6 +725,8 @@ private:
     tal::Field* field_ = nullptr;
     tal::Label* count_ = nullptr;
     std::vector<FilterSwitch*> switches_;
+    tal::Row* conditions_ = nullptr;
+    std::array<tal::Field*, 5> terms_{};
     FilterKeys keys_;
     Filtering how_;
     bool focusing_ = false;

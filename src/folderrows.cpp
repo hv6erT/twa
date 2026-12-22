@@ -314,6 +314,7 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
 
     switch (column_at(column)) {
         case Column::origin: return tal::Entry{one.origin, "hint", {}, tal::Elide::middle, false};
+        case Column::hit: return one.hit ? tal::Entry{one.hit->line, {}, one.hit->marks, tal::Elide::end, false} : tal::Entry{};
         case Column::thrown: return tal::Entry{one.binned ? tal::text::date(one.binned->thrown, tal::text::Style::stamp) : std::string{}, one.aged ? "warn" : "", {}, tal::Elide::none, false};
         case Column::size: {
             const auto sized = [this](std::uint64_t bytes) { return bytes_ ? tal::text::number(static_cast<double>(bytes), 0) : tal::text::size(bytes); };
@@ -389,6 +390,8 @@ FolderCard::Rows::Column FolderCard::Rows::column_at(std::size_t column) const {
     std::vector<Column> shown;
 
     if (columns_.origin) shown.push_back(Column::origin);
+
+    if (columns_.hit) shown.push_back(Column::hit);
 
     if (columns_.thrown) shown.push_back(Column::thrown);
 

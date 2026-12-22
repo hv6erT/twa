@@ -104,6 +104,7 @@ and sends its file to the trash. Ctrl+D switches to both at once, to change them
 | Space, Shift+Up, Shift+Down, Ctrl+A, +, -, * | mark |
 | Ctrl+F | the filter: a mask (`*.mkv; *.mp4`) or an expression, Alt+M and Alt+R switch, Alt+C the case |
 | Alt+D | in the filter's line: in depth ⤓, the whole tree below the folder searched by the filter's text; Ctrl+R searches anew, Esc goes back to the folder |
+| Alt+S | in the filter's line: conditions ⋯, a line with the content (the line found shown), the size from–to (700 MB, 1,5 GB) and the day of change from–to (1.12.2026, 7 days); Tab goes round the fields |
 | Ctrl+Enter | on what a search in depth found: go to the file, in its folder |
 | Alt+. | hidden files |
 | Ctrl+R | read the folder again (in the card of properties: its entries, and MusicBrainz anew) |

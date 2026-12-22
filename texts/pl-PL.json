@@ -123,6 +123,14 @@
       "many": "{} nieczytelnych"
     },
     "place": "Folder",
+    "hit": "Trafienie",
+    "sought": "„{}”:",
+    "conditioned": "warunki",
+    "contains": "Zawiera",
+    "sized": "Rozmiar",
+    "changed": "Zmieniony",
+    "size-unread": "Rozmiar zapisujemy jak 700 MB albo 1,5 GB",
+    "date-unread": "Dzień zapisujemy jak 1.12.2026, 2026-12-01 albo 7 dni",
     "paren": "Niedomknięty nawias ( )",
     "brack": "Niedomknięty nawias [ ]",
     "brace": "Zły nawias { }",
@@ -1387,7 +1395,8 @@
       "unmarked": "Filtr: bez ogonków ąa",
       "inverted": "Filtr: odwrócony !",
       "folders": "Filtr: foldery zostają ▤",
-      "deep": "Filtr: w głąb ⤓"
+      "deep": "Filtr: w głąb ⤓",
+      "conditions": "Filtr: warunki ⋯"
     },
     "look": "Wygląd",
     "language": "Język",

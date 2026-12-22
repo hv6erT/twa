@@ -120,6 +120,14 @@
       "other": "{} unreadable"
     },
     "place": "Folder",
+    "hit": "Found",
+    "sought": "“{}”:",
+    "conditioned": "conditions",
+    "contains": "Contains",
+    "sized": "Size",
+    "changed": "Changed",
+    "size-unread": "A size is written as 700 MB or 1.5 GB",
+    "date-unread": "A day is written as 1.12.2026, 2026-12-01 or 7 days",
     "paren": "An unclosed ( )",
     "brack": "An unclosed [ ]",
     "brace": "A wrong { }",
@@ -1323,7 +1331,8 @@
       "unmarked": "Filter: without marks ąa",
       "inverted": "Filter: inverted !",
       "folders": "Filter: folders stay ▤",
-      "deep": "Filter: in depth ⤓"
+      "deep": "Filter: in depth ⤓",
+      "conditions": "Filter: conditions ⋯"
     },
     "look": "Appearance",
     "language": "Language",

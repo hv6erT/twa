@@ -199,6 +199,7 @@
     "filter-unmarked": "Alt+A",
     "filter-inverted": "Alt+N",
     "filter-folders": "Alt+F",
-    "filter-deep": "Alt+D"
+    "filter-deep": "Alt+D",
+    "filter-conditions": "Alt+S"
   }
 }

@@ -1,4 +1,6 @@
 #include <chrono>
+#include <ctime>
+#include <cstdint>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -21,6 +23,7 @@
 
 #include "desk.hpp"
 #include "filter.hpp"
+#include "contents.hpp"
 #include "folder.hpp"
 #include "said.hpp"
 #include "screen.hpp"
@@ -38,9 +41,12 @@ using tal::Key;
 using tal::Mods;
 using tal::Path;
 using tal::testing::Scene;
+using twa::Conditions;
 using twa::Filter;
 using twa::Filtering;
 using twa::FolderCard;
+using twa::FolderView;
+using twa::Matching;
 using twa::Screen;
 using twa::trial::Desk;
 
@@ -71,8 +77,10 @@ struct Shown {
         settle();
     }
 
-    // The folder card of the first pane.
+    // The folder card of the first pane, and its view.
     [[nodiscard]] FolderCard& folder() const { return dynamic_cast<FolderCard&>(*screen->workspace().panes()[0]->card()); }
+
+    [[nodiscard]] FolderView& view() const { return dynamic_cast<FolderView&>(*screen->workspace().panes()[0]->view()); }
 
     // Settles the loop of the desk and then the scene.
     void settle() const {
@@ -94,6 +102,16 @@ struct Shown {
             if (names[row] == name) return folder().rows()->entry(row, column).text;
 
         return "(none)";
+    }
+
+    // The entry of the cell `column` of the row named `name` of the card.
+    [[nodiscard]] tal::Entry entry(const std::string& name, std::size_t column) const {
+        const std::vector<std::string> names = folder().names();
+
+        for (std::size_t row = 0; row < names.size(); ++row)
+            if (names[row] == name) return folder().rows()->entry(row, column);
+
+        return tal::Entry{};
     }
 
     tal::Document document;
@@ -215,4 +233,142 @@ TRIAL("Delving: typed in the line, followed, searched anew, gone to") {
 
     OUGHT(!card.working());
     OUGHT(card.delve().has_value());
+}
+
+// Sizes are read with units of 1024 and a decimal comma or point; days as a day of the calendar
+// (from its midnight here, through its last moment) or as days back; anything else is not read.
+TRIAL("Delving: sizes and days of the conditions read") {
+    using namespace std::chrono;
+
+    SAME(twa::size_given("700 MB"), std::optional<std::uint64_t>{700ULL << 20});
+    SAME(twa::size_given(" 1,5 GB "), std::optional<std::uint64_t>{3ULL << 29});
+    SAME(twa::size_given("1.5gb"), std::optional<std::uint64_t>{3ULL << 29});
+    SAME(twa::size_given("3k"), std::optional<std::uint64_t>{3072});
+    SAME(twa::size_given("12"), std::optional<std::uint64_t>{12});
+    SAME(twa::size_given("12 B"), std::optional<std::uint64_t>{12});
+    OUGHT(!twa::size_given("MB"));
+    OUGHT(!twa::size_given("7 xb"));
+    OUGHT(!twa::size_given("1,2,3"));
+
+    const system_clock::time_point now = sys_days{year{2026} / 12 / 22} + 15h;
+
+    SAME(twa::moment_given("7 dni", now, false), std::optional{now - days{7}});
+    SAME(twa::moment_given("7 days", now, true), std::optional{now - days{7}});
+    SAME(twa::moment_given("1 d", now, false), std::optional{now - days{1}});
+
+    std::tm fields{};
+
+    fields.tm_year = 126;
+    fields.tm_mon = 11;
+    fields.tm_mday = 1;
+    fields.tm_isdst = -1;
+
+    const system_clock::time_point midnight = system_clock::from_time_t(std::mktime(&fields));
+
+    SAME(twa::moment_given("1.12.2026", now, false), std::optional{midnight});
+    SAME(twa::moment_given("2026-12-01", now, false), std::optional{midnight});
+    OUGHT(*twa::moment_given("1.12.2026", now, true) > midnight + hours{22});
+    OUGHT(*twa::moment_given("1.12.2026", now, true) < midnight + hours{26});
+    OUGHT(!twa::moment_given("32.1.2026", now, false));
+    OUGHT(!twa::moment_given("1.12", now, false));
+    OUGHT(!twa::moment_given("1-12.2026", now, false));
+    OUGHT(!twa::moment_given("7 lat", now, false));
+}
+
+// The content of files found as the text is, without case: in UTF-8, in UTF-16 by its mark of
+// order, in the code page of Windows 1250; a binary file passed by unless a mask names files; the
+// line shown with the find marked, a long one cut around it.
+TRIAL("Delving: the content of files found as the text is") {
+    Desk desk;
+    Scene scene{{.screen = {140, 30}}};
+
+    furnish(desk);
+    desk.write_file("/home/A/a.nfo", "<title>Shining</title>\n  <director>Stanley Kubrick</director>\n");
+    desk.write_file("/home/B/b.nfo", std::string{"\xFF\xFE", 2} + std::string{"K\0u\0b\0r\0i\0c\0k\0 \0h\0e\0r\0e\0", 24});
+    desk.write_file("/home/c.bin", std::string{"\0\1Kubrick", 9});
+    desk.write_file("/home/d.txt", "\xAF\xF3\xB3w Kubrick");
+    desk.write_file("/home/e.txt", "nothing here");
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.folder();
+    Filtering deep;
+
+    deep.deep = true;
+    card.filter(Filter{{}, deep, Conditions{"kubrick"}});
+    shown.searched();
+
+    SAME(card.names(), (std::vector<std::string>{"..", "A/a.nfo", "B/b.nfo", "d.txt"}));
+    SAME(shown.cell("A/a.nfo", 2), std::string{"<director>Stanley Kubrick</director>"});
+    SAME(shown.entry("A/a.nfo", 2).marks, (std::vector<tal::Mark>{tal::Mark{18, 25, "hit", {}}}));
+    SAME(shown.cell("B/b.nfo", 2), std::string{"Kubrick here"});
+    SAME(shown.cell("d.txt", 2), std::string{"Żółw Kubrick"});
+    OUGHT(scene.where(twa::said::filter::hit()).has_value());
+
+    Filtering masked = deep;
+
+    masked.matching = Matching::mask;
+    card.filter(Filter{"*.bin", masked, Conditions{"kubrick"}});
+    shown.searched();
+
+    SAME(card.names(), (std::vector<std::string>{"..", "c.bin"}));
+
+    card.filter(Filter{{}, Filtering{}, Conditions{"kubrick"}});
+    shown.searched();
+
+    SAME(card.names(), (std::vector<std::string>{"..", "d.txt"}));
+    OUGHT(scene.where(twa::said::filter::sought("kubrick") + " " + twa::said::filter::hits(1, "1")).has_value());
+
+    const twa::Hit far = twa::hit_shown(std::string(100, 'a') + "Kubrick" + std::string(300, 'b'), {tal::Mark{100, 107, "hit", {}}});
+
+    SAME(far.line.substr(0, 3), std::string{"…"});
+    SAME(far.line.substr(far.line.size() - 3), std::string{"…"});
+    SAME(far.line.substr(far.marks.front().from, 7), std::string{"Kubrick"});
+}
+
+// Alt+S opens the line of conditions under the filter's line, Tab going round its fields: a bound
+// of size keeps the files it fits (folders stay in a folder, not in a search); one that cannot be
+// read turns red and says how to write it, the card keeping what it showed; in depth the bound
+// alone searches the tree for files. Alt+S again closes the line and its conditions.
+TRIAL("Delving: conditions in their line, a wrong bound said") {
+    Desk desk;
+    Scene scene{{.screen = {140, 30}}};
+
+    furnish(desk);
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.folder();
+
+    scene.press(Key{U'f', Mods{.ctrl = true}});
+    shown.settle();
+    scene.press(Key{U's', Mods{.alt = true}});
+    shown.settle();
+
+    OUGHT(shown.view().condition_fields()[1] != nullptr);
+    OUGHT(scene.where(twa::said::filter::contains()).has_value());
+
+    scene.press(Key{Code::tab});
+    scene.press(Key{Code::tab});
+    scene.type("2");
+    shown.settle();
+
+    SAME(card.names(), (std::vector<std::string>{"..", ".twa", "A", "B"}));
+
+    scene.type("x");
+    shown.settle();
+
+    OUGHT(shown.view().condition_fields()[1]->has_class("wrong"));
+    OUGHT(scene.where(twa::said::filter::size_unread()).has_value());
+    SAME(card.names(), (std::vector<std::string>{"..", ".twa", "A", "B"}));
+
+    scene.press(Key{Code::backspace});
+    scene.press(Key{U'd', Mods{.alt = true}});
+    shown.searched();
+
+    SAME(card.names(), (std::vector<std::string>{"..", "A/x.mkv", "A/inner/y.mkv"}));
+
+    scene.press(Key{U's', Mods{.alt = true}});
+    shown.settle();
+
+    OUGHT(shown.view().condition_fields()[1] == nullptr);
+    OUGHT(!card.delve().has_value());
 }

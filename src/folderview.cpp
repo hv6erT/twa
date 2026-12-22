@@ -41,8 +41,8 @@ std::vector<std::shared_ptr<tal::Node>> emptied(tal::Node& one) {
 }
 
 // The signs of the switches of the filter's options: a mask, an expression, case, marks,
-// inverted, folders stay, in depth.
-constexpr std::array<std::string_view, 7> signs{"*?", ".*", "Aa", "ąa", "!", "▤", "⤓"};
+// inverted, folders stay, in depth, conditions.
+constexpr std::array<std::string_view, 8> signs{"*?", ".*", "Aa", "ąa", "!", "▤", "⤓", "⋯"};
 
 }
 
@@ -273,52 +273,133 @@ void FolderView::open_filter(Filtering how, FilterKeys keys) {
     line_hooks_.add(field_->on<tal::Arranged>([this](tal::Arranged&) {
         if (std::exchange(focusing_, false)) field_->focus();
     }));
-    line_hooks_.add(line_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
-        const tal::Mods mods = what.key.mods();
-        const std::size_t many = folder().rows()->rows();
+    line_hooks_.add(line_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { take_line_key(what); }));
 
-        if (what.key == tal::Key{tal::Code::enter} || what.key == tal::Key{tal::Code::escape}) {
-            what.take();
-            close_filter(what.key.code() == tal::Code::enter);
-
-            return;
-        }
-
-        if (mods == tal::Mods{} && (what.key.code() == tal::Code::up || what.key.code() == tal::Code::down) && many != 0) {
-            what.take();
-            folder().set_cursor(what.key.code() == tal::Code::up ? (folder().cursor() == 0 ? 0 : folder().cursor() - 1) : std::min(folder().cursor() + 1, many - 1));
-
-            return;
-        }
-
-        for (std::size_t which = 0; which < keys_.size(); ++which)
-            if (keys_[which] && tal::alike(*keys_[which], what.key)) {
-                what.take();
-                toggle_option(which);
-
-                return;
-            }
-    }));
+    if (how_.conditioned) open_conditions();
 
     light_switches();
     show_count();
     focusing_ = true;
 }
 
-// The filter as the field and the options give it, for the card at once; an expression that does
-// not compile turns the field red (class "wrong") and says why in the row of state, the card
-// keeping the filter it had.
-void FolderView::apply_filter() {
-    Filter made{*field_->text, how_};
+// A key in the line of the filter or of its conditions: Enter closes them, the filter staying, Esc
+// takes the filter away as well; ↑ and ↓ move the cursor; Tab and Shift+Tab go round the fields
+// of the filter and of its conditions; the keys of the switches switch their options.
+void FolderView::take_line_key(tal::KeyEvent& what) {
+    const tal::Mods mods = what.key.mods();
+    const std::size_t many = folder().rows()->rows();
 
-    if (const auto fault = made.fault()) {
-        field_->add_class("wrong");
-        status_->text = fault_said(*fault);
+    if (what.key == tal::Key{tal::Code::enter} || what.key == tal::Key{tal::Code::escape}) {
+        what.take();
+        close_filter(what.key.code() == tal::Code::enter);
 
         return;
     }
 
+    if (mods == tal::Mods{} && (what.key.code() == tal::Code::up || what.key.code() == tal::Code::down) && many != 0) {
+        what.take();
+        folder().set_cursor(what.key.code() == tal::Code::up ? (folder().cursor() == 0 ? 0 : folder().cursor() - 1) : std::min(folder().cursor() + 1, many - 1));
+
+        return;
+    }
+
+    if (conditions_ != nullptr && what.key.code() == tal::Code::tab && (mods == tal::Mods{} || mods == tal::Mods{.shift = true})) {
+        const std::array<tal::Field*, 6> round{field_, terms_[0], terms_[1], terms_[2], terms_[3], terms_[4]};
+        const auto at = std::find_if(round.begin(), round.end(), [](const tal::Field* one) { return one->focused(); });
+        const std::size_t now = at == round.end() ? 0 : static_cast<std::size_t>(at - round.begin());
+
+        what.take();
+        round[(now + (mods.shift ? round.size() - 1 : 1)) % round.size()]->focus();
+
+        return;
+    }
+
+    for (std::size_t which = 0; which < keys_.size(); ++which)
+        if (keys_[which] && tal::alike(*keys_[which], what.key)) {
+            what.take();
+            toggle_option(which);
+
+            return;
+        }
+}
+
+// Opens the line of the filter's conditions under its line (class "filter"): "Contains" with the
+// field of the content, "Size" with its fields from and to, "Changed" with its fields from and to,
+// each holding what the card's filter has. Each change filters at once (`apply_filter`); the keys
+// are those of the line of the filter (`take_line_key`).
+void FolderView::open_conditions() {
+    if (conditions_ != nullptr || line_ == nullptr) return;
+
+    const Conditions& had = folder().filter().conditions();
+    const std::array<const std::string*, 5> texts{&had.content, &had.least, &had.most, &had.since, &had.until};
+    const std::array<std::string, 5> before{said::filter::contains(), said::filter::sized(), "–", said::filter::changed(), "–"};
+
+    conditions_ = &static_cast<tal::Row&>(column_->children().insert(2, std::make_shared<tal::Row>(1)));
+    conditions_->add_class("filter");
+
+    for (std::size_t which = 0; which < terms_.size(); ++which) {
+        (void)conditions_->children().add<tal::Label>(before[which]);
+        terms_[which] = &conditions_->children().add<tal::Field>(*texts[which]);
+        terms_[which]->set_share(which == 0 ? tal::Share{2, 8} : tal::Share{1, 6});
+
+        tal::Field* field = terms_[which];
+
+        line_hooks_.add(field->on<tal::Changed>([this, field](tal::Changed& what) {
+            if (what.of(field->text)) apply_filter();
+        }));
+    }
+
+    line_hooks_.add(conditions_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { take_line_key(what); }));
+}
+
+// Closes the line of the filter's conditions; the focus goes back to the filter's field when the
+// line of the filter stays.
+void FolderView::close_conditions() {
+    if (conditions_ == nullptr) return;
+
+    terms_ = {};
+    (void)column_->children().remove(*std::exchange(conditions_, nullptr));
+
+    if (field_ != nullptr) field_->focus();
+}
+
+// The conditions as the fields of their line give them; none while it is closed.
+Conditions FolderView::conditions_given() const {
+    if (conditions_ == nullptr) return {};
+
+    return Conditions{*terms_[0]->text, *terms_[1]->text, *terms_[2]->text, *terms_[3]->text, *terms_[4]->text};
+}
+
+// The filter as the field, its conditions (`conditions_given`) and the options give it, for the
+// card at once; an expression that does not compile, or a bound that cannot be read, turns its
+// field red (class "wrong") and says why in the row of state, the card keeping the filter it had.
+void FolderView::apply_filter() {
+    Filter made{*field_->text, how_, conditions_given()};
+    const Unreadable unread = made.unreadable();
+    std::string why;
+
     field_->drop_class("wrong");
+
+    for (tal::Field* one : terms_)
+        if (one != nullptr) one->drop_class("wrong");
+
+    if (const auto fault = made.fault()) {
+        field_->add_class("wrong");
+        why = fault_said(*fault);
+    } else if (const auto content = made.content_fault(); content && terms_[0] != nullptr) {
+        terms_[0]->add_class("wrong");
+        why = fault_said(*content);
+    } else if (unread != Unreadable::none && terms_[0] != nullptr) {
+        terms_[static_cast<std::size_t>(unread)]->add_class("wrong");
+        why = unread == Unreadable::least || unread == Unreadable::most ? said::filter::size_unread() : said::filter::date_unread();
+    }
+
+    if (!why.empty()) {
+        status_->text = why;
+
+        return;
+    }
+
     folder().filter(std::move(made));
 }
 
@@ -327,6 +408,7 @@ void FolderView::apply_filter() {
 void FolderView::close_filter(bool keep) {
     if (!keep) folder().filter(Filter{{}, how_});
 
+    close_conditions();
     line_hooks_ = tal::Hooks{};
     switches_.clear();
     field_ = nullptr;
@@ -346,7 +428,14 @@ void FolderView::toggle_option(std::size_t which) {
         case 3: how_.unmarked = !how_.unmarked; break;
         case 4: how_.inverted = !how_.inverted; break;
         case 5: how_.folders = !how_.folders; break;
-        default: how_.deep = !how_.deep; break;
+        case 6: how_.deep = !how_.deep; break;
+        default:
+            how_.conditioned = !how_.conditioned;
+
+            if (how_.conditioned) open_conditions();
+            else close_conditions();
+
+            break;
     }
 
     light_switches();
@@ -357,7 +446,7 @@ void FolderView::toggle_option(std::size_t which) {
 
 // The switches lit as the options are.
 void FolderView::light_switches() {
-    const std::array<bool, 7> on{how_.matching == Matching::mask, how_.matching == Matching::pattern, how_.cased, how_.unmarked, how_.inverted, how_.folders, how_.deep};
+    const std::array<bool, 8> on{how_.matching == Matching::mask, how_.matching == Matching::pattern, how_.cased, how_.unmarked, how_.inverted, how_.folders, how_.deep, how_.conditioned};
 
     for (std::size_t which = 0; which < switches_.size(); ++which) {
         if (on[which]) {
@@ -772,10 +861,10 @@ void FolderView::show_trash_buttons() {
 // how many of how many it shows, or how many of those shown are marked and their size (folders with
 // what they hold, once weighed); then the room left on the volume, once the card knows it, or in
 // the trash how much it holds (and how much those marked, folders with all they hold; in the trash
-// of a library how many lie there past its days), or after a search in depth what was searched, how
-// many entries it found and their size (files alone), with the folders it could not read, or in an
-// archive how much its folder holds unpacked, what it takes packed (when the archive tells it) and
-// how many members cannot be unpacked.
+// of a library how many lie there past its days), or after a search what was searched (in depth or
+// in the folder), how many entries it found and their size (files alone), with the folders it could
+// not read, or in an archive how much its folder holds unpacked, what it takes packed (when the
+// archive tells it) and how many members cannot be unpacked.
 void FolderView::show_count() {
     if (folder().working() && stop_ != nullptr) return;
 
@@ -814,7 +903,11 @@ void FolderView::show_count() {
         if (const std::size_t aged = folder().aged_count(); aged > 0) held += " · " + said::folder::aged(aged, std::to_string(aged), std::to_string(folder().aged_days()));
 
         if (const std::optional<Delve>& delve = folder().delve()) {
-            status_->text = said::filter::delved(folder().filter().text()) + " " + said::filter::hits(many, std::to_string(many)) + " · " + tal::text::size(folder().found_size()) +
+            const Filter& by = folder().filter();
+            const std::string sought = !by.text().empty() ? by.text() : !by.conditions().content.empty() ? by.conditions().content : said::filter::conditioned();
+
+            status_->text = (by.how().deep ? said::filter::delved(sought) : said::filter::sought(sought)) + " " + said::filter::hits(many, std::to_string(many)) + " · " +
+                            tal::text::size(folder().found_size()) +
                             (delve->unreadable > 0 ? " · " + said::filter::unreadable(delve->unreadable, std::to_string(delve->unreadable)) : std::string{});
 
             return;
@@ -929,6 +1022,8 @@ void FolderView::show_headings() {
     std::vector<tal::Heading> made{tal::Heading{{}, tal::Share{0, 1}, tal::Edge::start}, tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start}};
 
     if (shown.origin) made.push_back(tal::Heading{titled(folder().delve() ? said::filter::place() : said::folder::origin(), Order::origin), tal::Share{1, 12, 3}, tal::Edge::start});
+
+    if (shown.hit) made.push_back(tal::Heading{said::filter::hit(), tal::Share{2, 16}, tal::Edge::start});
 
     if (shown.thrown) made.push_back(tal::Heading{titled(said::folder::thrown(), Order::thrown), tal::Share{0, 17, 2}, tal::Edge::end});
 

@@ -28,6 +28,7 @@ struct Columns {
     bool thrown = false;
     bool packed = false;
     bool note = false;
+    bool hit = false;
 
     friend bool operator==(const Columns&, const Columns&) = default;
 };

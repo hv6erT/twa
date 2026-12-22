@@ -37,6 +37,7 @@ public:
         std::optional<std::optional<std::uint64_t>> weight{};
         std::string origin{};
         bool aged = false;
+        std::optional<Hit> hit{};
     };
 
     void reset(std::vector<Row> made, Filter filter, Columns columns, bool bytes);
@@ -76,7 +77,7 @@ public:
 private:
     [[nodiscard]] tal::Entry entry_as_read(std::size_t row, std::size_t column) const;
 
-    enum class Column { origin, thrown, size, packed, modified, created, attributes, note };
+    enum class Column { origin, hit, thrown, size, packed, modified, created, attributes, note };
 
     [[nodiscard]] static tal::Entry placed(const Place& one, std::size_t column);
 

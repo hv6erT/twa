@@ -587,13 +587,18 @@ void FolderCard::ask_again() { shelf_.ask_again(); }
 
 // The columns the folder shown has: its own when they were chosen for it (`Habits`), else the
 // options'; the trash's are its own: where an entry was, when it was thrown away and its size; a
-// search in depth's the folder of each entry, its size and the day of the change; and
+// search's the folder of each entry (in depth), its size and the day of the change, or in place of
+// these the line its content was found in; and
 // an archive's: the size, what it takes packed, the day of the change and why a member cannot be
 // unpacked.
 Columns FolderCard::columns() const {
     if (in_trash()) return Columns{true, false, false, false, true, true};
 
-    if (delve_) return Columns{true, true, false, false, true};
+    if (delve_) {
+        const bool content = filter_.searches_contents();
+
+        return Columns{!content, !content, false, false, filter_.how().deep, false, false, false, content};
+    }
 
     if (in_archive()) return Columns{true, true, false, false, false, false, true, true};
 
@@ -620,12 +625,13 @@ bool FolderCard::seen(const tal::fs::Entry& one) const { return listing_.hidden 
 
 // Shows only the entries `one` admits, the cursor and the marks kept on those still shown (a hidden
 // entry loses its mark, so that nothing unseen is acted on); tells `Filtered` with its options.
-// With its text in depth (`Filtering::deep`), in a folder of a disk, the whole tree below is
-// searched instead, 300 ms after the last change (`start_delving`); else a search goes.
+// With its text or conditions in depth (`Filtering::deep`), or with a condition of content, in a
+// folder of a disk, a search shows what it finds instead: the whole tree below, or the folder
+// alone, 300 ms after the last change (`start_delving`); else a search goes.
 void FolderCard::filter(Filter one) {
     filter_ = std::move(one);
 
-    if (filter_.how().deep && !filter_.empty() && !filter_.fault() && in_folder()) start_delving(std::chrono::milliseconds{300});
+    if (filter_.sound() && in_folder() && ((filter_.how().deep && !filter_.empty()) || filter_.searches_contents())) start_delving(std::chrono::milliseconds{300});
     else stop_delving();
 
     show(listed(), std::nullopt, true);
@@ -838,11 +844,13 @@ void FolderCard::stop_delving() {
     }
 }
 
-// The tree below `from` searched by `by` (`Filter::names`), folder by folder, the nearest first,
-// once `pause` has passed and unless another search began meanwhile (`generation`): what it finds
-// shown as it comes, at most every 200 ms, and the folders read and those that could not be
-// counted (`Delve`). Hidden and system entries count only when the card shows them; the `.twa` of
-// libraries and links to folders are not gone into.
+// The tree below `from` (in depth, `Filtering::deep`; else `from` alone) searched by `by`
+// (`Filter::keeps`; files by their content too, `hit_in`, binary ones only for a mask), folder by
+// folder, the nearest first, once `pause` has passed and unless another search began meanwhile
+// (`generation`): what it finds shown as it comes, at most every 200 ms, with the line its content
+// was found in, and the folders read and those that could not be counted (`Delve`). Hidden and
+// system entries count only when the card shows them; the `.twa` of libraries and links to folders
+// are not gone into.
 tal::Task<void> FolderCard::delved(Filter by, tal::Path from, std::uint64_t generation, std::chrono::milliseconds pause) {
     constexpr std::chrono::milliseconds showing{200};
 
@@ -850,7 +858,10 @@ tal::Task<void> FolderCard::delved(Filter by, tal::Path from, std::uint64_t gene
 
     if (generation != delving_ || !delve_) co_return;
 
-    *delve_ = Delve{{}, 0, 0, from, true};
+    *delve_ = Delve{{}, {}, 0, 0, from, true};
+
+    const bool deep = by.how().deep;
+    const bool binaries = by.how().matching == Matching::mask && !by.text().empty();
 
     std::deque<tal::Path> waiting{from};
     auto shown_at = std::chrono::steady_clock::now();
@@ -876,9 +887,9 @@ tal::Task<void> FolderCard::delved(Filter by, tal::Path from, std::uint64_t gene
                 for (tal::fs::Entry& one : portion) {
                     if (!seen(one)) continue;
 
-                    if (one.type == tal::fs::Type::folder && one.where.name() != den) waiting.push_back(one.where);
+                    if (deep && one.type == tal::fs::Type::folder && one.where.name() != den) waiting.push_back(one.where);
 
-                    if (by.names(one)) found.push_back(std::move(one));
+                    if (by.keeps(one) && !(by.searches_contents() && one.type == tal::fs::Type::folder)) found.push_back(std::move(one));
                 }
             }
         } catch (const tal::Trouble&) {
@@ -889,6 +900,25 @@ tal::Task<void> FolderCard::delved(Filter by, tal::Path from, std::uint64_t gene
 
         if (failed) ++delve_->unreadable;
         else ++delve_->folders;
+
+        // The content of each file kept so far is read, the files with no find let go.
+        if (by.searches_contents()) {
+            std::vector<tal::fs::Entry> held;
+
+            for (tal::fs::Entry& one : found) {
+                tal::Task<std::optional<Hit>> reading = hit_in(files_, one, by, binaries);
+                std::optional<Hit> hit = co_await std::move(reading);
+
+                if (generation != delving_ || !delve_) co_return;
+
+                if (!hit) continue;
+
+                delve_->hits[one.where.text()] = std::move(*hit);
+                held.push_back(std::move(one));
+            }
+
+            found = std::move(held);
+        }
 
         delve_->found.insert(delve_->found.end(), std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
 
@@ -2406,7 +2436,8 @@ std::vector<tal::fs::Entry> FolderCard::in_order(std::vector<tal::fs::Entry> ent
 // (`computed`), its volumes in the system's order and the places of the network; elsewhere the way
 // up; then the entries the filter and the shelf admit, those of the trash with what it tells of
 // them (where they were, `origin_said`; in the trash of a library, whether they lie there past its
-// days, `past_days`; found by a search in depth, the folder each lies in under the card's).
+// days, `past_days`; found by a search, the folder each lies in under the card's and the line its
+// content was found in).
 void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
     std::vector<Rows::Row> made;
     const std::optional<tal::Path> owner = library_of_trash(folder_);
@@ -2454,8 +2485,10 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
         if (const std::optional<tal::fs::Binned>& held = made.back().binned) {
             made.back().origin = origin_said(*held, owner);
             made.back().aged = owner && past_days(*held, aged_days_);
-        } else if (delve_ && !made.back().entry.where.parent().same(folder_)) {
-            made.back().origin = under(folder_, made.back().entry.where.parent());
+        } else if (delve_) {
+            if (!made.back().entry.where.parent().same(folder_)) made.back().origin = under(folder_, made.back().entry.where.parent());
+
+            if (const auto hit = delve_->hits.find(made.back().entry.where.text()); hit != delve_->hits.end()) made.back().hit = hit->second;
         }
     }
 

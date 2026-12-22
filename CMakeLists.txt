@@ -168,6 +168,7 @@ add_library(twa-core STATIC
   src/nfo.cpp
   src/item.cpp
   src/trashledger.cpp
+  src/contents.cpp
   src/soundtags.cpp
   src/sources.cpp
   src/web.cpp
