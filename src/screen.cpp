@@ -26,6 +26,7 @@
 #include "carried.hpp"
 #include "console.hpp"
 #include "layouts.hpp"
+#include "library.hpp"
 #include "following.hpp"
 #include "opening.hpp"
 #include "info.hpp"
@@ -524,7 +525,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     }));
     hooks_.add(workspace_->on<PasswordAsked>([this](PasswordAsked& what) { locks_->unlock_for_card(what); }));
     hooks_.add(workspace_->on<SendingChanged>([this](SendingChanged&) { show_sending(); }));
-    hooks_.add(workspace_->on<SendingGiven>([this](SendingGiven& what) { works_.run(give_sending(std::move(what.sending))); }));
+    hooks_.add(workspace_->on<SendingGiven>([this](SendingGiven& what) { works_.run(what.sending.packing ? give_packing(std::move(what.sending)) : give_sending(std::move(what.sending))); }));
     hooks_.add(workspace_->on<TargetBrowseAsked>([this](TargetBrowseAsked& what) { browse_target(what); }));
     hooks_.add(workspace_->on<TrashEmptyAsked>([this](TrashEmptyAsked& what) {
         if (what.held) actions_->erase_binned(what.files, *what.held, true);
@@ -866,7 +867,7 @@ void Screen::add_file_commands() {
     add_command("unpack-here", [=] { return said::commands::unpack_here(); }, [this] { unpack_current(Unpacking::here); });
     add_command("unpack-named", [=] { return said::commands::unpack_named(); }, [this] { unpack_current(Unpacking::named); });
     add_command("unpack-to", [=] { return said::commands::unpack_to(); }, [this] { unpack_current(Unpacking::chosen); });
-    add_command("pack", [=] { return said::commands::pack(); }, [this] { ask_packing(); });
+    add_command("pack", [=] { return said::commands::pack(); }, [this] { start_packing(); });
     add_folder_command("empty-trash", [=] { return said::commands::empty_trash(); }, [](FolderCard& card) { card.ask_emptying(); });
     add_command("rename", [=] { return said::commands::rename(); }, [this] { actions_->rename(); });
     add_command("folder-new", [=] { return said::commands::folder_new(); }, [this] { actions_->create_folder(); });
@@ -2771,10 +2772,11 @@ void Screen::show_sending() {
                               : what == Sent::move   ? said::sending::doing_move()
                               : what == Sent::unpack ? said::sending::doing_unpack()
                                                      : said::sending::doing_restore();
+    const std::string keys = what == Sent::pack ? said::sending::keys_packing() : (*sending)->viewing ? said::sending::keys_viewing(doing) : said::sending::keys(doing);
 
     naming_title_->drop_class("wrong");
-    naming_title_->text = what == Sent::copy ? said::commands::copy_to() : what == Sent::move ? said::commands::move_to() : what == Sent::unpack ? said::commands::unpack_to() : said::commands::restore_to();
-    naming_said_->text = " · " + ((*sending)->viewing ? said::sending::keys_viewing(doing) : said::sending::keys(doing));
+    naming_title_->text = what == Sent::copy ? said::commands::copy_to() : what == Sent::move ? said::commands::move_to() : what == Sent::unpack ? said::commands::unpack_to() : what == Sent::restore ? said::commands::restore_to() : said::commands::pack();
+    naming_said_->text = " · " + keys;
 
     sending_shown_ = true;
 
@@ -3132,34 +3134,67 @@ tal::Task<void> Screen::make_then_queue(Operation::Kind kind, tal::Port<tal::fs:
     queue(kind, std::move(files), std::move(entries), to, clashing);
 }
 
-// "Pack…": the window of packing (`PackForm`) for the entries chosen in the folder card shown, the
-// name at first that of the only one, or of the folder, and the format packed last; once given,
-// the packing into the folder shown goes into the queue (`Operations::pack`), its format kept for
-// the next time.
-void Screen::ask_packing() {
+// "Pack…": the line of packing (`Sent::pack`) in the folder card shown for the entries chosen, the
+// name at first that of the only one, or of the folder, and the format packed last; each lies in
+// the archive by its path from the folder shown, which for an entry found in depth has the folders
+// on the way.
+void Screen::start_packing() {
     FolderCard* card = folder_card();
-    std::vector<tal::fs::Entry> entries = actions_->chosen();
     const std::vector<tal::archive::Format> formats = packable_formats();
+    Sending made;
 
-    if (card == nullptr || !card->in_folder() || entries.empty() || formats.empty()) return;
+    made.what = Sent::pack;
+    made.entries = actions_->chosen();
 
-    const tal::Path folder = card->folder();
-    const tal::Path& first = entries.front().where;
-    const bool whole = entries.front().type == tal::fs::Type::folder || entries.front().reach == tal::fs::Type::folder;
-    std::string name = entries.size() == 1 ? (whole ? std::string{first.name()} : std::string{first.stem()}) : std::string{folder.name()};
+    if (card == nullptr || !card->in_folder() || made.entries.empty() || formats.empty()) return;
+
+    const tal::Path& first = made.entries.front().where;
+    const bool whole = made.entries.front().type == tal::fs::Type::folder || made.entries.front().reach == tal::fs::Type::folder;
+    std::string name = made.entries.size() == 1 ? (whole ? std::string{first.name()} : std::string{first.stem()}) : std::string{card->folder().name()};
 
     if (name.empty()) name = said::archive::unnamed();
 
-    const tal::archive::Format usual = format_ended(options_->pack_format()).value_or(formats.front());
-    auto form = std::make_shared<PackForm>(entries, std::move(name), formats, usual);
-    const tal::Port<tal::fs::Files> files = card->files();
+    for (const tal::fs::Entry& one : made.entries) made.names.push_back(under(card->folder(), one.where));
 
-    hooks_.add(form->on<PackChosen>([this, files, entries, folder](PackChosen& what) {
-        options_->set_pack_format(std::string{format_ending(what.format).substr(1)});
-        (void)operations_->pack(files, entries, folder / what.name, what.format);
-    }));
+    made.files = card->files();
+    made.packing = Packing{std::move(name), formats, format_ended(options_->pack_format()).value_or(formats.front())};
+    made.target = card->folder().text();
+    card->begin_sending(std::move(made));
+}
 
-    if (open_window(form) != nullptr) form->focus_first();
+// The packing `given` by the line of a card, in the queue (`Operations::pack`), its format kept for
+// the next time; the folder of the archive is made first when it is not there (one that cannot be
+// made is the packing's trouble), and an entry inside another that is packed goes with that one.
+tal::Task<void> Screen::give_packing(Sending given) {
+    const tal::Path place = packed_place(given);
+    const tal::archive::Format format = given.packing->format;
+    std::vector<tal::fs::Entry> entries;
+    std::vector<std::string> names;
+
+    options_->set_pack_format(std::string{format_ending(format).substr(1)});
+
+    for (std::size_t at = 0; at < given.entries.size(); ++at) {
+        const tal::Path& where = given.entries[at].where;
+
+        if (std::any_of(given.entries.begin(), given.entries.end(), [&where](const tal::fs::Entry& one) { return !one.where.same(where) && where.within(one.where); })) continue;
+
+        entries.push_back(given.entries[at]);
+        names.push_back(given.names[at]);
+    }
+
+    try {
+        const tal::Path folder{given.target};
+        tal::Task<std::optional<tal::fs::Entry>> looking = given.files->look(folder);
+
+        if (!(co_await std::move(looking)).has_value()) {
+            tal::Task<void> making = given.files->make(folder);
+
+            co_await std::move(making);
+        }
+    } catch (const tal::Trouble&) {
+    }
+
+    (void)operations_->pack(given.files, std::move(entries), place, format, std::move(names));
 }
 
 // "Unpack here", "Unpack to its folder" and "Unpack to…" (`how`): the archive under the cursor of

@@ -576,6 +576,39 @@ TRIAL("Sending: from a library") {
     OUGHT(shown.folder().recognition() != nullptr);
 }
 
+// A sending begun while the line of another is open takes its place, the line made anew as the new
+// one has it: packing has the format and no options, a copy the other way round.
+TRIAL("Sending: one begun while another waits takes its place") {
+    Desk desk;
+    Scene scene{{.screen = {150, 30}}};
+
+    furnish(desk);
+
+    Shown shown{desk, scene};
+
+    shown.go(2, "/home/A");
+    shown.folder().point("c.txt");
+    shown.press(copying);
+    shown.press(options);
+
+    OUGHT(shown.view().clashing_choice() != nullptr && shown.view().format_choice() == nullptr);
+
+    shown.screen->commands().find("pack")->run();
+    shown.known();
+
+    OUGHT(shown.view().clashing_choice() == nullptr && shown.view().format_choice() != nullptr);
+    SAME(*shown.view().target_field()->text, std::string{"c"});
+    SAME(shown.outcome("c.txt").text, std::string{"c.txt"});
+    OUGHT(scene.where(said::keys_packing().substr(0, 20)).has_value());
+
+    shown.press(moving);
+    shown.known();
+
+    OUGHT(shown.view().format_choice() == nullptr);
+    SAME(*shown.view().target_field()->text, std::string{"/home/A"});
+    OUGHT(shown.folder().sending()->what == Sent::move);
+}
+
 // Ctrl+C, then "Paste link" (Alt+J) in another folder makes links there to what the
 // clipboard holds, each leading to its whole path; pasted again, the names are taken and passed
 // over, which the foot says. Ctrl+Z takes the links back, never what they lead to.

@@ -180,7 +180,7 @@ public:
 
     Operation(Operations& queue, tal::Port<tal::fs::Files> files, Rewrite rewrite);
 
-    Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, tal::Path target, tal::archive::Format format);
+    Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::vector<std::string> names, tal::Path target, tal::archive::Format format);
 
     Operation(const Operation&) = delete;
     Operation& operator=(const Operation&) = delete;
@@ -416,6 +416,7 @@ private:
     std::vector<Unpack> unpacks_;
     std::optional<Rewrite> rewrite_;
     std::optional<tal::archive::Format> format_;
+    std::vector<std::string> packed_names_;
     bool shelving_ = false;
     bool tidying_ = false;
     std::size_t items_ = 0;
@@ -469,7 +470,7 @@ public:
 
     std::shared_ptr<Operation> rewrite(tal::Port<tal::fs::Files> files, Rewrite rewrite);
 
-    std::shared_ptr<Operation> pack(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, tal::Path target, tal::archive::Format format);
+    std::shared_ptr<Operation> pack(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, tal::Path target, tal::archive::Format format, std::vector<std::string> names = {});
 
     std::shared_ptr<Operation> add(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Binned> binned, std::optional<tal::Path> target = std::nullopt);
 

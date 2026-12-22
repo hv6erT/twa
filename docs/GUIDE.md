@@ -269,8 +269,13 @@ the trash, so Ctrl+Z gives it back. Shift+Del always asks and keeps no earlier v
 cannot be unpacked would be lost, so the queue asks first. twa writes zip, 7z, tar, tar.gz and
 tar.xz; RAR, tar.bz2 and tar.zst are read only, and an archive with encrypted members is not
 written anew. Pack… (the palette, the File menu or the menu of an entry) makes a new archive of
-what is chosen in the folder shown: a name, at first that of the only entry or of the folder, and
-a format, the one used last.
+what is chosen in the folder shown. At the foot of the card stands a line with the name, at first
+that of the only entry or of the folder, and the format, the one used last (Tab goes to it, ← →
+choose); the column "In archive" says where each entry will lie inside, and the foot of the card
+what the archive will be called and whether the name is taken. An ending typed chooses the format.
+The archive is made in the folder shown, or where a path in the name ("Copies/trip"), the window of
+F3 or a pane clicked leads. Enter packs, Esc goes back. What a search in depth found goes into the
+archive with the folders on the way.
 
 ## Network
 

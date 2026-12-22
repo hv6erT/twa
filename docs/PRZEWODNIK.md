@@ -268,8 +268,13 @@ elementy”); poprzednia wersja trafia do kosza, więc Ctrl+Z ją przywraca. Shi
 nie zachowuje poprzedniej wersji. Pozycje, których nie da się wyciągnąć, przepadłyby, więc kolejka
 najpierw pyta. twa zapisuje zip, 7z, tar, tar.gz i tar.xz; RAR, tar.bz2 i tar.zst są tylko do
 odczytu, a archiwum z zaszyfrowanymi pozycjami nie jest zapisywane na nowo. Spakuj… (paleta,
-menu Plik albo menu pozycji) robi nowe archiwum z tego, co wybrane w pokazanym folderze:
-nazwa, na początku jedynej pozycji albo folderu, i format, ostatnio użyty.
+menu Plik albo menu pozycji) robi nowe archiwum z tego, co wybrane w pokazanym folderze. U dołu
+karty staje linia z nazwą, na początku jedynej pozycji albo folderu, i formatem, ostatnio użytym
+(Tab przechodzi do niego, ← → wybierają); kolumna „W archiwum” mówi, gdzie w środku będzie każda
+pozycja, a stopka karty, jak nazwie się archiwum i czy nazwa jest zajęta. Wpisane rozszerzenie
+wybiera format. Archiwum powstaje w pokazanym folderze albo tam, gdzie prowadzi ścieżka w nazwie
+(„Kopie/wakacje”), okno F3 albo kliknięty panel. Enter pakuje, Esc wraca. To, co znalazło
+szukanie w głąb, trafia do archiwum razem z folderami po drodze.
 
 ## Sieć
 

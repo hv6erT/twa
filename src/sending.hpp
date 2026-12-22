@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "tal/archive.hpp"
 #include "tal/event.hpp"
 #include "tal/fs.hpp"
 #include "tal/key.hpp"
@@ -14,7 +15,7 @@
 
 namespace twa {
 
-enum class Sent { copy, move, unpack, restore };
+enum class Sent { copy, move, unpack, restore, pack };
 
 enum class Clashing { ask, replace, skip, both };
 
@@ -31,6 +32,12 @@ struct Outcome {
     Tone tone = Tone::plain;
 };
 
+struct Packing {
+    std::string typed;
+    std::vector<tal::archive::Format> formats{};
+    tal::archive::Format format = tal::archive::Format::zip;
+};
+
 struct Sending {
     enum class There { reading, folder, missing, file, unreadable };
 
@@ -42,6 +49,7 @@ struct Sending {
     bool whole = false;
     std::vector<tal::fs::Entry> inside{};
     std::vector<Offer> offered{};
+    std::optional<Packing> packing{};
     std::string target{};
     Clashing clashing = Clashing::ask;
     bool options = false;
@@ -72,5 +80,19 @@ struct SendingGiven : tal::Event {
 [[nodiscard]] std::string sending_verb(Sent what);
 
 [[nodiscard]] std::vector<std::string> clashing_said();
+
+[[nodiscard]] std::string line_text(const Sending& one);
+
+[[nodiscard]] Packing retyped(Packing one, std::string typed);
+
+[[nodiscard]] Packing reformatted(Packing one, tal::archive::Format format);
+
+[[nodiscard]] tal::Path folder_typed(const Packing& one, const tal::Path& home);
+
+[[nodiscard]] std::string typed_into(const Packing& one, const tal::Path& folder, const tal::Path& home);
+
+[[nodiscard]] tal::Path packed_place(const Sending& one);
+
+[[nodiscard]] std::string packing_flaw(const Sending& one);
 
 }

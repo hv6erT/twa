@@ -3,10 +3,14 @@
 #include <algorithm>
 #include <cstdint>
 #include <set>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "tal/text.hpp"
 
+#include "archiving.hpp"
+#include "forms.hpp"
 #include "said.hpp"
 
 namespace twa {
@@ -63,6 +67,84 @@ const tal::fs::Entry* found_in(const std::vector<tal::fs::Entry>& held, const ta
     return found == held.end() ? nullptr : &*found;
 }
 
+// The signs that part folders in what is typed.
+#ifdef _WIN32
+constexpr std::string_view slashes = "/\\";
+#else
+constexpr std::string_view slashes = "/";
+#endif
+
+// Where the name of the archive begins in what was typed: after the last slash.
+std::size_t name_start(std::string_view typed) {
+    const std::size_t slash = typed.find_last_of(slashes);
+
+    return slash == std::string_view::npos ? 0 : slash + 1;
+}
+
+// The format whose ending ends the name typed (the longest such ending: "a.tar.gz" is no "gz"), or
+// none; an ending alone is a name.
+std::optional<tal::archive::Format> format_typed(const Packing& one) {
+    const std::string name = tal::text::folded(one.typed.substr(name_start(one.typed)));
+    std::optional<tal::archive::Format> made;
+
+    for (const tal::archive::Format format : one.formats) {
+        const std::string_view ending = format_ending(format);
+
+        if (name.size() > ending.size() && name.ends_with(ending) && (!made || ending.size() > format_ending(*made).size())) made = format;
+    }
+
+    return made;
+}
+
+// What was typed without the ending of a format, when it has one.
+std::string bare(const Packing& one) {
+    const std::optional<tal::archive::Format> format = format_typed(one);
+
+    return format ? one.typed.substr(0, one.typed.size() - format_ending(*format).size()) : one.typed;
+}
+
+// What becomes of each entry packed: where it lies in the archive, a folder ending in "/". It
+// cannot go into an archive inside itself or in its own place, nor into a folder that is a file or
+// cannot be read.
+std::vector<Outcome> packed_outcomes(const Sending& one) {
+    std::vector<Outcome> made;
+    const tal::Path to{one.target};
+    const tal::Path archive = packed_place(one);
+
+    for (std::size_t at = 0; at < one.entries.size(); ++at) {
+        const tal::fs::Entry& source = one.entries[at];
+        const std::string inner = arriving_name(one, at) + (foldered(source) ? "/" : "");
+
+        if (archive.same(source.where)) made.push_back(Outcome{said::sending::itself(), said::sending::brief_bad(), Tone::bad});
+        else if (foldered(source) && (to.same(source.where) || to.within(source.where))) made.push_back(Outcome{said::sending::inside(), said::sending::brief_bad(), Tone::bad});
+        else if (one.there == Sending::There::file) made.push_back(Outcome{said::sending::file_target(), said::sending::brief_bad(), Tone::bad});
+        else if (one.there == Sending::There::unreadable) made.push_back(Outcome{said::sending::unreadable(), said::sending::brief_bad(), Tone::bad});
+        else made.push_back(Outcome{inner, inner, Tone::plain});
+    }
+
+    return made;
+}
+
+// The end of the foot of a packing: why the name of the archive will not do or an entry cannot go,
+// else the name with its ending, whether it is taken (the packing asks then), and that Enter makes
+// a folder that is not there.
+std::string packing_summed(const Sending& one, const std::vector<Outcome>& outcomes) {
+    if (const std::string flaw = packing_flaw(one); !flaw.empty()) return flaw;
+
+    const auto wrong = std::find_if(outcomes.begin(), outcomes.end(), [](const Outcome& outcome) { return outcome.tone == Tone::bad; });
+
+    if (wrong != outcomes.end()) return std::string{one.entries[static_cast<std::size_t>(wrong - outcomes.begin())].where.name()} + ": " + wrong->said;
+
+    const tal::Path archive = packed_place(one);
+    std::string made{archive.name()};
+
+    if (one.there == Sending::There::folder && found_in(one.held, archive) != nullptr) made += " · " + said::sending::taken();
+
+    if (one.there == Sending::There::missing) made += " · " + said::sending::creates();
+
+    return made;
+}
+
 }
 
 // What becomes of each entry of `one` sent to its target, as far as is known now: into itself or
@@ -70,8 +152,11 @@ const tal::fs::Entry* found_in(const std::vector<tal::fs::Entry>& held, const ta
 // unpacked is passed over, with why; into a file nothing can go; while the target is read,
 // "checking…"; into a folder that is not there, every entry is new (an archive unpacked whole says
 // how much it holds); else new, or already there as the choice of `Clashing` settles it. A name
-// that comes twice is said to repeat. An empty target foresees nothing.
+// that comes twice is said to repeat. An empty target foresees nothing. Of a packing: where each
+// lies in the archive (`packed_outcomes`).
 std::vector<Outcome> foreseen(const Sending& one) {
+    if (one.packing) return packed_outcomes(one);
+
     std::vector<Outcome> made(one.entries.size());
     const tal::Path to{one.target};
     std::set<std::string> named;
@@ -130,7 +215,8 @@ bool blocked(const std::vector<Outcome>& outcomes) {
 }
 
 // The foot of the card while sending: how many go and how much they weigh, how many are already
-// there, how many cannot go, and that Enter makes a folder that is not there.
+// there, how many cannot go, and that Enter makes a folder that is not there; of a packing, the
+// archive and what is wrong with it (`packing_summed`).
 std::string summed(const Sending& one, const std::vector<Outcome>& outcomes) {
     std::uint64_t bytes = 0;
 
@@ -138,6 +224,9 @@ std::string summed(const Sending& one, const std::vector<Outcome>& outcomes) {
         if (!foldered(entry)) bytes += entry.size;
 
     std::string made = std::to_string(one.entries.size()) + " · " + tal::text::size(bytes);
+
+    if (one.packing) return made + " · " + packing_summed(one, outcomes);
+
     std::size_t there = 0;
     std::size_t cannot = 0;
 
@@ -162,6 +251,7 @@ std::string sending_sign(Sent what) {
         case Sent::move: return said::sending::sign_move();
         case Sent::unpack: return said::sending::sign_unpack();
         case Sent::restore: return said::sending::sign_restore();
+        case Sent::pack: return said::sending::sign_pack();
     }
 
     return {};
@@ -174,6 +264,7 @@ std::string sending_verb(Sent what) {
         case Sent::move: return said::sending::move();
         case Sent::unpack: return said::sending::unpack();
         case Sent::restore: return said::sending::restore();
+        case Sent::pack: return said::archive::pack();
     }
 
     return {};
@@ -181,5 +272,68 @@ std::string sending_verb(Sent what) {
 
 // The choices of "When already there", in the order of `Clashing`.
 std::vector<std::string> clashing_said() { return {said::sending::ask(), said::sending::replace(), said::sending::skip(), said::sending::both()}; }
+
+// What the field of the line of `one` holds: the target, or of a packing what was typed.
+std::string line_text(const Sending& one) { return one.packing ? one.packing->typed : one.target; }
+
+// The packing `one` with `typed` as its name, an ending of a format in it choosing that format.
+Packing retyped(Packing one, std::string typed) {
+    one.typed = std::move(typed);
+    one.format = format_typed(one).value_or(one.format);
+
+    return one;
+}
+
+// The packing `one` in `format`, an ending of another in its name taken off.
+Packing reformatted(Packing one, tal::archive::Format format) {
+    one.typed = bare(one);
+    one.format = format;
+
+    return one;
+}
+
+// The folder the archive typed in `one` goes to: `home`, unless a path is typed, a relative one
+// starting from `home`.
+tal::Path folder_typed(const Packing& one, const tal::Path& home) {
+    const std::string typed = one.typed.substr(0, name_start(one.typed));
+
+    if (typed.empty()) return home;
+
+    const tal::Path folder{typed};
+
+    return folder.absolute() ? folder : home / typed;
+}
+
+// What to type for the archive of `one` to go to `folder` under the name it has: the name alone in
+// `home`, else the whole path.
+std::string typed_into(const Packing& one, const tal::Path& folder, const tal::Path& home) {
+    const std::string name = one.typed.substr(name_start(one.typed));
+
+    if (folder.same(home)) return name;
+
+    std::string made = folder.text();
+
+    if (!made.empty() && slashes.find(made.back()) == std::string_view::npos) made += '/';
+
+    return made + name;
+}
+
+// The whole path of the archive the packing `one` makes, with the ending of its format.
+tal::Path packed_place(const Sending& one) {
+    if (!one.packing) return tal::Path{one.target};
+
+    const std::string name = bare(*one.packing);
+
+    return tal::Path{one.target} / (name.substr(name_start(name)) + std::string{format_ending(one.packing->format)});
+}
+
+// Why the archive of the packing `one` cannot be called as typed, or nothing.
+std::string packing_flaw(const Sending& one) {
+    if (!one.packing) return {};
+
+    const std::string name = bare(*one.packing).substr(name_start(one.packing->typed));
+
+    return flaw(name.empty() ? name : name + std::string{format_ending(one.packing->format)}).value_or(std::string{});
+}
 
 }

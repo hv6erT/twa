@@ -188,7 +188,7 @@ public:
 
     void unpack_current(Unpacking how);
 
-    void ask_packing();
+    void start_packing();
 
     void undo();
 
@@ -361,6 +361,8 @@ private:
     void begin_sending(FolderCard& card, Sent what, std::vector<tal::fs::Entry> entries, std::vector<tal::fs::Entry> inside = {});
 
     [[nodiscard]] tal::Task<void> give_sending(Sending given);
+
+    [[nodiscard]] tal::Task<void> give_packing(Sending given);
 
     void browse_target(const TargetBrowseAsked& asked);
 

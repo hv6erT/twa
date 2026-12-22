@@ -513,9 +513,8 @@ TRIAL("Archives: Del and Shift+Del inside an archive, a member left out asked ab
 }
 
 // Packing through the queue: files and a folder into a new zip and a new tar.gz beside them, read
-// back; a name taken asks; Ctrl+Z throws the new archive into the trash. The window of packing
-// offers the formats written, the name of the only entry, and tells the name with its ending.
-TRIAL("Archives: packed into zip and tar.gz through the queue, and the window of packing") {
+// back; a name taken asks; Ctrl+Z throws the new archive into the trash.
+TRIAL("Archives: packed into zip and tar.gz through the queue") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
 
@@ -551,17 +550,215 @@ TRIAL("Archives: packed into zip and tar.gz through the queue, and the window of
     settle(desk, scene);
 
     OUGHT(!tal::wait(desk.loop, desk.memory->look(Path{"/home/new (2).zip"})).has_value());
+}
 
-    const auto form = std::make_shared<twa::PackForm>(chosen, "A", twa::packable_formats(), tal::archive::Format::tar_gzip);
-    std::optional<std::string> told;
+namespace {
 
-    const tal::Hook hearing = form->on<twa::PackChosen>([&told](twa::PackChosen& what) { told = what.name; });
+// The packing under way by the line of the first card of `shown`, once the folder of its archive
+// is read, the scene settled.
+const twa::Sending& packing_known(Desk& desk, Scene& scene, const Shown& shown) {
+    UNTIL(desk.loop, shown.folder().sending() && shown.folder().sending()->there != twa::Sending::There::reading);
+    settle(desk, scene);
 
-    SAME(form->format(), tal::archive::Format::tar_gzip);
-    form->field().text = std::string{"zdjęcia"};
-    form->packing().run();
+    return *shown.folder().sending();
+}
 
-    SAME(told, std::optional<std::string>{"zdjęcia.tar.gz"});
+// The first card of `shown` as it is seen.
+twa::FolderView& view_of(const Shown& shown) { return dynamic_cast<twa::FolderView&>(*shown.screen->workspace().panes().front()->view()); }
+
+// What the row named `name` of the first card of `shown` says becomes of it.
+std::string outcome_of(const Shown& shown, const std::string& name) {
+    const std::vector<std::string> names = shown.folder().names();
+    const auto found = std::find(names.begin(), names.end(), name);
+
+    return found == names.end() ? std::string{} : shown.folder().rows()->entry(static_cast<std::size_t>(found - names.begin()), 1).text;
+}
+
+}
+
+// "Pack…" is the line of the card: the name of the folder for several entries, the format packed
+// last; the rows say where each lies in the archive, the foot what it will be called, and that a
+// name is taken. Tab goes to the format and back, the arrows choose it, Enter packs from either;
+// the format is kept for the next time. A path in the name leads to another folder, made when it
+// is not there, and an ending typed chooses the format and is not added twice.
+TRIAL("Archives: Pack in the line of the card") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    furnish_clean(desk);
+    desk.make_folder("/home/A");
+    desk.write_file("/home/A/d.txt", "dee");
+    desk.write_file("/home/home.zip", "taken");
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.folder();
+
+    for (const char* name : {"A", "b.txt"}) {
+        card.point(name);
+        card.toggle();
+    }
+
+    shown.screen->commands().find("pack")->run();
+    (void)packing_known(desk, scene, shown);
+
+    twa::FolderView& view = view_of(shown);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(view.target_field() != nullptr && view.target_field()->focused());
+    SAME(*view.target_field()->text, std::string{"home"});
+    SAME(view.format_choice()->options().at(*view.format_choice()->chosen), std::string{".zip"});
+    SAME(outcome_of(shown, "A"), std::string{"A/"});
+    SAME(outcome_of(shown, "b.txt"), std::string{"b.txt"});
+    SAME(outcome_of(shown, "c.txt"), std::string{});
+    OUGHT(scene.where(twa::said::sending::column_packed()).has_value());
+    OUGHT(view.status().find("home.zip · " + twa::said::sending::taken()) != std::string::npos);
+
+    scene.press(Key{Code::tab});
+    settle(desk, scene);
+
+    OUGHT(view.format_choice()->focused());
+
+    scene.press(Key{Code::right});
+    settle(desk, scene);
+
+    OUGHT(card.sending()->packing->format == twa::packable_formats().at(1));
+    OUGHT(view.status().find(twa::said::sending::taken()) == std::string::npos);
+
+    scene.press(Key{Code::left});
+    scene.press(Key{Code::tab});
+    settle(desk, scene);
+
+    OUGHT(view.target_field()->focused());
+
+    view.target_field()->text = std::string{"kept/in/Trip.TAR.GZ"};
+
+    const twa::Sending& typed = packing_known(desk, scene, shown);
+
+    OUGHT(typed.packing->format == tal::archive::Format::tar_gzip);
+    SAME(typed.target, std::string{"/home/kept/in"});
+    OUGHT(view.status().find("Trip.tar.gz · " + twa::said::sending::creates()) != std::string::npos);
+
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    OUGHT(view.target_field() == nullptr);
+    SAME(held_in(desk, shown, "/home/kept/in/Trip.tar.gz"), (std::vector<std::string>{"A", "A/d.txt", "b.txt"}));
+    SAME(shown.screen->options().pack_format(), std::string{"tar.gz"});
+
+    card.select_all(false);
+    card.point("b.txt");
+    shown.screen->commands().find("pack")->run();
+    (void)packing_known(desk, scene, shown);
+
+    SAME(*view.target_field()->text, std::string{"b"});
+    OUGHT(view.status().find("b.tar.gz") != std::string::npos);
+
+    scene.press(Key{Code::escape});
+    settle(desk, scene);
+
+    OUGHT(view.target_field() == nullptr && !card.sending().has_value());
+}
+
+// The line of packing gives nothing when the archive would lie in a folder it packs, in the place
+// of an entry it packs or under a file, or has no name: Enter leaves it open, and the foot says
+// why. A folder pointed at for it changes where it goes and keeps its name.
+TRIAL("Archives: an archive that cannot be packed, and one sent to a folder pointed at") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    furnish_clean(desk);
+    desk.make_folder("/home/A/inner");
+    desk.make_folder("/home/B");
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.folder();
+
+    card.point("A");
+    shown.screen->commands().find("pack")->run();
+    (void)packing_known(desk, scene, shown);
+
+    twa::FolderView& view = view_of(shown);
+    const auto refused = [&](const std::string& typed, const std::string& why) {
+        view.target_field()->text = typed;
+        (void)packing_known(desk, scene, shown);
+
+        OUGHT(!card.givable());
+        OUGHT(view.status().find(why) != std::string::npos);
+
+        scene.press(Key{Code::enter});
+        settle(desk, scene);
+
+        OUGHT(card.sending().has_value());
+    };
+
+    refused("A/inner/all", "A: " + twa::said::sending::inside());
+    refused("b.txt/all", twa::said::sending::file_target());
+    refused("B/", twa::said::forms::flaw::empty());
+    refused("", twa::said::forms::flaw::empty());
+
+    view.target_field()->text = std::string{"all"};
+    card.send_to("/home/B");
+
+    SAME(packing_known(desk, scene, shown).packing->typed, std::string{"/home/B/all"});
+    SAME(*view.target_field()->text, std::string{"/home/B/all"});
+
+    card.send_to("/home");
+
+    SAME(packing_known(desk, scene, shown).packing->typed, std::string{"all"});
+
+    scene.press(Key{Code::escape});
+    settle(desk, scene);
+    card.point("pack.tar");
+    shown.screen->commands().find("pack")->run();
+    view.target_field()->text = std::string{"pack.tar"};
+    (void)packing_known(desk, scene, shown);
+
+    OUGHT(!card.givable());
+    OUGHT(view.status().find("pack.tar: " + twa::said::sending::itself()) != std::string::npos);
+}
+
+// What a search in depth found is packed by its path from the folder searched: two files of one
+// name lie apart, and a file inside a folder that is packed too goes with it once.
+TRIAL("Archives: entries found in depth packed with their folders") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    desk.make_folder("/home/A/a kept");
+    desk.make_folder("/home/B");
+    desk.write_file("/home/A/a.txt", "one");
+    desk.write_file("/home/B/a.txt", "two");
+    desk.write_file("/home/A/a kept/a.txt", "three");
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.folder();
+    twa::Filtering deep;
+
+    deep.deep = true;
+    card.filter(twa::Filter{"a", deep});
+    UNTIL(desk.loop, !card.working());
+    settle(desk, scene);
+
+    for (const char* name : {"A/a.txt", "B/a.txt", "A/a kept", "A/a kept/a.txt"}) {
+        card.point(name);
+        card.toggle();
+    }
+
+    shown.screen->commands().find("pack")->run();
+    (void)packing_known(desk, scene, shown);
+
+    SAME(outcome_of(shown, "A/a.txt"), std::string{"A/a.txt"});
+    SAME(outcome_of(shown, "A/a kept"), std::string{"A/a kept/"});
+
+    view_of(shown).target_field()->text = std::string{"found"};
+    (void)packing_known(desk, scene, shown);
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+
+    SAME(shown.screen->operations().all().back()->sources().size(), std::size_t{3});
+
+    const std::vector<std::string> held = held_in(desk, shown, "/home/found.zip");
+
+    for (const char* name : {"A/a.txt", "B/a.txt", "A/a kept/a.txt"}) SAME(std::count(held.begin(), held.end(), name), std::ptrdiff_t{1});
 }
 
 namespace {

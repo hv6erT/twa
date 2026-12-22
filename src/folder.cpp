@@ -595,12 +595,12 @@ void FolderCard::ask_again() { shelf_.ask_again(); }
 // options'; the trash's are its own: where an entry was, when it was thrown away and its size; a
 // search's the folder of each entry (in depth), its size and the day of the change, or in place of
 // these the line its content was found in; while sending entries somewhere by the line of the card
-// (`Sending`), what becomes of each (after the folder of each, in depth) in place of all others;
-// and an archive's: the size, what it takes packed, the day of the change and why a member cannot
-// be unpacked.
+// (`Sending`), what becomes of each (after the folder of each, in depth, unless they are packed,
+// their folders being in what is said) in place of all others; and an archive's: the size, what it
+// takes packed, the day of the change and why a member cannot be unpacked.
 Columns FolderCard::columns() const {
     if (sending_ && !sending_->viewing) {
-        Columns made{false, false, false, false, delve_.has_value() && filter_.how().deep};
+        Columns made{false, false, false, false, delve_.has_value() && filter_.how().deep && !sending_->packing};
 
         made.outcome = true;
 
@@ -2615,9 +2615,11 @@ void FolderCard::show(std::vector<tal::fs::Entry> entries, std::optional<std::st
 // Begins sending `one` by the line of the card (`Sending`): from the folder shown, which the card
 // comes back to after showing the target, with the entries marked now; an entry of a trash goes by
 // the name it had, and one of an archive says why it cannot be unpacked, when it cannot. The target
-// is read at once (`send_to`).
+// is read at once (`send_to`). One begun before ends first, its line with it.
 void FolderCard::begin_sending(Sending one) {
     if (naming_) end_naming(true);
+
+    end_sending();
 
     one.home = folder_;
     one.home_cursor = cursor_name();
@@ -2647,11 +2649,40 @@ void FolderCard::begin_sending(Sending one) {
     send_to(target);
 }
 
-// Sends to `target` as given (typed, `typed`, after a pause, else at once): what it holds read
-// anew (`read_target`), what becomes of each entry foreseen meanwhile as not known yet.
+// Sends to `target` as given (typed, `typed`, after a pause, else at once; `aim`); an archive
+// packed goes to that folder under the name it has.
 void FolderCard::send_to(std::string target, bool typed) {
     if (!sending_) return;
 
+    if (sending_->packing) sending_->packing = retyped(*sending_->packing, typed_into(*sending_->packing, tal::Path{target}, sending_->home));
+
+    aim(std::move(target), typed);
+}
+
+// The archive packed called `typed`, a path in it leading to another folder, which is then read
+// after a pause, and an ending of a format choosing that format.
+void FolderCard::name_archive(std::string typed) {
+    if (!sending_ || !sending_->packing || sending_->packing->typed == typed) return;
+
+    sending_->packing = retyped(*sending_->packing, std::move(typed));
+
+    std::string target = folder_typed(*sending_->packing, sending_->home).text();
+
+    if (target == sending_->target) foresee();
+    else aim(std::move(target), true);
+}
+
+// The archive packed in `format`.
+void FolderCard::choose_format(tal::archive::Format format) {
+    if (!sending_ || !sending_->packing || sending_->packing->format == format) return;
+
+    sending_->packing = reformatted(*sending_->packing, format);
+    foresee();
+}
+
+// Takes `target` as where the sending goes: what it holds read anew (`read_target`, after a pause
+// when `typed`), what becomes of each entry foreseen meanwhile as not known yet.
+void FolderCard::aim(std::string target, bool typed) {
     sending_->target = std::move(target);
     sending_->there = Sending::There::reading;
     sending_->held.clear();
@@ -2778,10 +2809,14 @@ void FolderCard::come_home() {
     tell_remarked();
 }
 
+// Whether the sending may go: nothing foreseen keeps it (`blocked`), nor the name of the archive
+// (`packing_flaw`).
+bool FolderCard::givable() const { return sending_ && !blocked(outcomes_) && packing_flaw(*sending_).empty(); }
+
 // Enter on the line: the sending given (`SendingGiven`) and ended, unless something keeps it from
-// going (`blocked`).
+// going (`givable`).
 void FolderCard::give_sending() {
-    if (!sending_ || blocked(outcomes_)) return;
+    if (!givable()) return;
 
     SendingGiven told_on{*sending_};
 

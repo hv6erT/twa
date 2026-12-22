@@ -6,11 +6,13 @@
 #include <string_view>
 #include <utility>
 
+#include "tal/archive.hpp"
 #include "tal/layout.hpp"
 #include "tal/menu.hpp"
 #include "tal/views.hpp"
 #include "tal/window.hpp"
 
+#include "archiving.hpp"
 #include "carried.hpp"
 #include "folderparts.hpp"
 #include "folderrows.hpp"
@@ -41,6 +43,11 @@ std::vector<std::shared_ptr<tal::Node>> emptied(tal::Node& one) {
     while (!one.children().empty()) made.push_back(one.children().remove(*one.children().begin()));
 
     return made;
+}
+
+// The place of the format of `one` among those it may be packed in.
+std::size_t format_at(const Packing& one) {
+    return static_cast<std::size_t>(std::find(one.formats.begin(), one.formats.end(), one.format) - one.formats.begin());
 }
 
 // The signs of the switches of the filter's options: a mask, an expression, case, marks,
@@ -523,10 +530,11 @@ void FolderView::sync_sending() {
 // Opens the line of the sending in the place of the filter's (class "filter" and "sending"), the
 // filter's line hidden meanwhile: the sign of what is done (`sending_sign`), "to", the field of the
 // target, "▾", which drops down the folders offered (`drop_offers`), the button that does it and
-// the switch "⋯" of the row of options. The field guesses the names of folders as they are typed,
-// as the window of a copy did; what is typed goes to the card a moment later
-// (`FolderCard::send_to`). The keys are the line's (`take_send_key`); the focus goes to the field
-// once it is laid out.
+// the switch "⋯" of the row of options. A packing has the name of the archive in the field and the
+// choice of its format (`add_format`) instead of "to", "▾" and "⋯". The field guesses the names of
+// folders as they are typed, as the window of a copy did; what is typed goes to the card a moment
+// later (`FolderCard::send_to`). The keys are the line's (`take_send_key`); the focus goes to the
+// field once it is laid out.
 void FolderView::open_sending() {
     const Sending& one = *folder().sending();
 
@@ -537,34 +545,31 @@ void FolderView::open_sending() {
 
     sending_ = &static_cast<tal::Row&>(column_->children().insert(before_bar(), std::make_shared<tal::Row>(1)));
     sending_->set_classes({"filter", "sending"});
-    (void)sending_->children().add<tal::Label>(sending_sign(one.what) + " " + said::sending::to());
-    target_ = &sending_->children().add<tal::Field>(one.target);
+    (void)sending_->children().add<tal::Label>(one.packing ? sending_sign(one.what) : sending_sign(one.what) + " " + said::sending::to());
+    target_ = &sending_->children().add<tal::Field>(line_text(one));
     target_->set_share(tal::Share{1, 8});
     target_->cursor = target_->text->size();
 
-    tal::Label& drop = sending_->children().add<tal::Label>("▾");
+    if (one.packing) add_format(*one.packing);
+    else add_drop();
 
-    drop.add_class("drop-mark");
-    drop.set_share(tal::Share{0, 0, 2});
     giving_ = std::make_shared<tal::Action>(sending_verb(one.what));
     (void)sending_->children().add<tal::Button>(giving_);
-    more_ = &sending_->children().add<FilterSwitch>(std::string{signs[7]});
-    more_->set_share(tal::Share{0, 0, 1});
 
-    sending_hooks_.add(drop.on<tal::MouseEvent>([this](tal::MouseEvent& what) {
-        if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
+    if (!one.packing) {
+        more_ = &sending_->children().add<FilterSwitch>(std::string{signs[7]});
+        more_->set_share(tal::Share{0, 0, 1});
+        sending_hooks_.add(more_->on<Switched>([this](Switched&) {
+            if (folder().sending()) folder().open_sending_options(!folder().sending()->options);
+        }));
+    }
 
-        what.take();
-        drop_offers();
-    }));
-    sending_hooks_.add(more_->on<Switched>([this](Switched&) {
-        if (folder().sending()) folder().open_sending_options(!folder().sending()->options);
-    }));
     sending_hooks_.add(giving_->on<tal::Run>([this](tal::Run&) { folder().give_sending(); }));
     sending_hooks_.add(target_->on<tal::Changed>([this](tal::Changed& what) {
-        if (!what.of(target_->text) || !folder().sending() || *target_->text == folder().sending()->target) return;
+        if (!what.of(target_->text) || !folder().sending() || *target_->text == line_text(*folder().sending())) return;
 
-        folder().send_to(*target_->text, true);
+        if (folder().sending()->packing) folder().name_archive(*target_->text);
+        else folder().send_to(*target_->text, true);
     }));
     sending_hooks_.add(target_->on<tal::Guessing>([this](tal::Guessing& what_typed) {
         const std::string& typed = what_typed.text;
@@ -572,7 +577,14 @@ void FolderView::open_sending() {
 
         if (slash == std::string::npos) return;
 
-        const std::string parent = typed.substr(0, slash + 1);
+        std::string parent = typed.substr(0, slash + 1);
+
+        if (const std::optional<Sending>& one_sent = folder().sending(); one_sent && one_sent->packing) {
+            parent = folder_typed(Packing{typed}, one_sent->home).text();
+
+            if (parent.back() != '/' && parent.back() != '\\') parent += '/';
+        }
+
         const std::string start = typed.substr(slash + 1);
         const auto names = folders_.find(parent);
 
@@ -598,8 +610,38 @@ void FolderView::open_sending() {
     focusing_ = true;
 }
 
+// Adds "▾" to the line of the sending: a click drops down the folders offered (`drop_offers`).
+void FolderView::add_drop() {
+    tal::Label& drop = sending_->children().add<tal::Label>("▾");
+
+    drop.add_class("drop-mark");
+    drop.set_share(tal::Share{0, 0, 2});
+    sending_hooks_.add(drop.on<tal::MouseEvent>([this](tal::MouseEvent& what) {
+        if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
+
+        what.take();
+        drop_offers();
+    }));
+}
+
+// Adds the choice of the format of `one` to the line of the sending, each format by its ending; the
+// one chosen goes to the card (`FolderCard::choose_format`).
+void FolderView::add_format(const Packing& one) {
+    std::vector<std::string> endings;
+
+    for (const tal::archive::Format format : one.formats) endings.emplace_back(format_ending(format));
+
+    format_ = &sending_->children().add<tal::Select>(std::move(endings), format_at(one));
+    sending_hooks_.add(format_->on<tal::Changed>([this](tal::Changed& what) {
+        if (const std::optional<Sending>& sent = folder().sending(); what.of(format_->chosen) && sent && sent->packing && *format_->chosen < sent->packing->formats.size())
+            folder().choose_format(sent->packing->formats[*format_->chosen]);
+    }));
+}
+
 // Whether the focus is in the line of the sending or its options.
-bool FolderView::typing_target() const { return (target_ != nullptr && target_->focused()) || (clashing_ != nullptr && clashing_->focused()); }
+bool FolderView::typing_target() const {
+    return (target_ != nullptr && target_->focused()) || (clashing_ != nullptr && clashing_->focused()) || (format_ != nullptr && format_->focused());
+}
 
 // Closes the line of the sending (and its options); the filter's line comes back when it was open,
 // the focus going there, else to the table.
@@ -617,6 +659,7 @@ void FolderView::close_sending() {
     target_ = nullptr;
     more_ = nullptr;
     clashing_ = nullptr;
+    format_ = nullptr;
     table_->focus();
 
     if (std::exchange(filter_hidden_, false)) open_filter(how_, keys_);
@@ -633,15 +676,17 @@ void FolderView::close_sending() {
 void FolderView::show_sending() {
     const Sending& one = *folder().sending();
 
-    if (*target_->text != one.target) {
-        target_->text = one.target;
+    if (*target_->text != line_text(one)) {
+        target_->text = line_text(one);
         target_->cursor = target_->text->size();
     }
 
-    giving_->enable(!blocked(folder().outcomes()));
+    giving_->enable(folder().givable());
 
-    if (one.options) more_->add_class("on");
-    else more_->drop_class("on");
+    if (one.packing && *format_->chosen != format_at(*one.packing)) format_->chosen = format_at(*one.packing);
+
+    if (more_ != nullptr && one.options) more_->add_class("on");
+    else if (more_ != nullptr) more_->drop_class("on");
 
     if (one.options && sending_options_ == nullptr) {
         sending_options_ = &static_cast<tal::Row&>(column_->children().insert(before_bar(), std::make_shared<tal::Row>(1)));
@@ -676,11 +721,12 @@ void FolderView::show_sending() {
     show_count();
 }
 
-// A key in the line of the sending or of its options: Enter (Ctrl+Enter too) gives the sending,
-// Esc ends it; in the field ↓ drops down the folders offered and Tab shows the target in the card
-// (`FolderCard::view_target`), when it is a folder; Tab in the options goes back to the field, and
-// Shift+Tab goes between them; Ctrl+↑ and Ctrl+↓ move the cursor; F3 asks for the window of the
-// folders; the key of the options (as for the filter's conditions) opens or closes their row.
+// A key in the line of the sending or of its options: Enter (Ctrl+Enter too) gives the sending, Esc
+// ends it; in the field ↓ drops down the folders offered and Tab shows the target in the card
+// (`FolderCard::view_target`), when it is a folder, or of a packing goes between the name and the
+// format; Tab in the options goes back to the field, and Shift+Tab goes between them; Ctrl+↑ and
+// Ctrl+↓ move the cursor; F3 asks for the window of the folders; the key of the options (as for the
+// filter's conditions) opens or closes their row.
 void FolderView::take_send_key(tal::KeyEvent& what) {
     const tal::Mods mods = what.key.mods();
     const tal::Code code = what.key.code();
@@ -704,8 +750,12 @@ void FolderView::take_send_key(tal::KeyEvent& what) {
     } else if (what.key == tal::Key{tal::Code::tab, tal::Mods{.shift = true}} || (what.key == tal::Key{tal::Code::tab} && !target_->focused())) {
         what.take();
 
-        if (target_->focused() && clashing_ != nullptr) clashing_->focus();
+        if (target_->focused() && format_ != nullptr) format_->focus();
+        else if (target_->focused() && clashing_ != nullptr) clashing_->focus();
         else target_->focus();
+    } else if (what.key == tal::Key{tal::Code::tab} && format_ != nullptr) {
+        what.take();
+        format_->focus();
     } else if (what.key == tal::Key{tal::Code::tab}) {
         what.take();
         folder().view_target(true);
@@ -1262,9 +1312,9 @@ void FolderView::show_count() {
         const std::optional<tal::fs::Entry> under = folder().current();
         std::string said = summed(*sending, outcomes);
 
-        if (folder().target_room()) said += " · " + said::sending::free(tal::text::size(*folder().target_room()));
+        if (folder().target_room() && folder().givable()) said += " · " + said::sending::free(tal::text::size(*folder().target_room()));
 
-        if (folder().narrow() && under)
+        if (folder().narrow() && under && !sending->packing)
             for (std::size_t at = 0; at < sending->entries.size() && at < outcomes.size(); ++at)
                 if (sending->entries[at].where.same(under->where) && !outcomes[at].said.empty()) said = outcomes[at].said;
 
@@ -1413,7 +1463,11 @@ void FolderView::show_headings() {
 
     if (shown.hit) made.push_back(tal::Heading{said::filter::hit(), tal::Share{2, 16}, tal::Edge::start});
 
-    if (shown.outcome) made.push_back(tal::Heading{said::sending::column(), folder().narrow() ? tal::Share{0, 9} : tal::Share{1, 16}, tal::Edge::start});
+    if (shown.outcome) {
+        const bool packing = folder().sending() && folder().sending()->packing;
+
+        made.push_back(tal::Heading{packing ? said::sending::column_packed() : said::sending::column(), folder().narrow() ? tal::Share{0, packing ? 10 : 9} : tal::Share{1, 16}, tal::Edge::start});
+    }
 
     if (shown.thrown) made.push_back(tal::Heading{titled(said::folder::thrown(), Order::thrown), tal::Share{0, 17, 2}, tal::Edge::end});
 

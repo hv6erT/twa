@@ -426,11 +426,17 @@ public:
 
     void send_to(std::string target, bool typed = false);
 
+    void name_archive(std::string typed);
+
+    void choose_format(tal::archive::Format format);
+
     void set_clashing(Clashing how);
 
     void open_sending_options(bool open);
 
     void view_target(bool on);
+
+    [[nodiscard]] bool givable() const;
 
     void give_sending();
 
@@ -548,6 +554,8 @@ private:
     void foresee();
 
     void come_home();
+
+    void aim(std::string target, bool typed);
 
     void tell_sending() const;
 
@@ -707,6 +715,8 @@ public:
 
     [[nodiscard]] tal::Select* clashing_choice() const { return clashing_; }
 
+    [[nodiscard]] tal::Select* format_choice() const { return format_; }
+
     [[nodiscard]] bool typing_target() const;
 
     [[nodiscard]] tal::Column* notice() const { return noticing_ ? notice_.get() : nullptr; }
@@ -738,6 +748,10 @@ private:
     void sync_sending();
 
     void open_sending();
+
+    void add_drop();
+
+    void add_format(const Packing& one);
 
     void close_sending();
 
@@ -810,6 +824,7 @@ private:
     tal::Field* target_ = nullptr;
     FilterSwitch* more_ = nullptr;
     tal::Select* clashing_ = nullptr;
+    tal::Select* format_ = nullptr;
     std::shared_ptr<tal::Action> giving_;
     bool filter_hidden_ = false;
     bool viewing_ = false;

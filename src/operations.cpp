@@ -270,9 +270,10 @@ Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, Rewrite
 }
 
 // An operation of `queue` that packs `sources` through `files` into a new archive `target` of
-// `format` (`Kind::pack`). It waits until the queue starts it.
-Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, tal::Path target, tal::archive::Format format)
-    : queue_(&queue), kind_(Kind::pack), files_(std::move(files)), sources_(std::move(sources)), target_(std::move(target)), format_(format), sizes_(sources_.size(), 0) {}
+// `format` (`Kind::pack`), each under the name of its place in `names`, else under its own. It
+// waits until the queue starts it.
+Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::vector<std::string> names, tal::Path target, tal::archive::Format format)
+    : queue_(&queue), kind_(Kind::pack), files_(std::move(files)), sources_(std::move(sources)), target_(std::move(target)), format_(format), packed_names_(std::move(names)), sizes_(sources_.size(), 0) {}
 
 // How many steps or sources the operation goes through: the steps of a log it finishes or takes
 // back, the steps it replays or fetches, what it reads now, else its sources.
@@ -1883,10 +1884,11 @@ tal::Task<void> Operation::put_in_place(tal::Path made, tal::Path place, bool ke
 }
 
 // Packs the sources into a new archive at the target, of the format asked for (`Kind::pack`), each
-// under its name; a name taken asks as a copy does (replace it, the old one thrown into the trash
-// first; keep both, the new one under a free name; skip). The bytes are counted as they are
-// written; links among what is packed are left out and said so. The trace: the archive come in
-// (as if given back from the trash, so that undoing throws it there and redoing gives it back).
+// under its name or the one given; a name taken asks as a copy does (replace it, the old one thrown
+// into the trash first; keep both, the new one under a free name; skip). The bytes are counted as
+// they are written; links among what is packed are left out and said so. The trace: the archive
+// come in (as if given back from the trash, so that undoing throws it there and redoing gives it
+// back).
 tal::Task<void> Operation::pack_archive() {
     tal::Path into = *target_;
     tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(into);
@@ -1925,7 +1927,8 @@ tal::Task<void> Operation::pack_archive() {
 
     std::vector<tal::archive::Piece> pieces;
 
-    for (const tal::fs::Entry& one : sources_) pieces.push_back(tal::archive::Piece{one.where, tal::Path{one.where.name()}});
+    for (std::size_t at = 0; at < sources_.size(); ++at)
+        pieces.push_back(tal::archive::Piece{sources_[at].where, tal::Path{at < packed_names_.size() ? std::string_view{packed_names_[at]} : sources_[at].where.name()}});
 
     current_ = std::string{into.name()};
     progress_ = std::make_shared<tal::Progress>();
@@ -2668,9 +2671,10 @@ std::shared_ptr<Operation> Operations::rewrite(tal::Port<tal::fs::Files> files, 
 }
 
 // Puts the packing of `sources` through `files` into a new archive `target` of `format` at the end
-// of the queue. It starts once no earlier one holds its volumes.
-std::shared_ptr<Operation> Operations::pack(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, tal::Path target, tal::archive::Format format) {
-    auto made = std::make_shared<Operation>(*this, std::move(files), std::move(sources), std::move(target), format);
+// of the queue, each source under the name of its place in `names` (where it lies in the archive),
+// else under its own. It starts once no earlier one holds its volumes.
+std::shared_ptr<Operation> Operations::pack(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, tal::Path target, tal::archive::Format format, std::vector<std::string> names) {
+    auto made = std::make_shared<Operation>(*this, std::move(files), std::move(sources), std::move(names), std::move(target), format);
 
     held_.push_back(made);
     tell(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});

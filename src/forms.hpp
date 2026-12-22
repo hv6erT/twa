@@ -14,7 +14,6 @@
 #include "tal/key.hpp"
 #include "tal/desktop.hpp"
 #include "tal/event.hpp"
-#include "tal/archive.hpp"
 #include "tal/fs.hpp"
 #include "tal/model.hpp"
 #include "tal/geometry.hpp"
@@ -85,39 +84,6 @@ private:
     tal::Label* note_ = nullptr;
     std::shared_ptr<tal::Action> browse_;
     std::shared_ptr<tal::Action> go_;
-    std::shared_ptr<tal::Action> cancel_;
-    tal::Hook standing_;
-    tal::Hooks heard_;
-};
-
-struct PackChosen : tal::Event {
-    PackChosen(std::string given, tal::archive::Format chosen) : name(std::move(given)), format(chosen) {}
-
-    std::string name;
-    tal::archive::Format format;
-};
-
-class PackForm : public tal::Form {
-public:
-    PackForm(const std::vector<tal::fs::Entry>& chosen, std::string name, std::vector<tal::archive::Format> formats, tal::archive::Format usual);
-
-    [[nodiscard]] tal::Field& field() const { return *field_; }
-
-    [[nodiscard]] tal::archive::Format format() const;
-
-    [[nodiscard]] tal::Action& packing() const { return *pack_; }
-
-    void refuse(std::string why);
-
-    void focus_first();
-
-private:
-    std::vector<tal::archive::Format> formats_;
-    tal::Field* field_ = nullptr;
-    tal::Label* ending_ = nullptr;
-    tal::Choice* choice_ = nullptr;
-    tal::Label* note_ = nullptr;
-    std::shared_ptr<tal::Action> pack_;
     std::shared_ptr<tal::Action> cancel_;
     tal::Hook standing_;
     tal::Hooks heard_;
