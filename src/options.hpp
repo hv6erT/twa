@@ -188,6 +188,8 @@ public:
 
     void set_editor(const Editor& one);
 
+    [[nodiscard]] static std::vector<LinkKind> link_kinds();
+
     [[nodiscard]] LinkKind link_kind() const;
 
     void set_link_kind(LinkKind kind);

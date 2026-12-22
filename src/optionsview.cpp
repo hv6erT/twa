@@ -736,9 +736,9 @@ private:
 // A part of choices in groups. The panes and cards: what twa restores at the start; what a new card
 // shows, its order, whether it falls and folders first; hidden files, sizes in units or bytes and
 // the columns of a folder; what this computer shows (its folders, the folders visited most and how
-// many) and the folders visited most forgotten. The trash and erasing: whether Del and Shift+Del ask, and what a place
-// without a trash does. A pick is one of its group, a toggle on or off, a choice steps through its
-// values with ← → (or Space and Enter, forward).
+// many) and the folders visited most forgotten; the kind of link made. The trash and erasing:
+// whether Del and Shift+Del ask, and what a place without a trash does. A pick is one of its group,
+// a toggle on or off, a choice steps through its values with ← → (or Space and Enter, forward).
 class OptionsView::Choices : public Part {
 public:
     Choices(OptionsCard& card, OptionsPart part) : Part(card, true) {
@@ -800,6 +800,8 @@ private:
         trashless_ask,
         trashless_skip,
         trashless_erase,
+        links_shortcut,
+        links_symbolic,
     };
 
     struct Item {
@@ -816,7 +818,7 @@ private:
     // `name` and `hint` joined, or `name` alone.
     static std::string joined(std::string name, const std::string& hint) { return hint.empty() ? name : name + " · " + hint; }
 
-    // The groups of the panes and cards.
+    // The groups of the panes and cards; that of links only where the system makes more than one kind.
     void add_panes() {
         OptionGroup& restored = group(said::options::choices::restored());
 
@@ -857,6 +859,14 @@ private:
                                  Item{OptionLine::Kind::choice, Pick::frequent_count, said::options::choices::frequent_count()},
                                  Item{OptionLine::Kind::action, Pick::frequent_clear, said::options::choices::frequent_clear()}}});
         hint(computer, said::options::choices::frequent_note());
+
+        if (Options::link_kinds().size() < 2) return;
+
+        OptionGroup& links = group(said::options::choices::links());
+
+        blocks_.push_back(Block{&sheet(links),
+                                {Item{OptionLine::Kind::pick, Pick::links_shortcut, joined(said::options::choices::links_shortcut(), said::options::choices::links_shortcut_hint())},
+                                 Item{OptionLine::Kind::pick, Pick::links_symbolic, joined(said::options::choices::links_symbolic(), said::options::choices::links_symbolic_hint())}}});
     }
 
     // The groups of the trash and erasing, with the keys of Del and Shift+Del as the options give
@@ -908,6 +918,8 @@ private:
             case Pick::trashless_ask: return options().trashless() == Trashless::ask;
             case Pick::trashless_skip: return options().trashless() == Trashless::skip;
             case Pick::trashless_erase: return options().trashless() == Trashless::erase;
+            case Pick::links_shortcut: return options().link_kind() == LinkKind::shortcut;
+            case Pick::links_symbolic: return options().link_kind() == LinkKind::symbolic;
             case Pick::sizes:
             case Pick::order:
             case Pick::frequent_count:
@@ -981,6 +993,8 @@ private:
             case Pick::trashless_ask: options().set_trashless(Trashless::ask); return;
             case Pick::trashless_skip: options().set_trashless(Trashless::skip); return;
             case Pick::trashless_erase: options().set_trashless(Trashless::erase); return;
+            case Pick::links_shortcut: options().set_link_kind(LinkKind::shortcut); return;
+            case Pick::links_symbolic: options().set_link_kind(LinkKind::symbolic); return;
         }
 
         options().set_listing(shown);

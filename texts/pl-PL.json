@@ -1389,7 +1389,12 @@
       "frequent": "pamiętaj najczęstsze foldery",
       "frequent_count": "ile najczęstszych",
       "frequent_clear": "Wyczyść listę najczęstszych",
-      "frequent_note": "Wizyty liczy twa na tym komputerze i nigdzie ich nie wysyła."
+      "frequent_note": "Wizyty liczy twa na tym komputerze i nigdzie ich nie wysyła.",
+      "links": "Dowiązania",
+      "links-shortcut": "skrót .lnk",
+      "links-shortcut-hint": "nie wymaga uprawnień",
+      "links-symbolic": "dowiązanie symboliczne",
+      "links-symbolic-hint": "wymaga trybu dewelopera albo administratora"
     },
     "offered": "Okno układów pokazuje",
     "keys": "Klawisze",

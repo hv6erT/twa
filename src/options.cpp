@@ -467,17 +467,26 @@ void Options::set_editor(const Editor& one) {
     tell_altered();
 }
 
-// The kind of link made last (`set_link_kind`); before any, the shortcut of the shell on Windows,
-// where a symbolic link wants rights most have not, and a symbolic link elsewhere.
-LinkKind Options::link_kind() const {
+// The kinds of link this system makes, the first when none is chosen: on Windows the shortcut of
+// the shell and the symbolic link, which wants rights most have not; elsewhere the symbolic link.
+std::vector<LinkKind> Options::link_kinds() {
 #ifdef _WIN32
-    return settings_->get(preset::links::kind) == "symbolic" ? LinkKind::symbolic : LinkKind::shortcut;
+    return {LinkKind::shortcut, LinkKind::symbolic};
 #else
-    return LinkKind::symbolic;
+    return {LinkKind::symbolic};
 #endif
 }
 
-// Keeps `kind` as the kind of link made last.
+// The kind of link twa makes: the one chosen (`set_link_kind`) where this system makes it, else the
+// first of `link_kinds`.
+LinkKind Options::link_kind() const {
+    const std::vector<LinkKind> kinds = link_kinds();
+    const LinkKind chosen = settings_->get(preset::links::kind) == "symbolic" ? LinkKind::symbolic : LinkKind::shortcut;
+
+    return std::find(kinds.begin(), kinds.end(), chosen) != kinds.end() ? chosen : kinds.front();
+}
+
+// Keeps `kind` as the kind of link twa makes.
 void Options::set_link_kind(LinkKind kind) {
     settle(preset::links::kind, std::string{kind == LinkKind::shortcut ? "shortcut" : "symbolic"});
     tell_altered();

@@ -136,7 +136,8 @@ vim), else in the system's (Windows: its "Edit"; Linux: $VISUAL, $EDITOR, or the
 text); when there is none, twa asks for a program once. Shift+F4 makes a new empty file named on
 the spot, as Ctrl+N does a folder, and opens it in the editor; Ctrl+Z takes it back while it is
 still empty. "Paste link" (Alt+J) makes links, in the folder shown, to what was copied with Ctrl+C.
-On Windows a .lnk shortcut, which needs no rights, or a symbolic link
+On Windows a .lnk shortcut, which needs no rights, or, once chosen in Options → Panes and cards →
+Links, a symbolic link
 (which Windows allows in the developer mode or to an administrator; refused, twa offers a shortcut
 instead); elsewhere a symbolic link. A name taken is passed over. Entries dropped in a folder offer
 "Link here", and dropped with Alt held they are linked at once. Ctrl+Z takes the links back. Eject (Alt+X, in

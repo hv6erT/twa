@@ -1809,6 +1809,40 @@ TRIAL("Options: the tree of the parts, looked through, narrow") {
     SAME(slim.view().parts().model().rows(), std::size_t{15});
 }
 
+// The kind of link stands among the panes and cards where the system makes more than one: the
+// shortcut until another is picked, and what is picked goes to the settings and is the kind twa
+// makes. Where there is one kind, nothing is asked and the settings change nothing.
+TRIAL("Options: the kind of link chosen where there are two") {
+    Desk desk;
+    Scene scene{{.screen = {120, 60}}};
+    Shown shown{desk, scene, twa::trial::settings_of(desk, R"({"links": {"kind": "shortcut"}})")};
+    twa::Options& options = shown.screen->options();
+
+    shown.screen->show_options(OptionsPart::panes);
+    settle(desk, scene);
+
+    if (twa::Options::link_kinds().size() < 2) {
+        OUGHT(!scene.where(twa::said::options::choices::links_symbolic()).has_value());
+        OUGHT(options.link_kind() == twa::LinkKind::symbolic);
+
+        return;
+    }
+
+    OUGHT(scene.where(twa::said::options::choices::links()).has_value());
+    OUGHT(options.link_kind() == twa::LinkKind::shortcut);
+    OUGHT(sheet_of(shown, 4).lines().at(0).on);
+
+    pick(shown, desk, scene, 4, 1);
+
+    OUGHT(options.link_kind() == twa::LinkKind::symbolic);
+    OUGHT(sheet_of(shown, 4).lines().at(1).on && !sheet_of(shown, 4).lines().at(0).on);
+    OUGHT(settings_text(desk).find(R"("kind": "symbolic")") != std::string::npos);
+
+    pick(shown, desk, scene, 4, 0);
+
+    OUGHT(options.link_kind() == twa::LinkKind::shortcut);
+}
+
 // W8l. A part taller than its room scrolls: the cursor going down the sheets of the panes and cards
 // moves the view to keep it in sight, ↓ on the last line of a sheet goes to the first of the next
 // one and ↑ back; the wheel moves the view, the bar beside it showing where.
@@ -1823,9 +1857,10 @@ TRIAL("Options: a part taller than its room scrolls, the cursor in sight") {
     settle(desk, scene);
 
     const std::vector<twa::OptionSheet*> sheets = shown.view().sheets();
-    const std::string last = twa::said::options::choices::frequent_clear();
+    const bool linked = twa::Options::link_kinds().size() > 1;
+    const std::string last = linked ? twa::said::options::choices::links_symbolic() : twa::said::options::choices::frequent_clear();
 
-    SAME(sheets.size(), std::size_t{4});
+    SAME(sheets.size(), linked ? std::size_t{5} : std::size_t{4});
     OUGHT(!scene.where(last).has_value());
 
     scene.press(Key{Code::down});
@@ -1846,7 +1881,7 @@ TRIAL("Options: a part taller than its room scrolls, the cursor in sight") {
 
     settle(desk, scene);
 
-    SAME(shown.document.focused(), static_cast<tal::Node*>(sheets[3]));
+    SAME(shown.document.focused(), static_cast<tal::Node*>(sheets.back()));
     OUGHT(scene.where(last).has_value());
     OUGHT(!scene.where(twa::said::options::choices::restored()).has_value());
 

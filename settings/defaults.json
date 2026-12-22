@@ -55,7 +55,7 @@
     "console": false
   },
   "links": {
-    "kind": ""
+    "kind": "shortcut"
   },
   "sieve": {
     "kept": ["mkv", "mp4", "avi", "m4v", "mov", "wmv", "mpg", "mpeg", "ts", "m2ts", "webm", "srt", "ass", "ssa", "sub", "idx", "sup", "vtt", "flac", "mp3", "m4a", "opus", "ogg", "wav", "ape", "wv", "aac", "cue", "log", "jpg", "jpeg", "png", "webp"],

@@ -50,9 +50,6 @@ constexpr bool windows = true;
 constexpr bool windows = false;
 #endif
 
-// The kinds of link this system makes: the shortcut of the shell on Windows, and the symbolic link.
-[[nodiscard]] std::vector<LinkKind> link_kinds() { return windows ? std::vector<LinkKind>{LinkKind::shortcut, LinkKind::symbolic} : std::vector<LinkKind>{LinkKind::symbolic}; }
-
 // What the name of a link of `kind` ends with: ".lnk" for a shortcut, nothing for a symbolic link.
 [[nodiscard]] std::string ending_of(LinkKind kind) { return kind == LinkKind::shortcut ? ".lnk" : std::string{}; }
 
@@ -2862,10 +2859,7 @@ tal::Task<void> Screen::paste_link_into(tal::Port<tal::fs::Files> files, tal::Pa
         entries.push_back(std::move(entry));
     }
 
-    const std::vector<LinkKind> kinds = link_kinds();
-    const LinkKind kind = std::find(kinds.begin(), kinds.end(), options_->link_kind()) != kinds.end() ? options_->link_kind() : kinds.front();
-
-    tal::Task<void> making = make_links(std::move(files), std::move(entries), std::move(to), kind, false);
+    tal::Task<void> making = make_links(std::move(files), std::move(entries), std::move(to), options_->link_kind(), false);
 
     co_await std::move(making);
 }
@@ -2944,13 +2938,13 @@ tal::Task<void> Screen::make_links(tal::Port<tal::fs::Files> files, std::vector<
 
     std::vector<tal::fs::Entry> rest{entries.begin() + static_cast<std::ptrdiff_t>(stopped), entries.end()};
 
-    if (rights && kind == LinkKind::symbolic && link_kinds().size() > 1) offer_shortcuts(std::move(files), std::move(rest), named ? tal::Path{to.text() + ending_of(LinkKind::shortcut)} : to, named);
+    if (rights && kind == LinkKind::symbolic && Options::link_kinds().size() > 1) offer_shortcuts(std::move(files), std::move(rest), named ? tal::Path{to.text() + ending_of(LinkKind::shortcut)} : to, named);
     else say_unlinked(trouble);
 }
 
 // The window "Symbolic link": Windows did not allow one (it wants the mode of developers or an
 // administrator); "Make a .lnk shortcut", which has the focus, makes shortcuts of `entries` at `to`
-// instead (`make_links`).
+// instead (`make_links`), this once: the kind chosen in the options stays.
 void Screen::offer_shortcuts(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to, bool named) {
     auto shortcut = std::make_shared<tal::Action>(said::forms::link_instead());
     auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
@@ -2958,7 +2952,6 @@ void Screen::offer_shortcuts(tal::Port<tal::fs::Files> files, std::vector<tal::f
 
     make_primary(*asking, *shortcut);
     hooks_.add(shortcut->on<tal::Run>([this, files = std::move(files), entries = std::move(entries), to = std::move(to), named](tal::Run&) {
-        options_->set_link_kind(LinkKind::shortcut);
         works_.run(make_links(files, entries, to, LinkKind::shortcut, named));
     }));
 

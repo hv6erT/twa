@@ -1322,7 +1322,12 @@
       "frequent": "remember the frequent folders",
       "frequent_count": "how many frequent",
       "frequent_clear": "Clear the frequent folders",
-      "frequent_note": "twa counts the visits on this computer and sends them nowhere."
+      "frequent_note": "twa counts the visits on this computer and sends them nowhere.",
+      "links": "Links",
+      "links-shortcut": ".lnk shortcut",
+      "links-shortcut-hint": "needs no rights",
+      "links-symbolic": "symbolic link",
+      "links-symbolic-hint": "needs the developer mode or an administrator"
     },
     "offered": "The window of layouts shows",
     "keys": "Keys",

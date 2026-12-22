@@ -136,7 +136,8 @@ twa dla nano czy vima), a bez niego w edytorze systemu (Windows: „Edytuj”; L
 albo program zwykłego tekstu); gdy go brak, twa raz pyta o program. Shift+F4 tworzy pusty plik nazwany
 na miejscu, jak Ctrl+N folder, i otwiera go w edytorze; Ctrl+Z cofa go, dopóki jest pusty.
 „Wklej dowiązanie” (Alt+J) tworzy w pokazanym folderze dowiązania do pozycji skopiowanych Ctrl+C.
-Na Windows to skrót .lnk, który nie wymaga uprawnień, albo dowiązanie symboliczne
+Na Windows to skrót .lnk, który nie wymaga uprawnień, albo, po wybraniu w Opcje → Panele i karty →
+Dowiązania, dowiązanie symboliczne
 (Windows pozwala na nie w trybie dewelopera albo administratorowi; po odmowie twa proponuje skrót);
 gdzie indziej dowiązanie symboliczne. Zajęta nazwa jest pomijana. Pozycje upuszczone w folderze dają
 „Utwórz dowiązanie tutaj”, a upuszczone z Alt od razu tworzą dowiązania. Ctrl+Z je cofa. „Wysuń” (Alt+X, w menu Plik
