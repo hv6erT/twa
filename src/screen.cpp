@@ -51,6 +51,9 @@ constexpr bool windows = true;
 constexpr bool windows = false;
 #endif
 
+// How many masks of renaming are offered again.
+constexpr std::size_t masks_kept = 8;
+
 // What the name of a link of `kind` ends with: ".lnk" for a shortcut, nothing for a symbolic link.
 [[nodiscard]] std::string ending_of(LinkKind kind) { return kind == LinkKind::shortcut ? ".lnk" : std::string{}; }
 
@@ -526,6 +529,17 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<PasswordAsked>([this](PasswordAsked& what) { locks_->unlock_for_card(what); }));
     hooks_.add(workspace_->on<SendingChanged>([this](SendingChanged&) { show_sending(); }));
     hooks_.add(workspace_->on<SendingGiven>([this](SendingGiven& what) { works_.run(what.sending.packing ? give_packing(std::move(what.sending)) : give_sending(std::move(what.sending))); }));
+    hooks_.add(workspace_->on<RenamingChanged>([this](RenamingChanged&) { show_sending(); }));
+    hooks_.add(workspace_->on<RenamingGiven>([this](RenamingGiven& what) {
+        const std::string mask = what.renaming.rules.mask;
+
+        std::erase(masks_, mask);
+        masks_.insert(masks_.begin(), mask);
+
+        if (masks_.size() > masks_kept) masks_.pop_back();
+
+        works_.run(give_renaming(folder_card() != nullptr ? std::static_pointer_cast<FolderCard>(folder_card()->shared_from_this()) : nullptr, std::move(what.renaming), std::move(what.names)));
+    }));
     hooks_.add(workspace_->on<TargetBrowseAsked>([this](TargetBrowseAsked& what) { browse_target(what); }));
     hooks_.add(workspace_->on<TrashEmptyAsked>([this](TrashEmptyAsked& what) {
         if (what.held) actions_->erase_binned(what.files, *what.held, true);
@@ -869,7 +883,7 @@ void Screen::add_file_commands() {
     add_command("unpack-to", [=] { return said::commands::unpack_to(); }, [this] { unpack_current(Unpacking::chosen); });
     add_command("pack", [=] { return said::commands::pack(); }, [this] { start_packing(); });
     add_folder_command("empty-trash", [=] { return said::commands::empty_trash(); }, [](FolderCard& card) { card.ask_emptying(); });
-    add_command("rename", [=] { return said::commands::rename(); }, [this] { actions_->rename(); });
+    add_command("rename", [=] { return said::commands::rename(); }, [this] { rename(); });
     add_command("folder-new", [=] { return said::commands::folder_new(); }, [this] { actions_->create_folder(); });
     add_command("file-new", [=] { return said::commands::file_new(); }, [this] { actions_->create_file(); });
     add_command("edit", [=] { return said::commands::edit(); }, [this] { edit(); });
@@ -2748,8 +2762,8 @@ void Screen::browse_target(const TargetBrowseAsked& asked) {
 
 // How the sending of the active folder card stands, beyond its card: the pane whose folder is its
 // target says so on its strip (`Pane::set_sent_here`), and the foot shows what is done and the keys
-// that work (in the place of its bar, as a name given on the spot does); the bar again once the
-// sending ends.
+// that work (in the place of its bar, as a name given on the spot does), so for a renaming by the
+// line too; the bar again once it ends.
 void Screen::show_sending() {
     const FolderCard* card = folder_card();
     const std::optional<Sending>* sending = card != nullptr && card->sending() ? &card->sending() : nullptr;
@@ -2759,6 +2773,19 @@ void Screen::show_sending() {
         const auto* shown = dynamic_cast<const FolderCard*>(pane->card());
 
         pane->set_sent_here(aiming && shown != nullptr && shown != card && !shown->computer() && shown->folder().same(tal::Path{(*sending)->target}));
+    }
+
+    if (card != nullptr && card->renaming()) {
+        const std::optional<tal::Key> rules = card->renaming()->keys.rules;
+
+        naming_title_->drop_class("wrong");
+        naming_title_->text = said::commands::rename();
+        naming_said_->text = " · " + (rules ? said::renaming::keys(tal::to_string(*rules)) : said::renaming::keys_plain());
+        sending_shown_ = true;
+
+        if (foot_->chosen() != naming_) foot_->choose(*naming_);
+
+        return;
     }
 
     if (sending == nullptr) {
@@ -3195,6 +3222,76 @@ tal::Task<void> Screen::give_packing(Sending given) {
     }
 
     (void)operations_->pack(given.files, std::move(entries), place, format, std::move(names));
+}
+
+// "Rename": several entries marked in a folder card that may change them, by the line of the card
+// (`FolderCard::begin_renaming`), the counter wide enough for all of them; else the one under the
+// cursor on the spot (`FileActions::rename`).
+void Screen::rename() {
+    FolderCard* card = folder_card();
+
+    if (card == nullptr || card->marks().size() < 2 || (!card->in_folder() && !(card->in_archive() && card->archive_writable()))) {
+        actions_->rename();
+
+        return;
+    }
+
+    Renaming made;
+
+    made.files = card->files();
+    made.rules.digits = first_digits(card->marks().size());
+    made.keys = RenameKeys{switch_keys_[1], switch_keys_[2], switch_keys_[7]};
+    made.recent = masks_;
+    card->begin_renaming(std::move(made));
+}
+
+// Gives the entries of `given` the names `names`, in the queue as one operation in an order in
+// which none finds its name taken (`rename_steps`, `Operations::rename`), or in an archive by
+// writing it anew once. Done, the marks and the cursor of `card` go on under the new names.
+tal::Task<void> Screen::give_renaming(std::shared_ptr<FolderCard> card, Renaming given, std::vector<NewName> names) {
+    const std::vector<RenameStep> steps = rename_steps(given, names);
+    const tal::Path folder = card != nullptr ? card->folder() : given.entries.front().where.parent();
+    std::shared_ptr<Operation> made;
+    std::vector<RenameStep> ends;
+
+    for (std::size_t at = 0; at < names.size(); ++at)
+        if (names[at].changed) ends.push_back(RenameStep{given.entries[at].where, given.entries[at].where.parent() / names[at].name});
+
+    if (within_archive(given.entries.front().where)) {
+        try {
+            tal::Task<std::optional<tal::archive::Archive>> opening = archive_of(given.files, given.entries.front().where);
+            const std::optional<tal::archive::Archive> archive = co_await std::move(opening);
+
+            if (!archive) co_return;
+
+            Rewrite job{archive->where()};
+
+            for (const RenameStep& one : steps) job.changes.push_back(tal::archive::Change{tal::archive::Change::Kind::rename, inner_of(*archive, one.from), {}, inner_of(*archive, one.to)});
+
+            made = operations_->rewrite(given.files, std::move(job));
+        } catch (const tal::Trouble&) {
+            co_return;
+        }
+    } else {
+        made = operations_->rename(given.files, steps, ends.size(), folder.root() ? folder.text() : std::string{folder.name()});
+    }
+
+    tal::Pending<void> ended;
+    const tal::Hook heard = operations_->on<tal::Changes>([made, ended](tal::Changes&) mutable {
+        if (made->finished() && !ended.settled()) ended.settle();
+    });
+
+    if (!made->finished()) co_await ended.task();
+
+    if (card == nullptr || !card->folder().same(folder)) co_return;
+
+    // An entry passed over keeps its name, and its mark with it; an archive has all or none.
+    std::erase_if(ends, [&made](const RenameStep& one) {
+        if (made->kind() == Operation::Kind::archive) return made->stage() != Stage::done;
+
+        return std::none_of(made->traces().begin(), made->traces().end(), [&one](const Operation::Trace& trace) { return trace.to.same(one.to); });
+    });
+    card->take_renamed(ends, given.under);
 }
 
 // "Unpack here", "Unpack to its folder" and "Unpack to…" (`how`): the archive under the cursor of

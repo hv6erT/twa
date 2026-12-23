@@ -175,6 +175,8 @@ add_library(twa-core STATIC
   src/following.cpp
   src/fileactions.cpp
   src/filter.cpp
+  src/renameline.cpp
+  src/renaming.cpp
   src/sending.cpp
   src/founding.cpp
   src/forms.cpp

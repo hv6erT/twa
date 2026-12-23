@@ -139,6 +139,49 @@
     "range": "Zły zakres w [ ]",
     "wrong": "Błędne wyrażenie"
   },
+  "renaming": {
+    "sign": "✎",
+    "give": "Zmień nazwy",
+    "column": "Nowa nazwa",
+    "unclosed": "Pole bez „]”",
+    "unknown": "{} nie jest polem maski",
+    "uncounted": "Licznik wymaga liczb całkowitych",
+    "taken": "zajęta w folderze",
+    "unchanged": "bez zmian",
+    "fresh": {
+      "one": "{} nowa nazwa",
+      "few": "{} nowe nazwy",
+      "many": "{} nowych nazw"
+    },
+    "conflicts": {
+      "one": "{} konflikt",
+      "few": "{} konflikty",
+      "many": "{} konfliktów"
+    },
+    "find": "Znajdź",
+    "replace": "Zamień na",
+    "name": "Nazwa",
+    "extension": "Rozszerzenie",
+    "counter-from": "Licznik od",
+    "counter-step": "co",
+    "counter-digits": "cyfr",
+    "kept": "bez zmian",
+    "lower": "małe",
+    "upper": "WIELKIE",
+    "first": "Pierwsza wielka",
+    "words": "Każde Słowo",
+    "field-name": "nazwa",
+    "field-range": "znaki od 1 do 5 z nazwy",
+    "field-extension": "rozszerzenie z kropką",
+    "field-counter": "licznik",
+    "field-date": "data modyfikacji",
+    "year-mask": "[D:RRRR]",
+    "field-year": "rok modyfikacji (także MM, DD, hh, mm, ss)",
+    "field-folder": "nazwa folderu",
+    "keys": "Enter zmienia · Esc wraca · ↓ pola i maski · Tab następne pole · {} reguły",
+    "keys-plain": "Enter zmienia · Esc wraca · ↓ pola i maski · Tab następne pole",
+    "waited": "{}: pominięte, bo nowa nazwa się nie zwolniła"
+  },
   "sending": {
     "sign-copy": "⇉",
     "sign-move": "⇥",
@@ -898,6 +941,16 @@
       "many": "Pakowanie {} elementów do {}"
     },
     "pack-named": "Pakowanie {} do {}",
+    "rename": {
+      "one": "Zmiana nazwy {} elementu w {}",
+      "few": "Zmiana nazw {} elementów w {}",
+      "many": "Zmiana nazw {} elementów w {}"
+    },
+    "ended-rename": {
+      "one": "Zmieniono nazwę {} elementu w {}",
+      "few": "Zmieniono nazwy {} elementów w {}",
+      "many": "Zmieniono nazwy {} elementów w {}"
+    },
     "ended-pack": {
       "one": "Spakowano {} element do {}",
       "few": "Spakowano {} elementy do {}",
@@ -1084,6 +1137,11 @@
     },
     "erase-named": "Usunięcie na zawsze: {}",
     "rename": "Zmiana nazwy: {} → {}",
+    "rename-many": {
+      "one": "Zmieniona nazwa: {} element",
+      "few": "Zmienione nazwy: {} elementy",
+      "many": "Zmienione nazwy: {} elementów"
+    },
     "make": "Nowy folder: {}",
     "create": "Nowy plik: {}",
     "link-named": "Dowiązanie: {}",
@@ -1142,6 +1200,7 @@
     "coming": "Nowy:",
     "standing": "Na miejscu:",
     "cannot": {
+      "rename": "Nie da się zmienić nazwy",
       "restore": "Nie da się przywrócić z kosza",
       "copy": "Nie da się skopiować",
       "move": "Nie da się przenieść",

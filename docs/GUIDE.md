@@ -151,6 +151,24 @@ was (a new folder is then not made), and a click elsewhere gives it too. A name 
 allowed lights the field, and the foot of the screen says why; meanwhile the folder waits with
 what it reads, so the rows stay in place.
 
+F2 with two entries marked or more renames them all at once. A line with a mask stands at the foot
+of the card, and the column "New name" shows what comes of it as it is typed. The fields of a mask
+(↓ drops down their list, with the masks used last):
+
+- `[N]` the name, `[N2-5]` its characters 2 to 5, `[N3-]` from the 3rd to the end,
+- `[E]` the extension with its dot,
+- `[C]` a counter; files of one name and different extensions (a film and its subtitles) share a number,
+- `[D]` the day of change, `[D:DD.MM.YYYY]` as you write it (YYYY, YY, MM, DD, hh, mm, ss),
+- `[P]` the name of the folder the entry lies in,
+- `[[` a bracket itself.
+
+"⋯" (Alt+S) opens the rules that follow the mask: find and replace in the name without its extension
+(".*" is an expression with groups `$1`, `$2`, "Aa" tells case apart), the case of the name and of
+the extension, and the start, step and digits of the counter. A name that comes twice, is taken or
+not allowed is red and says why, and while there is one nothing is renamed. Enter gives the renaming
+to the queue as one operation, Ctrl+Z takes all of it back, Esc leaves things as they were. Names may
+change places. It works on what a search in depth found too, and in the archives twa writes.
+
 A folder comes in portions: the first rows show at once, the row of state says how many have come,
 and "Stop" leaves what came with a word that the list is short. A folder that changes on the disk
 is read again by itself.

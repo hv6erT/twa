@@ -136,6 +136,47 @@
     "range": "A wrong range in [ ]",
     "wrong": "A wrong expression"
   },
+  "renaming": {
+    "sign": "✎",
+    "give": "Rename",
+    "column": "New name",
+    "unclosed": "A field lacks its “]”",
+    "unknown": "{} is no field of a mask",
+    "uncounted": "The counter needs whole numbers",
+    "taken": "taken in the folder",
+    "unchanged": "no change",
+    "fresh": {
+      "one": "{} new name",
+      "other": "{} new names"
+    },
+    "conflicts": {
+      "one": "{} conflict",
+      "other": "{} conflicts"
+    },
+    "find": "Find",
+    "replace": "Replace with",
+    "name": "Name",
+    "extension": "Extension",
+    "counter-from": "Counter from",
+    "counter-step": "by",
+    "counter-digits": "digits",
+    "kept": "as it is",
+    "lower": "small letters",
+    "upper": "CAPITALS",
+    "first": "First capital",
+    "words": "Each Word",
+    "field-name": "name",
+    "field-range": "characters 1 to 5 of the name",
+    "field-extension": "extension with its dot",
+    "field-counter": "counter",
+    "field-date": "day of change",
+    "year-mask": "[D:YYYY]",
+    "field-year": "year of change (also MM, DD, hh, mm, ss)",
+    "field-folder": "name of the folder",
+    "keys": "Enter renames · Esc back · ↓ fields and masks · Tab next field · {} rules",
+    "keys-plain": "Enter renames · Esc back · ↓ fields and masks · Tab next field",
+    "waited": "{}: skipped, its new name was not let go"
+  },
   "sending": {
     "sign-copy": "⇉",
     "sign-move": "⇥",
@@ -861,6 +902,14 @@
       "other": "Packing {} items into {}"
     },
     "pack-named": "Packing {} into {}",
+    "rename": {
+      "one": "Renaming {} item in {}",
+      "other": "Renaming {} items in {}"
+    },
+    "ended-rename": {
+      "one": "{} item renamed in {}",
+      "other": "{} items renamed in {}"
+    },
     "ended-pack": {
       "one": "Packed {} item into {}",
       "other": "Packed {} items into {}"
@@ -1029,6 +1078,10 @@
     },
     "erase-named": "Deleted permanently: {}",
     "rename": "Rename: {} → {}",
+    "rename-many": {
+      "one": "Renamed: {} item",
+      "other": "Renamed: {} items"
+    },
     "make": "New folder: {}",
     "create": "New file: {}",
     "link-named": "Link: {}",
@@ -1082,6 +1135,7 @@
     "coming": "New:",
     "standing": "There:",
     "cannot": {
+      "rename": "Cannot rename",
       "restore": "Cannot restore from the trash",
       "copy": "Cannot copy",
       "move": "Cannot move",

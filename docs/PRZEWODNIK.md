@@ -150,6 +150,24 @@ wierszu pod „..”. Enter nadaje nazwę, Esc zostawia ją, jak była (nowy fol
 a klik obok też ją nadaje. Nazwa zajęta albo niedozwolona podświetla pole, a dolna belka mówi
 dlaczego; w tym czasie folder czeka z tym, co wczytał, więc wiersze stoją w miejscu.
 
+F2 przy co najmniej dwóch zaznaczonych pozycjach zmienia ich nazwy naraz. U dołu karty staje linia
+z maską, a kolumna „Nowa nazwa” pokazuje na bieżąco, co z niej wyjdzie. Pola maski (↓ rozwija ich
+listę razem z ostatnio użytymi maskami):
+
+- `[N]` nazwa, `[N2-5]` jej znaki od 2 do 5, `[N3-]` od 3 do końca,
+- `[E]` rozszerzenie z kropką,
+- `[C]` licznik; pliki o tej samej nazwie i różnych rozszerzeniach (film i napisy) mają wspólny numer,
+- `[D]` data modyfikacji, `[D:DD.MM.RRRR]` we własnym zapisie (RRRR, RR, MM, DD, hh, mm, ss),
+- `[P]` nazwa folderu, w którym leży pozycja,
+- `[[` zwykły nawias.
+
+„⋯” (Alt+S) rozwija reguły, które działają po masce: znajdź i zamień w nazwie bez rozszerzenia
+(„.*” to wyrażenie z grupami `$1`, `$2`, „Aa” rozróżnia wielkość liter), wielkość liter nazwy
+i rozszerzenia oraz początek, krok i liczbę cyfr licznika. Nazwa, która się powtarza, jest zajęta
+albo niedozwolona, jest czerwona i mówi dlaczego; dopóki taka jest, nic się nie zmienia. Enter
+oddaje zmianę kolejce jako jedno zadanie, Ctrl+Z cofa całość, Esc wraca bez zmian. Nazwy mogą się
+zamienić miejscami. Działa to także na wynikach szukania w głąb i w archiwach, które twa zapisuje.
+
 Folder wczytuje się partiami: pierwsze wiersze widać od razu, wiersz stanu mówi, ile już
 przyszło, a „Przerwij” zostawia to, co przyszło, z informacją, że lista jest niepełna. Folder,
 który zmienia się na dysku, wczytuje się sam na nowo.

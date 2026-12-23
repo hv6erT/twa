@@ -17,6 +17,7 @@
 #include "archiving.hpp"
 #include "item.hpp"
 #include "library.hpp"
+#include "renaming.hpp"
 #include "said.hpp"
 #include "stepping.hpp"
 #include "trashledger.hpp"
@@ -684,9 +685,13 @@ tal::Task<void> Operation::work() {
 
         for (std::size_t at = 0; at < steps_.size(); ++at) {
             const std::size_t step = kind_ == Kind::undo ? steps_.size() - 1 - at : at;
-            tal::Task<void> resting = rest();
 
-            co_await std::move(resting);
+            // Names changing places are never left half way by a pause.
+            if (kind_ != Kind::rename || at == 0 || rings_[at] == 0 || rings_[at] != rings_[at - 1]) {
+                tal::Task<void> resting = rest();
+
+                co_await std::move(resting);
+            }
 
             current_ = std::string{(steps_[step].to.empty() ? steps_[step].from : steps_[step].to).name()};
             tell_changed();
@@ -696,13 +701,13 @@ tal::Task<void> Operation::work() {
             co_await std::move(beginning);
 
             const std::size_t replayed_before = replayed_.size();
-            tal::Task<void> replaying = replay(step);
+            tal::Task<void> replaying = kind_ == Kind::rename ? give_name(step) : replay(step);
 
             co_await std::move(replaying);
 
             if (!shelving_) ++done_;
 
-            if ((shelving_ || kind_ == Kind::alter) && replayed_.size() > replayed_before) traces_.push_back(steps_[step]);
+            if ((shelving_ || kind_ == Kind::alter || kind_ == Kind::rename) && replayed_.size() > replayed_before) traces_.push_back(steps_[step]);
 
             tal::Task<void> ending = log_step(step, false);
 
@@ -2146,7 +2151,7 @@ tal::Task<void> Operation::clear_readonly(const tal::fs::Entry& one) {
 // properties, an undo or a redo, not in an attempt made with them already, and where the system has
 // a way to them (`tal::fs::Elevation::available`).
 tal::Task<Refusal> Operation::refusal_of(tal::Kind kind, std::string said, tal::Path where) const {
-    const bool fitting = kind_ == Kind::copy || kind_ == Kind::move || kind_ == Kind::erase || kind_ == Kind::alter || kind_ == Kind::undo || kind_ == Kind::redo;
+    const bool fitting = kind_ == Kind::rename || kind_ == Kind::copy || kind_ == Kind::move || kind_ == Kind::erase || kind_ == Kind::alter || kind_ == Kind::undo || kind_ == Kind::redo;
     const bool lifting = fitting && !lifting_ && queue_ != nullptr && queue_->elevation()->available();
     tal::Task<Refusal> judging = judged_refusal(files_, lifting, kind, std::move(said), std::move(where));
 
@@ -2273,7 +2278,7 @@ tal::Task<void> Operation::replay(std::size_t at) {
 
         tal::fs::Entry source;
 
-        source.where = step.to.empty() ? step.from : step.to;
+        source.where = step.to.empty() || (kind_ == Kind::rename && !passing_name(step.from.name())) ? step.from : step.to;
 
         tal::Task<Refusal> judging = refusal_of(kind, failed, refused.empty() ? source.where : refused);
         const Refusal refusal = co_await std::move(judging);
@@ -2312,13 +2317,95 @@ tal::Task<void> Operation::replay(std::size_t at) {
         if (chosen == Answer::erase) erasing = true;
 
         if (chosen == Answer::skip) {
-            skipped_.push_back(source.where);
+            // An entry under a passing name is passed over with its ring (`close_ring`).
+            if (kind_ != Kind::rename || !passing_name(step.from.name())) skipped_.push_back(source.where);
+
             troubles_.push_back(failed);
 
             co_return;
         }
 
         lift = chosen == Answer::elevate;
+    }
+}
+
+// Whether the step `at` of a renaming waits in vain: its ring was given up, or an entry passed over
+// still has the name it gives.
+bool Operation::barred(std::size_t at) const {
+    const auto done = [this](std::size_t step) { return std::find(replayed_.begin(), replayed_.end(), step) != replayed_.end(); };
+
+    for (std::size_t before = 0; before < at; ++before)
+        if (!done(before) && ((rings_[at] != 0 && rings_[before] == rings_[at]) || steps_[before].from.same(steps_[at].to))) return true;
+
+    return false;
+}
+
+// Notes that `one` was passed over, and `why`.
+void Operation::pass_over(const tal::Path& one, std::string why) {
+    skipped_.push_back(one);
+    troubles_.push_back(std::move(why));
+}
+
+// Gives the name of the step `at` of a renaming (`replay`), unless it waits in vain (`barred`):
+// then the entry is passed over, and why. A step passed over, or a halt, among names changing
+// places takes back those already given there (`close_ring`), so that none stays under a passing
+// name.
+tal::Task<void> Operation::give_name(std::size_t at) {
+    const std::size_t replayed_before = replayed_.size();
+    std::optional<Halted> halted;
+
+    if (barred(at)) {
+        // An entry under a passing name was passed over with its ring.
+        if (!passing_name(steps_[at].from.name())) pass_over(steps_[at].from, said::renaming::waited(std::string{steps_[at].from.name()}));
+
+        co_return;
+    }
+
+    try {
+        tal::Task<void> giving = replay(at);
+
+        co_await std::move(giving);
+    } catch (const Halted& why) {
+        halted = why;
+    }
+
+    if (replayed_.size() == replayed_before && rings_[at] != 0) {
+        tal::Task<void> closing = close_ring(at);
+
+        co_await std::move(closing);
+    }
+
+    if (halted) throw *halted;
+}
+
+// Takes back the names given in the ring of the step `at` before it, the last first, their entries
+// passed over; one that cannot be taken back stays as it is, and why.
+tal::Task<void> Operation::close_ring(std::size_t at) {
+    for (std::size_t step = at; step-- > 0 && rings_[step] == rings_[at];) {
+        const auto done = std::find(replayed_.begin(), replayed_.end(), step);
+
+        if (done == replayed_.end()) continue;
+
+        std::string failed;
+
+        try {
+            bool erasing = false;
+            tal::Task<void> undoing = undo_step(steps_[step], erasing);
+
+            co_await std::move(undoing);
+        } catch (const tal::Trouble& why) {
+            failed = why.what();
+        }
+
+        if (!failed.empty()) {
+            troubles_.push_back(failed);
+
+            continue;
+        }
+
+        replayed_.erase(done);
+        std::erase_if(traces_, [this, step](const Trace& one) { return one == steps_[step]; });
+        pass_over(steps_[step].from, said::renaming::waited(std::string{steps_[step].from.name()}));
     }
 }
 
@@ -2771,6 +2858,29 @@ std::shared_ptr<Operation> Operations::replay(Operation::Kind kind, tal::Port<ta
     return made;
 }
 
+// Puts at the end of the queue the giving of new names by `steps` (`rename_steps`) through `files`,
+// to `many` entries of the folder `where`, as one operation. It starts once no earlier one holds
+// its volumes.
+std::shared_ptr<Operation> Operations::rename(tal::Port<tal::fs::Files> files, std::vector<RenameStep> steps, std::size_t many, std::string where) {
+    std::vector<Operation::Trace> traces;
+    std::vector<std::size_t> rings;
+
+    for (RenameStep& one : steps) {
+        traces.push_back(Operation::Trace{Operation::Deed::moved, std::move(one.from), std::move(one.to), {}, {}, {}});
+        rings.push_back(one.ring);
+    }
+
+    auto made = std::make_shared<Operation>(*this, Operation::Kind::rename, std::move(files), std::move(traces), std::move(where));
+
+    made->rings_ = std::move(rings);
+    made->items_ = many;
+    held_.push_back(made);
+    tell(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    made->scope_.run(made->claim_volumes());
+
+    return made;
+}
+
 // Whether an operation has not finished yet.
 bool Operations::busy() const {
     return std::any_of(held_.begin(), held_.end(), [](const std::shared_ptr<Operation>& one) { return !one->finished(); });
@@ -3061,6 +3171,12 @@ std::string rewrite_said(const Operation& one, bool ended) {
     const auto kind = job.changes.empty() ? tal::archive::Change::Kind::remove : job.changes.front().kind;
     const std::string inner = job.changes.empty() ? std::string{} : std::string{job.changes.front().inner.name()};
 
+    if (kind == tal::archive::Change::Kind::rename && job.changes.size() > 1) {
+        const auto many = static_cast<std::size_t>(std::count_if(job.changes.begin(), job.changes.end(), [](const tal::archive::Change& change) { return !passing_name(change.inner.name()); }));
+
+        return ended ? said::operations::ended_rename(many, std::to_string(many), archive) : said::operations::rename(many, std::to_string(many), archive);
+    }
+
     if (kind == tal::archive::Change::Kind::rename) {
         const std::string to{job.changes.front().to.name()};
 
@@ -3107,6 +3223,7 @@ std::string described(const Operation& one) {
         case Operation::Kind::undo: return said::operations::undo(one.label());
         case Operation::Kind::redo: return said::operations::redo(one.label());
         case Operation::Kind::alter: return said::operations::alter(one.label());
+        case Operation::Kind::rename: return said::operations::rename(one.items(), std::to_string(one.items()), one.label());
         case Operation::Kind::check: return many == 1 ? said::operations::check_named(name) : said::operations::check(many, counted);
         case Operation::Kind::finish: return one.shelving() ? said::operations::finish_in(one.label()) : said::operations::finish_tidy(one.label());
         case Operation::Kind::take_back: return one.shelving() ? said::operations::back_in(one.label()) : said::operations::back_tidy(one.label());
@@ -3142,9 +3259,12 @@ double fraction(const Operation& one) {
     return one.total() > 0 ? static_cast<double>(std::min(one.done(), one.total())) / static_cast<double>(one.total()) : 0.0;
 }
 
+// How many entries of the renaming `one` were passed over.
+std::size_t given_up(const Operation& one) { return std::min(one.skipped().size(), one.items()); }
+
 // How `one` ended, said once the queue came to its end: what it did, in the past (a coming in into
-// a library, a tidying and an item thrown out say it apart); for one that failed, what it was doing and why; for one
-// stopped, what it was doing.
+// a library, a tidying and an item thrown out say it apart); for one that failed, what it was doing
+// and why; for one stopped, what it was doing.
 std::string ended_said(const Operation& one) {
     if (one.stage() == Stage::failed) return said::operations::failed_with(described(one), one.troubles().empty() ? staged(one.stage()) : one.troubles().back());
 
@@ -3174,6 +3294,7 @@ std::string ended_said(const Operation& one) {
         case Operation::Kind::undo: return said::operations::ended_undo(one.label());
         case Operation::Kind::redo: return said::operations::ended_redo(one.label());
         case Operation::Kind::alter: return said::operations::ended_alter(one.label());
+        case Operation::Kind::rename: return said::operations::ended_rename(one.items() - given_up(one), std::to_string(one.items() - given_up(one)), one.label());
         case Operation::Kind::check: return many == 1 ? said::operations::ended_check_named(name) : said::operations::ended_check(many, counted);
         case Operation::Kind::finish: return one.shelving() ? said::operations::ended_finish_in(one.label()) : said::operations::ended_finish_tidy(one.label());
         case Operation::Kind::take_back: return one.shelving() ? said::operations::ended_back_in(one.label()) : said::operations::ended_back_tidy(one.label());

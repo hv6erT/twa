@@ -82,6 +82,14 @@ struct Rewrite {
     bool keep_old = true;
 };
 
+struct RenameStep {
+    tal::Path from;
+    tal::Path to;
+    std::size_t ring = 0;
+
+    friend bool operator==(const RenameStep&, const RenameStep&) = default;
+};
+
 struct Occupied {
     tal::Path where;
     Stage stage = Stage::waiting;
@@ -133,7 +141,7 @@ public:
 
 class Operation : public std::enable_shared_from_this<Operation> {
 public:
-    enum class Kind { copy, move, trash, erase, undo, redo, alter, check, finish, take_back, fetch, review, restore, archive, pack };
+    enum class Kind { copy, move, trash, erase, undo, redo, alter, check, finish, take_back, fetch, review, restore, archive, pack, rename };
 
     enum class Deed { copied, moved, trashed, erased, made, altered, restored, created, linked, shortcut };
 
@@ -213,7 +221,7 @@ public:
 
     [[nodiscard]] std::size_t total() const;
 
-    [[nodiscard]] bool replaying() const { return kind_ == Kind::undo || kind_ == Kind::redo || kind_ == Kind::alter; }
+    [[nodiscard]] bool replaying() const { return kind_ == Kind::undo || kind_ == Kind::redo || kind_ == Kind::alter || kind_ == Kind::rename; }
 
     [[nodiscard]] const std::vector<Trace>& steps() const { return steps_; }
 
@@ -328,6 +336,14 @@ private:
 
     void skip_from(std::size_t at);
 
+    tal::Task<void> give_name(std::size_t at);
+
+    tal::Task<void> close_ring(std::size_t at);
+
+    void pass_over(const tal::Path& one, std::string why);
+
+    [[nodiscard]] bool barred(std::size_t at) const;
+
     tal::Task<void> take_back_log();
 
     tal::Task<void> merge(tal::fs::Entry source, tal::Path folder);
@@ -417,6 +433,7 @@ private:
     std::optional<Rewrite> rewrite_;
     std::optional<tal::archive::Format> format_;
     std::vector<std::string> packed_names_;
+    std::vector<std::size_t> rings_;
     bool shelving_ = false;
     bool tidying_ = false;
     std::size_t items_ = 0;
@@ -479,6 +496,8 @@ public:
     std::shared_ptr<Operation> finish(Operation::Kind kind, tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log);
 
     std::shared_ptr<Operation> replay(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<Operation::Trace> steps, std::string label);
+
+    std::shared_ptr<Operation> rename(tal::Port<tal::fs::Files> files, std::vector<RenameStep> steps, std::size_t many, std::string where);
 
     std::shared_ptr<Operation> check(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::vector<bool> sounds);
 

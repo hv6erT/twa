@@ -85,6 +85,7 @@ std::string title_of(const Question& one, Operation::Kind kind) {
         case Operation::Kind::undo: return said::forms::cannot::undo();
         case Operation::Kind::redo: return said::forms::cannot::redo();
         case Operation::Kind::alter: return said::forms::cannot::alter();
+        case Operation::Kind::rename: return said::forms::cannot::rename();
         case Operation::Kind::check: return said::forms::cannot::check();
         case Operation::Kind::finish: return said::forms::cannot::finish();
         case Operation::Kind::take_back: return said::forms::cannot::take_back();

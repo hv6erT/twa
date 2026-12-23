@@ -17,6 +17,7 @@
 
 #include "library.hpp"
 #include "moments.hpp"
+#include "renaming.hpp"
 #include "said.hpp"
 
 namespace twa {
@@ -392,6 +393,7 @@ std::optional<Journal::Act> act_of(Operation::Kind kind) {
         case Operation::Kind::trash: return Journal::Act::trash;
         case Operation::Kind::erase: return Journal::Act::erase;
         case Operation::Kind::alter: return Journal::Act::alter;
+        case Operation::Kind::rename: return Journal::Act::rename;
         case Operation::Kind::finish: return Journal::Act::move;
         case Operation::Kind::restore: return Journal::Act::restore;
         case Operation::Kind::archive: return Journal::Act::archive;
@@ -986,6 +988,9 @@ std::string described(const Journal::Record& one) {
         }
         case Journal::Act::rename: {
             const Operation::Trace* trace = first({Operation::Deed::moved});
+            const auto many = static_cast<std::size_t>(std::count_if(one.steps.begin(), one.steps.end(), [](const Journal::Step& step) { return !passing_name(step.trace.from.name()); }));
+
+            if (many > 1) return said::journal::rename_many(many, std::to_string(many));
 
             return trace == nullptr ? std::string{} : said::journal::rename(std::string{trace->from.name()}, std::string{trace->to.name()});
         }

@@ -17,6 +17,7 @@
 #include "folderparts.hpp"
 #include "folderrows.hpp"
 #include "options.hpp"
+#include "renameline.hpp"
 #include "said.hpp"
 #include "spinner.hpp"
 
@@ -171,11 +172,13 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card)
     hooks_.add(card->on<Moved>([this](Moved&) {
         sync_cursor();
 
-        if (folder().sending() && folder().narrow()) show_count();
+        if ((folder().sending() || folder().renaming()) && folder().narrow()) show_count();
     }));
+    hooks_.add(card->on<RenamingChanged>([this](RenamingChanged&) { sync_renaming(); }));
     hooks_.add(card->on<SendingChanged>([this](SendingChanged&) { sync_sending(); }));
     hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         if (folder().sending()) take_viewing_key(what);
+        else if (folder().renaming()) take_renaming_key(what);
     }));
     hooks_.add(card->on<Remarked>([this](Remarked&) { sync_marks(); }));
     hooks_.add(card->on<Restated>([this](Restated&) { show_state(); }));
@@ -270,12 +273,14 @@ void FilterSwitch::paint(tal::Canvas& onto) const { (void)onto.put({0, 0}, " " +
 // Each letter typed filters at once (`apply_filter`); the keys `keys` (in the order of the
 // switches), or a click, switch an option; ↑ and ↓ move the cursor; Enter closes the line, the
 // filter staying; Esc takes the filter away as well. In a narrow card the count, then switches
-// (`yielding`) give up their place, never the field. A sending by the line of the card ends. The
-// focus goes to the field once it is laid out.
+// (`yielding`) give up their place, never the field. A sending or a renaming by the line of the
+// card ends. The focus goes to the field once it is laid out.
 void FolderView::open_filter(Filtering how, FilterKeys keys) {
     keys_ = keys;
 
     if (folder().sending()) folder().end_sending();
+
+    if (folder().renaming()) folder().end_renaming();
 
     if (line_ != nullptr) {
         field_->focus();
@@ -525,6 +530,41 @@ void FolderView::sync_sending() {
     if (sending_ == nullptr) open_sending();
 
     show_sending();
+}
+
+// The line of the renaming as the card's renaming stands (`FolderCard::renaming`): opened in the
+// place of the filter's when it begins, the filter's line hidden meanwhile, closed when it ends
+// (the filter's back, or the focus on the table), else shown anew (`RenameLine::show`).
+void FolderView::sync_renaming() {
+    if (folder().renaming() && renaming_ == nullptr) {
+        if (line_ != nullptr) {
+            filter_hidden_ = true;
+            close_filter(true);
+        }
+
+        renaming_ = &static_cast<RenameLine&>(column_->children().insert(before_bar(), std::make_shared<RenameLine>(std::static_pointer_cast<FolderCard>(folder().shared_from_this()), area().size.wide)));
+        show_headings();
+    } else if (folder().renaming()) {
+        renaming_->show();
+    } else if (renaming_ != nullptr) {
+        retire({}, {column_->children().remove(*std::exchange(renaming_, nullptr))});
+        table_->focus();
+
+        if (std::exchange(filter_hidden_, false)) open_filter(how_, keys_);
+    }
+
+    show_count();
+}
+
+// A key among the rows while the card renames: Tab goes back to the line, Esc ends the renaming.
+void FolderView::take_renaming_key(tal::KeyEvent& what) {
+    if (what.key == tal::Key{tal::Code::tab}) {
+        what.take();
+        renaming_->mask().focus();
+    } else if (what.key == tal::Key{tal::Code::escape}) {
+        what.take();
+        folder().end_renaming();
+    }
 }
 
 // Opens the line of the sending in the place of the filter's (class "filter" and "sending"), the
@@ -792,13 +832,7 @@ void FolderView::take_viewing_key(tal::KeyEvent& what) {
 // after its mark): a choice sends there. Esc or a press outside closes it with the target as it
 // was.
 void FolderView::drop_offers() {
-    tal::Layers* layers = nullptr;
-
-    for (tal::Node* at = parent(); at != nullptr && layers == nullptr; at = at->parent()) layers = dynamic_cast<tal::Layers*>(at);
-
-    const std::optional<tal::Spot> corner = target_ != nullptr ? target_->local(tal::Spot{0, 0}) : std::nullopt;
-
-    if (layers == nullptr || !folder().sending() || folder().sending()->offered.empty()) return;
+    if (target_ == nullptr || !folder().sending() || folder().sending()->offered.empty()) return;
 
     auto list = std::make_shared<tal::Window>(std::string{}, tal::Modal::yes);
     tal::Menu& menu = list->children().add<tal::Menu>();
@@ -822,9 +856,7 @@ void FolderView::drop_offers() {
         }));
     }
 
-    if (corner) list->set_anchor(tal::Spot{-corner->x - 1, -corner->y - 1 - static_cast<int>(folder().sending()->offered.size()) - 1});
-
-    (void)layers->open(list);
+    drop_above(*target_, std::move(list), static_cast<int>(folder().sending()->offered.size()));
 }
 
 // Reads the names of the folders in `folder_read` for the guesses of the field of the target,
@@ -1286,7 +1318,9 @@ void FolderView::show_trash_buttons() {
 // not read, or in an archive how much its folder holds unpacked, what it takes packed (when the
 // archive tells it) and how many members cannot be unpacked; while sending, how many go and how
 // much, how many are already there or cannot go, and the room in the target (in a narrow card, what
-// becomes of the entry under the cursor, said wholly).
+// becomes of the entry under the cursor, said wholly); while renaming in a narrow card, the name
+// the entry under the cursor has and what is wrong with the new one, or what is wrong with the
+// rules.
 void FolderView::show_count() {
     if (folder().working() && stop_ != nullptr) return;
 
@@ -1317,6 +1351,23 @@ void FolderView::show_count() {
         if (folder().narrow() && under && !sending->packing)
             for (std::size_t at = 0; at < sending->entries.size() && at < outcomes.size(); ++at)
                 if (sending->entries[at].where.same(under->where) && !outcomes[at].said.empty()) said = outcomes[at].said;
+
+        status_->text = said;
+
+        return;
+    }
+
+    if (const std::optional<Renaming>& renaming = folder().renaming(); renaming && folder().narrow()) {
+        const std::string fault = rules_fault(renaming->rules);
+        const std::optional<tal::fs::Entry> under = folder().current();
+        std::string said = fault.empty() ? renaming_summed(*renaming, folder().new_names()) : fault;
+
+        for (std::size_t at = 0; fault.empty() && under && at < renaming->entries.size() && at < folder().new_names().size(); ++at)
+            if (renaming->entries[at].where.same(under->where)) {
+                const std::string& flaw = folder().new_names()[at].flaw;
+
+                said = std::string{under->where.name()} + (flaw.empty() ? std::string{} : " · " + flaw);
+            }
 
         status_->text = said;
 
@@ -1457,7 +1508,8 @@ void FolderView::show_headings() {
         return;
     }
 
-    std::vector<tal::Heading> made{tal::Heading{{}, tal::Share{0, 1}, tal::Edge::start}, tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start}};
+    std::vector<tal::Heading> made{tal::Heading{{}, tal::Share{0, 1}, tal::Edge::start},
+                                   tal::Heading{shown.renamed ? said::renaming::column() : titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start}};
 
     if (shown.origin) made.push_back(tal::Heading{titled(folder().delve() ? said::filter::place() : said::folder::origin(), Order::origin), tal::Share{1, 12, 3}, tal::Edge::start});
 
@@ -1466,7 +1518,7 @@ void FolderView::show_headings() {
     if (shown.outcome) {
         const bool packing = folder().sending() && folder().sending()->packing;
 
-        made.push_back(tal::Heading{packing ? said::sending::column_packed() : said::sending::column(), folder().narrow() ? tal::Share{0, packing ? 10 : 9} : tal::Share{1, 16}, tal::Edge::start});
+        made.push_back(tal::Heading{folder().renaming() ? said::renaming::column() : packing ? said::sending::column_packed() : said::sending::column(), folder().narrow() ? tal::Share{0, packing ? 10 : 9} : tal::Share{1, 16}, tal::Edge::start});
     }
 
     if (shown.thrown) made.push_back(tal::Heading{titled(said::folder::thrown(), Order::thrown), tal::Share{0, 17, 2}, tal::Edge::end});

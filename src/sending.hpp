@@ -19,7 +19,7 @@ enum class Sent { copy, move, unpack, restore, pack };
 
 enum class Clashing { ask, replace, skip, both };
 
-enum class Tone { plain, warn, bad, pending };
+enum class Tone { plain, fresh, warn, bad, pending };
 
 struct Offer {
     std::string mark;

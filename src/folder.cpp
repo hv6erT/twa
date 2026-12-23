@@ -596,13 +596,23 @@ void FolderCard::ask_again() { shelf_.ask_again(); }
 // search's the folder of each entry (in depth), its size and the day of the change, or in place of
 // these the line its content was found in; while sending entries somewhere by the line of the card
 // (`Sending`), what becomes of each (after the folder of each, in depth, unless they are packed,
-// their folders being in what is said) in place of all others; and an archive's: the size, what it
+// their folders being in what is said) in place of all others; while renaming, the new name of each
+// (in a narrow card in place of the name itself); and an archive's: the size, what it
 // takes packed, the day of the change and why a member cannot be unpacked.
 Columns FolderCard::columns() const {
     if (sending_ && !sending_->viewing) {
         Columns made{false, false, false, false, delve_.has_value() && filter_.how().deep && !sending_->packing};
 
         made.outcome = true;
+
+        return made;
+    }
+
+    if (renaming_) {
+        Columns made{false, false, false, false, delve_.has_value() && filter_.how().deep && !narrow_};
+
+        made.outcome = !narrow_;
+        made.renamed = narrow_;
 
         return made;
     }
@@ -729,8 +739,13 @@ std::vector<tal::Path> FolderCard::ahead() const {
 }
 
 // Reads the folder shown again, the marks kept by name, and the cursor too, or on the entry named
-// `cursor` when it is given (one just made or renamed).
-void FolderCard::refresh(std::optional<std::string> cursor) { start_reading(folder_, std::move(cursor), Way::stay, true); }
+// `cursor` when it is given (one just made or renamed); none given while such a read of the folder
+// is under way keeps the cursor that one was for.
+void FolderCard::refresh(std::optional<std::string> cursor) {
+    if (!cursor && reading_ && wanted_.same(folder_)) cursor = wanted_cursor_;
+
+    start_reading(folder_, std::move(cursor), Way::stay, true);
+}
 
 // The folder `from` went to `to`, moved by twa: a card in it or below goes to the same place under
 // `to` with no step in its history, the cursor and the marks kept by name; the visits of its
@@ -1806,6 +1821,13 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     else if (moved_away && sending_ && sending_->viewing) send_to(folder_.text());
     else if (moved_away && sending_) end_sending();
 
+    if (moved_away) {
+        end_renaming();
+        coming_marks_.clear();
+    } else if (renaming_) {
+        rename_anew();
+    }
+
     rooms_.cancel();
 
     if (real && !offline) rooms_.run(read_room(to, generation));
@@ -2498,6 +2520,9 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
     if (sending_ && !sending_->viewing)
         for (std::size_t at = 0; at < sending_->entries.size() && at < outcomes_.size(); ++at) sent.emplace(compared(sending_->entries[at].where), at);
 
+    if (renaming_)
+        for (std::size_t at = 0; at < renaming_->entries.size() && at < outcomes_.size(); ++at) sent.emplace(compared(renaming_->entries[at].where), at);
+
     for (tal::fs::Entry& one : entries) {
         if (!seen(one) || !filter_.admits(one)) continue;
 
@@ -2520,7 +2545,7 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
         if (const auto going = sent.find(compared(made.back().entry.where)); going != sent.end()) {
             Outcome outcome = outcomes_[going->second];
 
-            if (narrow_) outcome.said = outcome.brief;
+            if (narrow_ && !renaming_) outcome.said = outcome.brief;
 
             made.back().outcome = std::move(outcome);
         }
@@ -2572,7 +2597,8 @@ void FolderCard::show(std::vector<tal::fs::Entry> entries, std::optional<std::st
     std::vector<std::string> above;
 
     if (keep) {
-        for (const tal::fs::Entry& one : marked()) marked_names.emplace_back(one.where.name());
+        for (const std::size_t row : marks_)
+            if (markable(row)) marked_names.push_back(rows_->named(row));
 
         if (rows_->rows() != 0) {
             const std::size_t now = std::min(cursor_, rows_->rows() - 1);
@@ -2590,8 +2616,24 @@ void FolderCard::show(std::vector<tal::fs::Entry> entries, std::optional<std::st
     lay_rows(in_order(std::move(entries)));
     marks_.clear();
 
-    for (const std::string& name : marked_names)
-        if (const std::optional<std::size_t> row = row_of(name)) marks_.insert(*row);
+    if (!marked_names.empty() || !coming_marks_.empty()) {
+        std::unordered_map<std::string, std::size_t> places;
+
+        for (std::size_t one = 0; one < rows_->rows(); ++one) places.try_emplace(rows_->named(one), one);
+
+        const auto mark = [this, &places](const std::string& name) {
+            const auto found = places.find(name);
+
+            if (found != places.end()) marks_.insert(found->second);
+
+            return found != places.end();
+        };
+
+        for (const std::string& name : marked_names) (void)mark(name);
+
+        // The marks of entries renamed come back on their new names as these show.
+        std::erase_if(coming_marks_, mark);
+    }
 
     std::optional<std::size_t> row = at ? row_of(*at) : std::nullopt;
 
@@ -2620,6 +2662,7 @@ void FolderCard::begin_sending(Sending one) {
     if (naming_) end_naming(true);
 
     end_sending();
+    end_renaming();
 
     one.home = folder_;
     one.home_cursor = cursor_name();
@@ -2870,7 +2913,144 @@ void FolderCard::set_narrow(bool on) {
 
     narrow_ = on;
 
-    if (sending_ && !sending_->viewing) show(listed(), std::nullopt, true);
+    if (renaming_ || (sending_ && !sending_->viewing)) show(listed(), std::nullopt, true);
+}
+
+// Begins renaming the entries marked now by the line of the card (`Renaming`): the card shows the
+// new name of each, as the rules give them. The names of other folders some of them lie in (found
+// in depth) are read first (`read_neighbours`), as those may not be taken either. A name given on
+// the spot, a sending or a renaming begun before ends.
+void FolderCard::begin_renaming(Renaming one) {
+    if (naming_) end_naming(true);
+
+    end_sending();
+    end_renaming();
+
+    one.entries = marked();
+
+    if (one.entries.empty()) return;
+
+    std::vector<tal::Path> others;
+
+    for (const tal::fs::Entry& entry : one.entries)
+        if (const tal::Path folder = entry.where.parent(); !folder.same(folder_) && std::none_of(others.begin(), others.end(), [&folder](const tal::Path& known) { return known.same(folder); })) others.push_back(folder);
+
+    one.reading = !others.empty();
+    renaming_ = std::move(one);
+    targets_.cancel();
+    ++targeting_;
+
+    if (renaming_->reading) targets_.run(read_neighbours(std::move(others), targeting_));
+
+    rename_anew();
+}
+
+// Reads the names in `folders` for the renaming begun (`generation`); one that cannot be read has
+// none known, and the renaming itself meets what stands there.
+tal::Task<void> FolderCard::read_neighbours(std::vector<tal::Path> folders, std::uint64_t generation) {
+    std::map<std::string, std::vector<std::string>> held;
+
+    for (const tal::Path& folder : folders) {
+        try {
+            tal::Task<std::vector<tal::fs::Entry>> listing = files_->list(folder);
+
+            for (const tal::fs::Entry& one : co_await std::move(listing)) held[folder.text()].emplace_back(one.where.name());
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    if (generation != targeting_ || !renaming_) co_return;
+
+    renaming_->held = std::move(held);
+    renaming_->reading = false;
+    rename_anew();
+}
+
+// The new names worked out again (`twa::new_names`), with what the folder holds now, and shown in
+// the rows, the line hearing of it (`RenamingChanged`).
+void FolderCard::rename_anew() {
+    if (!renaming_) return;
+
+    std::vector<std::string>& here = renaming_->held[folder_.text()];
+
+    here.clear();
+
+    for (const tal::fs::Entry& one : entries_) here.emplace_back(one.where.name());
+
+    new_names_ = twa::new_names(*renaming_);
+    outcomes_ = renaming_outcomes(new_names_);
+    show(listed(), std::nullopt, true);
+    tell_renaming();
+    tell_restated();
+}
+
+// The entries renamed by `rules` from now on.
+void FolderCard::set_rename_rules(RenameRules rules) {
+    if (!renaming_ || renaming_->rules == rules) return;
+
+    renaming_->rules = std::move(rules);
+    rename_anew();
+}
+
+// The rows of the rules of the renaming open (`open`) or closed.
+void FolderCard::open_rename_rules(bool open) {
+    if (!renaming_ || renaming_->ruled == open) return;
+
+    renaming_->ruled = open;
+    tell_renaming();
+}
+
+// Enter on the line: the renaming given (`RenamingGiven`) and ended, unless something keeps it from
+// going (`renamable`).
+void FolderCard::give_renaming() {
+    if (!renaming_ || !renamable(*renaming_, new_names_)) return;
+
+    if (const std::optional<tal::fs::Entry> at = current()) renaming_->under = at->where;
+
+    RenamingGiven told_on{*renaming_, new_names_};
+
+    end_renaming();
+    tell(told_on);
+}
+
+// Ends the renaming: the line closes and the rows lose the new names.
+void FolderCard::end_renaming() {
+    if (!renaming_) return;
+
+    renaming_.reset();
+    new_names_.clear();
+    outcomes_.clear();
+    targets_.cancel();
+    ++targeting_;
+    show(listed(), std::nullopt, true);
+    tell_renaming();
+    tell_restated();
+}
+
+// The entries of `names` have their new names: the folder is read (or searched) again, the marks
+// following each, and the cursor the one it stood on when they were given (`cursor_was`).
+void FolderCard::take_renamed(const std::vector<RenameStep>& names, const tal::Path& cursor_was) {
+    const auto shown = [this](const tal::Path& one) { return delve_ ? under(folder_, one) : std::string{one.name()}; };
+    std::optional<std::string> cursor;
+
+    coming_marks_.clear();
+
+    for (const RenameStep& one : names) {
+        coming_marks_.push_back(shown(one.to));
+
+        if (one.from.same(cursor_was)) cursor = shown(one.to);
+    }
+
+    refresh(cursor);
+
+    if (delve_) start_delving(std::chrono::milliseconds{0});
+}
+
+// Tells `RenamingChanged`.
+void FolderCard::tell_renaming() const {
+    RenamingChanged made;
+
+    tell(made);
 }
 
 // Tells `SendingChanged`.

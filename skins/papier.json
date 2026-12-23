@@ -96,6 +96,7 @@
       {"select": "table::warn", "style": {"ink": "#a8481a"}},
       {"select": "table::clash", "style": {"ink": "#a5520a"}},
       {"select": "table::bad", "style": {"ink": "#b3261e", "bold": true}},
+      {"select": "table::fresh", "style": {"ink": "#1f6f9a", "bold": true}},
       {"select": "dialog label.keycap", "style": {"ink": "#111111", "paper": "#e8e5dc", "bold": true}},
       {"select": "dialog label.warn", "style": {"ink": "#a8481a", "paper": "#ffffff"}},
       {"select": "table", "style": {"ink": "#2b2f36", "paper": "#f6f4ee", "bold": false, "reverse": false}},

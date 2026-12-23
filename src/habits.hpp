@@ -30,6 +30,7 @@ struct Columns {
     bool note = false;
     bool hit = false;
     bool outcome = false;
+    bool renamed = false;
 
     friend bool operator==(const Columns&, const Columns&) = default;
 };

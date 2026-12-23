@@ -38,6 +38,7 @@
 #include "naming.hpp"
 #include "operations.hpp"
 #include "recall.hpp"
+#include "renaming.hpp"
 #include "sending.hpp"
 #include "shelving.hpp"
 #include "contents.hpp"
@@ -248,7 +249,7 @@ public:
 
     void ask_go_to();
 
-    [[nodiscard]] const Recognition* recognition() const { return delve_ || (sending_ && !sending_->viewing) ? nullptr : shelf_.recognition(); }
+    [[nodiscard]] const Recognition* recognition() const { return delve_ || renaming_ || (sending_ && !sending_->viewing) ? nullptr : shelf_.recognition(); }
 
     [[nodiscard]] bool music() const;
 
@@ -436,6 +437,22 @@ public:
 
     void view_target(bool on);
 
+    void begin_renaming(Renaming one);
+
+    [[nodiscard]] const std::optional<Renaming>& renaming() const { return renaming_; }
+
+    [[nodiscard]] const std::vector<NewName>& new_names() const { return new_names_; }
+
+    void set_rename_rules(RenameRules rules);
+
+    void open_rename_rules(bool open);
+
+    void give_renaming();
+
+    void end_renaming();
+
+    void take_renamed(const std::vector<RenameStep>& names, const tal::Path& cursor_was);
+
     [[nodiscard]] bool givable() const;
 
     void give_sending();
@@ -557,6 +574,12 @@ private:
 
     void aim(std::string target, bool typed);
 
+    void rename_anew();
+
+    [[nodiscard]] tal::Task<void> read_neighbours(std::vector<tal::Path> folders, std::uint64_t generation);
+
+    void tell_renaming() const;
+
     void tell_sending() const;
 
     bool begin_making(bool file);
@@ -625,6 +648,9 @@ private:
     std::optional<Naming> naming_;
     std::optional<Sending> sending_;
     std::vector<Outcome> outcomes_;
+    std::optional<Renaming> renaming_;
+    std::vector<NewName> new_names_;
+    std::vector<std::string> coming_marks_;
     std::optional<std::uint64_t> target_room_;
     std::uint64_t targeting_ = 0;
     std::vector<std::string> home_marks_;
@@ -670,6 +696,8 @@ struct Retired {
     std::vector<std::shared_ptr<tal::Action>> answers;
     std::vector<std::shared_ptr<tal::Node>> nodes;
 };
+
+class RenameLine;
 
 class FolderView : public View {
 public:
@@ -717,6 +745,8 @@ public:
 
     [[nodiscard]] tal::Select* format_choice() const { return format_; }
 
+    [[nodiscard]] RenameLine* rename_line() const { return renaming_; }
+
     [[nodiscard]] bool typing_target() const;
 
     [[nodiscard]] tal::Column* notice() const { return noticing_ ? notice_.get() : nullptr; }
@@ -747,6 +777,8 @@ private:
 
     void sync_sending();
 
+    void sync_renaming();
+
     void open_sending();
 
     void add_drop();
@@ -758,6 +790,8 @@ private:
     void take_send_key(tal::KeyEvent& what);
 
     void take_viewing_key(tal::KeyEvent& what);
+
+    void take_renaming_key(tal::KeyEvent& what);
 
     void show_sending();
 
@@ -825,6 +859,7 @@ private:
     FilterSwitch* more_ = nullptr;
     tal::Select* clashing_ = nullptr;
     tal::Select* format_ = nullptr;
+    RenameLine* renaming_ = nullptr;
     std::shared_ptr<tal::Action> giving_;
     bool filter_hidden_ = false;
     bool viewing_ = false;

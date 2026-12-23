@@ -315,6 +315,37 @@ std::optional<std::vector<tal::Mark>> Filter::found(std::string_view name) const
     return made;
 }
 
+// Every find in `name` in turn, as bytes of it: the whole find first, then each group of the
+// expression (empty where it took no part). None for a mask, and none with a fault or without text.
+std::vector<std::vector<Filter::Reach>> Filter::matches(std::string_view name) const {
+    std::vector<std::vector<Reach>> made;
+
+    if (wanted_.empty() || fault_ || how_.matching == Matching::mask) return made;
+
+    const Seen one = seen(name);
+
+    if (how_.matching == Matching::text) {
+        for (std::size_t at = one.units.find(wanted_); at != std::wstring::npos; at = one.units.find(wanted_, at + wanted_.size())) made.push_back({Reach{one.at[at], one.at[at + wanted_.size()]}});
+
+        return made;
+    }
+
+    for (auto at = std::wsregex_iterator{one.units.begin(), one.units.end(), *pattern_}; at != std::wsregex_iterator{}; ++at) {
+        std::vector<Reach> groups;
+
+        for (std::size_t group = 0; group < at->size(); ++group) {
+            const auto from = static_cast<std::size_t>((*at)[group].matched ? at->position(group) : at->position());
+            const auto many = static_cast<std::size_t>(at->length(group));
+
+            groups.push_back(Reach{one.at[from], one.at[from + many]});
+        }
+
+        made.push_back(std::move(groups));
+    }
+
+    return made;
+}
+
 // Whether the entry stays in sight: everything with a fault or a bound that cannot be read; a
 // folder when folders stay; else whether the filter finds its name (any without text), or,
 // inverted, whether it does not, and it fits the bounds of the conditions (`fits`).

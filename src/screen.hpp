@@ -190,6 +190,10 @@ public:
 
     void start_packing();
 
+    void rename();
+
+    [[nodiscard]] tal::Task<void> give_renaming(std::shared_ptr<FolderCard> card, Renaming given, std::vector<NewName> names);
+
     void undo();
 
     void redo();
@@ -501,6 +505,7 @@ private:
     std::optional<tal::json::Value> properties_kept_;
     bool swallowing_ = false;
     bool sending_shown_ = false;
+    std::vector<std::string> masks_;
     std::unique_ptr<LibraryDesk> library_;
     std::unique_ptr<ShareLogins> logins_;
     std::unique_ptr<ArchiveLocks> locks_;

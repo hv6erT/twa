@@ -55,6 +55,19 @@ std::string attributed(const tal::fs::Entry& one) {
     return made;
 }
 
+// The part of what is said of an entry in the tone `one`.
+std::string_view toned(Tone one) {
+    switch (one) {
+        case Tone::plain: break;
+        case Tone::fresh: return "fresh";
+        case Tone::warn: return "clash";
+        case Tone::bad: return "bad";
+        case Tone::pending: return "hint";
+    }
+
+    return {};
+}
+
 }
 
 // Whether `one` is a folder or a link to one.
@@ -104,6 +117,8 @@ std::string FolderCard::Rows::named(std::size_t row) const {
     if (one.binned) return std::string{one.entry.where.name()};
 
     if (!one.origin.empty()) return one.origin + "/" + std::string{one.entry.where.name()};
+
+    if (one.outcome) return std::string{one.entry.where.name()};
 
     return entry(row, recognition_ != nullptr && !one.place ? 1 : 0).text;
 }
@@ -250,14 +265,16 @@ tal::Entry FolderCard::Rows::entry(std::size_t row, std::size_t column) const {
 // the trash was (in the part "hint", as the card says it) and when it was thrown away (past the
 // days in the part "warn"), what becomes of an entry sent somewhere by the line of the card
 // ("clash" when it is already there, "bad" when it cannot go, "hint" while it is not known or when
-// it is passed over), the size (for a folder what it holds once weighed, "weighing…" while it is,
-// else "<DIR>"; all that a folder of the trash holds; in units, or in bytes with the digits grouped
-// when `bytes`), what a member of an archive takes packed (when the archive tells it), the day of
-// the last change, the day of birth (nothing where the system keeps none), the attributes (the
-// rights as rwxr-xr-x where the system gives them, else R, H and S for read-only, hidden and
-// system, "-" for each not set) and why a member of an archive cannot be unpacked (in the part
-// "hint"). A row of a volume (in the view of this computer) has the place, the label, the free
-// room, the size and the fill. Every view of the card shows these same rows.
+// it is passed over) or the new name of one renamed ("fresh" when it is another, "hint" when it is
+// not, "bad" when it is wrong; in a narrow card in place of the name), the size (for a folder what
+// it holds once weighed, "weighing…" while it is, else "<DIR>"; all that a folder of the trash
+// holds; in units, or in bytes with the digits grouped when `bytes`), what a member of an archive
+// takes packed (when the archive tells it), the day of the last change, the day of birth (nothing
+// where the system keeps none), the attributes (the rights as rwxr-xr-x where the system gives
+// them, else R, H and S for read-only, hidden and system, "-" for each not set) and why a member of
+// an archive cannot be unpacked (in the part "hint"). A row of a volume (in the view of this
+// computer) has the place, the label, the free room, the size and the fill. Every view of the card
+// shows these same rows.
 tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) const {
     const Row& one = rows_[row];
     const bool folder = one.up || keep_folder_cards(one.entry);
@@ -308,6 +325,8 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
 
             const bool refused = one.member && one.member->refusal != tal::archive::Refusal::none;
 
+            if (columns_.renamed && one.outcome) return tal::Entry{one.outcome->said, std::string{toned(one.outcome->tone)}, {}, tal::Elide::end, false};
+
             return tal::Entry{name, occupied ? "occupied" : away ? "source" : gone || refused ? "cut" : one.aged ? "warn" : folder ? "folder" : "", one.up ? std::vector<tal::Mark>{} : filter_.found(name).value_or(std::vector<tal::Mark>{}),
                               tal::Elide::end, false};
         }
@@ -320,9 +339,7 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
         case Column::outcome: {
             if (!one.outcome) return tal::Entry{};
 
-            const std::string_view part = one.outcome->tone == Tone::warn ? "clash" : one.outcome->tone == Tone::bad ? "bad" : one.outcome->tone == Tone::pending ? "hint" : "";
-
-            return tal::Entry{one.outcome->said, std::string{part}, {}, tal::Elide::end, false};
+            return tal::Entry{one.outcome->said, std::string{toned(one.outcome->tone)}, {}, tal::Elide::end, false};
         }
         case Column::thrown: return tal::Entry{one.binned ? tal::text::date(one.binned->thrown, tal::text::Style::stamp) : std::string{}, one.aged ? "warn" : "", {}, tal::Elide::none, false};
         case Column::size: {

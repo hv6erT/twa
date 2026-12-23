@@ -88,6 +88,13 @@ public:
 
     [[nodiscard]] std::optional<std::vector<tal::Mark>> found(std::string_view name) const;
 
+    struct Reach {
+        std::size_t from = 0;
+        std::size_t upto = 0;
+    };
+
+    [[nodiscard]] std::vector<std::vector<Reach>> matches(std::string_view name) const;
+
     [[nodiscard]] bool admits(const tal::fs::Entry& one) const;
 
     [[nodiscard]] bool keeps(const tal::fs::Entry& one) const;
