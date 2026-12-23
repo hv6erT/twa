@@ -784,6 +784,8 @@
     "hint": "Enter zmienia w wierszu · spacja zaznacza wiersz (•) · Ctrl+C kopiuje zaznaczone wiersze · Alt+P przenosi je na wpisy zaznaczone w śledzonym panelu"
   },
   "operations": {
+    "checking-folder": "Sprawdzam folder „{}”…",
+    "checking-pasted": "Sprawdzam wklejane pliki…",
     "restore": {
       "one": "Przywracanie z kosza: {} element",
       "few": "Przywracanie z kosza: {} elementy",

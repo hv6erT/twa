@@ -174,8 +174,8 @@ void FileActions::say_read_only(const tal::Path& archive) {
 }
 
 // `entries` to go into the trash (for good: `erase`; `asking` always) among which stands a `.twa`:
-// in a library, the window that asks whether it is to be removed (`ask_about_den`); anywhere else they
-// go as any others (`throw_away`).
+// in a library, the window that asks whether it is to be removed (`ask_about_den`); anywhere else
+// they go as any others (`throw_away`).
 tal::Task<void> FileActions::weigh_den(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, bool erase, bool asking) {
     const tal::Path root = entries[*den_of(entries)].where.parent();
     bool library = false;
@@ -377,8 +377,8 @@ void FileActions::create_file() {
     if (card->make_file()) follow_naming(*card, NamingShown::What::creating);
 }
 
-// Follows the name given on the spot in `card` (renaming, or naming a new folder or file, as `doing`
-// says): each name entered is given (`give_name`), and how the naming stands is told as
+// Follows the name given on the spot in `card` (renaming, or naming a new folder or file, as
+// `doing` says): each name entered is given (`give_name`), and how the naming stands is told as
 // `NamingShown`, for the foot of the screen, until it ends.
 void FileActions::follow_naming(Card& card, NamingShown::What doing) {
     const std::weak_ptr<Card> held = card.weak_from_this();
@@ -964,6 +964,12 @@ void FileActions::show_sum() {
             });
     }
 
+    if (const std::shared_ptr<const std::string> waiting = waiting_.lock()) {
+        summary_.text = *waiting;
+
+        return;
+    }
+
     if (!note_.empty()) {
         summary_.text = note_;
 
@@ -1050,6 +1056,36 @@ void FileActions::stop(const std::shared_ptr<Operation>& one) {
 void FileActions::note(std::string text) {
     note_ = std::move(text);
     show_sum();
+}
+
+// `text` at the foot of the screen, before anything else there, while what is given back lives
+// (until `end_waiting`), once the wait it tells of has lasted long enough to be seen
+// (`tell_waiting`).
+std::shared_ptr<const std::string> FileActions::start_waiting(std::string text) {
+    auto told = std::make_shared<const std::string>(std::move(text));
+
+    works_.run(tell_waiting(told));
+
+    return told;
+}
+
+// Shows what `told` says a moment later, unless the wait is over by then: most are over at once.
+tal::Task<void> FileActions::tell_waiting(std::weak_ptr<const std::string> told) {
+    co_await tal::after(std::chrono::milliseconds{300});
+
+    if (told.expired()) co_return;
+
+    waiting_ = told;
+    show_sum();
+}
+
+// The wait `told` is over, and `told` let go: the foot says again what it said before.
+void FileActions::end_waiting(std::shared_ptr<const std::string>& told) {
+    const bool shown = waiting_.lock() == told;
+
+    told.reset();
+
+    if (shown) show_sum();
 }
 
 // What twa gave the clipboard, shown: the paths cut in the rows of every folder card, and the foot
@@ -1183,6 +1219,7 @@ tal::Task<void> FileActions::paste_into(tal::Port<tal::fs::Files> files, tal::Pa
     if (!held) co_return;
 
     const bool cut = held->how == tal::Handing::cut;
+    std::shared_ptr<const std::string> waiting = start_waiting(said::operations::checking_pasted());
     std::vector<tal::fs::Entry> entries;
 
     for (const tal::Path& one : held->paths) {
@@ -1201,6 +1238,8 @@ tal::Task<void> FileActions::paste_into(tal::Port<tal::fs::Files> files, tal::Pa
 
         entries.push_back(std::move(entry));
     }
+
+    end_waiting(waiting);
 
     if (entries.empty()) co_return;
 

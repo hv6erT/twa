@@ -767,6 +767,8 @@
     "hint": "Enter changes in the row · Space marks a row (•) · Ctrl+C copies the marked rows · Alt+P carries them onto the entries marked in the pane followed"
   },
   "operations": {
+    "checking-folder": "Checking the folder \"{}\"…",
+    "checking-pasted": "Checking the files pasted…",
     "restore": {
       "one": "Restoring {} item from the trash",
       "other": "Restoring {} items from the trash"

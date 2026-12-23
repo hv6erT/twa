@@ -262,6 +262,8 @@ public:
 
     [[nodiscard]] Found shelf() const { return shelf_.found(); }
 
+    [[nodiscard]] const Recognition* library_seen() const { return shelf_.recognition(); }
+
     [[nodiscard]] const TidyLog* interrupted() const { return shelf_.interrupted(); }
 
     void resume();

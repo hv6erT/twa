@@ -26,6 +26,7 @@
 #include "library.hpp"
 #include "options.hpp"
 #include "properties.hpp"
+#include "said.hpp"
 #include "screen.hpp"
 
 // The usual way through a library throws nothing: a missing file, folder or description is an
@@ -164,4 +165,173 @@ TRIAL("Quiet: the usual way through a library throws no trouble of the files") {
     }
 
     SAME(watching->thrown.size(), std::size_t{1});
+}
+
+namespace {
+
+// Files in memory of which those under /share answer only once woken, as on a server whose disks
+// sleep.
+struct Sleeping final : tal::fs::Memory {
+    // Lists as memory does, once awake.
+    tal::Task<std::vector<tal::fs::Entry>> list(const Path& folder) override {
+        const Path at = folder;
+
+        co_await wake(at);
+
+        tal::Task<std::vector<tal::fs::Entry>> work = Memory::list(at);
+
+        co_return co_await std::move(work);
+    }
+
+    // Looks as memory does, once awake.
+    tal::Task<std::optional<tal::fs::Entry>> look(const Path& one) override {
+        const Path at = one;
+
+        co_await wake(at);
+
+        tal::Task<std::optional<tal::fs::Entry>> work = Memory::look(at);
+
+        co_return co_await std::move(work);
+    }
+
+    // Reads as memory does, once awake.
+    tal::Task<std::optional<tal::Bytes>> read(const Path& file, tal::fs::Range part) override {
+        const Path at = file;
+
+        co_await wake(at);
+
+        tal::Task<std::optional<tal::Bytes>> work = Memory::read(at, part);
+
+        co_return co_await std::move(work);
+    }
+
+    bool asleep = false;
+
+private:
+    // Waits until `one` answers.
+    tal::Task<void> wake(Path one) {
+        while (asleep && one.within(Path{"/share"})) co_await tal::after(std::chrono::milliseconds{5});
+    }
+};
+
+// A library of films on a sleeping share and a text to be put into it, twa over them, its folder
+// card showing /home.
+struct Asleep {
+    // The library founded, the screen shown.
+    Asleep() : document(scene.time()) {
+        desk.memory = sleeping;
+        tal::defaults().set<tal::fs::Files>(sleeping);
+        desk.make_folder("/share/Filmy/Heat (1995)");
+        desk.write_file("/share/Filmy/Heat (1995)/Heat (1995).mkv", twa::trial::film_mkv());
+        desk.make_folder("/home");
+        desk.write_file("/home/a.txt", "text");
+        tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{sleeping}, Path{"/share/Filmy"}, twa::Library{}));
+        layers = &document.children().add<tal::Layers>();
+        screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{sleeping}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes}, tal::Port<tal::Desktop>{desk.desktop},
+                                               Path{"/home"}, std::nullopt, twa::trial::settings_of(desk));
+        (void)layers->open(screen);
+        scene.show(document);
+        screen->begin();
+        settle();
+        card().point("a.txt");
+        settle();
+    }
+
+    // The folder card shown.
+    [[nodiscard]] twa::FolderCard& card() const { return dynamic_cast<twa::FolderCard&>(*screen->workspace().panes()[0]->card()); }
+
+    // The window of a coming in on top, or none.
+    [[nodiscard]] twa::IntakeForm* window() const { return dynamic_cast<twa::IntakeForm*>(layers->top()); }
+
+    // Lets everything that can go on end.
+    void settle() {
+        QUIETED(desk.loop);
+        scene.wait(0ms);
+        QUIETED(desk.loop);
+    }
+
+    // Presses the key named `key`.
+    void press(const char* key) {
+        scene.press(*tal::Key::from_string(key));
+        settle();
+    }
+
+    Desk desk;
+    std::shared_ptr<Sleeping> sleeping = std::make_shared<Sleeping>();
+    Scene scene{{.screen = {140, 40}}};
+    tal::Document document;
+    tal::Layers* layers = nullptr;
+    std::shared_ptr<twa::Screen> screen;
+};
+
+}
+
+// A file pasted into a library the card shows: the window of its coming in opens while the disks of
+// the share still sleep, and stays once they wake. When the library was changed meanwhile (one of
+// music now), its window opens anew, as the disk says.
+TRIAL("Quiet: what comes into a library shown waits for no sleeping disk") {
+    for (const bool changed : {false, true}) {
+        Asleep twa;
+
+        twa.press("Ctrl+C");
+        twa.card().go(Path{"/share/Filmy"});
+        twa.settle();
+
+        OUGHT(twa.card().library_seen() != nullptr);
+
+        if (changed) tal::wait(twa.desk.loop, twa::rewrite_library(tal::Port<tal::fs::Files>{twa.sleeping}, Path{"/share/Filmy"}, twa::Library{twa::Holding::music}));
+
+        twa.sleeping->asleep = true;
+        twa.press("Ctrl+V");
+
+        twa::IntakeForm* const window = twa.window();
+
+        OUGHT(window != nullptr);
+        SAME(window->intake()->items().size(), std::size_t{1});
+        OUGHT(window->intake()->library().holding == twa::Holding::films);
+
+        twa.sleeping->asleep = false;
+
+        const twa::Holding holding = changed ? twa::Holding::music : twa::Holding::films;
+
+        UNTIL(twa.desk.loop, twa.window() != nullptr && twa.window()->intake()->library().holding == holding);
+        twa.settle();
+
+        OUGHT(twa.window() != nullptr && (changed || twa.window() == window));
+        OUGHT(twa.window()->intake()->library().holding == holding);
+        SAME(twa.window()->intake()->items().size(), std::size_t{1});
+
+        twa.press("Esc");
+
+        OUGHT(twa.window() == nullptr);
+    }
+}
+
+// A file sent to a library no card shows, its disks asleep: the foot says the folder is being
+// checked, and the window opens once they answer.
+TRIAL("Quiet: a folder no card shows is said to be checked while its disk sleeps") {
+    Asleep twa;
+    const std::string said = twa::said::operations::checking_folder("Filmy");
+
+    twa.screen->commands().find("copy-to")->run();
+    twa.settle();
+    twa.card().send_to("/share/Filmy");
+    UNTIL(twa.desk.loop, twa.card().sending()->there == twa::Sending::There::folder);
+    twa.settle();
+    twa.sleeping->asleep = true;
+    twa.press("Enter");
+
+    OUGHT(twa.window() == nullptr && !twa.card().sending().has_value());
+
+    UNTIL(twa.desk.loop, (twa.scene.wait(0ms), twa.scene.where(said).has_value()));
+
+    twa.sleeping->asleep = false;
+    UNTIL(twa.desk.loop, twa.window() != nullptr);
+    twa.settle();
+
+    SAME(twa.window()->intake()->items().size(), std::size_t{1});
+
+    twa.press("Esc");
+
+    OUGHT(!twa.scene.where(said).has_value());
 }

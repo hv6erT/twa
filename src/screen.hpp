@@ -281,6 +281,19 @@ private:
 
     void change_option(const OptionAsked& what);
 
+    struct Arriving {
+        std::weak_ptr<tal::Window> window{};
+        std::weak_ptr<Intake> intake{};
+        std::weak_ptr<MemoryIntake> gathering{};
+
+        [[nodiscard]] bool running() const;
+    };
+
+    [[nodiscard]] std::optional<std::pair<tal::Path, Shelf>> library_seen(const tal::Path& folder) const;
+
+    Arriving bring_in(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to, std::optional<Answer> clashing, tal::fs::Archives::Key key,
+                      const std::optional<std::pair<tal::Path, Shelf>>& found);
+
     [[nodiscard]] tal::Task<void> take_arrival(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to,
                                                std::optional<Answer> clashing = std::nullopt);
 

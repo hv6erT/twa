@@ -105,6 +105,8 @@ public:
 
     void ask_again(std::shared_ptr<Operation> one);
 
+    [[nodiscard]] tal::Task<void> tell_waiting(std::weak_ptr<const std::string> told);
+
     void show_sum();
 
     void stop(const std::shared_ptr<Operation>& one);
@@ -112,6 +114,10 @@ public:
     void queue_shelving(const std::shared_ptr<Operation>& one, std::size_t items, bool reviewing = false);
 
     void note(std::string text);
+
+    [[nodiscard]] std::shared_ptr<const std::string> start_waiting(std::string text);
+
+    void end_waiting(std::shared_ptr<const std::string>& told);
 
     void show_clipped();
 
@@ -172,6 +178,7 @@ private:
     std::size_t shelved_items_ = 0;
     bool shelved_review_ = false;
     std::string note_;
+    std::weak_ptr<const std::string> waiting_;
     std::vector<std::weak_ptr<Operation>> seen_ended_;
     std::weak_ptr<Operation> last_ended_;
     std::string ended_note_;

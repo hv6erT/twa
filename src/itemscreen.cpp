@@ -25,6 +25,19 @@
 
 namespace twa {
 
+namespace {
+
+// The library `folder` lies in, read from the disk (`shelf_of`); none too when it cannot be read.
+tal::Task<std::optional<std::pair<tal::Path, Shelf>>> shelf_told(tal::Port<tal::fs::Files> files, tal::Path folder) {
+    try {
+        co_return co_await shelf_of(files, folder);
+    } catch (const tal::Trouble&) {
+        co_return std::nullopt;
+    }
+}
+
+}
+
 // Entries `entries` copied or moved (`kind`) through `files` into the folder `to`: those of the
 // system's trash or of a library's trash straight into the queue, given back there (a move) or
 // copied under the names they had; into the trash, thrown away as by Del (`FileActions::trash`);
@@ -105,8 +118,8 @@ tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Fi
     const bool out_of_archive = kind == Operation::Kind::move && within_archive(entries.front().where);
 
     if (into_archive || out_of_archive) {
-        // An archive locked even against listing opens only with its password, asked for here; the key
-        // lasts until the operation holds it.
+        // An archive locked even against listing opens only with its password, asked for here; the
+        // key lasts until the operation holds it.
         const tal::Path inside_it = into_archive ? to : entries.front().where;
         const Clearance opening = co_await locks_->unlock_whole(files, archive_along(inside_it).value_or(inside_it));
 
@@ -169,18 +182,66 @@ tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Fi
         }
     }
 
-    std::optional<std::pair<tal::Path, Shelf>> found;
+    // The window waits for no disk when a card shows the library already: a share whose disks sleep
+    // answers after seconds. What the disk says is compared after, and a library changed since
+    // opens its window anew.
+    std::optional<std::pair<tal::Path, Shelf>> found = library_seen(to);
+    const bool seen = found.has_value();
 
-    try {
-        found = co_await shelf_of(files, to);
-    } catch (const tal::Trouble&) {
+    if (!seen) {
+        std::shared_ptr<const std::string> waiting = actions_->start_waiting(said::operations::checking_folder(to.name().empty() ? to.text() : std::string{to.name()}));
+
+        found = co_await shelf_told(files, to);
+        actions_->end_waiting(waiting);
     }
 
+    const Arriving arriving = bring_in(kind, files, entries, to, clashing, key, found);
+
+    if (!seen) co_return;
+
+    std::optional<std::pair<tal::Path, Shelf>> told = co_await shelf_told(files, to);
+
+    if (told && told->first.same(found->first)) told->second.library.folded = found->second.library.folded;
+
+    const std::shared_ptr<tal::Window> window = arriving.window.lock();
+
+    if (!told || told == found || window == nullptr || window->parent() == nullptr || arriving.running()) co_return;
+
+    window->close();
+    (void)bring_in(kind, std::move(files), std::move(entries), std::move(to), clashing, std::move(key), told);
+}
+
+// The library `folder` lies in, as a folder card shows it already; none when no card does.
+std::optional<std::pair<tal::Path, Shelf>> Screen::library_seen(const tal::Path& folder) const {
+    for (const Card* one : workspace_->cards()) {
+        const auto* card = dynamic_cast<const FolderCard*>(one);
+        const Recognition* known = card != nullptr ? card->library_seen() : nullptr;
+
+        if (known != nullptr && (folder.same(known->root()) || folder.within(known->root()))) return std::pair{known->root(), Shelf{Found::library, known->library(), {}}};
+    }
+
+    return std::nullopt;
+}
+
+// Whether the coming in shown by the window carries in already.
+bool Screen::Arriving::running() const {
+    const std::shared_ptr<Intake> one = intake.lock();
+    const std::shared_ptr<MemoryIntake> other = gathering.lock();
+
+    return (one != nullptr && one->running()) || (other != nullptr && other->running());
+}
+
+// `entries` copied or moved (`kind`) into the folder `to`, which lies in the library `found` or in
+// none: into a library, from one folder outside it, by the window of their coming in, the one
+// given; anything else straight into the queue (`clashing` settles its clashes ahead, `key` is
+// held while it lasts). See `take_arrival`.
+Screen::Arriving Screen::bring_in(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to, std::optional<Answer> clashing, tal::fs::Archives::Key key,
+                                  const std::optional<std::pair<tal::Path, Shelf>>& found) {
     const bool library = found && found->second.found == Found::library;
 
     if (library) std::erase_if(entries, [this](const tal::fs::Entry& one) { return operations_->occupies(one.where); });
 
-    if (entries.empty()) co_return;
+    if (entries.empty()) return Arriving{};
 
     const bool music = library && found->second.library.holding == Holding::music;
     const tal::Path from = entries.empty() ? tal::Path{} : entries.front().where.parent();
@@ -196,16 +257,15 @@ tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Fi
 
         if (made != nullptr && clashing) made->settle_clashes(*clashing);
 
-        co_return;
+        return Arriving{};
     }
 
     if (found->second.library.holding == Holding::memories) {
         auto gathering = std::make_shared<MemoryIntake>(files, found->first, found->second.library, kind, from, std::move(entries), Reads{options_->reads(false), options_->reads(true)});
 
         listen_to_gathering(gathering);
-        open_gathering(gathering);
 
-        co_return;
+        return Arriving{open_gathering(gathering), {}, gathering};
     }
 
     auto recognition = std::make_shared<Recognition>(files, found->first, found->second.library);
@@ -218,7 +278,8 @@ tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Fi
                                            music ? consulted(true) : std::vector<std::shared_ptr<Source>>{});
 
     listen_to_intake(intake);
-    open_intake(intake);
+
+    return Arriving{open_intake(intake), intake, {}};
 }
 
 // Hears the coming in or the review `intake` once, whichever windows show it: its steps go to the
@@ -271,11 +332,12 @@ void Screen::listen_to_gathering(const std::shared_ptr<MemoryIntake>& intake) {
 
 // The window of the coming in `intake` (or of the review of a library, with its `suggestions`), the
 // one made. The intake is held while the window is open and, once it carries in, until its steps go
-// to the queue, the foot of the screen saying how it goes (`FileActions::queue_shelving`), or why they
-// could not be worked out; closed without carrying in, until it is dismissed (`Intake::dismiss`),
-// what was decided in it kept. What a suggestion misses goes to the clipboard (`copy_missing`), and
-// its item asked for in the panel is shown in the active folder card, the cursor on it; the crew of
-// IMDb's films asked for opens the window of IMDb's files to add it (`ask_imdb`).
+// to the queue, the foot of the screen saying how it goes (`FileActions::queue_shelving`), or why
+// they could not be worked out; closed without carrying in, until it is dismissed
+// (`Intake::dismiss`), what was decided in it kept. What a suggestion misses goes to the clipboard
+// (`copy_missing`), and its item asked for in the panel is shown in the active folder card, the
+// cursor on it; the crew of IMDb's films asked for opens the window of IMDb's files to add it
+// (`ask_imdb`).
 std::shared_ptr<IntakeForm> Screen::open_intake(const std::shared_ptr<Intake>& intake, std::shared_ptr<Suggestions> suggestions) {
     auto form = std::make_shared<IntakeForm>(intake, std::move(suggestions));
     const std::weak_ptr<Intake> held = intake;
@@ -347,8 +409,8 @@ tal::Task<void> Screen::let_go_intake(std::weak_ptr<Intake> intake) {
 
 // The address `typed` given for the item at `where` in its card (`LinkGiven`): the review of the
 // library it is in opens (as Alt+U does, `begin_review`), and once it is read (`review_step`) the
-// address is searched for that item in its pane (`IntakeForm::seek_typed`); nothing outside a library
-// or in one of memories, and nothing for an item the review does not hold.
+// address is searched for that item in its pane (`IntakeForm::seek_typed`); nothing outside a
+// library or in one of memories, and nothing for an item the review does not hold.
 tal::Task<void> Screen::seek_link(tal::Path where, std::string typed) {
     std::optional<std::pair<tal::Path, Shelf>> found;
 
@@ -407,11 +469,11 @@ void Screen::review_library() {
     (void)show_review(begin_review(found->first, found->second));
 }
 
-// The review of the library `library` at `root` in the list of tasks: the one there is, not stopped,
-// else a new one (`Operations::review`). Of films and music the review of the whole library
-// (`Intake` under review) by the sieve and the furnishing of the options and what the library asks
-// to report, with its suggestions (`Suggestions`, films with IMDb); of memories, by days
-// (`MemoryIntake`). It reads in the background; the screen hears it once (`listen_to_intake`,
+// The review of the library `library` at `root` in the list of tasks: the one there is, not
+// stopped, else a new one (`Operations::review`). Of films and music the review of the whole
+// library (`Intake` under review) by the sieve and the furnishing of the options and what the
+// library asks to report, with its suggestions (`Suggestions`, films with IMDb); of memories, by
+// days (`MemoryIntake`). It reads in the background; the screen hears it once (`listen_to_intake`,
 // `listen_to_gathering`).
 std::shared_ptr<Operation> Screen::begin_review(const tal::Path& root, const Library& library) {
     if (std::shared_ptr<Operation> held = review_of(root)) return held;
@@ -439,9 +501,9 @@ std::shared_ptr<Operation> Screen::begin_review(const tal::Path& root, const Lib
     return operations_->review(std::make_shared<IntakeReading>(intake, std::make_shared<Suggestions>(intake, music ? nullptr : imdb)));
 }
 
-// The window of the review `one` (`open_intake`, `open_gathering`), on what it has read so far: the one open,
-// else a new one, which closes with the review stopped or taken off the list (`prune_reviews`).
-// None once the review let go of what it read.
+// The window of the review `one` (`open_intake`, `open_gathering`), on what it has read so far: the
+// one open, else a new one, which closes with the review stopped or taken off the list
+// (`prune_reviews`). None once the review let go of what it read.
 std::shared_ptr<tal::Form> Screen::show_review(const std::shared_ptr<Operation>& one) {
     for (const auto& [review, window] : review_windows_)
         if (review.lock() == one)

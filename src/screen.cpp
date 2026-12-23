@@ -116,8 +116,8 @@ public:
     // A line between choices.
     void add_separator() { menu_->add_separator(); }
 
-    // The buttons of `actions` at the foot of the menu, their icons alone (`tal::Menu::strip`), their
-    // keys bound to the popup; run, each closes it.
+    // The buttons of `actions` at the foot of the menu, their icons alone (`tal::Menu::strip`),
+    // their keys bound to the popup; run, each closes it.
     void strip(std::vector<std::shared_ptr<tal::Action>> actions) {
         for (const std::shared_ptr<tal::Action>& one : actions) {
             bind(one);
@@ -1474,8 +1474,8 @@ void Screen::show_card_menu(Card& card, tal::Spot at) {
 
 // The menu of the columns of the folder `card` shows, asked for at `at` (the right button on the
 // titles of the columns): Size, Modified, Created and Attributes, each checked while it shows, a
-// choice showing it or not in this folder alone (`FolderCard::set_columns`), then "As in the options",
-// checked while the folder has no columns of its own, which gives it the options' again.
+// choice showing it or not in this folder alone (`FolderCard::set_columns`), then "As in the
+// options", checked while the folder has no columns of its own, which gives it the options' again.
 void Screen::show_column_menu(FolderCard& card, tal::Spot at) {
     const std::weak_ptr<Card> held = card.weak_from_this();
     const Columns now = card.columns();
@@ -1962,9 +1962,10 @@ tal::Task<void> Screen::spawn(tal::Command command, tal::Path file) {
 }
 
 // Waits for the opening of `file` by `work` and carries out the answer: nothing more once it
-// opened; the window "Open with" for a type no program opens (`offer_programs`); a window saying there is
-// no graphical session; a console card for a program that runs on a terminal. A window says why the
-// file did not open; the system's window for choosing closed without a choice does nothing.
+// opened; the window "Open with" for a type no program opens (`offer_programs`); a window saying
+// there is no graphical session; a console card for a program that runs on a terminal. A window
+// says why the file did not open; the system's window for choosing closed without a choice does
+// nothing.
 tal::Task<void> Screen::await_opening(tal::Path file, tal::Task<tal::Opened> work) {
     std::string trouble;
 
@@ -2004,8 +2005,8 @@ void Screen::say_refused(const tal::Path& file, const std::string& why) {
 }
 
 // Ctrl+F: the line of the filter in the view of the active folder card (not this computer), with
-// the options of the filter used last (`FolderView::open_filter`); in a card of media properties, its
-// field of the filter (`PropertiesView::focus_filter`).
+// the options of the filter used last (`FolderView::open_filter`); in a card of media properties,
+// its field of the filter (`PropertiesView::focus_filter`).
 void Screen::show_filter() {
     Pane* pane = workspace_->active();
 
@@ -2140,8 +2141,8 @@ void Screen::show_side(PropertiesCard& card, const tal::fs::Entry& entry) {
 
 // An operation of the queue asked about in its card (`TaskAsked`): stopping it
 // (`FileActions::stop`), its menu (`show_task_menu`), its target (`Operation::destination`) as a
-// folder card in the active pane, or opening it: the window of a review (`show_review`), the history
-// of the library of a tidying (`LibraryDesk::show_history`).
+// folder card in the active pane, or opening it: the window of a review (`show_review`), the
+// history of the library of a tidying (`LibraryDesk::show_history`).
 void Screen::answer_task(const TaskAsked& what) {
     if (what.operation == nullptr) return;
 
@@ -2725,9 +2726,9 @@ void Screen::begin_sending(FolderCard& card, Sent what, std::vector<tal::fs::Ent
 }
 
 // The sending `given` by the line of a card: what it sends copied (unpacked) or moved (restored)
-// into its target, in the queue (`queue`), the folder made first when it is not there (an archive
-// that does not even list without its password is there; `take_arrival` asks for it); "When already
-// there" settles the clashes ahead.
+// into its target, in the queue (`queue`), the folder made first when it is not there (asked of the
+// disk only when the card has not seen it; an archive that does not even list without its password
+// is there; `take_arrival` asks for it); "When already there" settles the clashes ahead.
 tal::Task<void> Screen::give_sending(Sending given) {
     const Operation::Kind kind = given.what == Sent::copy || given.what == Sent::unpack ? Operation::Kind::copy : Operation::Kind::move;
     std::vector<tal::fs::Entry> entries = given.whole ? std::move(given.inside) : std::move(given.entries);
@@ -2736,12 +2737,14 @@ tal::Task<void> Screen::give_sending(Sending given) {
                                            : given.clashing == Clashing::skip  ? std::optional<Answer>{Answer::skip}
                                            : given.clashing == Clashing::both  ? std::optional<Answer>{Answer::both}
                                                                                : std::nullopt;
-    bool there = false;
+    bool there = given.there == Sending::There::folder;
 
     try {
-        tal::Task<std::optional<tal::fs::Entry>> looking = given.files->look(to);
+        if (!there) {
+            tal::Task<std::optional<tal::fs::Entry>> looking = given.files->look(to);
 
-        there = (co_await std::move(looking)).has_value();
+            there = (co_await std::move(looking)).has_value();
+        }
     } catch (const tal::Trouble& why) {
         there = why.kind() == tal::Kind::denied && archive_along(to).has_value();
     }
@@ -3065,8 +3068,8 @@ tal::Task<void> Screen::eject_volume(tal::fs::Volume volume) {
     }
 }
 
-// The window "Eject" saying `why` the volume stays: "Try again", which has the focus, ejects it once
-// more (`eject_volume`); OK leaves it.
+// The window "Eject" saying `why` the volume stays: "Try again", which has the focus, ejects it
+// once more (`eject_volume`); OK leaves it.
 void Screen::offer_eject_again(tal::fs::Volume volume, std::string why) {
     auto again = std::make_shared<tal::Action>(said::forms::eject_retry());
     auto ok = std::make_shared<tal::Action>("OK");
@@ -3232,8 +3235,9 @@ tal::Task<void> Screen::give_packing(Sending given, std::optional<tal::archive::
 }
 
 // The archive of `job` written anew in the queue (`Operations::rewrite`), its password asked for
-// first when it is encrypted and no card knows it (`ArchiveLocks::unlock_whole`), as it is encrypted
-// by it again; the operation holds the key while it lasts. None when the window is cancelled.
+// first when it is encrypted and no card knows it (`ArchiveLocks::unlock_whole`), as it is
+// encrypted by it again; the operation holds the key while it lasts. None when the window is
+// cancelled.
 tal::Task<std::shared_ptr<Operation>> Screen::rewrite(tal::Port<tal::fs::Files> files, Rewrite job) {
     Clearance clearance = co_await locks_->unlock_whole(files, job.archive);
 
