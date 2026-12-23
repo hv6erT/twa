@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <memory>
 #include <optional>
@@ -576,6 +577,10 @@ private:
 
     void rename_anew();
 
+    void read_facts();
+
+    [[nodiscard]] tal::Task<void> read_facts_of(std::shared_ptr<std::deque<std::size_t>> waiting, std::shared_ptr<SeriesRead> series, bool pictures);
+
     [[nodiscard]] tal::Task<void> read_neighbours(std::vector<tal::Path> folders, std::uint64_t generation);
 
     void tell_renaming() const;
@@ -651,12 +656,16 @@ private:
     std::optional<Renaming> renaming_;
     std::vector<NewName> new_names_;
     std::vector<std::string> coming_marks_;
+    bool facts_begun_ = false;
+    bool facts_pictured_ = false;
+    std::chrono::steady_clock::time_point facts_shown_{};
     std::optional<std::uint64_t> target_room_;
     std::uint64_t targeting_ = 0;
     std::vector<std::string> home_marks_;
     std::optional<tal::Path> returning_;
     bool narrow_ = false;
     tal::Scope targets_;
+    tal::Scope facts_;
     bool stale_ = false;
     std::optional<std::string> stale_cursor_;
     tal::Hooks parts_;

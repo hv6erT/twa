@@ -973,9 +973,10 @@ void ItemPane::page(int pages) {
 // The seeking of the item `one` in the pane (none for no item): a film or a series that can go in,
 // of a library of films whose sources are known, is sought at them (`WorkSeeking`, kept by the
 // place of the item so that going back to it finds it as it was left, made anew while it was not
-// searched yet and what the sources said of the item changed), its parts shown under the
-// head (`SeekSection`, `ResultsSection`, `DetailSection`); for anything else they are not there. A
-// work found by a link typed in the search takes the focus to the results, for Enter to choose it.
+// searched yet and what the sources said of the item changed, or it was made before the item was
+// recognized), its parts shown under the head (`SeekSection`, `ResultsSection`, `DetailSection`);
+// for anything else they are not there. A work found by a link typed in the search takes the focus
+// to the results, for Enter to choose it.
 void ItemPane::seek_item(const Intake::Item* one) {
     const Intake& intake = *intake_;
     const Recognition* recognition = intake.recognition().get();
@@ -985,7 +986,7 @@ void ItemPane::seek_item(const Intake::Item* one) {
     if (one != nullptr && one->kept == Kept::none && intake.library().holding == Holding::films && inquiry != nullptr) {
         std::unique_ptr<WorkSeeking>& held = seekings_[one->entry.where.text()];
         const Recognized& known = one->undecided ? one->found : one->known;
-        const bool stale = held != nullptr && held->searches() == 0 && !held->searching() && held->known().consulted != known.consulted;
+        const bool stale = held != nullptr && held->searches() == 0 && !held->searching() && (held->known().consulted != known.consulted || (held->title().empty() && !known.name.title.empty()));
 
         if (held == nullptr || stale) {
             if (held.get() == seeking_) {
@@ -1045,8 +1046,9 @@ void ItemPane::seek_item(const Intake::Item* one) {
 // in, of a library of music with its sources, is sought at MusicBrainz (`AlbumSeeking`, by the
 // clues its recognition asked by, else by its artist and title, weighed by its tracks; kept by the
 // place of the item, made anew while it was not searched yet and the releases its recognition found
-// changed), its parts shown under the head (`AlbumSeekSection`, `ReleasesSection`,
-// `TracksSection`); for anything else they are not there.
+// changed, or it was made before the item was recognized, with nothing to ask by), its parts shown
+// under the head (`AlbumSeekSection`, `ReleasesSection`, `TracksSection`); for anything else they
+// are not there.
 void ItemPane::seek_album(const Intake::Item* one) {
     Intake& intake = *intake_;
     const bool wanted_here = one != nullptr && one->kept == Kept::none && intake.library().holding == Holding::music && one->known.albums == 0;
@@ -1059,7 +1061,8 @@ void ItemPane::seek_album(const Intake::Item* one) {
         std::unique_ptr<AlbumSeeking>& held = albums_[one->entry.where.text()];
         const bool done = one->album && one->album->done;
         const std::size_t releases = done ? one->album->releases.size() : 0;
-        const bool stale = held != nullptr && held->searches() == 0 && !held->searching() && (held->answered() != done || held->found().size() != releases);
+        const bool named_now = held != nullptr && held->artist().empty() && held->album().empty() && !(one->album ? one->album->clues.album : one->known.name.title).empty();
+        const bool stale = held != nullptr && held->searches() == 0 && !held->searching() && (held->answered() != done || held->found().size() != releases || named_now);
 
         album_asking_ = one->album && !done;
 

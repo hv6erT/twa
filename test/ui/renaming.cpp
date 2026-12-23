@@ -21,6 +21,7 @@
 #include "tal/testing.hpp"
 
 #include "desk.hpp"
+#include "facts.hpp"
 #include "filter.hpp"
 #include "folder.hpp"
 #include "library.hpp"
@@ -435,6 +436,74 @@ TRIAL("Renaming: entries found in depth") {
     SAME(shown.folder().names(), (std::vector<std::string>{"..", "A/film A.mkv", "B/film B.mkv"}));
 }
 
+// A mask that asks for the tags of sounds has them read, and only then; the names come as they are,
+// one that lacks a tag wrong until the mask says what stands in its place. The list offers the
+// fields of each kind of file in a list of their own, ← going back from it.
+TRIAL("Renaming: by the tags of sounds") {
+    Desk desk;
+    Scene scene{{.screen = {110, 30}}};
+
+    desk.write_file("/home/x.mp3", twa::trial::mp3({{"TPE1", "Kult"}, {"TIT2", "Arahja"}, {"TRCK", "3"}}));
+    desk.write_file("/home/y.mp3", twa::trial::mp3({{"TIT2", "Wódka"}, {"TRCK", "12"}}));
+
+    Shown shown{desk, scene};
+
+    shown.rename({"x.mp3", "y.mp3"});
+
+    const std::vector<std::optional<twa::Facts>>& facts = shown.folder().renaming()->facts;
+
+    OUGHT(!facts[0] && !facts[1]);
+
+    shown.line().mask().text = std::string{};
+    shown.settle();
+    shown.press(Key{Code::down});
+
+    OUGHT(scene.where(said::music()).has_value() && scene.where(said::films()).has_value());
+
+    for (int once = 0; once < 7; ++once) shown.press(Key{Code::down});
+
+    shown.press(Key{Code::right});
+
+    OUGHT(scene.where("[" + twa::fact_said(twa::Fact::album_artist) + "]").has_value());
+
+    shown.press(Key{Code::enter});
+
+    SAME(*shown.line().mask().text, "[" + twa::fact_said(twa::Fact::track) + "]");
+
+    shown.press(Key{Code::down});
+
+    for (int once = 0; once < 9; ++once) shown.press(Key{Code::down});
+
+    shown.press(Key{Code::enter});
+
+    OUGHT(scene.where("[" + twa::fact_said(twa::Fact::resolution) + "]").has_value());
+
+    shown.press(Key{Code::left});
+
+    OUGHT(scene.where(said::music()).has_value() && !scene.where("[" + twa::fact_said(twa::Fact::resolution) + "]").has_value());
+
+    shown.press(Key{Code::escape});
+
+    OUGHT(!scene.where(said::music()).has_value() && shown.view().rename_line() != nullptr);
+
+    shown.line().mask().text = std::string{"[numer] [wykonawca] - [tytuł][E]"};
+    shown.settle();
+
+    SAME(shown.cell("x.mp3", 1).text, std::string{"03 Kult - Arahja.mp3"});
+    SAME(shown.cell("y.mp3", 1).part, std::string{"bad"});
+    SAME(shown.line().summed(), said::conflicts(1, "1"));
+
+    shown.line().mask().text = std::string{"[numer] [wykonawca|?] - [tytuł][E]"};
+    shown.settle();
+    shown.line().mask().text = std::string{"[numer] [wykonawca|Ktoś] - [tytuł][E]"};
+    shown.settle();
+    shown.press(Key{Code::enter});
+
+    OUGHT(shown.view().rename_line() == nullptr);
+    OUGHT(tal::wait(desk.loop, desk.memory->look(Path{"/home/03 Kult - Arahja.mp3"})).has_value());
+    OUGHT(tal::wait(desk.loop, desk.memory->look(Path{"/home/12 Ktoś - Wódka.mp3"})).has_value());
+}
+
 // In an archive twa writes the entries marked are renamed at once by writing it anew, places
 // changed and all.
 TRIAL("Renaming: in an archive") {
@@ -468,4 +537,11 @@ TRIAL("Renaming: in an archive") {
 
     SAME(first ? tal::text::of(*first) : std::string{}, std::string{"two"});
     SAME(shown.folder().marks().size(), std::size_t{2});
+
+    shown.press(naming);
+    shown.line().mask().text = std::string{"[tytuł][E]"};
+    shown.settle();
+
+    SAME(shown.line().summed(), said::archived());
+    OUGHT(shown.line().mask().has_class("wrong"));
 }

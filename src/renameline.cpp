@@ -5,6 +5,7 @@
 
 #include "tal/key.hpp"
 #include "tal/menu.hpp"
+#include "tal/text.hpp"
 
 #include "said.hpp"
 
@@ -130,7 +131,7 @@ void RenameLine::show() {
     counted.start = rules.start;
     counted.step = rules.step;
     counted.digits = rules.digits;
-    turn(mask_, "wrong", !rules_fault(masked).empty());
+    turn(mask_, "wrong", !rules_fault(masked).empty() || (one.archived && !facts_wanted(rules).empty()));
     turn(field(Entry::find), "wrong", !rules_fault(found).empty());
 
     for (const Entry each : {Entry::start, Entry::step, Entry::digits}) turn(field(each), "wrong", !rules_fault(counted).empty());
@@ -312,47 +313,97 @@ void RenameLine::step_focus(bool back) {
     round[(now + (back ? round.size() - 1 : 1)) % round.size()]->focus();
 }
 
-// Drops down over the mask the fields it may have, each with what it stands for, and the masks used
-// before: a field chosen goes in where the cursor is, a mask takes the place of the one typed.
-void RenameLine::drop_list() {
+// Drops down over the mask the fields it may have, each with what it stands for, a position for each
+// kind of file with fields of its own (`mask_groups`), and the masks used before; or with `group` the
+// fields of that kind alone. A field chosen goes in where the cursor is, a mask takes the place of
+// the one typed; Enter or → on a kind opens its list in place of this one, and ← goes back.
+void RenameLine::drop_list(std::optional<std::size_t> group) {
+    if (!card_->renaming()) return;
+
     auto list = std::make_shared<tal::Window>(std::string{}, tal::Modal::yes);
     tal::Menu& menu = list->children().add<tal::Menu>();
     const std::weak_ptr<tal::Window> held = list;
-    const std::vector<std::string> recent = card_->renaming()->recent;
-    const std::vector<MaskField> all = mask_fields();
-    std::size_t widest = 0;
-    const int rows = static_cast<int>(all.size() + recent.size()) + (recent.empty() ? 0 : 1);
+    const std::vector<MaskGroup> groups = mask_groups();
+    const std::vector<MaskField> fields = group ? groups.at(*group).fields : mask_fields();
+    const std::vector<std::string> recent = group ? std::vector<std::string>{} : card_->renaming()->recent;
+    const std::string typed = *mask_->text;
+    const std::size_t at = std::min<std::size_t>(*mask_->cursor, typed.size());
+    std::vector<const tal::Node*> kinds;
+    int widest = 0;
+    int rows = 0;
 
-    list_hooks_ = tal::Hooks{};
+    // One of the list before may be what led here.
+    spent_hooks_ = std::exchange(list_hooks_, tal::Hooks{});
     list->add_class("popup");
     list->add_class("offers");
 
-    const auto add = [&](std::string text, std::string mask, std::size_t cursor) {
+    const auto close = [held] {
+        if (const std::shared_ptr<tal::Window> open = held.lock()) open->close();
+    };
+    const auto add = [&](std::string text) {
         auto made = std::make_shared<tal::Action>(std::move(text));
 
         menu.add(made);
         list->bind(made);
-        list_hooks_.add(made->on<tal::Run>([this, held, mask = std::move(mask), cursor](tal::Run&) {
+        ++rows;
+
+        return made;
+    };
+    const auto add_mask = [&](std::string text, std::string mask, std::size_t cursor) {
+        list_hooks_.add(add(std::move(text))->on<tal::Run>([this, close, mask = std::move(mask), cursor](tal::Run&) {
             mask_->text = mask;
             mask_->cursor = cursor;
-
-            if (const std::shared_ptr<tal::Window> open = held.lock()) open->close();
-
+            close();
             mask_->focus();
         }));
     };
+    const auto separate = [&] {
+        menu.add_separator();
+        ++rows;
+    };
 
-    for (const MaskField& one : all) widest = std::max(widest, one.text.size());
+    for (const MaskField& one : fields) widest = std::max(widest, tal::text::width(one.text));
 
-    const std::string typed = *mask_->text;
-    const std::size_t at = std::min<std::size_t>(*mask_->cursor, typed.size());
+    for (const MaskField& one : fields) {
+        const std::string room = one.said.empty() ? std::string{} : std::string(static_cast<std::size_t>(widest + 2 - tal::text::width(one.text)), ' ') + one.said;
 
-    for (const MaskField& one : all) add(one.text + std::string(widest + 2 - one.text.size(), ' ') + one.said, typed.substr(0, at) + one.text + typed.substr(at), at + one.text.size());
+        add_mask(one.text + room, typed.substr(0, at) + one.text + typed.substr(at), at + one.text.size());
+    }
 
-    if (!recent.empty()) menu.add_separator();
+    if (!group) {
+        separate();
 
-    for (const std::string& one : recent) add("↶  " + one, one, one.size());
+        for (std::size_t kind = 0; kind < groups.size(); ++kind) {
+            list_hooks_.add(add(groups[kind].said + " " + std::string{glyph("menu.more")})->on<tal::Run>([this, close, kind](tal::Run&) {
+                close();
+                drop_list(kind);
+            }));
 
+            const tal::Node* last = nullptr;
+
+            for (const tal::Node& one : menu.children()) last = &one;
+
+            kinds.push_back(last);
+        }
+    }
+
+    if (!recent.empty()) separate();
+
+    for (const std::string& one : recent) add_mask("↶  " + one, one, one.size());
+
+    list_hooks_.add(list->on<tal::KeyEvent>([this, close, group, kinds](tal::KeyEvent& what) {
+        const auto kind = std::find_if(kinds.begin(), kinds.end(), [](const tal::Node* one) { return one->focused(); });
+
+        if (what.key == tal::Key{tal::Code::left} && group) {
+            what.take();
+            close();
+            drop_list();
+        } else if (what.key == tal::Key{tal::Code::right} && kind != kinds.end()) {
+            what.take();
+            close();
+            drop_list(static_cast<std::size_t>(kind - kinds.begin()));
+        }
+    }));
     drop_above(*mask_, std::move(list), rows);
 }
 

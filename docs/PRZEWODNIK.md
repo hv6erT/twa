@@ -161,6 +161,18 @@ listę razem z ostatnio użytymi maskami):
 - `[P]` nazwa folderu, w którym leży pozycja,
 - `[[` zwykły nawias.
 
+Maska może też pytać o to, co twa wie o pliku. Lista pod ↓ ma te pola pod „Muzyka”, „Zdjęcia”
+i „Filmy i seriale”; polskie i angielskie nazwy działają zawsze:
+
+- muzyka, z tagów: `[tytuł]`, `[wykonawca]`, `[album]`, `[wykonawca albumu]`, `[gatunek]`, `[rok]`,
+  `[numer]` (07; `[numer:1]` bez zera), `[płyta]`,
+- zdjęcia, z EXIF: `[wykonano]` albo `[wykonano:RRRR-MM-DD hhmmss]`, `[aparat]`,
+- filmy, odcinki i ich napisy, z opisu .nfo obok, a gdy go brak, z nazwy: `[tytuł]`, `[rok]`,
+  `[sezon]`, `[odcinek]`, `[tytuł odcinka]`, a z samego obrazu `[rozdzielczość]`.
+
+Pliki czytają się w tle, dopiero gdy maska o nie pyta. Pozycja, której czegoś brakuje, jest czerwona;
+`[wykonawca|Nieznany]` wstawia wtedy tekst po kresce, a `[rok|]` nic. W archiwum tych pól nie ma.
+
 „⋯” (Alt+S) rozwija reguły, które działają po masce: znajdź i zamień w nazwie bez rozszerzenia
 („.*” to wyrażenie z grupami `$1`, `$2`, „Aa” rozróżnia wielkość liter), wielkość liter nazwy
 i rozszerzenia oraz początek, krok i liczbę cyfr licznika. Nazwa, która się powtarza, jest zajęta

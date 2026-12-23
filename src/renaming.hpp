@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -15,6 +16,7 @@
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 
+#include "facts.hpp"
 #include "forms.hpp"
 #include "operations.hpp"
 #include "sending.hpp"
@@ -42,6 +44,7 @@ struct NewName {
     std::string name;
     std::string flaw{};
     bool changed = false;
+    bool awaited = false;
 
     friend bool operator==(const NewName&, const NewName&) = default;
 };
@@ -61,6 +64,8 @@ struct Renaming {
     std::vector<std::string> recent{};
     std::map<std::string, std::vector<std::string>> held{};
     bool reading = false;
+    bool archived = false;
+    std::vector<std::optional<Facts>> facts{};
     tal::Path under{};
 };
 
@@ -74,6 +79,10 @@ struct RenamingGiven : tal::Event {
 };
 
 [[nodiscard]] std::string rules_fault(const RenameRules& rules);
+
+[[nodiscard]] std::string renaming_fault(const Renaming& one);
+
+[[nodiscard]] std::set<Fact> facts_wanted(const RenameRules& rules);
 
 [[nodiscard]] std::vector<NewName> new_names(const Renaming& one, bool windows = windows_names);
 
@@ -96,6 +105,13 @@ struct MaskField {
     std::string said;
 };
 
+struct MaskGroup {
+    std::string said;
+    std::vector<MaskField> fields;
+};
+
 [[nodiscard]] std::vector<MaskField> mask_fields();
+
+[[nodiscard]] std::vector<MaskGroup> mask_groups();
 
 }

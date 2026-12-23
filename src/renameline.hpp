@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -50,7 +51,7 @@ private:
 
     void step_focus(bool back);
 
-    void drop_list();
+    void drop_list(std::optional<std::size_t> group = std::nullopt);
 
     std::shared_ptr<FolderCard> card_;
     int width_;
@@ -68,6 +69,7 @@ private:
     tal::Hooks hooks_;
     tal::Hooks rules_hooks_;
     tal::Hooks list_hooks_;
+    tal::Hooks spent_hooks_;
 };
 
 void drop_above(tal::Node& from, std::shared_ptr<tal::Window> list, int rows);

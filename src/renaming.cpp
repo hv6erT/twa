@@ -1,6 +1,7 @@
 #include "renaming.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <chrono>
 #include <ctime>
@@ -10,6 +11,7 @@
 #include "tal/text.hpp"
 
 #include "filter.hpp"
+#include "library.hpp"
 #include "said.hpp"
 
 namespace twa {
@@ -18,6 +20,9 @@ namespace {
 
 // The name an entry goes under for a moment while names change places begins with this.
 constexpr std::string_view passing = ".twa-rename-";
+
+// The form of a moment when a field gives none.
+constexpr std::string_view year_first = "RRRR-MM-DD";
 
 // Whether `one` is a folder or a link to one.
 bool foldered(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder); }
@@ -35,12 +40,15 @@ std::string ending_of(const std::string& name, bool folder) {
 
 // A part of a mask: text as it stands, or a field.
 struct Part {
-    enum class Kind { text, name, extension, counter, date, folder };
+    enum class Kind { text, name, extension, counter, date, folder, fact };
 
     Kind kind = Kind::text;
     std::string text{};
     std::size_t from = 1;
     std::optional<std::size_t> upto{};
+    Fact fact = Fact::title;
+    std::size_t digits = 1;
+    std::optional<std::string> instead{};
 };
 
 // A mask taken apart, or why it cannot be.
@@ -85,9 +93,50 @@ bool ranged(std::string_view text, Part& one) {
     return true;
 }
 
+// The field of what is known of an entry (`Fact`) between the brackets, `text`: its word, after ":"
+// how it is written (the digits of a number, the form of a moment) and after "|" what stands in its
+// place where it is not known; none when there is no such field.
+std::optional<Part> fact_field(std::string_view text) {
+    const std::size_t bar = text.find('|');
+    const std::string_view field = text.substr(0, bar);
+    const std::size_t colon = field.find(':');
+    const std::optional<Fact> fact = fact_named(field.substr(0, colon));
+
+    if (!fact) return std::nullopt;
+
+    Part made;
+
+    made.kind = Part::Kind::fact;
+    made.fact = *fact;
+    made.text = std::string{year_first};
+    made.digits = *fact == Fact::track || *fact == Fact::season || *fact == Fact::episode ? 2 : 1;
+
+    if (bar != std::string_view::npos) made.instead = std::string{text.substr(bar + 1)};
+
+    if (colon == std::string_view::npos) return made;
+
+    const std::string_view how = field.substr(colon + 1);
+
+    if (*fact == Fact::taken) {
+        made.text = std::string{how};
+
+        return how.empty() ? std::nullopt : std::optional<Part>{made};
+    }
+
+    const std::optional<long long> digits = number_of(how);
+
+    if (!digits || *digits < 1 || *digits > 9 || !(*fact == Fact::track || *fact == Fact::disc || *fact == Fact::season || *fact == Fact::episode)) return std::nullopt;
+
+    made.digits = static_cast<std::size_t>(*digits);
+
+    return made;
+}
+
 // The field between the brackets, `text`, or none when there is no such field.
 std::optional<Part> field_of(std::string_view text) {
     if (text.empty()) return std::nullopt;
+
+    if (const std::optional<Part> fact = fact_field(text)) return fact;
 
     const char letter = text.front();
     const std::string_view rest = text.substr(1);
@@ -105,7 +154,7 @@ std::optional<Part> field_of(std::string_view text) {
         case 'D':
         case 'd':
             made.kind = Part::Kind::date;
-            made.text = "RRRR-MM-DD";
+            made.text = std::string{year_first};
 
             if (rest.empty()) return made;
 
@@ -189,19 +238,10 @@ std::string padded(long long value, std::size_t width) {
     return value < 0 ? "-" + digits : digits;
 }
 
-// The moment `when` in the time of this place as `format` writes it: RRRR (or YYYY) and RR (or YY)
+// The moment `local` as `format` writes it: RRRR (or YYYY) and RR (or YY)
 // the year, MM the month, DD the day, hh the hour, mm the minutes, ss the seconds, anything else as
 // it is.
-std::string dated(std::chrono::system_clock::time_point when, std::string_view format) {
-    const std::time_t moment = std::chrono::system_clock::to_time_t(when);
-    std::tm local{};
-
-#ifdef _WIN32
-    (void)localtime_s(&local, &moment);
-#else
-    (void)localtime_r(&moment, &local);
-#endif
-
+std::string dated(const std::tm& local, std::string_view format) {
     const int year = local.tm_year + 1900;
     std::string made;
 
@@ -236,6 +276,95 @@ std::string dated(std::chrono::system_clock::time_point when, std::string_view f
     }
 
     return made;
+}
+
+// The moment `when` in the time of this place.
+std::tm local_of(std::chrono::system_clock::time_point when) {
+    const std::time_t moment = std::chrono::system_clock::to_time_t(when);
+    std::tm made{};
+
+#ifdef _WIN32
+    (void)localtime_s(&made, &moment);
+#else
+    (void)localtime_r(&moment, &made);
+#endif
+
+    return made;
+}
+
+// The moment `text` says as photos do, in the time of the place they were taken in
+// ("2024-07-08T09:10:11"); none for another text.
+std::optional<std::tm> taken_of(std::string_view text) {
+    if (text.size() < 19) return std::nullopt;
+
+    const std::array<std::string_view, 6> parts{text.substr(0, 4), text.substr(5, 2), text.substr(8, 2), text.substr(11, 2), text.substr(14, 2), text.substr(17, 2)};
+    std::array<int, 6> numbers{};
+
+    for (std::size_t at = 0; at < parts.size(); ++at) {
+        const std::optional<long long> number = number_of(parts[at]);
+
+        if (!number) return std::nullopt;
+
+        numbers[at] = static_cast<int>(*number);
+    }
+
+    std::tm made{};
+
+    made.tm_year = numbers[0] - 1900;
+    made.tm_mon = numbers[1] - 1;
+    made.tm_mday = numbers[2];
+    made.tm_hour = numbers[3];
+    made.tm_min = numbers[4];
+    made.tm_sec = numbers[5];
+
+    return made;
+}
+
+// The number `text` begins with, and any that follow it ("05-06"), in at least `digits` digits.
+std::string numbered(const std::string& text, std::size_t digits) {
+    std::string made;
+
+    for (std::size_t at = 0; at < text.size();) {
+        const std::size_t end = std::min(text.find_first_not_of("0123456789", at), text.size());
+
+        if (end == at) {
+            made += text[at++];
+
+            continue;
+        }
+
+        const std::optional<long long> number = number_of(std::string_view{text}.substr(at, end - at));
+
+        made += number ? padded(*number, digits) : text.substr(at, end - at);
+        at = end;
+    }
+
+    return made;
+}
+
+// What the field `part` stands for by what is known of an entry (`facts`), fit for a name
+// (`file_safe`); none when it is not known and nothing is to stand in its place.
+std::optional<std::string> told(const Part& part, const Facts& facts) {
+    const auto found = facts.values.find(part.fact);
+
+    if (found == facts.values.end()) return part.instead;
+
+    switch (part.fact) {
+        case Fact::track:
+        case Fact::disc:
+        case Fact::season:
+        case Fact::episode: return file_safe(numbered(found->second, part.digits));
+        case Fact::taken: {
+            const std::optional<std::tm> when = taken_of(found->second);
+
+            return when ? std::optional<std::string>{dated(*when, part.text)} : part.instead;
+        }
+        default: break;
+    }
+
+    const std::string safe = file_safe(found->second);
+
+    return safe.empty() ? part.instead : std::optional<std::string>{safe};
 }
 
 // The capital of each small letter, found once by going back from what tal makes small; a letter
@@ -403,22 +532,47 @@ std::string rules_fault(const RenameRules& rules) {
     return {};
 }
 
+// Why the renaming `one` cannot go on, or nothing: its rules (`rules_fault`), or a mask that asks
+// what is known of the entries of an archive, each of which would have to be unpacked first.
+std::string renaming_fault(const Renaming& one) {
+    if (const std::string fault = rules_fault(one.rules); !fault.empty()) return fault;
+
+    return one.archived && !facts_wanted(one.rules).empty() ? said::renaming::archived() : std::string{};
+}
+
+// What the mask of `rules` asks of each entry beyond its name and its date; nothing for a mask with
+// a fault.
+std::set<Fact> facts_wanted(const RenameRules& rules) {
+    const Mask mask = taken_apart(rules.mask);
+    std::set<Fact> made;
+
+    if (!mask.fault.empty()) return made;
+
+    for (const Part& part : mask.parts)
+        if (part.kind == Part::Kind::fact) made.insert(part.fact);
+
+    return made;
+}
+
 // The new name of each entry of `one`: the mask filled, then what is found in the name without its
 // extension replaced, then the case of each. A name is wrong (`NewName::flaw`) when the system
 // would not take it (on Windows, `windows`, more of them), when it comes twice in one folder, or
 // when it belongs to an entry there that is not renamed. A name as it was is never wrong of itself.
-// Rules with a fault (`rules_fault`) leave every name as it was.
+// Where the mask asks what is known of an entry (`Renaming::facts`), one not read yet waits with its
+// name as it was (`NewName::awaited`), and one that lacks it is wrong, or has the trouble met in
+// reading it. Rules with a fault (`renaming_fault`) leave every name as it was.
 std::vector<NewName> new_names(const Renaming& one, bool windows) {
     const RenameRules& rules = one.rules;
     std::vector<NewName> made;
 
-    if (!rules_fault(rules).empty()) {
+    if (!renaming_fault(one).empty()) {
         for (const tal::fs::Entry& entry : one.entries) made.push_back(NewName{std::string{entry.where.name()}});
 
         return made;
     }
 
     const Mask mask = taken_apart(rules.mask);
+    const bool asking = !facts_wanted(rules).empty();
     const Filter what = finder(rules);
     const std::vector<std::size_t> places = counted(one, windows);
     const long long start = *number_of(rules.start);
@@ -434,7 +588,21 @@ std::vector<NewName> new_names(const Renaming& one, bool windows) {
         const std::string name{entry.where.name()};
         const bool folder = foldered(entry);
         const std::string ending = ending_of(name, folder);
+        const Facts* facts = asking && at < one.facts.size() && one.facts[at] ? &*one.facts[at] : nullptr;
         std::string filled;
+        std::string missing;
+
+        // What is known of the entry is not read yet.
+        if (asking && facts == nullptr) {
+            NewName waiting{name};
+
+            waiting.awaited = true;
+            ++given[key(entry.where.parent(), name)];
+            leaving.insert(key(entry.where.parent(), name));
+            made.push_back(std::move(waiting));
+
+            continue;
+        }
 
         for (const Part& part : mask.parts) {
             switch (part.kind) {
@@ -442,8 +610,13 @@ std::vector<NewName> new_names(const Renaming& one, bool windows) {
                 case Part::Kind::name: filled += cut_of(name.substr(0, name.size() - ending.size()), part); break;
                 case Part::Kind::extension: filled += ending; break;
                 case Part::Kind::counter: filled += padded(start + step * static_cast<long long>(places[at]), digits); break;
-                case Part::Kind::date: filled += dated(entry.modified, part.text); break;
+                case Part::Kind::date: filled += dated(local_of(entry.modified), part.text); break;
                 case Part::Kind::folder: filled += cut_of(std::string{entry.where.parent().name()}, part); break;
+                case Part::Kind::fact:
+                    if (const std::optional<std::string> value = told(part, *facts)) filled += *value;
+                    else missing += (missing.empty() ? "" : ", ") + fact_said(part.fact);
+
+                    break;
             }
         }
 
@@ -458,6 +631,8 @@ std::vector<NewName> new_names(const Renaming& one, bool windows) {
 
         if (next.changed)
             if (const std::optional<std::string> wrong = flaw(filled, windows)) next.flaw = *wrong;
+
+        if (!missing.empty()) next.flaw = facts->trouble.empty() ? said::renaming::missing(missing) : facts->trouble;
 
         ++given[key(entry.where.parent(), filled)];
         leaving.insert(key(entry.where.parent(), name));
@@ -485,14 +660,18 @@ std::vector<NewName> new_names(const Renaming& one, bool windows) {
 // Whether the names `names` of `one` may be given: the rules in order, what the folders hold known,
 // no name wrong and one at least changed.
 bool renamable(const Renaming& one, const std::vector<NewName>& names) {
-    return !one.reading && rules_fault(one.rules).empty() && std::none_of(names.begin(), names.end(), [](const NewName& name) { return !name.flaw.empty(); }) &&
+    return !one.reading && renaming_fault(one).empty() && std::none_of(names.begin(), names.end(), [](const NewName& name) { return !name.flaw.empty() || name.awaited; }) &&
            std::any_of(names.begin(), names.end(), [](const NewName& name) { return name.changed; });
 }
 
-// What the line of the renaming says beside its mask: what is wrong with the rules, how many names
+// What the line of the renaming says beside its mask: what is wrong with the rules, how many entries
+// are read of those asked about, how many names
 // are wrong, or how many are new.
 std::string renaming_summed(const Renaming& one, const std::vector<NewName>& names) {
-    if (const std::string fault = rules_fault(one.rules); !fault.empty()) return fault;
+    if (const std::string fault = renaming_fault(one); !fault.empty()) return fault;
+
+    if (const auto awaited = static_cast<std::size_t>(std::count_if(names.begin(), names.end(), [](const NewName& name) { return name.awaited; })); awaited > 0)
+        return said::renaming::reading(std::to_string(names.size() - awaited), std::to_string(names.size()));
 
     if (one.reading) return said::sending::checking();
 
@@ -588,12 +767,12 @@ std::vector<RenameStep> rename_steps(const Renaming& one, const std::vector<NewN
             continue;
         }
 
-        std::string aside;
+        std::string waited;
 
-        do aside = std::string{passing} + std::to_string(++passed);
-        while (known.contains(aside));
+        do waited = std::string{passing} + std::to_string(++passed);
+        while (known.contains(waited));
 
-        const tal::Path waiting = moves[first].from.parent() / aside;
+        const tal::Path waiting = moves[first].from.parent() / waited;
 
         ++rings;
         made.push_back(RenameStep{moves[first].from, waiting, rings});
@@ -634,6 +813,20 @@ std::vector<MaskField> mask_fields() {
     return {MaskField{"[N]", said::renaming::field_name()},   MaskField{"[N1-5]", said::renaming::field_range()}, MaskField{"[E]", said::renaming::field_extension()},
             MaskField{"[C]", said::renaming::field_counter()}, MaskField{"[D]", said::renaming::field_date()},     MaskField{said::renaming::year_mask(), said::renaming::field_year()},
             MaskField{"[P]", said::renaming::field_folder()}};
+}
+
+// The fields of what is known of an entry, by the kind of file that has them, each as a mask has it
+// and with an example of what it gives where its word does not tell.
+std::vector<MaskGroup> mask_groups() {
+    const auto field = [](Fact one, const std::string& how = {}, std::string example = {}) { return MaskField{"[" + fact_said(one) + how + "]", std::move(example)}; };
+    const std::string stamp = said::renaming::stamp_mask();
+
+    return {MaskGroup{said::renaming::music(),
+                      {field(Fact::track, {}, "07"), field(Fact::track, ":1", "7"), field(Fact::title), field(Fact::artist), field(Fact::artist, "|" + said::renaming::unknown_artist(), said::renaming::instead()),
+                       field(Fact::album), field(Fact::album_artist), field(Fact::year), field(Fact::disc), field(Fact::genre)}},
+            MaskGroup{said::renaming::photos(), {field(Fact::taken, {}, "2026-08-14"), field(Fact::taken, ":" + stamp, "2026-08-14 090507"), field(Fact::camera)}},
+            MaskGroup{said::renaming::films(),
+                      {field(Fact::title), field(Fact::year), field(Fact::season, {}, "01"), field(Fact::episode, {}, "07"), field(Fact::episode_title), field(Fact::resolution, {}, "1080p")}}};
 }
 
 }

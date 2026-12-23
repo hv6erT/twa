@@ -162,6 +162,19 @@ of the card, and the column "New name" shows what comes of it as it is typed. Th
 - `[P]` the name of the folder the entry lies in,
 - `[[` a bracket itself.
 
+A mask may ask what twa knows of a file, too. The list under ↓ has these fields under "Music",
+"Photos" and "Films and series"; their English and Polish names always work:
+
+- music, from the tags: `[title]`, `[artist]`, `[album]`, `[album artist]`, `[genre]`, `[year]`,
+  `[track]` (07; `[track:1]` without the zero), `[disc]`,
+- photos, from EXIF: `[taken]` or `[taken:YYYY-MM-DD hhmmss]`, `[camera]`,
+- films, episodes and their subtitles, from the .nfo beside them, else from the name: `[title]`,
+  `[year]`, `[season]`, `[episode]`, `[episode title]`, and from the picture itself `[resolution]`.
+
+The files are read in the background, only once the mask asks. An entry that lacks something is red;
+`[artist|Unknown]` puts the text after the bar in its place, and `[year|]` nothing. In an archive
+there are no such fields.
+
 "⋯" (Alt+S) opens the rules that follow the mask: find and replace in the name without its extension
 (".*" is an expression with groups `$1`, `$2`, "Aa" tells case apart), the case of the name and of
 the extension, and the start, step and digits of the counter. A name that comes twice, is taken or

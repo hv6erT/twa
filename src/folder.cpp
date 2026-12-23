@@ -12,6 +12,8 @@
 
 #include "archiving.hpp"
 #include "carried.hpp"
+#include "evidence.hpp"
+#include "facts.hpp"
 #include "folderrows.hpp"
 #include "item.hpp"
 #include "said.hpp"
@@ -2936,6 +2938,8 @@ void FolderCard::begin_renaming(Renaming one) {
         if (const tal::Path folder = entry.where.parent(); !folder.same(folder_) && std::none_of(others.begin(), others.end(), [&folder](const tal::Path& known) { return known.same(folder); })) others.push_back(folder);
 
     one.reading = !others.empty();
+    one.archived = in_archive();
+    one.facts.assign(one.entries.size(), std::nullopt);
     renaming_ = std::move(one);
     targets_.cancel();
     ++targeting_;
@@ -2989,7 +2993,68 @@ void FolderCard::set_rename_rules(RenameRules rules) {
     if (!renaming_ || renaming_->rules == rules) return;
 
     renaming_->rules = std::move(rules);
+    read_facts();
     rename_anew();
+}
+
+// Reads what the mask asks of each entry renamed (`facts_of`), as many at once as the card reads of
+// a library, unless it is read or being read already; the resolution of films, for which the films
+// themselves are read, only once the mask asks for it. The new names come as the entries are read.
+void FolderCard::read_facts() {
+    if (!renaming_ || !renaming_fault(*renaming_).empty()) return;
+
+    const std::set<Fact> wanted = facts_wanted(renaming_->rules);
+    const bool pictures = wanted.contains(Fact::resolution);
+
+    if (wanted.empty() || (facts_begun_ && (facts_pictured_ || !pictures))) return;
+
+    // The films read without their picture are read again; so is what was under way.
+    facts_.cancel();
+
+    for (std::size_t at = 0; at < renaming_->entries.size(); ++at)
+        if (video(renaming_->entries[at].where.name())) renaming_->facts[at].reset();
+
+    facts_begun_ = true;
+    facts_pictured_ = pictures;
+
+    const auto waiting = std::make_shared<std::deque<std::size_t>>();
+
+    for (std::size_t at = 0; at < renaming_->entries.size(); ++at)
+        if (!renaming_->facts[at]) waiting->push_back(at);
+
+    const auto series = std::make_shared<SeriesRead>();
+    const bool remote = volume_ && volume_->remote;
+    const int many = std::max(1, remote ? shelf_.at_once().network : shelf_.at_once().local);
+
+    for (int reader = 0; reader < many && static_cast<std::size_t>(reader) < waiting->size(); ++reader) facts_.run(read_facts_of(waiting, series, pictures));
+}
+
+// One of the readers of `read_facts`: takes the entries `waiting` one after another, showing the
+// names at most every 100 ms and once none is left.
+tal::Task<void> FolderCard::read_facts_of(std::shared_ptr<std::deque<std::size_t>> waiting, std::shared_ptr<SeriesRead> series, bool pictures) {
+    constexpr std::chrono::milliseconds showing{100};
+    const int now = this_year(tal::Port<tal::Clock>{});
+
+    while (!waiting->empty() && renaming_) {
+        const std::size_t at = waiting->front();
+
+        waiting->pop_front();
+
+        tal::Task<Facts> reading = facts_of(files_, renaming_->entries[at], pictures, now, series);
+        Facts found = co_await std::move(reading);
+
+        if (!renaming_) co_return;
+
+        renaming_->facts[at] = std::move(found);
+
+        const bool whole = std::all_of(renaming_->facts.begin(), renaming_->facts.end(), [](const std::optional<Facts>& one) { return one.has_value(); });
+        const auto moment = std::chrono::steady_clock::now();
+
+        if (!whole && moment - facts_shown_ < showing) continue;
+
+        facts_shown_ = moment;
+        rename_anew();
+    }
 }
 
 // The rows of the rules of the renaming open (`open`) or closed.
@@ -3017,6 +3082,9 @@ void FolderCard::give_renaming() {
 void FolderCard::end_renaming() {
     if (!renaming_) return;
 
+    facts_.cancel();
+    facts_begun_ = false;
+    facts_pictured_ = false;
     renaming_.reset();
     new_names_.clear();
     outcomes_.clear();

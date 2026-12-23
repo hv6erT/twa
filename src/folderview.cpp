@@ -1358,7 +1358,7 @@ void FolderView::show_count() {
     }
 
     if (const std::optional<Renaming>& renaming = folder().renaming(); renaming && folder().narrow()) {
-        const std::string fault = rules_fault(renaming->rules);
+        const std::string fault = renaming_fault(*renaming);
         const std::optional<tal::fs::Entry> under = folder().current();
         std::string said = fault.empty() ? renaming_summed(*renaming, folder().new_names()) : fault;
 
