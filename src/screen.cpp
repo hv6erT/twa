@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "tal/bytes.hpp"
+#include "tal/crypto.hpp"
 #include "tal/share.hpp"
 #include "tal/json.hpp"
 #include "tal/key.hpp"
@@ -528,7 +529,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     }));
     hooks_.add(workspace_->on<PasswordAsked>([this](PasswordAsked& what) { locks_->unlock_for_card(what); }));
     hooks_.add(workspace_->on<SendingChanged>([this](SendingChanged&) { show_sending(); }));
-    hooks_.add(workspace_->on<SendingGiven>([this](SendingGiven& what) { works_.run(what.sending.packing ? give_packing(std::move(what.sending)) : give_sending(std::move(what.sending))); }));
+    hooks_.add(workspace_->on<SendingGiven>([this](SendingGiven& what) { works_.run(what.sending.packing ? give_packing(std::move(what.sending), what.lock) : give_sending(std::move(what.sending))); }));
     hooks_.add(workspace_->on<RenamingChanged>([this](RenamingChanged&) { show_sending(); }));
     hooks_.add(workspace_->on<RenamingGiven>([this](RenamingGiven& what) {
         const std::string mask = what.renaming.rules.mask;
@@ -540,6 +541,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
 
         works_.run(give_renaming(folder_card() != nullptr ? std::static_pointer_cast<FolderCard>(folder_card()->shared_from_this()) : nullptr, std::move(what.renaming), std::move(what.names)));
     }));
+    hooks_.add(workspace_->on<LockAsked>([this](LockAsked& what) { locks_->ask_lock(what); }));
     hooks_.add(workspace_->on<TargetBrowseAsked>([this](TargetBrowseAsked& what) { browse_target(what); }));
     hooks_.add(workspace_->on<TrashEmptyAsked>([this](TrashEmptyAsked& what) {
         if (what.held) actions_->erase_binned(what.files, *what.held, true);
@@ -2723,8 +2725,9 @@ void Screen::begin_sending(FolderCard& card, Sent what, std::vector<tal::fs::Ent
 }
 
 // The sending `given` by the line of a card: what it sends copied (unpacked) or moved (restored)
-// into its target, in the queue (`queue`), the folder made first when it is not there; "When
-// already there" settles the clashes ahead.
+// into its target, in the queue (`queue`), the folder made first when it is not there (an archive
+// that does not even list without its password is there; `take_arrival` asks for it); "When already
+// there" settles the clashes ahead.
 tal::Task<void> Screen::give_sending(Sending given) {
     const Operation::Kind kind = given.what == Sent::copy || given.what == Sent::unpack ? Operation::Kind::copy : Operation::Kind::move;
     std::vector<tal::fs::Entry> entries = given.whole ? std::move(given.inside) : std::move(given.entries);
@@ -2739,7 +2742,8 @@ tal::Task<void> Screen::give_sending(Sending given) {
         tal::Task<std::optional<tal::fs::Entry>> looking = given.files->look(to);
 
         there = (co_await std::move(looking)).has_value();
-    } catch (const tal::Trouble&) {
+    } catch (const tal::Trouble& why) {
+        there = why.kind() == tal::Kind::denied && archive_along(to).has_value();
     }
 
     if (there) queue(kind, given.files, std::move(entries), to, clashing);
@@ -3192,7 +3196,8 @@ void Screen::start_packing() {
 // The packing `given` by the line of a card, in the queue (`Operations::pack`), its format kept for
 // the next time; the folder of the archive is made first when it is not there (one that cannot be
 // made is the packing's trouble), and an entry inside another that is packed goes with that one.
-tal::Task<void> Screen::give_packing(Sending given) {
+// The archive is encrypted by `lock` when there is one.
+tal::Task<void> Screen::give_packing(Sending given, std::optional<tal::archive::Lock> lock) {
     const tal::Path place = packed_place(given);
     const tal::archive::Format format = given.packing->format;
     std::vector<tal::fs::Entry> entries;
@@ -3221,8 +3226,28 @@ tal::Task<void> Screen::give_packing(Sending given) {
     } catch (const tal::Trouble&) {
     }
 
-    (void)operations_->pack(given.files, std::move(entries), place, format, std::move(names));
+    (void)operations_->pack(given.files, std::move(entries), place, format, std::move(names), lock);
+
+    if (lock) tal::crypto::wipe(lock->password);
 }
+
+// The archive of `job` written anew in the queue (`Operations::rewrite`), its password asked for
+// first when it is encrypted and no card knows it (`ArchiveLocks::unlock_whole`), as it is encrypted
+// by it again; the operation holds the key while it lasts. None when the window is cancelled.
+tal::Task<std::shared_ptr<Operation>> Screen::rewrite(tal::Port<tal::fs::Files> files, Rewrite job) {
+    Clearance clearance = co_await locks_->unlock_whole(files, job.archive);
+
+    if (!clearance.cleared) co_return nullptr;
+
+    const std::shared_ptr<Operation> made = operations_->rewrite(files, std::move(job));
+
+    if (made != nullptr && clearance.key.held()) made->hold(std::move(clearance.key));
+
+    co_return made;
+}
+
+// `rewrite` for the commands on files, which wait for nothing.
+tal::Task<void> Screen::rewrite_asked(tal::Port<tal::fs::Files> files, Rewrite job) { (void)co_await rewrite(std::move(files), std::move(job)); }
 
 // "Rename": several entries marked in a folder card that may change them, by the line of the card
 // (`FolderCard::begin_renaming`), the counter wide enough for all of them; else the one under the
@@ -3268,7 +3293,9 @@ tal::Task<void> Screen::give_renaming(std::shared_ptr<FolderCard> card, Renaming
 
             for (const RenameStep& one : steps) job.changes.push_back(tal::archive::Change{tal::archive::Change::Kind::rename, inner_of(*archive, one.from), {}, inner_of(*archive, one.to)});
 
-            made = operations_->rewrite(given.files, std::move(job));
+            made = co_await rewrite(given.files, std::move(job));
+
+            if (made == nullptr) co_return;
         } catch (const tal::Trouble&) {
             co_return;
         }
@@ -3398,6 +3425,7 @@ void Screen::make_parts() {
     hooks_.add(locks_->on<WindowWanted>(over));
     hooks_.add(actions_->on<WindowWanted>(over));
     hooks_.add(actions_->on<ArrivalAsked>([this](ArrivalAsked& what) { works_.run(take_arrival(what.kind, what.files, what.entries, what.to)); }));
+    hooks_.add(actions_->on<RewriteAsked>([this](RewriteAsked& what) { works_.run(rewrite_asked(what.files, what.job)); }));
     hooks_.add(actions_->on<LibraryRemovalAsked>([this](LibraryRemovalAsked& what) { show_removal(what.root); }));
     hooks_.add(actions_->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { logins_->forgetting(what.share); }));
     hooks_.add(actions_->on<NamingShown>([this](NamingShown& what) { show_naming(what); }));

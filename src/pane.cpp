@@ -653,8 +653,9 @@ void Pane::set_view() {
 // trash asked to be emptied (`RestoreAsked`, `TrashEmptyAsked`), entries of an archive asked to be
 // unpacked (`UnpackAsked`), the password of an archive asked for (`PasswordAsked`), a card that
 // follows asking for one of another kind (`RefitAsked`), and the line of a sending changed, given
-// or asking for the window of the folders (`SendingChanged`, `SendingGiven`, `TargetBrowseAsked`),
-// or that of a renaming changed or given (`RenamingChanged`, `RenamingGiven`).
+// or asking for the window of the folders or of a password (`SendingChanged`, `SendingGiven`,
+// `TargetBrowseAsked`, `LockAsked`), or that of a renaming changed or given (`RenamingChanged`,
+// `RenamingGiven`).
 void Pane::listen() {
     heard_.clear();
 
@@ -700,6 +701,7 @@ void Pane::listen() {
         heard_.push_back(one->on<RenamingGiven>([this](RenamingGiven& what) { notify(what); }));
         heard_.push_back(one->on<SendingGiven>([this](SendingGiven& what) { notify(what); }));
         heard_.push_back(one->on<TargetBrowseAsked>([this](TargetBrowseAsked& what) { notify(what); }));
+        heard_.push_back(one->on<LockAsked>([this](LockAsked& what) { notify(what); }));
     }
 }
 

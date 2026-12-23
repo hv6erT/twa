@@ -105,10 +105,17 @@ tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Fi
     const bool out_of_archive = kind == Operation::Kind::move && within_archive(entries.front().where);
 
     if (into_archive || out_of_archive) {
+        // An archive locked even against listing opens only with its password, asked for here; the key
+        // lasts until the operation holds it.
+        const tal::Path inside_it = into_archive ? to : entries.front().where;
+        const Clearance opening = co_await locks_->unlock_whole(files, archive_along(inside_it).value_or(inside_it));
+
+        if (!opening.cleared) co_return;
+
         std::optional<tal::archive::Archive> archive;
 
         try {
-            archive = co_await archive_of(files, into_archive ? to : entries.front().where);
+            archive = co_await archive_of(files, inside_it);
         } catch (const tal::Trouble&) {
         }
 
@@ -140,7 +147,7 @@ tal::Task<void> Screen::take_arrival(Operation::Kind kind, tal::Port<tal::fs::Fi
                 job.out = to;
             }
 
-            (void)operations_->rewrite(std::move(files), std::move(job));
+            (void)co_await rewrite(std::move(files), std::move(job));
 
             co_return;
         }

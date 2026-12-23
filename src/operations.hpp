@@ -158,6 +158,8 @@ public:
 
     Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::optional<tal::Path> target);
 
+    ~Operation();
+
     Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<Trace> steps, std::string label);
 
     Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Binned> binned, std::optional<tal::Path> target);
@@ -188,7 +190,8 @@ public:
 
     Operation(Operations& queue, tal::Port<tal::fs::Files> files, Rewrite rewrite);
 
-    Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::vector<std::string> names, tal::Path target, tal::archive::Format format);
+    Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::vector<std::string> names, tal::Path target, tal::archive::Format format,
+              std::optional<tal::archive::Lock> lock);
 
     Operation(const Operation&) = delete;
     Operation& operator=(const Operation&) = delete;
@@ -363,6 +366,8 @@ private:
 
     tal::Task<void> put_in_place(tal::Path made, tal::Path place, bool keep_old);
 
+    void forget_lock();
+
     tal::Task<void> pack_archive();
 
     [[nodiscard]] tal::Path origin_of(const tal::Path& kept) const;
@@ -433,6 +438,7 @@ private:
     std::optional<Rewrite> rewrite_;
     std::optional<tal::archive::Format> format_;
     std::vector<std::string> packed_names_;
+    std::optional<tal::archive::Lock> lock_;
     std::vector<std::size_t> rings_;
     bool shelving_ = false;
     bool tidying_ = false;
@@ -487,7 +493,8 @@ public:
 
     std::shared_ptr<Operation> rewrite(tal::Port<tal::fs::Files> files, Rewrite rewrite);
 
-    std::shared_ptr<Operation> pack(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, tal::Path target, tal::archive::Format format, std::vector<std::string> names = {});
+    std::shared_ptr<Operation> pack(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, tal::Path target, tal::archive::Format format, std::vector<std::string> names = {},
+                                    std::optional<tal::archive::Lock> lock = std::nullopt);
 
     std::shared_ptr<Operation> add(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Binned> binned, std::optional<tal::Path> target = std::nullopt);
 

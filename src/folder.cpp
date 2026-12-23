@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <utility>
 
+#include "tal/crypto.hpp"
 #include "tal/trouble.hpp"
 
 #include "archiving.hpp"
@@ -2859,14 +2860,29 @@ void FolderCard::come_home() {
 bool FolderCard::givable() const { return sending_ && !blocked(outcomes_) && packing_flaw(*sending_).empty(); }
 
 // Enter on the line: the sending given (`SendingGiven`) and ended, unless something keeps it from
-// going (`givable`).
-void FolderCard::give_sending() {
-    if (!givable()) return;
+// going (`givable`); a packing encrypted by `lock` when there is one, the copy told wiped after.
+void FolderCard::give_sending(std::optional<tal::archive::Lock> lock) {
+    if (givable()) {
+        SendingGiven told_on{*sending_, lock};
 
-    SendingGiven told_on{*sending_};
+        end_sending();
+        tell(told_on);
 
-    end_sending();
-    tell(told_on);
+        if (told_on.lock) tal::crypto::wipe(told_on.lock->password);
+    }
+
+    if (lock) tal::crypto::wipe(lock->password);
+}
+
+// "Pack with a password…" (Alt+P) on the line: the window of the password asked for (`LockAsked`),
+// which gives the packing its lock (`give_sending`); nothing while the packing may not go or its
+// format knows no encryption (`lockable`).
+void FolderCard::ask_lock() {
+    if (!givable() || !lockable(*sending_)) return;
+
+    LockAsked asked{std::static_pointer_cast<FolderCard>(shared_from_this())};
+
+    tell(asked);
 }
 
 // Ends the sending: the line closes and the rows lose what would become of them; a card showing the

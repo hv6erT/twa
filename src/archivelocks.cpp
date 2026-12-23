@@ -7,6 +7,7 @@
 #include "tal/trouble.hpp"
 
 #include "archiving.hpp"
+#include "lockform.hpp"
 #include "said.hpp"
 
 // Archives locked by a password: twa asks for it in its own window (`PasswordForm`) when a folder
@@ -27,42 +28,70 @@ ArchiveLocks::ArchiveLocks(Workspace& workspace) : ScreenPart(workspace) {}
 // key in what is returned (and given to the folder cards in the archive). Cancelling the window
 // leaves it closed.
 tal::Task<Clearance> ArchiveLocks::unlock_chosen(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> chosen) {
-    Clearance made;
-
-    if (chosen.empty() || !within_archive(chosen.front().where)) co_return made;
-
     const auto overlay = std::dynamic_pointer_cast<tal::fs::Archives>(files.shared());
 
-    if (overlay == nullptr) co_return made;
+    if (overlay == nullptr || chosen.empty() || !within_archive(chosen.front().where)) co_return Clearance{};
 
+    co_return co_await unlock_locked(overlay, std::move(chosen));
+}
+
+// Whether the archive `archive` (through `files`) may be written anew: as `unlock_chosen` for all
+// it holds, since it is encrypted again by the password it is read with.
+tal::Task<Clearance> ArchiveLocks::unlock_whole(tal::Port<tal::fs::Files> files, tal::Path archive) {
+    const auto overlay = std::dynamic_pointer_cast<tal::fs::Archives>(files.shared());
+
+    if (overlay == nullptr) co_return Clearance{};
+
+    tal::fs::Entry whole;
+
+    whole.where = std::move(archive);
+
+    std::vector<tal::fs::Entry> chosen{std::move(whole)};
+
+    co_return co_await unlock_locked(overlay, std::move(chosen));
+}
+
+// The way to `chosen`, entries of one archive of `overlay` or the archive itself, cleared: its
+// password asked for when any of them is locked, or when the archive does not even list without it.
+tal::Task<Clearance> ArchiveLocks::unlock_locked(std::shared_ptr<tal::fs::Archives> overlay, std::vector<tal::fs::Entry> chosen) {
+    Clearance made;
     std::optional<tal::archive::Archive> archive;
+    std::optional<tal::Path> place;
+    bool locked = false;
 
     try {
         archive = co_await overlay->archive_of(chosen.front().where);
-    } catch (const tal::Trouble&) {
-        archive.reset();
+
+        if (archive) place = archive->where();
+    } catch (const tal::Trouble& why) {
+        locked = why.kind() == tal::Kind::denied;
     }
 
-    if (!archive || !decryptable(archive->where())) co_return made;
+    if (locked) place = archive_along(chosen.front().where);
 
-    made.key = overlay->key_of(archive->where());
+    if (!place || !decryptable(*place)) co_return made;
+
+    made.key = overlay->key_of(*place);
 
     if (made.key.held()) co_return made;
 
-    const std::vector<tal::archive::Member>& members = archive->members();
-    const bool locked = std::any_of(members.begin(), members.end(), [&archive, &chosen](const tal::archive::Member& one) {
-        if (one.refusal != tal::archive::Refusal::encrypted) return false;
+    if (archive) {
+        const std::vector<tal::archive::Member>& members = archive->members();
 
-        return std::any_of(chosen.begin(), chosen.end(), [&archive, &one](const tal::fs::Entry& picked) {
-            const tal::Path inner = inner_of(*archive, picked.where);
+        locked = std::any_of(members.begin(), members.end(), [&archive, &chosen](const tal::archive::Member& one) {
+            if (one.refusal != tal::archive::Refusal::encrypted) return false;
 
-            return inner.empty() || one.name.same(inner) || one.name.within(inner);
+            return std::any_of(chosen.begin(), chosen.end(), [&archive, &one](const tal::fs::Entry& picked) {
+                const tal::Path inner = inner_of(*archive, picked.where);
+
+                return inner.empty() || one.name.same(inner) || one.name.within(inner);
+            });
         });
-    });
+    }
 
     if (!locked) co_return made;
 
-    std::optional<tal::fs::Archives::Key> key = co_await ask_password(overlay, archive->where());
+    std::optional<tal::fs::Archives::Key> key = co_await ask_password(overlay, *place);
 
     if (!key) {
         made.cleared = false;
@@ -70,10 +99,31 @@ tal::Task<Clearance> ArchiveLocks::unlock_chosen(tal::Port<tal::fs::Files> files
         co_return made;
     }
 
-    hand_key(*key, archive->where());
+    hand_key(*key, *place);
     made.key = std::move(*key);
 
     co_return made;
+}
+
+// A folder card asked for the password to encrypt the archive it packs by (`LockAsked`): asked for
+// in twa's window (`LockForm`), with the ways the format can be encrypted, and given to the packing
+// (`FolderCard::give_sending`); the line of the card stays as it was when the window is cancelled.
+void ArchiveLocks::ask_lock(const LockAsked& asked) {
+    const std::shared_ptr<FolderCard> card = asked.card.lock();
+
+    if (card == nullptr || !card->sending() || !card->sending()->packing) return;
+
+    const Sending& sending = *card->sending();
+    const tal::archive::Format format = sending.packing->format;
+    const tal::Port<tal::archive::Archiving> archiving;
+    auto form = std::make_shared<LockForm>(std::string{packed_place(sending).name()}, packing_held(sending), archiving->encrypts(format), archiving->hides_names(format));
+    const std::weak_ptr<FolderCard> held = card;
+
+    hooks_.add(form->on<LockGiven>([held](LockGiven& what) {
+        if (const std::shared_ptr<FolderCard> packing = held.lock()) packing->give_sending(what.lock);
+    }));
+
+    if (open_window(form)) form->focus_first();
 }
 
 // A folder card asked for the password of an archive (`PasswordAsked`): asked for in the window,

@@ -46,6 +46,9 @@ std::vector<std::shared_ptr<tal::Node>> emptied(tal::Node& one) {
     return made;
 }
 
+// The width of the line of a packing under which its second button says "Password…" alone.
+constexpr int lock_wide = 72;
+
 // The place of the format of `one` among those it may be packed in.
 std::size_t format_at(const Packing& one) {
     return static_cast<std::size_t>(std::find(one.formats.begin(), one.formats.end(), one.format) - one.formats.begin());
@@ -571,9 +574,10 @@ void FolderView::take_renaming_key(tal::KeyEvent& what) {
 // filter's line hidden meanwhile: the sign of what is done (`sending_sign`), "to", the field of the
 // target, "▾", which drops down the folders offered (`drop_offers`), the button that does it and
 // the switch "⋯" of the row of options. A packing has the name of the archive in the field and the
-// choice of its format (`add_format`) instead of "to", "▾" and "⋯". The field guesses the names of
-// folders as they are typed, as the window of a copy did; what is typed goes to the card a moment
-// later (`FolderCard::send_to`). The keys are the line's (`take_send_key`); the focus goes to the
+// choice of its format (`add_format`) instead of "to", "▾" and "⋯", and a second button, "Pack with
+// a password…" (`FolderCard::ask_lock`). The field guesses the names of folders as they are typed,
+// as the window of a copy did; what is typed goes to the card a moment later
+// (`FolderCard::send_to`). The keys are the line's (`take_send_key`); the focus goes to the
 // field once it is laid out.
 void FolderView::open_sending() {
     const Sending& one = *folder().sending();
@@ -594,7 +598,18 @@ void FolderView::open_sending() {
     else add_drop();
 
     giving_ = std::make_shared<tal::Action>(sending_verb(one.what));
-    (void)sending_->children().add<tal::Button>(giving_);
+    sending_->children().add<tal::Button>(giving_).add_class("primary");
+
+    if (one.packing) {
+        locking_ = std::make_shared<tal::Action>(said::archive::lock());
+        (void)sending_->children().add<tal::Button>(locking_);
+        sending_hooks_.add(sending_->on<tal::Arranged>([this](tal::Arranged&) {
+            const std::string said = sending_->area().size.wide < lock_wide ? said::archive::lock_narrow() : said::archive::lock();
+
+            if (locking_->text() != said) locking_->set_text(said);
+        }));
+        sending_hooks_.add(locking_->on<tal::Run>([this](tal::Run&) { folder().ask_lock(); }));
+    }
 
     if (!one.packing) {
         more_ = &sending_->children().add<FilterSwitch>(std::string{signs[7]});
@@ -695,7 +710,11 @@ void FolderView::close_sending() {
     if (sending_options_ != nullptr) gone.push_back(column_->children().remove(*std::exchange(sending_options_, nullptr)));
 
     gone.push_back(column_->children().remove(*std::exchange(sending_, nullptr)));
-    retire({std::exchange(giving_, nullptr)}, std::move(gone));
+    std::vector<std::shared_ptr<tal::Action>> answers{std::exchange(giving_, nullptr)};
+
+    if (locking_ != nullptr) answers.push_back(std::exchange(locking_, nullptr));
+
+    retire(std::move(answers), std::move(gone));
     target_ = nullptr;
     more_ = nullptr;
     clashing_ = nullptr;
@@ -722,6 +741,8 @@ void FolderView::show_sending() {
     }
 
     giving_->enable(folder().givable());
+
+    if (locking_ != nullptr) locking_->enable(folder().givable() && lockable(one));
 
     if (one.packing && *format_->chosen != format_at(*one.packing)) format_->chosen = format_at(*one.packing);
 
@@ -765,8 +786,8 @@ void FolderView::show_sending() {
 // ends it; in the field ↓ drops down the folders offered and Tab shows the target in the card
 // (`FolderCard::view_target`), when it is a folder, or of a packing goes between the name and the
 // format; Tab in the options goes back to the field, and Shift+Tab goes between them; Ctrl+↑ and
-// Ctrl+↓ move the cursor; F3 asks for the window of the folders; the key of the options (as for the
-// filter's conditions) opens or closes their row.
+// Ctrl+↓ move the cursor; F3 asks for the window of the folders, and Alt+P of a packing for that of
+// its password; the key of the options (as for the filter's conditions) opens or closes their row.
 void FolderView::take_send_key(tal::KeyEvent& what) {
     const tal::Mods mods = what.key.mods();
     const tal::Code code = what.key.code();
@@ -802,6 +823,9 @@ void FolderView::take_send_key(tal::KeyEvent& what) {
     } else if (what.key == tal::Key{tal::Code::f3}) {
         what.take();
         folder().browse_target();
+    } else if (locking_ != nullptr && what.key == tal::Key{U'p', tal::Mods{.alt = true}}) {
+        what.take();
+        folder().ask_lock();
     } else if (one->options_key && tal::alike(*one->options_key, what.key)) {
         what.take();
         folder().open_sending_options(!one->options);

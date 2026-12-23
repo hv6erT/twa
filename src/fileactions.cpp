@@ -140,7 +140,11 @@ void FileActions::remove_from_archive(tal::Port<tal::fs::Files> files, tal::Path
 
     job.touched = entries;
 
-    const auto removing = [this, files, job] { (void)operations_->rewrite(files, job); };
+    const auto removing = [this, files, job] {
+        RewriteAsked asked{files, job};
+
+        tell(asked);
+    };
 
     if (!erase && !options_->trash_asks()) {
         removing();
@@ -531,7 +535,9 @@ tal::Task<std::optional<tal::Trouble>> FileActions::rename_entry(tal::Port<tal::
 
             if (auto* folder = dynamic_cast<FolderCard*>(card.lock().get())) folder->expect(std::string{to.name()});
 
-            (void)operations_->rewrite(files, std::move(job));
+            RewriteAsked asked{files, std::move(job)};
+
+            tell(asked);
 
             co_return std::nullopt;
         } else if (from) {

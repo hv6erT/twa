@@ -99,6 +99,12 @@ struct TargetBrowseAsked : tal::Event {
     tal::Path folder;
 };
 
+struct LockAsked : tal::Event {
+    explicit LockAsked(std::weak_ptr<FolderCard> asking) : card(std::move(asking)) {}
+
+    std::weak_ptr<FolderCard> card;
+};
+
 struct TrashEmptyAsked : tal::Event {
     explicit TrashEmptyAsked(tal::Port<tal::fs::Files> given, std::optional<std::vector<tal::fs::Binned>> own = std::nullopt) : files(std::move(given)), held(std::move(own)) {}
 
@@ -456,7 +462,9 @@ public:
 
     [[nodiscard]] bool givable() const;
 
-    void give_sending();
+    void give_sending(std::optional<tal::archive::Lock> lock = std::nullopt);
+
+    void ask_lock();
 
     void end_sending();
 
@@ -870,6 +878,7 @@ private:
     tal::Select* format_ = nullptr;
     RenameLine* renaming_ = nullptr;
     std::shared_ptr<tal::Action> giving_;
+    std::shared_ptr<tal::Action> locking_;
     bool filter_hidden_ = false;
     bool viewing_ = false;
     bool choosing_ = false;

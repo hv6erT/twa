@@ -285,26 +285,32 @@ folderze ma dodatkowo Rozpakuj tutaj, Rozpakuj do „nazwa” (folder o nazwie a
 miejscu) i Rozpakuj do…. Enter na pliku w środku otwiera kopię rozpakowaną do folderu tymczasowego
 twa, usuwanego przy wyjściu; zmiany w niej tam zostają. Archiwum w archiwum otwiera się tak samo.
 
-Zaszyfrowany zip pyta o hasło w okienku „Hasło do …”, zanim cokolwiek z niego wyjdzie: przy
-rozpakowaniu, kopiowaniu, Enterze albo podglądzie zaszyfrowanej pozycji. Złe hasło okienko mówi i
-czeka na następne. twa trzyma hasło w pamięci, dopóki karta stoi w archiwum (przy rozpakowaniu spoza
-niego do końca zadania), i nigdzie go nie zapisuje. Zaszyfrowanych 7z i RAR twa nie odczytuje i tak
-to mówi.
+Zaszyfrowany zip albo 7z pyta o hasło w okienku „Hasło do …”, zanim cokolwiek z niego wyjdzie: przy
+rozpakowaniu, kopiowaniu, Enterze albo podglądzie zaszyfrowanej pozycji, przy każdej zmianie w
+archiwum, a w 7z z ukrytymi nazwami już przy wejściu. Złe hasło okienko mówi i czeka na następne.
+twa trzyma hasło w pamięci, dopóki karta stoi w archiwum (przy rozpakowaniu spoza niego do końca
+zadania), i nigdzie go nie zapisuje. Zaszyfrowanych RAR twa nie odczytuje i tak to mówi.
 
 Archiwum zmienia się jak folder: pliki skopiowane albo przeniesione do jego karty (Alt+C, Alt+M,
-Ctrl+V, przeciągnięcie), Del, F2, Ctrl+N i Alt+M z archiwum (rozpakowanie, potem usunięcie z
-niego). Każda zmiana zapisuje archiwum na nowo w kolejce („Dopisywanie do paczka.zip: 2
-elementy”); poprzednia wersja trafia do kosza, więc Ctrl+Z ją przywraca. Shift+Del zawsze pyta i
-nie zachowuje poprzedniej wersji. Pozycje, których nie da się wyciągnąć, przepadłyby, więc kolejka
-najpierw pyta. twa zapisuje zip, 7z, tar, tar.gz i tar.xz; RAR, tar.bz2 i tar.zst są tylko do
-odczytu, a archiwum z zaszyfrowanymi pozycjami nie jest zapisywane na nowo. Spakuj… (paleta,
-menu Plik albo menu pozycji) robi nowe archiwum z tego, co wybrane w pokazanym folderze. U dołu
-karty staje linia z nazwą, na początku jedynej pozycji albo folderu, i formatem, ostatnio użytym
-(Tab przechodzi do niego, ← → wybierają); kolumna „W archiwum” mówi, gdzie w środku będzie każda
-pozycja, a stopka karty, jak nazwie się archiwum i czy nazwa jest zajęta. Wpisane rozszerzenie
-wybiera format. Archiwum powstaje w pokazanym folderze albo tam, gdzie prowadzi ścieżka w nazwie
-(„Kopie/wakacje”), okno F3 albo kliknięty panel. Enter pakuje, Esc wraca. To, co znalazło
-szukanie w głąb, trafia do archiwum razem z folderami po drodze.
+Ctrl+V, przeciągnięcie), Del, F2, Ctrl+N i Alt+M z archiwum (rozpakowanie, potem usunięcie z niego).
+Każda zmiana zapisuje archiwum na nowo w kolejce („Dopisywanie do paczka.zip: 2 elementy”);
+poprzednia wersja trafia do kosza, więc Ctrl+Z ją przywraca. Shift+Del zawsze pyta i nie zachowuje
+poprzedniej wersji. Pozycje, których nie da się wyciągnąć, przepadłyby, więc kolejka najpierw pyta.
+twa zapisuje zip, 7z, tar, tar.gz i tar.xz; RAR, tar.bz2 i tar.zst są tylko do odczytu. Zaszyfrowane
+archiwum twa zapisuje na nowo tym samym hasłem, całe, także gdy wcześniej zaszyfrowana była tylko
+część pozycji. Spakuj… (paleta, menu Plik albo menu pozycji) robi nowe archiwum z tego, co wybrane w
+pokazanym folderze. U dołu karty staje linia z nazwą, na początku jedynej pozycji albo folderu, i
+formatem, ostatnio użytym (Tab przechodzi do niego, ← → wybierają); kolumna „W archiwum” mówi, gdzie
+w środku będzie każda pozycja, a stopka karty, jak nazwie się archiwum i czy nazwa jest zajęta.
+Wpisane rozszerzenie wybiera format. Archiwum powstaje w pokazanym folderze albo tam, gdzie prowadzi
+ścieżka w nazwie („Kopie/wakacje”), okno F3 albo kliknięty panel. Enter pakuje, Esc wraca. To, co
+znalazło szukanie w głąb, trafia do archiwum razem z folderami po drodze.
+
+Obok „Spakuj” stoi „Spakuj z hasłem…” (Alt+P; w wąskiej karcie „Z hasłem…”). Okno pyta o hasło dwa
+razy i o rodzaj szyfrowania: w zip AES-256 albo ZipCrypto, o niższym poziomie bezpieczeństwa, w 7z
+AES-256. W zip nazwy i rozmiary plików widać bez hasła; w 7z „Ukryj też nazwy plików” chowa i je.
+Formaty tar nie znają szyfrowania. Hasło żyje w pamięci do końca zadania i nigdzie nie jest
+zapisywane.
 
 ## Sieć
 

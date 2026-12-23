@@ -271,10 +271,12 @@ Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, Rewrite
 }
 
 // An operation of `queue` that packs `sources` through `files` into a new archive `target` of
-// `format` (`Kind::pack`), each under the name of its place in `names`, else under its own. It
-// waits until the queue starts it.
-Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::vector<std::string> names, tal::Path target, tal::archive::Format format)
-    : queue_(&queue), kind_(Kind::pack), files_(std::move(files)), sources_(std::move(sources)), target_(std::move(target)), format_(format), packed_names_(std::move(names)), sizes_(sources_.size(), 0) {}
+// `format` (`Kind::pack`), each under the name of its place in `names`, else under its own,
+// encrypted by `lock` when there is one, whose password is wiped once the operation ends or goes.
+// It waits until the queue starts it.
+Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::vector<std::string> names, tal::Path target, tal::archive::Format format,
+                     std::optional<tal::archive::Lock> lock)
+    : queue_(&queue), kind_(Kind::pack), files_(std::move(files)), sources_(std::move(sources)), target_(std::move(target)), format_(format), packed_names_(std::move(names)), lock_(std::move(lock)), sizes_(sources_.size(), 0) {}
 
 // How many steps or sources the operation goes through: the steps of a log it finishes or takes
 // back, the steps it replays or fetches, what it reads now, else its sources.
@@ -362,6 +364,16 @@ void Operation::answer(Answer chosen, bool always) {
 // read with the password until it ends.
 void Operation::hold(tal::fs::Archives::Key key) {
     if (!finished()) keys_.push_back(std::move(key));
+}
+
+// The password goes with the operation.
+Operation::~Operation() { forget_lock(); }
+
+// The password the archive packed is encrypted by wiped.
+void Operation::forget_lock() {
+    if (lock_) tal::crypto::wipe(lock_->password);
+
+    lock_.reset();
 }
 
 // Stops the operation: a waiting one goes without starting, one under way is cancelled, and tal
@@ -1943,7 +1955,7 @@ tal::Task<void> Operation::pack_archive() {
     std::vector<tal::archive::Member> left;
 
     try {
-        tal::Task<std::vector<tal::archive::Member>> packing = tal::archive::packed(into, *format_, std::move(pieces), files_, tal::Port<tal::archive::Archiving>{}, progress_.get());
+        tal::Task<std::vector<tal::archive::Member>> packing = tal::archive::packed(into, *format_, std::move(pieces), files_, tal::Port<tal::archive::Archiving>{}, progress_.get(), lock_);
 
         left = co_await std::move(packing);
     } catch (const tal::Trouble& why) {
@@ -2710,6 +2722,7 @@ void Operation::remember(const Question& one, Answer chosen) {
 void Operation::end(Stage how) {
     stage_ = how;
     keys_.clear();
+    forget_lock();
     current_.clear();
     progress_.reset();
     tell_changed();
@@ -2759,9 +2772,11 @@ std::shared_ptr<Operation> Operations::rewrite(tal::Port<tal::fs::Files> files, 
 
 // Puts the packing of `sources` through `files` into a new archive `target` of `format` at the end
 // of the queue, each source under the name of its place in `names` (where it lies in the archive),
-// else under its own. It starts once no earlier one holds its volumes.
-std::shared_ptr<Operation> Operations::pack(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, tal::Path target, tal::archive::Format format, std::vector<std::string> names) {
-    auto made = std::make_shared<Operation>(*this, std::move(files), std::move(sources), std::move(names), std::move(target), format);
+// else under its own, encrypted by `lock` when there is one. It starts once no earlier one holds
+// its volumes.
+std::shared_ptr<Operation> Operations::pack(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, tal::Path target, tal::archive::Format format, std::vector<std::string> names,
+                                            std::optional<tal::archive::Lock> lock) {
+    auto made = std::make_shared<Operation>(*this, std::move(files), std::move(sources), std::move(names), std::move(target), format, std::move(lock));
 
     held_.push_back(made);
     tell(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});

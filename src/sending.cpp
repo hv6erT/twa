@@ -336,4 +336,20 @@ std::string packing_flaw(const Sending& one) {
     return flaw(name.empty() ? name : name + std::string{format_ending(one.packing->format)}).value_or(std::string{});
 }
 
+// Whether the archive of the packing `one` can be written with a password, in its format.
+bool lockable(const Sending& one) { return one.packing && !tal::Port<tal::archive::Archiving>{}->encrypts(one.packing->format).empty(); }
+
+// What goes into the archive of the packing `one`: how many entries, and how much the files among
+// them weigh.
+std::string packing_held(const Sending& one) {
+    std::uint64_t bytes = 0;
+
+    for (const tal::fs::Entry& entry : one.entries)
+        if (!foldered(entry)) bytes += entry.size;
+
+    const std::string counted = said::folder::summary(one.entries.size(), std::to_string(one.entries.size()));
+
+    return bytes == 0 ? counted : counted + " · " + tal::text::size(bytes);
+}
+
 }

@@ -181,6 +181,8 @@ add_library(twa-core STATIC
   src/sending.cpp
   src/founding.cpp
   src/forms.cpp
+  src/lockform.cpp
+  src/segments.cpp
   src/going.cpp
   src/shelving.cpp
   src/tidying.cpp

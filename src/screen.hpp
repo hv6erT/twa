@@ -366,7 +366,11 @@ private:
 
     [[nodiscard]] tal::Task<void> give_sending(Sending given);
 
-    [[nodiscard]] tal::Task<void> give_packing(Sending given);
+    [[nodiscard]] tal::Task<void> give_packing(Sending given, std::optional<tal::archive::Lock> lock);
+
+    [[nodiscard]] tal::Task<std::shared_ptr<Operation>> rewrite(tal::Port<tal::fs::Files> files, Rewrite job);
+
+    [[nodiscard]] tal::Task<void> rewrite_asked(tal::Port<tal::fs::Files> files, Rewrite job);
 
     void browse_target(const TargetBrowseAsked& asked);
 

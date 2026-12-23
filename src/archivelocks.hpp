@@ -28,9 +28,15 @@ public:
 
     [[nodiscard]] tal::Task<Clearance> unlock_chosen(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> chosen);
 
+    [[nodiscard]] tal::Task<Clearance> unlock_whole(tal::Port<tal::fs::Files> files, tal::Path archive);
+
     void unlock_for_card(const PasswordAsked& asked);
 
+    void ask_lock(const LockAsked& asked);
+
 private:
+    [[nodiscard]] tal::Task<Clearance> unlock_locked(std::shared_ptr<tal::fs::Archives> overlay, std::vector<tal::fs::Entry> chosen);
+
     [[nodiscard]] tal::Task<void> unlock_card(std::weak_ptr<FolderCard> asking, tal::Path archive, tal::Path to, PasswordAsked::After after);
 
     [[nodiscard]] tal::Task<std::optional<tal::fs::Archives::Key>> ask_password(std::shared_ptr<tal::fs::Archives> overlay, tal::Path archive);

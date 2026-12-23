@@ -287,26 +287,34 @@ folder adds Unpack here, Unpack to "its name" (a folder of the archive's name, m
 Unpack to…. Enter on a file inside opens a copy unpacked into twa's own temporary folder, which
 goes when twa ends; changes to it stay there. An archive inside an archive opens the same way.
 
-An encrypted zip asks for its password in the window "Password for …" before anything leaves it: on
-unpacking, copying, Enter or the preview of an encrypted member. A wrong password is said in the
-window, which waits for the next. twa keeps the password in memory while a card stands in the
-archive (when unpacking from outside it, until the task ends) and never writes it anywhere.
-Encrypted 7z and RAR archives twa does not read, and says so.
+An encrypted zip or 7z asks for its password in the window "Password for …" before anything leaves
+it: on unpacking, copying, Enter or the preview of an encrypted member, on any change in the
+archive, and, for a 7z whose names are hidden, on going in. A wrong password is said in the window,
+which waits for the next. twa keeps the password in memory while a card stands in the archive (when
+unpacking from outside it, until the task ends) and never writes it anywhere. Encrypted RAR archives
+twa does not read, and says so.
 
 An archive changes as a folder does: files copied or moved into its card (Alt+C, Alt+M, Ctrl+V,
 carrying them), Del, F2, Ctrl+N, and Alt+M out of it (unpacked, then removed from it). Each change
 writes the archive anew in the queue ("Adding to pack.zip: 2 items"); the earlier version goes to
 the trash, so Ctrl+Z gives it back. Shift+Del always asks and keeps no earlier version. Members that
 cannot be unpacked would be lost, so the queue asks first. twa writes zip, 7z, tar, tar.gz and
-tar.xz; RAR, tar.bz2 and tar.zst are read only, and an archive with encrypted members is not
-written anew. Pack… (the palette, the File menu or the menu of an entry) makes a new archive of
-what is chosen in the folder shown. At the foot of the card stands a line with the name, at first
-that of the only entry or of the folder, and the format, the one used last (Tab goes to it, ← →
-choose); the column "In archive" says where each entry will lie inside, and the foot of the card
-what the archive will be called and whether the name is taken. An ending typed chooses the format.
-The archive is made in the folder shown, or where a path in the name ("Copies/trip"), the window of
-F3 or a pane clicked leads. Enter packs, Esc goes back. What a search in depth found goes into the
-archive with the folders on the way.
+tar.xz; RAR, tar.bz2 and tar.zst are read only. An encrypted archive is written anew by the same
+password, the whole of it, even when only some of its members were encrypted before. Pack… (the
+palette, the File menu or the menu of an entry) makes a new archive of what is chosen in the folder
+shown. At the foot of the card stands a line with the name, at first that of the only entry or of
+the folder, and the format, the one used last (Tab goes to it, ← → choose); the column "In archive"
+says where each entry will lie inside, and the foot of the card what the archive will be called and
+whether the name is taken. An ending typed chooses the format. The archive is made in the folder
+shown, or where a path in the name ("Copies/trip"), the window of F3 or a pane clicked leads. Enter
+packs, Esc goes back. What a search in depth found goes into the archive with the folders on the
+way.
+
+Beside "Pack" stands "Pack with a password…" (Alt+P; "Password…" in a narrow card). The window asks
+for the password twice and for the way to encrypt: AES-256 or ZipCrypto, of a lower level of
+security, in a zip, AES-256 in a 7z. In a zip the names and sizes of the files stay visible without
+the password; in a 7z "Hide file names too" hides them as well. The tar formats know no encryption.
+The password lives in memory until the task ends and is never written anywhere.
 
 ## Network
 

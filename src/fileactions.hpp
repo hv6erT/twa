@@ -47,6 +47,13 @@ struct EditAsked : tal::Event {
     std::vector<tal::Path> files;
 };
 
+struct RewriteAsked : tal::Event {
+    RewriteAsked(tal::Port<tal::fs::Files> through, Rewrite wanted) : files(std::move(through)), job(std::move(wanted)) {}
+
+    tal::Port<tal::fs::Files> files;
+    Rewrite job;
+};
+
 struct LibraryRemovalAsked : tal::Event {
     explicit LibraryRemovalAsked(tal::Path where) : root(std::move(where)) {}
 

@@ -64,9 +64,10 @@ struct Sending {
 struct SendingChanged : tal::Event {};
 
 struct SendingGiven : tal::Event {
-    explicit SendingGiven(Sending given) : sending(std::move(given)) {}
+    explicit SendingGiven(Sending given, std::optional<tal::archive::Lock> by = std::nullopt) : sending(std::move(given)), lock(std::move(by)) {}
 
     Sending sending;
+    std::optional<tal::archive::Lock> lock;
 };
 
 [[nodiscard]] std::vector<Outcome> foreseen(const Sending& one);
@@ -94,5 +95,9 @@ struct SendingGiven : tal::Event {
 [[nodiscard]] tal::Path packed_place(const Sending& one);
 
 [[nodiscard]] std::string packing_flaw(const Sending& one);
+
+[[nodiscard]] bool lockable(const Sending& one);
+
+[[nodiscard]] std::string packing_held(const Sending& one);
 
 }
