@@ -205,13 +205,36 @@ struct Sleeping final : tal::fs::Memory {
         co_return co_await std::move(work);
     }
 
-    bool asleep = false;
+    // Puts the disks of /share to sleep: what asks of them waits, in silence, until `rouse`.
+    void doze() { asleep_ = true; }
+
+    // Wakes the disks: all that waited for them goes on.
+    void rouse() {
+        asleep_ = false;
+
+        std::vector<tal::Pending<void>> waiting = std::move(gates_);
+
+        gates_.clear();
+
+        for (tal::Pending<void>& one : waiting) one.settle();
+    }
 
 private:
     // Waits until `one` answers.
     tal::Task<void> wake(Path one) {
-        while (asleep && one.within(Path{"/share"})) co_await tal::after(std::chrono::milliseconds{5});
+        if (!asleep_ || !one.within(Path{"/share"})) co_return;
+
+        tal::Pending<void> gate;
+
+        gates_.push_back(gate);
+
+        tal::Task<void> waited = gate.task();
+
+        co_await std::move(waited);
     }
+
+    bool asleep_ = false;
+    std::vector<tal::Pending<void>> gates_;
 };
 
 // A library of films on a sleeping share and a text to be put into it, twa over them, its folder
@@ -281,7 +304,7 @@ TRIAL("Quiet: what comes into a library shown waits for no sleeping disk") {
 
         if (changed) tal::wait(twa.desk.loop, twa::rewrite_library(tal::Port<tal::fs::Files>{twa.sleeping}, Path{"/share/Filmy"}, twa::Library{twa::Holding::music}));
 
-        twa.sleeping->asleep = true;
+        twa.sleeping->doze();
         twa.press("Ctrl+V");
 
         twa::IntakeForm* const window = twa.window();
@@ -290,7 +313,7 @@ TRIAL("Quiet: what comes into a library shown waits for no sleeping disk") {
         SAME(window->intake()->items().size(), std::size_t{1});
         OUGHT(window->intake()->library().holding == twa::Holding::films);
 
-        twa.sleeping->asleep = false;
+        twa.sleeping->rouse();
 
         const twa::Holding holding = changed ? twa::Holding::music : twa::Holding::films;
 
@@ -318,14 +341,14 @@ TRIAL("Quiet: a folder no card shows is said to be checked while its disk sleeps
     twa.card().send_to("/share/Filmy");
     UNTIL(twa.desk.loop, twa.card().sending()->there == twa::Sending::There::folder);
     twa.settle();
-    twa.sleeping->asleep = true;
+    twa.sleeping->doze();
     twa.press("Enter");
 
     OUGHT(twa.window() == nullptr && !twa.card().sending().has_value());
 
     UNTIL(twa.desk.loop, (twa.scene.wait(0ms), twa.scene.where(said).has_value()));
 
-    twa.sleeping->asleep = false;
+    twa.sleeping->rouse();
     UNTIL(twa.desk.loop, twa.window() != nullptr);
     twa.settle();
 
