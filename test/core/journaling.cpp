@@ -461,3 +461,27 @@ TRIAL("Journal: kept as a log, a change added at its end, folded when it grew") 
     OUGHT(lines() <= std::size_t{2 * 4 + 16 + 1});
     SAME(read_back(desk, "/settings/twa/journal.log", 4), journal.written());
 }
+
+// A step holds what was altered only when something was: an operation has thousands of steps, most
+// of them copies and moves. A copy of a step has its own, the same as the first until changed.
+TRIAL("Journal: a step without alterations is small, one with them copied whole") {
+    OUGHT(sizeof(Operation::Trace) <= 512);
+
+    Operation::Trace first{Operation::Deed::altered, Path{"/home/a.mp3"}, {}, {}, {}, {}};
+
+    OUGHT(!first.before.tags && first.before.tags == first.after.tags);
+
+    first.before.tags = tal::meta::Edit{};
+    first.before.tags->title = "Przed";
+
+    Operation::Trace second = first;
+
+    OUGHT(second == first);
+    second.before.tags->title = "Po";
+    OUGHT(second != first);
+    SAME(first.before.tags->title, std::optional<std::string>{"Przed"});
+
+    const Operation::Trace third = std::move(second);
+
+    SAME(third.before.tags->title, std::optional<std::string>{"Po"});
+}

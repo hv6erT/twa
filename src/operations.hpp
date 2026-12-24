@@ -23,6 +23,7 @@
 #include "tal/progress.hpp"
 #include "tal/task.hpp"
 
+#include "boxed.hpp"
 #include "checks.hpp"
 #include "foldercomparison.hpp"
 #include "photos.hpp"
@@ -54,10 +55,10 @@ struct Alteration {
     std::optional<tal::fs::Attributes> attributes;
     std::optional<std::chrono::system_clock::time_point> modified;
     std::optional<std::uint16_t> rights;
-    std::optional<PhotoMeta> photo{};
-    std::optional<tal::meta::Edit> tags{};
+    Boxed<PhotoMeta> photo{};
+    Boxed<tal::meta::Edit> tags{};
     std::optional<std::vector<tal::meta::Change>> fields{};
-    std::optional<tal::meta::Revision> revision{};
+    Boxed<tal::meta::Revision> revision{};
     std::optional<std::optional<std::string>> content{};
 
     friend bool operator==(const Alteration&, const Alteration&) = default;
