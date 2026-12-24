@@ -140,9 +140,22 @@ void FolderView::Grid::set_spring(double done) {
     if (aim_) repaint_rows(*aim_, 1);
 }
 
-// A click on `row`: the card hears of it with the keys held and the row current before.
+// A click on `row`: the card hears of it with the keys held and the row current before; on the sign
+// of where a difference of two folders goes, it goes the next way (`FolderCard::turn_course`).
 void FolderView::Grid::click_row(std::size_t row, int x) {
     tal::Table::click_row(row, x);
+
+    if (owner_.folder().comparison() != nullptr && mods_ == tal::Mods{}) {
+        const tal::Sides in = inset();
+        const tal::Area sign = cell(row, owner_.folder().narrow() ? 2 : 4, area().size.wide - in.left - in.right);
+
+        if (sign.size.wide > 0 && x >= sign.at.x - 1 && x <= sign.at.x + sign.size.wide) {
+            owner_.folder().turn_course(row);
+
+            return;
+        }
+    }
+
     owner_.folder().click_row(row, mods_, anchor_);
 }
 
@@ -165,6 +178,19 @@ void FolderView::Grid::draw_row(tal::Canvas& onto, std::size_t row, tal::States 
     const int filled = static_cast<int>(std::lround(onto.size().wide * std::min(spring_, 1.0)));
 
     onto.shade(tal::Area{{0, 0}, {filled, 1}}, look("spring", states));
+}
+
+// The table; when the folders compared are the same, that in the middle of it.
+void FolderView::Grid::paint(tal::Canvas& onto) const {
+    tal::Table::paint(onto);
+
+    const FolderComparison* comparison = owner_.folder().comparison();
+
+    if (comparison == nullptr || comparison->going() || comparison->stopped() || !comparison->trouble().empty() || extent() > 0) return;
+
+    const std::string said = said::syncing::equal();
+
+    (void)onto.put({std::max((onto.size().wide - tal::text::width(said, rendering())) / 2, 0), std::max(onto.size().high / 2, above())}, said, look("head"));
 }
 
 // The rows of `owner`'s card as its table shows them: in a plain folder (`signed_kinds`) first a

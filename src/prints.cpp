@@ -337,12 +337,13 @@ tal::Task<void> Printer::drain() {
 tal::Task<void> Printer::print(std::vector<Operation::Trace> traces) {
     std::vector<std::unique_ptr<Prints>> stores;
     const int now = this_year(clock_);
+    ShelfFinder finder{files_};
 
     for (const Operation::Trace& one : traces) {
         std::optional<std::pair<tal::Path, Shelf>> found;
 
         try {
-            found = co_await shelf_of(files_, one.to.parent());
+            found = co_await finder.of(one.to.parent());
         } catch (const tal::Trouble&) {
         }
 

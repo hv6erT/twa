@@ -31,6 +31,8 @@ struct Columns {
     bool hit = false;
     bool outcome = false;
     bool renamed = false;
+    bool compared = false;
+    bool compared_narrow = false;
 
     friend bool operator==(const Columns&, const Columns&) = default;
 };

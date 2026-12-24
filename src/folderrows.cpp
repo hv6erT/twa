@@ -10,6 +10,7 @@
 #include "archiving.hpp"
 #include "info.hpp"
 #include "said.hpp"
+#include "synctext.hpp"
 
 namespace twa {
 
@@ -106,7 +107,7 @@ void FolderCard::Rows::tell_all_changed() {
 // The name of the row `row`, as the column of names shows it; on this computer a drive and a folder
 // go by their paths, two folders of one name being told apart, in the trash an entry by the name
 // the trash keeps it under, two thrown away of one name being told apart, and what a search in
-// depth found below the folder by its place under it ("A/x.mkv").
+// depth found below the folder, or a comparison of two folders, by its place under it ("A/x.mkv").
 std::string FolderCard::Rows::named(std::size_t row) const {
     const Row& one = rows_[row];
 
@@ -115,6 +116,8 @@ std::string FolderCard::Rows::named(std::size_t row) const {
     if (one.place && !one.place->where.empty()) return one.place->where.text();
 
     if (one.binned) return std::string{one.entry.where.name()};
+
+    if (one.difference != nullptr) return one.difference->place;
 
     if (!one.origin.empty()) return one.origin + "/" + std::string{one.entry.where.name()};
 
@@ -281,6 +284,8 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
 
     if (one.place) return placed(*one.place, column);
 
+    if (one.difference != nullptr) return differing(*one.difference, column);
+
     if (one.pending) return tal::Entry{std::string{}, column == (recognition_ != nullptr ? 1U : 0U) ? "folder" : "", {}, tal::Elide::none, false};
 
     if (recognition_ != nullptr && !one.volume) {
@@ -372,6 +377,24 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
     }
 
     return tal::Entry{};
+}
+
+// The difference `one` of two folders in the column `column`: its place (a folder in the part
+// "folder"), then what it is here (when it was changed and how big it is), the sign of where it
+// goes and what it is there; in a narrow card the sign and what it is there in words.
+tal::Entry FolderCard::Rows::differing(const Difference& one, std::size_t column) const {
+    const auto cell = [](std::string text, std::string part, tal::Elide elide) { return tal::Entry{std::move(text), std::move(part), {}, elide, false}; };
+    const tal::fs::Entry& shown = one.here ? *one.here : *one.there;
+
+    if (column == 0) return cell(place_text(one), keep_folder_cards(shown) ? "folder" : "", tal::Elide::middle);
+
+    if (column == (columns_.compared_narrow ? 1U : 3U)) return cell(course_sign(one), std::string{course_part(one)}, tal::Elide::none);
+
+    if (columns_.compared_narrow) return cell(there_text(one), std::string{course_part(one)}, tal::Elide::end);
+
+    SideText side = side_text(one, column < 3 ? FolderSide::here : FolderSide::there);
+
+    return cell(column == 1 || column == 4 ? std::move(side.when) : std::move(side.size), std::move(side.part), tal::Elide::none);
 }
 
 // The text of the place of the network `one` in the column `column` of this computer: a

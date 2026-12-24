@@ -20,6 +20,7 @@
 #include "renameline.hpp"
 #include "said.hpp"
 #include "spinner.hpp"
+#include "synctext.hpp"
 
 namespace twa {
 
@@ -121,8 +122,15 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card)
 
     hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
-        folder().pick(what.row);
+
+        if (folder().comparison() == nullptr) folder().pick(what.row);
     }));
+
+    hooks_.add(on<tal::KeyEvent>(
+        [this](tal::KeyEvent& what) {
+            if (folder().comparison() != nullptr && table_->focused()) take_comparing_key(what);
+        },
+        tal::Phase::capture));
 
     hooks_.add(table_->on<tal::Sorted>([this](tal::Sorted& what) {
         what.take();
@@ -204,6 +212,9 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card)
     sync_marks();
     sync_cursor();
     show_state();
+
+    if (folder().sending()) sync_sending();
+    else if (folder().renaming()) sync_renaming();
 }
 
 // The card began giving a name on the spot (`FolderCard::rename`, `make_folder`): its row's name
@@ -570,15 +581,43 @@ void FolderView::take_renaming_key(tal::KeyEvent& what) {
     }
 }
 
+// A key among the differences of the folders compared: Enter (Ctrl+Enter too) synchronizes them, or
+// compares them again when that was stopped, the space bar turns where the difference under the
+// cursor goes (`FolderCard::turn_course`), Tab goes to the line, and Esc stops the comparison under
+// way, or ends it.
+void FolderView::take_comparing_key(tal::KeyEvent& what) {
+    const bool entered = what.key == tal::Key{tal::Code::enter} || what.key == tal::Key{tal::Code::enter, tal::Mods{.ctrl = true}};
+
+    if (entered && folder().comparison()->stopped()) {
+        what.take();
+        folder().compare_again();
+    } else if (entered) {
+        what.take();
+        folder().give_sending();
+    } else if (what.key == tal::Key{U' '}) {
+        what.take();
+        folder().turn_course(folder().cursor());
+    } else if (what.key == tal::Key{tal::Code::tab}) {
+        what.take();
+        target_->focus();
+    } else if (what.key == tal::Key{tal::Code::escape} && folder().comparison()->going()) {
+        what.take();
+        folder().stop();
+    } else if (what.key == tal::Key{tal::Code::escape}) {
+        what.take();
+        folder().end_sending();
+    }
+}
+
 // Opens the line of the sending in the place of the filter's (class "filter" and "sending"), the
 // filter's line hidden meanwhile: the sign of what is done (`sending_sign`), "to", the field of the
 // target, "▾", which drops down the folders offered (`drop_offers`), the button that does it and
-// the switch "⋯" of the row of options. A packing has the name of the archive in the field and the
-// choice of its format (`add_format`) instead of "to", "▾" and "⋯", and a second button, "Pack with
-// a password…" (`FolderCard::ask_lock`). The field guesses the names of folders as they are typed,
-// as the window of a copy did; what is typed goes to the card a moment later
-// (`FolderCard::send_to`). The keys are the line's (`take_send_key`); the focus goes to the
-// field once it is laid out.
+// the switch "⋯" of the row of options. A comparison of folders says what it compares with instead
+// of "to". A packing has the name of the archive in the field and the choice of its format
+// (`add_format`) instead of "to", "▾" and "⋯", and a second button, "Pack with a password…"
+// (`FolderCard::ask_lock`). The field guesses the names of folders as they are typed, as the window
+// of a copy did; what is typed goes to the card a moment later (`FolderCard::send_to`). The keys
+// are the line's (`take_send_key`); the focus goes to the field once it is laid out.
 void FolderView::open_sending() {
     const Sending& one = *folder().sending();
 
@@ -589,7 +628,7 @@ void FolderView::open_sending() {
 
     sending_ = &static_cast<tal::Row&>(column_->children().insert(before_bar(), std::make_shared<tal::Row>(1)));
     sending_->set_classes({"filter", "sending"});
-    (void)sending_->children().add<tal::Label>(one.packing ? sending_sign(one.what) : sending_sign(one.what) + " " + said::sending::to());
+    (void)sending_->children().add<tal::Label>(one.packing || one.what == Sent::compare ? sending_sign(one.what) : sending_sign(one.what) + " " + said::sending::to());
     target_ = &sending_->children().add<tal::Field>(line_text(one));
     target_->set_share(tal::Share{1, 8});
     target_->cursor = target_->text->size();
@@ -695,7 +734,19 @@ void FolderView::add_format(const Packing& one) {
 
 // Whether the focus is in the line of the sending or its options.
 bool FolderView::typing_target() const {
-    return (target_ != nullptr && target_->focused()) || (clashing_ != nullptr && clashing_->focused()) || (format_ != nullptr && format_->focused());
+    const std::vector<tal::Node*> stops = sending_stops();
+
+    return std::any_of(stops.begin(), stops.end(), [](const tal::Node* one) { return one->focused(); });
+}
+
+// The field of the line of the sending and the choices beside it and in its options, in the order
+// Tab goes through them.
+std::vector<tal::Node*> FolderView::sending_stops() const {
+    std::vector<tal::Node*> made{target_, format_, clashing_, direction_, likeness_, alike_};
+
+    std::erase(made, nullptr);
+
+    return made;
 }
 
 // Closes the line of the sending (and its options); the filter's line comes back when it was open,
@@ -719,6 +770,10 @@ void FolderView::close_sending() {
     more_ = nullptr;
     clashing_ = nullptr;
     format_ = nullptr;
+    direction_ = nullptr;
+    likeness_ = nullptr;
+    alike_ = nullptr;
+    compared_shown_ = false;
     table_->focus();
 
     if (std::exchange(filter_hidden_, false)) open_filter(how_, keys_);
@@ -752,24 +807,38 @@ void FolderView::show_sending() {
     if (one.options && sending_options_ == nullptr) {
         sending_options_ = &static_cast<tal::Row&>(column_->children().insert(before_bar(), std::make_shared<tal::Row>(1)));
         sending_options_->set_classes({"filter", "sending"});
-        (void)sending_options_->children().add<tal::Label>(said::sending::clashing());
-        clashing_ = &sending_options_->children().add<tal::Select>(clashing_said(), static_cast<std::size_t>(one.clashing));
 
-        sending_hooks_.add(clashing_->on<tal::Changed>([this](tal::Changed& what) {
-            if (what.of(clashing_->chosen)) folder().set_clashing(static_cast<Clashing>(*clashing_->chosen));
-        }));
-        sending_hooks_.add(clashing_->on<tal::Arranged>([this](tal::Arranged&) {
-            if (std::exchange(choosing_, false)) clashing_->focus();
+        if (one.what == Sent::compare) {
+            add_comparing_options(one);
+        } else {
+            (void)sending_options_->children().add<tal::Label>(said::sending::clashing());
+            clashing_ = &sending_options_->children().add<tal::Select>(clashing_said(), static_cast<std::size_t>(one.clashing));
+            sending_hooks_.add(clashing_->on<tal::Changed>([this](tal::Changed& what) {
+                if (what.of(clashing_->chosen)) folder().set_clashing(static_cast<Clashing>(*clashing_->chosen));
+            }));
+        }
+
+        tal::Select* first = direction_ != nullptr ? direction_ : clashing_;
+
+        sending_hooks_.add(first->on<tal::Arranged>([this, first](tal::Arranged&) {
+            if (std::exchange(choosing_, false)) first->focus();
         }));
         sending_hooks_.add(sending_options_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { take_send_key(what); }));
         choosing_ = true;
     } else if (!one.options && sending_options_ != nullptr) {
         clashing_ = nullptr;
+        direction_ = nullptr;
+        likeness_ = nullptr;
+        alike_ = nullptr;
         retire({}, {column_->children().remove(*std::exchange(sending_options_, nullptr))});
-        target_->focus();
+
+        if (folder().comparison() != nullptr) table_->focus();
+        else target_->focus();
     }
 
     if (clashing_ != nullptr && *clashing_->chosen != static_cast<std::size_t>(one.clashing)) clashing_->chosen = static_cast<std::size_t>(one.clashing);
+
+    if (one.what == Sent::compare) show_comparing();
 
     if (one.viewing) {
         filter_hidden_ = false;
@@ -780,6 +849,45 @@ void FolderView::show_sending() {
 
     viewing_ = one.viewing;
     show_count();
+}
+
+// Adds to the row of options the choices of a comparison of folders: the direction, by what files
+// of one size are compared, and whether what is alike shows. Where the row is too narrow for all of
+// them, their labels give up their places first.
+void FolderView::add_comparing_options(const Sending& one) {
+    const auto choice = [this](std::string label, std::vector<std::string> options, std::size_t chosen) {
+        sending_options_->children().add<tal::Label>(std::move(label)).set_share(tal::Share{0, 0, 2});
+
+        return &sending_options_->children().add<tal::Select>(std::move(options), chosen);
+    };
+
+    direction_ = choice(said::syncing::direction(), directions_said(), static_cast<std::size_t>(one.direction));
+    likeness_ = choice(said::syncing::likeness(), likenesses_said(), static_cast<std::size_t>(one.likeness));
+    alike_ = choice(said::syncing::alike(), {said::syncing::hidden(), said::syncing::shown()}, one.alike ? 1 : 0);
+    alike_->set_share(tal::Share{0, 0, 1});
+
+    sending_hooks_.add(direction_->on<tal::Changed>([this](tal::Changed& what) {
+        if (what.of(direction_->chosen)) folder().set_direction(static_cast<Direction>(*direction_->chosen));
+    }));
+    sending_hooks_.add(likeness_->on<tal::Changed>([this](tal::Changed& what) {
+        if (what.of(likeness_->chosen)) folder().set_likeness(static_cast<Likeness>(*likeness_->chosen));
+    }));
+    sending_hooks_.add(alike_->on<tal::Changed>([this](tal::Changed& what) {
+        if (what.of(alike_->chosen)) folder().show_alike(*alike_->chosen == 1);
+    }));
+}
+
+// Once the folder pointed at is compared, the focus goes to the differences, unless its path is
+// still being typed.
+void FolderView::show_comparing() {
+    const bool compared = folder().comparison() != nullptr;
+
+    if (compared && !compared_shown_ && !folder().sending()->typed) {
+        focusing_ = false;
+        table_->focus();
+    }
+
+    compared_shown_ = compared;
 }
 
 // A key in the line of the sending or of its options: Enter (Ctrl+Enter too) gives the sending, Esc
@@ -796,7 +904,15 @@ void FolderView::take_send_key(tal::KeyEvent& what) {
 
     if (!one) return;
 
-    if (code == tal::Code::enter && (mods == tal::Mods{} || mods == tal::Mods{.ctrl = true})) {
+    const std::vector<tal::Node*> stops = sending_stops();
+    const auto stop = std::find_if(stops.begin(), stops.end(), [](const tal::Node* each) { return each->focused(); });
+
+    if (one->what == Sent::compare && what.key == tal::Key{tal::Code::enter}) {
+        what.take();
+
+        if (folder().comparison() != nullptr) table_->focus();
+        else folder().send_to(*target_->text);
+    } else if (code == tal::Code::enter && (mods == tal::Mods{} || mods == tal::Mods{.ctrl = true})) {
         what.take();
         folder().give_sending();
     } else if (what.key == tal::Key{tal::Code::escape}) {
@@ -808,6 +924,16 @@ void FolderView::take_send_key(tal::KeyEvent& what) {
     } else if (mods == tal::Mods{.ctrl = true} && (code == tal::Code::up || code == tal::Code::down) && many != 0) {
         what.take();
         folder().set_cursor(code == tal::Code::up ? (folder().cursor() == 0 ? 0 : folder().cursor() - 1) : std::min(folder().cursor() + 1, many - 1));
+    } else if (one->what == Sent::compare && what.key == tal::Key{tal::Code::tab} && target_->focused()) {
+        what.take();
+
+        if (folder().comparison() != nullptr) table_->focus();
+    } else if (one->what == Sent::compare && code == tal::Code::tab && stop != stops.end()) {
+        what.take();
+
+        const auto from = static_cast<std::size_t>(stop - stops.begin());
+
+        stops[(from + (mods.shift ? stops.size() - 1 : 1)) % stops.size()]->focus();
     } else if (what.key == tal::Key{tal::Code::tab, tal::Mods{.shift = true}} || (what.key == tal::Key{tal::Code::tab} && !target_->focused())) {
         what.take();
 
@@ -1286,7 +1412,8 @@ void FolderView::show_banner() {
 // The spinner's next frame in the row of state, with the folder being read (past its first entries,
 // with how many came; while the memory's list shows, when it was read and how long the read goes;
 // in a search in depth, how many folders were read, how many entries were found and the folder
-// read now, under the card's) and the button "Stop".
+// read now, under the card's; while two folders are compared, what was found) and the button
+// "Stop".
 void FolderView::turn_spinner() {
     if (!folder().working()) return;
 
@@ -1297,7 +1424,9 @@ void FolderView::turn_spinner() {
 
     ++spin_;
 
-    if (const std::optional<Delve>& delve = folder().delve(); delve && delve->going && !folder().reading() && !folder().listing_more())
+    if (const FolderComparison* comparison = folder().comparison(); comparison != nullptr && comparison->going())
+        status_->text = std::string{frame} + " " + said::syncing::comparing() + (comparison->differences().empty() && comparison->alike().empty() ? std::string{} : " " + sum_text(*comparison));
+    else if (const std::optional<Delve>& delve = folder().delve(); delve && delve->going && !folder().reading() && !folder().listing_more())
         status_->text = std::string{frame} + " " + said::filter::searching() + " " + said::filter::folders(delve->folders, std::to_string(delve->folders)) + " · " +
                         said::filter::hits(many, std::to_string(many)) + (delve->at.empty() || delve->at.same(folder().folder()) ? std::string{} : " · " + under(folder().folder(), delve->at));
     else if (const std::optional<std::chrono::system_clock::time_point> taken = folder().recalled_taken(); taken && folder().reading())
@@ -1344,7 +1473,7 @@ void FolderView::show_trash_buttons() {
 // much, how many are already there or cannot go, and the room in the target (in a narrow card, what
 // becomes of the entry under the cursor, said wholly); while renaming in a narrow card, the name
 // the entry under the cursor has and what is wrong with the new one, or what is wrong with the
-// rules.
+// rules; while two folders are compared, what goes where (`sum_text`), or why they cannot be.
 void FolderView::show_count() {
     if (folder().working() && stop_ != nullptr) return;
 
@@ -1361,6 +1490,15 @@ void FolderView::show_count() {
         if (frequent > 0) said += said::computer::frequent_count(frequent, std::to_string(frequent)) + " · ";
 
         status_->text = said + said::folder::volumes(many, std::to_string(many));
+
+        return;
+    }
+
+    if (const std::optional<Sending>& sending = folder().sending(); sending && sending->what == Sent::compare) {
+        const FolderComparison* comparison = folder().comparison();
+
+        if (comparison == nullptr) status_->text = sending->target.empty() ? said::syncing::point() : unfit_text(sending->there);
+        else status_->text = comparison->trouble().empty() ? sum_text(*comparison) : comparison->trouble();
 
         return;
     }
@@ -1474,10 +1612,12 @@ void FolderView::show_unpack_button() {
 // computer, those of volumes; in a library of films, the state, the name and what the recognition
 // gives (the title, the year, the length); in the trash, the name, where an entry was, when it was
 // thrown away and the size; in an archive, the name, the size, what it takes packed, the day of the
-// change and why a member cannot be unpacked; while sending, the name and what becomes of it. In a
-// narrow pane the columns give up their place from the right, the name keeping 16 at least:
-// attributes, created, modified, then size (used, size, then label; the length, the year, then the
-// title; where it was, when, then the size; why, what it takes packed, the day, then the size).
+// change and why a member cannot be unpacked; while sending, the name and what becomes of it; while
+// two folders are compared, the place of each difference, what it is here, where it goes and what
+// it is there. In a narrow pane the columns give up their place from the right, the name keeping 16
+// at least: attributes, created, modified, then size (used, size, then label; the length, the year,
+// then the title; where it was, when, then the size; why, what it takes packed, the day, then the
+// size).
 void FolderView::show_headings() {
     if (folder().computer()) {
         table_->columns = std::vector<tal::Heading>{
@@ -1528,6 +1668,24 @@ void FolderView::show_headings() {
             tal::Heading{titled(said::shelf::year(), Order::year), tal::Share{0, 9, 2}, tal::Edge::start},
             tal::Heading{titled(said::shelf::length(), Order::extent), tal::Share{0, 8, 3}, tal::Edge::end},
         };
+
+        return;
+    }
+
+    if (shown.compared || shown.compared_narrow) {
+        std::vector<tal::Heading> compared{tal::Heading{{}, tal::Share{0, 1}, tal::Edge::start}, tal::Heading{said::folder::name(), tal::Share{1, 16}, tal::Edge::start}};
+
+        if (shown.compared) {
+            compared.push_back(tal::Heading{{}, tal::Share{0, 10, 2}, tal::Edge::end});
+            compared.push_back(tal::Heading{said::syncing::column_here(), tal::Share{0, 9}, tal::Edge::end});
+        }
+
+        compared.push_back(tal::Heading{{}, tal::Share{0, 1}, tal::Edge::start});
+
+        if (shown.compared) compared.push_back(tal::Heading{{}, tal::Share{0, 10, 1}, tal::Edge::end});
+
+        compared.push_back(shown.compared ? tal::Heading{said::syncing::column_there(), tal::Share{0, 9}, tal::Edge::end} : tal::Heading{said::syncing::column_there(), tal::Share{1, 14}, tal::Edge::start});
+        table_->columns = std::move(compared);
 
         return;
     }

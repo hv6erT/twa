@@ -11,9 +11,9 @@ namespace twa {
 namespace {
 
 // The commands that show an icon in the menus, the glyph "command.<id>" of the skin.
-constexpr std::array<std::string_view, 34> iconed{"open",   "open-in",    "open-with", "preview",        "properties", "copy",       "cut",
+constexpr std::array<std::string_view, 35> iconed{"open",   "open-in",    "open-with", "preview",        "properties", "copy",       "cut",
                                                   "paste",  "copy-to",    "move-to",   "folder-new",     "rename",     "trash",      "erase",
-                                                  "folder-refresh", "trash-go", "restore", "restore-to", "empty-trash", "unpack-here", "unpack-named", "unpack-to", "pack",
+                                                  "folder-refresh", "trash-go", "restore", "restore-to", "empty-trash", "unpack-here", "unpack-named", "unpack-to", "pack", "compare-with",
                                                   "select-shown", "unselect-shown", "select-invert", "folder-sizes", "copy-path", "copy-name", "edit", "file-new", "paste-link", "eject", "elevation-end"};
 
 // The commands that cannot be undone.

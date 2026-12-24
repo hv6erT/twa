@@ -93,6 +93,7 @@ std::string title_of(const Question& one, Operation::Kind kind) {
         case Operation::Kind::review: return said::forms::cannot::review();
         case Operation::Kind::archive: return said::forms::cannot::archive();
         case Operation::Kind::pack: return said::forms::cannot::pack();
+        case Operation::Kind::sync: return said::forms::cannot::sync();
         case Operation::Kind::restore: return said::forms::cannot::restore();
     }
 

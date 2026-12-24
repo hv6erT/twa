@@ -109,9 +109,9 @@ public:
 
     void set_receiving(bool on);
 
-    void set_sent_here(bool on);
+    void set_sent_here(std::string said);
 
-    [[nodiscard]] bool sent_here() const { return sent_here_; }
+    [[nodiscard]] bool sent_here() const { return !sent_here_.empty(); }
 
     [[nodiscard]] bool receiving() const { return receiving_; }
 
@@ -221,7 +221,7 @@ private:
     std::size_t number_ = 0;
     std::optional<Target> target_;
     bool receiving_ = false;
-    bool sent_here_ = false;
+    std::string sent_here_;
     std::optional<bool> leaning_;
     std::optional<Spring> spring_;
     std::vector<std::string> hints_;

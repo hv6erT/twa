@@ -14,6 +14,7 @@
 #include "tal/path.hpp"
 
 #include "filter.hpp"
+#include "foldercomparison.hpp"
 #include "folder.hpp"
 #include "operations.hpp"
 #include "shelving.hpp"
@@ -39,6 +40,7 @@ public:
         bool aged = false;
         std::optional<Hit> hit{};
         std::optional<Outcome> outcome{};
+        std::shared_ptr<const Difference> difference{};
     };
 
     void reset(std::vector<Row> made, Filter filter, Columns columns, bool bytes);
@@ -81,6 +83,8 @@ private:
     enum class Column { origin, hit, outcome, thrown, size, packed, modified, created, attributes, note };
 
     [[nodiscard]] static tal::Entry placed(const Place& one, std::size_t column);
+
+    [[nodiscard]] tal::Entry differing(const Difference& one, std::size_t column) const;
 
     [[nodiscard]] Column column_at(std::size_t column) const;
 

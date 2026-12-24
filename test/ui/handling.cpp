@@ -1776,12 +1776,12 @@ TRIAL("The view of the queue: the percent keeps its cells as a digit comes") {
     const tal::Port<tal::fs::Files> files{desk.slow};
     const auto entry = [&desk](const char* where) { return tal::wait(desk.loop, desk.memory->look(Path{where})).value(); };
     const std::shared_ptr<Operation> going = shown.screen->operations().add(Operation::Kind::copy, files, {entry("/home/S/a.mkv"), entry("/home/S/b.mkv"), entry("/home/S/c.mkv")}, Path{"/work"});
-    // Lets the copy of one more file through.
-    const auto stepped = [&] {
+    // Lets the copy of one more file through, until the view says `percent`: at the next beat.
+    const auto stepped = [&](const char* percent) {
         UNTIL(desk.loop, desk.slow->stalled() > 0);
         desk.slow->thaw();
         desk.slow->freeze();
-        settle(desk, scene);
+        UNTIL(desk.loop, (settle(desk, scene), scene.where(percent).has_value()));
     };
     // The papers of the cells of row `y`, where the bars and the labels stand.
     const auto papers = [&scene](int y) {
@@ -1800,7 +1800,7 @@ TRIAL("The view of the queue: the percent keeps its cells as a digit comes") {
 
     scene.press(Key{Code::f7});
     settle(desk, scene);
-    stepped();
+    stepped("  9%");
 
     const std::optional<Spot> nine = scene.where("  9%");
 
@@ -1823,7 +1823,7 @@ TRIAL("The view of the queue: the percent keeps its cells as a digit comes") {
 
     SAME(scene.at({first, nine->y}).cluster, std::string{"\xe2\x96\x88"});
 
-    stepped();
+    stepped(" 10%");
 
     const std::optional<Spot> ten = scene.where(" 10%");
 

@@ -253,12 +253,13 @@ void Pane::set_target(std::optional<Target> one) {
 // Whether the pane takes entries carried over it (to copy or move them to its folder).
 void Pane::set_receiving(bool on) { receiving_ = on; }
 
-// Whether the folder the pane shows is the target of a sending by the line of a card elsewhere,
-// said at the end of the strip (in the part "aimed").
-void Pane::set_sent_here(bool on) {
-    if (sent_here_ == on) return;
+// What is said at the end of the strip (in the part "aimed") when the folder the pane shows is the
+// target of a sending by the line of a card elsewhere, or what that card compares its folder with;
+// nothing when it is neither.
+void Pane::set_sent_here(std::string said) {
+    if (sent_here_ == said) return;
 
-    sent_here_ = on;
+    sent_here_ = std::move(said);
     repaint();
 }
 
@@ -449,8 +450,8 @@ void Pane::outline(tal::Canvas& box) const {
     }
 
     // The target of a sending by the line of a card in another pane: said at the end of the strip.
-    if (sent_here_) {
-        const std::string said = " " + said::sending::aimed() + " ";
+    if (!sent_here_.empty()) {
+        const std::string said = " " + sent_here_ + " ";
         const int needed = tal::text::width(said, rendering());
 
         if (wide > needed + 4) (void)box.put({wide - 1 - needed, 0}, said, look("aimed"));

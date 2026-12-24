@@ -113,6 +113,7 @@ and sends its file to the trash. Ctrl+D switches to both at once, to change them
 | Ctrl+N, F2 | a new folder, rename |
 | F4, Shift+F4 | edit the file (or the marked ones), a new empty file named on the spot and edited |
 | Alt+C, Alt+M | copy to…, move to…: the target in a line at the foot of the card |
+| Shift+F2 | compare with…: two folders compared and synchronized |
 | Alt+J | paste link: links here to what was copied (a .lnk shortcut or a symbolic link) |
 | Alt+X | eject the removable medium (a pen drive, a card, a disc, a disk on USB) |
 | Shift+Enter | open with a program of your choice, "always" for the extension |
@@ -181,6 +182,26 @@ the extension, and the start, step and digits of the counter. A name that comes 
 not allowed is red and says why, and while there is one nothing is renamed. Enter gives the renaming
 to the queue as one operation, Ctrl+Z takes all of it back, Esc leaves things as they were. Names may
 change places. It works on what a search in depth found too, and in the archives twa writes.
+
+Compare with… (Shift+F2, the File menu) compares the folder with that of another pane, or with one
+typed, offered under ▾ or clicked. The card shows the differences alone, folders inside and hidden
+files too: when each version was changed, how big it is, and where it goes: → there, ← here, ≠
+waits for you, ✕ to the trash, · nowhere. Space or a click on the sign changes that, for all the
+marked ones too; Ctrl+D shows both versions side by side. "⋯" (Alt+S) opens the options:
+
+| Direction | only here | only there | newer here | newer there | one date, other contents |
+|---|---|---|---|---|---|
+| Both ways | → | ← | → | ← | ≠ |
+| Only there | → | · | → | · | ≠ |
+| There as here | → | ✕ | → | → | → |
+
+Files are compared by date and size (2 s apart is the same date), or by contents, which reads both
+and takes longer. A folder that cannot be read says so and nothing in it is touched. Trashes are
+left out. Enter gives the synchronization to the queue as one operation: new files first, then the
+replaced ones (the version replaced goes to the trash), and last what goes to the trash, which
+stays when anything could not be copied. What changed after the comparison is passed over. twa asks
+first when something would go to the trash, a newer version would be replaced, or there may be no
+trash to bring it back from. Then the folders are compared again; Ctrl+Z takes all of it back.
 
 A folder comes in portions: the first rows show at once, the row of state says how many have come,
 and "Stop" leaves what came with a word that the list is short. A folder that changes on the disk

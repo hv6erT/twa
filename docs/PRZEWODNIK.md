@@ -113,6 +113,7 @@ Ctrl+D przełącza na oba naraz, żeby zmienić je razem, i z powrotem.
 | Ctrl+N, F2 | nowy folder, zmiana nazwy |
 | F4, Shift+F4 | edycja pliku (albo zaznaczonych), nowy pusty plik nazwany na miejscu i otwarty w edytorze |
 | Alt+C, Alt+M | kopiuj do…, przenieś do…: cel w linii u dołu karty |
+| Shift+F2 | porównaj z…: porównanie i synchronizacja dwóch folderów |
 | Alt+J | wklej dowiązanie: dowiązania tutaj do skopiowanych pozycji (skrót .lnk albo dowiązanie symboliczne) |
 | Alt+X | wysunięcie nośnika wymiennego (pendrive'a, karty, płyty, dysku na USB) |
 | Shift+Enter | otwarcie wybranym programem, „zawsze” dla rozszerzenia |
@@ -179,6 +180,27 @@ i rozszerzenia oraz początek, krok i liczbę cyfr licznika. Nazwa, która się 
 albo niedozwolona, jest czerwona i mówi dlaczego; dopóki taka jest, nic się nie zmienia. Enter
 oddaje zmianę kolejce jako jedno zadanie, Ctrl+Z cofa całość, Esc wraca bez zmian. Nazwy mogą się
 zamienić miejscami. Działa to także na wynikach szukania w głąb i w archiwach, które twa zapisuje.
+
+Porównaj z… (Shift+F2, menu Plik) porównuje folder z folderem innego panelu albo z tym, który
+wpiszesz, wybierzesz pod ▾ lub klikniesz. Karta pokazuje same różnice, razem z podfolderami
+i plikami ukrytymi: kiedy zmieniono każdą wersję, ile waży i dokąd idzie: → tam, ← tutaj, ≠ czeka
+na decyzję, ✕ do kosza, · nigdzie. Spacja albo klik w znak to zmienia, także dla wszystkich
+zaznaczonych; Ctrl+D pokazuje obie wersje obok siebie. „⋯” (Alt+S) otwiera opcje:
+
+| Kierunek | tylko tutaj | tylko tam | nowsze tutaj | nowsze tam | ta sama data, inna treść |
+|---|---|---|---|---|---|
+| W obie strony | → | ← | → | ← | ≠ |
+| Tylko tam | → | · | → | · | ≠ |
+| Tam jak tutaj | → | ✕ | → | → | → |
+
+Pliki porównuje się po dacie i rozmiarze (różnica do 2 s to ta sama data) albo po zawartości, co
+wymaga przeczytania obu i trwa dłużej. Folder, którego nie da się odczytać, mówi o tym i nic w nim
+się nie zmienia. Kosze są pomijane. Enter oddaje synchronizację kolejce jako jedno zadanie: najpierw
+nowe pliki, potem zastępowane (zastąpiona wersja idzie do kosza), a na końcu to, co ma trafić do
+kosza, i zostaje ono na miejscu, jeśli czegoś nie udało się skopiować. To, co zmieniło się po
+porównaniu, jest pomijane. twa pyta wcześniej, gdy coś ma trafić do kosza, gdy zastąpi nowszą wersję
+albo gdy może nie być kosza, z którego dałoby się ją odzyskać. Potem foldery porównują się jeszcze
+raz; Ctrl+Z cofa całość.
 
 Folder wczytuje się partiami: pierwsze wiersze widać od razu, wiersz stanu mówi, ile już
 przyszło, a „Przerwij” zostawia to, co przyszło, z informacją, że lista jest niepełna. Folder,

@@ -27,6 +27,18 @@ constexpr std::string_view history_name = "history";
 // the same library at once.
 constexpr int most_tries = 64;
 
+// The root of the library `place` lies in, as `finder` finds it; none outside a library.
+tal::Task<std::optional<tal::Path>> root_of(ShelfFinder& finder, tal::Path place) {
+    try {
+        const std::optional<std::pair<tal::Path, Shelf>> found = co_await finder.of(std::move(place));
+
+        if (found && found->second.found == Found::library) co_return found->first;
+    } catch (const tal::Trouble&) {
+    }
+
+    co_return std::nullopt;
+}
+
 // The number of the entry named `name` ("00000042.json"), or none for another name.
 std::optional<std::uint64_t> number_named(std::string_view name) {
     if (name.size() != 13 || name.substr(8) != ".json") return std::nullopt;
@@ -362,13 +374,14 @@ tal::Task<void> Chronicle::drain() {
 // record there. Steps outside every library go nowhere.
 tal::Task<void> Chronicle::write(Job job) {
     std::vector<std::pair<tal::Path, std::vector<Operation::Trace>>> groups;
+    ShelfFinder finder{files_};
 
     for (Operation::Trace& one : job.traces) {
         std::optional<tal::Path> root;
 
-        if (!one.to.empty()) root = co_await root_of(one.to.parent());
+        if (!one.to.empty()) root = co_await root_of(finder, one.to.parent());
 
-        if (!root && !one.from.empty()) root = co_await root_of(one.from.parent());
+        if (!root && !one.from.empty()) root = co_await root_of(finder, one.from.parent());
 
         if (!root) continue;
 
@@ -394,27 +407,6 @@ tal::Task<void> Chronicle::write(Job job) {
 
         latest_[key] = number;
     }
-}
-
-// The root of the library `place` lies in, kept once known for each folder; none outside a library
-// (asked again later, since a library may be founded meanwhile).
-tal::Task<std::optional<tal::Path>> Chronicle::root_of(tal::Path place) {
-    const std::string key = place.text();
-
-    if (const auto known = roots_.find(key); known != roots_.end()) co_return std::optional<tal::Path>{known->second};
-
-    std::optional<tal::Path> made;
-
-    try {
-        const std::optional<std::pair<tal::Path, Shelf>> found = co_await shelf_of(files_, place);
-
-        if (found && found->second.found == Found::library) made = found->first;
-    } catch (const tal::Trouble&) {
-    }
-
-    if (made) roots_[key] = *made;
-
-    co_return made;
 }
 
 }

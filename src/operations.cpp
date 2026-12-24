@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdint>
 #include <set>
+#include <tuple>
 #include <utility>
 
 #include "tal/bytes.hpp"
@@ -277,6 +278,19 @@ Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, Rewrite
 Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::vector<std::string> names, tal::Path target, tal::archive::Format format,
                      std::optional<tal::archive::Lock> lock)
     : queue_(&queue), kind_(Kind::pack), files_(std::move(files)), sources_(std::move(sources)), target_(std::move(target)), format_(format), packed_names_(std::move(names)), lock_(std::move(lock)), sizes_(sources_.size(), 0) {}
+
+// An operation of `queue` that synchronizes the folder `here` with `there` through `files`, by the
+// `steps` their comparison came to (`sync_steps`), in that order (`synchronize`). It waits until
+// the queue starts it.
+Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::vector<SyncStep> steps, const tal::Path& here, tal::Path there)
+    : queue_(&queue), kind_(Kind::sync), files_(std::move(files)), target_(std::move(there)), syncs_(std::move(steps)), synced_(here), label_(here.text()) {
+    for (const SyncStep& one : syncs_) {
+        sources_.push_back(one.source);
+        aims_.push_back(one.to);
+    }
+
+    sizes_.assign(sources_.size(), 0);
+}
 
 // How many steps or sources the operation goes through: the steps of a log it finishes or takes
 // back, the steps it replays or fetches, what it reads now, else its sources.
@@ -571,9 +585,11 @@ tal::Path Operation::destination() const {
 
 // The places the operation writes (`writing`) or only reads: a copy and a check read their sources;
 // a move, the trash and erasing write theirs; the target of a copy or a move, the places of a
-// coming in, the library it finishes or takes back, and the places of the steps it replays are
-// written.
+// coming in, the library it finishes or takes back, the places of the steps it replays, and both
+// folders of a synchronization are written.
 std::vector<tal::Path> Operation::places(bool writing) const {
+    if (kind_ == Kind::sync) return writing ? occupied() : std::vector<tal::Path>{};
+
     std::vector<tal::Path> made;
     const bool reads = kind_ == Kind::copy || kind_ == Kind::check;
 
@@ -598,11 +614,14 @@ std::vector<tal::Path> Operation::places(bool writing) const {
 // The entries the operation works on, which nothing else may change while it is in the queue: its
 // sources and what each becomes (of a copy or a move, the entry of its name in the target; of a
 // coming in, its places), and the places the steps it replays or finishes come from and go to;
-// never the whole target nor the root of a library, and nothing of a review.
+// never the whole target nor the root of a library, and nothing of a review. A synchronization
+// works on both its folders whole.
 std::vector<tal::Path> Operation::occupied() const {
     std::vector<tal::Path> made;
 
     if (kind_ == Kind::review) return made;
+
+    if (kind_ == Kind::sync) return {synced_, *target_};
 
     for (const tal::fs::Entry& one : sources_) {
         made.push_back(one.where);
@@ -626,17 +645,22 @@ void Operation::start() {
     scope_.run(work());
 }
 
-// Claims the volumes the operation works on (those of its sources and of its target), which the
-// queue gives to one operation at a time; a path whose volume cannot be asked about claims itself.
-// Each claim keeps the root of its volume (or that path), to say what a waiting one waits for.
+// Claims the volumes the operation works on (those of its sources and of its target, of a
+// synchronization those of its two folders), which the queue gives to one operation at a time; a
+// path whose volume cannot be asked about claims itself. Each claim keeps the root of its volume
+// (or that path), to say what a waiting one waits for.
 tal::Task<void> Operation::claim_volumes() {
     std::vector<tal::Path> places;
 
-    for (const tal::fs::Entry& one : sources_) places.push_back(one.where);
-
     if (target_) places.push_back(*target_);
 
-    for (const tal::Path& one : aims_) places.push_back(one.parent());
+    if (kind_ == Kind::sync) {
+        places.push_back(synced_);
+    } else {
+        for (const tal::fs::Entry& one : sources_) places.push_back(one.where);
+
+        for (const tal::Path& one : aims_) places.push_back(one.parent());
+    }
 
     if (finishing()) places.push_back(root_);
 
@@ -706,7 +730,7 @@ tal::Task<void> Operation::work() {
             }
 
             current_ = std::string{(steps_[step].to.empty() ? steps_[step].from : steps_[step].to).name()};
-            tell_changed();
+            tell_step();
 
             tal::Task<void> beginning = log_step(step, true);
 
@@ -754,12 +778,16 @@ tal::Task<void> Operation::work() {
 
             if (!planning_) partial_ = 0;
 
-            tell_changed();
+            tell_step();
 
             if (kind_ == Kind::trash || kind_ == Kind::erase) {
                 tal::Task<void> throwing = throw_away(at, kind_ == Kind::trash);
 
                 co_await std::move(throwing);
+            } else if (kind_ == Kind::sync) {
+                tal::Task<void> synchronizing = synchronize(at);
+
+                co_await std::move(synchronizing);
             } else if (kind_ == Kind::check) {
                 tal::Task<void> checking = check(at);
 
@@ -1124,6 +1152,76 @@ tal::Task<void> Operation::take_back_log() {
     }
 }
 
+// The step `at` of a synchronization, unless one of its entries is no longer as it was compared
+// (`changed_since`): then it is passed over, with why. A new entry is copied, one that takes the
+// place of another version once that one is in the trash (`place_as`), and one that is to go is
+// thrown away; but once anything was not copied nothing more is thrown away, since an entry moved
+// to another folder is one missing there and one too many here, and it may be the only copy left.
+tal::Task<void> Operation::synchronize(std::size_t at) {
+    const SyncStep step = syncs_[at];
+    const bool erasing = step.deed == SyncStep::Deed::erase;
+    const std::size_t skipped_before = skipped_.size();
+
+    if (erasing && uncopied_) {
+        pass_over(step.source.where, said::operations::sync_kept(std::string{step.source.where.name()}));
+
+        co_return;
+    }
+
+    tal::Task<std::string> checking = changed_since(step);
+    std::string changed = co_await std::move(checking);
+
+    if (!changed.empty()) {
+        pass_over(step.source.where, std::move(changed));
+    } else if (erasing) {
+        tal::Task<void> throwing = throw_away(at, true);
+
+        co_await std::move(throwing);
+    } else {
+        tal::Task<void> placing = place_as(step.source, step.to);
+
+        co_await std::move(placing);
+    }
+
+    if (!erasing && skipped_.size() > skipped_before) uncopied_ = true;
+}
+
+// Why the entries of `step` are not as they were compared, or nothing when they are: the source and
+// what it takes the place of have the sort, the size and the time of change they had, nothing
+// stands where nothing stood, and a folder thrown away holds as many files and bytes as it did.
+tal::Task<std::string> Operation::changed_since(SyncStep step) const {
+    const auto as_it_was = [](const std::optional<tal::fs::Entry>& now, const std::optional<tal::fs::Entry>& then) {
+        if (!now || !then) return now.has_value() == then.has_value();
+
+        return now->type == then->type && (folder(*now) || (now->size == then->size && now->modified == then->modified));
+    };
+    const std::string changed = said::operations::sync_changed(std::string{step.source.where.name()});
+
+    try {
+        tal::Task<std::tuple<std::optional<tal::fs::Entry>, std::optional<tal::fs::Entry>>> looking = tal::all(files_->look(step.source.where), files_->look(step.to));
+        const std::tuple<std::optional<tal::fs::Entry>, std::optional<tal::fs::Entry>> found = co_await std::move(looking);
+
+        if (!as_it_was(std::get<0>(found), step.source) || !as_it_was(std::get<1>(found), step.there)) co_return changed;
+
+        if (step.deed != SyncStep::Deed::erase || !folder(step.source)) co_return std::string{};
+
+        std::size_t files = 0;
+        std::uint64_t bytes = 0;
+        tal::Task<std::vector<tal::fs::Entry>> walking = files_->walk(step.source.where);
+
+        for (const tal::fs::Entry& one : co_await std::move(walking)) {
+            if (folder(one)) continue;
+
+            ++files;
+            bytes += one.size;
+        }
+
+        co_return files == step.files && bytes == step.bytes ? std::string{} : changed;
+    } catch (const tal::Trouble& why) {
+        co_return std::string{why.what()};
+    }
+}
+
 // Checks the source `at` whole (`checked_whole`): its sums, and its sound when it is sound; the
 // check is kept for the queue to give on. A file that cannot be read is skipped with why.
 tal::Task<void> Operation::check(std::size_t at) {
@@ -1155,10 +1253,18 @@ tal::Task<void> Operation::count_bytes() {
         co_return;
     }
 
-    if (kind_ != Kind::copy && kind_ != Kind::move && kind_ != Kind::restore && kind_ != Kind::check && kind_ != Kind::pack) co_return;
+    if (kind_ != Kind::copy && kind_ != Kind::move && kind_ != Kind::restore && kind_ != Kind::check && kind_ != Kind::pack && kind_ != Kind::sync) co_return;
 
     for (std::size_t at = 0; at < sources_.size(); ++at) {
         const tal::fs::Entry& one = sources_[at];
+
+        // A synchronization counted its folders when it compared them, and throws away for nothing.
+        if (kind_ == Kind::sync) {
+            sizes_[at] = syncs_[at].deed == SyncStep::Deed::erase ? 0 : folder(one) ? syncs_[at].bytes : one.size;
+            size_ += sizes_[at];
+
+            continue;
+        }
 
         if (kind_ == Kind::move || kind_ == Kind::restore) {
             bool renamed = false;
@@ -1443,7 +1549,7 @@ bool Operation::furnishing(const tal::fs::Entry& one) const { return shelving_ &
 // stop. What a coming in furnishes, written first into the library's trash, moves out of it even in
 // a copy, so that no copy of it stays there.
 tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how) {
-    const bool copying_it = kind_ == Kind::copy && !furnishing(source);
+    const bool copying_it = (kind_ == Kind::copy || kind_ == Kind::sync) && !furnishing(source);
     const bool kept_aside = library_of_aside(source.where).has_value();
 
     if (planning_) {
@@ -2163,7 +2269,7 @@ tal::Task<void> Operation::clear_readonly(const tal::fs::Entry& one) {
 // properties, an undo or a redo, not in an attempt made with them already, and where the system has
 // a way to them (`tal::fs::Elevation::available`).
 tal::Task<Refusal> Operation::refusal_of(tal::Kind kind, std::string said, tal::Path where) const {
-    const bool fitting = kind_ == Kind::rename || kind_ == Kind::copy || kind_ == Kind::move || kind_ == Kind::erase || kind_ == Kind::alter || kind_ == Kind::undo || kind_ == Kind::redo;
+    const bool fitting = kind_ == Kind::rename || kind_ == Kind::copy || kind_ == Kind::move || kind_ == Kind::erase || kind_ == Kind::alter || kind_ == Kind::undo || kind_ == Kind::redo || kind_ == Kind::sync;
     const bool lifting = fitting && !lifting_ && queue_ != nullptr && queue_->elevation()->available();
     tal::Task<Refusal> judging = judged_refusal(files_, lifting, kind, std::move(said), std::move(where));
 
@@ -2733,6 +2839,15 @@ void Operation::end(Stage how) {
 // Tells the queue that the operation changed, for its row.
 void Operation::tell_changed() {
     if (queue_ != nullptr) queue_->tell_changed(*this);
+
+    told_at_ = std::chrono::steady_clock::now();
+}
+
+// The operation goes on to its next step, told unless it told anything within the last beat: the
+// next one shows the step then (`Operations::show_progress`), so that thousands of short steps cost
+// no more than their work.
+void Operation::tell_step() {
+    if (std::chrono::steady_clock::now() - told_at_ >= beat) tell_changed();
 }
 
 // An empty queue, which takes the pace of its operations by `clock`.
@@ -2889,6 +3004,20 @@ std::shared_ptr<Operation> Operations::rename(tal::Port<tal::fs::Files> files, s
 
     made->rings_ = std::move(rings);
     made->items_ = many;
+    held_.push_back(made);
+    tell(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    made->scope_.run(made->claim_volumes());
+
+    return made;
+}
+
+// Puts at the end of the queue the synchronizing of the folder `here` with `there` through `files`,
+// by the `steps` their comparison came to. What takes the place of another version was agreed to
+// there, and asks no more. It starts once no earlier one holds its volumes.
+std::shared_ptr<Operation> Operations::synchronize(tal::Port<tal::fs::Files> files, std::vector<SyncStep> steps, const tal::Path& here, tal::Path there) {
+    auto made = std::make_shared<Operation>(*this, std::move(files), std::move(steps), here, std::move(there));
+
+    made->settle_clashes(Answer::replace);
     held_.push_back(made);
     tell(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
     made->scope_.run(made->claim_volumes());
@@ -3246,6 +3375,7 @@ std::string described(const Operation& one) {
         case Operation::Kind::review: return said::operations::review(one.label());
         case Operation::Kind::restore: return many == 1 ? said::operations::restore_named(name) : said::operations::restore(many, counted);
         case Operation::Kind::archive: return rewrite_said(one, false);
+        case Operation::Kind::sync: return said::operations::sync(one.label(), where);
         case Operation::Kind::pack: return many == 1 ? said::operations::pack_named(name, std::string{one.target()->name()}) : said::operations::pack(many, counted, std::string{one.target()->name()});
     }
 
@@ -3317,6 +3447,7 @@ std::string ended_said(const Operation& one) {
         case Operation::Kind::review: return said::operations::ended_review(one.label());
         case Operation::Kind::restore: return many == 1 ? said::operations::ended_restore_named(name) : said::operations::ended_restore(many, counted);
         case Operation::Kind::archive: return rewrite_said(one, true);
+        case Operation::Kind::sync: return said::operations::ended_sync(one.label(), where);
         case Operation::Kind::pack: return many == 1 ? said::operations::ended_pack_named(name, std::string{one.target()->name()}) : said::operations::ended_pack(many, counted, std::string{one.target()->name()});
     }
 

@@ -155,6 +155,7 @@ add_library(twa-core STATIC
   src/console.cpp
   src/decisions.cpp
   src/folder.cpp
+  src/foldercomparison.cpp
   src/folderparts.cpp
   src/computer.cpp
   src/countrynames.cpp
@@ -205,6 +206,7 @@ add_library(twa-core STATIC
   src/kinds.cpp
   src/moments.cpp
   src/naming.cpp
+  src/synctext.cpp
   src/systemtrash.cpp
   src/visits.cpp
   src/itemscreen.cpp

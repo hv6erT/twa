@@ -24,8 +24,8 @@ namespace twa {
 
 namespace {
 
-constexpr std::array<std::string_view, 15> act_names{"copy",    "move",    "trash",   "erase", "rename", "make",   "alter", "place",
-                                                     "rewrite", "shelve", "restore", "archive", "pack", "create", "link"};
+constexpr std::array<std::string_view, 16> act_names{"copy",    "move",    "trash",   "erase", "rename", "make",   "alter", "place",
+                                                     "rewrite", "shelve", "restore", "archive", "pack", "create", "link", "sync"};
 
 constexpr std::array<std::string_view, 10> deed_names{"copied", "moved", "trashed", "erased", "made", "altered", "restored", "created", "linked", "shortcut"};
 
@@ -398,6 +398,7 @@ std::optional<Journal::Act> act_of(Operation::Kind kind) {
         case Operation::Kind::restore: return Journal::Act::restore;
         case Operation::Kind::archive: return Journal::Act::archive;
         case Operation::Kind::pack: return Journal::Act::pack;
+        case Operation::Kind::sync: return Journal::Act::sync;
         case Operation::Kind::undo:
         case Operation::Kind::redo:
         case Operation::Kind::check:
@@ -1034,6 +1035,22 @@ std::string described(const Journal::Record& one) {
             if (trace == nullptr) return {};
 
             return many == 1 ? said::journal::link_named(std::string{trace->to.name()}) : said::journal::link(many, std::to_string(many));
+        }
+        case Journal::Act::sync: {
+            std::size_t many = 0;
+
+            // A version thrown aside is one change with the one that took its place, the step
+            // after.
+            for (std::size_t at = 0; at < one.steps.size(); ++at) {
+                const Operation::Trace& step = one.steps[at].trace;
+                const Operation::Trace* next = at + 1 < one.steps.size() ? &one.steps[at + 1].trace : nullptr;
+
+                if (step.deed == Operation::Deed::trashed && next != nullptr && next->deed == Operation::Deed::copied && next->to.same(step.from)) continue;
+
+                ++many;
+            }
+
+            return said::journal::sync(many, std::to_string(many));
         }
         case Journal::Act::create: {
             const Operation::Trace* trace = first({Operation::Deed::created});

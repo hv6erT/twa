@@ -124,6 +124,8 @@ class PropertiesCard : public Following {
 public:
     explicit PropertiesCard(tal::Port<tal::fs::Files> files, std::optional<tal::fs::Entry> entry = std::nullopt);
 
+    PropertiesCard(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries);
+
     ~PropertiesCard() override;
 
     [[nodiscard]] static std::shared_ptr<PropertiesCard> restored(tal::Port<tal::fs::Files> files, const tal::json::Value& record);

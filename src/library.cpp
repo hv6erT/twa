@@ -613,14 +613,42 @@ tal::Task<Shelf> shelf_at(tal::Port<tal::fs::Files> files, tal::Path root) {
 // The library `folder` of `files` lies in: the nearest of it and the folders above it that holds
 // library.json, with what that says; none when no folder up to the root does.
 tal::Task<std::optional<std::pair<tal::Path, Shelf>>> shelf_of(tal::Port<tal::fs::Files> files, tal::Path folder) {
+    ShelfFinder finder{std::move(files)};
+    tal::Task<std::optional<std::pair<tal::Path, Shelf>>> finding = finder.of(std::move(folder));
+
+    co_return co_await std::move(finding);
+}
+
+// The library `folder` lies in, as `shelf_of` finds it, each folder on the way asked once for all
+// that is asked of this finder: thousands of files are told apart by their few folders.
+tal::Task<std::optional<std::pair<tal::Path, Shelf>>> ShelfFinder::of(tal::Path folder) {
+    std::vector<std::string> passed;
+    std::optional<std::pair<tal::Path, Shelf>> made;
+
     for (tal::Path at = folder;; at = at.parent()) {
-        tal::Task<Shelf> reading = shelf_at(files, at);
+        if (const auto known = found_.find(at.text()); known != found_.end()) {
+            made = known->second;
+
+            break;
+        }
+
+        tal::Task<Shelf> reading = shelf_at(files_, at);
         const Shelf found = co_await std::move(reading);
 
-        if (found.found != Found::none) co_return std::pair{at, found};
+        passed.push_back(at.text());
 
-        if (at.root() || at.parent().same(at)) co_return std::nullopt;
+        if (found.found != Found::none) {
+            made = std::pair{at, found};
+
+            break;
+        }
+
+        if (at.root() || at.parent().same(at)) break;
     }
+
+    for (std::string& one : passed) found_.emplace(std::move(one), made);
+
+    co_return made;
 }
 
 // Founds the library `library` at `root` of `files`: `.twa` with the markers that keep the media

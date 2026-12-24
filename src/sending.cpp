@@ -252,6 +252,7 @@ std::string sending_sign(Sent what) {
         case Sent::unpack: return said::sending::sign_unpack();
         case Sent::restore: return said::sending::sign_restore();
         case Sent::pack: return said::sending::sign_pack();
+        case Sent::compare: return said::syncing::sign();
     }
 
     return {};
@@ -265,6 +266,7 @@ std::string sending_verb(Sent what) {
         case Sent::unpack: return said::sending::unpack();
         case Sent::restore: return said::sending::restore();
         case Sent::pack: return said::archive::pack();
+        case Sent::compare: return said::syncing::go();
     }
 
     return {};

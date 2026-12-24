@@ -73,11 +73,8 @@ private:
 
     [[nodiscard]] tal::Task<void> write(Job job);
 
-    [[nodiscard]] tal::Task<std::optional<tal::Path>> root_of(tal::Path place);
-
     tal::Port<tal::fs::Files> files_;
     tal::Port<tal::Clock> clock_;
-    std::map<std::string, tal::Path> roots_;
     std::map<std::pair<std::uint64_t, std::string>, std::uint64_t> latest_;
     std::vector<Job> waiting_;
     bool draining_ = false;

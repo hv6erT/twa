@@ -31,6 +31,7 @@
 
 #include "card.hpp"
 #include "filter.hpp"
+#include "foldercomparison.hpp"
 #include "folderreach.hpp"
 #include "foldershelf.hpp"
 #include "habits.hpp"
@@ -168,7 +169,7 @@ public:
 
     [[nodiscard]] bool archive_writable() const { return archive_.has_value() && archive_->writable(); }
 
-    [[nodiscard]] bool changeable() const { return (in_folder() && !delve_) || archive_writable(); }
+    [[nodiscard]] bool changeable() const { return (in_folder() && !delve_ && comparison_ == nullptr) || archive_writable(); }
 
     [[nodiscard]] tal::Path archive_place() const { return archive_ ? archive_->where() : tal::Path{}; }
 
@@ -368,7 +369,7 @@ public:
 
     [[nodiscard]] const std::optional<Delve>& delve() const { return delve_; }
 
-    [[nodiscard]] bool working() const { return reading_ || listing_more_ || (delve_ && delve_->going); }
+    [[nodiscard]] bool working() const { return reading_ || listing_more_ || (delve_ && delve_->going) || (comparison_ != nullptr && comparison_->going()); }
 
     void forget_found(const tal::Path& gone);
 
@@ -445,6 +446,24 @@ public:
     void open_sending_options(bool open);
 
     void view_target(bool on);
+
+    [[nodiscard]] const FolderComparison* comparison() const { return comparison_.get(); }
+
+    [[nodiscard]] const Difference* difference() const;
+
+    [[nodiscard]] std::vector<Course> courses(std::size_t row) const;
+
+    void set_course(std::size_t row, Course one);
+
+    void turn_course(std::size_t row);
+
+    void set_direction(Direction one);
+
+    void set_likeness(Likeness one);
+
+    void show_alike(bool on);
+
+    void compare_again();
 
     void begin_renaming(Renaming one);
 
@@ -567,6 +586,8 @@ private:
 
     void lay_rows(std::vector<tal::fs::Entry> entries);
 
+    void lay_differences();
+
     tal::Task<void> enter_aside(tal::Path one);
 
     [[nodiscard]] std::vector<const tal::archive::Member*> members_below() const;
@@ -577,11 +598,17 @@ private:
 
     void end_naming(bool back);
 
+    [[nodiscard]] tal::Task<void> read_compared(tal::Path to, std::uint64_t generation, bool typed);
+
     [[nodiscard]] tal::Task<void> read_target(tal::Path to, std::uint64_t generation, bool typed);
 
     void foresee();
 
     void come_home();
+
+    void hear_comparison();
+
+    void drop_comparison();
 
     void aim(std::string target, bool typed);
 
@@ -663,6 +690,8 @@ private:
     std::optional<Naming> naming_;
     std::optional<Sending> sending_;
     std::vector<Outcome> outcomes_;
+    std::unique_ptr<FolderComparison> comparison_;
+    tal::Hook comparison_heard_;
     std::optional<Renaming> renaming_;
     std::vector<NewName> new_names_;
     std::vector<std::string> coming_marks_;
@@ -764,6 +793,12 @@ public:
 
     [[nodiscard]] tal::Select* format_choice() const { return format_; }
 
+    [[nodiscard]] tal::Select* direction_choice() const { return direction_; }
+
+    [[nodiscard]] tal::Select* likeness_choice() const { return likeness_; }
+
+    [[nodiscard]] tal::Select* alike_choice() const { return alike_; }
+
     [[nodiscard]] RenameLine* rename_line() const { return renaming_; }
 
     [[nodiscard]] bool typing_target() const;
@@ -811,6 +846,14 @@ private:
     void take_viewing_key(tal::KeyEvent& what);
 
     void take_renaming_key(tal::KeyEvent& what);
+
+    void take_comparing_key(tal::KeyEvent& what);
+
+    void show_comparing();
+
+    void add_comparing_options(const Sending& one);
+
+    [[nodiscard]] std::vector<tal::Node*> sending_stops() const;
 
     void show_sending();
 
@@ -878,6 +921,10 @@ private:
     FilterSwitch* more_ = nullptr;
     tal::Select* clashing_ = nullptr;
     tal::Select* format_ = nullptr;
+    tal::Select* direction_ = nullptr;
+    tal::Select* likeness_ = nullptr;
+    tal::Select* alike_ = nullptr;
+    bool compared_shown_ = false;
     RenameLine* renaming_ = nullptr;
     std::shared_ptr<tal::Action> giving_;
     std::shared_ptr<tal::Action> locking_;

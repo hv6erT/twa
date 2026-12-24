@@ -137,6 +137,9 @@ PropertiesCard::PropertiesCard(tal::Port<tal::fs::Files> files, std::optional<ta
     hold(std::move(one));
 }
 
+// A card of the `entries` alone, two files compared (`hold`).
+PropertiesCard::PropertiesCard(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries) : files_(std::move(files)) { hold(std::move(entries)); }
+
 // Stops the reading before the rest goes.
 PropertiesCard::~PropertiesCard() { looks_.cancel(); }
 

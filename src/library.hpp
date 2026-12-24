@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -85,6 +86,17 @@ inline constexpr std::string_view aside = ".twa-stara";
 [[nodiscard]] tal::Task<Shelf> shelf_at(tal::Port<tal::fs::Files> files, tal::Path root);
 
 [[nodiscard]] tal::Task<std::optional<std::pair<tal::Path, Shelf>>> shelf_of(tal::Port<tal::fs::Files> files, tal::Path folder);
+
+class ShelfFinder {
+public:
+    explicit ShelfFinder(tal::Port<tal::fs::Files> files) : files_(std::move(files)) {}
+
+    [[nodiscard]] tal::Task<std::optional<std::pair<tal::Path, Shelf>>> of(tal::Path folder);
+
+private:
+    tal::Port<tal::fs::Files> files_;
+    std::map<std::string, std::optional<std::pair<tal::Path, Shelf>>> found_;
+};
 
 [[nodiscard]] tal::Task<void> found_library(tal::Port<tal::fs::Files> files, tal::Path root, Library library);
 

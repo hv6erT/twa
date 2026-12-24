@@ -13,9 +13,11 @@
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 
+#include "foldercomparison.hpp"
+
 namespace twa {
 
-enum class Sent { copy, move, unpack, restore, pack };
+enum class Sent { copy, move, unpack, restore, pack, compare };
 
 enum class Clashing { ask, replace, skip, both };
 
@@ -39,7 +41,7 @@ struct Packing {
 };
 
 struct Sending {
-    enum class There { reading, folder, missing, file, unreadable };
+    enum class There { reading, folder, missing, file, unreadable, itself, nested, unfit };
 
     Sent what = Sent::copy;
     tal::Port<tal::fs::Files> files;
@@ -59,6 +61,10 @@ struct Sending {
     tal::Path home{};
     std::optional<std::string> home_cursor{};
     bool viewing = false;
+    bool typed = false;
+    Direction direction = Direction::both;
+    Likeness likeness = Likeness::stamp;
+    bool alike = false;
 };
 
 struct SendingChanged : tal::Event {};

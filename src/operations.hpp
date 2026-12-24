@@ -24,6 +24,7 @@
 #include "tal/task.hpp"
 
 #include "checks.hpp"
+#include "foldercomparison.hpp"
 #include "photos.hpp"
 
 namespace twa {
@@ -141,7 +142,7 @@ public:
 
 class Operation : public std::enable_shared_from_this<Operation> {
 public:
-    enum class Kind { copy, move, trash, erase, undo, redo, alter, check, finish, take_back, fetch, review, restore, archive, pack, rename };
+    enum class Kind { copy, move, trash, erase, undo, redo, alter, check, finish, take_back, fetch, review, restore, archive, pack, rename, sync };
 
     enum class Deed { copied, moved, trashed, erased, made, altered, restored, created, linked, shortcut };
 
@@ -192,6 +193,8 @@ public:
 
     Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::vector<std::string> names, tal::Path target, tal::archive::Format format,
               std::optional<tal::archive::Lock> lock);
+
+    Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::vector<SyncStep> steps, const tal::Path& here, tal::Path there);
 
     Operation(const Operation&) = delete;
     Operation& operator=(const Operation&) = delete;
@@ -319,6 +322,10 @@ private:
 
     tal::Task<void> rest();
 
+    tal::Task<void> synchronize(std::size_t at);
+
+    [[nodiscard]] tal::Task<std::string> changed_since(SyncStep step) const;
+
     tal::Task<void> claim_volumes();
 
     tal::Task<void> work();
@@ -416,6 +423,8 @@ private:
 
     void tell_changed();
 
+    void tell_step();
+
     Operations* queue_;
     Kind kind_;
     tal::Port<tal::fs::Files> files_;
@@ -440,6 +449,10 @@ private:
     std::vector<std::string> packed_names_;
     std::optional<tal::archive::Lock> lock_;
     std::vector<std::size_t> rings_;
+    std::vector<SyncStep> syncs_;
+    tal::Path synced_;
+    bool uncopied_ = false;
+    std::chrono::steady_clock::time_point told_at_{};
     bool shelving_ = false;
     bool tidying_ = false;
     std::size_t items_ = 0;
@@ -505,6 +518,8 @@ public:
     std::shared_ptr<Operation> replay(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<Operation::Trace> steps, std::string label);
 
     std::shared_ptr<Operation> rename(tal::Port<tal::fs::Files> files, std::vector<RenameStep> steps, std::size_t many, std::string where);
+
+    std::shared_ptr<Operation> synchronize(tal::Port<tal::fs::Files> files, std::vector<SyncStep> steps, const tal::Path& here, tal::Path there);
 
     std::shared_ptr<Operation> check(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::vector<bool> sounds);
 

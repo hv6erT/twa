@@ -37,6 +37,8 @@ protected:
 
     void draw_row(tal::Canvas& onto, std::size_t row, tal::States states) const override;
 
+    void paint(tal::Canvas& onto) const override;
+
 private:
     struct Hold {
         tal::Spot at;

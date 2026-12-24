@@ -379,6 +379,16 @@ private:
 
     [[nodiscard]] tal::Task<void> give_sending(Sending given);
 
+    void start_comparing();
+
+    [[nodiscard]] tal::Task<void> ask_synchronizing(std::shared_ptr<FolderCard> card);
+
+    [[nodiscard]] tal::Task<void> synchronize(std::shared_ptr<FolderCard> card, std::vector<SyncStep> steps);
+
+    void show_versions();
+
+    void offer_courses(Popup& popup, FolderCard& card, std::size_t row, std::vector<std::string> texts);
+
     [[nodiscard]] tal::Task<void> give_packing(Sending given, std::optional<tal::archive::Lock> lock);
 
     [[nodiscard]] tal::Task<std::shared_ptr<Operation>> rewrite(tal::Port<tal::fs::Files> files, Rewrite job);

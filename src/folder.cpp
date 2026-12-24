@@ -5,6 +5,7 @@
 #include <compare>
 #include <deque>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 
@@ -81,6 +82,18 @@ bool past_days(const tal::fs::Binned& one, int days) {
     const auto today = std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now());
 
     return today - std::chrono::floor<std::chrono::days>(one.thrown) > std::chrono::days{days};
+}
+
+// The path `one` on `files` with its links followed, or as it is where the system will not tell.
+tal::Task<tal::Path> resolved(tal::Port<tal::fs::Files> files, tal::Path one) {
+    try {
+        tal::Task<tal::Path> asking = files->canonical(one);
+
+        co_return co_await std::move(asking);
+    } catch (const tal::Trouble&) {
+    }
+
+    co_return one;
 }
 
 }
@@ -599,11 +612,21 @@ void FolderCard::ask_again() { shelf_.ask_again(); }
 // search's the folder of each entry (in depth), its size and the day of the change, or in place of
 // these the line its content was found in; while sending entries somewhere by the line of the card
 // (`Sending`), what becomes of each (after the folder of each, in depth, unless they are packed,
-// their folders being in what is said) in place of all others; while renaming, the new name of each
+// their folders being in what is said) in place of all others; while two folders are compared, what
+// each difference is here and there and where it goes; while renaming, the new name of each
 // (in a narrow card in place of the name itself); and an archive's: the size, what it
 // takes packed, the day of the change and why a member cannot be unpacked.
 Columns FolderCard::columns() const {
-    if (sending_ && !sending_->viewing) {
+    if (comparison_ != nullptr) {
+        Columns made{false, false};
+
+        made.compared = !narrow_;
+        made.compared_narrow = narrow_;
+
+        return made;
+    }
+
+    if (sending_ && !sending_->viewing && sending_->what != Sent::compare) {
         Columns made{false, false, false, false, delve_.has_value() && filter_.how().deep && !sending_->packing};
 
         made.outcome = true;
@@ -762,10 +785,12 @@ void FolderCard::relocate(const tal::Path& from, const tal::Path& to) {
 }
 
 // "Refresh": the folder read again, and in a library what it holds recognized anew from the disk,
-// past what was seen of it (`Recognition::start`); a search in depth shown searches anew.
+// past what was seen of it (`Recognition::start`); a search in depth shown searches anew, and two
+// folders compared are compared anew.
 void FolderCard::reread() {
     shelf_.mark_again();
     refresh();
+    compare_again();
 
     if (delve_) start_delving(std::chrono::milliseconds{0});
 }
@@ -831,6 +856,8 @@ tal::Task<void> FolderCard::measure_volumes(std::uint64_t generation) {
 // listed a part at a time, with those that came and a word that the list is short. A search in
 // depth stops too, what it found staying.
 void FolderCard::stop() {
+    if (comparison_ != nullptr) comparison_->stop();
+
     if (delve_ && delve_->going) {
         ++delving_;
         delves_.cancel();
@@ -1011,6 +1038,8 @@ void FolderCard::drop_recall() {
 // The order each column of the card sorts by, as it shows them (`column_orders`): those of its
 // library when the folder is in one.
 std::vector<Order> FolderCard::sortable() const {
+    if (comparison_ != nullptr) return {};
+
     return column_orders(recognition() != nullptr ? std::optional<Holding>{recognition()->library().holding} : std::nullopt, columns());
 }
 
@@ -1245,7 +1274,7 @@ void FolderCard::mark_alone(std::size_t row) {
 // nothing from the way up or a volume. They show carried (`Rows::set_carried`) until they land
 // (`tell_landed`).
 std::vector<tal::fs::Entry> FolderCard::lift(std::size_t row) {
-    if (!markable(row)) return {};
+    if (!markable(row) || comparison_ != nullptr) return {};
 
     if (!marked(row)) mark_alone(row);
 
@@ -1489,8 +1518,17 @@ void FolderCard::set_occupied(std::vector<Occupied> taken) {
 
     for (std::size_t at = 0; at < were.size(); ++at) were[at] = rows_->occupied_at(at).has_value();
 
+    const bool worked_on = occupies(folder_);
+
     shelf_.set_occupied(taken);
     rows_->set_occupied(std::move(taken));
+
+    // Two folders compared are not synchronized while the queue works on them (`givable`).
+    if (comparison_ != nullptr) {
+        if (worked_on != occupies(folder_)) tell_sending();
+
+        return;
+    }
 
     for (std::size_t at = 0; at < were.size(); ++at)
         if (were[at] && !rows_->occupied_at(at)) freed.push_back(rows_->at(at).entry.where);
@@ -2488,6 +2526,12 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
     std::vector<Rows::Row> made;
     const std::optional<tal::Path> owner = library_of_trash(folder_);
 
+    if (comparison_ != nullptr) {
+        lay_differences();
+
+        return;
+    }
+
     for (Place& one : computed()) {
         tal::fs::Entry entry;
 
@@ -2561,6 +2605,36 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
     settling_ = false;
 }
 
+// Lays the rows of the card over the differences of the folders compared, with what is alike in
+// both when it shows (`Sending::alike`), in the order of their places.
+void FolderCard::lay_differences() {
+    const Differences& differing = comparison_->differences();
+    const Differences& alike = comparison_->alike();
+    Differences all = differing;
+    std::vector<Rows::Row> made;
+
+    if (sending_->alike) {
+        all.resize(differing.size() + alike.size());
+        std::merge(differing.begin(), differing.end(), alike.begin(), alike.end(), all.begin(), [](const std::shared_ptr<Difference>& one, const std::shared_ptr<Difference>& two) { return one->order < two->order; });
+    }
+
+    made.reserve(all.size());
+
+    for (std::shared_ptr<Difference>& one : all) {
+        Rows::Row row;
+
+        row.entry = one->here ? *one->here : *one->there;
+        row.difference = std::move(one);
+        made.push_back(std::move(row));
+    }
+
+    settling_ = true;
+    rows_->take_recognition(nullptr);
+    rows_->recall(false);
+    rows_->reset(std::move(made), Filter{}, columns(), listing_.bytes);
+    settling_ = false;
+}
+
 // The row of the nearest of the names `below` the cursor that is still shown, else of the nearest
 // of those `above` it; none when none is.
 std::optional<std::size_t> FolderCard::row_near(const std::vector<std::string>& below, const std::vector<std::string>& above) const {
@@ -2616,7 +2690,7 @@ void FolderCard::show(std::vector<tal::fs::Entry> entries, std::optional<std::st
 
     if (cursor) at = cursor;
 
-    lay_rows(in_order(std::move(entries)));
+    lay_rows(comparison_ != nullptr ? std::vector<tal::fs::Entry>{} : in_order(std::move(entries)));
     marks_.clear();
 
     if (!marked_names.empty() || !coming_marks_.empty()) {
@@ -2660,12 +2734,15 @@ void FolderCard::show(std::vector<tal::fs::Entry> entries, std::optional<std::st
 // Begins sending `one` by the line of the card (`Sending`): from the folder shown, which the card
 // comes back to after showing the target, with the entries marked now; an entry of a trash goes by
 // the name it had, and one of an archive says why it cannot be unpacked, when it cannot. The target
-// is read at once (`send_to`). One begun before ends first, its line with it.
+// is read at once (`send_to`). One begun before ends first, its line with it. Two folders are
+// compared whole, the filter taken away.
 void FolderCard::begin_sending(Sending one) {
     if (naming_) end_naming(true);
 
     end_sending();
     end_renaming();
+
+    if (one.what == Sent::compare && !filter_.empty()) filter(Filter{{}, filter_.how()});
 
     one.home = folder_;
     one.home_cursor = cursor_name();
@@ -2729,7 +2806,9 @@ void FolderCard::choose_format(tal::archive::Format format) {
 // Takes `target` as where the sending goes: what it holds read anew (`read_target`, after a pause
 // when `typed`), what becomes of each entry foreseen meanwhile as not known yet.
 void FolderCard::aim(std::string target, bool typed) {
+    drop_comparison();
     sending_->target = std::move(target);
+    sending_->typed = typed;
     sending_->there = Sending::There::reading;
     sending_->held.clear();
     target_room_.reset();
@@ -2737,7 +2816,140 @@ void FolderCard::aim(std::string target, bool typed) {
     ++targeting_;
     foresee();
 
-    if (!sending_->target.empty()) targets_.run(read_target(tal::Path{sending_->target}, targeting_, typed));
+    if (sending_->target.empty()) return;
+
+    if (sending_->what == Sent::compare) targets_.run(read_compared(tal::Path{sending_->target}, targeting_, typed));
+    else targets_.run(read_target(tal::Path{sending_->target}, targeting_, typed));
+}
+
+// Looks at the folder `to` the card's is to be compared with (`generation`), typed after a pause as
+// a target is (`read_target`): one that is no folder, lies in an archive or a trash, is the card's
+// own or lies in it or around it (links followed) cannot be compared; any other is, at once
+// (`FolderComparison::start`), in the way the line chose.
+tal::Task<void> FolderCard::read_compared(tal::Path to, std::uint64_t generation, bool typed) {
+    if (typed) co_await tal::after(std::chrono::milliseconds{200});
+
+    if (generation != targeting_) co_return;
+
+    const tal::Path home = folder_;
+    Sending::There there = Sending::There::missing;
+
+    try {
+        tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(to);
+        const std::optional<tal::fs::Entry> found = co_await std::move(looking);
+
+        if (within_archive(to) || library_of_trash(to)) {
+            there = Sending::There::unfit;
+        } else if (found && !keep_folder_cards(*found)) {
+            there = archive_named(to) ? Sending::There::unfit : Sending::There::file;
+        } else if (found) {
+            tal::Task<std::tuple<tal::Path, tal::Path>> resolving = tal::all(resolved(files_, home), resolved(files_, to));
+            const std::tuple<tal::Path, tal::Path> real = co_await std::move(resolving);
+
+            there = std::get<0>(real).same(std::get<1>(real))                                                    ? Sending::There::itself
+                    : std::get<0>(real).within(std::get<1>(real)) || std::get<1>(real).within(std::get<0>(real)) ? Sending::There::nested
+                                                                                                                 : Sending::There::folder;
+        }
+    } catch (const tal::Trouble&) {
+        there = Sending::There::unreadable;
+    }
+
+    if (generation != targeting_ || !sending_) co_return;
+
+    sending_->there = there;
+
+    if (there == Sending::There::folder) {
+        marks_.clear();
+        comparison_ = std::make_unique<FolderComparison>(files_, home, to);
+        comparison_heard_ = comparison_->on<ComparisonChanged>([this](ComparisonChanged&) { hear_comparison(); });
+        comparison_->set_direction(sending_->direction);
+        comparison_->set_likeness(sending_->likeness);
+        compare_again();
+    }
+
+    foresee();
+}
+
+// The comparison went on, or a course in it changed: the rows, the line and the foot follow.
+void FolderCard::hear_comparison() {
+    show({}, std::nullopt, true);
+    tell_sending();
+    tell_restated();
+}
+
+// The folders are compared no more.
+void FolderCard::drop_comparison() {
+    comparison_heard_ = tal::Hook{};
+    comparison_.reset();
+}
+
+// Compares the folders anew, when two are compared.
+void FolderCard::compare_again() {
+    if (comparison_ != nullptr) comparison_->start();
+}
+
+// The difference under the cursor while two folders are compared, or none.
+const Difference* FolderCard::difference() const { return comparison_ != nullptr && cursor_ < rows_->rows() ? rows_->at(cursor_).difference.get() : nullptr; }
+
+// Where the difference in `row` may go (`courses_of`); nowhere while the folders are compared no
+// more.
+std::vector<Course> FolderCard::courses(std::size_t row) const {
+    if (comparison_ == nullptr || row >= rows_->rows()) return {};
+
+    return courses_of(rows_->at(row).difference->found);
+}
+
+// The difference in `row` goes as `one` says, with all those marked when it is marked.
+void FolderCard::set_course(std::size_t row, Course one) {
+    if (comparison_ == nullptr || row >= rows_->rows()) return;
+
+    std::set<std::string> places{rows_->at(row).difference->place};
+
+    if (marked(row))
+        for (const std::size_t other : marks_) places.insert(rows_->at(other).difference->place);
+
+    comparison_->set_courses(places, one);
+}
+
+// The difference in `row` goes the next way it may, round and round (`set_course`).
+void FolderCard::turn_course(std::size_t row) {
+    const std::vector<Course> open = courses(row);
+
+    if (open.empty()) return;
+
+    const auto now = std::find(open.begin(), open.end(), rows_->at(row).difference->course);
+
+    set_course(row, now == open.end() || now + 1 == open.end() ? open.front() : *(now + 1));
+}
+
+// The folders are synchronized in the direction `one`, the courses chosen before forgotten.
+void FolderCard::set_direction(Direction one) {
+    if (!sending_ || sending_->direction == one) return;
+
+    sending_->direction = one;
+
+    if (comparison_ != nullptr) comparison_->set_direction(one);
+    else tell_sending();
+}
+
+// The files of the folders are compared by `one`, anew.
+void FolderCard::set_likeness(Likeness one) {
+    if (!sending_ || sending_->likeness == one) return;
+
+    sending_->likeness = one;
+
+    if (comparison_ != nullptr) comparison_->set_likeness(one);
+    else tell_sending();
+}
+
+// What is alike in both folders shows among the differences (`on`) or not.
+void FolderCard::show_alike(bool on) {
+    if (!sending_ || sending_->alike == on) return;
+
+    sending_->alike = on;
+
+    if (comparison_ != nullptr) hear_comparison();
+    else tell_sending();
 }
 
 // Reads the target `to` of the sending (`generation`): whether it is a folder (what it holds and
@@ -2856,13 +3068,24 @@ void FolderCard::come_home() {
 }
 
 // Whether the sending may go: nothing foreseen keeps it (`blocked`), nor the name of the archive
-// (`packing_flaw`).
-bool FolderCard::givable() const { return sending_ && !blocked(outcomes_) && packing_flaw(*sending_).empty(); }
+// (`packing_flaw`). Two folders may be synchronized once they are compared whole, something goes
+// somewhere and the queue does not work on them.
+bool FolderCard::givable() const {
+    if (sending_ && sending_->what == Sent::compare)
+        return comparison_ != nullptr && !comparison_->going() && !comparison_->stopped() && comparison_->trouble().empty() && !occupies(folder_) && summed_up(comparison_->differences()).steps() > 0;
+
+    return sending_ && !blocked(outcomes_) && packing_flaw(*sending_).empty();
+}
 
 // Enter on the line: the sending given (`SendingGiven`) and ended, unless something keeps it from
 // going (`givable`); a packing encrypted by `lock` when there is one, the copy told wiped after.
+// Folders compared stay so while they are synchronized.
 void FolderCard::give_sending(std::optional<tal::archive::Lock> lock) {
-    if (givable()) {
+    if (givable() && sending_->what == Sent::compare) {
+        SendingGiven told_on{*sending_};
+
+        tell(told_on);
+    } else if (givable()) {
         SendingGiven told_on{*sending_, lock};
 
         end_sending();
@@ -2891,9 +3114,11 @@ void FolderCard::end_sending() {
     if (!sending_) return;
 
     const bool viewing = sending_->viewing;
+    const bool comparing = comparison_ != nullptr;
     const tal::Path home = sending_->home;
     const std::optional<std::string> cursor = sending_->home_cursor;
 
+    drop_comparison();
     sending_.reset();
     outcomes_.clear();
     target_room_.reset();
@@ -2907,6 +3132,10 @@ void FolderCard::end_sending() {
         else go(home);
 
         tell_retitled();
+    } else if (comparing) {
+        marks_.clear();
+        coming_marks_ = std::exchange(home_marks_, {});
+        show(listed(), cursor, false);
     } else {
         show(listed(), std::nullopt, true);
     }

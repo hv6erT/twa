@@ -263,6 +263,25 @@ TRIAL("Library: library.json written and read back, the old and the broken told 
          twa::said::library::broken(twa::said::library::field("nfo") + twa::said::library::place("1", "58")));
 }
 
+// Asked for many files, the library of each is found by asking every folder on the way once.
+TRIAL("Library: a finder asks a folder once") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.slow};
+
+    tal::wait(desk.loop, twa::found_library(files, Path{"/Filmy"}, Library{Holding::films, Server::plex, true, false}));
+    desk.slow->reads.clear();
+
+    twa::ShelfFinder finder{files};
+
+    for (int once = 0; once < 3; ++once) {
+        OUGHT(tal::wait(desk.loop, finder.of(Path{"/Filmy/Heat (1995)"}))->first.same(Path{"/Filmy"}));
+        OUGHT(tal::wait(desk.loop, finder.of(Path{"/Filmy/Obcy (1979)"}))->first.same(Path{"/Filmy"}));
+        OUGHT(!tal::wait(desk.loop, finder.of(Path{"/Inne/A/B"})).has_value());
+    }
+
+    SAME(desk.slow->reads.size(), std::size_t{7});
+}
+
 // Founding: `.twa` with .plexignore and .embyignore keeping everything out, an empty .ignore and
 // .nomedia, hidden on Windows, then library.json, last; the folder reads as a library after it, and
 // the library above a folder is found from any depth in it. Founding again writes the choices anew.

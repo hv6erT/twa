@@ -37,6 +37,7 @@
 #include "reviewreading.hpp"
 #include "said.hpp"
 #include "shortcut.hpp"
+#include "synctext.hpp"
 #include "trashledger.hpp"
 
 namespace twa {
@@ -529,7 +530,15 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     }));
     hooks_.add(workspace_->on<PasswordAsked>([this](PasswordAsked& what) { locks_->unlock_for_card(what); }));
     hooks_.add(workspace_->on<SendingChanged>([this](SendingChanged&) { show_sending(); }));
-    hooks_.add(workspace_->on<SendingGiven>([this](SendingGiven& what) { works_.run(what.sending.packing ? give_packing(std::move(what.sending), what.lock) : give_sending(std::move(what.sending))); }));
+    hooks_.add(workspace_->on<SendingGiven>([this](SendingGiven& what) {
+        if (what.sending.what == Sent::compare) {
+            if (FolderCard* card = folder_card()) works_.run(ask_synchronizing(std::static_pointer_cast<FolderCard>(card->shared_from_this())));
+
+            return;
+        }
+
+        works_.run(what.sending.packing ? give_packing(std::move(what.sending), what.lock) : give_sending(std::move(what.sending)));
+    }));
     hooks_.add(workspace_->on<RenamingChanged>([this](RenamingChanged&) { show_sending(); }));
     hooks_.add(workspace_->on<RenamingGiven>([this](RenamingGiven& what) {
         const std::string mask = what.renaming.rules.mask;
@@ -823,6 +832,7 @@ void Screen::add_properties_commands() {
     add_command("properties-differing", [=] { return said::commands::properties_differing(); }, sieved_by([](Sieving& how) { how.differing = !how.differing; }));
     add_command("properties-compare", [=] { return said::commands::properties_compare(); }, [this] {
         if (PropertiesCard* card = properties_card()) (void)card->toggle_comparison();
+        else show_versions();
     });
     add_command("properties-pin", [=] { return said::commands::properties_pin(); }, [this] {
         if (PropertiesCard* card = properties_card()) card->pin(!card->pinned());
@@ -884,6 +894,7 @@ void Screen::add_file_commands() {
     add_command("unpack-named", [=] { return said::commands::unpack_named(); }, [this] { unpack_current(Unpacking::named); });
     add_command("unpack-to", [=] { return said::commands::unpack_to(); }, [this] { unpack_current(Unpacking::chosen); });
     add_command("pack", [=] { return said::commands::pack(); }, [this] { start_packing(); });
+    add_command("compare-with", [=] { return said::commands::compare_with(); }, [this] { start_comparing(); });
     add_folder_command("empty-trash", [=] { return said::commands::empty_trash(); }, [](FolderCard& card) { card.ask_emptying(); });
     add_command("rename", [=] { return said::commands::rename(); }, [this] { rename(); });
     add_command("folder-new", [=] { return said::commands::folder_new(); }, [this] { actions_->create_folder(); });
@@ -1210,6 +1221,12 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
 
     if (folder) std::erase(ids, std::string{"open-with"});
 
+    // On a difference of two folders compared, nothing that changes it past its synchronization.
+    if (card.comparison() != nullptr) {
+        ids = own ? std::vector<std::string>{"folder-refresh"} : std::vector<std::string>{"open", "open-with", "preview", "properties"};
+        strip.clear();
+    }
+
     // On what a search in depth found, its folder comes first; nothing is made or named in place.
     if (card.delve() && entry && !own) {
         ids.insert(ids.begin(), {"go-to-file", ""});
@@ -1289,6 +1306,14 @@ void Screen::show_context_menu(FolderView& view, tal::Spot at) {
             }));
             popup->offer(made);
         }
+    }
+
+    if (row && card.comparison() != nullptr) {
+        std::vector<std::string> texts;
+
+        for (const auto& [id, one] : shown) texts.push_back(one->text());
+
+        offer_courses(*popup, card, *row, std::move(texts));
     }
 
     if (placed && spot->kind == Place::Kind::frequent) {
@@ -2037,7 +2062,11 @@ void Screen::refresh_commands() {
     const auto* following = active != nullptr ? dynamic_cast<const Following*>(active->card()) : nullptr;
     const std::vector<Pane*> panes = workspace_->panes();
     const auto& all = operations_->all();
-    const auto enable = [this](std::string_view id, bool on) { commands_.find(id)->enable(on); };
+    // Two folders compared are changed by their synchronization alone.
+    const std::set<std::string_view> barred = card != nullptr && card->comparison() != nullptr
+                                                  ? std::set<std::string_view>{"cut", "paste", "paste-link", "move-to", "trash", "erase", "rename", "folder-new", "file-new", "folder-sizes", "pack", "carry"}
+                                                  : std::set<std::string_view>{};
+    const auto enable = [this, &barred](std::string_view id, bool on) { commands_.find(id)->enable(on && !barred.contains(id)); };
     const bool recalled = card != nullptr && card->recalled();
 
     enable("open", entry.has_value() && !(recalled && file));
@@ -2094,7 +2123,11 @@ void Screen::refresh_commands() {
     for (const std::string_view id : {"properties-editable", "properties-changed", "properties-filled", "properties-differing", "properties-pin", "properties-musicbrainz", "properties-report"})
         enable(id, properties_card() != nullptr);
 
-    enable("properties-compare", properties_card() != nullptr && properties_card()->entries().size() == 2);
+    const Difference* difference = card != nullptr ? card->difference() : nullptr;
+
+    enable("properties-compare", (properties_card() != nullptr && properties_card()->entries().size() == 2) || (difference != nullptr && difference->here && difference->there && difference->found != Difference::Found::unreadable));
+    enable("compare-with", card != nullptr && card->in_folder() && !recalled);
+
 
     menu_->check("hidden", options_->listing().hidden);
 
@@ -2725,6 +2758,148 @@ void Screen::begin_sending(FolderCard& card, Sent what, std::vector<tal::fs::Ent
     card.begin_sending(std::move(made));
 }
 
+// "Compare with…": the folder of the active card compared with that of another pane, when one shows
+// another, by the line of the card (`FolderCard::begin_sending`); else the line waits for it. The
+// folders offered are those of a copy.
+void Screen::start_comparing() {
+    FolderCard* card = folder_card();
+
+    if (card == nullptr || !card->in_folder()) return;
+
+    Sending made;
+
+    made.what = Sent::compare;
+    made.files = card->files();
+    made.offered = offered(*card);
+    made.options_key = switch_keys_[7];
+
+    const auto paned = std::find_if(made.offered.begin(), made.offered.end(), [](const Offer& one) { return !one.mark.empty() && std::isdigit(static_cast<unsigned char>(one.mark.front())) != 0; });
+
+    if (paned != made.offered.end()) made.target = paned->path;
+
+    card->begin_sending(std::move(made));
+}
+
+// Synchronizes the folders `card` compares (`synchronize`), after a question that says what will be
+// done (`question_text`), Cancel standing first, when something will be thrown away, a newer
+// version is replaced by an older, or one is replaced on a share or a removable medium, where there
+// may be no trash to bring it back from.
+tal::Task<void> Screen::ask_synchronizing(std::shared_ptr<FolderCard> card) {
+    const tal::Port<tal::fs::Files> files = card->files();
+    const std::vector<SyncStep> steps = sync_steps(card->comparison()->differences());
+    const SyncSum sum = summed_up(card->comparison()->differences());
+    bool trashless = false;
+
+    for (const tal::Path& folder : {card->comparison()->here(), card->comparison()->there()}) {
+        if (std::none_of(steps.begin(), steps.end(), [&folder](const SyncStep& one) { return one.deed == SyncStep::Deed::replace && one.to.within(folder); })) continue;
+
+        try {
+            tal::Task<tal::fs::Volume> asking = files->volume(folder);
+            const tal::fs::Volume volume = co_await std::move(asking);
+
+            trashless = trashless || volume.remote || volume.removable;
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    if (sum.erased() == 0 && sum.outdated == 0 && !trashless) {
+        works_.run(synchronize(card, steps));
+
+        co_return;
+    }
+
+    auto go = std::make_shared<tal::Action>(said::syncing::go());
+    auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
+    auto question = std::make_shared<tal::Message>(said::syncing::question(), question_text(sum, trashless), std::vector<std::shared_ptr<tal::Action>>{go, cancel});
+
+    make_primary(*question, *go);
+    hooks_.add(go->on<tal::Run>([this, card, steps](tal::Run&) { works_.run(synchronize(card, steps)); }));
+
+    if (open_window(question) != nullptr)
+        if (tal::Button* kept = button_of(*question, *cancel)) hooks_.add(standing(*question, *kept));
+}
+
+// Puts the `steps` the comparison of `card` came to in the queue (`Operations::synchronize`), what
+// is thrown away where there is no trash done as the options say; the other folder is offered as a
+// target from now on. Done, the card compares the folders again.
+tal::Task<void> Screen::synchronize(std::shared_ptr<FolderCard> card, std::vector<SyncStep> steps) {
+    if (card->comparison() == nullptr) co_return;
+
+    const tal::Path here = card->comparison()->here();
+    const tal::Path there = card->comparison()->there();
+    const std::shared_ptr<Operation> made = operations_->synchronize(card->files(), std::move(steps), here, there);
+
+    if (const Trashless trashless = options_->trashless(); trashless != Trashless::ask) made->answer_all(Question::Concern::trashless, trashless == Trashless::skip ? Answer::skip : Answer::erase);
+
+    std::erase(targets_, there.text());
+    targets_.push_back(there.text());
+
+    tal::Pending<void> ended;
+    const tal::Hook heard = operations_->on<tal::Changes>([made, ended](tal::Changes&) mutable {
+        if (made->finished() && !ended.settled()) ended.settle();
+    });
+
+    if (!made->finished()) co_await ended.task();
+
+    if (const FolderComparison* compared = card->comparison(); compared != nullptr && compared->here().same(here) && compared->there().same(there)) card->compare_again();
+}
+
+// Both versions of the difference under the cursor of the folder card shown compared by their
+// properties, those that differ, in a card that covers it until Esc closes it
+// (`PropertiesCard::make_passing`).
+void Screen::show_versions() {
+    const FolderCard* card = folder_card();
+    const Difference* one = card != nullptr ? card->difference() : nullptr;
+    Pane* pane = workspace_->active();
+
+    if (one == nullptr || !one->here || !one->there || pane == nullptr) return;
+
+    auto made = std::make_shared<PropertiesCard>(card->files(), std::vector<tal::fs::Entry>{*one->here, *one->there});
+
+    made->set_sieving(Sieving{false, false, false, true});
+    made->make_passing();
+    (void)workspace_->add(made, *pane);
+}
+
+// Adds to `popup`, whose positions say `texts`, where the difference in `row` of `card` may go, the
+// way it goes now checked, and the comparison of both its versions, when it has two.
+void Screen::offer_courses(Popup& popup, FolderCard& card, std::size_t row, std::vector<std::string> texts) {
+    const Difference* one = card.difference();
+    const std::vector<Course> open = card.courses(row);
+    const std::weak_ptr<FolderCard> held = std::static_pointer_cast<FolderCard>(card.shared_from_this());
+    const std::size_t before = texts.size();
+
+    if (one == nullptr) return;
+
+    for (const Course each : open) texts.push_back(course_said(each));
+
+    if (one->here && one->there && one->found != Difference::Found::unreadable) texts.push_back(said::syncing::both_versions());
+
+    if (texts.size() == before) return;
+
+    const std::vector<std::optional<char32_t>> letters = lettered(texts);
+
+    popup.add_separator();
+
+    for (std::size_t at = 0; before + at < texts.size(); ++at) {
+        auto made = std::make_shared<tal::Action>(texts[before + at], letters[before + at], at < open.size() ? std::nullopt : commands_.find("properties-compare")->key());
+
+        if (at < open.size()) {
+            const Course course = open[at];
+
+            if (one->course == course) made->set_checked(true);
+
+            hooks_.add(made->on<tal::Run>([held, row, course](tal::Run&) {
+                if (const std::shared_ptr<FolderCard> compared = held.lock()) compared->set_course(row, course);
+            }));
+        } else {
+            hooks_.add(made->on<tal::Run>([this](tal::Run&) { show_versions(); }));
+        }
+
+        popup.offer(made);
+    }
+}
+
 // The sending `given` by the line of a card: what it sends copied (unpacked) or moved (restored)
 // into its target, in the queue (`queue`), the folder made first when it is not there (asked of the
 // disk only when the card has not seen it; an archive that does not even list without its password
@@ -2779,7 +2954,9 @@ void Screen::show_sending() {
     for (Pane* pane : workspace_->panes()) {
         const auto* shown = dynamic_cast<const FolderCard*>(pane->card());
 
-        pane->set_sent_here(aiming && shown != nullptr && shown != card && !shown->computer() && shown->folder().same(tal::Path{(*sending)->target}));
+        const bool aimed = aiming && shown != nullptr && shown != card && !shown->computer() && shown->folder().same(tal::Path{(*sending)->target});
+
+        pane->set_sent_here(!aimed ? std::string{} : (*sending)->what == Sent::compare ? said::syncing::aimed() : said::sending::aimed());
     }
 
     if (card != nullptr && card->renaming()) {
@@ -2806,10 +2983,10 @@ void Screen::show_sending() {
                               : what == Sent::move   ? said::sending::doing_move()
                               : what == Sent::unpack ? said::sending::doing_unpack()
                                                      : said::sending::doing_restore();
-    const std::string keys = what == Sent::pack ? said::sending::keys_packing() : (*sending)->viewing ? said::sending::keys_viewing(doing) : said::sending::keys(doing);
+    const std::string keys = what == Sent::compare ? (card->comparison() != nullptr ? said::syncing::keys() : said::syncing::keys_field()) : what == Sent::pack ? said::sending::keys_packing() : (*sending)->viewing ? said::sending::keys_viewing(doing) : said::sending::keys(doing);
 
     naming_title_->drop_class("wrong");
-    naming_title_->text = what == Sent::copy ? said::commands::copy_to() : what == Sent::move ? said::commands::move_to() : what == Sent::unpack ? said::commands::unpack_to() : what == Sent::restore ? said::commands::restore_to() : said::commands::pack();
+    naming_title_->text = what == Sent::copy ? said::commands::copy_to() : what == Sent::move ? said::commands::move_to() : what == Sent::unpack ? said::commands::unpack_to() : what == Sent::restore ? said::commands::restore_to() : what == Sent::compare ? said::commands::compare_with() : said::commands::pack();
     naming_said_->text = " · " + keys;
 
     sending_shown_ = true;
@@ -2819,7 +2996,8 @@ void Screen::show_sending() {
 
 // A press of the left button in another pane than the active one while its folder card sends by
 // its line (not while it shows the target): the folder that pane shows becomes the target, and
-// what the press would have done there is swallowed. Whether it was so.
+// what the press would have done there is swallowed. Whether it was so. A press in the pane of the
+// folder already compared goes there as any does.
 bool Screen::point_target(const tal::MouseEvent& what) {
     FolderCard* card = folder_card();
 
@@ -2833,6 +3011,8 @@ bool Screen::point_target(const tal::MouseEvent& what) {
         const auto* shown = dynamic_cast<const FolderCard*>(pane->card());
 
         if (pane == workspace_->active() || shown == nullptr || shown->computer()) return false;
+
+        if (card->comparison() != nullptr && shown->folder().same(card->comparison()->there())) return false;
 
         card->send_to(shown->folder().text());
 
