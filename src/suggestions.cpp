@@ -1952,6 +1952,14 @@ tal::Task<void> Suggestions::appraise() {
     total_ = placed.size();
     tell_changed();
 
+    // Nothing is suggested of books yet.
+    if (of_books(intake_->library().holding)) {
+        counted_ = true;
+        tell_changed();
+
+        co_return;
+    }
+
     if (intake_->library().holding == Holding::music) {
         co_await count_albums(std::move(placed));
         co_await find_discographies();

@@ -351,7 +351,7 @@ Ctrl+O opens a console in the folder of the card, with the shell Options → Con
 
 ## A library of films
 
-Alt+B on a folder founds a library there: what it holds (films and series), the server whose
+Alt+B on a folder founds a library there: what it holds (films and series, music, audiobooks, e-books, memories), the server whose
 layout of names it follows (Jellyfin, Plex, Kodi), whether to write NFO files, how long its trash
 keeps things. Founding writes only `.twa/library.json`; no file moves. In a folder already in a
 library, "New library" is greyed. Options → Library → This library → "Remove the library…" asks first in a window
@@ -515,6 +515,33 @@ weighed against the album (the count and lengths of the tracks, the titles, the 
 the tracks with their tags and the files; the cover comes from the folder, a track or the Cover Art
 Archive. A change of a tag in the card (an empty field takes it away) is written into the files, and
 Ctrl+Z writes back what was there.
+
+## Libraries of books
+
+Audiobooks and e-books have libraries of their own. Alt+B guesses the kind by the files: audiobooks
+where M4B or long recordings prevail, e-books where EPUB, MOBI, AZW3 and PDF do. The layout of the
+folders is that of the server:
+
+| Server | Audiobook | E-book |
+|---|---|---|
+| Audiobookshelf | `Author/Series/Vol 2 - 1886 - Title {Narrator}/` | `Author/Series/Vol 2 - 1886 - Title/` |
+| Jellyfin | `Author/Series 2 - Title (1886)/` | `Author/Series 2 - Title (1886)/` |
+| Plex | as Jellyfin | — |
+| Kavita | — | `Author/Series/Series - 02 - Title.epub` |
+
+What book it is, these say in turn: the tags of the recordings or the metadata of the e-book, the
+files beside it (`metadata.opf`, `reader.txt`), the names of the folder and of the file. The
+narrator comes from a field of its own in the tags or from that of the composer, the series and the
+volume from the fields SERIES and SERIES-PART or from the name ("Series 2 - Title"). An author who
+has a folder already goes into it even where the names stand in another order.
+
+A folder with recordings, with its discs too (CD1, CD2), is one book; the folder of an author or of
+a series shows how many books it holds. An item without an author waits to be decided: Enter opens
+in the pane the fields of the author, the title, the year, the series, the volume and the narrator.
+
+The same book by another narrator is a recording of its own; in the layout of Jellyfin and Plex the
+narrator then goes into the name of the folder. An e-book in a new format goes beside those there;
+about the same format and the same recording twa asks as it does of films.
 
 ## Options
 

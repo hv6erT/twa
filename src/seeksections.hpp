@@ -160,16 +160,32 @@ class ManualSection : public Section {
 public:
     ManualSection();
 
-    [[nodiscard]] tal::Field& field() const { return *field_; }
+    [[nodiscard]] tal::Field& field() const { return book_ ? *book_fields_.front() : *field_; }
+
+    [[nodiscard]] std::vector<tal::Field*> fields() const;
+
+    [[nodiscard]] tal::Field* after(const tal::Node& one, bool back) const;
+
+    [[nodiscard]] bool of_book() const { return book_; }
 
     [[nodiscard]] const tal::Label& note() const { return *note_; }
 
+    [[nodiscard]] std::string typed() const;
+
     void show(std::string typed, bool music);
+
+    void show_book(const Book& one);
 
     void say_refused(std::string why);
 
 private:
+    void turn_to(bool book);
+
     bool music_ = false;
+    bool book_ = false;
+    std::shared_ptr<tal::Row> asking_;
+    std::vector<std::shared_ptr<tal::Row>> book_rows_;
+    std::vector<tal::Field*> book_fields_;
     tal::Label* named_ = nullptr;
     tal::Field* field_ = nullptr;
     tal::Label* note_ = nullptr;

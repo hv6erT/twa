@@ -1648,6 +1648,22 @@ void FolderView::show_headings() {
         return;
     }
 
+    if (folder().recognition() != nullptr && of_books(folder().recognition()->library().holding)) {
+        const bool recorded = folder().recognition()->library().holding == Holding::audiobooks;
+
+        table_->columns = std::vector<tal::Heading>{
+            tal::Heading{said::shelf::state(), tal::Share{0, 2}, tal::Edge::start},
+            tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start},
+            tal::Heading{titled(said::shelf::book(), Order::title), tal::Share{1, 20, 1}, tal::Edge::start},
+            tal::Heading{titled(said::shelf::series(), Order::series), tal::Share{0, 14, 4}, tal::Edge::start},
+            recorded ? tal::Heading{titled(said::shelf::narrator(), Order::narrator), tal::Share{0, 14, 3}, tal::Edge::start} : tal::Heading{titled(said::shelf::year(), Order::year), tal::Share{0, 6, 3}, tal::Edge::start},
+            tal::Heading{titled(recorded ? said::shelf::length() : said::shelf::files(), Order::extent), tal::Share{0, 10, 2}, tal::Edge::end},
+            tal::Heading{titled(said::shelf::format(), Order::format), tal::Share{0, 11, 5}, tal::Edge::start},
+        };
+
+        return;
+    }
+
     if (folder().recognition() != nullptr && folder().recognition()->library().holding == Holding::memories) {
         table_->columns = std::vector<tal::Heading>{
             tal::Heading{said::shelf::state(), tal::Share{0, 2}, tal::Edge::start},

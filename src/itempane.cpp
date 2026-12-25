@@ -244,12 +244,13 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
     switch (one.kept) {
         case Kept::blocked:
         case Kept::junk: made.push_back({ground_said(one.vetted.ground), true}); return made;
-        case Kept::kind: made.push_back({holding == Holding::films ? said::intake::not_film() : said::intake::not_album(), true}); return made;
+        case Kept::kind: made.push_back({of_books(holding) ? said::intake::not_book() : holding == Holding::films ? said::intake::not_film() : said::intake::not_album(), true}); return made;
         case Kept::loose: made.push_back({ground_said(one.vetted.ground)}); return made;
         case Kept::none: break;
     }
 
     if (holding == Holding::films) made.push_back({one.known.form() == twa::Form::series ? said::intake::series_chip() : said::intake::film_chip()});
+    else if (one.known.book && one.known.albums == 0) made.push_back({holding == Holding::audiobooks ? said::intake::audiobook_chip() : said::intake::ebook_chip()});
     else if (one.album) made.push_back({said::intake::album_chip()});
 
     if (whole_series(one)) made.push_back({said::shelf::episodes(one.known.episodes, std::to_string(one.known.episodes))});
@@ -299,6 +300,17 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
 
     const std::size_t sounds = static_cast<std::size_t>(std::count_if(one.known.inside.begin(), one.known.inside.end(), [](const auto& pair) { return sound(pair.first); }));
     const std::size_t of_release = one.album && one.album->release ? one.album->releases[*one.album->release].tracks.size() : one.release_tracks;
+
+    if (of_books(holding)) {
+        const std::size_t parts = static_cast<std::size_t>(std::count_if(one.known.inside.begin(), one.known.inside.end(), [](const auto& pair) { return spoken(pair.first); }));
+
+        if (one.known.albums > 0) made.push_back({said::books::books(one.known.albums, std::to_string(one.known.albums))});
+        else if (holding == Holding::audiobooks && parts > 0) made.push_back({said::intake::parts_chip(parts, std::to_string(parts))});
+
+        if (one.known.albums == 0 && !one.known.length.empty()) made.push_back({one.known.length});
+
+        return made;
+    }
 
     if (sounds > 0 && of_release > sounds) made.push_back({said::review::release_tracks(std::to_string(sounds), std::to_string(of_release))});
     else if (sounds > 0) made.push_back({said::shelf::tracks(sounds, std::to_string(sounds))});
@@ -370,7 +382,7 @@ std::string whither_of(const Intake& intake, const Intake::Item& one, Bound boun
 // what is neither.
 Cover cover_of(const Intake::Item& one, Holding holding) {
     switch (one.kept) {
-        case Kept::none: return holding == Holding::films ? Cover::poster : Cover::square;
+        case Kept::none: return holding == Holding::films || holding == Holding::ebooks ? Cover::poster : Cover::square;
         case Kept::kind: return holding == Holding::films ? Cover::square : Cover::poster;
         case Kept::blocked:
         case Kept::junk:
@@ -624,6 +636,10 @@ void FilesSection::show(const Intake& intake, std::size_t item) {
 
             for (const std::string& part_of : parts) shown_as += (shown_as.empty() ? "" : "/") + part_of;
 
+            // The head says the folder of a book, long as it is; here go the names within.
+            if (one.known.book)
+                if (const std::string whole = under(intake.root(), file.to); whole.starts_with(one.known.book->folder + "/")) shown_as = whole.substr(one.known.book->folder.size() + 1);
+
             sign = "✔";
             where = "→ " + shown_as;
             part = "keep";
@@ -724,6 +740,8 @@ PaneHead::PaneHead() : Row(1) {
 
     wide_ = std::max(tal::text::width(said::intake::whence()), tal::text::width(said::intake::whither())) + 1;
 
+    words_ = &words;
+
     const auto placed = [&words](tal::Label*& word) -> tal::Label& {
         tal::Row& row = words.children().add<tal::Row>();
 
@@ -740,17 +758,66 @@ PaneHead::PaneHead() : Row(1) {
 
     whence_ = &placed(whence_word_);
     whither_ = &placed(whither_word_);
+
+    const auto told = [this](tal::Label*& word) -> tal::Label* {
+        auto row = std::make_shared<tal::Row>();
+
+        word = &row->children().add<tal::Label>();
+        word->add_class("hint");
+
+        tal::Label& said_so = row->children().add<tal::Label>();
+
+        said_so.elide = tal::Elide::end;
+        said_so.set_share(tal::Share{1, 4});
+        of_book_.push_back(std::move(row));
+
+        return &said_so;
+    };
+
+    series_ = told(series_word_);
+    narrator_ = told(narrator_word_);
 }
 
 // Shows `title`, `chips`, where the item lies (`whence`) and where it goes (`whither`); the words
-// "z" and "do" only before a place, so that a head of no item says nothing.
-void PaneHead::show(const std::string& title, const std::vector<SheetChip>& chips, const std::string& whence, const std::string& whither) {
+// "z" and "do" only before a place, so that a head of no item says nothing. Of a book (`book`) its
+// series comes first, when it is of one, and of a recording who reads it.
+void PaneHead::show(const std::string& title, const std::vector<SheetChip>& chips, const std::string& whence, const std::string& whither, const Recognized* book) {
+    const bool recorded = book != nullptr && std::any_of(book->inside.begin(), book->inside.end(), [](const auto& pair) { return spoken(pair.first); });
+    const std::array<bool, 2> wanted{book != nullptr && !book->book->series.empty(), recorded};
+    std::size_t at = 2;
+
+    for (std::size_t one = 0; one < of_book_.size(); ++one) {
+        const bool shown = of_book_[one]->parent() == words_;
+
+        if (shown && !wanted[one]) (void)words_->children().remove(*of_book_[one]);
+        else if (!shown && wanted[one]) (void)words_->children().insert(at, of_book_[one]);
+
+        if (wanted[one]) ++at;
+    }
+
+    if (wanted[0]) series_->text = book->book->volume.empty() ? book->book->series : said::intake::series_said(book->book->series, book->book->volume);
+
+    if (wanted[1]) {
+        const bool known = !book->book->narrator.empty();
+
+        narrator_->text = known ? book->book->narrator : said::intake::narrator_none();
+        narrator_->marks = known ? std::vector<tal::Mark>{} : std::vector<tal::Mark>{tal::Mark{0, narrator_->text->size(), "warn", {}}};
+    }
+
     title_->text = title;
     chips_->set(chips);
     whence_->text = whence;
     whither_->text = whither;
-    whence_word_->text = whence.empty() ? std::string{} : padded(said::intake::whence(), wide_);
-    whither_word_->text = whither.empty() ? std::string{} : padded(said::intake::whither(), wide_);
+    int wide = wide_;
+
+    if (wanted[0]) wide = std::max(wide, tal::text::width(said::intake::series_row()) + 1);
+
+    if (wanted[1]) wide = std::max(wide, tal::text::width(said::intake::narrator_row()) + 1);
+
+    whence_word_->text = whence.empty() ? std::string{} : padded(said::intake::whence(), wide);
+    whither_word_->text = whither.empty() ? std::string{} : padded(said::intake::whither(), wide);
+    series_word_->text = padded(said::intake::series_row(), wide);
+    narrator_word_->text = padded(said::intake::narrator_row(), wide);
 }
 
 // The head in one line over the view, in the class "pane-bar": the title and the chips, a rule of
@@ -861,42 +928,51 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
         }));
     }
 
-    tal::Field& named = manual_->field();
+    for (tal::Field* field : manual_->fields()) {
+        tal::Field& named = *field;
 
-    view_->watch(named);
-    heard_.add(named.on<tal::Focused>([this](tal::Focused&) {
-        PaneFocused told;
+        view_->watch(named);
+        heard_.add(named.on<tal::Focused>([this](tal::Focused&) {
+            PaneFocused told;
 
-        notify(told);
-    }));
-    heard_.add(named.on<tal::KeyEvent>([this, &named](tal::KeyEvent& what) {
-        if (what.key == tal::Key{tal::Code::enter}) {
-            what.take();
+            notify(told);
+        }));
+        heard_.add(named.on<tal::KeyEvent>([this, &named](tal::KeyEvent& what) {
+            if (what.key == tal::Key{tal::Code::enter}) {
+                what.take();
 
-            if (named.text->empty()) return;
+                NameGiven given{manual_->typed()};
 
-            NameGiven given{*named.text};
+                if (given.text.empty()) {
+                    if (manual_->of_book()) name_refused(said::search::manual_unparsed_book());
 
-            notify(given);
-        } else if (what.key == tal::Key{tal::Code::escape}) {
-            what.take();
+                    return;
+                }
 
-            if (return_to_search()) {
-                refocus_search();
+                notify(given);
+            } else if (what.key == tal::Key{tal::Code::escape}) {
+                what.take();
 
-                return;
+                if (return_to_search()) {
+                    refocus_search();
+
+                    return;
+                }
+
+                PaneLeft left;
+
+                notify(left);
+            } else if (const bool back = what.key == *tal::Key::from_string("Shift+Tab"); back || what.key == tal::Key{tal::Code::tab}) {
+                what.take();
+
+                if (tal::Field* next = manual_->after(named, back)) next->focus();
+            } else if (what.key == tal::Key{tal::Code::pageup} || what.key == tal::Key{tal::Code::pagedown}) {
+                what.take();
+                page(what.key == tal::Key{tal::Code::pageup} ? -1 : 1);
             }
+        }));
+    }
 
-            PaneLeft left;
-
-            notify(left);
-        } else if (what.key == tal::Key{tal::Code::tab} || what.key == *tal::Key::from_string("Shift+Tab")) {
-            what.take();
-        } else if (what.key == tal::Key{tal::Code::pageup} || what.key == tal::Key{tal::Code::pagedown}) {
-            what.take();
-            page(what.key == tal::Key{tal::Code::pageup} ? -1 : 1);
-        }
-    }));
     heard_.add(table.on<tal::Changed>([this, &table](tal::Changed& what) {
         if (what.of(table.current)) show_details();
     }));
@@ -1195,7 +1271,20 @@ void ItemPane::ask_name(std::string typed) {
     if (!item_) return;
 
     manual_->show(std::move(typed), intake_->library().holding == Holding::music);
+    open_naming();
+}
 
+// The name of the book in the pane asked by hand, each part of it in its field, from what is
+// `known` of it (`ManualSection::show_book`); then as for any name (`ask_name`).
+void ItemPane::ask_book(const Book& known) {
+    if (!item_) return;
+
+    manual_->show_book(known);
+    open_naming();
+}
+
+// The section of the name by hand in place of what to search for, the focus in it.
+void ItemPane::open_naming() {
     if (!naming()) {
         for (const std::shared_ptr<tal::Node>& part : std::initializer_list<std::shared_ptr<tal::Node>>{seek_, album_seek_})
             if (part->parent() == content_) (void)content_->children().remove(*part);
@@ -1353,7 +1442,7 @@ ItemPane::Part ItemPane::focused() const {
 
     if (at == &doubles_->tracks()) return Part::doubles;
 
-    if (at == &manual_->field()) return Part::manual;
+    if (const std::vector<tal::Field*> named = manual_->fields(); std::find(named.begin(), named.end(), at) != named.end()) return Part::manual;
 
     return Part::other;
 }
@@ -1524,12 +1613,12 @@ void ItemPane::show(std::optional<std::size_t> item) {
 
     heading_ = named_of(*one, true);
 
-    if (one->kept == Kept::none && intake.library().holding == Holding::music && one->known.albums == 0 && !one->known.name.title.empty() && !one->known.artist.empty() && one->known.artist != various_artists)
+    if (one->kept == Kept::none && (intake.library().holding == Holding::music || of_books(intake.library().holding)) && one->known.albums == 0 && !one->known.name.title.empty() && !one->known.artist.empty() && one->known.artist != various_artists)
         heading_ = one->known.artist + " – " + heading_;
 
     const std::vector<SheetChip> chips = chips_of(intake, *item, bound, spinner_now(*this));
 
-    head_->show(heading_, chips, whence_of(intake, *one), whither_of(intake, *one, bound));
+    head_->show(heading_, chips, whence_of(intake, *one), whither_of(intake, *one, bound), one->kept == Kept::none && one->known.book && one->known.albums == 0 ? &one->known : nullptr);
     bar_->show(heading_, chips);
     show_picture(*one);
     head_->picture().vacant = cover_of(*one, intake.library().holding);
@@ -2459,13 +2548,23 @@ void ItemPane::show_clash(const Intake::Item& one, const std::vector<Settling>& 
             std::string coming;
             std::initializer_list<Merit> merits;
         };
-        const std::array<Compared, 5> rows{{
+        const auto bitrate = [](const Release& release) { return release.bitrate > 0 ? bitrate_said(release.bitrate) : std::string{"—"}; };
+        std::vector<Compared> rows{
             {said::intake::picture_row(), picture(clash.there), picture(clash.coming), {Merit::resolution, Merit::hdr, Merit::depth, Merit::codec, Merit::bitrate}},
             {said::intake::sound_row(), languages(clash.there.sounds), languages(clash.coming.sounds), {Merit::polish_sound, Merit::sounds}},
             {said::intake::subtitles_row(), languages(clash.there.subtitles), languages(clash.coming.subtitles), {Merit::polish_subtitles}},
             {said::intake::length_row(), clash.there.length ? clock_of(*clash.there.length) : std::string{"—"}, clash.coming.length ? clock_of(*clash.coming.length) : std::string{"—"}, {}},
             {said::intake::size_row(), tal::text::size(clash.there.size), tal::text::size(clash.coming.size), {}},
-        }};
+        };
+
+        if (one.known.book) {
+            rows.erase(rows.begin(), rows.begin() + 3);
+            rows.insert(rows.begin(), Compared{said::intake::format_row(), upper(clash.there.codec), upper(clash.coming.codec), {}});
+
+            if (intake_->library().holding == Holding::audiobooks) rows.insert(rows.begin() + 1, Compared{said::intake::bitrate_row(), bitrate(clash.there), bitrate(clash.coming), {Merit::bitrate}});
+            else rows.erase(rows.begin() + 1);
+        }
+
         const std::string there_column = said::intake::there_column();
         const std::string coming_column = said::intake::coming_column();
         int first = 0;

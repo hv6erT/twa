@@ -144,6 +144,8 @@ struct Arrival {
 
 [[nodiscard]] std::string version_label(const Clash& clash, std::string_view stem);
 
+[[nodiscard]] Vetting vetting_of(Vetting rules, Holding holding);
+
 [[nodiscard]] tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, Recognized known, bool moving, int now);
 
 struct Sifted {

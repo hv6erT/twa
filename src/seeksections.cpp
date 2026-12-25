@@ -642,24 +642,118 @@ void TracksSection::show(const AlbumSeeking& seeking, std::optional<std::size_t>
 
 // The name of an item given by hand, in the class "seek", in place of what to search for: the
 // heading "Nazwa ręcznie", the field of the title and year (of an album: the artist and the album),
-// under it an example of what it wants, or why what was typed was refused.
+// or of a book a field for each part of its name (`show_book`), under it an example of what it
+// wants, or why what was typed was refused.
 ManualSection::ManualSection() {
     add_class("seek");
     start_section(said::search::manual_heading());
 
-    tal::Row& asking = children().add<tal::Row>(1);
-
-    named_ = &asking.children().add<tal::Label>();
+    asking_ = std::make_shared<tal::Row>(1);
+    (void)children().insert(children().size(), asking_);
+    named_ = &asking_->children().add<tal::Label>();
     named_->add_class("hint");
-    field_ = &asking.children().add<tal::Field>();
+    field_ = &asking_->children().add<tal::Field>();
     field_->set_share(tal::Share{1, 30});
     note_ = &children().add<tal::Label>();
     note_->add_class("hint");
     note_->elide = tal::Elide::end;
+
+    const auto asked = [this](tal::Row& row, const std::string& name, tal::Share share) {
+        tal::Label& word = row.children().add<tal::Label>();
+        tal::Field& made = row.children().add<tal::Field>();
+
+        word.add_class("hint");
+        word.text = name;
+        made.set_share(share);
+        book_fields_.push_back(&made);
+    };
+
+    for (int row = 0; row < 3; ++row) book_rows_.push_back(std::make_shared<tal::Row>(1));
+
+    asked(*book_rows_[0], said::search::manual_author(), tal::Share{1, 16});
+    asked(*book_rows_[1], said::search::manual_title(), tal::Share{1, 16});
+    asked(*book_rows_[1], said::search::manual_year(), tal::Share{0, 6});
+    asked(*book_rows_[2], said::search::manual_series(), tal::Share{1, 10});
+    asked(*book_rows_[2], said::search::manual_volume(), tal::Share{0, 5});
+    asked(*book_rows_[2], said::search::manual_narrator(), tal::Share{1, 10});
+}
+
+// Every field of the section, those of a book among them, shown or not.
+std::vector<tal::Field*> ManualSection::fields() const {
+    std::vector<tal::Field*> made = book_fields_;
+
+    made.push_back(field_);
+
+    return made;
+}
+
+// The field after `one` of a book (before it when `back`), the first after the last; none where the
+// section asks for one name.
+tal::Field* ManualSection::after(const tal::Node& one, bool back) const {
+    const auto found = std::find(book_fields_.begin(), book_fields_.end(), &one);
+
+    if (!book_ || found == book_fields_.end()) return nullptr;
+
+    const std::size_t at = static_cast<std::size_t>(found - book_fields_.begin());
+
+    return book_fields_[(at + (back ? book_fields_.size() - 1 : 1)) % book_fields_.size()];
+}
+
+// The rows of a book in place of the one of a name (`book`), or back.
+void ManualSection::turn_to(bool book) {
+    if (book == book_) return;
+
+    if (book) {
+        (void)children().remove(*asking_);
+
+        // The note under the fields stays the last.
+        for (const std::shared_ptr<tal::Row>& row : book_rows_) (void)children().insert(children().size() - 1, row);
+    } else {
+        for (const std::shared_ptr<tal::Row>& row : book_rows_) (void)children().remove(*row);
+
+        (void)children().insert(children().size() - 1, asking_);
+    }
+
+    book_ = book;
+}
+
+// The fields of a book holding what is known of `one`: the author, the title and the year, the
+// series and its volume, the narrator.
+void ManualSection::show_book(const Book& one) {
+    const std::array<std::string, 6> known{one.author, one.title, one.year ? std::to_string(*one.year) : std::string{}, one.series, one.volume, one.narrator};
+
+    turn_to(true);
+
+    for (std::size_t at = 0; at < known.size(); ++at) book_fields_[at]->text = known[at];
+
+    note_->text = said::search::manual_example_book();
+    note_->marks = std::vector<tal::Mark>{};
+}
+
+// What is typed: the name in the field, or of a book all its fields as one name (`book_written`);
+// empty where it is not enough for one: a book without an author or a title, a year of other than
+// four digits, a volume that is no number.
+std::string ManualSection::typed() const {
+    if (!book_) return *field_->text;
+
+    const std::string year = *book_fields_[2]->text;
+    const std::string volume = *book_fields_[4]->text;
+    Book made{*book_fields_[0]->text, *book_fields_[1]->text, std::nullopt, *book_fields_[3]->text, volume_tidied(volume), *book_fields_[5]->text};
+
+    if (made.author.empty() || made.title.empty() || (made.volume.empty() && !volume.empty())) return {};
+
+    if (!year.empty()) {
+        if (year.size() != 4 || !std::all_of(year.begin(), year.end(), [](char digit) { return digit >= '0' && digit <= '9'; })) return {};
+
+        made.year = std::stoi(year);
+    }
+
+    return book_written(made);
 }
 
 // The field holding `typed`, named for an album when `music`, the example under it.
 void ManualSection::show(std::string typed, bool music) {
+    turn_to(false);
     music_ = music;
     named_->text = music ? said::search::manual_field_music() : said::search::manual_field();
     field_->text = std::move(typed);

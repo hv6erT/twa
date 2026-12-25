@@ -192,6 +192,8 @@
     "sort-year": "",
     "sort-extent": "",
     "sort-format": "",
+    "sort-series": "",
+    "sort-narrator": "",
     "sort-next": "Ctrl+F3",
     "sort-reverse": "Ctrl+F4",
     "filter-mask": "Alt+M",

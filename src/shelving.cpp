@@ -12,6 +12,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "bookshelf.hpp"
 #include "evidence.hpp"
 #include "said.hpp"
 #include "seen.hpp"
@@ -100,6 +101,10 @@ bool recognizable(const tal::fs::Entry& one, Holding holding) {
     if (folder_like(one)) return true;
 
     if (holding == Holding::memories) return photo(name) || recording(name);
+
+    if (holding == Holding::audiobooks) return spoken(name);
+
+    if (holding == Holding::ebooks) return ebook(name);
 
     return holding == Holding::music ? sound(name) : video(name);
 }
@@ -1391,6 +1396,15 @@ tal::Task<void> Recognition::recognize(std::vector<tal::fs::Entry> waiting, std:
         prints_ = prints;
     }
 
+    if (of_books(library_.holding)) {
+        try {
+            tal::Task<AuthorFolders> reading = author_folders(files_, root_);
+
+            authors_ = co_await std::move(reading);
+        } catch (const tal::Trouble&) {
+        }
+    }
+
     if (generation != generation_) co_return;
 
     const auto batch = std::make_shared<Batch>();
@@ -1506,7 +1520,10 @@ tal::Task<void> Recognition::read_batch(std::shared_ptr<Batch> batch, std::uint6
 
         if (generation != generation_) co_return;
 
-        if (!failed && seen_ != nullptr) seen_->keep(std::move(glimpse));
+        // Where a book from outside goes depends on what the library holds then.
+        const bool lasting = !of_books(library_.holding) || one.where.within(root_);
+
+        if (!failed && lasting && seen_ != nullptr) seen_->keep(std::move(glimpse));
 
         put(std::string{one.where.name()}, std::move(made));
         tell_recognizing();
@@ -1724,6 +1741,8 @@ tal::Task<Recognized> Recognition::examined(tal::fs::Entry one, std::vector<tal:
     if (library_.holding == Holding::music) co_return co_await sounded(std::move(one), folders);
 
     if (library_.holding == Holding::memories) co_return co_await remembered(std::move(one));
+
+    if (of_books(library_.holding)) co_return co_await booked(std::move(one), folders);
 
     if (folder_like(one)) co_return co_await foldered(one.where, folders);
 
@@ -1949,6 +1968,53 @@ tal::Task<void> Recognition::describe(Recognized& one, tal::Path video, std::vec
 
     if (one.runtime) one.length = clock_of(*one.runtime);
     else if (one.duration) one.length = clock_of(*one.duration);
+}
+
+// What the disk says of `one` in a library of books: a file or a folder that is one book
+// (`books_read`, `book_recognized`), or a folder that holds more of them (`books_recognized`). One
+// coming in goes where it is already (`book_home`), whatever the year it says. Where the server
+// names no narrator, a recording that would meet another one's, read by somebody else, is told
+// apart by hers. The folders read come into `folders`.
+tal::Task<Recognized> Recognition::booked(tal::fs::Entry one, std::vector<tal::fs::Entry>& folders) const {
+    const bool shelved = one.where.within(root_) && !one.where.same(root_);
+    std::vector<std::string> above;
+
+    if (shelved)
+        for (tal::Path up = one.where.parent(); up.within(root_) && !up.same(root_); up = up.parent()) above.insert(above.begin(), std::string{up.name()});
+
+    const std::vector<BookFound> found = co_await books_read(files_, one, library_.holding, above, shelved, now_, folders);
+    std::vector<Recognized> all;
+
+    for (const BookFound& book : found) {
+        Recognized made = book_recognized(root_, book, library_, authors_, false);
+
+        if (!shelved && made.standing != Standing::unknown) {
+            tal::Task<std::optional<BookPlace>> looking = book_home(files_, root_, made, library_);
+            const std::optional<BookPlace> home = co_await std::move(looking);
+
+            if (home && (home->folder != made.book->folder || home->stem != made.book->stem)) {
+                const Standing standing = made.standing;
+
+                made = book_settled(std::move(made), *home);
+
+                if (standing == Standing::deciding) made.standing = standing;
+            }
+        }
+
+        if (library_.holding == Holding::audiobooks && library_.server != Server::audiobookshelf && made.standing != Standing::placed && !made.target.empty() && !book.book.narrator.empty()) {
+            const std::optional<std::string> there = co_await narrator_there(files_, root_ / made.book->folder, now_);
+
+            if (there && !there->empty() && author_key(*there) != author_key(book.book.narrator)) made = book_recognized(root_, book, library_, authors_, true);
+        }
+
+        all.push_back(std::move(made));
+    }
+
+    if (all.empty()) co_return Recognized{Standing::unknown};
+
+    if (all.size() == 1 && found.front().where.same(one.where)) co_return std::move(all.front());
+
+    co_return books_recognized(root_, one.where, all);
 }
 
 // What the disk says of `one` in a library of music: a folder of tracks is an album

@@ -8,7 +8,7 @@
 namespace twa {
 
 // The orders, each by its name in the layout's record.
-constexpr std::array<std::pair<Order, std::string_view>, 10> orders{{{Order::name, "name"},
+constexpr std::array<std::pair<Order, std::string_view>, 12> orders{{{Order::name, "name"},
                                                                     {Order::size, "size"},
                                                                     {Order::modified, "modified"},
                                                                     {Order::created, "created"},
@@ -17,7 +17,9 @@ constexpr std::array<std::pair<Order, std::string_view>, 10> orders{{{Order::nam
                                                                     {Order::extent, "extent"},
                                                                     {Order::format, "format"},
                                                                     {Order::origin, "origin"},
-                                                                    {Order::thrown, "thrown"}}};
+                                                                    {Order::thrown, "thrown"},
+                                                                    {Order::series, "series"},
+                                                                    {Order::narrator, "narrator"}}};
 
 // The name of an order in the layout's record.
 std::string_view order_name(Order one) {
@@ -36,8 +38,8 @@ std::optional<Order> order_named(std::string_view name) {
 }
 
 // Whether `one` sorts by what the recognition of a library gives (the title, the year, the length
-// or count, the format) rather than by what the disk says.
-bool shelf_order(Order one) { return one == Order::title || one == Order::year || one == Order::extent || one == Order::format; }
+// or count, the format, the series and the narrator of a book) rather than by what the disk says.
+bool shelf_order(Order one) { return one == Order::title || one == Order::year || one == Order::extent || one == Order::format || one == Order::series || one == Order::narrator; }
 
 // The habit of `folder` kept, or none.
 const Habits::Habit* Habits::of(const tal::Path& folder) const {

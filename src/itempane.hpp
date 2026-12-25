@@ -18,6 +18,7 @@
 #include "tal/task.hpp"
 #include "tal/views.hpp"
 
+#include "books.hpp"
 #include "chips.hpp"
 #include "intake.hpp"
 #include "itemforms.hpp"
@@ -91,16 +92,22 @@ public:
 
     [[nodiscard]] const std::string& whither() const { return *whither_->text; }
 
-    void show(const std::string& title, const std::vector<SheetChip>& chips, const std::string& whence, const std::string& whither);
+    void show(const std::string& title, const std::vector<SheetChip>& chips, const std::string& whence, const std::string& whither, const Recognized* book = nullptr);
 
 private:
     HeadPicture* picture_ = nullptr;
+    tal::Column* words_ = nullptr;
     tal::Label* title_ = nullptr;
     ChipFlow* chips_ = nullptr;
     tal::Label* whence_ = nullptr;
     tal::Label* whither_ = nullptr;
     tal::Label* whence_word_ = nullptr;
     tal::Label* whither_word_ = nullptr;
+    tal::Label* series_ = nullptr;
+    tal::Label* series_word_ = nullptr;
+    tal::Label* narrator_ = nullptr;
+    tal::Label* narrator_word_ = nullptr;
+    std::vector<std::shared_ptr<tal::Row>> of_book_;
     int wide_ = 0;
 };
 
@@ -247,11 +254,15 @@ public:
 
     void ask_name(std::string typed);
 
+    void ask_book(const Book& known);
+
     bool return_to_search();
 
     void name_refused(std::string why);
 
 private:
+
+    void open_naming();
 
     void show_clash(const Intake::Item& one, const std::vector<Settling>& offered);
 

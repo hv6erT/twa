@@ -227,6 +227,17 @@ tal::json::Value recognized_saved(const Recognized& one) {
 
     made.put("inside", std::move(inside));
 
+    if (one.book) {
+        tal::json::Value book = tal::json::Value::object();
+
+        put_text(book, "series", one.book->series);
+        put_text(book, "volume", one.book->volume);
+        put_text(book, "narrator", one.book->narrator);
+        put_text(book, "folder", one.book->folder);
+        put_text(book, "stem", one.book->stem);
+        made.put("book", std::move(book));
+    }
+
     if (one.albums > 0) made.put("albums", static_cast<std::int64_t>(one.albums));
 
     put_text(made, "artist", one.artist);
@@ -333,6 +344,9 @@ std::optional<Recognized> recognized_read(const tal::json::Value& record) {
 
     made.albums = static_cast<std::size_t>(std::max<std::int64_t>(number_at(record, "albums").value_or(0), 0));
     made.artist = text_at(record, "artist");
+
+    if (const tal::json::Value* book = record.find("book"); book != nullptr && book->kind() == tal::json::Kind::object)
+        made.book = ShelvedBook{text_at(*book, "series"), text_at(*book, "volume"), text_at(*book, "narrator"), text_at(*book, "folder"), text_at(*book, "stem")};
     made.format = text_at(record, "format");
 
     if (const tal::json::Value* order = record.find("order"); order != nullptr && order->kind() == tal::json::Kind::object) {

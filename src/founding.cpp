@@ -37,6 +37,18 @@ bool extra_artwork(std::string_view name) {
     return lowered == "extrafanart" || lowered == "extrathumbs";
 }
 
+// How long the sound files of a book are, each, where songs are not.
+constexpr std::chrono::minutes spoken_from{20};
+
+// The server for a library that turns from `before` to hold `holding`: the one it has while both
+// are of books, or neither, and the new one can be laid out for it; else the default.
+Server server_for(Holding holding, const Library& before) {
+    const std::vector<Server> able = servers_of(holding);
+    const bool kept = of_books(holding) == of_books(before.holding) && std::find(able.begin(), able.end(), before.server) != able.end();
+
+    return kept ? before.server : able.front();
+}
+
 // An entry of `text` in the part `part`.
 tal::Entry entry_of(std::string text, std::string part = {}) { return tal::Entry{std::move(text), std::move(part), {}, tal::Elide::end, false}; }
 
@@ -118,10 +130,13 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
         Line{std::nullopt, said::library::holds(), holding_why_},
         Line{Pick::films, said::library::films(), {}, true},
         Line{Pick::music, said::library::music(), {}, true},
+        Line{Pick::audiobooks, said::library::audiobooks(), said::library::audiobooks_hint(), true},
+        Line{Pick::ebooks, said::library::ebooks(), said::library::ebooks_hint(), true},
         Line{Pick::memories, said::library::memories(), said::library::memories_hint(), true},
     };
 
     const bool memories = library_.holding == Holding::memories;
+    const bool books = of_books(library_.holding);
 
     if (memories) {
         lines_.push_back(Line{std::nullopt, said::library::layout(), {}});
@@ -133,6 +148,20 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
         lines_.push_back(Line{Pick::dated_names, said::library::dated_names(), said::library::dated_names_hint()});
         lines_.push_back(Line{std::nullopt, said::library::dates(), {}});
         lines_.push_back(Line{Pick::write_dates, said::library::write_dates(), said::library::write_dates_hint()});
+    } else if (books) {
+        lines_.push_back(Line{std::nullopt, said::library::server(), said::library::server_hint_books()});
+
+        for (const Server one : servers_of(library_.holding)) {
+            switch (one) {
+                case Server::audiobookshelf:
+                    lines_.push_back(Line{Pick::audiobookshelf, "Audiobookshelf", library_.holding == Holding::audiobooks ? said::library::layout_audiobookshelf() : said::library::layout_audiobookshelf_ebooks(), true});
+                    break;
+                case Server::jellyfin: lines_.push_back(Line{Pick::jellyfin, "Jellyfin", said::library::layout_jellyfin_books(), true}); break;
+                case Server::plex: lines_.push_back(Line{Pick::plex, "Plex", said::library::layout_plex_books(), true}); break;
+                case Server::kavita: lines_.push_back(Line{Pick::kavita, "Kavita", said::library::layout_kavita(), true}); break;
+                case Server::kodi: break;
+            }
+        }
     } else {
         lines_.push_back(Line{std::nullopt, said::library::server(), said::library::server_hint()});
         lines_.push_back(Line{Pick::jellyfin, "Jellyfin", server_why_, true});
@@ -150,8 +179,12 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
     if (!memories) {
         lines_.push_back(Line{std::nullopt, said::library::reports(), {}, false, true});
         lines_.push_back(Line{Pick::report_misplaced, said::library::report_misplaced(), {}});
-        lines_.push_back(Line{Pick::report_missing, said::library::report_missing(), {}});
-        lines_.push_back(Line{Pick::report_narrow, said::library::report_narrow(), said::library::report_narrow_hint()});
+
+        if (!books) {
+            lines_.push_back(Line{Pick::report_missing, said::library::report_missing(), {}});
+            lines_.push_back(Line{Pick::report_narrow, said::library::report_narrow(), said::library::report_narrow_hint()});
+        }
+
         lines_.push_back(Line{Pick::report_junk, said::library::report_junk(), said::library::report_junk_hint()});
 
         if (library_.holding == Holding::films && lessons_) {
@@ -176,7 +209,7 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
         lines_.push_back(Line{Pick::titling_original, said::library::titling_original(), {}, true});
     }
 
-    if (!memories) {
+    if (!memories && !books) {
         lines_.push_back(Line{std::nullopt, said::library::choosing(), said::library::choosing_hint()});
         lines_.push_back(Line{Pick::choose_off, said::library::choosing_off(), {}, true});
 
@@ -245,10 +278,14 @@ bool LibraryChoices::picked(Pick one) const {
     switch (one) {
         case Pick::films: return library_.holding == Holding::films;
         case Pick::music: return library_.holding == Holding::music;
+        case Pick::audiobooks: return library_.holding == Holding::audiobooks;
+        case Pick::ebooks: return library_.holding == Holding::ebooks;
         case Pick::memories: return library_.holding == Holding::memories;
         case Pick::jellyfin: return library_.server == Server::jellyfin;
         case Pick::plex: return library_.server == Server::plex;
         case Pick::kodi: return library_.server == Server::kodi;
+        case Pick::audiobookshelf: return library_.server == Server::audiobookshelf;
+        case Pick::kavita: return library_.server == Server::kavita;
         case Pick::nfo: return library_.nfo;
         case Pick::by_days: return library_.layout == MemoryLayout::days;
         case Pick::by_months: return library_.layout == MemoryLayout::months;
@@ -326,10 +363,14 @@ void LibraryChoices::choose(std::size_t row) {
     switch (*lines_[row].pick) {
         case Pick::films: made.holding = Holding::films; break;
         case Pick::music: made.holding = Holding::music; break;
+        case Pick::audiobooks: made.holding = Holding::audiobooks; break;
+        case Pick::ebooks: made.holding = Holding::ebooks; break;
         case Pick::memories: made.holding = Holding::memories; break;
         case Pick::jellyfin: made.server = Server::jellyfin; break;
         case Pick::plex: made.server = Server::plex; break;
         case Pick::kodi: made.server = Server::kodi; break;
+        case Pick::audiobookshelf: made.server = Server::audiobookshelf; break;
+        case Pick::kavita: made.server = Server::kavita; break;
         case Pick::nfo: made.nfo = !made.nfo; break;
         case Pick::by_days: made.layout = MemoryLayout::days; break;
         case Pick::by_months: made.layout = MemoryLayout::months; break;
@@ -359,6 +400,8 @@ void LibraryChoices::choose(std::size_t row) {
         case Pick::forget: break;
     }
 
+    if (made.holding != library_.holding) made.server = server_for(made.holding, library_);
+
     show(made, holding_why_, server_why_);
 
     LibraryChosen telling{made};
@@ -387,6 +430,7 @@ std::shared_ptr<View> FoundingCard::viewed() { return std::make_shared<FoundingV
 void FoundingCard::set_library(Library given) {
     chosen_ = true;
     library_ = given;
+    look_for_books();
     tell_restated();
 }
 
@@ -399,6 +443,15 @@ std::vector<std::pair<std::string, std::string>> FoundingCard::examples() const 
     std::vector<std::pair<std::string, std::string>> moving;
     std::vector<std::pair<std::string, std::string>> staying;
     const int year = this_year(tal::Port<tal::Clock>{});
+
+    if (of_books(library_.holding)) {
+        if (books_of_ != library_.holding) return moving;
+
+        for (const BookFound& one : books_)
+            if (const Recognized made = book_recognized(root_, one, library_, AuthorFolders{}, false); !made.inside.empty() && !made.target.empty()) moving.push_back(made.inside.front());
+
+        return moving;
+    }
 
     if (library_.holding != Holding::films) {
         for (const auto& [one, told] : described_) {
@@ -508,6 +561,16 @@ tal::Task<void> FoundingCard::count() {
                 if (moment_named(one.where.stem())) ++census_.dated;
 
                 if (census_.samples.size() < kept_samples) census_.samples.push_back(one.where);
+            } else if (ebook(name)) {
+                ++census_.readable;
+
+                if (tal::text::lowered(one.where.extension()) == "pdf") ++census_.printed;
+
+                if (census_.volumes.size() < shown_examples) census_.volumes.push_back(one.where);
+            } else if (spoken(name) && !sound(name)) {
+                ++census_.chaptered;
+
+                if (census_.songs.size() < shown_examples) census_.songs.push_back(one.where);
             } else if (sound(name)) {
                 ++census_.sounds;
 
@@ -523,7 +586,10 @@ tal::Task<void> FoundingCard::count() {
 
         ++census_.folders;
 
-        if (!chosen_ && shelf_.found != Found::library) library_.holding = guessed(census_);
+        if (!chosen_ && shelf_.found != Found::library) {
+            library_.holding = guessed(census_);
+            library_.server = server_for(library_.holding, Library{});
+        }
 
         if (census_.folders % told_every == 0) tell_restated();
     }
@@ -540,7 +606,77 @@ tal::Task<void> FoundingCard::count() {
         }
     }
 
+    if (!chosen_ && shelf_.found != Found::library && library_.holding == Holding::music && long_recordings()) {
+        library_.holding = Holding::audiobooks;
+        library_.server = server_for(library_.holding, Library{});
+    }
+
     counting_ = false;
+    look_for_books();
+    tell_restated();
+}
+
+// Whether the sound files read as samples are long as those of books are, not as songs: more than
+// `spoken_from` each.
+bool FoundingCard::long_recordings() const {
+    std::size_t sounds = 0;
+    std::size_t lasting = 0;
+
+    for (const auto& [one, told] : described_)
+        if (spoken(one.name())) {
+            ++sounds;
+
+            if (told.properties.duration && *told.properties.duration >= spoken_from) ++lasting;
+        }
+
+    return sounds > 0 && lasting == sounds;
+}
+
+// Reads the first books for the examples of names, once the count is over and the library is one of
+// books, once for each kind.
+void FoundingCard::look_for_books() {
+    if (counting_ || !of_books(library_.holding) || books_of_ == library_.holding) return;
+
+    reads_.run(read_books());
+}
+
+// The first books of the kind the library holds, each in its folder or in its file alone.
+tal::Task<void> FoundingCard::read_books() {
+    const Holding holding = library_.holding;
+    std::vector<BookFound> found;
+    std::vector<tal::Path> read;
+
+    for (const tal::Path& one : holding == Holding::audiobooks ? census_.songs : census_.volumes) {
+        const tal::Path folder = one.parent();
+        const bool alone = folder.same(root_);
+        tal::fs::Entry entry;
+        std::vector<std::string> above;
+        std::vector<tal::fs::Entry> folders;
+
+        entry.where = alone ? one : folder;
+        entry.type = alone ? tal::fs::Type::file : tal::fs::Type::folder;
+
+        if (std::any_of(read.begin(), read.end(), [&entry](const tal::Path& other) { return other.same(entry.where); })) continue;
+
+        read.push_back(entry.where);
+
+        for (tal::Path up = entry.where.parent(); up.within(root_) && !up.same(root_); up = up.parent()) above.insert(above.begin(), std::string{up.name()});
+
+        try {
+            tal::Task<std::vector<BookFound>> reading = books_read(files_, entry, holding, above, true, this_year(tal::Port<tal::Clock>{}), folders);
+            std::vector<BookFound> made = co_await std::move(reading);
+
+            found.insert(found.end(), std::make_move_iterator(made.begin()), std::make_move_iterator(made.end()));
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    if (library_.holding != holding) co_return;
+
+    if (found.size() > shown_examples) found.resize(shown_examples);
+
+    books_ = std::move(found);
+    books_of_ = holding;
     tell_restated();
 }
 
@@ -697,7 +833,7 @@ void FoundingView::show() {
 
     note_->text = note;
 
-    const std::string counted = said::library::counted(std::to_string(census.videos), std::to_string(census.sounds), std::to_string(census.photos), std::to_string(census.nfos));
+    const std::string counted = said::library::counted(std::to_string(census.videos), std::to_string(census.sounds + census.chaptered), std::to_string(census.readable), std::to_string(census.photos), std::to_string(census.nfos));
     const std::string holding_why = card.counting() ? said::library::counting(std::to_string(census.folders)) + " · " + counted : counted;
     const std::string server_why = census.nfos > 0 ? said::library::nfo_seen() : said::library::server_default();
 
@@ -715,8 +851,9 @@ void FoundingView::show() {
 
     const Holding holding = card.library().holding;
 
-    if (examples.empty() && (holding == Holding::films || !card.counting())) {
-        examples_->children().add<tal::Label>(holding == Holding::music ? said::library::no_music() : holding == Holding::memories ? said::library::no_memories() : said::library::no_films())
+    if (examples.empty() && (holding == Holding::films || !card.looking())) {
+        examples_->children().add<tal::Label>(holding == Holding::music ? said::library::no_music() : holding == Holding::memories ? said::library::no_memories() : holding == Holding::audiobooks ? said::library::no_audiobooks()
+                                                                                                                                                           : holding == Holding::ebooks ? said::library::no_ebooks() : said::library::no_films())
             .add_class("hint");
     }
 

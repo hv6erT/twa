@@ -13,6 +13,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "bookshelf.hpp"
 #include "evidence.hpp"
 #include "item.hpp"
 
@@ -22,6 +23,12 @@
 namespace twa {
 
 namespace {
+
+// The endings that go into a library of books beside those the options keep: recordings with
+// chapters, e-books and the descriptions Calibre writes; and the files beside an audiobook that say
+// who reads it and what it is about.
+constexpr std::array<std::string_view, 6> book_endings{"m4b", "epub", "mobi", "azw3", "pdf", "opf"};
+constexpr std::array<std::string_view, 2> book_notes{"reader.txt", "desc.txt"};
 
 // How much the factors weigh in the comparison: a tier of resolution most, then HDR and the
 // Polish sound and subtitles, then the rest.
@@ -200,6 +207,19 @@ tal::Task<tal::Bytes> sampled(tal::Port<tal::fs::Files> files, tal::Path where, 
     co_return std::move(*made);
 }
 
+}
+
+// The rules `rules` of the sieve for a library that holds `holding`: into one of books go what
+// books are made of too.
+Vetting vetting_of(Vetting rules, Holding holding) {
+    if (!of_books(holding)) return rules;
+
+    for (const std::string_view one : book_endings)
+        if (std::find(rules.kept.begin(), rules.kept.end(), one) == rules.kept.end()) rules.kept.emplace_back(one);
+
+    rules.notes.assign(book_notes.begin(), book_notes.end());
+
+    return rules;
 }
 
 // Notes the folders from `root` down to `folder` that are not on `files` as made, before the
@@ -552,6 +572,209 @@ std::string version_label(const Clash& clash, std::string_view stem) {
     return "2";
 }
 
+namespace {
+
+// The folder the places of `one`, an entry recognized, are under: that of the library it was
+// recognized in, which its place `now` there tells.
+tal::Path base_of(const Arrival& one) {
+    tal::Path made = one.entry.where;
+
+    for (std::size_t at = 0; at < parts_of(one.known.now).size(); ++at) made = made.parent();
+
+    return made;
+}
+
+// The file `place` of an entry recognized under `base` (`base_of`) says: under it, or a whole path.
+tal::Path placed_under(const tal::Path& base, const std::string& place) {
+    const tal::Path whole{place};
+
+    return whole.absolute() ? whole : joined_under(base, place);
+}
+
+// The recordings in the folder `folder` of `files` and in those of its discs.
+tal::Task<std::vector<tal::fs::Entry>> recordings_in(tal::Port<tal::fs::Files> files, tal::Path folder) {
+    std::vector<tal::fs::Entry> made;
+
+    for (const tal::fs::Entry& one : co_await listed_in(files, folder)) {
+        if (!folder_like(one)) {
+            if (spoken(one.where.name())) made.push_back(one);
+        } else if (disc_named(one.where.name())) {
+            for (const tal::fs::Entry& inner : co_await listed_in(files, one.where))
+                if (!folder_like(inner) && spoken(inner.where.name())) made.push_back(inner);
+        }
+    }
+
+    co_return made;
+}
+
+// The recording in the files `all` as a release: its formats, its bitrate and its length together.
+tal::Task<Release> recording_release(tal::Port<tal::fs::Files> files, tal::Path folder, std::vector<tal::fs::Entry> all) {
+    Release made;
+    std::chrono::milliseconds length{0};
+    std::set<std::string> formats;
+
+    made.where = folder;
+
+    for (const tal::fs::Entry& one : all) {
+        made.size += one.size;
+
+        if (formats.insert(tal::text::lowered(one.where.extension())).second) made.codec += (made.codec.empty() ? "" : ", ") + tal::text::lowered(one.where.extension());
+
+        try {
+            const tal::meta::Description told = co_await tal::meta::described(one.where, files);
+
+            length += told.properties.duration.value_or(std::chrono::milliseconds{0});
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    if (length.count() > 0) {
+        made.length = std::chrono::duration_cast<std::chrono::seconds>(length);
+        made.bitrate = static_cast<std::uint32_t>(made.size * 8 * 1000 / static_cast<std::uint64_t>(length.count()));
+    }
+
+    co_return made;
+}
+
+// The files among `pairs` (from, to) as they lie at their sources, those `wanted` takes by name.
+tal::Task<std::vector<tal::fs::Entry>> sources_of(tal::Port<tal::fs::Files> files, std::vector<std::pair<tal::Path, tal::Path>> pairs, bool (*wanted)(std::string_view)) {
+    std::vector<tal::fs::Entry> made;
+
+    for (const auto& [from, to] : pairs) {
+        if (!wanted(from.name())) continue;
+
+        try {
+            if (std::optional<tal::fs::Entry> found = co_await files->look(from)) made.push_back(std::move(*found));
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    co_return made;
+}
+
+// What a book coming meets in the folder `folder` of its place, its files paired with their targets
+// (`pairs`). A recording meets the one there, unless it only completes it (every file there has its
+// size and its place among those coming, and some are missing); the same files are the same
+// recording, one more than `version_gap` longer or shorter another, else the higher bitrate wins.
+// An e-book meets the file of its own format there: other formats go beside it.
+tal::Task<std::optional<Clash>> book_clash(tal::Port<tal::fs::Files> files, tal::Path folder, std::vector<std::pair<tal::Path, tal::Path>> pairs, std::optional<std::chrono::seconds> length, bool moving) {
+    const std::vector<tal::fs::Entry> sounds = co_await sources_of(files, pairs, &spoken);
+    const auto within = [&folder](const tal::Path& one) { return one.within(folder); };
+    Clash made;
+
+    if (std::any_of(pairs.begin(), pairs.end(), [&within](const auto& pair) { return within(pair.first); })) co_return std::nullopt;
+
+    if (!sounds.empty()) {
+        const std::vector<tal::fs::Entry> held_there = co_await recordings_in(files, folder);
+
+        if (held_there.empty()) co_return std::nullopt;
+
+        const auto awaited = [&](const tal::fs::Entry& present) {
+            const auto pair = std::find_if(pairs.begin(), pairs.end(), [&present](const auto& one) { return one.second.same(present.where); });
+
+            return pair != pairs.end() && std::any_of(sounds.begin(), sounds.end(), [&](const tal::fs::Entry& one) { return one.where.same(pair->first) && one.size == present.size; });
+        };
+        const bool held = std::all_of(held_there.begin(), held_there.end(), awaited);
+
+        if (held && held_there.size() < sounds.size()) co_return std::nullopt;
+
+        made.present = folder;
+        made.coming = co_await recording_release(files, folder, sounds);
+        made.there = co_await recording_release(files, folder, held_there);
+
+        if (!made.coming.length) made.coming.length = length;
+
+        made.comparison = compared(made.coming, made.there, held, moving);
+        made.settling = made.comparison.proposed;
+
+        co_return made;
+    }
+
+    for (const auto& [from, to] : pairs) {
+        if (!ebook(from.name())) continue;
+
+        std::optional<tal::fs::Entry> coming;
+        std::optional<tal::fs::Entry> present;
+
+        try {
+            coming = co_await files->look(from);
+            present = co_await files->look(to);
+        } catch (const tal::Trouble&) {
+        }
+
+        if (!coming || !present) continue;
+
+        made.present = to;
+        made.coming.where = from;
+        made.coming.size = coming->size;
+        made.coming.codec = tal::text::lowered(from.extension());
+        made.there.where = to;
+        made.there.size = present->size;
+        made.there.codec = tal::text::lowered(to.extension());
+
+        const bool same = co_await same_bytes(files, from, to);
+
+        made.comparison = compared(made.coming, made.there, same, moving);
+        made.settling = made.comparison.proposed;
+
+        co_return made;
+    }
+
+    co_return std::nullopt;
+}
+
+// The book `known` coming into the library at `root` beside the one of its name there, under the
+// first name that is free (`book_doubled`).
+tal::Task<Recognized> book_beside(tal::Port<tal::fs::Files> files, tal::Path root, Recognized known) {
+    for (int number = 2;; ++number) {
+        Recognized made = book_doubled(known, number);
+        bool free = true;
+
+        for (const auto& [from, to] : made.inside) free = free && !(co_await there(files, joined_under(root, to)));
+
+        if (free) co_return made;
+    }
+}
+
+// The book there that `one` replaces put aside into the library's trash, and the folders it takes
+// with it noted as made again: the folder of a recording whole, or the files of an e-book in the
+// formats coming. What went is told, for its files to be placed anew.
+tal::Task<std::vector<tal::Path>> put_book_aside(tal::Port<tal::fs::Files> files, tal::Path root, const Arrival& one, tal::Port<tal::Clock> clock, std::vector<Operation::Trace>& before,
+                                                 std::set<std::string>& noted) {
+    std::vector<tal::Path> made;
+    const tal::Path folder = joined_under(root, one.known.book->folder);
+    const bool recorded = one.clash->present.same(folder);
+
+    if (recorded) {
+        co_await put_aside_step(files, root, folder, clock, before, noted);
+        made.push_back(folder);
+    }
+
+    for (const auto& [from, to] : one.known.inside) {
+        const tal::Path target = joined_under(root, to);
+
+        if (recorded) {
+            std::vector<tal::Path> chain;
+
+            for (tal::Path at = target.parent(); at.same(folder) || at.within(folder); at = at.parent()) chain.push_back(at);
+
+            for (auto at = chain.rbegin(); at != chain.rend(); ++at)
+                if (noted.insert(at->text()).second) before.push_back(Operation::Trace{Operation::Deed::made, {}, *at, {}, {}, {}});
+        } else if (ebook(target.name())) {
+            const bool standing = co_await there(files, target);
+
+            if (!standing) continue;
+
+            co_await put_aside_step(files, root, target, clock, before, noted);
+            made.push_back(target);
+        }
+    }
+
+    co_return made;
+}
+
+}
+
 // Whether `entry` coming into the library at `root` (`known` as it was recognized, `moving` or
 // copied) meets what is there already: for a series, its folder there, with the episodes there,
 // coming and in both counted (both stay, the missing ones added); for a film, the file of its
@@ -560,8 +783,18 @@ std::string version_label(const Clash& clash, std::string_view stem) {
 // the folder of its series are no clash). What is met is compared (`compared`, the bytes
 // `same_as_there`) and settled as the comparison proposes.
 // None where nothing is there, for what is not recognized, and for music, whose files there
-// already stay (`shelve_album`).
+// already stay (`shelve_album`). A book meets the recording or the format there (`book_clash`).
 tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, Recognized known, bool moving, int now) {
+    if (known.book && known.standing != Standing::waiting && !known.target.empty() && !known.inside.empty()) {
+        std::vector<std::pair<tal::Path, tal::Path>> pairs;
+        const Arrival coming{entry, known};
+        const tal::Path base = base_of(coming);
+
+        for (const auto& [from, to] : known.inside) pairs.emplace_back(placed_under(base, from), joined_under(root, to));
+
+        co_return co_await book_clash(files, joined_under(root, known.book->folder), std::move(pairs), known.duration, moving);
+    }
+
     if (known.standing == Standing::unknown || known.standing == Standing::waiting || known.target.empty() || !known.inside.empty()) co_return std::nullopt;
 
     const std::vector<std::string> parts = parts_of(known.target);
@@ -674,23 +907,6 @@ tal::Task<std::optional<Playlist>> playlist_at(tal::Port<tal::fs::Files> files, 
     co_return std::nullopt;
 }
 
-// The folder the places of `one`, an entry recognized, are under: that of the library it was
-// recognized in, which its place `now` there tells.
-tal::Path base_of(const Arrival& one) {
-    tal::Path made = one.entry.where;
-
-    for (std::size_t at = 0; at < parts_of(one.known.now).size(); ++at) made = made.parent();
-
-    return made;
-}
-
-// The file `place` of an entry recognized under `base` (`base_of`) says: under it, or a whole path.
-tal::Path placed_under(const tal::Path& base, const std::string& place) {
-    const tal::Path whole{place};
-
-    return whole.absolute() ? whole : joined_under(base, place);
-}
-
 // The playlists of `one`, an album (or the albums of an artist) coming or put in order in the
 // library at `root`, written anew where its tracks get other places: each entry of a track
 // (`listing_paired`, by its path or its title) says where it lies then, the one of a track thrown
@@ -766,15 +982,17 @@ tal::Task<void> repoint_playlists(tal::Port<tal::fs::Files> files, tal::Path roo
 // into the library at `root` where its pairs (`inside`) want it: the folders made, every file not
 // there already placed (an album meeting itself only adds what is missing), the folders it leaves
 // taken away after a move, the deepest first. The pairs are under the folder the entry was
-// recognized in, which its place `now` there tells, or whole paths for an entry outside it.
-tal::Task<void> shelve_album(tal::Port<tal::fs::Files> files, tal::Path root, const Arrival& one, bool moving, Operation::Shelving& made, std::set<std::string>& noted) {
+// recognized in, which its place `now` there tells, or whole paths for an entry outside it. What
+// lies there now but goes first (`gone`) does not hold a place.
+tal::Task<void> shelve_album(tal::Port<tal::fs::Files> files, tal::Path root, const Arrival& one, bool moving, Operation::Shelving& made, std::set<std::string>& noted, std::vector<tal::Path> gone) {
     const tal::Path base = base_of(one);
     std::vector<tal::Path> left;
 
     for (const auto& [from, to] : one.known.inside) {
         const tal::Path source = placed_under(base, from);
         const tal::Path target = joined_under(root, to);
-        const bool standing = co_await there(files, target);
+        const bool leaving = std::any_of(gone.begin(), gone.end(), [&target](const tal::Path& was) { return target.same(was) || target.within(was); });
+        const bool standing = !leaving && co_await there(files, target);
 
         if (standing) continue;
 
@@ -981,11 +1199,13 @@ tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Libra
                            std::shared_ptr<SieveMemory> memory, bool sweep = false) {
     const bool moving = kind == Operation::Kind::move;
 
-    for (const Arrival& one : arrivals) {
+    for (Arrival& one : arrivals) {
         const Settling settling = one.clash ? one.clash->settling : Settling::both;
         const bool folder = folder_like(one.entry);
 
         if (one.clash && settling == Settling::skip) continue;
+
+        if (one.known.book && one.clash && settling == Settling::both) one.known = co_await book_beside(files, root, std::move(one.known));
 
         if (one.reviewed && (one.removed || one.junk || (one.clash && settling == Settling::discard))) {
             if (one.removed || !one.junk || sweep) co_await put_aside_step(files, root, one.entry.where, clock, made.before, noted);
@@ -1085,7 +1305,11 @@ tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Libra
         }
 
         if (!one.known.inside.empty()) {
-            co_await shelve_album(files, root, one, moving, made, noted);
+            std::vector<tal::Path> gone;
+
+            if (one.known.book && one.clash && settling == Settling::replace) gone = co_await put_book_aside(files, root, one, clock, made.before, noted);
+
+            co_await shelve_album(files, root, one, moving, made, noted, std::move(gone));
 
             continue;
         }
@@ -1301,6 +1525,7 @@ tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal:
     std::set<std::string> noted;
     std::vector<Sifted> seen;
 
+    rules = vetting_of(std::move(rules), library.holding);
     made.library = std::string{root.name()};
     made.root = root;
 

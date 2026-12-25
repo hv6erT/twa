@@ -41,12 +41,14 @@ constexpr std::array<std::string_view, 14> film_endings{"mkv", "mp4", "avi", "m4
 constexpr std::array<std::string_view, 10> sound_endings{"mp3", "flac", "m4a", "ogg", "opus", "wav", "wma", "aac", "ape", "wv"};
 
 // The words of `Holding` and `Server` as library.json writes them.
-constexpr std::array<std::pair<Holding, std::string_view>, 3> holding_words{{{Holding::films, "films"}, {Holding::music, "music"}, {Holding::memories, "memories"}}};
+constexpr std::array<std::pair<Holding, std::string_view>, 5> holding_words{
+    {{Holding::films, "films"}, {Holding::music, "music"}, {Holding::memories, "memories"}, {Holding::audiobooks, "audiobooks"}, {Holding::ebooks, "ebooks"}}};
 
 // The words of `Titling` as library.json writes them.
 constexpr std::array<std::pair<Titling, std::string_view>, 3> titling_words{{{Titling::original_latin, "original-latin"}, {Titling::own, "own"}, {Titling::original, "original"}}};
 
-constexpr std::array<std::pair<Server, std::string_view>, 3> server_words{{{Server::jellyfin, "jellyfin"}, {Server::plex, "plex"}, {Server::kodi, "kodi"}}};
+constexpr std::array<std::pair<Server, std::string_view>, 5> server_words{
+    {{Server::jellyfin, "jellyfin"}, {Server::plex, "plex"}, {Server::kodi, "kodi"}, {Server::audiobookshelf, "audiobookshelf"}, {Server::kavita, "kavita"}}};
 
 // The switches of what the review reports, by their names in library.json.
 constexpr std::array<std::pair<std::string_view, bool Reports::*>, 6> report_fields{{{"misplaced", &Reports::misplaced},
@@ -393,6 +395,15 @@ std::string broken_at(const std::string& why) { return said::library::broken(why
 
 }
 
+// The servers a library that holds `one` can be laid out for, the default first.
+std::vector<Server> servers_of(Holding one) {
+    if (one == Holding::audiobooks) return {Server::audiobookshelf, Server::jellyfin, Server::plex};
+
+    if (one == Holding::ebooks) return {Server::audiobookshelf, Server::jellyfin, Server::kavita};
+
+    return {Server::jellyfin, Server::plex, Server::kodi};
+}
+
 // The word of `one` in library.json.
 std::string_view holding_word(Holding one) {
     for (const auto& [value, word] : holding_words)
@@ -506,7 +517,9 @@ Shelf read_shelf(std::string_view text) {
 
     const auto served = std::find_if(server_words.begin(), server_words.end(), [server](const auto& one) { return server != nullptr && one.second == server->string(); });
 
-    if (served == server_words.end()) return wrong("server", document.find("server"));
+    const std::vector<Server> able = servers_of(holding->first);
+
+    if (served == server_words.end() || std::find(able.begin(), able.end(), served->first) == able.end()) return wrong("server", document.find("server"));
 
     if (nfo == nullptr) return wrong("nfo", document.find("nfo"));
 
@@ -841,12 +854,18 @@ bool sound(std::string_view name) { return ends_in(name, sound_endings); }
 
 // What a library of what `census` counted holds, films being the videos whose names say no moment
 // they were taken: music where sound outnumbers films and is at least as much as the photos and the
-// recordings so named; memories where those outnumber films; films otherwise.
+// recordings so named, but audiobooks where half of it is in files with chapters (M4B); e-books
+// where they outnumber all the rest, not all of them PDF; memories where the photos and those
+// recordings outnumber films; films otherwise.
 Holding guessed(const Census& census) {
     const std::size_t films = census.videos - std::min(census.dated, census.videos);
     const std::size_t memories = census.photos + census.dated;
 
-    if (census.sounds > films && census.sounds >= memories) return Holding::music;
+    if (census.readable > census.printed && census.readable > films + census.sounds + census.chaptered && census.readable >= memories) return Holding::ebooks;
+
+    const std::size_t sounds = census.sounds + census.chaptered;
+
+    if (sounds > films && sounds >= memories) return census.chaptered * 2 >= sounds ? Holding::audiobooks : Holding::music;
 
     return memories > films ? Holding::memories : Holding::films;
 }

@@ -919,7 +919,8 @@ void Screen::add_sorting_commands() {
                                        std::tuple{"sort-modified", &said::commands::sort_modified, Order::modified}, std::tuple{"sort-created", &said::commands::sort_created, Order::created}})
         add_folder_command(id, text, [by](FolderCard& card) { card.sort(Sorting{by, card.sorting().by == by && !card.sorting().down}); });
 
-    for (const auto& [id, by] : {std::pair{"sort-title", Order::title}, std::pair{"sort-year", Order::year}, std::pair{"sort-extent", Order::extent}, std::pair{"sort-format", Order::format}})
+    for (const auto& [id, by] : {std::pair{"sort-title", Order::title}, std::pair{"sort-year", Order::year}, std::pair{"sort-extent", Order::extent}, std::pair{"sort-format", Order::format},
+                                 std::pair{"sort-series", Order::series}, std::pair{"sort-narrator", Order::narrator}})
         add_folder_command(id,
                            [this, by] {
                                const FolderCard* card = folder_card();
@@ -2136,7 +2137,8 @@ void Screen::refresh_commands() {
     const std::vector<Order> sortable = card != nullptr && !card->computer() ? card->sortable() : std::vector<Order>{};
 
     for (const auto& [id, by] : {std::pair{"sort-name", Order::name}, std::pair{"sort-size", Order::size}, std::pair{"sort-modified", Order::modified}, std::pair{"sort-created", Order::created},
-                                 std::pair{"sort-title", Order::title}, std::pair{"sort-year", Order::year}, std::pair{"sort-extent", Order::extent}, std::pair{"sort-format", Order::format}}) {
+                                 std::pair{"sort-title", Order::title}, std::pair{"sort-year", Order::year}, std::pair{"sort-extent", Order::extent}, std::pair{"sort-format", Order::format},
+                                 std::pair{"sort-series", Order::series}, std::pair{"sort-narrator", Order::narrator}}) {
         enable(id, std::find(sortable.begin(), sortable.end(), by) != sortable.end());
 
         const bool on = card != nullptr && !card->computer() && card->sorting().by == by;

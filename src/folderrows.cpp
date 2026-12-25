@@ -484,14 +484,20 @@ tal::Entry FolderCard::Rows::shelved(const Row& one, std::size_t column) const {
 // The order each column of a card sorts by, as it shows them: in a library (`library`) the state
 // and the name by the name, then what the recognition gives (the title, the year and the length of
 // films; the artist and album, the year, the tracks and the formats of music; when memories were
-// taken, what they hold and their formats); elsewhere the sign and the name by the name, then the
-// size, the day of change and the day of birth as shown (`shown`); the attributes do not sort.
+// taken, what they hold and their formats; the author and title, the series, who reads it or the
+// year, the length or the files and the formats of books); elsewhere the sign and the name by the
+// name, then the size, the day of change and the day of birth as shown (`shown`); the attributes do
+// not sort.
 std::vector<Order> column_orders(std::optional<Holding> library, const Columns& shown) {
     if (library == Holding::films) return {Order::name, Order::name, Order::title, Order::year, Order::extent};
 
     if (library == Holding::music) return {Order::name, Order::name, Order::title, Order::year, Order::extent, Order::format};
 
     if (library == Holding::memories) return {Order::name, Order::name, Order::title, Order::extent, Order::format};
+
+    if (library == Holding::audiobooks) return {Order::name, Order::name, Order::title, Order::series, Order::narrator, Order::extent, Order::format};
+
+    if (library == Holding::ebooks) return {Order::name, Order::name, Order::title, Order::series, Order::year, Order::extent, Order::format};
 
     std::vector<Order> made{Order::name, Order::name};
 
@@ -527,12 +533,14 @@ std::string order_title(Order by, std::optional<Holding> library) {
         case Order::size: return said::folder::size();
         case Order::modified: return said::folder::modified();
         case Order::created: return said::folder::created();
-        case Order::title: return library == Holding::music ? said::shelf::album() : library == Holding::memories ? said::shelf::taken() : said::shelf::title();
+        case Order::title: return library && of_books(*library) ? said::shelf::book() : library == Holding::music ? said::shelf::album() : library == Holding::memories ? said::shelf::taken() : said::shelf::title();
         case Order::year: return said::shelf::year();
-        case Order::extent: return library == Holding::music ? said::shelf::count() : library == Holding::memories ? said::shelf::extent() : said::shelf::length();
+        case Order::extent: return library == Holding::ebooks ? said::shelf::files() : library == Holding::music ? said::shelf::count() : library == Holding::memories ? said::shelf::extent() : said::shelf::length();
         case Order::format: return said::shelf::format();
         case Order::origin: return said::folder::origin();
         case Order::thrown: return said::folder::thrown();
+        case Order::series: return said::shelf::series();
+        case Order::narrator: return said::shelf::narrator();
     }
 
     return said::folder::name();
@@ -540,19 +548,21 @@ std::string order_title(Order by, std::optional<Holding> library) {
 
 // What the recognition `known` gives in a library of `holding` for the order `by`: the title (of an
 // album of music its artist and title; of memories when they were taken), the year (a run of years
-// as "1989–2013"), the length or the count (`length`) and the formats; nothing for an order of the
-// disk.
+// as "1989–2013"), the length or the count (`length`) and the formats; of a book its author and
+// title, its series with the volume and who reads it; nothing for an order of the disk.
 std::string shelf_text(const Recognized& known, Holding holding, Order by) {
     const Named& name = known.name;
 
     switch (by) {
-        case Order::title: return holding == Holding::music && known.albums == 0 && !known.artist.empty() ? known.artist + " – " + name.title : name.title;
+        case Order::title: return (holding == Holding::music || of_books(holding)) && known.albums == 0 && !known.artist.empty() ? known.artist + " – " + name.title : name.title;
         case Order::year:
             if (!name.year) return {};
 
             return std::to_string(*name.year) + (name.last_year ? "–" + std::to_string(*name.last_year) : std::string{});
         case Order::extent: return known.length;
         case Order::format: return known.format;
+        case Order::series: return known.book ? known.book->series + (known.book->volume.empty() ? "" : " " + known.book->volume) : std::string{};
+        case Order::narrator: return known.book ? known.book->narrator : std::string{};
         case Order::name:
         case Order::size:
         case Order::modified:

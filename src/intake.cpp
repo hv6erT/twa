@@ -16,6 +16,7 @@
 #include "evidence.hpp"
 #include "info.hpp"
 #include "item.hpp"
+#include "books.hpp"
 #include "music.hpp"
 #include "nfo.hpp"
 #include "options.hpp"
@@ -39,8 +40,23 @@ bool folder_like(const tal::fs::Entry& one) { return one.type == tal::fs::Type::
 // The most of a log or a cue sheet read for the table of contents of its disc.
 constexpr std::uint64_t most_read_of_disc = std::uint64_t{1} << 20;
 
-// Whether the library holding `holding` recognizes `one`: a folder, or a film (of music, a sound).
-bool recognizable_in(const tal::fs::Entry& one, Holding holding) { return folder_like(one) || (holding == Holding::music ? sound(one.where.name()) : video(one.where.name())); }
+// Whether the library holding `holding` recognizes `one`: a folder, or a film (of music, a sound;
+// of books, a recording or an e-book).
+bool recognizable_in(const tal::fs::Entry& one, Holding holding) {
+    const std::string_view name = one.where.name();
+
+    if (folder_like(one)) return true;
+
+    switch (holding) {
+        case Holding::music: return sound(name);
+        case Holding::audiobooks: return spoken(name);
+        case Holding::ebooks: return ebook(name);
+        case Holding::films:
+        case Holding::memories: break;
+    }
+
+    return video(name);
+}
 
 // How far the best result has to stand before the second to choose alone (W10f).
 constexpr double alone_lead = 0.20;
@@ -76,7 +92,7 @@ Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library,
       library_(library),
       kind_(kind),
       from_(std::move(from)),
-      rules_(std::move(rules)),
+      rules_(vetting_of(std::move(rules), library.holding)),
       furnish_(furnish),
       recognition_(std::move(recognition)),
       music_(std::move(music)),
@@ -101,7 +117,7 @@ Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library,
       library_(library),
       kind_(Operation::Kind::move),
       from_(root_),
-      rules_(std::move(rules)),
+      rules_(vetting_of(std::move(rules), library.holding)),
       furnish_(furnish),
       reports_(library_.reports),
       reviewing_(true),
@@ -256,7 +272,7 @@ tal::Task<std::optional<tal::Path>> Intake::container_of(std::size_t item) const
 
     if (!folder_like(entry) || said == nullptr) co_return std::nullopt;
 
-    if (library_.holding == Holding::music) co_return said->albums > 0 ? std::optional<tal::Path>{entry.where} : std::nullopt;
+    if (library_.holding == Holding::music || of_books(library_.holding)) co_return said->albums > 0 ? std::optional<tal::Path>{entry.where} : std::nullopt;
 
     if (said->standing != Standing::unknown) co_return std::nullopt;
 
@@ -1330,7 +1346,7 @@ tal::Task<void> Intake::look_over(std::size_t item, std::uint64_t turn) {
 // An item the library recognizes, weighed: a series coming in goes into the folder of the series it
 // belongs to in the library, of another year (`series_home`: its later seasons named by the years
 // they came out). A folder whose files belong to the other library (sound and no film in one of
-// films, films and no sound in one of music) stays out. Else, when
+// films, films and no sound in one of music, or no book in one of books) stays out. Else, when
 // `clashing`, it is compared with what is there (`clash_of`): one that meets it goes in unless the
 // comparison proposes to skip it, or as chosen by hand. A film's release is read for what it is
 // (its picture, its sound). Then every file of it is judged by the sieve, with where it goes
@@ -1367,7 +1383,7 @@ tal::Task<void> Intake::weigh(std::size_t item, std::uint64_t turn, bool clashin
             return std::count_if(laid.begin(), laid.end(), [of](const tal::fs::Entry& one) { return !folder_like(one) && of(one.where.name()); });
         };
         const bool films = counted(&video) > 0;
-        const bool sounds = counted(&sound) > 0;
+        const bool sounds = counted(library_.holding == Holding::ebooks ? &ebook : library_.holding == Holding::audiobooks ? &spoken : &sound) > 0;
         const bool other = library_.holding == Holding::films ? sounds && !films : films && !sounds;
 
         if (!current(item, turn)) {
@@ -1538,7 +1554,7 @@ tal::Task<void> Intake::furnish(std::size_t item, std::uint64_t turn) {
 
     if (before.kept == Kept::none && going && !before.known.target.empty() && !left) {
         if (library_.holding == Holding::films) co_await find_film_adds(before, made);
-        else co_await find_album_adds(before, made);
+        else if (library_.holding == Holding::music) co_await find_album_adds(before, made);
     }
 
     if (!current(item, turn)) co_return;
@@ -2261,11 +2277,12 @@ tal::Task<void> Intake::shelve_thrown(std::size_t item, std::string named) {
 
 // How much of the item `one` there is, which a decision about it is kept by beside its name: the
 // size of a film's file (once read) or of a file of sound, the count of an album's tracks (once
-// read); none before that is known.
+// read) or of the files of a book; none before that is known.
 std::optional<std::uint64_t> Intake::decision_measure(const Item& one) const {
     std::uint64_t measure = 0;
 
     if (library_.holding == Holding::films) measure = one.release ? one.release->size : (one.foldered ? 0 : one.entry.size);
+    else if (of_books(library_.holding) && one.foldered) measure = one.known.inside.size();
     else if (one.foldered) measure = one.album && one.album->done ? one.album->clues.tracks.size() : 0;
     else measure = one.entry.size;
 

@@ -2746,6 +2746,80 @@ TRIAL("Arriving: a season filled after its series was seen") {
     SAME(shown.item(dark).found.episodes, std::size_t{3});
 }
 
+// An audiobook coming into a library of them: its series and narrator in the head, its files by
+// their names; one nothing names waits, and is named by hand part by part in the pane: refused
+// without an author, Tab going round the fields, then it goes in where its name lays it.
+TRIAL("Arriving: an audiobook named by hand") {
+    Desk desk;
+    Scene scene{{.screen = {150, 44}}};
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    twa::Library shelf;
+
+    shelf.holding = twa::Holding::audiobooks;
+    shelf.server = twa::Server::audiobookshelf;
+    desk.make_folder("/Filmy");
+    tal::wait(desk.loop, twa::found_library(files, Path{"/Filmy"}, shelf));
+    desk.make_folder("/Oczekujące/potop");
+    desk.make_folder("/Oczekujące/audiobook 7");
+    desk.write_file("/Oczekujące/potop/1.mp3", twa::trial::mp3({{"TPE1", "Henryk Sienkiewicz"}, {"TALB", "Trylogia 2 - Potop"}, {"TCOM", "Anna Nowak"}, {"TIT2", "Rozdział 1"}, {"TRCK", "1/9"}}));
+    desk.write_file("/Oczekujące/audiobook 7/a.mp3", twa::trial::mp3({}));
+
+    Shown shown{desk, scene, files};
+
+    shown.paste({"potop", "audiobook 7"}, true);
+
+    twa::IntakeForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    SAME(window->intake()->bound(shown.index("audiobook 7")), Bound::deciding);
+    window->point(shown.index("potop"));
+    scene.wait(0ms);
+    OUGHT(scene.where(twa::said::intake::series_said("Trylogia", "2")).has_value());
+    OUGHT(scene.where("Anna Nowak").has_value());
+    OUGHT(scene.where("→ 01 - Rozdział 1.mp3").has_value());
+
+    window->point(shown.index("audiobook 7"));
+    scene.wait(0ms);
+    OUGHT(scene.where(twa::said::intake::narrator_none()).has_value());
+    scene.press(Key{U'r', Mods{.alt = true}});
+    shown.settle();
+
+    const twa::ManualSection& manual = window->pane().manual();
+
+    OUGHT(manual.of_book() && manual.field().focused());
+
+    const std::vector<tal::Field*> fields = manual.fields();
+
+    fields[1]->text = std::string{"Lalka"};
+    scene.press(Key{Code::enter});
+    SAME(*manual.note().text, twa::said::search::manual_unparsed_book());
+    fields[0]->text = std::string{"Bolesław Prus"};
+    fields[2]->text = std::string{"189"};
+    scene.press(Key{Code::enter});
+    SAME(*manual.note().text, twa::said::search::manual_unparsed_book());
+    fields[2]->text = std::string{"1890"};
+    fields[5]->text = std::string{"Jan Kowalski"};
+
+    for (std::size_t at = 1; at <= 6; ++at) {
+        scene.press(Key{Code::tab});
+        OUGHT(fields[at % 6]->focused());
+    }
+
+    scene.press(Key{Code::enter});
+    shown.settle();
+    SAME(shown.item("audiobook 7").known.target, std::string{"Bolesław Prus/1890 - Lalka {Jan Kowalski}"});
+    scene.press(Key{Code::enter, Mods{.ctrl = true}});
+    shown.settle();
+
+    for (const char* one : {"/Filmy/Bolesław Prus/1890 - Lalka {Jan Kowalski}/Lalka.mp3", "/Filmy/Henryk Sienkiewicz/Trylogia/Vol 2 - Potop {Anna Nowak}/01 - Rozdział 1.mp3"})
+        OUGHT(tal::wait(desk.loop, desk.memory->look(Path{one})).has_value());
+
+    OUGHT(!tal::wait(desk.loop, desk.memory->look(Path{"/Oczekujące/potop"})).has_value());
+}
+
 // A film that comes in under its Polish title while it lies in the library under its original
 // one is named by the library's rule (the original, in the Latin script) and meets the film there.
 TRIAL("Arriving: a film under its Polish title meets the one under its original title") {

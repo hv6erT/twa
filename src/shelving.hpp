@@ -56,6 +56,16 @@ struct AlbumOrder {
     friend bool operator==(const AlbumOrder&, const AlbumOrder&) = default;
 };
 
+struct ShelvedBook {
+    std::string series{};
+    std::string volume{};
+    std::string narrator{};
+    std::string folder{};
+    std::string stem{};
+
+    friend bool operator==(const ShelvedBook&, const ShelvedBook&) = default;
+};
+
 struct Recognized {
     Standing standing = Standing::waiting;
     Named name{};
@@ -79,6 +89,7 @@ struct Recognized {
     std::string picture{};
     std::string misdescribed{};
     AlbumOrder order{};
+    std::optional<ShelvedBook> book{};
 
     [[nodiscard]] bool askable() const;
 
@@ -230,6 +241,8 @@ private:
 
     [[nodiscard]] tal::Task<Recognized> sounded(tal::fs::Entry one, std::vector<tal::fs::Entry>& folders) const;
 
+    [[nodiscard]] tal::Task<Recognized> booked(tal::fs::Entry one, std::vector<tal::fs::Entry>& folders) const;
+
     [[nodiscard]] tal::Task<Recognized> remembered(tal::fs::Entry one);
 
     [[nodiscard]] tal::Task<Recognized> memory_recognized(tal::Path file);
@@ -259,6 +272,7 @@ private:
     std::shared_ptr<Inquiry> inquiry_;
     std::shared_ptr<Prints> prints_;
     std::shared_ptr<Seen> seen_;
+    std::map<std::string, std::string> authors_;
     Reads reads_;
     std::shared_ptr<Gate> gate_ = std::make_shared<Gate>();
     std::map<std::string, std::pair<std::uint64_t, std::chrono::system_clock::time_point>> stamps_;

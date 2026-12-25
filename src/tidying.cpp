@@ -12,6 +12,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "bookshelf.hpp"
 #include "evidence.hpp"
 #include "forms.hpp"
 #include "options.hpp"
@@ -235,7 +236,8 @@ std::vector<TidyStep> planned(const tal::Path& root, const tal::Path& where, boo
 // named by hand `given` ("Heat (1995)"; of an album "Artist - Album (Year)", or "Album (Year)" by
 // the artist it had, the year may be left out): to be moved where that name lays it out, or in
 // place there already. A film keeps the season and the episode it had. None for a title without a
-// year of a film, and for an album without one, the albums of an artist, or what has no target.
+// year of a film, and for an album without one, the albums of an artist, or what has no target. A
+// book is named whole (`book_retitled`).
 std::optional<Recognized> retitled(const tal::Path& root, const Library& library, const tal::Path& where, bool foldered, Recognized known, const std::string& given, int now) {
     if (library.holding == Holding::music) {
         if (known.albums > 0 || known.inside.empty() || known.target.empty()) return std::nullopt;
@@ -269,6 +271,8 @@ std::optional<Recognized> retitled(const tal::Path& root, const Library& library
 
         return known;
     }
+
+    if (of_books(library.holding)) return book_retitled(std::move(known), library, given, now);
 
     const std::string extension{foldered ? tal::Path{known.now}.extension() : where.extension()};
     const std::string ending = extension.empty() ? std::string{"mkv"} : extension;

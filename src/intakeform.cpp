@@ -14,6 +14,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "bookshelf.hpp"
 #include "carried.hpp"
 #include "episodes.hpp"
 #include "forms.hpp"
@@ -22,6 +23,7 @@
 #include "reviewreading.hpp"
 #include "said.hpp"
 #include "seeking.hpp"
+#include "seeksections.hpp"
 #include "spinner.hpp"
 
 // The window of what comes into a library (`Intake`): the items in groups at the left, the one
@@ -562,7 +564,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
     heard_.add(manual_->on<tal::Run>([this](tal::Run&) {
         const std::optional<std::size_t> at = item();
 
-        if (at && intake_->items()[*at].kept == Kept::none) pane_->ask_name(name_offered(*at));
+        if (at && intake_->items()[*at].kept == Kept::none) ask_name(*at);
     }));
     heard_.add(pane_->on<NameGiven>([this](NameGiven& what) { name_by_hand(what.text); }));
     heard_.add(on<tal::KeyEvent>(
@@ -947,11 +949,18 @@ void IntakeForm::seek_typed(std::size_t item, std::string typed) {
 
 // Enter or Ctrl+F on the item `item`: the focus to the title (the album) of its search in the
 // pane; for an item the pane does not seek (without a source, or the albums of an artist) its
-// name is asked by hand in the pane (`ItemPane::ask_name`); nothing for one that does not go in.
+// name is asked by hand in the pane (`ask_name`); nothing for one that does not go in.
 void IntakeForm::start_search(std::size_t item) {
     if (intake_->items()[item].kept != Kept::none || pane_->focus_search()) return;
 
-    pane_->ask_name(name_offered(item));
+    ask_name(item);
+}
+
+// The name of the item `item` asked by hand in the pane, from what is known of it: of a book part
+// by part (`ItemPane::ask_book`), of anything else in one line (`name_offered`).
+void IntakeForm::ask_name(std::size_t item) {
+    if (of_books(intake_->library().holding)) pane_->ask_book(book_of(intake_->items()[item].known));
+    else pane_->ask_name(name_offered(item));
 }
 
 // The name of the item `item` to start from by hand: what is typed in its search ("Title (Year)"),
@@ -979,7 +988,9 @@ void IntakeForm::name_by_hand(const std::string& text) {
     const std::size_t row = *list_->current;
 
     if (!intake_->name(*at, text)) {
-        pane_->name_refused(intake_->library().holding == Holding::music ? said::search::manual_unparsed_music() : said::search::manual_unparsed());
+        const Holding holding = intake_->library().holding;
+
+        pane_->name_refused(of_books(holding) ? said::search::manual_unparsed_book() : holding == Holding::music ? said::search::manual_unparsed_music() : said::search::manual_unparsed());
 
         return;
     }
@@ -1451,6 +1462,8 @@ void IntakeForm::show_keys() {
 
     if (part == ItemPane::Part::manual) {
         parts = {said::intake::keys_name()};
+
+        if (pane_->manual().of_book()) parts.push_back(said::intake::keys_tab());
     } else if (part == ItemPane::Part::seek) {
         parts = {said::intake::keys_seek(), said::intake::keys_tab(), said::intake::keys_manual()};
 

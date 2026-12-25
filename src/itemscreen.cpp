@@ -270,7 +270,7 @@ Screen::Arriving Screen::bring_in(Operation::Kind kind, tal::Port<tal::fs::Files
 
     auto recognition = std::make_shared<Recognition>(files, found->first, found->second.library);
 
-    if (!music) recognition->consult(consulted(false));
+    if (found->second.library.holding == Holding::films) recognition->consult(consulted(false));
 
     recognition->set_checks_beneath(true);
     recognition->start(from, entries);
@@ -492,7 +492,7 @@ std::shared_ptr<Operation> Screen::begin_review(const tal::Path& root, const Lib
     }
 
     const bool music = library.holding == Holding::music;
-    const std::vector<std::shared_ptr<Source>> films = music ? std::vector<std::shared_ptr<Source>>{} : consulted(false);
+    const std::vector<std::shared_ptr<Source>> films = library.holding == Holding::films ? consulted(false) : std::vector<std::shared_ptr<Source>>{};
     auto intake = std::make_shared<Intake>(files_, root, library, options_->vetting(), options_->furnish(), films, music ? consulted(true) : std::vector<std::shared_ptr<Source>>{});
     std::shared_ptr<ImdbSource> imdb;
 
@@ -503,7 +503,7 @@ std::shared_ptr<Operation> Screen::begin_review(const tal::Path& root, const Lib
 
     listen_to_intake(intake);
 
-    return operations_->review(std::make_shared<IntakeReading>(intake, std::make_shared<Suggestions>(intake, music ? nullptr : imdb)));
+    return operations_->review(std::make_shared<IntakeReading>(intake, std::make_shared<Suggestions>(intake, library.holding == Holding::films ? imdb : nullptr)));
 }
 
 // The window of the review `one` (`open_intake`, `open_gathering`), on what it has read so far: the

@@ -10,7 +10,7 @@
 
 namespace twa {
 
-enum class Order { name, size, modified, created, title, year, extent, format, origin, thrown };
+enum class Order { name, size, modified, created, title, year, extent, format, origin, thrown, series, narrator };
 
 struct Sorting {
     Order by = Order::name;

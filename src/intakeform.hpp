@@ -189,6 +189,8 @@ private:
 
     [[nodiscard]] std::string name_offered(std::size_t item) const;
 
+    void ask_name(std::size_t item);
+
     [[nodiscard]] bool take_suggestion_key(const tal::Key& key);
 
     void throw_out(std::size_t item);

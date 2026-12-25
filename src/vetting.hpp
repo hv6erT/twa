@@ -33,6 +33,7 @@ struct Vetting {
     std::vector<std::string> kept;
     std::vector<std::string> junk;
     std::vector<std::string> blocked;
+    std::vector<std::string> notes{};
 
     friend bool operator==(const Vetting&, const Vetting&) = default;
 };

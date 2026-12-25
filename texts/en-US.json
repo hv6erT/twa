@@ -480,6 +480,10 @@
     "holds": "What it holds",
     "films": "Films and series",
     "music": "Music",
+    "audiobooks": "Audiobooks",
+    "audiobooks-hint": "M4B, MP3 and other recordings of books",
+    "ebooks": "E-books",
+    "ebooks-hint": "EPUB, MOBI, AZW3, PDF",
     "memories": "Memories",
     "memories-hint": "photos and recordings of your own",
     "layout": "Layout of folders",
@@ -500,6 +504,12 @@
     "tidying": "Review",
     "server": "Server",
     "server-hint": "the layout of names, posters and NFO",
+    "server-hint-books": "the layout of folders",
+    "layout-audiobookshelf": "author/series/volume - year - title {narrator}",
+    "layout-audiobookshelf-ebooks": "author/series/volume - year - title",
+    "layout-jellyfin-books": "author/series and volume - title (year)",
+    "layout-plex-books": "as Jellyfin; it reads the series and the narrator from the tags",
+    "layout-kavita": "author/series/series - volume - title; it reads the metadata of the files",
     "description": "Description",
     "nfo": "Write NFO from the sources",
     "nfo-hint": "the server reads them",
@@ -554,12 +564,14 @@
     "already": "This folder is a library already; its settings are in Options → Library.",
     "rewritten-on-founding": "Founding writes library.json anew.",
     "unfounded": "The library was not founded: {}",
-    "counted": "video: {} · sound: {} · photos: {} · NFO: {}",
+    "counted": "video: {} · sound: {} · books: {} · photos: {} · NFO: {}",
     "counting": "counting… folders: {}",
     "nfo-seen": "there are NFO files, which Jellyfin reads",
     "server-default": "by default",
     "no-films": "No films found here yet.",
     "no-music": "No music found here.",
+    "no-audiobooks": "No audiobooks found here.",
+    "no-ebooks": "No e-books found here.",
     "no-memories": "No photos found here.",
     "undated": "no date: stays, waiting for a date",
     "broken": "library.json is broken: {}",
@@ -1782,6 +1794,17 @@
     "count_hint": "Enter counts · reads {}",
     "count": "Count the whole"
   },
+  "books": {
+    "ensemble": "Full cast",
+    "books": {
+      "one": "{} book",
+      "other": "{} books"
+    },
+    "files": {
+      "one": "{} file",
+      "other": "{} files"
+    }
+  },
   "shelf": {
     "state": "St",
     "title": "Title",
@@ -1789,6 +1812,10 @@
     "length": "Length",
     "album": "Artist and album",
     "count": "Tracks",
+    "book": "Author and title",
+    "series": "Series",
+    "narrator": "Narrator",
+    "files": "Files",
     "format": "Format",
     "episodes": {
       "one": "{} episode",
@@ -2004,6 +2031,19 @@
     "own_name": "under its own name",
     "film_chip": "film",
     "album_chip": "album",
+    "audiobook_chip": "audiobook",
+    "ebook_chip": "e-book",
+    "not_book": "a film, not a book",
+    "parts_chip": {
+      "one": "{} part",
+      "other": "{} parts"
+    },
+    "series_row": "Series",
+    "series_said": "{}, volume {}",
+    "narrator_row": "Narrator",
+    "narrator_none": "none",
+    "format_row": "Format",
+    "bitrate_row": "Bitrate",
     "waiting_chip": "recognizing",
     "clash_chip": "already there",
     "unknown_chip": "unknown",
@@ -2591,10 +2631,18 @@
     "manual-heading": "Name by hand",
     "manual-field": "Title and year",
     "manual-field-music": "Artist and album",
+    "manual-author": "Author",
+    "manual-title": "Title",
+    "manual-year": "Year",
+    "manual-series": "Series",
+    "manual-volume": "Volume",
+    "manual-narrator": "Narrator",
     "manual-example": "e.g. Heat (1995) · the item is marked as named by hand",
     "manual-example-music": "e.g. Band - One (2003) · the item is marked as named by hand",
+    "manual-example-book": "the author and the title are needed, the rest may stay empty · the item is marked as named by hand",
     "manual-unparsed": "Give a title and a year, e.g. Heat (1995).",
-    "manual-unparsed-music": "Give the artist and the album, e.g. Band - One (2003)."
+    "manual-unparsed-music": "Give the artist and the album, e.g. Band - One (2003).",
+    "manual-unparsed-book": "Give the author and the title."
   },
   "sheet": {
     "title": "Properties",

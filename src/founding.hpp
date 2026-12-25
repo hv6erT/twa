@@ -19,6 +19,7 @@
 #include "tal/task.hpp"
 #include "tal/views.hpp"
 
+#include "bookshelf.hpp"
 #include "card.hpp"
 #include "library.hpp"
 #include "view.hpp"
@@ -51,10 +52,14 @@ private:
     enum class Pick {
         films,
         music,
+        audiobooks,
+        ebooks,
         memories,
         jellyfin,
         plex,
         kodi,
+        audiobookshelf,
+        kavita,
         nfo,
         by_days,
         by_months,
@@ -142,6 +147,8 @@ public:
 
     [[nodiscard]] bool counting() const { return counting_; }
 
+    [[nodiscard]] bool looking() const { return counting_ || (of_books(library_.holding) && books_of_ != library_.holding); }
+
     [[nodiscard]] bool chosen() const { return chosen_; }
 
     [[nodiscard]] const Library& library() const { return library_; }
@@ -161,6 +168,12 @@ private:
 
     [[nodiscard]] tal::Task<void> count();
 
+    [[nodiscard]] tal::Task<void> read_books();
+
+    void look_for_books();
+
+    [[nodiscard]] bool long_recordings() const;
+
     [[nodiscard]] tal::Task<void> carry_out_founding();
 
     [[nodiscard]] tal::Task<void> found_on(tal::Port<tal::fs::Files> files);
@@ -172,6 +185,8 @@ private:
     Shelf shelf_;
     Census census_;
     std::vector<std::pair<tal::Path, tal::meta::Description>> described_;
+    std::vector<BookFound> books_;
+    std::optional<Holding> books_of_;
     Library library_;
     bool chosen_ = false;
     bool counting_ = true;

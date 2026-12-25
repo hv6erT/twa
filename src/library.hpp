@@ -18,9 +18,13 @@
 
 namespace twa {
 
-enum class Holding { films, music, memories };
+enum class Holding { films, music, memories, audiobooks, ebooks };
 
-enum class Server { jellyfin, plex, kodi };
+enum class Server { jellyfin, plex, kodi, audiobookshelf, kavita };
+
+[[nodiscard]] constexpr bool of_books(Holding one) { return one == Holding::audiobooks || one == Holding::ebooks; }
+
+[[nodiscard]] std::vector<Server> servers_of(Holding one);
 
 struct Reports {
     bool misplaced = true;
@@ -130,6 +134,10 @@ struct Census {
     std::size_t dated = 0;
     std::vector<tal::Path> pictures{};
     std::vector<tal::Path> songs{};
+    std::size_t chaptered = 0;
+    std::size_t readable = 0;
+    std::size_t printed = 0;
+    std::vector<tal::Path> volumes{};
 
     friend bool operator==(const Census&, const Census&) = default;
 };

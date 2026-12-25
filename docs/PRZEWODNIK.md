@@ -348,7 +348,7 @@ Ctrl+O otwiera konsolę w folderze karty, z powłoką wskazaną w Opcje → Kons
 
 ## Biblioteka filmów
 
-Alt+B na folderze zakłada w nim bibliotekę: co trzyma (filmy i seriale), serwer, którego układ
+Alt+B na folderze zakłada w nim bibliotekę: co trzyma (filmy i seriale, muzykę, audiobooki, ebooki, wspomnienia), serwer, którego układ
 nazw stosuje (Jellyfin, Plex, Kodi), czy zapisywać pliki NFO, jak długo jej kosz trzyma pliki.
 Założenie zapisuje tylko `.twa/library.json`; żaden plik się nie przesuwa. W folderze, który już
 jest w bibliotece, „Nowa biblioteka” jest wyszarzona. Opcje → Biblioteka → Ta biblioteka → „Usuń bibliotekę…”
@@ -504,6 +504,32 @@ górnym rogu, a obok wykonawcę i album z rokiem, chipy (format, utwory, MusicBr
 głową są wydania z MusicBrainz porównane z albumem (liczba i długości utworów, tytuły, wykonawca,
 rok), utwory z tagami i pliki; okładka pochodzi z folderu, z utworu albo z Cover Art Archive. Zmiana
 tagu w karcie (puste pole go usuwa) jest zapisywana w plikach, a Ctrl+Z przywraca to, co było.
+
+## Biblioteki książek
+
+Audiobooki i ebooki mają osobne biblioteki. Alt+B podpowiada rodzaj po plikach: audiobooki, gdy
+przeważają M4B albo długie nagrania, ebooki, gdy przeważają EPUB, MOBI, AZW3 i PDF. Układ folderów
+zależy od serwera:
+
+| Serwer | Audiobook | Ebook |
+|---|---|---|
+| Audiobookshelf | `Autor/Cykl/Vol 2 - 1886 - Potop {Lektor}/` | `Autor/Cykl/Vol 2 - 1886 - Potop/` |
+| Jellyfin | `Autor/Cykl 2 - Potop (1886)/` | `Autor/Cykl 2 - Potop (1886)/` |
+| Plex | jak Jellyfin | — |
+| Kavita | — | `Autor/Cykl/Cykl - 02 - Potop.epub` |
+
+Co to za książka, mówią kolejno: tagi nagrań albo metadane ebooka, pliki obok (`metadata.opf`,
+`reader.txt`), nazwa folderu i pliku. Lektor pochodzi z własnego pola tagów albo z pola kompozytora,
+cykl i tom z pól SERIES i SERIES-PART albo z nazwy („Trylogia 2 - Potop”). Autor, który ma już
+folder, trafia do niego także wtedy, gdy imię i nazwisko stoją w innej kolejności.
+
+Folder z nagraniami, także z płytami (CD1, CD2), to jedna książka; folder autora albo cyklu pokazuje,
+ile książek trzyma. Pozycja bez autora czeka na rozstrzygnięcie: Enter otwiera w panelu pola autora,
+tytułu, roku, cyklu, tomu i lektora.
+
+Ta sama książka z innym lektorem to osobne nagranie; w układzie Jellyfina i Pleksa lektor wchodzi
+wtedy do nazwy folderu. Ebook w nowym formacie staje obok tych, które są; o ten sam format i o to
+samo nagranie twa pyta jak przy filmach.
 
 ## Opcje
 

@@ -942,7 +942,9 @@ private:
                 case Order::extent:
                 case Order::format:
                 case Order::origin:
-                case Order::thrown: break;
+                case Order::thrown:
+                case Order::series:
+                case Order::narrator: break;
             }
         }
 
