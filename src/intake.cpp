@@ -110,6 +110,7 @@ Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library,
       music_(std::move(music)),
       clock_(std::move(clock)) {
     recognition_->set_gate(gate_);
+    recognition_->set_checks_beneath(true);
 
     if (library_.holding == Holding::films) recognition_->consult(std::move(films));
 

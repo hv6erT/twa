@@ -34,6 +34,7 @@
 #include "intakeform.hpp"
 #include "journal.hpp"
 #include "library.hpp"
+#include "measured.hpp"
 #include "operations.hpp"
 #include "options.hpp"
 #include "pictures.hpp"
@@ -2678,6 +2679,71 @@ TRIAL("Arriving: a later season under the year it came out joins the series ther
     OUGHT(on_disk(desk, "/Filmy/Nazwa (2016)/Season 03/Nazwa S03E02.mkv"));
     OUGHT(on_disk(desk, "/Filmy/Nazwa (2024)/Season 01/Nazwa S01E01.mkv"));
     OUGHT(!on_disk(desk, "/Filmy/Nazwa (2020)"));
+}
+
+// A series seen with one episode of its season, which gets another while the folder of the series
+// does not change: what comes in and what is reviewed checks the folder of the season too and
+// counts both, a folder card takes what was seen; the season changed no more is not read again.
+TRIAL("Arriving: a season filled after its series was seen") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+    const auto measured = std::make_shared<twa::Measured>(desk.memory, true);
+    const tal::Port<tal::fs::Files> files{measured};
+    const std::string dark = "Dark (2017)";
+    const auto fill = [&desk](const std::string& season, int episode) {
+        tal::fs::Changing how;
+
+        // A real disk stamps a folder that gets a file; the disk in memory does not.
+        how.modified = std::chrono::system_clock::time_point{std::chrono::minutes{episode}};
+        desk.write_file(season + "/Dark S01E0" + std::to_string(episode) + ".mkv", std::string(static_cast<std::size_t>(episode), 'e'));
+        tal::wait(desk.loop, desk.memory->change(Path{season}, how));
+    };
+    const auto episodes = [&](const std::string& folder, bool checks) {
+        twa::Recognition known{files, Path{"/Filmy"}, twa::Library{}};
+
+        known.set_checks_beneath(checks);
+        known.start(Path{folder}, tal::wait(desk.loop, desk.memory->list(Path{folder})));
+        QUIETED(desk.loop);
+
+        return known.of(dark)->episodes;
+    };
+
+    furnish(desk);
+
+    for (const std::string folder : {"/Oczekujące", "/Filmy"}) {
+        const std::string season = folder + "/" + dark + "/Season 01";
+
+        desk.make_folder(season);
+        fill(season, 1);
+
+        SAME(episodes(folder, true), std::size_t{1});
+
+        fill(season, 2);
+
+        SAME(episodes(folder, false), std::size_t{1});
+        SAME(episodes(folder, true), std::size_t{2});
+
+        measured->reset();
+
+        SAME(episodes(folder, true), std::size_t{2});
+        SAME(measured->counts().lists, std::uint64_t{1});
+
+        fill(season, 3);
+    }
+
+    const twa::Intake review{files, Path{"/Filmy"}, twa::Library{}, twa::Options{}.vetting(), {}, {}, {}};
+
+    QUIETED(desk.loop);
+
+    const auto reviewed = std::find_if(review.items().begin(), review.items().end(), [&dark](const twa::Intake::Item& one) { return one.name == dark; });
+
+    OUGHT(reviewed != review.items().end() && reviewed->found.episodes == 3);
+
+    Shown shown{desk, scene, files};
+
+    shown.paste({dark}, false);
+
+    SAME(shown.item(dark).found.episodes, std::size_t{3});
 }
 
 // A film that comes in under its Polish title while it lies in the library under its original

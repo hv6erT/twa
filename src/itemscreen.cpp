@@ -272,6 +272,7 @@ Screen::Arriving Screen::bring_in(Operation::Kind kind, tal::Port<tal::fs::Files
 
     if (!music) recognition->consult(consulted(false));
 
+    recognition->set_checks_beneath(true);
     recognition->start(from, entries);
 
     auto intake = std::make_shared<Intake>(files, found->first, found->second.library, kind, from, std::move(entries), options_->vetting(), options_->furnish(), recognition,

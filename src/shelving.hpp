@@ -136,6 +136,7 @@ struct AlbumRead {
     std::vector<Track> tracks{};
     AlbumListing listing{};
     std::vector<tal::fs::Entry> rest{};
+    std::vector<tal::fs::Entry> folders{};
 };
 
 [[nodiscard]] tal::Task<AlbumRead> album_read(tal::Port<tal::fs::Files> files, tal::Path folder, int now);
@@ -168,6 +169,8 @@ public:
     void set_reads(Reads how) { reads_ = how; }
 
     void set_gate(std::shared_ptr<Gate> one) { gate_ = std::move(one); }
+
+    void set_checks_beneath(bool on) { checks_beneath_ = on; }
 
     [[nodiscard]] const Reads& reads() const { return reads_; }
 
@@ -219,11 +222,13 @@ private:
 
     void number_runs();
 
-    [[nodiscard]] tal::Task<Recognized> examined(tal::fs::Entry one);
+    [[nodiscard]] tal::Task<std::optional<Recognized>> recalled(tal::fs::Entry one) const;
 
-    [[nodiscard]] tal::Task<Recognized> foldered(tal::Path folder);
+    [[nodiscard]] tal::Task<Recognized> examined(tal::fs::Entry one, std::vector<tal::fs::Entry>& folders);
 
-    [[nodiscard]] tal::Task<Recognized> sounded(tal::fs::Entry one) const;
+    [[nodiscard]] tal::Task<Recognized> foldered(tal::Path folder, std::vector<tal::fs::Entry>& folders);
+
+    [[nodiscard]] tal::Task<Recognized> sounded(tal::fs::Entry one, std::vector<tal::fs::Entry>& folders) const;
 
     [[nodiscard]] tal::Task<Recognized> remembered(tal::fs::Entry one);
 
@@ -259,6 +264,7 @@ private:
     std::map<std::string, std::pair<std::uint64_t, std::chrono::system_clock::time_point>> stamps_;
     bool asking_ = false;
     bool sources_held_ = false;
+    bool checks_beneath_ = false;
     std::size_t to_ask_ = 0;
     std::size_t asked_ = 0;
     tal::Path folder_;

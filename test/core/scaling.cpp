@@ -308,8 +308,8 @@ TRIAL("Scaling: what is seen is kept whole, merged, and of its own library only"
     known.known = {twa::Identity{"tmdb", "949"}};
     known.inside = {{"a", "b"}};
 
-    twa::Glimpse glimpse{"Heat (1995)", true, 0, 42, 8, known};
-    twa::Glimpse other{"Alien (1979)", true, 0, 7, std::nullopt, known};
+    twa::Glimpse glimpse{"Heat (1995)", true, 0, 42, 8, std::vector<twa::FolderStamp>{{"Heat (1995)/Subs", 41}}, known};
+    twa::Glimpse other{"Alien (1979)", true, 0, 7, std::nullopt, std::nullopt, known};
     twa::Seen one{files, root, twa::Library{}};
     twa::Seen two{files, root, twa::Library{}};
 

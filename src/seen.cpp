@@ -78,6 +78,20 @@ tal::json::Value glimpse_saved(const Glimpse& one) {
 
     if (one.inner) made.put("inner", static_cast<std::int64_t>(*one.inner));
 
+    if (one.beneath) {
+        tal::json::Value beneath = tal::json::Value::array();
+
+        for (const FolderStamp& folder : *one.beneath) {
+            tal::json::Value stamp = tal::json::Value::array();
+
+            stamp.push(folder.place);
+            stamp.push(folder.modified);
+            beneath.push(std::move(stamp));
+        }
+
+        made.put("beneath", std::move(beneath));
+    }
+
     made.put("recognized", recognized_saved(one.recognized));
 
     return made;
@@ -106,10 +120,27 @@ std::optional<Glimpse> glimpse_read(const tal::json::Value& record) {
 
     if (const std::optional<std::int64_t> inner = number_at(record, "inner"); inner && *inner >= 0) made.inner = static_cast<std::uint64_t>(*inner);
 
+    if (const tal::json::Value* beneath = record.find("beneath"); beneath != nullptr && beneath->kind() == tal::json::Kind::array) {
+        std::vector<FolderStamp> stamps;
+
+        for (std::size_t at = 0; at < beneath->size(); ++at) {
+            const tal::json::Value& stamp = beneath->at(at);
+
+            if (stamp.kind() != tal::json::Kind::array || stamp.size() != 2 || stamp.at(0).kind() != tal::json::Kind::string || stamp.at(1).kind() != tal::json::Kind::integer) return std::nullopt;
+
+            stamps.push_back(FolderStamp{stamp.at(0).string(), stamp.at(1).integer()});
+        }
+
+        made.beneath = std::move(stamps);
+    }
+
     made.recognized = std::move(*known);
 
     return made;
 }
+
+// The time of change of `entry`, in nanoseconds since 1970.
+std::int64_t changed_at(const tal::fs::Entry& entry) { return static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(entry.modified.time_since_epoch()).count()); }
 
 }
 
@@ -338,9 +369,43 @@ Glimpse glimpsed(const tal::Path& root, const tal::fs::Entry& entry) {
     made.place = under(root, entry.where);
     made.folder = entry.type == tal::fs::Type::folder;
     made.size = made.folder ? 0 : entry.size;
-    made.modified = static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(entry.modified.time_since_epoch()).count());
+    made.modified = changed_at(entry);
 
     return made;
+}
+
+// The folder `folder` read beneath an entry of the library at `root`, as it stood then: its place
+// under the library (whole when it lies outside) and its time of change.
+FolderStamp folder_stamp(const tal::Path& root, const tal::fs::Entry& folder) { return FolderStamp{under(root, folder.where), changed_at(folder)}; }
+
+// Whether the folders `beneath` (`folder_stamp`) of the library at `root` of `files` are still as
+// they stood: the folders they lie in are listed, each once, so that a share answers for all the
+// folders in one at a time. Not when one of those cannot be listed.
+tal::Task<bool> same_beneath(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<FolderStamp> beneath) {
+    std::map<std::string, std::vector<const FolderStamp*>> held;
+
+    for (const FolderStamp& one : beneath) {
+        const tal::Path whole{one.place};
+
+        held[(whole.absolute() ? whole : root / one.place).parent().text()].push_back(&one);
+    }
+
+    for (const auto& [folder, stamps] : held) {
+        std::map<std::string, std::int64_t> now;
+
+        try {
+            const tal::Path place{folder};
+
+            for (const tal::fs::Entry& one : co_await files->list(place)) now[under(root, one.where)] = changed_at(one);
+        } catch (const tal::Trouble&) {
+            co_return false;
+        }
+
+        for (const FolderStamp* one : stamps)
+            if (const auto found = now.find(one->place); found == now.end() || found->second != one->modified) co_return false;
+    }
+
+    co_return true;
 }
 
 // What the disk said of the entries of the library at `root` of `files`, of the kind and for the

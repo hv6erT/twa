@@ -694,13 +694,14 @@ struct ListFile {
 // The sound files of an album by their paths within its folder in small letters, the other folders
 // in it by their names in small letters, its playlists, and all but the sounds and the folders of
 // its discs that lies in its folder and in those (`rest`), and in the other folders read for a
-// playlist (`elsewhere`).
+// playlist (`elsewhere`). `folders` are the folders in it that were read.
 struct TrackFiles {
     std::map<std::string, TrackFile> sounds;
-    std::map<std::string, tal::Path> others;
+    std::map<std::string, tal::fs::Entry> others;
     std::vector<ListFile> playlists;
     std::vector<tal::fs::Entry> rest;
     std::vector<tal::fs::Entry> elsewhere;
+    std::vector<tal::fs::Entry> folders;
 
     // Adds the sound files among `entries`, in the folder `within`, of the disc `disc`, and of the
     // album's own folders (`taken`) the playlists and the rest.
@@ -762,10 +763,12 @@ tal::Task<std::optional<TrackFiles>> track_files(tal::Port<tal::fs::Files> files
         const std::optional<int> disc = disc_named(name);
 
         if (!disc) {
-            made.others.emplace(tal::text::lowered(name), one.where);
+            made.others.emplace(tal::text::lowered(name), one);
 
             continue;
         }
+
+        made.folders.push_back(one);
 
         try {
             made.add(co_await files->list(one.where), disc, name, true);
@@ -810,8 +813,10 @@ tal::Task<ChosenList> playlist_chosen(tal::Port<tal::fs::Files> files, TrackFile
                 const auto other = found.others.find(path.substr(0, slash));
 
                 if (other != found.others.end()) {
+                    found.folders.push_back(other->second);
+
                     try {
-                        found.add(co_await files->list(other->second), std::nullopt, std::string{other->second.name()}, false);
+                        found.add(co_await files->list(other->second.where), std::nullopt, std::string{other->second.where.name()}, false);
                     } catch (const tal::Trouble&) {
                     }
 
@@ -896,7 +901,7 @@ std::map<std::string, std::pair<int, Listed>> number_listed(TrackFiles& found, s
 // the title of its "#EXTINF" where the tags give no title; and its name, which may name the album
 // (`Track::listed`, `listing_named`). With them, how the playlist lists the album
 // (`album_listed`): that one, else, when its files have other names since, the first of the others
-// that lists them by their titles.
+// that lists them by their titles. And the folders in it that were read (`folders`).
 tal::Task<AlbumRead> album_read(tal::Port<tal::fs::Files> files, tal::Path folder, int now) {
     AlbumRead made;
     tal::Task<std::optional<TrackFiles>> finding = track_files(files, folder);
@@ -906,6 +911,9 @@ tal::Task<AlbumRead> album_read(tal::Port<tal::fs::Files> files, tal::Path folde
 
     tal::Task<ChosenList> choosing = playlist_chosen(files, *found);
     ChosenList listing = co_await std::move(choosing);
+
+    made.folders = std::move(found->folders);
+
     const std::vector<Listed> lines = listing.lines;
     const std::map<std::string, std::pair<int, Listed>> listed_as = number_listed(*found, std::move(listing.lines));
     std::vector<const std::pair<const std::string, TrackFile>*> ordered;
@@ -1353,12 +1361,15 @@ struct Recognition::Batch {
     std::vector<tal::fs::Entry> entries;
     std::size_t next = 0;
     std::size_t left = 0;
+    bool again = false;
 };
 
 // Recognizes `waiting`: first from what was seen of the disk before (`Seen`, unless `again`), for
-// the entries still as they were then, the prints of the library read anew, the places of memories
-// claimed; the rest from the disk, several at once (`Reads`: more on the network, where every operation waits on the server),
-// each told as it is recognized. Nothing once another start or a stop came (`generation`).
+// the entries still as they were then (those whose folders beneath are to be checked go to the
+// disk: `set_checks_beneath`, `recalled`), the prints of the library read anew, the places of
+// memories claimed; the rest from the disk, several at once (`Reads`: more on the network, where
+// every operation waits on the server), each told as it is recognized. Nothing once another start
+// or a stop came (`generation`).
 tal::Task<void> Recognition::recognize(std::vector<tal::fs::Entry> waiting, std::uint64_t generation, bool again) {
     if (seen_ == nullptr) seen_ = std::make_shared<Seen>(files_, root_, library_);
 
@@ -1384,10 +1395,13 @@ tal::Task<void> Recognition::recognize(std::vector<tal::fs::Entry> waiting, std:
 
     const auto batch = std::make_shared<Batch>();
 
+    batch->again = again;
+
     for (const tal::fs::Entry& one : waiting) {
         const Glimpse* kept = again ? nullptr : seen->of(glimpsed(root_, one));
+        const bool doubted = kept != nullptr && checks_beneath_ && folder_like(one) && (!kept->beneath || !kept->beneath->empty());
 
-        if (kept == nullptr) {
+        if (kept == nullptr || doubted) {
             batch->entries.push_back(one);
 
             continue;
@@ -1435,9 +1449,10 @@ tal::Task<void> Recognition::recognize(std::vector<tal::fs::Entry> waiting, std:
 
 // Reads from the disk the entries of `batch` one after another, the next one not taken yet each
 // time, telling each and keeping what the disk said of it (`Seen`; not of an entry that could not
-// be read, which is unknown for now); the last reader to end ends the recognition (`finish`).
-// Each entry waits at the gate first (`gate`). Nothing once another start or a stop came
-// (`generation`).
+// be read, which is unknown for now), or what was seen of it when the folders beneath it are to be
+// checked and stand as they did (`recalled`); the last reader to end ends the recognition
+// (`finish`). Each entry waits at the gate first (`gate`). Nothing once another start or a stop
+// came (`generation`).
 tal::Task<void> Recognition::read_batch(std::shared_ptr<Batch> batch, std::uint64_t generation) {
     while (true) {
         co_await gate_->pass();
@@ -1447,11 +1462,27 @@ tal::Task<void> Recognition::read_batch(std::shared_ptr<Batch> batch, std::uint6
         if (batch->next >= batch->entries.size()) break;
 
         const tal::fs::Entry one = batch->entries[batch->next++];
+
+        if (checks_beneath_ && !batch->again) {
+            std::optional<Recognized> kept = co_await recalled(one);
+
+            if (generation != generation_) co_return;
+
+            if (kept) {
+                claim(*kept);
+                put(std::string{one.where.name()}, std::move(*kept));
+                tell_recognizing();
+
+                continue;
+            }
+        }
+
         Recognized made;
+        std::vector<tal::fs::Entry> folders;
         bool failed = false;
 
         try {
-            made = co_await examined(one);
+            made = co_await examined(one, folders);
         } catch (const tal::Trouble&) {
             made = Recognized{Standing::unknown};
             failed = true;
@@ -1460,6 +1491,13 @@ tal::Task<void> Recognition::read_batch(std::shared_ptr<Batch> batch, std::uint6
         Glimpse glimpse = glimpsed(root_, one);
 
         glimpse.recognized = made;
+
+        // The folders of memories are read whole and not checked beneath, so theirs are not kept.
+        if (library_.holding != Holding::memories) {
+            glimpse.beneath.emplace();
+
+            for (const tal::fs::Entry& folder : folders) glimpse.beneath->push_back(folder_stamp(root_, folder));
+        }
 
         try {
             glimpse.inner = co_await reprinted(one, made, std::nullopt);
@@ -1655,15 +1693,39 @@ tal::Task<void> Recognition::ask_some(std::shared_ptr<Questions> questions, std:
     tell_recognizing();
 }
 
+// What was seen of `one` before, when the folders read beneath it are still as they were then
+// (`same_beneath`), so that a disc or a season that got more files since is read anew; else none.
+tal::Task<std::optional<Recognized>> Recognition::recalled(tal::fs::Entry one) const {
+    if (seen_ == nullptr) co_return std::nullopt;
+
+    const Glimpse* found = seen_->of(glimpsed(root_, one));
+
+    if (found == nullptr || !found->beneath) co_return std::nullopt;
+
+    // Another write may take the place of what was found while the disk answers.
+    const Glimpse kept = *found;
+
+    if (!co_await same_beneath(files_, root_, *kept.beneath)) co_return std::nullopt;
+
+    Recognized made = kept.recognized;
+
+    try {
+        (void)co_await reprinted(one, made, kept.inner);
+    } catch (const tal::Trouble&) {
+    }
+
+    co_return made;
+}
+
 // What the disk says of `one`: in a library of music its album or artist (`sounded`), in one of
 // memories when they were taken (`remembered`); else a folder by the film or the series in it, a
-// film by its name.
-tal::Task<Recognized> Recognition::examined(tal::fs::Entry one) {
-    if (library_.holding == Holding::music) co_return co_await sounded(std::move(one));
+// film by its name. The folders in it that it reads come into `folders`.
+tal::Task<Recognized> Recognition::examined(tal::fs::Entry one, std::vector<tal::fs::Entry>& folders) {
+    if (library_.holding == Holding::music) co_return co_await sounded(std::move(one), folders);
 
     if (library_.holding == Holding::memories) co_return co_await remembered(std::move(one));
 
-    if (folder_like(one)) co_return co_await foldered(one.where);
+    if (folder_like(one)) co_return co_await foldered(one.where, folders);
 
     Recognized made = standing_of(named(one.where, now_), under(root_, one.where), one.where, library_.server);
 
@@ -1678,8 +1740,8 @@ tal::Task<Recognized> Recognition::examined(tal::fs::Entry one) {
 // unless the films in it are two or more episodes (a season lying in it); else the episodes in it
 // and in the folders in it (its seasons), counted, the seasons their names give, the first by its
 // name, the numbers of the series those its tvshow.nfo gives (over those of the episode's
-// description); else nothing known.
-tal::Task<Recognized> Recognition::foldered(tal::Path folder) {
+// description); else nothing known. The folders it reads for that come into `folders`.
+tal::Task<Recognized> Recognition::foldered(tal::Path folder, std::vector<tal::fs::Entry>& folders) {
     const std::vector<tal::fs::Entry> inside = co_await files_->list(folder);
     std::optional<tal::fs::Entry> largest;
     std::vector<tal::Path> loose;
@@ -1717,7 +1779,10 @@ tal::Task<Recognized> Recognition::foldered(tal::Path folder) {
     std::vector<tal::Path> seasons;
 
     for (const tal::fs::Entry& one : inside)
-        if (folder_like(one)) seasons.push_back(one.where);
+        if (folder_like(one)) {
+            seasons.push_back(one.where);
+            folders.push_back(one);
+        }
 
     std::sort(seasons.begin(), seasons.end(), [](const tal::Path& one, const tal::Path& other) { return one.text() < other.text(); });
 
@@ -1889,8 +1954,8 @@ tal::Task<void> Recognition::describe(Recognized& one, tal::Path video, std::vec
 // What the disk says of `one` in a library of music: a folder of tracks is an album
 // (`album_named`); a folder of folders of albums is their artist, in place when every album is
 // and to be moved with them all; a track alone, by the album its tags name, its own item; the rest
-// unknown.
-tal::Task<Recognized> Recognition::sounded(tal::fs::Entry one) const {
+// unknown. The folders in it that it reads come into `folders`.
+tal::Task<Recognized> Recognition::sounded(tal::fs::Entry one, std::vector<tal::fs::Entry>& folders) const {
     if (!folder_like(one)) {
         if (!sound(one.where.name())) co_return Recognized{Standing::unknown};
 
@@ -1925,6 +1990,8 @@ tal::Task<Recognized> Recognition::sounded(tal::fs::Entry one) const {
 
     AlbumRead read = co_await album_read(files_, one.where, now_);
 
+    folders = std::move(read.folders);
+
     if (!read.tracks.empty()) {
         Recognized made = album_named(root_, one.where, std::move(read.tracks), read.rest, now_);
 
@@ -1951,7 +2018,11 @@ tal::Task<Recognized> Recognition::sounded(tal::fs::Entry one) const {
     for (const tal::fs::Entry& sub : inside) {
         if (!folder_like(sub)) continue;
 
+        folders.push_back(sub);
+
         AlbumRead album = co_await album_read(files_, sub.where, now_);
+
+        folders.insert(folders.end(), album.folders.begin(), album.folders.end());
 
         if (album.tracks.empty()) continue;
 

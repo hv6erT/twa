@@ -24,6 +24,7 @@
 #include "incoming.hpp"
 #include "inquiry.hpp"
 #include "library.hpp"
+#include "measured.hpp"
 #include "music.hpp"
 #include "operations.hpp"
 #include "options.hpp"
@@ -488,6 +489,56 @@ TRIAL("Music: the files in the folders of discs go with their tracks") {
 
     OUGHT(carry("b"));
     OUGHT(on_disk(desk, "/Muzyka/Kult/Tata (1990)/cover.jpg") && on_disk(desk, "/Muzyka/Kult/Tata (1990)/CD1-cover.jpg"));
+}
+
+// An album seen while its discs were still being filled, the folder of the album not changed since:
+// what comes in checks the folders of the discs too and reads the album anew; a folder card takes
+// what was seen. An album whose discs stand as they did opens no file again.
+TRIAL("Music: a disc filled after the album was seen") {
+    Desk desk;
+    const auto measured = std::make_shared<twa::Measured>(desk.memory, true);
+    const tal::Port<tal::fs::Files> files{measured};
+    const twa::Library music{twa::Holding::music};
+    auto fill = [&desk, minute = 0](const std::string& folder, const std::string& name, const std::string& bytes) mutable {
+        tal::fs::Changing how;
+
+        // A real disk stamps a folder that gets a file; the disk in memory does not.
+        how.modified = std::chrono::system_clock::time_point{std::chrono::minutes{++minute}};
+        desk.write_file(folder + "/" + name, bytes);
+        tal::wait(desk.loop, desk.memory->change(Path{folder}, how));
+    };
+    const auto tracks = [&](bool checks) {
+        twa::Recognition known{files, Path{"/Muzyka"}, music};
+
+        known.set_checks_beneath(checks);
+        known.start(Path{"/Pobrane"}, tal::wait(desk.loop, desk.memory->list(Path{"/Pobrane"})));
+        QUIETED(desk.loop);
+
+        return known.of("a") != nullptr ? known.of("a")->inside.size() : std::size_t{0};
+    };
+
+    tal::wait(desk.loop, desk.memory->make(Path{"/Muzyka"}));
+    tal::wait(desk.loop, twa::found_library(files, Path{"/Muzyka"}, music));
+
+    for (const char* one : {"/Pobrane/a/CD1", "/Pobrane/a/CD2"}) desk.make_folder(one);
+
+    SAME(tracks(false), std::size_t{0});
+
+    fill("/Pobrane/a/CD1", "01.mp3", tagged("Kult", "Tata", "Arahja", "1", "1990"));
+
+    SAME(tracks(false), std::size_t{0});
+    SAME(tracks(true), std::size_t{1});
+
+    fill("/Pobrane/a/CD2", "01.mp3", tagged("Kult", "Tata", "Celina", "2", "1990"));
+
+    SAME(tracks(true), std::size_t{2});
+
+    measured->reset();
+
+    SAME(tracks(true), std::size_t{2});
+    SAME(measured->counts().opens, std::uint64_t{0});
+    SAME(measured->counts().lists, std::uint64_t{1});
+    SAME(tracks(false), std::size_t{2});
 }
 
 // The releases of an album weighed: two of one group told apart by the lengths of their tracks;
