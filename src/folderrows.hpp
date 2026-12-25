@@ -13,6 +13,7 @@
 #include "tal/model.hpp"
 #include "tal/path.hpp"
 
+#include "boxed.hpp"
 #include "filter.hpp"
 #include "foldercomparison.hpp"
 #include "folder.hpp"
@@ -30,16 +31,16 @@ public:
     struct Row {
         tal::fs::Entry entry;
         bool up = false;
-        std::optional<tal::fs::Volume> volume;
-        std::optional<Place> place{};
         bool pending = false;
-        std::optional<tal::fs::Binned> binned{};
-        std::optional<tal::archive::Member> member{};
+        bool aged = false;
+        Boxed<tal::fs::Volume> volume{};
+        Boxed<Place> place{};
+        Boxed<tal::fs::Binned> binned{};
+        Boxed<tal::archive::Member> member{};
         std::optional<std::optional<std::uint64_t>> weight{};
         std::string origin{};
-        bool aged = false;
-        std::optional<Hit> hit{};
-        std::optional<Outcome> outcome{};
+        Boxed<Hit> hit{};
+        Boxed<Outcome> outcome{};
         std::shared_ptr<const Difference> difference{};
     };
 

@@ -1155,7 +1155,7 @@ std::optional<tal::fs::Volume> FolderCard::volume_chosen() const {
     if (computer()) {
         if (rows_->rows() == 0) return std::nullopt;
 
-        return rows_->at(std::min(cursor_, rows_->rows() - 1)).volume;
+        return rows_->at(std::min(cursor_, rows_->rows() - 1)).volume.unboxed();
     }
 
     return in_folder() && !recalled_ ? volume_ : std::nullopt;
@@ -1456,7 +1456,7 @@ std::vector<Place> FolderCard::computed() const {
 }
 
 // The place of the network of `row` of this computer, or none.
-std::optional<Place> FolderCard::place(std::size_t row) const { return row < rows_->rows() ? rows_->at(row).place : std::nullopt; }
+std::optional<Place> FolderCard::place(std::size_t row) const { return row < rows_->rows() ? rows_->at(row).place.unboxed() : std::nullopt; }
 
 // Goes into the share `one`, reached with the login the system holds or, when the server refuses
 // it, through the system's window asking for one (`Reaching::Stage::connecting` meanwhile); a
@@ -2540,7 +2540,7 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
             entry.type = tal::fs::Type::folder;
         }
 
-        made.push_back(Rows::Row{std::move(entry), false, std::nullopt, std::move(one)});
+        made.push_back(Rows::Row{.entry = std::move(entry), .place = std::move(one)});
     }
 
     for (const tal::fs::Volume& one : volumes_) {
@@ -2548,10 +2548,10 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
 
         place.where = one.where;
         place.type = tal::fs::Type::folder;
-        made.push_back(Rows::Row{std::move(place), false, one});
+        made.push_back(Rows::Row{.entry = std::move(place), .volume = one});
     }
 
-    for (const Place& one : places_) made.push_back(Rows::Row{{}, false, std::nullopt, one});
+    for (const Place& one : places_) made.push_back(Rows::Row{.entry = {}, .place = one});
 
     if (!computer()) {
         const bool topmost = folder_.root() || folder_.parent().empty() || folder_.parent().same(folder_);
@@ -2559,7 +2559,7 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
 
         up.where = topmost ? tal::Path{} : folder_.parent();
         up.type = tal::fs::Type::folder;
-        made.push_back(Rows::Row{std::move(up), true, std::nullopt});
+        made.push_back(Rows::Row{.entry = std::move(up), .up = true});
     }
 
     std::map<std::string, std::size_t> sent;
@@ -2570,17 +2570,23 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
     if (renaming_)
         for (std::size_t at = 0; at < renaming_->entries.size() && at < outcomes_.size(); ++at) sent.emplace(compared(renaming_->entries[at].where), at);
 
+    if (filter_.empty()) made.reserve(made.size() + entries.size());
+
     for (tal::fs::Entry& one : entries) {
         if (!seen(one) || !filter_.admits(one)) continue;
 
         const tal::fs::Binned* binned = binned_of(one);
         const tal::archive::Member* member = member_of(one);
 
-        made.push_back(Rows::Row{std::move(one), false, std::nullopt, std::nullopt, false, binned != nullptr ? std::optional<tal::fs::Binned>{*binned} : std::nullopt,
-                                 member != nullptr ? std::optional<tal::archive::Member>{*member} : std::nullopt});
+        made.push_back(Rows::Row{.entry = std::move(one)});
+
+        if (binned != nullptr) made.back().binned = *binned;
+
+        if (member != nullptr) made.back().member = *member;
+
         made.back().weight = weight(made.back().entry);
 
-        if (const std::optional<tal::fs::Binned>& held = made.back().binned) {
+        if (const Boxed<tal::fs::Binned>& held = made.back().binned) {
             made.back().origin = origin_said(*held, owner);
             made.back().aged = owner && past_days(*held, aged_days_);
         } else if (delve_) {
@@ -2588,6 +2594,8 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
 
             if (const auto hit = delve_->hits.find(made.back().entry.where.text()); hit != delve_->hits.end()) made.back().hit = hit->second;
         }
+
+        if (sent.empty()) continue;
 
         if (const auto going = sent.find(compared(made.back().entry.where)); going != sent.end()) {
             Outcome outcome = outcomes_[going->second];

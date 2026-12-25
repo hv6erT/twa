@@ -41,6 +41,8 @@ public:
 
     [[nodiscard]] const T* operator->() const noexcept { return held_.get(); }
 
+    [[nodiscard]] std::optional<T> unboxed() const { return held_ != nullptr ? std::optional<T>{*held_} : std::nullopt; }
+
     friend bool operator==(const Boxed& one, const Boxed& other) { return one.held_ == nullptr || other.held_ == nullptr ? one.held_ == other.held_ : *one.held_ == *other.held_; }
 
 private:
