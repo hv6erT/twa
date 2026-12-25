@@ -11,7 +11,12 @@
 #include "tal/fs.hpp"
 #include "tal/geometry.hpp"
 #include "tal/json.hpp"
+#include "tal/path.hpp"
 #include "tal/port.hpp"
+#include "tal/task.hpp"
+#include "tal/trouble.hpp"
+
+#include "backedfiles.hpp"
 
 namespace twa {
 
@@ -95,6 +100,8 @@ public:
     [[nodiscard]] virtual const Card* pointed() const { return nullptr; }
 
     void set_arrow(std::optional<std::size_t> pane);
+
+    [[nodiscard]] tal::Task<Lending> ask_rights(std::string title, tal::Port<tal::fs::Files> files, tal::Trouble met, tal::Path about) const;
 
     [[nodiscard]] std::optional<std::size_t> arrow() const { return arrow_; }
 

@@ -10,6 +10,7 @@
 #include "tal/window.hpp"
 #include "tal/trouble.hpp"
 
+#include "backedfiles.hpp"
 #include "folder.hpp"
 #include "forms.hpp"
 #include "founding.hpp"
@@ -159,7 +160,9 @@ tal::Task<void> LibraryDesk::revert_entries(std::weak_ptr<HistoryCard> card, std
         HistoryEntry back{0, std::chrono::system_clock::now(), found->act, found->steps, number};
 
         try {
-            (void)co_await chronicled(files, root, std::move(back));
+            const tal::Port<tal::fs::Files> backed{std::make_shared<BackedFiles>(files, operations_->elevation())};
+
+            (void)co_await chronicled(backed, root, std::move(back));
         } catch (const tal::Trouble& trouble) {
             why = trouble.what();
         }

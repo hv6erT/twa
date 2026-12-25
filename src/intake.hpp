@@ -30,12 +30,14 @@
 namespace twa {
 
 struct ShelveAsked : tal::Event {
-    ShelveAsked(Operation::Kind how, tal::Port<tal::fs::Files> through, Operation::Shelving made, std::size_t many) : kind(how), files(std::move(through)), shelving(std::move(made)), items(many) {}
+    ShelveAsked(Operation::Kind how, tal::Port<tal::fs::Files> through, Operation::Shelving made, std::size_t many, bool lifted = false)
+        : kind(how), files(std::move(through)), shelving(std::move(made)), items(many), agreed(lifted) {}
 
     Operation::Kind kind;
     tal::Port<tal::fs::Files> files;
     Operation::Shelving shelving;
     std::size_t items;
+    bool agreed;
 };
 
 struct ThrowOutAsked : tal::Event {

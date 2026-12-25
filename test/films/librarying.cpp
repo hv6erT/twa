@@ -11,6 +11,7 @@
 #include "tal/bytes.hpp"
 #include "tal/clipboard.hpp"
 #include "tal/desktop.hpp"
+#include "tal/elevation.hpp"
 #include "tal/document.hpp"
 #include "tal/fs.hpp"
 #include "tal/key.hpp"
@@ -1422,6 +1423,82 @@ TRIAL("Library: removed from its options by its name, the files kept, .twa to th
 
         scene.press(Key{Code::escape});
     }
+}
+
+// A folder the person may not change: founding asks in a window, "As administrator" with the focus.
+// Cancel leaves the card with why and nothing on the disk; agreed to, the library is founded
+// through the helper and the card closes. A change of its options asks the same way.
+TRIAL("Library: founded and its options changed as administrator") {
+    Desk desk;
+    Scene scene{{.screen = {120, 44}}};
+
+    stock_films(desk);
+    desk.slow->guarded = {"/home/Filmy"};
+
+    const auto elevation = std::make_shared<tal::fs::ScriptedElevation>(desk.memory);
+    Shown shown{desk, scene, desk.slow};
+
+    shown.screen->set_elevation(tal::Port<tal::fs::Elevation>{elevation});
+    shown.folder().go(Path{"/home/Filmy"});
+    settle(desk, scene);
+    scene.press(*tal::Key::from_string("Alt+B"));
+    settle(desk, scene);
+
+    OUGHT(shown.founding() != nullptr);
+
+    if (shown.founding() == nullptr) return;
+
+    shown.founding()->found_as_chosen();
+    settle(desk, scene);
+    settle(desk, scene);
+
+    OUGHT(scene.where(twa::said::forms::answers::elevate::text()).has_value());
+
+    scene.press(Key{Code::escape});
+    settle(desk, scene);
+    settle(desk, scene);
+
+    OUGHT(shown.founding() != nullptr && !shown.founding()->busy());
+    SAME(shown.founding()->trouble(), twa::said::operations::no_rights("/home/Filmy"));
+    OUGHT(shelf_in(desk, "/home/Filmy").found == Found::none);
+    SAME(elevation->started, std::size_t{0});
+
+    shown.founding()->found_as_chosen();
+    settle(desk, scene);
+    settle(desk, scene);
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+    settle(desk, scene);
+
+    OUGHT(shown.founding() == nullptr);
+    OUGHT(shelf_in(desk, "/home/Filmy").found == Found::library);
+    SAME(elevation->started, std::size_t{1});
+
+    shown.folder().go(Path{"/home/Filmy/Heat (1995)"});
+    settle(desk, scene);
+    shown.screen->commands().find("menu")->run();
+    settle(desk, scene);
+    scene.press(Key{Code::escape});
+    settle(desk, scene);
+    shown.screen->commands().find("library-options")->run();
+    settle(desk, scene);
+
+    auto& view = dynamic_cast<twa::OptionsView&>(*shown.screen->workspace().active()->view());
+
+    view.list()->focus();
+    view.list()->current = std::size_t{11};
+    scene.press(*tal::Key::from_string("Space"));
+    settle(desk, scene);
+    settle(desk, scene);
+
+    OUGHT(!shelf_in(desk, "/home/Filmy").library.certain);
+    OUGHT(scene.where(twa::said::forms::answers::elevate::text()).has_value());
+
+    scene.press(Key{Code::enter});
+    settle(desk, scene);
+    settle(desk, scene);
+
+    OUGHT(shelf_in(desk, "/home/Filmy").library.certain);
 }
 
 // K. `.twa` among entries: the first folder (or link to one) of that name, a file of it no; the

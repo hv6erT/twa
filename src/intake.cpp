@@ -2185,14 +2185,19 @@ tal::Task<void> Intake::find_album_adds(Item one, Furnished& made) {
 
 // The steps that carry `arrivals`, the `many` items chosen, into the library, told for the queue
 // (`ShelveAsked`), a tidying under review; when they cannot be worked out, why (`IntakeStopped`).
+// What furnishes them is written into the library's trash at once, with the rights of an
+// administrator where the person agrees to them (`RightsAsked`): then the steps go with them too.
 tal::Task<void> Intake::shelve(std::vector<Arrival> arrivals, std::size_t many) {
     Operation::Shelving made;
     std::string trouble;
 
     co_await keep_decisions();
 
+    const auto asking = std::make_shared<AskingFiles>(files_, said::intake::title(std::string{root_.name()}));
+    const tal::Hook relayed = asking->on<RightsAsked>([this](RightsAsked& what) { bell_.ring(what); });
+
     try {
-        made = co_await shelving_of(files_, root_, library_, kind_, std::move(arrivals), rules_, sieve_, this_year(clock_), clock_, reviewing_ && reports_.junk);
+        made = co_await shelving_of(tal::Port<tal::fs::Files>{asking}, root_, library_, kind_, std::move(arrivals), rules_, sieve_, this_year(clock_), clock_, reviewing_ && reports_.junk);
     } catch (const tal::Trouble& one) {
         trouble = one.what();
     }
@@ -2208,7 +2213,7 @@ tal::Task<void> Intake::shelve(std::vector<Arrival> arrivals, std::size_t many) 
     made.tidying = reviewing_;
     made.items = many;
 
-    ShelveAsked asked{kind_, files_, std::move(made), many};
+    ShelveAsked asked{kind_, files_, std::move(made), many, asking->agreed()};
 
     bell_.ring(asked);
 }

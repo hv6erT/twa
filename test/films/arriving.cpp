@@ -13,6 +13,7 @@
 #include "tal/controls.hpp"
 #include "tal/desktop.hpp"
 #include "tal/document.hpp"
+#include "tal/elevation.hpp"
 #include "tal/fs.hpp"
 #include "tal/key.hpp"
 #include "tal/path.hpp"
@@ -1605,6 +1606,51 @@ TRIAL("Arriving: a furnished poster gives way to one standing there") {
     SAME(going->stage(), twa::Stage::done);
     SAME(text_at(desk, "/Filmy/Alien (1979)/poster.jpg"), std::string{"standing"});
     OUGHT(!on_disk(desk, staged.text()));
+}
+
+// A film furnished with a poster into a library the person may not change: what furnishes it goes
+// into the library's trash ahead of the steps, so a window asks before anything is queued. Cancel
+// carries nothing in and says why at the foot; agreed to there, the steps ask for nothing more.
+TRIAL("Arriving: furnished in a library only an administrator may change") {
+    Desk desk;
+    Scene scene{{.screen = {140, 44}}};
+
+    furnish(desk);
+    script_films(desk);
+    desk.write_file("/Oczekujące/Heat.1995.mkv", "h");
+    desk.slow->guarded = {"/Filmy"};
+
+    const auto elevation = std::make_shared<tal::fs::ScriptedElevation>(desk.memory);
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
+
+    shown.screen->set_elevation(tal::Port<tal::fs::Elevation>{elevation});
+
+    for (const Key answer : {Key{Code::escape}, Key{Code::enter}}) {
+        shown.paste({"Heat.1995.mkv"}, true);
+
+        OUGHT(shown.window() != nullptr);
+
+        scene.press(*tal::Key::from_string("Ctrl+Enter"));
+        shown.settle();
+
+        OUGHT(shown.window() == nullptr);
+        OUGHT(scene.where(twa::said::forms::answers::elevate::text()).has_value());
+
+        scene.press(answer);
+        shown.settle();
+
+        if (answer != Key{Code::escape}) break;
+
+        SAME(elevation->started, std::size_t{0});
+        OUGHT(shown.screen->operations().all().empty());
+        OUGHT(scene.where(twa::said::intake::stopped(twa::said::operations::no_rights("/Filmy/.twa/trash")).substr(0, 40)).has_value());
+    }
+
+    SAME(elevation->started, std::size_t{1});
+    OUGHT(shown.screen->operations().all().size() == 1 && shown.screen->operations().all().back()->stage() == twa::Stage::done);
+    SAME(text_at(desk, "/Filmy/Heat (1995)/Heat (1995).mkv"), std::string{"h"});
+    SAME(text_at(desk, "/Filmy/Heat (1995)/poster.jpg"), std::string{twa::pictures::tmdb});
+    OUGHT(!on_disk(desk, "/Oczekujące/Heat.1995.mkv"));
 }
 
 // W8d. What comes in is furnished as it goes: a film the source names gets its poster, its

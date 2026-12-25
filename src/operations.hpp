@@ -313,6 +313,12 @@ private:
 
     enum class Passage { go, again, skipped };
 
+    struct Aside {
+        bool binned = false;
+        bool lifted = false;
+        bool skipped = false;
+    };
+
     void start();
 
     void go_on();
@@ -334,6 +340,8 @@ private:
     tal::Task<void> log_step(std::size_t step, bool doing);
 
     tal::Task<void> count_bytes();
+
+    tal::Task<void> make_target();
 
     tal::Task<void> place(tal::fs::Entry source, tal::Path folder);
 
@@ -361,8 +369,7 @@ private:
 
     [[nodiscard]] bool furnishing(const tal::fs::Entry& one) const;
 
-
-    tal::Task<void> carry(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how);
+    tal::Task<void> carry(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how, bool lift);
 
     tal::Task<void> unpack_planned();
 
@@ -372,7 +379,7 @@ private:
 
     tal::Task<bool> keep_refused(const tal::archive::Archive& archive, const std::vector<tal::archive::Change>& changes);
 
-    tal::Task<void> put_in_place(tal::Path made, tal::Path place, bool keep_old);
+    tal::Task<void> put_in_place(tal::Path made, tal::Path place, bool keep_old, bool lift);
 
     void forget_lock();
 
@@ -384,7 +391,9 @@ private:
 
     tal::Task<void> throw_away(std::size_t at, bool trash);
 
-    tal::Task<bool> throw_aside(tal::fs::Entry target);
+    tal::Task<Aside> throw_aside(tal::fs::Entry target);
+
+    tal::Task<void> displace(tal::fs::Entry target);
 
     tal::Task<bool> allow_readonly(tal::fs::Entry one, Answer doing, std::size_t inside);
 
@@ -393,6 +402,8 @@ private:
     tal::Task<void> clear_readonly(const tal::fs::Entry& one);
 
     [[nodiscard]] tal::Task<Refusal> refusal_of(tal::Kind kind, std::string said, tal::Path where) const;
+
+    [[nodiscard]] tal::Task<bool> lift_or_fail(tal::Path concerned, tal::Kind kind, std::string said, tal::Path where);
 
     [[nodiscard]] tal::Task<Answer> settle_refusal(tal::fs::Entry concerned, Refusal refusal, std::vector<Answer> offered);
 
@@ -430,6 +441,7 @@ private:
     Kind kind_;
     tal::Port<tal::fs::Files> files_;
     std::optional<tal::Port<tal::fs::Files>> lifted_;
+    tal::Port<tal::fs::Files> backed_;
     bool lifting_ = false;
     std::vector<tal::fs::Entry> sources_;
     std::optional<tal::Path> target_;
@@ -440,6 +452,7 @@ private:
     struct Unpack {
         tal::archive::Pick pick;
         tal::fs::Conflict how = tal::fs::Conflict::fail;
+        bool lift = false;
         Trace trace;
     };
 

@@ -16,6 +16,7 @@
 #include "tal/trouble.hpp"
 
 #include "archiving.hpp"
+#include "backedfiles.hpp"
 #include "item.hpp"
 #include "library.hpp"
 #include "renaming.hpp"
@@ -106,10 +107,10 @@ tal::Task<Refusal> judged_refusal(tal::Port<tal::fs::Files> files, bool lifting,
 }
 
 // While it lives, the files of the operation are those of the helper with the rights of an
-// administrator (`lifted_`), when `lift` says so; then its own again.
+// administrator (`lifted_`), when `lift` says so; then those it had before again.
 class Operation::Lent {
 public:
-    Lent(Operation& one, bool lift) : one_(one), own_(one.files_), lent_(lift && one.lifted_) {
+    Lent(Operation& one, bool lift) : one_(one), own_(one.files_), lifting_(one.lifting_), lent_(lift && one.lifted_) {
         if (!lent_) return;
 
         one_.files_ = *one_.lifted_;
@@ -123,12 +124,13 @@ public:
         if (!lent_) return;
 
         one_.files_ = own_;
-        one_.lifting_ = false;
+        one_.lifting_ = lifting_;
     }
 
 private:
     Operation& one_;
     tal::Port<tal::fs::Files> own_;
+    bool lifting_;
     bool lent_;
 };
 
@@ -304,7 +306,6 @@ std::size_t Operation::total() const {
     return replaying() ? steps_.size() : sources_.size();
 }
 
-// Whether the operation came to an end: done, failed or cancelled.
 // Whether this is a copy out of an archive: its sources all lie in one folder of an archive. It is
 // unpacked in one pass through the archive (`unpack_planned`), after the way is cleared for every
 // entry.
@@ -316,6 +317,7 @@ bool Operation::unpacking() const {
     return within_archive(sources_.front().where) && std::all_of(sources_.begin(), sources_.end(), [&folder](const tal::fs::Entry& one) { return one.where.parent().same(folder); });
 }
 
+// Whether the operation came to an end: done, failed or cancelled.
 bool Operation::finished() const { return stage_ == Stage::done || stage_ == Stage::failed || stage_ == Stage::cancelled; }
 
 // The bytes done so far: those of the sources finished and of the one under way, never more than
@@ -640,6 +642,7 @@ std::vector<tal::Path> Operation::occupied() const {
 
 // Starts the work: the count first, then the sources one by one.
 void Operation::start() {
+    backed_ = files_;
     stage_ = Stage::counting;
     tell_changed();
     scope_.run(work());
@@ -712,6 +715,10 @@ tal::Task<void> Operation::work() {
         else stage_ = Stage::running;
 
         tell_changed();
+
+        tal::Task<void> readying = make_target();
+
+        co_await std::move(readying);
 
         if (kind_ == Kind::archive || kind_ == Kind::pack) {
             tal::Task<void> writing = kind_ == Kind::archive ? rewrite_archive() : pack_archive();
@@ -846,7 +853,7 @@ tal::Task<void> Operation::work() {
         if (log_ != nullptr) {
             try {
                 const tal::Path file = log_file(root_, *log_);
-                tal::Task<void> removing = files_->remove(file);
+                tal::Task<void> removing = backed_->remove(file);
 
                 co_await std::move(removing);
             } catch (const tal::Trouble&) {
@@ -867,12 +874,12 @@ tal::Task<void> Operation::work() {
                 if (failing) log_->trouble = troubles_.empty() ? std::string{} : troubles_.back();
 
                 const tal::Path file = log_file(root_, *log_);
-                tal::Task<void> writing = files_->write(file, tal::bytes(tal::json::written(log_->saved(), true)));
+                tal::Task<void> writing = backed_->write(file, tal::bytes(tal::json::written(log_->saved(), true)));
 
                 co_await std::move(writing);
             } else {
                 const tal::Path file = log_file(root_, *log_);
-                tal::Task<void> removing = files_->remove(file);
+                tal::Task<void> removing = backed_->remove(file);
 
                 co_await std::move(removing);
             }
@@ -903,18 +910,19 @@ tal::Task<void> Operation::log_step(std::size_t step, bool doing) {
 
     try {
         const tal::Path file = log_file(root_, *log_);
-        tal::Task<void> writing = files_->write(file, tal::bytes(tal::json::written(log_->saved(), true)));
+        tal::Task<void> writing = backed_->write(file, tal::bytes(tal::json::written(log_->saved(), true)));
 
         co_await std::move(writing);
     } catch (const tal::Trouble&) {
     }
 }
 
-// Carries out the steps of the log not done, in order: a folder to clear (`clear_step`), a step done
-// already (`found_done`), else the step itself (`carry_out_step`) once its target is free (`clear_way`).
-// The steps done before that no record of the journal has are traced first; then each step done is
-// traced as it goes, and noted so in the log. A step that fails asks whether to try it again, skip
-// it (and the steps inside its target) or stop, the log keeping why.
+// Carries out the steps of the log not done, in order: a folder to clear (`clear_step`), a step
+// done already (`found_done`), else the step itself (`carry_out_step`) once its target is free
+// (`clear_way`). The steps done before that no record of the journal has are traced first; then
+// each step done is traced as it goes, and noted so in the log. A step that fails asks whether to
+// try it again (also with the rights of an administrator, `settle_refusal`), skip it (and the steps
+// inside its target) or stop, the log keeping why.
 tal::Task<void> Operation::finish_log() {
     for (TidyStep& step : log_->steps)
         if (step.done && !step.doing && !step.skipped && !step.noted) {
@@ -923,13 +931,16 @@ tal::Task<void> Operation::finish_log() {
             step.noted = true;
         }
 
-    tal::Task<void> noting = write_log(files_, root_, *log_);
+    tal::Task<void> noting = write_log(backed_, root_, *log_);
 
     co_await std::move(noting);
 
     std::size_t at = 0;
+    bool lift = false;
 
     while (at < log_->steps.size()) {
+        const bool lifting = std::exchange(lift, false);
+
         if (log_->steps[at].done) {
             ++at;
 
@@ -942,7 +953,7 @@ tal::Task<void> Operation::finish_log() {
         tell_changed();
 
         if (log_->steps[at].deed == TidyStep::Deed::clear) {
-            tal::Task<void> clearing = clear_step(files_, root_, *log_, log_->steps[at]);
+            tal::Task<void> clearing = clear_step(files_, backed_, root_, *log_, log_->steps[at]);
 
             co_await std::move(clearing);
             ++done_;
@@ -951,7 +962,7 @@ tal::Task<void> Operation::finish_log() {
             continue;
         }
 
-        tal::Task<bool> finding = found_done(files_, root_, *log_, log_->steps[at]);
+        tal::Task<bool> finding = found_done(files_, backed_, root_, *log_, log_->steps[at]);
         bool went = co_await std::move(finding);
 
         if (!went) {
@@ -968,14 +979,19 @@ tal::Task<void> Operation::finish_log() {
             }
 
             std::string failed;
+            tal::Kind kind = tal::Kind::other;
+            tal::Path refused;
 
             try {
-                tal::Task<void> stepping = carry_out_step(files_, root_, *log_, log_->steps[at]);
+                const Lent lent{*this, lifting};
+                tal::Task<void> stepping = carry_out_step(files_, backed_, root_, *log_, log_->steps[at]);
 
                 co_await std::move(stepping);
                 went = true;
             } catch (const tal::Trouble& why) {
                 failed = why.what();
+                kind = why.kind();
+                refused = tal::Path{why.where()};
             }
 
             if (!went) {
@@ -983,11 +999,17 @@ tal::Task<void> Operation::finish_log() {
 
                 concerned.where = log_->steps[at].from.empty() ? log_->steps[at].to : log_->steps[at].from;
 
-                const Question asking{Question::Concern::trouble, concerned, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}};
-                tal::Task<Answer> settling = settle_question(asking);
+                tal::Task<Refusal> judging = refusal_of(kind, failed, refused.empty() ? concerned.where : refused);
+                const Refusal refusal = co_await std::move(judging);
+
+                failed = refusal.said;
+
+                tal::Task<Answer> settling = settle_refusal(concerned, refusal, {Answer::retry, Answer::skip, Answer::abort});
                 const Answer chosen = co_await std::move(settling);
 
-                if (chosen == Answer::retry) continue;
+                lift = chosen == Answer::elevate;
+
+                if (lift || chosen == Answer::retry) continue;
 
                 troubles_.push_back(failed);
 
@@ -996,7 +1018,7 @@ tal::Task<void> Operation::finish_log() {
                 skipped_.push_back(concerned.where);
                 skip_from(at);
 
-                tal::Task<void> writing = write_log(files_, root_, *log_);
+                tal::Task<void> writing = write_log(backed_, root_, *log_);
 
                 co_await std::move(writing);
                 ++done_;
@@ -1013,7 +1035,7 @@ tal::Task<void> Operation::finish_log() {
 
             carried_step.noted = true;
 
-            tal::Task<void> writing = write_log(files_, root_, *log_);
+            tal::Task<void> writing = write_log(backed_, root_, *log_);
 
             co_await std::move(writing);
         }
@@ -1079,7 +1101,7 @@ tal::Task<Operation::Passage> Operation::clear_way(std::size_t at) {
         }
     }
 
-    tal::Task<void> writing = write_log(files_, root_, *log_);
+    tal::Task<void> writing = write_log(backed_, root_, *log_);
 
     co_await std::move(writing);
 
@@ -1102,9 +1124,9 @@ void Operation::skip_from(std::size_t at) {
     }
 }
 
-// Takes back the steps of the log that were done or begun, the last first (`take_step_back`), the log
-// written after each; a step that will not go back asks whether to try it again, leave it as it is
-// or stop, the log kept with why.
+// Takes back the steps of the log that were done or begun, the last first (`take_step_back`), the
+// log written after each; a step that will not go back asks whether to try it again (also with the
+// rights of an administrator, `settle_refusal`), leave it as it is or stop, the log kept with why.
 tal::Task<void> Operation::take_back_log() {
     for (std::size_t at = log_->steps.size(); at-- > 0;) {
         if (!log_->steps[at].done && !log_->steps[at].doing) continue;
@@ -1114,27 +1136,41 @@ tal::Task<void> Operation::take_back_log() {
         current_ = std::string{(next.to.empty() ? next.from : next.to).name()};
         tell_changed();
 
+        bool lift = false;
+
         for (;;) {
             std::string failed;
+            tal::Kind kind = tal::Kind::other;
+            tal::Path refused;
 
             try {
-                tal::Task<void> stepping = take_step_back(files_, log_->steps[at]);
+                const Lent lent{*this, lift};
+                tal::Task<void> stepping = take_step_back(files_, backed_, log_->steps[at]);
 
                 co_await std::move(stepping);
 
                 break;
             } catch (const tal::Trouble& why) {
                 failed = why.what();
+                kind = why.kind();
+                refused = tal::Path{why.where()};
             }
 
             tal::fs::Entry concerned;
 
             concerned.where = log_->steps[at].to.empty() ? log_->steps[at].from : log_->steps[at].to;
 
-            tal::Task<Answer> settling = settle_question(Question{Question::Concern::trouble, concerned, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}});
+            tal::Task<Refusal> judging = refusal_of(kind, failed, refused.empty() ? concerned.where : refused);
+            const Refusal refusal = co_await std::move(judging);
+
+            failed = refusal.said;
+
+            tal::Task<Answer> settling = settle_refusal(concerned, refusal, {Answer::retry, Answer::skip, Answer::abort});
             const Answer chosen = co_await std::move(settling);
 
-            if (chosen == Answer::retry) continue;
+            lift = chosen == Answer::elevate;
+
+            if (lift || chosen == Answer::retry) continue;
 
             troubles_.push_back(failed);
 
@@ -1145,7 +1181,7 @@ tal::Task<void> Operation::take_back_log() {
             break;
         }
 
-        tal::Task<void> writing = write_log(files_, root_, *log_);
+        tal::Task<void> writing = write_log(backed_, root_, *log_);
 
         co_await std::move(writing);
         ++done_;
@@ -1300,6 +1336,45 @@ tal::Task<void> Operation::count_bytes() {
     }
 }
 
+// Makes the folder a copy, a move or a packing goes into when it is not there; refused for want of
+// rights, with those of an administrator once agreed to (`lift_or_fail`). One that cannot be made
+// ends the operation as failed, with why.
+tal::Task<void> Operation::make_target() {
+    if (!target_ || (kind_ != Kind::copy && kind_ != Kind::move && kind_ != Kind::restore && kind_ != Kind::pack)) co_return;
+
+    const tal::Path folder_to = kind_ == Kind::pack ? target_->parent() : *target_;
+    bool lift = false;
+
+    for (;;) {
+        std::string failed;
+        tal::Kind kind = tal::Kind::other;
+        tal::Path refused;
+
+        try {
+            const Lent lent{*this, lift};
+            tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(folder_to);
+
+            if (!(co_await std::move(looking)).has_value()) {
+                tal::Task<void> making = files_->make(folder_to);
+
+                co_await std::move(making);
+            }
+
+            co_return;
+        } catch (const tal::Trouble& why) {
+            failed = why.what();
+            kind = why.kind();
+            refused = tal::Path{why.where()};
+        }
+
+        tal::Task<bool> asking = lift_or_fail(folder_to, kind, failed, refused);
+
+        if (!co_await std::move(asking)) throw Halted{true};
+
+        lift = true;
+    }
+}
+
 // The step `at` of what the operation fetches, its bytes counted as they come. A step a pause cuts
 // short (`Fetching::cut`, a download) runs on its own and stops at the pause; once resumed it runs
 // again and goes on from where it stood. Another rests inside while paused. A trouble ends the
@@ -1404,12 +1479,13 @@ tal::Task<void> Operation::place_as(tal::fs::Entry source, tal::Path to) {
     tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(to);
     const std::optional<tal::fs::Entry> there = co_await std::move(looking);
     tal::fs::Conflict how = tal::fs::Conflict::fail;
+    bool lift = false;
 
     // What twa furnished gives way to what stands there without a question: the person never
     // chose it, nor knows where it waited. It leaves the library's trash all the same.
     if (there && furnishing(source)) {
         try {
-            tal::Task<void> removing = files_->remove(source.where, tal::fs::Removing{false, false});
+            tal::Task<void> removing = backed_->remove(source.where, tal::fs::Removing{false, false});
 
             co_await std::move(removing);
         } catch (const tal::Trouble&) {
@@ -1438,14 +1514,23 @@ tal::Task<void> Operation::place_as(tal::fs::Entry source, tal::Path to) {
                 co_return;
             }
             case Answer::replace: {
-                tal::Task<bool> displacing = throw_aside(*there);
-                const bool binned = co_await std::move(displacing);
+                tal::Task<Aside> displacing = throw_aside(*there);
+                const Aside went = co_await std::move(displacing);
 
-                how = binned ? tal::fs::Conflict::fail : tal::fs::Conflict::replace;
+                if (went.skipped) {
+                    skipped_.push_back(source.where);
+
+                    co_return;
+                }
+
+                // The file there went with the rights of an administrator, so what takes its place
+                // needs them too: the question is not asked twice.
+                lift = went.lifted;
+                how = went.binned ? tal::fs::Conflict::fail : tal::fs::Conflict::replace;
 
                 // Replaced for good, a file read-only or of the system is asked about first, and
                 // loses its read-only mark (a refusal then shows in the carrying).
-                if (!binned) {
+                if (!went.binned) {
                     tal::Task<bool> allowing = allow_readonly(*there, Answer::replace, 0);
 
                     if (!co_await std::move(allowing)) co_return;
@@ -1472,7 +1557,7 @@ tal::Task<void> Operation::place_as(tal::fs::Entry source, tal::Path to) {
         }
     }
 
-    tal::Task<void> carrying = carry(source, to, how);
+    tal::Task<void> carrying = carry(source, to, how, lift);
 
     co_await std::move(carrying);
 }
@@ -1483,7 +1568,7 @@ tal::Task<void> Operation::place_as(tal::fs::Entry source, tal::Path to) {
 tal::Task<void> Operation::remove_emptied() {
     for (const tal::Path& one : emptied_) {
         try {
-            tal::Task<void> removing = files_->remove(one, tal::fs::Removing{false, false});
+            tal::Task<void> removing = backed_->remove(one, tal::fs::Removing{false, false});
 
             co_await std::move(removing);
         } catch (const tal::Trouble&) {
@@ -1531,7 +1616,7 @@ tal::Task<void> Operation::merge(tal::fs::Entry source, tal::Path to) {
     if (kind_ != Kind::move) co_return;
 
     try {
-        tal::Task<void> removing = files_->remove(source.where, tal::fs::Removing{false, false});
+        tal::Task<void> removing = backed_->remove(source.where, tal::fs::Removing{false, false});
 
         co_await std::move(removing);
     } catch (const tal::Trouble&) {
@@ -1546,19 +1631,18 @@ bool Operation::furnishing(const tal::fs::Entry& one) const { return shelving_ &
 // there (into a folder made when it is gone; one of a library's trash by a move), leaving a trace;
 // a move into a library's trash is noted in its ledger first (`note_aside`); a trouble asks whether
 // to try again (also with the rights of an administrator, `settle_refusal`), skip the entry or
-// stop. What a coming in furnishes, written first into the library's trash, moves out of it even in
-// a copy, so that no copy of it stays there.
-tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how) {
+// stop; with `lift`, it goes with those rights from the first. What a coming in furnishes, written
+// first into the library's trash, moves out of it even in a copy, so that no copy of it stays
+// there.
+tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how, bool lift) {
     const bool copying_it = (kind_ == Kind::copy || kind_ == Kind::sync) && !furnishing(source);
     const bool kept_aside = library_of_aside(source.where).has_value();
 
     if (planning_) {
-        unpacks_.push_back(Unpack{tal::archive::Pick{source.where, to}, how, Trace{Deed::copied, source.where, to, {}, {}, {}}});
+        unpacks_.push_back(Unpack{tal::archive::Pick{source.where, to}, how, lift, Trace{Deed::copied, source.where, to, {}, {}, {}}});
 
         co_return;
     }
-
-    bool lift = false;
 
     for (;;) {
         std::string failed;
@@ -1585,7 +1669,7 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
 
                 co_await std::move(copying);
             } else {
-                tal::Task<void> noting = note_aside(files_, source.where, to);
+                tal::Task<void> noting = note_aside(backed_, source.where, to);
 
                 co_await std::move(noting);
 
@@ -1630,29 +1714,35 @@ tal::Task<void> Operation::carry(const tal::fs::Entry& source, const tal::Path& 
     }
 }
 
-// What a copy out of an archive planned (`carry`, the way cleared for every entry), unpacked in
-// one pass through the archive for each way of meeting what stands there (where something stood,
-// it was thrown aside first, unless the trash was missing and the way is to replace it), its bytes
-// counted as they come; then every entry is done, with its trace. A trouble asks whether to try
-// again, skip what is left or stop: the pass that failed leaves nothing of itself behind.
+// What a copy out of an archive planned (`carry`, the way cleared for every entry), unpacked in one
+// pass through the archive for each way of meeting what stands there (where something stood, it was
+// thrown aside first, unless the trash was missing and the way is to replace it), its bytes counted
+// as they come; then every entry is done, with its trace. A trouble asks whether to try again (also
+// with the rights of an administrator, `settle_refusal`), skip what is left or stop: the pass that
+// failed leaves nothing of itself behind.
 tal::Task<void> Operation::unpack_planned() {
     for (const tal::fs::Conflict how : {tal::fs::Conflict::fail, tal::fs::Conflict::replace}) {
         std::vector<tal::archive::Pick> picks;
         std::vector<Trace> traced;
+        bool lift = false;
 
         for (const Unpack& one : unpacks_) {
             if (one.how != how) continue;
 
             picks.push_back(one.pick);
             traced.push_back(one.trace);
+            lift = lift || one.lift;
         }
 
         if (picks.empty()) continue;
 
         for (;;) {
             std::string failed;
+            tal::Kind kind = tal::Kind::other;
+            tal::Path refused_at;
 
             try {
+                const Lent lent{*this, lift};
                 tal::Task<std::optional<tal::archive::Archive>> finding = archive_of(files_, picks.front().inner);
                 const std::optional<tal::archive::Archive> archive = co_await std::move(finding);
 
@@ -1687,14 +1777,31 @@ tal::Task<void> Operation::unpack_planned() {
 
                 break;
             } catch (const tal::Trouble& why) {
-                // A member locked by another password than the one the archive was opened with.
-                failed = why.kind() == tal::Kind::denied ? said::archive::wrong_password() : std::string{why.what()};
+                failed = why.what();
+                kind = why.kind();
+                refused_at = tal::Path{why.where()};
             }
 
             progress_.reset();
 
-            tal::Task<Answer> settling = settle_question(Question{Question::Concern::trouble, sources_.front(), std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}});
+            // Refused outside the archive, a place it goes to takes no writing; refused in it, a
+            // member is locked by another password than the one the archive was opened with.
+            const std::optional<tal::Path> unpacked_from = archive_along(picks.front().inner);
+
+            if (kind == tal::Kind::denied && (refused_at.empty() || (unpacked_from && (refused_at.same(*unpacked_from) || refused_at.within(*unpacked_from))))) {
+                failed = said::archive::wrong_password();
+                kind = tal::Kind::other;
+            }
+
+            tal::Task<Refusal> judging = refusal_of(kind, failed, refused_at);
+            const Refusal refusal = co_await std::move(judging);
+
+            failed = refusal.said;
+
+            tal::Task<Answer> settling = settle_refusal(sources_.front(), refusal, {Answer::retry, Answer::skip, Answer::abort});
             const Answer chosen = co_await std::move(settling);
+
+            lift = chosen == Answer::elevate;
 
             if (chosen == Answer::abort) throw Halted{true};
 
@@ -1716,7 +1823,8 @@ tal::Task<void> Operation::unpack_planned() {
 // cleared as for a copy, and then removed from the archive; what is added is asked about where a
 // name in the archive is taken (`plan_additions`), and members that cannot be carried over are
 // asked about (`keep_refused`). The new version is written beside the archive and takes its place
-// (`put_in_place`); what was moved in is thrown away last. The bytes are counted as they are
+// (`put_in_place`); what was moved in is thrown away last. Refused for want of rights, it may be
+// written with those of an administrator (`lift_or_fail`). The bytes are counted as they are
 // written.
 tal::Task<void> Operation::rewrite_archive() {
     Rewrite& job = *rewrite_;
@@ -1792,30 +1900,61 @@ tal::Task<void> Operation::rewrite_archive() {
     progress_ = std::make_shared<tal::Progress>();
     tell_changed();
 
-    try {
-        tal::Task<std::vector<tal::archive::Member>> writing = archive->rewritten(changes, made, files_, progress_.get());
+    bool lift = false;
 
-        left = co_await std::move(writing);
-    } catch (const tal::Trouble& why) {
-        failed = why.what();
+    for (;;) {
+        tal::Kind kind = tal::Kind::other;
+        tal::Path refused;
+
+        failed.clear();
+
+        try {
+            const Lent lent{*this, lift};
+
+            // An archive writes through the files it was opened with.
+            if (lift) {
+                tal::Task<std::optional<tal::archive::Archive>> opening = archive_of(files_, job.archive);
+
+                archive = co_await std::move(opening);
+
+                if (!archive) throw tal::Trouble{tal::Kind::missing, said::operations::archive_gone(), job.archive.text()};
+            }
+
+            tal::Task<std::vector<tal::archive::Member>> writing = archive->rewritten(changes, made, files_, progress_.get());
+
+            left = co_await std::move(writing);
+
+            break;
+        } catch (const tal::Trouble& why) {
+            failed = why.what();
+            kind = why.kind();
+            refused = tal::Path{why.where()};
+        }
+
+        // Refused at the archive itself, it is what lies in it that will not be read.
+        if (refused.same(job.archive)) kind = tal::Kind::other;
+
+        tal::Task<bool> asking_rights = lift_or_fail(job.archive, kind, failed, refused);
+
+        if (!co_await std::move(asking_rights)) {
+            progress_.reset();
+
+            throw Halted{true};
+        }
+
+        lift = true;
+        progress_ = std::make_shared<tal::Progress>();
     }
 
-    if (progress_ != nullptr) partial_ += progress_->done();
-
+    partial_ += progress_->done();
     progress_.reset();
-
-    if (!failed.empty()) {
-        troubles_.push_back(failed);
-
-        throw Halted{true};
-    }
 
     for (const tal::archive::Member& one : left) {
         skipped_.push_back(job.archive / one.name.stored());
         troubles_.push_back(said::operations::refused_member(std::string{one.name.stored()}, refusal_said(one.refusal)));
     }
 
-    tal::Task<void> placing = put_in_place(made, job.archive, job.keep_old);
+    tal::Task<void> placing = put_in_place(made, job.archive, job.keep_old, lift);
 
     co_await std::move(placing);
 
@@ -1918,71 +2057,53 @@ tal::Task<bool> Operation::keep_refused(const tal::archive::Archive& archive, co
 
 // The archive written anew at `made` put in the place of `place`: the old version thrown into the
 // trash first (`keep_old`; where there is no trash, the operation asks whether to delete it for
-// good instead), or deleted for good; then the new one moved into its place. A failure on the way
-// gives the old version its place back and takes the new one away. The traces: the old version
-// thrown away and the new one come in (as if given back from the trash, so that undoing throws it
-// there and redoing gives it back); deleted for good, nothing that can be undone.
-tal::Task<void> Operation::put_in_place(tal::Path made, tal::Path place, bool keep_old) {
+// good instead), or deleted for good; then the new one moved into its place, with the rights of an
+// administrator from the first when `lift`, or once refused without them (`lift_or_fail`). A
+// failure on the way gives the old version its place back and takes the new one away. The traces:
+// the old version thrown away and the new one come in (as if given back from the trash, so that
+// undoing throws it there and redoing gives it back); deleted for good, nothing that can be undone.
+tal::Task<void> Operation::put_in_place(tal::Path made, tal::Path place, bool keep_old, bool lift) {
     std::optional<tal::Path> kept;
-    std::string failed;
 
-    const auto take_away = [this, made]() -> tal::Task<void> {
+    for (;;) {
+        std::string failed;
+        tal::Kind kind = tal::Kind::other;
+        tal::Path refused;
+        bool throwing_old = false;
+
+        kept.reset();
+
         try {
-            tal::Task<void> removing = files_->remove(made, tal::fs::Removing{false, false});
+            const Lent lent{*this, lift};
 
-            co_await std::move(removing);
-        } catch (const tal::Trouble&) {
-        }
-    };
+            throwing_old = keep_old;
 
-    while (keep_old) {
-        try {
-            tal::Task<tal::fs::Trashed> throwing = files_->trash(place);
+            if (keep_old) {
+                tal::Task<tal::fs::Trashed> throwing = files_->trash(place);
 
-            kept = (co_await std::move(throwing)).kept;
+                kept = (co_await std::move(throwing)).kept;
+            } else {
+                tal::Task<void> removing = files_->remove(place, tal::fs::Removing{false, false});
+
+                co_await std::move(removing);
+            }
+
+            throwing_old = false;
+
+            tal::Task<void> moving = files_->move(made, place, tal::fs::Moving{tal::fs::Conflict::fail});
+
+            co_await std::move(moving);
 
             break;
         } catch (const tal::Trouble& why) {
             failed = why.what();
-
-            if (why.kind() != tal::Kind::unsupported) break;
+            kind = why.kind();
+            refused = tal::Path{why.where()};
         }
 
-        tal::fs::Entry shown;
-
-        shown.where = place;
-
-        tal::Task<Answer> settling = settle_question(Question{Question::Concern::trashless, shown, std::nullopt, failed, {Answer::erase, Answer::abort}});
-
-        if (co_await std::move(settling) == Answer::abort) {
-            co_await take_away();
-
-            throw Halted{false};
-        }
-
-        failed.clear();
-        keep_old = false;
-    }
-
-    try {
-        if (!failed.empty()) throw tal::Trouble{tal::Kind::other, failed, place.text()};
-
-        if (!keep_old) {
-            tal::Task<void> removing = files_->remove(place, tal::fs::Removing{false, false});
-
-            co_await std::move(removing);
-        }
-
-        tal::Task<void> moving = files_->move(made, place, tal::fs::Moving{tal::fs::Conflict::fail});
-
-        co_await std::move(moving);
-    } catch (const tal::Trouble& why) {
-        failed = why.what();
-    }
-
-    if (!failed.empty()) {
         if (kept) {
             try {
+                const Lent lent{*this, lift};
                 tal::Task<void> restoring = files_->restore(tal::fs::Trashed{place, *kept}, tal::fs::Conflict::fail);
 
                 co_await std::move(restoring);
@@ -1990,10 +2111,41 @@ tal::Task<void> Operation::put_in_place(tal::Path made, tal::Path place, bool ke
             }
         }
 
-        co_await take_away();
-        troubles_.push_back(failed);
+        bool failing = true;
 
-        throw Halted{true};
+        if (throwing_old && kind == tal::Kind::unsupported) {
+            tal::fs::Entry shown;
+
+            shown.where = place;
+
+            tal::Task<Answer> settling = settle_question(Question{Question::Concern::trashless, shown, std::nullopt, failed, {Answer::erase, Answer::abort}});
+
+            if (co_await std::move(settling) == Answer::erase) {
+                keep_old = false;
+
+                continue;
+            }
+
+            failing = false;
+        } else {
+            tal::Task<bool> asking = lift_or_fail(place, kind, failed, refused);
+
+            if (co_await std::move(asking)) {
+                lift = true;
+
+                continue;
+            }
+        }
+
+        try {
+            const Lent lent{*this, lift};
+            tal::Task<void> removing = files_->remove(made, tal::fs::Removing{false, false});
+
+            co_await std::move(removing);
+        } catch (const tal::Trouble&) {
+        }
+
+        throw Halted{failing};
     }
 
     if (!kept) {
@@ -2008,12 +2160,15 @@ tal::Task<void> Operation::put_in_place(tal::Path made, tal::Path place, bool ke
 
 // Packs the sources into a new archive at the target, of the format asked for (`Kind::pack`), each
 // under its name or the one given; a name taken asks as a copy does (replace it, the old one thrown
-// into the trash first; keep both, the new one under a free name; skip). The bytes are counted as
-// they are written; links among what is packed are left out and said so. The trace: the archive
+// into the trash first; keep both, the new one under a free name; skip). Refused for want of
+// rights, it may be written with those of an administrator (`lift_or_fail`). The bytes are counted
+// as they are written; links among what is packed are left out and said so. The trace: the archive
 // come in (as if given back from the trash, so that undoing throws it there and redoing gives it
 // back).
 tal::Task<void> Operation::pack_archive() {
     tal::Path into = *target_;
+    bool lift = false;
+    bool replacing = false;
     tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(into);
     const std::optional<tal::fs::Entry> there = co_await std::move(looking);
 
@@ -2038,13 +2193,17 @@ tal::Task<void> Operation::pack_archive() {
 
             into = co_await std::move(finding);
         } else {
-            tal::Task<bool> displacing = throw_aside(*there);
+            tal::Task<Aside> displacing = throw_aside(*there);
+            const Aside went = co_await std::move(displacing);
 
-            if (!co_await std::move(displacing)) {
-                tal::Task<void> removing = files_->remove(into, tal::fs::Removing{false, true});
+            if (went.skipped) {
+                skipped_.push_back(into);
 
-                co_await std::move(removing);
+                co_return;
             }
+
+            lift = went.lifted;
+            replacing = !went.binned;
         }
     }
 
@@ -2057,26 +2216,48 @@ tal::Task<void> Operation::pack_archive() {
     progress_ = std::make_shared<tal::Progress>();
     tell_changed();
 
-    std::string failed;
     std::vector<tal::archive::Member> left;
 
-    try {
-        tal::Task<std::vector<tal::archive::Member>> packing = tal::archive::packed(into, *format_, std::move(pieces), files_, tal::Port<tal::archive::Archiving>{}, progress_.get(), lock_);
+    for (;;) {
+        std::string failed;
+        tal::Kind kind = tal::Kind::other;
+        tal::Path refused;
 
-        left = co_await std::move(packing);
-    } catch (const tal::Trouble& why) {
-        failed = why.what();
+        try {
+            const Lent lent{*this, lift};
+
+            if (replacing) {
+                tal::Task<void> removing = files_->remove(into, tal::fs::Removing{false, true});
+
+                co_await std::move(removing);
+                replacing = false;
+            }
+
+            tal::Task<std::vector<tal::archive::Member>> packing = tal::archive::packed(into, *format_, pieces, files_, tal::Port<tal::archive::Archiving>{}, progress_.get(), lock_);
+
+            left = co_await std::move(packing);
+
+            break;
+        } catch (const tal::Trouble& why) {
+            failed = why.what();
+            kind = why.kind();
+            refused = tal::Path{why.where()};
+        }
+
+        tal::Task<bool> asking = lift_or_fail(into, kind, failed, refused);
+
+        if (!co_await std::move(asking)) {
+            progress_.reset();
+
+            throw Halted{true};
+        }
+
+        lift = true;
+        progress_ = std::make_shared<tal::Progress>();
     }
 
-    if (progress_ != nullptr) partial_ += progress_->done();
-
+    partial_ += progress_->done();
     progress_.reset();
-
-    if (!failed.empty()) {
-        troubles_.push_back(failed);
-
-        throw Halted{true};
-    }
 
     for (const tal::archive::Member& one : left) {
         skipped_.push_back(tal::Path{one.name.stored()});
@@ -2091,8 +2272,9 @@ tal::Task<void> Operation::pack_archive() {
 // operation asks whether to erase it instead. A file read-only or of the system is asked about
 // before it is erased for good (`allow_readonly`), its read-only mark taken away first; a folder
 // the system will not erase for the read-only files in it (as Windows does) has those asked about
-// once, freed and the folder erased again. A refusal is said as the person can act on it, and
-// erasing for good may be tried again with the rights of an administrator (`settle_refusal`).
+// once, freed and the folder erased again. A refusal is said as the person can act on it, and may
+// be tried again with the rights of an administrator (`settle_refusal`): into the trash of the
+// person all the same.
 tal::Task<void> Operation::throw_away(std::size_t at, bool trash) {
     const tal::fs::Entry source = sources_[at];
     const bool kept_in_trash = at < origins_.size();
@@ -2265,23 +2447,47 @@ tal::Task<void> Operation::clear_readonly(const tal::fs::Entry& one) {
 }
 
 // What a refusal of the kind `kind` at `where` says to the person (`judged_refusal`), offering the
-// rights of an administrator where they may help: in a copy, a move, erasing for good, a change of
-// properties, an undo or a redo, not in an attempt made with them already, and where the system has
-// a way to them (`tal::fs::Elevation::available`).
+// rights of an administrator where they may help: in every operation that changes what a person
+// has, not in an attempt made with them already, and where the system has a way to them
+// (`tal::fs::Elevation::available`).
 tal::Task<Refusal> Operation::refusal_of(tal::Kind kind, std::string said, tal::Path where) const {
-    const bool fitting = kind_ == Kind::rename || kind_ == Kind::copy || kind_ == Kind::move || kind_ == Kind::erase || kind_ == Kind::alter || kind_ == Kind::undo || kind_ == Kind::redo || kind_ == Kind::sync;
-    const bool lifting = fitting && !lifting_ && queue_ != nullptr && queue_->elevation()->available();
+    const bool changing = kind_ != Kind::check && kind_ != Kind::review && kind_ != Kind::fetch;
+    const bool lifting = changing && !lifting_ && queue_ != nullptr && queue_->elevation()->available();
     tal::Task<Refusal> judging = judged_refusal(files_, lifting, kind, std::move(said), std::move(where));
 
     co_return co_await std::move(judging);
 }
 
+// Whether a step the operation cannot go on without, refused (`kind`, `said`, `where`), goes again
+// with the rights of an administrator: asked about `concerned` where they may help
+// (`settle_refusal`). Any other trouble, and Abort, leaves why among the troubles, for the
+// operation to fail.
+tal::Task<bool> Operation::lift_or_fail(tal::Path concerned, tal::Kind kind, std::string said, tal::Path where) {
+    tal::Task<Refusal> judging = refusal_of(kind, std::move(said), where.empty() ? concerned : std::move(where));
+    const Refusal refusal = co_await std::move(judging);
+
+    if (refusal.liftable) {
+        tal::fs::Entry shown_as;
+
+        shown_as.where = std::move(concerned);
+
+        tal::Task<Answer> settling = settle_refusal(shown_as, refusal, {Answer::abort});
+
+        if (co_await std::move(settling) == Answer::elevate) co_return true;
+    }
+
+    troubles_.push_back(refusal.said);
+
+    co_return false;
+}
+
 // Asks about the refusal `refusal` of `concerned` with the answers `offered`, and "As
 // administrator" before them when it is liftable. That answer starts the helper with the rights of
 // an administrator, unless it runs already (the system asks the person), and comes back for the
-// step to be tried again with its files (`Lent`); refused by the person, or impossible, the
-// question comes again saying so, and an answer of "As administrator" kept for the rest is
-// forgotten.
+// step to be tried again with its files (`Lent`), while what goes along with the steps (the log,
+// the ledger of a library's trash) is written by the person where they may (`backed_`); refused, or
+// impossible, the question comes again saying so, and an answer of "As administrator" kept for the
+// rest is forgotten.
 tal::Task<Answer> Operation::settle_refusal(tal::fs::Entry concerned, Refusal refusal, std::vector<Answer> offered) {
     for (;;) {
         std::vector<Answer> asked = offered;
@@ -2298,7 +2504,8 @@ tal::Task<Answer> Operation::settle_refusal(tal::fs::Entry concerned, Refusal re
         try {
             tal::Task<tal::Port<tal::fs::Files>> lifting = queue_->elevation()->files();
 
-            lifted_ = co_await std::move(lifting);
+            lifted_ = overlaid(files_, co_await std::move(lifting));
+            backed_ = tal::Port<tal::fs::Files>{std::make_shared<BackedFiles>(files_, queue_->elevation())};
             tell_changed();
 
             co_return chosen;
@@ -2311,48 +2518,93 @@ tal::Task<Answer> Operation::settle_refusal(tal::fs::Entry concerned, Refusal re
     }
 }
 
+// Puts `target`, which a file is about to replace, out of its way (`displace`), telling whether it
+// went to a trash. Refused for want of rights that those of an administrator may help with, it asks
+// (`settle_refusal`) and goes with them, or the entry that was to replace it is passed over. Where
+// there is no trash, or the trash will not take it, it stays to be replaced for good, as before
+// there was a way back.
+tal::Task<Operation::Aside> Operation::throw_aside(tal::fs::Entry target) {
+    Aside made;
 
-// Throws `target`, which a file is about to replace, into the trash, leaving a trace; true when it
-// went there. What a thing given back from the trash of a library replaces there is put aside into
-// that trash in turn (`put_aside`, noted in its ledger, `note_aside`), as a move. Where there is no
-// trash, or the trash will not take it, it stays to be replaced for good, as before there was a way
-// back.
-tal::Task<bool> Operation::throw_aside(tal::fs::Entry target) {
+    for (;;) {
+        std::string failed;
+        tal::Path refused;
+
+        try {
+            const Lent lent{*this, made.lifted};
+            tal::Task<void> displacing = displace(target);
+
+            co_await std::move(displacing);
+            made.binned = true;
+
+            co_return made;
+        } catch (const tal::Trouble& why) {
+            if (why.kind() != tal::Kind::denied) co_return made;
+
+            failed = why.what();
+            refused = tal::Path{why.where()};
+        }
+
+        // Tried with those rights already, nothing more can be asked for.
+        if (made.lifted) co_return made;
+
+        tal::Task<Refusal> judging = refusal_of(tal::Kind::denied, failed, refused.empty() ? target.where : refused);
+        const Refusal refusal = co_await std::move(judging);
+
+        if (!refusal.liftable) co_return made;
+
+        tal::Task<Answer> settling = settle_refusal(shown(target), refusal, {Answer::retry, Answer::skip, Answer::abort});
+        const Answer chosen = co_await std::move(settling);
+
+        if (chosen == Answer::abort) {
+            troubles_.push_back(refusal.said);
+
+            throw Halted{true};
+        }
+
+        if (chosen == Answer::skip) {
+            troubles_.push_back(refusal.said);
+            made.skipped = true;
+
+            co_return made;
+        }
+
+        made.lifted = chosen == Answer::elevate;
+    }
+}
+
+// Throws `target` into the trash, leaving a trace. What a thing given back from the trash of a
+// library replaces there is put aside into that trash in turn (`put_aside`, noted in its ledger,
+// `note_aside`), as a move.
+tal::Task<void> Operation::displace(tal::fs::Entry target) {
     std::optional<tal::Path> root;
 
     if (kind_ == Kind::restore)
         for (const tal::fs::Entry& one : sources_)
             if (const std::optional<tal::Path> owner = library_of_aside(one.where); owner && target.where.within(*owner)) root = owner;
 
-    bool binned = false;
+    if (root) {
+        const tal::Path kept = put_aside(*root, target.where.name(), tal::Port<tal::Clock>{});
+        tal::Task<void> founding = files_->make(kept.parent());
 
-    try {
-        if (root) {
-            const tal::Path kept = put_aside(*root, target.where.name(), tal::Port<tal::Clock>{});
-            tal::Task<void> founding = files_->make(kept.parent());
+        co_await std::move(founding);
 
-            co_await std::move(founding);
+        tal::Task<void> noting = note_aside(backed_, target.where, kept);
 
-            tal::Task<void> noting = note_aside(files_, target.where, kept);
+        co_await std::move(noting);
 
-            co_await std::move(noting);
+        tal::Task<void> moving = files_->move(target.where, kept, tal::fs::Moving{tal::fs::Conflict::fail});
 
-            tal::Task<void> moving = files_->move(target.where, kept, tal::fs::Moving{tal::fs::Conflict::fail});
+        co_await std::move(moving);
+        traces_.push_back(Trace{Deed::moved, target.where, kept, {}, {}, {}});
 
-            co_await std::move(moving);
-            traces_.push_back(Trace{Deed::moved, target.where, kept, {}, {}, {}});
-        } else {
-            tal::Task<tal::fs::Trashed> throwing = files_->trash(target.where);
-            const tal::fs::Trashed went = co_await std::move(throwing);
-
-            traces_.push_back(Trace{Deed::trashed, target.where, {}, went.kept, {}, {}});
-        }
-
-        binned = true;
-    } catch (const tal::Trouble&) {
+        co_return;
     }
 
-    co_return binned;
+    tal::Task<tal::fs::Trashed> throwing = files_->trash(target.where);
+    const tal::fs::Trashed went = co_await std::move(throwing);
+
+    traces_.push_back(Trace{Deed::trashed, target.where, {}, went.kept, {}, {}});
 }
 
 // Undoes or redoes the step `at` (`undo_step`, `redo_step`), noting it among those replayed. A
@@ -2596,7 +2848,7 @@ tal::Task<void> Operation::undo_step(Trace& step, bool& erasing) {
 
             co_await std::move(founding);
 
-            tal::Task<void> noting = note_aside(files_, step.to, step.from);
+            tal::Task<void> noting = note_aside(backed_, step.to, step.from);
 
             co_await std::move(noting);
 
@@ -2683,7 +2935,7 @@ tal::Task<void> Operation::redo_step(Trace& step) {
 
             co_await std::move(founding);
 
-            tal::Task<void> noting = note_aside(files_, step.from, step.to);
+            tal::Task<void> noting = note_aside(backed_, step.from, step.to);
 
             co_await std::move(noting);
 

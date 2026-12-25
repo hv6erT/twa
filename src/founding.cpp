@@ -544,21 +544,35 @@ tal::Task<void> FoundingCard::count() {
     tell_restated();
 }
 
-// Sets the old `.twa` aside when there is one, founds the library and asks to close the card; a
-// trouble on the way stays on the card.
+// Founds the library (`found_on`) and asks to close the card. Refused for want of rights, it asks
+// for those of an administrator (`ask_rights`) and goes on with them; a trouble on the way stays on
+// the card.
 tal::Task<void> FoundingCard::carry_out_founding() {
+    std::optional<tal::Trouble> met;
+
     try {
-        if (shelf_.found == Found::old) {
-            tal::Task<tal::Path> moving = set_aside(files_, root_);
+        tal::Task<void> founding = found_on(files_);
 
-            (void)co_await std::move(moving);
-        }
-
-        tal::Task<void> making = found_library(files_, root_, library_);
-
-        co_await std::move(making);
+        co_await std::move(founding);
     } catch (const tal::Trouble& why) {
-        trouble_ = why.what();
+        met = why;
+    }
+
+    if (met) {
+        tal::Task<Lending> asking = ask_rights(title(), files_, *met, met->where().empty() ? root_ / den : tal::Path{met->where()});
+        const Lending lent = co_await std::move(asking);
+
+        trouble_ = lent.refusal;
+
+        if (lent.files) {
+            try {
+                tal::Task<void> founding = found_on(*lent.files);
+
+                co_await std::move(founding);
+            } catch (const tal::Trouble& why) {
+                trouble_ = why.what();
+            }
+        }
     }
 
     founding_ = false;
@@ -570,6 +584,21 @@ tal::Task<void> FoundingCard::carry_out_founding() {
     }
 
     tell_restated();
+}
+
+// Sets the old `.twa` aside when there is one (once, however many times it is tried) and founds the
+// library, on `files`.
+tal::Task<void> FoundingCard::found_on(tal::Port<tal::fs::Files> files) {
+    if (shelf_.found == Found::old && !set_aside_) {
+        tal::Task<tal::Path> moving = set_aside(files, root_);
+
+        (void)co_await std::move(moving);
+        set_aside_ = true;
+    }
+
+    tal::Task<void> making = found_library(files, root_, library_);
+
+    co_await std::move(making);
 }
 
 // The views are told the card changed (`Restated`).

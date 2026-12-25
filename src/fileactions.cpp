@@ -468,34 +468,101 @@ void FileActions::offer_lift(std::weak_ptr<Card> card, std::optional<tal::Path> 
         if (tal::Button* kept = button_of(*asking, *lifting)) hooks_.add(standing(*asking, *kept));
 }
 
-// Gives the name to `to` in `card` again through the files of the helper with the rights of an
-// administrator, started now when it does not run (the system asks the person); refused there, a
-// window says why.
-tal::Task<void> FileActions::give_name_lifted(std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to, bool file) {
-    std::optional<tal::Port<tal::fs::Files>> lifted;
-    std::string refused;
+// The files of the helper with the rights of an administrator, started now when it does not run
+// (the system asks the person), its mark at the foot told of (`LiftChanged`); or why there are
+// none.
+tal::Task<Lending> FileActions::lend() {
+    Lending made;
 
     try {
         tal::Task<tal::Port<tal::fs::Files>> lifting = operations_->elevation()->files();
 
-        lifted = co_await std::move(lifting);
+        made.files = co_await std::move(lifting);
     } catch (const tal::Trouble& why) {
-        refused = why.kind() == tal::Kind::refused ? said::operations::lift_refused() : why.kind() == tal::Kind::unsupported ? said::operations::lift_unsupported() : std::string{why.what()};
+        made.refusal = why.kind() == tal::Kind::refused ? said::operations::lift_refused() : why.kind() == tal::Kind::unsupported ? said::operations::lift_unsupported() : std::string{why.what()};
     }
 
     LiftChanged told_on;
 
     tell(told_on);
 
-    if (!lifted) {
-        say_unnamed(naming_title(from, file), refused);
+    co_return made;
+}
+
+// Gives the name to `to` in `card` again through the files of the helper with the rights of an
+// administrator (`lend`); refused there, a window says why.
+tal::Task<void> FileActions::give_name_lifted(std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to, bool file) {
+    tal::Task<Lending> lending = lend();
+    const Lending lent = co_await std::move(lending);
+
+    if (!lent.files) {
+        say_unnamed(naming_title(from, file), lent.refusal);
 
         co_return;
     }
 
-    tal::Task<void> giving = give_name(std::move(card), *lifted, std::move(from), std::move(to), file, true);
+    tal::Task<void> giving = give_name(std::move(card), *lent.files, std::move(from), std::move(to), file, true);
 
     co_await std::move(giving);
+}
+
+// A card refused in a writing of its own asks for the rights of an administrator (`RightsAsked`):
+// the answer comes once the person gave it (`ask_rights`).
+void FileActions::lend_rights(RightsAsked& asked) {
+    asked.take();
+    works_.run(ask_rights(asked.title, asked.files, asked.trouble, asked.where, asked.lending));
+}
+
+// Settles `lending`: where the rights of an administrator may help with `trouble`, met at `where`
+// on `files`, a window titled `title` says why and offers "As administrator", which has the focus
+// and lends the files of the helper (`lend`), or Cancel; closed otherwise, or where they would not
+// help, nothing is lent and the refusal is said as the person can act on it (`judged_refusal`).
+tal::Task<void> FileActions::ask_rights(std::string title, tal::Port<tal::fs::Files> files, tal::Trouble trouble, tal::Path where, tal::Pending<Lending> lending) {
+    tal::Task<Refusal> judging = judged_refusal(files, operations_->elevation()->available(), trouble.kind(), trouble.what(), where);
+    const Refusal refusal = co_await std::move(judging);
+
+    if (!refusal.liftable) {
+        lending.settle(Lending{std::nullopt, refusal.said});
+
+        co_return;
+    }
+
+    tal::Task<Refusal> plainly = judged_refusal(files, false, trouble.kind(), trouble.what(), where);
+    const std::string kept = (co_await std::move(plainly)).said;
+    const tal::Pending<bool> chosen;
+    auto lifting = std::make_shared<tal::Action>(said::forms::answers::elevate::text());
+    auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
+    const auto settled = [chosen](bool lent) {
+        tal::Pending<bool> settling = chosen;
+
+        if (!settling.settled()) settling.settle(lent);
+    };
+
+    // Heard before the window hears it too and closes, which says no.
+    hooks_.add(lifting->on<tal::Run>([settled](tal::Run&) { settled(true); }));
+
+    auto asking = std::make_shared<tal::Message>(std::move(title), refusal.said, std::vector<std::shared_ptr<tal::Action>>{lifting, cancel});
+
+    make_primary(*asking, *lifting);
+    hooks_.add(asking->on<tal::Closed>([settled](tal::Closed&) { settled(false); }));
+
+    if (open_window(asking)) {
+        if (tal::Button* kept_button = button_of(*asking, *lifting)) hooks_.add(standing(*asking, *kept_button));
+    } else {
+        settled(false);
+    }
+
+    tal::Task<bool> answered = chosen.task();
+
+    if (!co_await std::move(answered)) {
+        lending.settle(Lending{std::nullopt, kept});
+
+        co_return;
+    }
+
+    tal::Task<Lending> lent = lend();
+
+    lending.settle(co_await std::move(lent));
 }
 
 // The window titled `title` saying that the name was not given, and `why`.

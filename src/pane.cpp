@@ -656,7 +656,8 @@ void Pane::set_view() {
 // follows asking for one of another kind (`RefitAsked`), and the line of a sending changed, given
 // or asking for the window of the folders or of a password (`SendingChanged`, `SendingGiven`,
 // `TargetBrowseAsked`, `LockAsked`), or that of a renaming changed or given (`RenamingChanged`,
-// `RenamingGiven`).
+// `RenamingGiven`), and the rights of an administrator for a writing of the card itself
+// (`RightsAsked`).
 void Pane::listen() {
     heard_.clear();
 
@@ -703,6 +704,7 @@ void Pane::listen() {
         heard_.push_back(one->on<SendingGiven>([this](SendingGiven& what) { notify(what); }));
         heard_.push_back(one->on<TargetBrowseAsked>([this](TargetBrowseAsked& what) { notify(what); }));
         heard_.push_back(one->on<LockAsked>([this](LockAsked& what) { notify(what); }));
+        heard_.push_back(one->on<RightsAsked>([this](RightsAsked& what) { notify(what); }));
     }
 }
 

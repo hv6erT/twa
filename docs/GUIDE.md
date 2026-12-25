@@ -231,11 +231,14 @@ or of the system asks once more before it is deleted for good or replaced in pla
 Delete takes its read-only mark away first. A folder that will not go for the read-only files in it
 asks about them once. A refusal says what to do: the medium is write-protected (or mounted
 read-only), or your account may not make changes in that folder. Then "As administrator" (copying,
-moving, deleting for good, properties, undo and redo; a new name, folder or file given on the spot)
-does it with the rights of an administrator: the system asks once (UAC on Windows, polkit on
-Linux; twa never sees the password), and a helper of twa keeps them until twa ends or the mark
-"⚿ Administrator" at the foot is clicked. Ticked "the same for the next refusals", the next ones
-of that operation go the same way without asking.
+moving, the trash and deleting for good, packing, unpacking and changing archives, bringing into a
+library and tidying it, properties, undo and redo; a new name, folder or file given on the spot,
+founding a library and its options) does it with the rights of an administrator: the system asks
+once (UAC on Windows, polkit on Linux; twa never sees the password), and a helper of twa keeps them
+until twa ends or the mark "⚿ Administrator" at the foot is clicked. Ticked "the same for the next
+refusals", the next ones of that operation go the same way without asking. What is thrown away this
+way goes to your trash, not to that of the administrator; when you give another account in the
+window of UAC, twa asks whether to delete it for good.
 
 The card "Operations" shows at the top the operation under way: what it does, from where, the file
 it is at, its bar, how much of how much, its pace and the time left, with the buttons Pause and

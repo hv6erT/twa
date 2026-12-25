@@ -163,6 +163,8 @@ private:
 
     [[nodiscard]] tal::Task<void> carry_out_founding();
 
+    [[nodiscard]] tal::Task<void> found_on(tal::Port<tal::fs::Files> files);
+
     void tell_restated();
 
     tal::Port<tal::fs::Files> files_;
@@ -175,6 +177,7 @@ private:
     bool counting_ = true;
     bool founding_ = false;
     std::string trouble_;
+    bool set_aside_ = false;
     tal::Scope reads_;
     tal::Scope works_;
 };

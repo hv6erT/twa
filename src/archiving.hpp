@@ -27,6 +27,8 @@ void bind_archives();
 
 [[nodiscard]] tal::Task<std::optional<tal::archive::Archive>> archive_of(tal::Port<tal::fs::Files> files, tal::Path one);
 
+[[nodiscard]] tal::Port<tal::fs::Files> overlaid(const tal::Port<tal::fs::Files>& files, tal::Port<tal::fs::Files> beneath);
+
 [[nodiscard]] std::string archive_stem(const tal::Path& one);
 
 [[nodiscard]] std::string_view format_ending(tal::archive::Format format);

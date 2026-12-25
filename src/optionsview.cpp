@@ -1414,41 +1414,69 @@ private:
         }
     }
 
-    // Writes `library` to the library shown; what fails stays in the note.
+    // Writes `library` to the library shown (`keep`).
     tal::Task<void> write_library(twa::Library library) {
         if (!root_) co_return;
 
-        std::string trouble;
+        tal::Task<bool> keeping = keep([root = *root_, library](tal::Port<tal::fs::Files> files) { return rewrite_library(std::move(files), root, library); });
 
-        try {
-            tal::Task<void> writing = rewrite_library(card_.files(), *root_, library);
-
-            co_await std::move(writing);
-        } catch (const tal::Trouble& why) {
-            trouble = why.what();
-        }
-
-        note_->text = trouble.empty() ? std::string{} : said::library::options_unwritten(trouble);
+        (void)co_await std::move(keeping);
     }
 
-    // The lessons of the review of the library shown forgotten: its suggestions.json written without
-    // them (its marks stay); what fails stays in the note.
+    // The lessons of the review of the library shown forgotten: its suggestions.json written
+    // without them (its marks stay; `keep`).
     tal::Task<void> forget_lessons() {
         if (!root_) co_return;
 
+        tal::Task<bool> keeping = keep([root = *root_](tal::Port<tal::fs::Files> files) { return without_lessons(std::move(files), root); });
+
+        if (co_await std::move(keeping)) choices_->show_lessons(0, 0);
+    }
+
+    // The suggestions.json of the library at `root` written without the lessons of its review.
+    [[nodiscard]] static tal::Task<void> without_lessons(tal::Port<tal::fs::Files> files, tal::Path root) {
+        ReviewMemory memory = co_await review_memory_at(files, root);
+
+        memory.lessons.clear();
+        co_await keep_review_memory(files, root, std::move(memory));
+    }
+
+    // Writes to the library shown what `writing` writes on the files it is given; whether it did.
+    // Refused for want of rights, it asks for those of an administrator (`Card::ask_rights`) and
+    // writes with them; what fails stays in the note.
+    template <typename Writing>
+    [[nodiscard]] tal::Task<bool> keep(Writing writing) {
+        std::optional<tal::Trouble> met;
+        std::string trouble;
+
         try {
-            ReviewMemory memory = co_await review_memory_at(card_.files(), *root_);
+            tal::Task<void> going = writing(card_.files());
 
-            memory.lessons.clear();
-            co_await keep_review_memory(card_.files(), *root_, std::move(memory));
+            co_await std::move(going);
         } catch (const tal::Trouble& why) {
-            note_->text = said::library::options_unwritten(why.what());
-
-            co_return;
+            met = why;
         }
 
-        note_->text = std::string{};
-        choices_->show_lessons(0, 0);
+        if (met) {
+            tal::Task<Lending> asking = card_.ask_rights(said::library::options_heading(root_->text()), card_.files(), *met, met->where().empty() ? *root_ / den : tal::Path{met->where()});
+            const Lending lent = co_await std::move(asking);
+
+            trouble = lent.refusal;
+
+            if (lent.files) {
+                try {
+                    tal::Task<void> going = writing(*lent.files);
+
+                    co_await std::move(going);
+                } catch (const tal::Trouble& why) {
+                    trouble = why.what();
+                }
+            }
+        }
+
+        note_->text = trouble.empty() ? std::string{} : said::library::options_unwritten(trouble);
+
+        co_return trouble.empty();
     }
 
     OptionGroup* group_ = nullptr;

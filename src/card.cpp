@@ -36,6 +36,22 @@ void Card::set_id(std::string given) {
 // Tells `one` to the card's handlers: its views, the bar of cards, the cards that follow it.
 void Card::tell(tal::Event& one) const { bell_.ring(one); }
 
+// What the card may go on with after `met` stopped a writing of its own at `about` on `files`: the
+// files of the helper with the rights of an administrator, once the person agreed in a window
+// titled `title` (`RightsAsked`), or why there are none.
+tal::Task<Lending> Card::ask_rights(std::string title, tal::Port<tal::fs::Files> files, tal::Trouble met, tal::Path about) const {
+    const std::string plain = met.what();
+    RightsAsked asking{std::move(title), std::move(files), std::move(met), std::move(about)};
+
+    tell(asking);
+
+    if (!asking.taken()) co_return Lending{std::nullopt, plain};
+
+    tal::Task<Lending> answered = asking.lending.task();
+
+    co_return co_await std::move(answered);
+}
+
 // Tells `Retitled`: the title changed, and the bar and the panes showing the card take the new one.
 void Card::tell_retitled() const {
     Retitled made;

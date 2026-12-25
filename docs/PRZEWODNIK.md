@@ -231,12 +231,14 @@ tylko do odczytu albo systemowy pyta jeszcze raz przed trwałym usunięciem albo
 miejscu, jak w Farze; „Usuń” najpierw zdejmuje z niego atrybut tylko do odczytu. Folder, którego nie
 da się usunąć przez pliki tylko do odczytu w nim, pyta o nie raz. Odmowa mówi, co zrobić: nośnik jest
 zabezpieczony przed zapisem (albo zamontowany tylko do odczytu) albo twoje konto nie ma uprawnień do
-zmian w tym folderze. Wtedy „Jako administrator” (kopiowanie, przenoszenie, trwałe usuwanie,
-właściwości, cofanie i ponawianie; nowa nazwa, folder albo plik nadawane na miejscu) robi to z
-uprawnieniami administratora: system pyta raz (UAC na Windows, polkit na Linuksie; twa nie widzi
-hasła), a pomocnik twa trzyma je do końca pracy twa albo do kliknięcia znacznika „⚿ Administrator”
-w stopce. Zaznaczone „to samo dla kolejnych odmów” załatwia kolejne odmowy tego zadania tak samo,
-bez pytania.
+zmian w tym folderze. Wtedy „Jako administrator” (kopiowanie, przenoszenie, kosz i trwałe usuwanie,
+pakowanie, rozpakowywanie i zmiany w archiwach, wrzucanie do biblioteki i jej porządkowanie,
+właściwości, cofanie i ponawianie; nowa nazwa, folder albo plik nadawane na miejscu, zakładanie
+biblioteki i jej opcje) robi to z uprawnieniami administratora: system pyta raz (UAC na Windows,
+polkit na Linuksie; twa nie widzi hasła), a pomocnik twa trzyma je do końca pracy twa albo do
+kliknięcia znacznika „⚿ Administrator” w stopce. Zaznaczone „to samo dla kolejnych odmów” załatwia
+kolejne odmowy tego zadania tak samo, bez pytania. Wyrzucone w ten sposób trafia do twojego kosza,
+nie do kosza administratora; gdy w oknie UAC podasz inne konto, twa pyta, czy usunąć trwale.
 
 Karta „Zadania” ma na górze bieżące zadanie: co robi, skąd, który plik teraz, pasek, ilość, tempo i
 czas do końca, z przyciskami Zawieś i Przerwij. Pod nim grupy Trwa, Zawieszone, W kolejce

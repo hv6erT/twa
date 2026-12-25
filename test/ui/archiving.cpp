@@ -11,6 +11,7 @@
 #include "tal/bytes.hpp"
 #include "tal/clipboard.hpp"
 #include "tal/document.hpp"
+#include "tal/elevation.hpp"
 #include "tal/fs.hpp"
 #include "tal/key.hpp"
 #include "tal/path.hpp"
@@ -1301,4 +1302,114 @@ TRIAL("Archives: a change in an encrypted archive asks for the password and keep
     SAME(locks.locking->done.size(), std::size_t{2});
     SAME(locks.locking->done[1].names, (std::vector<std::string>{"locked.txt", "open.txt", "new/b.txt"}));
     OUGHT(locks.locking->done[1].lock.has_value() && locks.locking->done[1].lock->names);
+}
+
+namespace {
+
+// An archive in a folder the person may not change, seen through the overlay of archives over the
+// slow disk of `desk`, in a queue lifted through a helper over the same disk.
+struct Protected {
+    explicit Protected(Desk& desk) : desk_(desk) {
+        desk.make_folder("/opt");
+        desk.write_file("/home/b.txt", "bee");
+        desk.slow->guarded = {"/opt"};
+        queue.set_elevation(tal::Port<tal::fs::Elevation>{elevation});
+    }
+
+    // The entry at `where`, in an archive too.
+    [[nodiscard]] tal::fs::Entry entry(const char* where) const { return tal::wait(desk_.loop, files->look(Path{where})).value(); }
+
+    // What the file at `where` holds, in an archive too; nothing for one not there.
+    [[nodiscard]] std::string text(const char* where) const {
+        const std::optional<tal::Bytes> got = tal::wait(desk_.loop, files->read(Path{where}));
+
+        return got ? tal::text::of(*got) : std::string{};
+    }
+
+    // Whether `one` ends well once its question is answered "As administrator", the first offered.
+    [[nodiscard]] bool lifted(const std::shared_ptr<Operation>& one) const {
+        QUIETED(desk_.loop);
+
+        if (!one->question() || one->question()->offered.front() != twa::Answer::elevate) return false;
+
+        one->answer(twa::Answer::elevate);
+        QUIETED(desk_.loop);
+
+        return one->stage() == twa::Stage::done;
+    }
+
+    Desk& desk_;
+    std::shared_ptr<tal::fs::ScriptedElevation> elevation = std::make_shared<tal::fs::ScriptedElevation>(desk_.memory);
+    std::shared_ptr<tal::fs::Archives> files = std::make_shared<tal::fs::Archives>(tal::Port<tal::fs::Files>{desk_.slow});
+    twa::Operations queue;
+};
+
+}
+
+// In a folder the person may not change, an archive is packed, changed and unpacked once the rights
+// of an administrator are given, each with one question: replaced, the old version goes into the
+// trash. Refused, the operation fails and leaves nothing of itself there.
+TRIAL("Archives: packed, changed and unpacked as administrator") {
+    Desk desk;
+
+    furnish_clean(desk);
+
+    Protected one{desk};
+    const tal::Port<tal::fs::Files> files{one.files};
+    twa::Operations& queue = one.queue;
+    const std::shared_ptr<Operation> refused = queue.pack(files, {one.entry("/home/b.txt")}, Path{"/opt/new.tar"}, tal::archive::Format::tar);
+
+    QUIETED(desk.loop);
+
+    OUGHT(refused->question()->offered == (std::vector<twa::Answer>{twa::Answer::elevate, twa::Answer::abort}));
+
+    refused->answer(twa::Answer::abort);
+    QUIETED(desk.loop);
+
+    OUGHT(refused->stage() == twa::Stage::failed);
+    SAME(refused->troubles(), std::vector<std::string>{twa::said::operations::no_rights_lift("/opt")});
+    OUGHT(tal::wait(desk.loop, desk.memory->list(Path{"/opt"})).empty());
+
+    OUGHT(one.lifted(queue.pack(files, {one.entry("/home/b.txt")}, Path{"/opt/new.tar"}, tal::archive::Format::tar)));
+    SAME(one.text("/opt/new.tar/b.txt"), std::string{"bee"});
+
+    const std::shared_ptr<Operation> again = queue.pack(files, {one.entry("/home/c.txt")}, Path{"/opt/new.tar"}, tal::archive::Format::tar);
+
+    QUIETED(desk.loop);
+    again->answer(twa::Answer::replace);
+
+    OUGHT(one.lifted(again));
+    OUGHT(one.text("/opt/new.tar/b.txt").empty() && !one.text("/opt/new.tar/c.txt").empty());
+    SAME(desk.memory->trashed(), std::vector<Path>{Path{"/opt/new.tar"}});
+
+    OUGHT(one.lifted(queue.rewrite(files, twa::Rewrite{Path{"/opt/new.tar"}, {}, {one.entry("/home/b.txt")}, Path{}})));
+    SAME(one.text("/opt/new.tar/b.txt"), std::string{"bee"});
+    SAME(desk.memory->trashed().size(), std::size_t{2});
+    SAME(tal::wait(desk.loop, desk.memory->list(Path{"/opt"})).size(), std::size_t{1});
+
+    OUGHT(one.lifted(queue.add(Operation::Kind::copy, files, {one.entry("/home/pack.tar/films"), one.entry("/home/pack.tar/notes.txt")}, Path{"/opt"})));
+    SAME(one.text("/opt/films/kino.txt"), std::string{"Poirot"});
+    SAME(one.text("/opt/notes.txt"), std::string{"Hastings"});
+}
+
+// An archive locked by a password in such a folder is changed and unpacked by the helper with the
+// key held here: the password is not asked for again, and the new version keeps it.
+TRIAL("Archives: an encrypted archive changed as administrator") {
+    const Locks locks;
+    Desk desk;
+    Protected one{desk};
+    const tal::Port<tal::fs::Files> files{one.files};
+    twa::Operations& queue = one.queue;
+
+    desk.write_file("/opt/hidden.7z", "hidden");
+
+    const tal::fs::Archives::Key key = tal::wait(desk.loop, one.files->unlock(Path{"/opt/hidden.7z"}, "Poirot"));
+
+    OUGHT(one.lifted(queue.rewrite(files, twa::Rewrite{Path{"/opt/hidden.7z"}, {tal::archive::Change{tal::archive::Change::Kind::remove, Path{"open.txt"}, {}, {}}}})));
+    SAME(locks.locking->done.size(), std::size_t{1});
+    SAME(locks.locking->done[0].names, (std::vector<std::string>{"locked.txt"}));
+    SAME(locks.locking->done[0].lock.value().password, std::string{"Poirot"});
+
+    OUGHT(one.lifted(queue.add(Operation::Kind::copy, files, {one.entry("/opt/hidden.7z/locked.txt")}, Path{"/opt"})));
+    SAME(one.text("/opt/locked.txt"), std::string{"seven"});
 }

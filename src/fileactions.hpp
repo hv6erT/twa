@@ -97,6 +97,8 @@ public:
 
     void look_up(PropertiesCard& card);
 
+    void lend_rights(RightsAsked& asked);
+
     void show_journal();
 
     void show_queue();
@@ -149,6 +151,10 @@ private:
     [[nodiscard]] tal::Task<void> give_name(std::weak_ptr<Card> card, tal::Port<tal::fs::Files> files, std::optional<tal::Path> from, tal::Path to, bool file, bool lifted);
 
     [[nodiscard]] tal::Task<std::optional<tal::Trouble>> rename_entry(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to, bool file);
+
+    [[nodiscard]] tal::Task<Lending> lend();
+
+    [[nodiscard]] tal::Task<void> ask_rights(std::string title, tal::Port<tal::fs::Files> files, tal::Trouble trouble, tal::Path where, tal::Pending<Lending> lending);
 
     void offer_lift(std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to, bool file, std::string why);
 

@@ -295,6 +295,9 @@ void Screen::listen_to_intake(const std::shared_ptr<Intake>& intake) {
         const std::shared_ptr<Operation> made = operations_->shelve(what.kind, what.files, what.shelving);
         const std::shared_ptr<Intake> one = held.lock();
 
+        // Agreed to already for what goes ahead of the steps, the rights are not asked for again.
+        if (what.agreed) made->answer_all(Question::Concern::trouble, Answer::elevate);
+
         actions_->queue_shelving(made, what.items, one != nullptr && one->reviewing());
 
         if (one != nullptr && one->reviewing()) hand_over_review(one->root());
@@ -305,6 +308,7 @@ void Screen::listen_to_intake(const std::shared_ptr<Intake>& intake) {
         actions_->note(said::intake::stopped(what.why));
         let_go_intake_later(held);
     }));
+    hooks_.add(intake->on<RightsAsked>([this](RightsAsked& what) { actions_->lend_rights(what); }));
     hooks_.add(intake->on<IntakeDismissed>([this, held](IntakeDismissed&) { let_go_intake_later(held); }));
     hooks_.add(intake->on<ThrowOutAsked>([this](ThrowOutAsked& what) { operations_->shelve(Operation::Kind::move, what.files, std::move(what.shelving)); }));
     hooks_.add(intake->on<ThrowOutFailed>([this](ThrowOutFailed& what) { actions_->note(said::review::throw_failed(what.why)); }));

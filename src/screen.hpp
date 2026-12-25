@@ -53,6 +53,7 @@
 #include "properties.hpp"
 #include "report.hpp"
 #include "archivelocks.hpp"
+#include "backedfiles.hpp"
 #include "mainmenu.hpp"
 #include "opening.hpp"
 #include "operations.hpp"
@@ -520,6 +521,7 @@ private:
     std::shared_ptr<Journal> journal_ = std::make_shared<Journal>();
     std::shared_ptr<Checks> checks_ = std::make_shared<Checks>();
     std::shared_ptr<Releases> releases_ = std::make_shared<Releases>();
+    std::shared_ptr<BackedFiles> backed_;
     std::unique_ptr<Chronicle> chronicle_;
     std::unique_ptr<Printer> printer_;
     std::shared_ptr<std::set<std::string>> spared_ = std::make_shared<std::set<std::string>>();

@@ -105,6 +105,14 @@ tal::fs::Archives::Key archive_key(const tal::Port<tal::fs::Files>& files, const
     return overlay != nullptr ? overlay->key_of(archive) : tal::fs::Archives::Key{};
 }
 
+// The files `beneath` as `files` shows its own: with their archives as folders, those unlocked in
+// `files` open there too, when `files` is the overlay of archives, else as they are.
+tal::Port<tal::fs::Files> overlaid(const tal::Port<tal::fs::Files>& files, tal::Port<tal::fs::Files> beneath) {
+    const auto overlay = std::dynamic_pointer_cast<tal::fs::Archives>(files.shared());
+
+    return overlay != nullptr ? tal::Port<tal::fs::Files>{overlay->over(std::move(beneath))} : beneath;
+}
+
 // The archive `one` lies in (or is), when `files` is the overlay of archives; none otherwise.
 tal::Task<std::optional<tal::archive::Archive>> archive_of(tal::Port<tal::fs::Files> files, tal::Path one) {
     const auto overlay = std::dynamic_pointer_cast<tal::fs::Archives>(files.shared());

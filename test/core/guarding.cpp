@@ -1,4 +1,3 @@
-#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
@@ -220,7 +219,7 @@ TRIAL("Protected files: a refusal said for the account or for the medium") {
 // Refused for want of rights, the queue offers "As administrator" first: chosen, the helper starts
 // once (the system asks) and the step is done with its files; "the same for the next refusals"
 // does the next ones too, without asking. Refused in the system's window, the question comes again
-// saying so. Without a way to those rights, or in the trash, there is no such answer.
+// saying so. Without a way to those rights there is no such answer; the trash offers it too.
 TRIAL("Protected files: As administrator in the queue") {
     Desk desk;
 
@@ -297,7 +296,7 @@ TRIAL("Protected files: As administrator in the queue") {
     QUIETED(desk.loop);
 
     OUGHT(trash->question().has_value());
-    OUGHT(std::find(trash->question()->offered.begin(), trash->question()->offered.end(), Answer::elevate) == trash->question()->offered.end());
+    OUGHT(trash->question()->offered == (std::vector<Answer>{Answer::elevate, Answer::retry, Answer::skip, Answer::abort}));
 
     trash->answer(Answer::abort);
     QUIETED(desk.loop);

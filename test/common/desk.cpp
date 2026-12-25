@@ -27,10 +27,13 @@ void Slow::release() {
     for (tal::Pending<void>& one : open) one.settle();
 }
 
+// What the slow disk is asked for keeps the paths it was given from the call on (`do_list` and the
+// like take them by value), as the disks of tal do.
+//
 // The entries of `folder` from the disk in memory, once released while lists are held, each named
 // in `sizes` of that size (as some disks give folders sizes of their own) and in `born` of that day
 // of birth (none for a disk that keeps none), without rights when `rightless`.
-tal::Task<std::vector<tal::fs::Entry>> Slow::list(const tal::Path& folder) {
+tal::Task<std::vector<tal::fs::Entry>> Slow::do_list(tal::Path folder) {
     const tal::Path wanted = folder;
 
     for (const std::string& one : offline)
@@ -127,7 +130,7 @@ tal::fs::Listing Slow::listing(const tal::Path& folder, std::size_t most) {
 
 // The bytes `part` of `file` of the disk in memory, after `late`; once released when the file is
 // one of `held_files`. Each read is noted in `reads`.
-tal::Task<std::optional<tal::Bytes>> Slow::read(const tal::Path& file, tal::fs::Range part) {
+tal::Task<std::optional<tal::Bytes>> Slow::do_read(tal::Path file, tal::fs::Range part) {
     const tal::Path wanted = file;
 
     reads.emplace_back(wanted.text(), part);
@@ -152,7 +155,7 @@ tal::Task<std::optional<tal::Bytes>> Slow::read(const tal::Path& file, tal::fs::
 }
 
 // A watch of `folder` on the disk in memory, none when `unwatched`.
-tal::Task<tal::fs::Watch> Slow::watch(const tal::Path& folder, bool deep) {
+tal::Task<tal::fs::Watch> Slow::do_watch(tal::Path folder, bool deep) {
     if (unwatched) co_return tal::fs::Watch{};
 
     co_return co_await memory_->watch(folder, deep);
@@ -187,7 +190,7 @@ tal::Task<void> Slow::stall() {
 }
 
 // Every entry below `folder` on the disk in memory, each named in `sizes` of that size.
-tal::Task<std::vector<tal::fs::Entry>> Slow::walk(const tal::Path& folder) {
+tal::Task<std::vector<tal::fs::Entry>> Slow::do_walk(tal::Path folder) {
     const tal::Path wanted = folder;
     tal::Task<std::vector<tal::fs::Entry>> walking = memory_->walk(wanted);
     std::vector<tal::fs::Entry> made = co_await std::move(walking);
@@ -202,7 +205,7 @@ tal::Task<std::vector<tal::fs::Entry>> Slow::walk(const tal::Path& folder) {
 }
 
 // The entry at `one` on the disk in memory, without rights when `rightless`, as on Windows.
-tal::Task<std::optional<tal::fs::Entry>> Slow::look(const tal::Path& one) {
+tal::Task<std::optional<tal::fs::Entry>> Slow::do_look(tal::Path one) {
     const tal::Path wanted = one;
     if (late.count() > 0) co_await tal::after(late);
 
@@ -247,7 +250,7 @@ tal::Task<std::optional<tal::Path>> Slow::known(tal::fs::Known which) {
 // The volume of `one`: the innermost of `added` that holds it, as it is; else the root named in
 // `roots` for the longest folder there that holds it, or else that of the disk in memory, of
 // `volume_size` with `volume_free` left when they are given; with `volumes_held`, once thawed.
-tal::Task<tal::fs::Volume> Slow::volume(const tal::Path& one) {
+tal::Task<tal::fs::Volume> Slow::do_volume(tal::Path one) {
     const tal::Path asked = one;
 
     if (volumes_held) {
@@ -294,7 +297,7 @@ tal::Task<tal::fs::Volume> Slow::volume(const tal::Path& one) {
 }
 
 // Moves `from` to `to` on the disk in memory, once thawed while frozen.
-tal::Task<void> Slow::move(const tal::Path& from, const tal::Path& to, tal::fs::Moving how) {
+tal::Task<void> Slow::do_move(tal::Path from, tal::Path to, tal::fs::Moving how) {
     const tal::Path source = from;
     const tal::Path target = to;
     tal::Task<void> waited = stall();
@@ -309,7 +312,7 @@ tal::Task<void> Slow::move(const tal::Path& from, const tal::Path& to, tal::fs::
 }
 
 // Copies `from` to `to` on the disk in memory, once thawed while frozen.
-tal::Task<void> Slow::copy(const tal::Path& from, const tal::Path& to, tal::fs::Copying how) {
+tal::Task<void> Slow::do_copy(tal::Path from, tal::Path to, tal::fs::Copying how) {
     const tal::Path source = from;
     const tal::Path target = to;
     tal::Task<void> waited = stall();
@@ -323,7 +326,7 @@ tal::Task<void> Slow::copy(const tal::Path& from, const tal::Path& to, tal::fs::
 }
 
 // Writes `file` on the disk in memory, once thawed while frozen.
-tal::Task<void> Slow::write(const tal::Path& file, tal::Bytes what, tal::fs::Writing how) {
+tal::Task<void> Slow::do_write(tal::Path file, tal::Bytes what, tal::fs::Writing how) {
     const tal::Path into = file;
     tal::Bytes kept = std::move(what);
     tal::Task<void> waited = stall();
@@ -338,7 +341,7 @@ tal::Task<void> Slow::write(const tal::Path& file, tal::Bytes what, tal::fs::Wri
 
 // Removes `what` from the disk in memory, once thawed while frozen; with `trashless`, a removal
 // into the trash is refused as where a medium has none.
-tal::Task<void> Slow::remove(const tal::Path& what, tal::fs::Removing how) {
+tal::Task<void> Slow::do_remove(tal::Path what, tal::fs::Removing how) {
     const tal::Path gone = what;
     tal::Task<void> waited = stall();
 
@@ -359,7 +362,7 @@ tal::Task<void> Slow::remove(const tal::Path& what, tal::fs::Removing how) {
 
 // Throws `what` into the trash of the memory, telling where it went, once thawed while frozen; with
 // `trashless` refused as where a medium has none.
-tal::Task<tal::fs::Trashed> Slow::trash(const tal::Path& what) {
+tal::Task<tal::fs::Trashed> Slow::do_trash(tal::Path what) {
     const tal::Path gone = what;
     tal::Task<void> waited = stall();
 
@@ -374,8 +377,20 @@ tal::Task<tal::fs::Trashed> Slow::trash(const tal::Path& what) {
     co_return co_await std::move(throwing);
 }
 
+// Opens `file` of the disk in memory, unless it is to be written and lies where changes are
+// refused.
+tal::Task<tal::fs::File> Slow::do_open(tal::Path file, tal::fs::Mode how) {
+    const tal::Path opened = file;
+
+    if (how != tal::fs::Mode::read) refuse_guarded(opened);
+
+    tal::Task<tal::fs::File> opening = memory_->open(opened, how);
+
+    co_return co_await std::move(opening);
+}
+
 // Makes the folder `folder` on the disk in memory, unless it lies where changes are refused.
-tal::Task<void> Slow::make(const tal::Path& folder) {
+tal::Task<void> Slow::do_make(tal::Path folder) {
     const tal::Path made = folder;
 
     refuse_guarded(made);
@@ -386,7 +401,7 @@ tal::Task<void> Slow::make(const tal::Path& folder) {
 }
 
 // Changes the properties of `what` on the disk in memory, unless it lies where changes are refused.
-tal::Task<void> Slow::change(const tal::Path& what, tal::fs::Changing how) {
+tal::Task<void> Slow::do_change(tal::Path what, tal::fs::Changing how) {
     const tal::Path changed = what;
 
     refuse_guarded(changed);
@@ -398,7 +413,7 @@ tal::Task<void> Slow::change(const tal::Path& what, tal::fs::Changing how) {
 
 // Makes a link at `where` to `onto` on the disk in memory, unless it lies where changes are
 // refused.
-tal::Task<void> Slow::link(const tal::Path& where, const tal::Path& onto) {
+tal::Task<void> Slow::do_link(tal::Path where, tal::Path onto) {
     const tal::Path made = where;
     const tal::Path target = onto;
 
@@ -436,12 +451,15 @@ tal::Task<void> Slow::refuse_fastened(tal::Path what) {
         if (inner.attributes.readonly) throw tal::Trouble{tal::Kind::denied, "Access is denied.", inner.where.text()};
 }
 
-// Gives an entry back from the trash of the memory, once thawed while frozen.
-tal::Task<void> Slow::restore(const tal::fs::Trashed& one, tal::fs::Conflict how) {
+// Gives an entry back from the trash of the memory, once thawed while frozen, unless it goes where
+// changes are refused.
+tal::Task<void> Slow::do_restore(tal::fs::Trashed one, tal::fs::Conflict how) {
     const tal::fs::Trashed given = one;
     tal::Task<void> waited = stall();
 
     co_await std::move(waited);
+
+    refuse_guarded(given.from);
 
     tal::Task<void> restoring = memory_->restore(given, how);
 
@@ -449,7 +467,7 @@ tal::Task<void> Slow::restore(const tal::fs::Trashed& one, tal::fs::Conflict how
 }
 
 // Removes an entry from the trash of the memory for good, once thawed while frozen.
-tal::Task<void> Slow::erase(const tal::fs::Trashed& one) {
+tal::Task<void> Slow::do_erase(tal::fs::Trashed one) {
     const tal::fs::Trashed given = one;
     tal::Task<void> waited = stall();
 

@@ -783,7 +783,8 @@ void Workspace::place(std::vector<std::shared_ptr<Pane>> panes, const std::strin
 // (`PasswordAsked`), a card that follows asking for one of another kind (`RefitAsked`), and the
 // line of a sending changed, given or asking for the window of the folders or of a password
 // (`SendingChanged`, `SendingGiven`, `TargetBrowseAsked`, `LockAsked`), that of a renaming
-// (`RenamingChanged`, `RenamingGiven`); these all as they are (`relay`).
+// (`RenamingChanged`, `RenamingGiven`), and the rights of an administrator asked for a card's own
+// writing (`RightsAsked`); these all as they are (`relay`).
 void Workspace::listen_to(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -799,7 +800,7 @@ void Workspace::listen_to(Pane& pane) {
     relay<CardMenuAsked, FileOpenAsked, Filtered, OptionAsked, TaskAsked, SaveAsked, LinkGiven, SaveEnded, CheckAsked, ChecksAsked, ReleasesAsked, ReportAsked, SideShowAsked,
           SideTrashAsked, ValuesAsked, TreeOpened, TreePinned, AboutAsked, PlaceAsked, GoAsked, LoginAsked, PlaceForgetAsked, ReturnAsked, RefitAsked, Journaled, RevertAsked,
           FinishAsked, CardAsked, OpenAsked, RestoreAsked, TrashEmptyAsked, UnpackAsked, PasswordAsked, SendingChanged, SendingGiven, TargetBrowseAsked, LockAsked,
-          RenamingChanged, RenamingGiven>(hooks, pane);
+          RenamingChanged, RenamingGiven, RightsAsked>(hooks, pane);
 }
 
 // Tells on, as the workspace's own, each event of the kinds `E` the pane `pane` tells, kept by

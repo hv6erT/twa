@@ -483,9 +483,10 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     }, tal::Phase::capture));
 
     journal_->follow(operations_);
-    chronicle_ = std::make_unique<Chronicle>(files_);
+    backed_ = std::make_shared<BackedFiles>(files_, operations_->elevation());
+    chronicle_ = std::make_unique<Chronicle>(tal::Port<tal::fs::Files>{backed_});
     chronicle_->follow(journal_);
-    printer_ = std::make_unique<Printer>(files_);
+    printer_ = std::make_unique<Printer>(tal::Port<tal::fs::Files>{backed_});
     printer_->follow(journal_);
     hooks_.add(journal_->on<Noted>([this](Noted& what) {
         std::vector<Operation::Trace> traces;
@@ -561,6 +562,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<Filtered>([this](Filtered& what) { options_->set_filtering(what.how); }));
     hooks_.add(workspace_->on<OptionAsked>([this](OptionAsked& what) { change_option(what); }));
     hooks_.add(workspace_->on<TaskAsked>([this](TaskAsked& what) { answer_task(what); }));
+    hooks_.add(workspace_->on<RightsAsked>([this](RightsAsked& what) { actions_->lend_rights(what); }));
     hooks_.add(operations_->on<tal::Changes>([this](tal::Changes&) { prune_reviews(); }));
     hooks_.add(workspace_->on<SaveAsked>([this](SaveAsked& what) { actions_->start_save(what.card, what.changes); }));
     hooks_.add(workspace_->on<LinkGiven>([this](LinkGiven& what) { works_.run(seek_link(what.where, what.typed)); }));
@@ -3271,9 +3273,11 @@ void Screen::say_uneject(const std::string& why) {
     (void)open_window(told_on);
 }
 
-// Gives the operations and the naming on the spot `one` for the rights of an administrator (in
-// place of the system's own, for trials).
+// Gives the operations, the naming on the spot and what is written into the libraries beside them
+// (`BackedFiles`) `one` for the rights of an administrator (in place of the system's own, for
+// trials).
 void Screen::set_elevation(tal::Port<tal::fs::Elevation> one) {
+    backed_->set_elevation(one);
     operations_->set_elevation(std::move(one));
     heed_elevation();
 }
@@ -3335,14 +3339,14 @@ void Screen::queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::v
 }
 
 // Makes the folder `to` through `files`, then queues the copy or move (`kind`) of `entries` into it
-// (`queue`, with `clashing`); a folder that cannot be made queues nothing.
+// (`queue`, with `clashing`); one that cannot be made here is the operation's to make, or to say
+// why not.
 tal::Task<void> Screen::make_then_queue(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to, std::optional<Answer> clashing) {
     try {
         tal::Task<void> making = files->make(to);
 
         co_await std::move(making);
     } catch (const tal::Trouble&) {
-        co_return;
     }
 
     queue(kind, std::move(files), std::move(entries), to, clashing);
