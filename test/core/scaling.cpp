@@ -182,7 +182,7 @@ TRIAL("Scaling: ten thousand films, the first rows before the rest, seen once") 
 
     files->reset();
     second->reread();
-    UNTIL(desk.loop, !second->reading() && !second->listing_more());
+    UNTIL(desk.loop, second->recognition()->running());
     await_recognition(desk, *second);
     QUIETED(desk.loop);
 

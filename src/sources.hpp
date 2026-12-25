@@ -117,6 +117,7 @@ private:
     std::size_t going_ = 0;
     std::vector<std::chrono::steady_clock::time_point> started_;
     std::chrono::steady_clock::time_point held_until_{};
+    std::vector<tal::Pending<void>> waiting_;
 };
 
 enum class Offering { details, telecasts, posters, backdrops, releases, editions, covers, hearing, collections, people, discographies };

@@ -286,8 +286,9 @@ std::optional<Candidate> anilist_candidate(const Value& one, Form form) {
 Pacer::Pacer(std::size_t most, std::size_t per, std::chrono::milliseconds window) : most_(std::max<std::size_t>(most, 1)), per_(std::max<std::size_t>(per, 1)), window_(window) {}
 
 // Waits until a request may go: fewer than `most` go, the window holds fewer than `per` started,
-// and a wait the source asked for (`hold`) is over. It takes no turn itself (`take`): a request
-// given up before it took one holds none.
+// and a wait the source asked for (`hold`) is over. While `most` go it sleeps until one ends
+// (`finish`), however long that takes, waking nobody meanwhile. It takes no turn itself (`take`): a
+// request given up before it took one holds none.
 tal::Task<void> Pacer::turn() {
     for (;;) {
         const auto now = std::chrono::steady_clock::now();
@@ -298,11 +299,21 @@ tal::Task<void> Pacer::turn() {
 
         if (started_.size() >= per_) ready = std::max(ready, started_.front() + window_);
 
-        if (going_ < most_ && ready <= now) co_return;
+        if (going_ >= most_) {
+            const tal::Pending<void> ended;
 
-        const auto wait = going_ < most_ ? std::chrono::ceil<std::chrono::milliseconds>(ready - now) : std::chrono::milliseconds{10};
+            waiting_.push_back(ended);
 
-        co_await tal::after(std::max(wait, std::chrono::milliseconds{1}));
+            tal::Task<void> waited = ended.task();
+
+            co_await std::move(waited);
+
+            continue;
+        }
+
+        if (ready <= now) co_return;
+
+        co_await tal::after(std::max(std::chrono::ceil<std::chrono::milliseconds>(ready - now), std::chrono::milliseconds{1}));
     }
 }
 
@@ -323,9 +334,16 @@ bool Pacer::take() {
     return true;
 }
 
-// A request ended: another may go.
+// A request ended: another may go. All those that wait for it wake and the first takes its turn,
+// the rest waiting again, so that one given up meanwhile loses no turn for the others.
 void Pacer::finish() {
     if (going_ > 0) --going_;
+
+    std::vector<tal::Pending<void>> woken = std::move(waiting_);
+
+    waiting_.clear();
+
+    for (tal::Pending<void>& one : woken) one.settle();
 }
 
 // The source asked to wait `much` before the next request.

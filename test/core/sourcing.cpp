@@ -2,6 +2,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "tal/archive.hpp"
@@ -16,6 +17,7 @@
 #include "tal/port.hpp"
 #include "tal/process.hpp"
 #include "tal/scene.hpp"
+#include "tal/task.hpp"
 #include "tal/text.hpp"
 #include "tal/window.hpp"
 
@@ -28,6 +30,7 @@
 #include "options.hpp"
 #include "said.hpp"
 #include "screen.hpp"
+#include "sources.hpp"
 
 // The sources of the data of films in the options of the library: their order of precedence,
 // changed with the keyboard or the mouse, turned on and off, and the key of TMDB, kept by the
@@ -442,4 +445,54 @@ TRIAL("Sourcing: IMDb's files fetched through the queue into its index, then rem
     form = opened();
 
     OUGHT(form != nullptr && form->said() == twa::said::sources::imdb_unreached() && !form->ready());
+}
+
+namespace {
+
+// Takes a turn at `pace` for the request `one`, noted in `going` once it has it.
+tal::Task<void> take_turn(twa::Pacer& pace, int one, std::vector<int>& going) {
+    do {
+        tal::Task<void> waiting = pace.turn();
+
+        co_await std::move(waiting);
+    } while (!pace.take());
+
+    going.push_back(one);
+}
+
+}
+
+// While as many requests go as may at once, those waiting sleep: the loop has no timer of theirs,
+// so a server that never answers costs nothing. One that ends lets one of them go, also when
+// another waiting was given up meanwhile; the window of the pace holds them back only by a timer.
+TRIAL("Sources: requests waiting for others to end wake nobody") {
+    Desk desk;
+    twa::Pacer pace{1, 2, 200ms};
+    std::vector<int> going;
+    tal::Scope given_up;
+    tal::Scope waiting;
+
+    waiting.run(take_turn(pace, 1, going));
+    QUIETED(desk.loop);
+    given_up.run(take_turn(pace, 2, going));
+    waiting.run(take_turn(pace, 3, going));
+    waiting.run(take_turn(pace, 4, going));
+    QUIETED(desk.loop);
+
+    SAME(going, std::vector<int>{1});
+    OUGHT(desk.loop.idle());
+
+    given_up.cancel();
+    pace.finish();
+    QUIETED(desk.loop);
+
+    SAME(going, (std::vector<int>{1, 3}));
+    OUGHT(desk.loop.idle());
+
+    pace.finish();
+    QUIETED(desk.loop);
+
+    SAME(going.size(), std::size_t{2});
+    OUGHT(!desk.loop.idle());
+    UNTIL(desk.loop, going.size() == 3);
 }
