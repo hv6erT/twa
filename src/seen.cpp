@@ -223,6 +223,7 @@ tal::json::Value recognized_saved(const Recognized& one) {
 
         order.put("missing", pairs(one.order.missing));
         order.put("repeated", pairs(one.order.repeated));
+        order.put("absent", static_cast<std::int64_t>(one.order.absent));
         order.put("twins", std::move(twins));
         order.put("discs", static_cast<std::int64_t>(one.order.discs));
         made.put("order", std::move(order));
@@ -308,6 +309,7 @@ std::optional<Recognized> recognized_read(const tal::json::Value& record) {
             }
         };
 
+        made.order.absent = static_cast<std::size_t>(std::max<std::int64_t>(number_at(*order, "absent").value_or(0), 0));
         pairs("missing", made.order.missing);
         pairs("repeated", made.order.repeated);
         made.order.discs = small_at(*order, "discs").value_or(1);

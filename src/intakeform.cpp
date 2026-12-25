@@ -113,26 +113,38 @@ std::string release_said(const Release& one) {
     return origin + (origin.empty() || tier.empty() ? "" : " ") + tier;
 }
 
-// Whether the tags of the album `one` give it more discs than one.
+// Whether the tags of the album `one`, or its playlist, give it more discs than one.
 bool tagged_discs(const AlbumGaps& one) {
     return std::any_of(one.local.begin(), one.local.end(), [](const Track& track) { return track.disc.value_or(1) > 1 || track.discs.value_or(1) > 1; }) ||
-           std::any_of(one.tagged.begin(), one.tagged.end(), [](const std::pair<int, int>& gap) { return gap.first > 1; });
+           std::any_of(one.tagged.begin(), one.tagged.end(), [](const std::pair<int, int>& gap) { return gap.first > 1; }) ||
+           std::any_of(one.listing.tracks.begin(), one.listing.tracks.end(), [](const ListedTrack& track) { return track.disc > 1; });
 }
 
 // What an album that misses tracks `one` lacks in short: by its edition, the disc it misses whole
-// ("brak CD2"), else how many of its tracks are owned of how many ("10/12"); by its tags, the
-// numbers they skip ("brak 3, 7").
+// ("brak CD2"), else how many of its tracks are owned of how many ("10/12"); by its tags and its
+// playlist, the numbers they skip and it misses ("brak 3, 7"), else, only cut short, how many are
+// whole of how many.
 std::string album_said(const AlbumGaps& one) {
     const AlbumRelease* release = one.fit.recognized ? one.release() : nullptr;
 
     if (release == nullptr) {
         std::string numbers;
         const bool discs = tagged_discs(one);
+        std::set<std::pair<int, int>> gaps{one.tagged.begin(), one.tagged.end()};
+        std::size_t said_of = 0;
 
-        for (std::size_t at = 0; at < one.tagged.size() && at < 3; ++at)
-            numbers += (numbers.empty() ? "" : ", ") + (discs ? std::to_string(one.tagged[at].first) + "-" : std::string{}) + std::to_string(one.tagged[at].second);
+        for (const ListedTrack& track : one.listing.tracks)
+            if (!track.local) gaps.emplace(track.disc, track.number);
 
-        if (one.tagged.size() > 3) numbers += ", …";
+        if (gaps.empty()) return std::to_string(one.owned) + "/" + std::to_string(one.total);
+
+        for (const auto& [disc, number] : gaps) {
+            if (said_of++ == 3) break;
+
+            numbers += (numbers.empty() ? "" : ", ") + (discs ? std::to_string(disc) + "-" : std::string{}) + std::to_string(number);
+        }
+
+        if (gaps.size() > 3) numbers += ", …";
 
         return said::review::album_gaps(numbers);
     }
@@ -337,6 +349,11 @@ std::string missing_listed(const std::vector<Suggestion>& suggestions) {
             const AlbumRelease* release = one.album->fit.recognized ? one.album->release() : nullptr;
 
             if (release == nullptr) {
+                for (const ListedTrack& track : one.album->listing.tracks)
+                    if (!track.local || track.cut)
+                        made += one.name + " – " + track_code(track.disc, track.number, tagged_discs(*one.album)) + (track.title.empty() ? std::string{} : " " + track.title) +
+                                (track.cut ? " (" + said::review::track_cut() + ")" : std::string{}) + "\n";
+
                 for (const auto& [disc, number] : one.album->tagged) made += one.name + " – " + track_code(disc, number, tagged_discs(*one.album)) + "\n";
 
                 continue;

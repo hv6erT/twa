@@ -461,6 +461,14 @@ przenosi albo gdy wydanie ma jej coś do dopisania, także gdy album leży już 
 wybrane w panelu działa tak samo i rozstrzyga album; takiego, którego nie da się użyć (bez listy
 utworów), panel nie przyjmuje i mówi pod Wydaniami dlaczego.
 
+Lista utworów (.m3u, .m3u8) w folderze albumu nadaje numery i tytuły utworom bez tagów i mówi, czego
+w albumie brakuje: przy wrzucaniu plakietką „brak N”, w przeglądzie sugestią z tytułami, dopóki nie
+rozpoznano wydania. Utwór przemianowany znajduje po tytule i długości; lista, z której jest mniej niż
+trzy utwory na pięć, dotyczy czegoś innego i nic nie mówi. Lista wchodzi do biblioteki razem z
+albumem, a gdy utwory dostają nowe nazwy, twa wpisuje je w listę; reszta listy zostaje, jaka była,
+poprzednia wersja idzie do kosza biblioteki, a Ctrl+Z ją przywraca. Kto list nie chce, dopisuje
+„m3u” do śmieci w Opcje → Biblioteka → Sito.
+
 | Klawisze | Co |
 |---|---|
 | Alt+I | karta pozycji: stan, opis (NFO), pliki, plakat, odcisk; serial liczy odcinki |

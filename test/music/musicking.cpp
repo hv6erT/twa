@@ -26,6 +26,7 @@
 #include "library.hpp"
 #include "music.hpp"
 #include "options.hpp"
+#include "playlists.hpp"
 #include "said.hpp"
 #include "seen.hpp"
 #include "shelving.hpp"
@@ -673,13 +674,14 @@ TRIAL("Music: MusicBrainz by the table of contents and by the titles of tracks")
 // The catalogue number of the name of a folder; the formats and the qualities are none. The
 // barcode and the catalogue number of the tags.
 TRIAL("Music: playlists read, their names, catalogue numbers in the names of folders") {
-    const std::vector<twa::Listed> read = twa::listing_read(
-        "#EXTM3U\r\n#EXTINF:215,Kult - Hurra\r\nb.mp3\r\n\r\n#EXTINF:200,Wódka\r\n.\\a.mp3\r\n# a note\r\nBonus\\c.mp3\r\nhttp://x/y.mp3\r\nC:\\Muzyka\\z.mp3\r\n/z.mp3\r\n  d.mp3  ");
+    const auto read_as = [](std::string_view bytes, bool eight) { return twa::listed_in_playlist(twa::playlist_read(bytes, eight)); };
+    const std::vector<twa::Listed> read = read_as(
+        "#EXTM3U\r\n#EXTINF:215,Kult - Hurra\r\nb.mp3\r\n\r\n#EXTINF:200,Wódka\r\n.\\a.mp3\r\n# a note\r\nBonus\\c.mp3\r\nhttp://x/y.mp3\r\nC:\\Muzyka\\z.mp3\r\n/z.mp3\r\n  d.mp3  ", false);
 
-    SAME(read, (std::vector<twa::Listed>{{"b.mp3", "Kult", "Hurra"}, {"a.mp3", "", "Wódka"}, {"Bonus/c.mp3", "", ""}, {"d.mp3", "", ""}}));
-    SAME(twa::listing_decoded("W\xF3" "dka", false), std::string{"Wódka"});
-    SAME(twa::listing_decoded("W\xC3\xB3" "dka", false), std::string{"Wódka"});
-    SAME(twa::listing_decoded("\xEF\xBB\xBF" "a.mp3", true), std::string{"a.mp3"});
+    SAME(read, (std::vector<twa::Listed>{{"b.mp3", "Kult", "Hurra", 215s}, {"a.mp3", "", "Wódka", 200s}, {"Bonus/c.mp3"}, {"d.mp3"}}));
+    SAME(read_as("W\xF3" "dka", false), std::vector<twa::Listed>{{"Wódka"}});
+    SAME(read_as("W\xC3\xB3" "dka", false), std::vector<twa::Listed>{{"Wódka"}});
+    SAME(read_as("\xEF\xBB\xBF" "a.mp3", true), std::vector<twa::Listed>{{"a.mp3"}});
     SAME(twa::listing_named("00 - Kult - Spokojnie (1988)"), std::string{"Kult - Spokojnie (1988)"});
     SAME(twa::listing_named("00-kult-spokojnie"), std::string{"kult-spokojnie"});
     SAME(twa::listing_named("CD1"), std::string{});

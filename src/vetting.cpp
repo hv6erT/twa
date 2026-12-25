@@ -117,7 +117,8 @@ bool artwork_named(std::string_view stem) {
 // a sample (a word of its path) are junk. An .nfo goes in as a description when it is one in XML,
 // else it is the release's own, junk. An archive is junk, to be unpacked first. An ending on the
 // list of the kept goes in, a picture only when named as artwork; one on the list of junk is junk
-// by what it is; any other is junk of an unknown kind.
+// by what it is; a playlist is junk too, unless it lists what lies beside it (told by who sees
+// that); any other is junk of an unknown kind.
 Vetted vetted(std::string_view place, const tal::Bytes& head, const Vetting& rules) {
     const std::string lowered = tal::text::lowered(place);
     const tal::Path path{lowered};
@@ -153,6 +154,8 @@ Vetted vetted(std::string_view place, const tal::Bytes& head, const Vetting& rul
 
         return Vetted{Lot::junk, Ground::listed};
     }
+
+    if (ending == "m3u" || ending == "m3u8") return Vetted{Lot::junk, Ground::playlist};
 
     return Vetted{Lot::junk, Ground::unknown};
 }
@@ -229,6 +232,7 @@ std::string ground_said(Ground one) {
         case Ground::torrent: return said::vetting::torrent();
         case Ground::archive: return said::vetting::archive();
         case Ground::foreign_description: return said::vetting::foreign_description();
+        case Ground::playlist: return said::vetting::playlist();
         case Ground::listed: return said::vetting::listed();
         case Ground::unknown: return said::vetting::unknown();
         case Ground::executable: return said::vetting::executable();

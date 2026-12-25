@@ -107,6 +107,7 @@ struct AlbumGaps {
     std::vector<AlbumRelease> editions{};
     AlbumFit fit{};
     std::vector<std::pair<int, int>> tagged{};
+    AlbumListing listing{};
     std::size_t owned = 0;
     std::size_t total = 0;
 
@@ -122,6 +123,7 @@ struct AlbumMeasured {
     std::vector<std::string> within{};
     std::vector<std::size_t> heard_tracks{};
     std::vector<SpectrumJudged> heard{};
+    std::optional<AlbumListing> listing{};
 
     friend bool operator==(const AlbumMeasured&, const AlbumMeasured&) = default;
 };
@@ -488,7 +490,7 @@ private:
 
     void find_music();
 
-    [[nodiscard]] tal::Task<std::vector<Track>> album_measured(tal::Path folder, std::string place, std::string print, int now);
+    [[nodiscard]] tal::Task<AlbumRead> album_measured(tal::Path folder, std::string place, std::string print, bool playlisted, int now);
 
     [[nodiscard]] tal::Task<std::vector<AlbumRelease>> album_editions(std::optional<AlbumRelease> chosen, std::vector<Track> tracks, std::vector<tal::fs::Entry> files) const;
 

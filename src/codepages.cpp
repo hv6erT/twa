@@ -88,6 +88,9 @@ std::string decoded_1250(std::string_view bytes) {
     return made;
 }
 
+// The bytes of Windows-1250 that spell `text` (UTF-8); none when a letter of it has no byte there.
+std::optional<std::string> encoded_1250(std::string_view text) { return encoded_in(text, windows_1250); }
+
 // `text` put right where it is UTF-8 once read as Windows-1252 or Windows-1250 ("KrakÃ³w",
 // "KrakĂłw" for "Kraków"): its letters as the bytes of that page make UTF-8 again, with a letter
 // past ASCII in it; else `text` as it is.

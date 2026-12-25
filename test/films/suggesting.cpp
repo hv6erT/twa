@@ -1332,6 +1332,69 @@ TRIAL("Reviewing: the gaps of albums suggested by their editions and by their ta
     SAME(asked_after, std::size_t{0});
 }
 
+// An album whose release is not known suggested by its playlist: what it misses past the last of
+// its numbers, with the title, and a track cut short, the gap its tags tell too said once. The pane
+// lists the tracks of the playlist as it does those of an edition; Ctrl+C copies those missing with
+// their titles. Kept with the tracks, the playlist is not read again by the next review.
+TRIAL("Reviewing: the gaps of an album suggested by its playlist") {
+    Desk desk;
+    Scene scene{{.screen = {160, 46}}};
+
+    stock_albums(desk);
+    desk.write_file("/Muzyka/Kult/Spokojnie (1988)/kult.m3u8",
+                    "#EXTM3U\n#EXTINF:200,Kult - Hej\n01 - Hej.mp3\n#EXTINF:300,Kult - Wódka\n02 - Wódka.mp3\n#EXTINF:240,Kult - Axe\n03 - Axe.mp3\n"
+                    "#EXTINF:200,Kult - Arahja\n04 - Arahja.mp3\n#EXTINF:150,Kult - Krew\n05 - Krew.mp3\n");
+
+    Shown shown{desk, scene, Path{"/Muzyka"}};
+    twa::IntakeForm* window = shown.review();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    const std::vector<Suggestion>& all = window->suggestions()->all();
+    const auto found = std::find_if(all.begin(), all.end(), [](const Suggestion& one) { return one.key == "album:Kult/Spokojnie (1988)"; });
+
+    OUGHT(found != all.end() && found->album.has_value());
+
+    if (found == all.end() || !found->album) return;
+
+    SAME(found->album->owned, std::size_t{2});
+    SAME(found->album->total, std::size_t{5});
+    OUGHT(found->album->tagged.empty());
+    OUGHT(scene.where("Kult · Spokojnie · " + twa::said::review::album_gaps("3, 5")).has_value());
+
+    for (std::size_t at = 0; at < window->lines().size(); ++at)
+        if (window->lines()[at].kind == twa::IntakeForm::Line::Kind::suggestion && window->suggestions()->all()[window->lines()[at].at].key == "album:Kult/Spokojnie (1988)") {
+            shown.move_to(at);
+
+            break;
+        }
+
+    const auto has = [&window](const std::string& start, const std::string& inside) {
+        return std::any_of(window->detail().begin(), window->detail().end(), [&](const std::string& line) { return line.starts_with(start) && line.find(inside) != std::string::npos; });
+    };
+
+    OUGHT(has("── " + twa::said::review::playlist_heading("kult.m3u8"), ""));
+    OUGHT(has("✔ 01", "Hej") && has("✂ 02", "Wódka") && has("✕ 03", "Axe") && has("✔ 04", "Arahja") && has("✕ 05", "Krew"));
+    OUGHT(!has(twa::said::review::tagged_note(), ""));
+    OUGHT(scene.where(twa::said::review::playlist_chip()).has_value());
+    OUGHT(!scene.where(twa::said::review::tagged_chip()).has_value());
+
+    scene.press(*Key::from_string("Ctrl+C"));
+    shown.settle();
+
+    SAME(desk.clipboard->held.value_or(""), "Kult · Spokojnie – 02 Wódka (" + twa::said::review::track_cut() + ")\nKult · Spokojnie – 03 Axe\nKult · Spokojnie – 05 Krew\n");
+    OUGHT(text_of(desk, "/Muzyka/.twa/suggestions-cache.json").find("Krew") != std::string::npos);
+    OUGHT(std::none_of(window->intake()->items().begin(), window->intake()->items().end(), [](const twa::Intake::Item& one) { return std::find(one.flaws.begin(), one.flaws.end(), twa::Flaw::junk) != one.flaws.end(); }));
+
+    scene.press(Key{Code::escape});
+    shown.settle();
+    window = shown.review();
+
+    OUGHT(window != nullptr && scene.where("Kult · Spokojnie · " + twa::said::review::album_gaps("3, 5")).has_value());
+}
+
 namespace {
 
 // A library of music at /Muzyka of three albums of Queen in MP3 128 (their tracks shortened), their

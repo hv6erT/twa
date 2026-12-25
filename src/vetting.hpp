@@ -20,7 +20,7 @@ namespace twa {
 
 enum class Lot { kept, junk, blocked };
 
-enum class Ground { kind, description, picture, note, link, sample, system, checksum, torrent, archive, foreign_description, listed, unknown, executable, program };
+enum class Ground { kind, description, picture, note, link, sample, system, checksum, torrent, archive, foreign_description, playlist, listed, unknown, executable, program };
 
 struct Vetted {
     Lot lot = Lot::kept;

@@ -27,6 +27,7 @@
 #include "music.hpp"
 #include "prints.hpp"
 #include "nfo.hpp"
+#include "playlists.hpp"
 
 namespace twa {
 
@@ -48,6 +49,7 @@ struct AlbumOrder {
     std::vector<std::pair<int, int>> repeated{};
     std::vector<TrackTwin> twins{};
     int discs = 1;
+    std::size_t absent = 0;
 
     [[nodiscard]] bool uneven() const { return !missing.empty() || !repeated.empty(); }
 
@@ -129,6 +131,13 @@ class Seen;
 [[nodiscard]] Recognized twin_joined(Recognized one, const Recognized& joined, Server server);
 
 [[nodiscard]] Recognized episode_named(const Recognized& series, Recognized file, const Telecast& episode, Server server);
+
+struct AlbumRead {
+    std::vector<Track> tracks{};
+    AlbumListing listing{};
+};
+
+[[nodiscard]] tal::Task<AlbumRead> album_read(tal::Port<tal::fs::Files> files, tal::Path folder, int now);
 
 [[nodiscard]] tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal::Path folder, int now);
 

@@ -263,6 +263,8 @@ private:
 
     void show_gaps(const Suggestion& one);
 
+    void show_track_rows(const std::vector<ListedTrack>& rows, const std::vector<Track>& local, bool discs);
+
     void show_collection(const Suggestion& one);
 
     void show_addition(const Suggestion& one);

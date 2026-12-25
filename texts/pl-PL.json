@@ -2428,6 +2428,7 @@
     "missing-chip": "brak {}",
     "cut-chip": "urwane {}",
     "tagged-chip": "z tagów",
+    "playlist-chip": "z listy",
     "album-tracks": "ścieżki: {} · {}",
     "fit-heading": "Dopasowanie do wydań",
     "fit-edition": "wydanie",
@@ -2439,6 +2440,8 @@
     "tagged-heading": "Numery w tagach",
     "tagged-missing": "brak: {}",
     "tagged-note": "Wydanie nierozpoznane: luki według numerów w tagach.",
+    "playlist-heading": "Utwory z listy {}",
+    "playlist-note": "Wydanie nierozpoznane: braki według listy utworów.",
     "album-covered": "masz {}% albumu"
   },
   "item": {
@@ -3175,6 +3178,7 @@
     "torrent": "torrent",
     "archive": "archiwum: rozpakuj najpierw",
     "foreign_description": "obcy opis wydania",
+    "playlist": "lista utworów",
     "listed": "na liście śmieci",
     "unknown": "nieznany rodzaj",
     "executable": "plik wykonywalny",

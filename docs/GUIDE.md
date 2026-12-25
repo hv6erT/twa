@@ -471,6 +471,14 @@ release has something to add to it, also when the album lies in its place alread
 picked in the pane does the same and decides the album; one that cannot be used (without a list of
 tracks) is not taken, and the pane says why under the releases.
 
+A playlist (.m3u, .m3u8) in the folder of an album numbers and titles its tracks without tags, and
+tells what the album misses: coming in by the chip "N missing", in the review by a suggestion with
+the titles, while no release is recognized. A track renamed is found by its title and length; a
+playlist fewer than three in five of whose tracks are there is of something else and says nothing.
+The playlist goes into the library with its album, and when the tracks get other names, twa writes
+them into it; the rest of it stays as it was, the version before goes into the library's trash, and
+Ctrl+Z brings it back. Who wants no playlists adds "m3u" to the junk in Options → Library → Sieve.
+
 | Keys | What |
 |---|---|
 | Alt+I | the card of an item: its state, description (NFO), files, poster, print; a series counts its episodes |

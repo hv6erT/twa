@@ -2279,6 +2279,51 @@ TRIAL("Arriving: a film picked by hand, the same film coming again picked as bef
     }
 }
 
+// An album coming in without two of the tracks its playlist lists says so by a chip, while no
+// release is chosen for it; its playlist goes in with it.
+TRIAL("Arriving: an album short of tracks its playlist lists") {
+    Desk desk;
+    Scene scene{{.screen = {150, 46}}};
+    const std::string folder = "/Oczekujące/Kult";
+
+    furnish(desk);
+    desk.make_folder("/Muzyka");
+    tal::wait(desk.loop, twa::found_library(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+    desk.make_folder(folder);
+
+    for (const auto& [number, title] : std::vector<std::pair<std::string, std::string>>{{"1", "Hej"}, {"2", "Axe"}, {"3", "Arahja"}})
+        desk.write_file(folder + "/" + number + ".mp3", twa::trial::mp3({{"TPE2", "Kult"}, {"TALB", "Spokojnie"}, {"TIT2", title}, {"TRCK", number}, {"TDRC", "1988"}}, 200000ms));
+
+    desk.write_file(folder + "/kult.m3u", "1.mp3\n2.mp3\n3.mp3\n4 - Krew.mp3\n5 - Tan.mp3\n");
+
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+
+    shown.folder(2).go(Path{"/Muzyka"});
+    shown.settle();
+    shown.paste({"Kult"}, true);
+
+    twa::IntakeForm* window = shown.window();
+
+    OUGHT(window != nullptr);
+
+    if (window == nullptr) return;
+
+    UNTIL(desk.loop, !window->intake()->recognizing());
+    shown.settle();
+
+    const twa::Intake::Item& one = shown.item("Kult");
+    const std::vector<std::string> chips = window->pane().head().chips();
+
+    SAME(one.known.order.absent, std::size_t{2});
+    OUGHT(std::find(chips.begin(), chips.end(), twa::said::review::missing_chip("2")) != chips.end());
+    OUGHT(std::any_of(one.files.begin(), one.files.end(), [](const twa::Sifted& file) { return file.place.ends_with("kult.m3u") && file.said.lot == twa::Lot::kept; }));
+
+    scene.press(*tal::Key::from_string("Ctrl+Enter"));
+    shown.settle();
+
+    SAME(text_at(desk, "/Muzyka/Kult/Spokojnie (1988)/kult.m3u"), std::string{"01 - Hej.mp3\n02 - Axe.mp3\n03 - Arahja.mp3\n4 - Krew.mp3\n5 - Tan.mp3\n"});
+}
+
 // W10b. An album without tags with its album.nfo: MusicBrainz is asked for the release it names and
 // for the releases of the group it names, and for the catalogue number the name of its folder
 // gives; the release album.nfo names is chosen, and what speaks for it says album.nfo.

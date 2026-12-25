@@ -50,14 +50,6 @@ struct Track {
 
 inline constexpr std::string_view various_artists = "Various Artists";
 
-struct Listed {
-    std::string path{};
-    std::string artist{};
-    std::string title{};
-
-    friend bool operator==(const Listed&, const Listed&) = default;
-};
-
 struct TrackOrder {
     std::vector<std::pair<int, int>> missing{};
     std::vector<std::pair<int, int>> repeated{};
@@ -78,12 +70,6 @@ struct TrackOrder {
 [[nodiscard]] bool lossless_sound(std::string_view extension);
 
 [[nodiscard]] std::optional<std::uint32_t> lowpass_read(std::string_view settings);
-
-[[nodiscard]] std::string listing_decoded(std::string_view bytes, bool eight);
-
-[[nodiscard]] std::vector<Listed> listing_read(std::string_view text);
-
-[[nodiscard]] std::string listing_named(std::string_view stem);
 
 [[nodiscard]] std::string catalog_named(std::string_view name);
 

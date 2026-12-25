@@ -880,6 +880,78 @@ std::vector<Suggestion> appraisals_suggested(const std::vector<Appraised>& title
     return made_all;
 }
 
+namespace {
+
+// The playlist `one` of an album as suggestions-cache.json keeps it.
+tal::json::Value listing_saved(const AlbumListing& one) {
+    tal::json::Value made = tal::json::Value::object();
+    tal::json::Value tracks = tal::json::Value::array();
+
+    for (const ListedTrack& track : one.tracks) {
+        tal::json::Value each = tal::json::Value::object();
+
+        each.put("disc", static_cast<std::int64_t>(track.disc));
+        each.put("number", static_cast<std::int64_t>(track.number));
+        each.put("title", track.title);
+        each.put("cut", track.cut);
+
+        if (track.length) each.put("length", static_cast<std::int64_t>(track.length->count()));
+
+        if (track.local) each.put("local", static_cast<std::int64_t>(*track.local));
+
+        tracks.push(std::move(each));
+    }
+
+    made.put("name", one.name);
+    made.put("tracks", std::move(tracks));
+
+    return made;
+}
+
+// The playlist `record` keeps (`listing_saved`); none when twa had not read it yet.
+std::optional<AlbumListing> listing_kept(const tal::json::Value* record) {
+    if (record == nullptr || record->kind() != tal::json::Kind::object) return std::nullopt;
+
+    const auto number = [](const tal::json::Value& one, std::string_view name) -> std::optional<std::int64_t> {
+        const tal::json::Value* field = one.find(name);
+
+        return field != nullptr && field->kind() == tal::json::Kind::integer ? std::optional<std::int64_t>{field->integer()} : std::nullopt;
+    };
+    const auto word = [](const tal::json::Value& one, std::string_view name) {
+        const tal::json::Value* field = one.find(name);
+
+        return field != nullptr && field->kind() == tal::json::Kind::string ? field->string() : std::string{};
+    };
+    AlbumListing made;
+    const tal::json::Value* tracks = record->find("tracks");
+
+    made.name = word(*record, "name");
+
+    for (std::size_t at = 0; tracks != nullptr && tracks->kind() == tal::json::Kind::array && at < tracks->size(); ++at) {
+        const tal::json::Value& each = tracks->at(at);
+
+        if (each.kind() != tal::json::Kind::object) continue;
+
+        ListedTrack one;
+
+        one.disc = static_cast<int>(number(each, "disc").value_or(1));
+        one.number = static_cast<int>(number(each, "number").value_or(0));
+        one.title = word(each, "title");
+
+        if (const std::optional<std::int64_t> length = number(each, "length")) one.length = std::chrono::milliseconds{*length};
+
+        if (const std::optional<std::int64_t> local = number(each, "local"); local && *local >= 0) one.local = static_cast<std::size_t>(*local);
+
+        if (const tal::json::Value* cut = each.find("cut"); cut != nullptr && cut->kind() == tal::json::Kind::boolean) one.cut = cut->boolean();
+
+        made.tracks.push_back(std::move(one));
+    }
+
+    return made;
+}
+
+}
+
 // suggestions-cache.json of the releases measured `all` and the tracks of the albums `albums` (each
 // track by its file within the album's folder, `within`), its version first.
 std::string measured_written(const std::vector<MeasuredRelease>& all, const std::vector<AlbumMeasured>& albums) {
@@ -1003,6 +1075,9 @@ std::string measured_written(const std::vector<MeasuredRelease>& all, const std:
         each.put("print", album.print);
         each.put("tracks", std::move(tracks));
         each.put("heard", std::move(heard));
+
+        if (album.listing) each.put("listing", listing_saved(*album.listing));
+
         folders.push(std::move(each));
     }
 
@@ -1095,6 +1170,8 @@ std::vector<AlbumMeasured> albums_measured_read(std::string_view text) {
             album.tracks.push_back(std::move(read));
             album.within.push_back(word(each, "file"));
         }
+
+        album.listing = listing_kept(one.find("listing"));
 
         const tal::json::Value* heard = one.find("heard");
         const auto real = [](const tal::json::Value& value, std::string_view name) -> std::optional<double> {
@@ -1304,8 +1381,8 @@ const AlbumRelease* AlbumGaps::release() const { return fit.best && fit.best->fi
 
 // The suggestion of the album at `place` that `album` says lacks tracks ("album:<place>"): by the
 // edition its tracks fit best when they are recognized among its editions (tracks missing, or cut
-// short), else by the numbers its tags skip; ranked by how much of it is owned. None of an album
-// whole.
+// short), else by the numbers its tags skip and the tracks its playlist lists that are missing or
+// cut short; ranked by how much of it is owned. None of an album whole.
 std::optional<Suggestion> album_suggested(const std::string& place, AlbumGaps album) {
     const AlbumRelease* release = album.fit.recognized ? album.release() : nullptr;
 
@@ -1318,10 +1395,17 @@ std::optional<Suggestion> album_suggested(const std::string& place, AlbumGaps al
         album.total = tracks.size();
         album.owned = static_cast<std::size_t>(std::count_if(tracks.begin(), tracks.end(), [](const PairedTrack& one) { return one.local && !one.cut; }));
     } else {
-        if (album.tagged.empty()) return std::nullopt;
+        // A gap both the tags and the playlist tell is one, with the title of the playlist.
+        std::erase_if(album.tagged, [&album](const std::pair<int, int>& gap) {
+            return std::any_of(album.listing.tracks.begin(), album.listing.tracks.end(), [&gap](const ListedTrack& one) { return !one.local && std::pair{one.disc, one.number} == gap; });
+        });
 
-        album.owned = album.local.size();
-        album.total = album.local.size() + album.tagged.size();
+        const std::size_t cut = album.listing.cut();
+
+        if (album.tagged.empty() && album.listing.missing() + cut == 0) return std::nullopt;
+
+        album.owned = album.local.size() - cut;
+        album.total = album.local.size() + album.tagged.size() + album.listing.missing();
     }
 
     Suggestion made;
@@ -2037,12 +2121,12 @@ tal::Task<void> Suggestions::recall_measured() {
     }
 }
 
-// The albums among the items `placed` of a library of music weighed in turn, told as each comes: the
-// tracks of each folder of one album (`album_measured`) with the sizes of their files; when the
+// The albums among the items `placed` of a library of music weighed in turn, told as each comes:
+// the tracks of each folder of one album (`album_measured`) with the sizes of their files; when the
 // library reports its albums, fitted to the editions of its release group (`album_editions`,
-// `album_fitted`) and to the numbers its tags give (`gaps_tagged`), what lacks tracks suggested
-// (`album_suggested`) as soon as it is found. Then what their sound suggests together
-// (`music_suggested`).
+// `album_fitted`), to the numbers its tags give (`gaps_tagged`) and to its playlist, what lacks
+// tracks suggested (`album_suggested`) as soon as it is found. Then what their sound suggests
+// together (`music_suggested`).
 tal::Task<void> Suggestions::count_albums(std::vector<std::size_t> placed) {
     const int now = year_now();
     std::vector<MusicAlbum> weighed;
@@ -2062,7 +2146,9 @@ tal::Task<void> Suggestions::count_albums(std::vector<std::size_t> placed) {
 
             const std::string place = under(intake_->root(), one.entry.where);
             const std::string print = printed_of(files);
-            std::vector<Track> tracks = co_await album_measured(one.entry.where, place, print, now);
+            const bool playlisted = std::any_of(files.begin(), files.end(), [](const tal::fs::Entry& entry) { return playlist_named(entry.where.name()); });
+            AlbumRead read = co_await album_measured(one.entry.where, place, print, playlisted, now);
+            std::vector<Track> tracks = std::move(read.tracks);
 
             if (!tracks.empty()) {
                 std::optional<AlbumRelease> chosen;
@@ -2110,6 +2196,7 @@ tal::Task<void> Suggestions::count_albums(std::vector<std::size_t> placed) {
                     gaps.editions = co_await album_editions(std::move(chosen), tracks, files);
                     gaps.fit = album_fitted(tracks, gaps.editions);
                     gaps.tagged = gaps_tagged(tracks);
+                    gaps.listing = std::move(read.listing);
                     gaps.local = std::move(tracks);
 
                     if (!gaps.editions.empty()) {
@@ -2209,10 +2296,15 @@ tal::Task<void> Suggestions::listen_to_albums() {
     co_await keep_measured();
 }
 
-// The tracks of the album in `folder` (at `place` under the library, its files printed `print`, `now`
-// the year): as kept when its print is as it was, else read (`album_tracks`) and kept anew.
-tal::Task<std::vector<Track>> Suggestions::album_measured(tal::Path folder, std::string place, std::string print, int now) {
-    if (const auto kept = albums_.find(place); kept != albums_.end() && kept->second.print == print) {
+// The tracks of the album in `folder` (at `place` under the library, its files printed `print`,
+// `now` the year) and how its playlist lists them (when it has one, `playlisted`): as kept when its
+// print is as it was, else read (`album_read`) and kept anew; what was kept before twa read
+// playlists is read again, with what was heard of it kept.
+tal::Task<AlbumRead> Suggestions::album_measured(tal::Path folder, std::string place, std::string print, bool playlisted, int now) {
+    const auto kept = albums_.find(place);
+    const bool same = kept != albums_.end() && kept->second.print == print;
+
+    if (same && (!playlisted || kept->second.listing)) {
         std::vector<Track> made = kept->second.tracks;
 
         for (std::size_t at = 0; at < made.size() && at < kept->second.within.size(); ++at) {
@@ -2230,20 +2322,25 @@ tal::Task<std::vector<Track>> Suggestions::album_measured(tal::Path folder, std:
             made[at].where = where;
         }
 
-        co_return made;
+        co_return AlbumRead{std::move(made), kept->second.listing.value_or(AlbumListing{})};
     }
 
-    std::vector<Track> made;
+    AlbumRead made;
 
     try {
-        made = co_await album_tracks(intake_->files(), folder, now);
+        made = co_await album_read(intake_->files(), folder, now);
     } catch (const tal::Trouble&) {
         co_return made;
     }
 
-    AlbumMeasured measured{place, print, made, {}};
+    AlbumMeasured measured{place, print, made.tracks, {}, {}, {}, made.listing};
 
-    for (const Track& track : made) measured.within.push_back(under(folder, track.where));
+    if (const auto before = albums_.find(place); same && before != albums_.end()) {
+        measured.heard = before->second.heard;
+        measured.heard_tracks = before->second.heard_tracks;
+    }
+
+    for (const Track& track : made.tracks) measured.within.push_back(under(folder, track.where));
 
     for (Track& track : measured.tracks) track.where = tal::Path{};
 

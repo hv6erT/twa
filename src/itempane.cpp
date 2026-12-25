@@ -303,6 +303,9 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
     if (sounds > 0 && of_release > sounds) made.push_back({said::review::release_tracks(std::to_string(sounds), std::to_string(of_release))});
     else if (sounds > 0) made.push_back({said::shelf::tracks(sounds, std::to_string(sounds))});
 
+    // Under review the suggestions tell what is missing; coming in, its playlist does.
+    if (!intake.reviewing() && of_release == 0 && one.known.order.absent > 0) made.push_back({said::review::missing_chip(std::to_string(one.known.order.absent)), false, true});
+
     if (one.album && !one.album->clues.tracks.empty()) {
         const std::vector<Track>& tracks = one.album->clues.tracks;
         std::chrono::milliseconds length{};
@@ -1871,12 +1874,51 @@ void ItemPane::show_crew_wanted() {
     detail_ = sections_->lines();
 }
 
+// The tracks `rows` an album should have, by a release or by its playlist, against those it has,
+// `local`: each ✔ there, with its file's number and length; ✕ missing; ✂ cut short; coded by discs
+// when it has many (`discs`), its length after.
+void ItemPane::show_track_rows(const std::vector<ListedTrack>& rows, const std::vector<Track>& local, bool discs) {
+    int title_wide = 0;
+
+    for (const ListedTrack& track : rows) title_wide = std::max(title_wide, tal::text::width(track.title));
+
+    title_wide = std::min(title_wide, 34);
+
+    for (const ListedTrack& track : rows) {
+        const std::string sign = !track.local ? "✕" : track.cut ? "✂" : "✔";
+        const std::string start = sign + " " + padded(track_code(track.disc, track.number, discs), discs ? 6 : 4);
+        const std::string title = padded(track.title, title_wide + 2);
+        std::string own = "—";
+
+        if (track.local && *track.local < local.size()) {
+            const Track& mine = local[*track.local];
+
+            own = mine.number ? track_code(mine.disc.value_or(1), *mine.number, discs) : std::string{"·"};
+
+            if (mine.length) own += " · " + clocked(*mine.length);
+        }
+
+        const std::string middle = padded(own, discs ? 14 : 12);
+        const std::string text = start + title + middle + (track.length ? clocked(*track.length) : std::string{});
+        tal::Label& made = sections_->line(text);
+        std::vector<tal::Mark> marks;
+
+        marks.push_back(tal::Mark{0, sign.size(), !track.local ? "bad" : track.cut ? "warn" : "ok", {}});
+
+        if (!track.local) marks.push_back(tal::Mark{start.size(), start.size() + track.title.size(), "bad", {}});
+
+        marks.push_back(tal::Mark{start.size() + title.size(), text.size(), "faint", {}});
+        made.marks = std::move(marks);
+    }
+}
+
 // The suggestion `one` of an album that misses tracks in the pane: its name with chips (how many
-// editions its group has, how many tracks it misses and how many are cut short, or that its gaps are
-// by its tags) and its place with its tracks and their length. Fitted to an edition: each edition by
-// its score (at most `most_editions`, the best marked), then the tracks of the best (✔ owned, with
-// its file's number and length; ✕ missing; ✂ cut short). By its tags: the numbers they skip. Then
-// how much of it is owned.
+// editions its group has, how many tracks it misses and how many are cut short, or that its gaps
+// are by its tags) and its place with its tracks and their length. Fitted to an edition: each
+// edition by its score (at most `most_editions`, the best marked), then the tracks of the best (✔
+// owned, with its file's number and length; ✕ missing; ✂ cut short; `show_track_rows`). Not fitted:
+// the tracks of its playlist the same way, then the numbers its tags skip. Then how much of it is
+// owned.
 void ItemPane::show_gaps(const Suggestion& one) {
     constexpr std::size_t most_editions = 5;
     const AlbumGaps& album = *one.album;
@@ -1884,6 +1926,7 @@ void ItemPane::show_gaps(const Suggestion& one) {
     std::vector<SheetChip> chips;
     std::size_t missing = 0;
     std::size_t cut = 0;
+    const bool listed = release == nullptr && album.listing.missing() + album.listing.cut() > 0;
 
     if (release != nullptr)
         for (const PairedTrack& track : album.fit.best->tracks) {
@@ -1891,7 +1934,10 @@ void ItemPane::show_gaps(const Suggestion& one) {
 
             if (track.cut) ++cut;
         }
-    else missing = album.tagged.size();
+    else {
+        missing = album.tagged.size() + album.listing.missing();
+        cut = album.listing.cut();
+    }
 
     if (!album.editions.empty()) chips.push_back(SheetChip{said::review::editions_chip(std::to_string(album.editions.size()))});
 
@@ -1899,7 +1945,9 @@ void ItemPane::show_gaps(const Suggestion& one) {
 
     if (cut > 0) chips.push_back(SheetChip{said::review::cut_chip(std::to_string(cut)), false, true});
 
-    if (release == nullptr) chips.push_back(SheetChip{said::review::tagged_chip()});
+    if (listed) chips.push_back(SheetChip{said::review::playlist_chip()});
+
+    if (release == nullptr && !album.tagged.empty()) chips.push_back(SheetChip{said::review::tagged_chip()});
 
     std::chrono::milliseconds length{0};
 
@@ -1949,48 +1997,34 @@ void ItemPane::show_gaps(const Suggestion& one) {
         sections_->start_section(said::review::edition_tracks(edition_said(*release)));
 
         const bool discs = release->discs > 1;
-        int title_wide = 0;
-
-        for (const Released& track : release->tracks) title_wide = std::max(title_wide, tal::text::width(track.title));
-
-        title_wide = std::min(title_wide, 34);
+        std::vector<ListedTrack> rows;
 
         for (const PairedTrack& track : album.fit.best->tracks) {
             const Released& released = release->tracks[track.released];
-            const std::string sign = !track.local ? "✕" : track.cut ? "✂" : "✔";
-            const std::string start = sign + " " + padded(track_code(released.disc, released.number, discs), discs ? 6 : 4);
-            const std::string title = padded(released.title, title_wide + 2);
-            std::string local = "—";
 
-            if (track.local && *track.local < album.local.size()) {
-                const Track& mine = album.local[*track.local];
-
-                local = mine.number ? track_code(mine.disc.value_or(1), *mine.number, discs) : std::string{"·"};
-
-                if (mine.length) local += " · " + clocked(*mine.length);
-            }
-
-            const std::string middle = padded(local, discs ? 14 : 12);
-            const std::string text = start + title + middle + (released.length ? clocked(*released.length) : std::string{});
-            tal::Label& made = sections_->line(text);
-            std::vector<tal::Mark> marks;
-
-            marks.push_back(tal::Mark{0, sign.size(), !track.local ? "bad" : track.cut ? "warn" : "ok", {}});
-
-            if (!track.local) marks.push_back(tal::Mark{start.size(), start.size() + released.title.size(), "bad", {}});
-
-            marks.push_back(tal::Mark{start.size() + title.size(), text.size(), "faint", {}});
-            made.marks = std::move(marks);
+            rows.push_back(ListedTrack{released.disc, released.number, released.title, released.length, track.local, track.cut});
         }
+
+        show_track_rows(rows, album.local, discs);
     } else {
-        std::string numbers;
-        const bool discs = std::any_of(album.tagged.begin(), album.tagged.end(), [](const std::pair<int, int>& gap) { return gap.first > 1; });
+        if (listed) {
+            const bool discs = std::any_of(album.listing.tracks.begin(), album.listing.tracks.end(), [](const ListedTrack& track) { return track.disc > 1; });
 
-        for (const auto& [disc, number] : album.tagged) numbers += (numbers.empty() ? "" : ", ") + track_code(disc, number, discs);
+            sections_->start_section(said::review::playlist_heading(album.listing.name));
+            show_track_rows(album.listing.tracks, album.local, discs);
+            sections_->line(said::review::playlist_note(), "hint");
+        }
 
-        sections_->start_section(said::review::tagged_heading());
-        sections_->line(said::review::tagged_missing(numbers));
-        sections_->line(said::review::tagged_note(), "hint");
+        if (!album.tagged.empty()) {
+            std::string numbers;
+            const bool discs = std::any_of(album.tagged.begin(), album.tagged.end(), [](const std::pair<int, int>& gap) { return gap.first > 1; });
+
+            for (const auto& [disc, number] : album.tagged) numbers += (numbers.empty() ? "" : ", ") + track_code(disc, number, discs);
+
+            sections_->start_section(said::review::tagged_heading());
+            sections_->line(said::review::tagged_missing(numbers));
+            sections_->line(said::review::tagged_note(), "hint");
+        }
     }
 
     (void)sections_->children().add<tal::Label>();

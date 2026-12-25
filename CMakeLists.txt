@@ -217,6 +217,7 @@ add_library(twa-core STATIC
   src/intakeform.cpp
   src/itempane.cpp
   src/music.cpp
+  src/playlists.cpp
   src/albums.cpp
   src/hearing.cpp
   src/discid.cpp

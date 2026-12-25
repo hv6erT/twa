@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <iterator>
 #include <set>
 #include <tuple>
 #include <utility>
@@ -649,21 +650,153 @@ tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::P
     co_return made;
 }
 
+namespace {
+
+// The places of the files among `entries`.
+std::vector<tal::Path> files_of(const std::vector<tal::fs::Entry>& entries) {
+    std::vector<tal::Path> made;
+
+    for (const tal::fs::Entry& one : entries)
+        if (!folder_like(one)) made.push_back(one.where);
+
+    return made;
+}
+
+// The playlist at `where` of `files`, or none when it cannot be read.
+tal::Task<std::optional<Playlist>> playlist_at(tal::Port<tal::fs::Files> files, tal::Path where) {
+    try {
+        const std::optional<tal::Bytes> bytes = co_await files->read(where);
+
+        if (bytes) co_return playlist_read(tal::text::of(*bytes), tal::text::lowered(where.extension()) == "m3u8");
+    } catch (const tal::Trouble&) {
+    }
+
+    co_return std::nullopt;
+}
+
+// The folder the places of `one`, an entry recognized, are under: that of the library it was
+// recognized in, which its place `now` there tells.
+tal::Path base_of(const Arrival& one) {
+    tal::Path made = one.entry.where;
+
+    for (std::size_t at = 0; at < parts_of(one.known.now).size(); ++at) made = made.parent();
+
+    return made;
+}
+
+// The file `place` of an entry recognized under `base` (`base_of`) says: under it, or a whole path.
+tal::Path placed_under(const tal::Path& base, const std::string& place) {
+    const tal::Path whole{place};
+
+    return whole.absolute() ? whole : joined_under(base, place);
+}
+
+// The playlists of `one`, an album (or the albums of an artist) coming or put in order in the
+// library at `root`, written anew where its tracks get other places: each entry of a track
+// (`listing_paired`, by its path or its title) says where it lies then, the one of a track thrown
+// away for a better format where that one lies, the one of a track missing stays as it was. The
+// playlist so written comes into `lists`, in place of the one there was; one that needs no change
+// goes as it is. The playlists in the folders of its discs go with their tracks (into `made`). None
+// where the sieve `rules` say playlists are junk.
+tal::Task<void> repoint_playlists(tal::Port<tal::fs::Files> files, tal::Path root, const Arrival& one, Vetting rules, Operation::Shelving& made, std::set<std::string>& noted,
+                                  std::vector<Furnishing>& lists) {
+    const tal::Path base = base_of(one);
+    std::vector<std::pair<tal::Path, tal::Path>> sounds;
+    std::vector<std::pair<tal::Path, tal::Path>> found;
+    std::vector<tal::Path> discs;
+
+    for (const auto& [from, to] : one.known.inside) {
+        const tal::Path source = placed_under(base, from);
+        const tal::Path target = joined_under(root, to);
+
+        if (playlist_named(source.name())) found.emplace_back(source, target);
+
+        if (!sound(source.name()) || std::any_of(one.aside.begin(), one.aside.end(), [&source](const tal::Path& gone) { return gone.same(source); })) continue;
+
+        sounds.emplace_back(source, target);
+
+        const tal::Path folder = source.parent();
+
+        if (disc_named(folder.name()) && std::none_of(discs.begin(), discs.end(), [&folder](const tal::Path& held) { return held.same(folder); })) discs.push_back(folder);
+    }
+
+    for (const TrackTwin& twin : one.known.order.twins) {
+        const tal::Path better = placed_under(base, twin.better);
+        const tal::Path worse = placed_under(base, twin.worse);
+        const auto kept = std::find_if(sounds.begin(), sounds.end(), [&better](const auto& pair) { return pair.first.same(better); });
+
+        if (kept != sounds.end() && std::any_of(one.aside.begin(), one.aside.end(), [&worse](const tal::Path& gone) { return gone.same(worse); })) sounds.emplace_back(worse, tal::Path{kept->second});
+    }
+
+    for (const tal::Path& disc : discs) {
+        const auto beside = std::find_if(sounds.begin(), sounds.end(), [&disc](const auto& pair) { return pair.first.parent().same(disc); });
+
+        for (const tal::fs::Entry& entry : co_await listed_in(files, disc)) {
+            if (folder_like(entry) || !playlist_named(entry.where.name())) continue;
+
+            const tal::Path target = beside->second.parent() / entry.where.name();
+
+            found.emplace_back(entry.where, target);
+
+            if (target.same(entry.where) || co_await there(files, target)) continue;
+
+            co_await note_folders_made(files, root, target.parent(), made.before, noted);
+            made.placings.push_back(Operation::Placing{entry, target});
+        }
+    }
+
+    for (const auto& [source, target] : found) {
+        const std::string ending = tal::text::lowered(source.extension());
+        const auto barred = [&ending](const std::vector<std::string>& endings) { return std::find(endings.begin(), endings.end(), ending) != endings.end(); };
+
+        if (barred(rules.junk) || barred(rules.blocked)) continue;
+
+        const std::optional<Playlist> list = co_await playlist_at(files, source);
+
+        if (!list) continue;
+
+        std::vector<Track> tracks;
+        std::vector<std::string> places;
+
+        for (const auto& [from, to] : sounds) {
+            Track track;
+
+            track.where = to;
+            tracks.push_back(track_tidied(std::move(track)));
+            places.push_back(path_between(source.parent(), from));
+        }
+
+        const std::vector<std::optional<std::size_t>> pairs = listing_paired(listed_in_playlist(*list), tracks, places);
+        std::vector<std::optional<std::string>> paths(pairs.size());
+
+        for (std::size_t at = 0; at < pairs.size(); ++at)
+            if (pairs[at]) paths[at] = path_between(target.parent(), sounds[*pairs[at]].second);
+
+        std::optional<std::string> written = playlist_repointed(*list, paths);
+
+        if (!written) continue;
+
+        const bool in_place = target.same(source);
+
+        if (!in_place && co_await there(files, target)) continue;
+
+        lists.push_back(Furnishing{target, tal::bytes(*written), {}, in_place ? source : tal::Path{}, in_place ? tal::Path{} : source});
+    }
+}
+
+}
+
 // The steps in `made` that carry `one`, an album (or the albums of an artist) coming, file by file
 // into the library at `root` where its pairs (`inside`) want it: the folders made, every file not
 // there already placed (an album meeting itself only adds what is missing), the folders it leaves
 // taken away after a move, the deepest first. The pairs are under the folder the entry was
 // recognized in, which its place `now` there tells, or whole paths for an entry outside it.
 tal::Task<void> shelve_album(tal::Port<tal::fs::Files> files, tal::Path root, const Arrival& one, bool moving, Operation::Shelving& made, std::set<std::string>& noted) {
-    tal::Path from_root = one.entry.where;
-
-    for (std::size_t at = 0; at < parts_of(one.known.now).size(); ++at) from_root = from_root.parent();
-
+    const tal::Path base = base_of(one);
     std::vector<tal::Path> left;
 
     for (const auto& [from, to] : one.known.inside) {
-        const tal::Path whole{from};
-        const tal::Path source = whole.absolute() ? whole : joined_under(from_root, from);
+        const tal::Path source = placed_under(base, from);
         const tal::Path target = joined_under(root, to);
         const bool standing = co_await there(files, target);
 
@@ -696,6 +829,39 @@ tal::Task<void> shelve_album(tal::Port<tal::fs::Files> files, tal::Path root, co
 
 namespace {
 
+// What the sieve says of the file `one` of `files`, `said`, once what lies `beside` it is known: a
+// playlist that lists one of the sounds there at least (`listing_paired`) goes in with them.
+tal::Task<Vetted> vetted_beside(tal::Port<tal::fs::Files> files, tal::Path one, Vetted said, std::vector<tal::Path> beside) {
+    if (said.lot != Lot::junk || said.ground != Ground::playlist) co_return said;
+
+    const tal::Path folder = one.parent();
+    std::vector<Track> tracks;
+    std::vector<std::string> places;
+
+    for (tal::Path& file : beside) {
+        if (!sound(file.name()) || !file.within(folder)) continue;
+
+        places.push_back(under(folder, file));
+
+        Track track;
+
+        track.where = std::move(file);
+        tracks.push_back(track_tidied(std::move(track)));
+    }
+
+    if (tracks.empty()) co_return said;
+
+    const std::optional<Playlist> list = co_await playlist_at(files, one);
+
+    if (!list) co_return said;
+
+    const std::vector<std::optional<std::size_t>> pairs = listing_paired(listed_in_playlist(*list), tracks, places);
+
+    if (std::any_of(pairs.begin(), pairs.end(), [](const std::optional<std::size_t>& pair) { return pair.has_value(); })) co_return Vetted{Lot::kept, Ground::playlist};
+
+    co_return said;
+}
+
 // The placings of `made` through the sieve `rules` (`vetted`): a file the sieve keeps out (junk, or
 // blocked) is not placed and stays where it was, or goes into the library's trash when
 // `discarding` (a move into the library, `clock` stamping it); a folder placed whole goes file by
@@ -707,11 +873,16 @@ tal::Task<void> sieve(tal::Port<tal::fs::Files> files, tal::Path root, Vetting r
                        std::vector<Sifted>& seen,
                        const std::vector<std::pair<tal::Path, tal::Path>>& retargeted = {}, bool discarding = false, tal::Port<tal::Clock> clock = {}) {
     std::vector<Operation::Placing> placings = std::exchange(made.placings, {});
+    std::vector<tal::Path> sounds;
+
+    for (const Operation::Placing& one : placings)
+        if (sound(one.source.where.name())) sounds.push_back(one.source.where);
 
     for (Operation::Placing& one : placings) {
         if (!folder_like(one.source)) {
             const std::string place{one.source.where.name()};
-            const Vetted said = co_await vetted(files, one.source, place, rules, memory);
+            const Vetted alone = co_await vetted(files, one.source, place, rules, memory);
+            const Vetted said = alone.ground == Ground::playlist ? co_await vetted_beside(files, one.source.where, alone, sounds) : alone;
 
             seen.push_back(Sifted{one.source.where, place, said, said.lot == Lot::kept ? one.to : tal::Path{}});
 
@@ -738,7 +909,8 @@ tal::Task<void> sieve(tal::Port<tal::fs::Files> files, tal::Path root, Vetting r
             }
 
             const std::string place = std::string{one.source.where.name()} + "/" + under(one.source.where, entry.where);
-            const Vetted said = co_await vetted(files, entry, place, rules, memory);
+            const Vetted alone = co_await vetted(files, entry, place, rules, memory);
+            const Vetted said = alone.ground == Ground::playlist ? co_await vetted_beside(files, entry.where, alone, files_of(inside)) : alone;
             const auto beside = std::find_if(retargeted.begin(), retargeted.end(), [&entry](const std::pair<tal::Path, tal::Path>& pair) { return pair.first.same(entry.where); });
             const tal::Path to = beside != retargeted.end() ? beside->second : rebased(entry.where, one.source.where, one.to);
 
@@ -782,7 +954,13 @@ tal::Task<void> furnish(tal::Port<tal::fs::Files> files, tal::Path root, bool mo
     const tal::Path trash = library_trash(root);
     bool trash_there = co_await there(files, trash);
 
-    if (!trash_there) co_await files->make(trash);
+    // Made now, to hold what is written ahead, the trash is no step: taken back, it still holds
+    // that.
+    if (!trash_there) {
+        co_await files->make(trash);
+        std::erase_if(made.before, [&trash](const Operation::Trace& step) { return step.deed == Operation::Deed::made && step.to.same(trash); });
+        noted.insert(trash.text());
+    }
 
     std::size_t number = 0;
 
@@ -820,9 +998,10 @@ namespace {
 // The steps in `made` that carry `arrivals` into the library at `root` (of `library`), copied or
 // moved (`kind`), before the sieve (`shelving_of`); `noted` holds the folders noted as made, and
 // `retargeted` the subtitles of the folders of the films that go beside them (`nested_of`), which
-// the sieve places there (`sieve`).
+// the sieve places there (`sieve`); the playlists of albums to be written anew come into `lists`
+// (`repoint_playlists`).
 tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, std::vector<Arrival> arrivals, int now, tal::Port<tal::Clock> clock,
-                           Operation::Shelving& made, std::set<std::string>& noted, std::vector<std::pair<tal::Path, tal::Path>>& retargeted, Vetting rules,
+                           Operation::Shelving& made, std::set<std::string>& noted, std::vector<std::pair<tal::Path, tal::Path>>& retargeted, std::vector<Furnishing>& lists, Vetting rules,
                            std::shared_ptr<SieveMemory> memory, bool sweep = false) {
     const bool moving = kind == Operation::Kind::move;
 
@@ -887,6 +1066,10 @@ tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Libra
                 if (file.said.lot != Lot::kept && std::none_of(nested.aside.begin(), nested.aside.end(), [&file](const tal::Path& folder_of) { return file.from.within(folder_of); }))
                     co_await put_aside_step(files, root, file.from, clock, made.before, noted);
         }
+
+        const bool album = !one.known.inside.empty() && (!one.reviewed || one.known.standing != Standing::placed || !one.aside.empty()) && one.known.standing != Standing::unknown;
+
+        if (album && settling != Settling::discard) co_await repoint_playlists(files, root, one, rules, made, noted, lists);
 
         if (one.reviewed && one.known.standing == Standing::placed) {
             for (const auto& [from, to] : nested.subtitles) {
@@ -1154,8 +1337,11 @@ tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal:
     const bool moving = kind == Operation::Kind::move;
     const bool reviewed = std::any_of(arrivals.begin(), arrivals.end(), [](const Arrival& one) { return one.reviewed; });
 
-    co_await place_all(files, root, library, kind, std::move(arrivals), now, clock, made, noted, retargeted, rules, memory, sweep);
+    std::vector<Furnishing> lists;
+
+    co_await place_all(files, root, library, kind, std::move(arrivals), now, clock, made, noted, retargeted, lists, rules, memory, sweep);
     co_await sieve(files, root, std::move(rules), memory, moving, made, noted, seen, retargeted, moving && !reviewed, clock);
+    adds.insert(adds.end(), std::make_move_iterator(lists.begin()), std::make_move_iterator(lists.end()));
     co_await furnish(files, root, kind == Operation::Kind::move, std::move(adds), clock, made, noted);
 
     co_return made;
@@ -1313,7 +1499,8 @@ tal::Task<std::vector<Sifted>> sifted_in_place(tal::Port<tal::fs::Files> files, 
 
         const std::string place = folder_like(entry) ? under(entry.where, one.where) : std::string{one.where.name()};
         const FileHead head = co_await head_read(files, one, memory);
-        const Vetted said = vetted(place, head.bytes, rules);
+        const Vetted alone = vetted(place, head.bytes, rules);
+        const Vetted said = alone.ground == Ground::playlist ? co_await vetted_beside(files, one.where, alone, files_of(laid)) : alone;
 
         made.push_back(Sifted{one.where, place, said, said.lot == Lot::kept ? one.where : tal::Path{}, head.wide});
     }
@@ -1343,7 +1530,9 @@ tal::Task<std::vector<Sifted>> sifted_of(tal::Port<tal::fs::Files> files, tal::P
     std::vector<std::pair<tal::Path, tal::Path>> retargeted;
 
     alone.push_back(std::move(one));
-    co_await place_all(files, root, library, kind, std::move(alone), now, tal::Port<tal::Clock>{}, made, noted, retargeted, rules, memory);
+    std::vector<Furnishing> lists;
+
+    co_await place_all(files, root, library, kind, std::move(alone), now, tal::Port<tal::Clock>{}, made, noted, retargeted, lists, rules, memory);
     co_await sieve(files, root, std::move(rules), std::move(memory), kind == Operation::Kind::move, made, noted, seen, retargeted);
 
     co_return seen;

@@ -2336,6 +2336,7 @@
     "missing-chip": "{} missing",
     "cut-chip": "{} cut short",
     "tagged-chip": "from tags",
+    "playlist-chip": "from the playlist",
     "album-tracks": "tracks: {} · {}",
     "fit-heading": "Fit to editions",
     "fit-edition": "edition",
@@ -2347,6 +2348,8 @@
     "tagged-heading": "Numbers in tags",
     "tagged-missing": "missing: {}",
     "tagged-note": "Release not recognized: gaps by the numbers in the tags.",
+    "playlist-heading": "Tracks of the playlist {}",
+    "playlist-note": "The release is not recognized: gaps by the playlist.",
     "album-covered": "you have {}% of the album"
   },
   "item": {
@@ -3052,6 +3055,7 @@
     "torrent": "a torrent",
     "archive": "an archive: unpack it first",
     "foreign_description": "the release's own description",
+    "playlist": "a playlist",
     "listed": "on the list of junk",
     "unknown": "a kind unknown",
     "executable": "a program",
