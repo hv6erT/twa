@@ -692,16 +692,25 @@ struct ListFile {
 };
 
 // The sound files of an album by their paths within its folder in small letters, the other folders
-// in it by their names in small letters, and its playlists.
+// in it by their names in small letters, its playlists, and all but the sounds and the folders of
+// its discs that lies in its folder and in those (`rest`), and in the other folders read for a
+// playlist (`elsewhere`).
 struct TrackFiles {
     std::map<std::string, TrackFile> sounds;
     std::map<std::string, tal::Path> others;
     std::vector<ListFile> playlists;
+    std::vector<tal::fs::Entry> rest;
+    std::vector<tal::fs::Entry> elsewhere;
 
     // Adds the sound files among `entries`, in the folder `within`, of the disc `disc`, and of the
-    // album's own folders (`taken`) the playlists.
+    // album's own folders (`taken`) the playlists and the rest.
     void add(const std::vector<tal::fs::Entry>& entries, std::optional<int> disc, const std::string& within, bool taken) {
         for (const tal::fs::Entry& one : entries) {
+            const bool disc_folder = folder_like(one) && within.empty() && disc_named(one.where.name());
+
+            if (!taken) elsewhere.push_back(one);
+            else if (!disc_folder && !sound(one.where.name())) rest.push_back(one);
+
             if (folder_like(one)) continue;
 
             if (taken && playlist_named(one.where.name())) playlists.push_back(ListFile{one.where, within});
@@ -941,6 +950,20 @@ tal::Task<AlbumRead> album_read(tal::Port<tal::fs::Files> files, tal::Path folde
         places.push_back(entry->first);
     }
 
+    // A folder whose tracks the playlist lists is a disc: what else lies in it goes on its own, not
+    // the folder whole with the tracks in it.
+    const auto track_there = [&made](const tal::fs::Entry& one) { return std::any_of(made.tracks.begin(), made.tracks.end(), [&one](const Track& track) { return track.where.same(one.where); }); };
+    const auto listed_folder = [&made](const tal::Path& folder_of) { return std::any_of(made.tracks.begin(), made.tracks.end(), [&folder_of](const Track& track) { return track.where.parent().same(folder_of); }); };
+
+    made.rest = std::move(found->rest);
+
+    if (!found->elsewhere.empty()) {
+        std::erase_if(made.rest, [&listed_folder](const tal::fs::Entry& one) { return folder_like(one) && listed_folder(one.where); });
+
+        for (tal::fs::Entry& one : found->elsewhere)
+            if (listed_folder(one.where.parent()) && !track_there(one)) made.rest.push_back(std::move(one));
+    }
+
     if (!lines.empty()) {
         made.listing = album_listed(listing.file, lines, made.tracks, places);
 
@@ -965,31 +988,18 @@ tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal:
     co_return (co_await std::move(reading)).tracks;
 }
 
-// The album in `folder` of `tracks`, under the root `root` of `files` (`now` the year), as the
-// layout of the servers wants it: its artist, title and year the commonest of its tracks' (Various
-// Artists when no artist holds three in five of them; else what the name of its playlist says when
-// it names an artist and an album, else the name of its folder: "Artist - Album (Year)", "Artist
-// - Year - Album", or "Album (Year)" and "Year - Album" in the folder of its artist within the
-// library),
-// every file of it with
-// its place under that one artist (the tracks named by their numbers and titles, in folders of
-// discs when it has many; the rest of the folder beside them). In place when nothing moves; to be
-// decided when its tracks disagree on the album or two of its files would come to one name (any
+// The album in `folder` of `tracks`, under the root `root` (`now` the year), as the layout of the
+// servers wants it: its artist, title and year the commonest of its tracks' (Various Artists when
+// no artist holds three in five of them; else what the name of its playlist says when it names an
+// artist and an album, else the name of its folder: "Artist - Album (Year)", "Artist - Year -
+// Album", or "Album (Year)" and "Year - Album" in the folder of its artist within the library),
+// every file of it with its place under that one artist: the tracks named by their numbers and
+// titles, in folders of discs when it has many; `rest`, what else lies in the folder and in those
+// of its discs (`album_read`), beside them, that of a disc with its tracks (after the name of the
+// disc where the folders of discs become one and the names meet). In place when nothing moves; to
+// be decided when its tracks disagree on the album or two of its files would come to one name (any
 // case); unknown without an album. How its tracks keep their order goes with it (`track_order`,
-// `AlbumOrder`: gaps, numbers held twice, a track in two formats). The rest of the folder is read from `files`
-// (`album_named`).
-tal::Task<Recognized> album_recognized(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Track> tracks, int now) {
-    std::vector<tal::fs::Entry> rest;
-
-    try {
-        rest = co_await files->list(folder);
-    } catch (const tal::Trouble&) {
-    }
-
-    co_return album_named(root, folder, std::move(tracks), rest, now);
-}
-
-// The album in `folder` of `tracks` as `album_recognized` tells it, `rest` what the folder holds.
+// `AlbumOrder`: gaps, numbers held twice, a track in two formats).
 Recognized album_named(const tal::Path& root, const tal::Path& folder, std::vector<Track> tracks, const std::vector<tal::fs::Entry>& rest, int now) {
     std::vector<std::string> artists;
     std::vector<std::string> albums;
@@ -1072,11 +1082,37 @@ Recognized album_named(const tal::Path& root, const tal::Path& folder, std::vect
         made.inside.emplace_back(from, to);
     }
 
-    for (const tal::fs::Entry& one : rest) {
-        if (sound(one.where.name()) || (folder_like(one) && disc_named(one.where.name()))) continue;
+    std::set<std::string> taken;
 
+    for (const auto& pair : made.inside) taken.insert(tal::text::lowered(pair.second));
+
+    for (const tal::fs::Entry& one : rest) {
+        const tal::Path within = one.where.parent();
         const std::string from = under(root, one.where);
-        const std::string to = target + "/" + std::string{one.where.name()};
+        const std::string name{one.where.name()};
+        std::string place = target;
+
+        // What lies in the folder of a disc goes where its tracks go, or stays in a folder of that
+        // name when it holds none.
+        if (!within.same(folder)) {
+            const auto beside = std::find_if(tracks.begin(), tracks.end(), [&within](const Track& track) { return track.where.parent().same(within); });
+
+            if (beside == tracks.end()) {
+                place += "/" + std::string{within.name()};
+            } else {
+                const std::string& sounded = made.inside[static_cast<std::size_t>(beside - tracks.begin())].second;
+
+                place = sounded.substr(0, sounded.rfind('/'));
+            }
+        }
+
+        std::string to = place + "/" + name;
+
+        // The covers of discs that come into one folder must not meet: the name of the disc before
+        // its own keeps one a cover for the sieve ("CD1-cover.jpg").
+        while (!within.same(folder) && taken.contains(tal::text::lowered(to))) to.insert(to.rfind('/') + 1, std::string{within.name()} + "-");
+
+        taken.insert(tal::text::lowered(to));
 
         still = still && from == to;
         made.inside.emplace_back(from, to);
@@ -1851,7 +1887,7 @@ tal::Task<void> Recognition::describe(Recognized& one, tal::Path video, std::vec
 }
 
 // What the disk says of `one` in a library of music: a folder of tracks is an album
-// (`album_recognized`); a folder of folders of albums is their artist, in place when every album is
+// (`album_named`); a folder of folders of albums is their artist, in place when every album is
 // and to be moved with them all; a track alone, by the album its tags name, its own item; the rest
 // unknown.
 tal::Task<Recognized> Recognition::sounded(tal::fs::Entry one) const {
@@ -1876,10 +1912,8 @@ tal::Task<Recognized> Recognition::sounded(tal::fs::Entry one) const {
 
         alone.push_back(std::move(track));
 
-        Recognized made = co_await album_recognized(files_, root_, one.where.parent(), std::move(alone), now_);
+        Recognized made = album_named(root_, one.where.parent(), std::move(alone), {}, now_);
         const std::string now = under(root_, one.where);
-
-        std::erase_if(made.inside, [&now](const auto& pair) { return pair.first != now; });
 
         made.now = now;
 
@@ -1892,7 +1926,7 @@ tal::Task<Recognized> Recognition::sounded(tal::fs::Entry one) const {
     AlbumRead read = co_await album_read(files_, one.where, now_);
 
     if (!read.tracks.empty()) {
-        Recognized made = co_await album_recognized(files_, root_, one.where, std::move(read.tracks), now_);
+        Recognized made = album_named(root_, one.where, std::move(read.tracks), read.rest, now_);
 
         made.order.absent = read.listing.missing();
 
@@ -1917,11 +1951,11 @@ tal::Task<Recognized> Recognition::sounded(tal::fs::Entry one) const {
     for (const tal::fs::Entry& sub : inside) {
         if (!folder_like(sub)) continue;
 
-        std::vector<Track> album = co_await album_tracks(files_, sub.where, now_);
+        AlbumRead album = co_await album_read(files_, sub.where, now_);
 
-        if (album.empty()) continue;
+        if (album.tracks.empty()) continue;
 
-        const Recognized known = co_await album_recognized(files_, root_, sub.where, std::move(album), now_);
+        const Recognized known = album_named(root_, sub.where, std::move(album.tracks), album.rest, now_);
 
         if (known.standing == Standing::unknown) continue;
 

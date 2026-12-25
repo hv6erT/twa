@@ -70,7 +70,7 @@ std::string numbered(const Track& one, bool discs) {
 std::string titled(const Track& one) { return one.title.empty() ? std::string{one.where.stem()} : one.title; }
 
 // What the standing `one` of an album means, as for an item of films ("in place"); an album read
-// never waits (`album_recognized`).
+// never waits (`album_named`).
 std::string standing_word(Standing one) {
     switch (one) {
         case Standing::placed: return said::item::placed();
@@ -272,7 +272,7 @@ void AlbumCard::tell_restated() {
 
 // The album of `entry` read: the folder of an album (its tracks and discs, `album_tracks`), or a
 // track alone; nothing outside a library of music, nor for a folder without tracks (the library
-// itself, an artist's folder). Then how it lies (`album_recognized`), its cover (cover.jpg, else
+// itself, an artist's folder). Then how it lies (`album_named`), its cover (cover.jpg, else
 // the picture in its first track) and, from the sources, its releases (`ask_sources`). Nothing once
 // another entry is shown (`generation`).
 tal::Task<void> AlbumCard::read(tal::fs::Entry entry, std::uint64_t generation) {
@@ -303,9 +303,13 @@ tal::Task<void> AlbumCard::read(tal::fs::Entry entry, std::uint64_t generation) 
     }
 
     std::vector<Track> tracks;
+    std::vector<tal::fs::Entry> rest;
 
     if (folder) {
-        tracks = co_await album_tracks(files_, place, now);
+        AlbumRead read = co_await album_read(files_, place, now);
+
+        tracks = std::move(read.tracks);
+        rest = std::move(read.rest);
     } else {
         Track one;
 
@@ -330,13 +334,7 @@ tal::Task<void> AlbumCard::read(tal::fs::Entry entry, std::uint64_t generation) 
         co_return;
     }
 
-    Recognized known = co_await album_recognized(files_, shelf->first, place, tracks, now);
-
-    if (!folder) {
-        const std::string mine = under(shelf->first, entry.where);
-
-        std::erase_if(known.inside, [&mine](const auto& pair) { return pair.first != mine; });
-    }
+    Recognized known = album_named(shelf->first, place, tracks, rest, now);
 
     tal::Bytes picture;
     bool there = false;

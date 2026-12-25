@@ -135,13 +135,12 @@ class Seen;
 struct AlbumRead {
     std::vector<Track> tracks{};
     AlbumListing listing{};
+    std::vector<tal::fs::Entry> rest{};
 };
 
 [[nodiscard]] tal::Task<AlbumRead> album_read(tal::Port<tal::fs::Files> files, tal::Path folder, int now);
 
 [[nodiscard]] tal::Task<std::vector<Track>> album_tracks(tal::Port<tal::fs::Files> files, tal::Path folder, int now);
-
-[[nodiscard]] tal::Task<Recognized> album_recognized(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Track> tracks, int now);
 
 [[nodiscard]] Recognized album_named(const tal::Path& root, const tal::Path& folder, std::vector<Track> tracks, const std::vector<tal::fs::Entry>& rest, int now);
 

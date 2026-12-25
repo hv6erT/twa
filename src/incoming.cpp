@@ -696,14 +696,11 @@ tal::Path placed_under(const tal::Path& base, const std::string& place) {
 // (`listing_paired`, by its path or its title) says where it lies then, the one of a track thrown
 // away for a better format where that one lies, the one of a track missing stays as it was. The
 // playlist so written comes into `lists`, in place of the one there was; one that needs no change
-// goes as it is. The playlists in the folders of its discs go with their tracks (into `made`). None
-// where the sieve `rules` say playlists are junk.
-tal::Task<void> repoint_playlists(tal::Port<tal::fs::Files> files, tal::Path root, const Arrival& one, Vetting rules, Operation::Shelving& made, std::set<std::string>& noted,
-                                  std::vector<Furnishing>& lists) {
+// goes as it is. None where the sieve `rules` say playlists are junk.
+tal::Task<void> repoint_playlists(tal::Port<tal::fs::Files> files, tal::Path root, const Arrival& one, Vetting rules, std::vector<Furnishing>& lists) {
     const tal::Path base = base_of(one);
     std::vector<std::pair<tal::Path, tal::Path>> sounds;
     std::vector<std::pair<tal::Path, tal::Path>> found;
-    std::vector<tal::Path> discs;
 
     for (const auto& [from, to] : one.known.inside) {
         const tal::Path source = placed_under(base, from);
@@ -714,10 +711,6 @@ tal::Task<void> repoint_playlists(tal::Port<tal::fs::Files> files, tal::Path roo
         if (!sound(source.name()) || std::any_of(one.aside.begin(), one.aside.end(), [&source](const tal::Path& gone) { return gone.same(source); })) continue;
 
         sounds.emplace_back(source, target);
-
-        const tal::Path folder = source.parent();
-
-        if (disc_named(folder.name()) && std::none_of(discs.begin(), discs.end(), [&folder](const tal::Path& held) { return held.same(folder); })) discs.push_back(folder);
     }
 
     for (const TrackTwin& twin : one.known.order.twins) {
@@ -726,23 +719,6 @@ tal::Task<void> repoint_playlists(tal::Port<tal::fs::Files> files, tal::Path roo
         const auto kept = std::find_if(sounds.begin(), sounds.end(), [&better](const auto& pair) { return pair.first.same(better); });
 
         if (kept != sounds.end() && std::any_of(one.aside.begin(), one.aside.end(), [&worse](const tal::Path& gone) { return gone.same(worse); })) sounds.emplace_back(worse, tal::Path{kept->second});
-    }
-
-    for (const tal::Path& disc : discs) {
-        const auto beside = std::find_if(sounds.begin(), sounds.end(), [&disc](const auto& pair) { return pair.first.parent().same(disc); });
-
-        for (const tal::fs::Entry& entry : co_await listed_in(files, disc)) {
-            if (folder_like(entry) || !playlist_named(entry.where.name())) continue;
-
-            const tal::Path target = beside->second.parent() / entry.where.name();
-
-            found.emplace_back(entry.where, target);
-
-            if (target.same(entry.where) || co_await there(files, target)) continue;
-
-            co_await note_folders_made(files, root, target.parent(), made.before, noted);
-            made.placings.push_back(Operation::Placing{entry, target});
-        }
     }
 
     for (const auto& [source, target] : found) {
@@ -1069,7 +1045,7 @@ tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Libra
 
         const bool album = !one.known.inside.empty() && (!one.reviewed || one.known.standing != Standing::placed || !one.aside.empty()) && one.known.standing != Standing::unknown;
 
-        if (album && settling != Settling::discard) co_await repoint_playlists(files, root, one, rules, made, noted, lists);
+        if (album && settling != Settling::discard) co_await repoint_playlists(files, root, one, rules, lists);
 
         if (one.reviewed && one.known.standing == Standing::placed) {
             for (const auto& [from, to] : nested.subtitles) {

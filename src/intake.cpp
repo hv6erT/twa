@@ -1176,8 +1176,10 @@ tal::Task<void> Intake::inquire_album(std::size_t item) {
     AlbumInquired made;
 
     try {
-        made.clues.tracks = co_await album_tracks(files_, before.entry.where, now);
-        made.rest = co_await files_->list(before.entry.where);
+        AlbumRead read = co_await album_read(files_, before.entry.where, now);
+
+        made.clues.tracks = std::move(read.tracks);
+        made.rest = std::move(read.rest);
     } catch (const tal::Trouble& why) {
         made.why = why.what();
     }

@@ -25,6 +25,7 @@
 #include "inquiry.hpp"
 #include "library.hpp"
 #include "music.hpp"
+#include "operations.hpp"
 #include "options.hpp"
 #include "playlists.hpp"
 #include "said.hpp"
@@ -417,6 +418,78 @@ TRIAL("Music: an album coming into the library") {
     SAME(made.emptied, (std::vector<Path>{Path{"/Pobrane/Spokojnie/CD1"}, Path{"/Pobrane/Spokojnie"}}));
 }
 
+// What lies in the folders of discs goes with their tracks: the cover, the log and the scans of a
+// disc into its folder, those of a folder without a sound under its name; of a folder a playlist
+// lists tracks of, what else is in it with them. Junk goes into the library's trash, so nothing is
+// left where the album was, and an album so laid is in its place. Where the folder of one disc
+// becomes the album's, its cover goes after the name of the disc.
+TRIAL("Music: the files in the folders of discs go with their tracks") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    const twa::Library music{twa::Holding::music};
+    const auto disc_track = [](const std::string& title, const std::string& number, const std::string& disc) {
+        return mp3({{"TPE1", "Kult"}, {"TALB", "Spokojnie"}, {"TIT2", title}, {"TRCK", number}, {"TPOS", disc}, {"TDRC", "1988"}});
+    };
+    const auto carry = [&](const std::string& name) {
+        twa::Recognition known{files, Path{"/Muzyka"}, music};
+
+        known.start(Path{"/Pobrane"}, tal::wait(desk.loop, desk.memory->list(Path{"/Pobrane"})));
+        QUIETED(desk.loop);
+
+        twa::Arrival coming;
+
+        coming.entry = tal::wait(desk.loop, desk.memory->look(Path{"/Pobrane/" + name})).value();
+        coming.known = *known.of(name);
+
+        twa::Operations queue;
+        const std::shared_ptr<twa::Operation> moving =
+            queue.shelve(twa::Operation::Kind::move, files, tal::wait(desk.loop, twa::shelving_of(files, Path{"/Muzyka"}, music, twa::Operation::Kind::move, {coming}, twa::Options{}.vetting(), std::make_shared<twa::SieveMemory>(), 2026)));
+
+        QUIETED(desk.loop);
+
+        return moving->stage() == twa::Stage::done && !on_disk(desk, "/Pobrane/" + name);
+    };
+
+    tal::wait(desk.loop, desk.memory->make(Path{"/Muzyka"}));
+    tal::wait(desk.loop, twa::found_library(files, Path{"/Muzyka"}, music));
+
+    for (const char* one : {"/Pobrane/a/CD1", "/Pobrane/a/CD2/Scans", "/Pobrane/a/CD3", "/Pobrane/a/Bonus"}) desk.make_folder(one);
+
+    desk.write_file("/Pobrane/a/CD1/01.mp3", disc_track("Hej", "1", "1/2"));
+    desk.write_file("/Pobrane/a/CD1/cover.jpg", "1");
+    desk.write_file("/Pobrane/a/CD2/01.mp3", disc_track("Axe", "1", "2/2"));
+    desk.write_file("/Pobrane/a/CD2/cover.jpg", "2");
+    desk.write_file("/Pobrane/a/CD2/rip.log", "log");
+    desk.write_file("/Pobrane/a/CD2/info.txt", "junk");
+    desk.write_file("/Pobrane/a/CD2/Scans/cover.jpg", "scan");
+    desk.write_file("/Pobrane/a/CD3/teledysk.mkv", "film");
+    desk.write_file("/Pobrane/a/Bonus/c.mp3", disc_track("Krew", "1", "3/3"));
+    desk.write_file("/Pobrane/a/Bonus/cover.jpg", "3");
+    desk.write_file("/Pobrane/a/kult.m3u", "CD1/01.mp3\nCD2/01.mp3\nBonus/c.mp3\n");
+    desk.write_file("/Pobrane/a/cover.jpg", "0");
+
+    OUGHT(carry("a"));
+
+    const std::string album = "/Muzyka/Kult/Spokojnie (1988)";
+
+    for (const char* one : {"/cover.jpg", "/Disc 1/01 - Hej.mp3", "/Disc 1/cover.jpg", "/Disc 2/01 - Axe.mp3", "/Disc 2/cover.jpg", "/Disc 2/rip.log", "/Disc 2/Scans/cover.jpg", "/CD3/teledysk.mkv", "/Disc 3/01 - Krew.mp3", "/Disc 3/cover.jpg"})
+        OUGHT(on_disk(desk, album + one));
+
+    OUGHT(!on_disk(desk, album + "/Disc 2/info.txt") && !on_disk(desk, album + "/Bonus"));
+
+    twa::AlbumRead laid = tal::wait(desk.loop, twa::album_read(files, Path{album}, 2026));
+
+    SAME(twa::album_named(Path{"/Muzyka"}, Path{album}, std::move(laid.tracks), laid.rest, 2026).standing, Standing::placed);
+
+    desk.make_folder("/Pobrane/b/CD1");
+    desk.write_file("/Pobrane/b/CD1/01.mp3", tagged("Kult", "Tata", "Arahja", "1", "1990"));
+    desk.write_file("/Pobrane/b/CD1/cover.jpg", "1");
+    desk.write_file("/Pobrane/b/cover.jpg", "0");
+
+    OUGHT(carry("b"));
+    OUGHT(on_disk(desk, "/Muzyka/Kult/Tata (1990)/cover.jpg") && on_disk(desk, "/Muzyka/Kult/Tata (1990)/CD1-cover.jpg"));
+}
+
 // The releases of an album weighed: two of one group told apart by the lengths of their tracks;
 // a reissue by the year its group first came out, a year one off weaker, another against; the
 // same count for it; a track missing or one the release does not have each a gap against it.
@@ -728,7 +801,7 @@ TRIAL("Music: an album without tags numbered, titled and named by its playlist")
     SAME(tracks[2].number, std::optional<int>{1});
     SAME(tracks[2].listed, std::string{"Kult - Spokojnie (1988)"});
 
-    const Recognized album = tal::wait(desk.loop, twa::album_recognized(files, Path{"/Muzyka"}, Path{"/Muzyka/rip"}, tracks, 2026));
+    const Recognized album = twa::album_named(Path{"/Muzyka"}, Path{"/Muzyka/rip"}, tracks, {}, 2026);
 
     SAME(album.target, std::string{"Kult/Spokojnie (1988)"});
     SAME(album.standing, Standing::moving);

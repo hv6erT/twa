@@ -12,12 +12,19 @@ namespace twa {
 
 namespace {
 
-// The version of seen.json this twa writes: 7 since a series keeps the seasons of its episodes (6
-// since a title is the one the library's rule gives; 5 since a folder of episodes is a series and a
-// title takes the spelling of its NFO; 4 since albums keep how their tracks keep their order,
-// W10e; 3 since names are read with their other titles and editions, W10c), so that what an older
-// reading said is read again.
+// The version of seen.json this twa writes of a library of films or memories: 7 since a series
+// keeps the seasons of its episodes (6 since a title is the one the library's rule gives; 5 since a
+// folder of episodes is a series and a title takes the spelling of its NFO; 4 since albums keep how
+// their tracks keep their order, W10e; 3 since names are read with their other titles and editions,
+// W10c), so that what an older reading said is read again.
 constexpr std::int64_t seen_version = 7;
+
+// The version of seen.json of a library of music: 8 since an album takes the files in the folders
+// of its discs with it; the libraries of the other kinds need not be read again for that.
+constexpr std::int64_t seen_music_version = 8;
+
+// The version of seen.json of a library that holds `holding`.
+std::int64_t version_for(Holding holding) { return holding == Holding::music ? seen_music_version : seen_version; }
 
 // How much of seen.json is read: room for a library of a hundred thousand entries and more.
 constexpr tal::json::Limits seen_limits{std::size_t{256} << 20, 64, std::size_t{32} << 20, 400};
@@ -421,7 +428,7 @@ tal::Task<void> Seen::write_changes() {
 
         tal::json::Value record = tal::json::Value::object();
 
-        record.put("version", seen_version);
+        record.put("version", version_for(library_.holding));
         record.put("holding", static_cast<std::int64_t>(library_.holding));
         record.put("server", static_cast<std::int64_t>(library_.server));
         record.put("layout", static_cast<std::int64_t>(library_.layout));
@@ -459,7 +466,7 @@ tal::Task<std::map<std::string, Glimpse>> Seen::on_disk() const {
         co_return made;
     }
 
-    if (record.kind() != tal::json::Kind::object || number_at(record, "version") != seen_version) co_return made;
+    if (record.kind() != tal::json::Kind::object || number_at(record, "version") != version_for(library_.holding)) co_return made;
 
     if (number_at(record, "holding") != static_cast<std::int64_t>(library_.holding) || number_at(record, "server") != static_cast<std::int64_t>(library_.server)) co_return made;
 

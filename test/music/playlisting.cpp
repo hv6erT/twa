@@ -313,7 +313,7 @@ TRIAL("Playlists: in the folders of discs, and a track thrown away for a better 
         twa::AlbumRead read = tal::wait(desk.loop, twa::album_read(files, Path{where}, 2026));
 
         made.entry = tal::wait(desk.loop, desk.memory->look(Path{where})).value();
-        made.known = tal::wait(desk.loop, twa::album_recognized(files, reviewed ? Path{"/Muzyka"} : Path{"/Pobrane"}, Path{where}, std::move(read.tracks), 2026));
+        made.known = twa::album_named(reviewed ? Path{"/Muzyka"} : Path{"/Pobrane"}, Path{where}, std::move(read.tracks), read.rest, 2026);
         made.reviewed = reviewed;
 
         return made;
