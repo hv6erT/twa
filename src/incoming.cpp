@@ -91,15 +91,6 @@ std::vector<std::string> parts_of(std::string_view relative) {
     return made;
 }
 
-// The path `relative` (parted by "/") under `root`.
-tal::Path joined_under(const tal::Path& root, std::string_view relative) {
-    tal::Path made = root;
-
-    for (const std::string& one : parts_of(relative)) made = made / one;
-
-    return made;
-}
-
 // Whether `where` is on `files`.
 tal::Task<bool> there(tal::Port<tal::fs::Files> files, tal::Path where) {
     try {

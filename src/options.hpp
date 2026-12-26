@@ -56,7 +56,7 @@ struct LayoutOption {
 
 inline constexpr std::string_view tmdb_secret = "twa: TMDB";
 
-inline constexpr std::array<std::string_view, 8> source_ids{"tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "acoustid", "coverart"};
+inline constexpr std::array<std::string_view, 10> source_ids{"tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "acoustid", "coverart", "bn", "openlibrary"};
 
 struct SourceOption {
     std::string id;

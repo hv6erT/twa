@@ -17,6 +17,7 @@
 #include "albumsaid.hpp"
 #include "countrynames.hpp"
 #include "episodes.hpp"
+#include "bookshelf.hpp"
 #include "evidence.hpp"
 #include "forms.hpp"
 #include "mediasaid.hpp"
@@ -134,6 +135,10 @@ std::string lacking_said(const std::string& name) {
 
     if (name == "artist.nfo") return said::review::lacks_artist();
 
+    if (name == lacking_narrator) return said::review::lacks_narrator();
+
+    if (name.ends_with(".opf")) return said::review::lacks_opf(name);
+
     return said::review::lacks_description();
 }
 
@@ -174,6 +179,19 @@ std::vector<std::string> order_said(const AlbumOrder& order) {
     const bool discs = order.discs > 1;
 
     if (!order.repeated.empty()) made.push_back(said::review::repeated(numbers_said(order.repeated, discs)));
+
+    return made;
+}
+
+// The chips of a recording whose parts do not keep their order: those it misses, those it has
+// twice.
+std::vector<std::string> parts_said(const AlbumOrder& order) {
+    std::vector<std::string> made;
+    const bool discs = order.discs > 1;
+
+    if (!order.missing.empty()) made.push_back(said::review::missing_parts(numbers_said(order.missing, discs)));
+
+    if (!order.repeated.empty()) made.push_back(said::review::repeated_parts(numbers_said(order.repeated, discs)));
 
     return made;
 }
@@ -233,8 +251,12 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
                 for (const std::string& name : one.lacking) made.push_back({lacking_said(name), false, true});
                 break;
             case Flaw::uneven:
-                for (std::string chip : order_said(one.known.order)) made.push_back({std::move(chip), false, true});
+                for (std::string chip : of_books(holding) ? parts_said(one.known.order) : order_said(one.known.order)) made.push_back({std::move(chip), false, true});
                 break;
+            case Flaw::cut:
+                if (one.whole) made.push_back({said::review::cut_short(one.known.length, clock_of(*one.whole)), false, true});
+                break;
+            case Flaw::twice: made.push_back({said::review::same_book(one.same_at), false, true}); break;
             case Flaw::twin:
                 for (std::string chip : twins_said(one.known.order)) made.push_back({std::move(chip), false, true});
                 break;
@@ -892,6 +914,8 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
     doubles_ = std::make_shared<DoublesSection>();
     album_seek_ = std::make_shared<AlbumSeekSection>();
     releases_ = std::make_shared<ReleasesSection>();
+    book_seek_ = std::make_shared<BookSeekSection>();
+    editions_ = std::make_shared<EditionsSection>();
     tracks_ = std::make_shared<TracksSection>();
     manual_ = std::make_shared<ManualSection>();
     (void)children().add<PaneScroll>(*view_);
@@ -899,7 +923,8 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
     tal::Table& table = results_->results();
     tal::Table& listed = releases_->results();
 
-    for (tal::Node* one : std::initializer_list<tal::Node*>{&seek_->title(), &seek_->year(), &table, &episodes_->files(), &doubles_->tracks(), &album_seek_->artist(), &album_seek_->album(), &listed}) {
+    for (tal::Node* one : std::initializer_list<tal::Node*>{&seek_->title(), &seek_->year(), &table, &episodes_->files(), &doubles_->tracks(), &album_seek_->artist(), &album_seek_->album(), &listed,
+                                                                  &book_seek_->author(), &book_seek_->title(), &book_seek_->narrator(), &editions_->results()}) {
         view_->watch(*one);
         heard_.add(one->on<tal::Focused>([this](tal::Focused&) {
             PaneFocused told;
@@ -990,6 +1015,14 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
         if (album_ == nullptr || what.candidate >= album_->found().size()) return;
 
         ReleaseChosen chosen_one{album_->found()[what.candidate], what.next};
+
+        notify(chosen_one);
+    }));
+
+    heard_.add(editions_->on<ResultPicked>([this](ResultPicked& what) {
+        if (book_ == nullptr || what.candidate >= book_->found().size()) return;
+
+        EditionChosen chosen_one{book_->found()[what.candidate], what.next};
 
         notify(chosen_one);
     }));
@@ -1131,7 +1164,7 @@ void ItemPane::seek_item(const Intake::Item* one) {
 void ItemPane::seek_album(const Intake::Item* one) {
     Intake& intake = *intake_;
     const bool wanted_here = one != nullptr && one->kept == Kept::none && intake.library().holding == Holding::music && one->known.albums == 0;
-    const std::shared_ptr<Inquiry> inquiry = wanted_here ? intake.music_inquiry() : nullptr;
+    const std::shared_ptr<Inquiry> inquiry = wanted_here ? intake.item_inquiry() : nullptr;
     AlbumSeeking* wanted = nullptr;
 
     album_asking_ = false;
@@ -1214,6 +1247,87 @@ void ItemPane::seek_album(const Intake::Item* one) {
     show_release_tracks();
 }
 
+// The seeking of the book `one` in the pane (none for no item): a single book that can go in, of a
+// library of books with its sources, is sought at them (`BookSeeking`, by what the disk says of it,
+// with what they said already; kept by the place of the item, made anew while it was not searched
+// yet and more was said of it), its parts shown under the head (`BookSeekSection`,
+// `EditionsSection`); for anything else they are not there.
+void ItemPane::seek_book(const Intake::Item* one) {
+    Intake& intake = *intake_;
+    const bool wanted_here = one != nullptr && one->kept == Kept::none && of_books(intake.library().holding) && one->found.book && one->found.albums == 0;
+    const std::shared_ptr<Inquiry> inquiry = wanted_here ? intake.item_inquiry() : nullptr;
+    BookSeeking* wanted = nullptr;
+
+    book_asking_ = false;
+
+    if (inquiry != nullptr && !inquiry->sources().empty()) {
+        std::unique_ptr<BookSeeking>& held = books_[one->entry.where.text()];
+        const bool done = one->book && one->book->done;
+        const bool untitled = held != nullptr && held->clues().title.empty() && !one->found.name.title.empty();
+        const bool stale = held != nullptr && held->searches() == 0 && !held->searching() && (held->answered() != done || (done && held->heard() != one->book->heard) || untitled);
+
+        book_asking_ = one->book && !done;
+
+        if (held == nullptr || stale) {
+            if (held.get() == book_) {
+                book_heard_ = tal::Hook{};
+                book_ = nullptr;
+            }
+
+            const Book book = book_of(one->found);
+            BookClues clues{intake.library().holding, book.author, book.title, book.narrator, one->found.duration, book.year};
+
+            held = std::make_unique<BookSeeking>(std::move(clues), inquiry, done ? std::optional<BooksHeard>{one->book->heard} : std::nullopt);
+        }
+
+        wanted = held.get();
+    }
+
+    if (wanted != book_) {
+        book_ = wanted;
+        book_heard_ = tal::Hook{};
+        book_seek_->bind(book_);
+        editions_->bind(book_);
+
+        if (book_ != nullptr)
+            book_heard_ = book_->on<SeekingChanged>([this](SeekingChanged& what) {
+                if (what.part == SeekingChanged::Part::results) editions_->bind(book_);
+
+                book_seek_->show();
+                editions_->show(chosen_edition(), book_asking_);
+                picking_ = !book_->order().empty();
+                tell_restated();
+            });
+    }
+
+    const bool there = editions_->parent() == content_;
+
+    if (book_ != nullptr && !there) {
+        (void)content_->children().insert(1, editions_);
+
+        if (!naming()) (void)content_->children().insert(1, book_seek_);
+    } else if (book_ == nullptr && there) {
+        for (const std::shared_ptr<tal::Node>& part : std::initializer_list<std::shared_ptr<tal::Node>>{book_seek_, editions_})
+            if (part->parent() == content_) (void)content_->children().remove(*part);
+    }
+
+    if (book_ == nullptr) return;
+
+    book_seek_->show();
+    editions_->show(chosen_edition(), book_asking_);
+    picking_ = !book_->order().empty();
+}
+
+// The section of what to search for that the item in the pane has: of a work, an album or a book;
+// none for one that is not sought.
+std::shared_ptr<tal::Node> ItemPane::seek_section() const {
+    if (seeking_ != nullptr) return seek_;
+
+    if (album_ != nullptr) return album_seek_;
+
+    return book_ != nullptr ? std::shared_ptr<tal::Node>{book_seek_} : nullptr;
+}
+
 // The tracks of the release under the cursor, with what speaks for it, after the releases; not
 // there while there is none.
 void ItemPane::show_release_tracks() {
@@ -1237,9 +1351,21 @@ void ItemPane::show_release_tracks() {
     if (wanted) tracks_->show(*album_, releases_->candidate(), releases_->place());
 }
 
-// The release at `place` among the releases chosen (`ReleaseChosen`), the cursor there; false when
-// the pane lists no releases of an album, or none there.
+// The release at `place` among the releases chosen (`ReleaseChosen`), or the edition there among
+// those of a book (`EditionChosen`), the cursor there; false when the pane lists neither.
 bool ItemPane::pick(std::size_t place) {
+    if (book_ != nullptr) {
+        if (place >= book_->order().size()) return true;
+
+        editions_->results().current = place;
+
+        EditionChosen edition{book_->found()[book_->order()[place]], false};
+
+        notify(edition);
+
+        return true;
+    }
+
     if (album_ == nullptr) return false;
 
     if (place >= album_->order().size()) return true;
@@ -1286,7 +1412,7 @@ void ItemPane::ask_book(const Book& known) {
 // The section of the name by hand in place of what to search for, the focus in it.
 void ItemPane::open_naming() {
     if (!naming()) {
-        for (const std::shared_ptr<tal::Node>& part : std::initializer_list<std::shared_ptr<tal::Node>>{seek_, album_seek_})
+        for (const std::shared_ptr<tal::Node>& part : std::initializer_list<std::shared_ptr<tal::Node>>{seek_, album_seek_, book_seek_})
             if (part->parent() == content_) (void)content_->children().remove(*part);
 
         (void)content_->children().insert(1, manual_);
@@ -1300,11 +1426,11 @@ void ItemPane::open_naming() {
 bool ItemPane::return_to_search() {
     if (naming()) (void)content_->children().remove(*manual_);
 
-    if (seeking_ != nullptr && seek_->parent() != content_) (void)content_->children().insert(1, seek_);
+    const std::shared_ptr<tal::Node> sought = seek_section();
 
-    if (album_ != nullptr && album_seek_->parent() != content_) (void)content_->children().insert(1, album_seek_);
+    if (sought != nullptr && sought->parent() != content_) (void)content_->children().insert(1, sought);
 
-    return seeking_ != nullptr || album_ != nullptr;
+    return sought != nullptr;
 }
 
 // The focus back on the search: on the results (the releases) while there are any, else on the
@@ -1312,6 +1438,7 @@ bool ItemPane::return_to_search() {
 void ItemPane::refocus_search() {
     if (seeking_ != nullptr) focus_soon(seeking_->order().empty() ? static_cast<tal::Node&>(seek_->title()) : results_->results());
     else if (album_ != nullptr) focus_soon(album_->order().empty() ? static_cast<tal::Node&>(album_seek_->album()) : releases_->results());
+    else if (book_ != nullptr) focus_soon(book_->order().empty() ? static_cast<tal::Node&>(book_seek_->title()) : editions_->results());
 }
 
 // Says under the field of the name why what was typed was refused (`why`).
@@ -1428,6 +1555,19 @@ std::optional<Identity> ItemPane::chosen_release() const {
     return Identity{release.source, release.id};
 }
 
+// The edition the book in the pane is named by, by its number at its source; none while none is.
+std::optional<Identity> ItemPane::chosen_edition() const {
+    if (!item_) return std::nullopt;
+
+    const Intake::Item& one = intake_->items()[*item_];
+
+    if (!one.book || !one.book->edition || *one.book->edition >= one.book->heard.editions.size()) return std::nullopt;
+
+    const BookEdition& edition = one.book->heard.editions[*one.book->edition];
+
+    return Identity{edition.source, edition.id};
+}
+
 // The part of the pane that has the focus: the fields of the search, the results (or the releases),
 // or another.
 ItemPane::Part ItemPane::focused() const {
@@ -1436,7 +1576,9 @@ ItemPane::Part ItemPane::focused() const {
 
     if (at == &seek_->title() || at == &seek_->year() || at == &album_seek_->artist() || at == &album_seek_->album()) return Part::seek;
 
-    if (at == &results_->results() || at == &releases_->results()) return Part::results;
+    if (const std::vector<tal::Field*> sought = book_seek_->fields(); std::find(sought.begin(), sought.end(), at) != sought.end()) return Part::seek;
+
+    if (at == &results_->results() || at == &releases_->results() || at == &editions_->results()) return Part::results;
 
     if (at == &episodes_->files()) return Part::episodes;
 
@@ -1456,6 +1598,12 @@ bool ItemPane::focus_search() {
         return true;
     }
 
+    if (book_ != nullptr) {
+        focus_soon(book_seek_->title());
+
+        return true;
+    }
+
     if (seeking_ == nullptr) return false;
 
     focus_soon(seek_->title());
@@ -1471,6 +1619,14 @@ void ItemPane::seek_typed(std::string typed) {
         album_->search_for(std::move(typed));
         album_seek_->show();
         focus_soon(album_seek_->album());
+
+        return;
+    }
+
+    if (book_ != nullptr) {
+        book_->search_for(std::move(typed));
+        book_seek_->show();
+        focus_soon(book_seek_->title());
 
         return;
     }
@@ -1523,6 +1679,10 @@ bool ItemPane::tab(bool back) {
         order = {&album_seek_->artist(), &album_seek_->album()};
 
         if (!album_->order().empty()) order.push_back(&releases_->results());
+    } else if (book_ != nullptr) {
+        for (tal::Field* one : book_seek_->fields()) order.push_back(one);
+
+        if (!book_->order().empty()) order.push_back(&editions_->results());
     } else if (seeking_ != nullptr) {
         order = {&seek_->title(), &seek_->year()};
 
@@ -1563,8 +1723,7 @@ void ItemPane::show(std::optional<std::size_t> item) {
         if (naming()) {
             (void)content_->children().remove(*manual_);
 
-            if (seeking_ != nullptr) (void)content_->children().insert(1, seek_);
-            else if (album_ != nullptr) (void)content_->children().insert(1, album_seek_);
+            if (const std::shared_ptr<tal::Node> sought = seek_section(); sought != nullptr) (void)content_->children().insert(1, sought);
         }
     }
 
@@ -1596,6 +1755,7 @@ void ItemPane::show(std::optional<std::size_t> item) {
     if (one == nullptr) {
         seek_item(nullptr);
         seek_album(nullptr);
+        seek_book(nullptr);
         show_episodes_pairing();
         heading_.clear();
         detail_.clear();
@@ -1624,6 +1784,7 @@ void ItemPane::show(std::optional<std::size_t> item) {
     head_->picture().vacant = cover_of(*one, intake.library().holding);
     seek_item(one);
     seek_album(one);
+    seek_book(one);
     show_episodes_pairing();
 
     if (one->kept == Kept::none && one->clash) show_clash(*one, offered);
@@ -2688,7 +2849,7 @@ void ItemPane::show_picture(const Intake::Item& one) {
     for (const Furnishing& add : one.adds) {
         const std::string name = tal::text::lowered(add.to.name());
 
-        if (!key.empty() || (name != "poster.jpg" && name != "cover.jpg")) continue;
+        if (!key.empty() || (name != "poster.jpg" && name != "cover.jpg" && name != "cover.png")) continue;
 
         key = "add:" + add.to.text();
 

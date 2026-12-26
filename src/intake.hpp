@@ -21,6 +21,8 @@
 #include "gate.hpp"
 #include "incoming.hpp"
 #include "library.hpp"
+#include "books.hpp"
+#include "editions.hpp"
 #include "inquiry.hpp"
 #include "operations.hpp"
 #include "shelving.hpp"
@@ -67,7 +69,11 @@ enum class Bound { coming, clash, deciding, out, fine };
 
 enum class Kept { none, blocked, kind, junk, loose };
 
-enum class Flaw { misplaced, misdescribed, missing, narrow, junk, nested, uneven, twin };
+enum class Flaw { misplaced, misdescribed, missing, narrow, junk, nested, uneven, twin, cut, twice };
+
+inline constexpr std::string_view lacking_narrator = "narrator";
+
+inline constexpr int narrow_picture = 600;
 
 struct Redescribed {
     std::string field{};
@@ -100,6 +106,20 @@ struct AlbumInquired {
     std::string why{};
 };
 
+struct BookInquired {
+    BookClues clues{};
+    BooksHeard heard{};
+    BookJudged judged{};
+    std::optional<std::size_t> edition{};
+    std::optional<BookEdition> wanted{};
+    bool behind = false;
+    bool done = false;
+};
+
+[[nodiscard]] std::optional<int> alone_at(std::vector<double> shares, int threshold);
+
+[[nodiscard]] tal::Task<std::optional<int>> picture_wide(tal::Port<tal::fs::Files> files, tal::Path where);
+
 [[nodiscard]] std::string compared_said(const Clash& clash);
 
 [[nodiscard]] std::string settling_said(Settling how, bool series);
@@ -131,6 +151,9 @@ public:
         std::vector<std::string> lacking{};
         std::vector<Redescribed> redescribed{};
         std::optional<AlbumInquired> album{};
+        std::optional<BookInquired> book{};
+        std::optional<std::chrono::seconds> whole{};
+        std::string same_at{};
         Settling twinning = Settling::discard;
         std::size_t release_tracks = 0;
         std::optional<int> alone{};
@@ -151,10 +174,10 @@ public:
     };
 
     Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, tal::Path from, std::vector<tal::fs::Entry> entries, Vetting rules, Furnish furnish,
-           std::shared_ptr<Recognition> recognition, std::vector<std::shared_ptr<Source>> music = {}, tal::Port<tal::Clock> clock = {});
+           std::shared_ptr<Recognition> recognition, std::vector<std::shared_ptr<Source>> item_sources = {}, tal::Port<tal::Clock> clock = {});
 
     Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Vetting rules, Furnish furnish, std::vector<std::shared_ptr<Source>> films,
-           std::vector<std::shared_ptr<Source>> music = {}, tal::Port<tal::Clock> clock = {});
+           std::vector<std::shared_ptr<Source>> item_sources = {}, tal::Port<tal::Clock> clock = {});
 
     Intake(const Intake&) = delete;
     Intake& operator=(const Intake&) = delete;
@@ -200,6 +223,8 @@ public:
     [[nodiscard]] Bound bound(std::size_t item) const;
 
     [[nodiscard]] bool recognizing() const;
+
+    [[nodiscard]] bool checking() const { return checking_ > 0; }
 
     [[nodiscard]] bool waiting(std::size_t item) const;
 
@@ -252,10 +277,11 @@ public:
     void restore(std::size_t item);
 
 
-
     [[nodiscard]] std::string choose_release(std::size_t item, AlbumRelease release);
 
-    [[nodiscard]] std::shared_ptr<Inquiry> music_inquiry();
+    [[nodiscard]] bool choose_edition(std::size_t item, BookEdition edition);
+
+    [[nodiscard]] std::shared_ptr<Inquiry> item_inquiry();
 
     [[nodiscard]] std::optional<std::size_t> next_open(std::size_t after) const;
 
@@ -340,6 +366,30 @@ private:
 
     bool apply_release(std::size_t item, std::size_t release);
 
+    enum class Asks { none, behind, now };
+
+    [[nodiscard]] Asks asks_book(const Item& one) const;
+
+    [[nodiscard]] tal::Task<void> inquire_book(std::size_t item);
+
+    void take_book(std::size_t item, BookInquired made);
+
+    bool apply_edition(std::size_t item, std::size_t edition, bool exact);
+
+    void note_same_books();
+
+    [[nodiscard]] tal::Task<std::optional<tal::Path>> covering_file(Item one) const;
+
+    [[nodiscard]] tal::Task<std::optional<tal::Bytes>> cover_known(Item one, int wide);
+
+    [[nodiscard]] BookDescription book_description(const Item& one, const std::optional<BookDescription>& there) const;
+
+    [[nodiscard]] tal::Task<void> find_book_adds(Item one, Furnished& made);
+
+    void note_book_decision(const Item& one);
+
+    void keep_decision(const std::string& key, const Decision& one);
+
     [[nodiscard]] tal::Task<void> shelve(std::vector<Arrival> arrivals, std::size_t many);
 
     [[nodiscard]] tal::Task<void> shelve_thrown(std::size_t item, std::string named);
@@ -386,8 +436,9 @@ private:
     std::optional<tal::Pending<void>> waiting_{};
     std::shared_ptr<Gate> gate_ = std::make_shared<Gate>();
     std::shared_ptr<Recognition> recognition_;
-    std::vector<std::shared_ptr<Source>> music_;
-    std::shared_ptr<Inquiry> music_inquiry_;
+    std::vector<std::shared_ptr<Source>> item_sources_;
+    std::shared_ptr<Inquiry> item_inquiry_;
+    std::size_t books_heard_ = 0;
     std::map<std::string, std::pair<std::vector<Poster>, std::string>> pictured_;
     std::map<std::string, std::pair<std::optional<tal::Bytes>, std::string>> drawn_;
     std::map<std::string, std::pair<std::optional<Details>, std::string>> described_;
@@ -403,6 +454,7 @@ private:
     std::size_t folders_seen_ = 0;
     std::size_t folders_known_ = 0;
     std::size_t inquiring_ = 0;
+    std::size_t checking_ = 0;
     std::uint64_t turns_ = 0;
     bool running_ = false;
     tal::Bell bell_;

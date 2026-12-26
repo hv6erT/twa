@@ -195,6 +195,7 @@ add_library(twa-core STATIC
   src/links.cpp
   src/info.cpp
   src/languagenames.cpp
+  src/editions.cpp
   src/edits.cpp
   src/episodes.cpp
   src/mediasaid.cpp
@@ -218,7 +219,10 @@ add_library(twa-core STATIC
   src/itempane.cpp
   src/music.cpp
   src/books.cpp
+  src/bookcard.cpp
+  src/bookintake.cpp
   src/bookshelf.cpp
+  src/booksources.cpp
   src/playlists.cpp
   src/albums.cpp
   src/hearing.cpp

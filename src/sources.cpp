@@ -182,23 +182,6 @@ std::optional<std::chrono::minutes> runtime_of(std::optional<std::int64_t> minut
     return minutes && *minutes > 0 && *minutes <= most_minutes ? std::optional<std::chrono::minutes>{std::chrono::minutes{*minutes}} : std::nullopt;
 }
 
-// A request of `method` to the address `address`, which twa builds and which therefore parses;
-// one that does not is a fault of twa.
-tal::net::Request request_to(std::string address, std::string method = "GET") {
-    const std::optional<tal::net::Url> url = tal::net::Url::parsed(address);
-
-    if (!url) throw tal::Trouble{tal::Kind::malformed, "An address twa built does not parse: " + address};
-
-    tal::net::Request made;
-
-    made.method = std::move(method);
-    made.url = *url;
-    made.headers.push_back(tal::net::Header{"User-Agent", std::string{user_agent}});
-    made.headers.push_back(tal::net::Header{"Accept", "application/json"});
-
-    return made;
-}
-
 // A secret held by a coroutine, wiped from memory when the coroutine ends, however it ends.
 class Wiping {
 public:
@@ -280,6 +263,23 @@ std::optional<Candidate> anilist_candidate(const Value& one, Form form) {
     return made;
 }
 
+}
+
+// A request of `method` to the address `address`, which twa builds and which therefore parses;
+// one that does not is a fault of twa.
+tal::net::Request request_to(std::string address, std::string method) {
+    const std::optional<tal::net::Url> url = tal::net::Url::parsed(address);
+
+    if (!url) throw tal::Trouble{tal::Kind::malformed, "An address twa built does not parse: " + address};
+
+    tal::net::Request made;
+
+    made.method = std::move(method);
+    made.url = *url;
+    made.headers.push_back(tal::net::Header{"User-Agent", std::string{user_agent}});
+    made.headers.push_back(tal::net::Header{"Accept", "application/json"});
+
+    return made;
 }
 
 // A pace of `per` requests in every `window`, at most `most` of them going at once.
@@ -513,6 +513,12 @@ tal::Task<std::vector<StudioAlbum>> Source::discography(std::string) {
 tal::Task<std::vector<Heard>> Source::heard(Fingerprint) {
     throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": does not listen"};
     co_return std::vector<Heard>{};
+}
+
+// The editions of the book `asked` the source knows: unsupported by a source that knows no books.
+tal::Task<std::vector<BookEdition>> Source::books(BookAsked) {
+    throw tal::Trouble{tal::Kind::unsupported, std::string{id()} + ": no books"};
+    co_return std::vector<BookEdition>{};
 }
 
 // TMDB offers the details, episodes, posters and backgrounds of films and series, their

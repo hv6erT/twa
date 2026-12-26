@@ -2275,6 +2275,9 @@ void FolderCard::postpone() { shelf_.postpone(); }
 // Whether the folder shown is in a library of music.
 bool FolderCard::music() const { return recognition() != nullptr && recognition()->library().holding == Holding::music; }
 
+// Whether the folder shown is in a library of books.
+bool FolderCard::books() const { return recognition() != nullptr && of_books(recognition()->library().holding); }
+
 // What the weights tell (`Reweighed`) shows in the rows and in the foot.
 void FolderCard::hear_weights() {
     weights_heard_ = weights_->on<Reweighed>([this](Reweighed&) {

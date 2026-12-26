@@ -26,6 +26,9 @@ w każdym panelu, a folder, podgląd czy kartę pozycji otwierasz tam, gdzie chc
 - **Biblioteki muzyki.** Albumy rozpoznawane po tagach, MusicBrainz, logu zgrania, AcoustID (z
   fpcalc) i Cover Art Archive, ważone album po albumie i edycja po edycji, porządkowanie plik po
   pliku; karta albumu zapisuje tagi.
+- **Biblioteki książek.** Audiobooki i ebooki w układzie Audiobookshelf, Jellyfina, Pleksa albo
+  Kavity: lektor, cykl i rok z tagów, nazw i katalogu Biblioteki Narodowej, okładka i opis obok
+  książki.
 - **Duże foldery.** Folder wczytuje się partiami; bibliotekę dziesięciu tysięcy filmów twa
   rozpoznaje w kilka sekund, a przy kolejnym otwarciu czyta tylko to, co się zmieniło.
 - Polski i angielski, skórki, własne skróty, układ zapamiętany między uruchomieniami.
@@ -114,6 +117,6 @@ PDFium się składa, mają własne licencje (`licences/`), w całości w Pomoc �
 Dane o filmach: TMDB (ten program korzysta z API TMDB, ale nie jest przez TMDB popierany ani
 certyfikowany), Wikidata (CC0), TVmaze (CC BY-SA 4.0), AniList, IMDb (Information courtesy of IMDb
 (https://www.imdb.com). Used with permission.). Dane o muzyce: MusicBrainz (CC0),
-AcoustID, Cover Art Archive.
+AcoustID, Cover Art Archive. Dane o książkach: Biblioteka Narodowa (CC0), Open Library.
 
 Współtworzone przez Claude AI (Anthropic).

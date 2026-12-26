@@ -261,6 +261,8 @@ public:
 
     [[nodiscard]] bool music() const;
 
+    [[nodiscard]] bool books() const;
+
     [[nodiscard]] Found shelf() const { return shelf_.found(); }
 
     [[nodiscard]] const Recognition* library_seen() const { return shelf_.recognition(); }

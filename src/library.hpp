@@ -114,6 +114,8 @@ private:
 
 [[nodiscard]] std::string under(const tal::Path& root, const tal::Path& file);
 
+[[nodiscard]] tal::Path joined_under(const tal::Path& root, std::string_view relative);
+
 [[nodiscard]] std::string kept_place(const tal::Path& place, const tal::Path& root);
 
 [[nodiscard]] tal::Path place_kept(const std::string& text, const tal::Path& root);

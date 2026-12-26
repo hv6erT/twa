@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cstdint>
 #include <initializer_list>
+#include <iterator>
 #include <map>
 #include <regex>
 #include <utility>
@@ -35,6 +36,9 @@ constexpr std::size_t longest_name = 500;
 
 // How long a number of a volume is written, at most.
 constexpr std::size_t longest_volume = 32;
+
+// What a description twa wrote beside a book says made it.
+constexpr std::string_view opf_generator = "twa";
 
 // How many narrators a book is named by: past that they are an ensemble.
 constexpr std::size_t most_narrators = 2;
@@ -404,10 +408,13 @@ std::string author_tidied(std::string_view text) {
     return listed_so(made);
 }
 
+// The narrators `text` names, each apart.
+std::vector<std::string> narrators_in(std::string_view text) { return people(spaced(text), true); }
+
 // The narrators `text` names, parted by ", "; more than `most_narrators` are the ensemble in the
 // words of the language.
 std::string narrator_tidied(std::string_view text) {
-    const std::vector<std::string> all = people(spaced(text), true);
+    const std::vector<std::string> all = narrators_in(text);
 
     return all.size() > most_narrators ? said::books::ensemble() : listed_so(all);
 }
@@ -599,8 +606,10 @@ std::string package_named(std::string_view text) {
 // The book an OPF package `text` describes (inside an EPUB, or beside a book as Calibre writes it):
 // its title, its creators in the role of the author or in none, its narrators, the year of its
 // publication, and its series as Calibre says it (`calibre:series`) or as EPUB 3 does
-// (`belongs-to-collection`). None for what is no such package.
-std::optional<Book> opf_read(std::string_view text, int now) {
+// (`belongs-to-collection`); its publisher, language and ISBN, the picture of its cover inside an EPUB
+// (by its place there, relative to the package), and whether twa wrote it (`opf_written`). None for
+// what is no such package.
+std::optional<BookDescription> opf_read(std::string_view text, int now) {
     tal::xml::Document document;
 
     try {
@@ -627,9 +636,11 @@ std::optional<Book> opf_read(std::string_view text, int now) {
         return found != refined.end() ? found->second : std::string{};
     };
 
-    Book made;
+    BookDescription described;
+    Book& made = described.book;
     std::vector<std::string> authors;
-    std::vector<std::string> narrators;
+    std::vector<std::string>& narrators = described.readers;
+    std::string pictured;
 
     for (const tal::xml::Node& one : metadata->children) {
         if (one.kind != tal::xml::Kind::element) continue;
@@ -646,6 +657,15 @@ std::optional<Book> opf_read(std::string_view text, int now) {
 
             if (role == "nrt") narrators.push_back(value);
             else if (name == "creator" && (role.empty() || role == "aut")) authors.push_back(author_tidied(value));
+        } else if (name == "publisher" && described.publisher.empty()) {
+            described.publisher = value;
+        } else if (name == "language" && described.language.empty()) {
+            described.language = value;
+        } else if (name == "identifier" && described.isbn.empty()) {
+            const std::string lowered = tal::text::lowered(value);
+            const std::string bare = lowered.starts_with("urn:isbn:") ? value.substr(9) : value;
+
+            if (lowered.starts_with("urn:isbn:") || tal::text::lowered(local_attribute(one, "scheme")) == "isbn") std::copy_if(bare.begin(), bare.end(), std::back_inserter(described.isbn), [](char letter) { return letter != '-' && letter != ' '; });
         } else if (name == "date") {
             const std::string event = tal::text::lowered(local_attribute(one, "event"));
 
@@ -653,7 +673,9 @@ std::optional<Book> opf_read(std::string_view text, int now) {
         } else if (name == "meta") {
             const std::string property = local_attribute(one, "name");
 
-            if (property == "calibre:series") made.series = spaced(local_attribute(one, "content"));
+            if (property == "generator" && local_attribute(one, "content") == opf_generator) described.own = true;
+            else if (property == "cover") pictured = local_attribute(one, "content");
+            else if (property == "calibre:series") made.series = spaced(local_attribute(one, "content"));
             else if (property == "calibre:series_index") made.volume = volume_tidied(local_attribute(one, "content"));
         }
     }
@@ -676,7 +698,72 @@ std::optional<Book> opf_read(std::string_view text, int now) {
     made.author = listed_so(authors);
     made.narrator = narrators.empty() ? std::string{} : narrator_tidied(listed_so(narrators));
 
-    return made;
+    if (const tal::xml::Node* manifest = local_child(*package, "manifest"))
+        for (const tal::xml::Node& one : manifest->children) {
+            if (one.kind != tal::xml::Kind::element || local(one) != "item") continue;
+
+            const std::string properties = " " + local_attribute(one, "properties") + " ";
+            const bool named = !pictured.empty() && local_attribute(one, "id") == pictured;
+
+            if (properties.find(" cover-image ") != std::string::npos || (named && described.cover.empty())) described.cover = local_attribute(one, "href");
+        }
+
+    return described;
+}
+
+// The description `one` as an OPF package beside a book, as Calibre writes one and Audiobookshelf
+// and Jellyfin read it, marked as written by twa.
+std::string opf_written(const BookDescription& one) {
+    tal::xml::Document document;
+    tal::xml::Node declaration;
+    tal::xml::Node package;
+    tal::xml::Node metadata;
+
+    declaration.kind = tal::xml::Kind::declaration;
+    declaration.name = "xml";
+    declaration.attributes = {{"version", "1.0"}, {"encoding", "utf-8"}};
+    package.name = "package";
+    package.attributes = {{"xmlns", "http://www.idpf.org/2007/opf"}, {"version", "2.0"}};
+    metadata.name = "metadata";
+    metadata.attributes = {{"xmlns:dc", "http://purl.org/dc/elements/1.1/"}, {"xmlns:opf", "http://www.idpf.org/2007/opf"}};
+
+    const auto add = [&metadata](std::string name, const std::string& value, std::vector<tal::xml::Attribute> attributes) {
+        if (value.empty()) return;
+
+        tal::xml::Node node;
+
+        node.name = std::move(name);
+        node.attributes = std::move(attributes);
+        tal::xml::set_text(node, value);
+        metadata.children.push_back(std::move(node));
+    };
+    const auto note = [&metadata](const std::string& name, const std::string& content) {
+        if (content.empty()) return;
+
+        tal::xml::Node node;
+
+        node.name = "meta";
+        node.attributes = {{"name", name}, {"content", content}};
+        metadata.children.push_back(std::move(node));
+    };
+
+    add("dc:title", one.book.title, {});
+
+    for (const std::string& author : parted(one.book.author, ", ")) add("dc:creator", author, {{"opf:role", "aut"}});
+
+    for (const std::string& reader : one.readers) add("dc:creator", reader, {{"opf:role", "nrt"}});
+
+    add("dc:publisher", one.publisher, {});
+    add("dc:date", one.book.year ? std::to_string(*one.book.year) : std::string{}, {});
+    add("dc:language", one.language, {});
+    add("dc:identifier", one.isbn, {{"opf:scheme", "ISBN"}});
+    note("calibre:series", one.book.series);
+    note("calibre:series_index", one.book.series.empty() ? std::string{} : one.book.volume);
+    note("generator", std::string{opf_generator});
+    package.children.push_back(std::move(metadata));
+    document.nodes = {std::move(declaration), std::move(package)};
+
+    return tal::xml::written(document);
 }
 
 // The book the head `head` of a MOBI or an AZW3 file says it is: the first record of its Palm

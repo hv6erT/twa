@@ -19,6 +19,7 @@
 #include "tal/trouble.hpp"
 
 #include "about.hpp"
+#include "bookcard.hpp"
 #include "hearing.hpp"
 #include "imdbsource.hpp"
 #include "reviewreading.hpp"
@@ -185,8 +186,9 @@ void Screen::apply_options() {
 // (`hold_logs`). The tidying of music asks the sources of music.
 void Screen::show_listing() {
     const Listing how = options_->listing();
-    const std::vector<std::shared_ptr<Source>> sources = consulted(false);
-    const std::vector<std::shared_ptr<Source>> music = consulted(true);
+    const std::vector<std::shared_ptr<Source>> sources = consulted(Subject::films);
+    const std::vector<std::shared_ptr<Source>> music = consulted(Subject::music);
+    const std::vector<std::shared_ptr<Source>> books = consulted(Subject::books);
 
     for (Card* one : workspace_->cards())
         if (auto* folder = dynamic_cast<FolderCard*>(one)) {
@@ -199,12 +201,14 @@ void Screen::show_listing() {
             folder->hold(held_);
         } else if (auto* album = dynamic_cast<AlbumCard*>(one)) {
             album->consult(music);
+        } else if (auto* book = dynamic_cast<BookCard*>(one)) {
+            book->consult(books);
         }
 }
 
-// The sources of films (or of `music`) the options turn on, in their order, the first the most
+// The sources of `subject` the options turn on, in their order, the first the most
 // trusted; a source twa cannot ask (IMDb gives files, not answers) is passed.
-std::vector<std::shared_ptr<Source>> Screen::consulted(bool music) const {
+std::vector<std::shared_ptr<Source>> Screen::consulted(Subject subject) const {
     std::vector<std::shared_ptr<Source>> made;
 
     for (const SourceOption& one : options_->sources()) {
@@ -212,7 +216,7 @@ std::vector<std::shared_ptr<Source>> Screen::consulted(bool music) const {
 
         const auto found = std::find_if(every_source_.begin(), every_source_.end(), [&one](const std::shared_ptr<Source>& source) { return source->id() == one.id; });
 
-        if (found != every_source_.end() && (*found)->music() == music) made.push_back(*found);
+        if (found != every_source_.end() && (*found)->subject() == subject) made.push_back(*found);
     }
 
     return made;

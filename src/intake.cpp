@@ -17,6 +17,7 @@
 #include "info.hpp"
 #include "item.hpp"
 #include "books.hpp"
+#include "bookshelf.hpp"
 #include "music.hpp"
 #include "nfo.hpp"
 #include "options.hpp"
@@ -61,6 +62,8 @@ bool recognizable_in(const tal::fs::Entry& one, Holding holding) {
 // How far the best result has to stand before the second to choose alone (W10f).
 constexpr double alone_lead = 0.20;
 
+}
+
 // The share of the best of `shares` (shares of certainty, in any order), in whole percent, when it
 // chooses alone at `threshold` (percent; 0 is off): over the threshold, and `alone_lead` before the
 // second; none otherwise.
@@ -77,16 +80,16 @@ std::optional<int> alone_at(std::vector<double> shares, int threshold) {
     return static_cast<int>(std::lround(best * 100.0));
 }
 
-}
 
 // The entries `entries` copied or moved (`kind`) from the folder `from` into the library at `root`
 // of `files` (holding as `library` says), weighed for the sieve `rules` and furnished as `furnish`
-// says (of music, from the sources `music`), as `recognition`, started on them, recognizes them: an item for each, but for the files that go with a film among them by
-// their names (its subtitles, its poster), which go in with it. What the library does not
-// recognize is looked over at once (`look_over`); the rest as the recognition settles it
-// (`take_recognized`). `clock` gives the year.
+// says (of music and of books, from the sources `item_sources`), as `recognition`, started on them,
+// recognizes them: an item for each, but for the files that go with a film among them by their
+// names (its subtitles, its poster), which go in with it. What the library does not recognize is
+// looked over at once (`look_over`); the rest as the recognition settles it (`take_recognized`).
+// `clock` gives the year.
 Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Operation::Kind kind, tal::Path from, std::vector<tal::fs::Entry> entries, Vetting rules, Furnish furnish,
-               std::shared_ptr<Recognition> recognition, std::vector<std::shared_ptr<Source>> music, tal::Port<tal::Clock> clock)
+               std::shared_ptr<Recognition> recognition, std::vector<std::shared_ptr<Source>> item_sources, tal::Port<tal::Clock> clock)
     : files_(std::move(files)),
       root_(std::move(root)),
       library_(library),
@@ -95,7 +98,7 @@ Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library,
       rules_(vetting_of(std::move(rules), library.holding)),
       furnish_(furnish),
       recognition_(std::move(recognition)),
-      music_(std::move(music)),
+      item_sources_(std::move(item_sources)),
       clock_(std::move(clock)) {
     add_items(entries);
 
@@ -107,11 +110,11 @@ Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library,
 
 // The review of the library at `root` of `files` (holding as `library` says): every item of it,
 // found folder by folder down from the root (`survey`), weighed as what comes in is, by the
-// sieve `rules`, furnished as `furnish` says (films from the sources `films`, music from `music`),
-// and listed only when it is out of the rules in a way the library asks to report (`reports`). What it puts
-// right is moved within the library. `clock` gives the year.
+// sieve `rules`, furnished as `furnish` says (films from the sources `films`, music and books from
+// `item_sources`), and listed only when it is out of the rules in a way the library asks to report
+// (`reports`). What it puts right is moved within the library. `clock` gives the year.
 Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library, Vetting rules, Furnish furnish, std::vector<std::shared_ptr<Source>> films,
-               std::vector<std::shared_ptr<Source>> music, tal::Port<tal::Clock> clock)
+               std::vector<std::shared_ptr<Source>> item_sources, tal::Port<tal::Clock> clock)
     : files_(std::move(files)),
       root_(std::move(root)),
       library_(library),
@@ -123,7 +126,7 @@ Intake::Intake(tal::Port<tal::fs::Files> files, tal::Path root, Library library,
       reviewing_(true),
       surveying_(true),
       recognition_(std::make_shared<Recognition>(files_, root_, library_, clock)),
-      music_(std::move(music)),
+      item_sources_(std::move(item_sources)),
       clock_(std::move(clock)) {
     recognition_->set_gate(gate_);
     recognition_->set_checks_beneath(true);
@@ -250,6 +253,7 @@ tal::Task<void> Intake::survey() {
     }
 
     surveying_ = false;
+    note_same_books();
     tell_changed();
 }
 
@@ -314,18 +318,18 @@ Bound Intake::bound(std::size_t item) const {
     return one.clash ? Bound::clash : Bound::coming;
 }
 
-// Whether the entries are still recognized (under review, still found), or still weighed one by one,
-// or the sources still asked of albums.
+// Whether the entries are still recognized (under review, still found), or still weighed one by
+// one, or the sources still asked of albums and books.
 bool Intake::recognizing() const { return surveying_ || examining_ > 0 || inquiring_ > 0 || (recognition_ != nullptr && (recognition_->running() || recognition_->asking())); }
 
 // Whether the item `item` waits to be known: read from the disk still, or to be asked of the
-// sources while they are asked, or its album asked of them.
+// sources while they are asked, or its album or book asked of them.
 bool Intake::waiting(std::size_t item) const {
     if (item >= items_.size() || items_[item].kept != Kept::none) return false;
 
     const Item& one = items_[item];
 
-    return one.found.standing == Standing::waiting || (recognition_ != nullptr && recognition_->asking() && one.found.askable()) || (one.album && !one.album->done);
+    return one.found.standing == Standing::waiting || (recognition_ != nullptr && recognition_->asking() && one.found.askable()) || (one.album && !one.album->done) || (one.book && !one.book->done && !one.book->behind);
 }
 
 // The item `item` under review going whole into the library's trash as it is put right (`on`), or
@@ -622,6 +626,9 @@ bool Intake::name(std::size_t item, const std::string& given, bool by_hand) {
 
     if (!made) return false;
 
+    // An author who has a folder in the library goes into it, however his name is typed.
+    if (made->book) made = book_renamed(std::move(*made), library_, book_of(*made), recognition_->authors());
+
     one.known = std::move(*made);
     one.picked.reset();
     one.alone.reset();
@@ -635,6 +642,8 @@ bool Intake::name(std::size_t item, const std::string& given, bool by_hand) {
     one.toggled = false;
 
     if (one.album) one.album->release.reset();
+
+    if (one.book) one.book->edition.reset();
 
     one.clash.reset();
     examine(item);
@@ -811,11 +820,11 @@ std::string Intake::choose_release(std::size_t item, AlbumRelease release) {
     return {};
 }
 
-// The inquiry of the sources of music of the window, made once.
-std::shared_ptr<Inquiry> Intake::music_inquiry() {
-    if (music_inquiry_ == nullptr) music_inquiry_ = std::make_shared<Inquiry>(files_, root_, music_);
+// The inquiry of the sources the items are asked of (of music, of books), made once.
+std::shared_ptr<Inquiry> Intake::item_inquiry() {
+    if (item_inquiry_ == nullptr) item_inquiry_ = std::make_shared<Inquiry>(files_, root_, item_sources_);
 
-    return music_inquiry_;
+    return item_inquiry_;
 }
 
 // The release `release` of those of the item `item` names it: its tracks retagged by the release
@@ -900,17 +909,7 @@ void Intake::run() {
         if (library_.retag && library_.holding == Holding::music && one.kept == Kept::none) made.retag = one.album && one.album->release ? one.album->releases[*one.album->release] : one.tagging;
 
         for (const std::string& file : tracks_aside(one)) {
-            tal::Path where = root_;
-
-            for (std::size_t from = 0; from < file.size();) {
-                const std::size_t end = std::min(file.find('/', from), file.size());
-
-                if (end > from) where = where / file.substr(from, end - from);
-
-                from = end + 1;
-            }
-
-            made.aside.push_back(std::move(where));
+            made.aside.push_back(joined_under(root_, file));
             std::erase_if(made.known.inside, [&file](const std::pair<std::string, std::string>& pair) { return pair.first == file; });
         }
 
@@ -976,10 +975,17 @@ void Intake::take_recognized() {
 
         examine(at);
 
-        if (library_.holding == Holding::music && !music_.empty() && one.foldered && !one.album && one.found.albums == 0 && (!reviewing_ || one.undecided)) {
+        if (library_.holding == Holding::music && !item_sources_.empty() && one.foldered && !one.album && one.found.albums == 0 && (!reviewing_ || one.undecided)) {
             one.album.emplace();
             ++inquiring_;
             works_.run(inquire_album(at));
+        }
+
+        if (const Asks asks = of_books(library_.holding) ? asks_book(one) : Asks::none; asks != Asks::none) {
+            one.book.emplace();
+            one.book->behind = asks == Asks::behind;
+            ++(one.book->behind ? checking_ : inquiring_);
+            works_.run(inquire_book(at));
         }
     }
 
@@ -1115,9 +1121,9 @@ tal::Task<void> Intake::add_disc(AlbumInquired& made, AlbumAsked& asked, std::sh
 // releases heard; the trouble of hearing is kept to say, unless no key was given.
 tal::Task<void> Intake::add_heard(AlbumInquired& made, AlbumAsked& asked) {
     AlbumClues& clues = made.clues;
-    const auto hearing = std::find_if(music_.begin(), music_.end(), [](const std::shared_ptr<Source>& one) { return one->id() == "acoustid"; });
+    const auto hearing = std::find_if(item_sources_.begin(), item_sources_.end(), [](const std::shared_ptr<Source>& one) { return one->id() == "acoustid"; });
 
-    if (hearing == music_.end() || !co_await fpcalc_present()) co_return;
+    if (hearing == item_sources_.end() || !co_await fpcalc_present()) co_return;
 
     const Listened heard = co_await listened(clues.tracks, **hearing, fpcalc_path());
 
@@ -1189,7 +1195,7 @@ tal::Task<void> Intake::inquire_album(std::size_t item) {
 
     const Item before = items_[item];
     const int now = this_year(clock_);
-    const std::shared_ptr<Inquiry> inquiry = music_inquiry();
+    const std::shared_ptr<Inquiry> inquiry = item_inquiry();
     AlbumInquired made;
 
     try {
@@ -1378,6 +1384,24 @@ tal::Task<void> Intake::weigh(std::size_t item, std::uint64_t turn, bool clashin
         }
     }
 
+    // A book its edition names otherwise goes where it is already in the library.
+    if (!reviewing_ && before.book && before.book->edition && before.kept == Kept::none && before.known.standing == Standing::moving) {
+        const std::optional<BookPlace> home = co_await book_home(files_, root_, before.known, library_);
+
+        if (!current(item, turn)) {
+            --examining_;
+            ++weighed_;
+            tell_changed();
+
+            co_return;
+        }
+
+        if (home && (home->folder != before.known.book->folder || home->stem != before.known.book->stem)) {
+            before.known = book_settled(before.known, *home);
+            items_[item].known = before.known;
+        }
+    }
+
     if (before.foldered && before.kept == Kept::none && !before.touched) {
         const auto counted = [&laid](bool (*of)(std::string_view)) {
             return std::count_if(laid.begin(), laid.end(), [of](const tal::fs::Entry& one) { return !folder_like(one) && of(one.where.name()); });
@@ -1529,6 +1553,14 @@ void Intake::note_flaws(std::size_t item) {
         if (reviewing_ && reports_.albums && library_.holding == Holding::music && !one.known.order.repeated.empty()) one.flaws.push_back(Flaw::uneven);
 
         if (reviewing_ && reports_.albums && library_.holding == Holding::music && !one.known.order.twins.empty()) one.flaws.push_back(Flaw::twin);
+
+        if (reviewing_ && reports_.albums && of_books(library_.holding)) {
+            if (one.known.order.uneven()) one.flaws.push_back(Flaw::uneven);
+
+            if (one.whole) one.flaws.push_back(Flaw::cut);
+
+            if (!one.same_at.empty()) one.flaws.push_back(Flaw::twice);
+        }
     }
 
     const auto flawed_by = [&one](Flaw flaw) { return std::find(one.flaws.begin(), one.flaws.end(), flaw) != one.flaws.end(); };
@@ -1538,9 +1570,9 @@ void Intake::note_flaws(std::size_t item) {
 }
 
 // What the item `item` is furnished with, as it stands after its weighing `turn` (`find_film_adds`,
-// `find_album_adds`): nothing for one that does not go anywhere yet (under review, that is not in its
-// place either) or meets what is there and is skipped or thrown away, and nothing kept when it was
-// weighed anew meanwhile.
+// `find_album_adds`, `find_book_adds`): nothing for one that does not go anywhere yet (under
+// review, that is not in its place either) or meets what is there and is skipped or thrown away,
+// and nothing kept when it was weighed anew meanwhile.
 tal::Task<void> Intake::furnish(std::size_t item, std::uint64_t turn) {
     co_await gate_->pass();
 
@@ -1549,12 +1581,13 @@ tal::Task<void> Intake::furnish(std::size_t item, std::uint64_t turn) {
 
     const bool left = before.clash && (before.clash->settling == Settling::skip || before.clash->settling == Settling::discard);
 
-    const bool chosen_release = before.album && before.album->release;
+    const bool chosen_release = (before.album && before.album->release) || (before.book && before.book->edition);
     const bool going = before.known.standing == Standing::moving || ((reviewing_ || chosen_release) && before.known.standing == Standing::placed);
 
     if (before.kept == Kept::none && going && !before.known.target.empty() && !left) {
         if (library_.holding == Holding::films) co_await find_film_adds(before, made);
         else if (library_.holding == Holding::music) co_await find_album_adds(before, made);
+        else if (of_books(library_.holding)) co_await find_book_adds(before, made);
     }
 
     if (!current(item, turn)) co_return;
@@ -1593,11 +1626,10 @@ bool goes_as(const Sifted& one, std::initializer_list<std::string_view> words) {
     return std::any_of(words.begin(), words.end(), [&word](std::string_view wanted) { return word == wanted; });
 }
 
-// The width under which a poster or cover is too small, in pixels, and how much of a picture is read
-// to tell its size.
-constexpr int narrow_picture = 600;
-
+// How much of a picture is read to tell its size.
 constexpr std::uint64_t picture_head = std::uint64_t{256} << 10;
+
+}
 
 // How wide the picture at `where` on `files` is, by its first bytes: a glance first
 // (`picture_glance`), the long head only when the size lies further (behind a large EXIF block);
@@ -1623,6 +1655,8 @@ tal::Task<std::optional<int>> picture_wide(tal::Port<tal::fs::Files> files, tal:
 
     co_return std::nullopt;
 }
+
+namespace {
 
 // The width of the picture at `where` among the files `sifted` of an item, as the sieve read it
 // (`Sifted::wide`); none when it is not among them or its head did not tell.
@@ -2052,23 +2086,9 @@ tal::Task<void> Intake::find_album_adds(Item one, Furnished& made) {
     const bool missing = !reviewing_ || reports_.missing;
     const bool narrowing = reviewing_ && reports_.narrow;
 
-    if (one.known.albums > 0 || music_.empty() || (!furnish_.covers && !furnish_.music) || (!missing && !narrowing) || (in_place && !one.foldered)) co_return;
+    if (one.known.albums > 0 || item_sources_.empty() || (!furnish_.covers && !furnish_.music) || (!missing && !narrowing) || (in_place && !one.foldered)) co_return;
 
-    const tal::Path folder = [this, &one, in_place] {
-        if (in_place) return one.entry.where;
-
-        tal::Path made_of = root_;
-        std::string_view rest = one.known.target;
-
-        while (!rest.empty()) {
-            const std::size_t slash = rest.find('/');
-
-            made_of = made_of / std::string{rest.substr(0, slash)};
-            rest = slash == std::string_view::npos ? std::string_view{} : rest.substr(slash + 1);
-        }
-
-        return made_of;
-    }();
+    const tal::Path folder = in_place ? one.entry.where : joined_under(root_, one.known.target);
     const tal::Path artist = folder.parent() / "artist.nfo";
     const bool own_cover = std::any_of(one.files.begin(), one.files.end(), [](const Sifted& file) { return goes_as(file, {"cover", "folder", "front"}); });
     const bool cover_there = co_await standing(files_, folder / "cover.jpg");
@@ -2095,7 +2115,7 @@ tal::Task<void> Intake::find_album_adds(Item one, Furnished& made) {
 
     if (reviewing_ && made.lacking.empty() && !narrow_cover && !library_.retag) co_return;
 
-    const std::shared_ptr<Inquiry> inquiry = music_inquiry();
+    const std::shared_ptr<Inquiry> inquiry = item_inquiry();
     std::optional<AlbumRelease> release;
 
     if (one.album && one.album->release) {
@@ -2136,7 +2156,7 @@ tal::Task<void> Intake::find_album_adds(Item one, Furnished& made) {
         }
 
         if (!known_before && one_release) {
-            for (const std::shared_ptr<Source>& source : music_) {
+            for (const std::shared_ptr<Source>& source : item_sources_) {
                 if (source->id() != "musicbrainz") continue;
 
                 try {
@@ -2330,18 +2350,31 @@ std::optional<std::string> Intake::decision_key_there(const Item& one) const {
 
 // What the person decided of the items (`Item::decided`), chosen to go or not, put among the
 // decisions of the library (`decisions_`) under the name each came with and the one it is given
-// (`decision_key_of`, `decision_key_there`): one confirmed in its place is not asked of again.
+// (`decision_key_of`, `decision_key_there`): one confirmed in its place is not asked of again. Of
+// books `note_book_decision` tells.
 void Intake::note_decisions() {
     for (const Item& one : items_) {
-        if (!one.decided || one.thrown) continue;
+        if (one.thrown) continue;
 
-        for (const std::optional<std::string>& key : {decision_key_of(one), decision_key_there(one)}) {
-            if (!key || decisions_[*key] == *one.decided) continue;
+        if (of_books(library_.holding)) {
+            note_book_decision(one);
 
-            decisions_[*key] = *one.decided;
-            decisions_changed_ = true;
+            continue;
         }
+
+        if (!one.decided) continue;
+
+        for (const std::optional<std::string>& key : {decision_key_of(one), decision_key_there(one)})
+            if (key) keep_decision(*key, *one.decided);
     }
+}
+
+// The decision `one` put among those of the library by `key`, unless it is there.
+void Intake::keep_decision(const std::string& key, const Decision& one) {
+    if (const auto held = decisions_.find(key); held != decisions_.end() && held->second == one) return;
+
+    decisions_[key] = one;
+    decisions_changed_ = true;
 }
 
 // The decisions of the window (`note_decisions`) written to the library's decisions.json, as it

@@ -185,6 +185,10 @@ std::string source_named(std::string_view id) {
 
     if (id == "coverart") return said::sources::coverart();
 
+    if (id == "bn") return said::sources::bn();
+
+    if (id == "openlibrary") return said::sources::openlibrary();
+
     return std::string{id};
 }
 

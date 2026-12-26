@@ -27,6 +27,9 @@ A file manager for the terminal that keeps libraries of films and music in order
 - **Libraries of music.** Albums recognized by their tags, MusicBrainz, the log of the rip,
   AcoustID (with fpcalc) and the Cover Art Archive, weighed album by album and edition by
   edition, tidied file by file; the card of an album writes the tags.
+- **Libraries of books.** Audiobooks and e-books in the layout of Audiobookshelf, Jellyfin, Plex or
+  Kavita: the narrator, the series and the year from the tags, the names and the catalogue of the
+  National Library of Poland, the cover and the description beside the book.
 - **Large folders.** A folder comes in portions; a library of ten thousand films is recognized in
   seconds and, opened again, reads only what changed.
 - English and Polish, skins, keys of your own, the layout kept between runs.
@@ -112,6 +115,6 @@ holds come with their own licences (`licences/`), shown whole under Help → Abo
 Data of films: TMDB (this product uses the TMDB API but is not endorsed or certified by TMDB),
 Wikidata (CC0), TVmaze (CC BY-SA 4.0), AniList, IMDb (Information courtesy of IMDb
 (https://www.imdb.com). Used with permission.). Data of music: MusicBrainz (CC0), AcoustID, the
-Cover Art Archive.
+Cover Art Archive. Data of books: the National Library of Poland (CC0), Open Library.
 
 Co-written by Claude AI (made by Anthropic).

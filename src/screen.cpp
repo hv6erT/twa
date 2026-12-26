@@ -24,6 +24,8 @@
 
 #include "archiving.hpp"
 #include "arrangement.hpp"
+#include "bookcard.hpp"
+#include "booksources.hpp"
 #include "carried.hpp"
 #include "console.hpp"
 #include "layouts.hpp"
@@ -169,7 +171,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
                std::shared_ptr<const Translations> translations)
     : files_(std::move(files)), clipboard_(std::move(clipboard)), processes_(std::move(processes)), desktop_(std::move(desktop)), home_(std::move(home)),
       options_(settings != nullptr ? std::make_shared<Options>(std::move(settings)) : std::make_shared<Options>()),
-      every_source_{std::make_shared<TmdbSource>(), std::make_shared<WikidataSource>(), std::make_shared<TvmazeSource>(), std::make_shared<AnilistSource>(), std::make_shared<MusicBrainzSource>(), std::make_shared<AcoustidSource>(), std::make_shared<CoverArtSource>()} {
+      every_source_{std::make_shared<TmdbSource>(), std::make_shared<WikidataSource>(), std::make_shared<TvmazeSource>(), std::make_shared<AnilistSource>(), std::make_shared<MusicBrainzSource>(), std::make_shared<AcoustidSource>(), std::make_shared<CoverArtSource>(),
+                    std::make_shared<NationalLibrarySource>(), std::make_shared<OpenLibrarySource>()} {
     add_class("screen");
     full = true;
     operations_->set_desktop(desktop_);
@@ -573,7 +576,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<SideShowAsked>([this](SideShowAsked& what) { show_side(what.card, what.entry); }));
     hooks_.add(workspace_->on<SideTrashAsked>([this](SideTrashAsked& what) { actions_->trash(what.card.files(), {what.entry}, false, true); }));
     hooks_.add(workspace_->on<ReleasesAsked>([this](ReleasesAsked& what) {
-        const std::vector<std::shared_ptr<Source>> music = consulted(true);
+        const std::vector<std::shared_ptr<Source>> music = consulted(Subject::music);
         const auto found = std::find_if(music.begin(), music.end(), [](const std::shared_ptr<Source>& one) { return one->id() == "musicbrainz"; });
 
         lookups_->look_up(what.card, found != music.end() ? *found : nullptr, what.again);
@@ -1590,7 +1593,7 @@ void Screen::follow_with(std::string_view asked) {
 
     for (Card* one : workspace_->cards()) {
         const auto* following = dynamic_cast<const Following*>(one);
-        const bool kind = properties ? one->kind() == "properties" || one->kind() == "album" : one->kind() == asked;
+        const bool kind = properties ? one->kind() == "properties" || one->kind() == "album" || one->kind() == "book" : one->kind() == asked;
 
         if (following != nullptr && following->source() == card && kind) found = one;
     }
@@ -1619,11 +1622,13 @@ void Screen::follow_with(std::string_view asked) {
     workspace_->activate(*from);
 }
 
-// A new card of the properties for the folder card `source`: in a library of music the album card,
-// else the card of the properties, with the filter, switches and pin it had the last time one
+// A new card of the properties for the folder card `source`: in a library of music the album card, in
+// one of books the card of the book, else the card of the properties, with the filter, switches and pin it had the last time one
 // gave its place to an album card (`refit`).
 std::shared_ptr<Following> Screen::properties_for(const FolderCard& source) const {
-    if (source.music()) return std::make_shared<AlbumCard>(source.files(), consulted(true));
+    if (source.music()) return std::make_shared<AlbumCard>(source.files(), consulted(Subject::music));
+
+    if (source.books()) return std::make_shared<BookCard>(source.files(), consulted(Subject::books));
 
     if (!properties_kept_) return std::make_shared<PropertiesCard>(source.files());
 

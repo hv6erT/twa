@@ -469,6 +469,7 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), place_rows_(
     add_heading(data, said::about_card::data());
     add_key_line(data, said::about_card::films(), said::about_card::films_sources());
     add_key_line(data, said::about_card::music(), said::about_card::music_sources());
+    add_key_line(data, said::about_card::books(), said::about_card::books_sources());
 
     tal::Row& tmdb = data.children().add<tal::Row>(2);
 

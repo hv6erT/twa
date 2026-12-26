@@ -1492,8 +1492,8 @@ private:
     tal::Scope works_;
 };
 
-// The sources of the data (`Options::sources`), those of films and those of music each in a group,
-// in their order of precedence: each with its box, what it gives and how it stands (for TMDB and
+// The sources of the data (`Options::sources`), those of films, of music and of books each in a
+// group, in their order of precedence: each with its box, what it gives and how it stands (for TMDB and
 // AcoustID whether the system keeps the key, for AcoustID whether fpcalc is beside the program);
 // dragged by the grip (`grip`) or moved with Alt+↑ ↓ they change places within their group, Space
 // or a click on the box or the name turns one on or off, Enter on TMDB and AcoustID asks for its key
@@ -1505,9 +1505,9 @@ public:
 
         for (const std::string_view id : source_ids) named = std::max(named, tal::text::width(std::string{grip} + "[x] " + source_named(id)));
 
-        for (const bool music : {false, true}) {
-            OptionGroup& kind = group(music ? said::options::music() : said::options::films());
-            Shown& one = music ? music_ : films_;
+        for (const Subject subject : {Subject::films, Subject::music, Subject::books}) {
+            OptionGroup& kind = group(subject == Subject::films ? said::options::films() : subject == Subject::music ? said::options::music() : said::options::books());
+            Shown& one = shown_[static_cast<std::size_t>(subject)];
 
             one.table = &kind.children().add<RowsTable>(one.rows, std::vector<tal::Heading>{{std::string{}, tal::Share{0, named}, tal::Edge::start},
                                                                                             {std::string{}, tal::Share{1, 20, 1}, tal::Edge::start},
@@ -1576,17 +1576,20 @@ private:
         std::vector<std::size_t> ids;
     };
 
-    // Whether the source `id` gives music.
-    [[nodiscard]] static bool of_music(std::string_view id) { return id == "musicbrainz" || id == "acoustid" || id == "coverart"; }
+    // What the source `id` knows of.
+    [[nodiscard]] static Subject subject_of(std::string_view id) {
+        if (id == "bn" || id == "openlibrary") return Subject::books;
+
+        return id == "musicbrainz" || id == "acoustid" || id == "coverart" ? Subject::music : Subject::films;
+    }
 
     // Shows the sources: "⠿ ■ TMDB", what it gives, how it stands.
     void show_sources() {
-        std::vector<std::vector<tal::Entry>> films;
-        std::vector<std::vector<tal::Entry>> music;
+        std::array<std::vector<std::vector<tal::Entry>>, 3> rows;
         const std::vector<SourceOption> all = options().sources();
 
-        films_.ids.clear();
-        music_.ids.clear();
+        for (Shown& one : shown_) one.ids.clear();
+
         glyphs_ = std::string{glyph("options.on")};
 
         for (std::size_t at = 0; at < all.size(); ++at) {
@@ -1600,6 +1603,8 @@ private:
             else if (one.id == "musicbrainz") gives = said::sources::gives_musicbrainz();
             else if (one.id == "coverart") gives = said::sources::gives_coverart();
             else if (one.id == "acoustid") gives = said::sources::gives_acoustid();
+            else if (one.id == "bn") gives = said::sources::gives_bn();
+            else if (one.id == "openlibrary") gives = said::sources::gives_openlibrary();
             else gives = said::sources::gives_imdb();
 
             std::string state = one.on ? said::sources::on() : said::sources::off();
@@ -1632,17 +1637,13 @@ private:
             std::vector<tal::Entry> row{entry_of(std::string{grip} + std::string{glyph(on ? "options.on" : "options.off")} + " " + source_named(one.id)), entry_of(gives, "hint"),
                                         entry_of(state, marked)};
 
-            if (of_music(one.id)) {
-                music.push_back(std::move(row));
-                music_.ids.push_back(at);
-            } else {
-                films.push_back(std::move(row));
-                films_.ids.push_back(at);
-            }
+            const auto subject = static_cast<std::size_t>(subject_of(one.id));
+
+            rows[subject].push_back(std::move(row));
+            shown_[subject].ids.push_back(at);
         }
 
-        films_.rows->set(std::move(films));
-        music_.rows->set(std::move(music));
+        for (std::size_t at = 0; at < shown_.size(); ++at) shown_[at].rows->set(std::move(rows[at]));
     }
 
     // Whether the system keeps the keys of TMDB and of AcoustID, none when its store cannot be asked
@@ -1686,8 +1687,7 @@ private:
         (void)options().switch_source(at);
     }
 
-    Shown films_;
-    Shown music_;
+    std::array<Shown, 3> shown_;
     std::string glyphs_;
     std::optional<bool> keyed_;
     std::optional<bool> heard_keyed_;

@@ -36,6 +36,9 @@ class DetailSection;
 class AlbumSeeking;
 class AlbumSeekSection;
 class ReleasesSection;
+class BookSeeking;
+class BookSeekSection;
+class EditionsSection;
 class TracksSection;
 class ManualSection;
 struct Suggestion;
@@ -171,6 +174,13 @@ struct ReleaseChosen : tal::Event {
     bool next;
 };
 
+struct EditionChosen : tal::Event {
+    EditionChosen(BookEdition chosen, bool onward) : edition(std::move(chosen)), next(onward) {}
+
+    BookEdition edition;
+    bool next;
+};
+
 class ItemPane : public tal::Row {
 public:
     using Settles = std::vector<std::pair<Settling, std::shared_ptr<tal::Action>>>;
@@ -219,6 +229,12 @@ public:
     [[nodiscard]] const AlbumSeekSection& album_seek() const { return *album_seek_; }
 
     [[nodiscard]] const ReleasesSection& releases() const { return *releases_; }
+
+    [[nodiscard]] BookSeeking* book() const { return book_; }
+
+    [[nodiscard]] const BookSeekSection& book_seek() const { return *book_seek_; }
+
+    [[nodiscard]] const EditionsSection& editions() const { return *editions_; }
 
     [[nodiscard]] const TracksSection& tracks() const { return *tracks_; }
 
@@ -308,6 +324,10 @@ private:
 
     void seek_album(const Intake::Item* one);
 
+    void seek_book(const Intake::Item* one);
+
+    [[nodiscard]] std::shared_ptr<tal::Node> seek_section() const;
+
     void show_release_tracks();
 
     void refocus_search();
@@ -322,6 +342,8 @@ private:
 
     [[nodiscard]] std::optional<Identity> chosen_release() const;
 
+    [[nodiscard]] std::optional<Identity> chosen_edition() const;
+
     std::shared_ptr<Intake> intake_;
     std::map<std::string, std::unique_ptr<WorkSeeking>> seekings_;
     WorkSeeking* seeking_ = nullptr;
@@ -330,6 +352,9 @@ private:
     std::map<std::string, std::unique_ptr<AlbumSeeking>> albums_;
     AlbumSeeking* album_ = nullptr;
     bool album_asking_ = false;
+    std::map<std::string, std::unique_ptr<BookSeeking>> books_;
+    BookSeeking* book_ = nullptr;
+    bool book_asking_ = false;
     std::optional<std::size_t> item_;
     bool picking_ = false;
     bool linked_ = false;
@@ -354,6 +379,8 @@ private:
     bool doubles_held_ = false;
     std::shared_ptr<AlbumSeekSection> album_seek_;
     std::shared_ptr<ReleasesSection> releases_;
+    std::shared_ptr<BookSeekSection> book_seek_;
+    std::shared_ptr<EditionsSection> editions_;
     std::shared_ptr<TracksSection> tracks_;
     std::shared_ptr<ManualSection> manual_;
     Settles settles_;
@@ -361,6 +388,7 @@ private:
     tal::Hook seeking_heard_;
     tal::Hook pairing_heard_;
     tal::Hook album_heard_;
+    tal::Hook book_heard_;
     tal::Hook focusing_;
     tal::Hooks heard_;
     tal::Scope fetches_;

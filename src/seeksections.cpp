@@ -575,6 +575,187 @@ void AlbumSeekSection::show() {
     sources_->marks = marks;
 }
 
+// What the sources of books found of a book: the heading "Wydania".
+EditionsSection::EditionsSection() : ResultList(said::search::releases()) {}
+
+// Shows the editions of `seeking` (none: nothing bound), the cursor on the first.
+void EditionsSection::bind(BookSeeking* seeking) {
+    seeking_ = seeking;
+    show_found(seeking != nullptr ? &seeking->order() : nullptr);
+}
+
+// The editions as the seeking has them: the fit in dots, the digit that chooses one (✔ for the one
+// `chosen`), the title (with its author, when he is another than the one sought), of a recording
+// who reads it and how long, of an e-book its publisher, the year of the edition (of a work that of
+// its first one), the source in two letters. Under them "⠸ pytam źródła…" while they are asked
+// (`asking`: the book is still asked of), that no source answers, that nothing was found, or,
+// before the sources were ever asked, that Enter in the title asks.
+void EditionsSection::show(const std::optional<Identity>& chosen, bool asking) {
+    if (seeking_ == nullptr) return;
+
+    const BookSeeking& seeking = *seeking_;
+    const bool recorded = seeking.clues().holding == Holding::audiobooks;
+    const std::string author = author_key(seeking.clues().author);
+    std::vector<tal::Heading> columns{{said::search::column_fit(), tal::Share{0, 5}, tal::Edge::start}, {std::string{}, tal::Share{0, 1}, tal::Edge::start},
+                                      {said::search::column_book(), tal::Share{1, 12}, tal::Edge::start}, {recorded ? said::search::column_narrator() : said::search::column_publisher(), tal::Share{1, 12, 1}, tal::Edge::start}};
+    std::vector<std::vector<tal::Entry>> made;
+
+    if (recorded) columns.push_back({said::search::column_length(), tal::Share{0, 6}, tal::Edge::end});
+
+    columns.push_back({said::search::column_year(), tal::Share{0, 5}, tal::Edge::start});
+    columns.push_back({said::search::column_source(), tal::Share{0, 7, 2}, tal::Edge::start});
+
+    for (std::size_t place = 0; place < seeking.order().size(); ++place) {
+        const std::size_t at = seeking.order()[place];
+        const BookEdition& one = seeking.found()[at];
+        const bool picked = chosen && chosen->kind == one.source && chosen->id == one.id;
+        const std::optional<int> year = one.year ? one.year : one.first_year;
+        const auto plain = [](std::string text) { return tal::Entry{std::move(text), {}, {}, tal::Elide::end, false}; };
+        std::string readers;
+
+        for (const std::string& reader : one.readers) readers += (readers.empty() ? "" : ", ") + reader;
+
+        std::vector<tal::Entry> row;
+
+        row.push_back(tal::Entry{fit_said(seeking.judged().certainties[at]), "fit", {}, tal::Elide::end, false});
+        row.push_back(picked ? tal::Entry{"✔", "ok", {}, tal::Elide::none, false} : tal::Entry{place < 9 ? std::to_string(place + 1) : std::string{}, "original", {}, tal::Elide::none, false});
+        row.push_back(plain(one.title + (one.author.empty() || author_key(one.author) == author ? std::string{} : " · " + one.author)));
+        row.push_back(plain(recorded ? (readers.empty() ? "—" : readers) : (one.publisher.empty() ? "—" : one.publisher)));
+
+        if (recorded) row.push_back(plain(one.length ? clock_of(*one.length) : "—"));
+
+        row.push_back(plain(year ? std::to_string(*year) : "—"));
+        row.push_back(plain(one.source == "bn" ? "BN" : one.source == "openlibrary" ? "OL" : source_named(one.source)));
+        made.push_back(std::move(row));
+    }
+
+    lay_out(std::move(columns), std::move(made));
+
+    if (seeking.searching() || (asking && seeking.order().empty())) set_note(std::string{spinner_now(*this)} + " " + said::search::asking_all(), "busy");
+    else if (seeking.order().empty() && seeking.answered() && seeking.heard().answered.empty() && !seeking.heard().silent.empty()) set_note(said::search::silent_all(), "warn");
+    else if (seeking.order().empty()) set_note(seeking.answered() ? said::search::none() : said::search::unasked_book(), seeking.answered() ? std::string{} : std::string{"faint"});
+    else set_note({}, {});
+}
+
+// What to search the sources of books for, in the class "seek": the heading "Szukaj", the author,
+// the title and, of a recording, the narrator (fields); under them how the sources answered. What
+// is typed goes to the seeking bound, which asks once the typing rests; Enter in a field asks at
+// once.
+BookSeekSection::BookSeekSection() {
+    add_class("seek");
+    start_section(said::search::seek());
+    asking_ = &children().add<tal::Row>(1);
+    read_by_ = std::make_shared<tal::Row>(1);
+
+    const auto add_field = [](tal::Row& row, const std::string& name) {
+        (void)row.children().add<tal::Label>(name).add_class("hint");
+
+        tal::Field& made = row.children().add<tal::Field>();
+
+        made.set_share(tal::Share{1, 12});
+
+        return &made;
+    };
+
+    author_ = add_field(*asking_, said::search::manual_author());
+    title_ = add_field(*asking_, said::search::manual_title());
+    narrator_ = add_field(*read_by_, said::search::manual_narrator());
+    sources_ = &children().add<tal::Label>();
+    sources_->elide = tal::Elide::end;
+
+    for (tal::Field* one : {author_, title_, narrator_}) {
+        heard_.add(one->on<tal::Changed>([this, one](tal::Changed& what) {
+            if (what.of(one->text) && !filling_) take_fields();
+        }));
+        heard_.add(one->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+            if (seeking_ == nullptr || what.key != tal::Key{tal::Code::enter}) return;
+
+            what.take();
+            take_fields();
+            seeking_->search();
+        }));
+    }
+}
+
+// The fields there are: the narrator only of a recording.
+std::vector<tal::Field*> BookSeekSection::fields() const {
+    std::vector<tal::Field*> made{author_, title_};
+
+    if (read_by_->parent() == this) made.push_back(narrator_);
+
+    return made;
+}
+
+// What is typed given to the seeking bound.
+void BookSeekSection::take_fields() {
+    if (seeking_ != nullptr) seeking_->take_typed(*author_->text, *title_->text, *narrator_->text);
+}
+
+// Shows the seeking `seeking` (none: nothing bound).
+void BookSeekSection::bind(BookSeeking* seeking) {
+    seeking_ = seeking;
+
+    const bool recorded = seeking != nullptr && seeking->clues().holding == Holding::audiobooks;
+
+    if (recorded && read_by_->parent() != this) {
+        std::size_t at = 0;
+
+        for (const tal::Node& one : children()) {
+            ++at;
+
+            if (&one == asking_) break;
+        }
+
+        (void)children().insert(at, read_by_);
+    } else if (!recorded && read_by_->parent() == this) {
+        (void)children().remove(*read_by_);
+    }
+
+    show();
+}
+
+// The fields as the seeking has them (set without asking anew), and the line of the sources: "⠸
+// pytam źródła…" while they are asked; then each with how many editions it gave ("✓ Biblioteka
+// Narodowa 5"), or that it is silent; the names of the sources faint before they were asked.
+void BookSeekSection::show() {
+    if (seeking_ == nullptr) return;
+
+    const BookSeeking& seeking = *seeking_;
+
+    filling_ = true;
+
+    if (*author_->text != seeking.clues().author) author_->text = seeking.clues().author;
+
+    if (*title_->text != seeking.clues().title) title_->text = seeking.clues().title;
+
+    if (*narrator_->text != seeking.clues().narrator) narrator_->text = seeking.clues().narrator;
+
+    filling_ = false;
+
+    std::string made;
+    std::vector<tal::Mark> marks;
+    const auto add = [&made, &marks](const std::string& text, const char* part) {
+        if (!made.empty()) made += "   ";
+
+        marks.push_back(tal::Mark{made.size(), made.size() + std::min(text.find(' '), text.size()), part, {}});
+        made += text;
+    };
+
+    if (seeking.searching()) {
+        add(std::string{spinner_now(*this)} + " " + said::search::asking_all(), "busy");
+    } else if (seeking.answered()) {
+        for (const auto& [source, many] : seeking.heard().answered) add(said::search::answered(source_named(source), std::to_string(many)), "ok");
+
+        for (const std::string& source : seeking.heard().silent) add(said::search::silent(source_named(source)), "warn");
+    } else {
+        made = source_named("bn") + ", " + source_named("openlibrary");
+        marks.push_back(tal::Mark{0, made.size(), "faint", {}});
+    }
+
+    sources_->text = made;
+    sources_->marks = marks;
+}
+
 // The tracks of the release under the cursor, in the class "tracks": a table of the files, each
 // paired with a track of the release (✓) or not (?), with the number, the title and the length of
 // that track; it takes no focus. Under it what speaks for the release in one line.

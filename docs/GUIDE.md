@@ -529,15 +529,32 @@ folders is that of the server:
 | Plex | as Jellyfin | — |
 | Kavita | — | `Author/Series/Series - 02 - Title.epub` |
 
-What book it is, these say in turn: the tags of the recordings or the metadata of the e-book, the
-files beside it (`metadata.opf`, `reader.txt`), the names of the folder and of the file. The
+What book it is, these say in turn: the description beside it (`metadata.opf`, `content.opf`), the
+tags of the recordings or the metadata of the e-book, the names of the folder and of the file. The
 narrator comes from a field of its own in the tags or from that of the composer, the series and the
 volume from the fields SERIES and SERIES-PART or from the name ("Series 2 - Title"). An author who
 has a folder already goes into it even where the names stand in another order.
 
 A folder with recordings, with its discs too (CD1, CD2), is one book; the folder of an author or of
-a series shows how many books it holds. An item without an author waits to be decided: Enter opens
-in the pane the fields of the author, the title, the year, the series, the volume and the narrator.
+a series shows how many books it holds.
+
+As books come in, and in the review, twa asks the National Library of Poland (recordings, narrators,
+lengths, years) and Open Library (covers, years of first publication); neither wants a key, and
+Options → Library → Sources turns them off. The editions stand in the pane from the one that fits
+best: a digit or Enter chooses one, and the book takes its spelling, the year it was first published
+and the narrator. A recording is known by its narrator and its length. Alt+R opens the fields of the
+author, the title, the year, the series, the volume and the narrator. A name given by hand stays,
+even where the tags say another.
+
+Into the folder of a book twa writes its cover (from the tags, the EPUB file or Open Library) and an
+OPF description, which Audiobookshelf and Jellyfin read; for Plex the cover alone, for Kavita
+nothing. A description of another program is left as it is. A switch in the options of the library
+turns this off.
+
+The review (Alt+U) reports a missing cover, description or narrator, a cover too narrow, gaps and
+repeats among the parts, a recording shorter than in the catalogue and the same book in two places.
+Alt+I on a book opens its card: the cover, the editions, the parts with their lengths or the formats,
+and the files.
 
 The same book by another narrator is a recording of its own; in the layout of Jellyfin and Plex the
 narrator then goes into the name of the folder. An e-book in a new format goes beside those there;

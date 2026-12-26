@@ -23,8 +23,12 @@ constexpr std::int64_t seen_version = 7;
 // of its discs with it; the libraries of the other kinds need not be read again for that.
 constexpr std::int64_t seen_music_version = 8;
 
+// The version of seen.json of a library of books: 8 since the description beside a book goes before
+// its files.
+constexpr std::int64_t seen_books_version = 8;
+
 // The version of seen.json of a library that holds `holding`.
-std::int64_t version_for(Holding holding) { return holding == Holding::music ? seen_music_version : seen_version; }
+std::int64_t version_for(Holding holding) { return of_books(holding) ? seen_books_version : holding == Holding::music ? seen_music_version : seen_version; }
 
 // How much of seen.json is read: room for a library of a hundred thousand entries and more.
 constexpr tal::json::Limits seen_limits{std::size_t{256} << 20, 64, std::size_t{32} << 20, 400};
@@ -235,6 +239,11 @@ tal::json::Value recognized_saved(const Recognized& one) {
         put_text(book, "narrator", one.book->narrator);
         put_text(book, "folder", one.book->folder);
         put_text(book, "stem", one.book->stem);
+
+        if (one.book->described) book.put("described", true);
+
+        if (one.book->torn) book.put("torn", true);
+
         made.put("book", std::move(book));
     }
 
@@ -346,7 +355,8 @@ std::optional<Recognized> recognized_read(const tal::json::Value& record) {
     made.artist = text_at(record, "artist");
 
     if (const tal::json::Value* book = record.find("book"); book != nullptr && book->kind() == tal::json::Kind::object)
-        made.book = ShelvedBook{text_at(*book, "series"), text_at(*book, "volume"), text_at(*book, "narrator"), text_at(*book, "folder"), text_at(*book, "stem")};
+        made.book = ShelvedBook{text_at(*book, "series"), text_at(*book, "volume"), text_at(*book, "narrator"), text_at(*book, "folder"), text_at(*book, "stem"), yes_at(*book, "described"), yes_at(*book, "torn")};
+
     made.format = text_at(record, "format");
 
     if (const tal::json::Value* order = record.find("order"); order != nullptr && order->kind() == tal::json::Kind::object) {

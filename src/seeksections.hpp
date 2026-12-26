@@ -136,6 +136,50 @@ private:
     tal::Hooks heard_;
 };
 
+class EditionsSection : public ResultList {
+public:
+    EditionsSection();
+
+    void bind(BookSeeking* seeking);
+
+    void show(const std::optional<Identity>& chosen, bool asking);
+
+private:
+    BookSeeking* seeking_ = nullptr;
+};
+
+class BookSeekSection : public Section {
+public:
+    BookSeekSection();
+
+    [[nodiscard]] tal::Field& author() const { return *author_; }
+
+    [[nodiscard]] tal::Field& title() const { return *title_; }
+
+    [[nodiscard]] tal::Field& narrator() const { return *narrator_; }
+
+    [[nodiscard]] const tal::Label& sources() const { return *sources_; }
+
+    [[nodiscard]] std::vector<tal::Field*> fields() const;
+
+    void bind(BookSeeking* seeking);
+
+    void show();
+
+private:
+    void take_fields();
+
+    BookSeeking* seeking_ = nullptr;
+    bool filling_ = false;
+    tal::Row* asking_ = nullptr;
+    std::shared_ptr<tal::Row> read_by_;
+    tal::Field* author_ = nullptr;
+    tal::Field* title_ = nullptr;
+    tal::Field* narrator_ = nullptr;
+    tal::Label* sources_ = nullptr;
+    tal::Hooks heard_;
+};
+
 class TracksSection : public Section {
 public:
     TracksSection();

@@ -980,9 +980,9 @@ void PropertiesCard::release() {
     ask_refit();
 }
 
-// The properties fit any folder but one of a library of music, where the album card shows what is
-// there; while changes wait or are saved, they fit any.
-bool PropertiesCard::fitting(const FolderCard& source) const { return busy() || !source.music(); }
+// The properties fit any folder but one of a library of music or of books, where the card of the
+// album or of the book shows what is there; while changes wait or are saved, they fit any.
+bool PropertiesCard::fitting(const FolderCard& source) const { return busy() || (!source.music() && !source.books()); }
 
 // Shows the entries at `where` looked up anew, as long as nothing else was shown meanwhile
 // (`generation`); one no longer there is left out. After a save, the card follows the cursor when

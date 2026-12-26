@@ -15,6 +15,7 @@
 #include "tal/task.hpp"
 
 #include "albums.hpp"
+#include "editions.hpp"
 #include "evidence.hpp"
 #include "hearing.hpp"
 #include "web.hpp"
@@ -120,7 +121,9 @@ private:
     std::vector<tal::Pending<void>> waiting_;
 };
 
-enum class Offering { details, telecasts, posters, backdrops, releases, editions, covers, hearing, collections, people, discographies };
+enum class Offering { details, telecasts, posters, backdrops, releases, editions, covers, hearing, collections, people, discographies, books };
+
+enum class Subject { films, music, books };
 
 class Source {
 public:
@@ -128,7 +131,7 @@ public:
 
     [[nodiscard]] virtual std::string_view id() const = 0;
 
-    [[nodiscard]] virtual bool music() const { return false; }
+    [[nodiscard]] virtual Subject subject() const { return Subject::films; }
 
     [[nodiscard]] virtual tal::Task<std::vector<Candidate>> sought(Query asked) = 0;
 
@@ -163,6 +166,8 @@ public:
     [[nodiscard]] virtual tal::Task<std::vector<StudioAlbum>> discography(std::string artist);
 
     [[nodiscard]] virtual tal::Task<std::vector<Heard>> heard(Fingerprint print);
+
+    [[nodiscard]] virtual tal::Task<std::vector<BookEdition>> books(BookAsked asked);
 
 protected:
     [[nodiscard]] tal::Task<tal::json::Value> answered(Web& web, Pacer& pace, tal::net::Request one) const;
@@ -279,7 +284,7 @@ public:
 
     [[nodiscard]] bool offers(Offering what) const override;
 
-    [[nodiscard]] bool music() const override { return true; }
+    [[nodiscard]] Subject subject() const override { return Subject::music; }
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
 
@@ -306,7 +311,7 @@ public:
 
     [[nodiscard]] bool offers(Offering what) const override;
 
-    [[nodiscard]] bool music() const override { return true; }
+    [[nodiscard]] Subject subject() const override { return Subject::music; }
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
 
@@ -325,7 +330,7 @@ public:
 
     [[nodiscard]] bool offers(Offering what) const override;
 
-    [[nodiscard]] bool music() const override { return true; }
+    [[nodiscard]] Subject subject() const override { return Subject::music; }
 
     [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
 
@@ -344,6 +349,8 @@ private:
 };
 
 [[nodiscard]] std::string query_encoded(std::string_view text);
+
+[[nodiscard]] tal::net::Request request_to(std::string address, std::string method = "GET");
 
 [[nodiscard]] std::vector<int> years_in(const std::vector<std::string>& dates);
 

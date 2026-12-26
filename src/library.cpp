@@ -849,6 +849,21 @@ std::string under(const tal::Path& root, const tal::Path& file) {
     return made;
 }
 
+// The path `relative` (parted by "/") under `root`.
+tal::Path joined_under(const tal::Path& root, std::string_view relative) {
+    tal::Path made = root;
+
+    for (std::size_t from = 0; from < relative.size();) {
+        const std::size_t end = std::min(relative.find('/', from), relative.size());
+
+        if (end > from) made = made / relative.substr(from, end - from);
+
+        from = end + 1;
+    }
+
+    return made;
+}
+
 // Whether `name` is sound by its ending.
 bool sound(std::string_view name) { return ends_in(name, sound_endings); }
 

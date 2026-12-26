@@ -23,6 +23,18 @@ struct Book {
     friend bool operator==(const Book&, const Book&) = default;
 };
 
+struct BookDescription {
+    Book book{};
+    std::vector<std::string> readers{};
+    std::string publisher{};
+    std::string language{};
+    std::string isbn{};
+    std::string cover{};
+    bool own = false;
+
+    friend bool operator==(const BookDescription&, const BookDescription&) = default;
+};
+
 struct BookPlace {
     std::string folder{};
     std::string stem{};
@@ -38,6 +50,8 @@ struct BookPlace {
 [[nodiscard]] std::string volume_tidied(std::string_view text);
 
 [[nodiscard]] std::string author_tidied(std::string_view text);
+
+[[nodiscard]] std::vector<std::string> narrators_in(std::string_view text);
 
 [[nodiscard]] std::string narrator_tidied(std::string_view text);
 
@@ -57,7 +71,9 @@ struct BookPlace {
 
 [[nodiscard]] std::string package_named(std::string_view text);
 
-[[nodiscard]] std::optional<Book> opf_read(std::string_view text, int now);
+[[nodiscard]] std::optional<BookDescription> opf_read(std::string_view text, int now);
+
+[[nodiscard]] std::string opf_written(const BookDescription& one);
 
 [[nodiscard]] std::optional<Book> mobi_read(const tal::Bytes& head, int now);
 

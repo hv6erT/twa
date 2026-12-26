@@ -2774,6 +2774,9 @@ TRIAL("Arriving: an audiobook named by hand") {
 
     if (window == nullptr) return;
 
+    // The sources, silent here, are asked one book a second.
+    UNTIL(desk.loop, !window->intake()->recognizing());
+    shown.settle();
     SAME(window->intake()->bound(shown.index("audiobook 7")), Bound::deciding);
     window->point(shown.index("potop"));
     scene.wait(0ms);
@@ -2811,6 +2814,8 @@ TRIAL("Arriving: an audiobook named by hand") {
     scene.press(Key{Code::enter});
     shown.settle();
     SAME(shown.item("audiobook 7").known.target, std::string{"Bolesław Prus/1890 - Lalka {Jan Kowalski}"});
+    UNTIL(desk.loop, !window->intake()->recognizing());
+    shown.settle();
     scene.press(Key{Code::enter, Mods{.ctrl = true}});
     shown.settle();
 

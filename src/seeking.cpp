@@ -27,6 +27,9 @@ using namespace std::chrono_literals;
 // How long the typing rests before the sources are asked.
 constexpr auto typing_rest = 400ms;
 
+// How many editions of a book are listed at most.
+constexpr std::size_t most_editions = 12;
+
 // How long a result stays pointed at before its details are asked.
 constexpr auto pointing_rest = 250ms;
 
@@ -695,6 +698,127 @@ void AlbumSeeking::take_tracks(std::vector<Track> tracks) {
 
 // Tells that the part `part` changed.
 void AlbumSeeking::tell_part(SeekingChanged::Part part) {
+    SeekingChanged told{part};
+
+    bell_.ring(told);
+}
+
+// The seeking of the book of which the disk says `clues`, asked through `inquiry`
+// (`Inquiry::books`); what the sources said of it already (`heard`, when they were asked) is what
+// it has found, unasked.
+BookSeeking::BookSeeking(BookClues clues, std::shared_ptr<Inquiry> inquiry, std::optional<BooksHeard> heard) : clues_(std::move(clues)), inquiry_(std::move(inquiry)) {
+    if (!heard) return;
+
+    answered_ = true;
+    heard_ = std::move(*heard);
+    weigh();
+}
+
+// What is typed set: the sources are asked by the author and the title once the typing rests
+// (`search_after_rest`); the narrator only weighs what they gave.
+void BookSeeking::take_typed(std::string author, std::string title, std::string narrator) {
+    const bool asked = author != clues_.author || title != clues_.title;
+
+    if (!asked && narrator == clues_.narrator) return;
+
+    clues_.author = std::move(author);
+    clues_.title = std::move(title);
+    clues_.narrator = std::move(narrator);
+
+    if (!asked) {
+        weigh();
+        tell_part(SeekingChanged::Part::results);
+
+        return;
+    }
+
+    pauses_.cancel();
+    pauses_.run(search_after_rest());
+}
+
+// Asks the sources once the typing rested for a while.
+tal::Task<void> BookSeeking::search_after_rest() {
+    co_await tal::after(typing_rest);
+
+    search();
+}
+
+// Asks the sources at once (`ask_sources`), unless a search is under way: that one is asked once more
+// after it ends. Nothing without a title.
+void BookSeeking::search() {
+    pauses_.cancel();
+
+    if (clues_.title.empty()) return;
+
+    if (searching_) {
+        wanted_ = true;
+
+        return;
+    }
+
+    searching_ = true;
+    wanted_ = false;
+    tell_part(SeekingChanged::Part::asking);
+    searches_.run(ask_sources());
+}
+
+// The title typed set to `typed` and searched at once (`search`).
+void BookSeeking::search_for(std::string typed) {
+    clues_.title = std::move(typed);
+    search();
+}
+
+// Asks the sources the editions of what is typed, again while more was typed meanwhile, then keeps
+// the answers in the library and weighs them.
+tal::Task<void> BookSeeking::ask_sources() {
+    const std::shared_ptr<Inquiry> asking = inquiry_;
+    BooksHeard made;
+
+    do {
+        wanted_ = false;
+
+        const BookAsked asked{clues_.holding, clues_.author, clues_.title};
+
+        try {
+            tal::Task<BooksHeard> asking_now = asking->books(asked);
+
+            made = co_await std::move(asking_now);
+        } catch (const tal::Trouble& why) {
+            made = BooksHeard{};
+            made.why = why.what();
+        }
+    } while (wanted_);
+
+    try {
+        tal::Task<void> keeping = asking->keep();
+
+        co_await std::move(keeping);
+    } catch (const tal::Trouble&) {
+    }
+
+    searching_ = false;
+    answered_ = true;
+    ++searches_made_;
+    heard_ = std::move(made);
+    weigh();
+    tell_part(SeekingChanged::Part::results);
+}
+
+// Weighs what was found by what is typed (`editions_judged`), in order of what speaks for it, the
+// first `most_editions` of them.
+void BookSeeking::weigh() {
+    judged_ = editions_judged(clues_, heard_.editions);
+    order_.clear();
+
+    for (std::size_t at = 0; at < heard_.editions.size(); ++at) order_.push_back(at);
+
+    std::stable_sort(order_.begin(), order_.end(), [this](std::size_t one, std::size_t other) { return judged_.certainties[one] > judged_.certainties[other]; });
+
+    if (order_.size() > most_editions) order_.resize(most_editions);
+}
+
+// Tells that the part `part` changed.
+void BookSeeking::tell_part(SeekingChanged::Part part) {
     SeekingChanged told{part};
 
     bell_.ring(told);

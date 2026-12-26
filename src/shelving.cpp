@@ -1403,6 +1403,11 @@ tal::Task<void> Recognition::recognize(std::vector<tal::fs::Entry> waiting, std:
             authors_ = co_await std::move(reading);
         } catch (const tal::Trouble&) {
         }
+
+        try {
+            if (const std::optional<tal::Bytes> kept = co_await files_->read(root_ / den / decisions_file)) decisions_ = decisions_read(tal::text::of(*kept));
+        } catch (const tal::Trouble&) {
+        }
     }
 
     if (generation != generation_) co_return;
@@ -1430,6 +1435,7 @@ tal::Task<void> Recognition::recognize(std::vector<tal::fs::Entry> waiting, std:
 
         if (generation != generation_) co_return;
 
+        rename_decided(made, one.where);
         claim(made);
         put(std::string{one.where.name()}, std::move(made));
     }
@@ -1731,6 +1737,8 @@ tal::Task<std::optional<Recognized>> Recognition::recalled(tal::fs::Entry one) c
     } catch (const tal::Trouble&) {
     }
 
+    rename_decided(made, one.where);
+
     co_return made;
 }
 
@@ -1970,8 +1978,15 @@ tal::Task<void> Recognition::describe(Recognized& one, tal::Path video, std::vec
     else if (one.duration) one.length = clock_of(*one.duration);
 }
 
+// `one`, the book at `where` in the library, under the name the person gave it there before
+// (`book_decided`).
+void Recognition::rename_decided(Recognized& one, const tal::Path& where) const {
+    one = book_decided(std::move(one), root_, where, library_, decisions_, authors_, now_);
+}
+
 // What the disk says of `one` in a library of books: a file or a folder that is one book
-// (`books_read`, `book_recognized`), or a folder that holds more of them (`books_recognized`). One
+// (`books_read`, `book_recognized`), or a folder that holds more of them (`books_recognized`). One in
+// the library goes by the name the person gave it there before (`rename_decided`). One
 // coming in goes where it is already (`book_home`), whatever the year it says. Where the server
 // names no narrator, a recording that would meet another one's, read by somebody else, is told
 // apart by hers. The folders read come into `folders`.
@@ -1987,6 +2002,8 @@ tal::Task<Recognized> Recognition::booked(tal::fs::Entry one, std::vector<tal::f
 
     for (const BookFound& book : found) {
         Recognized made = book_recognized(root_, book, library_, authors_, false);
+
+        rename_decided(made, book.where);
 
         if (!shelved && made.standing != Standing::unknown) {
             tal::Task<std::optional<BookPlace>> looking = book_home(files_, root_, made, library_);

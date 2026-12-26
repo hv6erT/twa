@@ -561,6 +561,7 @@ IntakeForm::IntakeForm(std::shared_ptr<Intake> intake, std::shared_ptr<Suggestio
     heard_.add(pane_->on<PaneLeft>([this](PaneLeft&) { list_->focus(); }));
     heard_.add(pane_->on<WorkChosen>([this](WorkChosen& what) { name_chosen(std::move(what.known), what.next); }));
     heard_.add(pane_->on<ReleaseChosen>([this](ReleaseChosen& what) { name_by_release(what.release, what.next); }));
+    heard_.add(pane_->on<EditionChosen>([this](EditionChosen& what) { name_by_edition(what.edition, what.next); }));
     heard_.add(manual_->on<tal::Run>([this](tal::Run&) {
         const std::optional<std::size_t> at = item();
 
@@ -1053,6 +1054,22 @@ void IntakeForm::name_by_release(const AlbumRelease& release, bool next) {
     else stand_at(row);
 }
 
+// The book under the cursor named by the edition `edition` (chosen in its pane,
+// `Intake::choose_edition`). With `next` the cursor goes on as for a work (`move_onward`); without,
+// the list stays where it was (`stand_at`).
+void IntakeForm::name_by_edition(const BookEdition& edition, bool next) {
+    const std::optional<std::size_t> at = item();
+
+    if (!at) return;
+
+    const std::size_t row = *list_->current;
+
+    (void)intake_->choose_edition(*at, edition);
+
+    if (next) move_onward(*at);
+    else stand_at(row);
+}
+
 // The cursor to the next item after `item` still to be decided, the focus to its search.
 void IntakeForm::move_onward(std::size_t item) {
     if (const std::optional<std::size_t> later = intake_->next_open(item)) {
@@ -1467,13 +1484,13 @@ void IntakeForm::show_keys() {
     } else if (part == ItemPane::Part::seek) {
         parts = {said::intake::keys_seek(), said::intake::keys_tab(), said::intake::keys_manual()};
 
-        if (pane_->album() == nullptr) parts.insert(parts.begin() + 1, said::intake::keys_kind());
+        if (pane_->seeking() != nullptr) parts.insert(parts.begin() + 1, said::intake::keys_kind());
     } else if (part == ItemPane::Part::episodes) {
         parts = {said::intake::keys_file(), said::intake::keys_step(), said::intake::keys_season(), said::intake::keys_digits(), said::intake::keys_skip(), said::intake::keys_numbered()};
     } else if (part == ItemPane::Part::doubles) {
         parts = {said::review::keys_doubled()};
     } else if (part == ItemPane::Part::results) {
-        parts = {pane_->album() != nullptr ? said::intake::keys_release() : said::intake::keys_result(), said::intake::keys_choose(), said::intake::keys_choose_next(), said::intake::keys_pick(), said::intake::keys_tab(), said::intake::keys_manual()};
+        parts = {pane_->seeking() == nullptr ? said::intake::keys_release() : said::intake::keys_result(), said::intake::keys_choose(), said::intake::keys_choose_next(), said::intake::keys_pick(), said::intake::keys_tab(), said::intake::keys_manual()};
     } else if (const Line* here = line(); intake.reviewing() && here != nullptr && here->kind != Line::Kind::item) {
         parts.push_back(said::intake::keys_items());
 
@@ -1516,7 +1533,7 @@ void IntakeForm::show_keys() {
     if (part == ItemPane::Part::other) {
         parts.push_back(intake.reviewing() ? said::review::keys_go() : said::intake::keys_go());
         parts.push_back(said::intake::keys_close());
-    } else if (part == ItemPane::Part::manual && (pane_->seeking() != nullptr || pane_->album() != nullptr)) {
+    } else if (part == ItemPane::Part::manual && (pane_->seeking() != nullptr || pane_->album() != nullptr || pane_->book() != nullptr)) {
         parts.push_back(said::intake::keys_return());
     } else {
         parts.push_back(said::intake::keys_back());

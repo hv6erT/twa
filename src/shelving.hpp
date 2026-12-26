@@ -27,6 +27,7 @@
 #include "music.hpp"
 #include "prints.hpp"
 #include "nfo.hpp"
+#include "decisions.hpp"
 #include "playlists.hpp"
 
 namespace twa {
@@ -62,6 +63,8 @@ struct ShelvedBook {
     std::string narrator{};
     std::string folder{};
     std::string stem{};
+    bool described = false;
+    bool torn = false;
 
     friend bool operator==(const ShelvedBook&, const ShelvedBook&) = default;
 };
@@ -171,6 +174,8 @@ public:
 
     [[nodiscard]] const Prints* prints() const { return prints_.get(); }
 
+    [[nodiscard]] const std::map<std::string, std::string>& authors() const { return authors_; }
+
     [[nodiscard]] const tal::Path& folder() const { return folder_; }
 
     [[nodiscard]] const std::map<std::string, Recognized>& all() const { return results_; }
@@ -249,6 +254,8 @@ private:
 
     void claim(const Recognized& one);
 
+    void rename_decided(Recognized& one, const tal::Path& where) const;
+
     [[nodiscard]] tal::Task<std::optional<std::uint64_t>> reprinted(tal::fs::Entry one, Recognized& made, std::optional<std::uint64_t> inner) const;
 
     [[nodiscard]] tal::Task<void> describe(Recognized& one, tal::Path video, std::vector<tal::Path> parts);
@@ -273,6 +280,7 @@ private:
     std::shared_ptr<Prints> prints_;
     std::shared_ptr<Seen> seen_;
     std::map<std::string, std::string> authors_;
+    Decisions decisions_;
     Reads reads_;
     std::shared_ptr<Gate> gate_ = std::make_shared<Gate>();
     std::map<std::string, std::pair<std::uint64_t, std::chrono::system_clock::time_point>> stamps_;

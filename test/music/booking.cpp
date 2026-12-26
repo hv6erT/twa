@@ -203,10 +203,10 @@ TRIAL("Books: the layout of each server, a name typed by hand") {
 // What stands inside e-books: the packages of EPUB 2 (as Calibre writes the series) and of EPUB 3,
 // a narrator, a date without a year; the header of MOBI; what is none of them.
 TRIAL("Books: the metadata of e-books") {
-    SAME(twa::opf_read(package("Potop", "Sienkiewicz, Henryk", R"(<dc:date>1886-05-01</dc:date><meta name="calibre:series" content="Trylogia"/><meta name="calibre:series_index" content="2.0"/>)"), 2026).value_or(Book{}),
+    SAME(twa::opf_read(package("Potop", "Sienkiewicz, Henryk", R"(<dc:date>1886-05-01</dc:date><meta name="calibre:series" content="Trylogia"/><meta name="calibre:series_index" content="2.0"/>)"), 2026).value_or(twa::BookDescription{}).book,
          (Book{"Henryk Sienkiewicz", "Potop", 1886, "Trylogia", "2", ""}));
     SAME(twa::opf_read(R"(<package><metadata><dc:title>Potop</dc:title><dc:creator id="a">Henryk Sienkiewicz</dc:creator><meta refines="#a" property="role">aut</meta><dc:creator id="n">Anna Nowak</dc:creator><meta refines="#n" property="role">nrt</meta><dc:date>0101-01-01</dc:date><meta property="belongs-to-collection" id="c">Trylogia</meta><meta refines="#c" property="collection-type">series</meta><meta refines="#c" property="group-position">2</meta></metadata></package>)", 2026)
-             .value_or(Book{}),
+             .value_or(twa::BookDescription{}).book,
          (Book{"Henryk Sienkiewicz", "Potop", std::nullopt, "Trylogia", "2", "Anna Nowak"}));
     OUGHT(!twa::opf_read("<package><metadata", 2026) && !twa::opf_read("<html/>", 2026) && !twa::opf_read("", 2026));
     SAME(twa::mobi_read(tal::bytes(mobi("Potop", "Sienkiewicz, Henryk")), 2026).value_or(Book{}), (Book{"Henryk Sienkiewicz", "Potop", 1886}));
@@ -219,7 +219,7 @@ TRIAL("Books: the metadata of e-books") {
 
     while (letters.size() < 100000) letters += "ż";
 
-    SAME(twa::opf_read(package(letters, endless, "<meta name=\"calibre:series\" content=\"" + letters + "\"/><meta name=\"calibre:series_index\" content=\"" + endless + "\"/>"), 2026).value_or(Book{}).volume, std::string{});
+    SAME(twa::opf_read(package(letters, endless, "<meta name=\"calibre:series\" content=\"" + letters + "\"/><meta name=\"calibre:series_index\" content=\"" + endless + "\"/>"), 2026).value_or(twa::BookDescription{}).book.volume, std::string{});
     SAME(twa::book_named(letters, {letters, endless}, 2026).title.size(), std::size_t{500});
     SAME(twa::package_named("<container><rootfiles><rootfile full-path='" + endless + "'/></rootfiles></container>"), endless);
     OUGHT(twa::narrator_tidied(endless + ", " + letters).size() <= 600 && twa::volume_tidied(endless).empty());
@@ -674,9 +674,11 @@ TRIAL("Books: the folder card of a library") {
 TRIAL("Books: a library of them reviewed") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
-    const twa::Library shelf = found(desk, "/B", Holding::audiobooks, Server::audiobookshelf);
+    twa::Library shelf = found(desk, "/B", Holding::audiobooks, Server::audiobookshelf);
     const std::string placed = "/B/Henryk Sienkiewicz/Trylogia/Vol 2 - 1886 - Potop {Anna Nowak}";
 
+    // Covers and descriptions are of other trials.
+    shelf.nfo = false;
     desk.make_folder(placed);
     desk.make_folder("/B/Henryk Sienkiewicz/ogniem");
     desk.write_file(placed + "/Potop.mp3", part("Henryk Sienkiewicz", "Potop", "Potop", "1", "Anna Nowak", potop_tags));

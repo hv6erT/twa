@@ -141,7 +141,7 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     dynamic_cast<twa::OptionsCard&>(*shown.screen->workspace().active()->card()).set_part(twa::OptionsPart::sources);
     settle(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary"}));
 
     OUGHT(scene.where("⠿ ■ " + twa::said::sources::tmdb()).has_value());
     OUGHT(scene.where("⠿ ■ " + twa::said::sources::imdb()).has_value());
@@ -156,7 +156,7 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     scene.press(*Key::from_string("Alt+Down"));
     settle(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"wikidata", "tmdb", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
+    SAME(shown.sources(), (std::vector<std::string>{"wikidata", "tmdb", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary"}));
 
     const std::optional<tal::Spot> moved = scene.where("⠿ ■ " + twa::said::sources::tmdb());
 
@@ -165,13 +165,13 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     shown.document.mouse(tal::Press::up, tal::MouseButton::left, tal::Spot{moved->x, moved->y - 1});
     settle(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary"}));
 
     scene.press(Key{tal::Code::down});
     scene.press(*Key::from_string("Space"));
     settle(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary"}));
     OUGHT(twa::trial::keep_settings(desk, shown.screen->options().settings()).find("wikidata") != std::string::npos);
 
     const std::optional<tal::Spot> imdb = scene.where("⠿ ■ " + twa::said::sources::imdb());
@@ -179,13 +179,13 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     scene.click(tal::Spot{imdb->x + 3, imdb->y});
     settle(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "-imdb", "musicbrainz", "-acoustid", "coverart"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "-imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary"}));
 
     scene.wait(1s);
     scene.click(tal::Spot{imdb->x + 6, imdb->y});
     settle(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary"}));
 
     scene.wait(1s);
     scene.click(*imdb);
@@ -193,7 +193,7 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     scene.click(tal::Spot{imdb->x + 40, imdb->y});
     settle(desk, scene);
 
-    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart"}));
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb", "musicbrainz", "-acoustid", "coverart", "bn", "openlibrary"}));
 
     scene.wait(1s);
     scene.click(*scene.where("⠿ ■ " + twa::said::sources::tmdb()));

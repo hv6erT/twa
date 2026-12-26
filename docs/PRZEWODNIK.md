@@ -518,14 +518,28 @@ zależy od serwera:
 | Plex | jak Jellyfin | — |
 | Kavita | — | `Autor/Cykl/Cykl - 02 - Potop.epub` |
 
-Co to za książka, mówią kolejno: tagi nagrań albo metadane ebooka, pliki obok (`metadata.opf`,
-`reader.txt`), nazwa folderu i pliku. Lektor pochodzi z własnego pola tagów albo z pola kompozytora,
+Co to za książka, mówią kolejno: opis obok niej (`metadata.opf`, `content.opf`), tagi nagrań albo
+metadane ebooka, nazwa folderu i pliku. Lektor pochodzi z własnego pola tagów albo z pola kompozytora,
 cykl i tom z pól SERIES i SERIES-PART albo z nazwy („Trylogia 2 - Potop”). Autor, który ma już
 folder, trafia do niego także wtedy, gdy imię i nazwisko stoją w innej kolejności.
 
 Folder z nagraniami, także z płytami (CD1, CD2), to jedna książka; folder autora albo cyklu pokazuje,
-ile książek trzyma. Pozycja bez autora czeka na rozstrzygnięcie: Enter otwiera w panelu pola autora,
-tytułu, roku, cyklu, tomu i lektora.
+ile książek trzyma.
+
+Przy wrzucaniu i w przeglądzie twa pyta o książkę Bibliotekę Narodową (nagrania, lektorzy, czasy,
+lata) i Open Library (okładki, lata pierwszych wydań); żadna nie wymaga klucza, a wyłącza się je w
+Opcje → Biblioteka → Źródła. Wydania stoją w panelu od najbardziej zgodnego: cyfra albo Enter
+wybiera wydanie, a książka dostaje jego pisownię, rok pierwszego wydania i lektora. Nagranie poznaje
+się po lektorze i długości. Alt+R otwiera pola autora, tytułu, roku, cyklu, tomu i lektora. Nazwa
+nadana z ręki zostaje, nawet gdy tagi mówią co innego.
+
+Do folderu książki twa dopisuje okładkę (z tagów, z pliku EPUB albo z Open Library) i opis OPF,
+który czyta Audiobookshelf i Jellyfin; Pleksowi samą okładkę, Kavicie nic. Opisu innego programu nie
+zmienia. Wyłącza to przełącznik w opcjach biblioteki.
+
+Przegląd (Alt+U) zgłasza brak okładki, opisu albo lektora, za wąską okładkę, luki i powtórzenia
+części, nagranie krótsze niż w katalogu i tę samą książkę w dwóch miejscach. Alt+I na książce otwiera
+jej kartę: okładkę, wydania, części z czasami albo formaty i pliki.
 
 Ta sama książka z innym lektorem to osobne nagranie; w układzie Jellyfina i Pleksa lektor wchodzi
 wtedy do nazwy folderu. Ebook w nowym formacie staje obok tych, które są; o ten sam format i o to

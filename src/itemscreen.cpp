@@ -243,7 +243,6 @@ Screen::Arriving Screen::bring_in(Operation::Kind kind, tal::Port<tal::fs::Files
 
     if (entries.empty()) return Arriving{};
 
-    const bool music = library && found->second.library.holding == Holding::music;
     const tal::Path from = entries.empty() ? tal::Path{} : entries.front().where.parent();
     bool coming = library && !entries.empty();
 
@@ -270,13 +269,13 @@ Screen::Arriving Screen::bring_in(Operation::Kind kind, tal::Port<tal::fs::Files
 
     auto recognition = std::make_shared<Recognition>(files, found->first, found->second.library);
 
-    if (found->second.library.holding == Holding::films) recognition->consult(consulted(false));
+    if (found->second.library.holding == Holding::films) recognition->consult(consulted(Subject::films));
 
     recognition->set_checks_beneath(true);
     recognition->start(from, entries);
 
     auto intake = std::make_shared<Intake>(files, found->first, found->second.library, kind, from, std::move(entries), options_->vetting(), options_->furnish(), recognition,
-                                           music ? consulted(true) : std::vector<std::shared_ptr<Source>>{});
+                                           asked_when_weighed(found->second.library.holding));
 
     listen_to_intake(intake);
 
@@ -464,6 +463,14 @@ tal::Task<void> Screen::seek_link(tal::Path where, std::string typed) {
         }));
 }
 
+// The sources asked while what comes into a library that holds `holding`, or its review, is weighed
+// item by item: of music and of books; those of films its recognition asks.
+std::vector<std::shared_ptr<Source>> Screen::asked_when_weighed(Holding holding) const {
+    if (holding == Holding::music) return consulted(Subject::music);
+
+    return of_books(holding) ? consulted(Subject::books) : std::vector<std::shared_ptr<Source>>{};
+}
+
 // Alt+U: the review of the whole library the active folder card is in (`begin_review`), its window
 // shown (`show_review`); nothing outside a library.
 void Screen::review_library() {
@@ -491,9 +498,8 @@ std::shared_ptr<Operation> Screen::begin_review(const tal::Path& root, const Lib
         return operations_->review(std::make_shared<MemoryReading>(intake));
     }
 
-    const bool music = library.holding == Holding::music;
-    const std::vector<std::shared_ptr<Source>> films = library.holding == Holding::films ? consulted(false) : std::vector<std::shared_ptr<Source>>{};
-    auto intake = std::make_shared<Intake>(files_, root, library, options_->vetting(), options_->furnish(), films, music ? consulted(true) : std::vector<std::shared_ptr<Source>>{});
+    const std::vector<std::shared_ptr<Source>> films = library.holding == Holding::films ? consulted(Subject::films) : std::vector<std::shared_ptr<Source>>{};
+    auto intake = std::make_shared<Intake>(files_, root, library, options_->vetting(), options_->furnish(), films, asked_when_weighed(library.holding));
     std::shared_ptr<ImdbSource> imdb;
 
     intake->set_occupied(operations_->occupied());

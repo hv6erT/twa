@@ -1966,7 +1966,7 @@ tal::Task<void> Suggestions::appraise() {
         co_await keep_measured();
 
         try {
-            co_await intake_->music_inquiry()->keep();
+            co_await intake_->item_inquiry()->keep();
         } catch (const tal::Trouble&) {
         }
 
@@ -2363,7 +2363,7 @@ tal::Task<AlbumRead> Suggestions::album_measured(tal::Path folder, std::string p
 // release or the group its album.nfo names; asked again after 30 days. None when no group is known
 // or the sources fail.
 tal::Task<std::vector<AlbumRelease>> Suggestions::album_editions(std::optional<AlbumRelease> chosen, std::vector<Track> tracks, std::vector<tal::fs::Entry> files) const {
-    const std::shared_ptr<Inquiry> inquiry = intake_->music_inquiry();
+    const std::shared_ptr<Inquiry> inquiry = intake_->item_inquiry();
     std::string group = chosen ? chosen->group_id : std::string{};
     std::string release;
     std::map<std::string, std::size_t> named;
@@ -2648,7 +2648,7 @@ tal::Task<void> Suggestions::find_discographies() {
 
     if (by_artist.empty()) co_return;
 
-    const std::shared_ptr<Inquiry> inquiry = intake_->music_inquiry();
+    const std::shared_ptr<Inquiry> inquiry = intake_->item_inquiry();
 
     inquiring_ = Inquiring::discographies;
     inquired_ = 0;

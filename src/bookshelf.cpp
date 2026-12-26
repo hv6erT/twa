@@ -34,6 +34,9 @@ constexpr std::uint64_t mobi_head = std::uint64_t{128} << 10;
 
 constexpr std::uint64_t most_beside = std::uint64_t{1} << 20;
 
+// How long a picture of a cover inside an EPUB may be.
+constexpr std::uint64_t most_picture = std::uint64_t{32} << 20;
+
 // Whether `one` is a folder or a link to one.
 bool folder_like(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder); }
 
@@ -83,13 +86,13 @@ tal::Task<std::optional<tal::meta::Description>> told_of(tal::Port<tal::fs::File
     co_return std::nullopt;
 }
 
-// The member of the zip `listed`, open as `file`, whose name is `name`, as text; empty when there
-// is none or it is too long to be a description.
-tal::Task<std::string> member_text(std::shared_ptr<const tal::archive::Listed> listed, tal::fs::File file, std::string name) {
+// The member of the zip `listed`, open as `file`, whose name is `name`; empty when there is none or
+// it is longer than `most`.
+tal::Task<tal::Bytes> member_read(std::shared_ptr<const tal::archive::Listed> listed, tal::fs::File file, std::string name, std::uint64_t most) {
     const auto found = std::find_if(listed->members.begin(), listed->members.end(), [&name](const tal::archive::Member& one) { return one.name.text() == name || one.stored == name; });
-    std::string made;
+    tal::Bytes made;
 
-    if (found == listed->members.end() || found->size > most_beside) co_return made;
+    if (found == listed->members.end() || found->size > most) co_return made;
 
     std::vector<std::size_t> wanted;
 
@@ -101,35 +104,75 @@ tal::Task<std::string> member_text(std::shared_ptr<const tal::archive::Listed> l
     if (!(co_await unpacking->next())) co_return made;
 
     while (std::optional<tal::Bytes> more = co_await unpacking->more()) {
-        made += tal::text::of(*more);
+        made.insert(made.end(), more->begin(), more->end());
 
-        if (made.size() > most_beside) break;
+        if (made.size() > most) co_return tal::Bytes{};
     }
 
     co_return made;
 }
 
-// The book an EPUB at `where` says it is: the package its container names (`opf_read`), else none.
-tal::Task<Book> epub_book(tal::Port<tal::fs::Files> files, tal::Path where, int now) {
+// What an EPUB holds: the file of it open, its list, the place of its package in it and what that
+// says of the book.
+struct Epub {
+    tal::fs::File file;
+    std::shared_ptr<const tal::archive::Listed> listed;
+    std::string package;
+    BookDescription described;
+};
+
+// The EPUB at `where` by the package its container names (`opf_read`); none for what is no EPUB.
+tal::Task<std::optional<Epub>> epub_opened(tal::Port<tal::fs::Files> files, tal::Path where, int now) {
     try {
         const tal::fs::File file = co_await files->open(where, tal::fs::Mode::read);
         const std::shared_ptr<tal::archive::Archiving> archiving = tal::archive::Archiving::builtin();
         const std::shared_ptr<const tal::archive::Listed> listed = co_await archiving->listed(file, where, tal::archive::Format::zip, std::nullopt);
-        const std::string container = co_await member_text(listed, file, "META-INF/container.xml");
-        const std::string package = co_await member_text(listed, file, package_named(container));
+        const tal::Bytes container = co_await member_read(listed, file, "META-INF/container.xml", most_beside);
+        const std::string package = package_named(tal::text::of(container));
+        const tal::Bytes told = co_await member_read(listed, file, package, most_beside);
 
-        co_return opf_read(package, now).value_or(Book{});
+        if (std::optional<BookDescription> described = opf_read(tal::text::of(told), now)) co_return Epub{file, listed, package, std::move(*described)};
     } catch (const tal::Trouble&) {
     }
 
-    co_return Book{};
+    co_return std::nullopt;
+}
+
+// `reference` of the package at `package` in an EPUB as the name of a member: relative to the
+// folder of the package, "%20" and the like in it decoded.
+std::string member_named(const std::string& package, const std::string& reference) {
+    std::string made = package.substr(0, package.rfind('/') + 1);
+    const auto digit = [](char one) { return one >= '0' && one <= '9' ? one - '0' : one >= 'a' && one <= 'f' ? one - 'a' + 10 : one >= 'A' && one <= 'F' ? one - 'A' + 10 : -1; };
+
+    if (package.find('/') == std::string::npos) made.clear();
+
+    for (std::size_t at = 0; at < reference.size(); ++at) {
+        if (reference[at] == '%' && at + 2 < reference.size() && digit(reference[at + 1]) >= 0 && digit(reference[at + 2]) >= 0) {
+            made += static_cast<char>(digit(reference[at + 1]) * 16 + digit(reference[at + 2]));
+            at += 2;
+        } else {
+            made += reference[at];
+        }
+    }
+
+    for (std::size_t up = made.find("/../"); up != std::string::npos; up = made.find("/../")) {
+        const std::size_t before = up == 0 ? std::string::npos : made.rfind('/', up - 1);
+
+        made.erase(before == std::string::npos ? 0 : before + 1, up + 4 - (before == std::string::npos ? 0 : before + 1));
+    }
+
+    return made;
 }
 
 // The book the e-book `where` says it is by what is inside it; an empty one when nothing does.
 tal::Task<Book> ebook_told(tal::Port<tal::fs::Files> files, tal::Path where, int now) {
     const std::string ending = tal::text::lowered(where.extension());
 
-    if (ending == "epub") co_return co_await epub_book(files, where, now);
+    if (ending == "epub") {
+        const std::optional<Epub> opened = co_await epub_opened(files, where, now);
+
+        co_return opened ? opened->described.book : Book{};
+    }
 
     if (ending == "pdf") {
         const std::optional<tal::meta::Description> told = co_await told_of(files, where);
@@ -148,27 +191,37 @@ tal::Task<Book> ebook_told(tal::Port<tal::fs::Files> files, tal::Path where, int
     co_return Book{};
 }
 
-// The book the files `beside` it say it is: an OPF package (`metadata.opf`, `content.opf`, or any
-// other), and the narrator of `reader.txt`.
-tal::Task<Book> told_beside(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> beside, int now) {
-    Book made;
-
-    for (const tal::fs::Entry& one : beside) {
-        const std::string name = tal::text::lowered(one.where.name());
-        const bool package = name.ends_with(".opf");
-
-        if (folder_like(one) || one.size > most_beside || (!package && name != "reader.txt")) continue;
-
-        std::string text;
-
-        try {
-            if (const std::optional<tal::Bytes> read = co_await files->read(one.where)) text = tal::text::of(*read);
-        } catch (const tal::Trouble&) {
-        }
-
-        if (package) made = completed(std::move(made), opf_read(text, now).value_or(Book{}));
-        else if (made.narrator.empty()) made.narrator = narrator_tidied(text.substr(0, text.find_first_of("\r\n")));
+// The text of the file at `where`, empty when it cannot be read.
+tal::Task<std::string> text_there(tal::Port<tal::fs::Files> files, tal::Path where) {
+    try {
+        if (const std::optional<tal::Bytes> read = co_await files->read(where)) co_return tal::text::of(*read);
+    } catch (const tal::Trouble&) {
     }
+
+    co_return std::string{};
+}
+
+// `told`, what the files of a book say of it, under what lies `beside` them: a description twa
+// wrote is the book as it was named, whatever the files say; one of another program goes before
+// them, as the servers read it; the narrator of `reader.txt` only fills in. `own` says whether twa
+// wrote it.
+tal::Task<Book> told_beside(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> beside, Book told, int now, bool& own) {
+    const std::optional<BookDescription> described = co_await description_there(files, beside, now);
+
+    own = described && described->own && !described->book.title.empty();
+
+    if (own) co_return described->book;
+
+    Book made = described ? completed(described->book, told) : std::move(told);
+
+    if (!made.narrator.empty()) co_return made;
+
+    for (const tal::fs::Entry& one : beside)
+        if (!folder_like(one) && one.size <= most_beside && tal::text::lowered(one.where.name()) == "reader.txt") {
+            const std::string text = co_await text_there(files, one.where);
+
+            made.narrator = narrator_tidied(text.substr(0, text.find_first_of("\r\n")));
+        }
 
     co_return made;
 }
@@ -388,9 +441,9 @@ tal::Task<std::vector<BookFound>> folder_read(tal::Port<tal::fs::Files> files, t
             found.where = alone ? folder : group.front().track.where;
 
             if (alone) {
-                Book beside = co_await told_beside(files, rest, now);
+                Book told = co_await told_beside(files, rest, std::move(found.book), now, found.own);
 
-                found.book = named_so(completed(std::move(found.book), beside), name, above, shelved, now, found.guessed);
+                found.book = named_so(std::move(told), name, above, shelved, now, found.guessed);
                 found.rest = rest;
                 found.rest.insert(found.rest.end(), inner.begin(), inner.end());
             } else {
@@ -446,8 +499,7 @@ tal::Task<std::vector<BookFound>> folder_read(tal::Port<tal::fs::Files> files, t
             found.where = alone ? folder : group.files.front().where;
 
             if (alone) {
-                Book beside = co_await told_beside(files, rest, now);
-                Book told = completed(std::move(group.book), beside);
+                Book told = co_await told_beside(files, rest, std::move(group.book), now, found.own);
 
                 // Without an author in what it holds, a file named with one says more than its
                 // folder ("nowe/Henryk Sienkiewicz - Potop.epub").
@@ -472,6 +524,110 @@ tal::Task<std::vector<BookFound>> folder_read(tal::Port<tal::fs::Files> files, t
 
     co_return made;
 }
+
+}
+
+// The description beside a book among the files `beside` it: the OPF package named as the servers
+// read it (`metadata.opf`, `content.opf`), else any other; none when there is none that says
+// anything.
+tal::Task<std::optional<BookDescription>> description_there(tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> beside, int now) {
+    const auto named = [](const tal::fs::Entry& one) {
+        const std::string name = tal::text::lowered(one.where.name());
+
+        return name == "metadata.opf" || name == "content.opf";
+    };
+
+    std::erase_if(beside, [](const tal::fs::Entry& one) { return folder_like(one) || one.size > most_beside || tal::text::lowered(one.where.extension()) != "opf"; });
+    std::stable_partition(beside.begin(), beside.end(), named);
+
+    for (const tal::fs::Entry& one : beside) {
+        const std::string text = co_await text_there(files, one.where);
+
+        if (std::optional<BookDescription> made = opf_read(text, now)) co_return made;
+    }
+
+    co_return std::nullopt;
+}
+
+// The picture of the cover the file `book` of a book holds: the front one of the tags of a
+// recording (else their first), or the one the package of an EPUB names; none when it holds none.
+tal::Task<std::optional<tal::Bytes>> cover_within(tal::Port<tal::fs::Files> files, tal::Path book) {
+    try {
+        if (spoken(book.name())) {
+            const std::optional<tal::meta::Description> told = co_await told_of(files, book);
+
+            if (!told || told->pictures.empty()) co_return std::nullopt;
+
+            const auto front = std::find_if(told->pictures.begin(), told->pictures.end(), [](const tal::meta::Picture& one) { return one.role == tal::meta::Role::front; });
+            const std::size_t which = front != told->pictures.end() ? static_cast<std::size_t>(front - told->pictures.begin()) : 0;
+            tal::Bytes made = co_await tal::meta::pictured(book, which, files);
+
+            co_return made;
+        }
+
+        if (tal::text::lowered(book.extension()) == "epub") {
+            const std::optional<Epub> opened = co_await epub_opened(files, book, 9999);
+
+            if (!opened || opened->described.cover.empty()) co_return std::nullopt;
+
+            tal::Bytes made = co_await member_read(opened->listed, opened->file, member_named(opened->package, opened->described.cover), most_picture);
+
+            if (!made.empty()) co_return made;
+        }
+    } catch (const tal::Trouble&) {
+    }
+
+    co_return std::nullopt;
+}
+
+// The name of the description twa writes beside a book of `library`, as its server reads it; empty
+// where it reads none (Plex takes tags, Kavita what is inside the files).
+std::string_view description_named(const Library& library) {
+    if (library.server == Server::audiobookshelf) return "metadata.opf";
+
+    if (library.server == Server::jellyfin) return library.holding == Holding::audiobooks ? "content.opf" : "metadata.opf";
+
+    return {};
+}
+
+// The numbers the parts `parts` of a recording miss between the first and the last of each disc,
+// and those two of them share, by their tags (else their names); nothing when they hold no order of
+// that kind: a part without a number, or more gaps and repeats than one part in five.
+AlbumOrder part_order(const std::vector<Track>& parts) {
+    AlbumOrder made;
+    std::map<int, std::map<int, int>> held;
+
+    for (const Track& one : parts) {
+        if (!one.number || *one.number <= 0) return made;
+
+        ++held[one.disc.value_or(1)][*one.number];
+    }
+
+    AlbumOrder found;
+    const std::size_t most = std::max<std::size_t>(parts.size() / 5, 1);
+
+    for (const auto& [disc, numbers] : held) {
+        int next = 1;
+
+        for (const auto& [number, many] : numbers) {
+            if (static_cast<std::size_t>(number - next) + found.missing.size() > most) return made;
+
+            for (; next < number; ++next) found.missing.emplace_back(disc, next);
+
+            if (many > 1) found.repeated.emplace_back(disc, number);
+
+            next = number + 1;
+        }
+    }
+
+    if (found.repeated.size() > most) return made;
+
+    found.discs = static_cast<int>(held.size());
+
+    return found;
+}
+
+namespace {
 
 // The numbers the parts of a book take within their discs: those of their tags when every one has
 // its own, else their order (`parts` come in the order of their names).
@@ -570,9 +726,9 @@ void replaced(Recognized& known, const BookPlace& place) {
 // there. A file is a book of its own. A folder with recordings, or with those of its discs in it,
 // is one book, and so is one with the formats of one e-book; one with more (books in files with
 // chapters, a pack of e-books) holds each, as does a folder of an author or of a series, with those
-// in the folders in it. A book is what its files say (tags, the metadata of an e-book), then what
-// lies beside it says (`told_beside`), then its name and those of the folders above it. The folders
-// read come into `folders`.
+// in the folders in it. A book is what the description beside it says (`told_beside`), then its
+// files (tags, the metadata of an e-book), then its name and those of the folders above it. The
+// folders read come into `folders`.
 tal::Task<std::vector<BookFound>> books_read(tal::Port<tal::fs::Files> files, tal::fs::Entry entry, Holding holding, std::vector<std::string> above, bool shelved, int now,
                                              std::vector<tal::fs::Entry>& folders) {
     if (folder_like(entry)) co_return co_await folder_read(files, entry.where, holding, above, shelved, now, deepest, folders);
@@ -606,6 +762,21 @@ tal::Task<std::vector<BookFound>> books_read(tal::Port<tal::fs::Files> files, ta
         if (part || words_key(folder.title) == words_key(found.book.title.empty() ? book_named(entry.where.stem(), above, now).title : found.book.title)) {
             found.book = named_so(std::move(found.book), part ? std::string_view{its} : entry.where.stem(), outer, shelved, now, found.guessed);
             found.book = completed(std::move(found.book), folder);
+            made.push_back(std::move(found));
+
+            co_return made;
+        }
+
+        // Under a title of its own it is still of the book the description in the folder names.
+        const tal::Path within = disc_named(above.back()) ? entry.where.parent().parent() : entry.where.parent();
+
+        for (const std::string_view named : {std::string_view{"metadata.opf"}, std::string_view{"content.opf"}}) {
+            const std::string text = co_await text_there(files, within / named);
+            const std::optional<BookDescription> described = opf_read(text, now);
+
+            if (!described || words_key(described->book.title) != words_key(folder.title)) continue;
+
+            found.book = named_so(described->own ? described->book : completed(described->book, found.book), its, outer, shelved, now, found.guessed);
             made.push_back(std::move(found));
 
             co_return made;
@@ -753,9 +924,11 @@ Recognized book_recognized(const tal::Path& root, const BookFound& found, const 
     made.length = recorded ? (length.count() > 0 ? clock_of(std::chrono::duration_cast<std::chrono::seconds>(length)) : std::string{})
                            : said::books::files(found.formats.size(), std::to_string(found.formats.size()));
 
+    if (recorded) made.order = part_order(found.parts);
+
     if (recorded && length.count() > 0) made.duration = std::chrono::duration_cast<std::chrono::seconds>(length);
 
-    made.book = ShelvedBook{book.series, book.volume, book.narrator, place.folder, place.stem};
+    made.book = ShelvedBook{book.series, book.volume, book.narrator, place.folder, place.stem, found.own, found.torn};
 
     // A part alone lies in its place in the folder of its book, whatever its number there.
     if (!found.foldered && found.parts.size() == 1)
@@ -825,6 +998,73 @@ Book book_of(const Recognized& known) {
     return made;
 }
 
+// The book `known`, a single one, named `as` and laid out anew by `library`: to be moved there, or
+// in place already; its author in the folder he has in the library (`authors`), told apart from
+// another recording by its narrator when it was.
+Recognized book_renamed(Recognized known, const Library& library, const Book& as, const AuthorFolders& authors) {
+    if (!known.book || known.inside.empty()) return known;
+
+    const bool told_apart = library.server != Server::audiobookshelf && known.book->folder.ends_with('}');
+    BookPlace place = book_placed(as, library.holding, library.server, told_apart);
+
+    if (const auto its = authors.find(author_key(as.author)); its != authors.end()) place.folder = its->second + place.folder.substr(file_safe(as.author).size());
+
+    known.name.title = as.title;
+    known.name.year = as.year;
+    known.artist = as.author;
+    known.book->series = as.series;
+    known.book->volume = as.volume;
+    known.book->narrator = as.narrator;
+    replaced(known, place);
+
+    return known;
+}
+
+// What a decision about the book at `where` in the library at `root` is kept by: its place there.
+std::string book_decision_key(const tal::Path& root, const tal::Path& where) { return "book:" + tal::text::folded(under(root, where)); }
+
+// `known`, the book at `where` in the library at `root`, under the name the person gave it there
+// before (`book_decision_key`), whatever its files say, unless twa wrote its name beside it;
+// anything else as it is.
+Recognized book_decided(Recognized known, const tal::Path& root, const tal::Path& where, const Library& library, const Decisions& decisions, const AuthorFolders& authors, int now) {
+    if (decisions.empty() || !known.book || known.book->described || known.albums > 0 || !where.within(root)) return known;
+
+    const auto decided = decisions.find(book_decision_key(root, where));
+
+    if (decided == decisions.end()) return known;
+
+    const std::optional<Book> as = book_typed(decided->second.title, now);
+
+    return as ? book_renamed(std::move(known), library, *as, authors) : known;
+}
+
+// The one book `entry` is, a file or a folder of the library `library` at `root`, as its card shows
+// it: what was read of it and how it lies; none for a folder of more, or of none.
+tal::Task<std::optional<BookThere>> book_there(tal::Port<tal::fs::Files> files, tal::Path root, Library library, tal::fs::Entry entry, int now) {
+    if (!entry.where.within(root) || entry.where.same(root)) co_return std::nullopt;
+
+    std::vector<std::string> above;
+    std::vector<tal::fs::Entry> folders;
+
+    for (tal::Path up = entry.where.parent(); up.within(root) && !up.same(root); up = up.parent()) above.insert(above.begin(), std::string{up.name()});
+
+    std::vector<BookFound> found = co_await books_read(files, entry, library.holding, above, true, now, folders);
+
+    if (found.size() != 1) co_return std::nullopt;
+
+    const AuthorFolders authors = co_await author_folders(files, root);
+    Decisions decisions;
+
+    try {
+        if (const std::optional<tal::Bytes> kept = co_await files->read(root / den / decisions_file)) decisions = decisions_read(tal::text::of(*kept));
+    } catch (const tal::Trouble&) {
+    }
+
+    Recognized known = book_decided(book_recognized(root, found.front(), library, authors, false), root, found.front().where, library, decisions, authors, now);
+
+    co_return BookThere{std::move(found.front()), std::move(known)};
+}
+
 // The book `known` under the name `given` typed by hand (`book_typed`), laid out anew by `library`:
 // to be moved there, or in place already. None for a name without an author or a title, and for
 // what is no single book.
@@ -833,15 +1073,7 @@ std::optional<Recognized> book_retitled(Recognized known, const Library& library
 
     if (!book || !known.book || known.albums > 0 || known.inside.empty()) return std::nullopt;
 
-    known.name.title = book->title;
-    known.name.year = book->year;
-    known.artist = book->author;
-    known.book->series = book->series;
-    known.book->volume = book->volume;
-    known.book->narrator = book->narrator;
-    replaced(known, book_placed(*book, library.holding, library.server, false));
-
-    return known;
+    return book_renamed(std::move(known), library, *book, {});
 }
 
 // The place in the library of `library` at `root` where the book `known`, coming in, is already,

@@ -75,16 +75,17 @@ private:
     std::vector<std::vector<tal::Entry>> rows_;
 };
 
-// The choices of a library, in the class "library", the same where it is founded and in its options:
-// what it holds (films and series, music, memories); for films and music the server whose layout of
-// names it keeps (Jellyfin, Plex, Kodi) and whether descriptions go to NFO files, for memories the
-// layout of their folders (by days, months or events, or in place), whether they are named by the
-// moment they were taken and whether their dates set right are written; then the review: whether
-// what is certain is carried without a plan, of music whether the tags of the release chosen are
-// written (`retag`), of films and music what it reports, under a line of its own (`Reports`, the
-// albums only of music); the threshold of choosing
-// alone (off, 70, 80, 90%) where sources are asked, of films and music; last the days of the
-// library's trash. Each group under its heading, with why where it was guessed; the groups of
+// The choices of a library, in the class "library", the same where it is founded and in its
+// options: what it holds (films and series, music, memories); for films and music the server whose
+// layout of names it keeps (Jellyfin, Plex, Kodi) and whether descriptions go to NFO files, for
+// books theirs (Audiobookshelf, Jellyfin, Plex, Kavita) and whether covers and OPF files are
+// written, for memories the layout of their folders (by days, months or events, or in place),
+// whether they are named by the moment they were taken and whether their dates set right are
+// written; then the review: whether what is certain is carried without a plan, of music whether the
+// tags of the release chosen are written (`retag`), of films, music and books what it reports,
+// under a line of its own (`Reports`, what is uneven only of music and books); the threshold of
+// choosing alone (off, 70, 80, 90%) where sources are asked, of all but memories; last the days of
+// the library's trash. Each group under its heading, with why where it was guessed; the groups of
 // another kind are not shown, their choices kept. Space, Enter or a pick changes a choice and tells
 // `LibraryChosen`.
 LibraryChoices::LibraryChoices() : rows_(std::make_shared<Rows>()) {
@@ -162,6 +163,14 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
                 case Server::kodi: break;
             }
         }
+
+        // Kavita reads what is inside the files alone.
+        if (library_.server != Server::kavita) {
+            const bool described = library_.server != Server::plex;
+
+            lines_.push_back(Line{std::nullopt, said::library::description(), {}});
+            lines_.push_back(Line{Pick::nfo, described ? said::library::book_files() : said::library::book_cover(), described ? said::library::nfo_hint() : std::string{}});
+        }
     } else {
         lines_.push_back(Line{std::nullopt, said::library::server(), said::library::server_hint()});
         lines_.push_back(Line{Pick::jellyfin, "Jellyfin", server_why_, true});
@@ -180,7 +189,17 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
         lines_.push_back(Line{std::nullopt, said::library::reports(), {}, false, true});
         lines_.push_back(Line{Pick::report_misplaced, said::library::report_misplaced(), {}});
 
-        if (!books) {
+        if (books) {
+            const bool recorded = library_.holding == Holding::audiobooks;
+
+            if (recorded || library_.server != Server::kavita) {
+                lines_.push_back(Line{Pick::report_missing, recorded ? said::library::report_missing_audiobooks() : said::library::report_missing_ebooks(), {}});
+                lines_.push_back(Line{Pick::report_narrow, said::library::report_narrow_cover(), said::library::report_narrow_hint()});
+            }
+
+            if (recorded) lines_.push_back(Line{Pick::report_albums, said::library::report_audiobooks(), said::library::report_audiobooks_hint()});
+            else lines_.push_back(Line{Pick::report_albums, said::library::report_ebooks(), said::library::report_ebooks_hint()});
+        } else {
             lines_.push_back(Line{Pick::report_missing, said::library::report_missing(), {}});
             lines_.push_back(Line{Pick::report_narrow, said::library::report_narrow(), said::library::report_narrow_hint()});
         }
@@ -209,7 +228,7 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
         lines_.push_back(Line{Pick::titling_original, said::library::titling_original(), {}, true});
     }
 
-    if (!memories && !books) {
+    if (!memories) {
         lines_.push_back(Line{std::nullopt, said::library::choosing(), said::library::choosing_hint()});
         lines_.push_back(Line{Pick::choose_off, said::library::choosing_off(), {}, true});
 

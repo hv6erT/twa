@@ -262,7 +262,9 @@ private:
 
     void show_listing();
 
-    [[nodiscard]] std::vector<std::shared_ptr<Source>> consulted(bool music) const;
+    [[nodiscard]] std::vector<std::shared_ptr<Source>> consulted(Subject subject) const;
+
+    [[nodiscard]] std::vector<std::shared_ptr<Source>> asked_when_weighed(Holding holding) const;
 
     void apply_skin();
 

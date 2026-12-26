@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "tal/clock.hpp"
@@ -16,6 +17,7 @@
 #include "tal/task.hpp"
 
 #include "evidence.hpp"
+#include "editions.hpp"
 #include "sources.hpp"
 
 namespace twa {
@@ -91,6 +93,15 @@ struct Consulted {
 
 [[nodiscard]] Candidate merged(Candidate one, const Candidate& other);
 
+struct BooksHeard {
+    std::vector<BookEdition> editions{};
+    std::vector<std::pair<std::string, std::size_t>> answered{};
+    std::vector<std::string> silent{};
+    std::string why{};
+
+    friend bool operator==(const BooksHeard&, const BooksHeard&) = default;
+};
+
 class Inquiry {
 public:
     Inquiry(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<std::shared_ptr<Source>> sources, tal::Port<tal::Clock> clock = {});
@@ -131,6 +142,8 @@ public:
     [[nodiscard]] tal::Task<std::string> person_named(Identity person, std::chrono::days fresh);
 
     [[nodiscard]] tal::Task<std::vector<StudioAlbum>> discography(std::string artist, std::chrono::days fresh);
+
+    [[nodiscard]] tal::Task<BooksHeard> books(BookAsked asked);
 
     [[nodiscard]] tal::Task<void> keep();
 
