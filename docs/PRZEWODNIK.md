@@ -534,12 +534,23 @@ się po lektorze i długości. Alt+R otwiera pola autora, tytułu, roku, cyklu, 
 nadana z ręki zostaje, nawet gdy tagi mówią co innego.
 
 Do folderu książki twa dopisuje okładkę (z tagów, z pliku EPUB albo z Open Library) i opis OPF,
-który czyta Audiobookshelf i Jellyfin; Pleksowi samą okładkę, Kavicie nic. Opisu innego programu nie
-zmienia. Wyłącza to przełącznik w opcjach biblioteki.
+który czyta Audiobookshelf, a przy ebookach także Jellyfin; Pleksowi samą okładkę, Kavicie nic. Opisu
+innego programu nie zmienia. Wyłącza to przełącznik w opcjach biblioteki.
+
+Jellyfin (audiobooki), Plex i Kavita znają książkę z samych plików. „Poprawiaj tagi” w opcjach
+biblioteki zapisuje w nagraniach (MP3, M4B, M4A, FLAC, Ogg, Opus) tytuł jako album, autora jako
+wykonawcę albumu, lektora jako kompozytora, rok oraz cykl i tom w polach SERIES i SERIES-PART, a
+numery części tam, gdzie ich brak; tytuły rozdziałów, okładki i inne pola zostają. „Poprawiaj
+metadane w EPUB” zapisuje w pliku EPUB tytuł, autora, cykl i tom. Dzieje się to przy wrzucaniu i w
+przeglądzie, zawsze w pliku w bibliotece: kopiowany oryginał zostaje, jaki był. Ctrl+Z przywraca tagi,
+a EPUB w całości, bo poprzedni plik leży w koszu biblioteki. EPUB z zabezpieczeniem albo podpisem oraz
+MOBI, AZW3 i PDF zostają bez zmian. Oba przełączniki są na początku wyłączone.
 
 Przegląd (Alt+U) zgłasza brak okładki, opisu albo lektora, za wąską okładkę, luki i powtórzenia
-części, nagranie krótsze niż w katalogu i tę samą książkę w dwóch miejscach. Alt+I na książce otwiera
-jej kartę: okładkę, wydania, części z czasami albo formaty i pliki.
+części, nagranie krótsze niż w katalogu i tę samą książkę w dwóch miejscach, a gdy biblioteka poprawia
+tagi, także książki, których pliki mówią co innego niż ich nazwa („inne tagi”). Alt+I na książce
+otwiera jej kartę: okładkę, wydania, tagi teraz i po zapisie, części z czasami albo formaty i pliki;
+Ctrl+S zapisuje w niej tagi także wtedy, gdy przełącznik jest wyłączony.
 
 Ta sama książka z innym lektorem to osobne nagranie; w układzie Jellyfina i Pleksa lektor wchodzi
 wtedy do nazwy folderu. Ebook w nowym formacie staje obok tych, które są; o ten sam format i o to

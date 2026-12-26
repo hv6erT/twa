@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdlib>
 #include <iterator>
+#include <map>
 #include <set>
 #include <tuple>
 #include <utility>
@@ -14,6 +15,7 @@
 #include "tal/trouble.hpp"
 
 #include "bookshelf.hpp"
+#include "booktags.hpp"
 #include "evidence.hpp"
 #include "item.hpp"
 
@@ -1234,8 +1236,19 @@ tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Libra
 
                 trace.before.tags = tags_before(held, edit);
                 trace.after.tags = edit;
-                made.before.push_back(std::move(trace));
+                made.after.push_back(std::move(trace));
             }
+        }
+
+        if (one.tagging) {
+            const tal::Path base = base_of(one);
+            std::vector<std::pair<tal::Path, std::string>> inside;
+
+            for (const auto& [from, to] : one.known.inside) inside.emplace_back(placed_under(base, from), to);
+
+            std::vector<Operation::Trace> steps = co_await book_tagging(files, std::move(inside), *one.tagging, now);
+
+            made.after.insert(made.after.end(), std::make_move_iterator(steps.begin()), std::make_move_iterator(steps.end()));
         }
 
         Nested nested;
@@ -1488,6 +1501,47 @@ tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Libra
 
 }
 
+namespace {
+
+// The steps after the entries in `made`, noted on the files as they come, set on those files where
+// they go in the library at `root`, so that what they came from stays as it was; one on a file that
+// goes nowhere (skipped, kept out, put aside) goes with it, one on a file of the library that stays
+// where it is stays on that. The EPUB files they write anew get their places in the trash
+// (`keep_packages`), at the moment of `clock`.
+void settle_after(Operation::Shelving& made, const tal::Path& root, const tal::Port<tal::Clock>& clock, std::set<std::string>& noted) {
+    std::map<std::string, tal::Path> places;
+    std::set<std::string> gone;
+
+    if (made.after.empty()) return;
+
+    for (const Operation::Placing& one : made.placings) places.emplace(one.source.where.text(), one.to);
+
+    for (const Operation::Trace& one : made.before)
+        if (one.deed == Operation::Deed::moved || one.deed == Operation::Deed::trashed) gone.insert(one.from.text());
+
+    const auto leaves = [&gone](tal::Path where) {
+        for (; !where.empty() && !where.same(where.parent()); where = where.parent())
+            if (gone.contains(where.text())) return true;
+
+        return false;
+    };
+
+    std::vector<Operation::Trace> after;
+
+    for (Operation::Trace& one : made.after) {
+        if (const auto placed = places.find(one.from.text()); placed != places.end()) one.from = placed->second;
+        else if (!one.from.within(root) || leaves(one.from)) continue;
+
+        one.to = one.from;
+        after.push_back(std::move(one));
+    }
+
+    made.after = std::move(after);
+    keep_packages(made.after, root, clock, noted);
+}
+
+}
+
 // The steps that carry `arrivals` into the library at `root` (of `library`), copied or moved
 // (`kind`), as the queue takes them (`Operation::Shelving`): the folders of the targets made; a
 // film the one coming replaces put aside into the library's trash with the files of its name; one
@@ -1502,7 +1556,9 @@ tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Libra
 // files that furnish them (`furnish`), but for those skipped or thrown away. A move takes away
 // the folders it leaves empty. The year `now` bounds the years of names, `clock` stamps what is
 // put aside. An album with a release to retag by (`Arrival::retag`) has the tags of its tracks
-// written from it first, each an altered step that keeps the tags before it. Items of the library
+// written from it, and a book to be tagged (`Arrival::tagging`) those of its recordings and the
+// packages of its EPUB files, once they are in the library, never in the files they came from
+// (`settle_after`): each an altered step that keeps what was before it. Items of the library
 // itself under review (`reviewed`):
 // one in its place stays there (the copy of it it replaces put aside), one thrown away, and junk
 // (`junk`), go into the library's trash, and one that moves takes away the folders above it it
@@ -1535,6 +1591,7 @@ tal::Task<Operation::Shelving> shelving_of(tal::Port<tal::fs::Files> files, tal:
     co_await sieve(files, root, std::move(rules), memory, moving, made, noted, seen, retargeted, moving && !reviewed, clock);
     adds.insert(adds.end(), std::make_move_iterator(lists.begin()), std::make_move_iterator(lists.end()));
     co_await furnish(files, root, kind == Operation::Kind::move, std::move(adds), clock, made, noted);
+    settle_after(made, root, clock, noted);
 
     co_return made;
 }

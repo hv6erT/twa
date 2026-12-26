@@ -224,6 +224,9 @@ void AlbumCard::relook() {
     if (entry_) show(entry_);
 }
 
+// Whether `file` is of the entry shown.
+bool AlbumCard::showing(const tal::Path& file) const { return entry_ && (file.same(entry_->where) || file.within(entry_->where)); }
+
 // The album card fits a folder of a library of music; while it writes, any.
 bool AlbumCard::fitting(const FolderCard& source) const { return busy() || source.music(); }
 

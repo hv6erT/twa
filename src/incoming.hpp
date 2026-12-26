@@ -20,6 +20,7 @@
 #include "tal/task.hpp"
 
 #include "albums.hpp"
+#include "books.hpp"
 #include "library.hpp"
 #include "operations.hpp"
 #include "origin.hpp"
@@ -135,6 +136,7 @@ struct Arrival {
     bool junk = false;
     std::vector<tal::Path> aside{};
     std::optional<AlbumRelease> retag{};
+    std::optional<Book> tagging{};
     bool removed = false;
 };
 

@@ -8,6 +8,7 @@
 #include "tal/bytes.hpp"
 #include "tal/meta.hpp"
 
+#include "bookpackage.hpp"
 #include "library.hpp"
 
 namespace twa {
@@ -31,6 +32,7 @@ struct BookDescription {
     std::string isbn{};
     std::string cover{};
     bool own = false;
+    std::string creators{};
 
     friend bool operator==(const BookDescription&, const BookDescription&) = default;
 };
@@ -74,6 +76,8 @@ struct BookPlace {
 [[nodiscard]] std::optional<BookDescription> opf_read(std::string_view text, int now);
 
 [[nodiscard]] std::string opf_written(const BookDescription& one);
+
+[[nodiscard]] std::optional<std::string> opf_rewritten(std::string_view text, const BookPackage& as);
 
 [[nodiscard]] std::optional<Book> mobi_read(const tal::Bytes& head, int now);
 

@@ -547,14 +547,26 @@ author, the title, the year, the series, the volume and the narrator. A name giv
 even where the tags say another.
 
 Into the folder of a book twa writes its cover (from the tags, the EPUB file or Open Library) and an
-OPF description, which Audiobookshelf and Jellyfin read; for Plex the cover alone, for Kavita
-nothing. A description of another program is left as it is. A switch in the options of the library
-turns this off.
+OPF description, which Audiobookshelf reads, and Jellyfin of e-books; for Plex the cover alone, for
+Kavita nothing. A description of another program is left as it is. A switch in the options of the
+library turns this off.
+
+Jellyfin (audiobooks), Plex and Kavita know a book by its files alone. "Correct the tags" in the
+options of the library writes into recordings (MP3, M4B, M4A, FLAC, Ogg, Opus) the title as the
+album, the author as the artist of the album, the narrator as the composer, the year, the series and
+the volume as the fields SERIES and SERIES-PART, and the numbers of the parts where there are none;
+the titles of chapters, the covers and other fields stay. "Correct the metadata in EPUB" writes the
+title, the author, the series and the volume into an EPUB file. This is done as books come in and in
+the review, always in the file in the library: an original copied stays as it was. Ctrl+Z restores
+the tags, and an EPUB whole, for the file it was lies in the library's trash. An EPUB protected or
+signed, and MOBI, AZW3 and PDF, stay as they are. Both switches are off at first.
 
 The review (Alt+U) reports a missing cover, description or narrator, a cover too narrow, gaps and
-repeats among the parts, a recording shorter than in the catalogue and the same book in two places.
-Alt+I on a book opens its card: the cover, the editions, the parts with their lengths or the formats,
-and the files.
+repeats among the parts, a recording shorter than in the catalogue and the same book in two places,
+and, where the library corrects tags, books whose files say another thing than their name ("other
+tags"). Alt+I on a book opens its card: the cover, the editions, the tags now and once written, the
+parts with their lengths or the formats, and the files; Ctrl+S writes the tags there even where the
+switch is off.
 
 The same book by another narrator is a recording of its own; in the layout of Jellyfin and Plex the
 narrator then goes into the name of the folder. An e-book in a new format goes beside those there;

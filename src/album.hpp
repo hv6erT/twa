@@ -106,6 +106,8 @@ public:
 
     void relook();
 
+    [[nodiscard]] bool showing(const tal::Path& file) const;
+
     void toggle_best();
 
 protected:

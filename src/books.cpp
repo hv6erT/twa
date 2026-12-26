@@ -8,6 +8,7 @@
 #include <iterator>
 #include <map>
 #include <regex>
+#include <set>
 #include <utility>
 
 #include "tal/path.hpp"
@@ -331,6 +332,206 @@ std::string local_attribute(const tal::xml::Node& node, std::string_view name) {
     return {};
 }
 
+// The prefix of the name of `node` with its colon ("dc:"), or empty.
+std::string prefix_of(const tal::xml::Node& node) { return node.name.substr(0, node.name.size() - local(node).size()); }
+
+// Whether `one` is the entry of a package that says something more of the entry `id` of it.
+bool says_more(const tal::xml::Node& one, const std::string& id) { return local(one) == "meta" && !id.empty() && local_attribute(one, "refines") == "#" + id; }
+
+// The numbers of the entries `one` and all in it have.
+void gather_ids(const tal::xml::Node& one, std::set<std::string>& into) {
+    if (std::string id = local_attribute(one, "id"); !id.empty()) into.insert(std::move(id));
+
+    for (const tal::xml::Node& child : one.children) gather_ids(child, into);
+}
+
+// The metadata of a package as it is changed entry by entry: those told apart by their place, what
+// refines one going with it.
+class PackageMetadata {
+public:
+    PackageMetadata(tal::xml::Node& package, tal::xml::Node& metadata) : package_(package), metadata_(metadata) {}
+
+    // The title said to be `title`: the first that says anything takes it, or a new one.
+    void say_title(const std::string& title) {
+        for (tal::xml::Node& one : metadata_.children) {
+            if (local(one) != "title") continue;
+
+            const std::string held = spaced(tal::xml::text(one));
+
+            if (held.empty()) continue;
+
+            if (held != title) tal::xml::set_text(one, title);
+
+            return;
+        }
+
+        metadata_.children.push_back(told("title", title));
+    }
+
+    // The authors said to be `authors`: those there take their names in turn, without the form they
+    // were sorted by; those too many go, those too few come after them.
+    void say_authors(const std::vector<std::string>& authors) {
+        std::vector<tal::xml::Node> kept;
+        std::vector<std::string> gone;
+        std::vector<std::string> renamed;
+        std::size_t next = 0;
+        std::size_t after = 0;
+
+        for (tal::xml::Node& one : metadata_.children) {
+            const bool author = local(one) == "creator" && of_author(one);
+
+            if (author && next == authors.size()) {
+                gone.push_back(local_attribute(one, "id"));
+
+                continue;
+            }
+
+            if (author) {
+                tal::xml::set_text(one, authors[next++]);
+                std::erase_if(one.attributes, [](const tal::xml::Attribute& held) { return held.name.ends_with("file-as"); });
+                renamed.push_back(local_attribute(one, "id"));
+            }
+
+            kept.push_back(one);
+
+            if (author) after = kept.size();
+        }
+
+        if (after == 0) after = kept.size();
+
+        for (; next < authors.size(); ++next, ++after) kept.insert(kept.begin() + static_cast<std::ptrdiff_t>(after), told("creator", authors[next]));
+
+        metadata_.children = std::move(kept);
+
+        for (const std::string& id : gone) forget(id, {});
+
+        for (const std::string& id : renamed) forget(id, "file-as");
+    }
+
+    // The series said to be `series`, its volume `volume`, as Calibre says it, and in an EPUB 3 as
+    // that does too.
+    void say_series(const std::string& series, const std::string& volume) {
+        note("calibre:series", series);
+        note("calibre:series_index", volume);
+
+        if (local_attribute(package_, "version").starts_with('3')) collect(series, volume);
+    }
+
+private:
+    // Whether the creator `one` is an author: in that role, or in none.
+    [[nodiscard]] bool of_author(const tal::xml::Node& one) const {
+        std::string role = tal::text::lowered(local_attribute(one, "role"));
+
+        if (role.empty())
+            for (const tal::xml::Node& other : metadata_.children)
+                if (says_more(other, local_attribute(one, "id")) && local_attribute(other, "property") == "role") role = tal::text::lowered(spaced(tal::xml::text(other)));
+
+        return role.empty() || role == "aut";
+    }
+
+    // What refines the entry `id` goes: its `property`, or all of it for none.
+    void forget(const std::string& id, std::string_view property) {
+        std::erase_if(metadata_.children, [&](const tal::xml::Node& one) { return says_more(one, id) && (property.empty() || local_attribute(one, "property") == property); });
+    }
+
+    // A new entry of Dublin Core named `name` that says `text`, its namespace with it where the
+    // package gives it no prefix.
+    [[nodiscard]] tal::xml::Node told(std::string_view name, const std::string& text) const {
+        constexpr std::string_view dublin_core = "http://purl.org/dc/elements/1.1/";
+        std::string prefix;
+        tal::xml::Node made;
+
+        for (const tal::xml::Node* holder : {&metadata_, &package_})
+            for (const tal::xml::Attribute& one : holder->attributes)
+                if (prefix.empty() && one.value == dublin_core && one.name.starts_with("xmlns:")) prefix = one.name.substr(6);
+
+        made.name = (prefix.empty() ? std::string{"dc"} : prefix) + ":" + std::string{name};
+
+        if (prefix.empty()) made.attributes.push_back({"xmlns:dc", std::string{dublin_core}});
+
+        tal::xml::set_text(made, text);
+
+        return made;
+    }
+
+    // The entry of EPUB 2 named `name` said to be `content`; without a content it goes.
+    void note(std::string_view name, const std::string& content) {
+        const auto named = [name](const tal::xml::Node& one) { return local(one) == "meta" && local_attribute(one, "name") == name; };
+        const auto found = std::find_if(metadata_.children.begin(), metadata_.children.end(), named);
+
+        if (content.empty()) {
+            std::erase_if(metadata_.children, named);
+        } else if (found != metadata_.children.end()) {
+            if (local_attribute(*found, "content") != content) tal::xml::set_attribute(*found, "content", content);
+        } else {
+            tal::xml::Node made;
+
+            made.name = prefix_of(metadata_) + "meta";
+            made.attributes = {{"name", std::string{name}}, {"content", content}};
+            metadata_.children.push_back(std::move(made));
+        }
+    }
+
+    // The series of the book as EPUB 3 says it: the collection it belongs to that is a series (or
+    // is not told apart) takes its name and its volume, or a new one says them.
+    void collect(const std::string& series, const std::string& volume) {
+        std::string id;
+
+        for (tal::xml::Node& one : metadata_.children) {
+            if (local(one) != "meta" || local_attribute(one, "property") != "belongs-to-collection") continue;
+
+            const std::string its = local_attribute(one, "id");
+            const auto kind = std::find_if(metadata_.children.begin(), metadata_.children.end(), [&its](const tal::xml::Node& other) { return says_more(other, its) && local_attribute(other, "property") == "collection-type"; });
+
+            if (kind != metadata_.children.end() && spaced(tal::xml::text(*kind)) != "series") continue;
+
+            id = its.empty() ? free_id() : its;
+
+            if (its.empty()) tal::xml::set_attribute(one, "id", id);
+
+            if (spaced(tal::xml::text(one)) != series) tal::xml::set_text(one, series);
+
+            break;
+        }
+
+        if (id.empty()) {
+            id = free_id();
+            metadata_.children.push_back(property({{"property", "belongs-to-collection"}, {"id", id}}, series));
+            metadata_.children.push_back(property({{"refines", "#" + id}, {"property", "collection-type"}}, "series"));
+        }
+
+        forget(id, "group-position");
+
+        if (!volume.empty()) metadata_.children.push_back(property({{"refines", "#" + id}, {"property", "group-position"}}, volume));
+    }
+
+    // An entry of EPUB 3 with `attributes` that says `text`.
+    [[nodiscard]] tal::xml::Node property(std::vector<tal::xml::Attribute> attributes, const std::string& text) const {
+        tal::xml::Node made;
+
+        made.name = prefix_of(metadata_) + "meta";
+        made.attributes = std::move(attributes);
+        tal::xml::set_text(made, text);
+
+        return made;
+    }
+
+    // A number no entry of the package has.
+    [[nodiscard]] std::string free_id() const {
+        std::set<std::string> held;
+        std::string made = "series";
+
+        gather_ids(package_, held);
+
+        for (int number = 2; held.contains(made); ++number) made = "series-" + std::to_string(number);
+
+        return made;
+    }
+
+    tal::xml::Node& package_;
+    tal::xml::Node& metadata_;
+};
+
 // The number at `at` of `head`, `size` bytes with the highest first, or none past its end.
 std::optional<std::uint32_t> number_at(const tal::Bytes& head, std::size_t at, std::size_t size) {
     if (at > head.size() || head.size() - at < size) return std::nullopt;
@@ -606,9 +807,9 @@ std::string package_named(std::string_view text) {
 // The book an OPF package `text` describes (inside an EPUB, or beside a book as Calibre writes it):
 // its title, its creators in the role of the author or in none, its narrators, the year of its
 // publication, and its series as Calibre says it (`calibre:series`) or as EPUB 3 does
-// (`belongs-to-collection`); its publisher, language and ISBN, the picture of its cover inside an EPUB
-// (by its place there, relative to the package), and whether twa wrote it (`opf_written`). None for
-// what is no such package.
+// (`belongs-to-collection`); its publisher, language and ISBN, the picture of its cover inside an
+// EPUB (by its place there, relative to the package), whether twa wrote it (`opf_written`), and its
+// authors word for word. None for what is no such package.
 std::optional<BookDescription> opf_read(std::string_view text, int now) {
     tal::xml::Document document;
 
@@ -656,7 +857,10 @@ std::optional<BookDescription> opf_read(std::string_view text, int now) {
             if (role.empty()) role = tal::text::lowered(refining(one, "role"));
 
             if (role == "nrt") narrators.push_back(value);
-            else if (name == "creator" && (role.empty() || role == "aut")) authors.push_back(author_tidied(value));
+            else if (name == "creator" && (role.empty() || role == "aut")) {
+                authors.push_back(author_tidied(value));
+                described.creators += (described.creators.empty() ? "" : ", ") + value;
+            }
         } else if (name == "publisher" && described.publisher.empty()) {
             described.publisher = value;
         } else if (name == "language" && described.language.empty()) {
@@ -762,6 +966,29 @@ std::string opf_written(const BookDescription& one) {
     note("generator", std::string{opf_generator});
     package.children.push_back(std::move(metadata));
     document.nodes = {std::move(declaration), std::move(package)};
+
+    return tal::xml::written(document);
+}
+
+// The OPF package `text` of an EPUB saying `as` in place of what it says of its title, its authors
+// and its series: only what differs is written, what `as` leaves empty stays as it was, and so does
+// the rest of the package. None for what is no such package.
+std::optional<std::string> opf_rewritten(std::string_view text, const BookPackage& as) {
+    const std::optional<BookDescription> told = opf_read(text, 9999);
+
+    if (!told) return std::nullopt;
+
+    tal::xml::Document document = tal::xml::parsed(text);
+    tal::xml::Node& package = *tal::xml::root(document);
+    tal::xml::Node& metadata = *std::find_if(package.children.begin(), package.children.end(), [](const tal::xml::Node& one) { return one.kind == tal::xml::Kind::element && local(one) == "metadata"; });
+    PackageMetadata changed{package, metadata};
+    const Book& book = told->book;
+
+    if (!as.title.empty() && as.title != book.title) changed.say_title(as.title);
+
+    if (!as.author.empty() && as.author != told->creators) changed.say_authors(parted(as.author, ", "));
+
+    if (!as.series.empty() && (as.series != book.series || (!as.volume.empty() && as.volume != book.volume))) changed.say_series(as.series, as.volume);
 
     return tal::xml::written(document);
 }

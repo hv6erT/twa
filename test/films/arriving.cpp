@@ -2194,6 +2194,45 @@ TRIAL("Arriving: an album carried in with its tags written from its release, and
     }
 }
 
+// An album copied into a library that corrects tags: the tags go into the tracks in the library,
+// and those it came from stay as they were, byte for byte.
+TRIAL("Arriving: an album copied in with its tags written leaves what it came from alone") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    twa::Library library{twa::Holding::music};
+    twa::AlbumRelease release;
+    twa::Arrival coming;
+
+    library.retag = true;
+    desk.make_folder("/Muzyka");
+    tal::wait(desk.loop, twa::found_library(files, Path{"/Muzyka"}, library));
+    desk.make_folder("/P/rip");
+    desk.write_file("/P/rip/track01.mp3", twa::trial::mp3({}, 201000ms));
+
+    const std::optional<tal::Bytes> was = tal::wait(desk.loop, desk.memory->read(Path{"/P/rip/track01.mp3"}));
+
+    release.id = "r";
+    release.title = "OK Computer";
+    release.artist = "Radiohead";
+    release.first_year = 1997;
+    release.tracks.push_back(twa::Released{.number = 1, .title = "Airbag"});
+    coming.entry = tal::wait(desk.loop, desk.memory->look(Path{"/P/rip"})).value();
+    coming.known = twa::album_named(Path{"/Muzyka"}, Path{"/P/rip"}, twa::retagged(tal::wait(desk.loop, twa::album_tracks(files, Path{"/P/rip"}, 2026)), release), {}, 2026);
+    coming.retag = release;
+
+    twa::Operations queue;
+    const std::shared_ptr<twa::Operation> made =
+        queue.shelve(twa::Operation::Kind::copy, files, tal::wait(desk.loop, twa::shelving_of(files, Path{"/Muzyka"}, library, twa::Operation::Kind::copy, {coming}, twa::Options{}.vetting(), std::make_shared<twa::SieveMemory>(), 2026)));
+
+    QUIETED(desk.loop);
+    SAME(made->stage(), twa::Stage::done);
+    OUGHT(tal::wait(desk.loop, desk.memory->read(Path{"/P/rip/track01.mp3"})) == was);
+
+    const Path placed{"/Muzyka/Radiohead/OK Computer (1997)/01 - Airbag.mp3"};
+
+    SAME(twa::track_of(placed, tal::wait(desk.loop, tal::meta::described(placed, files)), 2026).title, std::string{"Airbag"});
+}
+
 // W10f. What the person decided is remembered in the library (decisions.json), by the name and the
 // size of the film, under the name it came with and the one it was given, as the review of the
 // library meets it in its place; the same film coming again is given it at once, its chip saying

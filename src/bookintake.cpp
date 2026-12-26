@@ -10,6 +10,7 @@
 
 #include "books.hpp"
 #include "bookshelf.hpp"
+#include "booktags.hpp"
 #include "editions.hpp"
 #include "intake.hpp"
 #include "options.hpp"
@@ -461,6 +462,17 @@ tal::Task<void> Intake::find_book_adds(Item one, Furnished& made) {
     const std::string from = described ? said::intake::book_from_name() : one.book && one.book->edition ? said::intake::book_from(source_named(one.book->heard.editions[*one.book->edition].source)) : said::intake::book_from_files();
 
     made.adds.push_back(Furnishing{there / named, tal::bytes(opf_written(wanted)), from, described && !arrives ? old->where : tal::Path{}, arrives ? old->where : tal::Path{}});
+}
+
+// What the files of the book `one` are to say otherwise of it once it is carried in, where the
+// library corrects tags (`Library::retag`): nothing for one kept out, for a folder of more books
+// and for a book without an author or a title.
+BookChanges Intake::tags_changed(const Item& one) const {
+    if (!library_.retag || !of_books(library_.holding) || one.kept != Kept::none || !one.known.book || one.known.albums > 0) return {};
+
+    const Book book = book_of(one.known);
+
+    return book.author.empty() || book.title.empty() ? BookChanges{} : book_changes(one.known.book->tags, book);
 }
 
 // What the person decided of the book `one`, or twa itself as it goes in where nothing beside it

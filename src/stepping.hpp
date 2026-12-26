@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -27,6 +28,8 @@ struct TidyStep {
     bool done = false;
     bool skipped = false;
     bool noted = false;
+    Alteration was{};
+    Alteration as{};
 
     friend bool operator==(const TidyStep&, const TidyStep&) = default;
 };
@@ -36,6 +39,8 @@ struct TidyLog {
     std::vector<TidyStep> steps{};
     std::string trouble{};
     bool shelving = false;
+    std::uint64_t turn = 0;
+    bool replanned = true;
 
     [[nodiscard]] std::size_t done() const;
 
@@ -54,7 +59,13 @@ struct TidyLog {
 
 [[nodiscard]] tal::Path log_file(const tal::Path& root, const TidyLog& log);
 
-[[nodiscard]] tal::Task<void> write_log(tal::Port<tal::fs::Files> files, tal::Path root, const TidyLog& log);
+[[nodiscard]] tal::Path marks_file(const tal::Path& root, const TidyLog& log);
+
+[[nodiscard]] tal::Task<void> write_log(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog& log);
+
+[[nodiscard]] tal::Task<void> remove_log(tal::Port<tal::fs::Files> files, tal::Path root, const TidyLog& log);
+
+[[nodiscard]] TidyStep tag_step(const Operation::Trace& one);
 
 [[nodiscard]] std::optional<Operation::Trace> trace_of(const TidyStep& step);
 

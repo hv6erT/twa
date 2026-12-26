@@ -18,6 +18,7 @@
 #include "item.hpp"
 #include "books.hpp"
 #include "bookshelf.hpp"
+#include "booktags.hpp"
 #include "music.hpp"
 #include "nfo.hpp"
 #include "options.hpp"
@@ -880,8 +881,8 @@ std::optional<std::size_t> Intake::next_open(std::size_t after) const {
 // "Carry in": once all is weighed, the steps that carry the chosen items in (`shelving_of`, through
 // the sieve) are told for the queue (`shelve`), the tracks of an album that go as its twins are
 // settled put aside and not placed, and, when the library corrects tags (`Library::retag`), an
-// album's tags written from its release (chosen, or found to furnish it); nothing while weighing,
-// with nothing chosen, or a second time.
+// album's tags written from its release (chosen, or found to furnish it) and a book's from its name
+// (`tags_changed`); nothing while weighing, with nothing chosen, or a second time.
 void Intake::run() {
     if (running_ || recognizing() || chosen() + removed() == 0) return;
 
@@ -907,6 +908,8 @@ void Intake::run() {
         Arrival made{one.entry, one.known, one.clash, one.adds, reviewing_, one.kept == Kept::junk || one.kept == Kept::blocked};
 
         if (library_.retag && library_.holding == Holding::music && one.kept == Kept::none) made.retag = one.album && one.album->release ? one.album->releases[*one.album->release] : one.tagging;
+
+        if (tags_changed(one).files > 0) made.tagging = book_of(one.known);
 
         for (const std::string& file : tracks_aside(one)) {
             made.aside.push_back(joined_under(root_, file));
@@ -1505,7 +1508,7 @@ tal::Task<void> Intake::weigh(std::size_t item, std::uint64_t turn, bool clashin
         if (current(item, turn)) {
             Item& named = items_[item];
 
-            if (named.touched && !named.toggled && named.kept == Kept::none && named.known.standing == Standing::placed && !named.clash) named.chosen = !named.adds.empty();
+            if (named.touched && !named.toggled && named.kept == Kept::none && named.known.standing == Standing::placed && !named.clash) named.chosen = !named.adds.empty() || tags_changed(named).files > 0;
         }
     }
 
@@ -1522,12 +1525,12 @@ tal::Task<void> Intake::weigh(std::size_t item, std::uint64_t turn, bool clashin
 }
 
 // What the item `item` under review is out of the rules by, as far as they are reported: kept out
-// as junk or blocked; out of its place; a description of another film (`misdescribed`, never
-// chosen at first: the person decides); junk among its files; folders in it that are not needed
-// (`nested`: one holding nothing kept, subtitles in a folder of their own); a picture or
-// description missing, or a picture too small (its adds); of an album, when reported, its tracks
-// out of order (`uneven`: a number held twice; its gaps the suggestions tell) and a track in two
-// formats (`twin`). It goes
+// as junk or blocked; out of its place; a description of another film (`misdescribed`, never chosen
+// at first: the person decides); junk among its files; folders in it that are not needed (`nested`:
+// one holding nothing kept, subtitles in a folder of their own); a picture or description missing,
+// or a picture too small (its adds); of an album, when reported, its tracks out of order (`uneven`:
+// a number held twice; its gaps the suggestions tell) and a track in two formats (`twin`); of a
+// book, tags or a package that say it otherwise, where the library corrects them (`tags`). It goes
 // to be put right when it is out of them and something is to be done (a gap alone is only said),
 // unless it is still to be decided, or was chosen by hand.
 void Intake::note_flaws(std::size_t item) {
@@ -1561,10 +1564,12 @@ void Intake::note_flaws(std::size_t item) {
 
             if (!one.same_at.empty()) one.flaws.push_back(Flaw::twice);
         }
+
+        if (reviewing_ && tags_changed(one).files > 0) one.flaws.push_back(Flaw::tags);
     }
 
     const auto flawed_by = [&one](Flaw flaw) { return std::find(one.flaws.begin(), one.flaws.end(), flaw) != one.flaws.end(); };
-    const bool doing = one.kept != Kept::none || one.known.standing == Standing::moving || !one.adds.empty() || flawed_by(Flaw::junk) || flawed_by(Flaw::nested) || !tracks_aside(one).empty();
+    const bool doing = one.kept != Kept::none || one.known.standing == Standing::moving || !one.adds.empty() || flawed_by(Flaw::tags) || flawed_by(Flaw::junk) || flawed_by(Flaw::nested) || !tracks_aside(one).empty();
 
     if (!one.touched) one.chosen = !one.flaws.empty() && doing && !one.undecided && one.known.misdescribed.empty();
 }

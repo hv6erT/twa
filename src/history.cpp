@@ -62,6 +62,20 @@ tal::Task<bool> there(tal::Port<tal::fs::Files> files, tal::Path place) {
     }
 }
 
+// `one` with the place an EPUB is kept at in the trash relative to `root` (`kept_place`).
+Alteration kept_alteration(Alteration one, const tal::Path& root) {
+    if (one.package) one.package->kept = tal::Path::restored(kept_place(one.package->kept, root));
+
+    return one;
+}
+
+// `one` with the place an EPUB is kept at in the trash under `root` again (`place_kept`).
+Alteration alteration_kept(Alteration one, const tal::Path& root) {
+    if (one.package) one.package->kept = place_kept(std::string{one.package->kept.stored()}, root);
+
+    return one;
+}
+
 }
 
 // The folder of the history of the library at `root`: `.twa/history`.
@@ -92,8 +106,8 @@ tal::json::Value entry_saved(const HistoryEntry& one, const tal::Path& root) {
         step.put("kept", kept_place(trace.kept, root));
 
         if (trace.deed == Operation::Deed::altered) {
-            step.put("before", alteration_saved(trace.before));
-            step.put("after", alteration_saved(trace.after));
+            step.put("before", alteration_saved(kept_alteration(trace.before, root)));
+            step.put("after", alteration_saved(kept_alteration(trace.after, root)));
         }
 
         steps.push(std::move(step));
@@ -155,8 +169,8 @@ std::optional<HistoryEntry> entry_read(const tal::json::Value& record, const tal
             return found != nullptr && found->kind() == tal::json::Kind::string ? found->string() : std::string{};
         };
 
-        made.steps.push_back(Operation::Trace{*kind, place_kept(text("from"), root), place_kept(text("to"), root), place_kept(text("kept"), root), alteration_read(step.find("before")),
-                                              alteration_read(step.find("after"))});
+        made.steps.push_back(Operation::Trace{*kind, place_kept(text("from"), root), place_kept(text("to"), root), place_kept(text("kept"), root),
+                                              alteration_kept(alteration_read(step.find("before")), root), alteration_kept(alteration_read(step.find("after")), root)});
     }
 
     return made;
@@ -286,6 +300,13 @@ tal::Task<std::string> unreversible(tal::Port<tal::fs::Files> files, HistoryEntr
                 const bool standing = co_await there(files, step.deed == Operation::Deed::restored ? step.to : step.from);
 
                 if (!standing) co_return said::chronicle::gone(step.from.text());
+
+                // An EPUB written anew comes back from the trash.
+                if (step.before.package) {
+                    const bool kept = co_await there(files, step.before.package->kept);
+
+                    if (!kept) co_return said::chronicle::trash_gone(std::string{step.from.name()});
+                }
 
                 break;
             }

@@ -188,6 +188,7 @@ add_library(twa-core STATIC
   src/going.cpp
   src/shelving.cpp
   src/tidying.cpp
+  src/altering.cpp
   src/stepping.cpp
   src/gallery.cpp
   src/imdb.cpp
@@ -222,6 +223,8 @@ add_library(twa-core STATIC
   src/bookcard.cpp
   src/bookintake.cpp
   src/bookshelf.cpp
+  src/booktags.cpp
+  src/epubs.cpp
   src/booksources.cpp
   src/playlists.cpp
   src/albums.cpp

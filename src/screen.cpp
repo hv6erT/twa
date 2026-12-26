@@ -504,6 +504,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         relocate(what.traces, what.undoing);
         follow_found(what.traces, what.undoing);
         follow_trash(what.traces);
+        reread_tags(what.traces);
     }));
     hooks_.add(journal_->on<PlaceTurned>([this](PlaceTurned& what) {
         const std::optional<tal::fs::Share> share = tal::fs::addressed(what.address);
@@ -568,6 +569,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<RightsAsked>([this](RightsAsked& what) { actions_->lend_rights(what); }));
     hooks_.add(operations_->on<tal::Changes>([this](tal::Changes&) { prune_reviews(); }));
     hooks_.add(workspace_->on<SaveAsked>([this](SaveAsked& what) { actions_->start_save(what.card, what.changes); }));
+    hooks_.add(workspace_->on<TaggingAsked>([this](TaggingAsked& what) { actions_->start_tagging(what.card, what.steps); }));
     hooks_.add(workspace_->on<LinkGiven>([this](LinkGiven& what) { works_.run(seek_link(what.where, what.typed)); }));
     hooks_.add(workspace_->on<SaveEnded>([this](SaveEnded& what) { finish_saving(what.card); }));
     hooks_.add(workspace_->on<CheckAsked>([this](CheckAsked& what) { actions_->start_check(what.card); }));
@@ -3690,6 +3692,19 @@ void Screen::hint_panes() {
 void Screen::show_bar_again() {
     bin_->show_drop(nullptr);
     foot_->choose(*bar_);
+}
+
+// The cards of an album and of a book that show a file whose tags `traces`, undone or redone,
+// changed read it again: a folder does not change with the tags of what lies deeper in it.
+void Screen::reread_tags(const std::vector<Operation::Trace>& traces) {
+    const auto changed = [&traces](const auto& card) {
+        return std::any_of(traces.begin(), traces.end(), [&card](const Operation::Trace& one) { return one.deed == Operation::Deed::altered && card.showing(one.from); });
+    };
+
+    for (Card* one : workspace_->cards()) {
+        if (auto* album = dynamic_cast<AlbumCard*>(one); album != nullptr && !album->busy() && changed(*album)) album->relook();
+        else if (auto* book = dynamic_cast<BookCard*>(one); book != nullptr && changed(*book)) book->relook();
+    }
 }
 
 // The trash read again after twa changed it, as the steps `traces` say: something thrown into it,

@@ -23,9 +23,9 @@ constexpr std::int64_t seen_version = 7;
 // of its discs with it; the libraries of the other kinds need not be read again for that.
 constexpr std::int64_t seen_music_version = 8;
 
-// The version of seen.json of a library of books: 8 since the description beside a book goes before
-// its files.
-constexpr std::int64_t seen_books_version = 8;
+// The version of seen.json of a library of books: 9 since a book keeps what the tags of its files
+// say of it (8 since the description beside a book goes before its files).
+constexpr std::int64_t seen_books_version = 9;
 
 // The version of seen.json of a library that holds `holding`.
 std::int64_t version_for(Holding holding) { return of_books(holding) ? seen_books_version : holding == Holding::music ? seen_music_version : seen_version; }
@@ -69,6 +69,37 @@ void put_some(tal::json::Value& made, std::string name, const std::optional<int>
 // Puts `value` at `name` in `made` unless it is empty.
 void put_text(tal::json::Value& made, std::string name, const std::string& value) {
     if (!value.empty()) made.put(std::move(name), value);
+}
+
+// What the tags of files of a book say of it, as seen.json keeps it.
+tal::json::Value tags_saved(const BookTags& one) {
+    tal::json::Value made = tal::json::Value::object();
+
+    put_text(made, "title", one.title);
+    put_text(made, "author", one.author);
+    put_text(made, "artist", one.artist);
+    put_text(made, "narrator", one.narrator);
+    put_text(made, "reader", one.reader);
+    put_text(made, "series", one.series);
+    put_text(made, "volume", one.volume);
+    put_some(made, "year", one.year);
+
+    if (!one.numbered) made.put("unnumbered", true);
+
+    if (one.package) made.put("package", true);
+
+    if (one.sealed) made.put("sealed", true);
+
+    made.put("files", static_cast<std::int64_t>(one.files));
+
+    return made;
+}
+
+// What the tags of files of a book say of it, read from `record` (`tags_saved`).
+BookTags tags_read(const tal::json::Value& record) {
+    return BookTags{text_at(record, "title"),   text_at(record, "author"), text_at(record, "artist"), text_at(record, "narrator"), text_at(record, "reader"), text_at(record, "series"),
+                    text_at(record, "volume"),  small_at(record, "year"),  !yes_at(record, "unnumbered"), yes_at(record, "package"), yes_at(record, "sealed"),
+                    static_cast<std::size_t>(std::max<std::int64_t>(number_at(record, "files").value_or(1), 1))};
 }
 
 // `one` as seen.json keeps it.
@@ -244,6 +275,14 @@ tal::json::Value recognized_saved(const Recognized& one) {
 
         if (one.book->torn) book.put("torn", true);
 
+        if (!one.book->tags.empty()) {
+            tal::json::Value tags = tal::json::Value::array();
+
+            for (const BookTags& held : one.book->tags) tags.push(tags_saved(held));
+
+            book.put("tags", std::move(tags));
+        }
+
         made.put("book", std::move(book));
     }
 
@@ -354,8 +393,13 @@ std::optional<Recognized> recognized_read(const tal::json::Value& record) {
     made.albums = static_cast<std::size_t>(std::max<std::int64_t>(number_at(record, "albums").value_or(0), 0));
     made.artist = text_at(record, "artist");
 
-    if (const tal::json::Value* book = record.find("book"); book != nullptr && book->kind() == tal::json::Kind::object)
+    if (const tal::json::Value* book = record.find("book"); book != nullptr && book->kind() == tal::json::Kind::object) {
         made.book = ShelvedBook{text_at(*book, "series"), text_at(*book, "volume"), text_at(*book, "narrator"), text_at(*book, "folder"), text_at(*book, "stem"), yes_at(*book, "described"), yes_at(*book, "torn")};
+
+        if (const tal::json::Value* tags = book->find("tags"); tags != nullptr && tags->kind() == tal::json::Kind::array)
+            for (std::size_t at = 0; at < tags->size(); ++at)
+                if (tags->at(at).kind() == tal::json::Kind::object) made.book->tags.push_back(tags_read(tags->at(at)));
+    }
 
     made.format = text_at(record, "format");
 

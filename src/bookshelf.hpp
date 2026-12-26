@@ -28,6 +28,7 @@ struct BookFound {
     bool torn = false;
     bool guessed = false;
     bool own = false;
+    std::vector<BookTags> tags{};
 };
 
 using AuthorFolders = std::map<std::string, std::string>;

@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <set>
 #include <utility>
 
 #include "tal/layout.hpp"
@@ -16,7 +17,8 @@
 #include "said.hpp"
 
 // The card of a book of a library: what the disk says of it, its cover, its editions at the
-// sources, its parts or its formats and how its files lie. It shows only.
+// sources, its parts or its formats, how its files lie, and what their tags say otherwise than it
+// is named, which it writes on demand.
 
 namespace twa {
 
@@ -93,8 +95,11 @@ std::string edition_said(const BookEdition& one, double share, const std::string
 // a folder card.
 BookCard::BookCard(tal::Port<tal::fs::Files> files, std::vector<std::shared_ptr<Source>> sources) : files_(std::move(files)) { consult(std::move(sources)); }
 
-// Stops the look-ups before the rest goes.
-BookCard::~BookCard() { looks_.cancel(); }
+// Stops the look-ups, and the gathering of the tags to write, before the rest goes.
+BookCard::~BookCard() {
+    looks_.cancel();
+    writes_.cancel();
+}
 
 // A card of a book out of its record in a layout: its id and the card it follows.
 std::shared_ptr<BookCard> BookCard::restored(tal::Port<tal::fs::Files> files, const tal::json::Value& record) {
@@ -154,6 +159,7 @@ void BookCard::show(std::optional<tal::fs::Entry> entry) {
     heard_ = BooksHeard{};
     judged_ = BookJudged{};
     asking_ = false;
+    changes_ = BookChanges{};
     cover_.clear();
     cover_name_.clear();
     ++pictured_;
@@ -206,6 +212,7 @@ tal::Task<void> BookCard::read(tal::fs::Entry entry, std::uint64_t generation) {
     library_ = shelf->second.library;
     found_ = std::move(there->found);
     known_ = std::move(there->known);
+    changes_ = known_.book && !known_.artist.empty() && !known_.name.title.empty() ? book_changes(known_.book->tags, book_of(known_)) : BookChanges{};
     stage_ = Stage::ready;
     tell_restated();
     tell_retitled();
@@ -214,6 +221,56 @@ tal::Task<void> BookCard::read(tal::fs::Entry entry, std::uint64_t generation) {
 
     if (generation == generation_) co_await ask_sources(generation);
 }
+
+// Writes the tags of the recordings of the book, or the packages of its EPUB files, that say it
+// otherwise than it is named (`changes`): gathered in the background (`gather_tags`), then asked of
+// the queue. Nothing without such, nor while they are being written.
+void BookCard::write() {
+    if (stage_ != Stage::ready || writing_ != Writing::none || changes_.files == 0) return;
+
+    std::vector<std::pair<tal::Path, std::string>> inside;
+
+    for (const auto& [from, to] : known_.inside) inside.emplace_back(joined_under(root_, from), to);
+
+    writing_ = Writing::gathering;
+    trouble_.clear();
+    tell_restated();
+    writes_.run(gather_tags(std::move(inside), book_of(known_), root_));
+}
+
+// The steps that make the files `inside` of the book of the library at `root` say `as`
+// (`book_tagging`), told to be done (`TaggingAsked`).
+tal::Task<void> BookCard::gather_tags(std::vector<std::pair<tal::Path, std::string>> inside, Book as, tal::Path root) {
+    const tal::Port<tal::Clock> clock;
+    std::vector<Operation::Trace> steps = co_await book_tagging(files_, std::move(inside), std::move(as), this_year(clock));
+    std::set<std::string> taken;
+
+    keep_packages(steps, root, clock, taken);
+    writing_ = Writing::going;
+    tell_restated();
+
+    TaggingAsked asked{*this, std::move(steps)};
+
+    tell(asked);
+}
+
+// The tags asked to be written are, or are not, for `why`: the book shown is read anew.
+void BookCard::take_tagged(std::string why) {
+    writing_ = Writing::none;
+    trouble_ = std::move(why);
+
+    if (entry_) show(entry_);
+    else tell_restated();
+}
+
+// Reads the book shown again, as the disk has it now; one being written is read once that ends
+// (`take_tagged`).
+void BookCard::relook() {
+    if (entry_ && writing_ == Writing::none) show(entry_);
+}
+
+// Whether `file` is of the entry shown.
+bool BookCard::showing(const tal::Path& file) const { return entry_ && (file.same(entry_->where) || file.within(entry_->where)); }
 
 // The cover of the book: the picture that lies with it ("cover" first), else the one its first file
 // holds (`cover_within`).
@@ -311,8 +368,10 @@ private:
 
 // The view of the card, laid out and dressed as that of an album (the class "album"): the cover,
 // beside it the author with the title and the year, the chips of what the book is, how it stands
-// and what the sources say; under them the lines (its series and narrator, its editions, its parts
-// or its formats, its files where the layout wants them, its cover).
+// and what the sources say; under them the lines (its series and narrator, its editions, what its
+// tags are to say otherwise, its parts or its formats, its files where the layout wants them, its
+// cover), then, when its tags are to say something otherwise, how they are written and the button
+// that writes them, as Ctrl+S does.
 BookView::BookView(std::shared_ptr<BookCard> card) : View(card), lines_(std::make_shared<Lines>()) {
     add_class("album");
 
@@ -340,7 +399,20 @@ BookView::BookView(std::shared_ptr<BookCard> card) : View(card), lines_(std::mak
     sheet_ = &column.children().add<tal::Table>(lines_, std::vector<tal::Heading>{{std::string{}, tal::Share{1, 30}, tal::Edge::start}});
     sheet_->heading = false;
     sheet_->set_share(tal::Share{1, 0});
+    hint_ = &column.children().add<tal::Label>();
+    hint_->add_class("hint");
+    hint_->wrap = true;
+    answers_ = &column.children().add<tal::Row>(2);
+    save_ = std::make_shared<tal::Action>(said::books::write_tags());
 
+    hooks_.add(save_->on<tal::Run>([this](tal::Run&) { book().write(); }));
+    hooks_.add(on<tal::Arranged>([this](tal::Arranged&) { retired_.clear(); }));
+    hooks_.add(sheet_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        if (what.key != *tal::Key::from_string("Ctrl+S")) return;
+
+        what.take();
+        book().write();
+    }));
     hooks_.add(card->on<Restated>([this](Restated&) { show(); }));
     show();
 }
@@ -415,6 +487,16 @@ void BookView::show() {
             for (std::size_t at = 0; at < order.size() && at < most_editions; ++at) line("  " + edition_said(card.heard().editions[order[at]], card.judged().certainties[order[at]], its.author));
         }
 
+        const BookChanges& changes = card.changes();
+
+        if (!changes.fields.empty()) {
+            line("── " + (recorded ? said::books::tags_group() : said::books::package_group()) + " ──", "group");
+
+            for (const ChangeSaid& row : changes_said(changes)) line("  " + row.text);
+        }
+
+        if (changes.sealed > 0) line("  " + said::books::sealed(changes.sealed, std::to_string(changes.sealed)), "hint");
+
         if (recorded) {
             const bool discs = std::any_of(found.parts.begin(), found.parts.end(), [](const Track& one) { return one.disc.value_or(1) > 1; });
 
@@ -442,6 +524,22 @@ void BookView::show() {
         line("  " + (!card.cover_name().empty() ? said::books::cover_there(card.cover_name()) : card.cover().empty() ? said::album::cover_none() : said::album::cover_embedded()), "hint");
     }
 
+    std::string hint;
+    const std::size_t files = card.changes().files;
+
+    while (!answers_->children().empty()) retired_.push_back(answers_->children().remove(*answers_->children().begin()));
+
+    if (card.writing() == BookCard::Writing::gathering) hint = said::books::gathering();
+    else if (card.writing() == BookCard::Writing::going) hint = said::books::writing();
+    else if (!card.trouble().empty()) hint = said::album::failed(card.trouble());
+    else if (files > 0) hint = recorded ? said::books::save_tags(files, std::to_string(files)) : said::books::save_package(files, std::to_string(files));
+
+    if (files > 0 && card.writing() == BookCard::Writing::none) {
+        save_->set_text(recorded ? said::books::write_tags() : said::books::write_package());
+        (void)answers_->children().add<tal::Button>(save_);
+    }
+
+    hint_->text = hint;
     title_->text = title;
     year_->text = year;
     chips_->set(chips);

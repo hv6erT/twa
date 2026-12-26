@@ -57,6 +57,23 @@ struct AlbumOrder {
     friend bool operator==(const AlbumOrder&, const AlbumOrder&) = default;
 };
 
+struct BookTags {
+    std::string title{};
+    std::string author{};
+    std::string artist{};
+    std::string narrator{};
+    std::string reader{};
+    std::string series{};
+    std::string volume{};
+    std::optional<int> year{};
+    bool numbered = true;
+    bool package = false;
+    bool sealed = false;
+    std::size_t files = 1;
+
+    friend bool operator==(const BookTags&, const BookTags&) = default;
+};
+
 struct ShelvedBook {
     std::string series{};
     std::string volume{};
@@ -65,6 +82,7 @@ struct ShelvedBook {
     std::string stem{};
     bool described = false;
     bool torn = false;
+    std::vector<BookTags> tags{};
 
     friend bool operator==(const ShelvedBook&, const ShelvedBook&) = default;
 };

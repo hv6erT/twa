@@ -82,7 +82,8 @@ private:
 // written, for memories the layout of their folders (by days, months or events, or in place),
 // whether they are named by the moment they were taken and whether their dates set right are
 // written; then the review: whether what is certain is carried without a plan, of music whether the
-// tags of the release chosen are written (`retag`), of films, music and books what it reports,
+// tags of the release chosen are written (`retag`), of books their tags or the packages of their
+// EPUB files, of films, music and books what it reports,
 // under a line of its own (`Reports`, what is uneven only of music and books); the threshold of
 // choosing alone (off, 70, 80, 90%) where sources are asked, of all but memories; last the days of
 // the library's trash. Each group under its heading, with why where it was guessed; the groups of
@@ -164,12 +165,13 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
             }
         }
 
-        // Kavita reads what is inside the files alone.
+        // Kavita reads what is inside the files alone, and Jellyfin the tags of recordings, so that
+        // the description beside one is for twa itself.
         if (library_.server != Server::kavita) {
             const bool described = library_.server != Server::plex;
 
             lines_.push_back(Line{std::nullopt, said::library::description(), {}});
-            lines_.push_back(Line{Pick::nfo, described ? said::library::book_files() : said::library::book_cover(), described ? said::library::nfo_hint() : std::string{}});
+            lines_.push_back(Line{Pick::nfo, described ? said::library::book_files() : said::library::book_cover(), described && !(library_.server == Server::jellyfin && library_.holding == Holding::audiobooks) ? said::library::nfo_hint() : std::string{}});
         }
     } else {
         lines_.push_back(Line{std::nullopt, said::library::server(), said::library::server_hint()});
@@ -184,6 +186,8 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
     lines_.push_back(Line{Pick::certain, said::library::certain(), said::library::certain_hint()});
 
     if (library_.holding == Holding::music) lines_.push_back(Line{Pick::retag, said::library::retag(), said::library::retag_hint()});
+    else if (library_.holding == Holding::audiobooks) lines_.push_back(Line{Pick::retag, said::library::retag_audiobooks(), said::library::retag_audiobooks_hint()});
+    else if (books) lines_.push_back(Line{Pick::retag, said::library::retag_ebooks(), said::library::retag_ebooks_hint()});
 
     if (!memories) {
         lines_.push_back(Line{std::nullopt, said::library::reports(), {}, false, true});

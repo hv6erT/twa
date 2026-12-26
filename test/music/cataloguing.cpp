@@ -416,6 +416,7 @@ TRIAL("Catalogues: a description written") {
     one.language = "pl";
     one.isbn = "9788360313145";
     one.own = true;
+    one.creators = one.book.author;
     SAME(twa::opf_read(twa::opf_written(one), 2026), std::optional<twa::BookDescription>{one});
 
     const twa::BookDescription bare = twa::opf_read(twa::opf_written(twa::BookDescription{Book{"Bolesław Prus", "Lalka"}, {}, {}, {}, {}, {}, false}), 2026).value_or(twa::BookDescription{});

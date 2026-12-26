@@ -22,6 +22,7 @@
 #include "incoming.hpp"
 #include "library.hpp"
 #include "books.hpp"
+#include "booktags.hpp"
 #include "editions.hpp"
 #include "inquiry.hpp"
 #include "operations.hpp"
@@ -69,7 +70,7 @@ enum class Bound { coming, clash, deciding, out, fine };
 
 enum class Kept { none, blocked, kind, junk, loose };
 
-enum class Flaw { misplaced, misdescribed, missing, narrow, junk, nested, uneven, twin, cut, twice };
+enum class Flaw { misplaced, misdescribed, missing, narrow, junk, nested, uneven, twin, cut, twice, tags };
 
 inline constexpr std::string_view lacking_narrator = "narrator";
 
@@ -239,6 +240,8 @@ public:
     [[nodiscard]] bool discarding(const Item& one) const;
 
     [[nodiscard]] std::vector<std::string> tracks_aside(const Item& one) const;
+
+    [[nodiscard]] BookChanges tags_changed(const Item& one) const;
 
     [[nodiscard]] std::size_t discarded() const;
 

@@ -757,6 +757,39 @@ tal::Task<void> FileActions::save(std::weak_ptr<PropertiesCard> card, tal::Port<
     if (const std::shared_ptr<PropertiesCard> held = card.lock()) held->take_save(std::move(done), changes.size(), std::move(why));
 }
 
+// A card of a book asks to write its tags by `steps` (`TaggingAsked`), as one operation of the
+// queue (`tag`); nothing while the queue works on a file they change (`Operations::occupies`).
+void FileActions::start_tagging(BookCard& card, std::vector<Operation::Trace> steps) {
+    const bool taken = std::any_of(steps.begin(), steps.end(), [this](const Operation::Trace& one) { return operations_->occupies(one.from); });
+
+    if (taken || steps.empty()) {
+        card.take_tagged({});
+
+        return;
+    }
+
+    works_.run(tag(std::static_pointer_cast<BookCard>(card.shared_from_this()), card.files(), std::move(steps), card.known().name.title));
+}
+
+// Writes the tags of the book `label` by `steps` through `files`: an operation of the queue, the
+// first step that fails ending it; the journal notes what it did as one record. The card `card`,
+// while it lives, hears that it ended, and why when it did not end well (`BookCard::take_tagged`).
+tal::Task<void> FileActions::tag(std::weak_ptr<BookCard> card, tal::Port<tal::fs::Files> files, std::vector<Operation::Trace> steps, std::string label) {
+    const std::shared_ptr<Operation> made = operations_->replay(Operation::Kind::alter, files, std::move(steps), std::move(label));
+    tal::Pending<void> ended;
+    const tal::Hook heard = operations_->on<tal::Changes>([made, ended](tal::Changes&) mutable {
+        if (made->finished() && !ended.settled()) ended.settle();
+    });
+
+    if (!made->finished()) co_await ended.task();
+
+    std::string why;
+
+    if (made->stage() == Stage::failed) why = made->troubles().empty() ? said::operations::failed() : made->troubles().back();
+
+    if (const std::shared_ptr<BookCard> held = card.lock()) held->take_tagged(std::move(why));
+}
+
 // Alt+Y in a card of properties (`CheckAsked`): its files checked whole, as one operation of the
 // queue (`check`).
 void FileActions::start_check(PropertiesCard& card) {

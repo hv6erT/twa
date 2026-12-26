@@ -15,8 +15,11 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "books.hpp"
+#include "item.hpp"
 #include "library.hpp"
 #include "moments.hpp"
+#include "music.hpp"
 #include "renaming.hpp"
 #include "said.hpp"
 
@@ -306,10 +309,35 @@ tal::meta::Revision revision_of(const tal::json::Value& one) {
     return made;
 }
 
+// What the package of an EPUB says as the file keeps it, with where the file that says so is kept
+// while it is not in its place.
+tal::json::Value written_package(const BookPackage& one) {
+    tal::json::Value made = tal::json::Value::object();
+
+    made.put("title", one.title);
+    made.put("author", one.author);
+    made.put("series", one.series);
+    made.put("volume", one.volume);
+    made.put("kept", std::string{one.kept.stored()});
+
+    return made;
+}
+
+// What the package of an EPUB says read from its form in the file.
+BookPackage package_read(const tal::json::Value& one) {
+    const auto text = [&one](std::string_view name) {
+        const tal::json::Value* found = one.find(name);
+
+        return found != nullptr && found->kind() == tal::json::Kind::string ? found->string() : std::string{};
+    };
+
+    return BookPackage{text("title"), text("author"), text("series"), text("volume"), tal::Path::restored(text("kept"))};
+}
+
 // Properties as the file keeps them: the attributes, the day of change in nanoseconds (so that an
 // undo gives it back whole), the rights, the fields of a photo, the tags of sound, the revision of
-// Matroska headers and the content of a small file (null for one that was not there), each only
-// when it is held.
+// Matroska headers, the content of a small file (null for one that was not there) and what the
+// package of an EPUB says, each only when it is held.
 tal::json::Value written_alteration(const Alteration& one) {
     tal::json::Value made = tal::json::Value::object();
 
@@ -336,6 +364,8 @@ tal::json::Value written_alteration(const Alteration& one) {
     if (one.revision) made.put("revision", written_revision(*one.revision));
 
     if (one.content) made.put("content", *one.content ? tal::json::Value{**one.content} : tal::json::Value{});
+
+    if (one.package) made.put("package", written_package(*one.package));
 
     return made;
 }
@@ -372,6 +402,8 @@ Alteration alteration_of(const tal::json::Value* one) {
 
     if (const tal::json::Value* content = one->find("content"); content != nullptr && content->kind() == tal::json::Kind::string) made.content = std::optional<std::string>{content->string()};
     else if (content != nullptr && content->kind() == tal::json::Kind::null) made.content = std::optional<std::string>{};
+
+    if (const tal::json::Value* package = one->find("package"); package != nullptr && package->kind() == tal::json::Kind::object) made.package = package_read(*package);
 
     return made;
 }
@@ -944,7 +976,8 @@ bool Journal::running(std::uint64_t id) const {
 // What `one` did, as the journal says it: the name of a single entry, the count of several, and
 // where they went; a rename by both names, a new folder by its path, a place forgotten by its
 // address, a file written anew (a description, a poster) by its name, properties altered by the
-// name or the count.
+// name or the count; what came into a library by the film, the album or the book, or how many of
+// them.
 std::string described(const Journal::Record& one) {
     const auto first = [&one](std::initializer_list<Operation::Deed> deeds) -> const Operation::Trace* {
         for (const Journal::Step& step : one.steps)
@@ -1064,7 +1097,33 @@ std::string described(const Journal::Record& one) {
                 if ((step.trace.deed == Operation::Deed::copied || step.trace.deed == Operation::Deed::moved) && video(step.trace.to.name()) && step.trace.to.text().find(den) == std::string::npos)
                     films.push_back(&step.trace);
 
-            if (films.empty()) return {};
+            // Of music and of books, each album or book by its folder, an e-book by its own name;
+            // tags written in what lay in its place already, as tags are.
+            if (films.empty()) {
+                std::vector<std::string> named;
+
+                for (const Journal::Step& step : one.steps) {
+                    const tal::Path& to = step.trace.to;
+                    const bool heard = spoken(to.name());
+
+                    if ((step.trace.deed != Operation::Deed::copied && step.trace.deed != Operation::Deed::moved) || (!heard && !ebook(to.name())) || library_of_aside(to)) continue;
+
+                    std::string name{heard ? (disc_named(to.parent().name()) ? to.parent().parent() : to.parent()).name() : to.stem()};
+
+                    if (std::find(named.begin(), named.end(), name) == named.end()) named.push_back(std::move(name));
+                }
+
+                if (named.size() == 1) return said::journal::shelve_named(named.front());
+
+                if (!named.empty()) return said::journal::shelve_items(named.size(), std::to_string(named.size()));
+
+                const Operation::Trace* tagged = first({Operation::Deed::altered});
+                const std::size_t many = counted({Operation::Deed::altered});
+
+                if (tagged == nullptr) return {};
+
+                return many == 1 ? said::journal::alter_named(std::string{tagged->from.name()}) : said::journal::alter(many, std::to_string(many));
+            }
 
             const std::string name{films.front()->to.name()};
 

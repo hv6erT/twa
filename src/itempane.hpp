@@ -308,6 +308,8 @@ private:
 
     void show_adds(const Intake::Item& one);
 
+    void show_tags(const Intake::Item& one);
+
     void show_picture(const Intake::Item& one);
 
     [[nodiscard]] tal::Task<void> fetch_picture(std::string key, bool disk);

@@ -8,19 +8,91 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "altering.hpp"
+#include "journal.hpp"
 #include "library.hpp"
 #include "moments.hpp"
 #include "trashledger.hpp"
 
 // The steps of a tidying or of a coming in, carried out through a log in the library: written
 // before each step and after it, so that one cut short (a power cut, a share gone) is known, can be
-// finished or taken back.
+// finished or taken back. The log is two files: the plan of the steps, written as they are planned
+// or change, and the marks of how far each is, a character a step, written with every step; so a
+// coming in of thousands of files does not write all it plans thousands of times.
 
 namespace twa {
 
 namespace {
 
 constexpr std::array<std::string_view, 6> deed_names{"make", "move", "clear", "copy", "trash", "tag"};
+
+// The marks a step has, one bit each, put together in a character after '0'.
+constexpr int mark_doing = 1;
+constexpr int mark_done = 2;
+constexpr int mark_skipped = 4;
+constexpr int mark_noted = 8;
+
+// The number of whole seconds since the epoch at `when`.
+std::int64_t seconds_of(std::chrono::system_clock::time_point when) { return static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::seconds>(when.time_since_epoch()).count()); }
+
+// The marks of the steps of `log` as their file keeps them, with the plan they are of: when it
+// began, and its turn.
+std::string marks_saved(const TidyLog& log) {
+    tal::json::Value made = tal::json::Value::object();
+    std::string steps;
+
+    for (const TidyStep& one : log.steps) steps += static_cast<char>('0' + (one.doing ? mark_doing : 0) + (one.done ? mark_done : 0) + (one.skipped ? mark_skipped : 0) + (one.noted ? mark_noted : 0));
+
+    made.put("when", seconds_of(log.when));
+    made.put("turn", static_cast<std::int64_t>(log.turn));
+    made.put("steps", std::move(steps));
+
+    return tal::json::written(made, true);
+}
+
+// Gives the steps of `log` the marks in `text` (`marks_saved`); marks of another plan, or of none,
+// are passed.
+void take_marks(TidyLog& log, std::string_view text) {
+    tal::json::Value held;
+
+    try {
+        held = tal::json::parsed(text);
+    } catch (const tal::Trouble&) {
+        return;
+    }
+
+    if (held.kind() != tal::json::Kind::object) return;
+
+    const tal::json::Value* when = held.find("when");
+    const tal::json::Value* turn = held.find("turn");
+    const tal::json::Value* steps = held.find("steps");
+
+    if (when == nullptr || turn == nullptr || steps == nullptr || when->kind() != tal::json::Kind::integer || turn->kind() != tal::json::Kind::integer || steps->kind() != tal::json::Kind::string) return;
+
+    const std::string marks = steps->string();
+
+    if (when->integer() != seconds_of(log.when) || turn->integer() != static_cast<std::int64_t>(log.turn) || marks.size() != log.steps.size()) return;
+
+    for (std::size_t at = 0; at < marks.size(); ++at) {
+        const int mark = marks[at] - '0';
+        TidyStep& one = log.steps[at];
+
+        one.doing = (mark & mark_doing) != 0;
+        one.done = (mark & mark_done) != 0;
+        one.skipped = (mark & mark_skipped) != 0;
+        one.noted = (mark & mark_noted) != 0;
+    }
+}
+
+// The text of the file at `file` of `files`, empty when it is not there or cannot be read.
+tal::Task<std::string> text_at(tal::Port<tal::fs::Files> files, tal::Path file) {
+    try {
+        if (const std::optional<tal::Bytes> bytes = co_await files->read(file)) co_return tal::text::of(*bytes);
+    } catch (const tal::Trouble&) {
+    }
+
+    co_return std::string{};
+}
 
 // Whether `where` is there on `files`.
 tal::Task<bool> there(tal::Port<tal::fs::Files> files, tal::Path where) {
@@ -33,26 +105,28 @@ tal::Task<bool> there(tal::Port<tal::fs::Files> files, tal::Path where) {
     }
 }
 
-// The log at `file` of `files`, or none when it is not there or not a log.
-tal::Task<std::optional<TidyLog>> log_at(tal::Port<tal::fs::Files> files, tal::Path file) {
-    std::string text;
+// The log at `file` of `files` with the marks its steps have (`take_marks`), under `root`; none
+// when it is not there or not a log.
+tal::Task<std::optional<TidyLog>> log_at(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path file) {
+    const std::string text = co_await text_at(files, file);
+
+    if (text.empty()) co_return std::nullopt;
+
+    std::optional<TidyLog> made;
 
     try {
-        const std::optional<tal::Bytes> bytes = co_await files->read(file);
-
-        if (!bytes) co_return std::nullopt;
-
-        text = tal::text::of(*bytes);
-    } catch (const tal::Trouble&) {
-        co_return std::nullopt;
-    }
-
-    try {
-        co_return TidyLog::read(tal::json::parsed(text));
+        made = TidyLog::read(tal::json::parsed(text));
     } catch (const tal::Trouble&) {
     }
 
-    co_return std::nullopt;
+    if (made) {
+        const tal::Path beside = marks_file(root, *made);
+        const std::string marks = co_await text_at(files, beside);
+
+        if (!marks.empty()) take_marks(*made, marks);
+    }
+
+    co_return made;
 }
 
 }
@@ -60,22 +134,57 @@ tal::Task<std::optional<TidyLog>> log_at(tal::Port<tal::fs::Files> files, tal::P
 // The file of `log` under `root`: that of a coming in (`shelve_log`), else of a tidying.
 tal::Path log_file(const tal::Path& root, const TidyLog& log) { return log.shelving ? shelve_log(root) : tidy_log(root); }
 
-// Writes `log` to its file under `root`. A log that cannot be written is passed: the work goes on,
-// only no longer to be finished after a cut.
-tal::Task<void> write_log(tal::Port<tal::fs::Files> files, tal::Path root, const TidyLog& log) {
+// The file of the marks of `log` under `root`, beside its own.
+tal::Path marks_file(const tal::Path& root, const TidyLog& log) { return root / den / (log.shelving ? "shelve-marks.json" : "tidy-marks.json"); }
+
+// Writes `log` under `root`: the marks of its steps, or first of all and once its plan changed
+// (`TidyLog::replanned`) the whole of it, in a new turn that the marks before it are not of. A log
+// that cannot be written is passed: the work goes on, only no longer to be finished after a cut.
+tal::Task<void> write_log(tal::Port<tal::fs::Files> files, tal::Path root, TidyLog& log) {
+    const bool whole = log.replanned;
+
+    if (whole) ++log.turn;
+
+    const tal::Path file = whole ? log_file(root, log) : marks_file(root, log);
+    std::string text = whole ? tal::json::written(log.saved(), true) : marks_saved(log);
+
+    log.replanned = true;
+
     try {
-        co_await files->write(log_file(root, log), tal::bytes(tal::json::written(log.saved(), true)));
+        co_await files->write(file, tal::bytes(text));
+        log.replanned = false;
     } catch (const tal::Trouble&) {
     }
 }
 
+// Takes `log` away from under `root`: its plan first, without which its marks say nothing.
+tal::Task<void> remove_log(tal::Port<tal::fs::Files> files, tal::Path root, const TidyLog& log) {
+    const std::vector<tal::Path> both{log_file(root, log), marks_file(root, log)};
+
+    for (const tal::Path& one : both) {
+        try {
+            co_await files->remove(one);
+        } catch (const tal::Trouble&) {
+        }
+    }
+}
+
+// The step that alters an entry as `one` does, kept with what it had and what it takes.
+TidyStep tag_step(const Operation::Trace& one) {
+    TidyStep made{TidyStep::Deed::tag, one.from, {}};
+
+    made.was = one.before;
+    made.as = one.after;
+
+    return made;
+}
+
 // The trace of `step`, done, as the journal keeps it (a thing thrown into the trash with where the
-// trash keeps it); none for a folder cleared, a move taken back making its folder again, or tags
-// written (the log does not keep them).
+// trash keeps it); none for a folder cleared, a move taken back making its folder again.
 std::optional<Operation::Trace> trace_of(const TidyStep& step) {
     switch (step.deed) {
-        case TidyStep::Deed::clear:
-        case TidyStep::Deed::tag: break;
+        case TidyStep::Deed::clear: break;
+        case TidyStep::Deed::tag: return Operation::Trace{Operation::Deed::altered, step.from, step.from, {}, step.was, step.as};
         case TidyStep::Deed::move: return Operation::Trace{Operation::Deed::moved, step.from, step.to, {}, {}, {}};
         case TidyStep::Deed::copy: return Operation::Trace{Operation::Deed::copied, step.from, step.to, {}, {}, {}};
         case TidyStep::Deed::trash: return Operation::Trace{Operation::Deed::trashed, step.from, {}, step.to, {}, {}};
@@ -91,7 +200,7 @@ std::vector<Operation::Trace> traced(const TidyLog& log) {
     std::vector<Operation::Trace> made;
 
     for (const TidyStep& one : log.steps) {
-        if (!one.done || one.doing) continue;
+        if (!one.done || one.doing || one.skipped) continue;
 
         if (const std::optional<Operation::Trace> trace = trace_of(one)) made.push_back(*trace);
     }
@@ -150,11 +259,18 @@ tal::json::Value TidyLog::saved() const {
         if (one.skipped) step.put("skipped", true);
 
         if (one.noted) step.put("noted", true);
+
+        if (one.deed == TidyStep::Deed::tag) {
+            step.put("before", alteration_saved(one.was));
+            step.put("after", alteration_saved(one.as));
+        }
+
         list.push(std::move(step));
     }
 
     made.put("kind", std::string{shelving ? "shelve" : "tidy"});
-    made.put("when", static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::seconds>(when.time_since_epoch()).count()));
+    made.put("when", seconds_of(when));
+    made.put("turn", static_cast<std::int64_t>(turn));
     made.put("trouble", trouble);
     made.put("steps", std::move(list));
 
@@ -173,6 +289,8 @@ std::optional<TidyLog> TidyLog::read(const tal::json::Value& record) {
 
     if (const tal::json::Value* at = record.find("when"); at != nullptr && at->kind() == tal::json::Kind::integer)
         if (const std::optional<std::chrono::system_clock::time_point> moment = moment_of(std::chrono::seconds{at->integer()})) made.when = *moment;
+
+    if (const tal::json::Value* turn = record.find("turn"); turn != nullptr && turn->kind() == tal::json::Kind::integer && turn->integer() >= 0) made.turn = static_cast<std::uint64_t>(turn->integer());
 
     if (const tal::json::Value* why = record.find("trouble"); why != nullptr && why->kind() == tal::json::Kind::string) made.trouble = why->string();
 
@@ -200,6 +318,11 @@ std::optional<TidyLog> TidyLog::read(const tal::json::Value& record) {
 
         if (const tal::json::Value* done = one.find("done"); done != nullptr && done->kind() == tal::json::Kind::boolean) step.done = done->boolean();
 
+        if (step.deed == TidyStep::Deed::tag) {
+            step.was = alteration_read(one.find("before"));
+            step.as = alteration_read(one.find("after"));
+        }
+
         made.steps.push_back(std::move(step));
     }
 
@@ -215,17 +338,17 @@ tal::Path shelve_log(const tal::Path& root) { return root / den / "shelve.json";
 // The log of a tidying of the library at `root` that did not end, else of a coming in that did
 // not; none when both ended.
 tal::Task<std::optional<TidyLog>> pending_tidy(tal::Port<tal::fs::Files> files, tal::Path root) {
-    std::optional<TidyLog> made = co_await log_at(files, tidy_log(root));
+    std::optional<TidyLog> made = co_await log_at(files, root, tidy_log(root));
 
-    if (!made) made = co_await log_at(files, shelve_log(root));
+    if (!made) made = co_await log_at(files, root, shelve_log(root));
 
     co_return made;
 }
 
 // Whether `step` of `log` under `root` turns out done already, and is noted so (the log written
 // through `records`): a move begun whose result is there and whose source is gone, a folder there
-// already, a thing to be thrown into the trash that is gone; tags written, which the log cannot
-// write again (it does not keep them), are passed as done.
+// already, a thing to be thrown into the trash that is gone; tags of a log that does not keep them,
+// written by a twa before this one, are passed as done.
 tal::Task<bool> found_done(tal::Port<tal::fs::Files> files, tal::Port<tal::fs::Files> records, tal::Path root, TidyLog& log, TidyStep& step) {
     bool source = false;
     bool reached = false;
@@ -245,7 +368,7 @@ tal::Task<bool> found_done(tal::Port<tal::fs::Files> files, tal::Port<tal::fs::F
         co_return true;
     }
 
-    if (step.deed == TidyStep::Deed::tag) {
+    if (step.deed == TidyStep::Deed::tag && step.as == Alteration{}) {
         step.done = true;
         step.doing = false;
         co_await write_log(records, root, log);
@@ -286,6 +409,7 @@ tal::Task<void> carry_out_step(tal::Port<tal::fs::Files> files, tal::Port<tal::f
                 const tal::fs::Trashed thrown = co_await files->trash(step.from);
 
                 step.to = thrown.kept;
+                log.replanned = true;
 
                 break;
             }
@@ -295,7 +419,7 @@ tal::Task<void> carry_out_step(tal::Port<tal::fs::Files> files, tal::Port<tal::f
 
                 break;
             case TidyStep::Deed::clear: co_await files->move(step.from, step.to, tal::fs::Moving{tal::fs::Conflict::fail}); break;
-            case TidyStep::Deed::tag: break;
+            case TidyStep::Deed::tag: co_await alter_entry(files, records, step.from, step.was, step.as); break;
         }
     } catch (const tal::Trouble& why) {
         failed = why;
@@ -304,6 +428,7 @@ tal::Task<void> carry_out_step(tal::Port<tal::fs::Files> files, tal::Port<tal::f
     if (failed) {
         step.doing = false;
         log.trouble = failed->what();
+        log.replanned = true;
         co_await write_log(records, root, log);
 
         throw *failed;
@@ -316,12 +441,20 @@ tal::Task<void> carry_out_step(tal::Port<tal::fs::Files> files, tal::Port<tal::f
 
 // Takes `step` back, when it was done or begun: what was moved goes back (into the library's trash
 // noted in its ledger, through `records`), a copy goes (one cut short too), what was thrown into
-// the trash comes back, a folder made goes when it is empty, a folder cleared comes back; the step
-// is then neither done nor begun. A trouble is thrown, the step left as it was.
+// the trash comes back, a folder made goes when it is empty, a folder cleared comes back, an entry
+// altered takes back what it had (an EPUB written anew also when neither it nor the file it was is
+// in its place); the step is then neither done nor begun. One passed over did nothing, and what
+// stands where it would have gone is not its own: nothing is taken back. A trouble is thrown, the
+// step left as it was.
 tal::Task<void> take_step_back(tal::Port<tal::fs::Files> files, tal::Port<tal::fs::Files> records, TidyStep& step) {
+    if (step.skipped) {
+        step.done = false;
+        step.doing = false;
+    }
+
     if (!step.done && !step.doing) co_return;
 
-    const bool reached = co_await there(files, step.to);
+    const bool reached = co_await there(files, step.deed == TidyStep::Deed::tag ? step.from : step.to);
 
     if (step.deed == TidyStep::Deed::clear && !step.doing && !reached) {
         co_await files->make(step.to);
@@ -334,6 +467,8 @@ tal::Task<void> take_step_back(tal::Port<tal::fs::Files> files, tal::Port<tal::f
         co_await files->restore(tal::fs::Trashed{step.from, step.to}, tal::fs::Conflict::fail);
     } else if (step.deed == TidyStep::Deed::make && !step.doing && reached) {
         co_await files->remove(step.to);
+    } else if (step.deed == TidyStep::Deed::tag && step.as != Alteration{} && (reached || step.was.package)) {
+        co_await restore_entry(files, records, step.from, step.was, step.as);
     }
 
     step.done = false;
@@ -360,10 +495,7 @@ tal::Task<std::vector<Operation::Trace>> carried_out(tal::Port<tal::fs::Files> f
 
     std::vector<Operation::Trace> made = traced(*log);
 
-    try {
-        co_await files->remove(log_file(root, *log));
-    } catch (const tal::Trouble&) {
-    }
+    co_await remove_log(files, root, *log);
 
     co_return made;
 }
@@ -380,10 +512,7 @@ tal::Task<void> take_back_steps(tal::Port<tal::fs::Files> files, tal::Path root,
         }
     }
 
-    try {
-        co_await files->remove(log_file(root, *log));
-    } catch (const tal::Trouble&) {
-    }
+    co_await remove_log(files, root, *log);
 }
 
 }

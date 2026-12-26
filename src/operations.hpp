@@ -23,6 +23,7 @@
 #include "tal/progress.hpp"
 #include "tal/task.hpp"
 
+#include "bookpackage.hpp"
 #include "boxed.hpp"
 #include "checks.hpp"
 #include "foldercomparison.hpp"
@@ -60,6 +61,7 @@ struct Alteration {
     std::optional<std::vector<tal::meta::Change>> fields{};
     Boxed<tal::meta::Revision> revision{};
     std::optional<std::optional<std::string>> content{};
+    Boxed<BookPackage> package{};
 
     friend bool operator==(const Alteration&, const Alteration&) = default;
 };
@@ -174,6 +176,7 @@ public:
     struct Shelving {
         std::vector<Trace> before{};
         std::vector<Placing> placings{};
+        std::vector<Trace> after{};
         std::vector<tal::Path> emptied{};
         std::string library{};
         tal::Path root{};
@@ -337,6 +340,12 @@ private:
 
     tal::Task<void> work();
 
+    tal::Task<void> take_step(std::size_t step);
+
+    void follow_placing(std::size_t at, std::size_t traced);
+
+    [[nodiscard]] std::size_t log_place(std::size_t step) const { return step < ahead_ ? step : step + sources_.size(); }
+
     tal::Task<void> log_step(std::size_t step, bool doing);
 
     tal::Task<void> count_bytes();
@@ -345,7 +354,7 @@ private:
 
     tal::Task<void> place(tal::fs::Entry source, tal::Path folder);
 
-    tal::Task<void> place_as(tal::fs::Entry source, tal::Path to);
+    tal::Task<void> place_as(tal::fs::Entry source, tal::Path to, std::optional<std::size_t> logged = std::nullopt);
 
     tal::Task<void> remove_emptied();
 
@@ -412,8 +421,6 @@ private:
     tal::Task<void> undo_step(Trace& step, bool& erasing);
 
     tal::Task<void> redo_step(Trace& step);
-
-    tal::Task<void> alter(tal::Path where, Alteration one);
 
     tal::Task<void> check(std::size_t at);
 
@@ -495,6 +502,7 @@ private:
     std::vector<tal::Path> skipped_;
     std::vector<Trace> traces_;
     std::vector<Trace> steps_;
+    std::size_t ahead_ = 0;
     std::vector<std::size_t> replayed_;
     std::string label_;
     std::optional<Question> question_;

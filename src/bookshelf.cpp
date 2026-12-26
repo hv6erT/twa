@@ -10,11 +10,12 @@
 #include <set>
 #include <utility>
 
-#include "tal/archive.hpp"
 #include "tal/meta.hpp"
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "booktags.hpp"
+#include "epubs.hpp"
 #include "said.hpp"
 
 // The books of a library: read from the disk (the recordings of one with its discs, an e-book in
@@ -40,10 +41,18 @@ constexpr std::uint64_t most_picture = std::uint64_t{32} << 20;
 // Whether `one` is a folder or a link to one.
 bool folder_like(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder); }
 
-// A file of a recording: its track, and the book its tags say it is of.
+// A file of a recording: its track, the book its tags say it is of, and those tags word for word
+// where twa writes them.
 struct Spoken {
     Track track;
     Book book;
+    std::optional<BookTags> tags;
+};
+
+// An e-book: the book it says it is, and what the package of an EPUB says of it.
+struct Bound {
+    Book book;
+    std::optional<BookTags> tags;
 };
 
 // The value most of `all` hold (the first of them in order when some are as common), the empty ones
@@ -86,109 +95,35 @@ tal::Task<std::optional<tal::meta::Description>> told_of(tal::Port<tal::fs::File
     co_return std::nullopt;
 }
 
-// The member of the zip `listed`, open as `file`, whose name is `name`; empty when there is none or
-// it is longer than `most`.
-tal::Task<tal::Bytes> member_read(std::shared_ptr<const tal::archive::Listed> listed, tal::fs::File file, std::string name, std::uint64_t most) {
-    const auto found = std::find_if(listed->members.begin(), listed->members.end(), [&name](const tal::archive::Member& one) { return one.name.text() == name || one.stored == name; });
-    tal::Bytes made;
-
-    if (found == listed->members.end() || found->size > most) co_return made;
-
-    std::vector<std::size_t> wanted;
-
-    wanted.push_back(static_cast<std::size_t>(found - listed->members.begin()));
-
-    const std::shared_ptr<tal::archive::Archiving> archiving = tal::archive::Archiving::builtin();
-    const std::unique_ptr<tal::archive::Unpacking> unpacking = co_await archiving->unpacked(listed, file, std::move(wanted));
-
-    if (!(co_await unpacking->next())) co_return made;
-
-    while (std::optional<tal::Bytes> more = co_await unpacking->more()) {
-        made.insert(made.end(), more->begin(), more->end());
-
-        if (made.size() > most) co_return tal::Bytes{};
-    }
-
-    co_return made;
-}
-
-// What an EPUB holds: the file of it open, its list, the place of its package in it and what that
-// says of the book.
-struct Epub {
-    tal::fs::File file;
-    std::shared_ptr<const tal::archive::Listed> listed;
-    std::string package;
-    BookDescription described;
-};
-
-// The EPUB at `where` by the package its container names (`opf_read`); none for what is no EPUB.
-tal::Task<std::optional<Epub>> epub_opened(tal::Port<tal::fs::Files> files, tal::Path where, int now) {
-    try {
-        const tal::fs::File file = co_await files->open(where, tal::fs::Mode::read);
-        const std::shared_ptr<tal::archive::Archiving> archiving = tal::archive::Archiving::builtin();
-        const std::shared_ptr<const tal::archive::Listed> listed = co_await archiving->listed(file, where, tal::archive::Format::zip, std::nullopt);
-        const tal::Bytes container = co_await member_read(listed, file, "META-INF/container.xml", most_beside);
-        const std::string package = package_named(tal::text::of(container));
-        const tal::Bytes told = co_await member_read(listed, file, package, most_beside);
-
-        if (std::optional<BookDescription> described = opf_read(tal::text::of(told), now)) co_return Epub{file, listed, package, std::move(*described)};
-    } catch (const tal::Trouble&) {
-    }
-
-    co_return std::nullopt;
-}
-
-// `reference` of the package at `package` in an EPUB as the name of a member: relative to the
-// folder of the package, "%20" and the like in it decoded.
-std::string member_named(const std::string& package, const std::string& reference) {
-    std::string made = package.substr(0, package.rfind('/') + 1);
-    const auto digit = [](char one) { return one >= '0' && one <= '9' ? one - '0' : one >= 'a' && one <= 'f' ? one - 'a' + 10 : one >= 'A' && one <= 'F' ? one - 'A' + 10 : -1; };
-
-    if (package.find('/') == std::string::npos) made.clear();
-
-    for (std::size_t at = 0; at < reference.size(); ++at) {
-        if (reference[at] == '%' && at + 2 < reference.size() && digit(reference[at + 1]) >= 0 && digit(reference[at + 2]) >= 0) {
-            made += static_cast<char>(digit(reference[at + 1]) * 16 + digit(reference[at + 2]));
-            at += 2;
-        } else {
-            made += reference[at];
-        }
-    }
-
-    for (std::size_t up = made.find("/../"); up != std::string::npos; up = made.find("/../")) {
-        const std::size_t before = up == 0 ? std::string::npos : made.rfind('/', up - 1);
-
-        made.erase(before == std::string::npos ? 0 : before + 1, up + 4 - (before == std::string::npos ? 0 : before + 1));
-    }
-
-    return made;
-}
-
 // The book the e-book `where` says it is by what is inside it; an empty one when nothing does.
-tal::Task<Book> ebook_told(tal::Port<tal::fs::Files> files, tal::Path where, int now) {
+tal::Task<Bound> ebook_told(tal::Port<tal::fs::Files> files, tal::Path where, int now) {
     const std::string ending = tal::text::lowered(where.extension());
+    Bound made;
 
     if (ending == "epub") {
-        const std::optional<Epub> opened = co_await epub_opened(files, where, now);
+        if (const std::optional<Epub> opened = co_await epub_opened(files, where, now)) {
+            made.book = opened->described.book;
+            made.tags = book_tags(package_of(*opened), opened->sealed);
+        }
 
-        co_return opened ? opened->described.book : Book{};
+        co_return made;
     }
 
     if (ending == "pdf") {
-        const std::optional<tal::meta::Description> told = co_await told_of(files, where);
+        if (const std::optional<tal::meta::Description> told = co_await told_of(files, where)) made.book = document_book(*told, now);
 
-        co_return told ? document_book(*told, now) : Book{};
+        co_return made;
     }
 
     try {
         const tal::fs::Range head{0, mobi_head};
         const std::optional<tal::Bytes> read = co_await files->read(where, head);
 
-        if (read) co_return mobi_read(*read, now).value_or(Book{});
+        if (read) made.book = mobi_read(*read, now).value_or(Book{});
     } catch (const tal::Trouble&) {
     }
 
-    co_return Book{};
+    co_return made;
 }
 
 // The text of the file at `where`, empty when it cannot be read.
@@ -235,6 +170,8 @@ tal::Task<Spoken> spoken_read(tal::Port<tal::fs::Files> files, tal::Path where, 
     if (const std::optional<tal::meta::Description> told = co_await told_of(files, where)) {
         made.track = track_of(where, *told, now);
         made.book = book_tagged(*told, now);
+
+        if (takes_tags(where.name())) made.tags = book_tags(where.name(), *told, now);
     }
 
     made.track = track_tidied(std::move(made.track));
@@ -451,7 +388,17 @@ tal::Task<std::vector<BookFound>> folder_read(tal::Port<tal::fs::Files> files, t
                 found.rest = going_with(found.where, rest);
             }
 
-            for (Spoken& one : group) found.parts.push_back(std::move(one.track));
+            for (Spoken& one : group) {
+                found.parts.push_back(std::move(one.track));
+
+                if (!one.tags) continue;
+
+                // Alone, a part needs no number.
+                one.tags->numbered = one.tags->numbered || group.size() == 1;
+                found.tags.push_back(std::move(*one.tags));
+            }
+
+            found.tags = counted_tags(std::move(found.tags));
 
             made.push_back(std::move(found));
         }
@@ -462,12 +409,14 @@ tal::Task<std::vector<BookFound>> folder_read(tal::Port<tal::fs::Files> files, t
             std::vector<tal::fs::Entry> files;
             Book book;
             std::set<std::string> stems;
+            std::vector<BookTags> tags;
         };
 
         std::vector<Group> groups;
 
         for (const tal::fs::Entry& one : readable) {
-            Book told = co_await ebook_told(files, one.where, now);
+            Bound read = co_await ebook_told(files, one.where, now);
+            Book told = std::move(read.book);
             const std::string stem = tal::text::lowered(one.where.stem());
             const std::string key = told.title.empty() ? std::string{} : author_key(told.author) + "\n" + words_key(told.title);
             const auto same = std::find_if(groups.begin(), groups.end(), [&](const Group& other) {
@@ -480,6 +429,9 @@ tal::Task<std::vector<BookFound>> folder_read(tal::Port<tal::fs::Files> files, t
                 group.files.push_back(one);
                 group.book = std::move(told);
                 group.stems.insert(stem);
+
+                if (read.tags) group.tags.push_back(std::move(*read.tags));
+
                 groups.push_back(std::move(group));
 
                 continue;
@@ -488,6 +440,8 @@ tal::Task<std::vector<BookFound>> folder_read(tal::Port<tal::fs::Files> files, t
             same->files.push_back(one);
             same->book = completed(std::move(same->book), told);
             same->stems.insert(stem);
+
+            if (read.tags) same->tags.push_back(std::move(*read.tags));
         }
 
         const bool alone = groups.size() == 1 && deeper.empty();
@@ -516,6 +470,7 @@ tal::Task<std::vector<BookFound>> folder_read(tal::Port<tal::fs::Files> files, t
             }
 
             found.formats = std::move(group.files);
+            found.tags = counted_tags(std::move(group.tags));
             made.push_back(std::move(found));
         }
     }
@@ -744,8 +699,18 @@ tal::Task<std::vector<BookFound>> books_read(tal::Port<tal::fs::Files> files, ta
 
         found.book = std::move(one.book);
         found.parts.push_back(std::move(one.track));
+
+        if (one.tags) {
+            one.tags->numbered = true;
+            found.tags.push_back(std::move(*one.tags));
+        }
     } else if (holding == Holding::ebooks && ebook(name)) {
-        found.book = co_await ebook_told(files, entry.where, now);
+        Bound read = co_await ebook_told(files, entry.where, now);
+
+        found.book = std::move(read.book);
+
+        if (read.tags) found.tags.push_back(std::move(*read.tags));
+
         found.formats.push_back(entry);
     } else {
         co_return made;
@@ -928,7 +893,7 @@ Recognized book_recognized(const tal::Path& root, const BookFound& found, const 
 
     if (recorded && length.count() > 0) made.duration = std::chrono::duration_cast<std::chrono::seconds>(length);
 
-    made.book = ShelvedBook{book.series, book.volume, book.narrator, place.folder, place.stem, found.own, found.torn};
+    made.book = ShelvedBook{book.series, book.volume, book.narrator, place.folder, place.stem, found.own, found.torn, found.tags};
 
     // A part alone lies in its place in the folder of its book, whatever its number there.
     if (!found.foldered && found.parts.size() == 1)

@@ -5,8 +5,10 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "tal/action.hpp"
 #include "tal/bytes.hpp"
 #include "tal/event.hpp"
 #include "tal/fs.hpp"
@@ -17,6 +19,7 @@
 #include "tal/views.hpp"
 
 #include "bookshelf.hpp"
+#include "booktags.hpp"
 #include "chips.hpp"
 #include "editions.hpp"
 #include "following.hpp"
@@ -29,9 +32,20 @@
 
 namespace twa {
 
+class BookCard;
+
+struct TaggingAsked : tal::Event {
+    TaggingAsked(BookCard& from, std::vector<Operation::Trace> given) : card(from), steps(std::move(given)) {}
+
+    BookCard& card;
+    std::vector<Operation::Trace> steps;
+};
+
 class BookCard : public Following {
 public:
     enum class Stage { none, reading, ready };
+
+    enum class Writing { none, gathering, going };
 
     explicit BookCard(tal::Port<tal::fs::Files> files, std::vector<std::shared_ptr<Source>> sources = {});
 
@@ -69,6 +83,22 @@ public:
 
     [[nodiscard]] std::uint64_t pictured() const { return pictured_; }
 
+    [[nodiscard]] const tal::Port<tal::fs::Files>& files() const { return files_; }
+
+    [[nodiscard]] const BookChanges& changes() const { return changes_; }
+
+    [[nodiscard]] Writing writing() const { return writing_; }
+
+    [[nodiscard]] const std::string& trouble() const { return trouble_; }
+
+    void write();
+
+    void take_tagged(std::string why);
+
+    void relook();
+
+    [[nodiscard]] bool showing(const tal::Path& file) const;
+
     void consult(std::vector<std::shared_ptr<Source>> sources);
 
 protected:
@@ -80,6 +110,8 @@ private:
     void tell_restated();
 
     [[nodiscard]] tal::Task<void> read(tal::fs::Entry entry, std::uint64_t generation);
+
+    [[nodiscard]] tal::Task<void> gather_tags(std::vector<std::pair<tal::Path, std::string>> inside, Book as, tal::Path root);
 
     [[nodiscard]] tal::Task<void> read_cover(std::uint64_t generation);
 
@@ -97,11 +129,15 @@ private:
     BooksHeard heard_;
     BookJudged judged_;
     bool asking_ = false;
+    BookChanges changes_;
+    Writing writing_ = Writing::none;
+    std::string trouble_;
     tal::Bytes cover_;
     std::string cover_name_;
     std::uint64_t pictured_ = 0;
     std::uint64_t generation_ = 0;
     tal::Scope looks_;
+    tal::Scope writes_;
 };
 
 class BookView : public View {
@@ -132,6 +168,10 @@ private:
     tal::Label* year_ = nullptr;
     ChipFlow* chips_ = nullptr;
     tal::Label* standing_ = nullptr;
+    tal::Label* hint_ = nullptr;
+    tal::Row* answers_ = nullptr;
+    std::shared_ptr<tal::Action> save_;
+    std::vector<std::shared_ptr<tal::Node>> retired_;
     std::uint64_t pictured_ = 0;
     tal::Hooks hooks_;
 };

@@ -456,6 +456,8 @@ private:
 
     void offer_delivery(const Delivered& what);
 
+    void reread_tags(const std::vector<Operation::Trace>& traces);
+
     void follow_trash(const std::vector<Operation::Trace>& traces);
 
     void show_trash();

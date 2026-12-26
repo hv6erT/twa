@@ -257,6 +257,7 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
                 if (one.whole) made.push_back({said::review::cut_short(one.known.length, clock_of(*one.whole)), false, true});
                 break;
             case Flaw::twice: made.push_back({said::review::same_book(one.same_at), false, true}); break;
+            case Flaw::tags: made.push_back({holding == Holding::audiobooks ? said::review::other_tags() : said::review::other_package(), false, true}); break;
             case Flaw::twin:
                 for (std::string chip : twins_said(one.known.order)) made.push_back({std::move(chip), false, true});
                 break;
@@ -1792,6 +1793,7 @@ void ItemPane::show(std::optional<std::size_t> item) {
     show_other_description(*one);
     show_files();
     show_adds(*one);
+    show_tags(*one);
 
     detail_ = sections_->lines();
     detail_.insert(detail_.end(), files_->lines().begin(), files_->lines().end());
@@ -2825,6 +2827,27 @@ void ItemPane::show_adds(const Intake::Item& one) {
 
     if (!one.unfurnished.empty()) adds_->line(said::intake::unfurnished(one.unfurnished), "hint");
     else if (one.adds.empty()) adds_->line(said::intake::furnishing(), "hint");
+}
+
+// The section of what the files of the book `one` are to say otherwise of it
+// (`Intake::tags_changed`): each field as they say it, the first faint, and as they will, with how
+// many files change; EPUB files that are protected are told, for they stay as they are.
+void ItemPane::show_tags(const Intake::Item& one) {
+    const BookChanges changes = intake_->tags_changed(one);
+
+    if (changes.files == 0 && changes.sealed == 0) return;
+
+    const std::string name = intake_->library().holding == Holding::audiobooks ? said::books::tags() : said::books::package();
+
+    adds_->start_section(changes.files > 0 ? name + " · " + said::books::files(changes.files, std::to_string(changes.files)) : name);
+
+    for (const ChangeSaid& row : changes_said(changes)) {
+        std::vector<tal::Mark> marks{tal::Mark{0, row.field_end, "why", {}}, tal::Mark{row.was, row.was_end, "bad", {}}, tal::Mark{row.as, row.text.size(), "add", {}}};
+
+        adds_->line(row.text).marks = std::move(marks);
+    }
+
+    if (changes.sealed > 0) adds_->line(said::books::sealed(changes.sealed, std::to_string(changes.sealed)), "hint");
 }
 
 // The picture of the item `one` in its head: its own artwork (a picture of its files that goes in),

@@ -4,6 +4,8 @@
 #include <cmath>
 #include <chrono>
 #include <cstdint>
+#include <iterator>
+#include <map>
 #include <set>
 #include <tuple>
 #include <utility>
@@ -15,6 +17,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "altering.hpp"
 #include "archiving.hpp"
 #include "backedfiles.hpp"
 #include "item.hpp"
@@ -198,9 +201,10 @@ tal::Path Operation::origin_of(const tal::Path& kept) const {
 // them (`kind`) through `files`: first the steps before (the folders made, what was there put
 // aside, what came in thrown away, what goes in ahead with its metadata written), then each entry
 // placed under its own name in the library (what furnishes it moved out of the library's trash
-// also in a copy), and for a move the folders the entries came from taken away once empty. Into a
-// library (`root`) its steps go through a log there (`shelve_log`), so that a coming in cut short
-// can be finished or taken back. It waits until the queue starts it.
+// also in a copy), then the steps after (the tags written in what was placed, never in what it came
+// from), and for a move the folders the entries came from taken away once empty. Into a library
+// (`root`) its steps go through a log there (`shelve_log`), so that a coming in cut short can be
+// finished or taken back. It waits until the queue starts it.
 Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, Shelving shelving)
     : queue_(&queue), kind_(kind), files_(std::move(files)), emptied_(std::move(shelving.emptied)), shelving_(true), tidying_(shelving.tidying), items_(shelving.items), thrown_(std::move(shelving.thrown)), steps_(std::move(shelving.before)),
       label_(std::move(shelving.library)) {
@@ -209,7 +213,9 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
         aims_.push_back(std::move(one.to));
     }
 
-    sizes_.assign(sources_.size(), 0);
+    ahead_ = steps_.size();
+    steps_.insert(steps_.end(), std::make_move_iterator(shelving.after.begin()), std::make_move_iterator(shelving.after.end()));
+    sizes_.assign(sources_.size() + steps_.size() - ahead_, 0);
 
     if (shelving.root.empty()) return;
 
@@ -218,13 +224,19 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
     log_->when = std::chrono::system_clock::now();
     log_->shelving = true;
 
-    for (const Trace& one : steps_) {
-        if (one.deed == Deed::made) log_->steps.push_back(TidyStep{TidyStep::Deed::make, {}, one.to});
-        else if (one.deed == Deed::trashed) log_->steps.push_back(TidyStep{TidyStep::Deed::trash, one.from, {}});
-        else if (one.deed == Deed::altered) log_->steps.push_back(TidyStep{TidyStep::Deed::tag, one.from, {}});
-        else if (one.deed == Deed::copied) log_->steps.push_back(TidyStep{TidyStep::Deed::copy, one.from, one.to});
-        else log_->steps.push_back(TidyStep{TidyStep::Deed::move, one.from, one.to});
-    }
+    const auto log_from = [this](std::size_t from, std::size_t end) {
+        for (std::size_t at = from; at < end; ++at) {
+            const Trace& one = steps_[at];
+
+            if (one.deed == Deed::made) log_->steps.push_back(TidyStep{TidyStep::Deed::make, {}, one.to});
+            else if (one.deed == Deed::trashed) log_->steps.push_back(TidyStep{TidyStep::Deed::trash, one.from, {}});
+            else if (one.deed == Deed::altered) log_->steps.push_back(tag_step(one));
+            else if (one.deed == Deed::copied) log_->steps.push_back(TidyStep{TidyStep::Deed::copy, one.from, one.to});
+            else log_->steps.push_back(TidyStep{TidyStep::Deed::move, one.from, one.to});
+        }
+    };
+
+    log_from(0, ahead_);
 
     // What the library's trash holds for the coming in (the files that furnish it, written there
     // first) moves out of it even in a copy, so that no copy of it stays behind in the trash.
@@ -235,6 +247,8 @@ Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> fil
 
         log_->steps.push_back(TidyStep{kind_ == Kind::move || staged ? TidyStep::Deed::move : TidyStep::Deed::copy, sources_[at].where, aims_[at]});
     }
+
+    log_from(ahead_, steps_.size());
 
     if (kind_ == Kind::move)
         for (const tal::Path& one : emptied_) log_->steps.push_back(TidyStep{TidyStep::Deed::clear, {}, one});
@@ -295,13 +309,16 @@ Operation::Operation(Operations& queue, tal::Port<tal::fs::Files> files, std::ve
 }
 
 // How many steps or sources the operation goes through: the steps of a log it finishes or takes
-// back, the steps it replays or fetches, what it reads now, else its sources.
+// back, the steps it replays or fetches, what it reads now, else its sources, of a coming in with
+// the steps after them.
 std::size_t Operation::total() const {
     if (finishing()) return log_->steps.size();
 
     if (reading_ != nullptr) return reading_->total();
 
     if (fetching_ != nullptr) return sizes_.size();
+
+    if (shelving_) return sources_.size() + steps_.size() - ahead_;
 
     return replaying() ? steps_.size() : sources_.size();
 }
@@ -726,7 +743,13 @@ tal::Task<void> Operation::work() {
             co_await std::move(writing);
         }
 
-        for (std::size_t at = 0; at < steps_.size(); ++at) {
+        if (shelving_ && log_ != nullptr) {
+            tal::Task<void> noting = write_log(backed_, root_, *log_);
+
+            co_await std::move(noting);
+        }
+
+        for (std::size_t at = 0; at < (shelving_ ? ahead_ : steps_.size()); ++at) {
             const std::size_t step = kind_ == Kind::undo ? steps_.size() - 1 - at : at;
 
             // Names changing places are never left half way by a pause.
@@ -736,25 +759,11 @@ tal::Task<void> Operation::work() {
                 co_await std::move(resting);
             }
 
-            current_ = std::string{(steps_[step].to.empty() ? steps_[step].from : steps_[step].to).name()};
-            tell_step();
+            tal::Task<void> taking = take_step(step);
 
-            tal::Task<void> beginning = log_step(step, true);
-
-            co_await std::move(beginning);
-
-            const std::size_t replayed_before = replayed_.size();
-            tal::Task<void> replaying = kind_ == Kind::rename ? give_name(step) : replay(step);
-
-            co_await std::move(replaying);
+            co_await std::move(taking);
 
             if (!shelving_) ++done_;
-
-            if ((shelving_ || kind_ == Kind::alter || kind_ == Kind::rename) && replayed_.size() > replayed_before) traces_.push_back(steps_[step]);
-
-            tal::Task<void> ending = log_step(step, false);
-
-            co_await std::move(ending);
         }
 
         if (reading_ != nullptr) {
@@ -800,15 +809,13 @@ tal::Task<void> Operation::work() {
 
                 co_await std::move(checking);
             } else if (shelving_) {
-                tal::Task<void> beginning = log_step(steps_.size() + at, true);
-
-                co_await std::move(beginning);
-
-                tal::Task<void> placing = place_as(one, aims_[at]);
+                const std::size_t traced = traces_.size();
+                tal::Task<void> placing = place_as(one, aims_[at], ahead_ + at);
 
                 co_await std::move(placing);
+                follow_placing(at, traced);
 
-                tal::Task<void> ending = log_step(steps_.size() + at, false);
+                tal::Task<void> ending = log_step(ahead_ + at, false);
 
                 co_await std::move(ending);
             } else if (!aims_.empty()) {
@@ -826,6 +833,22 @@ tal::Task<void> Operation::work() {
             banked_ += sizes_[done_];
             partial_ = 0;
             progress_.reset();
+            ++done_;
+        }
+
+        for (std::size_t at = ahead_; shelving_ && at < steps_.size(); ++at) {
+            tal::Task<void> resting = rest();
+
+            co_await std::move(resting);
+
+            // What was not placed has nothing written in it (`follow_placing`).
+            if (!steps_[at].from.empty()) {
+                tal::Task<void> taking = take_step(at);
+
+                co_await std::move(taking);
+            }
+
+            banked_ += sizes_[done_];
             ++done_;
         }
 
@@ -851,13 +874,9 @@ tal::Task<void> Operation::work() {
         }
 
         if (log_ != nullptr) {
-            try {
-                const tal::Path file = log_file(root_, *log_);
-                tal::Task<void> removing = backed_->remove(file);
+            tal::Task<void> removing = remove_log(backed_, root_, *log_);
 
-                co_await std::move(removing);
-            } catch (const tal::Trouble&) {
-            }
+            co_await std::move(removing);
         }
 
         end(Stage::done);
@@ -869,31 +888,86 @@ tal::Task<void> Operation::work() {
     if (!halted) co_return;
 
     if (log_ != nullptr) {
-        try {
-            if (failing || finishing()) {
-                if (failing) log_->trouble = troubles_.empty() ? std::string{} : troubles_.back();
-
-                const tal::Path file = log_file(root_, *log_);
-                tal::Task<void> writing = backed_->write(file, tal::bytes(tal::json::written(log_->saved(), true)));
-
-                co_await std::move(writing);
-            } else {
-                const tal::Path file = log_file(root_, *log_);
-                tal::Task<void> removing = backed_->remove(file);
-
-                co_await std::move(removing);
-            }
-        } catch (const tal::Trouble&) {
+        if (failing) {
+            log_->trouble = troubles_.empty() ? std::string{} : troubles_.back();
+            log_->replanned = true;
         }
+
+        tal::Task<void> settling = failing || finishing() ? write_log(backed_, root_, *log_) : remove_log(backed_, root_, *log_);
+
+        co_await std::move(settling);
     }
 
     end(failing ? Stage::failed : Stage::cancelled);
 }
 
+// Takes the step `step` of those the operation replays, or of those before and after the entries of
+// a coming in (`replay`, `give_name`), noted in the log of that; one done is traced, one passed
+// over is skipped in the log.
+tal::Task<void> Operation::take_step(std::size_t step) {
+    current_ = std::string{(steps_[step].to.empty() ? steps_[step].from : steps_[step].to).name()};
+    tell_step();
+
+    tal::Task<void> beginning = log_step(log_place(step), true);
+
+    co_await std::move(beginning);
+
+    const std::size_t replayed_before = replayed_.size();
+    tal::Task<void> replaying = kind_ == Kind::rename ? give_name(step) : replay(step);
+
+    co_await std::move(replaying);
+
+    const bool taken = replayed_.size() > replayed_before;
+
+    if ((shelving_ || kind_ == Kind::alter || kind_ == Kind::rename) && taken) traces_.push_back(steps_[step]);
+
+    if (log_ != nullptr && !taken) log_->steps[log_place(step)].skipped = true;
+
+    tal::Task<void> ending = log_step(log_place(step), false);
+
+    co_await std::move(ending);
+}
+
+// The log and the steps after the entries follow the source `at` of a coming in to where it went,
+// by what was traced since `traced`: under a name of its own beside what stood in its place, or
+// nowhere at all; then what stands in its place is not taken for it, neither to write tags in it
+// nor to take it back.
+void Operation::follow_placing(std::size_t at, std::size_t traced) {
+    const tal::Path aim = aims_[at];
+    const tal::Path& source = sources_[at].where;
+    const auto went = std::find_if(traces_.begin() + static_cast<std::ptrdiff_t>(traced), traces_.end(), [&source](const Trace& one) { return (one.deed == Deed::copied || one.deed == Deed::moved) && one.from.same(source); });
+    const tal::Path to = went != traces_.end() ? went->to : tal::Path{};
+
+    if (to.same(aim) || folder(sources_[at])) return;
+
+    const auto follow = [this, &to](std::size_t step) {
+        if (log_ == nullptr) return;
+
+        TidyStep& one = log_->steps[step];
+
+        if (to.empty()) {
+            one.skipped = true;
+            one.done = true;
+
+            return;
+        }
+
+        (one.deed == TidyStep::Deed::tag ? one.from : one.to) = to;
+        log_->replanned = true;
+    };
+
+    follow(ahead_ + at);
+
+    for (std::size_t step = ahead_; step < steps_.size(); ++step)
+        if (steps_[step].from.same(aim)) {
+            follow(log_place(step));
+            steps_[step].from = to;
+        }
+}
+
 // Notes in the log of a coming in (when there is one) that its step `step` begins (`doing`) or
 // is done, and so traced for the journal (`noted`); a thing thrown into the trash keeps where the
-// trash keeps it. A log that cannot be
-// written is passed: the coming in goes on, only no longer to be finished after a cut.
+// trash keeps it.
 tal::Task<void> Operation::log_step(std::size_t step, bool doing) {
     if (log_ == nullptr || step >= log_->steps.size()) co_return;
 
@@ -905,16 +979,15 @@ tal::Task<void> Operation::log_step(std::size_t step, bool doing) {
         one.done = true;
         one.noted = true;
 
-        if (one.deed == TidyStep::Deed::trash && step < steps_.size()) one.to = steps_[step].kept;
+        if (one.deed == TidyStep::Deed::trash && step < ahead_) {
+            one.to = steps_[step].kept;
+            log_->replanned = true;
+        }
     }
 
-    try {
-        const tal::Path file = log_file(root_, *log_);
-        tal::Task<void> writing = backed_->write(file, tal::bytes(tal::json::written(log_->saved(), true)));
+    tal::Task<void> writing = write_log(backed_, root_, *log_);
 
-        co_await std::move(writing);
-    } catch (const tal::Trouble&) {
-    }
+    co_await std::move(writing);
 }
 
 // Carries out the steps of the log not done, in order: a folder to clear (`clear_step`), a step
@@ -1083,6 +1156,7 @@ tal::Task<Operation::Passage> Operation::clear_way(std::size_t at) {
             const std::vector<TidyStep> before{TidyStep{TidyStep::Deed::make, {}, library_trash(root_)}, TidyStep{TidyStep::Deed::move, there->where, kept}};
 
             log_->steps.insert(log_->steps.begin() + static_cast<std::ptrdiff_t>(at), before.begin(), before.end());
+            log_->replanned = true;
             passage = Passage::again;
 
             break;
@@ -1096,6 +1170,7 @@ tal::Task<Operation::Passage> Operation::clear_way(std::size_t at) {
                     if (!place->empty() && place->within(step.to)) *place = rebased(*place, step.to, free);
 
             log_->steps[at].to = free;
+            log_->replanned = true;
 
             break;
         }
@@ -1334,6 +1409,30 @@ tal::Task<void> Operation::count_bytes() {
 
         size_ += sizes_[at];
     }
+
+    // Tags are written into a file anew, whole: as long as it is.
+    std::map<std::string, std::uint64_t> aimed;
+
+    for (std::size_t at = 0; shelving_ && ahead_ < steps_.size() && at < sources_.size(); ++at) aimed.emplace(aims_[at].text(), sources_[at].size);
+
+    for (std::size_t step = ahead_; shelving_ && step < steps_.size(); ++step) {
+        const tal::Path& where = steps_[step].from;
+        std::uint64_t& much = sizes_[sources_.size() + step - ahead_];
+
+        if (const auto placed = aimed.find(where.text()); placed != aimed.end()) {
+            much = placed->second;
+        } else {
+            try {
+                tal::Task<std::optional<tal::fs::Entry>> looking = files_->look(where);
+                const std::optional<tal::fs::Entry> there = co_await std::move(looking);
+
+                much = there ? there->size : 0;
+            } catch (const tal::Trouble&) {
+            }
+        }
+
+        size_ += much;
+    }
 }
 
 // Makes the folder a copy, a move or a packing goes into when it is not there; refused for want of
@@ -1458,8 +1557,10 @@ tal::Task<void> Operation::place(tal::fs::Entry source, tal::Path into) {
     co_await std::move(placing);
 }
 
-// Copies or moves `source` to `to`, its name there (`place`).
-tal::Task<void> Operation::place_as(tal::fs::Entry source, tal::Path to) {
+// Copies or moves `source` to `to`, its name there (`place`). In a coming in, its step `logged` of
+// the log begins only once its place is free, and under the name it goes by: until then what stands
+// there is not its own, and must not be taken for a copy cut short.
+tal::Task<void> Operation::place_as(tal::fs::Entry source, tal::Path to, std::optional<std::size_t> logged) {
     const tal::Path into = to.parent();
     const bool inside = folder(source) && into.within(source.where);
 
@@ -1555,6 +1656,17 @@ tal::Task<void> Operation::place_as(tal::fs::Entry source, tal::Path to) {
                 break;
             }
         }
+    }
+
+    if (logged && log_ != nullptr) {
+        if (TidyStep& step = log_->steps[*logged]; !step.to.same(to)) {
+            step.to = to;
+            log_->replanned = true;
+        }
+
+        tal::Task<void> beginning = log_step(*logged, true);
+
+        co_await std::move(beginning);
     }
 
     tal::Task<void> carrying = carry(source, to, how, lift);
@@ -2779,47 +2891,6 @@ tal::Task<void> Operation::close_ring(std::size_t at) {
     }
 }
 
-// Gives the entry at `where` the properties `one` holds: the content of a small file (written, or
-// taken away when it was not there), the headers of a Matroska file revised, the fields of a photo,
-// the tags of a sound, then the attributes, day of change and rights.
-tal::Task<void> Operation::alter(tal::Path where, Alteration one) {
-    if (one.content) {
-        if (*one.content) {
-            tal::Task<void> writing = files_->write(where, tal::bytes(**one.content));
-
-            co_await std::move(writing);
-        } else {
-            tal::Task<void> removing = files_->remove(where);
-
-            co_await std::move(removing);
-        }
-    }
-
-    if (one.revision) {
-        tal::Task<void> revising = tal::meta::revise(where, *one.revision, files_);
-
-        co_await std::move(revising);
-    }
-
-    if (one.photo) {
-        tal::Task<void> writing = write_photo(where, *one.photo, files_);
-
-        co_await std::move(writing);
-    }
-
-    if (one.tags || one.fields) {
-        tal::Task<void> tagging = tal::meta::write_edit(where, one.tags ? *one.tags : tal::meta::Edit{}, one.fields.value_or(std::vector<tal::meta::Change>{}), files_);
-
-        co_await std::move(tagging);
-    }
-
-    if (changes_entry(one)) {
-        tal::Task<void> changing = files_->change(where, changing_of(one));
-
-        co_await std::move(changing);
-    }
-}
-
 // Undoes `step`: a copy goes to the trash (or, `erasing`, for good), a move goes back (into a
 // library's trash noted in its ledger, `note_aside`) and an entry thrown away comes back from the
 // trash (into a folder made again when it is gone: `make` leaves one that is there), a link or a
@@ -2878,7 +2949,7 @@ tal::Task<void> Operation::undo_step(Trace& step, bool& erasing) {
             break;
         }
         case Deed::altered: {
-            tal::Task<void> altering = alter(step.from, step.before);
+            tal::Task<void> altering = restore_entry(files_, backed_, step.from, step.before, step.after);
 
             co_await std::move(altering);
 
@@ -2960,7 +3031,7 @@ tal::Task<void> Operation::redo_step(Trace& step) {
             break;
         }
         case Deed::altered: {
-            tal::Task<void> altering = alter(step.from, step.after);
+            tal::Task<void> altering = alter_entry(files_, backed_, step.from, step.before, step.after);
 
             co_await std::move(altering);
 

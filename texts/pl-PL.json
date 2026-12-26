@@ -533,6 +533,10 @@
     "certain-hint": "pewne przenosi bez planu",
     "retag": "Poprawiaj tagi z MusicBrainz",
     "retag-hint": "zapisuje tagi wybranego wydania; Ctrl+Z je przywraca",
+    "retag-audiobooks": "Poprawiaj tagi",
+    "retag-audiobooks-hint": "autor, tytuł, lektor, cykl i rok; Ctrl+Z je przywraca",
+    "retag-ebooks": "Poprawiaj metadane w EPUB",
+    "retag-ebooks-hint": "autor, tytuł, cykl i tom; Ctrl+Z je przywraca",
     "reports": "zgłasza:",
     "report-misplaced": "złe miejsce albo nazwa",
     "report-missing": "brak plakatu, okładki albo opisu",
@@ -1300,6 +1304,11 @@
       "few": "Wrzucone do biblioteki: {} filmy",
       "many": "Wrzucone do biblioteki: {} filmów"
     },
+    "shelve-items": {
+      "one": "Wrzucone do biblioteki: {} pozycja",
+      "few": "Wrzucone do biblioteki: {} pozycje",
+      "many": "Wrzucone do biblioteki: {} pozycji"
+    },
     "shelve-named": "Wrzucone do biblioteki: {}"
   },
   "console": {
@@ -1895,6 +1904,44 @@
     "parts": "Części",
     "formats": "Formaty",
     "cover_there": "{} przy książce",
+    "epub_sealed": "{}: EPUB zabezpieczony albo podpisany, twa go nie zmienia",
+    "tags_group": "Tagi: teraz → po zapisie",
+    "package_group": "Metadane w EPUB: teraz → po zapisie",
+    "tags": "Tagi",
+    "package": "Metadane w EPUB",
+    "field": {
+      "title": "Tytuł",
+      "author": "Autor",
+      "artist": "Wykonawca",
+      "narrator": "Lektor",
+      "reader": "Pole lektora",
+      "series": "Cykl",
+      "volume": "Tom",
+      "year": "Rok",
+      "number": "Numery części"
+    },
+    "numbers": "z nazw plików",
+    "tags_same": "tagi zgodne z nazwą",
+    "package_same": "metadane zgodne z nazwą",
+    "sealed": {
+      "one": "{} EPUB zabezpieczony: zostaje, jak jest",
+      "few": "{} EPUB zabezpieczone: zostają, jak są",
+      "many": "{} EPUB zabezpieczonych: zostają, jak są"
+    },
+    "save_tags": {
+      "one": "Ctrl+S zapisuje tagi ({} plik) · Ctrl+Z cofa",
+      "few": "Ctrl+S zapisuje tagi ({} pliki) · Ctrl+Z cofa",
+      "many": "Ctrl+S zapisuje tagi ({} plików) · Ctrl+Z cofa"
+    },
+    "save_package": {
+      "one": "Ctrl+S zapisuje metadane ({} plik) · Ctrl+Z cofa",
+      "few": "Ctrl+S zapisuje metadane ({} pliki) · Ctrl+Z cofa",
+      "many": "Ctrl+S zapisuje metadane ({} plików) · Ctrl+Z cofa"
+    },
+    "write_tags": "Zapisz tagi",
+    "write_package": "Zapisz metadane",
+    "gathering": "Czytanie tagów…",
+    "writing": "Zapisywanie… postęp w kolejce operacji",
     "books": {
       "one": "{} książka",
       "few": "{} książki",
@@ -2292,6 +2339,8 @@
     "repeated_parts": "cz. {} dwa razy",
     "cut_short": "{} z {}",
     "same_book": "jest też w {}",
+    "other_tags": "inne tagi",
+    "other_package": "inne metadane",
     "twin": "{} w {} i {}",
     "twins": {
       "one": "{} utwór w dwóch formatach",

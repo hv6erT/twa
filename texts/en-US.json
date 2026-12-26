@@ -519,6 +519,10 @@
     "certain-hint": "moves what is certain without a plan",
     "retag": "Correct the tags from MusicBrainz",
     "retag-hint": "writes the tags of the release chosen; Ctrl+Z restores them",
+    "retag-audiobooks": "Correct the tags",
+    "retag-audiobooks-hint": "author, title, narrator, series and year; Ctrl+Z restores them",
+    "retag-ebooks": "Correct the metadata in EPUB",
+    "retag-ebooks-hint": "author, title, series and volume; Ctrl+Z restores them",
     "reports": "reports:",
     "report-misplaced": "a wrong place or name",
     "report-missing": "no poster, cover or description",
@@ -1234,6 +1238,10 @@
       "one": "Carried into the library: {} film",
       "other": "Carried into the library: {} films"
     },
+    "shelve-items": {
+      "one": "Carried into the library: {} item",
+      "other": "Carried into the library: {} items"
+    },
     "shelve-named": "Carried into the library: {}"
   },
   "console": {
@@ -1816,6 +1824,41 @@
     "parts": "Parts",
     "formats": "Formats",
     "cover_there": "{} beside the book",
+    "epub_sealed": "{}: the EPUB is protected or signed, twa does not change it",
+    "tags_group": "Tags: now → once written",
+    "package_group": "Metadata in EPUB: now → once written",
+    "tags": "Tags",
+    "package": "Metadata in EPUB",
+    "field": {
+      "title": "Title",
+      "author": "Author",
+      "artist": "Artist",
+      "narrator": "Narrator",
+      "reader": "Narrator field",
+      "series": "Series",
+      "volume": "Volume",
+      "year": "Year",
+      "number": "Part numbers"
+    },
+    "numbers": "from the names of the files",
+    "tags_same": "the tags agree with the name",
+    "package_same": "the metadata agrees with the name",
+    "sealed": {
+      "one": "{} EPUB protected: it stays as it is",
+      "other": "{} EPUB files protected: they stay as they are"
+    },
+    "save_tags": {
+      "one": "Ctrl+S writes the tags ({} file) · Ctrl+Z restores them",
+      "other": "Ctrl+S writes the tags ({} files) · Ctrl+Z restores them"
+    },
+    "save_package": {
+      "one": "Ctrl+S writes the metadata ({} file) · Ctrl+Z restores it",
+      "other": "Ctrl+S writes the metadata ({} files) · Ctrl+Z restores it"
+    },
+    "write_tags": "Write tags",
+    "write_package": "Write metadata",
+    "gathering": "Reading the tags…",
+    "writing": "Writing… its progress is in the queue of operations",
     "books": {
       "one": "{} book",
       "other": "{} books"
@@ -2201,6 +2244,8 @@
     "repeated_parts": "part {} twice",
     "cut_short": "{} of {}",
     "same_book": "also in {}",
+    "other_tags": "other tags",
+    "other_package": "other metadata",
     "twin": "{} in {} and {}",
     "twins": {
       "one": "{} track in two formats",
