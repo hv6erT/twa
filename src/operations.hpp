@@ -279,6 +279,8 @@ public:
 
     [[nodiscard]] bool started() const;
 
+    [[nodiscard]] bool closing() const;
+
     [[nodiscard]] std::optional<double> rate() const;
 
     [[nodiscard]] std::optional<std::chrono::seconds> remaining() const;

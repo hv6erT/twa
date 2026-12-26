@@ -910,6 +910,7 @@
     "undo": "Undo: {}",
     "redo": "Redo: {}",
     "bytes": "{}% · {} of {}",
+    "closing": "closing the archive…",
     "items": "{} of {}",
     "skipped": {
       "one": "{} skipped",

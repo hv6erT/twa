@@ -936,6 +936,7 @@
     "undo": "Cofnięcie: {}",
     "redo": "Ponowienie: {}",
     "bytes": "{}% · {} z {}",
+    "closing": "kończenie archiwum…",
     "items": "{} z {}",
     "skipped": {
       "one": "{} pominięty",

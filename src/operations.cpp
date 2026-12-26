@@ -577,6 +577,10 @@ std::optional<double> Operation::rate() const {
     return static_cast<double>(samples_.back().second - samples_.front().second) / std::chrono::duration<double>(span).count();
 }
 
+// Whether all an archive takes was read, while the last parts of it are still packed: on many
+// threads that is much of a small one.
+bool Operation::closing() const { return kind_ == Kind::pack && stage_ == Stage::running && size_ > 0 && bytes() >= size_; }
+
 // How long the rest of the bytes take at the pace, when it is known.
 std::optional<std::chrono::seconds> Operation::remaining() const {
     const std::optional<double> pace = rate();
@@ -3705,12 +3709,15 @@ std::string described(const Operation& one) {
     return {};
 }
 
-// How far `one` is: the share of the bytes, or of the sources when no bytes were counted; for a
-// finished one, how many entries were skipped.
+// How far `one` is: the share of the bytes, or of the sources when no bytes were counted; that an
+// archive whose files are all read is being closed; for a finished one, how many entries were
+// skipped.
 std::string progressed(const Operation& one) {
     if (one.stage() == Stage::waiting || one.stage() == Stage::counting) return {};
 
     if (one.finished()) return one.skipped().empty() ? std::string{} : said::operations::skipped(one.skipped().size(), std::to_string(one.skipped().size()));
+
+    if (one.closing()) return said::operations::closing();
 
     if (one.size() > 0) return said::operations::bytes(std::to_string(one.bytes() * 100 / one.size()), tal::text::size(one.bytes()), tal::text::size(one.size()));
 

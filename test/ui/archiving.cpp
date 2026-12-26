@@ -554,6 +554,40 @@ TRIAL("Archives: packed into zip and tar.gz through the queue") {
     OUGHT(!tal::wait(desk.loop, desk.memory->look(Path{"/home/new (2).zip"})).has_value());
 }
 
+// An archive all of whose files are read, still written to its end, says that it is being closed, in
+// place of the whole that seems done; before that how far it is.
+TRIAL("Archives: a packing that read all its files says that it closes the archive") {
+    Desk desk;
+    twa::Operations queue;
+    const tal::Port<tal::fs::Files> slow{desk.slow};
+
+    desk.make_folder("/home");
+    desk.write_file("/home/a.txt", std::string(100, 'a'));
+
+    const std::vector<tal::fs::Entry> chosen{tal::wait(desk.loop, desk.memory->look(Path{"/home/a.txt"})).value()};
+    std::string said;
+
+    desk.slow->freeze();
+
+    const std::shared_ptr<Operation> packing = queue.pack(slow, chosen, Path{"/home/a.zip"}, tal::archive::Format::zip);
+
+    OUGHT(!packing->closing());
+
+    for (int turns = 0; turns < 200 && !packing->finished(); ++turns) {
+        if (packing->closing()) said = queue.entry(0, 2).text;
+
+        desk.slow->thaw();
+        desk.slow->freeze();
+        QUIETED(desk.loop);
+    }
+
+    desk.slow->thaw();
+    QUIETED(desk.loop);
+    SAME(said, twa::said::operations::closing());
+    SAME(packing->stage(), twa::Stage::done);
+    OUGHT(!packing->closing());
+}
+
 namespace {
 
 // The packing under way by the line of the first card of `shown`, once the folder of its archive

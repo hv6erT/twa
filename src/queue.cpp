@@ -572,7 +572,9 @@ void QueueView::show_head(const std::shared_ptr<Operation>& one) {
 
     if (one->size() > 0) said.push_back(said::operations::amount(tal::text::size(one->bytes()), tal::text::size(one->size())));
 
-    if (stage == Stage::running) {
+    if (one->closing()) {
+        said.push_back(said::operations::closing());
+    } else if (stage == Stage::running) {
         if (const std::optional<double> pace = one->rate()) said.push_back(said::operations::pace(tal::text::size(static_cast<std::uint64_t>(*pace))));
 
         if (const std::optional<std::chrono::seconds> left = one->remaining()) said.push_back(said::operations::left(lasting(*left)));
