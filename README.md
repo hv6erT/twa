@@ -31,6 +31,8 @@ A file manager for the terminal that keeps libraries of films and music in order
   Kavita: the narrator, the series and the year from the tags, the names and the catalogue of the
   National Library of Poland, the cover and the description beside the book, the tags of the
   recordings and the metadata in EPUB files corrected on demand.
+- **Libraries of comics.** Volumes, issues and manga in the layout Kavita and Komga read, named by
+  `ComicInfo.xml` or by their files, with the volumes a series misses shown in its folder.
 - **Large folders.** A folder comes in portions; a library of ten thousand films is recognized in
   seconds and, opened again, reads only what changed.
 - English and Polish, skins, keys of your own, the layout kept between runs.

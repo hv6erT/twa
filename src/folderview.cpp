@@ -1664,6 +1664,22 @@ void FolderView::show_headings() {
         return;
     }
 
+    if (folder().recognition() != nullptr && folder().recognition()->library().holding == Holding::comics) {
+        const bool shelves = folder().folder().same(folder().recognition()->root());
+
+        table_->columns = std::vector<tal::Heading>{
+            tal::Heading{said::shelf::state(), tal::Share{0, 2}, tal::Edge::start},
+            tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start},
+            tal::Heading{titled(shelves ? said::comics::column() : said::shelf::title(), Order::title), tal::Share{1, 16, 1}, tal::Edge::start},
+            tal::Heading{titled(said::comics::number(), Order::series), tal::Share{0, 6, 3}, tal::Edge::end},
+            tal::Heading{titled(said::shelf::year(), Order::year), tal::Share{0, 6, 4}, tal::Edge::start},
+            tal::Heading{titled(said::comics::extent(), Order::extent), tal::Share{0, shelves ? 22 : 10, 2}, tal::Edge::end},
+            tal::Heading{titled(said::shelf::format(), Order::format), tal::Share{0, 9, 5}, tal::Edge::start},
+        };
+
+        return;
+    }
+
     if (folder().recognition() != nullptr && folder().recognition()->library().holding == Holding::memories) {
         table_->columns = std::vector<tal::Heading>{
             tal::Heading{said::shelf::state(), tal::Share{0, 2}, tal::Edge::start},

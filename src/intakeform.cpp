@@ -958,9 +958,16 @@ void IntakeForm::start_search(std::size_t item) {
 }
 
 // The name of the item `item` asked by hand in the pane, from what is known of it: of a book part
-// by part (`ItemPane::ask_book`), of anything else in one line (`name_offered`).
+// by part (`ItemPane::ask_book`), and so of a comic (`ItemPane::ask_comic`), of anything else in
+// one line (`name_offered`).
 void IntakeForm::ask_name(std::size_t item) {
-    if (of_books(intake_->library().holding)) pane_->ask_book(book_of(intake_->items()[item].known));
+    const Recognized& known = intake_->items()[item].known;
+
+    // Loose pictures are no comic yet, so there is nothing to name.
+    if (known.comics && known.comics->all.empty()) return;
+
+    if (of_books(intake_->library().holding)) pane_->ask_book(book_of(known));
+    else if (known.comics && !known.comics->all.empty()) pane_->ask_comic(known.comics->all.front().comic, known.comics->all.size() > 1);
     else pane_->ask_name(name_offered(item));
 }
 
@@ -991,7 +998,7 @@ void IntakeForm::name_by_hand(const std::string& text) {
     if (!intake_->name(*at, text)) {
         const Holding holding = intake_->library().holding;
 
-        pane_->name_refused(of_books(holding) ? said::search::manual_unparsed_book() : holding == Holding::music ? said::search::manual_unparsed_music() : said::search::manual_unparsed());
+        pane_->name_refused(holding == Holding::comics ? said::comics::manual_unparsed() : of_books(holding) ? said::search::manual_unparsed_book() : holding == Holding::music ? said::search::manual_unparsed_music() : said::search::manual_unparsed());
 
         return;
     }
@@ -1480,7 +1487,7 @@ void IntakeForm::show_keys() {
     if (part == ItemPane::Part::manual) {
         parts = {said::intake::keys_name()};
 
-        if (pane_->manual().of_book()) parts.push_back(said::intake::keys_tab());
+        if (pane_->manual().parted()) parts.push_back(said::intake::keys_tab());
     } else if (part == ItemPane::Part::seek) {
         parts = {said::intake::keys_seek(), said::intake::keys_tab(), said::intake::keys_manual()};
 
@@ -1505,7 +1512,11 @@ void IntakeForm::show_keys() {
     } else {
         parts.push_back(said::intake::keys_items());
 
-        if (one != nullptr && one->kept == Kept::none) parts.push_back(said::intake::keys_search());
+        if (one != nullptr && one->kept == Kept::none && one->known.comics) {
+            if (!one->known.comics->all.empty()) parts.push_back(said::comics::keys_naming());
+        } else if (one != nullptr && one->kept == Kept::none) {
+            parts.push_back(said::intake::keys_search());
+        }
 
         if (one != nullptr && (one->kept == Kept::none || (intake.reviewing() && !one->flaws.empty()))) parts.push_back(said::intake::keys_toggle());
 

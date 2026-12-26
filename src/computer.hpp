@@ -31,7 +31,7 @@ private:
 };
 
 struct Place {
-    enum class Kind { heading, share, server, adding, known, favourite, frequent, trash };
+    enum class Kind { heading, share, server, adding, known, favourite, frequent, trash, missing };
 
     Kind kind = Kind::heading;
     std::string text;

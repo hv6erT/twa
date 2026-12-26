@@ -8,6 +8,8 @@
 #include "tal/text.hpp"
 
 #include "archiving.hpp"
+#include "comics.hpp"
+#include "comicshelf.hpp"
 #include "info.hpp"
 #include "said.hpp"
 #include "synctext.hpp"
@@ -113,6 +115,8 @@ std::string FolderCard::Rows::named(std::size_t row) const {
 
     if (one.volume) return one.volume->where.text();
 
+    if (one.place && one.place->kind == Place::Kind::missing) return {};
+
     if (one.place && !one.place->where.empty()) return one.place->where.text();
 
     if (one.binned) return std::string{one.entry.where.name()};
@@ -200,6 +204,60 @@ bool FolderCard::Rows::restate(const tal::fs::Entry& one) {
     return false;
 }
 
+// Adds to the rows `made` of the folder of a series of comics, as `known` recognizes them, those
+// the series misses, a run of them one row, each after the comic before it (`down`: before it, the
+// rows going down by number).
+void FolderCard::Rows::add_gaps(std::vector<Row>& made, const Recognition& known, bool down) {
+    std::vector<std::pair<std::size_t, Comic>> held;
+
+    for (std::size_t row = 0; row < made.size(); ++row) {
+        if (made[row].up || made[row].place) continue;
+
+        const Recognized* said = known.of(made[row].entry.where.name());
+
+        if (said == nullptr || !said->comics || said->comics->all.size() != 1 || said->comics->all.front().guessed) continue;
+
+        held.emplace_back(row, said->comics->all.front().comic);
+    }
+
+    if (held.empty()) return;
+
+    const std::string series = series_key(held.front().second.series);
+    std::vector<Comic> all;
+
+    for (const auto& [row, one] : held) {
+        if (series_key(one.series) != series) return;
+
+        all.push_back(one);
+    }
+
+    const ComicGaps gaps = comic_gaps(all);
+    std::vector<std::pair<std::size_t, Row>> rows;
+
+    for (const ComicForm form : {ComicForm::volume, ComicForm::issue})
+        for (const auto& [from, to] : form == ComicForm::volume ? gaps.volumes : gaps.issues) {
+            // The nearest comic before the run, or the first one after it, by its number.
+            std::optional<std::size_t> before;
+            std::optional<std::size_t> after;
+
+            for (const auto& [row, one] : held) {
+                if (one.form != form) continue;
+
+                if (std::atoi(one.number.c_str()) < from) before = down ? std::min(before.value_or(row), row) : std::max(before.value_or(row), row);
+                else after = down ? std::max(after.value_or(row), row) : std::min(after.value_or(row), row);
+            }
+
+            const std::size_t at = down ? (before ? *before : *after + 1) : (before ? *before + 1 : *after);
+
+            rows.emplace_back(at, Row{.entry = {}, .place = Place{Place::Kind::missing, gap_said(form, from, to), {}, false, {}, {}, gap_numbers(form, from, to)}});
+        }
+
+    std::stable_sort(rows.begin(), rows.end(), [](const auto& one, const auto& other) { return one.first < other.first; });
+
+    // Laid from the last, so that the places of those before stay.
+    for (std::size_t at = rows.size(); at > 0; --at) made.insert(made.begin() + static_cast<std::ptrdiff_t>(rows[at - 1].first), std::move(rows[at - 1].second));
+}
+
 // Notes for every row of an entry the stage of the operation that works on it or on a folder it
 // lies in (the first such operation), for `occupied_at`.
 void FolderCard::Rows::mark_occupied() {
@@ -282,6 +340,8 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
     const Row& one = rows_[row];
     const bool folder = one.up || keep_folder_cards(one.entry);
 
+    if (one.place && one.place->kind == Place::Kind::missing) return tal::Entry{column == 1 ? one.place->text : column == 3 ? one.place->note : std::string{}, "hint", {}, column == 1 ? tal::Elide::end : tal::Elide::none, false};
+
     if (one.place) return placed(*one.place, column);
 
     if (one.difference != nullptr) return differing(*one.difference, column);
@@ -293,6 +353,8 @@ tal::Entry FolderCard::Rows::entry_as_read(std::size_t row, std::size_t column) 
             const Recognized* known = one.up ? nullptr : recognition_->of(one.entry.where.name());
 
             const std::string twinned = known != nullptr && !known->twin.empty() ? std::string{twin_sign} : std::string{};
+
+            if (known != nullptr && known->standing == Standing::placed && folder && known->comics && known->albums == 0 && !comic_gaps(comics_of(*known)).empty()) return tal::Entry{"!", "state", {}, tal::Elide::none, false};
 
             return tal::Entry{known != nullptr ? std::string{standing_sign(known->standing)} + twinned : std::string{}, "state", {}, tal::Elide::none, false};
         }
@@ -429,6 +491,7 @@ tal::Entry FolderCard::Rows::placed(const Place& one, std::size_t column) {
             if (column == 1) return plain(one.note, "hint");
 
             return tal::Entry{};
+        case Place::Kind::missing: break;
     }
 
     return tal::Entry{};
@@ -478,14 +541,15 @@ tal::Entry FolderCard::Rows::shelved(const Row& one, std::size_t column) const {
 
     if (by == Order::title && known->standing == Standing::deciding) text = said::shelf::undecided(text);
 
-    return tal::Entry{std::move(text), column == 2 ? "" : "hint", {}, column == 2 ? tal::Elide::end : tal::Elide::none, false};
+    return tal::Entry{std::move(text), column == 2 ? "" : "hint", {}, column == 2 || (holding == Holding::comics && by == Order::extent) ? tal::Elide::end : tal::Elide::none, false};
 }
 
 // The order each column of a card sorts by, as it shows them: in a library (`library`) the state
 // and the name by the name, then what the recognition gives (the title, the year and the length of
 // films; the artist and album, the year, the tracks and the formats of music; when memories were
 // taken, what they hold and their formats; the author and title, the series, who reads it or the
-// year, the length or the files and the formats of books); elsewhere the sign and the name by the
+// year, the length or the files and the formats of books; the series and title, the number, the
+// year, the volumes or the pages and the formats of comics); elsewhere the sign and the name by the
 // name, then the size, the day of change and the day of birth as shown (`shown`); the attributes do
 // not sort.
 std::vector<Order> column_orders(std::optional<Holding> library, const Columns& shown) {
@@ -498,6 +562,8 @@ std::vector<Order> column_orders(std::optional<Holding> library, const Columns& 
     if (library == Holding::audiobooks) return {Order::name, Order::name, Order::title, Order::series, Order::narrator, Order::extent, Order::format};
 
     if (library == Holding::ebooks) return {Order::name, Order::name, Order::title, Order::series, Order::year, Order::extent, Order::format};
+
+    if (library == Holding::comics) return {Order::name, Order::name, Order::title, Order::series, Order::year, Order::extent, Order::format};
 
     std::vector<Order> made{Order::name, Order::name};
 
@@ -533,13 +599,13 @@ std::string order_title(Order by, std::optional<Holding> library) {
         case Order::size: return said::folder::size();
         case Order::modified: return said::folder::modified();
         case Order::created: return said::folder::created();
-        case Order::title: return library && of_books(*library) ? said::shelf::book() : library == Holding::music ? said::shelf::album() : library == Holding::memories ? said::shelf::taken() : said::shelf::title();
+        case Order::title: return library == Holding::comics ? said::comics::column() : library && of_books(*library) ? said::shelf::book() : library == Holding::music ? said::shelf::album() : library == Holding::memories ? said::shelf::taken() : said::shelf::title();
         case Order::year: return said::shelf::year();
-        case Order::extent: return library == Holding::ebooks ? said::shelf::files() : library == Holding::music ? said::shelf::count() : library == Holding::memories ? said::shelf::extent() : said::shelf::length();
+        case Order::extent: return library == Holding::comics ? said::comics::extent() : library == Holding::ebooks ? said::shelf::files() : library == Holding::music ? said::shelf::count() : library == Holding::memories ? said::shelf::extent() : said::shelf::length();
         case Order::format: return said::shelf::format();
         case Order::origin: return said::folder::origin();
         case Order::thrown: return said::folder::thrown();
-        case Order::series: return said::shelf::series();
+        case Order::series: return library == Holding::comics ? said::comics::number() : said::shelf::series();
         case Order::narrator: return said::shelf::narrator();
     }
 
@@ -549,9 +615,23 @@ std::string order_title(Order by, std::optional<Holding> library) {
 // What the recognition `known` gives in a library of `holding` for the order `by`: the title (of an
 // album of music its artist and title; of memories when they were taken), the year (a run of years
 // as "1989–2013"), the length or the count (`length`) and the formats; of a book its author and
-// title, its series with the volume and who reads it; nothing for an order of the disk.
+// title, its series with the volume and who reads it; of a comic its number, and of one lying loose
+// in the library its series before its title, of a series of them what it misses; nothing for an
+// order of the disk.
 std::string shelf_text(const Recognized& known, Holding holding, Order by) {
     const Named& name = known.name;
+
+    if (known.comics && known.albums == 0) {
+        const std::vector<Comic> all = comics_of(known);
+        const bool alone = all.size() == 1 && known.now == known.comics->all.front().from;
+
+        if (by == Order::title && alone && !all.front().title.empty() && known.now.find('/') == std::string::npos) return all.front().series + " – " + all.front().title;
+
+        if (by == Order::series) return alone ? number_said(all.front()) : std::string{};
+
+        if (by == Order::extent && !alone)
+            if (const std::string missing = gaps_said(comic_gaps(all)); !missing.empty()) return known.length + " · " + missing;
+    }
 
     switch (by) {
         case Order::title: return (holding == Holding::music || of_books(holding)) && known.albums == 0 && !known.artist.empty() ? known.artist + " – " + name.title : name.title;

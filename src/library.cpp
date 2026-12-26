@@ -41,22 +41,23 @@ constexpr std::array<std::string_view, 14> film_endings{"mkv", "mp4", "avi", "m4
 constexpr std::array<std::string_view, 10> sound_endings{"mp3", "flac", "m4a", "ogg", "opus", "wav", "wma", "aac", "ape", "wv"};
 
 // The words of `Holding` and `Server` as library.json writes them.
-constexpr std::array<std::pair<Holding, std::string_view>, 5> holding_words{
-    {{Holding::films, "films"}, {Holding::music, "music"}, {Holding::memories, "memories"}, {Holding::audiobooks, "audiobooks"}, {Holding::ebooks, "ebooks"}}};
+constexpr std::array<std::pair<Holding, std::string_view>, 6> holding_words{
+    {{Holding::films, "films"}, {Holding::music, "music"}, {Holding::memories, "memories"}, {Holding::audiobooks, "audiobooks"}, {Holding::ebooks, "ebooks"}, {Holding::comics, "comics"}}};
 
 // The words of `Titling` as library.json writes them.
 constexpr std::array<std::pair<Titling, std::string_view>, 3> titling_words{{{Titling::original_latin, "original-latin"}, {Titling::own, "own"}, {Titling::original, "original"}}};
 
-constexpr std::array<std::pair<Server, std::string_view>, 5> server_words{
-    {{Server::jellyfin, "jellyfin"}, {Server::plex, "plex"}, {Server::kodi, "kodi"}, {Server::audiobookshelf, "audiobookshelf"}, {Server::kavita, "kavita"}}};
+constexpr std::array<std::pair<Server, std::string_view>, 6> server_words{
+    {{Server::jellyfin, "jellyfin"}, {Server::plex, "plex"}, {Server::kodi, "kodi"}, {Server::audiobookshelf, "audiobookshelf"}, {Server::kavita, "kavita"}, {Server::komga, "komga"}}};
 
 // The switches of what the review reports, by their names in library.json.
-constexpr std::array<std::pair<std::string_view, bool Reports::*>, 6> report_fields{{{"misplaced", &Reports::misplaced},
+constexpr std::array<std::pair<std::string_view, bool Reports::*>, 7> report_fields{{{"misplaced", &Reports::misplaced},
                                                                                     {"missing", &Reports::missing},
                                                                                     {"narrow", &Reports::narrow},
                                                                                     {"junk", &Reports::junk},
                                                                                     {"albums", &Reports::albums},
-                                                                                    {"lossless", &Reports::lossless}}};
+                                                                                    {"lossless", &Reports::lossless},
+                                                                                    {"broken", &Reports::broken}}};
 
 // The words of `MemoryLayout` as library.json writes them.
 constexpr std::array<std::pair<MemoryLayout, std::string_view>, 4> layout_words{{{MemoryLayout::days, "days"}, {MemoryLayout::months, "months"}, {MemoryLayout::events, "events"}, {MemoryLayout::kept, "kept"}}};
@@ -400,6 +401,8 @@ std::vector<Server> servers_of(Holding one) {
     if (one == Holding::audiobooks) return {Server::audiobookshelf, Server::jellyfin, Server::plex};
 
     if (one == Holding::ebooks) return {Server::audiobookshelf, Server::jellyfin, Server::kavita};
+
+    if (one == Holding::comics) return {Server::kavita, Server::komga};
 
     return {Server::jellyfin, Server::plex, Server::kodi};
 }
@@ -870,11 +873,13 @@ bool sound(std::string_view name) { return ends_in(name, sound_endings); }
 // What a library of what `census` counted holds, films being the videos whose names say no moment
 // they were taken: music where sound outnumbers films and is at least as much as the photos and the
 // recordings so named, but audiobooks where half of it is in files with chapters (M4B); e-books
-// where they outnumber all the rest, not all of them PDF; memories where the photos and those
-// recordings outnumber films; films otherwise.
+// where they outnumber all the rest, not all of them PDF; comics where those outnumber it; memories
+// where the photos and those recordings outnumber films; films otherwise.
 Holding guessed(const Census& census) {
     const std::size_t films = census.videos - std::min(census.dated, census.videos);
     const std::size_t memories = census.photos + census.dated;
+
+    if (census.comics > films + census.sounds + census.chaptered + census.readable && census.comics >= memories) return Holding::comics;
 
     if (census.readable > census.printed && census.readable > films + census.sounds + census.chaptered && census.readable >= memories) return Holding::ebooks;
 

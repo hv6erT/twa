@@ -227,6 +227,9 @@ add_library(twa-core STATIC
   src/booktags.cpp
   src/epubs.cpp
   src/booksources.cpp
+  src/comicintake.cpp
+  src/comics.cpp
+  src/comicshelf.cpp
   src/playlists.cpp
   src/albums.cpp
   src/hearing.cpp

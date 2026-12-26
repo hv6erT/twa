@@ -1952,8 +1952,8 @@ tal::Task<void> Suggestions::appraise() {
     total_ = placed.size();
     tell_changed();
 
-    // Nothing is suggested of books yet.
-    if (of_books(intake_->library().holding)) {
+    // Nothing is suggested of books and comics yet.
+    if (of_books(intake_->library().holding) || intake_->library().holding == Holding::comics) {
         counted_ = true;
         tell_changed();
 

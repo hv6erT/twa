@@ -13,6 +13,8 @@
 #include "tal/trouble.hpp"
 
 #include "bookshelf.hpp"
+#include "comics.hpp"
+#include "comicshelf.hpp"
 #include "evidence.hpp"
 #include "said.hpp"
 #include "seen.hpp"
@@ -105,6 +107,8 @@ bool recognizable(const tal::fs::Entry& one, Holding holding) {
     if (holding == Holding::audiobooks) return spoken(name);
 
     if (holding == Holding::ebooks) return ebook(name);
+
+    if (holding == Holding::comics) return comic(name);
 
     return holding == Holding::music ? sound(name) : video(name);
 }
@@ -1410,6 +1414,15 @@ tal::Task<void> Recognition::recognize(std::vector<tal::fs::Entry> waiting, std:
         }
     }
 
+    if (library_.holding == Holding::comics) {
+        try {
+            SeriesFolders there = co_await series_folders(files_, root_, now_);
+
+            series_ = std::make_shared<SeriesFolders>(std::move(there));
+        } catch (const tal::Trouble&) {
+        }
+    }
+
     if (generation != generation_) co_return;
 
     const auto batch = std::make_shared<Batch>();
@@ -1526,8 +1539,8 @@ tal::Task<void> Recognition::read_batch(std::shared_ptr<Batch> batch, std::uint6
 
         if (generation != generation_) co_return;
 
-        // Where a book from outside goes depends on what the library holds then.
-        const bool lasting = !of_books(library_.holding) || one.where.within(root_);
+        // Where a book or a comic from outside goes depends on what the library holds then.
+        const bool lasting = (!of_books(library_.holding) && library_.holding != Holding::comics) || one.where.within(root_);
 
         if (!failed && lasting && seen_ != nullptr) seen_->keep(std::move(glimpse));
 
@@ -1751,6 +1764,8 @@ tal::Task<Recognized> Recognition::examined(tal::fs::Entry one, std::vector<tal:
     if (library_.holding == Holding::memories) co_return co_await remembered(std::move(one));
 
     if (of_books(library_.holding)) co_return co_await booked(std::move(one), folders);
+
+    if (library_.holding == Holding::comics) co_return co_await strung(std::move(one), folders);
 
     if (folder_like(one)) co_return co_await foldered(one.where, folders);
 
@@ -2032,6 +2047,21 @@ tal::Task<Recognized> Recognition::booked(tal::fs::Entry one, std::vector<tal::f
     if (all.size() == 1 && found.front().where.same(one.where)) co_return std::move(all.front());
 
     co_return books_recognized(root_, one.where, all);
+}
+
+// What the disk says of `one` in a library of comics: a comic, or the folder of a series or of more
+// of them (`comics_read`, `comics_recognized`), named as the person named it there before
+// (`comics_decided`). The folders read come into `folders`.
+tal::Task<Recognized> Recognition::strung(tal::fs::Entry one, std::vector<tal::fs::Entry>& folders) const {
+    std::vector<std::string> above;
+
+    if (one.where.within(root_) && !one.where.same(root_))
+        for (tal::Path up = one.where.parent(); up.within(root_) && !up.same(root_); up = up.parent()) above.insert(above.begin(), std::string{up.name()});
+
+    const std::shared_ptr<SeriesFolders> series = series_ != nullptr ? series_ : std::make_shared<SeriesFolders>();
+    ComicsFound found = comics_decided(co_await comics_read(files_, one, std::move(above), now_, folders), root_, decisions_, now_);
+
+    co_return co_await comics_recognized(files_, root_, one, std::move(found), series, now_);
 }
 
 // What the disk says of `one` in a library of music: a folder of tracks is an album

@@ -204,13 +204,15 @@ class ManualSection : public Section {
 public:
     ManualSection();
 
-    [[nodiscard]] tal::Field& field() const { return book_ ? *book_fields_.front() : *field_; }
+    [[nodiscard]] tal::Field& field() const { return asked_.empty() ? *field_ : *asked_.front(); }
 
     [[nodiscard]] std::vector<tal::Field*> fields() const;
 
     [[nodiscard]] tal::Field* after(const tal::Node& one, bool back) const;
 
-    [[nodiscard]] bool of_book() const { return book_; }
+    [[nodiscard]] bool of_book() const { return shape_ == Shape::book; }
+
+    [[nodiscard]] bool parted() const { return shape_ != Shape::name; }
 
     [[nodiscard]] const tal::Label& note() const { return *note_; }
 
@@ -220,14 +222,23 @@ public:
 
     void show_book(const Book& one);
 
+    void show_comic(const Comic& one, bool several);
+
     void say_refused(std::string why);
 
 private:
-    void turn_to(bool book);
+    enum class Shape { name, book, comic, comics };
+
+    [[nodiscard]] std::vector<std::shared_ptr<tal::Row>> rows_of(Shape shape) const;
+
+    void turn_to(Shape shape);
 
     bool music_ = false;
-    bool book_ = false;
+    Shape shape_ = Shape::name;
     std::shared_ptr<tal::Row> asking_;
+    std::vector<tal::Field*> asked_;
+    std::vector<std::shared_ptr<tal::Row>> comic_rows_;
+    std::vector<tal::Field*> comic_fields_;
     std::vector<std::shared_ptr<tal::Row>> book_rows_;
     std::vector<tal::Field*> book_fields_;
     tal::Label* named_ = nullptr;

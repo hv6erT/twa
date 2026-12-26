@@ -590,6 +590,10 @@ private:
 
     void lay_differences();
 
+    [[nodiscard]] bool gap(std::size_t row) const;
+
+    [[nodiscard]] bool shows_gaps() const;
+
     tal::Task<void> enter_aside(tal::Path one);
 
     [[nodiscard]] std::vector<const tal::archive::Member*> members_below() const;

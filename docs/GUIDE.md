@@ -351,7 +351,7 @@ Ctrl+O opens a console in the folder of the card, with the shell Options → Con
 
 ## A library of films
 
-Alt+B on a folder founds a library there: what it holds (films and series, music, audiobooks, e-books, memories), the server whose
+Alt+B on a folder founds a library there: what it holds (films and series, music, audiobooks, e-books, comics, memories), the server whose
 layout of names it follows (Jellyfin, Plex, Kodi), whether to write NFO files, how long its trash
 keeps things. Founding writes only `.twa/library.json`; no file moves. In a folder already in a
 library, "New library" is greyed. Options → Library → This library → "Remove the library…" asks first in a window
@@ -571,6 +571,39 @@ switch is off.
 The same book by another narrator is a recording of its own; in the layout of Jellyfin and Plex the
 narrator then goes into the name of the folder. An e-book in a new format goes beside those there;
 about the same format and the same recording twa asks as it does of films.
+
+## Libraries of comics
+
+Comics, issues and manga have a library of their own. Alt+B guesses it where CBZ, CBR, CB7 and CBT
+prevail. Kavita and Komga get the same layout: a folder for each series, the files right in it.
+
+| What | Where it lies |
+|---|---|
+| A volume | `Thorgal/Thorgal v03 - The Three Elders of Aran.cbz` |
+| An issue | `Saga/Saga #001.cbz` |
+| A special | `Saga/Saga SP01 - Sketchbook.cbz` |
+| A comic in one volume | `Blankets/Blankets.cbz` |
+| Another series of the same name | `Daredevil {2019}/Daredevil {2019} #001.cbz` |
+
+The series, the number, the title and the year come from `ComicInfo.xml` in the file, then from the
+name of the file and of the folder. A bare number is a volume, `#` an issue and `SP` a special. A
+title with a digit stays out of the name, since the server would take it for a number. A ZIP, RAR or
+7z of pictures alone is a comic too, and gets the ending CBZ, CBR or CB7. A folder of loose pictures
+has to be packed into a CBZ first.
+
+The column "No." shows the number, and "Contents" how many volumes there are and what is missing
+("3 volumes · missing 1, 4"); such a series has the sign "!". In the folder of a series the volumes it
+misses have rows of their own while the files go by name or number. The cursor passes them by, and
+they are not counted.
+
+The new volumes of one series come in as one item, however many files they are. A volume that is
+there already stands apart: the window compares the format, the number of pages and their size, and
+twa proposes the larger pages. Enter names an item by hand: the series, the number (3 is a volume,
+#12 an issue, SP1 a special), the title and the year; of several volumes only the series.
+
+The review (Alt+U) reports a wrong place or name, gaps and repeats in the numbers, damaged archives
+and junk. In the settings of Kavita and Komga it is worth excluding the folder `.twa`, so that the
+server does not read the trash of the library.
 
 ## Options
 

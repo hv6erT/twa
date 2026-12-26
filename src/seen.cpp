@@ -27,8 +27,11 @@ constexpr std::int64_t seen_music_version = 8;
 // say of it (8 since the description beside a book goes before its files).
 constexpr std::int64_t seen_books_version = 9;
 
+// The version of seen.json of a library of comics.
+constexpr std::int64_t seen_comics_version = 1;
+
 // The version of seen.json of a library that holds `holding`.
-std::int64_t version_for(Holding holding) { return of_books(holding) ? seen_books_version : holding == Holding::music ? seen_music_version : seen_version; }
+std::int64_t version_for(Holding holding) { return holding == Holding::comics ? seen_comics_version : of_books(holding) ? seen_books_version : holding == Holding::music ? seen_music_version : seen_version; }
 
 // How much of seen.json is read: room for a library of a hundred thousand entries and more.
 constexpr tal::json::Limits seen_limits{std::size_t{256} << 20, 64, std::size_t{32} << 20, 400};
@@ -100,6 +103,96 @@ BookTags tags_read(const tal::json::Value& record) {
     return BookTags{text_at(record, "title"),   text_at(record, "author"), text_at(record, "artist"), text_at(record, "narrator"), text_at(record, "reader"), text_at(record, "series"),
                     text_at(record, "volume"),  small_at(record, "year"),  !yes_at(record, "unnumbered"), yes_at(record, "package"), yes_at(record, "sealed"),
                     static_cast<std::size_t>(std::max<std::int64_t>(number_at(record, "files").value_or(1), 1))};
+}
+
+// The comics `one` as seen.json keeps them.
+tal::json::Value comics_saved(const ShelvedComics& one) {
+    tal::json::Value made = tal::json::Value::object();
+    tal::json::Value all = tal::json::Value::array();
+    tal::json::Value rest = tal::json::Value::array();
+
+    for (const ShelvedVolume& volume : one.all) {
+        tal::json::Value each = tal::json::Value::object();
+
+        put_text(each, "series", volume.comic.series);
+        put_some(each, "began", volume.comic.began);
+        each.put("form", static_cast<std::int64_t>(volume.comic.form));
+        put_text(each, "number", volume.comic.number);
+        put_text(each, "within", volume.comic.within);
+        put_text(each, "title", volume.comic.title);
+        put_some(each, "year", volume.comic.year);
+        put_text(each, "from", volume.from);
+        put_text(each, "to", volume.to);
+        put_text(each, "format", volume.format);
+
+        if (volume.pages > 0) each.put("pages", static_cast<std::int64_t>(volume.pages));
+
+        if (volume.broken) each.put("broken", true);
+
+        if (volume.guessed) each.put("guessed", true);
+
+        all.push(std::move(each));
+    }
+
+    for (const auto& [from, to] : one.rest) {
+        tal::json::Value pair = tal::json::Value::array();
+
+        pair.push(from);
+        pair.push(to);
+        rest.push(std::move(pair));
+    }
+
+    made.put("all", std::move(all));
+
+    if (rest.size() > 0) made.put("rest", std::move(rest));
+
+    if (one.scans > 0) made.put("scans", static_cast<std::int64_t>(one.scans));
+
+    return made;
+}
+
+// The comics `record` keeps (`comics_saved`).
+ShelvedComics comics_kept(const tal::json::Value& record) {
+    ShelvedComics made;
+
+    if (const tal::json::Value* all = record.find("all"); all != nullptr && all->kind() == tal::json::Kind::array)
+        for (std::size_t at = 0; at < all->size(); ++at) {
+            const tal::json::Value& each = all->at(at);
+
+            if (each.kind() != tal::json::Kind::object) continue;
+
+            const std::int64_t form = number_at(each, "form").value_or(0);
+            ShelvedVolume volume;
+
+            volume.comic.series = text_at(each, "series");
+            volume.comic.began = small_at(each, "began");
+
+            if (form >= 0 && form <= static_cast<std::int64_t>(ComicForm::special)) volume.comic.form = static_cast<ComicForm>(form);
+
+            volume.comic.number = text_at(each, "number");
+            volume.comic.within = text_at(each, "within");
+            volume.comic.title = text_at(each, "title");
+            volume.comic.year = small_at(each, "year");
+            volume.from = text_at(each, "from");
+            volume.to = text_at(each, "to");
+            volume.format = text_at(each, "format");
+            volume.pages = static_cast<std::size_t>(std::max<std::int64_t>(number_at(each, "pages").value_or(0), 0));
+            volume.broken = yes_at(each, "broken");
+            volume.guessed = yes_at(each, "guessed");
+            made.all.push_back(std::move(volume));
+        }
+
+    if (const tal::json::Value* rest = record.find("rest"); rest != nullptr && rest->kind() == tal::json::Kind::array)
+        for (std::size_t at = 0; at < rest->size(); ++at) {
+            const tal::json::Value& pair = rest->at(at);
+
+            if (pair.kind() == tal::json::Kind::array && pair.size() == 2 && pair.at(0).kind() == tal::json::Kind::string && pair.at(1).kind() == tal::json::Kind::string)
+                made.rest.emplace_back(pair.at(0).string(), pair.at(1).string());
+        }
+
+    made.scans = static_cast<std::size_t>(std::max<std::int64_t>(number_at(record, "scans").value_or(0), 0));
+
+    return made;
 }
 
 // `one` as seen.json keeps it.
@@ -286,6 +379,8 @@ tal::json::Value recognized_saved(const Recognized& one) {
         made.put("book", std::move(book));
     }
 
+    if (one.comics) made.put("comics", comics_saved(*one.comics));
+
     if (one.albums > 0) made.put("albums", static_cast<std::int64_t>(one.albums));
 
     put_text(made, "artist", one.artist);
@@ -400,6 +495,8 @@ std::optional<Recognized> recognized_read(const tal::json::Value& record) {
             for (std::size_t at = 0; at < tags->size(); ++at)
                 if (tags->at(at).kind() == tal::json::Kind::object) made.book->tags.push_back(tags_read(tags->at(at)));
     }
+
+    if (const tal::json::Value* comics = record.find("comics"); comics != nullptr && comics->kind() == tal::json::Kind::object) made.comics = comics_kept(*comics);
 
     made.format = text_at(record, "format");
 

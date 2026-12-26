@@ -14,6 +14,8 @@
 
 #include "archiving.hpp"
 #include "carried.hpp"
+#include "comics.hpp"
+#include "comicshelf.hpp"
 #include "evidence.hpp"
 #include "facts.hpp"
 #include "folderrows.hpp"
@@ -289,6 +291,7 @@ std::optional<std::string> FolderCard::sign_at(std::size_t row) const {
 
     if (one.place) {
         switch (one.place->kind) {
+            case Place::Kind::missing:
             case Place::Kind::heading: return std::nullopt;
             case Place::Kind::share:
             case Place::Kind::server: return std::string{"network"};
@@ -317,13 +320,26 @@ std::vector<std::string> FolderCard::names() const {
 }
 
 // Puts the cursor on `row` (a view's table moved it), telling `Moved`; a row past the last stands
-// for the last. Nothing while the rows are being replaced, when the tables follow the old ones.
+// for the last, and one of a comic the series misses for the next one the cursor goes to (`gap`).
+// Nothing while the rows are being replaced, when the tables follow the old ones.
 void FolderCard::set_cursor(std::size_t row) {
     if (settling_ || rows_->rows() == 0) return;
 
     row = std::min(row, rows_->rows() - 1);
 
     if (row == cursor_) return;
+
+    if (gap(row)) {
+        const bool down = row > cursor_;
+        std::size_t to = row;
+
+        while (gap(to) && (down ? to + 1 < rows_->rows() : to > 0)) to = down ? to + 1 : to - 1;
+
+        cursor_ = gap(to) ? cursor_ : to;
+        tell_moved();
+
+        return;
+    }
 
     cursor_ = row;
     tell_moved();
@@ -337,7 +353,7 @@ std::optional<tal::fs::Entry> FolderCard::current() const {
 
     if (one.up || one.volume || one.pending) return std::nullopt;
 
-    if (one.place && (one.place->kind == Place::Kind::heading || one.place->kind == Place::Kind::adding)) return std::nullopt;
+    if (one.place && (one.place->kind == Place::Kind::heading || one.place->kind == Place::Kind::missing || one.place->kind == Place::Kind::adding)) return std::nullopt;
 
     return one.entry;
 }
@@ -1309,7 +1325,7 @@ void FolderCard::pick(std::size_t row) {
         } else if (one.place->kind == Place::Kind::known || one.place->kind == Place::Kind::favourite || one.place->kind == Place::Kind::frequent ||
                    one.place->kind == Place::Kind::trash) {
             go(one.place->where);
-        } else if (one.place->kind != Place::Kind::heading) {
+        } else if (one.place->kind != Place::Kind::heading && one.place->kind != Place::Kind::missing) {
             PlaceAsked asked{one.place->kind == Place::Kind::server ? std::optional<tal::fs::Share>{one.place->share} : std::nullopt};
 
             tell(asked);
@@ -2322,7 +2338,7 @@ void FolderCard::hear_parts() {
         switch (one.what) {
             case Reshelved::What::rows: show(listed(), std::nullopt, true); break;
             case Reshelved::What::retold:
-                if (shelf_order(sorting_.by)) show(listed(), std::nullopt, true);
+                if (shelf_order(sorting_.by) || (recognition() != nullptr && recognition()->library().holding == Holding::comics && !recognition()->running())) show(listed(), std::nullopt, true);
                 else rows_->tell_all_changed();
 
                 break;
@@ -2609,11 +2625,26 @@ void FolderCard::lay_rows(std::vector<tal::fs::Entry> entries) {
         }
     }
 
+    if (shows_gaps()) Rows::add_gaps(made, *recognition(), sorting_.down);
+
     settling_ = true;
     rows_->take_recognition(recognition() == nullptr ? nullptr : shelf_.shared());
     rows_->recall(recalled_.has_value());
     rows_->reset(std::move(made), filter_, columns(), listing_.bytes);
     settling_ = false;
+}
+
+// Whether the row `row` stands for comics a series misses (`Rows::add_gaps`): the cursor passes it
+// by, and it counts for nothing.
+bool FolderCard::gap(std::size_t row) const { return row < rows_->rows() && rows_->at(row).place && rows_->at(row).place->kind == Place::Kind::missing; }
+
+// Whether the folder shown is one of a library of comics that shows what its series misses
+// (`Rows::add_gaps`): once all in it is recognized, in the order of names or numbers, unless the
+// rows are filtered, sent or renamed.
+bool FolderCard::shows_gaps() const {
+    if (recognition() == nullptr || recognition()->library().holding != Holding::comics || recognition()->running() || folder_.same(recognition()->root())) return false;
+
+    return (sorting_.by == Order::name || sorting_.by == Order::series) && filter_.empty() && !delve_ && !sending_ && !renaming_;
 }
 
 // Lays the rows of the card over the differences of the folders compared, with what is alike in
@@ -2693,9 +2724,11 @@ void FolderCard::show(std::vector<tal::fs::Entry> entries, std::optional<std::st
 
             at = rows_->named(now);
 
-            for (std::size_t row = now + 1; row < rows_->rows(); ++row) below.push_back(rows_->named(row));
+            for (std::size_t row = now + 1; row < rows_->rows(); ++row)
+                if (!gap(row)) below.push_back(rows_->named(row));
 
-            for (std::size_t row = now; row > 0; --row) above.push_back(rows_->named(row - 1));
+            for (std::size_t row = now; row > 0; --row)
+                if (!gap(row - 1)) above.push_back(rows_->named(row - 1));
         }
     }
 

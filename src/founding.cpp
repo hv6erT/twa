@@ -9,6 +9,8 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "comics.hpp"
+#include "comicshelf.hpp"
 #include "evidence.hpp"
 #include "itempane.hpp"
 #include "music.hpp"
@@ -134,11 +136,13 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
         Line{Pick::music, said::library::music(), {}, true},
         Line{Pick::audiobooks, said::library::audiobooks(), said::library::audiobooks_hint(), true},
         Line{Pick::ebooks, said::library::ebooks(), said::library::ebooks_hint(), true},
+        Line{Pick::comics, said::library::comics(), said::library::comics_hint(), true},
         Line{Pick::memories, said::library::memories(), said::library::memories_hint(), true},
     };
 
     const bool memories = library_.holding == Holding::memories;
     const bool books = of_books(library_.holding);
+    const bool comics = library_.holding == Holding::comics;
 
     if (memories) {
         lines_.push_back(Line{std::nullopt, said::library::layout(), {}});
@@ -161,6 +165,7 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
                 case Server::jellyfin: lines_.push_back(Line{Pick::jellyfin, "Jellyfin", said::library::layout_jellyfin_books(), true}); break;
                 case Server::plex: lines_.push_back(Line{Pick::plex, "Plex", said::library::layout_plex_books(), true}); break;
                 case Server::kavita: lines_.push_back(Line{Pick::kavita, "Kavita", said::library::layout_kavita(), true}); break;
+                case Server::komga:
                 case Server::kodi: break;
             }
         }
@@ -173,6 +178,10 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
             lines_.push_back(Line{std::nullopt, said::library::description(), {}});
             lines_.push_back(Line{Pick::nfo, described ? said::library::book_files() : said::library::book_cover(), described && !(library_.server == Server::jellyfin && library_.holding == Holding::audiobooks) ? said::library::nfo_hint() : std::string{}});
         }
+    } else if (comics) {
+        lines_.push_back(Line{std::nullopt, said::library::server(), {}});
+        lines_.push_back(Line{Pick::kavita, "Kavita", said::library::layout_kavita_comics(), true});
+        lines_.push_back(Line{Pick::komga, "Komga", said::library::layout_komga(), true});
     } else {
         lines_.push_back(Line{std::nullopt, said::library::server(), said::library::server_hint()});
         lines_.push_back(Line{Pick::jellyfin, "Jellyfin", server_why_, true});
@@ -203,6 +212,9 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
 
             if (recorded) lines_.push_back(Line{Pick::report_albums, said::library::report_audiobooks(), said::library::report_audiobooks_hint()});
             else lines_.push_back(Line{Pick::report_albums, said::library::report_ebooks(), said::library::report_ebooks_hint()});
+        } else if (comics) {
+            lines_.push_back(Line{Pick::report_albums, said::library::report_comics(), said::library::report_comics_hint()});
+            lines_.push_back(Line{Pick::report_broken, said::library::report_broken(), said::library::report_broken_hint()});
         } else {
             lines_.push_back(Line{Pick::report_missing, said::library::report_missing(), {}});
             lines_.push_back(Line{Pick::report_narrow, said::library::report_narrow(), said::library::report_narrow_hint()});
@@ -232,7 +244,7 @@ void LibraryChoices::show(const Library& library, std::string holding_why, std::
         lines_.push_back(Line{Pick::titling_original, said::library::titling_original(), {}, true});
     }
 
-    if (!memories) {
+    if (!memories && !comics) {
         lines_.push_back(Line{std::nullopt, said::library::choosing(), said::library::choosing_hint()});
         lines_.push_back(Line{Pick::choose_off, said::library::choosing_off(), {}, true});
 
@@ -303,12 +315,14 @@ bool LibraryChoices::picked(Pick one) const {
         case Pick::music: return library_.holding == Holding::music;
         case Pick::audiobooks: return library_.holding == Holding::audiobooks;
         case Pick::ebooks: return library_.holding == Holding::ebooks;
+        case Pick::comics: return library_.holding == Holding::comics;
         case Pick::memories: return library_.holding == Holding::memories;
         case Pick::jellyfin: return library_.server == Server::jellyfin;
         case Pick::plex: return library_.server == Server::plex;
         case Pick::kodi: return library_.server == Server::kodi;
         case Pick::audiobookshelf: return library_.server == Server::audiobookshelf;
         case Pick::kavita: return library_.server == Server::kavita;
+        case Pick::komga: return library_.server == Server::komga;
         case Pick::nfo: return library_.nfo;
         case Pick::by_days: return library_.layout == MemoryLayout::days;
         case Pick::by_months: return library_.layout == MemoryLayout::months;
@@ -324,6 +338,7 @@ bool LibraryChoices::picked(Pick one) const {
         case Pick::report_junk: return library_.reports.junk;
         case Pick::report_albums: return library_.reports.albums;
         case Pick::report_lossless: return library_.reports.lossless;
+        case Pick::report_broken: return library_.reports.broken;
         case Pick::choose_off:
         case Pick::choose70:
         case Pick::choose80:
@@ -388,12 +403,14 @@ void LibraryChoices::choose(std::size_t row) {
         case Pick::music: made.holding = Holding::music; break;
         case Pick::audiobooks: made.holding = Holding::audiobooks; break;
         case Pick::ebooks: made.holding = Holding::ebooks; break;
+        case Pick::comics: made.holding = Holding::comics; break;
         case Pick::memories: made.holding = Holding::memories; break;
         case Pick::jellyfin: made.server = Server::jellyfin; break;
         case Pick::plex: made.server = Server::plex; break;
         case Pick::kodi: made.server = Server::kodi; break;
         case Pick::audiobookshelf: made.server = Server::audiobookshelf; break;
         case Pick::kavita: made.server = Server::kavita; break;
+        case Pick::komga: made.server = Server::komga; break;
         case Pick::nfo: made.nfo = !made.nfo; break;
         case Pick::by_days: made.layout = MemoryLayout::days; break;
         case Pick::by_months: made.layout = MemoryLayout::months; break;
@@ -409,6 +426,7 @@ void LibraryChoices::choose(std::size_t row) {
         case Pick::report_junk: made.reports.junk = !made.reports.junk; break;
         case Pick::report_albums: made.reports.albums = !made.reports.albums; break;
         case Pick::report_lossless: made.reports.lossless = !made.reports.lossless; break;
+        case Pick::report_broken: made.reports.broken = !made.reports.broken; break;
         case Pick::choose_off:
         case Pick::choose70:
         case Pick::choose80:
@@ -475,6 +493,8 @@ std::vector<std::pair<std::string, std::string>> FoundingCard::examples() const 
 
         return moving;
     }
+
+    if (library_.holding == Holding::comics) return books_of_ == Holding::comics ? strips_ : moving;
 
     if (library_.holding != Holding::films) {
         for (const auto& [one, told] : described_) {
@@ -584,6 +604,10 @@ tal::Task<void> FoundingCard::count() {
                 if (moment_named(one.where.stem())) ++census_.dated;
 
                 if (census_.samples.size() < kept_samples) census_.samples.push_back(one.where);
+            } else if (comic_bound(name)) {
+                ++census_.comics;
+
+                if (census_.strips.size() < shown_examples) census_.strips.push_back(one.where);
             } else if (ebook(name)) {
                 ++census_.readable;
 
@@ -655,12 +679,45 @@ bool FoundingCard::long_recordings() const {
     return sounds > 0 && lasting == sounds;
 }
 
-// Reads the first books for the examples of names, once the count is over and the library is one of
-// books, once for each kind.
+// Reads the first books or comics for the examples of names, once the count is over and the library
+// is one of them, once for each kind.
 void FoundingCard::look_for_books() {
-    if (counting_ || !of_books(library_.holding) || books_of_ == library_.holding) return;
+    if (counting_ || books_of_ == library_.holding) return;
 
-    reads_.run(read_books());
+    if (of_books(library_.holding)) reads_.run(read_books());
+    else if (library_.holding == Holding::comics) reads_.run(read_comics());
+}
+
+// The first comics, each as it lies now and where tidying puts it.
+tal::Task<void> FoundingCard::read_comics() {
+    const int year = this_year(tal::Port<tal::Clock>{});
+    const auto folders = std::make_shared<SeriesFolders>();
+    std::vector<std::pair<std::string, std::string>> made;
+
+    for (const tal::Path& one : census_.strips) {
+        try {
+            const std::optional<tal::fs::Entry> entry = co_await files_->look(one);
+
+            if (!entry) continue;
+
+            std::vector<std::string> above;
+            std::vector<tal::fs::Entry> read;
+
+            for (tal::Path up = one.parent(); up.within(root_) && !up.same(root_); up = up.parent()) above.insert(above.begin(), std::string{up.name()});
+
+            ComicsFound found = co_await comics_read(files_, *entry, std::move(above), year, read);
+            const Recognized known = co_await comics_recognized(files_, root_, *entry, std::move(found), folders, year);
+
+            if (!known.inside.empty()) made.push_back(known.inside.front());
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    if (library_.holding != Holding::comics) co_return;
+
+    strips_ = std::move(made);
+    books_of_ = Holding::comics;
+    tell_restated();
 }
 
 // The first books of the kind the library holds, each in its folder or in its file alone.
@@ -856,7 +913,7 @@ void FoundingView::show() {
 
     note_->text = note;
 
-    const std::string counted = said::library::counted(std::to_string(census.videos), std::to_string(census.sounds + census.chaptered), std::to_string(census.readable), std::to_string(census.photos), std::to_string(census.nfos));
+    const std::string counted = said::library::counted(std::to_string(census.videos), std::to_string(census.sounds + census.chaptered), std::to_string(census.readable), std::to_string(census.comics), std::to_string(census.photos), std::to_string(census.nfos));
     const std::string holding_why = card.counting() ? said::library::counting(std::to_string(census.folders)) + " · " + counted : counted;
     const std::string server_why = census.nfos > 0 ? said::library::nfo_seen() : said::library::server_default();
 
@@ -876,7 +933,7 @@ void FoundingView::show() {
 
     if (examples.empty() && (holding == Holding::films || !card.looking())) {
         examples_->children().add<tal::Label>(holding == Holding::music ? said::library::no_music() : holding == Holding::memories ? said::library::no_memories() : holding == Holding::audiobooks ? said::library::no_audiobooks()
-                                                                                                                                                           : holding == Holding::ebooks ? said::library::no_ebooks() : said::library::no_films())
+                                                                                                                                                           : holding == Holding::ebooks ? said::library::no_ebooks() : holding == Holding::comics ? said::library::no_comics() : said::library::no_films())
             .add_class("hint");
     }
 

@@ -15,6 +15,8 @@
 #include "tal/trouble.hpp"
 
 #include "bookshelf.hpp"
+#include "comics.hpp"
+#include "comicshelf.hpp"
 #include "booktags.hpp"
 #include "evidence.hpp"
 #include "item.hpp"
@@ -203,8 +205,15 @@ tal::Task<tal::Bytes> sampled(tal::Port<tal::fs::Files> files, tal::Path where, 
 }
 
 // The rules `rules` of the sieve for a library that holds `holding`: into one of books go what
-// books are made of too.
+// books are made of too, into one of comics what comics are.
 Vetting vetting_of(Vetting rules, Holding holding) {
+    if (holding == Holding::comics) {
+        for (const std::string_view one : comic_endings)
+            if (std::find(rules.kept.begin(), rules.kept.end(), one) == rules.kept.end()) rules.kept.emplace_back(one);
+
+        return rules;
+    }
+
     if (!of_books(holding)) return rules;
 
     for (const std::string_view one : book_endings)
@@ -766,6 +775,106 @@ tal::Task<std::vector<tal::Path>> put_book_aside(tal::Port<tal::fs::Files> files
     co_return made;
 }
 
+// The comic at `where`, coming in or there, as a release: its size, its format, its pages and how
+// large they are.
+tal::Task<Release> comic_release(tal::Port<tal::fs::Files> files, tal::Path where, std::string format) {
+    Release made;
+
+    made.where = where;
+    made.codec = std::move(format);
+
+    try {
+        if (const std::optional<tal::fs::Entry> found = co_await files->look(where)) {
+            made.size = found->size;
+            made.modified = found->modified;
+        }
+    } catch (const tal::Trouble&) {
+    }
+
+    const ComicPages pages = co_await comic_pages(files, where);
+
+    made.pages = pages.count;
+    made.wide = static_cast<std::uint32_t>(pages.wide);
+    made.high = static_cast<std::uint32_t>(pages.high);
+
+    co_return made;
+}
+
+// The comic `coming` compared with the one `present` there, of the same number: larger pages, by
+// more than one part in fifty, and more of them are better. Replacing is proposed when it is only
+// better, skipping when it is not better at all, and both when one is better in each, or nothing
+// is known of the pages; the same bytes are thrown away when `moving`, else skipped.
+Comparison comics_compared(const Release& coming, const Release& present, bool same, bool moving) {
+    Comparison made;
+
+    if (same) {
+        made.same = true;
+        made.proposed = moving ? Settling::discard : Settling::skip;
+
+        return made;
+    }
+
+    const bool sized = coming.wide > 0 && present.wide > 0;
+    const bool counted = coming.pages > 0 && present.pages > 0;
+
+    if (sized && std::uint64_t{coming.wide} * 50 > std::uint64_t{present.wide} * 51) made.better.push_back(Merit::resolution);
+
+    if (sized && std::uint64_t{present.wide} * 50 > std::uint64_t{coming.wide} * 51) made.worse.push_back(Merit::resolution);
+
+    if (counted && coming.pages > present.pages) made.better.push_back(Merit::pages);
+
+    if (counted && coming.pages < present.pages) made.worse.push_back(Merit::pages);
+
+    if ((!sized && !counted) || (!made.better.empty() && !made.worse.empty())) made.proposed = Settling::both;
+    else made.proposed = made.better.empty() ? Settling::skip : Settling::replace;
+
+    return made;
+}
+
+// Whether the comic `coming`, at `source`, meets one of its number in the folder of its series in
+// the library at `root`, whatever that is named: the two compared (`comics_compared`).
+tal::Task<std::optional<Clash>> comic_clash(tal::Port<tal::fs::Files> files, tal::Path root, ShelvedVolume coming, tal::Path source, bool moving, int now) {
+    const std::vector<ShelvedVolume> all = co_await volumes_there(files, root, parts_of(coming.to).front(), now);
+    const ShelvedVolume* found = nullptr;
+
+    for (const ShelvedVolume& one : all) {
+        if (!same_number(one.comic, coming.comic) || joined_under(root, one.from).same(source)) continue;
+
+        if (found == nullptr || one.from == coming.to) found = &one;
+    }
+
+    if (found == nullptr) co_return std::nullopt;
+
+    Clash made;
+
+    made.present = joined_under(root, found->from);
+    made.coming = co_await comic_release(files, source, coming.format);
+    made.there = co_await comic_release(files, made.present, found->format);
+
+    const bool same = co_await same_bytes(files, source, made.present);
+
+    made.comparison = comics_compared(made.coming, made.there, same, moving);
+    made.settling = made.comparison.proposed;
+
+    co_return made;
+}
+
+// The comic `known`, going into the library at `root` beside another of its number, under a name
+// not taken there.
+tal::Task<Recognized> comic_beside(tal::Port<tal::fs::Files> files, tal::Path root, Recognized known) {
+    constexpr int most = 100;
+
+    for (int number = 2; number < most; ++number) {
+        Recognized made = comics_doubled(known, number);
+        const tal::Path target = joined_under(root, made.target);
+        const bool taken = co_await there(files, target);
+
+        if (!taken) co_return made;
+    }
+
+    co_return known;
+}
+
 }
 
 // Whether `entry` coming into the library at `root` (`known` as it was recognized, `moving` or
@@ -776,7 +885,8 @@ tal::Task<std::vector<tal::Path>> put_book_aside(tal::Port<tal::fs::Files> files
 // the folder of its series are no clash). What is met is compared (`compared`, the bytes
 // `same_as_there`) and settled as the comparison proposes.
 // None where nothing is there, for what is not recognized, and for music, whose files there
-// already stay (`shelve_album`). A book meets the recording or the format there (`book_clash`).
+// already stay (`shelve_album`). A book meets the recording or the format there (`book_clash`), a
+// comic alone the one of its number (`comic_clash`).
 tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, Recognized known, bool moving, int now) {
     if (known.book && known.standing != Standing::waiting && !known.target.empty() && !known.inside.empty()) {
         std::vector<std::pair<tal::Path, tal::Path>> pairs;
@@ -786,6 +896,16 @@ tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::P
         for (const auto& [from, to] : known.inside) pairs.emplace_back(placed_under(base, from), joined_under(root, to));
 
         co_return co_await book_clash(files, joined_under(root, known.book->folder), std::move(pairs), known.duration, moving);
+    }
+
+    if (known.comics) {
+        if (known.standing != Standing::moving || known.comics->all.size() != 1 || known.comics->all.front().to.empty()) co_return std::nullopt;
+
+        const ShelvedVolume volume = known.comics->all.front();
+        const Arrival coming{entry, known};
+        const tal::Path source = placed_under(base_of(coming), volume.from);
+
+        co_return co_await comic_clash(files, root, volume, source, moving, now);
     }
 
     if (known.standing == Standing::unknown || known.standing == Standing::waiting || known.target.empty() || !known.inside.empty()) co_return std::nullopt;
@@ -975,11 +1095,16 @@ tal::Task<void> repoint_playlists(tal::Port<tal::fs::Files> files, tal::Path roo
 // into the library at `root` where its pairs (`inside`) want it: the folders made, every file not
 // there already placed (an album meeting itself only adds what is missing), the folders it leaves
 // taken away after a move, the deepest first. The pairs are under the folder the entry was
-// recognized in, which its place `now` there tells, or whole paths for an entry outside it. What
-// lies there now but goes first (`gone`) does not hold a place.
+// recognized in, which its place `now` there tells, or whole paths for an entry outside it; the
+// folders left are those of the entry and of what came with it (`Arrival::leaving`). What lies
+// there now but goes first (`gone`) does not hold a place.
 tal::Task<void> shelve_album(tal::Port<tal::fs::Files> files, tal::Path root, const Arrival& one, bool moving, Operation::Shelving& made, std::set<std::string>& noted, std::vector<tal::Path> gone) {
     const tal::Path base = base_of(one);
     std::vector<tal::Path> left;
+    const auto emptying = [&one](const tal::Path& folder) {
+        return folder.same(one.entry.where) || folder.within(one.entry.where) ||
+               std::any_of(one.leaving.begin(), one.leaving.end(), [&folder](const tal::Path& other) { return folder.same(other) || folder.within(other); });
+    };
 
     for (const auto& [from, to] : one.known.inside) {
         const tal::Path source = placed_under(base, from);
@@ -1003,11 +1128,8 @@ tal::Task<void> shelve_album(tal::Port<tal::fs::Files> files, tal::Path root, co
 
         made.placings.push_back(Operation::Placing{entry, target});
 
-        for (tal::Path up = source.parent(); moving && (up.same(one.entry.where) || up.within(one.entry.where)); up = up.parent()) {
+        for (tal::Path up = source.parent(); moving && emptying(up); up = up.parent())
             if (std::find_if(left.begin(), left.end(), [&up](const tal::Path& held) { return held.same(up); }) == left.end()) left.push_back(up);
-
-            if (up.same(one.entry.where)) break;
-        }
     }
 
     std::sort(left.begin(), left.end(), [](const tal::Path& a, const tal::Path& b) { return a.text().size() > b.text().size(); });
@@ -1055,7 +1177,8 @@ tal::Task<Vetted> vetted_beside(tal::Port<tal::fs::Files> files, tal::Path one, 
 // file under its target (but the subtitles `retargeted` elsewhere, beside their film), each file
 // judged by its path under the folder, the folders of the targets made first (`note_folders_made`).
 // With a move, the folders left go once empty, the deepest first, so that one that keeps junk
-// stays. Every file judged is noted in `seen`, with its target when it goes in.
+// stays. An archive that is a comic is judged by the ending it is given. Every file judged is noted
+// in `seen`, with its target when it goes in.
 tal::Task<void> sieve(tal::Port<tal::fs::Files> files, tal::Path root, Vetting rules, std::shared_ptr<SieveMemory> memory, bool moving, Operation::Shelving& made, std::set<std::string>& noted,
                        std::vector<Sifted>& seen,
                        const std::vector<std::pair<tal::Path, tal::Path>>& retargeted = {}, bool discarding = false, tal::Port<tal::Clock> clock = {}) {
@@ -1068,7 +1191,8 @@ tal::Task<void> sieve(tal::Port<tal::fs::Files> files, tal::Path root, Vetting r
     for (Operation::Placing& one : placings) {
         if (!folder_like(one.source)) {
             const std::string place{one.source.where.name()};
-            const Vetted alone = co_await vetted(files, one.source, place, rules, memory);
+            const std::string judged{comic_bound(one.to.name()) ? one.to.name() : one.source.where.name()};
+            const Vetted alone = co_await vetted(files, one.source, judged, rules, memory);
             const Vetted said = alone.ground == Ground::playlist ? co_await vetted_beside(files, one.source.where, alone, sounds) : alone;
 
             seen.push_back(Sifted{one.source.where, place, said, said.lot == Lot::kept ? one.to : tal::Path{}});
@@ -1200,6 +1324,8 @@ tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Libra
 
         if (one.known.book && one.clash && settling == Settling::both) one.known = co_await book_beside(files, root, std::move(one.known));
 
+        if (one.known.comics && one.clash && settling == Settling::both) one.known = co_await comic_beside(files, root, std::move(one.known));
+
         if (one.reviewed && (one.removed || one.junk || (one.clash && settling == Settling::discard))) {
             if (one.removed || !one.junk || sweep) co_await put_aside_step(files, root, one.entry.where, clock, made.before, noted);
 
@@ -1269,7 +1395,7 @@ tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Libra
 
         const bool album = !one.known.inside.empty() && (!one.reviewed || one.known.standing != Standing::placed || !one.aside.empty()) && one.known.standing != Standing::unknown;
 
-        if (album && settling != Settling::discard) co_await repoint_playlists(files, root, one, rules, lists);
+        if (album && !one.known.comics && settling != Settling::discard) co_await repoint_playlists(files, root, one, rules, lists);
 
         if (one.reviewed && one.known.standing == Standing::placed) {
             for (const auto& [from, to] : nested.subtitles) {
@@ -1312,6 +1438,11 @@ tal::Task<void> place_all(tal::Port<tal::fs::Files> files, tal::Path root, Libra
             std::vector<tal::Path> gone;
 
             if (one.known.book && one.clash && settling == Settling::replace) gone = co_await put_book_aside(files, root, one, clock, made.before, noted);
+
+            if (one.known.comics && one.clash && settling == Settling::replace) {
+                gone.push_back(one.clash->present);
+                co_await put_aside_step(files, root, one.clash->present, clock, made.before, noted);
+            }
 
             co_await shelve_album(files, root, one, moving, made, noted, std::move(gone));
 

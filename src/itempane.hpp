@@ -272,6 +272,8 @@ public:
 
     void ask_book(const Book& known);
 
+    void ask_comic(const Comic& known, bool several);
+
     bool return_to_search();
 
     void name_refused(std::string why);

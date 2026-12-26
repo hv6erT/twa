@@ -58,13 +58,14 @@ struct Release {
     std::uint32_t sounds_bitrate = 0;
     std::optional<Origin> origin{};
     bool bootleg = false;
+    std::size_t pages = 0;
 
     friend bool operator==(const Release&, const Release&) = default;
 };
 
 enum class Settling { replace, both, discard, skip };
 
-enum class Merit { resolution, hdr, depth, codec, bitrate, polish_sound, polish_subtitles, sounds };
+enum class Merit { resolution, hdr, depth, codec, bitrate, polish_sound, polish_subtitles, sounds, pages };
 
 struct Comparison {
     bool same = false;
@@ -138,6 +139,7 @@ struct Arrival {
     std::optional<AlbumRelease> retag{};
     std::optional<Book> tagging{};
     bool removed = false;
+    std::vector<tal::Path> leaving{};
 };
 
 [[nodiscard]] tal::Task<void> note_folders_made(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Operation::Trace>& before, std::set<std::string>& noted);

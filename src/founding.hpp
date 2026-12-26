@@ -54,12 +54,14 @@ private:
         music,
         audiobooks,
         ebooks,
+        comics,
         memories,
         jellyfin,
         plex,
         kodi,
         audiobookshelf,
         kavita,
+        komga,
         nfo,
         by_days,
         by_months,
@@ -75,6 +77,7 @@ private:
         report_junk,
         report_albums,
         report_lossless,
+        report_broken,
         choose_off,
         choose70,
         choose80,
@@ -147,7 +150,7 @@ public:
 
     [[nodiscard]] bool counting() const { return counting_; }
 
-    [[nodiscard]] bool looking() const { return counting_ || (of_books(library_.holding) && books_of_ != library_.holding); }
+    [[nodiscard]] bool looking() const { return counting_ || ((of_books(library_.holding) || library_.holding == Holding::comics) && books_of_ != library_.holding); }
 
     [[nodiscard]] bool chosen() const { return chosen_; }
 
@@ -170,6 +173,8 @@ private:
 
     [[nodiscard]] tal::Task<void> read_books();
 
+    [[nodiscard]] tal::Task<void> read_comics();
+
     void look_for_books();
 
     [[nodiscard]] bool long_recordings() const;
@@ -186,6 +191,7 @@ private:
     Census census_;
     std::vector<std::pair<tal::Path, tal::meta::Description>> described_;
     std::vector<BookFound> books_;
+    std::vector<std::pair<std::string, std::string>> strips_;
     std::optional<Holding> books_of_;
     Library library_;
     bool chosen_ = false;

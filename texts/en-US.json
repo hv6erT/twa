@@ -484,6 +484,8 @@
     "audiobooks-hint": "M4B, MP3 and other recordings of books",
     "ebooks": "E-books",
     "ebooks-hint": "EPUB, MOBI, AZW3, PDF",
+    "comics": "Comics",
+    "comics-hint": "CBZ, CBR and others; manga too",
     "memories": "Memories",
     "memories-hint": "photos and recordings of your own",
     "layout": "Layout of folders",
@@ -509,7 +511,9 @@
     "layout-audiobookshelf-ebooks": "author/series/volume - year - title",
     "layout-jellyfin-books": "author/series and volume - title (year)",
     "layout-plex-books": "as Jellyfin; it reads the series and the narrator from the tags",
-    "layout-kavita": "author/series/series - volume - title; it reads the metadata of the files",
+    "layout-kavita": "author/series/series - volume - title · exclude the folder .twa in the server",
+    "layout-kavita-comics": "the default · exclude the folder .twa in the settings of the server",
+    "layout-komga": "exclude the folder .twa in the settings of the server",
     "description": "Description",
     "nfo": "Write NFO from the sources",
     "nfo-hint": "the server reads them",
@@ -535,6 +539,10 @@
     "report-audiobooks-hint": "gaps, repeats, too short, the same twice",
     "report-ebooks": "repeated books",
     "report-ebooks-hint": "the same title in two places",
+    "report-comics": "gaps and repeats in the numbers",
+    "report-comics-hint": "a volume missing, the same volume twice",
+    "report-broken": "damaged archives",
+    "report-broken-hint": "they do not open or have no pages",
     "report-junk": "junk in the folders",
     "report-junk-hint": "and blocked files",
     "lessons": "removal weights",
@@ -577,7 +585,7 @@
     "already": "This folder is a library already; its settings are in Options → Library.",
     "rewritten-on-founding": "Founding writes library.json anew.",
     "unfounded": "The library was not founded: {}",
-    "counted": "video: {} · sound: {} · books: {} · photos: {} · NFO: {}",
+    "counted": "video: {} · sound: {} · books: {} · comics: {} · photos: {} · NFO: {}",
     "counting": "counting… folders: {}",
     "nfo-seen": "there are NFO files, which Jellyfin reads",
     "server-default": "by default",
@@ -585,6 +593,7 @@
     "no-music": "No music found here.",
     "no-audiobooks": "No audiobooks found here.",
     "no-ebooks": "No e-books found here.",
+    "no-comics": "No comics found here.",
     "no-memories": "No photos found here.",
     "undated": "no date: stays, waiting for a date",
     "broken": "library.json is broken: {}",
@@ -1814,6 +1823,60 @@
     "counting": "counting…",
     "count_hint": "Enter counts · reads {}",
     "count": "Count the whole"
+  },
+  "comics": {
+    "series": {
+      "one": "{} series",
+      "other": "{} series"
+    },
+    "volumes": {
+      "one": "{} volume",
+      "other": "{} volumes"
+    },
+    "issues": {
+      "one": "{} issue",
+      "other": "{} issues"
+    },
+    "pages": {
+      "one": "{} page",
+      "other": "{} pages"
+    },
+    "pages-merit": "the number of pages",
+    "and-more": "and {} more",
+    "sized-row": "Page",
+    "not-comic": "a film, not a comic",
+    "pictures": {
+      "one": "{} picture",
+      "other": "{} pictures"
+    },
+    "volume": "volume {}",
+    "volumes-of": "volumes {}",
+    "missing": "missing {}",
+    "absent-volume": "volume {} missing",
+    "absent-volumes": "volumes {} missing",
+    "absent-issue": "issue {} missing",
+    "absent-issues": "issues {} missing",
+    "repeated": "twice: {}",
+    "broken": "damaged file",
+    "broken-many": {
+      "one": "{} damaged file",
+      "other": "{} damaged files"
+    },
+    "unbound": "loose pictures",
+    "unbound-hint": "First pack the pictures into a CBZ file.",
+    "keys-naming": "Enter names it",
+    "chip": "comic",
+    "number": "No.",
+    "column": "Series and title",
+    "extent": "Contents",
+    "pages-row": "Pages",
+    "series-field": "Series",
+    "number-field": "Number",
+    "title-field": "Title",
+    "manual-example": "the series is needed · number: 3 is a volume, #12 an issue, SP1 a special",
+    "manual-example-several": "changes the series of all; the numbers and the titles stay",
+    "manual-unparsed": "Give the series, and as the number such as 3, #12 or SP1.",
+    "year-field": "Year"
   },
   "books": {
     "ensemble": "Full cast",

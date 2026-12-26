@@ -348,7 +348,7 @@ Ctrl+O otwiera konsolę w folderze karty, z powłoką wskazaną w Opcje → Kons
 
 ## Biblioteka filmów
 
-Alt+B na folderze zakłada w nim bibliotekę: co trzyma (filmy i seriale, muzykę, audiobooki, ebooki, wspomnienia), serwer, którego układ
+Alt+B na folderze zakłada w nim bibliotekę: co trzyma (filmy i seriale, muzykę, audiobooki, ebooki, komiksy, wspomnienia), serwer, którego układ
 nazw stosuje (Jellyfin, Plex, Kodi), czy zapisywać pliki NFO, jak długo jej kosz trzyma pliki.
 Założenie zapisuje tylko `.twa/library.json`; żaden plik się nie przesuwa. W folderze, który już
 jest w bibliotece, „Nowa biblioteka” jest wyszarzona. Opcje → Biblioteka → Ta biblioteka → „Usuń bibliotekę…”
@@ -555,6 +555,37 @@ Ctrl+S zapisuje w niej tagi także wtedy, gdy przełącznik jest wyłączony.
 Ta sama książka z innym lektorem to osobne nagranie; w układzie Jellyfina i Pleksa lektor wchodzi
 wtedy do nazwy folderu. Ebook w nowym formacie staje obok tych, które są; o ten sam format i o to
 samo nagranie twa pyta jak przy filmach.
+
+## Biblioteki komiksów
+
+Komiksy, zeszyty i manga mają osobną bibliotekę. Alt+B podpowiada ją, gdy przeważają CBZ, CBR, CB7
+i CBT. Kavita i Komga dostają ten sam układ: folder na serię, a pliki wprost w nim.
+
+| Co | Gdzie leży |
+|---|---|
+| Tom | `Thorgal/Thorgal v03 - Trzech starców z krainy Aran.cbz` |
+| Zeszyt | `Saga/Saga #001.cbz` |
+| Dodatek | `Saga/Saga SP01 - Szkicownik.cbz` |
+| Komiks w jednym tomie | `Przygody małego Dżeka/Przygody małego Dżeka.cbz` |
+| Druga seria o tej samej nazwie | `Daredevil {2019}/Daredevil {2019} #001.cbz` |
+
+Serię, numer, tytuł i rok twa bierze z `ComicInfo.xml` w pliku, potem z nazwy pliku i z nazwy folderu.
+Liczba bez znaku to tom, `#` to zeszyt, a `SP` to dodatek. Tytuł z cyfrą nie trafia do nazwy, bo serwer
+wziąłby ją za numer. ZIP, RAR i 7z z samymi obrazami też są komiksami i dostają końcówkę CBZ, CBR albo
+CB7. Folder samych obrazów trzeba najpierw spakować do CBZ.
+
+Kolumna „Nr” pokazuje numer, a „Zawartość” liczbę tomów i to, czego brakuje („3 tomy · brak 1, 4”);
+taka seria ma znak „!”. W folderze serii brakujące tomy mają własne wiersze, gdy pliki stoją według
+nazwy albo numeru. Kursor je omija i nie liczą się do pozycji.
+
+Nowe tomy jednej serii wchodzą jako jedna pozycja, niezależnie od liczby plików. Tom, który już jest,
+stoi osobno: okno porównuje format, liczbę stron i ich rozmiar, a twa proponuje większe strony. Enter
+nadaje nazwę ręcznie: serię, numer (3 to tom, #12 zeszyt, SP1 dodatek), tytuł i rok; dla kilku tomów
+naraz zmienia samą serię.
+
+Przegląd (Alt+U) zgłasza złe miejsce albo nazwę, luki i powtórzenia w numeracji, uszkodzone archiwa
+i śmieci. W ustawieniach Kavity i Komgi warto wykluczyć folder `.twa`, żeby serwer nie czytał kosza
+biblioteki.
 
 ## Opcje
 

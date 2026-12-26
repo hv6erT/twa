@@ -20,6 +20,7 @@
 #include "tal/port.hpp"
 #include "tal/task.hpp"
 
+#include "comics.hpp"
 #include "gate.hpp"
 #include "inquiry.hpp"
 #include "library.hpp"
@@ -87,6 +88,26 @@ struct ShelvedBook {
     friend bool operator==(const ShelvedBook&, const ShelvedBook&) = default;
 };
 
+struct ShelvedVolume {
+    Comic comic{};
+    std::string from{};
+    std::string to{};
+    std::string format{};
+    std::size_t pages = 0;
+    bool broken = false;
+    bool guessed = false;
+
+    friend bool operator==(const ShelvedVolume&, const ShelvedVolume&) = default;
+};
+
+struct ShelvedComics {
+    std::vector<ShelvedVolume> all{};
+    std::vector<std::pair<std::string, std::string>> rest{};
+    std::size_t scans = 0;
+
+    friend bool operator==(const ShelvedComics&, const ShelvedComics&) = default;
+};
+
 struct Recognized {
     Standing standing = Standing::waiting;
     Named name{};
@@ -111,6 +132,7 @@ struct Recognized {
     std::string misdescribed{};
     AlbumOrder order{};
     std::optional<ShelvedBook> book{};
+    std::optional<ShelvedComics> comics{};
 
     [[nodiscard]] bool askable() const;
 
@@ -122,6 +144,15 @@ struct Recognized {
 };
 
 [[nodiscard]] bool described_fits(const Recognized& one, std::string_view text, int now);
+
+struct SeriesFolder {
+    std::string name{};
+    std::optional<int> began{};
+    bool clean = false;
+    bool asked = false;
+};
+
+using SeriesFolders = std::map<std::string, std::vector<SeriesFolder>>;
 
 struct Recognizing : tal::Event {};
 
@@ -193,6 +224,8 @@ public:
     [[nodiscard]] const Prints* prints() const { return prints_.get(); }
 
     [[nodiscard]] const std::map<std::string, std::string>& authors() const { return authors_; }
+
+    [[nodiscard]] const std::shared_ptr<SeriesFolders>& series() const { return series_; }
 
     [[nodiscard]] const tal::Path& folder() const { return folder_; }
 
@@ -266,6 +299,8 @@ private:
 
     [[nodiscard]] tal::Task<Recognized> booked(tal::fs::Entry one, std::vector<tal::fs::Entry>& folders) const;
 
+    [[nodiscard]] tal::Task<Recognized> strung(tal::fs::Entry one, std::vector<tal::fs::Entry>& folders) const;
+
     [[nodiscard]] tal::Task<Recognized> remembered(tal::fs::Entry one);
 
     [[nodiscard]] tal::Task<Recognized> memory_recognized(tal::Path file);
@@ -298,6 +333,7 @@ private:
     std::shared_ptr<Prints> prints_;
     std::shared_ptr<Seen> seen_;
     std::map<std::string, std::string> authors_;
+    std::shared_ptr<SeriesFolders> series_;
     Decisions decisions_;
     Reads reads_;
     std::shared_ptr<Gate> gate_ = std::make_shared<Gate>();

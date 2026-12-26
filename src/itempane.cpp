@@ -18,6 +18,8 @@
 #include "countrynames.hpp"
 #include "episodes.hpp"
 #include "bookshelf.hpp"
+#include "comics.hpp"
+#include "comicshelf.hpp"
 #include "evidence.hpp"
 #include "forms.hpp"
 #include "mediasaid.hpp"
@@ -251,8 +253,15 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
                 for (const std::string& name : one.lacking) made.push_back({lacking_said(name), false, true});
                 break;
             case Flaw::uneven:
+                if (one.known.comics) {
+                    for (std::string chip : unevenness_said(comic_gaps(comics_of(one.known)))) made.push_back({std::move(chip), false, true});
+
+                    break;
+                }
+
                 for (std::string chip : of_books(holding) ? parts_said(one.known.order) : order_said(one.known.order)) made.push_back({std::move(chip), false, true});
                 break;
+            case Flaw::broken: break;
             case Flaw::cut:
                 if (one.whole) made.push_back({said::review::cut_short(one.known.length, clock_of(*one.whole)), false, true});
                 break;
@@ -267,13 +276,14 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
     switch (one.kept) {
         case Kept::blocked:
         case Kept::junk: made.push_back({ground_said(one.vetted.ground), true}); return made;
-        case Kept::kind: made.push_back({of_books(holding) ? said::intake::not_book() : holding == Holding::films ? said::intake::not_film() : said::intake::not_album(), true}); return made;
+        case Kept::kind: made.push_back({holding == Holding::comics ? said::comics::not_comic() : of_books(holding) ? said::intake::not_book() : holding == Holding::films ? said::intake::not_film() : said::intake::not_album(), true}); return made;
         case Kept::loose: made.push_back({ground_said(one.vetted.ground)}); return made;
         case Kept::none: break;
     }
 
     if (holding == Holding::films) made.push_back({one.known.form() == twa::Form::series ? said::intake::series_chip() : said::intake::film_chip()});
     else if (one.known.book && one.known.albums == 0) made.push_back({holding == Holding::audiobooks ? said::intake::audiobook_chip() : said::intake::ebook_chip()});
+    else if (one.known.comics && one.known.albums == 0) made.push_back({said::comics::chip()});
     else if (one.album) made.push_back({said::intake::album_chip()});
 
     if (whole_series(one)) made.push_back({said::shelf::episodes(one.known.episodes, std::to_string(one.known.episodes))});
@@ -282,6 +292,7 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
 
     if (intake.waiting(item)) made.push_back({std::string{frame} + " " + said::intake::waiting_chip(), false, false, {}, true});
     else if (bound == Bound::clash) made.push_back({said::intake::clash_chip(), false, true});
+    else if (one.known.comics && one.known.comics->all.empty()) made.push_back({said::comics::unbound(), false, true});
     else if (bound == Bound::deciding && !one.picked && !one.manual && one.known.target.empty()) made.push_back({said::intake::unknown_chip(), false, true});
     else if (bound == Bound::deciding) made.push_back({said::intake::uncertain_chip(), false, true});
 
@@ -295,7 +306,7 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
 
     if (one.remembered) made.push_back({said::intake::remembered_chip(), false, false, {}, false, true});
 
-    if (one.release) {
+    if (one.release && !one.known.comics) {
         const Release& release = *one.release;
         const std::string tier = resolution_tier(release) >= 0 ? resolution_said(release) : std::string{};
         const std::string codec = upper(release.codec);
@@ -320,6 +331,20 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
     }
 
     if (!one.known.format.empty()) made.push_back({one.known.format});
+
+    if (one.known.comics) {
+        const std::vector<ShelvedVolume>& all = one.known.comics->all;
+        const auto broken = static_cast<std::size_t>(std::count_if(all.begin(), all.end(), [](const ShelvedVolume& volume) { return volume.broken; }));
+
+        if (!one.known.length.empty()) made.push_back({one.known.length});
+
+        if (broken > 0) made.push_back({all.size() == 1 ? said::comics::broken() : said::comics::broken_many(broken, std::to_string(broken)), false, true});
+
+        if (!intake.reviewing() && one.known.albums == 0)
+            for (std::string chip : unevenness_said(ComicGaps{{}, {}, comic_gaps(comics_of(one.known)).repeated})) made.push_back({std::move(chip), false, true});
+
+        return made;
+    }
 
     const std::size_t sounds = static_cast<std::size_t>(std::count_if(one.known.inside.begin(), one.known.inside.end(), [](const auto& pair) { return sound(pair.first); }));
     const std::size_t of_release = one.album && one.album->release ? one.album->releases[*one.album->release].tracks.size() : one.release_tracks;
@@ -372,10 +397,14 @@ std::vector<SheetChip> chips_of(const Intake& intake, std::size_t item, Bound bo
 }
 
 // Where the item `one` of `intake` lies, for the line "z …": under the folder it comes from, or
-// under the library under review; a folder ends with "/".
+// under the library under review; a folder ends with "/"; of comics lying apart the first and how
+// many more.
 std::string whence_of(const Intake& intake, const Intake::Item& one) {
     const tal::Path& root = intake.reviewing() ? intake.root() : intake.from();
     const std::string made = under(root, one.entry.where);
+    const std::size_t more = !one.foldered && one.known.comics && one.known.comics->all.size() > 1 ? one.known.comics->all.size() - 1 : 0;
+
+    if (more > 0) return one.name + " " + said::comics::and_more(std::to_string(more));
 
     return (made.empty() ? one.name : made) + (one.foldered ? "/" : "");
 }
@@ -396,6 +425,7 @@ std::string whither_of(const Intake& intake, const Intake::Item& one, Bound boun
     std::string made = one.known.target;
 
     if (whole_series(one)) made = parts_of(made).front() + "/";
+    else if (one.known.comics && made.find('/') == std::string::npos) made += "/";
 
     return (one.manual ? "✎ " : "") + made;
 }
@@ -405,7 +435,7 @@ std::string whither_of(const Intake& intake, const Intake::Item& one, Bound boun
 // what is neither.
 Cover cover_of(const Intake::Item& one, Holding holding) {
     switch (one.kept) {
-        case Kept::none: return holding == Holding::films || holding == Holding::ebooks ? Cover::poster : Cover::square;
+        case Kept::none: return holding == Holding::films || holding == Holding::ebooks || holding == Holding::comics ? Cover::poster : Cover::square;
         case Kept::kind: return holding == Holding::films ? Cover::square : Cover::poster;
         case Kept::blocked:
         case Kept::junk:
@@ -465,14 +495,16 @@ char32_t answer_letter(Settling how) {
 // "Title (Year)" of `name`, or the title alone.
 std::string titled_of(const Named& name) { return name.title + (name.year ? " (" + std::to_string(*name.year) + ")" : std::string{}); }
 
-// The name of the item `one` in the list (over its detail, `show_details`): the title and the year it
-// is known by, a whole series by them alone, an episode with its code ("S01E05"; over the detail
-// its title too); an episode without both its numbers, and what is kept out or has no title, by its
-// own name, which tells it from the others.
+// The name of the item `one` in the list (over its detail, `show_details`): the title and the year
+// it is known by, a whole series by them alone, an episode with its code ("S01E05"; over the detail
+// its title too), comics by their series and numbers; an episode without both its numbers, and what
+// is kept out or has no title, by its own name, which tells it from the others.
 std::string named_of(const Intake::Item& one, bool detailed) {
     const Named& name = one.known.name;
 
     if (one.kept != Kept::none || name.title.empty() || (name.serial() && !name.numbered())) return one.name;
+
+    if (one.known.comics && one.known.albums == 0 && !one.known.comics->all.empty()) return detailed && one.known.comics->all.size() > 1 ? one.known.name.title : comics_titled(one.known);
 
     if (!name.numbered() || whole_series(one)) return titled_of(name);
 
@@ -569,6 +601,12 @@ void FilesSection::show(const Intake& intake, std::size_t item) {
         const std::size_t sign = std::string{"– "}.size();
 
         line(start + where).marks = std::vector<tal::Mark>{tal::Mark{0, sign - 1, "junk", {}}, tal::Mark{sign, start.size() - 2, "junkname", {}}, tal::Mark{start.size(), start.size() + where.size(), "why", {}}};
+
+        return;
+    }
+
+    if (one.known.comics && one.known.comics->all.empty()) {
+        line(said::comics::unbound_hint(), "hint");
 
         return;
     }
@@ -970,7 +1008,7 @@ ItemPane::ItemPane(std::shared_ptr<Intake> intake) : intake_(std::move(intake)) 
                 NameGiven given{manual_->typed()};
 
                 if (given.text.empty()) {
-                    if (manual_->of_book()) name_refused(said::search::manual_unparsed_book());
+                    if (manual_->parted()) name_refused(manual_->of_book() ? said::search::manual_unparsed_book() : said::comics::manual_unparsed());
 
                     return;
                 }
@@ -1407,6 +1445,16 @@ void ItemPane::ask_book(const Book& known) {
     if (!item_) return;
 
     manual_->show_book(known);
+    open_naming();
+}
+
+// The name of the comic in the pane asked by hand, each part of it in its field, from what is
+// `known` of it, or only the series of `several` (`ManualSection::show_comic`); then as for any
+// name (`ask_name`).
+void ItemPane::ask_comic(const Comic& known, bool several) {
+    if (!item_) return;
+
+    manual_->show_comic(known, several);
     open_naming();
 }
 
@@ -2720,6 +2768,16 @@ void ItemPane::show_clash(const Intake::Item& one, const std::vector<Settling>& 
             {said::intake::size_row(), tal::text::size(clash.there.size), tal::text::size(clash.coming.size), {}},
         };
 
+        if (one.known.comics) {
+            const auto sized = [](const Release& release) { return release.wide > 0 ? std::to_string(release.wide) + " × " + std::to_string(release.high) : std::string{"—"}; };
+            const auto paged = [](const Release& release) { return release.pages > 0 ? std::to_string(release.pages) : std::string{"—"}; };
+
+            rows.erase(rows.begin(), rows.begin() + 4);
+            rows.insert(rows.begin(), Compared{said::comics::pages_row(), paged(clash.there), paged(clash.coming), {Merit::pages}});
+            rows.insert(rows.begin(), Compared{said::comics::sized_row(), sized(clash.there), sized(clash.coming), {Merit::resolution}});
+            rows.insert(rows.begin(), Compared{said::intake::format_row(), clash.there.codec, clash.coming.codec, {}});
+        }
+
         if (one.known.book) {
             rows.erase(rows.begin(), rows.begin() + 3);
             rows.insert(rows.begin(), Compared{said::intake::format_row(), upper(clash.there.codec), upper(clash.coming.codec), {}});
@@ -2852,7 +2910,8 @@ void ItemPane::show_tags(const Intake::Item& one) {
 
 // The picture of the item `one` in its head: its own artwork (a picture of its files that goes in),
 // else the poster or cover it is furnished with, else the thumbnail of the candidate it is named
-// by; none without any. Each fetched once (`fetch_picture`).
+// by, else the first page of its first comic; none without any. Each fetched once
+// (`fetch_picture`).
 void ItemPane::show_picture(const Intake::Item& one) {
     HeadPicture& picture = head_->picture();
     std::string key;
@@ -2885,6 +2944,13 @@ void ItemPane::show_picture(const Intake::Item& one) {
         if (which < one.found.consulted->candidates.size()) key = one.found.consulted->candidates[which].thumbnail;
     }
 
+    if (key.empty() && one.kept == Kept::none && one.known.comics && !one.known.comics->all.empty() && !one.known.comics->all.front().broken) {
+        const tal::Path first{one.known.comics->all.front().from};
+
+        key = (first.absolute() ? first : intake_->root() / one.known.comics->all.front().from).text();
+        disk = true;
+    }
+
     if (key == picture_key_) return;
 
     picture_key_ = key;
@@ -2903,13 +2969,15 @@ void ItemPane::show_picture(const Intake::Item& one) {
     picture.set_loading(fetching_.contains(key));
 }
 
-// The picture `key` (a file of the disk, when `disk`, else an address on the web) fetched and
-// kept; shown when it is still the one wanted, which loads till then. One that fails stays blank.
+// The picture `key` (a file of the disk, when `disk`, or the first page of a comic there, else an
+// address on the web) fetched and kept; shown when it is still the one wanted, which loads till
+// then. One that fails stays blank.
 tal::Task<void> ItemPane::fetch_picture(std::string key, bool disk) {
     tal::Bytes picture;
 
     try {
-        if (disk) picture = (co_await intake_->files()->read(tal::Path{key})).value_or(tal::Bytes{});
+        if (disk && comic(tal::Path{key}.name())) picture = co_await comic_cover(intake_->files(), tal::Path{key});
+        else if (disk) picture = (co_await intake_->files()->read(tal::Path{key})).value_or(tal::Bytes{});
         else picture = co_await picture_from(tal::Port<Web>{}, key);
     } catch (const tal::Trouble&) {
         picture.clear();

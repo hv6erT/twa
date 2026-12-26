@@ -70,7 +70,7 @@ enum class Bound { coming, clash, deciding, out, fine };
 
 enum class Kept { none, blocked, kind, junk, loose };
 
-enum class Flaw { misplaced, misdescribed, missing, narrow, junk, nested, uneven, twin, cut, twice, tags };
+enum class Flaw { misplaced, misdescribed, missing, narrow, junk, nested, uneven, broken, twin, cut, twice, tags };
 
 inline constexpr std::string_view lacking_narrator = "narrator";
 
@@ -116,6 +116,8 @@ struct BookInquired {
     bool behind = false;
     bool done = false;
 };
+
+[[nodiscard]] bool recognizable_in(const tal::fs::Entry& one, Holding holding);
 
 [[nodiscard]] std::optional<int> alone_at(std::vector<double> shares, int threshold);
 
@@ -167,6 +169,7 @@ public:
         bool joined = false;
         std::vector<std::string> doubled{};
         std::optional<bool> chosen_before{};
+        std::vector<tal::Path> leaving{};
         bool container = false;
         bool examined = false;
         bool touched = false;
@@ -308,6 +311,12 @@ private:
 
     [[nodiscard]] tal::Task<void> await_recognition();
 
+    void take_comics();
+
+    [[nodiscard]] tal::Task<void> gather_comics();
+
+    void note_comic_decision(const Item& one);
+
     [[nodiscard]] tal::Task<std::optional<tal::Path>> container_of(std::size_t item) const;
 
     void note_flaws(std::size_t item);
@@ -436,6 +445,7 @@ private:
     Reports reports_{};
     bool reviewing_ = false;
     bool surveying_ = false;
+    bool gathered_ = false;
     std::optional<tal::Pending<void>> waiting_{};
     std::shared_ptr<Gate> gate_ = std::make_shared<Gate>();
     std::shared_ptr<Recognition> recognition_;

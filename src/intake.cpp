@@ -17,6 +17,8 @@
 #include "info.hpp"
 #include "item.hpp"
 #include "books.hpp"
+#include "comics.hpp"
+#include "comicshelf.hpp"
 #include "bookshelf.hpp"
 #include "booktags.hpp"
 #include "music.hpp"
@@ -42,8 +44,13 @@ bool folder_like(const tal::fs::Entry& one) { return one.type == tal::fs::Type::
 // The most of a log or a cue sheet read for the table of contents of its disc.
 constexpr std::uint64_t most_read_of_disc = std::uint64_t{1} << 20;
 
+// How far the best result has to stand before the second to choose alone (W10f).
+constexpr double alone_lead = 0.20;
+
+}
+
 // Whether the library holding `holding` recognizes `one`: a folder, or a film (of music, a sound;
-// of books, a recording or an e-book).
+// of books, a recording or an e-book; of comics, a comic).
 bool recognizable_in(const tal::fs::Entry& one, Holding holding) {
     const std::string_view name = one.where.name();
 
@@ -53,16 +60,12 @@ bool recognizable_in(const tal::fs::Entry& one, Holding holding) {
         case Holding::music: return sound(name);
         case Holding::audiobooks: return spoken(name);
         case Holding::ebooks: return ebook(name);
+        case Holding::comics: return comic(name);
         case Holding::films:
         case Holding::memories: break;
     }
 
     return video(name);
-}
-
-// How far the best result has to stand before the second to choose alone (W10f).
-constexpr double alone_lead = 0.20;
-
 }
 
 // The share of the best of `shares` (shares of certainty, in any order), in whole percent, when it
@@ -277,7 +280,7 @@ tal::Task<std::optional<tal::Path>> Intake::container_of(std::size_t item) const
 
     if (!folder_like(entry) || said == nullptr) co_return std::nullopt;
 
-    if (library_.holding == Holding::music || of_books(library_.holding)) co_return said->albums > 0 ? std::optional<tal::Path>{entry.where} : std::nullopt;
+    if (library_.holding == Holding::music || library_.holding == Holding::comics || of_books(library_.holding)) co_return said->albums > 0 ? std::optional<tal::Path>{entry.where} : std::nullopt;
 
     if (said->standing != Standing::unknown) co_return std::nullopt;
 
@@ -311,6 +314,8 @@ Bound Intake::bound(std::size_t item) const {
 
         return one.clash ? Bound::clash : Bound::coming;
     }
+
+    if (one.container) return Bound::fine;
 
     if (one.kept != Kept::none) return Bound::out;
 
@@ -450,7 +455,7 @@ std::size_t Intake::discarded() const {
 
 // How many items stay where they were: kept out by the sieve, not chosen, or skipped at a clash.
 std::size_t Intake::left() const {
-    return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) { return !one.thrown && (!one.chosen || (one.clash && one.clash->settling == Settling::skip)); }));
+    return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) { return !one.thrown && !one.container && (!one.chosen || (one.clash && one.clash->settling == Settling::skip)); }));
 }
 
 // How many files are added to the items that go in (`Item::adds`), each place once: the episodes
@@ -623,7 +628,9 @@ bool Intake::name(std::size_t item, const std::string& given, bool by_hand) {
     if (running_ || item >= items_.size() || items_[item].kept != Kept::none) return false;
 
     Item& one = items_[item];
-    std::optional<Recognized> made = retitled(root_, library_, one.entry.where, one.foldered, one.known, given, this_year(clock_));
+    const int now = this_year(clock_);
+    const SeriesFolders series = recognition_->series() != nullptr ? *recognition_->series() : SeriesFolders{};
+    std::optional<Recognized> made = library_.holding == Holding::comics ? comics_retitled(one.known, series, given, now) : retitled(root_, library_, one.entry.where, one.foldered, one.known, given, now);
 
     if (!made) return false;
 
@@ -907,6 +914,8 @@ void Intake::run() {
 
         Arrival made{one.entry, one.known, one.clash, one.adds, reviewing_, one.kept == Kept::junk || one.kept == Kept::blocked};
 
+        made.leaving = one.leaving;
+
         if (library_.retag && library_.holding == Holding::music && one.kept == Kept::none) made.retag = one.album && one.album->release ? one.album->releases[*one.album->release] : one.tagging;
 
         if (tags_changed(one).files > 0) made.tagging = book_of(one.known);
@@ -929,9 +938,17 @@ void Intake::run() {
 // (`Library::choosing`) and well before the second (`alone_at`); one unrecognized waits for a
 // title, not chosen. Then each is weighed (`examine`). Under review, only the items of the folder
 // the recognition holds, a folder that holds others passed over; one out of place stays where it
-// is when that is not reported.
+// is when that is not reported. Comics coming in are taken at once, by their series
+// (`take_comics`).
 void Intake::take_recognized() {
     if (recognition_ == nullptr || running_) return;
+
+    if (library_.holding == Holding::comics && !reviewing_) {
+        take_comics();
+        tell_changed();
+
+        return;
+    }
 
     for (std::size_t at = 0; at < items_.size(); ++at) {
         Item& one = items_[at];
@@ -1355,12 +1372,12 @@ tal::Task<void> Intake::look_over(std::size_t item, std::uint64_t turn) {
 // An item the library recognizes, weighed: a series coming in goes into the folder of the series it
 // belongs to in the library, of another year (`series_home`: its later seasons named by the years
 // they came out). A folder whose files belong to the other library (sound and no film in one of
-// films, films and no sound in one of music, or no book in one of books) stays out. Else, when
-// `clashing`, it is compared with what is there (`clash_of`): one that meets it goes in unless the
-// comparison proposes to skip it, or as chosen by hand. A film's release is read for what it is
-// (its picture, its sound). Then every file of it is judged by the sieve, with where it goes
-// (`sifted_of`). What lies in the item is read once (`laid_of`) for all of it. Each step that comes
-// too late, the item weighed anew meanwhile, is dropped.
+// films, films and no sound in one of music, or no book in one of books, no comic in one of comics)
+// stays out. Else, when `clashing`, it is compared with what is there (`clash_of`): one that meets
+// it goes in unless the comparison proposes to skip it, or as chosen by hand. A film's release is
+// read for what it is (its picture, its sound). Then every file of it is judged by the sieve, with
+// where it goes (`sifted_of`). What lies in the item is read once (`laid_of`) for all of it. Each
+// step that comes too late, the item weighed anew meanwhile, is dropped.
 tal::Task<void> Intake::weigh(std::size_t item, std::uint64_t turn, bool clashing) {
     co_await gate_->pass();
 
@@ -1410,7 +1427,7 @@ tal::Task<void> Intake::weigh(std::size_t item, std::uint64_t turn, bool clashin
             return std::count_if(laid.begin(), laid.end(), [of](const tal::fs::Entry& one) { return !folder_like(one) && of(one.where.name()); });
         };
         const bool films = counted(&video) > 0;
-        const bool sounds = counted(library_.holding == Holding::ebooks ? &ebook : library_.holding == Holding::audiobooks ? &spoken : &sound) > 0;
+        const bool sounds = counted(library_.holding == Holding::comics ? &comic : library_.holding == Holding::ebooks ? &ebook : library_.holding == Holding::audiobooks ? &spoken : &sound) > 0;
         const bool other = library_.holding == Holding::films ? sounds && !films : films && !sounds;
 
         if (!current(item, turn)) {
@@ -1530,6 +1547,8 @@ tal::Task<void> Intake::weigh(std::size_t item, std::uint64_t turn, bool clashin
 // one holding nothing kept, subtitles in a folder of their own); a picture or description missing,
 // or a picture too small (its adds); of an album, when reported, its tracks out of order (`uneven`:
 // a number held twice; its gaps the suggestions tell) and a track in two formats (`twin`); of a
+// series of comics, its gaps and what it holds twice (`uneven`) and files that cannot be opened
+// (`broken`), each when reported; of a
 // book, tags or a package that say it otherwise, where the library corrects them (`tags`). It goes
 // to be put right when it is out of them and something is to be done (a gap alone is only said),
 // unless it is still to be decided, or was chosen by hand.
@@ -1563,6 +1582,14 @@ void Intake::note_flaws(std::size_t item) {
             if (one.whole) one.flaws.push_back(Flaw::cut);
 
             if (!one.same_at.empty()) one.flaws.push_back(Flaw::twice);
+        }
+
+        if (reviewing_ && one.known.comics && one.known.albums == 0) {
+            const std::vector<ShelvedVolume>& all = one.known.comics->all;
+
+            if (reports_.albums && one.foldered && !comic_gaps(comics_of(one.known)).empty()) one.flaws.push_back(Flaw::uneven);
+
+            if (reports_.broken && std::any_of(all.begin(), all.end(), [](const ShelvedVolume& volume) { return volume.broken; })) one.flaws.push_back(Flaw::broken);
         }
 
         if (reviewing_ && tags_changed(one).files > 0) one.flaws.push_back(Flaw::tags);
@@ -2307,7 +2334,7 @@ std::optional<std::uint64_t> Intake::decision_measure(const Item& one) const {
     std::uint64_t measure = 0;
 
     if (library_.holding == Holding::films) measure = one.release ? one.release->size : (one.foldered ? 0 : one.entry.size);
-    else if (of_books(library_.holding) && one.foldered) measure = one.known.inside.size();
+    else if ((of_books(library_.holding) && one.foldered) || (one.known.comics && one.known.comics->all.size() > 1)) measure = one.known.inside.size();
     else if (one.foldered) measure = one.album && one.album->done ? one.album->clues.tracks.size() : 0;
     else measure = one.entry.size;
 
@@ -2356,13 +2383,19 @@ std::optional<std::string> Intake::decision_key_there(const Item& one) const {
 // What the person decided of the items (`Item::decided`), chosen to go or not, put among the
 // decisions of the library (`decisions_`) under the name each came with and the one it is given
 // (`decision_key_of`, `decision_key_there`): one confirmed in its place is not asked of again. Of
-// books `note_book_decision` tells.
+// books `note_book_decision` tells, of comics `note_comic_decision`.
 void Intake::note_decisions() {
     for (const Item& one : items_) {
         if (one.thrown) continue;
 
         if (of_books(library_.holding)) {
             note_book_decision(one);
+
+            continue;
+        }
+
+        if (library_.holding == Holding::comics) {
+            note_comic_decision(one);
 
             continue;
         }
@@ -2513,6 +2546,7 @@ std::string merits_said(const std::vector<Merit>& merits) {
             case Merit::polish_sound: word = said::incoming::polish_sound(); break;
             case Merit::polish_subtitles: word = said::incoming::polish_subtitles(); break;
             case Merit::sounds: word = said::incoming::sounds(); break;
+            case Merit::pages: word = said::comics::pages_merit(); break;
         }
 
         made += (made.empty() ? "" : ", ") + word;

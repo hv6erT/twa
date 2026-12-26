@@ -72,6 +72,8 @@ public:
 
     void pend(std::optional<std::size_t> at, tal::fs::Type type = tal::fs::Type::folder);
 
+    static void add_gaps(std::vector<Row>& made, const Recognition& known, bool down);
+
     [[nodiscard]] const Row& at(std::size_t row) const;
 
     [[nodiscard]] std::size_t rows() const override;
