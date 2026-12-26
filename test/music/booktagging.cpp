@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <memory>
 #include <optional>
@@ -391,6 +392,45 @@ TRIAL("Tagging: an EPUB carried in, its package written, and taken back") {
 
     epub_there(desk, "/P/Henryk Sienkiewicz - Potop.epub", package("potop", "H. S."), true);
     OUGHT(carrying(desk, shelf, Operation::Kind::copy, "/P/Henryk Sienkiewicz - Potop.epub").after.empty());
+}
+
+// An EPUB written anew, stopped before it stands whole in its place: nothing of it is left, even
+// when the program ends right after.
+TRIAL("Tagging: an EPUB stopped while it is written leaves nothing") {
+    struct Halting final : tal::fs::Memory {
+        std::atomic<bool> halted{false};
+
+        tal::Task<void> move(const Path&, const Path&, tal::fs::Moving) override {
+            return [](std::atomic<bool>& reached) -> tal::Task<void> {
+                const tal::Pending<void> never;
+
+                reached = true;
+                co_await never.task();
+            }(halted);
+        }
+    };
+
+    Desk desk;
+    const auto memory = std::make_shared<Halting>();
+    const tal::Port<tal::fs::Files> files{memory};
+
+    epub_there(desk, "/P/a.epub", package("Potop", "Henryk Sienkiewicz"));
+    tal::wait(desk.loop, memory->make(Path{"/B"}));
+    tal::wait(desk.loop, memory->write(Path{"/a.epub"}, tal::bytes(text_at(desk, "/P/a.epub"))));
+
+    {
+        tal::Loop loop;
+        tal::Scope scope{loop};
+
+        scope.run(twa::write_epub(files, Path{"/a.epub"}, Path{"/B/b.epub"}, twa::BookPackage{"Potop", "Henryk Sienkiewicz", "Trylogia", "2", {}}));
+
+        UNTIL(loop, memory->halted.load());
+        SAME(tal::wait(loop, memory->list(Path{"/B"})).size(), std::size_t{1});
+
+        scope.cancel();
+    }
+
+    UNTIL(desk.loop, tal::wait(desk.loop, memory->list(Path{"/B"})).empty());
 }
 
 // A recording copied into a library: its tags written there, its parts where they came from as they

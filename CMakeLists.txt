@@ -193,6 +193,7 @@ add_library(twa-core STATIC
   src/gallery.cpp
   src/imdb.cpp
   src/imdbsource.cpp
+  src/leftover.cpp
   src/links.cpp
   src/info.cpp
   src/languagenames.cpp
@@ -298,7 +299,7 @@ endif()
 # built; the files travel inside the program (twa::languages), so nothing has to lie beside it.
 tal_texts(twa-core texts/en-US.json twa::said)
 tal_embedded(twa-core twa::languages texts/en-US.json texts/pl-PL.json)
-# The skins twa carries (skins/*.json, made by tools/skins.py), inside the program as well
+# The skins twa carries (skins/*.json, kept alike by tools/skins.py), inside the program as well
 # (twa::skinfiles).
 tal_embedded(twa-core twa::skinfiles skins/zmierzch.json skins/papier.json skins/default.json skins/dark.json skins/gotar.json
   skins/julia256.json skins/modarin256.json skins/nicedark.json skins/sand256.json skins/xoria256.json)
@@ -636,6 +637,13 @@ if(TWA_TESTS)
     set_tests_properties(build-script-debug PROPERTIES PASS_REGULAR_EXPRESSION "--preset linux-debug -DTWA_TESTS=ON -DTWA_WERROR=ON -DTAL_PDFIUM=OFF.*--build --preset linux-debug.*ctest --preset linux-debug")
     add_test(NAME build-script-unknown COMMAND "${CMAKE_COMMAND}" -P "${twa_script}" dry bogus)
     set_tests_properties(build-script-unknown PROPERTIES WILL_FAIL TRUE)
+  endif()
+
+  # Every skin has the rules of zmierzch (tools/skins.py), where there is a Python to tell.
+  find_package(Python3 3.10 QUIET COMPONENTS Interpreter)
+
+  if(Python3_Interpreter_FOUND)
+    add_test(NAME skins COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/skins.py" --check)
   endif()
 endif()
 

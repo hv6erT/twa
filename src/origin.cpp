@@ -1,9 +1,12 @@
 #include "origin.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <string>
+#include <string_view>
+#include <system_error>
 
 #include "mediasaid.hpp"
 
@@ -35,6 +38,10 @@ constexpr std::uint32_t standard_high = 576;
 constexpr std::uint32_t uhd_wide = 3200;
 constexpr std::uint32_t uhd_high = 1800;
 
+// The most frames between two key frames of a picture cut into segments; x264 and x265 left to
+// themselves put 250.
+constexpr int most_segment = 200;
+
 // The profiles of Dolby Vision: 5 only the services give, 7 only UHD Blu-ray discs, 8 mostly the
 // services.
 constexpr std::uint8_t vision_of_services = 5;
@@ -43,8 +50,9 @@ constexpr std::uint8_t vision_mostly_services = 8;
 
 // What the streams of a film show of where they come from: the picture encoded anew, of MPEG-2,
 // interlaced; the sound MP2 of a broadcast; the subtitles drawn of a DVD; what only a disc has (a
-// sound without loss, DTS or AC-3 of 640 kb/s apart) and what only a service has; E-AC-3 and AAC,
-// which the services give most; Dolby Vision mostly of the services; the bitrate of the picture.
+// sound without loss, DTS or AC-3 of 640 kb/s apart) and what only a service has (even segments,
+// AV1 or VP9 as given); E-AC-3 and AAC, which the services give most; Dolby Vision mostly of the
+// services; the bitrate of the picture.
 struct Signs {
     bool encoded = false;
     bool mpeg2 = false;
@@ -72,10 +80,41 @@ std::optional<std::uint32_t> picture_bitrate(const Stream& one, std::optional<st
     return static_cast<std::uint32_t>(std::min(8.0 * static_cast<double>(*one.bytes) * 1000.0 / static_cast<double>(lasting->count()), 4e9));
 }
 
-// Whether the picture `one` was encoded anew: x264 or x265 left their name or settings in it, or
-// HandBrake wrote the file (`application`).
+// Whether the picture `one` was encoded anew: x264 or x265 left their name or settings in it,
+// ffmpeg wrote the encoder it used ("Lavc60.31.102 hevc_nvenc", which it does not write of a
+// picture it only copies), or HandBrake wrote the file (`application`).
 bool reencoded(const Stream& one, std::string_view application) {
-    return one.encoder.starts_with("x264") || one.encoder.starts_with("x265") || !one.settings.empty() || application.find("HandBrake") != std::string_view::npos;
+    return one.encoder.starts_with("x264") || one.encoder.starts_with("x265") || one.encoder.starts_with("Lavc") || !one.settings.empty() || application.find("HandBrake") != std::string_view::npos;
+}
+
+// Whether the settings of x264 or x265 in the picture `one` cut it into even segments, as streaming
+// needs and only the services do: no key frames at the changes of scene, and one every few seconds.
+// The quickest preset of x264 leaves the changes of scene out too, but keeps its key frames as far
+// apart as ever.
+bool segmented(const Stream& one) {
+    constexpr std::string_view between = " / ";
+    constexpr std::string_view distance = "keyint=";
+    bool even = false;
+    bool close = false;
+
+    for (std::size_t at = 0; at < one.settings.size();) {
+        const std::size_t end = std::min(one.settings.find(between, at), one.settings.size());
+        const std::string_view setting = std::string_view{one.settings}.substr(at, end - at);
+
+        if (setting == "scenecut=0") even = true;
+
+        if (setting.starts_with(distance)) {
+            int frames = 0;
+            const std::string_view said = setting.substr(distance.size());
+            const auto [stopped, fault] = std::from_chars(said.data(), said.data() + said.size(), frames);
+
+            close = fault == std::errc{} && stopped == said.data() + said.size() && frames <= most_segment;
+        }
+
+        at = end + between.size();
+    }
+
+    return even && close;
 }
 
 // The signs of `one` with the picture `picture` (`Signs`).
@@ -83,10 +122,12 @@ Signs signs_of(const tal::meta::Description& one, const Stream& picture) {
     const std::string application = one.container ? one.container->application : std::string{};
     Signs made;
 
-    made.encoded = reencoded(picture, application);
+    const bool even = segmented(picture);
+
+    made.encoded = !even && reencoded(picture, application);
     made.mpeg2 = picture.codec == "mpeg2";
     made.interlaced = picture.scan == tal::meta::Scan::interlaced || picture.scan == tal::meta::Scan::mbaff;
-    made.service = picture.codec == "av1" || picture.codec == "vp9";
+    made.service = even || (!made.encoded && (picture.codec == "av1" || picture.codec == "vp9"));
     made.disc = application.find("MakeMKV") != std::string::npos;
     made.bitrate = picture_bitrate(picture, one.properties.duration);
 

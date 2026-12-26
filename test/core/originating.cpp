@@ -203,9 +203,10 @@ std::string repacked_mkv() {
 // picture of 720 encoded anew; a service's file of standard definition sounding as services do.
 // HDTV: interlaced, MPEG-2 in high definition, or the sound MP2. A disc repacked: not encoded anew,
 // with a sound without loss, DTS, AC-3 of 640 kb/s, PGS, Dolby Vision 7, MakeMKV, or the bitrate of
-// a disc. Encoded anew from a disc by the sound or subtitles of one, from a service by E-AC-3 or
-// WebVTT. A service's as given: AV1 or VP9, Dolby Vision 5 or 8, E-AC-3 or AAC, subtitles of a
-// service, or a lower bitrate. The names are those of the scale.
+// a disc. Encoded anew, by x264 or by an encoder ffmpeg names (a graphics card's, AV1's), from a
+// disc by the sound or subtitles of one, from a service by E-AC-3 or WebVTT. A service's as given:
+// AV1 or VP9, Dolby Vision 5 or 8, E-AC-3 or AAC, subtitles of a service, even segments by x264's
+// settings, or a lower bitrate. The names are those of the scale.
 TRIAL("Origin: each degree by its signs") {
     using Got = std::optional<Origin>;
 
@@ -247,6 +248,35 @@ TRIAL("Origin: each degree by its signs") {
 
     SAME(twa::origin_of(film({handbraked, sound("dts")}, "HandBrake 1.8.0 2024061200")), Got{Origin::bluray});
 
+    Stream by_card = bitrated(picture("hevc", 1920, 1080), 6'000'000);
+
+    by_card.encoder = "Lavc60.31.102 hevc_nvenc";
+
+    SAME(twa::origin_of(film({by_card, sound("eac3", 640'000)})), Got{Origin::web_rip});
+    SAME(twa::origin_of(film({by_card, sound("dts")})), Got{Origin::bluray});
+
+    Stream anew = picture("av1", 1920, 1080);
+
+    anew.encoder = "Lavc60.31.102 libsvtav1";
+
+    SAME(twa::origin_of(film({anew, sound("eac3")})), Got{Origin::web_rip});
+    SAME(twa::origin_of(film({anew, sound("dts")})), Got{Origin::bluray});
+
+    Stream even = encoded("h264", 1920, 1080);
+
+    even.settings = "cabac=1 / ref=3 / keyint=48 / keyint_min=25 / scenecut=0 / rc=2pass";
+
+    SAME(twa::origin_of(film({even, sound("eac3", 640'000)})), Got{Origin::web_dl});
+    SAME(twa::origin_of(film({even, sound("aac")})), Got{Origin::web_dl});
+
+    even.settings = "keyint=250 / keyint_min=25 / scenecut=0";
+
+    SAME(twa::origin_of(film({even, sound("eac3", 640'000)})), Got{Origin::web_rip});
+
+    even.settings = "keyint=48 / keyint_min=25 / scenecut=40";
+
+    SAME(twa::origin_of(film({even, sound("eac3", 640'000)})), Got{Origin::web_rip});
+
     SAME(twa::origin_of(film({picture("av1", 1920, 1080)})), Got{Origin::web_dl});
     SAME(twa::origin_of(film({picture("vp9", 3840, 2160)})), Got{Origin::web_dl});
     SAME(twa::origin_of(film({visioned(picture("hevc", 3840, 2160), 5)})), Got{Origin::web_dl});
@@ -282,6 +312,12 @@ TRIAL("Origin: weak or contradicting signs give no guess") {
     SAME(twa::origin_of(film({encoded("h264", 640, 360), sound("aac")})), std::optional<Origin>{});
     SAME(twa::origin_of(film({picture("h264", 640, 480), sound("ac3", 448'000)})), std::optional<Origin>{});
     SAME(twa::origin_of(film({encoded("hevc", 1920, 1080), sound("aac")})), std::optional<Origin>{});
+
+    Stream anew = picture("av1", 1920, 1080);
+
+    anew.encoder = "Lavc60.31.102 libsvtav1";
+
+    SAME(twa::origin_of(film({anew, sound("opus")})), std::optional<Origin>{});
     SAME(twa::origin_of(film({encoded("hevc", 1920, 1080), sound("ac3", 448'000)})), std::optional<Origin>{});
     SAME(twa::origin_of(film({encoded("hevc", 1920, 1080), sound("dts"), sound("eac3")})), std::optional<Origin>{});
     SAME(twa::origin_of(film({visioned(picture("hevc", 3840, 2160), 5), words("pgs")})), std::optional<Origin>{});

@@ -9,6 +9,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "leftover.hpp"
 #include "said.hpp"
 #include "trashledger.hpp"
 
@@ -199,7 +200,7 @@ BookPackage package_of(const Epub& one) {
 // Writes the EPUB `from` anew into `to` with its package saying `as` (`opf_rewritten`), the rest of
 // it as it was, in its order; written beside `to` first and moved into place once it is whole.
 // Throws `Trouble`: unsupported for what is no EPUB or is sealed, and what reading and writing
-// meet; nothing is left at `to` then.
+// meet; nothing is left at `to` or beside it then, nor when the work is cancelled.
 tal::Task<void> write_epub(tal::Port<tal::fs::Files> files, tal::Path from, tal::Path to, BookPackage as) {
     std::optional<Epub> opened = co_await epub_opened(files, from, 9999);
     const std::optional<std::string> fresh = opened && !opened->sealed ? opf_rewritten(opened->text, as) : std::nullopt;
@@ -211,6 +212,7 @@ tal::Task<void> write_epub(tal::Port<tal::fs::Files> files, tal::Path from, tal:
 
     for (std::size_t at = 0; at < opened->listed->members.size(); ++at) whole.push_back(at);
 
+    Leftover leftover{files, beside};
     std::exception_ptr failed;
 
     try {
@@ -230,13 +232,18 @@ tal::Task<void> write_epub(tal::Port<tal::fs::Files> files, tal::Path from, tal:
         failed = std::current_exception();
     }
 
-    if (!failed) co_return;
+    if (!failed) {
+        leftover.settle();
+
+        co_return;
+    }
 
     try {
         co_await files->remove(beside);
     } catch (const tal::Trouble&) {
     }
 
+    leftover.settle();
     std::rethrow_exception(failed);
 }
 
